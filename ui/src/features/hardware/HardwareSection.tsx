@@ -7,13 +7,13 @@ import { extraTemps, fanText, forecastText, fmtTemp, freshness, hasPts, num, sma
 import { useHw } from "./useHw";
 import { PowerStats, powerParts } from "./PowerBreakdown";
 
-// Ikon relevan dengan isi: Thermometer (suhu), Fan (kipas), Plug (daya listrik), MemoryStick (memori), HardDrive (SSD).
-// Tiap grafik berjudul pertanyaan yang dijawabnya; grafik tanpa data tampil sebagai keterangan, bukan garis datar.
+// Icons match the content: Thermometer (temperature), Fan (fan), Plug (electric power), MemoryStick (memory), HardDrive (SSD).
+// Each chart is titled with the question it answers; a chart without data shows an explanation, not a flat line.
 
 export default function HardwareSection({ range }: { range: RangeKey }) {
   const t = useT();
   const hw = useHw(range);
-  // Data rentang lama tidak boleh tampil di bawah judul rentang yang baru dipilih.
+  // Data of the old range must not show under the title of the newly selected range.
   const d = hw.data?.range === range ? hw.data : null;
   const label = RANGES.find((r) => r.key === range)?.label ?? "";
   const now = Math.floor(Date.now() / 1000);
@@ -22,7 +22,7 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
   const ser = d?.series ?? {};
   const fanTop = niceTop(Math.max(pk.fan ?? 0, d?.now?.fan?.max ?? 0), 2000);
   const powTop = niceTop(pk.power ?? 0, 20);
-  // Komponen chip jauh lebih kecil dari daya sistem (sering di bawah 1 W), jadi punya grafik dan skala sendiri.
+  // The chip components use far less than the system power (often under 1 W), so they have their own chart and scale.
   const partKeys = (["pow_cpu", "pow_gpu", "pow_ram", "pow_ane"] as const).filter((k) => (ser[k] ?? []).some((p) => p[1] > 0));
   const partTop = niceTop(Math.max(0, ...partKeys.map((k) => pk[k] ?? 0)), 1);
   const partSeries = partKeys.map((k) => ({ key: k, label: t(`system.hw.pow.part.${k.slice(4)}`), pts: ser[k] ?? [], fmt: (v: number) => `${num(v, 2)} W` }));
@@ -30,7 +30,7 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
   const ioTop = niceTop(ioPeak, 4096, byteUnit(Math.max(ioPeak, 4096) / 4));
   const smart = smartStatus(d?.ssd?.smart);
   const fc = d ? forecastText(d.forecast) : null;
-  // Tanpa sumber sensor server tidak menyimpan titik sama sekali, jadi "grafik muncul setelah titik kedua" tidak benar.
+  // Without a sensor source the server stores no points at all, so "the chart appears after the second point" would be untrue.
   const wait = { every: d?.interval, idle: d?.now?.source === "none" ? t("system.hw.idle") : undefined };
 
   return (

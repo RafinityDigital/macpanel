@@ -1,4 +1,4 @@
-"""panelctl terhadap server tiruan di loopback; panel asli tidak disentuh."""
+"""panelctl against a fake server on loopback; the real panel is not touched."""
 
 import importlib.machinery
 import importlib.util
@@ -24,7 +24,7 @@ def ctl(monkeypatch):
 
 @pytest.fixture
 def panel():
-    """Server tiruan: POST -> 202 job 7; GET /api/jobs/7 -> jawaban berikutnya dari `replies` (yang terakhir diulang)."""
+    """Fake server: POST -> 202 job 7; GET /api/jobs/7 -> the next answer from `replies` (the last one is repeated)."""
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -44,7 +44,7 @@ def panel():
         def do_GET(self):
             srv.polls += 1
             r = srv.replies[min(srv.polls, len(srv.replies)) - 1]
-            if r is None:  # koneksi diputus tanpa jawaban, seperti panel yang sedang dimulai ulang
+            if r is None:  # the connection drops without an answer, like a panel that is restarting
                 self.connection.shutdown(socket.SHUT_RDWR)
                 return
             self.reply(*r)
@@ -67,7 +67,7 @@ def wait(ctl, panel, *replies):
 
 
 def test_wait_follows_a_queued_job_to_its_end(ctl, panel):
-    """Regresi: "antre" dianggap selesai, sehingga --wait keluar 1 untuk aksi yang belum mulai dan agen mengulanginya."""
+    """Regression: "antre" counted as finished, so --wait exited with 1 for an action that had not started yet and agents repeated it."""
     assert wait(ctl, panel, job("antre"), job("antre"), job("berjalan"), job("ok")) == (200, {"id": 7, "status": "ok"})
     assert panel.polls == 4
 
@@ -101,7 +101,7 @@ def test_write_timeout_is_not_shorter_than_the_panel_proxy(ctl):
     [("test\n", "https://panel.test"), ("home.arpa", "https://panel.home.arpa"), (None, "https://panel.lab"), ("x/../y", "https://panel.lab"), ("", "https://panel.lab")],
 )
 def test_default_url_follows_the_domain_suffix(ctl, monkeypatch, tmp_path, isi, url):
-    """Sesudah `lab domain set test` selesai, panel.lab tidak dilayani lagi; panelctl di Mac yang sama harus ikut pindah."""
+    """After `lab domain set test` is done, panel.lab is no longer served; panelctl on the same Mac has to move along."""
     monkeypatch.setenv("MACPANEL_HOME", str(tmp_path))
     if isi is not None:
         (tmp_path / "server").mkdir()

@@ -1,6 +1,6 @@
-// Alasan dari CLI lab (die, raise, dan alasan di dalam JSON). Nilai id = teks CLI apa adanya: dicocokkan oleh errMsg() di serverText.ts.
-// {a}, {b}, {c} = bagian yang berubah menurut urutannya di sumber; {term} = kata tetap yang diterjemahkan lewat job.word.*.
-// Dijaga dua arah oleh cli/tests/test_server_texts.py: pesan baru wajib didaftarkan, entri yang teksnya sudah hilang wajib dibuang.
+// Reasons from the lab CLI (die, raise, and reasons inside JSON). The id value = the CLI text as it is: matched by errMsg() in serverText.ts.
+// {a}, {b}, {c} = the changing parts in the order of the source; {term} = a fixed word that is translated through job.word.*.
+// Guarded both ways by cli/tests/test_server_texts.py: a new message must be registered, an entry whose text is gone must be removed.
 const lab: Record<string, string> = {
   "lab.part.no_message": "tanpa pesan",
   "lab.part.unknown": "tidak diketahui",

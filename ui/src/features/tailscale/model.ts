@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { uninstallLang } from "../uninstall/model";
 
-// Tab Tailscale: panel hanya membaca status dan menampilkan perintah; yang mengubah dijalankan pemilik di Terminal.
+// Tailscale tab: the panel only reads the status and shows commands; those that change something are run by hand in Terminal.
 export interface Tailnet {
   state: string;
   self_online: boolean;
@@ -22,19 +22,19 @@ export interface TsDevice {
 }
 export interface TsInfo {
   formula: boolean;
-  /** Tailscale.app terpasang. Server lama tidak mengirimnya: lihat viaApp. */
+  /** Tailscale.app is installed. An old server does not send it: see viaApp. */
   app?: boolean;
   daemon_plist: boolean;
   tailnet: Tailnet | null;
   error: string | null;
   devices?: TsDevice[];
-  /** Benar bila daftar perangkat tidak terbaca (bukan berarti tidak ada perangkat). */
+  /** True when the device list is unreadable (this does not mean that there are no devices). */
   devices_failed?: boolean;
 }
 
 export type Phase = "missing" | "running" | "stopped" | "login" | "unknown";
 
-/** Tailscale dari Tailscale.app, bukan paket Homebrew: `lab tailscale` menolak mengaturnya, jadi perintahnya tidak boleh disarankan. */
+/** Tailscale from Tailscale.app, not the Homebrew package: `lab tailscale` refuses to manage it, so its commands must not be suggested. */
 export const viaApp = (i: TsInfo): boolean => !i.formula && (i.app ?? !!i.tailnet);
 
 export function phase(i: TsInfo): Phase {
@@ -46,10 +46,10 @@ export function phase(i: TsInfo): Phase {
   return "unknown";
 }
 
-/** Nama pendek perangkat: label pertama nama MagicDNS. */
+/** Short device name: the first label of the MagicDNS name. */
 export const shortName = (n: string | null | undefined) => (n ?? "").split(".")[0];
 
-/** Yang online dulu, Mac ini paling atas, lalu menurut nama. */
+/** Online ones first, this Mac at the top, then by name. */
 export function sortDevices(l: readonly TsDevice[]): TsDevice[] {
   return [...l].sort((a, b) => Number(b.online) - Number(a.online) || Number(b.self) - Number(a.self) || a.name.localeCompare(b.name));
 }
@@ -62,9 +62,9 @@ export interface Action {
   id: ActionId;
   title: string;
   why: string;
-  plan?: string; // tanpa --apply: hanya rencana
+  plan?: string; // without --apply: plan only
   run: string;
-  danger: boolean; // memutus akses jarak jauh
+  danger: boolean; // cuts remote access
 }
 
 const act = (id: ActionId, run: string, danger: boolean, plan?: string): Action => ({
@@ -93,7 +93,7 @@ export const ACTIONS: Record<ActionId, Action> = {
   },
 };
 
-/** Hanya tindakan yang berlaku sekarang: yang dibutuhkan, yang sesekali berguna, dan yang memutus akses. */
+/** Only actions that apply now: the needed ones, the occasionally useful ones and those that cut access. */
 const PLAN: Record<Phase, { now: ActionId[]; other: ActionId[]; cut: ActionId[] }> = {
   missing: { now: ["install"], other: [], cut: [] },
   login: { now: ["login"], other: ["restart"], cut: ["stop", "uninstall"] },

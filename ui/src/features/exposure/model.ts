@@ -1,5 +1,5 @@
-// Model paparan layanan: tipe, label status, dan pengurutan. Keputusan "perlu perhatian" dibuat server (status);
-// keadaan blokirnya dibaca dari aturan firewall yang sedang berlaku.
+// Model of the service exposure: types, status labels, and sorting. The server decides what "needs attention" (status); the block state is read from the
+// firewall rules in force.
 import type { Tone } from "../../ui";
 import { t } from "../../i18n";
 import { blockState, helperReady, protectedReason, type FwStatus } from "../firewall/model";
@@ -34,18 +34,18 @@ export interface ExView {
   can_edit: boolean;
 }
 
-/** Status di tabel: status server ditambah dua keadaan aturan blokir yang hanya diketahui dari firewall. */
+/** Status in the table: the server status plus two states of a block rule that only the firewall knows. */
 export type RowStatus = Status | "off" | "unproven";
 
 const TONES: Record<RowStatus, Tone> = { flagged: "bad", off: "bad", unproven: "warn", unknown: "warn", allowed: "ok", guarded: "ok", blocked: "ok", system: "mute", tailnet: "ok", loopback: "ok" };
 const ORDER: Record<RowStatus, number> = { off: 0, flagged: 0, unproven: 1, unknown: 1, allowed: 2, guarded: 3, blocked: 4, system: 5, tailnet: 6, loopback: 7 };
 
-/** Teks status yang menyebut artinya, tidak hanya warna. */
+/** Status text that says what it means, not only a color. */
 export const statusInfo = (s: RowStatus): { label: string; tone: Tone; hint: string } => ({ label: t(`system.ex.st.${s}`), tone: TONES[s], hint: t(`system.ex.st.${s}.hint`) });
 
 /**
- * Status satu layanan. Pemeriksaan server berjalan tiap 5 menit dan hanya tahu aturan TERTULIS, jadi blokir dinilai dari `fw`:
- * aturan yang baru dipasang atau dihapus langsung terlihat, dan aturan yang tidak berlaku tidak disebut "Diblokir".
+ * Status of one service. The server check runs every 5 minutes and only knows WRITTEN rules, so a block is judged from `fw`: a rule that was just added or
+ * removed shows at once, and a rule that is not in force is not called "Blocked".
  */
 export function rowStatus(i: ExItem, allowed: readonly string[], fw: FwStatus | null): RowStatus {
   if (i.status === "loopback" || i.status === "tailnet") return i.status;
@@ -53,7 +53,7 @@ export function rowStatus(i: ExItem, allowed: readonly string[], fw: FwStatus | 
   if (b === "blocked") return "guarded";
   if (b !== "none") return b;
   if (i.status !== "guarded") return i.status;
-  // Aturannya sudah tidak ada sejak pemeriksaan terakhir: nilai lagi seperti server menilai layanan tanpa aturan.
+  // The rule is gone since the last check: judge again, the way the server judges a service without a rule.
   if (i.system) return "system";
   if (i.lan_reachable === null) return "unknown";
   if (!i.lan_reachable) return "blocked";
@@ -63,11 +63,11 @@ export function rowStatus(i: ExItem, allowed: readonly string[], fw: FwStatus | 
 export interface ExRow {
   item: ExItem;
   status: RowStatus;
-  /** Alamat yang didengarkan; IPv4 dan IPv6 dari layanan yang sama jadi satu baris. */
+  /** The addresses it listens on; IPv4 and IPv6 of the same service become one row. */
   binds: string[];
 }
 
-/** Baris tabel: satu per layanan dan port, yang perlu perhatian dulu, tanpa yang hanya bisa dibuka dari Mac ini. */
+/** Table rows: one per service and port, those that need attention first, without those that can only be opened from this Mac. */
 export function exRows(v: Pick<ExView, "items" | "allowed">, fw: FwStatus | null): ExRow[] {
   const by = new Map<string, ExRow>();
   for (const item of v.items) {
@@ -87,10 +87,10 @@ export function exRows(v: Pick<ExView, "items" | "allowed">, fw: FwStatus | null
   return [...by.values()].sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.item.port - b.item.port || a.item.proc.localeCompare(b.item.proc));
 }
 
-/** Layanan yang hanya bisa dibuka dari Mac ini, "nama port"; IPv4 dan IPv6 digabung. */
+/** Services that can only be opened from this Mac, as "name port"; IPv4 and IPv6 are merged. */
 export const localServices = (items: readonly ExItem[]): string[] => [...new Set(items.filter((i) => i.status === "loopback").sort((a, b) => a.port - b.port).map((i) => `${i.proc} ${i.port}`))];
 
-/** Nama yang dibaca manusia: proses, atau layanan yang dikenali dari nomor port bila prosesnya milik sistem. */
+/** Human-readable name: the process, or the service recognized by its port number when the process belongs to the system. */
 export function displayName(i: Pick<ExItem, "proc" | "hidden" | "service" | "port">): string {
   if (!i.hidden) return i.proc;
   if (i.port === 22) return "SSH";
@@ -98,7 +98,7 @@ export function displayName(i: Pick<ExItem, "proc" | "hidden" | "service" | "por
   return i.service ? t("system.ex.hiddenSvc", { service: i.service }) : t("system.ex.hidden");
 }
 
-/** Kalimat ringkasan di atas tabel. `bad`: ada yang perlu dilihat, atau hasilnya tidak bisa dipegang. */
+/** The summary sentence above the table. `bad`: there is something to look at, or the result cannot be relied on. */
 export function summary(v: Pick<ExView, "now" | "stale">, rows: readonly ExRow[]): { text: string; bad: boolean } {
   if (!v.now) return { text: t("system.ex.sum.none"), bad: false };
   const count = (s: RowStatus) => rows.filter((r) => r.status === s).length;
@@ -112,7 +112,7 @@ export function summary(v: Pick<ExView, "now" | "stale">, rows: readonly ExRow[]
 
 export const isDefaultEntry = (e: string, defaults: readonly string[]): boolean => defaults.includes(e);
 
-/** Entri "proses:port" di daftar yang ditandai wajar, ditulis dengan nama yang sama seperti di tabel ("?" = proses milik sistem). */
+/** An entry "process:port" in the list marked as intended, written with the same name as in the table ("?" = a process of the system). */
 export function entryName(entry: string): string {
   const i = entry.lastIndexOf(":");
   const proc = entry.slice(0, i);
@@ -121,25 +121,25 @@ export function entryName(entry: string): string {
 }
 
 /**
- * SSH sedang menyala? Pemeriksaan selalu mencoba port 22 di alamat jaringan rumah, dan port itu tidak bisa diblokir dari panel,
- * jadi tidak ada di daftar berarti Login Jarak Jauh mati. Null = belum diperiksa, sudah lama, atau alamatnya tidak terbaca.
+ * Is SSH on? The check always tries port 22 on the home network address, and that port cannot be blocked from the panel, so when it is not in the list, Remote
+ * Login is off. Null = not checked yet, checked too long ago, or the address could not be read.
  */
 export function sshOn(v: Pick<ExView, "now" | "stale" | "items"> | null): boolean | null {
   if (!v?.now || v.stale || v.now.lan_ip === null) return null;
   return v.items.some((i) => i.port === 22);
 }
 
-/** Baris yang punya tombol Blokir: mungkin terjangkau dan portnya tidak dilindungi. Tombolnya tetap ada (mati) selama firewall belum siap. */
+/** A row with a Block button: possibly reachable, and its port is not protected. The button stays (disabled) while the firewall is not ready. */
 export function blockable(r: ExRow, fw: FwStatus | null): boolean {
   if (!fw) return false;
   return ["flagged", "allowed", "unknown", "system"].includes(r.status) && protectedReason(r.item.port, "tailnet", fw) === "";
 }
 
-/** Sebab tombol Blokir mati, atau "" bila siap dipakai. */
+/** Why the Block button is disabled, or "" when it is ready to use. */
 export function blockOff(fw: FwStatus | null): "" | "helper" | "pf" {
   if (!fw || !helperReady(fw)) return "helper";
   return fw.helper.pf_enabled === false ? "pf" : "";
 }
 
-/** Bisa diblokir sekarang juga dari barisnya. */
+/** Can be blocked right now from its row. */
 export const canBlock = (r: ExRow, fw: FwStatus | null): boolean => blockOff(fw) === "" && blockable(r, fw);

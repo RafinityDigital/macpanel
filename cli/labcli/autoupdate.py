@@ -1,10 +1,10 @@
-"""lab update auto: periksa pembaruan terjadwal, dan (bila dipilih) pasang yang aman saja.
+"""lab update auto: check for updates on a schedule and (when chosen) install only the safe ones.
 
-Mati secara bawaan. Saat dinyalakan, LaunchAgent com.macminiops.auto-update menjalankan `lab update auto tick` tiap TICK detik; jadwal dan
-pengejaran slot yang terlewat dihitung autosched. Tanpa root dan tanpa sudo.
+Off by default. When it is on, the LaunchAgent com.macminiops.auto-update runs `lab update auto tick` every TICK seconds; autosched works out
+the schedule and the catching up of missed slots. No root and no sudo.
 
-Aman = pembaruan patch/minor alat baris perintah dari homebrew/core yang rencananya (updatecheck.full_plan, dicocokkan dengan dry-run)
-tidak menyentuh layanan, runtime, database, alat jaringan/keamanan, atau pustaka yang dipakai salah satunya. Yang tidak dikenali = tidak aman."""
+Safe = a patch/minor update of a command line tool from homebrew/core whose plan (updatecheck.full_plan, matched against the dry run) does not
+touch services, runtimes, databases, network/security tools, or a library that one of them uses. Not recognized = not safe."""
 
 import json
 import os
@@ -33,8 +33,8 @@ LOG = HOME / "Library/Logs/macminiops-auto-update.log"
 PANEL_DB = HOME / ".config/macminiops/panel/panel.db"
 SU_PLIST = Path("/Library/Preferences/com.apple.SoftwareUpdate.plist")
 
-# Tidak pernah otomatis walau tampak seperti alat biasa. Daftar ini sabuk tambahan: layanan, runtime, dan yang tidak dikenal sudah
-# ditolak lewat klasifikasi. mihomo dipatok sidik jarinya oleh mode Semua aplikasi, jadi menaikkannya mematikan mode itu.
+# Never automatic, even when it looks like an ordinary tool. This list is an extra belt: services, runtimes and unknown ones are already rejected by the
+# classification. The All apps mode pins the fingerprint of mihomo, so upgrading it turns that mode off.
 NETWORK = re.compile(
     r"^(mihomo|clash.*|sing-box|xray|v2ray.*|tor|torsocks|gost|privoxy|squid|shadowsocks.*|hysteria|wireguard.*|openvpn|openconnect|tailscale|zerotier.*|headscale|cloudflared|cloudflare-.*|warp.*|dnsmasq|dnscrypt-.*|unbound|bind|stubby|coredns|proxychains.*|haproxy|caddy|traefik|nginx.*|httpd|autossh|openssh)\Z"
 )
@@ -46,11 +46,11 @@ MANAGERS = re.compile(
 VERSION = re.compile(r"^\d+(\.\d+)*[a-z]?(_\d+)?\Z", re.ASCII)
 
 
-# ---------------------------------------------------------------- aturan (murni)
+# ---------------------------------------------------------------- rules (pure)
 
 
 def attached(n, svc):
-    """Jenis yang membuat sebuah formula tidak boleh disentuh otomatis; "" bila alat atau pustaka biasa."""
+    """The kind that forbids touching a formula automatically; "" for an ordinary tool or library."""
     if uc.DB_BREW.match(n):
         return "database"
     if uc.RUNTIME_BREW.match(n) or MANAGERS.match(n):
@@ -65,7 +65,7 @@ def attached(n, svc):
 
 
 def newer(a, b):
-    """True hanya bila kedua versi terbaca dan b lebih baru dari a."""
+    """True only when both versions are readable and b is newer than a."""
     if not (VERSION.match(str(a)) and VERSION.match(str(b))):
         return False
     key = lambda v: [int(x) for x in re.findall(r"\d+", v)]  # noqa: E731
@@ -73,7 +73,7 @@ def newer(a, b):
 
 
 def verdict(row, rows, graph, svc):
-    """(aman, alasan, nama terkait) untuk satu baris `update check`. Urutan alasan: yang paling menjelaskan lebih dulu."""
+    """(safe, reason, related names) for one row of `update check`. Order of the reasons: the one that explains the most comes first."""
     if not isinstance(row, dict):
         return False, "unknown", []
     kind, src, n = row.get("kind"), row.get("source"), row.get("name")
@@ -130,14 +130,14 @@ def verdict(row, rows, graph, svc):
 
 
 def annotate(items, graph, svc):
-    """Tambahkan auto, auto_reason, dan auto_names ke tiap baris (dipakai daftar Pembaruan dan ringkasan)."""
+    """Add auto, auto_reason and auto_names to every row (used by the Updates list and the summary)."""
     for i in items:
         ok, why, names = verdict(i, items, graph, svc)
         i.update(auto=ok, auto_reason=why, auto_names=names[:5])
     return items
 
 
-# ---------------------------------------------------------------- berkas dan LaunchAgent
+# ---------------------------------------------------------------- files and the LaunchAgent
 
 
 def _read(p):
@@ -155,7 +155,7 @@ def _write(p, d):
     with os.fdopen(fd, "w") as f:
         json.dump(d, f, indent=1)
         f.flush()
-        os.fsync(f.fileno())  # catatan slot harus selamat dari mati listrik, supaya tidak dijalankan dua kali
+        os.fsync(f.fileno())  # the slot record must survive a power cut, so that the slot does not run twice
     os.replace(tmp, p)
 
 
@@ -201,7 +201,7 @@ def agent_loaded():
     return agent_file().exists() and _launchctl("print", f"gui/{UID}/{LABEL}").returncode == 0
 
 
-# ---------------------------------------------------------------- keadaan mesin
+# ---------------------------------------------------------------- state of the machine
 
 
 def alive(pid):
@@ -218,7 +218,7 @@ def boot_time():
 
 
 def online():
-    """Server data dan unduhan Homebrew terjangkau (keduanya diperlukan)."""
+    """The data and download servers of Homebrew are reachable (both are needed)."""
     for host in ("formulae.brew.sh", "ghcr.io"):
         try:
             socket.create_connection((host, 443), timeout=5).close()
@@ -231,8 +231,8 @@ BREW_BUSY = re.compile(r"/Homebrew/brew\.rb (install|upgrade|reinstall|uninstall
 
 
 def busy():
-    """Nama pekerjaan lain yang sedang berjalan ("" bila tidak ada): backup, job panel, atau brew yang mengubah paket."""
-    if backup.loc.backup_running(ROOT / "backup/.lock/pid"):  # pid DAN perintahnya: kunci tertinggal bila Mac mati di tengah backup, dan nomor pid dipakai ulang
+    """Name of other work that is running ("" when there is none): a backup, a job of the panel, or a brew that changes packages."""
+    if backup.loc.backup_running(ROOT / "backup/.lock/pid"):  # pid AND its command: a lock stays behind when the Mac dies during a backup, and pids are reused
         return "backup"
     if PANEL_DB.exists():
         try:
@@ -243,14 +243,14 @@ def busy():
             finally:
                 con.close()
         except sqlite3.Error:
-            return "panel"  # tidak terbaca = tidak tahu = jangan berjalan
+            return "panel"  # unreadable = unknown = do not run
     if BREW_BUSY.search(sh(["/bin/ps", "-axo", "command="]).stdout or ""):
         return "brew"
     return ""
 
 
 def sick_services():
-    """Layanan Homebrew berstatus error. Memperbarui di atas sistem yang sedang bermasalah hanya mengaburkan sebabnya."""
+    """Homebrew services with the status error. Updating on top of a system that has a problem only hides the cause."""
     return sorted(ln.split()[0] for ln in (sh([BREW, "services", "list"]).stdout or "").splitlines()[1:] if len(ln.split()) > 1 and ln.split()[1] == "error")
 
 
@@ -261,7 +261,7 @@ def backup_fresh(now):
 
 
 def outside_items():
-    """Pembaruan di luar daftar halaman Pembaruan yang hanya diberitahukan: aplikasi Mac (cask) dan macOS (dari catatan macOS sendiri)."""
+    """Updates that are not in the list of the Updates page and are only reported: Mac apps (casks) and macOS (from the records of macOS itself)."""
     out = []
     for c in uc.json_from(sh([BREW, "outdated", "--cask", "--json=v2"], env=update.CHECK_ENV).stdout).get("casks", []) or []:
         have = c.get("installed_versions") or [""]
@@ -278,11 +278,11 @@ def service_names(graph):
     return listed | set(graph.get("has_service", ()))
 
 
-# ---------------------------------------------------------------- satu kali jalan
+# ---------------------------------------------------------------- one run
 
 
 def survey():
-    """(semua item dengan auto/auto_reason, sumber yang gagal dibaca)."""
+    """(all items with auto/auto_reason, the sources that could not be read)."""
     update._GRAPH.clear()
     items, _pins, errors = update.collect()
     g = update.brew_graph()
@@ -305,7 +305,7 @@ def _alarm(_sig, _frm):
 
 
 def install_one(name):
-    """Pasang satu alat. ("", baris) bila berhasil; (alasan, baris) bila tidak. Rencana dihitung ulang tepat sebelum dipasang."""
+    """Install one tool. ("", row) on success, (reason, row) otherwise. The plan is calculated again right before the installation."""
     items, _errors = survey()
     row = next((i for i in items if i.get("source") == "homebrew" and i.get("name") == name and i["kind"] != "cask"), None)
     if row is None or not row["auto"]:
@@ -335,7 +335,7 @@ def brief(i, **kw):
 
 
 def run_slot(cfg, st, key, late, now):
-    """Satu kali jalan penuh. Slot ditandai selesai SEBELUM bekerja: mati listrik di tengah jalan tidak membuatnya diulang."""
+    """One full run. The slot is marked as done BEFORE the work: a power cut halfway does not make it repeat."""
     st.update(done_key=key[0], done_at=key[1], wait=None, running={"pid": os.getpid(), "at": now, "key": key[0]})
     _write(STATE, st)
     print(f"{time.strftime('%F %T')} mulai: slot {key[0]}{' (mengejar yang terlewat)' if late else ''}, mode {cfg['mode']}")
@@ -376,13 +376,13 @@ def run_slot(cfg, st, key, late, now):
 
 
 def finish(st, res):
-    """Catat hasil. push = ada yang layak diberitahukan: sesuatu dipasang, gagal, atau ada versi yang belum pernah diberitahukan."""
+    """Record the result. push = worth a notification: something was installed, something failed, or there is a version that was never reported."""
     keys = [f"{s['name']}@{s['to']}" for s in res["skipped"]]
     seen = set(st.get("notified") or [])
     res["fresh"] = sum(1 for k in keys if k not in seen)
     res["push"] = bool(res["installed"] or res["result"] == "failed" or res["fresh"])
     res["ended"] = int(time.time())
-    if keys:  # versi lama ikut disimpan: sumber yang sesekali gagal dibaca tidak boleh membuat pembaruan yang sama diberitahukan lagi
+    if keys:  # old versions are kept too: a source that sometimes cannot be read must not cause the same update to be reported again
         st["notified"] = list(dict.fromkeys([*keys, *(st.get("notified") or [])]))[:300]
     if res["result"] == "failed":
         st["hold"] = {"at": res["ended"], "name": (res["failed"] or {}).get("name", "")}
@@ -396,20 +396,20 @@ def empty_result(st, now, result, why, key="", failed=None):
 
 
 def tick(now=None):
-    """Dipanggil LaunchAgent. Diam bila tidak ada yang perlu dikerjakan."""
+    """Called by the LaunchAgent. Silent when there is nothing to do."""
     cfg, st = sched.clean_config(_read(CONF)), _read(STATE)
     if not cfg["enabled"]:
         return
     now = int(now or time.time())
     boot = boot_time()
     seen = st.get("boot") or {}
-    # Perbaikan jam ikut menggeser kern.boottime; selisih kecil bukan start baru.
+    # Correcting the clock also shifts kern.boottime; a small difference is not a new start.
     if abs(seen.get("id", -1) - boot) > 120 or not 0 <= now - seen.get("at", -1):
         st["boot"] = seen = {"id": boot, "at": now}
         _write(STATE, st)
     with pkglock.try_hold("pembaruan otomatis") as got:
         if got and st.get("running"):
-            # Kunci bebas tetapi catatan bilang berjalan: prosesnya mati di tengah jalan. Tunggu pemilik melihatnya, jangan diulang.
+            # The lock is free but the record says it is running: the process died halfway. Wait until the user has seen it, do not repeat it.
             finish(st, empty_result(st, now, "failed", "interrupted", (st["running"] or {}).get("key", "")))
         before = dict(st)
         slot = sched.due(cfg, st, now)
@@ -419,7 +419,7 @@ def tick(now=None):
             return
         why, names = "", ()
         if now - seen["at"] < sched.SETTLE:
-            return  # baru saja login: beri waktu layanan dan jaringan; dicoba lagi pada tick berikutnya
+            return  # just logged in: give the services and the network some time; tried again on the next tick
         if not got:
             why, names = "busy", (pkglock.owner(),)
         elif busy():
@@ -438,7 +438,7 @@ def tick(now=None):
         run_slot(cfg, st, slot, now - slot[1] > sched.LATE, now)
 
 
-# ---------------------------------------------------------------- perintah
+# ---------------------------------------------------------------- commands
 
 
 def describe(now=None):
@@ -451,7 +451,7 @@ def describe(now=None):
         return out
     out["agent"] = agent_loaded()
     run = st.get("running") or {}
-    seen = dict(st)  # due() membetulkan catatan dari masa depan; di sini hanya pada salinan
+    seen = dict(st)  # due() corrects a record from the future; here only on a copy
     slot = sched.due(cfg, seen, now)
     out["next"] = sched.upcoming(cfg, now, "" if slot else seen["done_key"])[1]
     out["state"] = "on"
@@ -488,7 +488,7 @@ def configure(a):
         st.update(sched.anchor(new, now), wait=None)
         _write(STATE, st)
     if not new["enabled"]:
-        # Agen dilepas dulu: setelan mati dengan agen hidup tidak berbahaya (tick diam), tetapi sebaliknya menyesatkan.
+        # The agent is removed first: the setting off with the agent alive is harmless (a silent tick), but the other way round is misleading.
         remove_agent()
     _write(CONF, new)
     if new["enabled"] and (not cur["enabled"] or not agent_loaded()):

@@ -1,8 +1,8 @@
-"""Indeks isi arsip backup (developer.tar.gz / dotfiles.tar.gz) untuk penjelajah di panel.
+"""Index of the contents of a backup archive (developer.tar.gz / dotfiles.tar.gz) for the file browser of the panel.
 
-Membaca arsip 1,3 GB butuh beberapa detik, jadi satu kali baca dirangkum jadi indeks per folder (nama, ukuran total, waktu ubah) yang disimpan
-di ~/.config/macminiops/backup-index. Klik folder berikutnya membaca indeks, bukan arsip. Kunci indeks memuat ukuran + mtime arsip, jadi arsip
-yang berubah otomatis diindeks ulang. Indeks hanya berisi NAMA berkas, bukan isinya, dan berkas/folder 0600/0700.
+Reading a 1.3 GB archive takes a few seconds, so one pass is summarized into an index per folder (name, total size, modification time) that is stored
+in ~/.config/macminiops/backup-index. The next click on a folder reads the index, not the archive. The index key contains the size + mtime of the
+archive, so a changed archive is indexed again automatically. The index only holds file NAMES, not their content, and its files/folder are 0600/0700.
 """
 
 import gzip
@@ -14,15 +14,15 @@ import zlib
 
 from labcli.core import HOME
 
-DAMAGED = (tarfile.TarError, OSError, EOFError, zlib.error)  # semua bentuk galat dari arsip yang rusak atau terpotong
+DAMAGED = (tarfile.TarError, OSError, EOFError, zlib.error)  # every kind of error from a damaged or truncated archive
 
 INDEX_DIR = HOME / ".config/macminiops/backup-index"
 MAX_AGE_DAYS = 14
-MAX_ENTRIES = 5000  # batas satu folder yang dikirim ke UI (sisanya ditandai terpotong)
+MAX_ENTRIES = 5000  # limit for one folder that is sent to the UI (the rest is marked as truncated)
 
 
 def norm(p):
-    """Nama anggota arsip tanpa ./ dan / di depan/belakang. '' = akar."""
+    """Name of an archive member without ./ and / at the start/end. '' = the root."""
     while p.startswith("./"):
         p = p[2:]
     return p.strip("/")
@@ -34,7 +34,7 @@ def _key(f):
 
 
 def build(f):
-    """Satu kali baca arsip -> {'files': n, 'bytes': total, 'dirs': {path_folder: {nama: [dir, ukuran, mtime]}}}. Ukuran folder = jumlah rekursif."""
+    """One pass over the archive -> {'files': n, 'bytes': total, 'dirs': {folder_path: {name: [dir, size, mtime]}}}. Size of a folder = recursive sum."""
     tree = {"": {}}
     files = total = 0
     with tarfile.open(f, "r|gz") as tf:
@@ -71,7 +71,7 @@ def _prune(keep):
 
 
 def load(f):
-    """Indeks arsip `f` (dari cache bila arsip belum berubah)."""
+    """Index of the archive `f` (from the cache when the archive has not changed)."""
     INDEX_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(INDEX_DIR, 0o700)
     name = _key(f) + ".json.gz"
@@ -81,7 +81,7 @@ def load(f):
             with gzip.open(p, "rt", encoding="utf-8") as fh:
                 return json.load(fh)
         except (ValueError, *DAMAGED):
-            p.unlink(missing_ok=True)  # rusak: bangun ulang
+            p.unlink(missing_ok=True)  # damaged: build it again
     idx = build(f)
     tmp = INDEX_DIR / f".{name}.{os.getpid()}.tmp"
     try:
@@ -89,10 +89,10 @@ def load(f):
             json.dump(idx, fh, separators=(",", ":"))
         os.chmod(tmp, 0o600)
         os.replace(tmp, p)
-    except OSError:  # disk penuh: isi backup tetap bisa dilihat, hanya tanpa cache
+    except OSError:  # disk full: the contents of the backup can still be viewed, only without the cache
         tmp.unlink(missing_ok=True)
         return idx
-    # indeks lama untuk backup+bagian yang sama (arsip berubah) tidak berguna lagi
+    # an old index for the same backup+part (the archive changed) is of no use anymore
     stem = name.rsplit("-", 2)[0] + "-"
     for old in INDEX_DIR.glob(stem + "*.json.gz"):
         if old.name != name:
@@ -102,18 +102,18 @@ def load(f):
 
 
 def entries(idx, pre):
-    """(daftar entri, terpotong?) untuk folder `pre`, folder dulu lalu nama. None bila folder tidak ada di arsip."""
+    """(list of entries, truncated?) for the folder `pre`, folders first, then by name. None when the folder is not in the archive."""
     d = idx["dirs"].get(pre)
     if d is None:
         return None
-    # "._nama" = metadata AppleDouble macOS (atribut tambahan), bukan berkas pengguna: disembunyikan dari daftar (tetap ikut saat folder induknya diekstrak)
+    # "._name" = macOS AppleDouble metadata (extended attributes), not a user file: hidden from the list (still included when its parent folder is extracted)
     rows = sorted(((n, v) for n, v in d.items() if v[0] or not n.startswith("._")), key=lambda kv: (not kv[1][0], kv[0].lower(), kv[0]))
     out = [{"name": n, "dir": bool(v[0]), "size": v[1], "mtime": v[2]} for n, v in rows[:MAX_ENTRIES]]
     return out, len(rows) > MAX_ENTRIES
 
 
 def forget(name):
-    """Hapus indeks sebuah backup (dipanggil saat backup dihapus/dipindah)."""
+    """Delete the index of a backup (called when the backup is deleted/moved)."""
     if not INDEX_DIR.is_dir():
         return
     for p in INDEX_DIR.glob(f"{name}-*.json.gz"):

@@ -1,6 +1,6 @@
 import type { JobRowInfo } from "../../jobs";
 
-/** Tab proses: satu pilihan pada satu waktu. "terputus" dan "sebagian" (sebagian berhasil) digabung ke Gagal (chip di baris tetap menyebut status aslinya). */
+/** Job tabs: one choice at a time. "terputus" and "sebagian" (partly succeeded) are merged into Failed (the chip in the row still names the real status). */
 export const JOB_TABS = ["all", "berjalan", "antre", "selesai", "gagal", "timeout"] as const;
 export type JobTab = (typeof JOB_TABS)[number];
 
@@ -35,7 +35,7 @@ export function countByTab(rows: readonly Pick<JobRowInfo, "status">[]): Record<
   return c;
 }
 
-/** Gabungkan job aktif (selalu ikut walau lama) dengan riwayat terbaru; id ganda diambil dari aktif (lebih segar). Terbaru dulu. */
+/** Merges the active jobs (always included, even old ones) with the recent history; a duplicate id is taken from the active ones (fresher). Newest first. */
 export function mergeJobs(active: readonly JobRowInfo[], recent: readonly JobRowInfo[]): JobRowInfo[] {
   const byId = new Map<number, JobRowInfo>();
   for (const r of recent) byId.set(r.id, r);
@@ -43,7 +43,7 @@ export function mergeJobs(active: readonly JobRowInfo[], recent: readonly JobRow
   return [...byId.values()].sort((a, b) => b.id - a.id);
 }
 
-/** Tab pertama yang dibuka: Berjalan bila ada yang berjalan, lalu Antre, selain itu Semua. */
+/** The tab that opens first: Running when something is running, then Queued, otherwise All. */
 export function defaultTab(c: Record<JobTab, number>): JobTab {
   return c.berjalan > 0 ? "berjalan" : c.antre > 0 ? "antre" : "all";
 }

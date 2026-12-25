@@ -11,7 +11,7 @@ import { OLD_DAYS, ageLabel, installerBytes, olderThan, parseInstallers } from "
 
 export const INST_PAGE = 8;
 
-/** Installer lama di Downloads/Desktop. Klien hanya mengirim id; CLI memindai ulang dan memindahkan ke Tempat Sampah. */
+/** Old installers in Downloads/Desktop. The client sends only ids; the CLI scans again and moves them to the Trash. */
 export function InstallerSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
   const q = useLoad(() => get<unknown>("/api/clean/installers"), [tick]);

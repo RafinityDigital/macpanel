@@ -30,8 +30,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("log pekerjaan dalam bahasa UI", () => {
-  it("baris lab yang dikenal diterjemahkan, indentasinya tetap, dan keluaran alat lain tampil apa adanya", () => {
+describe("job log in the UI language", () => {
+  it("known lab lines are translated, keep their indentation, and the output of other tools shows as it is", () => {
     setLang("en");
     expect(labOutput(BACKUP).split("\n")).toEqual([
       "[1/7] PostgreSQL dump",
@@ -46,7 +46,7 @@ describe("log pekerjaan dalam bahasa UI", () => {
     ]);
   });
 
-  it("alasan di dalam baris ikut diterjemahkan", () => {
+  it("a reason inside a line is translated too", () => {
     setLang("en");
     expect(labOutput("  FPM 8.3: www.conf dinonaktifkan")).toBe("  FPM 8.3: www.conf turned off");
     expect(labOutput("Rencana hapus jq 1.7 (alat CLI):")).toBe("Removal plan for jq 1.7 (CLI tool):");
@@ -59,34 +59,34 @@ describe("log pekerjaan dalam bahasa UI", () => {
     );
   });
 
-  it("bahasa Indonesia: log persis seperti aslinya", () => {
+  it("Indonesian: the log is exactly the original", () => {
     expect(labOutput(BACKUP)).toBe(BACKUP);
   });
 
-  it("kata pendek dari aplikasi pengguna tidak disangka teks lab", () => {
+  it("short words from the user's application are not mistaken for lab text", () => {
     setLang("en");
     const words = Object.entries(LOCALES.id.messages).filter(([k, v]) => /^(err|policy|lab|jobsum)\./.test(k) && !v.includes("{") && v.length < 12).map(([, v]) => v);
     expect(words.length).toBeGreaterThan(5);
     expect(words.filter((w) => labOutput(w) !== w)).toEqual([]);
   });
 
-  it("log besar: hampir semua pola disaring tanpa RegExp, dan baris yang sama tidak dicocokkan dua kali", () => {
+  it("large log: almost every pattern is filtered out without a RegExp, and the same line is not matched twice", () => {
     setLang("en");
-    labOutput("pemanasan"); // indeks polanya dibuat sekali
+    labOutput("pemanasan"); // the pattern index is built once
     const lines = 1000;
     const big = Array.from({ length: lines }, (_, i) => `npm http fetch GET 200 https://registry.example.com/paket-${i} ${i}ms (cache miss)`).join("\n");
     const exec = vi.spyOn(RegExp.prototype, "exec");
     labOutput(big);
     const first = exec.mock.calls.length / lines;
     exec.mockClear();
-    labOutput(big); // rincian pekerjaan yang berjalan memuat ulang seluruh log tiap 2 detik
+    labOutput(big); // the details of a running job reload the whole log every 2 seconds
     const again = exec.mock.calls.length;
     exec.mockRestore();
-    expect(first).toBeLessThan(60); // tanpa saringan: sekitar 750
+    expect(first).toBeLessThan(60); // without the filter: about 750
     expect(again).toBeLessThan(10);
   });
 
-  it("baris progres singkat di tray dan menu proses ikut diterjemahkan", () => {
+  it("the short progress line in the tray and the job menu is translated too", () => {
     setLang("en");
     expect(lastLineText("[2/7] MySQL dan MariaDB dump\n  PostgreSQL belum dipasang; tidak ada yang di-dump\n")).toBe("PostgreSQL is not installed; nothing to dump");
     expect(lastLineText("==> Pouring jq--1.8.bottle.tar.gz")).toBe("==> Pouring jq--1.8.bottle.tar.gz");
@@ -94,7 +94,7 @@ describe("log pekerjaan dalam bahasa UI", () => {
     expect(lastLineText("  PostgreSQL belum dipasang; tidak ada yang di-dump")).toBe("PostgreSQL belum dipasang; tidak ada yang di-dump");
   });
 
-  it("alasan gagal di daftar pekerjaan ikut diterjemahkan bila ia baris log biasa", () => {
+  it("the failure reason in the job list is translated too when it is an ordinary log line", () => {
     setLang("en");
     expect(failReason("backup lain sedang berjalan; dilewati")).toBe("another backup is running; skipped");
     expect(failReason("lab: sesuatu yang belum dikenal")).toBe("sesuatu yang belum dikenal");
@@ -103,7 +103,7 @@ describe("log pekerjaan dalam bahasa UI", () => {
     expect(failReason("backup lain sedang berjalan; dilewati")).toBe("backup lain sedang berjalan; dilewati");
   });
 
-  it("rincian pekerjaan menampilkan terjemahannya, sedangkan Salin menyalin log asli", async () => {
+  it("the job details show the translation, while Copy copies the original log", async () => {
     setLang("en");
     output = BACKUP;
     const copied: string[] = [];
@@ -118,7 +118,7 @@ describe("log pekerjaan dalam bahasa UI", () => {
     expect(screen.getByText(/Copy output gives the original text/)).toBeTruthy();
   });
 
-  it("tanpa baris yang diterjemahkan, tidak ada keterangan tentang teks asli", async () => {
+  it("without translated lines there is no note about the original text", async () => {
     setLang("en");
     output = "==> Pouring jq--1.8.bottle.tar.gz\n";
     render(<JobDetail id={1} onClose={() => {}} />);

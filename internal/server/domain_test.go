@@ -33,12 +33,12 @@ func TestDomainCheckAndSetRejectMalformedTLDBeforeReachingLab(t *testing.T) {
 		for _, tld := range bad {
 			body, _ := json.Marshal(map[string]any{"tld": tld, "confirm": tld, "password": "Sandi-Rahasia-123"})
 			if c, _ := o.Post("/api/domain/"+ep, string(body)); c != 400 {
-				t.Errorf("%s %q harus 400, dapat %d", ep, tld, c)
+				t.Errorf("%s %q should give 400, got %d", ep, tld, c)
 			}
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("masukan tak sah sampai ke lab: %s", o.Calls())
+		t.Fatalf("invalid input reached lab: %s", o.Calls())
 	}
 }
 
@@ -47,7 +47,7 @@ func TestDomainSetNeedsStepUpPasswordAndTypedConfirmation(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	before := o.Calls()
 	if c, _ := o.Post("/api/domain/set", `{"tld":"test","confirm":"test","password":"Sandi-Rahasia-123"}`); c == 200 || o.Calls() != before {
-		t.Fatalf("tanpa step-up harus ditolak: %d", c)
+		t.Fatalf("should be rejected without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, body := range []string{
@@ -59,11 +59,11 @@ func TestDomainSetNeedsStepUpPasswordAndTypedConfirmation(t *testing.T) {
 		`{"tld":"test","confirm":"test","password":"a\nb"}`,
 	} {
 		if c, _ := o.Post("/api/domain/set", body); c != 400 {
-			t.Errorf("harus 400: %.70s -> %d", body, c)
+			t.Errorf("should give 400: %.70s -> %d", body, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh permintaan tak sah: %s", o.Calls())
+		t.Fatalf("lab was called by an invalid request: %s", o.Calls())
 	}
 }
 
@@ -76,19 +76,19 @@ func TestDomainSetPasswordOnlyViaStdinMaskedAndAcceptRiskForwarded(t *testing.T)
 		t.Fatalf("%d %s", c, b)
 	}
 	if !strings.Contains(o.Calls(), "CALL:[domain][set][test][--password-stdin] STDIN=[Sandi-Rahasia-123]") {
-		t.Fatalf("argumen salah: %s", o.Calls())
+		t.Fatalf("wrong arguments: %s", o.Calls())
 	}
 	if strings.Contains(strings.SplitN(o.Calls(), " STDIN=", 2)[0], "Sandi-Rahasia-123") {
-		t.Fatal("password tidak boleh ada di argumen proses")
+		t.Fatal("the password must not be in the process arguments")
 	}
 	if strings.Contains(b, "Sandi-Rahasia-123") || !strings.Contains(b, "[disembunyikan]") {
-		t.Fatalf("password harus disamarkan dari jawaban: %s", b)
+		t.Fatalf("the password should be masked in the response: %s", b)
 	}
 	if au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String(); !strings.Contains(au, "domain_set") || strings.Contains(au, "Sandi-Rahasia-123") {
-		t.Fatalf("audit harus mencatat domain_set tanpa password: %.300s", au)
+		t.Fatalf("the audit should record domain_set without the password: %.300s", au)
 	}
 	if strings.Contains(o.Calls(), "--accept-risk") {
-		t.Fatal("--accept-risk tidak boleh dikirim tanpa diminta")
+		t.Fatal("--accept-risk must not be sent unless asked for")
 	}
 	resetSudoLimiter()
 	if c, b := o.Post("/api/domain/set", `{"tld":"mycompany","confirm":"mycompany","accept_risk":true,"password":"Sandi-Rahasia-123"}`); c != 200 || !strings.Contains(o.Calls(), "[domain][set][mycompany][--password-stdin][--accept-risk]") {
@@ -102,17 +102,17 @@ func TestDomainFinishAndRollbackSameGuards(t *testing.T) {
 		o := testenv.NewWarpEnv(t)
 		before := o.Calls()
 		if c, _ := o.Post("/api/domain/"+act, `{"password":"Sandi-Rahasia-123"}`); c == 200 || o.Calls() != before {
-			t.Fatalf("%s tanpa step-up: %d", act, c)
+			t.Fatalf("%s without step-up: %d", act, c)
 		}
 		o.Stepup()
 		if c, _ := o.Post("/api/domain/"+act, `{"password":""}`); c != 400 {
-			t.Fatalf("%s password kosong harus 400: %d", act, c)
+			t.Fatalf("%s with an empty password should give 400: %d", act, c)
 		}
 		if c, b := o.Post("/api/domain/"+act, `{"password":"Sandi-Rahasia-123"}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[domain]["+act+"][--password-stdin]") {
 			t.Fatalf("%s: %d %s %s", act, c, b, o.Calls())
 		}
 		if au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String(); !strings.Contains(au, "domain_"+act) {
-			t.Fatalf("audit harus mencatat domain_%s: %.200s", act, au)
+			t.Fatalf("the audit should record domain_%s: %.200s", act, au)
 		}
 	}
 }
@@ -122,13 +122,13 @@ func TestDomainWrongPasswordIsSharedLockout(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	o.Stepup()
 	if c, _ := o.Post("/api/domain/set", `{"tld":"test","confirm":"test","password":"salah"}`); c != 403 {
-		t.Fatalf("password salah harus 403: %d", c)
+		t.Fatalf("a wrong password should give 403: %d", c)
 	}
 	for i := 0; i < 6; i++ {
 		o.Post("/api/domain/set", `{"tld":"test","confirm":"test","password":"salah"}`)
 	}
 	if c, _ := o.Post("/api/domain/finish", `{"password":"Sandi-Rahasia-123"}`); c != 429 {
-		t.Fatalf("pembatas harus dipakai bersama aksi sudo lain: %d", c)
+		t.Fatalf("the limiter should be shared with the other sudo actions: %d", c)
 	}
 	resetSudoLimiter()
 }
@@ -136,7 +136,7 @@ func TestDomainWrongPasswordIsSharedLockout(t *testing.T) {
 func TestReadTLDFallsBackAndValidates(t *testing.T) {
 	root := t.TempDir()
 	if core.ReadTLD(root) != "lab" {
-		t.Fatal("tanpa berkas harus lab")
+		t.Fatal("should be lab without the file")
 	}
 	if err := os.MkdirAll(filepath.Join(root, "server"), 0o755); err != nil {
 		t.Fatal(err)
@@ -155,18 +155,18 @@ func TestReadTLDFallsBackAndValidates(t *testing.T) {
 	}
 	w("tld", "test")
 	if got := core.ActiveTLDs(root); len(got) != 1 || got[0] != "test" {
-		t.Fatalf("tanpa tld-old: %v", got)
+		t.Fatalf("without tld-old: %v", got)
 	}
 	w("tld-old", "lab\n")
 	if got := core.ActiveTLDs(root); len(got) != 2 || got[0] != "test" || got[1] != "lab" {
-		t.Fatalf("selama migrasi: %v", got)
+		t.Fatalf("during the migration: %v", got)
 	}
 	w("tld-old", "test")
 	if got := core.ActiveTLDs(root); len(got) != 1 {
-		t.Fatalf("lama sama dengan baru tidak boleh dobel: %v", got)
+		t.Fatalf("an old one equal to the new one must not be listed twice: %v", got)
 	}
 	w("tld-old", "bad value")
 	if got := core.ActiveTLDs(root); len(got) != 1 {
-		t.Fatalf("tld-old tak sah diabaikan: %v", got)
+		t.Fatalf("an invalid tld-old should be ignored: %v", got)
 	}
 }

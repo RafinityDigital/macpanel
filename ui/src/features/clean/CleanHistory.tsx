@@ -14,8 +14,8 @@ function names(e: HistoryEntry, more: (n: number) => string): string {
   return all.length > 3 ? `${all.slice(0, 3).join(", ")} ${more(all.length - 3)}` : all.join(", ");
 }
 
-/** Riwayat pembersihan nyata. Hanya membaca. `tick` naik setelah tiap pembersihan.
- *  Totalnya disebut "dibersihkan", bukan "dibebaskan": yang dipindah ke Tempat Sampah ikut dihitung dan masih memakai ruang. */
+/** History of real cleanups. Read-only. `tick` goes up after each cleanup.
+ *  The total is called "cleaned", not "freed": what was moved to the Trash is counted too and still uses space. */
 export function CleanHistory({ tick = 0 }: { tick?: number }) {
   const t = useT();
   const q = useLoad(() => get<unknown>("/api/clean/history"), [tick]);
@@ -38,7 +38,7 @@ export function CleanHistory({ tick = 0 }: { tick?: number }) {
                 const failed = e.items.filter((i) => i.error).length;
                 const done = e.items.length - failed;
                 const skipped = e.skipped.length;
-                // Dilewati dan gagal hanya disebut bila ada; "0 dilewati, 0 gagal" di tiap baris menutupi yang benar-benar bermasalah.
+                // Skipped and failed are mentioned only when there are any; "0 skipped, 0 failed" in every row hides the ones with a real problem.
                 const counts = skipped + failed > 0 ? t("system.cl.hist.counts", { done, skipped, failed }) : t("system.cl.hist.done", { done });
                 return (
                   <li key={`${e.at}-${e.ids.join(",")}`} className="crow">

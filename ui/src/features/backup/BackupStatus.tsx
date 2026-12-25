@@ -20,8 +20,8 @@ const NO_SECRETS = { off: "ops.bks.secretsOff", noage: "ops.bks.secretsNoAge", b
 const ENGINE: Record<string, string> = { pgsql: "PostgreSQL", mysql: "MySQL", mariadb: "MariaDB" };
 
 /**
- * Jawaban pertama halaman Backup: kapan backup utuh terakhir, di disk mana, apakah disknya terpasang, dan apakah jadwalnya masih jalan.
- * `copied`: ada salinan terbaru di disk lain, jadi backup di disk internal bukan satu-satunya.
+ * The first answer of the Backup page: when the last complete backup was made, on which disk, whether it is mounted, and whether the schedule still runs.
+ * `copied`: there is a recent copy on another disk, so a backup on the internal disk is not the only one.
  * `secrets`: the state of the secrets key now; null = not read yet, or it could not be read.
  */
 export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: { rows: HealthRow[]; cfg: BackupCfg | null; copied: boolean; secrets: SecretsMode | null; onRecheck: () => void }) {
@@ -30,7 +30,7 @@ export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: 
   const skipped = last?.skipped ?? [];
   const state = !last ? "none" : !last.available ? "off" : late ? "late" : skipped.length ? "part" : last.loc === INTERNAL && !copied ? "same" : "ok";
   const place = (r: HealthRow) => locLabel(r.loc, t("ops.bkl.internalIn"));
-  // Keadaan "same" sudah dijelaskan peringatan di atas kartu ini, beserta langkahnya; "part" punya barisnya sendiri di bawah.
+  // The state "same" is already explained by the warning above this card, with what to do; "part" has its own row below.
   const say = { ok: "", same: "", part: "", none: t("ops.bks.none"), late: t("ops.bks.lateNote"), off: readable ? t("ops.bks.readable", { at: fmtTime(readable.at), loc: place(readable) }) : t("ops.bks.noneReadable") }[state];
   return (
     <Card title={t("ops.bks.title")} action={<Chip tone={TONE[state]}>{t(`ops.bks.st.${state}`)}</Chip>}>

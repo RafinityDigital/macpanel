@@ -28,7 +28,7 @@ def test_preflight_refuses_same_and_downgrade():
 
 
 def test_preflight_compares_versions_numerically_not_as_text():
-    # "9.7" > "8.4" dan "10.11" < "11.8" hanya benar bila dibandingkan angka
+    # "9.7" > "8.4" and "10.11" < "11.8" are true only when compared as numbers
     assert sw.preflight("mysql", "9.7", 50 * GB, GB, ok_exists) == []
     assert any("menurunkan" in p for p in sw.preflight("mariadb", "10.11", 50 * GB, GB, ok_exists))
     assert sw.vkey("10.11") < sw.vkey("11.8") and sw.vkey("9.7") > sw.vkey("8.4")
@@ -134,10 +134,10 @@ def test_destroy_temp_never_deletes_outside_temp_dirs(tmp_path):
 
 
 def test_downgrade_detected_where_text_comparison_would_get_it_wrong():
-    # "9" > "17" dan "9.9" > "11.8" bila dibandingkan sebagai teks; sebagai angka keduanya penurunan versi.
+    # "9" > "17" and "9.9" > "11.8" when compared as text; as numbers both are downgrades.
     assert any("menurunkan" in p for p in sw.preflight("pgsql", "9", 50 * GB, GB, ok_exists))
     assert any("menurunkan" in p for p in sw.preflight("mariadb", "9.9", 50 * GB, GB, ok_exists))
-    # dan "10.0" > "8.4" sebagai angka, tetapi "10.0" < "8.4" sebagai teks: tidak boleh dianggap penurunan.
+    # and "10.0" > "8.4" as numbers, but "10.0" < "8.4" as text: it must not count as a downgrade.
     assert not any("menurunkan" in p for p in sw.preflight("mysql", "10.0", 50 * GB, GB, ok_exists))
 
 
@@ -146,7 +146,7 @@ def test_pg_restore_stops_at_first_error_and_dump_uses_new_version_tools(tmp_pat
 
     def fake(cmd, env=None, inp=None, check=True, timeout=900):
         calls.append(list(cmd))
-        if cmd[0].endswith("pg_dump"):  # pg_dump sungguhan menulis berkas keluaran
+        if cmd[0].endswith("pg_dump"):  # the real pg_dump writes an output file
             (tmp_path / "app1.dump").write_text("x")
         return type("R", (), {"stdout": "CREATE ROLE app1;\n", "stderr": "", "returncode": 0})()
 
@@ -155,5 +155,5 @@ def test_pg_restore_stops_at_first_error_and_dump_uses_new_version_tools(tmp_pat
     sw._migrate_pg(src, dst, tmp_path, {"databases": {"app1": {}}, "users": []})
     restore = next(c for c in calls if c[0].endswith("pg_restore"))
     assert "--exit-on-error" in restore and "--create" in restore
-    # alat dump memakai biner versi BARU (praktik resmi PostgreSQL), bukan versi lama
+    # the dump tools use the binaries of the NEW version (PostgreSQL's official practice), not those of the old version
     assert all("postgresql@18" in c[0] for c in calls if c[0].split("/")[-1] in ("pg_dump", "pg_dumpall", "pg_restore"))

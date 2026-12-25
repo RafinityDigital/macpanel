@@ -18,20 +18,20 @@ describe("tab Tailscale", () => {
   });
   afterEach(cleanup);
 
-  it("terputus: kartu perangkat tetap ada dan mengatakan kapan kembali", async () => {
+  it("disconnected: the devices card stays and says when it comes back", async () => {
     render(<TailscaleTab />);
     expect(await screen.findByRole("heading", { level: 2, name: "Perangkat di jaringan Tailscale" })).toBeTruthy();
     expect(screen.getByText("Daftar perangkat belum tersedia")).toBeTruthy();
     expect(screen.getByText("Menyala sendiri saat Mac hidup").closest("li")!.textContent).toContain("Tidak");
   });
 
-  it("status tidak terbaca: sebabnya ditampilkan", async () => {
+  it("unreadable status: the reason is shown", async () => {
     info = { ...info, tailnet: null, error: "tailscale status timeout" };
     render(<TailscaleTab />);
     expect(await screen.findByText(/tailscale status timeout/i)).toBeTruthy();
   });
 
-  it.each(["Running", "Stopped", "NeedsLogin"])("Tailscale.app (%s): tidak ada perintah lab, karena lab menolaknya", async (state) => {
+  it.each(["Running", "Stopped", "NeedsLogin"])("Tailscale.app (%s): no lab commands, because lab refuses them", async (state) => {
     info = { ...info, formula: false, tailnet: { ...net(state), self_online: state === "Running" } };
     render(<TailscaleTab />);
     expect(await screen.findByText(/dipasang sebagai aplikasi/)).toBeTruthy();
@@ -41,14 +41,14 @@ describe("tab Tailscale", () => {
     expect(screen.queryByText("Menyala sendiri saat Mac hidup")).toBeNull();
   });
 
-  it("Tailscale.app yang tertutup tidak disebut belum terpasang", async () => {
+  it("a closed Tailscale.app is not reported as not installed", async () => {
     info = { ...info, formula: false, app: true, tailnet: null, error: "tidak menjawab" };
     render(<TailscaleTab />);
     expect(await screen.findByText(/Buka aplikasinya di Mac ini/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/belum terpasang|lab tailscale install/);
   });
 
-  it("paket Homebrew: perintahnya tetap ada", async () => {
+  it("Homebrew package: the commands are still there", async () => {
     render(<TailscaleTab />);
     expect(await screen.findByRole("heading", { level: 2, name: "Perintah Tailscale" })).toBeTruthy();
     expect([...document.querySelectorAll("code")].map((c) => c.textContent)).toContain("tailscale up");

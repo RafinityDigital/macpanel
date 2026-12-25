@@ -15,10 +15,10 @@ import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { ScrollRow } from "../tabicons";
 
-/** Yang ditulis di hero; sisanya ada di menu Peringatan. */
+/** The items written in the hero; the rest are in the Alerts menu. */
 const TODO_MAX = 4;
 
-/** null = belum terbaca. Nol yang sebenarnya dan gagal dibaca tidak boleh terlihat sama. */
+/** null = not read yet. A real zero and a failed read must not look the same. */
 interface Counts {
   sites: { on: number; n: number } | null;
   db: number | null;
@@ -34,7 +34,7 @@ async function loadCounts(): Promise<Counts> {
   const sys: string[] = v(d)?.system ?? ["dev"];
   return {
     sites: sites ? { on: sites.filter((x: any) => x.enabled).length, n: sites.length } : null,
-    // Database milik server sendiri tidak dihitung, sama dengan angka di halaman Database.
+    // The server's own databases are not counted, same as the number on the Databases page.
     db: db ? [...(db.mariadb ?? []), ...(db.mysql ?? []), ...(db.pgsql ?? [])].filter((n: string) => !sys.includes(n)).length : null,
     tasks: v(w)?.tasks && v(j)?.tasks ? { w: v(w).tasks.length, j: v(j).tasks.length } : null,
     php: v(p)?.php ? v(p).php.filter((x: any) => x.installed).length : null,
@@ -55,7 +55,7 @@ export default function Overview() {
   const si = sys.data;
   const hasSample = !!si && si.sample_at > 0;
   const nets = si?.nets ?? [];
-  // Angka utama hanya dari kartu jaringan fisik: lalu lintas Tailscale juga lewat sana (terenkripsi), jadi menjumlahkan utun akan menghitung dua kali.
+  // The main numbers come only from physical network interfaces: Tailscale traffic also passes there (encrypted), so adding utun would count it twice.
   const phys = nets.filter((n) => !n.ip.startsWith("100."));
   const rx = phys.reduce((a, n) => a + n.rx_bps, 0);
   const tx = phys.reduce((a, n) => a + n.tx_bps, 0);
@@ -63,10 +63,10 @@ export default function Overview() {
   const netHour = physSeries(spark.data?.nets);
   const netPeak = netHour.rx.reduce((m, p) => Math.max(m, p[1]), 0);
 
-  // Tanpa daftar layanan tidak ada yang bisa dinyatakan "berjalan semua".
+  // Without the list of services nothing can be declared "all running".
   const unknown = !svc.data;
   const alerts = useAlerts();
-  // Judul menjawab "apakah server saya sehat": layanan saja tidak cukup, disk penuh atau situs mati juga harus terbaca di sini.
+  // The title answers "is my server healthy": services alone are not enough, a full disk or a site that is down must be readable here too.
   const todo = todoOf(bad, alerts.data?.alerts ?? []);
   const none = heroKind === "none";
   const tone = unknown ? "warn" : todo.length ? todo[0].tone : none ? "warn" : "ok";

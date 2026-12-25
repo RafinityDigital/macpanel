@@ -1,4 +1,4 @@
-"""lab laravel detect: deteksi proyek Laravel dan saran cron scheduler / worker queue, hermetik (folder sementara)."""
+"""lab laravel detect: detection of Laravel projects and suggestions for the scheduler cron / queue worker, hermetic (temporary folder)."""
 
 import json
 import plistlib
@@ -138,10 +138,10 @@ def test_task_in_other_folder_is_not_counted(env):
 def test_project_in_subfolder_and_non_laravel_ignored(env):
     make(env, "shop", sub="app")
     www, sites, _ = env
-    (www / "statis" / "public").mkdir(parents=True)  # tanpa artisan
+    (www / "statis" / "public").mkdir(parents=True)  # without artisan
     (sites / "statis.conf").write_text(f"server {{\n  root {www / 'statis' / 'public'};\n}}\n")
     (sites / "proxy.conf").write_text("server {\n  proxy_pass http://127.0.0.1:8787;\n}\n")
-    # berartisan tetapi root bukan folder public: bukan situs Laravel yang dilayani lewat public/
+    # has artisan, but the root is not a public folder: not a Laravel site served through public/
     (www / "akar" / "web").mkdir(parents=True)
     (www / "akar" / "artisan").write_text("x")
     (sites / "akar.conf").write_text(f"server {{\n  root {www / 'akar' / 'web'};\n}}\n")

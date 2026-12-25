@@ -12,7 +12,7 @@ const gets: string[] = [];
 let check: DriveCheck = { ok: true, block: [], busy: [], warn: [], force_ok: true };
 const vol = (over: Partial<Volume>): Volume => ({ name: "x", mount: "/x", device: "/dev/disk9", fs: "apfs", kind: "external", bus: "USB", ssd: null, removable: true, readonly: false, total: 240 * GB, free: 140 * GB, used: 100 * GB, ...over });
 const volumes: Volume[] = [vol({ name: "Macintosh HD", mount: "/System/Volumes/Data", kind: "internal", removable: false }), vol({ name: "SSD - Ext", mount: "/Volumes/SSD - Ext" })];
-// SSD APFS: disk fisik disk4, volume di kontainer disk5. HDD ExFAT tercolok tetapi tidak terpasang.
+// APFS SSD: physical disk disk4, volume in container disk5. ExFAT HDD plugged in but not mounted.
 const disks: Drive[] = [
   { id: "disk4", name: "SA400", size: 240 * GB, bus: "USB", ejectable: true, volumes: [{ id: "disk5s1", disk: "disk4", name: "SSD - Ext", size: 240 * GB, fs: "APFS", fs_type: "apfs", mounted: true, mount: "/Volumes/SSD - Ext", locked: false, mountable: true }] },
   { id: "disk6", name: "HDD", size: 500 * GB, bus: "USB", ejectable: true, volumes: [{ id: "disk6s1", disk: "disk6", name: "HDD - RA", size: 500 * GB, fs: "ExFAT", fs_type: "exfat", mounted: false, mount: "", locked: false, mountable: true }] },
@@ -51,8 +51,8 @@ afterEach(() => {
   setLang("id");
 });
 
-describe("model disk eksternal", () => {
-  it("volume tidak terpasang dan pencarian per titik pasang", () => {
+describe("external disk model", () => {
+  it("unmounted volumes and lookup by mount point", () => {
     expect(unmountedVols(disks).map((x) => x.vol.id)).toEqual(["disk6s1"]);
     expect(driveVolAt(disks, "/Volumes/SSD - Ext")?.drive.id).toBe("disk4");
     expect(driveVolAt(disks, "/System/Volumes/Data")).toBeNull();
@@ -60,8 +60,8 @@ describe("model disk eksternal", () => {
   });
 });
 
-describe("kartu Disk terpasang: pasang dan lepas", () => {
-  it("tanpa disk eksternal: dikatakan terus terang, dengan tombol Periksa lagi yang membaca ulang", async () => {
+describe("Mounted disks card: mount and unmount", () => {
+  it("no external disk: says so plainly, with a Check again button that reads again", async () => {
     const saved = disks.splice(0);
     try {
       const reload = vi.fn();
@@ -76,13 +76,13 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     }
   });
 
-  it("ada disk eksternal: tidak ada pesan disk hilang", async () => {
+  it("with an external disk: no message about a missing disk", async () => {
     render(<VolumesCard q={q} onOpen={() => {}} />);
     await screen.findByRole("region", { name: "Tercolok, belum terpasang" });
     expect(screen.queryByText("Tidak ada disk eksternal yang terbaca")).toBeNull();
   });
 
-  it("disk tercolok yang belum terpasang tampil dengan nama, ukuran, format, dan status Tidak terpasang; Pasang mengirim id volume", async () => {
+  it("a plugged-in disk that is not mounted shows its name, size, format and the status Tidak terpasang; Pasang sends the volume id", async () => {
     render(<VolumesCard q={q} onOpen={() => {}} />);
     const sec = await screen.findByRole("region", { name: "Tercolok, belum terpasang" });
     expect(within(sec).getByText("HDD - RA")).toBeTruthy();
@@ -90,19 +90,19 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     expect(within(sec).getByText(/500 GB · ExFAT · di disk HDD/)).toBeTruthy();
     const mount = btn(/Pasang HDD - RA/) as HTMLButtonElement;
     fireEvent.click(mount);
-    expect(mount.disabled).toBe(false); // fokusnya tidak boleh hilang saat memproses
+    expect(mount.disabled).toBe(false); // the focus must not be lost while processing
     expect(mount.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(mount);
     await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "mount", id: "disk6s1" } }]));
   });
 
-  it("disk internal tidak punya tombol Lepas; disk eksternal punya", async () => {
+  it("an internal disk has no Lepas button; an external disk has one", async () => {
     render(<VolumesCard q={q} onOpen={() => {}} />);
     await screen.findByRole("button", { name: /Lepas SSD - Ext/ });
     expect(screen.queryByRole("button", { name: /Lepas Macintosh HD/ })).toBeNull();
   });
 
-  it("dialog Lepas menjelaskan beda lepas dan keluarkan, memeriksa ulang saat pilihan berganti, lalu mengirim id volume", async () => {
+  it("the Lepas dialog explains the difference between unmount and eject, checks again when the choice changes, then sends the volume id", async () => {
     render(<VolumesCard q={q} onOpen={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: /Lepas SSD - Ext/ }));
     const dlg = await screen.findByRole("dialog");
@@ -121,7 +121,7 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "eject", id: "disk5s1", force: false, confirm: "" } }]));
   });
 
-  it("disk image: Keluarkan tanpa pilihan lepas saja, dan dikatakan berkasnya tidak dihapus", async () => {
+  it("disk image: Keluarkan without the unmount only choice, and it says that the file is not deleted", async () => {
     render(<VolumesCard q={{ ...q, data: { volumes: [...volumes, vol({ name: "Pemasang", mount: "/Volumes/Pemasang", kind: "image", readonly: true })] } }} onOpen={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: "Keluarkan Pemasang" }));
     const dlg = await screen.findByRole("dialog");
@@ -132,7 +132,7 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "eject", id: "disk21s1", force: false, confirm: "" } }]));
   });
 
-  it("Docker yang berjalan memblokir tanpa pilihan paksa", async () => {
+  it("a running Docker blocks without an option to force", async () => {
     check = { ok: false, block: ["Docker (Colima) sedang berjalan dan menyimpan datanya di 'SSD - Ext'."], busy: [{ pid: 9, name: "limactl" }], warn: [], force_ok: false };
     render(<VolumesCard q={q} onOpen={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: /Lepas SSD - Ext/ }));
@@ -143,7 +143,7 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     expect(go.disabled).toBe(true);
   });
 
-  it("bahasa Inggris: alasan blokir dan catatan dari lab tampil terjemahannya", async () => {
+  it("English: the block reason and the note from lab show translated", async () => {
     setLang("en");
     check = {
       ok: false,
@@ -160,7 +160,7 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     expect(dlg.textContent).not.toMatch(/sedang berjalan|tujuan backup/);
   });
 
-  it("bahasa Inggris: kata yang diketik 'force', yang dikirim tetap 'paksa' (dituntut server)", async () => {
+  it("English: the word typed is 'force', what is sent is still 'paksa' (required by the server)", async () => {
     setLang("en");
     check = { ok: false, block: [], busy: [{ pid: 1, name: "Preview" }], warn: [], force_ok: true };
     render(<VolumesCard q={q} onOpen={() => {}} />);
@@ -175,7 +175,7 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     await waitFor(() => expect(posts[0].body).toMatchObject({ force: true, confirm: "paksa" }));
   });
 
-  it("file terbuka: daftar proses tampil, paksa butuh centang dan ketik paksa", async () => {
+  it("open files: the list of processes shows, forcing needs a checkmark and typing paksa", async () => {
     check = { ok: false, block: [], busy: [{ pid: 1, name: "Preview" }, { pid: 2, name: "Terminal" }], warn: [], force_ok: true };
     render(<VolumesCard q={q} onOpen={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: /Lepas SSD - Ext/ }));

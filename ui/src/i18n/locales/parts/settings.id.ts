@@ -1,4 +1,4 @@
-// Area settings. Kunci: settings.<nama>.
+// Settings area. Keys: settings.<name>.
 const id: Record<string, string> = {
   "settings.2fa.code": "Kode 6 digit dari aplikasi",
   "settings.2fa.codeHint": "Memastikan kunci sudah benar sebelum 2FA diaktifkan.",

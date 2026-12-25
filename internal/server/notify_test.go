@@ -60,7 +60,7 @@ type nenv struct {
 	f *fakeNtfy
 }
 
-// setup membuat lingkungan: ntfy palsu, notifikasi aktif (min=bad), dan suhu CPU yang bisa diatur.
+// setup builds the environment: a fake ntfy, notifications on (min=bad) and a CPU temperature that can be set.
 func setupNotify(t *testing.T, min string) (*nenv, func(cpu float64) time.Time, func(string, string) (int, string), func() map[string]any, interface{}) {
 	t.Helper()
 	o := testenv.NewOpsEnv(t, "")
@@ -71,7 +71,7 @@ func setupNotify(t *testing.T, min string) (*nenv, func(cpu float64) time.Time, 
 	o.Stepup()
 	body := `{"server":"` + f.srv.URL + `","topic":"` + topic + `","min":"` + min + `","enabled":true}`
 	if code, b := o.Post("/api/notify", body); code != 200 {
-		t.Fatalf("konfigurasi: %d %s", code, b)
+		t.Fatalf("configuration: %d %s", code, b)
 	}
 	tick := func(cpu float64) time.Time {
 		temp = cpu
@@ -90,21 +90,21 @@ func setupNotify(t *testing.T, min string) (*nenv, func(cpu float64) time.Time, 
 
 func TestNotifyFirstRunBaselineIsSilentThenSendsNewAlert(t *testing.T) {
 	n, tick, _, _, _ := setupNotify(t, "bad")
-	tick(97) // alert sudah ada saat notifikasi pertama kali berjalan: dicatat tanpa kirim
+	tick(97) // the alert already exists when notifications first run: recorded, not sent
 	if n.f.n() != 0 {
-		t.Fatalf("penyalaan pertama tidak boleh membanjiri pesan lama: %d pesan", n.f.n())
+		t.Fatalf("turning on for the first time must not flood with old messages: %d messages", n.f.n())
 	}
-	tick(50) // pulih tanpa pernah dikirim: tidak ada pesan "pulih" yatim
+	tick(50) // recovered without ever being sent: no orphan "recovered" message
 	if n.f.n() != 0 {
-		t.Fatalf("pulih dari alert yang tidak pernah dikirim tidak boleh mengirim: %d", n.f.n())
+		t.Fatalf("the recovery of an alert that was never sent must not send anything: %d", n.f.n())
 	}
-	tick(97) // alert baru, tick pertama: debounce
+	tick(97) // new alert, first tick: debounce
 	if n.f.n() != 0 {
-		t.Fatal("alert baru harus melewati debounce 2 tick")
+		t.Fatal("a new alert should wait out the 2 tick debounce")
 	}
 	tick(97)
 	if n.f.n() != 1 {
-		t.Fatalf("setelah 2 tick harus terkirim satu pesan, dapat %d", n.f.n())
+		t.Fatalf("one message should be sent after 2 ticks, got %d", n.f.n())
 	}
 	m := n.f.last()
 	if m.Path != "/"+topic || m.Priority != "high" || !strings.Contains(m.Title, "Suhu CPU tinggi") || m.Body != "97 °C" || m.Tags != "rotating_light" {
@@ -113,28 +113,28 @@ func TestNotifyFirstRunBaselineIsSilentThenSendsNewAlert(t *testing.T) {
 	tick(97)
 	tick(97)
 	if n.f.n() != 1 {
-		t.Fatalf("alert yang sama tidak boleh dikirim ulang: %d", n.f.n())
+		t.Fatalf("the same alert must not be sent again: %d", n.f.n())
 	}
 	tick(50)
 	if n.f.n() != 2 || !strings.HasPrefix(n.f.last().Title, "MacPanel pulih:") || n.f.last().Tags != "white_check_mark" {
-		t.Fatalf("harus ada pesan pulih: %d %+v", n.f.n(), n.f.last())
+		t.Fatalf("there should be a recovery message: %d %+v", n.f.n(), n.f.last())
 	}
 	tick(50)
 	tick(50)
 	if n.f.n() != 2 {
-		t.Fatal("setelah pulih tidak boleh ada pesan lagi")
+		t.Fatal("there must be no more messages after the recovery")
 	}
 }
 
 func TestNotifyFlappingBelowDebounceSendsNothing(t *testing.T) {
 	n, tick, _, _, _ := setupNotify(t, "bad")
 	tick(50)
-	for i := 0; i < 6; i++ { // naik-turun tiap tick: tidak pernah 2 berturut-turut
+	for i := 0; i < 6; i++ { // up and down on every tick: never 2 in a row
 		tick(97)
 		tick(50)
 	}
 	if n.f.n() != 0 {
-		t.Fatalf("alert yang berkedip tiap menit tidak boleh mengirim: %d", n.f.n())
+		t.Fatalf("an alert that flickers every minute must not send anything: %d", n.f.n())
 	}
 }
 
@@ -145,14 +145,14 @@ func TestNotifyMinimumLevel(t *testing.T) {
 	tick(88)
 	tick(88)
 	if n.f.n() != 0 {
-		t.Fatalf("min=bad tidak boleh mengirim peringatan 'warn': %d", n.f.n())
+		t.Fatalf("min=bad must not send a 'warn' alert: %d", n.f.n())
 	}
 	n2, tick2, _, _, _ := setupNotify(t, "warn")
 	tick2(50)
 	tick2(88)
 	tick2(88)
 	if n2.f.n() != 1 || n2.f.last().Priority != "default" || n2.f.last().Tags != "warning" {
-		t.Fatalf("min=warn harus mengirim 'warn' berprioritas biasa: %d %+v", n2.f.n(), n2.f.last())
+		t.Fatalf("min=warn should send 'warn' with normal priority: %d %+v", n2.f.n(), n2.f.last())
 	}
 }
 
@@ -160,23 +160,23 @@ func TestNotifyEscalationAndReminder(t *testing.T) {
 	n, tick, _, _, _ := setupNotify(t, "warn")
 	tick(50)
 	tick(88)
-	tick(88) // warn terkirim
+	tick(88) // warn is sent
 	if n.f.n() != 1 {
-		t.Fatalf("warn awal: %d", n.f.n())
+		t.Fatalf("first warn: %d", n.f.n())
 	}
-	tick(97) // naik menjadi bad: kirim lagi
+	tick(97) // rises to bad: send again
 	if n.f.n() != 2 || n.f.last().Priority != "high" {
-		t.Fatalf("eskalasi harus mengirim ulang berprioritas tinggi: %d %+v", n.f.n(), n.f.last())
+		t.Fatalf("an escalation should send again with high priority: %d %+v", n.f.n(), n.f.last())
 	}
-	for i := 0; i < 5; i++ { // 5 menit lagi: belum waktunya mengingatkan
+	for i := 0; i < 5; i++ { // 5 more minutes: not time for a reminder yet
 		tick(97)
 	}
 	if n.f.n() != 2 {
-		t.Fatalf("belum 6 jam, tidak boleh mengingatkan: %d", n.f.n())
+		t.Fatalf("less than 6 hours, there must be no reminder: %d", n.f.n())
 	}
 }
 
-// Pesan kenaikan ke "bad" yang gagal terkirim dulu hilang: tingkatnya sudah dicatat, jadi baru diingatkan 6 jam kemudian.
+// A message about rising to "bad" that failed to go out used to be lost: the level was already recorded, so the next reminder came only 6 hours later.
 func TestNotifyFailedEscalationIsRetried(t *testing.T) {
 	n, tick, _, _, _ := setupNotify(t, "warn")
 	tick(50)
@@ -188,11 +188,11 @@ func TestNotifyFailedEscalationIsRetried(t *testing.T) {
 	before := n.f.n()
 	tick(97)
 	if n.f.n() != before+1 || n.f.last().Priority != "high" {
-		t.Fatalf("eskalasi yang gagal harus dicoba lagi: %d -> %d %+v", before, n.f.n(), n.f.last())
+		t.Fatalf("a failed escalation should be tried again: %d -> %d %+v", before, n.f.n(), n.f.last())
 	}
 	tick(97)
 	if n.f.n() != before+1 {
-		t.Fatal("setelah terkirim tidak boleh diulang")
+		t.Fatal("must not be repeated once it was sent")
 	}
 }
 
@@ -201,19 +201,19 @@ func TestNotifyDeliveryFailureIsRetriedAndNeverLeaksTopic(t *testing.T) {
 	tick(50)
 	n.f.setCode(500)
 	tick(97)
-	tick(97) // gagal terkirim
+	tick(97) // sending fails
 	last, _ := get()["last"].(map[string]any)
 	if last["ok"] != false || !strings.Contains(last["error"].(string), "HTTP 500") {
-		t.Fatalf("kegagalan harus tercatat: %v", last)
+		t.Fatalf("the failure should be recorded: %v", last)
 	}
 	n.f.setCode(200)
 	before := n.f.n()
-	tick(97) // dicoba lagi
+	tick(97) // tried again
 	if n.f.n() != before+1 {
-		t.Fatalf("pengiriman yang gagal harus dicoba lagi tick berikutnya (%d -> %d)", before, n.f.n())
+		t.Fatalf("a failed delivery should be tried again on the next tick (%d -> %d)", before, n.f.n())
 	}
 	if l, _ := get()["last"].(map[string]any); l["ok"] != true {
-		t.Fatalf("setelah berhasil, status terakhir harus ok: %v", l)
+		t.Fatalf("after a success the last status should be ok: %v", l)
 	}
 }
 
@@ -223,10 +223,10 @@ func TestNotifyErrorMessageNeverContainsTopic(t *testing.T) {
 	overview.SetNotifyHTTP(o.App, f.srv.Client(), true)
 	o.Stepup()
 	o.Post("/api/notify", `{"server":"`+f.srv.URL+`","topic":"`+topic+`"}`)
-	f.srv.Close() // server mati: galat jaringan memuat URL lengkap termasuk topik bila tidak dibersihkan
+	f.srv.Close() // server down: unless cleaned, the network error contains the full URL including the topic
 	code, body := o.Post("/api/notify/test", `{}`)
 	if code != 200 || strings.Contains(body, topic) {
-		t.Fatalf("galat tidak boleh memuat topik: %d %s", code, body)
+		t.Fatalf("the error must not contain the topic: %d %s", code, body)
 	}
 	var r struct {
 		OK    bool
@@ -234,7 +234,7 @@ func TestNotifyErrorMessageNeverContainsTopic(t *testing.T) {
 	}
 	_ = json.Unmarshal([]byte(body), &r)
 	if r.OK || r.Error == "" {
-		t.Fatalf("harus gagal dengan pesan: %s", body)
+		t.Fatalf("should fail with a message: %s", body)
 	}
 }
 
@@ -242,16 +242,16 @@ func TestNotifyRateLimitHoldsInsteadOfDropping(t *testing.T) {
 	n, tick, _, _, o := setupNotify(t, "bad")
 	_ = o
 	tick(50)
-	for i := 0; i < 15; i++ { // 45 tick = 45 menit (kurang dari satu jam); tanpa batas ini akan terkirim 30 pesan
+	for i := 0; i < 15; i++ { // 45 ticks = 45 minutes (less than an hour); without the limit 30 messages would be sent
 		tick(97)
 		tick(97)
 		tick(50)
 	}
 	if got := n.f.n(); got > 12 {
-		t.Fatalf("batas 12 pesan per jam dilanggar: %d", got)
+		t.Fatalf("the limit of 12 messages per hour was exceeded: %d", got)
 	}
 	if n.f.n() == 0 {
-		t.Fatal("seharusnya ada yang terkirim")
+		t.Fatal("something should have been sent")
 	}
 }
 
@@ -259,23 +259,23 @@ func TestNotifyDisabledOrClearedSendsNothing(t *testing.T) {
 	n, tick, post, get, _ := setupNotify(t, "bad")
 	tick(50)
 	if code, _ := post("/api/notify", `{"enabled":false}`); code != 200 {
-		t.Fatal("matikan gagal")
+		t.Fatal("turning off failed")
 	}
 	tick(97)
 	tick(97)
 	tick(97)
 	if n.f.n() != 0 {
-		t.Fatalf("dinonaktifkan tidak boleh mengirim: %d", n.f.n())
+		t.Fatalf("must not send while turned off: %d", n.f.n())
 	}
 	if code, _ := post("/api/notify", `{"enabled":true}`); code != 200 {
-		t.Fatal("nyalakan lagi gagal")
+		t.Fatal("turning on again failed")
 	}
 	if code, _ := post("/api/notify", `{"clear_topic":true}`); code != 200 {
-		t.Fatal("hapus topik gagal")
+		t.Fatal("removing the topic failed")
 	}
 	g := get()
 	if g["topic_set"] != false || g["enabled"] != false {
-		t.Fatalf("hapus topik harus mematikan notifikasi: %v", g)
+		t.Fatalf("removing the topic should turn notifications off: %v", g)
 	}
 }
 
@@ -286,38 +286,38 @@ func TestNotifyConfigSecurity(t *testing.T) {
 	body := `{"server":"` + f.srv.URL + `","topic":"` + topic + `","enabled":true}`
 
 	if code, _ := o.Post("/api/notify", body); code != 403 {
-		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without step-up, got %d", code)
 	}
-	o.Stepup() // membuat token pun butuh step-up; token yang dibuat tetap tidak boleh menyentuh /api/notify
+	o.Stepup() // creating a token needs step-up too; the created token still must not touch /api/notify
 	tok, _ := o.MkToken("full")
 	if code, _ := o.Bearer("GET", "/api/notify", "", tok); code != 403 {
-		t.Fatalf("token API (bahkan 'full') harus ditolak, dapat %d", code)
+		t.Fatalf("an API token (even 'full') should be rejected, got %d", code)
 	}
 	if code, _ := o.Bearer("POST", "/api/notify/test", "{}", tok); code != 403 {
-		t.Fatalf("token tidak boleh mengirim uji: %d", code)
+		t.Fatalf("a token must not send a test: %d", code)
 	}
 	if w := o.Do("GET", "/api/notify", "", "", "", nil); w.Code != 401 {
-		t.Fatalf("tanpa login: %d", w.Code)
+		t.Fatalf("without login: %d", w.Code)
 	}
 	o.Stepup()
 	if code, b := o.Post("/api/notify", body); code != 200 || strings.Contains(b, topic) {
-		t.Fatalf("simpan: %d (respons tidak boleh memuat topik) %s", code, b)
+		t.Fatalf("save: %d (the response must not contain the topic) %s", code, b)
 	}
 	if b := o.Do("GET", "/api/notify", "", o.Cookie, "", nil).Body.String(); strings.Contains(b, topic) || !strings.Contains(b, `"topic_set":true`) {
-		t.Fatalf("GET tidak boleh membocorkan topik: %s", b)
+		t.Fatalf("GET must not leak the topic: %s", b)
 	}
 	var stored string
 	_ = o.App.Store.DB.QueryRow("SELECT v FROM settings WHERE k='notify_topic_enc'").Scan(&stored)
 	raw, err := hex.DecodeString(stored)
 	if stored == "" || err != nil || strings.Contains(stored, topic) || strings.Contains(string(raw), topic) || strings.Contains(stored, hex.EncodeToString([]byte(topic))) {
-		t.Fatalf("topik harus tersimpan terenkripsi, bukan teks biasa atau hex dari teks biasa: %q", stored)
+		t.Fatalf("the topic should be stored encrypted, not as plain text or hex of plain text: %q", stored)
 	}
 	if len(raw) < len(topic)+12 {
-		t.Fatalf("nilai tersimpan terlalu pendek untuk ciphertext berautentikasi (nonce+tag): %d byte", len(raw))
+		t.Fatalf("the stored value is too short for authenticated ciphertext (nonce+tag): %d bytes", len(raw))
 	}
 	for _, a := range o.App.Store.RecentAudit(50) {
 		if strings.Contains(a.Detail, topic) || strings.Contains(a.Action, topic) {
-			t.Fatalf("topik bocor ke audit: %+v", a)
+			t.Fatalf("the topic leaked into the audit: %+v", a)
 		}
 	}
 	found := false
@@ -327,20 +327,20 @@ func TestNotifyConfigSecurity(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("perubahan konfigurasi harus tercatat di audit")
+		t.Fatal("the configuration change should be recorded in the audit")
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	if code, _ := o.Post("/api/notify", `{"enabled":false}`); code != 403 {
-		t.Fatalf("viewer tidak boleh mengubah: %d", code)
+		t.Fatalf("a viewer must not change it: %d", code)
 	}
 	if w := o.Do("GET", "/api/notify", "", o.Cookie, "", nil); w.Code != 403 {
-		t.Fatalf("viewer tidak boleh membaca konfigurasi: %d", w.Code)
+		t.Fatalf("a viewer must not read the configuration: %d", w.Code)
 	}
 }
 
 func TestNotifyInputValidation(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	overview.SetNotifyHTTP(o.App, nil, false) // validasi produksi: tanpa pelonggaran
+	overview.SetNotifyHTTP(o.App, nil, false) // production validation: nothing loosened
 	o.Stepup()
 	bad := []string{
 		`{"server":"http://ntfy.sh"}`, `{"server":"https://user:pw@ntfy.sh"}`, `{"server":"https://127.0.0.1"}`,
@@ -350,11 +350,11 @@ func TestNotifyInputValidation(t *testing.T) {
 	}
 	for _, b := range bad {
 		if code, _ := o.Post("/api/notify", b); code != 400 {
-			t.Errorf("%s harus 400, dapat %d", b, code)
+			t.Errorf("%s should give 400, got %d", b, code)
 		}
 	}
 	if code, b := o.Post("/api/notify", `{"server":"https://ntfy.example.com","topic":"`+topic+`","min":"warn","enabled":true}`); code != 200 {
-		t.Fatalf("konfigurasi sah ditolak: %d %s", code, b)
+		t.Fatalf("a valid configuration was rejected: %d %s", code, b)
 	}
 }
 
@@ -363,7 +363,7 @@ func TestNotifyTestEndpointSendsAndNeedsTopic(t *testing.T) {
 	f := newFakeNtfy(t)
 	overview.SetNotifyHTTP(o.App, f.srv.Client(), true)
 	if code, _ := o.Post("/api/notify/test", `{}`); code != 400 {
-		t.Fatalf("tanpa topik harus 400: %d", code)
+		t.Fatalf("should give 400 without a topic: %d", code)
 	}
 	o.Stepup()
 	o.Post("/api/notify", `{"server":"`+f.srv.URL+`","topic":"`+topic+`"}`)
@@ -385,27 +385,27 @@ func TestAlertsHintIsHonestAboutOutgoingMessages(t *testing.T) {
 		return r.Notify
 	}
 	if h := hint(); !strings.Contains(h, "tidak ada pesan keluar") {
-		t.Fatalf("sebelum diaktifkan: %q", h)
+		t.Fatalf("before it is turned on: %q", h)
 	}
 	f := newFakeNtfy(t)
 	overview.SetNotifyHTTP(o.App, f.srv.Client(), true)
 	o.Stepup()
 	o.Post("/api/notify", `{"server":"`+f.srv.URL+`","topic":"`+topic+`","enabled":true}`)
 	if h := hint(); strings.Contains(h, "tidak ada pesan keluar") || !strings.Contains(h, "ponsel") {
-		t.Fatalf("setelah diaktifkan keterangan tidak boleh lagi bilang tanpa pesan keluar: %q", h)
+		t.Fatalf("once turned on, the note must no longer say that no messages go out: %q", h)
 	}
 }
 
-// Dua pagar independen: daftar rute terlarang token (TokenAllowed) dan AdminOnly/HumanOnly di handler.
-// Tes lewat HTTP hanya melihat salah satunya yang menolak, jadi pagar pertama diuji langsung.
+// Two independent guards: the list of routes forbidden to tokens (TokenAllowed) and AdminOnly/HumanOnly in the handler. A test over HTTP only sees one of them
+// refuse, so the first guard is tested directly.
 func TestTokenAllowedBlocksNotifyRoutes(t *testing.T) {
 	for _, c := range [][2]string{{"GET", "/api/notify"}, {"POST", "/api/notify"}, {"POST", "/api/notify/test"}} {
 		if core.TokenAllowed(c[0], c[1]) {
-			t.Errorf("%s %s tidak boleh bisa dipanggil dengan token API", c[0], c[1])
+			t.Errorf("%s %s must not be callable with an API token", c[0], c[1])
 		}
 	}
 	if !core.TokenAllowed("GET", "/api/hw") || !core.TokenAllowed("GET", "/api/netmon") {
-		t.Error("data pemantauan hanya-baca tetap boleh untuk token")
+		t.Error("read-only monitoring data should still be allowed for a token")
 	}
 }
 
@@ -413,6 +413,6 @@ func TestAlertsEndpointExposesNotifyCode(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	w := o.Do("GET", "/api/alerts", "", o.Cookie, "", nil)
 	if !strings.Contains(w.Body.String(), `"notify_code":"panel"`) {
-		t.Fatalf("tanpa notify_code panel: %s", w.Body.String())
+		t.Fatalf("notify_code panel is missing: %s", w.Body.String())
 	}
 }

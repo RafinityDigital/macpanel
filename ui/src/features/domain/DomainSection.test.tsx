@@ -49,7 +49,7 @@ describe("DomainSection", () => {
   });
   afterEach(cleanup);
 
-  it("menampilkan akhiran sekarang, jumlah situs, dan peringatan .env tanpa nilai", async () => {
+  it("shows the current suffix, the number of sites, and the .env warning without values", async () => {
     render(<DomainSection />);
     await waitFor(() => expect(screen.getByText(".lab", { selector: ".dom-now" })).toBeTruthy());
     expect(screen.getByText(/1 (situs|sites)/)).toBeTruthy();
@@ -58,7 +58,7 @@ describe("DomainSection", () => {
     expect(screen.getByText(/job\.nightly/)).toBeTruthy();
   });
 
-  it("Lanjut mati untuk akhiran sama, ditolak, atau berisiko yang belum disetujui; hidup untuk yang disarankan", async () => {
+  it("Continue is disabled for the same suffix, a refused one, or a risky one not yet accepted; enabled for recommended ones", async () => {
     await open();
     expect(cont().disabled).toBe(true);
     typeCustom("lab");
@@ -72,13 +72,13 @@ describe("DomainSection", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     expect(cont().disabled).toBe(false);
     typeCustom("corp");
-    expect(cont().disabled, "persetujuan risiko direset saat akhiran berubah").toBe(true);
+    expect(cont().disabled, "the risk acceptance must be reset when the suffix changes").toBe(true);
     typeCustom("test");
     expect(cont().disabled).toBe(false);
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("memilih saran mengisi isian dan menandai pilihan", async () => {
+  it("choosing a suggestion fills the field and marks the choice", async () => {
     await open();
     fireEvent.click(screen.getByRole("radio", { name: /\.internal/ }));
     expect((screen.getByPlaceholderText(/mis\. test|e\.g\. test/) as HTMLInputElement).value).toBe("internal");
@@ -86,7 +86,7 @@ describe("DomainSection", () => {
     expect(screen.getByRole("radio", { name: /\.test/ }).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("alur penuh: tinjau memanggil check, konfirmasi harus persis, password dikirim sekali lalu dikosongkan", async () => {
+  it("full flow: review calls check, the confirmation must match exactly, the password is sent once and then cleared", async () => {
     await open();
     typeCustom("test");
     fireEvent.click(cont());
@@ -106,7 +106,7 @@ describe("DomainSection", () => {
     fireEvent.change(typed, { target: { value: "test" } });
     expect(apply().disabled).toBe(false);
     fireEvent.change(pw, { target: { value: "" } });
-    expect(apply().disabled, "tanpa password").toBe(true);
+    expect(apply().disabled, "must be disabled without a password").toBe(true);
     fireEvent.change(pw, { target: { value: "Rahasia-1" } });
     fireEvent.click(apply());
     await waitFor(() => expect(screen.getByText(/berhasil diganti|Suffix changed/)).toBeTruthy());
@@ -117,7 +117,7 @@ describe("DomainSection", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("akhiran berisiko mengirim accept_risk=true", async () => {
+  it("a risky suffix sends accept_risk=true", async () => {
     await open();
     typeCustom("mycompany");
     fireEvent.click(screen.getByRole("checkbox"));
@@ -131,7 +131,7 @@ describe("DomainSection", () => {
     expect(posts.find((p) => p.path === "/api/domain/set")!.body.accept_risk).toBe(true);
   });
 
-  it("kegagalan server ditampilkan, wizard tetap terbuka, password tidak tersisa di layar", async () => {
+  it("a server failure is shown, the wizard stays open, no password is left on the screen", async () => {
     setFail = "password salah";
     await open();
     typeCustom("test");
@@ -146,7 +146,7 @@ describe("DomainSection", () => {
     expect(screen.queryByText(/berhasil diganti|Suffix changed/)).toBeNull();
   });
 
-  it("hasil tak terbaca dilaporkan, bukan dianggap sukses", async () => {
+  it("an unreadable result is reported, not taken as success", async () => {
     setReply = { output: "selesai tanpa baris hasil" };
     await open();
     typeCustom("test");
@@ -161,7 +161,7 @@ describe("DomainSection", () => {
     setReply = { output: 'OK: {"old":"lab","new":"test","backup":"/b","manual":[],"warn_certs":[],"panel_restart":true}' };
   });
 
-  it("selama migrasi: tombol Ganti hilang, Selesaikan dan Batalkan tampil dan memanggil API", async () => {
+  it("during a migration: the Change button is gone, Finish and Roll back are shown and call the API", async () => {
     cur = { ...status, tld: "test", old: "lab" };
     render(<DomainSection />);
     await waitFor(() => expect(screen.getByText(/Migrasi belum selesai|Migration not finished/)).toBeTruthy());
@@ -187,7 +187,7 @@ describe("DomainSection", () => {
     expect(posts[0].body).toEqual({ password: "Rahasia-2" });
   });
 
-  it("tiap langkah memindahkan fokus: isian, daftar langkah, lalu kolom konfirmasi", async () => {
+  it("each step moves the focus: the field, the list of steps, then the confirmation field", async () => {
     await open();
     expect(document.activeElement).toBe(screen.getByPlaceholderText(/mis\. test|e\.g\. test/));
     typeCustom("test");
@@ -198,7 +198,7 @@ describe("DomainSection", () => {
     expect(document.activeElement).toBe(screen.getAllByRole("textbox")[0]);
   });
 
-  it("Selesaikan dari alamat lama: diperingatkan sebelumnya, dan sesudahnya ada tautan ke alamat baru yang tidak hilang sendiri", async () => {
+  it("Finish from the old address: warned beforehand, and afterward there is a link to the new address that does not disappear by itself", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       cur = { ...status, tld: "test", old: "lab" };
@@ -218,7 +218,7 @@ describe("DomainSection", () => {
     }
   });
 
-  it("Batalkan dari alamat lama tidak mengancam alamat ini, dan menyebut yang dipertahankan", async () => {
+  it("Roll back from the old address does not threaten this address, and names what is kept", async () => {
     const before = setReply;
     setReply = { output: '  - dipertahankan\nOK: {"restored": 3, "kept": ["situs-baru", "gitea"], "tld": "lab", "panel_restart": true}' };
     cur = { ...status, tld: "test", old: "lab" };

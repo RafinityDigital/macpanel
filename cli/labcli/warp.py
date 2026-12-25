@@ -1,13 +1,12 @@
-"""Cloudflare WARP di Mac mini (status, hidup/mati, mode aman) dan proxy sistem macOS beserta penjaga dan uji IP keluarnya.
+"""Cloudflare WARP on the Mac mini (status, on/off, safe modes) and the macOS system proxy with its guard and exit IP test.
 
-Proxy sistem, penjaga, dan uji IP berlaku untuk KONEKSI AKTIF (WARP, Tor, akun, proxy kustom; lihat proxysrc), bukan hanya WARP.
+The system proxy, the guard, and the IP test apply to the ACTIVE CONNECTION (WARP, Tor, account, custom proxy; see proxysrc), not only to WARP.
 
-Aturan inti (terbukti 2026-12-04): mode `warp` (terowongan penuh) memutus Tailscale (UDP mati, node offline) sehingga akses jarak jauh
-hilang. Mode `proxy` (SOCKS5 127.0.0.1:40000) hanya dipakai aplikasi yang diarahkan ke proxy dan tidak menyentuh rute atau DNS sistem.
-Karena itu modul ini MENOLAK mode yang membuat terowongan penuh. Satu-satunya pengecualian: cakupan Semua aplikasi, yang mengecualikan
-server Tailscale lebih dulu dan mengembalikan modenya sendiri (warpfull).
+Core rule (proven 2026-12-04): mode `warp` (full tunnel) cuts Tailscale off (UDP dead, node offline), so remote access is lost. Mode `proxy` (SOCKS5
+127.0.0.1:40000) is used only by apps that are pointed at the proxy and does not touch the system's routes or DNS. That is why this module REFUSES modes that
+create a full tunnel. The only exception: All apps coverage, which excludes the Tailscale servers first and puts the mode back itself (warpfull).
 
-Tanpa sudo: `warp-cli` dan `networksetup` berjalan sebagai user ini (anggota grup admin). Tanpa shell dari string.
+No sudo: `warp-cli` and `networksetup` run as this user (a member of the admin group). No shell from a string.
 """
 
 import contextlib
@@ -34,12 +33,12 @@ TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
 SAFE_MODES = ("proxy", "doh", "dot")
 UNSAFE_REASON = "mode itu membuat terowongan penuh dan memutus Tailscale (akses jarak jauh) di Mac ini; pakai 'proxy'"
 
-MACOS_BYPASS = ("*.local", "169.254/16")  # bawaan macOS
+MACOS_BYPASS = ("*.local", "169.254/16")  # macOS defaults
 
 
 def bypass_list():
-    """Alamat yang tidak boleh lewat proxy sistem: lokal, LAN, tailnet, dan domain .lab. Tanpa ini Chrome/Safari tidak bisa membuka panel.lab.
-    Dibaca saat dipakai: akhiran domain lokal bisa berganti di tengah satu perintah (`lab domain set`)."""
+    """Addresses that must not go through the system proxy: local, LAN, tailnet, and the .lab domain. Without this, Chrome/Safari cannot open panel.lab. Read
+    when used: the local domain suffix can change in the middle of a command (`lab domain set`)."""
     return (*MACOS_BYPASS, *(f"*.{t}" for t in active_tlds()), "localhost", "127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "*.ts.net")
 
 
@@ -49,11 +48,12 @@ LABEL = "com.macminiops.warp-guard"
 PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 LOG = HOME / "Library" / "Logs" / "macminiops-warp-guard.log"
 GUARD_INTERVAL = 15
-# Proxy lokal WARP terbukti sering menolak koneksi beberapa detik lalu pulih sendiri (log 2026-12-07: 22:27, 22:58, 23:01, 23:03). Dua cek berjarak 3 dtk
-# terlalu sensitif dan mematikan proxy sistem berulang kali. Kini: toleransi GUARD_GRACE dtk gagal terus-menerus, lalu nyala lagi sendiri.
-GUARD_GRACE = 45  # detik gagal berturut-turut sebelum proxy sistem dimatikan
-GUARD_RESTORE_STABLE = 30  # detik koneksi aktif harus melayani terus sebelum proxy sistem dinyalakan lagi otomatis
-GUARD_AUTO_MAX = 12 * 3600  # setelah ini penjaga berhenti mencoba menyalakan lagi
+# WARP's local proxy often refuses connections for a few seconds and then recovers by itself (proven: log 2026-12-07, 22:27, 22:58, 23:01, 23:03). Two checks
+# 3 s apart were too sensitive and turned the system proxy off again and again. Now: GUARD_GRACE s of continuous failure are tolerated, and afterwards it turns
+# back on by itself.
+GUARD_GRACE = 45  # seconds of continuous failure before the system proxy is turned off
+GUARD_RESTORE_STABLE = 30  # seconds the active connection must keep serving before the system proxy is turned back on automatically
+GUARD_AUTO_MAX = 12 * 3600  # after this the guard stops trying to turn it back on
 
 
 class WarpError(Exception):
@@ -61,7 +61,7 @@ class WarpError(Exception):
 
 
 def _run(argv, timeout=20) -> "subprocess.CompletedProcess[str]":
-    """Satu pintu menjalankan program (list argumen, tanpa shell). Diganti pada tes."""
+    """The single place that runs programs (list of arguments, no shell). Replaced in tests."""
     try:
         return subprocess.run(argv, env=ENV, text=True, capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired as e:
@@ -77,11 +77,11 @@ def cli_path():
     return None
 
 
-# ----------------------------------------------------------------- parsing (murni, diuji)
+# ----------------------------------------------------------------- parsing (pure, tested)
 
 
 def parse_mode(settings_text):
-    """Mode dari keluaran `warp-cli settings`. Kembalikan (mode, mentah). Mode tak dikenal dianggap tidak aman."""
+    """The mode from the output of `warp-cli settings`. Returns (mode, raw). An unknown mode counts as unsafe."""
     raw = ""
     for ln in settings_text.splitlines():
         m = re.search(r"\bMode:\s*(.+?)\s*$", ln)
@@ -139,7 +139,7 @@ def parse_trace(text):
 
 
 def mask_ip(ip):
-    """Samarkan alamat untuk ditampilkan: IPv4 a.b.*.*, IPv6 dua grup pertama. Alamat penuh tidak pernah keluar dari modul ini."""
+    """Mask an address for display: IPv4 a.b.*.*, IPv6 the first two groups. The full address never leaves this module."""
     ip = (ip or "").strip()
     if re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", ip):
         a, b = ip.split(".")[:2]
@@ -161,18 +161,18 @@ def parse_socks(text):
 
 
 def _source_ports():
-    """Port semua sumber proxy yang dikenal (WARP + sumber terdaftar). Ringan: tidak memanggil warp-cli."""
+    """Ports of all known proxy sources (WARP + registered sources). Cheap: does not call warp-cli."""
     from labcli import proxysrc
 
     return {PROXY_PORT, *(s["port"] for s in proxysrc.load()["sources"].values())}
 
 
-# Semua port yang bisa dibagikan panel: WARP 40000, sumber lain dari proxysrc.BASE_PORT.
+# Every port the panel can hand out: WARP 40000, other sources from proxysrc.BASE_PORT on.
 PANEL_PORTS = range(40000, 40400)
 
 
 def panel_port(port):
-    """Port ini milik panel? Juga benar untuk sumber yang tidak lagi aktif atau sudah dihapus, supaya aplikasi yang masih menunjuk ke sana bisa dikembalikan."""
+    """Does this port belong to the panel? Also true for a source no longer active or already removed, so that apps still pointing there can be restored."""
     return port in PANEL_PORTS or port in _source_ports()
 
 
@@ -180,7 +180,7 @@ NONE_CHOSEN = "belum ada koneksi yang dipilih; pilih salah satu dulu"
 
 
 def source_name():
-    """Nama koneksi yang dipilih, untuk pesan dan log."""
+    """Name of the chosen connection, for messages and logs."""
     from labcli import proxysrc
 
     reg = proxysrc.load()
@@ -193,12 +193,12 @@ def source_name():
 
 
 def not_serving(info):
-    """Alasan proxy belum bisa dipakai, dari egress_info()."""
+    """Why the proxy cannot be used yet, from egress_info()."""
     return f"koneksi {source_name()} belum melayani; sambungkan dulu" if info.get("source", "warp") else NONE_CHOSEN
 
 
 def active_source(run=None):
-    """(id, port) koneksi yang dipilih; (None, None) bila tidak ada."""
+    """(id, port) of the chosen connection; (None, None) when there is none."""
     from labcli import proxysrc
 
     sid = proxysrc.active_id()
@@ -208,7 +208,7 @@ def active_source(run=None):
 
 
 def _port_serving(sid, port, probe=False):
-    """Koneksi selain WARP melayani? Port lokal yang terbuka saja belum cukup: server yang dipakai juga harus menjawab. probe=True mengujinya sekarang."""
+    """Is a connection other than WARP serving? An open local port alone is not enough: the server in use must answer too. probe=True tests it now."""
     from labcli import proxysrc
 
     s = proxysrc.load()["sources"].get(sid) or {}
@@ -220,7 +220,7 @@ def _port_serving(sid, port, probe=False):
 
 
 def egress_info(run=None):
-    """Seperti warp_info() untuk kebutuhan proxy aplikasi: port dan keaktifan SUMBER AKTIF (WARP atau sumber lain)."""
+    """Like warp_info(), for what app proxies need: the port and liveness of the ACTIVE SOURCE (WARP or another source)."""
     sid, port = active_source(run)
     if sid is None:
         return {"proxy_port": 0, "proxy_alive": False, "source": None}
@@ -235,7 +235,7 @@ def is_ours(socks):
 
 
 def parse_services(text):
-    """Layanan jaringan yang aktif (baris berbintang = dimatikan, baris pertama = keterangan)."""
+    """The active network services (a line with an asterisk = disabled, the first line = explanation)."""
     out = []
     for ln in (text or "").splitlines()[1:]:
         ln = ln.strip()
@@ -307,7 +307,7 @@ def warp_info(run=None):
     rg = run([p, "registration", "show"], timeout=10)
     info["registered"] = rg.returncode == 0 and "account type" in rg.stdout.lower()
     info["proxy_alive"] = info["state"] == "connected" and info["mode"] == "proxy" and proxy_alive(port=info["proxy_port"])
-    info["full"] = info["mode"] == "warp" and _full_is_ours()  # terowongan penuh yang dipasang cakupan Semua aplikasi
+    info["full"] = info["mode"] == "warp" and _full_is_ours()  # the full tunnel set up by All apps coverage
     info["mode_safe"] = info["mode_safe"] or info["full"]
     return info
 
@@ -321,7 +321,7 @@ def warp_connect(run=None):
         raise WarpError("WARP belum terdaftar (buka aplikasi WARP sekali untuk mendaftar)")
     if not info["mode_safe"]:
         raise WarpError(f"mode saat ini '{info['mode_raw'] or info['mode']}' tidak aman: {UNSAFE_REASON}. Jalankan: lab warp mode proxy")
-    if _full_is_ours():  # modenya bisa saja diganti lewat aplikasi WARP selama Semua aplikasi menyala
+    if _full_is_ours():  # the mode may have been changed in the WARP app while All apps was on
         from labcli import warpfull
 
         warpfull.up(run)
@@ -331,7 +331,7 @@ def warp_connect(run=None):
 
 
 def _carries_sysproxy(run):
-    """Proxy sistem (atau rencana nyala ulang penjaga) bergantung pada WARP? Bila koneksi lain yang aktif, memutus WARP tidak boleh ikut mematikannya."""
+    """Does the system proxy (or the guard's plan to turn it back on) rely on WARP? With another connection active, disconnecting WARP must not turn it off."""
     if active_source(run)[0] == "warp":
         return True
     port = warp_info(run)["proxy_port"]
@@ -339,13 +339,13 @@ def _carries_sysproxy(run):
 
 
 def warp_disconnect(run=None, state_path=None):
-    """Mengembalikan daftar layanan jaringan yang proxy sistemnya ikut dimatikan."""
+    """Returns the list of network services whose system proxy was turned off along with it."""
     run = run or _run
-    # Selalu, bukan hanya saat proxy sistem menyala: bila penjaga sudah mematikannya duluan (WARP berhenti melayani), rencana
-    # "nyalakan lagi saat WARP pulih" dan catatan last_off tetap harus dibatalkan. Kalau tidak, peringatan tertinggal dan proxy
-    # sistem menyala sendiri begitu WARP disambung lagi. sysproxy_off idempoten (tidak ada yang dipulihkan bila sudah mati).
-    # Mode ketat: proxy sistem sengaja tetap menunjuk ke WARP yang putus, jadi lalu lintas ditahan dan tidak keluar tanpa proxy.
-    restored = sysproxy_off(run, state_path) if _carries_sysproxy(run) and not _holding(run, state_path) else []  # lebih dulu: proxy sistem yang menunjuk ke WARP mati memutus internet
+    # Always, not only while the system proxy is on: when the guard has already turned it off (WARP stopped serving), the plan to "turn it back on once WARP
+    # recovers" and the last_off record must still be canceled. Otherwise a stale alert stays behind and the system proxy turns on by itself as soon as WARP is
+    # connected again. sysproxy_off is idempotent (nothing is restored when it is already off).
+    # Strict mode: the system proxy is left pointing at the disconnected WARP on purpose, so traffic is held and does not go out without a proxy.
+    restored = sysproxy_off(run, state_path) if _carries_sysproxy(run) and not _holding(run, state_path) else []  # first: a system proxy pointing at a dead WARP cuts the internet
     r = _warp(["disconnect"], run=run)
     if r.returncode:
         raise WarpError("warp-cli disconnect gagal: " + (r.stderr or r.stdout).strip()[-200:])
@@ -364,7 +364,7 @@ def warp_set_mode(mode, run=None):
 
         raise tun.fail("busy")
     if before["mode"] == "proxy" and mode != "proxy" and sysproxy_info(run)["enabled"] and _carries_sysproxy(run) and not is_strict():
-        sysproxy_off(run)  # proxy sistem tidak boleh menunjuk ke proxy yang akan hilang
+        sysproxy_off(run)  # the system proxy must not point at a proxy that is about to disappear
     r = _warp(["mode", mode], run=run)
     if r.returncode:
         raise WarpError("warp-cli mode gagal: " + (r.stderr or r.stdout).strip()[-200:])
@@ -372,13 +372,13 @@ def warp_set_mode(mode, run=None):
     if after["mode"] != mode:
         raise WarpError(f"mode tidak berubah (sekarang '{after['mode']}')")
     if before["state"] == "connected" and after["state"] != "connected":
-        _warp(["connect"], run=run)  # mengganti mode memutus; sambungkan lagi seperti semula
+        _warp(["connect"], run=run)  # changing the mode disconnects; connect again as before
 
 
-# ----------------------------------------------------------------- uji IP keluar
+# ----------------------------------------------------------------- exit IP test
 
 
-# Kode keluar curl yang lazim saat jaringan atau proxy sedang tersendat, dalam bahasa pengguna.
+# Common curl exit codes when the network or the proxy is stalling, in the user's language.
 CURL_REASONS = {
     5: "proxy tidak bisa diselesaikan",
     6: "nama situs tidak ditemukan (DNS)",
@@ -392,7 +392,7 @@ CURL_REASONS = {
 
 
 def _trace_once(port, run):
-    """port = port lokal koneksi yang diuji; None = langsung, tanpa proxy."""
+    """port = local port of the connection under test; None = direct, without a proxy."""
     argv = ["/usr/bin/curl", "-s", "-m", "10"]
     if port:
         argv += ["--socks5-hostname", f"{PROXY_HOST}:{int(port)}"]
@@ -409,8 +409,8 @@ NO_DIRECT = "tidak bisa diukur selama Semua aplikasi menyala"
 
 
 def _trace(port, run=None, sleep=time.sleep):
-    """Satu kali coba ulang setelah jeda singkat: jaringan proxy sesekali tersendat beberapa detik (RTT naik,
-    sambungan direset beruntun), jadi coba ulang seketika sering kena gangguan yang sama."""
+    """One retry after a short pause: a proxy network stalls for a few seconds now and then (RTT goes up, connections are reset one after another), so an
+    immediate retry often runs into the same trouble."""
     run = run or _run
     d, err = _trace_once(port, run)
     if err:
@@ -420,8 +420,8 @@ def _trace(port, run=None, sleep=time.sleep):
 
 
 def ip_check(run=None):
-    """IP yang terlihat dunia luar: langsung vs lewat koneksi aktif. Alamat penuh tidak dikembalikan, hanya yang disamarkan.
-    Kedua jalur diperiksa bersamaan supaya coba ulang tetap muat dalam batas waktu panel (45 dtk)."""
+    """The IP the outside world sees: direct vs through the active connection. Full addresses are not returned, only masked ones. Both paths are checked at the
+    same time so that a retry still fits in the panel's time limit (45 s)."""
     from concurrent.futures import ThreadPoolExecutor
 
     from labcli import tun
@@ -429,8 +429,8 @@ def ip_check(run=None):
     sid, port = active_source(run)
     covered = tun.active()
     if covered and sid == "warp" and _full_is_ours():
-        port = None  # terowongan penuh tidak punya port proxy: jalur biasa Mac ini sudah lewat WARP
-    # semua aplikasi lewat koneksi, juga curl ini: IP tanpa proxy tidak bisa diukur
+        port = None  # a full tunnel has no proxy port: the normal path of this Mac already goes through WARP
+    # all apps go through the connection, this curl too: the IP without a proxy cannot be measured
     with ThreadPoolExecutor(2) as ex:
         fd, fv = ex.submit(lambda: ({}, NO_DIRECT)) if covered else ex.submit(_trace, None, run), ex.submit(_trace, port, run) if sid else ex.submit(lambda: ({}, NONE_CHOSEN))
         (direct, derr), (via, verr) = fd.result(), fv.result()
@@ -439,9 +439,9 @@ def ip_check(run=None):
         "direct": {"ip": mask_ip(direct.get("ip")), "colo": direct.get("colo", ""), "warp": direct.get("warp", ""), "error": derr},
         "proxy": {"ip": mask_ip(via.get("ip")), "colo": via.get("colo", ""), "warp": via.get("warp", ""), "error": verr},
     }
-    # WARP melaporkan sendiri apakah lalu lintas benar lewat jaringannya; koneksi lain cukup dibuktikan dari IP yang berbeda.
+    # WARP itself reports whether traffic really goes through its network; for other connections a different IP is proof enough.
     out["hidden"] = bool(direct.get("ip") and via.get("ip") and direct["ip"] != via["ip"] and (sid != "warp" or via.get("warp") in ("on", "plus")))
-    # Salah satu jalur gagal: tidak bisa dibandingkan. Ini bukan bukti IP bocor, jadi jangan dilaporkan "tidak tersembunyi".
+    # One of the paths failed: they cannot be compared. That is no proof of a leaking IP, so do not report "not hidden".
     out["unknown"] = not (direct.get("ip") and via.get("ip"))
     out["at"] = int(time.time())
     if sid and not out["unknown"]:
@@ -450,7 +450,7 @@ def ip_check(run=None):
 
 
 def _remember_check(sid, via, direct, at):
-    """Hasil Cek IP juga dipakai baris koneksinya, supaya keduanya tidak pernah berbeda pendapat."""
+    """The result of Check IP is also used by the row of the connection, so that the two never disagree."""
     from labcli import proxysrc, proxystat
 
     old = proxystat.read("check", sid)
@@ -470,7 +470,7 @@ def enabled_services(run=None):
 
 
 def network_services(run=None):
-    """(yang aktif, semua yang terdaftar). Gagal membaca = galat, bukan "tidak ada layanan": proxy yang masih menyala akan dikira sudah mati."""
+    """(the active ones, all registered ones). A failed reading = an error, not "no services": a proxy that is still on would be taken for off."""
     r = _ns(["-listallnetworkservices"], run)
     if r.returncode:
         raise WarpError("daftar layanan jaringan macOS tidak terbaca; tidak ada yang diubah, coba lagi")
@@ -515,8 +515,8 @@ def _holding(run, state_path=None):
 
 
 def set_strict(on, state_path=None):
-    """Mode ketat: koneksi yang mati tidak membuat proxy sistem dimatikan. Hanya pengaturan; proxy sistem sendiri tidak disentuh di sini.
-    Dimatikan saat lalu lintas sedang ditahan: penjaga kembali ke perilaku biasa pada pemeriksaan berikutnya."""
+    """Strict mode: a dead connection does not cause the system proxy to be turned off. Only the setting; the system proxy itself is not touched here. Turned
+    off while traffic is being held: the guard goes back to its normal behavior at the next check."""
     st = load_state(state_path)
     st["strict"] = bool(on)
     if not on:
@@ -552,8 +552,8 @@ def _set_bypass(svc, items, run):
 
 
 def _original(svc, cur, run):
-    """Pengaturan sebelum proxy panel dinyalakan. Proxy panel sendiri bukan pengaturan semula (catatannya hilang, atau layanannya diganti nama
-    selagi menyala): dicatat apa adanya, mematikannya justru menyalakannya lagi."""
+    """The settings from before the panel's proxy was turned on. The panel's own proxy is not an original setting (its record was lost, or the service was
+    renamed while it was on): if it were recorded as it is, turning it off would turn it on again."""
     bypass = service_bypass(svc, run)
     if not is_ours(cur):
         return {"prev_enabled": cur["enabled"], "prev_server": cur["server"], "prev_port": cur["port"], "prev_bypass": bypass}
@@ -562,14 +562,14 @@ def _original(svc, cur, run):
 
 
 def _restore_socks(svc, server, port, enabled, run):
-    """Tulis ulang alamat dan port lama (kosong pun), BARU atur menyala/mati. Urutan ini wajib: macOS menyalakan proxy setiap kali
-    alamatnya diatur, jadi tanpa langkah terakhir proxy 'kosong' malah menyala."""
+    """Write the old address and port back (even when empty), and only THEN set on/off. This order is mandatory: macOS turns the proxy on every time its
+    address is set, so without the last step an 'empty' proxy would end up on."""
     _ns(["-setsocksfirewallproxy", svc, server, str(port)], run)
     _ns(["-setsocksfirewallproxystate", svc, "on" if enabled else "off"], run)
 
 
 def sysproxy_on(run=None, state_path=None, wait=True, from_guard=False):
-    """from_guard=True: dipanggil penjaga sendiri. Agennya jelas sudah termuat, dan memuat ulang (bootout) dari dalam berarti membunuh diri sendiri."""
+    """from_guard=True: called by the guard itself. Its agent is clearly loaded already, and reloading it (bootout) from inside would mean killing itself."""
     run = run or _run
     sid, port = active_source(run)
     if sid is None:
@@ -609,26 +609,26 @@ def sysproxy_on(run=None, state_path=None, wait=True, from_guard=False):
             done.append(svc)
         state = load_state(state_path)
         stale = [state.pop(k, None) for k in ("guard", "held")]
-        if any(x is not None for x in stale):  # dinyalakan (oleh Anda atau penjaga): tidak ada lagi yang menunggu atau ditahan
+        if any(x is not None for x in stale):  # turned on (by you or the guard): nothing is waiting or held anymore
             save_state(state, state_path)
         if not from_guard:
-            install_guard()  # gagal = ikut diurungkan: tanpa penjaga, koneksi yang mati nanti memutus internet tanpa batas waktu
+            install_guard()  # failure = undone as well: without the guard, a connection that dies later cuts the internet with no time limit
     except WarpError:
-        # Yang tadinya sudah lewat koneksi lama dikembalikan ke koneksi lama itu, bukan dimatikan: gagal pindah tidak boleh membuat aplikasi keluar tanpa proxy.
+        # Services that already went through the old connection are put back on it, not turned off: a failed switch must not make apps go out without a proxy.
         for svc, old_port in moved:
             _ns(["-setsocksfirewallproxy", svc, PROXY_HOST, str(old_port)], run)
             _ns(["-setsocksfirewallproxystate", svc, "on"], run)
         back = {svc for svc, _ in moved}
-        with contextlib.suppress(WarpError):  # alasan yang dilaporkan tetap kegagalan yang pertama
+        with contextlib.suppress(WarpError):  # the reported reason stays the first failure
             sysproxy_off(run, state_path, only=[svc for svc in done if svc not in back], keep_guard=True)
         raise
     return done
 
 
 def sysproxy_off(run=None, state_path=None, only=None, keep_guard=False):
-    """Kembalikan proxy sistem persis seperti sebelum dinyalakan (termasuk daftar bypass lama). Idempoten. Yang ternyata masih menyala dilaporkan
-    sebagai galat dan catatannya disimpan untuk percobaan berikutnya. Layanan yang dinonaktifkan ikut dikembalikan: proxynya tersimpan di sana.
-    keep_guard=True (hanya dari penjaga sendiri): jangan batalkan rencana nyala ulang otomatis dan jangan copot penjaga."""
+    """Put the system proxy back exactly as it was before it was turned on (including the old bypass list). Idempotent. Whatever turns out to be still on is
+    reported as an error and its record is kept for the next attempt. Disabled services are put back too: their proxy is stored there.
+    keep_guard=True (only from the guard itself): do not cancel the plan to turn it back on automatically, and do not remove the guard."""
     run = run or _run
     live, known = network_services(run)
     state = load_state(state_path)
@@ -649,10 +649,10 @@ def sysproxy_off(run=None, state_path=None, only=None, keep_guard=False):
             continue
         state["services"].pop(svc, None)
         restored.append(svc)
-    if only is None:  # layanan yang sudah dihapus dari macOS: tidak ada lagi yang dikembalikan, dan penjaga tidak perlu menunggunya
+    if only is None:  # services that were removed from macOS: nothing is left to put back, and the guard does not have to wait for them
         state["services"] = {k: v for k, v in state["services"].items() if k in known}
     if not keep_guard:
-        state.pop("guard", None)  # dimatikan sengaja (Anda, putus WARP, copot): batalkan nyala ulang otomatis
+        state.pop("guard", None)  # turned off on purpose (by you, by disconnecting WARP, by uninstalling): cancel the automatic turn-on
         state.pop("last_off", None)
         state.pop("held", None)
     save_state(state, state_path)
@@ -663,7 +663,7 @@ def sysproxy_off(run=None, state_path=None, only=None, keep_guard=False):
     return restored
 
 
-# ----------------------------------------------------------------- penjaga (LaunchAgent)
+# ----------------------------------------------------------------- guard (LaunchAgent)
 
 
 def guard_plist():
@@ -693,7 +693,7 @@ def install_guard():
 
 
 def remove_guard():
-    try:  # berkas dulu: bila dipanggil penjaga sendiri, bootout mematikan proses ini saat itu juga
+    try:  # the file first: when the guard itself calls this, bootout kills this process on the spot
         PLIST.unlink()
     except OSError:
         pass
@@ -705,11 +705,11 @@ def _glog(msg):
 
 
 def guard_once(run=None, state_path=None, now=None):
-    """Dipanggil tiap GUARD_INTERVAL dtk oleh LaunchAgent. Proxy sistem menyala tetapi koneksi aktif tidak melayani: tunggu GUARD_GRACE dtk (proxy lokal
-    WARP sering menolak sebentar lalu pulih sendiri); bila masih gagal, matikan proxy sistem supaya internet tidak ikut mati dan CATAT di log. Penjaga tetap
-    hidup: begitu sumber melayani stabil GUARD_RESTORE_STABLE dtk, proxy sistem dinyalakan lagi (maksimal GUARD_AUTO_MAX dtk). Dimatikan sengaja
-    (panel, lab, putus WARP yang sedang dipakai) membatalkan nyala ulang itu. Mode ketat: proxy sistem tidak pernah dimatikan di sini, hanya dicatat
-    bahwa lalu lintas ditahan. Hasil: ok | waiting | disabled | held | restored | idle | gave-up."""
+    """Called every GUARD_INTERVAL s by the LaunchAgent. The system proxy is on but the active connection does not serve: wait GUARD_GRACE s (WARP's local
+    proxy often refuses for a moment and then recovers by itself); if it still fails, turn the system proxy off so that the internet does not die with it
+    and RECORD it in the log. The guard stays alive: once the source has served steadily for GUARD_RESTORE_STABLE s, the system proxy is turned back on
+    (for at most GUARD_AUTO_MAX s). Turning it off on purpose (panel, lab, disconnecting the WARP in use) cancels that. Strict mode: the system proxy is
+    never turned off here, it is only recorded that traffic is held. Result: ok | waiting | disabled | held | restored | idle | gave-up."""
     from labcli import proxysrc
 
     run = run or _run
@@ -717,12 +717,12 @@ def guard_once(run=None, state_path=None, now=None):
 
     def serving():
         sid, port = active_source(run)
-        if sid is None:  # tidak ada yang dipilih: tidak pernah jatuh ke WARP
+        if sid is None:  # none chosen: never fall back to WARP
             return False
         return warp_info(run)["proxy_alive"] if sid == "warp" else _port_serving(sid, port, probe=True)
 
     def chosen(st):
-        """Pilihan pengguna yang membatalkan hasil pemeriksaan ini bila berubah: koneksinya, layanan yang diatur, dan rencana nyala ulang."""
+        """The user's choices that void the result of this check when they change: the connection, the configured services, and the plan to turn it back on."""
         return proxysrc.active_id(), st["services"], (st.get("guard") or {}).get("auto_off")
 
     state = load_state(state_path)
@@ -730,13 +730,13 @@ def guard_once(run=None, state_path=None, now=None):
     g = state.setdefault("guard", {})
 
     def check():
-        """(melayani, masih berlaku). Memeriksa koneksi yang mati bisa belasan detik; bila selagi itu proxy sistem dimatikan, rencananya dibatalkan,
-        atau koneksinya diganti, hasilnya tidak boleh dipakai: putaran berikutnya mulai dari keadaan yang baru."""
+        """(serving, still valid). Checking a dead connection can take more than ten seconds; if in the meantime the system proxy is turned off, the plan is
+        canceled, or the connection is changed, the result must not be used: the next round starts from the new state."""
         ok = serving()
         return ok, chosen(load_state(state_path)) == seen
 
     def keep():
-        """Hanya catatan milik penjaga yang ditulis; sisanya dibaca ulang, supaya mode ketat yang baru diganti tidak tertimpa salinan lama."""
+        """Only the guard's own records are written; the rest is read again, so that a strict mode changed just now is not overwritten by an old copy."""
         nonlocal seen
         st = load_state(state_path)
         if chosen(st) != seen:
@@ -750,21 +750,21 @@ def guard_once(run=None, state_path=None, now=None):
         seen = chosen(st)
 
     def own_change():
-        """sysproxy_on dan sysproxy_off yang dipanggil penjaga sendiri juga mengubah catatan layanan; itu bukan pembatalan oleh pengguna."""
+        """sysproxy_on and sysproxy_off called by the guard itself change the service records too; that is not a cancellation by the user."""
         nonlocal seen
         now_there = chosen(load_state(state_path))
         if now_there[2] == seen[2]:
             seen = (seen[0], *now_there[1:])
 
     if not sysproxy_info(run)["enabled"]:
-        if state.pop("held", None) is not None:  # dimatikan lewat Pengaturan Sistem: tidak ada lagi yang ditahan
+        if state.pop("held", None) is not None:  # turned off in System Settings: nothing is held anymore
             keep()
         auto = g.get("auto_off")
         if not isinstance(auto, dict):
             if not state["services"]:
                 remove_guard()
             return "idle"
-        if active_source(run)[0] is None:  # koneksinya dihapus: tidak ada lagi yang bisa dinyalakan ulang
+        if active_source(run)[0] is None:  # the connection was removed: there is nothing left to turn back on
             state.pop("last_off", None)
             g.clear()
             keep()
@@ -801,7 +801,7 @@ def guard_once(run=None, state_path=None, now=None):
 
     lo = state.get("last_off")
     if isinstance(lo, dict) and isinstance(lo.get("off_at"), (int, float)) and "on_at" not in lo:
-        # Menyala lagi (oleh penjaga, panel, atau Pengaturan macOS): catat kapan, supaya lamanya mati terlihat di log dan di panel.
+        # On again (by the guard, the panel, or macOS Settings): record when, so that the log and the panel show how long it was off.
         lo["on_at"] = now
         by_guard = g.pop("auto_off", None) is None
         keep()
@@ -842,11 +842,11 @@ def guard_once(run=None, state_path=None, now=None):
     before = state.get("last_off")
     g.pop("fail_since", None)
     g["auto_off"] = {"at": now}
-    state["last_off"] = {"off_at": now}  # di luar "guard": bertahan setelah menyala lagi, supaya panel bisa bilang kapan dan berapa lama
+    state["last_off"] = {"off_at": now}  # outside "guard": it survives turning on again, so that the panel can say when and for how long
     keep()
     try:
         sysproxy_off(run, state_path, keep_guard=True)
-    except WarpError as e:  # belum mati: jangan mencatat seolah-olah sudah, dan coba lagi pada putaran berikutnya
+    except WarpError as e:  # not off yet: do not record it as if it were, and try again in the next round
         _glog("gagal mematikan proxy sistem: " + str(e))
         own_change()
         del g["auto_off"]
@@ -857,14 +857,14 @@ def guard_once(run=None, state_path=None, now=None):
     return "disabled"
 
 
-# ----------------------------------------------------------------- pasang dan hapus (terpandu, password sudo lewat stdin)
+# ----------------------------------------------------------------- install and remove (guided, sudo password through stdin)
 
 BREW_BIN = "/opt/homebrew/bin/brew"
 CASK = "cloudflare-warp"
 INSTALLER = "/usr/sbin/installer"
 PKGUTIL = "/usr/sbin/pkgutil"
-SIGNER = re.compile(r"^\s*1\. Developer ID Installer: .*\(68WVV388M8\)$", re.M)  # Team ID Cloudflare; nama berkasnya saja sudah memuat "Cloudflare"
-UPDATER = APP + "/Contents/Resources/warp-updater"  # jalur resmi Cloudflare: sama dengan uninstall.sh -f
+SIGNER = re.compile(r"^\s*1\. Developer ID Installer: .*\(68WVV388M8\)$", re.M)  # Cloudflare's Team ID; the file name alone already contains "Cloudflare"
+UPDATER = APP + "/Contents/Resources/warp-updater"  # Cloudflare's official way: the same as uninstall.sh -f
 
 
 def is_installed():
@@ -872,7 +872,7 @@ def is_installed():
 
 
 def _put_package(runner, run):
-    """Unduh, periksa, lalu pasang paketnya. Mengembalikan langkah yang selesai."""
+    """Download, check, then install the package. Returns the steps that were completed."""
     runner.say("Mengunduh paket resmi (Homebrew memeriksa checksum):")
     r = run([BREW_BIN, "fetch", "--cask", CASK], timeout=900)
     if r.returncode:
@@ -888,9 +888,9 @@ def _put_package(runner, run):
 
 
 def warp_install(runner, run=None, sleep=time.sleep, tries=30):
-    """Pasang WARP. Urutan: unduh paket (Homebrew memeriksa checksum, tanpa sudo) -> periksa tanda tangan -> satu langkah `installer`
-    (sudo, password lewat stdin) -> daftar -> mode proxy. TIDAK menyambung: instalasi baru bawaannya terowongan penuh yang memutus Tailscale,
-    jadi mode proxy dipasang lebih dulu dan menyambung adalah langkah terpisah."""
+    """Install WARP. Order: download the package (Homebrew verifies the checksum, no sudo) -> check the signature -> a single `installer` step (sudo, password
+    through stdin) -> register -> proxy mode. It does NOT connect: a new installation defaults to the full tunnel, which cuts Tailscale off, so proxy mode
+    is set first and connecting is a separate step."""
     run = run or _run
     there = is_installed()
 
@@ -906,7 +906,7 @@ def warp_install(runner, run=None, sleep=time.sleep, tries=30):
         runner.say("Rencana: unduh paket resmi lewat Homebrew (checksum), periksa tanda tangan, pasang dengan installer, daftar, atur mode proxy.")
         runner.sudo("pasang paket Cloudflare WARP", [INSTALLER, "-pkg", "<paket hasil unduhan>", "-target", "/"])
         return ["dry-run"]
-    steps = [] if there else _put_package(runner, run)  # pemasangan sebelumnya berhenti sebelum terdaftar: lanjutkan dari sana
+    steps = [] if there else _put_package(runner, run)  # the previous installation stopped before registering: continue from there
     for _ in range(tries):
         p = cli_path()
         if p and parse_state(run([p, "status"], timeout=10).stdout)[0] != "unavailable":
@@ -914,14 +914,14 @@ def warp_install(runner, run=None, sleep=time.sleep, tries=30):
         sleep(2)
     else:
         raise WarpError("WARP terpasang tetapi daemon belum menjawab; coba lagi beberapa saat atau mulai ulang Mac")
-    finished()  # baru terbaca sesudah daemonnya menjawab; modenya milik pengguna
+    finished()  # readable only once the daemon answers; the mode belongs to the user
     p = cli_path()
     if not warp_info(run)["registered"]:
         r = run([p, "--accept-tos", "registration", "new"], timeout=60)
         if r.returncode:
             raise WarpError("pendaftaran gagal: " + (r.stderr or r.stdout).strip()[-200:])
         steps.append("daftar")
-    run([p, "disconnect"], timeout=15)  # jaga-jaga: pastikan tidak ada sambungan penuh sebelum mode diatur
+    run([p, "disconnect"], timeout=15)  # just in case: make sure there is no full connection before the mode is set
     r = run([p, "mode", "proxy"], timeout=15)
     if r.returncode:
         raise WarpError("gagal mengatur mode proxy: " + (r.stderr or r.stdout).strip()[-200:])
@@ -930,8 +930,8 @@ def warp_install(runner, run=None, sleep=time.sleep, tries=30):
 
 
 def warp_uninstall(runner, run=None):
-    """Hapus WARP lewat jalur resmi Cloudflare. Sama dengan menghapus koneksi lain: ditolak selama proxy sistem menyala lewat WARP,
-    dan bila WARP yang dipilih, sesudahnya tidak ada koneksi yang dipilih."""
+    """Remove WARP the official Cloudflare way. Same as removing any other connection: refused while the system proxy is on through WARP, and when WARP was
+    the chosen one, no connection is chosen afterwards."""
     from labcli import proxysrc, tun
 
     run = run or _run
@@ -965,12 +965,12 @@ def warp_uninstall(runner, run=None):
     return steps
 
 
-# ----------------------------------------------------------------- status gabungan dan perintah
+# ----------------------------------------------------------------- combined status and commands
 
 
 def status(run=None):
     info = warp_info(run)
-    info["sysproxy"] = sysproxy_info(run)  # juga tanpa WARP: proxy sistem bisa memakai koneksi lain
+    info["sysproxy"] = sysproxy_info(run)  # also without WARP: the system proxy can use another connection
     info["safe_modes"] = list(SAFE_MODES)
     info["proxy_url"] = f"socks5://{PROXY_HOST}:{info['proxy_port']}"
     info["docker_proxy_url"] = f"socks5://host.docker.internal:{info['proxy_port']}"
@@ -1015,7 +1015,7 @@ def warp_cmd(a):
                 print(json.dumps({"strict": is_strict()}))
         elif a.act == "guard":
             r = guard_once()
-            if sys.stdout.isatty():  # LaunchAgent: log hanya berisi kejadian (guard_once menulisnya sendiri), bukan "ok" tiap 15 dtk
+            if sys.stdout.isatty():  # LaunchAgent: the log holds only events (guard_once writes them itself), not an "ok" every 15 s
                 print(r)
         elif a.act == "app":
             from labcli import appproxy

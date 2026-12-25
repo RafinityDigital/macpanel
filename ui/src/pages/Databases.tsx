@@ -31,10 +31,10 @@ export default function Databases({ sub = "" }: { sub?: string }) {
   const svcs = useServices();
   const ENGINE_LABEL = engineLabels(svcs.data?.services);
   const { data, error, loading, reload } = useLoad(() => get<{ databases: Record<Engine, string[]>; system: string[] }>("/api/db"));
-  // Ukuran hanya pelengkap: bila gagal dibaca, daftar tetap tampil tanpa ukuran. Dimuat ulang tiap daftar berubah.
+  // Sizes are only an extra: if they cannot be read, the list is still shown without them. Reloaded whenever the list changes.
   const sizes = useLoad(() => get<{ sizes: Record<string, Record<string, number>> }>("/api/db/sizes"), [data]);
   const isSys = (n: string) => (data?.system ?? ["dev"]).includes(n);
-  /** Mesin yang dipilihkan di formulir; "" = dibuka dari tombol umum. */
+  /** The engine preselected in the form; "" = opened from the general button. */
   const [adding, setAdding] = useState<Engine | "" | null>(null);
   const [switching, setSwitching] = useState<Engine | null>(null);
   const [eng, setEng] = useState("all");
@@ -44,7 +44,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const busy = useBusy();
-  // Server yang mati mengirim daftar kosong. Tanpa keterangan ini kartu berkata "belum ada database" padahal datanya masih ada.
+  // A stopped server sends an empty list. Without this note the card would say "no databases yet" although the data is still there.
   const engineState = (en: Engine) => engineOff(svcs.data?.services, en);
   const isDown = (en: Engine) => engineState(en) !== "" && (data?.databases[en] ?? []).length === 0;
   const addFrom = () => setAdding(eng === "all" ? "" : (eng as Engine));
@@ -213,7 +213,7 @@ function AddDB({ want, onClose, onDone }: { want: Engine | ""; onClose: () => vo
   const svcs = useServices().data?.services;
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Engine | "">(want);
-  // Mesin yang diminta bila bisa dipakai, kalau tidak yang pertama berjalan. Mati semua: formulirnya mengatakannya sebelum dikirim.
+  // The requested engine if it can be used, otherwise the first one that is running. All stopped: the form says so before it is sent.
   const engine = picked && !engineOff(svcs, picked) ? picked : usableEngine(svcs);
   const noneUp = !!engineOff(svcs, engine);
   const [env, setEnv] = useState("");

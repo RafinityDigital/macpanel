@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, us
 ` + hooksSchema + trustSchema + settingsSchema + loginSchema + alertSchema
 
 const (
-	// DefaultIdle: lama tanpa sentuhan sebelum sesi berakhir bila belum diatur. Nilai yang berlaku selalu dari Store.IdleTTL.
+	// DefaultIdle: the time without a touch before a session ends when nothing is set. The value in effect always comes from Store.IdleTTL.
 	DefaultIdle = 30 * time.Minute
 	AbsTTL      = 12 * time.Hour
 	PwdTTL      = 5 * time.Minute
@@ -50,8 +50,8 @@ type Session struct {
 	Expires  int64
 	StepUp   int64
 	Role     string
-	Idle     time.Duration // batas tanpa sentuhan yang berlaku saat sesi ini dibaca (lihat IdleTTL)
-	// sesi token API (tanpa cookie): Via="token", Scope read|operate|full
+	Idle     time.Duration // the limit without a touch that applied when this session was read (see IdleTTL)
+	// session of an API token (no cookie): Via="token", Scope read|operate|full
 	MustChange bool
 	Via        string
 	Scope      string
@@ -128,7 +128,7 @@ func (s *Store) NewSession(uid int64, stage string, now time.Time) (string, *Ses
 	if stage == "pwd" {
 		ttl = PwdTTL
 	}
-	// Sesi ditinggalkan tidak pernah diperiksa lagi (hanya dihapus saat tokennya dipakai), jadi dipangkas tiap login baru.
+	// Abandoned sessions are never checked again (a session is only deleted when its token is used), so they are pruned at every new sign-in.
 	_, _ = s.DB.Exec("DELETE FROM sessions WHERE expires<=? OR (stage='full' AND last_seen<=?)", now.Unix(), now.Add(-s.IdleTTL()).Unix())
 	ss := &Session{ID: crypto.Sha256hex(tok), UserID: uid, Stage: stage, CSRF: crypto.RandToken(), LastSeen: now.Unix(), Expires: now.Add(ttl).Unix()}
 	_, _ = s.DB.Exec("INSERT INTO sessions(id,user_id,stage,csrf,created,last_seen,expires) VALUES(?,?,?,?,?,?,?)",
@@ -136,7 +136,7 @@ func (s *Store) NewSession(uid int64, stage string, now time.Time) (string, *Ses
 	return tok, ss
 }
 
-// GetSession: idle = sudah berapa lama pemiliknya tidak menyentuh halaman (0 = permintaan ini dari pemiliknya, atau klien tidak menyebutnya).
+// GetSession: idle = how long the owner has not touched the page (0 = this request comes from the owner, or the client does not say).
 func (s *Store) GetSession(tok string, now time.Time, idle time.Duration) *Session {
 	if tok == "" || len(tok) > 100 {
 		return nil
@@ -176,24 +176,23 @@ func (s *Store) CountAttempts(k string, since time.Time) int {
 
 func (s *Store) ClearAttempts(k string) { _, _ = s.DB.Exec("DELETE FROM attempts WHERE k=?", k) }
 
-// Limit: paling banyak Max percobaan untuk satu kunci dalam jendela penguncian.
+// Limit: at most Max attempts for one key within the lockout window.
 type Limit struct {
 	Key string
 	Max int
 }
 
-// TakeAttempts memeriksa semua batas dan mencatat satu percobaan per kunci dalam SATU transaksi. CountAttempts lalu AddAttempt adalah dua
-// langkah: permintaan serentak sama-sama lolos pemeriksaan sebelum ada kegagalan yang tercatat, sehingga batasnya tidak berlaku.
-// ok=false: salah satu kunci sudah penuh (atau basis data tidak bisa dibaca) dan tidak ada yang dicatat. ids diberikan ke
-// ReturnAttempts bila percobaannya ternyata sah.
+// TakeAttempts checks all limits and records one attempt per key in ONE transaction. CountAttempts followed by AddAttempt is two steps: simultaneous requests
+// all pass the check before any failure is recorded, so the limit has no effect. ok=false: one of the keys is already full (or the database cannot be read) and
+// nothing is recorded. ids is given to ReturnAttempts when the attempt turns out to be valid.
 func (s *Store) TakeAttempts(limits []Limit, since, now time.Time) (ids []int64, ok bool) {
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return nil, false
 	}
 	defer tx.Rollback()
-	// Pernyataan pertama menulis supaya kunci tulis didapat di awal; memulai dengan membaca bisa gagal (SQLITE_BUSY_SNAPSHOT) bila perintah
-	// `panel ...` di terminal menulis di sela keduanya.
+	// The first statement writes so that the write lock is taken at the start; starting with a read can fail (SQLITE_BUSY_SNAPSHOT) when a `panel ...` command
+	// in the terminal writes between the two.
 	if _, err := tx.Exec("DELETE FROM attempts WHERE at<?", now.Add(-time.Hour).Unix()); err != nil {
 		return nil, false
 	}
@@ -217,7 +216,7 @@ func (s *Store) TakeAttempts(limits []Limit, since, now time.Time) (ids []int64,
 	return ids, true
 }
 
-// ReturnAttempts menghapus percobaan yang dicatat TakeAttempts (percobaannya sah, jadi tidak dihitung).
+// ReturnAttempts deletes the attempts that TakeAttempts recorded (the attempt was valid, so it does not count).
 func (s *Store) ReturnAttempts(ids []int64) {
 	for _, id := range ids {
 		_, _ = s.DB.Exec("DELETE FROM attempts WHERE id=?", id)

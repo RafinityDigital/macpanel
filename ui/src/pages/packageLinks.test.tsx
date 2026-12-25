@@ -20,10 +20,10 @@ import Updates from "./Updates";
 const updates = () => [...document.querySelectorAll(".up-name, .tbl-stack td:first-child")].map((x) => x.textContent);
 const query = () => (screen.queryByRole("searchbox") as HTMLInputElement | null)?.value ?? "";
 
-describe("tautan dari Sistem > Paket", () => {
+describe("links from System > Packages", () => {
   afterEach(cleanup);
 
-  it("#/aplikasi/<id> memberi fokus ke baris layanannya; tanpa id tidak ada yang difokus", async () => {
+  it("#/aplikasi/<id> gives the focus to the row of its service; without an id nothing gets the focus", async () => {
     render(<Apps sub="httpd" />);
     await waitFor(() => expect(document.activeElement?.id).toBe("app-httpd"));
     cleanup();
@@ -32,24 +32,24 @@ describe("tautan dari Sistem > Paket", () => {
     expect(document.querySelector("tr[tabindex]")).toBeNull();
   });
 
-  it("#/pembaruan/<alat> menyaring daftar ke paket itu", async () => {
+  it("#/pembaruan/<tool> filters the list to that package", async () => {
     render(<Updates sub="gh" />);
     await waitFor(() => expect(updates()).toEqual(["gh"]));
     expect(query()).toBe("gh");
   });
 
-  it("#/pembaruan/<pustaka> membuka tab Pustaka", async () => {
+  it("#/pembaruan/<library> opens the Libraries tab", async () => {
     render(<Updates sub="nss" />);
     await waitFor(() => expect(updates()).toEqual(["nss"]));
     cleanup();
-    // Pustaka yang dilewati ada di bagian Dilewati, jadi pencarian tidak diisi.
+    // Skipped libraries are in the Skipped section, so the search is not filled in.
     render(<Updates sub="protobuf" />);
     await waitFor(() => expect(updates()).toEqual(["nss", "krb5"]));
     expect(screen.getAllByText("protobuf").length).toBeGreaterThan(0);
     expect(query()).toBe("");
   });
 
-  it("paket tanpa pembaruan membuka daftar biasa", async () => {
+  it("a package without an update opens the normal list", async () => {
     render(<Updates sub="tidak-ada" />);
     await waitFor(() => expect(updates()).toContain("uv"));
     expect(query()).toBe("");

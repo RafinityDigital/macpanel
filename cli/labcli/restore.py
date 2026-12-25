@@ -1,14 +1,14 @@
-"""lab restore: daftar isi mesin (manifest) di setiap backup, dan rencana memulihkannya di Mac baru.
+"""lab restore: the list of what is on the machine (manifest) in every backup, and the plan to restore it on a new Mac.
 
-  lab restore manifest              cetak manifest mesin ini (JSON); dipanggil backup.sh
-  lab restore files plain|secret    daftar berkas konfigurasi untuk backup.sh, relatif terhadap / atau HOME
-  lab restore plan [BACKUP]         bandingkan backup dengan Mac ini; hanya membaca
-  lab restore packages [BACKUP]     pasang paket dari manifest; tanpa --yes hanya rencana
-  lab restore db MESIN [BACKUP]     muat dump ke mesin database yang masih KOSONG; tanpa --yes hanya rencana
+  lab restore manifest              print the manifest of this machine (JSON); called by backup.sh
+  lab restore files plain|secret    list the configuration files for backup.sh, relative to / or HOME
+  lab restore plan [BACKUP]         compare a backup with this Mac; read-only
+  lab restore packages [BACKUP]     install the packages from the manifest; without --yes only a plan
+  lab restore db ENGINE [BACKUP]    load a dump into a database engine that is still EMPTY; without --yes only a plan
 
-BACKUP: nama (cap waktu), atau folder: satu backup, folder macmini-backup, atau backup akhir dari uninstall tingkat 3.
-Manifest berasal dari luar mesin ini: setiap nama dicocokkan dengan pola ketat sebelum menjadi argumen perintah.
-Isi rahasia tidak pernah dibaca ke layar; yang disebut hanya nama berkasnya.
+BACKUP: a name (timestamp), or a folder: one backup, the macmini-backup folder, or the final backup of a level 3 uninstall.
+The manifest comes from outside this machine: every name is matched against a strict pattern before it becomes a command argument.
+Secret contents are never read to the screen; only the names of their files are mentioned.
 """
 
 import gzip
@@ -42,17 +42,17 @@ PHP_FORMULA = re.compile(r"^php(@.+)?\Z")
 DUMPS = dbver.DUMPS
 ETC = Path("/opt/homebrew/etc")
 LAUNCH = HOME / "Library/LaunchAgents"
-# Nilai rahasia di berkas konfigurasi biasa. Baris komentar dan nilai kosong (mis. `mysqli.default_pw =`) tidak dihitung.
+# Secret values in ordinary configuration files. Comment lines and empty values (e.g. `mysqli.default_pw =`) do not count.
 SECRET_LINE = re.compile(r"(requirepass|passw|secret|token|api[_-]?key|default_pw)[\w.\]-]*[\"']?\s*[=:\s]\s*[\"']?[^\s\"';=]", re.I)
 URL_LOGIN = re.compile(r"://[^/\s:@<>]+:[^/\s@<>]+@")
 ENV_SECRET = re.compile(r"PASS|SECRET|TOKEN|KEY|CREDENTIAL", re.I)
 
 
-# ---------------------------------------------------------------- berkas konfigurasi yang ikut backup
+# ---------------------------------------------------------------- configuration files that go into the backup
 
 
 def has_secret(path):
-    """True bila berkas tampak memuat rahasia, atau tidak bisa dibaca (dianggap rahasia: lebih aman tidak ikut polos)."""
+    """True when the file seems to contain a secret, or cannot be read (treated as secret: it is safer not to include it in plain form)."""
     try:
         raw = path.read_bytes()
         if path.suffix == ".plist":
@@ -65,26 +65,26 @@ def has_secret(path):
 
 
 def plain_files():
-    """(ikut, dilewati) berkas konfigurasi di luar ~/MacPanel. Yang tampak memuat rahasia dilewati dan disebut namanya."""
+    """(included, skipped) configuration files outside ~/MacPanel. Files that seem to contain a secret are skipped and mentioned by name."""
     cand = []
     for pat in ("php/*/php.ini", "php/*/conf.d/*.ini", "php/*/conf.d/*.ini.disabled", "php/*/php-fpm.d/*.conf", "my.cnf", "my.cnf.d/*.cnf", "mariadb/my.cnf", "mariadb/my.cnf.d/*.cnf"):
         cand += sorted(ETC.glob(pat))
     cand += [*sorted(ETC.glob("redis.d/*.conf")), ETC / "redis.conf", ETC / "dnsmasq.conf", *sorted(ETC.glob("dnsmasq.d/*.conf"))]
-    # Agen koneksi proxy dibuat ulang dari daftar koneksi (arsip rahasia), jadi tidak ikut di sini.
+    # The agents of proxy connections are recreated from the list of connections (secrets archive), so they are not included here.
     cand += [p for pat in ("com.lab.*.plist", "com.macminiops.*.plist") for p in sorted(LAUNCH.glob(pat)) if not p.name.startswith("com.macminiops.proxy.")]
     cand += [CRED / n for n in ("backup.conf", "backup-dest.conf", "db-versions.json", "php-default")]
-    cand += sorted((CRED / "disabled-tasks").glob("com.lab.*.plist"))  # hasil pemulihan yang belum dinyalakan
+    cand += sorted((CRED / "disabled-tasks").glob("com.lab.*.plist"))  # restored but not turned on yet
     cand = [p for p in cand if p.is_file()]
     skip = [p for p in cand if has_secret(p)]
     return [p for p in cand if p not in skip], skip
 
 
 def secret_files():
-    """Kredensial di ~/.config/macminiops yang hanya boleh ikut arsip terenkripsi."""
+    """The credentials in ~/.config/macminiops that may only go into the encrypted archive."""
     out = [CRED / n for n in ("db.env", "redis.env", "dbusers.json", "regproxy.json", "warp-apps.json", "catalog/sources.json", "proxy/sources.json")]
     for d in ("projects", "proxy/secrets", "proxy/mihomo"):
         out += sorted((CRED / d).rglob("*"))
-    # Worker/cron yang env-nya memuat rahasia tidak ikut arsip polos: definisinya hanya di arsip terenkripsi ini.
+    # Workers/cron whose env contains a secret are not in the plain archive: their definition is only in this encrypted archive.
     out += [p for p in plain_files()[1] if p.name.startswith(("com.lab.worker.", "com.lab.job.")) and p.is_relative_to(HOME)]
     return [p for p in out if p.is_file() and not p.is_symlink() and p.suffix not in (".log", ".lock", ".sock", ".db", ".mmdb", ".dat")]
 
@@ -166,7 +166,7 @@ def docker_state():
 
 
 def manifest(skipped=()):
-    """skipped: mesin terdaftar yang tidak ikut backup ini. Daftar backup, pemulihan, dan peringatan membacanya dari sini, bukan menebak dari nama berkas."""
+    """skipped: registered engines missing from this backup. The backup list, restore, and warnings read it here instead of guessing from file names."""
     from labcli.services import snapshot
 
     kept, secret = plain_files()
@@ -201,11 +201,11 @@ def tilde(p):
     return "~" + s[len(str(HOME)) :] if s.startswith(str(HOME) + "/") else s
 
 
-# ---------------------------------------------------------------- menemukan dan membaca backup
+# ---------------------------------------------------------------- finding and reading a backup
 
 
 def find_backup(arg):
-    """Folder satu backup. Galat bila tidak ada; tidak pernah menebak lintas lokasi."""
+    """The folder of one backup. An error when it does not exist; never guesses across locations."""
     from labcli import backuploc as loc
 
     if not arg:
@@ -234,7 +234,7 @@ def find_backup(arg):
 
 
 def read_manifest(folder):
-    """Manifest yang sudah disaring; None untuk backup lama yang belum memilikinya."""
+    """The filtered manifest; None for an old backup that does not have one yet."""
     f = folder / "manifest.json"
     if not f.exists():
         return None
@@ -257,7 +257,7 @@ def read_manifest(folder):
 
 
 def verify_file(folder, name):
-    """Cocokkan satu berkas dengan SHA256SUMS."""
+    """Check one file against SHA256SUMS."""
     want = {ln.split(None, 1)[1].lstrip("*"): ln.split()[0] for ln in (folder / "SHA256SUMS").read_text().splitlines() if len(ln.split(None, 1)) == 2}
     h = hashlib.sha256()
     with open(folder / name, "rb") as f:
@@ -267,7 +267,7 @@ def verify_file(folder, name):
         raise SetupError(t(f"checksum {name} tidak cocok: backup rusak atau berubah", f"checksum mismatch for {name}: the backup is damaged or was changed"))
 
 
-# ---------------------------------------------------------------- rencana
+# ---------------------------------------------------------------- plan
 
 
 def core_tap(x):
@@ -275,14 +275,14 @@ def core_tap(x):
 
 
 def package_steps(m, casks=False):
-    """[(keterangan, argv)] untuk yang belum ada di Mac ini. Database tidak ikut: punya langkah sendiri karena menyangkut data."""
+    """[(description, argv)] for what is not on this Mac yet. Databases are left out: they have a step of their own because data is involved."""
     here = brew_state()
     have, have_casks = {f["name"] for f in here["formulae"]}, {c["name"] for c in here["casks"]}
     installed = set(sh([BREW, "list", "--formula", "-1"]).stdout.split()) | have
     S = [(f["name"], [BREW, "install", f["name"]]) for f in m["formulae"] if core_tap(f) and f["name"] not in installed and not DB_FORMULA.match(f["name"]) and not PHP_FORMULA.match(f["name"])]
     php_here = {p["version"]: set(p["extensions"]) for p in php_state()}
     for p in m["php"]:
-        if p["version"] not in PHPS:  # seri yang lebih baru dari daftar dasar hanya ada di formula `php`; sesudah terpasang, `lab php` mengenalnya
+        if p["version"] not in PHPS:  # a series newer than the base list exists only in the `php` formula; once installed, `lab php` knows it
             S.append(("php", [BREW, "install", "php"]))
         if p["version"] not in php_here:
             S.append((f"PHP {p['version']}", [LABBIN, "php", "install", p["version"]]))
@@ -303,7 +303,7 @@ def package_steps(m, casks=False):
 
 
 def last_with(folder, eng):
-    """Nama backup terbaru di lokasi yang sama yang memuat dump mesin ini, "" bila tidak ada."""
+    """Name of the newest backup in the same location that contains a dump of this engine, "" when there is none."""
     try:
         return max((d.name for d in folder.parent.iterdir() if NAME_RE.match(d.name) and (d / DUMPS[eng]).is_file()), default="")
     except OSError:
@@ -311,7 +311,7 @@ def last_with(folder, eng):
 
 
 def skipped_text(eng, last):
-    """Kenapa mesin ini tidak bisa dipulihkan dari backup ini, dan dari mana bisanya."""
+    """Why this engine cannot be restored from this backup, and from which one it can."""
     name = dbver.LABEL[eng]
     return t(
         f"{name} tidak ada di backup ini: mesinnya tidak bisa di-dump saat itu, biasanya karena sedang dimatikan." + (f" Backup terakhir yang memuatnya: {last}." if last else ""),
@@ -320,7 +320,7 @@ def skipped_text(eng, last):
 
 
 def plan(folder):
-    """Rencana lengkap sebagai data. Hanya membaca."""
+    """The complete plan as data. Read-only."""
     m = read_manifest(folder)
     files = {f.name: f.stat().st_size for f in folder.iterdir() if f.is_file()}
     dbs = [dict(engine=e, file=f, size=files[f], version=(m or {}).get("databases", {}).get(e), here=setup.answers(e)) for e, f in DUMPS.items() if f in files]
@@ -470,11 +470,12 @@ def packages(a):
     return 0
 
 
-# ---------------------------------------------------------------- memuat dump
+# ---------------------------------------------------------------- loading a dump
 
 
 def load_dump(inst, path):
-    """Alirkan dump ke mesin kosong. Kata sandi root mesin INI dipasang lagi di akhir: dump --all-databases membawa akun root mesin lama."""
+    """Stream a dump into an empty engine. The root password of THIS machine is set again at the end: an --all-databases dump brings the root account of the
+    old machine."""
     env = dict(os.environ, **sw.LOCALE, **(sw.pg_env(inst) if inst.eng == "pgsql" else sw.my_env(inst)))
     if inst.eng == "pgsql":
         argv, tail = [inst.bin + "psql", "-h127.0.0.1", f"-p{inst.port}", "-Udev", "-d", "postgres", "-X", "-q"], b""
@@ -491,11 +492,11 @@ def load_dump(inst, path):
             p.stdin.write(tail)
             p.stdin.close()
         except BrokenPipeError:
-            pass  # klien berhenti karena galat SQL; pesannya dibaca di bawah
+            pass  # the client stopped because of an SQL error; its message is read below
         rc = p.wait()
         err.seek(0)
         text = err.read().decode("utf-8", "replace")
-    # pg_dumpall selalu memuat CREATE ROLE dev, yang di mesin baru sudah ada
+    # pg_dumpall always contains CREATE ROLE dev, which already exists on the new machine
     bad = [ln for ln in text.splitlines() if "ERROR" in ln and 'role "dev" already exists' not in ln]
     if rc or bad:
         raise SetupError((bad or text.strip().splitlines() or [f"rc={rc}"])[0].replace(inst.rootpw, "***")[:300])

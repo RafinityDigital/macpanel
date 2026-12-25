@@ -2,21 +2,21 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// Penjaga keadaan kosong: semua daftar kosong memakai EmptyState (jenis + judul + keterangan + aksi), bukan kalimat abu-abu mentah.
+// Guard for empty states: every empty list uses EmptyState (kind + title + description + action), not a bare gray sentence.
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? (n === "i18n" ? [] : walk(join(d, n))) : n.endsWith(".tsx") && !n.includes(".test.") ? [join(d, n)] : []));
 const files = walk("src");
 const read = (f: string) => readFileSync(f, "utf8");
 
-/** Kunci i18n yang namanya menandakan keadaan kosong. */
+/** i18n keys whose name says that something is empty. */
 const EMPTY_KEY = /t\("[\w.-]*(?:\.empty|\.none|[Nn]one[A-Z]?\w*|[Ee]mpty\w*|[Nn]oMatch|\.no[A-Z]\w*)"/;
 
-describe("keadaan kosong memakai EmptyState", () => {
-  it("tidak ada State dengan emptyText lama (pakai emptyState: kind, title, desc, action)", () => {
+describe("empty states use EmptyState", () => {
+  it("no State with the old emptyText (use emptyState: kind, title, desc, action)", () => {
     const bad = files.flatMap((f) => read(f).split("\n").flatMap((l, i) => (/\bemptyText=/.test(l) ? [`${f}:${i + 1}`] : [])));
     expect(bad).toEqual([]);
   });
 
-  it("setiap State dengan prop empty juga memberi emptyState", () => {
+  it("every State with the prop empty also passes emptyState", () => {
     const bad: string[] = [];
     for (const f of files) {
       const s = read(f);
@@ -28,10 +28,10 @@ describe("keadaan kosong memakai EmptyState", () => {
     expect(bad).toEqual([]);
   });
 
-  it("tidak ada <p className=\"muted\"> mentah berisi teks kosong (none/empty/noMatch) dan tidak ada kotak .state polos untuk daftar kosong", () => {
+  it("no bare <p className=\"muted\"> with an empty-state text (none/empty/noMatch) and no plain .state box for an empty list", () => {
     const bad: string[] = [];
     for (const f of files) {
-      if (f.endsWith("features/search/Search.tsx")) continue; // sedang dikerjakan terpisah; dicatat di laporan
+      if (f.endsWith("features/search/Search.tsx")) continue; // being worked on separately; noted in the report
       read(f).split("\n").forEach((l, i) => {
         if (/<(p|li|div)\s+className="[^"]*\bmuted\b[^"]*"[^>]*>\s*\{[^}]*/.test(l) && EMPTY_KEY.test(l) && !/noneSel|hintNone|noTtl|noFlag|noReply|noAge|noProgram|noStatus|noRemote|noGit|noClip|noOutput|noShim|noTrend|dnsNone|res\.none|swapNone|ov\.net\.none|net\.none|dns\.none|bk\.none|cert\.none|certNone|noData|nodata|vd\.none|fr\.none|sum\.none|emptyN|emptyWord|rs\.empty|seen\.none|noProxy|noAgeLimit|noBrewfile|noOrphans|noAnswer|noneYet|noResult|err\.empty|protNone|mode\.none|noDb|pwHint/.test(l))
           bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 120)}`);
@@ -41,7 +41,7 @@ describe("keadaan kosong memakai EmptyState", () => {
     expect(bad).toEqual([]);
   });
 
-  it("pencarian kosong selalu punya jalan keluar: ListEmpty diberi lv, EmptySearch diberi onClear", () => {
+  it("an empty search always has a way out: ListEmpty gets lv, EmptySearch gets onClear", () => {
     const bad: string[] = [];
     for (const f of files) {
       read(f).split("\n").forEach((l, i) => {
@@ -52,7 +52,7 @@ describe("keadaan kosong memakai EmptyState", () => {
     expect(bad).toEqual([]);
   });
 
-  it("gaya EmptyState ada di styles.css, memakai token warna yang ada, tanpa animasi wajib", () => {
+  it("the EmptyState styles are in styles.css, use the existing color tokens, and have no mandatory animation", () => {
     const css = read("src/styles.css");
     for (const c of ["es", "es-ok", "es-search", "es-off", "es-ic", "es-main", "es-title", "es-desc", "es-act", "es-compact"]) expect(css, c).toMatch(new RegExp(`\\.${c}\\b[^{]*\\{`));
     const block = css.split("\n").filter((l) => /^\.es\b|^\.es-|\.es-compact|\.card > \.es/.test(l)).join("\n");
@@ -61,7 +61,7 @@ describe("keadaan kosong memakai EmptyState", () => {
     expect(block).toMatch(/var\(--warn\)/);
   });
 
-  it("varian ringkas: tombol aksi di kanan baris, teks tidak dibatasi lebar (tombol tidak 'mengambang di tengah' kartu lebar)", () => {
+  it("compact variant: the action button on the right of the row, no width limit on the text (the button does not 'float in the middle' of a wide card)", () => {
     const css = read("src/styles.css");
     const rule = (sel: string) => (css.match(new RegExp(`^${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m")) ?? ["", ""])[1];
     expect(rule(".es-compact .es-act")).toMatch(/margin-left:\s*auto/);
@@ -69,7 +69,7 @@ describe("keadaan kosong memakai EmptyState", () => {
     expect(rule(".es-compact .es-main")).toMatch(/max-width:\s*none/);
   });
 
-  it("komponen EmptyState: ikon aria-hidden, judul <p> (bukan heading), role=status hanya untuk ok/search", () => {
+  it("EmptyState component: icon aria-hidden, title <p> (not a heading), role=status only for ok/search", () => {
     const src = read("src/features/ui/EmptyState.tsx");
     expect(src).toMatch(/className="es-ic" aria-hidden="true"/);
     expect(src).toMatch(/<p className="es-title">/);

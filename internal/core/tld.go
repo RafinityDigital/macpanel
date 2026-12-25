@@ -7,10 +7,10 @@ import (
 	"strings"
 )
 
-// DefaultTLD adalah akhiran domain lokal bawaan. Sumber kebenaran ada di berkas <root>/server/tld (ditulis `lab domain set`).
+// DefaultTLD is the default suffix of the local domain. The source of truth is the file <root>/server/tld (written by `lab domain set`).
 const DefaultTLD = "lab"
 
-// TLDRe: satu sampai tiga label huruf kecil (mis. lab, test, home.arpa). Sama dengan TLD_RE di cli/labcli/domain.py.
+// TLDRe: one to three lowercase labels (e.g. lab, test, home.arpa). The same as TLD_RE in cli/labcli/domain.py.
 var TLDRe = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,18}[a-z0-9])?(\.[a-z]([a-z0-9-]{0,18}[a-z0-9])?){0,2}\z`)
 
 func readTLDFile(root, name string) string {
@@ -25,7 +25,7 @@ func readTLDFile(root, name string) string {
 	return v
 }
 
-// ReadTLD membaca akhiran domain lokal yang berlaku; berkas hilang atau isinya tidak sah jatuh ke "lab".
+// ReadTLD reads the suffix of the local domain in use; a missing file or invalid content falls back to "lab".
 func ReadTLD(root string) string {
 	if v := readTLDFile(root, "tld"); v != "" {
 		return v
@@ -33,7 +33,7 @@ func ReadTLD(root string) string {
 	return DefaultTLD
 }
 
-// ActiveTLDs: akhiran yang sedang dilayani, yang utama lebih dulu. Selama migrasi akhiran lama (server/tld-old) ikut dilayani.
+// ActiveTLDs: the suffixes being served, the main one first. During a migration the old suffix (server/tld-old) is served as well.
 func ActiveTLDs(root string) []string {
 	out := []string{ReadTLD(root)}
 	if old := readTLDFile(root, "tld-old"); old != "" && old != out[0] {

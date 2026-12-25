@@ -9,7 +9,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/system"
 )
 
-// Setiap peringatan inti membawa Code + Args agar UI bisa menerjemahkannya; teks Indonesia tetap ada sebagai cadangan.
+// Every core alert carries Code + Args so that the UI can translate it; the Indonesian text stays as the fallback.
 func TestCoreAlertsCarryTranslationCodes(t *testing.T) {
 	days := 3
 	got := ComputeAlerts(
@@ -20,25 +20,25 @@ func TestCoreAlertsCarryTranslationCodes(t *testing.T) {
 	want := map[string]bool{"disk.bad": false, "mem.high": false, "svc.down": false, "site.down": false, "ssl.soon": false, "backup.none": false}
 	for _, a := range got {
 		if a.Title == "" || a.Detail == "" {
-			t.Errorf("teks cadangan hilang: %+v", a)
+			t.Errorf("the fallback text is missing: %+v", a)
 		}
 		if _, ok := want[a.Code]; ok {
 			want[a.Code] = true
 		} else {
-			t.Errorf("kode tak dikenal atau kosong: %q (%s)", a.Code, a.ID)
+			t.Errorf("unknown or empty code: %q (%s)", a.Code, a.ID)
 		}
 	}
 	for c, seen := range want {
 		if !seen {
-			t.Errorf("peringatan %s tidak muncul", c)
+			t.Errorf("the alert %s did not appear", c)
 		}
 	}
 	for _, a := range got {
 		if a.Code == "site.down" && a.Args["host"] != "shop.lab" {
-			t.Errorf("args host salah: %v", a.Args)
+			t.Errorf("wrong args host: %v", a.Args)
 		}
 		if a.Code == "ssl.soon" && a.Args["n"] != 3 {
-			t.Errorf("args n salah: %v", a.Args)
+			t.Errorf("wrong args n: %v", a.Args)
 		}
 	}
 }

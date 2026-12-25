@@ -51,11 +51,11 @@ const load = async (l: typeof list, lr: ReturnType<typeof locs>) => {
 };
 const alertsText = () => [...document.querySelectorAll(".alert")].map((a) => a.textContent).join(" | ");
 
-describe("halaman Backup dengan lokasi tunggal", () => {
+describe("Backups page with a single location", () => {
   beforeEach(() => { posts.length = 0; jobCb = null; });
   afterEach(cleanup);
 
-  it("tiap baris menyebut disk DAN folder lengkap tempat backup itu berada", async () => {
+  it("each row names the disk AND the full folder the backup is in", async () => {
     const withPath = (r: R, path: string): R & { path: string } => ({ ...r, path });
     await load(
       { active: "internal", offsite: false, backups: [withPath(row("20260105-020000", 1, EXT), "/Volumes/SSD - Ext/macmini-backup/20260105-020000"), withPath(row("20260101-020000", 5, "internal"), "~/MacPanel/backup/staging/20260101-020000")] },
@@ -69,7 +69,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     expect(rows()[0].querySelector(".row-path")!.getAttribute("title")).toBe("/Volumes/SSD - Ext/macmini-backup/20260105-020000");
   });
 
-  it("backup sebagian menyebut database yang tidak ikut; backup lengkap tidak diberi keterangan", async () => {
+  it("a partial backup names the databases left out; a complete backup gets no note", async () => {
     const skipped = (r: R, engines: string[]): R & { skipped: string[] } => ({ ...r, skipped: engines });
     await load({ active: "internal", offsite: false, backups: [skipped(row("20260105-020000", 1, "internal"), ["pgsql", "mariadb"]), skipped(row("20260104-020000", 2, "internal"), []), row("20260103-020000", 3, "internal")] }, locs("internal"));
     const [part, ...whole] = rows();
@@ -77,7 +77,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     for (const r of whole) expect(r.textContent).not.toMatch(/Partial|Sebagian/);
   });
 
-  it("jalankan sekarang yang berakhir sebagian: peringatan yang menyebut databasenya, bukan gagal atau selesai", async () => {
+  it("Run now that ends partial: a warning that names the databases, not failed or done", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, "internal")] }, locs("internal"));
     fireEvent.click([...document.querySelectorAll("button")].find((b) => /Run now|Jalankan sekarang/.test(b.textContent ?? "")) as HTMLButtonElement);
     await waitFor(() => expect(jobCb).toBeTruthy());
@@ -86,7 +86,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     expect(alertsText()).not.toMatch(/Backup finished|Backup selesai|failed|gagal/i);
   });
 
-  it("tiap baris menunjukkan lokasinya; yang disknya dicabut tetap ada, tertanda, dan tidak bisa dipilih atau dijelajahi", async () => {
+  it("each row shows its location; one whose disk was unplugged stays, is marked, and cannot be selected or browsed", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, EXT, false), row("20260103-020000", 3, "internal"), row("20260101-020000", 5, "internal")] }, locs("internal"));
     const gone = rows().find((r) => /semua situs|all sites/i.test(r.textContent ?? ""));
     const rs = rows();
@@ -104,14 +104,14 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     expect(gone).toBeTruthy();
   });
 
-  it("backup terbaru yang dilindungi dihitung di antara yang terbaca, bukan yang disknya dicabut", async () => {
+  it("the protected latest backup is counted among the readable ones, not the ones whose disk was unplugged", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, EXT, false), row("20260103-020000", 3, "internal"), row("20260101-020000", 5, "internal")] }, locs("internal"));
     const live = rows().filter((r) => !r.className.includes("row-off"));
     expect(box(live[0]).disabled).toBe(true);
     expect(box(live[1]).disabled).toBe(false);
   });
 
-  it("Pindahkan hanya untuk baris terpilih yang belum di lokasi aktif; konfirmasi ketik kata lalu POST nama dan lacak job", async () => {
+  it("Move only for selected rows that are not yet at the active location; confirms with a typed word, then POSTs the names and tracks the job", async () => {
     await load({ active: EXT, offsite: false, backups: [row("20260105-020000", 1, EXT), row("20260103-020000", 3, "internal"), row("20260101-020000", 5, "internal")] }, locs(EXT));
     const [a, b] = rows().filter((r) => !box(r).disabled);
     expect(document.body.textContent).not.toMatch(/Move to the location|Pindahkan ke lokasi/);
@@ -136,7 +136,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     await waitFor(() => expect(alertsText()).toMatch(/Backups moved|Backup dipindahkan/));
   });
 
-  it("campuran terpilih: yang sudah di lokasi aktif tidak ikut dipindahkan", async () => {
+  it("a mixed selection: the ones already at the active location are not moved", async () => {
     await load({ active: EXT, offsite: false, backups: [row("20260105-020000", 1, EXT), row("20260104-020000", 2, EXT), row("20260103-020000", 3, "internal")] }, locs(EXT));
     for (const r of rows().filter((x) => !box(x).disabled)) fireEvent.click(box(r));
     const mv = [...document.querySelectorAll("button")].find((x) => /Move to the location in use|Pindahkan ke lokasi yang dipakai/.test(x.textContent ?? "")) as HTMLButtonElement;
@@ -150,25 +150,25 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     expect(posts[0].b).toEqual({ names: ["20260103-020000"], locs: ["internal"] });
   });
 
-  it("baris yang sudah di lokasi aktif tidak memunculkan tombol Pindahkan, hanya Hapus", async () => {
+  it("a row already at the active location does not bring up the Move button, only Delete", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, "internal"), row("20260103-020000", 3, "internal")] }, locs("internal"));
     fireEvent.click(box(rows()[1]));
     expect(document.body.textContent).not.toMatch(/Move to the location|Pindahkan ke lokasi/);
     expect([...document.querySelectorAll("button")].some((b) => b.className.includes("btn-danger-ghost"))).toBe(true);
   });
 
-  it("peringatan lokasi tidak ditemukan bila disk aktif dicabut; peringatan offsite lama tidak muncul untuk lokasi eksternal", async () => {
+  it("warns that the location is not found when the active disk is unplugged; the old offsite warning does not appear for an external location", async () => {
     await load({ active: EXT, offsite: false, backups: [row("20260105-020000", 1, EXT, false)] }, locs(EXT, false));
     expect(alertsText()).toMatch(/SSD - Ext was not found|SSD - Ext tidak ditemukan/);
     expect(alertsText()).not.toMatch(/same disk as the data itself|disk yang sama dengan datanya/);
   });
 
-  it("lokasi eksternal terpasang: tanpa peringatan apa pun", async () => {
+  it("external location mounted: no warning at all", async () => {
     await load({ active: EXT, offsite: false, backups: [row("20260105-020000", 1, EXT)] }, locs(EXT));
     expect(alertsText()).not.toMatch(/not found|tidak ditemukan|same disk|disk yang sama/);
   });
 
-  it("lokasi internal tanpa offsite: peringatan lama tetap, menunjuk ke kartu lokasi", async () => {
+  it("internal location without offsite: the old warning stays and points to the location card", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, "internal")] }, locs("internal"));
     expect(alertsText()).toMatch(/same disk as the data itself|disk yang sama dengan datanya/);
     expect(alertsText()).toMatch(/Backup location|Lokasi backup/);

@@ -13,8 +13,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Sumber proxy keluar (WARP, Tor, proxy kustom, akun atau langganan lewat mihomo). Semua tindakan lewat `lab egress` (tanpa sudo, tanpa shell dari string).
-// Pola validasi sengaja sama dengan cli/labcli/proxysrc.py; keduanya memeriksa (dua lapis).
+// Outgoing proxy sources (WARP, Tor, custom proxy, account or subscription through mihomo). Every action goes through `lab egress` (no sudo, no shell from a
+// string). The validation patterns are the same as in cli/labcli/proxysrc.py on purpose; both check (two layers).
 var (
 	SourceIDRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,19}$`)
 	hostRE     = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}$`)
@@ -22,16 +22,16 @@ var (
 	serverRE   = regexp.MustCompile(`^(?:auto|[0-9a-f]{12})$`)
 )
 
-// EgressKinds dijaga tes agar sama dengan pilihan `lab egress add`.
+// EgressKinds is kept the same as the choices of `lab egress add` by a test.
 var EgressKinds = []string{"tor", "custom", "proxy"}
 
-// Batas tempelan akun: sama dengan MAX_PASTE di cli/labcli/mihomo.py. Badan JSON boleh lebih besar karena baris baru dan kutip di-escape.
+// Limit for pasted accounts: same as MAX_PASTE in cli/labcli/mihomo.py. The JSON body may be larger because newlines and quotes are escaped.
 const (
 	maxAccounts = 1 << 20
 	maxAddBody  = 2<<20 + 16<<10
 )
 
-// EgressActions adalah aksi per sumber yang boleh dikirim ke lab.
+// EgressActions are the actions per source that may be sent to lab.
 var egressActions = map[string]bool{"start": true, "stop": true, "remove": true, "use": true, "test": true, "delay": true, "refresh": true}
 
 func validPort(p int) bool { return p >= 1 && p <= 65535 }
@@ -54,14 +54,14 @@ type addIn struct {
 	AllowHTTP bool   `json:"allow_http"`
 }
 
-// validName: pemeriksaan kasar sebelum masuk argumen; aturan lengkapnya (bukan tautan, bukan rahasia, belum dipakai) ada di lab.
+// validName: a rough check before it goes into the arguments; the full rules (not a link, not a secret, not in use yet) are in lab.
 func validName(s string) bool {
 	return utf8.ValidString(s) && utf8.RuneCountInString(s) <= 40 && !strings.ContainsFunc(s, unicode.IsControl)
 }
 
 func validScheme(s string) bool { return s == "http" || s == "https" || s == "socks5" }
 
-// tlsArgs: jawaban pengguna soal sertifikat; kosong atau "ask" = lab berhenti dan bertanya.
+// tlsArgs: the user's answer about the certificate; empty or "ask" = lab stops and asks.
 func tlsArgs(v string) ([]string, bool) {
 	switch v {
 	case "", "ask":
@@ -72,7 +72,7 @@ func tlsArgs(v string) ([]string, bool) {
 	return nil, false
 }
 
-// buildAddArgs memvalidasi masukan dan menyusun argumen `lab egress add`. Mengembalikan pesan galat bila tidak sah.
+// buildAddArgs validates the input and builds the arguments of `lab egress add`. Returns an error message when it is invalid.
 func buildAddArgs(in addIn) ([]string, string) {
 	if in.ID != "" && !SourceIDRE.MatchString(in.ID) {
 		return nil, "id sumber tidak valid"
@@ -84,7 +84,7 @@ func buildAddArgs(in addIn) ([]string, string) {
 	if in.ID != "" {
 		args = append(args, "--id", in.ID)
 	}
-	if in.Name != "" || in.Kind == "proxy" { // akun tanpa nama: lab mengambilnya dari akun atau langganannya
+	if in.Name != "" || in.Kind == "proxy" { // account without a name: lab takes it from the account or its subscription
 		args = append(args, "--name="+in.Name)
 	}
 	switch in.Kind {
@@ -99,7 +99,7 @@ func buildAddArgs(in addIn) ([]string, string) {
 				return nil, "login proxy tidak valid (tanpa spasi atau karakter kendali, maks 128)"
 			}
 			user := []string{"--user", in.User}
-			if in.User[0] == '-' { // argparse mengiranya pilihan lain
+			if in.User[0] == '-' { // argparse would take it for another option
 				user = []string{"--user=" + in.User}
 			}
 			args = append(args, user...)
@@ -124,7 +124,8 @@ func buildAddArgs(in addIn) ([]string, string) {
 	return args, ""
 }
 
-// EgressAdd mendaftarkan sumber. Password proxy kustom dan akun atau URL langganan dikirim lewat stdin, tidak pernah lewat argumen, dan disamarkan dari jawaban.
+// EgressAdd registers a source. The password of a custom proxy and the account or subscription URL are sent through stdin, never through the arguments, and
+// masked in the response.
 func EgressAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in addIn
 	if !core.DecodeJSONLimit(w, r, &in, maxAddBody) {
@@ -158,11 +159,11 @@ func EgressAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	a.Record(w, ss, a.ClientIP(r), "egress_add", in.Kind+" "+in.ID, res)
 }
 
-// actionTimeout lebih lama daripada jumlah semua langkah lab: menguji ratusan server, menunggu layanan root, lalu kembali ke koneksi lama bila gagal.
-// Panel yang berhenti lebih dulu juga mematikan pengembaliannya. WriteTimeout server (150 detik) tidak membatasi: WriteJSON memberi tenggat baru.
+// actionTimeout is longer than all steps of lab together: testing hundreds of servers, waiting for the root service, then going back to the old connection on
+// failure. A panel that stops first would also kill that rollback. The server's WriteTimeout (150 seconds) is no limit: WriteJSON sets a new deadline.
 const actionTimeout = 300 * time.Second
 
-// hideLines membuang setiap baris rahasia dari keluaran. Lab memang tidak mencetaknya; ini lapis kedua sebelum disimpan sebagai job.
+// hideLines removes every secret line from the output. Lab does not print them anyway; this is the second layer before it is stored as a job.
 func hideLines(out, secret string) string {
 	for _, ln := range strings.Split(secret, "\n") {
 		if ln = strings.TrimSpace(ln); len(ln) >= 8 {
@@ -172,7 +173,7 @@ func hideLines(out, secret string) string {
 	return out
 }
 
-// EgressServers: daftar server satu koneksi (nama, jenis, alamat tersamar, jeda); tanpa rahasia.
+// EgressServers: the server list of one connection (name, type, masked address, delay); no secrets.
 func EgressServers(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	id := r.PathValue("id")
 	if !SourceIDRE.MatchString(id) {
@@ -182,7 +183,7 @@ func EgressServers(a *core.App, w http.ResponseWriter, r *http.Request, _ *store
 	core.LabJSON(a, w, []string{"egress", "servers", id}, 60*time.Second, "gagal membaca daftar server")
 }
 
-// EgressPick memilih server lewat kunci dari EgressServers, atau "auto".
+// EgressPick picks a server by its key from EgressServers, or "auto".
 func EgressPick(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Server string `json:"server"`
@@ -217,7 +218,7 @@ type editIn struct {
 	NoLogin   bool    `json:"no_login"`
 }
 
-// buildEditArgs: isian kosong berarti tidak diubah. Mengembalikan (argumen, stdin, pesan galat).
+// buildEditArgs: an empty field means no change. Returns (arguments, stdin, error message).
 func buildEditArgs(id string, in editIn) ([]string, string, string) {
 	args, stdin := []string{"egress", "edit", id}, ""
 	if in.Name != nil {
@@ -265,7 +266,7 @@ func buildEditArgs(id string, in editIn) ([]string, string, string) {
 	return args, stdin, ""
 }
 
-// EgressEdit mengganti nama atau isi koneksi. Rahasia hanya lewat stdin dan tidak pernah dikirim balik; lab menguji isi baru sebelum menukarnya.
+// EgressEdit changes the name or content of a connection. Secrets only go through stdin and are never sent back; lab tests new content before swapping it in.
 func EgressEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in editIn
 	if !core.DecodeJSONLimit(w, r, &in, maxAddBody) {
@@ -294,7 +295,7 @@ func EgressEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	a.Record(w, ss, a.ClientIP(r), "egress_edit", id, res)
 }
 
-// EgressServerEdit menambah, mengganti nama, atau menghapus satu server di dalam koneksi akun.
+// EgressServerEdit adds, renames or removes one server inside an account connection.
 func EgressServerEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Op       string `json:"op"`
@@ -330,7 +331,7 @@ func EgressServerEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *s
 			core.WriteError(w, 400, "nama harus 1-40 karakter, satu baris, dan bukan tautan atau password")
 			return
 		}
-		args = append(args, "--", in.Server, in.Name) // "--": nama boleh diawali tanda minus
+		args = append(args, "--", in.Server, in.Name) // "--": a name may start with a minus sign
 	default:
 		args = append(args, in.Server)
 	}
@@ -344,7 +345,7 @@ func EgressServerEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *s
 	a.Record(w, ss, a.ClientIP(r), "egress_server_"+in.Op, id, res)
 }
 
-// EgressAction menjalankan start|stop|remove|use|refresh|test|delay untuk satu sumber (WARP hanya untuk use dan test).
+// EgressAction runs start|stop|remove|use|refresh|test|delay for one source (WARP only for use and test).
 func EgressAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	id, act := r.PathValue("id"), r.PathValue("action")
 	if !egressActions[act] || !(SourceIDRE.MatchString(id) || id == "warp") {
@@ -367,7 +368,7 @@ func EgressAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	var unlock func()
-	if act == "use" || act == "stop" || act == "remove" { // bergantung pada proxy sistem menyala atau tidak, jadi bergiliran dengan tombol mati
+	if act == "use" || act == "stop" || act == "remove" { // depends on whether the system proxy is on, so it takes turns with the off button
 		unlock = lockBoth(a, netMu(a))
 	} else {
 		a.Mu.Lock()
@@ -378,7 +379,7 @@ func EgressAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	a.Record(w, ss, a.ClientIP(r), "egress_"+act, id, res)
 }
 
-// EgressInstallTool memasang paket pendukung (tor, gost, atau mihomo) lewat Homebrew, tanpa sudo.
+// EgressInstallTool installs a supporting package (tor, gost or mihomo) through Homebrew, without sudo.
 func EgressInstallTool(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Kind string `json:"kind"`

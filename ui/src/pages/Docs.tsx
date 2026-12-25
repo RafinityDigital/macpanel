@@ -9,7 +9,7 @@ import { Fold } from "../features/ui/Fold";
 
 interface Doc { name: string; title: string; content: string }
 
-// ---------- Markdown aman: hanya membangun elemen React, tidak pernah menyisipkan HTML ----------
+// ---------- Safe Markdown: only builds React elements, never inserts HTML ----------
 
 const DOC_LINK = /^(?:\.\/)?(\d\d-[a-z0-9-]+)\.md(?:#.*)?$/;
 
@@ -64,7 +64,8 @@ function CodeBlock({ code }: { code: string }) {
 
 const ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
 
-/** Butir yang menjorok lebih dalam menjadi anak butir di atasnya. Nomor pertama dipertahankan, karena langkah yang disela paragraf atau blok kode menjadi daftar baru. */
+/** An item that is indented deeper becomes a child of the item above it. The first number is kept, because steps interrupted by a paragraph or a code block
+ *  become a new list. */
 function renderList(lines: string[], key: string): ReactNode {
   const [, indent, mark] = ITEM.exec(lines[0])!;
   const items: { text: string; kids: string[] }[] = [];
@@ -149,7 +150,7 @@ export function renderMarkdown(src: string): ReactNode[] {
   return out;
 }
 
-// ---------- halaman ----------
+// ---------- page ----------
 
 const ICONS: Record<string, LucideIcon> = { intro: BookOpen, website: Globe, database: Database, runtime: Boxes, backup: DatabaseBackup, apps: Server, monitor: Activity, security: ShieldCheck, cli: Terminal, help: LifeBuoy, api: Plug, docker: Container, network: Network, doc: FileText };
 const DocIcon = ({ name, size = 18 }: { name: string; size?: number }) => {
@@ -175,21 +176,21 @@ export default function Docs({ sub }: { sub: string }) {
   const heads = useMemo(() => (cur ? extractHeadings(cur.content) : []), [cur]);
   const nb = cur ? neighbors(docs, cur.name) : { prev: null, next: null };
 
-  // Pindah dokumen: kembali ke atas dan reset bagian aktif.
+  // Another document: back to the top and reset the active section.
   useEffect(() => {
     setActive("");
     document.querySelector(".main")?.scrollTo?.(0, 0);
     window.scrollTo?.(0, 0);
   }, [cur?.name]);
 
-  // Layar sempit: daftar bab berbentuk satu baris yang bisa digeser; bab aktif dibawa ke tengah.
+  // Narrow screen: the chapter list is one row that can be scrolled; the active chapter is brought to the center.
   useEffect(() => {
     const ul = index.current;
     if (!ul || ul.scrollWidth <= ul.clientWidth) return;
     ul.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView?.({ inline: "center", block: "nearest" });
   }, [cur?.name]);
 
-  // Scrollspy: bagian yang paling dekat dengan tepi atas.
+  // Scrollspy: the section closest to the top edge.
   useEffect(() => {
     const el = article.current;
     if (!el || typeof IntersectionObserver === "undefined" || heads.length === 0) return;

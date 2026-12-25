@@ -1,9 +1,9 @@
 import { t } from "./i18n";
-// Gaya (skin) panel dan warna aksen. Murni (tanpa React/DOM) agar bisa diuji langsung.
+// Styles (skins) of the panel and accent colors. Pure (no React/DOM) so that it can be tested directly.
 //
-// Gaya mengganti token warna, huruf, bentuk garis, dan bayangan lewat atribut data-skin di <html>. Tata letak dan fungsi tidak berubah.
-// Warna aksen pilihan pengguna diubah menjadi token yang AMAN KONTRAS: apa pun warnanya, teks di atas tombol aksen dan teks aksen di atas
-// latar gaya terpilih selalu mencapai 4,5:1 (WCAG AA). Warna diubah terang/gelapnya sampai lolos, bukan ditolak.
+// A style replaces the tokens for colors, fonts, line shapes, and shadows through the data-skin attribute on <html>. Layout and functions do not change.
+// The accent color chosen by the user is turned into tokens with SAFE CONTRAST: whatever the color, text on an accent button and accent text on the background
+// of the chosen style always reach 4.5:1 (WCAG AA). The color is made lighter/darker until it passes, not refused.
 
 export type Skin = "studio" | "kertas" | "bengkel" | "mesin" | "kaca" | "terakota" | "laut";
 export type Mode = "light" | "dark";
@@ -12,11 +12,11 @@ export interface SkinInfo {
   id: Skin;
   label: string;
   desc: string;
-  /** Warna contoh untuk pratinjau kartu pilihan (tiap mode). Harus sama dengan styles.css (dijaga tes). */
+  /** Sample colors for the preview on the choice card (per mode). Must match styles.css (guarded by a test). */
   preview: Record<Mode, { bg: string; surface: string; ink: string; accent: string }>;
 }
 
-/** Dipakai siapa pun yang belum memilih gaya. Nilai dan warnanya dicerminkan di public/theme.js (dijaga skins.test.ts). */
+/** Used by anyone who has not chosen a style. Its value and colors are mirrored in public/theme.js (guarded by skins.test.ts). */
 export const DEFAULT_SKIN: Skin = "studio";
 
 export const SKINS: SkinInfo[] = [
@@ -112,7 +112,7 @@ export const ACCENTS: { id: string; label: string; hex: string }[] = [
   { id: "grafit", get label() { return t("settings.accent.grafit"); }, hex: "#374151" },
 ];
 
-// ---------------------------------------------------------------- warna
+// ---------------------------------------------------------------- colors
 
 const HEX = /^#[0-9a-f]{6}$/i;
 export const isHex = (v: unknown): v is string => typeof v === "string" && HEX.test(v);
@@ -145,7 +145,7 @@ export function contrast(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-/** Campur dua warna: t = bagian `b` (0..1). */
+/** Mixes two colors: t = the share of `b` (0..1). */
 export function mix(a: string, b: string, t: number): string {
   const x = toRgb(a);
   const y = toRgb(b);
@@ -171,7 +171,7 @@ function fromHsl(h: number, s: number, l: number): string {
   return toHex([f(0) * 255, f(8) * 255, f(4) * 255]);
 }
 
-/** Warna paling mirip `hex` yang kontrasnya >= 4,5 terhadap semua latar. Mode gelap: dicerahkan; terang: digelapkan. */
+/** The color closest to `hex` with a contrast of >= 4.5 against all backgrounds. Dark mode: lightened; light mode: darkened. */
 export function readableOn(hex: string, backs: string[], dark: boolean): string {
   const ok = (c: string) => backs.every((b) => contrast(c, b) >= 4.5);
   if (ok(hex)) return hex;
@@ -186,25 +186,25 @@ export function readableOn(hex: string, backs: string[], dark: boolean): string 
 export interface AccentTokens {
   accent: string;
   onAccent: string;
-  /** Warna campuran tombol aksen saat disorot: lawan dari onAccent, supaya kontrasnya naik, bukan turun. */
+  /** The color mixed into an accent button on hover: the opposite of onAccent, so that the contrast goes up, not down. */
   hoverMix: string;
   primary: string;
   tint: string;
 }
 
-/** Token aksen aman kontras untuk satu latar gaya. `bg` dan `surface` adalah warna latar halaman dan kartu gaya terpilih. */
+/** Accent tokens with safe contrast for the backgrounds of one style. `bg` and `surface` are the page and card background colors of the chosen style. */
 export function accentTokens(hex: string, bg: string, surface: string, dark: boolean): AccentTokens {
   const accent = normHex(hex);
-  // Tinta lembut dulu; untuk warna tengah (luminans ~0,18) tinta lembut dan putih sama-sama di bawah 4,5, jadi hitam murni (>= 4,58 untuk warna apa pun).
+  // Soft ink first; for middle colors (luminance ~0.18) soft ink and white are both below 4.5, so pure black (>= 4.58 for any color).
   const onAccent = (contrast(accent, "#111111") >= 4.5 ? "#111111" : contrast(accent, "#ffffff") >= 4.5 ? "#ffffff" : "#000000") as string;
   const tint = mix(surface, accent, dark ? 0.22 : 0.14);
   const primary = readableOn(accent, [bg, surface, tint], dark);
   return { accent, onAccent, hoverMix: onAccent === "#ffffff" ? "#000000" : "#ffffff", primary, tint };
 }
 
-// ---------------------------------------------------------------- penerapan ke DOM
+// ---------------------------------------------------------------- applying it to the DOM
 
-/** Variabel CSS yang diisi dari warna aksen pilihan. Dihapus bila pengguna memakai warna bawaan gaya. */
+/** The CSS variables filled from the chosen accent color. Removed when the user uses the default color of the style. */
 export function accentVars(t: AccentTokens): Record<string, string> {
   return { "--accent": t.accent, "--on-accent": t.onAccent, "--hover-mix": t.hoverMix, "--primary": t.primary, "--on-tint": t.primary, "--focus": t.primary, "--tint": t.tint };
 }
@@ -213,7 +213,7 @@ export const ACCENT_VAR_NAMES = Object.keys(accentVars({ accent: "", onAccent: "
 
 const JAKARTA = ['400 1em "Plus Jakarta Sans"', '600 1em "Plus Jakarta Sans"', '700 1em "Plus Jakarta Sans"'];
 const PLEX = ['400 1em "IBM Plex Sans"', '600 1em "IBM Plex Sans"'];
-/** Huruf yang tampak di layar pertama tiap gaya; dipanaskan lebih dulu supaya teks tidak berganti huruf setelah tampil. */
+/** The fonts visible on the first screen of each style; preloaded so that text does not change its font after it is shown. */
 export const SKIN_FACES: Record<Skin, string[]> = {
   studio: ['400 1em "Archivo"', '600 1em "Archivo"'],
   kertas: [...JAKARTA, '700 1em "Fraunces"'],
@@ -224,8 +224,8 @@ export const SKIN_FACES: Record<Skin, string[]> = {
   laut: PLEX,
 };
 
-/** Muat huruf gaya (dibundel lokal, bukan CDN). Hanya huruf gaya yang dipilih yang diunduh browser. Selesai saat hurufnya siap dipakai.
- *  Archivo 400/600 (Studio, gaya bawaan) dan Plus Jakarta Sans sudah ada di CSS utama (main.tsx), jadi tidak menunggu berkas CSS kedua. */
+/** Loads the fonts of a style (bundled locally, no CDN). The browser only downloads the fonts of the chosen style. Resolves when they are ready to use.
+ *  Archivo 400/600 (Studio, the default style) and Plus Jakarta Sans are already in the main CSS (main.tsx), so they do not wait for a second CSS file. */
 export async function loadSkinFonts(skin: Skin): Promise<void> {
   try {
     if (skin === "kertas") {
@@ -238,6 +238,6 @@ export async function loadSkinFonts(skin: Skin): Promise<void> {
     const fonts = typeof document === "undefined" ? undefined : document.fonts;
     if (fonts) await Promise.all(SKIN_FACES[skin].map((f) => fonts.load(f)));
   } catch {
-    /* huruf cadangan sistem tetap dipakai */
+    /* the system fallback font is still used */
   }
 }

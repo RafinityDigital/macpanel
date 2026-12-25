@@ -38,13 +38,13 @@ def test_listener_is_loopback_only_and_has_no_tls_or_tailnet_rule():
 
 def test_location_level_rules_and_redirects_are_kept():
     c = conf()
-    assert "allow 10.0.0.1; deny all;" in c  # perlindungan situs di dalam location tidak boleh hilang
+    assert "allow 10.0.0.1; deny all;" in c  # the site's protection inside location must not get lost
     assert "return 301 /new;" in c
     assert "root /srv/www/site/public;" in c and "fastcgi_pass unix:/x.sock;" in c
 
 
 def test_visitors_are_not_mistaken_for_this_mac():
-    """cloudflared tersambung dari 127.0.0.1. Tanpa alamat asli, `allow 127.0.0.1; deny all;` meloloskan seluruh internet (diuji dengan nginx sungguhan)."""
+    """cloudflared connects from 127.0.0.1. Without the real address, `allow 127.0.0.1; deny all;` lets the whole internet in (tested with a real nginx)."""
     c = conf()
     top = c[: c.index("root /srv/www/site/public;")]
     for line in ("set_real_ip_from 127.0.0.1;", "set_real_ip_from ::1;", "real_ip_header CF-Connecting-IP;"):
@@ -132,13 +132,13 @@ server {
 
 
 def test_protection_survives_any_formatting():
-    """Dulu disaring per baris dengan menghitung kurung: `auth_basic` yang sebaris dengan `deny all;`, dan `allow`/`deny` di dalam location sesudah
-    komentar berisi "}", hilang dari salinan publiknya. Situsnya terbuka ke internet tanpa kata sandi."""
+    """Filtering used to go line by line, counting braces: `auth_basic` on the same line as `deny all;`, and `allow`/`deny` inside a location after a comment
+    with "}", vanished from the public copy. The site was open to the internet without a password."""
     c = public.build_conf("toko", 8450, ONE_LINERS)
     assert 'auth_basic "Tim; } {";' in c and "auth_basic_user_file /srv/x.htpasswd;" in c
     admin = c[c.index("location /admin/ {") : c.index('location ~ "^/a{2}$"')]
     assert "allow 127.0.0.1;" in admin and "deny all;" in admin
-    assert "100.64.0.0/10" not in c and c.count("deny all;") == 1, "pembatas tailnet di tingkat server tetap dibuang"
+    assert "100.64.0.0/10" not in c and c.count("deny all;") == 1, "the tailnet restriction at server level must still be removed"
     assert "www.toko.lab" not in c and "443" not in c and "http2" not in c
     for once in ("server_tokens", "real_ip_header"):
         assert c.count(once) == 1, once
@@ -152,13 +152,13 @@ def test_site_with_two_https_blocks_is_refused_whatever_the_comments_say():
 
 
 def hidden_rule(c):
-    """Regex aturan berkas tersembunyi yang pertama di salinan publik (nginx memakai regex pertama yang cocok)."""
+    """Regex of the first rule for hidden files in the public copy (nginx uses the first regex that matches)."""
     return re.search(r"location ~ (/\\\.\S*) \{ return 404; \}", c).group(1)
 
 
 @pytest.mark.parametrize("own", [r"location ~ /\.ht { deny all; }", r"# location ~ /\.(?!well-known) { return 404; }", r"location ~ /\.git { return 404; }"])
 def test_a_narrow_or_disabled_dotfile_rule_is_not_mistaken_for_protection(own):
-    """Dulu aturan apa pun yang diawali `location ~ /\\.`, juga yang dikomentari, dianggap cukup: `/.env` dan `/.git/config` terbaca dari internet."""
+    """Any rule that started with `location ~ /\\.`, even a commented one, used to be enough: `/.env` and `/.git/config` could be read from the internet."""
     c = conf(PHP.replace("    location / {", f"    {own}\n    location / {{"))
     rule = hidden_rule(c)
     assert c.index(rule) < c.index("root /srv/www/site/public;")
@@ -166,7 +166,7 @@ def test_a_narrow_or_disabled_dotfile_rule_is_not_mistaken_for_protection(own):
 
 
 def test_public_address_of_a_dev_server_serves_its_dependencies():
-    """Aplikasi di balik proxy melayani berkasnya sendiri; Vite memakai /node_modules/.vite/deps/. Berkas rahasia yang lazim tetap ditolak."""
+    """Apps behind a proxy serve their own files; Vite uses /node_modules/.vite/deps/. The usual secret files are still refused."""
     app = PHP.replace("    root /srv/www/site/public;\n", "").replace("location / { try_files $uri $uri/ /index.php?$query_string; }", "location / { proxy_pass http://127.0.0.1:5173; }")
     app = "\n".join(ln for ln in app.splitlines() if "fastcgi_pass" not in ln)
     rule = hidden_rule(conf(app))

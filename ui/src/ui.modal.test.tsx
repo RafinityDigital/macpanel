@@ -26,18 +26,18 @@ function Host({ rerenderTick = false }: { rerenderTick?: boolean }) {
 }
 
 describe("Modal", () => {
-  it("render ulang induk (onClose baru) tidak mencuri fokus dari kolom yang sedang diisi", () => {
+  it("a rerender of the parent (new onClose) does not steal the focus from the field being filled in", () => {
     const { container } = render(<Host rerenderTick />);
     (container.querySelector("#opener") as HTMLElement).focus();
     fireEvent.click(container.querySelector("#opener")!);
     const second = document.getElementById("second") as HTMLInputElement;
     second.focus();
     expect(document.activeElement).toBe(second);
-    fireEvent.click(container.querySelector("#tick")!); // induk render ulang -> onClose baru
+    fireEvent.click(container.querySelector("#tick")!); // the parent rerenders -> new onClose
     expect(document.activeElement).toBe(second);
   });
 
-  it("menutup lewat Esc mengembalikan fokus ke tombol pembuka", () => {
+  it("closing with Esc returns the focus to the button that opened it", () => {
     const { container } = render(<Host />);
     const opener = container.querySelector("#opener") as HTMLElement;
     opener.focus();
@@ -48,7 +48,7 @@ describe("Modal", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it("pembuka yang sudah tidak ada di DOM tidak membuat galat", () => {
+  it("an opener that is no longer in the DOM does not cause an error", () => {
     const { container, unmount } = render(<Host />);
     const opener = container.querySelector("#opener") as HTMLElement;
     opener.focus();
@@ -57,11 +57,11 @@ describe("Modal", () => {
   });
 });
 
-describe("Modal: keyboard tidak pernah lepas", () => {
+describe("Modal: the keyboard never escapes", () => {
   const press = (key: string, shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key, shiftKey });
   const dialog = () => document.querySelector("[role=dialog]") as HTMLElement;
 
-  it("fokus jatuh ke body (tombol dimatikan saat memproses): Tab kembali ke dalam dan Esc tetap menutup", () => {
+  it("the focus falls to body (the button is disabled while processing): Tab goes back inside and Esc still closes", () => {
     const { container } = render(<Host />);
     fireEvent.click(container.querySelector("#opener")!);
     (document.activeElement as HTMLElement).blur();
@@ -73,19 +73,19 @@ describe("Modal: keyboard tidak pernah lepas", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("dari kotak dialognya sendiri (habis mengeklik teks) Shift+Tab ke kontrol terakhir, bukan ke halaman di belakang", () => {
+  it("from the dialog box itself (after clicking text) Shift+Tab goes to the last control, not to the page behind it", () => {
     const { container } = render(<Host />);
     fireEvent.click(container.querySelector("#opener")!);
     dialog().focus();
     press("Tab", true);
     expect(document.activeElement!.id).toBe("second");
     press("Tab");
-    expect(document.activeElement!.getAttribute("aria-label")).toBe("Tutup dialog"); // yang pertama
-    (container.querySelector("#opener") as HTMLElement).focus(); // lolos dengan cara lain apa pun
+    expect(document.activeElement!.getAttribute("aria-label")).toBe("Tutup dialog"); // the first one
+    (container.querySelector("#opener") as HTMLElement).focus(); // escapes in any other way
     expect(dialog().contains(document.activeElement)).toBe(true);
   });
 
-  it("dua dialog bertumpuk: Esc hanya menutup yang teratas dan halaman tetap terkunci sampai semuanya tertutup", () => {
+  it("two stacked dialogs: Esc only closes the top one, and the page stays locked until all are closed", () => {
     function Two() {
       const [a, setA] = useState(true);
       const [b, setB] = useState(true);
@@ -100,7 +100,7 @@ describe("Modal: keyboard tidak pernah lepas", () => {
     expect(document.body.classList.contains("modal-open")).toBe(false);
   });
 
-  it("pemicunya ikut terhapus: fokus ke isi halaman", () => {
+  it("the trigger is deleted too: the focus goes to the page content", () => {
     function Row() {
       const [gone, setGone] = useState(false);
       const [open, setOpen] = useState(false);
@@ -113,19 +113,19 @@ describe("Modal: keyboard tidak pernah lepas", () => {
     expect(document.activeElement!.id).toBe("main");
   });
 
-  it("konfirmasi yang ditolak server: fokus kembali ke tombolnya supaya bisa langsung diulang", async () => {
+  it("a confirmation the server refuses: the focus returns to its button so that it can be repeated right away", async () => {
     setLang("id");
     render(<ConfirmDialog title="Hapus" body="" word="toko" verb="Hapus situs" onConfirm={() => Promise.reject(new Error("mock"))} onClose={() => {}} />);
     fireEvent.change(document.querySelector("input")!, { target: { value: "toko" } });
     const go = screen.getByRole("button", { name: "Hapus situs" });
     go.focus();
     fireEvent.click(go);
-    act(() => (document.activeElement as HTMLElement).blur()); // yang dilakukan browser pada tombol yang dimatikan
+    act(() => (document.activeElement as HTMLElement).blur()); // what a browser does with a button that gets disabled
     await screen.findByRole("alert");
-    await waitFor(() => expect(document.activeElement).toBe(go)); // fokus dikembalikan oleh efek sesudah pesannya terpasang
+    await waitFor(() => expect(document.activeElement).toBe(go)); // an effect returns the focus once the message is mounted
   });
 
-  it("pemicu yang sedang dimatikan (aksinya masih berjalan): fokus ke isi halaman, bukan ke awal dokumen", () => {
+  it("a trigger that is disabled (its action is still running): the focus goes to the page content, not to the start of the document", () => {
     function Busy() {
       const [open, setOpen] = useState(false);
       const [busy, setBusy] = useState(false);

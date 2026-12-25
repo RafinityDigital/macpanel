@@ -1,6 +1,6 @@
 #!/bin/bash
-# Sebutkan yang tertinggal dari MacPanel di Mac ini. Tanpa keluaran dan keluar 0 = bersih. Hanya membaca, tidak mengubah apa pun.
-# Dipakai e2e.yml sebelum memasang (membuktikan runner memang bersih) dan sesudah `lab uninstall --level 3`.
+# List what MacPanel left behind on this Mac. No output and exit 0 = clean. It only reads and changes nothing.
+# Used by e2e.yml before the installation (to prove that the runner is really clean) and after `lab uninstall --level 3`.
 set -u
 shopt -s nullglob
 B=${MACPANEL_BREW_PREFIX:-/opt/homebrew}

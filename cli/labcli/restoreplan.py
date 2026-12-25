@@ -1,9 +1,9 @@
-"""Isi backup dan rencana pemulihannya: situs, database, worker, cron, serta keadaan masing-masing di Mac ini. Hanya membaca.
+"""The contents of a backup and the plan to restore it: sites, databases, workers, cron, and the state of each on this Mac. Read-only.
 
-`read()` membuka backup satu kali dan memisahkan dua hal:
-  info  aman disimpan dan ditampilkan (nama, ukuran, pasangan situs-database); tidak pernah memuat isi .env atau kunci
-  raw   bahan untuk menjalankan (konfigurasi nginx, plist, rahasia); hanya di memori
-Pasangan situs-database hanya dari .env, wp-config.php, atau pilihan pengguna. Nama yang mirip hanya disebut sebagai saran.
+`read()` opens the backup once and separates two things:
+  info  safe to store and show (names, sizes, site-database pairs); never contains .env contents or keys
+  raw   what is needed to run it (nginx configuration, plists, secrets); in memory only
+Site-database pairs come only from .env, wp-config.php, or the user's choice. A similar name is only mentioned as a suggestion.
 """
 
 import fcntl
@@ -36,7 +36,7 @@ UV = "/opt/homebrew/bin/uv"
 HTTPD = "/opt/homebrew/opt/httpd/bin/httpd"
 
 
-# ---------------------------------------------------------------- catatan hasil (tanpa rahasia)
+# ---------------------------------------------------------------- result record (no secrets)
 
 
 def state_file(bid):
@@ -66,7 +66,7 @@ class Busy(SetupError):
 
 
 def lock():
-    """Kunci satu pemulihan pada satu waktu. Kunci milik proses yang mati lepas sendiri, jadi 'sedang berjalan' tidak pernah basi."""
+    """A lock for one restore at a time. The lock of a dead process releases itself, so 'running' is never stale."""
     STATE.mkdir(parents=True, exist_ok=True)
     f = open(STATE / ".lock", "w")
     try:
@@ -85,7 +85,7 @@ def running():
         return True
 
 
-# ---------------------------------------------------------------- .env dan kredensial
+# ---------------------------------------------------------------- .env and credentials
 
 
 def dotenv(text):
@@ -100,7 +100,7 @@ def dotenv(text):
 
 
 def db_of_env(env):
-    """dict(conn, host, port, name, user, password) dari DB_* atau DATABASE_URL; None bila tidak menyebut database."""
+    """dict(conn, host, port, name, user, password) from DB_* or DATABASE_URL; None when no database is mentioned."""
     if env.get("DB_DATABASE"):
         g = lambda k: env.get("DB_" + k, "")
         return dict(conn=g("CONNECTION").lower(), host=g("HOST"), port=g("PORT"), name=g("DATABASE"), user=g("USERNAME"), password=g("PASSWORD"))
@@ -116,7 +116,7 @@ def db_of_env(env):
 
 
 def match_db(ref, have):
-    """'mesin:nama' yang dimaksud konfigurasi situs, hanya bila pasti. have: {mesin: {nama: ...}} isi dump."""
+    """The 'engine:name' that the site configuration means, only when it is certain. have: {engine: {name: ...}}, the contents of the dumps."""
     if not ref or ref["host"] not in LOCAL_HOSTS:
         return None
     if ref["conn"] == "pgsql":
@@ -129,11 +129,11 @@ def match_db(ref, have):
     return f"{hit[0]}:{ref['name']}" if len(hit) == 1 else None
 
 
-# ---------------------------------------------------------------- jalur lama -> baru
+# ---------------------------------------------------------------- old -> new paths
 
 
 class Paths:
-    """Jalur Mac lama. Hanya jalur utuh yang diganti: /Users/ali tidak cocok dengan /Users/alice."""
+    """The paths of the old Mac. Only whole paths are replaced: /Users/ali does not match /Users/alice."""
 
     def __init__(self, home, root):
         ok = lambda p: isinstance(p, str) and re.fullmatch(r"(/[A-Za-z0-9._@+ -]+){2,20}", p) and ".." not in p.split("/")
@@ -157,7 +157,7 @@ class Paths:
 def old_paths(m, raw):
     if m:
         return Paths(m.get("home"), m.get("root"))
-    # Backup lama tanpa manifest: akar MacPanel lama terbaca dari konfigurasi nginx-nya sendiri.
+    # An old backup without a manifest: the old MacPanel root is read from its own nginx configuration.
     for text in raw["confs"].values():
         hit = re.search(r"include\s+(/[^;\s]+)/server/nginx/snippets/", text or "")
         if hit and hit.group(1).endswith("/" + raw["prefix"]):
@@ -165,7 +165,7 @@ def old_paths(m, raw):
     return Paths(None, None)
 
 
-# ---------------------------------------------------------------- membaca isi backup
+# ---------------------------------------------------------------- reading the contents of a backup
 
 
 def parse_plist(hexed):
@@ -177,7 +177,7 @@ def parse_plist(hexed):
 
 
 def folder_of(path, root):
-    """(folder teratas di wwwroot, sisa jalur) untuk jalur Mac lama; None bila di luar wwwroot."""
+    """(top folder in wwwroot, rest of the path) for a path of the old Mac; None when it is outside wwwroot."""
     base = f"{root}/wwwroot/"
     if not root or not str(path or "").startswith(base):
         return None
@@ -208,7 +208,7 @@ def site_of_conf(fname, text, raw, paths, tasks):
 
 
 def proxy_folder(name, port, raw, paths, tasks):
-    """Folder aplikasi di balik port: dari worker yang memakai port itu, .macpanel.json, atau folder yang namanya persis sama."""
+    """The folder of the app behind a port: from the worker that uses that port, .macpanel.json, or a folder with exactly the same name."""
     for p in tasks.values():
         d = p and folder_of(p.get("WorkingDirectory"), paths.root)
         env = p.get("EnvironmentVariables") if p else None
@@ -224,7 +224,7 @@ def proxy_folder(name, port, raw, paths, tasks):
 
 
 def project_dir(s, folder):
-    """Folder proyek (relatif terhadap folder situs): tempat composer.json / package.json, di atas public/ atau dist/."""
+    """The project folder (relative to the site folder): where composer.json / package.json is, above public/ or dist/."""
     have = {os.path.dirname(m) for m in folder["marks"]}
     cur = s["root"].strip("/")
     while True:
@@ -236,7 +236,7 @@ def project_dir(s, folder):
 
 
 def package_plan(folder, proj):
-    """Langkah paket dan build yang akan dijalankan, dari penanda di folder proyek saja."""
+    """The package and build steps that will run, based only on the markers in the project folder."""
     at = lambda n: f"{proj}/{n}" if proj else n
     has = lambda n: at(n) in folder["marks"]
     out = []
@@ -278,14 +278,14 @@ def task_info(label, p, raw, paths, secret):
         out["problem"] = out["problem"] or "outside"
     interval = p.get("StartInterval")
     out.update(folder=d[0] if d else None, type=typ, schedule=str(p.get("LabSchedule") or (f"every {interval}s" if interval else ""))[:100])
-    # Argumen bisa memuat token: yang tampak rahasia tidak ditampilkan.
+    # Arguments can contain a token: anything that looks secret is not shown.
     cmd = " ".join(shlex.quote(x) for x in [os.path.basename(p["ProgramArguments"][0]), *p["ProgramArguments"][1:]])
     out["cmd"] = "" if secret else re.sub(r"(?i)((?:pass\w*|token|secret|key)=?\s*)\S+|(://[^/\s:@]+:)[^/\s@]+(?=@)", lambda m: (m.group(1) or m.group(2)) + "***", cmd)[:200]
     return out
 
 
 def read(folder, key=None):
-    """(info, raw). Memeriksa checksum seluruh backup lebih dulu; tidak menulis apa pun."""
+    """(info, raw). Checks the checksums of the whole backup first; writes nothing."""
     from labcli import restore
 
     files = sorted(box.verify(folder))
@@ -379,7 +379,7 @@ def read(folder, key=None):
     return info, dict(raw, tasks=tasks, secrets=sec, paths=paths)
 
 
-# ---------------------------------------------------------------- keadaan di Mac ini
+# ---------------------------------------------------------------- state on this Mac
 
 
 def need(what, ok, must, fix, page):
@@ -387,7 +387,7 @@ def need(what, ok, must, fix, page):
 
 
 def needs(s):
-    """Yang dibutuhkan situs di Mac ini. must: tanpa ini situs tidak bisa dipulihkan; selain itu hanya langkah paket yang gagal."""
+    """What the site needs on this Mac. must: without it the site cannot be restored; otherwise only the package steps fail."""
     out, v = [], s["php"]
     if v:
         have = php_home(v).exists()
@@ -411,7 +411,7 @@ def site_exists(name):
 
 
 def ours(st, folder):
-    """True bila folder di wwwroot ini dibuat oleh pemulihan ini (inode yang sama), bukan folder lain yang kebetulan senama."""
+    """True when this folder in wwwroot was created by this restore (the same inode), not another folder that happens to have the same name."""
     try:
         s = os.lstat(APPS_DIR / folder)
     except OSError:
@@ -429,7 +429,7 @@ def our_site(st, name):
 
 def result(st, kind, i, live):
     r = st.get("results", {}).get(f"{kind}:{i}") or {}
-    if r.get("status") in ("run", "wait") and not live:  # prosesnya mati di tengah jalan: jangan tampil "berjalan" selamanya
+    if r.get("status") in ("run", "wait") and not live:  # its process died halfway: do not show "running" forever
         again = t("Pulihkan lagi; langkah yang sudah selesai dilewati.", "Restore again; finished steps are skipped.")
         return dict(r, status="fail", error=t("terputus sebelum selesai", "interrupted before it finished"), fix=again)
     return r
@@ -487,10 +487,10 @@ def task_block(k):
 
 
 def missing(info):
-    """Yang tidak ada di backup ini, dalam kalimat."""
+    """What is missing from this backup, in sentences."""
     from labcli import restore
 
-    out = [restore.skipped_text(x["engine"], x["last"]) for x in info.get("skipped", [])]  # .get: pemeriksaan yang disimpan sebelum pembaruan
+    out = [restore.skipped_text(x["engine"], x["last"]) for x in info.get("skipped", [])]  # .get: a check that was saved before the update
     if not info["manifest"]:
         out.append(t("Daftar paket tidak ada: backup ini dibuat MacPanel versi lama.", "No package list: this backup was made by an older MacPanel."))
     if not info["config"]:
@@ -508,7 +508,7 @@ def missing(info):
 
 
 def overlay(st):
-    """info + keadaan sekarang: apa yang bisa dipilih, apa yang sudah selesai, dan sebabnya bila tidak bisa."""
+    """info + the current state: what can be selected, what is already done, and the reason when something cannot be selected."""
     info, live = st["info"], running()
     out = dict(info, tld=tld(), missing=missing(info), running=live, free=free_space(), run=st.get("run"))
     out["same_home"] = info["old_root"] in (None, str(ROOT))
@@ -541,11 +541,11 @@ def space_needed(info, folders, dbs):
     return sum(size[f] for f in folders) + 2 * sum(d["size"] for d in info["databases"] if d["id"] in dbs) + MARGIN
 
 
-# ---------------------------------------------------------------- daftar backup
+# ---------------------------------------------------------------- list of backups
 
 
 def listing():
-    """Backup di semua disk yang sedang terpasang, juga yang belum pernah dipilih sebagai lokasi di Mac ini, dan disk yang tidak terpasang."""
+    """Backups on all mounted disks, also those never selected as a location on this Mac, and on disks that are not mounted."""
     from labcli import backuploc as loc
 
     rows, seen = [], set()
@@ -571,7 +571,7 @@ def listing():
                 size=r["size"],
                 available=r["available"],
                 complete=complete,
-                making=making and not complete and r["available"] and not out,  # yang sedang ditulis selalu yang terbaru
+                making=making and not complete and r["available"] and not out,  # the one being written is always the newest
                 old="manifest.json" not in f,
                 secrets="secrets.tar.gz.age" in f,
                 skipped=r.get("skipped", []),
@@ -589,7 +589,7 @@ def _scan(loc, x):
 
 
 def last_run():
-    """Pemulihan terakhir (nama backup dan kapan), untuk melanjutkan sesudah halaman dimuat ulang."""
+    """The last restore (backup name and when), to continue after the page is reloaded."""
     best = None
     for f in STATE.glob("*.json") if STATE.is_dir() else []:
         st = load_state(f.stem)

@@ -13,7 +13,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/system"
 )
 
-// Kode peringatan baru tanpa kalimat di kamus UI membuat ponsel berbahasa Inggris menerima teks Indonesia.
+// A new alert code without a sentence in the UI dictionary would send Indonesian text to a phone set to English.
 func TestEveryAlertCodeHasAPhoneMessageInEveryLanguage(t *testing.T) {
 	re := regexp.MustCompile(`"((?:disk|mem|svc|site|ssl|backup|vol|hw|net|warp|tun|exposure|login|autoupdate)\.[a-z]+(?:\.[a-z]+)*)"`)
 	codes := map[string]bool{}
@@ -28,7 +28,7 @@ func TestEveryAlertCodeHasAPhoneMessageInEveryLanguage(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, line := range strings.Split(string(b), "\n") {
-				if strings.Contains(line, "sysctl") { // nama variabel kernel, bukan kode peringatan
+				if strings.Contains(line, "sysctl") { // the name of a kernel variable, not an alert code
 					continue
 				}
 				for _, m := range re.FindAllStringSubmatch(line, -1) {
@@ -38,7 +38,7 @@ func TestEveryAlertCodeHasAPhoneMessageInEveryLanguage(t *testing.T) {
 		}
 	}
 	if len(codes) < 40 {
-		t.Fatalf("pemindaian kode terlalu sedikit (%d): pola berubah?", len(codes))
+		t.Fatalf("the scan found too few codes (%d): did the pattern change?", len(codes))
 	}
 	if len(pushTexts) < 2 {
 		t.Fatalf("bahasa: %d", len(pushTexts))
@@ -47,14 +47,14 @@ func TestEveryAlertCodeHasAPhoneMessageInEveryLanguage(t *testing.T) {
 		for c := range codes {
 			for _, k := range []string{"alert." + c + ".t", "alert." + c + ".d"} {
 				if words[k] == "" {
-					t.Errorf("%s: %s tidak ada; tambahkan di kamus UI lalu jalankan make gen-api", lang, k)
+					t.Errorf("%s: %s is missing; add it to the UI dictionary, then run make gen-api", lang, k)
 				}
 			}
 		}
 	}
 }
 
-// Isi yang sungguh dibuat server mengisi semua {bagian}-nya, dan bahasa Inggris tidak menyisakan kalimat Indonesia.
+// The values the server really produces fill in all {parts}, and no Indonesian sentence is left in the English text.
 func TestRealAlertsRenderCompletely(t *testing.T) {
 	days, now := 1, time.Unix(1_700_000_000, 0)
 	list := ComputeAlerts(
@@ -64,7 +64,7 @@ func TestRealAlertsRenderCompletely(t *testing.T) {
 		[]sites.SiteRow{{SiteInfo: sites.SiteInfo{Name: "toko", Host: "toko.lab"}, Enabled: true, HTTP: 502, SSLDays: &days}},
 		now, true)
 	if len(list) < 8 {
-		t.Fatalf("contohnya kurang: %d", len(list))
+		t.Fatalf("too few examples: %d", len(list))
 	}
 	id := regexp.MustCompile(`(?i)\b(terpakai|sisa|hari|jam|lalu|berjalan|tidak|sudah|salinan|penuh|segera)\b`)
 	for _, al := range list {
@@ -74,19 +74,19 @@ func TestRealAlertsRenderCompletely(t *testing.T) {
 				t.Errorf("%s %s: %q %q", lang, al.Code, title, detail)
 			}
 			if lang == "en" && id.MatchString(title+" "+detail) {
-				t.Errorf("%s masih berbahasa Indonesia: %q %q", al.Code, title, detail)
+				t.Errorf("%s is still in Indonesian: %q %q", al.Code, title, detail)
 			}
 		}
 	}
 	if _, d := alertText("en", "ssl.soon", map[string]any{"host": "a", "n": 1}, "", ""); d != "1 day left" {
-		t.Errorf("bentuk tunggal: %q", d)
+		t.Errorf("singular form: %q", d)
 	}
-	if _, d := alertText("en", "ssl.soon", map[string]any{"host": "a", "n": 1.0}, "", ""); d != "1 day left" { // dari JSON tersimpan, angka = float64
-		t.Errorf("bentuk tunggal dari JSON: %q", d)
+	if _, d := alertText("en", "ssl.soon", map[string]any{"host": "a", "n": 1.0}, "", ""); d != "1 day left" { // from stored JSON, a number is a float64
+		t.Errorf("singular form from JSON: %q", d)
 	}
 }
 
-// Kode yang belum dikenal atau args yang kurang: teks server yang lengkap lebih baik daripada "{name}".
+// An unknown code or missing args: the complete text of the server is better than "{name}".
 func TestAlertTextFallsBackToTheServerText(t *testing.T) {
 	if a, b := alertText("en", "baru.sekali", nil, "Judul", "Isi"); a != "Judul" || b != "Isi" {
 		t.Errorf("%q %q", a, b)
@@ -96,7 +96,7 @@ func TestAlertTextFallsBackToTheServerText(t *testing.T) {
 	}
 }
 
-// Alasan di {err} datang sebagai teks (backup.sh, lab): dikenali lewat kamus yang sama, selain itu apa adanya.
+// The reason in {err} arrives as text (backup.sh, lab): recognized through the same dictionary, anything else stays as it is.
 func TestReasonsInsideMessagesAreTranslated(t *testing.T) {
 	for in, want := range map[string]string{
 		"belum pernah tersalin":                           "never copied",
@@ -112,19 +112,19 @@ func TestReasonsInsideMessagesAreTranslated(t *testing.T) {
 		}
 	}
 	if _, got := alertText("en", "backup.offsite", map[string]any{"err": "rsync: broken pipe"}, "", ""); got != "rsync: broken pipe" {
-		t.Errorf("tak dikenal: %q", got)
+		t.Errorf("unknown: %q", got)
 	}
 }
 
-// Judul dipotong 120 dan isi 400 karakter saat dikirim; kalimatnya harus muat beserta isinya.
+// The title is cut at 120 and the body at 400 characters when sent; the sentences must fit with their values filled in.
 func TestPhoneMessagesFitTheLimits(t *testing.T) {
 	for lang, words := range pushTexts {
 		for k, v := range words {
 			if strings.HasSuffix(k, ".t") && len([]rune(v)) > 80 {
-				t.Errorf("%s %s: judul %d karakter", lang, k, len([]rune(v)))
+				t.Errorf("%s %s: the title has %d characters", lang, k, len([]rune(v)))
 			}
 			if len([]rune(v)) > 330 {
-				t.Errorf("%s %s: isi %d karakter", lang, k, len([]rune(v)))
+				t.Errorf("%s %s: the body has %d characters", lang, k, len([]rune(v)))
 			}
 		}
 	}

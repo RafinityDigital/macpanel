@@ -30,35 +30,35 @@ const VOLS = [
   v("NAS", "/Volumes/NAS", "network"),
 ];
 
-describe("pilihan disk", () => {
-  it("hanya internal dan eksternal yang bisa dipilih", () => {
+describe("disk choice", () => {
+  it("only internal and external can be chosen", () => {
     expect(pickable(VOLS).map((x) => x.name)).toEqual([
       "Macintosh HD",
       "SSD",
       "HDD",
     ]);
   });
-  it("pilihan basi (disk dicabut) kembali ke semua", () => {
+  it("a stale choice (disk disconnected) goes back to all", () => {
     expect(validSel("/Volumes/SSD", VOLS)).toBe("/Volumes/SSD");
     expect(validSel("/Volumes/Hilang", VOLS)).toBe("all");
     expect(validSel("/Volumes/NAS", VOLS)).toBe("all");
     expect(validSel("internal", VOLS)).toBe("internal");
   });
-  it("disk yang tampil per pilihan", () => {
+  it("disks shown per choice", () => {
     expect(volsFor("all", VOLS)).toHaveLength(3);
     expect(volsFor("internal", VOLS).map((x) => x.name)).toEqual([
       "Macintosh HD",
     ]);
     expect(volsFor("/Volumes/HDD", VOLS).map((x) => x.name)).toEqual(["HDD"]);
   });
-  it("alat internal hanya di semua dan internal", () => {
+  it("internal tools only in all and internal", () => {
     expect(showInternal("all")).toBe(true);
     expect(showInternal("internal")).toBe(true);
     expect(showInternal("/Volumes/SSD")).toBe(false);
   });
 });
 
-describe("hasil telusur", () => {
+describe("scan result", () => {
   const ok = {
     at: 1,
     mount: "/Volumes/SSD",
@@ -70,7 +70,7 @@ describe("hasil telusur", () => {
     unreadable: [],
     truncated: false,
   };
-  it("entri valid diterima, yang rusak atau kuncinya tidak cocok dibuang", () => {
+  it("valid entries are accepted, broken ones or ones whose key does not match are dropped", () => {
     const r = parseScans({
       scans: {
         "/Volumes/SSD": ok,
@@ -82,7 +82,7 @@ describe("hasil telusur", () => {
     expect(parseScans(null)).toEqual({});
     expect(parseScans({ scans: "x" })).toEqual({});
   });
-  it("jalur salin = titik pasang + jalur relatif", () => {
+  it("copy path = mount point + relative path", () => {
     expect(fullPath("/Volumes/SSD - Ext/", "/PS3/a.iso")).toBe(
       "/Volumes/SSD - Ext/PS3/a.iso",
     );

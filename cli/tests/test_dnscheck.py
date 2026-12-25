@@ -1,5 +1,5 @@
-"""lab sys dns: dua jalur (Mac ini dan tailnet), penyebab, langkah perbaikan, dan batas waktu saat DNS mati.
-Server DNS tiruan berjalan di loopback; tidak ada resolver, dnsmasq, atau Tailscale nyata yang disentuh."""
+"""lab sys dns: two paths (this Mac and the tailnet), causes, repair steps, and time limits when DNS is down. A fake DNS server runs on loopback; no real
+resolver, dnsmasq, or Tailscale is touched."""
 
 import json
 import socket
@@ -17,7 +17,7 @@ CONF = ["port=53", f"listen-address=127.0.0.1,{ME}", f"address=/lab/{ME}"]
 
 
 def answers(table):
-    """ask() tiruan: {(server, port): ip | "" | None | {nama: ip}}."""
+    """Fake ask(): {(server, port): ip | "" | None | {name: ip}}."""
 
     def ask(server, port, name, timeout=1):
         v = table.get((server, port))
@@ -28,7 +28,7 @@ def answers(table):
 
 @pytest.fixture(autouse=True)
 def machine(tmp_path, monkeypatch):
-    """dnsmasq terpasang, agen resolver lokal ada, berkas konfigurasi di folder sementara."""
+    """dnsmasq is installed, the local resolver agent exists, the configuration files are in a temporary folder."""
     conf, local, plist, opt = tmp_path / "dnsmasq.conf", tmp_path / "dns-local.conf", tmp_path / "agent.plist", tmp_path / "opt"
     conf.write_text("\n".join(CONF))
     local.write_text("address=/lab/127.0.0.1\n")
@@ -56,7 +56,7 @@ def codes(s):
     return [x["code"] for x in s["steps"]]
 
 
-# ---------------------------------------------------------------- Mac ini
+# ---------------------------------------------------------------- this Mac
 
 
 def test_mac_ok_through_local_resolver():
@@ -139,11 +139,11 @@ def test_the_report_shows_the_configuration_that_is_really_used(locked, monkeypa
 
 
 def test_mac_no_resolver_file():
-    assert mac(None, seen=ME)["state"] == "ok"  # DNS sistem (mis. Tailscale) yang menjawab
+    assert mac(None, seen=ME)["state"] == "ok"  # the system's DNS (e.g. Tailscale) is what answers
     s = mac(None, seen="", port=5300)
     assert (s["state"], s["cause"], codes(s)) == ("down", "noresolver", ["resolver"])
     assert s["steps"][0]["cmd"].endswith("printf 'nameserver 127.0.0.1\\nport 5300\\n' | sudo tee /etc/resolver/lab")
-    assert mac(None, seen=None)["state"] == "down"  # dscacheutil terlalu lama
+    assert mac(None, seen=None)["state"] == "down"  # dscacheutil takes too long
     s = mac(None, seen="93.184.216.34")
     assert (s["state"], s["cause"], codes(s)) == ("wrong", "elsewhere", ["resolver"])
 
@@ -157,7 +157,7 @@ def test_mac_wrong_address_edits_the_file_that_answers(machine):
 def test_mac_hosts_file_and_stale_cache():
     assert (mac(seen="10.0.0.7")["state"], mac(seen="10.0.0.7")["cause"]) == ("wrong", "hosts")
     assert codes(mac(seen="")) == ["flush"]
-    assert mac(seen=None)["state"] == "ok"  # tidak terbaca tepat waktu bukan bukti rusak
+    assert mac(seen=None)["state"] == "ok"  # not read in time is no proof that it is broken
 
 
 def test_mac_unknown_name_and_remote_server():
@@ -166,7 +166,7 @@ def test_mac_unknown_name_and_remote_server():
     assert (s["cause"], s["steps"]) == ("remote", [])
 
 
-# ---------------------------------------------------------------- perangkat tailnet
+# ---------------------------------------------------------------- tailnet devices
 
 
 def test_tailnet_ok():
@@ -222,7 +222,7 @@ def test_parse_tailscale():
     assert D.parse_tailscale(None, None, "lab") == ("stopped", None, None)
 
 
-# ---------------------------------------------------------------- situs
+# ---------------------------------------------------------------- sites
 
 
 def test_only_sites_with_a_wrong_address_are_listed():
@@ -235,7 +235,7 @@ def test_dead_path_is_not_repeated_per_site():
     assert D.check_sites(["a.lab"] * 50, mac(table={}), net(ip=None), MINE, ME, {}, ask=answers({})) == []
 
 
-# ---------------------------------------------------------------- parser dan jaringan
+# ---------------------------------------------------------------- parsers and network
 
 
 def test_parsers():
@@ -275,7 +275,7 @@ def test_ask_reads_a_real_answer_and_nxdomain():
 
 
 def test_report_stays_fast_when_every_dns_path_hangs(monkeypatch, machine, capsys):
-    """Kasus terburuk: server menerima pertanyaan tetapi diam, dan semua perintah menggantung, dengan 60 situs."""
+    """Worst case: the server accepts the queries but stays silent, and every command hangs, with 60 sites."""
     mute = serve(lambda q: None)
     port = mute.getsockname()[1]
     (machine / "resolver").mkdir()
@@ -306,5 +306,5 @@ def test_report_reads_another_tld(monkeypatch, machine, capsys):
     r = json.loads(capsys.readouterr().out)
     assert r["tld"] == "home.arpa" and r["tailnet"]["cause"] == "absent" and r["resolver"] is None
     assert r["mac"]["steps"][0]["cmd"].endswith("/etc/resolver/home.arpa")
-    # Klien lama masih membaca kunci ini
+    # Old clients still read these keys
     assert {"wildcard", "tailscale_ip", "wildcard_matches_tailscale", "responding", "rows", "config"} <= set(r)

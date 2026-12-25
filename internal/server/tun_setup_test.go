@@ -13,8 +13,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/warp"
 )
 
-// Menyiapkan ulang selagi menyala menghentikan VPN. Bila tidak menyala lagi, itu harus terlihat di semua halaman: browser di Mac yang sama
-// terputus saat rutenya berpindah, jadi jawaban galatnya bisa tidak pernah sampai.
+// Setting up again while it is on stops the VPN. If it does not come back on, that must be visible on every page: a browser on the same Mac is disconnected
+// when the route changes, so the error response may never arrive.
 func TestAlertsWhenSettingUpAgainLeftAllAppsOff(t *testing.T) {
 	old := warp.TunStatusFile
 	t.Cleanup(func() { warp.TunStatusFile = old })
@@ -46,16 +46,16 @@ func TestAlertsWhenSettingUpAgainLeftAllAppsOff(t *testing.T) {
 			}
 			_, out := o.GetJSON("/api/alerts")
 			if got := strings.Contains(out, `"code":"tun.failed"`); got != c.want {
-				t.Fatalf("peringatan=%v, seharusnya %v: %s", got, c.want, out)
+				t.Fatalf("alert=%v, should be %v: %s", got, c.want, out)
 			}
 			if strings.Contains(out, `"warp.autooff"`) {
-				t.Fatalf("proxy sistem tidak ikut mati: %s", out)
+				t.Fatalf("the system proxy should not be reported as off as well: %s", out)
 			}
 		})
 	}
 }
 
-// Kedua gangguan bisa terjadi bersamaan; yang satu tidak boleh menutupi yang lain.
+// Both outages can happen at the same time; one must not hide the other.
 func TestBothOutagesAreShown(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	at := o.App.Now().Add(-time.Hour).Unix()
@@ -72,7 +72,7 @@ func TestBothOutagesAreShown(t *testing.T) {
 	}
 }
 
-// Kalimat dari `lab tun setup` harus dikenali kamus, supaya UI bisa menerjemahkannya beserta sebabnya.
+// The sentence from `lab tun setup` must be known to the catalog, so that the UI can translate it together with its cause.
 func TestSetupResultsAreInTheCatalog(t *testing.T) {
 	code, args := core.ErrCode("Semua aplikasi sekarang MATI dan aplikasi di Mac ini keluar tanpa proxy; sebabnya: koneksi yang dipilih tidak menjawab")
 	if code != "err.tun.now_off" {

@@ -59,13 +59,13 @@ func TestHardwareSampleStoreAndEndpoint(t *testing.T) {
 		t.Fatalf("now=%+v stale=%v", r.Now, r.Stale)
 	}
 	if r.Now.At != base.Unix() {
-		t.Fatalf("waktu sampel harus milik panel (%d), dapat %d", base.Unix(), r.Now.At)
+		t.Fatalf("the sample time should be that of the panel (%d), got %d", base.Unix(), r.Now.At)
 	}
 	if r.Samples != 4 || len(r.Series["cpu"]) == 0 || r.Peak["cpu"] != 50 || r.Peak["fan"] != 1000 {
 		t.Fatalf("samples=%d cpu=%v peak=%v", r.Samples, r.Series["cpu"], r.Peak)
 	}
 	if r.Forecast["ok"] != false {
-		t.Fatalf("perkiraan harus 'belum cukup data': %v", r.Forecast)
+		t.Fatalf("the forecast should be 'not enough data': %v", r.Forecast)
 	}
 }
 
@@ -86,10 +86,10 @@ func TestHardwareFailedReadWritesNothing(t *testing.T) {
 	var r hwResp
 	_ = json.Unmarshal(o.Do("GET", "/api/hw?range=1h", "", o.Cookie, "", nil).Body.Bytes(), &r)
 	if r.Samples != 1 {
-		t.Fatalf("sampel gagal tidak boleh menulis nol palsu: samples=%d", r.Samples)
+		t.Fatalf("a failed sample must not write false zeros: samples=%d", r.Samples)
 	}
 	if r.Now == nil || r.Now.Temps["cpu"] != 55 {
-		t.Fatalf("data terakhir yang valid harus tetap ada: %+v", r.Now)
+		t.Fatalf("the last valid data should still be there: %+v", r.Now)
 	}
 }
 
@@ -102,7 +102,7 @@ func TestHardwareNoSourceIsNotStored(t *testing.T) {
 	var r hwResp
 	_ = json.Unmarshal(o.Do("GET", "/api/hw", "", o.Cookie, "", nil).Body.Bytes(), &r)
 	if r.Samples != 0 || len(r.Series["cpu"]) != 0 {
-		t.Fatalf("sumber 'none' tidak boleh menulis riwayat: %+v", r)
+		t.Fatalf("the source 'none' must not write history: %+v", r)
 	}
 }
 
@@ -113,13 +113,13 @@ func TestHardwareImpossibleValuesNeverReachClientOrDatabase(t *testing.T) {
 	var r hwResp
 	_ = json.Unmarshal(o.Do("GET", "/api/hw", "", o.Cookie, "", nil).Body.Bytes(), &r)
 	if _, ok := r.Now.Temps["cpu"]; ok {
-		t.Fatalf("suhu 999 °C lolos ke klien: %v", r.Now.Temps)
+		t.Fatalf("a temperature of 999 °C got through to the client: %v", r.Now.Temps)
 	}
 	if _, ok := r.Peak["cpu"]; ok || len(r.Series["cpu"]) != 0 {
-		t.Fatalf("suhu mustahil masuk database: %v %v", r.Peak, r.Series["cpu"])
+		t.Fatalf("an impossible temperature got into the database: %v %v", r.Peak, r.Series["cpu"])
 	}
 	if r.Now.Temps["gpu"] != 42 {
-		t.Fatal("nilai lain yang sah harus tetap ada")
+		t.Fatal("the other valid values should still be there")
 	}
 }
 
@@ -130,7 +130,7 @@ func TestHardwareStaleSampleIsFlagged(t *testing.T) {
 	var r hwResp
 	_ = json.Unmarshal(o.Do("GET", "/api/hw", "", o.Cookie, "", nil).Body.Bytes(), &r)
 	if !r.Stale {
-		t.Fatal("sampel 10 menit lalu harus ditandai basi")
+		t.Fatal("a sample from 10 minutes ago should be marked stale")
 	}
 }
 
@@ -138,23 +138,23 @@ func TestHardwareEndpointValidationAndAuth(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	for _, q := range []string{"range=2h", "range=", "range=7D", "range=1h;x"} {
 		w := o.Do("GET", "/api/hw?"+q, "", o.Cookie, "", nil)
-		if q == "range=" || q == "range=1h;x" { // ';' dibuang parser query Go, jadi jatuh ke bawaan 24h (sama dengan /api/metrics)
+		if q == "range=" || q == "range=1h;x" { // the Go query parser drops ';', so it falls back to the default 24h (same as /api/metrics)
 			if w.Code != 200 {
 				t.Errorf("%s: %d", q, w.Code)
 			}
 			continue
 		}
 		if w.Code != 400 {
-			t.Errorf("%s: %d, harus 400", q, w.Code)
+			t.Errorf("%s: %d, should be 400", q, w.Code)
 		}
 	}
 	if w := o.Do("GET", "/api/hw", "", "", "", nil); w.Code != 401 {
-		t.Fatalf("tanpa login: %d", w.Code)
+		t.Fatalf("without login: %d", w.Code)
 	}
-	var r hwResp // sebelum sampel pertama: now null, bukan galat
+	var r hwResp // before the first sample: now is null, not an error
 	w := o.Do("GET", "/api/hw", "", o.Cookie, "", nil)
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &r) != nil || r.Now != nil {
-		t.Fatalf("sebelum sampel pertama: %d %s", w.Code, w.Body.String())
+		t.Fatalf("before the first sample: %d %s", w.Code, w.Body.String())
 	}
 }
 
@@ -176,7 +176,7 @@ func TestHardwareHotCPURaisesAlert(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("alert suhu CPU tidak muncul: %s", w.Body.String())
+		t.Fatalf("the CPU temperature alert did not appear: %s", w.Body.String())
 	}
 }
 
@@ -189,6 +189,6 @@ func TestHardwareRetentionPrunesOldRows(t *testing.T) {
 	o.App.Store.PruneMetrics(now.Unix() - 7*24*3600)
 	hs := o.App.Store.HWSeries(now.Unix()-30*24*3600, 1800)
 	if hs.Samples != 1 {
-		t.Fatalf("baris 9 hari harus terpangkas, tersisa %d", hs.Samples)
+		t.Fatalf("the row from 9 days ago should be pruned, %d left", hs.Samples)
 	}
 }

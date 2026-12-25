@@ -10,9 +10,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// waitCall menunggu job latar memanggil lab. Batasnya 10 dtk (berhenti begitu terpanggil): di bawah
-// `go test -race` seluruh paket, job bisa baru mulai setelah lebih dari 2 dtk, dan batas lama 2 dtk
-// membuat TestCleanDockerBuildAllNeedsTypedAndConfirmCareful gagal acak.
+// waitCall waits for the background job to call lab. The limit is 10 s (it stops as soon as the call is there): with `go test -race` over all packages the job
+// may start only after more than 2 s, and the old limit of 2 s made TestCleanDockerBuildAllNeedsTypedAndConfirmCareful fail at random.
 func waitCall(t *testing.T, o interface{ Calls() string }, want string) bool {
 	t.Helper()
 	for i := 0; i < 200; i++ {
@@ -41,7 +40,7 @@ func TestCleanPreviewDoesNotApply(t *testing.T) {
 	}
 	c := o.Calls()
 	if !strings.Contains(c, "[clean][run][go-build]") || strings.Contains(c, "[--apply]") {
-		t.Fatalf("pratinjau tidak boleh --apply: %q", c)
+		t.Fatalf("the preview must not use --apply: %q", c)
 	}
 }
 
@@ -53,10 +52,10 @@ func TestCleanRunBuildsFixedArgs(t *testing.T) {
 		t.Fatalf("run: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][run][go-build][npm-cache][--apply]") {
-		t.Fatalf("argumen salah: %q", o.Calls())
+		t.Fatalf("wrong arguments: %q", o.Calls())
 	}
 	if strings.Contains(o.Calls(), "[--confirm-careful]") {
-		t.Fatal("tingkat Aman tidak boleh membawa --confirm-careful")
+		t.Fatal("the Safe level must not carry --confirm-careful")
 	}
 }
 
@@ -71,18 +70,18 @@ func TestCleanCarefulRules(t *testing.T) {
 	}
 	for _, b := range bad {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", b); code != 400 {
-			t.Errorf("harus 400: %s -> %d", b, code)
+			t.Errorf("should give 400: %s -> %d", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[clean][run]") {
-		t.Fatalf("tidak boleh ada panggilan: %q", o.Calls())
+		t.Fatalf("there must be no call: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":["bk:migrasi-x"],"typed":"migrasi-x"}`); code != 202 {
 		t.Fatalf("careful valid: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][run][bk:migrasi-x][--confirm-careful][--apply]") {
-		t.Fatalf("argumen salah: %q", o.Calls())
+		t.Fatalf("wrong arguments: %q", o.Calls())
 	}
 }
 
@@ -92,18 +91,18 @@ func TestCleanRejectsBadIDs(t *testing.T) {
 		for _, p := range []string{"/api/clean/run", "/api/clean/preview"} {
 			body := `{"ids":[` + jsonQ(id) + `],"typed":""}`
 			if code, _ := o.As(o.Cookie, o.Csrf, "POST", p, body); code != 400 {
-				t.Errorf("%s id %q -> %d, harus 400", p, id, code)
+				t.Errorf("%s id %q -> %d, should be 400", p, id, code)
 			}
 		}
 	}
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":[]}`); code != 400 {
-		t.Error("daftar kosong harus 400")
+		t.Error("an empty list should give 400")
 	}
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":["a","a"]}`); code != 400 {
-		t.Error("id ganda harus 400")
+		t.Error("a duplicate id should give 400")
 	}
 	if strings.Contains(o.Calls(), "[clean][run]") {
-		t.Fatalf("masukan buruk sampai ke lab: %q", o.Calls())
+		t.Fatalf("bad input reached lab: %q", o.Calls())
 	}
 }
 
@@ -117,11 +116,11 @@ func TestCleanViewerAndTokenBlocked(t *testing.T) {
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	for _, p := range []string{"/api/clean/scan", "/api/clean/preview", "/api/clean/run"} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", p, `{"ids":["go-build"]}`); code != 403 {
-			t.Errorf("viewer %s -> %d, harus 403", p, code)
+			t.Errorf("viewer %s -> %d, should be 403", p, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[clean][run]") || strings.Contains(o.Calls(), "[clean][scan]") {
-		t.Fatalf("viewer memicu lab: %q", o.Calls())
+		t.Fatalf("a viewer triggered lab: %q", o.Calls())
 	}
 }
 
@@ -129,12 +128,12 @@ func TestCleanRunNeedsStepUp(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	for _, b := range []string{`{"ids":["go-build"]}`, `{"ids":["bk:migrasi-x"],"typed":"migrasi-x"}`} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", b); code != 403 {
-			t.Errorf("tanpa step-up harus 403: %s -> %d", b, code)
+			t.Errorf("should give 403 without step-up: %s -> %d", b, code)
 		}
 	}
 	time.Sleep(150 * time.Millisecond)
 	if strings.Contains(o.Calls(), "[--apply]") {
-		t.Fatalf("lab dipanggil tanpa step-up: %q", o.Calls())
+		t.Fatalf("lab was called without step-up: %q", o.Calls())
 	}
 }
 
@@ -142,16 +141,16 @@ func TestCleanExtraCarefulPrefixNeedsTyping(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	o.Stepup()
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":["cx:hermes-backups"],"typed":"salah"}`); code != 400 {
-		t.Fatalf("harus 400, dapat %d", code)
+		t.Fatalf("should give 400, got %d", code)
 	}
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":["cx:hermes-backups","go-build"],"typed":"hermes-backups"}`); code != 400 {
-		t.Fatal("careful tidak boleh digabung")
+		t.Fatal("careful must not be combined")
 	}
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":["cx:hermes-backups"],"typed":"hermes-backups"}`); code != 202 {
-		t.Fatal("valid harus 202")
+		t.Fatal("valid should give 202")
 	}
 	if !waitCall(t, o, "[cx:hermes-backups][--confirm-careful][--apply]") {
-		t.Fatalf("argumen salah: %q", o.Calls())
+		t.Fatalf("wrong arguments: %q", o.Calls())
 	}
 }
 
@@ -172,15 +171,15 @@ func TestTailscaleStatusIsReadOnlyAndSanitised(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d.Tailnet.State != "NoState" || len(d.Tailnet.Health) != 3 || d.Tailnet.IP != "100.64.0.10" {
-		t.Fatalf("nilai tidak dibatasi: %+v", d)
+		t.Fatalf("the values are not limited: %+v", d)
 	}
 	if !strings.Contains(o.Calls(), "CALL:[tailscale][status]") {
 		t.Fatalf("argv: %s", o.Calls())
 	}
-	// tidak ada rute tulis: panel tidak memegang root
+	// there is no write route: the panel does not hold root
 	for _, p := range []string{"/api/tailscale/stop", "/api/tailscale/start", "/api/tailscale/uninstall"} {
 		if c, _ := o.Post(p, `{}`); c != 404 && c != 405 {
-			t.Errorf("%s harus tidak ada, dapat %d", p, c)
+			t.Errorf("%s should not exist, got %d", p, c)
 		}
 	}
 }
@@ -197,31 +196,31 @@ func TestCleanDetectedNeedsReviewAckAndBuildsFlag(t *testing.T) {
 		`{"ids":["lc:"],"review_ack":true}`,
 	} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", b); code != 400 {
-			t.Errorf("harus 400: %s -> %d", b, code)
+			t.Errorf("should give 400: %s -> %d", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[clean][run]") {
-		t.Fatalf("masukan buruk sampai ke lab: %q", o.Calls())
+		t.Fatalf("bad input reached lab: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":["lc:org.removed.app","xc:tool","go-build"],"review_ack":true}`); code != 202 {
 		t.Fatalf("valid: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][run][lc:org.removed.app][xc:tool][go-build][--confirm-review][--apply]") {
-		t.Fatalf("argumen salah: %q", o.Calls())
+		t.Fatalf("wrong arguments: %q", o.Calls())
 	}
 	if strings.Contains(o.Calls(), "--confirm-careful") {
-		t.Fatal("cache terdeteksi tidak boleh membawa --confirm-careful")
+		t.Fatal("a detected cache must not carry --confirm-careful")
 	}
 }
 
 func TestCleanPreviewDetectedNeedsNoAck(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/preview", `{"ids":["lc:org.removed.app"]}`); code != 200 {
-		t.Fatalf("pratinjau: %d %s", code, body)
+		t.Fatalf("preview: %d %s", code, body)
 	}
 	if strings.Contains(o.Calls(), "--apply") || strings.Contains(o.Calls(), "--confirm-review") {
-		t.Fatalf("pratinjau tidak boleh menghapus: %q", o.Calls())
+		t.Fatalf("the preview must not delete: %q", o.Calls())
 	}
 }
 
@@ -229,18 +228,18 @@ func TestCleanDockerBuildAllNeedsTypedAndConfirmCareful(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	for _, b := range []string{`{"ids":["docker-build-all"]}`, `{"ids":["docker-build-all"],"typed":"docker"}`, `{"ids":["docker-build-all","go-build"],"typed":"docker-build-all"}`} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", b); code != 400 {
-			t.Errorf("harus 400: %s -> %d", b, code)
+			t.Errorf("should give 400: %s -> %d", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[clean][run]") {
-		t.Fatalf("tidak boleh ada panggilan: %q", o.Calls())
+		t.Fatalf("there must be no call: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/run", `{"ids":["docker-build-all"],"typed":"docker-build-all"}`); code != 202 {
 		t.Fatalf("valid: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][run][docker-build-all][--confirm-careful][--apply]") {
-		t.Fatalf("argumen salah: %q", o.Calls())
+		t.Fatalf("wrong arguments: %q", o.Calls())
 	}
 }
 
@@ -255,34 +254,34 @@ func TestCleanHistoryAndWhitelistReadEndpoints(t *testing.T) {
 		t.Fatalf("whitelist: %d %s", code, body)
 	}
 	if !strings.Contains(o.Calls(), "[clean][history]") || !strings.Contains(o.Calls(), "[clean][whitelist][list]") {
-		t.Fatalf("argumen: %q", o.Calls())
+		t.Fatalf("arguments: %q", o.Calls())
 	}
 }
 
 func TestCleanProtectAddNeedsNoStepupRemoveDoes(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/whitelist", `{"id":"go-build","protect":true}`); code != 200 {
-		t.Fatalf("tambah perlindungan: %d %s", code, body)
+		t.Fatalf("adding protection: %d %s", code, body)
 	}
 	if !strings.Contains(o.Calls(), "[clean][whitelist][add][go-build]") {
-		t.Fatalf("argumen tambah: %q", o.Calls())
+		t.Fatalf("arguments for adding: %q", o.Calls())
 	}
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/whitelist", `{"id":"go-build","protect":false}`); code != 403 {
-		t.Fatalf("cabut tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("removing without step-up should give 403, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[whitelist][remove]") {
-		t.Fatalf("tidak boleh ada panggilan cabut: %q", o.Calls())
+		t.Fatalf("there must be no remove call: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/whitelist", `{"id":"go-build","protect":false}`); code != 200 {
-		t.Fatalf("cabut dengan step-up: %d %s", code, body)
+		t.Fatalf("removing with step-up: %d %s", code, body)
 	}
 	if !strings.Contains(o.Calls(), "[clean][whitelist][remove][go-build]") {
-		t.Fatalf("argumen cabut: %q", o.Calls())
+		t.Fatalf("arguments for removing: %q", o.Calls())
 	}
 	au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(au, "clean_protect") || !strings.Contains(au, "clean_unprotect") {
-		t.Fatalf("audit harus mencatat kedua aksi: %.300s", au)
+		t.Fatalf("the audit should record both actions: %.300s", au)
 	}
 }
 
@@ -293,25 +292,25 @@ func TestCleanProtectRejectsBadIDs(t *testing.T) {
 		for _, p := range []string{"true", "false"} {
 			b := `{"id":` + testenv.JsonStr(id) + `,"protect":` + p + `}`
 			if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/whitelist", b); code != 400 {
-				t.Errorf("harus 400: %s -> %d", b, code)
+				t.Errorf("should give 400: %s -> %d", b, code)
 			}
 		}
 	}
 	if strings.Contains(o.Calls(), "[whitelist][") {
-		t.Fatalf("id tidak sah tidak boleh sampai ke lab: %q", o.Calls())
+		t.Fatalf("an invalid id must not reach lab: %q", o.Calls())
 	}
 }
 
 func TestCleanProtectNeedsAdminAndAuth(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	if code, _ := o.As("", "", "POST", "/api/clean/whitelist", `{"id":"go-build","protect":true}`); code != 401 {
-		t.Fatalf("tanpa login harus 401, dapat %d", code)
+		t.Fatalf("should give 401 without login, got %d", code)
 	}
 	if code, _ := o.As("", "", "GET", "/api/clean/history", ""); code != 401 {
-		t.Fatalf("history tanpa login harus 401, dapat %d", code)
+		t.Fatalf("history without login should give 401, got %d", code)
 	}
 	if code, _ := o.As("", "", "GET", "/api/clean/whitelist", ""); code != 401 {
-		t.Fatalf("whitelist tanpa login harus 401, dapat %d", code)
+		t.Fatalf("whitelist without login should give 401, got %d", code)
 	}
 }
 
@@ -321,11 +320,11 @@ func TestCleanProtectBlockedForViewer(t *testing.T) {
 	o.Stepup()
 	for _, b := range []string{`{"id":"go-build","protect":true}`, `{"id":"go-build","protect":false}`} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/whitelist", b); code != 403 {
-			t.Errorf("viewer %s -> %d, harus 403", b, code)
+			t.Errorf("viewer %s -> %d, should be 403", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[whitelist][add]") || strings.Contains(o.Calls(), "[whitelist][remove]") {
-		t.Fatalf("viewer memicu lab: %q", o.Calls())
+		t.Fatalf("a viewer triggered lab: %q", o.Calls())
 	}
 }
 
@@ -335,21 +334,21 @@ func TestCleanInstallersListAndTrash(t *testing.T) {
 		t.Fatalf("GET installers: %d %s", code, body)
 	}
 	if !strings.Contains(o.Calls(), "[clean][installers][scan]") {
-		t.Fatalf("argumen scan: %q", o.Calls())
+		t.Fatalf("scan arguments: %q", o.Calls())
 	}
 	good := `{"ids":["in:0123456789ab"]}`
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/installers/trash", good); code != 403 {
-		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without step-up, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[installers][trash]") {
-		t.Fatalf("tidak boleh ada panggilan trash: %q", o.Calls())
+		t.Fatalf("there must be no trash call: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/installers/trash", good); code != 202 {
 		t.Fatalf("valid: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][installers][trash][in:0123456789ab][--apply]") {
-		t.Fatalf("argumen trash: %q", o.Calls())
+		t.Fatalf("trash arguments: %q", o.Calls())
 	}
 }
 
@@ -358,7 +357,7 @@ func TestCleanInstallersTrashRejectsBadInput(t *testing.T) {
 	o.Stepup()
 	many := make([]string, 81)
 	for i := range many {
-		many[i] = fmt.Sprintf(`"in:%012x"`, i) // 81 id unik, supaya yang diuji benar-benar batas jumlah, bukan deteksi duplikat
+		many[i] = fmt.Sprintf(`"in:%012x"`, i) // 81 unique ids, so that the test really hits the count limit and not the duplicate check
 	}
 	bodies := []string{
 		`{"ids":[]}`, `{}`, `{"ids":["in:0123456789ab","in:0123456789ab"]}`, `{"ids":["in:0123456789AB"]}`, `{"ids":["in:0123456789a"]}`,
@@ -367,29 +366,29 @@ func TestCleanInstallersTrashRejectsBadInput(t *testing.T) {
 	}
 	for _, b := range bodies {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/installers/trash", b); code != 400 {
-			t.Errorf("harus 400: %.80s -> %d", b, code)
+			t.Errorf("should give 400: %.80s -> %d", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[installers][trash]") {
-		t.Fatalf("masukan tidak sah tidak boleh sampai ke lab: %q", o.Calls())
+		t.Fatalf("invalid input must not reach lab: %q", o.Calls())
 	}
 }
 
 func TestCleanInstallersViewerAndAnonymousBlocked(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	if code, _ := o.As("", "", "GET", "/api/clean/installers", ""); code != 401 {
-		t.Fatalf("anonim GET harus 401, dapat %d", code)
+		t.Fatalf("anonymous GET should give 401, got %d", code)
 	}
 	if code, _ := o.As("", "", "POST", "/api/clean/installers/trash", `{"ids":["in:0123456789ab"]}`); code != 401 {
-		t.Fatalf("anonim POST harus 401, dapat %d", code)
+		t.Fatalf("anonymous POST should give 401, got %d", code)
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	o.Stepup()
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/installers/trash", `{"ids":["in:0123456789ab"]}`); code != 403 {
-		t.Fatalf("viewer POST harus 403, dapat %d", code)
+		t.Fatalf("viewer POST should give 403, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[installers][trash]") {
-		t.Fatalf("viewer memicu lab: %q", o.Calls())
+		t.Fatalf("a viewer triggered lab: %q", o.Calls())
 	}
 }
 
@@ -400,33 +399,33 @@ func TestCleanLargeLastAndScan(t *testing.T) {
 		t.Fatalf("GET: %d %s", code, body)
 	}
 	if !strings.Contains(o.Calls(), "[clean][large][last]") {
-		t.Fatalf("argumen: %q", o.Calls())
+		t.Fatalf("arguments: %q", o.Calls())
 	}
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/large/scan", `{}`); code != 202 {
 		t.Fatalf("scan: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][large][scan]") {
-		t.Fatalf("argumen scan: %q", o.Calls())
+		t.Fatalf("scan arguments: %q", o.Calls())
 	}
 	if strings.Contains(o.Calls(), "--apply") || strings.Contains(o.Calls(), "[clean][run]") {
-		t.Fatalf("pencarian file besar tidak boleh menghapus: %q", o.Calls())
+		t.Fatalf("the search for large files must not delete: %q", o.Calls())
 	}
 }
 
 func TestCleanLargeBlockedForViewerAndAnonymous(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	if code, _ := o.As("", "", "GET", "/api/clean/large", ""); code != 401 {
-		t.Fatalf("anonim GET harus 401, dapat %d", code)
+		t.Fatalf("anonymous GET should give 401, got %d", code)
 	}
 	if code, _ := o.As("", "", "POST", "/api/clean/large/scan", `{}`); code != 401 {
-		t.Fatalf("anonim POST harus 401, dapat %d", code)
+		t.Fatalf("anonymous POST should give 401, got %d", code)
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/large/scan", `{}`); code != 403 {
-		t.Fatalf("viewer POST harus 403, dapat %d", code)
+		t.Fatalf("viewer POST should give 403, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[large][scan]") {
-		t.Fatalf("viewer memicu lab: %q", o.Calls())
+		t.Fatalf("a viewer triggered lab: %q", o.Calls())
 	}
 }
 
@@ -440,24 +439,24 @@ func TestCleanPurgeLastScanAndRun(t *testing.T) {
 		t.Fatalf("scan: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][purge][scan]") {
-		t.Fatalf("argumen scan: %q", o.Calls())
+		t.Fatalf("scan arguments: %q", o.Calls())
 	}
 	if strings.Contains(o.Calls(), "[purge][scan][--apply]") || strings.Contains(o.Calls(), "[purge][run]") {
-		t.Fatalf("pencarian tidak boleh menghapus: %q", o.Calls())
+		t.Fatalf("the search must not delete: %q", o.Calls())
 	}
 	good := `{"ids":["pg:0123456789ab"]}`
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/purge/run", good); code != 403 {
-		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without step-up, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[purge][run]") {
-		t.Fatalf("tanpa step-up tidak boleh ada panggilan run: %q", o.Calls())
+		t.Fatalf("there must be no run call without step-up: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/purge/run", good); code != 202 {
 		t.Fatalf("valid: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][purge][run][pg:0123456789ab][--apply]") {
-		t.Fatalf("argumen run: %q", o.Calls())
+		t.Fatalf("run arguments: %q", o.Calls())
 	}
 }
 
@@ -475,11 +474,11 @@ func TestCleanPurgeRunRejectsBadInput(t *testing.T) {
 	}
 	for _, b := range bodies {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/purge/run", b); code != 400 {
-			t.Errorf("harus 400: %.80s -> %d", b, code)
+			t.Errorf("should give 400: %.80s -> %d", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[purge][run]") {
-		t.Fatalf("masukan tidak sah tidak boleh sampai ke lab: %q", o.Calls())
+		t.Fatalf("invalid input must not reach lab: %q", o.Calls())
 	}
 }
 
@@ -487,18 +486,18 @@ func TestCleanPurgeBlockedForViewerAndAnonymous(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	for _, c := range [][2]string{{"GET", "/api/clean/purge"}, {"POST", "/api/clean/purge/scan"}, {"POST", "/api/clean/purge/run"}} {
 		if code, _ := o.As("", "", c[0], c[1], `{"ids":["pg:0123456789ab"]}`); code != 401 {
-			t.Fatalf("anonim %s %s harus 401, dapat %d", c[0], c[1], code)
+			t.Fatalf("anonymous %s %s should give 401, got %d", c[0], c[1], code)
 		}
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	o.Stepup()
 	for _, p := range []string{"/api/clean/purge/scan", "/api/clean/purge/run"} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", p, `{"ids":["pg:0123456789ab"]}`); code != 403 {
-			t.Fatalf("viewer POST %s harus 403, dapat %d", p, code)
+			t.Fatalf("viewer POST %s should give 403, got %d", p, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[purge][run]") || strings.Contains(o.Calls(), "[purge][scan]") {
-		t.Fatalf("viewer memicu lab: %q", o.Calls())
+		t.Fatalf("a viewer triggered lab: %q", o.Calls())
 	}
 }
 
@@ -509,14 +508,14 @@ func TestCleanOptimizeReadAndAgentsAct(t *testing.T) {
 		t.Fatalf("GET: %d %s", code, body)
 	}
 	if strings.Contains(o.Calls(), "--apply") || !strings.Contains(o.Calls(), "[clean][agents][scan]") || !strings.Contains(o.Calls(), "[clean][optimize][scan]") {
-		t.Fatalf("GET harus hanya memindai: %q", o.Calls())
+		t.Fatalf("GET should only scan: %q", o.Calls())
 	}
 	good := `{"action":"disable","ids":["la:0123456789ab"]}`
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/agents/act", good); code != 403 {
-		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without step-up, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[agents][disable]") {
-		t.Fatalf("tanpa step-up tidak boleh memanggil lab: %q", o.Calls())
+		t.Fatalf("must not call lab without step-up: %q", o.Calls())
 	}
 	o.Stepup()
 	for _, act := range []string{"disable", "trash"} {
@@ -524,7 +523,7 @@ func TestCleanOptimizeReadAndAgentsAct(t *testing.T) {
 			t.Fatalf("%s: %d %s", act, code, body)
 		}
 		if !waitCall(t, o, "[clean][agents]["+act+"][la:0123456789ab][--apply]") {
-			t.Fatalf("argumen %s: %q", act, o.Calls())
+			t.Fatalf("arguments of %s: %q", act, o.Calls())
 		}
 	}
 }
@@ -544,20 +543,20 @@ func TestCleanAgentsAndOptimizeRejectBadInput(t *testing.T) {
 	}
 	for _, b := range agents {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/agents/act", b); code != 400 {
-			t.Errorf("agents harus 400: %.80s -> %d", b, code)
+			t.Errorf("agents should give 400: %.80s -> %d", b, code)
 		}
 	}
 	opt := []string{`{"ids":[]}`, `{}`, `{"ids":["op:evil"]}`, `{"ids":["op:ql-cache","op:ql-cache"]}`, `{"ids":["op:saved-state","op:ql-cache","op:saved-state"]}`, `{"ids":["../x"]}`, `{"ids":["--apply"]}`}
 	for _, b := range opt {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/optimize/run", b); code != 400 {
-			t.Errorf("optimize harus 400: %.80s -> %d", b, code)
+			t.Errorf("optimize should give 400: %.80s -> %d", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[agents][") && strings.Contains(o.Calls(), "--apply") || strings.Contains(o.Calls(), "[optimize][run]") {
-		t.Fatalf("masukan tidak sah sampai ke lab: %q", o.Calls())
+		t.Fatalf("invalid input reached lab: %q", o.Calls())
 	}
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/optimize/run", `{"ids":["op:saved-state","op:ql-cache"]}`); code != 202 {
-		t.Fatalf("dua tugas sah harus 202, dapat %d", code)
+		t.Fatalf("two valid tasks should give 202, got %d", code)
 	}
 }
 
@@ -565,35 +564,35 @@ func TestCleanOptimizeBlockedForViewerAndAnonymous(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	for _, c := range [][2]string{{"GET", "/api/clean/optimize"}, {"POST", "/api/clean/agents/act"}, {"POST", "/api/clean/optimize/run"}} {
 		if code, _ := o.As("", "", c[0], c[1], `{"action":"disable","ids":["la:0123456789ab"]}`); code != 401 {
-			t.Fatalf("anonim %s %s harus 401, dapat %d", c[0], c[1], code)
+			t.Fatalf("anonymous %s %s should give 401, got %d", c[0], c[1], code)
 		}
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	o.Stepup()
 	for _, c := range [][2]string{{"/api/clean/agents/act", `{"action":"disable","ids":["la:0123456789ab"]}`}, {"/api/clean/optimize/run", `{"ids":["op:ql-cache"]}`}} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", c[0], c[1]); code != 403 {
-			t.Fatalf("viewer POST %s harus 403, dapat %d", c[0], code)
+			t.Fatalf("viewer POST %s should give 403, got %d", c[0], code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[agents][disable]") || strings.Contains(o.Calls(), "[optimize][run]") {
-		t.Fatalf("viewer memicu lab: %q", o.Calls())
+		t.Fatalf("a viewer triggered lab: %q", o.Calls())
 	}
 }
 
 func TestCleanOptimizeRunNeedsStepupAndPassesApplyAndShape(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/optimize/run", `{"ids":["op:ql-cache"]}`); code != 403 {
-		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without step-up, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[optimize][run]") {
-		t.Fatalf("tanpa step-up tidak boleh memanggil lab: %q", o.Calls())
+		t.Fatalf("must not call lab without step-up: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/optimize/run", `{"ids":["op:saved-state","op:ql-cache"]}`); code != 202 {
 		t.Fatalf("%d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][optimize][run][op:saved-state][op:ql-cache][--apply]") {
-		t.Fatalf("argumen: %q", o.Calls())
+		t.Fatalf("arguments: %q", o.Calls())
 	}
 }
 
@@ -605,7 +604,7 @@ func TestCleanOptimizeGetKeepsAgentsAndTasksSeparate(t *testing.T) {
 		Optimize struct{ Tasks []struct{ ID string } }   `json:"optimize"`
 	}
 	if err := json.Unmarshal([]byte(body), &v); err != nil || len(v.Agents.Rows) != 1 || v.Agents.Rows[0].Label != "old.thing" || len(v.Optimize.Tasks) != 2 || v.Optimize.Tasks[0].ID != "op:saved-state" {
-		t.Fatalf("bentuk jawaban salah: %v %s", err, body)
+		t.Fatalf("the shape of the response is wrong: %v %s", err, body)
 	}
 }
 
@@ -619,24 +618,24 @@ func TestCleanAppsLastScanAndRemove(t *testing.T) {
 		t.Fatalf("scan: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][apps][scan]") {
-		t.Fatalf("argumen scan: %q", o.Calls())
+		t.Fatalf("scan arguments: %q", o.Calls())
 	}
 	if strings.Contains(o.Calls(), "[apps][remove]") {
-		t.Fatalf("pencarian tidak boleh menghapus: %q", o.Calls())
+		t.Fatalf("the search must not delete: %q", o.Calls())
 	}
 	good := `{"ids":["ap:0123456789ab"]}`
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/apps/remove", good); code != 403 {
-		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without step-up, got %d", code)
 	}
 	if strings.Contains(o.Calls(), "[apps][remove]") {
-		t.Fatalf("tanpa step-up tidak boleh memanggil lab: %q", o.Calls())
+		t.Fatalf("must not call lab without step-up: %q", o.Calls())
 	}
 	o.Stepup()
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/apps/remove", good); code != 202 {
 		t.Fatalf("valid: %d %s", code, body)
 	}
 	if !waitCall(t, o, "[clean][apps][remove][ap:0123456789ab][--apply]") {
-		t.Fatalf("argumen remove: %q", o.Calls())
+		t.Fatalf("remove arguments: %q", o.Calls())
 	}
 }
 
@@ -654,14 +653,14 @@ func TestCleanAppsRemoveRejectsBadInput(t *testing.T) {
 	}
 	for _, b := range bodies {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/apps/remove", b); code != 400 {
-			t.Errorf("harus 400: %.80s -> %d", b, code)
+			t.Errorf("should give 400: %.80s -> %d", b, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[apps][remove]") {
-		t.Fatalf("masukan tidak sah sampai ke lab: %q", o.Calls())
+		t.Fatalf("invalid input reached lab: %q", o.Calls())
 	}
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/clean/apps/remove", `{"ids":[`+strings.Join(many[:10], ",")+`]}`); code != 202 {
-		t.Fatalf("tepat 10 id sah harus 202, dapat %d", code)
+		t.Fatalf("exactly 10 valid ids should give 202, got %d", code)
 	}
 }
 
@@ -669,17 +668,17 @@ func TestCleanAppsBlockedForViewerAndAnonymous(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	for _, c := range [][2]string{{"GET", "/api/clean/apps"}, {"POST", "/api/clean/apps/scan"}, {"POST", "/api/clean/apps/remove"}} {
 		if code, _ := o.As("", "", c[0], c[1], `{"ids":["ap:0123456789ab"]}`); code != 401 {
-			t.Fatalf("anonim %s %s harus 401, dapat %d", c[0], c[1], code)
+			t.Fatalf("anonymous %s %s should give 401, got %d", c[0], c[1], code)
 		}
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	o.Stepup()
 	for _, p := range []string{"/api/clean/apps/scan", "/api/clean/apps/remove"} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", p, `{"ids":["ap:0123456789ab"]}`); code != 403 {
-			t.Fatalf("viewer POST %s harus 403, dapat %d", p, code)
+			t.Fatalf("viewer POST %s should give 403, got %d", p, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[apps][remove]") || strings.Contains(o.Calls(), "[apps][scan]") {
-		t.Fatalf("viewer memicu lab: %q", o.Calls())
+		t.Fatalf("a viewer triggered lab: %q", o.Calls())
 	}
 }

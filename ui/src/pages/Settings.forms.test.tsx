@@ -47,7 +47,7 @@ const show = async () => {
 };
 const thrInput = () => document.querySelector("input[inputmode=decimal]") as HTMLInputElement;
 
-describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
+describe("Settings: unsaved input is not lost", () => {
   beforeEach(() => {
     setLang("id");
     posts.length = 0;
@@ -56,7 +56,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
   });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("tautan #/pengaturan/domain mendarat di kartu Domain lokal, alamat biasa tidak menggulir", async () => {
+  it("the link #/pengaturan/domain lands on the Local domain card, the plain address does not scroll", async () => {
     const seen: string[] = [];
     const was = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function () { seen.push(this.id); };
@@ -72,7 +72,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     }
   });
 
-  it("mengganti tema bawaan tidak membuang nama panel yang sedang diketik", async () => {
+  it("changing the default theme does not discard the panel name being typed", async () => {
     await show();
     const name = screen.getByPlaceholderText("MacPanel") as HTMLInputElement;
     fireEvent.change(name, { target: { value: "Panel Rumah" } });
@@ -82,7 +82,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     expect(name.value).toBe("Panel Rumah");
   });
 
-  it("mematikan notifikasi tidak membuang server yang sedang diketik", async () => {
+  it("turning off notifications does not discard the server being typed", async () => {
     await show();
     const srv = document.querySelector("input[value='https://ntfy.sh']") as HTMLInputElement;
     fireEvent.change(srv, { target: { value: "https://ntfy.contoh.id" } });
@@ -92,7 +92,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     expect(srv.value).toBe("https://ntfy.contoh.id");
   });
 
-  it("Muat ulang tidak menimpa ambang yang sedang diubah", async () => {
+  it("Reload does not overwrite a threshold that is being changed", async () => {
     await show();
     expect(thrInput().value).toBe("80,5");
     fireEvent.change(thrInput(), { target: { value: "91" } });
@@ -101,20 +101,20 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     expect(thrInput().value).toBe("91");
   });
 
-  it("ambang memakai tanda desimal bahasa yang dipakai", async () => {
+  it("thresholds use the decimal mark of the language in use", async () => {
     setLang("en");
     await show();
     expect(thrInput().value).toBe("80.5");
   });
 
-  it("batas token tercapai: tombolnya mati dan sebabnya tertulis", async () => {
+  it("token limit reached: the button is disabled and the reason is shown", async () => {
     const tk = (id: number) => ({ id, name: `t${id}`, prefix: "mp_x", scope: "read", created: 1, expires: 2, last_used: 0, last_ip: "" });
     tokens = [tk(1), tk(2)];
     await show();
     await screen.findByText(/Batas 2 token/);
   });
 
-  it("mencabut token mengabarkan hasilnya, dan fokus pindah ke sana karena barisnya hilang", async () => {
+  it("revoking a token reports the result, and the focus moves there because the row is gone", async () => {
     tokens = [{ id: 7, name: "agen-ci", prefix: "mp_x", scope: "read", created: 1, expires: 2, last_used: 0, last_ip: "" }];
     await show();
     const btn = await waitFor(() => { const b = document.querySelector<HTMLButtonElement>(".tok-item button"); expect(b?.textContent).toBe("Cabut agen-ci"); return b!; });
@@ -127,7 +127,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     expect(posts).toEqual([{ u: "/api/me/tokens/revoke", b: { id: 7 } }]);
   });
 
-  describe("token yang baru dibuat hanya tampil sekali", () => {
+  describe("a newly created token is shown only once", () => {
     const make = async () => {
       await show();
       fireEvent.change(screen.getByPlaceholderText("mis. agen-ci"), { target: { value: "uji" } });
@@ -137,7 +137,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     };
     const esc = () => fireEvent.keyDown(document, { key: "Escape" });
 
-    it("belum disalin: Escape atau sentuhan di luar dialog memperingatkan dulu, percobaan kedua menutup", async () => {
+    it("not copied yet: Escape or a touch outside the dialog warns first, the second attempt closes", async () => {
       await make();
       esc();
       expect(screen.getByText("mp_baru")).toBeTruthy();
@@ -146,7 +146,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
       expect(screen.queryByText("mp_baru")).toBeNull();
     });
 
-    it("sudah disalin: langsung menutup", async () => {
+    it("already copied: closes right away", async () => {
       Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
       await make();
       fireEvent.click(screen.getByRole("button", { name: "Salin token" }));
@@ -156,25 +156,25 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     });
   });
 
-  it("arti tiap tingkat token tampil di bawah pilihannya", async () => {
+  it("the meaning of each token scope is shown below the choice", async () => {
     await show();
     const level = screen.getByLabelText("Tingkat") as HTMLSelectElement;
     const hint = () => document.getElementById(level.getAttribute("aria-describedby")!)!.textContent;
     const seen = ["read", "operate", "full"].map((v) => { fireEvent.change(level, { target: { value: v } }); return hint(); });
     expect(new Set(seen).size).toBe(3);
     expect(seen.join()).not.toMatch(/settings\./);
-    // Server menolak deploy untuk "operate" (RequireStepUp di internal/deploy); hanya "full" yang boleh.
+    // The server refuses a deploy for "operate" (RequireStepUp in internal/deploy); only "full" may do it.
     expect(seen[1]).toMatch(/Deploy dan aksi lain .* ditolak/);
     expect(seen[2]).toMatch(/^Juga deploy/);
   });
 
-  describe("2FA di Profil", () => {
+  describe("2FA in Profile", () => {
     const show2fa = (enabled: boolean, recovery_left: number) => {
       replies["/api/me/2fa"] = () => ({ enabled, recovery_left });
       render(<TwoFactor />);
     };
 
-    it("recovery code hampir habis: tertulis cara mendapat yang baru; selama masih cukup tidak memperingatkan", async () => {
+    it("recovery codes are almost used up: says how to get new ones; no warning while there are enough", async () => {
       show2fa(true, 2);
       await screen.findByText(/tinggal 2\. .*matikan lalu nyalakan lagi 2FA/);
       cleanup();
@@ -183,7 +183,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
       expect(screen.queryByText(/tinggal 3/)).toBeNull();
     });
 
-    it("sesudah dimatikan fokus pindah ke pesan hasilnya, karena tombolnya ikut hilang", async () => {
+    it("after turning it off the focus moves to the result message, because the button is gone too", async () => {
       show2fa(true, 9);
       fireEvent.click(await screen.findByRole("button", { name: "Matikan 2FA" }));
       const box = screen.getByRole("dialog");

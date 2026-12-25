@@ -385,7 +385,7 @@ def test_deleted_folder_is_kept_in_backup_and_can_come_back(box):
     assert not (box.www / "toko").exists() and not (box.sites / "toko.conf").exists()
     kept = next((box.root / "backup/replaced").iterdir())
     assert (kept / "data.txt").read_text() == "isi" and f"restore {kept.name}" in out
-    assert kept.parent.stat().st_mode & 0o777 == 0o700, "salinannya memuat .env"
+    assert kept.parent.stat().st_mode & 0o777 == 0o700, "the copy contains .env"
     assert kept.name in box.ok("site", "replaced", "list")
     box.ok("site", "new", "toko")
     assert "sudah ada" in box.bad("site", "replaced", "restore", kept.name)

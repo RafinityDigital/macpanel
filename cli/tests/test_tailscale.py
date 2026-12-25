@@ -1,4 +1,4 @@
-"""Tailscale: rencana pasang, tingkat 4 uninstall, dan pengaman sesi SSH lewat tailnet. Semua pada env palsu; sudo tidak pernah dijalankan."""
+"""Tailscale: install plan, uninstall level 4, and the safeguard for SSH sessions over the tailnet. All of it on a fake env; sudo is never run."""
 
 import types
 
@@ -17,7 +17,7 @@ def test_install_plan_complete_when_missing(tmp_path):
     p = T.plan_install(tsenv(tmp_path, False, False))
     assert [s["op"] for s in p] == ["exec", "sudo"]
     assert p[0]["argv"][-2:] == ["install", "tailscale"] and p[1]["argv"][-2:] == ["start", "tailscale"]
-    assert all(s["argv"][0].startswith("/") for s in p)  # path absolut, tanpa shell
+    assert all(s["argv"][0].startswith("/") for s in p)  # absolute paths, no shell
 
 
 def test_install_plan_partial_and_empty(tmp_path):
@@ -37,7 +37,7 @@ def test_level4_only_tailscale(tmp_path):
     assert [s["op"] for s in plan] == ["sudo", "exec"] and {s["level"] for s in plan} == {4}
     blob = " ".join(" ".join(s["argv"]) for s in plan)
     assert "tailscale" in blob and "nginx" not in blob and "colima" not in blob
-    assert not any(s["op"] == "rm" for s in plan)  # /etc/resolver, data node, ~/MacPanel tidak disentuh
+    assert not any(s["op"] == "rm" for s in plan)  # /etc/resolver, node data, ~/MacPanel are not touched
 
 
 def test_level4_empty_when_not_installed(tmp_path):
@@ -64,7 +64,7 @@ def test_level4_execute_with_recorder(tmp_path):
 def test_remote_over_tailnet():
     assert U.remote_over_tailnet({"SSH_CONNECTION": "100.64.0.10 5000 100.64.0.11 22"})
     assert U.remote_over_tailnet({"SSH_CONNECTION": "fd7a:115c:a1e0::1 5000 fd7a:115c:a1e0::2 22"})
-    assert U.remote_over_tailnet({"SSH_CONNECTION": "garbage 1 2 3"})  # tak terbaca = berisiko
+    assert U.remote_over_tailnet({"SSH_CONNECTION": "garbage 1 2 3"})  # unreadable = risky
     assert not U.remote_over_tailnet({"SSH_CONNECTION": "192.168.1.5 5000 192.168.1.2 22"})
     assert not U.remote_over_tailnet({})
 
@@ -94,7 +94,7 @@ def test_cmd_level4_needs_hostname_and_plan_only_changes_nothing(tmp_path, monke
     monkeypatch.setattr(U.os, "geteuid", lambda: 501)
     assert U.uninstall_cmd(args(apply=False)) == 0
     monkeypatch.setattr("sys.stdin", types.SimpleNamespace(isatty=lambda: False))
-    assert U.uninstall_cmd(args(confirm_host="salah")) == 1  # nama mesin salah
+    assert U.uninstall_cmd(args(confirm_host="salah")) == 1  # wrong machine name
     assert "dibatalkan" in capsys.readouterr().err
 
 
@@ -139,14 +139,14 @@ def test_service_not_installed_fails_cleanly(tmp_path, capsys):
 
 
 def test_the_tailscale_app_is_not_doubled_with_the_homebrew_package(tmp_path, monkeypatch, capsys):
-    """Tailscale.app sudah jalan. Memasang paket Homebrew di sampingnya memberi Mac ini dua Tailscale; dulu `lab` menyarankannya sendiri."""
+    """Tailscale.app is already running. Installing the Homebrew package next to it gives this Mac two Tailscales; `lab` itself used to suggest that."""
     app = tmp_path / "Tailscale"
     app.write_text("")
     app.chmod(0o755)
     monkeypatch.setattr(netcheck, "TS_FALLBACK", str(app))
     monkeypatch.setattr(T, "BREW", str(tmp_path / "brew"))
     monkeypatch.setattr(T, "DAEMON_PLIST", tmp_path / "tidak-ada.plist")
-    monkeypatch.setattr(T, "execute", lambda *a, **k: pytest.fail("tidak boleh memasang apa pun"))
+    monkeypatch.setattr(T, "execute", lambda *a, **k: pytest.fail("must not install anything"))
     monkeypatch.setattr(T.os, "geteuid", lambda: 501)
     assert T.tailscale_cmd(_args("install", apply=True)) == 0
     out = capsys.readouterr().out
@@ -167,7 +167,7 @@ def test_stop_and_down_refuse_from_tailnet_ssh_but_start_restart_do_not(tmp_path
     assert ran == []
     for act in ("start", "restart"):
         assert T._service_cmd(_args(act, apply=True), tsenv(tmp_path)) == 0, act
-    assert T._service_cmd(_args("stop", apply=True, cut=True), tsenv(tmp_path)) == 0  # --allow-remote-cut melewati penjaga
+    assert T._service_cmd(_args("stop", apply=True, cut=True), tsenv(tmp_path)) == 0  # --allow-remote-cut bypasses the guard
     assert len(ran) == 3
 
 
@@ -184,7 +184,7 @@ def test_status_includes_self_info_from_same_call(monkeypatch):
 
 
 def test_status_reports_the_tailscale_app_even_when_it_is_closed(monkeypatch):
-    # Aplikasi yang tertutup tidak menjawab; tanpa `app` panel menulis "belum terpasang" dan menyarankan memasang paket Homebrew.
+    # An app that is closed does not answer; without `app` the panel says "not installed" and suggests installing the Homebrew package.
     monkeypatch.setattr(T, "tailscale_status", lambda run: (None, "tidak menjawab"))
     monkeypatch.setattr(T, "detect", lambda: T.TsEnv(False, False, app=True))
     s = T.status()

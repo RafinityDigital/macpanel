@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Disk penuh atau panel.db yang tidak bisa ditulis: "ok" untuk perubahan yang tidak tersimpan membuat ponsel yang hilang tetap dipercaya.
+// A full disk or a panel.db that cannot be written: "ok" for a change that was not saved leaves a lost phone trusted.
 func TestAChangeThatWasNotSavedIsNotReportedAsSaved(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
@@ -31,23 +31,23 @@ func TestAChangeThatWasNotSavedIsNotReportedAsSaved(t *testing.T) {
 		}
 	}
 	if n := len(st.ListTrusted(uid, "", o.Now())); n != 1 {
-		t.Fatalf("persiapan tes salah, perangkat seharusnya masih ada: %d", n)
+		t.Fatalf("the test setup is wrong, the device should still be there: %d", n)
 	}
 }
 
-// Satu nilai yang ditolak berarti tidak ada yang tersimpan: jawaban 400 dengan nama yang diam-diam sudah berganti (dan tanpa baris audit) menyesatkan.
+// One rejected value means that nothing is saved: a 400 response with a name that has silently changed (and no audit row) is misleading.
 func TestSettingsAreSavedTogetherOrNotAtAll(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
 	if c, b := o.Post("/api/settings", `{"name":"Kantor","theme":"dark"}`); c != 200 {
-		t.Fatalf("persiapan: %d %s", c, b)
+		t.Fatalf("setup: %d %s", c, b)
 	}
 	for _, body := range []string{`{"name":"Lain","theme":"ungu"}`, `{"name":"<b>","theme":"light"}`, `{"name":"","theme":"light"}`, `{}`} {
 		if c, b := o.Post("/api/settings", body); c != 400 {
 			t.Fatalf("%s: %d %s", body, c, b)
 		}
 		if _, b := o.GetJSON("/api/settings"); !strings.Contains(b, `"name":"Kantor"`) || !strings.Contains(b, `"theme":"dark"`) {
-			t.Fatalf("setelah %s ditolak: %s", body, b)
+			t.Fatalf("after %s was rejected: %s", body, b)
 		}
 	}
 	for _, body := range []string{`{"name":"  Rumah  "}`, `{"theme":"system"}`} {
@@ -56,6 +56,6 @@ func TestSettingsAreSavedTogetherOrNotAtAll(t *testing.T) {
 		}
 	}
 	if _, b := o.GetJSON("/api/settings"); !strings.Contains(b, `"name":"Rumah"`) || !strings.Contains(b, `"theme":"system"`) {
-		t.Fatalf("simpan satu per satu: %s", b)
+		t.Fatalf("saved one by one: %s", b)
 	}
 }

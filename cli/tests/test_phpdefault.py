@@ -7,7 +7,7 @@ from labcli import phpdefault as pd
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    tmp_path = tmp_path.resolve()  # macOS: /var -> /private/var; $PWD memakai jalur nyata
+    tmp_path = tmp_path.resolve()  # macOS: /var -> /private/var; $PWD uses the real path
     home = tmp_path / "home"
     root = home / "MacPanel"
     sites = root / "server/nginx/sites"
@@ -59,7 +59,7 @@ def test_site_version_wins_over_default_and_matches_subfolders(env):
     assert env.run(proj / "app/Http", "php").stdout.strip() == "PHP 8.3"
     other = env.tmp / "www/untung-lain"
     other.mkdir()
-    assert env.run(other, "php").stdout.strip() == "PHP 8.4"  # awalan nama yang sama bukan situs itu
+    assert env.run(other, "php").stdout.strip() == "PHP 8.4"  # a name with the same prefix is not that site
 
 
 def test_php_version_file_wins_over_site(env):
@@ -126,8 +126,8 @@ def test_zshrc_block_added_once_removed_cleanly_with_backup(env):
 
 
 def test_zshrc_block_moves_shim_to_front_even_if_already_in_path(env):
-    """Bug nyata 1: PATH yang diwarisi sudah memuat shim di belakang Homebrew; blok lama melewatinya sehingga php jatuh ke Homebrew.
-    Bug nyata 2: garis miring literal di pola ${PATH//..//..} memecah pola di zsh dan merusak entri PATH lain."""
+    """Real bug 1: the inherited PATH already had the shim after Homebrew; the old block skipped it, so php fell through to Homebrew.
+    Real bug 2: a literal slash in the pattern ${PATH//..//..} splits the pattern in zsh and damages other PATH entries."""
     import shutil
 
     d = str(pd.SHIM_DIR)
@@ -149,7 +149,7 @@ def test_zshrc_block_moves_shim_to_front_even_if_already_in_path(env):
 
 
 def test_shim_follows_the_series_the_php_formula_holds(env):
-    """Homebrew memindahkan formula `php` ke seri baru; `8.5` tidak boleh diam-diam menjalankan 8.6, dan 8.6 harus bisa dipilih."""
+    """Homebrew moves the formula `php` to a new series; `8.5` must not silently run 8.6, and it must be possible to choose 8.6."""
     opt = env.tmp / "opt"
     keg = env.tmp / "Cellar/php/8.6.0_1"
     (keg / "bin").mkdir(parents=True)
@@ -165,7 +165,7 @@ def test_shim_follows_the_series_the_php_formula_holds(env):
         assert env.run(d).stdout.strip() == f"PHP {v}"
     (opt / "php@8.5/bin/php").unlink()
     env.default.write_text("8.5\n")
-    assert env.run(d, print_mode=True).stdout.split("\t")[:2] == ["8.6", "bawaan Homebrew"], "8.5 sudah tidak ada: jangan mengaku 8.5"
+    assert env.run(d, print_mode=True).stdout.split("\t")[:2] == ["8.6", "bawaan Homebrew"], "8.5 is gone: must not claim to be 8.5"
 
 
 def test_install_replaces_old_style_block(env):

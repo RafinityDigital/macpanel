@@ -16,7 +16,7 @@ func TestCompactProgressKeepsOneLinePerLayerAndNonLayerLines(t *testing.T) {
 	in := string(raw)
 	out := CompactProgress(in)
 	if len(out)*5 > len(in) {
-		t.Fatalf("pemadatan kurang dari 5x: %d -> %d", len(in), len(out))
+		t.Fatalf("compaction is less than 5x: %d -> %d", len(in), len(out))
 	}
 	seen := map[string]int{}
 	for _, l := range strings.Split(out, "\n") {
@@ -26,7 +26,7 @@ func TestCompactProgressKeepsOneLinePerLayerAndNonLayerLines(t *testing.T) {
 	}
 	for id, n := range seen {
 		if n != 1 {
-			t.Errorf("layer %s muncul %d kali", id, n)
+			t.Errorf("layer %s appears %d times", id, n)
 		}
 	}
 	lastOf := map[string]string{}
@@ -43,24 +43,24 @@ func TestCompactProgressKeepsOneLinePerLayerAndNonLayerLines(t *testing.T) {
 	}
 	for id, l := range lastOf {
 		if kept[id] != l {
-			t.Errorf("layer %s: dipertahankan %q, seharusnya keadaan terakhir %q", id, kept[id], l)
+			t.Errorf("layer %s: kept %q, should be the last state %q", id, kept[id], l)
 		}
 	}
 	if !strings.Contains(out, "Image phpmyadmin:5.2.3 Pulling") {
-		t.Error("baris non-layer hilang")
+		t.Error("a non-layer line is missing")
 	}
 	if strings.Count(in, "\n")-strings.Count(out, "\n") < 100 {
-		t.Error("tidak ada baris yang dibuang")
+		t.Error("no line was dropped")
 	}
 	if got := CompactProgress(out); got != out {
-		t.Error("tidak idempoten")
+		t.Error("not idempotent")
 	}
 }
 
 func TestCompactProgressLeavesOtherOutputAlone(t *testing.T) {
 	for _, s := range []string{"", "satu baris", "OK: terpasang\nsite aktif\n", " abcdef123456 bukan layer docker\nx"} {
 		if got := CompactProgress(s); got != s {
-			t.Errorf("%q berubah menjadi %q", s, got)
+			t.Errorf("%q changed to %q", s, got)
 		}
 	}
 }
@@ -74,16 +74,16 @@ func TestJobLifecycleQueueRunFinish(t *testing.T) {
 	}
 	st.SetJobProgress(id, "tidak boleh tersimpan: belum berjalan")
 	if j := st.GetJob(id); j.Output != "" {
-		t.Fatal("progres tersimpan padahal job masih antre")
+		t.Fatal("progress was saved although the job is still queued")
 	}
 	st.MarkJobStarted(id, t0.Add(30*time.Second))
 	if j := st.GetJob(id); j.Status != JobRunning || j.Started != t0.Add(30*time.Second).Unix() {
-		t.Fatalf("berjalan: %+v", j)
+		t.Fatalf("running: %+v", j)
 	}
 	st.SetJobProgress(id, "Downloading 5MB")
 	act := st.ActiveJobs()
 	if len(act) != 1 || act[0].ID != id || act[0].Output != "" {
-		t.Fatalf("aktif harus berisi satu job tanpa keluaran: %+v", act)
+		t.Fatalf("active should contain one job without output: %+v", act)
 	}
 	st.FinishJob(id, "ok", 0, "selesai", t0.Add(90*time.Second))
 	j := st.GetJob(id)
@@ -92,14 +92,14 @@ func TestJobLifecycleQueueRunFinish(t *testing.T) {
 	}
 	st.SetJobProgress(id, "terlambat")
 	if st.GetJob(id).Output != "selesai" {
-		t.Fatal("progres terlambat menimpa hasil akhir")
+		t.Fatal("late progress overwrote the final result")
 	}
 	st.MarkJobStarted(id, t0.Add(99*time.Second))
 	if st.GetJob(id).Status != "ok" {
-		t.Fatal("job selesai dihidupkan lagi")
+		t.Fatal("a finished job was brought back to life")
 	}
 	if len(st.ActiveJobs()) != 0 {
-		t.Fatal("job selesai masih aktif")
+		t.Fatal("a finished job is still active")
 	}
 }
 
@@ -111,7 +111,7 @@ func TestActiveJobsAreInTurnOrderAndIncludeQueued(t *testing.T) {
 	st.AddJob("u", "selesai", "ok", "", 0, t0)
 	act := st.ActiveJobs()
 	if len(act) != 2 || act[0].ID != first || act[1].ID != second || act[0].Status != JobRunning || act[1].Status != JobQueued {
-		t.Fatalf("urutan giliran atau isi salah: %+v", act)
+		t.Fatalf("wrong queue order or content: %+v", act)
 	}
 }
 
@@ -126,7 +126,7 @@ func TestJobListOmitsOutputButKeepsSize(t *testing.T) {
 		t.Fatalf("%+v", pg.Rows[0])
 	}
 	if st.GetJob(id).Output == "" {
-		t.Fatal("detail harus memuat keluaran")
+		t.Fatal("the detail should contain the output")
 	}
 }
 
@@ -152,7 +152,7 @@ func TestStaleJobsIncludeQueued(t *testing.T) {
 		}
 	}
 	if st.GetJob(c).Status != "ok" {
-		t.Error("job selesai ikut ditandai terputus")
+		t.Error("a finished job was marked as interrupted as well")
 	}
 }
 
@@ -167,13 +167,13 @@ func TestPruneKeepsQueuedJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st.GetJob(q) == nil {
-		t.Fatal("job antre terhapus")
+		t.Fatal("a queued job was deleted")
 	}
 }
 
 var _ = regexp.MustCompile
 
-// Webhook yang terputus karena panel berhenti dulu tertulis "berjalan" selamanya di halaman Webhook.
+// A webhook that was cut off because the panel stopped used to say "running" forever on the Webhook page.
 func TestStaleJobsClearRunningHook(t *testing.T) {
 	st := newTestStore(t)
 	for _, s := range []string{"a", "b"} {

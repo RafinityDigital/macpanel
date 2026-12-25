@@ -32,7 +32,7 @@ afterEach(cleanup);
 
 const log = Array.from({ length: 900 }, (_, i) => `memulihkan tabel ${i}`).join("\n");
 
-it("pengaturan database yang gagal disimpan: sebabnya satu kalimat, bukan seluruh log", async () => {
+it("database settings that could not be saved: the reason is one sentence, not the whole log", async () => {
   output = `${log}\nlab: cakram penuh\n`;
   gets["/api/services"] = { services: [{ id: "mariadb", label: "MariaDB", state: "running", installed: true }] };
   gets["/api/dbcfg/mariadb"] = { keys: [{ key: "max_connections", value: "", live: "151", hint: "10-2000" }] };
@@ -43,12 +43,12 @@ it("pengaturan database yang gagal disimpan: sebabnya satu kalimat, bukan seluru
   expect(box.textContent).toBe(`Cakram penuh. ${t("manage.job.fullLog")}`);
 });
 
-it("tanpa baris lab dipakai baris terakhir, dan keluaran kosong tetap mendapat kalimat", () => {
+it("without a lab line the last line is used, and empty output still gets a sentence", () => {
   expect(jobFail(`${log}\nERROR 1064 (42000): kueri salah`, "Gagal.")).toBe(`ERROR 1064 (42000): kueri salah. ${t("manage.job.fullLog")}`);
   expect(jobFail("", "Pemulihan gagal.")).toBe(`Pemulihan gagal. ${t("manage.job.fullLog")}`);
 });
 
-it("Deploy: baris penolakan lab di keluaran mengikuti bahasa UI, baris alat lain utuh", async () => {
+it("Deploy: lab's refusal line in the output follows the UI language, lines of other tools stay intact", async () => {
   setLang("en");
   output = "composer: Nothing to install\nlab: situs tidak ada\n";
   gets["/api/sites/toko/deploy"] = { dir: "/srv/www/toko", php: "8.4", steps: [{ id: "composer", label: "composer install" }], git: null };

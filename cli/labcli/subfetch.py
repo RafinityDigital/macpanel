@@ -1,10 +1,10 @@
-"""Unduh isi langganan proxy dari URL yang tidak dipercaya.
+"""Download the contents of a proxy subscription from an untrusted URL.
 
-- https saja, kecuali pengguna menyetujui http; dari https tidak pernah turun ke http.
-- Nama host dipecahkan sekali, SEMUA alamatnya harus publik, lalu sambungan dibuka ke alamat yang sudah diperiksa itu juga (tidak ada celah DNS rebinding).
-- Pengalihan diikuti paling banyak MAX_REDIRECTS kali dan tiap tujuan diperiksa ulang dari awal.
-- Ukuran, jumlah pengalihan, dan waktu total dibatasi.
-URL langganan adalah rahasia (biasanya memuat token): tidak pernah masuk ke argumen proses, log, atau teks galat.
+- https only, unless the user agrees to http; never from https down to http.
+- The host name is resolved once, ALL its addresses must be public, and the connection goes to the very address that was checked (no room for DNS rebinding).
+- Redirects are followed at most MAX_REDIRECTS times, and every target is checked again from the start.
+- The size, the number of redirects, and the total time are limited.
+The subscription URL is a secret (it usually contains a token): it never gets into process arguments, logs, or error texts.
 """
 
 import base64
@@ -24,7 +24,7 @@ MAX_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 4
 TOTAL_S = 30
 STEP_S = 12
-USER_AGENT = "clash.meta/1.19 mihomo"  # penyedia memilih bentuk jawaban dari sini; ini yang menghasilkan YAML Clash lengkap
+USER_AGENT = "clash.meta/1.19 mihomo"  # providers choose the form of the reply from this; this value yields complete Clash YAML
 
 FETCH_TEXT = {
     "url": "URL langganan tidak valid",
@@ -41,14 +41,14 @@ FETCH_TEXT = {
 
 
 class FetchError(Exception):
-    """args[0] = kode di FETCH_TEXT, args[1] = kode HTTP untuk "status". Tidak pernah memuat URL."""
+    """args[0] = the code in FETCH_TEXT, args[1] = the HTTP code for "status". Never contains the URL."""
 
     def text(self):
         return FETCH_TEXT[self.args[0]].format(code=self.args[1] if len(self.args) > 1 else "")
 
 
 def parse_url(url, allow_http):
-    """(skema, host, port, jalur)."""
+    """(scheme, host, port, path)."""
     try:
         u = urlsplit(url)
         host, port = u.hostname or "", u.port
@@ -76,7 +76,7 @@ def public_ips(host, lookup=None):
         raise FetchError("dns")
     if any(proxyacct.classify_ip(i) != "public" for i in ips):
         raise FetchError("address")
-    return sorted(ips, key=lambda i: ":" in i)  # IPv4 dulu
+    return sorted(ips, key=lambda i: ":" in i)  # IPv4 first
 
 
 def _is_ip(h):
@@ -105,11 +105,11 @@ def _connect(ips, port, left):
 
 
 def _request(scheme, host, port, path, ips, left, context):
-    """Satu permintaan GET ke alamat yang sudah diperiksa. Mengembalikan (kode, header, isi)."""
+    """One GET request to the address that was already checked. Returns (code, headers, body)."""
     sock = _connect(ips, port, left)
     conn = http.client.HTTPConnection(host, port)
     live = [sock]
-    watchdog = threading.Timer(max(0.1, left()), _hang_up, (live,))  # server yang menetes pelan tidak bisa menahan lebih lama dari batas total
+    watchdog = threading.Timer(max(0.1, left()), _hang_up, (live,))  # a server that drips slowly cannot hold this up beyond the total limit
     watchdog.daemon = True
     watchdog.start()
     try:
@@ -119,7 +119,7 @@ def _request(scheme, host, port, path, ips, left, context):
         conn.sock = sock
         shown = f"[{host}]" if ":" in host else host
         conn.request("GET", path, headers={"Host": shown if port in (80, 443) else f"{shown}:{port}", "User-Agent": USER_AGENT, "Accept": "*/*", "Accept-Encoding": "identity", "Connection": "close"})
-        r = http.client.HTTPResponse(sock, method="GET")  # bukan conn.getresponse(): itu menutup soketnya, padahal batas waktunya masih diatur di bawah
+        r = http.client.HTTPResponse(sock, method="GET")  # not conn.getresponse(): that closes the socket, while its timeout is still being set below
         r.begin()
         if r.status != 200:
             return r.status, r.headers, b""
@@ -136,7 +136,7 @@ def _request(scheme, host, port, path, ips, left, context):
                 raise FetchError("size")
         if left() <= 0:
             raise FetchError("timeout")
-        if r.length:  # terputus sebelum selesai: daftar yang terpotong tidak boleh menggantikan yang lama
+        if r.length:  # cut off before the end: a truncated list must not replace the old one
             raise FetchError("connect")
         return 200, r.headers, _plain(bytes(buf), r.headers.get("Content-Encoding", ""))
     except ssl.SSLCertVerificationError:
@@ -161,7 +161,7 @@ def _hang_up(live):
 
 
 def _plain(body, encoding):
-    """Sebagian server tetap mengirim gzip walau diminta identity. Hasil bukaannya ikut dibatasi (bom gzip)."""
+    """Some servers send gzip even when identity is requested. The unpacked result is limited too (gzip bomb)."""
     if encoding.strip().lower() not in ("gzip", "x-gzip"):
         return body
     try:
@@ -175,7 +175,7 @@ def _plain(body, encoding):
 
 
 def usage_of(value, now=None):
-    """Header Subscription-Userinfo -> {"used", "total", "expire"}; hanya angka yang masuk akal."""
+    """The Subscription-Userinfo header -> {"used", "total", "expire"}; only numbers that make sense."""
     d = {k: int(v) for k, v in re.findall(r"\b(upload|download|total|expire)\s*=\s*([0-9]{1,18})\b", value or "")}
     out = {}
     if "upload" in d or "download" in d:
@@ -188,7 +188,7 @@ def usage_of(value, now=None):
 
 
 def title_of(headers):
-    """Nama langganan dari penyedianya (Profile-Title, atau nama berkas), atau "". Belum disaring: pemanggil yang membersihkannya."""
+    """The name of the subscription from its provider (Profile-Title, or the file name), or "". Not filtered yet: the caller cleans it up."""
     raw = headers.get("Profile-Title") or ""
     if raw.lower().startswith("base64:"):
         try:
@@ -203,7 +203,7 @@ def title_of(headers):
 
 
 def fetch(url, allow_http=False, lookup=None, context=None, now=time.monotonic):
-    """(teks, usage; ditambah "title" bila penyedia memberi nama). Melempar FetchError."""
+    """(text, usage; plus "title" when the provider gives a name). Raises FetchError."""
     end = now() + TOTAL_S
     left = lambda: end - now()  # noqa: E731
     secure = False

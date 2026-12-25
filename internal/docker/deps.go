@@ -12,7 +12,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Dependent: sesuatu yang ikut berhenti saat Docker dimatikan. Sites berisi situs nginx yang meneruskan ke port proyek itu.
+// Dependent: something that stops along with Docker. Sites holds the nginx sites that forward to the ports of that project.
 type Dependent struct {
 	Name    string   `json:"name"`
 	Kind    string   `json:"kind"` // project | container
@@ -27,8 +27,8 @@ type dependents struct {
 
 const maxDependents = 200
 
-// buildDependents menggabungkan container yang sedang berjalan (dikelompokkan per proyek compose) dengan situs yang
-// bergantung padanya lewat port loopback. Murni (tanpa I/O) supaya mudah diuji.
+// buildDependents combines the running containers (grouped by compose project) with the sites that depend on them through a loopback port. Pure (no I/O) so
+// that it is easy to test.
 func buildDependents(cs []overviewContainer, owners map[string]string, hostsByPort map[string][]string) dependents {
 	by := map[string]*Dependent{}
 	order := []string{}
@@ -63,7 +63,7 @@ func buildDependents(cs []overviewContainer, owners map[string]string, hostsByPo
 		}
 	}
 	for port, hosts := range hostsByPort {
-		dep := byPort[port] // port container yang benar-benar terbuka: juga `docker run` dan proyek di luar wwwroot
+		dep := byPort[port] // container ports that are really open: also from `docker run` and from projects outside wwwroot
 		if dep == nil {
 			dep = by["project|"+owners[port]]
 		}
@@ -88,12 +88,12 @@ type overviewContainer struct {
 	Name    string `json:"name"`
 	State   string `json:"state"`
 	Project string `json:"project"`
-	Ports   string `json:"ports"` // bentuk `docker ps`: "127.0.0.1:8000-8002->80-82/tcp, 9000/tcp"
+	Ports   string `json:"ports"` // `docker ps` format: "127.0.0.1:8000-8002->80-82/tcp, 9000/tcp"
 }
 
 var hostPortRE = regexp.MustCompile(`:(\d{1,5})(?:-(\d{1,5}))?->`)
 
-// hostPorts: port di Mac yang dibuka container itu.
+// hostPorts: the ports on the Mac that this container opens.
 func hostPorts(s string) []string {
 	out := []string{}
 	for _, m := range hostPortRE.FindAllStringSubmatch(s, -1) {
@@ -106,7 +106,7 @@ func hostPorts(s string) []string {
 	return out
 }
 
-// DockerDependents: apa yang ikut berhenti bila Docker dimatikan sekarang (hanya membaca).
+// DockerDependents: what would stop as well if Docker were turned off now (read-only).
 func DockerDependents(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	res := a.RunLabTimeout([]string{"docker", "overview"}, "", 40*time.Second)
 	var ov struct {

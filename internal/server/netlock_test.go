@@ -7,8 +7,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Mematikan DNS terenkripsi atau proxy sistem mengembalikan internet: tidak boleh antre di belakang pembaruan atau pemulihan yang berjam-jam.
-// Menyalakan tetap antre.
+// Turning off encrypted DNS or the system proxy brings the internet back: it must not queue behind an update or a restore that takes hours. Turning them on
+// still queues.
 func TestTurningNetworkOffDoesNotWaitForLongJobs(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	o.Stepup()
@@ -26,17 +26,17 @@ func TestTurningNetworkOffDoesNotWaitForLongJobs(t *testing.T) {
 			}
 		case <-time.After(4 * time.Second):
 			o.App.Mu.Unlock()
-			t.Fatalf("%s menunggu pekerjaan lain selesai", c[0])
+			t.Fatalf("%s waits for another job to finish", c[0])
 		}
 	}
 	on := post("/api/warp/sysproxy", `{"enabled":true}`)
 	select {
 	case <-on:
-		t.Error("menyalakan harus tetap antre di belakang pekerjaan lain")
+		t.Error("turning it on should still queue behind another job")
 	case <-time.After(300 * time.Millisecond):
 	}
 	o.App.Mu.Unlock()
 	if code := <-on; code != 200 {
-		t.Errorf("on setelah giliran: %d", code)
+		t.Errorf("on after its turn: %d", code)
 	}
 }

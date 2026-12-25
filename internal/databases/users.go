@@ -66,7 +66,7 @@ func DBUserAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	}
 	if !dbUserRE.MatchString(in.User) || !dbPrivs[in.Privs] || !validDBPw(w, in.Password) {
 		if dbUserRE.MatchString(in.User) && dbPrivs[in.Privs] {
-			return // validDBPw sudah menjawab
+			return // validDBPw already answered
 		}
 		core.WriteError(w, 400, "user: huruf kecil, angka, _; 3-32 karakter. hak: ro, rw, atau all")
 		return

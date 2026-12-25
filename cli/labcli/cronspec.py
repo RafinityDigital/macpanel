@@ -1,10 +1,9 @@
-"""Ekspresi cron 5 kolom -> jadwal launchd (murni, tanpa efek samping).
+"""A 5-field cron expression -> a launchd schedule (pure, no side effects).
 
-launchd tidak punya sintaks cron: ia menerima daftar kamus StartCalendarInterval (Minute/Hour/Day/Month/Weekday, kunci yang
-tidak ada = semua nilai). Modul ini memperluas ekspresi ke daftar itu. Dua beda semantik yang tidak bisa dijembatani ditolak
-terang-terangan, bukan diterjemahkan diam-diam:
-  * hari-dalam-bulan DAN hari-dalam-minggu sama-sama dibatasi: cron memakai OR, launchd memakai AND.
-  * hasil perluasan lebih dari MAX_ENTRIES entri.
+launchd has no cron syntax: it takes a list of StartCalendarInterval dicts (Minute/Hour/Day/Month/Weekday, a missing key = every value). This module
+expands an expression to that list. Two differences in meaning that cannot be bridged are rejected openly instead of being translated silently:
+  * day of month AND day of week are both restricted: cron uses OR, launchd uses AND.
+  * the expansion gives more than MAX_ENTRIES entries.
 """
 
 import re
@@ -25,7 +24,7 @@ REBOOT = "@reboot"
 _MONTHS = {m: i + 1 for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split())}
 _DOW = {d: i for i, d in enumerate("sun mon tue wed thu fri sat".split())}
 
-# (nama, minimum, maksimum, nama-singkat)
+# (name, minimum, maximum, short names)
 FIELDS = [("menit", 0, 59, {}), ("jam", 0, 23, {}), ("tanggal", 1, 31, {}), ("bulan", 1, 12, _MONTHS), ("hari", 0, 7, _DOW)]
 
 
@@ -54,7 +53,7 @@ def _field(text, lo, hi, names, label):
         if rng == "*":
             a, b = lo, hi
             if label == "hari":
-                b = 6  # * = 0..6; 7 hanyalah nama lain Minggu
+                b = 6  # * = 0..6; 7 is only another name for Sunday
         elif "-" in rng:
             x, _, y = rng.partition("-")
             a, b = _num(x, names, label), _num(y, names, label)
@@ -72,7 +71,7 @@ def _field(text, lo, hi, names, label):
 
 
 def parse(expr):
-    """Kembalikan ("boot", None), ("interval", detik), atau ("calendar", [kamus, ...])."""
+    """Return ("boot", None), ("interval", seconds), or ("calendar", [dict, ...])."""
     e = " ".join(expr.split())
     if e == REBOOT:
         return "boot", None

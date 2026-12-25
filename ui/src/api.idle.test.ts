@@ -5,7 +5,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("menyebut lamanya halaman tidak disentuh pada tiap permintaan, supaya penyegaran otomatis tidak dianggap pemakaian", async () => {
+it("tells on every request how long the page has not been touched, so that automatic refreshes do not count as use", async () => {
   vi.useFakeTimers();
   const page = new EventTarget();
   const fetchMock = vi.fn(async (_path: string, _init?: RequestInit) => new Response("{}", { status: 200 }));

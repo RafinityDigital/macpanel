@@ -1,7 +1,7 @@
-"""Satu database proyek dari dump seluruh mesin (backup.sh: --all-databases dan pg_dumpall).
+"""One project database out of a dump of the whole engine (backup.sh: --all-databases and pg_dumpall).
 
-Dump dimuat sebagai pengguna proyek yang hanya berhak atas database itu, bukan root, ke mesin yang boleh sudah berisi database lain.
-Nama yang sudah ada selalu ditolak. Pengguna sistem dan GRANT dari dump tidak pernah dijalankan.
+The dump is loaded as the project user, which has rights on that database only, not as root, into an engine that may already contain other databases.
+A name that already exists is always refused. System users and GRANTs from the dump are never executed.
 """
 
 import gzip
@@ -18,14 +18,14 @@ from labcli.setup import SetupError, reason, t
 MY_MARK = re.compile(rb"^-- Current Database: `((?:[^`]|``)+)`\s*$")
 PG_MARK = re.compile(rb'^\\connect (?:"([^"]+)"|([A-Za-z0-9_$.-]+))\s*$')
 PG_NEXT = re.compile(rb'^-- Database ".*" dump\s*$')
-DROP_MY = re.compile(rb"^(USE `|CREATE DATABASE |SET @@|/\*!\d+ SET GLOBAL )", re.I)  # SET @@/GLOBAL butuh hak root dan mengubah seluruh mesin
+DROP_MY = re.compile(rb"^(USE `|CREATE DATABASE |SET @@|/\*!\d+ SET GLOBAL )", re.I)  # SET @@/GLOBAL needs root rights and changes the whole engine
 TABLE = re.compile(rb"^CREATE (?:UNLOGGED )?TABLE ")
 PASS_OK = re.compile(r"^[A-Za-z0-9._+=:,@%^~!*#/-]{8,128}\Z")
 SYS_PG = {"postgres", "template0", "template1"}
 
 
 def split(path, eng):
-    """(database atau None, baris) untuk seluruh dump. Penanda hanya dibaca di awal pernyataan: isi tabel dan badan fungsi tidak pernah dianggap penanda."""
+    """(database or None, line) for the whole dump. Markers are only read at the start of a statement: table contents and function bodies never count."""
     cur, pg = None, db.PgReader()
     with gzip.open(path, "rb") as g:
         for no, raw in enumerate(db.chunks(g), 1):
@@ -44,7 +44,7 @@ def split(path, eng):
 
 
 def databases(path, eng):
-    """{nama: dict(size, tables)} database proyek di dalam dump."""
+    """{name: dict(size, tables)} of the project databases in the dump."""
     out, system = {}, SYS_MY if is_my(eng) else SYS_PG
     try:
         for name, raw in split(path, eng):
@@ -62,9 +62,9 @@ EVENT_ON = re.compile(rb"^(/\*!50106 CREATE\*/.*?EVENT .*? ON COMPLETION (?:NOT 
 
 
 def lines_of(path, eng, name):
-    """Baris yang dijalankan untuk satu database: pembuka dump MySQL (karakter set) dan blok database itu, sudah dibersihkan.
+    """The lines to run for one database: the opening of a MySQL dump (character set) and the block of that database, already cleaned.
 
-    Jadwal di dalam database (EVENT) dibuat dalam keadaan mati: MySQL menjalankannya seketika, sebelum sempat dimatikan sesudahnya.
+    Schedules inside the database (EVENT) are created disabled: MySQL would run them instantly, before they could be turned off afterwards.
     """
 
     def mine():
@@ -79,7 +79,7 @@ def lines_of(path, eng, name):
 
 
 def precheck(path, eng, name):
-    """Baca seluruh bagian database sekali SEBELUM menyentuh mesin; perintah klien (shell, berkas) menolak dump."""
+    """Read the whole database part once BEFORE touching the engine; a client command (shell, file) gets the dump refused."""
     try:
         return sum(bool(TABLE.match(raw)) for raw in lines_of(path, eng, name))
     except db.Reject as e:
@@ -87,7 +87,7 @@ def precheck(path, eng, name):
 
 
 def usable(cred):
-    """Kredensial tersimpan yang aman dipakai ulang; None berarti kata sandi baru dibuat."""
+    """Stored credentials that are safe to reuse; None means that a new password is made."""
     if not cred or not DBNAME_RE.match(cred.get("user") or "") or cred["user"] in RESERVED or not PASS_OK.match(cred.get("password") or ""):
         return None
     return cred
@@ -104,7 +104,7 @@ def user_exists(eng, u):
 
 
 def pick_user(eng, name, cred):
-    """(pengguna, kata sandi, berubah). Pengguna yang sudah ada di mesin ini milik proyek lain: tidak pernah dipakai atau diubah."""
+    """(user, password, changed). A user that already exists in this engine belongs to another project: it is never used or changed."""
     good = usable(cred)
     if good and not user_exists(eng, good["user"]):
         return good["user"], good["password"], False
@@ -123,7 +123,7 @@ def count_tables(eng, n):
 
 
 def disable_events(eng, n):
-    """Jadwal di dalam database (EVENT) mati, sama seperti worker dan cron: yang masih menyala dimatikan. Mengembalikan semua namanya."""
+    """The schedules inside the database (EVENT) are off, just like workers and cron: any that is still on is turned off. Returns all their names."""
     if not is_my(eng):
         return []
     rows = my_run(f"SELECT status, event_name FROM information_schema.events WHERE event_schema='{n}'", ["-N", "-B"], eng=eng).stdout.splitlines()
@@ -136,14 +136,14 @@ def disable_events(eng, n):
 
 
 def _mark(eng, name):
-    """Catatan "sedang dipulihkan" berisi nama pengguna yang dibuatkan (bukan kata sandinya). Ditulis sebelum database dibuat dan dihapus setelah selesai
-    atau dibersihkan. Yang tertinggal berarti prosesnya mati di tengah jalan, jadi database itu hanya separuh termuat."""
+    """The "being restored" note holds the name of the user made for it (not the password). Written before the database is created, deleted once it is finished
+    or cleaned up. A note left behind means the process died halfway, so that database is only half loaded."""
     return PROJ / f".{name}.{eng}.pulih"
 
 
 def unfinished(eng, name):
-    """Pengguna database dari pemulihan yang terputus; "" bila database itu bukan sisa kita. Ada kredensial resmi untuk database itu, atau penggunanya
-    sudah dipakai proyek lain: milik orang, tidak boleh disentuh."""
+    """The database user of an interrupted restore; "" when the database is not a leftover of one. If official credentials for the database exist, or its user
+    is already used by another project, it belongs to someone else and must not be touched."""
     try:
         user = _mark(eng, name).read_text().strip()
     except (OSError, ValueError):
@@ -155,7 +155,7 @@ def unfinished(eng, name):
 
 
 def restore_one(path, eng, name, cred):
-    """Buat database + penggunanya lalu muat isinya. Gagal = hanya yang dibuat di sini yang dihapus."""
+    """Create the database + its user, then load the contents. Failure = only what was created here is deleted."""
     label = dbver.label(eng)
     if not DBNAME_RE.match(name) or name in RESERVED:
         raise SetupError(t(f"nama database {name!r} tidak didukung untuk pemulihan otomatis", f"database name {name!r} is not supported for automatic restore"))
@@ -187,7 +187,7 @@ def restore_one(path, eng, name, cred):
         events = disable_events(eng, name)
         write_env_file(PROJ / f"{name}.{eng}.env", db.env_values(eng, name, user, pw))
     except BaseException:
-        if not db.cleanup(eng, name, user):  # servernya mati: catatannya tetap ada, supaya jalan berikutnya mengenali sisanya
+        if not db.cleanup(eng, name, user):  # the server is down: its note stays, so that the next run recognizes the leftovers
             _mark(eng, name).unlink(missing_ok=True)
         raise
     _mark(eng, name).unlink(missing_ok=True)

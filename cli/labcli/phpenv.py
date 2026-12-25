@@ -1,4 +1,4 @@
-"""Jalur dan operasi PHP bersama (home, socket, FPM, Composer)."""
+"""Shared PHP paths and operations (home, socket, FPM, Composer)."""
 
 import socket
 import time
@@ -18,8 +18,8 @@ def php_binary(v):
 
 
 def php_out(v, *args):
-    """Keluaran `php <args>` seri v. Ekstensi yang gagal dimuat membuat PHP mencetak peringatan startup ke STDOUT; di sini dialihkan ke stderr supaya
-    tidak tercampur dengan nilai yang dibaca."""
+    """Output of `php <args>` of series v. An extension that fails to load makes PHP print startup warnings to STDOUT; here they are redirected to stderr so
+    that they do not mix with the value being read."""
     return sh([php_binary(v), "-d", "display_errors=stderr", *args]).stdout.strip()
 
 
@@ -50,14 +50,14 @@ def sock_ok(v):
 
 
 def fpm_off(v):
-    """FPM versi ini di-Stop, bukan mati sendiri. Pengaturan, ekstensi, dan deploy tidak menyalakannya; hanya Mulai atau `lab php install`."""
+    """FPM of this version is off because of Stop; it did not die. Settings, extensions, and deploys do not start it; only Start or `lab php install` does."""
     from labcli import services
 
     return services.brew_status().get(formula(v)) == "none"
 
 
 def restart_fpm(v):
-    """Restart FPM dan tunggu socket benar-benar menjawab (bukan hanya `brew services` bilang started)."""
+    """Restart FPM and wait until the socket really answers (not just until `brew services` says started)."""
     sh([BREW, "services", "restart", formula(v)])
     for _ in range(20):
         time.sleep(0.5)

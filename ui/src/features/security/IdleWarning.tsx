@@ -5,14 +5,14 @@ import { useT } from "../../i18n";
 import { Modal } from "../../ui";
 import { idleSpan } from "./model";
 
-/** Jeda bertanya lagi bila server belum menjawab 401 pada waktunya (jamnya bisa berbeda sedetik, atau jaringan sedang putus). */
+/** Delay before asking again when the server has not answered 401 in time (its clock can differ by a second, or the network is down). */
 const ASK_MS = 5000;
 
-/** Satu menit sebelum sesi berakhir: beri tahu, dan tawarkan tetap masuk. Yang mengeluarkan tetap server, lewat 401. */
+/** One minute before the session ends: give notice, and offer to stay signed in. It is still the server that signs out, through a 401. */
 export default function IdleWarning({ onLogout }: { onLogout: () => void }) {
   const t = useT();
   const [left, setLeft] = useState<TimeLeft | null>(null);
-  const [later, setLater] = useState(false); // batas mutlak: sudah dibaca, dialognya tidak dibuka lagi
+  const [later, setLater] = useState(false); // absolute limit: already read, the dialog does not open again
   const asked = useRef(0);
   useEffect(() => {
     const tick = () => {
@@ -20,7 +20,7 @@ export default function IdleWarning({ onLogout }: { onLogout: () => void }) {
       const soon = l !== null && l.sec <= WARN_SEC && l.sec > 0;
       holdTouch(soon && l.why === "idle");
       setLeft(soon ? l : null);
-      // Tab yang tersembunyi tidak menyegarkan apa pun, jadi tidak akan tahu sesinya habis sebelum dibuka.
+      // A hidden tab refreshes nothing, so it would not know that the session ended until it is opened.
       if (l && l.sec <= 0 && Date.now() - asked.current >= ASK_MS) {
         asked.current = Date.now();
         void get("/api/me").catch(() => {});
@@ -38,7 +38,7 @@ export default function IdleWarning({ onLogout }: { onLogout: () => void }) {
   const keep = () => {
     stay();
     setLeft(null);
-    void get("/api/me").catch(() => {}); // seketika: penyegaran berikutnya bisa datang sesudah batasnya
+    void get("/api/me").catch(() => {}); // immediately: the next refresh could come after the limit
   };
   if (left.why === "max")
     return (

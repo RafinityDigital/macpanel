@@ -45,7 +45,7 @@ func ExtListHandler(a *core.App, w http.ResponseWriter, r *http.Request, _ *stor
 		return
 	}
 	for i := range l.Managed {
-		if !extNames[l.Managed[i].Name] { // hanya nama yang dikenal panel yang diteruskan
+		if !extNames[l.Managed[i].Name] { // only names the panel knows are passed on
 			l.Managed[i].Name = ""
 		}
 	}

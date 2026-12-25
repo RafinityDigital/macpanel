@@ -5,7 +5,7 @@ import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
 import { idleSpan } from "./model";
 
-/** Lama tanpa sentuhan sebelum panel keluar sendiri (admin). Pilihannya dari server; yang belum disimpan bertahan saat datanya disegarkan. */
+/** Idle time before the panel signs out by itself (admin). The choices come from the server; an unsaved one survives a refresh of the data. */
 export default function IdleSetting({ minutes, choices, onSaved }: { minutes: number; choices: number[]; onSaved: () => Promise<void> }) {
   const t = useT();
   const hint = useId();
@@ -25,7 +25,7 @@ export default function IdleSetting({ minutes, choices, onSaved }: { minutes: nu
       await onSaved();
       setDraft(null);
       setNote({ tone: "ok", text: t("sec.idle.saved", { span: idleSpan(value) }) });
-      select.current?.focus(); // tombolnya mati lagi begitu tersimpan
+      select.current?.focus(); // the button is disabled again as soon as it is saved
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     } finally {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-/** Sebab sebuah baris tidak bisa dibersihkan. Gemboknya menandai baris terkunci, teksnya menyebut kenapa. */
+/** Why a row cannot be cleaned. The padlock marks the row as locked, the text says why. */
 export function LockedWhy({ warn, children }: { warn?: boolean; children: ReactNode }) {
   return (
     <span className={`small block ${warn ? "warn-text" : "muted"}`}>

@@ -1,12 +1,12 @@
-"""lab backup catchup: jalankan SATU backup terjadwal yang terlewat karena Mac dimatikan.
+"""lab backup catchup: run ONE scheduled backup that was missed because the Mac was turned off.
 
-launchd mengejar StartCalendarInterval setelah tidur, tetapi tidak setelah Mac mati. LaunchAgent com.macminiops.backup-catchup dijalankan sekali
-tiap login: menunggu layanan siap, bertanya "adakah slot yang sudah lewat dan belum dikerjakan?", lalu menjalankan backup.sh lewat aturan
-jadwal yang sama (ENABLED, EVERY_DAYS). Hitungan slotnya sama dengan pembaruan otomatis (autosched): yang dibandingkan selalu slot TERBARU,
-jadi seminggu mati menghasilkan satu backup, bukan tujuh.
+launchd catches up on StartCalendarInterval after sleep, but not after the Mac was off. The LaunchAgent com.macminiops.backup-catchup runs once
+at every login: it waits until the services are ready, asks "is there a slot that has passed and was not done?", and then runs backup.sh under the
+same schedule rules (ENABLED, EVERY_DAYS). Slots are calculated as for automatic updates (autosched): the NEWEST slot is always the one compared,
+so a week of being off leads to one backup, not seven.
 
-Catatan (backup-catchup.json): `since` = kapan jadwal dinyalakan atau diubah; slot sebelum itu tidak dikejar. `done` = slot terakhir yang sudah
-ditangani di sini, ditulis SEBELUM bekerja supaya mati listrik di tengah jalan tidak mengulangnya."""
+The record (backup-catchup.json): `since` = when the schedule was turned on or changed; slots before that are not caught up. `done` = the last slot
+that was handled here, written BEFORE the work so that a power cut halfway does not repeat it."""
 
 import plistlib
 import time
@@ -18,7 +18,7 @@ from labcli.core import ENV, HOME, LABBIN, OPS, ROOT, UID, stream
 LABEL = "com.macminiops.backup-catchup"
 PLIST = HOME / "Library/LaunchAgents" / f"{LABEL}.plist"
 STATE = HOME / ".config/macminiops/backup-catchup.json"
-ATTEMPT = HOME / ".config/macminiops/backup-attempt"  # ditulis backup.sh begitu ia mulai bekerja
+ATTEMPT = HOME / ".config/macminiops/backup-attempt"  # written by backup.sh as soon as it starts working
 
 
 def agent_plist():
@@ -35,7 +35,7 @@ def agent_plist():
 
 
 def anchor(now=None):
-    """Jadwal baru dinyalakan atau diubah: slot yang sudah lewat dianggap selesai."""
+    """The schedule was just turned on or changed: slots that have passed count as done."""
     st = backupdest.read_json(STATE)
     st["since"] = int(now or time.time())
     autoupdate._write(STATE, st)
@@ -49,7 +49,7 @@ def _number(path):
 
 
 def _time():
-    """Jam jadwal "HH:MM" dari plist backup; "" bila tidak terpasang atau tidak terbaca."""
+    """The scheduled time "HH:MM" from the backup plist; "" when it is not installed or not readable."""
     try:
         c = plistlib.loads(backup.BK_PLIST.read_bytes())["StartCalendarInterval"]
         hhmm = f"{c['Hour']:02d}:{c['Minute']:02d}"
@@ -59,7 +59,7 @@ def _time():
 
 
 def missed(now):
-    """Detik unix slot yang terlewat dan harus dikejar, atau 0."""
+    """Unix seconds of the missed slot that must be caught up, or 0."""
     from labcli import setup
 
     enabled, every = backup.bk_read_sched()
@@ -68,7 +68,7 @@ def missed(now):
         return 0
     st = backupdest.read_json(STATE)
     since = st.get("since")
-    if type(since) is not int or since > now + 3600:  # belum pernah dicatat, atau catatan dari "masa depan"
+    if type(since) is not int or since > now + 3600:  # never recorded, or a record from the "future"
         anchor(now)
         return 0
     slot = sched.latest(dict(sched.DEFAULT, every="daily", time=hhmm), now)[1]
@@ -79,8 +79,8 @@ def missed(now):
 
 
 def databases_down():
-    """Mesin database yang seharusnya hidup tetapi belum menjawab (baru menyala). Yang di-Stop tidak ditunggu: ia tidak akan naik sendiri, dan backup.sh
-    melewatinya (backup sebagian)."""
+    """Database engines that should be running but do not answer yet (just started). One that was stopped with Stop is not waited for: it will not come up
+    by itself, and backup.sh skips it (partial backup)."""
     from labcli import dbver, services, setup
 
     keys = setup.root_keys()
@@ -89,7 +89,7 @@ def databases_down():
 
 
 def not_ready(last=False):
-    """Alasan menunggu, "" bila backup bisa dimulai sekarang. last = percobaan terakhir: database yang tetap mati tidak menahan situs dan database lain."""
+    """Reason to wait, "" when the backup can start now. last = last attempt: a database that stays off does not hold up the sites and other databases."""
     st = update.backup_state()
     if not st["ok"]:
         return f"disk {st['loc']} belum terpasang"
@@ -105,7 +105,7 @@ def _say(msg):
 
 
 def run(sleep=time.sleep, now=time.time):
-    """Satu kali per login. Diam bila tidak ada yang terlewat. Keadaan dibaca ulang tiap percobaan: jadwal bisa dimatikan atau backup dibuat selagi menunggu."""
+    """Once per login. Silent when nothing was missed. The state is reread on every attempt: the schedule can be turned off or a backup made while waiting."""
     if not missed(now()):
         return 0
     sleep(sched.SETTLE)
@@ -131,7 +131,7 @@ def run(sleep=time.sleep, now=time.time):
 
 
 def install(lc):
-    """Pasang ulang agen (dipanggil saat jadwal disimpan). Mengembalikan pesan galat, "" bila berhasil."""
+    """Reinstall the agent (called when the schedule is saved). Returns the error message, "" on success."""
     PLIST.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps(agent_plist()))
     r = launchd.reload_job(lc, f"gui/{UID}", LABEL, PLIST)

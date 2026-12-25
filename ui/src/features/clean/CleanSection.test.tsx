@@ -45,15 +45,15 @@ import Section from "./CleanSection";
 const an = { tick: 0, round: 0, busy: false, error: "", all: () => {}, caches: () => {} };
 const CleanSection = () => <Section an={an} />;
 
-// Urutan baris tetap (ukuran menurun): 0 = go-build (100 B), 1 = npm-cache (40 B). Label diterjemahkan, jadi tidak dipilih lewat nama.
+// The order of the rows is fixed (by size, descending): 0 = go-build (100 B), 1 = npm-cache (40 B). Labels are translated, so rows are not picked by name.
 const GO = 0;
 const NPM = 1;
 const box = (i: number) => screen.getAllByRole("checkbox")[i] as HTMLInputElement;
 const bar = (i: number) => document.querySelectorAll(".sticky-bar")[i]?.textContent ?? "";
-const review = (i: number) => screen.getAllByRole("button", { name: /Review|Tinjau/ })[i] as HTMLButtonElement; // 0 = kartu Aman, 1 = Terdeteksi
+const review = (i: number) => screen.getAllByRole("button", { name: /Review|Tinjau/ })[i] as HTMLButtonElement; // 0 = the Safe card, 1 = Detected
 const prots = () => screen.getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
 
-describe("CleanSection: daftar perlindungan", () => {
+describe("CleanSection: protection list", () => {
   beforeEach(() => {
     posts.length = 0;
     wl = { ids: [] };
@@ -61,7 +61,7 @@ describe("CleanSection: daftar perlindungan", () => {
   });
   afterEach(cleanup);
 
-  it("yang aplikasinya sedang berjalan tidak dijanjikan bisa dibersihkan sekarang", async () => {
+  it("entries whose app is running are not promised as cleanable now", async () => {
     setLang("id");
     scan = { ...(scan as object), rows: [row("go-build", "safe", 3e9, { busy: ["go"] }), row("npm-cache", "safe", 4e6)] };
     render(<CleanSection />);
@@ -69,7 +69,7 @@ describe("CleanSection: daftar perlindungan", () => {
     expect(screen.getByText(/^3 GB lagi menunggu aplikasinya ditutup/)).toBeTruthy();
   });
 
-  it("entri terlindungi: kotak dikunci, tidak ikut Pilih semua, total tidak memuatnya, status berupa teks", async () => {
+  it("a protected entry: its box is locked, Select all skips it, the total leaves it out, the status is text", async () => {
     wl = { ids: ["go-build"] };
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
@@ -82,12 +82,12 @@ describe("CleanSection: daftar perlindungan", () => {
     expect(box(GO).checked).toBe(false);
     const pressed = prots().filter((b) => b.getAttribute("aria-pressed") === "true");
     expect(pressed).toHaveLength(1);
-    expect(prots()[GO].textContent?.trim()).toMatch(/^(Dilindungi|Protected)$/); // status ditulis, bukan hanya warna
+    expect(prots()[GO].textContent?.trim()).toMatch(/^(Dilindungi|Protected)$/); // the status is written, not only a color
     expect(prots()[NPM].textContent?.trim()).toMatch(/^(Lindungi|Protect)$/);
     expect(prots()[NPM].getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("menekan Lindungi mengirim POST, mencabut pilihan, dan langsung menguncinya tanpa analisis ulang", async () => {
+  it("pressing Protect sends a POST, clears the selection, and locks the entry at once without a new analysis", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     fireEvent.click(box(GO));
@@ -101,19 +101,19 @@ describe("CleanSection: daftar perlindungan", () => {
     expect(posts).toContainEqual(["/api/clean/whitelist", { id: "go-build", protect: false }]);
   });
 
-  it("Tinjau tidak dimatikan saat memuat, klik kedua diabaikan, dan Esc mengembalikan fokus ke tombolnya", async () => {
+  it("Review is not disabled while loading, a second click is ignored, and Esc returns the focus to its button", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(box(GO).disabled).toBe(false));
     fireEvent.click(box(GO));
     const b = review(0);
     b.focus();
     fireEvent.click(b);
-    // Tombol mati tidak bisa memegang fokus: dialognya mencatat <body> sebagai pemicu.
+    // A disabled button cannot hold the focus: the dialog would record <body> as its trigger.
     expect(b.disabled).toBe(false);
     expect(b.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(b);
     const dlg = await screen.findByRole("dialog");
-    await waitFor(() => expect(dlg.contains(document.activeElement)).toBe(true)); // efeknya sudah berjalan: pendengar Esc terpasang
+    await waitFor(() => expect(dlg.contains(document.activeElement)).toBe(true)); // the effect has run: the Esc listener is attached
     expect(posts.filter(([u]) => u === "/api/clean/preview")).toHaveLength(1);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -121,23 +121,23 @@ describe("CleanSection: daftar perlindungan", () => {
     expect(b.getAttribute("aria-disabled")).toBe("false");
   });
 
-  it("daftar rusak (server menolak): peringatan jelas dan tombol tinjau dikunci", async () => {
+  it("a broken list (the server refuses): a clear warning and the review button is locked", async () => {
     wl = new Error("502");
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/protection list cannot be read|Daftar perlindungan tidak terbaca/)).toBeTruthy());
     fireEvent.click(box(GO));
     expect(box(GO).checked).toBe(true);
-    const review = screen.getAllByRole("button", { name: /Review|Tinjau/ })[0] as HTMLButtonElement; // kartu Aman selalu pertama
+    const review = screen.getAllByRole("button", { name: /Review|Tinjau/ })[0] as HTMLButtonElement; // the Safe card always comes first
     expect(review.disabled).toBe(true);
   });
 
-  it("whitelist_error dari analisis juga memunculkan peringatan", async () => {
+  it("whitelist_error from the analysis also brings up the warning", async () => {
     (scan as { whitelist_error: string }).whitelist_error = "rusak";
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/protection list cannot be read|Daftar perlindungan tidak terbaca/)).toBeTruthy());
   });
 
-  it("baris Hati-hati terlindungi: tombol hapus dikunci; setelah dicabut aktif lagi", async () => {
+  it("a protected Careful row: the delete button is locked; enabled again once the protection is removed", async () => {
     scan = { at: Math.floor(Date.now() / 1000), disk_free: 1e9, safe_bytes: 0, careful_bytes: 5, rows: [row("bk:migrasi-x", "careful", 5, { items: [], age_days: 30 })] };
     wl = { ids: ["bk:migrasi-x"] };
     render(<CleanSection />);
@@ -148,7 +148,7 @@ describe("CleanSection: daftar perlindungan", () => {
     await waitFor(() => expect(del().disabled).toBe(false));
   });
 
-  it("cache terdeteksi terlindungi: tidak bisa dipilih dan tidak ikut 'pilih hasil'", async () => {
+  it("a protected detected cache: cannot be selected and is not part of 'Select all results'", async () => {
     scan = { at: Math.floor(Date.now() / 1000), disk_free: 1e9, safe_bytes: 0, careful_bytes: 0, rows: [row("lc:com.acme", "detected", 50e6, { cls: "aman", src: "app", loc: "~/Library/Caches/com.acme", label: "com.acme", orphan: false })] };
     wl = { ids: ["lc:com.acme"] };
     render(<CleanSection />);
@@ -161,7 +161,7 @@ describe("CleanSection: daftar perlindungan", () => {
     expect((screen.getByRole("button", { name: /\(1\)/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("Pilih semua dengan satu terlindungi: hitungan terpilih hanya yang tidak terlindungi", async () => {
+  it("Select all with one protected: the selected count covers only the unprotected ones", async () => {
     wl = { ids: ["go-build"] };
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
@@ -171,7 +171,7 @@ describe("CleanSection: daftar perlindungan", () => {
     await waitFor(() => expect(review(0).disabled).toBe(false));
   });
 
-  it("memilih lalu melindungi satu-satunya pilihan: tidak ada yang tersisa untuk dibersihkan", async () => {
+  it("selecting and then protecting the only selection: nothing is left to clean", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     fireEvent.click(box(GO));
@@ -182,7 +182,7 @@ describe("CleanSection: daftar perlindungan", () => {
     expect(bar(0)).not.toMatch(/\b1\b/);
   });
 
-  it("total Aman tidak memuat entri terlindungi", async () => {
+  it("the Safe total leaves out protected entries", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     const total = () => document.querySelector(".px-line")?.textContent ?? "";
@@ -193,41 +193,41 @@ describe("CleanSection: daftar perlindungan", () => {
     expect(total()).toMatch(/\b40\b/);
   });
 
-  it("kartu installer lama tampil di halaman", async () => {
+  it("the old installers card is on the page", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/Installer lama|Old installers/)).toBeTruthy());
     await waitFor(() => expect(screen.getByText(/Tidak ada installer|No installers found/)).toBeTruthy());
   });
 
-  it("kartu aplikasi tampil di halaman", async () => {
+  it("the applications card is on the page", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/^Aplikasi$|^Applications$/)).toBeTruthy());
   });
 
-  it("kartu pemeliharaan dan jadwal otomatis tampil di halaman", async () => {
+  it("the maintenance and scheduled jobs cards are on the page", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/Pemeliharaan|Maintenance/)).toBeTruthy());
     await waitFor(() => expect(screen.getByText(/Jadwal otomatis|Scheduled jobs/)).toBeTruthy());
   });
 
-  it("kartu dependensi proyek tampil di halaman", async () => {
+  it("the project dependencies card is on the page", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/Dependensi proyek|Project dependencies/)).toBeTruthy());
   });
 
-  it("kartu file besar tampil di halaman", async () => {
+  it("the large files card is on the page", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/File besar|Large files/)).toBeTruthy());
-    await waitFor(() => expect(screen.getAllByText(/belum pernah dijalankan|has been run yet/).length).toBeGreaterThanOrEqual(2)); // kartu pencarian: File besar, Dependensi, Aplikasi
+    await waitFor(() => expect(screen.getAllByText(/belum pernah dijalankan|has been run yet/).length).toBeGreaterThanOrEqual(2)); // search cards: Large files, Dependencies, Apps
   });
 
-  it("kartu riwayat pembersihan tampil di halaman", async () => {
+  it("the cleanup history card is on the page", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByText(/Riwayat pembersihan|Cleanup history/)).toBeTruthy());
     await waitFor(() => expect(screen.getByText(/Belum ada pembersihan|No cleanup has been run/)).toBeTruthy());
   });
 
-  it("daftar rusak: hapus Hati-hati juga dikunci", async () => {
+  it("a broken list: deleting Careful entries is locked too", async () => {
     scan = { at: Math.floor(Date.now() / 1000), disk_free: 1e9, safe_bytes: 0, careful_bytes: 5, rows: [row("bk:migrasi-x", "careful", 5, { items: [], age_days: 30 })] };
     wl = new Error("502");
     render(<CleanSection />);
@@ -236,7 +236,7 @@ describe("CleanSection: daftar perlindungan", () => {
   });
 });
 
-describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
+describe("CleanSection: unreadable entries and cleanup results", () => {
   beforeEach(() => {
     setLang("id");
     posts.length = 0;
@@ -256,7 +256,7 @@ describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
   });
   const rowOf = (name: string) => screen.getByText(name, { selector: ".clean-name" }).closest<HTMLElement>(".crow")!;
 
-  it("Docker mati atau Tempat Sampah tanpa izin: Tidak terbaca dengan sebabnya, bukan 'sudah kosong'", async () => {
+  it("Docker off or Trash without permission: shown as unreadable (`Tidak terbaca`) with the reason, not as already empty (`sudah kosong`)", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(3));
     expect(screen.getByText("1 lokasi sudah kosong")).toBeTruthy();
@@ -283,18 +283,18 @@ describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
     await waitFor(() => expect(jobCb).toBeTruthy());
   };
 
-  it("Mac tanpa Docker: tidak disuruh menyalakan Docker, dan tidak ada tombol Hapus untuk cache 0 B", async () => {
+  it("a Mac without Docker: no advice to start Docker, and no Delete button for a cache of 0 B", async () => {
     const s = scan as { rows: object[] };
     s.rows.push(row("colima-cache", "careful", 0), row("colima-data", "show", 0), row("bk:kosong", "careful", 0, { items: [], age_days: 3 }));
     render(<CleanSection />);
-    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2)); // Cache build Go dan Tempat Sampah
+    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2)); // the Go build cache and the Trash
     const names = [...document.querySelectorAll(".clean-name")].map((e) => e.textContent).join("|");
     expect(names).not.toMatch(/Docker|Colima/);
     expect(document.body.textContent).not.toContain("Docker tidak menjawab");
-    expect(rowOf("kosong").querySelector<HTMLButtonElement>(".btn-danger")!.disabled).toBe(false); // folder backup kosong tetap bisa dihapus
+    expect(rowOf("kosong").querySelector<HTMLButtonElement>(".btn-danger")!.disabled).toBe(false); // an empty backup folder can still be deleted
   });
 
-  it("Hanya ditampilkan: yang tidak ada di Mac ini tidak ditulis 0 B, yang tidak terbaca tetap disebut", async () => {
+  it("Shown only: what does not exist on this Mac is not written as 0 B, what is unreadable is still listed", async () => {
     scan = { at: Math.floor(Date.now() / 1000), disk_free: 1e9, safe_bytes: 0, careful_bytes: 0, rows: [row("zz-ada", "show", 5000), row("zz-tidak-ada", "show", 0), row("zz-gelap", "show", 0, { complete: false })] };
     const { container } = render(<CleanSection />);
     await waitFor(() => expect(container.querySelectorAll(".urow").length).toBe(2));
@@ -303,7 +303,7 @@ describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
     expect(rows[1]).toMatch(/zz-gelap.*(Tidak terbaca|Unreadable)/);
   });
 
-  it("pekerjaan yang gagal tidak ditulis 'Selesai'", async () => {
+  it("a failed job is not reported as done (`Selesai`)", async () => {
     render(<CleanSection />);
     await cleanGo();
     act(() => jobCb!({ output: "lab: disk tidak bisa ditulisi", status: "gagal" }));
@@ -311,7 +311,7 @@ describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
     expect(document.body.textContent).not.toMatch(/Selesai, tetapi/);
   });
 
-  it("pesan hasil hilang sendiri", async () => {
+  it("the result message disappears by itself", async () => {
     render(<CleanSection />);
     await cleanGo();
     vi.useFakeTimers();
@@ -321,7 +321,7 @@ describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
     expect(screen.queryByText(/^100 B dibebaskan/)).toBeNull();
   });
 
-  it("hasilnya ditulis di kartu tempat tombolnya ditekan", async () => {
+  it("the result is written in the card where the button was pressed", async () => {
     scan = { ...(scan as object), rows: [row("go-build", "safe", 100), row("bk:migrasi-x", "careful", 5, { items: ["a"], age_days: 30 })] };
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByRole("button", { name: /^Hapus…/ })).toBeTruthy());
@@ -337,7 +337,7 @@ describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
   });
 });
 
-describe("DetectedSection: perlindungan", () => {
+describe("DetectedSection: protection", () => {
   const det = (id: string) => row(`lc:${id}`, "detected", 50e6, { cls: "aman", src: "app", loc: `~/Library/Caches/${id}`, label: id, orphan: false });
   const dbox = (n: string) => screen.getByRole("checkbox", { name: new RegExp(n.replace(/\./g, "\\.")) }) as HTMLInputElement;
   beforeEach(() => {
@@ -347,7 +347,7 @@ describe("DetectedSection: perlindungan", () => {
   });
   afterEach(cleanup);
 
-  it("'pilih hasil' hanya memilih yang tidak terlindungi", async () => {
+  it("'Select all results' only selects the unprotected ones", async () => {
     wl = { ids: ["lc:com.a"] };
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
@@ -358,18 +358,18 @@ describe("DetectedSection: perlindungan", () => {
     expect(bar(0)).not.toMatch(/\b2\b/);
   });
 
-  it("dipilih lalu dilindungi: tidak ikut ditinjau", async () => {
+  it("selected, then protected: not part of the review", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     fireEvent.click(dbox("com.b"));
-    // Tombol terkunci sampai daftar perlindungan selesai dimuat, dan itu bisa sesudah barisnya tampil.
+    // The button is locked until the protection list has loaded, and that can be after the rows appear.
     await waitFor(() => expect(review(0).disabled).toBe(false));
     fireEvent.click(prots()[1]);
     await waitFor(() => expect(dbox("com.b").disabled).toBe(true));
     expect(review(0).disabled).toBe(true);
   });
 
-  it("daftar perlindungan belum selesai dimuat: tinjau tetap dikunci", async () => {
+  it("the protection list has not loaded yet: review stays locked", async () => {
     wl = new Promise(() => {});
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
@@ -377,7 +377,7 @@ describe("DetectedSection: perlindungan", () => {
     expect(review(0).disabled).toBe(true);
   });
 
-  it("daftar rusak: tinjau terdeteksi dikunci walau ada yang dipilih", async () => {
+  it("a broken list: reviewing detected caches is locked even with something selected", async () => {
     wl = new Error("502");
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
@@ -386,7 +386,7 @@ describe("DetectedSection: perlindungan", () => {
     expect(review(0).disabled).toBe(true);
   });
 
-  it("satu tombol tinjau untuk cache alat dan cache aplikasi lain; yang berstatus Tinjau menuntut persetujuan", async () => {
+  it("one review button for tool caches and the caches of other apps; those with the status Review require approval", async () => {
     (scan as { rows: unknown[] }).rows = [row("go-build", "safe", 100), { ...det("com.a"), cls: "tinjau" }];
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));

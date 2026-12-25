@@ -14,7 +14,7 @@ export interface MemDetail {
 
 export type MemPart = { key: "app" | "wired" | "compressed" | "cached"; bytes: number; pct: number };
 
-/** Bagian yang terbaca saja, berurutan seperti Activity Monitor. Persen dari total RAM, dibatasi supaya bilah tidak melebihi 100%. */
+/** Only the parts that could be read, in the order of Activity Monitor. Percentages of the total RAM, capped so that the bar does not exceed 100%. */
 export function memParts(d: MemDetail | null | undefined, total: number): MemPart[] {
   if (!d || !(total > 0)) return [];
   const out: MemPart[] = [];

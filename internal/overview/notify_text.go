@@ -8,15 +8,15 @@ import (
 	"sync"
 )
 
-// Kalimat pesan ke ponsel. Tabelnya (notify_text_gen.go) dibuat `make gen-api` dari kamus UI, jadi pesan di ponsel sama dengan yang tampil di
-// panel dan tidak ada kalimat yang ditulis dua kali.
+// The sentences of the phone messages. Their table (notify_text_gen.go) is made by `make gen-api` from the UI dictionary, so a message on the phone is the same
+// as in the panel and no sentence is written twice.
 
-// defaultLang: bahasa pesan pemasangan yang belum memilih; sama dengan sebelum pilihannya ada.
+// defaultLang: the message language of an installation that has not chosen one; the same as before the choice existed.
 const defaultLang = "id"
 
 var phRE = regexp.MustCompile(`\{(\w+)\}`)
 
-// pushText: kalimat sebuah kunci dengan {bagian}-nya terisi. False bila kuncinya tidak ada atau ada bagian yang tidak punya isi.
+// pushText: the sentence for a key with its {parts} filled in. False when the key does not exist or a part has no value.
 func pushText(lang, key string, args map[string]any) (string, bool) {
 	words := pushTexts[lang]
 	msg, ok := words[key]
@@ -38,13 +38,13 @@ func pushText(lang, key string, args map[string]any) (string, bool) {
 	return out, ok
 }
 
-// mustText: kalimat kunci push.* yang argumennya selalu lengkap.
+// mustText: the sentence of a push.* key whose arguments are always complete.
 func mustText(lang, key string, args map[string]any) string {
 	s, _ := pushText(lang, key, args)
 	return s
 }
 
-// argText: angka dari keadaan yang tersimpan (JSON) datang sebagai float64.
+// argText: a number from the stored state (JSON) arrives as float64.
 func argText(v any) string {
 	if f, ok := v.(float64); ok {
 		return strconv.FormatFloat(f, 'f', -1, 64)
@@ -52,7 +52,7 @@ func argText(v any) string {
 	return fmt.Sprint(v)
 }
 
-// alertText: judul dan isi peringatan dalam bahasa pesan. Yang belum ada di kamus memakai teks server.
+// alertText: the title and body of an alert in the message language. What is not in the dictionary yet uses the text of the server.
 func alertText(lang, code string, args map[string]any, title, detail string) (string, string) {
 	t, ok1 := pushText(lang, "alert."+code+".t", args)
 	d, ok2 := pushText(lang, "alert."+code+".d", args)
@@ -68,7 +68,7 @@ type reason struct {
 	names []string
 }
 
-// reasons: alasan yang datang sebagai teks (backup.sh, lab), dikenali lewat kalimat bahasa dasarnya.
+// reasons: the reasons that arrive as text (backup.sh, lab), recognized by their sentence in the base language.
 var reasons = sync.OnceValue(func() []reason {
 	out := []reason{}
 	for k, msg := range pushTexts[defaultLang] {
@@ -88,7 +88,7 @@ var reasons = sync.OnceValue(func() []reason {
 	return out
 })
 
-// reasonText menerjemahkan alasan yang dikenal; keluaran alat lain tetap apa adanya.
+// reasonText translates a reason it knows; the output of other tools stays as it is.
 func reasonText(lang, raw string) string {
 	for _, r := range reasons() {
 		m := r.re.FindStringSubmatch(raw)

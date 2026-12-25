@@ -1,6 +1,6 @@
-"""Daftar dan batas yang ditulis dua kali, di panel (Go, UI) dan di lab (Python, bash), harus sama. Panel menolak lebih dulu dan lab menolak lagi,
-jadi beda satu nama atau satu angka berarti aksi yang tampak diterima lalu gagal, atau yang lolos di satu pintu saja.
-Sejarahnya: nama situs 31-40 huruf diterima panel tetapi ditolak `lab deploy` dan `lab public`.
+"""Lists and limits that are written twice, in the panel (Go, UI) and in lab (Python, bash), must be the same. The panel refuses first and lab refuses again,
+so a difference of one name or one number means an action that looks accepted and then fails, or one that only one of the two doors lets through.
+History: site names of 31-40 characters were accepted by the panel but refused by `lab deploy` and `lab public`.
 """
 
 import re
@@ -107,7 +107,7 @@ NEW = r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?"
     ],
 )
 def test_site_name_rules(path, pattern, want):
-    assert source(path, pattern).replace(r"\\-", "-") == want  # atribut `pattern` di browser meminta tanda hubung di-escape
+    assert source(path, pattern).replace(r"\\-", "-") == want  # the `pattern` attribute in browsers wants the hyphen escaped
 
 
 def test_site_name_rules_in_lab():

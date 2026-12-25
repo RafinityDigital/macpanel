@@ -31,21 +31,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("tanpa sensor: semua grafik mengatakan sebabnya, tidak menjanjikan grafik yang tidak akan muncul", async () => {
+it("without a sensor: every chart states the reason and does not promise a chart that will never appear", async () => {
   gets["/api/hw"] = hw("none");
   render(<HardwareSection range="1h" />);
-  await waitFor(() => expect(screen.getAllByText(t("system.hw.idle"))).toHaveLength(6)); // suhu, beban, disk, daya, kipas, tekanan memori
+  await waitFor(() => expect(screen.getAllByText(t("system.hw.idle"))).toHaveLength(6)); // temperature, load, disk, power, fan, memory pressure
   expect(document.body.textContent).not.toContain("titik terkumpul");
 });
 
-it("sensor ada tetapi riwayat masih kosong: jumlah titik dan jaraknya disebut; swap memakai satuan panel", async () => {
+it("a sensor but no history yet: the number of points and their interval are stated; swap uses the panel's units", async () => {
   gets["/api/hw"] = hw("macmon");
   render(<HardwareSection range="1h" />);
   await waitFor(() => expect(screen.getAllByText(t("system.chart.notEnoughBody", { n: 0, sec: 30 }))).toHaveLength(6));
   expect(document.body.textContent).toContain("1,5 GB");
 });
 
-it("latensi internet: jarak antar titik diambil dari server (60 detik), bukan 30 detik tertulis tetap", async () => {
+it("internet latency: the interval between points comes from the server (60 seconds), not from a hardcoded 30 seconds", async () => {
   gets["/api/netmon"] = { now: { at: now, tailscale: null, internet: { ok: false, ms: null }, dns_local: null, dns_public: null, errors: [] }, stale: false, range: "1h", bucket: 60, interval: 60, series: {}, samples: 0, ts_down: 0, inet_down: 0, dns_local_down: 0, dns_local_n: 0, inet_max_ms: 0, thresholds: { slow_ms: 300 } };
   render(<NetSection range="1h" />);
   expect(await screen.findByText(/tiap 60 detik/)).toBeTruthy();

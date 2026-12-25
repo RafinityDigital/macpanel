@@ -5,17 +5,17 @@ import (
 	"os"
 )
 
-// HistoryStat: jumlah baris dan waktu tertua satu tabel riwayat.
+// HistoryStat: row count and oldest time of one history table.
 type HistoryStat struct {
 	Table  string `json:"id"`
 	Rows   int64  `json:"rows"`
 	Oldest int64  `json:"oldest"`
 }
 
-// histTables: tabel riwayat dan nama kolom waktunya. Nama tetap di kode (bukan masukan), jadi aman dirangkai ke SQL.
+// histTables: the history tables and the name of their time column. The names are fixed in the code (not input), so it is safe to put them into SQL.
 var histTables = []struct{ Table, Col string }{{"audit", "at"}, {"jobs", "at"}, {"metrics", "t"}, {"netm", "t"}, {"netq", "t"}, {"hw", "t"}}
 
-// HistoryStats: hanya membaca. Tabel kosong memberi Oldest 0.
+// HistoryStats: only reads. An empty table gives Oldest 0.
 func (s *Store) HistoryStats() []HistoryStat {
 	out := make([]HistoryStat, 0, len(histTables))
 	for _, t := range histTables {
@@ -26,7 +26,7 @@ func (s *Store) HistoryStats() []HistoryStat {
 	return out
 }
 
-// DiskBytes: ukuran berkas database dan WAL. 0 bila tidak terbaca (jangan menebak).
+// DiskBytes: size of the database file and of the WAL. 0 when it cannot be read (do not guess).
 func (s *Store) DiskBytes() (db, wal int64) {
 	var file string
 	rows, err := s.DB.Query("PRAGMA database_list")

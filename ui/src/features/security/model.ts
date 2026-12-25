@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import type { Tone } from "../../ui";
 
-// Logika murni halaman Keamanan (tanpa React) supaya bisa diuji langsung.
+// Pure logic of the Security page (without React) so that it can be tested directly.
 
 export interface SessionRow {
   id: number;
@@ -65,23 +65,23 @@ export interface PanelAccess {
   backups: number;
 }
 
-/** Lama tanpa sentuhan sebagai kata: 15 menit, 1 jam. */
+/** Idle time in words: 15 minutes, 1 hour. */
 export const idleSpan = (minutes: number): string => (minutes % 60 === 0 ? t("idle.hours", { n: minutes / 60 }) : t("idle.minutes", { n: Math.round(minutes) }));
 
-/** "Chrome di macOS"; bagian yang tidak dikenali tidak ditebak. Keduanya kosong: "-". */
+/** "Chrome on macOS"; parts that are not recognized are not guessed. Both empty: "-". */
 export function uaText(browser: string, os: string): string {
   if (browser && os) return t("sec.ua.both", { browser, os });
   return browser || os || "-";
 }
 
-/** Label perangkat tepercaya dibuat server dalam bahasa Indonesia ("Chrome di macOS", internal/auth/devices.go DeviceLabel). */
+/** The server makes the trusted device label in Indonesian ("Chrome di macOS", internal/auth/devices.go DeviceLabel). */
 export function deviceLabel(raw: string): string {
   const m = /^(.+) di (.+)$/.exec(raw);
   if (!m) return raw;
   return uaText(m[1], m[2] === "perangkat tidak dikenal" ? t("sec.ua.unknown") : m[2]);
 }
 
-/** Filter riwayat login (id dikirim ke server sebagai ?result=). */
+/** Filters of the sign-in history (the id is sent to the server as ?result=). */
 export const LOGIN_FILTERS = ["all", "ok", "fail", "locked", "logout"] as const;
 export type LoginFilter = (typeof LOGIN_FILTERS)[number];
 
@@ -112,7 +112,7 @@ export function resultTone(r: LoginRow["result"]): Tone {
   return "mute";
 }
 
-/** Alamat yang dikirim saat menyimpan daftar: semua IP perangkat yang dicentang (bukan Mac mini ini; itu selalu diizinkan server) + alamat lain yang dipertahankan. */
+/** Addresses sent when saving the list: all IPs of the checked devices (not this Mac mini; the server always allows it) + other addresses that are kept. */
 export function selectedIPs(devices: readonly TailDevice[], picked: ReadonlySet<string>, keepOthers: readonly string[]): string[] {
   const out: string[] = [];
   for (const d of devices) if (!d.self && picked.has(d.name)) out.push(...d.ips);
@@ -120,12 +120,12 @@ export function selectedIPs(devices: readonly TailDevice[], picked: ReadonlySet<
   return out;
 }
 
-/** Pilihan awal: perangkat yang seluruh IP-nya sudah diizinkan. */
+/** Initial selection: devices whose IPs are all allowed already. */
 export function initialPick(devices: readonly TailDevice[]): Set<string> {
   return new Set(devices.filter((d) => !d.self && d.allowed).map((d) => d.name));
 }
 
-/** Alasan tombol Simpan dinonaktifkan; "" bila boleh disimpan. Server memeriksa ulang hal yang sama. */
+/** Why the Save button is disabled; "" when saving is allowed. The server checks the same things again. */
 export function applyBlock(pa: PanelAccess, picked: ReadonlySet<string>, keepOthers: readonly string[]): string {
   const ips = selectedIPs(pa.devices, picked, keepOthers);
   if (ips.length === 0) return t("sec.pa.needOne");
@@ -137,7 +137,7 @@ export function applyBlock(pa: PanelAccess, picked: ReadonlySet<string>, keepOth
   return "";
 }
 
-/** Apakah pilihan berbeda dari keadaan tersimpan (tombol Simpan hanya aktif bila ada perubahan, kecuali saat mengaktifkan). */
+/** Whether the selection differs from the saved state (the Save button is only active when there is a change, except when enabling). */
 export function changed(pa: PanelAccess, picked: ReadonlySet<string>, keepOthers: readonly string[]): boolean {
   const before = initialPick(pa.devices);
   if (before.size !== picked.size || [...picked].some((n) => !before.has(n))) return true;

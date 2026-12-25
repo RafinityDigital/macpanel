@@ -76,7 +76,7 @@ func TestNetmonFailedMeasurementIsNotRecordedAsOutage(t *testing.T) {
 	var r netResp
 	_ = json.Unmarshal(o.Do("GET", "/api/netmon", "", o.Cookie, "", nil).Body.Bytes(), &r)
 	if r.Samples != 0 || r.InetDown != 0 || r.Now != nil {
-		t.Fatalf("tidak mampu mengukur tidak boleh tercatat sebagai internet mati: %+v", r)
+		t.Fatalf("being unable to measure must not be recorded as internet down: %+v", r)
 	}
 }
 
@@ -88,14 +88,14 @@ func TestNetmonValidationAuthAndStale(t *testing.T) {
 		}
 	}
 	if w := o.Do("GET", "/api/netmon", "", "", "", nil); w.Code != 401 {
-		t.Fatalf("tanpa login: %d", w.Code)
+		t.Fatalf("without login: %d", w.Code)
 	}
 	netmon.SetFetch(o.App, func() (netmon.Snapshot, error) { return netSnap(true, 5, "Running"), nil })
 	netmon.Sample(o.App, o.App.Now().Add(-20*time.Minute))
 	var r netResp
 	_ = json.Unmarshal(o.Do("GET", "/api/netmon", "", o.Cookie, "", nil).Body.Bytes(), &r)
 	if !r.Stale {
-		t.Fatal("sampel 20 menit lalu harus basi")
+		t.Fatal("a sample from 20 minutes ago should be stale")
 	}
 }
 
@@ -117,11 +117,11 @@ func TestNetmonTailscaleDownRaisesAlertOnlyAfterTwoSamples(t *testing.T) {
 	}
 	netmon.Sample(o.App, base.Add(-time.Minute))
 	if _, has := alerts()["net-tailscale"]; has {
-		t.Fatal("satu sampel tidak boleh memicu alert")
+		t.Fatal("one sample must not trigger an alert")
 	}
 	netmon.Sample(o.App, base)
-	o.Advance(31 * time.Second) // lewati cache alert 30 detik
+	o.Advance(31 * time.Second) // get past the 30 second alert cache
 	if got := alerts()["net-tailscale"]; got != "bad" {
-		t.Fatalf("dua sampel Tailscale mati berturut-turut harus memicu alert 'bad', dapat %q", got)
+		t.Fatalf("two samples in a row with Tailscale down should trigger a 'bad' alert, got %q", got)
 	}
 }

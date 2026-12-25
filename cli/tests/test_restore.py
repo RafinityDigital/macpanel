@@ -1,4 +1,4 @@
-"""lab restore: manifest, rencana, paket, dan memuat dump. Backup tiruan di folder sementara; tidak ada paket yang dipasang."""
+"""lab restore: manifest, plan, packages, and loading dumps. Fake backup in a temporary folder; no package is installed."""
 
 import gzip
 import hashlib
@@ -61,7 +61,7 @@ def make(root, name="20260101-023000", manifest=M, **files):
 
 @pytest.fixture
 def empty(monkeypatch, tmp_path):
-    """Mac baru: hanya jq terpasang."""
+    """New Mac: only jq is installed."""
     monkeypatch.setattr(R, "brew_state", lambda: {"formulae": [{"name": "jq"}], "casks": []})
     monkeypatch.setattr(R, "php_state", lambda: [])
     monkeypatch.setattr(R, "mise_state", lambda: [])
@@ -79,7 +79,7 @@ def test_packages_come_from_the_manifest_but_only_with_safe_names(tmp_path, empt
         ["runtime", "use", "node", "lts"],
         ["runtime", "install", "node", "22.1.0"],
         ["install", "--cask", "iterm2"],
-    ], "nama aneh, tap pihak ketiga, alat mise di luar daftar, dan database tidak boleh terpasang otomatis"
+    ], "odd names, third-party taps, mise tools outside the list, and databases must not be installed automatically"
 
 
 def test_a_php_series_newer_than_the_built_in_list_is_installed_through_the_php_formula(tmp_path, empty, monkeypatch):
@@ -103,7 +103,7 @@ def test_plan_names_what_is_automatic_and_what_is_not(tmp_path, empty, capsys):
     before = sorted(p.name for p in d.iterdir())
     R.print_plan(R.plan(d))
     out = capsys.readouterr().out
-    assert "TIDAK ADA di backup ini" in out, "tanpa arsip age, rahasia hilang: harus disebut"
+    assert "TIDAK ADA di backup ini" in out, "without the age archive the secrets are missing: this must be said"
     assert "orang/tap/alat" in out and "lab setup db mysql" in out and "lab restore db mysql" in out
     assert "toko" in out and "../x" not in out and "Folder rumah berbeda" in out
     assert "redis.conf" in out and "Docker mati saat backup" in out and "com.lab.worker.toko" in out
@@ -151,7 +151,7 @@ def db_args(d, yes=True, eng="mysql"):
 def test_dump_is_refused_when_the_engine_already_has_databases(tmp_path, monkeypatch):
     d = make(tmp_path, mysql__all_gz=gzip.compress(b"SELECT 1;"))
     monkeypatch.setattr(sw, "user_dbs", lambda i: ["toko"])
-    monkeypatch.setattr(R, "load_dump", lambda *a: pytest.fail("tidak boleh memuat"))
+    monkeypatch.setattr(R, "load_dump", lambda *a: pytest.fail("must not load"))
     with pytest.raises(SetupError, match="sudah berisi toko"):
         R.restore_db(db_args(d), inst="x")
 
@@ -168,10 +168,10 @@ def test_dump_needs_yes_and_a_matching_checksum(tmp_path, monkeypatch):
     assert len(loaded) == 1
 
 
-@pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="biner database asli; set MACPANEL_DB_INTEGRATION=1")
+@pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="real database binaries; set MACPANEL_DB_INTEGRATION=1")
 @pytest.mark.parametrize("eng", list(dbver.DEFAULTS))
 def test_real_dump_round_trip_keeps_the_new_root_password(tmp_path, eng):
-    """Biner asli, instance sementara: dump persis seperti backup.sh, muat ke mesin kosong dengan kata sandi root BERBEDA."""
+    """Real binaries, temporary instances: a dump exactly like backup.sh makes, loaded into an empty engine with a DIFFERENT root password."""
     ver = dbver.active(eng)
     a, b = sw.new_temp(eng, ver), sw.new_temp(eng, ver)
     try:
@@ -190,7 +190,7 @@ def test_real_dump_round_trip_keeps_the_new_root_password(tmp_path, eng):
             dump = sw.sh([a.bin + exe, "-h127.0.0.1", f"-P{a.port}", "-uroot", "--all-databases", "--single-transaction", "--routines", "--events", *extra], sw.my_env(a)).stdout
         d = make(tmp_path, **{R.DUMPS[eng].replace(".sql.gz", "_gz").replace("-", "__"): gzip.compress(dump.encode())})
         assert R.restore_db(db_args(d, eng=eng), inst=b) == 0
-        assert sw.user_dbs(b) == ["toko"] and sw.table_rows(b, "toko") in ({"t": 2}, {"public.t": 2}), "sandi root mesin baru harus tetap berlaku"
+        assert sw.user_dbs(b) == ["toko"] and sw.table_rows(b, "toko") in ({"t": 2}, {"public.t": 2}), "the root password of the new engine must stay valid"
         with pytest.raises(SetupError, match="sudah berisi"):
             R.restore_db(db_args(d, eng=eng), inst=b)
         if eng != "pgsql":
@@ -206,7 +206,7 @@ def test_real_dump_round_trip_keeps_the_new_root_password(tmp_path, eng):
         sw.destroy_temp(b)
 
 
-# ---------------------------------------------------------------- isi backup
+# ---------------------------------------------------------------- backup contents
 
 
 @pytest.mark.parametrize(
@@ -237,11 +237,11 @@ def test_plist_secrets_are_found_in_environment_and_urls(tmp_path):
         f.write_bytes(plistlib.dumps(d))
         assert R.has_secret(f) is want
     f.write_text("rusak")
-    assert R.has_secret(f) is True, "tidak terbaca = jangan ikut polos"
+    assert R.has_secret(f) is True, "unreadable = must not go along in plain text"
 
 
 def run_backup(tmp_path, db_env=None, manifest_ok=True, engine=True):
-    """backup.sh asli dengan `lab`, sqlite3, dan docker tiruan, di HOME yang belum punya apa-apa."""
+    """The real backup.sh with fake `lab`, sqlite3 and docker, in a HOME that has nothing yet."""
     home, bin_ = tmp_path / "home", tmp_path / "bin"
     (home / ".config/macminiops").mkdir(parents=True)
     (home / "MacPanel/wwwroot/toko").mkdir(parents=True)
@@ -270,7 +270,7 @@ def run_backup(tmp_path, db_env=None, manifest_ok=True, engine=True):
 
 @pytest.mark.macos
 def test_backup_works_on_a_fresh_install_and_carries_manifest_and_config(tmp_path):
-    """Dulu gagal: tanpa db.env atau tanpa dotfiles, backup.sh berhenti sebelum menyimpan apa pun."""
+    """Used to fail: without db.env or without dotfiles, backup.sh stopped before it saved anything."""
     r, out = run_backup(tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     names = {p.name for p in out.iterdir()}
@@ -282,7 +282,7 @@ def test_backup_works_on_a_fresh_install_and_carries_manifest_and_config(tmp_pat
 
 @pytest.mark.macos
 def test_an_installed_database_that_cannot_be_dumped_makes_the_backup_partial(tmp_path):
-    """Situs dan konfigurasinya tersimpan; dump setengah jadi tidak ikut, dan kode keluarnya bukan 0. Lengkapnya di test_backup_script.py."""
+    """The sites and their configuration are saved; a half-finished dump is left out, and the exit code is not 0. Full coverage in test_backup_script.py."""
     r, out = run_backup(tmp_path, db_env="POSTGRES_PASSWORD=x\n")
     assert r.returncode == 3 and "tidak memuat PostgreSQL" in r.stdout
     assert (out / "developer.tar.gz").is_file() and not (out / "postgres-all.sql.gz").exists()

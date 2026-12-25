@@ -26,9 +26,9 @@ interface IniKey {
   hint: string;
 }
 
-/** Nilai sekarang, selalu beserta default-nya: itulah yang diketik untuk mengembalikannya. */
+/** The current value, always with its default: that is what to type to put it back. */
 export const iniNow = (k: Pick<IniKey, "key" | "value" | "default">) => {
-  // `lab ini get` membacanya lewat PHP CLI, yang memaksa max_execution_time ke 0 (tanpa batas). Situs berjalan lewat FPM: default-nya 30.
+  // `lab ini get` reads it through the PHP CLI, which forces max_execution_time to 0 (no limit). Sites run through FPM: its default is 30.
   const def = k.key === "max_execution_time" && k.default === "0" ? "30" : k.default;
   if (!k.value) return `${t("dev.php.default")}${def ? ` (${def})` : ""}`;
   return def && def !== k.value ? t("dev.php.iniNow", { v: k.value, d: def }) : k.value;
@@ -69,7 +69,7 @@ function Extensions({ v }: { v: string }) {
   const t = useT();
   const q = useLoad(() => get<{ builtin: string[]; managed: Ext[] }>(`/api/php/${v}/ext`), [v]);
   const [sent, setPending] = useState<Record<string, boolean>>({});
-  // Job tetap berjalan bila dialog ditutup lalu dibuka lagi; tombolnya ikut daftar job, bukan hanya status dialog ini.
+  // The job keeps running when the dialog is closed and opened again; its button follows the job list, not just the state of this dialog.
   const jobActive = useJobActive();
   const [err, setErr] = useState("");
   const [rm, setRm] = useState<Ext | null>(null);
@@ -191,7 +191,7 @@ function Settings({ v }: { v: string }) {
   const q = useLoad(() => get<{ keys: IniKey[] }>(`/api/php/${v}/ini`), [v]);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [sending, setBusy] = useState(false);
-  // Penyimpanan tetap berjalan bila dialog ditutup lalu dibuka lagi, jadi tombolnya ikut daftar job.
+  // Saving keeps running when the dialog is closed and opened again, so its button follows the job list.
   const busy = useJobActive()(t("dev.php.saveJob", { v })) || sending;
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const changed = (q.data?.keys ?? []).filter((k) => edit[k.key] !== undefined && edit[k.key].trim() !== "" && edit[k.key].trim() !== k.value);

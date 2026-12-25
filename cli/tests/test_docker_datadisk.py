@@ -1,5 +1,5 @@
-"""Insiden 2026-12-20: Docker dinyalakan saat SSD berisi disk data Colima belum terpasang, dan start gagal meninggalkan
-proses `limactl usernet` yatim. launchd, ps, dan kill diganti tiruan; tidak ada Colima/pkill sungguhan yang dijalankan."""
+"""Incident 2026-12-20: Docker was started before the SSD with Colima's data disk was mounted, and the failed start left an orphaned `limactl usernet` process
+behind. launchd, ps, and kill are replaced by fakes; no real Colima/pkill is run."""
 
 import os
 import plistlib
@@ -17,7 +17,7 @@ class _R:
 
 @pytest.fixture
 def ext(tmp_path, monkeypatch):
-    """Disk data di disk eksternal (nama tidak tetap, berspasi) lewat symlink seperti di mesin nyata."""
+    """A data disk on an external disk (name not fixed, with spaces) through a symlink, as on a real machine."""
     vols = tmp_path / "Volumes"
     data = vols / "HDD - RA" / dockerloc.EXT_SUBDIR
     data.mkdir(parents=True)
@@ -38,12 +38,12 @@ def test_external_disk_mounted_is_ok(ext):
 def test_external_disk_not_mounted_is_refused_with_disk_name_from_symlink(ext, err_code):
     msg = dockerloc.datadisk_problem(ismount=lambda p: False)
     assert "'HDD - RA'" in msg and "belum terpasang" in msg and "tidak dinyalakan" in msg
-    # terdaftar di katalog galat: UI berbahasa Inggris menampilkan terjemahannya, bukan teks ini
+    # registered in the error catalog: an English UI shows its translation, not this text
     assert err_code(msg) == ("err.docker.data_disk_not_mounted", {"disk": "HDD - RA", "vol": str(ext["vol"])})
 
 
 def test_unmounted_volume_with_leftover_folder_is_still_refused(ext):
-    # target ada (folder sisa di /Volumes internal) tetapi bukan titik pasang: tetap ditolak
+    # the target exists (a leftover folder in /Volumes on the internal disk) but is not a mount point: still refused
     assert ext["data"].is_dir()
     assert dockerloc.datadisk_problem(ismount=lambda p: False)
 
@@ -59,13 +59,13 @@ def test_dangling_symlink_outside_volumes_is_refused(tmp_path, monkeypatch, err_
 
 def test_internal_or_fresh_install_is_allowed(tmp_path):
     d = tmp_path / "colima"
-    assert dockerloc.datadisk_problem(d) == "", "belum pernah dinyalakan: Colima membuatnya sendiri"
+    assert dockerloc.datadisk_problem(d) == "", "never started before: Colima creates it itself"
     d.mkdir()
     assert dockerloc.datadisk_problem(d) == ""
 
 
 class Fake:
-    """launchctl/colima/ps tiruan; mencatat setiap perintah."""
+    """Fake launchctl/colima/ps; records every command."""
 
     def __init__(self, ps=""):
         self.calls, self.loaded, self.ps, self.killed = [], False, ps, []
@@ -111,7 +111,7 @@ def test_start_refused_when_data_disk_unmounted_nothing_touched(fake, ext, capsy
         sv.service(A(act))
     assert e.value.code == 1
     assert "'HDD - RA'" in capsys.readouterr().err
-    assert fake.calls == [], "tidak ada launchctl enable/bootout/bootstrap maupun colima yang boleh dipanggil"
+    assert fake.calls == [], "neither launchctl enable/bootout/bootstrap nor colima may be called"
     assert not fake.loaded
 
 
@@ -132,7 +132,7 @@ def _guard(home, marker):
 
 
 def test_guard_script_refuses_without_data_disk_and_runs_with_it(tmp_path):
-    """Jalur autostart/KeepAlive: skrip pembungkus dijalankan sungguhan dengan `touch` sebagai pengganti colima."""
+    """The autostart/KeepAlive path: the wrapper script is really run, with `touch` in place of colima."""
     home, marker = tmp_path / "home", tmp_path / "ran"
     link = home / ".colima/_lima/_disks/colima"
     link.parent.mkdir(parents=True)
@@ -160,7 +160,7 @@ def test_old_plist_is_wrapped_on_start_keeping_its_arguments(fake, tmp_path):
     d = plistlib.loads(p.read_bytes())
     assert d["ProgramArguments"] == sv.dk_guarded(old) and d["KeepAlive"] is True
     sv.dk_guard_plist()
-    assert plistlib.loads(p.read_bytes())["ProgramArguments"] == sv.dk_guarded(old), "tidak dibungkus dua kali"
+    assert plistlib.loads(p.read_bytes())["ProgramArguments"] == sv.dk_guarded(old), "it must not be wrapped twice"
 
 
 NETS = f"{sv.DK_NETS}"
@@ -184,7 +184,7 @@ def test_reap_kills_only_own_orphan_usernet_under_colima_networks():
     got = sv.dk_reap_usernet(run=lambda cmd, **kw: (runs.append(cmd), _R(out))[1], kill=lambda pid, sig: killed.append((pid, sig)))
     assert got == [101, 102] and [p for p, _ in killed] == [101, 102]
     assert all(s == 15 for _, s in killed)
-    assert runs == [["/bin/ps", "-ww", "-U", str(sv.UID), "-o", "pid=,args="]], "hanya proses milik UID ini"
+    assert runs == [["/bin/ps", "-ww", "-U", str(sv.UID), "-o", "pid=,args="]], "only processes that belong to this UID"
 
 
 @pytest.mark.parametrize(
@@ -203,7 +203,7 @@ def test_reap_does_nothing_while_colima_runs(busy):
 
 
 def test_reap_tolerates_ps_failure_and_vanished_process():
-    assert sv.dk_reap_usernet(run=lambda cmd, **kw: _R("", 1), kill=lambda *a: pytest.fail("tidak boleh kill")) == []
+    assert sv.dk_reap_usernet(run=lambda cmd, **kw: _R("", 1), kill=lambda *a: pytest.fail("it must not kill")) == []
 
     def gone(pid, sig):
         raise ProcessLookupError
@@ -230,4 +230,4 @@ def test_start_reaps_orphans_before_bootstrap(fake):
 
 def test_real_pid_never_matches_self():
     out = ps((os.getpid(), ORPHAN))
-    assert sv.dk_reap_usernet(run=lambda cmd, **kw: _R(out), kill=lambda *a: pytest.fail("tidak boleh kill diri sendiri")) == []
+    assert sv.dk_reap_usernet(run=lambda cmd, **kw: _R(out), kill=lambda *a: pytest.fail("it must not kill itself")) == []

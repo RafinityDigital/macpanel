@@ -17,7 +17,7 @@ func TestHistoryStatsCountsOldestAndEmptyTables(t *testing.T) {
 	m := by()
 	for _, tb := range []string{"audit", "jobs", "metrics", "netm", "netq", "hw"} {
 		if s, ok := m[tb]; !ok || s.Rows != 0 || s.Oldest != 0 {
-			t.Fatalf("%s kosong harus 0/0, dapat %+v ada=%v", tb, s, ok)
+			t.Fatalf("empty %s should be 0/0, got %+v found=%v", tb, s, ok)
 		}
 	}
 	seedAudit(st, 3, time.Unix(1_700_000_000, 0))
@@ -37,10 +37,10 @@ func TestDiskBytesReportsFileSize(t *testing.T) {
 	seedAudit(st, 50, time.Unix(1_700_000_000, 0))
 	db, wal := st.DiskBytes()
 	if db+wal <= 0 {
-		t.Fatalf("ukuran harus terbaca: db=%d wal=%d", db, wal)
+		t.Fatalf("the sizes should be readable: db=%d wal=%d", db, wal)
 	}
 	_ = st.DB.Close()
 	if d, w := st.DiskBytes(); d != 0 || w != 0 {
-		t.Fatalf("database tertutup harus 0/0 (tidak menebak), dapat %d/%d", d, w)
+		t.Fatalf("a closed database should give 0/0 (no guessing), got %d/%d", d, w)
 	}
 }

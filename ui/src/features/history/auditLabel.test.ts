@@ -7,14 +7,14 @@ import { auditLabel } from "./auditLabel";
 const goFiles = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? goFiles(join(dir, f)) : f.endsWith(".go") && !f.endsWith("_test.go") ? [join(dir, f)] : []));
 
 describe("auditLabel", () => {
-  it("kode yang dikenal menjadi kalimat, bukan kode mentah", () => {
+  it("a known code becomes a sentence, not the raw code", () => {
     for (const c of ["login_ok", "login_pwd_ok", "login_trusted", "backup_run", "user_add", "update_apply", "clean_run"]) expect(auditLabel(c), c).not.toBe(c);
   });
-  it("kode baru tanpa terjemahan tampil sebagai kata biasa dengan huruf awal besar", () => {
+  it("a new code without a translation shows as plain words with a capital first letter", () => {
     expect(auditLabel("zzz_new_thing")).toBe("Zzz new thing");
     expect(auditLabel("")).toBe("");
   });
-  it("setiap kode aksi audit yang ditulis server punya label di kedua bahasa", () => {
+  it("every audit action code written by the server has a label in both languages", () => {
     const root = join(__dirname, "../../../../internal");
     const seen = new Set<string>();
     for (const f of goFiles(root)) {

@@ -1,9 +1,8 @@
-"""Jalankan satu perintah lab di dalam kotak pasir dengan sistem tiruan. Dipanggil oleh test_smoke_all_commands.py.
+"""Run one lab command in the sandbox with a fake system. Called by test_smoke_all_commands.py.
 
-Semua subprocess diganti tiruan (rc=0, keluaran kosong), jaringan diblokir, sleep dipercepat. Lapisan kedua (sandbox-exec,
-dipasang pemanggil) menolak penulisan di luar folder sementara dan exec program lain, jadi perintah yang lolos dari tiruan
-pun tidak bisa mengubah sistem asli.
-Keluar 0 = selesai/ditolak dengan pesan (die/argparse); 99 = crash Python (exception tak tertangani) + traceback di stderr.
+Every subprocess is replaced by a fake (rc=0, empty output), the network is blocked, and sleep is sped up. A second layer (sandbox-exec, set up by the caller)
+refuses writes outside the temporary folder and exec of other programs, so even a command that gets past the fakes cannot change the real system.
+Exit 0 = finished/refused with a message (die/argparse); 99 = Python crash (unhandled exception) + traceback on stderr.
 """
 
 import os
@@ -80,7 +79,7 @@ os.execv = os.execvp = os.execvpe = lambda *a, **kw: (_ for _ in ()).throw(OSErr
 time.sleep = lambda s: None
 socket.socket.connect = _no_net
 socket.create_connection = _no_net
-sys.stdin = open(os.devnull)  # prompt input() -> EOF, bukan menunggu
+sys.stdin = open(os.devnull)  # input() prompt -> EOF, no waiting
 
 from labcli import cli  # noqa: E402
 

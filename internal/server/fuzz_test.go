@@ -1,9 +1,9 @@
 package server_test
 
-// Fuzz validasi sisi server: semua rute POST non-auth diberi masukan buruk. Dua hal yang diperiksa:
-//  1. tidak ada 5xx dan tidak ada panic (server tidak boleh jatuh karena masukan);
-//  2. nilai buruk TIDAK sampai ke `lab` (fake lab mencatat setiap argumen). Nilai yang lolos ke lab = validasi hilang.
-// Fake lab dari testenv, jadi tidak ada yang menyentuh mesin.
+// Fuzzes the server-side validation: every non-auth POST route gets bad input. Two things are checked:
+//  1. no 5xx and no panic (input must not bring the server down);
+//  2. bad values do NOT reach `lab` (the fake lab records every argument). A value that gets through to lab = missing validation.
+// The fake lab comes from testenv, so nothing touches the machine.
 
 import (
 	"go/ast"
@@ -28,8 +28,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// harvestFields mengumpulkan nama dan jenis field dari struct `var in struct {...}` di seluruh handler, supaya kunci JSON yang dikirim
-// bertipe benar (tipe salah ditolak decoder sebelum validasi dan menyembunyikan celah).
+// harvestFields collects the names and kinds of the fields in the `var in struct {...}` of every handler, so that the JSON keys that are sent have the right
+// type (the decoder refuses a wrong type before validation, which hides a gap).
 func harvestFields(t *testing.T) map[string]map[string]bool {
 	t.Helper()
 	kinds := map[string]map[string]bool{}
@@ -73,7 +73,7 @@ func harvestFields(t *testing.T) map[string]map[string]bool {
 	return kinds
 }
 
-// payload membuat objek JSON bertipe. preferStr: bila sebuah kunci punya beberapa tipe di handler berbeda, pilih string (true) atau angka (false).
+// payload makes a typed JSON object. preferStr: when a key has several types in different handlers, choose the string (true) or the number (false).
 func payload(kinds map[string]map[string]bool, val string, preferStr bool) string {
 	keys := make([]string, 0, len(kinds))
 	for k := range kinds {
@@ -110,7 +110,7 @@ func payload(kinds map[string]map[string]bool, val string, preferStr bool) strin
 	return sb.String()
 }
 
-// validVals: nilai wajar per kunci supaya permintaan dasar lolos validasi dan mencapai lab; satu kunci lalu diganti nilai buruk.
+// validVals: sensible values per key so that the base request passes validation and reaches lab; one key is then replaced with a bad value.
 var routeVals = map[string]map[string]string{
 	"/api/installer":                               {"kind": `"laravel"`, "runtime": `"node"`},
 	"/api/docker/catalog/sources":                  {"url": `"https://github.com/user/katalog"`},
@@ -179,8 +179,8 @@ func baseline(kinds map[string]map[string]bool, override, val string, extra map[
 	return "{" + strings.Join(parts, ",") + "}"
 }
 
-// routeFields membaca handler lewat go/ast: struct yang dipakai DecodeJSON di handler rute itu. Decoder menolak kunci tak dikenal,
-// jadi payload harus memakai kunci handler itu sendiri, bukan gabungan semua handler.
+// routeFields reads the handler through go/ast: the struct that DecodeJSON uses in the handler of that route. The decoder refuses unknown keys, so the payload
+// must use the keys of that very handler, not those of all handlers together.
 func routeFields(t *testing.T, h func(*core.App, http.ResponseWriter, *http.Request, *store.Session)) map[string]map[string]bool {
 	t.Helper()
 	full := runtime.FuncForPC(reflect.ValueOf(h).Pointer()).Name()
@@ -313,7 +313,7 @@ var hostileStrings = []hostile{
 func TestEveryHostileValueCanBeRecognised(t *testing.T) {
 	for _, h := range hostileStrings {
 		if !strings.Contains(h.val, h.tag) {
-			t.Errorf("penanda %q tidak ada di nilainya, jadi nilai ini tidak pernah terdeteksi", h.tag)
+			t.Errorf("the marker %q is not in its value, so this value would never be detected", h.tag)
 		}
 	}
 }
@@ -322,7 +322,7 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
 	fields := harvestFields(t)
-	t.Logf("kunci dikenal: %d", len(fields))
+	t.Logf("known keys: %d", len(fields))
 	var routes []string
 	findings := map[string][]string{}
 	var fivexx []string
@@ -360,7 +360,7 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 			t.Logf("%s %v", p, m)
 		}
 	}
-	// Per kunci: permintaan dasar yang valid, lalu satu kunci diganti nilai buruk.
+	// Per key: a valid base request, then one key replaced with a bad value.
 	unexercised := []string{}
 	for _, rt := range server.Routes() {
 		if rt.Method != "POST" || strings.HasPrefix(rt.Path, "/api/auth/") {
@@ -412,7 +412,7 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 		before := len(o.Calls())
 		w := o.Do("POST", pathOf("demo"), baseline(rf, "", "", routeVals[rt.Path]), o.Cookie, o.Csrf, nil)
 		if w.Code == 202 {
-			time.Sleep(150 * time.Millisecond) // pekerjaan asinkron: lab dipanggil setelah respons
+			time.Sleep(150 * time.Millisecond) // asynchronous jobs: lab is called after the response
 		}
 		reached := len(o.Calls()) > before
 		if !reached || w.Code >= 300 {
@@ -434,7 +434,7 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 				}
 				seen := o.Calls()[before:]
 				if stdinOnlySecrets[rt.Path+"|"+k] {
-					seen = argvOnly(seen) // rahasia yang memang lewat stdin: yang dijaga adalah TIDAK masuk argumen proses
+					seen = argvOnly(seen) // secrets that go through stdin by design: what is guarded is that they do NOT end up in the process arguments
 				}
 				if strings.Contains(seen, h.tag) {
 					findings[rt.Path+" kunci="+k] = appendUniq(findings[rt.Path+" kunci="+k], h.tag)
@@ -442,13 +442,13 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("rute POST yang dasarnya tidak mencapai lab (tidak teruji per kunci): %d: %s", len(unexercised), strings.Join(unexercised, "; "))
-	t.Logf("rute=%d kode=%v panggilan_lab=%d", len(routes), codes, strings.Count(o.Calls(), "CALL:"))
+	t.Logf("POST routes whose base request does not reach lab (not tested per key): %d: %s", len(unexercised), strings.Join(unexercised, "; "))
+	t.Logf("routes=%d codes=%v lab_calls=%d", len(routes), codes, strings.Count(o.Calls(), "CALL:"))
 	if len(routes) < 50 {
-		t.Fatalf("hanya %d rute POST terdeteksi; daftar rute berubah?", len(routes))
+		t.Fatalf("only %d POST routes found; did the route list change?", len(routes))
 	}
 	if len(fivexx) > 0 {
-		t.Errorf("respons 5xx untuk masukan buruk:\n%s", strings.Join(fivexx, "\n"))
+		t.Errorf("5xx responses to bad input:\n%s", strings.Join(fivexx, "\n"))
 	}
 	if os.Getenv("FUZZ_REPORT") != "" || len(findings) > 0 {
 		var keys []string
@@ -461,16 +461,16 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 			lines = append(lines, k+" <- "+strings.Join(findings[k], ","))
 		}
 		if len(lines) > 0 {
-			t.Errorf("nilai buruk sampai ke lab (%d rute dari %d):\n%s", len(lines), len(routes), strings.Join(lines, "\n"))
+			t.Errorf("bad values reached lab (%d routes of %d):\n%s", len(lines), len(routes), strings.Join(lines, "\n"))
 		}
 	}
 }
 
-// stdinOnlySecrets: pasangan rute|kunci yang nilainya sengaja dikirim lewat stdin ke lab (password sudo untuk pemasangan helper).
-// Password asli boleh berisi karakter apa pun, jadi tidak ditolak oleh validasi isi; yang diuji adalah ia tidak pernah ada di argv.
+// stdinOnlySecrets: pairs of route|key whose value is sent to lab through stdin on purpose (the sudo password for installing the helper). A real password may
+// contain any character, so the content validation does not refuse it; what is tested is that it never appears in argv.
 var stdinOnlySecrets = map[string]bool{"/api/firewall/install|password": true, "/api/warp/install|password": true, "/api/warp/uninstall|password": true, "/api/doh/on|password": true, "/api/tun/setup|password": true, "/api/tun/remove|password": true, "/api/egress/sources|password": true, "/api/egress/sources|accounts": true, "/api/domain/set|password": true, "/api/domain/finish|password": true, "/api/domain/rollback|password": true, "/api/dns/lock|password": true, "/api/dns/unlock|password": true}
 
-// argvOnly membuang bagian " STDIN=[...]" dari tiap baris catatan panggilan lab tiruan.
+// argvOnly drops the part " STDIN=[...]" from every line in the call record of the fake lab.
 func argvOnly(calls string) string {
 	lines := strings.Split(calls, "\n")
 	for i, l := range lines {

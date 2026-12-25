@@ -17,9 +17,9 @@ export type PowerPart = { key: PowerKey; w: number; pct: number };
 const PARTS = ["cpu", "gpu", "ane", "ram"] as const;
 
 /**
- * Rincian daya sistem. CPU, GPU, Neural Engine, dan RAM diukur macmon; "other" = sisa daya sistem yang tidak punya
- * sensor sendiri (bagian chip lain, SSD, disk USB, Wi-Fi, kipas, catu daya). Persen dari daya sistem. Tanpa daya
- * sistem: kosong, karena sisa dan persen tidak bisa dihitung jujur.
+ * Breakdown of the system power. CPU, GPU, Neural Engine and RAM are measured by macmon; "other" = the rest of the system power, which has no sensor of its
+ * own (other parts of the chip, SSD, USB disks, Wi-Fi, fan, power supply). Percentages of the system power. Without system power: empty, because the rest and
+ * the percentages cannot be calculated honestly.
  */
 export function powerParts(p: PowerNow | null | undefined): PowerPart[] {
   const sys = p?.system;
@@ -39,7 +39,7 @@ export function powerParts(p: PowerNow | null | undefined): PowerPart[] {
 export const fmtW = (w: number) => `${num(w, w < 10 ? 2 : 1)} W`;
 export const fmtPct = (p: number) => (p > 0 && p < 1 ? "<1%" : `${num(p, 0)}%`);
 
-/** Bagian yang layak ditampilkan: Neural Engine disembunyikan saat 0 W (hampir selalu menganggur). */
+/** Parts worth showing: the Neural Engine is hidden at 0 W (it is idle almost all the time). */
 export const visibleParts = (parts: PowerPart[]) => parts.filter((x) => x.key !== "ane" || x.w > 0);
 
 function Bar({ parts, label }: { parts: PowerPart[]; label: string }) {
@@ -57,7 +57,7 @@ function useAria(parts: PowerPart[]) {
   return t("system.hw.pow.aria", { list: visibleParts(parts).map((x) => `${t(`system.hw.pow.part.${x.key}`)} ${fmtW(x.w)}`).join(", ") });
 }
 
-/** Kepala kartu Daya di Pantau: angka total besar, satu blok per komponen (watt dan persen), lalu bilah. */
+/** Header of the Power card in Monitor: a large total, one block per component (watts and percent), then the bar. */
 export function PowerStats({ p }: { p: PowerNow | null | undefined }) {
   const t = useT();
   const parts = powerParts(p);
@@ -89,7 +89,7 @@ export function PowerStats({ p }: { p: PowerNow | null | undefined }) {
   );
 }
 
-/** Versi ringkas untuk satu ubin Kesehatan mesin: bilah tipis dan daftar dua kolom. */
+/** Compact version for one Machine health tile: a thin bar and a two-column list. */
 export function PowerMini({ p }: { p: PowerNow | null | undefined }) {
   const t = useT();
   const parts = powerParts(p);

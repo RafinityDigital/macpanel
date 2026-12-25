@@ -1,4 +1,4 @@
-"""Tes pembaca akun proxy: tiap protokol, masukan rusak dan berbahaya, alamat terlarang, nama tampil. Tanpa jaringan."""
+"""Tests of the proxy account reader: every protocol, broken and dangerous input, forbidden addresses, display names. No network."""
 
 import base64
 import json
@@ -51,7 +51,7 @@ def code(link):
     return e.value.args[0]
 
 
-# ---- tiap protokol
+# ---- every protocol
 
 
 def test_trojan_link():
@@ -125,7 +125,7 @@ def test_shadowsocks_sip002_legacy_and_plugin():
 @pytest.mark.parametrize("scheme", ["hysteria2", "hy2", "HY2"])
 def test_hysteria2(scheme):
     p, insecure = one(f"{scheme}://user:pw@hy.example.com:443,5000-6000/?obfs=salamander&obfs-password=o1&sni=a.example&pinSHA256={':'.join([PIN[:2]] * 32).upper()}&insecure=1#x")
-    assert not insecure  # pin menggantikan pemeriksaan biasa
+    assert not insecure  # a pin replaces the normal check
     assert p == {
         "type": "hysteria2",
         "server": "hy.example.com",
@@ -140,7 +140,7 @@ def test_hysteria2(scheme):
     assert one("hy2://pw@hy.example.com")[0]["port"] == 443
 
 
-# ---- sertifikat
+# ---- certificates
 
 
 def test_asking_to_skip_certificates_is_reported_and_never_copied():
@@ -165,7 +165,7 @@ def test_asking_to_skip_certificates_is_reported_and_never_copied():
         }
     )
     assert insecure and "skip-cert-verify" not in json.dumps(p)
-    # Reality memeriksa server dengan kuncinya sendiri; tanpa TLS tidak ada sertifikat sama sekali
+    # Reality checks the server with its own key; without TLS there is no certificate at all
     assert not one(f"vless://{UUID}@a.example:1?security=reality&pbk={PBK}&allowInsecure=1")[1]
     assert not one(f"vless://{UUID}@a.example:1?allowInsecure=1")[1]
 
@@ -177,7 +177,7 @@ def test_a_malformed_pin_is_refused_not_ignored(bad):
         A.clean({"type": "trojan", "server": "a.example", "port": 1, "password": "x", "fingerprint": bad})
 
 
-# ---- masukan rusak dan berbahaya
+# ---- broken and dangerous input
 
 
 @pytest.mark.parametrize(
@@ -274,7 +274,7 @@ def test_other_types_are_refused(t):
             A.clean(raw)
 
 
-# ---- isi tempelan
+# ---- pasted content
 
 
 def test_read_accounts_mixed_lines_base64_and_yaml():
@@ -303,7 +303,7 @@ def test_subscription_url_only_when_alone():
         assert A.subscription_url(s) == ""
 
 
-# ---- alamat
+# ---- addresses
 
 
 @pytest.mark.parametrize(
@@ -363,7 +363,7 @@ def test_build_caps_the_number_of_servers():
     assert len(got) == A.MAX_SERVERS and skipped["limit"] == A.MAX_SERVERS * 4
 
 
-# ---- yang ditampilkan
+# ---- what is displayed
 
 
 def test_names_are_harmless_and_never_carry_secrets():
@@ -380,10 +380,10 @@ def test_mask_host(h, m):
     assert A.mask_host(h) == m
 
 
-# ---- semua transport diterima mihomo yang asli
+# ---- every transport is accepted by the real mihomo
 
 
-@pytest.mark.skipif(not os.access(M.BIN, os.X_OK), reason="mihomo tidak terpasang")
+@pytest.mark.skipif(not os.access(M.BIN, os.X_OK), reason="mihomo is not installed")
 def test_every_shape_passes_the_real_mihomo_check():
     k16, k32 = base64.b64encode(b"k" * 16).decode(), base64.b64encode(b"k" * 32).decode()
     links = [
@@ -415,6 +415,6 @@ def test_every_shape_passes_the_real_mihomo_check():
     assert not skipped and len(servers) == len(raws)
     for s in servers:
         s["insecure"] = s["proxy"]["type"] in ("trojan", "vmess", "hysteria2")
-    left, dropped = M.prune(servers)  # hanya kunci Shadowsocks 2022 yang salah panjang yang ditolak mihomo
+    left, dropped = M.prune(servers)  # mihomo refuses only the Shadowsocks 2022 key with the wrong length
     assert dropped == 1 and left == servers[:-1]
     assert subprocess.run([M.BIN, "-v"], capture_output=True).returncode == 0

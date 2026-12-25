@@ -10,24 +10,24 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Hapus paket Homebrew (tab Sistem > Paket) dan bersihkan pustaka yatim. Panel hanya memvalidasi bentuk dan meneruskan ke
-// `lab pkg`; semua cek kelayakan (dipakai MacPanel, di-pin, dipakai paket lain, layanan berjalan) diulang oleh lab saat eksekusi.
+// Remove Homebrew packages (System > Packages tab) and clean up orphaned libraries. The panel only validates the format and passes it on to `lab pkg`; lab
+// repeats every eligibility check (used by MacPanel, pinned, used by another package, running service) when it runs.
 
-// AutoremoveWord: kata yang diketik pengguna untuk mengonfirmasi pembersihan pustaka.
+// AutoremoveWord: the word the user types to confirm the cleanup of libraries.
 const AutoremoveWord = "autoremove"
 
 var (
-	// fullNameRE: nama dari keluaran brew autoremove, bisa berawalan tap (pemilik/tap/nama). Hanya untuk ditampilkan.
+	// fullNameRE: a name from the brew autoremove output, may have a tap prefix (owner/tap/name). Only for display.
 	fullNameRE = regexp.MustCompile(`^([a-z0-9][a-z0-9_.-]{0,38}/[a-z0-9][a-z0-9_.-]{0,38}/)?[a-z0-9][a-z0-9@._+-]{0,59}$`)
 	expectRE   = regexp.MustCompile(`^[0-9a-f]{12}$`)
 	appIDRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{0,30}$`)
-	// brewLineRE: baris Brewfile yang ditampilkan di pratinjau (brew "x" / cask "x", opsi dan komentar boleh, tanpa karakter kendali).
+	// brewLineRE: a Brewfile line that the preview shows (brew "x" / cask "x", options and comments allowed, no control characters).
 	brewLineRE = regexp.MustCompile(`^(brew|cask)\s+"[A-Za-z0-9@._+/-]{1,120}"(\s*[,#][ -~]{0,120})?$|^(brew|cask)\s+'[A-Za-z0-9@._+/-]{1,120}'(\s*[,#][ -~]{0,120})?$`)
 	blockOK    = map[string]bool{"": true, "missing": true, "protected": true, "runtime": true, "service": true, "lib": true, "pinned": true, "used": true, "auto": true, "running": true}
 	protectOK  = map[string]bool{"": true, "catalog": true, "database": true, "runtime": true, "core": true, "docker": true, "tunnel": true, "deploy": true, "tools": true, "ext": true, "bundle": true, "code": true, "git": true}
 )
 
-// ValidPackage: nama formula/cask yang boleh diteruskan ke lab (sama dengan NAME_RE di lab pkg). "" bila sah.
+// ValidPackage: a formula/cask name that may be passed on to lab (same as NAME_RE in lab pkg). "" when valid.
 func ValidPackage(name string) string {
 	if !formulaRE.MatchString(name) {
 		return "nama paket tidak valid"
@@ -35,8 +35,8 @@ func ValidPackage(name string) string {
 	return ""
 }
 
-// sanitizeInv mengamankan kolom aksi baris inventaris: kode di luar allowlist dianggap terkunci, dan baris terlindungi tidak pernah
-// "boleh dihapus" walau keluaran lab mengatakan sebaliknya (UI menampilkan gembok).
+// sanitizeInv makes the action fields of an inventory row safe: a code outside the allowlist counts as locked, and a protected row is never "removable" even
+// when the output of lab says otherwise (the UI shows a padlock).
 func sanitizeInv(r *InvRow) {
 	if !blockOK[r.Block] {
 		r.Block = "protected"
@@ -53,7 +53,7 @@ func sanitizeInv(r *InvRow) {
 	r.Removable = r.Removable && r.Block == "" && r.ProtectedReason == "" && (r.Kind == "tool" || (r.Kind == "app" && r.Cask))
 }
 
-// OrphanRow: satu pustaka di pratinjau.
+// OrphanRow: one library in the preview.
 type OrphanRow struct {
 	Name            string `json:"name"`
 	SizeKB          int64  `json:"size_kb"`
@@ -61,7 +61,7 @@ type OrphanRow struct {
 	Brewfile        bool   `json:"brewfile,omitempty"`
 }
 
-// RemovePlan: hasil `lab pkg remove <nama> --dry-run --json`, sudah disaring.
+// RemovePlan: the result of `lab pkg remove <name> --dry-run --json`, already filtered.
 type RemovePlan struct {
 	Name            string      `json:"name"`
 	Cask            bool        `json:"cask"`
@@ -92,7 +92,7 @@ func orphanRows(in []OrphanRow) []OrphanRow {
 	return out
 }
 
-// ParseRemovePlan membaca pratinjau hapus. Bentuk asing dibuang; nama harus sama dengan yang diminta.
+// ParseRemovePlan reads the remove preview. Unknown formats are dropped; the name must be the same as the requested one.
 func ParseRemovePlan(out, name string, cask bool) (RemovePlan, error) {
 	var p RemovePlan
 	if err := json.Unmarshal([]byte(out), &p); err != nil {
@@ -124,7 +124,7 @@ func ParseRemovePlan(out, name string, cask bool) (RemovePlan, error) {
 		}
 	}
 	p.Brewfile = lines
-	// Perintah ditulis ulang dari nama yang sudah tervalidasi, bukan diteruskan dari keluaran.
+	// The command is rebuilt from the validated name, not passed on from the output.
 	p.Command = "brew uninstall --formula " + name
 	if cask {
 		p.Command = "brew uninstall --cask " + name
@@ -132,7 +132,7 @@ func ParseRemovePlan(out, name string, cask bool) (RemovePlan, error) {
 	return p, nil
 }
 
-// AutoremovePlan: hasil `lab pkg autoremove --dry-run --json`, sudah disaring.
+// AutoremovePlan: the result of `lab pkg autoremove --dry-run --json`, already filtered.
 type AutoremovePlan struct {
 	Items    []OrphanRow `json:"items"`
 	TotalKB  int64       `json:"total_kb"`
@@ -142,7 +142,7 @@ type AutoremovePlan struct {
 	OK       bool        `json:"ok"`
 }
 
-// ParseAutoremovePlan membaca pratinjau autoremove. Baris terlindungi selalu masuk Blocked (eksekusi ditolak oleh lab juga).
+// ParseAutoremovePlan reads the autoremove preview. A protected row always goes into Blocked (lab refuses to run it as well).
 func ParseAutoremovePlan(out string) (AutoremovePlan, error) {
 	var raw AutoremovePlan
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
@@ -161,7 +161,7 @@ func ParseAutoremovePlan(out string) (AutoremovePlan, error) {
 	return p, nil
 }
 
-// jsonPart: keluaran lab mulai dari kurung kurawal pertama (Homebrew kadang mencetak baris lain lebih dulu).
+// jsonPart: the output of lab from the first curly brace on (Homebrew sometimes prints other lines first).
 func jsonPart(out string) string {
 	if i := strings.Index(out, "{"); i >= 0 {
 		return out[i:]
@@ -193,7 +193,7 @@ func pkgArgs(name string, cask bool, tail ...string) []string {
 	return append(args, tail...)
 }
 
-// PackageRemovePreview: rencana hapus satu paket (hanya baca; POST supaya akun hanya-baca ditolak dan CSRF berlaku).
+// PackageRemovePreview: the plan for removing one package (read-only; POST so that read-only accounts are rejected and CSRF applies).
 func PackageRemovePreview(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	var in pkgIn
 	if !core.DecodeJSON(w, r, &in) {
@@ -216,7 +216,7 @@ func PackageRemovePreview(a *core.App, w http.ResponseWriter, r *http.Request, _
 	core.WriteJSON(w, 200, p)
 }
 
-// PackageRemove: hapus satu alat CLI atau aplikasi Mac sebagai job. Konfirmasi ketik nama + kata sandi ulang; lab mengulang semua cek.
+// PackageRemove: remove one CLI tool or Mac app as a job. Confirmed by typing the name + the password again; lab repeats every check.
 func PackageRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Name    string `json:"name"`
@@ -245,7 +245,7 @@ func PackageRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "pkg_remove", detail, pkgArgs(in.Name, in.Cask, "--yes"), "", func() { ForgetCheck(a) }))
 }
 
-// PackageAutoremovePreview: pustaka yang akan dihapus brew autoremove (hanya baca).
+// PackageAutoremovePreview: the libraries that brew autoremove would remove (read-only).
 func PackageAutoremovePreview(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
@@ -264,8 +264,8 @@ func PackageAutoremovePreview(a *core.App, w http.ResponseWriter, r *http.Reques
 	core.WriteJSON(w, 200, p)
 }
 
-// PackageAutoremove: jalankan brew autoremove sebagai job. Expect = kode daftar dari pratinjau; lab menolak bila daftar berubah
-// atau ada paket yang dipakai MacPanel di dalamnya.
+// PackageAutoremove: run brew autoremove as a job. Expect = the code of the list from the preview; lab refuses when the list has changed or contains a package
+// that MacPanel uses.
 func PackageAutoremove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Confirm string `json:"confirm"`

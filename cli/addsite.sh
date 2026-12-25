@@ -1,16 +1,16 @@
 #!/bin/bash
 MP="${MACPANEL_HOME:-$HOME/MacPanel}"
-# Tambah/hapus website dev di nginx. Domain <nama>.<TLD> (TLD dari ~/MacPanel/server/tld).
+# Add/remove a dev website in nginx. Domain <name>.<TLD> (TLD from ~/MacPanel/server/tld).
 #   addsite.sh api 3000                  -> https://api.lab     -> reverse proxy 127.0.0.1:3000 (websocket OK)
-#   addsite.sh landing ~/MacPanel/wwwroot/x/y   -> https://landing.lab -> file statis dari direktori
-#   addsite.sh app ~/MacPanel/wwwroot/x/y/public --php 8.4  -> situs PHP/Laravel (FPM versi 8.3|8.4|8.5, front controller index.php)
-#   addsite.sh blog ~/MacPanel/wwwroot/x --apache [--php 8.4]  -> dilayani Apache (.htaccess) di 127.0.0.1:8080, nginx hanya proxy TLS
-#   ... --wildcard                       -> server_name <nama>.lab dan *.<nama>.lab (multi-tenant); sertifikat mkcert untuk keduanya
-#   addsite.sh --remove <nama>           -> hapus site + sertifikatnya (wildcard ikut, satu conf satu sertifikat)
-#   addsite.sh --list                    -> daftar site
-# Sertifikat per site dibuat mkcert. Config diuji (nginx -t); gagal = otomatis dibatalkan.
+#   addsite.sh landing ~/MacPanel/wwwroot/x/y   -> https://landing.lab -> static files from the directory
+#   addsite.sh app ~/MacPanel/wwwroot/x/y/public --php 8.4  -> PHP/Laravel site (FPM version 8.3|8.4|8.5, front controller index.php)
+#   addsite.sh blog ~/MacPanel/wwwroot/x --apache [--php 8.4]  -> served by Apache (.htaccess) on 127.0.0.1:8080, nginx is only the TLS proxy
+#   ... --wildcard                       -> server_name <name>.lab and *.<name>.lab (multi-tenant); mkcert certificate for both
+#   addsite.sh --remove <name>           -> remove the site + its certificate (the wildcard too, one conf one certificate)
+#   addsite.sh --list                    -> list the sites
+# The certificate of each site is made by mkcert. The config is tested (nginx -t); on failure everything is undone automatically.
 set -euo pipefail
-B="${MACPANEL_BREW_PREFIX:-/opt/homebrew}"   # hanya tes yang mengubahnya
+B="${MACPANEL_BREW_PREFIX:-/opt/homebrew}"   # only the tests change it
 export PATH="$B/bin:$PATH"
 W="$MP/server"; N="$W/nginx"; C="$B/etc/nginx/certs"
 TLD=$(tr -d '[:space:]' < "$W/tld")
@@ -19,20 +19,20 @@ stop() { echo "$1"; exit 1; }
 
 valid_name() { [[ "$1" =~ ^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$ ]] || stop "nama situs tidak valid: huruf kecil, angka, tanda hubung, 1-40 karakter"; }
 
-# Muat ulang nginx bila berjalan; hasilnya untuk dicetak pemanggil ada di $NOTE.
+# Reload nginx if it is running; the result for the caller to print is in $NOTE.
 reload() {
   NOTE="catatan: nginx belum jalan (brew services start nginx)"
   if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload || return 1; NOTE="OK, nginx reload"; fi
 }
 
-# Uji seluruh config; alasan penolakan nginx ada di $WHY.
+# Test the whole config; the reason why nginx refuses it is in $WHY.
 nginx_ok() {
   WHY=$(nginx -t -c "$N/nginx.conf" 2>&1) && return 0
   WHY=$(printf '%s\n' "$WHY" | grep -iE 'emerg|error' | head -3) || true
   return 1
 }
 
-# Jalur nyata sebuah folder. Ditulis tanpa kutip di direktif `root`, jadi karakter yang berarti khusus bagi nginx ditolak di sini.
+# The real path of a folder. It is written without quotes in the `root` directive, so characters that are special to nginx are refused here.
 folder() {
   local d special="[[:space:];{}\"'\\\$#]"
   d=$(cd "${1/#\~/$HOME}" 2>/dev/null && pwd) || { echo "folder tidak ada: $1"; return 1; }
@@ -77,7 +77,7 @@ SN="$HOST"; MKNAMES=("$HOST")
 if [ "$WC" = 1 ]; then SN="$HOST *.$HOST"; MKNAMES=("$HOST" "*.$HOST"); fi
 [ -e "$F" ] && { echo "sudah ada: $F (hapus dulu dengan --remove $NAME)"; exit 1; }
 [ -e "$F.disabled" ] && { echo "situs $HOST sedang dijeda ($F.disabled); aktifkan atau hapus dulu"; exit 1; }
-# Nama yang sudah menjadi domain tambahan situs lain: nginx hanya memberi peringatan lalu mengabaikan blok kedua, jadi situs baru tidak pernah terbuka.
+# A name that is already an extra domain of another site: nginx only warns and then ignores the second block, so the new site would never open.
 for f in "$N"/sites/*.conf "$N"/sites/*.conf.disabled; do
   [ -f "$f" ] || continue
   if sed -n 's/^[[:space:]]*server_name[[:space:]]*\([^;]*\);.*/\1/p' "$f" | tr -s '[:space:]' '\n' | grep -xF "$HOST" >/dev/null; then
@@ -85,8 +85,8 @@ for f in "$N"/sites/*.conf "$N"/sites/*.conf.disabled; do
   fi
 done
 
-# Mulai di sini ada yang ditulis. Berhenti di mana pun sebelum nginx memuat config baru (ditolak, reload gagal, mkcert gagal, dihentikan) menghapus lagi
-# semua yang dibuat perintah ini: config rusak yang tertinggal membuat nginx menolak SEMUA perubahan sesudahnya dan tidak mau start setelah reboot.
+# From here on files are written. Stopping anywhere before nginx has loaded the new config (refused, reload failed, mkcert failed, interrupted) removes
+# everything this command created: a broken config left behind makes nginx refuse ALL later changes and keeps it from starting after a reboot.
 DONE=0
 undo() {
   local code=$?
@@ -118,18 +118,18 @@ elif [ -n "$PHPV" ]; then
   fi
 elif [[ "$TARGET" =~ ^[0-9]+$ ]]; then
   PROXY=proxy.conf
-  if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_proxy.conf" ]; then PROXY=panel_proxy.conf; fi   # batas tunggu lebih panjang
+  if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_proxy.conf" ]; then PROXY=panel_proxy.conf; fi   # a longer timeout
   LOC=$(printf 'location / {\n        include %s/snippets/%s;\n        proxy_pass http://127.0.0.1:%s;\n    }' "$N" "$PROXY" "$TARGET")
 else
   DIR=$(folder "$TARGET") || stop "$DIR"
   LOC=$(printf 'root %s;\n    index index.html;\n    location ~ /\\.(?!well-known) { return 404; }\n    location / { try_files $uri $uri/ =404; }' "$DIR")
 fi
 
-# Panel dipasang ulang: daftar perangkat yang boleh membukanya masih ada, jadi dipakai lagi. Tanpa ini semua perangkat tailnet bisa membukanya.
+# The panel was reinstalled: the list of devices that may open it still exists, so it is used again. Without this every device on the tailnet could open it.
 ALLOW=tailnet_only.conf
 if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_devices.conf" ]; then ALLOW=panel_devices.conf; fi
 
-mkdir -p "$C"; chmod 700 "$C"   # Mac baru: Homebrew tidak membuat folder ini
+mkdir -p "$C"; chmod 700 "$C"   # new Mac: Homebrew does not create this folder
 WHY=$( (cd "$C" && mkcert -cert-file "$HOST.pem" -key-file "$HOST-key.pem" "${MKNAMES[@]}") 2>&1 ) || stop "mkcert gagal: $(printf '%s' "$WHY" | tail -n 2 | tail -c 200)"
 chmod 600 "$C/$HOST-key.pem"
 

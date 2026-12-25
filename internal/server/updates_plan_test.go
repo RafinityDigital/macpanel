@@ -24,7 +24,7 @@ func TestParseCheckFiltersNewFields(t *testing.T) {
 		t.Fatalf("protobuf: %+v", p)
 	}
 	if r.Homepage != "" || r.ActionPage != "" || r.Skip != "blocked" {
-		t.Fatalf("nilai asing harus dibuang/diamankan: %+v", r)
+		t.Fatalf("unknown values should be dropped or made safe: %+v", r)
 	}
 }
 
@@ -33,11 +33,11 @@ func TestUpdatesPlanEndpoint(t *testing.T) {
 	before := o.Calls()
 	for _, tg := range []string{"", "x;y", "-rf", "panel", "npm:../x", "mise:ruby", "newver:php:8.1", "../x"} {
 		if c, _ := o.GetJSON("/api/updates/plan?target=" + tg); c != 400 {
-			t.Errorf("target %q harus 400 -> %d", tg, c)
+			t.Errorf("target %q should return 400 -> %d", tg, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil oleh target buruk")
+		t.Fatal("lab was called with a bad target")
 	}
 	c, b := o.GetJSON("/api/updates/plan?target=lib:all")
 	if c != 200 {
@@ -45,18 +45,18 @@ func TestUpdatesPlanEndpoint(t *testing.T) {
 	}
 	for _, want := range []string{`"target":"lib:all"`, `"name":"netdata"`, `"pinned":[{"name":"mysql@8.4"`, `"restart":["mysql@8.4","netdata"]`, `"reason":"major"`, `"notes":["pinned-skipped:mysql@8.4"]`} {
 		if !strings.Contains(b, want) {
-			t.Errorf("rencana tanpa %s: %s", want, b)
+			t.Errorf("plan without %s: %s", want, b)
 		}
 	}
 	for _, bad := range []string{"a;b", "$(id)", "evil", "<script>"} {
 		if strings.Contains(b, bad) {
-			t.Errorf("nilai asing %q lolos: %s", bad, b)
+			t.Errorf("unknown value %q got through: %s", bad, b)
 		}
 	}
 	if !strings.Contains(o.Calls(), "CALL:[update][plan][lib:all][--json]") {
 		t.Fatalf("argv: %s", o.Calls())
 	}
-	// Penolakan lab diteruskan sebagai pesan (mis. formula di-pin), bukan 502 umum.
+	// A refusal by lab is passed on as a message (e.g. a pinned formula), not as a generic 502.
 	if c, b := o.GetJSON("/api/updates/plan?target=zz-refused"); c != 422 || !strings.Contains(b, "di-pin") {
 		t.Fatalf("%d %s", c, b)
 	}
@@ -70,17 +70,17 @@ func TestUpdatesInventoryEndpointCachedAndFiltered(t *testing.T) {
 	}
 	for _, bad := range []string{"x;y", `"kind":"hacker"`, "javascript:", "bad name"} {
 		if strings.Contains(b, bad) {
-			t.Errorf("%q lolos: %s", bad, b)
+			t.Errorf("%q got through: %s", bad, b)
 		}
 	}
 	n := strings.Count(o.Calls(), "[update][inventory]")
 	o.GetJSON("/api/updates/inventory")
 	if strings.Count(o.Calls(), "[update][inventory]") != n {
-		t.Fatal("inventaris harus dari cache dalam CheckTTL")
+		t.Fatal("the inventory should come from the cache within CheckTTL")
 	}
 	o.GetJSON("/api/updates/inventory?fresh=1")
 	if strings.Count(o.Calls(), "[update][inventory]") != n+1 {
-		t.Fatal("fresh=1 harus membaca ulang")
+		t.Fatal("fresh=1 should read again")
 	}
 }
 
@@ -92,9 +92,9 @@ func TestUpdateApplyPartialStatus(t *testing.T) {
 		t.Fatalf("%d %s", c, b)
 	}
 	if j := o.WaitJob(testenv.JobID(t, b)); j.Status != store.JobPartial {
-		t.Fatalf("kode keluar 3 pada update_apply harus 'sebagian': %+v", j)
+		t.Fatalf("exit code 3 from update_apply should give 'sebagian': %+v", j)
 	}
-	// Kode 3 pada aksi lain tetap gagal (arti 'sebagian' hanya untuk aksi yang mendukungnya).
+	// Code 3 from another action still means failure (only actions that support it give it the meaning 'sebagian').
 	os.WriteFile(filepath.Join(o.Home, "exit3"), nil, 0o644)
 	defer os.Remove(filepath.Join(o.Home, "exit3"))
 	o.Advance(store.StepupTTL + time.Second)
@@ -104,6 +104,6 @@ func TestUpdateApplyPartialStatus(t *testing.T) {
 		t.Fatalf("%d %s", c, b)
 	}
 	if j := o.WaitJob(testenv.JobID(t, b)); j.Status != "gagal" {
-		t.Fatalf("aksi lain dengan kode 3 harus gagal: %+v", j)
+		t.Fatalf("another action with code 3 should fail: %+v", j)
 	}
 }

@@ -41,7 +41,7 @@ describe("HistoryStorage", () => {
   beforeEach(() => { reply = info(); role = "admin"; posts.length = 0; postErr = null; });
   afterEach(cleanup);
 
-  it("menampilkan ukuran, jumlah, tertua, dan masa simpan tiap tabel; yang tetap tidak bisa diubah", async () => {
+  it("shows the size, count, oldest entry and retention of each table; the fixed ones cannot be changed", async () => {
     render(<HistoryStorage />);
     await ready();
     const rows = [...document.querySelectorAll("tbody tr")];
@@ -62,7 +62,7 @@ describe("HistoryStorage", () => {
     expect(save().disabled).toBe(true);
   });
 
-  it("validasi: di bawah batas atau bukan angka menonaktifkan Simpan dan menampilkan rentang", async () => {
+  it("validation: below the limit or not a number disables Save and shows the range", async () => {
     render(<HistoryStorage />);
     await ready();
     for (const bad of ["89", "abc", "9e2", "3651", "90.5", ""]) {
@@ -80,7 +80,7 @@ describe("HistoryStorage", () => {
     expect(save().disabled).toBe(false);
   });
 
-  it("menyimpan mengirim angka (bukan string), tanpa apply_now, lalu memuat ulang dan melapor", async () => {
+  it("saving sends numbers (not strings), without apply_now, then reloads and reports", async () => {
     render(<HistoryStorage />);
     await ready();
     type(inputs()[0], "200");
@@ -93,7 +93,7 @@ describe("HistoryStorage", () => {
     expect(inputs().map((i) => i.value)).toEqual(["200", "30"]);
   });
 
-  it("apply_now meminta konfirmasi dulu; baru setelah kata diketik mengirim dan melaporkan jumlah dibuang", async () => {
+  it("apply_now asks for confirmation first; only after the word is typed does it send and report how many were removed", async () => {
     render(<HistoryStorage />);
     await ready();
     type(inputs()[0], "100");
@@ -111,11 +111,11 @@ describe("HistoryStorage", () => {
     expect(posts[0][1]).toEqual({ audit_days: 100, jobs_days: 90, apply_now: true });
     await waitFor(() => expect(document.body.textContent).toMatch(/4.*9|9.*4/));
     expect(screen.queryByRole("dialog")).toBeNull();
-    await waitFor(() => expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false)); // tidak memangkas lagi tanpa disengaja
+    await waitFor(() => expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false)); // does not prune again by accident
     expect(save().disabled).toBe(true);
   });
 
-  it("apply_now tanpa perubahan angka tetap bisa disimpan (pangkas sekarang)", async () => {
+  it("apply_now can be saved without changing a number (prune now)", async () => {
     render(<HistoryStorage />);
     await ready();
     expect(save().disabled).toBe(true);
@@ -123,7 +123,7 @@ describe("HistoryStorage", () => {
     expect(save().disabled).toBe(false);
   });
 
-  it("galat server ditampilkan dan tidak menyatakan tersimpan", async () => {
+  it("a server error is shown and nothing claims that it was saved", async () => {
     postErr = new Error("masa simpan audit harus 90 sampai 3650 hari");
     render(<HistoryStorage />);
     await ready();
@@ -133,7 +133,7 @@ describe("HistoryStorage", () => {
     expect(document.body.textContent).not.toMatch(/Tersimpan\.|Saved\./);
   });
 
-  it("akun hanya-baca: isian dan tombol dikunci dengan penjelasan", async () => {
+  it("read-only account: the fields and the button are locked, with an explanation", async () => {
     role = "viewer";
     render(<HistoryStorage />);
     await ready();
@@ -143,12 +143,12 @@ describe("HistoryStorage", () => {
     expect(save().disabled).toBe(true);
   });
 
-  it("bentuk jawaban salah atau galat jaringan: pesan tak terbaca, tanpa form dan tanpa undefined", async () => {
+  it("wrong response shape or network error: a message that it cannot be read, without a form and without undefined", async () => {
     for (const bad of ["x", { tables: [] }, { ...info(), tables: [{ id: "audit" }] }, new Error("putus")]) {
       reply = bad;
       const { unmount } = render(<HistoryStorage />);
       await waitFor(() => expect(screen.getByText(/tidak terbaca|could not be read/)).toBeTruthy());
-      expect(within(screen.getByRole("alert")).getByRole("button")).toBeTruthy(); // bisa dicoba lagi dari kartunya
+      expect(within(screen.getByRole("alert")).getByRole("button")).toBeTruthy(); // can be retried from the card itself
       expect(document.querySelector("form")).toBeNull();
       expect(document.body.textContent).not.toContain("undefined");
       unmount();

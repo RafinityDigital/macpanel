@@ -6,7 +6,7 @@ import { CommandRow } from "../ui/CommandRow";
 import { useLanding } from "../ui/useLanding";
 import { applyCommand, LEVELS, planCommand, type LevelId } from "./model";
 
-/** Kartu terakhir di Pengaturan. Satu pilihan dibuka sekaligus; `focus` = datang dari tautan #/pengaturan/uninstall. */
+/** The last card in Settings. One choice open at a time; `focus` = arrived through the link #/pengaturan/uninstall. */
 export default function UninstallCard({ focus }: { focus: boolean }) {
   const t = useT();
   const [id, setId] = useState<LevelId>(1);

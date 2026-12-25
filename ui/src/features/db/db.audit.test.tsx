@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("tombol Buat di kartu PostgreSQL membuka formulir untuk PostgreSQL, bukan MariaDB", async () => {
+it("the Create button on the PostgreSQL card opens the form for PostgreSQL, not MariaDB", async () => {
   gets["/api/services"] = { services: services("running", "running", "running") };
   gets["/api/db"] = dbs({ mariadb: ["toko"] });
   render(<Databases />);
@@ -57,11 +57,11 @@ it("tombol Buat di kartu PostgreSQL membuka formulir untuk PostgreSQL, bukan Mar
   expect(posts[0]).toEqual({ url: "/api/db", body: { name: "app", engine: "pgsql" } });
 });
 
-it("mesin yang berhenti tidak bisa dipilih dan alasannya tertulis; semua mati: formulir mengatakannya sebelum dikirim", async () => {
+it("an engine that is stopped cannot be chosen and the reason is written; all stopped: the form says so before it is sent", async () => {
   const some = services("not_installed", "stopped", "running");
   expect(usableEngine(some)).toBe("pgsql");
-  expect(usableEngine(undefined)).toBe("mariadb"); // status belum terbaca: tidak menebak
-  expect(usableEngine(services("not_installed", "stopped", "not_installed"))).toBe("mysql"); // semua mati: yang terpasang tinggal dinyalakan
+  expect(usableEngine(undefined)).toBe("mariadb"); // status not read yet: no guessing
+  expect(usableEngine(services("not_installed", "stopped", "not_installed"))).toBe("mysql"); // all off: the installed one only has to be started
   expect(engineOption(some, "mysql")).toBe(`mysql (port 3307) · ${t("svc.state.stopped")}`);
   gets["/api/services"] = { services: services("stopped", "stopped", "stopped") };
   gets["/api/db"] = dbs({});
@@ -74,7 +74,7 @@ it("mesin yang berhenti tidak bisa dipilih dan alasannya tertulis; semua mati: f
   expect((dlg.querySelector("button.btn-primary") as HTMLButtonElement).disabled).toBe(true);
 });
 
-it("server yang belum terpasang tidak menawarkan ganti kata sandi, pengaturan, atau penelusur Redis", async () => {
+it("a server that is not installed does not offer a password change, settings, or the Redis browser", async () => {
   gets["/api/services"] = { services: [...services("not_installed", "running", "not_installed"), svc("redis", "not_installed", 6379)] };
   gets["/api/db"] = dbs({ mysql: ["toko"] });
   gets["/api/dbcfg/mysql"] = { keys: [] };
@@ -85,7 +85,7 @@ it("server yang belum terpasang tidak menawarkan ganti kata sandi, pengaturan, a
   expect(screen.queryByText(t("db.rd.title"))).toBeNull();
 });
 
-it("hasil deploy tampil tepat di bawah langkahnya, sebelum pengaturan webhook", async () => {
+it("the deploy result is shown right below its steps, before the webhook settings", async () => {
   gets["/api/sites/toko/deploy"] = { dir: "/srv/www/toko", php: "8.4", steps: [{ id: "git_pull", label: "git pull", on: true }], git: null };
   gets["/api/sites/toko/hook"] = { configured: false };
   render(<Deploy name="toko" />);

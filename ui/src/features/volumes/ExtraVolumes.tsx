@@ -3,7 +3,7 @@ import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { KIND_KEY, fullness, usedPct, type Volume } from "./model";
 
-/** Disk selain disk internal utama (eksternal, jaringan, image) untuk Ringkasan dan Pantau; sumbernya sama dengan kartu Disk terpasang. */
+/** Disks other than the main internal disk (external, network, image) for Overview and Monitor; same source as the Mounted disks card. */
 export default function ExtraVolumes({ volumes }: { volumes: Volume[] | null | undefined }) {
   const t = useT();
   const extra = (volumes ?? []).filter((v) => v.kind !== "internal");

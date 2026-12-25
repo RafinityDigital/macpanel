@@ -18,14 +18,14 @@ const ask = (label: string, button: string) => {
   return text;
 };
 
-describe("dialog Hentikan", () => {
+describe("Stop dialog", () => {
   beforeEach(() => {
     setLang("id");
     services = [svc("mariadb", "MariaDB", "Database"), svc("kuma", "Uptime Kuma", "Monitoring", { optional: true })];
   });
   afterEach(cleanup);
 
-  it("mengatakan layanannya tetap mati setelah Mac dimulai ulang", () => {
+  it("says that the service stays off after the Mac restarts", () => {
     expect(ask("Uptime Kuma", "Hentikan")).toContain("Uptime Kuma tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan Mulai.");
     const db = ask("MariaDB", "Hentikan");
     expect(db).toContain("Situs atau aplikasi yang memakainya tidak berfungsi selama layanan ini mati. MariaDB tetap mati, juga setelah Mac dimulai ulang");
@@ -34,7 +34,7 @@ describe("dialog Hentikan", () => {
     expect(ask("MariaDB", "Stop")).toContain("MariaDB stays off, even after the Mac restarts, until you press Start.");
   });
 
-  it("Docker mengikuti sakelar nyala otomatisnya", () => {
+  it("Docker follows its automatic start switch", () => {
     services = [svc("docker", "Docker", "Alat pengembangan", { autostart: false })];
     expect(ask("Docker", "Hentikan")).toContain("Docker tetap mati, juga setelah Mac dimulai ulang");
     services = [svc("docker", "Docker", "Alat pengembangan", { autostart: true })];
@@ -43,7 +43,7 @@ describe("dialog Hentikan", () => {
     expect(on).not.toContain("tetap mati");
   });
 
-  it("Mulai ulang tidak menjanjikan apa pun soal keadaan setelah reboot", () => {
+  it("Restart promises nothing about the state after a reboot", () => {
     const text = ask("MariaDB", "Mulai ulang");
     expect(text).toContain("akan terputus sebentar");
     expect(text).not.toContain("tetap mati");

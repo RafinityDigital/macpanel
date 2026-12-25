@@ -11,15 +11,15 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// startSession membuat sesi baru beserta metadata (User-Agent, IP) untuk daftar Sesi aktif di halaman Keamanan.
+// startSession creates a new session with its metadata (User-Agent, IP) for the Active sessions list on the Security page.
 func startSession(a *core.App, r *http.Request, uid int64, stage, ip string) (string, *store.Session) {
 	tok, ss := a.Store.NewSession(uid, stage, a.Now())
 	a.Store.SetSessionMeta(ss.ID, r.UserAgent(), ip)
 	return tok, ss
 }
 
-// loginDone mencatat IP login (untuk peringatan perangkat baru, sekali per perangkat) lalu menulis audit login
-// berhasil. Urutan penting: NoteLogin membaca riwayat audit sebelum baris login ini ada.
+// loginDone records the IP of the login (for the new device alert, once per device), then writes the audit entry of the successful login. The order matters:
+// NoteLogin reads the audit history before the row of this login exists.
 func loginDone(a *core.App, r *http.Request, name, action, ip string) {
 	ua := core.UADetail(r.UserAgent())
 	a.Store.NoteLogin(name, ip, ua, a.Now())
@@ -31,14 +31,14 @@ type sessionView struct {
 	Browser  string `json:"browser"`
 	OS       string `json:"os"`
 	IP       string `json:"ip"`
-	Device   string `json:"device"` // nama perangkat tailnet; "" bila IP bukan perangkat tailnet yang dikenal
+	Device   string `json:"device"` // name of the tailnet device; "" when the IP is not a known tailnet device
 	Created  int64  `json:"created"`
 	LastSeen int64  `json:"last_seen"`
 	Expires  int64  `json:"expires"`
 	Current  bool   `json:"current"`
 }
 
-// Sessions: sesi login yang masih hidup milik akun ini.
+// Sessions: the login sessions of this account that are still alive.
 func Sessions(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) {
 		return
@@ -57,7 +57,7 @@ func Sessions(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	core.WriteJSON(w, 200, map[string]any{"sessions": out, "tailnet_error": nullable(tn.Err), "idle_minutes": int(ss.Idle.Minutes()), "idle_choices": store.IdleChoices})
 }
 
-// SessionIdle mengubah lama tanpa sentuhan sebelum sesi berakhir. Berlaku untuk semua akun dan langsung untuk sesi yang sedang berjalan.
+// SessionIdle changes how long a session may stay idle before it ends. It applies to all accounts, and at once to sessions that are already running.
 func SessionIdle(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.AdminOnly(w, ss) {
 		return
@@ -83,7 +83,7 @@ func SessionIdle(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	core.WriteJSON(w, 200, map[string]any{"ok": true, "idle_minutes": in.Minutes})
 }
 
-// SessionRevoke mengeluarkan satu sesi lain milik akun ini. Sesi yang sedang dipakai keluar lewat tombol Keluar biasa.
+// SessionRevoke signs out one other session of this account. The session in use is signed out with the normal Sign out button.
 func SessionRevoke(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) {
 		return
@@ -117,7 +117,7 @@ func SessionRevoke(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	core.WriteJSON(w, 200, map[string]bool{"ok": true})
 }
 
-// SessionRevokeOthers mengeluarkan semua sesi akun ini kecuali sesi yang sedang dipakai.
+// SessionRevokeOthers signs out all sessions of this account except the one in use.
 func SessionRevokeOthers(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) {
 		return
@@ -159,8 +159,7 @@ func nullable(s string) *string {
 	return &s
 }
 
-// tailnetIfNeeded membaca daftar perangkat tailnet hanya bila ada IP tailnet yang perlu dinamai
-// (membaca daftar menjalankan lab; IP loopback/LAN tidak butuh).
+// tailnetIfNeeded reads the tailnet device list only when there is a tailnet IP to name (reading the list runs lab; loopback/LAN IPs do not need it).
 func tailnetIfNeeded(a *core.App, ips func(yield func(string))) core.TailnetSnap {
 	need := false
 	ips(func(ip string) { need = need || core.IsTailnetIP(ip) })
@@ -170,7 +169,7 @@ func tailnetIfNeeded(a *core.App, ips func(yield func(string))) core.TailnetSnap
 	return core.Tailnet(a)
 }
 
-// LoginDays: rentang riwayat login yang ditampilkan.
+// LoginDays: how many days of login history are shown.
 const LoginDays = 90
 
 type loginView struct {
@@ -186,8 +185,8 @@ type loginView struct {
 
 var loginResult = map[string]string{"login_ok": "ok", "login_ok_no2fa": "ok_no2fa", "login_trusted": "trusted", "login_fail": "fail_password", "totp_fail": "fail_totp", "login_locked": "locked", "totp_locked": "locked", "logout": "logout"}
 
-// LoginHistory: riwayat login 90 hari terakhir dari jejak audit. Admin melihat semua akun (termasuk nama yang
-// dicoba tetapi tidak ada); akun lain hanya melihat miliknya.
+// LoginHistory: the login history of the last 90 days from the audit trail. An admin sees all accounts (including names that were tried but do not exist);
+// other accounts see only their own.
 func LoginHistory(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) {
 		return
@@ -236,7 +235,7 @@ type newLoginView struct {
 	OS      string `json:"os"`
 }
 
-// NewLogins: login dari perangkat atau IP yang belum pernah dipakai akun itu (24 jam terakhir, belum ditandai dikenali).
+// NewLogins: logins from a device or IP that the account has never used before (last 24 hours, not yet marked as recognized).
 func NewLogins(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) {
 		return
@@ -259,7 +258,7 @@ func NewLogins(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	core.WriteJSON(w, 200, map[string]any{"rows": out})
 }
 
-// NewLoginAck menandai login baru sebagai dikenali (peringatannya hilang). Admin boleh untuk akun mana pun.
+// NewLoginAck marks a new login as recognized (its alert goes away). An admin may do this for any account.
 func NewLoginAck(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) {
 		return

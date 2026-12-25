@@ -1,4 +1,4 @@
-"""Tes pembaca YAML untuk berkas Clash yang tidak dipercaya: bentuk yang lazim terbaca persis, yang berbahaya atau ambigu ditolak, tidak pernah macet."""
+"""Tests of the YAML reader for untrusted Clash files: common forms are read exactly, dangerous or ambiguous ones are rejected, and it never hangs."""
 
 import time
 
@@ -43,7 +43,7 @@ def test_full_file_reads_only_proxies():
         "ws-opts": {"path": "/x?ed=2048", "headers": {"Host": "a.example"}},
         "alpn": ["h2", "http/1.1"],
     }
-    assert b == {"name": "🇸🇬 It's", "type": "ss", "port": "1", "password": "0123", "l": ["a", "b,c"], "udp": "true"}  # 0123 tidak menjadi angka
+    assert b == {"name": "🇸🇬 It's", "type": "ss", "port": "1", "password": "0123", "l": ["a", "b,c"], "udp": "true"}  # 0123 does not become a number
 
 
 @pytest.mark.parametrize(

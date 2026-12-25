@@ -51,7 +51,7 @@ describe("AppsSection", () => {
   beforeEach(() => { reply = null; posts.length = 0; postErr = null; jobDone = null; });
   afterEach(cleanup);
 
-  it("belum pernah dicari: ajakan, tanpa daftar dan tanpa bar hapus", async () => {
+  it("never searched yet: a prompt to search, without a list and without a remove bar", async () => {
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(screen.getByText(ui("has been run yet", "belum pernah dijalankan"))).toBeTruthy());
     expect(document.querySelector(".crow")).toBeNull();
@@ -59,7 +59,7 @@ describe("AppsSection", () => {
     expect(primary().textContent).toMatch(ui("Find apps", "Cari aplikasi"));
   });
 
-  it("status ditulis dan hanya yang ok bisa dipilih lewat jalur apa pun", async () => {
+  it("the status is written out and only those with ok can be selected, by any route", async () => {
     reply = scanOf([row(0, "ok"), row(1, "root"), row(2, "protected"), row(3, "unknown"), row(4, "procs"), row(5, "running")]);
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(6));
@@ -68,12 +68,12 @@ describe("AppsSection", () => {
     expect(boxes().map((b) => b.checked)).toEqual([false, false, false, false, false, false]);
     const txt = document.querySelector(".fold")!.textContent ?? "";
     for (const w of ["Can be removed|Bisa dihapus", "Needs admin|Butuh admin", "Protected|Dilindungi", "Cannot read app|Aplikasi tidak terbaca", "Processes unchecked|Proses belum diperiksa", "Running now|Sedang berjalan"]) expect(txt).toMatch(new RegExp(w));
-    // Yang terkunci bergembok dengan sebabnya; chip hanya untuk yang bisa dihapus.
+    // Locked ones have a padlock with the reason; a chip is only for what can be removed.
     expect(document.querySelectorAll(".crow .chip").length).toBe(1);
     expect(document.querySelectorAll(".crow .is-locked svg.lucide-lock").length).toBe(5);
   });
 
-  it("aplikasi yang dipasang lewat Homebrew terkunci dengan sebab dan tautan ke halaman Paket", async () => {
+  it("an app installed with Homebrew is locked, with the reason and a link to the Packages page", async () => {
     reply = scanOf([row(0, "cask"), row(1)]);
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(2));
@@ -82,18 +82,18 @@ describe("AppsSection", () => {
     expect(why.length).toBe(1);
     expect(why[0].textContent).toMatch(ui("Installed with Homebrew; remove it in System › Packages", "Dipasang lewat Homebrew; hapus di Sistem › Paket"));
     expect(why[0].querySelector("a")!.getAttribute("href")).toBe("#/sistem/terpasang");
-    expect(why[0].closest("label")).toBeNull(); // tautan di dalam label ikut mencentang kotaknya
+    expect(why[0].closest("label")).toBeNull(); // a link inside the label would tick the box as well
     expect(why[0].closest(".crow")!.textContent).toContain("App0");
   });
 
-  it("tanpa aplikasi layak tidak ada bar hapus", async () => {
+  it("without an eligible app there is no remove bar", async () => {
     reply = scanOf([row(0, "root"), row(1, "protected")]);
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(2));
     expect(document.querySelector(".sticky-bar")).toBeNull();
   });
 
-  it("batas 10 pilihan: kotak lain terkunci, yang sudah dipilih tetap bisa dilepas", async () => {
+  it("limit of 10 selections: the other boxes are locked, selected ones can still be cleared", async () => {
     reply = scanOf(Array.from({ length: 12 }, (_, i) => row(i)));
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(APPS_PAGE));
@@ -108,7 +108,7 @@ describe("AppsSection", () => {
     expect(boxes().filter((b) => b.checked).length).toBe(1);
   });
 
-  it("dialog menulis apa yang dipindah dan dipertahankan; POST hanya id terpilih lalu muat ulang", async () => {
+  it("the dialog says what is moved and what is kept; POSTs only the selected ids, then reloads", async () => {
     reply = scanOf([row(0), row(1, "root"), row(2)]);
     const done = vi.fn();
     render(<AppsSection onDone={done} />);
@@ -140,7 +140,7 @@ describe("AppsSection", () => {
     expect(document.querySelector(".sticky-bar")).toBeNull();
   });
 
-  it("setelah hapus seleksi dikosongkan walau daftar yang sama masih memuat aplikasinya", async () => {
+  it("after a removal the selection is cleared even when the same list still contains the apps", async () => {
     reply = scanOf([row(0), row(2)]);
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(2));
@@ -156,7 +156,7 @@ describe("AppsSection", () => {
     await waitFor(() => expect(boxes().map((b) => b.checked)).toEqual([false, false]));
   });
 
-  it("ringkasan memuat aplikasi ditambah sisa yang ikut dipindah", async () => {
+  it("the summary counts the app plus the leftovers that are moved with it", async () => {
     reply = scanOf([row(0, "ok", { bytes: 5_000_000, trash_bytes: 3_000_000 })]);
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(1));
@@ -164,7 +164,7 @@ describe("AppsSection", () => {
     expect(document.querySelector(".sticky-bar")!.textContent).toMatch(/8(\.0)? MB/);
   });
 
-  it("cari pertama kali: POST scan, tombol sibuk, lalu daftarnya tampil", async () => {
+  it("first search: POST scan, busy button, then the list appears", async () => {
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(primary()).toBeTruthy());
     fireEvent.click(primary());
@@ -177,7 +177,7 @@ describe("AppsSection", () => {
     await waitFor(() => expect(names().length).toBe(2));
   });
 
-  it("Analisis ulang di halaman (tick): daftar dimuat lagi dan pilihan lama dikosongkan", async () => {
+  it("Analyze again on the page (tick): the list is loaded again and the old selection is cleared", async () => {
     reply = scanOf([row(0)]);
     const { rerender } = render(<AppsSection tick={0} onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(1));
@@ -188,7 +188,7 @@ describe("AppsSection", () => {
     expect(boxes().every((b) => !b.checked)).toBe(true);
   });
 
-  it("galat memulai pencarian ditampilkan dan tombol aktif lagi", async () => {
+  it("an error when starting the search is shown and the button is enabled again", async () => {
     postErr = new Error("hanya admin");
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(primary()).toBeTruthy());
@@ -197,7 +197,7 @@ describe("AppsSection", () => {
     expect(primary().disabled).toBe(false);
   });
 
-  it("proses tak terperiksa diberi tahu; kosong menampilkan pesan", async () => {
+  it("unchecked processes are reported; an empty list shows a message", async () => {
     reply = scanOf([row(0, "procs")], { procs_ok: false });
     render(<AppsSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(1));
@@ -209,7 +209,7 @@ describe("AppsSection", () => {
     expect(document.querySelector(".alert")).toBeNull();
   });
 
-  it("bentuk salah atau galat jaringan: tidak terbaca, tanpa undefined", async () => {
+  it("a wrong shape or a network error: unreadable, without undefined", async () => {
     const ok = scanOf([row(0)]);
     for (const b of ["x", { rows: [] }, { ...ok, procs_ok: "ya" }, { ...ok, rows: [{ ...row(0), state: "boleh" }] }, { ...ok, rows: [{ ...row(0), leftovers: {} }] }, { ...ok, rows: [{ ...row(0), leftovers: [{ kind: "caches", path: "x", bytes: 1, action: "hapus" }] }] }, { ...ok, rows: [{ ...row(0), bytes: "1" }] }, { ...ok, rows: [{ ...row(0), trash_bytes: "1" }] }, new Error("putus")]) {
       reply = b;
@@ -222,12 +222,12 @@ describe("AppsSection", () => {
     }
   });
 
-  it("centang tetap ada saat pemindaian lain selesai, dan baru dikosongkan bila hasil pindai aplikasinya baru", async () => {
+  it("ticks stay when another scan finishes, and are cleared only when the app scan itself has a new result", async () => {
     reply = scanOf([row(0), row(1)], { at: 1000 });
     const { rerender } = render(<AppsSection tick={0} onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(2));
     fireEvent.click(boxes()[0]);
-    rerender(<AppsSection tick={1} onDone={() => {}} />); // pembersihan atau pemindaian bagian lain selesai
+    rerender(<AppsSection tick={1} onDone={() => {}} />); // a cleanup or a scan of another section finished
     await new Promise((r) => setTimeout(r, 20));
     expect(boxes().map((b) => b.checked)).toEqual([true, false]);
     reply = scanOf([row(0), row(1), row(2)], { at: 2000 });

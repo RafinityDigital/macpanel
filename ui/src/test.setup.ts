@@ -1,3 +1,3 @@
-// Tes memakai bahasa Indonesia secara deterministik (jsdom melaporkan en-US; lingkungan node tak punya localStorage).
+// Tests always use Indonesian, to be deterministic (jsdom reports en-US; the node environment has no localStorage).
 import { setLang } from "./i18n";
 setLang("id");

@@ -9,8 +9,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// headerEngine mengenali judul bagian dari `lab db list`, dengan atau tanpa nomor versi
-// ("MariaDB:", "MariaDB 11.8:", "PostgreSQL 17:"); versi sengaja tidak di-hardcode.
+// headerEngine recognizes the section headings of `lab db list`, with or without a version number ("MariaDB:", "MariaDB 11.8:", "PostgreSQL 17:"); versions are
+// deliberately not hardcoded.
 func headerEngine(t string) string {
 	name := strings.TrimSuffix(t, ":")
 	if i := strings.IndexByte(name, ' '); i > 0 {
@@ -41,7 +41,7 @@ func ParseDBList(out string) map[string][]string {
 	return res
 }
 
-// DBSizes membaca ukuran (byte) tiap database dari `lab db sizes`. Gagal membaca tidak menggagalkan halaman: UI hanya tidak menampilkan ukuran.
+// DBSizes reads the size (bytes) of every database from `lab db sizes`. A failed read does not break the page: the UI just does not show the sizes.
 func DBSizes(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	res := a.RunLab([]string{"db", "sizes"}, "")
 	if res.Code != 0 {
@@ -76,7 +76,7 @@ func DBList(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessio
 	core.WriteJSON(w, 200, map[string]any{"databases": ParseDBList(res.Out), "system": []string{"dev"}})
 }
 
-// systemDBs adalah database/akun milik server sendiri; panel tidak boleh menghapus atau men-dump-nya (lab juga menolak).
+// systemDBs are the databases/accounts of the server itself; the panel must not drop or dump them (lab refuses too).
 var systemDBs = map[string]bool{"dev": true, "postgres": true, "template0": true, "template1": true, "mysql": true, "sys": true, "root": true, "admin": true, "information_schema": true, "performance_schema": true}
 
 func ValidEngine(e string) bool { return e == "mariadb" || e == "mysql" || e == "pgsql" }
@@ -115,8 +115,8 @@ func DBCreate(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	a.Record(w, ss, a.ClientIP(r), "db_create", in.Engine+"/"+in.Name, a.Mutate(args, ""))
 }
 
-// mutateLong = Mutate dengan batas aksi lama. Dump (juga yang selalu dibuat sebelum hapus) tumbuh bersama datanya; lewat batas aksi cepat prosesnya
-// di-SIGKILL, jadi database besar tidak pernah bisa di-dump atau dihapus dari panel.
+// mutateLong = Mutate with the time limit for long actions. A dump (also the one that is always made before a drop) grows with its data; past the limit for
+// quick actions the process gets SIGKILL, so a large database could never be dumped or dropped from the panel.
 func mutateLong(a *core.App, args []string, stdin string) core.Result {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -148,6 +148,6 @@ func DBDrop(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	// `lab db drop` meminta nama diketik ulang lewat stdin; konfirmasi manusia sudah dilakukan di atas.
+	// `lab db drop` asks for the name to be typed again on stdin; the confirmation by a person already happened above.
 	a.Record(w, ss, a.ClientIP(r), "db_drop", engine+"/"+name, mutateLong(a, []string{"db", "drop", name, "--engine", engine}, name+"\n"))
 }

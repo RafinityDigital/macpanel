@@ -63,7 +63,7 @@ def codes(p):
     return [c for c, _ in rc.diagnose(p)]
 
 
-DEAD = 2**22 + 12345  # pid yang hampir pasti tidak ada
+DEAD = 2**22 + 12345  # a pid that almost certainly does not exist
 
 
 def test_healthy_service_has_no_findings_and_recover_does_nothing():
@@ -102,12 +102,12 @@ def test_stale_lock_is_cleared_but_a_live_lock_refuses_everything():
     q = Fake(up=False, frozen=True, lock=os.getpid())
     with pytest.raises(sw.SwitchError, match="masih berjalan"):
         rc.recover(q, log=lambda m: None)
-    assert q.calls == [], "pindah versi yang masih jalan tidak boleh disentuh"
+    assert q.calls == [], "a version switch that is still running must not be touched"
 
 
 @pytest.mark.parametrize("pid", [0, -1])
 def test_corrupt_lock_content_is_stale_not_alive(pid):
-    # os.kill(0, 0) menandai seluruh grup proses sebagai hidup: pid <= 0 tidak boleh dianggap proses yang berjalan
+    # os.kill(0, 0) marks the whole process group as alive: pid <= 0 must not count as a running process
     p = Fake(lock=pid)
     assert codes(p) == ["lock_stale"]
     assert rc.recover(p, log=lambda m: None) == ["kunci basi dibersihkan"]
@@ -154,7 +154,7 @@ def test_recover_is_idempotent():
     assert rc.recover(p, log=lambda m: None) == []
 
 
-# ---- LiveProbes: berkas konfigurasi pada folder sementara
+# ---- LiveProbes: configuration files in a temporary folder
 
 
 def make_live(eng, tmp_path):
@@ -182,7 +182,7 @@ def test_mariadb_drift_detected_and_restored_from_the_matching_backup(tmp_path, 
     monkeypatch.setattr(dv.MariaLive, "cnf_path", cnf)
     old_plist = plist_for("mariadb@11.8")
     pl.write_bytes(plist_for("mariadb@12.3"))
-    (la / "com.macminiops.mariadb.plist.bak-A").write_bytes(plist_for("mariadb@10.11"))  # cadangan tak cocok
+    (la / "com.macminiops.mariadb.plist.bak-A").write_bytes(plist_for("mariadb@10.11"))  # backup that does not match
     (la / "com.macminiops.mariadb.plist.bak-B").write_bytes(old_plist)
     Path(str(cnf) + ".bak-B").write_text("[mysqld]\ndatadir = /opt/homebrew/var/mariadb\n")
     assert "mariadb@12.3" in p.drift()

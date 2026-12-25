@@ -1,4 +1,4 @@
-// Model murni (tanpa React) untuk tab Proxy. Diuji di model.test.ts.
+// Pure model (no React) for the Proxy tab. Tested in model.test.ts.
 
 export type WarpState = "connected" | "connecting" | "disconnected" | "unavailable";
 
@@ -11,7 +11,7 @@ export interface WarpStatus {
   mode: string;
   mode_raw: string;
   mode_safe: boolean;
-  /** Terowongan penuh yang dipasang Semua aplikasi; dikembalikan ke mode Proxy saat dimatikan. */
+  /** A full tunnel set up by All apps; put back into Proxy mode when it is turned off. */
   full?: boolean;
   proxy_port: number;
   proxy_alive: boolean;
@@ -19,7 +19,7 @@ export interface WarpStatus {
     enabled: boolean;
     services: { service: string; enabled: boolean; server: string; port: number; foreign: boolean }[];
     guard: boolean;
-    /** Mode ketat: koneksi yang mati menahan lalu lintas, proxy sistem tidak dimatikan. */
+    /** Strict mode: a dead connection holds the traffic, the system proxy is not turned off. */
     strict?: boolean;
     held?: { at: number } | null;
     bypass: string[];
@@ -39,20 +39,20 @@ export interface IpSide {
 }
 
 export interface IpCheck {
-  /** Id koneksi yang diuji; null bila tidak ada yang dipilih (hanya jalur langsung yang diperiksa). */
+  /** Id of the tested connection; null when none is chosen (only the direct path is checked). */
   source: string | null;
-  /** Tanpa proxy. Bukan berarti IP rumah: router bisa saja memakai VPN sendiri. */
+  /** Without a proxy. That does not mean the home IP: the router may use a VPN of its own. */
   direct: IpSide;
   proxy: IpSide;
   hidden: boolean;
-  /** Salah satu jalur gagal: tidak bisa dibandingkan. Panel lama tidak mengirimnya; hitung ulang di ipVerdict. */
+  /** One of the paths failed: they cannot be compared. An old panel does not send this; ipVerdict works it out again. */
   unknown?: boolean;
   at: number;
 }
 
 export type IpVerdict = "hidden" | "notHidden" | "unknown";
 
-/** Kesimpulan cek IP. Jalur yang gagal bukan bukti IP bocor, jadi hasilnya "tidak bisa dipastikan", bukan merah. */
+/** The verdict of the IP check. A failed path is no proof of a leaked IP, so the result is "can't tell", not red. */
 export function ipVerdict(ip: IpCheck): IpVerdict {
   if (ip.hidden) return "hidden";
   if (ip.unknown ?? !(ip.direct.ip && ip.proxy.ip)) return "unknown";
@@ -63,7 +63,7 @@ export const IP_VERDICT_TONE = { hidden: "ok", notHidden: "warn", unknown: "warn
 
 export type Phase = "notinstalled" | "unregistered" | "unsafe" | "off" | "connecting" | "dns" | "ready" | "full";
 
-/** Satu kata untuk keadaan WARP. Urutan penting: mode tidak aman lebih penting daripada tersambung atau tidak. */
+/** One word for the state of WARP. The order matters: an unsafe mode is more important than being connected or not. */
 export function phase(w: WarpStatus): Phase {
   if (!w.installed || !w.cli) return "notinstalled";
   if (!w.registered) return "unregistered";
@@ -74,12 +74,12 @@ export function phase(w: WarpStatus): Phase {
   return w.mode === "proxy" && w.proxy_alive ? "ready" : "dns";
 }
 
-/** WARP siap dipakai proxy sistem: tersambung, mode proxy, dan portnya melayani. Koneksi lain: lihat isReady di proxyModel. */
+/** WARP is ready for the system proxy: connected, in proxy mode, and its port is serving. Other connections: see isReady in proxyModel. */
 export function canSysproxy(w: WarpStatus): boolean {
   return w.state === "connected" && w.mode === "proxy" && w.proxy_alive;
 }
 
-/** Terowongan penuh, dipasang panel atau dari aplikasi WARP: bisa membawa Semua aplikasi, tetapi tidak punya port untuk proxy sistem. */
+/** Full tunnel, set up by the panel or from the WARP app: can carry All apps, but has no port for the system proxy. */
 export const fullTunnel = (w: WarpStatus) => w.state === "connected" && w.mode === "warp";
 
 export function foreignServices(w: WarpStatus): string[] {
@@ -97,7 +97,7 @@ export const PHASE_TONE: Record<Phase, "ok" | "warn" | "bad" | "mute" | "info"> 
   full: "ok",
 };
 
-/** Baris `lab warp app status`. `uses_warp` = memakai proxy dari panel, lewat koneksi apa pun (nama lama dipertahankan). */
+/** A row of `lab warp app status`. `uses_warp` = uses the proxy of the panel, through any connection (the old name is kept). */
 export interface AppProxy {
   id: string;
   name: string;
@@ -115,10 +115,10 @@ export interface AppProxy {
   services?: string[];
 }
 
-/** Berapa lama pemberitahuan "sempat mati, mulai ulang browser" ditampilkan setelah proxy sistem menyala lagi. */
+/** How long the notice "was off, restart the browser" is shown after the system proxy is back on. */
 export const BACK_ON_NOTICE_S = 6 * 3600;
 
-/** Proxy sistem sempat dimatikan penjaga dan baru menyala lagi: kembalikan rentangnya selama masih relevan, selain itu null. */
+/** The guard had turned the system proxy off and it came back on recently: returns that period while it is still relevant, otherwise null. */
 export function recentOutage(sp: WarpStatus["sysproxy"], nowS: number): { from: number; to: number } | null {
   const lo = sp.last_off;
   if (!sp.enabled || !lo || typeof lo.off_at !== "number" || typeof lo.on_at !== "number") return null;

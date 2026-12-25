@@ -7,7 +7,7 @@ function Boom(): never {
   throw new Error("meledak");
 }
 describe("ErrorBoundary", () => {
-  it("galat render menampilkan pesan, bukan layar kosong", () => {
+  it("a render error shows a message, not an empty screen", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     render(<ErrorBoundary><Boom /></ErrorBoundary>);
     expect(screen.getByRole("alert").textContent).toContain("meledak");

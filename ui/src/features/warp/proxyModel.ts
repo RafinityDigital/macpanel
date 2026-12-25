@@ -1,15 +1,16 @@
-// Model murni (tanpa React) untuk susunan tab Proxy: apa yang sedang dipakai, apa yang boleh dilakukan. Diuji di proxyModel.test.ts.
+// Pure model (no React) for the layout of the Proxy tab: what is in use, what may be done. Tested in proxyModel.test.ts.
 import { canSysproxy, foreignServices, fullTunnel, type AppProxy, type IpCheck, type WarpStatus } from "./model";
 import { liveState, sameIp, sourceReady, type EgressSource, type EgressStatus } from "./egressModel";
 import { tunEngaged, type TunStatus } from "./tunModel";
 
-/** Nama yang dibaca pengguna: pilihannya sendiri, lalu nama baku atau id. */
+/** The name the user reads: their own choice, then the standard name or the id. */
 export const sourceName = (s: Pick<EgressSource, "id" | "kind" | "label">) => s.label || (s.kind === "warp" ? "Cloudflare WARP" : s.kind === "tor" ? "Tor" : s.id);
 
-/** via = keluar lewat koneksi terpilih; down = menyala tetapi koneksinya tidak menjawab; held = sama, tetapi mode ketat menahannya; foreign = macOS memakai proxy lain; direct = tanpa proxy;
- *  outside = proxy panel mati, tetapi WARP memegang semua lalu lintas karena dinyalakan dari aplikasinya; starting, paused, unknown = hanya cakupan Semua aplikasi. */
+/** via = goes out through the chosen connection; down = on but the connection does not answer; held = the same, but strict mode holds it; foreign = macOS uses
+ *  another proxy; direct = without a proxy; outside = the panel's proxy is off, but WARP holds all traffic because it was turned on from its app; starting,
+ *  paused, unknown = only for the All apps coverage. */
 export type Exit = "via" | "down" | "held" | "foreign" | "direct" | "outside" | "starting" | "paused" | "unknown";
-/** Aplikasi mana yang lewat proxy. "all" selalu menang: selama menyala, proxy sistem di bawahnya tidak mengubah apa pun. */
+/** Which apps go through the proxy. "all" always wins: while it is on, the system proxy below it changes nothing. */
 export type Cover = "system" | "all";
 
 export interface ProxyView {
@@ -20,10 +21,10 @@ export interface ProxyView {
   cover: Cover | null;
 }
 
-/** Koneksi terpilih bisa melayani proxy sistem? WARP sebagai terowongan penuh tidak menyediakan portnya. */
+/** Can the chosen connection serve the system proxy? WARP as a full tunnel does not provide the port for it. */
 export const sysReady = (v: ProxyView, w: WarpStatus) => v.ready && (v.chosen?.kind !== "warp" || canSysproxy(w));
 
-/** WARP yang tersambung dalam mode DNS tidak menyediakan proxy, jadi kesiapannya dibaca dari status WARP, bukan dari portnya saja. */
+/** WARP connected in DNS mode does not provide a proxy, so its readiness is read from the WARP status, not from the port alone. */
 export function isReady(s: EgressSource, w: WarpStatus): boolean {
   return s.kind === "warp" ? canSysproxy(w) || fullTunnel(w) : sourceReady(s);
 }
@@ -41,10 +42,10 @@ export function proxyView(w: WarpStatus, e: EgressStatus, tun?: TunStatus | null
   return { chosen, on, ready, exit: on ? (ready ? "via" : w.sysproxy.strict ? "held" : "down") : foreignServices(w).length ? "foreign" : fullTunnel(w) ? "outside" : "direct", cover: on ? "system" : null };
 }
 
-/** Apa yang ikut pada cakupan Semua aplikasi. maybe = baru diketahui sesudah panel mengujinya saat dinyalakan. */
+/** What is included in the All apps coverage. maybe = only known after the panel has tested it while turning on. */
 export const udpWith = (s: EgressSource | null): "both" | "tcp" | "maybe" => (s?.kind === "warp" ? "both" : s?.kind === "tor" ? "tcp" : "maybe");
 
-/** Satu keadaan per baris. Urutan: yang rusak, yang tidak mengubah IP, lalu tanda pilihan. */
+/** One state per row. Order: what is broken, what does not change the IP, then the mark of the choice. */
 export type RowState = "old" | "live" | "exposed" | "used" | "chosen" | "ready";
 
 export function rowState(s: EgressSource, w: WarpStatus, v: ProxyView): RowState {
@@ -53,24 +54,24 @@ export function rowState(s: EgressSource, w: WarpStatus, v: ProxyView): RowState
   if (s.kind === "warp" && v.exit === "outside") return "used";
   if (sameIp(s)) return "exposed";
   if (s.id !== v.chosen?.id) return "ready";
-  // Menyala tetapi terjeda, ditahan, atau tidak menjawab: Status mengatakan itu, jadi barisnya tidak boleh mengaku sedang dipakai.
+  // On but paused, held, or not answering: Status says so, so the row must not claim to be in use.
   return v.exit === "via" ? "used" : "chosen";
 }
 
-/** Proxy masih lewat koneksi ini, jadi menghapusnya harus didahului mematikan proxy. Sama dengan penolakan di lab. */
+/** The proxy still goes through this connection, so the proxy must be turned off before it can be deleted. Same as the refusal in lab. */
 export function carriesProxy(s: EgressSource, w: WarpStatus, e: EgressStatus, tun?: TunStatus | null): boolean {
   if (tunEngaged(tun) && s.id === (tun?.source ?? e.active)) return true;
   return w.sysproxy.enabled && (s.id === e.active || w.sysproxy.services.some((x) => x.enabled && x.port === s.port));
 }
 
-/** Rincian dibuka sendiri bila ada yang harus dikerjakan di dalamnya. */
+/** The details open on their own when there is something to do in them. */
 export function needsAttention(s: EgressSource, w: WarpStatus, e: EgressStatus): boolean {
   if (s.kind === "old") return false;
   if (s.kind === "warp" && (!w.registered || !w.mode_safe)) return true;
   return s.id === e.active && !isReady(s, w) && liveState(s) !== "starting";
 }
 
-/** IP keluar terakhir yang diketahui untuk jalur yang sedang dipakai; tidak pernah diukur sendiri saat halaman disegarkan. */
+/** The last known exit IP of the path in use; never measured on its own when the page refreshes. */
 export function knownIp(v: ProxyView, ip: IpCheck | null): { ip: string; at: number } | null {
   if (v.exit === "direct" || v.exit === "outside") return ip?.direct.ip ? { ip: ip.direct.ip, at: ip.at } : null;
   if (v.exit !== "via" || !v.chosen) return null;
@@ -80,8 +81,8 @@ export function knownIp(v: ProxyView, ip: IpCheck | null): { ip: string; at: num
   return last;
 }
 
-/** Ukuran IP yang lebih tua dari ini tidak lagi ditulis sebagai IP sekarang; jaringannya bisa sudah berganti. */
+/** An IP measurement older than this is no longer shown as the current IP; the network may have changed. */
 export const freshIp = (at: number, now: number) => now - at < 15 * 60;
 
-/** Aplikasi Docker yang sakelarnya masih menyala dari kartu lama. */
+/** Docker apps whose switch is still on from the old card. */
 export const appsStillOn = (apps: AppProxy[] | undefined) => (apps ?? []).filter((a) => a.uses_warp);

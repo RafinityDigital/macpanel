@@ -3,13 +3,13 @@ import { t } from "../../i18n";
 export type SshKind = "password" | "root" | "kbd";
 export type SshTone = "ok" | "warn" | "bad";
 
-/** `is_default`: tidak ada baris config yang mengaturnya, jadi yang berlaku bawaan OpenSSH. */
+/** `is_default`: no config line sets it, so the OpenSSH default applies. */
 export interface SshOpt {
   value: string;
   is_default: boolean;
 }
 
-/** GET /api/sys/security. `unreadable`: berkas config yang tidak bisa dibaca panel; isinya bisa saja menang atas nilai di sini. */
+/** GET /api/sys/security. `unreadable`: config files that the panel cannot read; their content may well win over the values here. */
 export interface SecInfo {
   firewall: boolean | null;
   ssh: { password_auth: SshOpt; root_login: SshOpt; kbd_interactive: SshOpt; unreadable: string[] };
@@ -23,7 +23,7 @@ function known(kind: SshKind, v: string): { text: string; tone: SshTone } | null
   return null;
 }
 
-/** Nilai sshd mentah (no, yes, prohibit-password, ...) -> teks dan nada yang bisa dipahami; nilai tak dikenal tampil apa adanya dengan nada waspada. */
+/** Raw sshd value (no, yes, prohibit-password, ...) -> an understandable text and tone; an unknown value is shown as it is with a caution tone. */
 export function sshState(kind: SshKind, o: SshOpt): { text: string; tone: SshTone } {
   const v = o.value.trim().toLowerCase();
   if (!v) return { text: t("fmt.na"), tone: "warn" };
@@ -31,7 +31,7 @@ export function sshState(kind: SshKind, o: SshOpt): { text: string; tone: SshTon
   return o.is_default ? { ...s, text: t("system.sec.default", { v: s.text }) } : s;
 }
 
-/** Login hanya dengan kunci: true/false bila terbaca pasti, null bila ada config yang tidak terbaca. */
+/** Login with a key only: true/false when it was read for certain, null when some config is unreadable. */
 export function keyOnly(i: SecInfo | null): boolean | null {
   if (!i || i.ssh.unreadable.length > 0) return null;
   return i.ssh.password_auth.value === "no" && i.ssh.kbd_interactive.value === "no";

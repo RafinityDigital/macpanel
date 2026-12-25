@@ -1,12 +1,12 @@
-"""Koneksi Trojan, VLESS, VMess, Shadowsocks, dan Hysteria2 (akun tempelan atau langganan) lewat mihomo.
+"""Trojan, VLESS, VMess, Shadowsocks, and Hysteria2 connections (pasted accounts or a subscription) through mihomo.
 
-Satu proses mihomo (LaunchAgent milik pengguna) untuk semua koneksi; tiap koneksi punya satu port sendiri di 127.0.0.1. Konfigurasinya selalu
-disusun di sini dari isian yang sudah disaring (proxyacct), diperiksa `mihomo -t`, lalu ditukar secara atomik dan dikembalikan bila gagal.
-Perubahan dimuat ke proses yang sedang berjalan, jadi sambungan koneksi lain tidak ikut putus.
+One mihomo process (a LaunchAgent of the user) serves all connections; each connection has its own port on 127.0.0.1. The configuration is always built here
+from filtered fields (proxyacct), checked with `mihomo -t`, then swapped in atomically and rolled back on failure.
+Changes are loaded into the running process, so traffic through the other connections is not cut off.
 
-Rahasia (tautan, password, UUID, URL langganan) hanya ada di berkas 0600: SECRETS/<id>.json dan mihomo/config.json. Tidak pernah di argumen
-proses, registry, status, log, atau teks galat. Keluaran mihomo dibuang; alasan gagal dibaca dari aliran lognya di memori lalu diringkas menjadi kode.
-Kendali mihomo hanya lewat soket Unix di folder 0700; tidak ada port kendali.
+Secrets (links, passwords, UUIDs, subscription URLs) exist only in 0600 files: SECRETS/<id>.json and mihomo/config.json. Never in process arguments, the
+registry, status, logs, or error texts. mihomo's output is discarded; the reason for a failure is read from its log stream in memory and reduced to a code.
+mihomo is controlled only through a Unix socket in a 0700 folder; there is no control port.
 """
 
 import contextlib
@@ -31,21 +31,21 @@ from labcli.proxysrc import SourceError
 
 BIN = "/opt/homebrew/bin/mihomo"
 LABEL = "com.macminiops.mihomo"
-# Dua alamat: satu yang diblokir di sebuah negara tidak boleh membuat server yang sehat tampak mati.
+# Two addresses: one that is blocked in some country must not make a healthy server look dead.
 TEST_URLS = ("https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/generate_204")
 DELAY_MS = 5000
 MAX_PASTE = 1024 * 1024
-FRESH_S = 60  # umur hasil uji yang masih dipercaya penjaga
-WARMUP_S = 120  # detik sejak mihomo menyala; sesudah Mac dimulai ulang, Tailscale atau Wi-Fi bisa siap belakangan
+FRESH_S = 60  # age of a test result that the guard still trusts
+WARMUP_S = 120  # seconds since mihomo started; after a Mac restart, Tailscale or Wi-Fi may be ready only later
 WARMUP_RETEST_S = 5
-RETEST_MAX = 10  # server per pembacaan daftar
-RETEST_S = 30  # detik; uji yang gagal dan lebih tua dari ini diulang saat statusnya dibaca
-SWEEP_S = 60  # jeda paling singkat antara dua uji semua server oleh penjaga
+RETEST_MAX = 10  # servers per read of the list
+RETEST_S = 30  # seconds; a failed test that is older than this is repeated when the status is read
+SWEEP_S = 60  # shortest pause between two tests of all servers by the guard
 CTL_TIMEOUT = 5
 PRUNE_S = 25
 TLS_POLICY = ("ask", "verify", "insecure")
 
-# Panel menerjemahkannya lewat katalog galat (err.px.why_<kode>).
+# The panel translates them through the error catalog (err.px.why_<code>).
 WHY_TEXT = {
     "auth": "server menolak password atau kunci akun ini",
     "closed": "server memutus sambungan tanpa penjelasan; biasanya password atau UUID salah, atau akunnya sudah tidak aktif",
@@ -72,7 +72,7 @@ _WHY = [
 _WHY_RE = [(c, re.compile(rx, re.I)) for c, rx in _WHY]
 
 
-# ------------------------------------------------------------------ berkas
+# ------------------------------------------------------------------ files
 
 
 def base():
@@ -80,7 +80,7 @@ def base():
 
 
 def cfg_path():
-    return base() / "config.json"  # JSON adalah YAML yang sah: tidak ada aturan kutip yang bisa dipermainkan
+    return base() / "config.json"  # JSON is valid YAML: there are no quoting rules that could be abused
 
 
 def sock_path():
@@ -114,7 +114,7 @@ def save_doc(sid, doc):
 
 @contextlib.contextmanager
 def lock(tries=240):
-    """Satu perubahan pada satu waktu, juga antara panel dan terminal."""
+    """One change at a time, also between the panel and the terminal."""
     _private_dir(P.DIR)
     with os.fdopen(os.open(P.DIR / "mihomo.lock", os.O_WRONLY | os.O_CREAT, 0o600), "w") as f:
         for _ in range(tries):
@@ -125,17 +125,17 @@ def lock(tries=240):
                 time.sleep(0.25)
         else:
             raise SourceError("perubahan lain pada koneksi masih berjalan; coba lagi sebentar lagi")
-        secret_path(P.TRIAL).unlink(missing_ok=True)  # sisa uji yang terputus di tengah
+        secret_path(P.TRIAL).unlink(missing_ok=True)  # leftover of a test that was cut off halfway
         yield
 
 
-# ------------------------------------------------------------------ konfigurasi (murni)
+# ------------------------------------------------------------------ configuration (pure)
 
 
 def _node(sid, srv, tls):
     p = json.loads(json.dumps(srv["proxy"]))
-    p["udp"] = True  # tanpa ini mihomo tidak pernah mencoba; benar tidaknya diuji (warpfull.carries_udp)
-    if srv.get("insecure") and not srv.get("deny") and tls == "insecure":  # hanya dengan persetujuan yang tercatat di registry
+    p["udp"] = True  # without this mihomo never tries; whether it really works is tested (warpfull.carries_udp)
+    if srv.get("insecure") and not srv.get("deny") and tls == "insecure":  # only with the consent recorded in the registry
         (p["plugin-opts"] if p["type"] == "ss" else p)["skip-cert-verify"] = True
     return {"name": f"{sid}|{srv['key']}", **p}
 
@@ -154,8 +154,8 @@ def _dns(hosts):
 
 
 def render(items):
-    """items: [(id, catatan registry, server yang dipakai)] -> konfigurasi mihomo lengkap. Tidak ada satu pun bagian yang berasal dari langganan
-    selain isian server yang sudah disaring; nama server memakai kunci buatan sendiri."""
+    """items: [(id, registry record, servers in use)] -> the complete mihomo configuration. Nothing in it comes from a subscription except the filtered server
+    fields; the server names use keys made here."""
     out = {
         "log-level": "silent",
         "mode": "rule",
@@ -178,7 +178,7 @@ def render(items):
         names = [n["name"] for n in nodes]
         auto = f"a-{sid}"
         pick = f"{sid}|{s.get('pick')}"
-        order = [pick, auto, *(n for n in names if n != pick)] if pick in names else [auto, *names]  # yang pertama = yang terpilih
+        order = [pick, auto, *(n for n in names if n != pick)] if pick in names else [auto, *names]  # the first one = the selected one
         out["listeners"].append({"name": f"in-{sid}", "type": "mixed", "listen": P.HOST, "port": s["port"], "udp": True, "proxy": f"g-{sid}"})
         out["proxies"] += nodes
         out["proxy-groups"] += [
@@ -193,7 +193,7 @@ def _dump(cfg):
 
 
 def _test(cfg):
-    """`mihomo -t`: None bila sah, nomor server yang ditolak, atau -1. Keluarannya bisa memuat isian akun, jadi tidak pernah diteruskan."""
+    """`mihomo -t`: None when valid, the number of the rejected server, or -1. Its output can contain account fields, so it is never passed on."""
     _private_dir(P.DIR)
     _private_dir(base())
     f = base() / "check.json"
@@ -212,7 +212,7 @@ REFUSED = "mihomo menolak konfigurasi yang disusun; tidak ada yang diubah"
 
 
 def prune(servers):
-    """Buang server yang isiannya ditolak mihomo, supaya satu akun rusak tidak menggagalkan ratusan yang lain. Mengembalikan (sisa, jumlah dibuang)."""
+    """Drop the servers whose fields mihomo rejects, so that one broken account does not fail hundreds of others. Returns (what remains, number dropped)."""
     left, end = list(servers), time.monotonic() + PRUNE_S
     while time.monotonic() < end:
         if not left:
@@ -228,7 +228,7 @@ def prune(servers):
     return left, len(servers)
 
 
-# ------------------------------------------------------------------ proses dan kendali
+# ------------------------------------------------------------------ process and control
 
 
 def _lc(*a):
@@ -275,7 +275,7 @@ def agent_pid():
 
 
 def listening(pid):
-    """Port yang benar-benar dibuka proses mihomo itu; port yang dijawab program lain tidak dihitung."""
+    """The ports that this mihomo process really has open; ports answered by another program do not count."""
     if not pid:
         return set()
     r = P._run(["/usr/sbin/lsof", "-nP", "-a", "-p", str(int(pid)), "-iTCP", "-sTCP:LISTEN", "-Fn"])
@@ -287,14 +287,14 @@ class _Unix(http.client.HTTPConnection):
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         s.settimeout(self.timeout)
         p = sock_path()
-        if p.stat().st_mode & 0o177:  # mihomo membuatnya 0666; folder 0700 sudah menutupnya, ini lapis kedua
+        if p.stat().st_mode & 0o177:  # mihomo creates it as 0666; the 0700 folder already closes it off, this is the second layer
             os.chmod(p, 0o600)
         s.connect(str(p))
         self.sock = s
 
 
 def ctl(method, path, body=None, timeout=CTL_TIMEOUT):
-    """(kode HTTP, JSON atau None). (0, None) bila mihomo tidak menjawab."""
+    """(HTTP code, JSON or None). (0, None) when mihomo does not answer."""
     c = _Unix("mihomo", timeout=timeout)
     try:
         c.request(method, path, body=None if body is None else json.dumps(body, ensure_ascii=False).encode())
@@ -319,7 +319,7 @@ def _wait(ok, tries=40):
 
 
 def _load(text):
-    """Muat konfigurasi: ke proses yang hidup tanpa memutus koneksi lain, atau jalankan prosesnya."""
+    """Load the configuration: into the running process without cutting off other connections, or start the process."""
     if ctl("GET", "/version")[0] == 200:
         if ctl("PUT", "/configs?force=false", {"path": "", "payload": text}, timeout=20)[0] != 204:
             raise SourceError(REFUSED)
@@ -330,13 +330,13 @@ def _load(text):
 
 
 def reload():
-    """Muat ulang berkas yang tersimpan. Prosesnya bisa tertinggal dari berkasnya, dan apply() hanya membandingkan berkas."""
+    """Load the stored file again. The process can lag behind its file, and apply() only compares files."""
     with contextlib.suppress(OSError):
         _load(cfg_path().read_text(encoding="utf-8"))
 
 
 def _same_but_order(old, new):
-    """Dua konfigurasi hanya berbeda pilihan servernya? Selain itu mihomo harus memuatnya, bukan sekadar berpindah pilihan."""
+    """Do two configurations differ only in the selected server? Otherwise mihomo has to load the new one, not just switch the selection."""
     try:
         a = json.loads(old)
     except ValueError:
@@ -349,9 +349,9 @@ def enabled(reg):
 
 
 def apply(reg, sid=None, undo=True):
-    """Samakan mihomo dengan registry `reg` (yang belum disimpan). Gagal = konfigurasi lama dipasang kembali dan galat dilempar.
-    sid: koneksi yang sedang dijalankan; portnya harus benar-benar terbuka. undo=False (saat menghapus): konfigurasi lama memuat rahasia yang sedang
-    dihapus, jadi tidak pernah dikembalikan."""
+    """Bring mihomo in line with the registry `reg` (not saved yet). Failure = the old configuration is put back and the error is raised.
+    sid: the connection being started; its port must really be open. undo=False (on removal): the old configuration contains the secrets that are being
+    removed, so it is never put back."""
     items = []
     for i, s in enabled(reg):
         try:
@@ -402,18 +402,18 @@ def _rollback(old):
 
 
 def drop_connections(sid):
-    """Tutup sambungan yang masih terbuka lewat koneksi ini saja (server diganti, dihentikan, atau dihapus)."""
+    """Close only the sockets that are still open through this connection (server changed, stopped, or removed)."""
     _, d = ctl("GET", "/connections")
     for c in (d or {}).get("connections") or []:
         if f"g-{sid}" in (c.get("chains") or []) and re.fullmatch(r"[0-9a-fA-F-]{36}", str(c.get("id"))):
             ctl("DELETE", f"/connections/{c['id']}")
 
 
-# ------------------------------------------------------------------ keadaan
+# ------------------------------------------------------------------ state
 
 
 def snapshot():
-    """Sekali baca untuk semua koneksi: {"pid", "ports", "proxies"}. Hanya proses lokal; tidak menghubungi server mana pun."""
+    """One read for all connections: {"pid", "ports", "proxies"}. Only the local process; it contacts no server."""
     pid = agent_pid()
     if not pid:
         return {"pid": None, "ports": set(), "proxies": {}}
@@ -429,7 +429,7 @@ def _when(s):
 
 
 def last_delay(snap, name):
-    """(ms, waktu): ms None = belum diuji, 0 = gagal pada uji terakhir."""
+    """(ms, time): ms None = not tested yet, 0 = failed in the last test."""
     h = (snap["proxies"].get(name) or {}).get("history") or []
     ms = h[-1].get("delay") if h else None
     if not isinstance(ms, int):
@@ -438,7 +438,7 @@ def last_delay(snap, name):
 
 
 def current(snap, sid):
-    """Kunci server yang sedang dipakai koneksi ini menurut mihomo, atau ""."""
+    """Key of the server that this connection is using according to mihomo, or ""."""
     now = (snap["proxies"].get(f"g-{sid}") or {}).get("now") or ""
     if now == f"a-{sid}":
         now = (snap["proxies"].get(now) or {}).get("now") or ""
@@ -446,7 +446,7 @@ def current(snap, sid):
 
 
 def state(sid, s, snap=None):
-    """{"running", "up", "why", "why_first", "key", "ms", "tested"}. up = port milik mihomo terbuka dan uji terakhir server yang dipakai tidak gagal."""
+    """{"running", "up", "why", "why_first", "key", "ms", "tested"}. up = mihomo's port is open and the last test of the server in use did not fail."""
     snap = snap or snapshot()
     out = {"running": bool(s.get("enabled")), "up": False, "why": "", "why_first": "", "key": "", "ms": None, "tested": 0}
     if not s.get("enabled"):
@@ -468,9 +468,9 @@ def _alive_after(sid, res):
 
 
 def sweep(sid, only_current=False):
-    """Uji jeda lewat mihomo. Mengembalikan {kunci: ms} untuk server yang menjawab. Server yang dipakai diuji dengan namanya sendiri, bukan lewat
-    grupnya: mihomo mencatat hasil uji pada yang ditanya, dan state() membaca catatan servernya. Uji grup selalu memakai alamat uji milik grup itu
-    (TEST_URLS[0]), jadi bila semuanya gagal, server yang dipakai dicoba sekali lagi dengan alamat lain."""
+    """Test the delay through mihomo. Returns {key: ms} for the servers that answer. The server in use is tested under its own name, not through its group:
+    mihomo records the result on whatever was asked, and state() reads the record of the server. A group test always uses the test address of that group
+    (TEST_URLS[0]), so when everything fails, the server in use is tried once more with another address."""
     if not only_current:
         code, d = ctl("GET", f"/group/a-{sid}/delay?url={quote(TEST_URLS[0], safe='')}&timeout={DELAY_MS}", timeout=DELAY_MS / 1000 + 10)
         got = {k.partition("|")[2]: v for k, v in d.items() if isinstance(v, int) and v > 0} if code == 200 and isinstance(d, dict) else {}
@@ -487,7 +487,7 @@ def sweep(sid, only_current=False):
 
 
 def classify(line):
-    """Kode alasan dari satu baris galat mihomo."""
+    """Reason code for one mihomo error line."""
     msg = line.partition(" error: ")[2] or line
     msg = re.sub(r"^\S+:\d+ connect error: ", "", msg)
     for code, rx in _WHY_RE:
@@ -497,7 +497,7 @@ def classify(line):
 
 
 def diagnose(sid, port, run=None):
-    """Kirim satu permintaan lewat koneksi ini sambil membaca aliran log mihomo di memori. "" = ternyata tersambung."""
+    """Send one request through this connection while reading mihomo's log stream in memory. "" = it did connect after all."""
     lines: list[str] = []
     c = _Unix("mihomo", timeout=15)
     try:
@@ -506,7 +506,7 @@ def diagnose(sid, port, run=None):
     except (OSError, http.client.HTTPException):
         return "other"
 
-    def read():  # mihomo baru mengirim header saat ada baris log pertama, jadi jawabannya juga ditunggu di sini
+    def read():  # mihomo sends the headers only with the first log line, so the response is awaited here too
         with contextlib.suppress(OSError, ValueError, AttributeError, http.client.HTTPException):
             r = c.getresponse()
             while True:
@@ -516,7 +516,7 @@ def diagnose(sid, port, run=None):
                 lines.append(ln.decode("utf-8", "replace"))
 
     threading.Thread(target=read, daemon=True).start()
-    time.sleep(0.2)  # langganan log harus sudah tercatat sebelum permintaannya dikirim
+    time.sleep(0.2)  # the log subscription must be registered before the request is sent
     try:
         q = (run or P._run)(["/usr/bin/curl", "-s", "-o", "/dev/null", "-m", "9", "-w", "%{http_code} %{exitcode}", "--socks5-hostname", f"{P.HOST}:{int(port)}", TEST_URLS[0]], timeout=15)
         time.sleep(0.2)
@@ -532,7 +532,7 @@ def diagnose(sid, port, run=None):
 
 
 def explain(sid, s):
-    """Cari dan simpan alasan koneksi tidak berfungsi. Mengembalikan kalimatnya, atau "" bila ternyata berfungsi."""
+    """Find and store the reason why the connection does not work. Returns the sentence, or "" when it turns out to work."""
     first = diagnose(sid, s["port"])
     if not first:
         _alive_after(sid, {})
@@ -543,7 +543,7 @@ def explain(sid, s):
 
 
 def _age(pid):
-    """Umur proses dalam detik, atau None. etime: [[hari-]jam:]menit:detik."""
+    """Age of the process in seconds, or None. etime: [[days-]hours:]minutes:seconds."""
     try:
         text = subprocess.run(["/bin/ps", "-o", "etime=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout.strip()
     except (OSError, TypeError, ValueError, subprocess.SubprocessError):
@@ -556,8 +556,8 @@ def _age(pid):
 
 
 def warming(sid, st, snap):
-    """Uji pertama gagal karena jaringannya belum siap (terbukti 2026-12-24: mihomo menguji 7 detik sebelum Tailscale tersambung). Selama masa ini
-    koneksinya masih menyambung, bukan gagal, kecuali alasannya sudah pernah dicari sejak mihomo menyala."""
+    """The first test fails because the network is not ready yet (proven on 2026-12-24: mihomo tested 7 seconds before Tailscale was connected). During this
+    time the connection counts as connecting, not as failed, unless the reason has already been looked up since mihomo started."""
     if not st["running"] or not st["key"] or st["up"]:
         return False
     age = _age(snap["pid"])
@@ -565,13 +565,13 @@ def warming(sid, st, snap):
 
 
 def stale_failure(st):
-    """Uji terakhir gagal, tetapi sudah lama. mihomo tidak menguji ulang koneksi yang tidak dipakai, jadi satu kegagalan sesaat (misalnya tepat
-    sesudah Mac dimulai ulang, sebelum jaringannya siap) akan menempel terus."""
+    """The last test failed, but a while ago. mihomo does not retest a connection that is not in use, so one brief failure (for example right after a Mac
+    restart, before its network is ready) would stick forever."""
     return bool(st["running"] and st["key"] and not st["up"] and time.time() - st["tested"] > RETEST_S)
 
 
 def nudge(sid, key):
-    """Minta mihomo menguji satu server tanpa menunggu hasilnya; hasilnya terbaca pada pembacaan status berikutnya."""
+    """Ask mihomo to test one server without waiting for the result; the next status read picks the result up."""
     c = _Unix("mihomo", timeout=2)
     with contextlib.suppress(OSError, http.client.HTTPException):
         c.request("GET", f"/proxies/{quote(f'{sid}|{key}', safe='')}/delay?url={quote(TEST_URLS[0], safe='')}&timeout={DELAY_MS}")
@@ -579,8 +579,8 @@ def nudge(sid, key):
 
 
 def serving(sid, s, probe=False):
-    """Untuk proxy sistem dan penjaganya. probe=True (hanya penjaga): hasil uji yang sudah basi diperbarui dengan satu permintaan kecil lewat server
-    yang dipakai; bila gagal dan pilihannya otomatis, semua server diuji supaya mihomo pindah ke yang masih hidup."""
+    """For the system proxy and its guard. probe=True (guard only): a stale test result is refreshed with one small request through the server in use; if that
+    fails and the selection is automatic, all servers are tested so that mihomo moves to one that is still alive."""
     snap = snapshot()
     st = state(sid, s, snap)
     if not st["running"] or s["port"] not in snap["ports"]:
@@ -600,7 +600,7 @@ def serving(sid, s, probe=False):
     return bool(sweep(sid))
 
 
-# ------------------------------------------------------------------ operasi
+# ------------------------------------------------------------------ operations
 
 
 def need(reg, sid):
@@ -622,7 +622,7 @@ def _download(url, allow_http):
 
 
 def _accounts(body, manual, salt):
-    """Teks -> (server, yang dilewati). Melempar bila tidak ada satu pun yang bisa dipakai."""
+    """Text -> (servers, skipped). Raises when not a single one can be used."""
     try:
         raws = proxyacct.read_accounts(body)
     except proxyacct.Unreadable as e:
@@ -663,7 +663,8 @@ def free_port(reg):
 
 
 def _intake(body, tls, allow_http, salt, links_only=False):
-    """Tempelan -> {"url", "http", "usage", "servers", "skipped", "tls", "name"}. Berhenti bila ada akun yang minta sertifikat tidak diperiksa dan belum dijawab."""
+    """Pasted text -> {"url", "http", "usage", "servers", "skipped", "tls", "name"}. Stops when an account asks to skip the certificate check and there is no
+    answer to that yet."""
     if tls not in TLS_POLICY:
         raise SourceError("pilihan sertifikat harus ask, verify, atau insecure")
     url, usage = proxyacct.subscription_url(body), {}
@@ -692,7 +693,7 @@ def _intake(body, tls, allow_http, salt, links_only=False):
 
 
 def _record(got):
-    """Bagian catatan registry yang berasal dari isi tempelan."""
+    """The part of the registry record that comes from the pasted text."""
     return {"mode": "sub" if got["url"] else "links", "tls": got["tls"], "http": got["http"], "usage": got["usage"], **_facts(got["servers"], got["skipped"])}
 
 
@@ -714,8 +715,8 @@ def check_not_secret(sid, name):
 
 
 def add(sid, body, tls="ask", allow_http=False, name=None):
-    """Daftarkan akun atau langganan dari teks (belum dijalankan). Mengembalikan baris hasil tanpa rahasia. Nama kosong (atau tanpa id): diambil dari akun atau
-    langganannya; hanya id yang diberikan: id itu yang tampil."""
+    """Register an account or subscription from text (not started yet). Returns the result row without secrets. An empty name (or no id): taken from the
+    account or subscription; when only the id is given, that id is what is shown."""
     reg = P.load()
     if sid:
         P.check_new_id(sid, "proxy", reg)
@@ -738,11 +739,11 @@ def add(sid, body, tls="ask", allow_http=False, name=None):
     return [f"OK: sumber '{sid}' terdaftar (belum dijalankan)", f"OK: {len(got['servers'])} server siap dipakai", *_skip_lines(got["skipped"])]
 
 
-# ------------------------------------------------------------------ mengubah koneksi yang sudah ada
+# ------------------------------------------------------------------ changing an existing connection
 
 
 def _trial(reg, rec, servers):
-    """Uji server baru di koneksi sementara dengan port sendiri, di proses yang sama. Koneksi lama tetap melayani; tidak ada yang disimpan."""
+    """Test new servers on a temporary connection with its own port, in the same process. The old connection keeps serving; nothing is saved."""
     P.need_bin(BIN, "mihomo")
     tmp = {**rec, "port": free_port(reg), "enabled": True, "pick": "auto", "count": len(servers)}
     why = ""
@@ -764,7 +765,8 @@ def _trial(reg, rec, servers):
 
 
 def _commit(reg, sid, rec, doc, old_doc):
-    """Tukar isi koneksi. Port, id, dan pilihan koneksi tidak berubah, jadi proxy sistem tidak pernah dimatikan. Gagal = isi lama dipasang lagi."""
+    """Swap the contents of a connection. The port, the id, and the selected connection do not change, so the system proxy is never turned off. Failure = the
+    old contents are put back."""
     keys = {x["key"] for x in doc["servers"]}
     doc["labels"] = {k: v for k, v in (old_doc.get("labels") or {}).items() if k in keys}
     before = P.load()
@@ -783,7 +785,7 @@ def _commit(reg, sid, rec, doc, old_doc):
 
 
 def _after_change(sid):
-    """Sambungan lewat server lama ditutup, lalu jeda dan IP keluar diukur ulang."""
+    """Connections through the old server are closed, then the delay and the exit IP are measured again."""
     proxystat.forget(sid)
     if not P.load()["sources"][sid].get("enabled"):
         return []
@@ -796,7 +798,7 @@ def _after_change(sid):
 
 
 def _udp_again(sid):
-    """Server lain belum tentu membawa UDP, jadi cakupan Semua aplikasi mengukurnya lagi. Perubahannya sendiri sudah tersimpan."""
+    """Another server does not necessarily carry UDP, so the All apps coverage measures it again. The change itself is already saved."""
     from labcli import tun
 
     try:
@@ -808,7 +810,7 @@ def _udp_again(sid):
 
 
 def _keep_pick(s, old, new):
-    """Pilihan server dipertahankan lewat kuncinya, atau lewat nama dan jenis yang sama. False = kembali ke otomatis."""
+    """The server selection is kept by its key, or by the same name and type. False = back to automatic."""
     chosen = next((x for x in old if x["key"] == s.get("pick")), None)
     if not chosen or any(x["key"] == chosen["key"] for x in new):
         return True
@@ -818,7 +820,7 @@ def _keep_pick(s, old, new):
 
 
 def replace(sid, body, tls="ask", allow_http=False):
-    """Ganti isi koneksi dengan tempelan baru. Diuji dulu; bila tidak ada yang menjawab, yang lama tetap dipakai."""
+    """Replace the contents of a connection with newly pasted text. It is tested first; when nothing answers, the old contents stay in use."""
     need(P.load(), sid)
     old = load_doc(sid)
     got = _intake(body, tls, allow_http, old["salt"])
@@ -840,7 +842,7 @@ def _links_doc(reg, sid):
 
 
 def server_add(sid, body, tls="ask"):
-    """Tambah server ke koneksi tempelan. Hanya server baru yang diuji; yang lama tidak diubah."""
+    """Add servers to a pasted connection. Only the new servers are tested; the old ones are not changed."""
     _, doc = _links_doc(P.load(), sid)
     got = _intake(body, tls, False, doc["salt"], links_only=True)
     with lock():
@@ -851,7 +853,7 @@ def server_add(sid, body, tls="ask"):
         if not fresh:
             raise SourceError("server itu sudah ada di koneksi ini")
         _trial(reg, {**s, "tls": got["tls"], "mode": "links"}, fresh)
-        # Jawaban soal sertifikat hanya berlaku untuk server yang ditanyakan, bukan untuk yang sudah ada.
+        # The answer about certificates applies only to the servers it was asked about, not to the ones already there.
         kept = [{**x, "deny": True} if x["insecure"] and s.get("tls") != "insecure" else x for x in old["servers"] if x["key"] not in {y["key"] for y in fresh}]
         fresh = [{**x, "deny": True} if x["insecure"] and got["tls"] != "insecure" else x for x in fresh]
         servers = kept + fresh
@@ -870,7 +872,7 @@ def _find(doc, want):
 
 
 def server_remove(sid, want):
-    """Buang satu server. Bila yang dibuang sedang dipakai, sisanya harus terbukti menjawab dulu."""
+    """Drop one server. When it is the one in use, the others must first prove that they answer."""
     with lock():
         reg = P.load()
         s, old = _links_doc(reg, sid)
@@ -889,7 +891,7 @@ def server_remove(sid, want):
 
 
 def server_rename(sid, want, name):
-    """Nama tampil server; bertahan saat langganan diperbarui. Kosong = nama dari akunnya."""
+    """Display name of a server; it survives a subscription update. Empty = the name from its account."""
     with lock():
         need(P.load(), sid)
         doc = load_doc(sid)
@@ -908,7 +910,7 @@ def server_rename(sid, want, name):
 
 
 def _recheck(sid, s, doc):
-    """Alamat bisa berubah sejak ditambahkan: yang kini menunjuk ke tempat terlarang tidak ikut dipakai."""
+    """An address can change after it was added: servers that now point to a forbidden place are left out."""
     ips = proxyacct.resolve([x["proxy"]["server"] for x in doc["servers"]])
     blocked = [x["key"] for x in doc["servers"] if proxyacct.address_problem(ips.get(x["proxy"]["server"], []), s["mode"] == "links")]
     if blocked != doc.get("blocked", []):
@@ -931,7 +933,7 @@ def start(sid):
 
 
 def bring_up(sid):
-    """Sesudah dijalankan: uji server lalu IP keluar. Melempar dengan alasan bila belum ada yang menjawab."""
+    """After a start: test the servers, then the exit IP. Raises with the reason when none of them answers yet."""
     s = need(P.load(), sid)
     auto = s.get("pick", "auto") == "auto"
     got = sweep(sid, only_current=not auto)
@@ -960,14 +962,14 @@ def stop(sid):
 
 
 def forget(sid, reg):
-    """Dipanggil remove_source sesudah koneksi dikeluarkan dari `reg`: rahasianya hilang dari berkas akun dan dari konfigurasi mihomo."""
+    """Called by remove_source after the connection was taken out of `reg`: its secrets disappear from the account file and from the mihomo configuration."""
     drop_connections(sid)
     secret_path(sid).unlink(missing_ok=True)
     apply(reg, undo=False)
 
 
 def servers(sid, snap=None):
-    """Daftar server untuk ditampilkan: nama, jenis, alamat tersamar, jeda. Tanpa rahasia."""
+    """The server list for display: name, type, masked address, delay. No secrets."""
     s = need(P.load(), sid)
     doc = load_doc(sid)
     snap = snap or (snapshot() if s.get("enabled") else {"pid": None, "ports": set(), "proxies": {}})
@@ -976,7 +978,7 @@ def servers(sid, snap=None):
     for x in doc["servers"]:
         ms, at = last_delay(snap, f"{sid}|{x['key']}")
         p = x["proxy"]
-        # Server cadangan tidak pernah diuji ulang mihomo, jadi kegagalan lama (misalnya sesudah Mac dimulai ulang) akan menempel.
+        # mihomo never retests standby servers, so an old failure (for example after a Mac restart) would stick.
         retest = ms == 0 and x["key"] not in blocked and again < RETEST_MAX and time.time() - at > RETEST_S
         if retest:
             again += 1
@@ -999,7 +1001,7 @@ def servers(sid, snap=None):
 
 
 def delay(sid):
-    """Uji jeda semua server, lalu daftar terbarunya."""
+    """Test the delay of all servers, then return the updated list."""
     s = need(P.load(), sid)
     if s["port"] not in snapshot()["ports"]:
         raise SourceError(f"sumber '{sid}' belum melayani di {P.HOST}:{s['port']}; jalankan dulu")
@@ -1012,7 +1014,7 @@ def delay(sid):
 
 
 def pick(sid, want):
-    """Pilih server (kunci, atau nama persis) atau "auto". Hanya sambungan lewat koneksi ini yang dibuka ulang."""
+    """Select a server (key, or exact name) or "auto". Only the traffic through this connection is reconnected."""
     with lock():
         reg = P.load()
         s = need(reg, sid)
@@ -1028,7 +1030,7 @@ def pick(sid, want):
                 raise SourceError(REFUSED)
             old = cfg_path().read_text(encoding="utf-8") if cfg_path().exists() else ""
             P.write_private(cfg_path(), _dump(conf))
-            if not _same_but_order(old, conf):  # misalnya sesudah panel diperbarui
+            if not _same_but_order(old, conf):  # for example after a panel update
                 _load(_dump(conf))
             if ctl("PUT", f"/proxies/g-{sid}", {"name": f"a-{sid}" if want == "auto" else f"{sid}|{want}"})[0] != 204:
                 _load(_dump(conf))
@@ -1039,7 +1041,7 @@ def pick(sid, want):
             _alive_after(sid, {})
         else:
             explain(sid, s)
-    if P.active_id() == sid:  # server lain belum tentu membawa UDP
+    if P.active_id() == sid:  # another server does not necessarily carry UDP
         from labcli import tun
 
         tun.sync(udp=True)
@@ -1047,7 +1049,7 @@ def pick(sid, want):
 
 
 def refresh(sid):
-    """Perbarui langganan sekarang. Yang lama tetap dipakai bila unduhan gagal atau isinya tidak berguna."""
+    """Update the subscription now. The old one stays in use when the download fails or its contents are useless."""
     s = need(P.load(), sid)
     if s["mode"] != "sub":
         raise SourceError("koneksi ini bukan langganan, jadi tidak ada yang bisa diperbarui")
@@ -1104,7 +1106,7 @@ def describe(sid, s, snap):
 
 
 def action(a):
-    """Perintah `lab egress servers|pick|delay|refresh|server`."""
+    """The `lab egress servers|pick|delay|refresh|server` commands."""
     if a.pact == "servers":
         print(json.dumps(servers(a.id), ensure_ascii=False))
     elif a.pact == "delay":
@@ -1124,7 +1126,7 @@ def action(a):
 
 
 def read_stdin():
-    """Teks dari stdin; pesan bila dijalankan di terminal tanpa pipa supaya tidak tampak macet."""
+    """Text from stdin; prints a message when run in a terminal without a pipe, so that it does not look stuck."""
     if sys.stdin.isatty():
         print("Tempel tautan akun, URL langganan, atau YAML Clash, lalu tekan Ctrl-D:", file=sys.stderr)
     raw = sys.stdin.buffer.read(MAX_PASTE + 1) if hasattr(sys.stdin, "buffer") else sys.stdin.read(MAX_PASTE + 1).encode()

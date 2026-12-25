@@ -10,44 +10,44 @@ func TestAlertLogOpensClosesReopensAndPrunes(t *testing.T) {
 	warn, bad := AlertNow{"disk", "warn", `{"title":"w"}`}, AlertNow{"disk", "bad", `{"title":"b"}`}
 	st.TrackAlerts(1000, []AlertNow{warn, warn})
 	if m := st.AlertMarks(1); len(m) != 1 || m["disk"].Since != 1000 || m["disk"].Read {
-		t.Fatalf("baru: %+v", m)
+		t.Fatalf("new: %+v", m)
 	}
 	st.ReadAlerts(1, "lain")
 	if st.AlertMarks(1)["disk"].Read {
-		t.Fatal("id lain tidak boleh menandai peringatan ini")
+		t.Fatal("another id must not mark this alert")
 	}
 	st.ReadAlerts(1, "disk")
 	if !st.AlertMarks(1)["disk"].Read || st.AlertMarks(2)["disk"].Read {
-		t.Fatal("tanda dibaca hanya untuk pengguna yang menandai")
+		t.Fatal("the read mark should only apply to the user who set it")
 	}
 	st.TrackAlerts(1010, []AlertNow{bad})
 	if st.AlertMarks(1)["disk"].Read {
-		t.Fatal("yang memburuk harus tampil baru lagi")
+		t.Fatal("an alert that gets worse should show up as new again")
 	}
 	st.ReadAlerts(1, "")
 	st.TrackAlerts(1020, []AlertNow{warn})
 	if !st.AlertMarks(1)["disk"].Read {
-		t.Fatal("yang mereda tetap dibaca")
+		t.Fatal("an alert that eases off should stay read")
 	}
 	st.TrackAlerts(1100, nil)
 	if h := st.AlertHistory(); len(h) != 1 || h[0].Ended != 1100 || h[0].Level != "bad" || h[0].At != 1000 {
-		t.Fatalf("selesai, dengan tingkat terburuknya: %+v", h)
+		t.Fatalf("should have ended, with its worst level: %+v", h)
 	}
 	st.TrackAlerts(1100+AlertSame, []AlertNow{warn})
 	if h := st.AlertHistory(); len(h) != 1 || h[0].Ended != 0 || !st.AlertMarks(1)["disk"].Read {
-		t.Fatalf("kembali dalam 10 menit = kejadian yang sama: %+v", h)
+		t.Fatalf("back within 10 minutes = the same event: %+v", h)
 	}
 	st.TrackAlerts(2000, nil)
 	st.TrackAlerts(2001+AlertSame, []AlertNow{warn})
 	if len(st.AlertHistory()) != 2 || st.AlertMarks(1)["disk"].Read {
-		t.Fatal("terulang sesudahnya = kejadian baru yang belum dibaca")
+		t.Fatal("again after that = a new event that has not been read")
 	}
 	if n := st.ClearAlertHistory(); n != 1 || len(st.AlertHistory()) != 1 {
-		t.Fatalf("hanya yang selesai yang dihapus: %d", n)
+		t.Fatalf("only ended events should be deleted: %d", n)
 	}
 	st.TrackAlerts(5000, nil)
 	st.TrackAlerts(5001+AlertKeep, nil)
 	if len(st.AlertHistory()) != 0 {
-		t.Fatal("lebih dari 30 hari harus dibersihkan")
+		t.Fatal("events older than 30 days should be cleaned up")
 	}
 }

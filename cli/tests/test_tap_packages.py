@@ -1,6 +1,6 @@
-"""Paket dari tap pihak ketiga (`pemilik/tap/nama`): `brew leaves`, `brew outdated`, dan dependensi menulis nama LENGKAP, sedangkan
-`brew info`, `brew list --versions`, dan panel memakai nama pendek. Satu rak Cellar hanya memuat satu formula per nama pendek, jadi nama
-pendek cukup untuk menunjuknya. Kejadian nyata: alat `flock` dari sebuah tap tampil sebagai "pustaka" yang tidak bisa dihapus."""
+"""Packages from third-party taps (`owner/tap/name`): `brew leaves`, `brew outdated` and dependencies write the FULL name, while `brew info`,
+`brew list --versions` and the panel use the short name. One Cellar rack holds only one formula per short name, so the short name is enough to point to it.
+It really happened: the tool `flock` from a tap showed up as a "library" that could not be removed."""
 
 import json
 from types import SimpleNamespace
@@ -71,7 +71,7 @@ def test_update_row_uses_the_short_name_and_is_a_tool(brew):
     assert set(rows) == {"flock", "wget"}
     r = rows["flock"]
     assert (r["kind"], r["target"], r["from"], r["to"], r["upgradable"]) == ("tool", "flock", "0.4.0", "0.5.0", True)
-    assert r["homepage"] == "https://contoh.example/x", "data graf (nama pendek) harus ketemu"
+    assert r["homepage"] == "https://contoh.example/x", "the graph data (short name) must be found"
 
 
 def test_plan_of_a_tap_formula_includes_its_tap_dependency(brew):
@@ -98,11 +98,11 @@ def test_apply_upgrades_it_instead_of_claiming_it_is_current(fake, monkeypatch, 
     update.apply(args("flock"))
     out = capsys.readouterr().out
     assert "sudah versi terbaru" not in out and fake.versions["flock"] == "0.4.1"
-    # Nama pendek yang juga dimiliki sebuah cask dianggap cask oleh brew ("Cask 'flock-app' is not installed") kecuali jenisnya disebut.
+    # brew takes a short name that a cask also has for the cask ("Cask 'flock-app' is not installed") unless its kind is given.
     ups = [c for c in fake.raw if c[1:2] in (["upgrade"], ["reinstall"])]
     assert ups and all("--formula" in c for c in ups)
 
 
 def test_outdated_names_are_short(monkeypatch):
     monkeypatch.setattr(update, "sh", sh)
-    assert update.outdated_names() == {"flock", "wget"}, "setelah upgrade, target yang masih usang harus dikenali"
+    assert update.outdated_names() == {"flock", "wget"}, "after the upgrade, targets that are still outdated must be recognized"

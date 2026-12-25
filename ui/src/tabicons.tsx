@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
 import { Feather, Activity, AppWindow, Archive, ArrowRightLeft, Boxes, Box, Calendar, Circle, CircleStop, Clock, Cog, Container, Cpu, Database, DatabaseBackup, Eraser, FileCode, FileText, Globe, HardDrive, KeyRound, Layers, LayoutGrid, Lock, LogIn, LogOut, MemoryStick, Network, Package, Pause, Play, Power, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal, Store, Trash2, TriangleAlert, Wrench, Zap, Terminal, Route, Settings, Gauge, Rocket, Waypoints, CalendarClock, Radio, Code, ListChecks, Film, PackageCheck, Hourglass, CircleCheck, type LucideIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
-// Ikon dekoratif tab dan filter, dipetakan dari id supaya tab baru otomatis ikut tanpa mengubah tiap daftar.
-// Setiap ikon dipilih karena relevan dengan isinya (aria-hidden: label teks tetap ada). Id tak dikenal: titik netral, bukan ikon asal.
+// Decorative icons for tabs and filters, mapped from the id so that a new tab gets one automatically, without changing every list. Each icon was chosen because
+// it fits the content (aria-hidden: the text label is still there). Unknown id: a neutral dot, not a random icon.
 const MAP: Record<string, LucideIcon> = {
-  // filter umum
+  // general filters
   all: LayoutGrid, php: FileCode, proxy: ArrowRightLeft, statis: FileText, apache: Feather, kustom: SlidersHorizontal, sistem: ShieldCheck, jeda: Pause,
   "Web server": Globe, PHP: FileCode, Database: Database, "Cache dan antrean": Layers, Monitoring: Activity, Jaringan: Network, "Alat pengembangan": Wrench, Sistem: ShieldCheck,
   _bermasalah: TriangleAlert, _opsional: Power,
@@ -13,7 +13,7 @@ const MAP: Record<string, LucideIcon> = {
   running: Play, stopped: CircleStop,
   login: LogIn, fail: TriangleAlert, backup: DatabaseBackup, clean: Eraser, token: KeyRound, gagal: TriangleAlert, berjalan: RefreshCw, timeout: Clock,
   ok: CircleCheck, locked: Lock, logout: LogOut,
-  // tab halaman
+  // page tabs
   umum: Settings, domain: Globe, akses: Lock, env: KeyRound, trafik: Gauge, deploy: Rocket, rewrite: Route, ssl: ShieldCheck, publik: Radio, config: FileCode, log: ScrollText,
   ext: Package, ini: SlidersHorizontal, fpm: Terminal,
   apps: Store, container: Box, compose: Layers, image: Package,
@@ -28,9 +28,10 @@ export function TabIcon({ id }: { id: string }) {
   return <I size={id in MAP ? 16 : 8} className="tab-ic" aria-hidden="true" />;
 }
 
-/** Deretan yang digeser ke samping (bukan turun baris): tanda pudar di tepi yang masih berisi, roda mouse vertikal menggeser deretan bila bisa, tab aktif otomatis terlihat. */
+/** A row that scrolls sideways (instead of wrapping): a fade on the edge that still has content, a vertical mouse wheel scrolls the row when it can, and the
+ *  active tab comes into view on its own. */
 export function useScrollRow(activeKey: string) {
-  // Elemen disimpan di state: deret bisa baru dirender setelah data dimuat, dan efek harus berjalan ulang saat itu.
+  // The element is kept in state: the row may only be rendered after the data has loaded, and the effect must run again at that point.
   const [el, ref] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!el) return;
@@ -41,7 +42,7 @@ export function useScrollRow(activeKey: string) {
     const wheel = (e: WheelEvent) => {
       if (e.deltaX !== 0 || el.scrollWidth <= el.clientWidth) return;
       const max = el.scrollWidth - el.clientWidth;
-      if ((e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max)) return; // di ujung: biarkan halaman bergulir
+      if ((e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max)) return; // at the end: let the page scroll
       e.preventDefault();
       el.scrollLeft += e.deltaY;
     };
@@ -68,7 +69,7 @@ export function useScrollRow(activeKey: string) {
   return ref;
 }
 
-/** Deretan yang bisa digeser + panah kiri/kanan untuk mouse (muncul hanya di tepi yang masih berisi; layar sentuh memakai geser dan pudar). */
+/** A scrollable row + left/right arrows for the mouse (shown only on an edge that still has content; touch screens use swiping and the fade). */
 export function ScrollRow({ activeKey, className, children, prevLabel, nextLabel, ...rest }: { activeKey: string; className: string; children: ReactNode; prevLabel: string; nextLabel: string } & HTMLAttributes<HTMLDivElement>) {
   const ref = useScrollRow(activeKey);
   const [el, setEl] = useState<HTMLDivElement | null>(null);

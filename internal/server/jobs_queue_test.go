@@ -10,8 +10,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Dua aksi panjang berbagi satu kunci: yang kedua harus tampil "antre" selama yang pertama jalan,
-// keluaran sementara harus terbaca sebelum selesai, dan /api/jobs/active memuat keduanya.
+// Two long actions share one lock: the second must show as "antre" while the first runs, the live output must be readable before the end, and /api/jobs/active
+// must list both.
 func TestAsyncJobsQueueRunAndShowLiveOutput(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1" in
 slow) echo "Downloading layer 1"; sleep 4; echo "selesai A";;
@@ -20,18 +20,18 @@ esac`)
 	o.App.LongTimeout = 20 * time.Second
 	ss := &store.Session{User: "tester"}
 	a := o.App.StartAsync(ss, "127.0.0.1", "docker_app_install", "alpha", []string{"slow"}, "")
-	// beri waktu goroutine pertama mengambil kunci sebelum job kedua dibuat
+	// give the first goroutine time to take the lock before the second job is created
 	deadline := time.Now().Add(5 * time.Second)
 	for o.App.Store.GetJob(a).Status != "berjalan" {
 		if time.Now().After(deadline) {
-			t.Fatal("job A tidak pernah berjalan")
+			t.Fatal("job A never ran")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	b := o.App.StartAsync(ss, "127.0.0.1", "docker_app_install", "beta", []string{"quick"}, "")
 	time.Sleep(200 * time.Millisecond)
 	if j := o.App.Store.GetJob(b); j.Status != "antre" || j.Started != 0 {
-		t.Fatalf("job B harus antre selama A jalan: %+v", j)
+		t.Fatalf("job B should be queued while A runs: %+v", j)
 	}
 
 	w := o.Do("GET", "/api/jobs/active", "", o.Cookie, "", nil)
@@ -43,13 +43,13 @@ esac`)
 		t.Fatalf("active: %d %s", w.Code, w.Body)
 	}
 	if act.Now < o.App.Store.GetJob(a).At {
-		t.Fatalf("now tidak ada atau salah: %d", act.Now)
+		t.Fatalf("now is missing or wrong: %d", act.Now)
 	}
 	if act.Jobs[0].Status != "berjalan" || act.Jobs[1].Status != "antre" {
 		t.Fatalf("status active: %+v", act.Jobs)
 	}
 
-	// keluaran sementara muncul (tick tiap 2 dtk) saat A masih berjalan
+	// live output appears (a tick every 2 s) while A is still running
 	live := false
 	for i := 0; i < 60 && !live; i++ {
 		j := o.App.Store.GetJob(a)
@@ -57,32 +57,32 @@ esac`)
 		time.Sleep(100 * time.Millisecond)
 	}
 	if !live {
-		t.Fatalf("keluaran sementara tidak muncul: %+v", o.App.Store.GetJob(a))
+		t.Fatalf("the live output did not appear: %+v", o.App.Store.GetJob(a))
 	}
 
 	ja, jb := o.WaitJob(a), o.WaitJob(b)
 	if ja.Status != "ok" || jb.Status != "ok" || !strings.Contains(ja.Output, "selesai A") || !strings.Contains(jb.Output, "selesai B") {
-		t.Fatalf("hasil akhir: %+v %+v", ja, jb)
+		t.Fatalf("final result: %+v %+v", ja, jb)
 	}
 	if jb.Started < ja.Ended {
-		t.Fatalf("B mulai (%d) sebelum A selesai (%d)", jb.Started, ja.Ended)
+		t.Fatalf("B started (%d) before A finished (%d)", jb.Started, ja.Ended)
 	}
 	if ja.Ended < ja.Started || ja.Started < ja.At {
-		t.Fatalf("urutan waktu A: %+v", ja)
+		t.Fatalf("order of the times of A: %+v", ja)
 	}
 
 	w = o.Do("GET", "/api/jobs/active", "", o.Cookie, "", nil)
 	if !strings.Contains(w.Body.String(), `"jobs":[]`) {
-		t.Fatalf("setelah selesai harus kosong dan bukan null: %s", w.Body)
+		t.Fatalf("should be empty and not null when all is done: %s", w.Body)
 	}
 	w = o.Do("GET", "/api/jobs?limit=10", "", o.Cookie, "", nil)
 	if strings.Contains(w.Body.String(), "selesai A") {
-		t.Fatalf("daftar tidak boleh membawa keluaran: %s", w.Body)
+		t.Fatalf("the list must not carry the output: %s", w.Body)
 	}
 	if !strings.Contains(w.Body.String(), `"size":`) || !strings.Contains(w.Body.String(), `"ended":`) {
-		t.Fatalf("daftar harus memuat size dan ended: %s", w.Body)
+		t.Fatalf("the list should contain size and ended: %s", w.Body)
 	}
 	if w := o.Do("GET", "/api/jobs/active", "", "", "", nil); w.Code == 200 {
-		t.Fatalf("active tanpa login harus ditolak: %d", w.Code)
+		t.Fatalf("active without login should be rejected: %d", w.Code)
 	}
 }

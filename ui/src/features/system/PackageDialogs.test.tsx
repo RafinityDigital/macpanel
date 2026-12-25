@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe("RemovePackageDialog", () => {
-  it("menampilkan pratinjau lalu hanya mengirim setelah nama diketik", async () => {
+  it("shows a preview and only sends after the name is typed", async () => {
     replies["/api/packages/remove/preview"] = plan();
     render(<RemovePackageDialog row={row} onClose={() => {}} onDone={() => {}} />);
     await screen.findByText(/oniguruma/);
@@ -39,7 +39,7 @@ describe("RemovePackageDialog", () => {
     await waitFor(() => expect(posts.some((p) => p.u === "/api/packages/remove")).toBe(true));
     expect(posts.find((p) => p.u === "/api/packages/remove")!.b).toEqual({ name: "bat", cask: false, confirm: "bat" });
   });
-  it("paket tak layak: alasan tampil, tanpa kolom konfirmasi", async () => {
+  it("ineligible package: the reason shows, without a confirmation field", async () => {
     replies["/api/packages/remove/preview"] = plan({ eligible: false, block: "protected", protected_reason: "deploy" });
     render(<RemovePackageDialog row={row} onClose={() => {}} onDone={() => {}} />);
     await screen.findByText(/deploy/);
@@ -49,7 +49,7 @@ describe("RemovePackageDialog", () => {
 });
 
 describe("AutoremoveDialog", () => {
-  it("mengirim kode daftar dari pratinjau", async () => {
+  it("sends the list code from the preview", async () => {
     replies["/api/packages/autoremove/preview"] = { items: [{ name: "libfoo", size_kb: 5 }], total_kb: 5, blocked: [], affected: [], expect: "abcdef012345", ok: true };
     render(<AutoremoveDialog onClose={() => {}} onDone={() => {}} />);
     await screen.findByText(/libfoo/);
@@ -58,7 +58,7 @@ describe("AutoremoveDialog", () => {
     await waitFor(() => expect(posts.some((p) => p.u === "/api/packages/autoremove")).toBe(true));
     expect(posts.find((p) => p.u === "/api/packages/autoremove")!.b).toEqual({ confirm: "autoremove", expect: "abcdef012345" });
   });
-  it("ditolak bila ada paket MacPanel di daftar", async () => {
+  it("refused when a MacPanel package is in the list", async () => {
     replies["/api/packages/autoremove/preview"] = { items: [{ name: "libyaml", size_kb: 5, protected_reason: "ext" }], total_kb: 5, blocked: ["libyaml"], affected: [], expect: "abcdef012345", ok: true };
     render(<AutoremoveDialog onClose={() => {}} onDone={() => {}} />);
     await screen.findByText(/installed-on-request/);

@@ -1,4 +1,4 @@
-"""lab apache: Apache httpd opsional untuk situs yang butuh .htaccess. Selalu di 127.0.0.1:8080 di belakang nginx (TLS dan batas tailnet tetap di nginx)."""
+"""lab apache: optional Apache httpd for sites that need .htaccess. Always on 127.0.0.1:8080 behind nginx (TLS and the tailnet limit stay in nginx)."""
 
 import os
 import re
@@ -15,7 +15,7 @@ SITES = APACHE_DIR / "sites"
 CONF = APACHE_DIR / "httpd.conf"
 NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?\Z")
 HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?\Z")
-PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}\Z")  # seri apa pun yang terpasang (8.6 dst.); sama dengan validasi addsite.sh
+PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}\Z")  # any installed series (8.6 and so on); same as the validation in addsite.sh
 
 MODULES = [
     "mpm_event", "authz_core", "mime", "log_config", "setenvif", "headers", "unixd", "dir", "alias",
@@ -72,7 +72,7 @@ def conf_text():
 
 
 def vhost_text(host, directory, php=None):
-    """Satu vhost per situs. AllowOverride All = .htaccess berlaku (alasan Apache dipakai)."""
+    """One vhost per site. AllowOverride All = .htaccess applies (the reason Apache is used)."""
     if not HOST_RE.fullmatch(host):
         die("host tidak valid")
     d = str(directory)
@@ -101,7 +101,7 @@ def check():
 
 
 def running():
-    """Pid-file bisa sisa mati listrik dan nomornya sudah dipakai program lain: `httpd -k graceful` akan mengirim SIGUSR1 ke sana (bawaannya mematikan)."""
+    """The pid file may be left over from a power cut, its number reused by another program: `httpd -k graceful` sends it SIGUSR1 (which kills by default)."""
     try:
         pid = int(Path(f"{BREW_PREFIX}/var/run/httpd/httpd.pid").read_text())
     except (OSError, ValueError):
@@ -111,7 +111,7 @@ def running():
 
 
 def graceful():
-    """Muat ulang tanpa memutus koneksi bila Apache sedang jalan; tidak jalan = tidak apa-apa (vhost dibaca saat start)."""
+    """Reload without dropping connections when Apache is running; not running = fine (the vhost is read at start)."""
     if running():
         subprocess.run([HTTPD, "-f", str(CONF), "-k", "graceful"], capture_output=True, text=True)
 

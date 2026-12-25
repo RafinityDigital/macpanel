@@ -1,10 +1,10 @@
-"""lab clean optimize: tugas pemeliharaan macOS tingkat pengguna. Semua opt-in, ada pratinjau, tanpa sudo, tanpa menyentuh jaringan.
+"""lab clean optimize: macOS maintenance tasks at user level. All opt-in, with a preview, without sudo, without touching the network.
 
-Tugas (id tetap, dari katalog di kode, bukan dari masukan):
-- op:saved-state  hapus folder `*.savedState` di ~/Library/Saved Application State yang tidak diubah >= 30 hari. Dilewati bila aplikasinya
-                  tampak sedang berjalan atau daftar proses tak terbaca.
-- op:ql-cache     reset cache thumbnail Quick Look (`qlmanage -r cache`). Dibuat ulang otomatis oleh macOS.
-Hasil dicatat apa adanya, termasuk "tidak ada perubahan". Tidak ada tugas yang butuh sudo atau memutus jaringan.
+Tasks (fixed ids, from the catalog in the code, not from input):
+- op:saved-state  delete `*.savedState` folders in ~/Library/Saved Application State that were not changed for >= 30 days. Skipped when the app
+                  seems to be running or the process list is not readable.
+- op:ql-cache     reset the thumbnail cache of Quick Look (`qlmanage -r cache`). macOS creates it again automatically.
+Results are recorded as they are, including "no change". No task needs sudo or interrupts the network.
 """
 
 import os
@@ -23,7 +23,7 @@ SS_RE = re.compile(r"^[A-Za-z0-9._-]{1,150}\.savedState\Z")
 
 
 def running_names():
-    """(set nama proses huruf kecil, ok). Gagal = tidak ok (pemanggil melewati tugas yang butuh tahu)."""
+    """(set of process names in lower case, ok). Failed = not ok (the caller skips the tasks that need to know)."""
     try:
         r = subprocess.run(["/bin/ps", "-axo", "comm="], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.TimeoutExpired):
@@ -34,7 +34,7 @@ def running_names():
 
 
 def _app_running(bundle_id, names):
-    """Heuristik hati-hati: komponen terakhir bundle id (mis. 'Safari') cocok dengan nama proses mana pun."""
+    """Careful heuristic: the last component of the bundle id (e.g. 'Safari') matches the name of any process."""
     last = bundle_id.rsplit(".", 1)[-1].lower()
     return len(last) >= 3 and any(last == n or n.startswith(last) for n in names)
 
@@ -85,7 +85,7 @@ def _size(p):
 
 
 def scan(home=None, now=None, names_fn=running_names, ql_dir=None):
-    """Hanya membaca. Hasil: dict(at, tasks[{id,label,bytes,count,state,note}])."""
+    """Only reads. Result: dict(at, tasks[{id,label,bytes,count,state,note}])."""
     cands, ok = saved_candidates(home, now, names_fn)
     usable = [c for c in cands if c[3] == "ok"]
     ql = ql_dir if ql_dir is not None else _ql_dir()
@@ -97,7 +97,7 @@ def scan(home=None, now=None, names_fn=running_names, ql_dir=None):
 
 
 def run(ids, apply, home=None, now=None, names_fn=running_names, ql_dir=None, runner=None, history_path=None):
-    """Bentuk jawaban sama dengan `lab clean run`. Pratinjau bila apply=False."""
+    """The answer has the same form as `lab clean run`. A preview when apply=False."""
     if not ids:
         raise clean.CleanError("sebutkan id tugas (lihat: lab clean optimize scan)")
     items, skipped = [], []

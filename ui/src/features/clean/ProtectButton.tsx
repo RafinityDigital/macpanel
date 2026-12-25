@@ -1,7 +1,7 @@
 import { Shield } from "lucide-react";
 import { useT } from "../../i18n";
 
-/** Tombol lindungi/cabut perlindungan satu entri pembersihan. Status ditulis dengan teks dan aria-pressed, bukan hanya warna. */
+/** Button that protects one cleanup entry or removes its protection. The status is written as text and aria-pressed, not only as a color. */
 export function ProtectButton({ label, on, disabled, onToggle }: { label: string; on: boolean; disabled?: boolean; onToggle: () => void }) {
   const t = useT();
   return (

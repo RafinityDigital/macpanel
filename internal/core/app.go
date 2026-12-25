@@ -13,14 +13,14 @@ import (
 type Level int
 
 const (
-	Public Level = iota // tanpa sesi
-	Pwd                 // sesi tahap password (menunggu TOTP)
-	Full                // sesi penuh (password + TOTP)
-	Any                 // Pwd atau Full
+	Public Level = iota // no session
+	Pwd                 // session at the password stage (waiting for TOTP)
+	Full                // full session (password + TOTP)
+	Any                 // Pwd or Full
 )
 
 type Config struct {
-	Origins []string // origin yang diizinkan, mis. https://panel.lab
+	Origins []string // allowed origins, e.g. https://panel.lab
 }
 
 type App struct {
@@ -29,25 +29,25 @@ type App struct {
 	Cfg         Config
 	Dummy       string
 	Now         func() time.Time
-	LabBin      string // biner lab (path tetap)
+	LabBin      string // lab binary (fixed path)
 	Home        string
-	Root        string // MACPANEL_HOME (bawaan ~/MacPanel)
-	Wwwroot     string // batas folder situs: <root>/wwwroot // HOME user; batas ~/MacPanel/wwwroot dihitung dari sini
-	SitesDir    string // folder konfigurasi situs nginx (hanya dibaca panel)
-	ApacheDir   string // folder vhost Apache (hanya dibaca panel; ditulis oleh `lab apache`)
+	Root        string // MACPANEL_HOME (default ~/MacPanel)
+	Wwwroot     string // boundary of the site folders: <root>/wwwroot // HOME of the user; the ~/MacPanel/wwwroot boundary is computed from here
+	SitesDir    string // folder with the nginx site configuration (the panel only reads it)
+	ApacheDir   string // folder with the Apache vhosts (the panel only reads it; written by `lab apache`)
 	TLD         string
 	NginxDir    string // folder config nginx (snippets)
 	CertDir     string
-	LogDir      string // log akses per situs
+	LogDir      string // access logs per site
 	ErrLog      string
-	Timeout     time.Duration  // batas waktu tiap aksi cepat
-	LongTimeout time.Duration  // batas aksi lama (install, update)
-	BG          sync.WaitGroup // aksi latar belakang yang masih berjalan
-	Mu          sync.Mutex     // satu aksi mutasi pada satu waktu
-	UIDir       string         // folder hasil build UI (kosong = tanpa UI)
-	ProbeAddr   string         // loopback:443 untuk pemeriksaan situs (kosong = tanpa pemeriksaan)
-	MutGen      atomic.Uint64  // naik setiap ada aksi mutasi selesai; cache bacaan memakainya untuk tahu datanya basi
-	ext         sync.Map       // state milik tiap domain (lihat local)
+	Timeout     time.Duration  // time limit of each quick action
+	LongTimeout time.Duration  // limit for long actions (install, update)
+	BG          sync.WaitGroup // background actions that are still running
+	Mu          sync.Mutex     // one mutating action at a time
+	UIDir       string         // folder with the built UI (empty = no UI)
+	ProbeAddr   string         // loopback:443 for the site checks (empty = no checks)
+	MutGen      atomic.Uint64  // goes up whenever a mutating action finishes; read caches use it to know that their data is stale
+	ext         sync.Map       // state that belongs to each domain (see local)
 }
 
 type Route struct {
@@ -58,14 +58,14 @@ type Route struct {
 
 const (
 	LockWindow    = 15 * time.Minute
-	MaxPerUser    = 5  // salah per akun dari satu IP, per perangkat tepercaya, per tahap 2FA, atau per pemegang sesi (lihat attempts.go)
-	MaxPerUserAll = 20 // salah per akun dari semua IP
+	MaxPerUser    = 5  // wrong attempts per account from one IP, per trusted device, per 2FA stage, or per session holder (see attempts.go)
+	MaxPerUserAll = 20 // wrong attempts per account from all IPs
 	MaxPerIP      = 10
 	CookieName    = "__Host-panel"
 	MaxBodySize   = 8 << 10
 )
 
-// EnvOr membaca env opsional (dipakai untuk instance demo/uji); nilai bawaan dipakai bila kosong.
+// EnvOr reads an optional environment variable (used for demo/test instances); the default is used when it is empty.
 func EnvOr(k, def string) string {
 	if v := os.Getenv(k); v != "" {
 		return v

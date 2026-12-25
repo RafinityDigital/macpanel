@@ -9,10 +9,10 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Peringatan login untuk sistem peringatan (navbar dan notifikasi). Ambang ada di sini.
+// Login alerts for the alert system (navbar and notifications). The thresholds are here.
 const (
-	FailWindow    = 15 * time.Minute // sama dengan jendela penguncian (core.LockWindow)
-	FailThreshold = 5                // percobaan gagal (kata sandi atau kode 2FA) dalam FailWindow
+	FailWindow    = 15 * time.Minute // the same as the lockout window (core.LockWindow)
+	FailThreshold = 5                // failed attempts (password or 2FA code) within FailWindow
 )
 
 type Finding struct {
@@ -21,12 +21,12 @@ type Finding struct {
 	Args                     map[string]any
 }
 
-// LoginInputs: data mentah untuk LoginFindings (dibaca LoginInputsNow; dipisah supaya bisa diuji tanpa I/O).
+// LoginInputs: raw data for LoginFindings (read by LoginInputsNow; kept separate so that it can be tested without I/O).
 type LoginInputs struct {
 	Now   time.Time
 	Fails store.LoginFailStats
 	New   []store.NewLogin
-	Names map[string]string // IP -> nama perangkat tailnet
+	Names map[string]string // IP -> name of the tailnet device
 }
 
 func LoginInputsNow(a *core.App) LoginInputs {
@@ -50,7 +50,7 @@ func LoginInputsNow(a *core.App) LoginInputs {
 	return in
 }
 
-// source: "nama-perangkat (IP)" bila IP perangkat tailnet yang dikenal, selain itu IP saja.
+// source: "device-name (IP)" when the IP belongs to a known tailnet device, otherwise just the IP.
 func source(ip string, names map[string]string) string {
 	if n := names[ip]; n != "" {
 		return n + " (" + ip + ")"
@@ -61,8 +61,8 @@ func source(ip string, names map[string]string) string {
 	return ip
 }
 
-// LoginFindings: (1) percobaan login gagal berulang atau penguncian dalam 15 menit terakhir;
-// (2) login berhasil dari perangkat/IP yang belum pernah dipakai akun itu (sekali per perangkat, 24 jam).
+// LoginFindings: (1) repeated failed login attempts or a lockout in the last 15 minutes;
+// (2) a successful login from a device/IP that the account has never used before (once per device, 24 hours).
 func LoginFindings(in LoginInputs) []Finding {
 	out := []Finding{}
 	f := in.Fails

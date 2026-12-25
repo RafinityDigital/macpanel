@@ -1,5 +1,5 @@
-// Package firewall: aturan blokir/izinkan port (pf) dari panel. Panel TIDAK memegang hak root dan tidak menjalankan sudo:
-// semua perubahan lewat `lab firewall`, yang berbicara dengan helper root kecil (cmd/fwhelper) lewat socket Unix.
+// Package firewall: rules to block/allow ports (pf) from the panel. The panel has NO root rights and does not run sudo: all changes go through `lab firewall`,
+// which talks to a small root helper (cmd/fwhelper) over a Unix socket.
 package firewall
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Daftar port terlindungi untuk ditampilkan UI (helper tetap penentu akhir). Dijaga tes agar sama dengan internal/fwhelper.
+// The list of protected ports for the UI to show (the helper still has the final say). A test keeps it equal to internal/fwhelper.
 var (
 	ProtectedAny  = []int{22}
 	ProtectedNone = []int{53, 80, 443, 9100, 9101, 41641}
@@ -55,7 +55,7 @@ type statusOut struct {
 	MaxRevert     int    `json:"max_revert"`
 }
 
-// MaxRevert: batas pengembalian otomatis (detik), sama dengan helper.
+// MaxRevert: the limit of the automatic rollback (seconds), the same as in the helper.
 const MaxRevert = 600
 
 func Status(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
@@ -77,7 +77,7 @@ func Status(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessio
 	core.WriteJSON(w, 200, statusOut{status: st, InstallCmd: InstallCmd, ProtectedAny: ProtectedAny, ProtectedNone: ProtectedNone, MaxRevert: MaxRevert})
 }
 
-// SetRule: tambah/ubah/hapus satu aturan. mode: tailnet (blokir dari LAN, tailnet boleh), none (blokir total), remove (hapus).
+// SetRule: adds/changes/removes one rule. mode: tailnet (block from the LAN, allow the tailnet), none (block completely), remove (remove the rule).
 func SetRule(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Port        int    `json:"port"`
@@ -99,7 +99,7 @@ func SetRule(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 400, fmt.Sprintf("revert_after 0-%d detik", MaxRevert))
 		return
 	}
-	if !a.RequireStepUp(w, ss) { // mengubah firewall
+	if !a.RequireStepUp(w, ss) { // changes the firewall
 		return
 	}
 	port := strconv.Itoa(in.Port)
@@ -113,9 +113,9 @@ func SetRule(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), action, port+" "+in.Mode, a.Mutate(args, ""))
 }
 
-// Confirm menahan perubahan yang sedang menunggu pengembalian otomatis. Sengaja tanpa step-up: ini langkah pelindung
-// yang harus selalu terjangkau, sedangkan perubahan awalnya sudah melewati step-up. Tidak antre di a.Mu: batas waktunya terus berjalan
-// selama pembaruan atau pemulihan. Helper sendiri menolak permintaan yang datang selagi mengerjakan yang lain.
+// Confirm keeps a change that is waiting for its automatic rollback. Deliberately without step-up: this is a protective step that must always be within reach,
+// and the original change already passed step-up. It does not queue on a.Mu: its time limit keeps running during an update or a restore. The helper itself
+// refuses a request that arrives while it is working on another one.
 func Confirm(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
@@ -125,11 +125,11 @@ func Confirm(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "firewall_confirm", "-", a.RunLab([]string{"firewall", "confirm"}, ""))
 }
 
-// ResetLimiter mengosongkan hitungan password salah (dipakai tes).
+// ResetLimiter clears the count of wrong passwords (used by tests).
 func ResetLimiter() { core.SudoPass.ResetAll() }
 
-// Install memasang helper root. Password sudo dikirim lewat stdin ke `lab firewall install --password-stdin`, tidak pernah lewat
-// argumen/env, tidak disimpan, dan dibuang dari keluaran sebelum dicatat. Satu perintah tetap saja; bukan eksekusi bebas.
+// Install installs the root helper. The sudo password is sent over stdin to `lab firewall install --password-stdin`, never through arguments/env, is not
+// stored, and is removed from the output before it is recorded. Only one fixed command; no free execution.
 func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Password string `json:"password"`
@@ -140,7 +140,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.RunSudo(w, r, ss, "firewall_install", []string{"firewall", "install", "--password-stdin"}, in.Password, 90*time.Second)
 }
 
-// Uninstall menghapus helper dan semua aturan lewat helper itu sendiri (tanpa password).
+// Uninstall removes the helper and all rules through the helper itself (without a password).
 func Uninstall(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {

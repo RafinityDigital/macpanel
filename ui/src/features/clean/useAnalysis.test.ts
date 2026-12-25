@@ -27,7 +27,7 @@ describe("useAnalysis", () => {
   });
   afterEach(cleanup);
 
-  it("klik kedua saat masih berjalan tidak memulai pemindaian lagi; round naik sekali setelah semuanya selesai", async () => {
+  it("a second click while it is running does not start another scan; round goes up once when everything is done", async () => {
     const { result } = renderHook(() => useAnalysis());
     act(() => {
       result.current.all();
@@ -43,7 +43,7 @@ describe("useAnalysis", () => {
     expect(result.current.error).toBe("");
   });
 
-  it("pemindaian yang ditolak atau gagal disebut namanya dan tidak menghentikan yang lain", async () => {
+  it("a scan that is refused or fails is named and does not stop the others", async () => {
     refuse = "/api/clean/scan";
     const { result } = renderHook(() => useAnalysis());
     act(() => result.current.all());

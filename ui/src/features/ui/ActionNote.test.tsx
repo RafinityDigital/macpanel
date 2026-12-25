@@ -9,7 +9,7 @@ const at = () => document.activeElement?.textContent;
 describe("ActionNote", () => {
   afterEach(cleanup);
 
-  it("tanpa `focus`, fokus tetap di tombol yang ditekan", () => {
+  it("without `focus`, the focus stays on the pressed button", () => {
     const { rerender } = render(<><button>Uji</button><ActionNote note={null} /></>);
     screen.getByText("Uji").focus();
     rerender(<><button>Uji</button><ActionNote note={ok("Selesai.")} /></>);
@@ -17,7 +17,7 @@ describe("ActionNote", () => {
     expect(at()).toBe("Uji");
   });
 
-  it("dengan `focus`, tiap hasil baru menerima fokus, juga yang kalimatnya sama dan datang saat pesan lama masih tampil", () => {
+  it("with `focus`, every new result receives the focus, also one with the same sentence that arrives while the old message still shows", () => {
     const ui = (note: ReturnType<typeof ok> | null) => <><button>Baris berikutnya</button><ActionNote note={note} focus /></>;
     const { rerender } = render(ui(ok("Token dicabut.")));
     expect(at()).toBe("Token dicabut.");
@@ -26,7 +26,7 @@ describe("ActionNote", () => {
     expect(at()).toBe("Token dicabut.");
   });
 
-  it("dirender ulang dengan hasil yang sama tidak merebut fokus", () => {
+  it("a re-render with the same result does not steal the focus", () => {
     const note = ok("Token dicabut.");
     const ui = () => <><button>Lain</button><ActionNote note={note} focus /></>;
     const { rerender } = render(ui());

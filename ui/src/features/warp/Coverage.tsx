@@ -13,7 +13,7 @@ import { clock, lastWord, needsSetup, problem, SETUP, tunEngaged, type TunStatus
 interface Props {
   w: WarpStatus;
   tun: TunStatus | null;
-  /** Keadaan Semua aplikasi gagal dibaca: pilihannya terkunci, dan sebabnya harus tertulis. */
+  /** The state of All apps could not be read: the choice is locked, and the reason must be shown. */
   failed?: boolean;
   v: ProxyView;
   name: string;
@@ -23,23 +23,23 @@ interface Props {
   act: (key: string, run: () => Promise<unknown>, ok?: string | (() => string)) => Promise<boolean>;
 }
 
-/** WARP di luar mode Proxy memegang rute sendiri, jadi koneksi LAIN tidak bisa membawa semua aplikasi. Ditolak juga di lab dan di sisi root. */
+/** Outside Proxy mode WARP owns the routes itself, so ANOTHER connection cannot carry all apps. Also refused in lab and on the root side. */
 export const warpBlocks = (w: WarpStatus, v: ProxyView) => w.cli && w.mode !== "proxy" && v.chosen?.kind !== "warp";
 
-/** Pindah ke "system": proxy sistem dinyalakan dulu, baru TUN dimatikan, supaya aplikasi itu tidak sempat keluar tanpa proxy. WARP sebagai
- *  terowongan penuh tidak punya port proxy, jadi untuknya urutannya terbalik. */
+/** Switch to "system": the system proxy is turned on first and only then TUN off, so those apps never go out without a proxy in between. WARP as a full tunnel
+ *  has no proxy port, so for it the order is reversed. */
 async function toSystem(full: boolean) {
   if (full) await moving(() => post("/api/tun/off", {}), isOff);
   await post("/api/warp/sysproxy", { enabled: true });
   if (!full) await moving(() => post("/api/tun/off", {}), isOff);
 }
 
-/** Satu pertanyaan di bawah sakelar: aplikasi mana yang lewat proxy. Bukan sakelar kedua; memilih saja tidak mengubah apa pun. */
+/** One question below the switch: which apps go through the proxy. Not a second switch; choosing alone changes nothing. */
 export default function Coverage(p: Props) {
   const t = useT();
   const { tun, v, sel, busy } = p;
   const chip = (c: Cover) => (v.cover === c && v.exit === "via" ? <Chip tone="ok">{t("proxy.cover.now")}</Chip> : c === "all" && tun && !tunEngaged(tun) && needsSetup(tun) ? <Chip tone="mute">{t("proxy.cover.setup")}</Chip> : null);
-  // Selagi menyala, ikut tidaknya UDP sudah terukur dan ditulis di bawah pilihannya; "diuji saat dinyalakan" tidak lagi benar.
+  // While it is on, whether UDP is included has been measured and is shown below the choice; "tested when you turn it on" is no longer true.
   const reach = v.cover === "all" && tun?.state === "on" && tun.udp !== undefined ? "on" : udpWith(v.chosen);
   return (
     <fieldset className="px-cover">
@@ -106,7 +106,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
         {tun.state === "on" && tun.outdated && <SetupLater live={name} busy={busy} act={act} />}
       </div>
     );
-  // WARP dari luar panel memang memegang rute; perbedaannya bukan sisa yang perlu dibereskan.
+  // WARP started outside the panel does own the routes; the difference is not a leftover to clean up.
   const changed = !!tun.changed && v.exit !== "outside";
   const pending = v.cover === "system" && <p className="small">{t("proxy.cover.toAllWhy")}</p>;
   return (
@@ -138,7 +138,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
 
 type Act = Pick<Props, "busy" | "act">;
 
-/** Password dibuang dari state segera setelah dikirim; tidak disimpan di sisi browser. */
+/** The password is dropped from state as soon as it is sent; it is not stored on the browser side. */
 function SudoForm({ id, run, label, working, ok, danger, busy, act }: Act & { id: string; run: (password: string) => Promise<unknown>; label: string; working: string; ok: string | (() => string); danger?: boolean }) {
   const t = useT();
   const [pw, setPw] = useState("");
@@ -159,14 +159,14 @@ function SudoForm({ id, run, label, working, ok, danger, busy, act }: Act & { id
   );
 }
 
-/** Tombol "Siapkan ulang" membuka formulir di tempat lain di kartu ini: bawa pandangan dan fokus ke judulnya. */
+/** The "Set up again" button opens a form elsewhere in this card: bring the view and the focus to its heading. */
 export const toSetup = () => {
   const h = document.getElementById("px-setup");
   h?.scrollIntoView?.({ block: "center" });
   h?.focus({ preventScroll: true });
 };
 
-/** Selagi menyala, penyiapan ulang tidak mendesak dan memutus internet sebentar: akibatnya dulu, kata sandinya sesudah tombolnya ditekan. */
+/** While it is on, setting up again is not urgent and cuts the internet for a moment: first the consequence, then the password once the button is pressed. */
 function SetupLater({ live, busy, act }: Act & { live: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -179,8 +179,8 @@ function SetupLater({ live, busy, act }: Act & { live: string }) {
   );
 }
 
-/** `live` = nama koneksi yang sedang (atau mungkin masih) membawa semua aplikasi. Yang tadinya menyala dinyalakan lagi oleh server; hasilnya dibaca
- *  dari keadaannya, karena sambungan browser di Mac yang sama putus saat rutenya berpindah. */
+/** `live` = name of the connection that carries all apps now (or may still do so). What was on before is turned on again by the server; the result is read
+ *  from its state, because the connection of a browser on the same Mac breaks when the routes move. */
 function Setup({ again, live, busy, act }: Act & { again: string; live?: string }) {
   const t = useT();
   const on = useRef(false);
@@ -207,7 +207,7 @@ function Setup({ again, live, busy, act }: Act & { again: string; live?: string 
   );
 }
 
-/** Hitungan dari server, dilanjutkan tiap detik di layar. Yang mengakhiri percobaan adalah layanan root, bukan hitungan ini. */
+/** The count comes from the server and is continued every second on the screen. The root service ends the trial, not this count. */
 function Countdown({ left }: { left: number }) {
   const t = useT();
   const [now, setNow] = useState(left);
@@ -220,7 +220,7 @@ function Countdown({ left }: { left: number }) {
   return <>{t("proxy.all.trialLeft", { time: clock(now) })}</>;
 }
 
-/** Batas dan jalan keluar darurat. Terlipat; perintahnya tidak bergantung pada panel. */
+/** Limits and the emergency way out. Folded; the command does not depend on the panel. */
 export function AllAppsMore({ tun, busy, act }: Act & { tun: TunStatus | null }) {
   const t = useT();
   const [form, setForm] = useState(false);

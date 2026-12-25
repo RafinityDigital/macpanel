@@ -31,11 +31,11 @@ import Databases from "./Databases";
 
 const sizeOf = (name: string) => [...document.querySelectorAll("li.list-row")].find((l) => l.querySelector(".mono")?.textContent === name)?.querySelector(".db-size")?.textContent ?? null;
 
-describe("daftar database menampilkan ukuran", () => {
+describe("the database list shows sizes", () => {
   beforeEach(() => { sizesReply = null; sizeCalls = 0; });
   afterEach(cleanup);
 
-  it("ukuran tiap database tampil di barisnya (nol juga tampil), per mesin", async () => {
+  it("the size of each database is shown in its row (zero too), per engine", async () => {
     sizesReply = { sizes: { mariadb: {}, mysql: { untung_demo: 5783552, kosong: 0 }, pgsql: { dev: 7960243, proj: 123456789 } } };
     render(<Databases />);
     await waitFor(() => expect(sizeOf("untung_demo")).toMatch(/^5[.,]78 MB$/));
@@ -43,14 +43,14 @@ describe("daftar database menampilkan ukuran", () => {
     expect(sizeOf("proj")).toMatch(/^123 MB$/);
   });
 
-  it("ukuran dimuat ulang tiap daftar database berubah (setelah buat/hapus/restore angkanya tidak basi)", async () => {
+  it("sizes are reloaded whenever the database list changes (no stale numbers after create/delete/restore)", async () => {
     sizesReply = { sizes: { mariadb: {}, mysql: { untung_demo: 1 }, pgsql: {} } };
     render(<Databases />);
     await waitFor(() => expect(sizeOf("untung_demo")).toBeTruthy());
     expect(sizeCalls).toBeGreaterThanOrEqual(2);
   });
 
-  it("ukuran gagal dibaca: daftar tetap tampil tanpa ukuran dan tanpa galat di layar", async () => {
+  it("sizes cannot be read: the list is still shown, without sizes and without an error on the screen", async () => {
     sizesReply = new Error("gagal membaca ukuran database");
     render(<Databases />);
     await waitFor(() => expect(document.body.textContent).toContain("untung_demo"));
@@ -59,7 +59,7 @@ describe("daftar database menampilkan ukuran", () => {
     expect(document.body.textContent).not.toContain("gagal membaca ukuran");
   });
 
-  it("nama database yang sama di dua mesin tidak saling menimpa ukuran", async () => {
+  it("databases with the same name in two engines do not overwrite each other's size", async () => {
     sizesReply = { sizes: { mariadb: {}, mysql: { untung_demo: 1048576 }, pgsql: { untung_demo: 5 * 1048576 } } };
     render(<Databases />);
     await waitFor(() => expect(sizeOf("untung_demo")).toBeTruthy());

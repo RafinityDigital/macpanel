@@ -3,7 +3,7 @@ import { t } from "./i18n";
 
 interface State { error: Error | null }
 
-/** Menangkap error render satu halaman supaya sisanya (menu, keluar) tetap hidup dan pesannya terlihat. */
+/** Catches the render error of one page, so that the rest (menu, sign out) stays alive and the message is visible. */
 export default class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string }, State> {
   state: State = { error: null };
   static getDerivedStateFromError(error: Error): State {

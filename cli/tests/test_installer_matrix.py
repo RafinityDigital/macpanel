@@ -1,5 +1,5 @@
-"""Pemasang satu klik dan kloning situs di kotak pasir (sitebox.py): install.py, projects.py, worker.py, site.py, dan addsite.sh yang ASLI.
-Database, composer, curl, mise, dan launchctl tiruan; aturan nama database memakai yang asli."""
+"""One-click installers and site cloning in the sandbox (sitebox.py): the REAL install.py, projects.py, worker.py, site.py and addsite.sh.
+The database, composer, curl, mise and launchctl are fakes; the rules for database names are the real ones."""
 
 import json
 import os
@@ -28,7 +28,7 @@ def workers(box):
 
 
 def state(box):
-    """Semua yang bisa tertinggal setelah pemasangan gagal: situs, sertifikat, folder proyek (juga yang kosong), database, dump, dan worker."""
+    """Everything a failed installation can leave behind: site, certificate, project folder (also an empty one), database, dump and worker."""
     dumps = sorted(p.name for p in (box.root / "backup").rglob("*.sql.gz"))
     return box.tree(), sorted(p.name for p in box.www.iterdir()), dbs(box), dumps, workers(box), sorted(p.name for p in (box.tmp / "t").iterdir())
 
@@ -45,18 +45,18 @@ def test_every_kind_installs_and_is_reachable(box):
     assert workers(box) == ["app-go", "app-nextjs", "app-python"]
     env = (box.www / "app-laravel/.env").read_text()
     assert "\nDB_DATABASE=app_laravel\n" in env and "\nDB_PASSWORD=sandi-app_laravel" in env and "APP_URL=https://app-laravel.lab\n" in env
-    assert "location ~ \\.php$ {\n" in (box.sites / "app-wordpress.conf").read_text(), "WordPress menjalankan semua .php"
+    assert "location ~ \\.php$ {\n" in (box.sites / "app-wordpress.conf").read_text(), "WordPress must run every .php"
 
 
 @pytest.mark.parametrize(("name", "db"), [("toko-online", "toko_online"), ("1toko", "db_1toko"), ("admin", "db_admin"), ("a" * 30, "a" * 30), ("9" * 30, "db_" + "9" * 29)])
 def test_every_valid_site_name_gets_a_valid_database(box, name, db):
-    """Aturan nama database lebih sempit daripada nama situs: dulu "toko-online" selalu gagal di langkah pertama."""
+    """The rules for database names are narrower than those for site names: "toko-online" used to fail at the first step every time."""
     box.ok("appinstall", "laravel", name)
     assert dbs(box) == ["mariadb/" + db] and f"DB_DATABASE={db}\n" in (box.www / name / ".env").read_text()
 
 
 def test_wordpress_on_mysql_talks_to_mysql_not_mariadb(box):
-    """MySQL berjalan di 3307; DB_HOST tanpa port berarti 3306, yaitu MariaDB."""
+    """MySQL runs on 3307; DB_HOST without a port means 3306, which is MariaDB."""
     box.ok("appinstall", "wordpress", "blog", "--db", "mysql")
     assert "define( 'DB_HOST', '127.0.0.1:3307' );" in (box.www / "blog/wp-config.php").read_text()
     box.ok("appinstall", "wordpress", "blog2")
@@ -97,7 +97,7 @@ def test_install_stopped_halfway_leaves_nothing(box, sig):
 
 
 def test_install_never_touches_an_existing_database(box):
-    """Nama database hasil turunan bisa sudah ada (proyek lain, atau dibuat sendiri): pemasangan ditolak, database itu tetap utuh."""
+    """The derived database name can already exist (another project, or made by hand): the installation is refused, and that database stays intact."""
     p = box.stub / "db/mariadb/toko_online"
     p.parent.mkdir(parents=True)
     p.write_text("data penting")
@@ -116,8 +116,8 @@ def test_system_names_are_refused(box, name):
 
 
 def test_names_that_share_a_prefix_do_not_collide(box):
-    """Worker "api" dan "api-2" adalah dua proyek. Dulu "api" ditolak selama "api-2" ada, dan menghapus situs "api" yang workernya sudah tidak ada
-    menghentikan worker "api-2"."""
+    """The workers "api" and "api-2" are two projects. "api" used to be refused while "api-2" existed, and removing the site "api" whose worker was already
+    gone stopped the worker "api-2"."""
     box.ok("appinstall", "go", "api-2")
     box.ok("appinstall", "go", "api")
     assert workers(box) == ["api", "api-2"]
@@ -126,7 +126,7 @@ def test_names_that_share_a_prefix_do_not_collide(box):
     assert workers(box) == ["api-2"]
 
 
-# ---------------------------------------------------------------- kloning
+# ---------------------------------------------------------------- cloning
 
 
 def laravel(box, name="toko", eng="mariadb"):
@@ -144,8 +144,8 @@ def test_clone_name_may_contain_a_hyphen(box):
 
 
 def test_clone_has_its_own_database_even_with_a_commented_example_above(box):
-    """phpdotenv memakai baris aktif TERAKHIR. Dulu baris pertama yang cocok diganti walau hanya contoh yang dikomentari, jadi salinan menulis ke
-    database sumbernya."""
+    """phpdotenv uses the LAST active line. The first matching line used to be replaced even when it was only a commented example, so the copy wrote to its
+    source database."""
     d = laravel(box)
     env = (d / ".env").read_text()
     (d / ".env").write_text("# DB_DATABASE=contoh\n#DB_PASSWORD=contoh\n\n" + env + "DB_URL=mysql://toko:sandi@127.0.0.1/toko\nDB_DATABASE=toko\n")
@@ -160,7 +160,7 @@ def test_clone_has_its_own_database_even_with_a_commented_example_above(box):
 
 
 def test_clone_does_not_run_on_the_cached_config_of_its_source(box):
-    """`php artisan optimize` (langkah Deploy) menyimpan kredensial dan jalur sumber di bootstrap/cache/config.php; selama berkas itu ada, .env diabaikan."""
+    """`php artisan optimize` (a Deploy step) stores the source's credentials and paths in bootstrap/cache/config.php; while it exists, .env is ignored."""
     d = laravel(box)
     (d / "bootstrap/cache").mkdir(parents=True)
     for f in ("config.php", "routes-v7.php", "packages.php", ".gitignore"):
@@ -172,7 +172,7 @@ def test_clone_does_not_run_on_the_cached_config_of_its_source(box):
 
 
 def test_clone_links_point_into_the_clone(box):
-    """`php artisan storage:link` membuat symlink absolut: dulu unggahan di salinan tidak pernah tampil karena public/storage menunjuk ke sumber."""
+    """`php artisan storage:link` makes an absolute symlink: before, uploads in the copy never showed up because public/storage pointed to the source."""
     d = laravel(box)
     (d / "storage/app/public").mkdir(parents=True)
     (d / "public/storage").symlink_to(d / "storage/app/public")
@@ -189,12 +189,12 @@ def test_clone_with_data_copies_the_source_database(box, eng):
     laravel(box, "toko-online", eng)
     out = box.ok("siteclone", "toko-online", "coba", "--with-db")
     assert (box.stub / "db" / eng / "coba").read_text() == "isi toko-online", out
-    assert not list((box.root / "backup").rglob("*.sql.gz")), "dump perantara dibersihkan"
+    assert not list((box.root / "backup").rglob("*.sql.gz")), "the intermediate dump should be cleaned up"
 
 
 @pytest.mark.parametrize("line", ['DATABASE_URL="mysql://app:x@127.0.0.1/app"', "DB_NAME=bedrock", "database.default.database = ci4"])
 def test_clone_never_claims_a_separate_database_it_did_not_make(box, line):
-    """Symfony, Bedrock, dan CodeIgniter menamai pengaturannya lain; salinannya masih memakai database sumber dan itu harus dikatakan."""
+    """Symfony, Bedrock and CodeIgniter name their settings differently; the copy still uses the source database, and that has to be said."""
     pub = box.project("ap")
     (box.www / "ap/.env").write_text(line + "\n")
     box.ok("site", "add", "ap", pub, "--php", "8.3")
@@ -204,7 +204,7 @@ def test_clone_never_claims_a_separate_database_it_did_not_make(box, line):
 
 @pytest.mark.parametrize("line", ["LOG_DB_DATABASE=toko_log", "ARSIP_DATABASE_URL=mysql://toko@127.0.0.1/toko_arsip", "DB_DATABASE_TENANT=toko_tenant"])
 def test_clone_names_the_other_connections_that_still_use_the_source(box, line):
-    """Hanya database utama yang dibuatkan salinannya. Dulu pesannya "terpisah", padahal koneksi kedua tetap menulis ke database sumber."""
+    """Only the main database gets a copy. The message used to say "terpisah", although the second connection still wrote to the source database."""
     d = laravel(box)
     with (d / ".env").open("a") as f:
         f.write(line + '\nREDIS_DB=2\nREDIS_DATABASE=2\nKOSONG_DB_DATABASE=""\n# LAIN_DB_DATABASE=contoh\n')
@@ -213,7 +213,7 @@ def test_clone_names_the_other_connections_that_still_use_the_source(box, line):
 
 
 def test_wordpress_clone_has_its_own_object_cache(box):
-    """Redis dipakai bersama semua situs. Dengan awalan yang sama, salinan membaca dan menimpa pengaturan sumber yang tersimpan di cache."""
+    """All sites share Redis. With the same prefix, the copy reads and overwrites the source's settings that are stored in the cache."""
     box.ok("appinstall", "wordpress", "blog", "--db", "mariadb")
     wc = box.www / "blog/wp-config.php"
     wc.write_text(wc.read_text().replace("<?php", "<?php\ndefine( 'WP_CACHE_KEY_SALT', 'blog.lab' );", 1))
@@ -254,7 +254,7 @@ def test_clone_of_a_sqlite_project_uses_its_own_file(box):
 
 @pytest.mark.parametrize("eng", ["mariadb", "mysql"])
 def test_wordpress_clone_is_separate_from_its_source(box, eng):
-    """Dulu wp-config.php disalin apa adanya: salinan membaca dan MENULIS database sumber sambil mengaku terpisah, dan wp-admin-nya 404."""
+    """wp-config.php used to be copied as it was: the copy read and WROTE the source database while claiming to be separate, and its wp-admin gave 404."""
     box.ok("appinstall", "wordpress", "blog", "--db", eng)
     (box.stub / "db" / eng / "blog").write_text("isi blog")
     src = (box.www / "blog/wp-config.php").read_bytes()
@@ -276,7 +276,7 @@ def test_wordpress_clone_is_separate_from_its_source(box, eng):
 
 
 def test_clone_keeps_the_kind_folder_and_php_of_its_source(box):
-    d = box.project("situs", "static")  # punya folder public/, tetapi akar situsnya folder proyek
+    d = box.project("situs", "static")  # has a public/ folder, but the site root is the project folder
     box.ok("site", "add", "situs", d)
     box.ok("siteclone", "situs", "situs-2")
     assert f"root {box.www}/situs-2;" in (box.sites / "situs-2.conf").read_text()
@@ -285,7 +285,7 @@ def test_clone_keeps_the_kind_folder_and_php_of_its_source(box):
     out = box.ok("siteclone", "ap", "ap-2")
     vh = (box.vhosts / "ap-2.conf").read_text()
     assert f'DocumentRoot "{box.www}/ap-2/public"' in vh and "php-fpm-dev-8.3.sock" in vh
-    assert "terpisah" not in out and "masih memakai" in out, "tanpa .env dan wp-config.php tidak boleh mengaku terpisah"
+    assert "terpisah" not in out and "masih memakai" in out, "without .env and wp-config.php it must not claim to be separate"
 
 
 def test_clone_tells_which_protection_was_not_copied(box):
@@ -298,7 +298,7 @@ def test_clone_tells_which_protection_was_not_copied(box):
 
 @pytest.mark.parametrize("kind", ["go", "python", "nextjs"])
 def test_app_projects_are_not_cloned_into_a_public_copy_of_their_source_code(box, kind):
-    """Dulu "kloning" proyek aplikasi menjadi situs STATIS yang menyajikan kode sumbernya, tanpa aplikasi yang berjalan."""
+    """A "clone" of an app project used to become a STATIC site that served its source code, without a running app."""
     box.ok("appinstall", kind, "api")
     before = state(box)
     assert "belum bisa dikloning" in box.bad("siteclone", "api", "api-2")
@@ -336,7 +336,7 @@ def test_deploy_info_and_steps_for_every_kind(box):
     box.ok("site", "add", "ap", pub, "--php", "8.3", "--apache")
     assert "== fpm_restart ==" in box.ok("deploy", "run", "x-laravel", "fpm_restart")
     info = json.loads(box.ok("deploy", "info", "ap"))
-    assert info["php"] == "8.3" and info["dir"] == str(box.www / "ap"), "situs Apache punya folder proyek yang sama seperti situs PHP lain"
+    assert info["php"] == "8.3" and info["dir"] == str(box.www / "ap"), "an Apache site should have the same project folder as other PHP sites"
 
 
 def test_deploy_stops_at_the_failing_step_and_can_be_repeated(box):
@@ -345,13 +345,13 @@ def test_deploy_stops_at_the_failing_step_and_can_be_repeated(box):
     box.calls(clear=True)
     out = box.bad("deploy", "run", "toko", "artisan_migrate,artisan_optimize")
     assert "berhenti di langkah 'artisan_migrate'" in out and "sengaja" in out and "OK: deploy selesai" not in out
-    assert not any("artisan optimize" in c for c in box.calls()), "langkah sesudah yang gagal tidak dijalankan"
+    assert not any("artisan optimize" in c for c in box.calls()), "steps after the failed one must not run"
     box.flag("migrate-fail", False)
     assert "OK: deploy selesai" in box.ok("deploy", "run", "toko", "artisan_migrate,artisan_optimize")
 
 
 def test_two_deploys_of_one_site_never_overlap(box):
-    """Panel, webhook, dan terminal bisa bertabrakan; deploy yang ditinggal panel yang mati pun masih berjalan. Situs lain tidak ikut menunggu."""
+    """The panel, a webhook and a terminal can collide; a deploy left behind by a dead panel still runs too. Other sites do not have to wait."""
     box.ok("appinstall", "laravel", "toko")
     box.ok("appinstall", "laravel", "toko2")
     box.calls(clear=True)
@@ -360,13 +360,13 @@ def test_two_deploys_of_one_site_never_overlap(box):
     box.wait_call("php artisan migrate")
     box.ok("deploy", "run", "toko2", "dump_autoload")
     assert "deploy lain" in box.bad("deploy", "run", "toko", "dump_autoload")
-    os.killpg(p.pid, signal.SIGKILL)  # mati mendadak: kunci lepas sendiri
+    os.killpg(p.pid, signal.SIGKILL)  # sudden death: the lock releases itself
     p.communicate(timeout=30)
     box.ok("deploy", "run", "toko", "dump_autoload")
 
 
 def test_deploy_info_json_survives_the_panel_secret_filter(box):
-    """Runner panel menyamarkan `password: x` berikut tanda kutip sesudahnya: pesan commit seperti itu dulu merusak JSON dan tab Deploy gagal dibuka."""
+    """The panel's runner masks `password: x` and the quote after it: such a commit message used to break the JSON, and the Deploy tab failed to open."""
     box.ok("appinstall", "laravel", "toko")
     d = box.www / "toko"
     git = ["/usr/bin/git", "-C", str(d), "-c", "user.name=a", "-c", "user.email=a@contoh.example"]
@@ -374,6 +374,6 @@ def test_deploy_info_json_survives_the_panel_secret_filter(box):
     subprocess.run([*git[:3], "init", "-q"], check=True)
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", msg], check=True)
     out = box.ok("deploy", "info", "toko")
-    scrub = re.compile(r"((?:pass(?:word)?|token|secret|key)\s*[=:]\s*)\S+|(Bearer\s+)\S+|[A-Za-z0-9_\-]{40,}", re.I)  # sama dengan scrubRE di internal/core/runner.go
+    scrub = re.compile(r"((?:pass(?:word)?|token|secret|key)\s*[=:]\s*)\S+|(Bearer\s+)\S+|[A-Za-z0-9_\-]{40,}", re.I)  # = scrubRE in internal/core/runner.go
     assert not scrub.search(out), out
     assert json.loads(out)["git"]["commit"].endswith(msg)

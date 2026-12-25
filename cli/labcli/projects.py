@@ -1,4 +1,4 @@
-"""Proyek aplikasi Go, Python, dan Next.js (worker launchd + situs proxy)."""
+"""App projects in Go, Python, and Next.js (a launchd worker + a proxy site)."""
 
 import json
 import re
@@ -129,7 +129,7 @@ def mise_x(kind, rv, *cmd):
 
 
 def proxy_env(env):
-    """Salinan env dengan registry diarahkan ke proxy resume bila diaktifkan dan sehat (lab proxy enable)."""
+    """A copy of env with the registry pointed at the resuming proxy when that is enabled and healthy (lab proxy enable)."""
     from labcli.regproxy import env_overrides
 
     return {**(env or {}), **env_overrides()}
@@ -148,7 +148,7 @@ def wait_http(port, secs=60):
 
 
 def project_cmds(kind, n, dest, rv, port):
-    """(perintah build, perintah jalan) untuk worker."""
+    """(build command, run command) for a worker."""
     if kind == "go":
         return mise_x("go", rv, "go", "build", "-o", "bin/app", "."), f"{dest}/bin/app"
     if kind == "python":
@@ -160,7 +160,7 @@ RESERVED = PROTECTED | {"dev", "mysql", "mariadb", "postgres", "root"}
 
 
 def new_name(n, what="nama", pat=r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", hint=""):
-    """Nama untuk situs yang akan dibuat pemasang atau kloning. Nama yang dilindungi panel ditolak: situsnya nanti tidak bisa dikelola atau dihapus."""
+    """A name for the site that an installer or clone will create. Names the panel protects are refused: the site could not be managed or removed later."""
     if not re.fullmatch(pat, n or ""):
         die(f"{what}: huruf kecil, angka, tanda hubung{hint} (maks 30)")
     if n in RESERVED:
@@ -170,7 +170,7 @@ def new_name(n, what="nama", pat=r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", hint="")
 
 
 def has_worker(n):
-    """Worker dengan nama persis ini. `lab worker status api` juga cocok dengan "api-2" (kelompok --procs), padahal itu bisa milik proyek lain."""
+    """The worker with exactly this name. `lab worker status api` also matches "api-2" (the --procs group), but that one can belong to another project."""
     return worker.plist_path("worker", n).exists() or worker.disabled_path("worker", n).exists()
 
 
@@ -247,7 +247,7 @@ def app_project(a):
             pi = mise_x("nextjs", rv, "pnpm", "install", "--network-concurrency", "2", "--fetch-timeout", "180000")
             if not stream(pi, cwd=str(dest), env=env, stdin=subprocess.DEVNULL) and (dest / "node_modules/.bin/next").exists():
                 ok = True
-            for attempt in range(3):  # jaringan putus-putus: npm lebih tahan banting dan memakai cache sendiri
+            for attempt in range(3):  # flaky network: npm is more robust and uses its own cache
                 if ok:
                     break
                 print(f"== pnpm gagal; mencoba npm install (percobaan {attempt + 1}/3) ==", flush=True)

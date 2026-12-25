@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS hw(t INTEGER PRIMARY KEY, cpu REAL, gpu REAL, ssd REA
   fan REAL, power REAL, press REAL, swap REAL, src TEXT NOT NULL DEFAULT '', throttled INTEGER NOT NULL DEFAULT 0);
 `
 
-// HWMigrations menambah kolom beban dan aktivitas disk ke tabel lama (galat "duplicate column" diabaikan pemanggil).
+// HWMigrations adds the load and disk activity columns to an old table (the caller ignores the "duplicate column" error).
 var HWMigrations = []string{
 	"ALTER TABLE hw ADD COLUMN gpu_use REAL",
 	"ALTER TABLE hw ADD COLUMN ecpu REAL",
@@ -23,17 +23,17 @@ var HWMigrations = []string{
 	"ALTER TABLE hw ADD COLUMN pow_ram REAL",
 }
 
-// HWPoint: satu sampel perangkat keras. Nilai nil = tidak terbaca (disimpan NULL, bukan 0, supaya grafik tidak berbohong).
+// HWPoint: one hardware sample. A nil value = not readable (stored as NULL, not 0, so that the chart does not lie).
 type HWPoint struct {
-	CPU, GPU, SSD, Mem, Ambient *float64 // suhu, °C
+	CPU, GPU, SSD, Mem, Ambient *float64 // temperature, °C
 	Fan                         *float64 // rpm
-	Power                       *float64 // watt, daya sistem
-	Press                       *float64 // tekanan memori, %
-	Swap                        *float64 // swap terpakai, MB
-	GPUUse, ECPU, PCPU          *float64 // beban GPU dan kelompok inti hemat/kencang, %
-	DiskR, DiskW                *float64 // baca/tulis semua disk, byte per detik
-	PowCPU, PowGPU, PowANE      *float64 // daya per komponen chip, watt
-	PowRAM                      *float64 // daya memori, watt
+	Power                       *float64 // watts, system power
+	Press                       *float64 // memory pressure, %
+	Swap                        *float64 // swap used, MB
+	GPUUse, ECPU, PCPU          *float64 // load of the GPU and of the efficiency/performance core clusters, %
+	DiskR, DiskW                *float64 // read/write of all disks, bytes per second
+	PowCPU, PowGPU, PowANE      *float64 // power per chip component, watts
+	PowRAM                      *float64 // memory power, watts
 	Src                         string
 	Throttled                   bool
 }
@@ -55,7 +55,7 @@ func nf(p *float64) any {
 	return *p
 }
 
-// HWSeries: rata-rata per ember waktu untuk tiap metrik, puncak sepanjang rentang, dan jumlah sampel (termasuk yang dibatasi macOS).
+// HWSeries: the average per time bucket for every metric, the peak over the range, and the number of samples (including those throttled by macOS).
 type HWSeries struct {
 	Series           map[string][][2]float64 `json:"series"`
 	Peak             map[string]float64      `json:"peak"`
@@ -99,7 +99,7 @@ func (s *Store) PruneHW(before int64) {
 	_, _ = s.DB.Exec("DELETE FROM hw WHERE t<?", before)
 }
 
-// roundFor: daya komponen sering di bawah 1 W, jadi dibulatkan 2 desimal; metrik lain 1 desimal.
+// roundFor: component power is often below 1 W, so it is rounded to 2 decimals; other metrics to 1 decimal.
 func roundFor(key string, v float64) float64 {
 	if len(key) > 4 && key[:4] == "pow_" {
 		return math.Round(v*100) / 100

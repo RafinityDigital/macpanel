@@ -6,7 +6,7 @@ vi.hoisted(() => {
   Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) });
   window.scrollTo = () => {};
 });
-// Yang diuji lamanya sesi, bukan isi halaman.
+// This tests how long a session lasts, not the contents of the pages.
 vi.mock("./pages/Overview", () => ({ default: () => <h1>Ringkasan</h1> }));
 vi.mock("./pages/Sites", () => ({ default: ({ sub }: { sub: string }) => <h1>situs [{sub}]</h1> }));
 
@@ -17,7 +17,7 @@ import { setLang } from "./i18n";
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 
-/** Server tiruan dengan aturan yang sama seperti store.GetSession: sentuhan terakhir = waktu permintaan dikurangi X-Idle. */
+/** A fake server with the same rule as store.GetSession: last touch = the time of the request minus X-Idle. */
 const srv = { limit: 30 * MIN, seen: 0, ends: 0, alive: true, hits: [] as string[], hold: null as null | Promise<void> };
 const signIn = () => Object.assign(srv, { alive: true, seen: Date.now(), ends: Date.now() + 12 * HOUR });
 
@@ -75,8 +75,8 @@ const dialog = () => screen.queryByRole("dialog");
 const loginForm = () => screen.queryByLabelText("Nama pengguna");
 const move = () => act(() => void window.dispatchEvent(new Event("pointermove")));
 
-describe("panel keluar sendiri setelah tidak disentuh", () => {
-  it("satu menit sebelum batas, panel memberi tahu; Tetap masuk memperpanjang sesinya di server", async () => {
+describe("the panel signs out by itself when it is not touched", () => {
+  it("one minute before the limit the panel warns; staying signed in (`Tetap masuk`) extends the session on the server", async () => {
     await open();
     await pass(28 * MIN + 55_000);
     expect(dialog()).toBeNull();
@@ -86,12 +86,12 @@ describe("panel keluar sendiri setelah tidak disentuh", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tetap masuk" }));
     await pass(0);
     expect(dialog()).toBeNull();
-    await pass(20 * MIN); // tanpa perpanjangan, sesi berakhir pada menit ke-30
+    await pass(20 * MIN); // without the extension the session would end at minute 30
     expect(loginForm()).toBeNull();
     expect(srv.alive).toBe(true);
   });
 
-  it("didiamkan: keluar, formulir masuk menyebut sebabnya, lalu halaman yang tadi dibuka tampil lagi", async () => {
+  it("left alone: signed out, the sign-in form says why, then the page that was open comes back", async () => {
     await open("#/website/toko");
     expect(screen.getByRole("heading", { name: "situs [toko]" })).toBeTruthy();
     await pass(30 * MIN + 5000);
@@ -105,7 +105,7 @@ describe("panel keluar sendiri setelah tidak disentuh", () => {
     expect(screen.getByRole("heading", { name: "situs [toko]" })).toBeTruthy();
   });
 
-  it("tetikus yang bergerak menuju tombol tidak menutup peringatannya dan tidak memperpanjang diam-diam", async () => {
+  it("a mouse moving toward the button does not close the warning and does not silently extend the session", async () => {
     await open();
     await pass(29 * MIN + 10_000);
     move();
@@ -116,11 +116,11 @@ describe("panel keluar sendiri setelah tidak disentuh", () => {
     expect(loginForm()).not.toBeNull();
   });
 
-  it("dipakai di tab lain: tidak ada peringatan, dan peringatan yang sudah tampil hilang", async () => {
+  it("used in another tab: no warning, and a warning that is already shown disappears", async () => {
     await open();
     await pass(29 * MIN + 10_000);
     expect(dialog()).not.toBeNull();
-    localStorage.setItem("panel-touched", String(Date.now())); // tab lain diketik
+    localStorage.setItem("panel-touched", String(Date.now())); // typing in another tab
     await pass(1000);
     expect(dialog()).toBeNull();
     for (let i = 0; i < 6; i++) {
@@ -132,7 +132,7 @@ describe("panel keluar sendiri setelah tidak disentuh", () => {
     expect(srv.alive).toBe(true);
   });
 
-  it("batas yang diubah admin berlaku tanpa memuat ulang halaman", async () => {
+  it("a limit changed by the admin applies without reloading the page", async () => {
     await open();
     await pass(MIN);
     srv.limit = 15 * MIN;
@@ -142,32 +142,32 @@ describe("panel keluar sendiri setelah tidak disentuh", () => {
     expect(screen.getByText(/tidak disentuh selama 15 menit/)).toBeTruthy();
   });
 
-  it("tab yang tersembunyi tidak menunggu dibuka: ia menanyai server saat batasnya lewat", async () => {
+  it("a hidden tab does not wait to be opened: it asks the server when its limit has passed", async () => {
     await open();
     visible = "hidden";
     await pass(6000);
     const n = srv.hits.length;
     await pass(20 * MIN);
-    expect(srv.hits.length).toBe(n); // tidak ada penyegaran selama tersembunyi
+    expect(srv.hits.length).toBe(n); // no refresh while hidden
     await pass(10 * MIN);
     expect(loginForm()).not.toBeNull();
   });
 
-  it("batas mutlak 12 jam: diberi tahu, tetapi tidak ditawari sesuatu yang tidak bisa diperpanjang", async () => {
+  it("absolute limit of 12 hours: the user is told, but not offered an extension that is not possible", async () => {
     srv.limit = 12 * HOUR;
     await open();
-    vi.setSystemTime(Date.now() + 11 * HOUR + 58 * MIN); // melompat, bukan menjalankan 43.000 detak
+    vi.setSystemTime(Date.now() + 11 * HOUR + 58 * MIN); // jumps instead of running 43,000 ticks
     await pass(MIN + 5000);
     expect(dialog()!.textContent).toMatch(/12 jam/);
     expect(screen.queryByRole("button", { name: "Tetap masuk" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Nanti" }));
     await pass(5000);
-    expect(dialog()).toBeNull(); // masih ada waktu untuk menyimpan isian
+    expect(dialog()).toBeNull(); // there is still time to save what was typed
     await pass(MIN);
     expect(loginForm()).not.toBeNull();
   });
 
-  it("server lama tanpa header batas: tidak ada peringatan palsu", async () => {
+  it("an old server without the limit headers: no false warning", async () => {
     vi.stubGlobal("fetch", async (url: string) => ({ status: 200, ok: true, text: async () => JSON.stringify(url === "/api/me" ? { user: "admin", role: "admin", csrf: "x", lang: "id" } : {}) }));
     await open();
     await pass(2 * HOUR);
@@ -176,24 +176,24 @@ describe("panel keluar sendiri setelah tidak disentuh", () => {
   });
 });
 
-describe("masuk lagi", () => {
-  it("di satu tab: tab lain yang menunggu di formulir masuk ikut masuk ke halamannya sendiri", async () => {
+describe("signing in again", () => {
+  it("in one tab: another tab waiting at the sign-in form signs in too, to its own page", async () => {
     await open("#/website/toko");
     await pass(30 * MIN + 5000);
     expect(loginForm()).not.toBeNull();
-    signIn(); // masuk lewat tab lain: cookie yang sama
+    signIn(); // signed in from another tab: the same cookie
     act(() => void window.dispatchEvent(new StorageEvent("storage", { key: "panel-signed", newValue: "1" })));
     await pass(0);
     expect(screen.getByRole("heading", { name: "situs [toko]" })).toBeTruthy();
   });
 
-  it("jawaban 401 untuk permintaan dari sebelum masuk tidak mengeluarkan sesi yang baru", async () => {
+  it("a 401 answer to a request from before the sign-in does not end the new session", async () => {
     await open();
     await pass(30 * MIN + 5000);
     expect(loginForm()).not.toBeNull();
     let release = () => {};
     srv.hold = new Promise((r) => { release = r; });
-    const old = get("/api/jobs/active").catch(() => {}); // pemantau pekerjaan yang masih berputar, dikirim dengan cookie lama
+    const old = get("/api/jobs/active").catch(() => {}); // the job watcher that is still polling, sent with the old cookie
     fireEvent.change(screen.getByLabelText("Nama pengguna"), { target: { value: "admin" } });
     fireEvent.change(screen.getByLabelText("Kata sandi"), { target: { value: "benar" } });
     fireEvent.submit(document.querySelector("form")!);

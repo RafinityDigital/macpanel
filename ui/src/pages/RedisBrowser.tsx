@@ -21,7 +21,7 @@ interface Val {
   truncated: boolean;
 }
 
-/** Redis menulis "4.10M" (basis 1024); di panel semua ukuran memakai satuan dan desimal yang sama. */
+/** Redis writes "4.10M" (base 1024); in the panel all sizes use the same units and decimals. */
 const redisMem = (s: string) => {
   const m = /^([\d.]+)([BKMGT])$/.exec(s);
   return m ? fmtMem(Number(m[1]) * 1024 ** "BKMGT".indexOf(m[2])) : s;
@@ -34,7 +34,7 @@ export default function RedisBrowser() {
   const [applied, setApplied] = useState("*");
   const info = useLoad(() => get<{ dbsize: number; used_memory: string; maxmemory: string }>(`/api/redis/info?db=${db}`), [db]);
   const scanQ = useLoad(() => get<{ keys: KeyRow[]; more: boolean }>(`/api/redis/scan?db=${db}&pattern=${encodeURIComponent(applied)}`).then((r) => ({ ...r, db })), [db, applied]);
-  // Kunci dari db sebelumnya tidak boleh tampil setelah db diganti: tombol Hapus mengirim db yang baru dipilih.
+  // Keys of the previous db must not be shown after the db changes: the Delete button sends the newly chosen db.
   const scan = { ...scanQ, data: scanQ.data?.db === db ? scanQ.data : null };
   const lv = useListView(scan.data?.keys ?? [], (k) => k.key);
   const [view, setView] = useState<Val | null>(null);

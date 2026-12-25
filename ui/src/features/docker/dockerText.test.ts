@@ -20,10 +20,10 @@ const apps = () =>
     .filter((n) => n.endsWith(".json"))
     .map((n) => JSON.parse(readFileSync(join("../cli/labcli/dockerapps", n), "utf8")) as { id: string; desc: string; notes?: string });
 
-describe("teks Docker dua bahasa", () => {
+describe("Docker texts in two languages", () => {
   afterEach(() => setLang("id"));
 
-  it("setiap pesan WriteError di internal/docker punya kode err.* dengan terjemahan en dan id", () => {
+  it("every WriteError message in internal/docker has an err.* code with en and id translations", () => {
     const msgs = goMessages();
     expect(msgs.length).toBeGreaterThanOrEqual(15);
     for (const m of msgs) {
@@ -33,7 +33,7 @@ describe("teks Docker dua bahasa", () => {
     }
   });
 
-  it("errText menerjemahkan pesan server menurut bahasa UI dan membiarkan pesan tak dikenal", () => {
+  it("errText translates server messages into the UI language and leaves unknown messages alone", () => {
     const e = new ApiError(400, "versi tidak valid", null);
     setLang("en");
     expect(errText(e)).toBe("invalid version");
@@ -43,7 +43,7 @@ describe("teks Docker dua bahasa", () => {
     expect(errText(e)).toBe("versi tidak valid");
   });
 
-  it("setiap aplikasi bawaan punya deskripsi dan catatan di en dan id; teks id sama dengan manifest", () => {
+  it("every built-in app has a description and notes in en and id; the id text equals the manifest", () => {
     for (const a of apps()) {
       for (const l of ["en", "id"] as const) {
         expect(LOCALES[l].messages[`docker.app.${a.id}.d`], `${l}: ${a.id}.d`).toBeTruthy();
@@ -55,7 +55,7 @@ describe("teks Docker dua bahasa", () => {
     }
   });
 
-  it("appDesc dan appNotes: bawaan diterjemahkan, aplikasi dari sumber lain tetap teks aslinya", () => {
+  it("appDesc and appNotes: built-in apps are translated, apps from other sources keep their own text", () => {
     setLang("en");
     expect(appDesc({ id: "mailpit", desc: "Penangkap email" })).toMatch(/^Email catcher/);
     expect(appDesc({ id: "pihak-ketiga", desc: "Teks asli" })).toBe("Teks asli");
@@ -64,7 +64,7 @@ describe("teks Docker dua bahasa", () => {
     expect(appNotes({ id: "x", desc: "", notes: "Catatan x" })).toBe("Catatan x");
   });
 
-  it("pencarian menemukan kata kunci bahasa UI maupun teks asli", () => {
+  it("search finds keywords in the UI language and in the original text", () => {
     setLang("en");
     const a = { id: "vaultwarden", name: "Vaultwarden", desc: "Pengelola password pribadi", category: "productivity" } as never;
     const t = appSearchText(a).toLowerCase();
@@ -72,7 +72,7 @@ describe("teks Docker dua bahasa", () => {
     expect(t).toContain("pengelola");
   });
 
-  it("teks alert yang tersembunyi untuk pembaca layar juga diterjemahkan (bukan judul mentah server)", () => {
+  it("the hidden alert text for screen readers is translated too (not the raw server title)", () => {
     const src = readFileSync("src/features/alerts/AlertMenu.tsx", "utf8");
     expect(src).not.toMatch(/\{a\.title\}/);
     expect(src).toMatch(/alertTitle\(a\)/);

@@ -1,6 +1,5 @@
-// Package hardware: suhu, kipas, daya, tekanan memori, dan kesehatan SSD.
-// Data datang dari `lab sys hw` / `lab sys ssd` (macmon utama, Netdata cadangan). Paket ini memvalidasi ulang
-// semuanya (jangan percaya keluaran proses luar), menyimpan riwayat 7 hari, dan menurunkan peringatan.
+// Package hardware: temperature, fan, power, memory pressure, and SSD health. The data comes from `lab sys hw` / `lab sys ssd` (macmon first, Netdata as the
+// fallback). This package validates everything again (do not trust the output of an outside process), keeps a history of 7 days, and derives the alerts.
 package hardware
 
 import (
@@ -18,19 +17,19 @@ import (
 const (
 	SampleEvery = 30 * time.Second
 	ssdEvery    = 10 * time.Minute
-	// Sampel dianggap basi bila lebih tua dari ini; UI dan alert tidak boleh menampilkan angka lama sebagai angka sekarang.
+	// A sample counts as stale when it is older than this; the UI and the alerts must not show old numbers as current ones.
 	StaleAfter = 4 * SampleEvery
 	retain     = 7 * 24 * 3600
 
 	tempMin, tempMax = 5.0, 125.0
-	ioMax            = 2e10 // 20 GB/dtk: di atas ini pasti salah baca
+	ioMax            = 2e10 // 20 GB/s: anything above this is certainly a misreading
 )
 
 type Power struct {
 	Chip   *float64 `json:"chip"`
 	DCIn   *float64 `json:"dc_in"`
 	System *float64 `json:"system"`
-	// Rincian per komponen chip (watt); nil = tidak terbaca.
+	// Breakdown per component of the chip (watts); nil = could not be read.
 	CPU *float64 `json:"cpu"`
 	GPU *float64 `json:"gpu"`
 	ANE *float64 `json:"ane"`
@@ -48,14 +47,14 @@ type Mem struct {
 	SwapTotalMB *float64 `json:"swap_total_mb"`
 }
 
-// Use: beban dalam persen (0-100). ECPU/PCPU = kelompok inti hemat daya / inti kencang.
+// Use: the load in percent (0-100). ECPU/PCPU = the cluster of efficiency cores / performance cores.
 type Use struct {
 	GPU  *float64 `json:"gpu"`
 	ECPU *float64 `json:"ecpu"`
 	PCPU *float64 `json:"pcpu"`
 }
 
-// IO: baca/tulis semua disk, byte per detik.
+// IO: reads/writes of all disks, bytes per second.
 type IO struct {
 	Read  *float64 `json:"read"`
 	Write *float64 `json:"write"`
@@ -66,7 +65,7 @@ type Thermal struct {
 	Throttled  bool `json:"throttled"`
 }
 
-// Snapshot cermin keluaran `lab sys hw`.
+// Snapshot mirrors the output of `lab sys hw`.
 type Snapshot struct {
 	At      int64              `json:"at"`
 	Source  string             `json:"source"` // macmon | netdata | none
@@ -99,7 +98,7 @@ func okRange(p *float64, lo, hi float64) *float64 {
 	return p
 }
 
-// Sanitize membuang nilai mustahil (bukan menggantinya): sensor yang rusak harus tampil sebagai "tidak ada".
+// Sanitize drops impossible values (it does not replace them): a broken sensor must show as "none".
 func (s *Snapshot) Sanitize() {
 	clean := map[string]float64{}
 	for k, v := range s.Temps {
@@ -188,7 +187,7 @@ type state struct {
 	fetch func() (Snapshot, error)
 	ssdFn func() (SSD, error)
 	fails int
-	// swap tertinggal (swaphold.go)
+	// leftover swap (swaphold.go)
 	holdSince time.Time
 	holder    *SwapHolder
 	holderAt  time.Time
@@ -197,7 +196,7 @@ type state struct {
 
 func st(a *core.App) *state { return core.Local[state](a, "hardware") }
 
-// SetFetch mengganti sumber data (tes). Nil mengembalikan ke `lab`.
+// SetFetch replaces the data source (tests). Nil goes back to `lab`.
 func SetFetch(a *core.App, f func() (Snapshot, error), s func() (SSD, error)) {
 	x := st(a)
 	x.mu.Lock()
@@ -229,7 +228,7 @@ func ssdLab(a *core.App) (SSD, error) {
 	return s, nil
 }
 
-// Sample mengambil satu sampel dan menyimpannya. Gagal baca tidak menulis apa pun (bukan nol palsu).
+// Sample takes and stores one sample. A failed read writes nothing (not a false zero).
 func Sample(a *core.App, now time.Time) {
 	x := st(a)
 	x.mu.Lock()
@@ -246,7 +245,7 @@ func Sample(a *core.App, now time.Time) {
 		return
 	}
 	x.fails = 0
-	s.At = now.Unix() // waktu sampel milik panel, bukan jam proses luar
+	s.At = now.Unix() // the time of the sample is the panel's own, not the clock of the outside process
 	s.Sanitize()
 	x.trackHold(x.snap, &s, now)
 	x.snap = &s
@@ -277,7 +276,7 @@ func sampleSSD(a *core.App, now time.Time) {
 	x.ssd = &d
 }
 
-// Run mengumpulkan sampel sampai ctx berhenti. Sampel pertama langsung diambil.
+// Run collects samples until ctx ends. The first sample is taken right away.
 func Run(ctx context.Context, a *core.App) {
 	sampleSSD(a, a.Now())
 	Sample(a, a.Now())
@@ -300,7 +299,7 @@ func Run(ctx context.Context, a *core.App) {
 	}
 }
 
-// Current mengembalikan salinan sampel terakhir dan apakah sudah basi.
+// Current returns a copy of the last sample and whether it is stale.
 func Current(a *core.App, now time.Time) (snap *Snapshot, stale bool, ssd *SSD) {
 	x := st(a)
 	x.mu.Lock()

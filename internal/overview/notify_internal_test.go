@@ -14,7 +14,7 @@ func TestValidServer(t *testing.T) {
 		"  https://ntfy.example.com  ":  "https://ntfy.example.com",
 		"https://ntfy.example.com/sub":  "https://ntfy.example.com/sub",
 		"https://ntfy.example.com:8443": "https://ntfy.example.com:8443",
-		"https://100.64.0.10":           "https://100.64.0.10", // alamat tailnet (bukan privat) boleh untuk ntfy milik sendiri
+		"https://100.64.0.10":           "https://100.64.0.10", // a tailnet address (not a private one) is allowed for your own ntfy
 	}
 	for in, want := range ok {
 		got, err := ValidServer(in, false)
@@ -32,7 +32,7 @@ func TestValidServer(t *testing.T) {
 	}
 	for _, in := range bad {
 		if got, err := ValidServer(in, false); err == nil {
-			t.Errorf("%q harus ditolak, malah diterima sebagai %q", in, got)
+			t.Errorf("%q should be rejected but was accepted as %q", in, got)
 		}
 	}
 }
@@ -42,14 +42,14 @@ func TestValidServerAllowLocalOnlyForTests(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := ValidServer("http://127.0.0.1:9999", false); err == nil {
-		t.Fatal("http loopback harus ditolak di produksi")
+		t.Fatal("loopback http should be rejected in production")
 	}
 	if _, err := ValidServer("http://x@127.0.0.1", true); err == nil {
-		t.Fatal("kredensial di URL harus tetap ditolak walau allowLocal")
+		t.Fatal("credentials in the URL should be rejected even with allowLocal")
 	}
 }
 
-// Penjaga SSRF harus bekerja saat koneksi dibuat, bukan hanya saat input: server loopback sungguhan harus tidak terjangkau.
+// The SSRF guard must work when the connection is made, not only on input: a real loopback server must be unreachable.
 func TestGuardedClientRefusesLoopbackAtDialTime(t *testing.T) {
 	hit := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit = true }))
@@ -59,35 +59,35 @@ func TestGuardedClientRefusesLoopbackAtDialTime(t *testing.T) {
 		_ = resp.Body.Close()
 	}
 	if err == nil || hit {
-		t.Fatalf("klien produksi tidak boleh menjangkau loopback (hit=%v err=%v)", hit, err)
+		t.Fatalf("the production client must not reach loopback (hit=%v err=%v)", hit, err)
 	}
 	if !strings.Contains(err.Error(), "ditolak") {
-		t.Fatalf("galat harus berasal dari penjaga alamat: %v", err)
+		t.Fatalf("the error should come from the address guard: %v", err)
 	}
 }
 
 func TestGuardedClientDoesNotFollowRedirects(t *testing.T) {
 	cl := guardedClient()
 	if err := cl.CheckRedirect(nil, nil); err != http.ErrUseLastResponse {
-		t.Fatalf("redirect tidak boleh diikuti (bisa dibelokkan ke alamat internal): %v", err)
+		t.Fatalf("redirects must not be followed (they can lead to an internal address): %v", err)
 	}
 	if cl.Timeout == 0 {
-		t.Fatal("klien harus punya batas waktu")
+		t.Fatal("the client should have a timeout")
 	}
 	if tr, ok := cl.Transport.(*http.Transport); !ok || tr.Proxy != nil {
-		t.Fatal("klien tidak boleh memakai proxy lingkungan")
+		t.Fatal("the client must not use the proxy from the environment")
 	}
 }
 
 func TestTopicRegex(t *testing.T) {
 	for _, s := range []string{"abcdefghijklmnop", "A_b-c_d-e_f-g_h-i", strings.Repeat("a", 64)} {
 		if !topicRE.MatchString(s) {
-			t.Errorf("%q harus sah", s)
+			t.Errorf("%q should be valid", s)
 		}
 	}
 	for _, s := range []string{"", "pendek", strings.Repeat("a", 65), "spasi di sini aaaaaaaaaa", "titik.titik.titik.titik", "garis/miring/aaaaaaaa", "../../etc/passwd/aaaa", "tanya?x=1aaaaaaaaaaaa", "kutip'aaaaaaaaaaaaaaa", "huruf\u00e9aaaaaaaaaaaaaaa"} {
 		if topicRE.MatchString(s) {
-			t.Errorf("%q harus ditolak", s)
+			t.Errorf("%q should be rejected", s)
 		}
 	}
 }
@@ -98,7 +98,7 @@ func TestScrubRemovesTopic(t *testing.T) {
 		t.Fatal(got)
 	}
 	if len(scrub(strings.Repeat("x", 500), "")) > 160 {
-		t.Fatal("pesan galat harus dipotong")
+		t.Fatal("the error message should be cut")
 	}
 }
 

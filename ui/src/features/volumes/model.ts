@@ -14,13 +14,13 @@ export interface Volume {
   used: number;
 }
 
-/** Persen terpakai 0-100, dibulatkan; 0 bila ukuran tidak diketahui. */
+/** Percent used 0-100, rounded; 0 when the size is unknown. */
 export function usedPct(v: Pick<Volume, "total" | "used">): number {
   if (!(v.total > 0)) return 0;
   return Math.min(100, Math.max(0, Math.round((v.used / v.total) * 100)));
 }
 
-/** Nada status: tidak hanya warna, kartu juga menulis teksnya. */
+/** Status tone: not just a color, the card also writes the text. */
 export function fullness(pct: number): "ok" | "warn" | "bad" {
   return pct >= 95 ? "bad" : pct >= 85 ? "warn" : "ok";
 }
@@ -32,7 +32,7 @@ export const KIND_KEY: Record<Volume["kind"], string> = {
   image: "vol.kind.image",
 };
 
-/** Riwayat satu disk tambahan dari /api/metrics (`vols`). `mounted` false = disk dicabut tetapi riwayatnya masih ada. */
+/** History of one extra disk from /api/metrics (`vols`). `mounted` false = the disk was disconnected but its history is still there. */
 export interface VolHistory {
   mount: string;
   name: string;
@@ -44,7 +44,7 @@ export interface VolHistory {
   mounted: boolean;
 }
 
-/** Kunci teks untuk status SMART sebuah disk. Disk USB umumnya "Not Supported": macOS tidak meneruskan SMART (termasuk suhu) lewat USB. */
+/** Text key for the SMART status of a disk. USB disks are usually "Not Supported": macOS does not pass SMART (including temperature) through USB. */
 export function smartKey(smart: string | null | undefined): "vol.smart.ok" | "vol.smart.bad" | "vol.smart.none" | "vol.smart.unknown" {
   if (smart === "Verified") return "vol.smart.ok";
   if (smart === "Failing") return "vol.smart.bad";
@@ -52,7 +52,7 @@ export function smartKey(smart: string | null | undefined): "vol.smart.ok" | "vo
   return "vol.smart.unknown";
 }
 
-/** Perubahan pemakaian sepanjang rentang, dalam poin persen (akhir - awal); null bila kurang dari 2 titik. */
+/** Change in usage over the range, in percentage points (end - start); null with fewer than 2 points. */
 export function usageDelta(points: readonly [number, number][]): number | null {
   if (points.length < 2) return null;
   return Math.round((points[points.length - 1][1] - points[0][1]) * 10) / 10;

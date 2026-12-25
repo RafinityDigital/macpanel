@@ -345,7 +345,7 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 		root, _ := filepath.EvalSymlinks(a.Wwwroot)
 		lines = phpEntries(all, mine, []string{a.Wwwroot, root})
 	}
-	// Berkas yang belum ada berarti belum ada baris. Galat lain (izin, disk) harus terlihat: daftar kosong dibaca UI sebagai "Tidak ada error".
+	// A file that does not exist yet means there are no lines yet. Other errors (permissions, disk) must be visible: the UI reads an empty list as "No errors".
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		core.WriteError(w, 500, "gagal membaca log situs")
 		return

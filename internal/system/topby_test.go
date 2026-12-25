@@ -14,6 +14,6 @@ func TestTopByCPUAndMemoryFromOnePSCall(t *testing.T) {
 		t.Fatalf("mem: %+v", mem)
 	}
 	if len(topBy(all, 10, func(p ProcInfo) float64 { return p.CPU })) != 4 || all[0].Name != "python3" {
-		t.Fatal("n lebih besar dari jumlah proses; urutan asli tidak boleh berubah")
+		t.Fatal("n larger than the number of processes; the original order must not change")
 	}
 }

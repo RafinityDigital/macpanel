@@ -1,5 +1,5 @@
-"""Helper muat-ulang LaunchAgent (labcli.launchd): tunggu bootout selesai, ulang bootstrap yang gagal sementara.
-Regresi 2026-12-16: bootstrap tepat setelah bootout gagal 'Bootstrap failed: 5: Input/output error'. Tanpa launchctl nyata."""
+"""LaunchAgent reload helper (labcli.launchd): wait until bootout is done, repeat a bootstrap that fails temporarily.
+Regression 2026-12-16: bootstrap right after bootout failed with 'Bootstrap failed: 5: Input/output error'. No real launchctl."""
 
 import subprocess
 
@@ -10,7 +10,7 @@ EIO = "Bootstrap failed: 5: Input/output error"
 
 
 class Fake:
-    """launchctl tiruan: `print` berhasil `linger` kali lagi setelah bootout; bootstrap gagal `fail` kali dulu."""
+    """Fake launchctl: `print` succeeds `linger` more times after bootout; bootstrap fails `fail` times first."""
 
     def __init__(self, linger=0, fail=0, err=EIO):
         self.linger, self.fail, self.err = linger, fail, err

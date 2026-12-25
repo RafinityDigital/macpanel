@@ -5,8 +5,8 @@ import (
 	"sync"
 )
 
-// Riwayat peringatan. Satu baris = satu kejadian, dari muncul sampai selesai (ended 0 = masih aktif). Tanda dibaca dicatat per pengguna
-// dan per kejadian, beserta tingkatnya: kejadian yang memburuk atau terulang tampil sebagai baru lagi.
+// Alert history. One row = one event, from when it appears until it ends (ended 0 = still active). The read mark is kept per user and per event, together with
+// its level: an event that gets worse or happens again shows up as new again.
 const alertSchema = `
 CREATE TABLE IF NOT EXISTS alertlog(id INTEGER PRIMARY KEY, aid TEXT NOT NULL, level TEXT NOT NULL, worst TEXT NOT NULL, body TEXT NOT NULL,
   at INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0);
@@ -16,12 +16,12 @@ CREATE TABLE IF NOT EXISTS alertread(user_id INTEGER NOT NULL REFERENCES users(i
 `
 
 const (
-	AlertKeep    = 30 * 24 * 3600 // detik riwayat disimpan
-	AlertSame    = 600            // muncul lagi secepat ini = kejadian yang sama, bukan kejadian baru
+	AlertKeep    = 30 * 24 * 3600 // seconds that history is kept
+	AlertSame    = 600            // back this soon = the same event, not a new one
 	AlertHistMax = 200
 )
 
-// AlertRow: satu kejadian. Body = JSON peringatan apa adanya (judul, detail, tautan, kode terjemahan).
+// AlertRow: one event. Body = the alert JSON as it is (title, detail, link, translation code).
 type AlertRow struct {
 	ID    int64           `json:"id"`
 	Level string          `json:"level"`
@@ -30,10 +30,10 @@ type AlertRow struct {
 	Ended int64           `json:"ended"`
 }
 
-// AlertNow: peringatan yang sedang aktif, untuk dicatat.
+// AlertNow: an alert that is active now, to be recorded.
 type AlertNow struct{ ID, Level, Body string }
 
-// AlertMark: keadaan satu peringatan aktif untuk seorang pengguna.
+// AlertMark: the state of one active alert for one user.
 type AlertMark struct {
 	Since int64
 	Read  bool
@@ -41,7 +41,7 @@ type AlertMark struct {
 
 var alertMu sync.Mutex
 
-// TrackAlerts menyamakan catatan dengan daftar peringatan aktif: yang baru dibuka, yang hilang ditutup, yang lama dibersihkan.
+// TrackAlerts brings the records in line with the list of active alerts: new ones are opened, ones that are gone are closed, old ones are cleaned up.
 func (s *Store) TrackAlerts(now int64, list []AlertNow) {
 	alertMu.Lock()
 	defer alertMu.Unlock()
@@ -99,7 +99,7 @@ func (s *Store) TrackAlerts(now int64, list []AlertNow) {
 	_ = tx.Commit()
 }
 
-// AlertMarks: keadaan tiap peringatan aktif menurut pengguna ini, dengan ID peringatan sebagai kunci.
+// AlertMarks: the state of every active alert for this user, with the alert ID as the key.
 func (s *Store) AlertMarks(user int64) map[string]AlertMark {
 	out := map[string]AlertMark{}
 	rows, err := s.DB.Query("SELECT l.aid, l.at, l.level, COALESCE(r.level,'') FROM alertlog l LEFT JOIN alertread r ON r.log_id=l.id AND r.user_id=? WHERE l.ended=0", user)
@@ -117,12 +117,12 @@ func (s *Store) AlertMarks(user int64) map[string]AlertMark {
 	return out
 }
 
-// ReadAlerts menandai peringatan aktif sudah dibaca. aid kosong = semuanya.
+// ReadAlerts marks active alerts as read. An empty aid = all of them.
 func (s *Store) ReadAlerts(user int64, aid string) {
 	_, _ = s.DB.Exec("INSERT INTO alertread(user_id, log_id, level) SELECT ?, id, level FROM alertlog WHERE ended=0 AND (?='' OR aid=?) ON CONFLICT(user_id, log_id) DO UPDATE SET level=excluded.level", user, aid, aid)
 }
 
-// AlertHistory: kejadian terbaru dulu. Selalu slice (bukan nil).
+// AlertHistory: newest event first. Always a slice (not nil).
 func (s *Store) AlertHistory() []AlertRow {
 	out := []AlertRow{}
 	rows, err := s.DB.Query("SELECT id, worst, body, at, ended FROM alertlog ORDER BY at DESC, id DESC LIMIT ?", AlertHistMax)
@@ -141,7 +141,7 @@ func (s *Store) AlertHistory() []AlertRow {
 	return out
 }
 
-// ClearAlertHistory menghapus kejadian yang sudah selesai; yang masih aktif tidak pernah dihapus.
+// ClearAlertHistory deletes events that have ended; the ones still active are never deleted.
 func (s *Store) ClearAlertHistory() int64 {
 	r, err := s.DB.Exec("DELETE FROM alertlog WHERE ended>0")
 	if err != nil {

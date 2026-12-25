@@ -3,8 +3,8 @@ import { errText } from "./api";
 import { registerRefresh } from "./refresh";
 
 /**
- * Polling yang dibagi per kunci: halaman dan header yang membaca data yang sama (layanan, peringatan, sistem) memakai SATU permintaan dan SATU timer,
- * dan data terakhir tetap ada saat pindah halaman (tampil seketika, lalu disegarkan di latar belakang bila sudah basi).
+ * Polling shared per key: pages and the header that read the same data (services, alerts, system) use ONE request and ONE timer, and the last data stays when
+ * the page changes (shown at once, then refreshed in the background if it is stale).
  */
 interface Entry<T> {
   data: T | null;
@@ -12,7 +12,7 @@ interface Entry<T> {
   loading: boolean;
   at: number;
   inflight: Promise<void> | null;
-  /** Permintaan susulan yang sudah dijanjikan (lihat reloadAfter). */
+  /** The follow-up request that was already promised (see reloadAfter). */
   again: Promise<void> | null;
   subs: Set<() => void>;
   timer: ReturnType<typeof setInterval> | null;
@@ -20,7 +20,7 @@ interface Entry<T> {
   fn: () => Promise<T>;
 }
 
-/** Data yang lebih muda dari ini dianggap segar saat komponen baru dipasang (tanpa permintaan baru). */
+/** Data younger than this counts as fresh when a component has just been mounted (no new request). */
 export const FRESH_MS = 5000;
 const store = new Map<string, Entry<unknown>>();
 
@@ -52,8 +52,8 @@ function load<T>(e: Entry<T>): Promise<void> {
   return e.inflight;
 }
 
-/** Muat ulang setelah sebuah aksi. Permintaan yang sudah di jalan mungkin dibaca server SEBELUM aksi itu, jadi hasilnya belum cukup:
- *  satu permintaan lagi menyusul setelahnya. Panggilan bersamaan tetap berbagi satu permintaan susulan. */
+/** Reload after an action. The server may have read a request already on its way BEFORE that action, so its result is not enough: one more request follows
+ *  after it. Simultaneous calls still share one follow-up request. */
 function reloadAfter<T>(e: Entry<T>): Promise<void> {
   if (!e.inflight) return load(e);
   e.again ??= e.inflight.then(() => {
@@ -63,7 +63,7 @@ function reloadAfter<T>(e: Entry<T>): Promise<void> {
   return e.again;
 }
 
-/** Hapus semua data tersimpan (dipanggil saat keluar/sesi habis supaya data akun lain tidak tampil). */
+/** Deletes all stored data (called on sign-out/an expired session, so that data of another account is not shown). */
 export function clearSharedPolls() {
   for (const e of store.values()) if (e.timer) clearInterval(e.timer);
   store.clear();
@@ -76,7 +76,7 @@ export function useSharedPoll<T>(key: string, fn: () => Promise<T>, everyMs: num
     const cur = entry(key, fn, everyMs);
     cur.every = Math.min(cur.every, everyMs);
     cur.subs.add(force);
-    const unreg = registerRefresh(() => load(cur)); // tombol Muat ulang navbar; inflight yang sama dipakai bersama
+    const unreg = registerRefresh(() => load(cur)); // the Reload button of the navbar; the same inflight request is shared
     if (Date.now() - cur.at > FRESH_MS) void load(cur);
     if (!cur.timer) {
       cur.timer = setInterval(() => {

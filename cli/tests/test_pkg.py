@@ -1,4 +1,4 @@
-"""lab pkg: hapus paket Homebrew yang aman (kelayakan, daftar terlindungi dari kode, Brewfile, argv brew) dan autoremove."""
+"""lab pkg: safe removal of Homebrew packages (eligibility, protected list from the code, Brewfile, brew argv) and autoremove."""
 
 import os
 import re
@@ -69,7 +69,7 @@ def test_services_started_parses_status_column():
     assert pkg.services_names(text) == {"mailpit", "redis", "nginx", "mysql"}
 
 
-# ---- daftar terlindungi dihitung dari kode
+# ---- the protected list is computed from the code
 
 
 def test_scan_refs_finds_paths_fstrings_which_and_argv(tmp_path):
@@ -83,7 +83,7 @@ def test_scan_refs_finds_paths_fstrings_which_and_argv(tmp_path):
 
 
 def test_new_code_reference_is_protected_automatically(tmp_path):
-    """Rujukan baru di kode (tanpa mengubah daftar tangan) langsung membuat paketnya terlindungi."""
+    """A new reference in the code (without changing the manual list) protects its package at once."""
     (tmp_path / "m.py").write_text('BIN = "/opt/homebrew/bin/brandnew"\n')
     p = pkg.protected_formulas([tmp_path], prefix=str(tmp_path / "nohb"), catalog={}, exts=set(), bundle=set())
     assert p["brandnew"] == "code"
@@ -101,7 +101,7 @@ def test_gh_protected_only_when_code_calls_it(tmp_path):
 
 
 def test_git_credential_helper_is_protected(tmp_path):
-    """Temuan nyata: git di mesin ini memakai gh sebagai credential helper GitHub. Menghapus gh memutus git push/pull HTTPS."""
+    """Found on a real Mac: git uses gh as its GitHub credential helper. Removing gh breaks git push/pull over HTTPS."""
     cfg = "credential.https://github.com.helper \ncredential.https://github.com.helper !/opt/homebrew/bin/gh auth git-credential\n"
     assert pkg.git_helper_bins(cfg) == {"gh"}
     assert pkg.git_helper_bins("credential.helper osxkeychain\n") == set()
@@ -113,7 +113,7 @@ def test_git_credential_helper_is_protected(tmp_path):
 
 
 def test_every_homebrew_reference_in_labcli_is_protected():
-    """Pindai kode labcli: setiap /opt/homebrew/(bin|opt)/<nama> harus ada di protected_formulas()."""
+    """Scan the labcli code: every /opt/homebrew/(bin|opt)/<name> must be in protected_formulas()."""
     found = set()
     for f in pkg.LABCLI.rglob("*.py"):
         if f.name == "pkg.py":
@@ -123,7 +123,7 @@ def test_every_homebrew_reference_in_labcli_is_protected():
             if n and n != "brew":
                 found.add(n)
     prot = pkg.protected_formulas()
-    assert found, "pemindai tidak menemukan rujukan apa pun"
+    assert found, "the scanner finds no reference at all"
     assert found - set(prot) == set()
     for n in ("mise", "nginx", "dnsmasq", "colima", "docker", "mkcert", "tailscale", "cloudflared", "uv", "git", "composer", "macmon"):
         assert n in prot, n
@@ -200,7 +200,7 @@ def test_parse_autoremove():
     assert pkg.parse_autoremove(DRY) == ["libfoo", "oniguruma", "someone/tap/libbar"]
     assert pkg.parse_autoremove("") == []
     assert pkg.parse_autoremove("==> Would autoremove 1 unneeded formula:\n\x1b[1mzstd\x1b[0m\n") == ["zstd"]
-    # Keluaran brew uninstall --dry-run: daftar berkas sebelum bagian autoremove bukan nama pustaka.
+    # Output of brew uninstall --dry-run: the file list before the autoremove part is not a list of library names.
     un = "Would uninstall bat 0.27.0\n/opt/homebrew/bin/bat\n==> Would autoremove 1 unneeded formula:\noniguruma\n"
     assert pkg.parse_autoremove(un) == ["oniguruma"]
     assert pkg.parse_autoremove("==> Would autoremove 2 unneeded formulae:\nok\nx;rm -rf\n") == ["ok"]
@@ -233,10 +233,10 @@ def test_brewfile_matches_exact_only():
     assert got == ['brew "bat"', "  brew 'bat', link: true  # komentar", 'brew "someone/tap/bat"']
     assert [lines[i] for i in pkg.brewfile_matches(BREWFILE, "bat", True)] == ['cask "bat"']
     assert pkg.brewfile_matches(BREWFILE, "ba", False) == []
-    assert pkg.brewfile_matches('brew "b.t"\n', "bat", False) == []  # titik di nama tidak jadi wildcard
+    assert pkg.brewfile_matches('brew "b.t"\n', "bat", False) == []  # a dot in the name does not become a wildcard
     assert pkg.brewfile_matches('brew "bat"\n', "b.t", False) == []
     assert pkg.brewfile_matches('brew "c++"\n', "c++", False) == [0]
-    # Baris bersyarat/ekspresi Ruby lain bukan pencatatan persis: tidak disentuh.
+    # Lines with a condition/another Ruby expression are not an exact entry: left alone.
     assert pkg.brewfile_matches('brew "bat" if OS.mac?\nbrew "bat"x\n', "bat", False) == []
 
 
@@ -251,7 +251,7 @@ def test_brewfile_remove_backup_atomic_and_untouched_rest(tmp_path):
     assert bak.read_text() == BREWFILE
     assert bf.read_text() == '# CLI core\nbrew "git"\nbrew "bats"\nbrew "someone/tap/bat-extra"\n# brew "bat"\ncask "bat"\nbrew "batx"\n'
     assert stat.S_IMODE(bf.stat().st_mode) == 0o640
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["Brewfile", "Brewfile.bak-20261214-100000"]  # tidak ada sisa berkas sementara
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["Brewfile", "Brewfile.bak-20261214-100000"]  # no temporary files left behind
 
 
 def test_brewfile_remove_noop_when_not_listed(tmp_path):
@@ -266,7 +266,7 @@ def test_brewfile_path_is_under_ops():
     assert pkg.brewfile_path() == pkg.OPS / "Brewfile"
 
 
-# ---- eksekusi (Homebrew tiruan)
+# ---- execution (fake Homebrew)
 
 
 class Brew:
@@ -332,7 +332,7 @@ def test_remove_cask_no_zap(brew):
 def test_plan_by_default_never_uninstalls(brew, capsys):
     b = brew({("bat", False): F("bat")})
     assert pkg.remove(args("bat", yes=False)) == 0
-    assert pkg.remove(args("bat", dry_run=True)) == 0  # --dry-run menang atas --yes
+    assert pkg.remove(args("bat", dry_run=True)) == 0  # --dry-run wins over --yes
     assert b.streams == [] and 'brew "bat"' in b.brewfile.read_text()
     assert "Brewfile: baris dihapus" in capsys.readouterr().out
 
@@ -346,7 +346,7 @@ def test_plan_by_default_never_uninstalls(brew, capsys):
         ({("bat", False): F("bat", running=True)}, "bat"),
         ({("bat", False): F("bat", on_request=False)}, "bat"),
         ({}, "bat"),
-        ({("bruno", True): F("bruno", cask=True)}, "bruno"),  # cask tanpa --cask: tidak ditebak
+        ({("bruno", True): F("bruno", cask=True)}, "bruno"),  # a cask without --cask: not guessed
     ],
 )
 def test_remove_rechecks_and_refuses(brew, fx, name):
@@ -419,5 +419,5 @@ def test_annotate_inventory_rows(monkeypatch):
 
 
 def test_real_brewfile_is_never_written_by_tests():
-    """Penjaga: tes di berkas ini selalu memakai salinan di tmp (brewfile_path ditiru)."""
+    """Guard: tests in this file always use a copy in tmp (brewfile_path is faked)."""
     assert Path(pkg.brewfile_path()).name == "Brewfile"

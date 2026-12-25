@@ -1,4 +1,4 @@
-"""lab mem swap: parsing top/ps/launchctl dan klasifikasi pemegang swap, dengan runner palsu (tanpa proses nyata)."""
+"""lab mem swap: parsing of top/ps/launchctl and classification of what holds swap, with a fake runner (no real processes)."""
 
 import json
 
@@ -105,20 +105,20 @@ def test_report_classifies_and_orders_holders():
     assert len(rows) <= memswap.HOLDERS_MAX
     assert [x["cmprs_mb"] for x in rows] == sorted((x["cmprs_mb"] for x in rows), reverse=True)
     m = by_name(rows)
-    # VM Colima: layanan docker (VM proses XPC berinduk launchd, dikenali dari nama + limactl hidup)
+    # Colima VM: the docker service (the VM is an XPC process whose parent is launchd, recognized by its name + a live limactl)
     assert m["docker"]["kind"] == "service" and m["docker"]["restart"] is True and rows[0]["service"] == "docker"
-    # mysqld di bawah mysqld_safe (PID launchd) -> mysql
+    # mysqld under mysqld_safe (the launchd PID) -> mysql
     assert m["mysql"]["kind"] == "service" and m["mysql"]["label"] == "MySQL 8.4"
-    # pekerja PHP-FPM dijumlah jadi satu baris layanan (label lama homebrew.mxcl.* juga dikenali)
+    # PHP-FPM workers are added up into one service row (the old homebrew.mxcl.* labels are recognized too)
     assert m["php-8.4"]["cmprs_mb"] == 90 and m["php-8.4"]["procs"] == 2 and sorted(m["php-8.4"]["pids"]) == [2001, 2002]
     assert m["uptime-kuma"]["kind"] == "service"
-    # panel: layanan, tetapi tidak bisa dimulai ulang dari dirinya sendiri
+    # panel: a service, but it cannot be restarted from within itself
     assert m["panel"]["kind"] == "service" and m["panel"]["restart"] is False
     assert m["Music"]["kind"] == "app" and m["Siri AI"]["kind"] == "app"
     assert m["WindowServer"]["kind"] == "system"
-    assert len(rows) == memswap.HOLDERS_MAX and "Cloudflare WARP" not in m, "maksimal 8 baris: yang terkecil terpotong"
+    assert len(rows) == memswap.HOLDERS_MAX and "Cloudflare WARP" not in m, "at most 8 rows: the smallest ones should be cut off"
     names = {x.get("service") or x["name"] for x in rows}
-    assert "tiny" not in names and "kernel_task" not in names, "di bawah 20 MB tidak ditampilkan"
+    assert "tiny" not in names and "kernel_task" not in names, "below 20 MB nothing should be shown"
     assert all(c[0] != "/usr/bin/sudo" for c in calls)
 
 

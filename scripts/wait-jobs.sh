@@ -1,7 +1,7 @@
 #!/bin/bash
-# wait-jobs.sh <kalimat>: tunggu job panel selesai sebelum panelnya diganti (dipakai deploy.sh dan install.sh). Keluar 1 = masih ada yang berjalan.
-# Panel yang dihentikan memutus keluaran job yang sedang berjalan (backup, pembaruan paket, ganti versi database), sedangkan panel baru menganggap
-# job itu sudah mati dan mengizinkan aksi lain berjalan bersamaan dengannya. Panel yang mati tidak punya job. DEPLOY_NOW=1: jangan menunggu.
+# wait-jobs.sh <sentence>: wait for panel jobs to finish before the panel is replaced (used by deploy.sh and install.sh). Exit 1 = something is still running.
+# Stopping the panel cuts off the output of a running job (backup, package update, database version change), while the new panel assumes that the job is dead
+# and lets other actions run at the same time. A panel that is down has no jobs. DEPLOY_NOW=1: do not wait.
 set -euo pipefail
 DB="$HOME/.config/macminiops/panel/panel.db"
 [ "${DEPLOY_NOW:-0}" != 1 ] || exit 0

@@ -1,4 +1,4 @@
-"""Tipe tugas (shell/php/node/python/url) dan jadwal cron lengkap."""
+"""Task types (shell/php/node/python/url) and full cron schedules."""
 
 import plistlib
 from types import SimpleNamespace
@@ -74,7 +74,7 @@ def test_job_cron_goes_into_calendar_list_and_keeps_expression(env):
     _, p = worker.build("job", "j", A(env, cmd="/bin/echo hi", cron="*/20 9 * * 1-5"))
     assert isinstance(p["StartCalendarInterval"], list) and len(p["StartCalendarInterval"]) == 15
     assert p["LabSchedule"] == "*/20 9 * * 1-5"
-    plistlib.dumps(p)  # harus bisa diserialkan
+    plistlib.dumps(p)  # must be serializable
 
 
 def test_job_every_minute_uses_interval_and_reboot_uses_runatload(env):
@@ -101,7 +101,7 @@ def test_shell_type_writes_private_script_and_runs_with_zsh(env, tmp_path, monke
     assert p["ProgramArguments"] == ["/bin/zsh", str(tmp_path / "tasks/bk.sh")] and p["LabType"] == "shell"
     text = p.pop("_script_text")
     assert text.startswith("echo halo")
-    # simpan lewat install dengan launchctl palsu
+    # save through install with a fake launchctl
     monkeypatch.setattr(worker, "lc", lambda *a: SimpleNamespace(returncode=0, stdout="", stderr=""))
     monkeypatch.setattr(worker, "AGENTS", tmp_path / "agents")
     monkeypatch.setattr(worker, "plist_path", lambda kind, n: tmp_path / f"{kind}.{n}.plist")
@@ -146,8 +146,8 @@ def test_remove_deletes_script_and_failed_install_leaves_none(env, tmp_path, mon
     fail = {"on": True}
     nm, p = worker.build("job", "gagal", A(env, type="shell", script_text="ls", every="5m"))
     with pytest.raises(SystemExit):
-        worker.install("job", nm, p)  # launchctl menolak
-    assert not (tmp_path / "tasks/gagal.sh").exists(), "skrip tertinggal setelah pemasangan gagal"
+        worker.install("job", nm, p)  # launchctl refuses
+    assert not (tmp_path / "tasks/gagal.sh").exists(), "the script was left behind after a failed installation"
     fail["on"] = False
     nm, p = worker.build("job", "ok", A(env, type="shell", script_text="ls", every="5m"))
     worker.install("job", nm, p)

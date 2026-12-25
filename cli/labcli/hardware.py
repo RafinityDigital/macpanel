@@ -1,10 +1,9 @@
-"""lab sys hw / ssd: suhu, kipas, daya, tekanan memori, dan kesehatan SSD (semua tanpa sudo).
+"""lab sys hw / ssd: temperatures, fans, power, memory pressure and SSD health (all without sudo).
 
-Sumber utama macmon (Apple Silicon, IOReport/SMC). Netdata (API lokal) menjadi cadangan bila macmon tidak ada
-atau gagal, dan melengkapi sensor yang macmon tidak punya (memori, suasana). Suhu SSD dibaca langsung dari SMART
-lewat smartctl (smartmontools, tanpa sudo); Netdata hanya cadangannya. Nilai yang tidak terbaca
-dilaporkan null, tidak dikarang. Angka daya Netdata sengaja TIDAK dipakai: terbukti salah di mesin ini
-(169,8 W vs 2,6 W dari macmon), jadi daya hanya berasal dari macmon.
+The main source is macmon (Apple Silicon, IOReport/SMC). Netdata (local API) is the fallback when macmon is missing or fails, and it adds the sensors that
+macmon does not have (memory, ambient). The SSD temperature is read directly from SMART through smartctl (smartmontools, no sudo); Netdata is only its
+fallback. Values that cannot be read are reported as null, not made up. The power figures of Netdata are deliberately NOT used: they are proven wrong on
+this machine (169.8 W vs 2.6 W from macmon), so power only comes from macmon.
 """
 
 import json
@@ -18,7 +17,7 @@ import urllib.request
 from labcli.core import ENV, die, sh
 
 NETDATA = "http://127.0.0.1:19999"
-# Chart Netdata (sensor SMC) -> kunci suhu. Dimensi "avg" dipakai.
+# Netdata chart (SMC sensor) -> temperature key. The dimension "avg" is used.
 NETDATA_TEMPS = {
     "sensors.temperature_subsystem_cpu": "cpu",
     "sensors.temperature_subsystem_gpu": "gpu",
@@ -26,12 +25,12 @@ NETDATA_TEMPS = {
     "sensors.temperature_subsystem_memory": "memory",
     "sensors.temperature_subsystem_ambient": "ambient",
 }
-# Hanya suhu di rentang ini dianggap sensor sungguhan; di luarnya (0 = sensor tidak ada, ratusan = galat) dibuang.
+# Only temperatures in this range count as a real sensor; anything outside it (0 = no sensor, hundreds = an error) is dropped.
 TEMP_MIN, TEMP_MAX = 5.0, 125.0
 
 
 def _num(v, lo=None, hi=None):
-    """Angka berhingga dalam rentang, selain itu None (bool bukan angka)."""
+    """A finite number within the range, otherwise None (a bool is not a number)."""
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         return None
     if v != v or v in (float("inf"), float("-inf")):
@@ -47,11 +46,11 @@ def _r1(v):
     return None if v is None else round(v, 1)
 
 
-IO_MAX = 2e10  # 20 GB/dtk: di atas ini pasti salah baca
+IO_MAX = 2e10  # 20 GB/s: anything above this is certainly a misreading
 
 
 def _ratio_pct(v):
-    """macmon melaporkan beban sebagai [MHz, rasio 0..1]; kembalikan persen atau None."""
+    """macmon reports the load as [MHz, ratio 0..1]; return percent or None."""
     r = _num(v[1], 0, 1) if isinstance(v, list) and len(v) == 2 else None
     return None if r is None else round(r * 100, 1)
 
@@ -67,7 +66,7 @@ def _io(d):
 
 
 def parse_macmon(text):
-    """Keluaran `macmon pipe -s 1` (satu objek JSON per baris; ambil yang terakhir) -> dict ringkas, atau None."""
+    """Output of `macmon pipe -s 1` (one JSON object per line; take the last one) -> a compact dict, or None."""
     d = None
     for ln in text.splitlines():
         ln = ln.strip()
@@ -90,7 +89,7 @@ def parse_macmon(text):
         rpm, mx = _num(fans[0].get("rpm"), 0, 20000), _num(fans[0].get("max_rpm"), 1, 20000)
         if rpm is not None:
             out["fan"] = {"rpm": int(rpm), "max": int(mx) if mx else None}
-    # Rincian per komponen dari macmon (watt). Bagian lain mesin (SSD, disk USB, Wi-Fi, kipas, catu daya) tidak punya sensor sendiri.
+    # Breakdown per component from macmon (watts). Other parts of the machine (SSD, USB disks, Wi-Fi, fans, power supply) have no sensor of their own.
     p = {
         k: _num(d.get(src), 0, 1000)
         for k, src in (("chip", "chip_power"), ("dc_in", "dc_in_power"), ("system", "sys_power"), ("cpu", "cpu_power"), ("gpu", "gpu_power"), ("ane", "ane_power"), ("ram", "ram_power"))
@@ -110,7 +109,7 @@ def parse_macmon(text):
 
 
 def parse_netdata_temp(r):
-    """Respons /api/v1/data (format json) -> rata-rata dimensi 'avg' atau None."""
+    """Response of /api/v1/data (format json) -> average of the dimension 'avg', or None."""
     try:
         labels, rows = r["labels"], r["data"]
         i = labels.index("avg")
@@ -120,7 +119,7 @@ def parse_netdata_temp(r):
 
 
 def netdata_temps(fetch=None):
-    """Suhu dari Netdata. fetch(url) -> objek JSON, bisa diganti di tes."""
+    """Temperatures from Netdata. fetch(url) -> JSON object, can be replaced in tests."""
 
     def real(url):
         with urllib.request.urlopen(url, timeout=3) as r:
@@ -139,7 +138,7 @@ def netdata_temps(fetch=None):
 
 
 def parse_thermal(text):
-    """`pmset -g therm`: tanpa catatan pembatasan berarti tidak ada throttling."""
+    """`pmset -g therm`: no record of a limit means that there is no throttling."""
     m = re.search(r"CPU_Speed_Limit\s*=\s*(\d+)", text)
     limit = int(m.group(1)) if m else 100
     return {"speed_limit": limit, "throttled": limit < 100}
@@ -160,7 +159,7 @@ def _macmon():
 
 
 def parse_smart_temp(text):
-    """`smartctl -j -A disk0` -> suhu SSD dalam derajat C, atau None."""
+    """`smartctl -j -A disk0` -> SSD temperature in degrees C, or None."""
     try:
         return _num(json.loads(text)["temperature"]["current"], TEMP_MIN, TEMP_MAX)
     except (KeyError, ValueError, TypeError):
@@ -168,7 +167,7 @@ def parse_smart_temp(text):
 
 
 def smart_temp(run=subprocess.run):
-    """Suhu SSD internal dari SMART. Kode keluar smartctl adalah bitmask peringatan, jadi yang dinilai isinya."""
+    """Temperature of the internal SSD from SMART. The exit code of smartctl is a bitmask of warnings, so the content is what counts."""
     exe = shutil.which("smartctl", path=ENV.get("PATH"))
     if not exe:
         return None
@@ -188,7 +187,7 @@ def hw_snapshot(macmon=_macmon, netdata=netdata_temps, therm=None, now=time.time
     if base:
         source = "macmon"
         temps = dict(base["temps"])
-        for k in ("ssd", "memory", "ambient"):  # sensor yang macmon tidak punya
+        for k in ("ssd", "memory", "ambient"):  # sensors that macmon does not have
             if k in nd:
                 temps[k] = nd[k]
         snap = dict(base, temps=temps)
@@ -230,14 +229,14 @@ def _diskutil(target):
 
 
 def ssd_info():
-    # "/" adalah snapshot sistem yang disegel; volume Data menunjuk ke disk fisik lewat ParentWholeDisk
+    # "/" is the sealed system snapshot; the Data volume points to the physical disk through ParentWholeDisk
     vol = _diskutil("/System/Volumes/Data")
     if vol is None:
         die("diskutil info gagal")
     info = (_diskutil(vol["parent"]) if vol.get("parent") else None) or vol
     du = shutil.disk_usage("/System/Volumes/Data")
     info.pop("parent", None)
-    # catatan jujur: tanpa sudo hanya status SMART yang tersedia, bukan persen keausan
+    # to be honest: without sudo only the SMART status is available, not the wear percentage
     info.update(total=du.total, free=du.free, wear="tidak tersedia tanpa sudo", at=int(time.time()))
     return info
 

@@ -1,4 +1,4 @@
-/* Panel: token dan bahasa visual sama dengan portal home.lab ("Konsol Ramah", lihat portal-ui/DESIGN.md). */
+/* Panel: the same tokens and visual language as the home.lab portal ("Konsol Ramah", see portal-ui/DESIGN.md). */
 :root {
   --tap: 44px;
   --font: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -7,11 +7,12 @@
   --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px; --s6: 48px;
   --t-xs: 11px; --t-s: 13px; --t-m: 15px; --t-l: 18px; --t-xl: 24px; --t-2xl: 30px;
   --side-w: 232px; --side-w-c: 88px; --ctl: 36px;
-  /* Bingkai kolom isian dan saklar mati: satu-satunya tanda batasnya, jadi >= 3:1 di kartu dan latar semua gaya (WCAG 1.4.11, dijaga skins.test.ts). */
+  /* Border of fields and of switches that are off: the only thing that marks their edge, so >= 3:1 on the cards and background of every style (WCAG 1.4.11,
+     guarded by skins.test.ts). */
   --field-line: color-mix(in srgb, var(--text) 56%, var(--surface));
-  /* Garis pemisah di dalam sidebar: dihitung dari teks, karena sidebar tidak selalu berlatar --surface. */
+  /* Divider lines inside the sidebar: derived from the text color, because the sidebar background is not always --surface. */
   --side-line: color-mix(in srgb, var(--text) 14%, transparent);
-  --scrim: rgba(8, 14, 26, .55); /* lapisan gelap di belakang dialog dan laci menu */
+  --scrim: rgba(8, 14, 26, .55); /* dark layer behind dialogs and the menu drawer */
 }
 html[data-theme="light"] {
   --bg: #f2f5fa; --surface: #ffffff; --raised: #e7eef8; --text: #14243b; --muted: #4d5f78;
@@ -20,7 +21,7 @@ html[data-theme="light"] {
   --series2: #0e7490; --series3: #6b3fa0; --series4: #a8326e; --line: #d5ddea; --line-soft: #e6ecf5; --focus: #0a57c8; --shadow: 0 8px 24px rgba(20, 36, 59, .14); color-scheme: light;
 }
 html[data-theme="dark"] {
-  --field-line: color-mix(in srgb, var(--text) 42%, var(--surface)); /* cukup 3:1; lebih terang jadi bingkai yang menyilaukan */
+  --field-line: color-mix(in srgb, var(--text) 42%, var(--surface)); /* 3:1 is enough; any lighter and the border glares */
   --bg: #0e1522; --surface: #162033; --raised: #1d2a42; --text: #e6ecf7; --muted: #9aa9c4;
   --primary: #7db0ff; --hero: #1b4fb0; --on-hero: #ffffff; --tint: #1d2a42; --on-tint: #7db0ff;
   --ok: #34d399; --ok-bg: #123a33; --warn: #fbbf24; --warn-bg: #3a2f10; --bad: #fb7185; --bad-bg: #3b1e2a; --on-bad: #2a0a10;
@@ -28,19 +29,19 @@ html[data-theme="dark"] {
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; } /* ruang bilah gulir selalu disediakan: bilah atas tidak bergeser saat pindah ke halaman pendek atau membuka dialog */
+html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; } /* scrollbar space is always reserved: short pages and dialogs do not shift the top bar */
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 var(--t-m)/1.55 var(--font); overflow-x: hidden; }
 body.modal-open { overflow: hidden; }
-html:has(> body.modal-open) { background: color-mix(in srgb, rgb(8, 14, 26) 55%, var(--bg)); } /* ruang bilah gulir ikut gelap seperti --scrim, bukan garis terang di tepi kanan */
+html:has(> body.modal-open) { background: color-mix(in srgb, rgb(8, 14, 26) 55%, var(--bg)); } /* scrollbar space as dark as --scrim, no bright right edge */
 h1, h2, h3, p, ul, dl, dd, figure { margin: 0; }
 ul { padding: 0; list-style: none; }
 a { color: var(--primary); text-decoration-color: color-mix(in srgb, var(--primary) 45%, transparent); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { a:hover { text-decoration-color: currentColor; } }
 button { font: inherit; color: inherit; }
 button, a[href], select, summary, label[for], [role="tab"], input:is([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) { cursor: pointer; }
-/* Nonaktif = warna redam yang tetap terbaca, bukan opacity (dulu teks tombol utama nonaktif hanya 1,6:1). */
+/* Disabled = a muted color that stays readable, not opacity (the text of a disabled primary button used to be only 1.6:1). */
 button:disabled { cursor: not-allowed; color: var(--muted); }
-button[aria-disabled="true"] { cursor: progress; } /* sedang memproses, tetapi tetap memegang fokus */
+button[aria-disabled="true"] { cursor: progress; } /* processing, but it keeps the focus */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-s); }
 .hero :focus-visible { outline-color: var(--on-hero); }
 .mono { font-family: var(--mono); font-size: .92em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -50,7 +51,7 @@ button[aria-disabled="true"] { cursor: progress; } /* sedang memproses, tetapi t
 .skip { min-height: 44px; display: inline-flex; align-items: center; position: absolute; left: var(--s2); top: -56px; z-index: 100; background: var(--surface); color: var(--text); border: 1px solid var(--line); padding: var(--s2) var(--s3); border-radius: var(--r-ctl); }
 .skip:focus { top: var(--s2); }
 
-/* kerangka */
+/* shell */
 .app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
 .app.is-collapsed { grid-template-columns: var(--side-w-c) minmax(0, 1fr); }
 .col { min-width: 0; display: flex; flex-direction: column; }
@@ -74,7 +75,7 @@ button[aria-disabled="true"] { cursor: progress; } /* sedang memproses, tetapi t
 /* Version number: a note, not a menu item, so it is smaller. The selector says .side a to win over the menu link styles above. */
 .side a.side-ver { display: block; padding: 6px var(--s2); min-height: 0; font-size: var(--t-xs); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .is-collapsed .side a.side-ver { display: none; }
-.is-collapsed .side { padding-inline: 6px; scrollbar-width: none; } /* 88 px: bilah gulir memakan 10 px, tombol kelompok bawah jadi lebih lebar dari yang atas */
+.is-collapsed .side { padding-inline: 6px; scrollbar-width: none; } /* 88 px: a scrollbar takes 10 px, so bottom-group buttons get wider than the top ones */
 .is-collapsed .side-top { justify-content: center; padding: 0; }
 .is-collapsed .brand-text, .is-collapsed .side-label { display: none; }
 .is-collapsed .side-group + .side-group { border-top: 1px solid var(--side-line); padding-top: var(--s2); }
@@ -86,7 +87,7 @@ button[aria-disabled="true"] { cursor: progress; } /* sedang memproses, tetapi t
 .top-info { flex: 1; display: flex; gap: var(--s3); flex-wrap: wrap; color: var(--muted); font-size: var(--t-s); }
 .top-actions { display: flex; gap: var(--s2); }
 
-/* kontrol */
+/* controls */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--ctl); padding: 6px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-ctl); text-decoration: none; font-size: var(--t-s); font-weight: 600; line-height: 1.2; color: var(--text); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .btn:hover:not(:disabled) { background: var(--raised); } }
 .btn:active:not(:disabled) { transform: translateY(1px); }
@@ -99,17 +100,17 @@ button[aria-disabled="true"] { cursor: progress; } /* sedang memproses, tetapi t
 @media (hover: hover) and (pointer: fine) { .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--bad) 88%, #000); } }
 .btn-danger-ghost { color: var(--bad); }
 .btn-ghost { border-color: transparent; background: none; }
-/* Muat ulang dinonaktifkan hanya selama data dimuat (ikonnya berputar), jadi tampilannya tetap. Kekhususan (0,3,0) mengalahkan warna tombol di tiap gaya. */
+/* Reload is disabled only while data is loading (its icon spins), so its look does not change. Specificity (0,3,0) beats the button colors of every style. */
 .btn:disabled:not(.refresh-btn) { background: var(--raised); border-color: var(--line); color: var(--muted); box-shadow: none; }
 .btn-ghost:disabled:not(.refresh-btn) { background: none; border-color: transparent; }
 input:disabled, select:disabled, textarea:disabled { background: var(--raised); color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; cursor: not-allowed; }
 input, select, textarea { font: inherit; font-size: var(--t-s); color: var(--text); background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--r-ctl); min-height: var(--ctl); padding: 6px 12px; width: 100%; }
-:root :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--bad); } /* :root supaya menang atas garis kolom milik gaya di skins.css */
+:root :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--bad); } /* :root, to win over the field borders of the styles in skins.css */
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input.mono, textarea.mono { font-family: var(--mono); }
 textarea { padding: 12px; min-height: 120px; resize: vertical; line-height: 1.5; }
 input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; accent-color: var(--primary); }
-/* Panah pilihan digambar sendiri: panah bawaan Chrome menempel ke tepi kanan dan mengabaikan padding. */
+/* The select arrow is drawn here: the built-in arrow of Chrome sticks to the right edge and ignores padding. */
 select:not([multiple]) {
   appearance: none; padding-right: 36px; text-overflow: ellipsis;
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
@@ -137,21 +138,21 @@ select:not([multiple]) {
 @media (hover: hover) and (pointer: fine) { .tab:hover { color: var(--text); } }
 .tab.on { color: var(--on-tint); border-bottom-color: var(--primary); }
 
-/* status: bentuk + teks, tidak hanya warna */
+/* status: shape + text, not just color */
 .chip { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-chip); padding: 2px 10px; font-size: var(--t-xs); font-weight: 700; white-space: nowrap; line-height: 1.6; }
 .chip-ok { background: var(--ok-bg); color: var(--ok); } .chip-bad { background: var(--bad-bg); color: var(--bad); } .chip-warn { background: var(--warn-bg); color: var(--warn); }
 .chip-info { background: var(--tint); color: var(--on-tint); } .chip-mute { background: var(--raised); color: var(--muted); }
 .mark { flex: none; } .mark-ok { color: var(--ok); } .mark-bad { color: var(--bad); } .mark-warn { color: var(--warn); } .mark-off { color: var(--muted); } .mark-info { color: var(--primary); }
 
-/* kepala halaman dan hero */
+/* page header and hero */
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s3); flex-wrap: wrap; }
 .page-head h1 { font-size: var(--t-2xl); line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
 .page-head p { margin-top: var(--s1); color: var(--muted); font-size: var(--t-s); max-width: 68ch; }
 .page-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .hero { margin-top: var(--s5); background: var(--hero); color: var(--on-hero); border-radius: var(--r-card); padding: var(--s5); display: flex; gap: var(--s4); justify-content: space-between; flex-wrap: wrap; }
-.hero-bad { box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--bad) 55%, var(--on-hero)); } /* merah murni hanya 1,4-2,6:1 di hero gelap */
+.hero-bad { box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--bad) 55%, var(--on-hero)); } /* pure red is only 1.4-2.6:1 on a dark hero */
 .hero-title { font-size: var(--t-2xl); line-height: 1.2; font-weight: 700; display: flex; align-items: center; gap: 12px; }
-/* Tanda status di hero memakai warna status, dalam versi yang terbaca di latar hero (gelap di sebagian besar gaya, terang di dua). */
+/* Status marks in the hero use the status colors, in a version that is readable on the hero background (dark in most styles, light in two). */
 .hero { --hero-ok: #5ee08f; --hero-warn: #fbc94a; --hero-bad: #ff9a8f; }
 html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][data-theme="light"] .hero { --hero-ok: #0b6b34; --hero-warn: #7a4a00; --hero-bad: #b01c12; }
 .hero-title .mark { width: 14px; height: 14px; }
@@ -178,13 +179,13 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .stack { display: flex; flex-direction: column; gap: var(--s3); } .stack-l { display: flex; flex-direction: column; gap: var(--s4); }
 .row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .row-end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
-:is(.grid2, .stack):has(> .card) { gap: var(--s4); } /* kartu berdampingan atau bertumpuk: jarak sama dengan jarak antar kartu di halaman */
+:is(.grid2, .stack):has(> .card) { gap: var(--s4); } /* cards side by side or stacked: the same distance as between the cards of a page */
 .tabpanel { display: flex; flex-direction: column; gap: var(--s4); }
 
-/* ubin akses cepat dan KPI */
-/* Grid di dalam .main memakai container query, bukan lebar jendela: .main dibatasi 1440 px, jadi di layar lebar
-   ruang konten TIDAK ikut melebar. Dulu media query lebar jendela memilih 4 kolom KPI justru di layar lebar,
-   sehingga kartu menyempit dan label rincian bertumpuk. Kartu KPI kini berisi rincian, jadi tetap 2 kolom. */
+/* quick access tiles and KPIs */
+/* Grids inside .main use container queries, not the window width: .main is limited to 1440 px, so on a wide screen the content area does NOT get wider. A
+   media query on the window width used to pick 4 KPI columns precisely on wide screens, so the cards got narrower and the detail labels piled up. KPI cards
+   now contain details, so they stay at 2 columns. */
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
 .kpis > .kpi { container: kpi / inline-size; }
 .kpi-h { font-size: var(--t-s); font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; }
@@ -201,11 +202,11 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .split { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .stackc { display: grid; gap: var(--s4); align-content: start; min-width: 0; }
 
-/* grafik */
+/* charts */
 .chart svg { display: block; width: 100%; height: auto; border-radius: var(--r-ctl); touch-action: pan-y; }
 .chart svg:focus-visible { outline-offset: 4px; }
 .grid { stroke: var(--line-soft); stroke-width: 1; } .axis { fill: var(--muted); font: 500 11px var(--font); }
-/* Deret data punya warnanya sendiri, bukan warna status: hijau "ok" dan --series2 Studio hampir kembar. */
+/* Data series have their own colors, not status colors: the green "ok" and --series2 of Studio are almost identical. */
 .s0 .line { stroke: var(--primary); } .s1 .line { stroke: var(--series2); }
 .s2 .line { stroke: var(--series3); } .s3 .line { stroke: var(--series4); } .s4 .line { stroke: var(--muted); }
 .line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; }
@@ -219,7 +220,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .lg.s0 i { background: var(--primary); } .lg.s1 i { background: var(--series2); }
 .lg.s2 i { background: var(--series3); } .lg.s3 i { background: var(--series4); } .lg.s4 i { background: var(--muted); }
 
-/* daftar, tabel, kv */
+/* lists, tables, kv */
 .svc-list { display: grid; }
 .svc-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft); }
 .svc-list li:first-child { border-top: 0; padding-top: 0; }
@@ -232,7 +233,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .kv dt { color: var(--muted); font-size: var(--t-s); font-weight: 600; }
 .sysinfo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 .sysinfo dt { color: var(--muted); font-size: var(--t-xs); font-weight: 600; } .sysinfo dd { font-size: var(--t-m); font-weight: 700; overflow-wrap: anywhere; }
-.tbl-wrap { overflow-x: auto; max-width: none; position: relative; margin: -4px calc(var(--s4) * -1); padding: 4px var(--s4); } /* 4 px atas-bawah: ring fokus tombol di baris tepi tidak terpotong */
+.tbl-wrap { overflow-x: auto; max-width: none; position: relative; margin: -4px calc(var(--s4) * -1); padding: 4px var(--s4); } /* 4 px top/bottom: button focus rings in edge rows are not clipped */
 .tbl { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
 .tbl th { text-align: left; font-size: var(--t-xs); font-weight: 700; color: var(--muted); padding: 10px var(--s3) 10px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tbl td { padding: 12px var(--s3) 12px 0; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
@@ -242,8 +243,8 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .tbl-fixed td, .tbl-fixed th { overflow-wrap: anywhere; }
 .tbl th:last-child, .tbl td:last-child { padding-right: 0; }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); } }
-/* Tabel bertumpuk (baris jadi blok sejajar isi kartu, tanpa padding samping): sorotan baris akan menempel ke teks, jadi dimatikan.
-   Tambahkan tabel bertumpuk baru ke sini, dengan breakpoint yang sama dengan aturan tumpuknya. */
+/* Stacked tables (rows become blocks aligned with the card content, without side padding): a row highlight would stick to the text, so it is turned off.
+   Add new stacked tables here, with the same breakpoint as their stacking rule. */
 @media (hover: hover) and (pointer: fine) and (max-width: 760px) { :is(.app-table, .lv-table) tbody tr:hover, .lv-table tr:hover { background: none; } }
 @media (hover: hover) and (pointer: fine) { @container main (max-width: 720px) { .tbl-stack tbody tr:hover { background: none; } } }
 @media (hover: hover) and (pointer: fine) and (max-width: 1279px) { .svc-table tbody tr:hover { background: none; } }
@@ -256,7 +257,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .inline-ic { vertical-align: -2px; margin-left: 4px; }
 .logbox { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s3); max-height: 420px; overflow: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--t-s)/1.55 var(--mono); }
 
-/* pesan dan keadaan */
+/* messages and states */
 .alert { padding: 12px 14px; border-radius: var(--r-ctl); border: 1px solid; font-size: var(--t-s); }
 .alert-bad { color: var(--bad); background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
 .alert-ok { color: var(--ok); background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
@@ -266,7 +267,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .state-body { color: var(--muted); display: grid; gap: var(--s2); max-width: 70ch; font-size: var(--t-s); }
 .spin { animation: spin 1s linear infinite; }
 
-/* dialog dan baki */
+/* dialogs and tray */
 .scrim { position: fixed; inset: 0; z-index: 60; background: var(--scrim); display: grid; place-items: start center; padding: 10vh var(--s3) var(--s3); overflow-y: auto; }
 .modal { width: min(520px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); outline: none; }
 .modal-wide { width: min(760px, 100%); }
@@ -279,7 +280,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .tray-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--t-s); }
 .tray-out { margin: var(--s2) 0 0; max-height: 140px; overflow: auto; background: var(--bg); padding: var(--s2); border-radius: var(--r-s); font: var(--t-xs)/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* masuk */
+/* sign-in */
 .forced { max-width: 720px; margin: 0 auto; padding: var(--s4) var(--s3); }
 .login { min-height: 100vh; display: grid; place-items: center; padding: var(--s3); }
 .login-card { width: min(420px, 100%); gap: var(--s4); padding: var(--s5); }
@@ -287,7 +288,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 
 @container main (max-width: 940px) { .split { grid-template-columns: minmax(0, 1fr); } }
 @container main (max-width: 640px) { .kpis, .grid2 { grid-template-columns: minmax(0, 1fr); } }
-/* Rincian di kartu KPI: satu kolom bila kartunya sempit, supaya label tidak terlipat atau menabrak angka. */
+/* Details in a KPI card: one column when the card is narrow, so that labels do not wrap or run into the numbers. */
 @container kpi (max-width: 380px) { .kpi .mem-legend { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .app, .app.is-collapsed { grid-template-columns: minmax(0, 1fr); }
@@ -325,13 +326,13 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } .line, .spark-line { stroke-dasharray: none; } }
 
-/* ---- P6: kelola PHP, deploy, formulir berkolom ---- */
+/* ---- P6: manage PHP, deploy, forms with columns ---- */
 .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); }
 .chips-wrap { overflow-wrap: anywhere; line-height: 1.7; margin: var(--s2) 0 0; }
 .check { display: inline-flex; align-items: center; gap: var(--s3); min-height: var(--tap); cursor: pointer; }
 .check input { width: 20px; height: 20px; flex: none; }
 
-/* ---- Kelola PHP: daftar ekstensi dengan saklar ---- */
+/* ---- Manage PHP: list of extensions with switches ---- */
 .modal .tabpanel { padding-top: var(--s4); }
 .ext-bar { display: grid; gap: var(--s3); grid-template-columns: minmax(0, 1fr); }
 .ext-bar input[type=search] { width: 100%; }
@@ -362,7 +363,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 textarea.mono { width: 100%; }
 
 .kv { display: grid; gap: var(--s2); margin: 0; }
-/* Selektornya memakai .kv > supaya menang atas .kv > div; tanpa itu tombol salin jatuh ke baris sendiri. */
+/* The selector uses .kv > to win over .kv > div; without it the copy button drops to a row of its own. */
 .kv > .kv-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .kv-row dd { margin: 0; overflow-wrap: anywhere; }
 .linklike { background: none; border: 0; padding: 0; min-height: 32px; color: var(--primary); text-decoration: underline; cursor: pointer; font: inherit; }
@@ -388,7 +389,7 @@ textarea.mono { width: 100%; }
 @media (max-width: 760px) { .kpis { gap: var(--s3); } }
 
 .tbl input.rowcheck, .rowcheck { width: 22px; min-width: 0; height: 22px; padding: 0; margin: 0; }
-/* area sentuh 44x36 di sekitar kotak centang 22 px; kotaknya tetap kecil agar tabel tidak ramai */
+/* 44x36 touch area around the 22 px checkbox; the box itself stays small so that the table does not look crowded */
 .rowhit { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; margin: calc(var(--s2) * -1) 0; cursor: pointer; }
 .tbl td:has(> .rowhit), .tbl th:has(> .sr) { width: 1%; min-width: 44px; padding-right: 0; white-space: nowrap; }
 
@@ -397,8 +398,8 @@ textarea.mono { width: 100%; }
 
 @media (max-width: 760px) { .tbl { min-width: 680px; } }
 
-/* Tabel dengan kolom aksi: tata letak otomatis supaya tombol tidak meluber ke kolom sebelah.
-   Kolom aksi selebar isinya; teks panjang (jalur, daftar berkas) boleh turun baris tanpa menyempitkan kolom lain. */
+/* Tables with an action column: automatic layout, so that buttons do not spill into the next column.
+   The action column is as wide as its content; long texts (paths, file lists) may wrap without squeezing the other columns. */
 .tbl-fixed { table-layout: auto; }
 .tbl-fixed td, .tbl-fixed th { overflow-wrap: break-word; }
 .tbl td.cell-end, .tbl th.cell-end { width: 1%; white-space: nowrap; }
@@ -406,29 +407,29 @@ textarea.mono { width: 100%; }
 .tbl-fixed td.mono.nowrap { white-space: nowrap; }
 @media (max-width: 760px) { .tbl { min-width: 720px; } }
 
-/* Tablet: tabel dengan kolom aksi tidak boleh menyempitkan kolom nama/deskripsi; bila sempit, gulir di dalam kartu. */
+/* Tablets: a table with an action column must not squeeze the name/description column; when space is tight, it scrolls inside the card. */
 .tbl-fixed { min-width: 760px; }
 .tbl-fixed tbody th { min-width: 220px; }
 
-/* Layar sangat sempit (320px): baris daftar boleh turun baris, teks kecil tidak meluber. */
+/* Very narrow screens (320px): list rows may wrap, small text does not overflow. */
 .list-row { flex-wrap: wrap; gap: var(--s1) var(--s3); }
 .list-row > * { min-width: 0; }
 .small.muted, p.small { overflow-wrap: anywhere; }
 .kpi-rows li { min-width: 0; } .kpi-rows li > span { min-width: 0; overflow-wrap: anywhere; } .kpi-rows .mono { white-space: normal; }
 
-/* Kolom aksi: tombol boleh turun baris (2 per baris) sehingga semua terlihat tanpa menggeser tabel. */
+/* Action column: buttons may wrap (2 per line), so that all of them are visible without scrolling the table sideways. */
 .tbl-fixed { min-width: 600px; }
 .tbl td.cell-end { white-space: normal; width: 1%; min-width: 150px; }
 .cell-end .row { flex-wrap: wrap; justify-content: flex-end; }
 @media (min-width: 1280px) { .tbl td.cell-end { white-space: nowrap; } .cell-end .row { flex-wrap: nowrap; } }
-/* Kolom aksi selebar tombolnya saja: min-width tetap hanya saat tombol boleh turun baris (<1280), jika tidak tabel melebihi kartu dan tombol terpotong */
+/* The action column is only as wide as its buttons: a fixed min-width only while they may wrap (<1280), or the table outgrows the card and cuts them off */
 .tbl td.cell-end { min-width: 230px; }
 @media (min-width: 1280px) { .tbl td.cell-end { min-width: 0; } }
-/* Nama situs/tuan rumah tidak dipecah di tengah kata */
+/* Site/host names are not broken in the middle of a word */
 .tbl tbody th .row-link { white-space: nowrap; }
 @media (min-width: 900px) { .tbl-fixed { min-width: 0; } }
 
-/* Daftar layanan: di bawah 1280px tiap baris bertumpuk (nama, lalu status/versi/port, lalu tombol) supaya tidak ada kolom yang saling timpa. */
+/* Service list: below 1280px each row is stacked (name, then status/version/port, then buttons), so that no columns overlap. */
 @media (max-width: 1279px) {
   .svc-table { min-width: 0; table-layout: auto; }
   .svc-table colgroup, .svc-table thead { display: none; }
@@ -437,14 +438,14 @@ textarea.mono { width: 100%; }
   .svc-table tbody tr:last-child { border-bottom: 0; }
   .tbl.svc-table tbody th, .tbl.svc-table tbody td { display: block; border: 0; padding: 0; min-width: 0; width: auto; }
   .svc-table tbody th { flex: 1 1 100%; }
-  /* isi baris sejajar isi kartu (tanpa pelebaran sorotan desktop); label selalu huruf UI, nilai boleh mono */
+  /* row content lines up with the card content (without the desktop widening for the highlight); labels always use the UI font, values may be monospaced */
   .tbl.svc-table { margin-inline: 0; width: 100%; }
   .svc-table td[data-label]::before { content: attr(data-label) " "; color: var(--muted); font: 600 var(--t-xs)/1.5 var(--font); letter-spacing: normal; }
   .svc-table td.cell-end { flex: 1 1 100%; min-width: 0; white-space: normal; text-align: left; }
   .svc-table .cell-end .row { justify-content: flex-start; flex-wrap: wrap; }
 }
 
-/* Dokumentasi */
+/* Documentation */
 .docs-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .docs-nav { position: sticky; top: var(--s4); display: flex; flex-direction: column; gap: var(--s3); }
 .docs-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--field-line); border-radius: var(--r-ctl); padding: 0 12px; background: var(--surface); min-height: 44px; }
@@ -464,23 +465,23 @@ textarea.mono { width: 100%; }
 .docs-body .tbl { min-width: 0; }
 .docs-body .tbl td, .docs-body .tbl th { white-space: normal; vertical-align: top; }
 
-/* Dokumentasi: daftar bernomor/bullet terlihat, tabel selebar kartu. */
+/* Documentation: list numbers/bullets are visible, tables are as wide as the card. */
 .docs-body ul.docs-list { list-style: disc; } .docs-body ol.docs-list { list-style: decimal; }
 .docs-body .docs-list li { display: list-item; padding-left: 2px; }
 .docs-body .docs-list li::marker { color: var(--muted); }
 .docs-body .tbl-wrap { margin: 0; padding: 0; }
 .docs-body .tbl { width: 100%; }
 
-/* Daftar: cari + halaman. Kolom cari dan ringkasan satu baris di layar lebar, bertumpuk di ponsel. */
+/* Lists: search + paging. The search field and the summary share one row on wide screens and are stacked on phones. */
 .list-tools { display: grid; gap: var(--s2); grid-template-columns: minmax(0, 1fr); margin-bottom: var(--s3); align-items: end; }
 .list-search { max-width: 420px; }
 .search-wrap { position: relative; display: flex; align-items: center; }
 .search-wrap .icon { position: absolute; left: var(--s2); color: var(--muted); pointer-events: none; }
 .search-wrap input { width: 100%; padding-left: calc(var(--s2) + 18px + var(--s2)); }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
-/* HP: kedua tombol tetap sebaris, nomor halaman di bawahnya (dulu "Berikutnya" turun sendirian ke baris kedua). */
+/* Phones: both buttons stay on one row, with the page number below them ("Next" used to drop to a second row on its own). */
 @container main (max-width: 420px) { .pager > span { order: 3; flex: 1 1 100%; text-align: center; } }
-/* Mengikuti lebar .main: di jendela 768 px sidebar menyisakan 472 px, dua kolom membuat ringkasan turun satu huruf per baris. */
+/* Follows the width of .main: in a 768 px window the sidebar leaves 472 px, where two columns wrapped the summary to one letter per line. */
 @container main (min-width: 640px) { .list-tools { grid-template-columns: minmax(0, 420px) auto; justify-content: space-between; } .list-tools > p { text-align: right; } }
 
 .howto { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
@@ -490,20 +491,20 @@ textarea.mono { width: 100%; }
 .howto-row { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .howto-cmd { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; background: var(--raised); border-radius: var(--r-ctl); padding: 10px 12px; user-select: all; }
 
-/* Layar sentuh: target 44px. Desktop dengan mouse: 36px agar tabel tidak terlalu tinggi. */
+/* Touch screens: 44px targets. Desktop with a mouse: 36px, so that tables do not get too tall. */
 @media (pointer: coarse) { :root { --ctl: 44px; } .btn-sm, .seg button, .tab, .btn-icon { min-height: 44px; } .btn-icon { min-width: 44px; } }
-/* Tab yang bisa digeser: ujung kanan memudar sebagai petunjuk ada lanjutannya */
-/* Kesehatan mesin: grid ringkas */
+/* Scrollable tabs: the right end fades as a hint that there is more */
+/* Machine health: compact grid */
 .health-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s3); }
 .health-item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); min-width: 0; background: var(--surface); }
 .health-label { font-size: var(--t-xs); font-weight: 600; color: var(--muted); }
 .health-value { font-size: var(--t-m); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .health-hint { margin-top: var(--s1); }
-/* Subjudul di dalam kartu: satu tingkat di bawah .card-title. */
+/* Subheading inside a card: one level below .card-title. */
 .h3 { font-size: var(--t-s); font-weight: 700; line-height: 1.4; }
 .bullets { list-style: disc; padding-left: var(--s4); margin: 0; display: flex; flex-direction: column; gap: var(--s1); }
 
-/* Ruang dan memori */
+/* Disk space and memory */
 .with-icon { display: inline-flex; align-items: center; gap: var(--s2); }
 .block { display: block; }
 .clean-row { gap: var(--s3); align-items: center; flex-wrap: wrap; }
@@ -512,17 +513,17 @@ textarea.mono { width: 100%; }
 .clean-name { font-weight: 600; }
 .clean-row > .btn { flex: none; }
 
-/* Daftar bersih: kolom ukuran sejajar */
+/* Cleanup list: the size column lines up */
 .cgrid { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .crow { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--s3); align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft); }
 .crow:first-child { border-top: 0; }
 .crow-act { grid-template-columns: minmax(0, 1fr) minmax(96px, 140px) auto; }
-.crow .csize { white-space: normal; min-width: 0; overflow-wrap: anywhere; } /* teks seperti "≥ 0 B (sebagian tidak terbaca)" membungkus, bukan tertimpa tombol */
+.crow .csize { white-space: normal; min-width: 0; overflow-wrap: anywhere; } /* text like "≥ 0 B (partly unreadable)" wraps and is not covered by the button */
 .csize { text-align: right; white-space: nowrap; }
 .sticky-bar { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s3); padding: var(--s3); background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); }
 @media (max-width: 640px) { .crow, .crow-act { grid-template-columns: minmax(0, 1fr) fit-content(38%); } .crow-act .btn { grid-column: 1 / -1; } }
 
-/* Tab filter daftar */
+/* List filter tabs */
 .ftabs { display: flex; flex-wrap: nowrap; gap: var(--s1); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; margin-bottom: var(--s3); border-bottom: 1px solid var(--line); }
 .ftab { min-height: var(--tap); padding: 0 var(--s3); background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--muted); font: inherit; font-size: var(--t-s); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); }
 @media (hover: hover) and (pointer: fine) { .ftab:hover { color: var(--text); } }
@@ -530,7 +531,7 @@ textarea.mono { width: 100%; }
 .ftab-n { font-size: var(--t-xs); font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--raised); color: var(--text); }
 .sep { border: 0; border-top: 1px solid var(--line-soft); margin: var(--s3) 0; width: 100%; }
 
-/* Pemilih gaya dan aksen */
+/* Style and accent picker */
 .skin-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s3); }
 .skin-opt { width: 100%; height: 100%; text-align: left; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); background: var(--surface); border: 2px solid var(--line); border-radius: var(--r-card); font: inherit; color: var(--text); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .skin-opt:hover { border-color: var(--muted); } }
@@ -548,7 +549,7 @@ textarea.mono { width: 100%; }
 .accent-custom input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 @media (pointer: coarse), (max-width: 760px) { .accent-dot { width: 44px; height: 44px; } }
 
-/* Deretan tab satu baris, digeser ke samping; pudar hanya di tepi yang masih berisi (data-left/right dari useScrollRow) */
+/* A row of tabs on one line, scrolled sideways; it fades only at an edge that still has content (data-left/right from useScrollRow) */
 .tab, .ftab { flex: none; }
 .tab, .ftab { gap: var(--s2); }
 .tab { display: inline-flex; align-items: center; }
@@ -557,15 +558,16 @@ textarea.mono { width: 100%; }
 .tabs[data-left="1"], .ftabs[data-left="1"] { mask-image: linear-gradient(to right, transparent, #000 36px); -webkit-mask-image: linear-gradient(to right, transparent, #000 36px); }
 .tabs[data-left="1"][data-right="1"], .ftabs[data-left="1"][data-right="1"] { mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 
-/* Tabel di kartu sempit (sidebar + <1280px): kolom aksi lebih ramping; kolom sekunder (.col-low, mis. Sumber) disembunyikan agar tabel muat tanpa terpotong; isinya ada di halaman detail */
+/* Tables in a narrow card (sidebar + <1280px): a slimmer action column; secondary columns (.col-low, e.g. Source) are hidden so that the table fits without
+   being cut off; their content is on the detail page */
 @media (max-width: 1279.98px) {
   .tbl td.cell-end { min-width: 150px; }
   .cell-trunc { max-width: 150px; }
   .tbl-fixed { min-width: 0; }
 }
-/* Lebar .main, bukan jendela: sidebar yang diciutkan memberi ruang untuk kolom ini. */
+/* The width of .main, not of the window: a collapsed sidebar makes room for this column. */
 @media (min-width: 761px) { @container main (max-width: 983.98px) { .tbl .col-low { display: none; } } }
-/* Perintah tugas ikut di bawah namanya selama kolom perintahnya disembunyikan, supaya tidak ada lebar yang menyembunyikan apa yang dijalankan. */
+/* The command of a task goes below its name while the command column is hidden, so that no width hides what is being run. */
 .task-cmd { display: none; margin-top: 2px; font-weight: 400; overflow-wrap: anywhere; }
 @media (min-width: 761px) { @container main (max-width: 983.98px) { .task-cmd { display: block; } } }
 .sched-note { display: grid; gap: var(--s1); }
@@ -576,7 +578,7 @@ textarea.mono { width: 100%; }
 .bksec-steps li > .small { margin: var(--s1) 0 0; display: inline-block; }
 .bksec-steps li > p.small { margin: 0; display: block; }
 .bksec-key { min-height: 88px; overflow-wrap: anywhere; }
-/* Satu tombol per baris: kolom aksinya tidak perlu lebar bawaan, sisanya untuk jalur dan isi. */
+/* One button per row: the action column does not need its default width, the rest is for the path and the contents. */
 .bk-table td.cell-end { min-width: 0; }
 .bk-pick { display: none; }
 @container main (max-width: 720px) {
@@ -594,7 +596,7 @@ textarea.mono { width: 100%; }
 .logo-opt img { border-radius: var(--r-s); }
 .field-err { color: var(--bad); }
 
-/* Skeleton: muncul setelah 150 ms; kilau hanya bila gerak diizinkan */
+/* Skeleton: appears after 150 ms; shimmers only when motion is allowed */
 .sk-wrap { display: grid; gap: var(--s3); animation: sk-in 200ms 150ms backwards; }
 .sk { display: block; background: var(--raised); border-radius: var(--r-s); }
 .sk-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
@@ -613,7 +615,7 @@ textarea.mono { width: 100%; }
   .sk { background: linear-gradient(90deg, var(--raised) 25%, color-mix(in srgb, var(--raised) 50%, var(--surface)) 50%, var(--raised) 75%); background-size: 200% 100%; animation: sk-shine 1.4s linear infinite; }
 }
 
-/* Scrollbar tipis dan tenang: lintasan transparan, gagang tipis, lebih tegas saat kursor di atasnya. Sidebar baru menampakkannya saat disorot. */
+/* Thin and calm scrollbars: a transparent track, a thin thumb, stronger while the cursor is over it. The sidebar shows its scrollbar only on hover. */
 :root { --sb: color-mix(in srgb, var(--muted) 45%, transparent); --sb-hover: color-mix(in srgb, var(--muted) 80%, transparent); }
 * { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; }
 @media (hover: hover) and (pointer: fine) { *:hover { scrollbar-color: var(--sb-hover) transparent; } }
@@ -641,7 +643,7 @@ textarea.mono { width: 100%; }
 @media (min-width: 761px) { .chip-btn { min-height: 36px; } }
 .block { display: block; }
 
-/* Kelola Tailscale */
+/* Manage Tailscale */
 .ts-actions { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s3); }
 .ts-act { border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3); display: grid; gap: var(--s2); }
 .ts-act.off, .ts-act.off strong { color: var(--muted); }
@@ -649,7 +651,7 @@ textarea.mono { width: 100%; }
 .check-block { align-items: flex-start; padding: var(--s2) 0; height: auto; }
 .check-block input { margin-top: 3px; }
 
-/* Pencarian global */
+/* Global search */
 .top-search { min-width: 0; display: flex; align-items: center; gap: var(--s2); flex: 1 1 260px; max-width: 460px; min-height: 40px; padding: 0 var(--s3); background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-ctl); font: inherit; cursor: pointer; text-align: left; }
 @media (hover: hover) and (pointer: fine) { .top-search:hover { border-color: var(--muted); color: var(--text); } }
 .top-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -691,10 +693,10 @@ textarea.mono { width: 100%; }
 .pmenu-item:focus-visible { background: var(--raised); } @media (hover: hover) and (pointer: fine) { .pmenu-item:hover { background: var(--raised); } }
 @media (max-width: 760px) { .pmenu-name, .pmenu-chev { display: none; } .pmenu-btn { padding: 4px; min-width: 44px; justify-content: center; } }
 .user-row { gap: var(--s3); } .user-row > div { flex: 1; min-width: 0; }
-.user-manage .btn { white-space: normal; } /* tombol panjang membungkus, dialog tidak melebihi layar 320 px */
-.user-row .profile-name, .tok-item > span { overflow-wrap: anywhere; } /* nama sepanjang batasnya tidak melebarkan halaman di ponsel */
+.user-manage .btn { white-space: normal; } /* long buttons wrap, so the dialog does not get wider than a 320 px screen */
+.user-row .profile-name, .tok-item > span { overflow-wrap: anywhere; } /* a name of the maximum length does not widen the page on phones */
 
-/* Skeleton konsisten: bila tidak berada di dalam kartu/dialog, ia tampil sebagai kartu sendiri, sama seperti isi yang akan datang */
+/* Consistent skeleton: outside a card/dialog it is shown as a card of its own, the same as the content that is about to arrive */
 .sk-wrap { padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); min-height: 160px; }
 .card .sk-wrap, .modal .sk-wrap, .sched .sk-wrap, .search-box .sk-wrap, .sk-wrap .sk-wrap { padding: 0; background: none; border: 0; border-radius: 0; min-height: 0; }
 .sk-wrap.sk-cards { padding: 0; background: none; border: 0; min-height: 0; }
@@ -717,7 +719,7 @@ textarea.mono { width: 100%; }
 .pub-kv dd { font-size: var(--t-s); }
 @media (pointer: coarse) { .phpv-more { display: inline-flex; align-items: center; min-height: 44px; } }
 .clean-pick.is-locked { cursor: default; color: var(--muted); }
-.crow-why { grid-column: 1 / -1; margin: calc(var(--s3) * -1) 0 0 calc(29px + var(--s3)); } /* sebab baris terkunci, sejajar dengan namanya (kotak 22px + margin bawaannya 7px); di luar label karena memuat tautan */
+.crow-why { grid-column: 1 / -1; margin: calc(var(--s3) * -1) 0 0 calc(29px + var(--s3)); } /* why a row is locked, aligned with its name (22px box + default 7px margin); outside the label because it has a link */
 .warn-text { color: var(--warn); }
 .uplist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .uprow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(168px, auto); gap: var(--s3); align-items: center; padding: 12px 0; border-top: 1px solid var(--line-soft); }
@@ -730,15 +732,15 @@ textarea.mono { width: 100%; }
 .plan-list li { min-width: 0; }
 .uprow .row-link, .list-row .row-link { display: inline-flex; align-items: center; gap: 4px; }
 @media (max-width: 640px) { .uprow { grid-template-columns: minmax(0, 1fr); } .up-ver { max-width: none; } .up-act { grid-column: 1 / -1; } .up-act .btn { flex: 1 1 120px; } .up-act:empty { display: none; } }
-/* Lebar tengah: versi pindah ke bawah nama, supaya nama dan tautannya tidak terjepit di antara versi dan tombol. */
+/* Medium widths: the version moves below the name, so that the name and its link are not squeezed between the version and the buttons. */
 @media (min-width: 641px) and (max-width: 1000px) { .uprow { grid-template-columns: minmax(0, 1fr) fit-content(260px); row-gap: var(--s1); } .up-ver { grid-area: 2 / 1; max-width: none; } .up-act { grid-area: 1 / 2 / span 2; } .up-act .btn { min-width: 44px; } }
 
-/* Pilihan versi (radio + teks sebaris, status di kanan) */
+/* Version choices (radio + text on one line, status on the right) */
 .ver-pick { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
 .ver-pick input { margin: 0; }
 .ver-row { min-height: 44px; }
 
-/* Halaman Docker: tabel container */
+/* Docker page: container table */
 .ctr-name { overflow-wrap: anywhere; }
 .port-line { display: block; overflow-wrap: anywhere; }
 .port-line + .port-line { margin-top: 2px; }
@@ -759,7 +761,7 @@ textarea.mono { width: 100%; }
 .vol-spark { max-width: 220px; }
 
 
-/* Tabel aplikasi Docker: nama + deskripsi + label dalam satu sel, kolom sekunder disembunyikan di layar sempit */
+/* Docker app table: name + description + labels in one cell, secondary columns are hidden on narrow screens */
 .app-table th[scope=row] { font-weight: 600; min-width: 220px; }
 .app-name { display: inline-flex; align-items: center; gap: var(--s2); }
 .app-desc { display: block; font-weight: 400; margin-top: var(--s1); max-width: 62ch; }
@@ -775,23 +777,24 @@ textarea.mono { width: 100%; }
   .app-table tbody th, .app-table tbody td { display: block; width: auto; border: 0; padding: var(--s1) 0; }
   .app-table td.cell-end { width: auto; text-align: left; } .app-table .cell-end .row { justify-content: flex-start; } }
 
-/* Sorotan hover baris: sel pertama dan terakhir diberi ruang napas; tabel dilebarkan sebesar itu ke padding .tbl-wrap supaya teks tetap sejajar dengan isi kartu */
+/* Row hover highlight: the first and last cells get breathing room; the table is widened by the same amount into the padding of .tbl-wrap, so that the text
+   stays aligned with the card content */
 .tbl { margin-inline: calc(var(--s3) * -1); width: calc(100% + var(--s3) * 2); }
 .tbl th:first-child, .tbl td:first-child { padding-left: var(--s3); }
 .tbl th:last-child, .tbl td:last-child { padding-right: var(--s3); }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { border-radius: var(--r-s); } }
 @media (max-width: 760px) { .tbl.app-table { margin-inline: 0; width: 100%; } .app-table tbody th:first-child, .app-table tbody td:first-child, .app-table tbody td:last-child { padding-inline: 0; } }
 
-/* Daftar versi ada di dalam kotak ber-border: baris pertama/terakhir tetap perlu padding (aturan .list-row:first/last-child menghapusnya untuk daftar tanpa kotak) */
+/* The version list sits in a bordered box: its first/last rows still need padding (the .list-row:first/last-child rule removes it for lists without a box) */
 .ver-list .ver-row, .ver-list .ver-row:first-child, .ver-list .ver-row:last-child { padding: var(--s3) 0; }
 .ver-list { padding-block: var(--s1); }
 
-/* Baki proses */
+/* Job tray */
 .tray-time { flex: none; font-variant-numeric: tabular-nums; }
 .tray-note, .tray-live { margin: var(--s1) 0 0; }
 .tray-live { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tray-all { align-self: flex-end; padding: var(--s1) var(--s2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-s); }
-/* Riwayat proses */
+/* Job history */
 .job-name { display: block; font-weight: 600; }
 .proc-why, .job-why { overflow-wrap: anywhere; color: var(--muted); }
 .proc-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -800,7 +803,7 @@ textarea.mono { width: 100%; }
 .au-run { margin-top: var(--s3); }
 .au-edit { min-height: 24px; }
 .au-path { overflow-wrap: anywhere; }
-@media (pointer: coarse) { .au-edit { min-height: 44px; min-width: 44px; margin-block: -10px; } } /* area sentuh 44px tanpa merenggangkan baris kalimatnya */
+@media (pointer: coarse) { .au-edit { min-height: 44px; min-width: 44px; margin-block: -10px; } } /* 44px touch area without stretching its line of text */
 .job-raw { display: block; font-weight: 400; margin-top: var(--s1); overflow-wrap: anywhere; }
 .job-out { margin: 0; max-height: 50vh; overflow: auto; background: var(--bg); padding: var(--s3); border-radius: var(--r-s); font: var(--t-xs)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .job-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
@@ -808,19 +811,19 @@ textarea.mono { width: 100%; }
 .job-sum-compact { margin-top: var(--s2); }
 .job-sum-compact li { padding: 6px 10px; font-size: var(--t-xs); }
 .job-table th[scope=row] { min-width: 220px; }
-/* Nama, versi, dan IPv6 panjang boleh patah, jadi kolom terakhir tidak terdorong keluar kartu. */
+/* Long names, versions, and IPv6 addresses may break, so the last column is not pushed out of the card. */
 .tbl:is(.lib-tbl, .audit-tbl) td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 120px; }
 
 /* Saran Laravel */
 .lv-why { display: block; font-weight: 400; margin: var(--s2) 0; max-width: 56ch; }
 .lv-table td, .lv-table th[scope=row] { vertical-align: top; }
 .lv-table td .btn { margin-top: var(--s1); }
-/* Tombol ghost: teks sejajar dengan chip di atasnya (padding tombol dikompensasi) */
+/* Ghost button: its text lines up with the chip above it (the button padding is compensated) */
 .lv-table td .btn-ghost { margin-left: -10px; }
 .lv-table th[scope=row] { min-width: 200px; white-space: nowrap; }
 .lv-table td { min-width: 220px; }
 @media (max-width: 760px) {
-  /* Layar sempit: satu proyek = satu blok bertumpuk, label kolom lewat data-label (tanpa geser samping) */
+  /* Narrow screens: one project = one stacked block, column labels through data-label (no sideways scrolling) */
   .lv-table { min-width: 0; margin-inline: 0; width: 100%; }
   .lv-table thead { display: none; }
   .lv-table, .lv-table tbody, .lv-table tr, .lv-table th, .lv-table td { display: block; min-width: 0; width: 100%; }
@@ -831,7 +834,7 @@ textarea.mono { width: 100%; }
   .lv-table td .btn { min-height: 44px; }
 }
 
-/* Tombol dan popover Pekerjaan di header */
+/* Jobs button and popover in the header */
 .proc { position: relative; display: flex; }
 .proc-btn { position: relative; }
 .proc-btn.busy svg { animation: proc-spin 2.4s linear infinite; }
@@ -856,7 +859,7 @@ textarea.mono { width: 100%; }
 .proc-foot { margin: 0; }
 @media (max-width: 860px) { .proc-pop { position: fixed; left: 12px; right: 12px; top: 60px; width: auto; } }
 
-/* Dialog log: jarak antara kotak log dan tombol */
+/* Log dialog: space between the log box and the buttons */
 .log-actions { margin-top: var(--s3); }
 /* Shared log viewer (features/logs): filtering above the box, actions below it. Sized by its own width, since it sits in cards and in dialogs. */
 .logv { container: logv / inline-size; display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
@@ -871,7 +874,8 @@ textarea.mono { width: 100%; }
   .logv-bar .row { width: 100%; } .logv-bar .row .btn { flex: 1 1 auto; }
 }
 
-/* Dokumentasi: navigasi berikon, artikel, daftar isi, pager. Kolomnya mengikuti lebar isi halaman, bukan lebar layar: menu samping bisa diciutkan. */
+/* Documentation: navigation with icons, article, table of contents, pager. The columns follow the width of the page content, not of the screen: the sidebar
+   can be collapsed. */
 .docs-layout { grid-template-columns: 280px minmax(0, 1fr); }
 .docs-nav, .docs-toc { --docs-top: calc(64px + var(--safe-t)); top: var(--docs-top); max-height: calc(100vh - var(--docs-top) - var(--s4)); overflow-y: auto; }
 .docs-index a { display: flex; align-items: flex-start; gap: var(--s2); }
@@ -897,7 +901,7 @@ textarea.mono { width: 100%; }
 .docs-h2 { padding-top: var(--s3); border-top: 1px solid var(--line-soft); }
 .docs-h2:focus, .docs-h3:focus { outline: none; }
 .docs-h2:focus-visible, .docs-h3:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: var(--r-s); }
-/* Tombolnya di kolom sendiri: melayang di atas kode, ia menutupi ujung baris yang sedang digeser. */
+/* The button has a column of its own: floating above the code, it would cover the end of a line that is being scrolled. */
 .docs-code { display: flex; align-items: flex-start; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .docs-code .docs-pre { flex: 1; min-width: 0; background: transparent; border: 0; }
 .docs-copy { flex: none; margin: 6px; gap: 6px; background: var(--surface); }
@@ -913,7 +917,7 @@ textarea.mono { width: 100%; }
 .docs-toc-list button[aria-current="location"] { color: var(--primary); border-left-color: var(--primary); font-weight: 600; }
 .docs-toc-m { margin-bottom: var(--s3); }
 .docs-toc-m .docs-toc-list { margin-bottom: var(--s2); }
-.docs-toc-m .docs-toc-list button { min-height: 44px; display: flex; align-items: center; } /* target sentuh 44 px di HP */
+.docs-toc-m .docs-toc-list button { min-height: 44px; display: flex; align-items: center; } /* 44 px touch target on phones */
 .docs-pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line); }
 .docs-pg { display: flex; align-items: center; gap: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-card); color: var(--text); text-decoration: none; min-height: 64px; }
 @media (hover: hover) and (pointer: fine) { .docs-pg:hover { background: var(--raised); } }
@@ -938,7 +942,7 @@ textarea.mono { width: 100%; }
 .docs-body > :first-child { margin-top: 0 !important; }
 .docs-body > h2:first-child { border-top: 0; padding-top: 0; }
 
-/* Bilah atas sempit: tombol aksi jadi ikon saja (tooltip/aria tetap) supaya tidak melebihi layar */
+/* Narrow top bar: action buttons become icons only (the tooltip/aria stays), so that the bar does not get wider than the screen */
 @media (min-width: 761px) and (max-width: 1279.98px) {
   .top-actions .btn-text { display: none; }
   .top-actions .btn { min-width: 44px; padding: 6px; justify-content: center; }
@@ -947,7 +951,7 @@ textarea.mono { width: 100%; }
 }
 
 
-/* Domain lokal (Pengaturan): langkah, pilihan akhiran, tabel rencana */
+/* Local domain (Settings): steps, suffix choices, plan table */
 .dom-steps { display: flex; gap: var(--s2); list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
 .dom-steps li { display: inline-flex; align-items: center; gap: var(--s2); min-height: 32px; padding: 0 var(--s3) 0 var(--s1); border: 1px solid var(--line); border-radius: 999px; font-size: var(--t-s); color: var(--muted); }
 .dom-steps li.on { color: var(--text); border-color: var(--primary); font-weight: 600; }
@@ -972,7 +976,7 @@ textarea.mono { width: 100%; }
 @media (pointer: coarse) { .dom-copy .btn, .dom-pick { min-height: 44px; min-width: 44px; } }
 
 
-/* Dialog Hentikan Docker: daftar yang ikut berhenti (5 per halaman) */
+/* Stop Docker dialog: list of what stops along with it (5 per page) */
 .dep { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .dep p { margin: 0; }
 .dep-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-ctl); max-height: 360px; overflow-y: auto; }
@@ -982,17 +986,17 @@ textarea.mono { width: 100%; }
 .dep-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .dep-sites { grid-column: 2; display: inline-flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
 .dep-sites svg { flex: none; margin-top: 2px; }
-.prot { min-height: 36px; min-width: 120px; white-space: nowrap; } /* lebar sama di dua keadaan agar kolom ukuran tidak bergeser */
-.prot[aria-pressed="true"] { border-color: var(--primary); color: var(--on-tint); background: var(--tint); font-weight: 600; } /* pasangan token dengan kontras terjamin di kedua tema */
+.prot { min-height: 36px; min-width: 120px; white-space: nowrap; } /* same width in both states, so that the size column does not shift */
+.prot[aria-pressed="true"] { border-color: var(--primary); color: var(--on-tint); background: var(--tint); font-weight: 600; } /* token pair with guaranteed contrast in both themes */
 .crow-act .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 @media (pointer: coarse) { .prot { min-height: 44px; } }
 @media (max-width: 640px) { .crow-act .prot, .crow-act .row { grid-column: 1 / -1; } .crow-act .row .btn { flex: 1 1 0; } }
-.tbl.hist-tbl { min-width: 0; } /* 3 kolom pendek: muat di HP tanpa menggulir ke samping (aturan global memaksa 680-720 px) */
+.tbl.hist-tbl { min-width: 0; } /* 3 short columns: fits on phones without sideways scrolling (the global rule forces 680-720 px) */
 .hist-tbl td:nth-child(2), .hist-tbl th:nth-child(2) { text-align: right; }
-.wrap-any { overflow-wrap: anywhere; word-break: break-word; } /* jalur panjang membungkus, tidak melebarkan baris */
-.csize-note { max-width: 18rem; margin: 0; } /* pengganti tombol salin pada jalur tersamar */
+.wrap-any { overflow-wrap: anywhere; word-break: break-word; } /* long paths wrap instead of widening the row */
+.csize-note { max-width: 18rem; margin: 0; } /* replaces the copy button on a masked path */
 
-/* ---- lokasi backup (satu lokasi dipilih dari disk yang terbaca) ---- */
+/* ---- backup location (one location, chosen from the disks that can be read) ---- */
 .loc-list { display: flex; flex-direction: column; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .loc-opt { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 14px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .loc-opt:hover { border-color: var(--muted); } }
@@ -1010,7 +1014,7 @@ tr.row-off td { color: var(--muted); }
 .loc-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .loc-item .loc-opt { flex: 1 1 260px; min-width: 0; }
 
-/* Penjelajah isi backup */
+/* Backup contents browser */
 .bk-where { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--raised); gap: 10px; margin: 0; }
 .bk-where > div { grid-template-columns: 110px minmax(0, 1fr); align-items: center; }
 .bk-where dd { margin: 0; min-width: 0; }
@@ -1035,7 +1039,7 @@ tr.row-off td { color: var(--muted); }
 @media (max-width: 560px) { .bk-tbl .col-mod { display: none; } .bk-where > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .bk-browse .tbl-wrap { margin: 0; padding: 0; }
 
-/* Panah geser untuk deretan tab (hanya mouse; layar sentuh memakai geser + pudar) */
+/* Scroll arrows for a row of tabs (mouse only; touch screens use swiping + the fade) */
 .scroll-wrap { position: relative; min-width: 0; }
 .scroll-arrow { display: none; position: absolute; top: 0; bottom: 1px; width: 32px; align-items: center; justify-content: center; padding: 0; border: 0; color: var(--muted); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .scroll-arrow:hover { color: var(--text); } }
@@ -1047,14 +1051,14 @@ tr.row-off td { color: var(--muted); }
   .scroll-wrap:has([data-left="1"]) .scroll-prev, .scroll-wrap:has([data-right="1"]) .scroll-next { display: inline-flex; }
 }
 
-/* Tabel yang menjadi kartu bertumpuk di layar sempit (HP). Satu baris = satu blok:
-   - judul (<th scope="row">) selebar blok, tanpa label;
-   - tiap sel lain satu baris "label | nilai": label di kolom kiri selebar --stk-lbl (huruf UI kecil, muted, tidak pernah mono
-     walau selnya .mono), nilai mengalir di kanan sehingga isi multi-elemen (versi + "terbaru x") tetap satu kolom;
-   - sel aksi (.cell-end/.cell-act) tanpa label "Aksi", tombol rata kanan;
-   - isi baris sejajar dengan isi kartu: tabel tidak lagi dilebarkan ke padding .tbl-wrap (aturan sorotan desktop) dan
-     garis pemisah berhenti di tepi isi kartu, kiri dan kanan sama.
-   Yang menentukan adalah lebar .main (720 px), bukan jendela: di tablet sidebar mengambil 232 px. */
+/* Tables that become stacked cards on narrow screens (phones). One row = one block:
+   - the title (<th scope="row">) is as wide as the block, without a label;
+   - every other cell is one row "label | value": the label in a left column as wide as --stk-lbl (small UI font, muted, never mono even in a .mono cell), the
+     value flows on the right, so that content with several elements (version + "latest x") stays in one column;
+   - action cells (.cell-end/.cell-act) have no "Actions" label, their buttons are right-aligned;
+   - the row content lines up with the card content: the table is no longer widened into the padding of .tbl-wrap (the desktop highlight rule), and the divider
+     lines stop at the edges of the card content, the same on the left and the right.
+   The width of .main (720 px) decides, not that of the window: on a tablet the sidebar takes 232 px. */
 .tbl.tbl-stack { min-width: 0; }
 @container main (max-width: 720px) {
   .tbl.tbl-stack { width: 100%; margin-inline: 0; }
@@ -1076,14 +1080,14 @@ tr.row-off td { color: var(--muted); }
 }
 .ver-gap { margin-left: var(--s2); }
 
-/* Layar sentuh: kotak centang/radio lebih besar, labelnya selebar 44 px, dan pemilih bahasa setinggi target sentuh */
+/* Touch screens: larger checkboxes/radios, 44 px labels, and a language picker as tall as a touch target */
 @media (pointer: coarse), (max-width: 760px) {
   input[type="checkbox"], input[type="radio"], .tbl input.rowcheck, .rowcheck { width: 24px; height: 24px; }
   :where(label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2); }
   .langsel-box select { min-height: 44px; }
 }
 .job-acts { display: flex; gap: var(--s2); justify-content: flex-end; flex-wrap: nowrap; }
-/* Rincian memori di Ringkasan: bilah bertumpuk seperti Activity Monitor; cache berkas diarsir karena bisa dilepas kapan saja. */
+/* Memory details on the Overview: a stacked bar like in Activity Monitor; the file cache is hatched because it can be released at any time. */
 .mem-detail { display: grid; gap: var(--s2); margin-top: var(--s3); }
 .mem-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--raised); }
 .mem-seg { display: block; height: 100%; }
@@ -1097,7 +1101,8 @@ tr.row-off td { color: var(--muted); }
 .kpis .mem-legend dd { margin: 0; color: var(--text); white-space: nowrap; font-size: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mem-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 @media (max-width: 420px) { .mem-legend { grid-template-columns: 1fr; } }
-/* Kartu KPI Ringkasan: isi mengalir dari atas, grafik dan tautan menempel di dasar kartu supaya kartu bersebelahan rata tanpa ruang kosong di tengah. */
+/* KPI cards on the Overview: the content flows from the top, the chart and the link stick to the bottom of the card, so that neighboring cards line up without
+   an empty space in the middle. */
 .kpis > .kpi { display: flex; flex-direction: column; gap: var(--s3); }
 .kpi-foot { margin-top: auto; display: grid; gap: var(--s2); }
 .kpi .spark { height: 56px; }
@@ -1108,7 +1113,7 @@ tr.row-off td { color: var(--muted); }
 .kpi-proc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kpi-proc-val { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Riwayat disk tambahan di Pantau: satu disk per baris (info kiri, grafik kanan) supaya tidak ada kolom kosong saat disknya sedikit. */
+/* History of extra disks on Monitor: one disk per row (info on the left, chart on the right), so that no column is empty when there are few disks. */
 .vol-rows { list-style: none; display: grid; }
 .vol-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5); align-items: center; padding: var(--s4) 0; border-top: 1px solid var(--line-soft); }
 .vol-row:first-child { border-top: 0; padding-top: var(--s2); }
@@ -1117,15 +1122,15 @@ tr.row-off td { color: var(--muted); }
 .vol-row .spark { height: 56px; }
 @media (max-width: 760px) { .vol-row { grid-template-columns: minmax(0, 1fr); gap: var(--s2); } }
 
-/* Cincin KPI tidak boleh mengecil saat teks di sampingnya panjang (kartu Disk dulu cincinnya menciut). */
+/* The KPI ring must not shrink when the text next to it is long (the ring of the Disk card used to shrink). */
 .kpi-body > .ring { flex: none; } .kpi-body > div { min-width: 0; }
-/* Rincian daya: komponen chip berwarna, "Lainnya" (tanpa sensor sendiri) diarsir. */
+/* Power details: the chip components have colors, "Other" (without a sensor of its own) is hatched. */
 .pow-cpu { background: var(--primary); }
 .pow-gpu { background: var(--series2); }
 .pow-ram { background: var(--series4); }
 .pow-ane { background: var(--series3); }
 .pow-other { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 5px); }
-/* Kartu Daya di Pantau: angka total besar di kiri, satu blok per komponen di kanan, bilah selebar kartu di bawahnya. */
+/* Power card on Monitor: the big total on the left, one block per component on the right, a bar as wide as the card below them. */
 .pow-head { display: grid; gap: var(--s3); margin-bottom: var(--s4); }
 .pow-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s4) var(--s5); }
 .pow-total { display: grid; gap: 2px; margin-right: auto; }
@@ -1139,7 +1144,7 @@ tr.row-off td { color: var(--muted); }
 .pow-chart { min-width: 0; }
 .pow-chart-h { margin: 0 0 var(--s2); font-size: var(--t-s); font-weight: 600; }
 .pow-chart-h .muted { font-weight: 400; }
-/* Ubin Daya sistem di Kesehatan mesin */
+/* System power tile in Machine health */
 .pow-mini { display: grid; gap: 6px; width: 100%; margin-top: 2px; }
 .pow-mini .pow-bar { height: 6px; }
 .pow-mini-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; font-size: var(--t-xs); }
@@ -1147,33 +1152,33 @@ tr.row-off td { color: var(--muted); }
 .pow-mini-list dt { display: flex; align-items: center; gap: 5px; color: var(--muted); min-width: 0; }
 .pow-mini-list dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 760px) { .pow-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .pow-total { margin-right: 0; } }
-/* Aksi cepat Ringkasan: satu baris di bawah hero. Tiap item ikon + nama + status singkat (deskripsi di tooltip).
-   Enam item berbagi lebar; bila ruang kurang, baris digeser ke samping, tidak turun ke baris kedua. */
+/* Quick actions on the Overview: one row below the hero. Each item is an icon + name + short status (the description is in the tooltip).
+   Six items share the width; when there is not enough room, the row scrolls sideways instead of wrapping to a second row. */
 .qa { margin: 0 -2px; padding: 2px; scroll-padding-inline: 2px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(160px, 1fr); gap: var(--s2); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
 .qa::-webkit-scrollbar { display: none; }
 .qa > [role="listitem"] { scroll-snap-align: start; min-width: 0; }
-/* Sama seperti deretan tab: tanpa scrollbar, pudar di tepi yang masih berisi, panah untuk mouse (ScrollRow). */
+/* Same as the rows of tabs: no scrollbar, a fade at an edge that still has content, arrows for the mouse (ScrollRow). */
 .qa[data-right="1"] { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 .qa[data-left="1"] { mask-image: linear-gradient(to right, transparent, #000 48px); -webkit-mask-image: linear-gradient(to right, transparent, #000 48px); }
 .qa[data-left="1"][data-right="1"] { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 .scroll-wrap:has(> .qa) .scroll-arrow { bottom: 0; width: 36px; }
 .qa-item { display: flex; align-items: center; gap: var(--s2); min-height: 56px; height: 100%; padding: var(--s2) 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); color: var(--text); text-decoration: none; transition: border-color .15s, background .15s; }
 @media (hover: hover) and (pointer: fine) { .qa-item:hover { border-color: var(--primary); } }
-.qa-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; } /* barisnya menggulir: ring di luar 2 px terpotong */
+.qa-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; } /* the row scrolls: a ring that goes beyond 2 px is clipped */
 .qa-ic { width: 32px; height: 32px; flex: none; border-radius: var(--r-ctl); background: var(--tint); color: var(--on-tint); display: grid; place-items: center; }
 .qa-txt { display: grid; min-width: 0; line-height: 1.25; }
 .qa-txt b { font-size: var(--t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qa-st { font-size: var(--t-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .qa-item { transition: none; } }
-/* Galat memuat: satu baris (ikon, judul + pesan, tombol), latar merah tipis. Di layar sempit tombol turun ke bawah. */
+/* Load error: one row (icon, title + message, button), a faint red background. On narrow screens the button moves below. */
 .state-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); }
 .state-bad { background: color-mix(in srgb, var(--bad) 7%, var(--surface)); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
 .state-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
 .state-main { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
 .state-main p { margin: 0; }
 .state-act { flex: none; margin-left: 48px; }
-/* Keadaan kosong (EmptyState): ikon dalam lingkaran berwarna lembut (pola .state-ic), judul, satu kalimat, aksi.
-   Penuh = konten utama halaman (rata tengah, lega); ringkas = di dalam kartu kecil (rata kiri, satu baris bila muat). Tanpa animasi. */
+/* Empty state (EmptyState): an icon in a softly colored circle (the .state-ic pattern), a title, one sentence, an action.
+   Full = the main content of a page (centered, roomy); compact = inside a small card (left-aligned, one row if it fits). No animation. */
 .es { --es-c: var(--primary); display: grid; justify-items: center; gap: var(--s2); padding: var(--s5) var(--s3); text-align: center; border: 1px solid var(--line-soft); border-radius: var(--r-ctl); background: color-mix(in srgb, var(--es-c) 4%, var(--surface)); min-width: 0; }
 .es-ok { --es-c: var(--ok); } .es-search { --es-c: var(--muted); } .es-off { --es-c: var(--warn); }
 .es-ic { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; color: var(--es-c); background: color-mix(in srgb, var(--es-c) 14%, transparent); }
@@ -1185,7 +1190,7 @@ tr.row-off td { color: var(--muted); }
 .es-compact { display: flex; flex-wrap: wrap; align-items: center; justify-items: start; gap: var(--s2) var(--s3); padding: var(--s3); text-align: left; }
 .es-compact .es-ic { width: 36px; height: 36px; }
 .es-compact .es-main { flex: 1 1 200px; max-width: none; }
-/* Aksi selalu di kanan baris (sejajar tombol kartu lain); saat terbungkus ke baris sendiri tetap rata kanan. */
+/* The action is always on the right of the row (in line with the buttons of other cards); when it wraps to a row of its own, it stays right-aligned. */
 .es-compact .es-act { justify-content: flex-end; margin-top: 0; margin-left: auto; }
 .card > .es-compact, .modal .es-compact { background: transparent; }
 /* Start here and Installation health: the text on the left, its action on the right. Terminal commands always go below the text, because they are long. */
@@ -1198,8 +1203,8 @@ tr.row-off td { color: var(--muted); }
 .setup-row > .cmd { grid-column: 1 / -1; }
 .setup-more { align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--tap); margin-block: calc(-1 * var(--s2)); }
 @media (max-width: 760px) { .setup-row { grid-template-columns: minmax(0, 1fr); } .setup-row > .btn { justify-self: start; } }
-/* Menu Peringatan di header: pakai kerangka popover Proses; badge merah bila ada yang penting, kuning bila hanya perhatian. */
-/* Teks badge = warna permukaan: putih di tema terang (warna status gelap), gelap di tema gelap (warna status terang). */
+/* Alerts menu in the header: uses the frame of the Jobs popover; the badge is red if any alert is important, yellow if they only need attention. */
+/* Badge text = the surface color: white in the light theme (dark status colors), dark in the dark theme (light status colors). */
 .alert-badge.bad { background: var(--bad); color: var(--surface); }
 .alert-badge.warn { background: var(--warn); color: var(--surface); }
 .alert-pop { width: min(460px, calc(100vw - 24px)); }
@@ -1214,7 +1219,7 @@ tr.row-off td { color: var(--muted); }
 .alert-all { justify-self: start; }
 .alert-ask { flex-wrap: wrap; gap: var(--s2); }
 .alert-err { color: var(--bad); margin: 0; }
-/* Pemilih disk di Ruang dan memori: deretan pilihan satu baris (geser dengan panah/pudar seperti tab). */
+/* Disk picker in Disk space and memory: a row of choices on one line (scrolls with arrows/a fade like the tabs). */
 .dpick-wrap { display: grid; gap: 6px; }
 .dpick-label { margin: 0; font-weight: 600; }
 .dpick { display: flex; gap: var(--s2); overflow-x: auto; margin: 0 -2px; padding: 2px; scrollbar-width: none; }
@@ -1231,12 +1236,12 @@ tr.row-off td { color: var(--muted); }
 .dpick-sub { font-size: var(--t-xs); color: var(--muted); white-space: nowrap; }
 .dpick-opt.on .dpick-sub { color: inherit; }
 .scroll-wrap:has(> .dpick) .scroll-arrow { bottom: 0; width: 36px; }
-/* Daftar ukuran: folder disk (internal dan eksternal sama) dan pemakai memori. Lebar dibatasi agar angka dekat dengan nama. */
+/* Size lists: disk folders (internal and external alike) and memory consumers. The width is limited so that the numbers stay close to the names. */
 .urows { list-style: none; margin: 0; padding: 0; display: grid; }
 .urow { display: grid; grid-template-columns: minmax(120px, 280px) minmax(80px, 1fr) 96px 48px; gap: var(--s3); align-items: center; min-height: 40px; border-top: 1px solid var(--line-soft); }
 .urows-plain .urow { grid-template-columns: minmax(120px, 280px) minmax(80px, 1fr) 96px; }
 .urow:first-child { border-top: 0; }
-/* Nama dibungkus, tidak dipotong: dua folder berawalan sama harus tetap bisa dibedakan di ponsel. */
+/* Names wrap and are not cut off: two folders that start the same must still be distinguishable on a phone. */
 .urow-name { overflow-wrap: anywhere; }
 .urow-track { height: 8px; border-radius: 999px; background: var(--raised); overflow: hidden; }
 .urow-fill { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
@@ -1247,7 +1252,7 @@ tr.row-off td { color: var(--muted); }
   .urows-plain .urow { grid-template-columns: minmax(0, 1fr) auto; }
   .urow-track { grid-column: 1 / -1; grid-row: 2; }
 }
-/* Kartu disk eksternal: ringkasan kapasitas, lalu tab Folder / File besar. */
+/* External disk card: capacity summary, then the tabs Folders / Large files. */
 .ext-sum { display: grid; gap: 4px; padding-bottom: var(--s4); margin-bottom: var(--s4); border-bottom: 1px solid var(--line-soft); }
 .ext-sum .vol-meter { margin: 4px 0; }
 .ext-chips { flex-wrap: wrap; gap: 6px; }
@@ -1256,7 +1261,7 @@ tr.row-off td { color: var(--muted); }
 .ext-tabs button { min-height: 40px; }
 .ext-card [role="tabpanel"] { padding-top: 4px; }
 .ext-card [role="tabpanel"] .stack > p { margin: 0; }
-/* Daftar file besar: nama file di depan, folder dan umur di bawahnya, ukuran di kolom tetap, tombol salin berupa ikon. */
+/* Large file list: the file name first, folder and age below it, the size in a fixed column, the copy button as an icon. */
 .lfiles { list-style: none; margin: 0; padding: 0; display: grid; }
 .lfile { display: grid; grid-template-columns: minmax(0, 1fr) 96px 48px; gap: var(--s3); align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft); }
 .lfile:first-child { border-top: 0; }
@@ -1265,7 +1270,7 @@ tr.row-off td { color: var(--muted); }
 .lfile-dir { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lfile-size { text-align: right; font-variant-numeric: tabular-nums; }
 .lfile .btn-icon { min-height: 44px; min-width: 44px; justify-content: center; }
-/* Ringkasan "Semua disk": kartu per disk berdampingan, masing-masing dengan tombol Lihat isi. */
+/* "All disks" summary: one card per disk, side by side, each with a View contents button. */
 .vol-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .vol-grid .vol { display: flex; flex-direction: column; gap: 2px; padding: var(--s4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
 .vol-grid .vol p { margin: 0; overflow-wrap: anywhere; }
@@ -1273,13 +1278,13 @@ tr.row-off td { color: var(--muted); }
 .vol-list .vol-actions { margin-top: var(--s2); }
 .vol-grid .vol .mono { margin-bottom: var(--s3); }
 @media (max-width: 560px) {
-  /* Di HP nama file mendapat satu baris penuh (boleh dua baris), ukuran dan tombol salin di baris bawahnya. */
+  /* On phones the file name gets a full row (up to two lines), with the size and the copy button in the row below it. */
   .lfile { grid-template-columns: minmax(0, 1fr) 48px; row-gap: 4px; }
   .lfile-main { grid-column: 1 / -1; }
   .lfile-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .lfile-size { text-align: left; }
 }
-/* Lokasi data Docker: pilihan disk tujuan (radio) dan baris cadangan. */
+/* Docker data location: choice of the target disk (radio) and the backup row. */
 .loc-pick { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .loc-pick legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .loc-opt { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); cursor: pointer; }
@@ -1291,16 +1296,16 @@ tr.row-off td { color: var(--muted); }
 .loc-txt .small { overflow-wrap: anywhere; }
 .loc-bak { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-ctl); }
 .loc-bak p { margin: 0; }
-/* Tombol Muat ulang di navbar: ikon berputar selama data dimuat (berhenti bila pengguna memilih gerak dikurangi). */
+/* Reload button in the navbar: the icon spins while data is loading (it stays still when the user prefers reduced motion). */
 .refresh-btn.busy svg { animation: spin 1s linear infinite; }
 .refresh-btn:disabled { color: var(--text); cursor: progress; }
 @media (prefers-reduced-motion: reduce) { .refresh-btn.busy svg { animation: none; } }
-/* Halaman Docker: baris status (chip kiri, tombol Matikan kanan). */
+/* Docker page: status row (chips on the left, the Stop Docker button on the right). */
 .docker-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
 .docker-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .stop-list { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
 
-/* Halaman Keamanan: nama + chip dalam satu baris, IP selalu di bawah nama perangkat, daftar centang perangkat. */
+/* Security page: name + chip on one line, the IP always below the device name, a checklist of devices. */
 .stack-tight { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .sec-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-weight: 600; }
 .sec-where { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1329,14 +1334,14 @@ tr.row-off td { color: var(--muted); }
   .sec-foot .row-end { width: 100%; } .sec-foot .row-end .btn { flex: 1 1 auto; }
 }
 
-/* ---- iPhone / layar sentuh sempit (Safari iOS) ---- */
-/* Area aman (poni, Dynamic Island, indikator beranda) dengan viewport-fit=cover; nilainya 0 di desktop. */
+/* ---- iPhone / narrow touch screens (Safari iOS) ---- */
+/* Safe area (notch, Dynamic Island, home indicator) with viewport-fit=cover; its value is 0 on desktop. */
 :root { --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
 html { text-size-adjust: 100%; }
 .top { padding-top: calc(var(--s2) + var(--safe-t)); padding-left: max(var(--s5), var(--safe-l)); padding-right: max(var(--s5), var(--safe-r)); }
 .tray { right: max(var(--s3), var(--safe-r)); bottom: max(var(--s3), var(--safe-b)); }
 .login { padding: max(var(--s3), var(--safe-t)) max(var(--s3), var(--safe-r)) max(var(--s3), var(--safe-b)) max(var(--s3), var(--safe-l)); }
-/* Dialog tidak pernah lebih tinggi dari layar yang terlihat (dvh mengikuti bilah alamat Safari); isinya yang digulir. */
+/* A dialog is never taller than the visible screen (dvh follows the address bar of Safari); its content scrolls instead. */
 .scrim { padding-bottom: max(var(--s3), var(--safe-b)); overscroll-behavior: contain; }
 .modal { display: flex; flex-direction: column; max-height: calc(100vh - 10vh - var(--s3)); max-height: calc(100dvh - 10dvh - var(--s3) - var(--safe-b)); }
 .modal-head { flex: none; }
@@ -1353,49 +1358,50 @@ html { text-size-adjust: 100%; }
   .proc-pop { top: calc(60px + var(--safe-t)); left: max(12px, var(--safe-l)); right: max(12px, var(--safe-r)); max-height: calc(100dvh - 72px - var(--safe-t) - var(--safe-b)); overflow-y: auto; }
   .pmenu-pop { min-width: min(288px, calc(100vw - 24px)); max-height: calc(100dvh - 72px - var(--safe-t) - var(--safe-b)); overflow-y: auto; }
 }
-/* 7 tombol 44 px + jarak 4 px butuh 356 px: di bawah 375 px tombol tema pindah ke menu profil (target sentuh tetap 44 px). */
+/* 7 buttons of 44 px + gaps of 4 px need 356 px: below 375 px the theme button moves to the profile menu (touch targets stay 44 px). */
 @media (max-width: 374.98px) {
   .top-actions .theme-btn { display: none; }
   .pmenu-theme { display: flex; }
 }
-/* Safari memperbesar halaman saat kolom berhuruf < 16 px difokus: di layar sentuh semua kolom isian minimal 16 px. */
+/* Safari zooms the page when a field with text < 16 px gets the focus: on touch screens all fields have at least 16 px. */
 @media (pointer: coarse) {
   input, select, textarea, input.mono, textarea.mono, .tbl input, .tbl select, .editor, .script-box, .env-text,
   .search-box input, .docs-search input, .langsel-box select, .search-wrap input { font-size: 16px; }
   .vol-grid .vol-open, .ext-tabs button { min-height: 44px; }
 }
-/* Baris tujuan tautan #/aplikasi/<id>. Garisnya di dalam baris karena .tbl-wrap memotong yang di luar; saat bertumpuk baris diberi ruang ke padding kartu. */
+/* The target row of a link #/aplikasi/<id>. Its outline is inside the row because .tbl-wrap clips what is outside; when stacked, the row gets room from the
+   card padding. */
 .svc-table tbody tr[tabindex]:focus { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-s); }
 @media (max-width: 1279px) { .svc-table tbody tr[tabindex] { margin-inline: calc(var(--s2) * -1); padding-inline: var(--s2); } }
-/* Sistem > Paket: sel judul = nama paket (tebal) + deskripsi + jenis, lalu Rincian bila dibuka; di ruang sempit menjadi judul blok baris.
-   Lebar kolom tetap: sisa ruang untuk nama (sedikitnya 280 px saat berbentuk tabel), jadi nama atau versi yang panjang turun baris di
-   kolomnya sendiri dan tidak menghimpit kolom lain. */
+/* System > Packages: the title cell = package name (bold) + description + kind, then Details when opened; in a narrow space it is the title of the row block.
+   Fixed column widths: the remaining space is for the name (at least 280 px while it is a table), so a long name or version wraps in its own column and does
+   not squeeze the other columns. */
 .inv-tbl { table-layout: fixed; }
 .inv-tbl th.inv-ver { width: 150px; } .inv-tbl th.inv-used { width: 180px; } .inv-tbl th.inv-act { width: 280px; }
 .tbl tbody th.inv-name { font-weight: 400; }
-.inv-tbl tbody :is(th, td) { vertical-align: top; overflow-wrap: break-word; } /* rata atas: tombol Rincian tidak berpindah saat barisnya memanjang */
+.inv-tbl tbody :is(th, td) { vertical-align: top; overflow-wrap: break-word; } /* top-aligned: the Details button does not move when the row gets taller */
 .inv-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
 .inv-pkg { font-weight: 600; color: var(--text); min-width: 0; overflow-wrap: break-word; }
 .inv-ver .mono { display: block; }
 .inv-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; text-decoration: none; }
-/* Rincian paket memakai bingkai yang sama dengan rincian koneksi (.px-detail), supaya jelas mana yang baru terbuka. */
+/* Package details use the same border as connection details (.px-detail), so that it is clear what was just opened. */
 .inv-more { display: grid; gap: var(--s2); margin: var(--s2) 0 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .inv-more dt { color: var(--muted); font-size: var(--t-xs); font-weight: 600; }
 .inv-more dd { margin: 0; overflow-wrap: break-word; }
 .inv-acts { justify-content: space-between; }
 .inv-lock { display: inline-flex; gap: 6px; flex: 1 1 0; min-width: 0; } .inv-lock svg { flex: none; margin-top: 3px; }
 @media (pointer: coarse) { .inv-link { min-height: 44px; } }
-/* Di bawah lebar ini "Dipakai oleh" cukup di Rincian, supaya nama paket dan tombol dapat tempat. */
+/* Below this width "Used by" is only shown in Details, so that the package name and the buttons have room. */
 @container main (max-width: 983.98px) { .inv-tbl .inv-used { display: none; } }
 @container main (max-width: 720px) {
   .tbl-stack .inv-name .small.block { margin-top: 2px; }
   .tbl.inv-tbl.tbl-stack tbody td.inv-used { display: none; }
   .tbl-stack .cell-act .row.inv-acts { flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; }
 }
-/* Sistem > Proses: angka rata kanan; di ruang sempit tiap proses dua baris (nama + CPU, lalu memori + lama berjalan). */
+/* System > Processes: numbers are right-aligned; in a narrow space each process takes two lines (name + CPU, then memory + running time). */
 .tbl tbody th:is(.proc-name, .ex-name) { font-weight: 400; }
 .proc-name strong, .ex-name strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
-/* Sistem > Firewall & port: keterangan di bawah nama layanan; kolom port cukup selebar 5 angka. */
+/* System > Firewall & ports: the description is below the service name; the port column only needs the width of 5 digits. */
 .ex-name > span { display: block; max-width: 60ch; }
 .ex-local { overflow-wrap: anywhere; }
 .row-form.fw-add .field { flex: 1 1 240px; } .row-form.fw-add .field:first-child { flex: 0 1 140px; }
@@ -1409,10 +1415,10 @@ html { text-size-adjust: 100%; }
   .proc-tbl.tbl-stack td[data-label]::before { position: static; margin-right: var(--s2); }
   .tbl.proc-tbl.tbl-stack tbody td.cell-end { flex: 1 1 100%; }
 }
-/* Tujuan tautan di tengah halaman (swap, uninstall): jarak supaya judul tidak tertutup bilah atas yang lengket. */
+/* Targets of links into the middle of a page (swap, uninstall): an offset, so that the sticky top bar does not cover the title. */
 .swap-anchor { scroll-margin-top: 72px; }
-/* Bagian tertutup di dalam kartu: judul di kiri, ringkasannya di sebelahnya; garis memisahkan bagian yang berurutan. */
-/* Bagian lipat (Fold): bilah judul berwarna, isinya di bawah garis dalam bingkai yang sama, supaya jelas mana yang baru terbuka. */
+/* Collapsed sections inside a card: the title on the left, its summary next to it; a line separates consecutive sections. */
+/* Collapsible section (Fold): a colored title bar, its content below a line within the same border, so that it is clear what was just opened. */
 .fold { border: 1px solid var(--line); border-radius: var(--r-ctl); min-width: 0; }
 .fold > summary { display: flex; align-items: center; gap: var(--s1) var(--s2); min-height: 44px; padding: 10px var(--s3); list-style: none; cursor: pointer; font-weight: 600; font-size: var(--t-s); line-height: 22px; background: color-mix(in srgb, var(--raised) 55%, transparent); border-radius: calc(var(--r-ctl) - 1px); }
 .fold > summary::-webkit-details-marker { display: none; }
@@ -1423,12 +1429,12 @@ html { text-size-adjust: 100%; }
 .fold[open] > summary { border-bottom: 1px solid var(--line); border-end-start-radius: 0; border-end-end-radius: 0; }
 .fold[open] > summary > .fold-mark { transform: rotate(180deg); }
 .fold-body { padding: var(--s3); }
-/* Tabel di dalam lipatan melebar sampai tepi bingkainya, bukan sampai tepi kartu (aturan dasar .tbl-wrap memakai jarak kartu). */
+/* A table inside a fold extends to the edge of the fold's border, not to the edge of the card (the base rule of .tbl-wrap uses the card spacing). */
 .fold-body .tbl-wrap { margin-inline: calc(var(--s3) * -1); padding-inline: var(--s3); }
 @media (hover: hover) and (pointer: fine) { .fold > summary:hover { background: var(--raised); } .fold > summary:hover > .fold-mark { color: var(--text); } }
 @media (prefers-reduced-motion: reduce) { .fold-mark { transition: none; } }
-/* Isi membuka dan menutup dengan gerak singkat supaya terlihat dari bilah mana ia keluar. Hanya di browser yang bisa menganimasikan tinggi "auto";
-   browser lain langsung berganti. */
+/* The content opens and closes with a short motion, to show which bar it comes out of. Only in browsers that can animate the height "auto"; other browsers
+   switch at once. */
 @supports (interpolate-size: allow-keywords) {
   @media (prefers-reduced-motion: no-preference) {
     .fold { interpolate-size: allow-keywords; }
@@ -1436,9 +1442,9 @@ html { text-size-adjust: 100%; }
     .fold[open]::details-content { block-size: auto; }
   }
 }
-/* Perangkat Tailscale: nama dan jenisnya menumpuk, alamatnya di kanan. */
+/* Tailscale devices: name and kind are stacked, the address is on the right. */
 .ts-dev > :first-child { display: grid; min-width: 0; }
-/* Lepas MacPanel: dua daftar berdampingan bila muat. */
+/* Uninstall MacPanel: two lists side by side if they fit. */
 .un-pick { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; }
 .un-pick .check { display: flex; }
 .un-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s3) var(--s4); }
@@ -1446,10 +1452,10 @@ html { text-size-adjust: 100%; }
 .tbl tbody th.swap-name { font-weight: 400; }
 .swap-proc { font-weight: 600; color: var(--text); }
 
-/* Hasil aksi menempel di bawah bilah atas selama kartunya terlihat. Cincin sewarna kartu memisahkannya dari isi yang lewat di bawahnya. */
+/* The result of an action sticks below the top bar while its card is visible. A ring in the card color separates it from the content passing below it. */
 .act-note { position: sticky; top: calc(64px + var(--safe-t)); z-index: 3; border-radius: var(--r-ctl); box-shadow: 0 0 0 4px var(--surface); }
 
-/* Sistem > Proxy. Satu baris besar menjawab "lewat mana saya keluar"; sakelarnya di sebelahnya, turun ke bawah di layar sempit. */
+/* System > Proxy. One big line answers "what do I go out through"; its switch is next to it and moves below it on narrow screens. */
 .px-now { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
 .px-exit { display: grid; gap: var(--s1); min-width: 0; flex: 1 1 260px; }
 .px-line { font-size: var(--t-l); font-weight: 700; overflow-wrap: anywhere; }
@@ -1465,7 +1471,7 @@ html { text-size-adjust: 100%; }
 .px-add { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
 @media (max-width: 480px) { .px-switch { flex: 1 1 100%; justify-content: space-between; } .px-conn-act { flex: 1 1 100%; } .px-conn-act .btn { flex: 1 1 0; } }
 @media (prefers-reduced-motion: reduce) { .px-toggle svg { transition: none; } }
-/* Koneksi: fakta terakhir. Kolom sempit yang rapat supaya angka bisa dibandingkan antar sumber tanpa jadi kartu. */
+/* Connections: the latest facts. Narrow, tight columns, so that numbers can be compared between sources without turning into cards. */
 .px-facts { flex: 1 1 100%; display: grid; gap: var(--s2); padding-top: var(--s2); }
 .px-facts dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2) var(--s3); }
 .px-facts dt { font-size: var(--t-s); color: var(--muted); }
@@ -1486,7 +1492,7 @@ html { text-size-adjust: 100%; }
 .px-mode { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
 .px-mode p { flex: 1 1 260px; }
 .px-danger { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
-/* Perlindungan: tiap pengaman satu bagian, dipisah garis. */
+/* Protection: one section per safeguard, separated by a line. */
 .px-protect > * + * { border-top: 1px solid var(--line-soft); margin-top: var(--s4); padding-top: var(--s4); }
 .px-doh-line .btn { margin-left: auto; }
 .px-protect-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); min-height: 44px; }
@@ -1503,7 +1509,7 @@ html { text-size-adjust: 100%; }
 .px-steps { padding-left: 1.3em; display: grid; gap: var(--s1); }
 @media (max-width: 480px) { .px-lock { text-align: left; } .px-server { flex-wrap: wrap; } .px-server-id, .px-server-act { flex: 1 1 100%; } .px-server-act .btn:last-child { margin-left: auto; } .px-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Pulihkan dari backup */
+/* Restore from backup */
 .rst-list, .rst-plain { margin: 0; display: grid; min-width: 0; }
 .rst-list { padding: 0; list-style: none; }
 .rst-plain { padding-left: 1.3em; gap: var(--s1); list-style: disc; }
@@ -1520,28 +1526,28 @@ html { text-size-adjust: 100%; }
 .rst-cmd { overflow-wrap: anywhere; }
 .rst-off { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .rst-off > :first-child { flex: 1 1 260px; margin: 0; min-width: 0; }
-/* Daftar Website: nama situs yang sangat panjang membungkus, supaya tombol di kanan tidak terdorong keluar tabel. */
+/* Websites list: a very long site name wraps, so that the buttons on the right are not pushed out of the table. */
 .tbl tbody th.site-cell { min-width: 180px; overflow-wrap: anywhere; }
 .tbl tbody th.site-cell .row-link { white-space: normal; }
 .site-cell .fs-tag { margin-inline-start: var(--s1); white-space: nowrap; }
-/* Trafik situs: jalur halaman ditulis utuh (di ponsel tidak ada tooltip), angkanya tetap di kanan. */
+/* Site traffic: page paths are written in full (phones have no tooltip), their numbers stay on the right. */
 .hit-row { flex-wrap: nowrap; align-items: baseline; }
 .hit-row > :first-child { overflow-wrap: anywhere; } .hit-row > :last-child { flex: none; }
-/* Hasil aksi tingkat halaman (PageNote): menempel tepat di bawah bilah atas (56 px), dengan alas supaya isi di belakangnya tidak tembus. */
+/* Result of a page-level action (PageNote): sticks right below the top bar (56 px), with a backing so that the content behind it does not show through. */
 .page-note { position: sticky; top: calc(56px + var(--s2)); z-index: 4; background: var(--bg); border-radius: var(--r-ctl); box-shadow: var(--shadow); }
 .page-note .alert { margin: 0; padding-right: 56px; }
 .page-note .btn-icon { position: absolute; top: 4px; right: 4px; color: inherit; }
-/* Penelusur Redis: label, isian, dan keterangan masing-masing satu baris grid, supaya keterangan di bawah "Pola kunci" tidak menurunkan
-   pilihan database dan tombol Cari (selisihnya dulu 24 px). Di ponsel isiannya bertumpuk seperti formulir lain. */
+/* Redis browser: labels, fields, and captions each get one grid row, so that the caption below "Key pattern" does not push down the database choice and the
+   Search button (they used to be 24 px off). On phones the fields are stacked like in other forms. */
 @media (min-width: 761px) {
   .rd-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s1) var(--s3); align-items: center; }
   .rd-form .field { display: contents; }
   .rd-form label { grid-row: 1; } .rd-form input, .rd-form select, .rd-form .btn { grid-row: 2; } .rd-form p { grid-row: 3; grid-column: 1; }
 }
-/* Kelompok centang langkah deploy di kartu Webhook: judulnya seperti label isian lain, tanpa bingkai bawaan browser. */
+/* Checkbox group for the deploy steps in the Webhook card: its title looks like the other field labels, without the default border of the browser. */
 .fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .fieldset legend { padding: 0; font-size: var(--t-s); font-weight: 600; color: var(--muted); }
-/* Pilihan jenis proyek di Pasang cepat: kolom sama lebar, 3 di ponsel dan 5 di desktop, bukan 4 + 1. */
+/* Project type choices in Quick install: columns of equal width, 3 on phones and 5 on desktop, not 4 + 1. */
 .seg-kinds { display: grid; grid-template-columns: repeat(3, 1fr); }
 .seg-kinds .seg-btn { justify-content: center; text-align: center; padding-inline: 4px; }
 @media (min-width: 560px) { .seg-kinds { grid-template-columns: repeat(5, 1fr); } }
@@ -1551,25 +1557,26 @@ html { text-size-adjust: 100%; }
 .stack > .seg.seg-src { align-self: stretch; }
 /* Deploy key and server fingerprint inside a form: set apart from the fields around them. */
 .git-access { gap: var(--s4); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
-/* Tautan di tengah kalimat: bidang sentuhnya 44 px tanpa merenggangkan barisnya. */
+/* Links in the middle of a sentence: their touch area is 44 px without stretching the line. */
 @media (pointer: coarse) { .site-quick .linklike { min-height: 44px; margin-block: -12px; } }
-/* Empat tombol per database: 2 x 2 di ponsel, bukan 3 + "Hapus" sendirian di baris kedua. */
+/* Four buttons per database: 2 x 2 on phones, not 3 + "Delete" alone on the second row. */
 @container main (max-width: 560px) { .db-acts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } }
-/* Tombol Kelola dan Jeda sebaris selama tabelnya belum bertumpuk; membungkus membuat tiap baris dua kali lebih tinggi. */
+/* The Manage and Pause buttons share one line as long as the table is not stacked; wrapping would make every row twice as tall. */
 @container main (min-width: 720.02px) { .site-tbl td.cell-end { min-width: 0; white-space: nowrap; } .site-tbl .cell-end .row { flex-wrap: nowrap; } }
-/* Pemberitahuan akun hanya-baca di atas judul halaman: judul sudah membawa jarak atasnya sendiri. */
+/* Notice for read-only accounts above the page title: the title already brings its own top spacing. */
 .viewer-note { margin-top: var(--s4); margin-bottom: calc(-1 * var(--s4)); }
-.bk-locs .loc-opt.off, .rst-rows .loc-opt.off { opacity: 1; background: none; } /* alasannya justru harus terbaca */
+.bk-locs .loc-opt.off, .rst-rows .loc-opt.off { opacity: 1; background: none; } /* the reason is exactly what must stay readable */
 .bk-locs .loc-opt.off strong, .rst-rows .loc-opt.off strong { color: var(--muted); }
 
-/* Deretan tab memotong apa pun di luar kotaknya (overflow), jadi ring fokus digambar di dalam. */
+/* A row of tabs clips everything outside its box (overflow), so the focus ring is drawn inside. */
 .tab:focus-visible, .ftab:focus-visible, .docs-index a:focus-visible, .docs-toc-list button:focus-visible { outline-offset: -2px; }
-/* Kolom di dalam kotak berbingkai: ring mengelilingi kotaknya, bukan kolom tanpa bingkai di dalamnya. */
+/* Fields inside a bordered box: the ring goes around the box, not around the borderless field inside it. */
 :is(.docs-search, .search-box, .langsel-box):has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 :is(.docs-search, .search-box, .langsel-box) :is(input, select):focus-visible { outline: none; }
-/* Pilihan bersegmen selebar isinya, tidak ditarik selebar kartu oleh kolom flex. */
+/* Segmented choices are as wide as their content, not stretched to the card width by the flex column. */
 .stack > .seg { align-self: flex-start; }
-/* Layar sentuh dan HP: tombol profil dan kolom cari dokumen setinggi target sentuh; chip dan tombol berteks panjang membungkus, tidak melebarkan barisnya. */
+/* Touch screens and phones: the profile button and the documentation search field are as tall as a touch target; chips and buttons with long text wrap instead
+   of widening their row. */
 @media (pointer: coarse), (max-width: 760px) {
   .pmenu-btn, .top-search, .docs-search input { min-height: 44px; }
   .seg button { min-width: 44px; }
@@ -1578,19 +1585,19 @@ html { text-size-adjust: 100%; }
   .chip { white-space: normal; }
 }
 @media (max-width: 374.98px) { .row:not(.inv-acts) > .btn { white-space: normal; } }
-/* HP: di samping avatar dan tombol, teks akun tinggal ~110 px dan chip-nya meluber; tombol turun ke bawah teks, sejajar dengannya. */
+/* Phones: next to the avatar and button, the account text had only ~110 px left and its chips overflowed; the button moves below the text, aligned with it. */
 @media (max-width: 480px) {
   .user-row > div { flex: 1 1 calc(100% - 44px - var(--s3)); }
   .user-row > .btn { margin-left: calc(44px + var(--s3)); }
 }
-/* Tabel yang digeser di HP: keterangan baris kedua di sel tidak boleh menyusut jadi satu kata per baris. */
+/* Tables that scroll sideways on phones: the caption on the second line of a cell must not shrink to one word per line. */
 @media (max-width: 760px) { .tbl:not(.tbl-stack, .lv-table, .app-table) td > .small.block { min-width: 16ch; } .tbl:not(.tbl-stack, .lv-table, .app-table) .chip { white-space: nowrap; } }
-/* HP: angka lencana menumpang di sudut tombol; di samping ikon ia melebarkan bilah atas 14 px sampai avatar menempel tepi layar 320 px. */
+/* Phones: the badge number sits on the button corner; next to the icon it widened the top bar by 14 px, until the avatar touched the screen edge at 320 px. */
 @media (max-width: 760px) { .top-actions .proc-badge { position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 4px; } }
-/* Chip di belakang nama dalam sel judul: jarak sama dengan jarak antar chip, bukan selebar spasi. */
+/* A chip after the name in a title cell: the same distance as between chips, not the width of a space. */
 .row-link + .chip { margin-inline-start: var(--s2); }
-/* Hasil pencarian global: nama panjang dipotong di barisnya, tidak melebarkan dialog melewati layar HP. */
+/* Global search results: long names are cut off in their row and do not widen the dialog past the screen of a phone. */
 .search-list { contain: inline-size; }
-/* Kelola PHP: deretan tabnya menggulir sendiri, jadi tidak ikut menentukan lebar dialog (di HP tombol tutup dulu keluar layar). */
+/* Manage PHP: its row of tabs scrolls by itself, so it does not affect the width of the dialog (on phones the close button used to be off the screen). */
 .php-manage { contain: inline-size; }
 .php-manage .ext-row > :is(.chip, .tag) { justify-self: start; }

@@ -1,11 +1,11 @@
-# Berkas CLI tanpa ekstensi (cli/lab*) diperiksa lewat daftar eksplisit di Makefile.
+# CLI files without an extension (cli/lab*) are checked through an explicit list in the Makefile.
 line-length = 200
 target-version = "py313"
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = [
-  "E701", "E702", "E401", "E741",  # gaya ringkas yang sudah dipakai (satu baris, ; , nama l)
+  "E701", "E702", "E401", "E741",  # the compact style already in use (one line, ; , the name l)
   "B008", "B904", "UP015", "E501", "UP031", "E731", "B905",
   "B023",
 ]

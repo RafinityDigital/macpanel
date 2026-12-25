@@ -26,8 +26,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); setLang("id"); });
 
-describe("halaman Runtime", () => {
-  it("menghapus PHP yang masih dipakai: situsnya disebut dulu, bukan setelah mengetik ulang nama dan kata sandi", async () => {
+describe("Runtimes page", () => {
+  it("removing a PHP that is still in use: its sites are named first, not after the name and the password have been typed again", async () => {
     render(<Runtimes />);
     await screen.findByText("8.4.29");
     await screen.findByText(/Situs PHP 8\.4 \(2\)/);
@@ -41,7 +41,7 @@ describe("halaman Runtime", () => {
     expect(posts).toHaveLength(0);
   });
 
-  it("menghapus PHP yang tidak dipakai situs: dikonfirmasi dengan versinya, dan syaratnya sama dengan aturan server", async () => {
+  it("removing a PHP that no site uses: confirmed with its version, and the condition is the same as the server rule", async () => {
     render(<Runtimes />);
     await screen.findByText("8.2.31");
     fireEvent.click(screen.getByRole("button", { name: /^Hapus ?PHP 8\.2$/ }));
@@ -53,7 +53,7 @@ describe("halaman Runtime", () => {
     await waitFor(() => expect(posts).toEqual([{ u: "/api/php/8.2/remove", b: { confirm: "8.2" } }]));
   });
 
-  it("FPM mati: akibatnya disebut dan bisa dinyalakan dari barisnya", async () => {
+  it("FPM off: the consequence is named and it can be started from its row", async () => {
     render(<Runtimes />);
     expect(await screen.findByText("Situs PHP 8.2 tidak bisa dibuka sampai FPM menyala")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Nyalakan FPM ?8\.2$/ }));
@@ -62,7 +62,7 @@ describe("halaman Runtime", () => {
     expect(screen.queryByRole("button", { name: /^Nyalakan FPM ?8\.4$/ })).toBeNull();
   });
 
-  it("belum ada PHP: kartu default menjelaskan langkahnya, bukan pilihan kosong dan perintah terminal", async () => {
+  it("no PHP yet: the default card explains the steps instead of an empty selection and a terminal command", async () => {
     php = [{ version: "8.4", installed: false, fpm: false }];
     def = { default: "", installed: [], shims_ready: false, shell_ready: false, brew_linked: "", sites: [] };
     render(<Runtimes />);
@@ -71,7 +71,7 @@ describe("halaman Runtime", () => {
     expect(document.body.textContent).not.toContain("lab php shims");
   });
 
-  it("PHP default: tombol yang mati menyebut sebabnya, dan memilih versi lain benar-benar mengirimnya", async () => {
+  it("default PHP: a disabled button names the reason, and choosing another version really sends it", async () => {
     render(<Runtimes />);
     const save = (await screen.findByRole("button", { name: "Jadikan default CLI" })) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
@@ -83,7 +83,7 @@ describe("halaman Runtime", () => {
     await waitFor(() => expect(posts).toEqual([{ u: "/api/php/default", b: { version: "8.2" } }]));
   });
 
-  it("versi mise yang akan dibersihkan sendiri: sebab dan cara menyimpannya", async () => {
+  it("a mise version that will be cleaned up on its own: the reason and how to keep it", async () => {
     runtimes = [{ tool: "node", version: "22.21.1", default: false, pruned: true }, { tool: "node", version: "24.12.0", default: true, pruned: false }];
     render(<Runtimes />);
     const li = (await screen.findByText("22.21.1", { selector: "li > div > .mono" })).closest("li") as HTMLElement;

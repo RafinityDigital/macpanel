@@ -1,11 +1,11 @@
-"""Muat ulang LaunchAgent dengan aman: bootout selesai di latar, jadi bootstrap tepat sesudahnya bisa gagal
-"Bootstrap failed: 5: Input/output error" (terjadi 2026-12-16 untuk DNS terenkripsi; diulang belasan detik kemudian berhasil).
-Tunggu job lama hilang (`launchctl print` gagal), lalu coba bootstrap beberapa kali.
+"""Reload a LaunchAgent safely: bootout finishes in the background, so a bootstrap right after it can fail with "Bootstrap failed: 5: Input/output error"
+(it happened on 2026-12-16 with encrypted DNS; a retry between ten and twenty seconds later worked).
+Wait until the old job is gone (`launchctl print` fails), then try the bootstrap a few times.
 
-`lc(*args)` adalah pemanggil launchctl milik modul pemanggil (pembungkus subprocess, atau tiruan di tes) yang menerima
-argumen launchctl tanpa nama programnya dan mengembalikan objek dengan `returncode`, `stdout`, `stderr`.
-Helper tidak melempar galat: pemanggil memeriksa `returncode` hasil akhir dan memakai jenis/pesan galatnya sendiri.
-Hanya pustaka standar; tidak mengimpor modul labcli lain."""
+`lc(*args)` is the calling module's own launchctl runner (a subprocess wrapper, or a fake in tests). It takes the launchctl arguments without the program name
+and returns an object with `returncode`, `stdout`, `stderr`.
+This helper raises no errors: the caller checks the `returncode` of the final result and uses its own error type and message.
+Standard library only; it imports no other labcli module."""
 
 import os
 import plistlib
@@ -15,12 +15,12 @@ BOOTSTRAP_TRIES = 4
 GONE_TRIES = 20
 GONE_INTERVAL = 0.25
 RETRY_DELAY = 1.0
-_sleep = time.sleep  # diganti di tes (conftest)
+_sleep = time.sleep  # replaced in tests (conftest)
 
 
 def read_plist(path):
-    """Isi plist berupa kamus; {} bila tidak ada atau rusak. plistlib melempar banyak jenis galat, dan ExpatError (XML yang terpotong karena mati
-    listrik) bukan ValueError: satu berkas rusak tidak boleh menghentikan perintah atau menyembunyikan tugas yang lain."""
+    """Contents of a plist as a dict; {} when it is missing or broken. plistlib raises many kinds of errors, and ExpatError (XML truncated by a power cut) is
+    not a ValueError: one broken file must not stop the command or hide the other tasks."""
     try:
         with open(path, "rb") as fh:
             d = plistlib.load(fh)
@@ -34,7 +34,7 @@ def _pause(sleep, s):
 
 
 def wait_gone(lc, target, tries=GONE_TRIES, interval=GONE_INTERVAL, sleep=None):
-    """Tunggu sampai `launchctl print <target>` gagal (job sudah dilepas). True bila hilang dalam batas waktu."""
+    """Wait until `launchctl print <target>` fails (the job is unloaded). True when it is gone within the time limit."""
     for _ in range(tries):
         if lc("print", target).returncode:
             return True
@@ -43,7 +43,7 @@ def wait_gone(lc, target, tries=GONE_TRIES, interval=GONE_INTERVAL, sleep=None):
 
 
 def bootstrap(lc, domain, plist, tries=BOOTSTRAP_TRIES, sleep=None):
-    """`launchctl bootstrap <domain> <plist>`, diulang bila gagal (jeda RETRY_DELAY). Mengembalikan hasil percobaan terakhir."""
+    """`launchctl bootstrap <domain> <plist>`, repeated on failure (RETRY_DELAY apart). Returns the result of the last attempt."""
     r = None
     for attempt in range(tries):
         r = lc("bootstrap", domain, str(plist))
@@ -55,7 +55,7 @@ def bootstrap(lc, domain, plist, tries=BOOTSTRAP_TRIES, sleep=None):
 
 
 def reload_job(lc, domain, label, plist, sleep=None):
-    """bootout <domain>/<label>, tunggu job lama hilang, lalu bootstrap ulang (dengan percobaan ulang)."""
+    """bootout <domain>/<label>, wait until the old job is gone, then bootstrap again (with retries)."""
     target = f"{domain}/{label}"
     lc("bootout", target)
     wait_gone(lc, target, sleep=sleep)
@@ -69,7 +69,7 @@ def panel_bin():
 
 
 def via_panel(job, argv):
-    """argv LaunchAgent untuk pekerjaan yang menyentuh lokasi backup. macOS menolak bash dan python dari launchd membaca disk eksternal tanpa
-    bertanya; biner panel sudah diizinkan pengguna, jadi pekerjaannya dijalankan sebagai anaknya (`panel job`, cmd/panel/job.go)."""
+    """argv of a LaunchAgent for a job that touches the backup location. macOS denies bash and python from launchd access to an external disk without a prompt;
+    the user has already allowed the panel binary, so the job runs as its child (`panel job`, cmd/panel/job.go)."""
     panel = panel_bin()
     return [str(panel), "job", job] if os.access(panel, os.X_OK) else argv

@@ -23,13 +23,13 @@ export function currentPref(): Pref {
 const SKIN_KEY = "panel-skin";
 const ACCENT_KEY = "panel-accent";
 
-/** Gaya yang dipakai: pilihan tersimpan pengguna selalu menang; yang belum memilih mendapat gaya bawaan. */
+/** The style in use: the stored choice of the user always wins; whoever has not chosen gets the default style. */
 export function currentSkin(): Skin {
   const v = localStorage.getItem(SKIN_KEY);
   return isSkin(v) ? v : DEFAULT_SKIN;
 }
 
-/** Warna aksen pilihan perangkat ini, atau null = pakai aksen bawaan gaya. */
+/** The accent color chosen on this device, or null = use the default accent of the style. */
 export function currentAccent(): string | null {
   const v = localStorage.getItem(ACCENT_KEY);
   return isHex(v) ? normHex(v) : null;
@@ -40,10 +40,10 @@ export function hasDeviceSkin(): boolean {
 }
 
 let fontsLoading: Promise<void> = Promise.resolve();
-/** Selesai saat huruf gaya aktif siap, atau setelah `ms` (jaringan lambat tidak boleh menahan halaman). */
+/** Resolves when the fonts of the active style are ready, or after `ms` (a slow network must not hold up the page). */
 export const skinFontsReady = (ms = 400): Promise<void> => Promise.race([fontsLoading, new Promise<void>((r) => setTimeout(r, ms))]);
 
-/** Terapkan gaya dan aksen ke <html>. Aksen dihitung ulang tiap gaya atau mode berubah supaya kontrasnya tetap aman. */
+/** Applies the style and accent to <html>. The accent is recalculated whenever the style or mode changes, so that its contrast stays safe. */
 export function applyAppearance() {
   const el = document.documentElement;
   const skin = currentSkin();
@@ -51,7 +51,7 @@ export function applyAppearance() {
   el.setAttribute("data-skin", skin);
   fontsLoading = loadSkinFonts(skin);
   const pv = SKINS.find((x) => x.id === skin)!.preview[dark ? "dark" : "light"];
-  // Bilah browser di HP mengikuti latar gaya. Nilai awalnya dipasang public/theme.js sebelum halaman digambar.
+  // The browser bar on phones follows the background of the style. public/theme.js sets the first value before the page is drawn.
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pv.bg);
   const a = currentAccent();
   if (!a) {
@@ -62,7 +62,7 @@ export function applyAppearance() {
   Object.entries(vars).forEach(([k, v]) => el.style.setProperty(k, v));
 }
 
-/** null = lupakan pilihan perangkat ini, kembali ke gaya bawaan panel. */
+/** null = forget the choice of this device, back to the default style of the panel. */
 export function setSkin(s: Skin | null) {
   if (s === null) localStorage.removeItem(SKIN_KEY);
   else localStorage.setItem(SKIN_KEY, s);
@@ -84,7 +84,7 @@ export function applyTheme(p: Pref) {
   applyAppearance();
 }
 
-/** Pilihan tema perangkat ini (disimpan di browser). null = ikuti bawaan panel. */
+/** The theme choice of this device (stored in the browser). null = follow the default of the panel. */
 export function setDevicePref(p: Pref | null) {
   if (p === null) localStorage.removeItem(KEY);
   else localStorage.setItem(KEY, p);
@@ -111,7 +111,7 @@ export async function loadPublicSettings() {
     const r = await fetch("/api/settings/public", { credentials: "same-origin" });
     if (r.ok) setPublicSettings(await r.json());
   } catch {
-    /* tetap pakai bawaan */
+    /* keep the default */
   }
 }
 

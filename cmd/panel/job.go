@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 )
 
-// jobArgv: daftar tertutup pekerjaan terjadwal yang dijalankan LaunchAgent lewat biner panel. nil = tidak dikenal.
+// jobArgv: the closed list of scheduled jobs that a LaunchAgent runs through the panel binary. nil = unknown.
 //
-// macOS menilai izin baca disk eksternal dari program yang dijalankan launchd. /bin/bash dan python tidak punya izin itu dan ditolak tanpa
-// pertanyaan, sedangkan panel sudah diizinkan pengguna. Jadi jadwal yang menyentuh lokasi backup dijalankan sebagai anak proses panel.
+// macOS judges the permission to read an external disk by the program that launchd runs. /bin/bash and python do not have that permission and are refused
+// without a prompt, while the user has already allowed the panel. So a schedule that touches the backup location runs as a child process of the panel.
 func jobArgv(root, name string) []string {
 	scripts := filepath.Join(root, "server/scripts")
 	switch name {
@@ -25,7 +25,7 @@ func jobArgv(root, name string) []string {
 	return nil
 }
 
-// runJob menjalankan satu pekerjaan dan mengembalikan kode keluarnya. Anak proses, bukan exec: penggantian biner menghapus izin tadi.
+// runJob runs one job and returns its exit code. A child process, not exec: replacing the binary would drop that permission.
 func runJob(root, name string) int {
 	argv := jobArgv(root, name)
 	if argv == nil {
@@ -37,7 +37,7 @@ func runJob(root, name string) int {
 	err := c.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
-		if ee.ExitCode() < 0 { // dihentikan sinyal
+		if ee.ExitCode() < 0 { // stopped by a signal
 			return 1
 		}
 		return ee.ExitCode()

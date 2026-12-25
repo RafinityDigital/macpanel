@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Uji ujung-ke-ujung MacPanel di mesin sekali pakai: masuk, token, lalu buat, ubah, dan hapus sungguhan lewat API panel.
+"""End-to-end test of MacPanel on a disposable machine: sign in, token, then really create, change and delete through the panel API.
 
-JANGAN dijalankan di Mac yang dipakai. Skrip ini menghapus situs, database, worker, cron, dan folder proyek, jadi ia menolak jalan di luar
-runner GitHub. `--tiruan URL` hanya untuk mencoba skrip ini sendiri terhadap server uji.
+Do NOT run this on a Mac that is in use. The script deletes sites, databases, workers, cron jobs and project folders, so it refuses to run outside a GitHub
+runner. `--tiruan URL` is only for trying out the script itself against a test server.
 
-Tiap pemeriksaan melihat akibat nyatanya (halaman terbuka, berkas bertambah, proses hilang), bukan hanya jawaban API.
-Situs dan worker bernama `tetap` sengaja ditinggalkan untuk langkah uninstall di e2e.yml.
+Every check looks at the real effect (a page opens, a file is added, a process is gone), not only at the API response. The site and the worker named `tetap`
+are left behind on purpose for the uninstall step in e2e.yml.
 """
 
 import argparse
@@ -39,7 +39,7 @@ class Gagal(Exception):
 
 
 class Aplikasi(SimpleHTTPRequestHandler):
-    """Aplikasi kecil di belakang reverse proxy."""
+    """A small app behind a reverse proxy."""
 
     def log_message(self, format, *args):
         pass
@@ -68,7 +68,7 @@ def totp(rahasia):
 
 
 class Mesin:
-    """Semua permintaan ke 127.0.0.1 dengan nama host yang benar, jadi tidak bergantung pada DNS runner."""
+    """All requests go to 127.0.0.1 with the right host name, so they do not depend on the runner's DNS."""
 
     def __init__(self, tld, tiruan=None):
         self.tld, self.port, self.ctx = tld, 443, None
@@ -93,7 +93,7 @@ class Mesin:
             sok.close()
 
     def halaman(self, nama):
-        """Isi halaman, atau '' bila situsnya tidak dilayani (nginx menolak nama yang tidak dikenal)."""
+        """The page content, or '' when the site is not served (nginx refuses unknown names)."""
         try:
             kode, _, isi = self.minta(nama, "GET", "/")
         except (OSError, http.client.HTTPException):
@@ -126,7 +126,7 @@ class Panel:
         return kode, data
 
     def wajib(self, metode, jalur, isi=None):
-        """Aksi yang harus berhasil. Yang berjalan di latar (202) ditunggu sampai selesai, termasuk selagi masih antre."""
+        """An action that must succeed. One that runs in the background (202) is awaited until it finishes, also while it is still queued."""
         kode, d = self(metode, jalur, isi)
         if kode == 202:
             akhir, nomor = time.monotonic() + 1500, d["job"]

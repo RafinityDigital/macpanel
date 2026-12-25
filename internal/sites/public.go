@@ -11,8 +11,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Akses publik sementara per situs (Cloudflare Quick Tunnel lewat `lab public`). Semua logika keamanan inti ada di lab
-// (listener loopback per situs, daftar tolak, batas waktu); sisi panel menambah konfirmasi, step-up, dan catatan Aktivitas.
+// Temporary public access per site (Cloudflare Quick Tunnel through `lab public`). All core security logic is in lab (a loopback listener per site, the deny
+// list, the time limit); the panel side adds the confirmation, the step-up and the Activity record.
 
 var publicURLRE = regexp.MustCompile(`^https://[a-z0-9-]+\.trycloudflare\.com$`)
 
@@ -39,7 +39,7 @@ func readPublic(a *core.App) (publicStatus, bool) {
 	if res.Code != 0 || json.Unmarshal([]byte(res.Out), &st) != nil {
 		return st, false
 	}
-	for i := range st.Tunnels { // nilai dari lab dibatasi lagi di sisi panel
+	for i := range st.Tunnels { // values from lab are limited once more on the panel side
 		if !publicURLRE.MatchString(st.Tunnels[i].URL) {
 			st.Tunnels[i].URL = ""
 		}
@@ -103,7 +103,7 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 
 func PublicOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name := r.PathValue("name")
-	if !core.SiteRE.MatchString(name) { // bukan SiteParam: akses situs yang dijeda atau sudah dihapus justru harus bisa ditutup
+	if !core.SiteRE.MatchString(name) { // not SiteParam: it must also be possible to close access to a site that is paused or already removed
 		core.WriteError(w, 400, "nama situs tidak valid")
 		return
 	}

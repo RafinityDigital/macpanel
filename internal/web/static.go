@@ -11,7 +11,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Hanya berkas yang dikenal yang disajikan: tidak ada listing folder, tidak ada traversal, tidak ada dotfile.
+// Only known files are served: no folder listing, no traversal, no dotfiles.
 var assetRE = regexp.MustCompile(`^/assets/[A-Za-z0-9][A-Za-z0-9._-]{0,120}$`)
 
 var staticTop = map[string]bool{"/index.html": true, "/favicon.svg": true, "/theme.js": true}
@@ -54,7 +54,7 @@ func ServeStatic(a *core.App, w http.ResponseWriter, r *http.Request) {
 		ct = "application/octet-stream"
 	}
 	w.Header().Set("Content-Type", ct)
-	if strings.HasPrefix(p, "/assets/") { // nama berkas memuat hash isi: aman di-cache lama
+	if strings.HasPrefix(p, "/assets/") { // the file name contains a content hash: safe to cache for a long time
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	}
 	http.ServeContent(w, r, "", st.ModTime(), f)

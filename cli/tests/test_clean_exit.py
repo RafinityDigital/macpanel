@@ -1,7 +1,7 @@
-"""Kode keluar `lab clean ... --apply`: item yang gagal tidak boleh berakhir dengan kode 0 (skrip dan panel membacanya).
+"""Exit code of `lab clean ... --apply`: an item that fails must not end in code 0 (scripts and the panel read it).
 
-Sebagian berhasil = 3 (sama dengan `lab update apply` dan `lab pkg`), semua gagal = 1, pratinjau dan sukses penuh = 0 (None).
-Keluaran JSON tetap dicetak supaya panel bisa menampilkan rinciannya.
+Partly done = 3 (same as `lab update apply` and `lab pkg`), everything failed = 1, preview and full success = 0 (None). The JSON output is still printed so
+that the panel can show the details.
 """
 
 import json
@@ -40,11 +40,11 @@ def _break_child(monkeypatch, name):
 
 def test_run_apply_with_failed_item_exits_nonzero(env, monkeypatch, capsys):
     h, _r, _cat = env
-    _break_child(monkeypatch, "a")  # isi go-build tidak bisa dihapus
+    _break_child(monkeypatch, "a")  # the contents of go-build cannot be deleted
     rc = clean.clean_cmd(ns(ids=["go-build"]))
     out = json.loads(capsys.readouterr().out)
-    assert out["items"][0]["error"], "galatnya tetap dilaporkan di JSON"
-    assert rc == 1, "satu-satunya item gagal: kode 1, bukan 0"
+    assert out["items"][0]["error"], "the error should still be reported in the JSON"
+    assert rc == 1, "the only item failed: the code should be 1, not 0"
     assert (h / "Library/Caches/go-build/a/f.bin").exists()
 
 
@@ -57,9 +57,9 @@ def test_run_apply_partial_failure_exits_3(env, monkeypatch, capsys):
 
 
 def test_run_apply_all_ok_and_preview_exit_zero(env, monkeypatch, capsys):
-    assert clean.clean_cmd(ns(ids=["go-build"], apply=False)) is None, "pratinjau tidak pernah gagal karena item"
+    assert clean.clean_cmd(ns(ids=["go-build"], apply=False)) is None, "a preview must never fail because of an item"
     _break_child(monkeypatch, "a")
-    assert clean.clean_cmd(ns(ids=["go-build"], apply=False)) is None, "pratinjau tidak menghapus, jadi tidak ada galat hapus"
+    assert clean.clean_cmd(ns(ids=["go-build"], apply=False)) is None, "a preview deletes nothing, so there can be no delete error"
     monkeypatch.undo()
     capsys.readouterr()
 
@@ -85,11 +85,11 @@ FINE = dict(dry_run=False, items=[dict(id="y", label="y", tier="safe", bytes=5, 
     ],
 )
 def test_every_apply_subcommand_reports_failed_items(monkeypatch, capsys, mod, fn, args):
-    """Semua anak `lab clean` berbentuk hasil yang sama (items/skipped); kegagalan item harus sampai ke kode keluar."""
+    """All `lab clean` subcommands have the same result shape (items/skipped); an item failure must reach the exit code."""
     for res, want in ((FAILED, 1), (MIXED, 3), (FINE, None)):
         monkeypatch.setattr(mod, fn, lambda *a, _r=res, **k: _r)
         assert clean.clean_cmd(ns(**args)) == want, (mod.__name__, res)
-        assert json.loads(capsys.readouterr().out) == res, "JSON tetap dicetak apa adanya"
+        assert json.loads(capsys.readouterr().out) == res, "the JSON should still be printed as it is"
     monkeypatch.setattr(mod, fn, lambda *a, **k: dict(FAILED, dry_run=True))
-    assert clean.clean_cmd(ns(**dict(args, apply=False))) is None, "pratinjau: kode 0"
+    assert clean.clean_cmd(ns(**dict(args, apply=False))) is None, "a preview should exit with code 0"
     capsys.readouterr()

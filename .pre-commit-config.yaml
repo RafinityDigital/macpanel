@@ -1,4 +1,4 @@
-# Pasang: make hooks. Hanya pemeriksaan cepat; gerbang penuh tetap make check.
+# Install: make hooks. Only quick checks; the full gate is still make check.
 repos:
   - repo: local
     hooks:

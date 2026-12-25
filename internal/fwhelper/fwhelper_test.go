@@ -17,7 +17,7 @@ type fake struct {
 	mu        sync.Mutex
 	calls     [][]string
 	loadErr   error
-	failTimes int // gagalkan loader sebanyak ini lalu berhasil; -1 = selalu gagal (bila loadErr diisi)
+	failTimes int // the loader fails this many times, then succeeds; -1 = always fails (when loadErr is set)
 	rules     string
 }
 
@@ -65,7 +65,7 @@ func TestParseRenderRoundTripAndStrictness(t *testing.T) {
 	}
 	for _, bad := range []string{"0 tailnet", "70000 none", "80 allow", "80", "80 none extra", "abc none", "-1 none"} {
 		if _, err := ParsePorts(bad); err == nil {
-			t.Errorf("harus ditolak: %q", bad)
+			t.Errorf("should be rejected: %q", bad)
 		}
 	}
 }
@@ -98,15 +98,15 @@ func TestSetWritesFileAndRunsOnlyFixedLoader(t *testing.T) {
 		t.Fatalf("set: %+v", r)
 	}
 	if !strings.Contains(read(t, s.PortsFile), "8080 tailnet\n") {
-		t.Fatal("berkas daftar port tidak ditulis")
+		t.Fatal("the port list file was not written")
 	}
 	if len(r.Active) != 1 || r.Active[0] != 8080 || !r.PFEnabled {
-		t.Fatalf("status aktif harus dibaca dari pfctl: %+v", r)
+		t.Fatalf("the active state should be read from pfctl: %+v", r)
 	}
 	for _, c := range f.calls {
 		ok := (c[0] == "/loader" && len(c) == 2 && c[1] == "--once") || (c[0] == "/pfctl" && (len(c) == 5 || len(c) == 3))
 		if !ok {
-			t.Errorf("hanya loader --once dan pfctl berargumen tetap yang boleh dijalankan, dapat %v", c)
+			t.Errorf("only loader --once and pfctl with fixed arguments may be run, got %v", c)
 		}
 	}
 }
@@ -115,15 +115,15 @@ func TestRejectedRequestsTouchNothing(t *testing.T) {
 	s, f, _ := newServer(t)
 	for _, req := range []Request{{Op: "set", Port: 22, Mode: ModeNone}, {Op: "set", Port: 443, Mode: ModeNone}, {Op: "set", Port: 99999, Mode: ModeNone}, {Op: "set", Port: 80, Mode: "x"}, {Op: "set", Port: 8080, Mode: ModeNone, RevertAfter: MaxRevert + 1}, {Op: "rm -rf"}} {
 		if r := s.Do(req); r.OK || r.Error == "" {
-			t.Errorf("harus ditolak: %+v -> %+v", req, r)
+			t.Errorf("should be rejected: %+v -> %+v", req, r)
 		}
 	}
 	if _, err := os.Stat(s.PortsFile); err == nil {
-		t.Fatal("permintaan ditolak tidak boleh menulis berkas")
+		t.Fatal("a rejected request must not write a file")
 	}
 	for _, c := range f.calls {
 		if c[0] == "/loader" {
-			t.Fatal("permintaan ditolak tidak boleh memuat aturan")
+			t.Fatal("a rejected request must not load rules")
 		}
 	}
 }
@@ -132,13 +132,13 @@ func TestLoaderFailureRestoresPreviousRules(t *testing.T) {
 	s, f, _ := newServer(t)
 	s.Do(Request{Op: "set", Port: 8080, Mode: ModeTailnet})
 	before := read(t, s.PortsFile)
-	f.loadErr, f.failTimes = errors.New("exit 1"), 1 // gagal sekali (saat menerapkan), berhasil saat memulihkan
+	f.loadErr, f.failTimes = errors.New("exit 1"), 1 // fails once (while applying), succeeds while restoring
 	r := s.Do(Request{Op: "set", Port: 9000, Mode: ModeNone})
 	if r.OK || !strings.Contains(r.Error, "dipulihkan") {
-		t.Fatalf("harus gagal dan melaporkan pemulihan: %+v", r)
+		t.Fatalf("should fail and report the restore: %+v", r)
 	}
 	if read(t, s.PortsFile) != before {
-		t.Fatal("daftar port harus kembali seperti semula")
+		t.Fatal("the port list should be back to what it was")
 	}
 }
 
@@ -149,17 +149,17 @@ func TestLoaderFailingEvenOnRestoreIsReportedHonestly(t *testing.T) {
 	f.loadErr, f.failTimes = errors.New("exit 1"), -1
 	r := s.Do(Request{Op: "set", Port: 9000, Mode: ModeNone})
 	if r.OK || !strings.Contains(r.Error, "pemulihan juga gagal") {
-		t.Fatalf("kegagalan pemulihan harus dilaporkan apa adanya: %+v", r)
+		t.Fatalf("a failed restore should be reported as it is: %+v", r)
 	}
 	if read(t, s.PortsFile) != before {
-		t.Fatal("berkas daftar port tetap harus dikembalikan walau pemuatan gagal")
+		t.Fatal("the port list file should still be put back when loading fails")
 	}
 }
 
 func TestRemoveMissingPortIsAnError(t *testing.T) {
 	s, _, _ := newServer(t)
 	if r := s.Do(Request{Op: "set", Port: 8080, Mode: ModeRemove}); r.OK {
-		t.Fatal("menghapus aturan yang tidak ada harus galat")
+		t.Fatal("removing a rule that does not exist should be an error")
 	}
 	s.Do(Request{Op: "set", Port: 8080, Mode: ModeNone})
 	if r := s.Do(Request{Op: "set", Port: 8080, Mode: ModeRemove}); !r.OK || len(r.Ports) != 0 {
@@ -173,21 +173,21 @@ func TestRevertTimerRestoresUnlessConfirmed(t *testing.T) {
 	orig := read(t, s.PortsFile)
 	r := s.Do(Request{Op: "set", Port: 9000, Mode: ModeNone, RevertAfter: 60})
 	if !r.OK || r.Pending == nil {
-		t.Fatalf("harus ada catatan pengembalian: %+v", r)
+		t.Fatalf("there should be a rollback record: %+v", r)
 	}
 	*now = now.Add(59 * time.Second)
 	s.Tick()
 	if !strings.Contains(read(t, s.PortsFile), "9000 none") {
-		t.Fatal("sebelum batas waktu tidak boleh dipulihkan")
+		t.Fatal("must not be rolled back before the time limit")
 	}
 	*now = now.Add(2 * time.Second)
 	n := len(f.calls)
 	s.Tick()
 	if read(t, s.PortsFile) != orig || len(f.calls) == n {
-		t.Fatal("setelah batas waktu harus dipulihkan dan aturan dimuat ulang")
+		t.Fatal("after the time limit it should be rolled back and the rules reloaded")
 	}
 	if _, err := os.Stat(s.PendingFile); err == nil {
-		t.Fatal("catatan pengembalian harus dihapus setelah dipulihkan")
+		t.Fatal("the rollback record should be deleted after the rollback")
 	}
 }
 
@@ -200,10 +200,10 @@ func TestConfirmCancelsRevert(t *testing.T) {
 	*now = now.Add(time.Hour)
 	s.Tick()
 	if !strings.Contains(read(t, s.PortsFile), "9000 none") {
-		t.Fatal("setelah konfirmasi aturan harus tetap")
+		t.Fatal("after the confirmation the rule should stay")
 	}
 	if r := s.Do(Request{Op: "confirm"}); r.OK {
-		t.Fatal("confirm tanpa perubahan menunggu harus galat")
+		t.Fatal("confirm without a pending change should be an error")
 	}
 }
 
@@ -216,7 +216,7 @@ func TestChainedRevertRestoresStateBeforeTheWholeChain(t *testing.T) {
 	*now = now.Add(2 * time.Minute)
 	s.Tick()
 	if read(t, s.PortsFile) != orig {
-		t.Fatalf("harus kembali ke keadaan sebelum rangkaian, dapat %q", read(t, s.PortsFile))
+		t.Fatalf("should return to the state before the chain, got %q", read(t, s.PortsFile))
 	}
 }
 
@@ -229,7 +229,7 @@ func TestStartupTickRevertsExpiredPendingAfterRestart(t *testing.T) {
 	*now = now.Add(time.Minute)
 	s2.Tick()
 	if read(t, s.PortsFile) != orig {
-		t.Fatal("helper yang baru hidup harus memulihkan perubahan yang sudah kedaluwarsa")
+		t.Fatal("a helper that has just started should roll back a change that has expired")
 	}
 }
 
@@ -237,10 +237,10 @@ func TestCorruptPortsFileIsNeverOverwritten(t *testing.T) {
 	s, _, _ := newServer(t)
 	_ = os.WriteFile(s.PortsFile, []byte("ini bukan daftar port\n"), 0o644)
 	if r := s.Do(Request{Op: "set", Port: 8080, Mode: ModeNone}); r.OK {
-		t.Fatal("berkas rusak tidak boleh ditimpa")
+		t.Fatal("a corrupt file must not be overwritten")
 	}
 	if read(t, s.PortsFile) != "ini bukan daftar port\n" {
-		t.Fatal("isi berkas rusak harus tetap")
+		t.Fatal("the contents of a corrupt file should stay")
 	}
 }
 
@@ -250,7 +250,7 @@ func roundTrip(t *testing.T, s *Server, uid int, peer int, raw string) Response 
 	a, b := net.Pipe()
 	go s.Handle(b, func(net.Conn) (int, error) { return peer, nil })
 	_ = a.SetDeadline(time.Now().Add(5 * time.Second))
-	go func() { _, _ = a.Write([]byte(raw)) }() // net.Pipe tanpa buffer: tulis tidak boleh memblokir penolakan sebelum membaca
+	go func() { _, _ = a.Write([]byte(raw)) }() // net.Pipe has no buffer: the write must not block a rejection that comes before reading
 	var r Response
 	_ = json.NewDecoder(a).Decode(&r)
 	a.Close()
@@ -260,27 +260,27 @@ func roundTrip(t *testing.T, s *Server, uid int, peer int, raw string) Response 
 func TestHandleRejectsWrongUserAndMalformedInput(t *testing.T) {
 	s, f, _ := newServer(t)
 	if r := roundTrip(t, s, 501, 502, `{"op":"set","port":8080,"mode":"none"}`+"\n"); r.OK || r.Error != "tidak diizinkan" {
-		t.Fatalf("uid lain harus ditolak: %+v", r)
+		t.Fatalf("another uid should be rejected: %+v", r)
 	}
 	if _, err := os.Stat(s.PortsFile); err == nil {
-		t.Fatal("uid lain tidak boleh mengubah apa pun")
+		t.Fatal("another uid must not change anything")
 	}
 	for _, raw := range []string{"bukan json\n", `{"op":"status","x":1}` + "\n", `{"op":"` + strings.Repeat("a", 2000) + `"}` + "\n"} {
 		if r := roundTrip(t, s, 501, 501, raw); r.OK {
-			t.Errorf("masukan salah harus ditolak: %.40q", raw)
+			t.Errorf("bad input should be rejected: %.40q", raw)
 		}
 	}
 	if r := roundTrip(t, s, 501, 501, `{"op":"status"}`+"\n"); !r.OK || r.Version != Version {
-		t.Fatalf("status oleh uid sah: %+v", r)
+		t.Fatalf("status from a valid uid: %+v", r)
 	}
 	for _, c := range f.calls {
 		if c[0] == "/loader" {
-			t.Fatal("tidak boleh memuat aturan")
+			t.Fatal("must not load rules")
 		}
 	}
 }
 
-// Permintaan tanpa akhir baris tidak boleh ditampung terus oleh proses root sampai batas waktunya.
+// The root process must not keep buffering a request without a line ending until its time limit.
 func TestHandleStopsReadingAnOversizedRequest(t *testing.T) {
 	s, f, _ := newServer(t)
 	client, server := net.Pipe()
@@ -293,14 +293,14 @@ func TestHandleStopsReadingAnOversizedRequest(t *testing.T) {
 	}()
 	var r Response
 	if err := json.NewDecoder(client).Decode(&r); err != nil || r.OK || r.Error != "permintaan tidak valid" {
-		t.Fatalf("permintaan 8 MiB tanpa akhir baris harus langsung ditolak: %+v %v", r, err)
+		t.Fatalf("a request of 8 MiB without a line ending should be rejected right away: %+v %v", r, err)
 	}
 	client.Close()
 	if n := <-sent; n > 64<<10 {
-		t.Fatalf("%d byte ditampung, batas permintaan %d", n, maxRequest)
+		t.Fatalf("%d bytes were buffered, the request limit is %d", n, maxRequest)
 	}
 	if len(f.calls) != 0 {
-		t.Fatalf("tidak boleh ada perintah: %v", f.calls)
+		t.Fatalf("no command should have been run: %v", f.calls)
 	}
 }
 
@@ -337,16 +337,16 @@ func TestUninstallRunsFixedTeardownInOrderAndRemovesFilesBeforeSelfStop(t *testi
 		time.Sleep(10 * time.Millisecond)
 	}
 	if len(f.calls) != 3 || f.calls[0][0] != "/pfctl" || f.calls[2][2] != "self" {
-		t.Fatalf("urutan penghapusan salah: %v", f.calls)
+		t.Fatalf("wrong removal order: %v", f.calls)
 	}
 	if !filesGoneAtLast {
-		t.Fatal("berkas harus sudah terhapus sebelum langkah yang menghentikan helper sendiri")
+		t.Fatal("the files should be gone before the step that stops the helper itself")
 	}
 }
 
 func TestUninstallNotConfiguredIsRefusedAndTouchesNothing(t *testing.T) {
 	s, f, _ := newServer(t)
 	if r := s.Do(Request{Op: "uninstall"}); r.OK || len(f.calls) != 0 {
-		t.Fatalf("tanpa konfigurasi harus ditolak: %+v %v", r, f.calls)
+		t.Fatalf("should be refused without a configuration: %+v %v", r, f.calls)
 	}
 }

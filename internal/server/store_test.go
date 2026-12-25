@@ -34,21 +34,21 @@ func TestServiceActionGuards(t *testing.T) {
 	o.Stepup()
 	for _, p := range []string{"/api/services/panel/stop", "/api/services/dnsmasq/restart", "/api/services/redis/kill", "/api/services/-x/start"} {
 		if c, _ := o.Post(p, `{}`); c != 400 {
-			t.Errorf("(setelah step-up) %s harus 400: %d", p, c)
+			t.Errorf("(after step-up) %s should return 400: %d", p, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	o.Advance(store.StepupTTL + time.Second)
 	if c, _ := o.Post("/api/services/redis/stop", `{}`); c != 403 {
-		t.Fatalf("stop tanpa step-up: %d", c)
+		t.Fatalf("stop without step-up: %d", c)
 	}
 	if c, _ := o.Post("/api/services/redis/restart", `{}`); c != 403 {
-		t.Fatalf("restart tanpa step-up: %d", c)
+		t.Fatalf("restart without step-up: %d", c)
 	}
 	if c, _ := o.Post("/api/services/redis/start", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[service][start][redis]") {
-		t.Fatalf("start tidak butuh step-up: %d %s", c, o.Calls())
+		t.Fatalf("start should not need step-up: %d %s", c, o.Calls())
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/services/redis/stop", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[service][stop][redis]") {
@@ -66,7 +66,7 @@ func TestAppInstallRemoveGuards(t *testing.T) {
 	o.Stepup()
 	for _, id := range []string{"nginx", "redis", "postgresql"} {
 		if c, _ := o.Post("/api/apps/"+id+"/remove", `{"confirm":"`+id+`"}`); c != 400 {
-			t.Errorf("remove %s (bukan opsional) harus 400: %d", id, c)
+			t.Errorf("remove %s (not optional) should return 400: %d", id, c)
 		}
 	}
 	if strings.Contains(o.Calls(), "[app]") {
@@ -81,11 +81,11 @@ func TestAppInstallRemoveGuards(t *testing.T) {
 		t.Fatalf("%s", o.Calls())
 	}
 	if c, _ := o.Post("/api/apps/memcached/remove", `{"confirm":"salah"}`); c != 400 {
-		t.Fatalf("konfirmasi: %d", c)
+		t.Fatalf("confirmation: %d", c)
 	}
 	o.Advance(store.StepupTTL + time.Second)
 	if c, _ := o.Post("/api/apps/memcached/remove", `{"confirm":"memcached"}`); c != 403 {
-		t.Fatalf("remove tanpa step-up: %d", c)
+		t.Fatalf("remove without step-up: %d", c)
 	}
 	o.Stepup()
 	c, b = o.Post("/api/apps/memcached/remove", `{"confirm":"memcached"}`)
@@ -109,18 +109,18 @@ func TestSiteToggleGuards(t *testing.T) {
 	o.Stepup()
 	for _, p := range []string{"/api/sites/home/disable", "/api/sites/panel/enable", "/api/sites/demo/delete"} {
 		if c, _ := o.Post(p, `{}`); c != 400 {
-			t.Errorf("(step-up aktif) %s harus 400: %d", p, c)
+			t.Errorf("(step-up active) %s should return 400: %d", p, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	o.Advance(store.StepupTTL + time.Second)
 	if c, _ := o.Post("/api/sites/demo/disable", `{}`); c != 403 {
-		t.Fatalf("disable tanpa step-up: %d", c)
+		t.Fatalf("disable without step-up: %d", c)
 	}
 	if c, _ := o.Post("/api/sites/demo/enable", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[site][enable][demo]") {
-		t.Fatalf("enable tidak butuh step-up: %d %s", c, o.Calls())
+		t.Fatalf("enable should not need step-up: %d %s", c, o.Calls())
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/sites/demo/disable", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[site][disable][demo]") {
@@ -137,37 +137,37 @@ func TestCollectorRatesCounterResetAndNullOnFailure(t *testing.T) {
 	c.Disk = func() (uint64, uint64) { return 1000, 250 }
 	t0 := time.Unix(1_800_000_000, 0)
 
-	c.Sample(t0) // sampel pertama: belum ada laju
+	c.Sample(t0) // first sample: no rate yet
 	if n := len(o.App.Store.NetSeries(0, 30)); n != 0 {
-		t.Fatalf("sampel pertama tidak boleh punya laju: %d", n)
+		t.Fatalf("the first sample must not have a rate: %d", n)
 	}
-	net = testenv.NetText(4000, 2000) // +3000 rx, +1500 tx dalam 30 dtk
+	net = testenv.NetText(4000, 2000) // +3000 rx, +1500 tx in 30 s
 	c.Sample(t0.Add(30 * time.Second))
 	ns := o.App.Store.NetSeries(0, 30)
 	if len(ns) != 1 || ns[0].Iface != "en1" || ns[0].RX[0][1] != 100 || ns[0].TX[0][1] != 50 || ns[0].TotalRX != 3000 || ns[0].TotalTX != 1500 {
-		t.Fatalf("laju salah (harus 100 B/s dan 50 B/s): %+v", ns)
+		t.Fatalf("wrong rate (should be 100 B/s and 50 B/s): %+v", ns)
 	}
 	if ns[0].Label != "LAN (en1)" {
 		t.Fatal(ns[0].Label)
 	}
-	net = testenv.NetText(10, 10) // penghitung reset (reboot): bukan laju negatif/raksasa
+	net = testenv.NetText(10, 10) // counter reset (reboot): not a negative or huge rate
 	c.Sample(t0.Add(60 * time.Second))
 	ns = o.App.Store.NetSeries(0, 30)
 	if len(ns[0].RX) != 1 {
-		t.Fatalf("reset penghitung tidak boleh menambah titik: %+v", ns[0].RX)
+		t.Fatalf("a counter reset must not add a point: %+v", ns[0].RX)
 	}
-	cpuFail = true // CPU gagal dibaca: NULL, bukan 0
+	cpuFail = true // CPU read failed: NULL, not 0
 	c.Sample(t0.Add(90 * time.Second))
 	cpu, mem, disk, load := o.App.Store.Series(0, 30)
 	if len(cpu) != 3 || len(mem) != 4 {
-		t.Fatalf("cpu harus 3 titik (1 gagal), mem 4: cpu=%d mem=%d", len(cpu), len(mem))
+		t.Fatalf("cpu should have 3 points (1 failed), mem 4: cpu=%d mem=%d", len(cpu), len(mem))
 	}
 	if cpu[0][1] != 10 || mem[0][1] != 45 || disk[0][1] != 75 || load[0][1] != 1 {
-		t.Fatalf("nilai: cpu=%v mem=%v disk=%v load=%v", cpu[0], mem[0], disk[0], load[0])
+		t.Fatalf("values: cpu=%v mem=%v disk=%v load=%v", cpu[0], mem[0], disk[0], load[0])
 	}
 	for _, n := range calls {
 		if !strings.HasPrefix(n, "/usr/") && !strings.HasPrefix(n, "/bin/") {
-			t.Fatalf("hanya path mutlak sistem yang boleh dipanggil: %s", n)
+			t.Fatalf("only absolute system paths may be called: %s", n)
 		}
 	}
 }
@@ -178,13 +178,13 @@ func TestSeriesBucketsAndPrune(t *testing.T) {
 	for i := int64(0); i < 10; i++ {
 		st.AddSample(1000+i*30, float64(i*10), 50, 40, 1, true, true)
 	}
-	cpu, _, _, _ := st.Series(0, 300) // 10 titik x 30 dtk = 300 dtk -> 1-2 bucket
+	cpu, _, _, _ := st.Series(0, 300) // 10 points x 30 s = 300 s -> 1-2 buckets
 	if len(cpu) < 1 || len(cpu) > 2 {
 		t.Fatalf("bucket 300: %v", cpu)
 	}
 	raw, _, _, _ := st.Series(0, 30)
 	if len(raw) != 10 {
-		t.Fatalf("mentah: %d", len(raw))
+		t.Fatalf("raw: %d", len(raw))
 	}
 	if only, _, _, _ := st.Series(1000+5*30, 30); len(only) != 5 {
 		t.Fatalf("filter since: %d", len(only))
@@ -202,7 +202,7 @@ func TestMetricsAPIValidationAndShape(t *testing.T) {
 		w := o.Do("GET", "/api/metrics?"+bad, "", o.Cookie, "", nil)
 		if bad == "range=" {
 			if w.Code != 200 {
-				t.Errorf("range kosong harus default 24h: %d", w.Code)
+				t.Errorf("an empty range should default to 24h: %d", w.Code)
 			}
 			continue
 		}
@@ -210,9 +210,9 @@ func TestMetricsAPIValidationAndShape(t *testing.T) {
 			t.Errorf("%s -> %d", bad, w.Code)
 		}
 	}
-	// pasangan query berisi ';' dibuang Go, jadi jatuh ke default 24h dan tidak pernah sampai ke SQL
+	// Go drops a query pair that contains ';', so it falls back to the default 24h and never reaches SQL
 	if w := o.Do("GET", "/api/metrics?range=1h;x", "", o.Cookie, "", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"range":"24h"`) {
-		t.Errorf("harus default 24h: %d %s", w.Code, w.Body)
+		t.Errorf("should default to 24h: %d %s", w.Code, w.Body)
 	}
 	w := o.Do("GET", "/api/metrics?range=1h", "", o.Cookie, "", nil)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"cpu":[[`) || !strings.Contains(w.Body.String(), `"nets":[]`) {
@@ -222,51 +222,51 @@ func TestMetricsAPIValidationAndShape(t *testing.T) {
 
 func TestTrustedDeviceFlow(t *testing.T) {
 	e := testenv.NewEnv(t)
-	// tanpa centang: tidak ada cookie tepercaya
+	// box not checked: no trusted-device cookie
 	if _, _, tok := e.TrustLogin(false); tok != "" {
-		t.Fatal("cookie tepercaya keluar tanpa diminta")
+		t.Fatal("a trusted-device cookie was set without being requested")
 	}
 	e.Advance(time.Minute)
 	ck, cs, tok := e.TrustLogin(true)
 	if tok == "" {
-		t.Fatal("cookie tepercaya tidak keluar")
+		t.Fatal("the trusted-device cookie was not set")
 	}
-	// step-up di sesi ini, supaya terbukti tidak 'terbawa' ke sesi tepercaya
+	// step-up in this session, to prove that it does not carry over to the trusted session
 	if w := e.Do("POST", "/api/auth/stepup", `{"password":"kata-sandi-panjang-123"}`, ck, cs, nil); w.Code != 200 {
 		t.Fatalf("stepup: %d %s", w.Code, w.Body)
 	}
-	// login berikutnya: kata sandi saja
+	// next sign-in: password only
 	w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"trusted":true`) {
-		t.Fatalf("login tepercaya: %d %s", w.Code, w.Body)
+		t.Fatalf("trusted sign-in: %d %s", w.Code, w.Body)
 	}
 	c2, cs2, tok2 := testenv.CookieOf(w), testenv.CsrfOf(w), testenv.TrustOf(w)
 	if tok2 == "" || tok2 == tok {
-		t.Fatal("token tepercaya tidak dirotasi")
+		t.Fatal("the trusted-device token was not rotated")
 	}
 	if m := e.Do("GET", "/api/me", "", c2, "", nil); m.Code != 200 || !strings.Contains(m.Body.String(), `"stepup":false`) {
-		t.Fatalf("sesi tepercaya tidak boleh punya step-up: %d %s", m.Code, m.Body)
+		t.Fatalf("a trusted session must not have step-up: %d %s", m.Code, m.Body)
 	}
-	// token lama sudah tidak berlaku; tanpa cookie wajib 2FA
+	// the old token is no longer valid; without the cookie 2FA is required
 	if w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok}); strings.Contains(w.Body.String(), `"trusted"`) {
-		t.Fatal("token lama masih diterima setelah rotasi")
+		t.Fatal("the old token is still accepted after the rotation")
 	}
 	if w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", nil); !strings.Contains(w.Body.String(), "need_totp") {
-		t.Fatalf("tanpa cookie harus minta 2FA: %s", w.Body)
+		t.Fatalf("without the cookie, sign-in should ask for 2FA: %s", w.Body)
 	}
-	// kata sandi salah tetap ditolak walau cookie sah
+	// a wrong password is still rejected, even with a valid cookie
 	if w := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"salah-salah-salah"}`, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok2}); w.Code != 401 {
-		t.Fatalf("sandi salah + cookie sah: %d", w.Code)
+		t.Fatalf("wrong password + valid cookie: %d", w.Code)
 	}
-	// daftar + label
+	// list + label
 	d := e.Do("GET", "/api/me/devices", "", c2, "", map[string]string{"Cookie": core.CookieName + "=" + c2 + "; " + store.TrustCookie + "=" + tok2})
 	if d.Code != 200 || !strings.Contains(d.Body.String(), "Firefox di Linux") || !strings.Contains(d.Body.String(), `"current":true`) {
-		t.Fatalf("daftar perangkat: %d %s", d.Code, d.Body)
+		t.Fatalf("device list: %d %s", d.Code, d.Body)
 	}
-	// kedaluwarsa 30 hari
+	// expires after 30 days
 	e.Advance(store.TrustTTL + time.Hour)
 	if w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok2}); strings.Contains(w.Body.String(), `"trusted"`) {
-		t.Fatal("perangkat kedaluwarsa masih diterima")
+		t.Fatal("an expired device is still accepted")
 	}
 	_ = cs2
 }
@@ -287,19 +287,19 @@ func TestTrustedRevokeAndPasswordChange(t *testing.T) {
 		t.Fatalf("revoke: %d %s", w.Code, w.Body)
 	}
 	if w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok}); strings.Contains(w.Body.String(), `"trusted"`) {
-		t.Fatal("perangkat yang dicabut masih diterima")
+		t.Fatal("a revoked device is still accepted")
 	}
-	// ganti sandi mencabut semua
+	// a password change revokes all of them
 	e.Advance(time.Minute)
 	ck, cs, tok = e.TrustLogin(true)
 	if w := e.Do("POST", "/api/auth/stepup", `{"password":"kata-sandi-panjang-123"}`, ck, cs, nil); w.Code != 200 {
 		t.Fatalf("stepup: %d %s", w.Code, w.Body)
 	}
 	if w := e.Do("POST", "/api/me/password", `{"current":"kata-sandi-panjang-123","new":"sandi-baru-yang-panjang-456"}`, ck, cs, nil); w.Code != 200 {
-		t.Fatalf("ganti sandi: %d %s", w.Code, w.Body)
+		t.Fatalf("password change: %d %s", w.Code, w.Body)
 	}
 	if w := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"sandi-baru-yang-panjang-456"}`, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok}); strings.Contains(w.Body.String(), `"trusted"`) {
-		t.Fatal("perangkat tepercaya bertahan setelah ganti sandi")
+		t.Fatal("a trusted device survived the password change")
 	}
 }
 
@@ -315,14 +315,14 @@ func TestTrustedCapAndIsolation(t *testing.T) {
 	}
 	u := e.App.Store.GetUser("admin")
 	if n := len(e.App.Store.ListTrusted(u.ID, "", e.Now())); n != store.MaxTrusted {
-		t.Fatalf("batas perangkat: %d", n)
+		t.Fatalf("device limit: %d", n)
 	}
 	if _, ok := e.App.Store.UseTrusted(first, u.ID, e.Now()); ok {
-		t.Fatal("perangkat tertua seharusnya sudah dibuang")
+		t.Fatal("the oldest device should have been dropped")
 	}
-	// token milik user lain tidak berlaku
+	// a token of another user is not valid
 	if _, ok := e.App.Store.UseTrusted("x", u.ID+1, e.Now()); ok {
-		t.Fatal("token tak dikenal diterima")
+		t.Fatal("an unknown token was accepted")
 	}
 	if l := auth.DeviceLabel("curl/8"); l != "Browser di perangkat tidak dikenal" {
 		t.Fatalf("label: %s", l)
@@ -338,28 +338,28 @@ func TestTrustedCookieAttrsAndOtherUser(t *testing.T) {
 		if c.Name == store.TrustCookie {
 			found = true
 			if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || c.Path != "/" || c.MaxAge != int(store.TrustTTL.Seconds()) {
-				t.Fatalf("atribut cookie tepercaya lemah: %+v", c)
+				t.Fatalf("weak attributes on the trusted-device cookie: %+v", c)
 			}
 		}
 	}
 	if !found {
-		t.Fatal("cookie tepercaya tidak ada")
+		t.Fatal("there is no trusted-device cookie")
 	}
 	tok := testenv.TrustOf(w2)
-	// user lain tidak boleh memakai perangkat milik admin
+	// another user must not be able to use the admin's device
 	enc, _ := crypto.Seal(testenv.TestKey, crypto.NewTOTPSecret())
 	if err := e.App.Store.CreateUser("ani", crypto.HashPassword("sandi-ani-panjang-789"), enc, nil); err != nil {
 		t.Fatal(err)
 	}
 	w := e.Do("POST", "/api/auth/login", `{"name":"ani","password":"sandi-ani-panjang-789"}`, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok})
 	if strings.Contains(w.Body.String(), `"trusted"`) || !strings.Contains(w.Body.String(), "need_totp") {
-		t.Fatalf("cookie admin dipakai user lain: %s", w.Body)
+		t.Fatalf("the admin's cookie worked for another user: %s", w.Body)
 	}
-	// dan tidak bisa mencabut perangkat milik admin
+	// and cannot revoke the admin's device
 	admin, ani := e.App.Store.GetUser("admin"), e.App.Store.GetUser("ani")
 	rows := e.App.Store.ListTrusted(admin.ID, "", e.Now())
 	if len(rows) != 1 || e.App.Store.RevokeTrusted(ani.ID, rows[0].ID) {
-		t.Fatal("user lain bisa mencabut perangkat orang lain")
+		t.Fatal("a user can revoke someone else's device")
 	}
 }
 
@@ -369,21 +369,21 @@ func TestRenameUser(t *testing.T) {
 	enc, _ := crypto.Seal(testenv.TestKey, crypto.NewTOTPSecret())
 	e.App.Store.CreateUser("ani", crypto.HashPassword("sandi-ani-panjang-789"), enc, nil)
 	if e.App.Store.RenameUser("admin", "ani") || e.App.Store.RenameUser("tidakada", "baru") {
-		t.Fatal("rename ke nama terpakai / user tak ada harus gagal")
+		t.Fatal("renaming to a name in use, or a user that does not exist, should fail")
 	}
 	if !e.App.Store.RenameUser("admin", "alexdoe") {
-		t.Fatal("rename gagal")
+		t.Fatal("rename failed")
 	}
 	if e.App.Store.GetUser("admin") != nil || e.App.Store.GetUser("alexdoe") == nil {
-		t.Fatal("nama tidak berubah")
+		t.Fatal("the name did not change")
 	}
 	e.Advance(time.Minute)
 	w := e.Do("POST", "/api/auth/login", `{"name":"alexdoe","password":"kata-sandi-panjang-123"}`, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok})
 	if !strings.Contains(w.Body.String(), `"trusted":true`) {
-		t.Fatalf("perangkat tepercaya harus tetap berlaku: %s", w.Body)
+		t.Fatalf("the trusted device should stay valid: %s", w.Body)
 	}
 	if w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", nil); w.Code != 401 {
-		t.Fatalf("nama lama harus ditolak: %d", w.Code)
+		t.Fatalf("the old name should be rejected: %d", w.Code)
 	}
 }
 
@@ -398,25 +398,25 @@ func TestNineRouterIsOptionalAppWithSafeGuards(t *testing.T) {
 	if !strings.Contains(o.Calls(), "CALL:[app][install][9router]") {
 		t.Fatalf("argv: %s", o.Calls())
 	}
-	// hapus: konfirmasi nama + step-up
+	// remove: name confirmation + step-up
 	if c, _ := o.Post("/api/apps/9router/remove", `{"confirm":"salah"}`); c != 400 {
-		t.Fatalf("konfirmasi: %d", c)
+		t.Fatalf("confirmation: %d", c)
 	}
 	o.Advance(store.StepupTTL + time.Second)
 	if c, _ := o.Post("/api/apps/9router/remove", `{"confirm":"9router"}`); c != 403 {
-		t.Fatalf("remove tanpa step-up: %d", c)
+		t.Fatalf("remove without step-up: %d", c)
 	}
-	// aplikasi lain yang tak ada di katalog tetap ditolak
+	// another app that is not in the catalog is still rejected
 	if c, _ := o.Post("/api/apps/9router-evil/install", `{}`); c != 400 && c != 404 {
 		t.Fatalf("id asing: %d", c)
 	}
 }
 
-// UI menyegarkan datanya sendiri tiap beberapa detik. Itu bukan pemakaian: tab yang ditinggal terbuka harus tetap berakhir setelah batasnya (Store.IdleTTL).
+// The UI refreshes its data by itself every few seconds. That is not use: a tab left open must still end after its limit (Store.IdleTTL).
 func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		touch time.Duration // jeda antara dua sentuhan pemiliknya; 0 = tidak pernah menyentuh lagi
+		touch time.Duration // time between two touches by its owner; 0 = never touched again
 		alive bool
 	}{{"ditinggal terbuka", 0, false}, {"disentuh tiap 20 menit", 20 * time.Minute, true}} {
 		e := testenv.NewEnv(t)
@@ -430,24 +430,24 @@ func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
 			code = e.Do("GET", "/api/jobs/active", "", ck, "", map[string]string{"X-Idle": strconv.Itoa(int(e.Now().Sub(last).Seconds()))}).Code
 		}
 		if (code == 200) != c.alive {
-			t.Errorf("%s: %d setelah %s", c.name, code, e.Now().Sub(start))
+			t.Errorf("%s: %d after %s", c.name, code, e.Now().Sub(start))
 		}
 		if !c.alive && e.Now().Sub(start) != store.DefaultIdle {
-			t.Errorf("%s: berakhir setelah %s, harus %s", c.name, e.Now().Sub(start), store.DefaultIdle)
+			t.Errorf("%s: ended after %s, should be %s", c.name, e.Now().Sub(start), store.DefaultIdle)
 		}
 	}
-	// Tab kedua yang ditinggal tidak boleh mengakhiri sesi yang masih dipakai di tab pertama.
+	// A second tab that was left open must not end a session that is still in use in the first tab.
 	two := testenv.NewEnv(t)
 	tabs, _, _ := two.Login(two.Code(0))
 	for m := 1; m <= 60; m++ {
 		two.Advance(time.Minute)
 		for _, idle := range []int{0, m * 60} {
 			if w := two.Do("GET", "/api/jobs/active", "", tabs, "", map[string]string{"X-Idle": strconv.Itoa(idle)}); w.Code != 200 {
-				t.Fatalf("menit %d, tab dengan diam %d detik: %d", m, idle, w.Code)
+				t.Fatalf("minute %d, tab idle for %d seconds: %d", m, idle, w.Code)
 			}
 		}
 	}
-	// Tanpa header (curl, UI lama) atau dengan isi yang tidak masuk akal: berlaku seperti pemakaian biasa.
+	// Without the header (curl, an old UI) or with a value that makes no sense: treated as normal use.
 	e := testenv.NewEnv(t)
 	ck, _, _ := e.Login(e.Code(0))
 	for _, h := range []string{"", "x", "-5"} {
@@ -460,9 +460,9 @@ func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
 
 func TestAPITokenScopes(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	// membuat token butuh kata sandi ulang
+	// creating a token requires the password again
 	if code, _ := o.Post("/api/me/tokens", `{"name":"x","scope":"read"}`); code != 403 {
-		t.Fatalf("buat token tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("creating a token without step-up should return 403, got %d", code)
 	}
 	o.Stepup()
 	rd, _ := o.MkToken("read")
@@ -470,64 +470,64 @@ func TestAPITokenScopes(t *testing.T) {
 	fu, fuID := o.MkToken("full")
 
 	if c, _ := o.Bearer("GET", "/api/me", "", "mpt_salah-salah-salah-salah"); c != 401 {
-		t.Fatalf("token palsu harus 401, dapat %d", c)
+		t.Fatalf("a fake token should return 401, got %d", c)
 	}
 	if c, _ := o.Bearer("GET", "/api/me", "", "bukan-token-sama-sekali-xxxx"); c != 401 {
-		t.Fatalf("format salah harus 401, dapat %d", c)
+		t.Fatalf("a wrong format should return 401, got %d", c)
 	}
-	// baca-saja
+	// read-only
 	if c, b := o.Bearer("GET", "/api/me", "", rd); c != 200 || !strings.Contains(b, `"via":"token"`) || !strings.Contains(b, `"scope":"read"`) {
 		t.Fatalf("whoami token: %d %s", c, b)
 	}
 	if c, _ := o.Bearer("GET", "/api/sites", "", rd); c != 200 {
-		t.Fatalf("GET lewat token read harus 200, dapat %d", c)
+		t.Fatalf("GET with a read token should return 200, got %d", c)
 	}
 	if c, b := o.Bearer("POST", "/api/settings", `{"name":"Dilarang"}`, rd); c != 403 || !strings.Contains(b, "baca-saja") {
-		t.Fatalf("token read tidak boleh menulis: %d %s", c, b)
+		t.Fatalf("a read token must not write: %d %s", c, b)
 	}
-	// operasi: boleh ubah pengaturan, tidak boleh aksi step-up
+	// operate: may change settings, may not run step-up actions
 	if c, b := o.Bearer("POST", "/api/settings", `{"name":"Lab Saya"}`, op); c != 200 {
-		t.Fatalf("operate ubah pengaturan: %d %s", c, b)
+		t.Fatalf("operate changing settings: %d %s", c, b)
 	}
 	if w := o.Do("GET", "/api/settings/public", "", "", "", nil); !strings.Contains(w.Body.String(), "Lab Saya") {
-		t.Fatalf("nama panel tidak berubah: %s", w.Body)
+		t.Fatalf("the panel name did not change: %s", w.Body)
 	}
 	delBody := `{"db":"0","key":"app:cache"}`
 	if c, b := o.Bearer("POST", "/api/redis/del", delBody, op); c != 403 || !strings.Contains(b, "full") {
-		t.Fatalf("operate tidak boleh aksi step-up: %d %s", c, b)
+		t.Fatalf("operate must not run step-up actions: %d %s", c, b)
 	}
 	if strings.Contains(o.Calls(), "[redis][del]") {
-		t.Fatal("lab dipanggil padahal token operate")
+		t.Fatal("lab was called although the token is operate")
 	}
-	// penuh: aksi step-up lewat
+	// full: step-up actions pass
 	if c, b := o.Bearer("POST", "/api/redis/del", delBody, fu); c != 200 {
-		t.Fatalf("token full harus lolos: %d %s", c, b)
+		t.Fatalf("a full token should pass: %d %s", c, b)
 	}
 	if !strings.Contains(o.Calls(), "[redis][del]") {
-		t.Fatalf("lab tidak dipanggil oleh token full: %s", o.Calls())
+		t.Fatalf("the full token did not call lab: %s", o.Calls())
 	}
-	// tidak pernah lewat token, bahkan full
+	// never through a token, not even full
 	for _, p := range [][2]string{
 		{"POST", "/api/auth/stepup"}, {"POST", "/api/me/password"}, {"GET", "/api/me/tokens"}, {"POST", "/api/me/tokens"},
 		{"POST", "/api/me/2fa/disable"}, {"GET", "/api/me/devices"}, {"POST", "/api/db/mysql/proj/creds"}, {"GET", "/api/sites/demo/env"}, {"POST", "/api/sites/demo/env"},
 	} {
 		if c, b := o.Bearer(p[0], p[1], `{}`, fu); c != 403 || !strings.Contains(b, "tidak tersedia lewat token") {
-			t.Fatalf("%s %s harus 403 untuk token full: %d %s", p[0], p[1], c, b)
+			t.Fatalf("%s %s should return 403 for a full token: %d %s", p[0], p[1], c, b)
 		}
 	}
-	// daftar rute tidak memuat yang terlarang
+	// the route list does not contain the forbidden ones
 	c, b := o.Bearer("GET", "/api/routes", "", rd)
 	var rl struct{ Routes []struct{ Path string } }
 	json.Unmarshal([]byte(b), &rl)
 	if c != 200 || len(rl.Routes) < 50 {
-		t.Fatalf("daftar rute: %d %.200s", c, b)
+		t.Fatalf("route list: %d %.200s", c, b)
 	}
 	for _, r := range rl.Routes {
 		if strings.Contains(r.Path, "/creds") || strings.HasPrefix(r.Path, "/api/auth/") || strings.HasPrefix(r.Path, "/api/me/") || strings.HasSuffix(r.Path, "/env") {
-			t.Fatalf("rute terlarang muncul di daftar: %s", r.Path)
+			t.Fatalf("a forbidden route appears in the list: %s", r.Path)
 		}
 	}
-	// jejak audit
+	// audit trail
 	found := false
 	for _, r := range o.App.Store.RecentAudit(50) {
 		if r.Action == "api_call" && strings.Contains(r.Detail, "POST /api/redis/del") {
@@ -535,19 +535,19 @@ func TestAPITokenScopes(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("api_call tidak tercatat di audit")
+		t.Fatal("api_call was not recorded in the audit log")
 	}
-	// cabut -> langsung ditolak
+	// revoke -> rejected right away
 	if c, _ := o.Post("/api/me/tokens/revoke", `{"id":`+testenv.ItoaTok(fuID)+`}`); c != 200 {
-		t.Fatal("cabut gagal")
+		t.Fatal("revoke failed")
 	}
 	if c, _ := o.Bearer("GET", "/api/me", "", fu); c != 401 {
-		t.Fatalf("token yang dicabut harus 401, dapat %d", c)
+		t.Fatalf("a revoked token should return 401, got %d", c)
 	}
-	// kedaluwarsa
+	// expired
 	o.App.Now = func() time.Time { return o.Now().Add(91 * 24 * time.Hour) }
 	if c, _ := o.Bearer("GET", "/api/me", "", rd); c != 401 {
-		t.Fatalf("token kedaluwarsa harus 401, dapat %d", c)
+		t.Fatalf("an expired token should return 401, got %d", c)
 	}
 }
 
@@ -556,30 +556,30 @@ func TestAPITokenLimitsAndValidation(t *testing.T) {
 	o.Stepup()
 	for _, bad := range []string{`{"name":"","scope":"read"}`, `{"name":"<b>","scope":"read"}`, `{"name":"ok","scope":"root"}`, `{"name":"ok","scope":"read","days":400}`, `{"name":"ok","scope":"read","days":-1}`} {
 		if c, _ := o.Post("/api/me/tokens", bad); c != 400 {
-			t.Fatalf("%s harus 400, dapat %d", bad, c)
+			t.Fatalf("%s should return 400, got %d", bad, c)
 		}
 	}
 	for i := 0; i < store.MaxTokens; i++ {
 		o.MkToken("read")
 	}
 	if c, _ := o.Post("/api/me/tokens", `{"name":"lebih","scope":"read"}`); c != 409 {
-		t.Fatalf("lewat batas harus 409, dapat %d", c)
+		t.Fatalf("over the limit should return 409, got %d", c)
 	}
-	// hanya hash yang disimpan
+	// only the hash is stored
 	var n int
 	o.App.Store.DB.QueryRow("SELECT COUNT(*) FROM tokens WHERE hash LIKE 'mpt_%'").Scan(&n)
 	if n != 0 {
-		t.Fatal("token mentah tersimpan di database")
+		t.Fatal("the raw token is stored in the database")
 	}
-	// akun hanya-baca: token otomatis baca-saja
+	// read-only account: the token is automatically read-only
 	o.App.Store.SetRole("admin", "viewer")
 	o.App.Store.DB.Exec("DELETE FROM tokens")
 	tok, _, _ := o.App.Store.AddToken(1, "v", "full", 30, o.Now())
 	if c, b := o.Bearer("POST", "/api/settings", `{"name":"X"}`, tok); c != 403 {
-		t.Fatalf("viewer lewat token tidak boleh menulis: %d %s", c, b)
+		t.Fatalf("a viewer must not write through a token: %d %s", c, b)
 	}
 	if c, b := o.Bearer("GET", "/api/me", "", tok); c != 200 || !strings.Contains(b, `"scope":"read"`) {
-		t.Fatalf("token full milik viewer harus turun ke read: %d %s", c, b)
+		t.Fatalf("a viewer's full token should drop to read: %d %s", c, b)
 	}
 }
 
@@ -588,48 +588,48 @@ func TestTwoFactorToggle(t *testing.T) {
 	ck, cs, _ := e.Login(e.Code(0))
 	e.Advance(time.Minute)
 	if w := e.Do("GET", "/api/me/2fa", "", ck, "", nil); !strings.Contains(w.Body.String(), `"enabled":true`) {
-		t.Fatalf("2FA harus aktif: %s", w.Body)
+		t.Fatalf("2FA should be on: %s", w.Body)
 	}
-	// salah kata sandi / salah kode: ditolak, 2FA tetap aktif
+	// wrong password / wrong code: rejected, 2FA stays on
 	bad := `{"password":"salah-salah-salah","code":"` + e.Code(1) + `"}`
 	if w := e.Do("POST", "/api/me/2fa/disable", bad, ck, cs, nil); w.Code != 400 {
-		t.Fatalf("kata sandi salah harus 400: %d", w.Code)
+		t.Fatalf("a wrong password should return 400: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/me/2fa/disable", `{"password":"kata-sandi-panjang-123","code":"000000"}`, ck, cs, nil); w.Code != 400 {
-		t.Fatalf("kode salah harus 400: %d", w.Code)
+		t.Fatalf("a wrong code should return 400: %d", w.Code)
 	}
 	if e.App.Store.GetUser("admin").TOTPOn != true {
-		t.Fatal("2FA mati padahal permintaan ditolak")
+		t.Fatal("2FA is off although the request was rejected")
 	}
-	// trusted device + sesi lain harus tercabut
+	// the trusted device and the other sessions must be revoked
 	_, _, tok := e.TrustLogin(true)
 	if tok == "" {
-		t.Fatal("setup: perangkat tepercaya tidak terbentuk")
+		t.Fatal("setup: the trusted device was not created")
 	}
 	e.Advance(time.Minute)
 	good := `{"password":"kata-sandi-panjang-123","code":"` + e.Code(0) + `"}`
 	if w := e.Do("POST", "/api/me/2fa/disable", good, ck, cs, nil); w.Code != 200 {
-		t.Fatalf("matikan 2FA: %d %s", w.Code, w.Body)
+		t.Fatalf("turning off 2FA: %d %s", w.Code, w.Body)
 	}
 	if w := e.Do("POST", "/api/me/2fa/disable", good, ck, cs, nil); w.Code != 409 {
-		t.Fatalf("mematikan dua kali harus 409: %d", w.Code)
+		t.Fatalf("turning it off twice should return 409: %d", w.Code)
 	}
-	// login: kata sandi saja
+	// sign-in: password only
 	w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", nil)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"no2fa":true`) || testenv.CookieOf(w) == "" {
-		t.Fatalf("login tanpa 2FA: %d %s", w.Code, w.Body)
+		t.Fatalf("sign-in without 2FA: %d %s", w.Code, w.Body)
 	}
 	if m := e.Do("GET", "/api/me", "", testenv.CookieOf(w), "", nil); m.Code != 200 {
-		t.Fatalf("sesi tanpa 2FA harus penuh: %d", m.Code)
+		t.Fatalf("a session without 2FA should be a full session: %d", m.Code)
 	}
-	// perangkat tepercaya sudah dicabut
+	// the trusted devices have been revoked
 	if n := len(e.App.Store.ListTrusted(1, "", e.Now())); n != 0 {
-		t.Fatalf("perangkat tepercaya masih ada: %d", n)
+		t.Fatalf("there are still trusted devices: %d", n)
 	}
-	// nyalakan lagi: butuh step-up, kode harus benar
+	// turn it on again: needs step-up, and the code must be correct
 	ck2, cs2 := testenv.CookieOf(w), testenv.CsrfOf(w)
 	if w := e.Do("POST", "/api/me/2fa/setup", `{}`, ck2, cs2, nil); w.Code != 403 {
-		t.Fatalf("setup tanpa step-up harus 403: %d", w.Code)
+		t.Fatalf("setup without step-up should return 403: %d", w.Code)
 	}
 	e.Do("POST", "/api/auth/stepup", `{"password":"kata-sandi-panjang-123"}`, ck2, cs2, nil)
 	sw := e.Do("POST", "/api/me/2fa/setup", `{}`, ck2, cs2, nil)
@@ -640,10 +640,10 @@ func TestTwoFactorToggle(t *testing.T) {
 		t.Fatalf("setup 2FA: %d %s", sw.Code, sw.Body)
 	}
 	if w := e.Do("POST", "/api/me/2fa/enable", `{"code":"123456"}`, ck2, cs2, nil); w.Code != 400 {
-		t.Fatalf("kode salah harus 400: %d", w.Code)
+		t.Fatalf("a wrong code should return 400: %d", w.Code)
 	}
 	if e.App.Store.GetUser("admin").TOTPOn {
-		t.Fatal("2FA menyala dengan kode salah")
+		t.Fatal("2FA was turned on with a wrong code")
 	}
 	e.App.Store.AddTrusted(1, "laptop", e.Now())
 	ew := e.Do("POST", "/api/me/2fa/enable", `{"code":"`+crypto.TotpAt(secret, e.Now().Unix()/30)+`"}`, ck2, cs2, nil)
@@ -655,41 +655,41 @@ func TestTwoFactorToggle(t *testing.T) {
 		t.Fatalf("enable 2FA: %d %s", ew.Code, ew.Body)
 	}
 	if n := len(e.App.Store.ListTrusted(1, "", e.Now())); n != 0 {
-		t.Fatalf("enable harus mencabut perangkat tepercaya: %d", n)
+		t.Fatalf("enable should revoke the trusted devices: %d", n)
 	}
 	if w := e.Do("POST", "/api/me/2fa/setup", `{}`, ck2, cs2, nil); w.Code != 409 {
-		t.Fatalf("setup saat aktif harus 409: %d", w.Code)
+		t.Fatalf("setup while 2FA is on should return 409: %d", w.Code)
 	}
-	// login kembali meminta 2FA, dengan kunci BARU; recovery code baru berlaku
+	// sign-in asks for 2FA again, with the NEW key; the new recovery codes work
 	if w := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", nil); !strings.Contains(w.Body.String(), "need_totp") {
-		t.Fatalf("login harus minta 2FA lagi: %s", w.Body)
+		t.Fatalf("sign-in should ask for 2FA again: %s", w.Body)
 	}
 	lw := e.Do("POST", "/api/auth/login", testenv.LoginBody, "", "", nil)
 	tw := e.Do("POST", "/api/auth/totp", `{"code":"`+en.Codes[0]+`"}`, testenv.CookieOf(lw), testenv.CsrfOf(lw), nil)
 	if tw.Code != 200 {
-		t.Fatalf("recovery code baru ditolak: %d %s", tw.Code, tw.Body)
+		t.Fatalf("a new recovery code was rejected: %d %s", tw.Code, tw.Body)
 	}
 }
 
 func TestPanelSettings(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if w := o.Do("GET", "/api/settings/public", "", "", "", nil); w.Code != 200 || !strings.Contains(w.Body.String(), store.DefaultName) {
-		t.Fatalf("publik harus memuat nama bawaan tanpa login: %d %s", w.Code, w.Body)
+		t.Fatalf("the public settings should contain the default name without a sign-in: %d %s", w.Code, w.Body)
 	}
 	for _, bad := range []string{`{"name":""}`, `{"name":"<script>"}`, `{"name":"` + strings.Repeat("a", 41) + `"}`, `{"theme":"neon"}`, `{}`} {
 		if c, _ := o.Post("/api/settings", bad); c != 400 {
-			t.Fatalf("%s harus 400, dapat %d", bad, c)
+			t.Fatalf("%s should return 400, got %d", bad, c)
 		}
 	}
 	if c, b := o.Post("/api/settings", `{"name":"Dapur Lab 2","theme":"dark"}`); c != 200 || !strings.Contains(b, "Dapur Lab 2") || !strings.Contains(b, "dark") {
-		t.Fatalf("simpan: %d %s", c, b)
+		t.Fatalf("save: %d %s", c, b)
 	}
 	if o.App.Store.Setting("panel_name", "") != "Dapur Lab 2" {
-		t.Fatal("tidak tersimpan")
+		t.Fatal("not saved")
 	}
-	// tanpa sesi: tulis ditolak
+	// without a session: writing is rejected
 	if w := o.Do("POST", "/api/settings", `{"name":"X"}`, "", "", nil); w.Code != 401 {
-		t.Fatalf("tanpa sesi harus 401: %d", w.Code)
+		t.Fatalf("without a session it should return 401: %d", w.Code)
 	}
 }
 
@@ -699,19 +699,19 @@ func TestPanelSettingsAdminOnlyDirect(t *testing.T) {
 	w := httptest.NewRecorder()
 	settings.PanelSettingsSet(e.App, w, r, &store.Session{User: "x", Role: "viewer", Stage: "full"})
 	if w.Code != 403 || e.App.Store.Setting("panel_name", "") == "Diretas" {
-		t.Fatalf("non-admin harus ditolak di handler: %d", w.Code)
+		t.Fatalf("a non-admin should be rejected in the handler: %d", w.Code)
 	}
 }
 
 func TestAccountManagement(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.DbFake)
 	if c, _ := o.Post("/api/accounts", `{"name":"budi","role":"viewer"}`); c != 403 {
-		t.Fatalf("buat akun tanpa step-up harus 403: %d", c)
+		t.Fatalf("creating an account without step-up should return 403: %d", c)
 	}
 	o.Stepup()
 	for _, bad := range []string{`{"name":"B","role":"viewer"}`, `{"name":"ab","role":"viewer"}`, `{"name":"budi","role":"root"}`, `{"name":"bu di","role":"viewer"}`} {
 		if c, _ := o.Post("/api/accounts", bad); c != 400 {
-			t.Fatalf("%s harus 400: %d", bad, c)
+			t.Fatalf("%s should return 400: %d", bad, c)
 		}
 	}
 	c, b := o.Post("/api/accounts", `{"name":"budi","role":"admin"}`)
@@ -720,10 +720,10 @@ func TestAccountManagement(t *testing.T) {
 	}
 	json.Unmarshal([]byte(b), &mk)
 	if c != 200 || len(mk.Temp) < 16 {
-		t.Fatalf("buat akun: %d %s", c, b)
+		t.Fatalf("create account: %d %s", c, b)
 	}
 	if c, _ := o.Post("/api/accounts", `{"name":"budi","role":"viewer"}`); c != 409 {
-		t.Fatalf("nama kembar harus 409: %d", c)
+		t.Fatalf("a duplicate name should return 409: %d", c)
 	}
 	if strings.Contains(strings.Join(func() []string {
 		var s []string
@@ -732,101 +732,101 @@ func TestAccountManagement(t *testing.T) {
 		}
 		return s
 	}(), "|"), mk.Temp) {
-		t.Fatal("kata sandi sementara bocor ke audit")
+		t.Fatal("the temporary password leaked into the audit log")
 	}
-	// login pertama: 2FA mati, tapi dikunci sampai kata sandi diganti
+	// first sign-in: 2FA is off, but the account is locked until the password is changed
 	bc, bs, code := o.Login2("budi", mk.Temp)
 	if code != 200 || bc == "" {
-		t.Fatalf("login akun baru: %d", code)
+		t.Fatalf("sign-in of the new account: %d", code)
 	}
 	if c, b := o.As(bc, bs, "GET", "/api/me", ""); c != 200 || !strings.Contains(b, `"must_change":true`) {
-		t.Fatalf("me harus menandai must_change: %d %s", c, b)
+		t.Fatalf("me should report must_change: %d %s", c, b)
 	}
 	for _, p := range []string{"/api/sites", "/api/db", "/api/accounts", "/api/system"} {
 		if c, b := o.As(bc, bs, "GET", p, ""); c != 403 || !strings.Contains(b, "ganti kata sandi sementara") {
-			t.Fatalf("%s harus terkunci sebelum ganti sandi: %d %s", p, c, b)
+			t.Fatalf("%s should be locked before the password change: %d %s", p, c, b)
 		}
 	}
 	o.As(bc, bs, "POST", "/api/auth/stepup", `{"password":"`+mk.Temp+`"}`)
 	if c, b := o.As(bc, bs, "POST", "/api/me/password", `{"current":"`+mk.Temp+`","new":"sandi-baru-budi-12345"}`); c != 200 {
-		t.Fatalf("ganti sandi sementara: %d %s", c, b)
+		t.Fatalf("changing the temporary password: %d %s", c, b)
 	}
 	if c, _ := o.As(bc, bs, "GET", "/api/sites", ""); c != 200 {
-		t.Fatalf("setelah ganti sandi harus terbuka: %d", c)
+		t.Fatalf("should be unlocked after the password change: %d", c)
 	}
 	if _, _, code := o.Login2("budi", mk.Temp); code == 200 && o.App.Store.GetUser("budi").MustChange {
-		t.Fatal("sandi sementara masih berlaku")
+		t.Fatal("the temporary password still works")
 	}
 
-	// penjagaan: diri sendiri
+	// guard: your own account
 	o.Stepup()
 	for _, p := range []string{"role", "disable", "enable", "reset", "2fa-off", "remove"} {
 		if c, _ := o.Post("/api/accounts/admin/"+p, `{"role":"viewer","confirm":"admin"}`); c != 400 {
-			t.Fatalf("%s pada diri sendiri harus 400: %d", p, c)
+			t.Fatalf("%s on your own account should return 400: %d", p, c)
 		}
 	}
 	if c, _ := o.Post("/api/accounts/tidakada/disable", `{}`); c != 404 {
-		t.Fatalf("akun tak ada harus 404: %d", c)
+		t.Fatalf("an account that does not exist should return 404: %d", c)
 	}
-	// nonaktifkan: sesi budi mati, login ditolak, aktifkan lagi
+	// disable: budi's session ends, sign-in is rejected, then enable again
 	if c, b := o.Post("/api/accounts/budi/disable", `{}`); c != 200 {
 		t.Fatalf("disable: %d %s", c, b)
 	}
 	if c, _ := o.As(bc, bs, "GET", "/api/me", ""); c != 401 {
-		t.Fatalf("sesi akun nonaktif harus mati: %d", c)
+		t.Fatalf("the session of a disabled account should be dead: %d", c)
 	}
 	if _, _, code := o.Login2("budi", "sandi-baru-budi-12345"); code == 200 {
-		t.Fatal("akun nonaktif bisa login")
+		t.Fatal("a disabled account can sign in")
 	}
 	o.Post("/api/accounts/budi/enable", `{}`)
-	// ubah peran ke viewer: token dicabut
+	// change the role to viewer: tokens are revoked
 	o.App.Store.AddToken(o.App.Store.GetUser("budi").ID, "t", "full", 30, o.Now())
 	if c, _ := o.Post("/api/accounts/budi/role", `{"role":"viewer"}`); c != 200 {
-		t.Fatal("role gagal")
+		t.Fatal("role change failed")
 	}
 	var n int
 	o.App.Store.DB.QueryRow("SELECT COUNT(*) FROM tokens WHERE user_id=?", o.App.Store.GetUser("budi").ID).Scan(&n)
 	if n != 0 {
-		t.Fatal("token tidak dicabut saat peran berubah")
+		t.Fatal("the tokens were not revoked when the role changed")
 	}
-	// reset: sandi lama mati, must_change menyala
+	// reset: the old password stops working, must_change is set
 	c, b = o.Post("/api/accounts/budi/reset", `{}`)
 	json.Unmarshal([]byte(b), &mk)
 	if c != 200 || len(mk.Temp) < 16 || !o.App.Store.GetUser("budi").MustChange {
 		t.Fatalf("reset: %d %s", c, b)
 	}
 	if _, _, code := o.Login2("budi", "sandi-baru-budi-12345"); code == 200 {
-		t.Fatal("sandi lama masih berlaku setelah reset")
+		t.Fatal("the old password still works after the reset")
 	}
-	// reset dengan sandi pilihan admin: tidak dikirim balik, pendek ditolak
+	// reset with a password chosen by the admin: it is not sent back, a short one is rejected
 	if c, _ := o.Post("/api/accounts/budi/reset", `{"password":"pendek"}`); c != 400 {
-		t.Fatalf("sandi pendek harus 400: %d", c)
+		t.Fatalf("a short password should return 400: %d", c)
 	}
 	c, b = o.Post("/api/accounts/budi/reset", `{"password":"pilihan-admin-123"}`)
 	if c != 200 || strings.Contains(b, "pilihan-admin-123") || strings.Contains(b, "temp_password") || !o.App.Store.GetUser("budi").MustChange {
-		t.Fatalf("reset pilihan: %d %s", c, b)
+		t.Fatalf("reset with a chosen password: %d %s", c, b)
 	}
 	if _, _, code := o.Login2("budi", "pilihan-admin-123"); code != 200 {
-		t.Fatalf("sandi pilihan tidak berlaku: %d", code)
+		t.Fatalf("the chosen password does not work: %d", code)
 	}
-	// 2FA off milik orang lain
+	// 2FA off for someone else
 	if c, _ := o.Post("/api/accounts/budi/2fa-off", `{}`); c != 409 {
-		t.Fatalf("2FA budi sudah mati: %d", c)
+		t.Fatalf("budi's 2FA is already off: %d", c)
 	}
-	// hapus: wajib ketik nama
+	// remove: the name must be typed
 	if c, _ := o.Post("/api/accounts/budi/remove", `{"confirm":"salah"}`); c != 400 {
-		t.Fatalf("konfirmasi salah harus 400: %d", c)
+		t.Fatalf("a wrong confirmation should return 400: %d", c)
 	}
 	if c, _ := o.Post("/api/accounts/budi/remove", `{"confirm":"budi"}`); c != 200 || o.App.Store.GetUser("budi") != nil {
-		t.Fatal("hapus gagal")
+		t.Fatal("remove failed")
 	}
-	// admin terakhir tidak bisa disingkirkan oleh admin lain: dua admin, satu menurunkan yang lain lalu sebaliknya
+	// the last admin cannot be pushed out by another admin: two admins, one demotes the other and then the other way around
 	o.Post("/api/accounts", `{"name":"citra","role":"admin"}`)
 	if c, _ := o.Post("/api/accounts/citra/role", `{"role":"viewer"}`); c != 200 {
-		t.Fatal("turunkan admin kedua harus boleh (masih ada admin lain)")
+		t.Fatal("demoting the second admin should be allowed (another admin remains)")
 	}
 	if o.App.Store.AdminsExcept("citra") < 1 {
-		t.Fatal("tidak ada admin tersisa")
+		t.Fatal("no admin is left")
 	}
 }
 
@@ -836,13 +836,13 @@ func TestAccountsNotForViewerOrToken(t *testing.T) {
 	tok, _ := o.MkToken("full")
 	for _, p := range [][2]string{{"GET", "/api/accounts"}, {"POST", "/api/accounts"}, {"POST", "/api/accounts/x/remove"}, {"POST", "/api/dbroot/mysql/passwd"}} {
 		if c, b := o.Bearer(p[0], p[1], `{}`, tok); c != 403 || !strings.Contains(b, "tidak tersedia lewat token") {
-			t.Fatalf("%s %s harus 403 bagi token full: %d %s", p[0], p[1], c, b)
+			t.Fatalf("%s %s should return 403 for a full token: %d %s", p[0], p[1], c, b)
 		}
 	}
 	o.App.Store.SetRole("admin", "viewer")
 	vc, vs, _ := o.Login(o.Code(1))
 	if c, _ := o.As(vc, vs, "GET", "/api/accounts", ""); c != 403 {
-		t.Fatalf("viewer tidak boleh melihat akun: %d", c)
+		t.Fatalf("a viewer must not see the accounts: %d", c)
 	}
 }
 
@@ -851,84 +851,84 @@ func TestDBUsersAndRoot(t *testing.T) {
 	pw := "SandiPilihanSendiri-9876"
 	base := "/api/db/mariadb/proj/dbusers"
 	if c, _ := o.Post(base, `{"user":"pembaca","privs":"ro"}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("without step-up it should return 403: %d", c)
 	}
 	o.Stepup()
 	for _, bad := range []string{`{"user":"AB","privs":"ro"}`, `{"user":"pembaca","privs":"root"}`, `{"user":"pembaca","privs":"ro","password":"pendek"}`, `{"user":"x'; drop","privs":"ro"}`, `{"user":"pembaca","privs":"ro","password":"a'b'c'd'e'f'g'h'i'j"}`} {
 		if c, _ := o.Post(base, bad); c != 400 {
-			t.Fatalf("%s harus 400: %d", bad, c)
+			t.Fatalf("%s should return 400: %d", bad, c)
 		}
 	}
 	if strings.Contains(o.Calls(), "[user][add]") {
-		t.Fatal("lab dipanggil dengan input tak valid")
+		t.Fatal("lab was called with invalid input")
 	}
-	// acak: kata sandi dikembalikan sekali dari lab; tidak masuk audit/job
+	// random: lab returns the password once; it does not end up in the audit log or the job
 	c, b := o.Post(base, `{"user":"pembaca","privs":"ro"}`)
 	if c != 200 || !strings.Contains(b, "PwAcakDariLab") {
-		t.Fatalf("tambah user acak: %d %s", c, b)
+		t.Fatalf("add user with a random password: %d %s", c, b)
 	}
 	if strings.Contains(o.Calls(), "--password-stdin") {
-		t.Fatal("tanpa sandi pilihan, stdin tidak dipakai")
+		t.Fatal("stdin should not be used without a chosen password")
 	}
-	// pilihan sendiri: lewat stdin, tidak pernah di argumen
+	// own choice: through stdin, never in the arguments
 	if c, b := o.Post(base, `{"user":"penulis","privs":"rw","password":"`+pw+`"}`); c != 200 {
-		t.Fatalf("tambah user dengan sandi sendiri: %d %s", c, b)
+		t.Fatalf("add user with a chosen password: %d %s", c, b)
 	}
 	last := o.Calls()[strings.LastIndex(o.Calls(), "CALL:"):]
 	if !strings.Contains(last, "[--password-stdin]") || !strings.Contains(last, "STDIN=["+pw+"]") {
-		t.Fatalf("sandi harus lewat stdin: %s", last)
+		t.Fatalf("the password should go through stdin: %s", last)
 	}
 	if strings.Count(last, pw) != 1 {
-		t.Fatalf("sandi muncul di argumen: %s", last)
+		t.Fatalf("the password appears in the arguments: %s", last)
 	}
 	for _, r := range o.App.Store.RecentAudit(50) {
 		if strings.Contains(r.Detail, pw) || strings.Contains(r.Detail, "PwAcak") {
-			t.Fatalf("sandi bocor ke audit: %s", r.Detail)
+			t.Fatalf("the password leaked into the audit log: %s", r.Detail)
 		}
 	}
 	if c, _ := o.Post(base+"/penulis/privs", `{"privs":"all"}`); c != 200 || !strings.Contains(o.Calls(), "[privs][proj][penulis]") {
-		t.Fatal("ubah hak gagal")
+		t.Fatal("changing the privileges failed")
 	}
 	if c, _ := o.Post(base+"/penulis/privs", `{"privs":"super"}`); c != 400 {
-		t.Fatal("hak tidak valid harus 400")
+		t.Fatal("invalid privileges should return 400")
 	}
 	if c, _ := o.Post(base+"/penulis/passwd", `{"password":"x"}`); c != 400 {
-		t.Fatal("sandi pendek harus 400")
+		t.Fatal("a short password should return 400")
 	}
 	if c, _ := o.Post(base+"/penulis/remove", `{"confirm":"salah"}`); c != 400 {
-		t.Fatal("hapus tanpa konfirmasi harus 400")
+		t.Fatal("remove without confirmation should return 400")
 	}
 	if c, _ := o.Post(base+"/penulis/remove", `{"confirm":"penulis"}`); c != 200 || !strings.Contains(o.Calls(), "[user][remove][proj][penulis]") {
-		t.Fatal("hapus user gagal")
+		t.Fatal("removing the user failed")
 	}
-	// token: baca boleh, tulis tidak
+	// token: may read, may not write
 	tok, _ := o.MkToken("full")
 	if c, _ := o.Bearer("GET", base, "", tok); c != 200 {
-		t.Fatalf("token boleh membaca daftar: %d", c)
+		t.Fatalf("a token should be able to read the list: %d", c)
 	}
 	if c, b := o.Bearer("POST", base, `{"user":"agen","privs":"all"}`, tok); c != 403 || !strings.Contains(b, "tidak tersedia lewat token") {
-		t.Fatalf("token tidak boleh membuat user DB: %d %s", c, b)
+		t.Fatalf("a token must not create a DB user: %d %s", c, b)
 	}
 	// root
 	if c, _ := o.Post("/api/dbroot/mysql/passwd", `{"confirm":"mariadb"}`); c != 400 {
-		t.Fatal("konfirmasi root harus nama mesin")
+		t.Fatal("the root confirmation should be the engine name")
 	}
 	if c, _ := o.Post("/api/dbroot/redis/passwd", `{"confirm":"redis"}`); c != 400 {
-		t.Fatal("mesin tak dikenal harus 400")
+		t.Fatal("an unknown engine should return 400")
 	}
 	if c, _ := o.Post("/api/dbroot/mysql/passwd", `{"confirm":"mysql","password":"pendek"}`); c != 400 {
-		t.Fatal("sandi root pendek harus 400")
+		t.Fatal("a short root password should return 400")
 	}
 	if c, b := o.Post("/api/dbroot/mysql/passwd", `{"confirm":"mysql","password":"`+pw+`"}`); c != 200 {
 		t.Fatalf("root passwd: %d %s", c, b)
 	}
 	last = o.Calls()[strings.LastIndex(o.Calls(), "CALL:"):]
 	if !strings.Contains(last, "[root-passwd]") || strings.Count(last, pw) != 1 {
-		t.Fatalf("root: sandi harus hanya di stdin: %s", last)
+		t.Fatalf("root: the password should be in stdin only: %s", last)
 	}
-	// sandi proyek pilihan sendiri
+	// a project password of your own choice
 	if c, _ := o.Post("/api/db/mariadb/proj/passwd", `{"confirm":"proj","password":"`+pw+`"}`); c != 200 || !strings.Contains(o.Calls(), "STDIN=["+pw+"]") {
-		t.Fatal("sandi proyek pilihan sendiri gagal")
+		t.Fatal("setting a chosen project password failed")
 	}
 }
 
@@ -949,7 +949,7 @@ func TestAccountActionsNeedStepUpAndRevoke(t *testing.T) {
 	budi := o.App.Store.GetUser("budi")
 	o.App.Store.AddToken(budi.ID, "t", "full", 30, o.Now())
 	o.App.Store.AddTrusted(budi.ID, "hp", o.Now())
-	// step-up kedaluwarsa: semua aksi sensitif harus 403
+	// step-up expired: every sensitive action must return 403
 	o.App.Store.DB.Exec("UPDATE sessions SET stepup=0")
 	for _, p := range [][2]string{
 		{"/api/accounts", `{"name":"dewi","role":"viewer"}`}, {"/api/accounts/budi/role", `{"role":"viewer"}`}, {"/api/accounts/budi/disable", `{}`},
@@ -957,15 +957,15 @@ func TestAccountActionsNeedStepUpAndRevoke(t *testing.T) {
 		{"/api/db/mariadb/proj/dbusers", `{"user":"abc","privs":"ro"}`},
 	} {
 		if c, b := o.Post(p[0], p[1]); c != 403 || !strings.Contains(b, "kata sandi ulang") {
-			t.Fatalf("%s tanpa step-up harus 403: %d %s", p[0], c, b)
+			t.Fatalf("%s without step-up should return 403: %d %s", p[0], c, b)
 		}
 	}
 	if o.App.Store.GetUser("budi") == nil || o.App.Store.GetUser("budi").MustChange {
-		t.Fatal("aksi tanpa step-up tidak boleh mengubah apa pun")
+		t.Fatal("an action without step-up must not change anything")
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/accounts/budi/role", `{"role":"viewer"}`); c != 200 {
-		t.Fatal("role gagal")
+		t.Fatal("role change failed")
 	}
 	role := ""
 	for _, r := range o.App.Store.AccountRows("admin") {
@@ -974,26 +974,26 @@ func TestAccountActionsNeedStepUpAndRevoke(t *testing.T) {
 		}
 	}
 	if role != "viewer" {
-		t.Fatalf("peran tidak tersimpan: %q", role)
+		t.Fatalf("the role was not saved: %q", role)
 	}
 	if c, _ := o.As(bc, bs, "GET", "/api/me", ""); c != 401 {
-		t.Fatalf("sesi budi harus dicabut saat peran berubah: %d", c)
+		t.Fatalf("budi's session should be revoked when the role changes: %d", c)
 	}
-	// reset mencabut sesi, perangkat tepercaya, token
+	// a reset revokes sessions, trusted devices and tokens
 	bc, bs, _ = o.Login2("budi", "sandi-budi-12345678")
 	o.App.Store.AddToken(budi.ID, "t2", "full", 30, o.Now())
 	o.App.Store.AddTrusted(budi.ID, "hp2", o.Now())
 	if c, _ := o.Post("/api/accounts/budi/reset", `{}`); c != 200 {
-		t.Fatal("reset gagal")
+		t.Fatal("reset failed")
 	}
 	if c, _ := o.As(bc, bs, "GET", "/api/me", ""); c != 401 {
-		t.Fatalf("sesi harus dicabut saat reset: %d", c)
+		t.Fatalf("the session should be revoked on reset: %d", c)
 	}
 	var nt, ntr int
 	o.App.Store.DB.QueryRow("SELECT COUNT(*) FROM tokens WHERE user_id=?", budi.ID).Scan(&nt)
 	o.App.Store.DB.QueryRow("SELECT COUNT(*) FROM trusted WHERE user_id=?", budi.ID).Scan(&ntr)
 	if nt != 0 || ntr != 0 {
-		t.Fatalf("token (%d) atau perangkat tepercaya (%d) tidak dicabut saat reset", nt, ntr)
+		t.Fatalf("tokens (%d) or trusted devices (%d) were not revoked on reset", nt, ntr)
 	}
 }
 
@@ -1001,7 +1001,7 @@ func TestAsyncJobLifecycleAndStaleMarking(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	c, b := o.Post("/api/php/8.4/install", `{}`)
 	if c != 202 {
-		t.Fatalf("harus 202: %d %s", c, b)
+		t.Fatalf("should return 202: %d %s", c, b)
 	}
 	id := testenv.JobID(t, b)
 	j := o.WaitJob(id)
@@ -1013,7 +1013,7 @@ func TestAsyncJobLifecycleAndStaleMarking(t *testing.T) {
 		t.Fatalf("GET job: %d %s", g.Code, g.Body)
 	}
 	if w := o.Do("GET", "/api/jobs/99999", "", o.Cookie, "", nil); w.Code != 404 {
-		t.Fatalf("job tak ada: %d", w.Code)
+		t.Fatalf("job that does not exist: %d", w.Code)
 	}
 	for _, p := range []string{"abc", "-1", "0", "1;2"} {
 		if w := o.Do("GET", "/api/jobs/"+p, "", o.Cookie, "", nil); w.Code != 400 {
@@ -1025,14 +1025,14 @@ func TestAsyncJobLifecycleAndStaleMarking(t *testing.T) {
 	var st string
 	o.App.Store.DB.QueryRow("SELECT status FROM jobs WHERE action='yatim'").Scan(&st)
 	if st != "terputus" {
-		t.Fatalf("job yatim harus 'terputus': %s", st)
+		t.Fatalf("an orphaned job should be 'terputus': %s", st)
 	}
 }
 
 func TestRuntimeEndpoints(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	bad := []string{"/api/runtime/ruby/3/install", "/api/runtime/node/22;rm/install", "/api/runtime/node/--help/use", "/api/runtime/node/..%2Fx/install", "/api/runtime/node/latest;x/remove", "/api/runtime/-rf/1/use"}
-	o.Stepup() // supaya penolakan benar-benar berasal dari validasi, bukan dari step-up/badan permintaan
+	o.Stepup() // so that the rejection really comes from validation, not from step-up or the request body
 	for _, p := range bad {
 		body := `{}`
 		if strings.HasSuffix(p, "/remove") {
@@ -1040,7 +1040,7 @@ func TestRuntimeEndpoints(t *testing.T) {
 			body = `{"confirm":"` + parts[3] + "@" + parts[4] + `"}`
 		}
 		if c, b := o.Post(p, body); c != 400 {
-			t.Errorf("%s -> %d %s (harus 400 dari validasi)", p, c, b)
+			t.Errorf("%s -> %d %s (should be 400 from validation)", p, c, b)
 		}
 	}
 	if o.Calls() != "" {
@@ -1054,20 +1054,20 @@ func TestRuntimeEndpoints(t *testing.T) {
 	if c, _ := o.Post("/api/runtime/node/24/use", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[runtime][use][node][24]") {
 		t.Fatalf("use: %d %s", c, o.Calls())
 	}
-	o.Advance(store.StepupTTL + time.Second) // step-up dari tahap validasi sudah habis
+	o.Advance(store.StepupTTL + time.Second) // the step-up from the validation part has expired
 	if c, _ := o.Post("/api/runtime/node/22.23.5/remove", `{"confirm":"node@22.23.5"}`); c != 403 {
-		t.Fatalf("remove tanpa step-up: %d", c)
+		t.Fatalf("remove without step-up: %d", c)
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/runtime/node/22.23.5/remove", `{"confirm":"node"}`); c != 400 {
-		t.Fatalf("konfirmasi: %d", c)
+		t.Fatalf("confirmation: %d", c)
 	}
 	if c, _ := o.Post("/api/runtime/node/22.23.5/remove", `{"confirm":"node@22.23.5"}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[runtime][remove][node][22.23.5]") {
 		t.Fatalf("remove: %d", c)
 	}
 	l := o.Do("GET", "/api/runtime", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(l, `"tool":"node","version":"26.13.1","default":true`) {
-		t.Fatalf("daftar: %s", l)
+		t.Fatalf("list: %s", l)
 	}
 }
 
@@ -1076,7 +1076,7 @@ func TestUpdatesCheckAndApply(t *testing.T) {
 	l := o.Do("GET", "/api/updates", "", o.Cookie, "", nil).Body.String()
 	for _, s := range []string{`"name":"mycli"`, `"major":true`, `"source":"mise"`, `"pins":["mysql@8.4","postgresql@17"]`, `"kind":"app"`, `"kind":"lib"`, `"kind":"runtime"`, `"kind":"service"`, `"errors":[]`, `"target":"npm:9router"`} {
 		if !strings.Contains(l, s) {
-			t.Errorf("update tanpa %s: %s", s, l)
+			t.Errorf("update without %s: %s", s, l)
 		}
 	}
 	body := func(target, confirm string, pinned bool) string {
@@ -1087,22 +1087,22 @@ func TestUpdatesCheckAndApply(t *testing.T) {
 		return `{"target":"` + target + `","confirm":"` + confirm + `","allow_pinned":` + p + `}`
 	}
 	if c, _ := o.Post("/api/updates/apply", body("mycli", "mycli", false)); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
 	for _, b := range []string{body("mycli", "lain", false), body("x;y", "x;y", false), body("-rf", "-rf", false), body("mise:ruby", "mise:ruby", false), body("../x", "../x", false), body("", "", false)} {
 		if c, _ := o.Post("/api/updates/apply", b); c != 400 {
-			t.Errorf("harus 400: %s -> %d", b, c)
+			t.Errorf("should return 400: %s -> %d", b, c)
 		}
 	}
 	for _, b := range []string{body("newver:php:8.1", "newver:php:8.1", false), body("newver:php:8", "newver:php:8", false), body("newver:php:8.5;id", "newver:php:8.5;id", false), body("newver:php:../x", "newver:php:../x", false), body("newver:mise:ruby@3", "newver:mise:ruby@3", false), body("newver:mise:node@", "newver:mise:node@", false), body("newver:mise:node@26;id", "newver:mise:node@26;id", false), body("newver:mise:../x@1", "newver:mise:../x@1", false), body("newver:", "newver:", false), body("newver:other:x", "newver:other:x", false), body("newver:mise:node", "newver:mise:node", false), body("panel", "panel", false), body("npm:../x", "npm:../x", false), body("npm:", "npm:", false), body("npm:A", "npm:A", false), body("npm:x;id", "npm:x;id", false), body("lib:all", "lib", false), body("lib:other", "lib:other", false), body("npm:"+strings.Repeat("a", 61), "npm:"+strings.Repeat("a", 61), false)} {
 		if c, _ := o.Post("/api/updates/apply", b); c != 400 {
-			t.Errorf("harus 400: %s -> %d", b, c)
+			t.Errorf("should return 400: %s -> %d", b, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil oleh input buruk")
+		t.Fatal("lab was called with bad input")
 	}
 	c, b := o.Post("/api/updates/apply", body("postgresql@17", "postgresql@17", true))
 	if c != 202 {
@@ -1137,7 +1137,7 @@ func TestExtActionGuards(t *testing.T) {
 	o := testenv.NewDevEnv(t)
 	before := o.Calls()
 	if c, _ := o.Post("/api/php/8.4/ext/redis/install", `{}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("without step-up it should return 403: %d", c)
 	}
 	o.Stepup()
 	for _, p := range []string{"/api/php/8.4/ext/swoole/install", "/api/php/8.4/ext/redis/exec", "/api/php/8.4/ext/re;id/install", "/api/php/8.4/ext/-f/install", "/api/php/8.100/ext/redis/install", "/api/php/7.4/ext/redis/install", "/api/php/8.5;id/ext/redis/install", "/api/php/8.4/ext/REDIS/install"} {
@@ -1146,10 +1146,10 @@ func TestExtActionGuards(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/php/8.4/ext/redis/install", `{"x":1}`); c != 400 {
-		t.Errorf("field asing harus 400: %d", c)
+		t.Errorf("an unknown field should return 400: %d", c)
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	for _, act := range []string{"install", "remove", "enable", "disable"} {
 		c, b := o.Post("/api/php/8.4/ext/redis/"+act, `{}`)
@@ -1163,57 +1163,57 @@ func TestExtActionGuards(t *testing.T) {
 	}
 	o.Advance(store.StepupTTL + time.Second)
 	if c, _ := o.Post("/api/php/8.4/ext/redis/remove", `{}`); c != 403 {
-		t.Fatalf("step-up kedaluwarsa harus 403: %d", c)
+		t.Fatalf("an expired step-up should return 403: %d", c)
 	}
 }
 
 func TestSetRoleRevokesSessions(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if o.App.Store.SetRole("tidak-ada", "viewer") {
-		t.Error("user tidak ada harus false")
+		t.Error("a user that does not exist should return false")
 	}
 	name := o.App.Store.UserRows()[0].Name
 	for _, bad := range []string{"root", "", "ADMIN", "admin;x"} {
 		if o.App.Store.SetRole(name, bad) {
-			t.Errorf("peran %q harus ditolak", bad)
+			t.Errorf("role %q should be rejected", bad)
 		}
 	}
 	if w := o.Do("GET", "/api/me", "", o.Cookie, "", nil); w.Code != 200 {
-		t.Fatalf("sesi harus masih hidup: %d", w.Code)
+		t.Fatalf("the session should still be alive: %d", w.Code)
 	}
 	if !o.App.Store.SetRole(name, "viewer") {
-		t.Fatal("SetRole gagal")
+		t.Fatal("SetRole failed")
 	}
 	if w := o.Do("GET", "/api/me", "", o.Cookie, "", nil); w.Code != 401 {
-		t.Errorf("sesi harus dicabut setelah ganti peran: %d", w.Code)
+		t.Errorf("the session should be revoked after a role change: %d", w.Code)
 	}
 }
 
 func TestDestructiveNeedsConfirmAndStepUp(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if c, _ := o.Post("/api/sites/demo/remove", `{"confirm":"demo"}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("without step-up it should return 403: %d", c)
 	}
 	if c, _ := o.Post("/api/db/mysql/proj/drop", `{"confirm":"proj"}`); c != 403 {
-		t.Fatalf("drop tanpa step-up harus 403: %d", c)
+		t.Fatalf("drop without step-up should return 403: %d", c)
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/db/mysql/proj/drop", `{"confirm":"salah"}`); c != 400 {
-		t.Fatalf("konfirmasi salah harus 400: %d", c)
+		t.Fatalf("a wrong confirmation should return 400: %d", c)
 	}
 	if o.Calls() != "" {
-		t.Fatal("lab terpanggil sebelum syarat terpenuhi")
+		t.Fatal("lab was called before the conditions were met")
 	}
 	if c, b := o.Post("/api/db/mysql/proj/drop", `{"confirm":"proj"}`); c != 200 {
 		t.Fatalf("drop sah: %d %s", c, b)
 	}
 	if !strings.Contains(o.Calls(), "CALL:[db][drop][proj][--engine][mysql] STDIN=[proj]") {
-		t.Fatalf("argv/stdin drop salah: %s", o.Calls())
+		t.Fatalf("wrong argv/stdin for drop: %s", o.Calls())
 	}
-	// step-up kedaluwarsa
+	// step-up expired
 	o.Advance(store.StepupTTL + time.Second)
 	if c, _ := o.Post("/api/sites/demo/remove", `{"confirm":"demo"}`); c != 403 {
-		t.Fatalf("step-up kedaluwarsa harus 403: %d", c)
+		t.Fatalf("an expired step-up should return 403: %d", c)
 	}
 }
 
@@ -1222,19 +1222,19 @@ func TestSessionIdleAndAbsoluteExpiry(t *testing.T) {
 	c, _, _ := e.Login(e.Code(0))
 	e.Advance(store.DefaultIdle - time.Minute)
 	if w := e.Do("GET", "/api/me", "", c, "", nil); w.Code != 200 {
-		t.Fatal("sesi aktif ditolak")
+		t.Fatal("an active session was rejected")
 	}
 	e.Advance(store.DefaultIdle + time.Second)
 	if w := e.Do("GET", "/api/me", "", c, "", nil); w.Code != 401 {
-		t.Fatal("sesi idle tidak kedaluwarsa")
+		t.Fatal("an idle session did not expire")
 	}
 	c2, _, _ := e.Login(e.Code(0))
-	for i := 0; i < 30; i++ { // tetap aktif tiap 25 menit, tapi lewati batas absolut 12 jam
+	for i := 0; i < 30; i++ { // still active every 25 minutes, but past the absolute limit of 12 hours
 		e.Advance(25 * time.Minute)
 		e.Do("GET", "/api/me", "", c2, "", nil)
 	}
 	if w := e.Do("GET", "/api/me", "", c2, "", nil); w.Code != 401 {
-		t.Fatal("batas absolut 12 jam tidak ditegakkan")
+		t.Fatal("the absolute limit of 12 hours is not enforced")
 	}
 }
 
@@ -1243,7 +1243,7 @@ func TestPwdStageExpires(t *testing.T) {
 	w1 := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"kata-sandi-panjang-123"}`, "", "", nil)
 	e.Advance(store.PwdTTL + time.Second)
 	if w := e.Do("POST", "/api/auth/totp", `{"code":"`+e.Code(0)+`"}`, testenv.CookieOf(w1), testenv.CsrfOf(w1), nil); w.Code != 401 {
-		t.Fatalf("tahap password harus kedaluwarsa: %d", w.Code)
+		t.Fatalf("the password stage should expire: %d", w.Code)
 	}
 }
 
@@ -1253,17 +1253,17 @@ func TestStepUp(t *testing.T) {
 	ss := e.App.Session(httptest.NewRequest("GET", "/", nil))
 	_ = ss
 	if m := e.Do("GET", "/api/me", "", c, "", nil); !strings.Contains(m.Body.String(), `"stepup":false`) {
-		t.Fatal("stepup harus false di awal")
+		t.Fatal("stepup should be false at the start")
 	}
 	if w := e.Do("POST", "/api/auth/stepup", `{"password":"kata-sandi-panjang-123"}`, c, cs, nil); w.Code != 200 {
 		t.Fatalf("stepup: %d %s", w.Code, w.Body)
 	}
 	if m := e.Do("GET", "/api/me", "", c, "", nil); !strings.Contains(m.Body.String(), `"stepup":true`) {
-		t.Fatal("stepup tidak tercatat")
+		t.Fatal("stepup was not recorded")
 	}
 	e.Advance(store.StepupTTL + time.Second)
 	if m := e.Do("GET", "/api/me", "", c, "", nil); !strings.Contains(m.Body.String(), `"stepup":false`) {
-		t.Fatal("stepup tidak kedaluwarsa")
+		t.Fatal("stepup did not expire")
 	}
 }
 
@@ -1273,7 +1273,7 @@ func TestAuditChainDetectsTamper(t *testing.T) {
 	e.Login(e.Code(0))
 	n, err := e.App.Store.VerifyAudit()
 	if err != nil || n < 3 {
-		t.Fatalf("rantai harus utuh: n=%d err=%v", n, err)
+		t.Fatalf("the chain should be intact: n=%d err=%v", n, err)
 	}
 	db, _ := sql.Open("sqlite", "file:"+e.Dbp)
 	db.Exec("UPDATE audit SET action='nothing' WHERE id=2")
@@ -1281,22 +1281,22 @@ func TestAuditChainDetectsTamper(t *testing.T) {
 	e.App.Store.DB.Close()
 	st2, _ := store.OpenStore(e.Dbp)
 	if _, err := st2.VerifyAudit(); err == nil {
-		t.Fatal("perubahan baris audit tidak terdeteksi")
+		t.Fatal("a changed audit row was not detected")
 	}
 }
 
-// Penjaga atomik: dua permintaan bersamaan dengan kode yang sama, hanya satu boleh menang.
+// Atomic guard: of two simultaneous requests with the same code, only one may win.
 func TestUseTOTPStepIsAtomic(t *testing.T) {
 	e := testenv.NewEnv(t)
 	u := e.App.Store.GetUser("admin")
 	if !e.App.Store.UseTOTPStep(u.ID, 100) {
-		t.Fatal("langkah pertama harus diterima")
+		t.Fatal("the first step should be accepted")
 	}
 	if e.App.Store.UseTOTPStep(u.ID, 100) || e.App.Store.UseTOTPStep(u.ID, 99) {
-		t.Fatal("langkah yang sama atau lebih lama harus ditolak")
+		t.Fatal("the same step or an older one should be rejected")
 	}
 	if !e.App.Store.UseTOTPStep(u.ID, 101) {
-		t.Fatal("langkah lebih baru harus diterima")
+		t.Fatal("a newer step should be accepted")
 	}
 }
 
@@ -1327,9 +1327,9 @@ func TestRealSiteLifecycle(t *testing.T) {
 			cf, _ := os.ReadFile(home + "/MacPanel/server/nginx/sites/paneltest.conf")
 			el, _ := exec.Command("tail", "-n", "4", a.ErrLog).Output()
 			t.Logf("KONFIG:\n%s\nERROR LOG:\n%s", cf, el)
-			t.Fatalf("LANGKAH GAGAL: %s %v", n, extra)
+			t.Fatalf("STEP FAILED: %s %v", n, extra)
 		}
-		t.Log("LULUS:", n)
+		t.Log("PASSED:", n)
 	}
 	lan, _ := exec.Command("ipconfig", "getifaddr", "en1").Output()
 	lanIP := strings.TrimSpace(string(lan))
@@ -1352,7 +1352,7 @@ func TestRealSiteLifecycle(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Logf("config baru aktif setelah %v (reload graceful)", waited)
+	t.Logf("new config active after %v (graceful reload)", waited)
 	step("SPA fallback bekerja di nginx nyata", code == 200 && strings.Contains(body, "PANELTEST-INDEX"), code, body)
 	var loc string
 	code, _, loc = testenv.RealGet(t, "127.0.0.1", "paneltest.lab", "/old")
@@ -1434,16 +1434,16 @@ func TestNginxTestFailureRollsBackByteIdentical(t *testing.T) {
 	edit := strings.Replace(orig, "try_files $uri =404;", "try_files $uri /index.html;", 1)
 	c, b := o.RawEdit("toko", edit)
 	if c != 422 || !strings.Contains(b, "config lama dipulihkan") {
-		t.Fatalf("harus 422 + pesan rollback: %d %s", c, b)
+		t.Fatalf("should return 422 + a rollback message: %d %s", c, b)
 	}
 	if o.SiteConf("toko") != orig {
-		t.Fatal("ROLLBACK GAGAL: file tidak identik dengan sebelumnya")
+		t.Fatal("ROLLBACK FAILED: the file is not identical to the previous one")
 	}
 	if strings.Contains(o.Calls(), "[reload]") {
-		t.Fatal("reload tidak boleh dipanggil setelah nginx -t gagal")
+		t.Fatal("reload must not be called after nginx -t failed")
 	}
 	if vs := o.App.Store.Versions("toko"); len(vs) != 1 || !strings.HasPrefix(vs[0].Note, "sebelum:") {
-		t.Fatalf("hanya versi 'sebelum' yang boleh ada: %+v", vs)
+		t.Fatalf("only the version from before the change should exist: %+v", vs)
 	}
 }
 
@@ -1461,28 +1461,28 @@ func TestRestoreVersion(t *testing.T) {
 		}
 	}
 	if origID == 0 {
-		t.Fatalf("versi asli tidak tersimpan: %+v", vs)
+		t.Fatalf("the original version was not saved: %+v", vs)
 	}
-	o.Advance(store.StepupTTL + time.Second) // step-up habis
+	o.Advance(store.StepupTTL + time.Second) // step-up expired
 	if c, _ := o.Post("/api/sites/toko/restore", `{"id":`+testenv.Itoa(origID)+`}`); c != 403 {
-		t.Fatalf("restore tanpa step-up harus 403: %d", c)
+		t.Fatalf("restore without step-up should return 403: %d", c)
 	}
 	o.Stepup()
 	if c, b := o.Post("/api/sites/toko/restore", `{"id":`+testenv.Itoa(origID)+`}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
 	if o.SiteConf("toko") != orig {
-		t.Fatal("versi tidak dipulihkan")
+		t.Fatal("the version was not restored")
 	}
 	if c, _ := o.Post("/api/sites/toko/restore", `{"id":99999}`); c != 404 {
-		t.Fatalf("id tak ada: %d", c)
+		t.Fatalf("id that does not exist: %d", c)
 	}
-	// versi yang kini melanggar kebijakan tidak boleh dipulihkan
+	// a version that now violates the policy must not be restored
 	o.App.Store.DB.Exec("INSERT INTO conf_versions(site,at,usr,sha,note,content) VALUES('toko',1,'x','h','n',?)", "server { allow all; }")
 	var badID int64
 	o.App.Store.DB.QueryRow("SELECT MAX(id) FROM conf_versions").Scan(&badID)
 	if c, _ := o.Post("/api/sites/toko/restore", `{"id":`+testenv.Itoa(badID)+`}`); c != 400 {
-		t.Fatalf("versi berbahaya harus ditolak: %d", c)
+		t.Fatalf("a dangerous version should be rejected: %d", c)
 	}
 }
 
@@ -1491,9 +1491,9 @@ func TestVersionsPrunedTo20AndDeduped(t *testing.T) {
 	for i := 0; i < 30; i++ {
 		o.App.Store.AddVersion("toko", "u", "isi-"+testenv.Itoa(int64(i)), "n", o.Now())
 	}
-	o.App.Store.AddVersion("toko", "u", "isi-29", "n", o.Now()) // duplikat berturut-turut
+	o.App.Store.AddVersion("toko", "u", "isi-29", "n", o.Now()) // consecutive duplicate
 	if n := len(o.App.Store.Versions("toko")); n != 20 {
-		t.Fatalf("harus 20 versi: %d", n)
+		t.Fatalf("should be 20 versions: %d", n)
 	}
 }
 
@@ -1502,19 +1502,19 @@ func TestAccountCreateWithChosenPassword(t *testing.T) {
 	o.Stepup()
 	for _, bad := range []string{`{"name":"rina","password":"pendek"}`, `{"name":"rinarinarina","password":"rinarinarina"}`} {
 		if c, _ := o.Post("/api/accounts", bad); c != 400 {
-			t.Errorf("harus 400: %s -> %d", bad, c)
+			t.Errorf("should return 400: %s -> %d", bad, c)
 		}
 	}
 	c, b := o.Post("/api/accounts", `{"name":"rina","password":"sandi-pilihan-rina1"}`)
 	if c != 200 || strings.Contains(b, "sandi-pilihan-rina1") || strings.Contains(b, "temp_password") {
-		t.Fatalf("buat: %d %s", c, b)
+		t.Fatalf("create: %d %s", c, b)
 	}
 	if u := o.App.Store.GetUser("rina"); u == nil || !u.MustChange {
-		t.Fatal("akun harus ada dan wajib ganti sandi")
+		t.Fatal("the account should exist and be required to change its password")
 	}
 	c, b = o.Post("/api/accounts", `{"name":"andi"}`)
 	if c != 200 || !strings.Contains(b, "temp_password") {
-		t.Fatalf("tanpa sandi harus dibuat otomatis: %d %s", c, b)
+		t.Fatalf("without a password, one should be generated: %d %s", c, b)
 	}
 }
 
@@ -1524,7 +1524,7 @@ func TestMyProfile(t *testing.T) {
 	ok := []string{`{"display_name":"Alex Doe","avatar":"icon:rocket"}`, `{"display_name":"","avatar":""}`, `{"display_name":"R","avatar":"` + png + `"}`}
 	for _, b := range ok {
 		if c, r := o.Post("/api/me/profile", b); c != 200 {
-			t.Errorf("harus 200: %.80s -> %d %s", b, c, r)
+			t.Errorf("should return 200: %.80s -> %d %s", b, c, r)
 		}
 	}
 	bad := []string{
@@ -1534,7 +1534,7 @@ func TestMyProfile(t *testing.T) {
 	}
 	for _, b := range bad {
 		if c, _ := o.Post("/api/me/profile", b); c != 400 && c != 413 {
-			t.Errorf("harus ditolak: %.90s -> %d", b, c)
+			t.Errorf("should be rejected: %.90s -> %d", b, c)
 		}
 	}
 	o.Post("/api/me/profile", `{"display_name":"Alex Doe","avatar":"icon:rocket"}`)
@@ -1548,12 +1548,12 @@ func TestMyLang(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	for _, ok := range []string{`{"lang":"en"}`, `{"lang":"pt-br"}`, `{"lang":""}`} {
 		if c, _ := o.Post("/api/me/lang", ok); c != 200 {
-			t.Errorf("harus 200: %s -> %d", ok, c)
+			t.Errorf("should return 200: %s -> %d", ok, c)
 		}
 	}
 	for _, bad := range []string{`{"lang":"EN"}`, `{"lang":"en;drop"}`, `{"lang":"../x"}`, `{"lang":"abcdefgh"}`, `{"x":1}`} {
 		if c, _ := o.Post("/api/me/lang", bad); c != 400 {
-			t.Errorf("harus 400: %s -> %d", bad, c)
+			t.Errorf("should return 400: %s -> %d", bad, c)
 		}
 	}
 	o.Post("/api/me/lang", `{"lang":"en"}`)
@@ -1572,17 +1572,17 @@ func TestUpdatesPinGuards(t *testing.T) {
 		return o.Post("/api/updates/pin", `{"name":"`+name+`","pin":`+p+`}`)
 	}
 	if c, _ := pin("composer", true); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("without step-up it should return 403: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
 	for _, bad := range []string{"", "x;id", "../x", "-rf", "A", "$(id)", strings.Repeat("a", 61), "a b"} {
 		if c, _ := pin(bad, true); c != 400 {
-			t.Errorf("%q harus 400: %d", bad, c)
+			t.Errorf("%q should return 400: %d", bad, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil oleh nama buruk")
+		t.Fatal("lab was called with a bad name")
 	}
 	c, b := pin("composer", true)
 	if c != 202 {
@@ -1607,22 +1607,22 @@ func TestUpdatesPinGuards(t *testing.T) {
 func TestPHPVersionsAreOpenEndedButWellFormed(t *testing.T) {
 	o := testenv.NewDevEnv(t)
 	o.Stepup()
-	// Seri baru yang bentuknya sah (8.7, 9.0) diterima panel; keberadaannya diperiksa lab. Tidak ada daftar tetap yang perlu diubah saat PHP baru rilis.
+	// The panel accepts a new series in a valid format (8.7, 9.0); lab checks that it exists. There is no fixed list to change when a new PHP is released.
 	for _, v := range []string{"8.6", "8.7", "8.10", "9.0"} {
 		c, b := o.Post("/api/php/"+v+"/ext/redis/install", `{}`)
 		if c != 202 {
-			t.Fatalf("versi sah %s harus diterima: %d %s", v, c, b)
+			t.Fatalf("valid version %s should be accepted: %d %s", v, c, b)
 		}
 		o.WaitJob(testenv.JobID(t, b))
 	}
 	before := o.Calls()
 	for _, v := range []string{"8.1", "8.0", "7.4", "8.100", "08.5", "8.5.1", "8.5;id", "x.y", "8"} {
 		if c, _ := o.Post("/api/php/"+v+"/ext/redis/install", `{}`); c != 400 && c != 404 {
-			t.Errorf("versi tak sah %q harus ditolak: %d", v, c)
+			t.Errorf("invalid version %q should be rejected: %d", v, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil oleh versi tak sah")
+		t.Fatal("lab was called with an invalid version")
 	}
 }
 
@@ -1634,17 +1634,17 @@ func TestDBVersionListSanitizesLabOutput(t *testing.T) {
 	}
 	for _, bad := range []string{"18;id", "postgresql@evil", "postgresql@18;id"} {
 		if strings.Contains(b, bad) {
-			t.Errorf("nilai tak sah lolos dari lab: %s", b)
+			t.Errorf("an invalid value from lab got through: %s", b)
 		}
 	}
 	for _, want := range []string{`"version":"16"`, `"version":"17"`, `"version":"18"`, `"active":"17"`} {
 		if !strings.Contains(b, want) {
-			t.Errorf("hilang %s: %s", want, b)
+			t.Errorf("missing %s: %s", want, b)
 		}
 	}
 	for _, e := range []string{"oracle", "PGSQL", "pgsql;id", "mariadb%00"} {
 		if c, _ := o.GetJSON("/api/db/" + e + "/versions"); c != 400 && c != 404 {
-			t.Errorf("mesin %q harus ditolak: %d", e, c)
+			t.Errorf("engine %q should be rejected: %d", e, c)
 		}
 	}
 }
@@ -1654,7 +1654,7 @@ func TestDBUpgradeGuardsAndArgv(t *testing.T) {
 	up := func(engine, body string) (int, string) { return o.Post("/api/db/"+engine+"/upgrade", body) }
 	good := `{"version":"18","mode":"switch","confirm":"postgresql@18"}`
 	if c, _ := up("pgsql", good); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("without step-up it should return 403: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -1672,11 +1672,11 @@ func TestDBUpgradeGuardsAndArgv(t *testing.T) {
 		"kunci tak dikenal":     {"pgsql", `{"version":"18","mode":"switch","confirm":"postgresql@18","force":true}`},
 	} {
 		if c, b := up(tc[0], tc[1]); c != 400 && c != 404 {
-			t.Errorf("%s harus ditolak: %d %s", name, c, b)
+			t.Errorf("%s should be rejected: %d %s", name, c, b)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil oleh permintaan tak sah")
+		t.Fatal("lab was called by an invalid request")
 	}
 	c, b := up("pgsql", good)
 	if c != 202 {
@@ -1707,12 +1707,12 @@ func TestDBVersionHelperMatchesLabNaming(t *testing.T) {
 	}
 	for _, tc := range [][2]string{{"oracle", "18"}, {"pgsql", ""}, {"pgsql", "18;id"}, {"pgsql", "100"}, {"mysql", "9.7.1"}, {"mysql", ".7"}, {"pgsql", "-1"}} {
 		if _, ok := databases.DBVersion(tc[0], tc[1]); ok {
-			t.Errorf("%v harus ditolak", tc)
+			t.Errorf("%v should be rejected", tc)
 		}
 	}
 }
 
-// Sesi kedaluwarsa atau menganggur tidak boleh menumpuk selamanya hanya karena tokennya tidak pernah dipakai lagi.
+// Expired or idle sessions must not pile up forever just because their token is never used again.
 func TestNewSessionPrunesAbandonedSessions(t *testing.T) {
 	e := testenv.NewEnv(t)
 	st := e.App.Store
@@ -1739,10 +1739,10 @@ func TestNewSessionPrunesAbandonedSessions(t *testing.T) {
 	}
 	_ = rows.Close()
 	if have["kedaluwarsa"] || have["menganggur"] {
-		t.Fatalf("sesi kedaluwarsa/menganggur harus dipangkas: %v", have)
+		t.Fatalf("expired/idle sessions should be pruned: %v", have)
 	}
 	if !have["aktif"] || !have["pwd-baru"] || len(have) != 3 {
-		t.Fatalf("sesi yang masih sah tidak boleh ikut terhapus: %v", have)
+		t.Fatalf("sessions that are still valid must not be deleted along with them: %v", have)
 	}
 }
 
@@ -1753,14 +1753,14 @@ func TestUpdatesApplyAllowMajorScope(t *testing.T) {
 	for _, tg := range []string{"mise:pnpm", "lib:all", "newver:php:8.6", "newver:mise:node@28"} {
 		b := `{"target":"` + tg + `","confirm":"` + tg + `","allow_major":true}`
 		if c, _ := o.Post("/api/updates/apply", b); c != 400 {
-			t.Errorf("allow_major untuk %s harus 400 -> %d", tg, c)
+			t.Errorf("allow_major for %s should return 400 -> %d", tg, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil untuk allow_major yang ditolak")
+		t.Fatal("lab was called for an allow_major that is rejected")
 	}
-	// npm (rollback data) dan formula tunggal boleh meminta allow_major; lab membatasi lagi ke alat CLI
-	// dan pustaka yang dilewati semata karena versi mayor (mis. fzf 0.75 -> 0.76).
+	// npm (data rollback) and a single formula may ask for allow_major; lab limits it further to CLI tools and to libraries that are skipped only because of a
+	// major version (e.g. fzf 0.75 -> 0.76).
 	for _, tg := range []string{"npm:9router", "ripgrep", "fzf"} {
 		o.Advance(store.StepupTTL + time.Second)
 		o.Stepup()

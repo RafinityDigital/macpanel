@@ -2,7 +2,8 @@ import type { AlertItem } from "../../data";
 
 export interface HeroSvc { installed: boolean; optional: boolean; state: string; label: string }
 
-/** Ringkasan kesehatan layanan untuk judul Ringkasan. "all" hanya bila SEMUA layanan terpasang berjalan; layanan opsional yang sengaja mati menghasilkan "core" (judul dan hitungan tidak boleh saling bertentangan). Tanpa layanan terpasang ("none") tidak ada yang bisa disebut berjalan. */
+/** Health summary of the services for the Overview heading. "all" only when ALL installed services are running; optional services that are off on purpose give
+ *  "core" (the heading and the count must not contradict each other). Without installed services ("none") nothing can be called running. */
 export function heroOf<T extends HeroSvc>(services: T[]) {
   const installed = services.filter((s) => s.installed);
   const bad = installed.filter((s) => !s.optional && s.state !== "running");
@@ -14,15 +15,15 @@ export function heroOf<T extends HeroSvc>(services: T[]) {
 
 export interface Todo { id: string; tone: "bad" | "warn"; href: string; name?: string; alert?: AlertItem }
 
-/** Peringatan situs membuka situsnya, bukan daftar semua situs. */
+/** A site alert opens that site, not the list of all sites. */
 const alertHref = (a: AlertItem) => {
   const site = /^(?:site|ssl)-(.+)$/.exec(a.id)?.[1];
   return site && a.link === "#/website" ? `#/website/${site}` : a.link;
 };
 
 /**
- * Yang perlu dilakukan pengguna sekarang: layanan mati, lalu peringatan lain, yang penting dulu.
- * Peringatan "layanan mati" dilewati karena daftar layanan lebih baru (30 detik) daripada daftar peringatan (60 detik).
+ * What the user needs to do now: services that are down, then other alerts, the important ones first.
+ * "Service down" alerts are skipped because the list of services is fresher (30 seconds) than the list of alerts (60 seconds).
  */
 export function todoOf(bad: { id: string; label: string }[], alerts: AlertItem[]): Todo[] {
   const rows: Todo[] = [

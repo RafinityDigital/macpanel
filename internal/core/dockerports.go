@@ -8,21 +8,21 @@ import (
 	"strings"
 )
 
-// loopbackPortRE: port yang diterbitkan compose hanya ke loopback ("127.0.0.1:8787:8080"). Hanya port inilah yang bisa
-// dituju nginx, jadi hanya inilah yang menghubungkan sebuah situs dengan proyek Docker.
+// loopbackPortRE: a port that compose publishes only to loopback ("127.0.0.1:8787:8080"). nginx can target only these ports, so only they link a site to a
+// Docker project.
 var loopbackPortRE = regexp.MustCompile(`127\.0\.0\.1:(\d{2,5}):\d`)
 
 var composeNames = []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}
 
 const composeMaxBytes = 256 << 10
 
-// ComposeProject: satu folder di wwwroot yang berisi berkas compose utama, dengan port loopback yang diterbitkannya.
+// ComposeProject: one folder in wwwroot that holds a main compose file, with the loopback ports it publishes.
 type ComposeProject struct {
 	Name  string   `json:"name"`
 	Ports []string `json:"ports"`
 }
 
-// ComposeProjects membaca berkas compose utama (bukan symlink, maksimal 256 KB) tiap folder di wwwroot. Tidak memerlukan Docker hidup.
+// ComposeProjects reads the main compose file (not a symlink, at most 256 KB) of each folder in wwwroot. Docker does not have to be running.
 func ComposeProjects(wwwroot string) []ComposeProject {
 	ents, err := os.ReadDir(wwwroot)
 	if err != nil {
@@ -63,7 +63,7 @@ func ComposeProjects(wwwroot string) []ComposeProject {
 	return out
 }
 
-// ComposePortOwners: port loopback -> nama proyek compose yang menerbitkannya.
+// ComposePortOwners: loopback port -> name of the compose project that publishes it.
 func ComposePortOwners(wwwroot string) map[string]string {
 	out := map[string]string{}
 	for _, p := range ComposeProjects(wwwroot) {
@@ -78,8 +78,8 @@ func ComposePortOwners(wwwroot string) map[string]string {
 
 var proxyPassRE = regexp.MustCompile(`proxy_pass\s+http://127\.0\.0\.1:(\d{2,5})`)
 
-// ProxySiteHosts: port loopback -> nama host situs nginx (nama.<akhiran>) yang meneruskan ke port itu. Hanya berkas *.conf
-// (situs yang dijeda tidak dihitung), bukan symlink, maksimal 256 KB. Hanya membaca; dipakai agar paket docker tidak perlu mengimpor sites.
+// ProxySiteHosts: loopback port -> host names of the nginx sites (name.<suffix>) that forward to that port. Only *.conf files (paused sites do not count), no
+// symlinks, at most 256 KB. It only reads; it exists so that the docker package does not have to import sites.
 func ProxySiteHosts(sitesDir, tld string) map[string][]string {
 	files, _ := filepath.Glob(filepath.Join(sitesDir, "*.conf"))
 	sort.Strings(files)

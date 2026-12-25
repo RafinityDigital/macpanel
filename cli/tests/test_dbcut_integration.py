@@ -1,6 +1,6 @@
-"""Tes integrasi cutover dengan BINER ASLI pada instance sementara (layanan live tidak disentuh).
+"""Integration test of the cutover with the REAL BINARIES on temporary instances (live services are not touched).
 
-Jalankan: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbcut_integration.py
+Run: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbcut_integration.py
 """
 
 import os
@@ -15,7 +15,7 @@ from test_dbswitch_integration import ENABLED, PAIRS, have, seed
 def sb(request, tmp_path, monkeypatch):
     eng, old, new, probe = request.param
     if not ENABLED:
-        pytest.skip("integrasi dimatikan (set MACPANEL_DB_INTEGRATION=1)")
+        pytest.skip("integration tests are off (set MACPANEL_DB_INTEGRATION=1)")
     if not (have(eng, old, probe) and have(eng, new, probe)):
         pytest.skip(f"biner {eng} {old} atau {new} belum terpasang")
     monkeypatch.setenv("MACPANEL_DB_VERSIONS", str(tmp_path / "v.json"))
@@ -32,7 +32,7 @@ def sb(request, tmp_path, monkeypatch):
 
 
 def write_as_app(i, n):
-    """Coba INSERT sebagai pengguna proyek (bukan root), seperti aplikasi sungguhan. Mengembalikan returncode."""
+    """Try an INSERT as the project user (not root), like a real app. Returns the returncode."""
     if i.eng == "pgsql":
         return sw.sh(
             [i.bin + "psql", "-h127.0.0.1", f"-p{i.port}", "-Uapp1", "-d", "app1", "-At", "-c", f"INSERT INTO logs(msg) VALUES ('w{n}')"], {"PGPASSWORD": "rahasia-uji-1"}, check=False
@@ -45,7 +45,7 @@ def test_freeze_blocks_application_writes_and_unfreeze_restores_them(sb):
     src, drv, _ = sb
     assert write_as_app(src, 1) == 0
     drv.freeze()
-    assert write_as_app(src, 2) != 0, "aplikasi masih bisa menulis saat beku"
+    assert write_as_app(src, 2) != 0, "the app can still write while frozen"
     drv.unfreeze()
     assert write_as_app(src, 3) == 0
 
@@ -65,7 +65,7 @@ def test_full_cutover_leaves_new_version_serving_on_the_live_port(sb, tmp_path):
         assert sw.pg_cli(drv.dst, "SELECT version()").stdout.startswith("PostgreSQL " + new)
     else:
         assert sw.my_cli(drv.dst, "SELECT VERSION()").stdout.startswith(new)
-    assert write_as_app(drv.dst, 9) == 0, "versi baru harus menerima tulis"
+    assert write_as_app(drv.dst, 9) == 0, "the new version must accept writes"
     for f in (tmp_path / "w").iterdir():
         assert oct(f.stat().st_mode & 0o777) == "0o600"
     assert any("cocok" in x for x in logs)
@@ -77,18 +77,18 @@ def test_failed_activation_restarts_source_with_data_and_writes_enabled(sb, tmp_
     real = drv.activate_dst
 
     def boom():
-        real()  # tujuan benar-benar dipindah ke port live, lalu kita gagalkan
+        real()  # the target really is moved to the live port, then it is made to fail
         raise sw.SwitchError("simulasi gagal setelah aktivasi")
 
     monkeypatch.setattr(drv, "activate_dst", boom)
     with pytest.raises(sw.SwitchError, match="sumber dipulihkan"):
         dbcut.switch(drv, new, tmp_path / "w", log=lambda m: None)
     assert dbver.active(src.eng) == dbver.DEFAULTS[src.eng]
-    assert drv.dst is None, "tujuan harus dibuang"
+    assert drv.dst is None, "the target must be discarded"
     assert src.started
     after = sw.fingerprint(src)
     assert sw.diff(before, after) == []
-    assert write_as_app(src, 7) == 0, "sumber harus bisa menulis lagi setelah rollback"
+    assert write_as_app(src, 7) == 0, "the source must be writable again after the rollback"
 
 
 def test_failed_verification_changes_nothing_and_thaws(sb, tmp_path, monkeypatch):

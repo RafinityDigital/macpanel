@@ -27,22 +27,22 @@ afterEach(() => {
 
 const sess = (o: Record<string, unknown>) => ({ id: 1, browser: "Chrome", os: "Linux", ip: "100.64.0.20", device: "laptop", created: 1, last_seen: 2, expires: 3, current: false, ...o });
 
-describe("kartu Sesi aktif", () => {
-  it("sesi ini ditandai dan tidak punya tombol Keluarkan; sesi lain bisa dikeluarkan lewat konfirmasi", async () => {
+describe("Active sessions card", () => {
+  it("this session is marked and has no Sign out button; another session can be signed out after a confirmation", async () => {
     data = { "/api/me/sessions": { sessions: [sess({ id: 1, current: true }), sess({ id: 2, browser: "", os: "", ip: "192.168.1.9", device: "" })], tailnet_error: null, idle_minutes: 30 } };
     render(<SessionsCard />);
     await waitFor(() => expect(document.querySelectorAll("tbody tr").length).toBe(2));
     const [mine, other] = [...document.querySelectorAll("tbody tr")];
     expect(mine.textContent).toMatch(/Perangkat ini|This device/);
     expect(mine.querySelector("button")).toBeNull();
-    expect(other.textContent).toContain("-"); // browser tidak dikenal: tidak ditebak
+    expect(other.textContent).toContain("-"); // unknown browser: not guessed
     expect(other.textContent).toContain("192.168.1.9");
     fireEvent.click(other.querySelector("button")!);
     const dialog = await screen.findByRole("dialog");
     fireEvent.click([...dialog.querySelectorAll("button.btn-danger")][0]);
     await waitFor(() => expect(posts).toEqual([{ path: "/api/me/sessions/revoke", body: { id: 2 } }]));
   });
-  it("tanpa sesi lain: tombol keluarkan semua tidak tampil", async () => {
+  it("no other sessions: the button that signs all of them out does not show", async () => {
     data = { "/api/me/sessions": { sessions: [sess({ current: true })], tailnet_error: null, idle_minutes: 30 } };
     render(<SessionsCard />);
     await waitFor(() => expect(document.querySelectorAll("tbody tr").length).toBe(1));
@@ -50,12 +50,12 @@ describe("kartu Sesi aktif", () => {
   });
 });
 
-describe("lama sebelum panel keluar sendiri", () => {
+describe("time before the panel signs out by itself", () => {
   const sessions = (idle: number, extra: Record<string, unknown> = { idle_choices: [15, 30, 60, 240, 720] }) => ({ "/api/me/sessions": { sessions: [sess({ current: true })], tailnet_error: null, idle_minutes: idle, ...extra } });
   const pick = () => screen.queryByLabelText<HTMLSelectElement>("Keluar sendiri setelah");
   const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Simpan" });
 
-  it("admin memilih lamanya; yang tersimpan langsung terbaca di keterangan kartunya", async () => {
+  it("an admin chooses the time; the saved value shows right away in the description of the card", async () => {
     data = sessions(30);
     render(<SessionsCard />);
     await waitFor(() => expect(pick()).toBeTruthy());
@@ -70,7 +70,7 @@ describe("lama sebelum panel keluar sendiri", () => {
     expect(pick()!.value).toBe("60");
     expect(save().disabled).toBe(true);
   });
-  it("pilihan yang belum disimpan bertahan saat daftar sesi disegarkan", async () => {
+  it("an unsaved choice survives a refresh of the session list", async () => {
     data = sessions(30);
     render(<SessionsCard />);
     await waitFor(() => expect(pick()).toBeTruthy());
@@ -79,13 +79,13 @@ describe("lama sebelum panel keluar sendiri", () => {
     expect(pick()!.value).toBe("240");
     expect(save().disabled).toBe(false);
   });
-  it("12 jam: keterangannya tidak menyebut dua batas yang sama", async () => {
+  it("12 hours: the description does not name the same limit twice", async () => {
     data = sessions(720);
     render(<SessionsCard />);
     await waitFor(() => expect(document.body.textContent).toMatch(/berakhir sendiri 12 jam sejak masuk/));
     expect(document.body.textContent).not.toMatch(/tidak disentuh atau/);
   });
-  it("akun hanya-baca dan server tanpa pilihan: tidak ada kontrolnya, lamanya tetap disebut", async () => {
+  it("a read-only account and a server without choices: no control, the time is still stated", async () => {
     role = "viewer";
     data = sessions(60);
     render(<SessionsCard />);
@@ -119,15 +119,15 @@ const access = (o: Record<string, unknown> = {}) => ({
 const box = (name: string) => [...document.querySelectorAll<HTMLLIElement>("li.sec-pick")].find((l) => l.textContent!.includes(name))!.querySelector("input")!;
 const saveBtn = () => document.querySelector<HTMLButtonElement>(".sec-foot .btn-primary")!;
 
-describe("kartu Perangkat yang boleh membuka panel", () => {
-  it("Mac mini terkunci tercentang; mencabut perangkat yang sedang dipakai menonaktifkan Simpan dengan alasan", async () => {
+describe("Devices allowed to open the panel card", () => {
+  it("the Mac mini is locked as checked; removing the device in use disables Save, with a reason", async () => {
     data = { "/api/security/panel-access": access() };
     render(<PanelAccessCard />);
     await waitFor(() => expect(document.querySelectorAll("li.sec-pick").length).toBe(3));
     const miniRow = [...document.querySelectorAll("li.sec-pick")].find((l) => l.textContent!.includes("mini"))!;
-    expect(miniRow.querySelector("input")).toBeNull(); // selalu diizinkan: ikon kunci, bukan kotak centang
+    expect(miniRow.querySelector("input")).toBeNull(); // always allowed: a lock icon, not a checkbox
     expect(miniRow.textContent).toMatch(/Selalu diizinkan|Always allowed/);
-    expect(saveBtn().disabled).toBe(true); // belum ada perubahan
+    expect(saveBtn().disabled).toBe(true); // no changes yet
     fireEvent.click(box("phone"));
     expect(saveBtn().disabled).toBe(false);
     fireEvent.click(box("laptop"));
@@ -140,7 +140,7 @@ describe("kartu Perangkat yang boleh membuka panel", () => {
     fireEvent.click(dialog.querySelector<HTMLButtonElement>(".btn-primary")!);
     await waitFor(() => expect(posts).toEqual([{ path: "/api/security/panel-access", body: { ips: ["100.64.0.20", "100.64.0.30"], sha: "abc", enable: false } }]));
   });
-  it("centang yang belum disimpan tidak hilang saat data dimuat ulang", async () => {
+  it("an unsaved checkmark is not lost when the data is reloaded", async () => {
     data = { "/api/security/panel-access": access() };
     render(<PanelAccessCard />);
     await waitFor(() => expect(document.querySelectorAll("li.sec-pick").length).toBe(3));
@@ -149,10 +149,10 @@ describe("kartu Perangkat yang boleh membuka panel", () => {
     await act(async () => { await refreshAll(); });
     expect(box("phone").checked).toBe(true);
     expect(saveBtn().disabled).toBe(false);
-    fireEvent.click(document.querySelector<HTMLButtonElement>(".sec-foot .row-end .btn:not(.btn-primary)")!); // Batalkan perubahan
+    fireEvent.click(document.querySelector<HTMLButtonElement>(".sec-foot .row-end .btn:not(.btn-primary)")!); // Discard changes
     expect(box("phone").checked).toBe(false);
   });
-  it("belum aktif: tombol Aktifkan, semua perangkat tercentang, dan peringatan jelas", async () => {
+  it("not enabled: an Enable button, all devices checked, and a clear warning", async () => {
     data = { "/api/security/panel-access": access({ mode: "tailnet", exists: false, sha: "", devices: access().devices.map((d) => ({ ...d, allowed: true })) }) };
     render(<PanelAccessCard />);
     await waitFor(() => expect(saveBtn()).toBeTruthy());
@@ -161,7 +161,7 @@ describe("kartu Perangkat yang boleh membuka panel", () => {
     expect(box("phone").checked).toBe(true);
     expect(document.body.textContent).toMatch(/Belum aktif|Not enabled/);
   });
-  it("tailnet tidak terbaca atau config tak dikenal: tidak bisa diubah", async () => {
+  it("unreadable tailnet or unknown config: cannot be changed", async () => {
     data = { "/api/security/panel-access": access({ tailnet_error: "timeout" }) };
     render(<PanelAccessCard />);
     await waitFor(() => expect(document.querySelector("fieldset")).toBeTruthy());

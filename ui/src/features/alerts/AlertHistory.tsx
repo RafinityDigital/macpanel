@@ -7,7 +7,7 @@ import { Chip, EmptyState } from "../../ui";
 
 interface AlertEvent { id: number; level: "bad" | "warn"; alert: AlertItem; at: number; ended: number }
 
-/** Kejadian 30 hari terakhir: kapan muncul dan kapan selesai. Mengosongkan hanya menghapus yang sudah selesai. */
+/** Events of the last 30 days: when they appeared and when they were resolved. Clearing removes only the resolved ones. */
 export default function AlertHistory({ admin }: { admin: boolean }) {
   const t = useT();
   const [rows, setRows] = useState<AlertEvent[] | null>(null);

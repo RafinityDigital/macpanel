@@ -33,14 +33,14 @@ vi.mock("../api", () => ({
 import Backups from "./Backups";
 
 const card = () => screen.getByRole("heading", { name: /^Backup terakhir|^Latest backup/ }).closest("section") as HTMLElement;
-/** Kartunya sudah ada sejak memuat; isinya (`dl`) baru muncul setelah daftar terbaca. */
+/** The card is there from loading on; its content (`dl`) only appears once the list has been read. */
 const status = async () => { await waitFor(() => expect(card().querySelector("dl")).not.toBeNull()); return card(); };
 
-describe("kartu Backup terakhir", () => {
+describe("Latest backup card", () => {
   beforeEach(() => { setLang("id"); reads = 0; offsite = true; active = EXT; down = false; cfg = { ...cfg, enabled: true, every_days: 1 }; });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("daftar gagal dibaca: kartunya tetap ada dan mengatakannya, bukan hilang; Coba lagi memulihkannya", async () => {
+  it("the list cannot be read: the card stays and says so instead of disappearing; Try again restores it", async () => {
     backups = [row("a", 1)];
     down = true;
     render(<Backups />);
@@ -50,7 +50,7 @@ describe("kartu Backup terakhir", () => {
     expect((await status()).textContent).toContain("Arsip");
   });
 
-  it("satu-satunya backup ada di disk yang sama dengan datanya: tidak pernah hijau", async () => {
+  it("the only backup is on the same disk as the data: never green", async () => {
     backups = [row("a", 0.5, { loc: "internal" })];
     offsite = false;
     render(<Backups />);
@@ -59,12 +59,12 @@ describe("kartu Backup terakhir", () => {
     expect(c.textContent).toContain("disk yang sama dengan datanya");
     expect(c.querySelector(".chip-ok")).toBeNull();
     cleanup();
-    offsite = true; // ada salinan terbaru di disk lain
+    offsite = true; // there is a recent copy on another disk
     render(<Backups />);
     expect(within(await status()).getByText("Bisa dibaca")).toBeTruthy();
   });
 
-  it(".env dan kata sandi yang tidak ikut dikatakan, dengan tautan ke caranya; isi ditulis dengan kata, bukan nama berkas", async () => {
+  it(".env and passwords that are left out are mentioned, with a link to the instructions; the contents are described in words, not file names", async () => {
     backups = [row("a", 1, { files: ["developer.tar.gz", "postgres-all.sql.gz", "SHA256SUMS"] })];
     render(<Backups />);
     const c = await status();
@@ -98,7 +98,7 @@ describe("kartu Backup terakhir", () => {
     await waitFor(() => expect(posts).toEqual([["/api/backups/delete", { names: [TWIN, OLD], locs: ["internal", "internal"] }]]));
   });
 
-  it("backup sebagian tidak disebut aman: yang tidak ikut disebut, dengan jalan memperbaikinya; backup lengkap tidak diberi keterangan", async () => {
+  it("a partial backup is not called safe: what was left out is named, with a way to fix it; a complete backup gets no note", async () => {
     backups = [row("a", 0.5, { skipped: ["mariadb", "pgsql"] })];
     render(<Backups />);
     const c = await status();
@@ -112,7 +112,7 @@ describe("kartu Backup terakhir", () => {
     expect((await status()).textContent).not.toMatch(/yang tidak ikut|Sebagian|Tidak bisa disalin/);
   });
 
-  it("menjawab kapan, di disk mana, dan jadwalnya", async () => {
+  it("answers when, on which disk, and on what schedule", async () => {
     backups = [row("a", 0.5)];
     render(<Backups />);
     const c = await status();
@@ -122,7 +122,7 @@ describe("kartu Backup terakhir", () => {
     expect(c.textContent).toContain("Bisa dibaca");
   });
 
-  it("disk dicabut: dikatakan, menyebut backup yang masih bisa dibaca, dan Periksa lagi benar-benar membaca ulang", async () => {
+  it("disk unplugged: says so, names the backup that can still be read, and Check again really reads again", async () => {
     backups = [row("a", 1, { available: false }), row("b", 5, { loc: "internal" })];
     render(<Backups />);
     const c = await status();
@@ -133,19 +133,19 @@ describe("kartu Backup terakhir", () => {
     await waitFor(() => expect(reads).toBeGreaterThan(before));
   });
 
-  it("salinan yang terputus tidak dihitung sebagai backup terakhir dan ditandai di daftar", async () => {
+  it("an interrupted copy does not count as the latest backup and is marked in the list", async () => {
     backups = [row("putus", 0.1, { files: ["developer.tar.gz"] }), row("utuh", 9)];
     render(<Backups />);
     const c = await status();
     await waitFor(() => expect(c.textContent).toContain("Terlambat"));
     expect(c.textContent).toContain("9 hari lalu");
     expect(screen.getByText("Terputus").className).toContain("chip-warn");
-    // yang dilindungi dari penghapusan adalah backup utuh terbaru, bukan sisa salinan yang terputus
+    // what is protected from deletion is the latest intact backup, not the remains of an interrupted copy
     expect(screen.getByRole("checkbox", { name: /utuh \(terbaru, tidak bisa dihapus\)/ })).toHaveProperty("disabled", true);
     expect(screen.getByRole("checkbox", { name: "Pilih backup putus" })).toHaveProperty("disabled", false);
   });
 
-  it("belum ada backup utuh, jadwal mati, dan jadwal tiap beberapa hari ditulis apa adanya", async () => {
+  it("no intact backup yet, schedule off, and a schedule every few days are written as they are", async () => {
     backups = [];
     cfg = { ...cfg, enabled: false };
     render(<Backups />);
@@ -162,7 +162,7 @@ describe("kartu Backup terakhir", () => {
     expect(document.body.textContent).not.toMatch(/Berjalan otomatis tiap hari/);
   });
 
-  it("pembersihan menyebut disk yang dibersihkan, dan pratinjaunya gugur saat lokasi aktif berganti", async () => {
+  it("the cleanup names the disk being cleaned, and its preview is dropped when the active location changes", async () => {
     backups = [row("a", 1, { available: false }), row("b", 2, { loc: "internal" })];
     render(<Backups />);
     await status();
@@ -172,13 +172,13 @@ describe("kartu Backup terakhir", () => {
     const d = screen.getByRole("dialog");
     expect(d.textContent).toContain("dihapus permanen dari Arsip");
     fireEvent.click(within(d).getByRole("button", { name: "Batal" }));
-    active = "internal"; // lokasi diganti: server akan menghitung ulang di disk internal, bukan daftar yang sedang tampil
+    active = "internal"; // location changed: the server will recalculate on the internal disk, not use the list on the screen
     fireEvent.click(screen.getByRole("button", { name: "Periksa lagi" }));
     await waitFor(() => expect(document.body.textContent).toContain("Hapus backup di disk internal yang"));
     expect(screen.queryByRole("button", { name: "Hapus 1 backup" })).toBeNull();
   });
 
-  it("alasan 'salinan yang terputus' diterjemahkan di pratinjau pembersihan", async () => {
+  it("the reason 'interrupted copy' is translated in the cleanup preview", async () => {
     setLang("en");
     backups = [row("a", 1)];
     render(<Backups />);

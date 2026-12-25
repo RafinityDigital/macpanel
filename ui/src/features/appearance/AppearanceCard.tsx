@@ -6,7 +6,7 @@ import { useT } from "../../i18n";
 import { setAccent, setDevicePref, setSkin, useAccent, useHasDeviceSkin, useSkin, useThemePref, type Pref } from "../../settings";
 import { ACCENTS, DEFAULT_SKIN, isHex, SKINS, type Mode, type Skin } from "../../skins";
 
-// Ikon: Palette = tampilan (relevan: pemilih gaya dan warna), Check = pilihan aktif, RotateCcw = kembali ke bawaan gaya.
+// Icons: Palette = appearance (relevant: style and color picker), Check = active choice, RotateCcw = back to the default of the style.
 
 const MODES: { id: Pref; key: string }[] = [
   { id: "system", key: "theme.system" },
@@ -16,7 +16,7 @@ const MODES: { id: Pref; key: string }[] = [
 
 function Swatch({ skin, mode }: { skin: Skin; mode: Mode }) {
   const s = SKINS.find((x) => x.id === skin)!.preview[mode];
-  // Pratinjau kecil dari warna asli gaya (bukan gambar): latar, kartu, dua garis teks, dan satu tombol aksen.
+  // A small preview from the real colors of the style (not an image): background, card, two lines of text, and one accent button.
   return (
     <span className="skin-prev" style={{ background: s.bg, borderColor: s.ink }} aria-hidden="true">
       <span className="skin-prev-card" style={{ background: s.surface, borderColor: s.ink }}>

@@ -1,7 +1,7 @@
-"""Batas antar-modul labcli (docs/architecture/README.md, "Aturan CLI" nomor 1), pasangan internal/archtest di sisi Go.
+"""Boundaries between labcli modules (docs/architecture/README.md, "Aturan CLI" number 1), the counterpart of internal/archtest on the Go side.
 
-Impor di dalam fungsi ikut dihitung: siklus yang disembunyikan begitu tetap siklus, dan modulnya tidak bisa lagi dibaca atau dipindah sendiri-sendiri.
-KNOWN adalah utang yang sudah ada. Daftar itu hanya boleh mengecil: pecah satu kelompok, lalu hapus atau kecilkan barisnya.
+Imports inside functions count too: a cycle hidden that way is still a cycle, and its modules can no longer be read or moved on their own.
+KNOWN is the debt that already exists. That list may only shrink: break up a group, then delete or reduce its line.
 """
 
 import ast
@@ -35,7 +35,7 @@ def imports(name, lazy):
 
 
 def cycles(lazy):
-    """Kelompok modul yang saling mengimpor, langsung atau lewat modul lain."""
+    """Groups of modules that import each other, directly or through other modules."""
     graph = {m: imports(m, lazy) for m in MODULES}
 
     def reach(m):
@@ -65,4 +65,4 @@ def test_no_new_cycle_hidden_in_a_function():
 
 def test_solved_cycles_leave_the_list():
     now = cycles(lazy=True)
-    assert [sorted(k) for k in KNOWN if frozenset(k) not in now] == [], "kelompok ini sudah berubah: kecilkan atau hapus dari KNOWN"
+    assert [sorted(k) for k in KNOWN if frozenset(k) not in now] == [], "this group has changed: reduce it or remove it from KNOWN"

@@ -14,14 +14,14 @@ beforeEach(() => {
   S.setDevicePref("light");
 });
 
-describe("gaya dan aksen perangkat", () => {
-  it("bawaan Studio bila belum memilih atau nilai rusak", () => {
+describe("style and accent of the device", () => {
+  it("Studio is the default when nothing is chosen or the value is broken", () => {
     expect(S.currentSkin()).toBe("studio");
     expect(S.hasDeviceSkin()).toBe(false);
     localStorage.setItem("panel-skin", "<script>");
     expect(S.currentSkin()).toBe("studio");
   });
-  it("pilihan tersimpan selalu menang atas gaya bawaan, termasuk bawaan lama; null kembali ke Studio", () => {
+  it("a stored choice always wins over the default style, including the old default; null goes back to Studio", () => {
     for (const { id } of SKINS) {
       localStorage.setItem("panel-skin", id);
       S.applyAppearance();
@@ -31,7 +31,7 @@ describe("gaya dan aksen perangkat", () => {
     expect(localStorage.getItem("panel-skin")).toBeNull();
     expect(el.getAttribute("data-skin")).toBe("studio");
   });
-  it("theme-color mengikuti latar gaya dan mode", () => {
+  it("theme-color follows the background of the style and the mode", () => {
     document.head.insertAdjacentHTML("beforeend", '<meta name="theme-color" content="">');
     const color = () => document.querySelector('meta[name="theme-color"]')!.getAttribute("content");
     S.setSkin("laut");
@@ -41,34 +41,34 @@ describe("gaya dan aksen perangkat", () => {
     S.setSkin(null);
     expect(color()).toBe("#1a1a19");
   });
-  it("setSkin menyimpan dan memasang data-skin", () => {
+  it("setSkin stores the choice and sets data-skin", () => {
     S.setSkin("bengkel");
     expect(localStorage.getItem("panel-skin")).toBe("bengkel");
     expect(el.getAttribute("data-skin")).toBe("bengkel");
     S.setSkin("mesin");
     expect(el.getAttribute("data-skin")).toBe("mesin");
   });
-  it("aksen: hanya #rrggbb, huruf kecil; rusak diabaikan; null mengembalikan bawaan gaya", () => {
+  it("accent: only #rrggbb, lower case; broken values are ignored; null brings back the default of the style", () => {
     S.setAccent("#C2410C");
     expect(S.currentAccent()).toBe("#c2410c");
     S.setAccent("merah");
-    expect(S.currentAccent()).toBe("#c2410c"); // masukan rusak tidak menimpa
+    expect(S.currentAccent()).toBe("#c2410c"); // broken input does not overwrite it
     localStorage.setItem("panel-accent", "javascript:alert(1)");
     expect(S.currentAccent()).toBeNull();
     S.setAccent(null);
     expect(el.style.getPropertyValue("--accent")).toBe("");
   });
-  it("aksen memasang variabel aman kontras dan menghitung ulang saat mode berubah", () => {
+  it("an accent sets variables with safe contrast and recalculates them when the mode changes", () => {
     S.setSkin("bengkel");
     S.setAccent("#c6f432");
     expect(el.style.getPropertyValue("--accent")).toBe("#c6f432");
     const lightPrimary = el.style.getPropertyValue("--primary");
-    expect(lightPrimary).not.toBe("#c6f432"); // limau tidak terbaca sebagai teks di latar terang
+    expect(lightPrimary).not.toBe("#c6f432"); // lime is not readable as text on a light background
     S.setDevicePref("dark");
     expect(el.getAttribute("data-theme")).toBe("dark");
     expect(el.style.getPropertyValue("--primary")).not.toBe(lightPrimary);
   });
-  it("memilih warna bawaan menghapus semua variabel inline", () => {
+  it("choosing the default color removes all inline variables", () => {
     S.setAccent("#1d4ed8");
     expect(el.style.getPropertyValue("--primary")).not.toBe("");
     S.setAccent(null);

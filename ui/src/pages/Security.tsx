@@ -30,7 +30,7 @@ export default function Security() {
   );
 }
 
-/** Login dari perangkat atau IP yang belum pernah dipakai (24 jam terakhir). Tidak tampil bila tidak ada. */
+/** Sign-ins from a device or IP that was never used before (last 24 hours). Not shown when there are none. */
 function NewLogins() {
   const t = useT();
   const q = useLoad(() => get<{ rows: NewLoginRow[] }>("/api/security/new-logins"));
@@ -39,7 +39,7 @@ function NewLogins() {
   const [busy, setBusy] = useState(false);
   useExpire(err, () => setErr(""));
   const rows = q.data?.rows ?? [];
-  // Tidak terbaca bukan berarti tidak ada login baru.
+  // Unreadable does not mean that there are no new sign-ins.
   if (!q.data && q.error)
     return (
       <Card title={t("sec.new.title")}>
@@ -59,7 +59,7 @@ function NewLogins() {
       setBusy(false);
     }
   };
-  // Admin juga melihat login akun lain: "Ini saya" dan saran mengeluarkan sesi sendiri tidak berlaku untuk baris itu.
+  // An admin also sees sign-ins of other accounts: "This was me" and the advice to sign out your own session do not apply to those rows.
   const others = rows.some((r) => r.user !== me);
   return (
     <Card title={t("sec.new.title")} className="sec-new">

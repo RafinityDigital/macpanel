@@ -15,7 +15,7 @@ type AccountRow struct {
 	Self       bool   `json:"self"`
 	Display    string `json:"display_name"`
 	Avatar     string `json:"avatar"`
-	// LastLogin: waktu login berhasil terakhir (0 = belum pernah). Sessions: jumlah sesi penuh yang masih hidup (belum kedaluwarsa dan belum menganggur terlalu lama).
+	// LastLogin: time of the last successful sign-in (0 = never). Sessions: number of full sessions still alive (not expired and not idle for too long).
 	LastLogin int64 `json:"last_login"`
 	Sessions  int   `json:"sessions"`
 }
@@ -48,7 +48,7 @@ func (s *Store) CreateAccount(name, passHash string, totpEnc []byte, role string
 	return err == nil
 }
 
-// SetTempPassword: kata sandi sementara dari admin; wajib diganti saat masuk. Semua sesi, perangkat tepercaya, dan token dicabut.
+// SetTempPassword: a temporary password from the admin; it must be changed at sign-in. All sessions, trusted devices and tokens are revoked.
 func (s *Store) SetTempPassword(uid int64, hash string) error {
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -69,8 +69,8 @@ func (s *Store) SetTempPassword(uid int64, hash string) error {
 	return tx.Commit()
 }
 
-// unlock menghapus hitungan percobaan salah satu akun; dipanggil saat kata sandinya diganti, supaya pemilik yang terkunci (juga oleh
-// tebakan orang lain) langsung bisa masuk. Hitungan per IP ikut dikosongkan karena tidak diketahui IP mana milik pemiliknya.
+// unlock clears the count of failed attempts of one account; called when its password is changed, so that an owner who is locked out (also by someone else's
+// guesses) can sign in right away. The counts per IP are cleared as well, because it is not known which IP is the owner's.
 func unlock(tx *sql.Tx, uid int64) error {
 	var name string
 	if err := tx.QueryRow("SELECT name FROM users WHERE id=?", uid).Scan(&name); err != nil {
@@ -101,7 +101,7 @@ func (s *Store) SetDisabled(name string, off bool) bool {
 
 func (s *Store) AdminsExcept(name string) int {
 	var n int
-	_ = s.DB.QueryRow("SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0 AND name<>?", name).Scan(&n) // gagal baca = n 0 = dianggap tidak ada admin lain (aman: penjaga menolak)
+	_ = s.DB.QueryRow("SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0 AND name<>?", name).Scan(&n) // read failure = n 0 = treated as no other admin (safe: the guard refuses)
 	return n
 }
 
@@ -164,7 +164,7 @@ func (s *Store) UserRows() []UserRow {
 	return out
 }
 
-// SetRole mengubah peran user dan mencabut sesinya agar peran baru langsung berlaku. Hanya "admin" atau "viewer".
+// SetRole changes the user's role and revokes their sessions so that the new role takes effect right away. Only "admin" or "viewer".
 func (s *Store) SetRole(name, role string) bool {
 	if role != "admin" && role != "viewer" {
 		return false
@@ -197,7 +197,7 @@ func (s *Store) ListUsers() []string {
 	return out
 }
 
-// DeleteUser menghapus user beserta sesi dan recovery code-nya (cascade). Mengembalikan false bila tidak ada.
+// DeleteUser deletes a user with their sessions and recovery codes (cascade). Returns false when there is no such user.
 func (s *Store) DeleteUser(name string) bool {
 	r, err := s.DB.Exec("DELETE FROM users WHERE name=?", name)
 	if err != nil {
@@ -207,7 +207,7 @@ func (s *Store) DeleteUser(name string) bool {
 	return n == 1
 }
 
-// SetPassword mengganti hash sandi dan mencabut semua sesi user kecuali sesi yang sedang dipakai.
+// SetPassword replaces the password hash and revokes all sessions of the user except the one in use.
 func (s *Store) SetPassword(uid int64, hash, keepSession string) error {
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -229,7 +229,7 @@ func (s *Store) SetPassword(uid int64, hash, keepSession string) error {
 	return tx.Commit()
 }
 
-// RenameUser mengganti nama login. Kata sandi, 2FA, recovery code, dan perangkat tepercaya tetap; sesi aktif dicabut.
+// RenameUser changes the sign-in name. The password, 2FA, recovery codes and trusted devices stay; active sessions are revoked.
 func (s *Store) RenameUser(oldName, newName string) bool {
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -249,7 +249,7 @@ func (s *Store) RenameUser(oldName, newName string) bool {
 	return tx.Commit() == nil
 }
 
-// Profile: nama tampilan dan avatar (kosong = awalan nama).
+// Profile: display name and avatar (empty = the initials of the name).
 func (s *Store) Profile(name string) (display, avatar string) {
 	_ = s.DB.QueryRow("SELECT display_name,avatar FROM users WHERE name=?", name).Scan(&display, &avatar)
 	return
@@ -264,7 +264,7 @@ func (s *Store) SetProfile(name, display, avatar string) bool {
 	return n == 1
 }
 
-// Lang: kode bahasa pilihan akun ("" = ikut browser). Divalidasi di handler terhadap daftar kode yang dikenal.
+// Lang: the language code the account chose ("" = follow the browser). Validated in the handler against the list of known codes.
 func (s *Store) Lang(name string) (l string) {
 	_ = s.DB.QueryRow("SELECT lang FROM users WHERE name=?", name).Scan(&l)
 	return

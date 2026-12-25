@@ -1,4 +1,4 @@
-"""Semua atau tidak sama sekali: pembersihan pekerjaan setengah jadi untuk galat apa pun, Ctrl+C, dan proses yang dihentikan (SIGTERM, SIGHUP)."""
+"""All or nothing: cleans up half-finished work on any error, on Ctrl+C, and when the process is stopped (SIGTERM, SIGHUP)."""
 
 import contextlib
 import signal
@@ -7,7 +7,7 @@ import sys
 
 @contextlib.contextmanager
 def stoppable():
-    """Di dalam blok ini SIGTERM dan SIGHUP menjadi SystemExit, jadi `except BaseException`/`finally` pemanggil sempat membereskan. SIGKILL tidak bisa."""
+    """Inside this block SIGTERM and SIGHUP become SystemExit, so the `except BaseException`/`finally` of the caller gets to clean up. Not with SIGKILL."""
 
     def stop(num, _frame):
         raise SystemExit(128 + num)
@@ -22,21 +22,21 @@ def stoppable():
 
 
 def hold_signals():
-    """Panggil di awal pembersihan: sinyal kedua tidak boleh memotongnya. stoppable() mengembalikan penangan semula."""
+    """Call this at the start of the cleanup: a second signal must not cut it short. stoppable() puts the original handlers back."""
     for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(s, signal.SIG_IGN)
 
 
 @contextlib.contextmanager
 def on_failure(undo, note):
-    """Jalankan `undo` lalu cetak `note` bila blok ini berhenti sebelum selesai."""
+    """Run `undo`, then print `note`, when this block stops before it is finished."""
     with stoppable():
         try:
             yield
         except BaseException as e:
             hold_signals()
             undo()
-            with contextlib.suppress(OSError):  # keluaran bisa sudah putus (panel mati)
+            with contextlib.suppress(OSError):  # the output may already be gone (the panel is down)
                 print(note, flush=True)
                 if not isinstance(e, (SystemExit, KeyboardInterrupt)):
                     print(f"lab: berhenti karena galat tak terduga: {type(e).__name__}: {e}", file=sys.stderr, flush=True)

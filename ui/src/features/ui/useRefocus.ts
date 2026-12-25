@@ -4,9 +4,9 @@ type Control = HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTe
 
 const adrift = () => !document.activeElement || document.activeElement === document.body;
 
-/** Kontrol yang dimatikan selama memproses melepas fokus ke <body>, jadi pengguna keyboard terlempar ke awal halaman. Selama halaman ini terbuka,
- *  fokus kembali ke kontrol itu begitu ia hidup lagi, atau ke kolom formulirnya bila tombolnya tetap mati karena kolomnya dikosongkan. Bila
- *  pengguna sudah berada di tempat lain, tidak ada yang dipindahkan. */
+/** A control that is disabled while processing drops the focus to <body>, so keyboard users are thrown back to the start of the page. While this page is open,
+ *  the focus returns to that control as soon as it is enabled again, or to the form field when the button stays disabled because the field was cleared. When
+ *  the user is already somewhere else, nothing is moved. */
 export function useRefocus() {
   useEffect(() => {
     let last: EventTarget | null = null;

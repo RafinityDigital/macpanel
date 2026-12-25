@@ -22,12 +22,12 @@ interface Row {
   at: number;
   size: number;
   files: string[];
-  /** Lokasi backup ("internal" atau /Volumes/<disk>) dan apakah disknya terpasang sekarang. */
+  /** Backup location ("internal" or /Volumes/<disk>) and whether its disk is mounted now. */
   loc: string;
   available: boolean;
-  /** Folder backup ini, jalur lengkap. */
+  /** The folder of this backup, full path. */
   path?: string;
-  /** Mesin database yang tidak ikut (backup sebagian); tidak ada = lengkap. */
+  /** Database engines that were left out (partial backup); absent = complete. */
   skipped?: string[];
 }
 
@@ -48,7 +48,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
   const act = activeOf(locs.data);
   const [moveAsk, setMoveAsk] = useState(false);
   const [mine, setBusy] = useState(false);
-  // Juga yang dimulai sebelum halaman ini dibuka, dari tab lain, atau dari perangkat lain.
+  // Also those started before this page was opened, from another tab, or from another device.
   const running = useTrackedJobs().some((j) => isActive(j.status) && !!j.action?.startsWith("backup_run"));
   const busy = mine || running;
   const [browse, setBrowse] = useState<string | null>(null);
@@ -113,7 +113,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
       {q.data ? (
         <BackupStatus rows={rows} cfg={cfg.data} copied={!!q.data.offsite} secrets={secrets.data && secretsMode(secrets.data)} onRecheck={() => { void q.reload(); void locs.reload(); }} />
       ) : (
-        // Gagal dibaca harus terlihat di sini juga: kartu yang hilang mudah disangka "tidak ada masalah dengan backup".
+        // A failed read must be visible here too: a missing card is easily taken for "no problem with the backups".
         <Card title={t("ops.bks.title")}><State loading={q.loading} error={q.error} onRetry={q.reload}>{null}</State></Card>
       )}
       <LocationCard q={locs} legacyOffsite={q.data?.offsite_info?.configured ? (q.data.offsite_info.dir ?? "") : ""} onChanged={() => { setSel([]); q.reload(); }} />
@@ -162,7 +162,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
                     <td>
                       <label className="rowhit" title={why}>
                         <input type="checkbox" className="rowcheck" disabled={!!why || !r.available} checked={selRows.includes(r)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, idOf(r)] : p.filter((x) => x !== idOf(r))))} aria-label={r === kept ? t("ops.bk.newestAria", { name: r.name }) : `${t("ops.bk.pick", { name: r.name })}${dup ? ` (${diskName(r.loc)})` : ""}`} />
-                        {/* Hanya tampil di susunan kartu (ponsel), tempat kotak centang tanpa kata tidak jelas milik apa. */}
+                        {/* Only shown in the card layout (phones), where it is not clear what a checkbox without words belongs to. */}
                         <span className="bk-pick" aria-hidden="true">{why ?? t("ops.col.select")}</span>
                       </label>
                     </td>
@@ -199,7 +199,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
           <Pager lv={lv} />
         </State>
       </Card>
-      {/* key: pratinjau berlaku untuk satu lokasi. Server menghitung ulang di lokasi aktif saat Hapus ditekan, jadi daftar lama tidak boleh tersisa setelah lokasinya diganti. */}
+      {/* key: a preview holds for one location. Delete makes the server recalculate at the active location, so no old list may remain once it changes. */}
       <CleanupCard key={activeId} tick={cfgTick} disk={locLabel(activeId, t("ops.bkl.internalIn"))} onChanged={() => { setSel([]); q.reload(); void locs.reload(); }} />
       <ExtrasCard />
       {delAsk && (
@@ -258,7 +258,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
   );
 }
 
-/** Sasaran aksi di dialog konfirmasi: backup mana saja, bukan hanya jumlahnya. */
+/** The targets of the action in the confirmation dialog: which backups, not just how many. */
 function SelList({ rows, name }: { rows: Row[]; name: (r: Row) => string }) {
   const t = useT();
   const MAX = 8;
@@ -282,7 +282,7 @@ function Schedule({ q, onSaved }: { q: ReturnType<typeof useLoad<BackupCfg>>; on
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
   const on = enabled ?? q.data?.enabled ?? true;
-  // null = belum disentuh. Kolom yang dikosongkan tetap kosong, tidak kembali ke nilai tersimpan di tengah mengetik.
+  // null = not touched yet. A field that was cleared stays empty and does not go back to the stored value while typing.
   const ev = every ?? String(q.data?.every_days ?? 1);
   const tm = time ?? q.data?.time ?? "02:30";
   const k = keep ?? String(q.data?.keep ?? 7);

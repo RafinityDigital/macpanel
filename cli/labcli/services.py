@@ -1,4 +1,4 @@
-"""lab service / app: layanan launchd, katalog aplikasi opsional, pemasang 9Router dan Docker."""
+"""lab service / app: launchd services, the catalog of optional apps, the installers for 9Router and Docker."""
 
 import argparse
 import json
@@ -38,7 +38,7 @@ def S(id, label, group, kind, name, **kw):
 
 
 def php_entries():
-    """Satu baris PHP-FPM per seri terpasang atau dikenal (core.phps). Formula-nya dari core.formula, jadi 8.5 = php@8.5 dan 8.6 = php."""
+    """One PHP-FPM row per installed or known series (core.phps). Its formula comes from core.formula, so 8.5 = php@8.5 and 8.6 = php."""
     return [
         S(
             f"php-{v}",
@@ -161,7 +161,7 @@ def brew_versions():
         parts = ln.split()
         if not parts:
             continue
-        # Beberapa keg lama bisa menumpuk; yang aktif adalah tujuan symlink opt/<formula>.
+        # Several old kegs can pile up; the active one is the target of the symlink opt/<formula>.
         active = os.path.basename(os.path.realpath(f"/opt/homebrew/opt/{parts[0]}"))
         out[parts[0]] = active if active in parts[1:] else parts[-1]
     return out
@@ -202,8 +202,8 @@ def launchd_loaded(label):
 
 
 def wait_unloaded(label):
-    """Tunggu job benar-benar lepas sesudah bootout (paling lama 90 detik). bootout selesai di latar: MariaDB menutup port dulu lalu menulis
-    sisa datanya, dan start yang datang selagi job masih dimuat tidak akan mengirim apa pun."""
+    """Wait until the job is really unloaded after bootout (at most 90 seconds). bootout finishes in the background: MariaDB closes its port first and then
+    writes the rest of its data, and a start that comes while the job is still loaded would not send anything to launchd."""
     for _ in range(180):
         if not launchd_loaded(label):
             return
@@ -211,8 +211,8 @@ def wait_unloaded(label):
 
 
 def launchd_disabled(label):
-    """True bila job ditandai disabled di launchd (bertahan melewati reboot). Tidak ada di daftar = enabled.
-    macOS 13+ menulis `=> disabled|enabled`, yang lebih lama `=> true|false` (true = disabled)."""
+    """True when the job is marked disabled in launchd (this survives a reboot). Not in the list = enabled.
+    macOS 13+ writes `=> disabled|enabled`, older versions `=> true|false` (true = disabled)."""
     r = sh(["/bin/launchctl", "print-disabled", f"gui/{UID}"])
     for ln in (r.stdout or "").splitlines():
         if f'"{label}"' in ln:
@@ -221,21 +221,21 @@ def launchd_disabled(label):
 
 
 def switched_off(c):
-    """True bila layanannya di-Stop, bukan mati sendiri (galat, gagal dimuat). Hanya Start yang menyalakannya lagi: restart, pengaturan, dan pembaruan tidak."""
+    """True when Stop turned the service off; it did not die (error, failed to load). Only Start turns it on again: restarts, settings, and updates do not."""
     if c["kind"] == "brew":
         return brew_status().get(c["name"]) == "none"
     if launchd_loaded(c["name"]):
         return False
-    return c["id"] == "docker" or launchd_disabled(c["name"])  # tanda disabled Docker milik sakelar nyala otomatisnya, jadi bukan bukti di-Stop
+    return c["id"] == "docker" or launchd_disabled(c["name"])  # Docker's disabled mark belongs to its autostart switch, so it does not prove a Stop
 
 
 def autostart_on(c):
-    """Nyala sendiri saat login/reboot? Hanya Docker (Colima) yang punya sakelar ini; layanan lain None."""
+    """Does it start by itself at login/reboot? Only Docker (Colima) has this switch; for other services None."""
     return (not launchd_disabled(c["name"])) if c["id"] == "docker" else None
 
 
 def snapshot():
-    # Satu panggilan `brew list` untuk semuanya; `brew services` (0,4 dtk) hanya dibaca bila ada layanan brew yang tidak merespons.
+    # One `brew list` call for everything; `brew services` (0.4 s) is only read when there is a brew service that does not respond.
     vers, rows, bst, pids = brew_versions(), [], None, job_pids()
     for c in CATALOG:
         if c["kind"] == "brew":
@@ -282,7 +282,7 @@ def snapshot():
 
 
 def set_autostart(c, value):
-    """lab service autostart docker on|off|status: hanya mengubah apakah VM naik sendiri saat login; tidak menyalakan/mematikan VM."""
+    """lab service autostart docker on|off|status: only changes whether the VM comes up by itself at login; it does not start or stop the VM."""
     if c["id"] != "docker":
         die(f"autostart hanya tersedia untuk Docker (Colima), bukan '{c['id']}'")
     if not (LAUNCH / f"{c['name']}.plist").exists():
@@ -336,21 +336,21 @@ def service(a):
             return
         public.off(argparse.Namespace(all=True, name=None))
         return
-    # Stop = tetap mati sesudah Mac dimulai ulang, sampai di-Start. `brew services stop` sudah begitu (plist-nya dilepas dari login); layanan launchd
-    # ditandai `disable`, yang bertahan melewati reboot, dan start/restart meng-`enable`-nya dulu.
-    # Docker (Colima) punya sakelar nyala otomatis sendiri, jadi start dan stop mengembalikan pilihan itu: VM 4 GB RAM tidak naik diam-diam.
-    # Didefinisikan sebelum percabangan: layanan brew (MySQL, Redis, ...) juga melewati pengecekan di bawah.
+    # Stop = stays off after a Mac restart, until Start. `brew services stop` already works that way (its plist is removed from login); launchd services are
+    # marked `disable`, which survives a reboot, and start/restart runs `enable` on them first.
+    # Docker (Colima) has its own autostart switch, so start and stop put that choice back: a VM with 4 GB of RAM does not come up silently.
+    # Defined before the branches: brew services (MySQL, Redis, ...) also go through the checks below.
     manual = c["id"] == "docker"
     if manual and a.act in ("start", "restart"):
         from labcli import dockerloc
 
-        # Insiden 2026-12-20: Colima dinyalakan saat SSD data belum terpasang -> VM naik tanpa disk data, disk boot membesar,
-        # dan setiap start sesudahnya gagal. Tolak sebelum apa pun diubah (VM yang sedang jalan dibiarkan pada restart).
+        # Incident on 2026-12-20: Colima was started while the data SSD was not mounted -> the VM came up without its data disk, the boot disk grew, and every
+        # start after that failed. Refuse before anything is changed (a VM that is already running is left alone on restart).
         err = dockerloc.datadisk_problem()
         if err:
             die(err)
         dk_guard_plist()
-    if a.act == "restart" and switched_off(c):  # mis. tab lama yang masih menampilkan tombolnya
+    if a.act == "restart" and switched_off(c):  # e.g. an old tab that still shows the button
         die(f"{c['label']} sedang dimatikan, jadi tidak dimulai ulang. Nyalakan dengan Mulai, atau: lab service start {c['id']}")
     if a.act in ("start", "restart") and probe(c) and foreign(c, job_pids()):  # else the other program would pass for this service below
         who = preflight.port_user(c["port"]) or dict(name="", pid=None)
@@ -359,16 +359,16 @@ def service(a):
         die(f"port {c['port']} sedang dipakai program milik pengguna lain, jadi {c['label']} tidak dinyalakan. Untuk melihat namanya: sudo lsof -nP -iTCP:{c['port']} -sTCP:LISTEN")
     was_auto = autostart_on(c) if manual else None
     tgt = f"gui/{UID}/{c['name']}"
-    held = None  # hasil `launchctl disable` pada stop
+    held = None  # the result of `launchctl disable` on stop
     if c["kind"] == "brew":
         r = sh(brew_service_argv(a.act, c["name"]))
     else:
         plist = str(LAUNCH / f"{c['name']}.plist")
         lc = lambda *args: sh(["/bin/launchctl", *args])  # noqa: E731
         if a.act in ("start", "restart"):
-            sh(["/bin/launchctl", "enable", tgt])  # label yang ditandai disabled menolak bootstrap
+            sh(["/bin/launchctl", "enable", tgt])  # a label that is marked disabled refuses bootstrap
         if a.act == "restart":
-            # bootout (SIGTERM, shutdown bersih) lalu bootstrap; kickstart -k memakai SIGKILL dan membahayakan database
+            # bootout (SIGTERM, a clean shutdown) and then bootstrap; kickstart -k uses SIGKILL and puts a database at risk
             if launchd_loaded(c["name"]):
                 sh(["/bin/launchctl", "bootout", tgt])
                 wait_unloaded(c["name"])
@@ -380,14 +380,14 @@ def service(a):
             if manual:
                 if not was_auto:
                     sh(["/bin/launchctl", "disable", tgt])
-                # bootout hanya melepas job `colima start --foreground`; VM (limactl/Virtualization) bisa tetap hidup dan memakai 4 GB
+                # bootout only unloads the `colima start --foreground` job; the VM (limactl/Virtualization) can stay alive and use 4 GB
                 try:
                     sh([str(DK_COLIMA), "stop"], timeout=150)
                 except subprocess.TimeoutExpired:
                     die("VM Docker belum berhenti setelah 150 detik; coba lagi, atau matikan paksa di terminal: colima stop --force")
                 dk_reap_usernet()
             elif not r.returncode or "No such process" in (r.stderr or ""):
-                # sebelum menunggu: listrik yang padam selagi MariaDB menulis sisa datanya tidak boleh membuatnya menyala lagi (RunAtLoad)
+                # before waiting: a power cut while MariaDB writes the rest of its data must not make it start again (RunAtLoad)
                 held = sh(["/bin/launchctl", "disable", tgt])
             if not r.returncode:
                 wait_unloaded(c["name"])
@@ -398,13 +398,13 @@ def service(a):
         else:
             r = sh(["/usr/bin/true"])
     if manual and a.act in ("start", "restart") and not was_auto:
-        # `enable` hanya dibutuhkan untuk bootstrap. Tanpa ini Colima yang dinyalakan lewat panel tetap naik sendiri setelah reboot
-        # padahal autostart mati. Job yang sudah berjalan tidak terpengaruh oleh disable.
+        # `enable` is only needed for bootstrap. Without this, a Colima that was started from the panel would still come up by itself after a reboot although
+        # autostart is off. A job that is already running is not affected by disable.
         sh(["/bin/launchctl", "disable", tgt])
-    if r.returncode and not (a.act == "stop" and "No such process" in (r.stderr or "")):  # stop pada layanan yang sudah mati = sudah tercapai
+    if r.returncode and not (a.act == "stop" and "No such process" in (r.stderr or "")):  # stop on a service that is already off = already achieved
         die((r.stderr or r.stdout).strip()[-300:] or "gagal")
     want = a.act != "stop"
-    for _ in range(600 if c["id"] == "docker" else 120 if c["id"] in ("9router", "mariadb") else 20):  # 9router menyiapkan runtime SQLite saat start pertama (±20 dtk)
+    for _ in range(600 if c["id"] == "docker" else 120 if c["id"] in ("9router", "mariadb") else 20):  # first 9router start sets up the SQLite runtime (±20 s)
         time.sleep(0.5)
         if probe(c) == want:
             break
@@ -416,25 +416,25 @@ def service(a):
     print(f"OK: {c['label']} {'berjalan' if now else 'berhenti'}")
 
 
-# Layanan brew yang memakai plist sendiri (bind loopback). `brew services start|restart <f>` TANPA --file menulis ulang
-# ~/Library/LaunchAgents/sh.brew.<f>.plist dari formula bawaan (mailpit/httpd lalu mendengar di semua antarmuka).
-# Karena itu setiap start/restart layanan brew dari lab (termasuk alur update) WAJIB lewat brew_service_argv/restart_brew.
+# Brew services that use their own plist (loopback bind). `brew services start|restart <f>` WITHOUT --file rewrites ~/Library/LaunchAgents/sh.brew.<f>.plist
+# from the stock formula (mailpit/httpd then listen on all interfaces). That is why every start/restart of a brew service from lab (including the update flow)
+# MUST go through brew_service_argv/restart_brew.
 CUSTOM_PLIST = {"mailpit": lambda: mailpit_plist(), "httpd": lambda: httpd_plist()}
 
 
 def brew_service_argv(act, name):
-    """argv `brew services <act> <formula>` yang menghormati plist kustom lab untuk start/restart."""
+    """argv of `brew services <act> <formula>` that respects lab's custom plist for start/restart."""
     extra = [f"--file={CUSTOM_PLIST[name]()}"] if act in ("start", "restart") and name in CUSTOM_PLIST else []
     return [BREW, "services", act, name, *extra]
 
 
 def restart_brew(name):
-    """Restart satu layanan brew lewat jalur lab (plist kustom dipertahankan). Mengembalikan CompletedProcess."""
+    """Restart one brew service the lab way (its custom plist is kept). Returns a CompletedProcess."""
     return sh(brew_service_argv("restart", name))
 
 
 def mailpit_plist():
-    """Plist bawaan Homebrew membuka Mailpit di semua antarmuka (LAN, tanpa login). Pakai plist sendiri yang terikat ke loopback."""
+    """The plist that Homebrew ships opens Mailpit on all interfaces (LAN, no login). Use a separate plist that is bound to loopback."""
     import plistlib
 
     f = HOME / ".config/macminiops/mailpit.plist"
@@ -456,7 +456,7 @@ def mailpit_plist():
 
 
 def httpd_plist():
-    """Plist bawaan Homebrew memakai config bawaan (Listen 8080 di semua antarmuka). Pakai config sendiri yang terikat ke loopback."""
+    """The plist that Homebrew ships uses the default config (Listen 8080 on all interfaces). Use a separate config that is bound to loopback."""
     import plistlib
 
     from labcli import apache
@@ -503,13 +503,13 @@ NR_NPM = HOME / ".local/share/mise/shims/npm"
 
 def nr_plist():
     cli = NR_DIR / "node_modules/9router/cli.js"
-    # --host 127.0.0.1 WAJIB: bawaan 9router adalah 0.0.0.0 (terbuka ke semua jaringan). HOSTNAME ikut dipaksa karena server Next membacanya.
+    # --host 127.0.0.1 is REQUIRED: the default of 9router is 0.0.0.0 (open to every network). HOSTNAME is forced as well because the Next server reads it.
     return {
         "Label": NR_LABEL,
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 30,
-        # Tanpa ProcessType=Background: macOS menjalankannya di core efisiensi dengan I/O dibatasi (~3,5x lebih lambat).
+        # No ProcessType=Background: macOS would run it on the efficiency cores with limited I/O (~3.5x slower).
         "Umask": 63,
         "ProgramArguments": [str(NR_NODE), str(cli), "--host", "127.0.0.1", "--port", str(NR_PORT), "--no-browser", "--skip-update", "--log"],
         "WorkingDirectory": str(NR_DIR),
@@ -524,7 +524,7 @@ def nr_site():
 
 
 def nr_install():
-    """Plist ditulis PALING AKHIR: keberadaannya berarti "terpasang" di panel, jadi langkah yang gagal sebelumnya bisa diulang."""
+    """The plist is written LAST: its existence means "installed" in the panel, so a step that failed before it can be repeated."""
     import plistlib
 
     plist, cli = LAUNCH / f"{NR_LABEL}.plist", NR_DIR / "node_modules/9router/cli.js"
@@ -582,13 +582,13 @@ DK_NETS = HOME / ".colima/_lima/_networks"
 DK_COLIMA = Path("/opt/homebrew/bin/colima")
 
 
-DK_VM = HOME / ".colima/_lima/colima"  # folder VM; hilang setelah `colima delete` berhasil
+DK_VM = HOME / ".colima/_lima/colima"  # the VM folder; gone after a successful `colima delete`
 
 
-# Pembungkus LaunchAgent: autostart saat login (atau KeepAlive) tidak boleh menyalakan Colima tanpa disk datanya.
-# Symlink disk data yang target-nya tidak ada (disk eksternal belum terpasang) -> keluar tanpa menyalakan apa pun;
-# launchd mencoba lagi tiap ThrottleInterval (30 dtk), jadi Docker naik sendiri setelah disk terpasang.
-# Skrip tetap (tanpa masukan pengguna); argumen colima diteruskan sebagai "$@", tidak disisipkan ke skrip.
+# LaunchAgent wrapper: an autostart at login (or KeepAlive) must not start Colima without its data disk.
+# A data disk symlink whose target does not exist (the external disk is not mounted yet) -> exit without starting anything; launchd tries again every
+# ThrottleInterval (30 s), so Docker comes up by itself once the disk is mounted.
+# The script is fixed (no user input); the colima arguments are passed on as "$@", not inserted into the script.
 DK_GUARD = (
     'l="$HOME/.colima/_lima/_disks/colima"; '
     'if [ -L "$l" ] && [ ! -d "$l/" ]; then '
@@ -602,13 +602,13 @@ def dk_guarded(argv):
 
 
 def dk_guard_plist():
-    """Plist Colima lama (dipasang sebelum pembungkus ada) menjalankan colima langsung: bungkus argumennya apa adanya."""
+    """An old Colima plist (installed before the wrapper existed) runs colima directly: wrap its arguments as they are."""
     import plistlib
 
     f = LAUNCH / f"{DK_LABEL}.plist"
     try:
         d = plistlib.loads(f.read_bytes())
-    except Exception:  # plist tidak ada/rusak: biarkan, launchctl yang melaporkan
+    except Exception:  # plist missing or broken: leave it, launchctl will report it
         return
     args = d.get("ProgramArguments") if isinstance(d, dict) else None
     if not (isinstance(args, list) and args and str(args[0]).endswith("/colima")):
@@ -619,11 +619,11 @@ def dk_guard_plist():
 
 
 def dk_reap_usernet(run=None, kill=None):
-    """Hentikan `limactl usernet -p ~/.colima/_lima/_networks/...` yatim milik pengguna ini.
+    """Stop orphaned `limactl usernet -p ~/.colima/_lima/_networks/...` processes of this user.
 
-    Setiap `colima start` yang gagal meninggalkan satu proses usernet (13 dalam 6 menit saat KeepAlive mengulang). Hanya
-    dijalankan bila tidak ada Colima/Lima yang sedang menyala (`colima start`, `limactl start`, `limactl hostagent`), dan
-    hanya proses milik UID ini yang pid-file-nya tepat di bawah folder jaringan Colima. Mengembalikan daftar PID yang dihentikan."""
+    Every `colima start` that fails leaves one usernet process behind (13 in 6 minutes while KeepAlive kept retrying). Only runs when no Colima/Lima is
+    starting or running (`colima start`, `limactl start`, `limactl hostagent`), and only for processes of this UID whose pid file is directly under the
+    Colima network folder. Returns the list of PIDs that were stopped."""
     import signal
 
     r = (run or sh)(["/bin/ps", "-ww", "-U", str(UID), "-o", "pid=,args="])
@@ -639,7 +639,7 @@ def dk_reap_usernet(run=None, kill=None):
         prog = os.path.basename(tok[0]) if tok else ""
         sub = tok[1] if len(tok) > 1 else ""
         if (prog == "colima" and sub == "start") or (prog == "limactl" and sub in ("start", "hostagent")):
-            return []  # Colima sedang menyala/berjalan: usernet itu miliknya
+            return []  # Colima is starting/running: this usernet belongs to it
         if prog == "limactl" and sub == "usernet" and marker in cmd and int(pid) != os.getpid():
             victims.append(int(pid))
     done = []
@@ -656,13 +656,13 @@ def dk_reap_usernet(run=None, kill=None):
 
 def dk_plist():
     wwwroot = ROOT / "wwwroot"
-    # VM dibatasi 2 CPU / 4 GB; hanya wwwroot yang dibagikan (bukan seluruh home); runtime docker.
+    # The VM is limited to 2 CPU / 4 GB; only wwwroot is shared (not the whole home folder); docker runtime.
     return {
         "Label": DK_LABEL,
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 30,
-        # Tanpa ProcessType=Background: VM dan container ikut berprioritas rendah bila diset Background.
+        # No ProcessType=Background: with it, the VM and its containers would run at low priority too.
         "ProgramArguments": dk_guarded(
             [
                 "/opt/homebrew/bin/colima",
@@ -731,14 +731,14 @@ def dk_remove():
     if DK_COLIMA.exists():
         sh([str(DK_COLIMA), "stop"])
         r = sh([str(DK_COLIMA), "delete", "--force"])
-        if DK_VM.exists():  # tanpa biner colima VM ini tidak bisa dihapus lagi, jadi paketnya jangan dicopot dulu
+        if DK_VM.exists():  # without the colima binary this VM can no longer be deleted, so do not remove the package yet
             die(f"VM Docker gagal dihapus, paketnya belum dicopot: {(r.stderr or r.stdout or '').strip()[-200:] or 'tanpa pesan'}. Coba lagi, atau: colima delete --force")
     plist.unlink(missing_ok=True)
     have = brew_versions()
     present = [f for f in DK_BREW if f in have]
     if present and stream([BREW, "uninstall", *present]):
         die("brew uninstall gagal")
-    # colima 0.9+ tidak menghapus disk datanya tanpa --data; pasang ulang akan memakainya lagi.
+    # colima 0.9+ does not delete its data disk without --data; a reinstall would use it again.
     data = dockerloc.LINK
     if data.is_symlink() or data.exists():
         where = os.path.realpath(data)
@@ -762,7 +762,7 @@ def app(a):
     if c["id"] == "9router":
         nr_install() if a.act == "install" else nr_remove()
         return
-    with pkglock.hold(f"app {a.act} {c['id']}"):  # satu kunci dengan pembaruan otomatis, `lab update apply`, dan `lab pkg`
+    with pkglock.hold(f"app {a.act} {c['id']}"):  # the same lock as automatic updates, `lab update apply`, and `lab pkg`
         if c["id"] == "docker":
             return dk_install() if a.act == "install" else dk_remove()
         return brew_app(a, c)

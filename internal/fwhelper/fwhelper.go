@@ -1,13 +1,13 @@
-// Package fwhelper adalah inti helper root kecil untuk firewall (pf): menerima perintah blokir/izinkan port lewat socket Unix.
+// Package fwhelper is the core of the small root helper for the firewall (pf): it takes commands to block/allow ports over a Unix socket.
 //
-// Model keamanan (sengaja sempit):
-//   - Hanya empat operasi: status, set (satu port), confirm, uninstall (hapus helper dan semua aturan). Tidak ada shell, tidak ada
-//     argumen dari klien ke proses lain; perintah yang dijalankan (loader, pfctl, launchctl) berjalur tetap dan berargumen tetap.
-//   - Klien hanya sah bila socket-nya milik user yang diizinkan (cek LOCAL_PEERCRED) dan berkas socket bermode 0600.
-//   - Port diverifikasi ketat; port yang bisa mengunci pemilik dilindungi; maksimal 50 aturan.
-//   - Perubahan berisiko dapat diberi pengembalian otomatis (revert_after): bila tidak dikonfirmasi, aturan lama dipulihkan.
+// Security model (deliberately narrow):
+//   - Only four operations: status, set (one port), confirm, uninstall (removes the helper and all rules). No shell, no arguments from the client to other
+//     processes; the commands it runs (loader, pfctl, launchctl) have a fixed path and fixed arguments.
+//   - A client is only valid when its socket belongs to the allowed user (LOCAL_PEERCRED check) and the socket file has mode 0600.
+//   - Ports are verified strictly; ports that could lock the owner out are protected; at most 50 rules.
+//   - Risky changes can get an automatic rollback (revert_after): if they are not confirmed, the old rules are restored.
 //
-// Helper hanya menulis daftar port (berkas milik root) lalu memanggil loader milik root dengan --once; loader yang merender anchor pf.
+// The helper only writes the port list (a file owned by root) and then calls the root-owned loader with --once; the loader renders the pf anchor.
 package fwhelper
 
 import (
@@ -28,13 +28,13 @@ import (
 	"time"
 )
 
-// Version naik bila protokol berubah; lab membandingkannya dan meminta pemasangan ulang bila berbeda.
+// Version goes up when the protocol changes; lab compares it and asks for a reinstall when it differs.
 const Version = 1
 
 const (
-	ModeTailnet = "tailnet" // blokir dari LAN, tailnet tetap boleh
-	ModeNone    = "none"    // blokir total, hanya loopback
-	ModeRemove  = "remove"  // hapus aturan
+	ModeTailnet = "tailnet" // block from the LAN, the tailnet is still allowed
+	ModeNone    = "none"    // block completely, loopback only
+	ModeRemove  = "remove"  // remove the rule
 	MaxPorts    = 50
 	MaxRevert   = 600
 	maxRequest  = 1024
@@ -42,7 +42,7 @@ const (
 	applyTimout = 25 * time.Second
 )
 
-// ProtectedAny: tidak boleh diblokir dengan mode apa pun. ProtectedNone: tidak boleh diblokir total (hanya boleh dari LAN).
+// ProtectedAny: must not be blocked in any mode. ProtectedNone: must not be blocked completely (only from the LAN).
 var (
 	ProtectedAny  = map[int]string{22: "SSH: akses darurat ke mesin ini"}
 	ProtectedNone = map[int]string{
@@ -82,7 +82,7 @@ type Response struct {
 	Pending   *Pending `json:"pending,omitempty"`
 }
 
-// RunFunc menjalankan program berjalur tetap. Diganti pada tes.
+// RunFunc runs a program with a fixed path. Replaced in tests.
 type RunFunc func(ctx context.Context, name string, args ...string) ([]byte, error)
 
 type Server struct {
@@ -91,8 +91,8 @@ type Server struct {
 	Loader      string
 	Pfctl       string
 	Anchor      string
-	AllowUID    int // < 0: tidak diperiksa (hanya untuk tes)
-	// Penghapusan: perintah dan berkas TETAP yang diisi main (bukan dari klien). Langkah terakhir menghentikan helper sendiri.
+	AllowUID    int // < 0: not checked (only for tests)
+	// Removal: FIXED commands and files, filled in by main (not from the client). The last step stops the helper itself.
 	TeardownCmds  [][]string
 	TeardownFiles []string
 	TeardownDelay time.Duration
@@ -114,7 +114,7 @@ var (
 	errBusy = errors.New("perubahan lain sedang berjalan")
 )
 
-// ParsePorts membaca daftar port. Baris yang tidak dikenali = galat: berkas keamanan tidak boleh ditebak.
+// ParsePorts reads the port list. A line that is not recognized = an error: a security file must not be guessed at.
 func ParsePorts(text string) (map[int]string, error) {
 	out := map[int]string{}
 	for n, raw := range strings.Split(text, "\n") {
@@ -149,7 +149,7 @@ func RenderPorts(m map[int]string) string {
 	return b.String()
 }
 
-// Validate memeriksa permintaan set sebelum menyentuh berkas apa pun.
+// Validate checks a set request before any file is touched.
 func Validate(port int, mode string, existing int) error {
 	if port < 1 || port > 65535 {
 		return errors.New("port harus 1-65535")
@@ -218,7 +218,7 @@ func (s *Server) apply() error {
 	return nil
 }
 
-// restore memulihkan daftar port ke teks sebelumnya dan memuat ulang aturan.
+// restore puts the port list back to the previous text and reloads the rules.
 func (s *Server) restore(prev string) error {
 	if err := s.writeFile(s.PortsFile, prev); err != nil {
 		return err
@@ -263,7 +263,7 @@ func (s *Server) status(resp *Response) {
 	resp.Pending = s.loadPending()
 }
 
-// Do menjalankan satu permintaan. Satu perubahan pada satu waktu.
+// Do runs one request. One change at a time.
 func (s *Server) Do(req Request) Response {
 	if !s.mu.TryLock() {
 		return Response{Version: Version, Error: errBusy.Error()}
@@ -299,7 +299,7 @@ func (s *Server) Do(req Request) Response {
 		}
 		base := prev
 		if p := s.loadPending(); p != nil {
-			base = p.Prev // perubahan beruntun: pulihkan ke keadaan SEBELUM rangkaian ini
+			base = p.Prev // chained changes: restore the state from BEFORE this chain
 		}
 		if req.RevertAfter > 0 {
 			pb, _ := json.Marshal(Pending{Until: s.now().Add(time.Duration(req.RevertAfter) * time.Second).Unix(), Prev: base})
@@ -336,7 +336,7 @@ func (s *Server) Do(req Request) Response {
 			resp.Error = "penghapusan tidak dikonfigurasi"
 			break
 		}
-		go s.teardown() // setelah jawaban terkirim: helper menghentikan dirinya sendiri di langkah terakhir
+		go s.teardown() // after the response has been sent: the helper stops itself in the last step
 		resp.OK = true
 	default:
 		resp.Error = "operasi tidak dikenal"
@@ -344,8 +344,8 @@ func (s *Server) Do(req Request) Response {
 	return resp
 }
 
-// teardown menjalankan perintah tetap (urutan: kosongkan aturan, lepas daemon, ..., lepas helper sendiri) lalu menghapus berkas.
-// Berkas dihapus sebelum langkah terakhir karena langkah terakhir mematikan proses ini.
+// teardown runs the fixed commands (order: flush the rules, unload the daemon, ..., unload the helper itself) and deletes the files. The files are deleted
+// before the last step, because the last step stops this process.
 func (s *Server) teardown() {
 	d := s.TeardownDelay
 	if d == 0 {
@@ -366,7 +366,7 @@ func (s *Server) teardown() {
 	}
 }
 
-// Tick memulihkan perubahan yang tidak dikonfirmasi sampai batas waktunya. Dipanggil berkala dan saat start.
+// Tick rolls back a change that was not confirmed within its time limit. Called at regular intervals and at startup.
 func (s *Server) Tick() {
 	if !s.mu.TryLock() {
 		return
@@ -379,7 +379,7 @@ func (s *Server) Tick() {
 	_ = s.restore(p.Prev)
 }
 
-// Handle melayani satu koneksi: satu permintaan JSON, satu jawaban JSON.
+// Handle serves one connection: one JSON request, one JSON response.
 func (s *Server) Handle(c net.Conn, peerUID func(net.Conn) (int, error)) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(ioTimeout))
@@ -391,7 +391,7 @@ func (s *Server) Handle(c net.Conn, peerUID func(net.Conn) (int, error)) {
 			return
 		}
 	}
-	line, err := bufio.NewReader(io.LimitReader(c, maxRequest+1)).ReadBytes('\n') // tanpa batas, klien bisa mengisi memori proses root ini
+	line, err := bufio.NewReader(io.LimitReader(c, maxRequest+1)).ReadBytes('\n') // without a limit, a client could fill the memory of this root process
 	if len(line) > maxRequest || (err != nil && len(line) == 0) {
 		write(Response{Version: Version, Error: "permintaan tidak valid"})
 		return
@@ -406,5 +406,5 @@ func (s *Server) Handle(c net.Conn, peerUID func(net.Conn) (int, error)) {
 	write(s.Do(req))
 }
 
-// SocketDir memastikan folder socket ada. Dipakai main.
+// SocketDir makes sure that the socket folder exists. Used by main.
 func SocketDir(path string) error { return os.MkdirAll(filepath.Dir(path), 0o755) }

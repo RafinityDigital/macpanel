@@ -10,11 +10,11 @@ import UsageRows from "../volumes/UsageRows";
 import { OK_MS, useExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
 
-// Ikon: MemoryStick = memori, ChartBar = pemakai terbesar, Power = hentikan layanan.
+// Icons: MemoryStick = memory, ChartBar = largest users, Power = stop a service.
 
 const mb = (v: number | null | undefined) => (v == null ? tr("fmt.na") : fmtMem(v * 1048576));
 
-/** Tab Memori: cukup atau tidak, siapa pemakai terbesar, apa yang bisa dihentikan, lalu swap. */
+/** Memory tab: enough or not, what uses the most, what can be stopped, then swap. */
 export default function MemTab() {
   const t = useT();
   const q = useLoad(() => get<MemView>("/api/mem"));

@@ -8,7 +8,7 @@ import { useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
 import { helperReady, parsePort, protectedReason, revertFor, ruleState, secondsLeft, type FwMode, type FwStatus } from "./model";
 
-// Ikon: ShieldBan = port diblokir, BrickWallShield = helper firewall, Check = pertahankan perubahan.
+// Icons: ShieldBan = blocked port, BrickWallShield = firewall helper, Check = keep the change.
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
@@ -16,7 +16,7 @@ interface Props {
   q: { data: FwStatus | null; error: string; loading: boolean; reload: () => Promise<void> };
 }
 
-/** Aturan blokir port lewat helper root kecil; sebelum helper terpasang hanya menampilkan cara memasangnya. */
+/** Port block rules through a small root helper; until the helper is installed it only shows how to install it. */
 export default function BlockedPortsCard({ q }: Props) {
   const t = useT();
   const fw = q.data;
@@ -28,7 +28,7 @@ export default function BlockedPortsCard({ q }: Props) {
   const [uninst, setUninst] = useState(false);
   const noteRef = useRef<HTMLDivElement>(null);
   const pending = !!fw?.helper.pending;
-  // Tombol yang ditekan hilang bersama barisnya atau formulirnya; fokus pindah ke hasilnya. Kecuali ada yang menunggu Pertahankan: fokusnya milik tombol itu.
+  // The pressed button disappears with its row or form; the focus moves to the result. Unless something waits for "Keep it": the focus belongs to that button.
   useEffect(() => {
     if (note && !pending) noteRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -37,7 +37,7 @@ export default function BlockedPortsCard({ q }: Props) {
   const pfOff = ready && fw.helper.pf_enabled === false;
   const broken = pfOff || (ready && fw.ports.some((r) => ruleState(r.port, fw.helper.reachable, fw.helper.active) === "down"));
 
-  /** Satu jalur untuk semua perubahan: kirim, baca ulang status, lalu laporkan. true = berhasil. */
+  /** One path for all changes: send, read the status again, then report. true = success. */
   const run = async (path: Parameters<typeof post>[0], body: object, okText: string) => {
     setBusy(true);
     setNote(null);
@@ -173,8 +173,8 @@ export default function BlockedPortsCard({ q }: Props) {
 }
 
 /**
- * Hitung mundur pembatalan otomatis, paling atas di tab: waktunya terbatas, jadi tidak boleh tersembunyi di kartu yang harus digulir.
- * Tetap ada walau pembacaan status berikutnya gagal. Tombolnya tidak dimatikan saat 0: jam ponsel bisa berbeda dari Mac, dan helper yang memutuskan.
+ * Countdown to the automatic rollback, at the very top of the tab: the time is limited, so it must not be hidden in a card that has to be scrolled to.
+ * It stays even when the next status read fails. The button is not disabled at 0: the clock of a phone can differ from the Mac, and the helper decides.
  */
 export function PendingChange({ until, reload }: { until: number | null | undefined; reload: () => Promise<void> }) {
   const t = useT();
@@ -183,8 +183,8 @@ export function PendingChange({ until, reload }: { until: number | null | undefi
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
   const box = useRef<HTMLDivElement>(null);
-  const waiting = until != null; // undefined = status belum terbaca
-  const idle = useRef(false); // status pernah terbaca tanpa perubahan yang menunggu
+  const waiting = until != null; // undefined = the status has not been read yet
+  const idle = useRef(false); // the status was read at least once without a pending change
   useEffect(() => {
     if (until === null) idle.current = true;
   }, [until]);
@@ -192,8 +192,8 @@ export function PendingChange({ until, reload }: { until: number | null | undefi
     if (!waiting) return;
     setNote(null);
     setNow(Date.now());
-    // Aturannya ditambah dari kartu di bawah: bawa pengguna ke tombol yang harus ditekan. Yang sudah menunggu saat tab dibuka
-    // tidak merebut fokus yang sedang dipakai, misalnya bilah tab yang dijelajahi dengan panah.
+    // The rule was added from the card below: take the user to the button that has to be pressed. A change that was already pending when the tab was opened
+    // does not steal the focus while it is in use, for example by the tab bar that is being browsed with the arrow keys.
     if (idle.current || document.activeElement === document.body) box.current?.focus();
     const id = window.setInterval(() => {
       setNow(Date.now());
@@ -202,7 +202,7 @@ export function PendingChange({ until, reload }: { until: number | null | undefi
       window.clearInterval(id);
     };
   }, [waiting]);
-  // Setelah dipertahankan, tombolnya hilang: fokus pindah ke hasilnya.
+  // Once the change is kept, the button is gone: the focus moves to the result.
   useEffect(() => {
     if (note) box.current?.focus();
   }, [note]);
@@ -253,7 +253,7 @@ function Setup({ fw, busy, onInstall }: { fw: FwStatus; busy: boolean; onInstall
           e.preventDefault();
           if (!pw || busy) return;
           const secret = pw;
-          setPw(""); // dibuang dari state segera; tidak disimpan di mana pun di sisi browser
+          setPw(""); // dropped from the state at once; not stored anywhere in the browser
           onInstall(secret);
         }}
       >
@@ -278,7 +278,7 @@ function AddRule({ fw, busy, onAdd, onCancel }: { fw: FwStatus; busy: boolean; o
   const n = parsePort(port);
   const prot = n === null ? "" : protectedReason(n, mode, fw);
   const old = fw.ports.find((r) => r.port === n)?.mode;
-  // Aturan yang tertulis tetapi tidak berlaku boleh dikirim lagi: portnya masih terbuka.
+  // A rule that is written but not in force may be sent again: its port is still open.
   const live = n !== null && fw.helper.pf_enabled !== false && ruleState(n, fw.helper.reachable, fw.helper.active) === "active";
   const err =
     port.trim() === "" ? ""

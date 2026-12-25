@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 import { taskStatus } from "../manage/text";
 import { MODE_LABEL } from "../sites/types";
-// Pencarian global: indeks (halaman, tab, situs, layanan, database, tugas, dokumen) dan peringkat. Murni, tanpa DOM.
+// Global search: the index (pages, tabs, sites, services, databases, tasks, documents) and the ranking. Pure, without the DOM.
 
 export type Group = "Halaman" | "Website" | "Layanan" | "Database" | "Tugas" | "Dokumen";
 export const GROUP_ORDER: Group[] = ["Halaman", "Website", "Layanan", "Database", "Tugas", "Dokumen"];
@@ -11,18 +11,18 @@ export interface Item {
   group: Group;
   label: string;
   hint?: string;
-  hash: string; // tujuan, mis. "#/sistem/tailscale"
-  keywords?: string; // kata lain yang boleh menemukan item ini (tanpa tampil)
+  hash: string; // target, e.g. "#/sistem/tailscale"
+  keywords?: string; // other words that may find this item (not shown)
   admin?: boolean;
 }
 
-// Halaman dan tab yang bisa dituju langsung. Kata kunci memuat istilah yang dicari orang, bukan hanya nama menunya.
+// Pages and tabs that can be opened directly. The keywords contain the terms people search for, not just the menu name.
 const page = (id: string, hash: string, label: () => string, hint: () => string, keywords: string, admin?: boolean): Item => ({
   id, group: "Halaman", hash, keywords, admin,
   get label() { return label(); },
   get hint() { return hint(); },
 });
-// Label dan hint mengikuti bahasa saat dibaca (getter). Kata kunci memuat istilah Indonesia dan English agar pencarian bekerja di kedua bahasa.
+// Label and hint follow the language when they are read (getters). The keywords contain Indonesian and English terms so the search works in both languages.
 export const PAGES: Item[] = [
   page("p-ringkasan", "#/ringkasan", () => t("nav.overview"), () => t("dev.search.h.ringkasan"), "beranda home dashboard status overview summary"),
   page("p-pantau", "#/pantau", () => t("nav.monitor"), () => t("dev.search.h.pantau"), "monitoring grafik cpu ram suhu jaringan monitor charts memory temperature network"),
@@ -59,7 +59,7 @@ export const PAGES: Item[] = [
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 
-/** 0 = tidak cocok. Awal label > awal kata > di dalam label > kata kunci > huruf berurutan (toleran salah ketik kecil). */
+/** 0 = no match. Start of the label > start of a word > inside the label > keywords > letters in sequence (tolerates small typos). */
 export function score(it: Item, query: string): number {
   const q = norm(query).trim();
   if (!q) return 1;
@@ -76,7 +76,7 @@ export function score(it: Item, query: string): number {
     else if (rest.split(/[\s./:_,-]+/).some((x) => x.startsWith(w))) s = 25;
     else if (rest.includes(w)) s = 15;
     else if (w.length >= 3 && subseq(label, w)) s = 8;
-    if (!s) return 0; // setiap kata harus cocok
+    if (!s) return 0; // every word must match
     total += s;
   }
   return total / words.length;
@@ -93,7 +93,7 @@ export interface Hit {
   score: number;
 }
 
-/** Urut per skor; tiap grup dibatasi agar satu jenis tidak menenggelamkan yang lain. Tanpa kata kunci: hanya halaman utama. */
+/** Sorted by score; each group is limited so that one kind does not drown out the others. Without a keyword: only the main pages. */
 export function rank(items: Item[], query: string, role = "admin", perGroup = 6): Hit[] {
   const q = query.trim();
   const visible = items.filter((i) => !i.admin || role === "admin");
@@ -101,13 +101,13 @@ export function rank(items: Item[], query: string, role = "admin", perGroup = 6)
   const hits = pool.map((item) => ({ item, score: score(item, q) })).filter((h) => h.score > 0);
   const out: Hit[] = [];
   for (const g of GROUP_ORDER) {
-    const inG = hits.filter((h) => h.item.group === g).sort((a, b) => b.score - a.score) // sort stabil: skor sama tetap urut menu;
+    const inG = hits.filter((h) => h.item.group === g).sort((a, b) => b.score - a.score) // stable sort: equal scores keep the menu order;
     out.push(...inG.slice(0, q ? perGroup : 20));
   }
   return out;
 }
 
-// ---------- pembangun item dari data API ----------
+// ---------- item builders from API data ----------
 interface SiteLike { name: string; host: string; mode: string; system: boolean; enabled: boolean }
 interface SvcLike { id: string; label: string; group: string; state: string }
 interface TaskLike { name: string; status: string }

@@ -1,4 +1,4 @@
-"""Pembaruan otomatis: aturan aman, jadwal (terlewat, mati, tidur, zona waktu, jam musim), kegagalan, kunci, dan LaunchAgent."""
+"""Automatic updates: safety rules, schedule (missed, off, asleep, time zone, daylight saving), failures, lock, and LaunchAgent."""
 
 import json
 import os
@@ -33,7 +33,7 @@ def at(s):
     return int(datetime.strptime(s, "%Y-%m-%d %H:%M").timestamp())
 
 
-# ---------------------------------------------------------------- aturan
+# ---------------------------------------------------------------- rules
 
 
 def row(name, cur="1.0.0", new="1.0.1", kind="tool", **kw):
@@ -106,7 +106,7 @@ def test_plan_that_pulls_something_unsafe():
     assert judge([row("mycli"), row("python@3.14", kind="runtime")], {"mycli": ["python@3.14"]}) == (False, "pulls", ["python@3.14"])
     assert judge([row("mycli"), row("cryptography", "50.0", "51.0", kind="lib", skip="major")], {"mycli": ["cryptography"]}) == (False, "pulls", ["cryptography"])
     assert judge([row("mycli"), row("libx", kind="lib", blocked_by=["postgresql@17"], skip="blocked")], {"mycli": ["libx"]})[:2] == (False, "pulls")
-    assert judge([row("mycli"), row("libx", kind="lib", check_abi=["postgresql@17"])], {"mycli": ["libx"]})[:2] == (False, "pulls"), "bukti ABI hanya untuk pembaruan manual"
+    assert judge([row("mycli"), row("libx", kind="lib", check_abi=["postgresql@17"])], {"mycli": ["libx"]})[:2] == (False, "pulls"), "ABI proof is for manual updates only"
 
 
 @pytest.mark.parametrize(
@@ -151,12 +151,12 @@ def test_unknown_tap_and_missing_graph_are_not_safe():
     assert au.verdict(row("alat"), [row("alat")], {}, set())[0] is False
 
 
-# ---------------------------------------------------------------- jadwal
+# ---------------------------------------------------------------- schedule
 
 
 def test_weekly_slot_and_next(tz):
     tz("Asia/Jakarta")
-    now = at("2026-12-23 12:00")  # Rabu
+    now = at("2026-12-23 12:00")  # Wednesday
     assert sched.latest(CFG, now) == ("2026-12-20 04:00", at("2026-12-20 04:00"))
     assert sched.upcoming(CFG, now)[0] == "2026-12-27 04:00"
     assert sched.latest(CFG, at("2026-12-27 04:00"))[0] == "2026-12-27 04:00"
@@ -169,13 +169,13 @@ def test_turning_on_never_counts_as_missed(tz):
         now = at(f"2026-12-27 {hhmm}")
         assert sched.due(CFG, sched.anchor(CFG, now), now) is None
     st = {}
-    assert sched.due(CFG, st, now) is None and st["done_key"], "tanpa catatan: mulai dari sekarang"
+    assert sched.due(CFG, st, now) is None and st["done_key"], "without a record it should start from now"
 
 
 def test_many_missed_slots_run_once(tz):
     tz("Asia/Jakarta")
     st = sched.anchor(CFG, at("2026-11-01 12:00"))
-    now = at("2026-12-23 12:00")  # mati tujuh minggu
+    now = at("2026-12-23 12:00")  # off for seven weeks
     key, when = sched.due(CFG, st, now)
     assert key == "2026-12-20 04:00"
     st.update(done_key=key, done_at=when)
@@ -221,7 +221,7 @@ def test_clock_that_jumped_ahead_and_back_does_not_loop_or_stall(tz):
     now = at("2026-12-23 12:00")
     st = sched.anchor(DAILY, now)
     assert len(simulate(DAILY, st, [at("2031-01-01 12:00"), at("2031-01-01 12:05")])) == 1
-    assert simulate(DAILY, st, range(now, now + 600, 300)) == [], "jam dibetulkan: tidak mengejar"
+    assert simulate(DAILY, st, range(now, now + 600, 300)) == [], "the clock was corrected: it should not catch up"
     assert simulate(DAILY, st, range(now, now + 2 * 86400, 300)) == ["2026-12-24 04:00", "2026-12-25 04:00"]
 
 
@@ -234,7 +234,7 @@ def test_retries_are_spaced_and_limited():
         assert sched.waiting(st, "k", now + 60) and not sched.waiting(st, "k", now + sched.RETRY) and not sched.waiting(st, "lain", now)
         now += sched.RETRY
     assert tries == sched.MAX_TRIES
-    assert not sched.waiting(st, "k", 5), "jam mundur jauh: jangan menunggu selamanya"
+    assert not sched.waiting(st, "k", 5), "the clock went far back: it must not wait forever"
 
 
 @pytest.mark.parametrize(
@@ -256,7 +256,7 @@ def test_broken_settings_never_enable(raw):
     assert c["enabled"] is False and c["time"] == "04:00" and c["mode"] in sched.MODES
 
 
-# ---------------------------------------------------------------- jalan
+# ---------------------------------------------------------------- run
 
 
 @pytest.fixture
@@ -313,7 +313,7 @@ def test_powered_off_at_the_slot_catches_up_once_after_settling(mac):
     login = at("2026-12-29 09:00")
     mac.boot = login - 60
     au.tick(login)
-    assert mac.installed == [], "beberapa menit pertama setelah login tidak disentuh"
+    assert mac.installed == [], "the first minutes after login should be left alone"
     mac.ticks(login, 180)
     st = mac.state()
     assert st["seq"] == 1 and st["last"]["late"] is True and st["done_key"] == SUN
@@ -390,7 +390,7 @@ def test_failure_stops_the_rest_and_holds_until_acknowledged(mac):
     assert [(s["name"], s["reason"]) for s in st["last"]["skipped"]] == [("ccc", "stopped")] and st["hold"]["name"] == "bbb"
     mac.fail = {}
     mac.ticks(at("2027-01-03 04:00"), 30)
-    assert mac.installed == ["aaa"] and mac.state()["last"]["why"] == "hold", "hanya memberi tahu sampai pemilik melihatnya"
+    assert mac.installed == ["aaa"] and mac.state()["last"]["why"] == "hold", "it should only notify until the user has seen it"
     au.auto_cmd(SimpleNamespace(auto="ack", json=True))
     mac.ticks(at("2027-01-10 04:00"), 30)
     assert mac.installed == ["aaa", "bbb", "ccc"]
@@ -409,7 +409,7 @@ def test_notify_mode_never_installs_and_does_not_nag(mac):
     mac.ticks(at("2026-12-27 03:30"), 60)
     assert mac.installed == [] and mac.state()["last"]["push"] and mac.state()["last"]["fresh"] == 3
     mac.ticks(at("2027-01-03 03:30"), 60)
-    assert mac.state()["seq"] == 2 and not mac.state()["last"]["push"], "pembaruan yang sama tidak diberitahukan dua kali"
+    assert mac.state()["seq"] == 2 and not mac.state()["last"]["push"], "the same update must not be announced twice"
     mac.items[0]["to"] = "1.0.2"
     mac.ticks(at("2027-01-10 03:30"), 60)
     assert mac.state()["last"]["push"] and mac.state()["last"]["fresh"] == 1
@@ -434,7 +434,7 @@ def test_crash_while_checking_is_a_failure_and_not_retried(mac, monkeypatch):
     assert len(calls) == 1 and mac.state()["last"]["why"] == "crash"
 
 
-# ---------------------------------------------------------------- memasang satu alat
+# ---------------------------------------------------------------- installing one tool
 
 
 @pytest.fixture
@@ -472,7 +472,7 @@ def test_install_one_maps_failures(one, monkeypatch):
     assert au.install_one("aaa")[0] == "timeout"
 
 
-# ---------------------------------------------------------------- setelan dan LaunchAgent
+# ---------------------------------------------------------------- settings and LaunchAgent
 
 
 @pytest.fixture
@@ -573,7 +573,7 @@ def test_busy_reads_backup_lock_panel_jobs_and_brew(tmp_path, monkeypatch):
     assert au.busy() == "panel"
     (tmp_path / "backup/.lock").mkdir(parents=True)
     (tmp_path / "backup/.lock/pid").write_text(str(os.getpid()))
-    assert au.busy() == "panel", "pid milik program lain (kunci basi) bukan backup yang sedang berjalan"
+    assert au.busy() == "panel", "a pid that belongs to another program (stale lock) is not a running backup"
     script = tmp_path / "backup.sh"
     script.write_text("sleep 30; :\n")
     p = subprocess.Popen(["/bin/bash", str(script)])

@@ -1,12 +1,12 @@
-"""lab backup loc: SATU lokasi backup yang bisa dipilih (disk internal atau disk eksternal yang terbaca), katalog backup, dan pemindahan.
+"""lab backup loc: ONE backup location that can be chosen (the internal disk or a readable external disk), the backup catalog, and moving backups.
 
 Model:
-  - Lokasi aktif disimpan sebagai BACKUP_DIR di backup-dest.conf (kosong = disk internal, ~/MacPanel/backup/staging).
-    Disk eksternal: backup ditulis ke <BACKUP_DIR>/macmini-backup/<cap waktu>.
-  - Daftar disk TIDAK ditulis tetap: dibaca dari `mount` (/Volumes/<nama>) + `diskutil info`, jadi disk apa pun yang sedang terpasang muncul.
-  - Katalog (backup-catalog.json, di disk internal) mengingat backup di tiap lokasi. Disk dicabut: barisnya tetap ada dan ditandai tidak ditemukan.
-  - Backup lama tetap di lokasi lamanya; `move` menyalinnya ke lokasi aktif, memverifikasi checksum, baru menghapus sumber.
-Memilih lokasi mematikan salinan offsite lama (OFFSITE_DIR): modelnya kini satu lokasi.
+  - The active location is stored as BACKUP_DIR in backup-dest.conf (empty = internal disk, ~/MacPanel/backup/staging).
+    External disk: backups are written to <BACKUP_DIR>/macmini-backup/<timestamp>.
+  - The list of disks is NOT hard-coded: it is read from `mount` (/Volumes/<name>) + `diskutil info`, so any disk that is mounted shows up.
+  - The catalog (backup-catalog.json, on the internal disk) remembers the backups in every location. Disk unplugged: its rows stay and are marked not found.
+  - Old backups stay in their old location; `move` copies them to the active location, verifies the checksums, and only then deletes the source.
+Choosing a location turns off the old offsite copy (OFFSITE_DIR): the model is now a single location.
 """
 
 import fcntl
@@ -32,7 +32,7 @@ MOUNT_LABEL = "com.macminiops.backup-mount"
 MOUNT_PLIST = HOME / "Library/LaunchAgents" / f"{MOUNT_LABEL}.plist"
 MOUNT_LOG = HOME / "Library/Logs/macminiops-backup.log"
 MOUNT_RE = re.compile(r"^\S+ on (/Volumes/[^/]+) \(([^)]*)\)$")
-WEAK_FS = {"exfat", "msdos", "ntfs", "fat32", "fat16", "fat"}  # tanpa izin berkas: siapa pun yang mencolok disk bisa membaca isinya
+WEAK_FS = {"exfat", "msdos", "ntfs", "fat32", "fat16", "fat"}  # no file permissions: anyone who plugs in the disk can read its content
 MAX_PER_LOC = 60
 MAX_MOVE = 10
 
@@ -61,8 +61,8 @@ def root_of(loc):
 
 
 def is_mounted(loc):
-    """Lokasi itu bisa dipakai sekarang. Disk eksternal: terpasang DAN berisi folder backup kita (dibuat saat lokasinya dipilih). Nama disk bukan
-    identitas: disk lain yang juga bernama "Untitled" tidak boleh menerima backup, atau membuat katalog mengira isinya kosong."""
+    """The location can be used now. External disk: mounted AND it contains the backup folder of the panel (created when the location was chosen). The name
+    of a disk is not an identity: another disk that is also called "Untitled" must not receive backups, or make the catalog believe that it is empty."""
     if loc == INTERNAL:
         return True
     try:
@@ -72,7 +72,7 @@ def is_mounted(loc):
 
 
 def tilde(p):
-    """Jalur untuk ditampilkan: /Users/<nama>/... jadi ~/... (di dalam disk eksternal tetap /Volumes/...)."""
+    """Path for display: /Users/<name>/... becomes ~/... (on an external disk it stays /Volumes/...)."""
     s = str(p)
     h = str(HOME)
     return "~" + s[len(h) :] if s == h or s.startswith(h + "/") else s
@@ -83,8 +83,8 @@ def display_name(loc):
 
 
 def backup_running(pid_file=ROOT / "backup/.lock/pid"):
-    """backup.sh sedang berjalan? Dinilai dari pid DAN perintahnya, sama seperti lock_live di backup.sh: kunci tertinggal bila backup gagal, dan nomor
-    pid-nya bisa dipakai ulang proses lain."""
+    """Is backup.sh running? Judged by the pid AND its command, like lock_live in backup.sh: a lock stays behind when a backup fails, and its pid can be
+    reused by another process."""
     try:
         pid = int(pid_file.read_text())
     except (OSError, ValueError):
@@ -92,11 +92,11 @@ def backup_running(pid_file=ROOT / "backup/.lock/pid"):
     return pid > 0 and "backup.sh" in subprocess.run(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
 
 
-# ---------------------------------------------------------------- disk yang terbaca
+# ---------------------------------------------------------------- readable disks
 
 
 def volumes(run=None):
-    """Volume yang sedang terpasang di /Volumes (bukan volume sistem tersembunyi). Dibaca dari sistem, tidak ditulis tetap."""
+    """Volumes that are mounted in /Volumes now (no hidden system volumes). Read from the system, not hard-coded."""
     run = run or _run
     out = []
     for ln in run(["/sbin/mount"]).stdout.splitlines():
@@ -131,13 +131,13 @@ def volumes(run=None):
                 "writable": os.access(mp, os.W_OK),
                 "weak_perms": fs in WEAK_FS,
                 "found": found,
-                "supported": valid_loc(mp),  # nama dengan karakter di luar pola aman (mis. kurung) ditolak set_location; tampilkan, jangan biarkan dipilih
+                "supported": valid_loc(mp),  # set_location rejects names outside the safe pattern (e.g. with parentheses); show it, do not let it be chosen
             }
         )
     return sorted(out, key=lambda v: v["name"].lower())
 
 
-# ---------------------------------------------------------------- katalog
+# ---------------------------------------------------------------- catalog
 
 
 def _clean_item(i):
@@ -171,8 +171,8 @@ def save_catalog(cat):
 
 
 def incomplete(folder):
-    """Salinan yang terputus (disk dicabut atau Mac mati di tengah menyalin): SHA256SUMS belum ada, atau menyebut berkas yang tidak ada. Tidak terbaca
-    BUKAN bukti tidak lengkap; hasilnya False, supaya tidak ada yang dihapus karenanya."""
+    """An interrupted copy (the disk was unplugged or the Mac went off while copying): SHA256SUMS is not there yet, or it names a file that does not exist.
+    Not readable is NO proof of incomplete; the result is False then, so that nothing is deleted because of it."""
     try:
         have = {f.name for f in folder.iterdir()}
         if "SHA256SUMS" not in have:
@@ -192,8 +192,8 @@ def _engines(names):
 
 
 def skipped(folder):
-    """Mesin database yang tidak ikut backup ini (backup sebagian), menurut manifest-nya. Kosong untuk backup lengkap dan backup lama, yang selalu
-    memuat semua mesin atau batal."""
+    """Database engines that are not in this backup (partial backup), according to its manifest. Empty for a complete backup and for old backups, which
+    always contained all engines or were aborted."""
     try:
         got = json.loads((folder / "manifest.json").read_text())["skipped"]
     except (OSError, ValueError, KeyError, TypeError):
@@ -202,13 +202,13 @@ def skipped(folder):
 
 
 def scan_root(loc, known=()):
-    """known = baris katalog lama: manifest backup yang tidak berubah tidak dibaca ulang (sampai 60 berkas di disk USB)."""
+    """known = the old catalog rows: the manifest of a backup that did not change is not read again (up to 60 files on a USB disk)."""
     root = root_of(loc)
     if not root.is_dir() or root.is_symlink():
         return []
     seen = {(i["loc"], i["name"], i["at"], i["size"]): i["skipped"] for i in known if "skipped" in i}
     rows = []
-    # iterdir, bukan glob: glob menelan OSError dan mengembalikan daftar kosong, sehingga folder yang tak terbaca terlihat "kosong"
+    # iterdir, not glob: glob swallows the OSError and returns an empty list, so that an unreadable folder looks "empty"
     for d in sorted((p for p in root.iterdir() if p.name.startswith("20")), reverse=True)[:MAX_PER_LOC]:
         if not NAME_RE.match(d.name) or d.is_symlink() or not d.is_dir():
             continue
@@ -220,14 +220,14 @@ def scan_root(loc, known=()):
 
 
 def refresh():
-    """Pindai lokasi yang terpasang dan perbarui katalog; lokasi yang tidak terpasang dibiarkan apa adanya (tidak ditemukan, bukan hilang)."""
+    """Scan the mounted locations and update the catalog; locations that are not mounted are left as they are (not found, not gone)."""
     cat = load_catalog()
     items = cat["items"]
     for loc in {INTERNAL, active()} | {i["loc"] for i in items}:
         if is_mounted(loc):
             try:
                 rows = scan_root(loc, items)
-            except OSError:  # izin ditolak / disk lambat (EINTR) / I/O: baris katalog lama lokasi ini dipertahankan
+            except OSError:  # permission denied / slow disk (EINTR) / I/O: the old catalog rows of this location are kept
                 continue
             items = [i for i in items if i["loc"] != loc] + rows
     cat["items"] = sorted(items, key=lambda i: (i["name"], i["loc"]), reverse=True)
@@ -281,11 +281,11 @@ def per_name(names, where):
 
 
 def available_names():
-    """Semua nama backup yang sedang bisa dibaca (union semua lokasi terpasang), terbaru dulu."""
+    """All backup names that can be read now (union of all mounted locations), newest first."""
     return sorted({i["name"] for i in listing() if i["available"]}, reverse=True)
 
 
-# ---------------------------------------------------------------- lokasi
+# ---------------------------------------------------------------- locations
 
 
 def locations(run=None):
@@ -310,7 +310,7 @@ def locations(run=None):
                 "id": loc,
                 "name": display_name(loc),
                 "kind": "internal" if loc == INTERNAL else "external",
-                "mounted": is_mounted(loc) if loc in (act, INTERNAL) else bd.mounted(loc),  # lokasi lain cukup terpasang supaya bisa dipilih
+                "mounted": is_mounted(loc) if loc in (act, INTERNAL) else bd.mounted(loc),  # other locations only need to be mounted to be selectable
                 "active": loc == act,
                 "count": count,
                 "path": tilde(root_of(loc)),
@@ -321,7 +321,7 @@ def locations(run=None):
 
 
 def sync_mount_agent(on):
-    """LaunchAgent StartOnMount: saat disk lokasi dicolok dan backup sudah waktunya, jalankan (backup.sh mode BACKUP_ON_MOUNT)."""
+    """LaunchAgent with StartOnMount: when the disk of the location is plugged in and a backup is due, run it (backup.sh in BACKUP_ON_MOUNT mode)."""
     uid = os.getuid()
     sh(["/bin/launchctl", "bootout", f"gui/{uid}/{MOUNT_LABEL}"])
     if not on:
@@ -367,14 +367,14 @@ def set_location(loc):
     cfg = bd.read_dest()
     had_offsite = bool(cfg["OFFSITE_DIR"])
     cfg["BACKUP_DIR"] = "" if d == INTERNAL else d
-    cfg["OFFSITE_DIR"] = ""  # satu lokasi: salinan offsite lama tidak dijalankan lagi
+    cfg["OFFSITE_DIR"] = ""  # one location: the old offsite copy no longer runs
     bd.write_dest(cfg)
     sync_mount_agent(d != INTERNAL)
     refresh()
     return {"active": d, "cleared_offsite": had_offsite}
 
 
-# ---------------------------------------------------------------- pindahkan
+# ---------------------------------------------------------------- move
 
 
 def _verify(folder):
@@ -383,19 +383,19 @@ def _verify(folder):
 
 
 def _flush(src, copy):
-    """Paksa salinannya benar-benar tertulis ke disk. Checksum sesudah menyalin membaca dari cache, jadi disk yang dicabut tepat sesudah sumbernya
-    dihapus bisa kehilangan salinan satu-satunya."""
+    """Force the copy to be really written to the disk. The checksum after copying reads from the cache, so a disk that is unplugged right after the source
+    was deleted can lose the only copy."""
     for p in src.rglob("*"):
         if p.is_file() and not p.is_symlink():
             with open(copy / p.relative_to(src), "rb") as f:
                 try:
                     fcntl.fcntl(f, getattr(fcntl, "F_FULLFSYNC", 51))
-                except OSError:  # tidak semua sistem berkas mendukungnya
+                except OSError:  # not every file system supports it
                     os.fsync(f)
 
 
 def move(names, where=()):
-    """Salin backup dari lokasi lama ke lokasi aktif, verifikasi checksum, baru hapus sumbernya."""
+    """Copy backups from their old location to the active one, verify the checksums, and only then delete the source."""
     if not names or len(names) > MAX_MOVE:
         die(f"pilih 1-{MAX_MOVE} backup")
     act = active()
@@ -428,7 +428,7 @@ def move(names, where=()):
                 if good:
                     _flush(src, tmp)
                     os.replace(tmp, dst_root / n)
-            except OSError as e:  # disk penuh, dicabut, atau rusak di tengah menyalin (shutil.Error juga OSError)
+            except OSError as e:  # disk full, unplugged or damaged while copying (shutil.Error is also an OSError)
                 shutil.rmtree(tmp, ignore_errors=True)
                 why = e.strerror or (e.args[0][0][2] if e.args and isinstance(e.args[0], list) else e)
                 die(f"backup {n} gagal disalin: {why}; sumber tidak dihapus")
@@ -441,15 +441,15 @@ def move(names, where=()):
                 kept.append(f"{n} ({e.strerror or e})")
             print(f"dipindahkan: {n} -> {display_name(act) or 'internal'}")
     finally:
-        refresh()  # yang sudah pindah sebelum kegagalan tetap tercatat
+        refresh()  # what was moved before the failure stays recorded
     if kept:
         die("backup sudah tersalin dan terverifikasi, tetapi sumbernya tidak bisa dihapus: " + ", ".join(kept))
     print(f"OK: {len(plan)} backup dipindahkan ({need // (1024 * 1024)} MB), checksum terverifikasi sebelum sumber dihapus")
 
 
 def forget(loc):
-    """Lupakan lokasi yang disknya tidak dipakai lagi: hapus barisnya dari katalog. TIDAK menyentuh isi disk. Hanya lokasi yang tidak terpasang
-    dan bukan lokasi aktif (yang terpasang akan muncul lagi sendiri, jadi melupakannya tidak ada gunanya)."""
+    """Forget a location whose disk is no longer used: delete its rows from the catalog. Does NOT touch the content of the disk. Only a location that is not
+    mounted and not the active one (a mounted one would come back by itself, so forgetting it is pointless)."""
     if loc == INTERNAL or not valid_loc(loc):
         die("lokasi tidak valid atau disk internal tidak bisa dilupakan")
     if loc == active():
@@ -468,9 +468,7 @@ def forget(loc):
 
 def cmd(a):
     if a.lact == "list":
-        print(
-            json.dumps({"active": active(), "locations": locations(), "backups": len(load_catalog()["items"])})
-        )  # tanpa refresh: dipanggil tiap 10 dtk oleh panel, jangan membangunkan disk eksternal
+        print(json.dumps({"active": active(), "locations": locations(), "backups": len(load_catalog()["items"])}))  # no refresh: the panel calls this every 10 s, do not wake up the external disk
     elif a.lact == "set":
         r = set_location(a.loc)
         print(f"OK: lokasi backup = {r['active']}." + (" Salinan offsite lama dimatikan (satu lokasi)." if r["cleared_offsite"] else ""))

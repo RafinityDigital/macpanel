@@ -1,4 +1,4 @@
-"""Terminal berbahasa Jerman, Prancis, atau Brasil: ps dan sysctl menulis "0,3". `lab sys procs` dulu berhenti dengan traceback, dan swap tampil kosong."""
+"""A German, French or Brazilian terminal: ps and sysctl write "0,3". `lab sys procs` used to stop with a traceback, and swap showed as empty."""
 
 import json
 import os
@@ -25,11 +25,11 @@ CHILD = "import json, os; from labcli import core; print(json.dumps([{k: d.get(k
 def test_children_always_write_numbers_with_a_dot(env):
     for d in json.loads(run(CHILD, **env)):
         assert d["LC_NUMERIC"] == "C" and not d["LC_ALL"], "LC_ALL mengalahkan LC_NUMERIC"
-        assert d["LANG"] == (env.get("LC_ALL") or env.get("LANG")), "huruf non-ASCII tetap memakai locale Anda"
+        assert d["LANG"] == (env.get("LC_ALL") or env.get("LANG")), "non-ASCII letters must still use your locale"
 
 
 def test_an_overridden_ctype_does_not_come_back():
-    """LC_ALL menang atas LC_CTYPE. Setelah LC_ALL dilepas, LC_CTYPE=C tidak boleh tiba-tiba berlaku: nama berhuruf non-ASCII jadi rusak."""
+    """LC_ALL wins over LC_CTYPE. Once LC_ALL is removed, LC_CTYPE=C must not suddenly apply: names with non-ASCII letters would break."""
     for d in json.loads(run(CHILD, LC_ALL="de_DE.UTF-8", LC_CTYPE="C")):
         assert d["LC_CTYPE"] is None and d["LANG"] == "de_DE.UTF-8"
 

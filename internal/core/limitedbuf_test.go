@@ -17,16 +17,16 @@ func TestLimitedBufKeepsFinalResultAfterHugeProgress(t *testing.T) {
 	b.Write([]byte("OK: Uptime Kuma 2 terpasang di https://kuma.lab\n"))
 	got := b.String()
 	if len(got) > MaxOutput {
-		t.Fatalf("melebihi batas: %d", len(got))
+		t.Fatalf("over the limit: %d", len(got))
 	}
 	if !strings.HasSuffix(got, "terpasang di https://kuma.lab\n") {
-		t.Fatalf("pesan akhir hilang: %q", got[max(0, len(got)-120):])
+		t.Fatalf("the final message is missing: %q", got[max(0, len(got)-120):])
 	}
 	if strings.Count(got, "591bf1e28ed5 Downloading") != 1 {
-		t.Fatalf("progres tidak dipadatkan: %d baris", strings.Count(got, "591bf1e28ed5 Downloading"))
+		t.Fatalf("progress was not compacted: %d lines", strings.Count(got, "591bf1e28ed5 Downloading"))
 	}
 	if strings.Contains(got, "bagian tengah dipotong") {
-		t.Fatal("pemotongan tidak perlu: setelah dipadatkan harusnya muat")
+		t.Fatal("unnecessary cut: after compacting, the output should fit")
 	}
 }
 
@@ -34,16 +34,16 @@ func TestLimitedBufKeepsHeadAndTailWhenOutputIsPlainlyHuge(t *testing.T) {
 	var b limitedBuf
 	b.Write([]byte("AWAL-PENTING\n"))
 	line := strings.Repeat("x", 99) + "\n"
-	for i := 0; i < 8000; i++ { // 800 KB tanpa baris progres
+	for i := 0; i < 8000; i++ { // 800 KB without progress lines
 		b.Write([]byte(line))
 	}
 	b.Write([]byte("AKHIR-PENTING\n"))
 	got := b.String()
 	if len(got) > MaxOutput {
-		t.Fatalf("melebihi batas: %d", len(got))
+		t.Fatalf("over the limit: %d", len(got))
 	}
 	if !strings.HasPrefix(got, "AWAL-PENTING") || !strings.HasSuffix(got, "AKHIR-PENTING\n") || !strings.Contains(got, "bagian tengah dipotong") {
-		t.Fatalf("awal/akhir/penanda salah: %q ... %q", got[:20], got[len(got)-20:])
+		t.Fatalf("wrong start/end/marker: %q ... %q", got[:20], got[len(got)-20:])
 	}
 }
 

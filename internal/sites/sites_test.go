@@ -8,7 +8,7 @@ import (
 
 func TestApr1MatchesOpenSSL(t *testing.T) {
 	if _, err := exec.LookPath("openssl"); err != nil {
-		t.Skip("openssl tidak ada")
+		t.Skip("openssl is missing")
 	}
 	for _, c := range [][2]string{{"rahasia123", "abcd1234"}, {"a", "zzzzzzzz"}, {"kata sandi panjang dengan spasi 😀", "./09AZaz"}, {strings.Repeat("x", 40), "Qw3rTy12"}} {
 		out, err := exec.Command("openssl", "passwd", "-apr1", "-salt", c[1], c[0]).Output()
@@ -26,12 +26,12 @@ func TestInTailnet(t *testing.T) {
 	bad := []string{"", "all", "0.0.0.0/0", "0.0.0.0", "8.8.8.8", "192.168.0.1", "100.63.255.255", "100.128.0.0", "100.64.0.0/9", "100.0.0.0/8", "127.0.0.0/7", "::/0", "::", "fd7a::/16", "fd7a:115c:a1e0::/47", "100.64.0.1/10", "unix:/tmp/x", "100.64.0.1;", "100.64.0.1 8.8.8.8", "2001:db8::1", "1.2.3.4/33", "::ffff:8.8.8.8"}
 	for _, s := range ok {
 		if !inTailnet(s) {
-			t.Errorf("%q harus diterima", s)
+			t.Errorf("%q should be accepted", s)
 		}
 	}
 	for _, s := range bad {
 		if inTailnet(s) {
-			t.Errorf("%q harus ditolak", s)
+			t.Errorf("%q should be rejected", s)
 		}
 	}
 }
@@ -46,7 +46,7 @@ func TestParserTokenization(t *testing.T) {
 		t.Fatalf("%v %+v", err, d)
 	}
 	if got := d[0].Block[0].Args; len(got) != 2 || got[1] != "a;b {c}" {
-		t.Fatalf("string berkutip salah: %q", got)
+		t.Fatalf("wrong quoted string: %q", got)
 	}
 	if d[0].Block[2].Args[1] != `\.php$` {
 		t.Fatalf("regex: %q", d[0].Block[2].Args)
@@ -54,7 +54,7 @@ func TestParserTokenization(t *testing.T) {
 }
 
 func TestParserNoHiddenDirectives(t *testing.T) {
-	// upaya menyelundupkan direktif lewat kutip, backslash, dan komentar: tidak boleh muncul sebagai direktif
+	// attempts to smuggle in a directive through quotes, backslashes and comments: it must not show up as a directive
 	for _, src := range []string{
 		`server { return 200 "x\"; allow all; \""; }`,
 		`server { return 200 foo\;allow all; }`,
@@ -70,7 +70,7 @@ func TestParserNoHiddenDirectives(t *testing.T) {
 		walk = func(ds []*Dir) {
 			for _, x := range ds {
 				if x.Name == "allow" || x.Name == "deny" {
-					t.Errorf("direktif %s terselundup di: %s", x.Name, src)
+					t.Errorf("directive %s was smuggled into: %s", x.Name, src)
 				}
 				walk(x.Block)
 			}
@@ -87,10 +87,10 @@ func TestParserRejects(t *testing.T) {
 		"${ yang tampak sah sebagai blok": "server { location /x${ return 404; } }", "$ lalu kurung": "server { location /a${b} { return 404; } }",
 	} {
 		if _, err := parseNginx(src); err == nil {
-			t.Errorf("%s: harus ditolak", name)
+			t.Errorf("%s: should be rejected", name)
 		}
 	}
 	if _, err := parseNginx(strings.Repeat("#", maxConfSize+1)); err == nil {
-		t.Error("file terlalu besar harus ditolak")
+		t.Error("a file that is too large should be rejected")
 	}
 }

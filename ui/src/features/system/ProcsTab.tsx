@@ -8,7 +8,7 @@ import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { useNoteExpire } from "../ui/useExpire";
 import { ageText, cpuText, procDetail, sortProcs, type Proc, type ProcSort } from "./procs";
 
-// Ikon: Cpu = proses, Square = hentikan (sama dengan Docker dan Proxy).
+// Icons: Cpu = process, Square = stop (same as Docker and Proxy).
 
 const EMPTY: Proc[] = [];
 
@@ -95,7 +95,7 @@ export default function ProcsTab() {
           body={<><p><strong>{kill.name}</strong> <span className="small muted">{procDetail(kill)}</span></p><p>{t("system.proc.stopBody")}</p></>}
           onConfirm={async () => {
             const r = await post<{ job?: number; output?: string }>("/api/sys/kill", { pid: kill.pid });
-            // Jawaban tanpa "OK:" berarti prosesnya belum berhenti: itu peringatan, bukan keberhasilan.
+            // An answer without "OK:" means that the process has not stopped yet: that is a warning, not a success.
             const stuck = !!r.output && !/^OK:/m.test(r.output);
             setNote({ tone: stuck ? "warn" : "ok", text: !r.output ? t("system.proc.sent") : t(stuck ? "system.proc.slow" : "system.proc.done", { name: kill.name }) });
             setTimeout(q.reload, 800);

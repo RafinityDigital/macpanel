@@ -1,4 +1,4 @@
-"""Tes `lab webrtc`: hanya Firefox yang punya sakelar, nilai lama dikembalikan persis. `defaults` selalu tiruan; berkas preferensi asli tidak disentuh."""
+"""Tests for `lab webrtc`: only Firefox has a switch, old values are put back exactly. `defaults` is always a fake; the real preference files are untouched."""
 
 import plistlib
 import types
@@ -20,7 +20,7 @@ class Defaults:
         if argv[1] == "export":
             out = plistlib.dumps(d).decode()
         else:
-            assert argv[2] == W.USER_DOMAIN, "tidak pernah menulis ke domain administrator"
+            assert argv[2] == W.USER_DOMAIN, "must never write to the administrator's domain"
             if self.fail and self.fail in argv[3]:
                 rc = 1
             elif argv[1] == "delete":
@@ -77,11 +77,11 @@ def test_refused_when_it_would_not_work(ff, err_code, admin, user, why):
 
 @pytest.mark.parametrize("other", [{}, {"Homepage__URL": "http://a"}])
 def test_it_can_be_turned_off_without_a_record_of_the_original(ff, other):
-    """Kebijakan yang sama ditulis sendiri, atau catatannya hilang bersama ~/.config: sakelarnya tampil menyala, dan mematikannya dijawab OK tanpa mengubah apa pun."""
+    """The same policy written by hand, or its record lost with ~/.config: the switch showed on, and turning it off answered OK without changing anything."""
     ff.user = {**W.WANT, **other}
     assert not W.STATE.exists() and W.firefox(ff)["on"]
     W.turn_off(ff)
-    assert not W.firefox(ff)["on"] and ff.user == {"EnterprisePoliciesEnabled": True, **other}, "kebijakan lain mungkin masih dipakai"
+    assert not W.firefox(ff)["on"] and ff.user == {"EnterprisePoliciesEnabled": True, **other}, "other policies may still be in use"
     before = dict(ff.user)
     W.turn_off(ff)
     assert ff.user == before

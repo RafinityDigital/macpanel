@@ -11,7 +11,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Kunci contoh, bukan kunci sungguhan: hanya bentuknya yang sah.
+// An example key, not a real one: only its shape is valid.
 var rsKey = "AGE-SECRET-KEY-1" + strings.Repeat("Q", 58)
 
 const fakeRestore = `case "$1 $2" in
@@ -24,20 +24,20 @@ esac`
 func TestRestoreReadsListAndPlan(t *testing.T) {
 	o := testenv.NewOpsEnv(t, fakeRestore)
 	if code, body := o.GetJSON("/api/restore/backups"); code != 200 || !strings.Contains(body, `"mounted":false`) {
-		t.Fatalf("daftar: %d %s", code, body)
+		t.Fatalf("list: %d %s", code, body)
 	}
 	if code, body := o.GetJSON("/api/restore/plan?loc=internal&name=20260101-020000&lang=en"); code != 200 || !strings.Contains(body, `"sites":[]`) {
-		t.Fatalf("rencana: %d %s", code, body)
+		t.Fatalf("plan: %d %s", code, body)
 	}
 	if !strings.Contains(o.Calls(), "[restore][show][20260101-020000][--loc][internal][--lang][en]") {
-		t.Fatalf("argumen salah: %q", o.Calls())
+		t.Fatalf("wrong arguments: %q", o.Calls())
 	}
 	if code, body := o.GetJSON("/api/restore/plan?loc=/Volumes/Lepas&name=20260101-020000"); code != 422 || !strings.Contains(body, "Colokkan disknya") {
-		t.Fatalf("alasan dari lab harus sampai ke UI: %d %s", code, body)
+		t.Fatalf("the reason from lab should reach the UI: %d %s", code, body)
 	}
 	for _, q := range []string{"loc=/etc&name=20260101-020000", "loc=internal&name=../x", "loc=internal&name=--yes"} {
 		if code, _ := o.GetJSON("/api/restore/plan?" + q); code != 400 {
-			t.Errorf("%s harus 400, dapat %d", q, code)
+			t.Errorf("%s should give 400, got %d", q, code)
 		}
 	}
 }
@@ -58,17 +58,17 @@ func TestRestoreRunValidatesInputAndNeedsStepUp(t *testing.T) {
 		`{"loc":"/tmp","name":"20260101-020000","sites":["toko"]}`,
 	} {
 		if code, body := o.Post("/api/restore/run", bad); code != 400 || strings.Contains(body, "bukan kunci") {
-			t.Errorf("%s harus 400 tanpa mengulang isinya: %d %s", bad, code, body)
+			t.Errorf("%s should give 400 without repeating its content: %d %s", bad, code, body)
 		}
 	}
 	good := `{` + ref + `,"sites":["toko","folder:Alat Lama"],"dbs":["mariadb:toko"],"tasks":["com.lab.job.toko"],"pairs":{"mariadb:toko":"toko"},"build":false,"key":"# public key: age1x\n` + rsKey + `\n"}`
 	for p, body := range map[string]string{"/api/restore/run": good, "/api/restore/check": `{` + ref + `,"key":"` + rsKey + `"}`} {
 		if code, _ := o.Post(p, body); code != 403 {
-			t.Errorf("%s tanpa kata sandi ulang harus 403, dapat %d", p, code)
+			t.Errorf("%s without re-entering the password should give 403, got %d", p, code)
 		}
 	}
 	if strings.Contains(o.Calls(), "[restore]") {
-		t.Fatalf("lab tidak boleh dipanggil: %q", o.Calls())
+		t.Fatalf("lab must not be called: %q", o.Calls())
 	}
 }
 
@@ -82,41 +82,41 @@ func TestRestoreKeyTravelsOnlyThroughStdin(t *testing.T) {
 	}
 	j := o.WaitJob(testenv.JobID(t, out))
 	if j.Status != "sebagian" {
-		t.Errorf("kode 3 = sebagian, dapat %q", j.Status)
+		t.Errorf("code 3 = partial, got %q", j.Status)
 	}
 	want := "[restore][apply][20260101-020000][--loc][internal][--lang][id][--sites][toko][--dbs][mariadb:toko][--tasks][com.lab.job.toko][--pair][mariadb:toko=toko][--no-build][--key-stdin][--yes] STDIN=[" + rsKey + "]"
 	if !strings.Contains(o.Calls(), want) {
-		t.Errorf("argumen salah: %q", o.Calls())
+		t.Errorf("wrong arguments: %q", o.Calls())
 	}
 	if strings.Contains(j.Output+j.Action, rsKey) {
-		t.Error("kunci masuk keluaran job")
+		t.Error("the key ended up in the job output")
 	}
-	// Juga tidak di berkas database panel, termasuk WAL.
+	// Nor in the database files of the panel, including the WAL.
 	time.Sleep(100 * time.Millisecond)
 	files, _ := filepath.Glob(o.Dbp + "*")
 	if len(files) == 0 {
-		t.Fatal("berkas database tidak ditemukan")
+		t.Fatal("database files not found")
 	}
 	for _, f := range files {
 		if b, _ := os.ReadFile(f); strings.Contains(string(b), rsKey) {
-			t.Errorf("kunci tersimpan di %s", filepath.Base(f))
+			t.Errorf("the key is stored in %s", filepath.Base(f))
 		}
 	}
 }
 
 func TestRestoreWritesAreClosedToTokens(t *testing.T) {
 	if core.TokenAllowed("POST", "/api/restore/run") || core.TokenAllowed("POST", "/api/restore/check") || !core.TokenAllowed("GET", "/api/restore/backups") {
-		t.Fatal("token API tidak boleh memulihkan, hanya membaca")
+		t.Fatal("an API token must not restore, only read")
 	}
 }
 
 func TestTaskEnableNeedsStepUp(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in "worker list") printf 'NAMA STATUS PID EXIT JADWAL/CMD\ntoko                    nonaktif      -       -     KeepAlive\tphp artisan queue:work\n';; *) echo ok;; esac`)
 	if code, body := o.GetJSON("/api/tasks/worker"); code != 200 || !strings.Contains(body, `"status":"nonaktif"`) || !strings.Contains(body, "queue:work") {
-		t.Fatalf("daftar: %d %s", code, body)
+		t.Fatalf("list: %d %s", code, body)
 	}
 	if code, _ := o.Post("/api/tasks/worker/toko/enable", `{}`); code != 403 {
-		t.Fatalf("tanpa kata sandi ulang harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without re-entering the password, got %d", code)
 	}
 	o.Stepup()
 	if code, body := o.Post("/api/tasks/worker/toko/enable", `{}`); code != 200 || !strings.Contains(o.Calls(), "[worker][enable][toko]") {

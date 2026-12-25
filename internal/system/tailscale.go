@@ -9,8 +9,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Tailnet: ringkasan dari `lab tailscale status`. Hanya baca; perubahan (start/stop/uninstall) butuh sudo dan
-// dijalankan pemilik di terminal, jadi tidak ada endpoint tulis (panel tidak memegang root).
+// Tailnet: summary of `lab tailscale status`. Read-only; changes (start/stop/uninstall) need sudo and are made by the owner in the terminal, so there is no
+// write endpoint (the panel does not hold root).
 type Tailnet struct {
 	State       string   `json:"state"`
 	SelfOnline  bool     `json:"self_online"`
@@ -24,19 +24,19 @@ type Tailnet struct {
 
 type TailscaleInfo struct {
 	Formula bool `json:"formula"`
-	// Tailscale.app terpasang (bukan paket Homebrew), juga saat sedang tertutup.
+	// Tailscale.app is installed (not the Homebrew package), also while it is closed.
 	App         bool     `json:"app"`
 	DaemonPlist bool     `json:"daemon_plist"`
 	Tailnet     *Tailnet `json:"tailnet"`
 	Error       *string  `json:"error"`
-	// Dari `lab tailscale devices` (tersimpan sebentar); DevicesFailed membedakan "tidak terbaca" dari "tidak ada".
+	// From `lab tailscale devices` (cached for a short time); DevicesFailed tells "could not be read" apart from "none".
 	Devices       []core.TailDevice `json:"devices"`
 	DevicesFailed bool              `json:"devices_failed"`
 }
 
 var tailStates = map[string]bool{"Running": true, "Stopped": true, "NeedsLogin": true, "NeedsMachineAuth": true, "Starting": true, "NoState": true}
 
-// TailscaleStatus membaca ulang bentuk keluaran lab dan membatasi nilainya sebelum sampai ke browser.
+// TailscaleStatus parses the output of lab again and limits its values before they reach the browser.
 func TailscaleStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	res := a.RunLabTimeout([]string{"tailscale", "status"}, "", 20*time.Second)
 	if res.Code != 0 {

@@ -3,12 +3,12 @@ import { decimalSep, useT } from "../../i18n";
 import type { NetSeries, ProcInfo } from "../../data";
 import type { Pt } from "../../lib";
 
-/** Proses tersibuk menurut CPU. Nilai ps per satu inti (bisa >100% untuk proses banyak utas), sama seperti Activity Monitor. */
+/** Busiest processes by CPU. The ps value is per single core (can be >100% for a process with many threads), same as Activity Monitor. */
 export function topProcs(top: ProcInfo[] | null | undefined, n = 3): ProcInfo[] {
   return (top ?? []).filter((p) => p.name && isFinite(p.cpu) && p.cpu > 0).slice(0, n);
 }
 
-/** Beban 1/5/15 menit dibandingkan jumlah inti: "ringan" bila di bawah separuh inti, "penuh" bila melebihi jumlah inti. */
+/** Load of 1/5/15 minutes compared with the number of cores: "light" below half the cores, "full" above the number of cores. */
 export function loadLevel(load: number, cores: number): "light" | "busy" | "full" {
   if (!(cores > 0)) return "light";
   if (load > cores) return "full";
@@ -51,7 +51,7 @@ export function CpuDetail({ load, cores, top }: { load: [number, number, number]
   );
 }
 
-/** Seri laju masuk gabungan kartu jaringan fisik (bukan utun Tailscale, supaya tidak terhitung dua kali). */
+/** Combined series of the incoming rate of the physical network interfaces (not the Tailscale utun, so that nothing counts twice). */
 export function physSeries(nets: NetSeries[] | null | undefined): { rx: Pt[]; totalRx: number; totalTx: number } {
   const phys = (nets ?? []).filter((n) => !n.iface.startsWith("utun"));
   const sum = new Map<number, number>();
@@ -86,7 +86,7 @@ export function NetHourTotals({ totalRx, totalTx, peak }: { totalRx: number; tot
   );
 }
 
-/** Pemakai memori terbesar (RSS). Proses tanpa nama atau RSS 0 dilewati. */
+/** Largest memory users (RSS). Processes without a name or with RSS 0 are skipped. */
 export function topMem(top: ProcInfo[] | null | undefined, n = 3): ProcInfo[] {
   return (top ?? []).filter((p) => p.name && isFinite(p.rss_mb) && p.rss_mb > 0).slice(0, n);
 }

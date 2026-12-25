@@ -1,4 +1,4 @@
-// Terjemahan alasan dari CLI lab; pasangan lab.id.ts.
+// Translations of the reasons from the lab CLI; the counterpart of lab.id.ts.
 const lab: Record<string, string> = {
   "lab.part.no_message": "no message",
   "lab.part.unknown": "unknown",

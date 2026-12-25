@@ -48,14 +48,14 @@ export interface AutoStatus {
 
 type T = (key: string, args?: Record<string, string | number>) => string;
 
-/** Alasan sebuah paket tidak dipasang otomatis, sebagai penggalan kalimat. Kode asing = "belum dikenali". */
+/** Why a package is not installed automatically, as a sentence fragment. Unknown code = "not recognized". */
 export function reasonText(t: T, reason: string | undefined, names: readonly string[] = []): string {
   const key = `ops.au.r.${reason || "unknown"}`;
   const s = t(key, { names: names.join(", ") });
   return s === key ? t("ops.au.r.unknown") : s;
 }
 
-/** Kelompokkan yang dilewati per alasan (teksnya sama = satu baris), supaya 20 paket tidak menjadi 20 kalimat. */
+/** Groups the skipped ones by reason (same text = one row), so that 20 packages do not become 20 sentences. */
 export function groupSkipped(t: T, items: readonly AutoItem[]): { why: string; items: AutoItem[] }[] {
   const m = new Map<string, AutoItem[]>();
   for (const i of items) {
@@ -65,17 +65,17 @@ export function groupSkipped(t: T, items: readonly AutoItem[]): { why: string; i
   return [...m].map(([why, list]) => ({ why, items: list }));
 }
 
-/** Kalimat di bawah nama paket saat pemasangan otomatis menyala; "" bila tidak ada yang perlu dikatakan.
- *  paused = yang aman pun tidak akan dipasang (ditahan setelah kegagalan, atau belum ada backup baru). */
+/** The sentence below the package name while automatic installation is on; "" when there is nothing to say.
+ *  paused = even the safe ones will not be installed (held after a failure, or no new backup yet). */
 export function rowNote(t: T, u: U, paused: "" | "hold" | "backup" = ""): string {
   if (u.auto && paused) return t("ops.up.autoNo", { why: reasonText(t, paused) });
   if (u.auto) return u.auto_names?.length ? t("ops.up.autoYesWith", { names: u.auto_names.join(", ") }) : t("ops.up.autoYes");
-  // Baris yang ditahan sudah menjelaskan alasannya sendiri.
+  // A held row already explains its own reason.
   if (u.blocked_libs?.length || u.needs?.length || !u.auto_reason) return "";
   return t("ops.up.autoNo", { why: reasonText(t, u.auto_reason, u.auto_names) });
 }
 
-/** Satu kalimat hasil jalan terakhir. */
+/** One sentence about the result of the last run. */
 export function runText(t: T, r: AutoRun): string {
   if (r.result === "gave_up") return t(`ops.au.resGave.${["network", "busy", "services"].includes(r.why) ? r.why : "busy"}`);
   const n = t("ops.au.res", { ok: r.installed.length, skip: r.skipped.length });

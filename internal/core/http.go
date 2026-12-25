@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// writeGrace: waktu untuk mengirim satu jawaban JSON, terlepas dari lamanya aksi yang menghasilkannya.
+// writeGrace: the time to send one JSON answer, no matter how long the action behind it took.
 const writeGrace = 30 * time.Second
 
 func SecHeaders(w http.ResponseWriter) {
@@ -25,16 +25,16 @@ func SecHeaders(w http.ResponseWriter) {
 }
 
 func WriteJSON(w http.ResponseWriter, code int, v any) {
-	// WriteTimeout server dihitung sejak permintaan dibaca. Aksi yang lebih lama dari itu (pasang paket, menunggu giliran a.Mu) selesai dengan
-	// benar tetapi jawabannya terbuang; beri waktu tulis baru tepat sebelum menjawab. Galat = penulis tanpa tenggat (tes), diabaikan.
+	// The WriteTimeout of the server counts from the moment the request was read. An action that takes longer (installing a package, waiting for a.Mu) finishes
+	// correctly, but its answer is lost; set a new write deadline right before answering. An error = a writer without deadlines (tests), ignored.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(writeGrace))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(v)
 }
 
-// WriteError menjawab {"error": msg} plus "code"/"args" dari katalog ErrTexts supaya UI bisa menerjemahkannya.
-// Pesan literal baru wajib didaftarkan di errtexts.go (dijaga TestErrTextsCoverWriteError).
+// WriteError answers {"error": msg} plus "code"/"args" from the ErrTexts catalog so that the UI can translate it. A new literal message must be registered in
+// errtexts.go (guarded by TestErrTextsCoverWriteError).
 func WriteError(w http.ResponseWriter, code int, msg string) {
 	WriteJSON(w, code, ErrBody(msg))
 }
@@ -45,7 +45,7 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return DecodeJSONLimit(w, r, v, MaxBodySize)
 }
 
-// decodeN membatasi ukuran body per rute; editor config butuh lebih besar dari default.
+// decodeN limits the body size per route; the config editor needs more than the default.
 func DecodeJSONLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	d := json.NewDecoder(r.Body)
@@ -63,8 +63,8 @@ func DecodeJSONLimit(w http.ResponseWriter, r *http.Request, v any, limit int64)
 	return true
 }
 
-// decodeDetail menyebut apa yang salah di badan permintaan. Klien API tidak punya cara lain untuk tahu kunci mana yang salah ketik; nilainya tidak
-// disalin karena bisa berisi kata sandi.
+// decodeDetail says what is wrong in the request body. An API client has no other way to know which key has a typo; the value is not copied because it can
+// contain a password.
 func decodeDetail(err error) string {
 	var te *json.UnmarshalTypeError
 	var mb *http.MaxBytesError
@@ -86,7 +86,7 @@ func (a *App) ClientIP(r *http.Request) string {
 	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			p := strings.Split(xff, ",")
-			last := strings.TrimSpace(p[len(p)-1]) // nilai terakhir ditambahkan nginx; yang lebih awal bisa dipalsukan klien
+			last := strings.TrimSpace(p[len(p)-1]) // nginx appends the last value; the client can forge the earlier ones
 			if net.ParseIP(last) != nil {
 				return last
 			}

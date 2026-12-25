@@ -46,27 +46,27 @@ function useTheme() {
   return { pref, next: () => setDevicePref(pref === "system" ? "light" : pref === "light" ? "dark" : "system") };
 }
 
-/** Judul tab browser "Website · MacPanel": riwayat dan deretan tab bisa dibedakan, dan pembaca layar menyebut halaman yang terbuka. */
+/** Browser tab title "Websites · MacPanel": the history and a row of tabs can be told apart, and a screen reader names the page that is open. */
 function usePageTitle(label: string) {
   const name = usePanelName();
   useEffect(() => { document.title = label ? `${label} · ${name}` : name; }, [label, name]);
 }
 
-// ---------- masuk ----------
+// ---------- sign-in ----------
 
 type LoginNotice = "" | "expired" | "idle" | "logoutFailed";
 
-/** Penanda bersama antar-tab: ditulis setiap kali berhasil masuk lewat formulir. */
+/** A marker shared between tabs: written on every successful sign-in through the form. */
 const SIGNED = "panel-signed";
 const tellOtherTabs = () => {
   try {
     localStorage.setItem(SIGNED, String(Date.now()));
   } catch {
-    /* penyimpanan terblokir: tab lain masuk sendiri-sendiri */
+    /* storage is blocked: each tab signs in by itself */
   }
 };
 
-/** /api/me tidak terjawab (jaringan putus, server galat): jelaskan dan coba lagi sendiri, jangan tampilkan formulir masuk. */
+/** /api/me got no answer (network down, server error): explain it and retry by itself, do not show the sign-in form. */
 function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; onRetry: () => void }) {
   const t = useT();
   const panelName = usePanelName();
@@ -91,7 +91,7 @@ function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; o
   );
 }
 
-/** Server sengaja tidak membedakan nama yang salah dari kata sandi yang salah; pesannya menyebut keduanya. */
+/** The server deliberately does not tell a wrong name from a wrong password; the message names both. */
 const loginError = (x: unknown) => (x instanceof ApiError && x.status === 429 ? t("login.locked") : x instanceof ApiError && x.data?.code === "err.auth.login_failed" ? t("login.failed") : sentence(errText(x)));
 
 function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginNotice; idleMin: number }) {
@@ -136,7 +136,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
       setCsrf(r.csrf);
       onDone();
     } catch (x) {
-      // Tahap kata sandi hanya berlaku sebentar. Bila sudah habis, kode apa pun ditolak: kembali ke kata sandi.
+      // The password step is valid only for a short time. Once it has expired, every code is refused: back to the password.
       const over = x instanceof ApiError && x.status === 401 && x.data?.code === "err.common.not_signed";
       if (over) setStep("pwd");
       setErr(over ? t("login.stepExpired") : loginError(x));
@@ -187,7 +187,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
   );
 }
 
-/** Isian ditolak: kursor kembali ke kolom rahasianya (kata sandi atau kode), siap diketik ulang. */
+/** Input refused: the cursor goes back to the secret field (password or code), ready to be typed again. */
 function useErrorFocus<T extends HTMLElement>(err: string) {
   const box = useRef<T>(null);
   useEffect(() => {
@@ -234,7 +234,7 @@ function StepUpDialog({ resolve }: { resolve: (ok: boolean) => void }) {
   );
 }
 
-/** Detik yang berdetak tiap 1 dtk selama ada yang perlu ditampilkan (lama job berjalan). */
+/** A tick every 1 s as long as there is something to show (how long a job has been running). */
 function useTick(on: boolean) {
   const [, setN] = useState(0);
   useEffect(() => {
@@ -250,18 +250,18 @@ function JobTray() {
   const jobs = all.filter((j) => !j.dismissed);
   const anyActive = jobs.some((j) => isActive(j.status));
   useTick(anyActive);
-  // Pulihkan pemantauan setelah halaman dimuat ulang atau job dimulai dari tab/perangkat lain.
+  // Resume the monitoring after the page was reloaded or a job was started from another tab/device.
   useEffect(() => {
-    const sync = () => { if (document.visibilityState === "visible") void syncActiveJobs(); }; // tab di belakang tidak menanyai server tiap 5 detik
+    const sync = () => { if (document.visibilityState === "visible") void syncActiveJobs(); }; // background tabs do not ask the server every 5 seconds
     void syncActiveJobs();
     const h = setInterval(sync, 5000);
     document.addEventListener("visibilitychange", sync);
     return () => { clearInterval(h); document.removeEventListener("visibilitychange", sync); };
   }, []);
-  // Yang sedang berjalan selalu terlihat, lalu hasil yang baru selesai, lalu antrean. Di HP hanya dua kartu, supaya baki tidak menutupi halaman.
+  // Running jobs are always visible, then fresh results, then the queue. On a phone only two cards, so that the tray does not cover the page.
   const rank = (s: string) => (s === "berjalan" ? 0 : isActive(s) ? 2 : 1);
   const shown = [...jobs].sort((a, b) => rank(a.status) - rank(b.status)).slice(0, matchMedia("(max-width: 760px)").matches ? 2 : 4);
-  // Yang diumumkan hanya pergantian status: jam dan baris keluaran berubah tiap detik, jadi baki sendiri bukan aria-live.
+  // Only status changes are announced: the clock and the output line change every second, so the tray itself is not aria-live.
   const news = <p className="sr" role="status">{shown.map((j) => `${j.label}: ${jobStatusText(j.status)}`).join(". ")}</p>;
   if (!jobs.length) return news;
   return (
@@ -285,7 +285,7 @@ function JobTray() {
               </div>
               {j.status === "antre" && <p className="small muted tray-note">{t("tray.queuedNote")}</p>}
               {live && <p className="mono small muted tray-live" title={live}>{live}</p>}
-              {/* Ringkasan sudah memuat pesan dan sarannya; keluaran mentah hanya bila tidak ada yang bisa diringkas. */}
+              {/* The summary already has the message and its advice; raw output only when there is nothing to summarize. */}
               {failed && (jobSummary(failed, 2).length ? <JobSummary output={failed} compact /> : <pre className="tray-out">{labOutput(failed.slice(-600))}</pre>)}
             </div>
           );
@@ -296,7 +296,7 @@ function JobTray() {
   );
 }
 
-// ---------- kerangka ----------
+// ---------- shell ----------
 
 interface NavItem {
   id: string;
@@ -310,10 +310,10 @@ const GROUPS: { tk: Key; items: NavItem[] }[] = [
 ];
 const ALL = [...GROUPS.flatMap((g) => g.items), { id: "profil" } as { id: string }];
 
-/** Alamat yang tersalin tidak utuh ("%E0%A4%A") tidak boleh menjatuhkan seluruh panel: dipakai apa adanya. */
+/** An address that was copied incompletely ("%E0%A4%A") must not crash the whole panel: it is used as it is. */
 const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
-/** Halaman yang tidak dikenal = `page` kosong (NotFound), bukan diam-diam Ringkasan. */
+/** An unknown page = an empty `page` (NotFound), not silently the Overview. */
 function parseHash(): { page: string; sub: string } {
   followMoved();
   const [page, sub = ""] = location.hash.replace(/^#\/?/, "").split("/");
@@ -339,11 +339,11 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   const [sheet, setSheet] = useState(false);
   const side = useRef<HTMLElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
-  // Laci menu di ponsel = dialog: fokus masuk, sisanya `inert`, Esc menutup, fokus kembali ke tombolnya.
+  // The menu drawer on a phone = a dialog: the focus moves in, the rest is `inert`, Esc closes it, the focus returns to its button.
   useEffect(() => {
     if (!sheet) return;
     const nav = side.current;
-    const wide = matchMedia("(min-width: 761px)"); // layar diputar atau dilebarkan: lacinya kembali jadi sidebar biasa
+    const wide = matchMedia("(min-width: 761px)"); // the screen was rotated or widened: the drawer is a normal sidebar again
     const onWide = () => { if (wide.matches) setSheet(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setSheet(false); };
     nav?.querySelector<HTMLElement>(".sheet-close")?.focus();
@@ -490,7 +490,7 @@ function ForcedChange({ onLogout }: { onLogout: () => void }) {
 
 export default function App() {
   const lang = useLang();
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]); // index.html berisi "id"; bahasa tersimpan atau bahasa browser bisa lain
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]); // index.html contains "id"; the stored or the browser language can differ
   const [user, setUser] = useState<string | null | undefined>(undefined);
   const [role, setRoleState] = useState("admin");
   const [stepUp, setStepUp] = useState<null | ((ok: boolean) => void)>(null);
@@ -501,7 +501,7 @@ export default function App() {
   const [tries, setTries] = useState(0);
   const signedIn = useRef(false);
   const pending = useRef<null | ((ok: boolean) => void)>(null);
-  /** Hanya 401 yang berarti "belum masuk". Server galat atau jaringan putus bukan alasan meminta kata sandi: sesinya mungkin masih sah. */
+  /** Only 401 means "not signed in". A server error or a broken network is no reason to ask for the password: the session may still be valid. */
   const loadMe = useCallback(async (apply: (r: MeResp) => { role: string; mustChange: boolean }) => {
     setBoot((b) => ({ ...b, busy: true }));
     try {
@@ -526,10 +526,10 @@ export default function App() {
       setStepUp(() => done);
     }));
     const un = () => {
-      pending.current?.(false); // dialog kata sandi tidak boleh tertinggal di atas halaman masuk
+      pending.current?.(false); // the password dialog must not stay on top of the sign-in page
       if (signedIn.current) {
         const left = timeLeft();
-        const idle = left?.why === "idle" && left.sec <= 5; // server menghitung dari penyegaran terakhir, jadi bisa beberapa detik lebih dulu
+        const idle = left?.why === "idle" && left.sec <= 5; // the server counts from the last refresh, so it can be a few seconds ahead
         setNotice(idle ? "idle" : "expired");
         setIdleMin(left ? left.limit / 60 : 0);
       }
@@ -543,14 +543,14 @@ export default function App() {
     return () => removeEventListener(UNAUTH, un);
   }, []);
   useEffect(() => { void loadMe((r) => applyMe(r)); }, [tries, loadMe]);
-  // Masuk di tab lain mengganti cookie yang dipakai semua tab: tab yang menunggu di formulir masuk ikut masuk ke halamannya sendiri, dan yang
-  // masih terbuka mengambil token CSRF yang baru.
+  // Signing in from another tab replaces the cookie that all tabs use: a tab waiting at the sign-in form signs in too, to its own page, and one that is still
+  // open fetches the new CSRF token.
   useEffect(() => {
     const on = (e: StorageEvent) => { if (e.key === SIGNED) setTries((n) => n + 1); };
     addEventListener("storage", on);
     return () => removeEventListener("storage", on);
   }, []);
-  // Pulih sendiri: coba lagi tiap 5 detik dan saat jaringan kembali. `boot` objek baru tiap kegagalan, jadi jedanya mulai lagi.
+  // Recovers by itself: retries every 5 seconds and when the network comes back. `boot` is a new object on every failure, so the delay starts again.
   useEffect(() => {
     if (!boot.error || boot.busy) return;
     const again = () => setTries((n) => n + 1);
@@ -561,7 +561,7 @@ export default function App() {
   const logout = useCallback(async () => {
     signedIn.current = false;
     let failed = false;
-    try { await api("POST", "/api/auth/logout", {}); } catch (e) { failed = !(e instanceof ApiError && e.status === 401); /* 401: sesi memang sudah habis */ }
+    try { await api("POST", "/api/auth/logout", {}); } catch (e) { failed = !(e instanceof ApiError && e.status === 401); /* 401: the session is over anyway */ }
     setNotice(failed ? "logoutFailed" : "");
     forgetSession();
     clearSharedPolls();
@@ -579,7 +579,7 @@ export default function App() {
     <ErrorBoundary>
       {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell user={user} role={role} onLogout={logout} /> : <Login onDone={() => { tellOtherTabs(); setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} idleMin={idleMin} />}
       {stepUp && <StepUpDialog resolve={stepUp} />}
-      {/* Terakhir, supaya di atas dialog lain yang sedang terbuka. */}
+      {/* Last, so that it is on top of any other dialog that is open. */}
       {user && <IdleWarning onLogout={logout} />}
     </ErrorBoundary>
   );

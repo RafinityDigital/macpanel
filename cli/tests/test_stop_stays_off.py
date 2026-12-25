@@ -1,5 +1,5 @@
-"""Stop berarti tetap mati, juga sesudah Mac dimulai ulang, sampai di-Start. launchd dan `brew services` ditiru bersama keadaan yang bertahan melewati
-reboot: tanda disabled, dan plist di LaunchAgents (RunAtLoad)."""
+"""Stop means it stays off, also after the Mac restarts, until Start. launchd and `brew services` are faked together with the state that survives a reboot:
+the disabled mark, and the plists in LaunchAgents (RunAtLoad)."""
 
 import argparse
 import plistlib
@@ -15,7 +15,7 @@ LAUNCHD = [c["id"] for c in sv.CATALOG if c["kind"] == "launchd" and c["ctl"] an
 
 
 class Mac:
-    """Yang diingat launchd: `disabled`. Yang hilang saat reboot: `loaded`. Label disabled menolak bootstrap, seperti aslinya."""
+    """What launchd remembers: `disabled`. What is lost at a reboot: `loaded`. A disabled label refuses bootstrap, like the real one."""
 
     def __init__(self, agents):
         self.agents, self.disabled, self.loaded, self.brew, self.calls, self.fail = agents, set(), set(), {}, [], ""
@@ -87,16 +87,16 @@ def act(sid, what):
 def test_a_stopped_service_stays_off_after_a_reboot_until_it_is_started(mac, sid):
     act(sid, "stop")
     mac.reboot()
-    assert not mac.runs(sid), "menyala sendiri sesudah Mac dimulai ulang"
+    assert not mac.runs(sid), "started by itself after the Mac restarted"
     act(sid, "start")
     assert mac.runs(sid)
     mac.reboot()
-    assert mac.runs(sid), "Start harus mengembalikan nyala saat login"
+    assert mac.runs(sid), "Start must bring back starting at login"
 
 
 @pytest.mark.parametrize("sid", LAUNCHD)
 def test_stopping_a_service_that_is_already_off_also_holds(mac, sid):
-    """Dihentikan versi lama: job-nya sudah lepas, tetapi tanda tetap mati belum ada."""
+    """Stopped by an old version: the job is already unloaded, but the mark to stay off is not there yet."""
     mac.loaded.clear()
     act(sid, "stop")
     mac.reboot()
@@ -111,7 +111,7 @@ def test_a_restarted_service_comes_back_after_a_reboot(mac, sid):
 
 
 def test_the_mark_is_set_before_waiting_for_the_server_to_finish(mac, monkeypatch):
-    """MariaDB bisa menulis sisa datanya sampai semenit; listrik yang padam selagi menunggu tidak boleh membuatnya menyala lagi."""
+    """MariaDB can take up to a minute to write its remaining data; a power cut during that wait must not make it start again."""
     seen = []
     monkeypatch.setattr(sv, "wait_unloaded", lambda label: seen.append(label in mac.disabled))
     act("mariadb", "stop")
@@ -129,7 +129,7 @@ def test_a_failed_stop_leaves_the_service_enabled(mac):
     mac.fail = "bootout"
     with pytest.raises(SystemExit):
         act("mariadb", "stop")
-    assert not mac.disabled, "layanannya masih berjalan, jadi harus tetap naik sesudah reboot"
+    assert not mac.disabled, "the service is still running, so it must still come up after a reboot"
 
 
 @pytest.mark.parametrize("sid", [*LAUNCHD, "docker", "redis", "postgresql"])
@@ -137,7 +137,7 @@ def test_restart_never_starts_what_was_stopped(mac, sid, capsys):
     c = sv.BY_ID[sid]
     mac.brew[c["name"]] = "started"
     if sid == "docker":
-        mac.disabled.add(c["name"])  # nyala otomatis mati, VM mati
+        mac.disabled.add(c["name"])  # autostart off, VM off
     else:
         act(sid, "stop")
     capsys.readouterr()
@@ -150,7 +150,7 @@ def test_a_service_that_died_on_its_own_can_still_be_restarted(mac):
     mac.brew["redis"] = "error"
     act("redis", "restart")
     assert mac.runs("redis")
-    mac.loaded.discard(sv.BY_ID["mariadb"]["name"])  # gagal dimuat, tidak pernah di-Stop
+    mac.loaded.discard(sv.BY_ID["mariadb"]["name"])  # failed to load, never stopped with Stop
     act("mariadb", "restart")
     assert mac.runs("mariadb")
 
@@ -160,7 +160,7 @@ def test_a_service_that_died_on_its_own_can_still_be_restarted(mac):
 
 @pytest.fixture
 def router(mac, monkeypatch, tmp_path):
-    """9Router (aplikasi npm) dengan npm dan uji sehat tiruan."""
+    """9Router (an npm app) with a fake npm and a fake health check."""
     label = sv.BY_ID["9router"]["name"]
     (tmp_path / "MacPanel/server/apps/9router").mkdir(parents=True)
     (tmp_path / "MacPanel/server/apps/9router/package.json").write_text("{}")
@@ -193,7 +193,7 @@ def test_an_update_tests_a_stopped_app_and_leaves_it_stopped(mac, router, health
         upgrade()
     except SystemExit:
         assert not healthy
-    assert mac.seen[0] is True, "uji sehat butuh layanannya menyala sebentar"
+    assert mac.seen[0] is True, "the health check needs the service to run for a moment"
     assert not mac.runs("9router")
     mac.reboot()
     assert not mac.runs("9router")
@@ -227,7 +227,7 @@ def test_splitting_php_series_does_not_start_a_stopped_php(mac, monkeypatch, sta
     assert [c[3] for c in mac.calls if c[1:3] == ["services", "restart"]] == (["php@8.5", "php"] if starts else [])
 
 
-# ---- pengaturan dan pindah versi database
+# ---- settings and switching the database version
 
 
 def test_saving_settings_of_a_stopped_database_does_not_start_it(mac, monkeypatch, tmp_path, capsys):
@@ -245,7 +245,7 @@ def test_saving_settings_of_a_stopped_database_does_not_start_it(mac, monkeypatc
 
 
 def test_moving_a_database_to_a_new_version_leaves_it_enabled(mac, monkeypatch, tmp_path):
-    """Pindah versi dari MySQL Homebrew memakai label yang mungkin pernah di-Stop: tujuannya harus bisa dimuat dan naik lagi sesudah reboot."""
+    """A version switch from Homebrew MySQL uses a label that may have been stopped with Stop: the target must load and come up again after a reboot."""
     label = dbver.LAUNCHD_LABEL["mysql"]
     mac.disabled.add(label)
     src = sw.Inst("mysql", "8.4", "/opt/homebrew/var/mysql", 3307, "pw", started=True)
@@ -264,7 +264,7 @@ def test_installing_a_database_starts_it_even_after_a_stop(mac, monkeypatch, tmp
 
 @pytest.mark.parametrize("named,starts", [(None, False), ("mariadb", True)])
 def test_recover_leaves_a_stopped_database_alone_unless_it_is_named(mac, monkeypatch, capsys, named, starts):
-    """`lab db recover --yes` memeriksa ketiga mesin. Yang di-Stop bukan sisa pindah versi, jadi tidak ikut dinyalakan."""
+    """`lab db recover --yes` checks all three engines. One that was stopped with Stop is not a leftover of a version switch, so it is not started."""
     act("mariadb", "stop")
 
     class P(dbrecover.Probes):

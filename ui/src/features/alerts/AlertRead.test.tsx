@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("tandai dibaca mengurangi angka, peringatannya tetap tampil", async () => {
+it("mark as read lowers the number, the alert stays visible", async () => {
   render(<AlertMenu role="admin" />);
   await waitFor(() => expect(document.querySelector(".alert-badge")?.textContent).toBe("2"));
   fireEvent.click(bell());
@@ -44,7 +44,7 @@ it("tandai dibaca mengurangi angka, peringatannya tetap tampil", async () => {
   expect(bell().getAttribute("aria-label")).toBe("2 peringatan, semua sudah dibaca");
 });
 
-it("riwayat menampilkan kapan muncul dan selesai; mengosongkan butuh persetujuan", async () => {
+it("the history shows when an alert appeared and when it was resolved; clearing it needs a confirmation", async () => {
   render(<AlertMenu role="admin" />);
   fireEvent.click(bell());
   fireEvent.click(screen.getByRole("button", { name: "Riwayat" }));
@@ -55,7 +55,7 @@ it("riwayat menampilkan kapan muncul dan selesai; mengosongkan butuh persetujuan
   await screen.findByText("Belum ada riwayat");
 });
 
-it("akun hanya-baca tidak melihat tombol kosongkan", async () => {
+it("a read-only account does not see the clear button", async () => {
   render(<AlertMenu role="viewer" />);
   fireEvent.click(bell());
   fireEvent.click(screen.getByRole("button", { name: "Riwayat" }));

@@ -17,7 +17,7 @@ def env(tmp_path, monkeypatch):
 
 
 def cask(tmp_path, token, app, sub="1.0"):
-    """Bekas pemasangan cask: symlink di Caskroom/<cask>/<versi>/ yang menunjuk ke aplikasinya."""
+    """What a cask installation leaves: a symlink in Caskroom/<cask>/<version>/ that points to its app."""
     d = tmp_path / "Caskroom" / token / sub
     d.mkdir(parents=True)
     (d / app.name).symlink_to(app)
@@ -173,17 +173,17 @@ def test_preview_changes_nothing_and_apply_moves_app_and_safe_leftovers_only(env
 
 
 def test_apps_installed_by_homebrew_are_locked_with_the_way_to_remove_them(env, tmp_path):
-    """Dibuang dari sini, Homebrew tetap mencatatnya terpasang dan `brew upgrade` berhenti: "It seems the App source ... is not there"."""
+    """If it were thrown away here, Homebrew would still list it as installed and `brew upgrade` would stop: "It seems the App source ... is not there"."""
     home, apps = env
     made = {n: mkapp(apps, n, f"com.example.{n.lower()}") for n in ("iTerm", "Nested", "Own", "Gone")}
     cask(tmp_path, "iterm2", made["iTerm"])
     cask(tmp_path, "nested", made["Nested"], "2.0/Nested 2.0")
-    cask(tmp_path, "old", tmp_path / "elsewhere/Own.app")  # dipindah atau dihapus orang: bukan aplikasi di daftar ini
-    staged = tmp_path / "Caskroom/staged/1.0/Gone.app"  # folder sungguhan, bukan jejak pemasangan
+    cask(tmp_path, "old", tmp_path / "elsewhere/Own.app")  # moved or deleted by a person: not an app in this list
+    staged = tmp_path / "Caskroom/staged/1.0/Gone.app"  # a real folder, not the trace of an installation
     staged.mkdir(parents=True)
     busy = procs(str(apps / "iTerm.app/Contents/MacOS/iTerm"))
     r = rows(sc(home, apps, procs_fn=busy))
-    assert {n: r[n]["state"] for n in made} == {"iTerm": "cask", "Nested": "cask", "Own": "ok", "Gone": "ok"}, "menutup aplikasinya tidak membuka kuncinya"
+    assert {n: r[n]["state"] for n in made} == {"iTerm": "cask", "Nested": "cask", "Own": "ok", "Gone": "ok"}, "closing the app must not unlock it"
     for name in ("iTerm", "Nested"):
         res = rm([r[name]["id"]], True, home, apps, tmp_path)
         assert res["items"] == [] and made[name].exists()

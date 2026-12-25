@@ -1,9 +1,9 @@
-"""install.sh dari awal sampai akhir di kotak pasir: HOME, MACPANEL_HOME, dan prefix Homebrew palsu; brew, launchctl, mkcert, nginx,
-security, curl, go, dan pnpm tiruan yang menyimpan keadaan di berkas. sandbox-exec menolak tulis di luar folder sementara, jaringan, dan
-menjalankan apa pun dari /opt/homebrew, launchctl, security, atau sudo yang asli, jadi mesin ini tidak bisa tersentuh.
+"""install.sh from start to finish in a sandbox: fake HOME, MACPANEL_HOME and Homebrew prefix; brew, launchctl, mkcert, nginx, security, curl, go and pnpm
+are fakes that keep their state in files. sandbox-exec refuses writes outside the temporary folder, network access, and running anything from the real
+/opt/homebrew, launchctl, security or sudo, so this machine cannot be touched.
 
-Yang dibuktikan: urutan, pengulangan, kegagalan tiap langkah, dan pesan. Yang TIDAK dibuktikan: perilaku Homebrew, launchd, Keychain, dan nginx
-yang asli. Itu hanya terbukti di Mac bersih atau job CI .github/workflows/install.yml.
+What is proven: the order, repeated runs, the failure of every step, and the messages. What is NOT proven: the behavior of the real Homebrew, launchd,
+Keychain and nginx. Only a clean Mac or the CI job .github/workflows/install.yml proves that.
 """
 
 import contextlib
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[2]
-SANDBOX = "/usr/bin/sandbox-exec"  # tidak ada = gagal, bukan dilewati diam-diam
+SANDBOX = "/usr/bin/sandbox-exec"  # missing = a failure, not a silent skip
 pytestmark = pytest.mark.macos
 
 HEAD = '#!/bin/bash\necho "$(basename "$0") $*" >> "$STUB/calls"\n'
@@ -93,7 +93,7 @@ def script(path, body):
 
 
 class Mac:
-    """Satu Mac palsu yang bertahan di antara beberapa kali menjalankan install.sh."""
+    """One fake Mac that persists across several runs of install.sh."""
 
     def __init__(self, tmp, home="Users/orang-lain", root=None):
         self.tmp = Path(os.path.realpath(tmp))
@@ -142,7 +142,7 @@ class Mac:
         if self.custom_root:
             env["MACPANEL_HOME"] = str(self.root)
         cmd = [SANDBOX, "-p", self.profile(), "/bin/bash", str(self.src / "install.sh"), *args]
-        if tty:  # pertanyaan akun admin hanya muncul di terminal sungguhan
+        if tty:  # the question for the admin account appears only in a real terminal
             master, slave = pty.openpty()
             os.write(master, stdin.encode())
             r = subprocess.run(cmd, env=env, stdin=slave, capture_output=True, text=True, timeout=120, cwd=self.tmp)
@@ -170,7 +170,7 @@ class Mac:
         return sorted(p.name for p in d.iterdir()) if d.exists() else []
 
     def state(self):
-        """Isi semua berkas yang dipasang (bukan hasil build atau catatan tiruan)."""
+        """Contents of all installed files (not the build output or the records of the fakes)."""
         out = {}
         for base in (self.home, self.root, self.prefix / "etc"):
             for p in sorted(base.rglob("*")):
@@ -189,7 +189,7 @@ def mac(tmp_path):
 def test_first_run_on_an_empty_mac(mac):
     out = mac.ok()
     assert "The panel is running." in out and "FAIL" not in out
-    assert mac.loaded() == ["com.macminiops.backup", "com.macminiops.backup-catchup", "com.macminiops.logrotate", "com.macminiops.panel"], "jadwal backup dan rotasi log wajib ikut terpasang"
+    assert mac.loaded() == ["com.macminiops.backup", "com.macminiops.backup-catchup", "com.macminiops.logrotate", "com.macminiops.panel"], "backup and logrotate schedules must be installed"
     assert "snippets/panel_proxy.conf;" in (mac.root / "server/nginx/sites/panel.conf").read_text()
     ngx = mac.prefix / "etc/nginx/nginx.conf"
     assert os.readlink(ngx) == str(mac.root / "server/nginx/nginx.conf")
@@ -198,9 +198,9 @@ def test_first_run_on_an_empty_mac(mac):
     for n in ("lab", "panelctl"):
         assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / n
     assert (mac.root / "server/scripts/pg-stale-pid-guard.sh").resolve().exists()
-    assert (mac.src / "fwhelper").exists(), "helper firewall harus ikut dibangun"
+    assert (mac.src / "fwhelper").exists(), "the firewall helper must be built too"
     assert "address=/lab/127.0.0.1" in (mac.prefix / "etc/dnsmasq.conf").read_text()
-    assert not any(c.startswith("sudo") for c in mac.calls()), "install.sh tidak boleh memakai sudo"
+    assert not any(c.startswith("sudo") for c in mac.calls()), "install.sh must not use sudo"
     text = "".join(p.read_text() for p in (mac.root / "server/nginx").rglob("*.conf"))
     assert "__ROOT__" not in text and "__HOME__" not in text
 
@@ -226,7 +226,7 @@ def test_a_missing_rule_is_only_mentioned_while_homebrew_dnsmasq_is_used(mac):
 
 
 def test_a_lab_command_of_another_program_is_left_alone(mac):
-    """Homebrew punya formula `lab` (untuk GitLab): tautannya tidak diambil alih, pemasangan tetap selesai, dan pengguna diberi tahu."""
+    """Homebrew has a formula `lab` (for GitLab): its link is not taken over, the installation still finishes, and the user is told."""
     other = mac.prefix / "Cellar/lab/0.25.1/bin/lab"
     other.parent.mkdir(parents=True)
     script(other, "exit 9")
@@ -257,7 +257,7 @@ def test_second_run_changes_nothing(mac):
 
 @pytest.mark.parametrize("clash", [False, True])
 def test_a_release_file_nginx_refuses_is_put_back(mac, clash):
-    """Snippet panel yang tidak pernah diubah ikut rilis baru. Bila bentrok dengan panel.conf yang diubah pemilik, nginx tidak mau start setelah reboot."""
+    """An unchanged panel snippet follows the new release. If it clashes with a panel.conf that the user changed, nginx does not start after a reboot."""
     mac.ok()
     rel = "nginx/snippets/panel_proxy.conf"
     snip, conf, new = mac.root / "server" / rel, mac.root / "server/nginx/sites/panel.conf", (mac.src / rel).read_text()
@@ -288,14 +288,14 @@ def test_second_run_keeps_your_changes(mac):
     mac.agent("backup").write_bytes(plistlib.dumps(bk))
     p = plistlib.loads(mac.agent("panel").read_bytes())
     i = p["ProgramArguments"].index("--origin") + 1
-    p["ProgramArguments"][i] = "https://panel.test,https://panel.lab"  # ditulis `lab domain` selama dua akhiran berdampingan
+    p["ProgramArguments"][i] = "https://panel.test,https://panel.lab"  # written by `lab domain` while two suffixes exist side by side
     mac.agent("panel").write_bytes(plistlib.dumps(p))
     out = mac.ok()
     assert "proxy_buffering off;" in snip.read_text() and "kept your" in out
-    assert (mac.root / "server/tld").read_text() == "test\n", "akhiran domain tidak boleh kembali ke .lab"
+    assert (mac.root / "server/tld").read_text() == "test\n", "the domain suffix must not go back to .lab"
     assert plistlib.loads(mac.agent("backup").read_bytes())["StartCalendarInterval"]["Hour"] == 5
     assert plistlib.loads(mac.agent("panel").read_bytes())["ProgramArguments"][i] == "https://panel.test,https://panel.lab"
-    assert list(mac.agent("panel").parent.glob("com.macminiops.panel.plist.bak-*")), "plist lama dicadangkan"
+    assert list(mac.agent("panel").parent.glob("com.macminiops.panel.plist.bak-*")), "the old plist must be backed up"
 
 
 @pytest.mark.parametrize(
@@ -330,7 +330,7 @@ def test_missing_prerequisites_stop_before_anything_is_written(mac, break_, mess
 @pytest.mark.parametrize(("arm", "message"), [("0", "this Mac has an Intel processor"), ("1", "Rosetta")])
 @pytest.mark.parametrize("brew", [True, False])
 def test_an_intel_mac_or_a_rosetta_terminal_is_told_the_real_reason(mac, arm, message, brew):
-    """Homebrew di Mac Intel ada di /usr/local: "install Homebrew" menyuruh pengguna memasang yang sudah ia punya."""
+    """Homebrew on an Intel Mac lives in /usr/local: "install Homebrew" would tell users to install what they already have."""
     script(mac.prefix / "bin/uname", '[ "$1" = -m ] && echo x86_64 || echo Darwin')
     script(mac.prefix / "bin/sysctl", f"echo {arm}")
     if not brew:
@@ -478,7 +478,7 @@ def test_launchd_race_and_a_label_turned_off(mac):
 
 
 def test_reinstall_after_uninstall_level_1_explains_the_lost_2fa_key(mac):
-    """Tingkat 1 menghapus agen dan kunci Keychain, tetapi panel.db dan akunnya tetap ada."""
+    """Level 1 removes the agents and the Keychain key, but panel.db and its accounts stay."""
     mac.ok()
     (mac.stub / "users").write_text("pemilik              admin\n")
     (mac.stub / "key").unlink()
@@ -526,7 +526,7 @@ def test_domain_choice(mac):
 
 
 def test_recommended_failure_does_not_hide_a_working_panel(mac):
-    """Homebrew asli ditolak kotak pasir, jadi tumpukan gagal: panel tetap dilaporkan jalan dan perintah ulangnya disebut."""
+    """The sandbox refuses the real Homebrew, so the stack fails: the panel is still reported as running and the command to try again is named."""
     out = mac.ok("--with", "recommended", "--php", "none", "--db", "none")
     assert "Run again: lab setup stack --php none --db none --yes" in out
 
@@ -550,7 +550,7 @@ def test_every_lab_command_the_installer_prints_exists():
 
 
 def test_running_again_does_not_cut_a_panel_job(mac):
-    """Panel yang diganti selagi job berjalan memutus job itu (backup, ganti versi database). Panel lama dibiarkan dan pengguna diberi tahu."""
+    """Replacing the panel while a job runs cuts that job off (backup, switching a database version). The old panel is left alone and the user is told."""
     mac.ok()
     db = mac.home / ".config/macminiops/panel/panel.db"
     db.parent.mkdir(parents=True, exist_ok=True)

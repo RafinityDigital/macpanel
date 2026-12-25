@@ -1,10 +1,10 @@
-"""WARP sebagai terowongan penuh (TCP dan UDP) untuk cakupan "Semua aplikasi", tanpa memutus Tailscale.
+"""WARP as a full tunnel (TCP and UDP) for "All apps" coverage, without cutting Tailscale off.
 
-Proxy lokal WARP hanya membawa TCP. Terowongan penuhnya membawa UDP juga, tetapi ikut menahan server pusat dan relay Tailscale, sehingga akses
-jarak jauh hilang (terbukti 2026-12-04). Dengan server itu dikecualikan dari WARP, keduanya jalan bersama (terbukti 2026-12-24).
+WARP's local proxy carries only TCP. Its full tunnel carries UDP as well, but it also holds back Tailscale's control servers and relays, so remote access is
+lost (proven 2026-12-04). With those servers excluded from WARP, the two run side by side (proven 2026-12-24).
 
-Modul ini hanya berjalan sebagai akun biasa lewat warp-cli. Pagar mode ketat dan batas waktu percobaan tetap milik sisi root (tunroot/tun.sh, link 2).
-Yang mengembalikan WARP ke mode Proxy bila panel, browser, atau `lab` mati di tengah jalan adalah penjaga (LaunchAgent, `lab tun guard`).
+This module only runs as a normal account, through warp-cli. The strict mode fence and the trial time limit still belong to the root side (tunroot/tun.sh,
+link 2). What puts WARP back into Proxy mode when the panel, the browser, or `lab` dies halfway is the guard (LaunchAgent, `lab tun guard`).
 """
 
 import contextlib
@@ -26,20 +26,20 @@ LABEL = "com.macminiops.warp-full"
 PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 LOG = HOME / "Library" / "Logs" / "macminiops-warp-full.log"
 CONTROL = ("controlplane.tailscale.com", "login.tailscale.com", "log.tailscale.com")
-# Rentang milik Tailscale untuk server pusat dan lognya (tailscale.com/kb/1082). DNS hanya memberi sebagian alamatnya, bergantian, jadi mengecualikan
-# satu per satu membuat WARP menyambung ulang setiap kali jawabannya berubah (terbukti 2026-12-24).
+# Ranges that Tailscale owns for its control and log servers (tailscale.com/kb/1082). DNS returns only some of the addresses, in rotation, so excluding them one
+# by one makes WARP reconnect every time the answer changes (proven 2026-12-24).
 CONTROL_NETS = ("192.200.0.0/24", "199.165.136.0/24", "2606:b740:49::/48", "2606:b740:1::/48")
-NEAR = 5  # wilayah relay terdekat yang ikut dikecualikan, selain wilayah yang sedang dipakai
-EVERY = 20  # detik antara dua pemeriksaan penjaga
-READY_TRIES = 20  # detik
-GONE_S = 180  # detik cakupannya boleh tidak memberi kabar sebelum WARP dikembalikan; lebih lama daripada pemulihan sendiri di tun.sh (HANG)
-REFRESH_S = 6 * 3600  # daftar server Tailscale bisa berubah
-CALM_S = 60  # detik cakupannya harus sudah tenang sebelum daftar diubah karena Tailscale terputus; saat pindah jaringan ia memang putus sebentar
-RETRY_S = 300  # Tailscale terputus: daftar disegarkan paling sering sekali dalam waktu ini
+NEAR = 5  # nearest relay regions that are excluded too, besides the region in use
+EVERY = 20  # seconds between two checks by the guard
+READY_TRIES = 20  # seconds
+GONE_S = 180  # seconds the coverage may stay silent before WARP is put back; longer than the recovery that tun.sh does by itself (HANG)
+REFRESH_S = 6 * 3600  # the list of Tailscale servers can change
+CALM_S = 60  # seconds the coverage must have been calm before a Tailscale disconnect changes the list; switching networks always drops it for a moment
+RETRY_S = 300  # Tailscale is disconnected: the list is refreshed at most once in this time
 STUN = (("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302))
 
 
-# ------------------------------------------------------------------ catatan
+# ------------------------------------------------------------------ record
 
 
 def load():
@@ -75,7 +75,7 @@ def _ask(*argv, timeout=8):
 
 
 def tailscale_online():
-    """None bila Tailscale tidak ada atau sedang dimatikan pemiliknya: tidak ada yang perlu dijaga."""
+    """None when Tailscale is missing or the user has turned it off: there is nothing to guard."""
     st = _ask("status", "--json")
     if st.get("BackendState") != "Running":
         return None
@@ -91,13 +91,13 @@ def _public(text):
 
 
 def _covered(item, nets):
-    """Alamat atau rentang ini sudah termasuk salah satu rentang di nets."""
+    """This address or range already lies within one of the ranges in nets."""
     a = ipaddress.ip_network(item)
     return any(a.version == n.version and a.subnet_of(n) for n in map(ipaddress.ip_network, nets))
 
 
 def servers(nearby=True):
-    """Alamat server pusat Tailscale serta relay yang dipakai, dan yang terdekat bila diminta. Kosong bila Tailscale tidak ada."""
+    """Addresses of Tailscale's control servers and of the relay in use, plus the nearest ones when asked for. Empty when there is no Tailscale."""
     regions = _ask("debug", "derp-map").get("Regions") or {}
     if not regions:
         return []
@@ -125,11 +125,11 @@ def _listed(run=None):
 
 
 def exclude(run=None, renew=False):
-    """Kecualikan server Tailscale dari WARP. Daftarnya hanya bertambah, tidak pernah dihapus di sini: saat jaringan hilang, nama server pusat tidak
-    terjawab dan daftar barunya tampak pendek (terbukti 2026-12-24: 60 alamat terhapus dan Tailscale terputus lima menit).
+    """Exclude Tailscale's servers from WARP. The list only grows, nothing is ever removed here: when the network is gone, the names of the control servers do
+    not resolve and the new list looks short (proven 2026-12-24: 60 addresses were removed and Tailscale was disconnected for five minutes).
 
-    Tiap alamat yang ditambah membuat WARP menyambung ulang (terbukti 2026-12-24: 30 perubahan setiap kali pindah koneksi), dan urutan
-    relay terdekat selalu sedikit berubah. Jadi yang terdekat hanya dicari sekali, lalu dicari lagi bila Tailscale terputus (renew)."""
+    Every added address makes WARP reconnect (proven 2026-12-24: 30 changes at every switch of connection), and the order of the nearest relays always
+    changes a little. So the nearest ones are looked up only once, and again when Tailscale is disconnected (renew)."""
     d = load()
     mine = set(d.get("added") or [])
     want = servers(nearby=renew or not mine)
@@ -158,7 +158,7 @@ def _mode(mode, run=None, connect=True):
 
 
 def begin(run=None):
-    """Sebelum rutenya pindah: pengecualian, catatan, dan penjaga harus sudah ada."""
+    """Before the route moves: the exclusions, the record, and the guard must already be in place."""
     exclude(run)
     save({**load(), "on": True, "at": int(time.time()), "gone": None})
     install_guard()
@@ -169,19 +169,19 @@ def up(run=None):
 
 
 def restore(run=None, from_guard=False):
-    """Kembali ke mode Proxy. Aman dipanggil kapan saja; tidak menyentuh WARP bila terowongan penuhnya bukan dari sini."""
+    """Back to Proxy mode. Safe to call at any time; does not touch WARP when the full tunnel did not come from here."""
     d = load()
     if d.get("on") is not True:
         return False
-    wanted = bool(warp.cli_path()) and warp.warp_info(run)["state"] in ("connected", "connecting")  # yang sengaja diputus tidak disambungkan
+    wanted = bool(warp.cli_path()) and warp.warp_info(run)["state"] in ("connected", "connecting")  # one disconnected on purpose is not connected again
     if warp.cli_path():
         _mode("proxy", run, wanted)
     save({**d, "on": False, "gone": None})
-    for i in range(READY_TRIES if wanted else 0):  # port proxynya baru dibuka sesudah WARP tersambung lagi; yang memanggil bisa langsung membutuhkannya
+    for i in range(READY_TRIES if wanted else 0):  # the proxy port opens only after WARP is connected again; the caller may need it right away
         now = warp.warp_info(run)
         if now["proxy_alive"]:
             break
-        if now["state"] == "disconnected" and i % 5 == 4:  # sekejap terputus saat ganti mode itu wajar; yang menetap disambungkan lagi
+        if now["state"] == "disconnected" and i % 5 == 4:  # a brief disconnect while the mode changes is normal; one that lasts is connected again
             warp._warp(["connect"], run=run)
         time.sleep(1)
     remove_guard(from_guard)
@@ -197,7 +197,7 @@ def wait_tailscale(tries=20, sleep=time.sleep):
     return False
 
 
-# ------------------------------------------------------------------ penjaga
+# ------------------------------------------------------------------ guard
 
 
 def guard_plist():
@@ -222,13 +222,13 @@ def install_guard():
 
 
 def remove_guard(from_guard=False):
-    with contextlib.suppress(OSError):  # berkas dulu: bootout dari dalam penjaga mematikan proses ini saat itu juga
+    with contextlib.suppress(OSError):  # the file first: a bootout from inside the guard kills this process on the spot
         PLIST.unlink()
     warp._launchctl("bootout", f"gui/{os.getuid()}/{LABEL}")
 
 
 def guard_once(run=None, now=None):
-    """idle | ok | waiting | refreshed | restored. WARP tidak boleh tertinggal sebagai terowongan penuh sesudah cakupannya mati."""
+    """idle | ok | waiting | refreshed | restored. WARP must not be left behind as a full tunnel after the coverage has stopped."""
     from labcli import tun
 
     now = time.time() if now is None else now
@@ -238,12 +238,12 @@ def guard_once(run=None, now=None):
         return "idle"
     st = tun.raw_status()
     held = bool(st) and st["link"] == 2 and st["state"] in (*tun.ACTIVE, "waiting") and now - st["beat"] <= GONE_S
-    if not held and tun.setting_up():  # sebentar lagi menyala lagi; yang menyiapkannya sendiri mengembalikan WARP bila gagal
+    if not held and tun.setting_up():  # it will be on again in a moment; the setup itself puts WARP back when it fails
         return "waiting"
     if not held:
         gone = d.get("gone")
         if not isinstance(gone, (int, float)):
-            # Mati dengan jelas (waktu percobaan habis, dimatikan, gagal) tidak perlu ditunggu; yang baru dimulai belum sempat memberi kabar.
+            # Clearly off (trial time over, turned off, failed) needs no waiting; one that has only just started has not had time to report yet.
             ended = bool(st) and st["state"] in ("off", "failed") and st["since"] >= d.get("at", 0)
             if not ended:
                 save({**d, "gone": now})
@@ -272,8 +272,8 @@ def guard_once(run=None, now=None):
 
 
 def _stun(port, host, dport, timeout):
-    """Satu permintaan STUN lewat SOCKS5 di 127.0.0.1:port. Tujuannya alamat IP, seperti yang dikirim aplikasi: sebagian server VPN membalas
-    tujuan bernama dengan nama, dan mihomo membuang balasan seperti itu."""
+    """One STUN request through SOCKS5 at 127.0.0.1:port. The destination is an IP address, as apps send it: some VPN servers answer a named destination with a
+    name, and mihomo drops such answers."""
     ip = socket.gethostbyname(host)
     with socket.create_connection((warp.PROXY_HOST, port), timeout) as t, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
         t.settimeout(timeout)
@@ -291,7 +291,7 @@ def _stun(port, host, dport, timeout):
 
 
 def carries_udp(port, timeout=4):
-    """Koneksi di port ini benar-benar membawa UDP pulang pergi? Janji di konfigurasi tidak cukup: servernya bisa menolak."""
+    """Does the connection on this port really carry UDP both ways? A promise in the configuration is not enough: the server can refuse."""
     for _ in range(2):
         for host, dport in STUN:
             try:

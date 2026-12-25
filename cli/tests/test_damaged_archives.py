@@ -1,6 +1,6 @@
-"""Arsip backup yang rusak atau terpotong: setiap pembaca menjawab dengan pesan, bukan traceback, dan tidak meninggalkan sisa.
+"""Damaged or truncated backup archives: every reader answers with a message, not a traceback, and leaves nothing behind.
 
-`zlib.error` bukan turunan OSError, jadi mudah terlewat: sekitar 1 dari 14 kerusakan acak berakhir dengannya.
+`zlib.error` is not a subclass of OSError, so it is easy to miss: about 1 in 14 random corruptions ends in it.
 """
 
 import gzip
@@ -89,7 +89,7 @@ def test_restoring_a_site(bad, tmp_path):
 
 
 def test_the_contents_stay_visible_when_the_disk_is_full(tmp_path, monkeypatch):
-    """Indeks hanya cache: gagal menyimpannya tidak boleh menutup isi backup, justru saat disk penuh orang mencarinya."""
+    """The index is only a cache: failing to save it must not block the contents of a backup, and a full disk is exactly when people look for them."""
     f = tmp_path / "developer.tar.gz"
     f.write_bytes(tar_gz())
     monkeypatch.setattr(X, "INDEX_DIR", tmp_path / "idx")

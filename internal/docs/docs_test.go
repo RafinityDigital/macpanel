@@ -26,28 +26,28 @@ func TestDocsDirPicksLanguageFolderWithSafeFallback(t *testing.T) {
 	}
 	cases := []struct{ lang, want string }{
 		{"", "id"}, {"id", "id"}, {"en", "en"},
-		{"fr", "id"},  // folder ada tetapi tanpa .md
-		{"de", "id"},  // symlink ditolak
-		{"zz", "id"},  // tidak ada
-		{"../", "id"}, // bukan dua huruf kecil
-		{"EN", "id"},  // huruf besar ditolak
+		{"fr", "id"},  // the folder exists but has no .md
+		{"de", "id"},  // a symlink is rejected
+		{"zz", "id"},  // does not exist
+		{"../", "id"}, // not two lowercase letters
+		{"EN", "id"},  // capital letters are rejected
 		{"en/x", "id"},
 		{"en\x00", "id"},
 	}
 	for _, c := range cases {
 		_, got := docsDir(root, c.lang)
 		if got != c.want {
-			t.Errorf("lang %q: dilayani %q, mau %q", c.lang, got, c.want)
+			t.Errorf("lang %q: served %q, want %q", c.lang, got, c.want)
 		}
 	}
 	d, _ := docsDir(root, "en")
 	items := listDocs(d)
 	if len(items) != 1 || items[0].Title != "One" || items[0].Name != "01-a" {
-		t.Fatalf("isi en salah: %+v", items)
+		t.Fatalf("wrong content for en: %+v", items)
 	}
 	d, _ = docsDir(root, "id")
 	if it := listDocs(d); len(it) != 1 || it[0].Title != "Satu" {
-		t.Fatalf("isi id salah: %+v", it)
+		t.Fatalf("wrong content for id: %+v", it)
 	}
 }
 

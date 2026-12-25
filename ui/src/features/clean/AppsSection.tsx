@@ -13,7 +13,7 @@ import { MAX_APP_PICK, appBytes, parseApps, removableApps, scanAge, type AppRow 
 
 export const APPS_PAGE = 8;
 
-/** Aplikasi macOS milik pengguna. Klien hanya mengirim id; CLI memindai ulang dan menolak yang tidak layak. */
+/** The user's macOS apps. The client sends only ids; the CLI scans again and refuses what is not eligible. */
 export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
   const q = useLoad(() => get<{ apps: unknown }>("/api/clean/apps"), [tick]);
@@ -40,8 +40,8 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
     });
   const kinds = (r: AppRow, action: "trash" | "keep") => [...new Set(r.leftovers.filter((l) => l.action === action).map((l) => t(`system.cl.ap.k.${l.kind}` as never)))];
 
-  // Hanya hasil pindai baru yang mengosongkan pilihan. `tick` juga naik saat bagian lain selesai, dan itu tidak boleh menghapus centang di sini.
-  // Dikosongkan saat render, bukan di useEffect (lihat CleanSection).
+  // Only a new scan result clears the selection. `tick` also goes up when another section finishes, and that must not remove the ticks here.
+  // It is cleared during render, not in useEffect (see CleanSection).
   const at = data?.at;
   const [pickedAt, setPickedAt] = useState(at);
   if (pickedAt !== at) {

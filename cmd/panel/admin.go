@@ -22,13 +22,13 @@ type cliOpts struct {
 	days    int
 }
 
-// cliAdmin: perintah lokal di Mac (tanpa jaringan). Mengembalikan false bila perintah bukan miliknya.
+// cliAdmin: local commands on the Mac (no network). Returns false if the command is not one of its own.
 //
-//	panel user passwd <nama> [--password-stdin]
-//	panel user 2fa on|off <nama>
+//	panel user passwd <name> [--password-stdin]
+//	panel user 2fa on|off <name>
 //	panel token create <user> --name N --scope read|operate|full [--days 90]
 //	panel token list | revoke <id>
-//	panel settings get | set name|theme|session-idle <nilai>
+//	panel settings get | set name|theme|session-idle <value>
 func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 	switch {
 	case cmd == "user" && sub == "passwd":

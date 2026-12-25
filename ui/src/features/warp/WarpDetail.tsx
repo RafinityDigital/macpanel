@@ -8,12 +8,12 @@ import { Fold } from "../ui/Fold";
 import { fullTunnel, phase, type WarpStatus } from "./model";
 import { useAct, type Note } from "./useAct";
 
-// Ikon: Copy/Check = salin alamat, Download = pasang.
+// Icons: Copy/Check = copy the address, Download = install.
 
-/** Hal yang hanya ada pada WARP: mode, alamat proxy, dan peringatan modenya. */
+/** What only WARP has: the mode, the proxy address, and the warning about the mode. */
 export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps, onMode }: { w: WarpStatus; busy: string; chosen: boolean; reload: () => Promise<unknown>; onNote: (n: Note) => void; onAllApps: () => void; onMode: (mode: string) => void }) {
   const t = useT();
-  // "warp" (penuh) tidak pernah diterapkan dari sini: jalannya lewat Semua aplikasi, yang menjaga Tailscale.
+  // "warp" (full) is never applied from here: the way to it is All apps, which protects Tailscale.
   const current = w.mode === "warp" || w.safe_modes.includes(w.mode) ? w.mode : "proxy";
   const [mode, setMode] = useState(current);
   const [copied, setCopied] = useState<"" | "ok" | "fail">("");
@@ -69,8 +69,8 @@ export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps,
   );
 }
 
-/** Pasang WARP dari "Tambah koneksi". Password dibuang dari state segera setelah dikirim; tidak disimpan di browser.
- *  `finish`: pemasangan sebelumnya berhenti sebelum WARP terdaftar. Rutenya sama; lab melanjutkan dari pendaftaran. */
+/** Install WARP from "Add connection". The password is dropped from state as soon as it is sent; it is not stored in the browser.
+ *  `finish`: an earlier install stopped before WARP was registered. The route is the same; lab continues from the registration. */
 export function WarpInstall({ reload, onClose, finish = false }: { reload: () => Promise<unknown>; onClose: (n?: Note) => void; finish?: boolean }) {
   const t = useT();
   const { busy, note, act } = useAct(reload);

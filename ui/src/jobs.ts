@@ -11,14 +11,14 @@ export interface TrackedJob {
   status: JobStatus;
   output: string;
   dismissed: boolean;
-  /** Detik unix (jam server) saat job dibuat / mulai berjalan; 0 = belum diketahui. */
+  /** Unix seconds (server clock) when the job was created / started running; 0 = not known yet. */
   at: number;
   started: number;
-  /** Aksi mentah server ("update_apply gh"); "" sebelum jawaban pertama. */
+  /** Raw action of the server ("update_apply gh"); "" before the first response. */
   action?: string;
 }
 
-/** Baris dari /api/jobs/active dan /api/jobs. */
+/** A row from /api/jobs/active and /api/jobs. */
 export interface JobRowInfo {
   id: number;
   at: number;
@@ -29,7 +29,7 @@ export interface JobRowInfo {
   user: string;
   code: number;
   size: number;
-  /** Alasan satu baris untuk job yang gagal (teks server; tampilkan lewat failReason). */
+  /** One-line reason for a failed job (server text; show it through failReason). */
   reason?: string;
 }
 
@@ -51,7 +51,7 @@ export const useTrackedJobs = () =>
     () => jobs,
   );
 
-/** Daftar saat ini tanpa langganan; dipakai tes. */
+/** The current list without a subscription; used by tests. */
 export const snapshotJobs = (): readonly TrackedJob[] => jobs;
 
 export function dismissJob(id: number) {
@@ -60,11 +60,11 @@ export function dismissJob(id: number) {
   emit();
 }
 
-/** Selisih jam server terhadap jam browser (detik), diperbarui tiap sinkronisasi. Dipakai agar lama berjalan tidak salah bila jam kedua mesin beda. */
+/** Offset of the server clock from the browser clock (seconds), updated on every sync. Keeps the elapsed time right when the two machines' clocks differ. */
 let serverOffset = 0;
 export const serverNow = (): number => Math.floor(Date.now() / 1000) + serverOffset;
 
-/** Lama sebuah job sudah berjalan (atau menunggu), dalam detik, tidak pernah negatif. */
+/** How long a job has been running (or waiting), in seconds, never negative. */
 export function elapsedSec(j: Pick<TrackedJob, "at" | "started" | "status">): number {
   const from = j.status === "antre" ? j.at : j.started || j.at;
   return from ? Math.max(0, serverNow() - from) : 0;
@@ -79,8 +79,8 @@ export function fmtDur(sec: number): string {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 }
 
-/** Nama aksi mentah ("docker_app_install phpmyadmin") menjadi kalimat bila ada terjemahannya; bila tidak, tampil apa adanya.
- *  Aksi yang sama dengan arti berbeda saat ada detail (docker_start tanpa detail = Docker, dengan detail = container) memakai kunci .with. */
+/** Turns a raw action name ("docker_app_install phpmyadmin") into a sentence if it has a translation; otherwise it is shown as it is.
+ *  The same action with a different meaning when it has a detail (docker_start without a detail = Docker, with a detail = container) uses the .with key. */
 export function jobLabel(action: string): string {
   const sp = action.indexOf(" ");
   const act = sp < 0 ? action : action.slice(0, sp);
@@ -91,8 +91,8 @@ export function jobLabel(action: string): string {
   return s === key ? action : s.trim();
 }
 
-/** Baris ringkasan hasil (OK:/GAGAL:/PERINGATAN KERAS:/...) dari keluaran job, diterjemahkan; paling banyak `max` baris terakhir.
- *  Keluaran mentah lab tetap ditampilkan apa adanya di bawahnya. */
+/** The result summary lines (OK:/GAGAL:/PERINGATAN KERAS:/...) of the job output, translated; at most the last `max` lines.
+ *  The raw output of lab is still shown as it is below them. */
 export function jobSummary(out: string, max = 4): SumLine[] {
   const rows: SumLine[] = [];
   for (const l of out.split("\n")) {
@@ -102,7 +102,7 @@ export function jobSummary(out: string, max = 4): SumLine[] {
   return rows.slice(-max);
 }
 
-/** Baris terakhir untuk progres singkat, dalam bahasa UI bila dikenal; keluaran alat lain apa adanya. */
+/** The last line as short progress, in the UI language when it is known; output of other tools as it is. */
 export function lastLineText(out: string): string {
   const l = lastLine(out);
   const s = l ? summaryLine(l) : null;
@@ -117,7 +117,7 @@ export function jobReason(out: string): string {
 
 export { failReason, jobStatusText };
 
-/** Satu baris terakhir yang berisi sesuatu, untuk menampilkan progres singkat. */
+/** The last line that contains something, to show short progress. */
 export function lastLine(out: string): string {
   const lines = out.split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -129,8 +129,8 @@ export function lastLine(out: string): string {
 
 const trackedPoll = new Set<number>();
 
-/** Pantau job asinkron sampai selesai, lalu panggil onDone: tiap 1,5 detik, dan setelah 35 menit tiap 15 detik.
- *  Tidak pernah berhenti selama job masih aktif, karena tombol yang menunggunya tidak akan pulih. */
+/** Tracks an asynchronous job until it finishes, then calls onDone: every 1.5 seconds, and after 35 minutes every 15 seconds.
+ *  Never stops while the job is still active, because the button waiting for it would not recover. */
 export function trackJob(id: number, label: string, onDone?: (j: TrackedJob) => void) {
   const j: TrackedJob = { id, label, status: "antre", output: "", dismissed: false, at: 0, started: 0 };
   jobs = [j, ...jobs.filter((x) => x.id !== id)];
@@ -153,10 +153,10 @@ function poll(j: TrackedJob, onDone?: (j: TrackedJob) => void) {
       if (r.at) j.at = r.at;
       if (r.started) j.started = r.started;
     } catch {
-      /* jaringan putus sebentar: coba lagi */
+      /* the network dropped for a moment: try again */
     }
     emit();
-    if (j.status === "ok") setTimeout(() => dismissJob(j.id), 8000); // yang sukses hilang sendiri; gagal/timeout tetap sampai ditutup
+    if (j.status === "ok") setTimeout(() => dismissJob(j.id), 8000); // successful ones disappear on their own; failed/timeout stay until closed
     if (isActive(j.status)) {
       setTimeout(tick, Date.now() - started < 35 * 60 * 1000 ? 1500 : 15_000);
     } else {
@@ -168,8 +168,8 @@ function poll(j: TrackedJob, onDone?: (j: TrackedJob) => void) {
 }
 
 /**
- * Samakan baki dengan server: job yang antre/berjalan tetapi belum dipantau di tab ini (halaman dimuat ulang, tab lain,
- * perangkat lain) dipantau lagi. Job yang sudah dipantau hanya diperbarui waktunya.
+ * Brings the tray in line with the server: jobs that are queued/running but not yet tracked in this tab (page reloaded, another tab, another device) are
+ * tracked again. For jobs that are already tracked only the time is updated.
  */
 export async function syncActiveJobs(): Promise<void> {
   let r: { jobs: JobRowInfo[]; now?: number };
@@ -192,7 +192,7 @@ export async function syncActiveJobs(): Promise<void> {
         have.started = row.started;
         changed = true;
       }
-      // Jawaban yang disusun sebelum pekerjaannya selesai tidak boleh menghidupkannya lagi: pemantauannya sudah berhenti, jadi "Berjalan" akan menetap.
+      // A response put together before the job finished must not revive it: its tracking has already stopped, so "Running" would stay.
       if (isActive(row.status) && isActive(have.status) && have.status !== row.status) {
         have.status = row.status;
         changed = true;

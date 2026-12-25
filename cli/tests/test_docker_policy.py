@@ -1,4 +1,4 @@
-"""Kebijakan keamanan Compose: yang tidak boleh lolos ke `docker compose up`."""
+"""Compose security policy: what must not get through to `docker compose up`."""
 
 import pytest
 from labcli import docker
@@ -44,8 +44,8 @@ def test_dangerous_options_are_rejected(svc, kata):
 @pytest.mark.parametrize(
     "svc, kata",
     [
-        (dict(provider={"type": "/x/evil.sh", "options": {"a": ["b"]}}), "provider"),  # `up` dan `down` menjalankan program itu di Mac ini
-        (dict(use_api_socket=True), "use_api_socket"),  # soket Docker masuk ke container
+        (dict(provider={"type": "/x/evil.sh", "options": {"a": ["b"]}}), "provider"),  # `up` and `down` run that program on this Mac
+        (dict(use_api_socket=True), "use_api_socket"),  # the Docker socket ends up in the container
         (dict(device_cgroup_rules=["b *:* rwm"]), "device_cgroup_rules"),
         (dict(gpus=[{"count": -1}]), "gpus"),
         (dict(deploy={"resources": {"reservations": {"devices": [{"capabilities": ["gpu"]}]}}}), "devices"),
@@ -109,7 +109,7 @@ def test_model_runner_is_rejected():
 
 
 def test_common_options_stay_allowed(www):
-    """Bentuk keluaran `docker compose config --no-env-resolution` untuk berkas compose biasa."""
+    """Shape of the `docker compose config --no-env-resolution` output for an ordinary compose file."""
     web = dict(
         annotations={"a": "b"}, build=None, cap_drop=["ALL"], command=["a"], configs=[{"source": "c"}], container_name="x", cpus=1, depends_on={"db": {"condition": "service_healthy"}},
         deploy={"replicas": 1, "resources": {"limits": {"cpus": 1, "memory": "536870912"}}, "placement": {}}, entrypoint=None, environment={"A": "1"},
@@ -124,7 +124,7 @@ def test_common_options_stay_allowed(www):
 
 
 def test_catalog_apps_only_touch_their_own_folder_and_volumes(www):
-    """Berkas compose dari katalog berasal dari pihak lain: `..` di sana adalah kode dan .env semua situs."""
+    """A compose file from the catalog comes from someone else: `..` there is the code and .env of every site."""
     (www / "lain").mkdir()
     own = www / "app"
 
@@ -134,7 +134,7 @@ def test_catalog_apps_only_touch_their_own_folder_and_volumes(www):
     assert app(svc=dict(volumes=[{"type": "bind", "source": str(own / "data")}]), volumes={"data": {"name": "app_data"}}, networks={"default": {"name": "app_default"}}) == []
     for bad in (www, www / "lain", www / "application"):
         assert app(svc=dict(volumes=[{"type": "bind", "source": str(bad)}])), bad
-        assert errs(cfg(image="x", volumes=[{"type": "bind", "source": str(bad)}])) == []  # berkas tulisan pemilik sendiri boleh
+        assert errs(cfg(image="x", volumes=[{"type": "bind", "source": str(bad)}])) == []  # a file that the user wrote is allowed
     assert app(svc=dict(env_file=[{"path": str(www / "lain/.env")}]))
     assert app(secrets={"k": {"file": str(www / "lain/.env")}})
     for kind in ("volumes", "networks"):
@@ -144,7 +144,7 @@ def test_catalog_apps_only_touch_their_own_folder_and_volumes(www):
 
 @pytest.mark.parametrize("act", ["up", "down"])
 def test_host_programs_never_start_from_a_compose_file(www, monkeypatch, act):
-    """`docker compose down` juga menjalankan provider, jadi menghentikan proyek pun harus menolaknya."""
+    """`docker compose down` runs the provider too, so even stopping a project must refuse it."""
     (www / "app/compose.yaml").write_text("x")
     calls = []
 
@@ -158,14 +158,14 @@ def test_host_programs_never_start_from_a_compose_file(www, monkeypatch, act):
         docker.cmd_compose(type("A", (), dict(act=act, project="app", n=1)))
     assert e.value.code not in (0, None)
     assert [c for c in calls if act in c] == []
-    assert all("--no-env-resolution" in c for c in calls if "config" in c)  # tanpa ini env_file sudah melebur dan tidak bisa diperiksa
+    assert all("--no-env-resolution" in c for c in calls if "config" in c)  # without this, env_file is already merged in and cannot be checked
 
 
 def test_ports_must_bind_loopback():
     assert errs(cfg(image="x", ports=[{"published": "8080", "target": 80, "host_ip": "127.0.0.1"}])) == []
     assert errs(cfg(image="x", ports=[{"published": "8080", "target": 80}]))
     assert errs(cfg(image="x", ports=[{"published": "8080", "target": 80, "host_ip": "0.0.0.0"}]))
-    assert errs(cfg(image="x", ports=[{"target": 80}]))  # port acak di semua antarmuka
+    assert errs(cfg(image="x", ports=[{"target": 80}]))  # a random port on all interfaces
     assert errs(cfg(image="x", ports=[{"target": 80, "host_ip": "127.0.0.1"}])) == []
 
 
@@ -174,7 +174,7 @@ def test_bind_mounts_only_inside_wwwroot(www):
     assert errs(cfg(image="x", volumes=[inside])) == []
     assert errs(cfg(image="x", volumes=[{"type": "bind", "source": "/etc"}]))
     assert errs(cfg(image="x", volumes=[{"type": "bind", "source": "/var/run/docker.sock"}]))
-    assert errs(cfg(image="x", volumes=[{"type": "bind", "source": str(www / ".." / ".ssh")}]))  # lolos lewat ..
+    assert errs(cfg(image="x", volumes=[{"type": "bind", "source": str(www / ".." / ".ssh")}]))  # gets out through ..
 
 
 def test_named_volume_with_bind_driver_opts_is_rejected(www):
@@ -211,7 +211,7 @@ def test_a_random_port_message_names_the_port():
 
 
 def test_every_builtin_app_is_allowed(www):
-    """Compose bawaan katalog dibaca parser aslinya bila docker-compose ada di Mac ini (hanya membaca berkas, tanpa daemon)."""
+    """The catalog's built-in compose files are read by the real parser when docker-compose exists on this Mac (only reads files, without the daemon)."""
     import json
     import os
     import subprocess
@@ -220,7 +220,7 @@ def test_every_builtin_app_is_allowed(www):
     from labcli import dockerapps as da
 
     if not Path(docker.DOCKER).exists():
-        pytest.skip("docker tidak terpasang")
+        pytest.skip("docker is not installed")
     env = dict(os.environ, DOCKER_HOST="unix:///tidak-ada.sock", PATH="/opt/homebrew/bin:/usr/bin:/bin")
     for i, m in da.builtin_manifests().items():
         if m["kind"] != "image":

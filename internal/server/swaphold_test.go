@@ -9,7 +9,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Swap > 1 GB dengan RAM longgar selama 30 menit: lonceng Peringatan menyebut pemegang terbesar dan menautkan ke kartu Memori.
+// Swap > 1 GB with plenty of free RAM for 30 minutes: the Alerts bell names the largest holder and links to the Memory card.
 func TestSwapHoldAlertNamesHolderAndLinksToMemoryCard(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	hardware.SetFetch(o.App, func() (hardware.Snapshot, error) {
@@ -42,12 +42,12 @@ func TestSwapHoldAlertNamesHolderAndLinksToMemoryCard(t *testing.T) {
 	}
 	o.SetNow(start.Add(hardware.SwapHoldFor - time.Second))
 	if _, ok := get()["hw-swaphold"]; ok {
-		t.Fatal("sebelum 30 menit tidak boleh ada peringatan")
+		t.Fatal("there must be no alert before 30 minutes")
 	}
 	hardware.Sample(o.App, start.Add(hardware.SwapHoldFor))
-	o.SetNow(start.Add(hardware.SwapHoldFor + time.Minute)) // lewat AlertsTTL: dihitung ulang
+	o.SetNow(start.Add(hardware.SwapHoldFor + time.Minute)) // past AlertsTTL: computed again
 	a, ok := get()["hw-swaphold"]
 	if !ok || a.Level != "warn" || a.Link != "#/sistem/memori/swap" || a.Code != "hw.swaphold" || a.Args["name"] != "MySQL 8.4" || a.Args["mb"] != "401" {
-		t.Fatalf("peringatan swap tertinggal: %+v", a)
+		t.Fatalf("leftover swap alert: %+v", a)
 	}
 }

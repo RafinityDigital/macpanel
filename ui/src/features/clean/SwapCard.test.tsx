@@ -33,18 +33,18 @@ describe("SwapCard", () => {
   beforeEach(() => { posts.length = 0; setLang("id"); location.hash = "#/sistem/memori"; });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("satu kalimat pemakaian dan penjelasan swap; tekanan memori tidak diulang di kartu ini", () => {
+  it("one sentence on the usage and an explanation of swap; memory pressure is not repeated in this card", () => {
     render(<SwapCard swap={swap()} onChanged={() => {}} />);
     expect(screen.getByText(/dari 2 GB|dari 2\.0 GB|dari 2048/)).toBeTruthy();
     expect(screen.queryByText("81%")).toBeNull();
     expect(screen.queryByText("Normal")).toBeNull();
     expect(screen.getByText(/tidak bisa dikosongkan paksa/)).toBeTruthy();
     expect(document.querySelector("details")).toBeNull();
-    // swap > 1 GB dan RAM bebas > 50%: catatan sisa swap (tidak memperlambat)
+    // swap > 1 GB and free RAM > 50%: the leftover swap note (it does not slow anything down)
     expect(screen.getByRole("status").textContent).toMatch(/tidak melambat/);
   });
 
-  it("swap nol atau di bawah ambang peringatan: satu baris, rinciannya tertutup", () => {
+  it("no swap or below the alert threshold: one line, the details are closed", () => {
     location.hash = "#/sistem/memori";
     render(<SwapCard swap={swap({ used_mb: 0 })} onChanged={() => {}} />);
     expect(screen.getByText("Swap tidak dipakai.")).toBeTruthy();
@@ -55,7 +55,7 @@ describe("SwapCard", () => {
     expect(document.querySelector("details")!.open).toBe(false);
   });
 
-  it("klasifikasi baris: tombol hanya untuk layanan panel yang bisa dimulai ulang", () => {
+  it("row classification: a button only for panel services that can be restarted", () => {
     render(<SwapCard swap={swap()} onChanged={() => {}} />);
     expect(within(rowOf("MySQL 8.4")).getByRole("button", { name: /Mulai ulang.*MySQL 8.4/ })).toBeTruthy();
     expect(within(rowOf("PHP-FPM 8.4")).getByText(/2 proses/)).toBeTruthy();
@@ -65,11 +65,11 @@ describe("SwapCard", () => {
     expect(within(rowOf("Cloudflare WARP")).getByText(/Proses latar sistem/)).toBeTruthy();
     expect(within(rowOf("Panel")).queryByRole("button")).toBeNull();
     expect(screen.getAllByRole("button").length).toBe(2); // MySQL + PHP-FPM
-    // tbl-stack: setiap sel data punya label kolom
+    // tbl-stack: every data cell has a column label
     for (const td of document.querySelectorAll("tbody td:not(.cell-end)")) expect(td.getAttribute("data-label")).toBeTruthy();
   });
 
-  it("Mulai ulang: dialog menyebut efek, ketik id layanan, lalu POST /api/services/<id>/restart", async () => {
+  it("restart (`Mulai ulang`): the dialog names the effect, type the service id, then POST /api/services/<id>/restart", async () => {
     const changed = vi.fn();
     render(<SwapCard swap={swap()} onChanged={changed} />);
     fireEvent.click(within(rowOf("MySQL 8.4")).getByRole("button"));
@@ -86,7 +86,7 @@ describe("SwapCard", () => {
     await waitFor(() => expect(screen.getByText("MySQL 8.4 dimulai ulang.")).toBeTruthy());
   });
 
-  it("daftar kosong dan top gagal dibedakan", () => {
+  it("an empty list and a failed top are told apart", () => {
     render(<SwapCard swap={swap({ holders: [] })} onChanged={() => {}} />);
     expect(screen.getByText(/Tidak ada proses yang memegang lebih dari 20 MB/)).toBeTruthy();
     cleanup();
@@ -95,7 +95,7 @@ describe("SwapCard", () => {
     expect(screen.queryByText(/Tidak ada proses/)).toBeNull();
   });
 
-  it("swap kecil atau RAM tertekan: tanpa catatan sisa swap", () => {
+  it("little swap or RAM under pressure: no leftover swap note", () => {
     render(<SwapCard swap={swap({ used_mb: 300 })} onChanged={() => {}} />);
     expect(screen.queryByText(/sisa dari saat RAM/)).toBeNull();
     cleanup();
@@ -114,7 +114,7 @@ describe("SwapCard", () => {
     expect(screen.getAllByText("Compressed/swap").length).toBeGreaterThan(0);
   });
 
-  it("tautan peringatan #/sistem/memori/swap menggulir ke kartu dan membuka rinciannya", () => {
+  it("the alert link #/sistem/memori/swap scrolls to the card and opens its details", () => {
     const spy = vi.fn();
     Element.prototype.scrollIntoView = spy;
     location.hash = "#/sistem/memori/swap";
@@ -126,13 +126,13 @@ describe("SwapCard", () => {
 });
 
 describe("model swap", () => {
-  it("validSwap membuang baris berbentuk asing", () => {
+  it("validSwap drops rows with a foreign shape", () => {
     expect(validSwap(null)).toBeNull();
     expect(validSwap({ holders: "x" })).toBeNull();
     const v = validSwap({ ...swap(), holders: [ROWS[0], { name: "a", kind: "alien", cmprs_mb: 1 }, { kind: "app", cmprs_mb: "x" }] });
     expect(v?.holders.map((h) => h.name)).toEqual(["mysqld"]);
   });
-  it("swapLeftover dan efek mulai ulang", () => {
+  it("swapLeftover and the effect of a restart", () => {
     expect(swapLeftover(swap())).toBe(true);
     expect(swapLeftover(swap({ used_mb: 1024 }))).toBe(false);
     expect(swapLeftover(swap({ free_pct: 50 }))).toBe(false);

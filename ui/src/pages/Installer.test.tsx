@@ -45,8 +45,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("Pasang cepat", () => {
-  it("aturan namanya sama dengan server: situs boleh diawali angka, aplikasi tidak", () => {
+describe("Quick install", () => {
+  it("the name rules are the same as on the server: a site may start with a digit, an app may not", () => {
     const src = readFileSync("../internal/sites/install.go", "utf8");
     expect(/newSiteRE = regexp\.MustCompile\(`\^(.+?)\$`\)/.exec(src)![1]).toBe(NAME.replace("\\-", "-"));
     expect(src).toContain("appNameRE = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)");
@@ -55,7 +55,7 @@ describe("Pasang cepat", () => {
     }
   });
 
-  it("tombol Pasang tidak pernah mati tanpa sebab: isian yang salah ditunjuk di kolomnya", async () => {
+  it("the Install button is never disabled without a reason: a wrong value is pointed out in its field", async () => {
     render(<InstallModal onClose={none} onDone={none} />);
     expect(go().disabled).toBe(false);
     expect(nameBox().validity.valueMissing).toBe(true);
@@ -72,7 +72,7 @@ describe("Pasang cepat", () => {
     }
   });
 
-  it("aplikasi: versi default disebut, dan yang dikirim sesuai pilihan", async () => {
+  it("app: the default version is named, and what is sent matches the choice", async () => {
     render(<InstallModal onClose={none} onDone={none} />);
     kind("Go");
     await screen.findByRole("option", { name: "Default (1.26.1)" });
@@ -81,7 +81,7 @@ describe("Pasang cepat", () => {
     await waitFor(() => expect(posts).toEqual([["/api/installer", { kind: "go", name: "api" }]]));
   });
 
-  it("yang pasti ditolak server dikatakan sebelum mengisi apa pun: runtime, pnpm, atau PHP belum terpasang", async () => {
+  it("what the server is sure to refuse is said before anything is filled in: a runtime, pnpm, or PHP is not installed", async () => {
     runtimes = [rt("node", "24.22.3", true), rt("python", "3.13.1", false, true)];
     php = [];
     render(<InstallModal onClose={none} onDone={none} />);
@@ -90,13 +90,13 @@ describe("Pasang cepat", () => {
     kind("Go");
     expect(await screen.findByText(/^Go belum terpasang/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Buka Runtime" }).getAttribute("href")).toBe("#/runtime");
-    kind("Python"); // satu-satunya versi sedang menunggu dibersihkan
+    kind("Python"); // the only version is waiting to be cleaned up
     expect(screen.getByText(/^Python belum terpasang/)).toBeTruthy();
     kind("Next.js");
     expect(screen.getByText(/^pnpm belum terpasang/)).toBeTruthy();
   });
 
-  it("database: mesin yang belum terpasang atau berhenti tidak bisa dipilih, dan alasannya tertulis", async () => {
+  it("database: an engine that is not installed or is stopped cannot be chosen, and the reason is shown", async () => {
     engines = [{ id: "mariadb", installed: false, state: "not_installed" }, { id: "mysql", installed: true, state: "stopped" }];
     render(<InstallModal onClose={none} onDone={none} />);
     const db = screen.getByLabelText("Database") as HTMLSelectElement;
@@ -105,7 +105,7 @@ describe("Pasang cepat", () => {
     await screen.findByRole("option", { name: "8.4" });
   });
 
-  it("gagal memasang: sebabnya satu kalimat, bukan ribuan baris log Composer", async () => {
+  it("the install fails: the reason in one sentence, not thousands of lines of Composer log", async () => {
     render(<InstallModal onClose={none} onDone={none} />);
     await screen.findByRole("option", { name: "8.4" });
     type(nameBox(), "toko");
@@ -115,12 +115,12 @@ describe("Pasang cepat", () => {
     act(() => done!({ status: "gagal", output: `== composer ==\n${log}\nlab: cakram penuh\ndibatalkan: folder dan database yang baru dibuat dibersihkan\n` }));
     const a = await screen.findByRole("alert");
     expect(a.textContent).toBe("Cakram penuh. Log lengkapnya ada di Pekerjaan.");
-    expect(go().disabled).toBe(false); // bisa langsung dicoba lagi
+    expect(go().disabled).toBe(false); // can be tried again right away
   });
 });
 
-describe("Kloning", () => {
-  it("nama yang diusulkan selalu sah dan bukan nama sumbernya, sepanjang apa pun nama itu", () => {
+describe("Clone", () => {
+  it("the suggested name is always valid and never the name of the source, however long that name is", () => {
     const sah = new RegExp(`^(?:${NAME})$`, "v");
     for (const src of ["toko", "a".repeat(22), `${"a".repeat(21)}-b`, "a".repeat(29), "a".repeat(30), "a".repeat(40), `${"a".repeat(22)}-staging`, "toko-staging"]) {
       const n = stagingName(src);
@@ -129,14 +129,14 @@ describe("Kloning", () => {
     expect(stagingName("toko")).toBe("toko-staging");
   });
 
-  it("nama yang sama dengan sumbernya ditolak di kolomnya, dengan sebab", async () => {
+  it("the same name as the source is refused in its field, with a reason", async () => {
     render(<CloneModal src="toko" onClose={none} onDone={none} />);
     const box = within(screen.getByRole("dialog")).getByLabelText("Nama situs baru") as HTMLInputElement;
     expect(box.validity.valid).toBe(true);
     type(box, "toko");
     expect(box.validity.patternMismatch).toBe(true);
     expect(box.title).toContain("berbeda dari toko");
-    type(box, "toko-2"); // awalannya sama, namanya tidak
+    type(box, "toko-2"); // same prefix, different name
     expect(box.validity.valid).toBe(true);
     fireEvent.click(go("Kloning"));
     await waitFor(() => expect(posts).toEqual([["/api/sites/toko/clone", { dst: "toko-2", with_db: true }]]));

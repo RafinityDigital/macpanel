@@ -21,7 +21,7 @@ func TestRunJobRunsOnlyKnownJobsAndKeepsTheExitCode(t *testing.T) {
 	put("backup.sh", "echo \"${BACKUP_ON_MOUNT:-jadwal}\" >> '"+out+"'\nexit 4\n")
 	put("lab", "echo \"$*\" >> '"+out+"'\n")
 	if got := runJob(root, "backup"); got != 4 {
-		t.Fatalf("kode keluar backup.sh harus diteruskan, dapat %d", got)
+		t.Fatalf("the exit code of backup.sh should be passed on, got %d", got)
 	}
 	t.Setenv("BACKUP_ON_MOUNT", "1")
 	runJob(root, "backup-mount")
@@ -32,11 +32,11 @@ func TestRunJobRunsOnlyKnownJobsAndKeepsTheExitCode(t *testing.T) {
 	}
 	for _, j := range []string{"", "../backup", "backup.sh", "backup; id"} {
 		if got := runJob(root, j); got != 2 {
-			t.Fatalf("%q harus ditolak, dapat %d", j, got)
+			t.Fatalf("%q should be rejected, got %d", j, got)
 		}
 	}
 	b, _ := os.ReadFile(out)
 	if want := "jadwal\n1\nbackup catchup\nupdate auto tick\n"; string(b) != want {
-		t.Fatalf("yang dijalankan: %q", b)
+		t.Fatalf("what was run: %q", b)
 	}
 }

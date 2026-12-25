@@ -8,8 +8,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Kode bahasa: dua huruf kecil, opsional wilayah (mis. id, en, pt-br). Daftar yang benar-benar tersedia ada di UI;
-// server hanya menjaga bentuknya sehingga bahasa baru tidak perlu mengubah server.
+// Language code: two lowercase letters, optionally with a region (e.g. id, en, pt-br). The list of languages that are really available is in the UI; the server
+// only checks the form, so a new language needs no change in the server.
 var langRE = regexp.MustCompile(`^[a-z]{2,3}(-[a-z]{2,4})?$`)
 
 func MyLang(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

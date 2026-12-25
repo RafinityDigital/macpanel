@@ -7,7 +7,7 @@ import { useAct } from "./useAct";
 export interface Browser {
   id: "chrome" | "edge" | "brave" | "firefox" | "safari";
   name: string;
-  /** Hanya Firefox: satu-satunya yang membaca kebijakan dari akun biasa. */
+  /** Only Firefox: the only one that reads policies from a regular account. */
   can_set: boolean;
   on: boolean | null;
   why: "" | "missing" | "admin" | "custom";
@@ -16,7 +16,7 @@ export interface Browser {
 const LIMITER = "https://chromewebstore.google.com/detail/webrtc-network-limiter/npeicpdbkakmehahjeeohfdhnlpdklia";
 const STEPS: Record<Browser["id"], number> = { chrome: 3, edge: 3, brave: 2, firefox: 2, safari: 0 };
 
-/** WebRTC per browser: sakelar hanya bila bisa ditegakkan tanpa root, selain itu langkah yang harus dilakukan sendiri. */
+/** WebRTC per browser: a switch only where it can be enforced without root, otherwise the steps to do by hand. */
 export default function WebrtcGuard({ covered }: { covered: boolean }) {
   const t = useT();
   const q = usePoll(() => get<{ browsers: Browser[] }>("/api/webrtc"), 60000);

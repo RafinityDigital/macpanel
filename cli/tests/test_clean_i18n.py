@@ -1,4 +1,4 @@
-"""Tiap entri katalog pembersihan harus punya terjemahan nama/alasan di UI (id dan en); tanpa itu antarmuka English menampilkan teks Indonesia."""
+"""Every entry of the cleanup catalog must have its name/reason translated in the UI (id and en); otherwise the English interface shows Indonesian text."""
 
 import re
 from pathlib import Path
@@ -26,5 +26,5 @@ def test_every_catalog_entry_is_translated(tmp_path):
 
 
 def test_hermes_backups_entry_is_checked_even_when_absent(tmp_path):
-    # entri bersyarat (cx:hermes-backups) hanya muncul bila folder ada; kuncinya tetap harus ada
+    # a conditional entry (cx:hermes-backups) only appears when its folder exists; its keys must exist all the same
     assert "clean.cat.cx-hermes-backups.l" in keys("en")

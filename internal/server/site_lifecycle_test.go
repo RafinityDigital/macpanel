@@ -17,7 +17,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// restarted: aplikasi panel baru di atas database, kunci, dan folder yang sama, seperti setelah panel dimulai ulang (deploy panel, reboot, crash).
+// restarted: a new panel app on top of the same database, key and folders, as after a panel restart (panel deploy, reboot, crash).
 func restarted(a *core.App) *core.App {
 	b := server.NewApp(a.Store, a.Key, a.Cfg)
 	b.Now, b.LabBin, b.Home, b.Root, b.Wwwroot, b.SitesDir, b.ApacheDir = a.Now, a.LabBin, a.Home, a.Root, a.Wwwroot, a.SitesDir, a.ApacheDir
@@ -39,7 +39,7 @@ func instantHookWait(t *testing.T) *[]time.Duration {
 	return &waits
 }
 
-// Push yang sedang dikerjakan atau masih menunggu saat panel mati dulu hilang tanpa bekas: situs tertinggal di commit lama sampai ada push berikutnya.
+// A push in progress or still waiting when the panel went down used to vanish without a trace: the site stayed on the old commit until the next push.
 func TestWebhookPushSurvivesPanelRestart(t *testing.T) {
 	waits := instantHookWait(t)
 	o := testenv.NewOpsEnv(t, "")
@@ -47,39 +47,39 @@ func TestWebhookPushSurvivesPanelRestart(t *testing.T) {
 	sec := testenv.SetupHook(t, o)
 	runs := func() int { return strings.Count(o.Calls(), "CALL:[deploy][run][demo]") }
 
-	o.App.Mu.Lock() // pekerjaan lain memegang giliran; panel mati sebelum deploy sempat berjalan (kunci ini tidak pernah dilepas)
+	o.App.Mu.Lock() // another job holds the turn; the panel goes down before the deploy gets to run (this lock is never released)
 	for n := 1; n <= 2; n++ {
 		if w := o.Hook("demo", pushBody(n), testenv.Sign(sec, pushBody(n)), "push", fmt.Sprintf("r%d", n), "1.1.1.1"); w.Code != 202 {
 			t.Fatalf("push %d: %d %s", n, w.Code, w.Body.String())
 		}
 	}
 	if runs() != 0 {
-		t.Fatal("deploy seharusnya belum berjalan")
+		t.Fatal("the deploy should not have run yet")
 	}
 
 	b := restarted(o.App)
-	deploy.HookHandler(b) // dipanggil sekali saat `panel serve` mulai
+	deploy.HookHandler(b) // called once when `panel serve` starts
 	b.BG.Wait()
 	if runs() != 1 {
-		t.Fatalf("push yang tertunda harus dijalankan tepat sekali setelah panel hidup lagi, dapat %d", runs())
+		t.Fatalf("the pending push should run exactly once after the panel is back up, got %d", runs())
 	}
 	if len(*waits) == 0 || (*waits)[0] != deploy.HookMinGap {
-		t.Errorf("deploy susulan menunggu jeda dulu (proses lama bisa masih menutup diri): %v", *waits)
+		t.Errorf("the follow-up deploy should wait for the gap first (the old process may still be shutting down): %v", *waits)
 	}
 	if j := o.Do("GET", "/api/jobs", "", o.Cookie, "", nil).Body.String(); !strings.Contains(j, "0000002") {
-		t.Errorf("susulan membawa commit terbaru: %s", j)
+		t.Errorf("the follow-up should carry the newest commit: %s", j)
 	}
 
-	// Yang sudah dikerjakan tidak diulang pada restart berikutnya.
+	// What is already done is not repeated at the next restart.
 	c := restarted(b)
 	deploy.HookHandler(c)
 	c.BG.Wait()
 	if runs() != 1 {
-		t.Fatalf("push yang sudah selesai dijalankan lagi: %d", runs())
+		t.Fatalf("a push that was already done ran again: %d", runs())
 	}
 }
 
-// Deploy yang justru membuat panel mati tidak boleh mengulang dirinya selamanya, dan push yang sudah basi atau webhook yang dimatikan tidak dijalankan.
+// A deploy that itself brings the panel down must not repeat forever, and a stale push or a webhook that is turned off does not run.
 func TestWebhookResumeIsBounded(t *testing.T) {
 	instantHookWait(t)
 	for name, tc := range map[string]struct {
@@ -115,11 +115,11 @@ func TestWebhookResumeIsBounded(t *testing.T) {
 			deploy.HookHandler(b)
 			b.BG.Wait()
 			if n := strings.Count(o.Calls(), "CALL:[deploy][run][demo]"); n != tc.want {
-				t.Errorf("deploy %d kali, seharusnya %d", n, tc.want)
+				t.Errorf("%d deploys, should be %d", n, tc.want)
 			}
 		})
 	}
-	// Panel mati berulang selagi deploy yang sama berjalan: dicoba lagi paling banyak dua kali.
+	// The panel goes down again and again while the same deploy runs: tried again at most twice.
 	o := testenv.NewOpsEnv(t, "")
 	sec := testenv.SetupHook(t, o)
 	o.App.Mu.Lock()
@@ -131,16 +131,16 @@ func TestWebhookResumeIsBounded(t *testing.T) {
 	}
 	for i := 0; i < 5; i++ {
 		a = restarted(a)
-		a.Mu.Lock() // mati lagi sebelum selesai
+		a.Mu.Lock() // goes down again before it finishes
 		deploy.HookHandler(a)
 		time.Sleep(50 * time.Millisecond)
 	}
 	if n := jobs(); n != 3 {
-		t.Errorf("job %d kali (1 asli + 2 ulangan)", n)
+		t.Errorf("the job ran %d times (should be 1 original + 2 retries)", n)
 	}
 }
 
-// Webhook milik situs yang sudah tidak dilayani: tanda tangannya masih sah, tetapi dulu setiap push membuat job gagal.
+// The webhook of a site that is no longer served: its signature is still valid, but every push used to create a failed job.
 func TestPushToPausedSiteIsAcknowledgedWithoutAJob(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	sec := testenv.SetupHook(t, o)
@@ -153,13 +153,13 @@ func TestPushToPausedSiteIsAcknowledgedWithoutAJob(t *testing.T) {
 	}
 	os.Rename(f+".disabled", f)
 	if w := o.Hook("demo", pushBody(3), testenv.Sign(sec, pushBody(3)), "push", "p1", "1.1.1.1"); !strings.Contains(w.Body.String(), "job") {
-		t.Errorf("pengiriman yang sama setelah situs aktif lagi harus dijalankan: %s", w.Body.String())
+		t.Errorf("the same delivery should run once the site is active again: %s", w.Body.String())
 	}
 	o.App.BG.Wait()
 }
 
-// Langkah yang ditawarkan `lab deploy info` harus diterima panel. Dulu go_build, pip_install, dan app_restart ditolak "langkah tidak dikenal": deploy
-// proyek Go, Python, dan Next.js dari panel (manual maupun webhook) tidak pernah bisa menerapkan kode baru.
+// The steps that `lab deploy info` offers must be accepted by the panel. go_build, pip_install and app_restart used to be rejected with "unknown step": deploys
+// of Go, Python and Next.js projects from the panel (manual or webhook) could never apply new code.
 func TestEveryStepTheCLIOffersIsAccepted(t *testing.T) {
 	src, err := os.ReadFile("../../cli/labcli/deploy.py")
 	if err != nil {
@@ -172,7 +172,7 @@ func TestEveryStepTheCLIOffersIsAccepted(t *testing.T) {
 		ids[m[1]] = true
 	}
 	if len(ids) < 13 || !ids["go_build"] || !ids["git_pull"] {
-		t.Fatalf("daftar langkah CLI tidak terbaca: %v", ids)
+		t.Fatalf("the step list of the CLI cannot be read: %v", ids)
 	}
 	o := testenv.NewOpsEnv(t, "")
 	o.App.LongTimeout = 20 * time.Second
@@ -188,7 +188,7 @@ func TestEveryStepTheCLIOffersIsAccepted(t *testing.T) {
 	o.App.BG.Wait()
 }
 
-// Hapus situs = tidak ada sisa di panel. Dulu webhook-nya tetap hidup: situs baru bernama sama mewarisi secret dan langkah lama.
+// Removing a site = nothing is left in the panel. Its webhook used to stay alive: a new site with the same name inherited the old secret and steps.
 func TestRemovingASiteForgetsItsWebhook(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	testenv.SetupHook(t, o)
@@ -198,21 +198,21 @@ func TestRemovingASiteForgetsItsWebhook(t *testing.T) {
 		return err
 	}
 	o.Post("/api/sites/demo/auth/users", `{"user":"tim","password":"kata-sandi-1"}`)
-	o.Post("/api/sites", `{"name":"demo","target":"3000"}`) // ditolak lab: nama masih dipakai
+	o.Post("/api/sites", `{"name":"demo","target":"3000"}`) // refused by lab: the name is still in use
 	if o.App.Store.GetHook("demo") == nil || auth("demo") != nil {
-		t.Fatal("situs yang masih ada tidak boleh kehilangan webhook atau penggunanya")
+		t.Fatal("a site that still exists must not lose its webhook or its users")
 	}
 	conf := o.App.SiteFile("demo")
 	b, _ := os.ReadFile(conf)
-	os.Remove(conf) // yang dikerjakan `lab site remove`
+	os.Remove(conf) // what `lab site remove` does
 	if c, b := o.Post("/api/sites/demo/remove", `{"confirm":"demo"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
 	if o.App.Store.GetHook("demo") != nil || auth("demo") == nil {
-		t.Error("webhook atau pengguna kata sandi dasar tertinggal setelah situs dihapus")
+		t.Error("the webhook or the basic auth users were left behind after the site was removed")
 	}
 	os.WriteFile(conf, b, 0o644)
-	// Dihapus lewat terminal (panel tidak tahu), lalu dibuat lagi lewat panel dengan nama yang sama.
+	// Removed in the terminal (the panel does not know), then created again in the panel with the same name.
 	for path, body := range map[string]string{
 		"/api/sites":            `{"name":"toko","target":"3000"}`,
 		"/api/installer":        `{"kind":"laravel","name":"toko"}`,
@@ -224,13 +224,13 @@ func TestRemovingASiteForgetsItsWebhook(t *testing.T) {
 			t.Fatalf("%s: %d %s", path, c, b)
 		}
 		if o.App.Store.GetHook("toko") != nil || auth("toko") == nil {
-			t.Errorf("%s: situs baru mewarisi webhook atau pengguna situs lama", path)
+			t.Errorf("%s: the new site inherited the webhook or the users of the old site", path)
 		}
 	}
 	o.App.BG.Wait()
 }
 
-// Nama yang dilindungi panel (mis. hello) dulu diterima pemasang dan kloning: situsnya jadi, tetapi panel menolak mengelola atau menghapusnya.
+// Names the panel protects (e.g. hello) used to be accepted by the installer and by cloning: the site was made, but the panel refused to manage or delete it.
 func TestInstallerAndCloneRefuseNamesThePanelCannotManage(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.App.LongTimeout = 20 * time.Second
@@ -247,11 +247,11 @@ func TestInstallerAndCloneRefuseNamesThePanelCannotManage(t *testing.T) {
 		}
 	}
 	if strings.Contains(o.Calls(), "[appinstall]") || strings.Contains(o.Calls(), "[siteclone]") {
-		t.Error("lab tidak boleh dipanggil untuk nama yang ditolak")
+		t.Error("lab must not be called for a rejected name")
 	}
 }
 
-// Akses publik situs yang dijeda atau sudah hilang harus tetap bisa ditutup dari panel.
+// It must still be possible to close the public access of a paused or vanished site from the panel.
 func TestPublicAccessOfAPausedSiteCanBeClosed(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	f := o.App.SiteFile("demo")
@@ -260,12 +260,13 @@ func TestPublicAccessOfAPausedSiteCanBeClosed(t *testing.T) {
 		t.Fatalf("%d %s", c, b)
 	}
 	if c, _ := o.Post("/api/sites/..%2Fx/public/off", `{}`); c != 400 && c != 404 {
-		t.Errorf("nama buruk: %d", c)
+		t.Errorf("bad name: %d", c)
 	}
 }
 
-// Pesan commit seperti "ganti password: x" kena penyamar rahasia panel. Dulu tanda kutip penutup JSON ikut tertelan, sehingga tab Deploy gagal dibuka.
-// CLI kini menulisnya sebagai \u003a (public.py dump; diuji di cli/tests/test_installer_matrix.py); ini memastikan panel membacanya utuh.
+// A commit message like "change password: x" is caught by the secret masking of the panel. The closing quote of the JSON used to be swallowed as well, so the
+// Deploy tab failed to open. The CLI now writes it as \u003a (public.py dump; tested in cli/tests/test_installer_matrix.py); this makes sure that the panel
+// reads it whole.
 func TestDeployInfoSurvivesSecretLookingCommitMessages(t *testing.T) {
 	line := `{"site": "demo", "dir": "/x", "php": "8.4", "steps": [], "git": {"branch": "main", "commit": "abc1234 perbaiki reset password\u003a x", "dirty": false, "remote": true}}`
 	o := testenv.NewOpsEnv(t, "printf '%s\\n' '"+strings.ReplaceAll(line, `\`, `\`)+"'")
@@ -277,8 +278,8 @@ func TestDeployInfoSurvivesSecretLookingCommitMessages(t *testing.T) {
 	}
 }
 
-// Menyimpan bisa menunggu giliran di belakang aksi panjang (ganti akhiran domain, kloning). Yang terjadi selama menunggu tidak boleh ditimpa: dulu situs yang
-// baru dijeda aktif lagi (dan punya dua config), dan akhiran domain yang baru diganti kembali ke yang lama.
+// Saving can wait its turn behind a long action (changing the domain suffix, cloning). What happens in the meantime must not be overwritten: a site that had
+// just been paused used to become active again (and have two configs), and a domain suffix that had just been changed went back to the old one.
 func TestSavingWhileWaitingDoesNotUndoWhatHappenedMeanwhile(t *testing.T) {
 	for _, act := range []string{"dijeda", "diubah", "dihapus"} {
 		for _, via := range []string{"editor", "formulir", "versi"} {
@@ -296,7 +297,7 @@ func TestSavingWhileWaitingDoesNotUndoWhatHappenedMeanwhile(t *testing.T) {
 					"formulir": func() (int, string) { return saveModel(o, "toko", siteSettings(t, o, "toko").Model, false) },
 					"versi":    func() (int, string) { return o.Post("/api/sites/toko/restore", fmt.Sprintf(`{"id":%d}`, id)) },
 				}[via]
-				a.Mu.Lock() // aksi panjang sedang berjalan
+				a.Mu.Lock() // a long action is running
 				type reply struct {
 					code int
 					body string
@@ -317,10 +318,10 @@ func TestSavingWhileWaitingDoesNotUndoWhatHappenedMeanwhile(t *testing.T) {
 				a.Mu.Unlock()
 				r := <-got
 				if now := o.SiteConf("toko"); now != want {
-					t.Errorf("config ditimpa (%d %s):\n%s", r.code, r.body, now)
+					t.Errorf("the config was overwritten (%d %s):\n%s", r.code, r.body, now)
 				}
 				if r.code == 200 || !strings.Contains(r.body, "muat ulang") {
-					t.Errorf("jawaban: %d %s", r.code, r.body)
+					t.Errorf("response: %d %s", r.code, r.body)
 				}
 			})
 		}

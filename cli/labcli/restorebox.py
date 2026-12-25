@@ -1,11 +1,11 @@
-"""Membaca backup dengan aman untuk `lab restore`: keutuhan, isi arsip, rahasia terenkripsi, dan ekstrak satu folder situs.
+"""Read a backup safely for `lab restore`: integrity, archive contents, encrypted secrets, and extracting one site folder.
 
-Arsip dianggap tidak tepercaya. Aturannya ada di satu tempat ini:
-  - setiap berkas yang dibaca harus terdaftar dan cocok dengan SHA256SUMS;
-  - anggota arsip dengan jalur absolut, '..', perangkat, atau di luar folder yang diharapkan membuat SELURUH backup ditolak;
-  - ekstrak menulis berkas sendiri (bukan tarfile.extract), dan tautan dibuat paling akhir, jadi tidak ada berkas yang bisa menembus tautan;
-  - tautan yang menunjuk ke luar folder situs tidak dibuat, dan disebut.
-Kunci privat age hanya lewat stdin proses `age`; isi rahasia hanya di memori, tidak pernah ditulis sementara ke disk.
+The archive is treated as untrusted. The rules are in this one place:
+  - every file that is read must be listed in SHA256SUMS and match it;
+  - an archive member with an absolute path, '..', a device, or a path outside the expected folders gets the WHOLE backup refused;
+  - extraction writes the files itself (not tarfile.extract), and links are created last, so no file can get through a link;
+  - links that point outside the site folder are not created, and are mentioned.
+The age private key only goes through the stdin of the `age` process; secret contents stay in memory and are never written to disk, not even temporarily.
 """
 
 import hashlib
@@ -37,10 +37,10 @@ WP_DEFINE = re.compile(r"""define\(\s*['"](DB_NAME|DB_HOST|DB_USER)['"]\s*,\s*['
 
 
 class Unsafe(SetupError):
-    """Isi arsip yang tidak boleh dipercaya."""
+    """Archive contents that must not be trusted."""
 
 
-# ---------------------------------------------------------------- keutuhan
+# ---------------------------------------------------------------- integrity
 
 
 def sums(folder):
@@ -70,7 +70,7 @@ def file_sum(path):
 
 
 def verify(folder, only=None):
-    """Semua berkas (atau `only`) cocok dengan SHA256SUMS. Galat menyebut berkasnya."""
+    """All files (or `only`) match SHA256SUMS. The error names the file."""
     want = sums(folder)
     bad = []
     for name in only or sorted(want):
@@ -82,11 +82,11 @@ def verify(folder, only=None):
     return want
 
 
-# ---------------------------------------------------------------- nama di dalam arsip
+# ---------------------------------------------------------------- names inside the archive
 
 
 def clean_name(name):
-    """Jalur relatif yang sudah dirapikan. Jalur absolut dan '..' menolak seluruh arsip."""
+    """The cleaned-up relative path. Absolute paths and '..' get the whole archive refused."""
     parts = [p for p in name.split("/") if p not in ("", ".")]
     if name.startswith("/") or ".." in parts or "\0" in name:
         raise Unsafe(t(f"backup ditolak: arsip memuat jalur berbahaya ({name[:80]!r})", f"backup refused: the archive contains an unsafe path ({name[:80]!r})"))
@@ -94,7 +94,7 @@ def clean_name(name):
 
 
 def members(tf, roots=None):
-    """(anggota, jalur rapi) dengan pemeriksaan yang sama untuk semua pembaca arsip."""
+    """(member, clean path) with the same checks for everything that reads the archive."""
     for m in tf:
         name = clean_name(m.name)
         if m.ischr() or m.isblk():
@@ -113,13 +113,13 @@ def damaged(name, e):
     return SetupError(t(f"backup rusak: {name} tidak bisa dibaca", f"damaged backup: {name} cannot be read"))
 
 
-# ---------------------------------------------------------------- isi developer.tar.gz
+# ---------------------------------------------------------------- contents of developer.tar.gz
 
 
 def root_check():
-    """Folder yang diharapkan di developer.tar.gz: akar MacPanel (anggota pertama, mis. MacPanel) dan Developer.
+    """The folders expected in developer.tar.gz: the MacPanel root (the first member, e.g. MacPanel) and Developer.
 
-    bsdtar menaruh metadata macOS (`._MacPanel`) tepat sebelum berkasnya, jadi nama itu dibaca sebagai nama aslinya.
+    bsdtar puts the macOS metadata (`._MacPanel`) right before its file, so that name is read as the original name.
     """
     seen = []
 
@@ -139,7 +139,7 @@ def root_check():
 
 
 def scan(folder):
-    """Satu kali baca developer.tar.gz: konfigurasi situs, folder di wwwroot beserta ukuran dan penandanya, skrip tugas. Tidak menulis apa pun."""
+    """One pass over developer.tar.gz: site configuration, the folders in wwwroot with their size and markers, task scripts. Writes nothing."""
     out = dict(prefix="MacPanel", confs={}, apache={}, auth={}, tld="", scripts={}, plists={}, folders={})
     f = folder / "developer.tar.gz"
     if not f.is_file():
@@ -183,7 +183,7 @@ def _scan_one(out, tf, m, name, seen):
             top["marks"].append(inner)
             if base in READ and m.size <= SMALL and len(top["texts"]) < 60:
                 s = _text(tf, m)
-                # wp-config.php memuat kata sandi: hanya nama database, alamat, dan pengguna yang disimpan
+                # wp-config.php contains a password: only the database name, address, and user are kept
                 top["texts"][inner] = json.dumps(dict(WP_DEFINE.findall(s))) if base == "wp-config.php" else s
         return
     if parts[0] != "server" or not m.isfile() or base.startswith("._"):
@@ -203,7 +203,7 @@ def _scan_one(out, tf, m, name, seen):
 
 
 def config_tasks(folder):
-    """{label: isi plist (hex)} worker dan cron di config.tar.gz. Backup lama tidak memilikinya."""
+    """{label: plist contents (hex)} of the workers and cron in config.tar.gz. Old backups do not have them."""
     f, out = folder / "config.tar.gz", {}
     if not f.is_file():
         return out
@@ -218,11 +218,11 @@ def config_tasks(folder):
     return out
 
 
-# ---------------------------------------------------------------- rahasia
+# ---------------------------------------------------------------- secrets
 
 
 def check_key(text):
-    """Baris kunci privat dari teks yang ditempel (isi berkas age-keygen boleh utuh). Galat tidak pernah memuat isinya."""
+    """The private key lines from pasted text (the complete contents of an age-keygen file are fine). An error never contains the text."""
     lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip() and not ln.strip().startswith("#")]
     if not lines or len(text) > 40_000 or len(lines) > 10 or not all(KEY_LINE.match(ln) for ln in lines):
         raise SetupError(t("kunci tidak dikenali: kunci privat age diawali AGE-SECRET-KEY-", "key not recognised: an age private key starts with AGE-SECRET-KEY-"))
@@ -237,12 +237,13 @@ def age_bin():
 
 
 def secrets(folder, key, prefix):
-    """{jalur relatif HOME: isi} dari arsip terenkripsi: .env situs, kredensial database proyek, dan worker yang env-nya memuat rahasia. Semuanya di memori."""
+    """{path relative to HOME: contents} from the encrypted archive: site .env files, project database credentials, and workers whose env contains secrets. All
+    of it stays in memory."""
     f = folder / "secrets.tar.gz.age"
     if not f.is_file():
         raise SetupError(t("backup ini tidak memuat arsip rahasia, jadi kunci tidak diperlukan", "this backup has no encrypted secrets, so no key is needed"))
     want = re.compile(rf"^({re.escape(prefix)}/wwwroot/[^/]+/(?:.*/)?\.env(\.[^/]+)?|\.config/macminiops/projects/[a-z0-9_.-]+\.env)$")
-    lines = check_key(key).encode()  # sebelum `age` dijalankan, supaya kunci yang salah bentuk tidak meninggalkan prosesnya menunggu
+    lines = check_key(key).encode()  # before `age` is started, so that a malformed key does not leave its process waiting
     p = subprocess.Popen([age_bin(), "-d", "-i", "-", str(f)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     errs = []
     reader = threading.Thread(target=lambda: errs.append(p.stderr.read(4000)), daemon=True)
@@ -285,11 +286,11 @@ def secrets(folder, key, prefix):
     return out
 
 
-# ---------------------------------------------------------------- ekstrak folder situs
+# ---------------------------------------------------------------- extracting site folders
 
 
 def _inside(rel, target):
-    """Tujuan tautan `target` pada jalur `rel`, relatif terhadap folder situs; None bila keluar."""
+    """Where the link `target` at the path `rel` leads, relative to the site folder; None when it leaves the folder."""
     if target.startswith("/"):
         return None
     out = []
@@ -304,9 +305,9 @@ def _inside(rel, target):
 
 
 def extract(folder, prefix, jobs, old_root):
-    """Ekstrak beberapa folder wwwroot sekaligus (satu kali baca). jobs: {nama folder: folder tujuan yang sudah dibuat}.
+    """Extract several wwwroot folders at once (one pass). jobs: {folder name: destination folder, already created}.
 
-    Mengembalikan {nama: dict(files, skipped, error)}. Kegagalan menulis satu folder tidak menghentikan yang lain.
+    Returns {name: dict(files, skipped, error)}. A failure to write one folder does not stop the others.
     """
     res = {n: dict(files=0, skipped=[], error=None) for n in jobs}
     links = {n: [] for n in jobs}
@@ -346,7 +347,7 @@ def _put(tf, m, rel, dest, links, res, head):
         p.mkdir(parents=True, exist_ok=True)
         return
     p.parent.mkdir(parents=True, exist_ok=True)
-    if m.islnk():  # tautan keras: salin isi berkas yang sudah diekstrak dari folder yang sama
+    if m.islnk():  # hard link: copy the contents of the file that was already extracted from the same folder
         src = clean_name(m.linkname)
         s = dest / src[len(head) :] if src.startswith(head) else None
         if s is None or not s.is_file():
@@ -357,10 +358,10 @@ def _put(tf, m, rel, dest, links, res, head):
         f = tf.extractfile(m)
         first = f.read(CHUNK)
         if base.startswith("._") and first[:4] == b"\x00\x05\x16\x07":
-            return  # metadata macOS yang ditambahkan bsdtar, bukan berkas proyek
+            return  # macOS metadata added by bsdtar, not a project file
         data = _chunks(first, f)
     else:
-        return  # fifo dan sejenisnya
+        return  # fifos and the like
     p.unlink(missing_ok=True)
     fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "wb") as w:
@@ -377,7 +378,7 @@ def _chunks(first, f):
 
 
 def _links(dest, links, res, old_dir):
-    """Tautan dibuat terakhir. Tautan absolut ke dalam folder situs yang sama (mis. public/storage Laravel) dijadikan relatif."""
+    """Links are created last. An absolute link into the same site folder (e.g. public/storage of Laravel) is made relative."""
     top, made = os.path.realpath(dest), []
     inside = lambda p: (os.path.realpath(p) + os.sep).startswith(top + os.sep)
     for rel, target in links:
@@ -390,7 +391,7 @@ def _links(dest, links, res, old_dir):
         p.parent.mkdir(parents=True, exist_ok=True)
         os.symlink(target, p)
         made.append((rel, p))
-    # Tautan berantai bisa keluar walau tiap tautannya tampak aman: hasil akhirnya diperiksa sesudah semuanya ada.
+    # Chained links can lead outside even when each link looks safe: the final result is checked once all of them exist.
     for rel, p in made:
         if not inside(p):
             p.unlink()

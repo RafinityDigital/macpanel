@@ -1,10 +1,10 @@
-"""lab clean large: daftar file besar di folder rumah. HANYA MEMBACA; tidak ada yang dihapus atau dipindah.
+"""lab clean large: list of large files in the home folder. READ-ONLY; nothing is deleted or moved.
 
-Prinsip:
-- Ukuran = blok yang benar-benar terpakai (st_blocks*512), bukan ukuran semu, supaya file sparse (mis. disk VM) tidak menyesatkan.
-- Symlink tidak diikuti. Library dan Tempat Sampah dilewati (data aplikasi dan sampah, bukan berkas pengguna). Folder di perangkat lain tidak dimasuki.
-- Ada batas waktu; bila habis hasilnya ditandai tidak lengkap, bukan dianggap utuh. Folder yang ditolak macOS dilaporkan.
-- Jalur ditampilkan relatif terhadap folder rumah (~/...). Hasil disimpan 0600 di ~/.config/macminiops/clean-large.json.
+Principles:
+- Size = the blocks that are really in use (st_blocks*512), not the apparent size, so that sparse files (e.g. VM disks) do not mislead.
+- Symlinks are not followed. Library and the Trash are skipped (app data and trash, not files of the user). Folders on another device are not entered.
+- There is a time limit; when it runs out, the result is marked as incomplete, not taken for complete. Folders that macOS refuses are reported.
+- Paths are shown relative to the home folder (~/...). The result is stored with 0600 in ~/.config/macminiops/clean-large.json.
 """
 
 import json
@@ -19,10 +19,10 @@ MIN_BYTES = 200 * 1000 * 1000
 MAX_ROWS = 50
 TIME_LIMIT = 60.0
 SKIP_TOP = ("Library", ".Trash")
-# Pustaka media yang dilindungi macOS (izin Photos/Music): membukanya memunculkan dialog izin dan menahan proses
-# sampai dijawab. Isinya dikelola aplikasinya, bukan file yang Anda hapus manual, jadi dilewati.
+# Media libraries that macOS protects (Photos/Music permission): opening one brings up a permission dialog and blocks the process until it is answered. Their
+# content is managed by the app, these are not files to delete by hand, so they are skipped.
 SKIP_SUFFIX = (".photoslibrary", ".musiclibrary", ".tvlibrary", ".photolibrary", ".aplibrary", ".migratedphotolibrary")
-# Batas keras: panggilan buka-folder yang tertahan (dialog izin, disk macet) tidak bisa dipotong oleh pengecekan waktu biasa.
+# Hard limit: a blocked call that opens a folder (permission dialog, stuck disk) cannot be cut short by the ordinary time check.
 HARD_LIMIT = 90.0
 
 
@@ -31,8 +31,8 @@ def _clean_name(rel):
 
 
 def scan(home=None, min_bytes=MIN_BYTES, limit=TIME_LIMIT, max_rows=MAX_ROWS, now=None, clock=time.monotonic, state=None):
-    """Hasil: dict(at, rows, total, dirs, unreadable, complete). Hanya membaca.
-    state (opsional): dict yang diisi selama berjalan (rows, unreadable, dirs, cur) supaya scan_bounded bisa memakai hasil parsial."""
+    """Result: dict(at, rows, total, dirs, unreadable, complete). Only reads.
+    state (optional): a dict that is filled while running (rows, unreadable, dirs, cur) so that scan_bounded can use a partial result."""
     home = Path(home or HOME)
     now = now if now is not None else time.time()
     t0 = clock()
@@ -96,9 +96,9 @@ def _result(rows, unreadable, dirs, complete, now, max_rows=MAX_ROWS):
 
 
 def scan_bounded(hard=HARD_LIMIT, **kw):
-    """scan() di thread terpisah dengan batas keras. Bila thread tertahan (dialog izin macOS, disk macet), kembalikan
-    hasil parsial bertanda complete=False plus folder yang tertahan, alih-alih menggantung tanpa batas.
-    Pemanggil yang mendapat stuck harus keluar dengan os._exit (thread yang tertahan di syscall tidak bisa dihentikan)."""
+    """scan() in a separate thread with a hard limit. When the thread is blocked (macOS permission dialog, stuck disk), return the partial result marked
+    complete=False plus the folder that blocks, instead of hanging forever.
+    A caller that receives `stuck` must exit with os._exit (a thread that is blocked in a syscall cannot be stopped)."""
     import threading
 
     st, box = {}, {}
@@ -127,7 +127,7 @@ def save(data, path=None):
 
 
 def load(path=None):
-    """Hasil terakhir atau None bila belum ada / rusak (jangan menebak)."""
+    """The last result, or None when there is none yet / it is damaged (do not guess)."""
     try:
         d = json.loads(Path(path or LARGE_FILE).read_text())
     except (OSError, ValueError):

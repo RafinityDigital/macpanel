@@ -1,7 +1,7 @@
-"""lab tailscale: status dan pemasangan Tailscale (formula Homebrew + daemon sistem).
+"""lab tailscale: status and installation of Tailscale (Homebrew formula + system daemon).
 
-Panel dan SSH Anda terjangkau lewat tailnet, jadi pemasangan hanya menyiapkan paket dan daemon. Login (tailscale up) membuka
-browser dan harus Anda lakukan sendiri; tidak pernah dijalankan dari sini. Tanpa --apply hanya rencana. Pelepasan: lab uninstall --level 4.
+The panel and your SSH are reached through the tailnet, so the installation only prepares the package and the daemon. The login (tailscale up) opens a browser
+and is something you do yourself; it is never run from here. Without --apply only a plan. Removal: lab uninstall --level 4.
 """
 
 import json
@@ -34,7 +34,7 @@ def detect():
 
 
 def plan_install(env):
-    """Murni. Langkah yang diperlukan agar paket terpasang dan daemon sistem berjalan; kosong bila sudah lengkap."""
+    """Pure. The steps needed to get the package installed and the system daemon running; empty when nothing is missing."""
     P = []
     if not env.formula:
         P.append(step(0, "install", "exec", "brew install tailscale", argv=[str(env.brew / "bin/brew"), "install", TS_FORMULA]))
@@ -51,7 +51,7 @@ NEXT = [
 
 
 def _self_info(raw):
-    """IP, nama, dan versi dari keluaran `tailscale status --json` yang sama (tanpa panggilan kedua)."""
+    """IP, name, and version from the same output of `tailscale status --json` (no second call)."""
     try:
         d = json.loads(raw)
     except ValueError:
@@ -79,7 +79,7 @@ def status():
 
 
 def plan_service(env, act):
-    """Murni. start/stop/restart daemon (layanan sistem, butuh sudo) atau down (putuskan sambungan, daemon tetap)."""
+    """Pure. start/stop/restart of the daemon (a system service, needs sudo) or down (disconnect, the daemon stays)."""
     brew = str(env.brew / "bin/brew")
     if not env.formula:
         return []
@@ -90,9 +90,9 @@ def plan_service(env, act):
 
 
 def parse_devices(text):
-    """Murni. Keluaran `tailscale status --json` -> perangkat di tailnet (mesin ini dulu), atau None bila bukan JSON yang dikenal.
+    """Pure. Output of `tailscale status --json` -> the devices in the tailnet (this machine first), or None when it is not recognized JSON.
 
-    Hanya nama, nama DNS, OS, IP Tailscale, dan status online; kunci, endpoint, dan lalu lintas tidak ikut."""
+    Only the name, the DNS name, the OS, the Tailscale IP, and the online status; keys, endpoints, and traffic are not included."""
     try:
         d = json.loads(text)
     except ValueError:
@@ -130,7 +130,7 @@ def find_cli():
 
 
 def devices(run=None):
-    """`lab tailscale devices`: daftar perangkat tailnet untuk panel (nama perangkat pada IP sesi dan daftar izin panel)."""
+    """`lab tailscale devices`: the list of tailnet devices for the panel (the device name next to a session IP and in the allow list of the panel)."""
     import subprocess
 
     from labcli.netcheck import ENV

@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Perintah yang hanya berisi spasi lolos pola karakter, lalu dulu membuat handler panic (koneksi putus tanpa jawaban).
+// A command of only spaces passes the character pattern, and used to make the handler panic (connection dropped without an answer).
 func TestTaskCommandOfOnlySpacesIsRefusedNotAPanic(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
@@ -20,13 +20,13 @@ func TestTaskCommandOfOnlySpacesIsRefusedNotAPanic(t *testing.T) {
 		}
 	}
 	if strings.Contains(o.Calls(), "[add]") {
-		t.Fatalf("lab tidak boleh dipanggil: %s", o.Calls())
+		t.Fatalf("lab must not be called: %s", o.Calls())
 	}
 }
 
-// Yang ditampilkan panel harus sama dengan yang dicetak `lab worker list`, juga untuk nama panjang dan plist yang rusak.
+// What the panel shows must be the same as what `lab worker list` prints, also for long names and a broken plist.
 func TestTaskListReadsTheRowsLabPrints(t *testing.T) {
-	long := strings.Repeat("a", 39) // 40 huruf persis disamarkan core.Scrub sebagai token; lihat temuan be-ops
+	long := strings.Repeat("a", 39) // core.Scrub masks exactly 40 letters as a token
 	o := testenv.NewOpsEnv(t, `cat <<'X'
 NAMA                     STATUS        PID     EXIT  JADWAL/CMD
 `+long+`  jalan         4242    0     -	php artisan queue:work
@@ -36,7 +36,7 @@ X`)
 	_, b := o.GetJSON("/api/tasks/worker")
 	for _, want := range []string{`"name":"` + long + `","status":"jalan","pid":"4242"`, `"name":"rusak","status":"tidak dimuat"`, `"cmd":"plist tidak terbaca"`, `"name":"lama","status":"nonaktif"`, `"schedule":"tiap 5m"`} {
 		if !strings.Contains(b, want) {
-			t.Errorf("tidak ada %s di %s", want, b)
+			t.Errorf("no %s in %s", want, b)
 		}
 	}
 }

@@ -10,9 +10,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Perangkat di tailnet, dari `lab tailscale devices`. Dipakai untuk memberi nama pada IP sesi/login dan untuk
-// daftar perangkat yang boleh membuka panel. Hanya baca; hasilnya disimpan sebentar supaya halaman dan
-// peringatan tidak menjalankan lab tiap permintaan.
+// Devices in the tailnet, from `lab tailscale devices`. Used to give names to the IPs of sessions/logins and for the list of devices that may open the panel.
+// Read-only; the result is kept for a short time so that pages and alerts do not run lab on every request.
 
 type TailDevice struct {
 	Name   string   `json:"name"`
@@ -25,10 +24,10 @@ type TailDevice struct {
 
 type TailnetSnap struct {
 	Devices []TailDevice
-	Err     string // kosong = terbaca
+	Err     string // empty = read successfully
 }
 
-// TailnetTTL: umur maksimum daftar perangkat sebelum dibaca ulang.
+// TailnetTTL: the maximum age of the device list before it is read again.
 const TailnetTTL = 60 * time.Second
 
 const maxTailDevices = 200
@@ -43,13 +42,13 @@ func mustCIDR(s string) *net.IPNet {
 	return n
 }
 
-// IsTailnetIP: alamat di rentang Tailscale (100.64.0.0/10 atau fd7a:115c:a1e0::/48).
+// IsTailnetIP: an address in the Tailscale range (100.64.0.0/10 or fd7a:115c:a1e0::/48).
 func IsTailnetIP(s string) bool {
 	ip := net.ParseIP(s)
 	return ip != nil && (tailV4.Contains(ip) || tailV6.Contains(ip))
 }
 
-// IsTailnetNet: CIDR yang seluruhnya berada di rentang Tailscale.
+// IsTailnetNet: a CIDR that lies completely within the Tailscale range.
 func IsTailnetNet(s string) bool {
 	ip, n, err := net.ParseCIDR(s)
 	if err != nil {
@@ -68,7 +67,7 @@ type tailState struct {
 	at   time.Time
 }
 
-// Tailnet mengembalikan daftar perangkat tailnet (paling lama TailnetTTL).
+// Tailnet returns the list of tailnet devices (at most TailnetTTL old).
 func Tailnet(a *App) TailnetSnap {
 	st := Local[tailState](a, "tailnet")
 	st.mu.Lock()
@@ -79,7 +78,7 @@ func Tailnet(a *App) TailnetSnap {
 	return st.snap
 }
 
-// ForgetTailnet membuang cache (tes, atau setelah perubahan yang perlu data segar).
+// ForgetTailnet drops the cache (for tests, or after a change that needs fresh data).
 func ForgetTailnet(a *App) {
 	st := Local[tailState](a, "tailnet")
 	st.mu.Lock()
@@ -105,7 +104,7 @@ func readTailnet(a *App) TailnetSnap {
 	return TailnetSnap{Devices: cleanDevices(in.Devices)}
 }
 
-// cleanDevices membatasi nilai dari lab sebelum dipakai di config nginx atau dikirim ke browser.
+// cleanDevices limits the values from lab before they are used in the nginx config or sent to the browser.
 func cleanDevices(in []TailDevice) []TailDevice {
 	out := []TailDevice{}
 	for _, d := range in {
@@ -122,7 +121,7 @@ func cleanDevices(in []TailDevice) []TailDevice {
 			continue
 		}
 		name, dns := SafeName(d.Name, 63), SafeName(strings.TrimSuffix(d.DNS, "."), 120)
-		// iOS melaporkan HostName "localhost"; nama MagicDNS (label pertama) lebih bermakna.
+		// iOS reports the HostName "localhost"; the MagicDNS name (first label) is more meaningful.
 		if label, _, _ := strings.Cut(dns, "."); label != "" && (name == "" || strings.EqualFold(name, "localhost")) {
 			name = label
 		}
@@ -134,7 +133,7 @@ func cleanDevices(in []TailDevice) []TailDevice {
 	return out
 }
 
-// SafeName menyisakan huruf, angka, spasi, titik, garis bawah, dan tanda hubung (aman untuk komentar config dan UI).
+// SafeName keeps letters, digits, spaces, dots, underscores, and hyphens (safe for config comments and the UI).
 func SafeName(s string, n int) string {
 	var b strings.Builder
 	for _, r := range s {
@@ -149,7 +148,7 @@ func SafeName(s string, n int) string {
 	return o
 }
 
-// DeviceOf mencari perangkat pemilik IP; nil bila bukan IP tailnet yang dikenal.
+// DeviceOf finds the device that owns the IP; nil when it is not a known tailnet IP.
 func (s TailnetSnap) DeviceOf(ip string) *TailDevice {
 	p := net.ParseIP(ip)
 	if p == nil {
@@ -165,7 +164,7 @@ func (s TailnetSnap) DeviceOf(ip string) *TailDevice {
 	return nil
 }
 
-// NameOf: nama perangkat tailnet untuk IP, atau "" bila tidak dikenal.
+// NameOf: the tailnet device name for an IP, or "" when it is not known.
 func (s TailnetSnap) NameOf(ip string) string {
 	if d := s.DeviceOf(ip); d != nil {
 		return d.Name

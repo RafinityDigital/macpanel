@@ -1,4 +1,4 @@
-"""Pindah versi mayor: isi yang dipindah harus sama persis, dan latihan pada database yang sedang dipakai harus bisa lolos. Klien database tiruan."""
+"""Major version switch: the moved contents must be exactly the same, and a rehearsal on a database in use must be able to pass. Fake database clients."""
 
 import json
 import os
@@ -49,8 +49,8 @@ def loaded(box):
 
 
 def test_binary_columns_survive_the_move(clients):
-    """mysqldump menulis kolom BINARY/BLOB sebagai byte mentah. Dulu dump dibaca sebagai teks UTF-8: database dengan satu gambar atau UUID biner
-    tidak pernah bisa pindah versi."""
+    """mysqldump writes BINARY/BLOB columns as raw bytes. The dump used to be read as UTF-8 text: a database with a single image or binary UUID could never
+    switch versions."""
     dump = b"INSERT INTO t VALUES (_binary '\xff\xd8\xff\xe0\x00\x10');\r\n-- akhir\r\n"
     (clients.dir / "dump").write_bytes(dump)
     sw.migrate(clients.src, clients.dst, clients.dir / "w")
@@ -67,7 +67,7 @@ def test_a_large_dump_is_streamed(clients):
 
 
 def test_tables_in_the_default_postgres_database_stop_the_move(tmp_path, monkeypatch):
-    """Inventaris melewati database `postgres`. Tabel di sana dulu tertinggal di versi lama, dan verifikasinya tetap melapor "cocok"."""
+    """The inventory skips the `postgres` database. Tables there used to stay behind in the old version, and the verification still reported "match"."""
     src, dst = sw.Inst("pgsql", "17", "/s", 1, "p"), sw.Inst("pgsql", "18", "/d", 2, "p")
     sql = lambda i, q, db="postgres", check=True, extra=(): SimpleNamespace(returncode=0, stdout="public.pesanan\t12\n" if i is src and db == "postgres" and "query_to_xml" in q else "", stderr="")
     monkeypatch.setattr(sw, "pg_cli", sql)
@@ -76,7 +76,7 @@ def test_tables_in_the_default_postgres_database_stop_the_move(tmp_path, monkeyp
         sw.migrate(src, dst, tmp_path / "w")
 
 
-# ---------------------------------------------------------------- latihan
+# ---------------------------------------------------------------- rehearsal
 
 
 def rehearsal(monkeypatch, tmp_path, before, copied, after):
@@ -91,8 +91,8 @@ def rehearsal(monkeypatch, tmp_path, before, copied, after):
 
 
 def test_rehearsal_passes_while_the_application_keeps_writing(monkeypatch, tmp_path):
-    """Sumber tidak dibekukan saat latihan. Tabel sesi atau log yang bertambah di antara hitungan dan dump dulu membuat latihan selalu
-    "TIDAK COCOK", sehingga alur terpandu tidak pernah sampai ke tahap ganti versi."""
+    """The source is not frozen during a rehearsal. A session or log table that grew between the count and the dump used to make every rehearsal a "MISMATCH",
+    so the guided flow never got as far as the version change."""
     r = rehearsal(monkeypatch, tmp_path, {"sessions": 5, "orders": 10}, {"sessions": 6, "orders": 10}, {"sessions": 9, "orders": 10})
     assert r["ok"] is True and r["problems"] == [] and r["moving"] == 1
 
@@ -127,7 +127,7 @@ def test_a_command_that_takes_too_long_is_a_message_not_a_traceback(rehearse_cmd
 
 
 def test_the_whole_run_stays_below_the_limit_of_the_panel():
-    """Panel mematikan job dengan SIGKILL setelah CutoverLimit; pemulihan harus sudah selesai jauh sebelum itu."""
+    """The panel kills the job with SIGKILL after CutoverLimit; the recovery must be finished long before that."""
     src = (Path(__file__).resolve().parents[2] / "internal/core/runner.go").read_text()
     assert "const CutoverLimit = 3 * time.Hour" in src and sw.TOTAL <= 3 * 3600 - 20 * 60
 
@@ -150,16 +150,16 @@ def test_time_left_is_shared_and_recovery_is_exempt(monkeypatch):
     assert seen == [600, 100, 900, 900]
 
 
-# ---------------------------------------------------------------- folder data dan catatan
+# ---------------------------------------------------------------- data folders and records
 
 
 def test_space_is_measured_on_the_folder_really_in_use(tmp_path, monkeypatch):
-    """Setelah pindah pertama, MySQL dan MariaDB memakai folder berakhiran versi. Pemeriksaan ruang dan batas 8 GB dulu mengukur folder LAMA."""
+    """After the first switch, MySQL and MariaDB use a folder suffixed with the version. The space check and the 8 GB limit used to measure the OLD folder."""
     monkeypatch.setenv("MACPANEL_DB_VERSIONS", str(tmp_path / "v.json"))
     monkeypatch.setattr(dbver, "VAR", str(tmp_path))
     for eng, new, target in (("mysql", "9.0", "9.4"), ("mariadb", "12.3", "13.0")):
         (tmp_path / eng).mkdir()
-        assert dbver.datadir(eng) == str(tmp_path / eng), "sebelum pindah: folder bawaan Homebrew"
+        assert dbver.datadir(eng) == str(tmp_path / eng), "before the switch: Homebrew's default folder"
         dbver.save(eng, new)
         (tmp_path / f"{eng}-{new}").mkdir()
         (tmp_path / f"{eng}-{new}/ibdata1").write_bytes(b"x" * 5000)
@@ -170,8 +170,8 @@ def test_space_is_measured_on_the_folder_really_in_use(tmp_path, monkeypatch):
 
 
 def test_mysql_goes_back_to_brew_when_the_version_cannot_be_recorded(tmp_path, monkeypatch):
-    """commit() sudah mencatat "launchd", lalu pencatatan versinya gagal (disk penuh). Pemulihan dulu membaca catatan baru itu dan menyalakan plist
-    versi BARU yang folder datanya sudah disingkirkan: MySQL mati."""
+    """commit() has already recorded "launchd", then recording the version fails (disk full). The recovery used to read that new record and start the plist of
+    the NEW version, whose data folder had already been moved away: MySQL was down."""
     w = World(tmp_path, monkeypatch, *CASES["mysql"])
 
     def full(*a, **k):
@@ -197,15 +197,15 @@ def test_a_failed_install_says_why(monkeypatch, tmp_path):
         sw.install_formula("mysql", "9.9", log=lambda m: None, runner=run, sleep=lambda s: None)
 
 
-# ---------------------------------------------------------------- penjaga postmaster.pid
+# ---------------------------------------------------------------- the postmaster.pid guard
 
 GUARD = Path(__file__).resolve().parents[1] / "pg-stale-pid-guard.sh"
 
 
 @pytest.mark.parametrize(("recorded", "want"), [("18", "18"), (None, "17"), ("rusak", "17")])
 def test_the_pid_guard_follows_the_active_version(tmp_path, recorded, want):
-    """Agen penjaga menyimpan folder dan label saat dipasang. Setelah pindah versi, versi baru tidak lagi dijaga: postmaster.pid basi setelah mati
-    listrik membuat PostgreSQL tidak naik sampai dibereskan dengan tangan."""
+    """The guard agent stores the folder and the label when it is installed. After a version switch, the new version is no longer guarded: a stale
+    postmaster.pid after a power cut keeps PostgreSQL from starting until it is cleaned up by hand."""
     for v in ("17", "18"):
         (tmp_path / f"var/postgresql@{v}").mkdir(parents=True)
         (tmp_path / f"var/postgresql@{v}/postmaster.pid").write_text(f"{2**22 + 5}\n")

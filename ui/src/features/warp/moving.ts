@@ -5,14 +5,14 @@ import type { EgressStatus } from "./egressModel";
 import type { WarpStatus } from "./model";
 import { tunEngaged, type TunStatus } from "./tunModel";
 
-/** Jeda antar pemeriksaan; objek supaya tes bisa menolkannya. */
+/** The pause between checks; an object so that tests can set it to zero. */
 export const movePace = { ms: 1500, tries: 40, dead: 20, silent: 3 };
 
-/** Layanan Semua aplikasi berhenti memberi kabar; menunggu lebih lama tidak mengubah apa pun. */
+/** The All apps service stopped reporting; waiting longer changes nothing. */
 class Silent extends Error {}
 
-/** Aksi yang memindahkan jaringan Mac. Browser di Mac yang sama memutus permintaannya tepat saat rutenya berganti, padahal aksinya tetap selesai
- *  di server. Jadi jawaban yang putus bukan kegagalan: hasilnya dibaca dari keadaan sesudahnya. */
+/** An action that moves the network of the Mac. A browser on the same Mac breaks off its request at the moment the routes change, although the action still
+ *  completes on the server. So a broken response is not a failure: the result is read from the state afterwards. */
 export async function moving(run: () => Promise<unknown>, done: () => Promise<boolean>): Promise<void> {
   try {
     await run();
@@ -36,7 +36,7 @@ export async function moving(run: () => Promise<unknown>, done: () => Promise<bo
 
 const tun = () => get<TunStatus>("/api/tun");
 
-/** Semua aplikasi selesai berpindah; bila sebelumnya menyala, harus tetap menyala dan lewat koneksi `id`. */
+/** All apps has finished moving; if it was on before, it must still be on and go through the connection `id`. */
 async function settled(was: boolean, id?: string) {
   const s = await tun();
   if (s.state === "unknown") throw new Silent();
@@ -48,7 +48,7 @@ export const isUsing = (id: string, was: boolean) => async () => (await get<Egre
 export const hasPick = (id: string, server: string, was: boolean) => async () => (await get<EgressStatus>("/api/egress")).sources.some((s) => s.id === id && s.pick === server) && (await settled(was));
 export const isStrict = (on: boolean, was: boolean) => async () => !!(await get<WarpStatus>("/api/warp")).sysproxy.strict === on && (await settled(was));
 export const isOff = async () => !tunEngaged(await tun());
-/** Penyiapan ulang selesai, apa pun hasilnya: selama berjalan `lab tun status` menjawab "starting". */
+/** Setting up again has finished, whatever the result: while it runs, `lab tun status` answers "starting". */
 export const isSetUp = async () => {
   const s = await tun();
   if (s.state === "unknown") throw new Silent();

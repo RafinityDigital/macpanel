@@ -5,13 +5,13 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { EmptySearch } from "../ui/EmptyState";
 import { applyFacet, countFacets, filterItems, pageOf, summary, PAGE_SIZE, type Facet, type FacetCount, type PageView } from "./paging";
 
-// Ikon: Search untuk kolom cari, ChevronLeft/Right untuk halaman sebelumnya/berikutnya. Arah panah menunjukkan arah, jadi relevan.
+// Icons: Search for the search field, ChevronLeft/Right for the previous/next page. The arrow shows the direction, so it fits.
 
 export interface ListView<T> {
   q: string;
   setQ: (s: string) => void;
   view: PageView<T>;
-  /** Seluruh hasil setelah filter dan cari (bukan hanya halaman ini), untuk "pilih semua". */
+  /** All results after filter and search (not only this page), for "select all". */
   filtered: readonly T[];
   setPage: (p: number) => void;
   filteredCount: number;
@@ -20,14 +20,14 @@ export interface ListView<T> {
   facets: FacetCount[];
   facet: string;
   setFacet: (id: string) => void;
-  /** Kosongkan kueri DAN saringan (tombol "Hapus pencarian"/"Reset filter" di keadaan kosong). */
+  /** Clears the query AND the filter (the "Clear search"/"Reset filter" button in the empty state). */
   clear: () => void;
 }
 
 /**
- * Pencarian + halaman untuk daftar yang sudah dimuat penuh di browser (situs, database, worker, backup).
- * Halaman kembali ke 1 saat kueri berubah; bila item berkurang (mis. dihapus) halaman dijepit otomatis oleh pageOf.
- * `init` hanya dibaca saat pertama tampil: saringan bawaan, atau kueri dari tautan halaman lain.
+ * Search + pages for a list that is already fully loaded in the browser (sites, databases, workers, backups).
+ * The page goes back to 1 when the query changes; when there are fewer items (e.g. after a delete) pageOf clamps the page by itself.
+ * `init` is read only on the first render: the default filter, or the query from a link on another page.
  */
 export function useListView<T>(items: readonly T[], text: (t: T) => string, size: number = PAGE_SIZE, facetDefs: readonly Facet<T>[] = [], init: { facet?: string; q?: string } = {}): ListView<T> {
   const [q, setQ] = useState(init.q ?? "");
@@ -47,12 +47,12 @@ export function useListView<T>(items: readonly T[], text: (t: T) => string, size
   return { q, setQ, view, filtered, setPage, filteredCount: filtered.length, allCount: items.length, searching: q.trim() !== "" || active !== "all", facets, facet: active, setFacet, clear };
 }
 
-/** Tidak ada hasil untuk kueri/saringan daftar ini, dengan tombol yang mengosongkan keduanya. */
+/** No results for the query/filter of this list, with a button that clears both. */
 export function ListEmpty<T>({ lv, compact, what }: { lv: ListView<T>; compact?: boolean; what?: string }) {
   return <EmptySearch q={lv.q} onClear={lv.clear} compact={compact} what={what} />;
 }
 
-/** Tab filter presentasional. Memakai aria-pressed (ini filter, bukan panel bertab). Tab berisi 0 disembunyikan kecuali "Semua" dan yang sedang dipilih. */
+/** Presentational filter tabs. Uses aria-pressed (this is a filter, not a tab panel). A tab with 0 items is hidden, except "All" and the selected one. */
 export function FacetBar({ facets, value, onChange, label, counts = true }: { facets: readonly FacetCount[]; value: string; onChange: (id: string) => void; label: string; counts?: boolean }) {
   const t = useT();
   const shown = counts ? facets.filter((f) => f.id === "all" || f.count > 0 || f.id === value) : facets;
@@ -73,7 +73,7 @@ export function FilterTabs<T>({ lv, label }: { lv: ListView<T>; label: string })
   return <FacetBar facets={lv.facets} value={lv.facet} onChange={lv.setFacet} label={label} />;
 }
 
-/** Kolom cari dengan label terlihat (R-39) dan ringkasan hasil yang dibacakan pembaca layar. Tidak tampil bila daftar kecil dan belum dicari. */
+/** Search field with a visible label and a result summary that screen readers announce. Hidden when the list is small and nothing was searched yet. */
 export function ListSearch<T>({ lv, label, hint, minItems = 8 }: { lv: ListView<T>; label?: string; hint?: string; minItems?: number }) {
   const id = useId();
   const t = useT();
@@ -87,7 +87,7 @@ export function ListSearch<T>({ lv, label, hint, minItems = 8 }: { lv: ListView<
           <input id={id} type="search" value={lv.q} onChange={(e) => lv.setQ(e.target.value)} maxLength={80} autoComplete="off" placeholder={hint ?? t("list.hint")} />
         </div>
       </div>
-      {/* Hasil 0: empty state di bawah sudah menjelaskannya; ringkasan tetap diumumkan pembaca layar, tetapi tidak ditampilkan dua kali. */}
+      {/* 0 results: the empty state below already explains it; the summary is still announced to screen readers, but not shown twice. */}
       <p className={lv.filteredCount === 0 ? "sr" : "small muted"} role="status" aria-live="polite">
         {summary(lv.view, lv.allCount, lv.searching)}
       </p>
@@ -96,9 +96,9 @@ export function ListSearch<T>({ lv, label, hint, minItems = 8 }: { lv: ListView<
 }
 
 /**
- * Tombol halaman. Tersembunyi bila hanya satu halaman.
- * Saat tombol yang sedang fokus menjadi nonaktif (sampai di halaman pertama/terakhir), fokus dipindah ke tombol lawannya;
- * tanpa ini fokus keyboard jatuh ke <body> dan pengguna keyboard kehilangan posisi (R-32).
+ * Page buttons. Hidden when there is only one page.
+ * When the focused button becomes disabled (on reaching the first/last page), the focus moves to the opposite button; without this the keyboard focus falls to
+ * <body> and keyboard users lose their place.
  */
 export function Pager<T>({ lv }: { lv: ListView<T> }) {
   const { page, pages } = lv.view;
@@ -106,7 +106,7 @@ export function Pager<T>({ lv }: { lv: ListView<T> }) {
   const prev = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const refocus = useRef<typeof prev | null>(null);
-  // Setelah render: bila tombol yang tadi ditekan kini nonaktif, pindahkan fokus ke tombol lawannya.
+  // After the render: when the button that was just pressed is now disabled, move the focus to the opposite button.
   useEffect(() => {
     if (refocus.current) {
       refocus.current.current?.focus();
@@ -133,7 +133,7 @@ export function Pager<T>({ lv }: { lv: ListView<T> }) {
   );
 }
 
-/** Daftar `<ul className="list">` dengan cari + halaman. `render` mengembalikan `<li>`. */
+/** A `<ul className="list">` list with search + pages. `render` returns the `<li>`. */
 export function PagedList<T>({ items, text, render, label, hint, size, facets, facetLabel }: { items: readonly T[]; text: (t: T) => string; render: (t: T) => ReactNode; label?: string; hint?: string; size?: number; facets?: readonly Facet<T>[]; facetLabel?: string }) {
   const lv = useListView(items, text, size, facets);
   const t = useT();

@@ -1,4 +1,4 @@
-"""lab sys procs / kill: apa yang boleh dihentikan, dan bahwa kill memeriksa ulang sendiri. Tidak ada proses nyata yang disentuh."""
+"""lab sys procs / kill: what may be stopped, and that kill checks again by itself. No real process is touched."""
 
 import json
 import os
@@ -9,7 +9,7 @@ from labcli import sysinfo as S
 
 PY = "/opt/homebrew/Cellar/python@3.14/3.14.2/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
 PS = {
-    # pid: (ppid, user, cpu, rss_kb, etime, program, perintah lengkap)
+    # pid: (ppid, user, cpu, rss_kb, etime, program, full command)
     100: (1, "me", 0, 9000, "02:00", "/sbin/launchd-session", "x"),
     200: (100, "me", 5, 90000, "10:00", "/opt/homebrew/bin/node", "node server.js --token=RAHASIA"),
     201: (100, "me", 4, 80000, "10:00", PY, f"{PY} -m http.server"),
@@ -21,7 +21,7 @@ PS = {
     303: (100, "me", 2, 60000, "10:00", "/Applications/Foto.app/Contents/Frameworks/bin/python3.11", "python3.11 bantu.py"),
     304: (100, "me", 9, 60000, "10:00", "/Applications/WhatsApp.app/Contents/MacOS/WhatsApp", "WhatsApp"),
     305: (100, "lain", 9, 60000, "10:00", "/opt/homebrew/bin/node", "node server.js"),
-    306: (400, "me", 1, 60000, "10:00", "/opt/homebrew/bin/node", "node dev.js"),  # dibuka dari Terminal
+    306: (400, "me", 1, 60000, "10:00", "/opt/homebrew/bin/node", "node dev.js"),  # opened from Terminal
     400: (1, "me", 1, 60000, "10:00", "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal", "Terminal"),
 }
 LAUNCHCTL = "PID\tStatus\tLabel\n300\t0\tcom.macminiops.9router\n400\t0\tapplication.com.apple.Terminal.1.2\n-\t0\tsh.brew.redis\n"
@@ -67,7 +67,7 @@ def listing(capsys, **kw):
 def test_which_processes_can_be_stopped(world, capsys):
     d = listing(capsys)
     assert {p["pid"] for p in d["procs"] if p["killable"]} == STOPPABLE
-    assert 305 not in {p["pid"] for p in d["procs"]}  # milik pengguna lain
+    assert 305 not in {p["pid"] for p in d["procs"]}  # belongs to another user
 
 
 @pytest.mark.parametrize("pid", sorted(set(PS) - STOPPABLE) + [999, 1, 0])
@@ -83,7 +83,7 @@ def test_kill_sends_sigterm_to_an_allowed_process(world, capsys):
 
 
 def test_kill_judges_the_process_as_it_is_now(world):
-    """PID yang tadinya node milik Anda kini dipakai program lain."""
+    """The PID that was your node process is now used by another program."""
     world.ps[200] = (100, "me", 0, 1, "00:01", "/usr/libexec/sesuatu", "sesuatu")
     with pytest.raises(SystemExit):
         S.sys_kill(200)
@@ -101,7 +101,7 @@ def test_project_folder_name_and_ports_only(world, capsys):
     raw = (S.sys_procs(), capsys.readouterr().out)[1]
     rows = {p["pid"]: p for p in json.loads(raw)["procs"]}
     assert (rows[200]["project"], rows[200]["ports"]) == ("toko", [3000, 9229])
-    assert rows[201]["project"] is None and rows[202]["project"] is None  # folder rumah dan / bukan proyek
+    assert rows[201]["project"] is None and rows[202]["project"] is None  # the home folder and / are not projects
     assert rows[304]["project"] is None
     for secret in ("RAHASIA", "kode", "--token", "/opt/homebrew", str(S.HOME)):
         assert secret not in raw
@@ -114,7 +114,7 @@ def test_reading_the_list_does_not_list_itself(world, capsys, monkeypatch):
     world.ps[me] = (100, "me", 50, 1, "00:00", PY, f"{PY} {script} sys procs")
     world.ps[901] = (me, "me", 40, 1, "00:00", "/bin/ps", "ps")
     world.ps[902] = (100, "me", 30, 1, "00:01", PY, f"{PY} {script} sys net")
-    world.ps[903] = (100, "me", 30, 1, "05:00", PY, f"{PY} {script} sys disk")  # berjalan lama: tetap tampil
+    world.ps[903] = (100, "me", 30, 1, "05:00", PY, f"{PY} {script} sys disk")  # running for a long time: still shown
     d = listing(capsys)
     pids = {p["pid"] for p in d["procs"]}
     assert not pids & {me, 901, 902} and 903 in pids

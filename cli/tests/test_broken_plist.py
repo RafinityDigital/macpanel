@@ -1,5 +1,5 @@
-"""Satu plist yang rusak (terpotong karena mati listrik atau disk penuh) tidak menghentikan perintah. plistlib melempar ExpatError untuk XML yang
-terpotong, dan itu bukan ValueError: `except (OSError, ValueError)` tidak menangkapnya."""
+"""One damaged plist (truncated by a power cut or a full disk) does not stop a command. plistlib raises ExpatError for truncated XML, and that is not a
+ValueError: `except (OSError, ValueError)` does not catch it."""
 
 import plistlib
 import types

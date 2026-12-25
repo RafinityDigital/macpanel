@@ -10,16 +10,16 @@ export interface LaravelProject {
   queue: { connection: string; users: number; horizon: boolean; workers: string[]; state: QueueState; name: string; cmd: string };
 }
 
-/** Perlu perhatian: ada saran yang belum dilaksanakan. Dipakai untuk mengurutkan dan memberi penanda. */
+/** Needs attention: there is a suggestion that was not carried out yet. Used for sorting and for the marker. */
 export const needsAttention = (p: LaravelProject): boolean => p.schedule.state === "recommended" || p.queue.state === "recommended" || p.queue.state === "check";
 
-/** Proyek dengan saran di depan, lalu menurut nama; urutan stabil. */
+/** Projects with suggestions first, then by name; the order is stable. */
 export const sortProjects = (ps: readonly LaravelProject[]): LaravelProject[] =>
   [...ps].sort((a, b) => Number(needsAttention(b)) - Number(needsAttention(a)) || a.site.localeCompare(b.site));
 
 export type Make = "scheduler" | "worker";
 
-/** Jenis (job/worker) dan badan permintaan POST /api/tasks/{kind}; null bila nama tidak sah (UI tidak menawarkan pembuatan). */
+/** Kind (job/worker) and body of the POST /api/tasks/{kind} request; null when the name is invalid (the UI does not offer to create it). */
 export function createRequest(make: Make, p: LaravelProject): { kind: "job" | "worker"; body: Record<string, unknown> } | null {
   const part = make === "scheduler" ? p.schedule : p.queue;
   if (!part.name) return null;

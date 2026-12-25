@@ -1,4 +1,4 @@
-"""Tes `lab warp`: parsing, mode aman, proxy sistem (simpan lalu kembalikan persis), penjaga, uji IP. Sistem tiruan, tanpa menyentuh WARP/jaringan nyata."""
+"""Tests for `lab warp`: parsing, safe modes, system proxy (saved, then put back exactly), guard, IP check. Fake system: no real WARP or network is touched."""
 
 import inspect
 import re
@@ -12,15 +12,15 @@ from labcli import warp as W
 
 
 class FakeSys:
-    """Meniru warp-cli dan networksetup. Menyimpan keadaan agar tes bisa membuktikan 'kembali persis seperti semula'."""
+    """Imitates warp-cli and networksetup. Keeps the state so that a test can prove that everything is 'back exactly as it was'."""
 
     def __init__(self, mode="WarpProxy on port 40000", state="Connected", registered=True, services=("Wi-Fi", "Ethernet")):
         self.mode, self.state, self.registered = mode, state, registered
         self.svc = {s: {"on": False, "server": "", "port": 0, "bypass": ["*.local", "169.254/16"]} for s in services}
         self.calls = []
-        self.fail_set_on = None  # nama layanan yang gagal diatur
-        self.off = set()  # layanan yang dinonaktifkan di Pengaturan Jaringan
-        self.other = {"Dimatikan": {"on": False, "server": "", "port": 0, "bypass": []}}  # sudah nonaktif sejak awal: tidak pernah disentuh
+        self.fail_set_on = None  # name of the service that cannot be set
+        self.off = set()  # services that are disabled in Network Settings
+        self.other = {"Dimatikan": {"on": False, "server": "", "port": 0, "bypass": []}}  # disabled from the start: never touched
 
     def __call__(self, argv, timeout=20):
         self.calls.append(argv)
@@ -47,14 +47,14 @@ class FakeSys:
             if a[0] == "-listallnetworkservices":
                 return ok("An asterisk (*) denotes that a network service is disabled.\n" + "\n".join("*" * (s in self.off) + s for s in self.svc) + "\n*Dimatikan\n")
             s = (self.svc.get(a[1]) or self.other.get(a[1])) if len(a) > 1 else None
-            assert not (a[1:] and a[1] in self.other and a[0].startswith("-set")), "layanan nonaktif yang tidak pernah diatur panel tidak boleh diubah"
+            assert not (a[1:] and a[1] in self.other and a[0].startswith("-set")), "a disabled service the panel never configured must not be changed"
             if a[0] == "-getsocksfirewallproxy":
                 return ok(f"Enabled: {'Yes' if s['on'] else 'No'}\nServer: {s['server']}\nPort: {s['port']}\nAuthenticated Proxy Enabled: 0\n")
             if a[0] == "-setsocksfirewallproxy":
                 if a[1] == self.fail_set_on:
                     return subprocess.CompletedProcess(argv, 1, "", "ditolak")
                 s["server"], s["port"] = a[2], int(a[3])
-                s["on"] = True  # macOS asli: mengatur alamat ikut MENYALAKAN proxy (terbukti di mesin nyata)
+                s["on"] = True  # real macOS: setting the address also turns the proxy ON (proven on a real Mac)
                 return ok()
             if a[0] == "-setsocksfirewallproxystate":
                 s["on"] = a[2] == "on"
@@ -140,7 +140,7 @@ def test_unsafe_modes_are_refused_without_touching_warp(env, bad):
     f, _, _ = env
     with pytest.raises(W.WarpError, match="Tailscale"):
         W.warp_set_mode(bad, run=f)
-    assert not [c for c in f.calls if c[1:2] == ["mode"]], "mode berbahaya tidak boleh sampai ke warp-cli"
+    assert not [c for c in f.calls if c[1:2] == ["mode"]], "a dangerous mode must never reach warp-cli"
 
 
 def test_set_mode_proxy_reconnects_when_it_was_connected(env):
@@ -155,7 +155,7 @@ def test_set_mode_away_from_proxy_turns_system_proxy_off_first(env):
     W.sysproxy_on(run=f, state_path=st)
     assert W.sysproxy_info(f)["enabled"]
     W.warp_set_mode("doh", run=f)
-    assert not W.sysproxy_info(f)["enabled"], "proxy sistem tidak boleh menunjuk ke proxy yang hilang"
+    assert not W.sysproxy_info(f)["enabled"], "the system proxy must not point to a proxy that is gone"
 
 
 def test_connect_refuses_unsafe_mode_and_unregistered(env):
@@ -184,7 +184,7 @@ def test_sysproxy_on_requires_connected_proxy_mode_and_live_proxy(env, monkeypat
     monkeypatch.setattr(W, "proxy_alive", lambda *a, **k: False)
     with pytest.raises(W.WarpError, match="belum menjawab"):
         W.sysproxy_on(run=f, state_path=st)
-    assert all(not s["on"] for s in f.svc.values()), "tidak ada proxy yang menyala bila syarat tidak terpenuhi"
+    assert all(not s["on"] for s in f.svc.values()), "no proxy may be on when a requirement is not met"
 
 
 def test_sysproxy_on_sets_proxy_and_bypass_on_every_enabled_service(env):
@@ -193,7 +193,7 @@ def test_sysproxy_on_sets_proxy_and_bypass_on_every_enabled_service(env):
     assert sorted(done) == ["Ethernet", "Wi-Fi"] and g["installed"] == 1
     for s in f.svc.values():
         assert s["on"] and (s["server"], s["port"]) == ("127.0.0.1", 40000)
-        assert {"*.lab", "100.64.0.0/10", "*.local", "169.254/16"} <= set(s["bypass"]), "bypass lama dipertahankan dan bypass wajib ditambah"
+        assert {"*.lab", "100.64.0.0/10", "*.local", "169.254/16"} <= set(s["bypass"]), "old bypass entries must be kept and the required ones added"
 
 
 def test_sysproxy_off_restores_exactly_what_was_there_before(env):
@@ -202,9 +202,9 @@ def test_sysproxy_off_restores_exactly_what_was_there_before(env):
     W.sysproxy_on(run=f, state_path=st)
     assert f.svc["Wi-Fi"]["server"] == "127.0.0.1"
     W.sysproxy_off(run=f, state_path=st)
-    assert f.svc["Wi-Fi"] == {"on": True, "server": "proxy.kantor", "port": 8080, "bypass": ["*.kantor", "10.1.0.0/16"]}, "proxy milik user sendiri harus kembali utuh"
+    assert f.svc["Wi-Fi"] == {"on": True, "server": "proxy.kantor", "port": 8080, "bypass": ["*.kantor", "10.1.0.0/16"]}, "the user's proxy must return intact"
     assert f.svc["Ethernet"] == {"on": False, "server": "", "port": 0, "bypass": ["*.local", "169.254/16"]}, (
-        "layanan yang semula kosong harus kembali kosong dan mati, bukan menyisakan 127.0.0.1:40000"
+        "a service that was empty before must be empty and off again, not left with 127.0.0.1:40000"
     )
     assert g["removed"] >= 1 and W.load_state(st)["services"] == {}
 
@@ -214,7 +214,7 @@ def test_sysproxy_on_twice_does_not_overwrite_the_saved_originals(env):
     f.svc["Wi-Fi"].update(on=True, server="proxy.kantor", port=8080)
     W.sysproxy_on(run=f, state_path=st)
     W.sysproxy_on(run=f, state_path=st)
-    assert W.load_state(st)["services"]["Wi-Fi"]["prev_server"] == "proxy.kantor", "nyalakan dua kali tidak boleh menyimpan proxy kita sebagai 'semula'"
+    assert W.load_state(st)["services"]["Wi-Fi"]["prev_server"] == "proxy.kantor", "turning on twice must not save the panel's own proxy as 'the original'"
     W.sysproxy_off(run=f, state_path=st)
     assert f.svc["Wi-Fi"]["server"] == "proxy.kantor"
 
@@ -222,10 +222,10 @@ def test_sysproxy_on_twice_does_not_overwrite_the_saved_originals(env):
 def test_sysproxy_off_is_idempotent_and_safe_without_state(env):
     f, st, _ = env
     assert W.sysproxy_off(run=f, state_path=st) == []
-    f.svc["Wi-Fi"].update(on=True, server="127.0.0.1", port=40000)  # catatan hilang, tetapi proxy itu milik kita
+    f.svc["Wi-Fi"].update(on=True, server="127.0.0.1", port=40000)  # the record is gone, but that proxy is the panel's own
     assert W.sysproxy_off(run=f, state_path=st) == ["Wi-Fi"] and not f.svc["Wi-Fi"]["on"]
     assert (f.svc["Wi-Fi"]["server"], f.svc["Wi-Fi"]["port"]) == ("", 0)
-    f.svc["Ethernet"].update(on=True, server="proxy.lain", port=3128)  # bukan milik kita: jangan disentuh
+    f.svc["Ethernet"].update(on=True, server="proxy.lain", port=3128)  # not the panel's: leave it alone
     W.sysproxy_off(run=f, state_path=st)
     assert f.svc["Ethernet"]["on"] is True
 
@@ -233,7 +233,7 @@ def test_sysproxy_off_is_idempotent_and_safe_without_state(env):
 def test_failure_midway_rolls_back_the_services_already_changed(env):
     f, st, _ = env
     f.svc["Wi-Fi"].update(on=True, server="proxy.kantor", port=8080, bypass=["*.kantor"])
-    f.fail_set_on = "Ethernet"  # layanan KEDUA gagal: Wi-Fi sudah sempat diubah dan harus kembali persis
+    f.fail_set_on = "Ethernet"  # the SECOND service fails: Wi-Fi was already changed and must come back exactly
     with pytest.raises(W.WarpError, match="gagal mengatur"):
         W.sysproxy_on(run=f, state_path=st)
     assert f.svc["Wi-Fi"] == {"on": True, "server": "proxy.kantor", "port": 8080, "bypass": ["*.kantor"]}
@@ -244,9 +244,9 @@ def test_second_on_after_a_foreign_change_keeps_the_very_first_originals(env):
     f, st, _ = env
     f.svc["Wi-Fi"].update(on=True, server="proxy.kantor", port=8080)
     W.sysproxy_on(run=f, state_path=st)
-    f.svc["Wi-Fi"].update(server="proxy.lain", port=3128)  # pihak lain menimpa proxy kita
+    f.svc["Wi-Fi"].update(server="proxy.lain", port=3128)  # someone else overwrites the panel's proxy
     W.sysproxy_on(run=f, state_path=st)
-    assert W.load_state(st)["services"]["Wi-Fi"]["prev_server"] == "proxy.kantor", "yang tersimpan tetap keadaan SEBELUM kita, bukan proxy sementara"
+    assert W.load_state(st)["services"]["Wi-Fi"]["prev_server"] == "proxy.kantor", "what is saved must stay the state BEFORE the panel, not a temporary proxy"
     W.sysproxy_off(run=f, state_path=st)
     assert f.svc["Wi-Fi"]["server"] == "proxy.kantor"
 
@@ -258,17 +258,17 @@ def test_disconnect_turns_system_proxy_off_before_dropping_warp(env):
     order = [c[1] if c[0].endswith("warp-cli") else "ns" for c in f.calls]
     assert f.state == "Disconnected" and not W.sysproxy_info(f)["enabled"]
     assert order.index("disconnect") > max(i for i, c in enumerate(f.calls) if c[0].endswith("networksetup") and c[1] == "-setsocksfirewallproxystate"), (
-        "proxy sistem harus dimatikan SEBELUM WARP diputus"
+        "the system proxy must be turned off BEFORE WARP is disconnected"
     )
 
 
-# ----------------------------------------------------------------- penjaga
+# ----------------------------------------------------------------- guard
 
 T0 = 1_000_000.0
 
 
 def _down(f, st, t, n=1):
-    """WARP berhenti melayani; jalankan penjaga n kali dengan jeda GUARD_INTERVAL mulai t. Kembalikan hasil terakhir."""
+    """WARP stops serving; run the guard n times, GUARD_INTERVAL apart, starting at t. Returns the last result."""
     f.state = "Disconnected"
     r = None
     for k in range(n):
@@ -289,46 +289,46 @@ def test_guard_waits_out_the_grace_period_then_disables_and_stays_alive(env, cap
     f.state = "Disconnected"
     assert W.guard_once(run=f, state_path=st, now=T0) == "waiting"
     assert W.guard_once(run=f, state_path=st, now=T0 + W.GUARD_GRACE - 1) == "waiting"
-    assert any(s["on"] for s in f.svc.values()), "belum lewat toleransi: proxy sistem harus tetap menyala"
+    assert any(s["on"] for s in f.svc.values()), "still within the grace period: the system proxy must stay on"
     assert W.guard_once(run=f, state_path=st, now=T0 + W.GUARD_GRACE) == "disabled"
     assert all(not s["on"] for s in f.svc.values())
-    assert g["removed"] == 0, "penjaga harus tetap hidup untuk menyalakan lagi"
+    assert g["removed"] == 0, "the guard must stay alive to turn it back on"
     assert W.sysproxy_info(f)["auto_off"] == {"at": T0 + W.GUARD_GRACE}
     out = capsys.readouterr().out
-    assert "dimatikan sementara" in out, "kejadian harus tercatat di log (dulu penjaga mencopot dirinya sebelum sempat menulis)"
+    assert "dimatikan sementara" in out, "the event must be in the log (the guard used to remove itself before it could write)"
 
 
 def test_guard_survives_a_blip_shorter_than_the_grace_period(env, capsys):
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
-    assert _down(f, st, T0, n=2) == "waiting"  # 0 dtk dan 15 dtk
+    assert _down(f, st, T0, n=2) == "waiting"  # 0 s and 15 s
     f.state = "Connected"
     assert W.guard_once(run=f, state_path=st, now=T0 + 2 * W.GUARD_INTERVAL) == "ok"
     assert any(s["on"] for s in f.svc.values()) and W.sysproxy_info(f)["auto_off"] is None
     assert "fail_since" not in _gstate(st)
-    assert "tidak ada tindakan" in capsys.readouterr().out, "pulih dalam toleransi dicatat supaya pola putusnya WARP terlihat"
+    assert "tidak ada tindakan" in capsys.readouterr().out, "a recovery within the grace period must be logged, so that the pattern of WARP drops shows"
 
 
 def test_guard_blip_counter_restarts_after_each_recovery(env):
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
-    _down(f, st, T0, n=3)  # 0, 15, 30 dtk: belum 45
+    _down(f, st, T0, n=3)  # 0, 15, 30 s: not 45 yet
     f.state = "Connected"
     W.guard_once(run=f, state_path=st, now=T0 + 45)
-    assert _down(f, st, T0 + 60) == "waiting", "gagal baru menghitung dari awal, bukan dari kegagalan sebelum pulih"
+    assert _down(f, st, T0 + 60) == "waiting", "a new failure must count from the start, not from the failure before the recovery"
     assert any(s["on"] for s in f.svc.values())
 
 
 def test_guard_turns_the_proxy_back_on_after_warp_is_stable(env, capsys):
     f, st, g = env
     W.sysproxy_on(run=f, state_path=st)
-    _down(f, st, T0, n=4)  # 0..45: dimatikan
+    _down(f, st, T0, n=4)  # 0..45: turned off
     assert W.sysproxy_info(f)["auto_off"] is not None
     f.state = "Connected"
     t = T0 + 100
     assert W.guard_once(run=f, state_path=st, now=t) == "waiting"
     assert W.guard_once(run=f, state_path=st, now=t + W.GUARD_RESTORE_STABLE - 1) == "waiting"
-    assert not any(s["on"] for s in f.svc.values()), "belum stabil: jangan menyalakan"
+    assert not any(s["on"] for s in f.svc.values()), "not stable yet: must not turn it on"
     assert W.guard_once(run=f, state_path=st, now=t + W.GUARD_RESTORE_STABLE) == "restored"
     assert all(s["on"] for s in f.svc.values())
     assert W.sysproxy_info(f)["auto_off"] is None and _gstate(st) == {}
@@ -347,7 +347,7 @@ def test_guard_restore_timer_resets_if_warp_flaps(env):
     assert W.guard_once(run=f, state_path=st, now=t + 20) == "waiting"
     f.state = "Connected"
     assert W.guard_once(run=f, state_path=st, now=t + 40) == "waiting"
-    assert W.guard_once(run=f, state_path=st, now=t + 40 + W.GUARD_RESTORE_STABLE - 1) == "waiting", "putus di tengah: hitungan stabil mulai lagi"
+    assert W.guard_once(run=f, state_path=st, now=t + 40 + W.GUARD_RESTORE_STABLE - 1) == "waiting", "dropped halfway: the stable count must start again"
     assert not any(s["on"] for s in f.svc.values())
 
 
@@ -356,15 +356,15 @@ def test_failed_automatic_restore_keeps_the_plan_and_the_guard(env, capsys):
     W.sysproxy_on(run=f, state_path=st)
     _down(f, st, T0, n=4)
     f.state = "Connected"
-    f.fail_set_on = next(iter(f.svc))  # macOS menolak mengatur proxy untuk layanan ini
+    f.fail_set_on = next(iter(f.svc))  # macOS refuses to set the proxy for this service
     t = T0 + 100
     W.guard_once(run=f, state_path=st, now=t)
     installed = g["installed"]
     assert W.guard_once(run=f, state_path=st, now=t + W.GUARD_RESTORE_STABLE) == "waiting"
     assert "gagal menyalakan lagi" in capsys.readouterr().out
     gs = _gstate(st)
-    assert "auto_off" in gs and "ok_since" not in gs, "rencana nyala ulang tetap berlaku, hitungan stabil diulang"
-    assert g["installed"] == installed and g["removed"] == 0 and W.PLIST.exists(), "rollback tidak boleh mencopot atau memuat ulang penjaga"
+    assert "auto_off" in gs and "ok_since" not in gs, "the plan to turn it back on must stay, and the stable count must start over"
+    assert g["installed"] == installed and g["removed"] == 0 and W.PLIST.exists(), "a rollback must not remove or reload the guard"
     f.fail_set_on = None
     assert W.guard_once(run=f, state_path=st, now=t + 100) == "waiting"
     assert W.guard_once(run=f, state_path=st, now=t + 100 + W.GUARD_RESTORE_STABLE) == "restored"
@@ -374,11 +374,11 @@ def test_manual_off_cancels_the_automatic_restore(env):
     f, st, g = env
     W.sysproxy_on(run=f, state_path=st)
     _down(f, st, T0, n=4)
-    W.sysproxy_off(run=f, state_path=st)  # Anda mematikannya sendiri
+    W.sysproxy_off(run=f, state_path=st)  # you turn it off yourself
     assert W.sysproxy_info(f)["auto_off"] is None and g["removed"] == 1
     f.state = "Connected"
     assert W.guard_once(run=f, state_path=st, now=T0 + 500) == "idle"
-    assert not any(s["on"] for s in f.svc.values()), "dimatikan sengaja: jangan dinyalakan lagi diam-diam"
+    assert not any(s["on"] for s in f.svc.values()), "turned off on purpose: must not be turned back on silently"
 
 
 def test_manual_on_clears_the_pending_restore(env):
@@ -409,7 +409,7 @@ def test_guard_keeps_other_state_when_saving(env):
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
     _down(f, st, T0)
-    assert set(W.load_state(st)["services"]) == set(f.svc), "catatan pengaturan lama tidak boleh hilang saat status penjaga disimpan"
+    assert set(W.load_state(st)["services"]) == set(f.svc), "the record of the old settings must not be lost when the guard state is saved"
 
 
 def test_guard_command_writes_nothing_to_the_log_when_everything_is_fine(env, capsys, monkeypatch):
@@ -419,10 +419,10 @@ def test_guard_command_writes_nothing_to_the_log_when_everything_is_fine(env, ca
     import types
 
     W.warp_cmd(types.SimpleNamespace(act="guard"))
-    assert capsys.readouterr().out == "", "log penjaga dulu berisi 'ok' tiap 15 dtk (10 ribu baris) dan menyembunyikan kejadian nyata"
+    assert capsys.readouterr().out == "", "the guard log used to hold 'ok' every 15 s (10 thousand lines) and hid the real events"
 
 
-# ----------------------------------------------------------------- uji IP
+# ----------------------------------------------------------------- IP check
 
 
 def test_ip_check_hidden_only_when_ips_differ_and_warp_is_on(monkeypatch):
@@ -435,11 +435,11 @@ def test_ip_check_hidden_only_when_ips_differ_and_warp_is_on(monkeypatch):
 
     r = W.ip_check(run)
     assert r["hidden"] is True and r["direct"]["ip"] == "203.0.*.*" and r["proxy"]["ip"] == "104.28.*.*"
-    shown = str(r["direct"]) + str(r["proxy"])  # hanya kolom IP; cap waktu `at` bisa kebetulan memuat angka itu
-    assert "232" not in shown and "156" not in shown and "1.2" not in shown, "alamat penuh tidak boleh keluar"
+    shown = str(r["direct"]) + str(r["proxy"])  # only the IP fields; the `at` timestamp can contain those digits by chance
+    assert "232" not in shown and "156" not in shown and "1.2" not in shown, "the full address must not get out"
 
     same = lambda argv, timeout=16: subprocess.CompletedProcess(argv, 0, "ip=203.0.113.31\nwarp=off\n", "")  # noqa: E731
-    assert W.ip_check(same)["hidden"] is False, "IP sama = tidak tersembunyi"
+    assert W.ip_check(same)["hidden"] is False, "same IP = not hidden"
 
     fail = lambda argv, timeout=16: subprocess.CompletedProcess(argv, 28, "", "")  # noqa: E731
     r = W.ip_check(fail)
@@ -455,13 +455,13 @@ def test_trace_pauses_before_retry():
     ok = lambda argv, timeout=16: subprocess.CompletedProcess(argv, 0, "ip=1.2.3.4\n", "")  # noqa: E731
     naps.clear()
     W._trace(40000, ok, sleep=naps.append)
-    assert naps == [], "tanpa jeda bila berhasil pada percobaan pertama"
+    assert naps == [], "no pause when the first attempt succeeds"
 
 
 def test_ip_check_retries_once_per_route(monkeypatch):
-    """Regresi: satu tersendat sesaat di jaringan WARP membuat cek IP gagal; satu coba ulang menutupinya."""
+    """Regression: one short hiccup in the WARP network made the IP check fail; one retry covers it."""
     monkeypatch.setattr(W, "RETRY_PAUSE_S", 0)
-    monkeypatch.setattr(W, "cli_path", lambda: None)  # hanya panggilan curl yang dihitung
+    monkeypatch.setattr(W, "cli_path", lambda: None)  # only the curl calls are counted
     import threading
 
     calls = {"proxy": 0, "direct": 0}
@@ -479,7 +479,7 @@ def test_ip_check_retries_once_per_route(monkeypatch):
 
     r = W.ip_check(flaky)
     assert r["hidden"] is True and r["unknown"] is False and r["proxy"]["error"] == ""
-    assert calls == {"proxy": 2, "direct": 1}, "coba ulang hanya untuk jalur yang gagal, dan hanya sekali"
+    assert calls == {"proxy": 2, "direct": 1}, "retry only the route that failed, and only once"
 
     calls.update(proxy=0, direct=0)
     down = lambda argv, timeout=16: (
@@ -502,8 +502,8 @@ def test_ip_check_hidden_requires_both_different_ips_and_warp_on():
         return run
 
     assert W.ip_check(mk("1.2.3.4", "5.6.7.8", "on"))["hidden"] is True
-    assert W.ip_check(mk("1.2.3.4", "1.2.3.4", "on"))["hidden"] is False, "IP sama = tidak tersembunyi walau flag warp=on"
-    assert W.ip_check(mk("1.2.3.4", "5.6.7.8", "off"))["hidden"] is False, "IP beda tetapi bukan lewat WARP = jangan dilaporkan tersembunyi"
+    assert W.ip_check(mk("1.2.3.4", "1.2.3.4", "on"))["hidden"] is False, "same IP = not hidden, even with the flag warp=on"
+    assert W.ip_check(mk("1.2.3.4", "5.6.7.8", "off"))["hidden"] is False, "different IP but not through WARP = must not be reported as hidden"
 
 
 def test_ip_check_goes_through_the_chosen_connection_not_always_warp():
@@ -518,7 +518,7 @@ def test_ip_check_goes_through_the_chosen_connection_not_always_warp():
 
     P.save({"active": "vps", "sources": {"vps": {"kind": "custom", "port": 40200}}})
     r = W.ip_check(run)
-    assert seen == ["127.0.0.1:40200"] and r["source"] == "vps" and r["hidden"] is True, "bukan WARP: IP yang berbeda sudah cukup"
+    assert seen == ["127.0.0.1:40200"] and r["source"] == "vps" and r["hidden"] is True, "not WARP: a different IP is enough"
     P.save({"active": None, "sources": {}})
     r = W.ip_check(run)
     assert len(seen) == 1 and r["source"] is None and r["direct"]["ip"] == "198.51.*.*" and r["proxy"]["ip"] == "" and r["hidden"] is False
@@ -532,11 +532,11 @@ def test_status_shape(env):
     assert s["safe_modes"] == ["proxy", "doh", "dot"]
 
 
-# ----------------------------------------------------------------- pasang dan hapus
+# ----------------------------------------------------------------- install and remove
 
 
 class FakeRunner:
-    """Pengganti firewall.Runner: mencatat langkah sudo dan menjalankan efek sampingnya (mis. aplikasi muncul/hilang)."""
+    """Stands in for firewall.Runner: records the sudo steps and runs their side effects (e.g. the app appears or disappears)."""
 
     def __init__(self, dry=False, effects=None):
         self.dry, self.password, self.said, self.sudo_calls = dry, "x", [], []
@@ -565,7 +565,7 @@ SIGNED = """Package "Cloudflare_WARP_1.pkg":
 
 @pytest.fixture()
 def inst(tmp_path, monkeypatch):
-    """Dunia tiruan: WARP belum terpasang; installer membuatnya ada."""
+    """A fake world: WARP is not installed; the installer makes it exist."""
     world = {"pkg": None, "installed": False, "registered": False, "daemon": True, "reg_ok": True, "calls": [], "mode": "Warp", "pkg_ok": True, "sig_ok": True, "fetch_rc": 0}
     pkg = tmp_path / "Cloudflare_WARP_1.pkg"
     pkg.write_bytes(b"x" * 2_000_000)
@@ -617,13 +617,13 @@ def test_install_refuses_when_already_installed_and_runs_nothing(inst):
     world["installed"] = world["registered"] = True
     with pytest.raises(W.WarpError, match="sudah terpasang"):
         W.warp_install(runner, run=run)
-    assert runner.sudo_calls == [] and all(c[0].endswith("warp-cli") and c[1:] in (["status"], ["settings"], ["registration", "show"]) for c in world["calls"]), "hanya membaca keadaan"
+    assert runner.sudo_calls == [] and all(c[0].endswith("warp-cli") and c[1:] in (["status"], ["settings"], ["registration", "show"]) for c in world["calls"]), "only reads the state"
 
 
 @pytest.mark.parametrize("broken,why", [("daemon", "daemon belum menjawab"), ("reg_ok", "pendaftaran gagal")])
 def test_an_install_that_stopped_halfway_can_be_finished(inst, broken, why):
-    """Pesannya "coba lagi", tetapi mencoba lagi dulu ditolak "WARP sudah terpasang; hapus dulu". Satu-satunya jalan lain membuka aplikasi WARP di layar Mac,
-    yang bawaannya terowongan penuh."""
+    """The message says "try again", but trying again used to be refused with "WARP is already installed; remove it first". The only other way was to open the
+    WARP app on the screen of the Mac, which defaults to a full tunnel."""
     world, run, runner, _ = inst
     world[broken] = False
     with pytest.raises(W.WarpError, match=why):
@@ -638,7 +638,7 @@ def test_an_install_that_stopped_halfway_can_be_finished(inst, broken, why):
 
 
 def test_installing_over_a_warp_whose_daemon_is_down_never_changes_its_mode(inst):
-    """Selagi daemonnya mati, WARP yang sudah lama dipakai juga terbaca belum terdaftar."""
+    """While its daemon is down, a WARP that has long been in use also reads as not registered."""
     world, run, runner, _ = inst
     world.update(installed=True, registered=True, daemon=False)
     with pytest.raises(W.WarpError, match="sudah terpasang"):
@@ -655,10 +655,10 @@ def test_installing_over_a_warp_whose_daemon_is_down_never_changes_its_mode(inst
     ],
 )
 def test_the_panel_waits_longer_than_the_slowest_step(file, call, step):
-    """Bila panel berhenti lebih dulu, `lab` dimatikan di tengah pemasangan dan alasan gagalnya tidak pernah sampai."""
+    """If the panel gives up first, `lab` is killed in the middle of the installation and the reason for the failure never arrives."""
     go = (Path(__file__).parents[2] / "internal/warp" / file).read_text()
     slowest = max(int(x) for x in re.findall(r"timeout=(\d+)", inspect.getsource(step())))
-    assert slowest >= 600, "langkah unduhannya pindah ke fungsi lain; arahkan tes ini ke sana"
+    assert slowest >= 600, "the download step has moved to another function; point this test there"
     assert int(re.search(call, go)[1]) >= slowest + 60
 
 
@@ -669,9 +669,9 @@ def test_install_happy_path_order_and_never_connects(inst):
     order = [k for k in kinds if k[0] in ("brew", "pkgutil") or k[1] in ("--accept-tos", "mode", "disconnect")]
     assert order[0] == ("brew", "fetch") and ("pkgutil", "--check-signature") in order
     assert order.index(("pkgutil", "--check-signature")) < len(order) and runner.sudo_calls[0][0] == W.INSTALLER and runner.sudo_calls[0][1] == "-pkg"
-    assert runner.sudo_calls[0][-2:] == ["-target", "/"] and len(runner.sudo_calls) == 1, "satu-satunya langkah sudo adalah installer"
+    assert runner.sudo_calls[0][-2:] == ["-target", "/"] and len(runner.sudo_calls) == 1, "the installer must be the only sudo step"
     assert world["registered"] and "Proxy" in world["mode"] and steps[-1] == "mode proxy"
-    assert not [c for c in world["calls"] if c[1:2] == ["connect"]], "pemasangan tidak boleh menyambung WARP (mode bawaan memutus Tailscale)"
+    assert not [c for c in world["calls"] if c[1:2] == ["connect"]], "the installation must not connect WARP (the default mode cuts off Tailscale)"
     mode_i = next(i for i, c in enumerate(world["calls"]) if c[1:2] == ["mode"])
     assert all(c[1:2] != ["connect"] for c in world["calls"][: mode_i + 1])
 
@@ -681,11 +681,11 @@ def test_install_signature_is_checked_before_any_sudo(inst):
     world["sig_ok"] = False
     with pytest.raises(W.WarpError, match="Cloudflare"):
         W.warp_install(runner, run=run, sleep=lambda s: None)
-    assert runner.sudo_calls == [], "tanda tangan tidak sah: installer tidak boleh dijalankan"
+    assert runner.sudo_calls == [], "invalid signature: the installer must not run"
 
 
 def test_a_package_signed_by_someone_else_is_refused(inst):
-    """pkgutil mencetak nama berkasnya, yang selalu memuat "Cloudflare": yang membuktikan penerbitnya hanya Team ID di sertifikatnya."""
+    """pkgutil prints the file name, which always contains "Cloudflare": only the Team ID in the certificate proves who the publisher is."""
     world, run, runner, _ = inst
 
     def other(argv, timeout=20):
@@ -726,7 +726,7 @@ def test_uninstall_is_refused_while_the_system_proxy_runs_through_warp(inst, err
     world, run, runner, mp = inst
     world["installed"], world["registered"] = True, True
     mp.setattr(W, "sysproxy_info", lambda r=None: {"enabled": True, "services": [{"enabled": True, "port": 40000}]})
-    mp.setattr(W, "sysproxy_off", lambda *a, **k: pytest.fail("proxy sistem tidak boleh dimatikan diam-diam"))
+    mp.setattr(W, "sysproxy_off", lambda *a, **k: pytest.fail("the system proxy must not be turned off silently"))
     with pytest.raises(W.WarpError) as e:
         W.warp_uninstall(runner, run=run)
     assert err_code(str(e.value))[0] == "err.vps.source_carries_proxy" and runner.sudo_calls == [] and world["registered"]
@@ -754,7 +754,7 @@ def test_uninstall_order_and_what_stays_chosen(inst, tmp_path, chosen):
 
     steps = W.warp_uninstall(runner, run=run2)
     assert seq == ["disconnect", "registration delete", "teardown"] + (["batalkan rencana penjaga"] if chosen == "warp" else [])
-    assert P.active_id() == (None if chosen == "warp" else "vps"), "WARP terpilih yang dihapus: tidak ada yang dipilih; koneksi lain tidak tersentuh"
+    assert P.active_id() == (None if chosen == "warp" else "vps"), "removing the chosen WARP: nothing is chosen anymore; other connections are untouched"
     assert runner.sudo_calls == [[W.UPDATER, "--uninstall-teardown"]] and steps[-1] == "copot"
     assert not world["registered"]
 
@@ -802,18 +802,18 @@ def test_install_cmd_wrong_password_exits_3_and_runs_nothing(monkeypatch, capsys
 
 def test_install_rejects_an_existing_but_tiny_package(inst):
     world, run, runner, _ = inst
-    world["pkg"].write_bytes(b"x" * 10)  # berkas ada tetapi jelas bukan paket WARP
+    world["pkg"].write_bytes(b"x" * 10)  # the file exists but is clearly not the WARP package
     with pytest.raises(W.WarpError, match="tidak masuk akal"):
         W.warp_install(runner, run=run, sleep=lambda s: None)
     assert runner.sudo_calls == []
 
 
-# ----------------------------------------------------------------- sumber proxy aktif bukan WARP (Tor/kustom)
+# ----------------------------------------------------------------- the active proxy source is not WARP (Tor/custom)
 
 
 @pytest.fixture()
 def tor_active(env, monkeypatch):
-    """Sumber 'tor' terdaftar (port 40010) dan aktif; listener-nya hidup. WARP sengaja diputus: tidak boleh jadi syarat."""
+    """The source 'tor' is registered (port 40010) and active; its listener is alive. WARP is disconnected on purpose: it must not be a requirement."""
     from labcli import proxysrc as P
 
     f, st, g = env
@@ -830,7 +830,7 @@ def test_sysproxy_on_follows_active_source_port_and_does_not_need_warp(tor_activ
     done = W.sysproxy_on(run=f, state_path=st)
     assert sorted(done) == ["Ethernet", "Wi-Fi"]
     for s in f.svc.values():
-        assert s["on"] and (s["server"], s["port"]) == ("127.0.0.1", 40010), "harus menunjuk port sumber aktif, bukan 40000"
+        assert s["on"] and (s["server"], s["port"]) == ("127.0.0.1", 40010), "must point to the port of the active source, not 40000"
 
 
 def test_sysproxy_on_refuses_when_active_source_is_not_listening(tor_active):
@@ -851,10 +851,10 @@ def test_switching_active_source_repoints_system_proxy_and_still_restores_the_or
     assert f.svc["Wi-Fi"]["port"] == 40000
     monkeypatch.setattr(W, "proxy_alive", lambda host="127.0.0.1", port=40000, timeout=2.0: True)
     P.save({"active": "tor", "sources": {"tor": {"kind": "tor", "port": 40010}}})
-    W.sysproxy_on(run=f, state_path=st)  # dipanggil ulang oleh `lab egress use`
+    W.sysproxy_on(run=f, state_path=st)  # called again by `lab egress use`
     assert f.svc["Wi-Fi"]["port"] == 40010 and f.svc["Ethernet"]["port"] == 40010
     W.sysproxy_off(run=f, state_path=st)
-    assert f.svc["Wi-Fi"] == {"on": True, "server": "proxy.kantor", "port": 8080, "bypass": ["*.kantor"]}, "proxy asli pengguna harus kembali walau sumber sempat berganti"
+    assert f.svc["Wi-Fi"] == {"on": True, "server": "proxy.kantor", "port": 8080, "bypass": ["*.kantor"]}, "the user's proxy must return after a source switch"
 
 
 def test_is_ours_recognises_every_registered_source_port_but_not_strangers(env):
@@ -871,7 +871,7 @@ def test_guard_turns_system_proxy_off_when_the_ACTIVE_non_warp_source_dies(tor_a
     W.sysproxy_on(run=f, state_path=st)
     assert W.guard_once(run=f, state_path=st) == "ok"
     live[40010] = False
-    f.state = "Connected"  # WARP sehat tidak boleh menyelamatkan sumber aktif yang mati
+    f.state = "Connected"  # a healthy WARP must not save an active source that is dead
     assert W.guard_once(run=f, state_path=st, now=T0) == "waiting"
     assert W.guard_once(run=f, state_path=st, now=T0 + W.GUARD_GRACE) == "disabled"
     assert all(not s["on"] for s in f.svc.values())
@@ -920,14 +920,14 @@ def test_guard_log_names_the_chosen_connection(tor_active, capsys):
     assert out.count("koneksi Tor") == 3 and "WARP" not in out
 
 
-# ----------------------------------------------------------------- tidak ada koneksi yang dipilih
+# ----------------------------------------------------------------- no connection chosen
 
 
 @pytest.fixture()
 def none_chosen(env):
     from labcli import proxysrc as P
 
-    f, st, g = env  # WARP tersambung dan sehat: tetap tidak boleh dipakai diam-diam
+    f, st, g = env  # WARP is connected and healthy: it still must not be used silently
     P.save({"active": None, "sources": {}})
     return f, st, g
 
@@ -959,7 +959,7 @@ def test_guard_turns_off_a_system_proxy_left_without_a_connection(none_chosen):
     assert W.guard_once(run=f, state_path=st, now=T0 + W.GUARD_GRACE) == "disabled" and not f.svc["Wi-Fi"]["on"]
 
 
-# ----------------------------------------------------------------- catatan mati/nyala (last_off)
+# ----------------------------------------------------------------- off/on record (last_off)
 
 
 def _last(st):
@@ -978,7 +978,7 @@ def test_guard_records_how_long_the_proxy_was_off_and_says_to_restart_apps(env, 
     t = T0 + 3600
     W.guard_once(run=f, state_path=st, now=t)
     assert W.guard_once(run=f, state_path=st, now=t + W.GUARD_RESTORE_STABLE) == "restored"
-    assert _last(st) == {"off_at": off}, "baru ditutup pada putaran berikutnya, saat proxy terbukti menyala"
+    assert _last(st) == {"off_at": off}, "must be closed only in the next round, when the proxy is proven to be on"
     capsys.readouterr()
     on = t + W.GUARD_RESTORE_STABLE + W.GUARD_INTERVAL
     assert W.guard_once(run=f, state_path=st, now=on) == "ok"
@@ -986,16 +986,16 @@ def test_guard_records_how_long_the_proxy_was_off_and_says_to_restart_apps(env, 
     out = capsys.readouterr().out
     assert "menyala lagi setelah mati 60 menit" in out and "dimulai ulang" in out and "di luar penjaga" not in out
     W.guard_once(run=f, state_path=st, now=on + 15)
-    assert capsys.readouterr().out == "", "dicatat sekali saja"
+    assert capsys.readouterr().out == "", "must be logged only once"
     assert W.sysproxy_info(f)["last_off"]["on_at"] == on
 
 
 def test_proxy_turned_on_outside_the_guard_is_logged_and_clears_the_pending_restore(env, capsys):
-    """Dinyalakan lewat Pengaturan macOS saat penjaga masih menunggu: catat, dan jangan biarkan auto_off basi tertinggal."""
+    """Turned on in macOS Settings while the guard is still waiting: log it, and do not leave a stale auto_off behind."""
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
     _down(f, st, T0, n=4)
-    for s in f.svc.values():  # pengguna menyalakan sendiri, tanpa lewat lab
+    for s in f.svc.values():  # the user turns it on, without lab
         s.update(on=True, server=W.PROXY_HOST, port=W.PROXY_PORT)
     f.state = "Connected"
     capsys.readouterr()
@@ -1023,7 +1023,7 @@ def test_malformed_outage_record_is_reported_as_none(env, bad):
 
 
 def test_stale_pending_restore_from_an_older_state_file_is_dropped_once_the_proxy_is_on(env):
-    """Berkas status dari versi lama: ada auto_off tetapi tanpa last_off, dan proxy sudah menyala. Jangan biarkan tertinggal."""
+    """A state file from an older version: it has auto_off but no last_off, and the proxy is already on. Do not leave it behind."""
     import json
 
     f, st, _ = env
@@ -1036,22 +1036,22 @@ def test_stale_pending_restore_from_an_older_state_file_is_dropped_once_the_prox
 
 
 def test_disconnect_after_guard_auto_off_cancels_the_restore_plan_and_the_alert(env):
-    """Regresi 2026-12-15: penjaga sudah mematikan proxy sistem (WARP berhenti melayani), lalu Anda memutus WARP dengan sengaja.
-    Dulu langkah 'batalkan rencana penjaga' dilewati karena proxy sudah mati: peringatan tertinggal dan proxy sistem menyala
-    sendiri begitu WARP disambung lagi."""
+    """Regression 2026-12-15: the guard had already turned the system proxy off (WARP stopped serving), then you disconnected WARP on purpose. The step that
+    cancels the guard's plan used to be skipped because the proxy was already off: the alert stayed behind and the system proxy came on by itself as soon
+    as WARP was connected again."""
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
     assert _down(f, st, T0, n=5) == "disabled" or W.sysproxy_info(f)["auto_off"]
-    assert W.load_state(st).get("last_off"), "prasyarat: penjaga mencatat last_off"
+    assert W.load_state(st).get("last_off"), "precondition: the guard records last_off"
     W.warp_disconnect(run=f, state_path=st)
     s = W.load_state(st)
     assert "guard" not in s and "last_off" not in s
     f.state = "Connected"
-    assert W.guard_once(run=f, state_path=st, now=T0 + 10_000) == "idle", "tidak boleh menyalakan lagi proxy sistem setelah diputus sengaja"
+    assert W.guard_once(run=f, state_path=st, now=T0 + 10_000) == "idle", "must not turn the system proxy back on after a deliberate disconnect"
     assert all(not v["on"] for v in f.svc.values())
 
 
-# ----------------------------------------------------------------- mode ketat
+# ----------------------------------------------------------------- strict mode
 
 
 def test_strict_mode_holds_traffic_instead_of_opening_the_home_ip(tor_active, capsys):
@@ -1061,17 +1061,17 @@ def test_strict_mode_holds_traffic_instead_of_opening_the_home_ip(tor_active, ca
     before = {k: dict(v) for k, v in f.svc.items()}
     live[40010] = False
     assert [W.guard_once(f, st, now=t) for t in (1000, 1015, 1050, 99999)] == ["waiting", "waiting", "held", "held"]
-    assert f.svc == before, "proxy sistem dan daftar bypass tidak disentuh"
+    assert f.svc == before, "the system proxy and the bypass list must not be touched"
     assert set(W.bypass_list()) <= set(f.svc["Wi-Fi"]["bypass"])
     s = W.load_state(st)
     assert s["held"] == {"at": 1000} and "last_off" not in s and "auto_off" not in s["guard"] and g["removed"] == 0
-    assert capsys.readouterr().out.count("mode ketat menahan") == 1, "dicatat sekali, bukan tiap 15 detik"
+    assert capsys.readouterr().out.count("mode ketat menahan") == 1, "must be logged once, not every 15 seconds"
     live[40010] = True
     assert W.guard_once(f, st, now=100000) == "ok" and "held" not in W.load_state(st) and "tidak ditahan lagi" in capsys.readouterr().out
 
 
 def test_strict_mode_survives_reboot_and_guard_restart(tor_active):
-    """Proxy macOS, berkas keadaan, dan LaunchAgent bertahan; koneksinya belum siap saat login."""
+    """The macOS proxy, the state file and the LaunchAgent survive; the connection is not ready yet at login."""
     f, st, _, live = tor_active
     W.set_strict(True, st)
     W.sysproxy_on(run=f, state_path=st)
@@ -1160,7 +1160,7 @@ def test_failed_switch_keeps_the_old_connection_and_never_goes_direct(tor_active
 
 @pytest.fixture
 def office(tor_active, monkeypatch):
-    """Proxy kustom `kantor`: penerus lokalnya (gost) selalu mendengarkan, server tujuannya socket sungguhan di loopback yang bisa dimatikan."""
+    """The custom proxy `kantor`: its local forwarder (gost) always listens; its target server is a real loopback socket that can be shut down."""
     from labcli import proxysrc as P
 
     f, st, _, live = tor_active
@@ -1175,7 +1175,7 @@ def office(tor_active, monkeypatch):
 
 @pytest.mark.parametrize("strict,want", [(False, "disabled"), (True, "held")])
 def test_guard_notices_a_custom_proxy_whose_server_is_gone(office, strict, want):
-    """Dulu yang diperiksa hanya penerus di Mac ini, jadi semua aplikasi kehilangan internet tanpa batas waktu dan panel tetap berkata menyala."""
+    """Only the forwarder on this Mac used to be checked, so all apps lost the internet indefinitely while the panel kept saying it was on."""
     f, st, P, srv = office
     P.save({**P.load(), "active": "kantor"})
     W.set_strict(strict, st)
@@ -1187,7 +1187,7 @@ def test_guard_notices_a_custom_proxy_whose_server_is_gone(office, strict, want)
 
 
 def test_a_name_our_dns_cannot_find_is_no_proof_that_the_proxy_is_gone(office, monkeypatch):
-    """gost mencari nama itu dengan DNS-nya sendiri."""
+    """gost looks that name up with its own DNS."""
     f, st, P, _ = office
     reg = P.load()
     reg["sources"]["kantor"]["host"] = "tidak-ada.invalid"
@@ -1198,7 +1198,7 @@ def test_a_name_our_dns_cannot_find_is_no_proof_that_the_proxy_is_gone(office, m
 
 
 def test_moving_to_a_dead_custom_proxy_is_refused(office, err_code):
-    """Panduan: "Bila gagal, tetap ke koneksi lama"."""
+    """The guide: "If that fails, it stays on the old one"."""
     f, st, P, srv = office
     W.sysproxy_on(run=f)
     srv.close()
@@ -1218,7 +1218,7 @@ def test_turning_on_through_a_dead_custom_proxy_is_refused(office):
 
 
 def test_turning_on_without_a_working_guard_is_undone(office, monkeypatch):
-    """Tanpa penjaga, koneksi yang mati nanti memutus internet tanpa batas waktu. Dulu galatnya tampil, tetapi proxy sistemnya tetap menyala."""
+    """Without the guard, a connection that dies later cuts the internet indefinitely. The error used to be shown, but the system proxy stayed on."""
     f, st, P, _ = office
     guard = W.install_guard
 
@@ -1230,12 +1230,12 @@ def test_turning_on_without_a_working_guard_is_undone(office, monkeypatch):
         W.sysproxy_on(run=f, state_path=st)
     assert not any(s["on"] for s in f.svc.values()) and W.load_state(st)["services"] == {}
     monkeypatch.setattr(W, "install_guard", guard)
-    W.sysproxy_on(run=f, state_path=st)  # lewat tor
+    W.sysproxy_on(run=f, state_path=st)  # through tor
     P.save({**P.load(), "active": "kantor"})
     monkeypatch.setattr(W, "install_guard", broken)
     with pytest.raises(W.WarpError, match="penjaga proxy"):
         W.sysproxy_on(run=f, state_path=st)
-    assert all(s["on"] and s["port"] == 40010 for s in f.svc.values()), "gagal pindah tidak membuat aplikasi keluar tanpa proxy"
+    assert all(s["on"] and s["port"] == 40010 for s in f.svc.values()), "a failed switch must not let apps go out without a proxy"
 
 
 def test_check_ip_result_is_shared_with_the_connection_row(tor_active, monkeypatch):
@@ -1247,16 +1247,16 @@ def test_check_ip_result_is_shared_with_the_connection_row(tor_active, monkeypat
     assert c["different"] is False and c["via"] == "203.0.*.*"
 
 
-# ----------------------------------------------------------------- penjaga tidak boleh membunuh dirinya sendiri
+# ----------------------------------------------------------------- the guard must not kill itself
 
 
 class Killed(BaseException):
-    """launchd mengirim SIGTERM ke proses penjaga begitu labelnya di-bootout dari dalam."""
+    """launchd sends SIGTERM to the guard process as soon as its label is booted out from inside."""
 
 
 @pytest.fixture()
 def inside_guard(env, monkeypatch):
-    """Penjaga berjalan sebagai job launchd: bootout atas labelnya sendiri menghentikan proses ini seketika."""
+    """The guard runs as a launchd job: a bootout of its own label stops this process at once."""
     import importlib.util
 
     f, st, _ = env
@@ -1264,7 +1264,7 @@ def inside_guard(env, monkeypatch):
     spec = importlib.util.find_spec("labcli.warp")
     fresh = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fresh)
-    for name in ("install_guard", "remove_guard"):  # fungsi asli, tetapi membaca PLIST dan _launchctl milik W yang sudah dipalsukan
+    for name in ("install_guard", "remove_guard"):  # the real functions, but they read the faked PLIST and _launchctl of W
         fn = getattr(fresh, name)
         monkeypatch.setattr(W, name, type(fn)(fn.__code__, vars(W), name))
     monkeypatch.setattr(W, "LOG", st.parent / "guard.log")
@@ -1305,14 +1305,14 @@ def test_giving_up_is_logged_and_the_agent_file_is_gone_before_the_guard_dies(in
     with pytest.raises(Killed):
         W.guard_once(run=f, state_path=st, now=T0 + W.GUARD_GRACE + W.GUARD_AUTO_MAX + 1)
     assert "menyerah" in capsys.readouterr().out
-    assert not W.PLIST.exists(), "plist yang tertinggal memuat penjaga lagi tiap login"
+    assert not W.PLIST.exists(), "a leftover plist loads the guard again at every login"
 
 
-# ----------------------------------------------------------------- perubahan selagi penjaga memeriksa koneksi
+# ----------------------------------------------------------------- changes while the guard checks the connection
 
 
 def _during_check(f, act):
-    """Jalankan `act` sekali, tepat saat penjaga sedang memeriksa koneksinya. Di mesin nyata pemeriksaan itu bisa belasan detik."""
+    """Run `act` once, exactly while the guard is checking its connection. On a real Mac that check can take more than ten seconds."""
     todo = [act]
 
     def run(argv, timeout=20):
@@ -1324,13 +1324,13 @@ def _during_check(f, act):
 
 
 def test_strict_mode_turned_on_during_a_guard_check_is_kept_and_obeyed(env):
-    """Regresi 2026-12-24: penjaga menyimpan salinan keadaan yang ia baca sebelum memeriksa, jadi mode ketat yang baru dinyalakan hilang dan
-    aplikasi keluar tanpa proxy."""
+    """Regression 2026-12-24: the guard saved the copy of the state that it had read before checking, so strict mode that had just been turned on was lost and
+    apps went out without a proxy."""
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
     _down(f, st, T0)
     r = W.guard_once(run=_during_check(f, lambda: W.set_strict(True, st)), state_path=st, now=T0 + W.GUARD_GRACE)
-    assert W.is_strict(st), "pilihan pengguna tidak boleh tertimpa salinan lama"
+    assert W.is_strict(st), "the user's choice must not be overwritten by an old copy"
     assert r == "held" and all(s["on"] for s in f.svc.values())
 
 
@@ -1345,7 +1345,7 @@ def test_strict_mode_turned_off_during_a_guard_check_is_not_turned_on_again(env)
 
 @pytest.mark.parametrize("already_off", [False, True])
 def test_turning_the_proxy_off_during_a_guard_check_cancels_every_plan(env, already_off):
-    """Yang sedang menyala maupun yang sudah dimatikan penjaga dan menunggu dinyalakan lagi."""
+    """Both while it is on and after the guard has turned it off and waits to turn it back on."""
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
     _down(f, st, T0, n=4 if already_off else 1)
@@ -1354,7 +1354,7 @@ def test_turning_the_proxy_off_during_a_guard_check_cancels_every_plan(env, alre
     if already_off:
         assert W.guard_once(run=f, state_path=st, now=t - W.GUARD_RESTORE_STABLE) == "waiting"
     assert W.guard_once(run=_during_check(f, lambda: W.sysproxy_off(run=f, state_path=st)), state_path=st, now=t) == "idle"
-    assert W.load_state(st) == {"services": {}}, "tidak ada rencana nyala ulang atau peringatan yang hidup lagi"
+    assert W.load_state(st) == {"services": {}}, "no plan to turn it back on and no alert may come back to life"
     assert not any(s["on"] for s in f.svc.values())
 
 
@@ -1383,20 +1383,20 @@ def test_switching_connection_during_a_guard_check_is_not_judged_by_the_old_one(
 
 
 def test_held_note_goes_away_when_the_proxy_was_turned_off_in_macos_settings(tor_active):
-    """Peringatan "Mode ketat menahan lalu lintas" dibaca panel dari berkas ini; tanpa proxy sistem tidak ada lagi yang ditahan."""
+    """The panel reads the alert "Strict mode is holding traffic" from this file; without the system proxy nothing is being held anymore."""
     f, st, _, live = tor_active
     W.set_strict(True, st)
     W.sysproxy_on(run=f, state_path=st)
     live[40010] = False
     W.guard_once(f, st, now=1000)
     assert W.guard_once(f, st, now=1050) == "held"
-    for s in f.svc.values():  # lewat Pengaturan Sistem, tanpa lab
+    for s in f.svc.values():  # in System Settings, without lab
         s["on"] = False
     assert W.guard_once(f, st, now=1065) == "idle"
     assert "held" not in W.load_state(st) and W.is_strict(st)
 
 
-# ----------------------------------------------------------------- networksetup yang gagal bukan "tidak ada" dan bukan "OK"
+# ----------------------------------------------------------------- a failed networksetup is not "none" and not "OK"
 
 
 def _broken(f, *verbs, svc=None):
@@ -1425,7 +1425,7 @@ def test_turning_off_reports_the_proxy_that_is_still_on(env, err_code):
             W.sysproxy_off(run=run, state_path=st)
         assert err_code(str(e.value))[0], e.value
         assert all(s["on"] for s in f.svc.values()) and g["removed"] == 0
-        assert set(W.load_state(st)["services"]) == set(f.svc), "catatan pengaturan lama masih dibutuhkan untuk percobaan berikutnya"
+        assert set(W.load_state(st)["services"]) == set(f.svc), "the record of the old settings is still needed for the next attempt"
     assert sorted(W.sysproxy_off(run=f, state_path=st)) == ["Ethernet", "Wi-Fi"] and not any(s["on"] for s in f.svc.values())
 
 
@@ -1434,10 +1434,10 @@ def test_disconnect_is_refused_while_the_proxy_cannot_be_turned_off(env):
     W.sysproxy_on(run=f, state_path=st)
     with pytest.raises(W.WarpError):
         W.warp_disconnect(run=_broken(f, "-setsocksfirewallproxy", "-setsocksfirewallproxystate"), state_path=st)
-    assert f.state == "Connected", "proxy sistem yang menunjuk ke WARP mati memutus internet"
+    assert f.state == "Connected", "a system proxy that points to a dead WARP cuts off the internet"
 
 
-@pytest.mark.parametrize("svc", [None, "Ethernet"])  # semua layanan, atau satu saja
+@pytest.mark.parametrize("svc", [None, "Ethernet"])  # all services, or just one
 def test_guard_that_cannot_turn_the_proxy_off_tries_again_and_makes_no_false_record(env, capsys, svc):
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
@@ -1450,18 +1450,18 @@ def test_guard_that_cannot_turn_the_proxy_off_tries_again_and_makes_no_false_rec
 
 
 def test_our_own_proxy_is_never_recorded_as_the_original_setting(env):
-    """Berkas keadaan hilang, atau layanan jaringannya diganti nama, selagi proxy menyala: mematikan harus benar-benar mematikan."""
+    """The state file is lost, or the network service is renamed, while the proxy is on: turning it off must really turn it off."""
     f, st, _ = env
     W.sysproxy_on(run=f, state_path=st)
     f.svc["Wi-Fi kantor"] = f.svc.pop("Wi-Fi")
     W.sysproxy_on(run=f, state_path=st)
     W.sysproxy_off(run=f, state_path=st)
     assert not any(s["on"] for s in f.svc.values())
-    assert f.svc["Wi-Fi kantor"]["bypass"] == ["*.local", "169.254/16"], "pengecualian buatan panel ikut dibersihkan"
+    assert f.svc["Wi-Fi kantor"]["bypass"] == ["*.local", "169.254/16"], "the exceptions made by the panel must be cleaned up as well"
 
 
 def test_a_service_disabled_after_turning_on_is_restored_too(env):
-    """Layanan jaringan yang dinonaktifkan tetap menyimpan proxynya; diaktifkan lagi, aplikasinya akan menuju port yang sudah mati."""
+    """A disabled network service keeps its proxy; once it is enabled again, its apps would go to a port that is already dead."""
     f, st, g = env
     W.sysproxy_on(run=f, state_path=st)
     f.off = {"Ethernet"}

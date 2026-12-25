@@ -1,11 +1,11 @@
-"""lab backup dest: tujuan salinan offsite (disk eksternal) dan kunci publik enkripsi rahasia.
+"""lab backup dest: target of the offsite copy (external disk) and the public key that encrypts the secrets.
 
-Disimpan di berkas terpisah dari backup.conf (yang ditulis ulang utuh oleh `backup config`):
-  OFFSITE_DIR=/Volumes/<disk>[/sub]   salinan tiap backup disinkronkan ke sini lalu diverifikasi checksum
-  BACKUP_DIR=/Volumes/<disk>[/sub]    lokasi backup AKTIF (kosong = disk internal); lihat backuploc.py
-  AGE_RECIPIENT=age1...               KUNCI PUBLIK age; arsip rahasia (.env, data 9Router) dienkripsi untuk kunci ini.
-                                      Kunci privatnya dipegang pemilik di luar Mac ini; tidak pernah disimpan di sini.
-Hasil sinkron terakhir dicatat backup.sh di offsite-last.json.
+Stored in a file separate from backup.conf (which `backup config` rewrites completely):
+  OFFSITE_DIR=/Volumes/<disk>[/sub]   a copy of every backup is synced to this place and then verified by checksum
+  BACKUP_DIR=/Volumes/<disk>[/sub]    the ACTIVE backup location (empty = internal disk); see backuploc.py
+  AGE_RECIPIENT=age1...               PUBLIC KEY of age; the archive with secrets (.env, data of 9Router) is encrypted for this key.
+                                      Its private key is kept by the user outside this Mac; it is never stored here.
+backup.sh records the result of the last sync in offsite-last.json.
 """
 
 import json
@@ -27,7 +27,7 @@ B32 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
 AGE_LEN = {"age": 58, "age1pq": 1952}  # letters after the prefix: X25519 (32 bytes) and the post-quantum hybrid (1216 bytes, the age-keygen 1.4 default), plus a 6-letter checksum
 DIR_RE = re.compile(r"^/Volumes/[A-Za-z0-9._@+ -]{1,80}(/[A-Za-z0-9._@+ -]{1,80}){0,3}\Z")
 MAX_STALE_DAYS = 14
-PLIST_ERRORS = (OSError, ValueError, plistlib.InvalidFileException, ExpatError)  # plist XML yang terpotong melempar ExpatError, yang BUKAN ValueError
+PLIST_ERRORS = (OSError, ValueError, plistlib.InvalidFileException, ExpatError)  # a truncated XML plist raises ExpatError, which is NOT a ValueError
 
 
 def read_dest():
@@ -41,7 +41,7 @@ def read_dest():
 
 
 def volume_of(path):
-    """/Volumes/<nama> dari sebuah path di bawah /Volumes."""
+    """/Volumes/<name> of a path below /Volumes."""
     parts = path.split("/")
     return "/".join(parts[:3]) if len(parts) >= 3 else ""
 
@@ -54,7 +54,7 @@ def mounted(path):
 
 
 def read_json(path):
-    """Isi berkas JSON berupa kamus; {} bila tidak ada, rusak, atau bukan kamus."""
+    """Content of a JSON file as a dict; {} when it is missing, damaged or not a dict."""
     try:
         d = json.loads(path.read_text())
     except (OSError, ValueError):
@@ -114,7 +114,7 @@ def install_age():
 
 
 def offsite_state(now=None):
-    """Ada salinan offsite NYATA? Syarat: sinkron terakhir lolos verifikasi, belum basi, dan salinannya masih ada di disk tujuan."""
+    """Is there a REAL offsite copy? Conditions: the last sync passed verification, it is not stale, and its copy is still on the target disk."""
     now = now or time.time()
     cfg, last = read_dest(), read_last()
     st = {"configured": bool(cfg["OFFSITE_DIR"]), "dir": cfg["OFFSITE_DIR"], "mounted": False, "ok": False, "name": "", "at": 0, "age_days": None, "secrets": bool(cfg["AGE_RECIPIENT"]), "error": ""}
@@ -155,7 +155,7 @@ def cmd_dest(a):
     if a.dact == "install-age":
         return install_age()
     if a.dact == "clear":
-        write_dest({"BACKUP_DIR": read_dest()["BACKUP_DIR"]})  # lokasi backup aktif TIDAK ikut terhapus
+        write_dest({"BACKUP_DIR": read_dest()["BACKUP_DIR"]})  # the active backup location is NOT removed along with it
         print("OK: tujuan offsite dan kunci enkripsi dihapus dari konfigurasi (salinan yang sudah ada tidak disentuh).")
         return
     cfg = read_dest()
@@ -167,7 +167,7 @@ def cmd_dest(a):
             die(f"{d} tidak ditemukan atau berupa symlink; colok disk dan buat folder dulu")
         if not os.path.ismount(volume_of(d)):
             die(f"{volume_of(d)} bukan volume yang sedang terpasang")
-        try:  # folder ini sekaligus penanda bahwa disk inilah yang dipilih: backup.sh tidak menulis ke disk lain yang bernama sama
+        try:  # this folder also marks the disk that was chosen: backup.sh does not write to another disk with the same name
             os.makedirs(os.path.join(d, "macmini-backup"), mode=0o700, exist_ok=True)
             probe = os.path.join(d, "macmini-backup", f".macpanel-write-test-{os.getpid()}")
             open(probe, "w").close()

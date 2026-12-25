@@ -50,9 +50,9 @@ func (s *Store) Audit(usr, action, detail, ip string, now time.Time) {
 	}
 }
 
-// VerifyAudit memeriksa rantai; mengembalikan jumlah baris valid dan galat bila ada yang diubah/dihapus.
+// VerifyAudit checks the chain; it returns the number of valid rows, and an error when something was changed/deleted.
 func (s *Store) VerifyAudit() (int, error) {
-	anchor := s.Setting(auditAnchorKey, "") // dibaca sebelum query dibuka: koneksi database hanya satu
+	anchor := s.Setting(auditAnchorKey, "") // read before the query is opened: there is only one database connection
 	rows, err := s.DB.Query("SELECT id,at,usr,action,detail,ip,prev,hash FROM audit ORDER BY id")
 	if err != nil {
 		return 0, err
@@ -83,13 +83,13 @@ type AuditRow struct {
 	IP     string `json:"ip"`
 }
 
-// RecentAudit mengembalikan n baris terbaru (dipakai tes dan ringkasan).
+// RecentAudit returns the newest n rows (used by the tests and the overview).
 func (s *Store) RecentAudit(n int) []AuditRow {
 	pg, _ := s.AuditPage(PageReq{Limit: n})
 	return pg.Rows
 }
 
-// AuditPage: halaman audit, terbaru dulu. Q mencari di user, aksi, detail, dan IP.
+// AuditPage: a page of the audit log, newest first. Q searches in user, action, detail and IP.
 func (s *Store) AuditPage(p PageReq) (Page[AuditRow], error) {
 	return paged(s, "audit", "id,at,usr,action,detail,ip", []string{"usr", "action", "detail", "ip"}, p,
 		func(r interface{ Scan(...any) error }) (AuditRow, int64, error) {
@@ -101,9 +101,8 @@ func (s *Store) AuditPage(p PageReq) (Page[AuditRow], error) {
 
 const auditAnchorKey = "audit_anchor"
 
-// PruneAudit membuang baris audit lebih tua dari before, tetapi selalu menyisakan keepMin baris terbaru.
-// Rantai hash tetap dapat diverifikasi: hash baris terakhir yang dibuang disimpan sebagai jangkar (audit_anchor)
-// dalam transaksi yang sama, dan VerifyAudit mulai dari jangkar itu. Mengembalikan jumlah baris yang dibuang.
+// PruneAudit drops audit rows older than before, but always keeps the newest keepMin rows. The hash chain can still be verified: the hash of the last dropped
+// row is saved as the anchor (audit_anchor) in the same transaction, and VerifyAudit starts from that anchor. Returns the number of dropped rows.
 func (s *Store) PruneAudit(before int64, keepMin int) (int64, error) {
 	if keepMin < 1 {
 		keepMin = 1
@@ -114,7 +113,7 @@ func (s *Store) PruneAudit(before int64, keepMin int) (int64, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 	var cut sql.NullInt64
-	// kandidat: lebih tua dari before DAN di luar keepMin baris terbaru; cut = id kandidat terbesar (awalan yang berurutan)
+	// candidates: older than before AND outside the newest keepMin rows; cut = the largest candidate id (a contiguous prefix)
 	if err := tx.QueryRow(`SELECT MAX(id) FROM audit WHERE at<? AND id NOT IN (SELECT id FROM audit ORDER BY id DESC LIMIT ?)`, before, keepMin).Scan(&cut); err != nil {
 		return 0, err
 	}
@@ -136,7 +135,7 @@ func (s *Store) PruneAudit(before int64, keepMin int) (int64, error) {
 	return n, tx.Commit()
 }
 
-// AuditOldest: waktu baris audit tertua (0 bila kosong), untuk batas bawah pilihan tanggal di UI.
+// AuditOldest: time of the oldest audit row (0 when empty), for the lower bound of the date picker in the UI.
 func (s *Store) AuditOldest() int64 {
 	var at sql.NullInt64
 	_ = s.DB.QueryRow("SELECT MIN(at) FROM audit").Scan(&at)

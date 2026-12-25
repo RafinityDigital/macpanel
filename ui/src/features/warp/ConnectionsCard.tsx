@@ -20,17 +20,18 @@ import { turnOff } from "./turnOff";
 import { useTurningOn } from "./turnOnAll";
 import { useAct } from "./useAct";
 
-// Ikon: Route = jalur keluar, Play/Square = jalankan/hentikan, Plug/Unplug = sambung/putus WARP, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus, Pencil = ubah, ChevronDown = buka rincian.
+// Icons: Route = outgoing path, Play/Square = start/stop, Plug/Unplug = connect/disconnect WARP, FlaskConical = test, Plus = add, Download = install a package,
+// Trash2 = remove, Pencil = edit, ChevronDown = open the details.
 
 const TONE = { ready: "ok", starting: "warn", connecting: "warn", stopped: "mute", missing: "bad", failing: "bad" } as const;
 
 const ROW_TONE = { old: "mute", exposed: "warn", used: "ok", chosen: "info", ready: "mute" } as const;
 
-/** Semua koneksi dalam satu daftar; jenis baru cukup menambah satu cabang di describe() dan isi rinciannya. */
+/** All connections in one list; a new type only needs one more branch in describe() and the content of its details. */
 export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; onAllApps: () => void; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy: own, note, setNote, act } = useAct(reload);
-  // Koneksi tidak diganti selama Semua aplikasi sedang dinyalakan dan diperiksa lewat koneksi yang sekarang.
+  // The connection is not changed while All apps is being turned on and checked through the current connection.
   const turning = useTurningOn();
   const busy = own || (turning ? "trial" : "");
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -59,13 +60,13 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
     const st = liveState(s);
     return { tone: TONE[st], text: t(`egress.state.${st}`) };
   };
-  /** Rincian yang sedang dipakai bekerja tidak boleh menutup sendiri saat keadaannya berubah. */
+  /** Details that are being worked in must not close by themselves when the state changes. */
   const run = (s: EgressSource, key: string, call: () => Promise<unknown>, ok = "") => {
     setOpen((o) => ({ ...o, [s.id]: true }));
-    setTest(null); // hasil uji lama belum tentu berlaku sesudah aksi ini
+    setTest(null); // the old test result may no longer hold after this action
     return act(`${key}-${s.id}`, call, ok);
   };
-  /** Tombol Pilih hilang dari koneksi yang dipilih, jadi fokus pindah ke Rincian di baris yang sama. */
+  /** The Select button disappears from the selected connection, so the focus moves to Details in the same row. */
   const pick = async (s: EgressSource, name: string) => {
     if (await act(`use-${s.id}`, () => moving(() => post(`/api/egress/${s.id}/use`, {}), isUsing(s.id, tunEngaged(tun))), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))) document.getElementById(`px-t-${s.id}`)?.focus({ preventScroll: true });
   };
@@ -259,7 +260,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
           verb={t("warp.uninstall")}
           onClose={() => { setDel(null); setPw(""); }}
           onConfirm={async () => {
-            const secret = pw; // dibuang dari state segera setelah dikirim; tidak disimpan di browser
+            const secret = pw; // dropped from state as soon as it is sent; not stored in the browser
             setPw("");
             await post("/api/warp/uninstall", { password: secret });
             setNote({ tone: "ok", text: t("warp.uninstalled") });

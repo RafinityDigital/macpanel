@@ -11,13 +11,13 @@ import { applyBlock, changed, initialPick, selectedIPs, type PanelAccess, type T
 type Entry = { d: TailDevice; o?: undefined } | { o: PanelAccess["others"][number]; d?: undefined };
 const entryText = (e: Entry) => (e.d ? `${e.d.name} ${e.d.os} ${e.d.ips.join(" ")}` : `${e.o.ip} ${e.o.comment}`);
 
-/** Perangkat yang boleh membuka panel (allowlist nginx). Khusus admin; perubahan diverifikasi ulang dan diuji nginx sebelum berlaku. */
+/** Devices allowed to open the panel (nginx allowlist). Admin only; changes need step-up verification and are tested by nginx before they take effect. */
 export default function PanelAccessCard() {
   const t = useT();
   const q = useLoad(() => get<PanelAccess>("/api/security/panel-access"));
   const pa = q.data;
-  // Hanya yang diubah pengguna yang disimpan; sisanya dibaca dari data server. Dulu pilihan disalin lewat useEffect tiap data tiba, sehingga
-  // centang yang dibuat sebelum efek berjalan, atau sebelum "Muat ulang", hilang diam-diam.
+  // Only what the user changed is stored; the rest is read from the server data. The choices used to be copied through useEffect every time data arrived, so a
+  // checkmark made before the effect ran, or before "Reload", was silently lost.
   const [edits, setEdits] = useState<Record<string, boolean>>({});
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState("");
@@ -99,7 +99,7 @@ export default function PanelAccessCard() {
           onClose={() => setConfirm(false)}
           onDone={() => {
             setMsg(mode === "tailnet" ? t("sec.pa.enabled") : t("sec.pa.saved"));
-            void q.reload().then(reset); // setelah data baru tiba, supaya centangnya tidak berkedip ke keadaan lama
+            void q.reload().then(reset); // once the new data has arrived, so that the checkmarks do not flicker back to the old state
           }}
         />
       )}

@@ -66,13 +66,13 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 			return
 		}
 	}
-	if la := localAliases(a, m.Aliases); len(la) > 0 { // sertifikat harus memuat semua nama sebelum nginx dimuat ulang
+	if la := localAliases(a, m.Aliases); len(la) > 0 { // the certificate must contain every name before nginx is reloaded
 		if res := a.Mutate(append([]string{"site", "cert", name}, la...), ""); res.Code != 0 {
 			core.WriteError(w, 500, "gagal membuat sertifikat untuk domain tambahan: "+core.Scrub(res.Out))
 			return
 		}
 	}
-	if err := CheckConf(a, name, content); err != nil { // sabuk pengaman: hasil template harus lolos kebijakan yang sama
+	if err := CheckConf(a, name, content); err != nil { // safety belt: the template output must pass the same policy
 		core.WriteError(w, 500, "template menghasilkan config yang ditolak kebijakan: "+err.Error())
 		return
 	}
@@ -96,7 +96,7 @@ func ConfigSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		return
 	}
 	var in struct{ Content, SHA string }
-	if !core.DecodeJSONLimit(w, r, &in, 2*maxConfSize+1024) { // JSON memperbesar (escape); isi sebenarnya tetap dibatasi maxConfSize oleh parser
+	if !core.DecodeJSONLimit(w, r, &in, 2*maxConfSize+1024) { // JSON makes it larger (escapes); the parser still limits the real content to maxConfSize
 		return
 	}
 	cur, _ := os.ReadFile(a.SiteFile(name))

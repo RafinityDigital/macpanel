@@ -77,7 +77,7 @@ func decodeHexKey(s string) ([]byte, error) {
 
 func fatal(m string) { fmt.Fprintln(os.Stderr, "panel:", m); os.Exit(1) }
 
-// keepAnAdmin: penjaga yang sama dengan web (internal/accounts). Tanpa admin aktif tidak ada yang bisa mengelola panel dari browser.
+// keepAnAdmin: the same guard as on the web side (internal/accounts). Without an active admin nobody can manage the panel from the browser.
 func keepAnAdmin(st *store.Store, name string) {
 	if st.GetUser(name) != nil && st.AdminsExcept(name) < 1 {
 		fatal(tr("tidak boleh menyisakan nol admin aktif", "at least one active admin must remain"))
@@ -138,7 +138,7 @@ func main() {
 	if (cmd == "user" || cmd == "audit" || cmd == "token" || cmd == "settings") && len(rest) > 0 {
 		sub, rest = rest[0], rest[1:]
 	}
-	// argumen posisi (nama) boleh sebelum flag
+	// the positional argument (name) may come before the flags
 	var pos []string
 	for len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
 		pos, rest = append(pos, rest[0]), rest[1:]
@@ -263,7 +263,7 @@ func main() {
 			fatal(tr("perintah tidak dikenal", "unknown command"))
 		}
 	case cmd == "check-conf":
-		// Dipakai `lab restore apply`: konfigurasi situs dari backup tunduk pada aturan yang sama dengan editor konfigurasi panel.
+		// Used by `lab restore apply`: the site configuration from a backup is subject to the same rules as the configuration editor of the panel.
 		if len(pos) != 1 || !core.SiteRE.MatchString(pos[0]) {
 			fatal(tr("pakai: panel check-conf <nama situs> < berkas.conf", "usage: panel check-conf <site name> < file.conf"))
 		}
@@ -292,7 +292,7 @@ func rootDir() string {
 	return filepath.Join(userHome(), "MacPanel")
 }
 
-// splitOrigins: daftar origin dipisah koma (selama migrasi domain, nama baru dan lama sama-sama sah). Kosong = panel.<akhiran>.
+// splitOrigins: the list of origins, separated by commas (during a domain migration both the new and the old name are valid). Empty = panel.<suffix>.
 func splitOrigins(raw, tld string) []string {
 	var out []string
 	for _, o := range strings.Split(raw, ",") {

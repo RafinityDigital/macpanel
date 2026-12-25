@@ -5,20 +5,20 @@ import (
 	"time"
 )
 
-// Ambang suhu, tekanan memori, dan swap ada di thresholds.go (dapat diubah pemilik).
+// The thresholds for temperature, memory pressure and swap are in thresholds.go (the owner can change them).
 const (
 	ForecastWarnDays = 14.0
 	ForecastBadDays  = 3.0
 	forecastMinR2    = 0.5
 )
 
-// Finding: peringatan turunan; overview mengubahnya menjadi Alert (domain tidak boleh mengimpor overview).
-// Code + Args: kunci terjemahan stabil untuk UI (Title/Detail tetap Indonesia sebagai cadangan dan untuk notifikasi).
+// Finding: a derived alert; overview turns it into an Alert (a domain must not import overview).
+// Code + Args: a stable translation key for the UI (Title/Detail stay in Indonesian, as the fallback and for notifications).
 type Finding struct {
 	ID, Level, Title, Detail string
 	Code                     string
 	Args                     map[string]any
-	// Link: tujuan khusus di UI; kosong = halaman Pemantauan.
+	// Link: a specific target in the UI; empty = the Monitoring page.
 	Link string
 }
 
@@ -42,7 +42,7 @@ func level(v, warn, bad float64) string {
 	return ""
 }
 
-// Findings murni (tanpa I/O) agar mudah diuji.
+// Findings is pure (no I/O), so that it is easy to test.
 func Findings(in Inputs) []Finding {
 	out := []Finding{}
 	add := func(id, lv, title, detail, code string, args map[string]any) {
@@ -79,7 +79,7 @@ func Findings(in Inputs) []Finding {
 				}
 				hold := holding(s.Mem) && !in.Hold.Since.IsZero() && in.Now.Sub(in.Hold.Since) >= SwapHoldFor
 				if hold {
-					// Menggantikan hw-swap: satu peringatan swap saja, yang menyebut pemegangnya dan menautkan ke kartu Memori.
+					// Replaces hw-swap: only one swap alert, the one that names the holder and links to the Memory card.
 					v := fmt.Sprintf("%.0f", *s.Mem.SwapUsedMB)
 					if h := in.Hold.Holder; h != nil {
 						mb := fmt.Sprintf("%.0f", h.MB)

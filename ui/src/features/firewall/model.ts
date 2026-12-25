@@ -1,4 +1,4 @@
-// Model murni (tanpa React) untuk bagian firewall di menu Sistem > Keamanan. Diuji di model.test.ts.
+// Pure model (without React) for the firewall part of the System > Security menu. Tested in model.test.ts.
 
 export type FwMode = "tailnet" | "none";
 
@@ -22,31 +22,31 @@ export interface FwStatus {
   max_revert: number;
 }
 
-/** Pengembalian otomatis untuk blokir total (bisa mengunci akses); blokir dari LAN tidak mengunci tailnet. */
+/** Automatic revert for a total block (it can lock you out); a block from the LAN does not lock out the tailnet. */
 export const REVERT_FOR_TOTAL = 60;
 
 export type RuleState = "active" | "pending" | "down";
 
-/** Aturan "aktif" hanya bila helper root membuktikannya di kernel; tertulis saja belum cukup. */
+/** A rule is "active" only when the root helper proves it in the kernel; being written down is not enough. */
 export function ruleState(port: number, helperUp: boolean, active: readonly number[]): RuleState {
   if (!helperUp) return "pending";
   return active.includes(port) ? "active" : "down";
 }
 
 /**
- * Keadaan blokir satu port menurut aturan yang benar-benar termuat, bukan menurut berkasnya.
- * "off" = aturannya tertulis tetapi tidak berlaku (port masih terbuka); "unproven" = tertulis, helper tidak bisa ditanya.
+ * Block state of one port according to the rules that are really loaded, not according to the file.
+ * "off" = the rule is written but not in effect (the port is still open); "unproven" = written, but the helper cannot be asked.
  */
 export type BlockState = "none" | "blocked" | "off" | "unproven";
 
 export function blockState(port: number, sampled: boolean, fw: Pick<FwStatus, "helper" | "ports" | "port_tertulis_diblokir"> | null): BlockState {
-  if (!fw) return sampled ? "unproven" : "none"; // `sampled`: hasil pemeriksaan 5 menitan, hanya dipakai selama status firewall belum ada
+  if (!fw) return sampled ? "unproven" : "none"; // `sampled`: result of the 5-minute check, used only while there is no firewall status yet
   const listed = fw.ports.some((r) => r.port === port);
   const written = listed || fw.port_tertulis_diblokir.includes(port);
   if (!fw.helper.reachable) return written ? "unproven" : "none";
   if (fw.helper.active.includes(port)) return fw.helper.pf_enabled === false ? "off" : "blocked";
   if (listed) return "off";
-  return written ? "unproven" : "none"; // kunci RustDesk lama: anchor terpisah yang tidak dibaca helper
+  return written ? "unproven" : "none"; // the old RustDesk lock: a separate anchor that the helper does not read
 }
 
 export function parsePort(s: string): number | null {
@@ -56,7 +56,7 @@ export function parsePort(s: string): number | null {
   return n >= 1 && n <= 65535 ? n : null;
 }
 
-/** Alasan port tidak boleh dipakai dengan mode itu, atau "" bila boleh. Helper tetap penentu akhir. */
+/** Why the port may not be used with that mode, or "" when it may. The helper still has the final say. */
 export function protectedReason(port: number, mode: FwMode, fw: Pick<FwStatus, "protected_any" | "protected_none">): "any" | "none" | "" {
   if (fw.protected_any.includes(port)) return "any";
   if (mode === "none" && fw.protected_none.includes(port)) return "none";
@@ -67,7 +67,7 @@ export function secondsLeft(until: number, nowMs: number): number {
   return Math.max(0, Math.ceil(until - nowMs / 1000));
 }
 
-/** Helper siap dipakai dari panel: terpasang, menjawab, dan versinya cocok. */
+/** The helper is ready for use from the panel: installed, answering, and of a matching version. */
 export function helperReady(fw: Pick<FwStatus, "helper">): boolean {
   return fw.helper.reachable && !fw.helper.outdated;
 }

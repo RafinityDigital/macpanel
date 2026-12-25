@@ -1,17 +1,17 @@
-"""Cutover pindah versi mayor database: bekukan tulis, migrasi, verifikasi, tukar layanan, rollback otomatis.
+"""Cutover for a switch between major database versions: freeze writes, migrate, verify, swap the service, automatic rollback.
 
-Orkestrasi (switch) tidak tahu cara kerja layanan: semua hal yang menyentuh layanan ada di Driver. Itu membuat urutan dan
-rollback bisa dibuktikan dengan driver tiruan (tes unit) dan driver sandbox (biner asli, port sementara), tanpa menyentuh
-layanan live. Driver nyata (brew/launchd) ada di dbcutdrv.py.
+The orchestration (switch) does not know how services work: everything that touches a service is in the Driver. That way the order and the rollback can be
+proven with a fake driver (unit tests) and a sandbox driver (real binaries, temporary ports) without touching a live service. The real driver
+(brew/launchd) is in dbcutdrv.py.
 
-Urutan dan jaminan:
-  1. preflight (tidak mengubah apa pun)
-  2. siapkan tujuan di lokasi akhir + nyalakan di port sementara (sumber masih melayani penuh)
-  3. bekukan tulis di sumber  -- mulai titik ini aplikasi hanya bisa membaca
-  4. migrasi + verifikasi (jumlah baris tiap tabel, pengguna). Gagal -> cairkan beku, buang tujuan, sumber utuh
-  5. matikan sumber, aktifkan tujuan di port live, verifikasi ulang di port live
-  6. sukses -> catat versi aktif. Gagal di langkah 5 -> matikan tujuan, nyalakan sumber, cairkan beku (rollback)
-Data sumber TIDAK pernah dihapus: rollback manual selalu mungkin.
+Order and guarantees:
+  1. preflight (changes nothing)
+  2. prepare the target in its final location + start it on a temporary port (the source still serves in full)
+  3. freeze writes on the source  -- from this point on applications can only read
+  4. migrate + verify (row count of every table, users). Failed -> lift the freeze, discard the target, the source is intact
+  5. stop the source, activate the target on the live port, verify again on the live port
+  6. success -> record the active version. Failed in step 5 -> stop the target, start the source, lift the freeze (rollback)
+The source data is NEVER deleted: a manual rollback is always possible.
 """
 
 import os
@@ -23,14 +23,14 @@ from labcli import dbver
 
 
 class Driver:
-    """Antarmuka. Semua metode mengangkat sw.SwitchError bila gagal."""
+    """Interface. All methods raise sw.SwitchError on failure."""
 
     def src(self):
-        """Inst sumber (live)."""
+        """The source Inst (live)."""
         raise NotImplementedError
 
     def prepare_dst(self):
-        """Buat dan nyalakan tujuan di lokasi akhir pada port sementara. Mengembalikan Inst tujuan."""
+        """Create and start the target in its final location on a temporary port. Returns the target Inst."""
         raise NotImplementedError
 
     def freeze(self):
@@ -43,18 +43,18 @@ class Driver:
         raise NotImplementedError
 
     def activate_dst(self):
-        """Hentikan tujuan sementara, nyalakan di port live. Mengembalikan Inst tujuan yang melayani di port live."""
+        """Stop the temporary target and start it on the live port. Returns the target Inst that serves on the live port."""
         raise NotImplementedError
 
     def restart_src(self):
         raise NotImplementedError
 
     def discard_dst(self):
-        """Buang tujuan yang belum diaktifkan (instance sementara + datadir baru buatan kita)."""
+        """Discard a target that was not activated (the temporary instance + the new datadir created here)."""
         raise NotImplementedError
 
     def commit(self):
-        """Hal yang harus tetap terjadi setelah sukses (mis. bersihkan penanda beku di sumber)."""
+        """What must still happen after a success (e.g. clear the freeze marker on the source)."""
 
 
 def step(log, msg):
@@ -62,9 +62,9 @@ def step(log, msg):
 
 
 def switch(drv, target, workdir, log=print, settle=0):
-    """Jalankan cutover. Mengembalikan dict hasil; mengangkat SwitchError bila gagal (sumber sudah dipulihkan).
+    """Run the cutover. Returns a dict with the result; raises SwitchError on failure (the source is already restored then).
 
-    Terminal yang ditutup, panel yang berhenti, dan Ctrl+C berulang tidak boleh meninggalkan database beku atau mati (lihat sw.unbroken, sw.quiet)."""
+    A closed terminal, a panel that stops and repeated Ctrl+C must not leave a database frozen or down (see sw.unbroken, sw.quiet)."""
     with sw.unbroken():
         return _switch(drv, target, workdir, sw.quiet(log), settle)
 
@@ -79,7 +79,7 @@ def _switch(drv, target, workdir, log, settle):
         step(log, f"[1/5] menyiapkan {dbver.label(eng, target)} di port sementara (sumber tetap melayani)")
         dst = drv.prepare_dst()
         step(log, "[2/5] membekukan tulis di sumber (aplikasi hanya bisa membaca)")
-        frozen = True  # dipasang SEBELUM langkahnya: langkah yang gagal di tengah bisa meninggalkan efek separuh
+        frozen = True  # set BEFORE the step: a step that fails halfway can leave half of its effect behind
         drv.freeze()
         step(log, "[3/5] menyalin dan memverifikasi data")
         before = sw.migrate(src, dst, workdir)
@@ -97,7 +97,7 @@ def _switch(drv, target, workdir, log, settle):
         problems = sw.diff(before, after)
         if problems:
             raise sw.SwitchError("verifikasi di port live gagal: " + "; ".join(problems[:3]))
-        drv.commit()  # sebelum mencatat versi: bila commit gagal, pemulihan jalan dan catatan tidak berubah
+        drv.commit()  # before the version is recorded: when commit fails, the recovery runs and the record does not change
         dbver.save(eng, target)
         return {
             "ok": True,
@@ -109,12 +109,12 @@ def _switch(drv, target, workdir, log, settle):
             "tables": sum(len(t) for t in before["databases"].values()),
             "users": len(before["users"]),
         }
-    except BaseException as e:  # termasuk Ctrl+C: layanan tidak boleh ditinggal beku
+    except BaseException as e:  # including Ctrl+C: the service must not be left frozen
         sw.no_interrupts()
         why = str(e) or "dihentikan"
         log(f"GAGAL: {why}. Memulihkan...")
         errs = []
-        with sw.time_box(None):  # batas waktu total sudah habis pun, pemulihan tetap harus selesai
+        with sw.time_box(None):  # even when the total time limit has run out, the recovery must finish
             for name, fn, cond in (
                 ("matikan tujuan", drv.discard_dst, dst is not None),
                 ("nyalakan sumber", drv.restart_src, stopped),
@@ -123,7 +123,7 @@ def _switch(drv, target, workdir, log, settle):
                 if cond:
                     try:
                         fn()
-                    except Exception as e2:  # pemulihan harus lanjut ke langkah berikutnya meski satu langkah gagal
+                    except Exception as e2:  # the recovery must go on to the next step even when one step fails
                         errs.append(f"{name}: {e2}")
         if errs:
             log("PERHATIAN pemulihan tidak sempurna: " + "; ".join(errs))
@@ -131,8 +131,8 @@ def _switch(drv, target, workdir, log, settle):
 
 
 def freeze_inst(s):
-    """Bekukan tulis untuk pengguna biasa (aplikasi). MySQL/MariaDB: SET GLOBAL (tidak tersimpan; restart = otomatis cair).
-    PostgreSQL: ALTER SYSTEM (tersimpan di postgresql.auto.conf; dibersihkan oleh strip_pg_freeze setelah sumber dimatikan)."""
+    """Freeze writes for ordinary users (applications). MySQL/MariaDB: SET GLOBAL (not persistent; a restart lifts it automatically).
+    PostgreSQL: ALTER SYSTEM (stored in postgresql.auto.conf; strip_pg_freeze cleans it up after the source was stopped)."""
     if s.eng == "pgsql":
         sw.pg_cli(s, "ALTER SYSTEM SET default_transaction_read_only = on; SELECT pg_reload_conf();")
     elif s.eng == "mysql":
@@ -150,11 +150,11 @@ def unfreeze_inst(s):
         sw.my_cli(s, "SET GLOBAL read_only=0;")
 
 
-# ------------------------------------------------------------------ driver sandbox (biner asli, port sementara)
+# ------------------------------------------------------------------ sandbox driver (real binaries, temporary ports)
 
 
 class SandboxDriver(Driver):
-    """Sumber = instance sementara (versi lama), tujuan = instance sementara (versi baru). 'Port live' = port sumber."""
+    """Source = a temporary instance (old version), target = a temporary instance (new version). 'Live port' = the port of the source."""
 
     def __init__(self, src_inst, dst_ver):
         self._src = src_inst
@@ -184,7 +184,7 @@ class SandboxDriver(Driver):
         sw.stop(self._src)
 
     def activate_dst(self):
-        """Pindahkan tujuan ke port sumber: berhenti di port sementara, nyalakan lagi di port live."""
+        """Move the target to the port of the source: stop it on the temporary port, start it again on the live port."""
         self.calls.append("activate")
         d = self.dst
         assert d is not None
@@ -206,7 +206,7 @@ class SandboxDriver(Driver):
 
 
 def _restart(i):
-    """Nyalakan kembali instance yang datadirnya sudah ada (tanpa inisialisasi)."""
+    """Start an instance again whose datadir already exists (no initialization)."""
     if i.eng == "pgsql":
         sw.sh([i.bin + "pg_ctl", "-D", i.datadir, "-l", i.log, "-w", "-t", "60", "-o", f"-p {i.port} -c listen_addresses=127.0.0.1 -c unix_socket_directories={i.run}", "start"])
         i.started = True
@@ -239,7 +239,7 @@ def _restart(i):
 
 
 def strip_pg_freeze(datadir):
-    """Hapus baris beku dari postgresql.auto.conf agar data lama bisa dinyalakan normal kelak."""
+    """Remove the freeze lines from postgresql.auto.conf so that the old data can be started normally later."""
     p = Path(datadir) / "postgresql.auto.conf"
     try:
         lines = p.read_text().splitlines()

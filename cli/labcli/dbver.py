@@ -1,8 +1,8 @@
-"""Versi aktif tiap mesin database: satu sumber kebenaran.
+"""Active version of every database engine: the single source of truth.
 
-Berkas ~/.config/macminiops/db-versions.json menyimpan {"mariadb": "11.8", "mysql": "8.4", "pgsql": "17"}. Bila tidak ada,
-dipakai nilai bawaan (yang berjalan saat fitur ini dibuat). Semua kode yang butuh nama formula, folder bin, atau label
-membaca dari sini, supaya `lab db switch` cukup mengubah satu nilai.
+The file ~/.config/macminiops/db-versions.json stores {"mariadb": "11.8", "mysql": "8.4", "pgsql": "17"}. When it is missing, the default values are used
+(those that were running when this feature was made). All code that needs a formula name, a bin folder or a label reads it from here, so that
+`lab db switch` only has to change one value.
 """
 
 import json
@@ -16,7 +16,7 @@ VAR = "/opt/homebrew/var"
 DEFAULTS = {"mariadb": "11.8", "mysql": "8.4", "pgsql": "17"}
 FORMULA = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}
 LABEL = {"mariadb": "MariaDB", "mysql": "MySQL", "pgsql": "PostgreSQL"}
-DUMPS = {"pgsql": "postgres-all.sql.gz", "mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz"}  # nama dump di folder backup (ditulis cli/backup.sh)
+DUMPS = {"pgsql": "postgres-all.sql.gz", "mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz"}  # dump names in a backup folder, set by cli/backup.sh
 VER_RE = re.compile(r"^[0-9]{1,2}(\.[0-9]{1,2})?\Z")  # PG: 17, 18. MySQL/MariaDB: 8.4, 11.8, 10.11
 
 
@@ -57,13 +57,13 @@ def save(eng, ver, path=None):
 
 
 SERVICE_DEFAULT = {"mariadb": "launchd", "mysql": "brew", "pgsql": "brew"}
-SERVICE_ID = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}  # id di services.CATALOG (`lab service start <id>`)
+SERVICE_ID = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}  # id in services.CATALOG (`lab service start <id>`)
 LAUNCHD_LABEL = {"mariadb": "com.macminiops.mariadb", "mysql": "com.macminiops.mysql"}
 
 
 def service_kind(eng, path=None):
-    """Cara layanan dijalankan: 'brew' (brew services) atau 'launchd' (plist com.macminiops.*). MySQL berpindah ke launchd
-    setelah `lab db switch`, karena brew services memaksa datadir tetap var/mysql."""
+    """How the service is run: 'brew' (brew services) or 'launchd' (plist com.macminiops.*). MySQL moves to launchd after `lab db switch`, because brew
+    services forces the datadir to stay var/mysql."""
     p = Path(path) if path else conf_path()
     try:
         v = json.loads(p.read_text()).get("service", {}).get(eng)
@@ -106,7 +106,8 @@ def label(eng, ver=None):
 
 
 def datadir(eng, ver=None):
-    """Folder data versi itu. PostgreSQL selalu per versi. MySQL dan MariaDB: folder tetap bawaan Homebrew, atau folder berakhiran versi setelah `lab db switch`."""
+    """Data folder of that version. PostgreSQL always has one per version. MySQL and MariaDB: the fixed default folder of Homebrew, or a folder that ends in
+    the version after `lab db switch`."""
     v = ver or active(eng)
     if eng == "pgsql":
         return f"{VAR}/{FORMULA[eng]}@{v}"

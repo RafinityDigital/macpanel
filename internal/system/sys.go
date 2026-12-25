@@ -19,8 +19,8 @@ func SysDisk(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	core.LabJSON(a, w, []string{"sys", "disk", "--cached"}, 120e9, "gagal menghitung pemakaian disk")
 }
 
-// SysDiskRecount: POST /api/sys/disk/recount. Menghitung ulang pemakaian per folder (du, belasan detik) sebagai job;
-// GET /api/sys/disk menampilkan hasil tersimpan seketika supaya tab Ruang disk tidak menunggu du.
+// SysDiskRecount: POST /api/sys/disk/recount. Counts the usage per folder again (du, more than ten seconds) as a job; GET /api/sys/disk shows the stored result
+// at once so that the Disk space tab does not wait for du.
 func SysDiskRecount(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
@@ -29,18 +29,18 @@ func SysDiskRecount(a *core.App, w http.ResponseWriter, r *http.Request, ss *sto
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "disk_recount", "", []string{"sys", "disk"}, ""))
 }
 
-// SysVolumes: semua disk/volume yang terpasang (internal, eksternal, jaringan).
+// SysVolumes: all mounted disks/volumes (internal, external, network).
 func SysVolumes(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"sys", "volumes"}, 30e9, "gagal membaca daftar disk")
 }
 
-// SysVol: GET /api/sys/vol. Hasil telusur disk eksternal yang tersimpan (pemakaian per folder + file besar). Hanya membaca.
+// SysVol: GET /api/sys/vol. The stored scan result of an external disk (usage per folder + large files). Read-only.
 func SysVol(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"sys", "vol", "last"}, 30e9, "gagal membaca hasil telusur disk")
 }
 
-// SysVolScan: POST /api/sys/vol/scan {mount}. Menelusuri satu disk eksternal (maks 180 detik) sebagai job.
-// Jalur hanya disaring bentuknya di sini; CLI mencocokkannya ke daftar disk eksternal yang benar-benar terpasang.
+// SysVolScan: POST /api/sys/vol/scan {mount}. Scans one external disk (at most 180 seconds) as a job. Only the format of the path is checked here; the CLI
+// matches it against the list of external disks that are really mounted.
 func SysVolScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{ Mount string }
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
@@ -73,7 +73,7 @@ func SysKill(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "proc_kill", pid, a.Mutate([]string{"sys", "kill", pid}, ""))
 }
 
-// SysDNS: GET /api/sys/dns. Tiap pemeriksaan di `lab sys dns` dibatasi 1 sampai 2 detik, jadi batas di sini hanya jaring pengaman.
+// SysDNS: GET /api/sys/dns. Every check in `lab sys dns` is limited to 1 to 2 seconds, so the limit here is only a safety net.
 func SysDNS(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"sys", "dns"}, 15*time.Second, "gagal membaca DNS")
 }

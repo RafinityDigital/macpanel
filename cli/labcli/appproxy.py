@@ -1,12 +1,12 @@
-"""Proxy koneksi aktif untuk aplikasi Docker di katalog (mulai dari ScopeWeaver).
+"""Proxy of the active connection for Docker apps in the catalog (starting with ScopeWeaver).
 
-ScopeWeaver SENGAJA mengabaikan HTTP_PROXY dari lingkungan; ia punya pengaturan sendiri, "global egress proxy" untuk semua lalu lintas ke target
-("so no host leaks the real source IP"), disimpan di tabel `settings` PostgreSQL-nya dan dibaca saat start. Karena itu proxy diatur dengan
-menulis satu baris itu lalu merestart container aplikasi, bukan lewat variabel lingkungan.
+ScopeWeaver ignores HTTP_PROXY from the environment ON PURPOSE; it has its own setting, a "global egress proxy" for all traffic to targets ("so no host leaks
+the real source IP"), stored in the `settings` table of its PostgreSQL and read at start. That is why the proxy is set by writing that one row and then
+restarting the app container, not through an environment variable.
 
-Keamanan: nilai yang boleh ditulis hanya `socks5://host.docker.internal:<port>` atau kosong (regex ketat), dan SQL-nya tetap, jadi tidak ada
-ruang injeksi. Tanpa shell dari string. Proxy hanya dinyalakan bila koneksi aktif melayani.
-Nama `uses_warp` dan berkas `warp-apps.json` dipertahankan demi kompatibilitas; artinya "memakai proxy dari panel", lewat koneksi apa pun.
+Security: the only values that may be written are `socks5://host.docker.internal:<port>` or empty (strict regex), and the SQL is fixed, so there is no room for
+injection. No shell from a string. The proxy is only turned on when the active connection is serving. The name `uses_warp` and the file `warp-apps.json` are
+kept for compatibility; they mean "uses the panel's proxy", through any connection.
 """
 
 import json
@@ -22,7 +22,7 @@ from labcli.core import HOME
 from labcli.warp import PROXY_PORT, WarpError, egress_info, not_serving, panel_port
 
 STATE = HOME / ".config" / "macminiops" / "warp-apps.json"
-VAL_RE = re.compile(r"socks5://host\.docker\.internal:[0-9]{2,5}")  # selalu dipakai dengan fullmatch: `$` juga cocok sebelum newline akhir
+VAL_RE = re.compile(r"socks5://host\.docker\.internal:[0-9]{2,5}")  # always used with fullmatch: `$` also matches before a final newline
 IDENT_RE = re.compile(r"[a-z][a-z0-9_]{0,31}")
 ENV_RE = re.compile(r"^([A-Z_]+)=(.*)$")
 
@@ -32,12 +32,12 @@ def our_value(port=PROXY_PORT):
 
 
 def is_ours(value):
-    """Nilai buatan panel, juga bila koneksi aktif sudah berganti sejak aplikasi dinyalakan."""
+    """A value made by the panel, also when the active connection has changed since the app was turned on."""
     return bool(value and VAL_RE.fullmatch(value)) and panel_port(int(value.rsplit(":", 1)[1]))
 
 
 def spec(m):
-    """Konfigurasi proxy di manifest aplikasi, atau None bila aplikasi tidak mendukungnya."""
+    """The proxy configuration in the app's manifest, or None when the app does not support it."""
     p = m.get("proxy")
     if not isinstance(p, dict) or p.get("kind") != "pg_setting":
         return None
@@ -55,7 +55,7 @@ def need_spec(m):
 
 
 def mask(value):
-    """Nilai untuk ditampilkan: tanpa user:password. Bendera `login` bila ada kredensial."""
+    """The value for display: without user:password. The flag `login` is set when there are credentials."""
     if not value:
         return {"shown": "", "login": False}
     try:
@@ -124,14 +124,14 @@ PREV_RE = re.compile(r"(https?|socks5)://[A-Za-z0-9._~:@%+=-]{1,250}")
 
 
 def restore_value(rec):
-    """Nilai yang dikembalikan saat dimatikan: proxy lama milik pengguna bila ada DAN aman disisipkan ke SQL literal, selain itu kosong."""
+    """The value that is put back when turned off: the user's old proxy if there is one AND it is safe to insert into an SQL literal, otherwise empty."""
     prev = (rec or {}).get("prev", "")
     return prev if isinstance(prev, str) and PREV_RE.fullmatch(prev) else ""
 
 
 def write_value(m, pg, value, restoring=False):
-    """Satu-satunya jalan menulis ke database aplikasi. Menyalakan hanya boleh menulis nilai kita (pola tepat); hanya jalur pengembalian
-    (`restoring=True`, nilai sudah lolos restore_value) yang boleh menulis proxy lama milik pengguna."""
+    """The only way to write to the app's database. Turning on may only write the panel's value (exact pattern); only the path that puts things back
+    (`restoring=True`, the value has already passed restore_value) may write the user's old proxy."""
     ok = value == "" or VAL_RE.fullmatch(value) or (restoring and PREV_RE.fullmatch(value))
     if not ok:
         raise WarpError("nilai proxy ditolak")
@@ -140,7 +140,7 @@ def write_value(m, pg, value, restoring=False):
 
 
 def reachable(pg, port=PROXY_PORT):
-    """Dari jaringan container: apakah proxy lokal di Mac terjangkau lewat host.docker.internal."""
+    """From the container network: whether the local proxy on the Mac can be reached through host.docker.internal."""
     img = _dk(["inspect", pg, "--format", "{{.Config.Image}}"]).stdout.strip()
     if not img:
         return False
@@ -195,13 +195,13 @@ def apps_status(probe=True):
     from labcli import dockerproxy as dp
 
     cat = [m for m in da.manifests().values() if spec(m)]
-    # Hanya yang benar-benar terpasang: aplikasi katalog yang sudah dihapus tidak boleh tetap tampil di daftar.
+    # Only the ones that are really installed: a catalog app that was removed must not stay in the list.
     apps = [a for a in (app_status(m, probe) for m in cat) if a["state"] in ("running", "stopped")]
     docker = False
     try:
         docker = bool(dkr.running())
         apps += dp.status(exclude={m["dir"] for m in cat}, probe=probe)
-    except (OSError, subprocess.SubprocessError):  # Docker yang gagal menjawab tidak boleh merusak daftar katalog
+    except (OSError, subprocess.SubprocessError):  # a Docker that fails to answer must not break the catalog list
         pass
     apps.sort(key=lambda a: str(a.get("name", "")).lower())
     return {"apps": apps, "docker": docker}
@@ -222,7 +222,7 @@ def app_set(app_id, on):
     if cat is None or not spec(cat):
         from labcli import dockerproxy as dp
 
-        if cat is not None:  # ada di katalog tetapi tanpa dukungan proxy bawaan: jangan ditangani lewat jalur umum
+        if cat is not None:  # in the catalog but without built-in proxy support: do not handle it through the general path
             raise WarpError(f"aplikasi '{app_id}' tidak mendukung proxy dari panel")
         return dp.set_project(app_id, on)
     m = cat
@@ -244,16 +244,16 @@ def app_set(app_id, on):
         if value and not is_ours(value):
             if not PREV_RE.fullmatch(value):
                 raise WarpError("proxy yang terpasang di aplikasi ini berisi karakter yang tidak bisa dikembalikan nanti; catat lalu kosongkan dulu di aplikasinya")
-            save_state(dict(state, **{app_id: {"prev": value}}))  # proxy milik pengguna sendiri: simpan, kembalikan saat dimatikan
+            save_state(dict(state, **{app_id: {"prev": value}}))  # the user's own proxy: save it, put it back when turned off
         write_value(m, pg, ours)
     else:
         if not is_ours(value):
-            return "tidak ada yang perlu dikembalikan"  # bukan proxy kita: jangan disentuh
+            return "tidak ada yang perlu dikembalikan"  # not a proxy of the panel: leave it alone
         write_value(m, pg, restore_value(state.get(app_id)), restoring=True)
         save_state({k: v for k, v in state.items() if k != app_id})
     try:
         _restart(m)
-    except WarpError:  # aplikasinya masih berjalan dengan nilai lama: catatannya harus sama, supaya percobaan berikutnya merestart lagi
+    except WarpError:  # the app is still running with the old value: the record must match, so that the next attempt restarts it again
         write_value(m, pg, value, restoring=True)
         save_state(state)
         raise

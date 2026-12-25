@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { setLang, t } from "./index";
 
-// Halaman yang menampilkan atau mengenali teks server: dalam bahasa Inggris tidak boleh tersisa teks Indonesia, dan keadaan halamannya harus sama.
+// Pages that show or recognize server texts: in English no Indonesian text may be left, and the state of the page must be the same.
 const body = (error: string, status = 404) => ({ status, json: { error } });
 const REPLY: Record<string, { status?: number; json: unknown }> = {};
 vi.stubGlobal("fetch", async (url: string) => {
@@ -40,7 +40,7 @@ for (const lang of ["id", "en"] as const) {
   });
 }
 
-it("en: log audit menerjemahkan pelaku dan keadaan, nama situs apa adanya", async () => {
+it("en: the audit log translates the actor and the state, site names stay as they are", async () => {
   setLang("en");
   REPLY["/api/audit"] = { json: { rows: [{ id: 2, at: 1, user: "otomatis", action: "auto_update", detail: "lokal -> mulai", ip: "" }, { id: 1, at: 1, user: "admin", action: "vhost_add", detail: "toko -> gagal", ip: "192.0.2.1" }], next: 0, total: 2 } };
   render(<Activity />);
@@ -50,7 +50,7 @@ it("en: log audit menerjemahkan pelaku dan keadaan, nama situs apa adanya", asyn
   expect(screen.queryByText("otomatis")).toBeNull();
 });
 
-it("en: alasan data suhu dan jaringan dari lab diterjemahkan", () => {
+it("en: the reasons from lab for the temperature and network data are translated", () => {
   setLang("en");
   const now = { at: 100, source: "none", temps: {}, errors: ["macmon tidak terpasang", "tidak ada sumber suhu (pasang macmon: brew install macmon)"] };
   expect(freshness({ now, stale: false } as unknown as HwData, 100).text).toBe("no temperature source (install macmon: brew install macmon)");
@@ -58,7 +58,7 @@ it("en: alasan data suhu dan jaringan dari lab diterjemahkan", () => {
   expect(netFreshness({ now: net, stale: false } as unknown as NetData, 100).text).toBe("tailscale status failed or returned unknown output");
 });
 
-it("en: baris berkas di luar folder pada pemakaian disk", async () => {
+it("en: the row for files outside any folder in the disk usage", async () => {
   setLang("en");
   const scan = { mount: "/Volumes/SSD", at: 1, dirs: [{ name: "(file di akar)", bytes: 2e9 }, { name: "Foto", bytes: 1e9 }], large: [], unreadable: [], complete: true, truncated: false };
   const vol = { mount: "/Volumes/SSD", name: "SSD", total: 1e12, free: 5e11, used: 5e11, kind: "external", fs: "apfs" };
@@ -67,7 +67,7 @@ it("en: baris berkas di luar folder pada pemakaian disk", async () => {
   expect(screen.queryByText("(file di akar)")).toBeNull();
 });
 
-it("perkiraan memori memakai pemisah desimal bahasa UI", () => {
+it("the memory estimate uses the decimal separator of the UI language", () => {
   setLang("id");
   expect(ramLabel(1536)).toBe("~1,5 GB");
   setLang("en");

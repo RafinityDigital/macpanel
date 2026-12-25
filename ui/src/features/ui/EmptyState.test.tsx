@@ -27,7 +27,7 @@ describe("EmptyState", () => {
     });
   }
 
-  it("ok dan search diumumkan (role=status); start dan off tidak", () => {
+  it("ok and search are announced (role=status); start and off are not", () => {
     for (const kind of kinds) {
       const { container, unmount } = render(<EmptyState kind={kind} title="x" />);
       const role = (container.querySelector(".es") as HTMLElement).getAttribute("role");
@@ -36,7 +36,7 @@ describe("EmptyState", () => {
     }
   });
 
-  it("aksi terpanggil; tombol utama hanya di jenis start kecuali diminta", () => {
+  it("the action is called; a primary button only for the start kind unless requested", () => {
     const go = vi.fn();
     render(<EmptyState kind="start" icon={Package} title="Belum ada" action={{ label: "Tambah", onClick: go }} />);
     const b = screen.getByRole("button", { name: "Tambah" });
@@ -52,7 +52,7 @@ describe("EmptyState", () => {
     expect(screen.getByRole("button", { name: "Nyalakan" }).className).toContain("btn-primary");
   });
 
-  it("aksi tanpa onClick dengan href menjadi tautan; tautan luar dibuka di tab baru dengan aman", () => {
+  it("an action without onClick but with href becomes a link; an external link opens safely in a new tab", () => {
     render(<EmptyState kind="off" title="Mati" action={{ label: "Buka", href: "#/docker" }} secondary={{ label: "Panduan", href: "https://example.com/x" }} />);
     expect(screen.getByRole("link", { name: "Buka" }).getAttribute("href")).toBe("#/docker");
     const ext = screen.getByRole("link", { name: "Panduan" });
@@ -60,19 +60,19 @@ describe("EmptyState", () => {
     expect(ext.getAttribute("rel")).toContain("noopener");
   });
 
-  it("aksi nonaktif tidak terpanggil", () => {
+  it("a disabled action is not called", () => {
     const go = vi.fn();
     render(<EmptyState kind="start" title="x" action={{ label: "Buat", onClick: go, disabled: true }} />);
     fireEvent.click(screen.getByRole("button", { name: "Buat" }));
     expect(go).not.toHaveBeenCalled();
   });
 
-  it("varian ringkas memberi kelas es-compact", () => {
+  it("the compact variant gives the class es-compact", () => {
     const { container } = render(<EmptyState kind="ok" compact title="x" />);
     expect(container.querySelector(".es-compact")).toBeTruthy();
   });
 
-  it("search: menyebut kueri dan tombol Hapus pencarian; tanpa kueri berarti saringan: Reset filter", () => {
+  it("search: names the query and has the Hapus pencarian button; no query means that a filter is active: Reset filter", () => {
     const clear = vi.fn();
     render(<EmptySearch q="  redis " onClear={clear} />);
     expect(screen.getByText("Tidak ada yang cocok dengan “redis”")).toBeTruthy();
@@ -84,7 +84,7 @@ describe("EmptyState", () => {
     expect(clear).toHaveBeenCalledTimes(2);
   });
 
-  it("bahasa Inggris memakai teks Inggris", () => {
+  it("English uses the English text", () => {
     setLang("en");
     render(<EmptySearch q="abc" onClear={() => {}} />);
     expect(screen.getByText("Nothing matches “abc”")).toBeTruthy();
@@ -92,8 +92,8 @@ describe("EmptyState", () => {
   });
 });
 
-describe("State dengan keadaan kosong", () => {
-  it("emptyState kaya dirender lengkap dengan aksinya", () => {
+describe("State with an empty state", () => {
+  it("a rich emptyState is rendered in full, with its action", () => {
     const go = vi.fn();
     render(
       <State loading={false} error="" empty emptyState={{ kind: "ok", title: "Semua sudah terbaru", desc: "Diperiksa tadi.", action: { label: "Periksa lagi", onClick: go } }}>
@@ -106,7 +106,7 @@ describe("State dengan keadaan kosong", () => {
     expect(screen.queryByText("isi")).toBeNull();
   });
 
-  it("emptyText lama tetap didukung (kompatibel), tampil sebagai EmptyState ringkas", () => {
+  it("the old emptyText is still supported (compatible) and shows as a compact EmptyState", () => {
     const { container } = render(
       <State loading={false} error="" empty emptyText="Kosong lama">
         isi
@@ -116,7 +116,7 @@ describe("State dengan keadaan kosong", () => {
     expect(container.querySelector(".es.es-compact")).toBeTruthy();
   });
 
-  it("galat dan memuat tetap didahulukan dari kosong", () => {
+  it("error and loading still come before empty", () => {
     render(<State loading={false} error="putus" empty emptyState={{ kind: "ok", title: "Beres" }}>x</State>);
     expect(screen.queryByText("Beres")).toBeNull();
     expect(screen.getByRole("alert")).toBeTruthy();
@@ -140,8 +140,8 @@ function Harness() {
   );
 }
 
-describe("reset pencarian benar-benar mengosongkan kueri dan saringan", () => {
-  it("Hapus pencarian mengosongkan kotak cari dan memunculkan semua item lagi", () => {
+describe("resetting the search really clears the query and the filter", () => {
+  it("the Hapus pencarian button clears the search box and brings back all items", () => {
     render(<Harness />);
     const box = screen.getByRole("searchbox") as HTMLInputElement;
     fireEvent.change(box, { target: { value: "zzz" } });
@@ -151,11 +151,11 @@ describe("reset pencarian benar-benar mengosongkan kueri dan saringan", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(ITEMS.length);
   });
 
-  it("kueri + saringan sekaligus: satu klik mengembalikan saringan ke Semua juga", () => {
+  it("query + filter at once: one click puts the filter back to All as well", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /^B/ }));
     const box = screen.getByRole("searchbox") as HTMLInputElement;
-    fireEvent.change(box, { target: { value: "nginx" } }); // nginx ada di saringan A, bukan B
+    fireEvent.change(box, { target: { value: "nginx" } }); // nginx is in filter A, not B
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Hapus pencarian" }));
     expect(box.value).toBe("");

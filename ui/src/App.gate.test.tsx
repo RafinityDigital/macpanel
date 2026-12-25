@@ -6,7 +6,7 @@ vi.hoisted(() => {
   Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) });
   window.scrollTo = () => {};
 });
-// Halaman tidak ikut diuji di sini: yang diperiksa hanya gerbang masuk App.
+// The pages are not tested here: only the sign-in gate of App is.
 vi.mock("./pages/Overview", () => ({ default: () => <p>isi ringkasan</p> }));
 
 import App from "./App";
@@ -40,7 +40,7 @@ const meHits = () => hits.filter((u) => u === "/api/me").length;
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const OUT: Reply = [401, { error: "unauthenticated", code: "err.common.not_signed" }];
 
-describe("App: kapan formulir masuk tampil", () => {
+describe("App: when the sign-in form appears", () => {
   it("the version at the bottom of the menu is not on the login page and is requested again after signing in", async () => {
     let signedIn = false;
     routes["/api/me"] = () => (signedIn ? [200, ME] : OUT);
@@ -58,7 +58,7 @@ describe("App: kapan formulir masuk tampil", () => {
     expect([link.textContent, link.getAttribute("href"), link.getAttribute("aria-label")]).toEqual(["v9.8.7", "#/pengaturan/tentang", "Tentang MacPanel v9.8.7"]);
   });
 
-  it("401 dari /api/me menampilkan formulir masuk, tanpa keterangan sesi berakhir", async () => {
+  it("401 from /api/me shows the sign-in form, without a note that the session has ended", async () => {
     routes["/api/me"] = OUT;
     render(<App />);
     await flush();
@@ -80,7 +80,7 @@ describe("App: kapan formulir masuk tampil", () => {
       expect(document.body.textContent).toMatch(want);
       expect(document.body.textContent).not.toMatch(/<html>|Failed to fetch/);
       const n = meHits();
-      await flush(5000); // galat yang sama lagi tetap dicoba ulang
+      await flush(5000); // the same error again is still retried
       await flush(5000);
       expect(meHits()).toBe(n + 2);
       routes["/api/me"] = [200, ME];
@@ -89,7 +89,7 @@ describe("App: kapan formulir masuk tampil", () => {
     });
   }
 
-  it("tombol Coba lagi dan kembalinya jaringan mencoba seketika", async () => {
+  it("the retry button (`Coba lagi`) and the network coming back both try again at once", async () => {
     routes["/api/me"] = "putus";
     render(<App />);
     await flush();
@@ -104,8 +104,8 @@ describe("App: kapan formulir masuk tampil", () => {
   });
 });
 
-describe("App: sesi habis di tengah kerja", () => {
-  it("formulir masuk menjelaskan sebabnya", async () => {
+describe("App: the session ends in the middle of work", () => {
+  it("the sign-in form explains why", async () => {
     render(<App />);
     await flush();
     routes["/api/sites"] = OUT;
@@ -113,7 +113,7 @@ describe("App: sesi habis di tengah kerja", () => {
     expect(screen.getByText(/Sesi Anda sudah berakhir/)).toBeTruthy();
   });
 
-  it("sesi habis saat dialog verifikasi ulang terbuka: dialognya tertutup dan formulir masuk tampil", async () => {
+  it("the session ends while the step-up verification dialog is open: the dialog closes and the sign-in form appears", async () => {
     render(<App />);
     await flush();
     routes["/api/sites"] = [403, { error: "x", code: "err.core.password_reverification_required" }];
@@ -125,10 +125,10 @@ describe("App: sesi habis di tengah kerja", () => {
     await flush();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText(/Sesi Anda sudah berakhir/)).toBeTruthy();
-    expect(ended).toBe(true); // aksi yang menunggu dialog selesai dengan galat, tidak menggantung
+    expect(ended).toBe(true); // the action that waits for the dialog ends with an error, it does not hang
   });
 
-  it("keluar tanpa jawaban server mengatakan sesi mungkin masih aktif", async () => {
+  it("signing out without an answer from the server says that the session may still be active", async () => {
     render(<App />);
     await flush();
     routes["/api/auth/logout"] = "putus";
@@ -139,8 +139,8 @@ describe("App: sesi habis di tengah kerja", () => {
   });
 });
 
-describe("Baki pekerjaan", () => {
-  it("pekerjaan yang sedang berjalan tetap terlihat walau antrean lebih baru dan lebih banyak dari yang muat", async () => {
+describe("Job tray", () => {
+  it("a running job stays visible even when the queued ones are newer and more than fit", async () => {
     const row = (id: number, status: string) => ({ id, at: 1, started: 1, ended: 0, action: `backup_run ${id}`, status, user: "admin", code: 0, size: 0 });
     routes["/api/jobs/active"] = [200, { jobs: [row(1, "berjalan"), ...[2, 3, 4, 5, 6].map((i) => row(i, "antre"))] }];
     for (let i = 1; i <= 6; i++) routes[`/api/jobs/${i}`] = [200, { status: i === 1 ? "berjalan" : "antre", output: "" }];
@@ -152,7 +152,7 @@ describe("Baki pekerjaan", () => {
   });
 });
 
-describe("Masuk", () => {
+describe("Sign-in", () => {
   const toCode = async () => {
     routes["/api/me"] = OUT;
     routes["/api/auth/login"] = [200, { need_totp: true, csrf: "x" }];
@@ -165,7 +165,7 @@ describe("Masuk", () => {
     type("Kode 6 digit atau kode recovery", "123456");
   };
 
-  it("tahap kata sandi kedaluwarsa: kembali ke kata sandi, bukan terjebak di kolom kode", async () => {
+  it("the password step has expired: back to the password, not stuck in the code field", async () => {
     await toCode();
     routes["/api/auth/totp"] = OUT;
     fireEvent.submit(document.querySelector("form")!);
@@ -174,7 +174,7 @@ describe("Masuk", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/Waktu untuk memasukkan kode sudah habis/);
   });
 
-  it("kode salah tetap di kolom kode", async () => {
+  it("a wrong code stays in the code field", async () => {
     await toCode();
     routes["/api/auth/totp"] = [401, { error: "kode salah", code: "err.auth.wrong_code" }];
     fireEvent.submit(document.querySelector("form")!);
@@ -183,7 +183,7 @@ describe("Masuk", () => {
     expect(screen.getByRole("alert").textContent).toBe("Kode salah");
   });
 
-  it("panel baru terbuka setelah peran terbaca: /api/me yang gagal tidak membuka tampilan admin untuk viewer", async () => {
+  it("the panel opens only after the role has been read: a failing /api/me does not open the admin view for a viewer", async () => {
     await toCode();
     routes["/api/auth/totp"] = [200, { ok: true, csrf: "y" }];
     routes["/api/me"] = [500, { error: "galat" }];

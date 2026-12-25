@@ -30,7 +30,7 @@ describe("ProcessMenu", () => {
   };
   const names = () => screen.queryAllByRole("button").filter((b) => b.className.includes("proc-row")).map((b) => b.querySelector(".proc-name")?.textContent);
 
-  it("tab menyaring per status dan terputus ikut Gagal", async () => {
+  it("the tabs filter by status, and terputus goes under Failed", async () => {
     render(<ProcessMenu />);
     await openMenu();
     await waitFor(() => expect(names().length).toBe(5));
@@ -43,7 +43,7 @@ describe("ProcessMenu", () => {
     expect(document.querySelector(".proc-empty")).toBeTruthy();
   });
 
-  it("jumlah di tiap tab sama dengan isinya", async () => {
+  it("the count on each tab equals its content", async () => {
     render(<ProcessMenu />);
     await openMenu();
     await waitFor(() => expect(names().length).toBe(5));
@@ -51,7 +51,7 @@ describe("ProcessMenu", () => {
     expect(counts).toEqual({ "ptab-all": "5", "ptab-berjalan": "0", "ptab-antre": "0", "ptab-selesai": "2", "ptab-gagal": "2", "ptab-timeout": "1" });
   });
 
-  it("bila ada yang berjalan, tab Berjalan dibuka lebih dulu; job aktif ikut walau tidak di riwayat terbaru", async () => {
+  it("when something is running, the Running tab opens first; an active job is included even when it is not in the recent history", async () => {
     active = rows({ 99: "berjalan", 98: "antre" });
     render(<ProcessMenu />);
     await openMenu();
@@ -61,7 +61,7 @@ describe("ProcessMenu", () => {
     expect(names()).toEqual(["Deploy s98"]);
   });
 
-  it("Escape menutup popover dan mengembalikan fokus ke tombol", async () => {
+  it("Escape closes the popover and returns the focus to the button", async () => {
     render(<ProcessMenu />);
     await openMenu();
     fireEvent.keyDown(document, { key: "Escape" });
@@ -69,7 +69,7 @@ describe("ProcessMenu", () => {
     expect(document.activeElement?.className).toContain("proc-btn");
   });
 
-  it("memilih tab sebelum data pertama tiba tidak ditimpa tab otomatis", async () => {
+  it("a tab chosen before the first data arrives is not overridden by the automatic tab", async () => {
     active = rows({ 99: "berjalan" });
     render(<ProcessMenu />);
     await openMenu();
@@ -79,7 +79,7 @@ describe("ProcessMenu", () => {
     expect(screen.getByRole("tab", { name: /Selesai|Done/ }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("panah kanan memindahkan tab aktif dan fokus", async () => {
+  it("the right arrow moves the active tab and the focus", async () => {
     render(<ProcessMenu />);
     await openMenu();
     const first = screen.getByRole("tab", { name: /Semua|All/ });
@@ -88,7 +88,7 @@ describe("ProcessMenu", () => {
     expect(first.getAttribute("tabindex")).toBe("-1");
   });
 
-  it("pekerjaan panel tidak pernah disebut proses; proses hanya untuk proses macOS", () => {
+  it("panel jobs are never called processes; process is only for macOS processes", () => {
     for (const l of Object.values(LOCALES)) {
       const about = Object.entries(l.messages).filter(([k]) => /^(proc\.|tray\.|ops\.(act|job|del|hist)\.|empty\.jobs\.|err\.jobs\.|audit\.act\.job_|dev\.docker\.powerFail)/.test(k));
       expect(about.length).toBeGreaterThan(60);
@@ -97,12 +97,12 @@ describe("ProcessMenu", () => {
     }
   });
 
-  it("pembungkus .proc adalah flex, jika tidak tombol Pekerjaan lebih pendek dari tetangganya di header", () => {
+  it("the .proc wrapper is flex, otherwise the Jobs button is shorter than its neighbors in the header", () => {
     const css = readFileSync("src/styles.css", "utf8");
     const rule = /^\.proc\s*\{([^}]*)\}/m.exec(css);
-    expect(rule, ".proc harus punya aturan CSS").toBeTruthy();
+    expect(rule, ".proc should have a CSS rule").toBeTruthy();
     expect(rule![1]).toMatch(/display:\s*flex/);
-    // .top-actions memakai align-items bawaan (stretch); jangan diganti center karena tombol akan berbeda tinggi
+    // .top-actions uses the default align-items (stretch); do not change it to center, because the buttons would differ in height
     const top = /^\.top-actions\s*\{([^}]*)\}/m.exec(css)![1];
     expect(top).not.toMatch(/align-items:\s*(center|flex-start|flex-end)/);
   });

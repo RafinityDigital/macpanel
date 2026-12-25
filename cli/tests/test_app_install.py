@@ -1,5 +1,5 @@
-"""`lab app install|remove`: pemasangan yang gagal di tengah harus bisa diulang, penghapusan yang gagal tidak boleh berakhir "OK", dan pesannya
-harus sesuai dengan yang benar-benar terhapus. Semua perintah ditiru; tidak ada paket, VM, atau LaunchAgent sungguhan yang disentuh."""
+"""`lab app install|remove`: an installation that fails halfway must be repeatable, a removal that fails must not end in "OK", and the messages must match what
+was really removed. Every command is faked; no real package, VM, or LaunchAgent is touched."""
 
 import argparse
 import contextlib
@@ -13,7 +13,7 @@ from labcli import services as sv
 class Mesin:
     def __init__(self, tmp):
         self.tmp = tmp
-        self.calls, self.gagal = [], set()  # gagal: potongan argv yang keluar 1
+        self.calls, self.gagal = [], set()  # `gagal`: pieces of argv that exit 1
         self.terpasang = {}
 
     def rc(self, c):
@@ -23,7 +23,7 @@ class Mesin:
         c = [str(x) for x in cmd]
         self.calls.append(c)
         rc = self.rc(c)
-        if c[1:2] == ["delete"] and not rc:  # seperti colima 0.10: VM dihapus, disk data TIDAK (perlu --data)
+        if c[1:2] == ["delete"] and not rc:  # like colima 0.10: the VM is deleted, the data disk is NOT (needs --data)
             for d in (sv.DK_VM / "x", sv.DK_VM):
                 d.unlink(missing_ok=True) if d.name == "x" else d.exists() and d.rmdir()
         return SimpleNamespace(returncode=rc, stdout="", stderr="galat tiruan" if rc else "")
@@ -97,7 +97,7 @@ def test_brew_app_install_and_remove(mesin, capsys, sid):
     app("remove", sid)
     assert name not in mesin.terpasang
     tail = mesin.calls[-2:]
-    assert tail[0][1:] == ["services", "stop", name] and tail[1][1:] == ["uninstall", name], "dihentikan dulu, baru dihapus"
+    assert tail[0][1:] == ["services", "stop", name] and tail[1][1:] == ["uninstall", name], "it should be stopped first, only then removed"
     app("remove", sid)
     assert "belum terpasang" in capsys.readouterr().out
 
@@ -117,12 +117,12 @@ def test_unknown_app_is_refused(mesin):
     for sid in ("nginx", "redis", "../x"):
         with pytest.raises(SystemExit):
             app("remove", sid)
-    assert mesin.calls == [], "layanan inti bukan aplikasi opsional"
+    assert mesin.calls == [], "a core service is not an optional app"
 
 
 @pytest.mark.parametrize("act,sid", [("install", "memcached"), ("remove", "memcached"), ("install", "docker"), ("remove", "docker")])
 def test_package_changes_share_one_lock_with_updates(mesin, act, sid, capsys):
-    """Pembaruan otomatis dan `lab update apply` memegang kunci yang sama; brew yang berjalan bersamaan mengacaukan rencana mereka."""
+    """Automatic updates and `lab update apply` hold the same lock; a brew that runs at the same time would upset their plans."""
     mesin.terpasang.update({"colima": "1.0"} if act == "remove" else {})
     if act == "remove":
         mesin.terpasang["memcached"] = "1.0"
@@ -140,17 +140,17 @@ def test_9router_failed_site_does_not_block_the_next_attempt(mesin, capsys):
     with pytest.raises(SystemExit):
         app("install", "9router")
     plist = sv.LAUNCH / f"{sv.NR_LABEL}.plist"
-    assert not plist.exists(), "plist = tanda 'terpasang': tidak boleh ada selama pemasangan belum selesai"
+    assert not plist.exists(), "plist = the 'installed' mark: it must not exist while the installation is not finished"
     mesin.gagal.clear()
     app("install", "9router")
     out = capsys.readouterr().out
     assert plist.exists() and (sv.SITES_DIR / "9router.conf").exists() and "OK: 9Router terpasang" in out
-    assert "https://9router.contoh" in out and "9router.lab" not in out, "akhiran domain dibaca dari mesin"
+    assert "https://9router.contoh" in out and "9router.lab" not in out, "the domain suffix should be read from the machine"
 
 
 def test_9router_installed_before_without_a_site_gets_its_site(mesin):
     app("install", "9router")
-    (sv.SITES_DIR / "9router.conf").unlink()  # keadaan yang ditinggalkan versi lama: plist ada, situs tidak
+    (sv.SITES_DIR / "9router.conf").unlink()  # the state an old version left behind: the plist exists, the site does not
     app("install", "9router")
     assert (sv.SITES_DIR / "9router.conf").exists()
 
@@ -192,7 +192,7 @@ def docker(mesin):
 
 
 def test_docker_remove_says_that_container_data_is_kept(docker, capsys):
-    """colima >= 0.9: `colima delete` tanpa --data menyisakan disk data (image, volume). Pesan lama mengaku semuanya terhapus."""
+    """colima >= 0.9: `colima delete` without --data leaves the data disk (images, volumes). The old message claimed that everything was deleted."""
     ext = docker.tmp / "Volumes/SSD/colima/_disks/colima"
     ext.mkdir(parents=True)
     dockerloc.LINK.symlink_to(ext)
@@ -214,8 +214,8 @@ def test_docker_remove_stops_when_the_vm_could_not_be_deleted(docker, capsys):
         app("remove", "docker")
     o = capsys.readouterr()
     assert e.value.code == 1 and "VM Docker gagal dihapus" in o.err and "OK" not in o.out
-    assert docker.terpasang and not docker.n("uninstall"), "tanpa biner colima VM-nya tidak bisa dihapus lagi"
-    assert (sv.LAUNCH / f"{sv.DK_LABEL}.plist").exists(), "tetap tampil terpasang supaya bisa dicoba lagi"
+    assert docker.terpasang and not docker.n("uninstall"), "without the colima binary the VM can no longer be deleted"
+    assert (sv.LAUNCH / f"{sv.DK_LABEL}.plist").exists(), "it should still be shown as installed so that it can be tried again"
     docker.gagal.clear()
     with contextlib.suppress(SystemExit):
         app("remove", "docker")

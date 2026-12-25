@@ -9,13 +9,13 @@ import { labOutput } from "../../serverText";
 type Job = JobRowInfo;
 
 export function StatusChip({ s }: { s: string }) {
-  useT(); // ikut berganti saat bahasa berubah
+  useT(); // updates when the language changes
   return <Chip tone={statusTone(s)} busy={s === "berjalan"}>{jobStatusText(s)}</Chip>;
 }
 
 const SUM_TONE = { ok: "ok", done: "ok", fail: "bad", failStep: "bad", strong: "bad", partial: "warn", warn: "warn", tip: "warn" } as const;
 
-/** Baris ringkasan hasil (OK:/GAGAL:/PERINGATAN:/SARAN:) dari keluaran lab dalam bahasa UI. Keluaran mentah tetap ditampilkan terpisah. */
+/** Summary lines of the result (OK:/GAGAL:/PERINGATAN:/SARAN:) from the lab output, in the UI language. The raw output is still shown separately. */
 export function JobSummary({ output, compact }: { output: string; compact?: boolean }) {
   const t = useT();
   const rows = jobSummary(output, compact ? 2 : 4);
@@ -31,7 +31,7 @@ export function JobSummary({ output, compact }: { output: string; compact?: bool
   );
 }
 
-/** Lama proses: selesai = ended-started; masih jalan = sampai sekarang (jam server); antre = "-". */
+/** Job duration: finished = ended-started; still running = until now (server clock); queued = "-". */
 export function durationOf(j: Pick<Job, "status" | "started" | "ended">): string {
   if (j.status === "antre" || !j.started) return "-";
   const end = isActive(j.status) ? serverNow() : j.ended || j.started;
@@ -56,8 +56,8 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
   const j = d.data;
   const live = !!j && isActive(j.status);
   const output = j?.output ?? "";
-  const log = useMemo(() => labOutput(output), [output, lang]); // hanya yang tampil; Salin memakai keluaran aslinya
-  // berhenti memuat ulang setelah job selesai: usePoll tetap berjalan, tetapi data tidak lagi berubah
+  const log = useMemo(() => labOutput(output), [output, lang]); // display only; Copy uses the original output
+  // stops reloading once the job has finished: usePoll keeps running, but the data no longer changes
   useEffect(() => {
     if (!copied) return;
     const h = setTimeout(() => setCopied(false), 2000);

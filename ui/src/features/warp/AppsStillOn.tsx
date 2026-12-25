@@ -5,7 +5,7 @@ import type { AppProxy } from "./model";
 import { appsStillOn } from "./proxyModel";
 import { useAct } from "./useAct";
 
-/** Sakelar proxy per aplikasi Docker sudah tidak ada di panel. Yang terlanjur menyala tetap harus bisa dimatikan dari sini. */
+/** The panel no longer has a proxy switch per Docker app. Where it was left on, it must still be possible to turn it off from here. */
 export default function AppsStillOn() {
   const t = useT();
   const q = usePoll(() => get<{ apps: AppProxy[] }>("/api/warp/apps?probe=0"), 60000);

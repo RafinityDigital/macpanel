@@ -5,7 +5,7 @@ import { useT } from "../../i18n";
 import { Alert, Modal } from "../../ui";
 import { revertFor } from "./model";
 
-/** Blokir satu port dari jaringan rumah, langsung dari baris layanannya. Tidak menghapus apa pun dan bisa dibatalkan, jadi tanpa mengetik ulang kata. */
+/** Block one port from the home network, straight from the row of its service. Deletes nothing and can be undone, so no word has to be retyped. */
 export default function BlockDialog({ port, name, onClose, onDone }: { port: number; name: string; onClose: () => void; onDone: () => Promise<void> }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -14,7 +14,7 @@ export default function BlockDialog({ port, name, onClose, onDone }: { port: num
     setBusy(true);
     setErr("");
     try {
-      // Server hanya menjawab berhasil bila helper sudah melihat aturannya berlaku.
+      // The server answers success only when the helper has seen the rule in force.
       await post("/api/firewall/rules", { port, mode: "tailnet", revert_after: revertFor("tailnet") });
       await onDone();
       onClose();

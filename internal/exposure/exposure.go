@@ -1,10 +1,9 @@
-// Package exposure: layanan yang mendengar di luar loopback dan terjangkau dari jaringan rumah.
-// Data dari `lab sys exposure` (lsof + sambungan TCP ke IP LAN), divalidasi ulang di sini. Satu temuan hanya muncul bila
-// layanan yang sama terlihat terbuka pada beberapa sampel berturut-turut: layanan yang baru naik tidak boleh langsung
-// membuat panik, tetapi yang terbuka berjam-jam harus terlihat (kasus Mailpit yang terbuka ke LAN tanpa terlihat).
+// Package exposure: services that listen outside loopback and can be reached from the home network. The data comes from `lab sys exposure` (lsof + TCP
+// connections to the LAN IP) and is validated again here. A finding appears only when the same service is seen open in several samples in a row: a service that
+// has just come up must not cause panic right away, but one that has been open for hours must show (the case of Mailpit, which was open to the LAN unnoticed).
 //
-// Batas yang jujur: lsof hanya melihat proses milik user ini. Layanan milik root (SSH, Screen Sharing) ditemukan dari
-// sambungan ke IP LAN dan dilaporkan sebagai "proses tidak terlihat" dengan tebakan nama dari nomor port.
+// Known limit: lsof only sees the processes of this user. Services of root (SSH, Screen Sharing) are found through the connection to the LAN IP and reported as
+// "process not visible", with a name guessed from the port number.
 package exposure
 
 import (
@@ -33,12 +32,11 @@ const (
 	allowKey       = "exposure_allow"
 )
 
-// DefaultAllow: pengecualian bawaan. nginx membuka 80/443 untuk semua antarmuka tetapi menolak (403) yang bukan dari
-// tailnet. "?:22" dan "?:5900" adalah SSH dan Screen Sharing (milik root, nama prosesnya tidak terlihat); pemilik
-// memutuskan membiarkannya (hanya login kunci / login macOS, dan berguna lewat Tailscale).
+// DefaultAllow: the default exceptions. nginx opens 80/443 on all interfaces but rejects (403) whatever does not come from the tailnet. "?:22" and "?:5900" are
+// SSH and Screen Sharing (owned by root, process name not visible); they are left open on purpose (only key login / macOS login, and useful over Tailscale).
 var DefaultAllow = []string{"nginx:80", "nginx:443", "?:22", "?:5900"}
 
-// Port yang menyimpan data: terbuka ke LAN dianggap parah, bukan sekadar peringatan.
+// Ports of services that store data: being open to the LAN counts as severe, not just as a warning.
 var sensitive = map[int]bool{3306: true, 3307: true, 5432: true, 6379: true, 11211: true, 27017: true, 9100: true, 9101: true, 19999: true}
 
 var entryRE = regexp.MustCompile(`^([a-z0-9._-]{1,40}|\?):([0-9]{1,5})$`)
@@ -53,8 +51,8 @@ type Listener struct {
 	LanReachable *bool  `json:"lan_reachable"`
 	Service      string `json:"service"`
 	Hidden       bool   `json:"hidden"`
-	// PFGuarded: ada aturan pf (berkas anchor milik kita) yang memblokir port ini. Uji sambung dari mesin sendiri lewat lo0 dan
-	// tidak bisa membuktikan blokir itu aktif, jadi bukan temuan; status "guarded".
+	// PFGuarded: a pf rule (in the panel's own anchor file) blocks this port. A connection test from the machine itself goes through lo0 and cannot prove that
+	// the block is active, so this is not a finding; status "guarded".
 	PFGuarded bool `json:"pf_guarded"`
 }
 
@@ -67,7 +65,7 @@ type Snapshot struct {
 
 var scopes = map[string]bool{"loopback": true, "tailnet": true, "all": true, "lan": true}
 
-// Sanitize membuang nilai mustahil dan membatasi teks dari proses luar.
+// Sanitize drops impossible values and limits text from the outside process.
 func (s *Snapshot) Sanitize() {
 	if s.LanIP != nil {
 		v := store.Clean(*s.LanIP, 45)
@@ -85,7 +83,7 @@ func (s *Snapshot) Sanitize() {
 		l.Bind = store.Clean(l.Bind, 60)
 		l.Service = store.Clean(l.Service, 30)
 		if !scopes[l.Scope] {
-			l.Scope = "lan" // tidak dikenal: perlakukan hati-hati, bukan loopback
+			l.Scope = "lan" // unknown: treat it with care, not as loopback
 		}
 		out = append(out, l)
 		if len(out) >= maxListeners {
@@ -103,8 +101,8 @@ func (s *Snapshot) Sanitize() {
 
 var notKeyRE = regexp.MustCompile(`[^a-z0-9._-]+`)
 
-// Key: "proses:port" ("?" untuk yang prosesnya tidak terlihat). Selalu lolos ValidEntry: nama bisa berspasi atau berhuruf lain
-// ("Plex Media Server"), dan peringatan yang tidak bisa ditandai wajar tidak pernah hilang.
+// Key: "process:port" ("?" when the process is not visible). Always passes ValidEntry: a name can contain spaces or other letters ("Plex Media Server"), and an
+// alert that cannot be marked as intended would never go away.
 func Key(l Listener) string {
 	p := strings.ToLower(l.Proc)
 	if l.Hidden || p == "" || p == "?" {
@@ -114,7 +112,7 @@ func Key(l Listener) string {
 	return p[:min(len(p), 40)] + ":" + strconv.Itoa(l.Port)
 }
 
-// Exposed: mendengar di luar loopback/tailnet, bukan milik sistem Apple, dan sambungan dari LAN terbukti berhasil.
+// Exposed: listens outside loopback/tailnet, does not belong to the Apple system, and a connection from the LAN is proven to work.
 func Exposed(l Listener) bool {
 	return (l.Scope == "all" || l.Scope == "lan") && !l.System && !l.PFGuarded && l.LanReachable != nil && *l.LanReachable
 }
@@ -140,7 +138,7 @@ func Status(l Listener, allow map[string]bool) string {
 	return "flagged"
 }
 
-// ValidEntry memeriksa "proses:port".
+// ValidEntry checks "process:port".
 func ValidEntry(s string) bool {
 	m := entryRE.FindStringSubmatch(s)
 	if m == nil {
@@ -150,8 +148,8 @@ func ValidEntry(s string) bool {
 	return n >= 1 && n <= 65535
 }
 
-// Allowed membaca daftar izin tersimpan. Isi rusak atau kosong-tidak-sah jatuh ke bawaan; daftar yang SENGAJA dikosongkan
-// pemilik ("[]") dihormati, jadi bawaan tidak muncul kembali tanpa diminta.
+// Allowed reads the stored allow list. Broken content or an invalid empty value falls back to the defaults; a list that was emptied ON PURPOSE ("[]") is
+// respected, so the defaults do not come back unasked.
 func Allowed(a *core.App) []string {
 	raw := a.Store.Setting(allowKey, "")
 	if raw == "" {
@@ -183,13 +181,13 @@ func allowSet(l []string) map[string]bool {
 type state struct {
 	mu     sync.Mutex
 	snap   *Snapshot
-	counts map[string]int // sampel berturut-turut tempat key terlihat Exposed (sebelum daftar izin)
+	counts map[string]int // samples in a row in which the key was seen as Exposed (before the allow list)
 	fetch  func() (Snapshot, error)
 }
 
 func st(a *core.App) *state { return core.Local[state](a, "exposure") }
 
-// SetFetch mengganti sumber data (tes).
+// SetFetch replaces the data source (tests).
 func SetFetch(a *core.App, f func() (Snapshot, error)) {
 	x := st(a)
 	x.mu.Lock()
@@ -209,7 +207,7 @@ func fetchLab(a *core.App) (Snapshot, error) {
 	return s, nil
 }
 
-// Sample mengambil satu sampel. Gagal mengambil TIDAK mengubah hitungan: tidak mampu mengukur bukan berarti sudah aman.
+// Sample takes one sample. A failure to take one does NOT change the counts: not being able to measure does not mean that it is safe now.
 func Sample(a *core.App, now time.Time) {
 	x := st(a)
 	x.mu.Lock()
@@ -254,8 +252,8 @@ func Run(ctx context.Context, a *core.App) {
 	}
 }
 
-// Finding: peringatan turunan (overview mengubahnya menjadi Alert).
-// Code + Args: kunci terjemahan stabil untuk UI (Title/Detail tetap Indonesia sebagai cadangan dan untuk notifikasi).
+// Finding: a derived alert (overview turns it into an Alert).
+// Code + Args: a stable translation key for the UI (Title/Detail stay in Indonesian, as the fallback and for notifications).
 type Finding struct {
 	ID, Level, Title, Detail string
 	Code                     string
@@ -289,7 +287,7 @@ func InputsNow(a *core.App) Inputs {
 	return in
 }
 
-// Findings murni (tanpa I/O).
+// Findings is pure (no I/O).
 func Findings(in Inputs) []Finding {
 	out := []Finding{}
 	if in.Snap == nil {
@@ -373,7 +371,7 @@ func save(a *core.App, w http.ResponseWriter, list []string) bool {
 	return true
 }
 
-// Change: POST /api/exposure/allow dan /api/exposure/revoke. Hanya admin; mengubah daftar izin memengaruhi peringatan saja.
+// Change: POST /api/exposure/allow and /api/exposure/revoke. Admin only; changing the allow list affects only the alerts.
 func Change(add bool) func(*core.App, http.ResponseWriter, *http.Request, *store.Session) {
 	return func(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 		if !core.AdminOnly(w, ss) {
@@ -400,7 +398,7 @@ func Change(add bool) func(*core.App, http.ResponseWriter, *http.Request, *store
 		act := "exposure_revoke"
 		switch {
 		case add && has, !add && !has:
-			// idempoten: tidak ada yang berubah
+			// idempotent: nothing changes
 		case add:
 			if len(cur) >= MaxAllow {
 				core.WriteError(w, 400, fmt.Sprintf("daftar izin penuh (maks %d)", MaxAllow))

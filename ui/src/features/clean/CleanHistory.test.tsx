@@ -22,14 +22,14 @@ describe("CleanHistory", () => {
   beforeEach(() => { reply = null; });
   afterEach(cleanup);
 
-  it("kosong: pesan belum ada pembersihan", async () => {
+  it("empty: the message that there has been no cleanup yet", async () => {
     reply = { runs: 0, total_freed: 0, entries: [] };
     render(<CleanHistory />);
     await waitFor(() => expect(screen.getByText(/Belum ada pembersihan|No cleanup has been run/)).toBeTruthy());
     expect(document.querySelector(".crow")).toBeNull();
   });
 
-  it("menampilkan total, jumlah, hitungan per baris, dan memotong nama panjang", async () => {
+  it("shows the total, the number, the counts per row, and cuts long names", async () => {
     reply = { runs: 2, total_freed: 5000, entries: [entry(1, { ids: ["a", "b", "c", "d", "e"] }), entry(0)] };
     render(<CleanHistory />);
     await waitFor(() => expect(names().length).toBe(2));
@@ -40,7 +40,7 @@ describe("CleanHistory", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("dilewati dan gagal hanya disebut bila ada", async () => {
+  it("skipped and failed are mentioned only when there are any", async () => {
     setLang("id");
     reply = { runs: 2, total_freed: 1, entries: [entry(1, { items: [{ id: "go-build", bytes: 1000, error: "" }], skipped: [] }), entry(0)] };
     render(<CleanHistory />);
@@ -48,7 +48,7 @@ describe("CleanHistory", () => {
     expect([...document.querySelectorAll(".crow .muted")].map((e) => e.textContent)).toEqual(["T1001 · 1 dibersihkan", "T1000 · 1 dibersihkan, 1 dilewati, 1 gagal"]);
   });
 
-  it("berhalaman: HIST_PAGE baris per halaman", async () => {
+  it("paged: HIST_PAGE rows per page", async () => {
     reply = { runs: 12, total_freed: 1, entries: Array.from({ length: 12 }, (_, i) => entry(i)) };
     render(<CleanHistory />);
     await waitFor(() => expect(names().length).toBe(HIST_PAGE));
@@ -57,7 +57,7 @@ describe("CleanHistory", () => {
     await waitFor(() => expect(names()[0]).toContain("folder-5"));
   });
 
-  it("bentuk jawaban salah atau galat jaringan: pesan tak terbaca, tanpa undefined", async () => {
+  it("a wrong answer shape or a network error: the unreadable message, without undefined", async () => {
     for (const bad of ["bukan objek", { runs: 1 }, new Error("putus")]) {
       reply = bad;
       const { unmount } = render(<CleanHistory />);
@@ -67,7 +67,7 @@ describe("CleanHistory", () => {
     }
   });
 
-  it("id acak tidak tampil mentah: disebut jenis dan jumlahnya, entri katalog memakai namanya", async () => {
+  it("random ids are not shown raw: their kind and number are given, catalog entries use their name", async () => {
     setLang("id");
     reply = { runs: 2, total_freed: 1, entries: [entry(1, { ids: ["in:bc13d687abeb", "in:0123456789ab", "go-build"] }), entry(0, { ids: ["lc:com.acme.app", "op:ql-cache", "(id tidak sah)"] })] };
     render(<CleanHistory />);
@@ -75,7 +75,7 @@ describe("CleanHistory", () => {
     expect(names()).toEqual(["Cache build Go, 2 installer", "com.acme.app, Cache thumbnail Quick Look, entri tak dikenal"]);
   });
 
-  it("riwayat dibaca ulang setelah pembersihan tanpa menutup bagian yang sedang dibuka", async () => {
+  it("the history is read again after a cleanup without closing the section that is open", async () => {
     reply = { runs: 1, total_freed: 1, entries: [entry(0)] };
     const { rerender } = render(<CleanHistory tick={0} />);
     await waitFor(() => expect(names().length).toBe(1));

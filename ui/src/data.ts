@@ -38,7 +38,7 @@ export interface SystemInfo {
   top: ProcInfo[] | null;
   top_mem?: ProcInfo[] | null;
   backup: { at: number; count: number; local_only: boolean; name: string } | null;
-  /** Info backup belum terbaca karena disk lokasinya lambat menjawab; bukan "belum ada backup". */
+  /** The backup info could not be read yet because the disk of its location answers slowly; this is not "no backup yet". */
   backup_unknown?: boolean;
 }
 export interface NetSeries {
@@ -84,7 +84,7 @@ export const useServices = () => useSharedPoll("services", () => get<{ services:
 export const stateText: Record<ServiceInfo["state"], string> = { running: "svc.state.running", stopped: "svc.state.stopped", not_installed: "svc.state.not_installed", error: "svc.state.error" };
 export const stateTone = (s: ServiceInfo["state"]) => (s === "running" ? "ok" : s === "error" ? "bad" : s === "stopped" ? "warn" : "mute") as "ok" | "bad" | "warn" | "mute";
 
-/** Layanan opsional yang berhenti dianggap dimatikan sengaja (bukan masalah): nada netral, teks "Dimatikan". */
+/** An optional service that is stopped counts as turned off on purpose (not a problem): neutral tone, the text "Disabled". */
 export function serviceView(s: Pick<ServiceInfo, "state" | "optional">): { text: string; tone: "ok" | "bad" | "warn" | "mute" } {
   if (s.optional && s.state === "stopped") return { text: t("svc.state.off"), tone: "mute" };
   return { text: t(stateText[s.state] as Key), tone: stateTone(s.state) };
@@ -98,11 +98,11 @@ export interface AlertItem {
   link: string;
   code?: string;
   args?: Record<string, string | number>;
-  /** Kapan kejadian ini mulai, dan apakah pengguna ini sudah menandainya dibaca. */
+  /** When this event started, and whether this user has marked it as read. */
   since?: number;
   read?: boolean;
 }
-// alerts dijaga tidak null di sini: satu respons null pernah membuat seluruh aplikasi kosong (App membaca .length).
+// alerts is kept from being null here: a single null response once left the whole app blank (App reads .length).
 export const useAlerts = () => useSharedPoll("alerts", async () => {
   const r = await get<{ alerts: AlertItem[] | null; at: number; notify?: string; notify_code?: string }>("/api/alerts");
   return { ...r, alerts: r.alerts ?? [] };

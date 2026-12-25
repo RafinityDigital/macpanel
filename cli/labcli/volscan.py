@@ -1,16 +1,15 @@
-"""lab sys vol: pemakaian per folder dan file besar di disk EKSTERNAL. HANYA MEMBACA.
+"""lab sys vol: usage per folder and large files on an EXTERNAL disk. READ-ONLY.
 
-Disk internal punya alat sendiri (lab sys disk untuk folder pilihan, lab clean large untuk file besar di folder rumah).
-Untuk disk eksternal, satu kali telusur menghasilkan keduanya sekaligus, karena disk USB (apalagi HDD exFAT) lambat
-dan menelusurinya dua kali membuang waktu.
+The internal disk has its own tools (lab sys disk for chosen folders, lab clean large for large files in the home folder). For an external disk, one scan
+produces both at once, because USB disks (exFAT HDDs above all) are slow and scanning them twice wastes time.
 
-Prinsip:
-- Hanya volume yang benar-benar terpasang dan berjenis external menurut `lab sys volumes` yang boleh ditelusuri.
-  Jalur dari luar dicocokkan ke daftar itu, bukan dipercaya mentah.
-- Ukuran = blok terpakai (st_blocks*512). Symlink tidak diikuti; folder di perangkat lain tidak dimasuki.
-- Folder sistem macOS di akar disk (.Spotlight-V100, .fseventsd, .Trashes, ...) dan berkas AppleDouble (._*) dilewati.
-- Ada batas waktu. Bila habis, hasil ditandai tidak lengkap (angka folder minimal, bukan total), bukan dianggap utuh.
-- Hasil disimpan per disk, 0600, di ~/.config/macminiops/vol-scan/<kunci>.json.
+Principles:
+- Only volumes that are really mounted and of kind external according to `lab sys volumes` may be scanned. A path from outside is matched against that list,
+  not trusted as it is.
+- Size = used blocks (st_blocks*512). Symlinks are not followed; folders on another device are not entered.
+- macOS system folders at the root of the disk (.Spotlight-V100, .fseventsd, .Trashes, ...) and AppleDouble files (._*) are skipped.
+- There is a time limit. When it runs out, the result is marked incomplete (the folder numbers are a minimum, not a total) instead of being taken as complete.
+- Results are stored per disk, 0600, in ~/.config/macminiops/vol-scan/<key>.json.
 """
 
 import hashlib
@@ -39,7 +38,7 @@ def _clean(s):
 
 
 def resolve(mount, vols=None):
-    """Entri volume eksternal yang terpasang dengan titik pasang persis `mount`, atau None."""
+    """The entry of a mounted external volume whose mount point is exactly `mount`, or None."""
     if vols is None:
         from labcli.volumes import collect
 
@@ -51,7 +50,7 @@ def resolve(mount, vols=None):
 
 
 def scan(root, name, limit=TIME_LIMIT, min_bytes=MIN_BYTES, now=None, clock=time.monotonic):
-    """Satu telusur: ukuran tiap folder di akar + file besar. Hasil dict siap simpan. Hanya membaca."""
+    """One scan: the size of every folder at the root + large files. The result is a dict ready to save. Only reads."""
     root = Path(root)
     now = now if now is not None else time.time()
     t0 = clock()
@@ -61,7 +60,7 @@ def scan(root, name, limit=TIME_LIMIT, min_bytes=MIN_BYTES, now=None, clock=time
         return dict(at=int(now), mount=str(root), name=name, dirs=[], large=[], large_total=0, complete=False, unreadable=["/"], truncated=False)
     sizes = {}
     large, unreadable, complete = [], [], True
-    # (folder, label folder di akar)
+    # (folder, label of the folder at the root)
     stack = []
     try:
         top = list(os.scandir(root))
@@ -146,7 +145,7 @@ def _valid(d):
 
 
 def load_all(base=None):
-    """Semua hasil tersimpan, dikunci titik pasang. Berkas rusak dilewati (jangan menebak)."""
+    """All stored results, keyed by mount point. Damaged files are skipped (no guessing)."""
     out = {}
     d = Path(base or SCAN_DIR)
     for p in sorted(d.glob("v*.json")) if d.exists() else []:

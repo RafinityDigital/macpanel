@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { useT } from "../../i18n";
 
-// Ikon: Copy/Check = salin perintah dan tandanya bila sudah tersalin.
+// Icons: Copy/Check = copy the command, and the mark once it is copied.
 
-/** Salin teks; keadaannya kembali semula setelah 2 detik supaya tombol bisa dipakai lagi. */
+/** Copies text; the state goes back after 2 seconds so that the button can be used again. */
 export function useCopy() {
   const [state, setState] = useState<"" | "ok" | "fail">("");
   const timer = useRef<number | undefined>(undefined);
@@ -24,7 +24,7 @@ export function useCopy() {
   return { state, copy };
 }
 
-/** Satu perintah Terminal yang bisa disalin. Tanda "Tersalin" ada di tombolnya sendiri, bukan di tempat lain di halaman. */
+/** One Terminal command that can be copied. The "Copied" mark is on its own button, not somewhere else on the page. */
 export function CommandRow({ cmd, label, name }: { cmd: string; label?: string; name?: string }) {
   const t = useT();
   const { state, copy } = useCopy();

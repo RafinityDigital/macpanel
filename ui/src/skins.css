@@ -1,9 +1,9 @@
-/* Gaya panel (skin). Dipilih lewat <html data-skin="...">; terang/gelap tetap lewat data-theme.
- * Hanya token dan bentuk visual yang berubah. Tata letak dan fungsi tidak.
- * Warna status (ok/warn/bad) memakai nilai bersama di styles.css agar kontrasnya terjaga di semua gaya.
- * Nilai --bg dan --surface di sini dicerminkan di skins.ts (SKINS.preview); skins.test.ts menjaga keduanya sama dan memeriksa kontras. */
+/* Styles (skins) of the panel. Chosen through <html data-skin="...">; light/dark still goes through data-theme.
+ * Only tokens and visual shapes change. Layout and functions do not.
+ * Status colors (ok/warn/bad) use the shared values in styles.css, so that their contrast holds in every style.
+ * The --bg and --surface values here are mirrored in skins.ts (SKINS.preview); skins.test.ts keeps them in sync and checks the contrast. */
 
-/* ---- dasar bersama ---- */
+/* ---- shared base ---- */
 :root {
   --font-display: var(--font);
   --bw: 1px;
@@ -12,14 +12,14 @@
   --r-chip: 999px;
   --accent: var(--primary);
   --on-accent: #ffffff;
-  --hover-mix: #000000; /* tombol utama saat disorot menjauh dari warna teksnya: digelapkan bila teksnya putih, dicerahkan bila teksnya gelap */
+  --hover-mix: #000000; /* a hovered primary button moves away from its text color: darkened when the text is white, lightened when the text is dark */
 }
 html[data-theme="dark"] { --on-accent: #06142b; --hover-mix: #ffffff; }
 .page-head h1, .hero-title, .login-card h1, .modal-head h2, .big { font-family: var(--font-display); }
 
 /* ================================================================
- * KERTAS TEKNIS: editorial. Alasan: data panel ini tabel dan angka; huruf serif untuk angka besar dan judul membuatnya terbaca
- * seperti laporan, garis tipis menggantikan kotak bayangan, satu aksen jingga bata untuk hal yang perlu dilihat.
+ * KERTAS TEKNIS: editorial. Reason: the data of this panel is tables and numbers; a serif font for big numbers and titles makes it read like a report, thin
+ * lines replace shadowed boxes, one brick-orange accent for the things that need to be seen.
  * ================================================================ */
 html[data-skin="kertas"] {
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
@@ -29,15 +29,15 @@ html[data-skin="kertas"][data-theme="light"] {
   --bg: #f6f1e7; --surface: #fffaf0; --raised: #ece4d3; --text: #1c1a16; --muted: #5a5345;
   --primary: #a73a0c; --accent: #c2410c; --on-accent: #ffffff; --tint: #fbeadf; --on-tint: #8f3209;
   --hero: #fffaf0; --on-hero: #1c1a16; --line: #d6cbb4; --line-soft: #e8dfcb; --focus: #a73a0c; --series2: #0e7490;
-  --rule: #1c1a16; /* garis buku besar: tinta penuh di kertas terang */
+  --rule: #1c1a16; /* ledger lines: full ink on light paper */
   --shadow: 0 8px 24px rgba(28, 26, 22, .14);
 }
 html[data-skin="kertas"][data-theme="dark"] {
   --bg: #1b1813; --surface: #232018; --raised: #2d281f; --text: #efe7d6; --muted: #b3a98f;
   --primary: #fdba74; --accent: #fb923c; --on-accent: #1a0f05; --tint: #3a2616; --on-tint: #fdba74;
   --hero: #232018; --on-hero: #efe7d6; --line: #3b3527; --line-soft: #2f2a20; --focus: #fdba74; --series2: #22d3ee;
-  /* Di mode gelap garis tinta penuh (--text, hampir putih) menjadi bingkai putih yang menyilaukan di sidebar dan bilah atas.
-     Garis tetap lebih tegas dari --line, tetapi diredam. */
+  /* In dark mode a full-ink line (--text, almost white) becomes a glaring white border on the sidebar and the top bar. The line stays stronger than --line,
+     but it is toned down. */
   --rule: #5c5340;
   --shadow: 0 8px 24px rgba(0, 0, 0, .5);
 }
@@ -56,8 +56,8 @@ html[data-skin="kertas"] .tab.on { border-bottom-color: var(--primary); }
 html[data-skin="kertas"] .big { font-weight: 700; letter-spacing: -.02em; }
 
 /* ================================================================
- * BENGKEL: berani. Alasan: identitas ".lab" dan satu pengguna yang menyukai karakter kuat; garis tebal dan bayangan keras
- * memisahkan blok tanpa blur, warna dipakai sebagai kode (biru = kesehatan, aksen = aksi) bukan hiasan.
+ * BENGKEL: bold. Reason: the ".lab" identity and a user who likes a look with a strong character; thick lines and hard shadows separate blocks without blur,
+ * color is used as a code (blue = health, accent = action), not as decoration.
  * ================================================================ */
 html[data-skin="bengkel"] {
   --font: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
@@ -85,7 +85,7 @@ html[data-skin="bengkel"] .hero-title { font-size: 42px; font-weight: 800; lette
 html[data-skin="bengkel"] .page-head h1 { font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
 html[data-skin="bengkel"] .card-title { font-weight: 800; font-size: 17px; }
 html[data-skin="bengkel"] .btn { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); font-weight: 700; }
-html[data-skin="bengkel"] :is(.top-search, .pmenu-btn) { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); } /* serupa tombol lain di bilah atas */
+html[data-skin="bengkel"] :is(.top-search, .pmenu-btn) { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); } /* like other top bar buttons */
 @media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--hard); } }
 html[data-skin="bengkel"] .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--hard); }
 html[data-skin="bengkel"] .btn-ghost, html[data-skin="bengkel"] .btn-danger-ghost { box-shadow: none; border-color: transparent; }
@@ -100,11 +100,11 @@ html[data-skin="bengkel"] .top { border-bottom: 2.5px solid var(--edge); }
 html[data-skin="bengkel"] .chip { border: 2px solid currentColor; font-weight: 800; }
 html[data-skin="bengkel"] .tabs { border-bottom: 2.5px solid var(--edge); }
 html[data-skin="bengkel"] .chip { margin-inline-end: 4px; }
-html[data-skin="bengkel"] :is(.row, .app-tags, .docker-chips, .list-row, .svc-list li, .loc-head, .sec-name) > .chip { margin-inline-end: 0; } /* wadah ini sudah punya gap */
+html[data-skin="bengkel"] :is(.row, .app-tags, .docker-chips, .list-row, .svc-list li, .loc-head, .sec-name) > .chip { margin-inline-end: 0; } /* parent gap */
 html[data-skin="bengkel"] .tab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
 html[data-skin="bengkel"] .ftab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
 html[data-skin="bengkel"] :is(.tab.on, .ftab.on) { --focus: var(--on-accent); }
-html[data-skin="bengkel"] :is(.qa, .dpick) { margin: 0 -7px -5px -2px; padding: 2px 7px 7px 2px; } /* deretnya menggulir dan memotong isinya: beri ruang untuk bayangan keras 5 px */
+html[data-skin="bengkel"] :is(.qa, .dpick) { margin: 0 -7px -5px -2px; padding: 2px 7px 7px 2px; } /* the row scrolls and clips: room for a 5 px hard shadow */
 html[data-skin="bengkel"] .seg { border: 2px solid var(--edge); }
 html[data-skin="bengkel"] .seg button.on, html[data-skin="bengkel"] .seg-btn.on { background: var(--accent); color: var(--on-accent); }
 html[data-skin="bengkel"] .tbl thead th { background: var(--raised); color: var(--text); border-bottom: 2px solid var(--edge); font-weight: 800; }
@@ -113,8 +113,8 @@ html[data-skin="bengkel"] .big { font-weight: 800; letter-spacing: -.03em; }
 html[data-skin="bengkel"] .state { border-width: 2px; }
 
 /* ================================================================
- * RUANG MESIN: instrumen. Alasan: panel ini mengendalikan perangkat keras sungguhan (Mac mini); label bermono dan lampu status
- * yang menyala membuat keadaan layanan terbaca sekilas. Glow hanya pada tanda status (ok), bukan dekorasi lain.
+ * RUANG MESIN: instruments. Reason: this panel controls real hardware (a Mac mini); monospaced labels and glowing status lights make the state of services
+ * readable at a glance. Only status marks (ok) glow, no other decoration.
  * ================================================================ */
 html[data-skin="mesin"] {
   --font: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif;
@@ -124,7 +124,7 @@ html[data-skin="mesin"][data-theme="light"] {
   --bg: #efeae0; --surface: #faf7f0; --raised: #e5dfd0; --text: #25211a; --muted: #5c5545;
   --primary: #9a4707; --accent: #b45309; --on-accent: #ffffff; --tint: #f7e8cf; --on-tint: #7c3a05;
   --hero: #25211a; --on-hero: #f4efe2; --line: #d2c9b6; --line-soft: #e3dccb; --focus: #9a4707; --series2: #0e7490;
-  --ok: #0c6a45; /* hijau bawaan 4,35:1 di latar ini; digelapkan agar lolos 4,5:1 */
+  --ok: #0c6a45; /* the default green is 4.35:1 on this background; darkened to pass 4.5:1 */
   --shadow: 0 8px 24px rgba(37, 33, 26, .16);
 }
 html[data-skin="mesin"][data-theme="dark"] {
@@ -144,8 +144,8 @@ html[data-skin="mesin"] .big { font-family: var(--mono); font-weight: 600; lette
 html[data-skin="mesin"] .page-head h1 { font-weight: 600; letter-spacing: -.01em; }
 
 /* ================================================================
- * KACA DINGIN: modern. Alasan: kesan ramah dan rapi; kaca buram hanya pada SATU elemen (fakta di strip ringkasan) sebagai titik
- * fokus layar, kartu lain solid supaya tabel tetap tajam.
+ * KACA DINGIN: modern. Reason: a friendly and tidy impression; frosted glass on only ONE element (the facts in the overview strip) as the focal point of the
+ * screen, the other cards are solid so that tables stay sharp.
  * ================================================================ */
 html[data-skin="kaca"] { --r-card: 20px; --r-ctl: 12px; --r-chip: 999px; }
 html[data-skin="kaca"][data-theme="light"] {
@@ -170,9 +170,9 @@ html[data-skin="kaca"] .hero-facts { background: rgba(255, 255, 255, .13); borde
 html[data-skin="kaca"] .page-head h1 { font-weight: 700; letter-spacing: -.02em; }
 
 /* ================================================================
- * STUDIO: perkakas yang tenang. Alasan: panel ini alat kerja harian yang dibuka berkali-kali; bahasa produk Braun
- * (Dieter Rams) cocok: badan abu hangat, kontrol seperti tombol fisik, SATU warna sinyal jingga untuk aksi dan keadaan
- * penting. Tanpa bayangan melayang; kedalaman hanya dari tombol yang "tertekan" (navigasi aktif, tab terpilih).
+ * STUDIO: a calm tool. Reason: this panel is a daily work tool that is opened again and again; the product language of Braun (Dieter Rams) fits: a warm gray
+ * body, controls like physical buttons, ONE orange signal color for actions and important states. No floating shadows; depth comes only from buttons that are
+ * "pressed" (active navigation, selected tab).
  * ================================================================ */
 html[data-skin="studio"] {
   --font: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
@@ -183,7 +183,7 @@ html[data-skin="studio"][data-theme="light"] {
   --bg: #e9e8e4; --surface: #f6f5f2; --raised: #dddcd6; --text: #1d1d1b; --muted: #55544f;
   --primary: #a83e09; --accent: #e8590c; --on-accent: #1d1d1b; --hover-mix: #ffffff; --tint: #f8e3d4; --on-tint: #8f3507;
   --hero: #1d1d1b; --on-hero: #f6f5f2; --line: #cfcdc6; --line-soft: #dedcd6; --focus: #a83e09; --series2: #3f6e57; --series3: #2f5f9e;
-  --ok: #0c6a45; /* hijau bawaan 4,36:1 di latar abu ini */
+  --ok: #0c6a45; /* the default green is 4.36:1 on this gray background */
   --well: #d8d6cf; --press: inset 0 1px 2px rgba(29, 29, 27, .22), inset 0 0 0 1px rgba(29, 29, 27, .06);
   --shadow: 0 10px 28px rgba(29, 29, 27, .16);
 }
@@ -215,9 +215,9 @@ html[data-skin="studio"] .tbl thead th { font-weight: 600; color: var(--muted); 
 html[data-skin="studio"] .big { font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 
 /* ================================================================
- * TERAKOTA: tanah liat Nusantara. Alasan: panel milik pengembang Indonesia; palet gerabah dan cokelat sogan memberi
- * kehangatan tanpa motif tempelan, dan huruf Plus Jakarta Sans (dirancang di Indonesia) dipakai sebagai suara utama.
- * Sidebar cokelat tua menjadi jangkar; aksen terakota hanya untuk aksi dan halaman aktif.
+ * TERAKOTA: clay of the Indonesian archipelago. Reason: the panel comes from an Indonesian developer; a palette of earthenware and sogan brown gives warmth
+ * without pasted-on motifs, and the font Plus Jakarta Sans (designed in Indonesia) is used as the main voice. The dark brown sidebar is the anchor; the
+ * terracotta accent is only for actions and the active page.
  * ================================================================ */
 html[data-skin="terakota"] {
   --r-card: 6px; --r-ctl: 6px; --r-s: 4px; --r-chip: 4px;
@@ -252,9 +252,8 @@ html[data-skin="terakota"] .tbl thead th { color: var(--muted); font-weight: 700
 html[data-skin="terakota"] .big { font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
 /* ================================================================
- * LAUT MALAM: ruang peta kapal. Alasan: panel ini membaca banyak angka (port, IP, ukuran, waktu); tinta biru tua dan
- * kuningan meminjam bahasa instrumen navigasi, angka memakai huruf mono bertabel supaya kolom lurus. Kuningan hanya untuk
- * aksi dan penanda halaman aktif.
+ * LAUT MALAM: a ship's chart room. Reason: this panel reads many numbers (ports, IPs, sizes, times); navy ink and brass borrow the language of navigation
+ * instruments, numbers use a monospaced font with tabular figures so that columns line up. Brass is only for actions and the marker of the active page.
  * ================================================================ */
 html[data-skin="laut"] {
   --font: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif;
@@ -279,12 +278,12 @@ html[data-skin="laut"] .side { --focus: var(--brass); --side-line: var(--side-ho
 html[data-skin="laut"] .side :is(.brand, .btn-ghost), html[data-skin="laut"] .side a[href^="#/"], html[data-skin="laut"] .side-collapse { color: var(--side-ink); }
 html[data-skin="laut"] .side .side-label { color: var(--side-muted); font-family: var(--mono); letter-spacing: .06em; }
 @media (hover: hover) and (pointer: fine) { html[data-skin="laut"] .side a[href^="#/"]:hover, html[data-skin="laut"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); } }
-/* Penanda halaman aktif: teks kuningan + garis kuningan di kiri (menandai keadaan, bukan hiasan) */
+/* Marker of the active page: brass text + a brass line on the left (marks a state, not decoration) */
 html[data-skin="laut"] .side a.on { background: var(--side-hover); color: var(--brass); box-shadow: inset 3px 0 0 var(--brass); border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
-html[data-skin="laut"] .brand-ic { background: none; border: 1.5px solid var(--primary); color: var(--primary); border-radius: 50%; } /* halaman masuk: kuningan di kartu terang hanya 2,2:1 */
+html[data-skin="laut"] .brand-ic { background: none; border: 1.5px solid var(--primary); color: var(--primary); border-radius: 50%; } /* sign-in page: brass on a light card is only 2.2:1 */
 html[data-skin="laut"] .side .brand-ic { border-color: var(--brass); color: var(--brass); }
 html[data-skin="laut"] .hero { background: var(--hero); color: var(--on-hero); border: 0; border-bottom: 2px solid var(--brass); }
-html[data-skin="laut"] .hero-bad { border-bottom-color: var(--bad); } /* satu garis, bukan merah bertumpuk kuningan */
+html[data-skin="laut"] .hero-bad { border-bottom-color: var(--bad); } /* one line, not red stacked on brass */
 html[data-skin="laut"] .hero-title { font-weight: 600; letter-spacing: -.02em; }
 html[data-skin="laut"] .hero-facts dd, html[data-skin="laut"] .big { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 html[data-skin="laut"] .page-head h1 { font-weight: 600; letter-spacing: -.02em; }
@@ -303,11 +302,11 @@ html[data-skin="laut"] .tab.on { color: var(--text); border-bottom-color: var(--
   html[data-skin="bengkel"] .btn, html[data-skin="bengkel"] .qa-item { transition: none; transform: none !important; }
 }
 
-/* Bengkel: judul tabel punya latar, jadi ujung kiri dan kanan baris diberi jarak (hanya di ujung agar lebar tabel tidak membengkak) */
+/* Bengkel: table headers have a background, so the left and right ends of a row get spacing (only at the ends, so that the table width does not balloon) */
 html[data-skin="bengkel"] .tbl thead th, html[data-skin="bengkel"] .tbl tbody th, html[data-skin="bengkel"] .tbl td { padding-right: 10px; }
 html[data-skin="bengkel"] .tbl tr > :first-child { padding-left: var(--s3); }
 html[data-skin="bengkel"] .tbl tr > :last-child { padding-right: var(--s3); }
 html[data-skin="bengkel"] .tbl thead th:has(> .sr), html[data-skin="bengkel"] .tbl td:has(> .rowhit) { padding-left: var(--s3); padding-right: var(--s2); }
-/* Kolom isian di dalam kotak berbingkai: hanya kotaknya yang berbingkai. Daftarnya dijaga skins.test.ts. */
+/* Fields inside a bordered box: only the box has a border. The list is guarded by skins.test.ts. */
 html[data-skin="bengkel"] :is(.docs-search, .search-box, .langsel-box) { border: 2px solid var(--edge); }
 html[data-skin="bengkel"] :is(.docs-search, .search-box, .langsel-box) :is(input, select) { border: 0; box-shadow: none; }

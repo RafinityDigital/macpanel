@@ -23,7 +23,7 @@ func seedAudit(st *Store, n int, start time.Time) {
 	}
 }
 
-// Menelusuri semua halaman harus mengembalikan setiap baris tepat sekali, terbaru dulu, tanpa celah atau duplikat.
+// Walking through all pages must return every row exactly once, newest first, without gaps or duplicates.
 func TestAuditPagingVisitsEveryRowExactlyOnce(t *testing.T) {
 	st := newTestStore(t)
 	seedAudit(st, 103, time.Unix(1_700_000_000, 0))
@@ -37,11 +37,11 @@ func TestAuditPagingVisitsEveryRowExactlyOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 			if pg.Total != 103 {
-				t.Fatalf("limit %d: total=%d, harus 103", lim, pg.Total)
+				t.Fatalf("limit %d: total=%d, should be 103", lim, pg.Total)
 			}
 			for _, r := range pg.Rows {
 				if seen[r.ID] || r.ID >= last {
-					t.Fatalf("limit %d: id %d duplikat atau tidak menurun", lim, r.ID)
+					t.Fatalf("limit %d: id %d is a duplicate or not descending", lim, r.ID)
 				}
 				seen[r.ID], last = true, r.ID
 			}
@@ -51,16 +51,16 @@ func TestAuditPagingVisitsEveryRowExactlyOnce(t *testing.T) {
 			}
 			cur = pg.Next
 			if pages > 200 {
-				t.Fatal("tidak berhenti")
+				t.Fatal("does not stop")
 			}
 		}
 		if len(seen) != 103 {
-			t.Fatalf("limit %d: terbaca %d baris dari 103", lim, len(seen))
+			t.Fatalf("limit %d: read %d rows of 103", lim, len(seen))
 		}
 	}
 }
 
-// Baris yang masuk saat pembaca sedang di halaman 2 tidak boleh menggeser isi halaman berikutnya (alasan memakai cursor).
+// Rows that come in while the reader is on page 2 must not shift the content of the next page (the reason for using a cursor).
 func TestPagingStableWhileNewRowsArrive(t *testing.T) {
 	st := newTestStore(t)
 	seedAudit(st, 30, time.Unix(1_700_000_000, 0))
@@ -68,7 +68,7 @@ func TestPagingStableWhileNewRowsArrive(t *testing.T) {
 	seedAudit(st, 5, time.Unix(1_800_000_000, 0))
 	p2, _ := st.AuditPage(PageReq{Limit: 10, Cursor: p1.Next})
 	if p2.Rows[0].ID != p1.Rows[len(p1.Rows)-1].ID-1 {
-		t.Fatalf("halaman 2 bergeser: %d setelah %d", p2.Rows[0].ID, p1.Rows[len(p1.Rows)-1].ID)
+		t.Fatalf("page 2 shifted: %d after %d", p2.Rows[0].ID, p1.Rows[len(p1.Rows)-1].ID)
 	}
 }
 
@@ -78,7 +78,7 @@ func TestExactLastPageHasNoNext(t *testing.T) {
 	pg, _ := st.AuditPage(PageReq{Limit: 25})
 	pg, _ = st.AuditPage(PageReq{Limit: 25, Cursor: pg.Next})
 	if len(pg.Rows) != 25 || pg.Next != 0 {
-		t.Fatalf("halaman terakhir: rows=%d next=%d", len(pg.Rows), pg.Next)
+		t.Fatalf("last page: rows=%d next=%d", len(pg.Rows), pg.Next)
 	}
 }
 
@@ -94,10 +94,10 @@ func TestLimitIsClamped(t *testing.T) {
 	st := newTestStore(t)
 	seedAudit(st, 300, time.Unix(1_700_000_000, 0))
 	if pg, _ := st.AuditPage(PageReq{Limit: 100000}); len(pg.Rows) != MaxPageLimit {
-		t.Fatalf("limit besar harus dipotong ke %d, dapat %d", MaxPageLimit, len(pg.Rows))
+		t.Fatalf("a large limit should be cut to %d, got %d", MaxPageLimit, len(pg.Rows))
 	}
 	if pg, _ := st.AuditPage(PageReq{}); len(pg.Rows) != DefaultPageLimit {
-		t.Fatalf("limit kosong harus %d, dapat %d", DefaultPageLimit, len(pg.Rows))
+		t.Fatalf("an empty limit should be %d, got %d", DefaultPageLimit, len(pg.Rows))
 	}
 }
 
@@ -110,17 +110,17 @@ func TestSearchFiltersAndCountsMatchesOnly(t *testing.T) {
 	st.Audit("carol", "login", "gagal", "10.0.0.3", now)
 	pg, _ := st.AuditPage(PageReq{Q: "toko"})
 	if pg.Total != 2 || len(pg.Rows) != 2 {
-		t.Fatalf("cari 'toko' (tanpa beda huruf): %+v", pg)
+		t.Fatalf("search 'toko' (case-insensitive): %+v", pg)
 	}
 	if pg, _ = st.AuditPage(PageReq{Q: "10.0.0.3"}); pg.Total != 1 {
-		t.Fatalf("cari IP: %+v", pg)
+		t.Fatalf("search IP: %+v", pg)
 	}
 	if pg, _ = st.AuditPage(PageReq{Q: "tidak-ada-xyz"}); pg.Total != 0 || len(pg.Rows) != 0 {
-		t.Fatalf("tanpa hasil: %+v", pg)
+		t.Fatalf("no results: %+v", pg)
 	}
 }
 
-// Karakter khusus LIKE dan SQL diperlakukan sebagai huruf biasa.
+// Special characters of LIKE and SQL are treated as ordinary characters.
 func TestSearchTreatsWildcardsAndQuotesLiterally(t *testing.T) {
 	st := newTestStore(t)
 	now := time.Unix(1_700_000_000, 0)
@@ -136,32 +136,32 @@ func TestSearchTreatsWildcardsAndQuotesLiterally(t *testing.T) {
 		}
 	}
 	if n, err := st.VerifyAudit(); err != nil || n != 5 {
-		t.Fatalf("tabel utuh: n=%d err=%v", n, err)
+		t.Fatalf("the table should be intact: n=%d err=%v", n, err)
 	}
 }
 
 func TestPruneAuditKeepsChainVerifiable(t *testing.T) {
 	st := newTestStore(t)
 	t0 := time.Unix(1_700_000_000, 0)
-	seedAudit(st, 40, t0)                     // lama
-	seedAudit(st, 20, t0.Add(1000*time.Hour)) // baru
+	seedAudit(st, 40, t0)                     // old
+	seedAudit(st, 20, t0.Add(1000*time.Hour)) // new
 	cutoff := t0.Add(500 * time.Hour).Unix()
 	n, err := st.PruneAudit(cutoff, 10)
 	if err != nil || n != 40 {
-		t.Fatalf("dibuang=%d err=%v, mau 40", n, err)
+		t.Fatalf("dropped=%d err=%v, want 40", n, err)
 	}
 	cnt, err := st.VerifyAudit()
 	if err != nil || cnt != 20 {
-		t.Fatalf("rantai setelah pemangkasan: n=%d err=%v", cnt, err)
+		t.Fatalf("chain after pruning: n=%d err=%v", cnt, err)
 	}
-	// baris baru setelah pemangkasan tetap tersambung
+	// a new row after pruning is still linked to the chain
 	st.Audit("admin", "after", "x", "", t0.Add(2000*time.Hour))
 	if cnt, err = st.VerifyAudit(); err != nil || cnt != 21 {
-		t.Fatalf("setelah tambah: n=%d err=%v", cnt, err)
+		t.Fatalf("after adding: n=%d err=%v", cnt, err)
 	}
-	// pemangkasan kedua tanpa kandidat: tidak berbuat apa-apa
+	// a second pruning without candidates: does nothing
 	if n, _ = st.PruneAudit(cutoff, 10); n != 0 {
-		t.Fatalf("pemangkasan ulang membuang %d", n)
+		t.Fatalf("pruning again dropped %d", n)
 	}
 }
 
@@ -177,16 +177,16 @@ func TestPruneAuditStillDetectsTamperAfterwards(t *testing.T) {
 	_ = st.DB.QueryRow("SELECT id FROM audit ORDER BY id LIMIT 1 OFFSET 3").Scan(&id)
 	_, _ = st.DB.Exec("UPDATE audit SET detail='diubah' WHERE id=?", id)
 	if _, err := st.VerifyAudit(); err == nil {
-		t.Fatal("perubahan setelah pemangkasan tidak terdeteksi")
+		t.Fatal("a change after pruning was not detected")
 	}
 }
 
 func TestPruneAuditRespectsKeepMinimum(t *testing.T) {
 	st := newTestStore(t)
 	seedAudit(st, 30, time.Unix(1_700_000_000, 0))
-	n, err := st.PruneAudit(time.Unix(2_000_000_000, 0).Unix(), 12) // semua lebih tua, tetapi sisakan 12
+	n, err := st.PruneAudit(time.Unix(2_000_000_000, 0).Unix(), 12) // all are older, but keep 12
 	if err != nil || n != 18 {
-		t.Fatalf("dibuang=%d err=%v, mau 18", n, err)
+		t.Fatalf("dropped=%d err=%v, want 18", n, err)
 	}
 	if cnt, err := st.VerifyAudit(); err != nil || cnt != 12 {
 		t.Fatalf("n=%d err=%v", cnt, err)
@@ -202,10 +202,10 @@ func TestPruneJobsNeverTouchesRunningJobs(t *testing.T) {
 	}
 	n, err := st.PruneJobs(time.Unix(1_700_000_000, 0).Unix(), 3)
 	if err != nil || n != 7 {
-		t.Fatalf("dibuang=%d err=%v, mau 7 (10 selesai - 3 sisa)", n, err)
+		t.Fatalf("dropped=%d err=%v, want 7 (10 finished - 3 kept)", n, err)
 	}
 	if st.GetJob(run) == nil {
-		t.Fatal("job yang masih berjalan terhapus")
+		t.Fatal("a job that is still running was deleted")
 	}
 }
 
@@ -225,6 +225,6 @@ func TestJobsPagingAndSearch(t *testing.T) {
 	}
 	pg2, _ := st.JobsPage(PageReq{Q: "deploy", Limit: 10, Cursor: pg.Next})
 	if len(pg2.Rows) != 10 || pg2.Next != 0 || pg2.Rows[0].ID >= pg.Rows[9].ID {
-		t.Fatalf("halaman 2: %+v", pg2)
+		t.Fatalf("page 2: %+v", pg2)
 	}
 }

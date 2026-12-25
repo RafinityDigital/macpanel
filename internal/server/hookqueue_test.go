@@ -11,7 +11,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Push yang datang selagi deploy berjalan, atau dalam jeda minimal, dulu dibuang: situs tertinggal di commit lama sampai ada push berikutnya.
+// A push that arrived while a deploy was running, or within the minimum gap, used to be dropped: the site stayed on the old commit until the next push.
 func TestWebhookRemembersOnePushWhileBusy(t *testing.T) {
 	old := deploy.HookWait
 	t.Cleanup(func() { deploy.HookWait = old })
@@ -32,36 +32,36 @@ func TestWebhookRemembersOnePushWhileBusy(t *testing.T) {
 		return w.Body.String()
 	}
 
-	o.App.Mu.Lock() // pekerjaan lain memegang giliran: deploy pertama tercatat berjalan tetapi belum selesai
+	o.App.Mu.Lock() // another job holds the turn: the first deploy is recorded as running but has not finished
 	var first struct{ Job int64 }
 	if json.Unmarshal([]byte(send(1)), &first); first.Job == 0 {
-		t.Fatal("push pertama harus menjadi job")
+		t.Fatal("the first push should become a job")
 	}
 	for n := 2; n <= 4; n++ {
 		if r := send(n); !strings.Contains(r, "queued") {
-			t.Fatalf("push %d selagi sibuk harus diingat: %s", n, r)
+			t.Fatalf("push %d while busy should be remembered: %s", n, r)
 		}
 	}
 	o.App.Mu.Unlock()
 	if d := <-waits; d != deploy.HookMinGap {
-		t.Fatalf("deploy susulan harus menghormati jeda, menunggu %v", d)
+		t.Fatalf("the follow-up deploy should respect the gap, waits %v", d)
 	}
 	if runs() != 1 {
-		t.Fatalf("susulan jalan sebelum jedanya habis: %d", runs())
+		t.Fatalf("the follow-up ran before its gap was over: %d", runs())
 	}
 	close(release)
 	o.App.BG.Wait()
 	if runs() != 2 {
-		t.Fatalf("tiga push selagi sibuk = tepat SATU deploy susulan, dapat %d kali jalan", runs())
+		t.Fatalf("three pushes while busy = exactly ONE follow-up deploy, got %d runs", runs())
 	}
 	if j := o.Do("GET", "/api/jobs", "", o.Cookie, "", nil).Body.String(); !strings.Contains(j, "0000004") || strings.Contains(j, "0000003") {
-		t.Errorf("susulan harus membawa commit terbaru: %s", j)
+		t.Errorf("the follow-up should carry the newest commit: %s", j)
 	}
 
-	// Dalam jeda minimal setelah selesai: diingat juga. Webhook yang dimatikan selagi menunggu tidak dijalankan.
+	// Within the minimum gap after it finished: remembered as well. A webhook that is turned off while waiting does not run.
 	release = make(chan struct{})
 	if r := send(5); !strings.Contains(r, "queued") {
-		t.Fatalf("push dalam jeda: %s", r)
+		t.Fatalf("push within the gap: %s", r)
 	}
 	<-waits
 	o.Stepup()
@@ -69,6 +69,6 @@ func TestWebhookRemembersOnePushWhileBusy(t *testing.T) {
 	close(release)
 	o.App.BG.Wait()
 	if runs() != 2 {
-		t.Fatalf("webhook sudah dimatikan, tetapi deploy tetap jalan")
+		t.Fatalf("the webhook was turned off, but the deploy still ran")
 	}
 }

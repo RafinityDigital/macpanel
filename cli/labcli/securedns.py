@@ -1,14 +1,14 @@
-"""DNS terenkripsi (DoH) untuk Mac mini: jalur DNS biasa (port 53) bisa dicegat dan dialihkan operator jaringan.
+"""Encrypted DNS (DoH) for a Mac mini: the network operator can intercept and redirect plain DNS (port 53).
 
-Terukur 2026-12-05: pertanyaan ke 1.1.1.1:53 dijawab oleh resolver ISP (whoami.akamai.net melaporkan alamat ISP), sedangkan lewat DoH
-yang terlihat adalah jaringan Cloudflare. Proxy WARP mode `proxy` menyelesaikan nama lewat resolver sistem, jadi nama situs ikut
-dicegat. Rantai yang dipasang modul ini:
+Measured on 2026-12-05: a query to 1.1.1.1:53 was answered by a resolver of the ISP (whoami.akamai.net reported an address of the ISP), while through DoH the
+Cloudflare network showed up. The WARP proxy in `proxy` mode resolves names through the system resolver, so website names are intercepted too. The chain that
+this module installs:
 
-    resolver sistem macOS -> dnsmasq 127.0.0.1:53 (sudah ada, melayani *.lab) -> dnscrypt-proxy 127.0.0.1:5053 -> DoH
+    macOS system resolver -> dnsmasq 127.0.0.1:53 (already there, serves *.lab) -> dnscrypt-proxy 127.0.0.1:5053 -> DoH
 
-Hanya SATU langkah yang butuh sudo (mulai ulang dnsmasq, daemon sistem); password lewat stdin. Mengganti dan mengembalikan DNS
-sistem lewat `networksetup` tidak butuh sudo. Penjaga (LaunchAgent) mengembalikan DNS sistem bila rantai berhenti menjawab,
-supaya internet tidak mati hanya karena layanan ini rusak.
+Only ONE step needs sudo (restarting dnsmasq, a system daemon); the password goes through stdin. Changing and restoring the system DNS with `networksetup`
+needs no sudo. The guard (LaunchAgent) restores the system DNS when the chain stops answering, so that the internet does not go down just because this service
+is broken.
 """
 
 import base64
@@ -33,7 +33,7 @@ class DohError(Exception):
     pass
 
 
-# penyedia: (IP, host, path). Tidak ada daftar yang diunduh: stamp dibuat dari tiga nilai ini.
+# provider: (IP, host, path). No list is downloaded: the stamp is built from these three values.
 PROVIDERS = {
     "cloudflare": ("1.1.1.1", "cloudflare-dns.com", "/dns-query"),
     "quad9": ("9.9.9.9", "dns.quad9.net", "/dns-query"),
@@ -46,7 +46,7 @@ SNIPPET = dnslock.DOH_CONF  # only when not locked; while locked dnslock.change 
 LISTEN_HOST = "127.0.0.1"
 UPSTREAM_PORT = dnslock.DOH_PORT
 SYSTEM_PORT = 53
-LOCAL_CHECK_NAME = f"doh-check.{tld()}"  # semua *.<akhiran> dijawab dnsmasq lewat address=/<akhiran>/...
+LOCAL_CHECK_NAME = f"doh-check.{tld()}"  # dnsmasq answers every *.<suffix> through address=/<suffix>/...
 WHOAMI = "whoami.akamai.net"
 
 DIR = HOME / ".config" / "macminiops" / "doh"
@@ -54,14 +54,14 @@ TOML = DIR / "dnscrypt-proxy.toml"
 STATE = DIR / "state.json"
 LABEL = "com.macminiops.doh"
 GUARD_LABEL = "com.macminiops.doh-guard"
-GRACE = 45  # detik rantai boleh diam sebelum DNS biasa dipakai sementara
+GRACE = 45  # seconds the chain may be silent before plain DNS is used for the time being
 AGENTS = HOME / "Library" / "LaunchAgents"
 LOG = HOME / "Library" / "Logs" / "macminiops-doh.log"
 GUARD_INTERVAL = 15
 
 
 def _run(argv, timeout=30) -> "subprocess.CompletedProcess[str]":
-    """Satu pintu menjalankan program (list argumen, tanpa shell). Diganti pada tes."""
+    """The one place that runs programs (argument list, no shell). Replaced in tests."""
     try:
         return subprocess.run(argv, env=ENV, text=True, capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired as e:
@@ -70,7 +70,7 @@ def _run(argv, timeout=30) -> "subprocess.CompletedProcess[str]":
         return subprocess.CompletedProcess(argv, 127, "", str(e))
 
 
-# ----------------------------------------------------------------- paket DNS minimal (tanpa dig)
+# ----------------------------------------------------------------- minimal DNS packets (without dig)
 
 
 def build_query(name, ident, qtype=1):
@@ -90,7 +90,7 @@ def _skip_name(d, i):
 
 
 def parse_a(data, ident):
-    """Alamat A dari jawaban DNS, atau None bila paket rusak/bukan jawaban sukses untuk query ini."""
+    """The A addresses from a DNS reply, or None when the packet is broken or is not a successful reply to this query."""
     try:
         if len(data) < 12:
             return None
@@ -106,7 +106,7 @@ def parse_a(data, ident):
             typ, _, _, rdlen = struct.unpack(">HHIH", data[i : i + 10])
             i += 10
             if i + rdlen > len(data):
-                return None  # data alamat terpotong: jangan menebak
+                return None  # truncated address data: do not guess
             if typ == 1 and rdlen == 4:
                 out.append(".".join(str(b) for b in data[i : i + 4]))
             i += rdlen
@@ -116,7 +116,7 @@ def parse_a(data, ident):
 
 
 def _ask(host, port, query, timeout):
-    """Jawaban mentah untuk satu paket UDP; kosong bila tidak ada."""
+    """The raw reply to one UDP packet; empty when there is none."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         s.settimeout(timeout)
         try:
@@ -127,7 +127,7 @@ def _ask(host, port, query, timeout):
 
 
 def query_a(host, port, name, timeout=2.5):
-    """Satu pertanyaan A lewat UDP. None bila tidak ada jawaban sah; daftar bila ada, kosong bila nama itu tidak ada (NXDOMAIN)."""
+    """One A query over UDP. None when there is no valid reply; a list when there is, empty when the name does not exist (NXDOMAIN)."""
     ident = int.from_bytes(os.urandom(2), "big")
     data = _ask(host, port, build_query(name, ident), timeout)
     if len(data) >= 12 and int.from_bytes(data[:2], "big") == ident and data[3] & 15 == 3:
@@ -136,13 +136,13 @@ def query_a(host, port, name, timeout=2.5):
 
 
 def answers(probe, host, port=53, timeout=2.5):
-    """Server itu benar-benar meneruskan pertanyaan sekarang. Namanya acak: nama yang tetap dijawab cache dnscrypt-proxy (paling sedikit 40 menit) dan
-    dnsmasq, juga sesudah penyedianya tidak terjangkau."""
+    """The server really forwards queries right now. The name is random: a fixed name is answered by the cache of dnscrypt-proxy (at least 40 minutes) and of
+    dnsmasq, even after its provider has become unreachable."""
     return probe(host, port, f"{os.urandom(6).hex()}.example.com", timeout) is not None
 
 
 def has_nsid(host, port=53, timeout=4.0):
-    """Server itu menyebut namanya (NSID, RFC 5001). Ketiga penyedia melakukannya, resolver operator yang mencegat port 53 tidak (terukur 2026-12-24)."""
+    """The server gives its name (NSID, RFC 5001). All three providers do, an operator's resolver that intercepts port 53 does not (measured on 2026-12-24)."""
     q = build_query("example.com", int.from_bytes(os.urandom(2), "big"))
     d = _ask(host, port, q[:10] + b"\x00\x01" + q[12:] + b"\x00" + struct.pack(">HHIHHH", 41, 1232, 0, 4, 3, 0), timeout)
     try:
@@ -197,8 +197,8 @@ def render_toml(provider):
 
 
 def render_snippet(provider="cloudflare"):
-    """DoH lokal lebih dulu (strict-order); bila tidak menjawab, jatuh ke DNS biasa penyedia yang sama. Tanpa cadangan ini, reboot sebelum login
-    (agen dnscrypt-proxy belum jalan) mematikan DNS sistem dan Tailscale bisa gagal tersambung, padahal akses jarak jauh bergantung padanya."""
+    """The local DoH first (strict-order); when it does not answer, fall back to the plain DNS of the same provider. Without this fallback, a reboot before
+    login (the dnscrypt-proxy agent is not running yet) takes the system DNS down and Tailscale can fail to connect, while remote access depends on it."""
     return (
         "# managed by lab doh: names other than .lab go to the local dnscrypt-proxy (DoH)\n"
         "strict-order\n"
@@ -238,22 +238,22 @@ def save_state(d, path=None):
     tmp.replace(p)
 
 
-# ----------------------------------------------------------------- DNS sistem (networksetup, tanpa sudo)
+# ----------------------------------------------------------------- system DNS (networksetup, no sudo)
 
 
 def valid_service(name):
-    """Nama layanan bebas dan ikut bahasa macOS ("以太网", "Thunderbolt Ethernet Slot 1, Port 2"). Yang ditolak hanya yang tidak mungkin berupa satu
-    argumen nama: kosong, berisi karakter kendali, atau diawali '-' (pilihan) atau '*' (tanda nonaktif)."""
+    """A service name is free text and follows the macOS language ("以太网", "Thunderbolt Ethernet Slot 1, Port 2"). Only what cannot be a single name argument is
+    refused: empty, with control characters, or starting with '-' (an option) or '*' (the mark for disabled)."""
     return 0 < len(name) <= 128 and name.isprintable() and name == name.strip() and name[0] not in "-*"
 
 
 def list_services(run=None):
-    """Layanan jaringan yang aktif, atau None bila tidak terbaca."""
+    """The active network services, or None when they cannot be read."""
     run = run or _run
     r = run(["/usr/sbin/networksetup", "-listallnetworkservices"], timeout=15)
     if r.returncode:
         return None
-    return [x for x in map(str.strip, r.stdout.splitlines()[1:]) if valid_service(x)]  # baris pertama = catatan
+    return [x for x in map(str.strip, r.stdout.splitlines()[1:]) if valid_service(x)]  # the first line is a note
 
 
 def _is_ip(x):
@@ -315,15 +315,15 @@ def _install_agent(label, plist):
     LOG.parent.mkdir(parents=True, exist_ok=True)
     f.write_bytes(plistlib.dumps(plist))
     uid = os.getuid()
-    # tunggu agen lama hilang lalu bootstrap dengan percobaan ulang (balapan launchd "Bootstrap failed: 5")
+    # wait until the old agent is gone, then bootstrap with retries (the launchd race "Bootstrap failed: 5")
     r = launchd.reload_job(_launchctl, f"gui/{uid}", label, f)
     if r.returncode:
-        _remove_agent(label)  # plist yang tertinggal menyala lagi saat login berikutnya
+        _remove_agent(label)  # a plist left behind would start again at the next login
         raise DohError(f"agen {label} gagal dipasang: " + (r.stderr or r.stdout).strip()[-160:])
 
 
 def _remove_agent(label):
-    try:  # berkas dulu: bila penjaga melepas dirinya sendiri, bootout mematikan proses ini saat itu juga
+    try:  # the file first: when the guard removes itself, bootout kills this process at that very moment
         (AGENTS / f"{label}.plist").unlink()
     except OSError:
         pass
@@ -334,7 +334,7 @@ def agent_running(label=LABEL):
     return _launchctl("print", f"gui/{os.getuid()}/{label}").returncode == 0
 
 
-# ----------------------------------------------------------------- menyalakan dan mematikan
+# ----------------------------------------------------------------- turning on and off
 
 
 def _wait(fn, tries, sleep):
@@ -356,7 +356,7 @@ def ensure_binary(run, runner):
 
 
 def _unchain(runner, run, sleep, own=()):
-    """Urungkan rantai: hapus terusan dnsmasq, mulai ulang dnsmasq, hentikan dnscrypt-proxy. Dipakai saat gagal dan saat `off` ber-password."""
+    """Undo the chain: remove the dnsmasq forwarding, restart dnsmasq, stop dnscrypt-proxy. Used on failure and by an `off` with a password."""
     if dnslock.locked():
         _remove_agent(LABEL)
         with contextlib.suppress(dnslock.LockError):  # forwarding that stays behind falls back to the provider's plain DNS
@@ -374,9 +374,9 @@ def _unchain(runner, run, sleep, own=()):
 
 
 def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=query_a, state_path=None):
-    """Urutan: pasang dnscrypt-proxy -> jalankan di 127.0.0.1:5053 -> pastikan menjawab -> tulis terusan dnsmasq -> mulai ulang dnsmasq (sudo)
-    -> pastikan rantai menjawab DAN *.lab tetap terjawab -> baru ganti DNS sistem. Gagal di tahap mana pun mengurungkan yang sudah dipasang
-    dan DNS sistem tidak disentuh."""
+    """Order: install dnscrypt-proxy -> run it on 127.0.0.1:5053 -> make sure it answers -> write the dnsmasq forwarding -> restart dnsmasq (sudo) -> make sure
+    the chain answers AND *.lab is still answered -> only then change the system DNS. A failure at any stage undoes what was already installed and the
+    system DNS is not touched."""
     from labcli.firewall import FirewallError
 
     run = run or _run
@@ -420,7 +420,7 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
     except dnslock.LockError as e:  # the locked configuration is already back as it was
         _unchain(runner, run, sleep)
         raise DohError(str(e)) from None
-    except FirewallError:  # dnsmasq belum berjalan sebagai layanan sistem, atau sudo ditolak
+    except FirewallError:  # dnsmasq is not running as a system service yet, or sudo was refused
         _unchain(runner, run, sleep)
         raise DohError("dnsmasq tidak bisa dimulai ulang (belum berjalan sebagai layanan sistem?); semua diurungkan, DNS sistem tidak diubah") from None
     steps.append("dnsmasq")
@@ -437,7 +437,7 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
         for svc in services:
             prev[svc] = get_dns(svc, run)
             set_dns(svc, [LISTEN_HOST], run)
-        # Dicatat sebelum penjaganya dimulai: penjaga yang membaca "mati" melepas dirinya sendiri.
+        # Recorded before the guard is started: a guard that reads "off" removes itself.
         save_state(st | {"enabled": True, "provider": provider, "services": prev, "own": own}, state_path)
         _install_agent(GUARD_LABEL, guard_plist())
     except DohError:
@@ -454,8 +454,8 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
 
 
 def doh_off(run=None, runner=None, state_path=None, sleep=time.sleep):
-    """Kembalikan DNS sistem ke nilai semula (tanpa sudo) dan hentikan agen. Dengan runner ber-password, terusan dnsmasq ikut dihapus.
-    Bila ada layanan yang tidak bisa dikembalikan, rantainya tetap hidup: DNS layanan itu masih menunjuk ke sana."""
+    """Put the system DNS back to its original value (no sudo) and stop the agents. With a runner that has the password, the dnsmasq forwarding is removed too.
+    When a service cannot be put back, the chain stays up: the DNS of that service still points to it."""
     run = run or _run
     st = load_state(state_path)
     restored, stuck = [], []
@@ -468,7 +468,7 @@ def doh_off(run=None, runner=None, state_path=None, sleep=time.sleep):
             if active is None or svc in active:
                 stuck.append(svc)
                 continue
-            # layanan sudah dihapus atau dinonaktifkan: tidak ada lalu lintas di sana
+            # the service was removed or disabled: there is no traffic on it
         st["services"].pop(svc, None)
     if stuck:
         save_state(st, state_path)
@@ -490,7 +490,7 @@ def _say(msg):
 
 
 def _tunneled():
-    """Semua aplikasi sedang, atau seharusnya, lewat koneksi. DNS milik jaringan (router) ada di luar koneksi itu."""
+    """All apps is, or should be, going through the connection. The DNS of the network itself (the router) is outside that connection."""
     from labcli import tun
 
     st = tun.raw_status()
@@ -498,13 +498,13 @@ def _tunneled():
 
 
 def _network_dns(run):
-    """DNS yang dibagikan jaringan ini (DHCP)."""
+    """The DNS servers that this network hands out (DHCP)."""
     devs = re.findall(r"\ben\d+\b", run(["/sbin/ifconfig", "-l"], timeout=5).stdout or "")
     return [ip for d in devs if (ip := (run(["/usr/sbin/ipconfig", "getoption", d, "domain_name_server"], timeout=5).stdout or "").strip())]
 
 
 def _plain_works(st, through, run, probe):
-    """Internet hidup dan ada DNS biasa yang bisa dipakai sementara. Kantor dan hotel sering hanya mengizinkan DNS miliknya sendiri."""
+    """The internet is up and there is a plain DNS that can be used for now. Offices and hotels often allow only their own DNS."""
     if answers(probe, PROVIDERS[st["provider"]][0]):
         return True
     own = [] if through else [*(ip for old in st["services"].values() for ip in old), *_network_dns(run)]
@@ -512,30 +512,30 @@ def _plain_works(st, through, run, probe):
 
 
 def _fall_back(st, run):
-    """DNS biasa untuk sementara: yang semula, atau selama Semua aplikasi menyala DNS penyedianya, yang ikut lewat koneksi."""
+    """Plain DNS for the time being: the original one, or while All apps is on the DNS of the provider, which goes through the connection too."""
     ip = PROVIDERS[st["provider"]][0]
     _point(st["services"], lambda old: [ip] if st.get("through") else old, run)
 
 
 def _adopt(st, run, state_path):
-    """Layanan jaringan yang baru muncul (adaptor USB, hotspot) ikut diarahkan; tanpa ini namanya dicari tanpa enkripsi sedangkan panel berkata menyala."""
+    """New network services (USB adapter, hotspot) are redirected too; without this, names are looked up unencrypted there while the panel says it is on."""
     for svc in [x for x in list_services(run) or [] if x not in st["services"]]:
         old = get_dns(svc, run)
-        st["services"][svc] = [] if old == [LISTEN_HOST] else old  # sudah menunjuk ke sini: layanan lama yang diganti namanya
+        st["services"][svc] = [] if old == [LISTEN_HOST] else old  # already points here: an old service that was renamed
         if not _save_if_on(st, state_path):
             return
         try:
             set_dns(svc, [LISTEN_HOST], run)
             _say(f"layanan jaringan baru ikut memakai DNS terenkripsi: {svc}")
-        except DohError:  # dicoba lagi pada putaran berikutnya
+        except DohError:  # tried again in the next round
             del st["services"][svc]
             _save_if_on(st, state_path)
 
 
 def guard_once(run=None, state_path=None, probe=query_a, sleep=time.sleep, now=time.time):
-    """Dipanggil tiap 15 detik selama DNS terenkripsi menyala. Pilihan pengguna tidak pernah diubah: bila rantai mati lebih lama dari GRACE
-    padahal internet hidup, DNS biasa dipakai SEMENTARA, dan DNS sistem diarahkan lagi ke rantai begitu ia menjawab. Jaringan yang belum siap
-    (boot, bangun tidur, internet putus) bukan alasan mengubah apa pun."""
+    """Called every 15 seconds while encrypted DNS is on. The user's choice is never changed: when the chain is down for longer than GRACE although the
+    internet is up, plain DNS is used TEMPORARILY, and the system DNS is pointed at the chain again as soon as it answers. A network that is not ready yet
+    (boot, wake from sleep, internet down) is no reason to change anything."""
     run = run or _run
     st = load_state(state_path)
     if not st["enabled"]:
@@ -545,14 +545,14 @@ def guard_once(run=None, state_path=None, probe=query_a, sleep=time.sleep, now=t
     def chain():
         return answers(probe, LISTEN_HOST, SYSTEM_PORT)
 
-    if chain() or (sleep(3) or chain()):  # coba sekali lagi: dnsmasq atau dnscrypt-proxy mungkin baru restart
+    if chain() or (sleep(3) or chain()):  # try once more: dnsmasq or dnscrypt-proxy may have just restarted
         if not st.get("held") and not st.get("since"):
             _adopt(st, run, state_path)
             return "ok"
         held = st.pop("held", None)
         st.pop("since", None)
         st.pop("through", None)
-        if not load_state(state_path)["enabled"]:  # dimatikan selagi diperiksa: rantainya sudah dihentikan, jangan diarahkan ke sana lagi
+        if not load_state(state_path)["enabled"]:  # turned off during the check: the chain is already stopped, do not point anything at it again
             return "idle"
         if held:
             _point(st["services"], lambda old: [LISTEN_HOST], run)
@@ -561,7 +561,7 @@ def guard_once(run=None, state_path=None, probe=query_a, sleep=time.sleep, now=t
         return "restored" if held else "ok"
     through = _tunneled()
     if st.get("held"):
-        if through != bool(st.get("through")):  # Semua aplikasi dinyalakan atau dimatikan selagi tertahan
+        if through != bool(st.get("through")):  # All apps was turned on or off while held
             st["through"] = through
             if _save_if_on(st, state_path):
                 _fall_back(st, run)
@@ -585,7 +585,7 @@ def guard_once(run=None, state_path=None, probe=query_a, sleep=time.sleep, now=t
 
 
 def _save_if_on(st, state_path):
-    """Pengguna bisa mematikan DNS terenkripsi selagi penjaga memeriksa; keadaan lama tidak boleh menyalakannya lagi."""
+    """The user can turn encrypted DNS off while the guard is checking; the old state must not turn it on again."""
     if not load_state(state_path)["enabled"]:
         return False
     save_state(st, state_path)
@@ -597,14 +597,14 @@ def _point(services, value, run):
         try:
             set_dns(svc, value(old), run)
         except DohError:
-            continue  # adaptor dicabut
+            continue  # the adapter was unplugged
 
 
-# ----------------------------------------------------------------- status dan uji
+# ----------------------------------------------------------------- status and test
 
 
 def taken_by(run=None):
-    """ "warp" bila DNS yang benar-benar dipakai macOS sekarang milik WARP (terowongan penuh menggantinya), selain itu ""."""
+    """ "warp" when the DNS that macOS really uses now belongs to WARP (the full tunnel replaces it), otherwise ""."""
     m = re.search(r"nameserver\[0\] : (\S+)", (run or _run)(["/usr/sbin/scutil", "--dns"]).stdout or "")
     return "warp" if m and m[1].startswith("127.0.2.") else ""
 
@@ -639,8 +639,8 @@ def _mask(ip):
 
 
 def test(provider=None, state_path=None, probe=query_a, nsid=has_nsid):
-    """Bandingkan resolver yang DILIHAT situs luar: lewat DNS biasa ke penyedia (bisa dicegat ISP) vs lewat DoH lokal. Dicegat = berbeda, dan yang
-    menjawab DNS biasa tidak memperkenalkan diri sebagai penyedia itu: satu penyedia bisa keluar lewat beberapa alamat."""
+    """Compare the resolver that an outside site SEES: through plain DNS to the provider (the ISP can intercept it) vs through the local DoH. Intercepted =
+    they differ, and what answers plain DNS does not identify itself as that provider: one provider can go out through several addresses."""
     prov = provider or load_state(state_path)["provider"] or "cloudflare"
     if prov not in PROVIDERS:
         raise DohError("penyedia tidak dikenal: " + prov)
@@ -648,7 +648,7 @@ def test(provider=None, state_path=None, probe=query_a, nsid=has_nsid):
     def first(v):
         return v[0] if v else ""
 
-    carried = _tunneled()  # DNS biasa dijawab Semua aplikasi lewat koneksi, bukan lewat operator jaringan ini
+    carried = _tunneled()  # All apps answers plain DNS through the connection, not through the operator of this network
     plain = "" if carried else first(probe(PROVIDERS[prov][0], 53, WHOAMI, 4.0))
     doh = first(probe(LISTEN_HOST, UPSTREAM_PORT, WHOAMI, 6.0))
     system = first(probe(LISTEN_HOST, SYSTEM_PORT, WHOAMI, 6.0))
@@ -674,7 +674,7 @@ def doh_cmd(a):
             print(json.dumps(test(getattr(a, "provider", None)), ensure_ascii=False))
             return 0
         if a.act == "guard":
-            guard_once()  # kejadian sudah dicatat _say; mencetak hasil tiap 15 detik memenuhi log dan menyembunyikannya
+            guard_once()  # _say has already logged the events; printing the result every 15 seconds would fill the log and hide them
             return 0
         pw = None
         if getattr(a, "password_stdin", False):

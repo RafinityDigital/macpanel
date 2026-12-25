@@ -21,7 +21,7 @@ type Rewrite struct {
 
 type Model struct {
 	Mode        string    `json:"mode"`   // php | proxy | statis
-	Target      string    `json:"target"` // folder (php/statis) atau port (proxy)
+	Target      string    `json:"target"` // folder (php/statis) or port (proxy)
 	PHP         string    `json:"php,omitempty"`
 	Preset      string    `json:"preset,omitempty"` // php: laravel|wordpress; statis: static|spa
 	Rewrites    []Rewrite `json:"rewrites"`
@@ -30,7 +30,7 @@ type Model struct {
 	ForceHTTPS  bool      `json:"force_https"`
 	Gzip        bool      `json:"gzip"`
 	Aliases     []string  `json:"aliases,omitempty"`
-	PublicAck   bool      `json:"public_ack,omitempty"` // konfirmasi: nama non-.lab membuka kemungkinan paparan publik
+	PublicAck   bool      `json:"public_ack,omitempty"` // confirmation: a non-.lab name makes public exposure possible
 	Auth        bool      `json:"auth,omitempty"`
 	AllowIPs    []string  `json:"allow_ips,omitempty"`
 }
@@ -105,7 +105,7 @@ func validateModel(a *core.App, m *Model) error {
 	return nil
 }
 
-// proxyHeaders = nginx/snippets/proxy.conf tanpa proxy_read_timeout (dijaga TestProxySiteHasNoDuplicateDirective).
+// proxyHeaders = nginx/snippets/proxy.conf without proxy_read_timeout (guarded by TestProxySiteHasNoDuplicateDirective).
 const proxyHeaders = `        proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -116,14 +116,14 @@ const proxyHeaders = `        proxy_http_version 1.1;
         proxy_buffering off;
 `
 
-// Generate menulis config dari model formulir. Mengubah hasilnya membuat situs yang sudah tersimpan terbaca "diedit manual": bentuk lama harus tetap
-// dikenali readSite (lihat hiddenRule).
+// Generate writes the config from the form model. Changing its output makes sites that are already saved read as "edited manually": readSite must still
+// recognize the old output (see hiddenRule).
 func Generate(a *core.App, name string, m Model) (string, error) {
 	return generate(a, name, m, m.Mode != "proxy")
 }
 
-// generate: hiddenRule = tolak berkas tersembunyi (/.env, /.git). Hanya untuk situs yang berkasnya dibaca nginx sendiri. Di situs proxy aturan itu memblokir
-// alamat sah aplikasi: server dev Vite menyajikan dependensinya di /node_modules/.vite/deps/. Panel lama menulisnya juga di situs proxy.
+// generate: hiddenRule = refuse hidden files (/.env, /.git). Only for sites whose files nginx reads itself. On a proxy site the rule blocks valid addresses of
+// the app: the Vite dev server serves its dependencies at /node_modules/.vite/deps/. An older panel also wrote it for proxy sites.
 func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error) {
 	if err := validateModel(a, &m); err != nil {
 		return "", err
@@ -187,7 +187,7 @@ func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error
 		}
 		fmt.Fprintf(&body, "    root %s;\n    index index.html;\n    location / { try_files $uri $uri/ %s; }\n", m.Target, fb)
 	case "proxy":
-		// Isi snippets/proxy.conf ditulis langsung, bukan di-include: snippet itu punya proxy_read_timeout sendiri dan nginx menolak direktif ganda.
+		// The text of snippets/proxy.conf is written inline, not included: the snippet has its own proxy_read_timeout and nginx refuses duplicate directives.
 		fmt.Fprintf(&body, "    location / {\n%s        proxy_pass http://127.0.0.1:%s;\n        proxy_read_timeout %ds;\n    }\n", proxyHeaders, m.Target, m.ReadTimeout)
 	}
 	var b strings.Builder
@@ -204,13 +204,13 @@ func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error
 }
 
 type SiteState struct {
-	Kind    string // template (buatan panel) | legacy (buatan addsite.sh) | custom (diedit manual) | kustom (di luar formulir, termasuk Apache)
-	Model   *Model // nil hanya untuk kustom
+	Kind    string // template (made by the panel) | legacy (made by addsite.sh) | custom (edited manually) | kustom (outside the form, including Apache)
+	Model   *Model // nil only for kustom
 	Info    SiteInfo
 	Content string
 }
 
-// authOn: apakah kata sandi dasar berlaku di config sekarang, juga bila dinyalakan lewat editor config.
+// authOn: whether the basic password is in effect in the current config, also when it was turned on in the config editor.
 func (st *SiteState) authOn() bool {
 	for _, m := range authBasicRE.FindAllStringSubmatch(st.Content, -1) {
 		if strings.Trim(m[1], "\"' ") != "off" {
@@ -253,7 +253,7 @@ func readSite(a *core.App, name string) (*SiteState, error) {
 	if strings.HasPrefix(first, ModelHeader) || (!exact && !st.Info.System) {
 		st.Kind = "custom"
 	}
-	if saved != nil && saved.Mode == m.Mode { // yang tersimpan lebih lengkap (rewrite, batas IP, gzip); jenis, folder, dan versi PHP dari yang berlaku
+	if saved != nil && saved.Mode == m.Mode { // the saved one has more (rewrite, IP limits, gzip); type, folder and PHP version come from the one in effect
 		saved.Target, saved.PHP = m.Target, m.PHP
 		m = *saved
 	}
@@ -262,16 +262,16 @@ func readSite(a *core.App, name string) (*SiteState, error) {
 }
 
 func atomicWrite(path, content string) error {
-	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp") // tidak berakhiran .conf: tidak ikut di-include nginx
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp") // does not end in .conf: nginx does not include it
 	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
 }
 
-// applyConf: backup versi lama -> tulis atomik -> nginx -t -> reload; gagal di mana pun = config lama dipulihkan.
-// seen = isi yang menjadi dasar perubahan. Bila berkasnya sudah berbeda setelah menunggu giliran (situs dijeda atau dihapus, akhiran domain diganti), tidak ada
-// yang ditulis, karena menulisnya akan membatalkan perubahan itu: klien dijawab 409 dan hasilnya false.
+// applyConf: back up the old version -> write atomically -> nginx -t -> reload; a failure anywhere = the old config is restored.
+// seen = the content the change is based on. When the file is already different after waiting for its turn (site paused or removed, domain suffix changed),
+// nothing is written, because writing would undo that change: the client gets a 409 and the result is false.
 func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, note string) (core.Result, bool) {
 	if !a.LockOr409(w) {
 		return core.Result{}, false

@@ -25,7 +25,7 @@ let apps: Record<string, unknown>[];
 let ip: Record<string, unknown>;
 let browsers: Record<string, unknown>[];
 let fail: Record<string, string>;
-/** Jawaban putus karena jaringan berpindah; efeknya (bila ada) tetap terjadi di server. */
+/** The response breaks off because the network moves; the effect (if any) still happens on the server. */
 let cut: Record<string, () => void>;
 const gets: string[] = [];
 const posts: { path: string; body: unknown }[] = [];
@@ -63,7 +63,7 @@ import { NetError } from "../../netError";
 import { movePace } from "./moving";
 import { pace } from "./turnOnAll";
 
-/** Proxy sistem menyala lewat koneksi terpilih, atau mati. */
+/** The system proxy is on through the chosen connection, or off. */
 const sys = (on: boolean) => {
   const port = eg.sources.find((s) => s.id === eg.active)?.port ?? 0;
   warp = { ...warp, sysproxy: { ...warp.sysproxy, enabled: on, services: [{ service: "Wi-Fi", enabled: on, server: on ? "127.0.0.1" : "", port: on ? port : 0, foreign: false }] } };
@@ -102,8 +102,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); setLang("id"); });
 
-describe("kartu Status", () => {
-  it("mati: langsung tanpa proxy; koneksi terpilih netral, tanpa ancaman penjaga", async () => {
+describe("Status card", () => {
+  it("off: direct, without a proxy; the chosen connection is neutral and does not threaten with the guard", async () => {
     eg.sources = [WARP, { ...VPS, alive: false, running: false }];
     await show();
     expect(within(statusCard()).getByText("Langsung, tanpa proxy")).toBeTruthy();
@@ -115,7 +115,7 @@ describe("kartu Status", () => {
     expect(row("vps").textContent).not.toMatch(/penjaga/i);
   });
 
-  it("menyala dan sehat: menyebut koneksi yang dipakai, IP tersamar, dan tidak pernah WARP", async () => {
+  it("on and healthy: names the connection in use and the masked IP, and never WARP", async () => {
     sys(true);
     await show();
     const s = statusCard();
@@ -128,7 +128,7 @@ describe("kartu Status", () => {
     await within(statusCard()).findByText("Langsung, tanpa proxy");
   });
 
-  it("menyala tetapi koneksinya mati: keadaan dan akibatnya jelas", async () => {
+  it("on but the connection is down: the state and its consequence are clear", async () => {
     sys(true);
     eg.sources = [WARP, { ...VPS, alive: false, running: true }];
     await show();
@@ -138,13 +138,13 @@ describe("kartu Status", () => {
     expect(sw().disabled).toBe(false);
   });
 
-  it("dimatikan penjaga: menyebut waktu dan nama koneksinya", async () => {
+  it("turned off by the guard: names the time and the connection", async () => {
     warp.sysproxy.auto_off = { at: 7 };
     await show();
     expect(within(statusCard()).getByText(/penjaga pukul jam-7 karena vps/)).toBeTruthy();
   });
 
-  it("tidak ada yang dipilih: sakelar terkunci dengan petunjuk, tidak jatuh ke WARP yang sehat", async () => {
+  it("nothing chosen: the switch is locked with a hint, no fallback to a healthy WARP", async () => {
     eg.active = null;
     ip = { ...ip, source: null, hidden: false, unknown: true, proxy: { ip: "", colo: "", warp: "", error: "belum ada koneksi" } };
     await show();
@@ -156,7 +156,7 @@ describe("kartu Status", () => {
     expect(within(statusCard()).queryByText(/Tidak bisa dipastikan|belum ada koneksi/)).toBeNull();
   });
 
-  it("Cek IP membandingkan langsung dan koneksi terpilih; saat proxy mati dikatakan masih langsung", async () => {
+  it("Check IP compares direct with the chosen connection; while the proxy is off it says that traffic is still direct", async () => {
     await show();
     click("Cek IP");
     expect(await within(statusCard()).findByText("Lewat vps")).toBeTruthy();
@@ -164,7 +164,7 @@ describe("kartu Status", () => {
     expect(posts).toEqual([{ path: "/api/warp/ip", body: {} }]);
   });
 
-  it("proxy lain di macOS tidak disebut 'tanpa proxy'", async () => {
+  it("another proxy in macOS is not called 'tanpa proxy'", async () => {
     warp.sysproxy.services = [{ service: "Wi-Fi", enabled: false, server: "kantor", port: 3128, foreign: true }];
     await show();
     expect(within(statusCard()).getByText(/proxy lain di pengaturan macOS/)).toBeTruthy();
@@ -172,8 +172,8 @@ describe("kartu Status", () => {
   });
 });
 
-describe("kartu Koneksi", () => {
-  it("memilih koneksi yang siap; yang belum tersambung terkunci", async () => {
+describe("Connections card", () => {
+  it("a ready connection can be chosen; one that is not connected is locked", async () => {
     warp.state = "disconnected";
     eg.active = null;
     await show();
@@ -182,7 +182,7 @@ describe("kartu Koneksi", () => {
     await waitFor(() => expect(posts).toEqual([{ path: "/api/egress/vps/use", body: {} }]));
   });
 
-  it("hal khusus WARP hanya ada di rinciannya; mode tidak aman membukanya sendiri", async () => {
+  it("what is specific to WARP is only in its details; an unsafe mode opens them on its own", async () => {
     await show();
     expect(screen.queryByLabelText("Mode WARP")).toBeNull();
     openRow("Cloudflare WARP");
@@ -197,14 +197,14 @@ describe("kartu Koneksi", () => {
     expect(statusCard().textContent).not.toMatch(/WARP/);
   });
 
-  it("WARP tersambung hanya DNS tidak dianggap siap", async () => {
+  it("WARP connected for DNS only does not count as ready", async () => {
     warp.mode = "doh";
     eg.active = "warp";
     await show();
     expect(sw().disabled).toBe(true);
   });
 
-  it("WARP belum terpasang: tidak ada barisnya, ditawarkan di Tambah koneksi", async () => {
+  it("WARP not installed: it has no row and is offered in Add connection", async () => {
     warp = { ...warp, installed: false, cli: false, registered: false, state: "unavailable", proxy_alive: false };
     eg = { active: null, sources: [] };
     await show();
@@ -222,13 +222,13 @@ describe("kartu Koneksi", () => {
     expect(await screen.findByText(/WARP terpasang dalam mode Proxy/)).toBeTruthy();
   });
 
-  it("WARP yang sudah terpasang tidak ditawarkan lagi", async () => {
+  it("an installed WARP is not offered again", async () => {
     await show();
     click("Tambah koneksi");
     expect(within(screen.getByLabelText("Jenis koneksi")).queryByText(/WARP/)).toBeNull();
   });
 
-  it("pemasangan WARP yang terhenti sebelum terdaftar: diselesaikan dari panel, bukan dari aplikasi WARP", async () => {
+  it("a WARP install that stopped before registration: finished from the panel, not from the WARP app", async () => {
     warp = { ...warp, registered: false, state: "unavailable", proxy_alive: false };
     eg = { active: null, sources: [{ ...WARP, alive: false, running: false }] };
     await show();
@@ -243,8 +243,8 @@ describe("kartu Koneksi", () => {
   });
 });
 
-describe("menghapus koneksi", () => {
-  it("proxy sistem mati: koneksi terpilih boleh dihapus, dialognya menyebut pilihan yang kosong", async () => {
+describe("deleting a connection", () => {
+  it("system proxy off: the chosen connection may be deleted, and the dialog says that nothing will be chosen", async () => {
     await show();
     openRow("vps");
     click("Hapus vps", row("vps"));
@@ -256,7 +256,7 @@ describe("menghapus koneksi", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("proxy sistem menyala: ditolak dengan alasan, lalu bisa dimatikan dulu dari dialog itu", async () => {
+  it("system proxy on: refused with a reason, and it can then be turned off first from that dialog", async () => {
     sys(true);
     await show();
     openRow("vps");
@@ -269,7 +269,7 @@ describe("menghapus koneksi", () => {
     expect(posts).toEqual([{ path: "/api/warp/sysproxy", body: { enabled: false } }]);
   });
 
-  it("gagal mematikan proxy sistem: tidak lanjut ke penghapusan", async () => {
+  it("turning off the system proxy fails: does not go on to the deletion", async () => {
     sys(true);
     fail["/api/warp/sysproxy"] = "gagal mematikan";
     await show();
@@ -280,7 +280,7 @@ describe("menghapus koneksi", () => {
     expect(screen.queryByPlaceholderText("vps")).toBeNull();
   });
 
-  it("koneksi lain tetap bisa dihapus selama proxy sistem menyala", async () => {
+  it("another connection can still be deleted while the system proxy is on", async () => {
     eg.active = "warp";
     sys(true);
     await show();
@@ -290,7 +290,7 @@ describe("menghapus koneksi", () => {
     expect(screen.getByRole("dialog").textContent).not.toMatch(/tidak ada koneksi yang dipilih/);
   });
 
-  it("penolakan server tampil di dialog, bukan hilang", async () => {
+  it("a refusal by the server is shown in the dialog instead of getting lost", async () => {
     fail["/api/egress/vps/remove"] = "ditolak server";
     await show();
     openRow("vps");
@@ -300,7 +300,7 @@ describe("menghapus koneksi", () => {
     expect(await within(screen.getByRole("dialog")).findByText("ditolak server")).toBeTruthy();
   });
 
-  it("WARP: menghapus berarti mencopot aplikasinya, dengan konfirmasi ketik", async () => {
+  it("WARP: deleting means uninstalling the app, with a typed confirmation", async () => {
     await show();
     openRow("Cloudflare WARP");
     click("Hapus Cloudflare WARP", row("Cloudflare WARP"));
@@ -315,8 +315,8 @@ describe("menghapus koneksi", () => {
   });
 });
 
-describe("sisa versi lama", () => {
-  it("SSH lama hanya bisa dihapus: tanpa Pilih, Rincian, Jalankan, atau Ubah", async () => {
+describe("leftovers of an old version", () => {
+  it("an old SSH connection can only be deleted: no Select, Details, Start, or Edit", async () => {
     eg = { active: null, sources: [{ id: "vps-lama", kind: "old", port: 0, alive: false, running: false, check: null }] };
     await show();
     const r = row("vps-lama");
@@ -328,13 +328,13 @@ describe("sisa versi lama", () => {
     click("Hapus koneksi", screen.getByRole("dialog"));
     await waitFor(() => expect(posts).toEqual([{ path: "/api/egress/vps-lama/remove", body: {} }]));
   });
-  it("VPS lewat SSH tidak ditawarkan lagi", async () => {
+  it("a VPS over SSH is no longer offered", async () => {
     await show();
     click("Tambah koneksi");
     expect(screen.getByLabelText("Jenis koneksi").textContent).not.toMatch(/SSH|VPS/);
   });
 
-  it("Tambah koneksi: fokus masuk ke formulirnya, dan Batal mengembalikannya ke tombol", async () => {
+  it("Add connection: the focus goes into the form, and Cancel returns it to the button", async () => {
     await show();
     click("Tambah koneksi");
     expect(document.activeElement).toBe(screen.getByLabelText("Jenis koneksi"));
@@ -343,9 +343,9 @@ describe("sisa versi lama", () => {
   });
 });
 
-describe("mode ketat", () => {
+describe("strict mode", () => {
   const strict = (o: object = {}) => { warp = { ...warp, sysproxy: { ...warp.sysproxy, strict: true, ...o } }; };
-  it("koneksi mati: jelas ditahan, dengan tiga jalan keluar; tidak mengaku keluar langsung", async () => {
+  it("connection down: clearly on hold, with three ways out; does not claim that traffic goes out directly", async () => {
     sys(true);
     strict({ held: { at: 9 } });
     eg.sources = [WARP, { ...VPS, alive: false }];
@@ -360,7 +360,7 @@ describe("mode ketat", () => {
     click("Matikan proxy", s);
     await waitFor(() => expect(posts.at(-1)).toEqual({ path: "/api/warp/sysproxy", body: { enabled: false } }));
   });
-  it("WARP yang putus disambungkan lewat jalurnya sendiri", async () => {
+  it("a disconnected WARP is connected through its own route", async () => {
     eg.active = "warp";
     sys(true);
     strict();
@@ -369,7 +369,7 @@ describe("mode ketat", () => {
     click("Sambungkan lagi", statusCard());
     await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/connect", body: {} }]));
   });
-  it("sakelar: menyalakan langsung; mematikan saat menahan bertanya dulu karena aplikasi akan keluar tanpa proxy", async () => {
+  it("switch: turning on is immediate; turning off while it holds traffic asks first, because apps will go out without a proxy", async () => {
     await show();
     fireEvent.click(screen.getByRole("switch", { name: "Mode ketat" }));
     await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/strict", body: { enabled: true } }]));
@@ -386,8 +386,8 @@ describe("mode ketat", () => {
   });
 });
 
-describe("IP keluar sama dengan IP tanpa proxy", () => {
-  it("dikatakan di baris dan di Status, tidak pernah Siap atau Dipakai", async () => {
+describe("the exit IP is the same as the IP without a proxy", () => {
+  it("said in the row and in Status, never Ready or In use", async () => {
     sys(true);
     eg.sources = [WARP, { ...VPS, label: "VPS rumah", check: { via: "198.51.*.*", at: T, different: false } }];
     await show();
@@ -398,7 +398,7 @@ describe("IP keluar sama dengan IP tanpa proxy", () => {
   });
 });
 
-it("petunjuk 'tersambung dulu' hanya di baris yang tombolnya terkunci, dan terhubung ke tombolnya", async () => {
+it("the 'connect first' hint is only in the row whose button is locked, and is linked to that button", async () => {
   await show();
   expect(screen.queryByText(/baru bisa dipilih setelah tersambung/)).toBeNull();
   cleanup();
@@ -410,15 +410,15 @@ it("petunjuk 'tersambung dulu' hanya di baris yang tombolnya terkunci, dan terhu
   expect(screen.getAllByText(/baru bisa dipilih setelah tersambung/)).toHaveLength(1);
 });
 
-describe("aplikasi Docker dari kartu lama", () => {
+describe("Docker apps from the old card", () => {
   const app = (o: object) => ({ id: "scopeweaver", name: "ScopeWeaver", available: true, uses_warp: false, other: false, ...o });
-  it("tidak menyala: tidak ada apa pun tentang Docker di tab ini, dan daftar dibaca tanpa uji container", async () => {
+  it("not on: nothing about Docker in this tab, and the list is read without testing containers", async () => {
     apps = [app({}), app({ id: "x", other: true })];
     await show();
     await waitFor(() => expect(gets).toContain("/api/warp/apps?probe=0"));
     expect(document.body.textContent).not.toMatch(/Docker|ScopeWeaver/);
   });
-  it("masih menyala: ada pemberitahuan dan tombol mematikannya", async () => {
+  it("still on: there is a notice and a button to turn it off", async () => {
     apps = [app({ uses_warp: true })];
     await show();
     const b = await screen.findByRole("button", { name: /Matikan proxy ScopeWeaver/ });
@@ -430,8 +430,8 @@ describe("aplikasi Docker dari kartu lama", () => {
   });
 });
 
-describe("Perlindungan dan bahasa", () => {
-  it("DNS terenkripsi: tinggal satu baris keadaan dan tautan ke tab DNS; tidak ada janji anonim", async () => {
+describe("Protection and language", () => {
+  it("encrypted DNS: only one status line and a link to the DNS tab; no promise of anonymity", async () => {
     await show();
     const row = (await screen.findByRole("heading", { name: "DNS terenkripsi" })).closest("section")!;
     expect(await within(row).findByText("Mati")).toBeTruthy();
@@ -440,7 +440,7 @@ describe("Perlindungan dan bahasa", () => {
     expect(card(/Perlindungan/).textContent).not.toMatch(/anonim|100%/i);
   });
 
-  it("WebRTC: hanya Firefox yang punya sakelar; browser lain berisi langkah, bukan sakelar palsu", async () => {
+  it("WebRTC: only Firefox has a switch; other browsers show steps, not a fake switch", async () => {
     browsers.push({ id: "firefox", name: "Firefox", can_set: true, on: false, why: "" });
     await show();
     const s = (await screen.findByText(/Google Chrome: atur sendiri/)).closest("section")!;
@@ -452,7 +452,7 @@ describe("Perlindungan dan bahasa", () => {
     await waitFor(() => expect(posts).toEqual([{ path: "/api/webrtc/firefox", body: { enabled: true } }]));
   });
 
-  it("Inggris: tidak ada kalimat Indonesia yang tersisa", async () => {
+  it("English: no Indonesian sentence is left", async () => {
     setLang("en");
     sys(true);
     eg.sources.push({ id: "old1", kind: "old", port: 0, alive: false, running: false });
@@ -463,12 +463,12 @@ describe("Perlindungan dan bahasa", () => {
   });
 });
 
-describe("cakupan proxy: satu sakelar, satu pilihan", () => {
+describe("proxy coverage: one switch, one choice", () => {
   const ready = (o: Partial<TunStatus> = {}) => { tun = { installed: true, state: "off", reason: "", trial: 180, strict: false, answers: true, left: 0, changed: "", source: null, outdated: false, loaded: true, folder: "/Library/MacPanelTun", ...o }; };
   const opt = (name: RegExp) => screen.getByRole("radio", { name }) as HTMLInputElement;
   const allApps = () => fireEvent.click(opt(/^Semua aplikasi/));
 
-  it("hanya satu sakelar di Status, dan memilih cakupan saja tidak mengubah apa pun", async () => {
+  it("only one switch in Status, and choosing a coverage alone changes nothing", async () => {
     ready();
     await show();
     expect(within(statusCard()).getAllByRole("switch")).toHaveLength(1);
@@ -479,7 +479,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts).toEqual([]);
   });
 
-  it("disiapkan dari panel: kata sandi dikirim sekali lalu kolomnya kosong", async () => {
+  it("set up from the panel: the password is sent once and then the field is empty", async () => {
     await show();
     allApps();
     const pw = within(statusCard()).getByLabelText("Kata sandi login Mac") as HTMLInputElement;
@@ -490,7 +490,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(document.querySelector<HTMLInputElement>("input[type=password]")?.value ?? "").toBe("");
   });
 
-  it("bisa dihapus dari panel selama mati", async () => {
+  it("can be removed from the panel while it is off", async () => {
     ready();
     await show();
     allApps();
@@ -500,7 +500,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await waitFor(() => expect(posts).toEqual([{ path: "/api/tun/remove", body: { password: "rahasia" } }]));
   });
 
-  it("belum disiapkan: langkah bernomor dengan perintah, sakelar terkunci, tidak ada tombol percobaan", async () => {
+  it("not set up: numbered steps with commands, the switch is locked, no trial button", async () => {
     await show();
     expect(within(statusCard()).getByText("Perlu disiapkan")).toBeTruthy();
     expect(sw().disabled).toBe(false);
@@ -512,7 +512,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts).toEqual([]);
   });
 
-  it("sekali tekan: diperiksa sendiri, lalu tetap menyala", async () => {
+  it("a single press: checked automatically, then stays on", async () => {
     ready();
     await show();
     allApps();
@@ -525,7 +525,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(sw().getAttribute("aria-checked")).toBe("true");
   });
 
-  it("koneksinya berhenti menjawab saat diperiksa: dimatikan lagi, tidak dipertahankan", async () => {
+  it("the connection stops answering during the check: turned off again, not kept", async () => {
     ready();
     await show();
     allApps();
@@ -535,7 +535,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts.map((p) => p.path)).toEqual(["/api/tun/trial", "/api/tun/off"]);
   });
 
-  it("panel tidak terjangkau lagi: tidak ada yang mempertahankannya", async () => {
+  it("the panel can no longer be reached: nothing keeps it on", async () => {
     ready();
     await show();
     allApps();
@@ -546,7 +546,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts.map((p) => p.path)).toEqual(["/api/tun/trial"]);
   });
 
-  it("pindah halaman saat diperiksa lalu kembali: tetap satu pemeriksaan, tidak meminta dipastikan sendiri, hasilnya tampil", async () => {
+  it("leaving the page during the check and coming back: still one check, no request to confirm by hand, the result is shown", async () => {
     ready();
     pace.ms = 40;
     await show();
@@ -558,13 +558,13 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).getByText(/Menyalakan dan memeriksa koneksi/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Semua jalan, pertahankan" })).toBeNull();
     expect(sw().disabled).toBe(true);
-    // Koneksi tidak bisa diganti di tengah pemeriksaan.
+    // The connection cannot be changed in the middle of a check.
     expect((within(row("Cloudflare WARP")).getByRole("button", { name: /^Pilih/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(await within(statusCard()).findByText(/kini keluar lewat koneksi ini/)).toBeTruthy();
     expect(posts.map((p) => p.path)).toEqual(["/api/tun/trial", "/api/tun/keep"]);
   });
 
-  it("gagal diperiksa saat halamannya ditinggalkan: sebabnya tampil saat kembali, sekali saja", async () => {
+  it("the check fails after leaving the page: the reason is shown on return, only once", async () => {
     ready();
     pace.ms = 20;
     await show();
@@ -582,7 +582,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).queryByText(/berhenti menjawab saat diperiksa/)).toBeNull();
   });
 
-  it("percobaan yang belum dipastikan (dari Terminal, atau halamannya sempat ditutup): sisa waktu dan satu tombol", async () => {
+  it("a trial not yet confirmed (from Terminal, or the page was closed): the time left and one button", async () => {
     ready({ state: "trial", left: 161, source: "vps" });
     await show();
     expect((await screen.findByRole("timer")).textContent).toMatch(/mati sendiri dalam 2:4\d/);
@@ -591,7 +591,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await waitFor(() => expect(posts.map((p) => p.path)).toEqual(["/api/tun/keep"]));
   });
 
-  it("sedang menyala untuk sebagian aplikasi: pindah lewat satu tombol, dan dikatakan belum diterapkan", async () => {
+  it("on for some apps: one button switches over, and it says that this is not applied yet", async () => {
     ready();
     sys(true);
     await show();
@@ -602,7 +602,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await waitFor(() => expect(posts.map((p) => p.path)).toEqual(["/api/tun/trial", "/api/tun/keep"]));
   });
 
-  it("mematikan sakelar mematikan semua cakupan, yang menjangkau semua aplikasi lebih dulu", async () => {
+  it("turning the switch off turns off every coverage, the one that reaches all apps first", async () => {
     ready({ state: "on", source: "vps" });
     sys(true);
     await show();
@@ -611,7 +611,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await within(statusCard()).findByText("Langsung, tanpa proxy");
   });
 
-  it("kembali ke aplikasi yang mengikuti proxy macOS", async () => {
+  it("going back to apps that follow the macOS proxy", async () => {
     ready({ state: "on", source: "vps" });
     await show();
     fireEvent.click(opt(/mengikuti proxy macOS/));
@@ -620,7 +620,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(await within(statusCard()).findByText(/Keluar lewat: vps/)).toBeTruthy();
   });
 
-  it("mode ketat menahan semua aplikasi: disebut di Status, tidak mengaku keluar lewat koneksi", async () => {
+  it("strict mode holds all apps: said in Status, which does not claim that they go out through the connection", async () => {
     ready({ state: "held", reason: "dead", strict: true, answers: false, source: "vps" });
     await show();
     const s = statusCard();
@@ -631,7 +631,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await waitFor(() => expect(posts[0]).toEqual({ path: "/api/tun/off", body: {} }));
   });
 
-  it("program TUN berhenti saat mode ketat: alasannya sendiri, bukan 'koneksi tidak menjawab'", async () => {
+  it("the TUN program stops in strict mode: its own reason, not 'the connection is not answering'", async () => {
     ready({ state: "held", reason: "crash", strict: true, source: "vps" });
     await show();
     expect(within(statusCard()).getByText("Internet semua aplikasi ditahan")).toBeTruthy();
@@ -639,7 +639,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).queryByRole("button", { name: "Sambungkan lagi" })).toBeNull();
   });
 
-  it("terjeda tanpa mode ketat: dikatakan keluar tanpa proxy", async () => {
+  it("paused without strict mode: says that traffic goes out without a proxy", async () => {
     ready({ state: "waiting", reason: "dead", answers: false, source: "vps" });
     await show();
     expect(within(statusCard()).getByText("Terjeda, keluar tanpa proxy")).toBeTruthy();
@@ -647,7 +647,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(sw().getAttribute("aria-checked")).toBe("true");
   });
 
-  it("gagal menyala: satu pesan dengan alasannya, dan sakelar mati", async () => {
+  it("fails to turn on: one message with the reason, and the switch is off", async () => {
     ready();
     fail["/api/tun/trial"] = "internet tidak jalan lewat koneksi ini";
     await show();
@@ -659,7 +659,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(sw().getAttribute("aria-checked")).toBe("false");
   });
 
-  it("menyalakan proxy cara lain ikut menutup pesan percobaan yang gagal", async () => {
+  it("turning the proxy on the other way also closes the message of the failed trial", async () => {
     ready({ state: "failed", reason: "no_internet" });
     await show();
     fireEvent.click(opt(/mengikuti proxy macOS/));
@@ -667,7 +667,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await waitFor(() => expect(posts.map((p) => p.path)).toEqual(["/api/warp/sysproxy", "/api/tun/off"]));
   });
 
-  it("pesan gagal bisa ditutup, dan pilihannya kembali", async () => {
+  it("the failure message can be closed, and the choice goes back", async () => {
     ready({ state: "failed", reason: "no_internet" });
     await show();
     click("Tutup pesan");
@@ -676,7 +676,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(screen.queryByRole("button", { name: "Tutup pesan" })).toBeNull();
   });
 
-  it("percobaan habis waktunya: dikatakan, dan pilihannya tetap terlihat", async () => {
+  it("the trial times out: this is said, and the choice stays visible", async () => {
     ready({ reason: "timeout", changed: "dns" });
     await show();
     expect(opt(/^Semua aplikasi/).checked).toBe(true);
@@ -684,14 +684,14 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).getByText(/Rute atau DNS Mac berbeda/)).toBeTruthy();
   });
 
-  it("layanan root diam: tidak mengaku aman, dan memberi perintah darurat", async () => {
+  it("the root service is silent: does not claim to be safe, and gives the emergency command", async () => {
     ready({ state: "unknown", source: "vps" });
     await show();
     expect(within(statusCard()).getByText("Keadaannya tidak bisa dipastikan")).toBeTruthy();
     expect(within(statusCard()).getAllByText("sudo /bin/bash /Library/MacPanelTun/stop.sh").length).toBeGreaterThan(0);
   });
 
-  it("WARP di luar mode Proxy: ditolak sebelum mencoba", async () => {
+  it("WARP outside Proxy mode: refused before trying", async () => {
     ready();
     warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "disconnected" };
     await show();
@@ -700,7 +700,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).getByText(/koneksi lain tidak bisa membawa semua aplikasi/)).toBeTruthy();
   });
 
-  it("mengatakan apakah UDP ikut", async () => {
+  it("says whether UDP is included", async () => {
     tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "vps", answers: true, strict: true, udp: true, folder: "/x" };
     await show();
     expect(within(statusCard()).getByText(/TCP dan UDP lewat/)).toBeTruthy();
@@ -710,7 +710,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).getByText(/hanya membawa TCP, jadi UDP ditutup/)).toBeTruthy();
   });
 
-  it("WARP sebagai terowongan penuh: bisa membawa semua aplikasi, tetapi bukan proxy sistem", async () => {
+  it("WARP as a full tunnel: can carry all apps, but not the system proxy", async () => {
     ready();
     eg.active = "warp";
     warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "connected", proxy_alive: false };
@@ -726,7 +726,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/mode", body: { mode: "proxy" } }]));
   });
 
-  it("daftar mode WARP menampilkan mode yang sebenarnya, dan mode Penuh mengantar ke Semua aplikasi", async () => {
+  it("the WARP mode list shows the actual mode, and the Full mode leads to All apps", async () => {
     ready();
     eg.active = "warp";
     await show();
@@ -746,7 +746,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(row("Cloudflare WARP")).queryByRole("button", { name: "Uji" })).toBeNull();
   });
 
-  it("mode Penuh untuk WARP yang tidak dipilih: diminta memilihnya dulu, bukan menyalakan koneksi lain", async () => {
+  it("Full mode for a WARP that is not chosen: asks to choose it first instead of turning on another connection", async () => {
     ready();
     await show();
     openRow("Cloudflare WARP");
@@ -755,7 +755,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(screen.getByText(/Pilih Cloudflare WARP sebagai koneksi dulu/)).toBeTruthy();
   });
 
-  it("perlu disiapkan ulang: terlihat tanpa harus memilih Semua aplikasi dulu", async () => {
+  it("needs to be set up again: visible without having to choose All apps first", async () => {
     ready();
     tun = { ...tun, outdated: true };
     await show();
@@ -766,7 +766,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await waitFor(() => expect(document.activeElement?.id).toBe("px-setup"));
   });
 
-  it("menyala tetapi perlu disiapkan ulang: tetap disebut menyala, dengan akibat bila dimatikan, tanpa kalimat yang bertentangan", async () => {
+  it("on but needs to be set up again: still called on, with the consequence of turning it off, without contradictory sentences", async () => {
     ready({ state: "on", source: "vps", outdated: true, udp: true, strict: true });
     await show();
     const s = statusCard();
@@ -780,12 +780,12 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     fireEvent.change(within(s).getByLabelText("Kata sandi login Mac"), { target: { value: "rahasia" } });
     click("Siapkan ulang", s);
     await waitFor(() => expect(posts).toEqual([{ path: "/api/tun/setup", body: { password: "rahasia" } }]));
-    // Memilih cakupan lain selagi menyala: satu peringatan saja, yang di bawah pilihannya.
+    // Choosing another coverage while it is on: only one warning, the one below the choice.
     fireEvent.click(opt(/mengikuti proxy macOS/));
     expect(within(s).queryByText(/perlu disiapkan ulang sebelum bisa dinyalakan/)).toBeNull();
   });
 
-  it("Cek IP saat WARP penuh dari luar panel: satu baris, tidak disebut tanpa proxy", async () => {
+  it("Check IP with full WARP started outside the panel: one line, not labeled as without a proxy", async () => {
     eg.active = "warp";
     warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "connected", proxy_alive: false };
     ip = { ...ip, source: "warp", proxy: { ip: "", colo: "", warp: "", error: "x" }, hidden: false, unknown: true };
@@ -796,7 +796,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).queryByText("Tidak bisa dipastikan")).toBeNull();
   });
 
-  it("selama WARP membawa semua aplikasi, modenya tidak ditawarkan untuk diganti", async () => {
+  it("while WARP carries all apps, changing its mode is not offered", async () => {
     eg.active = "warp";
     warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: true, full: true, state: "connected", proxy_alive: false };
     tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "warp", answers: true, strict: true, udp: true, folder: "/x" };
@@ -806,7 +806,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(screen.queryByLabelText("Mode WARP")).toBeNull();
   });
 
-  it("pindah koneksi: jawaban yang putus karena jaringan berganti bukan kegagalan", async () => {
+  it("switching connections: a response that breaks off because the network changes is not a failure", async () => {
     ready();
     tun = { ...tun, state: "on", source: "vps", answers: true, udp: true };
     await show();
@@ -815,12 +815,12 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await screen.findByText("Proxy kini lewat Cloudflare WARP.");
     expect(screen.queryByText("putus")).toBeNull();
     expect(posts).toEqual([{ path: "/api/egress/warp/use", body: {} }]);
-    // Tombol Pilih hilang dari koneksi yang dipilih; fokus keyboard tetap di barisnya.
+    // The Pilih button disappears from the chosen connection; the keyboard focus stays in its row.
     expect(screen.queryByRole("button", { name: "Pilih Cloudflare WARP" })).toBeNull();
     await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Rincian Cloudflare WARP"));
   });
 
-  it("layanan macet saat pindah: dikatakan belum berpindah, bukan server tidak terjangkau", async () => {
+  it("the service is stuck during the switch: says that it has not switched yet, not that the server cannot be reached", async () => {
     ready();
     tun = { ...tun, state: "on", source: "vps", answers: true, udp: true };
     await show();
@@ -830,7 +830,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).getByRole("button", { name: "Siapkan ulang" })).toBeTruthy();
   });
 
-  it("pindah koneksi yang benar-benar tidak terjadi tetap dilaporkan gagal", async () => {
+  it("a connection switch that really did not happen is still reported as failed", async () => {
     ready();
     tun = { ...tun, state: "on", source: "vps", answers: true, udp: true };
     await show();
@@ -839,7 +839,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await screen.findByText(/Koneksi belum berpindah/);
   });
 
-  it("menyalakan Semua aplikasi dari browser di Mac ini: putusnya jawaban tidak membatalkan penyalaan", async () => {
+  it("turning on All apps from a browser on this Mac: a broken response does not cancel turning it on", async () => {
     ready();
     await show();
     allApps();
@@ -849,7 +849,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(screen.queryByText("putus")).toBeNull();
   });
 
-  it("Cek IP selama Semua aplikasi menyala tidak mengaku mengukur IP tanpa proxy", async () => {
+  it("Check IP while All apps is on does not claim to have measured the IP without a proxy", async () => {
     tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "vps", answers: true, folder: "/x" };
     ip = { ...ip, direct: { ip: "", colo: "", warp: "", error: "tidak bisa diukur selama Semua aplikasi menyala" }, hidden: false, unknown: true };
     await show();
@@ -859,7 +859,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(statusCard()).queryByText("Tidak bisa dipastikan")).toBeNull();
   });
 
-  it("koneksi yang dipakai semua aplikasi tidak bisa dihapus sebelum proxy dimatikan", async () => {
+  it("the connection used by all apps cannot be deleted before the proxy is turned off", async () => {
     ready({ state: "on", source: "vps" });
     await show();
     openRow("vps");
@@ -869,21 +869,21 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts).toEqual([{ path: "/api/tun/off", body: {} }]);
   });
 
-  it("keadaan Semua aplikasi gagal dibaca: pilihannya terkunci dan sebabnya tertulis", async () => {
+  it("the state of All apps cannot be read: the choice is locked and the reason is shown", async () => {
     fail = { "/api/tun": "putus" };
     await show();
     expect(await screen.findByText(/^Pilihan ini terkunci karena keadaan Semua aplikasi tidak terbaca/)).toBeTruthy();
     for (const r of screen.getAllByRole<HTMLInputElement>("radio")) expect(r.disabled).toBe(true);
   });
 
-  it("status proxy gagal dibaca: Mode ketat tetap disebut, tidak hilang", async () => {
+  it("the proxy status cannot be read: Strict mode is still mentioned and does not disappear", async () => {
     fail = { "/api/warp": "putus" };
     render(<ProxyTab />);
     const h = await screen.findByRole("heading", { name: "Mode ketat" });
     expect(h.closest("section")!.textContent).toContain("Keadaannya tidak terbaca");
   });
 
-  it("satu alasan gagal tidak ditulis dua kali, dan nama tombol salin bukan kunci mentah", async () => {
+  it("one failure reason is not written twice, and the name of the copy button is not a raw key", async () => {
     eg = { active: "warp", sources: [WARP, { id: "akun", kind: "proxy", port: 40300, alive: false, running: true, check: null, count: 2, types: { trojan: 2 }, why: "timeout", why_first: "timeout" } as EgressSource] };
     await show();
     expect(await screen.findByText("Server tidak menjawab sampai batas waktu.")).toBeTruthy();
@@ -893,8 +893,8 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
   });
 });
 
-describe("keterangan lama tidak bertentangan dengan keadaan sekarang", () => {
-  it("hasil Cek IP dari cakupan lain dibuang begitu cakupannya berubah", async () => {
+describe("old information does not contradict the current state", () => {
+  it("a Check IP result from another coverage is dropped as soon as the coverage changes", async () => {
     tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "vps", answers: true, folder: "/x" };
     ip = { ...ip, direct: { ip: "", colo: "", warp: "", error: "tidak bisa diukur" } };
     await show();
@@ -905,7 +905,7 @@ describe("keterangan lama tidak bertentangan dengan keadaan sekarang", () => {
     expect(within(statusCard()).queryByText("tidak bisa diukur")).toBeNull();
   });
 
-  it("IP yang diukur sudah lama tidak lagi ditampilkan sebagai IP sekarang", async () => {
+  it("an IP measured long ago is no longer shown as the current IP", async () => {
     eg.sources = [WARP, { ...VPS, check: { via: "203.0.*.*", at: Math.floor(Date.now() / 1000) - 53 * 60 } }];
     sys(true);
     await show();
@@ -913,7 +913,7 @@ describe("keterangan lama tidak bertentangan dengan keadaan sekarang", () => {
     expect(within(statusCard()).getByText(/terakhir diukur 53 menit lalu/)).toBeTruthy();
   });
 
-  it("pesan hasil dan pesan galat hilang sendiri", async () => {
+  it("result messages and error messages disappear on their own", async () => {
     await show();
     vi.useFakeTimers();
     try {

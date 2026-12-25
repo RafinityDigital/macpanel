@@ -1,4 +1,4 @@
-"""Sakelar nyala-otomatis Colima. launchd diganti tiruan; perilaku `disable` pada job berjalan sudah dibuktikan di launchd asli."""
+"""The autostart switch of Colima. launchd is replaced by a fake; how `disable` behaves on a running job was proven on the real launchd."""
 
 import pytest
 from labcli import services as sv
@@ -10,7 +10,7 @@ class _R:
 
 
 class Launchd:
-    """Tiruan launchd: disabled bertahan, bootstrap ditolak saat disabled, disable tidak mematikan job yang sudah jalan."""
+    """Fake launchd: disabled persists, bootstrap is refused while disabled, disable does not stop a job that is already running."""
 
     def __init__(self, disabled=True):
         self.disabled, self.loaded, self.calls = disabled, False, []
@@ -59,8 +59,8 @@ class A:
 def test_autostart_off_start_leaves_job_running_but_disabled_for_next_reboot(ld):
     assert ld.disabled
     sv.service(A("start"))
-    assert ld.loaded, "Colima harus berjalan setelah start"
-    assert ld.disabled, "autostart mati: setelah start tetap disabled supaya tidak naik sendiri saat reboot"
+    assert ld.loaded, "Colima must be running after start"
+    assert ld.disabled, "autostart off: after start it should stay disabled so that it does not come up by itself at reboot"
 
 
 def test_autostart_on_start_and_stop_never_disable(ld):
@@ -68,7 +68,7 @@ def test_autostart_on_start_and_stop_never_disable(ld):
     sv.service(A("start"))
     assert ld.loaded and not ld.disabled
     sv.service(A("stop"))
-    assert not ld.loaded and not ld.disabled, "autostart nyala: stop hanya mematikan sekarang, tidak mencabut autostart"
+    assert not ld.loaded and not ld.disabled, "autostart on: stop should only turn it off for now, not remove autostart"
 
 
 def test_autostart_off_stop_keeps_it_disabled(ld):
@@ -98,7 +98,7 @@ def test_failed_bootstrap_still_restores_disabled(ld, monkeypatch):
     monkeypatch.setattr(sv, "sh", failing)
     with pytest.raises(SystemExit):
         sv.service(A("start"))
-    assert ld.disabled, "start yang gagal tidak boleh meninggalkan autostart menyala"
+    assert ld.disabled, "a failed start must not leave autostart on"
 
 
 @pytest.mark.parametrize("value,want", [("on", False), ("off", True)])
@@ -106,7 +106,7 @@ def test_autostart_command_toggles_without_touching_the_vm(ld, value, want, caps
     ld.disabled = not want
     ld.loaded = True
     sv.service(A("autostart", value="on" if value == "on" else "off"))
-    assert ld.disabled is want and ld.loaded, "hanya saklar yang berubah; VM tidak dimatikan atau dinyalakan"
+    assert ld.disabled is want and ld.loaded, "only the switch should change; the VM must not be stopped or started"
     assert capsys.readouterr().out.strip() == value
     assert not [c for c in ld.calls if c[1:2] in (["bootstrap"], ["bootout"]) or c[0].endswith("colima")]
 
@@ -148,7 +148,7 @@ def test_launchd_disabled_parses_missing_as_enabled(monkeypatch):
 
 @pytest.mark.parametrize("act", ["restart", "start", "stop"])
 def test_brew_service_actions_do_not_touch_docker_autostart_logic(monkeypatch, act):
-    """Regresi: layanan brew (MySQL dkk.) dulu gagal 'UnboundLocalError: manual' karena variabel Docker hanya dibuat di cabang launchd."""
+    """Regression: brew services (MySQL etc.) used to fail with 'UnboundLocalError: manual' because the Docker variable was set only in the launchd branch."""
     calls = []
     up = act != "stop"
     monkeypatch.setattr(sv, "sh", lambda cmd, **kw: calls.append(list(cmd)) or _R())

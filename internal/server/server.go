@@ -40,8 +40,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/web"
 )
 
-// hRoutes: daftar rute yang bisa dipanggil lewat token (untuk agen). min_scope = tingkat minimum; bila min_actions terisi, tingkat itu hanya
-// cukup untuk aksi yang disebut dan sisanya butuh "full".
+// hRoutes: the routes that can be called with a token (for agents). min_scope = the minimum scope; when min_actions is filled, that scope is only enough for
+// the actions it names and the rest needs "full".
 func hRoutes(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	type row struct {
 		Method     string   `json:"method"`
@@ -60,7 +60,7 @@ func hRoutes(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	core.WriteJSON(w, 200, map[string]any{"routes": out, "note": "Aksi yang butuh verifikasi ulang (hapus, config, pasang, deploy, ...) butuh token 'full'; penghapusan wajib menyertakan confirm=<nama>. Rute yang tidak ada di daftar ini tidak tersedia lewat token."})
 }
 
-// dummyHash dihitung sekali per proses: argon2id sengaja mahal, dan tes membuat ratusan App.
+// dummyHash is computed once per process: argon2id is expensive on purpose, and the tests create hundreds of Apps.
 var dummyHash = sync.OnceValue(func() string { return crypto.HashPassword("dummy-untuk-menyamakan-waktu") })
 
 func NewApp(st *store.Store, key []byte, cfg core.Config) *core.App {
@@ -74,7 +74,7 @@ func NewApp(st *store.Store, key []byte, cfg core.Config) *core.App {
 		NginxDir: filepath.Join(root, "server/nginx"), CertDir: "/opt/homebrew/etc/nginx/certs", LogDir: "/opt/homebrew/var/log/nginx/sites", ErrLog: "/opt/homebrew/var/log/nginx/error.log"}
 }
 
-// Routes adalah SATU-SATUNYA daftar rute. Tes memastikan semua yang bukan Public menolak permintaan tanpa sesi.
+// Routes is the ONLY list of routes. A test makes sure that everything that is not Public refuses a request without a session.
 func Routes() []core.Route {
 	return []core.Route{
 		{Method: "GET", Path: "/healthz", Level: core.Public, H: system.Health},

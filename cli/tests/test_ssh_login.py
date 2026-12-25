@@ -1,4 +1,4 @@
-"""lab sys security: cara masuk SSH dibaca menurut urutan sshd. Hanya berkas sementara; config mesin ini tidak disentuh."""
+"""lab sys security: the ways to sign in over SSH are read in the order sshd uses. Only temporary files; the config of this machine is not touched."""
 
 import json
 from types import SimpleNamespace
@@ -53,7 +53,7 @@ def test_old_name_equals_sign_quotes_and_case(tmp_path):
 
 def test_unreadable_file_is_reported(tmp_path):
     p = cfg(tmp_path, INCLUDE + "PasswordAuthentication no\n")
-    (tmp_path / "sshd_config.d/x.conf").mkdir()  # folder: read_text gagal dengan OSError
+    (tmp_path / "sshd_config.d/x.conf").mkdir()  # a folder: read_text fails with OSError
     r = S.ssh_login(p)
     assert r["password_auth"]["value"] == "no" and r["unreadable"] == [str(tmp_path / "sshd_config.d/x.conf")]
 

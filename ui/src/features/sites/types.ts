@@ -46,14 +46,14 @@ export function health(s: Site): { tone: Tone; text: string } {
   if (!s.enabled) return { tone: "mute", text: t("dev.site.paused") };
   if (s.http === 0) return { tone: "bad", text: t("dev.site.noReply") };
   if (s.http >= 500) return { tone: "bad", text: t("dev.site.httpErr", { code: s.http }) };
-  // Minta kata sandi berarti situsnya menjawab dan kuncinya bekerja, bukan gangguan.
+  // Asking for a password means that the site answers and its lock works; that is not a problem.
   if (s.http === 401) return { tone: "mute", text: t("dev.site.http401") };
   if (s.http >= 400) return { tone: "warn", text: s.http === 403 ? t("dev.site.http403") : s.http === 404 ? t("dev.site.http404") : `${s.http}` };
   if (s.http >= 300) return { tone: "mute", text: `${s.http} · ${s.ms} ms` };
   return { tone: "ok", text: `${s.http} · ${s.ms} ms` };
 }
 
-/** Langkah berikutnya untuk situs yang tidak sehat. null = tidak ada yang perlu dilakukan (sehat, dijeda, dialihkan, atau minta kata sandi). */
+/** The next step for an unhealthy site. null = nothing needs to be done (healthy, paused, redirected or asking for a password). */
 export function healthHelp(s: Site): { text: string; href?: string; link?: string } | null {
   if (!s.enabled || s.http === 401 || (s.http > 0 && s.http < 400)) return null;
   const apps = (text: string, id: string) => ({ text, href: `#/aplikasi/${id}`, link: t("manage.db.openApps") });
@@ -66,7 +66,7 @@ export function healthHelp(s: Site): { text: string; href?: string; link?: strin
   return s.http === 404 ? { text: t("dev.site.help.404") } : null;
 }
 
-/** Sertifikat di daftar dan ringkasan situs. Ambang sama dengan peringatan server dan kartu Kesehatan mesin, supaya situs yang sama tidak kuning di sini dan "Aman" di sana. */
+/** Certificates in the site list and summary. Same threshold as the server alert and the Machine health card, so a site is not yellow here and "OK" there. */
 export const CERT_WARN_DAYS = 14;
 export function cert(days: number): { tone: Tone; text: string } {
   if (days <= 0) return { tone: "bad", text: t("dev.ssl.expired") };

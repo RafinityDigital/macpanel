@@ -9,7 +9,7 @@ def test_vhost_has_htaccess_and_php_handler():
     v = apache.vhost_text("blog.lab", "/srv/www/blog", "8.4")
     assert "AllowOverride All" in v and "Require all granted" in v
     assert "php-fpm-dev-8.4.sock" in v and "ServerName blog.lab" in v
-    assert "-Indexes" in v  # tanpa daftar isi folder
+    assert "-Indexes" in v  # no directory listing
 
 
 def test_vhost_without_php_has_no_handler():
@@ -65,7 +65,7 @@ def test_site_remove_is_idempotent_and_validates(tmp_path, monkeypatch):
 
 
 def test_stale_pid_file_never_signals_another_program(monkeypatch, tmp_path):
-    """Dulu cukup "ada proses bernomor itu": sesudah mati listrik, menambah situs Apache bisa mematikan program lain."""
+    """It used to be enough that "a process with that number exists": after a power cut, adding an Apache site could kill another program."""
     run = tmp_path / "var/run/httpd"
     run.mkdir(parents=True)
     monkeypatch.setattr(apache, "BREW_PREFIX", str(tmp_path))
@@ -73,7 +73,7 @@ def test_stale_pid_file_never_signals_another_program(monkeypatch, tmp_path):
     assert not apache.running()
     (run / "httpd.pid").write_text(f"{os.getpid()}\n")
     assert not apache.running()
-    apache.graceful()  # memanggil HTTPD akan melempar FileNotFoundError
+    apache.graceful()  # calling HTTPD would raise FileNotFoundError
     fake = tmp_path / "httpd"
     fake.symlink_to("/bin/sleep")
     p = subprocess.Popen([str(fake), "20"])

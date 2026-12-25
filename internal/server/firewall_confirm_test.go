@@ -7,8 +7,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Konfirmasi berpacu dengan pengembalian otomatis (10 menit paling lama). Bila antre di belakang pemulihan atau pembaruan, batas waktunya
-// lewat dan perubahan yang sudah disetujui dibatalkan.
+// The confirmation races against the automatic rollback (10 minutes at most). Queued behind a restore or an update, it would miss that deadline and the
+// approved change would be undone.
 func TestFirewallConfirmDoesNotWaitForLongJobs(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.App.Mu.Lock()
@@ -26,6 +26,6 @@ func TestFirewallConfirmDoesNotWaitForLongJobs(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		o.App.Mu.Unlock()
 		<-done
-		t.Fatal("konfirmasi menunggu pekerjaan lain selesai")
+		t.Fatal("the confirmation waits for another job to finish")
 	}
 }

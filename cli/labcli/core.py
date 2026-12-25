@@ -1,4 +1,4 @@
-"""Fondasi bersama: jalur, lingkungan, die/sh/stream/lab, validator situs. Tidak mengimpor modul domain."""
+"""Shared foundation: paths, environment, die/sh/stream/lab, site validators. Does not import domain modules."""
 
 import os
 import re
@@ -17,7 +17,7 @@ OPS = ROOT / "server"
 
 
 def tld():
-    """Akhiran domain lokal yang berlaku (berkas server/tld; bawaan 'lab'). Selama migrasi nama lama ikut lewat active_tlds()."""
+    """The local domain suffix in effect (file server/tld; default 'lab'). During a migration the old name is included through active_tlds()."""
     try:
         v = (OPS / "tld").read_text().strip().lower()
     except OSError:
@@ -26,7 +26,7 @@ def tld():
 
 
 def active_tlds():
-    """Akhiran yang sedang dilayani: yang utama dan (selama migrasi) yang lama (server/tld-old)."""
+    """The suffixes that are served now: the main one and (during a migration) the old one (server/tld-old)."""
     out = [tld()]
     try:
         old = (OPS / "tld-old").read_text().strip().lower()
@@ -41,8 +41,8 @@ BREW = "/opt/homebrew/bin/brew"
 MISE = "/opt/homebrew/bin/mise"
 
 
-# Angka dari ps, sysctl, dan top dibaca sebagai teks, sedangkan locale Jerman, Prancis, atau Brasil menulis "0,3". Berlaku untuk semua proses anak,
-# juga yang dijalankan tanpa ENV. LC_ALL mengalahkan semua LC_* yang lain, jadi nilainya dipindah ke LANG dan LC_* yang tadinya kalah dibuang.
+# Numbers from ps, sysctl and top are read as text, while a German, French or Brazilian locale writes "0,3". Applies to all child processes, also those started
+# without ENV. LC_ALL overrides all other LC_*, so its value is moved to LANG and the LC_* that it used to override are dropped.
 if os.environ.get("LC_ALL"):
     os.environ["LANG"] = os.environ["LC_ALL"]
     for _k in [k for k in os.environ if k.startswith("LC_")]:
@@ -59,7 +59,7 @@ BREW_OPT = "/opt/homebrew/opt"
 
 
 def php_series_at(path):
-    """Seri (mayor.minor) dari sebuah keg Homebrew, mis. /opt/homebrew/opt/php -> .../Cellar/php/8.6.0 -> '8.6'. None bila tak terbaca."""
+    """Series (major.minor) of a Homebrew keg, e.g. /opt/homebrew/opt/php -> .../Cellar/php/8.6.0 -> '8.6'. None when it is not readable."""
     try:
         name = os.path.realpath(path).rstrip("/").split("/")[-1]
     except OSError:
@@ -69,12 +69,12 @@ def php_series_at(path):
 
 
 def latest_php_series(opt=BREW_OPT):
-    """Seri yang saat ini dipegang formula `php` (yang terbaru). Formula ini berpindah seri saat PHP baru rilis."""
+    """The series that the formula `php` holds now (the newest). This formula moves to another series when a new PHP is released."""
     return php_series_at(f"{opt}/php")
 
 
 def phps(opt=BREW_OPT):
-    """Semua seri PHP yang dikenal: daftar dasar, php@X.Y yang terpasang, dan seri formula `php`. Terurut menurut angka, minimal 8.2."""
+    """All known PHP series: the base list, every installed php@X.Y, and the series of the formula `php`. Sorted by number, 8.2 at the lowest."""
     found = set(PHP_BASE)
     try:
         for n in os.listdir(opt):
@@ -100,8 +100,8 @@ PROTECTED = {"home", "nginx", "db", "kuma", "stats", "hello", "panel"}
 
 
 def formula(v, opt=BREW_OPT):
-    """Nama formula Homebrew untuk seri v. `php@v` bila ada (terpasang atau seri sudah dilepas Homebrew); `php` hanya untuk seri terbaru."""
-    # Homebrew membuat alias php@X.Y -> formula php untuk seri terbaru; itu bukan formula berversi sungguhan.
+    """Name of the Homebrew formula for series v. `php@v` when it exists (installed, or Homebrew has split the series off); `php` only for the newest one."""
+    # Homebrew makes an alias php@X.Y -> formula php for the newest series; that is not a real versioned formula.
     try:
         real = os.path.realpath(f"{opt}/php@{v}").split("/")
     except OSError:
@@ -165,14 +165,14 @@ UID = os.getuid()
 
 
 def tail_file(path, n, limit=1 << 20):
-    """n baris terakhir sebuah log sebagai teks. Hanya ekornya yang dibaca (paling banyak `limit` byte): log yang membengkak sampai gigabyte
-    tidak boleh ikut dimuat ke memori hanya untuk menampilkan 60 baris."""
+    """The last n lines of a log as text. Only its tail is read (at most `limit` bytes): a log that has grown to gigabytes must not be loaded into memory
+    just to show 60 lines."""
     with open(path, "rb") as fh:
         size = fh.seek(0, os.SEEK_END)
         fh.seek(max(0, size - limit))
         lines = fh.read().decode(errors="replace").splitlines()
     if size > limit and len(lines) > 1:
-        lines = lines[1:]  # potongan baris di awal jendela
+        lines = lines[1:]  # piece of a line at the start of the window
     return "\n".join(lines[-max(1, n) :])
 
 
@@ -182,7 +182,7 @@ def die(m, code=1) -> NoReturn:
 
 
 def sh(cmd, check=False, **kw):
-    """Jalankan perintah (list, tanpa shell). Mengembalikan CompletedProcess; check=True menghentikan program bila gagal."""
+    """Run a command (a list, no shell). Returns a CompletedProcess; check=True ends the program when it fails."""
     env = kw.pop("env", ENV)
     capture = kw.pop("capture", True)
     r = subprocess.run(cmd, env=env, text=True, capture_output=capture, **kw)
@@ -192,6 +192,6 @@ def sh(cmd, check=False, **kw):
 
 
 def stream(cmd, cwd=None, env=None, stdin=None):
-    """Jalankan perintah dengan keluaran langsung ke terminal; mengembalikan kode keluar."""
-    sys.stdout.flush()  # di job panel stdout berupa pipa: tanpa ini teks kita muncul SESUDAH keluaran perintahnya
+    """Run a command with its output going straight to the terminal; returns the exit code."""
+    sys.stdout.flush()  # in a job of the panel stdout is a pipe: without this, text printed here appears AFTER the output of the command
     return run_child(cmd, env=env or ENV, cwd=cwd, stdin=stdin).returncode

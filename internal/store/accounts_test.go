@@ -22,13 +22,13 @@ func TestAccountRowsCarryLastLoginAndLiveSessions(t *testing.T) {
 	_ = st.DB.QueryRow("SELECT id FROM users WHERE name='budi'").Scan(&budi)
 	now := time.Now()
 
-	// ani: dua login berhasil (yang terbaru dipakai), satu gagal yang lebih baru tidak dihitung, login milik budi tidak tercampur.
+	// ani: two successful sign-ins (the newest is used), a newer failed one does not count, budi's sign-in is not mixed in.
 	st.Audit("ani", "login_ok", "", "1.1.1.1", now.Add(-3*time.Hour))
 	st.Audit("ani", "login_trusted", "", "1.1.1.1", now.Add(-2*time.Hour))
 	st.Audit("ani", "login_fail", "", "1.1.1.1", now.Add(-1*time.Hour))
 	st.Audit("budi", "login_ok", "", "2.2.2.2", now.Add(-30*time.Minute))
 
-	// sesi: satu hidup, satu tahap awal (belum lolos 2FA), satu kedaluwarsa, satu menganggur terlalu lama
+	// sessions: one alive, one at the first stage (2FA not passed yet), one expired, one idle for too long
 	st.NewSession(ani, "full", now)
 	st.NewSession(ani, "pwd", now)
 	_, exp := st.NewSession(ani, "full", now)
@@ -45,10 +45,10 @@ func TestAccountRowsCarryLastLoginAndLiveSessions(t *testing.T) {
 		got[r.Name] = r
 	}
 	if want := now.Add(-2 * time.Hour).Unix(); got["ani"].LastLogin != want {
-		t.Errorf("login terakhir ani = %d, harus %d (login_trusted terbaru; login_fail tidak dihitung)", got["ani"].LastLogin, want)
+		t.Errorf("last sign-in of ani = %d, should be %d (newest login_trusted; login_fail does not count)", got["ani"].LastLogin, want)
 	}
 	if got["ani"].Sessions != 1 {
-		t.Errorf("sesi hidup ani = %d, harus 1 (tahap awal, kedaluwarsa, dan menganggur tidak dihitung)", got["ani"].Sessions)
+		t.Errorf("live sessions of ani = %d, should be 1 (first stage, expired and idle do not count)", got["ani"].Sessions)
 	}
 	if got["budi"].LastLogin != now.Add(-30*time.Minute).Unix() || got["budi"].Sessions != 0 {
 		t.Errorf("budi tercampur: %+v", got["budi"])
@@ -65,6 +65,6 @@ func TestAccountRowsNeverLoggedInIsZero(t *testing.T) {
 	}
 	r := st.AccountRows("")
 	if len(r) != 1 || r[0].LastLogin != 0 || r[0].Sessions != 0 {
-		t.Fatalf("akun baru: %+v", r)
+		t.Fatalf("new account: %+v", r)
 	}
 }

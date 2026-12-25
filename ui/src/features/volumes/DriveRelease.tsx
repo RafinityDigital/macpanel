@@ -10,9 +10,9 @@ import { checkDrive, procNames, type Drive, type DriveCheck, type DriveVol } fro
 type Mode = "unmount" | "eject";
 
 /**
- * Dialog Lepas: pilih lepas saja (disk tetap tercolok) atau keluarkan (disk fisik dimatikan, hilang sampai dicolok ulang).
- * Pemakaian disk dicek dulu dan ditampilkan; Docker/backup yang berjalan tidak bisa dipaksa, file terbuka bisa dengan mengetik "paksa".
- * CLI mengulang cek yang sama tepat sebelum diskutil, jadi dialog ini bukan satu-satunya pagar.
+ * Unmount dialog: choose unmount only (the disk stays plugged in) or eject (the physical disk is powered down and gone until it is plugged in again).
+ * The use of the disk is checked first and shown; a running Docker/backup cannot be forced, open files can by typing "force".
+ * The CLI repeats the same check right before diskutil, so this dialog is not the only guard.
  */
 export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: DriveVol; drive: Drive; onClose: () => void; onDone: (ok: boolean, msg: string) => void }) {
   const t = useT();
@@ -40,7 +40,7 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
     };
   }, [vol.id, mode]);
 
-  const word = t("drive.forceWord"); // yang diketik mengikuti bahasa UI; server selalu menerima "paksa"
+  const word = t("drive.forceWord"); // what is typed follows the UI language; the server always receives "paksa"
   const blocked = !!chk && chk.block.length > 0;
   const needForce = !!chk && !blocked && chk.busy.length > 0;
   const ready = !!chk && !blocked && (!needForce || (force && typed === word));

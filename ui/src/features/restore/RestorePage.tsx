@@ -13,10 +13,10 @@ import {
 } from "./model";
 import { PartialNote } from "../backup/PartialNote";
 
-// Ikon: DatabaseBackup = backup (sama dengan menunya), HardDrive/Usb = disk internal/eksternal (sama dengan kartu Lokasi backup), ArrowLeft = kembali.
+// Icons: DatabaseBackup = backup (same as its menu item), HardDrive/Usb = internal/external disk (same as the Backup location card), ArrowLeft = back.
 
 const FIRST = 5;
-/** Hasil pemulihan yang selesai selagi halaman ditinggal masih dibuka sendiri selama ini (detik); sesudahnya tinggal di Aktivitas. */
+/** The result of a restore that finished while the page was left still opens by itself for this long (seconds); after that it is only in Activity. */
 const RECENT = 86400;
 const CHECK_JOB = "restore_check ";
 const PAGE = { php: "#/runtime", apps: "#/aplikasi" } as const;
@@ -27,11 +27,11 @@ export default function RestorePage() {
   const list = useLoad(() => get<RestoreList>("/api/restore/backups"));
   const [picked, setPicked] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  // Kunci hanya di memori halaman ini, supaya tidak perlu ditempel dua kali; dibuang begitu pemulihan dimulai atau halaman ditutup.
+  // The key is only in the memory of this page, so that it need not be pasted twice; it is dropped once the restore starts or the page is closed.
   const [key, setKey] = useState("");
   const [mine, setChecking] = useState(false);
   const jobs = useTrackedJobs();
-  // Pemeriksaan yang dimulai sebelum halaman ini dibuka (ditinggal lalu kembali, atau dari perangkat lain).
+  // A check that was started before this page was opened (left and came back, or from another device).
   const live = jobs.find((j) => isActive(j.status) && !!j.action?.startsWith(CHECK_JOB));
   const checking = mine || !!live;
   const [starting, setStarting] = useState(0);
@@ -56,7 +56,7 @@ export default function RestorePage() {
     setChoice(initialChoice(p));
   }, [load]);
 
-  // Halaman dimuat ulang di tengah pemulihan, atau dibuka lagi setelah pemulihannya selesai: langsung tampilkan keadaan atau hasilnya.
+  // The page was reloaded during a restore, or opened again after the restore finished: show its state or its result right away.
   const last = list.data?.last;
   const running = list.data?.running;
   useEffect(() => {
@@ -68,7 +68,7 @@ export default function RestorePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, last?.name]);
 
-  // Pemeriksaan yang ditinggal: begitu selesai, isinya (atau sebab gagalnya) tampil tanpa harus memeriksa ulang.
+  // A check that was left: as soon as it finishes, its content (or the reason it failed) shows without having to check again.
   const left = useRef(0);
   useEffect(() => {
     if (!list.data) return;
@@ -94,10 +94,10 @@ export default function RestorePage() {
         const p = await load(row);
         if (p.unchecked) return;
         setPlan(p);
-        if ((p.run?.at ?? 0) >= starting) setStarting(0); // jalannya sudah tercatat: sejak ini `running` dari server yang menentukan
+        if ((p.run?.at ?? 0) >= starting) setStarting(0); // the run is on record: from here on `running` from the server decides
         if (!p.running) setChoice((c) => (c ? prune(c, p) : c));
       } catch {
-        /* jaringan putus sebentar: coba lagi */
+        /* the network dropped briefly: try again */
       }
     }, 3000);
     return () => clearInterval(tick);
@@ -132,7 +132,7 @@ export default function RestorePage() {
   };
   const run = async () => {
     if (!row || !choice) return;
-    const at = Math.floor(Date.now() / 1000) - 120; // jam browser dan Mac boleh berselisih sedikit
+    const at = Math.floor(Date.now() / 1000) - 120; // the clocks of the browser and the Mac may differ a little
     const r = await post<{ job: number }>("/api/restore/run", runBody(row, choice, key, currentLang()));
     setKey("");
     setErr("");
@@ -144,7 +144,7 @@ export default function RestorePage() {
         const p = await load(row);
         setPlan(p);
         setChoice(initialChoice(p));
-        if ((p.run?.ended ?? 0) < at) setErr(jobReason(j.output) || t("rst.runFail")); // ditolak sebelum apa pun dikerjakan
+        if ((p.run?.ended ?? 0) < at) setErr(jobReason(j.output) || t("rst.runFail")); // refused before anything was done
       } catch (x) {
         setErr(errText(x));
       }

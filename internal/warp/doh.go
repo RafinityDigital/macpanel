@@ -8,7 +8,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// DohProviders dijaga tes agar sama dengan cli/labcli/securedns.py PROVIDERS. Hanya nama ini yang boleh sampai ke lab.
+// DohProviders is kept the same as cli/labcli/securedns.py PROVIDERS by a test. Only these names may reach lab.
 var DohProviders = []string{"cloudflare", "quad9", "google"}
 
 func dohProvider(p string) bool {
@@ -20,12 +20,12 @@ func dohProvider(p string) bool {
 	return false
 }
 
-// DohStatus: rantai DNS terenkripsi (dnscrypt-proxy -> dnsmasq -> DNS sistem) dan DNS tiap layanan jaringan.
+// DohStatus: the encrypted DNS chain (dnscrypt-proxy -> dnsmasq -> system DNS) and the DNS of every network service.
 func DohStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"doh", "status"}, 30*time.Second, "gagal membaca status DNS terenkripsi")
 }
 
-// DohTest membandingkan resolver yang terlihat situs luar: DNS biasa vs DoH (berbeda = DNS dicegat operator).
+// DohTest compares the resolver that an outside site sees: plain DNS vs DoH (different = the ISP intercepts DNS).
 func DohTest(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	var in struct {
 		Provider string `json:"provider"`
@@ -44,7 +44,7 @@ func DohTest(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	core.LabJSON(a, w, args, 60*time.Second, "gagal menguji DNS terenkripsi")
 }
 
-// DohOn memasang dan menyalakan DNS terenkripsi. Satu-satunya langkah sudo (mulai ulang dnsmasq) memakai password dari stdin.
+// DohOn installs and turns on encrypted DNS. The only sudo step (restarting dnsmasq) uses the password from stdin.
 func DohOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Password string `json:"password"`
@@ -62,7 +62,7 @@ func DohOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 	in.Password = ""
 }
 
-// DohOff mengembalikan DNS sistem ke semula. Tanpa sudo dan tanpa password: menyalakan kembali internet tidak boleh dihalangi.
+// DohOff puts the system DNS back the way it was. No sudo and no password: nothing may stand in the way of getting the internet back.
 func DohOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {

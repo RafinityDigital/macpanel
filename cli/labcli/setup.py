@@ -1,18 +1,18 @@
-"""lab setup: lengkapi pemasangan dari nol. Dipanggil install.sh dan aman diulang.
+"""lab setup: complete an installation from scratch. Called by install.sh and safe to repeat.
 
-  lab setup check            periksa tiap bagian yang dibutuhkan panel; keluar 1 bila panel tidak bisa dipakai
-  lab setup agents           jadwal backup dan rotasi log (install.sh lama tidak pernah memasangnya)
-  lab setup upgrade          perubahan rilis di luar biner panel: batas tunggu nginx situs panel, jadwal lewat panel, pengejar backup terlewat
-  lab setup certs            buat ulang sertifikat situs yang berkasnya hilang (mis. situs dari backup)
-  lab setup workers          pasang lagi worker dan cron yang disimpan `lab uninstall --level 2`
+  lab setup check            check every part that the panel needs; exits 1 when the panel cannot be used
+  lab setup agents           backup and log rotation schedules (an old install.sh never installed them)
+  lab setup upgrade          release changes outside the panel binary: nginx timeout of the panel site, schedules through the panel, missed backup catch-up
+  lab setup certs            recreate site certificates whose files are missing (e.g. sites from a backup)
+  lab setup workers          put back the workers and cron that `lab uninstall --level 2` saved
   lab setup plan PART        before installing one part: download size, disk space, port, and what is in the way; read-only
-  lab setup db MESIN         pasang satu database, buat kata sandi root, jalankan di loopback
+  lab setup db ENGINE        install one database, create its root password, run it on loopback
   lab setup redis            install Redis and run it on loopback
   lab setup mise             install mise, the version manager for Node, Go, Python and pnpm
-  lab setup stack            PHP, database, Redis, Composer, Node/Python/Go; tanpa --yes hanya rencana
+  lab setup stack            PHP, database, Redis, Composer, Node/Python/Go; without --yes only a plan
 
-Data yang sudah ada tidak pernah ditimpa. Tidak memakai sudo; langkah yang butuh sudo hanya dicetak.
-MACPANEL_BREW_PREFIX hanya untuk tes: mengganti /opt/homebrew dan mendahulukan perintah tiruan di <prefix>/bin.
+Existing data is never overwritten. Does not use sudo; the steps that need sudo are only printed.
+MACPANEL_BREW_PREFIX is only for tests: it replaces /opt/homebrew and puts the fake commands in <prefix>/bin first.
 """
 
 import json
@@ -41,7 +41,7 @@ FAKE = os.environ.get("MACPANEL_BREW_PREFIX")
 PREFIX = Path(FAKE or "/opt/homebrew")
 LAUNCH = HOME / "Library/LaunchAgents"
 LOGS = HOME / "Library/Logs"
-SAVED = OPS / "saved-agents"  # ditulis `lab uninstall --level 2`
+SAVED = OPS / "saved-agents"  # written by `lab uninstall --level 2`
 PANEL_LABEL = "com.macminiops.panel"
 LOGROTATE_LABEL = "com.macminiops.logrotate"
 PG_GUARD_LABEL = "com.macminiops.pg-guard"
@@ -64,7 +64,7 @@ BREW_WORDS = re.compile(r"\. (?:Pesan brew|Message from brew): .*", re.S)
 
 
 def reason(e):
-    """Alasan galat dalam bahasa keluaran. Modul bersama (dbswitch, dbcore, domain) menulisnya dalam bahasa Indonesia."""
+    """The reason for an error in the output language. The shared modules (dbswitch, dbcore, domain) write it in Indonesian."""
     text = str(e)
     if LANG == "en":
         from labcli.shared_en import translate
@@ -80,7 +80,7 @@ def reason(e):
 
 
 def tool(name, default):
-    """Perintah sistem dengan jalur tetap; di tes, tiruan di <prefix>/bin didahulukan supaya sistem asli tidak tersentuh."""
+    """A system command with a fixed path; in tests, the fake in <prefix>/bin goes first so that the real system is not touched."""
     p = PREFIX / "bin" / name
     return str(p) if FAKE and p.exists() else default
 
@@ -95,7 +95,7 @@ def lc(*a):
 def agent_env():
     e = {"HOME": str(HOME), "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"}
     if ROOT != HOME / "MacPanel":
-        e["MACPANEL_HOME"] = str(ROOT)  # launchd tidak membaca profil shell: akar di luar bawaan harus disebut di plist
+        e["MACPANEL_HOME"] = str(ROOT)  # launchd does not read the shell profile: a root folder other than the default must be named in the plist
     return e
 
 
@@ -115,13 +115,13 @@ def disabled(label):
 
 
 def _broken(path):
-    """True bila plist tidak terbaca atau skrip yang dituju sudah tidak ada."""
+    """True when the plist cannot be read or the script it points to no longer exists."""
     args = launchd.read_plist(path).get("ProgramArguments")
     return not args or not Path(args[-1] if args[0] == "/bin/bash" else args[0]).exists()
 
 
 def ensure_agent(label, data):
-    """Pasang dan muat LaunchAgent. Plist yang masih sah (jadwal Anda) dibiarkan; label yang Anda matikan tetap mati."""
+    """Install and load a LaunchAgent. A plist that is still valid (your schedule) is left alone; a label that you turned off stays off."""
     p = LAUNCH / f"{label}.plist"
     LAUNCH.mkdir(parents=True, exist_ok=True)
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -149,7 +149,7 @@ def agents():
 
 
 def nginx_reload_or_undo(undo):
-    """`nginx -t` lalu reload. Ditolak: undo() dipanggil dan SetupError. nginx yang sedang mati membaca konfigurasi baru saat ia naik."""
+    """`nginx -t`, then a reload. Refused: undo() is called, then SetupError. An nginx that is down reads the new configuration when it comes up."""
     ng = str(PREFIX / "bin/nginx")
     r = sh([ng, "-t"])
     if r.returncode:
@@ -159,8 +159,8 @@ def nginx_reload_or_undo(undo):
 
 
 def panel_snippet():
-    """panel_proxy.conf yang terpasang mengikuti rilis ini. Aturannya sama dengan `place` di install.sh: hanya salinan persis rilis lama yang diganti, jadi yang
-    pernah Anda ubah sendiri tidak disentuh."""
+    """The installed panel_proxy.conf follows this release. The rule is the same as `place` in install.sh: only an exact copy from an old release is replaced,
+    so one that you changed yourself is not touched."""
     rel = "nginx/snippets/panel_proxy.conf"
     repo, snip = OPS / "panel", OPS / rel
     new = (repo / rel).read_text()
@@ -187,7 +187,7 @@ def panel_snippet():
 
 
 def panel_site():
-    """Situs panel memakai panel_proxy.conf (batas tunggu 1 jam) alih-alih proxy.conf (300 detik, tetap untuk situs lain)."""
+    """The panel site uses panel_proxy.conf (a timeout of 1 hour) instead of proxy.conf (300 seconds, unchanged for the other sites)."""
     conf, snip = OPS / "nginx/sites/panel.conf", OPS / "nginx/snippets/panel_proxy.conf"
     if not conf.exists():
         return
@@ -200,7 +200,7 @@ def panel_site():
     if old not in text:
         print("  " + t(f"situs panel: {conf} Anda ubah sendiri; tidak disentuh", f"panel site: you changed {conf}; left alone"))
         return
-    shutil.copy2(conf, OPS / f"nginx/panel.conf.bak-{time.strftime('%Y%m%d-%H%M%S')}")  # di luar sites/: tidak dimuat nginx
+    shutil.copy2(conf, OPS / f"nginx/panel.conf.bak-{time.strftime('%Y%m%d-%H%M%S')}")  # outside sites/: nginx does not load it
 
     def put(body):
         tmp = conf.with_name(".panel.conf.tmp")
@@ -213,7 +213,7 @@ def panel_site():
 
 
 def jobs_via_panel():
-    """Jadwal yang dipasang versi lama menjalankan bash atau python langsung, dan ditolak macOS di disk eksternal. Jam dan keadaan mati dipertahankan."""
+    """Schedules installed by an old version run bash or python directly, which macOS refuses on an external disk. The time and the off state are kept."""
     from labcli import autoupdate, backuploc
 
     for job, path in (("backup", backup.BK_PLIST), ("backup-mount", backuploc.MOUNT_PLIST), ("backup-catchup", backupcatch.PLIST), ("auto-update", autoupdate.AGENTS / f"{autoupdate.LABEL}.plist")):
@@ -233,12 +233,13 @@ def jobs_via_panel():
         print("  " + t(f"{label}: kini dijalankan lewat panel, supaya bisa membaca disk eksternal", f"{label}: now runs through the panel, so it can read external disks"))
 
 
-PANEL_JOB_WAIT = 60  # kali 2 detik
+PANEL_JOB_WAIT = 60  # times 2 seconds
 
 
 def refresh_panel_jobs():
-    """Muat ulang jadwal yang dijalankan biner panel. macOS mengikat LaunchAgent pada tanda tangan biner saat dimuat: sesudah biner diganti, jalan berikutnya
-    dimatikan sekali ("Launch Constraint Violation"), jadi backup malam sesudah rilis terlewat tanpa kabar. Yang sedang berjalan ditunggu, tidak diputus."""
+    """Reload the schedules that the panel binary runs. macOS ties a LaunchAgent to the signature of the binary at load time: after the binary is replaced, the
+    next run is killed once ("Launch Constraint Violation"), so the nightly backup after a release was missed without notice. A run in progress is waited
+    for, not cut off."""
     panel, failed = str(launchd.panel_bin()), []
 
     def state(label):
@@ -256,7 +257,7 @@ def refresh_panel_jobs():
                 break
             launchd._pause(None, 2)
             running = state(label)
-        if running is None:  # sengaja dimatikan
+        if running is None:  # turned off on purpose
             continue
         if running:
             print(
@@ -272,16 +273,16 @@ def refresh_panel_jobs():
 
 
 def upgrade():
-    """Perubahan rilis yang tidak ikut `go build`. Dipanggil scripts/deploy.sh dan install.sh; mengulang tidak mengubah apa pun."""
+    """Release changes that do not come with `go build`. Called by scripts/deploy.sh and install.sh; running it again changes nothing."""
     panel_site()
     jobs_via_panel()
-    if backup.BK_PLIST.exists():  # tanpa jadwal backup tidak ada yang dikejar
+    if backup.BK_PLIST.exists():  # without a backup schedule there is nothing to catch up on
         ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
     refresh_panel_jobs()
 
 
 def workers():
-    """Kembalikan worker/cron yang definisinya disimpan uninstall tingkat 2. Yang sudah ada di LaunchAgents tidak ditimpa."""
+    """Put back the workers/cron whose definitions a level 2 uninstall saved. Those already in LaunchAgents are not overwritten."""
     done = 0
     for src in sorted(SAVED.glob("com.lab.*.plist")) if SAVED.is_dir() else []:
         d = launchd.read_plist(src)
@@ -310,11 +311,11 @@ def workers():
     print(t(f"{done} worker/cron dipasang lagi", f"{done} workers/cron jobs reinstalled"))
 
 
-# ---------------------------------------------------------------- sertifikat situs
+# ---------------------------------------------------------------- site certificates
 
 
 def certs():
-    """Buat sertifikat mkcert untuk conf situs yang menunjuk berkas .pem yang tidak ada. Tanpa ini nginx menolak SEMUA situs."""
+    """Create mkcert certificates for site configs that point to a .pem file that does not exist. Without this nginx refuses ALL sites."""
     made = 0
     for conf in sorted(SITES.glob("*.conf")) if SITES.is_dir() else []:
         text = conf.read_text(errors="replace")
@@ -375,7 +376,7 @@ def root_keys():
 
 
 def data_dir(eng, ver):
-    """Folder data yang dipakai versi ini. Setelah `lab db switch`, MySQL dan MariaDB memakai folder berakhiran versi."""
+    """The data folder that this version uses. After `lab db switch`, MySQL and MariaDB use a folder with a version suffix."""
     switched = Path(f"{dbver.VAR}/{dbver.FORMULA[eng]}-{ver}")
     return switched if eng != "pgsql" and switched.exists() else Path(dbver.datadir(eng, ver))
 
@@ -393,14 +394,14 @@ def write_db_config(eng, data):
         if not own.exists():
             own.write_text(MYSQL_CNF)
         text = cnf.read_text() if cnf.exists() else ""
-        if inc not in text:  # tanpa baris ini MySQL naik di 3306 dan bertabrakan dengan MariaDB
+        if inc not in text:  # without this line MySQL comes up on 3306 and clashes with MariaDB
             if text:
                 shutil.copy2(cnf, f"{cnf}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
             cnf.write_text(text.rstrip("\n") + f"\n\n{inc}\n")
 
 
 def init_data(eng, ver, data, pw):
-    """Inisialisasi di folder sementara di sebelah tujuan lalu ganti nama: kegagalan tidak meninggalkan folder data setengah jadi."""
+    """Initialize in a temporary folder next to the destination, then rename: a failure leaves no half-finished data folder behind."""
     if not re.fullmatch(r"[A-Za-z0-9._+=:,@%^-]{8,100}", pw):
         raise SetupError(t("kata sandi root di db.env memuat karakter yang tidak didukung", "the root password in db.env contains unsupported characters"))
     inst = sw.new_temp(eng, ver, rootpw=pw)
@@ -412,7 +413,7 @@ def init_data(eng, ver, data, pw):
         sw.stop(inst)
         write_env_file(CRED / "db.env", {sw.ROOT_KEY[eng]: pw})
         if data.exists():
-            data.rmdir()  # hanya berhasil bila kosong
+            data.rmdir()  # only succeeds when it is empty
         tmp.rename(data)
     finally:
         sw.destroy_temp(inst)
@@ -425,7 +426,7 @@ def start_db(eng, ver, data):
         base = f"{dbver.BREW_OPT}/{dbver.formula(eng, ver)}"
         label = dbver.LAUNCHD_LABEL["mariadb"]
         log = str(LOGS / "mariadb.log")
-        lc("enable", f"gui/{UID}/{label}")  # perintah ini menyalakan database; tanda Stop yang tertinggal membuat ensure_agent membiarkannya mati
+        lc("enable", f"gui/{UID}/{label}")  # this command starts the database; a Stop mark left behind would make ensure_agent keep it off
         ensure_agent(
             label,
             {
@@ -451,7 +452,7 @@ def start_db(eng, ver, data):
     r = sh([tool("brew", BREW), "services", "start", dbver.formula(eng, ver)])
     if r.returncode:
         raise SetupError((r.stderr or r.stdout).strip()[-300:])
-    if eng == "pgsql":  # postmaster.pid basi setelah mati listrik membuat PostgreSQL menolak naik
+    if eng == "pgsql":  # a stale postmaster.pid after a power cut makes PostgreSQL refuse to start
         d = script_agent(PG_GUARD_LABEL, "pg-stale-pid-guard.sh", "macminiops-pg-guard.log", RunAtLoad=True, StartInterval=60)
         d["EnvironmentVariables"].update(PGDATA=str(data), PG_LABEL=f"sh.brew.{dbver.formula(eng, ver)}")
         ensure_agent(PG_GUARD_LABEL, d)
@@ -715,11 +716,11 @@ def plan(a):
     return 1 if d["blocks"] else 0
 
 
-# ---------------------------------------------------------------- tumpukan yang umum dipakai
+# ---------------------------------------------------------------- the common stack
 
 
 def stack_steps(php=("8.4", "8.5"), db="mariadb", redis=True, runtimes=True):
-    """[(keterangan, argv)]. Tiap langkah memakai perintah yang sama dengan tombol di panel."""
+    """[(description, argv)]. Every step uses the same command as its button in the panel."""
     S = [(f"PHP {v}", [LABBIN, "php", "install", v]) for v in php]
     if php:
         S.append(("Composer", [LABBIN, "composer", "install"]))
@@ -735,7 +736,7 @@ def stack_steps(php=("8.4", "8.5"), db="mariadb", redis=True, runtimes=True):
 
 
 def run_steps(steps):
-    """Jalankan semua; satu kegagalan tidak menghentikan yang lain. Mengembalikan keterangan langkah yang gagal."""
+    """Run all of them; one failure does not stop the others. Returns the descriptions of the steps that failed."""
     bad = []
     for i, (what, argv) in enumerate(steps, 1):
         print(f"[{i}/{len(steps)}] {what}", flush=True)
@@ -765,7 +766,7 @@ def stack(a):
     return 0
 
 
-# ---------------------------------------------------------------- pemeriksaan akhir
+# ---------------------------------------------------------------- final checks
 
 
 def http_code(*args):
@@ -907,7 +908,7 @@ def dns_command(zone):
     from labcli.domain import RESOLVER_DIR
 
     if (RESOLVER_DIR / zone).exists():
-        return "lab sys dns"  # resolver sudah ada tetapi tidak menjawab: diagnosisnya di sana
+        return "lab sys dns"  # the resolver exists but does not answer: that command gives the diagnosis
     return "lab dns lock"  # one password: the service on port 53 and /etc/resolver
 
 

@@ -7,9 +7,9 @@ import (
 	"sync"
 )
 
-// ErrText memetakan satu pesan galat yang bisa sampai ke klien ke kode stabil. Kode = kunci terjemahan UI
-// (ui/src/i18n/locales/parts/err.<bahasa>.ts). Msg adalah teks Indonesia apa adanya; bagian yang berubah
-// ditulis {nama} dan dikirim sebagai args. Pesan yang dibuat dari err.Error() keluaran lab/OS tetap tampil apa adanya.
+// ErrText maps one error message that can reach the client to a stable code. Code = the UI translation key (ui/src/i18n/locales/parts/err.<language>.ts). Msg
+// is the Indonesian text itself; the parts that change are written as {name} and sent as args. Messages built from the err.Error() of lab/OS output are still
+// shown as they are.
 type ErrText struct {
 	Code string
 	Msg  string
@@ -21,7 +21,7 @@ type errPattern struct {
 	code  string
 	re    *regexp.Regexp
 	names []string
-	fixed int // panjang bagian tetap: pola paling spesifik dicoba lebih dulu
+	fixed int // length of the fixed part: the most specific pattern is tried first
 }
 
 var (
@@ -57,7 +57,7 @@ func errIndex() {
 	sort.SliceStable(errPats, func(i, j int) bool { return errPats[i].fixed > errPats[j].fixed })
 }
 
-// ErrCode mencari kode untuk sebuah pesan galat: cocok persis dulu, lalu pola ber-placeholder. Kode kosong = belum terdaftar.
+// ErrCode looks up the code for an error message: first an exact match, then the patterns with placeholders. An empty code = not registered yet.
 func ErrCode(msg string) (string, map[string]string) {
 	errOnce.Do(errIndex)
 	if c, ok := errExact[msg]; ok {
@@ -77,8 +77,8 @@ func ErrCode(msg string) (string, map[string]string) {
 	return "", nil
 }
 
-// ErrBody menyusun badan JSON galat: "error" tetap teks asli (cadangan untuk klien lama dan bahasa tanpa terjemahan),
-// ditambah "code" dan "args" bila pesannya terdaftar.
+// ErrBody builds the JSON body of an error: "error" stays the original text (a fallback for old clients and languages without a translation), plus "code" and
+// "args" when the message is registered.
 func ErrBody(msg string) map[string]any {
 	body := map[string]any{"error": msg}
 	if c, args := ErrCode(msg); c != "" {

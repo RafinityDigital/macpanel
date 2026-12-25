@@ -1,7 +1,7 @@
-// Baris log pekerjaan (print di cli/labcli, echo di backup.sh dan addsite.sh) selain baris ringkasan (jobsum.*); teks id = baris asli tanpa indentasi,
-// {x} = bagian yang berubah. Dicocokkan per baris di labOutput() (ui/src/serverText.ts). Kelengkapannya dijaga cli/tests/test_server_texts.py.
+// Job log lines (print in cli/labcli, echo in backup.sh and addsite.sh) other than the summary lines (jobsum.*); id text = the original line without
+// indentation, {x} = the changing part. Matched line by line in labOutput() (ui/src/serverText.ts). Completeness is guarded by cli/tests/test_server_texts.py.
 const joblog: Record<string, string> = {
-  // umum
+  // general
   "joblog.removed": "dihapus: {a}",
   "joblog.removed_reason": "dihapus: {a} ({b})",
   "joblog.note": "catatan: {a}",
@@ -157,13 +157,13 @@ const joblog: Record<string, string> = {
   "joblog.sudo.resolver_old_gone": "- hapus resolver lama: {a}",
   "joblog.sudo.resolver_write": "- tulis /etc/resolver: {a}",
 
-  // disk eksternal
+  // external disks
   "joblog.drive.mounted_at": "{a} sudah terpasang di {b}",
   "joblog.drive.forced": "dipaksa walau masih dipakai oleh: {a}",
   "joblog.drive.gone": "{a} sudah tidak terpasang",
   "joblog.drive.scanning": "Menelusuri {a} (maks {b} detik)...",
 
-  // ekstensi PHP
+  // PHP extensions
   "joblog.ext.dep": "memasang dependensi {a} ...",
   "joblog.ext.brew_retry": "brew install {a}: percobaan {b} gagal, ulangi...",
 
@@ -211,7 +211,7 @@ const joblog: Record<string, string> = {
   "joblog.sudo.fw_default": "- muat ulang konfigurasi pf bawaan: {a}",
   "joblog.sudo.fw_files_gone": "- hapus berkas: {a}",
 
-  // buat situs, kloning, proyek
+  // create site, clone, project
   "joblog.new.register": "== daftarkan situs ==",
   "joblog.new.laravel": "== composer create-project laravel/laravel (bisa beberapa menit) ==",
   "joblog.new.wordpress": "== unduh WordPress dari wordpress.org ==",
@@ -266,7 +266,7 @@ const joblog: Record<string, string> = {
   "joblog.pkg.linkage_none": "Linkage: tidak ada paket terpasang yang memakai pustaka yang dihapus; tidak perlu dicek.",
   "joblog.pkg.left": "Masih terpasang (kode brew {a}): {b}",
 
-  // akses publik, DNS terenkripsi, WARP
+  // public access, encrypted DNS, WARP
   "joblog.public.same_limit": "Batas waktunya tidak berubah; untuk menggantinya: lab public off {a}, lalu buka lagi.",
   "joblog.public.closed": "akses publik {a} ditutup: {b}",
   "joblog.doh.installing": "Memasang dnscrypt-proxy lewat Homebrew (tanpa sudo):",
@@ -280,7 +280,7 @@ const joblog: Record<string, string> = {
   "joblog.sudo.warp_install": "- pasang paket Cloudflare WARP: {a}",
   "joblog.sudo.warp_remove": "- copot WARP (penghapus resmi Cloudflare): {a}",
 
-  // layanan
+  // services
   "joblog.svc.router1": "[1/4] npm install 9router (tanpa skrip instalasi)",
   "joblog.svc.router1_there": "[1/4] npm install 9router (tanpa skrip instalasi): sudah ada",
   "joblog.svc.router2": "[2/4] folder data ~/.9router (izin 0700: berisi token akun AI)",

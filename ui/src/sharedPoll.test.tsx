@@ -24,7 +24,7 @@ describe("useSharedPoll", () => {
   beforeEach(() => { vi.useFakeTimers(); calls = 0; reply = async () => ({ n: calls }); clearSharedPolls(); });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-  it("dua komponen dengan kunci sama = SATU permintaan dan data yang sama", async () => {
+  it("two components with the same key = ONE request and the same data", async () => {
     render(<><Probe id="a" /><Probe id="b" /></>);
     await flush();
     expect(calls).toBe(1);
@@ -32,7 +32,7 @@ describe("useSharedPoll", () => {
     expect(text("b")).toBe('{"n":1}');
   });
 
-  it("satu timer untuk semua pelanggan: tiap interval hanya satu permintaan", async () => {
+  it("one timer for all subscribers: only one request per interval", async () => {
     render(<><Probe id="a" /><Probe id="b" /></>);
     await flush();
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
@@ -41,35 +41,35 @@ describe("useSharedPoll", () => {
     expect(calls).toBe(3);
   });
 
-  it("kunci berbeda tidak berbagi data", async () => {
+  it("different keys do not share data", async () => {
     render(<><Probe id="a" k="x" /><Probe id="b" k="y" /></>);
     await flush();
     expect(calls).toBe(2);
   });
 
-  it("pindah halaman: data lama tampil seketika; permintaan baru hanya bila sudah lebih tua dari FRESH_MS", async () => {
+  it("changing pages: old data is shown at once; a new request only when it is older than FRESH_MS", async () => {
     const first = render(<Probe id="a" />);
     await flush();
     first.unmount();
     expect(calls).toBe(1);
     render(<Probe id="a2" />);
-    expect(text("a2")).toBe('{"n":1}'); // tanpa 'memuat': data tersimpan
+    expect(text("a2")).toBe('{"n":1}'); // no 'loading': stored data
     await flush();
-    expect(calls).toBe(1); // masih segar
+    expect(calls).toBe(1); // still fresh
     cleanup();
     await act(async () => { await vi.advanceTimersByTimeAsync(FRESH_MS + 100); });
     render(<Probe id="a3" />);
-    expect(text("a3")).toBe('{"n":1}'); // basi tapi tampil dulu
+    expect(text("a3")).toBe('{"n":1}'); // stale but shown first
     await flush();
     expect(calls).toBe(2);
     expect(text("a3")).toBe('{"n":2}');
   });
 
-  it("timer berhenti saat tak ada pelanggan, dan tidak menumpuk saat dipasang ulang", async () => {
+  it("the timer stops when there are no subscribers, and does not pile up on remount", async () => {
     const r = render(<Probe id="a" />);
     await flush();
     r.unmount();
-    expect(vi.getTimerCount()).toBe(0); // interval benar-benar dihentikan, bukan sekadar tidak menembak
+    expect(vi.getTimerCount()).toBe(0); // the interval is really stopped, not merely not firing
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
     expect(calls).toBe(1);
     render(<Probe id="a" />);
@@ -79,7 +79,7 @@ describe("useSharedPoll", () => {
     expect(calls - before).toBe(3);
   });
 
-  it("tab tersembunyi tidak menembak permintaan", async () => {
+  it("a hidden tab does not send requests", async () => {
     render(<Probe id="a" />);
     await flush();
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
@@ -88,7 +88,7 @@ describe("useSharedPoll", () => {
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
   });
 
-  it("galat dilaporkan; data lama dipertahankan sampai berhasil lagi", async () => {
+  it("an error is reported; the old data is kept until it succeeds again", async () => {
     render(<Probe id="a" />);
     await flush();
     expect(text("a")).toBe('{"n":1}');
@@ -101,7 +101,7 @@ describe("useSharedPoll", () => {
     expect(text("a")).toBe('{"ok":1}');
   });
 
-  it("reload() bersamaan tidak menggandakan permintaan yang sedang berjalan", async () => {
+  it("simultaneous reload() calls do not duplicate the request that is running", async () => {
     let release: (v: unknown) => void = () => {};
     reply = () => new Promise((r) => { release = r; });
     render(<Probe id="a" />);
@@ -114,7 +114,7 @@ describe("useSharedPoll", () => {
     expect(text("a")).toBe('{"done":true}');
   });
 
-  it("reload() setelah aksi: jawaban yang sudah di jalan berasal dari sebelum aksi, jadi satu permintaan menyusul", async () => {
+  it("reload() after an action: a response already on its way is from before the action, so one more request follows", async () => {
     const release: ((v: unknown) => void)[] = [];
     reply = () => new Promise((r) => { release.push(r); });
     render(<Probe id="a" />);
@@ -126,14 +126,14 @@ describe("useSharedPoll", () => {
     await act(async () => { release[0]({ n: "sebelum" }); });
     await flush();
     expect(done).toBe(false);
-    expect(calls).toBe(2); // dua reload() berbagi satu permintaan susulan
+    expect(calls).toBe(2); // two reload() calls share one follow-up request
     await act(async () => { release[1]({ n: "sesudah" }); });
     await flush();
     expect(text("a")).toBe('{"n":"sesudah"}');
     expect(done).toBe(true);
   });
 
-  it("clearSharedPolls (keluar akun) membuang data supaya akun lain tidak melihatnya", async () => {
+  it("clearSharedPolls (sign-out) drops the data so that another account does not see it", async () => {
     const r = render(<Probe id="a" />);
     await flush();
     r.unmount();

@@ -3,7 +3,7 @@ import { Languages } from "lucide-react";
 import { errText, post } from "../../api";
 import { LOCALES, setLang, useLang, useT } from "../../i18n";
 
-/** Dropdown bahasa: <select> asli (aksesibel, keyboard, layar sentuh) dengan nama asli tiap bahasa. Bila sudah masuk, pilihan disimpan ke akun. */
+/** Language dropdown: a native <select> (accessible, keyboard, touch) with each language's own name. When signed in, the choice is saved to the account. */
 export default function LanguageSelect({ signedIn = true, compact = false }: { signedIn?: boolean; compact?: boolean }) {
   const lang = useLang();
   const t = useT();

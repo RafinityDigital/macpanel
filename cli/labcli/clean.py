@@ -1,12 +1,13 @@
-"""lab clean / lab mem: analisis disk, pembersihan aman berbasis katalog, dan ringkasan memori.
+"""lab clean / lab mem: disk analysis, safe cleanup based on a catalog, and a memory summary.
 
-Prinsip keamanan:
-- Yang dihapus HANYA entri katalog di bawah (jalur dideklarasikan di kode, bukan dari masukan). Tidak ada jalur bebas.
-- Satu tingkat tambahan "detected": subfolder langsung ~/Library/Caches dan ~/.cache yang ditemukan otomatis (lihat cleandetect.py); kelas dihitung ulang tiap dipakai.
-- Tiga tingkat: safe (cache yang dibuat ulang sendiri), careful (perlu persetujuan; folder backup sekali pakai), show (hanya ditampilkan, tidak pernah dihapus).
-- `run` default hanya pratinjau (dry-run); `--apply` menjalankan. Tingkat careful butuh `--confirm-careful`.
-- Entri ditolak bila proses terkait sedang jalan (go, brew, npm, ...). Symlink tidak pernah diikuti keluar dari jalur entri.
-- Ukuran dari `du` nyata; yang tidak terbaca ditandai, tidak ditebak.
+Safety principles:
+- ONLY entries of the catalog below are deleted (paths are declared in the code, not taken from input). There are no free paths.
+- One extra tier "detected": direct subfolders of ~/Library/Caches and ~/.cache that are found automatically (see cleandetect.py); the class is
+  worked out again on every use.
+- Three tiers: safe (caches that are rebuilt by themselves), careful (needs consent; one-time backup folders), show (only displayed, never deleted).
+- `run` is only a preview by default (dry run); `--apply` carries it out. The careful tier needs `--confirm-careful`.
+- An entry is refused while a related process is running (go, brew, npm, ...). Symlinks are never followed out of the path of the entry.
+- Sizes come from the real `du`; what cannot be read is marked, not guessed.
 """
 
 import json
@@ -34,7 +35,7 @@ MAX_ITEMS = 8
 
 
 class CleanError(Exception):
-    """Galat pembersihan. `code`/`args` (opsional) stabil untuk diterjemahkan UI; teks Indonesia tetap jadi cadangan dan untuk CLI."""
+    """A cleanup error. `code`/`args` (optional) are stable so that the UI can translate them; the Indonesian text stays as the fallback and for the CLI."""
 
     def __init__(self, msg, code="", **args):
         super().__init__(msg)
@@ -46,8 +47,8 @@ def skip(id_, reason, code, **args):
 
 
 def db_data_dirs(var="/opt/homebrew/var"):
-    """Folder data database (mysql, mariadb, dan SEMUA postgresql@X). Dibaca dari disk, bukan versi tertulis tetap, supaya data
-    versi lama yang masih disimpan setelah `lab db switch` tetap terlindungi dan terlihat."""
+    """Data folders of the databases (mysql, mariadb, and ALL postgresql@X). Read from the disk, not from hard-coded versions, so that the data of an old
+    version that is still kept after `lab db switch` stays protected and visible."""
     v = Path(var)
     return [v / "mysql", v / "mariadb", *sorted(v.glob("postgresql@*"))]
 
@@ -57,7 +58,7 @@ def E(id_, label, tier, paths, why, cost="", busy=(), kind="contents", items=Fal
 
 
 def catalog(home=None, root=None):
-    """Katalog entri. `home`/`root` bisa diganti untuk pengujian."""
+    """The catalog of entries. `home`/`root` can be replaced for testing."""
     h = Path(home or HOME)
     r = Path(root or ROOT)
     c = h / "Library/Caches"
@@ -193,11 +194,11 @@ def catalog(home=None, root=None):
     return cat
 
 
-# ------------------------------------------------------------------ ukuran
+# ------------------------------------------------------------------ sizes
 
 
 def du_bytes(path, timeout=180):
-    """(byte, terbaca). Tidak mengikuti symlink; galat izin = tidak terbaca penuh."""
+    """(bytes, readable). Does not follow symlinks; a permission error = not fully readable."""
     p = str(path)
     if not os.path.lexists(p):
         return 0, True
@@ -214,7 +215,7 @@ def du_bytes(path, timeout=180):
 
 
 def old_logs(directory=LOG_DIR, days=LOG_AGE_DAYS, now=None):
-    """Log berputar yang lebih tua dari `days`. Log aktif (.log) tidak pernah masuk."""
+    """Rotated logs that are older than `days`. An active log (.log) is never included."""
     now = now or time.time()
     out = []
     d = Path(directory)
@@ -236,12 +237,12 @@ def old_logs(directory=LOG_DIR, days=LOG_AGE_DAYS, now=None):
 def docker_ready():
     try:
         return sh(["docker", "info", "--format", "{{.ServerVersion}}"]).returncode == 0
-    except FileNotFoundError:  # Docker tidak dipasang (pemasangan minimal)
+    except FileNotFoundError:  # Docker is not installed (minimal installation)
         return False
 
 
 def docker_dangling_bytes():
-    """(byte, terbaca) image tanpa nama. Perintah docker yang gagal = ukuran tidak diketahui, bukan 0."""
+    """(bytes, readable) of images without a name. A docker command that fails = size unknown, not 0."""
     ls = sh(["docker", "image", "ls", "-f", "dangling=true", "-q"])
     if ls.returncode:
         return 0, False
@@ -256,7 +257,7 @@ _UNITS = {"b": 1, "kb": 1000, "mb": 1000**2, "gb": 1000**3, "tb": 1000**4}
 
 
 def parse_size(txt):
-    """'5.224GB' / '306.6MB' / '12,345 bytes' -> byte (int). None bila tidak dikenali."""
+    """'5.224GB' / '306.6MB' / '12,345 bytes' -> bytes (int). None when it is not recognized."""
     m = re.search(r"([0-9][0-9.,]*)\s*([KMGT]?B)\b", txt or "", re.I)
     if not m:
         return None
@@ -267,7 +268,7 @@ def parse_size(txt):
 
 
 def docker_build_cache_bytes():
-    """Cache build yang bisa dibebaskan (baris 'Build Cache' di `docker system df`). Tidak dikenali -> 0, ditandai tidak pasti."""
+    """Build cache that can be freed (the 'Build Cache' row of `docker system df`). Not recognized -> 0, marked as uncertain."""
     r = sh(["docker", "system", "df", "--format", "{{json .}}"])
     for ln in (r.stdout or "").splitlines():
         try:
@@ -276,15 +277,15 @@ def docker_build_cache_bytes():
             continue
         if d.get("Type") == "Build Cache":
             size = parse_size(str(d.get("Reclaimable", "")).split(" ")[0])
-            return (size, True) if size is not None else (0, False)  # angka tak dikenali: tidak pasti, bukan None (menjatuhkan pengurutan)
+            return (size, True) if size is not None else (0, False)  # number not recognized: uncertain, not None (which crashes the sorting)
     return 0, False
 
 
 def brew_cleanup_bytes():
-    """`brew cleanup -n` hanya mengukur (tidak menghapus). Baris 'free approximately X' bila ada yang bisa dibersihkan."""
+    """`brew cleanup -n` only measures (deletes nothing). It prints the line 'free approximately X' when there is something to clean."""
     try:
         r = sh(["/opt/homebrew/bin/brew", "cleanup", "-n"])
-    except FileNotFoundError:  # Homebrew tidak ada: satu baris tak terukur, bukan seluruh analisis gagal
+    except FileNotFoundError:  # no Homebrew: one row without a size, not a failure of the whole analysis
         return 0, False
     if r.returncode:
         return 0, False
@@ -346,7 +347,7 @@ def running(names):
 
 
 def detected_entry(id_, home=None, apps=None, comms=None):
-    """Entri untuk id "lc:nama"/"xc:nama" (cache aplikasi yang terdeteksi), dengan kelas dihitung ulang sekarang. None bila tidak sah."""
+    """The entry for an id "lc:name"/"xc:name" (a detected app cache), with its class worked out again now. None when it is not valid."""
     h = Path(home or HOME)
     d = cleandetect.parse_id(id_, h)
     if d is None:
@@ -360,8 +361,8 @@ def detected_entry(id_, home=None, apps=None, comms=None):
 
 
 def present(e):
-    """Entri yang tidak pernah ada di Mac ini (cache Hermes tanpa Hermes, Docker yang tidak dipasang) tidak dilaporkan: "sudah kosong" atau
-    "Docker tidak menjawab" menyesatkan untuk sesuatu yang memang tidak dipasang."""
+    """An entry that never existed on this Mac (the Hermes cache without Hermes, Docker that is not installed) is not reported: "already empty" or
+    "Docker is not answering" is misleading for something that is simply not installed."""
     if e["kind"] in ("docker", "docker-all"):
         return shutil.which("docker") is not None
     return e["kind"] == "brew" or any(os.path.lexists(p) for p in e["paths"])
@@ -414,12 +415,12 @@ def load_scan(path=None):
         return None
 
 
-# ------------------------------------------------------------------ daftar perlindungan (whitelist)
+# ------------------------------------------------------------------ protection list (whitelist)
 
 
 def load_whitelist(path=None):
-    """Id entri yang tidak boleh disentuh pembersihan. GAGAL-TERTUTUP: berkas ada tetapi tidak terbaca, rusak, atau tidak sah
-    membuat pembersihan berhenti, bukan berjalan tanpa perlindungan. Berkas tidak ada = daftar kosong."""
+    """Ids of entries that the cleanup must not touch. FAIL-CLOSED: a file that exists but is unreadable, damaged or invalid makes the cleanup stop
+    instead of running without protection. No file = an empty list."""
     p = Path(path or WHITELIST_FILE)
     try:
         raw = p.read_text()
@@ -447,7 +448,7 @@ def save_whitelist(ids, path=None):
 
 
 def whitelist_add(id_, cat=None, path=None):
-    """Lindungi satu entri. Id harus entri katalog yang bisa dihapus, atau cache terdeteksi (lc:/xc:) yang bentuknya sah."""
+    """Protect one entry. The id must be a catalog entry that can be deleted, or a detected cache (lc:/xc:) in a valid form."""
     if not WL_ID.match(id_ or "") or ".." in id_:
         raise CleanError("id tidak sah")
     by = {e["id"]: e for e in (cat or catalog())}
@@ -474,17 +475,17 @@ def whitelist_remove(id_, path=None):
     return sorted(ids)
 
 
-# ------------------------------------------------------------------ riwayat pembersihan
+# ------------------------------------------------------------------ cleanup history
 
 
 def _hid(i):
-    """Id yang dicatat di riwayat: hanya bentuk id sah. Masukan ngawur (jalur, `..`) tidak pernah disimpan."""
+    """The id that is recorded in the history: only valid forms of an id. Nonsense input (a path, `..`) is never stored."""
     ok = isinstance(i, str) and re.fullmatch(r"(?:(?:bk|cx|lc|xc|in|pg|la|op|ap):)?[A-Za-z0-9][A-Za-z0-9._-]{0,89}", i) and ".." not in i
     return i if ok else "(id tidak sah)"
 
 
 def record_history(res, ids, now=None, path=None):
-    """Catat satu eksekusi nyata (bukan pratinjau). Hanya id, byte, dan galat; tidak ada jalur. Gagal menulis tidak menggagalkan pembersihan."""
+    """Record one real run (not a preview). Only ids, bytes and errors; no paths. A failed write does not make the cleanup fail."""
     p = Path(path or HISTORY_FILE)
     entry = dict(
         at=int(now if now is not None else time.time()),
@@ -507,7 +508,7 @@ def record_history(res, ids, now=None, path=None):
 
 
 def load_history(limit=50, path=None):
-    """Riwayat terbaru dulu + total ruang yang pernah dibebaskan. Baris rusak dilewati, bukan menggagalkan."""
+    """The history, newest first, + the total space ever freed. Damaged lines are skipped and do not cause a failure."""
     limit = max(1, min(int(limit), HISTORY_KEEP))
     p = Path(path or HISTORY_FILE)
     rows = []
@@ -528,14 +529,14 @@ def load_history(limit=50, path=None):
 
 
 def _forbidden_root(d):
-    """Folder entri yang tidak boleh dikosongkan walau katalog salah: akar disk, folder rumah, atau terlalu dangkal."""
+    """Entry folders that must not be emptied even when the catalog is wrong: the root of a disk, the home folder, or a path that is too shallow."""
     r = Path(os.path.realpath(d))
     return r == Path("/") or r == Path(os.path.realpath(HOME)) or len(r.parts) <= 3
 
 
 def _safe_child(d, child):
-    """Dicek ulang tepat sebelum menghapus: anak harus benar-benar langsung di bawah folder entri (setelah symlink diselesaikan).
-    Symlink anak sendiri boleh dihapus (yang terhapus tautannya, bukan targetnya)."""
+    """Checked again right before deleting: a child must really be directly below the entry folder (after symlinks are resolved).
+    A child that is itself a symlink may be deleted (the link is deleted, not its target)."""
     if child.is_symlink():
         return child.parent.resolve() == d.resolve()
     return os.path.realpath(child.parent) == os.path.realpath(d) and os.path.dirname(os.path.realpath(child)) == os.path.realpath(d)
@@ -549,7 +550,7 @@ def _rm_child(child):
 
 
 def clean_entry(e, apply):
-    """Mengembalikan (byte_yang_dihapus_atau_akan_dihapus, galat). Hanya jalur entri; isi direktori, bukan direktori induknya, kecuali tipe tree."""
+    """Returns (bytes_deleted_or_to_delete, error). Only the entry's paths; the content of a directory, not the directory itself, except for type tree."""
     if e["tier"] == "show":
         raise CleanError("entri ini hanya ditampilkan, tidak pernah dihapus", "show_only")
     busy = running(e["busy"])
@@ -557,7 +558,7 @@ def clean_entry(e, apply):
         raise CleanError(f"proses terkait sedang berjalan: {', '.join(busy)}", "busy", procs=", ".join(busy))
     if e["kind"] not in ("docker", "docker-all", "brew"):
         for p in e["paths"]:
-            if _forbidden_root(Path(p)):  # sebelum menyentuh apa pun, termasuk menghitung ukuran dan pratinjau
+            if _forbidden_root(Path(p)):  # before touching anything, also before measuring the size and before the preview
                 raise CleanError("folder entri terlalu dekat ke akar; ditolak demi keamanan", "too_close")
     size, _ = entry_size(e)
     if not apply:
@@ -591,7 +592,7 @@ def clean_entry(e, apply):
             raise CleanError("bukan folder biasa", "not_folder")
         try:
             shutil.rmtree(p)
-        except OSError as x:  # sebagian bisa sudah terhapus: laporkan sebagai galat item (tercatat di riwayat), bukan traceback
+        except OSError as x:  # some of it may already be deleted: report it as an error of the item (recorded in the history), not as a traceback
             errs.append(f"{p.name}: {x.strerror or x}")
     else:
         for p in e["paths"]:
@@ -600,7 +601,7 @@ def clean_entry(e, apply):
                 continue
             try:
                 kids = list(d.iterdir())
-            except OSError as x:  # folder entri tidak bisa didaftar (izin macOS)
+            except OSError as x:  # the entry folder cannot be listed (macOS permission)
                 errs.append(f"{d.name}: {x.strerror or x}")
                 continue
             for child in kids:
@@ -622,7 +623,7 @@ def run(ids, apply, confirm_careful, cat=None, confirm_review=False, wl_path=Non
     items, skipped, total = [], [], 0
     if not ids:
         raise CleanError("sebutkan id entri (lihat: lab clean scan)")
-    wl = set(load_whitelist(wl_path))  # gagal-tertutup: berkas rusak menghentikan pembersihan
+    wl = set(load_whitelist(wl_path))  # fail-closed: a damaged file stops the cleanup
     for i in ids:
         if i in wl:
             skipped.append(skip(i, "dilindungi daftar perlindungan", "protected"))
@@ -721,8 +722,8 @@ PHP_ETC = Path("/opt/homebrew/etc/php")
 
 
 def used_php_versions(nginx_dir, php_etc=None):
-    """Versi PHP-FPM yang dipakai nginx. Setiap socket di fastcgi_pass (situs DAN snippet, mis. Adminer) dipetakan ke versi yang
-    mendefinisikannya: pola php-fpm-dev-X.sock langsung, selain itu dicari `listen = <socket>` di php-fpm.d tiap versi."""
+    """The PHP-FPM versions that nginx uses. Every socket in a fastcgi_pass (sites AND snippets, e.g. Adminer) is mapped to the version that defines it:
+    the pattern php-fpm-dev-X.sock directly, otherwise by searching for `listen = <socket>` in the php-fpm.d of every version."""
     etc = Path(php_etc or PHP_ETC)
     socks = set()
     d = Path(nginx_dir)
@@ -749,12 +750,12 @@ def used_php_versions(nginx_dir, php_etc=None):
                     except OSError:
                         pass
         if not found:
-            used.add("?" + sock)  # socket tak dikenal: tandai, jangan menyimpulkan versi lain bebas dipakai
+            used.add("?" + sock)  # unknown socket: mark it, do not conclude that the other versions are unused
     return used
 
 
 def suggestions(services, groups, used_php):
-    """Saran penghematan dari layanan opsional yang jalan dan PHP-FPM yang tidak dipakai situs mana pun."""
+    """Savings suggestions from optional services that are running and from PHP-FPM that no site uses."""
     mb = {g["label"]: g["mb"] for g in groups}
     out = []
     for s in services:
@@ -822,12 +823,12 @@ def mem_top():
 
 # ------------------------------------------------------------------ CLI
 
-EXIT_PARTIAL = 3  # sebagian item gagal; sama dengan update.EXIT_PARTIAL dan core.ExitPartial di panel
+EXIT_PARTIAL = 3  # some items failed; same as update.EXIT_PARTIAL and core.ExitPartial in the panel
 
 
 def exit_code(res, apply):
-    """Kode keluar untuk hasil berbentuk items/skipped: item yang gagal saat --apply tidak boleh berakhir 0 (skrip dan job panel
-    membacanya). Semua item gagal = 1, sebagian = EXIT_PARTIAL. Pratinjau tidak menghapus apa pun, jadi selalu None (0)."""
+    """Exit code for a result in the items/skipped form: an item that fails with --apply must not end in 0 (scripts and jobs of the panel read it).
+    All items failed = 1, some = EXIT_PARTIAL. A preview deletes nothing, so it is always None (0)."""
     items = res.get("items") if apply and isinstance(res, dict) else None
     bad = sum(1 for i in items or [] if i.get("error"))
     if not bad:
@@ -856,7 +857,7 @@ def clean_cmd(a):
         else:
             d = cleanlarge.load()
         print(json.dumps(d))
-        if d and d.get("stuck"):  # thread pemindai tertahan di syscall: keluar paksa setelah hasil parsial tersimpan
+        if d and d.get("stuck"):  # the scanner thread is stuck in a syscall: force the exit after the partial result was saved
             sys.stdout.flush()
             os._exit(0)
         return None

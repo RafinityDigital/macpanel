@@ -25,17 +25,17 @@ function Menu({ id }: { id: string }) {
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 const openBy = (id: string) => { el(`${id}-btn`).focus(); fireEvent.click(el(`${id}-btn`)); };
 
-it("fokus yang keluar menutup popover, jadi dua popover tidak pernah bertumpuk", () => {
+it("focus that leaves closes the popover, so two popovers never overlap", () => {
   render(<><Menu id="a" /><Menu id="b" /></>);
   openBy("a");
   el("a-ask").focus();
   expect(el("a-pop")).toBeTruthy();
-  openBy("b"); // Tab ke tombol sebelah lalu Enter
+  openBy("b"); // Tab to the next button, then Enter
   expect(el("a-pop")).toBeNull();
   expect(el("b-pop")).toBeTruthy();
 });
 
-it("Esc menutup dan mengembalikan fokus ke tombolnya; klik di luar juga menutup", () => {
+it("Esc closes it and returns the focus to its button; a click outside closes it too", () => {
   render(<><Menu id="a" /><p id="luar">x</p></>);
   openBy("a");
   el("a-ask").focus();
@@ -47,12 +47,12 @@ it("Esc menutup dan mengembalikan fokus ke tombolnya; klik di luar juga menutup"
   expect(el("a-pop")).toBeNull();
 });
 
-it("tombol yang hilang setelah ditekan tidak membuang fokus ke body", async () => {
+it("a button that disappears after being pressed does not drop the focus to body", async () => {
   render(<Menu id="a" />);
   openBy("a");
   el("a-ask").focus();
   fireEvent.click(el("a-ask"));
-  await waitFor(() => expect(document.activeElement).toBe(el("a-no"))); // penggantinya yang ditandai data-autofocus
+  await waitFor(() => expect(document.activeElement).toBe(el("a-no"))); // its replacement, marked with data-autofocus
   fireEvent.click(el("a-no"));
-  await waitFor(() => expect(document.activeElement).toBe(el("a-pop"))); // tidak ada pengganti: popover-nya sendiri
+  await waitFor(() => expect(document.activeElement).toBe(el("a-pop"))); // no replacement: the popover itself
 });

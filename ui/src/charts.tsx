@@ -14,7 +14,7 @@ export function CountUp({ value, decimals = 0, suffix = "" }: { value: number | 
   );
 }
 
-/** Cincin proporsi. Terisi dari kosong saat dipasang. */
+/** A proportion ring. Fills up from empty when it is mounted. */
 export function Ring({ pct, label, tone = "primary" }: { pct: number | null; label: string; tone?: "primary" | "warn" | "bad" }) {
   const t = useT();
   const size = 96,
@@ -68,7 +68,7 @@ export interface ChartSeries {
 const H = 250,
   PAD = { l: 56, r: 8, t: 8, b: 22 };
 
-/** Pengganti grafik selama titiknya belum cukup. `idle` dipakai bila titiknya memang tidak akan datang sendiri (sensor tidak terbaca), supaya tidak menjanjikan grafik. */
+/** Replaces the chart until there are enough points. `idle` is for points that will not come by themselves (unreadable sensor), so no chart is promised. */
 export function ChartEmpty({ n, every = 30, idle }: { n: number; every?: number; idle?: string }) {
   const t = useT();
   return (
@@ -81,7 +81,7 @@ export function ChartEmpty({ n, every = 30, idle }: { n: number; every?: number;
   );
 }
 
-/** Grafik garis. Data nyata saja; kurang dari 2 titik tampil sebagai keterangan, bukan grafik palsu. `every` = jarak antar titik dari server (detik). */
+/** Line chart. Real data only; fewer than 2 points are shown as a note, not as a fake chart. `every` = the server's distance between points (seconds). */
 export function LineChart({ series, rangeKey, title, domain, tickFmt, every, idle }: { series: ChartSeries[]; rangeKey: RangeKey; title: string; domain: [number, number]; tickFmt: (v: number) => string; every?: number; idle?: string }) {
   const t = useT();
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[1];
@@ -89,7 +89,7 @@ export function LineChart({ series, rangeKey, title, domain, tickFmt, every, idl
   const [cursor, setCursor] = useState<number | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   const box = useRef<HTMLElement>(null);
-  const [W, setW] = useState(640); // lebar viewBox = lebar kartu, supaya teks sumbu tetap 11px di ukuran berapa pun
+  const [W, setW] = useState(640); // viewBox width = card width, so that the axis text stays 11px at any size
   useEffect(() => {
     setCursor(null);
   }, [rangeKey]);
@@ -101,7 +101,7 @@ export function LineChart({ series, rangeKey, title, domain, tickFmt, every, idl
     const ro = new ResizeObserver(set);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [main.length >= 2]); // figure baru ada setelah data cukup
+  }, [main.length >= 2]); // the figure exists only once there is enough data
 
   if (main.length < 2) return <ChartEmpty n={main.length} every={every} idle={idle} />;
   const span = main[main.length - 1][0] - main[0][0];

@@ -6,8 +6,8 @@ import type { Volume } from "./model";
 import { pickable, type DiskSel } from "./volscan";
 
 /**
- * Pemilih disk untuk tab Ruang disk: Semua, disk internal, lalu tiap disk eksternal yang sedang terbaca.
- * Daftar dibangun dari disk yang terpasang sekarang, jadi disk baru muncul sendiri dan disk yang dicabut hilang.
+ * Disk picker for the Disk space tab: All, the internal disk, then each external disk that can be read right now.
+ * The list is built from the disks mounted now, so a new disk appears by itself and a disconnected disk disappears.
  */
 export default function DiskPicker({
   vols,
@@ -16,7 +16,7 @@ export default function DiskPicker({
   onSel,
 }: {
   vols: Volume[];
-  /** Kapasitas disk gagal dibaca: pilihannya tetap ada, angkanya dikatakan tidak terbaca. */
+  /** The disk capacity could not be read: the choice is still there, and its number is reported as unreadable. */
   failed?: boolean;
   sel: DiskSel;
   onSel: (s: DiskSel) => void;

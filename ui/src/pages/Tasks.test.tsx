@@ -24,11 +24,11 @@ const W = { name: "toko-queue", status: "terjadwal", pid: "-", exit: "1", schedu
 const J = { name: "bersih", status: "terjadwal", pid: "-", exit: "1", schedule: "0 3 * * *", cmd: "[shell] bersih.sh" };
 const rowOf = async (name: string) => (await screen.findByRole("rowheader", { name: new RegExp(`^${name}`) })).closest("tr") as HTMLElement;
 
-describe("halaman Worker dan cron", () => {
+describe("Workers and cron page", () => {
   beforeEach(() => { setLang("id"); posts.length = 0; rows = { worker: [W, { ...W, name: "toko-sync", status: "jalan", pid: "9", exit: "-" }], job: [J, { ...J, name: "laporan", exit: "0" }, { ...J, name: "baru", exit: "-", schedule: "every 5m" }] }; });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("worker yang mati tidak disebut Terjadwal: tertulis Berhenti, dengan kode keluar dan ke mana mencari sebabnya", async () => {
+  it("a dead worker is not called Scheduled: it says Stopped, with the exit code and where to look for the cause", async () => {
     render(<Tasks />);
     const r = await rowOf("toko-queue");
     expect(r.textContent).not.toContain("Terjadwal");
@@ -38,7 +38,7 @@ describe("halaman Worker dan cron", () => {
     expect(within(await rowOf("toko-sync")).getByText("Berjalan")).toBeTruthy();
   });
 
-  it("cron: menunggu jadwal itu wajar, hasil jalan terakhir ditulis dengan kata, dan yang gagal bisa disaring", async () => {
+  it("cron: waiting for the schedule is normal, the result of the last run is written in words, and failed ones can be filtered", async () => {
     render(<Tasks sub="job" />);
     const r = await rowOf("bersih");
     expect(within(r).getByText("Terjadwal")).toBeTruthy();
@@ -51,7 +51,7 @@ describe("halaman Worker dan cron", () => {
     await waitFor(() => expect(screen.getAllByRole("rowheader")).toHaveLength(1));
   });
 
-  it("tugas yang tidak dimuat macOS: akibat dan jalan keluarnya disebut, untuk worker maupun cron", async () => {
+  it("a task macOS did not load: the consequence and the way out are named, for workers and for cron", async () => {
     rows = { worker: [{ ...W, status: "tidak dimuat", exit: "-" }], job: [{ ...J, status: "tidak dimuat", exit: "-" }] };
     for (const [sub, name] of [["worker", "toko-queue"], ["job", "bersih"]] as const) {
       render(<Tasks sub={sub} />);
@@ -62,7 +62,7 @@ describe("halaman Worker dan cron", () => {
     }
   });
 
-  it("pindah tab lewat alamat atau tombol Kembali: pesan tentang worker tidak ikut ke tab cron", async () => {
+  it("changing tabs through the address or the Back button: a message about a worker does not follow to the cron tab", async () => {
     const { rerender } = render(<Tasks sub="worker" />);
     fireEvent.click(await screen.findByRole("button", { name: /^Mulai ulang toko-queue/ }));
     expect(await screen.findByText(/^toko-queue dimulai ulang/)).toBeTruthy();
@@ -71,7 +71,7 @@ describe("halaman Worker dan cron", () => {
     expect(screen.queryByText(/^toko-queue dimulai ulang/)).toBeNull();
   });
 
-  it("cron dijalankan sekarang, worker dimulai ulang: satu rute, dua kata yang sesuai artinya", async () => {
+  it("a cron job is run now, a worker is restarted: one route, two words that fit the meaning", async () => {
     render(<Tasks sub="job" />);
     fireEvent.click(await screen.findByRole("button", { name: "Jalankan bersih sekarang" }));
     await waitFor(() => expect(posts).toEqual(["/api/tasks/job/bersih/restart"]));
@@ -81,7 +81,7 @@ describe("halaman Worker dan cron", () => {
     expect(await screen.findByRole("button", { name: "Mulai ulang toko-queue" })).toBeTruthy();
   });
 
-  it("form: semua versi PHP yang terpasang bisa dipilih, termasuk 8.2 yang diterima server; tanpa pilihan, versi yang benar-benar dipakai disebut", async () => {
+  it("form: every installed PHP version can be chosen, including 8.2, which the server accepts; without a choice the version really used is named", async () => {
     render(<Tasks sub="job" />);
     fireEvent.click(screen.getAllByRole("button", { name: /Tambah cron job/ })[0]);
     const dlg = await screen.findByRole("dialog");
@@ -90,7 +90,7 @@ describe("halaman Worker dan cron", () => {
     expect(within(dlg).getByRole("option", { name: "Otomatis (di luar folder situs: 8.4)" })).toBeTruthy();
   });
 
-  it("form: Buat tidak pernah mati tanpa sebab; kolom yang belum diisi ditunjuk browser, dan tidak ada yang terkirim", async () => {
+  it("form: Create is never disabled without a reason; the browser points to an empty field, and nothing is sent", async () => {
     render(<Tasks sub="job" />);
     fireEvent.click(screen.getAllByRole("button", { name: /Tambah cron job/ })[0]);
     const dlg = await screen.findByRole("dialog");
@@ -101,7 +101,7 @@ describe("halaman Worker dan cron", () => {
     expect(posts).toEqual([]);
   });
 
-  it("form jadwal: padanan crontab untuk yang terbiasa crontab, dan penjelasan bahwa tiap N menit bukan jam dinding", async () => {
+  it("schedule form: the crontab equivalent for those used to crontab, and an explanation that every N minutes is not wall-clock time", async () => {
     render(<Tasks sub="job" />);
     fireEvent.click(screen.getAllByRole("button", { name: /Tambah cron job/ })[0]);
     const dlg = await screen.findByRole("dialog");

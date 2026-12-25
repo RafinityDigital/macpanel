@@ -2,25 +2,25 @@ import type { ReactNode } from "react";
 import { CircleCheck, CirclePlus, PlugZap, SearchX, type LucideIcon } from "lucide-react";
 import { useT } from "../../i18n";
 
-// Ikon bawaan per jenis: centang = beres, plus = belum ada isi (sebaiknya diganti ikon fitur), kaca pembesar silang = tidak ada hasil, steker = tidak tersedia.
+// Default icon per kind: check = fine, plus = nothing there yet (better replaced by the feature's icon), crossed magnifier = no results, plug = unavailable.
 
 /**
- * Empat jenis keadaan kosong:
- * - ok: semua beres (tidak ada pembaruan, tidak ada peringatan). Kabar baik, bukan kekosongan.
- * - start: belum ada isi. Jelaskan fungsi fitur dan arahkan ke aksi yang SUDAH ada di halaman.
- * - search: pencarian/saringan tidak menemukan apa pun. Selalu dengan tombol yang benar-benar mengosongkan kueri/saringan.
- * - off: fitur tidak tersedia (layanan mati, disk dicabut, belum disiapkan). Sebutkan alasan dan langkahnya.
+ * Four kinds of empty state:
+ * - ok: all fine (no updates, no alerts). Good news, not emptiness.
+ * - start: nothing there yet. Explain what the feature does and point to an action that is ALREADY on the page.
+ * - search: the search/filter found nothing. Always with a button that really clears the query/filter.
+ * - off: the feature is unavailable (service down, disk disconnected, not set up yet). State the reason and the step to take.
  */
 export type EmptyKind = "ok" | "start" | "search" | "off";
 
 export interface EmptyAction {
   label: string;
   onClick?: () => void;
-  /** Tautan internal (#/halaman) atau eksternal; dipakai bila tidak ada onClick. */
+  /** Internal (#/page) or external link; used when there is no onClick. */
   href?: string;
   icon?: LucideIcon;
   disabled?: boolean;
-  /** Paksa gaya tombol utama (bawaan: utama hanya pada jenis "start"). */
+  /** Forces the primary button style (default: primary only for the "start" kind). */
   primary?: boolean;
 }
 
@@ -30,9 +30,9 @@ export interface EmptyProps {
   desc?: ReactNode;
   icon?: LucideIcon;
   action?: EmptyAction | null;
-  /** Aksi kedua (mis. tautan panduan) di samping aksi utama. */
+  /** Second action (e.g. a link to a guide) next to the main action. */
   secondary?: EmptyAction | null;
-  /** Versi ringkas untuk kartu kecil/sub-bagian: ikon kecil, rata kiri, satu baris bila muat. */
+  /** Compact version for small cards/subsections: small icon, left-aligned, one line when it fits. */
   compact?: boolean;
 }
 
@@ -62,10 +62,11 @@ function ActionButton({ a, primary }: { a: EmptyAction; primary: boolean }) {
   );
 }
 
-/** Keadaan kosong yang menjelaskan: ikon, judul singkat, satu kalimat, dan aksi bila ada. Judul berupa teks biasa (bukan heading) agar urutan heading halaman tidak rusak. */
+/** An empty state that explains: icon, short title, one sentence, and an action if there is one. The title is plain text (not a heading) so that the heading
+ *  order of the page stays intact. */
 export function EmptyState({ kind, title, desc, icon, action, secondary, compact }: EmptyProps) {
   const Icon = icon ?? ICON[kind];
-  // Aksi utama di "start" ditonjolkan; di jenis lain aksi bersifat pemulihan (periksa lagi, hapus pencarian) sehingga tombol biasa.
+  // The main action of "start" stands out; in the other kinds the action is a recovery (check again, clear search), hence a normal button.
   const primary = kind === "start";
   const live = kind === "ok" || kind === "search";
   return (
@@ -87,7 +88,7 @@ export function EmptyState({ kind, title, desc, icon, action, secondary, compact
   );
 }
 
-/** Props EmptyState untuk "tidak ada hasil"; dipakai EmptySearch dan State (emptyState). `q` kosong berarti hanya saringan yang aktif. */
+/** EmptyState props for "no results"; used by EmptySearch and State (emptyState). An empty `q` means that only the filter is active. */
 export function searchEmpty(t: (k: string, v?: Record<string, string | number>) => string, q: string, onClear: () => void, what?: string): EmptyProps {
   const query = q.trim();
   return {
@@ -99,8 +100,8 @@ export function searchEmpty(t: (k: string, v?: Record<string, string | number>) 
 }
 
 /**
- * Tidak ada hasil pencarian/saringan.
- * onClear WAJIB benar-benar mengosongkan kueri dan saringan (useListView.clear melakukannya).
+ * No results for the search/filter.
+ * onClear MUST really clear the query and the filter (useListView.clear does).
  */
 export function EmptySearch({ q, onClear, compact, what }: { q: string; onClear: () => void; compact?: boolean; what?: string }) {
   const t = useT();

@@ -35,7 +35,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
       setNote({ tone: "bad", text: errText(x) });
     } finally {
       reload();
-      setTimeout(reload, 1500); // nginx butuh sekitar 0,2-0,4 detik untuk memuat ulang; periksa lagi setelahnya
+      setTimeout(reload, 1500); // nginx needs about 0.2-0.4 seconds to reload; check again after that
     }
   });
 
@@ -64,7 +64,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
           emptyState={{ kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
           onRetry={reload}
         >
-          {/* Situs panel sendiri selalu ada di daftar, jadi "belum ada situs" dihitung dari situs milik pengguna. */}
+          {/* The panel's own site is always in the list, so "no sites yet" is counted from the sites of the user. */}
           {data && mine.length === 0 && (
             <EmptyState kind="start" icon={Globe} title={t("empty.site.t")} desc={t("empty.site.d")} action={{ label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) }} secondary={{ label: t("dev.sl.quick"), onClick: () => setInstalling(true) }} />
           )}

@@ -1,4 +1,4 @@
-"""lab ini: pengaturan php.ini dan pool FPM."""
+"""lab ini: settings of `php.ini` and the FPM pool."""
 
 import json
 import re
@@ -56,7 +56,7 @@ def pool_values(v):
     return vals
 
 
-FPM_DEFAULT = {"max_execution_time": "30"}  # PHP CLI memaksanya menjadi 0; situs berjalan lewat FPM
+FPM_DEFAULT = {"max_execution_time": "30"}  # the PHP CLI forces it to 0; sites run through FPM
 
 
 def ini_get(v):

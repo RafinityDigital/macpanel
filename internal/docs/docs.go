@@ -12,7 +12,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Dokumentasi: berkas Markdown di <root>/docs. Hanya dibaca; nama berkas dibatasi pola, ukuran dibatasi.
+// Documentation: Markdown files in <root>/docs. They are only read; file names are limited by a pattern, and the size is limited.
 var docNameRE = regexp.MustCompile(`^\d\d-[a-z0-9-]{1,60}\.md$`)
 
 const (
@@ -28,8 +28,8 @@ type DocItem struct {
 
 var docLangRE = regexp.MustCompile(`^[a-z]{2}$`)
 
-// docsDir memilih folder panduan untuk bahasa yang diminta: <root>/docs/<lang>/ bila ada (folder biasa, bukan symlink)
-// dan berisi dokumen; selain itu folder utama (bahasa Indonesia). Mengembalikan bahasa yang benar-benar disajikan.
+// docsDir picks the guide folder for the requested language: <root>/docs/<lang>/ when it exists (a plain folder, not a symlink) and contains documents;
+// otherwise the main folder (Indonesian). Returns the language that is actually served.
 func docsDir(root, lang string) (string, string) {
 	base := filepath.Join(root, "docs")
 	if lang == "" || lang == "id" || !docLangRE.MatchString(lang) {
@@ -75,7 +75,7 @@ func listDocs(dir string) []DocItem {
 	return out
 }
 
-// Docs: GET /api/docs?lang=en. Bahasa yang disajikan ikut dikembalikan ("lang") agar UI bisa memberi tahu bila jatuh ke Indonesia.
+// Docs: GET /api/docs?lang=en. The language that is served is returned too ("lang"), so that the UI can say when it fell back to Indonesian.
 func Docs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	w.Header().Set("Cache-Control", "no-store")
 	dir, served := docsDir(a.Root, r.URL.Query().Get("lang"))

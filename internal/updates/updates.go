@@ -12,7 +12,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// UpdateRow: satu pembaruan tersedia. Kind memisahkan tab di panel (runtime, service, app, tool, lib, panel).
+// UpdateRow: one available update. Kind separates the tabs in the panel (runtime, service, app, tool, lib, panel).
 type UpdateRow struct {
 	Kind       string `json:"kind"`
 	Source     string `json:"source"`
@@ -25,29 +25,29 @@ type UpdateRow struct {
 	Target     string `json:"target"`
 	Note       string `json:"note"`
 	Behind     int    `json:"behind,omitempty"`
-	// UsedBy: formula terpasang yang memakai paket ini langsung (ditampilkan "dipakai oleh").
+	// UsedBy: installed formulae that use this package directly (shown as "used by").
 	UsedBy []string `json:"used_by,omitempty"`
-	// PinnedDependents: formula ter-pin yang me-link pustaka ini; WithPinned ikut di-upgrade (unpin -> upgrade -> pin);
-	// BlockedBy membuat pustaka dilewati (belum ada versi yang dibangun ulang).
+	// PinnedDependents: pinned formulae that link this library; WithPinned are upgraded along with it (unpin -> upgrade -> pin); BlockedBy causes the library
+	// to be skipped (no rebuilt version yet).
 	PinnedDependents []string `json:"pinned_dependents,omitempty"`
 	WithPinned       []string `json:"with_pinned,omitempty"`
 	BlockedBy        []string `json:"blocked_by,omitempty"`
-	// Skip: alasan pustaka dilewati dari "perbarui semua" (major, pinned, blocked).
+	// Skip: the reason a library is left out of "update all" (major, pinned, blocked).
 	Skip string `json:"skip,omitempty"`
-	// BlockedLibs + BlockedBy: upgrade baris ini ikut menaikkan pustaka yang ditahan pin, jadi tidak ditawarkan. Needs: paket yang
-	// harus diperbarui dulu.
+	// BlockedLibs + BlockedBy: upgrading this row would also raise a library that is held back by a pin, so it is not offered. Needs: packages that must be
+	// updated first.
 	BlockedLibs []string `json:"blocked_libs,omitempty"`
 	Needs       []string `json:"needs,omitempty"`
-	// Auto: akan dipasang pembaruan otomatis; AutoReason + AutoNames: alasannya bila tidak.
+	// Auto: automatic updates will install it; AutoReason + AutoNames: the reason when not.
 	Auto       bool     `json:"auto"`
 	AutoReason string   `json:"auto_reason,omitempty"`
 	AutoNames  []string `json:"auto_names,omitempty"`
-	// Homepage: tautan catatan rilis (hanya http/https). ActionPage: halaman panel untuk versi mayor (runtime, database, aplikasi).
+	// Homepage: link to the release notes (only http/https). ActionPage: the panel page for a major version (runtime, database, aplikasi).
 	Homepage   string `json:"homepage,omitempty"`
 	ActionPage string `json:"action_page,omitempty"`
 }
 
-// Check: hasil `lab update check --json`, sudah disaring.
+// Check: the result of `lab update check --json`, already filtered.
 type Check struct {
 	Items  []UpdateRow
 	Pins   []string
@@ -63,14 +63,14 @@ var (
 	newverPHP  = regexp.MustCompile(`^newver:php:([0-9]\.[0-9]{1,2})$`)
 	npmRE      = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,59}$`)
 	verRE      = regexp.MustCompile(`^[A-Za-z0-9._+~-]{1,40}$`)
-	// homeRE: hanya http(s) dengan host dan path sederhana; UI menampilkannya sebagai tautan, jadi skema lain (javascript:) dibuang.
+	// homeRE: only http(s) with a simple host and path; the UI shows it as a link, so other schemes (javascript:) are dropped.
 	homeRE  = regexp.MustCompile(`^https?://[A-Za-z0-9.-]{1,100}(/[A-Za-z0-9._~%/+:@!$&'()*,;=?#-]{0,200})?$`)
 	skipOK  = map[string]bool{"": true, "major": true, "pinned": true, "blocked": true, "needs": true}
 	pageOK  = map[string]bool{"": true, "runtime": true, "database": true, "aplikasi": true}
 	maxList = 20
 )
 
-// names menyaring daftar nama formula: yang bentuknya tidak sah dibuang, maksimal maxList.
+// names filters a list of formula names: names in an invalid format are dropped, at most maxList.
 func names(in []string) []string {
 	var out []string
 	for _, n := range in {
@@ -81,8 +81,8 @@ func names(in []string) []string {
 	return out
 }
 
-// ParseCheck membaca keluaran `lab update check --json`. Baris yang bentuknya tidak dikenal dibuang, bukan dipercaya:
-// panel meneruskan Target ke `lab update apply`, jadi hanya bentuk yang sah yang boleh lewat.
+// ParseCheck reads the output of `lab update check --json`. Rows in an unknown format are dropped, not trusted: the panel passes Target to `lab update apply`,
+// so only a valid format may get through.
 func ParseCheck(out string) (Check, error) {
 	var raw struct {
 		Items  []UpdateRow `json:"items"`
@@ -133,21 +133,21 @@ func ParseCheck(out string) (Check, error) {
 
 var formulaRE = regexp.MustCompile(`^[a-z0-9][a-z0-9@._+-]{0,59}$`)
 
-// CheckTTL: hasil cek pembaruan dipakai ulang selama ini. Cek butuh jaringan (brew, npm) dan beberapa detik,
-// padahal daftar pembaruan jarang berubah dalam hitungan menit. ?fresh=1 (tombol Cek sekarang) selalu memeriksa ulang.
+// CheckTTL: how long the result of an update check is reused. A check needs the network (brew, npm) and several seconds, while the list of updates rarely
+// changes within minutes. ?fresh=1 (the Check again button) always checks again.
 const CheckTTL = 30 * time.Minute
 
-// failedCheckTTL: hasil yang sebagian sumbernya gagal dibaca hanya dipakai ulang sebentar.
+// failedCheckTTL: a result with some sources that could not be read is only reused for a short time.
 const failedCheckTTL = 2 * time.Minute
 
 type checkCache struct {
 	mu   sync.Mutex
 	body map[string]any
 	at   time.Time
-	gen  int // naik tiap ForgetCheck; bacaan yang dimulai sebelum itu tidak boleh disimpan
+	gen  int // goes up with every ForgetCheck; a read that started before that must not be stored
 }
 
-// put menyimpan hasil bacaan yang dimulai pada generasi gen; dibuang bila paket berubah selagi membaca.
+// put stores the result of a read that started in generation gen; it is dropped when packages changed during the read.
 func (c *checkCache) put(gen int, body map[string]any, at time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -156,7 +156,7 @@ func (c *checkCache) put(gen int, body map[string]any, at time.Time) {
 	}
 }
 
-// ForgetCheck membuang hasil tersimpan (dipanggil saat pembaruan/pin dijalankan).
+// ForgetCheck drops the stored result (called when an update/pin is run).
 func ForgetCheck(a *core.App) {
 	for _, k := range []string{"updates-check", "updates-inventory"} {
 		c := core.Local[checkCache](a, k)
@@ -191,14 +191,14 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 	}
 	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "panel": c.Panel, "checked": a.Now().Unix()}
 	at := a.Now()
-	if len(c.Errors) > 0 { // sebagian sumber gagal (jaringan putus sebentar): jangan ditampilkan setengah jam
+	if len(c.Errors) > 0 { // some sources failed (the network dropped for a moment): do not show this for half an hour
 		at = at.Add(failedCheckTTL - CheckTTL)
 	}
 	cc.put(gen, body, at)
 	core.WriteJSON(w, 200, body)
 }
 
-// validTarget memeriksa target pembaruan (bentuk yang sama dengan lab). Pesan galat untuk klien, "" bila sah.
+// validTarget checks an update target (same format as in lab). Returns the error message for the client, "" when valid.
 func validTarget(t string) string {
 	switch {
 	case t == "panel":
@@ -226,8 +226,8 @@ func validTarget(t string) string {
 	return ""
 }
 
-// majorAllowed: allow_major hanya untuk aplikasi npm (rollback data) dan formula tunggal. lab membatasi lagi ke alat CLI
-// dan pustaka dependensi yang dilewati semata karena versi mayor (tidak di-pin, tidak diblokir dependent ter-pin).
+// majorAllowed: allow_major only for npm apps (data rollback) and a single formula. lab limits it further to CLI tools and to dependency libraries that are
+// skipped only because of a major version (not pinned, not blocked by a pinned dependent).
 func majorAllowed(t string) bool {
 	return strings.HasPrefix(t, "npm:") || (formulaRE.MatchString(t) && !strings.Contains(t, ":"))
 }
@@ -238,11 +238,10 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	var in struct {
 		Target, Confirm string
 		AllowPinned     bool `json:"allow_pinned"`
-		// AllowMajor: aplikasi npm (CLI mencadangkan data dan rollback), alat CLI Homebrew, atau pustaka yang
-		// dilewati karena versi mayor (CLI menolak jenis lain).
+		// AllowMajor: npm apps (the CLI backs up the data and rolls back), Homebrew CLI tools, or libraries that are skipped because of a major version (the
+		// CLI refuses other kinds).
 		AllowMajor bool `json:"allow_major"`
-		// NoBackup: persetujuan tegas untuk berjalan tanpa backup saat disk backup tidak terpasang. lab tetap menolak bila
-		// rencananya menyentuh database.
+		// NoBackup: explicit consent to run without a backup while the backup disk is not mounted. lab still refuses when the plan touches a database.
 		NoBackup bool `json:"no_backup"`
 	}
 	if !core.DecodeJSON(w, r, &in) {
@@ -278,7 +277,7 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	if in.AllowMajor {
 		args = append(args, "--allow-major")
 	}
-	// Dua klik (atau dua tab) tidak boleh mengantrekan target yang sama: cek dan pendaftaran job di bawah satu kunci.
+	// Two clicks (or two tabs) must not queue the same target: the check and the registration of the job happen under one lock.
 	g := core.Local[applyGuard](a, "updates-apply")
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -292,32 +291,32 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_apply", t, args, "", func() { ForgetCheck(a) }))
 }
 
-// PlanRow: satu paket dalam rencana.
+// PlanRow: one package in the plan.
 type PlanRow struct {
 	Name string `json:"name"`
 	From string `json:"from"`
 	To   string `json:"to"`
 }
 
-// SkipRow: pustaka yang dilewati beserta alasannya.
+// SkipRow: a skipped library and the reason for it.
 type SkipRow struct {
 	Name      string   `json:"name"`
 	Reason    string   `json:"reason"`
 	BlockedBy []string `json:"blocked_by"`
 	UsedBy    []string `json:"used_by"`
-	// BlockedLibs: pustaka tertahan yang ikut naik; Needs: paket yang harus diperbarui dulu.
+	// BlockedLibs: libraries on hold that would be raised along with it; Needs: packages that must be updated first.
 	BlockedLibs []string `json:"blocked_libs,omitempty"`
 	Needs       []string `json:"needs,omitempty"`
 }
 
-// PlanBackup: bisakah backup dibuat sebelum pembaruan ini. Loc = nama disk backup ("" = disk internal).
+// PlanBackup: whether a backup can be made before this update. Loc = name of the backup disk ("" = internal disk).
 type PlanBackup struct {
 	OK   bool   `json:"ok"`
 	Loc  string `json:"loc"`
 	Last int64  `json:"last"`
 }
 
-// Plan: hasil `lab update plan <target> --json`, sudah disaring.
+// Plan: the result of `lab update plan <target> --json`, already filtered.
 type Plan struct {
 	Target     string    `json:"target"`
 	Requested  []PlanRow `json:"requested"`
@@ -326,7 +325,7 @@ type Plan struct {
 	Restart    []string  `json:"restart"`
 	Skipped    []SkipRow `json:"skipped"`
 	Notes      []string  `json:"notes"`
-	// Databases: database yang disentuh rencana (tanpa backup ditolak). Backup nil = alur ini tidak memakai backup penuh.
+	// Databases: the databases the plan touches (refused without a backup). Backup nil = this flow does not use a full backup.
 	Databases []string    `json:"databases"`
 	Backup    *PlanBackup `json:"backup,omitempty"`
 }
@@ -343,7 +342,7 @@ func planRows(in []PlanRow) []PlanRow {
 	return out
 }
 
-// ParsePlan membaca keluaran `lab update plan --json`. Nama dan versi yang bentuknya tidak dikenal dibuang.
+// ParsePlan reads the output of `lab update plan --json`. Names and versions in an unknown format are dropped.
 func ParsePlan(out string) (Plan, error) {
 	var raw Plan
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
@@ -371,8 +370,8 @@ func ParsePlan(out string) (Plan, error) {
 	return p, nil
 }
 
-// UpdatesPlan: rencana lengkap sebelum konfirmasi (hanya baca): yang diminta, dependent yang ikut diperbarui Homebrew,
-// pin yang dilepas sementara, pustaka yang dilewati, dan layanan yang akan di-restart.
+// UpdatesPlan: the full plan before the confirmation (read-only): what was requested, dependents that Homebrew updates along with it, pins that are lifted
+// temporarily, skipped libraries, and services that will be restarted.
 func UpdatesPlan(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	t := r.URL.Query().Get("target")
 	if msg := validTarget(t); msg != "" {
@@ -408,8 +407,8 @@ type InvRow struct {
 	Latest    string   `json:"latest"`
 	Desc      string   `json:"desc"`
 	Homepage  string   `json:"homepage,omitempty"`
-	// Kolom aksi (lab pkg): Removable = tombol Hapus; Block = alasan terkunci; ProtectedReason = dipakai MacPanel (gembok);
-	// AppID = id katalog halaman Aplikasi (tautan Kelola). Lab mengulang semua cek saat eksekusi.
+	// Action fields (lab pkg): Removable = the Remove button; Block = why it is locked; ProtectedReason = used by MacPanel (padlock); AppID = catalog id of the
+	// Apps page (Manage link). Lab repeats every check when it runs.
 	Removable       bool   `json:"removable"`
 	Block           string `json:"block,omitempty"`
 	ProtectedReason string `json:"protected_reason,omitempty"`
@@ -418,7 +417,7 @@ type InvRow struct {
 
 var invKindOK = map[string]bool{"app": true, "runtime": true, "tool": true, "lib": true}
 
-// ParseInventory membaca keluaran `lab update inventory --json`; baris dengan nama/versi/jenis tidak sah dibuang.
+// ParseInventory reads the output of `lab update inventory --json`; rows with an invalid name/version/kind are dropped.
 func ParseInventory(out string) ([]InvRow, error) {
 	var raw struct {
 		Items []InvRow `json:"items"`
@@ -447,7 +446,7 @@ func ParseInventory(out string) ([]InvRow, error) {
 	return rows, nil
 }
 
-// ParseInventoryOrphans: nama pustaka yang akan dihapus brew autoremove (kunci "autoremove" keluaran inventory), maks 200.
+// ParseInventoryOrphans: names of the libraries that brew autoremove would remove (key "autoremove" in the inventory output), at most 200.
 func ParseInventoryOrphans(out string) []string {
 	var raw struct {
 		Autoremove []string `json:"autoremove"`
@@ -464,7 +463,7 @@ func ParseInventoryOrphans(out string) []string {
 	return res
 }
 
-// UpdatesInventory: semua paket Homebrew terpasang (hanya baca), disimpan CheckTTL seperti cek pembaruan; ?fresh=1 membaca ulang.
+// UpdatesInventory: all installed Homebrew packages (read-only), kept for CheckTTL like the update check; ?fresh=1 reads again.
 func UpdatesInventory(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	cc := core.Local[checkCache](a, "updates-inventory")
 	fresh := r.URL.Query().Get("fresh") == "1"
@@ -492,8 +491,8 @@ func UpdatesInventory(a *core.App, w http.ResponseWriter, r *http.Request, _ *st
 	core.WriteJSON(w, 200, body)
 }
 
-// UpdatesPin: pin atau lepas pin sebuah formula Homebrew (tidak ikut brew upgrade). Untuk alat yang hanya punya satu versi
-// (mis. composer) supaya seri mayor baru tidak ikut naik.
+// UpdatesPin: pin or unpin a Homebrew formula (a pinned one is left out of brew upgrade). For tools that only have one version (e.g. composer), so that a new
+// major series does not come along.
 func UpdatesPin(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Name string `json:"name"`

@@ -1,4 +1,4 @@
-"""lab backup: backup terjadwal, daftar, ekstrak, pembersihan."""
+"""lab backup: scheduled backup, list, extract, cleanup."""
 
 import json
 import os
@@ -15,7 +15,7 @@ from labcli import backuploc as loc
 from labcli import dbver, launchd
 from labcli.core import ENV, HOME, OPS, ROOT, die, du_kb, sh, stream
 
-STAGING = loc.INTERNAL_ROOT  # lokasi internal; lokasi aktif bisa disk eksternal (lihat backuploc)
+STAGING = loc.INTERNAL_ROOT  # internal location; the active location can be an external disk (see backuploc)
 
 
 BK_LABEL = "com.macminiops.backup"
@@ -64,7 +64,7 @@ EXTRACT_RE = re.compile(r"^\d{8}-\d{6}-(developer|dotfiles|config)-\d{6}\Z")
 
 
 def bk_read_sched():
-    """(aktif, tiap_n_hari) dari backup.conf. Rusak/tidak ada = aktif, tiap 1 hari."""
+    """(enabled, every_n_days) from backup.conf. Damaged/missing = enabled, every 1 day."""
     en, every = True, 1
     if BK_CONF.exists():
         t = BK_CONF.read_text()
@@ -95,13 +95,13 @@ def bk_read_conf():
 
 
 def bk_names():
-    """Backup di lokasi AKTIF (dasar retensi). Lokasi aktif sedang tidak terpasang: kosong (tidak ada yang boleh dipangkas)."""
+    """Backups in the ACTIVE location (the basis for retention). When the active location is not mounted: empty (nothing may be pruned)."""
     root = loc.root_of(loc.active())
     if not loc.is_mounted(loc.active()) or not root.is_dir():
         return []
     try:
         return sorted((p.name for p in root.iterdir() if BK_NAME.match(p.name) and bk_time(p.name) and p.is_dir() and not p.is_symlink()), reverse=True)
-    except OSError:  # folder lokasi tak terbaca: sama dengan tidak terpasang, tidak ada yang boleh dipangkas
+    except OSError:  # location folder not readable: the same as not mounted, nothing may be pruned
         return []
 
 
@@ -129,14 +129,14 @@ def bk_last_dump(whole):
 
 
 def bk_plan(keep, days):
-    """Daftar backup yang akan dihapus (terbaru -> lama). Backup UTUH yang terbaru dan backup terakhir yang memuat suatu mesin database tidak pernah
-    dihapus, dan salinan yang terputus tidak ikut dihitung: kalau dihitung, ia menggeser backup yang utuh."""
+    """List of the backups that will be deleted (newest -> oldest). The newest COMPLETE backup and the last backup that contains a database engine are never
+    deleted, and an interrupted copy is not counted: if it were, it would push out a complete backup."""
     root, plan, good, names = loc.root_of(loc.active()), [], 0, bk_names()
     whole = [(n, root / n) for n in names if not loc.incomplete(root / n)]
     only = bk_last_dump(whole)
     for n in names:
         if (n, root / n) not in whole:
-            if good:  # sudah ada backup utuh yang lebih baru; sisa ini tidak berguna lagi
+            if good:  # there is a newer complete backup; this leftover is of no use anymore
                 plan.append((n, "salinan yang terputus"))
             continue
         good += 1
@@ -150,7 +150,7 @@ def bk_plan(keep, days):
 
 
 def bk_remove(name, where=""):
-    """Hapus satu backup. Mengembalikan "" atau alasan gagalnya, supaya satu folder yang macet tidak menahan sisanya."""
+    """Delete one backup. Returns "" or the reason why it failed, so that one stuck folder does not hold up the rest."""
     if not BK_NAME.match(name or ""):
         die("nama backup tidak valid")
     hit = loc.one_copy(name, where)
@@ -178,7 +178,7 @@ def extras_list(kind):
 
 
 def extras_remove(kind, days):
-    """(jumlah dihapus, KB, daftar yang gagal)."""
+    """(number deleted, KB, list of the failed ones)."""
     gone, kb, bad = 0, 0, []
     for p in extras_list(kind):
         try:
@@ -230,8 +230,8 @@ def bk_prune(a):
 
 
 def registered(eng):
-    """Mesin ini masih ada di Mac ini, dengan syarat yang sama seperti have_db di backup.sh. Yang sudah dicopot beserta datanya tidak akan pernah ikut backup
-    lagi, jadi orang boleh menghapus salinan terakhirnya; pembersihan otomatis tetap tidak."""
+    """This engine still exists on this Mac, by the same conditions as have_db in backup.sh. One that was removed together with its data will never be in a
+    backup again, so a person may delete its last copy; the automatic cleanup still does not."""
     from labcli import setup
 
     if eng.startswith(apps.PREFIX):
@@ -298,7 +298,7 @@ def bk_extras(a):
 
 
 def bk_default_plist():
-    """Jadwal harian 02:30. Dipasang `lab setup agents`; dulu dibuat dengan tangan, jadi pemasangan baru tidak punya backup otomatis."""
+    """Daily schedule at 02:30. Installed by `lab setup agents`; it used to be made by hand, so a new installation had no automatic backup."""
     env = {"HOME": str(HOME), "PATH": ENV["PATH"]}
     if ROOT != HOME / "MacPanel":
         env["MACPANEL_HOME"] = str(ROOT)
@@ -315,7 +315,7 @@ def bk_default_plist():
 
 
 def write_whole(path, data, mode):
-    """Tulis utuh atau tidak sama sekali. backup.conf yang terpotong (disk penuh) dibaca sebagai bawaan: "simpan 30" menjadi 7, lalu retensi menghapus 23."""
+    """Write it whole or not at all. A truncated backup.conf (disk full) is read as the defaults: "keep 30" becomes 7, and then retention deletes 23."""
     tmp = path.with_name(path.name + ".tmp")
     try:
         with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "wb") as f:
@@ -361,7 +361,7 @@ def bk_config(a):
     try:
         pl = dict(plistlib.loads(BK_PLIST.read_bytes()))
         shutil.copy2(BK_PLIST, f"{BK_PLIST}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
-    except (*bd.PLIST_ERRORS, TypeError):  # pemasangan baru, agennya dilepas uninstall tingkat 1, atau plist-nya rusak
+    except (*bd.PLIST_ERRORS, TypeError):  # a new installation, the agent was removed by uninstall level 1, or its plist is damaged
         pl = bk_default_plist()
         BK_PLIST.parent.mkdir(parents=True, exist_ok=True)
     pl["StartCalendarInterval"] = {"Hour": int(tm.group(1)), "Minute": int(tm.group(2))}
@@ -369,7 +369,7 @@ def bk_config(a):
     uid = os.getuid()
     sh(["/bin/launchctl", "bootout", f"gui/{uid}/{BK_LABEL}"])
     if not en:
-        # disable bertahan melewati reboot; plist tetap ada sehingga bisa dinyalakan lagi
+        # disable survives a reboot; the plist stays, so it can be turned on again
         sh(["/bin/launchctl", "disable", f"gui/{uid}/{BK_LABEL}"])
         print("OK: backup otomatis DIMATIKAN. Backup manual (lab backup run) tetap bisa dijalankan.")
         return
@@ -381,7 +381,7 @@ def bk_config(a):
         die("launchctl gagal: " + (r.stderr or r.stdout).strip()[-200:])
     from labcli import backupcatch
 
-    backupcatch.anchor()  # jadwal baru: slot yang sudah lewat tidak dikejar
+    backupcatch.anchor()  # new schedule: slots that have passed are not caught up
     err = backupcatch.install(lc)
     if err:
         print("peringatan: pengejar backup terlewat gagal dipasang: " + err)
@@ -393,7 +393,7 @@ def bk_config(a):
 
 
 def bk_ls(a):
-    """Isi satu folder di dalam arsip + keterangan arsip (lokasi, path, ukuran). Dibaca dari indeks, bukan dari arsip, jadi klik folder instan."""
+    """Contents of one folder in the archive + archive details (location, path, size). Read from the index, not the archive, so a folder opens instantly."""
     f = bk_archive(a.name, a.part)
     pre = idx.norm(a.prefix or "")
     if pre and not path_ok(pre):
@@ -426,28 +426,28 @@ def bk_ls(a):
     print(json.dumps(out))
 
 
-PATH_BAD = set(';$`|<>\\"*?')  # sama dengan internal/backup bkPathRE
+PATH_BAD = set(';$`|<>\\"*?')  # same as bkPathRE in internal/backup
 
 
 def path_ok(p):
-    """Jalur di dalam arsip: dicocokkan LITERAL (tarfile, bukan glob), jadi tanda kurung, kurung siku, dan % boleh. Ditolak: karakter kendali, metakarakter shell/glob,
-    segmen '..', awalan '-' (dibaca sebagai opsi oleh argparse), dan terlalu panjang."""
+    """Path inside the archive: matched LITERALLY (tarfile, no glob), so parentheses, square brackets and % are allowed. Rejected: control characters,
+    shell/glob metacharacters, a '..' segment, a leading '-' (argparse reads it as an option), and a path that is too long."""
     return bool(p) and len(p) <= 300 and not p.startswith("-") and ".." not in p.split("/") and not any(ord(c) < 32 or ord(c) == 127 or c in PATH_BAD for c in p)
 
 
 def _extract(f, p, dest):
-    """Ekstrak `p` beserta isinya. Berkas ditulis sendiri dan tautan dibuat paling akhir (restorebox), jadi tidak ada berkas yang menembus tautan ke luar
-    folder tujuan. Mengembalikan (jumlah entri, {tautan yang tidak ikut: tujuannya})."""
+    """Extract `p` and everything in it. This code writes the files itself and creates links last (restorebox), so no file can pass through a link to a place
+    outside the target folder. Returns (number of entries, {links that were left out: their target})."""
     from labcli import restorebox as box
 
     n, links, hard, res = 0, [], {}, dict(files=0, skipped=[])
     with box.opened(f) as tf:
         for m, name in box.members(tf):
-            if name == p or name.startswith(p + "/"):  # persis, bukan glob seperti bsdtar yang menganggap [id] dan * sebagai pola
+            if name == p or name.startswith(p + "/"):  # exact, no glob like in bsdtar, which takes [id] and * for patterns
                 n += 1
                 src = box.clean_name(m.linkname) if m.islnk() else ""
                 if src and not (dest / src).is_file():
-                    hard.setdefault(src, []).append(name)  # tautan keras: isinya ada di anggota lain, di luar yang dipilih
+                    hard.setdefault(src, []).append(name)  # hard link: its content is in another member, outside the selection
                 else:
                     box._put(tf, m, name, dest, links, res, "")
     if hard:
@@ -458,7 +458,7 @@ def _extract(f, p, dest):
                     for other in hard[name][1:]:
                         shutil.copy2(dest / to, dest / other)
     want = dict(links)
-    for rel, target in links:  # tautan absolut ke dalam pohon yang sama (public/storage Laravel) dijadikan relatif, supaya menunjuk ke hasil ekstrak
+    for rel, target in links:  # absolute links into the same tree (public/storage of Laravel) become relative, so that they point to the extracted files
         i = target.find(f"/{rel.split('/')[0]}/") if target.startswith("/") else -1
         want[rel] = os.path.relpath(target[i + 1 :], os.path.dirname(rel) or ".") if i >= 0 else target
     box._links(dest, list(want.items()), res, "\0")
@@ -466,7 +466,7 @@ def _extract(f, p, dest):
 
 
 def bk_extract(a):
-    from labcli.setup import SetupError  # setup mengimpor modul ini
+    from labcli.setup import SetupError  # setup imports this module
 
     f = bk_archive(a.name, a.part)
     p = idx.norm(a.path or "")

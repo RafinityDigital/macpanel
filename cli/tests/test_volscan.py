@@ -9,7 +9,7 @@ MB = 1000 * 1000
 
 
 def blob(p, size, mtime=None):
-    """File dengan blok terpakai nyata (bukan sparse)."""
+    """A file whose blocks are really used (not sparse)."""
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(os.urandom(1024) * (size // 1024))
     if mtime is not None:
@@ -87,7 +87,7 @@ def test_save_and_load_all_private_and_validated(tmp_path):
     assert stat.S_IMODE(os.stat(p).st_mode) == 0o600
     assert stat.S_IMODE(os.stat(base).st_mode) == 0o700
     assert list(volscan.load_all(base)) == [str(tmp_path)]
-    # berkas rusak atau yang namanya tidak cocok dengan isinya dilewati
+    # a broken file, or one whose name does not match its content, is skipped
     (base / "vbroken.json").write_text("{")
     (base / "v000000000000.json").write_text(json.dumps(d))
     assert list(volscan.load_all(base)) == [str(tmp_path)]

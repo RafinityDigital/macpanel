@@ -6,12 +6,12 @@ import { Alert, ConfirmDialog, Field, Modal } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 
-/** Status job yang dihitung gagal (sama dengan store.JobFailedStatuses di server). */
+/** Job statuses that count as failed (same as store.JobFailedStatuses on the server). */
 export const FAILED_STATUSES = ["gagal", "timeout", "terputus", "sebagian"] as const;
 
 export const isFailed = (s: string) => (FAILED_STATUSES as readonly string[]).includes(s);
 
-/** Nilai input tanggal (YYYY-MM-DD, zona lokal) menjadi detik Unix awal hari itu; null bila kosong, tidak sah, atau bukan masa lalu. */
+/** Date input value (YYYY-MM-DD, local time zone) as Unix seconds at the start of that day; null when empty, invalid or not in the past. */
 export function dayStart(v: string, nowSec: number): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
   if (!m) return null;
@@ -21,7 +21,7 @@ export function dayStart(v: string, nowSec: number): number | null {
   return s > 0 && s <= nowSec ? s : null;
 }
 
-/** Hapus satu riwayat proses yang sudah selesai. */
+/** Deletes one finished job from the history. */
 export function JobDeleteDialog({ id, name, onClose, onDone }: { id: number; name: string; onClose: () => void; onDone: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -56,7 +56,7 @@ export function JobDeleteDialog({ id, name, onClose, onDone }: { id: number; nam
   );
 }
 
-/** Tombol hapus massal riwayat proses: yang gagal saja, atau semua yang sudah selesai. */
+/** Buttons that delete job history in bulk: only the failed ones, or everything that has finished. */
 export function JobsCleanup({ onDone }: { onDone: (msg: string) => void }) {
   const t = useT();
   const [pick, setPick] = useState<"failed" | "done" | null>(null);
@@ -87,7 +87,7 @@ export function JobsCleanup({ onDone }: { onDone: (msg: string) => void }) {
   );
 }
 
-/** Pangkas log audit yang lebih tua dari tanggal pilihan. Selalu dari ujung terlama, jadi rantai hash tetap bisa diverifikasi. */
+/** Prunes audit log entries older than the chosen date. Always from the oldest end, so the hash chain can still be verified. */
 export function AuditPrune({ nowSec, onDone }: { nowSec: number; onDone: (msg: string) => void }) {
   const t = useT();
   const [day, setDay] = useState("");

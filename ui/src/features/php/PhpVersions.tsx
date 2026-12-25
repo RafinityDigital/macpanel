@@ -15,7 +15,7 @@ export type PhpDefault = {
   sites: { site: string; version: string | null }[];
 };
 
-/** Jumlah situs per versi PHP, diurutkan menurut versi. Tetap ringkas berapa pun jumlah situsnya. */
+/** Number of sites per PHP version, sorted by version. Stays compact no matter how many sites there are. */
 export function webSummary(sites: { site: string; version: string | null }[]): { version: string; n: number }[] {
   const m = new Map<string, number>();
   for (const s of sites) {
@@ -26,11 +26,11 @@ export function webSummary(sites: { site: string; version: string | null }[]): {
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([version, n]) => ({ version, n }));
 }
 
-/** `q`: /api/php/default, dimuat halaman Runtime karena daftar situs per versinya juga dipakai saat menghapus PHP. */
+/** `q`: /api/php/default, loaded by the Runtimes page because its list of sites per version is also used when removing PHP. */
 export function PhpVersions({ q }: { q: ReturnType<typeof useLoad<PhpDefault>> }) {
   const t = useT();
   const { data, error, loading, reload } = q;
-  // Pilihan pengguna disimpan terpisah dari data: muat ulang tidak boleh mengembalikannya ke versi aktif.
+  // The user's choice is kept separate from the data: a reload must not put it back to the active version.
   const [own, setOwn] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);

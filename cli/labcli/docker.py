@@ -1,4 +1,4 @@
-"""lab docker: container, image, dan proyek Compose (Colima) dengan kebijakan keamanan Compose."""
+"""lab docker: containers, images and Compose projects (Colima) with the security policy for Compose."""
 
 import json
 import os
@@ -37,14 +37,14 @@ PROJ_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,60}\Z")
 PING_SECS = 10
 
 
-ACTION_SECS = 110  # `docker stop` menunggu stop_grace_period container; panel menunggu 120 detik
+ACTION_SECS = 110  # `docker stop` waits for the stop_grace_period of the container; the panel waits 120 seconds
 
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
 
 
 def _run(args, timeout):
-    # Log container dan label adalah byte apa saja, bukan selalu UTF-8.
+    # Container logs and labels are arbitrary bytes, not always UTF-8.
     return subprocess.run([DOCKER, *args], env=DOCKER_ENV, encoding="utf-8", errors="replace", capture_output=True, timeout=timeout)
 
 
@@ -63,7 +63,7 @@ def dk(*args, timeout=120, check=False, stream=False):
 
 
 def ping():
-    """up, down, atau stuck (soketnya ada tetapi tidak menjawab). Yang akan mengubah sesuatu harus membedakan stuck dari down: VM-nya masih hidup."""
+    """up, down, or stuck (its socket exists but does not answer). Whatever is going to change something must tell stuck from down: the VM is still alive."""
     if not SOCK.exists() or not Path(DOCKER).exists():
         return "down"
     try:
@@ -168,8 +168,8 @@ def proj_dir(name):
     return d, f
 
 
-# Daftar izin, bukan daftar larangan: tiap versi Compose menambah kunci, dan sebagian membuka jalan keluar dari container. `provider` menjalankan
-# program di Mac ini, `use_api_socket` memberi container soket Docker, `device_cgroup_rules` membuka disk VM. Kunci yang belum dikenal ditolak.
+# An allowlist, not a blocklist: every version of Compose adds keys, and some of them open a way out of the container. `provider` runs a program on this Mac,
+# `use_api_socket` gives the container the Docker socket, `device_cgroup_rules` opens the disk of the VM. Unknown keys are rejected.
 SERVICE_KEYS = frozenset(
     "annotations attach blkio_config build cap_drop cgroup command configs container_name cpu_count cpu_percent cpu_period cpu_quota cpu_rt_period cpu_rt_runtime cpu_shares cpus cpuset "
     "depends_on deploy develop dns dns_opt dns_search domainname entrypoint env_file environment expose external_links extra_hosts group_add healthcheck hostname image init "
@@ -182,7 +182,7 @@ BUILD_KEYS = frozenset(
     "shm_size tags target ulimits".split()
 )
 TOP_KEYS = frozenset("configs name networks secrets services version volumes".split())
-# Selain nilai ini hanya boleh berbagi dengan layanan lain di berkas yang sama ("service:<nama>"), bukan dengan host atau container lain.
+# Besides these values, only sharing with another service in the same file is allowed ("service:<name>"), not with the host or another container.
 NAMESPACES = {"network_mode": ("none", "bridge", "default"), "pid": (), "ipc": ("none", "private", "shareable"), "cgroup": ("private",)}
 
 
@@ -195,9 +195,9 @@ def _inside(p, root):
 
 
 def policy_errors(cfg, own=None):
-    """Periksa hasil `compose_cfg` (sudah dinormalisasi) terhadap kebijakan keamanan. Berkas host hanya boleh dari wwwroot. own = folder aplikasi dari
-    katalog: isi berkasnya dari pihak lain, jadi hanya folder itu sendiri, dan volume atau jaringan proyek lain tidak boleh dipakai."""
-    errs, files = [], []  # files: (layanan, kunci, jalur di Mac ini)
+    """Check the result of `compose_cfg` (already normalized) against the security policy. Host files may only come from wwwroot. own = the folder of an app
+    from the catalog: the content of its file comes from a third party, so only that folder itself, and no volumes or networks of other projects."""
+    errs, files = [], []  # files: (service, key, path on this Mac)
     for k, v in cfg.items():
         if v and k not in TOP_KEYS and not k.startswith("x-"):
             errs.append(f"compose: {k} tidak diizinkan")
@@ -213,14 +213,14 @@ def policy_errors(cfg, own=None):
             if str(v).startswith("container:"):
                 errs.append(f"{name}: volumes_from={v} tidak diizinkan")
         for v in s.get("security_opt") or []:
-            if not re.fullmatch(r"no-new-privileges([:=]true)?", str(v)):  # berkas profil seccomp buatan sendiri sama dengan unconfined
+            if not re.fullmatch(r"no-new-privileges([:=]true)?", str(v)):  # a custom seccomp profile file is the same as unconfined
                 errs.append(f"{name}: security_opt {v} tidak diizinkan")
         if any(h.get("privileged") for k in ("post_start", "pre_stop") for h in s.get(k) or []):
             errs.append(f"{name}: privileged tidak diizinkan")
         if (((s.get("deploy") or {}).get("resources") or {}).get("reservations") or {}).get("devices"):
             errs.append(f"{name}: devices tidak diizinkan")
         for p in s.get("ports") or []:
-            if p.get("host_ip") != "127.0.0.1":  # tanpa `published` Docker memilih port acak di semua antarmuka
+            if p.get("host_ip") != "127.0.0.1":  # without `published` Docker picks a random port on all interfaces
                 pub = p.get("published") or p.get("target")
                 errs.append(f'{name}: port {pub} harus diikat ke 127.0.0.1 (tulis "127.0.0.1:{pub}:{p.get("target")}")')
         for v in s.get("volumes") or []:
@@ -242,7 +242,7 @@ def policy_errors(cfg, own=None):
             if b.get("network") not in (None, "", "none", "default"):
                 errs.append(f"{name}: build.network={b['network']} tidak diizinkan")
             for v in [*(b.get("cache_from") or []), *(b.get("cache_to") or [])]:
-                if re.search(r'(^|,)[\s"]*(src|dest)\s*=', str(v), re.I):  # type=local membaca atau menulis folder mana pun di Mac ini
+                if re.search(r'(^|,)[\s"]*(src|dest)\s*=', str(v), re.I):  # type=local reads or writes any folder on this Mac
                     errs.append(f"{name}: build.cache tidak diizinkan")
             files += [(name, f"additional_contexts {k}", v) for k, v in (b.get("additional_contexts") or {}).items() if str(v).startswith(("/", ".", "~", "oci-layout:"))]
     for kind in ("secrets", "configs"):
@@ -270,12 +270,12 @@ def policy_errors(cfg, own=None):
 
 
 def host_programs(cfg):
-    """Layanan yang menjalankan program di Mac ini. `compose down` ikut menjalankannya, jadi berkas seperti ini tidak boleh sampai ke Docker sama sekali."""
+    """Services that run a program on this Mac. `compose down` runs it too, so a file like this must not reach Docker at all."""
     return [f"{n}: provider tidak diizinkan" for n, v in (cfg.get("services") or {}).items() if v.get("provider")]
 
 
 def compose_cfg(d, f):
-    # --no-env-resolution: tanpa ini isi env_file sudah dilebur ke `environment` dan jalurnya hilang, jadi tidak bisa diperiksa.
+    # --no-env-resolution: without it the content of env_file is already merged into `environment` and its path is lost, so it cannot be checked.
     r = dk("compose", "-f", str(f), "--project-directory", str(d), "-p", d.name, "config", "--no-env-resolution", "--format", "json", timeout=60)
     if r.returncode and "unknown flag" in (r.stderr or ""):
         die("docker-compose terlalu lama untuk pemeriksaan keamanan. Perbarui dulu: brew upgrade docker-compose")

@@ -27,10 +27,10 @@ type Alert struct {
 	Title  string `json:"title"`
 	Detail string `json:"detail"`
 	Link   string `json:"link"`
-	// Code + Args: kunci terjemahan stabil untuk UI dan pesan ke ponsel (Title/Detail tetap berbahasa Indonesia sebagai cadangan).
+	// Code + Args: a stable translation key for the UI and the phone messages (Title/Detail stay in Indonesian as the fallback).
 	Code string         `json:"code,omitempty"`
 	Args map[string]any `json:"args,omitempty"`
-	// Local: hanya tampil di panel, tidak dikirim sebagai pesan (pengirimnya punya jalur sendiri).
+	// Local: only shown in the panel, not sent as a message (its sender has a path of its own).
 	Local bool `json:"-"`
 }
 
@@ -39,14 +39,14 @@ func coded(a Alert, code string, args map[string]any) Alert {
 	return a
 }
 
-// Ambang disk tambahan: lebih longgar dari disk utama (85/92), karena disk penyimpanan wajar terisi tinggi.
+// Thresholds for extra disks: looser than for the main disk (85/92), because it is normal for a storage disk to be quite full.
 const (
 	VolWarnPct = 90.0
 	VolBadPct  = 95.0
 )
 
-// ComputeAlerts murni (tanpa I/O) agar mudah diuji. Semua ambang ada di sini.
-// AlertOpt menambah konteks opsional ke ComputeAlerts tanpa mengubah pemanggil yang sudah ada.
+// ComputeAlerts is pure (no I/O) so that it is easy to test. All thresholds are here.
+// AlertOpt adds optional context to ComputeAlerts without changing the existing callers.
 type AlertOpt func(*alertCtx)
 
 type alertCtx struct {
@@ -54,23 +54,23 @@ type alertCtx struct {
 	recentVols   []SeenVolume
 }
 
-// SeenVolume: disk tambahan yang punya sampel pemakaian baru-baru ini (LastT = waktu sampel terakhirnya).
+// SeenVolume: an extra disk with a recent usage sample (LastT = the time of its last sample).
 type SeenVolume struct {
 	Mount, Name string
 	LastT       int64
 }
 
-// VolGoneWindow: berapa lama disk yang menghilang diperingatkan. Panel tidak bisa membedakan disk yang sengaja
-// di-eject dari yang putus sendiri, jadi peringatannya sementara dan hilang sendiri.
+// VolGoneWindow: how long a disk that disappeared is reported. The panel cannot tell a disk that was ejected on purpose from one that dropped off by itself,
+// so the alert is temporary and goes away on its own.
 const VolGoneWindow = time.Hour
 
-// WithRecentVolumes memberi daftar disk yang baru-baru ini terukur, supaya disk yang menghilang bisa diperingatkan.
+// WithRecentVolumes passes the disks that were measured recently, so that a disk that disappeared can be reported.
 func WithRecentVolumes(vs []SeenVolume) AlertOpt {
 	return func(c *alertCtx) { c.recentVols = vs }
 }
 
-// WithDockerDeps memberi tahu pemeriksa situs proyek Docker mana yang menerbitkan port loopback mana (port -> proyek),
-// sehingga situs yang mati karena Docker berhenti tidak ditandai sebagai kerusakan.
+// WithDockerDeps tells the site check which Docker project publishes which loopback port (port -> project), so that a site that is down because Docker stopped
+// is not marked as broken.
 func WithDockerDeps(owners map[string]string) AlertOpt {
 	return func(c *alertCtx) { c.dockerOwners = owners }
 }
@@ -98,11 +98,11 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 	}
 	if si != nil {
 		for _, v := range si.Volumes {
-			if v.Smart == "Failing" { // berlaku untuk semua disk, termasuk disk utama
+			if v.Smart == "Failing" { // applies to every disk, including the main disk
 				out = append(out, coded(Alert{ID: "smart-" + v.Mount, Level: "bad", Title: "Disk " + v.Name + " melaporkan kerusakan (SMART)", Detail: "Salin data penting dari disk ini sekarang; disk bisa mati kapan saja", Link: "#/pantau"}, "vol.smart", map[string]any{"name": v.Name}))
 			}
 			if v.Mount == system.DataMount || v.Total == 0 || v.ReadOnly || v.Kind == "image" {
-				continue // disk utama punya peringatannya sendiri; image dan volume baca-saja memang selalu "penuh"
+				continue // the main disk has its own alert; images and read-only volumes are always "full" anyway
 			}
 			used := 100 * float64(v.Used) / float64(v.Total)
 			level := ""
@@ -125,7 +125,7 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 			mounted[v.Mount] = true
 			listed = listed || v.Mount == system.DataMount
 		}
-		// Tanpa disk utama di daftar berarti daftar disk gagal dibaca: jangan menuduh semua disk hilang.
+		// No main disk in the list means that reading the disk list failed: do not claim that every disk is gone.
 		for _, v := range ctx.recentVols {
 			age := now.Unix() - v.LastT
 			if !listed || mounted[v.Mount] || age < 0 || age > int64(VolGoneWindow/time.Second) {
@@ -152,7 +152,7 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 		onDocker = onDocker && s.Mode == "proxy"
 		switch {
 		case failing && onDocker && dockerDown:
-			// Docker sengaja/tak sengaja berhenti: bukan kerusakan situs. Level peringatan, dengan sebab dan jalan keluar.
+			// Docker stopped, on purpose or not: the site is not broken. Warning level, with the cause and the way out.
 			out = append(out, coded(Alert{ID: "site-" + s.Name, Level: "warn", Title: s.Host + " menunggu Docker", Detail: "Situs ini berjalan di Docker (" + proj + "), dan Docker sedang berhenti", Link: "#/docker"}, "site.docker", map[string]any{"host": s.Host, "project": proj}))
 		case s.HTTP == 0 && probed:
 			out = append(out, coded(Alert{ID: "site-" + s.Name, Level: "bad", Title: s.Host + " tidak menjawab", Detail: "Pemeriksaan HTTP gagal", Link: "#/website"}, "site.down", map[string]any{"host": s.Host}))
@@ -168,7 +168,7 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 			}
 		}
 	}
-	if si != nil && !si.BackupUnknown { // info backup belum terbaca (disk lambat): jangan menebak "belum ada backup"
+	if si != nil && !si.BackupUnknown { // backup info not read yet (slow disk): do not guess "no backups yet"
 		switch {
 		case si.Backup != nil && si.Backup.LocMissing:
 			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Lokasi backup tidak ditemukan", Detail: "Disk " + si.Backup.Loc + " tidak terpasang. Colok disk; backup berjalan otomatis bila sudah waktunya.", Link: "#/backup"}, "backup.loc", map[string]any{"disk": si.Backup.Loc}))
@@ -188,7 +188,7 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 	return out
 }
 
-// backupStaleSeconds: batas "backup terakhir sudah lama". Jadwal harian atau manual: 36 jam; jadwal tiap N hari: N hari + 12 jam.
+// backupStaleSeconds: the limit for "the last backup is old". Daily schedule or manual: 36 hours; a schedule of every N days: N days + 12 hours.
 func backupStaleSeconds(b *system.BackupInfo) int64 {
 	if b.Auto && b.EveryDays > 1 {
 		return int64(b.EveryDays)*86400 + 12*3600
@@ -196,7 +196,7 @@ func backupStaleSeconds(b *system.BackupInfo) int64 {
 	return 36 * 3600
 }
 
-// alState: cache peringatan (domain overview).
+// alState: the alert cache (overview domain).
 type alState struct {
 	mu         sync.Mutex
 	cache      []Alert
@@ -205,12 +205,12 @@ type alState struct {
 	src        sources
 }
 
-// AlertsTTL: umur maksimum peringatan sebelum dihitung ulang.
+// AlertsTTL: the maximum age of the alerts before they are computed again.
 const AlertsTTL = 30 * time.Second
 
-// computeAlerts menghitung seluruh peringatan. Lambat (ringkasan sistem, daftar layanan, hardware, jaringan,
-// exposure: beberapa detik), jadi tidak boleh dijalankan sambil memegang al.mu kecuali saat cache masih kosong.
-// prev: peringatan yang terakhir diketahui; yang sumbernya sekarang tidak terbaca dipertahankan (lihat unread.go).
+// computeAlerts computes all alerts. Slow (system summary, service list, hardware, network, exposure: a few seconds), so it must not run while holding al.mu
+// unless the cache is still empty.
+// prev: the last known alerts; the ones whose source cannot be read right now are kept (see unread.go).
 func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	now, u := a.Now(), &unread{}
 	started := src.since(now)
@@ -246,10 +246,9 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))
 }
 
-// CurrentAlerts mengembalikan peringatan aktif (dihitung ulang paling cepat tiap AlertsTTL) dan waktu hitungnya.
-// Dipakai handler /api/alerts dan pengirim notifikasi, supaya keduanya selalu melihat hal yang sama.
-// Supaya request tidak menunggu perhitungan (beberapa detik), RunAlertsWarmer menyegarkan cache di latar
-// sebelum umurnya lewat AlertsTTL; perhitungan sinkron di sini hanya terjadi bila warmer tertinggal (atau di tes).
+// CurrentAlerts returns the active alerts (computed again at most once per AlertsTTL) and when they were computed. The handler of /api/alerts and the
+// notification sender both use it, so that they always see the same thing. To keep requests from waiting for the computation (a few seconds), RunAlertsWarmer
+// refreshes the cache in the background before its age passes AlertsTTL; a synchronous computation here happens only if the warmer falls behind (or in tests).
 func CurrentAlerts(a *core.App) ([]Alert, time.Time) {
 	al := core.Local[alState](a, "alerts")
 	al.mu.Lock()
@@ -261,8 +260,8 @@ func CurrentAlerts(a *core.App) ([]Alert, time.Time) {
 	return nonNil(al.cache), al.at
 }
 
-// warmAlerts menghitung peringatan TANPA memegang kunci, lalu menyimpannya. Request yang datang selama
-// perhitungan tetap mendapat hasil sebelumnya (masih di bawah AlertsTTL) tanpa menunggu.
+// warmAlerts computes the alerts WITHOUT holding the lock, then stores them. Requests that arrive meanwhile get the previous result (still under AlertsTTL)
+// without waiting.
 func warmAlerts(a *core.App) {
 	al := core.Local[alState](a, "alerts")
 	al.mu.Lock()
@@ -280,10 +279,10 @@ func warmAlerts(a *core.App) {
 	al.mu.Unlock()
 }
 
-// AlertsWarmEvery: jeda warmer; harus cukup di bawah AlertsTTL dikurangi lama perhitungan (~5-9 dtk).
+// AlertsWarmEvery: the interval of the warmer; must stay well below AlertsTTL minus the time a computation takes (~5-9 s).
 const AlertsWarmEvery = 15 * time.Second
 
-// RunAlertsWarmer menjaga cache peringatan selalu segar, supaya /api/alerts (navbar, Ringkasan) langsung menjawab.
+// RunAlertsWarmer keeps the alert cache fresh, so that /api/alerts (navbar, Overview) answers at once.
 func RunAlertsWarmer(ctx context.Context, a *core.App) {
 	warmAlerts(a)
 	tk := time.NewTicker(AlertsWarmEvery)
@@ -303,22 +302,21 @@ func Alerts(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	core.WriteJSON(w, 200, map[string]any{"alerts": viewAlerts(a, list, ss.UserID), "at": at.Unix(), "notify": NotifyHint(a), "notify_code": notifyCode(a)})
 }
 
-// nonNil menyalin daftar dan menjamin hasilnya tidak nil: JSON-nya harus "[]", bukan "null"
-// (UI membaca .length langsung; null membuat seluruh aplikasi kosong).
+// nonNil copies the list and guarantees a non-nil result: its JSON must be "[]", not "null" (the UI reads .length directly; null blanks the whole app).
 func nonNil(l []Alert) []Alert {
 	out := make([]Alert, len(l))
 	copy(out, l)
 	return out
 }
 
-// RecentVolumes: disk tambahan yang terukur dalam VolGoneWindow terakhir.
+// RecentVolumes: the extra disks that were measured within the last VolGoneWindow.
 func RecentVolumes(a *core.App) []SeenVolume {
 	win := int64(VolGoneWindow / time.Second)
 	out := []SeenVolume{}
 	released := system.ReleasedVolumes(a)
 	for _, v := range a.Store.VolSeriesAll(a.Now().Unix()-win, win) {
 		if v.Kind == "image" || released[v.Mount] >= v.LastT {
-			continue // disk image wajar ditutup; yang dilepas dari panel bukan disk yang hilang
+			continue // closing a disk image is normal; a disk released from the panel is not a missing disk
 		}
 		out = append(out, SeenVolume{Mount: v.Mount, Name: v.Name, LastT: v.LastT})
 	}

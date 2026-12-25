@@ -22,12 +22,12 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Notifikasi ponsel lewat ntfy (https://ntfy.sh atau server sendiri). Pesan keluar dari mesin ini, jadi:
-//   - topik adalah rahasia: disimpan terenkripsi (kunci Keychain panel), tidak pernah dikirim balik lewat API atau ditulis ke audit/log;
-//   - server harus https, tanpa kredensial di URL, dan alamat internal (loopback, privat, link-local) ditolak saat koneksi dibuat
-//     (bukan hanya saat input, supaya DNS rebinding tidak melewatinya);
-//   - hanya admin lewat sesi manusia dengan step-up; token API tidak pernah boleh menyentuhnya;
-//   - isi pesan hanya judul dan detail peringatan, tanpa path, IP, atau rahasia.
+// Phone notifications through ntfy (https://ntfy.sh or a server of your own). Messages leave this machine, so:
+//   - the topic is a secret: stored encrypted (the Keychain key of the panel), never sent back through the API or written to the audit or the log;
+//   - the server must be https, without credentials in the URL, and internal addresses (loopback, private, link-local) are refused when the connection is made
+//     (not only on input, so that DNS rebinding cannot get past it);
+//   - only an admin in a human session with step-up; an API token may never touch it;
+//   - the message holds only the title and detail of the alert, no path, IP or secret.
 
 const (
 	kEnabled = "notify_enabled"
@@ -38,9 +38,9 @@ const (
 	kLang    = "notify_lang"
 
 	DefaultServer = "https://ntfy.sh"
-	debounceTicks = 2             // peringatan harus terlihat 2 tick berturut-turut (sekitar 2 menit)
-	remindEvery   = 6 * time.Hour // peringatan penting yang masih aktif diingatkan ulang
-	maxPerHour    = 12            // batas keras pesan per jam; sisanya ditahan, tidak dibuang
+	debounceTicks = 2             // an alert must be seen in 2 ticks in a row (about 2 minutes)
+	remindEvery   = 6 * time.Hour // an important alert that is still active is sent again as a reminder
+	maxPerHour    = 12            // hard limit of messages per hour; the rest is held back, not dropped
 	tick          = 60 * time.Second
 	sendTimeout   = 6 * time.Second
 )
@@ -51,9 +51,9 @@ type activeAlert struct {
 	Level  string `json:"level"`
 	Title  string `json:"title"`
 	Seen   int    `json:"seen"`
-	SentAt int64  `json:"sent_at"`          // 0 = belum terkirim
-	Silent bool   `json:"silent,omitempty"` // dicatat saat penyalaan pertama tanpa pesan; pulih tanpa pesan juga
-	// Code + Args: pesan pulih disusun dalam bahasa yang berlaku saat itu, bukan saat peringatannya dikirim.
+	SentAt int64  `json:"sent_at"`          // 0 = not sent yet
+	Silent bool   `json:"silent,omitempty"` // recorded without a message when first turned on; its recovery sends no message either
+	// Code + Args: the recovery message is written in the language set at that moment, not the one set when the alert was sent.
 	Code string         `json:"code,omitempty"`
 	Args map[string]any `json:"args,omitempty"`
 }
@@ -65,21 +65,21 @@ type lastResult struct {
 }
 
 type notifyState struct {
-	run    sync.Mutex // satu evaluasi pada satu waktu; menjaga active dan loaded
+	run    sync.Mutex // one evaluation at a time; guards active and loaded
 	active map[string]*activeAlert
 	loaded bool
 
-	mu         sync.Mutex // menjaga yang di bawah; TIDAK dipegang selama mengirim, supaya halaman Notifikasi tidak menunggu server yang diam
+	mu         sync.Mutex // guards the fields below; NOT held while sending, so that the Notifications page does not wait for a silent server
 	client     *http.Client
-	allowLocal bool // hanya tes: izinkan server loopback http
-	fresh      bool // baru dinyalakan: mulai lagi dari penyalaan pertama
+	allowLocal bool // tests only: allow a loopback http server
+	fresh      bool // just turned on: start over as if turned on for the first time
 	sent       []time.Time
 	last       lastResult
 }
 
 func ns(a *core.App) *notifyState { return core.Local[notifyState](a, "notify") }
 
-// SetNotifyHTTP mengganti klien HTTP dan melonggarkan validasi alamat (hanya untuk tes).
+// SetNotifyHTTP replaces the HTTP client and loosens the address validation (tests only).
 func SetNotifyHTTP(a *core.App, c *http.Client, allowLocal bool) {
 	x := ns(a)
 	x.mu.Lock()
@@ -91,14 +91,14 @@ func forbiddenIP(ip net.IP) bool {
 	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
 }
 
-// ValidServer memeriksa URL server ntfy. Pengecekan alamat sebenarnya dilakukan lagi saat koneksi dibuat.
+// ValidServer checks the URL of the ntfy server. The actual address is checked again when the connection is made.
 var (
 	suffixMu      sync.RWMutex
 	localSuffixes = []string{".local", ".lab", ".internal"}
 )
 
-// SetLocalSuffixes menambahkan akhiran domain lokal yang aktif (mis. .test) ke daftar nama internal yang ditolak untuk server notifikasi.
-// Akhiran bawaan (.local, .lab, .internal) selalu tetap ditolak.
+// SetLocalSuffixes adds the active local domain suffixes (e.g. .test) to the internal names that are refused for the notification server. The built-in suffixes
+// (.local, .lab, .internal) are always refused.
 func SetLocalSuffixes(tlds []string) {
 	out := []string{".local", ".lab", ".internal"}
 	for _, t := range tlds {
@@ -171,7 +171,7 @@ type config struct {
 	Server  string
 	Min     string
 	Topic   string
-	Lang    string // bahasa pesan; selalu salah satu yang ada di pushTexts
+	Lang    string // message language; always one of those in pushTexts
 }
 
 func loadConfig(a *core.App) config {
@@ -198,7 +198,7 @@ func scrub(msg, topic string) string {
 
 func levelOK(min, lv string) bool { return lv == "bad" || (min == "warn" && lv == "warn") }
 
-// send mengirim satu pesan. Galat tidak pernah memuat topik.
+// send sends one message. The error never contains the topic.
 func send(cl *http.Client, allow bool, c config, title, body, level string) error {
 	if cl == nil {
 		cl = guardedClient()
@@ -238,8 +238,8 @@ func (x *notifyState) record(now time.Time, err error, topic string) {
 	}
 }
 
-// deliver mengirim satu pesan dan mencatat hasilnya. Hanya yang terkirim yang mengurangi jatah per jam: internet yang putus sebentar tidak
-// boleh menahan peringatan sampai satu jam sesudahnya.
+// deliver sends one message and records the result. Only what was sent counts against the hourly quota: a short internet outage must not hold alerts back for
+// up to an hour afterwards.
 func (x *notifyState) deliver(c config, now time.Time, title, body, level string) error {
 	x.mu.Lock()
 	cl, allow := x.client, x.allowLocal
@@ -275,7 +275,7 @@ func saveState(a *core.App, x *notifyState) {
 	}
 }
 
-// load menyiapkan keadaan tersimpan. Dipanggil dengan x.run terkunci.
+// load prepares the stored state. Called with x.run locked.
 func (x *notifyState) load(a *core.App) {
 	x.mu.Lock()
 	fresh := x.fresh
@@ -294,7 +294,7 @@ func (x *notifyState) load(a *core.App) {
 	}
 }
 
-// byUrgency: yang penting lebih dulu, supaya jatah per jam tidak habis oleh peringatan biasa.
+// byUrgency: the important ones first, so that ordinary alerts do not use up the hourly quota.
 func byUrgency(cur map[string]Alert) []Alert {
 	out := make([]Alert, 0, len(cur))
 	for _, al := range cur {
@@ -309,7 +309,7 @@ func byUrgency(cur map[string]Alert) []Alert {
 	return out
 }
 
-// NotifyTick mengevaluasi peringatan dan mengirim yang perlu. Dipanggil tiap menit oleh RunNotify.
+// NotifyTick evaluates the alerts and sends what is needed. Called every minute by RunNotify.
 func NotifyTick(a *core.App, now time.Time) {
 	c := loadConfig(a)
 	x := ns(a)
@@ -320,7 +320,7 @@ func NotifyTick(a *core.App, now time.Time) {
 		return
 	}
 	list, _ := CurrentAlerts(a)
-	all, cur := map[string]bool{}, map[string]Alert{} // semua yang aktif, dan yang mencapai tingkat minimum
+	all, cur := map[string]bool{}, map[string]Alert{} // everything that is active, and what reaches the minimum level
 	for _, al := range list {
 		if al.Local {
 			continue
@@ -330,7 +330,7 @@ func NotifyTick(a *core.App, now time.Time) {
 			cur[al.ID] = al
 		}
 	}
-	// Penyalaan pertama: peringatan yang sudah ada saat itu dicatat tanpa dikirim (hindari banjir pesan lama).
+	// Turned on for the first time: alerts that already exist are recorded without being sent (to avoid a flood of old messages).
 	if a.Store.Setting(kState, "") == "" && len(x.active) == 0 {
 		for id, al := range cur {
 			x.active[id] = &activeAlert{Level: al.Level, Title: al.Title, Seen: debounceTicks, SentAt: now.Unix(), Silent: true}
@@ -338,7 +338,7 @@ func NotifyTick(a *core.App, now time.Time) {
 		saveState(a, x)
 		return
 	}
-	changed, down := false, false // down: server gagal menjawab di tick ini; sisanya menunggu tick berikutnya
+	changed, down := false, false // down: the server did not answer in this tick; the rest waits for the next tick
 	for _, al := range byUrgency(cur) {
 		st := x.active[al.ID]
 		if st == nil {
@@ -348,13 +348,13 @@ func NotifyTick(a *core.App, now time.Time) {
 		}
 		st.Seen++
 		st.Title, st.Code, st.Args = al.Title, al.Code, al.Args
-		if st.SentAt == 0 { // tingkat yang sudah dikirim hanya berubah bila pesan yang lebih buruk terkirim: naik-turun di sekitar batas bukan kejadian baru
+		if st.SentAt == 0 { // the sent level changes only when a worse message goes out: going up and down around the limit is not a new event
 			st.Level = al.Level
 		}
 		due := st.SentAt == 0 && st.Seen >= debounceTicks
 		escalated := st.SentAt != 0 && st.Level == "warn" && al.Level == "bad"
 		remind := st.SentAt != 0 && al.Level == "bad" && now.Unix()-st.SentAt >= int64(remindEvery.Seconds())
-		if !(due || escalated || remind) || down || !x.rateOK(now) { // yang tertahan dicoba lagi di tick berikutnya
+		if !(due || escalated || remind) || down || !x.rateOK(now) { // what was held back is tried again on the next tick
 			continue
 		}
 		title, detail := alertText(c.Lang, al.Code, al.Args, al.Title, al.Detail)
@@ -367,11 +367,11 @@ func NotifyTick(a *core.App, now time.Time) {
 	}
 	for id, st := range x.active {
 		if _, still := cur[id]; still || (all[id] && st.SentAt != 0) {
-			continue // turun di bawah tingkat minimum bukan pulih
+			continue // dropping below the minimum level is not a recovery
 		}
 		if st.SentAt != 0 && !st.Silent {
 			if down || !x.rateOK(now) {
-				continue // tetap tercatat aktif, dicoba lagi
+				continue // stays recorded as active and is tried again
 			}
 			title, _ := alertText(c.Lang, st.Code, st.Args, st.Title, "")
 			if x.deliver(c, now, mustText(c.Lang, "push.recovered.t", map[string]any{"title": title}), mustText(c.Lang, "push.recovered.d", nil), "ok") != nil {
@@ -401,7 +401,7 @@ func RunNotify(ctx context.Context, a *core.App) {
 	}
 }
 
-// notifyCode: kunci terjemahan untuk NotifyHint ("panel" = tanpa pesan keluar, "ntfy:<host>" = juga ke ponsel).
+// notifyCode: the translation key for NotifyHint ("panel" = no outgoing messages, "ntfy:<host>" = to the phone as well).
 func notifyCode(a *core.App) string {
 	if c := loadConfig(a); c.Enabled && c.Topic != "" {
 		return "ntfy:" + hostOf(c.Server)
@@ -409,7 +409,7 @@ func notifyCode(a *core.App) string {
 	return "panel"
 }
 
-// NotifyHint: keterangan di kartu Peringatan, harus jujur soal apakah ada pesan keluar.
+// NotifyHint: the note on the Alerts card; it must be honest about whether messages go out.
 func NotifyHint(a *core.App) string {
 	if c := loadConfig(a); c.Enabled && c.Topic != "" {
 		return "juga dikirim ke ponsel lewat ntfy (" + hostOf(c.Server) + ")"
@@ -424,7 +424,7 @@ func hostOf(raw string) string {
 	return "server ntfy"
 }
 
-// ---------- API (admin, sesi manusia, step-up untuk mengubah) ----------
+// ---------- API (admin, human session, step-up for changes) ----------
 
 func NotifyGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.AdminOnly(w, ss) {
@@ -437,7 +437,7 @@ func NotifyGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	x.mu.Unlock()
 	lang := c.Lang
 	if c.Topic == "" && a.Store.Setting(kLang, "") == "" {
-		lang = "" // belum pernah diatur: kartunya menawarkan bahasa yang sedang dipakai
+		lang = "" // never set: the card offers the language in use
 	}
 	core.WriteJSON(w, 200, map[string]any{"enabled": c.Enabled, "server": c.Server, "min": c.Min, "lang": lang, "topic_set": c.Topic != "", "last": last, "default_server": DefaultServer})
 }
@@ -523,7 +523,7 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		v := ""
 		if *in.Enabled {
 			v = "1"
-			if a.Store.Setting(kEnabled, "") != "1" { // keadaan dari sebelum dimatikan sudah basi: jangan kirim "pulih" lama atau membanjiri yang sudah ada
+			if a.Store.Setting(kEnabled, "") != "1" { // the state from before it was off is stale: no old "recovered", no flood of existing alerts
 				set(kState, "")
 				x.mu.Lock()
 				x.fresh = true

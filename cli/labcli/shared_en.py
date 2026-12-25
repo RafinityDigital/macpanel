@@ -1,7 +1,7 @@
-"""Alasan gagal dari modul bersama dalam bahasa Inggris, untuk perintah yang menerima --lang en (`lab setup`, `lab restore`).
+"""Failure reasons from the shared modules in English, for commands that accept --lang en (`lab setup`, `lab restore`).
 
-dbswitch, dbcore, db, dan domain juga dipakai perintah tanpa --lang, jadi galatnya ditulis dalam bahasa Indonesia (di panel diterjemahkan
-kamus UI, dengan kalimat yang sama). Kunci = teks Indonesia, {x} = bagian yang berubah.
+dbswitch, dbcore, db, and domain are also used by commands without --lang, so their errors are written in Indonesian (in the panel the UI dictionary translates
+them, with the same sentences). Key = the Indonesian text, {x} = the part that changes.
 """
 
 from labcli.uninstall_en import translator

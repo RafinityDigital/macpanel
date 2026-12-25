@@ -1,4 +1,4 @@
-"""Jadwal backup otomatis: bisa dimatikan, interval 1-30 hari; backup.sh menghormatinya (HOME palsu, tidak menyentuh data nyata)."""
+"""Automatic backup schedule: can be turned off, interval 1-30 days; backup.sh respects it (fake HOME, does not touch real data)."""
 
 import contextlib
 import os
@@ -16,14 +16,14 @@ SCRIPT = os.path.join(os.path.dirname(__file__), "..", "backup.sh")
 def run_script(tmp_path, conf, force=False, last_age_h=None, dest=None, extra_env=None, lock_pid=None):
     home = tmp_path / "h"
     (home / ".config/macminiops").mkdir(parents=True)
-    (home / ".config/macminiops/db.env").write_text("exit 9\n")  # berhenti di langkah dump: yang diuji di sini hanya keputusan jalan atau dilewati
+    (home / ".config/macminiops/db.env").write_text("exit 9\n")  # stops at the dump step: only the decision to run or to skip is tested here
     mp = tmp_path / "mp"
     (mp / "backup/staging").mkdir(parents=True)
     if conf is not None:
         (home / ".config/macminiops/backup.conf").write_text(conf)
     if last_age_h is not None:
         d = mp / "backup/staging" / time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - last_age_h * 3600))
-        d.mkdir()  # waktu ubahnya "baru saja", seperti folder yang dibuka di Finder: yang dinilai adalah namanya
+        d.mkdir()  # its modification time is "just now", like a folder opened in Finder: what counts is its name
     if dest is not None:
         (home / ".config/macminiops/backup-dest.conf").write_text(dest)
     if lock_pid is not None:
@@ -49,7 +49,7 @@ def test_script_skips_when_recent_for_interval(tmp_path):
 
 
 def test_script_runs_when_interval_elapsed_or_daily(tmp_path):
-    # db.env palsu menghentikan langkah dump: itu tandanya skrip TIDAK melewati (bukan "dilewati")
+    # the fake db.env stops the dump step: that is the sign that the script did NOT skip (no "dilewati")
     r = run_script(tmp_path, "ENABLED=1\nEVERY_DAYS=3\n", last_age_h=80)
     assert "dilewati" not in r.stdout and r.returncode != 0
     r = run_script(tmp_path / "x", "ENABLED=1\nEVERY_DAYS=1\n", last_age_h=1) if (tmp_path / "x").mkdir() is None else None
@@ -67,9 +67,9 @@ def test_no_conf_means_daily_enabled(tmp_path):
 
 
 def test_first_scheduled_backup_runs_and_a_refused_folder_is_reported(tmp_path):
-    """Regresi 2026-12-24: folder kosong atau yang ditolak macOS menghentikan skrip tanpa pesan."""
-    r = run_script(tmp_path, "ENABLED=1\nEVERY_DAYS=7\n")  # belum ada backup sama sekali
-    assert "dilewati" not in r.stdout and (tmp_path / "mp/backup/.lock").exists(), "harus sampai mulai bekerja"
+    """Regression 2026-12-24: a folder that is empty or that macOS denies stopped the script without a message."""
+    r = run_script(tmp_path, "ENABLED=1\nEVERY_DAYS=7\n")  # no backup at all yet
+    assert "dilewati" not in r.stdout and (tmp_path / "mp/backup/.lock").exists(), "it must get as far as starting its work"
     if os.getuid() == 0:
         return
     (tmp_path / "x").mkdir()
@@ -109,7 +109,7 @@ def test_set_disabled_disables_agent_and_persists(cfg, capsys):
     out = capsys.readouterr().out
     assert "DIMATIKAN" in out
     assert ["/bin/launchctl", "disable", f"gui/{os.getuid()}/{B.BK_LABEL}"] in cfg
-    assert not any(c[1] == "bootstrap" for c in cfg), "dimatikan: tidak boleh di-bootstrap lagi"
+    assert not any(c[1] == "bootstrap" for c in cfg), "turned off: it must not be bootstrapped again"
     assert B.bk_read_sched() == (False, 2)
 
 
@@ -119,7 +119,7 @@ def test_set_enabled_enables_and_bootstraps(cfg, capsys):
     B.bk_config(args(enabled="yes", every_days=3))
     out = capsys.readouterr().out
     assert "tiap 3 hari" in out
-    assert [c[1] for c in cfg if c[1] != "print"][:3] == ["bootout", "enable", "bootstrap"]  # print: tunggu job lama hilang
+    assert [c[1] for c in cfg if c[1] != "print"][:3] == ["bootout", "enable", "bootstrap"]  # print: waits until the old job is gone
     assert B.bk_read_sched() == (True, 3)
 
 
@@ -137,7 +137,7 @@ def test_set_rejects_bad_values(cfg, kw):
 
 
 def test_schedule_can_be_set_on_a_fresh_install_without_the_agent(cfg, capsys):
-    """Dulu: FileNotFoundError, karena plist-nya hanya pernah dibuat dengan tangan."""
+    """Before: FileNotFoundError, because the plist had only ever been created by hand."""
     B.BK_PLIST.unlink()
     B.bk_config(args(time="04:20"))
     d = plistlib.loads(B.BK_PLIST.read_bytes())
@@ -154,10 +154,10 @@ def test_manual_run_forces_backup(monkeypatch):
     monkeypatch.setattr(B, "stream", lambda cmd, **k: seen.update(k) or 0)
     with pytest.raises(SystemExit):
         B.backup(types.SimpleNamespace(act="run"))
-    assert seen["env"]["BACKUP_FORCE"] == "1", "backup manual tidak boleh ikut dilewati oleh jadwal"
+    assert seen["env"]["BACKUP_FORCE"] == "1", "a manual backup must not be skipped by the schedule"
 
 
-# ----------------------------------------------------------------- lokasi backup tunggal (disk eksternal bisa dicabut)
+# ----------------------------------------------------------------- single backup location (an external disk can be unplugged)
 
 GONE = "BACKUP_DIR=/Volumes/zz-tidak-ada-disk-ini\n"
 
@@ -174,13 +174,13 @@ def test_scheduled_run_skips_with_a_warning_when_the_location_disk_is_gone(tmp_p
     assert r.returncode == 0 and "tidak ditemukan" in r.stdout and "saat disk dicolok" in r.stdout
     last = last_json(tmp_path)
     assert last["ok"] is False and last["loc"] == "/Volumes/zz-tidak-ada-disk-ini" and last["error"] == "lokasi tidak ditemukan"
-    assert not list((tmp_path / "mp/backup/staging").iterdir()), "tidak ada backup parsial saat lokasi tidak ada"
+    assert not list((tmp_path / "mp/backup/staging").iterdir()), "there must be no partial backup when the location is missing"
     assert not (tmp_path / "mp/backup/.work").exists()
 
 
 def test_manual_run_fails_loudly_when_the_location_disk_is_gone(tmp_path):
     r = run_script(tmp_path, None, force=True, dest=GONE)
-    assert r.returncode == 6 and "tidak ditemukan" in r.stdout, "manual tidak boleh tampak sukses, dan bukan 3: tidak ada backup sebagian di sini"
+    assert r.returncode == 6 and "tidak ditemukan" in r.stdout, "a manual run must not look successful, and not 3: there is no partial backup here"
 
 
 def test_mount_trigger_stays_silent_when_the_location_disk_is_not_the_one_plugged_in(tmp_path):
@@ -195,7 +195,7 @@ def test_mount_trigger_does_nothing_when_the_location_is_internal(tmp_path):
 
 @contextlib.contextmanager
 def running_backup():
-    """pid proses yang di `ps` tampak sebagai backup.sh yang sedang jalan."""
+    """pid of a process that shows up in `ps` as a running backup.sh."""
     p = subprocess.Popen(["/bin/bash", "-c", "exec -a /srv/scripts/backup.sh sleep 60"])
     try:
         while "backup.sh" not in subprocess.run(["ps", "-o", "command=", "-p", str(p.pid)], capture_output=True, text=True).stdout.split(" ")[0]:
@@ -219,6 +219,6 @@ def test_a_stale_lock_from_a_dead_run_is_cleared(tmp_path):
 
 def test_script_uses_fixed_string_mount_match_and_no_unsupported_rsync_flags():
     src = open(SCRIPT).read()
-    assert 'grep -qF " on $VOLX ("' in src and 'grep -qF " on $VOL ("' in src, "nama disk bukan regex: '.' dan '+' tidak boleh cocok sembarang"
+    assert 'grep -qF " on $VOLX ("' in src and 'grep -qF " on $VOL ("' in src, "a disk name is not a regex: '.' and '+' must not match just anything"
     code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
-    assert "--chmod" not in code, "rsync bawaan macOS (openrsync) menolak --chmod: backup gagal"
+    assert "--chmod" not in code, "the rsync that ships with macOS (openrsync) rejects --chmod: the backup would fail"

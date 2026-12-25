@@ -37,10 +37,10 @@ func TestParsersOnRealShapes(t *testing.T) {
 		t.Fatalf("pins/errors: %+v", c)
 	}
 	if c, err := updates.ParseCheck(`{"items":[],"pins":[]}`); err != nil || len(c.Items) != 0 || c.Items == nil || c.Pins == nil || c.Errors == nil {
-		t.Fatalf("kosong harus slice kosong, bukan nil: %+v %v", c, err)
+		t.Fatalf("empty should be an empty slice, not nil: %+v %v", c, err)
 	}
 	if _, err := updates.ParseCheck("Homebrew: semua terbaru"); err == nil {
-		t.Fatal("bukan JSON harus galat")
+		t.Fatal("something that is not JSON should give an error")
 	}
 	tk := tasks.ParseTasks("NAMA   STATUS PID EXIT JADWAL/CMD\nq-1  jalan  12  -  KeepAlive  php a\nq-2  tidak dimuat  -  -  KeepAlive  php a\nj  terjadwal  -  0  tiap 60s  php t\n")
 	if len(tk) != 3 || tk[1].Status != "tidak dimuat" || tk[1].PID != "-" || tk[2].Schedule != "tiap 60s php t" {

@@ -13,8 +13,8 @@ import {
   type Volume,
 } from "./model";
 
-/** Disk tambahan di Pantau: pemakaian sekarang, riwayat dalam rentang yang dipilih, status SMART, dan disk yang sudah dicabut.
- *  `vols` undefined = server lama tanpa riwayat: tampilkan disk yang terpasang saja (tanpa grafik), jangan kosong. */
+/** Extra disks in Monitor: current usage, history within the selected range, SMART status, and disks that were disconnected.
+ *  `vols` undefined = an old server without history: show just the mounted disks (without charts) instead of nothing. */
 export default function VolumeHistory({
   vols,
   volumes,

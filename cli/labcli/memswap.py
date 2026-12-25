@@ -1,26 +1,25 @@
-"""lab mem swap: ringkasan swap dan proses yang paling banyak memegang memori terkompresi/swap (tanpa sudo).
+"""lab mem swap: a summary of swap and the processes that hold the most compressed/swapped memory (no sudo).
 
-macOS tidak memberi angka swap per proses tanpa root. Kolom CMPRS dari `top` adalah memori proses yang dikompresi
-ATAU sudah dipindah ke swap, jadi UI menyebutnya "terkompresi/swap", bukan "swap". Swap tidak bisa dikosongkan paksa;
-isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang.
+macOS gives no per-process swap numbers without root. The CMPRS column of `top` is process memory that is compressed OR already moved to swap, so the UI calls
+it "compressed/swap", not "swap". Swap cannot be emptied by force; its contents are freed when the process that owns them is closed or restarted.
 
-Klasifikasi baris (keputusan di sini, UI hanya menampilkan):
-- service: proses (atau leluhurnya) adalah PID utama layanan panel di launchd, atau VM Docker (Colima).
-- app: aplikasi/proses milik pengguna; saran tutup aplikasinya, tanpa tombol.
-- system: proses macOS (path /System/Library, /usr, akun sistem seperti _windowserver, kernel_task); biarkan.
-- daemon: proses latar milik root di luar macOS (mis. VPN pihak ketiga); biarkan, kendalikan dari aplikasinya.
+How rows are classified (decided here, the UI only displays it):
+- service: the process (or an ancestor) is the main PID of a panel service in launchd, or the Docker VM (Colima).
+- app: an app or process of the user; the advice is to close the app, without a button.
+- system: a macOS process (path /System/Library, /usr, a system account such as _windowserver, or kernel_task); leave it alone.
+- daemon: a background process of root that is not part of macOS (e.g. a third-party VPN); leave it alone, control it from its own app.
 """
 
 import re
 import subprocess
 from pathlib import Path
 
-# Baris dengan CMPRS di bawah ini tidak ditampilkan (derau), dan paling banyak HOLDERS_MAX baris.
+# Rows with CMPRS below this are not shown (noise), and there are at most HOLDERS_MAX rows.
 HOLDERS_MIN_MB = 20
 HOLDERS_MAX = 8
-TOP_N = 40  # proses yang diminta dari top sebelum disaring
+TOP_N = 40  # processes requested from top before filtering
 
-# Layanan yang tidak dikendalikan dari panel (sama dengan penolakan di Go: services.ServiceAction).
+# Services that are not controlled from the panel (the same ones that Go refuses: services.ServiceAction).
 NO_RESTART = {"panel", "dnsmasq"}
 
 SYSTEM_NAMES = {"kernel_task", "launchd", "WindowServer", "loginwindow", "mds", "mds_stores", "coreaudiod", "opendirectoryd", "logd", "syslogd"}
@@ -38,7 +37,7 @@ def _run(cmd):
 
 
 def size_mb(s):
-    """Ukuran gaya top (\"401M\", \"1.2G\", \"512K\", \"0B\", \"12M+\") ke MB. None bila tidak terbaca."""
+    """Size in the style of top (\"401M\", \"1.2G\", \"512K\", \"0B\", \"12M+\") to MB. None when it cannot be read."""
     m = re.fullmatch(r"([0-9.]+)([BKMGT])[+-]?", (s or "").strip())
     if not m:
         return None
@@ -50,7 +49,7 @@ def size_mb(s):
 
 
 def parse_top(text):
-    """Baris `top -l 1 -stats pid,cmprs,mem,command`: [(pid, cmprs_mb, mem_mb, command)]. COMMAND terakhir (boleh berspasi)."""
+    """Rows of `top -l 1 -stats pid,cmprs,mem,command`: [(pid, cmprs_mb, mem_mb, command)]. COMMAND comes last (it may contain spaces)."""
     out, seen = [], False
     for ln in text.splitlines():
         if not seen:
@@ -67,7 +66,7 @@ def parse_top(text):
 
 
 def parse_procs(text):
-    """`ps -Ao pid=,ppid=,uid=,comm=` -> {pid: (ppid, uid, comm)}. comm di macOS = path lengkap program (boleh berspasi)."""
+    """`ps -Ao pid=,ppid=,uid=,comm=` -> {pid: (ppid, uid, comm)}. On macOS comm is the full path of the program (it may contain spaces)."""
     out = {}
     for ln in text.splitlines():
         m = re.match(r"\s*(\d+)\s+(\d+)\s+(-?\d+)\s+(.*?)\s*$", ln)
@@ -77,7 +76,7 @@ def parse_procs(text):
 
 
 def parse_launchctl(text):
-    """`launchctl list` -> {label: pid} untuk job yang sedang berjalan."""
+    """`launchctl list` -> {label: pid} for the jobs that are running."""
     out = {}
     for ln in text.splitlines():
         p = ln.split("\t")
@@ -87,7 +86,7 @@ def parse_launchctl(text):
 
 
 def service_labels(catalog):
-    """Label launchd tiap layanan katalog: brew = sh.brew.<formula> (brew baru) atau homebrew.mxcl.<formula> (lama)."""
+    """The launchd labels of every catalog service: brew = sh.brew.<formula> (new brew) or homebrew.mxcl.<formula> (old)."""
     out = {}
     for c in catalog:
         if c.get("kind") == "brew":
@@ -99,7 +98,7 @@ def service_labels(catalog):
 
 
 def owner_service(pid, procs, svc_pids, depth=12):
-    """Layanan pemilik: pid itu sendiri atau leluhurnya adalah PID utama layanan di launchd (pekerja PHP-FPM, backend PostgreSQL, mysqld di bawah mysqld_safe)."""
+    """Owning service: the pid itself or an ancestor is the main PID of a launchd service (PHP-FPM worker, PostgreSQL backend, mysqld under mysqld_safe)."""
     p = pid
     for _ in range(depth):
         if p in svc_pids:
@@ -121,7 +120,7 @@ def display_name(comm, fallback):
 
 
 def classify(pid, top_cmd, procs, svc_pids, catalog_by_id, colima_up):
-    """Satu baris pemegang: kind + layanan (bila ada). Urutan: layanan panel, VM Docker, macOS, root, aplikasi pengguna."""
+    """One holder row: kind + service (if any). Order: panel service, Docker VM, macOS, root, user app."""
     ppid, uid, comm = procs.get(pid, (0, -1, ""))
     name = display_name(comm, top_cmd)
     c = owner_service(pid, procs, svc_pids)
@@ -150,7 +149,7 @@ PRESSURE_LEVELS = {"1": "normal", "2": "warn", "4": "critical"}
 
 
 def holders(run=None, catalog=None):
-    """Pemegang memori terkompresi/swap teratas, sudah diklasifikasi. ok=False bila top tidak terbaca (bukan daftar kosong palsu)."""
+    """The top holders of compressed/swap memory, already classified. ok=False when top cannot be read (not a false empty list)."""
     run = run or _run
     if catalog is None:
         from labcli.services import CATALOG
@@ -169,7 +168,7 @@ def holders(run=None, catalog=None):
         r = classify(pid, cmd, procs, svc_pids, by_id, colima_up)
         r.update(pid=pid, pids=[pid], cmprs_mb=cm, mem_mb=mem)
         sid = r.get("service")
-        if sid and sid in by_svc:  # satu baris per layanan: pekerja PHP-FPM, backend PostgreSQL, anak 9router dijumlah
+        if sid and sid in by_svc:  # one row per service: PHP-FPM workers, PostgreSQL backends, and 9router children are added up
             g = by_svc[sid]
             g["cmprs_mb"] += cm
             g["mem_mb"] = None if g["mem_mb"] is None or mem is None else g["mem_mb"] + mem
@@ -191,7 +190,7 @@ def holders(run=None, catalog=None):
 
 
 def swap_report(run=None, catalog=None):
-    """Isi `lab mem swap` (dan kunci \"swap\" di `lab mem top`)."""
+    """The contents of `lab mem swap` (and of the \"swap\" key in `lab mem top`)."""
     run = run or _run
     used, total = swap_usage(run(["/usr/sbin/sysctl", "-n", "vm.swapusage"]))
     lvl = PRESSURE_LEVELS.get(run(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"]).strip())

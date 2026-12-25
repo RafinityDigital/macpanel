@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadLevel, physSeries, topProcs } from "./KpiDetail";
 
 describe("loadLevel", () => {
-  it("dibandingkan jumlah inti", () => {
+  it("compared with the number of cores", () => {
     expect(loadLevel(1.4, 12)).toBe("light");
     expect(loadLevel(6.5, 12)).toBe("busy");
     expect(loadLevel(12.1, 12)).toBe("full");
@@ -11,7 +11,7 @@ describe("loadLevel", () => {
 });
 
 describe("topProcs", () => {
-  it("tiga teratas, tanpa proses diam atau tanpa nama", () => {
+  it("the top three, without idle or unnamed processes", () => {
     const r = topProcs([
       { name: "rpcs3", cpu: 180, rss_mb: 1 },
       { name: "", cpu: 50, rss_mb: 1 },
@@ -26,7 +26,7 @@ describe("topProcs", () => {
 });
 
 describe("physSeries", () => {
-  it("menjumlahkan kartu fisik per waktu dan melewati utun (Tailscale/WARP) supaya tidak dobel", () => {
+  it("adds up the physical interfaces per point in time and skips utun (Tailscale/WARP) so that nothing counts twice", () => {
     const r = physSeries([
       { iface: "en1", label: "LAN", rx: [[10, 100], [40, 200]], tx: [], total_rx: 1000, total_tx: 50 },
       { iface: "en0", label: "Ethernet", rx: [[10, 5]], tx: [], total_rx: 10, total_tx: 1 },
@@ -39,7 +39,7 @@ describe("physSeries", () => {
 
 import { topMem } from "./KpiDetail";
 describe("topMem", () => {
-  it("urutan dari server dipertahankan, RSS 0 dan tanpa nama dilewati", () => {
+  it("the order from the server is kept, RSS 0 and unnamed are skipped", () => {
     const r = topMem([
       { name: "python3", cpu: 0, rss_mb: 576 },
       { name: "", cpu: 0, rss_mb: 400 },

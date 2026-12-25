@@ -1,14 +1,14 @@
-// Penjaga form: setiap kolom isian teks harus punya placeholder (contoh nyata) kecuali yang memang tidak perlu.
-// Memindai sumber, bukan DOM, agar kolom baru yang lupa diberi contoh langsung gagal di make check.
+// Form guard: every text field must have a placeholder (a real example) unless it really does not need one. Scans the source, not the DOM, so that a new field
+// without an example fails right away in make check.
 import { describe, expect, it } from "vitest";
 
 const sources = import.meta.glob("./**/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
-const SKIP_TYPES = /type="(checkbox|radio|hidden|file|time|date|search|color)"/; // date dan time memakai pemilih bawaan browser, placeholder tidak tampil
-const ALLOW = new Set(["./features/sites/ConfigEditor.tsx"]); // editor config penuh: isinya berkas, bukan contoh
+const SKIP_TYPES = /type="(checkbox|radio|hidden|file|time|date|search|color)"/; // date and time use the browser's own picker, a placeholder is not shown
+const ALLOW = new Set(["./features/sites/ConfigEditor.tsx"]); // full config editor: it holds a file, not an example
 
 describe("form guard", () => {
-  it("semua input dan textarea punya placeholder", () => {
+  it("every input and textarea has a placeholder", () => {
     const bad: string[] = [];
     for (const [rel, src] of Object.entries(sources)) {
       if (ALLOW.has(rel)) continue;
@@ -24,7 +24,7 @@ describe("form guard", () => {
     expect(bad).toEqual([]);
   });
 
-  it("dialog memakai data-autofocus, bukan autoFocus (autoFocus mencuri fokus sebelum dialog menyimpan pemicunya, fokus tidak kembali)", () => {
+  it("dialogs use data-autofocus, not autoFocus (autoFocus steals the focus before the dialog has saved its trigger, so the focus does not return)", () => {
     const bad = Object.entries(sources)
       .filter(([rel]) => rel !== "./App.tsx" && !rel.endsWith(".test.tsx"))
       .filter(([, src]) => /\sautoFocus[\s/>=]/.test(src))

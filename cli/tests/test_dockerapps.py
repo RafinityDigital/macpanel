@@ -1,4 +1,4 @@
-"""Katalog aplikasi Docker. git, docker, dan nginx diganti tiruan: tes ini tidak menyentuh jaringan, Docker, atau situs asli."""
+"""Docker app catalog. git, docker, and nginx are replaced by fakes: these tests do not touch the network, Docker, or real sites."""
 
 import json
 import types
@@ -118,12 +118,12 @@ def test_unknown_app_is_rejected():
             da.manifest(bad)
 
 
-# ---- versi
+# ---- versions
 
 
 def test_refs_are_sorted_numerically_filtered_and_end_with_branch(w):
     out = [r["ref"] for r in da.refs(da.manifest("scopeweaver"))]
-    assert out == ["v0.10.0", "v0.9.10", "v0.9.6", "v0.9.2", "main"], "urut angka (bukan teks), tag non-rilis dibuang, cabang di akhir"
+    assert out == ["v0.10.0", "v0.9.10", "v0.9.6", "v0.9.2", "main"], "sorted as numbers (not as text), non-release tags dropped, branches at the end"
 
 
 def test_refs_failure_is_reported(w, monkeypatch):
@@ -140,7 +140,7 @@ def test_install_runs_the_whole_flow_in_order(w):
     o = ops(w)
     assert o.index("git:clone") < o.index("dk:compose") < o.index("site:add")
     d = w.www / "scopeweaver"
-    assert '"127.0.0.1:8787:8787"' in (d / "docker-compose.yml").read_text(), "tambalan keamanan harus terpasang sebelum compose up"
+    assert '"127.0.0.1:8787:8787"' in (d / "docker-compose.yml").read_text(), "the security patches must be applied before compose up"
     assert "--fetch-retries" in (d / "Dockerfile").read_text()
     assert json.loads((d / da.MARKER).read_text()) == {"id": "scopeweaver", "ref": "v0.9.6", "state": "installed"}
     assert (w.sites / "scopeweaver.conf").exists()
@@ -154,7 +154,7 @@ def test_env_is_new_0600_random_and_never_overwritten(w):
     pw = [ln for ln in txt.splitlines() if ln.startswith("POSTGRES_PASSWORD=")][0].split("=", 1)[1]
     assert len(pw) == 48 and "{random}" not in txt
     assert "OPENAI_API_KEY=\n" in txt and "host.docker.internal:20128/v1" in txt
-    assert "SCOPEWEAVER_LLM_MODEL=\n" in txt, "nama model berasal dari akun masing-masing, tidak boleh ikut dari akun pembuat panel"
+    assert "SCOPEWEAVER_LLM_MODEL=\n" in txt, "model names come from each user's own account, they must not come from the account of the panel's author"
     f.write_text("POSTGRES_PASSWORD=milik-pengguna\n")
     assert da.write_env(f.parent, da.manifest("scopeweaver")) is False
     assert f.read_text() == "POSTGRES_PASSWORD=milik-pengguna\n"
@@ -180,7 +180,7 @@ def test_install_refuses_foreign_folder_and_already_installed(w):
     (w.www / "scopeweaver/file").write_text("milik saya")
     with pytest.raises(SystemExit):
         da.install(args(), log=lambda m: None)
-    assert (w.www / "scopeweaver/file").exists(), "folder asing tidak boleh disentuh"
+    assert (w.www / "scopeweaver/file").exists(), "a foreign folder must not be touched"
 
 
 def test_install_twice_is_refused(w):
@@ -216,14 +216,14 @@ def test_gives_up_after_retries_and_leaves_progress_without_site_or_marker(w):
 
 
 def test_retry_after_failed_build_is_allowed_when_no_container_exists(w):
-    """Regresi: build yang gagal meninggalkan folder tanpa container; status menyebutnya "stopped" dan pasang ulang
-    ditolak ("sudah terpasang"), padahal pesan gagal menyuruh menjalankan lagi."""
+    """Regression: a failed build leaves a folder without containers; status called it "stopped" and installing it again was refused ("already installed"),
+    although the failure message says to run it again."""
     w.up_fail = 99
     with pytest.raises(SystemExit):
         da.install(args(), log=lambda m: None)
     w.up_fail, w.log[:] = 0, []
     da.install(args(), log=lambda m: None)
-    assert [x for x in w.log if x[0] == "dk" and "up" in x], "percobaan ulang harus membangun lagi"
+    assert [x for x in w.log if x[0] == "dk" and "up" in x], "another attempt must build again"
     w.containers = ("exited", "")
     with pytest.raises(SystemExit):
         da.install(args(), log=lambda m: None)
@@ -240,7 +240,7 @@ def test_policy_rejection_stops_before_building(w, monkeypatch):
     monkeypatch.setattr(da, "apply_patches", lambda d, m: ([], []))
     with pytest.raises(SystemExit):
         da.install(args(), log=lambda m: None)
-    assert not [x for x in w.log if x[0] == "dk" and "up" in x], "compose yang melanggar kebijakan tidak boleh dijalankan"
+    assert not [x for x in w.log if x[0] == "dk" and "up" in x], "a compose file that violates the policy must not be run"
 
 
 def test_unresponsive_app_is_reported(w):
@@ -261,8 +261,8 @@ def test_patches_are_idempotent_and_report_missing_patterns(w, tmp_path):
 
 
 def test_scopeweaver_npm_ci_fails_when_next_swc_binary_was_skipped(tmp_path):
-    """Regresi: npm melewati paket opsional yang gagal diunduh (biner SWC Next.js) tanpa galat; lapisan cacat itu
-    ter-cache dan setiap percobaan ulang gagal di `next build` ('Turbopack is not supported on this platform')."""
+    """Regression: npm skips an optional package that failed to download (the Next.js SWC binary) without an error; that defective layer is cached and every
+    further attempt fails at `next build` ('Turbopack is not supported on this platform')."""
     d = tmp_path / "x"
     d.mkdir()
     upstream = "WORKDIR /src/web\nCOPY web/package*.json ./\nRUN npm ci\nCOPY web/ ./\n"
@@ -270,7 +270,7 @@ def test_scopeweaver_npm_ci_fails_when_next_swc_binary_was_skipped(tmp_path):
     da.apply_patches(d, da.manifest("scopeweaver"))
     run = next(ln for ln in (d / "Dockerfile").read_text().splitlines() if ln.startswith("RUN npm ci"))
     assert "--fetch-retries=6" in run
-    assert "&& node -e \"require.resolve('@next/swc-linux-' + process.arch + '-gnu')\"" in run, "cek biner harus satu RUN dengan npm ci supaya lapisan tanpa biner tidak pernah ter-cache"
+    assert "&& node -e \"require.resolve('@next/swc-linux-' + process.arch + '-gnu')\"" in run, "binary check and npm ci must share one RUN so a layer without the binary is never cached"
 
 
 def test_patch_cannot_escape_the_app_folder(tmp_path):
@@ -297,7 +297,7 @@ def test_remove_requires_installed_app(w):
 
 @pytest.mark.parametrize("fname", ["scopeweaver.conf", "scopeweaver.conf.disabled"])
 def test_site_remove_also_removes_a_paused_site(tmp_path, monkeypatch, fname):
-    """Regresi: situs yang dijeda (.conf.disabled) tertinggal saat aplikasi dihapus, lalu tampil ganda setelah dipasang lagi."""
+    """Regression: a paused site (.conf.disabled) was left behind when the app was removed, then showed up twice after it was installed again."""
     import labcli.core as core
 
     (tmp_path / "nginx/sites").mkdir(parents=True)
@@ -321,7 +321,7 @@ def test_remove_keeps_data_by_default(w):
     assert (d / ".env").exists() and (d / "data/x").read_text() == "penting"
     assert not (w.sites / "scopeweaver.conf").exists()
     assert da.marker(d)["state"] == "removed"
-    assert not [x for x in w.log if x[0] == "dk" and x[1] == "image"], "image dipertahankan agar pasang ulang cepat"
+    assert not [x for x in w.log if x[0] == "dk" and x[1] == "image"], "the images should be kept so that installing again is fast"
 
 
 def test_remove_state_is_visible_in_status(w):
@@ -387,7 +387,7 @@ def test_reinstall_after_keep_data_reuses_env_and_checks_out_requested_ref(w):
     da.remove(args(), log=lambda m: None)
     w.log.clear()
     da.install(args(ref="v0.9.2"), log=lambda m: None)
-    assert (w.www / "scopeweaver/.env").read_text() == env, "kata sandi database lama harus dipakai lagi, kalau tidak data tidak terbaca"
+    assert (w.www / "scopeweaver/.env").read_text() == env, "the old database password must be used again, otherwise the data cannot be read"
     assert any(x[0] == "git" and "fetch" in x for x in w.log) and any(x[0] == "git" and "checkout" in x for x in w.log)
     assert da.marker(w.www / "scopeweaver")["ref"] == "v0.9.2" and da.marker(w.www / "scopeweaver")["state"] == "installed"
 
@@ -429,7 +429,7 @@ def test_malformed_ref_is_rejected_before_any_network_call(w):
 
 
 def test_delete_re_checks_folder_even_if_app_dir_is_fooled(w, tmp_path, monkeypatch):
-    """Lapis kedua sebelum rmtree: folder di luar wwwroot tidak boleh pernah dihapus, apa pun yang dikembalikan app_dir."""
+    """Second layer before rmtree: a folder outside wwwroot must never be deleted, whatever app_dir returns."""
     installed(w)
     outside = tmp_path / "bukan-wwwroot" / "scopeweaver"
     outside.mkdir(parents=True)
@@ -445,4 +445,4 @@ def test_delete_re_checks_folder_even_if_app_dir_is_fooled(w, tmp_path, monkeypa
 def test_install_always_rebuilds_the_image_so_recorded_version_matches_what_runs(w):
     da.install(args(), log=lambda m: None)
     ups = [x for x in w.log if x[0] == "dk" and "up" in x]
-    assert ups and all("--build" in x for x in ups), "tanpa --build image lama dipakai ulang walau versi kode berganti"
+    assert ups and all("--build" in x for x in ups), "without --build the old image is reused even though the code version changed"

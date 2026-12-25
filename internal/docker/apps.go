@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Katalog aplikasi Docker (manifest di sisi lab). Semua nilai dari lab divalidasi lagi di sini.
+// The catalog of Docker apps (manifests on the lab side). All values from lab are validated again here.
 
 var (
 	appIDRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
@@ -172,7 +172,7 @@ func DockerAppRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *st
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	if in.DeleteData && in.Confirm != id { // menghapus data tidak bisa dibatalkan: ketik ulang id aplikasi
+	if in.DeleteData && in.Confirm != id { // deleting data cannot be undone: the app id has to be typed again
 		core.WriteError(w, 400, "ketik ulang id aplikasi untuk menghapus data")
 		return
 	}
@@ -188,7 +188,7 @@ func DockerAppRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *st
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), kind, id, args, ""))
 }
 
-// DockerAppInspect: ringkasan yang ditinjau sebelum memasang (image, port, volume, nama variabel .env), dari compose yang sudah dirender.
+// DockerAppInspect: the summary to review before installing (images, ports, volumes, names of the .env variables), from the rendered compose file.
 func DockerAppInspect(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	id, ok := appID(w, r)
 	if !ok {
@@ -197,7 +197,7 @@ func DockerAppInspect(a *core.App, w http.ResponseWriter, r *http.Request, _ *st
 	core.LabJSON(a, w, []string{"docker", "app", "inspect", id}, 90*time.Second, "gagal meninjau aplikasi")
 }
 
-// Sumber katalog tambahan (repo Git). Isinya dari pihak lain: lab memvalidasi ketat, panel hanya meneruskan nilai yang lolos pola.
+// Extra catalog sources (Git repositories). Their content is third-party: lab validates it strictly, the panel only passes on values that match the pattern.
 func CatalogSources(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"docker", "app", "source", "list"}, 40*time.Second, "gagal membaca sumber katalog")
 }

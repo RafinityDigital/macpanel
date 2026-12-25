@@ -21,13 +21,13 @@ func keys(m map[int]string) []int {
 	return out
 }
 
-// Kontrak: daftar port terlindungi yang ditampilkan panel harus sama dengan yang ditegakkan helper.
+// Contract: the list of protected ports the panel shows must equal the one the helper enforces.
 func TestProtectedPortListsMatchHelper(t *testing.T) {
 	if !reflect.DeepEqual(firewall.ProtectedAny, keys(fwhelper.ProtectedAny)) || !reflect.DeepEqual(firewall.ProtectedNone, keys(fwhelper.ProtectedNone)) {
-		t.Fatalf("panel %v/%v berbeda dari helper %v/%v", firewall.ProtectedAny, firewall.ProtectedNone, keys(fwhelper.ProtectedAny), keys(fwhelper.ProtectedNone))
+		t.Fatalf("panel %v/%v differs from helper %v/%v", firewall.ProtectedAny, firewall.ProtectedNone, keys(fwhelper.ProtectedAny), keys(fwhelper.ProtectedNone))
 	}
 	if firewall.MaxRevert != fwhelper.MaxRevert {
-		t.Fatal("batas pengembalian panel berbeda dari helper")
+		t.Fatal("the rollback limit of the panel differs from the helper")
 	}
 }
 
@@ -47,7 +47,7 @@ func TestFirewallStatusPassesHelperProofAndProtectedLists(t *testing.T) {
 		ProtectedNone []int                `json:"protected_none"`
 	}
 	if err := json.Unmarshal([]byte(b), &r); err != nil || !r.Helper.Reachable || len(r.Helper.Active) != 1 || len(r.Ports) != 1 || r.InstallCmd != "lab firewall install" || len(r.ProtectedNone) == 0 {
-		t.Fatalf("status tidak lengkap: %s (%v)", b, err)
+		t.Fatalf("incomplete status: %s (%v)", b, err)
 	}
 }
 
@@ -55,17 +55,17 @@ func TestFirewallRuleNeedsStepUpAndValidInput(t *testing.T) {
 	o := testenv.NewFirewallEnv(t)
 	before := o.Calls()
 	if c, _ := o.Post("/api/firewall/rules", `{"port":8080,"mode":"tailnet"}`); c == 200 || o.Calls() != before {
-		t.Fatalf("tanpa step-up harus ditolak dan lab tidak boleh terpanggil: %d", c)
+		t.Fatalf("should be rejected without step-up, and lab must not be called: %d", c)
 	}
 	o.Stepup()
 	bad := []string{`{}`, `{"port":0,"mode":"none"}`, `{"port":70000,"mode":"none"}`, `{"port":-1,"mode":"none"}`, `{"port":80,"mode":"allow"}`, `{"port":80}`, `{"port":"80","mode":"none"}`, `{"port":80,"mode":"none","revert_after":601}`, `{"port":80,"mode":"none","revert_after":-1}`, `{"port":80,"mode":"none","x":1}`, `nope`, `{"port":80,"mode":"none;id"}`}
 	for _, body := range bad {
 		if c, _ := o.Post("/api/firewall/rules", body); c != 400 {
-			t.Errorf("harus ditolak (400): %s -> %d", body, c)
+			t.Errorf("should be rejected (400): %s -> %d", body, c)
 		}
 	}
 	if strings.Contains(o.Calls(), "[firewall]") {
-		t.Fatalf("lab terpanggil oleh permintaan tak sah: %s", o.Calls())
+		t.Fatalf("lab was called by an invalid request: %s", o.Calls())
 	}
 }
 
@@ -89,7 +89,7 @@ func TestFirewallConfirm(t *testing.T) {
 		t.Fatalf("confirm: %d %s %s", c, b, o.Calls())
 	}
 	if c, _ := o.Post("/api/firewall/confirm", `{"x":1}`); c != 400 {
-		t.Fatal("body asing harus ditolak")
+		t.Fatal("an unknown body should be rejected")
 	}
 }
 
@@ -98,16 +98,16 @@ func TestFirewallInstallNeedsStepUpAndSaneInput(t *testing.T) {
 	o := testenv.NewFirewallEnv(t)
 	before := o.Calls()
 	if c, _ := o.Post("/api/firewall/install", `{"password":"rahasia"}`); c == 200 || o.Calls() != before {
-		t.Fatalf("tanpa step-up harus ditolak dan lab tidak terpanggil: %d", c)
+		t.Fatalf("should be rejected without step-up, and lab must not be called: %d", c)
 	}
 	o.Stepup()
 	for _, body := range []string{`{}`, `{"password":""}`, `{"password":"a\nb"}`, `{"password":"` + strings.Repeat("x", 257) + `"}`, `{"password":"x","extra":1}`, `nope`} {
 		if c, _ := o.Post("/api/firewall/install", body); c != 400 {
-			t.Errorf("harus 400: %.40s -> %d", body, c)
+			t.Errorf("should give 400: %.40s -> %d", body, c)
 		}
 	}
 	if strings.Contains(o.Calls(), "[install]") {
-		t.Fatalf("lab terpanggil oleh masukan tak sah: %s", o.Calls())
+		t.Fatalf("lab was called with invalid input: %s", o.Calls())
 	}
 }
 
@@ -120,17 +120,17 @@ func TestFirewallInstallPasswordGoesViaStdinNeverArgvAndNeverEchoedBack(t *testi
 		t.Fatalf("install: %d %s", c, b)
 	}
 	if !strings.Contains(o.Calls(), "CALL:[firewall][install][--password-stdin]") {
-		t.Fatalf("argumen salah: %s", o.Calls())
+		t.Fatalf("wrong arguments: %s", o.Calls())
 	}
 	argv := strings.SplitN(o.Calls(), " STDIN=", 2)[0]
 	if strings.Contains(argv, "Sandi-Rahasia-123") {
-		t.Fatal("password tidak boleh ada di argumen proses")
+		t.Fatal("the password must not be in the process arguments")
 	}
 	if strings.Contains(b, "Sandi-Rahasia-123") {
-		t.Fatalf("password tidak boleh kembali di jawaban/job: %s", b)
+		t.Fatalf("the password must not come back in the response/job: %s", b)
 	}
 	if !strings.Contains(b, "[disembunyikan]") {
-		t.Fatalf("password yang kebetulan tercetak harus disamarkan: %s", b)
+		t.Fatalf("a password that happens to be printed should be masked: %s", b)
 	}
 }
 
@@ -140,19 +140,19 @@ func TestFirewallInstallWrongPasswordIs403AndLockoutAfterFive(t *testing.T) {
 	o.Stepup()
 	for i := 0; i < 5; i++ {
 		if c, _ := o.Post("/api/firewall/install", `{"password":"salah"}`); c != 403 {
-			t.Fatalf("percobaan %d: harus 403, dapat %d", i+1, c)
+			t.Fatalf("attempt %d: should give 403, got %d", i+1, c)
 		}
 	}
 	n := strings.Count(o.Calls(), "[install]")
 	if c, _ := o.Post("/api/firewall/install", `{"password":"Sandi-Benar"}`); c != 429 {
-		t.Fatalf("setelah 5 salah harus 429, dapat %d", c)
+		t.Fatalf("should give 429 after 5 wrong attempts, got %d", c)
 	}
 	if strings.Count(o.Calls(), "[install]") != n {
-		t.Fatal("saat dikunci, password tidak boleh diteruskan ke sudo sama sekali")
+		t.Fatal("while locked out, the password must not be passed to sudo at all")
 	}
 	firewall.ResetLimiter()
 	if c, _ := o.Post("/api/firewall/install", `{"password":"Sandi-Benar"}`); c != 200 {
-		t.Fatalf("setelah jendela berlalu harus bisa lagi: %d", c)
+		t.Fatalf("should work again once the window has passed: %d", c)
 	}
 }
 
@@ -164,11 +164,11 @@ func TestFirewallInstallSuccessResetsFailureCount(t *testing.T) {
 		o.Post("/api/firewall/install", `{"password":"salah"}`)
 	}
 	if c, _ := o.Post("/api/firewall/install", `{"password":"Benar"}`); c != 200 {
-		t.Fatalf("sukses: %d", c)
+		t.Fatalf("success: %d", c)
 	}
 	for i := 0; i < 4; i++ {
 		if c, _ := o.Post("/api/firewall/install", `{"password":"salah"}`); c != 403 {
-			t.Fatalf("hitungan harus kembali nol setelah sukses; percobaan %d -> %d", i+1, c)
+			t.Fatalf("the count should go back to zero after a success; attempt %d -> %d", i+1, c)
 		}
 	}
 }
@@ -177,14 +177,14 @@ func TestFirewallUninstallNeedsStepUpAndMapsToLab(t *testing.T) {
 	o := testenv.NewFirewallEnv(t)
 	before := o.Calls()
 	if c, _ := o.Post("/api/firewall/uninstall", `{}`); c == 200 || o.Calls() != before {
-		t.Fatalf("tanpa step-up harus ditolak: %d", c)
+		t.Fatalf("should be rejected without step-up: %d", c)
 	}
 	o.Stepup()
 	if c, b := o.Post("/api/firewall/uninstall", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[firewall][uninstall]") {
 		t.Fatalf("uninstall: %d %s %s", c, b, o.Calls())
 	}
 	if c, _ := o.Post("/api/firewall/uninstall", `{"x":1}`); c != 400 {
-		t.Fatal("body asing harus ditolak")
+		t.Fatal("an unknown body should be rejected")
 	}
 }
 
@@ -192,11 +192,11 @@ func TestFuzzHelperArgvOnlyStripsStdinPart(t *testing.T) {
 	in := "CALL:[firewall][install][--password-stdin] STDIN=[zzflag-rahasia]\nCALL:[x][zzflag-di-argv] STDIN=[a]\n"
 	got := argvOnly(in)
 	if strings.Contains(got, "rahasia") || !strings.Contains(got, "zzflag-di-argv") {
-		t.Fatalf("hanya bagian stdin yang boleh dibuang, argv harus tetap terlihat: %q", got)
+		t.Fatalf("only the stdin part may be dropped, argv should stay visible: %q", got)
 	}
 }
 
-// Ringkasan dan Pantau membaca /api/system: daftar disk harus sama dengan sumbernya (`lab sys volumes`), termasuk disk eksternal.
+// Overview and Monitor read /api/system: the disk list must equal its source (`lab sys volumes`), including external disks.
 func TestSystemInfoCarriesAllMountedVolumes(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	c, b := o.GetJSON("/api/system")
@@ -210,6 +210,6 @@ func TestSystemInfoCarriesAllMountedVolumes(t *testing.T) {
 		} `json:"volumes"`
 	}
 	if err := json.Unmarshal([]byte(b), &r); err != nil || len(r.Volumes) != 2 || r.Volumes[1].Name != "HDD - RA" || r.Volumes[1].Kind != "external" {
-		t.Fatalf("disk eksternal harus ikut di /api/system: %s (%v)", b, err)
+		t.Fatalf("the external disk should be in /api/system too: %s (%v)", b, err)
 	}
 }

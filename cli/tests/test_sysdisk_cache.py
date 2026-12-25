@@ -13,7 +13,7 @@ def test_disk_cache_roundtrip_private(tmp_path):
     assert stat.S_IMODE(os.stat(p).st_mode) == 0o600
     d = sysinfo.load_disk_cache(p)
     assert d["rows"] == [{"name": "a", "kb": 5}] and d["at"] == 100
-    # ruang kosong dibaca ulang dari disk, bukan angka lama di berkas
+    # free space is read from the disk again, not the old number in the file
     assert d["total"] > 1
 
 

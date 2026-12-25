@@ -1,5 +1,5 @@
-"""Pengaman pembaruan Homebrew: penjaga pin, rencana dry-run, linkage pasca-upgrade, status sebagian, restart lewat jalur lab,
-dan penjaga bind (insiden: protobuf 36 -> 37 merusak mysql@8.4 yang di-pin; mailpit terbuka ke LAN setelah restart brew)."""
+"""Safeguards for Homebrew updates: pin guard, dry-run plan, linkage after an upgrade, partial status, restarts through lab,
+and the bind guard (incidents: protobuf 36 -> 37 broke the pinned mysql@8.4; mailpit was open to the LAN after a brew restart)."""
 
 import re
 from pathlib import Path
@@ -11,11 +11,11 @@ from labcli import services as svcmod
 from labcli import update
 from labcli import updatecheck as uc
 
-# Fixture dipakai bersama dengan test_update_apply (keadaan Homebrew tiruan).
+# The fixture is shared with test_update_apply (fake Homebrew state).
 env = tua.env
 fake = tua.fake
 
-# ---- penjaga dependent ter-pin (pure)
+# ---- guard for pinned dependents (pure)
 
 
 def outdated_row(name, cur, new, kind="lib", pinned=False):
@@ -27,7 +27,7 @@ PINS = {"mysql@8.4", "postgresql@17"}
 
 
 def test_pinned_dependent_without_rebuild_blocks_the_lib():
-    """Insiden nyata: protobuf 36.2 -> 37.0, mysql@8.4 (di-pin) me-link libprotobuf-lite.36.2.0.dylib, belum ada revisi."""
+    """Real incident: protobuf 36.2 -> 37.0, the pinned mysql@8.4 links libprotobuf-lite.36.2.0.dylib, and there is no revision yet."""
     rows = [outdated_row("protobuf", "36.2", "37.0")]
     uc.guard_libs(rows, PINS, GRAPH, {"mysql@8.4": {"protobuf", "abseil", "zstd"}})
     r = rows[0]
@@ -37,7 +37,7 @@ def test_pinned_dependent_without_rebuild_blocks_the_lib():
 
 
 def test_pinned_dependent_with_rebuild_is_upgraded_together():
-    """Homebrew menyediakan mysql@8.4 8.4.13.1_1 (versi sama, dibangun ulang untuk protobuf 37) -> ikut di-upgrade bersama."""
+    """Homebrew provides mysql@8.4 8.4.13.1_1 (same version, rebuilt for protobuf 37) -> upgraded together with it."""
     rows = [outdated_row("protobuf", "36.2", "37.0"), outdated_row("mysql@8.4", "8.4.13.1", "8.4.13.1_1", kind="service", pinned=True)]
     uc.guard_libs(rows, PINS, GRAPH, {"mysql@8.4": {"protobuf"}})
     assert "skip" not in rows[0] and rows[0]["with_pinned"] == ["mysql@8.4"]
@@ -88,7 +88,7 @@ def test_brew_items_major_paths_never_dead_end():
     rows = {r["name"]: r for r in uc.brew_items(out, set(), {"mailpit"}, {"ripgrep"}, g)}
     assert rows["ripgrep"]["upgradable"] and rows["ripgrep"]["major"] and rows["ripgrep"]["homepage"].startswith("https://")
     assert not rows["postgresql@17"]["upgradable"] and rows["postgresql@17"]["action_page"] == "database"
-    assert rows["mailpit"]["action_page"] == "aplikasi" and "homepage" not in rows["mailpit"], "homepage bukan http(s) dibuang"
+    assert rows["mailpit"]["action_page"] == "aplikasi" and "homepage" not in rows["mailpit"], "a homepage that is not http(s) must be dropped"
     assert rows["python@3.14"]["action_page"] == "runtime"
     assert rows["cryptography"]["skip"] == "major" and rows["cryptography"]["used_by"] == ["mycli"] and not rows["cryptography"]["upgradable"]
 
@@ -109,7 +109,7 @@ def test_brew_graph_reverse_deps_direct_and_recursive():
     }
     g = uc.brew_graph(info)
     assert g["used_by"]["protobuf"] == {"mysql@8.4", "netdata"} and g["used_by"]["abseil"] == {"protobuf"}
-    assert g["used_by_all"]["abseil"] == {"protobuf", "mysql@8.4", "netdata"}, "netdata memakai abseil lewat protobuf (rekursif)"
+    assert g["used_by_all"]["abseil"] == {"protobuf", "mysql@8.4", "netdata"}, "netdata uses abseil through protobuf (recursive)"
     assert g["pinned"] == {"mysql@8.4"} and g["on_request"]["mysql@8.4"] and not g["on_request"]["protobuf"]
 
 
@@ -119,7 +119,7 @@ def test_parse_linkage_reads_only_homebrew_libraries():
     assert uc.parse_linkage("") == set()
 
 
-# ---- parser dry-run dan linkage --test
+# ---- parsers for the dry run and linkage --test
 
 
 DRY = """==> Downloading bottle manifests
@@ -158,7 +158,7 @@ def test_linkage_test_parser_finds_broken_only():
     assert uc.broken_from_linkage_test(text) == {"netdata", "bat"}
 
 
-# ---- penjaga bind
+# ---- bind guard
 
 
 def test_bind_widened_mailpit_case():
@@ -166,12 +166,12 @@ def test_bind_widened_mailpit_case():
     assert uc.bind_widened(before, {"*:8025", "*:1025"}) == ["*:1025", "*:8025"]
     assert uc.bind_widened(before, set(before)) == []
     assert uc.bind_widened(before, {"[::1]:8025", "127.0.0.1:1025"}) == []
-    assert uc.bind_widened(set(), {"*:8025"}) == [], "tanpa data sebelum, tidak bisa dibandingkan"
-    assert uc.bind_widened({"*:19999"}, {"*:19999"}) == [], "port yang memang terbuka sebelumnya tidak dihitung"
+    assert uc.bind_widened(set(), {"*:8025"}) == [], "without data from before, nothing can be compared"
+    assert uc.bind_widened({"*:19999"}, {"*:19999"}) == [], "a port that was already open before must not count"
     assert uc.parse_lsof_listen("p13673\nf7\nn127.0.0.1:8025\nf8\nn*:1025\n") == {"127.0.0.1:8025", "*:1025"}
 
 
-# ---- jalur restart lab (plist kustom)
+# ---- restart through lab (custom plist)
 
 
 def test_mailpit_restart_goes_through_custom_plist(monkeypatch, tmp_path):
@@ -187,7 +187,7 @@ def test_mailpit_restart_goes_through_custom_plist(monkeypatch, tmp_path):
 
 def test_update_never_calls_brew_services_restart_directly():
     src = (Path(update.__file__)).read_text()
-    assert not re.search(r'"services",\s*"(re)?start"', src), "restart dalam alur update wajib lewat services.restart_brew (plist kustom)"
+    assert not re.search(r'"services",\s*"(re)?start"', src), "a restart in the update flow must go through services.restart_brew (custom plist)"
 
 
 # ---- eksekutor brew_upgrade
@@ -216,7 +216,7 @@ def test_pin_restored_even_when_upgrade_crashes(fake):
 
 
 def test_nonzero_brew_exit_but_everything_upgraded_is_success(fake, capsys):
-    """Temuan nyata: brew upgrade keluar non-zero padahal semua 21 pustaka naik."""
+    """Real finding: brew upgrade exits non-zero although all 21 libraries were upgraded."""
     fake.versions.update(nss="3.1", zstd="1.5")
     fake.to.update(nss="3.2", zstd="1.6")
     fake.upgrade_rc = 1
@@ -237,7 +237,7 @@ def test_partial_vs_failed(fake):
 
 
 def test_cleanup_deferred_and_broken_dependents_repaired_then_restarted(fake):
-    """Temuan nyata: auto-cleanup menghapus keg lama (protobuf 36.2, libgit2) sebelum netdata/bat dibangun ulang."""
+    """Real finding: auto-cleanup deleted the old kegs (protobuf 36.2, libgit2) before netdata/bat were rebuilt."""
     fake.versions.update(protobuf="36.2", netdata="2.13.0", bat="0.26.1")
     fake.to.update(protobuf="37.0")
     fake.used_by_all = {"protobuf": {"netdata", "bat"}}
@@ -248,14 +248,14 @@ def test_cleanup_deferred_and_broken_dependents_repaired_then_restarted(fake):
 
     def upgrade(names, env=None):
         rc = orig(names, env)
-        fake.versions["netdata"] = "2.13.0_1"  # dependent ikut berubah karena perbaikan
+        fake.versions["netdata"] = "2.13.0_1"  # the dependent changes too because of the repair
         return rc
 
     fake.upgrade = upgrade
     assert update.brew_upgrade(["protobuf"], []) == 0
     assert all(e.get("HOMEBREW_NO_INSTALL_CLEANUP") == "1" for e in fake.env_seen)
     assert [c[1:3] for c in fake.calls if c[1:2] == ["reinstall"]] == [["reinstall", "bat"], ["reinstall", "netdata"]]
-    assert fake.cleanups, "cleanup hanya setelah linkage lolos"
+    assert fake.cleanups, "cleanup must come only after linkage passes"
     assert ("restart", "netdata") in fake.restarts
 
 
@@ -268,7 +268,7 @@ def test_broken_pinned_dependent_is_reported_and_cleanup_skipped(fake, capsys):
     assert update.brew_upgrade(["protobuf"], []) == update.EXIT_PARTIAL
     out = capsys.readouterr().out
     assert "PERINGATAN KERAS: mysql@8.4 di-pin" in out and fake.cleanups == []
-    assert not any(c[1:2] in (["reinstall"],) for c in fake.calls), "formula ter-pin tidak disentuh otomatis"
+    assert not any(c[1:2] in (["reinstall"],) for c in fake.calls), "a pinned formula must not be touched automatically"
 
 
 def test_mailpit_bind_widening_is_restored_via_lab_path(fake, capsys):
@@ -276,7 +276,7 @@ def test_mailpit_bind_widening_is_restored_via_lab_path(fake, capsys):
     fake.to.update(mailpit="1.35.0")
     fake.started.add("mailpit")
     fake.binds["mailpit"] = {"127.0.0.1:8025", "127.0.0.1:1025"}
-    fake.binds_after["mailpit"] = {"*:8025", "*:1025"}  # restart pertama membuka ke LAN
+    fake.binds_after["mailpit"] = {"*:8025", "*:1025"}  # the first restart opens it to the LAN
     assert update.brew_upgrade(["mailpit"], []) == update.EXIT_PARTIAL
     assert fake.restarts == [("restart", "mailpit"), ("restart", "mailpit")]
     assert "DIPULIHKAN" in capsys.readouterr().out
@@ -300,7 +300,7 @@ def test_only_started_and_changed_services_restart(fake):
     assert fake.restarts == [("restart", "nginx")]
 
 
-# ---- rencana satu formula
+# ---- plan for one formula
 
 
 def test_formula_plan_refuses_when_dependency_lib_is_blocked(fake, monkeypatch):
@@ -413,8 +413,8 @@ def test_inventory_classifies_like_updatecheck():
 
 
 def test_update_brew_versions_uses_active_keg_while_cleanup_deferred(monkeypatch):
-    """Regresi nyata: cleanup ditunda -> `brew list --versions` = 'mailpit 1.35.1 1.35.0'. Kolom terakhir (keg lama)
-    membuat apply menilai 'tidak ada yang naik' sehingga linkage dan restart dilewati."""
+    """Real regression: cleanup postponed -> `brew list --versions` = 'mailpit 1.35.1 1.35.0'. The last column (the old keg)
+    made apply decide that 'nothing was upgraded', so linkage and restart were skipped."""
     from types import SimpleNamespace
 
     from labcli import services, update
@@ -425,15 +425,15 @@ def test_update_brew_versions_uses_active_keg_while_cleanup_deferred(monkeypatch
 
 
 def test_dry_run_dependency_section_counts_as_extra_change():
-    """Regresi nyata: `brew upgrade --dry-run mycli` menarik cryptography 50 -> 51 (mayor) di bagian
-    '==> Would upgrade 1 dependency:'. Bagian itu dulu diabaikan sehingga rencana hanya menyebut mycli."""
+    """Real regression: `brew upgrade --dry-run mycli` pulls in cryptography 50 -> 51 (major) in the part
+    '==> Would upgrade 1 dependency:'. That part used to be ignored, so the plan mentioned only mycli."""
     out = uc.parse_dry_run("==> Would upgrade 1 dependency:\ncryptography 50.0.2_2 -> 51.0.1\n==> Would upgrade 1 requested outdated package\nmycli 2.32.1 -> 2.33.2 (104.3MB)\n")
     assert [r["name"] for r in out["requested"]] == ["mycli"]
     assert out["dependents"] == [{"name": "cryptography", "from": "50.0.2_2", "to": "51.0.1"}]
 
 
 def test_mise_attestation_failure_suggests_updating_mise():
-    """Regresi nyata: mise 2026.11.14 menolak pnpm 12.29 (identitas penandatangan baru). Saran harus muncul."""
+    """Real regression: mise 2026.11.14 refuses pnpm 12.29 (a new signer identity). The suggestion must appear."""
     err = "mise ERROR Failed to install aqua:pnpm/pnpm@latest: GitHub artifact attestations verification failed: Verification failed"
     assert "Perbarui mise dulu" in update.mise_hint(err)
     assert update.mise_hint("mise ERROR network timeout") == ""
@@ -441,7 +441,7 @@ def test_mise_attestation_failure_suggests_updating_mise():
 
 
 def test_mise_apply_prints_hint_only_on_failure(monkeypatch, capsys, tmp_path):
-    mise = tmp_path / "mise"  # jangan bergantung pada mise yang kebetulan terpasang di mesin ini
+    mise = tmp_path / "mise"  # do not depend on a mise that happens to be installed on this machine
     mise.write_text("#!/bin/sh\n")
     mise.chmod(0o755)
     monkeypatch.setattr(update, "MISE", str(mise))

@@ -1,4 +1,5 @@
-// Penolakan katalog Docker dan kebijakan compose dari CLI lab (catalogsrc.py, docker.py, dockerapps.py). Nilai id = teks CLI apa adanya: dicocokkan oleh errMsg().
+// Refusals of the Docker catalog and the compose policy from the lab CLI (`catalogsrc.py`, `docker.py`, `dockerapps.py`). The id value = the CLI text as it is:
+// matched by errMsg().
 const policy: Record<string, string> = {
   "policy.refused": "ditolak oleh kebijakan keamanan: {list}",
   "policy.privileged": "{name}: privileged tidak diizinkan",

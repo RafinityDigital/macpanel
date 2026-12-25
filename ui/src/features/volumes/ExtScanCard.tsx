@@ -18,9 +18,8 @@ const dirName = (p: string) =>
   p.split("/").filter(Boolean).slice(0, -1).join("/");
 
 /**
- * Satu disk eksternal. Susunan: ringkasan kapasitas, lalu dua tampilan yang dipilih lewat tab
- * (pemakaian per folder, file besar) supaya keduanya tidak menumpuk dalam satu gulungan panjang.
- * Hasil telusur terakhir disimpan server, jadi kartu langsung terisi. Hanya membaca.
+ * One external disk. Layout: a capacity summary, then two views chosen through tabs (usage per folder, large files) so they do not pile up in one long scroll.
+ * The last scan result is stored by the server, so the card is filled right away. Read-only.
  */
 export default function ExtScanCard({
   vol,
@@ -40,7 +39,7 @@ export default function ExtScanCard({
   const [view, setView] = useState<"dirs" | "large">("dirs");
   const lv = useListView(scan?.large ?? [], (r) => r.path, EXT_LARGE_PAGE);
   const now = Math.floor(Date.now() / 1000);
-  // Folder kosong (mis. tempat sampah Windows) tidak membantu membaca pemakaian, jadi tidak ditampilkan.
+  // Empty folders (e.g. the Windows recycle bin) do not help to read the usage, so they are not shown.
   const dirs = (scan?.dirs ?? []).filter((r) => r.bytes > 0).map((r) => (r.name === ROOT_FILES ? { ...r, name: t("vol.scan.rootFiles") } : r));
   const pct = usedPct(vol);
   const tone = fullness(pct);

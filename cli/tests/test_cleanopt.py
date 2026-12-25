@@ -120,7 +120,7 @@ def test_ql_cache_reports_real_difference_and_errors(tmp_path):
     assert calls == [["/usr/bin/qlmanage", "-r", "cache"]] and res["bytes"] == 500
     (ql / "b").write_text("y" * 300)
     res = cleanopt.run(["op:ql-cache"], True, ql_dir=ql, runner=lambda a: SimpleNamespace(returncode=0), history_path=h)
-    assert res["bytes"] == 0 and res["items"][0]["error"] is None  # tak ada perubahan dicatat apa adanya
+    assert res["bytes"] == 0 and res["items"][0]["error"] is None  # nothing changed, and that is recorded as it is
     res = cleanopt.run(["op:ql-cache"], True, ql_dir=ql, runner=lambda a: SimpleNamespace(returncode=1), history_path=h)
     assert res["items"][0]["error"] and res["bytes"] == 0
 
@@ -157,7 +157,7 @@ def test_running_names_parses_ps_and_fails_closed(monkeypatch):
 
 def test_app_running_heuristic_is_cautious_but_ignores_tiny_names():
     assert cleanopt._app_running("com.apple.Safari", {"safari"})
-    assert cleanopt._app_running("com.google.Chrome", {"chrome helper"}) is True  # awalan nama proses
+    assert cleanopt._app_running("com.google.Chrome", {"chrome helper"}) is True  # process name prefix
     assert not cleanopt._app_running("com.example.ab", {"abc"})
     assert not cleanopt._app_running("com.example.Notes", {"safari"})
 

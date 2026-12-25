@@ -15,9 +15,9 @@ export type VolumesLoad = { data: { volumes: Volume[] } | null; loading: boolean
 export const loadVolumes = () => get<{ volumes: Volume[] }>("/api/sys/volumes");
 
 /**
- * Disk yang terpasang (internal dan eksternal), dibaca dari mount, ditambah disk eksternal yang tercolok tetapi belum terpasang.
- * Volume di disk eksternal fisik bisa dipasang (Pasang) dan dilepas/dikeluarkan (Lepas); disk internal tidak pernah diberi tombol.
- * `show` menyaring sesuai pilihan disk.
+ * Mounted disks (internal and external), read from mount, plus external disks that are plugged in but not mounted.
+ * Volumes on physical external disks can be mounted (Mount) and unmounted/ejected (Unmount); internal disks never get a button.
+ * `show` filters by the chosen disk.
  */
 export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: VolumesLoad; show?: (v: Volume) => boolean; onOpen?: (v: Volume) => void; missing?: string[] }) {
   const t = useT();
@@ -29,9 +29,9 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
   const vols = (q.data?.volumes ?? []).filter((v) => !show || show(v));
   const disks = dq.data?.disks ?? [];
   const loose = unmountedVols(disks);
-  // Dikatakan hanya bila kedua daftar benar-benar terbaca; gagal membaca bukan berarti tidak ada disk.
+  // Only said when both lists were really read; a failed read does not mean that there is no disk.
   const noExternal = !show && !!q.data && !!dq.data && !dq.error && disks.length === 0 && !vols.some((v) => v.kind === "external");
-  // Yang tercolok tetapi belum terpasang sudah punya barisnya sendiri di bawah.
+  // Those that are plugged in but not mounted already have their own row below.
   const gone = missing.filter((n) => !loose.some((x) => x.vol.name === n));
   const reload = () => {
     q.reload();
@@ -56,7 +56,7 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
       setNote({ tone: "bad", text: errText(x) });
     }
   };
-  // Tidak ada tombol muat ulang di kartu: "Muat ulang" di bilah atas sudah membaca ulang keduanya.
+  // No reload button in the card: "Reload" in the top bar already reads both again.
   return (
     <Card title={t("vol.title")} icon={HardDrive}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>

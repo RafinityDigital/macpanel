@@ -11,10 +11,10 @@ import (
 
 var newSiteRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$`)
 
-// ReservedNames: selain core.ProtectedSites. Sama dengan RESERVED di cli/labcli/projects.py.
+// ReservedNames: in addition to core.ProtectedSites. Same as RESERVED in cli/labcli/projects.py.
 var ReservedNames = map[string]bool{"dev": true, "mysql": true, "mariadb": true, "postgres": true, "root": true}
 
-// newNameOK: nama untuk situs yang akan dibuat pemasang atau kloning. Nama yang dilindungi panel ditolak: situsnya nanti tidak bisa dikelola atau dihapus.
+// newNameOK: the name for a site that the installer or cloning will create. Names the panel protects are rejected: such a site could not be managed or removed.
 func newNameOK(n string) bool {
 	return newSiteRE.MatchString(n) && !ReservedNames[n] && !core.ProtectedSites[n]
 }
@@ -67,7 +67,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "install_"+in.Kind, in.Name, args, ""))
 		return
 	}
-	// PHP kosong: lab memilih PHP CLI default (atau yang terbaru terpasang); tidak ada versi bawaan yang di-hardcode di sini.
+	// Empty PHP: lab picks the default PHP CLI (or the newest one installed); no default version is hardcoded here.
 	if in.PHP != "" && !core.ValidPHP(in.PHP) {
 		core.WriteError(w, 400, "versi PHP tidak valid (8.2 atau lebih baru)")
 		return

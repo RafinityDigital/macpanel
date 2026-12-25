@@ -1,5 +1,5 @@
-"""CRUD database dan kata sandi saat server atau disk menolak di tengah jalan. Servernya tiruan: `my_run`/`pg_run`/`sql_as` dijawab oleh model kecil
-yang menyimpan database, user, dan kata sandi per host, sehingga yang diuji adalah keadaan akhirnya, bukan teks SQL-nya."""
+"""Database and password CRUD when the server or the disk refuses halfway. The server is a fake: `my_run`/`pg_run`/`sql_as` are answered by a small model
+that keeps databases, users, and passwords per host, so that the final state is tested, not the SQL text."""
 
 import os
 import re
@@ -13,7 +13,7 @@ from labcli import dbusers as U
 
 
 class Server:
-    """Satu mesin. users: {(nama, host): sandi} untuk MySQL/MariaDB; (nama, "") untuk PostgreSQL."""
+    """One engine. users: {(name, host): password} for MySQL/MariaDB; (name, "") for PostgreSQL."""
 
     def __init__(self, eng):
         self.eng, self.dbs, self.users, self.fail, self.sql = eng, set(), {}, {}, []
@@ -27,7 +27,7 @@ class Server:
             pool = self.dbs if m.group(1) in ("information_schema.schemata", "pg_database") else {u for u, _ in self.users}
             n = sum(1 for x in pool if x == m.group(2)) if pool is self.dbs else sum(1 for u, _ in self.users if u == m.group(2))
             return self.answer(out=f"{n}\n")
-        for st in (s.strip() for s in sql.split(";")):  # berhenti di pernyataan pertama yang gagal, seperti klien aslinya
+        for st in (s.strip() for s in sql.split(";")):  # stops at the first statement that fails, like the real client
             for pat, err in self.fail.items():
                 if re.search(pat, st):
                     return self.answer(1, err=err)
@@ -53,7 +53,7 @@ class Server:
         return ""
 
     def login(self, eng, pw, sql):
-        """`sql_as`: masuk lewat TCP 127.0.0.1 sebagai root. Akun 'root'@'127.0.0.1' lebih khusus daripada 'root'@'localhost'."""
+        """`sql_as`: logs in over TCP 127.0.0.1 as root. The account 'root'@'127.0.0.1' is more specific than 'root'@'localhost'."""
         who = ("dev", "") if self.eng == "pgsql" else next((k for k in (("root", "127.0.0.1"), ("root", "localhost")) if k in self.users), None)
         if who is None or self.users[who] != pw:
             return self.answer(1, err="Access denied")
@@ -93,7 +93,7 @@ def made(box, eng, name="toko"):
 
 @pytest.mark.parametrize("eng", ["mariadb", "mysql", "pgsql"])
 def test_a_refused_drop_is_not_reported_as_done(box, monkeypatch, capsys, eng):
-    """PostgreSQL menolak DROP DATABASE selama aplikasinya masih terhubung. Dulu: "OK: dihapus", keluar 0, dan kredensialnya ikut hilang."""
+    """PostgreSQL refuses DROP DATABASE while the app is still connected. Before: "OK: deleted", exit 0, and the credentials were gone as well."""
     cred = made(box, eng)
     monkeypatch.setattr(D, "cmd_dump", lambda a: None)
     box.srv[eng].fail["DROP DATABASE"] = 'ERROR:  database "toko" is being accessed by other users'
@@ -101,7 +101,7 @@ def test_a_refused_drop_is_not_reported_as_done(box, monkeypatch, capsys, eng):
         D.cmd_drop(ns(engine=eng))
     out = capsys.readouterr()
     assert e.value.code and "OK: 'toko' dihapus" not in out.out and "being accessed" in out.err
-    assert "toko" in box.srv[eng].dbs and cred.exists(), "database masih ada, jadi kredensialnya harus tetap ada"
+    assert "toko" in box.srv[eng].dbs and cred.exists(), "the database still exists, so its credentials must stay"
 
 
 def test_a_refused_drop_keeps_the_extra_users(box, monkeypatch, capsys):
@@ -111,7 +111,7 @@ def test_a_refused_drop_keeps_the_extra_users(box, monkeypatch, capsys):
     box.srv["pgsql"].fail["DROP DATABASE"] = "ERROR:  database is being accessed by other users"
     with pytest.raises(SystemExit):
         D.cmd_drop(ns(engine="pgsql"))
-    assert ("laporan", "") in box.srv["pgsql"].users and U.users_load(), "database batal dihapus: user tambahannya masih dipakai"
+    assert ("laporan", "") in box.srv["pgsql"].users and U.users_load(), "the database was not deleted after all: its extra user is still in use"
 
 
 @pytest.mark.parametrize("eng", ["mariadb", "mysql", "pgsql"])
@@ -124,20 +124,20 @@ def test_a_drop_removes_database_users_and_credentials(box, monkeypatch, capsys,
     assert not s.dbs and not s.users and not cred.exists() and U.users_load() == {}
 
 
-# ---------------------------------------------------------------- buat
+# ---------------------------------------------------------------- create
 
 
 @pytest.mark.parametrize("eng", ["mariadb", "mysql", "pgsql"])
 def test_create_never_deletes_a_user_that_was_already_there(box, capsys, eng):
-    """Nama database baru sama dengan user yang sudah ada (user tambahan proyek lain, atau buatan sendiri): CREATE USER gagal, lalu pembersihan
-    dulu menghapus user lama itu beserta aksesnya."""
+    """The name of the new database equals that of an existing user (an extra user of another project, or one created by hand): CREATE USER fails, and the
+    cleanup then used to delete that old user along with its access."""
     hosts = [""] if eng == "pgsql" else ["127.0.0.1", "localhost"]
     for h in hosts:
         box.srv[eng].users["toko", h] = "milik-orang-lain"
     before = dict(box.srv[eng].users)
     with pytest.raises(SystemExit):
         D.cmd_create(ns(engine=eng))
-    assert box.srv[eng].users == before, "user yang sudah ada terhapus"
+    assert box.srv[eng].users == before, "the existing user was deleted"
     assert "toko" not in box.srv[eng].dbs and not (box.proj / f"toko.{eng}.env").exists()
     assert "sudah" in capsys.readouterr().err
 
@@ -148,7 +148,7 @@ def test_overwriting_db_values_in_a_project_env_keeps_a_copy(box, tmp_path):
     D.cmd_create(ns(env=str(env)))
     assert "APP_KEY=base64:kunci" in env.read_text() and "sandi-server-lain" not in env.read_text()
     baks = list(tmp_path.glob("situs.env.bak.*"))
-    assert len(baks) == 1 and "sandi-server-lain" in baks[0].read_text(), "kredensial lama hilang tanpa cadangan"
+    assert len(baks) == 1 and "sandi-server-lain" in baks[0].read_text(), "the old credentials are gone without a backup"
     assert baks[0].stat().st_mode & 0o077 == 0 and env.stat().st_mode & 0o077 == 0
 
 
@@ -157,7 +157,7 @@ class Full(Exception):
 
 
 def disk_full(monkeypatch, name):
-    """Menulis berkas `name` gagal di tengah seperti saat disk penuh: berkas yang dibuka untuk ditulis sudah terpotong."""
+    """Writing the file `name` fails halfway, as on a full disk: the file that was opened for writing is already truncated."""
     from pathlib import Path
 
     real = Path.write_text
@@ -177,28 +177,28 @@ def test_a_full_disk_does_not_truncate_the_project_env(box, tmp_path, monkeypatc
     disk_full(monkeypatch, "situs.env")
     with pytest.raises((SystemExit, OSError)):
         C.write_env_file(env, {"DB_HOST": "127.0.0.1"})
-    assert env.read_text() == "APP_KEY=base64:kunci\nAPP_NAME=Toko\nDB_HOST=x\n", "APP_KEY hilang: data terenkripsi aplikasi tidak terbaca lagi"
+    assert env.read_text() == "APP_KEY=base64:kunci\nAPP_NAME=Toko\nDB_HOST=x\n", "APP_KEY is gone: the app's encrypted data can no longer be read"
 
 
-# ---------------------------------------------------------------- kata sandi
+# ---------------------------------------------------------------- passwords
 
 
 @pytest.mark.parametrize("eng", ["mariadb", "mysql", "pgsql"])
 def test_project_password_goes_back_when_it_cannot_be_saved(box, monkeypatch, eng):
-    """Server sudah memakai sandi baru, tetapi berkasnya gagal ditulis: sandi acak itu tidak pernah ditampilkan, jadi aplikasi terkunci."""
+    """The server already uses the new password, but its file could not be written: that random password is never shown, so the app is locked out."""
     cred = made(box, eng)
     before, text = dict(box.srv[eng].users), cred.read_text()
     disk_full(monkeypatch, f"toko.{eng}.env")
     with pytest.raises((SystemExit, OSError)):
         U.cmd_passwd(ns(engine=eng))
-    assert cred.read_text() == text and box.srv[eng].users == before, "server dan berkas kredensial tidak lagi cocok"
+    assert cred.read_text() == text and box.srv[eng].users == before, "the server and the credentials file no longer match"
 
 
 ROOT = {"mariadb": "MARIADB_ROOT_PASSWORD", "mysql": "MYSQL_ROOT_PASSWORD", "pgsql": "POSTGRES_PASSWORD"}
 ACCOUNTS = {
     "mariadb-lab": ("mariadb", [("root", "localhost"), ("root", "127.0.0.1")]),
     "mariadb-brew": ("mariadb", [("root", "localhost")]),
-    "mysql-lab": ("mysql", [("root", "localhost"), ("root", "127.0.0.1")]),  # `lab setup db mysql` dan `lab db switch` membuat keduanya
+    "mysql-lab": ("mysql", [("root", "localhost"), ("root", "127.0.0.1")]),  # `lab setup db mysql` and `lab db switch` create both
     "mysql-brew": ("mysql", [("root", "localhost")]),
     "pgsql": ("pgsql", [("dev", "")]),
 }
@@ -222,11 +222,11 @@ def test_root_password_goes_back_when_db_env_cannot_be_written(box, monkeypatch,
     disk_full(monkeypatch, "db.env")
     with pytest.raises((SystemExit, OSError)):
         U.cmd_root_passwd(ns(engine=eng))
-    assert box.root.read_text() == text and set(box.srv[eng].users.values()) == {"lama"}, "root terkunci: sandi baru tidak tersimpan di mana pun"
+    assert box.root.read_text() == text and set(box.srv[eng].users.values()) == {"lama"}, "root is locked out: the new password is not stored anywhere"
 
 
 def test_failed_extra_user_leaves_nothing_that_blocks_the_next_try(box, capsys):
-    """PostgreSQL: DROP ROLE ditolak selama role masih memegang hak, jadi sisa hak harus dilepas dulu (DROP OWNED BY)."""
+    """PostgreSQL: DROP ROLE is refused while the role still holds privileges, so the remaining ones must be released first (DROP OWNED BY)."""
     made(box, "pgsql")
     s = box.srv["pgsql"]
     s.fail["GRANT SELECT ON ALL TABLES"] = "ERROR:  permission denied"
@@ -249,11 +249,11 @@ def test_failed_extra_user_leaves_nothing_that_blocks_the_next_try(box, capsys):
     assert "pgsql/laporan" in U.users_load()
 
 
-# ---------------------------------------------------------------- database hasil pemulihan: user-nya tidak selalu bernama sama
+# ---------------------------------------------------------------- restored databases: their user does not always have the same name
 
 
 def restored(box, eng, user="toko_2"):
-    """Pemulihan dari backup memakai nama user lain bila `toko` sudah milik proyek lain (restoredb.pick_user)."""
+    """A restore from a backup uses another user name when `toko` already belongs to another project (restoredb.pick_user)."""
     s, hosts = box.srv[eng], [""] if eng == "pgsql" else ["127.0.0.1", "localhost"]
     s.dbs.add("toko")
     for h in hosts:
@@ -268,7 +268,7 @@ def test_changing_a_password_touches_the_user_in_the_credentials(box, eng):
     hosts = restored(box, eng)
     U.cmd_passwd(ns(engine=eng))
     new = C.project_cred("toko", eng)["DB_PASSWORD"]
-    assert {box.srv[eng].users["toko", h] for h in hosts} == {"milik-proyek-lain"}, "sandi milik proyek lain ikut berganti"
+    assert {box.srv[eng].users["toko", h] for h in hosts} == {"milik-proyek-lain"}, "the password of another project changed too"
     assert new != "sandi-lama" and {box.srv[eng].users["toko_2", h] for h in hosts} == {new}
 
 
@@ -277,7 +277,7 @@ def test_dropping_removes_the_user_in_the_credentials_only(box, monkeypatch, eng
     hosts = restored(box, eng)
     monkeypatch.setattr(D, "cmd_dump", lambda a: None)
     D.cmd_drop(ns(engine=eng))
-    assert set(box.srv[eng].users) == {("toko", h) for h in hosts}, "user proyek lain terhapus, atau user database ini tertinggal"
+    assert set(box.srv[eng].users) == {("toko", h) for h in hosts}, "the user of another project was deleted, or this database's user was left behind"
 
 
 @pytest.mark.parametrize("eng", ["mariadb", "pgsql"])
@@ -298,7 +298,7 @@ def test_extra_postgres_users_get_rights_from_the_real_owner(box):
 
 
 def test_an_unreadable_user_register_is_not_treated_as_empty(box):
-    """Dulu: berkas rusak dibaca sebagai kosong, lalu ditulis ulang dengan satu user saja; user lain tidak bisa dikelola lagi."""
+    """Before: a damaged file was read as empty, then rewritten with just one user; the other users could no longer be managed."""
     made(box, "mariadb")
     U.USERS_F.write_text('{"mariadb/lama": {"db": "toko", "privs": "ro"')
     before = U.USERS_F.read_text()
@@ -320,29 +320,29 @@ def dumper(box, monkeypatch, body):
 
 
 def test_a_dump_that_is_cut_off_is_not_listed(box, monkeypatch, capsys):
-    """Berkas .sql.gz yang terpotong dulu sudah bernama sah, jadi tampil sebagai dump terbaru dan dipilih `lab db restore`."""
+    """A truncated .sql.gz file used to have its valid name already, so it showed up as the newest dump and `lab db restore` picked it."""
     import gzip
 
     dumper(box, monkeypatch, "echo 'CREATE TABLE a (id int);'; echo 'INSERT INTO a VALUES (1);'")
     real, seen = gzip.GzipFile.write, []
 
     def full(self, data):
-        seen.append(D.dump_files("toko", "mariadb"))  # keadaan yang tertinggal bila prosesnya dimatikan (SIGKILL) tepat di sini
+        seen.append(D.dump_files("toko", "mariadb"))  # the state left behind when the process is killed (SIGKILL) right here
         real(self, bytes(data)[:10])
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(gzip.GzipFile, "write", full)
     with pytest.raises((SystemExit, OSError)):
         D.cmd_dump(ns())
-    assert seen == [[]] and D.dump_files("toko", "mariadb") == [], "dump terpotong tampil sebagai dump yang sah"
+    assert seen == [[]] and D.dump_files("toko", "mariadb") == [], "a truncated dump shows up as a valid dump"
     monkeypatch.setattr(gzip.GzipFile, "write", real)
     dead, live = D.BK / ".toko-mariadb-20260101-000000.sql.gz.part", D.BK / ".lain-pgsql-20260102-000000.sql.gz.part"
     for f in (dead, live):
         f.write_bytes(b"x")
     os.utime(dead, (1_700_000_000, 1_700_000_000))
     D.cmd_dump(ns())
-    assert len(D.dump_files("toko", "mariadb")) == 1 and not dead.exists(), "sisa proses yang dimatikan dibersihkan oleh dump berikutnya"
-    assert live.exists(), "dump yang sedang ditulis proses lain tidak boleh dibuang"
+    assert len(D.dump_files("toko", "mariadb")) == 1 and not dead.exists(), "the leftovers of a killed process should be cleaned up by the next dump"
+    assert live.exists(), "a dump that another process is writing must not be thrown away"
 
 
 def test_a_large_dump_is_not_held_in_memory(box, monkeypatch):

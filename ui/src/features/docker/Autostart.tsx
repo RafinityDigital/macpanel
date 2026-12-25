@@ -3,13 +3,13 @@ import { Card, Chip } from "../../ui";
 import { useT } from "../../i18n";
 
 interface Props {
-  /** null = status belum terbaca. */
+  /** null = the status has not been read yet. */
   on: boolean | null;
   busy: boolean;
   onChange: (next: boolean) => void;
 }
 
-/** Sakelar: Docker (Colima) naik sendiri saat Mac menyala. Tidak menyalakan atau mematikan Docker saat ini. */
+/** Switch: Docker (Colima) comes up by itself when the Mac starts. It does not start or stop Docker now. */
 export function Autostart({ on, busy, onChange }: Props) {
   const t = useT();
   const id = "docker-autostart";

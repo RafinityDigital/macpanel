@@ -71,7 +71,7 @@ func TestGitAddressWithCredentialsIsRefusedAndNotRecorded(t *testing.T) {
 	_, jobs := o.GetJSON("/api/jobs")
 	_, audit := o.GetJSON("/api/audit")
 	if all := o.Calls() + jobs + audit; strings.Contains(all, "RAHASIA9") {
-		t.Fatalf("token tersimpan: %s", all)
+		t.Fatalf("the token was stored: %s", all)
 	}
 }
 

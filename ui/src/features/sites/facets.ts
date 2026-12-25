@@ -2,7 +2,7 @@ import type { Facet } from "../list/paging";
 import type { Site } from "./types";
 import { t } from "../../i18n";
 
-// Satu pilihan pada satu waktu. "Sistem" dan "Dijeda" memotong lintas jenis, jadi jumlahnya bisa tumpang tindih dengan tab jenis.
+// One choice at a time. "System" and "Paused" cut across the types, so their counts can overlap with the type tabs.
 export const SITE_FACETS: Facet<Site>[] = [
   { id: "php", label: "PHP", test: (s) => s.mode === "php" },
   { id: "proxy", label: "Proxy", test: (s) => s.mode === "proxy" },

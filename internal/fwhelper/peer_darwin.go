@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// PeerUID mengembalikan uid proses di ujung lain socket Unix (LOCAL_PEERCRED), yang tidak bisa dipalsukan klien.
+// PeerUID returns the uid of the process at the other end of the Unix socket (LOCAL_PEERCRED), which a client cannot forge.
 func PeerUID(c net.Conn) (int, error) {
 	uc, ok := c.(*net.UnixConn)
 	if !ok {

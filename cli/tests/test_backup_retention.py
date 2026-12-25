@@ -1,4 +1,4 @@
-"""Retensi, hapus, dan pemindahan backup: yang utuh dan terbaru selalu tersisa, dan kegagalan di tengah tidak menghilangkan apa pun."""
+"""Retention, deletion, and moving of backups: the newest intact one always remains, and a failure halfway loses nothing."""
 
 import errno
 import shutil
@@ -13,7 +13,7 @@ from test_backup_location_matrix import EXT, INT, make_backup, world  # noqa: F4
 
 @pytest.fixture
 def ext(world):  # noqa: F811
-    """Lokasi aktif = disk eksternal dengan tiga backup utuh."""
+    """Active location = an external disk with three intact backups."""
     world.mounted.add(str(world.disk))
     world.fs[str(world.disk)] = "apfs"
     bd.write_dest({"BACKUP_DIR": str(world.disk), "OFFSITE_DIR": "", "AGE_RECIPIENT": ""})
@@ -23,7 +23,7 @@ def ext(world):  # noqa: F811
 
 
 def cut_off(root, name="20260301-020000"):
-    """Salinan terputus dari backup.sh versi lama: SHA256SUMS sudah ada, arsipnya belum."""
+    """An interrupted copy from an old version of backup.sh: SHA256SUMS is already there, the archive is not."""
     (root / name).mkdir()
     (root / name / "SHA256SUMS").write_text("0" * 64 + "  developer.tar.gz\n" + "0" * 64 + "  mariadb-all.sql.gz\n")
     return name
@@ -40,7 +40,7 @@ def names(root):
 def test_retention_never_trades_a_good_backup_for_a_cut_off_copy(ext):
     bad = cut_off(ext.root)
     prune(1)
-    assert names(ext.root) == [EXT[-1], bad], "yang tersisa harus backup utuh terbaru; dulu hanya salinan yang terputus yang tersisa"
+    assert names(ext.root) == [EXT[-1], bad], "the newest intact backup must remain; before, only the interrupted copy remained"
 
 
 @pytest.mark.parametrize("name", ["20260301-020000", "20260201-120000"])
@@ -50,7 +50,7 @@ def test_cut_off_copies_older_than_a_good_backup_are_cleaned(ext, name, capsys):
         make_backup(ext.root, "20260302-020000")
     prune(10)
     assert name not in names(ext.root) and "terputus" in capsys.readouterr().out
-    assert set(EXT) <= set(names(ext.root)), "backup utuh tidak ikut terhapus"
+    assert set(EXT) <= set(names(ext.root)), "an intact backup must not be deleted along with it"
 
 
 def test_the_newest_good_backup_cannot_be_deleted_but_a_cut_off_copy_can(ext, capsys):
@@ -63,7 +63,7 @@ def test_the_newest_good_backup_cannot_be_deleted_but_a_cut_off_copy_can(ext, ca
 
 
 def test_a_folder_with_an_impossible_date_does_not_stop_the_cleanup(ext):
-    """Buatan orang, bukan backup: tidak dihitung, tidak dihapus, dan tidak menghentikan pembersihan."""
+    """Made by a person, not a backup: not counted, not deleted, and it does not stop the cleanup."""
     odd = "20260202-999999"
     (ext.root / odd).mkdir()
     prune(2, days=3650)
@@ -84,7 +84,7 @@ def test_one_folder_that_cannot_be_deleted_does_not_protect_the_older_ones(ext, 
     assert e.value.code == 1 and names(ext.root) == [EXT[1], EXT[2]] and EXT[1] in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------- pindahkan
+# ---------------------------------------------------------------- move
 
 
 @pytest.mark.parametrize("err", [errno.ENOSPC, errno.EIO])
@@ -103,7 +103,7 @@ def test_a_move_that_breaks_halfway_keeps_the_source(ext, monkeypatch, capsys, e
         L.move([INT[0]])
     out = capsys.readouterr().err
     assert e.value.code and INT[0] in out and "tidak dihapus" in out
-    assert INT[0] in names(ext.internal) and names(ext.root) == EXT, "tidak ada sisa .moving-*"
+    assert INT[0] in names(ext.internal) and names(ext.root) == EXT, "there must be no .moving-* leftovers"
 
 
 def test_a_cut_off_copy_cannot_be_moved(ext, capsys):
@@ -136,11 +136,11 @@ def test_a_source_that_cannot_be_deleted_is_reported(ext, monkeypatch, capsys):
         L.move([INT[0], INT[1]])
     err = capsys.readouterr().err
     assert e.value.code == 1 and INT[0] in err and "sumbernya tidak bisa dihapus" in err
-    assert names(ext.root) == [*INT, *EXT] and names(ext.internal) == [INT[0]], "yang lain tetap dipindah"
+    assert names(ext.root) == [*INT, *EXT] and names(ext.internal) == [INT[0]], "the others should still be moved"
 
 
 def test_a_moved_backup_keeps_its_time(ext):
-    """backup.sh menilai "sudah waktunya" dari waktu folder: yang dipindah tidak boleh tampak baru dibuat."""
+    """backup.sh judges "it is time" by the time of the folder: a moved one must not look newly created."""
     import os
 
     os.utime(ext.internal / INT[1], (1_700_000_000, 1_700_000_000))
@@ -163,7 +163,7 @@ def config(world, monkeypatch):  # noqa: F811
 
 
 def test_a_full_disk_does_not_reset_the_retention(config, monkeypatch, capsys):
-    """backup.conf yang terpotong dibaca sebagai bawaan (simpan 7): backup malam itu juga menghapus sisanya."""
+    """A truncated backup.conf is read as the defaults (keep 7): the backup of that very night would delete the rest."""
     import builtins
     import os
     from pathlib import Path
@@ -196,7 +196,7 @@ def test_a_full_disk_does_not_reset_the_retention(config, monkeypatch, capsys):
     monkeypatch.setattr(Path, "write_text", write_text)
     with pytest.raises((SystemExit, OSError)):
         config(keep=20)
-    assert B.bk_read_conf()[0] == 30, "pengaturan lama harus tetap berlaku"
+    assert B.bk_read_conf()[0] == 30, "the old settings must stay in effect"
     assert [p for p in os.listdir(B.BK_CONF.parent) if p.endswith(".tmp")] == []
 
 
@@ -209,8 +209,8 @@ def test_a_damaged_schedule_file_can_be_saved_again(config, capsys):
 
 
 def test_a_truncated_plist_never_breaks_backup_commands(config, monkeypatch, tmp_path, capsys):
-    """Plist XML yang terpotong melempar ExpatError, bukan ValueError. Satu plist rusak di LaunchAgents dulu membuat seluruh arsip konfigurasi
-    hilang dari backup tanpa pesan, dan `lab backup config get` (halaman Backup) gagal dengan traceback."""
+    """A truncated XML plist raises ExpatError, not ValueError. A single damaged plist in LaunchAgents used to make the whole configuration archive disappear
+    from the backup without a message, and `lab backup config get` (the Backup page) failed with a traceback."""
     from labcli import backupcatch, restore
 
     B.BK_PLIST.write_bytes(b"<?xml version")

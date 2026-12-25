@@ -1,9 +1,9 @@
-"""Akun proxy (Trojan, VLESS, VMess, Shadowsocks, Hysteria2) dari tautan, YAML Clash, atau langganan -> isian bersih untuk mihomo. Murni, tanpa jaringan
-kecuali resolve() (DNS).
+"""Proxy accounts (Trojan, VLESS, VMess, Shadowsocks, Hysteria2) from links, Clash YAML, or a subscription -> clean fields for mihomo. Pure, no network except
+resolve() (DNS).
 
-Masukan TIDAK dipercaya. Setiap akun disusun ulang dari daftar isian yang diizinkan; yang tidak dikenal dibuang (dialer-proxy, interface-name,
-routing-mark, smux, jalur berkas sertifikat, ...). Isian yang dikenal tetapi salah bentuk membuat akun itu ditolak, bukan ditebak.
-Galat hanya membawa kode (SKIP_TEXT), tidak pernah nilai: tautan, password, UUID, dan alamat adalah rahasia.
+The input is NOT trusted. Every account is rebuilt from a list of allowed fields; unknown fields are dropped (dialer-proxy, interface-name, routing-mark, smux,
+certificate file paths, ...). A known field with a wrong form gets the account rejected; nothing is guessed.
+Errors carry only a code (SKIP_TEXT), never a value: links, passwords, UUIDs, and addresses are secrets.
 """
 
 import base64
@@ -28,7 +28,7 @@ MAX_SERVERS = 600
 NAME_MAX = 48
 RESOLVE_S = 12
 
-# Alasan sebuah akun dilewati. Panel menerjemahkannya lewat katalog galat (err.px.skip_<kode>).
+# Reasons for skipping an account. The panel translates them through the error catalog (err.px.skip_<code>).
 SKIP_TEXT = {
     "type": "jenis akun atau transportnya belum didukung",
     "field": "isian akun tidak lengkap atau tidak valid",
@@ -42,14 +42,14 @@ SKIP_TEXT = {
 
 
 class Bad(ValueError):
-    """Satu akun tidak bisa dipakai; args[0] = kode di SKIP_TEXT."""
+    """One account cannot be used; args[0] = the code in SKIP_TEXT."""
 
 
 def bad(code):
     return Bad(code)
 
 
-# ------------------------------------------------------------------ pembaca isian
+# ------------------------------------------------------------------ field readers
 
 _TEXT = re.compile(r"[\x21-\x7e]+")
 _UUID = re.compile(r"[0-9a-fA-F]{8}-?(?:[0-9a-fA-F]{4}-?){3}[0-9a-fA-F]{12}")
@@ -59,7 +59,7 @@ _NONE = ("", "~", "null", "Null", "NULL")
 
 
 def text(v, limit=512, code="field"):
-    """Nilai sederhana sebagai teks yang aman ditulis ke konfigurasi ("" bila tidak diisi)."""
+    """A simple value as text that is safe to write into the configuration ("" when it is not filled in)."""
     if v is None or (isinstance(v, clashyaml.Plain) and v in _NONE):
         return ""
     if isinstance(v, bool) or not isinstance(v, (str, int)):
@@ -99,7 +99,7 @@ def first(v):
 
 
 def host_name(h):
-    """Alamat server atau nama TLS dalam bentuk baku; menolak penulisan IP yang tidak lazim (127.1, 0x7f000001, 2130706433)."""
+    """Server address or TLS name in canonical form; refuses unusual ways to write an IP (127.1, 0x7f000001, 2130706433)."""
     h = text(h, 253, "host").strip("[]")
     try:
         return str(ipaddress.ip_address(h))
@@ -116,14 +116,14 @@ def host_name(h):
 
 
 def pin(v):
-    """Sidik jari sertifikat: 64 heksadesimal (boleh bertitik dua). Bentuk lain ditolak supaya pin tidak pernah diabaikan diam-diam."""
+    """Certificate fingerprint: 64 hex digits (colons allowed). Any other form is refused, so that a pin is never silently ignored."""
     s = text(v, 128, "pin").replace(":", "").strip()
     if s and not re.fullmatch(r"[0-9a-fA-F]{64}", s):
         raise bad("pin")
     return s.lower()
 
 
-# ------------------------------------------------------------------ isian yang diizinkan
+# ------------------------------------------------------------------ allowed fields
 
 UTLS = ("chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq", "random", "randomized")
 SS_CIPHERS = (
@@ -141,7 +141,7 @@ SS_ALIAS = {
 
 
 def _tls(raw, out, sni_key):
-    """Isian TLS bersama. Mengembalikan True bila akun meminta sertifikat tidak diperiksa dan tidak ada pin yang menggantikannya."""
+    """The shared TLS fields. Returns True when the account asks to skip the certificate check and no pin takes its place."""
     sni = text(raw.get(sni_key) or raw.get("sni") or raw.get("servername"), 253)
     if sni:
         out[sni_key] = host_name(sni)
@@ -170,7 +170,7 @@ def _reality(raw, out):
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", key) or not re.fullmatch(r"(?:[0-9a-fA-F]{2}){0,8}", sid):
         raise bad("field")
     out["reality-opts"] = {"public-key": key, **({"short-id": sid} if sid else {})}
-    out.setdefault("client-fingerprint", "chrome")  # Reality butuh uTLS
+    out.setdefault("client-fingerprint", "chrome")  # Reality needs uTLS
     return True
 
 
@@ -189,7 +189,7 @@ def _header_host(o):
 
 
 def _network(raw, out, allowed):
-    """Transport. Jenis yang tidak dikenal ditolak: tanpa transport yang benar akun itu tidak akan pernah tersambung."""
+    """Transport. Unknown kinds are refused: without the right transport the account would never connect."""
     net = text(raw.get("network"), 16).lower() or "tcp"
     ws = sub(raw, "ws-opts")
     if net == "httpupgrade":
@@ -349,7 +349,7 @@ def _ss(raw, out):
 def _hysteria2(raw, out):
     out["password"] = text(raw.get("password") or raw.get("auth"), 256)
     insecure = _tls(raw, out, "sni")
-    out.pop("client-fingerprint", None)  # QUIC tidak memakai uTLS
+    out.pop("client-fingerprint", None)  # QUIC does not use uTLS
     ports = text(raw.get("ports"), 200).replace(" ", "")
     if ports:
         if not re.fullmatch(r"[0-9]{1,5}(?:-[0-9]{1,5})?(?:[,/][0-9]{1,5}(?:-[0-9]{1,5})?){0,20}", ports) or any(not 1 <= int(x) <= 65535 for x in re.findall(r"[0-9]+", ports)):
@@ -375,7 +375,7 @@ _CLEAN = {"trojan": _trojan, "vless": _vless, "vmess": _vmess, "ss": _ss, "hyste
 
 
 def clean(raw):
-    """dict mentah -> (isian untuk mihomo tanpa name, meminta_tanpa_verifikasi). skip-cert-verify TIDAK pernah ada di hasilnya."""
+    """raw dict -> (fields for mihomo without name, asks_to_skip_verification). skip-cert-verify is NEVER in the result."""
     if not isinstance(raw, dict):
         raise bad("field")
     t = text(raw.get("type"), 20).lower()
@@ -390,13 +390,13 @@ def clean(raw):
 
 
 def is_plain(p):
-    """Lalu lintas di antara Mac dan server ini tidak terenkripsi oleh protokolnya."""
+    """The traffic between the Mac and this server is not encrypted by the protocol itself."""
     if p["type"] == "vless":
         return not p.get("tls") and "encryption" not in p
     return p["type"] == "vmess" and p["cipher"] in ("none", "zero") and not p.get("tls")
 
 
-# ------------------------------------------------------------------ tautan
+# ------------------------------------------------------------------ links
 
 
 def b64(s):
@@ -417,12 +417,12 @@ def _dec(s):
 
 
 def _split(link):
-    """(userinfo, host, port, params, name). Tanpa urllib: pesan galatnya bisa memuat isi tautan."""
+    """(userinfo, host, port, params, name). Without urllib: its error messages can contain parts of the link."""
     body, _, name = link.partition("#")
     body = body.split("://", 1)[1]
     body, _, query = body.partition("?")
     user, _, addr = body.rpartition("@")
-    addr = addr.split("/", 1)[0]  # userinfo base64 boleh memuat '/'
+    addr = addr.split("/", 1)[0]  # base64 userinfo may contain '/'
     m = re.fullmatch(r"(\[[0-9A-Fa-f:.]+\]|[^:\[\]]+)(?::([0-9,\-]*))?", addr)
     if not m:
         raise bad("field")
@@ -435,7 +435,7 @@ def _split(link):
 
 
 def _from_query(q, net_default="tcp"):
-    """Parameter tautan yang sama untuk Trojan, VLESS, dan VMess gaya baru."""
+    """The link parameters shared by Trojan, VLESS, and new-style VMess."""
     net = (q.get("type") or net_default).lower()
     raw = {
         "sni": q.get("sni") or q.get("peer") or "",
@@ -535,7 +535,7 @@ def _link_ss(link):
 
 
 def _split_legacy_ss(inner, name):
-    user, _, addr = inner.rpartition("@")  # password boleh memuat '@' dan '#'
+    user, _, addr = inner.rpartition("@")  # the password may contain '@' and '#'
     m = re.fullmatch(r"(\[[0-9A-Fa-f:.]+\]|[^:\[\]]+):([0-9]+)", addr)
     if not m:
         raise bad("field")
@@ -557,7 +557,7 @@ _SCHEME = re.compile(r"([A-Za-z][A-Za-z0-9+.-]{1,15})://")
 
 
 def parse_link(link):
-    """Satu tautan -> dict mentah gaya Clash (masih harus lewat clean())."""
+    """One link -> a raw dict in Clash style (it still has to go through clean())."""
     m = _SCHEME.match(link)
     if not m or len(link) > 16384:
         raise bad("field")
@@ -567,11 +567,11 @@ def parse_link(link):
     return f(link)
 
 
-# ------------------------------------------------------------------ teks tempelan atau isi langganan
+# ------------------------------------------------------------------ pasted text or the contents of a subscription
 
 
 class Unreadable(ValueError):
-    """Isinya bukan daftar akun; args[0] = kode di UNREADABLE_TEXT."""
+    """The contents are not a list of accounts; args[0] = the code in UNREADABLE_TEXT."""
 
 
 UNREADABLE_TEXT = {
@@ -583,13 +583,13 @@ UNREADABLE_TEXT = {
 
 
 def subscription_url(s):
-    """URL bila seluruh teks hanya satu alamat http(s); selain itu ""."""
+    """The URL when the whole text is just one http(s) address; otherwise ""."""
     s = s.strip()
     return s if re.fullmatch(r"https?://[\x21-\x7e]{3,4096}", s, re.I) else ""
 
 
 def read_accounts(body, nested=False):
-    """Teks -> daftar isian mentah (dict) atau Bad untuk baris yang rusak. Melempar Unreadable."""
+    """Text -> a list of raw fields (dict), or Bad for a broken line. Raises Unreadable."""
     s = body.strip("\ufeff \t\r\n")
     if not s:
         raise Unreadable("empty")
@@ -623,11 +623,11 @@ def read_accounts(body, nested=False):
     raise Unreadable("unknown")
 
 
-# ------------------------------------------------------------------ nama tampil dan samaran
+# ------------------------------------------------------------------ display names and masking
 
 
 def mask_host(h):
-    """Cukup untuk membedakan server, tidak cukup untuk memakainya."""
+    """Enough to tell servers apart, not enough to use them."""
     try:
         ip = ipaddress.ip_address(h)
     except ValueError:
@@ -644,12 +644,12 @@ def secrets_of(p):
     return [x for x in out if isinstance(x, str) and x]
 
 
-# Bentuk yang disamarkan panel (core.Scrub): dibiarkan, ia akan memotong JSON daftar server di tengah.
+# Forms that the panel masks (core.Scrub): if they stayed in, it would cut the JSON of the server list in the middle.
 _LOOKS_SECRET = re.compile(r"(?i)(?:pass(?:word)?|token|secret|key)\s*[=:]|bearer\s")
 
 
 def show_name(name, p):
-    """Nama dari penyedia tidak dipercaya: tanpa karakter kendali atau pengubah arah teks, dan tidak boleh memuat rahasia akun atau tautan."""
+    """A name from the provider is not trusted: no control or text-direction characters, and it must not contain account secrets or links."""
     try:
         s = text(name if not isinstance(name, str) else "".join(" " if c in "\t\r\n" else c for c in name if not unicodedata.category(c).startswith("C") or c in "\t\r\n"), 4096)
     except Bad:
@@ -665,7 +665,7 @@ LABEL_MAX = 40
 
 
 def clean_label(v):
-    """Nama pilihan pengguna (koneksi atau server): None bila kosong, terlalu panjang, berisi karakter kendali, atau menyerupai tautan atau rahasia."""
+    """A name chosen by the user (connection or server): None when it is empty, too long, has control characters, or looks like a link or a secret."""
     if not isinstance(v, str) or any(unicodedata.category(c).startswith("C") for c in v):
         return None
     s = re.sub(r"\s+", " ", unicodedata.normalize("NFC", v)).strip()
@@ -673,7 +673,7 @@ def clean_label(v):
 
 
 def leaks(name, servers):
-    """Nama memuat password, kunci, atau alamat salah satu akunnya?"""
+    """Does the name contain the password, the key, or the address of one of its accounts?"""
     low = name.lower()
     return any(x["proxy"]["server"] in low or any(len(v) > 3 and v.lower() in low for v in secrets_of(x["proxy"])) for x in servers)
 
@@ -682,8 +682,8 @@ _HASH = re.compile(r"(?=[a-f-]*[0-9])(?=[0-9-]*[a-f])[0-9a-f][0-9a-f-]{7,}(?: \(
 
 
 def server_name(x, labels=None):
-    """Nama server untuk ditampilkan: pilihan pengguna, lalu nama dari akunnya. Nama acak atau kosong diganti jenis dan alamat tersamar.
-    x["name"] sendiri tidak diubah karena ikut menentukan kunci server."""
+    """The server name to show: the user's choice, then the name from its account. A random or empty name is replaced by the type and the masked address.
+    x["name"] itself is not changed because it helps to determine the server key."""
     if labels and x["key"] in labels:
         return labels[x["key"]]
     host = mask_host(x["proxy"]["server"])
@@ -693,7 +693,7 @@ def server_name(x, labels=None):
 
 
 def slug(name, taken):
-    """Id koneksi dari namanya: huruf kecil, angka, dan '-', belum dipakai."""
+    """A connection id from its name: lowercase letters, digits, and '-', not in use yet."""
     s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
     s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
     s = re.sub(r"^[^a-z]+", "", s)[:16].strip("-")
@@ -705,15 +705,15 @@ def slug(name, taken):
     return out
 
 
-# ------------------------------------------------------------------ alamat
+# ------------------------------------------------------------------ addresses
 
 
 def classify_ip(ip):
-    """public | private | loopback. "loopback" juga untuk alamat yang tidak pernah masuk akal sebagai server (0.0.0.0, link-local, multicast)."""
+    """public | private | loopback. "loopback" also covers addresses that never make sense as a server (0.0.0.0, link-local, multicast)."""
     ip = ipaddress.ip_address(ip)
     if ip.version == 6:
         inner = ip.ipv4_mapped or ip.sixtofour or (ipaddress.ip_address(int(ip) & 0xFFFFFFFF) if ip in ipaddress.ip_network("64:ff9b::/96") else None)
-        if inner is None and int(ip) >> 32 == 0:  # ::a.b.c.d gaya lama, termasuk :: dan ::1
+        if inner is None and int(ip) >> 32 == 0:  # old style ::a.b.c.d, including :: and ::1
             return "loopback"
         if inner is not None:
             return classify_ip(inner)
@@ -728,15 +728,15 @@ def lookup(host):
     return sorted({a[4][0].split("%")[0] for a in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)})
 
 
-# Nama server VPN dicari langsung dari Mac lewat DNS terenkripsi, bukan lewat DNS macOS: selama Semua aplikasi menyala DNS macOS lewat koneksi
-# itu sendiri, jadi sesudah putus keduanya akan saling menunggu.
+# VPN server names are looked up directly from the Mac through encrypted DNS, not through macOS DNS: while All apps is on, macOS DNS goes through the connection
+# itself, so after it drops the two would wait for each other.
 OWN_DNS = ("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query")
 PLAIN_DNS = ("udp://1.1.1.1:53", "udp://8.8.8.8:53")
 LOCAL_NAMES = ("local", "lan", "home", "internal", "arpa", "localhost", "test", "invalid", "ts.net")
 
 
 def public_name(host):
-    """Nama host di internet: bukan alamat IP dan bukan nama jaringan sendiri, yang hanya dikenal DNS macOS."""
+    """A host name on the internet: not an IP address and not a name of the local network, which only macOS DNS knows."""
     from labcli.core import active_tlds
 
     try:
@@ -748,7 +748,7 @@ def public_name(host):
 
 
 def resolve(hosts, seconds=RESOLVE_S, workers=32):
-    """{host: [ip]}; nama yang tidak terjawab sampai batas waktu bernilai []. Thread daemon supaya DNS yang macet tidak menahan lab."""
+    """{host: [ip]}; a name without an answer by the time limit gets []. Daemon threads, so that a stuck DNS does not hold up lab."""
     out, todo, done = {}, queue.Queue(), queue.Queue()
     for h in dict.fromkeys(hosts):
         try:
@@ -782,19 +782,19 @@ def resolve(hosts, seconds=RESOLVE_S, workers=32):
 
 
 def address_problem(ips, manual):
-    """Kode alasan penolakan alamat, atau "". Satu saja jawaban DNS yang terlarang sudah cukup untuk menolak."""
+    """Reason code for refusing an address, or "". One forbidden DNS answer is already enough to refuse it."""
     kinds = {classify_ip(i) for i in ips}
     if "loopback" in kinds:
         return "loopback"
     return "private" if "private" in kinds and not manual else ""
 
 
-# ------------------------------------------------------------------ gabungan
+# ------------------------------------------------------------------ putting it together
 
 
 def build(raws, manual, salt, resolver=None):
-    """(daftar server, {kode: jumlah yang dilewati}). Server: {key, name, insecure, proxy}. key = HMAC identitas, jadi pilihan bertahan saat langganan
-    diperbarui tanpa membocorkan alamatnya."""
+    """(server list, {code: number skipped}). Server: {key, name, insecure, proxy}. key = HMAC of the identity, so a selection survives a subscription update
+    without revealing the address."""
     skipped = {}
 
     def skip(code, n=1):

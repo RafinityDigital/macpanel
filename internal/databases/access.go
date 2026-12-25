@@ -51,7 +51,7 @@ func DBPasswd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	a.Record(w, ss, a.ClientIP(r), "db_passwd", engine+"/"+name, a.Mutate(args, stdin))
 }
 
-// DBCreds menampilkan kredensial proyek (rahasia). Hanya admin, selalu step-up, dicatat di audit tanpa isi.
+// DBCreds shows the credentials of a project (secret). Admin only, always with step-up, recorded in the audit log without the contents.
 func DBCreds(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	engine, name, ok := dbParams(w, r)
 	if !ok {

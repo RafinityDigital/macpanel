@@ -4,12 +4,12 @@ import { useNoteExpire } from "../ui/useExpire";
 
 export type Note = { tone: "ok" | "bad"; text: string } | null;
 
-/** Satu aksi pada satu waktu untuk satu kartu: tombol terkunci selama berjalan, lalu data dimuat ulang dan hasilnya tampil. */
+/** One action at a time per card: the buttons are locked while it runs, then the data is reloaded and the result is shown. */
 export function useAct(reload: () => Promise<unknown>) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
-  /** true bila berhasil. okText kosong = tanpa pesan (hasilnya sudah terlihat di kartu); fungsi = kalimatnya bergantung pada hasilnya. */
+  /** true on success. Empty okText = no message (the result is already visible in the card); a function = the sentence depends on the result. */
   const act = async (key: string, run: () => Promise<unknown>, okText: string | (() => string) = ""): Promise<boolean> => {
     setBusy(key);
     setNote(null);
@@ -21,7 +21,7 @@ export function useAct(reload: () => Promise<unknown>) {
       return true;
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });
-      void reload().catch(() => undefined); // aksi yang gagal pun bisa mengubah keadaan; kartunya tidak boleh menampilkan yang lama
+      void reload().catch(() => undefined); // even a failed action can change the state; the card must not show the old one
       return false;
     } finally {
       setBusy("");

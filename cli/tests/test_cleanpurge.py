@@ -10,7 +10,7 @@ NOW = 2_000_000_000.0
 
 
 def mk(home, rel, node=True, lock=True, age_days=60, git=False, nm_files=3):
-    """Proyek dengan node_modules (atau vendor) dan umur tertentu. Mengembalikan folder proyek."""
+    """A project with node_modules (or vendor) and a given age. Returns the project folder."""
     proj = home / rel
     proj.mkdir(parents=True, exist_ok=True)
     dep = "node_modules" if node else "vendor"
@@ -117,7 +117,7 @@ def test_each_lockfile_kind_counts(home):
 def test_dirs_named_vendor_or_node_modules_without_manifest_are_ignored(home):
     (home / "site/resources/views/vendor").mkdir(parents=True)
     (home / "site/public/vendor").mkdir(parents=True)
-    (home / "site/composer.json").write_text("{}")  # manifest di akar, vendor di dalam subfolder
+    (home / "site/composer.json").write_text("{}")  # manifest at the root, vendor in a subfolder
     (home / "lonely/node_modules").mkdir(parents=True)
     assert sc(home)["rows"] == []
 
@@ -174,7 +174,7 @@ def test_nginx_root_that_is_an_ancestor_of_the_project_serves_it(home):
     rows = by_project(sc(home, **fns(served=[os.path.realpath(home / "web")])))
     assert rows["~/web/a"]["state"] == "served" and rows["~/other/b"]["state"] == "ok"
     rows = by_project(sc(home, **fns(served=[os.path.realpath(home / "web-lain")])))
-    assert rows["~/web/a"]["state"] == "ok"  # prefiks nama tanpa pemisah bukan hubungan
+    assert rows["~/web/a"]["state"] == "ok"  # a name prefix without a separator is not a relation
 
 
 def test_served_roots_parses_nginx_conf_including_disabled_and_root_alias_and_infra_root(tmp_path):
@@ -223,7 +223,7 @@ def test_infra_root_is_not_scanned_hidden_library_and_symlinks_are_skipped(home,
 
 
 def test_depth_limit_and_time_limit_and_unreadable(home, monkeypatch):
-    mk(home, "a/b/c/d/e/f", age_days=90)  # kedalaman 6 -> masih terbaca
+    mk(home, "a/b/c/d/e/f", age_days=90)  # depth 6 -> still read
     mk(home, "a/b/c/d/e/f/g/too-deep", age_days=90)
     assert [r["project"] for r in sc(home)["rows"]] == ["~/a/b/c/d/e/f"]
     ticks = iter([0.0] + [100.0] * 100)
@@ -250,7 +250,7 @@ def test_rows_capped_sorted_and_flagged_truncated(home, monkeypatch):
     assert res["rows"][0]["bytes"] >= res["rows"][1]["bytes"]
 
 
-# ---------- penghapusan ----------
+# ---------- deletion ----------
 def ids_of(home, **kw):
     return {r["project"]: r["id"] for r in cleanpurge.scan(home, now=NOW, **{**fns(), **kw})["rows"]}
 
@@ -470,15 +470,15 @@ def test_apply_removes_deleted_ids_from_saved_scan_and_recomputes_totals_but_pre
     ids = ids_of(home)
     before = cleanpurge.load(tmp_path / "pg.json")
     run(home, [ids["~/a"]], False, tmp_path)
-    assert cleanpurge.load(tmp_path / "pg.json") == before  # pratinjau tidak mengubah
+    assert cleanpurge.load(tmp_path / "pg.json") == before  # a preview changes nothing
     real = cleanpurge._rmtree
     monkeypatch.setattr(cleanpurge, "_rmtree", lambda p: "ditolak" if p.parent.name == "b" else real(p))
     run(home, [ids["~/a"], ids["~/b"]], True, tmp_path)
     after = cleanpurge.load(tmp_path / "pg.json")
     left = {r["project"] for r in after["rows"]}
-    assert left == {"~/b", "~/recent"}, left  # a terhapus dicoret; b gagal tetap ada
+    assert left == {"~/b", "~/recent"}, left  # a was deleted and is crossed off; b failed and stays
     assert after["total"] == sum(r["bytes"] for r in after["rows"]) and after["ok_total"] == next(r["bytes"] for r in after["rows"] if r["project"] == "~/b")
-    assert after["complete"] is True and after["days"] == 30  # field lain utuh
+    assert after["complete"] is True and after["days"] == 30  # other fields intact
 
 
 def test_forget_is_safe_without_saved_scan_corrupt_file_or_empty_ids(tmp_path):

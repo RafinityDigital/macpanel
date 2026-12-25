@@ -9,7 +9,7 @@ async function load() {
 }
 
 describe("format", () => {
-  it("fmtDur: detik, menit, jam, tidak negatif", async () => {
+  it("fmtDur: seconds, minutes, hours, never negative", async () => {
     const { fmtDur } = await load();
     expect(fmtDur(0)).toBe("0s");
     expect(fmtDur(59)).toBe("59s");
@@ -18,12 +18,12 @@ describe("format", () => {
     expect(fmtDur(3700)).toBe("1h 01m");
     expect(fmtDur(-5)).toBe("0s");
   });
-  it("lastLine: baris terakhir yang berisi", async () => {
+  it("lastLine: the last line that is not empty", async () => {
     const { lastLine } = await load();
     expect(lastLine("a\nb\n\n  \n")).toBe("b");
     expect(lastLine("")).toBe("");
   });
-  it("jobLabel: terjemahan bila ada, mentah bila tidak", async () => {
+  it("jobLabel: the translation if there is one, otherwise raw", async () => {
     const { jobLabel } = await load();
     expect(jobLabel("docker_app_install phpmyadmin")).toMatch(/phpmyadmin/);
     expect(jobLabel("docker_app_install phpmyadmin")).not.toMatch(/docker_app_install/);
@@ -36,14 +36,14 @@ describe("format", () => {
   });
 });
 
-describe("sinkronisasi job aktif", () => {
+describe("synchronizing active jobs", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     getMock.mockReset();
   });
   afterEach(() => vi.useRealTimers());
 
-  it("job aktif dari server dipantau lagi setelah reload, tanpa duplikat", async () => {
+  it("active jobs from the server are tracked again after a reload, without duplicates", async () => {
     const { syncActiveJobs, useTrackedJobs } = await load();
     void useTrackedJobs;
     getMock.mockImplementation(async (path: string) => {
@@ -53,17 +53,17 @@ describe("sinkronisasi job aktif", () => {
     await syncActiveJobs();
     await syncActiveJobs();
     const mod = await import("./jobs");
-    // modul yang sama (tanpa resetModules) berbagi state
+    // the same module (without resetModules) shares state
     expect(getMock.mock.calls.filter((c) => c[0] === "/api/jobs/active").length).toBe(2);
     await vi.advanceTimersByTimeAsync(700);
     expect(getMock.mock.calls.filter((c) => c[0] === "/api/jobs/7").length).toBe(1);
     expect(mod.isActive("berjalan")).toBe(true);
   });
 
-  it("offset jam server dipakai untuk lama berjalan", async () => {
+  it("the server clock offset is used for the elapsed time", async () => {
     const { syncActiveJobs, elapsedSec } = await load();
     const browserNow = Math.floor(Date.now() / 1000);
-    // jam server 1000 dtk lebih maju dari browser; job mulai 30 dtk lalu menurut jam server
+    // the server clock is 1000 s ahead of the browser; the job started 30 s ago by the server clock
     getMock.mockResolvedValue({ jobs: [], now: browserNow + 1000 });
     await syncActiveJobs();
     expect(elapsedSec({ at: browserNow + 970, started: browserNow + 970, status: "berjalan" })).toBe(30);
@@ -71,13 +71,13 @@ describe("sinkronisasi job aktif", () => {
     expect(elapsedSec({ at: 0, started: 0, status: "berjalan" })).toBe(0);
   });
 
-  it("gagal jaringan tidak melempar dan tidak mengubah apa pun", async () => {
+  it("a network failure does not throw and changes nothing", async () => {
     const { syncActiveJobs } = await load();
     getMock.mockRejectedValue(new Error("putus"));
     await expect(syncActiveJobs()).resolves.toBeUndefined();
   });
 
-  it("antre berubah menjadi berjalan, selesai memanggil onDone", async () => {
+  it("queued becomes running, finishing calls onDone", async () => {
     const { trackJob } = await load();
     const seq = [
       { status: "antre", output: "" },
@@ -93,7 +93,7 @@ describe("sinkronisasi job aktif", () => {
     expect(done.mock.calls[0][0].status).toBe("ok");
   });
 
-  it("sinkronisasi memperbarui status antre menjadi berjalan pada job yang sudah dipantau", async () => {
+  it("a sync updates the status from queued to running on a job that is already tracked", async () => {
     const { syncActiveJobs, snapshotJobs } = await load();
     const row = (status: string) => ({ jobs: [{ id: 5, at: 100, started: status === "antre" ? 0 : 130, ended: 0, action: "deploy x", status, user: "u", code: 0, size: 0 }], now: 200 });
     getMock.mockImplementation(async (path: string) => (path === "/api/jobs/active" ? row("antre") : { status: "antre", output: "" }));
@@ -106,19 +106,19 @@ describe("sinkronisasi job aktif", () => {
     expect(j?.started).toBe(130);
   });
 
-  it("jawaban daftar aktif yang terlambat tidak menghidupkan lagi pekerjaan yang sudah selesai (dulu 'Berjalan' menetap di baki)", async () => {
+  it("a late response of the active list does not revive a job that has finished (before: 'Running' stayed in the tray)", async () => {
     const { syncActiveJobs, snapshotJobs } = await load();
     const active = { jobs: [{ id: 6, at: 100, started: 130, ended: 0, action: "deploy x", status: "berjalan", user: "u", code: 0, size: 0 }], now: 200 };
     getMock.mockImplementation(async (path: string) => (path === "/api/jobs/active" ? active : { status: "gagal", output: "x" }));
     await syncActiveJobs();
-    await vi.advanceTimersByTimeAsync(700); // pemantauan membaca hasil akhirnya lalu berhenti
+    await vi.advanceTimersByTimeAsync(700); // tracking reads the final result and then stops
     expect(snapshotJobs().find((j) => j.id === 6)?.status).toBe("gagal");
-    await syncActiveJobs(); // daftar yang disusun server sebelum pekerjaannya selesai
+    await syncActiveJobs(); // a list the server put together before the job finished
     expect(snapshotJobs().find((j) => j.id === 6)?.status).toBe("gagal");
   });
 
-  it("setelah 35 menit masih aktif: tetap dipantau lebih jarang, dan onDone dipanggil saat selesai", async () => {
-    // Ganti versi database dan pindah data Docker boleh berjalan sampai 3 jam (CutoverLimit di server).
+  it("still active after 35 minutes: tracked less often, and onDone is called when it finishes", async () => {
+    // Changing the database version and moving the Docker data may take up to 3 hours (CutoverLimit on the server).
     const { trackJob } = await load();
     let status = "berjalan";
     getMock.mockImplementation(async (path: string) => (path === "/api/jobs/active" ? { jobs: [], now: 0 } : { status, output: "x" }));

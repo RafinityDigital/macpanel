@@ -10,7 +10,7 @@ import { EmptyState, type EmptyProps } from "./features/ui/EmptyState";
 
 export { EmptySearch, EmptyState, searchEmpty, type EmptyAction, type EmptyKind, type EmptyProps } from "./features/ui/EmptyState";
 
-/** useLoad: muat data dengan status memuat/galat/kosong yang konsisten (R-27). */
+/** useLoad: loads data with a consistent loading/error/empty state. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
@@ -43,7 +43,8 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 
 export type SkeletonKind = "rows" | "cards" | "chart";
 
-/** Kerangka isi saat memuat: bentuknya meniru isi (baris tabel, kartu angka, grafik) supaya tata letak tidak melompat. Muncul setelah jeda singkat agar muatan cepat tidak berkedip. */
+/** Outline of the content while loading: its shape imitates the content (table rows, number cards, charts) so that the layout does not jump. Appears after a
+ *  short delay, so that fast loads do not flicker. */
 export function Skeleton({ kind = "rows" }: { kind?: SkeletonKind }) {
   const t = useT();
   return (
@@ -73,7 +74,7 @@ export function Skeleton({ kind = "rows" }: { kind?: SkeletonKind }) {
   );
 }
 
-// Pesan server untuk situs yang foldernya di luar ~/MacPanel/wwwroot: bukan galat, fitur itu memang tidak tersedia lewat panel.
+// Server message for sites whose folder is outside ~/MacPanel/wwwroot: not an error, that feature is simply not available through the panel.
 export const OUTSIDE_ROOT = /di bawah ~\/MacPanel\/wwwroot/;
 
 export function OutsideNotice() {
@@ -89,10 +90,10 @@ export function OutsideNotice() {
   );
 }
 
-/** Pesan galat server sering huruf kecil semua ("gagal membaca ..."); tampilkan sebagai kalimat. */
+/** Server error messages are often all lower case ("could not read ..."); show them as a sentence. */
 export const sentence = (m: string) => (m ? m.charAt(0).toUpperCase() + m.slice(1) : m);
 
-/** Galat memuat: satu baris dengan tombol coba lagi. `stale`: data terakhir masih tampil di bawahnya. */
+/** Load error: one line with a retry button. `stale`: the last data is still shown below it. */
 function LoadError({ error, onRetry, stale }: { error: string; onRetry?: () => void; stale?: boolean }) {
   const t = useT();
   return (
@@ -115,16 +116,16 @@ function LoadError({ error, onRetry, stale }: { error: string; onRetry?: () => v
 }
 
 /**
- * Memuat / galat / kosong / isi. Kosong: beri `emptyState` (jenis, judul, keterangan, aksi; lihat EmptyState).
- * `emptyText` lama tetap diterima demi kompatibilitas, tetapi kode panel memakai `emptyState` (dijaga empty.guard.test.ts).
- * `stale`: data sebelumnya sudah ada (`stale={!!q.data}`). Muat ulang yang gagal lalu tidak menghapus isi: galat tampil di atasnya.
+ * Loading / error / empty / content. Empty: pass `emptyState` (kind, title, description, action; see EmptyState).
+ * The old `emptyText` is still accepted for compatibility, but panel code uses `emptyState` (guarded by empty.guard.test.ts).
+ * `stale`: earlier data is there (`stale={!!q.data}`). A failed reload then does not remove the content: the error is shown above it.
  */
 export function State({ loading, error, empty, emptyText, emptyState, onRetry, skeleton, stale, children }: { loading: boolean; error: string; empty?: boolean; emptyText?: string; emptyState?: EmptyProps; onRetry?: () => void; skeleton?: SkeletonKind; stale?: boolean; children: ReactNode }) {
   const t = useT();
   if (error && OUTSIDE_ROOT.test(error)) return <OutsideNotice />;
   if (error && !stale) return <LoadError error={error} onRetry={onRetry} />;
   if (loading) return <Skeleton kind={skeleton} />;
-  // Susunannya sama dengan dan tanpa galat, supaya isi (formulir, dialog) tidak dipasang ulang saat galat muncul atau hilang.
+  // The structure is the same with and without an error, so that the content (forms, dialogs) is not remounted when an error appears or disappears.
   return (
     <>
       {error && <LoadError error={error} onRetry={onRetry} stale />}
@@ -135,7 +136,7 @@ export function State({ loading, error, empty, emptyText, emptyState, onRetry, s
 
 export type Tone = "ok" | "warn" | "bad" | "info" | "mute";
 
-/** Bentuk status: lingkaran = hidup, kotak = mati, cincin = belum aktif, segitiga = peringatan. Selalu bersama teks. */
+/** Status shapes: circle = on, square = off, ring = not active yet, triangle = warning. Always together with text. */
 export function Mark({ tone }: { tone: Tone }) {
   return (
     <svg className={`mark mark-${tone === "mute" ? "off" : tone}`} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
@@ -147,7 +148,7 @@ export function Mark({ tone }: { tone: Tone }) {
   );
 }
 
-/** Label jenis tanpa keadaan ("SSD", "Eksternal", "Sistem", "APFS"). Chip dipakai hanya untuk status: cincin di Chip "mute" berarti belum aktif. */
+/** Label for a type without a state ("SSD", "External", "System", "APFS"). Chip is used only for status: the ring in a "mute" Chip means not active yet. */
 export function Tag({ children }: { children: ReactNode }) {
   return <span className="fs-tag">{children}</span>;
 }
@@ -161,7 +162,7 @@ export function Chip({ tone = "mute", children, busy }: { tone?: Tone; children:
   );
 }
 
-/** Muat data berkala (mis. status layanan). Berhenti saat tab tersembunyi. */
+/** Loads data periodically (e.g. service status). Stops while the tab is hidden. */
 export function usePoll<T>(fn: () => Promise<T>, everyMs: number, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
@@ -204,7 +205,7 @@ export function statusTone(s: string): Tone {
   return "mute";
 }
 
-/** Kartu. `icon` memberi judul bentuk baku halaman Sistem: ikon 18 px sewarna teks di kiri judul. */
+/** Card. `icon` gives the title the standard form of the System page: an 18 px icon in the text color to the left of the title. */
 export function Card({ title, icon: Icon, action, children, className = "" }: { title?: ReactNode; icon?: LucideIcon; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`card ${className}`}>
@@ -247,18 +248,18 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-/** Dialog yang sedang terbuka, yang teratas di akhir: hanya dia yang menjawab Esc dan Tab (mis. kata sandi ulang di atas konfirmasi). */
+/** The open dialogs, the top one last: only that one responds to Esc and Tab (e.g. the step-up password on top of a confirmation). */
 const openModals: HTMLElement[] = [];
 
-/** Dialog: fokus masuk dan terkunci di dalam, Escape menutup, fokus kembali ke pemicu. */
+/** Dialog: the focus goes in and stays locked inside, Escape closes, the focus returns to the trigger. */
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const tid = useId();
-  // onClose sering berupa fungsi baru tiap render induk; lewat ref supaya efek (fokus awal + pemulihan fokus) hanya berjalan sekali per buka.
+  // onClose is often a new function on every parent render; through a ref, so that the effect (initial focus + focus restore) only runs once per opening.
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  /** Kontrol terakhir yang berfokus di dalam dialog. */
+  /** The last control that had the focus inside the dialog. */
   const last = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -267,7 +268,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     const top = () => openModals[openModals.length - 1] === node;
     const focusable = () => Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])')).filter((el) => el.checkVisibility?.() ?? true);
     (node.querySelector<HTMLElement>("[data-autofocus]") ?? focusable()[0] ?? node).focus();
-    // Dipasang di document, bukan di dialog: tombol yang dimatikan saat memproses membuang fokus ke <body>, dan sejak itu dialog tidak menerima tombol apa pun.
+    // Attached to document, not to the dialog: a button disabled while processing drops the focus to <body>, and from then on the dialog receives no keys.
     const onKey = (e: KeyboardEvent) => {
       if (!top()) return;
       if (e.key === "Escape") {
@@ -276,12 +277,12 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       } else if (e.key === "Tab") {
         const f = focusable();
         const at = document.activeElement;
-        if (at && at !== node && node.contains(at) && at !== (e.shiftKey ? f[0] : f[f.length - 1])) return; // di tengah dialog: urutan bawaan browser
+        if (at && at !== node && node.contains(at) && at !== (e.shiftKey ? f[0] : f[f.length - 1])) return; // mid-dialog: the browser's default order
         e.preventDefault();
         ((e.shiftKey ? f[f.length - 1] : f[0]) ?? node).focus();
       }
     };
-    // Jaring terakhir (mis. kelompok radio, yang hanya punya satu perhentian Tab): fokus yang lolos ke belakang dialog ditarik kembali.
+    // Last safety net (e.g. a radio group, which has only one Tab stop): focus that escapes behind the dialog is pulled back.
     const onFocus = (e: FocusEvent) => {
       if (node.contains(e.target as Node)) last.current = e.target as HTMLElement;
       else if (top()) (focusable()[0] ?? node).focus();
@@ -295,12 +296,12 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       document.removeEventListener("focusin", onFocus);
       openModals.splice(openModals.indexOf(node), 1);
       if (!openModals.length) document.body.classList.remove("modal-open");
-      // Pemicunya bisa ikut terhapus (baris yang baru dihapus) atau sedang dimatikan (aksinya masih berjalan): fokus ke isi halaman, bukan ke awal dokumen.
+      // The trigger may be gone (a row just deleted) or disabled (its action still runs): the focus goes to the page content, not to the start of the document.
       if (prev?.isConnected) prev.focus?.();
       if (document.activeElement !== prev) document.getElementById("main")?.focus({ preventScroll: true });
     };
   }, []);
-  // Tombol yang tadi dimatikan sudah hidup lagi (aksi gagal): kembalikan fokus ke sana supaya bisa langsung diulang.
+  // The button that was disabled is active again (the action failed): return the focus to it so that it can be repeated right away.
   useEffect(() => {
     if (document.activeElement === document.body && last.current?.tagName === "BUTTON" && last.current.isConnected) last.current.focus();
   });
@@ -309,7 +310,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       className="scrim"
       onMouseDown={(e) => {
         if (e.target !== e.currentTarget) return;
-        e.preventDefault(); // tanpa ini browser memindahkan fokus ke <body> sesudah fokus dikembalikan ke pemicunya
+        e.preventDefault(); // without this the browser moves the focus to <body> after it was returned to the trigger
         onClose();
       }}
     >
@@ -326,8 +327,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   );
 }
 
-/** Konfirmasi aksi merusak: pengguna mengetik ulang kata kunci. Kata sandi ulang diminta otomatis oleh api(). */
-/** `blocked` = syarat di `body` belum terpenuhi (mis. rencana belum tampil), tombol konfirmasi tetap mati walau katanya sudah diketik. */
+/** Confirmation of a destructive action: the user retypes a keyword. api() asks for the step-up password automatically. */
+/** `blocked` = a condition in `body` is not met yet (e.g. the plan is not shown yet), the confirm button stays disabled even if the word has been typed. */
 export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onClose }: { title: string; body: ReactNode; word: string; verb: string; blocked?: boolean; onConfirm: () => Promise<void>; onClose: () => void }) {
   const t = useT();
   const [typed, setTyped] = useState("");
@@ -384,7 +385,7 @@ export function Alert({ tone = "bad", children }: { tone?: "bad" | "ok" | "warn"
   );
 }
 
-/** Deret tab. Isinya wajib dibungkus <TabPanel id={tab aktif}> supaya aria-controls menunjuk elemen yang ada. */
+/** A row of tabs. The content must be wrapped in <TabPanel id={active tab}> so that aria-controls points to an existing element. */
 export function Tabs({ tabs, value, onChange, label }: { tabs: { id: string; label: string }[]; value: string; onChange: (id: string) => void; label: string }) {
   const onKey = (e: React.KeyboardEvent, i: number) => {
     let n = i;
@@ -410,7 +411,7 @@ export function Tabs({ tabs, value, onChange, label }: { tabs: { id: string; lab
   );
 }
 
-/** Isi tab yang sedang dipilih di <Tabs>. */
+/** Content of the tab chosen in <Tabs>. */
 export function TabPanel({ id, children }: { id: string; children: ReactNode }) {
   return (
     <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className="tabpanel">

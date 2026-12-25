@@ -1,6 +1,6 @@
-// Dimuat sebagai berkas terpisah (CSP melarang skrip inline). Mencegah kilatan tema dan gaya saat halaman dibuka.
+// Loaded as a separate file (the CSP forbids inline scripts). Keeps the theme and the style from flashing when the page opens.
 (function () {
-  // Latar tiap gaya [terang, gelap]; yang pertama = gaya bawaan. Harus sama dengan src/skins.ts (dijaga skins.test.ts).
+  // Background of each style [light, dark]; the first one = the default style. Must match src/skins.ts (guarded by skins.test.ts).
   var SKINS = {
     studio: ["#e9e8e4", "#1a1a19"],
     kertas: ["#f6f1e7", "#1b1813"],

@@ -1,5 +1,5 @@
-// Package domain: pengaturan akhiran domain lokal global (.lab, .test, ...). Logika ada di `lab domain`; di sini hanya validasi
-// masukan, step-up, dan aksi yang butuh password sudo (dnsmasq dan /etc/resolver).
+// Package domain: the global setting for the local domain suffix (.lab, .test, ...). The logic is in `lab domain`; only input validation, step-up, and the
+// actions that need the sudo password (dnsmasq and /etc/resolver) are here.
 package domain
 
 import (
@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Status: akhiran sekarang, situs yang akan ikut berubah, DNS, sertifikat, dan rujukan yang perlu perhatian (hanya membaca).
+// Status: the current suffix, the sites that will change with it, DNS, the certificate, and references that need attention (read-only).
 func Status(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"domain", "status"}, 60*time.Second, "gagal membaca status domain lokal")
 }
@@ -30,7 +30,7 @@ func validTLD(w http.ResponseWriter, t string) bool {
 	return true
 }
 
-// Check memeriksa calon akhiran dan menampilkan rencana (nama situs sebelum dan sesudah). Tidak mengubah apa pun.
+// Check checks a candidate suffix and shows the plan (site names before and after). Changes nothing.
 func Check(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	var in tldIn
 	if !core.DecodeJSON(w, r, &in) || !validTLD(w, in.TLD) {
@@ -39,7 +39,7 @@ func Check(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	core.LabJSON(a, w, []string{"domain", "check", in.TLD}, 60*time.Second, "gagal memeriksa akhiran domain")
 }
 
-// Set mengganti akhiran. Nama lama tetap dilayani berdampingan sampai Finish. Wajib: step-up, password sudo, dan mengetik ulang akhiran barunya.
+// Set changes the suffix. The old names are still served side by side until Finish. Required: step-up, the sudo password, and typing the new suffix again.
 func Set(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in tldIn
 	if !core.DecodeJSON(w, r, &in) || !validTLD(w, in.TLD) {
@@ -53,7 +53,7 @@ func Set(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)
 	if in.AcceptRisk {
 		args = append(args, "--accept-risk")
 	}
-	if !a.LockOr409(w) { // satu aksi mutasi pada satu waktu
+	if !a.LockOr409(w) { // one mutating action at a time
 		return
 	}
 	defer a.Mu.Unlock()
@@ -61,12 +61,12 @@ func Set(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)
 	in.Password = ""
 }
 
-// Finish mematikan nama lama setelah semua perangkat memakai akhiran baru.
+// Finish turns off the old names once all devices use the new suffix.
 func Finish(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	simple(a, w, r, ss, "finish", "domain_finish")
 }
 
-// Rollback membatalkan migrasi yang belum diselesaikan dan memulihkan cadangan.
+// Rollback undoes a migration that is not finished yet and restores the backup.
 func Rollback(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	simple(a, w, r, ss, "rollback", "domain_rollback")
 }

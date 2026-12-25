@@ -28,7 +28,7 @@ func to64(v uint32, n int) string {
 	return string(s)
 }
 
-// apr1 menghitung hash $apr1$ (Apache MD5) yang dipahami nginx auth_basic.
+// apr1 computes the $apr1$ hash (Apache MD5) that nginx auth_basic understands.
 func apr1(pw, salt string) string {
 	p, sl := []byte(pw), []byte(salt)
 	alt := md5.Sum(append(append(append([]byte{}, p...), sl...), p...))
@@ -231,7 +231,7 @@ var tailnetNets = func() []*net.IPNet {
 	return out
 }()
 
-// inTailnet benar bila IP atau CIDR berada seluruhnya di dalam rentang yang sudah diizinkan tailnet_only.
+// inTailnet is true when an IP or CIDR lies entirely inside the ranges that tailnet_only already allows.
 func inTailnet(s string) bool {
 	var ip net.IP
 	var bits int
@@ -280,13 +280,13 @@ func aliasOK(a *core.App, alias string) bool {
 
 var hostLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
-// publicHostOK: nama host umum (mis. mesin.tailnet.ts.net atau contoh.com). Tanpa wildcard, tanpa IP, tanpa TLD lokal
-// (akhiran lokal milik aliasOK), minimal dua label. Nama ini tidak mendapat sertifikat lokal.
+// publicHostOK: a public host name (e.g. machine.tailnet.ts.net or example.com). No wildcard, no IP, no local TLD (the local suffix belongs to aliasOK), at
+// least two labels. This name does not get a local certificate.
 func publicHostOK(a *core.App, h string) bool {
 	if len(h) > 253 || strings.HasSuffix(h, ".local") || strings.HasSuffix(h, ".localhost") {
 		return false
 	}
-	// semua akhiran lokal yang aktif (selama migrasi domain, yang lama ikut) bukan nama publik
+	// no active local suffix (during a domain migration that includes the old one) is a public name
 	for _, t := range core.ActiveTLDs(a.Root) {
 		if strings.HasSuffix(h, "."+t) {
 			return false
@@ -310,10 +310,10 @@ func publicHostOK(a *core.App, h string) bool {
 	return true
 }
 
-// aliasValid: nama .lab atau nama host umum.
+// aliasValid: a .lab name or a public host name.
 func aliasValid(a *core.App, al string) bool { return aliasOK(a, al) || publicHostOK(a, al) }
 
-// localAliases: hanya nama .lab, satu-satunya yang boleh masuk sertifikat mkcert.
+// localAliases: only the .lab names, the only ones that may go into the mkcert certificate.
 func localAliases(a *core.App, als []string) []string {
 	var out []string
 	for _, al := range als {
@@ -335,7 +335,7 @@ func hasPublicAlias(a *core.App, als []string) bool {
 
 var serverNameRE = regexp.MustCompile(`(?m)^\s*server_name\s+([^;]+);`)
 
-// aliasConflict: nama sudah dipakai situs lain.
+// aliasConflict: the name is already used by another site.
 func aliasConflict(a *core.App, name, alias string) bool {
 	files, _ := filepath.Glob(filepath.Join(a.SitesDir, "*.conf*"))
 	for _, f := range files {

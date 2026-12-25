@@ -1,4 +1,4 @@
-"""lab site: tambah, hapus, aktifkan, nonaktifkan, dan sertifikat situs nginx."""
+"""lab site: add, remove, enable, and disable nginx sites, and their certificates."""
 
 import re
 import sys
@@ -14,14 +14,14 @@ SITES_DIR = OPS / "nginx/sites"
 
 
 def close_public(name):
-    """Listener `lab public` adalah salinan blok server situs: tanpa ini situs yang dihapus atau dijeda tetap terbuka ke internet sampai batas waktunya."""
+    """A `lab public` listener is a copy of a site's server block: without this, a removed or paused site stays open to the internet until its time limit."""
     r = sh([LABBIN, "public", "off", name])
     if r.returncode:
         print(f"PERINGATAN: akses publik {name} tidak bisa dipastikan tertutup (lab public status): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
 
 
 def site_toggle(name, enable):
-    """Jeda/aktifkan situs dengan mengganti nama berkas config (nginx hanya memuat *.conf). Gagal uji = dikembalikan."""
+    """Pause/enable a site by renaming its config file (nginx only loads *.conf). A failed test = rolled back."""
     if not re.fullmatch(SITE_NAME_PAT, name or ""):
         die("nama situs tidak valid")
     if name in PROTECTED:

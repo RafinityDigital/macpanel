@@ -25,17 +25,17 @@ func TestDocsListSafe(t *testing.T) {
 	w := o.Do("GET", "/api/docs", "", o.Cookie, "", nil)
 	b := w.Body.String()
 	if w.Code != 200 || !strings.Contains(b, "Judul Satu") || !strings.Contains(b, `"title":"02-dua"`) {
-		t.Fatalf("daftar: %d %s", w.Code, b)
+		t.Fatalf("list: %d %s", w.Code, b)
 	}
 	for _, bad := range []string{"cadangan", "evil", "Besar", "03-besar", "RAHASIA", "04-link"} {
 		if strings.Contains(b, bad) {
-			t.Fatalf("%q tidak boleh ikut: %s", bad, b)
+			t.Fatalf("%q must not be included: %s", bad, b)
 		}
 	}
 	if c := w.Header().Get("Cache-Control"); c != "no-store" {
 		t.Fatalf("cache: %q", c)
 	}
 	if w := o.Do("GET", "/api/docs", "", "", "", nil); w.Code != 401 {
-		t.Fatalf("tanpa sesi: %d", w.Code)
+		t.Fatalf("without a session: %d", w.Code)
 	}
 }

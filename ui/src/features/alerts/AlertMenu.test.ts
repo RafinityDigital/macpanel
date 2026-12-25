@@ -10,8 +10,8 @@ const a = (id: string, level: "bad" | "warn"): AlertItem => ({
   link: "#/",
 });
 
-describe("menu peringatan", () => {
-  it("penting di atas, urutan server tetap di dalam kelompok", () => {
+describe("alert menu", () => {
+  it("important ones on top, the order of the server stays within a group", () => {
     expect(
       sortAlerts([
         a("w1", "warn"),
@@ -21,13 +21,13 @@ describe("menu peringatan", () => {
       ]).map((x) => x.id),
     ).toEqual(["b1", "b2", "w1", "w2"]);
   });
-  it("tab menyaring sesuai tingkat", () => {
+  it("tabs filter by level", () => {
     const l = [a("b", "bad"), a("w", "warn")];
     expect(filterAlerts(l, "all")).toHaveLength(2);
     expect(filterAlerts(l, "bad").map((x) => x.id)).toEqual(["b"]);
     expect(filterAlerts(l, "warn").map((x) => x.id)).toEqual(["w"]);
   });
-  it("tujuan notifikasi: ntfy, kanal lain, atau hanya panel", () => {
+  it("notification target: ntfy, another channel, or the panel only", () => {
     expect(notifyKey("ntfy:ntfy.sh", "x")).toEqual({
       key: "ntfy",
       x: "ntfy.sh",

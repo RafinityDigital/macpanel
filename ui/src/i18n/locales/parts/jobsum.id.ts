@@ -1,4 +1,4 @@
-// Ringkasan hasil job dari keluaran lab (tanpa awalan OK:/GAGAL:/...); teks id = baris asli lab, {x} = bagian yang berubah.
+// Summaries of job results from the lab output (without the prefixes OK:/GAGAL:/...); id text = the original line of lab, {x} = the changing part.
 const jobsum: Record<string, string> = {
   "jobsum.vhost_added": "vhost Apache {host}",
   "jobsum.vhost_removed": "vhost Apache {name} dihapus",

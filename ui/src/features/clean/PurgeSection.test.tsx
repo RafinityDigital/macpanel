@@ -50,7 +50,7 @@ describe("PurgeSection", () => {
   beforeEach(() => { reply = null; posts.length = 0; postErr = null; jobDone = null; });
   afterEach(cleanup);
 
-  it("belum pernah dicari: ajakan, tanpa daftar dan tanpa bar hapus", async () => {
+  it("never searched yet: a prompt to search, without a list and without a remove bar", async () => {
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(screen.getByText(ui("has been run yet", "belum pernah dijalankan"))).toBeTruthy());
     expect(document.querySelector(".crow")).toBeNull();
@@ -58,7 +58,7 @@ describe("PurgeSection", () => {
     expect(primary().textContent).toMatch(ui("Find folders", "Cari folder"));
   });
 
-  it("baris tidak layak tampil dengan alasan tertulis, tanpa bisa dipilih lewat jalur apa pun", async () => {
+  it("rows that are not eligible are shown with a written reason and cannot be selected by any route", async () => {
     reply = scanOf([row(0, "ok"), row(1, "served"), row(2, "running"), row(3, "procs"), row(4, "nolock"), row(5, "recent")]);
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(6));
@@ -73,14 +73,14 @@ describe("PurgeSection", () => {
     expect(document.querySelector(".sticky-bar")!.textContent).toMatch(/1/);
   });
 
-  it("tanpa baris layak tidak ada bar hapus sama sekali", async () => {
+  it("without an eligible row there is no remove bar at all", async () => {
     reply = scanOf([row(0, "served"), row(1, "recent")]);
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(2));
     expect(document.querySelector(".sticky-bar")).toBeNull();
   });
 
-  it("memilih, ringkasan, konfirmasi ketik kata, POST hanya berisi id layak, lalu muat ulang", async () => {
+  it("select, summary, confirm by typing the word, POST with eligible ids only, then reload", async () => {
     reply = scanOf([row(0), row(1, "served"), row(2)]);
     const done = vi.fn();
     const { rerender } = render(<PurgeSection onDone={done} />);
@@ -96,7 +96,7 @@ describe("PurgeSection", () => {
     const input = dlg.querySelector("input") as HTMLInputElement;
     const go = dlg.querySelector(".btn-danger") as HTMLButtonElement;
     expect(go.disabled).toBe(true);
-    fireEvent.change(input, { target: { value: input.placeholder } }); // kata konfirmasi mengikuti bahasa UI
+    fireEvent.change(input, { target: { value: input.placeholder } }); // the confirmation word follows the UI language
     expect(go.disabled).toBe(false);
     fireEvent.click(go);
     await waitFor(() => expect(posts.map((p) => p.u)).toEqual(["/api/clean/purge/run"]));
@@ -107,14 +107,14 @@ describe("PurgeSection", () => {
     await waitFor(() => expect(done).toHaveBeenCalledWith("selesai", "ok"));
     await waitFor(() => expect(names().length).toBe(1));
     expect(document.querySelector(".sticky-bar")).toBeNull();
-    // proyek yang sama muncul lagi (dipasang ulang): tidak boleh tercentang sendiri oleh seleksi lama
+    // the same project shows up again (installed again): the old selection must not tick it by itself
     reply = scanOf([row(0), row(1, "served"), row(2)]);
     rerender(<PurgeSection tick={1} onDone={done} />);
     await waitFor(() => expect(names().length).toBe(3));
     expect(boxes().every((x) => !x.checked)).toBe(true);
   });
 
-  it("cari pertama kali: POST scan, tombol sibuk, lalu daftarnya tampil", async () => {
+  it("first search: POST scan, busy button, then the list appears", async () => {
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(primary()).toBeTruthy());
     fireEvent.click(primary());
@@ -127,7 +127,7 @@ describe("PurgeSection", () => {
     await waitFor(() => expect(names().length).toBe(2));
   });
 
-  it("Analisis ulang di halaman (tick): daftar dimuat lagi dan pilihan lama dikosongkan", async () => {
+  it("Analyze again on the page (tick): the list is loaded again and the old selection is cleared", async () => {
     reply = scanOf([row(0)]);
     const { rerender } = render(<PurgeSection tick={0} onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(1));
@@ -139,7 +139,7 @@ describe("PurgeSection", () => {
     expect(boxes().every((x) => !x.checked)).toBe(true);
   });
 
-  it("galat memulai pencarian ditampilkan dan tombol aktif lagi", async () => {
+  it("an error when starting the search is shown and the button is enabled again", async () => {
     postErr = new Error("hanya admin");
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(primary()).toBeTruthy());
@@ -148,7 +148,7 @@ describe("PurgeSection", () => {
     expect(primary().disabled).toBe(false);
   });
 
-  it("peringatan: tidak lengkap, folder tak terbaca, proses tak terperiksa, nginx tak terbaca, terpotong", async () => {
+  it("warnings: incomplete, unreadable folder, unchecked processes, unreadable nginx, truncated", async () => {
     reply = scanOf([row(0, "procs")], { complete: false, unreadable: ["Desktop"], procs_ok: false, nginx_ok: false, truncated: true });
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(1));
@@ -160,21 +160,21 @@ describe("PurgeSection", () => {
     expect(txt).toMatch(/Only the largest 1|Hanya 1 terbesar/);
   });
 
-  it("hasil bersih tanpa peringatan; kosong menampilkan pesan tidak ada folder", async () => {
+  it("a clean result has no warning; an empty one shows the message that there are no folders", async () => {
     reply = scanOf([]);
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(screen.getByText(ui("No node_modules or vendor", "Tidak ditemukan folder"))).toBeTruthy());
     expect(document.querySelector(".alert")).toBeNull();
   });
 
-  it("berhalaman PURGE_PAGE baris", async () => {
+  it("paged by PURGE_PAGE rows", async () => {
     reply = scanOf(Array.from({ length: 20 }, (_, i) => row(i)));
     render(<PurgeSection onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(PURGE_PAGE));
     expect(PURGE_PAGE).toBe(8);
   });
 
-  it("bentuk salah atau galat jaringan: tidak terbaca, tanpa undefined", async () => {
+  it("a wrong shape or a network error: unreadable, without undefined", async () => {
     const ok = scanOf([row(0)]);
     for (const badv of ["x", { rows: [] }, { ...ok, procs_ok: undefined }, { ...ok, nginx_ok: "ya" }, { ...ok, rows: [{ ...row(0), state: "boleh" }] }, { ...ok, rows: [{ ...row(0), kind: "ruby" }] }, new Error("putus")]) {
       reply = badv;
@@ -187,12 +187,12 @@ describe("PurgeSection", () => {
     }
   });
 
-  it("centang tetap ada saat pemindaian lain selesai, dan baru dikosongkan bila hasil pencariannya baru", async () => {
+  it("ticks stay when another scan finishes, and are cleared only when its own search has a new result", async () => {
     reply = scanOf([row(0), row(2)], { at: 1000 });
     const { rerender } = render(<PurgeSection tick={0} onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(2));
     fireEvent.click(boxes()[0]);
-    rerender(<PurgeSection tick={1} onDone={() => {}} />); // pembersihan atau pemindaian bagian lain selesai
+    rerender(<PurgeSection tick={1} onDone={() => {}} />); // a cleanup or a scan of another section finished
     await new Promise((r) => setTimeout(r, 20));
     expect(boxes().map((b) => b.checked)).toEqual([true, false]);
     reply = scanOf([row(0), row(2), row(4)], { at: 2000 });

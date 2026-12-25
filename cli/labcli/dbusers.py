@@ -1,4 +1,4 @@
-"""lab db user / root-passwd: user database tambahan, hak, dan kata sandi root."""
+"""lab db user / root-passwd: extra database users, privileges and the root password."""
 
 import json
 import os
@@ -60,7 +60,7 @@ def cmd_passwd(a):
     kv["DB_PASSWORD"] = pw
     try:
         write_env_file(PROJ / f"{n}.{eng}.env", kv)
-    except OSError as e:  # server sudah memakai sandi baru yang tidak tersimpan di mana pun: kembalikan
+    except OSError as e:  # the server already uses the new password, which is not stored anywhere: put the old one back
         back = set_password(eng, user, old).returncode
         die(
             f"kredensial tidak bisa disimpan ({e.strerror or e}); "
@@ -70,7 +70,7 @@ def cmd_passwd(a):
 
 
 def lit(eng, v):
-    """Literal SQL dalam tanda kutip. Sandi buatan sendiri dari masa lalu bisa memuat kutip atau garis miring terbalik."""
+    """SQL literal in quotes. A password that someone chose in the past can contain a quote or a backslash."""
     return "'" + (v.replace("\\", "\\\\") if is_my(eng) else v).replace("'", "''") + "'"
 
 
@@ -86,15 +86,15 @@ def cmd_creds(a):
     print(json.dumps({k: v for k, v in project_cred(n, eng).items() if k.startswith("DB_")}))
 
 
-# Hanya user yang dibuat lewat perintah ini yang boleh diubah/dihapus (daftar di dbusers.json); akun lain tidak disentuh.
-# Host dibatasi 127.0.0.1 dan localhost. Tidak ada hak global. Kata sandi pilihan sendiri dibaca dari stdin (tidak lewat argumen).
+# Only users created by this command may be changed/deleted (list in dbusers.json); other accounts are not touched. Hosts are limited to 127.0.0.1 and
+# localhost. No global privileges. A password of the user's own choice is read from stdin (not passed as an argument).
 USERS_F = CRED / "dbusers.json"
 
 
 UNAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,31}\Z")
 
 
-PW_RE = re.compile(r"^[A-Za-z0-9._+=:,@%^-]{12,100}\Z")  # aman untuk SQL, db.env yang di-source shell, dan argumen
+PW_RE = re.compile(r"^[A-Za-z0-9._+=:,@%^-]{12,100}\Z")  # safe for SQL, for db.env that a shell sources, and for arguments
 
 
 PRIVS = ("ro", "rw", "all")
@@ -124,7 +124,7 @@ def scrub_pw(text, pw):
 
 
 def users_load():
-    """Daftar user tambahan. Berkas yang ada tetapi tidak terbaca BUKAN daftar kosong: menulisnya ulang akan melupakan semua user lain."""
+    """List of the extra users. A file that exists but cannot be read is NOT an empty list: writing it again would forget all other users."""
     try:
         d = json.loads(USERS_F.read_text())
     except FileNotFoundError:
@@ -145,8 +145,8 @@ def my_priv_sql(p):
 
 
 def pg_apply(db, u, p):
-    """Atur ulang hak user PostgreSQL pada satu database (sebagai superuser dev)."""
-    o = db_user(db, "pgsql")  # pemilik tabelnya
+    """Reset the privileges of a PostgreSQL user on one database (as the superuser dev)."""
+    o = db_user(db, "pgsql")  # the owner of its tables
     sq = (
         f'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM "{u}"; REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM "{u}"; '
         f'ALTER DEFAULT PRIVILEGES FOR ROLE "{o}" IN SCHEMA public REVOKE ALL ON TABLES FROM "{u}"; '
@@ -211,11 +211,11 @@ def cmd_user_add(a):
     else:
         if user_exists(eng, u):
             die("role dengan nama itu sudah ada di server (bukan buatan panel)")
-        r = pg_run(f'CREATE ROLE "{u}" LOGIN PASSWORD \'{pw}\'; GRANT "{u}" TO dev WITH SET TRUE;')  # dev bukan superuser: butuh keanggotaan agar bisa mengelola/menghapusnya
+        r = pg_run(f'CREATE ROLE "{u}" LOGIN PASSWORD \'{pw}\'; GRANT "{u}" TO dev WITH SET TRUE;')  # dev is no superuser: needs membership to manage/drop it
         if not r.returncode:
             r = pg_apply(n, u, p)
     if r.returncode:
-        drop_user(eng, n, u)  # lengkap dengan haknya: role yang masih memegang hak tidak bisa dihapus dan memblokir percobaan berikutnya
+        drop_user(eng, n, u)  # together with its privileges: a role that still holds privileges cannot be dropped and blocks the next attempt
         die("gagal membuat user: " + scrub_pw(r.stderr.strip()[:200], pw))
     d = users_load()
     d[f"{eng}/{u}"] = dict(db=n, privs=p, created=int(time.time()))
@@ -281,12 +281,12 @@ def cmd_user_remove(a):
 
 
 def purge_users(eng, db):
-    """Hapus user tambahan milik database yang SUDAH dihapus. Mengembalikan nama yang gagal; yang gagal tetap tercatat."""
+    """Delete the extra users of a database that is ALREADY dropped. Returns the names that failed; those stay recorded."""
     d = users_load()
     mine = [(k, k.split("/", 1)[1]) for k, v in d.items() if k.startswith(eng + "/") and v["db"] == db]
     bad = []
     for k, u in mine:
-        if drop_user(eng, "postgres", u).returncode:  # haknya di dalam database itu sudah ikut hilang; DROP OWNED BY dijalankan dari database yang masih ada
+        if drop_user(eng, "postgres", u).returncode:  # its privileges in that database are gone with it; DROP OWNED BY runs from a database that still exists
             bad.append(u)
         else:
             d.pop(k)
@@ -296,7 +296,7 @@ def purge_users(eng, db):
 
 
 def sql_as(eng, pw, sql):
-    """Jalankan SQL sebagai root dengan kata sandi eksplisit (bukan dari db.env)."""
+    """Run SQL as root with an explicit password (not from db.env)."""
     if is_my(eng):
         g = ENG[eng]
         return subprocess.run([g["bin"] + g["cli"], "-h127.0.0.1", f"-P{g['port']}", "-uroot", "-N", "-e", sql], env=dict(os.environ, MYSQL_PWD=pw), text=True, capture_output=True)
@@ -308,13 +308,13 @@ def write_root_env(key, val):
     old = p.read_text()
     write_private(CRED / f"db.env.bak.{time.strftime('%Y%m%d-%H%M%S')}", old)
     for b in sorted(CRED.glob("db.env.bak.*"))[:-2]:
-        b.unlink()  # simpan 2 terakhir saja (memuat sandi lama)
+        b.unlink()  # keep only the last 2 (they contain old passwords)
     write_private(p, "\n".join([l for l in old.splitlines() if l.split("=", 1)[0] != key] + [f"{key}={val}"]) + "\n")
 
 
 def alter_root(eng, login, pw):
-    """Ganti sandi semua akun root yang dipakai lab, masuk dengan sandi `login`. 'root'@'127.0.0.1' ada di pemasangan buatan lab (setup dan
-    pindah versi) tetapi tidak di pemasangan Homebrew polos; panel masuk lewat 127.0.0.1, jadi akun itulah yang menentukan bila ada."""
+    """Change the password of all root accounts that lab uses, logging in with the password `login`. 'root'@'127.0.0.1' exists in installations made by lab
+    (setup and version switch) but not in a plain Homebrew installation; the panel logs in through 127.0.0.1, so that account decides when it exists."""
     if not is_my(eng):
         return sql_as(eng, login, f"ALTER ROLE dev PASSWORD {lit(eng, pw)}")
     q = f"IDENTIFIED BY {lit(eng, pw)}; "
@@ -340,7 +340,7 @@ def cmd_root_passwd(a):
         bad = "verifikasi sandi baru gagal" if sql_as(eng, pw, "SELECT 1").returncode else ""
     except OSError as e:
         bad = f"db.env tidak bisa ditulis ({e.strerror or e})"
-    if bad:  # sandi acak yang baru belum pernah ditampilkan: tanpa dikembalikan, root terkunci dan backup malam ikut gagal
+    if bad:  # the new random password was never shown: without putting the old one back, root is locked out and the nightly backup fails too
         back = any(not alter_root(eng, login, cur).returncode for login in (pw, cur))
         if load_root().get(key) != cur:
             write_root_env(key, cur)

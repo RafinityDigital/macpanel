@@ -1,9 +1,9 @@
-"""Penjaga terjemahan teks CLI yang sampai ke layar panel.
+"""Guard for the translation of CLI texts that reach the panel's screen.
 
-UI menerjemahkan teks Indonesia dari `lab` dengan mencocokkannya ke kamus (ui/src/serverText.ts): err.*, policy.*, dan lab.* untuk alasan
-gagal ("lab: <pesan>") dan alasan di JSON, jobsum.* untuk baris ringkasan job (OK:, GAGAL:, PERINGATAN:, ...). Pesan baru yang tidak
-terdaftar tampil berbahasa Indonesia di UI Inggris, jadi tes ini merah sampai pesannya ditambahkan ke
-ui/src/i18n/locales/parts/lab.id.ts + lab.en.ts (atau jobsum.id.ts + jobsum.en.ts untuk baris ringkasan). Bagian yang berubah ditulis {nama}.
+The UI translates Indonesian texts from `lab` by matching them against its dictionary (ui/src/serverText.ts): err.*, policy.* and lab.* for the reason of a
+failure ("lab: <message>") and reasons in JSON, jobsum.* for the summary lines of a job (`OK:`, `GAGAL:`, `PERINGATAN:`, ...). A new message that is not
+registered shows up in Indonesian in the English UI, so this test stays red until the message is added to
+ui/src/i18n/locales/parts/lab.id.ts + lab.en.ts (or jobsum.id.ts + jobsum.en.ts for summary lines). Parts that vary are written as {name}.
 """
 
 import ast
@@ -16,12 +16,12 @@ ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "cli/labcli"
 PARTS = ROOT / "ui/src/i18n/locales/parts"
 
-# Modul yang menerjemahkan keluarannya sendiri lewat --lang (t(id, en) atau uninstall_en.py).
+# Modules that translate their own output through --lang (t(id, en) or uninstall_en.py).
 OWN_LANG = {"uninstall.py", "uninstall_en.py", "setup.py", "restore.py", "restorebox.py", "restoredb.py", "restoreplan.py", "restorerun.py"}
-# Galat yang ditangkap di dalam modulnya sendiri dan tidak pernah ditampilkan.
+# Errors that are caught inside their own module and never shown.
 INTERNAL = {("regproxy.py", "OSError"), ("securedns.py", "ValueError"), ("clashyaml.py", "YamlError")}
 NOT_TEXT = {"SystemExit", "KeyError", "StopIteration", "NotImplementedError"}
-# Fungsi yang mengembalikan atau mengumpulkan alasan yang kemudian ditampilkan (dirangkai ke die/raise, baris ringkasan, atau JSON yang dirender UI).
+# Functions that return or collect reasons that are shown later (joined into die/raise, a summary line, or JSON that the UI renders).
 REASONS = {
     "appproxy.py": {"app_set"},
     "backup.py": {"extras_remove", "bk_plan"},
@@ -46,11 +46,11 @@ REASONS = {
     "warp.py": {"not_serving", "source_name", "_trace_once"},
 }
 SUMMARY = ("GAGAL pada langkah", "SEBAGIAN BERHASIL.", "PERINGATAN KERAS:", "PERINGATAN:", "PERINGATAN", "SELESAI:", "GAGAL:", "SARAN:", "OK:")
-# Baris log pekerjaan: print, atau pembungkusnya. step(log, pesan) di dbcut.py menerima fungsi catatnya sebagai argumen pertama.
+# Job log lines: print, or a wrapper around it. step(log, msg) in dbcut.py takes its log function as the first argument.
 LOG_CALLS = {"print", "say", "log", "step"}
-LOG_FIXED = 12  # sama dengan LOG_FIXED di ui/src/serverText.ts: alasan yang dicetak sebagai baris biasa dikenali hanya bila bagian tetapnya cukup panjang
-# Fungsi yang keluarannya tidak pernah menjadi log pekerjaan di panel: daftar dan status untuk terminal, rencana yang hanya muncul tanpa --yes,
-# dan catatan LaunchAgent. Fungsi baru TIDAK perlu didaftarkan di sini kecuali memang begitu.
+LOG_FIXED = 12  # same as LOG_FIXED in ui/src/serverText.ts: a reason printed as a plain line is recognized only when its fixed part is long enough
+# Functions whose output never becomes a job log in the panel: lists and status for the terminal, plans that only appear without --yes, and LaunchAgent
+# logs. A new function does NOT have to be registered here unless it really is one of these.
 TERMINAL_ONLY = {
     "autoupdate.py": {"run_slot", "finish", "print_human", "auto_cmd"},
     "backupcatch.py": {"_say"},
@@ -66,7 +66,7 @@ TERMINAL_ONLY = {
     "update.py": {"head", "check", "plan"},
     "worker.py": {"row"},
 }
-# Baris daftar untuk terminal di fungsi yang juga menjalankan pekerjaan (lab php list, lab app list, lab worker list).
+# List lines for the terminal in functions that also run jobs (lab php list, lab app list, lab worker list).
 LISTING = re.compile(r"fpm_socket=|JADWAL/CMD|\{\}(?:terpasang|belum)\{\}")
 ID_WORDS = re.compile(
     r"\b(tidak|gagal|harus|sudah|belum|untuk|dengan|hanya|tanpa|atau|lewat|dulu|situs|berkas|pengguna|layanan|dihapus|terpasang|sedang|masih|yang"
@@ -76,11 +76,11 @@ ID_WORDS = re.compile(
     re.I,
 )
 MAX_ALTS = 48
-WORD_ARGS = {"term", "when", "state", "label"}  # sama dengan WORD_ARGS di ui/src/serverText.ts
-CUT = re.compile(r"(?:^|\s)(?:tidak|belum|bukan|sudah|sedang)$", re.I)  # sama dengan CUT di ui/src/serverText.ts
+WORD_ARGS = {"term", "when", "state", "label"}  # same as WORD_ARGS in ui/src/serverText.ts
+CUT = re.compile(r"(?:^|\s)(?:tidak|belum|bukan|sudah|sedang)$", re.I)  # same as CUT in ui/src/serverText.ts
 
 
-# ---------- kamus, dicocokkan dengan cara yang sama seperti ui/src/serverText.ts ----------
+# ---------- the dictionary, matched the same way as in ui/src/serverText.ts ----------
 
 
 def dictionary(lang):
@@ -101,12 +101,12 @@ def index(words, *prefixes):
             exact.setdefault(v, k)
         else:
             pats.append((sum(map(len, parts)), re.compile(r"([\s\S]*?)".join(re.escape(p) for p in parts)), re.findall(r"\{(\w+)\}", v), k))
-    pats.sort(key=lambda x: -x[0])  # paling spesifik dulu
+    pats.sort(key=lambda x: -x[0])  # most specific first
     return exact, pats, {k.removeprefix("job.word.") for k in words}
 
 
 def find(idx, text, least=0):
-    """(kunci, [(nama, isi)]) seperti matchServerText di UI, atau (None, []). Isi {term} harus kata yang terdaftar di job.word.* (X1 = contoh)."""
+    """(key, [(name, value)]) like matchServerText in the UI, or (None, []). The value of {term} must be a word registered in job.word.* (X1 = example)."""
     exact, pats, terms = idx
     if text in exact and len(text) >= least:
         return exact[text], []
@@ -120,7 +120,7 @@ def find(idx, text, least=0):
     return None, []
 
 
-# ---------- teks di sumber ----------
+# ---------- texts in the source ----------
 
 
 def constants(tree):
@@ -132,7 +132,7 @@ def constants(tree):
 
 
 def shapes(n, names):
-    """Semua bentuk teks sebuah ekspresi; bagian yang berubah = {}. Cabang `a if x else b` dibentangkan. None = tidak ada bagian tetap."""
+    """All text shapes of an expression; parts that vary = {}. The branches of `a if x else b` are expanded. None = there is no fixed part."""
     if isinstance(n, ast.Constant):
         return [n.value] if isinstance(n.value, str) else None
     if isinstance(n, (ast.IfExp, ast.BoolOp)):
@@ -162,7 +162,7 @@ def call_name(f):
 
 
 class Texts(ast.NodeVisitor):
-    """rows: (baris, jenis, teks). jenis: refuse (lab: ...), reason (alasan di dalam teks lain), sum (baris ringkasan)."""
+    """rows: (line, kind, text). kind: refuse (lab: ...), reason (a reason inside another text), sum (summary line)."""
 
     def __init__(self, file, tree, names):
         self.file, self.names, self.fn, self.rows, self.docs = file, names, "-", [], set()
@@ -174,7 +174,7 @@ class Texts(ast.NodeVisitor):
 
     def add(self, line, kind, texts):
         for t in dict.fromkeys(texts or ()):
-            t = t.split("\n")[0].rstrip() if "\n" in t else t  # baris berikutnya = keluaran alat
+            t = t.split("\n")[0].rstrip() if "\n" in t else t  # the following lines = output of a tool
             if re.search(r"[A-Za-z]{3}", re.sub(r"\{\}", " ", t)):
                 self.rows.append((line, kind, t))
 
@@ -203,9 +203,9 @@ class Texts(ast.NodeVisitor):
         self.generic_visit(node)
 
     def log_lines(self, name, args):
-        if name == "sudo" and args:  # Runner.sudo(keterangan, perintah) di firewall.py mencetak "- <keterangan>: sudo <perintah>"
+        if name == "sudo" and args:  # Runner.sudo(desc, argv) in firewall.py prints "- <desc>: sudo <argv>"
             return [f"- {t}: {{}}" for t in shapes(args[0], self.names) or ()]
-        if name == "on_failure" and len(args) > 1:  # undo.on_failure(batalkan, catatan) mencetak catatannya
+        if name == "on_failure" and len(args) > 1:  # undo.on_failure(undo, note) prints its note
             return shapes(args[1], self.names)
         if name not in LOG_CALLS:
             return []
@@ -216,7 +216,7 @@ class Texts(ast.NodeVisitor):
     def visit_Raise(self, node):
         c = node.exc
         if isinstance(c, ast.Call) and c.args and call_name(c.func) not in NOT_TEXT and (self.file, call_name(c.func)) not in INTERNAL:
-            # satu kata = kode (fail("busy")); teksnya ada di tabel *_TEXT
+            # one word = a code (fail("busy")); its text is in a *_TEXT table
             self.add(node.lineno, "refuse", [t for t in shapes(c.args[0], self.names) or () if " " in t])
         self.generic_visit(node)
 
@@ -235,7 +235,7 @@ class Texts(ast.NodeVisitor):
 
 
 def tables(tree):
-    """Tabel kode -> teks di tingkat modul: WHY_TEXT, FETCH_TEXT, NEED, REASON, ..."""
+    """Tables of code -> text at module level: WHY_TEXT, FETCH_TEXT, NEED, REASON, ..."""
     for n in tree.body:
         if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict) and re.fullmatch(r"\w*(_TEXT|NEED|REASONS?|WHY)", getattr(n.targets[0], "id", "")):
             for v in n.value.values:
@@ -244,7 +244,7 @@ def tables(tree):
 
 
 def cli_texts(src=None):
-    """[(berkas, baris, jenis, teks)] dari seluruh modul dan skrip shell (atau dari src = {nama: kode} untuk menguji penjaganya sendiri)."""
+    """[(file, line, kind, text)] from all modules and shell scripts (or from src = {name: code} to test the guard itself)."""
     mods = {p.name: ast.parse(p.read_text()) for p in sorted(LAB.glob("*.py"))} if src is None else {k: ast.parse(v) for k, v in src.items()}
     every = {}
     for tree in mods.values():
@@ -264,7 +264,7 @@ SH_VAR = re.compile(r"\$\([^()]*(?:\([^()]*\)[^()]*)*\)|\$\{[^{}]*\}|\$\w+")
 
 
 def shell_texts(name, code):
-    """Teks dari skrip shell yang dijalankan panel (backup.sh, addsite.sh): penolakan, alasan di berkas status, dan baris ringkasan."""
+    """Texts from shell scripts that the panel runs (backup.sh, addsite.sh): refusals, reasons in status files, and summary lines."""
     for i, line in enumerate(code.splitlines(), 1):
         quoted = r'"((?:[^"\\]|\\.)*)"'
         for kind, rx in (
@@ -275,10 +275,10 @@ def shell_texts(name, code):
             ("sum", rf"echo {quoted}"),
         ):
             for m in re.finditer(rx, line):
-                t = re.sub(r"\$\([^()]*$", "{}", SH_VAR.sub("{}", m[1]))  # $(... "x") terpotong di kutip pertamanya
+                t = re.sub(r"\$\([^()]*$", "{}", SH_VAR.sub("{}", m[1]))  # $(... "x") is cut off at its first quote
                 if t.startswith(SUMMARY) == (kind == "sum"):
                     yield name, i, kind, t
-        if not re.search(r"\b(?:exit 1|return 1|stop)\b", line):  # yang itu penolakan, sudah tercatat di atas
+        if not re.search(r"\b(?:exit 1|return 1|stop)\b", line):  # those are refusals, already recorded above
             for m in re.finditer(rf"echo {quoted}", SH_VAR.sub("{}", line)):
                 if not m[1].strip().startswith(SUMMARY):
                     yield name, i, "log -", m[1].strip()
@@ -299,19 +299,19 @@ def vocabulary(words):
 
 
 def missing(texts, words, english=None):
-    """Teks yang tidak dikenal UI. Urutan dan kedalamannya sama dengan errMsgAt/sumText/logLine di ui/src/serverText.ts."""
+    """Texts the UI does not know. Order and depth are the same as errMsgAt/sumText/logLine in ui/src/serverText.ts."""
     errs, sums, logs = index(words, "err.", "policy.", "lab."), index(words, "jobsum."), index(words, "joblog.")
-    only_id = vocabulary(words) - vocabulary(english or {})  # kata yang hanya ada di kamus Indonesia
+    only_id = vocabulary(words) - vocabulary(english or {})  # words that exist only in the Indonesian dictionary
 
     def foreign(t):
-        """Baris log tanpa satu pun kata Indonesia (nama langkah, perintah) tampil apa adanya."""
+        """A log line without a single Indonesian word (a step name, a command) is shown as it is."""
         return not ID_WORDS.search(t) and not only_id.intersection(re.findall(r"[a-z]{3,}", t.lower()))
 
     def word(name, x):
         return name in WORD_ARGS and f"job.word.{x}" in words or name == "steps" and all(f"job.word.{y}" in words or not ID_WORDS.search(y) for y in x.split(", "))
 
     def known(t, order, depth=0, least=0):
-        """Dikenal, dan isi placeholder yang berupa kalimat Indonesia (alasan di dalam alasan) juga dikenal."""
+        """Known, and placeholder content that is an Indonesian sentence (a reason inside a reason) is known too."""
         key, args = next((hit for i in order if (hit := find(i, t, 0 if i is logs else least))[0]), (None, []))
         if not key:
             return 0 < depth < 3 and "; " in t and all(plain(x) or known(x, order, depth) for x in t.split("; "))
@@ -337,7 +337,7 @@ def stale(texts, words):
     used = set()
 
     def note(t, depth=0):
-        """Catat kunci yang cocok, juga untuk alasan di dalam placeholder-nya."""
+        """Record the keys that match, also for the reasons inside their placeholders."""
         for i in both:
             key, args = find(i, t)
             used.add(key)
@@ -347,40 +347,40 @@ def stale(texts, words):
     for _, _, kind, x in texts:
         for t in {x, summary_body(x) if kind == "sum" else x}:
             note(sample(t))
-    # sisanya potongan di dalam placeholder (label kolom cron, petunjuk isian): cukup bagian tetapnya masih tertulis di sumber
+    # the rest are fragments inside placeholders (cron column labels, field hints): it is enough that their fixed part is still written in the source
     src = "\n".join(p.read_text() for p in sorted(LAB.glob("*.py")))
     flat = re.sub(r"\{[^{}\n]*\}", "{}", re.sub(r'"\s*\n\s*[rbfu]*"', "", src)) + (ROOT / "internal/sites/siteconf.go").read_text()
     ours = {k: v for k, v in words.items() if k.startswith(("lab.", "jobsum.", "joblog.")) and not k.endswith(".one")}
 
     def written(v):
-        """Masih tertulis di sumber, utuh atau sebagai potongan yang dirangkai ' dan '.join(...)."""
+        """Still written in the source, whole or as fragments joined with ' dan '.join(...)."""
         t = re.sub(r"\{\w+\}", "{}", v).strip("{}")
         return t in flat or all(p.strip("{} ") in flat for p in t.split(" dan "))
 
     return [k for k, v in ours.items() if k not in used and not written(v)]
 
 
-# ---------- tes ----------
+# ---------- tests ----------
 
 
 def test_every_text_the_panel_can_show_is_in_the_dictionary():
     texts = cli_texts()
-    assert len([t for t in texts if t[2][:3] != "log"]) > 700, "pemindai tidak lagi menemukan teksnya"
+    assert len([t for t in texts if t[2][:3] != "log"]) > 700, "the scanner no longer finds the texts"
     gone = [m for m in missing(texts, dictionary("id"), dictionary("en")) if "[log " not in m]
-    assert gone == [], "daftarkan di ui/src/i18n/locales/parts/lab.id.ts dan lab.en.ts"
+    assert gone == [], "add them to ui/src/i18n/locales/parts/lab.id.ts and lab.en.ts"
 
 
 def test_every_job_log_line_is_in_the_dictionary():
-    """Baris print atau echo yang masuk log pekerjaan, di luar baris ringkasan dan penolakan."""
+    """print or echo lines that go into the job log, apart from summary lines and refusals."""
     texts = [t for t in cli_texts() if t[2][:3] == "log"]
-    assert len(texts) > 150, "pemindai tidak lagi menemukan barisnya"
+    assert len(texts) > 150, "the scanner no longer finds the lines"
     gone = missing(texts, dictionary("id"), dictionary("en"))
     where = "daftarkan di ui/src/i18n/locales/parts/joblog.id.ts dan joblog.en.ts (atau TERMINAL_ONLY bila tidak pernah menjadi pekerjaan):\n"
     assert not gone, where + "\n".join(gone)
 
 
 def test_dictionary_entries_still_exist_in_the_source():
-    """Entri yang teksnya sudah hilang dari CLI harus dibuang: teks lama membuat orang mengira pesannya masih ada."""
+    """An entry whose text is gone from the CLI must be removed: old texts make people think the message still exists."""
     assert stale(cli_texts(), dictionary("id")) == []
 
 
@@ -390,7 +390,7 @@ def test_english_values_have_no_indonesian_left():
 
 
 def test_own_language_modules_wrap_every_refusal():
-    """setup.py dan restore*.py menerjemahkan sendiri: alasan yang ditulis langsung harus lewat t(id, en)."""
+    """setup.py and restore*.py translate by themselves: a reason that is written directly must go through t(id, en)."""
     bad = []
     for f in sorted(OWN_LANG - {"uninstall.py", "uninstall_en.py"}):
         tree = ast.parse((LAB / f).read_text())

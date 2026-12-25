@@ -40,7 +40,7 @@ export default function Runtimes({ sub = "" }: { sub?: string }) {
   const rt = useLoad(() => get<{ runtimes: RT[]; missing?: boolean }>("/api/runtime"));
   const [addMise, setAddMise] = useState(false);
   useAfterInstall(() => void rt.reload());
-  // FPM butuh beberapa detik untuk naik setelah pemasangan; periksa ulang sampai aktif agar tidak menampilkan "mati" yang basi.
+  // FPM needs a few seconds to come up after an install; check again until it is active, so that no stale "off" is shown.
   const fpmDown = !!php.data?.php.some((p) => p.installed && !p.fpm);
   useEffect(() => {
     if (!fpmDown) return;
@@ -83,7 +83,7 @@ export default function Runtimes({ sub = "" }: { sub?: string }) {
       setNote({ tone: "bad", text: errText(x) });
     }
   });
-  // FPM bisa mati karena dihentikan di halaman Aplikasi atau gagal menyala; cukup dinyalakan dari baris versinya.
+  // FPM can be off because it was stopped on the Apps page or failed to start; it can simply be started from the row of its version.
   const startFpm = (v: string) => busy.run(`fpm ${v}`, async () => {
     setNote(null);
     try {
@@ -254,7 +254,7 @@ export default function Runtimes({ sub = "" }: { sub?: string }) {
         );
       })}
       {manage && <PhpManage version={manage} onClose={() => { setManage(null); php.reload(); }} />}
-      {/* Server menolak menghapus versi yang masih dipakai: dikatakan sebelum pengguna mengetik ulang nama versi dan kata sandinya. */}
+      {/* The server refuses to remove a version that is still in use: said before the user types the version name and the password again. */}
       {rmPhp && phpSites.length > 0 && (
         <Modal title={t("dev.rt.rmPhpTitle", { v: rmPhp })} onClose={() => setRmPhp(null)}>
           <div className="stack">

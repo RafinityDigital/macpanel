@@ -1,5 +1,5 @@
 export type Kind = "newver" | "runtime" | "service" | "app" | "tool" | "lib" | "panel";
-/** Tab mengikuti istilah sidebar: "app" = halaman Aplikasi (layanan Homebrew + aplikasi npm digabung). */
+/** The tabs follow the terms of the sidebar: "app" = the Apps page (Homebrew services + npm apps combined). */
 export type TabKind = "newver" | "runtime" | "app" | "tool" | "lib" | "panel";
 export type Tab = "all" | TabKind;
 
@@ -12,49 +12,49 @@ export interface U {
   pinned: boolean;
   major: boolean;
   upgradable: boolean;
-  /** Nilai yang dikirim ke /api/updates/apply (mis. "nginx", "mise:pnpm", "npm:9router"). */
+  /** Value sent to /api/updates/apply (e.g. "nginx", "mise:pnpm", "npm:9router"). */
   target: string;
   note: string;
   behind?: number;
-  /** Paket terpasang yang memakai ini langsung ("dipakai oleh"). */
+  /** Installed packages that use this directly ("used by"). */
   used_by?: string[];
-  /** Formula ter-pin yang me-link pustaka ini; with_pinned ikut diperbarui, blocked_by membuatnya dilewati. */
+  /** Pinned formulas that link this library; with_pinned are updated along, blocked_by causes it to be skipped. */
   pinned_dependents?: string[];
   with_pinned?: string[];
   blocked_by?: string[];
-  /** Alasan pustaka dilewati dari "perbarui semua". */
+  /** Why a library is skipped by "update all". */
   skip?: "major" | "pinned" | "blocked" | "needs";
-  /** Upgrade ini ikut menaikkan pustaka yang ditahan pin (blocked_by), jadi tidak ditawarkan; needs = paket yang harus diperbarui dulu. */
+  /** This upgrade would also raise a library that is held by a pin (blocked_by), so it is not offered; needs = packages that must be updated first. */
   blocked_libs?: string[];
   needs?: string[];
-  /** Penilaian pembaruan otomatis. */
+  /** Assessment for the automatic updates. */
   auto?: boolean;
   auto_reason?: string;
   auto_names?: string[];
-  /** Tautan catatan rilis (http/https). */
+  /** Link to the release notes (http/https). */
   homepage?: string;
-  /** Halaman panel untuk versi mayor runtime/database/layanan (id rute). */
+  /** Panel page for a major version of a runtime/database/service (route id). */
   action_page?: "runtime" | "database" | "aplikasi";
 }
 
-/** Urutan tab setelah "Semua". Pustaka dan MacPanel di belakang karena paling jarang disentuh. */
+/** Order of the tabs after "All". Libraries and MacPanel come last because they are touched least often. */
 export const TAB_KINDS: readonly TabKind[] = ["newver", "runtime", "app", "tool", "lib", "panel"];
 
 export const tabOf = (u: U): TabKind => (u.kind === "service" ? "app" : u.kind);
 
 export const upTarget = (u: U): string => u.target;
 
-/** Versi mayor yang boleh di-upgrade dengan konfirmasi (allow_major): aplikasi npm (data dicadangkan, rollback) dan alat CLI Homebrew. */
+/** Major versions that may be upgraded after a confirmation (allow_major): npm apps (data is backed up, rollback) and Homebrew CLI tools. */
 export const majorApp = (u: U): boolean => u.major && u.upgradable && (u.source === "npm" || (u.source === "homebrew" && u.kind === "tool"));
 
-/** Isi tab. "Semua" memuat semua kecuali pustaka; pustaka tampil sebagai SATU baris ringkasan (lihat libSummary). */
+/** Content of a tab. "All" contains everything except libraries; libraries show as ONE summary row (see libSummary). */
 export function rowsFor(items: readonly U[], tab: Tab): U[] {
   if (tab !== "all") return items.filter((u) => tabOf(u) === tab);
-  // Urut seperti tab (versi baru, runtime, aplikasi, alat, MacPanel) supaya yang paling berdampak tampil dulu.
+  // Sorted like the tabs (new versions, runtimes, apps, tools, MacPanel) so that what has the most impact shows first.
   return items.filter((u) => u.kind !== "lib").sort((a, b) => TAB_KINDS.indexOf(tabOf(a)) - TAB_KINDS.indexOf(tabOf(b)));
 }
 
-/** Hitungan per tab. "Semua" = jumlah semua item (termasuk pustaka), jadi selalu sama dengan jumlah tab lain. */
+/** Count per tab. "All" = the number of all items (including libraries), so it always equals the sum of the other tabs. */
 export function tabCounts(items: readonly U[]): Record<Tab, number> {
   const c: Record<Tab, number> = { all: 0, newver: 0, runtime: 0, app: 0, tool: 0, lib: 0, panel: 0 };
   for (const u of items) {
@@ -65,15 +65,15 @@ export function tabCounts(items: readonly U[]): Record<Tab, number> {
 }
 
 export interface LibPlan {
-  /** Pustaka yang ikut "perbarui semua". */
+  /** Libraries that are part of "update all". */
   ok: U[];
-  /** Pustaka yang dilewati beserta alasannya (mayor, di-pin, dipakai formula ter-pin tanpa versi pengganti). */
+  /** Skipped libraries with their reason (major, pinned, used by a pinned formula without a replacement version). */
   skipped: U[];
-  /** Formula ter-pin yang ikut diperbarui (pin dilepas sementara lalu dipasang lagi). */
+  /** Pinned formulas that are updated along (the pin is removed temporarily and then put back). */
   withPinned: string[];
 }
 
-/** Pembagian pustaka untuk tombol "Perbarui N pustaka". Sama dengan lab: skip dari server, ditambah mayor/pin sebagai sabuk pengaman. */
+/** Split of the libraries for the "Update N libraries" button. Same as lab: skip from the server, plus major/pin as a safety belt. */
 export function bulkLibs(items: readonly U[]): LibPlan {
   const libs = items.filter((u) => u.kind === "lib");
   const skipped = libs.filter((u) => !!u.skip || u.major || u.pinned);
@@ -82,8 +82,8 @@ export function bulkLibs(items: readonly U[]): LibPlan {
   return { ok, skipped, withPinned };
 }
 
-/** Tujuan tautan #/pembaruan/<paket>: tab dan kueri yang menampilkan paket itu. Pustaka yang dilewati tidak ikut daftar yang bisa
- *  dicari (bagian Dilewati selalu tampil penuh), dan paket yang tidak punya pembaruan membuka daftar biasa. */
+/** Target of a #/pembaruan/<package> link: the tab and the query that show that package. Skipped libraries are not in the searchable list (the Skipped section
+ *  is always shown in full), and a package without an update opens the normal list. */
 export function linkedUpdate(items: readonly U[], name: string): { tab: Tab; q: string } {
   const u = name ? items.find((x) => (x.source === "homebrew" || x.kind === "panel") && x.name === name) : undefined;
   if (!u) return { tab: "all", q: "" };
@@ -93,17 +93,17 @@ export function linkedUpdate(items: readonly U[], name: string): { tab: Tab; q: 
 }
 
 export type SkipReason = "major" | "pinned" | "blocked" | "needs";
-/** Pustaka mayor yang juga dipakai formula ter-pin tanpa versi pengganti tampil sebagai "blocked" (alasan yang menahannya). */
+/** A major library that is also used by a pinned formula without a replacement version shows as "blocked" (the reason that holds it back). */
 export const skipReason = (u: U): SkipReason => (u.blocked_by?.length ? "blocked" : (u.skip ?? (u.major ? "major" : u.pinned ? "pinned" : "blocked")));
 
-/** Pustaka yang dilewati SEMATA karena versi mayor (atau minor 0.x): boleh diperbarui sendiri dengan konfirmasi (allow_major).
- *  Pustaka di-pin atau yang dipakai formula ter-pin tanpa versi pengganti tetap tanpa tombol (lab juga menolaknya). */
+/** Libraries skipped ONLY because of a major version (or a 0.x minor): may be updated on their own after a confirmation (allow_major).
+ *  Libraries that are pinned or used by a pinned formula without a replacement version still have no button (lab refuses them too). */
 export const majorLib = (u: U): boolean => u.kind === "lib" && u.source === "homebrew" && u.skip === "major" && !u.pinned && !u.blocked_by?.length;
 
-/** Baris yang boleh di-pin/lepas pin: alat, layanan, dan runtime Homebrew (satu versi per formula). */
+/** Rows that may be pinned/unpinned: Homebrew tools, services and runtimes (one version per formula). */
 export const canPin = (u: U): boolean => u.source === "homebrew" && (u.kind === "tool" || u.kind === "service" || u.kind === "runtime");
 
-/** Halaman asal baris (hash rute). Database Homebrew -> Database; layanan lain dan npm -> Aplikasi; alat/pustaka -> Sistem > Paket. */
+/** Page a row comes from (route hash). Homebrew databases -> Databases; other services and npm -> Apps; tools/libraries -> System > Packages. */
 export function originPage(u: U): string | null {
   switch (u.kind) {
     case "runtime":
@@ -121,8 +121,8 @@ export function originPage(u: U): string | null {
   }
 }
 
-/** Versi mayor yang ditangani di halaman lain (runtime/database/layanan): tombol "Buka di halaman ..." menggantikan tombol mati. */
+/** Major versions handled on another page (runtime/database/service): an "Open in ..." button replaces the disabled button. */
 export const actionPage = (u: U): string | null => (u.major && !u.upgradable && u.action_page ? u.action_page : null);
 
-/** Hanya http/https yang boleh menjadi tautan (server sudah menyaring; ini sabuk pengaman kedua). */
+/** Only http/https may become a link (the server already filters; this is a second safety belt). */
 export const safeHref = (url?: string): string | null => (url && /^https?:\/\/[A-Za-z0-9.-]+(\/|$)/.test(url) ? url : null);

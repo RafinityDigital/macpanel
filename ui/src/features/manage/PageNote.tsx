@@ -2,13 +2,14 @@ import { X } from "lucide-react";
 import { useT } from "../../i18n";
 import { Alert } from "../../ui";
 
-/** Hasil aksi tingkat halaman (dump, jeda, mulai). Menempel di bawah bilah atas: tombolnya sering jauh di bawah daftar, dan pesan di puncak halaman tidak terlihat dari sana.
- *  `link` menutup kalimatnya: tempat langkah berikutnya. */
+/** Result of a page-level action (dump, pause, start). Sticks below the top bar: the button is often far down the list, and a message at the top of the page
+ *  cannot be seen from there.
+ *  `link` ends the sentence: the place of the next step. */
 export function PageNote({ note, onClose }: { note: { tone: "ok" | "bad" | "warn"; text: string; link?: { href: string; text: string } } | null; onClose: () => void }) {
   const t = useT();
   if (!note) return null;
   const close = () => {
-    document.getElementById("main")?.focus({ preventScroll: true }); // tombolnya sendiri ikut hilang; tanpa ini fokus jatuh ke <body>
+    document.getElementById("main")?.focus({ preventScroll: true }); // the button itself disappears too; without this the focus falls to <body>
     onClose();
   };
   return (

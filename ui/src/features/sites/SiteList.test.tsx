@@ -11,7 +11,7 @@ import { SiteList } from "./SiteList";
 beforeEach(() => setLang("en"));
 afterEach(() => { cleanup(); setLang("id"); });
 
-it("bahasa Inggris: kolom Jenis diterjemahkan dan kata yang tampil bisa dicari", async () => {
+it("English: the Type column is translated and the words shown can be searched", async () => {
   render(<SiteList />);
   await screen.findAllByText("a.lab");
   expect([...document.querySelectorAll('td[data-label="Type"]')].map((e) => e.textContent).slice(0, 3)).toEqual(["Static", "Custom", "PHP"]);

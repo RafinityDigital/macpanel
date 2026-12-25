@@ -1,9 +1,9 @@
 import { fmtBytes } from "../../lib";
 
 /**
- * Daftar ukuran yang sama untuk folder disk internal, disk eksternal, folder yang hanya ditampilkan, dan pemakai memori.
- * Satu baris: nama, bilah relatif terhadap yang terbesar, ukuran, dan porsi dari total terpakai (`used` 0 = tanpa porsi).
- * Lebar daftar dibatasi supaya bilah tidak membentang selebar layar dan angka tetap dekat dengan namanya.
+ * The same size list for folders on the internal disk, external disks, folders that are only displayed, and memory users.
+ * One row: name, a bar relative to the largest one, size, and share of the total used (`used` 0 = no share).
+ * The width of the list is limited so that the bars do not span the whole screen and the numbers stay close to their names.
  */
 export default function UsageRows({
   rows,

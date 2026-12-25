@@ -1,7 +1,8 @@
-// Package warp: tab Proxy di panel (proxy sistem, koneksi, Cloudflare WARP, DNS terenkripsi). Semua tindakan lewat `lab` (tanpa sudo, tanpa shell dari string).
+// Package warp: the Proxy tab of the panel (system proxy, connections, Cloudflare WARP, encrypted DNS). Every action goes through `lab` (no sudo, no shell from
+// a string).
 //
-// Aturan yang ditegakkan di sini DAN di lab (dua lapis): hanya mode `proxy`, `doh`, `dot`. Mode terowongan penuh (`warp`, `warp+doh`,
-// `warp+dot`, `tunnel_only`) memutus Tailscale di Mac mini ini (terbukti), jadi ditolak sebelum sampai ke lab.
+// Rule enforced here AND in lab (two layers): only the modes `proxy`, `doh`, `dot`. The full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) cut
+// off Tailscale on a Mac mini (confirmed), so they are rejected before they reach lab.
 package warp
 
 import (
@@ -13,7 +14,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// SafeModes dijaga tes agar sama dengan cli/labcli/warp.py SAFE_MODES.
+// SafeModes is kept the same as cli/labcli/warp.py SAFE_MODES by a test.
 var SafeModes = []string{"proxy", "doh", "dot"}
 
 func safeMode(m string) bool {
@@ -62,12 +63,12 @@ func SetMode(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "warp_mode", in.Mode, mutate(a, []string{"warp", "mode", in.Mode}))
 }
 
-// SetSysProxy menyalakan/mematikan proxy sistem macOS (berlaku untuk Chrome, Safari, dan aplikasi yang mengikuti pengaturan sistem).
+// SetSysProxy turns the macOS system proxy on/off (it applies to Chrome, Safari and apps that follow the system settings).
 func SetSysProxy(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	setOnOff(a, w, r, ss, "warp_sysproxy", []string{"warp", "sysproxy"}, nil)
 }
 
-// IPCheck membandingkan IP yang terlihat dunia luar: langsung vs lewat koneksi aktif. Alamat dikembalikan sudah disamarkan oleh lab.
+// IPCheck compares the IP that the outside world sees: direct vs through the active connection. The addresses come back already masked by lab.
 func IPCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
@@ -76,8 +77,8 @@ func IPCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	core.LabJSON(a, w, []string{"warp", "ip"}, 45*time.Second, "gagal memeriksa IP keluar")
 }
 
-// sudoAction menjalankan `lab warp <act> --password-stdin`. Password sudo dikirim lewat stdin, tidak pernah lewat argumen atau env,
-// tidak disimpan, dan disamarkan dari keluaran sebelum dicatat. Percobaan salah dibatasi (pembatas bersama dengan helper firewall).
+// sudoAction runs `lab warp <act> --password-stdin`. The sudo password is sent through stdin, never through arguments or env, is not stored, and is masked in
+// the output before it is recorded. Wrong attempts are limited (a limiter shared with the firewall helper).
 func sudoAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session, act string, timeout time.Duration) {
 	var in struct {
 		Password string `json:"password"`
@@ -86,29 +87,29 @@ func sudoAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	runSudo(a, w, r, ss, "warp_"+act, []string{"warp", act, "--password-stdin"}, in.Password, timeout)
-	in.Password = "" // tidak disimpan di struct permintaan setelah dipakai
+	in.Password = "" // not kept in the request struct after use
 }
 
-// runSudo: bagian bersama semua aksi yang butuh password sudo; logikanya ada di core.App.RunSudo.
+// runSudo: the shared part of every action that needs the sudo password; the logic is in core.App.RunSudo.
 func runSudo(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session, audit string, args []string, password string, timeout time.Duration) {
 	a.RunSudo(w, r, ss, audit, args, password, timeout)
 }
 
-// Install memasang WARP (unduh resmi, installer, daftar, mode proxy). Tidak menyambung.
+// Install installs WARP (official download, installer, registration, proxy mode). It does not connect.
 func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	sudoAction(a, w, r, ss, "install", 1500*time.Second)
 }
 
-// Uninstall menghapus WARP lewat penghapus resmi Cloudflare. Lab menolaknya selama proxy sistem menyala lewat WARP.
+// Uninstall removes WARP through Cloudflare's official uninstaller. Lab refuses this while the system proxy is on through WARP.
 func Uninstall(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	sudoAction(a, w, r, ss, "uninstall", 180*time.Second)
 }
 
-// ProjectRE mencerminkan nama proyek Compose yang sah (huruf kecil, angka, - dan _), sama dengan PROJ_RE di CLI.
+// ProjectRE mirrors a valid Compose project name (lowercase letters, digits, - and _), same as PROJ_RE in the CLI.
 var ProjectRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,60}$`)
 
-// Apps: aplikasi Docker yang terdeteksi (katalog terpasang + proyek Compose berjalan) dengan status proxy per aplikasi, plus `docker` (jalan atau tidak).
-// `?probe=0` melewati uji jangkauan (yang menjalankan container sementara): cukup untuk mengetahui aplikasi mana yang masih memakai proxy.
+// Apps: the detected Docker apps (installed from the catalog + running Compose projects) with the proxy status of every app, plus `docker` (running or not).
+// `?probe=0` skips the reachability test (which runs a temporary container): enough to know which apps still use the proxy.
 func Apps(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	args := []string{"warp", "app", "status"}
 	if r.URL.Query().Get("probe") == "0" {
@@ -117,7 +118,7 @@ func Apps(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session)
 	core.LabJSON(a, w, args, 90*time.Second, "gagal membaca status proxy aplikasi")
 }
 
-// SetApp menyalakan/mematikan proxy dari panel untuk satu aplikasi (menulis setting proxy-nya lalu merestart container aplikasi).
+// SetApp turns the panel's proxy on/off for one app (writes its proxy setting and then restarts the app container).
 func SetApp(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		ID      string `json:"id"`
@@ -137,7 +138,7 @@ func SetApp(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if in.Enabled {
 		v = "on"
 	}
-	a.Mu.Lock() // satu aksi mutasi pada satu waktu
+	a.Mu.Lock() // one mutating action at a time
 	res := a.RunLabTimeout([]string{"warp", "app", v, in.ID}, "", 150*time.Second)
 	a.Mu.Unlock()
 	a.Record(w, ss, a.ClientIP(r), "warp_app", in.ID+" "+v, res)

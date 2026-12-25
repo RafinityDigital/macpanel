@@ -25,10 +25,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-# Sama dengan batas tunggu nginx untuk situs panel (nginx/snippets/panel_proxy.conf): aksi sinkron, mis. menyalakan Docker, boleh selama itu.
+# Same as nginx's timeout for the panel site (nginx/snippets/panel_proxy.conf): a synchronous action, e.g. starting Docker, may take that long.
 READ_TIMEOUT, WRITE_TIMEOUT = 180, 3600
-POLL = 2  # detik di antara dua pemeriksaan job
-LOST_MAX = 150  # pemeriksaan berturut-turut tanpa jawaban sah (5 menit) sebelum --wait menyerah
+POLL = 2  # seconds between two job checks
+LOST_MAX = 150  # consecutive checks without a valid answer (5 minutes) before --wait gives up
 
 
 def die(msg, code=1, extra=None):
@@ -40,7 +40,7 @@ def die(msg, code=1, extra=None):
 
 
 def default_url():
-    """Alamat panel mengikuti akhiran domain Mac ini (server/tld, ditulis `lab domain set`). Di komputer lain berkasnya tidak ada: pakai PANEL_URL."""
+    """The panel address follows this Mac's domain suffix (server/tld, written by `lab domain set`). On other computers the file is missing: use PANEL_URL."""
     try:
         tld = (Path(os.environ.get("MACPANEL_HOME") or Path.home() / "MacPanel") / "server/tld").read_text().strip().lower()
     except OSError:
@@ -108,8 +108,8 @@ class Client:
             die(f"tidak bisa menghubungi {self.url}: {getattr(e, 'reason', e)}", 1, {"hint": "pastikan Tailscale aktif, alamatnya benar (PANEL_URL), dan PANEL_CA menunjuk CA mkcert"})
 
     def wait_job(self, jid):
-        """Tunggu job selesai. "antre" = menunggu giliran, belum mulai. Panel yang sedang dimulai ulang menjawab 502 atau menolak koneksi
-        sebentar; itu bukan akhir job, jadi diperiksa lagi."""
+        """Wait for the job to finish. "antre" = waiting for its turn, not started yet. A panel that is restarting answers 502 or refuses connections for a
+        moment; that is not the end of the job, so it is checked again."""
         lost = 0
         while lost < LOST_MAX:
             time.sleep(POLL)
@@ -118,7 +118,7 @@ class Client:
                 job = json.loads(text) if code == 200 else None
             except (OSError, http.client.HTTPException, ValueError):
                 code, job = 0, None
-            if code in (401, 403, 404):  # token dicabut atau job dihapus: tidak akan pulih
+            if code in (401, 403, 404):  # token revoked or job deleted: this will not recover
                 break
             if job is None:
                 lost += 1

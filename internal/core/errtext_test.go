@@ -15,23 +15,23 @@ import (
 	"testing"
 )
 
-// Penjaga terjemahan pesan galat server. Setiap pesan yang bisa sampai ke klien lewat WriteError (literal, rangkaian
-// "teks " + x, fmt.Sprintf, variabel yang diisi literal, atau hasil fungsi validasi) harus terdaftar di ErrTexts, dan
-// setiap errors.New/fmt.Errorf di internal/ juga (err.Error() sering diteruskan apa adanya ke klien). Pesan baru tanpa
-// kode membuat tes ini gagal; UI lalu menuntut terjemahan en lewat i18n.test.ts (kunci err.* id dibuat `make gen-api`).
+// Guard for the translation of server error messages. Every message that can reach the client through WriteError (a literal, a concatenation "text " + x,
+// fmt.Sprintf, a variable set to a literal, or the result of a validation function) must be registered in ErrTexts, and so must every errors.New/fmt.Errorf in
+// internal/ (err.Error() is often passed on to the client as it is). A new message without a code makes this test fail; the UI then demands the en translation
+// through i18n.test.ts (`make gen-api` creates the err.* keys for id).
 
-// errSinks: fungsi yang meneruskan argumen ke-N (mulai 0) sebagai pesan galat ke klien.
-// bad/fail: potongan alasan penolakan config nginx yang dirangkai menjadi "baris N: direktif: alasan".
+// errSinks: functions that pass their Nth argument (counted from 0) to the client as an error message.
+// bad/fail: pieces of the reason why an nginx config is rejected, joined to "baris N: directive: reason".
 var errSinks = map[string]int{"WriteError": 2, "LabJSON": 4, "pass": 2, "labError": 1, "bad": 1, "fail": 0}
 
-// errStructs: tipe galat yang membawa pesan pada field posisi ke-N.
+// errStructs: error types that carry the message in the field at position N.
 var errStructs = map[string]int{"applyErr": 0}
 
-// errSkipDirs: paket yang galatnya tidak pernah dikirim ke klien (generator, kriptografi internal, utilitas tes).
+// errSkipDirs: packages whose errors are never sent to the client (generators, internal cryptography, test utilities).
 var errSkipDirs = map[string]bool{"apispec": true, "crypto": true, "testenv": true, "archtest": true}
 
-// errPassthrough: tempat yang sengaja meneruskan keluaran lab/OS apa adanya (berkas relatif internal/ + fungsi).
-// Teks itu tidak punya bentuk tetap; UI menampilkannya tanpa terjemahan.
+// errPassthrough: places that deliberately pass on lab/OS output as it is (file relative to internal/ + function). That text has no fixed shape; the UI shows
+// it without a translation.
 var errPassthrough = map[string]string{
 	"core/runner.go:LabSecret":           "keluaran lab (sudah disamarkan) apa adanya",
 	"deploy/deploy.go:DeployInfoHandler": "pesan lab deploy info apa adanya, atau literal cadangan",
@@ -48,13 +48,13 @@ type errScan struct {
 	t       *testing.T
 	root    string
 	fset    *token.FileSet
-	funcs   map[string]map[string]*ast.FuncDecl // dir -> nama -> deklarasi
-	shapes  map[string]bool                     // bentuk katalog ({x} -> {})
+	funcs   map[string]map[string]*ast.FuncDecl // dir -> name -> declaration
+	shapes  map[string]bool                     // catalog shapes ({x} -> {})
 	exact   map[string]bool
-	missing map[string][]string // bentuk yang belum terdaftar -> lokasi
-	dyn     map[string]string   // lokasi tanpa bentuk tetap -> ekspresi
+	missing map[string][]string // shapes not registered yet -> locations
+	dyn     map[string]string   // location without a fixed shape -> expression
 	usedPT  map[string]bool
-	seen    map[string]bool // semua bentuk pesan yang ditemukan di sumber
+	seen    map[string]bool // all message shapes found in the source
 }
 
 var (
@@ -97,7 +97,7 @@ func isPkgCall(c *ast.CallExpr, pkg, name string) bool {
 	return ok && id.Name == pkg
 }
 
-// shape mengubah ekspresi teks menjadi bentuk dengan {} untuk bagian yang berubah; ok=false bila tidak ada bagian tetap.
+// shape turns a text expression into a shape with {} for the parts that change; ok=false when there is no fixed part.
 func shape(e ast.Expr) (string, bool) {
 	switch x := e.(type) {
 	case *ast.BasicLit:
@@ -152,7 +152,7 @@ func paramOf(fn *ast.FuncDecl, name string) bool {
 	return false
 }
 
-// check memeriksa satu ekspresi pesan di dalam fungsi fn (berkas file, paket dir).
+// check examines one message expression inside the function fn (in file, package dir).
 func (s *errScan) check(e ast.Expr, fn *ast.FuncDecl, dir, file string, depth int) {
 	where := errSite{file, fn.Name.Name}.String()
 	if depth > 4 {
@@ -183,10 +183,10 @@ func (s *errScan) check(e ast.Expr, fn *ast.FuncDecl, dir, file string, depth in
 	case *ast.CallExpr:
 		name := callName(x)
 		if name == "Error" && len(x.Args) == 0 {
-			return // galat Go: asalnya errors.New/fmt.Errorf (diperiksa global) atau OS/lab (apa adanya)
+			return // a Go error: it comes from errors.New/fmt.Errorf (checked globally) or from the OS/lab (as it is)
 		}
 		if _, ok := errSinks[name]; ok {
-			return // argumen sink diperiksa di tempat pemanggilannya sendiri
+			return // the argument of a sink is checked where that sink is called
 		}
 		if s.results(x, 0, dir, file, depth) {
 			return
@@ -206,7 +206,7 @@ func (s *errScan) check(e ast.Expr, fn *ast.FuncDecl, dir, file string, depth in
 	s.dyn[where] = fmt.Sprintf("%T", e)
 }
 
-// ident memeriksa setiap penugasan ke variabel name di fn. false bila tidak ada satu pun yang ditemukan.
+// ident checks every assignment to the variable name in fn. false when none is found.
 func (s *errScan) ident(name string, fn *ast.FuncDecl, dir, file string, depth int) bool {
 	found := false
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -248,7 +248,7 @@ func (s *errScan) dynAt(fn *ast.FuncDecl, file, why string) {
 	s.dyn[where] = why
 }
 
-// results memeriksa hasil ke-idx dari fungsi yang dipanggil c (dicari di paket yang sama lalu di core).
+// results checks result number idx of the function that c calls (looked up in the same package, then in core).
 func (s *errScan) results(c *ast.CallExpr, idx int, dir, file string, depth int) bool {
 	name := callName(c)
 	if name == "Error" {
@@ -282,7 +282,7 @@ func (s *errScan) results(c *ast.CallExpr, idx int, dir, file string, depth int)
 				return true
 			}
 			if fd.Type.Results != nil && isErrorResult(fd, idx) {
-				return true // galat: errors.New/fmt.Errorf sudah diperiksa global
+				return true // an error: errors.New/fmt.Errorf are already checked globally
 			}
 			s.check(e, fd, fdir, ffile, depth+1)
 		}
@@ -403,7 +403,7 @@ func scanErrTexts(t *testing.T) *errScan {
 
 func TestErrTextsCoverWriteError(t *testing.T) {
 	s := scanErrTexts(t)
-	if p := os.Getenv("ERRTEXT_DUMP"); p != "" { // bantuan saat menambah banyak pesan sekaligus
+	if p := os.Getenv("ERRTEXT_DUMP"); p != "" { // helps when adding many messages at once
 		b, _ := json.MarshalIndent(map[string]any{"missing": s.missing, "dyn": s.dyn}, "", " ")
 		_ = os.WriteFile(p, b, 0o644)
 	}
@@ -413,23 +413,23 @@ func TestErrTextsCoverWriteError(t *testing.T) {
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		t.Errorf("pesan galat belum terdaftar di ErrTexts (%s): %q", strings.Join(s.missing[k], ", "), k)
+		t.Errorf("error message not registered in ErrTexts (%s): %q", strings.Join(s.missing[k], ", "), k)
 	}
 	for w, why := range s.dyn {
-		t.Errorf("pesan galat dinamis tanpa bentuk tetap di %s (%s): daftarkan polanya atau tambahkan ke errPassthrough dengan alasan", w, why)
+		t.Errorf("dynamic error message without a fixed shape in %s (%s): register its pattern or add it to errPassthrough with a reason", w, why)
 	}
 	for w := range errPassthrough {
 		if !s.usedPT[w] {
-			t.Errorf("errPassthrough %s tidak dipakai lagi; hapus", w)
+			t.Errorf("errPassthrough %s is no longer used; remove it", w)
 		}
 	}
-	// Entri yang tidak lagi muncul di kode Go harus dibuang (kecuali berasal dari CLI lab, mis. galat offsite/Docker/disk).
-	// Di sumber CLI, ekspresi f-string {apa saja} dianggap placeholder dan literal yang disambung lintas baris digabung.
+	// Entries that no longer appear in the Go code must be removed (unless they come from the lab CLI, e.g. offsite/Docker/disk errors). In the CLI source, an
+	// f-string expression {anything} counts as a placeholder, and literals continued across lines are joined.
 	py := cliSources(t)
 	pyShape := cliShape(py)
 	for _, e := range ErrTexts {
 		if !s.seen[catalogShape(e.Msg)] && !strings.Contains(py, e.Msg) && !strings.Contains(pyShape, catalogShape(e.Msg)) {
-			t.Errorf("entri ErrTexts tidak dipakai di kode Go maupun CLI: %s %q", e.Code, e.Msg)
+			t.Errorf("ErrTexts entry is used neither in the Go code nor in the CLI: %s %q", e.Code, e.Msg)
 		}
 	}
 }
@@ -439,7 +439,7 @@ var (
 	pyExprRE = regexp.MustCompile(`\{[^{}\n]*\}`)
 )
 
-// cliShape: sumber Python dengan literal bersambung digabung dan setiap {ekspresi} menjadi {}, sebanding dengan catalogShape.
+// cliShape: the Python source with continued literals joined and every {expression} turned into {}, comparable with catalogShape.
 func cliShape(py string) string {
 	return pyExprRE.ReplaceAllString(pyJoinRE.ReplaceAllString(py, ""), "{}")
 }
@@ -456,7 +456,7 @@ func cliSources(t *testing.T) string {
 		return nil
 	})
 	if b.Len() == 0 {
-		t.Fatal("sumber CLI tidak terbaca")
+		t.Fatal("cannot read the CLI source")
 	}
 	return b.String()
 }
@@ -466,17 +466,17 @@ func TestErrTextsCatalogShape(t *testing.T) {
 	codes, msgs := map[string]bool{}, map[string]bool{}
 	for _, e := range ErrTexts {
 		if !codeRE.MatchString(e.Code) {
-			t.Errorf("kode tidak sesuai pola err.<area>.<slug>: %q", e.Code)
+			t.Errorf("the code does not match the pattern err.<area>.<slug>: %q", e.Code)
 		}
 		if codes[e.Code] {
-			t.Errorf("kode ganda: %s", e.Code)
+			t.Errorf("duplicate code: %s", e.Code)
 		}
 		if msgs[e.Msg] {
-			t.Errorf("pesan ganda: %q", e.Msg)
+			t.Errorf("duplicate message: %q", e.Msg)
 		}
 		codes[e.Code], msgs[e.Msg] = true, true
 		if fixed := strings.TrimSpace(shapeRE.ReplaceAllString(e.Msg, "")); len(fixed) < 3 {
-			t.Errorf("pola tanpa bagian tetap akan cocok dengan apa saja: %q", e.Msg)
+			t.Errorf("a pattern without a fixed part would match anything: %q", e.Msg)
 		}
 	}
 }
@@ -484,17 +484,17 @@ func TestErrTextsCatalogShape(t *testing.T) {
 func TestErrCodeMatchesExactAndPattern(t *testing.T) {
 	c, args := ErrCode("versi tidak valid")
 	if c == "" || args != nil {
-		t.Fatalf("pesan persis: %q %v", c, args)
+		t.Fatalf("exact message: %q %v", c, args)
 	}
 	c, args = ErrCode("pengaturan tidak didukung: max_connections")
 	if c == "" || args["key"] != "max_connections" {
-		t.Fatalf("pola: %q %v", c, args)
+		t.Fatalf("pattern: %q %v", c, args)
 	}
 	if c, _ := ErrCode("pesan yang tidak pernah ada"); c != "" {
-		t.Fatalf("pesan tak dikenal mendapat kode %q", c)
+		t.Fatalf("an unknown message got the code %q", c)
 	}
 	b := ErrBody("pesan yang tidak pernah ada")
 	if _, ok := b["code"]; ok || b["error"] != "pesan yang tidak pernah ada" {
-		t.Fatalf("badan galat tak dikenal: %v", b)
+		t.Fatalf("body of an unknown error: %v", b)
 	}
 }

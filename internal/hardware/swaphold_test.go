@@ -34,10 +34,10 @@ func TestSwapHoldFindingNeedsSwapFreeRAMAndThirtyMinutes(t *testing.T) {
 	mysql := &SwapHolder{Name: "mysqld", Label: "MySQL 8.4", Kind: "service", MB: 401}
 	f, ok := in(1500, 20, SwapHoldFor, mysql)["hw-swaphold"]
 	if !ok || f.Level != "warn" || f.Code != "hw.swaphold" || f.Link != SwapHoldLink || f.Args["name"] != "MySQL 8.4" || f.Args["mb"] != "401" || f.Args["v"] != "1500" {
-		t.Fatalf("pemegang harus disebut: %+v", f)
+		t.Fatalf("the holder should be named: %+v", f)
 	}
 	if f := in(1500, 20, time.Hour, nil)["hw-swaphold"]; f.Code != "hw.swaphold.anon" || f.Link != SwapHoldLink {
-		t.Fatalf("tanpa pemegang terbaca: %+v", f)
+		t.Fatalf("without a holder that could be read: %+v", f)
 	}
 	for name, m := range map[string]map[string]Finding{
 		"baru 29 menit":     in(1500, 20, SwapHoldFor-time.Minute, mysql),
@@ -46,25 +46,25 @@ func TestSwapHoldFindingNeedsSwapFreeRAMAndThirtyMinutes(t *testing.T) {
 		"RAM tidak longgar": in(1500, SwapHoldPressMax, time.Hour, mysql),
 	} {
 		if _, ok := m["hw-swaphold"]; ok {
-			t.Errorf("%s: tidak boleh ada peringatan swap tertinggal", name)
+			t.Errorf("%s: there must be no leftover swap alert", name)
 		}
 	}
 }
 
-// Satu peringatan swap saja: swap tertinggal menggantikan "Swap banyak terpakai" bila keduanya berlaku.
+// Only one swap alert: leftover swap replaces "Heavy swap use" when both apply.
 func TestSwapHoldReplacesGenericSwapAlert(t *testing.T) {
 	now := time.Unix(1010, 0)
 	base := Inputs{Th: DefaultThresholds(), Snap: memSnap(3000, 20), Now: now}
 	if m := byID(Findings(base)); m["hw-swap"].ID == "" || m["hw-swaphold"].ID != "" {
-		t.Fatalf("belum 30 menit: hanya hw-swap, dapat %v", m)
+		t.Fatalf("not 30 minutes yet: should be only hw-swap, got %v", m)
 	}
 	base.Hold = SwapHold{Since: now.Add(-time.Hour)}
 	if m := byID(Findings(base)); m["hw-swap"].ID != "" || m["hw-swaphold"].ID == "" {
-		t.Fatalf("sudah 30 menit: hanya hw-swaphold, dapat %v", m)
+		t.Fatalf("after 30 minutes: should be only hw-swaphold, got %v", m)
 	}
-	base.Snap = memSnap(3000, 85) // RAM tertekan: peringatan swap biasa tetap
+	base.Snap = memSnap(3000, 85) // RAM under pressure: the normal swap alert stays
 	if m := byID(Findings(base)); m["hw-swap"].ID == "" || m["hw-swaphold"].ID != "" {
-		t.Fatalf("RAM tertekan: hw-swap, dapat %v", m)
+		t.Fatalf("RAM under pressure: should be hw-swap, got %v", m)
 	}
 }
 
@@ -72,7 +72,7 @@ func TestSwapHoldTrackingResetsAndFetchesHolderOnce(t *testing.T) {
 	a := &core.App{}
 	swap, press := 1500.0, 20.0
 	SetFetch(a, func() (Snapshot, error) {
-		return Snapshot{Source: "none", Mem: &Mem{PressurePct: fl(press), SwapUsedMB: fl(swap)}}, nil // "none": tanpa Store
+		return Snapshot{Source: "none", Mem: &Mem{PressurePct: fl(press), SwapUsedMB: fl(swap)}}, nil // "none": without a Store
 	}, nil)
 	calls := 0
 	SetHolderFetch(a, func() (SwapHolder, error) {
@@ -86,28 +86,28 @@ func TestSwapHoldTrackingResetsAndFetchesHolderOnce(t *testing.T) {
 	}
 	h := CurrentHold(a)
 	if !h.Since.Equal(t0) || h.Holder == nil || h.Holder.Display() != "MySQL 8.4" || calls != 1 {
-		t.Fatalf("setelah 30 menit: since=%v holder=%+v calls=%d", h.Since, h.Holder, calls)
+		t.Fatalf("after 30 minutes: since=%v holder=%+v calls=%d", h.Since, h.Holder, calls)
 	}
-	Sample(a, at(SwapHoldFor+SampleEvery)) // pemegang masih segar: tidak dibaca ulang
+	Sample(a, at(SwapHoldFor+SampleEvery)) // the holder is still fresh: not read again
 	if calls != 1 {
-		t.Fatalf("pemegang dibaca ulang terlalu sering: %d", calls)
+		t.Fatalf("the holder was read again too often: %d", calls)
 	}
 	for d := SwapHoldFor + 2*SampleEvery; d <= SwapHoldFor+swapHolderTTL; d += SampleEvery {
 		Sample(a, at(d))
 	}
 	if calls != 2 {
-		t.Fatalf("setelah %v pemegang dibaca ulang: %d", swapHolderTTL, calls)
+		t.Fatalf("after %v the holder should be read again: %d", swapHolderTTL, calls)
 	}
-	press = 80 // RAM tertekan: hitungan putus
+	press = 80 // RAM under pressure: the count breaks
 	Sample(a, at(SwapHoldFor+swapHolderTTL+SampleEvery))
 	if h := CurrentHold(a); !h.Since.IsZero() || h.Holder != nil {
-		t.Fatalf("kondisi berhenti harus mengosongkan status: %+v", h)
+		t.Fatalf("the end of the condition should clear the state: %+v", h)
 	}
 	press = 20
 	Sample(a, at(2*time.Hour))
-	Sample(a, at(2*time.Hour+StaleAfter+time.Second)) // celah sampel: mulai dari awal
+	Sample(a, at(2*time.Hour+StaleAfter+time.Second)) // a gap between samples: start over
 	if h := CurrentHold(a); !h.Since.Equal(at(2*time.Hour + StaleAfter + time.Second)) {
-		t.Fatalf("celah sampel harus memulai hitungan baru: %v", h.Since)
+		t.Fatalf("a gap between samples should start a new count: %v", h.Since)
 	}
 }
 
@@ -123,6 +123,6 @@ func TestSwapHoldHolderErrorKeepsAnonymousAndRetriesLater(t *testing.T) {
 		Sample(a, t0.Add(d))
 	}
 	if h := CurrentHold(a); h.Holder != nil || calls != 1 {
-		t.Fatalf("galat: tanpa pemegang, satu percobaan per TTL; holder=%+v calls=%d", h.Holder, calls)
+		t.Fatalf("on an error there should be no holder and one attempt per TTL; holder=%+v calls=%d", h.Holder, calls)
 	}
 }

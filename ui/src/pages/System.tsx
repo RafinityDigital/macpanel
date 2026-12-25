@@ -11,7 +11,7 @@ import { t as tr, useT } from "../i18n";
 import { goTab } from "../route";
 import { PageHead, TabPanel, Tabs } from "../ui";
 
-// Label dibaca saat render (getter) supaya mengikuti bahasa aktif.
+// Labels are read at render time (getter) so that they follow the active language.
 const TABS: { id: string; label: string; body: () => ReactNode }[] = [
   { id: "keamanan", get label() { return tr("system.tab.sec"); }, body: () => <SecurityTab /> },
   { id: "proses", get label() { return tr("system.tab.proc"); }, body: () => <ProcsTab /> },
@@ -23,7 +23,7 @@ const TABS: { id: string; label: string; body: () => ReactNode }[] = [
   { id: "proxy", label: "Proxy", body: () => <ProxyTab /> },
 ];
 
-/** Tab yang aktif selalu dibaca dari alamat, jadi muat ulang, tombol Kembali, dan tautan ke tab yang sama bekerja. */
+/** The active tab is always read from the address, so a reload, the Back button, and links to the same tab work. */
 export default function System({ sub = "" }: { sub?: string }) {
   const t = useT();
   const tab = TABS.find((x) => x.id === sub) ?? TABS[0];

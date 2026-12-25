@@ -1,6 +1,7 @@
 import { LOCALES, currentLang, t } from "../../i18n";
 
-/** Kode aksi audit dari server (login_ok, backup_run, ...) -> kalimat yang bisa dibaca. Kode baru tanpa terjemahan ditampilkan sebagai kata biasa (garis bawah jadi spasi), bukan kode mentah. */
+/** Audit action code from the server (login_ok, backup_run, ...) -> a readable sentence. A new code without a translation is shown as plain words (underscores
+ *  become spaces), not as the raw code. */
 export function auditLabel(action: string): string {
   const key = `audit.act.${action}`;
   if (key in (LOCALES[currentLang()]?.messages ?? {})) return t(key);

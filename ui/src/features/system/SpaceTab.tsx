@@ -14,7 +14,7 @@ import VolumesCard, { loadVolumes } from "../volumes/VolumesCard";
 import type { Volume } from "../volumes/model";
 import { missingScans, parseScans, validSel, volsFor, type DiskSel } from "../volumes/volscan";
 
-// Ikon: FolderOpen = pemakaian per folder, ScanSearch = analisis ulang.
+// Icons: FolderOpen = usage per folder, ScanSearch = analyze again.
 
 export default function SpaceTab() {
   const vq = useLoad(loadVolumes);
@@ -23,11 +23,11 @@ export default function SpaceTab() {
   const an = useAnalysis();
   const vols = vq.data?.volumes ?? [];
   const internal = vols.find((v) => v.kind === "internal");
-  // Pemilih selalu tampil, juga bila hanya disk internal yang terbaca: disk eksternal yang hilang harus terlihat hilang, bukan ikut menyembunyikan fiturnya.
+  // The picker always shows, also when only the internal disk can be read: a missing external disk must be seen to be missing, not hide the feature as well.
   const sel = validSel(pick, vols);
   const shown = volsFor(sel, vols);
   const scans = parseScans(sq.data);
-  // Satu pilihan = satu fokus: Semua = kapasitas tiap disk; Internal = pemakaian folder dan pembersihan; disk eksternal = kartu disk itu.
+  // One choice = one focus: All = the capacity of each disk; Internal = folder usage and cleanup; an external disk = the card of that disk.
   const open = (v: Volume) => setPick(v.kind === "internal" ? "internal" : v.mount);
   return (
     <div className="stack-l">
@@ -46,7 +46,7 @@ export default function SpaceTab() {
 
 function Disk({ name, used, an }: { name?: string; used?: number; an: Analysis }) {
   const t = useT();
-  // Hasil tersimpan tampil seketika; penghitungan (belasan detik) hanya berjalan saat Analisis ulang, sebagai job di latar.
+  // The stored result shows at once; the calculation (between ten and twenty seconds) only runs on Analyze again, as a job in the background.
   const q = useLoad(() => get<{ rows: { name: string; kb: number }[]; total: number; free: number; at?: number }>("/api/sys/disk"), [an.tick]);
   const now = Math.floor(Date.now() / 1000);
   const usedNow = used ?? (q.data ? q.data.total - q.data.free : 0);

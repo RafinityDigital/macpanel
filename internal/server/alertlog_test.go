@@ -12,26 +12,26 @@ import (
 func TestAlertsCanBeReadAndTheirHistoryCleared(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in "service list") printf '[{"id":"redis","label":"Redis","state":"stopped","installed":true,"ctl":true,"optional":false}]';; *) echo ok;; esac`)
 	if _, b := o.GetJSON("/api/alerts"); !strings.Contains(b, `"svc-redis"`) || strings.Contains(b, `"read":true`) {
-		t.Fatalf("baru muncul: %s", b)
+		t.Fatalf("just appeared: %s", b)
 	}
 	if c, b := o.Post("/api/alerts/read", `{"id":"svc-redis"}`); c != 200 {
-		t.Fatalf("tandai: %d %s", c, b)
+		t.Fatalf("marking as read: %d %s", c, b)
 	}
 	if _, b := o.GetJSON("/api/alerts"); !strings.Contains(b, `"read":true`) {
-		t.Fatalf("sudah dibaca: %s", b)
+		t.Fatalf("already read: %s", b)
 	}
 	o.App.Store.TrackAlerts(o.Now().Unix(), []store.AlertNow{{ID: "svc-redis", Level: "bad", Body: `{"title":"Redis"}`}, {ID: "x", Level: "warn", Body: `{"title":"X"}`}})
 	o.App.Store.TrackAlerts(o.Now().Unix(), []store.AlertNow{{ID: "svc-redis", Level: "bad", Body: `{"title":"Redis"}`}})
 	o.Stepup()
 	if c, b := o.Post("/api/alerts/history/clear", `{}`); c != 200 {
-		t.Fatalf("kosongkan: %d %s", c, b)
+		t.Fatalf("clearing: %d %s", c, b)
 	}
 	if _, b := o.GetJSON("/api/alerts/history"); !strings.Contains(b, `"Redis"`) || strings.Contains(b, `"X"`) {
-		t.Fatalf("yang aktif harus tetap ada: %s", b)
+		t.Fatalf("what is active should still be there: %s", b)
 	}
 }
 
-// Disk yang dikeluarkan dari panel bukan disk yang hilang; aksi yang tidak melepas apa pun tidak mencatat.
+// A disk ejected from the panel is not a missing disk; an action that releases nothing records nothing.
 func TestADiskReleasedFromThePanelIsRemembered(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in
 "sys volumes") if [ -f "$HOME/lepas" ] || [ -f "$(dirname "$0")/lepas" ]; then printf '{"volumes":[{"name":"M","mount":"/System/Volumes/Data"}]}'; else printf '{"volumes":[{"name":"M","mount":"/System/Volumes/Data"},{"name":"U","mount":"/Volumes/U"}]}'; fi;;
@@ -48,10 +48,10 @@ func TestADiskReleasedFromThePanelIsRemembered(t *testing.T) {
 	}
 	run("disk9s1")
 	if m := system.ReleasedVolumes(o.App); len(m) != 0 {
-		t.Fatalf("belum ada yang dilepas: %v", m)
+		t.Fatalf("nothing has been released yet: %v", m)
 	}
 	run("disk5s1")
 	if m := system.ReleasedVolumes(o.App); len(m) != 1 || m["/Volumes/U"] == 0 {
-		t.Fatalf("yang dilepas harus dicatat: %v", m)
+		t.Fatalf("what was released should be recorded: %v", m)
 	}
 }

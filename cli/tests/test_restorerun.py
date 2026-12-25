@@ -1,4 +1,4 @@
-"""lab restore check|show|apply: rencana dan mesinnya, tanpa alat macOS dan tanpa layanan nyata (berjalan juga di Linux)."""
+"""lab restore check|show|apply: the plan and its engine, without macOS tools and without real services (also runs on Linux)."""
 
 import json
 import os
@@ -30,7 +30,7 @@ CONF = f"""server {{
 
 @pytest.fixture
 def mac(tmp_path, monkeypatch):
-    """Mac baru yang kosong: semua folder di tmp_path, tanpa mesin database, tanpa nginx."""
+    """An empty new Mac: all folders in tmp_path, without a database engine, without nginx."""
     root = (tmp_path / "home/MacPanel").resolve()
     www, sites = root / "wwwroot", root / "server/nginx/sites"
     www.mkdir(parents=True)
@@ -47,7 +47,7 @@ def mac(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "exists", lambda e, n: False)
     for n in ("AGENTS", "LOGS", "SCRIPTS", "DISABLED"):
         monkeypatch.setattr(worker, n, tmp_path / n.lower())
-    # alamat dan pemeriksaan situs butuh nginx: diuji di test_restore_e2e.py
+    # address and site checks need nginx: tested in test_restore_e2e.py
     monkeypatch.setattr(R.Restore, "do_domain", lambda self, s: ("ok", []))
     monkeypatch.setattr(R.Restore, "do_check", lambda self, s: ("ok", []))
     monkeypatch.setattr(P, "site_exists", lambda n: False)
@@ -69,7 +69,7 @@ def state(d):
     return P.load_state(R.box.backup_id(d))
 
 
-# ---------------------------------------------------------------- tidak pernah menimpa
+# ---------------------------------------------------------------- never overwrites
 
 
 def test_an_existing_folder_is_refused_and_untouched(mac, tmp_path):
@@ -82,7 +82,7 @@ def test_an_existing_folder_is_refused_and_untouched(mac, tmp_path):
 
 
 def test_a_folder_that_appears_during_the_restore_is_not_overwritten(mac, tmp_path, monkeypatch):
-    """Balapan: rencana masih kosong, tetapi folder itu dibuat orang lain sebelum hasil ekstrak dipindahkan."""
+    """A race: the folder was free in the plan, but someone else creates it before the extracted files are moved there."""
     d = backup(tmp_path, site_files())
     real = R.box.extract
 
@@ -94,7 +94,7 @@ def test_a_folder_that_appears_during_the_restore_is_not_overwritten(mac, tmp_pa
     monkeypatch.setattr(R.box, "extract", late)
     assert R.apply_backup(args(d, sites="toko")) == 1
     assert list((mac.www / "toko").iterdir()) == [] and state(d)["results"]["site:toko"]["status"] == "fail"
-    assert not list(mac.www.glob(".pulih-*")), "folder sementara harus dibersihkan"
+    assert not list(mac.www.glob(".pulih-*")), "the temporary folder must be cleaned up"
 
 
 def test_a_folder_filled_by_someone_else_during_the_move_only_fails_that_site(mac, tmp_path, monkeypatch):
@@ -129,7 +129,7 @@ def test_unknown_or_unselectable_items_stop_before_anything_changes(mac, tmp_pat
     assert list(mac.www.iterdir()) == []
 
 
-# ---------------------------------------------------------------- kegagalan, melanjutkan, ruang disk
+# ---------------------------------------------------------------- failures, continuing, disk space
 
 
 def test_one_failing_site_does_not_stop_the_others_and_a_rerun_continues(mac, tmp_path, monkeypatch):
@@ -139,7 +139,7 @@ def test_one_failing_site_does_not_stop_the_others_and_a_rerun_continues(mac, tm
     def build(self, s):
         calls.append(s["id"])
         if s["id"] in broken:
-            raise RuntimeError("meledak")  # juga galat yang tidak terduga
+            raise RuntimeError("meledak")  # unexpected errors too
         return "ok", []
 
     monkeypatch.setattr(R.Restore, "do_build", build)
@@ -179,7 +179,7 @@ def test_a_missing_tool_is_refused_unless_the_build_step_is_off(mac, tmp_path, m
     d = backup(tmp_path, [*site_files(), entry("MacPanel/wwwroot/toko/composer.json", b"{}"), entry("MacPanel/wwwroot/toko/composer.lock", b"{}")])
     with pytest.raises(SetupError, match="lab composer install"):
         R.apply_backup(args(d, sites="toko"))
-    monkeypatch.setattr(deploy, "run_step", lambda *a, **k: pytest.fail("kode proyek tidak boleh dijalankan"))
+    monkeypatch.setattr(deploy, "run_step", lambda *a, **k: pytest.fail("project code must not be run"))
     assert R.apply_backup(args(d, sites="toko", no_build=True)) == 0
 
 
@@ -209,17 +209,17 @@ def test_a_command_over_its_time_limit_is_killed_with_its_children(tmp_path):
     rc = R.run_limited([sys.executable, "-c", f"import subprocess,sys;subprocess.run([sys.executable,'-c',{child!r}])"], env=dict(os.environ), limit=1)
     assert rc == 124 and time.time() - t0 < 3
     time.sleep(3)
-    assert not f.exists(), "proses turunan masih berjalan"
+    assert not f.exists(), "a child process is still running"
 
 
-# ---------------------------------------------------------------- backup lama, tanpa kunci
+# ---------------------------------------------------------------- old backups, without a key
 
 
 def test_an_old_backup_still_works_and_says_what_is_missing(mac, tmp_path):
     d = backup(tmp_path, [*site_files(), entry("MacPanel/wwwroot/toko/package.json", b"{}")])
     R.check_backup(args(d))
     o = P.overlay(state(d))
-    assert o["sites"][0]["folder"] == "toko" and o["old_home"] == "/Users/example", "akar lama terbaca dari conf nginx"
+    assert o["sites"][0]["folder"] == "toko" and o["old_home"] == "/Users/example", "the old root should be read from the nginx conf"
     text = " ".join(o["missing"])
     assert "versi lama" in text and "Worker dan cron tidak ada" in text and ".env" in text
     assert R.apply_backup(args(d, sites="all")) == 0
@@ -233,7 +233,7 @@ def test_a_backup_that_was_never_checked_says_so(mac, tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["unchecked"] is True
 
 
-# ---------------------------------------------------------------- pasangan database
+# ---------------------------------------------------------------- database pairs
 
 
 @pytest.mark.parametrize(
@@ -242,7 +242,7 @@ def test_a_backup_that_was_never_checked_says_so(mac, tmp_path, capsys):
         ("DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATABASE=toko", "mariadb:toko"),
         ("DB_CONNECTION=mysql\nDB_PORT=3307\nDB_DATABASE=toko", "mysql:toko"),
         ('DATABASE_URL="postgresql://u:p%40ss@localhost:5432/toko?schema=public"', "pgsql:toko"),
-        ("DB_CONNECTION=mysql\nDB_DATABASE=toko", None),  # ada di dua mesin: tidak ditebak
+        ("DB_CONNECTION=mysql\nDB_DATABASE=toko", None),  # exists in two engines: not guessed
         ("DB_CONNECTION=mysql\nDB_HOST=db.lain.com\nDB_PORT=3306\nDB_DATABASE=toko", None),
         ("DB_CONNECTION=sqlite\nDB_DATABASE=toko", None),
         ("APP_NAME=toko", None),
@@ -259,9 +259,9 @@ def test_a_similar_name_is_only_a_hint_and_the_users_choice_is_kept(mac, tmp_pat
     R.check_backup(args(d))
     row = state(d)["info"]["databases"][0]
     assert (row["how"], row["sites"], row["hint"]) == ("unknown", [], "toko")
-    monkeypatch.setattr(restoredb, "restore_one", lambda *a: pytest.fail("belum waktunya"))
+    monkeypatch.setattr(restoredb, "restore_one", lambda *a: pytest.fail("it is not time for this yet"))
     R.apply_backup(args(d, dbs="mariadb:toko", pair=["mariadb:toko=toko"], yes=False))
-    assert state(d)["info"]["databases"][0]["how"] == "unknown", "tanpa --yes tidak ada yang dicatat"
+    assert state(d)["info"]["databases"][0]["how"] == "unknown", "nothing should be recorded without --yes"
 
 
 def test_the_new_password_is_written_into_env_and_wp_config(tmp_path):
@@ -310,7 +310,7 @@ def test_a_password_protected_site_is_never_registered_without_its_password(mac,
     assert calls[0][1:] == ["toko", str(mac.www / "toko/public"), "--php", "8.4"]
 
 
-# ---------------------------------------------------------------- jalur dan worker
+# ---------------------------------------------------------------- paths and workers
 
 
 def test_only_whole_old_paths_are_rewritten(mac):
@@ -375,7 +375,7 @@ def test_a_token_in_a_worker_command_is_not_shown(mac, tmp_path):
     assert "abc123rahasia" not in text and "sandi99" not in text
 
 
-# ---------------------------------------------------------------- daftar backup dan keluaran untuk panel
+# ---------------------------------------------------------------- the list of backups and the output for the panel
 
 
 def test_a_backup_still_being_written_is_not_called_broken(tmp_path, monkeypatch):
@@ -391,13 +391,13 @@ def test_a_backup_still_being_written_is_not_called_broken(tmp_path, monkeypatch
     with running_backup() as running:
         pid.write_text(str(running))
         assert [(b["making"], b["complete"]) for b in P.listing()["backups"]] == [(True, False), (False, False)]
-    for stale in ("999999", str(os.getpid()), "", "0"):  # mati, dipakai ulang proses lain, kosong
+    for stale in ("999999", str(os.getpid()), "", "0"):  # dead, reused by another process, empty
         pid.write_text(stale)
         assert not any(b["making"] for b in P.listing()["backups"]), stale
 
 
 def test_a_cut_off_copy_is_shown_as_incomplete(tmp_path, monkeypatch):
-    """SHA256SUMS dan arsip situsnya sudah tersalin, dump databasenya belum: jangan tampil siap dipulihkan."""
+    """SHA256SUMS and the site archives have been copied, the database dumps have not: it must not show as ready to restore."""
     d = tmp_path / "staging/20261223-180800"
     d.mkdir(parents=True)
     (d / "developer.tar.gz").write_bytes(b"x")
@@ -429,7 +429,7 @@ def test_the_list_names_the_disk_that_is_not_connected(monkeypatch):
 
 
 def test_output_for_the_panel_survives_its_secret_masking():
-    """core.Scrub menyamarkan 'password: x' sampai spasi, termasuk tanda kutip penutup JSON."""
+    """core.Scrub masks 'password: x' up to the next space, including the closing quote of the JSON."""
     text = json.dumps(R.tame({"a": ["(using password: YES)", "token=abc"], "b": {"c": "aman"}}))
     assert "password:" not in text and "token=" not in text and json.loads(text)["b"]["c"] == "aman"
 

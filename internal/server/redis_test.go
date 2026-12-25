@@ -7,8 +7,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Sebab yang sebenarnya (kata sandi tidak cocok, Redis masih memuat data, belum terpasang) harus sampai ke pengguna. Dulu semuanya menjadi
-// "Redis tidak menjawab" atau "kunci tidak ada", padahal tindakannya berbeda-beda.
+// The real cause (password does not match, Redis still loading data, not installed) must reach the user. All of them used to become "Redis is not responding"
+// or "the key does not exist", although each needs a different action.
 func TestRedisErrorsKeepTheirCause(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
@@ -21,16 +21,16 @@ func TestRedisErrorsKeepTheirCause(t *testing.T) {
 	for name, do := range ask {
 		lab(`echo "lab: Redis meminta kata sandi tetapi redis.env salah" >&2; exit 1`)
 		if code, b := do(); code != 422 || !strings.Contains(b, "Redis meminta kata sandi") {
-			t.Errorf("%s: sebabnya hilang: %d %s", name, code, b)
+			t.Errorf("%s: the cause is lost: %d %s", name, code, b)
 		}
-		// traceback bukan pesan untuk pengguna
+		// a traceback is not a message for the user
 		lab(`printf 'Traceback (most recent call last):\n  File "x"\nValueError: y\n' >&2; exit 1`)
 		if code, b := do(); code != 502 || strings.Contains(b, "Traceback") {
-			t.Errorf("%s: traceback bocor: %d %s", name, code, b)
+			t.Errorf("%s: the traceback leaked: %d %s", name, code, b)
 		}
 		lab(`echo '{"ok":1}'`)
 		if code, _ := do(); code != 200 {
-			t.Errorf("%s: jawaban biasa: %d", name, code)
+			t.Errorf("%s: normal response: %d", name, code)
 		}
 	}
 }

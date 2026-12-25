@@ -1,4 +1,4 @@
-// Bahasa dasar. Kunci: <area>.<nama>. Placeholder: {nama}.
+// Base language. Keys: <area>.<name>. Placeholders: {name}.
 const id: Record<string, string> = {
   "lang.label": "Bahasa",
   "lang.hint": "Langsung berlaku. Disimpan untuk akun Anda dan diingat di browser ini.",

@@ -1,7 +1,7 @@
-"""Tabel perintah `lab`: satu parser untuk semua modul, lalu dispatch ke fungsi tiap domain.
+"""Command table of `lab`: one parser for all modules, then a dispatch to the function of each domain.
 
-Bentuk perintah (argumen, pilihan, teks bantuan) dijaga identik dengan CLI lama lewat tes golden di tests/cli.
-Menambah perintah: tulis fungsinya di modul domain, daftarkan parser di fungsi reg_* yang sesuai, tambahkan ke HANDLERS.
+The form of the commands (arguments, choices, help texts) is kept identical to the old CLI by the golden tests in tests/cli.
+To add a command: write its function in the domain module, register the parser in the matching reg_* function, add it to HANDLERS.
 """
 
 import argparse
@@ -79,7 +79,7 @@ from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
 
-# ---------- pendaftaran parser, satu fungsi per kelompok perintah ----------
+# ---------- parser registration, one function per command group ----------
 
 
 def reg_db(top):
@@ -885,6 +885,6 @@ HANDLERS = {
 def main():
     a = build_parser().parse_args()
     rc = HANDLERS[a.mod](a)
-    # Kode keluar harus mencerminkan kegagalan: skrip dan panel membacanya. Handler yang tidak mengembalikan angka = sukses.
+    # The exit code must reflect a failure: scripts and the panel read it. A handler that returns no number = success.
     if isinstance(rc, int) and not isinstance(rc, bool) and rc:
         sys.exit(rc)

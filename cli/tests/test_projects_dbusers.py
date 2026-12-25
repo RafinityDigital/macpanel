@@ -1,4 +1,4 @@
-"""Proyek Go/Python/Next.js dan validator user database: logika murni tanpa menyentuh mesin."""
+"""Go/Python/Next.js projects and the validator for database users: pure logic that does not touch the machine."""
 
 import io
 import sys
@@ -21,13 +21,13 @@ def test_project_commands_per_kind():
     assert b is None and run == "/w/svc/.venv/bin/python app.py"
     b, run = projects.project_cmds("nextjs", "web", "/w/web", "24", 3105)
     assert b[-3:] == ["pnpm", "run", "build"]
-    assert "-p 3105" in run and run.endswith("-H 127.0.0.1")  # selalu loopback
+    assert "-p 3105" in run and run.endswith("-H 127.0.0.1")  # always loopback
 
 
 @pytest.mark.parametrize("bad", ["24;rm", "../x", "v24", "1.2.3.4", "", "24 25", "$(id)"])
 def test_runtime_version_rejects_junk(bad):
     if bad == "":
-        pytest.skip("kosong = pakai versi bawaan")
+        pytest.skip("empty = use the default version")
     with pytest.raises(SystemExit):
         projects.runtime_version("go", bad)
 

@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
 /**
- * Mendarat di satu bagian dari sebuah tautan. Kartu di atasnya masih memuat dan mendorong bagian itu turun,
- * jadi posisinya diikuti sebentar, dan berhenti begitu pengguna menggulir sendiri.
+ * Landing on a section from a link. The cards above it are still loading and push that section down, so its position is followed briefly, stopping as soon as
+ * the user scrolls.
  */
 export function useLanding(id: string, active: boolean) {
   useEffect(() => {

@@ -1,1 +1,1 @@
-"""labcli: perintah `lab` untuk environment lokal (mirip aaPanel/cPanel)."""
+"""labcli: the `lab` command for the local environment (similar to aaPanel/cPanel)."""

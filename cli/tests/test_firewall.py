@@ -1,4 +1,4 @@
-"""lab firewall: aturan, loader (dijalankan sungguhan dengan pfctl palsu), urutan langkah sudo, tanpa menyentuh sistem."""
+"""lab firewall: rules, the loader (really run, with a fake pfctl), order of the sudo steps, without touching the system."""
 
 import io
 import os
@@ -31,7 +31,7 @@ def test_check_port_args():
 
 
 def test_tailnet_mode_lets_the_whole_tailnet_in():
-    """Perangkat Linux di tailnet mencoba alamat IPv6 lebih dulu. Tanpa izin untuk rentang itu paketnya dibuang, dan tiap sambungan menggantung."""
+    """Linux devices on the tailnet try the IPv6 address first. Without a pass rule for that range their packets are dropped, and every connection hangs."""
     t = F.render_anchor({5432: "tailnet", 88: "none"}, "utun3")
     ok = [ln for ln in t.splitlines() if ln.startswith("pass in quick on utun3")]
     assert [ln.split(" from ")[1] for ln in ok] == ["100.64.0.0/10 to any port 5432", "fd7a:115c:a1e0::/48 to any port 5432"]
@@ -44,7 +44,7 @@ def test_render_anchor_rules():
     assert "pass in quick on utun3 proto { tcp udp } from 100.64.0.0/10 to any port 88" in t
     assert t.index("pass in quick on utun3") < t.index("block drop in quick proto tcp")
     assert "pass in quick on utun" not in F.render_anchor({88: "none"}, "utun3")
-    assert "pass in quick on utun" not in F.render_anchor({88: "tailnet"}, None), "tanpa Tailscale: tertutup semua"
+    assert "pass in quick on utun" not in F.render_anchor({88: "tailnet"}, None), "without Tailscale: everything should be closed"
 
 
 def _loader_env(tmp_path, ports_text, ts_present):
@@ -75,7 +75,7 @@ def test_loader_output_equals_python_render_and_blocks_first(tmp_path, ts):
     assert r.returncode == 0, r.stderr
     assert anchor.read_text() == F.render_anchor(ports, "utun9" if ts else None)
     first = (d / "snap.1").read_text()
-    assert first == F.render_anchor(ports, None), "pemuatan pertama harus menutup dulu, sebelum menunggu Tailscale"
+    assert first == F.render_anchor(ports, None), "the first load must close first, before it waits for Tailscale"
     assert ("TIDAK TERDETEKSI" in r.stdout) != ts
 
 
@@ -108,11 +108,11 @@ def test_build_conf_idempotent_and_preserves():
     assert F.build_conf(c, base) == c
     ex = 'A\nanchor "macminiops-rustdesk"\nload anchor "macminiops-rustdesk" from "/etc/pf.anchors/macminiops-rustdesk"\n'
     c2 = F.build_conf(ex, base)
-    assert c2.startswith(ex) and c2.count("macminiops-rustdesk") == 3, "anchor RustDesk tidak boleh hilang"
+    assert c2.startswith(ex) and c2.count("macminiops-rustdesk") == 3, "the RustDesk anchor must not disappear"
     assert F.build_conf("tanpa newline", base).startswith("tanpa newline\nanchor")
 
 
-@pytest.mark.skipif(not os.path.exists("/sbin/pfctl"), reason="pfctl hanya ada di macOS")
+@pytest.mark.skipif(not os.path.exists("/sbin/pfctl"), reason="pfctl exists only on macOS")
 def test_pf_syntax_validation_real_pfctl():
     assert F.pf_syntax_ok(F.render_anchor({88: "tailnet", 8080: "none"}, "utun0"))[0]
     ok, msg = F.pf_syntax_ok("block drop in quick proto tcp from any to any port 99999\n")
@@ -126,11 +126,11 @@ def test_install_plan_order_and_safety(tmp_path):
     F.install_plan({88: "tailnet"}, run, base_conf_text="base\n")
     lines = [ln for ln in out.getvalue().splitlines() if ln.startswith("  - ")]
     cmds = [ln.split(": ", 1)[1] for ln in lines]
-    assert all(c.startswith("sudo /") for c in cmds), "setiap langkah sudo memakai path absolut, tanpa shell"
+    assert all(c.startswith("sudo /") for c in cmds), "every sudo step must use an absolute path, without a shell"
     idx = lambda key: next(i for i, c in enumerate(cmds) if key in c)  # noqa: E731
-    assert idx("pfctl -n -f") < idx("-m 600") < idx("launchctl bootstrap"), "uji sintaks sebelum mengganti konfigurasi, daemon terakhir"
+    assert idx("pfctl -n -f") < idx("-m 600") < idx("launchctl bootstrap"), "check the syntax before replacing the configuration, the daemon comes last"
     assert all("sh -c" not in c and "bash" not in c for c in cmds)
-    assert all(("-o root -g wheel" in c) for c in cmds if "/usr/bin/install" in c), "semua berkas dipasang milik root"
+    assert all(("-o root -g wheel" in c) for c in cmds if "/usr/bin/install" in c), "every file must be installed with root as its owner"
     run.cleanup()
 
 
@@ -180,11 +180,11 @@ def test_verify_detects_missing_rules():
     assert F.verify({88: "none"}, R("Status: Enabled", ""), rustdesk=False) == ["port 88 tidak terblokir"]
 
 
-# ----------------------------------------------------------------- loader yang tidak menyerah + --once
+# ----------------------------------------------------------------- a loader that does not give up + --once
 
 
 def _slow_ts_env(tmp_path, appear_after):
-    """ifconfig palsu: antarmuka Tailscale baru punya IP 100.x setelah `appear_after` pemeriksaan (meniru boot yang lambat)."""
+    """Fake ifconfig: the Tailscale interface gets a 100.x IP only after `appear_after` checks (imitates a slow boot)."""
     ld, anchor, d = _loader_env(tmp_path, F.render_ports({88: "tailnet"}), False)
     cnt = d / "ifcount"
     cnt.write_text("0")
@@ -197,15 +197,15 @@ def _slow_ts_env(tmp_path, appear_after):
 
 
 def test_loader_keeps_waiting_far_beyond_old_90s_limit_then_opens_tailnet(tmp_path):
-    """Regresi nyata: loader lama menyerah setelah 30 percobaan, lalu port tailnet tertutup untuk semua sampai reboot berikutnya."""
+    """Real regression: the old loader gave up after 30 attempts, and the tailnet ports stayed closed to everyone until the next reboot."""
     ports = {88: "tailnet"}
     ld, anchor, d, ifc = _slow_ts_env(tmp_path, appear_after=45)
     src = F.render_loader(str(d / "ports"), str(anchor), str(d / "conf"), str(d / "pfctl"), str(ifc), wait=0, max_loops=60)
     ld.write_text(src)
     r = subprocess.run([str(ld)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
-    assert (d / "snap.1").read_text() == F.render_anchor(ports, None), "tetap menutup dulu"
-    assert anchor.read_text() == F.render_anchor(ports, "utun9"), "setelah Tailscale muncul (percobaan ke-46) aturan tailnet harus terpasang"
+    assert (d / "snap.1").read_text() == F.render_anchor(ports, None), "must still close first"
+    assert anchor.read_text() == F.render_anchor(ports, "utun9"), "once Tailscale appears (attempt 46) the tailnet rules must be in place"
     assert "TIDAK TERDETEKSI" in r.stdout
 
 
@@ -223,7 +223,7 @@ def test_loader_reapplies_when_ports_file_changes_while_running(tmp_path):
     (d / "ports").write_text(F.render_ports({88: "tailnet", 99: "none"}))
     os.utime(d / "ports", (time.time() + 30, time.time() + 30))
     p.wait(timeout=30)
-    assert "port 99" in anchor.read_text(), "perubahan daftar port harus dimuat ulang tanpa restart loader"
+    assert "port 99" in anchor.read_text(), "a change in the port list must be reloaded without restarting the loader"
 
 
 def test_loader_once_applies_current_state_once_and_exits(tmp_path):
@@ -233,8 +233,8 @@ def test_loader_once_applies_current_state_once_and_exits(tmp_path):
     assert r.returncode == 0
     assert anchor.read_text() == F.render_anchor(ports, "utun9")
     loads = [ln for ln in (d / "pf.log").read_text().splitlines() if ln.startswith("-f")]
-    assert len(loads) == 1, "--once memuat aturan tepat sekali (bukan tutup dulu lalu buka)"
-    assert (d / "snap.1").read_text() == F.render_anchor(ports, "utun9"), "pemuatan satu-satunya sudah memuat izin tailnet"
+    assert len(loads) == 1, "--once must load the rules exactly once (not close first and then open)"
+    assert (d / "snap.1").read_text() == F.render_anchor(ports, "utun9"), "the only load must already include the tailnet pass rule"
 
 
 def test_loader_once_without_tailscale_blocks_tailnet_ports(tmp_path):
@@ -247,7 +247,7 @@ def test_plist_keeps_loader_alive():
     assert "<key>KeepAlive</key><true/>" in F.render_plist()
 
 
-# ----------------------------------------------------------------- perlindungan port
+# ----------------------------------------------------------------- port protection
 
 
 def test_total_block_of_critical_ports_is_refused_but_lan_only_block_is_allowed():
@@ -259,7 +259,7 @@ def test_total_block_of_critical_ports_is_refused_but_lan_only_block_is_allowed(
         F.check_port_args(22, "tailnet")
 
 
-# ----------------------------------------------------------------- pemasangan helper
+# ----------------------------------------------------------------- installing the helper
 
 
 def _texts(run):
@@ -316,7 +316,7 @@ def test_helper_conf_and_plist_render():
     assert F.HELPER_BIN in pl and "<key>KeepAlive</key><true/>" in pl and "RunAtLoad" in pl
 
 
-# ----------------------------------------------------------------- klien helper (socket Unix nyata)
+# ----------------------------------------------------------------- helper client (real Unix socket)
 
 
 def _serve(tmp_path, reply, record=None):
@@ -465,7 +465,7 @@ def test_status_includes_helper_and_legacy_flag(monkeypatch):
     assert st["helper"] == {"reachable": False} and st["rustdesk_legacy"] is True
 
 
-# ----------------------------------------------------------------- password lewat stdin (panel) dan uninstall
+# ----------------------------------------------------------------- password through stdin (panel) and uninstall
 
 
 class _R:
@@ -481,13 +481,13 @@ def test_check_sudo_password_invalidates_cache_and_rejects_bad_input():
         return _R(0 if argv[:3] != ["sudo", "-S", "-p"] or kw.get("input") == "benar\n" else 1)
 
     assert F.check_sudo_password("benar", runner) is True
-    assert calls[0][0] == ["sudo", "-k"], "kredensial tersimpan harus dibuang dulu agar password salah tidak lolos"
+    assert calls[0][0] == ["sudo", "-k"], "cached credentials must be dropped first, so that a wrong password does not pass"
     assert calls[-1][0] == ["sudo", "-k"]
     assert F.check_sudo_password("salah", runner) is False
     n = len(calls)
     for bad in ("", "a\nb", "x" * 257, "a\x00b"):
         assert F.check_sudo_password(bad, runner) is False
-    assert len(calls) == n, "password tidak valid tidak boleh sampai ke sudo"
+    assert len(calls) == n, "an invalid password must not reach sudo"
 
 
 def test_runner_with_password_feeds_stdin_never_argv(monkeypatch):
@@ -499,7 +499,7 @@ def test_runner_with_password_feeds_stdin_never_argv(monkeypatch):
     assert argv == ["sudo", "-S", "-p", "", "/bin/echo", "hai"]
     assert kw["input"] == "Sandi-Rahasia\n" and kw["capture_output"] is True
     assert "Sandi-Rahasia" not in " ".join(argv)
-    assert "Sandi-Rahasia" not in run.out.getvalue(), "password tidak boleh tercetak"
+    assert "Sandi-Rahasia" not in run.out.getvalue(), "the password must not be printed"
 
 
 def test_runner_without_password_keeps_interactive_sudo(monkeypatch):
@@ -561,8 +561,8 @@ def test_uninstall_without_helper_plans_sudo_steps_with_fixed_paths(monkeypatch,
 
 @pytest.mark.macos
 def test_install_never_runs_the_looping_loader_in_the_foreground():
-    """Regresi nyata: loader tanpa argumen menunggu Tailscale tanpa henti (mode daemon). Dipanggil sinkron saat pemasangan, ia
-    tidak pernah kembali dan pemasangan dari panel kena timeout. Pemasangan harus memakai --once; hanya LaunchDaemon yang menjalankan mode loop."""
+    """Real regression: without arguments the loader waits for Tailscale forever (daemon mode). Called synchronously during installation it never returned,
+    and an installation from the panel timed out. The installation must use --once; only the LaunchDaemon runs the loop mode."""
     for builder in (lambda r: F.install_plan({88: "tailnet"}, r, base_conf_text="# dasar\n"), lambda r: F.install_helper_plan({88: "tailnet"}, r, __file__, 501)):
         out = io.StringIO()
         run = F.Runner(dry=True, out=out)
@@ -574,7 +574,7 @@ def test_install_never_runs_the_looping_loader_in_the_foreground():
         run.cleanup()
 
 
-# ----------------------------------------------------------------- program root hanya di folder milik root
+# ----------------------------------------------------------------- root programs only in folders owned by root
 
 
 class Recorder(F.Runner):
@@ -589,7 +589,7 @@ class Recorder(F.Runner):
 
 @pytest.mark.parametrize("mode,uid", [(0o755, 1), (0o775, 0), (0o757, 0)])
 def test_nothing_runs_as_root_from_a_folder_others_can_write(tmp_path, monkeypatch, mode, uid):
-    """/usr/local yang pernah di-chown ke akun biasa: siapa pun di akun itu bisa mengganti helper root dan menjadi root saat boot berikutnya."""
+    """A /usr/local that was once chowned to a normal account: anyone in that account can replace the root helper and become root at the next boot."""
     d = tmp_path / "libexec"
     d.mkdir()
     d.chmod(mode)
@@ -603,7 +603,7 @@ def test_nothing_runs_as_root_from_a_folder_others_can_write(tmp_path, monkeypat
 
 
 def test_the_root_loader_ignores_the_callers_path(tmp_path):
-    """`sudo` meneruskan PATH pemanggil; panel memakai PATH yang diawali /opt/homebrew/bin, yang bisa ditulis akun biasa."""
+    """`sudo` passes on the caller's PATH; the panel uses a PATH that starts with /opt/homebrew/bin, which a normal account can write to."""
     trap = tmp_path / "bin"
     trap.mkdir()
     for n in ("mv", "grep", "date", "sleep"):

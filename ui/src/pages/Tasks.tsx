@@ -14,7 +14,7 @@ import { useNoteExpire } from "../features/ui/useExpire";
 import { Alert, Card, Chip, ConfirmDialog, PageHead, State, TabPanel, Tabs, usePoll } from "../ui";
 import { useT } from "../i18n";
 
-/** Status dari `lab worker|job list` untuk hasil pemulihan yang belum dinyalakan. */
+/** Status from `lab worker|job list` for restored tasks that have not been turned on yet. */
 const OFF = "nonaktif";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -34,9 +34,9 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
-  // Pindah tab lewat alamat atau tombol Kembali: pesan tentang worker tidak ikut ke tab cron.
+  // The tab changes through the address or the Back button: a message about a worker does not follow to the cron tab.
   useEffect(() => { if (sub === "job" || sub === "worker") { setKind(sub); setNote(null); } }, [sub]);
-  // Naik tiap kali tugas dibuat di luar daftar (dialog Tambah, saran Laravel), supaya daftarnya dimuat ulang.
+  // Goes up whenever a task is created outside the list (the Add dialog, the Laravel suggestion), so that the list is reloaded.
   const [rev, setRev] = useState(0);
   const noun = t(kind === "worker" ? "dev.task.noun.worker" : "dev.task.noun.job");
   return (
@@ -65,7 +65,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
       />
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <TabPanel id={kind}>
-        {/* key: worker dan cron punya daftar sendiri. Tanpa ini daftar worker sempat tampil di tab cron, dan tombolnya mengirim nama worker sebagai cron. */}
+        {/* key: workers and cron each have a list. Without it the worker list shows briefly in the cron tab, and its buttons send a worker name as cron. */}
         <TaskList key={kind} kind={kind} rev={rev} noun={noun} setNote={setNote} onAdd={() => setAdding(true)} />
       </TabPanel>
       <LaravelHints onChanged={() => setRev((n) => n + 1)} />
@@ -86,7 +86,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
 
 function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number; noun: string; setNote: (n: Note) => void; onAdd: () => void }) {
   const t = useT();
-  // Status, PID, dan kode keluar berubah sendiri (worker mati, cron jalan), jadi daftarnya dimuat ulang berkala selama tab terlihat.
+  // Status, PID, and exit code change on their own (a worker dies, cron runs), so the list is reloaded regularly while the tab is visible.
   const { data, error, loading, reload } = usePoll(() => get<{ tasks: Task[] }>(`/api/tasks/${kind}`), 15000, [kind, rev]);
   const tasks = data?.tasks ?? [];
   const failed = (x: Task) => lastResult(x.exit).tone === "bad";
@@ -178,7 +178,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                             <button className="btn" onClick={() => setLog(x.name)}>
                               {t("apps.log")}<span className="sr"> {x.name}</span>
                             </button>
-                            {/* Untuk cron, "restart" di launchd berarti menjalankannya sekarang juga di luar jadwal. */}
+                            {/* For cron, "restart" in launchd means running it right now, outside the schedule. */}
                             {kind === "job" ? (
                               <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "restart")} aria-label={t("dev.task.runNowAria", { name: x.name })} title={t("dev.task.runNow")}>
                                 <Play size={18} aria-hidden="true" />

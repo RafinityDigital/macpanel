@@ -13,8 +13,8 @@ import (
 
 const slowLab = "sleep 1\necho SELESAI\n"
 
-// Dump tumbuh bersama datanya, dan hapus database selalu membuat dump dulu. Dengan batas aksi cepat (2 menit) database besar tidak pernah bisa
-// di-dump atau dihapus dari panel: prosesnya di-SIGKILL di tengah jalan dan hasilnya "timeout".
+// A dump grows with its data, and deleting a database always makes a dump first. With the limit for quick actions (2 minutes) a large database could never be
+// dumped or deleted from the panel: the process was killed with SIGKILL halfway and the result was "timeout".
 func TestDumpAndDropOutliveTheQuickActionLimit(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.SetLab(slowLab)
@@ -25,13 +25,13 @@ func TestDumpAndDropOutliveTheQuickActionLimit(t *testing.T) {
 		{"/api/db/pgsql/toko/drop", `{"confirm":"toko"}`},
 	} {
 		if code, b := o.Post(c[0], c[1]); code != 200 || !strings.Contains(b, "SELESAI") {
-			t.Errorf("%s dipotong batas aksi cepat: %d %s", c[0], code, b)
+			t.Errorf("%s was cut off by the quick action limit: %d %s", c[0], code, b)
 		}
 	}
 }
 
-// Backup ke disk USB yang lambat, memindahkan sepuluh backup, dan memuat dump besar sah berjalan lebih dari 30 menit. Lewat batas itu prosesnya
-// di-SIGKILL: backup dari panel tidak pernah selesai, dan database tertinggal separuh termuat.
+// A backup to a slow USB disk, moving ten backups and loading a large dump may legitimately take more than 30 minutes. Past that limit the process was killed
+// with SIGKILL: a backup from the panel never finished, and a database was left half loaded.
 func TestBackupAndRestoreJobsOutliveTheOrdinaryLimit(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.SetLab(slowLab)
@@ -56,6 +56,6 @@ func TestBackupAndRestoreJobsOutliveTheOrdinaryLimit(t *testing.T) {
 	}
 	o.App.BG.Wait()
 	if _, b := o.GetJSON("/api/jobs"); strings.Contains(b, "timeout") || strings.Count(b, `"ok"`) < 4 {
-		t.Fatalf("job dipotong batas biasa: %s", b)
+		t.Fatalf("the job was cut off by the ordinary limit: %s", b)
 	}
 }

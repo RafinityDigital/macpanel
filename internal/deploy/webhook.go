@@ -94,7 +94,7 @@ func HookSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Store.Audit(ss.User, act, name+" branch "+in.Branch, a.ClientIP(r), a.Now())
 	out := map[string]any{"saved": true}
 	if newSecret != "" {
-		out["secret"] = newSecret // satu-satunya kali secret ditampilkan
+		out["secret"] = newSecret // the only time the secret is shown
 	}
 	core.WriteJSON(w, 200, out)
 }
@@ -122,8 +122,8 @@ var hookSeen = map[string]time.Time{}
 
 const HookMaxBody = 1 << 20
 
-// hookReplay: kiriman yang sama dalam satu jam terakhir. id = tanda tangannya, bukan X-GitHub-Delivery: header itu tidak ikut ditandatangani, jadi kiriman
-// yang pernah disadap bisa diulang dengan nomor baru, atau tanpa nomor sama sekali.
+// hookReplay: the same delivery within the last hour. id = its signature, not X-GitHub-Delivery: that header is not signed, so a delivery that was intercepted
+// once could be repeated with a new number, or with no number at all.
 func hookReplay(id string, now time.Time) bool {
 	hookSeenMu.Lock()
 	defer hookSeenMu.Unlock()
@@ -141,8 +141,8 @@ func hookReplay(id string, now time.Time) bool {
 	return false
 }
 
-// HookHandler hanya melayani POST /hook/{site}. Tidak ada sesi; keabsahan dibuktikan tanda tangan HMAC-SHA256 (format GitHub).
-// Panggilan pertama untuk sebuah panel juga melanjutkan push yang belum selesai saat panel terakhir mati.
+// HookHandler serves only POST /hook/{site}. There is no session; an HMAC-SHA256 signature (GitHub format) proves that the request is valid. The first call for
+// a panel also resumes the pushes that were unfinished when the panel last stopped.
 func HookHandler(a *core.App) http.Handler {
 	hooksOf(a).resumeOnce(a)
 	mux := http.NewServeMux()
@@ -165,8 +165,8 @@ func hookRecv(a *core.App, w http.ResponseWriter, r *http.Request) {
 		hookReply(w, 413, map[string]any{"error": "terlalu besar"})
 		return
 	}
-	// Yang dibatasi hanya kiriman yang tidak sah. Tanda tangan yang benar selalu diterima: siapa pun bisa membuat GitHub mengirim webhook palsu ke alamat ini
-	// dari IP yang sama dengan kiriman asli, dan secret 256 bit tidak bisa ditebak.
+	// Only invalid deliveries are rate limited. A correct signature is always accepted: anyone can make GitHub send a forged webhook to this address from the
+	// same IP as a real delivery, and a 256-bit secret cannot be guessed.
 	notFound := func(why string) {
 		if !a.RejectHook(ip) {
 			hookReply(w, 429, map[string]any{"error": "terlalu banyak percobaan"})
@@ -223,7 +223,7 @@ func hookRecv(a *core.App, w http.ResponseWriter, r *http.Request) {
 		hookReply(w, 202, map[string]any{"ignored": "branch"})
 		return
 	}
-	if _, err := os.Stat(a.SiteFile(site)); err != nil { // sebelum hookReplay: pengiriman ulang setelah situs aktif lagi harus tetap jalan
+	if _, err := os.Stat(a.SiteFile(site)); err != nil { // before hookReplay: a redelivery after the site is active again must still run
 		hookReply(w, 202, map[string]any{"ignored": "situs dijeda atau sudah dihapus"})
 		return
 	}

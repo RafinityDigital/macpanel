@@ -17,13 +17,13 @@ const toStatus = () => {
   h?.focus({ preventScroll: true });
 };
 
-/** Tab Proxy: apa yang terjadi sekarang (Status), lewat mana (Koneksi), dan pengaman tambahan (Perlindungan). */
+/** The Proxy tab: what is happening now (Status), through what (Connections), and extra safeguards (Protection). */
 export default function ProxyTab() {
   useRefocus();
   const wq = usePoll(() => get<WarpStatus>("/api/warp"), 20000);
   const eq = usePoll(() => get<EgressStatus>("/api/egress"), 10000);
-  // Percobaan dan penyalaan berjalan dalam hitungan detik, jadi keadaannya dibaca lebih sering selama itu.
-  // Pilihan cakupan yang baru ditekan. Di sini karena rincian WARP juga bisa membukanya.
+  // Trials and turning on take seconds, so the state is read more often during that time.
+  // The coverage choice that was just pressed. It is here because the WARP details can open it too.
   const [want, setWant] = useState<Cover | null>(null);
   const [fast, setFast] = useState(false);
   const tq = usePoll(async () => {
@@ -39,7 +39,7 @@ export default function ProxyTab() {
   const reload = () => Promise.all([wq.reload(), eq.reload(), tq.reload()]);
   return (
     <div className="stack-l">
-      {/* stale: data lama tetap tampil supaya formulir yang sedang diisi tidak hilang karena satu permintaan gagal. */}
+      {/* stale: the old data stays visible, so that a form being filled in does not disappear because one request failed. */}
       <State loading={!ready && !error} error={error} stale={ready} onRetry={() => void reload()} skeleton="cards">
         {w && e && (
           <div className="stack-l">

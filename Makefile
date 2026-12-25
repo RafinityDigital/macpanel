@@ -1,10 +1,10 @@
-# MacPanel: satu pintu untuk gerbang kualitas, build, dan deploy.
-#   make check    gerbang penuh (format, vet, tes Go -race, UI, CLI)  ~12 menit
-#   make quick    gerbang cepat tanpa -race
-#   make cli-live tes CLI yang menyentuh mesin nyata (database sementara zz_*)
-#   make build    UI + biner panel
-#   make deploy   build lalu ganti proses panel di launchd (macOS)
-#   make hooks    pasang pre-commit
+# MacPanel: one entry point for the quality gates, build and deploy.
+#   make check    full gate (format, vet, Go tests with -race, UI, CLI)  ~12 minutes
+#   make quick    quick gate without -race
+#   make cli-live CLI tests that touch the real machine (temporary databases zz_*)
+#   make build    UI + panel binary
+#   make deploy   build, then replace the panel process in launchd (macOS)
+#   make hooks    install pre-commit
 SHELL := /bin/bash
 MISE  := $(shell command -v mise 2>/dev/null)
 GO    := $(if $(MISE),mise exec -- go,go)
@@ -43,12 +43,12 @@ lint:
 test:
 	$(GO) test -count=1 ./...
 
-# -timeout eksplisit: paket internal/server ~10 menit di bawah -race dan sempat menabrak batas bawaan Go (10m) tanpa ada tes yang rusak.
+# -timeout is explicit: the package internal/server takes ~10 minutes under -race and once hit Go's default limit (10m) without any broken test.
 race:
 	$(GO) test -race -count=1 -timeout 30m ./...
 
-# Spesifikasi OpenAPI dan tipe path UI diturunkan dari tabel rute Go, kamus id pesan galat (err.id.ts) dari
-# internal/core/errtexts.go. Edit rute atau katalog pesan lalu jalankan `make gen-api`.
+# The OpenAPI spec and the path types of the UI are derived from the Go route table, the Indonesian dictionary of error messages (err.id.ts) from
+# internal/core/errtexts.go. Edit the routes or the message catalog, then run `make gen-api`.
 gen-api:
 	$(GO) run ./cmd/genapi
 
@@ -67,7 +67,7 @@ cli-check:
 	@$(MAKE) --no-print-directory sh-check
 	@$(MAKE) --no-print-directory cli-test
 
-# Satu per satu: `bash -n a b` hanya memeriksa a, dan b menjadi argumennya. Templat tunroot/ belum sah sebelum diisi; tesnya menjalankan hasil jadinya.
+# One by one: `bash -n a b` only checks a, and b becomes its argument. tunroot/ templates are not valid until filled in; their test runs the finished result.
 sh-check:
 	@for f in cli/*.sh install.sh scripts/*.sh .github/e2e/*.sh; do bash -n "$$f" || exit 1; done
 

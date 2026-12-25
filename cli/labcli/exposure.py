@@ -1,13 +1,13 @@
-"""lab sys exposure: layanan yang mendengar di luar loopback dan benar-benar terjangkau dari jaringan rumah.
+"""lab sys exposure: services that listen outside loopback and can really be reached from the home network.
 
-Sumber dan batasnya (jujur):
-- `lsof` memberi nama proses, tetapi hanya untuk proses milik user ini. Layanan milik root (mis. SSH, Screen Sharing)
-  tidak terlihat. `netstat` di macOS ini tidak lagi mendaftar listener, jadi tidak dipakai.
-- Untuk menutup celah itu, port 1-1024 dan beberapa port penting disambung dari IP LAN mesin ini. Port yang terjangkau
-  tetapi tidak dijelaskan lsof dilaporkan sebagai "proses tidak terlihat" dengan tebakan nama layanan dari nomor portnya.
-- "Terjangkau dari LAN" berarti sambungan TCP ke IP LAN berhasil. Itu BUKAN berarti aman diakses: nginx menjawab tetapi
-  menolak (403) yang bukan dari tailnet. Daftar pengecualian yang disengaja ada di sisi panel.
-Tanpa sudo.
+Sources and their limits (honestly):
+- `lsof` gives process names, but only for processes of this user. Services of root (e.g. SSH, Screen Sharing) are not visible. `netstat` on this macOS
+  no longer lists listeners, so it is not used.
+- To close that gap, ports 1-1024 and a few important ports are tried over the LAN IP of this machine. A port that is reachable but that lsof does not
+  explain is reported as "process not visible", with a guess of the service name from its port number.
+- "Reachable from the LAN" means that a TCP connection to the LAN IP succeeds. That does NOT mean that access is safe: nginx answers but refuses (403)
+  whatever does not come from the tailnet. The list of intended exceptions is on the side of the panel.
+No sudo.
 """
 
 import concurrent.futures
@@ -30,7 +30,7 @@ MAX_LISTENERS = 200
 
 
 def classify_bind(bind):
-    """loopback | tailnet | all (semua antarmuka) | lan (alamat tertentu di luar loopback/tailnet)."""
+    """loopback | tailnet | all (all interfaces) | lan (a specific address outside loopback/tailnet)."""
     b = (bind or "").strip().strip("[]")
     if b in ("*", "0.0.0.0", "::", ""):
         return "all"
@@ -48,7 +48,7 @@ def classify_bind(bind):
 
 
 def parse_lsof(text):
-    """Keluaran `lsof +c 0 -nP -iTCP -sTCP:LISTEN -F pcn` -> [{pid, cmd, bind, port}], satu baris per (nama, alamat, port)."""
+    """Output of `lsof +c 0 -nP -iTCP -sTCP:LISTEN -F pcn` -> [{pid, cmd, bind, port}], one row per (name, address, port)."""
     out, seen = [], {}
     pid, cmd = None, ""
     for line in text.splitlines():
@@ -63,7 +63,7 @@ def parse_lsof(text):
             host, _, port = val.rpartition(":")
             if not port.isdigit() or not (1 <= int(port) <= 65535):
                 continue
-            key = (cmd, host, int(port))  # nginx punya banyak worker pada port yang sama: satu baris cukup (pid terkecil)
+            key = (cmd, host, int(port))  # nginx has many workers on the same port: one row is enough (the lowest pid)
             if key not in seen:
                 seen[key] = len(out)
                 out.append({"pid": pid, "cmd": cmd, "bind": host, "port": int(port)})
@@ -77,8 +77,8 @@ def is_system_path(path):
 
 
 def service_name(port):
-    """Nama layanan dari tabel IANA, hanya untuk port terdaftar (<1024: ssh, http, https...). Port tinggi dipakai bebas oleh aplikasi
-    (9100 tercatat 'hp-pdl-datastr', 9101 'bacula-dir'), jadi namanya menyesatkan; nama proses sudah tampil di kolom Proses."""
+    """Service name from the IANA table, only for registered ports (<1024: ssh, http, https...). Applications use high ports freely (9100 is listed as
+    'hp-pdl-datastr', 9101 as 'bacula-dir'), so those names are misleading; the process name is already shown in the Process column."""
     if not 0 < port < 1024:
         return ""
     try:
@@ -88,7 +88,7 @@ def service_name(port):
 
 
 def lan_ip():
-    """IP antarmuka utama (rute bawaan), atau None."""
+    """IP of the main interface (default route), or None."""
     r = subprocess.run(["/sbin/route", "-n", "get", "default"], capture_output=True, text=True, env=ENV, timeout=5)
     iface = next((ln.split(":", 1)[1].strip() for ln in r.stdout.splitlines() if ln.strip().startswith("interface:")), "")
     for cand in ([iface] if iface else []) + ["en0", "en1"]:
@@ -118,8 +118,8 @@ PF_BLOCK = re.compile(r"^\s*block\b.*\bproto\s+tcp\b.*\bport\s+(\{[^}]*\}|\d+)",
 
 
 def pf_guarded_ports(directory=None):
-    """Port TCP yang dicakup aturan `block ... proto tcp ... port N` di anchor milik kita (macminiops-*).
-    Hanya membaca berkas konfigurasi: ini bukti aturan DITULIS, bukan bukti aturan sedang AKTIF (itu butuh sudo pfctl)."""
+    """TCP ports that are covered by `block ... proto tcp ... port N` rules in the anchors of the panel (macminiops-*).
+    Only reads configuration files: this proves that a rule is WRITTEN, not that it is ACTIVE (that needs sudo pfctl)."""
     ports = set()
     for fn in glob.glob(os.path.join(directory or PF_DIR, "macminiops-*")):
         try:
@@ -132,7 +132,7 @@ def pf_guarded_ports(directory=None):
 
 
 def guarded_ports():
-    """Port yang blokirnya terbukti AKTIF menurut helper root. Tanpa helper, buktinya hanya aturan yang tertulis."""
+    """Ports whose block is proven to be ACTIVE according to the root helper. Without the helper, the only proof is the written rule."""
     from labcli import firewall
 
     written, h = pf_guarded_ports(), firewall.helper_info()
@@ -144,11 +144,11 @@ def guarded_ports():
         listed = set(firewall.read_ports_file())
     except firewall.FirewallError:
         listed = written
-    return set(h["active"]) | (written - listed)  # kunci RustDesk lama punya anchor sendiri, yang tidak dilaporkan helper
+    return set(h["active"]) | (written - listed)  # the old RustDesk lock has its own anchor, which the helper does not report
 
 
 def build(lsof_rows, paths, reachable, ip, guarded=frozenset()):
-    """Gabungkan hasil lsof, path proses, dan port yang terjangkau dari LAN (himpunan) menjadi daftar pendengar. Murni."""
+    """Merge the lsof result, the process paths and the ports reachable from the LAN (a set) into the list of listeners. Pure."""
     rows, known_ports = [], set()
     for r in lsof_rows[:MAX_LISTENERS]:
         scope = classify_bind(r["bind"])

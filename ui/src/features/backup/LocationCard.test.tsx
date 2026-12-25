@@ -38,11 +38,11 @@ const show = async (locs: BackupLoc[], props: { legacy?: string; onChanged?: () 
   await waitFor(() => expect(radios().length).toBe(locs.length));
 };
 
-describe("kartu Lokasi backup", () => {
+describe("Backup location card", () => {
   beforeEach(() => { reply = null; postErr = null; posts.length = 0; });
   afterEach(cleanup);
 
-  it("daftar dibaca dari data: internal, disk terpasang dengan format dan sisa ruang, lokasi aktif bertanda", async () => {
+  it("the list comes from the data: internal, a mounted disk with its format and free space, the active location is marked", async () => {
     await show([internal(), loc({}), loc({ id: "/Volumes/Seagate", name: "Seagate", fs: "exfat", weak_perms: true })]);
     expect(radios().map((r) => r.checked)).toEqual([true, false, false]);
     const txt = document.querySelector(".loc-list")!.textContent!;
@@ -52,18 +52,18 @@ describe("kartu Lokasi backup", () => {
     expect(txt).toMatch(/APFS/);
     expect(txt).toMatch(/exFAT/);
     expect([...document.querySelectorAll(".loc-opt .fs-tag")].map((e) => e.textContent)).toEqual(["APFS", "APFS", "exFAT"]);
-    expect(document.querySelectorAll(".loc-opt .chip").length).toBe(1); // hanya penanda "Dipakai"; format bukan status
+    expect(document.querySelectorAll(".loc-opt .chip").length).toBe(1); // only the "In use" marker; the format is not a status
     expect(txt).toMatch(/In use|Dipakai/);
   });
 
-  it("lokasi yang sedang dipakai: tombol nonaktif DAN alasan tertulis; tidak ada peringatan disk-internal ganda (banner halaman sudah ada)", async () => {
+  it("the location in use: the button is disabled AND the reason is written; no second internal-disk warning (the page banner is already there)", async () => {
     await show([internal(), loc({})]);
     expect(useBtn().disabled).toBe(true);
     expect(document.body.textContent).toMatch(/already in use|sudah dipakai/);
     expect(document.querySelectorAll(".alert-warn, .alert.warn").length).toBe(0);
   });
 
-  it("memilih disk internal saat disk eksternal aktif: peringatan internal tampil, alasan 'sudah dipakai' tidak", async () => {
+  it("choosing the internal disk while an external disk is active: the internal warning is shown, the reason 'already in use' is not", async () => {
     await show([internal({ active: false }), loc({ active: true })]);
     fireEvent.click(radios()[0]);
     expect(document.body.textContent).toMatch(/not a real backup|bukan backup sungguhan/);
@@ -71,7 +71,7 @@ describe("kartu Lokasi backup", () => {
     expect(useBtn().disabled).toBe(false);
   });
 
-  it("tiap lokasi menampilkan folder backup-nya, dan ringkasan menyebut ke mana backup baru disimpan", async () => {
+  it("each location shows its backup folder, and the summary says where new backups are stored", async () => {
     await show([
       internal({ path: "~/MacPanel/backup/staging" }),
       loc({ path: "/Volumes/SSD - Ext/macmini-backup" }),
@@ -84,12 +84,12 @@ describe("kartu Lokasi backup", () => {
     expect(now.textContent).toMatch(/New backups are saved to|Backup baru disimpan di/);
   });
 
-  it("tanpa data path (server lama) kartu tetap tampil tanpa baris path", async () => {
+  it("without path data (old server) the card is still shown, without the path line", async () => {
     await show([internal(), loc({})]);
     expect(document.querySelectorAll(".loc-opt .row-path")).toHaveLength(0);
   });
 
-  it("exFAT memperingatkan izin berkas, APFS tidak", async () => {
+  it("exFAT warns about file permissions, APFS does not", async () => {
     await show([internal(), loc({}), loc({ id: "/Volumes/Seagate", name: "Seagate", fs: "exfat", weak_perms: true })]);
     const notes = [...document.querySelectorAll(".loc-note")].map((n) => n.textContent!);
     expect(notes).toHaveLength(1);
@@ -98,31 +98,31 @@ describe("kartu Lokasi backup", () => {
     expect(document.querySelectorAll(".loc-opt")[1].querySelector(".loc-note")).toBeNull();
   });
 
-  it("disk dicabut tetap ada di daftar, tidak bisa dipilih, dengan keterangan dan jumlah yang diingat", async () => {
+  it("an unplugged disk stays in the list, cannot be chosen, and has a note and the remembered number", async () => {
     await show([internal({ active: false }), loc({ active: true, mounted: false, count: 4, fs: "", total: 0, free: 0 })]);
     const opt = document.querySelectorAll(".loc-opt")[1];
     expect(opt.querySelector("input")!.disabled).toBe(true);
     expect(opt.className).toMatch(/off/);
     expect(opt.textContent).toMatch(/Not found|Tidak ditemukan/);
     expect(opt.textContent).toMatch(/4 backups are remembered|4 backup diingat/);
-    expect(document.querySelectorAll(".alert").length).toBe(0); // peringatan lokasi hilang ditampilkan halaman (satu kali), bukan dobel di kartu
+    expect(document.querySelectorAll(".alert").length).toBe(0); // the page shows the missing-location warning (once), the card does not repeat it
   });
 
-  it("disk yang tidak bisa ditulis tidak bisa dipilih dan dijelaskan", async () => {
+  it("a disk that cannot be written to cannot be chosen, and this is explained", async () => {
     await show([internal(), loc({ writable: false })]);
     const opt = document.querySelectorAll(".loc-opt")[1];
     expect(opt.querySelector("input")!.disabled).toBe(true);
     expect(opt.textContent).toMatch(/cannot be written|tidak bisa ditulis/);
   });
 
-  it("disk dengan nama tidak didukung tampil, tidak bisa dipilih, dan dijelaskan", async () => {
+  it("a disk with an unsupported name is shown, cannot be chosen, and is explained", async () => {
     await show([internal(), loc({ id: "/Volumes/Disk (2)", name: "Disk (2)", supported: false })]);
     const opt = document.querySelectorAll(".loc-opt")[1];
     expect(opt.querySelector("input")!.disabled).toBe(true);
     expect(opt.textContent).toMatch(/not supported yet|belum didukung/);
   });
 
-  it("tombol Pakai hanya aktif bila memilih lokasi lain yang bisa dipilih", async () => {
+  it("the Use button is enabled only when another location that can be chosen is selected", async () => {
     await show([internal(), loc({})]);
     expect(useBtn().disabled).toBe(true);
     fireEvent.click(radios()[1]);
@@ -131,7 +131,7 @@ describe("kartu Lokasi backup", () => {
     expect(useBtn().disabled).toBe(true);
   });
 
-  it("konfirmasi lalu POST hanya id lokasi, menyegarkan induk, dan menampilkan hasil", async () => {
+  it("confirms, then POSTs only the location id, refreshes the parent, and shows the result", async () => {
     const changed = vi.fn();
     await show([internal(), loc({})], { onChanged: changed });
     fireEvent.click(radios()[1]);
@@ -146,7 +146,7 @@ describe("kartu Lokasi backup", () => {
     expect(document.body.textContent).toMatch(/Backup location is now SSD - Ext|Lokasi backup kini SSD - Ext/);
   });
 
-  it("batal tidak mengirim apa pun", async () => {
+  it("cancel sends nothing", async () => {
     await show([internal(), loc({})]);
     fireEvent.click(radios()[1]);
     fireEvent.click(useBtn());
@@ -155,7 +155,7 @@ describe("kartu Lokasi backup", () => {
     expect(document.querySelector("[role=dialog]")).toBeNull();
   });
 
-  it("galat server ditampilkan di dialog, dialog tetap terbuka, induk tidak disegarkan", async () => {
+  it("a server error is shown in the dialog, the dialog stays open, the parent is not refreshed", async () => {
     const changed = vi.fn();
     await show([internal(), loc({})], { onChanged: changed });
     postErr = new Error("disk tidak bisa ditulis");
@@ -168,17 +168,17 @@ describe("kartu Lokasi backup", () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it("memilih disk internal memperingatkan bahwa itu bukan backup sungguhan", async () => {
+  it("choosing the internal disk warns that it is not a real backup", async () => {
     await show([internal({ active: false }), loc({ active: true })]);
     expect(document.body.textContent).not.toMatch(/not a real backup|bukan backup sungguhan/);
     fireEvent.click(radios()[0]);
     expect(document.body.textContent).toMatch(/not a real backup|bukan backup sungguhan/);
     fireEvent.click(useBtn());
-    // di tengah kalimat memakai bentuk huruf kecil, bukan nama kartu "Disk internal"
+    // inside a sentence the lower-case form is used, not the card name "Internal disk"
     expect(document.querySelector("[role=dialog] p")!.textContent).toMatch(/written to the internal disk|ditulis ke disk internal/);
   });
 
-  it("dialog menyebut salinan offsite lama yang akan dimatikan hanya bila ada", async () => {
+  it("the dialog names the old offsite copy that will be turned off only when there is one", async () => {
     await show([internal(), loc({})], { legacy: "/Volumes/HDD - RA" });
     fireEvent.click(radios()[1]);
     fireEvent.click(useBtn());
@@ -194,14 +194,14 @@ describe("kartu Lokasi backup", () => {
   const forgetBtns = () => [...document.querySelectorAll<HTMLButtonElement>(".loc-item button")].filter((b) => /Remove from list|Hapus dari daftar/.test(b.textContent ?? ""));
   const gone = () => loc({ id: "/Volumes/HDD - RA", name: "HDD - RA", mounted: false, count: 4, fs: "", total: 0, free: 0, writable: false });
 
-  it("tombol hapus dari daftar hanya untuk disk eksternal yang tidak terpasang dan bukan lokasi aktif", async () => {
+  it("the remove-from-list button is only for external disks that are not mounted and not the active location", async () => {
     await show([internal({ active: false }), loc({}), gone(), loc({ id: "/Volumes/Aktif", name: "Aktif", active: true, mounted: false })]);
     const items = [...document.querySelectorAll(".loc-item")];
     expect(items.map((i) => !!i.querySelector("button"))).toEqual([false, false, true, false]);
     expect(forgetBtns()).toHaveLength(1);
   });
 
-  it("hapus dari daftar: konfirmasi lalu POST hanya id lokasi, muat ulang induk, dan beri tahu", async () => {
+  it("remove from list: confirms, then POSTs only the location id, reloads the parent, and says so", async () => {
     const changed = vi.fn();
     await show([internal(), gone()], { onChanged: changed });
     fireEvent.click(forgetBtns()[0]);
@@ -216,7 +216,7 @@ describe("kartu Lokasi backup", () => {
     expect(document.body.textContent).toMatch(/HDD - RA removed from the list|HDD - RA dihapus dari daftar/);
   });
 
-  it("hapus dari daftar: batal tidak mengirim apa pun; galat tampil dan dialog tetap terbuka", async () => {
+  it("remove from list: cancel sends nothing; an error is shown and the dialog stays open", async () => {
     const changed = vi.fn();
     await show([internal(), gone()], { onChanged: changed });
     fireEvent.click(forgetBtns()[0]);
@@ -231,14 +231,14 @@ describe("kartu Lokasi backup", () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it("galat memuat ditampilkan, bukan kartu kosong", async () => {
+  it("a loading error is shown, not an empty card", async () => {
     reply = new Error("jaringan putus");
     render(<Host />);
     await waitFor(() => expect(document.body.textContent).toMatch(/jaringan putus/));
     expect(radios()).toHaveLength(0);
   });
 
-  it("setiap pilihan punya target sentuh dan tiap radio punya nama lewat label", async () => {
+  it("every option has a touch target and every radio is named by its label", async () => {
     await show([internal(), loc({})]);
     for (const o of document.querySelectorAll(".loc-opt")) expect(o.tagName).toBe("LABEL");
     expect(document.querySelector("legend.sr")).toBeTruthy();

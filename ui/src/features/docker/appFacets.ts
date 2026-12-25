@@ -4,7 +4,7 @@ import { isInstalled, type AppInfo, type Category } from "./appModel";
 
 const cat = (id: Category): Facet<AppInfo> => ({ id, get label() { return t(`dev.docker.app.cat.${id}`); }, test: (a) => a.category === id });
 
-// Satu pilihan pada satu waktu. "Terpasang" memotong lintas kategori, jadi jumlahnya bisa tumpang tindih. Kategori kosong disembunyikan oleh FacetBar.
+// One choice at a time. "Installed" cuts across the categories, so the numbers can overlap. FacetBar hides empty categories.
 export const APP_FACETS: Facet<AppInfo>[] = [
   { id: "installed", get label() { return t("dev.docker.app.fInstalled"); }, test: isInstalled },
   cat("monitoring"),

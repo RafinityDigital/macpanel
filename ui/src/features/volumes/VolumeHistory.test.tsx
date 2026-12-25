@@ -11,15 +11,15 @@ const live = (name: string, over: Partial<Volume> = {}): Volume => ({ name, moun
 
 afterEach(() => { cleanup(); setLang("id"); });
 
-describe("usageDelta dan smartKey", () => {
-  it("selisih akhir dikurangi awal, satu desimal; kurang dari 2 titik = null", () => {
+describe("usageDelta and smartKey", () => {
+  it("the difference is end minus start, one decimal; fewer than 2 points = null", () => {
     expect(usageDelta([[1, 10], [2, 12.34]])).toBe(2.3);
     expect(usageDelta([[1, 30], [2, 40], [3, 25]])).toBe(-5);
     expect(usageDelta([[1, 30], [2, 30]])).toBe(0);
     expect(usageDelta([[1, 30]])).toBeNull();
     expect(usageDelta([])).toBeNull();
   });
-  it("status SMART dipetakan dari daftar tertutup", () => {
+  it("the SMART status is mapped from a closed list", () => {
     expect(smartKey("Verified")).toBe("vol.smart.ok");
     expect(smartKey("Failing")).toBe("vol.smart.bad");
     expect(smartKey("Not Supported")).toBe("vol.smart.none");
@@ -27,13 +27,13 @@ describe("usageDelta dan smartKey", () => {
   });
 });
 
-describe("riwayat disk tambahan di Pantau", () => {
-  it("tanpa disk: tidak menggambar apa pun", () => {
+describe("history of extra disks in Monitor", () => {
+  it("no disks: draws nothing", () => {
     const { container } = render(<VolumeHistory vols={[]} volumes={[]} label="1 jam" />);
     expect(container.innerHTML).toBe("");
   });
 
-  it("disk baru dicolok tanpa sampel: tampil dengan pemakaian sekarang dan penjelasan bahwa riwayat menyusul", () => {
+  it("a disk just plugged in without samples: shows with its current usage and the explanation that the history will follow", () => {
     render(<VolumeHistory vols={[hist("SSD - Ext")]} volumes={[live("SSD - Ext", { smart: "Not Supported" })]} label="1 jam" />);
     expect(screen.getByText("SSD - Ext")).toBeTruthy();
     expect(screen.getByText(/15% terpakai, 425 GB bebas dari 500 GB/)).toBeTruthy();
@@ -42,7 +42,7 @@ describe("riwayat disk tambahan di Pantau", () => {
     expect(screen.queryByText("Tidak tersambung")).toBeNull();
   });
 
-  it("naik, turun, dan tetap ditulis dengan angka berkoma", () => {
+  it("up, down and unchanged are written with a decimal comma", () => {
     render(
       <VolumeHistory
         vols={[hist("naik", { points: [[1, 10], [2, 12.5]] }), hist("turun", { points: [[1, 40], [2, 38]] }), hist("tetap", { points: [[1, 5], [2, 5]] })]}
@@ -59,7 +59,7 @@ describe("riwayat disk tambahan di Pantau", () => {
     expect(screen.getByText(/24 jam/)).toBeTruthy();
   });
 
-  it("disk yang dicabut tetap terlihat, ditandai, dengan waktu terakhir terlihat dan tanpa klaim kesehatan", () => {
+  it("a disconnected disk stays visible, is marked, and has the time it was last seen and no claim about its health", () => {
     const { container } = render(<VolumeHistory vols={[hist("HDD - RA", { mounted: false, last_t: 1_800_000_000, used: 490 * GB, points: [[1, 98], [2, 98]] })]} volumes={[]} label="7 hari" />);
     expect(screen.getByText("Tidak tersambung")).toBeTruthy();
     expect(screen.getByText(/Terakhir terlihat/)).toBeTruthy();
@@ -68,19 +68,19 @@ describe("riwayat disk tambahan di Pantau", () => {
     expect(container.querySelector(".vol-off")).toBeTruthy();
   });
 
-  it("hampir penuh dan penuh diberi tanda saat terpasang", () => {
+  it("almost full and full are marked while mounted", () => {
     render(<VolumeHistory vols={[hist("a", { used: 460 * GB }), hist("b", { used: 490 * GB })]} volumes={[live("a"), live("b")]} label="1 jam" />);
     expect(screen.getByText("Hampir penuh")).toBeTruthy();
     expect(screen.getByText("Penuh")).toBeTruthy();
   });
 
-  it("server lama tanpa field vols: tetap menampilkan disk non-internal yang terpasang", () => {
+  it("an old server without the vols field: still shows the mounted non-internal disks", () => {
     render(<VolumeHistory vols={undefined} volumes={[live("usb"), live("Macintosh HD", { kind: "internal", mount: "/System/Volumes/Data" })]} label="1 jam" />);
     expect(screen.getByText("usb")).toBeTruthy();
     expect(screen.queryByText("Macintosh HD")).toBeNull();
   });
 
-  it("bahasa Inggris tidak menyisakan teks Indonesia", () => {
+  it("English leaves no Indonesian text behind", () => {
     setLang("en");
     render(<VolumeHistory vols={[hist("x", { points: [[1, 10], [2, 13]] }), hist("y", { mounted: false, last_t: 1_800_000_000 })]} volumes={[live("x", { smart: "Not Supported" })]} label="1 hour" />);
     expect(screen.getByText(/Up 3 percentage points/)).toBeTruthy();

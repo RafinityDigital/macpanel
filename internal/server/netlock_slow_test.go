@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// stuck membuat `lab <cmd>` menggantung sampai release() dipanggil, menjalankannya lewat panel, dan menunggu sampai benar-benar berjalan.
+// stuck makes `lab <cmd>` hang until release() is called, runs it through the panel and waits until it is really running.
 func stuck(t *testing.T, cmd, path, body string) (post func(path, body string) chan int, release func(), done chan int) {
 	t.Helper()
 	o := testenv.NewWarpEnv(t)
@@ -36,12 +36,12 @@ func stuck(t *testing.T, cmd, path, body string) (post func(path, body string) c
 		time.Sleep(20 * time.Millisecond)
 	}
 	release()
-	t.Fatalf("%s tidak pernah berjalan: %d", cmd, <-done)
+	t.Fatalf("%s never ran: %d", cmd, <-done)
 	return nil, nil, nil
 }
 
-// Mengimpor akun, menyegarkan langganan, atau memasang paket DNS bisa berjalan bermenit-menit dan tidak menyentuh proxy sistem. Tombol yang mematikan
-// proxy tidak boleh menunggunya.
+// Importing accounts, refreshing a subscription or installing the DNS package can run for minutes and does not touch the system proxy. The button that turns
+// the proxy off must not wait for it.
 func TestTurningTheProxyOffDoesNotWaitForSlowNetworkWork(t *testing.T) {
 	acc := `"accounts":"trojan://pw@a.example:443"`
 	for _, slow := range []struct{ cmd, path, body string }{
@@ -61,7 +61,7 @@ func TestTurningTheProxyOffDoesNotWaitForSlowNetworkWork(t *testing.T) {
 						t.Errorf("%s: %d", off[0], c)
 					}
 				case <-time.After(10 * time.Second):
-					t.Errorf("%s menunggu %q selesai", off[0], slow.cmd)
+					t.Errorf("%s waits for %q to finish", off[0], slow.cmd)
 				}
 			}
 			release()
@@ -72,14 +72,14 @@ func TestTurningTheProxyOffDoesNotWaitForSlowNetworkWork(t *testing.T) {
 	}
 }
 
-// Yang memang bisa menyalakan proxy lagi, atau memutuskan berdasarkan keadaan proxy, tetap bergiliran dengan tombol mati.
+// What can turn the proxy on again, or decides based on the state of the proxy, still takes turns with the off button.
 func TestChoosingAConnectionStillTakesTurnsWithTurningOff(t *testing.T) {
 	for _, act := range []string{"use", "stop", "remove"} {
 		post, release, done := stuck(t, "egress "+act, "/api/egress/tor/"+act, `{}`)
 		off := post("/api/warp/sysproxy", `{"enabled":false}`)
 		select {
 		case <-off:
-			t.Errorf("mematikan proxy menyela %q", act)
+			t.Errorf("turning the proxy off interrupts %q", act)
 			off <- 200
 		case <-time.After(time.Second):
 		}

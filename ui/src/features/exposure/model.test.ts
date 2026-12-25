@@ -18,35 +18,35 @@ const say = (v: ExView, f: FwStatus | null = null) => summary(v, exRows(v, f)).t
 
 describe("statusInfo", () => {
   const all: RowStatus[] = ["flagged", "allowed", "system", "guarded", "tailnet", "blocked", "unknown", "loopback", "off", "unproven"];
-  it("semua status punya teks dan petunjuk (tidak hanya warna)", () => {
+  it("every status has a text and a hint (not only a color)", () => {
     for (const s of all) {
       const i = statusInfo(s);
       expect(i.label.length, s).toBeGreaterThan(3);
       expect(i.hint.length, s).toBeGreaterThan(10);
     }
   });
-  it("bernada bad hanya bila portnya terbuka tanpa diputuskan pemilik", () => {
+  it("the tone is bad only when the port is open without a decision to keep it open", () => {
     expect(all.filter((s) => statusInfo(s).tone === "bad").sort()).toEqual(["flagged", "off"]);
   });
   it("label unik per status", () => expect(new Set(all.map((s) => statusInfo(s).label)).size).toBe(all.length));
 });
 
-describe("rowStatus: menurut aturan yang berlaku, bukan pemeriksaan 5 menit lalu", () => {
-  it("aturan yang berlaku = Diblokir, walau pemeriksaan terakhir belum tahu", () => {
+describe("rowStatus: by the rules in force, not by the check of 5 minutes ago", () => {
+  it("a rule in force = Blocked, even when the last check does not know about it yet", () => {
     expect(rowStatus(it_({ port: 8025, status: "flagged" }), [], fw([8025]))).toBe("guarded");
     expect(rowStatus(it_({ port: 5000, status: "system", system: true }), [], fw([5000]))).toBe("guarded");
   });
-  it("tertulis tetapi tidak dijalankan firewall: tidak disebut Diblokir", () => {
+  it("written but not applied by the firewall: not called Blocked", () => {
     const g = it_({ port: 21118, status: "guarded", pf_guarded: true });
     expect(rowStatus(g, [], fw([21118], { active: [] }))).toBe("off");
     expect(rowStatus(g, [], fw([21118], { pf_enabled: false }))).toBe("off");
   });
-  it("helper tidak menjawab atau status belum ada: belum terbukti", () => {
+  it("the helper does not answer or there is no status yet: unproven", () => {
     const g = it_({ port: 21118, status: "guarded", pf_guarded: true });
     expect(rowStatus(g, [], fw([21118], { reachable: false, active: [] }))).toBe("unproven");
     expect(rowStatus(g, [], null)).toBe("unproven");
   });
-  it("aturan baru dihapus: langsung dinilai terbuka lagi", () => {
+  it("a rule that was just removed: judged as open again at once", () => {
     const g = it_({ key: "rustdesk:21118", port: 21118, status: "guarded", pf_guarded: true });
     expect(rowStatus(g, [], fw([]))).toBe("flagged");
     expect(rowStatus(g, ["rustdesk:21118"], fw([]))).toBe("allowed");
@@ -63,24 +63,24 @@ describe("exRows", () => {
     it_({ key: "r:9", proc: "rapportd", port: 9, status: "system" }),
     it_({ key: "z:1", proc: "z", port: 1, status: "flagged" }),
   ];
-  it("yang perlu perhatian dulu, lalu menurut port; yang hanya dari Mac ini tidak ikut", () => {
+  it("those that need attention first, then by port; those only reachable from this Mac are left out", () => {
     expect(exRows(view({ items }), null).map((r) => r.item.key)).toEqual(["z:1", "m:8025", "n:80", "r:9"]);
   });
-  it("IPv4 dan IPv6 jadi satu baris, dengan status yang lebih perlu dilihat", () => {
+  it("IPv4 and IPv6 become one row, with the status that needs more attention", () => {
     const two = [it_({ key: "p:7", port: 7, bind: "100.64.0.1", scope: "tailnet", status: "tailnet" }), it_({ key: "p:7", port: 7, bind: "[::]", status: "flagged" })];
     const rows = exRows(view({ items: two }), null);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "flagged", binds: ["100.64.0.1", "[::]"] });
   });
-  it("layanan lokal digabung per nama dan port", () => {
+  it("local services are merged by name and port", () => {
     const lo = (bind: string, port: number, proc: string) => it_({ key: `${proc}:${port}`, proc, port, bind, scope: "loopback", status: "loopback" });
     expect(localServices([lo("[::1]", 6379, "redis"), lo("127.0.0.1", 6379, "redis"), lo("127.0.0.1", 1025, "mailpit")])).toEqual(["mailpit 1025", "redis 6379"]);
   });
 });
 
 describe("displayName", () => {
-  it("proses terlihat memakai namanya", () => expect(displayName({ proc: "mailpit", hidden: false, service: "", port: 8025 })).toBe("mailpit"));
-  it("SSH dan Berbagi Layar dikenali dari port; lainnya menyebut tebakannya", () => {
+  it("a visible process uses its own name", () => expect(displayName({ proc: "mailpit", hidden: false, service: "", port: 8025 })).toBe("mailpit"));
+  it("SSH and Screen Sharing (`Berbagi Layar`) are recognized by port; the others name the guess", () => {
     expect(displayName({ proc: "?", hidden: true, service: "ssh", port: 22 })).toBe("SSH");
     expect(displayName({ proc: "?", hidden: true, service: "", port: 5900 })).toBe("Berbagi Layar");
     expect(displayName({ proc: "?", hidden: true, service: "domain", port: 53 })).toBe("Layanan sistem (domain)");
@@ -89,29 +89,29 @@ describe("displayName", () => {
 });
 
 describe("summary", () => {
-  it("belum ada data", () => expect(say(view({ now: null }))).toContain("Belum ada pemeriksaan"));
-  it("data basi tidak ditampilkan seperti kondisi terkini", () => expect(say(view({ stale: true, items: [it_({})] }))).toContain("berhenti"));
-  it("tanpa IP LAN: jujur bahwa tidak teruji, bukan 'aman'", () => {
+  it("no data yet", () => expect(say(view({ now: null }))).toContain("Belum ada pemeriksaan"));
+  it("stale data is not shown as the current state", () => expect(say(view({ stale: true, items: [it_({})] }))).toContain("berhenti"));
+  it("without a LAN IP: says honestly that it was not tested, not 'safe'", () => {
     const s = say(view({ now: { at: 1, lan_ip: null, errors: [] } }));
     expect(s).toContain("tidak dapat diuji");
     expect(s).not.toContain("Tidak ada layanan");
   });
-  it("menghitung yang perlu perhatian", () => expect(say(view({ items: [it_({}), it_({ key: "y:2" })] }))).toBe("2 layanan terbuka tanpa tanda wajar."));
-  it("aturan yang tidak berlaku disebut lebih dulu, tanpa menutupi layanan lain yang terbuka", () => expect(say(view({ items: [it_({ port: 9 }), it_({ key: "y:2" })] }), fw([9], { active: [] }))).toBe("1 layanan terbuka karena aturan blokirnya tidak berlaku. 1 layanan terbuka tanpa tanda wajar."));
-  it("aman: hanya bila benar-benar tidak ada", () => expect(say(view({ items: [it_({ status: "allowed" })] }))).toBe("Tidak ada layanan tak terduga yang terbuka."));
+  it("counts those that need attention", () => expect(say(view({ items: [it_({}), it_({ key: "y:2" })] }))).toBe("2 layanan terbuka tanpa tanda wajar."));
+  it("rules that are not in force are named first, without hiding other open services", () => expect(say(view({ items: [it_({ port: 9 }), it_({ key: "y:2" })] }), fw([9], { active: [] }))).toBe("1 layanan terbuka karena aturan blokirnya tidak berlaku. 1 layanan terbuka tanpa tanda wajar."));
+  it("safe: only when there really are none", () => expect(say(view({ items: [it_({ status: "allowed" })] }))).toBe("Tidak ada layanan tak terduga yang terbuka."));
 });
 
 describe("canBlock", () => {
   const row = (o: Partial<ExItem>, f: FwStatus | null) => exRows(view({ items: [it_(o)] }), f)[0];
-  it("tidak pernah untuk SSH, yang sudah diblokir, atau yang hanya lewat tailnet", () => {
+  it("never for SSH, what is already blocked, or what is reachable only over the tailnet", () => {
     const f = fw([88]);
     expect(canBlock(row({ port: 8025 }, f), f)).toBe(true);
-    expect(canBlock(row({ port: 443, status: "allowed" }, f), f)).toBe(true); // dari LAN boleh; blokir total yang dilarang
+    expect(canBlock(row({ port: 443, status: "allowed" }, f), f)).toBe(true); // blocking from the LAN is allowed; a total block is what is forbidden
     expect(canBlock(row({ port: 22, status: "allowed", hidden: true }, f), f)).toBe(false);
     expect(canBlock(row({ port: 88 }, f), f)).toBe(false);
     expect(canBlock(row({ port: 9119, status: "tailnet", scope: "tailnet" }, f), f)).toBe(false);
   });
-  it("tidak ditawarkan bila helper belum siap atau pf mati: aturannya tidak akan berlaku", () => {
+  it("not offered when the helper is not ready or pf is off: the rule would not take effect", () => {
     for (const f of [null, fw([], { reachable: false }), fw([], { outdated: true }), fw([], { pf_enabled: false })]) expect(canBlock(row({ port: 8025 }, f), f)).toBe(false);
   });
 });

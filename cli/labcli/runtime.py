@@ -1,4 +1,4 @@
-"""lab runtime: versi Node, Go, Python, pnpm lewat mise."""
+"""lab runtime: the versions of Node, Go, Python, pnpm through mise."""
 
 import os
 import re
@@ -16,13 +16,13 @@ NO_MISE = 4  # its own exit code, so the Runtimes page offers an install button 
 
 
 def where(tool, version):
-    """Folder pemasangan yang dipakai `tool@version` sekarang, atau None."""
+    """The install folder that `tool@version` uses now, or None."""
     r = sh([MISE, "where", f"{tool}@{version}"])
     return os.path.realpath(r.stdout.strip()) if r.returncode == 0 else None
 
 
 def users(tool, version):
-    """Proyek Go/Python/Next.js yang memakai persis versi ini (24 bisa berarti 24.1.0): aplikasinya mati pada mulai ulang berikutnya bila versi itu dihapus."""
+    """Go/Python/Next.js projects that use exactly this version (24 can mean 24.1.0): their app dies at the next restart when that version is removed."""
     target = where(tool, version)
     metas = {d.name: meta_of(d) for d in sorted(APPS_DIR.iterdir())} if target and APPS_DIR.is_dir() else {}
     return [n for n, m in metas.items() if m and RT_TOOL.get(m.get("kind")) == tool and where(tool, m.get("runtime")) == target]

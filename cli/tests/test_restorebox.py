@@ -1,4 +1,4 @@
-"""lab restore: arsip dianggap tidak tepercaya. Tiap aturan keamanan punya tes yang mencoba melanggarnya."""
+"""lab restore: the archive counts as untrusted. Every security rule has a test that tries to break it."""
 
 import hashlib
 import io
@@ -55,7 +55,7 @@ def take(tmp, d, name="toko"):
     return dest, B.extract(d, "MacPanel", {name: dest}, ROOT)[name]
 
 
-# ---------------------------------------------------------------- keutuhan
+# ---------------------------------------------------------------- integrity
 
 
 def test_every_file_is_checked_and_the_damaged_one_is_named(tmp_path):
@@ -95,7 +95,7 @@ def test_a_link_in_place_of_a_backup_file_is_refused(tmp_path):
         B.verify(d)
 
 
-# ---------------------------------------------------------------- jalur di dalam arsip
+# ---------------------------------------------------------------- paths inside the archive
 
 
 @pytest.mark.parametrize(
@@ -129,7 +129,7 @@ def test_a_truncated_archive_is_damaged_not_a_crash(tmp_path):
 
 @pytest.mark.parametrize("root", ["MacPanel", "kerja/panel"])
 def test_macos_metadata_entries_do_not_hide_the_root_folder(tmp_path, root):
-    """bsdtar menulis ._MacPanel sebagai anggota pertama; dulu itu dikira folder akarnya dan setiap backup asli ditolak."""
+    """bsdtar writes ._MacPanel as the first member; that used to be taken for the root folder, and every real backup was refused."""
     d = tmp_path / "20260101-023000"
     d.mkdir()
     up, _, base = root.rpartition("/")
@@ -139,7 +139,7 @@ def test_macos_metadata_entries_do_not_hide_the_root_folder(tmp_path, root):
     assert s["prefix"] == root and s["folders"]["toko"]["files"] == 1
 
 
-# ---------------------------------------------------------------- ekstrak
+# ---------------------------------------------------------------- extraction
 
 
 def test_files_modes_and_links_inside_the_site_come_back(tmp_path):
@@ -160,7 +160,7 @@ def test_files_modes_and_links_inside_the_site_come_back(tmp_path):
     )
     dest, r = take(tmp_path, d)
     assert r["error"] is None and r["skipped"] == []
-    assert (dest / "a.sh").read_bytes() == b"isi" and (dest / "a.sh").stat().st_mode & 0o7777 == 0o755, "setuid dan tulis-untuk-semua dibuang"
+    assert (dest / "a.sh").read_bytes() == b"isi" and (dest / "a.sh").stat().st_mode & 0o7777 == 0o755, "setuid and world-writable should be dropped"
     assert (dest / "rahasia").read_bytes() == b"r"
     assert not (dest / "._a.sh").exists() and (dest / "._asli").exists()
     assert os.readlink(dest / "public/storage") == "../storage/app" and (dest / "public/storage").is_dir()
@@ -172,7 +172,7 @@ def test_links_leaving_the_site_are_not_created_and_are_named(tmp_path, to):
     d = backup(tmp_path, [symlink("MacPanel/wwwroot/toko/l", to), entry("MacPanel/wwwroot/toko/l/jahat", b"x"), entry("MacPanel/wwwroot/toko/ok", b"x")])
     dest, r = take(tmp_path, d)
     assert r["skipped"] == ["l"] and not (dest / "l").is_symlink() and (dest / "ok").exists()
-    assert (dest / "l/jahat").is_file(), "berkas di bawah nama tautan tetap di dalam folder situs"
+    assert (dest / "l/jahat").is_file(), "a file below the name of a link must stay inside the site folder"
 
 
 @pytest.mark.parametrize("order", [1, -1])
@@ -193,7 +193,7 @@ def test_one_site_that_cannot_be_written_does_not_stop_the_other(tmp_path):
     assert r["a"]["error"] and r["b"]["error"] is None and (out["b"] / "x").exists()
 
 
-# ---------------------------------------------------------------- isi
+# ---------------------------------------------------------------- contents
 
 
 def test_scan_finds_sites_folders_and_never_keeps_wordpress_passwords(tmp_path):
@@ -212,7 +212,7 @@ def test_scan_finds_sites_folders_and_never_keeps_wordpress_passwords(tmp_path):
     assert s["folders"]["blog"]["marks"] == ["wp-config.php"] and "rahasia-wp" not in str(s) and '"DB_NAME": "blog"' in s["folders"]["blog"]["texts"]["wp-config.php"]
 
 
-# ---------------------------------------------------------------- kunci dan rahasia
+# ---------------------------------------------------------------- keys and secrets
 
 
 @pytest.mark.parametrize("text", ["", "age1abc", "AGE-SECRET-KEY-1pendek", "AGE-SECRET-KEY-1" + "A" * 58 + "\nlain", "x" * 50_000])
@@ -231,7 +231,7 @@ def test_a_whole_key_file_can_be_pasted():
 def age():
     exe, gen = shutil.which("age"), shutil.which("age-keygen")
     if not exe or not gen:
-        pytest.skip("age tidak terpasang")
+        pytest.skip("age is not installed")
 
     def new():
         text = subprocess.run([gen], capture_output=True, text=True, check=True).stdout
@@ -270,8 +270,8 @@ def test_secrets_open_in_memory_and_only_the_needed_files_are_kept(tmp_path, loc
     before = sorted(tmp_path.rglob("*"))
     got = B.secrets(d, key, "MacPanel")
     assert got == {"MacPanel/wwwroot/toko/.env": b"A=1", "MacPanel/wwwroot/toko/app/.env.testing": b"A=2", ".config/macminiops/projects/toko.mariadb.env": b"DB=1"}
-    assert sorted(tmp_path.rglob("*")) == before, "tidak ada berkas sementara"
-    assert "SECRET" not in str(argv), "kunci tidak boleh menjadi argumen"
+    assert sorted(tmp_path.rglob("*")) == before, "there must be no temporary files"
+    assert "SECRET" not in str(argv), "the key must not become an argument"
 
 
 def test_the_wrong_key_says_so_and_a_damaged_archive_is_not_used(locked):

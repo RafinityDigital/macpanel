@@ -45,7 +45,7 @@ def test_catalog_tiers(env):
     h, r, cat = env
     by = {e["id"]: e for e in cat}
     assert by["go-build"]["tier"] == "safe" and by["bk:migrasi-x-bot"]["tier"] == "careful" and by["bk:unduh-mac"]["tier"] == "careful"
-    assert "bk:rutin-penting" not in by and "bk:staging" not in by  # folder yang tidak cocok pola tidak pernah masuk
+    assert "bk:rutin-penting" not in by and "bk:staging" not in by  # a folder that does not match the pattern never gets in
     for i in ("hermes", "documents", "wwwroot", "backup-routine", "database-data"):
         assert by[i]["tier"] == "show"
 
@@ -62,7 +62,7 @@ def test_apply_safe_removes_contents_keeps_dir(env):
     res = clean.run(["go-build"], True, False, cat)
     assert res["items"][0]["bytes"] >= 5000 and not res["skipped"]
     assert (h / "Library/Caches/go-build").is_dir() and not list((h / "Library/Caches/go-build").iterdir())
-    assert (h / "Library/Caches/Homebrew/b").exists()  # entri lain tidak tersentuh
+    assert (h / "Library/Caches/Homebrew/b").exists()  # other entries are untouched
 
 
 def test_careful_needs_confirm(env):
@@ -146,7 +146,7 @@ def test_scan_reports_unreadable_and_free(env, monkeypatch):
     row = next(x for x in d["rows"] if x["id"] == "homebrew-cache")
     assert row["complete"] is False and d["disk_free"] > 0 and d["safe_bytes"] >= 5000
     carefuls = [x for x in d["rows"] if x["tier"] == "careful"]
-    assert all(("items" in x) == ("age_days" in x) for x in carefuls), "items dan age_days selalu berpasangan"
+    assert all(("items" in x) == ("age_days" in x) for x in carefuls), "items and age_days must always come as a pair"
     folder = [x for x in carefuls if x["id"].startswith(("bk:", "cx:"))]
     assert all("items" in x and "age_days" in x for x in folder)
     assert "items" not in next(x for x in carefuls if x["id"] == "docker-build-all")
@@ -208,7 +208,7 @@ def test_suggestions_never_stop_php_in_use(tmp_path):
     out = clean.suggestions(svcs, [dict(label="Docker (Colima VM)", mb=4000)], used)
     ids = [s["id"] for s in out]
     assert "php-8.3" in ids and "php-8.4" not in ids and "netdata" not in ids and out[0]["id"] == "docker" and out[0]["mb"] == 4000
-    assert {s["id"]: s["code"] for s in out} == {"php-8.3": "php_unused", "docker": "optional"}, "UI menerjemahkan lewat kode ini"
+    assert {s["id"]: s["code"] for s in out} == {"php-8.3": "php_unused", "docker": "optional"}, "the UI translates through this code"
 
 
 def test_cli_exit_and_dry_default(env, monkeypatch, capsys):
@@ -240,7 +240,7 @@ def test_clean_entry_guards_standalone(env, tmp_path):
 
 
 def test_mem_top_reads_service_list_as_json(monkeypatch, tmp_path):
-    """Regresi: `lab service list` tanpa --json bukan JSON, sehingga saran penghematan diam-diam kosong."""
+    """Regression: `lab service list` without --json is not JSON, so the saving suggestions were silently empty."""
     import json as _json
     import subprocess as sp
 
@@ -275,7 +275,7 @@ def test_extra_caches_and_hermes_backups(env):
     by = {e["id"]: e for e in cat}
     assert by["chrome-cache"]["tier"] == "safe" and "Google Chrome" in by["chrome-cache"]["busy"]
     assert by["hermes-pnpm"]["tier"] == "safe" and by["cx:hermes-backups"]["tier"] == "careful"
-    assert clean.run(["cx:hermes-backups"], True, False, cat)["skipped"], "careful butuh konfirmasi"
+    assert clean.run(["cx:hermes-backups"], True, False, cat)["skipped"], "a careful entry needs confirmation"
     assert (h / ".hermes/backups/config.bak").exists()
     clean.run(["hermes-pnpm"], True, False, cat)
     assert not (h / ".hermes/cache/pnpm/a").exists() and (h / ".hermes/cache").is_dir()
@@ -320,7 +320,7 @@ def test_docker_prune_dry_run_changes_nothing(monkeypatch):
     calls = _fake_docker(monkeypatch)
     size, err = clean.clean_entry(_docker_entry(), apply=False)
     assert size == 2000 and err is None
-    assert not [c for c in calls if "prune" in c], "dry-run tidak boleh menjalankan prune"
+    assert not [c for c in calls if "prune" in c], "a dry run must not run prune"
 
 
 def test_docker_prune_never_touches_volumes_or_used_images(monkeypatch):
@@ -340,7 +340,7 @@ def test_docker_prune_refuses_when_docker_is_down(monkeypatch):
     assert not [c for c in calls if "prune" in c]
 
 
-# ---------------------------------------------------------------- entri docker-build-all dan homebrew-old
+# ---------------------------------------------------------------- the docker-build-all and homebrew-old entries
 
 
 class _Cp:
@@ -377,7 +377,7 @@ def test_new_entries_tiers_and_kinds(env):
     d, b = _entry(cat, "docker-build-all"), _entry(cat, "homebrew-old")
     assert (d["tier"], d["kind"]) == ("careful", "docker-all") and not d["items"]
     assert (b["tier"], b["kind"], b["busy"]) == ("safe", "brew", ["brew"])
-    assert _entry(cat, "docker-prune")["kind"] == "docker", "entri lama 7 hari tetap ada dan terpisah"
+    assert _entry(cat, "docker-prune")["kind"] == "docker", "the old 7-day entry should still exist and be separate"
 
 
 def test_docker_all_preview_measures_but_never_prunes(env, monkeypatch):
@@ -408,7 +408,7 @@ def test_docker_all_needs_confirm_careful_and_runs_exact_command(env, monkeypatc
     assert ["docker", "builder", "prune", "-a", "-f"] not in calls
     clean.run(["docker-build-all"], True, True, cat)
     assert ["docker", "builder", "prune", "-a", "-f"] in calls
-    assert not any(c[:2] in (["docker", "volume"], ["docker", "system"]) and "prune" in c for c in calls), "volume dan system prune tidak boleh pernah dipakai"
+    assert not any(c[:2] in (["docker", "volume"], ["docker", "system"]) and "prune" in c for c in calls), "volume and system prune must never be used"
     assert not any(c[:2] == ["docker", "image"] and "prune" in c for c in calls)
 
 
@@ -445,7 +445,7 @@ def test_brew_preview_parses_size_and_apply_runs_cleanup_only(env, monkeypatch):
     calls.clear()
     clean.run(["homebrew-old"], True, False, cat)
     assert ["/opt/homebrew/bin/brew", "cleanup"] in calls
-    assert not any("--prune" in c or "autoremove" in c or "uninstall" in c for c in calls), "hanya cleanup bawaan, tidak ada autoremove/uninstall/--prune=all"
+    assert not any("--prune" in c or "autoremove" in c or "uninstall" in c for c in calls), "only the default cleanup, no autoremove/uninstall/--prune=all"
 
 
 def test_brew_busy_and_nothing_to_clean_and_failure(env, monkeypatch):
@@ -456,12 +456,12 @@ def test_brew_busy_and_nothing_to_clean_and_failure(env, monkeypatch):
     assert res["items"] == [] and "sedang berjalan" in res["skipped"][0]["reason"]
     monkeypatch.setattr(clean, "running", lambda names: [])
     monkeypatch.setattr(clean, "sh", lambda cmd, **kw: _Cp("", "", 0))
-    assert clean.entry_size(_entry(cat, "homebrew-old")) == (0, True), "tidak ada yang dibersihkan: 0 byte, tetap lengkap"
+    assert clean.entry_size(_entry(cat, "homebrew-old")) == (0, True), "nothing was cleaned: 0 bytes, still complete"
     monkeypatch.setattr(clean, "sh", lambda cmd, **kw: _Cp("", "brew rusak", 1))
-    assert clean.entry_size(_entry(cat, "homebrew-old")) == (0, False), "gagal mengukur: ditandai tidak pasti, bukan 0 yang dipercaya"
+    assert clean.entry_size(_entry(cat, "homebrew-old")) == (0, False), "measuring failed: it should be marked uncertain, not a trusted 0"
 
 
-# ---------------------------------------------------------------- daftar perlindungan (whitelist)
+# ---------------------------------------------------------------- protection list (whitelist)
 
 
 def _wl(tmp_path, body):
@@ -505,7 +505,7 @@ def test_whitelist_unreadable_fails_closed(tmp_path):
     os.chmod(p, 0)
     try:
         if os.access(p, os.R_OK):
-            pytest.skip("berjalan sebagai root: izin tidak ditegakkan")
+            pytest.skip("running as root: permissions are not enforced")
         with pytest.raises(clean.CleanError, match="tidak terbaca"):
             clean.load_whitelist(p)
     finally:
@@ -520,8 +520,8 @@ def test_run_skips_whitelisted_in_preview_and_apply_and_still_cleans_others(env,
         res = clean.run(["go-build", "homebrew-cache"], apply, False, cat, wl_path=wl, history_path=tmp_path / "hi.jsonl")
         assert [x["id"] for x in res["skipped"]] == ["go-build"] and "dilindungi" in res["skipped"][0]["reason"]
         assert [x["id"] for x in res["items"]] == ["homebrew-cache"]
-    assert (h / "Library/Caches/go-build/a").exists(), "yang dilindungi tidak boleh tersentuh"
-    assert not (h / "Library/Caches/Homebrew/b").exists(), "yang tidak dilindungi tetap dibersihkan"
+    assert (h / "Library/Caches/go-build/a").exists(), "what is protected must not be touched"
+    assert not (h / "Library/Caches/Homebrew/b").exists(), "what is not protected should still be cleaned"
 
 
 def test_run_with_corrupt_whitelist_stops_before_touching_anything(env, tmp_path):
@@ -537,7 +537,7 @@ def test_whitelist_add_remove_rules(env, tmp_path):
     h, r, cat = env
     wl = tmp_path / "wl.json"
     assert clean.whitelist_add("go-build", cat, wl) == ["go-build"]
-    assert clean.whitelist_add("go-build", cat, wl) == ["go-build"], "ganda tidak menambah"
+    assert clean.whitelist_add("go-build", cat, wl) == ["go-build"], "a duplicate must not add anything"
     assert clean.whitelist_add("lc:com.acme.tool", cat, wl) == ["go-build", "lc:com.acme.tool"]
     for bad, msg in (("wwwroot", "hanya ditampilkan"), ("tidak-ada", "tidak ada di katalog"), ("../etc", "tidak sah"), ("", "tidak sah"), ("a/b", "tidak sah"), ("lc:../x", "tidak sah")):
         with pytest.raises(clean.CleanError, match=msg):
@@ -575,14 +575,14 @@ def test_scan_with_corrupt_whitelist_reports_error_and_does_not_crash(env, monke
     assert "daftar perlindungan" in d["whitelist_error"] and all(x["protected"] is False for x in d["rows"])
 
 
-# ---------------------------------------------------------------- riwayat
+# ---------------------------------------------------------------- history
 
 
 def test_history_records_only_real_runs_with_bytes_and_skips(env, tmp_path):
     h, r, cat = env
     hp = tmp_path / "hi.jsonl"
     clean.run(["go-build"], False, False, cat, wl_path=tmp_path / "x.json", history_path=hp)
-    assert not hp.exists(), "pratinjau tidak dicatat"
+    assert not hp.exists(), "a preview must not be recorded"
     res = clean.run(["go-build", "bk:migrasi-x-bot", "tidak-ada"], True, False, cat, wl_path=tmp_path / "x.json", history_path=hp)
     hist = clean.load_history(path=hp)
     assert hist["runs"] == 1 and hist["total_freed"] == res["bytes"] > 0
@@ -590,7 +590,7 @@ def test_history_records_only_real_runs_with_bytes_and_skips(env, tmp_path):
     assert e["ids"] == ["go-build", "bk:migrasi-x-bot", "tidak-ada"] and [i["id"] for i in e["items"]] == ["go-build"]
     assert {s["id"] for s in e["skipped"]} == {"bk:migrasi-x-bot", "tidak-ada"}
     assert oct(hp.stat().st_mode & 0o777) == "0o600"
-    assert str(h) not in hp.read_text(), "riwayat tidak boleh memuat jalur rumah"
+    assert str(h) not in hp.read_text(), "the history must not contain the home path"
 
 
 def test_history_excludes_failed_items_from_freed_total(tmp_path):
@@ -605,13 +605,13 @@ def test_history_rotation_order_limit_and_corrupt_lines(tmp_path):
     for i in range(clean.HISTORY_KEEP + 30):
         clean.record_history(dict(items=[dict(id="a", bytes=1, error=None)], skipped=[]), ["a"], now=i, path=hp)
     h = clean.load_history(path=hp)
-    assert h["runs"] == clean.HISTORY_KEEP and h["entries"][0]["at"] == clean.HISTORY_KEEP + 29, "terbaru dulu, yang lama dibuang"
+    assert h["runs"] == clean.HISTORY_KEEP and h["entries"][0]["at"] == clean.HISTORY_KEEP + 29, "newest first, old ones should be dropped"
     assert len(clean.load_history(3, path=hp)["entries"]) == 3
     assert len(clean.load_history(10**6, path=hp)["entries"]) == clean.HISTORY_KEEP
     assert len(clean.load_history(-5, path=hp)["entries"]) == 1
     with hp.open("a") as f:
         f.write("{rusak\n[1]\n" + '{"at": "x", "bytes": 1}\n')
-    assert clean.load_history(path=hp)["runs"] == clean.HISTORY_KEEP, "baris rusak/tak sah dilewati"
+    assert clean.load_history(path=hp)["runs"] == clean.HISTORY_KEEP, "damaged/invalid lines should be skipped"
     assert clean.load_history(path=tmp_path / "tidak-ada")["runs"] == 0
 
 
@@ -624,7 +624,7 @@ def test_history_write_failure_does_not_fail_the_cleanup(env, tmp_path):
     assert clean.record_history(res, ["go-build"], path=blocker / "hi.jsonl") is False
 
 
-# ---------------------------------------------------------------- pengaman penghapusan
+# ---------------------------------------------------------------- deletion safeguards
 
 
 def test_forbidden_roots(tmp_path, monkeypatch):
@@ -639,12 +639,12 @@ def test_entry_pointing_at_home_or_root_is_refused_before_anything_is_touched(en
     h, r, cat = env
     monkeypatch.setattr(clean, "HOME", h)
     (h / "keep.txt").write_text("penting")
-    monkeypatch.setattr(clean, "entry_size", lambda e: pytest.fail("ukuran tidak boleh dihitung untuk jalur terlarang"))
+    monkeypatch.setattr(clean, "entry_size", lambda e: pytest.fail("the size must not be calculated for a forbidden path"))
     for kind in ("dirs", "tree", "logs"):
         for bad in (h, Path("/")):
             e = clean.E("zz", "ZZ", "safe", [bad], "x", "", [])
             e["kind"] = kind
-            for apply in (False, True):  # pratinjau pun ditolak
+            for apply in (False, True):  # even the preview is refused
                 with pytest.raises(clean.CleanError, match="terlalu dekat ke akar"):
                     clean.clean_entry(e, apply)
     assert (h / "keep.txt").read_text() == "penting"
@@ -660,7 +660,7 @@ def test_safe_child_checks(env, tmp_path):
     assert not clean._safe_child(d, other / "x")
     link = d / "tautan"
     link.symlink_to(other)
-    assert clean._safe_child(d, link), "symlink anak dihapus sebagai tautan"
+    assert clean._safe_child(d, link), "a child symlink should be deleted as a link"
     clean.clean_entry(clean.E("zz", "ZZ", "safe", [d], "x", "", []), True)
     assert (other / "x").exists() and not link.exists() and not (d / "a").exists()
 

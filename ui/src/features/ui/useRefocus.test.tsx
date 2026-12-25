@@ -17,14 +17,14 @@ function Page({ busy, cleared = false }: { busy: boolean; cleared?: boolean }) {
 }
 
 const btn = () => screen.getByRole("button", { name: "Kirim" });
-/** jsdom tidak melepas fokus dari kontrol yang dimatikan; browser sungguhan melepasnya ke <body>. */
+/** jsdom does not take the focus away from a disabled control; a real browser drops it to <body>. */
 const drop = () => (document.activeElement as HTMLElement).blur();
 const settle = () => act(async () => { await Promise.resolve(); });
 
-describe("fokus sesudah kontrol dimatikan selama memproses", () => {
+describe("focus after a control was disabled while processing", () => {
   afterEach(cleanup);
 
-  it("kembali ke tombol yang ditekan", async () => {
+  it("returns to the pressed button", async () => {
     const { rerender } = render(<Page busy={false} />);
     btn().focus();
     rerender(<Page busy />);
@@ -36,7 +36,7 @@ describe("fokus sesudah kontrol dimatikan selama memproses", () => {
     expect(document.activeElement).toBe(btn());
   });
 
-  it("ke kolom formulirnya bila tombolnya tetap mati karena kolomnya dikosongkan", async () => {
+  it("goes to the form field when the button stays disabled because the field was cleared", async () => {
     const { rerender } = render(<Page busy={false} />);
     btn().focus();
     rerender(<Page busy />);
@@ -47,7 +47,7 @@ describe("fokus sesudah kontrol dimatikan selama memproses", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("sandi"));
   });
 
-  it("tidak merebut fokus dari pengguna yang sudah pindah", async () => {
+  it("does not steal the focus from a user who has moved on", async () => {
     const { rerender } = render(<Page busy={false} />);
     btn().focus();
     rerender(<Page busy />);

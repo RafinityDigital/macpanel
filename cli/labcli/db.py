@@ -1,4 +1,4 @@
-"""lab db: buat, hapus, dump, restore, daftar database (MariaDB, MySQL, PostgreSQL)."""
+"""lab db: create, drop, dump, restore and list databases (MariaDB, MySQL, PostgreSQL)."""
 
 import contextlib
 import gzip
@@ -37,11 +37,11 @@ BK = ROOT / "backup/db"
 
 
 def try_run(fn, *a, **kw):
-    """Jalankan kueri; mesin yang belum dipasang menjadi None, supaya satu mesin tidak menggagalkan daftar mesin lain."""
+    """Run a query; an engine that is not installed gives None, so that one engine does not break the list of the others."""
     try:
-        with contextlib.redirect_stderr(io.StringIO()):  # pesannya digantikan "(belum dipasang)"
+        with contextlib.redirect_stderr(io.StringIO()):  # its message is replaced by "(belum dipasang)"
             return fn(*a, **kw)
-    except (NoEngine, FileNotFoundError):  # tanpa kata sandi, atau db.env sudah dipulihkan tetapi programnya belum dipasang
+    except (NoEngine, FileNotFoundError):  # no password, or db.env was already restored but the program is not installed yet
         return None
 
 
@@ -62,7 +62,7 @@ def cmd_list(a):
 
 
 def db_sizes():
-    """Ukuran tiap database per mesin dalam byte: {mariadb: {nama: byte}, mysql: {...}, pgsql: {...}}. Mesin yang tak terjangkau dilewati (bukan galat)."""
+    """Size of every database per engine in bytes: {mariadb: {name: bytes}, mysql: {...}, pgsql: {...}}. An unreachable engine is skipped (not an error)."""
     out = {"mariadb": {}, "mysql": {}, "pgsql": {}}
     for eng in ENG:
         r = try_run(
@@ -94,7 +94,7 @@ def cmd_sizes(a):
 
 
 def cmd_active(a):
-    """Versi aktif per mesin (sumber: dbver). --bin/--formula/--version untuk skrip shell."""
+    """Active version per engine (source: dbver). --bin/--formula/--version are for shell scripts."""
     from labcli import dbver
 
     eng = a.engine
@@ -116,7 +116,7 @@ def cmd_create(a):
     check_name(n)
     if exists(eng, n):
         die(f"database '{n}' sudah ada di {eng}")
-    if user_exists(eng, n):  # tanpa ini CREATE USER gagal, lalu pembersihannya menghapus user lama itu
+    if user_exists(eng, n):  # without this CREATE USER fails, and then the cleanup deletes that existing user
         die(f"user '{n}' sudah ada di {eng} (dipakai proyek lain atau dibuat sendiri); pilih nama database lain. Tidak ada yang diubah")
     pw = secrets.token_urlsafe(24).replace("-", "x").replace("_", "y")
     err = make_db(eng, n, n, pw)
@@ -134,7 +134,7 @@ def cmd_create(a):
 
 
 def make_db(eng, n, user, pw):
-    """Buat database dan penggunanya (hak hanya atas database itu). Mengembalikan pesan galat, kosong bila berhasil."""
+    """Create a database and its user (with privileges only on that database). Returns the error message, empty on success."""
     if is_my(eng):
         r = my_run(
             f"CREATE DATABASE `{n}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; "
@@ -146,20 +146,20 @@ def make_db(eng, n, user, pw):
         r = pg_run(
             f'CREATE ROLE "{user}" LOGIN PASSWORD \'{pw}\'; GRANT "{user}" TO dev WITH SET TRUE; CREATE DATABASE "{n}" OWNER "{user}" ENCODING \'UTF8\'; REVOKE ALL ON DATABASE "{n}" FROM PUBLIC;'
         )
-        if not r.returncode:  # idempoten: user proyek tidak boleh konek ke database lain
+        if not r.returncode:  # idempotent: the project user must not connect to other databases
             for d in ("dev", "postgres"):
                 pg_run(f'REVOKE CONNECT ON DATABASE "{d}" FROM PUBLIC;')
     return (r.stderr.strip().replace(pw, "***")[:200] or f"kode {r.returncode}") if r.returncode else ""
 
 
 def env_values(eng, n, user, pw):
-    """Isi DB_* untuk .env. Driver 'mysql' juga dipahami MariaDB; sah untuk semua versi Laravel/WordPress."""
+    """The DB_* values for .env. MariaDB also understands the driver 'mysql'; it is valid for all versions of Laravel/WordPress."""
     port, conn = (ENG[eng]["port"], "mysql") if is_my(eng) else (5432, "pgsql")
     return {"DB_CONNECTION": conn, "DB_HOST": "127.0.0.1", "DB_PORT": str(port), "DB_DATABASE": n, "DB_USERNAME": user, "DB_PASSWORD": pw}
 
 
 def cleanup(eng, n, user=None):
-    """Hapus database dan penggunanya. Mengembalikan pesan galat, kosong bila server menerima semuanya."""
+    """Drop a database and its user. Returns the error message, empty when the server accepted everything."""
     u = user or n
     if is_my(eng):
         r = my_run(f"DROP DATABASE IF EXISTS `{n}`; DROP USER IF EXISTS '{u}'@'127.0.0.1'; DROP USER IF EXISTS '{u}'@'localhost';", eng=eng)
@@ -184,9 +184,9 @@ def cmd_dump(a):
     else:
         e = dict(os.environ, PGPASSWORD=load_root()["POSTGRES_PASSWORD"])
         cmd = [PG + "pg_dump", "-h127.0.0.1", "-Udev", n]
-    # Dialirkan, tidak ditampung di memori, dan baru diberi nama akhir setelah lengkap: dump yang terputus tidak boleh tampil di daftar.
+    # Streamed, not held in memory, and given its final name only when it is complete: an interrupted dump must not show up in the list.
     part = BK / f".{out.name}.part"
-    for old in BK.glob(".*.sql.gz.part"):  # sisa dump yang prosesnya dimatikan; yang masih ditulis proses lain berubah terus
+    for old in BK.glob(".*.sql.gz.part"):  # leftover dump of a process that was killed; one that another process is still writing keeps changing
         with contextlib.suppress(OSError):
             if time.time() - old.stat().st_mtime > 3600:
                 old.unlink()
@@ -222,9 +222,9 @@ def cmd_drop(a):
         die("nama tidak cocok, dibatalkan")
     a.engine = eng
     user = db_user(n, eng)
-    cmd_dump(a)  # selalu dump dulu
+    cmd_dump(a)  # always dump first
     err = cleanup(eng, n, user)
-    if err and exists(eng, n):  # PostgreSQL menolak selama masih ada koneksi: kredensial dan user tambahannya harus tetap ada
+    if err and exists(eng, n):  # PostgreSQL refuses while there are still connections: the credentials and the extra users must stay
         hint = ". Hentikan aplikasi yang masih terhubung, lalu ulangi" if "accessed by other users" in err else ""
         die(f"database '{n}' TIDAK dihapus: {err}{hint}. Tidak ada yang diubah selain dump baru di {BK}")
     left = ([user] if err else []) + purge_users(eng, n)
@@ -248,10 +248,10 @@ def table_count(eng, n):
     return int(r.stdout.strip() or 0)
 
 
-MAX_DUMP = 4 << 30  # batas ukuran setelah dekompresi
+MAX_DUMP = 4 << 30  # size limit after decompression
 
 
-# Perintah klien mysql di awal sebuah pernyataan. `source_id`, atau label `source:`, bukan perintah.
+# Commands of the mysql client at the start of a statement. `source_id`, or a label `source:`, is not a command.
 MY_CMD = re.compile(rb"\\|(?:system|source|tee|pager|edit|notee|nopager|connect)\b(?!\s*:)", re.IGNORECASE)
 
 
@@ -261,11 +261,11 @@ MY_DELIM = re.compile(rb"DELIMITER\s+(\S+)", re.IGNORECASE)
 DEFINER = re.compile(rb"DEFINER\s*=\s*(`[^`]*`|[^\s@]+)@(`[^`]*`|[^\s*]+)", re.IGNORECASE)
 
 
-# Butuh hak lebih tinggi, atau menyebut user yang belum tentu ada di sini (user tambahan buatan panel ada di DEFAULT PRIVILEGES).
+# Needs higher privileges, or names a user that may not exist here (extra users created by the panel are in DEFAULT PRIVILEGES).
 PG_STRIP = re.compile(rb"\s*(?:ALTER\s+DEFAULT\s+PRIVILEGES\s|ALTER\s.*\sOWNER\s+TO\s|GRANT\s|REVOKE\s)", re.IGNORECASE)
 
 
-PG_KEY = re.compile(rb"\\(?:un)?restrict [A-Za-z0-9]+\s*\Z")  # kunci bawaan pg_dump; load_lines memakai kuncinya sendiri
+PG_KEY = re.compile(rb"\\(?:un)?restrict [A-Za-z0-9]+\s*\Z")  # the key from pg_dump itself; load_lines uses its own
 
 
 PG_STOP = re.compile(rb"""--|/\*|(?<![\w$\x80-\xff])[eE]'|'|"|(?<![\w$\x80-\xff])\$(?:[A-Za-z_\x80-\xff][\w\x80-\xff]*)?\$|;|\\""")
@@ -288,26 +288,26 @@ class Reject(Exception):
 
 
 def line_check(eng, no):
-    """Dump memuat perintah klien. Ditolak di sini, SEBELUM database disentuh; yang luput ditolak kliennya sendiri (lihat load_lines)."""
+    """The dump contains client commands. Rejected here, BEFORE the database is touched; the client itself rejects what slips through (see load_lines)."""
     if is_my(eng):
         raise Reject(f"baris {no} memuat perintah klien MySQL yang tidak diizinkan (shell/berkas)")
     raise Reject(f"baris {no} memuat meta-perintah psql yang tidak diizinkan (mis. shell atau copy berkas)")
 
 
 class PgReader:
-    """Posisi di dalam dump PostgreSQL, dengan aturan yang sama seperti psql: string, nama berkutip, $$, dan komentar bisa melintasi baris, dan hanya di
-    luar semua itu `\\` berarti perintah psql. Tanpa ini, pola regex di sebuah fungsi tampak seperti perintah, dan sebaliknya."""
+    """Position inside a PostgreSQL dump, by the same rules as psql: strings, quoted names, $$ and comments can span lines, and only outside all of them does
+    `\\` mean a psql command. Without this, a regex pattern in a function looks like a command, and the other way round."""
 
     def __init__(self):
         self.quote, self.depth, self.head, self.stdin, self.copy, self.ends = b"", 0, b"", False, False, 0
 
     @property
     def top(self):
-        """Di awal pernyataan baru, bukan di dalam isi tabel, string, atau badan fungsi."""
+        """At the start of a new statement, not inside table data, a string or a function body."""
         return not (self.copy or self.quote or self.head)
 
     def _close(self, s, i):
-        if self.quote == b"/*":  # boleh bersarang
+        if self.quote == b"/*":  # may be nested
             for m in PG_REM.finditer(s, i):
                 self.depth += 1 if m.group() == b"/*" else -1
                 if not self.depth:
@@ -320,7 +320,7 @@ class PgReader:
                     self.quote = b""
                     return m.end()
             return len(s)
-        j = s.find(self.quote, i)  # '' di dalam string biasa = tutup lalu buka lagi
+        j = s.find(self.quote, i)  # '' inside an ordinary string = close, then open again
         if j < 0:
             return len(s)
         j, self.quote = j + len(self.quote), b""
@@ -356,7 +356,7 @@ class PgReader:
 
 
 def _clean_my(lines):
-    """DEFINER dihapus karena butuh hak lebih tinggi. Baris data (INSERT, atau baris "(...)" MariaDB) tidak disentuh."""
+    """DEFINER is removed because it needs higher privileges. Data lines (INSERT, or the "(...)" lines of MariaDB) are not touched."""
     end, top = b";", True
     for no, raw in lines:
         s = raw.strip()
@@ -364,7 +364,7 @@ def _clean_my(lines):
             line_check("mysql", no)
         m = MY_DELIM.match(s)
         if m:
-            end, top, raw = m.group(1), True, s + b"\n"  # berkas CRLF: tanpa ini `\r` ikut menjadi pembatasnya
+            end, top, raw = m.group(1), True, s + b"\n"  # CRLF file: without this the `\r` becomes part of the delimiter
         elif s and not s.startswith((b"--", b"#")):
             top = s.endswith(end)
         if raw.startswith((b"CREATE ", b"/*!", b"/*M!")) and b"DEFINER" in raw.upper():
@@ -373,7 +373,7 @@ def _clean_my(lines):
 
 
 def _clean_pg(lines):
-    """OWNER, GRANT, REVOKE, dan DEFAULT PRIVILEGES dihapus, hanya bila benar-benar pernyataan (bukan baris di dalam fungsi atau isi tabel)."""
+    """OWNER, GRANT, REVOKE and DEFAULT PRIVILEGES are removed, only when they are really statements (not lines inside a function or table data)."""
     r, drop = PgReader(), False
     for no, raw in lines:
         if r.top and PG_KEY.match(raw):
@@ -382,13 +382,13 @@ def _clean_pg(lines):
         drop = drop or (r.top and PG_STRIP.match(raw) is not None)
         r.ends = 0
         r.feed(raw, no)
-        drop = drop and r.ends < 2  # pernyataan lain di baris yang sama tidak boleh ikut hilang diam-diam
+        drop = drop and r.ends < 2  # another statement on the same line must not silently disappear with it
         yield b"\n" if drop else raw
         drop = drop and not r.top
 
 
 def clean_iter(lines, eng):
-    """Baris dump yang siap dimuat: perintah klien ditolak, pernyataan yang butuh hak lebih tinggi dihapus. Isi tabel dan badan fungsi tidak diubah."""
+    """Dump lines ready to load: client commands rejected, statements that need higher privileges removed. Table data and function bodies are unchanged."""
 
     def sized():
         total = 0
@@ -402,7 +402,7 @@ def clean_iter(lines, eng):
 
 
 def chunks(g):
-    """Baris dump. Baris yang sangat panjang dibaca berpotongan, tanpa memisahkan `\\` atau kutip dari karakter sesudahnya."""
+    """Lines of the dump. A very long line is read in pieces, without separating a `\\` or a quote from the character after it."""
     while raw := g.readline(CHUNK):
         tail = bytearray()
         while len(tail) < 4096 and (tail or raw)[-1:] in (b"\\", b"'", b"$", b"e", b"E", b"/", b"*", b"-") and (c := g.read(1)):
@@ -411,7 +411,7 @@ def chunks(g):
 
 
 def clean_lines(path, eng):
-    """Alirkan dump per baris lewat clean_iter."""
+    """Stream the dump line by line through clean_iter."""
     with gzip.open(path, "rb") as g:
         yield from clean_iter(chunks(g), eng)
 
@@ -428,8 +428,8 @@ def scan_dump(path, eng):
 
 @contextlib.contextmanager
 def routines_allowed(eng):
-    """Selama binlog menyala (bawaan MySQL), server menolak trigger dan fungsi dari user biasa (ERROR 1419), jadi dump yang memuatnya gagal di tengah.
-    Setelan ini hanya menyangkut replikasi, dan dikembalikan sesudahnya."""
+    """While the binlog is on (the default of MySQL), the server refuses triggers and functions from an ordinary user (ERROR 1419), so a dump that contains
+    them fails halfway. This setting only concerns replication, and it is put back afterwards."""
     off = is_my(eng) and my_run("SELECT @@log_bin AND NOT @@log_bin_trust_function_creators", ["-N"], eng=eng).stdout.strip() == "1"
     if off:
         my_run("SET GLOBAL log_bin_trust_function_creators=1", eng=eng)
@@ -441,24 +441,24 @@ def routines_allowed(eng):
 
 
 def load_lines(eng, n, cred, lines):
-    """Alirkan baris SQL sebagai pengguna proyek (hak hanya atas database itu). Mengembalikan (kode keluar, pesan galat)."""
+    """Stream SQL lines as the project user (privileges only on that database). Returns (exit code, error message)."""
     if is_my(eng):
         g = ENG[eng]
         e = dict(os.environ, MYSQL_PWD=cred["DB_PASSWORD"])
-        # --binary-mode mematikan semua perintah klien (shell, berkas, pindah server) kecuali DELIMITER; --local-infile=0 menolak LOAD DATA LOCAL.
+        # --binary-mode turns off all client commands (shell, files, switching servers) except DELIMITER; --local-infile=0 rejects LOAD DATA LOCAL.
         cmd = [g["bin"] + g["cli"], "-h127.0.0.1", f"-P{g['port']}", "-u" + cred["DB_USERNAME"], "--binary-mode", "--local-infile=0", n]
     else:
         e = dict(os.environ, PGPASSWORD=cred["DB_PASSWORD"])
         cmd = [PG + "psql", "-X", "-h127.0.0.1", "-U", cred["DB_USERNAME"], "-v", "ON_ERROR_STOP=1", "-q", "-d", n]
-        # Mode terbatas psql: dengan kunci yang tidak diketahui isi dump, semua perintah `\\` (shell, berkas, backtick) ditolak oleh psql sendiri.
+        # Restricted mode of psql: with a key that the content of the dump does not know, psql itself rejects all `\\` commands (shell, files, backticks).
         lines = itertools.chain([f"\\restrict {secrets.token_hex(16)}\n".encode()], lines)
-    with routines_allowed(eng), tempfile.TemporaryFile() as err:  # berkas, bukan pipa: galat yang panjang tidak boleh membuat keduanya saling menunggu
+    with routines_allowed(eng), tempfile.TemporaryFile() as err:  # a file, not a pipe: a long error must not make both sides wait for each other
         pr = subprocess.Popen(cmd, env=e, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err)
         try:
             for raw in lines:
                 pr.stdin.write(raw)
         except BrokenPipeError:
-            pass  # klien berhenti karena galat SQL; pesannya dibaca di bawah
+            pass  # the client stopped because of an SQL error; its message is read below
         except BaseException:
             pr.kill()
             raise
@@ -474,7 +474,7 @@ def load_lines(eng, n, cred, lines):
 
 
 def cmd_restore(a):
-    """Pulihkan dump ke database proyek yang sudah ada dan KOSONG. Tidak pernah menimpa data."""
+    """Restore a dump into a project database that exists and is EMPTY. Never overwrites data."""
     n, eng = a.name, a.engine
     check_name(n)
     if not exists(eng, n):
@@ -498,8 +498,8 @@ def cmd_restore(a):
     c = table_count(eng, n)
     if c:
         die(f"database '{n}' tidak kosong ({c} tabel); restore tidak menimpa data. Hapus isinya dulu atau pakai database baru")
-    cred = project_cred(n, eng)  # dijalankan sebagai user proyek (hak hanya pada database itu), bukan root
-    scan_dump(f, eng)  # tolak dump yang memuat perintah klien (shell, baca/tulis berkas) SEBELUM menyentuh database
+    cred = project_cred(n, eng)  # run as the project user (privileges only on that database), not as root
+    scan_dump(f, eng)  # reject a dump that contains client commands (shell, reading/writing files) BEFORE touching the database
     rc, err = load_lines(eng, n, cred, clean_lines(f, eng))
     if rc:
         die("restore gagal: " + err.strip()[:300] + f" (database '{n}' mungkin terisi sebagian; hapus lalu buat ulang)")

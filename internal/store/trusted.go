@@ -6,9 +6,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/crypto"
 )
 
-// Perangkat tepercaya: setelah login lengkap (kata sandi + 2FA) dengan centang "percayai perangkat",
-// perangkat itu cukup kata sandi selama trustTTL. Aksi berbahaya tetap minta 2FA ulang (step-up),
-// karena sesi baru selalu mulai tanpa step-up.
+// Trusted device: after a complete sign-in (password + 2FA) with "trust this device" ticked, that device only needs the password during trustTTL. Dangerous
+// actions still ask for 2FA again (step-up), because a new session always starts without step-up.
 const (
 	TrustCookie = "__Host-panel-trust"
 	TrustTTL    = 30 * 24 * time.Hour
@@ -30,7 +29,7 @@ type TrustRow struct {
 	Current  bool   `json:"current"`
 }
 
-// AddTrusted membuat token perangkat baru (hanya hash yang disimpan). Perangkat terlama dibuang bila melebihi batas.
+// AddTrusted creates a new device token (only the hash is stored). The oldest device is dropped when the limit is exceeded.
 func (s *Store) AddTrusted(uid int64, label string, now time.Time) string {
 	tok := crypto.RandToken()
 	_, _ = s.DB.Exec("DELETE FROM trusted WHERE expires<=?", now.Unix())
@@ -40,7 +39,7 @@ func (s *Store) AddTrusted(uid int64, label string, now time.Time) string {
 	return tok
 }
 
-// TrustedID: id perangkat tepercaya milik user itu (0 = bukan). Hanya memeriksa, tidak merotasi token.
+// TrustedID: id of the user's trusted device (0 = not one). Only checks, does not rotate the token.
 func (s *Store) TrustedID(tok string, uid int64, now time.Time) (id int64) {
 	if tok == "" || len(tok) > 100 {
 		return 0
@@ -49,7 +48,7 @@ func (s *Store) TrustedID(tok string, uid int64, now time.Time) (id int64) {
 	return id
 }
 
-// UseTrusted memeriksa token milik user itu dan menggantinya dengan token baru (rotasi); masa berlaku tetap.
+// UseTrusted checks the user's token and replaces it with a new one (rotation); the expiry stays the same.
 func (s *Store) UseTrusted(tok string, uid int64, now time.Time) (string, bool) {
 	if tok == "" || len(tok) > 100 {
 		return "", false

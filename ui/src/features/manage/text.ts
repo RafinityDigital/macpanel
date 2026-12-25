@@ -2,22 +2,22 @@ import { localeTag, t } from "../../i18n";
 import { jobReason } from "../../jobs";
 import { sentence } from "../../ui";
 
-/** Pesan untuk job yang gagal: sebabnya satu kalimat (baris `lab:` terakhir, atau baris terakhir), lalu tempat log lengkapnya.
- *  Lognya bisa ratusan KB; bila ditulis utuh, pesan yang menempel di layar menutup seluruh halaman. */
+/** Message for a failed job: the reason in one sentence (the last `lab:` line, or else the last line), then where the full log is.
+ *  The log can be hundreds of KB; written out in full, the message that sticks to the screen would cover the whole page. */
 export function jobFail(out: string, fallback: string): string {
   const why = sentence(jobReason(out)) || fallback;
   return `${/[.!?…]$/.test(why) ? why : `${why}.`} ${t("manage.job.fullLog")}`;
 }
 
-// Teks yang dikirim server/CLI dalam bahasa Indonesia untuk halaman kelompok Kelola -> bahasa UI.
-// Yang tidak dikenal tampil apa adanya: lebih baik teks asli daripada kosong.
+// Texts that the server/CLI sends in Indonesian for the pages of the Manage group -> the UI language.
+// Unknown ones show as they are: better the original text than nothing.
 
 const tr = (key: string, fallback: string, vars?: Record<string, string | number>) => {
   const s = t(key, vars);
   return s === key ? fallback : s;
 };
 
-/** Petunjuk isian pengaturan PHP/database, dikenali lewat nama kuncinya (cli/labcli/ini.py dan dbcfg.py). */
+/** Hints for the PHP/database settings fields, recognized by the name of their key (cli/labcli/ini.py and dbcfg.py). */
 const HINT: Record<string, string> = {
   innodb_buffer_pool_size: "mb",
   max_allowed_packet: "packet",
@@ -42,18 +42,18 @@ const HINT: Record<string, string> = {
 };
 export const cfgHint = (key: string, fallback: string) => (Object.hasOwn(HINT, key) ? t(`manage.hint.${HINT[key]}`) : fallback);
 
-/** Status worker/cron dari `lab worker|job list`. */
+/** Worker/cron status from `lab worker|job list`. */
 export const taskStatus = (s: string) => tr(`manage.task.st.${s.replace(/\s+/g, "-")}`, s);
 
-/** Status container dari Docker (running, exited, ...). */
+/** Container status from Docker (running, exited, ...). */
 export const ctrState = (s: string) => tr(`manage.dk.st.${s}`, s);
 
-/** Langkah deploy: label CLI memuat bagian yang berubah (pnpm/npm, versi PHP). Perintah mentah (composer install) tidak diterjemahkan. */
+/** Deploy step: the CLI label contains a part that varies (pnpm/npm, the PHP version). Raw commands (composer install) are not translated. */
 export function stepLabel(s: { id: string; label: string }): string {
   return tr(`manage.dp.${s.id}`, s.label, { pm: s.label.split(" ")[0], v: /FPM (\S+)/.exec(s.label)?.[1] ?? "", names: s.label.split(": ").slice(1).join(": ") });
 }
 
-/** Catatan riwayat config situs: "pengaturan", "editor config", "pulihkan versi N", dan bentuk "sebelum: ...". */
+/** Note in the history of a site config: "pengaturan", "editor config", "pulihkan versi N", and the form "sebelum: ...". */
 export function confNote(note: string): string {
   if (note.startsWith("sebelum: ")) return t("manage.conf.n.before", { what: confNote(note.slice(9)) });
   if (note === "pengaturan") return t("manage.conf.n.settings");
@@ -62,7 +62,7 @@ export function confNote(note: string): string {
   return m ? t("manage.conf.n.restore", { id: m[1] }) : note;
 }
 
-/** "dari N baris terakhir log" -> kalimat dalam bahasa UI. */
+/** "dari N baris terakhir log" -> a sentence in the UI language. */
 export function trafficNote(note: string): string {
   const m = /(\d+) baris terakhir/.exec(note);
   return m ? t("manage.traffic.lines", { n: Number(m[1]).toLocaleString(localeTag()) }) : note;
@@ -70,7 +70,7 @@ export function trafficNote(note: string): string {
 
 const LOG_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Hari di log nginx selalu berbahasa Inggris ("24/Dec/2026") -> "24 Des" atau "Dec 24" menurut bahasa UI. */
+/** The day in the nginx log is always in English ("24/Dec/2026") -> "24 Des" or "Dec 24", depending on the UI language. */
 export function logDay(day: string): string {
   const m = /^(\d{2})\/([A-Z][a-z]{2})\/(\d{4})$/.exec(day);
   const mon = m ? LOG_MONTHS.indexOf(m[2]) : -1;

@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 
-# PR dari fork berjalan lewat `pull_request` (jangan diganti `pull_request_target`): tanpa secret dan dengan token yang hanya bisa membaca.
+# A PR from a fork runs through `pull_request` (do not change this to `pull_request_target`): without secrets and with a token that can only read.
 permissions:
   contents: read
 
@@ -18,8 +18,8 @@ env:
 
 jobs:
   go:
-    # Runner Mac gratis untuk repo publik dan mahal untuk repo privat: otomatis begitu repo ini publik, manual selama privat
-    # (gh workflow run ci). `make check` di Mac tetap wajib sebelum push.
+    # Mac runners are free for public repos and expensive for private ones: automatic once this repo is public, manual while it is private (gh workflow run ci).
+    # `make check` on a Mac is still required before a push.
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: macos-latest
     timeout-minutes: 90
@@ -33,7 +33,7 @@ jobs:
         with: { node-version: 24 }
       - run: corepack enable && cd ui && corepack prepare "pnpm@$PNPM" --activate && pnpm install --frozen-lockfile && pnpm run build
       - run: go vet ./...
-      # -timeout wajib: internal/server di bawah -race lebih lama dari batas bawaan Go (10 menit).
+      # -timeout is required: internal/server under -race takes longer than Go's default limit (10 minutes).
       - run: go test -count=1 -timeout 60m $RACE ./...
         env:
           RACE: ${{ github.event_name != 'pull_request' && '-race' || '' }}
@@ -48,7 +48,7 @@ jobs:
       - run: corepack enable && cd ui && corepack prepare "pnpm@$PNPM" --activate && pnpm install --frozen-lockfile
       - run: cd ui && pnpm exec tsc --noEmit && pnpm run test
   cli:
-    # 730 tes bertanda `macos` (pemasang, launchd, pf) dilewati di Linux, jadi Mac ikut diuji dengan syarat yang sama seperti job go.
+    # 730 tests marked `macos` (installer, launchd, pf) are skipped on Linux, so the Mac is tested as well, under the same condition as the go job.
     strategy:
       fail-fast: false
       matrix:

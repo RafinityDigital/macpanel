@@ -1,4 +1,4 @@
-// Area keamanan (halaman Keamanan). Kunci: sec.<nama>.
+// Security area (the Security page). Keys: sec.<name>.
 const id: Record<string, string> = {
   "sec.desc": "Siapa yang sedang masuk ke akun Anda, riwayat login, dan perangkat yang boleh membuka panel.",
   "sec.ua.unknown": "perangkat tidak dikenal",

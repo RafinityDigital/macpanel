@@ -14,45 +14,45 @@ func TestSiteExtrasGenerateAndRoundTrip(t *testing.T) {
 	o := testenv.ExtrasEnv(t)
 	o.Stepup()
 	if c, b := o.Post("/api/sites/demo/auth/users", `{"user":"tim","password":"kata-sandi-1"}`); c != 200 {
-		t.Fatalf("tambah user: %d %s", c, b)
+		t.Fatalf("add user: %d %s", c, b)
 	}
 	m := testenv.WithExtra(o.GoodModel("php"), `"aliases":["www.lab","api2.lab"],"auth":true,"allow_ips":["100.64.0.10","100.64.0.0/16"]`)
 	if c, b := o.Settings("demo", m); c != 200 {
-		t.Fatalf("simpan: %d %s", c, b)
+		t.Fatalf("save: %d %s", c, b)
 	}
 	conf := o.SiteConf("demo")
 	for _, want := range []string{"server_name demo.lab www.lab api2.lab;", "allow 100.64.0.10;", "allow 100.64.0.0/16;", "deny all;", "auth_basic \"Restricted\";", "auth_basic_user_file " + sites.AuthFile(o.App, "demo") + ";"} {
 		if !strings.Contains(conf, want) {
-			t.Errorf("config tak memuat %q", want)
+			t.Errorf("the config does not contain %q", want)
 		}
 	}
 	if strings.Count(conf, "deny all;") != 2 {
-		t.Errorf("acl harus ada di kedua blok server: %d", strings.Count(conf, "deny all;"))
+		t.Errorf("the acl should be in both server blocks: %d", strings.Count(conf, "deny all;"))
 	}
 	for _, blk := range strings.Split(conf, "\nserver {")[1:] {
 		if strings.Index(blk, "allow 100.64.0.10;") > strings.Index(blk, "tailnet_only.conf") {
-			t.Error("acl harus sebelum include tailnet_only")
+			t.Error("the acl should come before include tailnet_only")
 		}
 	}
 	if !strings.Contains(o.Calls(), "CALL:[site][cert][demo][www.lab][api2.lab]") {
-		t.Errorf("sertifikat harus memuat alias: %s", o.Calls())
+		t.Errorf("the certificate should contain the alias: %s", o.Calls())
 	}
 	if b := o.Do("GET", "/api/sites/demo/settings", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, `"kind":"template"`) || !strings.Contains(b, `"aliases":["www.lab","api2.lab"]`) {
-		t.Errorf("harus kembali sebagai template dengan alias: %s", b)
+		t.Errorf("should come back as a template with the alias: %s", b)
 	}
-	// model lama tanpa field baru tetap menghasilkan config yang sama dengan sebelumnya (tanpa direktif baru)
+	// an old model without the new fields still produces the same config as before (no new directives)
 	if c, b := o.Settings("demo", o.GoodModel("php")); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
 	if conf = o.SiteConf("demo"); strings.Contains(conf, "allow ") || strings.Contains(conf, "auth_basic") || strings.Contains(conf, "www.lab") {
-		t.Error("model tanpa ekstra tidak boleh menghasilkan direktif ekstra")
+		t.Error("a model without extras must not produce extra directives")
 	}
 }
 
 func TestAuthUsersEndpoints(t *testing.T) {
 	o := testenv.ExtrasEnv(t)
 	if c, _ := o.Post("/api/sites/demo/auth/users", `{"user":"tim","password":"kata-sandi-1"}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("should give 403 without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, b := range []string{`{"user":"a:b","password":"kata-sandi-1"}`, `{"user":"","password":"kata-sandi-1"}`, `{"user":"tim","password":"pendek"}`, `{"user":"tim","password":"kata\nsandi-panjang"}`, `{"user":"../x","password":"kata-sandi-1"}`, `{"user":"` + strings.Repeat("a", 33) + `","password":"kata-sandi-1"}`} {
@@ -61,29 +61,29 @@ func TestAuthUsersEndpoints(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/sites/panel/auth/users", `{"user":"tim","password":"kata-sandi-1"}`); c != 400 && c != 404 {
-		t.Errorf("situs inti harus ditolak: %d", c)
+		t.Errorf("a core site should be rejected: %d", c)
 	}
 	o.Post("/api/sites/demo/auth/users", `{"user":"tim","password":"kata-sandi-1"}`)
 	o.Post("/api/sites/demo/auth/users", `{"user":"ani","password":"kata-sandi-2"}`)
 	b, _ := os.ReadFile(sites.AuthFile(o.App, "demo"))
 	if !strings.HasPrefix(string(b), "ani:$apr1$") || strings.Contains(string(b), "kata-sandi") {
-		t.Fatalf("berkas htpasswd: %q", b)
+		t.Fatalf("htpasswd file: %q", b)
 	}
 	if fi, _ := os.Stat(sites.AuthFile(o.App, "demo")); fi.Mode().Perm() != 0o600 {
-		t.Errorf("mode htpasswd harus 0600: %v", fi.Mode())
+		t.Errorf("the htpasswd mode should be 0600: %v", fi.Mode())
 	}
 	if g := o.Do("GET", "/api/sites/demo/auth", "", o.Cookie, "", nil).Body.String(); !strings.Contains(g, `["ani","tim"]`) || strings.Contains(g, "apr1") {
-		t.Errorf("daftar tidak boleh memuat hash: %s", g)
+		t.Errorf("the list must not contain the hash: %s", g)
 	}
 	o.Settings("demo", testenv.WithExtra(o.GoodModel("php"), `"auth":true`))
 	if c, _ := o.Post("/api/sites/demo/auth/users/ani/remove", `{}`); c != 200 {
-		t.Errorf("hapus satu: %d", c)
+		t.Errorf("deleting one: %d", c)
 	}
 	if c, r := o.Post("/api/sites/demo/auth/users/tim/remove", `{}`); c != 400 || !strings.Contains(r, "terakhir") {
-		t.Errorf("pengguna terakhir saat auth aktif harus ditolak: %d %s", c, r)
+		t.Errorf("deleting the last user while auth is on should be rejected: %d %s", c, r)
 	}
 	if c, _ := o.Post("/api/sites/demo/auth/users/nope/remove", `{}`); c != 404 {
-		t.Errorf("tak ada: %d", c)
+		t.Errorf("does not exist: %d", c)
 	}
 }
 
@@ -93,7 +93,7 @@ func TestEnvEditor(t *testing.T) {
 	env := filepath.Join(o.Home, "Developer/proj/.env")
 	os.WriteFile(env, []byte("APP_KEY=base64:rahasia\n"), 0o600)
 	if w := o.Do("GET", "/api/sites/demo/env", "", o.Cookie, "", nil); w.Code != 403 {
-		t.Fatalf("baca tanpa step-up harus 403: %d", w.Code)
+		t.Fatalf("reading without step-up should give 403: %d", w.Code)
 	}
 	o.Stepup()
 	if b := o.Do("GET", "/api/sites/demo/env", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, "APP_KEY=base64:rahasia") {
@@ -103,43 +103,43 @@ func TestEnvEditor(t *testing.T) {
 		t.Errorf("field asing: %d", c)
 	}
 	if c, _ := o.Post("/api/sites/demo/env", `{"content":"A\u0000B"}`); c != 400 {
-		t.Errorf("NUL harus ditolak: %d", c)
+		t.Errorf("NUL should be rejected: %d", c)
 	}
 	if c, _ := o.Post("/api/sites/demo/env", `{"content":"`+strings.Repeat("a", sites.MaxEnv+1)+`"}`); c != 400 {
-		t.Errorf("terlalu besar harus 400: %d", c)
+		t.Errorf("too large should give 400: %d", c)
 	}
 	if c, b := o.Post("/api/sites/demo/env", `{"content":"A=1\nB=2\n"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
 	if b, _ := os.ReadFile(env); string(b) != "A=1\nB=2\n" {
-		t.Errorf("isi: %q", b)
+		t.Errorf("content: %q", b)
 	}
 	if fi, _ := os.Stat(env); fi.Mode().Perm() != 0o600 {
 		t.Errorf("mode .env 0600: %v", fi.Mode())
 	}
 	baks, _ := filepath.Glob(env + ".bak.*")
 	if len(baks) != 1 {
-		t.Fatalf("cadangan: %v", baks)
+		t.Fatalf("backups: %v", baks)
 	}
 	if b, _ := os.ReadFile(baks[0]); string(b) != "APP_KEY=base64:rahasia\n" {
-		t.Errorf("cadangan harus isi lama: %q", b)
+		t.Errorf("the backup should hold the old content: %q", b)
 	}
-	// symlink dan situs proxy/inti ditolak
+	// a symlink and proxy/core sites are refused
 	os.Remove(env)
 	os.Symlink("/etc/hosts", env)
 	if c, _ := o.Post("/api/sites/demo/env", `{"content":"A=1"}`); c != 400 {
-		t.Errorf("symlink harus ditolak: %d", c)
+		t.Errorf("a symlink should be rejected: %d", c)
 	}
 	if w := o.Do("GET", "/api/sites/demo/env", "", o.Cookie, "", nil); w.Code != 400 {
-		t.Errorf("baca symlink harus 400: %d", w.Code)
+		t.Errorf("reading a symlink should give 400: %d", w.Code)
 	}
 	if c, _ := o.Post("/api/sites/panel/env", `{"content":"A=1"}`); c != 400 && c != 404 {
-		t.Errorf("situs inti: %d", c)
+		t.Errorf("core site: %d", c)
 	}
 	if c, _ := o.Post("/api/sites/api/env", `{"content":"A=1"}`); c != 400 {
-		t.Errorf("situs proxy tidak punya folder: %d", c)
+		t.Errorf("a proxy site has no folder: %d", c)
 	}
-	// viewer tidak boleh membaca rahasia
+	// a viewer must not read secrets
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	os.Remove(env)
 	os.WriteFile(env, []byte("S=1"), 0o600)
@@ -167,20 +167,20 @@ func TestPolicyAcceptsAllTemplatesAndLegacy(t *testing.T) {
 			t.Fatalf("generate: %v (%s)", err, m)
 		}
 		if err := sites.CheckConf(o.App, "toko", g); err != nil {
-			t.Errorf("template ditolak kebijakan sendiri: %v\n%s", err, g)
+			t.Errorf("the template is rejected by the panel's own policy: %v\n%s", err, g)
 		}
 	}
-	// format yang dibuat addsite.sh (kuma.lab)
+	// the format addsite.sh produces (kuma.lab)
 	legacy := "server {\n    listen 80; listen [::]:80;\n    server_name toko.lab;\n    include " + o.App.NginxDir + "/snippets/tailnet_only.conf;\n    return 301 https://$host$request_uri;\n}\nserver {\n    listen 443 ssl; listen [::]:443 ssl;\n    http2 on;\n    server_name toko.lab;\n    include " + o.App.NginxDir + "/snippets/tailnet_only.conf;\n    ssl_certificate     " + o.App.CertDir + "/toko.lab.pem;\n    ssl_certificate_key " + o.App.CertDir + "/toko.lab-key.pem;\n    location / {\n        include " + o.App.NginxDir + "/snippets/proxy.conf;\n        proxy_pass http://127.0.0.1:3001;\n    }\n}\n"
 	if err := sites.CheckConf(o.App, "toko", legacy); err != nil {
-		t.Errorf("format addsite.sh ditolak: %v", err)
+		t.Errorf("the addsite.sh format was rejected: %v", err)
 	}
 }
 
 func TestPolicyRejects(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	if err := sites.CheckConf(o.App, "toko", o.Base()); err != nil {
-		t.Fatalf("basis harus sah: %v", err)
+		t.Fatalf("the base should be valid: %v", err)
 	}
 	snip := o.App.NginxDir + "/snippets/tailnet_only.conf"
 	cases := map[string]func(string) string{
@@ -266,7 +266,7 @@ func TestPolicyRejects(t *testing.T) {
 		"blok pada direktif biasa": func(s string) string { return strings.Replace(s, "root ", "return 200 { } root ", 1) },
 		"modifier location aneh":   func(s string) string { return strings.Replace(s, "location /", "location @x /", 1) },
 		"rewrite flag asing":       func(s string) string { return strings.Replace(s, "root ", "rewrite a b evil; root ", 1) },
-		// Terbukti di nginx sungguhan: keenam bentuk ini menyajikan berkas di luar root.
+		// Proven on a real nginx: all six of these forms serve files outside the root.
 		"try_files keluar root": func(s string) string {
 			return strings.Replace(s, "try_files $uri =404;", "try_files /../../rahasia =404;", 1)
 		},
@@ -286,7 +286,7 @@ func TestPolicyRejects(t *testing.T) {
 	}
 	for name, f := range cases {
 		if err := sites.CheckConf(o.App, "toko", f(o.Base())); err == nil {
-			t.Errorf("harus ditolak: %s", name)
+			t.Errorf("should be rejected: %s", name)
 		}
 	}
 }
@@ -300,7 +300,7 @@ func TestPolicyKeepsCommonRoutingForms(t *testing.T) {
 		"index index.php index.html;", "fastcgi_param PATH_TRANSLATED $document_root$fastcgi_path_info;",
 	} {
 		if err := sites.CheckConf(o.App, "toko", strings.Replace(o.Base(), "try_files $uri =404;", x, 1)); err != nil {
-			t.Errorf("bentuk umum ditolak: %s\n    %v", x, err)
+			t.Errorf("a common form was rejected: %s\n    %v", x, err)
 		}
 	}
 }
@@ -308,7 +308,7 @@ func TestPolicyKeepsCommonRoutingForms(t *testing.T) {
 func TestPolicyIgnoresComments(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	if err := sites.CheckConf(o.App, "toko", "# allow all; include /etc/passwd; load_module x;\n"+o.Base()); err != nil {
-		t.Fatalf("komentar tidak boleh memengaruhi: %v", err)
+		t.Fatalf("comments must not matter: %v", err)
 	}
 }
 
@@ -329,7 +329,7 @@ func TestModelValidation(t *testing.T) {
 	}
 	for i, m := range bad {
 		if _, err := sites.Generate(o.App, "toko", m); err == nil {
-			t.Errorf("model buruk #%d lolos: %+v", i, m)
+			t.Errorf("bad model #%d got through: %+v", i, m)
 		}
 	}
 	many := sites.Model{Mode: "statis", Target: pub, MaxBody: 1, ReadTimeout: 60}
@@ -337,13 +337,13 @@ func TestModelValidation(t *testing.T) {
 		many.Rewrites = append(many.Rewrites, sites.Rewrite{From: "^/a$", To: "/b"})
 	}
 	if _, err := sites.Generate(o.App, "toko", many); err == nil {
-		t.Error("51 rewrite harus ditolak")
+		t.Error("51 rewrites should be rejected")
 	}
 }
 
 func TestSettingsWriteApplyAndRoundTrip(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
-	// situs "demo" sudah ada (legacy); simpan pengaturan pertama -> versi lama tersimpan
+	// the site "demo" already exists (legacy); the first save of the settings -> the old version is kept
 	before := o.SiteConf("demo")
 	c, b := o.Post("/api/sites/demo/settings", o.GoodModel("php"))
 	if c != 200 {
@@ -351,10 +351,10 @@ func TestSettingsWriteApplyAndRoundTrip(t *testing.T) {
 	}
 	now := o.SiteConf("demo")
 	if !strings.HasPrefix(now, sites.ModelHeader) || !strings.Contains(now, "php-fpm-dev-8.4.sock") || !strings.Contains(now, "access_log "+o.App.LogDir+"/demo.log") {
-		t.Fatalf("config tidak sesuai:\n%s", now)
+		t.Fatalf("the config does not match:\n%s", now)
 	}
 	if !strings.Contains(o.Calls(), "CALL:[nginx][test]") || !strings.Contains(o.Calls(), "CALL:[nginx][reload]") {
-		t.Fatalf("nginx -t dan reload harus dipanggil: %s", o.Calls())
+		t.Fatalf("nginx -t and reload should be called: %s", o.Calls())
 	}
 	g := o.Do("GET", "/api/sites/demo/settings", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(g, `"kind":"template"`) || !strings.Contains(g, `"php":"8.4"`) {
@@ -362,12 +362,12 @@ func TestSettingsWriteApplyAndRoundTrip(t *testing.T) {
 	}
 	cfg := o.Do("GET", "/api/sites/demo/config", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(cfg, "sebelum: pengaturan") || !strings.Contains(cfg, "pengaturan") {
-		t.Fatalf("versi tidak tersimpan: %s", cfg)
+		t.Fatalf("the version was not saved: %s", cfg)
 	}
 	if _, err := os.Stat(filepath.Join(o.Home, "sites", ".demo.conf.tmp")); err == nil {
-		t.Fatal("file sementara tertinggal")
+		t.Fatal("a temporary file was left behind")
 	}
 	if before == now {
-		t.Fatal("config tidak berubah")
+		t.Fatal("the config did not change")
 	}
 }

@@ -37,7 +37,7 @@ describe("tab Proses", () => {
   });
   afterEach(cleanup);
 
-  it("10 per halaman, urut CPU atau memori, jumlah keseluruhan disebut", async () => {
+  it("10 per page, sorted by CPU or memory, the overall number is stated", async () => {
     await show();
     expect(names().length).toBe(10);
     expect(names().slice(0, 3)).toEqual(["WhatsApp", "node", "node"]);
@@ -47,20 +47,20 @@ describe("tab Proses", () => {
     expect(document.body.textContent).not.toContain("dikelola sistem");
   });
 
-  it("sebab sebagian besar baris tanpa tombol Hentikan tertulis sebelum tabelnya", async () => {
+  it("the reason why most rows have no Stop button is written before the table", async () => {
     await show();
     const note = screen.getByText(/hanya bisa menghentikan proses pengembangan milik Anda/);
     expect(note.compareDocumentPosition(document.querySelector("table")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("proses bernama sama dibedakan lewat folder dan port, juga di pencarian", async () => {
+  it("processes with the same name are told apart by folder and port, in the search too", async () => {
     await show();
     expect(screen.getByText("PID 2 · folder toko · port 3000")).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "toko" } });
     expect(names()).toEqual(["node"]);
   });
 
-  it("saringan Bisa dihentikan; bila kosong ada penjelasan dan jalan kembali", async () => {
+  it("the Can be stopped filter; when it is empty there is an explanation and a way back", async () => {
     await show();
     click("Bisa dihentikan (2)");
     expect(names()).toEqual(["node", "node"]);
@@ -73,7 +73,7 @@ describe("tab Proses", () => {
     expect(names().length).toBe(10);
   });
 
-  it("Hentikan hanya ada pada proses yang diizinkan, dan dialog menyebut folder serta portnya", async () => {
+  it("Hentikan only exists on allowed processes, and the dialog names the folder and the port", async () => {
     await show();
     expect(screen.getAllByRole("button", { name: /^Hentikan/ }).length).toBe(2);
     click(/^Hentikan.*node 2$/);
@@ -85,7 +85,7 @@ describe("tab Proses", () => {
     expect(posts).toEqual([["/api/sys/kill", { pid: 2 }]]);
   });
 
-  it("Inggris: hasilnya tidak menampilkan keluaran lab; yang belum berhenti tidak dilaporkan berhenti", async () => {
+  it("English: the result does not show lab output; a process that has not stopped is not reported as stopped", async () => {
     setLang("en");
     killOut = "SIGTERM terkirim ke node (2) tetapi proses belum berhenti; coba lagi nanti";
     await show();
@@ -94,19 +94,19 @@ describe("tab Proses", () => {
     fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "node" } });
     fireEvent.click(dlg.querySelector(".btn-danger")!);
     const still = await screen.findByText(/node was asked to stop but is still running/);
-    expect(still.closest(".alert")!.className).toContain("alert-warn"); // belum berhasil, jadi tidak hijau
+    expect(still.closest(".alert")!.className).toContain("alert-warn"); // not successful yet, so not green
     expect(document.body.textContent).not.toContain("terkirim");
     setLang("id");
   });
 
-  it("daftar kosong memakai keadaan kosong, bukan tabel tanpa isi", async () => {
+  it("an empty list uses the empty state, not a table without content", async () => {
     procs = [];
     render(<ProcsTab />);
     await screen.findByText("Daftar proses tidak terbaca");
     expect(document.querySelector("table")).toBeNull();
   });
 
-  it("angka dan lama berjalan mengikuti bahasa", () => {
+  it("numbers and running times follow the language", () => {
     expect(cpuText(17.7)).toBe("17,7%");
     expect([etimeSec("00:09"), etimeSec("10:00"), etimeSec("01:02:03"), etimeSec("2-03:00:00"), etimeSec("?")]).toEqual([9, 600, 3723, 183600, null]);
     expect([ageText("00:09"), ageText("10:00"), ageText("2-03:00:00")]).toEqual(["9 detik", "10 menit", "2 hari 3 jam"]);

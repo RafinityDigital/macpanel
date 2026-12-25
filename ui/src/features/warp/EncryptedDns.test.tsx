@@ -33,11 +33,11 @@ import DnsTab from "../system/DnsTab";
 const btn = (name: string) => screen.getByRole("button", { name });
 const text = () => document.body.textContent!;
 
-describe("DNS terenkripsi di tab DNS", () => {
+describe("encrypted DNS in the DNS tab", () => {
   beforeEach(() => { doh = OFF; fail = {}; hang = false; posts.length = 0; result = { provider: "cloudflare", plain: "182.0.*.*", doh: "104.22.*.*", system: "", intercepted: true, system_uses_doh: false }; });
   afterEach(() => { cleanup(); setLang("id"); location.hash = ""; });
 
-  it("menyalakan: password baru diminta setelah tombolnya ditekan, terkirim sekali bersama penyedia, lalu hilang", async () => {
+  it("turning on: the password is only asked for after the button is pressed, is sent once together with the provider, and is then gone", async () => {
     render(<EncryptedDnsCard />);
     expect(await screen.findByText("Mati")).toBeTruthy();
     expect(document.querySelector("input[type=password]")).toBeNull();
@@ -55,7 +55,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(text()).not.toMatch(/anonim|100%/i);
   });
 
-  it("gagal menyalakan: alasannya tampil dan formulirnya tetap ada", async () => {
+  it("turning on fails: the reason is shown and the form stays", async () => {
     fail["/api/doh/on"] = "password sudo salah";
     render(<EncryptedDnsCard />);
     fireEvent.click(await screen.findByRole("button", { name: "Nyalakan DNS terenkripsi" }));
@@ -65,7 +65,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(document.querySelector("input[type=password]")).toBeTruthy();
   });
 
-  it("fokus ikut berpindah: ke formulirnya, kembali ke tombol saat Batal, dan ke Matikan sesudah menyala", async () => {
+  it("the focus moves along: into the form, back to the button on Cancel, and to Turn off once it is on", async () => {
     render(<EncryptedDnsCard />);
     fireEvent.click(await screen.findByRole("button", { name: "Nyalakan DNS terenkripsi" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Penyedia DNS-over-HTTPS"));
@@ -77,7 +77,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^\s*Matikan/));
   });
 
-  it("WARP penuh mengganti DNS: dikatakan, bukan ditulis seolah penyedia pilihan sedang dipakai", async () => {
+  it("full WARP replaces the DNS: the card says so instead of writing as if the chosen provider were in use", async () => {
     doh = { ...ON, provider: "google", taken_by: "warp" };
     render(<EncryptedDnsCard />);
     expect(await screen.findByText("Ditangani WARP")).toBeTruthy();
@@ -85,7 +85,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(text()).toMatch(/lewat Cloudflare\. Google \(8\.8\.8\.8\) dipakai lagi/);
   });
 
-  it("menyala: penyedia, uji dengan tiga resolver, DNS tiap layanan, dan mematikan tanpa password", async () => {
+  it("on: the provider, the test with three resolvers, the DNS of each service, and turning off without a password", async () => {
     doh = ON;
     result = { ...result, plain: "a", doh: "a", system: "b", intercepted: false };
     render(<EncryptedDnsCard />);
@@ -101,7 +101,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(posts.map((p) => p.path)).toEqual(["/api/doh/test", "/api/doh/off"]);
   });
 
-  it("uji: dicegat, dan belum bisa disimpulkan bila satu jalur diam", async () => {
+  it("test: intercepted, and no conclusion yet when one path is silent", async () => {
     render(<EncryptedDnsCard />);
     fireEvent.click(await screen.findByRole("button", { name: "Uji pencegatan" }));
     expect(await screen.findByText(/^Dicegat/)).toBeTruthy();
@@ -112,7 +112,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(screen.getByText("tidak ada jawaban")).toBeTruthy();
   });
 
-  it("uji saat Semua aplikasi menyala: dikatakan tidak perlu diuji, bukan DNS biasa yang tidak menjawab", async () => {
+  it("test while All apps is on: says that no test is needed, not that plain DNS does not answer", async () => {
     result = { ...result, plain: "", intercepted: false, carried: true };
     render(<EncryptedDnsCard />);
     fireEvent.click(await screen.findByRole("button", { name: "Uji pencegatan" }));
@@ -122,7 +122,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("menyala tetapi tidak menjawab: masalahnya dijelaskan dan bisa dimatikan", async () => {
+  it("on but not answering: the problem is explained and it can be turned off", async () => {
     doh = { ...ON, upstream_ok: false };
     render(<EncryptedDnsCard />);
     expect(await screen.findByText("Menyala, tidak menjawab")).toBeTruthy();
@@ -130,14 +130,14 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(btn("Matikan dan kembalikan DNS")).toBeTruthy();
   });
 
-  it("belum terpasang: disebut bahwa panel memasangnya, tombolnya tetap ada", async () => {
+  it("not installed: says that the panel installs it, and the button stays", async () => {
     doh = { ...OFF, installed: false };
     render(<EncryptedDnsCard />);
     expect(await screen.findByText(/dnscrypt-proxy belum terpasang/)).toBeTruthy();
     expect(btn("Nyalakan DNS terenkripsi")).toBeTruthy();
   });
 
-  it("gagal dibaca: judul kartu tetap ada dan bisa dicoba lagi", async () => {
+  it("cannot be read: the card title stays and it can be tried again", async () => {
     fail["/api/doh"] = "gagal membaca status DNS terenkripsi";
     render(<EncryptedDnsCard />);
     expect(await screen.findByText(/^Gagal membaca status/)).toBeTruthy();
@@ -147,7 +147,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(await screen.findByText("Mati")).toBeTruthy();
   });
 
-  it("tab DNS: alamat lokal lebih dulu, kartu ini sesudahnya; tautan mendarat di kartu ini", async () => {
+  it("DNS tab: local addresses first, this card after them; the link lands on this card", async () => {
     location.hash = "#/sistem/dns/terenkripsi";
     render(<DnsTab />);
     await waitFor(() => expect(document.activeElement?.id).toBe("px-doh"));
@@ -156,7 +156,7 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(h[2]).toBe("DNS terenkripsi");
   });
 
-  it("tab DNS yang dibuka biasa tidak memindahkan fokus", async () => {
+  it("opening the DNS tab the normal way does not move the focus", async () => {
     location.hash = "#/sistem/dns";
     render(<DnsTab />);
     await screen.findByText("Mati");
@@ -164,11 +164,11 @@ describe("DNS terenkripsi di tab DNS", () => {
   });
 });
 
-describe("satu baris DNS terenkripsi di tab Proxy", () => {
+describe("one encrypted DNS line in the Proxy tab", () => {
   beforeEach(() => { doh = OFF; fail = {}; hang = false; });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("menyebut keadaannya dan menaut ke tab DNS, juga saat memuat atau gagal", async () => {
+  it("names its state and links to the DNS tab, also while loading or after a failure", async () => {
     const link = () => screen.getByRole("link").getAttribute("href");
     const cases: [string, () => void][] = [
       ["Mati", () => {}],

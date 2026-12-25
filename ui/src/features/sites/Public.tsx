@@ -54,7 +54,7 @@ export function PublicAccess({ name }: { name: string }) {
     }
   };
   const copy = (u: string) => {
-    // Tanpa HTTPS navigator.clipboard tidak ada sama sekali: jangan lempar galat diam-diam, beri tahu untuk menyalin manual.
+    // Without HTTPS there is no navigator.clipboard at all: do not throw a silent error, say that it has to be copied by hand.
     Promise.resolve()
       .then(() => navigator.clipboard.writeText(u))
       .then(() => {

@@ -1,9 +1,8 @@
-"""Matriks backup per lokasi: internal (bawaan), disk eksternal APFS/exFAT terpasang, lokasi eksternal yang disknya TIDAK terpasang,
-dan folder lokasi yang tidak bisa dibaca / lambat (os.scandir melempar PermissionError / InterruptedError), x perintah `lab backup`.
+"""Backup matrix by location: internal (the default), a mounted external APFS/exFAT disk, an external location whose disk is NOT mounted, and a location folder
+that cannot be read / is slow (os.scandir raises PermissionError / InterruptedError), x the `lab backup` commands.
 
-Tujuan: cabang per lokasi di backup.py / backuploc.py tidak boleh crash. Disk yang dicabut atau rusak harus menjadi pesan atau
-baris "tidak tersedia", bukan traceback. Semua dijalankan lewat dispatch CLI asli. /Volumes, mount, diskutil, launchctl, du, dan
-shasum ditiru; semua folder ada di tmp_path.
+Purpose: the per-location branches in backup.py / backuploc.py must not crash. An unplugged or broken disk must become a message or an "unavailable" row, not a
+traceback. Everything runs through the real CLI dispatch. /Volumes, mount, diskutil, launchctl, du, and shasum are faked; all folders are in tmp_path.
 """
 
 import functools
@@ -22,8 +21,8 @@ from labcli import backupidx as X
 from labcli import backuploc as L
 from labcli import cli
 
-INT = ["20260101-020000", "20260102-020000"]  # di disk internal
-EXT = ["20260201-020000", "20260202-020000", "20260203-020000"]  # di disk eksternal "Ext"
+INT = ["20260101-020000", "20260102-020000"]  # on the internal disk
+EXT = ["20260201-020000", "20260202-020000", "20260203-020000"]  # on the external disk "Ext"
 
 WHERE = ["internal", "apfs", "exfat", "unmounted", "unreadable", "slow", "internal-unreadable"]
 
@@ -46,7 +45,7 @@ class Sys:
         self.mounted = set()
         self.fs = {}
         self.calls = []
-        self.bad = None  # (awalan jalur, kelas galat) untuk os.scandir/os.listdir
+        self.bad = None  # (path prefix, error class) for os.scandir/os.listdir
 
     def sh(self, cmd, **kw):
         self.calls.append(list(cmd))
@@ -118,7 +117,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(os, "listdir", guarded(real_listdir))
     real_open = os.open
 
-    def guarded_open(path, flags, mode=0o777, *, dir_fd=None):  # rmtree membuka folder dengan os.open lalu scandir(fd)
+    def guarded_open(path, flags, mode=0o777, *, dir_fd=None):  # rmtree opens a folder with os.open and then calls scandir(fd)
         if x.bad and isinstance(path, (str, os.PathLike)) and str(path).startswith(str(x.bad[0])) and os.path.isdir(path):
             raise x.bad[1](13, "tiruan: folder tidak bisa dibaca", str(path))
         return real_open(path, flags, mode, dir_fd=dir_fd)
@@ -128,11 +127,11 @@ def world(monkeypatch, tmp_path):
 
 
 def setup(x, where):
-    """Pasang disk, pilih lokasi aktif, isi katalog (saat semua terbaca), lalu terapkan gangguan."""
+    """Mount the disk, choose the active location, fill the catalog (while everything is readable), then apply the fault."""
     x.mounted.add(str(x.disk))
     x.fs[str(x.disk)] = "exfat" if where == "exfat" else "apfs"
     bd.write_dest({"BACKUP_DIR": str(x.disk), "OFFSITE_DIR": "", "AGE_RECIPIENT": ""})
-    L.refresh()  # disk pernah aktif, jadi dikenal katalog (seperti di mesin nyata)
+    L.refresh()  # the disk was active before, so the catalog knows it (as on a real machine)
     if where.startswith("internal"):
         bd.write_dest({"BACKUP_DIR": "", "OFFSITE_DIR": "", "AGE_RECIPIENT": ""})
         L.refresh()
@@ -163,7 +162,7 @@ DISK_ACTIVE = {"apfs", "exfat", "unmounted", "unreadable", "slow"}
 
 
 def expect(where, cmd, x):
-    """(perintah, None bila harus berhasil / potongan pesan die() bila penolakan memang disengaja)."""
+    """(command, None when it must succeed / a piece of the die() message when the refusal is intended)."""
     mounted = where != "unmounted"
     if cmd == "move":
         if where == "unmounted":
@@ -211,7 +210,7 @@ def test_every_location_every_command(world, capsys, where, cmd):
     except SystemExit as e:
         pytest.fail(f"{where} {' '.join(argv)}: die({capsys.readouterr().err.strip()}) code={e.code}")
     out = capsys.readouterr().out
-    world.bad = None  # pemeriksaan hasil boleh membaca folder lagi
+    world.bad = None  # the checks of the result may read folders again
     active = L.INTERNAL if where.startswith("internal") else str(world.disk)
     ext_root = world.disk / L.SUBDIR
 
@@ -219,10 +218,10 @@ def test_every_location_every_command(world, capsys, where, cmd):
         j = json.loads(out)
         assert j["active"] == active
         rows = {(r["loc"], r["name"]): r["available"] for r in j["backups"]}
-        assert all(rows[(L.INTERNAL, n)] for n in INT), "backup internal selalu tersedia"
-        assert all(rows.get((str(world.disk), n)) == (where != "unmounted") for n in EXT), "disk dicabut/tak terbaca: baris katalog tidak boleh hilang"
+        assert all(rows[(L.INTERNAL, n)] for n in INT), "internal backups must always be available"
+        assert all(rows.get((str(world.disk), n)) == (where != "unmounted") for n in EXT), "disk unplugged/unreadable: catalog rows must not disappear"
         saved = {(i["loc"], i["name"]) for i in L.load_catalog()["items"]}
-        assert {(L.INTERNAL, n) for n in INT} | {(str(world.disk), n) for n in EXT} <= saved, "katalog tersimpan tidak boleh kehilangan baris"
+        assert {(L.INTERNAL, n) for n in INT} | {(str(world.disk), n) for n in EXT} <= saved, "the saved catalog must not lose rows"
     elif cmd == "loc-list":
         j = json.loads(out)
         row = {r["id"]: r for r in j["locations"]}[str(world.disk)]
@@ -235,7 +234,7 @@ def test_every_location_every_command(world, capsys, where, cmd):
         elif where in ("apfs", "exfat"):
             gone = [EXT[1], EXT[0]]
         else:
-            gone = []  # lokasi aktif tidak terbaca/terpasang: tidak ada yang boleh dipangkas
+            gone = []  # the active location is unreadable/not mounted: nothing may be pruned
         if cmd == "prune-dry":
             assert [r["name"] for r in json.loads(out)["remove"]] == gone
         else:
@@ -266,5 +265,5 @@ def test_matrix_covers_every_backup_subcommand():
     sub = next(a for a in _parser()._subparsers._group_actions[0].choices["backup"]._actions if a.dest == "act")
     covered = {"list", "loc", "prune", "delete", "ls", "extract", "extras", "config", "dest"}
     assert set(sub.choices) - covered == {"run", "catchup", "docker-missing"}, (
-        "subperintah backup baru: tambahkan ke matriks (run = backup.sh, di luar CLI Python; catchup menjalankan backup.sh, lihat test_backupcatch; docker-missing: test_backup_docker)"
+        "new backup subcommand: add it to the matrix (run = backup.sh, outside the Python CLI; catchup runs backup.sh, see test_backupcatch; docker-missing: test_backup_docker)"
     )

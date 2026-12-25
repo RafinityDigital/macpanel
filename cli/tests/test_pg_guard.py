@@ -1,4 +1,4 @@
-"""Penjaga postmaster.pid basi: bertindak hanya bila benar-benar basi."""
+"""Guard against a stale postmaster.pid: acts only when it is really stale."""
 
 import os
 import subprocess
@@ -12,7 +12,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "pg-stale-pid-guard.sh"
 
 def run(data: Path, kick_log: Path):
     env = dict(os.environ, PGDATA=str(data), PG_LABEL="test.pg", KICK=f"/bin/echo kick >> {kick_log};:")
-    # KICK dijalankan tanpa shell: pakai pembungkus skrip kecil
+    # KICK runs without a shell: use a small wrapper script
     k = data.parent / "kick.sh"
     k.write_text(f'#!/bin/sh\necho "$@" >> {kick_log}\n')
     k.chmod(0o755)
@@ -28,7 +28,7 @@ def d(tmp_path):
 
 
 def spawn(tag, *extra):
-    # proses dengan kata kunci di command line, supaya `ps -o command=` memuatnya
+    # a process with the keyword on its command line, so that `ps -o command=` contains it
     return subprocess.Popen([sys.executable, "-c", "import time;time.sleep(60)", tag, *extra])
 
 
@@ -50,7 +50,7 @@ def test_pid_mati_dipindah_dan_start_ulang(d):
     r = run(data, kick)
     assert r.returncode == 0
     assert not (data / "postmaster.pid").exists()
-    assert len(list(data.glob("postmaster.pid.stale.*"))) == 1  # dipindah, bukan dihapus
+    assert len(list(data.glob("postmaster.pid.stale.*"))) == 1  # moved, not deleted
     assert kick.read_text().strip() == "test.pg"
 
 
@@ -106,7 +106,7 @@ def test_salinan_lama_dipangkas_jadi_lima(d):
 
 
 def test_pid_postgres_dengan_path_panjang_tetap_dikenali(d):
-    """`ps` di Linux memotong baris menurut COLUMNS; postgres yang hidup tidak boleh dianggap basi karenanya."""
+    """`ps` on Linux cuts lines at COLUMNS; a running postgres must not count as stale because of that."""
     data, kick = d
     pg = spawn("x" * 300, "postgres")
     try:

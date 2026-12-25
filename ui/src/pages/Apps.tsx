@@ -18,7 +18,7 @@ import { svcDesc } from "../serverText";
 import DockerDependents from "../features/docker/DockerDependents";
 import { Alert, Card, Chip, ConfirmDialog, PageHead, State, searchEmpty } from "../ui";
 
-/** Yang ikut mati atau hilang saat aplikasi opsional dihapus (cli/labcli/services.py). Tanpa ini baru ketahuan sesudah situsnya tidak bisa dibuka. */
+/** What else stops or disappears when an optional app is removed (cli/labcli/services.py). Without this, users only find out once their sites do not open. */
 const RM_EFFECT: Record<string, Key> = { httpd: "apps.rm.httpd", cloudflared: "apps.rm.cloudflared", docker: "apps.rm.docker", "9router": "apps.rm.9router" };
 
 const ORDER = ["Web server", "PHP", "Database", "Cache dan antrean", "Monitoring", "Jaringan", "Alat pengembangan", "Sistem"];
@@ -29,14 +29,14 @@ const APP_FACETS: Facet<ServiceInfo>[] = [
   { id: "_opsional", label: "apps.filter.optional", test: (s: ServiceInfo) => s.optional },
 ];
 
-/** Situs atau aplikasi lain ikut terganggu selama layanan ini mati. */
+/** Sites or other apps are affected too while this service is off. */
 const hasDependents = (s: ServiceInfo) => s.group === "Database" || s.id === "nginx" || s.group === "PHP";
 
-/** Hentikan = tetap mati, juga setelah Mac dimulai ulang. Hanya Docker yang bisa naik lagi sendiri, bila sakelar nyala otomatisnya aktif. */
+/** Stop = stays off, also after the Mac restarts. Only Docker can come back up on its own, if its automatic start switch is on. */
 const stopText = (t: ReturnType<typeof useT>, s: ServiceInfo) =>
   [hasDependents(s) && t("apps.confirm.stopDeps"), t(s.autostart ? "apps.confirm.staysAuto" : "apps.confirm.stays", { name: s.label })].filter(Boolean).join(" ");
 
-/** `sub` = id layanan dari alamat (#/aplikasi/nginx): barisnya digulir ke tengah dan diberi fokus. */
+/** `sub` = the service id from the address (#/aplikasi/nginx): its row is scrolled to the center and gets the focus. */
 export default function Apps({ sub = "" }: { sub?: string }) {
   const t = useT();
   const { data, error, loading, reload } = useServices();

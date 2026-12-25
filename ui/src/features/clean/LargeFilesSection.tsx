@@ -14,7 +14,7 @@ export const LARGE_PAGE = 8;
 
 const baseName = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
 
-/** File besar di folder rumah. Hanya membaca: tidak ada aksi hapus, hanya salin jalur. */
+/** Large files in the home folder. Read-only: there is no delete action, only copying the path. */
 export function LargeFilesSection({ tick = 0 }: { tick?: number }) {
   const t = useT();
   const q = useLoad(() => get<{ large: unknown }>("/api/clean/large"), [tick]);

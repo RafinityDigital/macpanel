@@ -8,7 +8,7 @@ import { isStrict, moving } from "./moving";
 import { tunEngaged, type TunStatus } from "./tunModel";
 import { useAct } from "./useAct";
 
-/** Mode ketat: koneksi yang mati menahan lalu lintas yang tercakup, bukan membiarkannya keluar tanpa proxy. */
+/** Strict mode: a dead connection holds the covered traffic instead of letting it go out without a proxy. */
 export default function StrictMode({ w, tun, reload }: { w: WarpStatus; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy, note, act } = useAct(reload);

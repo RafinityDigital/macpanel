@@ -30,16 +30,16 @@ func TestThresholdsValidate(t *testing.T) {
 	}
 	for name, th := range bad {
 		if th.Validate() == nil {
-			t.Errorf("%s: harus ditolak", name)
+			t.Errorf("%s: should be rejected", name)
 		}
 	}
 	ok := mod(func(t *Thresholds) { t.CPUWarn, t.CPUBad, t.SwapMB = 40, 41, 256 })
 	if err := ok.Validate(); err != nil {
-		t.Errorf("batas bawah yang sah ditolak: %v", err)
+		t.Errorf("a valid lower bound was rejected: %v", err)
 	}
 	ok = mod(func(t *Thresholds) { t.CPUBad, t.PressBad, t.SwapMB = 120, 100, 65536 })
 	if err := ok.Validate(); err != nil {
-		t.Errorf("batas atas yang sah ditolak: %v", err)
+		t.Errorf("a valid upper bound was rejected: %v", err)
 	}
 }
 
@@ -50,19 +50,19 @@ func TestFindingsUseConfiguredThresholds(t *testing.T) {
 	}
 	d := DefaultThresholds()
 	if cpu(80, d) != "" {
-		t.Fatal("80 °C normal pada bawaan")
+		t.Fatal("80 °C should be normal with the defaults")
 	}
 	strict := d
 	strict.CPUWarn, strict.CPUBad = 70, 78
 	if cpu(80, strict) != "bad" || cpu(72, strict) != "warn" || cpu(60, strict) != "" {
-		t.Fatalf("ambang ketat tidak dipakai: %q %q %q", cpu(80, strict), cpu(72, strict), cpu(60, strict))
+		t.Fatalf("the strict thresholds are not used: %q %q %q", cpu(80, strict), cpu(72, strict), cpu(60, strict))
 	}
 	loose := d
 	loose.CPUWarn, loose.CPUBad = 100, 110
 	if cpu(97, loose) != "" || cpu(101, loose) != "warn" {
-		t.Fatalf("ambang longgar tidak dipakai: %q %q", cpu(97, loose), cpu(101, loose))
+		t.Fatalf("the loose thresholds are not used: %q %q", cpu(97, loose), cpu(101, loose))
 	}
-	// swap dan tekanan juga mengikuti
+	// swap and pressure follow them too
 	s := snap(map[string]float64{"cpu": 50})
 	s.Mem = &Mem{PressurePct: fl(60), SwapUsedMB: fl(500)}
 	th := d

@@ -1,7 +1,7 @@
-"""Dump SQL adalah berkas dari luar: tidak boleh menjalankan apa pun di Mac ini, dan isi yang sah tidak boleh ditolak atau berubah.
+"""An SQL dump is a file from outside: it must not run anything on this Mac, and valid content must not be refused or changed.
 
-Lapis pertama adalah pemindai (menolak sebelum database disentuh), lapis kedua kliennya sendiri (`\\restrict`, `--binary-mode`). Tes terakhir memakai
-`psql` asli terhadap server tiruan, tanpa database.
+The first layer is the scanner (refuses before the database is touched), the second is the client itself (`\\restrict`, `--binary-mode`). The last test uses
+the real `psql` against a fake server, without a database.
 """
 
 import gzip
@@ -27,7 +27,7 @@ def put(tmp_path, data):
     return f
 
 
-# ---------------------------------------------------------------- yang harus ditolak
+# ---------------------------------------------------------------- what must be refused
 
 PG_BAD = [
     "\\! touch x\n",
@@ -37,7 +37,7 @@ PG_BAD = [
     "SELECT 1 \\bind `touch x`\n;\n",
     "\\restrict `touch${IFS}x`\n",
     "\\unrestrict `touch${IFS}x`\n",
-    "SELECT '\nCOPY t FROM stdin;\n';\\t `touch x`\n",  # COPY di dalam string bukan awal isi tabel
+    "SELECT '\nCOPY t FROM stdin;\n';\\t `touch x`\n",  # COPY inside a string is not the start of table data
     "SELECT $a$ $b$ ' $a$; \\t `touch x`\n",
     "/* /* */ ' */ \\t `touch x`\n",
     "SELECT E'\\'' ; \\t `touch x`\n",
@@ -60,7 +60,7 @@ def test_mysql_commands_are_refused_before_loading(text):
         clean("mysql", text)
 
 
-# ---------------------------------------------------------------- yang harus lolos apa adanya
+# ---------------------------------------------------------------- what must pass unchanged
 
 PG_OK = [
     "CREATE TABLE t (kode text CONSTRAINT c CHECK ((kode ~ '^\\d{4}$'::text)));\n",
@@ -97,7 +97,7 @@ def test_statements_that_need_more_rights_are_removed_completely():
         "pgsql",
         "\\restrict AbC1\nALTER TABLE t OWNER TO x;\nGRANT SELECT\n  ON t\n  TO x;\nALTER DEFAULT PRIVILEGES FOR ROLE a IN SCHEMA public GRANT SELECT ON TABLES TO b;\nSELECT 1;\n\\unrestrict AbC1\n",
     )
-    assert out.split() == ["SELECT", "1;"] and out.count("\n") == 8, "nomor baris di pesan galat psql harus tetap cocok"
+    assert out.split() == ["SELECT", "1;"] and out.count("\n") == 8, "the line numbers in psql error messages must still match"
 
 
 def test_a_statement_after_a_grant_on_the_same_line_is_not_lost():
@@ -137,12 +137,12 @@ def test_markers_inside_a_function_do_not_split_the_backup(tmp_path):
     assert {k: v["tables"] for k, v in restoredb.databases(f, "pgsql").items()} == {"toko": 2, "lain": 1}
 
 
-# ---------------------------------------------------------------- lapis kedua: klien
+# ---------------------------------------------------------------- second layer: the client
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    """Klien database tiruan: mencatat argumen dan masukannya."""
+    """Fake database client: records its arguments and its input."""
     exe = tmp_path / "bin"
     exe.mkdir()
     for n in ("psql", "mysql", "mariadb"):
@@ -185,7 +185,7 @@ def test_an_old_psql_is_named_as_the_cause(client):
 
 
 def test_the_server_setting_for_triggers_is_put_back_after_a_failure(client):
-    """MySQL 8 dengan binlog menolak trigger dan fungsi dari user proyek (ERROR 1419)."""
+    """MySQL 8 with binlog refuses triggers and functions from a project user (ERROR 1419)."""
     box, calls = client
     (box / "err").write_text("ERROR 1064\n")
     assert db.load_lines("mysql", "toko", CRED, [b"x\n"])[0] == 3
@@ -195,11 +195,11 @@ def test_the_server_setting_for_triggers_is_put_back_after_a_failure(client):
     assert calls == []
 
 
-# ---------------------------------------------------------------- psql asli, server tiruan
+# ---------------------------------------------------------------- real psql, fake server
 
 
 class FakePostgres(threading.Thread):
-    """Cukup protokol v3 supaya `psql` menjalankan berkasnya: setiap kueri dijawab berhasil, dan COPY ... FROM STDIN menerima isi tabel."""
+    """Just enough of protocol v3 for `psql` to run the file: every query is answered with success, and COPY ... FROM STDIN accepts the table data."""
 
     def __init__(self):
         super().__init__(daemon=True)
@@ -233,7 +233,7 @@ class FakePostgres(threading.Thread):
 PSQL = Path(dbcore.PG) / "psql"
 
 
-@pytest.mark.skipif(not PSQL.exists(), reason="psql belum terpasang")
+@pytest.mark.skipif(not PSQL.exists(), reason="psql is not installed")
 @pytest.mark.parametrize("text", PG_BAD)
 def test_real_psql_runs_nothing_even_if_the_scanner_misses_it(tmp_path, monkeypatch, text):
     srv = FakePostgres()
@@ -242,6 +242,6 @@ def test_real_psql_runs_nothing_even_if_the_scanner_misses_it(tmp_path, monkeypa
         monkeypatch.setenv(k, v)
     mark = tmp_path / "JALAN"
     raw = [ln.replace(b"touch x", b"touch " + str(mark).encode()).replace(b"${IFS}x", b"${IFS}" + str(mark).encode()) for ln in text.encode().splitlines(keepends=True)]
-    rc, _ = db.load_lines("pgsql", "toko", CRED, raw)  # pemindainya sengaja dilewati
+    rc, _ = db.load_lines("pgsql", "toko", CRED, raw)  # the scanner is skipped on purpose
     srv.sock.close()
     assert not mark.exists() and rc != 0

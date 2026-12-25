@@ -28,7 +28,7 @@ type TokenRow struct {
 	Owner    string `json:"owner,omitempty"`
 }
 
-// AddToken membuat token acak; hanya hash yang disimpan. Mengembalikan token utuh (tampil sekali) dan id.
+// AddToken creates a random token; only the hash is stored. Returns the full token (shown once) and the id.
 func (s *Store) AddToken(uid int64, name, scope string, days int, now time.Time) (string, int64, bool) {
 	_, _ = s.DB.Exec("DELETE FROM tokens WHERE expires<=?", now.Unix())
 	var n int
@@ -98,7 +98,7 @@ func (s *Store) RevokeTokenAny(id int64) bool {
 	return n == 1
 }
 
-// TokenSession memeriksa token dan membentuk sesi sintetis (tanpa cookie, tanpa CSRF).
+// TokenSession checks a token and builds a synthetic session (no cookie, no CSRF).
 func (s *Store) TokenSession(tok, ip string, now time.Time) *Session {
 	if len(tok) < 20 || len(tok) > 100 || !strings.HasPrefix(tok, TokenPrefix) {
 		return nil
@@ -114,13 +114,13 @@ func (s *Store) TokenSession(tok, ip string, now time.Time) *Session {
 		return nil
 	}
 	if role == "viewer" {
-		scope = "read" // akun hanya-baca tidak pernah naik lewat token
+		scope = "read" // a read-only account never gets more rights through a token
 	}
 	_, _ = s.DB.Exec("UPDATE tokens SET last_used=?, last_ip=? WHERE id=?", now.Unix(), ip, id)
 	return &Session{ID: fmt.Sprintf("token:%d", id), UserID: uid, User: user, Stage: "full", Role: role, Via: "token", Scope: scope, TokenName: name}
 }
 
-// RevokeUserTokens mencabut semua token API milik satu akun (dipakai saat peran akun diubah).
+// RevokeUserTokens revokes all API tokens of one account (used when the role of the account is changed).
 func (s *Store) RevokeUserTokens(uid int64) error {
 	_, err := s.DB.Exec("DELETE FROM tokens WHERE user_id=?", uid)
 	return err

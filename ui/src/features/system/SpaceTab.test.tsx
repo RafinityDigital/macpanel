@@ -26,14 +26,14 @@ import SpaceTab from "./SpaceTab";
 afterEach(cleanup);
 
 describe("tab Ruang disk", () => {
-  it("pemilih disk tetap tampil dan disk eksternal yang tidak terbaca disebut, walau hanya ada disk internal", async () => {
+  it("the disk picker still shows and the external disk that cannot be read is named, even when there is only an internal disk", async () => {
     render(<SpaceTab />);
     expect(await screen.findByRole("radio", { name: /Semua disk/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Internal/ })).toBeTruthy();
     expect(await screen.findByText("Tidak ada disk eksternal yang terbaca")).toBeTruthy();
   });
 
-  it("kapasitas gagal dibaca: pemilih dan pembersihan disk internal tetap bisa dibuka", async () => {
+  it("the capacity could not be read: the picker and the cleanup of the internal disk can still be opened", async () => {
     fail = true;
     try {
       render(<SpaceTab />);
@@ -46,7 +46,7 @@ describe("tab Ruang disk", () => {
     }
   });
 
-  it("disk yang pernah dianalisis tetapi tidak terpasang disebut namanya", async () => {
+  it("a disk that was analyzed before but is not mounted is named", async () => {
     const m = "/Volumes/SSD - Ext";
     scans = { [m]: { at: 1, mount: m, name: "SSD - Ext", dirs: [], large: [], large_total: 0, complete: true, unreadable: [], truncated: false } };
     render(<SpaceTab />);

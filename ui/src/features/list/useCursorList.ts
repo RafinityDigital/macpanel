@@ -6,8 +6,8 @@ import { useRefreshable } from "../../refresh";
 import { appendPage, emptyCursor, pagePath, refreshHead, type CursorPage, type CursorState } from "./paging";
 
 /**
- * Daftar berhalaman dari server (cursor). Pencarian dikirim ke server (`q`) setelah jeda 300 ms.
- * Respons yang sudah basi (kueri berubah saat menunggu) diabaikan lewat penghitung generasi, jadi hasil lama tidak menimpa hasil baru.
+ * Paged list from the server (cursor). The search is sent to the server (`q`) after a delay of 300 ms.
+ * A stale response (the query changed while waiting) is ignored through a generation counter, so an old result does not overwrite a new one.
  */
 export function useCursorList<T extends { id: number }>(base: GetPath, limit: number) {
   const [q, setQ] = useState("");
@@ -17,7 +17,7 @@ export function useCursorList<T extends { id: number }>(base: GetPath, limit: nu
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const gen = useRef(0);
-  const [order] = useState(newOrder); // polling yang saling menyusul: status lama tidak menimpa yang baru
+  const [order] = useState(newOrder); // polls that overtake each other: an old status does not overwrite the new one
 
   useEffect(() => {
     const t = setTimeout(() => setApplied(q.trim()), 300);
@@ -43,7 +43,7 @@ export function useCursorList<T extends { id: number }>(base: GetPath, limit: nu
     void first();
   }, [first]);
 
-  /** Polling: status baris yang sudah tampil ikut bergerak, tetapi daftar yang sudah dimuat lebih banyak tidak kembali ke halaman pertama. */
+  /** Polling: the status of rows already shown keeps updating, but a list that has loaded more does not go back to the first page. */
   const refresh = useCallback(async () => {
     const my = gen.current;
     const n = order.next();
@@ -51,7 +51,7 @@ export function useCursorList<T extends { id: number }>(base: GetPath, limit: nu
       const pg = await get<CursorPage<T>>(pagePath(base, { limit, q: applied }));
       if (my === gen.current && order.take(n)) setSt((cur) => refreshHead(cur, pg));
     } catch {
-      /* jaringan putus sebentar: putaran berikutnya mencoba lagi */
+      /* the network dropped briefly: the next round tries again */
     }
   }, [base, limit, applied, order]);
   useRefreshable(first);

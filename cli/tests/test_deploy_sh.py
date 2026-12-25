@@ -1,6 +1,6 @@
-"""scripts/deploy.sh di folder sementara: launchctl, curl, sleep, dan lab tiruan; panel.db sungguhan berisi tabel jobs. Panel nyata tidak tersentuh.
+"""scripts/deploy.sh in a temporary folder: fake launchctl, curl, sleep, and lab; a real panel.db with a jobs table. The real panel is not touched.
 
-Panel yang diganti selagi job berjalan memutus job itu (backup, pembaruan paket, ganti versi database), jadi deploy harus menunggu.
+Replacing the panel while a job is running cuts that job off (backup, package updates, database version change), so the deploy has to wait.
 """
 
 import os
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.macos
 STUBS = {
     "launchctl": 'echo "launchctl $1" >> "$LOG"; [ "$1" != print ] || [ -f "$BOX/panel-hidup" ]',
     "curl": "printf 200",
-    # tiap jeda memajukan job: setelah $SELESAI jeda, job dianggap beres
+    # every pause moves the job forward: after $SELESAI pauses the job counts as done
     "sleep": 'echo "sleep $1" >> "$LOG"; n=$(($(cat "$BOX/n" 2>/dev/null || echo 0) + 1)); echo $n > "$BOX/n"\n'
     '[ "$n" != "${SELESAI:-0}" ] || /usr/bin/sqlite3 "$HOME/.config/macminiops/panel/panel.db" "UPDATE jobs SET status=\'ok\'"',
 }
@@ -56,7 +56,7 @@ def add(db, action, status):
 
 
 def test_the_query_follows_the_panel():
-    """wait-jobs.sh membaca tabel jobs milik Go. Status atau kolom yang berganti nama membuatnya tidak pernah menunggu lagi, tanpa pesan apa pun."""
+    """wait-jobs.sh reads Go's jobs table. A status or column that is renamed would make it never wait again, without any message."""
     go = (REPO / "internal/store/jobs.go").read_text() + (REPO / "internal/store/store.go").read_text()
     sql = (REPO / "scripts/wait-jobs.sh").read_text()
     for name in ("JobQueued", "JobRunning"):
@@ -79,11 +79,11 @@ def test_a_running_job_is_waited_for(box, status):
     rc, out, log = deploy(tmp, SELESAI="2")
     assert rc == 0, out
     assert out.count("waiting for the running jobs of the panel") == 1 and "backup_run" in out
-    assert log.index("launchctl bootout") > [i for i, x in enumerate(log) if x == "sleep 5"][1], "panel baru dihentikan setelah job selesai"
+    assert log.index("launchctl bootout") > [i for i, x in enumerate(log) if x == "sleep 5"][1], "the panel must be stopped only after the job is finished"
 
 
 def test_a_job_started_while_the_release_is_applied_is_waited_for(box):
-    """`lab setup upgrade` bisa berjalan beberapa menit: job yang dimulai di sela itu juga tidak boleh terputus."""
+    """`lab setup upgrade` can run for several minutes: a job that starts in the meantime must not be cut off either."""
     tmp, db = box
     (tmp / "repo/cli/lab").write_text("#!/bin/bash\n/usr/bin/sqlite3 \"$HOME/.config/macminiops/panel/panel.db\" \"INSERT INTO jobs(action,status) VALUES('backup_run ','berjalan')\"\n")
     rc, out, log = deploy(tmp, SELESAI="1")
@@ -96,7 +96,7 @@ def test_a_job_that_never_ends_keeps_the_old_panel(box):
     add(db, "db_upgrade pgsql", "berjalan")
     rc, out, log = deploy(tmp, DEPLOY_WAIT="10")
     assert rc == 1 and "db_upgrade pgsql" in out and "DEPLOY_NOW=1" in out
-    assert "launchctl bootout" not in log, "panel lama tidak boleh dihentikan"
+    assert "launchctl bootout" not in log, "the old panel must not be stopped"
 
 
 def test_the_wait_can_be_skipped_on_purpose(box):

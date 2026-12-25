@@ -31,14 +31,14 @@ describe("InstallerSection", () => {
   beforeEach(() => { posts.length = 0; jobDone = null; reply = ok([row(0, 90), row(1, 5), row(2, 45), row(3, 30), row(4, 29)]); });
   afterEach(cleanup);
 
-  it("kosong: pesan tidak ada installer dan tidak ada bar aksi", async () => {
+  it("empty: the message that there are no installers, and no action bar", async () => {
     reply = ok([]);
     render(<InstallerSection onDone={() => {}} />);
     await waitFor(() => expect(screen.getByText(/Tidak ada installer|No installers found/)).toBeTruthy());
     expect(document.querySelector(".sticky-bar")).toBeNull();
   });
 
-  it("menampilkan nama, folder, umur dan ukuran; pilihan memperbarui hitungan; tombol pindah mati tanpa pilihan", async () => {
+  it("shows name, folder, age and size; a selection updates the count; the move button is disabled without a selection", async () => {
     render(<InstallerSection onDone={() => {}} />);
     await waitFor(() => expect(boxes().length).toBe(5));
     expect(document.body.textContent).toContain("app0.dmg");
@@ -49,16 +49,16 @@ describe("InstallerSection", () => {
     expect(btn(/Move to Trash|Pindahkan ke Tempat Sampah/).disabled).toBe(false);
   });
 
-  it("'pilih yang lama' hanya memilih yang berumur >= 30 hari", async () => {
+  it("'Select older than' selects only those aged >= 30 days", async () => {
     render(<InstallerSection onDone={() => {}} />);
     await waitFor(() => expect(boxes().length).toBe(5));
     fireEvent.click(btn(/older than 30|lebih dari 30/));
-    expect(boxes().map((b) => b.checked)).toEqual([true, false, true, true, false]); // tepat 30 hari ikut, 29 tidak
+    expect(boxes().map((b) => b.checked)).toEqual([true, false, true, true, false]); // exactly 30 days is included, 29 is not
     fireEvent.click(btn(/Clear selection|Kosongkan pilihan/));
     expect(boxes().every((b) => !b.checked)).toBe(true);
   });
 
-  it("konfirmasi: tombol mati sampai kata diketik, lalu mengirim hanya id, memuat ulang dan melapor hasil job", async () => {
+  it("confirmation: the button is disabled until the word is typed, then it sends only ids, reloads, and reports the job result", async () => {
     const done = vi.fn();
     render(<InstallerSection onDone={done} />);
     await waitFor(() => expect(boxes().length).toBe(5));
@@ -67,9 +67,9 @@ describe("InstallerSection", () => {
     await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
     const dlg = document.querySelector("[role=dialog]") as HTMLElement;
     expect(dlg.textContent).toContain("app2.dmg");
-    expect(dlg.textContent).not.toMatch(/cache|Only cache/i); // bukan teks pembersihan cache
+    expect(dlg.textContent).not.toMatch(/cache|Only cache/i); // not the text of a cache cleanup
     expect(dlg.textContent).toMatch(/Tempat Sampah|Trash/);
-    expect(dlg.textContent).not.toMatch(/\+\d+ (more|lainnya)/); // satu pilihan: tidak ada penanda "+N"
+    expect(dlg.textContent).not.toMatch(/\+\d+ (more|lainnya)/); // one selection: no "+N" marker
     const go = () => dlg.querySelector(".btn-danger") as HTMLButtonElement;
     expect(go().disabled).toBe(true);
     const input = dlg.querySelector("input") as HTMLInputElement;
@@ -85,11 +85,11 @@ describe("InstallerSection", () => {
     expect(done).toHaveBeenCalledWith("HASIL", "ok");
     await waitFor(() => expect(boxes().length).toBe(4));
     expect(boxes().every((b) => !b.checked)).toBe(true);
-    expect(document.querySelector(".sticky-bar")?.textContent).not.toMatch(/\b1\b/); // tidak ada pilihan basi yang tersisa
+    expect(document.querySelector(".sticky-bar")?.textContent).not.toMatch(/\b1\b/); // no stale selection is left
     expect(btn(/Move to Trash|Pindahkan ke Tempat Sampah/).disabled).toBe(true);
   });
 
-  it("berhalaman INST_PAGE baris per halaman", async () => {
+  it("paged, INST_PAGE rows per page", async () => {
     reply = ok(Array.from({ length: 20 }, (_, i) => row(i, 40)));
     render(<InstallerSection onDone={() => {}} />);
     await waitFor(() => expect(boxes().length).toBe(INST_PAGE));
@@ -98,7 +98,7 @@ describe("InstallerSection", () => {
     await waitFor(() => expect(document.body.textContent).toContain("app8.dmg"));
   });
 
-  it("folder tak terbaca ditulis, bukan dianggap kosong; terpotong diberi tahu", async () => {
+  it("an unreadable folder is named, not taken as empty; a truncated list is reported", async () => {
     reply = ok([row(0, 40)], { unreadable: ["Downloads"], truncated: true });
     render(<InstallerSection onDone={() => {}} />);
     await waitFor(() => expect(boxes().length).toBe(1));
@@ -107,7 +107,7 @@ describe("InstallerSection", () => {
     expect(document.body.textContent).toMatch(/Only the largest 1|Hanya 1 terbesar/);
   });
 
-  it("bentuk salah atau galat jaringan: pesan tak terbaca, tanpa undefined", async () => {
+  it("a wrong shape or a network error: the unreadable message, without undefined", async () => {
     for (const bad of ["x", { rows: [{ id: 1 }], unreadable: [] }, { rows: [] }, { rows: [{ id: "in:a", name: "a", bytes: "5", age_days: 1 }], unreadable: [] }, { rows: [{ id: "in:a", name: "a", bytes: 5 }], unreadable: [] }, { rows: [{ id: "in:a", name: 3, bytes: 5, age_days: 1 }], unreadable: [] }, new Error("putus")]) {
       reply = bad;
       const { unmount } = render(<InstallerSection onDone={() => {}} />);
@@ -118,7 +118,7 @@ describe("InstallerSection", () => {
     }
   });
 
-  it("dialog dengan lebih dari 8 pilihan menampilkan 8 nama dan penanda sisanya", async () => {
+  it("a dialog with more than 8 selections shows 8 names and a marker for the rest", async () => {
     reply = ok(Array.from({ length: 12 }, (_, i) => row(i, 60)));
     render(<InstallerSection onDone={() => {}} />);
     await waitFor(() => expect(boxes().length).toBe(8));
@@ -130,7 +130,7 @@ describe("InstallerSection", () => {
     expect(dlg.textContent).toMatch(/\+4 (more|lainnya)/);
   });
 
-  it("tepat 9 pilihan: 8 nama dan penanda +1; tepat 8: tanpa penanda", async () => {
+  it("exactly 9 selections: 8 names and the marker +1; exactly 8: no marker", async () => {
     for (const [n, marker] of [[9, true], [8, false]] as const) {
       reply = ok(Array.from({ length: n }, (_, i) => row(i, 60)));
       const { unmount } = render(<InstallerSection onDone={() => {}} />);
@@ -141,7 +141,7 @@ describe("InstallerSection", () => {
       const dlg = document.querySelector("[role=dialog]") as HTMLElement;
       expect(dlg.querySelectorAll(".bullets li").length).toBe(8);
       expect(/\+1 (more|lainnya)/.test(dlg.textContent ?? "")).toBe(marker);
-      expect(/\+\d+ (more|lainnya)/.test(dlg.textContent ?? "")).toBe(marker); // tepat 8: tidak ada "+0"
+      expect(/\+\d+ (more|lainnya)/.test(dlg.textContent ?? "")).toBe(marker); // exactly 8: no "+0"
       unmount();
     }
   });

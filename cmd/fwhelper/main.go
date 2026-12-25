@@ -1,5 +1,5 @@
-// Command fwhelper: helper root kecil untuk firewall MacPanel. Dijalankan sebagai root oleh LaunchDaemon; panel TIDAK memegang hak root.
-// Lihat internal/fwhelper untuk model keamanannya. Hanya menerima perintah dari user yang tertulis di berkas konfigurasi milik root.
+// Command fwhelper is a small root helper for the MacPanel firewall. A LaunchDaemon runs it as root; the panel does NOT have root rights. See internal/fwhelper
+// for its security model. It only accepts commands from the user named in the root-owned configuration file.
 package main
 
 import (
@@ -22,7 +22,7 @@ func runFixed(ctx context.Context, name string, args ...string) ([]byte, error) 
 	return exec.CommandContext(ctx, name, args...).CombinedOutput()
 }
 
-// readUID membaca "uid=<angka>" dari berkas konfigurasi milik root.
+// readUID reads "uid=<number>" from the root-owned configuration file.
 func readUID(path string) (int, error) {
 	st, err := os.Stat(path)
 	if err != nil {
@@ -64,7 +64,7 @@ func main() {
 			{"/sbin/pfctl", "-a", "macminiops-block", "-F", "rules"},
 			{"/bin/launchctl", "bootout", "system/com.macminiops.pf-block"},
 			{"/sbin/pfctl", "-f", "/etc/pf.conf"},
-			{"/bin/launchctl", "bootout", "system/com.macminiops.fw-helper"}, // terakhir: mematikan proses ini
+			{"/bin/launchctl", "bootout", "system/com.macminiops.fw-helper"}, // last: it stops this process
 		},
 		TeardownFiles: []string{
 			"/Library/LaunchDaemons/com.macminiops.pf-block.plist", "/Library/LaunchDaemons/com.macminiops.fw-helper.plist",
@@ -85,7 +85,7 @@ func main() {
 		os.Exit(1)
 	}
 	_ = os.Chmod(*sock, 0o600)
-	s.Tick() // pulihkan perubahan kedaluwarsa yang tersisa dari sebelum restart
+	s.Tick() // roll back expired changes left over from before the restart
 	go func() {
 		for range time.Tick(2 * time.Second) {
 			s.Tick()
@@ -98,7 +98,7 @@ func main() {
 	for {
 		c, err := ln.Accept()
 		if err != nil {
-			time.Sleep(200 * time.Millisecond) // galat yang menetap (mis. berkas terbuka habis) tidak boleh memutar CPU
+			time.Sleep(200 * time.Millisecond) // a persistent error (e.g. too many open files) must not spin the CPU
 			continue
 		}
 		go s.Handle(c, fwhelper.PeerUID)

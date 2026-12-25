@@ -14,7 +14,7 @@ func backupAlerts(b *system.BackupInfo) []Alert {
 }
 
 func TestMissingBackupLocationWarnsWithTheDiskNameAndNotAsStale(t *testing.T) {
-	// backup terakhir sudah sangat lama (tercatat di katalog), tetapi penyebabnya disk dicabut: peringatannya harus lokasi, bukan "backup lama"
+	// the last backup is very old (recorded in the catalog), but the cause is an unplugged disk: the alert must be about the location, not "old backup"
 	as := backupAlerts(&system.BackupInfo{At: 1_000, Count: 3, LocMissing: true, Loc: "SSD - Ext", Auto: true, EveryDays: 1})
 	var got *Alert
 	for i := range as {
@@ -27,7 +27,7 @@ func TestMissingBackupLocationWarnsWithTheDiskNameAndNotAsStale(t *testing.T) {
 	}
 	for _, a := range as {
 		if a.Code == "backup.old" {
-			t.Fatal("tidak boleh ikut memberi peringatan 'backup lama'")
+			t.Fatal("must not also raise the 'old backup' alert")
 		}
 	}
 }
@@ -35,12 +35,12 @@ func TestMissingBackupLocationWarnsWithTheDiskNameAndNotAsStale(t *testing.T) {
 func TestNoLocationAlertWhenTheLocationIsPresent(t *testing.T) {
 	for _, a := range backupAlerts(&system.BackupInfo{At: 2_000_000_000 - 3600, Count: 3, Loc: "SSD - Ext"}) {
 		if a.Code == "backup.loc" || a.Code == "backup.old" {
-			t.Fatalf("lokasi ada dan backup baru: %+v", a)
+			t.Fatalf("the location exists and the backup is recent: %+v", a)
 		}
 	}
 }
 
-// Backup tanpa salah satu database tetap backup yang baru, jadi tidak ada peringatan lain yang menyebutnya: yang ini harus menyebut nama mesinnya.
+// A backup without one of the databases is still a recent backup, so no other alert mentions it: this one must name the engine.
 func TestPartialBackupNamesTheMissingDatabasesUntilACompleteOne(t *testing.T) {
 	find := func(b *system.BackupInfo) *Alert {
 		for _, a := range backupAlerts(b) {
@@ -56,15 +56,15 @@ func TestPartialBackupNamesTheMissingDatabasesUntilACompleteOne(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	if a := find(&system.BackupInfo{At: 1_000, Count: 3, LocMissing: true, Loc: "SSD - Ext", Skipped: []string{"MySQL"}}); a == nil {
-		t.Error("disk dicabut tidak membuat backup itu lengkap")
+		t.Error("an unplugged disk does not make that backup complete")
 	}
 	if a := find(&system.BackupInfo{At: fresh, Count: 4}); a != nil {
-		t.Errorf("backup lengkap: %+v", a)
+		t.Errorf("a complete backup: %+v", a)
 	}
-	// Disk backup sedang lambat menjawab: peringatan terakhir dipertahankan, bukan "pulih".
+	// The backup disk is slow to answer: the last alert is kept, not "recovered".
 	u := &unread{}
 	unreadSystem(&system.SystemInfo{BackupUnknown: true}, u)
 	if got := u.keep(nil, []Alert{{ID: "backup-partial"}}); len(got) != 1 {
-		t.Errorf("hilang saat info backup belum terbaca: %+v", got)
+		t.Errorf("gone while the backup info has not been read yet: %+v", got)
 	}
 }

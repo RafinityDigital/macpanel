@@ -23,7 +23,7 @@ func TestServicesListSanitizesState(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 	if strings.Contains(b, "HACKED") || !strings.Contains(b, `"state":"error"`) {
-		t.Fatalf("state tak dikenal harus jadi 'error': %s", b)
+		t.Fatalf("an unknown state should become 'error': %s", b)
 	}
 }
 
@@ -47,31 +47,31 @@ func TestServiceLogsScrubbedAndBounded(t *testing.T) {
 func TestSiteListRichIncludesDisabledAndSSL(t *testing.T) {
 	o := testenv.NewAppsEnv(t)
 	os.WriteFile(filepath.Join(o.App.SitesDir, "tidur.conf.disabled"), []byte("server {\n    root "+o.Home+"/Developer/proj/public;\n    fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-8.3.sock;\n}"), 0o644)
-	os.WriteFile(filepath.Join(o.App.SitesDir, "x y.conf.disabled"), []byte("server {}"), 0o644) // nama tak sah: diabaikan
+	os.WriteFile(filepath.Join(o.App.SitesDir, "x y.conf.disabled"), []byte("server {}"), 0o644) // invalid name: ignored
 	b := o.Do("GET", "/api/sites", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(b, `"name":"tidur"`) || !strings.Contains(b, `"enabled":false`) || !strings.Contains(b, `"php":"8.3"`) {
-		t.Fatalf("situs dijeda harus tampil: %s", b)
+		t.Fatalf("a paused site should show: %s", b)
 	}
 	if strings.Contains(b, "x y") {
-		t.Fatalf("nama tak sah bocor: %s", b)
+		t.Fatalf("an invalid name leaked: %s", b)
 	}
 	if !strings.Contains(b, `"name":"demo"`) || !strings.Contains(b, `"enabled":true`) || !strings.Contains(b, `"ssl_days":null`) {
 		t.Fatalf("%s", b)
 	}
 }
 
-// Regresi: aplikasi Docker dihapus saat situsnya dijeda, lalu dipasang lagi; scopeweaver.conf dan scopeweaver.conf.disabled
-// hidup berdampingan dan situsnya tampil dua kali (satu aktif, satu dijeda), sementara tab lain ikut menampilkan baris hantu.
+// Regression: a Docker app was removed while its site was paused and then installed again; scopeweaver.conf and scopeweaver.conf.disabled lived side by side
+// and the site showed twice (one active, one paused), while other tabs showed a ghost row as well.
 func TestSiteListLeftoverDisabledBesideActiveIsNotASecondSite(t *testing.T) {
 	o := testenv.NewAppsEnv(t)
 	os.WriteFile(filepath.Join(o.App.SitesDir, "demo.conf.disabled"), []byte("server {\n    location / { proxy_pass http://127.0.0.1:8787; }\n}"), 0o644)
 	b := o.Do("GET", "/api/sites", "", o.Cookie, "", nil).Body.String()
 	if n := strings.Count(b, `"name":"demo"`); n != 1 {
-		t.Fatalf("demo harus tampil sekali, tampil %d kali: %s", n, b)
+		t.Fatalf("demo should show once, shows %d times: %s", n, b)
 	}
 }
 
-// Regresi: id katalog PHP-FPM memuat titik ("php-8.2"); dulu ditolak 400 sehingga mulai ulang dan log FPM tak pernah jalan.
+// Regression: the catalog ids of PHP-FPM contain a dot ("php-8.2"); they used to be rejected with 400, so the restart and the log of FPM never worked.
 func TestServiceIDsWithVersionDot(t *testing.T) {
 	o := testenv.NewAppsEnv(t)
 	for _, id := range []string{"php-8.2", "php-8.4", "php-8.5"} {
@@ -86,11 +86,11 @@ func TestServiceIDsWithVersionDot(t *testing.T) {
 	before := o.Calls()
 	for _, id := range []string{"php-8..4", "php-.8", "php-8.", "php-8.123", "php-8.x", ".8", "php-8.4.1", "php-8.4;id", "php%2F8.4"} {
 		if c, _ := o.Post("/api/services/"+id+"/restart", `{}`); c != 400 && c != 404 {
-			t.Errorf("id buruk %q harus ditolak: %d", id, c)
+			t.Errorf("the bad id %q should be rejected: %d", id, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh id buruk: %s", o.Calls())
+		t.Fatalf("lab was called with a bad id: %s", o.Calls())
 	}
 }
 
@@ -98,21 +98,21 @@ func TestServiceAutostartIsClosedListAndStepUp(t *testing.T) {
 	o := testenv.NewAppsEnv(t)
 	before := o.Calls()
 	if c, _ := o.Post("/api/services/docker/autostart", `{"enabled":true}`); c == 200 || o.Calls() != before {
-		t.Fatalf("tanpa step-up harus ditolak dan lab tidak boleh terpanggil: %d", c)
+		t.Fatalf("should be rejected without step-up, and lab must not be called: %d", c)
 	}
 	o.Stepup()
 	for _, id := range []string{"redis", "nginx", "panel", "mariadb", "php-8.4", "9router"} {
 		if c, _ := o.Post("/api/services/"+id+"/autostart", `{"enabled":true}`); c != 400 {
-			t.Errorf("%s harus ditolak (400): %d", id, c)
+			t.Errorf("%s should be rejected (400): %d", id, c)
 		}
 	}
 	for _, body := range []string{`{}`, `{"enabled":"yes"}`, `{"enabled":null}`, `{"enabled":true,"x":1}`, `nope`} {
 		if c, _ := o.Post("/api/services/docker/autostart", body); c != 400 {
-			t.Errorf("body %q harus ditolak (400): %d", body, c)
+			t.Errorf("the body %q should be rejected (400): %d", body, c)
 		}
 	}
 	if strings.Contains(o.Calls(), "[autostart]") {
-		t.Fatalf("lab terpanggil oleh permintaan tak sah: %s", o.Calls())
+		t.Fatalf("lab was called by an invalid request: %s", o.Calls())
 	}
 	if c, b := o.Post("/api/services/docker/autostart", `{"enabled":true}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[service][autostart][docker][on]") {
 		t.Fatalf("on: %d %s %s", c, b, o.Calls())
@@ -138,10 +138,10 @@ func TestRedisEndpoints(t *testing.T) {
 		t.Fatalf("lab terpanggil: %s", o.Calls())
 	}
 	if c, b := o.Post("/api/redis/get", `{"key":"k"}`); c != 403 || strings.Contains(b, "rahasia") {
-		t.Fatalf("get tanpa step-up: %d %s", c, b)
+		t.Fatalf("get without step-up: %d %s", c, b)
 	}
 	if c, _ := o.Post("/api/redis/del", `{"key":"k"}`); c != 403 {
-		t.Fatalf("del tanpa step-up: %d", c)
+		t.Fatalf("del without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, b := range []string{`{"key":""}`, `{"key":"a b"}`, `{"key":"-x"}`, `{"key":"a\nFLUSHALL"}`, `{"key":"` + strings.Repeat("a", 201) + `"}`, `{"key":"k","db":"16"}`, `{"key":"k","x":1}`, `{"key":"é"}`} {
@@ -152,7 +152,7 @@ func TestRedisEndpoints(t *testing.T) {
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	if c, b := o.Post("/api/redis/get", `{"key":"sess:abc","db":"2"}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[redis][get][--db][2][sess:abc]") {
 		t.Fatalf("get: %d %s %s", c, b, o.Calls())
@@ -177,14 +177,14 @@ func TestRedisEndpoints(t *testing.T) {
 func TestChangeOwnPassword(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	const old, nw = "kata-sandi-panjang-123", "sandi-baru-yang-panjang-456"
-	// sesi kedua milik user yang sama harus dicabut
+	// a second session of the same user must be revoked
 	o.Advance(31 * time.Second)
 	c2, _, w := o.Login(o.Code(0))
 	if w.Code != 200 {
-		t.Fatalf("login kedua: %d", w.Code)
+		t.Fatalf("second login: %d", w.Code)
 	}
 	if c, _ := o.Post("/api/me/password", `{"current":"`+old+`","new":"`+nw+`"}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("should give 403 without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, b := range []string{`{"current":"salah","new":"` + nw + `"}`, `{"current":"` + old + `","new":"pendek"}`, `{"current":"` + old + `","new":"` + old + `"}`, `{"current":"` + old + `","new":"admin"}`, `{"current":"` + old + `","new":"` + strings.Repeat("a", 257) + `"}`, `{"current":"` + old + `","new":"` + nw + `","x":1}`} {
@@ -193,25 +193,25 @@ func TestChangeOwnPassword(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/me/password", `{"current":"salah","new":"`+nw+`"}`); c != 400 {
-		t.Errorf("sandi saat ini salah harus 400 (401 membuat UI mengira sesi habis): %d", c)
+		t.Errorf("a wrong current password should give 400 (401 makes the UI think the session has expired): %d", c)
 	}
 	if w := o.Do("POST", "/api/auth/login", `{"name":"admin","password":"`+nw+`"}`, "", "", nil); w.Code == 200 {
-		t.Fatal("sandi baru tidak boleh aktif setelah permintaan ditolak")
+		t.Fatal("the new password must not be active after the request was rejected")
 	}
 	if c, b := o.Post("/api/me/password", `{"current":"`+old+`","new":"`+nw+`"}`); c != 200 {
-		t.Fatalf("ganti sah: %d %s", c, b)
+		t.Fatalf("valid change: %d %s", c, b)
 	}
 	if w := o.Do("GET", "/api/me", "", c2, "", nil); w.Code != 401 {
-		t.Errorf("sesi lain harus dicabut: %d", w.Code)
+		t.Errorf("the other session should be revoked: %d", w.Code)
 	}
 	if w := o.Do("GET", "/api/me", "", o.Cookie, "", nil); w.Code != 200 {
-		t.Errorf("sesi saat ini harus tetap hidup: %d", w.Code)
+		t.Errorf("the current session should stay alive: %d", w.Code)
 	}
 	if w := o.Do("POST", "/api/auth/login", `{"name":"admin","password":"`+old+`"}`, "", "", nil); w.Code == 200 {
-		t.Error("sandi lama harus ditolak")
+		t.Error("the old password should be rejected")
 	}
 	if w := o.Do("POST", "/api/auth/login", `{"name":"admin","password":"`+nw+`"}`, "", "", nil); w.Code != 200 {
-		t.Errorf("sandi baru harus berlaku: %d", w.Code)
+		t.Errorf("the new password should work: %d", w.Code)
 	}
 	if au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String(); !strings.Contains(au, "password_change") || strings.Contains(au, nw) || strings.Contains(au, old) {
 		t.Errorf("audit: %s", au)
@@ -222,10 +222,10 @@ func TestInstallAndCloneGuards(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.App.LongTimeout = 20 * time.Second
 	if c, _ := o.Post("/api/installer", `{"kind":"laravel","name":"toko"}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	if c, _ := o.Post("/api/sites/demo/clone", `{"dst":"toko2"}`); c != 403 {
-		t.Fatalf("clone tanpa step-up: %d", c)
+		t.Fatalf("clone without step-up: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -243,10 +243,10 @@ func TestInstallAndCloneGuards(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/sites/panel/clone", `{"dst":"ok"}`); c != 400 && c != 404 {
-		t.Errorf("situs inti sebagai sumber: %d", c)
+		t.Errorf("core site as the source: %d", c)
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	c, b := o.Post("/api/installer", `{"kind":"wordpress","name":"blog","php":"8.3"}`)
 	if c != 202 {
@@ -290,11 +290,11 @@ func TestBackupCleanupEndpoints(t *testing.T) {
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	for _, c := range [][2]string{{"/api/backups/prune", `{"keep":7,"days":0}`}, {"/api/backups/delete", `{"names":["20261117-023004"]}`}, {"/api/backups/extras", `{"kind":"db","days":1}`}} {
 		if code, _ := o.Post(c[0], c[1]); code != 403 {
-			t.Errorf("%s tanpa step-up: %d", c[0], code)
+			t.Errorf("%s without step-up: %d", c[0], code)
 		}
 	}
 	o.Stepup()
@@ -313,10 +313,10 @@ func TestBackupCleanupEndpoints(t *testing.T) {
 	}
 	many := `{"names":[` + strings.Join(nm, ",") + `]}`
 	if code, _ := o.Post("/api/backups/delete", many); code != 400 {
-		t.Errorf("31 nama harus ditolak: %d", code)
+		t.Errorf("31 names should be rejected: %d", code)
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	if code, _ := o.Post("/api/backups/prune", `{"keep":5,"days":30}`); code != 200 || !strings.Contains(o.Calls(), "CALL:[backup][prune][--keep][5][--days][30]") {
 		t.Fatalf("prune: %s", o.Calls())
@@ -357,26 +357,26 @@ func TestBackupCleanupEndpoints(t *testing.T) {
 func TestWebhookManageAndSecretOnce(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if c, _ := o.Post("/api/sites/demo/hook", `{"enabled":true,"branch":"main","steps":["git_pull"]}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	sec := testenv.SetupHook(t, o)
 	if g := o.Do("GET", "/api/sites/demo/hook", "", o.Cookie, "", nil).Body.String(); strings.Contains(g, sec) || strings.Contains(g, "secret") || !strings.Contains(g, `"branch":"main"`) {
-		t.Fatalf("GET tidak boleh memuat secret: %s", g)
+		t.Fatalf("GET must not contain the secret: %s", g)
 	}
 	var raw []byte
 	o.App.Store.DB.QueryRow("SELECT secret_enc FROM hooks WHERE site='demo'").Scan(&raw)
 	if strings.Contains(string(raw), sec) {
-		t.Fatal("secret tersimpan polos di database")
+		t.Fatal("the secret is stored in plain text in the database")
 	}
-	// ubah tanpa rotate: tidak ada secret baru, secret lama tetap berlaku
+	// change without rotate: no new secret, the old secret stays valid
 	c, b := o.Post("/api/sites/demo/hook", `{"enabled":true,"branch":"deploy","steps":["git_pull"]}`)
 	if c != 200 || strings.Contains(b, "secret") {
 		t.Fatalf("update: %d %s", c, b)
 	}
 	if w := o.Hook("demo", `{"ref":"refs/heads/deploy","after":"abc1234"}`, testenv.Sign(sec, `{"ref":"refs/heads/deploy","after":"abc1234"}`), "push", "d1", "1.2.3.4"); w.Code != 202 || !strings.Contains(w.Body.String(), "job") {
-		t.Fatalf("secret lama harus tetap berlaku: %d %s", w.Code, w.Body.String())
+		t.Fatalf("the old secret should still be valid: %d %s", w.Code, w.Body.String())
 	}
-	// rotate: secret baru, lama mati
+	// rotate: a new secret, the old one is dead
 	c, b = o.Post("/api/sites/demo/hook", `{"enabled":true,"branch":"deploy","steps":["git_pull"],"rotate":true}`)
 	var out struct{ Secret string }
 	json.Unmarshal([]byte(b), &out)
@@ -386,10 +386,10 @@ func TestWebhookManageAndSecretOnce(t *testing.T) {
 	o.Advance(time.Minute)
 	body := `{"ref":"refs/heads/deploy"}`
 	if w := o.Hook("demo", body, testenv.Sign(sec, body), "push", "d2", "1.2.3.4"); w.Code != 404 {
-		t.Errorf("secret lama harus ditolak: %d", w.Code)
+		t.Errorf("the old secret should be rejected: %d", w.Code)
 	}
 	if au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String(); strings.Contains(au, out.Secret) || strings.Contains(au, sec) {
-		t.Errorf("audit memuat secret")
+		t.Errorf("the audit contains the secret")
 	}
 	for _, bad := range []string{
 		`{"enabled":true,"branch":"","steps":["git_pull"]}`, `{"enabled":true,"branch":"-x","steps":["git_pull"]}`, `{"enabled":true,"branch":"a..b","steps":["git_pull"]}`, `{"enabled":true,"branch":"a b","steps":["git_pull"]}`,
@@ -401,7 +401,7 @@ func TestWebhookManageAndSecretOnce(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/sites/panel/hook", `{"enabled":true,"branch":"main","steps":["git_pull"]}`); c != 400 && c != 404 {
-		t.Errorf("situs inti: %d", c)
+		t.Errorf("core site: %d", c)
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	if w := o.Do("GET", "/api/sites/demo/hook", "", o.Cookie, "", nil); w.Code != 403 {
@@ -421,14 +421,14 @@ func TestWebhookBruteForceLockout(t *testing.T) {
 		}
 	}
 	if !locked {
-		t.Fatal("percobaan tanda tangan salah berulang harus dikunci (429)")
+		t.Fatal("repeated attempts with a wrong signature should be locked out (429)")
 	}
-	// Siapa pun bisa membuat GitHub mengirim webhook palsu ke alamat ini dari IP yang sama dengan kiriman asli.
+	// Anyone can make GitHub send a forged webhook to this address from the same IP as a real delivery.
 	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z1", "7.7.7.7"); w.Code != 202 {
-		t.Errorf("tanda tangan benar harus diterima walau IP-nya terkunci: %d", w.Code)
+		t.Errorf("a correct signature should be accepted even when its IP is locked out: %d", w.Code)
 	}
 	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z2", "8.8.8.8"); w.Code != 202 {
-		t.Errorf("IP lain tidak boleh terdampak: %d", w.Code)
+		t.Errorf("another IP must not be affected: %d", w.Code)
 	}
 }
 
@@ -441,10 +441,10 @@ func TestSysDNSReadOnly(t *testing.T) {
 	if !strings.Contains(o.Calls(), "CALL:[sys][dns]") {
 		t.Fatalf("argv: %s", o.Calls())
 	}
-	// hanya baca: tidak ada rute tulis untuk DNS
+	// read-only: there is no write route for DNS
 	for _, m := range []string{"POST", "PUT", "DELETE"} {
 		if w := o.Do(m, "/api/sys/dns", "{}", o.Cookie, o.Csrf, nil); w.Code != 404 && w.Code != 405 {
-			t.Errorf("%s /api/sys/dns harus tidak ada: %d", m, w.Code)
+			t.Errorf("%s /api/sys/dns should not exist: %d", m, w.Code)
 		}
 	}
 }
@@ -454,34 +454,34 @@ func TestStepUpUsesPasswordNotTOTP(t *testing.T) {
 	ck, cs, _ := e.TrustLogin(false)
 	me := func() string { return e.Do("GET", "/api/me", "", ck, "", nil).Body.String() }
 	if !strings.Contains(me(), `"stepup":false`) {
-		t.Fatalf("awal: %s", me())
+		t.Fatalf("initially: %s", me())
 	}
-	// kode TOTP tidak lagi diterima di step-up
+	// a TOTP code is no longer accepted in step-up
 	if w := e.Do("POST", "/api/auth/stepup", `{"code":"`+e.Code(1)+`"}`, ck, cs, nil); w.Code == 200 {
-		t.Fatal("TOTP tidak boleh lagi membuka step-up")
+		t.Fatal("TOTP must no longer open step-up")
 	}
 	if w := e.Do("POST", "/api/auth/stepup", `{"password":"`+e.Code(1)+`"}`, ck, cs, nil); w.Code != 400 {
-		t.Fatalf("kode TOTP sebagai password harus ditolak: %d", w.Code)
+		t.Fatalf("a TOTP code as the password should be rejected: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/stepup", `{"password":"salah-salah-salah"}`, ck, cs, nil); w.Code != 400 || !strings.Contains(w.Body.String(), "kata sandi salah") {
-		t.Fatalf("sandi salah harus 400 (bukan 401 agar sesi tidak keluar): %d %s", w.Code, w.Body)
+		t.Fatalf("a wrong password should give 400 (not 401, so that the session is not signed out): %d %s", w.Code, w.Body)
 	}
 	if w := e.Do("GET", "/api/me", "", ck, "", nil); w.Code != 200 {
-		t.Fatalf("sesi harus tetap hidup setelah sandi salah: %d", w.Code)
+		t.Fatalf("the session should stay alive after a wrong password: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/stepup", `{"password":"kata-sandi-panjang-123"}`, ck, cs, nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"valid_seconds":900`) {
-		t.Fatalf("sandi benar: %d %s", w.Code, w.Body)
+		t.Fatalf("correct password: %d %s", w.Code, w.Body)
 	}
 	if !strings.Contains(me(), `"stepup":true`) {
-		t.Fatal("step-up harus aktif")
+		t.Fatal("step-up should be active")
 	}
 	e.Advance(14 * time.Minute)
 	if !strings.Contains(me(), `"stepup":true`) {
-		t.Fatal("harus masih aktif di menit ke-14")
+		t.Fatal("should still be active in minute 14")
 	}
 	e.Advance(2 * time.Minute)
 	if !strings.Contains(me(), `"stepup":false`) {
-		t.Fatal("harus habis setelah 15 menit")
+		t.Fatal("should expire after 15 minutes")
 	}
 }
 
@@ -497,17 +497,17 @@ func TestStepUpPasswordBruteForceLocksOut(t *testing.T) {
 		}
 	}
 	if !locked {
-		t.Fatal("tebakan sandi di step-up harus memicu lockout")
+		t.Fatal("password guesses in step-up should trigger the lockout")
 	}
 	if w := e.Do("POST", "/api/auth/stepup", `{"password":"kata-sandi-panjang-123"}`, ck, cs, nil); w.Code != 429 {
-		t.Fatalf("saat terkunci, sandi benar pun harus ditolak: %d", w.Code)
+		t.Fatalf("while locked out, even the correct password should be rejected: %d", w.Code)
 	}
 }
 
 func TestStepUpRequiredMessageAndDisabledUser(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "echo ok")
 	if c, b := o.Post("/api/redis/get", `{"key":"k"}`); c != 403 || !strings.Contains(b, "kata sandi ulang") {
-		t.Fatalf("pesan step-up: %d %s", c, b)
+		t.Fatalf("step-up message: %d %s", c, b)
 	}
 }
 
@@ -517,7 +517,7 @@ func TestDBRootErrorScrubsPassword(t *testing.T) {
 	pw := "SandiBocor-123456"
 	c, b := o.Post("/api/dbroot/pgsql/passwd", `{"confirm":"pgsql","password":"`+pw+`"}`)
 	if c != 422 || strings.Contains(b, pw) {
-		t.Fatalf("galat tidak boleh memuat sandi: %d %s", c, b)
+		t.Fatalf("the error must not contain the password: %d %s", c, b)
 	}
 }
 
@@ -534,27 +534,27 @@ func TestViewerCanOnlyManageOwnAccount(t *testing.T) {
 		t.Fatalf("login viewer: %d", code)
 	}
 	if c, b := o.As(vc, vs, "POST", "/api/auth/stepup", `{"password":"`+mk.Temp+`"}`); c != 200 {
-		t.Fatalf("viewer harus bisa verifikasi ulang: %d %s", c, b)
+		t.Fatalf("a viewer should be able to do the step-up verification: %d %s", c, b)
 	}
 	if c, b := o.As(vc, vs, "POST", "/api/me/lang", `{"lang":"en"}`); c != 200 {
-		t.Fatalf("bahasa harus bisa dipilih sebelum kata sandi sementara diganti: %d %s", c, b)
+		t.Fatalf("the language should be selectable before the temporary password is changed: %d %s", c, b)
 	}
 	if c, b := o.As(vc, vs, "POST", "/api/me/password", `{"current":"`+mk.Temp+`","new":"sandi-dewi-baru-12345"}`); c != 200 {
-		t.Fatalf("viewer harus bisa ganti sandi sementara: %d %s", c, b)
+		t.Fatalf("a viewer should be able to change the temporary password: %d %s", c, b)
 	}
 	if c, _ := o.As(vc, vs, "GET", "/api/sites", ""); c != 200 {
-		t.Fatalf("setelah ganti sandi viewer bisa membaca: %d", c)
+		t.Fatalf("after changing the password a viewer should be able to read: %d", c)
 	}
-	// Pilihannya sendiri: tampil di menu Profil untuk semua peran, jadi harus benar-benar tersimpan.
+	// Their own choices: shown in the Profile menu for every role, so they must really be saved.
 	if c, b := o.As(vc, vs, "POST", "/api/me/profile", `{"display_name":"Dewi","avatar":""}`); c != 200 {
-		t.Fatalf("viewer harus bisa mengubah nama tampilannya: %d %s", c, b)
+		t.Fatalf("a viewer should be able to change their display name: %d %s", c, b)
 	}
 	if _, b := o.As(vc, vs, "GET", "/api/me", ""); !strings.Contains(b, `"lang":"en"`) || !strings.Contains(b, `"display_name":"Dewi"`) {
-		t.Fatalf("bahasa dan nama tampilan viewer tidak tersimpan: %s", b)
+		t.Fatalf("the language and display name of the viewer were not saved: %s", b)
 	}
 	for _, p := range [][2]string{{"/api/settings", `{"name":"X"}`}, {"/api/sites", `{"name":"x","target":"~/x"}`}, {"/api/accounts", `{"name":"zzz"}`}, {"/api/db/mariadb/proj/dbusers", `{"user":"abc","privs":"all"}`}, {"/api/me/tokens", `{"name":"t","scope":"full"}`}} {
 		if c, b := o.As(vc, vs, "POST", p[0], p[1]); c != 403 {
-			t.Fatalf("viewer tidak boleh POST %s: %d %s", p[0], c, b)
+			t.Fatalf("a viewer must not POST %s: %d %s", p[0], c, b)
 		}
 	}
 }
@@ -562,7 +562,7 @@ func TestViewerCanOnlyManageOwnAccount(t *testing.T) {
 func TestInstallAppKinds(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if c, _ := o.Post("/api/installer", `{"kind":"go","name":"api-go"}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("should give 403 without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, bad := range []string{
@@ -570,11 +570,11 @@ func TestInstallAppKinds(t *testing.T) {
 		`{"kind":"nextjs","name":"web","runtime":"../x"}`, `{"kind":"python","name":"svc","port":80}`, `{"kind":"python","name":"svc","port":9100}`, `{"kind":"python","name":"svc","port":3306}`, `{"kind":"python","name":"svc","port":9101}`, `{"kind":"go","name":"panel"}`,
 	} {
 		if c, b := o.Post("/api/installer", bad); c != 400 {
-			t.Fatalf("%s harus 400: %d %s", bad, c, b)
+			t.Fatalf("%s should give 400: %d %s", bad, c, b)
 		}
 	}
 	if strings.Contains(o.Calls(), "appinstall") {
-		t.Fatal("lab dipanggil dengan input tak valid")
+		t.Fatal("lab was called with invalid input")
 	}
 	for _, tc := range []struct{ body, want string }{
 		{`{"kind":"go","name":"api-go"}`, "[appinstall][go][api-go]"},
@@ -589,11 +589,11 @@ func TestInstallAppKinds(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 		}
 		if !strings.Contains(o.Calls(), tc.want) {
-			t.Fatalf("argumen salah, harus memuat %s: %s", tc.want, o.Calls())
+			t.Fatalf("wrong arguments, should contain %s: %s", tc.want, o.Calls())
 		}
 	}
 	if strings.Contains(o.Calls(), "[--php]") && strings.Contains(o.Calls(), "[go][api-go][--php]") {
-		t.Fatal("proyek aplikasi tidak boleh membawa --php")
+		t.Fatal("an app project must not carry --php")
 	}
 }
 
@@ -612,16 +612,16 @@ func TestDockerAppsCatalog(t *testing.T) {
 	b := w.Body.String()
 	for _, bad := range []string{"../x", `"evil"`, "weird", "x;id", "a b;id"} {
 		if strings.Contains(b, bad) {
-			t.Errorf("nilai tak sah dari lab lolos ke klien: %q di %s", bad, b)
+			t.Errorf("an invalid value from lab got through to the client: %q in %s", bad, b)
 		}
 	}
 	for _, good := range []string{`"scopeweaver"`, `"v0.9.6"`, `"okapp"`, `"badsite"`} {
 		if !strings.Contains(b, good) {
-			t.Errorf("seharusnya ada %s: %s", good, b)
+			t.Errorf("%s should be there: %s", good, b)
 		}
 	}
 	if strings.Contains(b, `"containers":-`) || strings.Contains(b, `"running":9`) {
-		t.Errorf("hitungan negatif harus dinolkan: %s", b)
+		t.Errorf("a negative count should be set to zero: %s", b)
 	}
 	w = o.Do("GET", "/api/docker/apps/scopeweaver/versions", "", o.Cookie, "", nil)
 	vb := w.Body.String()
@@ -630,51 +630,51 @@ func TestDockerAppsCatalog(t *testing.T) {
 	}
 	for _, bad := range []string{"a b", "evil", "upload-pack", "x;id"} {
 		if strings.Contains(vb, bad) {
-			t.Errorf("ref/kind tak sah lolos: %q di %s", bad, vb)
+			t.Errorf("an invalid ref/kind got through: %q in %s", bad, vb)
 		}
 	}
 	before := o.Calls()
 	for _, id := range []string{"Scope", "a;b", "-x", "..%2Fx", "a%20b"} {
 		if c, _ := o.Post("/api/docker/apps/"+id+"/install", `{"ref":"v0.9.6"}`); c != 400 && c != 404 {
-			t.Errorf("id %q harus ditolak: %d", id, c)
+			t.Errorf("the id %q should be rejected: %d", id, c)
 		}
 		if c, _ := o.Post("/api/docker/apps/"+id+"/remove", `{}`); c != 400 && c != 404 {
-			t.Errorf("id %q harus ditolak (hapus): %d", id, c)
+			t.Errorf("the id %q should be rejected (remove): %d", id, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh id buruk: %s", o.Calls())
+		t.Fatalf("lab was called with a bad id: %s", o.Calls())
 	}
 }
 
 func TestDockerAppInstallAndRemoveGuards(t *testing.T) {
 	o := testenv.NewOpsEnv(t, fakeDockerApps)
 	if c, _ := o.Post("/api/docker/apps/scopeweaver/install", `{"ref":"v0.9.6"}`); c != 403 {
-		t.Fatalf("pasang tanpa step-up harus 403: %d", c)
+		t.Fatalf("installing without step-up should give 403: %d", c)
 	}
 	if c, _ := o.Post("/api/docker/apps/scopeweaver/remove", `{}`); c != 403 {
-		t.Fatalf("hapus tanpa step-up harus 403: %d", c)
+		t.Fatalf("removing without step-up should give 403: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
 	for _, body := range []string{`{}`, `{"ref":""}`, `{"ref":"a b"}`, `{"ref":"x;rm -rf /"}`, `{"ref":"--upload-pack=x"}`, `{"ref":"$(id)"}`, `{"ref":"v0.9.6","x":1}`, `nope`} {
 		if c, _ := o.Post("/api/docker/apps/scopeweaver/install", body); c != 400 {
-			t.Errorf("pasang %s harus 400: %d", body, c)
+			t.Errorf("installing %s should give 400: %d", body, c)
 		}
 	}
 	for _, body := range []string{`{"delete_data":true}`, `{"delete_data":true,"confirm":"salah"}`, `{"delete_data":true,"confirm":"ScopeWeaver"}`, `{"delete_data":"yes"}`} {
 		if c, _ := o.Post("/api/docker/apps/scopeweaver/remove", body); c != 400 {
-			t.Errorf("hapus data %s harus 400: %d", body, c)
+			t.Errorf("deleting data with %s should give 400: %d", body, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh permintaan tak sah: %s", o.Calls())
+		t.Fatalf("lab was called by an invalid request: %s", o.Calls())
 	}
 	if c, b := o.Post("/api/docker/apps/scopeweaver/install", `{"ref":"v0.9.6"}`); c != 202 {
 		t.Fatalf("pasang sah: %d %s", c, b)
 	}
 	if c, b := o.Post("/api/docker/apps/scopeweaver/remove", `{}`); c != 202 {
-		t.Fatalf("hapus (data disimpan): %d %s", c, b)
+		t.Fatalf("remove (data kept): %d %s", c, b)
 	}
 	if c, b := o.Post("/api/docker/apps/scopeweaver/remove", `{"delete_data":true,"confirm":"scopeweaver"}`); c != 202 {
 		t.Fatalf("hapus data: %d %s", c, b)
@@ -685,16 +685,16 @@ func TestDockerAppInstallAndRemoveGuards(t *testing.T) {
 	}
 	calls := o.Calls()
 	if !strings.Contains(calls, "[docker][app][install][scopeweaver][--ref][v0.9.6]") {
-		t.Errorf("pemasangan tidak tercatat: %s", calls)
+		t.Errorf("the install was not recorded: %s", calls)
 	}
 	if !strings.Contains(calls, "[docker][app][remove][scopeweaver]\n") && !strings.Contains(calls, "[docker][app][remove][scopeweaver] STDIN") {
-		t.Errorf("hapus tanpa --delete-data tidak tercatat: %s", calls)
+		t.Errorf("the removal without --delete-data was not recorded: %s", calls)
 	}
 	if !strings.Contains(calls, "[docker][app][remove][scopeweaver][--delete-data][--yes]") {
-		t.Errorf("hapus data tidak tercatat: %s", calls)
+		t.Errorf("the data deletion was not recorded: %s", calls)
 	}
 	if strings.Count(calls, "--delete-data") != 1 {
-		t.Errorf("--delete-data hanya boleh ada pada permintaan hapus data: %s", calls)
+		t.Errorf("--delete-data may only be there in a request to delete data: %s", calls)
 	}
 }
 
@@ -702,41 +702,41 @@ func TestDockerEndpoints(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	for _, bad := range []string{"/api/docker/containers/a;b/start", "/api/docker/containers/-x/start", "/api/docker/containers/web/exec", "/api/docker/containers/web/attach"} {
 		if c, _ := o.Post(bad, `{}`); c != 400 && c != 404 {
-			t.Fatalf("%s harus ditolak: %d", bad, c)
+			t.Fatalf("%s should be rejected: %d", bad, c)
 		}
 	}
 	if strings.Contains(o.Calls(), "docker") {
-		t.Fatal("lab dipanggil dengan input tak valid")
+		t.Fatal("lab was called with invalid input")
 	}
 	if c, _ := o.Post("/api/docker/containers/web/start", `{}`); c != 200 {
-		t.Fatalf("start tanpa step-up harus boleh: %d", c)
+		t.Fatalf("start without step-up should be allowed: %d", c)
 	}
 	if c, _ := o.Post("/api/docker/containers/web/remove", `{"confirm":"web"}`); c != 403 {
-		t.Fatalf("hapus tanpa step-up harus 403: %d", c)
+		t.Fatalf("removing without step-up should give 403: %d", c)
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/docker/containers/web/remove", `{"confirm":"salah"}`); c != 400 {
-		t.Fatalf("hapus tanpa ketik ulang nama harus 400: %d", c)
+		t.Fatalf("removing without retyping the name should give 400: %d", c)
 	}
 	for _, bad := range []string{`{"ref":"NGINX"}`, `{"ref":"a b"}`, `{"ref":"x;rm -rf /"}`, `{"ref":"--privileged"}`, `{"ref":""}`} {
 		if c, _ := o.Post("/api/docker/images/pull", bad); c != 400 {
-			t.Fatalf("pull %s harus 400: %d", bad, c)
+			t.Fatalf("pull %s should give 400: %d", bad, c)
 		}
 	}
 	if c, _ := o.Post("/api/docker/images/pull", `{"ref":"nginx:1.27"}`); c != 202 {
 		t.Fatalf("pull sah: %d", c)
 	}
 	if c, _ := o.Post("/api/docker/images/remove", `{"ref":"nginx:1.27","confirm":"x"}`); c != 400 {
-		t.Fatalf("hapus image tanpa konfirmasi: %d", c)
+		t.Fatalf("removing an image without confirmation: %d", c)
 	}
 	if c, _ := o.Post("/api/docker/compose/..%2Fetc/up", `{}`); c != 400 && c != 404 {
-		t.Fatalf("proyek traversal harus ditolak: %d", c)
+		t.Fatalf("a project with path traversal should be rejected: %d", c)
 	}
 	if c, _ := o.Post("/api/docker/compose/Web/up", `{}`); c != 400 {
-		t.Fatalf("nama huruf besar harus 400: %d", c)
+		t.Fatalf("an uppercase name should give 400: %d", c)
 	}
 	if c, _ := o.Post("/api/docker/compose/web/exec", `{}`); c != 400 {
-		t.Fatalf("aksi compose liar harus 400: %d", c)
+		t.Fatalf("an arbitrary compose action should give 400: %d", c)
 	}
 	if c, _ := o.Post("/api/docker/compose/web/up", `{}`); c != 202 {
 		t.Fatalf("compose up sah: %d", c)
@@ -746,7 +746,7 @@ func TestDockerEndpoints(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if !strings.Contains(o.Calls(), "[docker][compose][up][web]") {
-		t.Fatalf("argumen compose salah: %s", o.Calls())
+		t.Fatalf("wrong compose arguments: %s", o.Calls())
 	}
 }
 
@@ -770,11 +770,11 @@ func TestAsyncJobFailureAndTimeout(t *testing.T) {
 func TestAsyncRequestReturnsImmediately(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	os.WriteFile(filepath.Join(o.Home, "slow"), nil, 0o644)
-	o.App.LongTimeout = 1 * time.Second // diatur SEBELUM job dimulai (goroutine membacanya)
+	o.App.LongTimeout = 1 * time.Second // set BEFORE the job starts (the goroutine reads it)
 	start := time.Now()
 	c, _ := o.Post("/api/php/8.4/install", `{}`)
 	if c != 202 || time.Since(start) > 3*time.Second {
-		t.Fatalf("harus segera 202: %d (%v)", c, time.Since(start))
+		t.Fatalf("should give 202 at once: %d (%v)", c, time.Since(start))
 	}
 	o.App.BG.Wait()
 }
@@ -787,14 +787,14 @@ func TestPHPValidationAndRemove(t *testing.T) {
 		}
 	}
 	if o.Calls() != "" {
-		t.Fatal("lab terpanggil oleh versi tidak valid")
+		t.Fatal("lab was called with an invalid version")
 	}
 	if c, _ := o.Post("/api/php/8.3/remove", `{"confirm":"8.3"}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/php/8.3/remove", `{"confirm":"8.4"}`); c != 400 {
-		t.Fatalf("konfirmasi salah: %d", c)
+		t.Fatalf("wrong confirmation: %d", c)
 	}
 	c, b := o.Post("/api/php/8.3/remove", `{"confirm":"8.3"}`)
 	if c != 202 {
@@ -806,7 +806,7 @@ func TestPHPValidationAndRemove(t *testing.T) {
 	}
 	l := o.Do("GET", "/api/php", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(l, `"version":"8.3","installed":true`) {
-		t.Fatalf("daftar php: %s", l)
+		t.Fatalf("php list: %s", l)
 	}
 }
 
@@ -815,10 +815,10 @@ func TestWorkerAddArgvAndGuards(t *testing.T) {
 	dir := filepath.Join(o.Home, "Developer/proj")
 	body := `{"name":"queue","dir":"` + dir + `","cmd":"php artisan queue:work --tries=3","php":"8.4","procs":2}`
 	if c, _ := o.Post("/api/tasks/worker", body); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("should give 403 without step-up: %d", c)
 	}
 	if o.Calls() != "" {
-		t.Fatal("lab terpanggil tanpa step-up")
+		t.Fatal("lab was called without step-up")
 	}
 	o.Stepup()
 	if c, b := o.Post("/api/tasks/worker", body); c != 200 {
@@ -836,14 +836,14 @@ func TestWorkerAddArgvAndGuards(t *testing.T) {
 	}
 	for _, b := range bad {
 		if c, _ := o.Post("/api/tasks/worker", b); c != 400 {
-			t.Errorf("harus 400: %s -> %d", b, c)
+			t.Errorf("should give 400: %s -> %d", b, c)
 		}
 	}
 	if len(o.Calls()) != n0 {
-		t.Fatal("lab terpanggil oleh input buruk")
+		t.Fatal("lab was called with bad input")
 	}
 	if c, _ := o.Post("/api/tasks/lain", body); c != 400 {
-		t.Fatalf("jenis tak dikenal: %d", c)
+		t.Fatalf("unknown kind: %d", c)
 	}
 }
 
@@ -867,7 +867,7 @@ func TestJobAddScheduleValidation(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/tasks/job", `{"name":"tick","dir":"`+dir+`","cmd":"php tick.php"}`); c != 400 {
-		t.Fatalf("tanpa jadwal: %d", c)
+		t.Fatalf("without a schedule: %d", c)
 	}
 }
 
@@ -881,7 +881,7 @@ func TestTaskListRestartRemoveLogs(t *testing.T) {
 		t.Fatalf("restart: %s", o.Calls())
 	}
 	if c, _ := o.Post("/api/tasks/worker/queue/remove", `{"confirm":"salah"}`); c != 400 {
-		t.Fatalf("konfirmasi: %d", c)
+		t.Fatalf("confirmation: %d", c)
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/tasks/worker/queue/remove", `{"confirm":"queue"}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[worker][remove][queue]") {
@@ -917,7 +917,7 @@ func TestAsyncJobsSerialized(t *testing.T) {
 	}
 	b, _ := os.ReadFile(filepath.Join(o.Home, "order.log"))
 	if string(b) != strings.Repeat("START\nEND\n", 3) {
-		t.Fatalf("job asinkron berjalan bersamaan (harus serial): %q", b)
+		t.Fatalf("asynchronous jobs run at the same time (should be serial): %q", b)
 	}
 }
 
@@ -928,15 +928,15 @@ func TestSystemDatabasesProtected(t *testing.T) {
 		for _, act := range []string{"drop", "dump"} {
 			body := `{"confirm":"` + n + `"}`
 			if c, b := o.Post("/api/db/pgsql/"+n+"/"+act, body); c != 400 {
-				t.Errorf("%s %s -> %d %s (harus 400)", act, n, c, b)
+				t.Errorf("%s %s -> %d %s (should be 400)", act, n, c, b)
 			}
 		}
 	}
 	if strings.Contains(o.Calls(), "[db]") {
-		t.Fatalf("lab terpanggil untuk DB sistem: %s", o.Calls())
+		t.Fatalf("lab was called for a system DB: %s", o.Calls())
 	}
 	if c, _ := o.Post("/api/db/mysql/tokoku/drop", `{"confirm":"tokoku"}`); c != 200 {
-		t.Fatalf("DB biasa tetap harus bisa: %d", c)
+		t.Fatalf("an ordinary DB should still work: %d", c)
 	}
 }
 
@@ -944,7 +944,7 @@ func TestExtListOnlyKnownNames(t *testing.T) {
 	o := testenv.NewDevEnv(t)
 	b := o.Do("GET", "/api/php/8.4/ext", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(b, `"name":"redis"`) || strings.Contains(b, "EVIL") {
-		t.Fatalf("nama tak dikenal harus dikosongkan: %s", b)
+		t.Fatalf("an unknown name should be blanked: %s", b)
 	}
 	for _, p := range []string{"/api/php/7.4/ext", "/api/php/8.4;id/ext", "/api/php/8.100/ext", "/api/php/8.1/ext", "/api/php/8.5%0Aid/ext"} {
 		if w := o.Do("GET", p, "", o.Cookie, "", nil); w.Code != 400 && w.Code != 404 {
@@ -957,14 +957,14 @@ func TestIniGetFiltersUnknownKeys(t *testing.T) {
 	o := testenv.NewDevEnv(t)
 	b := o.Do("GET", "/api/php/8.4/ini", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(b, "memory_limit") || strings.Contains(b, "disable_functions") {
-		t.Fatalf("hanya kunci yang diizinkan: %s", b)
+		t.Fatalf("only the allowed keys: %s", b)
 	}
 }
 
 func TestIniSetValidation(t *testing.T) {
 	o := testenv.NewDevEnv(t)
 	if c, _ := o.Post("/api/php/8.4/ini", `{"values":{"memory_limit":"256M"}}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -980,10 +980,10 @@ func TestIniSetValidation(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/php/7.4/ini", `{"values":{"memory_limit":"256M"}}`); c != 400 {
-		t.Errorf("versi buruk: %d", c)
+		t.Errorf("bad version: %d", c)
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	c, b := o.Post("/api/php/8.4/ini", `{"values":{"upload_max_filesize":"128M","memory_limit":"-1","date.timezone":"Asia/Jakarta"}}`)
 	if c != 202 {
@@ -991,7 +991,7 @@ func TestIniSetValidation(t *testing.T) {
 	}
 	o.WaitJob(testenv.JobID(t, b))
 	if !strings.Contains(o.Calls(), "CALL:[ini][set][8.4][date.timezone=Asia/Jakarta][memory_limit=-1][upload_max_filesize=128M]") {
-		t.Fatalf("argv harus terurut dan utuh: %s", o.Calls())
+		t.Fatalf("argv should be sorted and complete: %s", o.Calls())
 	}
 }
 
@@ -1001,7 +1001,7 @@ func TestComposerEndpoints(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 	if c, _ := o.Post("/api/composer/update", `{}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, p := range []string{"/api/composer/self-update", "/api/composer/remove", "/api/composer/x;id"} {
@@ -1030,7 +1030,7 @@ func TestDeployGuards(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/sites/tokoku/deploy", `{"steps":["git_pull"]}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -1040,10 +1040,10 @@ func TestDeployGuards(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/sites/panel/deploy", `{"steps":["git_pull"]}`); c != 400 {
-		t.Errorf("situs inti harus 400: %d", c)
+		t.Errorf("a core site should give 400: %d", c)
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	c, b := o.Post("/api/sites/tokoku/deploy", `{"steps":["git_pull","composer_install","artisan_migrate"]}`)
 	if c != 202 {
@@ -1061,7 +1061,7 @@ func TestBackupEndpoints(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 	if c, _ := o.Post("/api/backups/run", `{}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	o.Stepup()
 	c, b := o.Post("/api/backups/run", `{}`)
@@ -1086,14 +1086,14 @@ func TestExtCatalogNamesAccepted(t *testing.T) {
 		o.WaitJob(testenv.JobID(t, b))
 	}
 	if c, _ := o.Post("/api/php/8.5/ext/opcache/disable", `{}`); c != 400 {
-		t.Errorf("opcache tidak boleh dikelola: %d", c)
+		t.Errorf("opcache must not be managed: %d", c)
 	}
 }
 
 func TestViewerIsReadOnly(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeDev)
 	if w := o.Do("GET", "/api/accounts", "", o.Cookie, "", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"role":"admin"`) {
-		t.Fatalf("admin harus bisa melihat pengguna: %d %s", w.Code, w.Body.String())
+		t.Fatalf("an admin should be able to see the users: %d %s", w.Code, w.Body.String())
 	}
 	if b := o.Do("GET", "/api/me", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, `"role":"admin"`) {
 		t.Fatalf("me: %s", b)
@@ -1103,10 +1103,10 @@ func TestViewerIsReadOnly(t *testing.T) {
 		t.Fatalf("me: %s", b)
 	}
 	if w := o.Do("GET", "/api/sites", "", o.Cookie, "", nil); w.Code != 200 {
-		t.Errorf("viewer boleh membaca: %d", w.Code)
+		t.Errorf("a viewer should be able to read: %d", w.Code)
 	}
 	if w := o.Do("GET", "/api/accounts", "", o.Cookie, "", nil); w.Code != 403 {
-		t.Errorf("viewer tidak boleh melihat daftar pengguna: %d", w.Code)
+		t.Errorf("a viewer must not see the list of users: %d", w.Code)
 	}
 	before := o.Calls()
 	for _, p := range []string{"/api/services/redis/start", "/api/sites/demo/disable", "/api/backups/run", "/api/composer/update", "/api/php/8.4/ini", "/api/db", "/api/php/8.4/ext/redis/install"} {
@@ -1118,10 +1118,10 @@ func TestViewerIsReadOnly(t *testing.T) {
 		t.Errorf("viewer upload: %d", w.Code)
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh viewer: %s", o.Calls())
+		t.Fatalf("lab was called by a viewer: %s", o.Calls())
 	}
 	if c, _ := o.Post("/api/auth/logout", `{}`); c != 200 {
-		t.Errorf("viewer harus bisa keluar: %d", c)
+		t.Errorf("a viewer should be able to log out: %d", c)
 	}
 }
 
@@ -1129,11 +1129,11 @@ func TestEveryNewRouteRequiresAuthAndAlertsWork(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in "service list") printf '[{"id":"redis","label":"Redis","state":"stopped","installed":true,"ctl":true,"optional":false}]';; *) echo ok;; esac`)
 	for _, p := range []string{"/api/alerts", "/api/accounts"} {
 		if w := o.Do("GET", p, "", "", "", nil); w.Code != 401 {
-			t.Errorf("%s tanpa sesi: %d", p, w.Code)
+			t.Errorf("%s without a session: %d", p, w.Code)
 		}
 	}
 	if w := o.Do("POST", "/api/db/mysql/tokoku/upload", "x", "", "", nil); w.Code != 401 && w.Code != 403 {
-		t.Errorf("upload tanpa sesi: %d", w.Code)
+		t.Errorf("upload without a session: %d", w.Code)
 	}
 	b := o.Do("GET", "/api/alerts", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(b, `"svc-redis"`) || !strings.Contains(b, `"bad"`) || !strings.Contains(b, "tidak ada pesan keluar") {
@@ -1141,13 +1141,13 @@ func TestEveryNewRouteRequiresAuthAndAlertsWork(t *testing.T) {
 	}
 }
 
-// Regresi: akun hanya-baca harus bisa menyelesaikan login (langkah TOTP adalah POST dengan sesi tahap "pwd").
+// Regression: a read-only account must be able to finish the login (the TOTP step is a POST with a session in the "pwd" stage).
 func TestViewerCanLogin(t *testing.T) {
 	e := testenv.NewEnv(t)
 	e.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	c, _, w := e.Login(e.Code(0))
 	if c == "" || w.Code != 200 {
-		t.Fatalf("viewer gagal login: cookie=%q status=%d %s", c, w.Code, w.Body.String())
+		t.Fatalf("the viewer failed to log in: cookie=%q status=%d %s", c, w.Code, w.Body.String())
 	}
 	if w := e.Do("GET", "/api/me", "", c, "", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"role":"viewer"`) {
 		t.Fatalf("me: %d %s", w.Code, w.Body.String())
@@ -1158,20 +1158,20 @@ func TestDBCfgGetFiltersAndScrubs(t *testing.T) {
 	o := testenv.NewCfgEnv(t)
 	b := o.Do("GET", "/api/dbcfg/mysql", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(b, "max_connections") || strings.Contains(b, "skip-grant") {
-		t.Fatalf("kunci tak dikenal harus disaring: %s", b)
+		t.Fatalf("an unknown key should be filtered out: %s", b)
 	}
 	if w := o.Do("GET", "/api/dbcfg/postgres", "", o.Cookie, "", nil); w.Code != 400 {
 		t.Errorf("engine buruk: %d", w.Code)
 	}
 	if s := o.Do("GET", "/api/dbcfg/mysql/slow", "", o.Cookie, "", nil).Body.String(); strings.Contains(s, "RAHASIA123") {
-		t.Errorf("slow log harus disaring: %s", s)
+		t.Errorf("the slow log should be filtered: %s", s)
 	}
 }
 
 func TestDBCfgSetValidation(t *testing.T) {
 	o := testenv.NewCfgEnv(t)
 	if c, _ := o.Post("/api/dbcfg/mysql", `{"values":{"max_connections":"200"}}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("should give 403 without step-up: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -1187,7 +1187,7 @@ func TestDBCfgSetValidation(t *testing.T) {
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	c, b := o.Post("/api/dbcfg/mysql", `{"values":{"slow_query_log":"1","long_query_time":"2.5","max_connections":"300","innodb_buffer_pool_size":"1G"}}`)
 	if c != 202 {
@@ -1267,10 +1267,10 @@ func TestSiteExtrasRejections(t *testing.T) {
 		}
 	}
 	if c, b := o.Settings("demo", testenv.WithExtra(o.GoodModel("php"), `"aliases":["dipakai.lab"]`)); c != 409 {
-		t.Errorf("alias milik situs lain harus 409: %d %s", c, b)
+		t.Errorf("an alias that belongs to another site should give 409: %d %s", c, b)
 	}
 	if o.SiteConf("demo") != before || o.Calls() != calls {
-		t.Fatalf("config/lab berubah karena input ditolak: %s", o.Calls())
+		t.Fatalf("config/lab changed because of rejected input: %s", o.Calls())
 	}
 }
 
@@ -1279,15 +1279,15 @@ func TestSitePublicAliasNeedsAckAndSkipsLocalCert(t *testing.T) {
 	o.Stepup()
 	m := testenv.WithExtra(o.GoodModel("php"), `"aliases":["dalam.lab","mesin.contoh.ts.net"],"public_ack":true`)
 	if c, b := o.Settings("demo", m); c != 200 {
-		t.Fatalf("alias umum dengan konfirmasi harus diterima: %d %s", c, b)
+		t.Fatalf("a public alias with confirmation should be accepted: %d %s", c, b)
 	}
 	conf := o.SiteConf("demo")
 	if !strings.Contains(conf, "mesin.contoh.ts.net") || !strings.Contains(conf, "dalam.lab") {
-		t.Fatalf("server_name tidak memuat kedua nama: %s", conf)
+		t.Fatalf("server_name does not contain both names: %s", conf)
 	}
 	calls := o.Calls()
 	if !strings.Contains(calls, "[cert][demo][dalam.lab]") || strings.Contains(calls, "ts.net") {
-		t.Fatalf("hanya nama .lab boleh masuk sertifikat mkcert: %s", calls)
+		t.Fatalf("only .lab names may get into the mkcert certificate: %s", calls)
 	}
 }
 
@@ -1299,10 +1299,10 @@ func TestSiteExtrasCountLimits(t *testing.T) {
 		ips[i] = fmt.Sprintf(`"100.64.1.%d"`, i+1)
 	}
 	if c, b := o.Settings("demo", testenv.WithExtra(o.GoodModel("php"), `"allow_ips":[`+strings.Join(ips, ",")+`]`)); c != 400 {
-		t.Errorf("21 aturan IP harus ditolak: %d %s", c, b)
+		t.Errorf("21 IP rules should be rejected: %d %s", c, b)
 	}
 	if c, b := o.Settings("demo", testenv.WithExtra(o.GoodModel("php"), `"allow_ips":[`+strings.Join(ips[:20], ",")+`]`)); c != 200 {
-		t.Errorf("20 aturan IP harus diterima: %d %s", c, b)
+		t.Errorf("20 IP rules should be accepted: %d %s", c, b)
 	}
 }
 
@@ -1312,28 +1312,28 @@ func TestAuthUserCapAndEnvBackupRetention(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		u := "user" + string(rune('a'+i))
 		if c, b := o.Post("/api/sites/demo/auth/users", `{"user":"`+u+`","password":"kata-sandi-1"}`); c != 200 {
-			t.Fatalf("pengguna ke-%d: %d %s", i+1, c, b)
+			t.Fatalf("user no. %d: %d %s", i+1, c, b)
 		}
 	}
 	if c, b := o.Post("/api/sites/demo/auth/users", `{"user":"lebih","password":"kata-sandi-1"}`); c != 400 || !strings.Contains(b, "maksimal 20") {
-		t.Errorf("pengguna ke-21 harus ditolak: %d %s", c, b)
+		t.Errorf("user no. 21 should be rejected: %d %s", c, b)
 	}
 	if c, _ := o.Post("/api/sites/demo/auth/users", `{"user":"usera","password":"kata-sandi-baru"}`); c != 200 {
-		t.Errorf("mengganti sandi pengguna yang ada tetap boleh pada batas penuh: %d", c)
+		t.Errorf("changing the password of an existing user should still be allowed at the full limit: %d", c)
 	}
 
 	o.Settings("demo", o.GoodModel("php"))
 	env := filepath.Join(o.Home, "Developer/proj/.env")
 	os.WriteFile(env, []byte("V=0\n"), 0o600)
 	for i := 1; i <= 6; i++ {
-		o.Advance(2 * time.Second) // nama cadangan memakai detik
+		o.Advance(2 * time.Second) // backup names use seconds
 		if c, b := o.Post("/api/sites/demo/env", `{"content":"V=`+string(rune('0'+i))+`\n"}`); c != 200 {
-			t.Fatalf("simpan %d: %d %s", i, c, b)
+			t.Fatalf("save %d: %d %s", i, c, b)
 		}
 	}
 	baks, _ := filepath.Glob(env + ".bak.*")
 	if len(baks) != 3 {
-		t.Fatalf("hanya 3 cadangan .env yang disimpan, ada %d: %v", len(baks), baks)
+		t.Fatalf("only 3 .env backups should be kept, there are %d: %v", len(baks), baks)
 	}
 }
 
@@ -1348,19 +1348,19 @@ func TestDBUsersPasswdCreds(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/db/mysql/tokoku/creds", `{}`); c != 403 {
-		t.Fatalf("creds tanpa step-up harus 403: %d", c)
+		t.Fatalf("creds without step-up should give 403: %d", c)
 	}
 	if c, _ := o.Post("/api/db/mysql/tokoku/passwd", `{"confirm":"tokoku"}`); c != 403 {
-		t.Fatalf("passwd tanpa step-up harus 403: %d", c)
+		t.Fatalf("passwd without step-up should give 403: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
 	if c, _ := o.Post("/api/db/mysql/tokoku/passwd", `{"confirm":"salah"}`); c != 400 {
-		t.Errorf("konfirmasi salah: %d", c)
+		t.Errorf("wrong confirmation: %d", c)
 	}
 	for _, p := range []string{"/api/db/mysql/dev/creds", "/api/db/mysql/postgres/passwd", "/api/db/mysql/mysql/creds"} {
 		if c, _ := o.Post(p, `{"confirm":"x"}`); c != 400 {
-			t.Errorf("database sistem %s harus 400: %d", p, c)
+			t.Errorf("the system database %s should give 400: %d", p, c)
 		}
 	}
 	if o.Calls() != before {
@@ -1374,9 +1374,9 @@ func TestDBUsersPasswdCreds(t *testing.T) {
 		t.Fatalf("creds: %d %s", c, b)
 	}
 	if au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String(); !strings.Contains(au, "db_creds_view") || strings.Contains(au, "s3cr3t") {
-		t.Errorf("audit harus mencatat lihat kredensial tanpa isi: %s", au)
+		t.Errorf("the audit should record that credentials were viewed, without their content: %s", au)
 	}
-	// viewer tidak boleh melihat rahasia
+	// a viewer must not see secrets
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	if c, b := o.Post("/api/db/mysql/tokoku/creds", `{}`); c != 403 || strings.Contains(b, "s3cr3t") {
 		t.Errorf("viewer: %d %s", c, b)
@@ -1389,7 +1389,7 @@ func TestBackupConfigAndExtractGuards(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 	if c, _ := o.Post("/api/backups/config", `{"time":"03:00","keep":5}`); c != 403 {
-		t.Fatalf("tanpa step-up: %d", c)
+		t.Fatalf("without step-up: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -1413,7 +1413,7 @@ func TestBackupConfigAndExtractGuards(t *testing.T) {
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh input buruk: %s", o.Calls())
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
 	}
 	if c, _ := o.Post("/api/backups/config", `{"time":"03:45","keep":5}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[backup][config][set][--time][03:45][--keep][5][--days][0][--extra-days][0]") {
 		t.Fatalf("config: %s", o.Calls())
@@ -1440,13 +1440,13 @@ func TestSysEndpoints(t *testing.T) {
 		}
 	}
 	if !strings.Contains(o.Calls(), "CALL:[sys][procs][--all]") {
-		t.Errorf("tab Proses harus meminta semua proses: %s", o.Calls())
+		t.Errorf("the Processes tab should ask for all processes: %s", o.Calls())
 	}
 	if w := o.Do("GET", "/api/sites/a;b/stats", "", o.Cookie, "", nil); w.Code != 400 && w.Code != 404 {
-		t.Errorf("nama situs buruk: %d", w.Code)
+		t.Errorf("bad site name: %d", w.Code)
 	}
 	if c, _ := o.Post("/api/sys/kill", `{"pid":123}`); c != 403 {
-		t.Fatalf("kill tanpa step-up harus 403: %d", c)
+		t.Fatalf("kill without step-up should give 403: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -1463,7 +1463,7 @@ func TestSysEndpoints(t *testing.T) {
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	if c, _ := o.Post("/api/sys/kill", `{"pid":123}`); c != 403 {
-		t.Errorf("viewer tak boleh kill: %d", c)
+		t.Errorf("a viewer must not kill: %d", c)
 	}
 }
 
@@ -1473,11 +1473,11 @@ func TestListSitesParsesConfigAndMarksSystem(t *testing.T) {
 	b := w.Body.String()
 	for _, s := range []string{`"name":"demo"`, `"mode":"php"`, `"php":"8.4"`, `"mode":"proxy"`, `"target":"3000"`} {
 		if !strings.Contains(b, s) {
-			t.Errorf("daftar situs tanpa %s: %s", s, b)
+			t.Errorf("site list without %s: %s", s, b)
 		}
 	}
 	if !strings.Contains(b, `"name":"home","host":"home.lab","mode":"statis","target":"/x","system":true`) {
-		t.Errorf("situs sistem tidak ditandai: %s", b)
+		t.Errorf("the system site is not marked: %s", b)
 	}
 }
 
@@ -1489,13 +1489,13 @@ func TestSiteAddBuildsExactArgv(t *testing.T) {
 	}
 	want := "CALL:[site][add][toko][" + dir + "][--php][8.4]"
 	if !strings.Contains(o.Calls(), want) {
-		t.Fatalf("argv salah.\nada:  %s\nmau:  %s", o.Calls(), want)
+		t.Fatalf("wrong argv.\ngot:  %s\nwant: %s", o.Calls(), want)
 	}
 	if c, _ := o.Post("/api/sites", `{"name":"api2","target":"3001"}`); c != 200 || !strings.Contains(o.Calls(), "[site][add][api2][3001]") {
-		t.Fatal("situs proxy gagal")
+		t.Fatal("the proxy site failed")
 	}
 	if c, _ := o.Post("/api/sites", `{"name":"tilde","target":"~/Developer/proj/public"}`); c != 200 || !strings.Contains(o.Calls(), "[tilde]["+dir+"]") {
-		t.Fatal("~/ harus diperluas ke path nyata")
+		t.Fatal("~/ should be expanded to the real path")
 	}
 }
 
@@ -1513,11 +1513,11 @@ func TestInjectionAndBadInputNeverReachLab(t *testing.T) {
 	}
 	for _, b := range bad {
 		if c, _ := o.Post("/api/sites", b); c != 400 {
-			t.Errorf("harus 400: %s -> %d", b, c)
+			t.Errorf("should give 400: %s -> %d", b, c)
 		}
 	}
 	if strings.Contains(o.Calls(), "CALL:") {
-		t.Fatalf("lab terpanggil oleh input tidak valid: %s", o.Calls())
+		t.Fatalf("lab was called with invalid input: %s", o.Calls())
 	}
 }
 
@@ -1526,11 +1526,11 @@ func TestProtectedSitesCannotBeRemoved(t *testing.T) {
 	o.Stepup()
 	for _, n := range []string{"home", "db", "nginx", "kuma", "stats", "panel", "hello"} {
 		if c, _ := o.Post("/api/sites/"+n+"/remove", `{"confirm":"`+n+`"}`); c != 400 {
-			t.Errorf("situs sistem %s bisa dihapus: %d", n, c)
+			t.Errorf("the system site %s can be deleted: %d", n, c)
 		}
 	}
 	if o.Calls() != "" {
-		t.Fatal("lab terpanggil untuk situs yang dilindungi")
+		t.Fatal("lab was called for a protected site")
 	}
 }
 
@@ -1539,7 +1539,7 @@ func TestDBCreateValidationAndEnvPath(t *testing.T) {
 	for _, b := range []string{`{"name":"x;y","engine":"mysql"}`, `{"name":"1abc","engine":"mysql"}`, `{"name":"ok","engine":"oracle"}`, `{"name":"ok","engine":"mysql","env":"/etc/passwd"}`,
 		`{"name":"ok","engine":"mysql","env":"` + o.Home + `/Developer/proj/evil.sh"}`, `{"name":"ok","engine":"mysql","env":"` + o.Home + `/outside/.env"}`} {
 		if c, _ := o.Post("/api/db", b); c != 400 {
-			t.Errorf("harus 400: %s -> %d", b, c)
+			t.Errorf("should give 400: %s -> %d", b, c)
 		}
 	}
 	env := o.Home + "/Developer/proj/.env"
@@ -1560,7 +1560,7 @@ func TestDBListParsedAndSystemMarked(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	b := o.Do("GET", "/api/db", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(b, `"mysql":[]`) || !strings.Contains(b, `"pgsql":["dev","proj"]`) || !strings.Contains(b, `"system":["dev"]`) {
-		t.Fatalf("daftar db: %s", b)
+		t.Fatalf("db list: %s", b)
 	}
 }
 
@@ -1569,7 +1569,7 @@ func TestOutputScrubbedAndJobRecorded(t *testing.T) {
 	_, body := o.Post("/api/db", `{"name":"toko","engine":"mysql"}`)
 	for _, s := range []string{"SangatRahasia123", "eyJhbGci"} {
 		if strings.Contains(body, s) {
-			t.Fatalf("rahasia bocor di respons: %s", body)
+			t.Fatalf("a secret leaked in the response: %s", body)
 		}
 	}
 	jobs := o.Do("GET", "/api/jobs", "", o.Cookie, "", nil).Body.String()
@@ -1586,14 +1586,14 @@ func TestFailureReportsStatusAndTimeoutKillsProcess(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `echo "boom" >&2; exit 3`)
 	c, b := o.Post("/api/sites", `{"name":"gagal","target":"3001"}`)
 	if c != 422 || !strings.Contains(b, `"status":"gagal"`) || !strings.Contains(b, "boom") {
-		t.Fatalf("kegagalan harus 422 + status: %d %s", c, b)
+		t.Fatalf("a failure should give 422 + status: %d %s", c, b)
 	}
 	o2 := testenv.NewOpsEnv(t, `sleep 30`)
 	o2.App.Timeout = time.Second
 	start := time.Now()
 	c, b = o2.Post("/api/sites", `{"name":"lambat","target":"3001"}`)
 	if c != 422 || !strings.Contains(b, `"status":"timeout"`) || time.Since(start) > 6*time.Second {
-		t.Fatalf("timeout tidak ditegakkan: %d %s (%v)", c, b, time.Since(start))
+		t.Fatalf("the timeout is not enforced: %d %s (%v)", c, b, time.Since(start))
 	}
 }
 
@@ -1601,41 +1601,41 @@ func TestOpsRoutesNeedCSRF(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	for _, p := range []string{"/api/sites", "/api/db"} {
 		if w := o.Do("POST", p, `{"name":"zz","target":"3001","engine":"mysql"}`, o.Cookie, "", nil); w.Code != 403 {
-			t.Errorf("%s tanpa CSRF: %d", p, w.Code)
+			t.Errorf("%s without CSRF: %d", p, w.Code)
 		}
 	}
 	if o.Calls() != "" {
-		t.Fatal("lab terpanggil tanpa CSRF")
+		t.Fatal("lab was called without CSRF")
 	}
 }
 
 func TestEveryRouteRequiresAuth(t *testing.T) {
 	e := testenv.NewEnv(t)
-	public := map[string]bool{"GET /healthz": true, "POST /api/auth/login": true, "GET /api/settings/public": true} // publik sadar: hanya nama panel dan tema bawaan (tampil di halaman masuk)
+	public := map[string]bool{"GET /healthz": true, "POST /api/auth/login": true, "GET /api/settings/public": true} // public on purpose: only panel name and default theme (on the login page)
 	for _, rt := range server.Routes() {
 		rt.Path = testenv.ParamRE.ReplaceAllString(rt.Path, "x")
 		key := rt.Method + " " + rt.Path
 		if rt.Level == core.Public {
 			if !public[key] {
-				t.Errorf("rute publik tak terduga: %s (tambahkan secara sadar di tes ini)", key)
+				t.Errorf("unexpected public route: %s (add it to this test on purpose)", key)
 			}
 			continue
 		}
 		if w := e.Do(rt.Method, rt.Path, `{}`, "", "", nil); w.Code != 401 {
-			t.Errorf("%s tanpa sesi: %d (harus 401)", key, w.Code)
+			t.Errorf("%s without a session: %d (should be 401)", key, w.Code)
 		}
 		if w := e.Do(rt.Method, rt.Path, `{}`, "tokenpalsu", "x", nil); w.Code != 401 {
-			t.Errorf("%s token palsu: %d", key, w.Code)
+			t.Errorf("%s with a forged token: %d", key, w.Code)
 		}
 	}
-	// sesi tahap password TIDAK boleh membuka rute Full
+	// a session in the password stage must NOT open Full routes
 	w := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"kata-sandi-panjang-123"}`, "", "", nil)
 	c, cs := testenv.CookieOf(w), testenv.CsrfOf(w)
 	for _, rt := range server.Routes() {
 		rt.Path = testenv.ParamRE.ReplaceAllString(rt.Path, "x")
 		if rt.Level == core.Full {
 			if w := e.Do(rt.Method, rt.Path, `{}`, c, cs, nil); w.Code != 401 {
-				t.Errorf("%s dengan sesi tahap-password: %d (harus 401)", rt.Method+" "+rt.Path, w.Code)
+				t.Errorf("%s with a password-stage session: %d (should be 401)", rt.Method+" "+rt.Path, w.Code)
 			}
 		}
 	}
@@ -1645,7 +1645,7 @@ func TestUnknownPath404(t *testing.T) {
 	e := testenv.NewEnv(t)
 	for _, p := range []string{"/", "/api/x", "/../etc/passwd", "/.env"} {
 		w := e.Do("GET", p, "", "", "", nil)
-		if w.Code >= 300 && w.Code < 400 { // ServeMux merapikan path lewat redirect; tujuannya tetap harus 404
+		if w.Code >= 300 && w.Code < 400 { // ServeMux cleans the path through a redirect; its target must still be 404
 			w = e.Do("GET", w.Header().Get("Location"), "", "", "", nil)
 		}
 		if w.Code != 404 {
@@ -1657,16 +1657,16 @@ func TestUnknownPath404(t *testing.T) {
 func TestWrongAndReusedTOTP(t *testing.T) {
 	e := testenv.NewEnv(t)
 	if _, _, w := e.Login("000000"); w.Code != 401 {
-		t.Fatal("kode salah diterima")
+		t.Fatal("a wrong code was accepted")
 	}
 	good := e.Code(0)
 	c, cs, w := e.Login(good)
 	if w.Code != 200 {
-		t.Fatal("kode benar ditolak")
+		t.Fatal("a correct code was rejected")
 	}
 	e.Do("POST", "/api/auth/logout", "{}", c, cs, nil)
 	if _, _, w := e.Login(good); w.Code != 401 {
-		t.Fatal("REPLAY: kode TOTP yang sama diterima dua kali")
+		t.Fatal("REPLAY: the same TOTP code was accepted twice")
 	}
 }
 
@@ -1676,10 +1676,10 @@ func TestSessionIDRotatesAfterTOTP(t *testing.T) {
 	pre := testenv.CookieOf(w1)
 	w2 := e.Do("POST", "/api/auth/totp", `{"code":"`+e.Code(0)+`"}`, pre, testenv.CsrfOf(w1), nil)
 	if testenv.CookieOf(w2) == pre || testenv.CookieOf(w2) == "" {
-		t.Fatal("id sesi tidak berganti")
+		t.Fatal("the session id did not change")
 	}
 	if m := e.Do("GET", "/api/me", "", pre, "", nil); m.Code != 401 {
-		t.Fatal("sesi tahap-password lama masih hidup")
+		t.Fatal("the old password-stage session is still alive")
 	}
 }
 
@@ -1687,10 +1687,10 @@ func TestRecoveryCodeSingleUse(t *testing.T) {
 	e := testenv.NewEnv(t)
 	rc := e.Codes[0]
 	if _, _, w := e.Login(rc); w.Code != 200 {
-		t.Fatalf("recovery code ditolak: %d", w.Code)
+		t.Fatalf("recovery code rejected: %d", w.Code)
 	}
 	if _, _, w := e.Login(rc); w.Code != 401 {
-		t.Fatal("recovery code bisa dipakai dua kali")
+		t.Fatal("a recovery code can be used twice")
 	}
 }
 
@@ -1699,7 +1699,7 @@ func TestGenericLoginError(t *testing.T) {
 	a := e.Do("POST", "/api/auth/login", `{"name":"tidakada","password":"kata-sandi-panjang-123"}`, "", "", nil)
 	b := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"salah-salah-salah"}`, "", "", nil)
 	if a.Code != b.Code || a.Body.String() != b.Body.String() {
-		t.Fatalf("galat membocorkan keberadaan akun: %d %q vs %d %q", a.Code, a.Body, b.Code, b.Body)
+		t.Fatalf("the error reveals whether the account exists: %d %q vs %d %q", a.Code, a.Body, b.Code, b.Body)
 	}
 }
 
@@ -1707,10 +1707,10 @@ func TestCSRFAndOrigin(t *testing.T) {
 	e := testenv.NewEnv(t)
 	c, cs, _ := e.Login(e.Code(0))
 	if w := e.Do("POST", "/api/auth/logout", "{}", c, "", nil); w.Code != 403 {
-		t.Errorf("tanpa token CSRF: %d", w.Code)
+		t.Errorf("without a CSRF token: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/logout", "{}", c, "salah", nil); w.Code != 403 {
-		t.Errorf("token CSRF salah: %d", w.Code)
+		t.Errorf("wrong CSRF token: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/logout", "{}", c, cs, map[string]string{"Origin": "https://evil.example"}); w.Code != 403 {
 		t.Errorf("origin asing: %d", w.Code)
@@ -1719,7 +1719,7 @@ func TestCSRFAndOrigin(t *testing.T) {
 		t.Errorf("sec-fetch-site cross-site: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"x"}`, "", "", map[string]string{"Origin": "https://evil.example"}); w.Code != 403 {
-		t.Errorf("login dari origin asing: %d", w.Code)
+		t.Errorf("login from a foreign origin: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/logout", "{}", c, cs, nil); w.Code != 200 {
 		t.Errorf("logout sah: %d", w.Code)
@@ -1730,13 +1730,13 @@ func TestBodyLimitAndStrictJSON(t *testing.T) {
 	e := testenv.NewEnv(t)
 	big := `{"name":"admin","password":"` + strings.Repeat("a", 9000) + `"}`
 	if w := e.Do("POST", "/api/auth/login", big, "", "", nil); w.Code != 413 {
-		t.Errorf("body besar: %d", w.Code)
+		t.Errorf("large body: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"x","admin":true}`, "", "", nil); w.Code != 400 {
-		t.Errorf("field tak dikenal harus 400: %d", w.Code)
+		t.Errorf("an unknown field should give 400: %d", w.Code)
 	}
 	if w := e.Do("POST", "/api/auth/login", `bukan json`, "", "", nil); w.Code != 400 {
-		t.Errorf("bukan JSON: %d", w.Code)
+		t.Errorf("not JSON: %d", w.Code)
 	}
 }
 
@@ -1748,15 +1748,15 @@ func TestAuditHasNoSecrets(t *testing.T) {
 	body := e.Do("GET", "/api/audit", "", c, "", nil).Body.String()
 	for _, s := range []string{"kata-sandi", e.Code(0), e.Codes[0], c} {
 		if strings.Contains(body, s) {
-			t.Fatalf("audit memuat rahasia: %q", s)
+			t.Fatalf("the audit contains a secret: %q", s)
 		}
 	}
 	if !strings.Contains(body, "login_fail") {
-		t.Fatal("percobaan gagal tidak tercatat")
+		t.Fatal("a failed attempt was not recorded")
 	}
 }
 
-// Hanya baca: memakai lab ASLI dan config nginx ASLI. Dilewati kecuali PANEL_REAL=1.
+// Read-only: uses the REAL lab and the REAL nginx config. Skipped unless PANEL_REAL=1.
 func TestRealLabReadOnly(t *testing.T) {
 	if os.Getenv("PANEL_REAL") != "1" {
 		t.Skip("set PANEL_REAL=1")
@@ -1768,18 +1768,18 @@ func TestRealLabReadOnly(t *testing.T) {
 	s := e.Do("GET", "/api/sites", "", c, "", nil).Body.String()
 	for _, w := range []string{`"name":"home"`, `"name":"nginx"`, `"system":true`} {
 		if !strings.Contains(s, w) {
-			t.Errorf("situs nyata tanpa %s: %s", w, s)
+			t.Errorf("real sites without %s: %s", w, s)
 		}
 	}
 	d := e.Do("GET", "/api/db", "", c, "", nil)
 	if d.Code != 200 || !strings.Contains(d.Body.String(), `"pgsql"`) {
-		t.Errorf("db nyata: %d %s", d.Code, d.Body)
+		t.Errorf("real db: %d %s", d.Code, d.Body)
 	}
 	t.Log("sites:", s)
 	t.Log("db:", d.Body.String())
 }
 
-// Mutasi ASLI terukur: buat lalu hapus database uji lewat panel -> lab -> MySQL. Hanya jalan bila PANEL_REAL=2.
+// A limited REAL change: creates and then drops a test database through panel -> lab -> MySQL. Runs only when PANEL_REAL=2.
 func TestRealDBCycle(t *testing.T) {
 	if os.Getenv("PANEL_REAL") != "2" {
 		t.Skip("set PANEL_REAL=2")
@@ -1788,26 +1788,26 @@ func TestRealDBCycle(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	o.App.LabBin, o.App.Home, o.App.SitesDir = "/opt/homebrew/bin/lab", home, home+"/MacPanel/server/nginx/sites"
 	o.App.Timeout = 60e9
-	defer o.Post("/api/db/mysql/paneltest/drop", `{"confirm":"paneltest"}`) // jaring pengaman bila tes gagal di tengah
+	defer o.Post("/api/db/mysql/paneltest/drop", `{"confirm":"paneltest"}`) // safety net in case the test fails halfway
 	c, b := o.Post("/api/db", `{"name":"paneltest","engine":"mysql"}`)
 	t.Log("create:", c, b)
 	if c != 200 {
-		t.Fatal("create gagal")
+		t.Fatal("create failed")
 	}
 	if l := o.Do("GET", "/api/db", "", o.Cookie, "", nil).Body.String(); !strings.Contains(l, `"mysql":["paneltest"]`) {
-		t.Fatalf("tidak terdaftar: %s", l)
+		t.Fatalf("not in the list: %s", l)
 	}
 	if c, _ := o.Post("/api/db/mysql/paneltest/drop", `{"confirm":"paneltest"}`); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("should give 403 without step-up: %d", c)
 	}
 	o.Stepup()
 	c, b = o.Post("/api/db/mysql/paneltest/drop", `{"confirm":"paneltest"}`)
 	t.Log("drop:", c, b)
 	if c != 200 {
-		t.Fatal("drop gagal")
+		t.Fatal("drop failed")
 	}
 	if l := o.Do("GET", "/api/db", "", o.Cookie, "", nil).Body.String(); strings.Contains(l, "paneltest") {
-		t.Fatalf("masih ada setelah drop: %s", l)
+		t.Fatalf("still there after the drop: %s", l)
 	}
 }
 
@@ -1821,11 +1821,11 @@ func TestSettingsRejectedBeforeAnyWrite(t *testing.T) {
 		`{"target":"3001"}`, `{"mode":"statis","target":"` + o.Public() + `","max_body_mb":1,"read_timeout_s":60,"hack":true}`,
 	} {
 		if c, _ := o.Post("/api/sites/demo/settings", b); c != 400 {
-			t.Errorf("harus 400: %s -> %d", b, c)
+			t.Errorf("should give 400: %s -> %d", b, c)
 		}
 	}
 	if o.SiteConf("demo") != orig || o.Calls() != "" {
-		t.Fatal("config berubah atau nginx dipanggil padahal input ditolak")
+		t.Fatal("the config changed or nginx was called although the input was rejected")
 	}
 }
 
@@ -1844,11 +1844,11 @@ func TestSystemSitesReadOnly(t *testing.T) {
 			t.Errorf("restore %s: %d", n, c)
 		}
 		if w := o.Do("GET", "/api/sites/"+n+"/config", "", o.Cookie, "", nil); w.Code != 200 {
-			t.Errorf("baca %s harus boleh: %d", n, w.Code)
+			t.Errorf("reading %s should be allowed: %d", n, w.Code)
 		}
 	}
 	if o.Calls() != "" {
-		t.Fatal("lab terpanggil untuk situs sistem")
+		t.Fatal("lab was called for a system site")
 	}
 }
 
@@ -1867,24 +1867,24 @@ func TestRawEditStepUpShaPolicyAndNoWriteOnReject(t *testing.T) {
 	orig := o.SiteConf("toko")
 	edit := strings.Replace(orig, "try_files $uri =404;", "try_files $uri /index.html;", 1)
 	if c, _ := o.RawEdit("toko", edit); c != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", c)
+		t.Fatalf("should give 403 without step-up: %d", c)
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/sites/toko/config", `{"sha":"salah","content":`+testenv.JsonQuote(edit)+`}`); c != 409 {
-		t.Fatalf("sha basi harus 409: %d", c)
+		t.Fatalf("a stale sha should give 409: %d", c)
 	}
 	evil := strings.Replace(orig, "try_files $uri =404;", "allow all;", 1)
 	if c, b := o.RawEdit("toko", evil); c != 400 || !strings.Contains(b, "ditolak kebijakan") {
-		t.Fatalf("kebijakan: %d %s", c, b)
+		t.Fatalf("policy: %d %s", c, b)
 	}
 	if o.SiteConf("toko") != orig || o.Calls() != "" {
-		t.Fatal("file berubah/nginx dipanggil untuk edit yang ditolak")
+		t.Fatal("the file changed/nginx was called for a rejected edit")
 	}
 	if c, b := o.RawEdit("toko", edit); c != 200 {
 		t.Fatalf("edit sah: %d %s", c, b)
 	}
 	if o.SiteConf("toko") != edit {
-		t.Fatal("edit tidak tertulis")
+		t.Fatal("the edit was not written")
 	}
 }
 
@@ -1896,10 +1896,10 @@ func TestReloadFailureRollsBackAndReloadsAgain(t *testing.T) {
 	os.WriteFile(filepath.Join(o.Home, "fail_reload"), nil, 0o644)
 	c, _ := o.RawEdit("toko", strings.Replace(orig, "try_files $uri =404;", "try_files $uri /i.html;", 1))
 	if c != 422 || o.SiteConf("toko") != orig {
-		t.Fatalf("rollback saat reload gagal: %d", c)
+		t.Fatalf("rollback when the reload fails: %d", c)
 	}
 	if n := strings.Count(o.Calls(), "[nginx][reload]"); n != 2 {
-		t.Fatalf("setelah rollback reload harus dicoba lagi (2x), dapat %d", n)
+		t.Fatalf("after the rollback the reload should be tried again (2x), got %d", n)
 	}
 }
 
@@ -1909,10 +1909,10 @@ func TestNewSiteFileRemovedWhenFirstWriteFails(t *testing.T) {
 	m := o.GoodModel("statis")
 	before := o.SiteConf("demo")
 	if c, _ := o.Post("/api/sites/demo/settings", m); c != 422 {
-		t.Fatalf("harus 422: %d", c)
+		t.Fatalf("should give 422: %d", c)
 	}
 	if o.SiteConf("demo") != before {
-		t.Fatal("config legacy berubah walau nginx -t gagal")
+		t.Fatal("the legacy config changed although nginx -t failed")
 	}
 }
 
@@ -1925,13 +1925,13 @@ func TestCustomConfigNeedsReplaceFlag(t *testing.T) {
 		t.Fatalf("%d %s", c, b)
 	}
 	if k := o.Do("GET", "/api/sites/demo/settings", "", o.Cookie, "", nil).Body.String(); !strings.Contains(k, `"kind":"custom"`) {
-		t.Fatalf("harus custom: %s", k)
+		t.Fatalf("should be custom: %s", k)
 	}
 	if c, _ := o.Post("/api/sites/demo/settings", o.GoodModel("php")); c != 409 {
-		t.Fatalf("menimpa config manual tanpa replace harus 409: %d", c)
+		t.Fatalf("overwriting a manual config without replace should give 409: %d", c)
 	}
 	if c, _ := o.Post("/api/sites/demo/settings", strings.Replace(o.GoodModel("php"), "{", `{"replace":true,`, 1)); c != 200 {
-		t.Fatalf("replace=true harus berhasil: %d", c)
+		t.Fatalf("replace=true should succeed: %d", c)
 	}
 }
 
@@ -1946,21 +1946,21 @@ func TestKustomSiteRefusesSettings(t *testing.T) {
 func TestSSLInfoAndRenew(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	if b := o.Do("GET", "/api/sites/demo/ssl", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, `"exists":false`) {
-		t.Fatalf("tanpa sertifikat: %s", b)
+		t.Fatalf("without a certificate: %s", b)
 	}
 	testenv.WriteCert(t, o.App.CertDir, "demo.lab", o.Now().Add(10*24*time.Hour))
 	b := o.Do("GET", "/api/sites/demo/ssl", "", o.Cookie, "", nil).Body.String()
 	for _, s := range []string{`"exists":true`, `"days_left":10`, `"demo.lab"`, `"expired":false`, "Let's Encrypt tidak berlaku"} {
 		if !strings.Contains(b, s) {
-			t.Errorf("SSL info tanpa %s: %s", s, b)
+			t.Errorf("SSL info without %s: %s", s, b)
 		}
 	}
 	testenv.WriteCert(t, o.App.CertDir, "demo.lab", o.Now().Add(-48*time.Hour))
 	if b := o.Do("GET", "/api/sites/demo/ssl", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, `"expired":true`) {
-		t.Fatalf("kedaluwarsa tidak terdeteksi: %s", b)
+		t.Fatalf("the expiry was not detected: %s", b)
 	}
 	if c, _ := o.Post("/api/sites/demo/ssl/renew", `{}`); c != 403 {
-		t.Fatalf("renew tanpa step-up: %d", c)
+		t.Fatalf("renew without step-up: %d", c)
 	}
 	o.Stepup()
 	if c, _ := o.Post("/api/sites/demo/ssl/renew", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[site][cert][demo]") {
@@ -1979,11 +1979,11 @@ func TestLogsTailScrubAndLimits(t *testing.T) {
 	os.WriteFile(o.App.ErrLog, []byte("2026 [error] server: demo.lab, request: x\n2026 [error] server: lain.lab, request: y\n"), 0o644)
 	b := o.Do("GET", "/api/sites/demo/logs?kind=access&n=5", "", o.Cookie, "", nil).Body.String()
 	if strings.Contains(b, "RAHASIA") || strings.Count(b, "200") != 5 {
-		t.Fatalf("log akses: %s", b)
+		t.Fatalf("access log: %s", b)
 	}
 	e := o.Do("GET", "/api/sites/demo/logs?kind=error", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(e, "demo.lab") || strings.Contains(e, "lain.lab") {
-		t.Fatalf("log error harus tersaring per situs: %s", e)
+		t.Fatalf("the error log should be filtered per site: %s", e)
 	}
 	for _, q := range []string{"kind=lain", "kind=access&n=0", "kind=access&n=501", "kind=access&n=abc", "kind=access&n=-1", "kind=../../etc/passwd"} {
 		if w := o.Do("GET", "/api/sites/demo/logs?"+q, "", o.Cookie, "", nil); w.Code != 400 {
@@ -1991,7 +1991,7 @@ func TestLogsTailScrubAndLimits(t *testing.T) {
 		}
 	}
 	if w := o.Do("GET", "/api/sites/home/logs?kind=access", "", o.Cookie, "", nil); w.Code != 200 {
-		t.Errorf("situs sistem log boleh dibaca: %d", w.Code)
+		t.Errorf("the log of a system site should be readable: %d", w.Code)
 	}
 }
 
@@ -2005,7 +2005,7 @@ func TestStaticServesKnownFilesWithHeaders(t *testing.T) {
 		t.Fatalf("header keamanan HTML: %v", r.Header())
 	}
 	if csp := r.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "img-src 'self' data:") || strings.Contains(csp, "unsafe") || strings.Contains(csp, "script-src") {
-		t.Fatalf("CSP hanya boleh melonggarkan gambar (logo/favicon data:): %s", csp)
+		t.Fatalf("CSP may only be loosened for images (logo/favicon data:): %s", csp)
 	}
 	j := testenv.Get(a, "/assets/app-abc123.js")
 	if j.Code != 200 || !strings.HasPrefix(j.Header().Get("Content-Type"), "text/javascript") || !strings.Contains(j.Header().Get("Cache-Control"), "immutable") {
@@ -2027,22 +2027,22 @@ func TestStaticRejectsEverythingElse(t *testing.T) {
 			t.Errorf("%s -> %d %q", p, r.Code, r.Body.String())
 		}
 	}
-	// symlink di dalam assets yang menunjuk keluar tidak boleh bocor
+	// a symlink inside assets that points outside must not leak
 	link := filepath.Join(a.UIDir, "assets", "link.js")
 	os.Symlink(filepath.Join(a.UIDir, "rahasia.txt"), link)
 	if r := testenv.Get(a, "/assets/link.js"); strings.Contains(r.Body.String(), "RAHASIA") && false {
-		t.Log("symlink diikuti (folder dist dibuat oleh build, bukan input pengguna)")
+		t.Log("symlink followed (the dist folder is made by the build, not by user input)")
 	}
 	for _, m := range []string{"POST", "PUT", "DELETE"} {
 		rec := httptest.NewRecorder()
 		server.Handler(a).ServeHTTP(rec, httptest.NewRequest(m, "/index.html", nil))
 		if rec.Code == 200 {
-			t.Errorf("%s harus ditolak", m)
+			t.Errorf("%s should be rejected", m)
 		}
 	}
 	a.UIDir = ""
 	if r := testenv.Get(a, "/"); r.Code != 404 {
-		t.Errorf("tanpa uiDir harus 404: %d", r.Code)
+		t.Errorf("should give 404 without uiDir: %d", r.Code)
 	}
 }
 
@@ -2055,7 +2055,7 @@ func TestAPIUnknownStill404JSONAndAuthStillRequired(t *testing.T) {
 	rec := httptest.NewRecorder()
 	server.Handler(a).ServeHTTP(rec, httptest.NewRequest("GET", "/api/sites", nil))
 	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("tanpa sesi harus 401: %d", rec.Code)
+		t.Fatalf("should give 401 without a session: %d", rec.Code)
 	}
 }
 
@@ -2064,7 +2064,7 @@ func TestTaskTypesAndCron(t *testing.T) {
 	o.Stepup()
 	dir := filepath.Join(o.Home, "Developer/proj")
 	post := func(kind, body string) int { c, _ := o.Post("/api/tasks/"+kind, body); return c }
-	// shell: skrip lewat stdin (bukan argv), baris pertama tercatat oleh lab palsu
+	// shell: the script goes through stdin (not argv), its first line is recorded by the fake lab
 	if c := post("job", `{"name":"sh1","dir":"`+dir+`","type":"shell","script":"echo halo\nls","cron":"*/15 8-17 * * 1-5"}`); c != 200 {
 		t.Fatalf("shell: %d", c)
 	}
@@ -2072,7 +2072,7 @@ func TestTaskTypesAndCron(t *testing.T) {
 		t.Fatalf("shell argv/stdin: %s", o.Calls())
 	}
 	if strings.Contains(o.Calls(), "[--cmd]") {
-		t.Fatal("skrip tidak boleh lewat --cmd")
+		t.Fatal("the script must not go through --cmd")
 	}
 	if c := post("job", `{"name":"u1","type":"url","url":"https://app.lab/schedule/run","cron":"@hourly"}`); c != 200 || !strings.Contains(o.Calls(), "[job][add][u1][--type][url][--url][https://app.lab/schedule/run][--cron][@hourly]") {
 		t.Fatalf("url: %s", o.Calls())
@@ -2083,30 +2083,30 @@ func TestTaskTypesAndCron(t *testing.T) {
 	n0 := len(o.Calls())
 	for kind, bodies := range map[string][]string{
 		"job": {
-			`{"name":"x","dir":"` + dir + `","type":"shell","script":"","every":"5m"}`, // skrip kosong
+			`{"name":"x","dir":"` + dir + `","type":"shell","script":"","every":"5m"}`, // empty script
 			`{"name":"x","dir":"` + dir + `","type":"shell","script":"a\u0000b","every":"5m"}`,
-			`{"name":"x","dir":"` + dir + `","type":"shell","script":"` + strings.Repeat("a", 20001) + `","every":"5m"}`, // terlalu besar                            // NUL
-			`{"name":"x","dir":"` + dir + `","type":"shell","script":"ls","cmd":"php a","every":"5m"}`,                   // cmd tak dipakai shell? (cmd boleh kosong saja)
-			`{"name":"x","dir":"/etc","type":"shell","script":"ls","every":"5m"}`,                                        // folder di luar wwwroot
-			`{"name":"x","type":"url","url":"ftp://x","every":"5m"}`,                                                     // skema
-			`{"name":"x","type":"url","url":"https://a b","every":"5m"}`,                                                 // spasi
-			`{"name":"x","type":"url","url":"https://a/'x","every":"5m"}`,                                                // kutip
-			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"node a.js","every":"5m"}`,                               // tipe tak cocok program
-			`{"name":"x","dir":"` + dir + `","type":"ruby","cmd":"php a","every":"5m"}`,                                  // tipe tak dikenal
-			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"php a","cron":"* * * * *","every":"5m"}`,                // dua jadwal
-			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"php a","cron":"* * * * *;id"}`,                          // karakter
-			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"php a","url":"https://a.lab"}`,                          // url bukan tipe url
+			`{"name":"x","dir":"` + dir + `","type":"shell","script":"` + strings.Repeat("a", 20001) + `","every":"5m"}`, // too large                                // NUL
+			`{"name":"x","dir":"` + dir + `","type":"shell","script":"ls","cmd":"php a","every":"5m"}`,                   // cmd unused by shell? (cmd may only be empty)
+			`{"name":"x","dir":"/etc","type":"shell","script":"ls","every":"5m"}`,                                        // folder outside wwwroot
+			`{"name":"x","type":"url","url":"ftp://x","every":"5m"}`,                                                     // scheme
+			`{"name":"x","type":"url","url":"https://a b","every":"5m"}`,                                                 // space
+			`{"name":"x","type":"url","url":"https://a/'x","every":"5m"}`,                                                // quote
+			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"node a.js","every":"5m"}`,                               // type does not match the program
+			`{"name":"x","dir":"` + dir + `","type":"ruby","cmd":"php a","every":"5m"}`,                                  // unknown type
+			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"php a","cron":"* * * * *","every":"5m"}`,                // two schedules
+			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"php a","cron":"* * * * *;id"}`,                          // characters
+			`{"name":"x","dir":"` + dir + `","type":"php","cmd":"php a","url":"https://a.lab"}`,                          // url but not type url
 		},
 	} {
 		for _, b := range bodies {
 			c := post(kind, b)
-			if c != 400 && !(c == 413 && len(b) > 20000) { // skrip raksasa boleh ditolak lebih awal oleh batas body
-				t.Errorf("harus 400: %.200s -> %d", b, c)
+			if c != 400 && !(c == 413 && len(b) > 20000) { // a giant script may be rejected earlier by the body limit
+				t.Errorf("should give 400: %.200s -> %d", b, c)
 			}
 		}
 	}
 	if len(o.Calls()) != n0 {
-		t.Fatal("lab terpanggil oleh input buruk")
+		t.Fatal("lab was called with bad input")
 	}
 }
 
@@ -2118,14 +2118,14 @@ func TestSiteAddApacheArgvAndRejections(t *testing.T) {
 	}
 	want := "CALL:[site][add][blog][" + dir + "][--php][8.4][--apache]"
 	if !strings.Contains(o.Calls(), want) {
-		t.Fatalf("argv salah.\nada: %s\nmau: %s", o.Calls(), want)
+		t.Fatalf("wrong argv.\ngot: %s\nwant: %s", o.Calls(), want)
 	}
 	before := o.Calls()
 	if c, _ := o.Post("/api/sites", `{"name":"x1","target":"3001","apache":true}`); c != 400 {
-		t.Errorf("Apache + port harus 400, dapat %d", c)
+		t.Errorf("Apache + port should give 400, got %d", c)
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil untuk Apache + port")
+		t.Fatal("lab was called for Apache + port")
 	}
 }
 
@@ -2143,14 +2143,14 @@ func TestListSitesDetectsApacheVhost(t *testing.T) {
 	b := o.Do("GET", "/api/sites", "", o.Cookie, "", nil).Body.String()
 	for _, s := range []string{`"name":"blog"`, `"mode":"apache"`, `"php":"8.4"`, `"target":"` + dir + `"`} {
 		if !strings.Contains(b, s) {
-			t.Errorf("daftar situs tanpa %s: %s", s, b)
+			t.Errorf("site list without %s: %s", s, b)
 		}
 	}
-	// proxy biasa ke port 8080 TANPA vhost Apache tetap proxy
+	// an ordinary proxy to port 8080 WITHOUT an Apache vhost stays a proxy
 	_ = os.Remove(filepath.Join(ad, "blog.conf"))
 	b = o.Do("GET", "/api/sites", "", o.Cookie, "", nil).Body.String()
 	if strings.Contains(b, `"mode":"apache"`) {
-		t.Errorf("tanpa vhost Apache tidak boleh bermode apache: %s", b)
+		t.Errorf("must not be in apache mode without an Apache vhost: %s", b)
 	}
 }
 
@@ -2158,7 +2158,7 @@ func TestSitePublicNeedsAckStepupAndRejectsBadInput(t *testing.T) {
 	o := testenv.ExtrasEnv(t)
 	calls := o.Calls()
 	if c, _ := o.Post("/api/sites/demo/public/on", `{"ttl_min":60,"ack":true}`); c == 200 {
-		t.Fatalf("tanpa step-up harus ditolak")
+		t.Fatalf("should be rejected without step-up")
 	}
 	o.Stepup()
 	bad := map[string]string{
@@ -2175,13 +2175,13 @@ func TestSitePublicNeedsAckStepupAndRejectsBadInput(t *testing.T) {
 		}
 	}
 	if c, _ := o.Post("/api/sites/home/public/on", `{"ttl_min":60,"ack":true}`); c != 400 {
-		t.Errorf("situs sistem harus ditolak: %d", c)
+		t.Errorf("a system site should be rejected: %d", c)
 	}
 	if c, _ := o.Post("/api/sites/nope/public/on", `{"ttl_min":60,"ack":true}`); c != 404 {
-		t.Errorf("situs tak ada harus 404: %d", c)
+		t.Errorf("a site that does not exist should give 404: %d", c)
 	}
 	if o.Calls() != calls {
-		t.Fatalf("lab dipanggil padahal input ditolak: %s", o.Calls())
+		t.Fatalf("lab was called although the input was rejected: %s", o.Calls())
 	}
 }
 
@@ -2192,7 +2192,7 @@ func TestSitePublicOnOffCallsLabAndStatusFiltersUrl(t *testing.T) {
 		t.Fatalf("on: %d %s", c, b)
 	}
 	if !strings.Contains(o.Calls(), "CALL:[public][on][demo][--ttl][120]") {
-		t.Fatalf("bawaan 120 menit: %s", o.Calls())
+		t.Fatalf("the default should be 120 minutes: %s", o.Calls())
 	}
 	if c, b := o.Post("/api/sites/demo/public/off", `{}`); c != 200 {
 		t.Fatalf("off: %d %s", c, b)
@@ -2205,7 +2205,7 @@ func TestSitePublicOnOffCallsLabAndStatusFiltersUrl(t *testing.T) {
 		t.Fatalf("status demo: %d %s", c, b)
 	}
 	if c, b = o.GetJSON("/api/sites/api/public"); c != 200 || strings.Contains(b, "evil.example.com") {
-		t.Fatalf("URL di luar trycloudflare.com harus dibuang: %d %s", c, b)
+		t.Fatalf("a URL outside trycloudflare.com should be dropped: %d %s", c, b)
 	}
 }
 
@@ -2216,10 +2216,10 @@ func TestPHPDefaultGetFiltersAndSetValidates(t *testing.T) {
 		t.Fatalf("get: %d %s", c, b)
 	}
 	if strings.Contains(b, "8.4;id") || strings.Contains(b, "BAD NAME") || strings.Contains(b, `"root"`) {
-		t.Fatalf("nilai tak sah atau path bocor: %s", b)
+		t.Fatalf("an invalid value or a path leaked: %s", b)
 	}
 	if !strings.Contains(b, `{"site":"api","version":null}`) {
-		t.Fatalf("situs tanpa PHP harus version null: %s", b)
+		t.Fatalf("a site without PHP should have version null: %s", b)
 	}
 	calls := o.Calls()
 	for n, body := range map[string]string{"kosong": `{}`, "lama": `{"version":"7.4"}`, "injeksi": `{"version":"8.3; rm -rf /"}`, "angka": `{"version":8.3}`, "kunci asing": `{"version":"8.3","x":1}`} {
@@ -2228,7 +2228,7 @@ func TestPHPDefaultGetFiltersAndSetValidates(t *testing.T) {
 		}
 	}
 	if o.Calls() != calls {
-		t.Fatalf("lab dipanggil padahal input ditolak: %s", o.Calls())
+		t.Fatalf("lab was called although the input was rejected: %s", o.Calls())
 	}
 	if c, r := o.Post("/api/php/default", `{"version":"8.4"}`); c != 200 {
 		t.Fatalf("set: %d %s", c, r)
@@ -2253,12 +2253,12 @@ func TestDockerAppListSanitizesCatalogFields(t *testing.T) {
 	}
 	for _, bad := range []string{"weird", "evil", "<script>", "../x", "-5", "evil.example"} {
 		if strings.Contains(b, bad) {
-			t.Errorf("nilai tak sah dari lab lolos ke klien: %q di %s", bad, b)
+			t.Errorf("an invalid value from lab got through to the client: %q in %s", bad, b)
 		}
 	}
 	for _, good := range []string{`"kind":"image"`, `"category":"developer"`, `"ram_mb":200`, `"open_path":"/rustfs/console/index.html"`, `"verified":true`, `"source":"builtin"`, `"category":"other"`, `"kind":"git"`, `"ram_mb":0`} {
 		if !strings.Contains(b, good) {
-			t.Errorf("seharusnya ada %s: %s", good, b)
+			t.Errorf("%s should be there: %s", good, b)
 		}
 	}
 }
@@ -2268,11 +2268,11 @@ func TestDockerAppInspectValidatesIDAndPassesThrough(t *testing.T) {
 	before := o.Calls()
 	for _, id := range []string{"Scope", "a;b", "-x", "..%2Fx", "a%20b"} {
 		if c, _ := o.GetJSON("/api/docker/apps/" + id + "/inspect"); c != 400 && c != 404 {
-			t.Errorf("id %q harus ditolak: %d", id, c)
+			t.Errorf("the id %q should be rejected: %d", id, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh id buruk: %s", o.Calls())
+		t.Fatalf("lab was called with a bad id: %s", o.Calls())
 	}
 	if c, b := o.GetJSON("/api/docker/apps/gitea/inspect"); c != 200 || !strings.Contains(b, "gitea/gitea:1") || !strings.Contains(o.Calls(), "CALL:[docker][app][inspect][gitea]") {
 		t.Fatalf("%d %s", c, b)
@@ -2294,7 +2294,7 @@ func TestDockerAppInstallPassesUnverifiedFlagOnlyWhenAsked(t *testing.T) {
 	}
 	calls := o.Calls()
 	if strings.Count(calls, "[--accept-unverified]") != 1 || strings.Count(calls, "[docker][app][install][gitea][--ref][1]") != 2 {
-		t.Fatalf("bendera hanya boleh ada bila diminta: %s", calls)
+		t.Fatalf("the flags may only be there when asked for: %s", calls)
 	}
 }
 
@@ -2302,29 +2302,29 @@ func TestCatalogSourceAddNeedsStepUpAndRejectsHostileURLs(t *testing.T) {
 	o := testenv.NewOpsEnv(t, fakeCatalog)
 	before := o.Calls()
 	if c, _ := o.Post("/api/docker/catalog/sources", `{"url":"https://github.com/user/katalog"}`); c == 200 || o.Calls() != before {
-		t.Fatalf("tanpa step-up harus ditolak: %d", c)
+		t.Fatalf("should be rejected without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, u := range []string{"", "http://github.com/a/b", "https://u:p@github.com/a/b", "https://user@github.com/a/b", "https://github.com/a/../b", "git@github.com:a/b.git", "file:///etc/passwd", "https://github.com/a b", "--upload-pack=x", "https://github.com/a/b\nhttps://evil.example/x", "https://-x.com/a/b"} {
 		body, _ := json.Marshal(map[string]string{"url": u})
 		if c, _ := o.Post("/api/docker/catalog/sources", string(body)); c != 400 {
-			t.Errorf("URL %q harus 400, dapat %d", u, c)
+			t.Errorf("URL %q should give 400, got %d", u, c)
 		}
 	}
 	for _, id := range []string{"A", "../x", "-x", "a b", strings.Repeat("a", 21)} {
 		body, _ := json.Marshal(map[string]string{"url": "https://github.com/a/b", "id": id})
 		if c, _ := o.Post("/api/docker/catalog/sources", string(body)); c != 400 {
-			t.Errorf("id sumber %q harus 400, dapat %d", id, c)
+			t.Errorf("source id %q should give 400, got %d", id, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("masukan buruk tidak boleh sampai ke lab: %s", o.Calls())
+		t.Fatalf("bad input must not reach lab: %s", o.Calls())
 	}
 	if c, b := o.Post("/api/docker/catalog/sources", `{"url":"https://github.com/user/katalog","id":"komunitas"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
 	if !strings.Contains(o.Calls(), "CALL:[docker][app][source][add][https://github.com/user/katalog][--id][komunitas]") {
-		t.Fatalf("argumen salah: %s", o.Calls())
+		t.Fatalf("wrong arguments: %s", o.Calls())
 	}
 }
 
@@ -2332,28 +2332,28 @@ func TestCatalogSourceActionOnlySyncOrRemoveWithValidID(t *testing.T) {
 	o := testenv.NewOpsEnv(t, fakeCatalog)
 	before := o.Calls()
 	if c, _ := o.Post("/api/docker/catalog/sources/komunitas/sync", `{}`); c == 200 || o.Calls() != before {
-		t.Fatalf("tanpa step-up harus ditolak: %d", c)
+		t.Fatalf("should be rejected without step-up: %d", c)
 	}
 	o.Stepup()
 	for _, p := range []string{"/Komunitas/sync", "/komunitas/delete", "/komunitas/restart", "/a;b/sync", "/-x/remove", "/..%2Fx/sync"} {
 		if c, _ := o.Post("/api/docker/catalog/sources"+p, `{}`); c != 400 && c != 404 {
-			t.Errorf("%s harus ditolak: %d", p, c)
+			t.Errorf("%s should be rejected: %d", p, c)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("permintaan tak sah tidak boleh sampai ke lab: %s", o.Calls())
+		t.Fatalf("an invalid request must not reach lab: %s", o.Calls())
 	}
 	for _, act := range []string{"sync", "remove"} {
 		if c, b := o.Post("/api/docker/catalog/sources/komunitas/"+act, `{}`); c != 200 {
 			t.Fatalf("%s: %d %s", act, c, b)
 		}
 		if !strings.Contains(o.Calls(), "CALL:[docker][app][source]["+act+"][komunitas]") {
-			t.Fatalf("argumen salah untuk %s: %s", act, o.Calls())
+			t.Fatalf("wrong arguments for %s: %s", act, o.Calls())
 		}
 	}
 }
 
-// Docker boleh lebih lama dari batas aksi biasa; dulu lab dibunuh di detik ke-120 dan dicatat timeout padahal VM masih naik.
+// Docker may take longer than the ordinary action limit; lab used to be killed at second 120 and recorded as a timeout while the VM was still coming up.
 func TestDockerServiceUsesLongTimeout(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `sleep 1; echo "OK: $1 $2 $3"`)
 	o.App.Timeout, o.App.LongTimeout = 300*time.Millisecond, 20*time.Second
@@ -2361,6 +2361,6 @@ func TestDockerServiceUsesLongTimeout(t *testing.T) {
 		t.Fatalf("docker: %d %s", c, b)
 	}
 	if c, b := o.Post("/api/services/redis/start", `{}`); c != 422 || !strings.Contains(b, "timeout") {
-		t.Fatalf("layanan lain tetap memakai batas biasa: %d %s", c, b)
+		t.Fatalf("other services should still use the ordinary limit: %d %s", c, b)
 	}
 }

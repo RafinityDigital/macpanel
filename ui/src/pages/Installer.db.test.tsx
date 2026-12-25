@@ -32,14 +32,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("Pasang cepat memilih mesin yang berjalan, bukan yang sekadar terpasang", async () => {
+it("Quick install picks the engine that is running, not one that is merely installed", async () => {
   open("stopped", "running");
   await waitFor(() => expect(db().value).toBe("mysql"));
   expect(db().options[0].disabled).toBe(true);
   expect(go().disabled).toBe(false);
 });
 
-it("Pasang cepat berkata sejak awal bila tidak ada server database yang berjalan", async () => {
+it("Quick install says from the start when no database server is running", async () => {
   open("stopped", "not_installed");
   expect(await screen.findByText(new RegExp(t("ops.in.noDb").slice(0, 40)))).toBeTruthy();
   expect(go().disabled).toBe(true);

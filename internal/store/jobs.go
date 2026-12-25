@@ -8,18 +8,18 @@ import (
 	"time"
 )
 
-// Status job. "antre" = menunggu giliran (aksi panjang berbagi satu kunci), "berjalan" = sedang dieksekusi.
+// Job status. "antre" = waiting for its turn (long actions share one lock), "berjalan" = being run.
 const (
 	JobQueued  = "antre"
 	JobRunning = "berjalan"
-	// JobPartial: sebagian berhasil (lab keluar dengan kode 3 pada aksi yang mendukungnya, mis. update_apply).
+	// JobPartial: partly done (lab exits with code 3 for an action that supports it, e.g. update_apply).
 	JobPartial = "sebagian"
 )
 
 var layerRE = regexp.MustCompile(`^\s*([0-9a-f]{12})\s+(?:Pulling fs layer|Waiting|Downloading|Verifying Checksum|Download complete|Extracting|Pull complete|Already exists)\b`)
 
-// CompactProgress membuang pengulangan baris progres tarik image Docker: tiap layer hanya disimpan baris terakhirnya.
-// Satu pemasangan bisa menulis ratusan KB baris "Downloading ..." yang hampir sama; riwayat hanya perlu hasil akhirnya.
+// CompactProgress drops the repeated progress lines of a Docker image pull: only the last line of every layer is kept. One install can write hundreds of KB of
+// nearly identical "Downloading ..." lines; the history only needs the end result.
 func CompactProgress(out string) string {
 	if !strings.Contains(out, "\n") {
 		return out
@@ -44,22 +44,22 @@ func CompactProgress(out string) string {
 	return strings.Join(keep, "\n")
 }
 
-// FinishJob menutup job dan mencatat waktu selesai. Keluaran dipadatkan (lihat CompactProgress).
+// FinishJob closes a job and records when it finished. The output is compacted (see CompactProgress).
 func (s *Store) FinishJob(id int64, status string, code int, out string, now time.Time) {
 	_, _ = s.DB.Exec("UPDATE jobs SET status=?, code=?, output=?, ended=? WHERE id=?", status, code, CompactProgress(out), now.Unix(), id)
 }
 
-// MarkJobStarted memindahkan job dari antre ke berjalan.
+// MarkJobStarted moves a job from antre to berjalan.
 func (s *Store) MarkJobStarted(id int64, now time.Time) {
 	_, _ = s.DB.Exec("UPDATE jobs SET status=?, started=? WHERE id=? AND status=?", JobRunning, now.Unix(), id, JobQueued)
 }
 
-// SetJobProgress menyimpan keluaran sementara selagi job berjalan. Tidak berpengaruh bila job sudah selesai.
+// SetJobProgress saves the interim output while the job is running. It has no effect when the job has already finished.
 func (s *Store) SetJobProgress(id int64, out string) {
 	_, _ = s.DB.Exec("UPDATE jobs SET output=? WHERE id=? AND status=?", out, id, JobRunning)
 }
 
-// MarkStaleJobs menandai job yang masih antre/berjalan saat panel baru start (prosesnya sudah mati bersama panel).
+// MarkStaleJobs marks jobs that are still antre/berjalan when the panel has just started (their process died together with the panel).
 func (s *Store) MarkStaleJobs(now time.Time) {
 	_, _ = s.DB.Exec("UPDATE jobs SET status='terputus', ended=? WHERE status IN ('berjalan','antre')", now.Unix())
 	_, _ = s.DB.Exec("UPDATE hooks SET last_result='terputus' WHERE last_result='berjalan'")
@@ -81,7 +81,7 @@ func (s *Store) GetJob(id int64) *JobRow {
 	return &j
 }
 
-// AddJob menambah job. berjalan: mulai sekarang; antre: belum mulai; selain itu dianggap selesai seketika.
+// AddJob adds a job. berjalan: starts now; antre: not started yet; anything else counts as finished at once.
 func (s *Store) AddJob(usr, action, status, output string, code int, now time.Time) int64 {
 	var started, ended int64
 	switch status {
@@ -110,17 +110,17 @@ type JobRow struct {
 	Started int64  `json:"started"`
 	Ended   int64  `json:"ended"`
 	Size    int    `json:"size"`
-	// Reason: baris yang menjelaskan kegagalan (hanya di daftar, hanya untuk job yang gagal). Keluaran penuh lewat GetJob.
+	// Reason: the line that explains the failure (only in the list, only for a failed job). The full output comes from GetJob.
 	Reason string `json:"reason,omitempty"`
 }
 
-// ListJobs mengembalikan n job terbaru (tanpa keluaran).
+// ListJobs returns the newest n jobs (without output).
 func (s *Store) ListJobs(n int) []JobRow {
 	pg, _ := s.JobsPage(PageReq{Limit: n})
 	return pg.Rows
 }
 
-// ActiveJobs: job yang antre atau berjalan, terlama dulu (urutan giliran). Tanpa keluaran.
+// ActiveJobs: jobs that are queued or running, oldest first (the order of their turn). Without output.
 func (s *Store) ActiveJobs() []JobRow {
 	rows, err := s.DB.Query("SELECT " + strings.Replace(jobCols, "output", "''", 1) + " FROM jobs WHERE status IN ('berjalan','antre') ORDER BY id LIMIT 50")
 	if err != nil {
@@ -136,10 +136,10 @@ func (s *Store) ActiveJobs() []JobRow {
 	return out
 }
 
-// JobsPage: halaman riwayat job, terbaru dulu. Q mencari di user, aksi, dan status (bukan di keluaran).
-// Keluaran sengaja tidak dikirim di daftar (bisa ratusan KB per baris); ambil lewat GetJob.
+// JobsPage: a page of the job history, newest first. Q searches in user, action and status (not in the output). The output is left out of the list on purpose
+// (it can be hundreds of KB per row); get it through GetJob.
 func (s *Store) JobsPage(p PageReq) (Page[JobRow], error) {
-	// Untuk job yang gagal, ujung keluarannya dibaca untuk mengambil alasannya; yang dikirim hanya satu baris.
+	// For a failed job, the end of its output is read to get the reason; only one line is sent.
 	tail := "CASE WHEN status IN ('gagal','timeout','terputus','" + JobPartial + "') THEN substr(output,-6000) ELSE '' END"
 	return paged(s, "jobs", strings.Replace(jobCols, "output", tail, 1), []string{"usr", "action", "status"}, p,
 		func(r interface{ Scan(...any) error }) (JobRow, int64, error) {
@@ -155,8 +155,8 @@ var (
 	ansiRE     = regexp.MustCompile("\x1b\\[[0-9;]*m")
 )
 
-// FailReason memilih satu baris yang menjelaskan kegagalan dari ujung keluaran job: penolakan lab atau GAGAL (yang terakhir), lalu
-// butir pertama setelah "SEBAGIAN BERHASIL", lalu baris galat alat, dan terakhir baris berisi yang paling akhir.
+// FailReason picks one line that explains the failure from the end of the job output: a refusal by lab or GAGAL (the last one), then the first item after
+// "SEBAGIAN BERHASIL", then an error line from a tool, and finally the last line that is not empty.
 func FailReason(out string) string {
 	var lab, next, last, part string
 	inPart := false
@@ -184,7 +184,7 @@ func FailReason(out string) string {
 	return ""
 }
 
-// PruneJobs membuang job selesai yang lebih tua dari before, menyisakan keepMin terbaru. Job antre/berjalan tidak disentuh.
+// PruneJobs drops finished jobs older than before, keeping the newest keepMin. Queued/running jobs are not touched.
 func (s *Store) PruneJobs(before int64, keepMin int) (int64, error) {
 	if keepMin < 1 {
 		keepMin = 1
@@ -196,11 +196,11 @@ func (s *Store) PruneJobs(before int64, keepMin int) (int64, error) {
 	return r.RowsAffected()
 }
 
-// Status job yang dihitung gagal: kode keluar bukan 0, melewati batas waktu, atau terputus karena panel berhenti.
-// "sebagian" ikut dihitung: hasilnya perlu dibaca dan ditindaklanjuti.
+// Job statuses that count as failed: the exit code is not 0, the time limit was exceeded, or the job was cut off because the panel stopped. "sebagian" counts
+// as well: its result must be read and acted on.
 var JobFailedStatuses = []string{"gagal", "timeout", "terputus", JobPartial}
 
-// DeleteJob menghapus satu job yang sudah selesai. false bila tidak ada atau masih antre/berjalan (keluarannya masih ditulis).
+// DeleteJob deletes one finished job. false when it does not exist or is still queued/running (its output is still being written).
 func (s *Store) DeleteJob(id int64) (bool, error) {
 	r, err := s.DB.Exec("DELETE FROM jobs WHERE id=? AND status NOT IN (?,?)", id, JobRunning, JobQueued)
 	if err != nil {
@@ -210,8 +210,7 @@ func (s *Store) DeleteJob(id int64) (bool, error) {
 	return n == 1, nil
 }
 
-// DeleteJobs menghapus banyak job sekaligus. scope "failed" = hanya yang gagal; "done" = semua yang sudah selesai.
-// Job antre/berjalan tidak pernah dihapus.
+// DeleteJobs deletes many jobs at once. scope "failed" = only the failed ones; "done" = all finished ones. Queued/running jobs are never deleted.
 func (s *Store) DeleteJobs(scope string) (int64, error) {
 	var r sql.Result
 	var err error

@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Selama warmer menghitung, request /api/alerts mendapat hasil sebelumnya tanpa menunggu kunci.
+// While the warmer computes, a request to /api/alerts gets the previous result without waiting for the lock.
 func TestWarmAlertsSkipsWhileRefreshingAndKeepsCache(t *testing.T) {
 	a := &core.App{}
 	al := core.Local[alState](a, "alerts")
@@ -15,14 +15,14 @@ func TestWarmAlertsSkipsWhileRefreshingAndKeepsCache(t *testing.T) {
 	a.Now = func() time.Time { return now }
 	al.cache, al.at, al.refreshing = []Alert{{ID: "lama"}}, now, true
 	done := make(chan struct{})
-	go func() { warmAlerts(a); close(done) }() // refreshing=true: harus langsung kembali tanpa menghitung
+	go func() { warmAlerts(a); close(done) }() // refreshing=true: must return at once without computing
 	select {
 	case <-done:
 	case <-time.After(time.Second):
-		t.Fatal("warmAlerts tidak boleh menunggu saat perhitungan lain berjalan")
+		t.Fatal("warmAlerts must not wait while another computation is running")
 	}
 	got, at := CurrentAlerts(a)
 	if len(got) != 1 || got[0].ID != "lama" || !at.Equal(now) {
-		t.Fatalf("cache yang masih segar harus dipakai apa adanya: %+v %v", got, at)
+		t.Fatalf("a cache that is still fresh should be used as it is: %+v %v", got, at)
 	}
 }

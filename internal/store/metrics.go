@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS netm(t INTEGER NOT NULL, iface TEXT NOT NULL, label T
 
 func r1(v float64) float64 { return math.Round(v*10) / 10 }
 
-// AddSample menyimpan satu sampel. CPU/memori yang gagal dibaca disimpan NULL (bukan 0) supaya grafik tidak berbohong.
+// AddSample stores one sample. CPU/memory that could not be read is stored as NULL (not 0) so that the chart does not lie.
 func (s *Store) AddSample(t int64, cpu, mem, disk, load float64, cpuOK, memOK bool) {
 	var c, m any
 	if cpuOK {

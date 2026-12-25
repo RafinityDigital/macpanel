@@ -15,7 +15,7 @@ interface Props {
 
 const ver = (i: AutoItem) => (i.from && i.to ? `${i.name} ${i.from} → ${i.to}` : `${i.name} ${i.to}`.trim());
 
-/** Pembaruan otomatis: satu sakelar, jadwalnya, apa yang terjadi terakhir kali, dan apa yang sedang menahannya. */
+/** Automatic updates: one switch, the schedule, what happened last time, and what is holding it back. */
 export default function AutoCard({ data: s, error, loading, reload }: Props) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,7 @@ export default function AutoCard({ data: s, error, loading, reload }: Props) {
   );
 }
 
-/** Hanya satu keadaan yang ditampilkan: yang paling menentukan apa yang terjadi berikutnya. */
+/** Only one state is shown: the one that matters most for what happens next. */
 function Condition({ s, busy, onAck }: { s: AutoStatus; busy: boolean; onAck: () => void }) {
   const t = useT();
   if (s.hold) {

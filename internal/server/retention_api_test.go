@@ -30,10 +30,10 @@ func TestHistoryStorageReadAndAuth(t *testing.T) {
 		t.Fatal(err)
 	}
 	if v.DBBytes <= 0 || v.MaxDays != 3650 || v.AuditDays != 365 || v.JobsDays != 90 || len(v.Tables) != 6 {
-		t.Fatalf("isi: %+v", v)
+		t.Fatalf("content: %+v", v)
 	}
 	if code, _ := o.As("", "", "GET", "/api/history/storage", ""); code != 401 {
-		t.Fatalf("anonim GET harus 401, dapat %d", code)
+		t.Fatalf("anonymous GET should give 401, got %d", code)
 	}
 }
 
@@ -41,10 +41,10 @@ func TestSetRetentionValidationStepupAudit(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	good := `{"audit_days":200,"jobs_days":30}`
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/history/retention", good); code != 403 {
-		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
+		t.Fatalf("should give 403 without step-up, got %d", code)
 	}
 	if o.App.Store.Setting("retention.audit_days", "") != "" {
-		t.Fatal("tanpa step-up tidak boleh mengubah pengaturan")
+		t.Fatal("must not change settings without step-up")
 	}
 	o.Stepup()
 	bad := []string{
@@ -54,26 +54,26 @@ func TestSetRetentionValidationStepupAudit(t *testing.T) {
 	}
 	for _, b := range bad {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/history/retention", b); code != 400 {
-			t.Errorf("harus 400: %s -> %d", b, code)
+			t.Errorf("should give 400: %s -> %d", b, code)
 		}
 	}
 	if o.App.Store.Setting("retention.audit_days", "") != "" || o.App.Store.Setting("retention.jobs_days", "") != "" {
-		t.Fatal("masukan tidak sah tidak boleh tersimpan")
+		t.Fatal("invalid input must not be stored")
 	}
 	for _, b := range []string{`{"audit_days":90,"jobs_days":7}`, `{"audit_days":3650,"jobs_days":3650}`} {
 		if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/history/retention", b); code != 200 {
-			t.Fatalf("batas sah %s: %d %s", b, code, body)
+			t.Fatalf("valid limit %s: %d %s", b, code, body)
 		}
 	}
 	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/history/retention", good); code != 200 || !strings.Contains(body, `"audit_days":200`) {
 		t.Fatalf("valid: %d %s", code, body)
 	}
 	if o.App.Store.Setting("retention.audit_days", "") != "200" || o.App.Store.Setting("retention.jobs_days", "") != "30" {
-		t.Fatal("pengaturan tidak tersimpan")
+		t.Fatal("the settings were not saved")
 	}
 	au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(au, "retention_set") || !strings.Contains(au, "3650") {
-		t.Fatalf("audit harus mencatat perubahan: %.300s", au)
+		t.Fatalf("the audit should record the change: %.300s", au)
 	}
 }
 
@@ -88,7 +88,7 @@ func TestSetRetentionApplyNowPrunesAndNeverTouchesRunningJobs(t *testing.T) {
 	}
 	code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/history/retention", `{"audit_days":365,"jobs_days":30,"apply_now":false}`)
 	if code != 200 || !strings.Contains(body, `"jobs":0`) {
-		t.Fatalf("tanpa apply_now tidak boleh memangkas: %d %s", code, body)
+		t.Fatalf("must not prune without apply_now: %d %s", code, body)
 	}
 	code, body = o.As(o.Cookie, o.Csrf, "POST", "/api/history/retention", `{"audit_days":365,"jobs_days":30,"apply_now":true}`)
 	if code != 200 {
@@ -99,24 +99,24 @@ func TestSetRetentionApplyNowPrunesAndNeverTouchesRunningJobs(t *testing.T) {
 	}
 	_ = json.Unmarshal([]byte(body), &v)
 	if v.Pruned["jobs"] < 50 {
-		t.Fatalf("job lama harus dipangkas (sisa minimum 200): %s", body)
+		t.Fatalf("old jobs should be pruned (at least 200 stay): %s", body)
 	}
 	if st.GetJob(run) == nil {
-		t.Fatal("job yang masih berjalan terhapus")
+		t.Fatal("a job that is still running was deleted")
 	}
 }
 
 func TestSetRetentionViewerAndAnonymousBlocked(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	if code, _ := o.As("", "", "POST", "/api/history/retention", `{"audit_days":200,"jobs_days":30}`); code != 401 {
-		t.Fatalf("anonim harus 401, dapat %d", code)
+		t.Fatalf("anonymous should give 401, got %d", code)
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	o.Stepup()
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/history/retention", `{"audit_days":200,"jobs_days":30}`); code != 403 {
-		t.Fatalf("viewer harus 403, dapat %d", code)
+		t.Fatalf("viewer should give 403, got %d", code)
 	}
 	if o.App.Store.Setting("retention.audit_days", "") != "" {
-		t.Fatal("viewer mengubah pengaturan")
+		t.Fatal("a viewer changed the settings")
 	}
 }

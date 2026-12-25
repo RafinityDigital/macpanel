@@ -22,7 +22,7 @@ def test_die_custom_code():
 
 def test_sh_captures_output_and_does_not_use_a_shell():
     r = core.sh(["echo", "a;b && c"])
-    assert r.returncode == 0 and r.stdout == "a;b && c\n"  # metakarakter shell tidak ditafsirkan
+    assert r.returncode == 0 and r.stdout == "a;b && c\n"  # shell metacharacters are not interpreted
 
 
 def test_sh_check_dies_on_failure(capsys):
@@ -63,7 +63,7 @@ def test_env_has_no_surprises():
 
 
 def test_core_does_not_import_domain_modules():
-    # fondasi tidak boleh bergantung pada modul domain (arah ketergantungan: domain -> core)
+    # the foundation must not depend on a domain module (direction of dependency: domain -> core)
     src = subprocess.run(
         [sys.executable, "-c", "import labcli.core as c, sys; print(sorted(m for m in sys.modules if m.startswith('labcli.') and m != 'labcli.core'))"],
         capture_output=True,

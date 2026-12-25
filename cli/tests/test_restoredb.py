@@ -1,4 +1,4 @@
-"""Satu database proyek dari dump seluruh mesin: pemisahan, pembersihan, dan pemuatan ke mesin yang sudah berisi database lain."""
+"""One project database from the dump of a whole engine: splitting, cleaning, and loading into an engine that already has other databases."""
 
 import gzip
 import os
@@ -12,7 +12,7 @@ from labcli import dbswitch as sw
 from labcli import restoredb as D
 from labcli.setup import SetupError
 
-REAL_DB = pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="biner database asli; set MACPANEL_DB_INTEGRATION=1")
+REAL_DB = pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="real database binaries; set MACPANEL_DB_INTEGRATION=1")
 MY = b"""-- MariaDB dump
 /*!40101 SET NAMES utf8mb4 */;
 SET @@GLOBAL.GTID_PURGED='x';
@@ -90,9 +90,9 @@ def test_mysql_dump_is_listed_and_split_without_system_tables(tmp_path):
     f = put(tmp_path, MY)
     assert {n: d["tables"] for n, d in D.databases(f, "mariadb").items()} == {"blog": 1, "toko": 2}
     s = b"".join(D.lines_of(f, "mariadb", "blog"))
-    assert b"SET NAMES" in s and b"VIEW `v`" in s, "bagian view ada di blok kedua database yang sama"
+    assert b"SET NAMES" in s and b"VIEW `v`" in s, "the view part is in the second block of the same database"
     assert b"`t`" not in s and b"USE " not in s and b"CREATE DATABASE" not in s and b"GTID" not in s
-    assert b"DEFINER=`a`@`b` tetap" in s, "isi baris tidak boleh diubah"
+    assert b"DEFINER=`a`@`b` tetap" in s, "row contents must not be changed"
     assert b"DEFINER=`root`" not in s
 
 
@@ -125,14 +125,14 @@ def test_reserved_users_are_not_reused():
 
 
 def test_plain_restore_keeps_rows_that_look_like_grants(tmp_path):
-    """Dulu `lab db restore` mengosongkan baris data yang diawali GRANT."""
+    """`lab db restore` used to blank data rows that start with GRANT."""
     one = PG.split(b"\\connect toko\n")[1].split(b"\\connect lain\nCREATE")[0]
     assert b"GRANT ini isi baris, bukan perintah\n" in b"".join(db.clean_lines(put(tmp_path, one), "pgsql"))
 
 
 @pytest.fixture
 def engine(request, tmp_path, monkeypatch):
-    """Dua mesin asli di port sementara; modul diarahkan ke mesin tujuan. Database mesin ini tidak disentuh."""
+    """Two real engines on temporary ports; the module points to the target engine. The databases of this machine are not touched."""
     eng = request.param
     ver = dbver.active(eng)
     a, b = sw.new_temp(eng, ver), sw.new_temp(eng, ver)
@@ -171,7 +171,7 @@ def full_dump(eng, a):
     exe, extra = ("mariadb-dump", []) if eng == "mariadb" else ("mysqldump", ["--no-tablespaces"])
     out = sw.sh([a.bin + exe, "-h127.0.0.1", f"-P{a.port}", "-uroot", "--all-databases", "--single-transaction", "--routines", "--events", *extra], sw.my_env(a)).stdout
     assert "2099-01-01" in out
-    return out.replace("2099-01-01", "2020-01-01").encode()  # jadwal yang sudah lewat waktunya: akan langsung berjalan bila tidak dimatikan
+    return out.replace("2099-01-01", "2020-01-01").encode()  # a schedule whose time has passed: it would run at once if it were not turned off
 
 
 @REAL_DB
@@ -188,7 +188,7 @@ def test_one_project_is_restored_next_to_other_databases(tmp_path, engine):
     r = D.restore_one(f, eng, "toko", {"user": "toko_app", "password": "rahasia-uji-1"})
     time.sleep(0 if eng == "pgsql" else 2)
     assert r["user"] == "toko_app" and r["password"] == "rahasia-uji-1" and not r["changed"] and r["tables"] == 1
-    assert sw.user_dbs(b) == ["sudah_ada", "toko"], "database lain di dump tidak ikut, yang sudah ada tetap"
+    assert sw.user_dbs(b) == ["sudah_ada", "toko"], "other databases in the dump must be left out, and existing ones must stay"
     assert list(sw.table_rows(b, "toko").values()) == [2] and list(sw.table_rows(b, "sudah_ada").values()) == [1]
     if eng != "pgsql":
         assert sw.my_cli(b, "SELECT status FROM information_schema.events WHERE event_name='e'").stdout.strip() == "DISABLED" and r["events"] == ["e"]
@@ -197,7 +197,7 @@ def test_one_project_is_restored_next_to_other_databases(tmp_path, engine):
         D.restore_one(f, eng, "toko", None)
     assert list(sw.table_rows(b, "toko").values()) == [2]
     r = D.restore_one(f, eng, "lain", {"user": "toko_app", "password": "sandi-lain-22"})
-    assert r["changed"] and r["user"] != "toko_app", "pengguna milik proyek lain tidak dipakai atau diubah"
+    assert r["changed"] and r["user"] != "toko_app", "a user that belongs to another project must not be used or changed"
     exe = b.bin + {"pgsql": "psql", "mariadb": "mariadb", "mysql": "mysql"}[eng]
     tail = [f"-p{b.port}", "-Utoko_app", "-dtoko", "-Atc", "SELECT count(*) FROM t"] if eng == "pgsql" else [f"-P{b.port}", "-utoko_app", "-N", "-e", "SELECT COUNT(*) FROM toko.t"]
     out = subprocess.run([exe, "-h127.0.0.1", *tail], env={**os.environ, "MYSQL_PWD": "rahasia-uji-1", "PGPASSWORD": "rahasia-uji-1"}, capture_output=True, text=True)
@@ -215,7 +215,7 @@ def test_a_failed_load_removes_only_what_it_created(tmp_path, engine):
     assert sw.user_dbs(b) == ["sudah_ada"] and sw.project_users(b) == [] and list(dbcore.PROJ.iterdir()) == []
 
 
-# Isi yang sah tetapi mirip perintah klien: pola regex, jalur Windows, backtick, tab, kata `source`/`system`/`GRANT` di awal baris, byte biner.
+# Valid content that looks like client commands: regex patterns, Windows paths, backticks, tabs, `source`/`system`/`GRANT` at the start of a line, binary bytes.
 RICH = {
     "pgsql": r"""CREATE ROLE toko LOGIN PASSWORD 'x'; CREATE DATABASE toko OWNER toko;
 \connect toko
@@ -274,7 +274,7 @@ def run_sql(eng, i, sql, db="postgres"):
 def seed_rich(eng, a, monkeypatch):
     kind = "pgsql" if eng == "pgsql" else "my"
     run_sql(eng, a, RICH[kind])
-    if eng == "pgsql":  # user tambahan persis seperti buatan `lab db user add`
+    if eng == "pgsql":  # extra users exactly like the ones `lab db user add` makes
         run_sql(eng, a, "CREATE ROLE pembaca LOGIN; CREATE ROLE penulis LOGIN;")
         monkeypatch.setattr(dbusers, "pg_run", lambda sql, args=(), db="postgres", binary="psql": sw.pg_cli(a, sql, db=db))
         for u, p in (("pembaca", "ro"), ("penulis", "rw")):
@@ -285,7 +285,7 @@ def seed_rich(eng, a, monkeypatch):
 @REAL_DB
 @pytest.mark.parametrize("engine", list(dbver.DEFAULTS), indirect=True)
 def test_ordinary_content_survives_a_restore_of_the_whole_backup(tmp_path, engine, monkeypatch):
-    """Backup malam lalu `lab restore` di Mac baru: user tambahannya belum ada, dan isinya memuat hal yang mirip perintah klien."""
+    """A nightly backup, then `lab restore` on a new Mac: its extra users do not exist yet, and its content has things that look like client commands."""
     eng, a, b = engine
     before = seed_rich(eng, a, monkeypatch)
     if eng == "pgsql":
@@ -297,13 +297,13 @@ def test_ordinary_content_survives_a_restore_of_the_whole_backup(tmp_path, engin
     D.restore_one(f, eng, "toko", {"user": "toko", "password": "rahasia-uji-1"})
     assert run_sql(eng, b, LOOK["pgsql" if eng == "pgsql" else "my"], "toko") == before
     if eng != "pgsql":
-        assert run_sql(eng, b, "SELECT @@log_bin_trust_function_creators") == "0\n", "setelan server harus kembali seperti semula"
+        assert run_sql(eng, b, "SELECT @@log_bin_trust_function_creators") == "0\n", "the server settings must be back as they were"
 
 
 @REAL_DB
 @pytest.mark.parametrize("engine", list(dbver.DEFAULTS), indirect=True)
 def test_ordinary_content_survives_dump_drop_and_restore(engine, monkeypatch):
-    """Alur di halaman Databases: dump, hapus, buat lagi, pulihkan. Menghapus database juga menghapus user tambahannya."""
+    """The flow on the Databases page: dump, delete, create again, restore. Deleting a database also deletes its extra users."""
     eng, _, b = engine
     ns = lambda: SimpleNamespace(name="toko", engine=eng, file="", env="")
     monkeypatch.setattr("builtins.input", lambda *_: "toko")

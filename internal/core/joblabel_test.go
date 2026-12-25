@@ -12,12 +12,12 @@ import (
 	"testing"
 )
 
-// Penjaga judul job: setiap nama aksi yang dicatat sebagai job (Record, StartAsync, RunSudo, ...) harus punya kunci
-// job.<aksi> di kamus id dan en (ui/src/i18n/locales), supaya halaman Aktivitas/Proses tidak menampilkan nama mentah.
+// Guard for job titles: every action name recorded as a job (Record, StartAsync, RunSudo, ...) must have a key job.<action> in the id and en dictionaries
+// (ui/src/i18n/locales), so that the Activity and Processes pages do not show a raw name.
 
 type jobSink struct {
 	idx    int
-	prefix string // awalan yang ditambahkan fungsi itu sendiri (sudoAction: "warp_"+act)
+	prefix string // prefix that the function adds itself (sudoAction: "warp_"+act)
 }
 
 var jobSinks = map[string]jobSink{
@@ -25,8 +25,8 @@ var jobSinks = map[string]jobSink{
 	"RunSudo": {3, ""}, "runSudo": {4, ""}, "sudoAction": {4, "warp_"}, "simple": {5, ""}, "setOnOff": {4, ""},
 }
 
-// jobExpand: aksi yang dirangkai dari awalan + nilai rute; setiap awalan di kode harus terdaftar di sini, dan setiap
-// hasil rangkaian wajib punya kunci. Awalan baru tanpa daftar membuat tes gagal.
+// jobExpand: actions put together from a prefix + a route value; every prefix in the code must be listed here, and every result must have a key. A new prefix
+// that is not listed makes the test fail.
 var jobExpand = map[string][]string{
 	"catalog_source_":    {"sync", "remove"},
 	"docker_":            {"start", "stop", "restart", "remove"},
@@ -62,12 +62,12 @@ func dictKeys(t *testing.T, lang string) map[string]bool {
 		}
 	}
 	if len(out) < 100 {
-		t.Fatalf("kamus %s tidak terbaca", lang)
+		t.Fatalf("cannot read the %s dictionary", lang)
 	}
 	return out
 }
 
-// jobActions mengumpulkan nama aksi literal dan awalan dinamis dari semua pemanggilan sink.
+// jobActions collects the literal action names and the dynamic prefixes from every call of a sink.
 func jobActions(t *testing.T) (map[string][]string, map[string][]string) {
 	t.Helper()
 	lits, prefixes := map[string][]string{}, map[string][]string{}
@@ -113,7 +113,7 @@ func jobActions(t *testing.T) (map[string][]string, map[string][]string) {
 						return true
 					}
 					if id, ok := b.X.(*ast.Ident); ok && paramOf(fd, id.Name) {
-						return true // diteruskan dari parameter: pemanggil fungsi ini diperiksa
+						return true // passed on from a parameter: the callers of this function are checked
 					}
 					if id, ok := b.X.(*ast.Ident); ok && id.Name == "k" {
 						if y, ok := strLit(b.Y); ok { // tasks: k + "_add"
@@ -123,9 +123,9 @@ func jobActions(t *testing.T) (map[string][]string, map[string][]string) {
 					}
 				}
 				if id, ok := e.(*ast.Ident); ok && (paramOf(fd, id.Name) || id.Name == "action" || id.Name == "kind") {
-					return true // variabel lokal yang diisi literal (firewall action, docker kind) diperiksa lewat jobLiteralVars
+					return true // local variables set to a literal (firewall action, docker kind) are checked through jobLiteralVars
 				}
-				t.Errorf("%s: nama aksi job tidak bisa dibaca tes (%T); pakai literal atau daftarkan polanya", where, e)
+				t.Errorf("%s: the test cannot read the job action name (%T); use a literal or register its pattern", where, e)
 				return true
 			})
 		}
@@ -137,7 +137,7 @@ func jobActions(t *testing.T) (map[string][]string, map[string][]string) {
 	return lits, prefixes
 }
 
-// jobLiteralVars: aksi yang dipilih lewat variabel lokal berisi literal.
+// jobLiteralVars: actions chosen through a local variable that holds a literal.
 var jobLiteralVars = []string{"firewall_block", "firewall_unblock", "docker_app_remove", "docker_app_remove_data"}
 
 func TestJobActionsHaveLabels(t *testing.T) {
@@ -158,7 +158,7 @@ func TestJobActionsHaveLabels(t *testing.T) {
 		}
 		suf, ok := jobExpand[p]
 		if !ok {
-			t.Errorf("awalan aksi job %q (%s) belum ada di jobExpand", p, strings.Join(prefixes[p], ", "))
+			t.Errorf("job action prefix %q (%s) is not in jobExpand yet", p, strings.Join(prefixes[p], ", "))
 			continue
 		}
 		for _, s := range suf {
@@ -166,7 +166,7 @@ func TestJobActionsHaveLabels(t *testing.T) {
 		}
 	}
 	if len(want) < 80 {
-		t.Fatalf("hanya %d aksi ditemukan; pemindai rusak?", len(want))
+		t.Fatalf("only %d actions found; is the scanner broken?", len(want))
 	}
 	var names []string
 	for a := range want {
@@ -177,12 +177,12 @@ func TestJobActionsHaveLabels(t *testing.T) {
 		keys := dictKeys(t, lang)
 		for _, a := range names {
 			if !keys["job."+a] {
-				t.Errorf("%s: kunci job.%s belum ada (judul job tampil mentah)", lang, a)
+				t.Errorf("%s: the key job.%s does not exist yet (the job title is shown raw)", lang, a)
 			}
 		}
 		for _, s := range []string{"antre", "berjalan", "ok", "gagal", "timeout", "terputus", "sebagian"} {
 			if !keys["job.status."+s] {
-				t.Errorf("%s: kunci job.status.%s belum ada", lang, s)
+				t.Errorf("%s: the key job.status.%s does not exist yet", lang, s)
 			}
 		}
 	}

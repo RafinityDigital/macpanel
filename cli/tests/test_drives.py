@@ -1,4 +1,4 @@
-"""Disk eksternal tercolok: daftar (terpasang atau belum), pasang, lepas, keluarkan. diskutil dan lsof selalu palsu di sini."""
+"""Connected external disks: list (mounted or not), mount, unmount, eject. diskutil and lsof are always fake here."""
 
 import argparse
 import os
@@ -12,9 +12,9 @@ from test_backup_schedule import running_backup
 
 DU = D.DISKUTIL
 
-# Bentuk nyata dari `diskutil list -plist external physical` (nama disk hanya data uji, tidak ditulis mati di kode):
-# disk4 = SSD USB: EFI + Microsoft Reserved + physical store APFS (kontainer disk5 -> disk5s1)
-# disk6 = HDD USB ExFAT satu partisi; disk8 = flashdisk tanpa tabel partisi.
+# Real shape of `diskutil list -plist external physical` (the disk names are only test data, they are not hardcoded in the code):
+# disk4 = USB SSD: EFI + Microsoft Reserved + APFS physical store (container disk5 -> disk5s1)
+# disk6 = USB HDD, ExFAT, one partition; disk8 = flash drive without a partition table.
 LIST = {
     "AllDisksAndPartitions": [
         {
@@ -111,7 +111,7 @@ def test_layout_apfs_container_volume_not_physical_store(fake):
     disks = D.layout()
     assert [d["id"] for d in disks] == ["disk4", "disk6", "disk8"]
     v = vols(disks)
-    # disk4s3 adalah physical store; yang dipasang adalah volume kontainer disk5s1 dan disk fisiknya tetap disk4
+    # disk4s3 is a physical store; what gets mounted is the container volume disk5s1, and its physical disk is still disk4
     assert "disk4s3" not in v and v["disk5s1"]["disk"] == "disk4"
     assert v["disk5s1"]["mounted"] and v["disk5s1"]["mount"] == "/Volumes/SSD - Ext" and v["disk5s1"]["fs"] == "APFS"
 
@@ -154,7 +154,7 @@ def test_layout_never_includes_internal(fake):
 
 
 def test_layout_says_so_when_diskutil_fails(monkeypatch, capsys):
-    """Daftar kosong berarti "tidak ada disk"; gagal membaca harus tampil sebagai galat."""
+    """An empty list means "no disks"; a failed read must show as an error."""
     monkeypatch.setattr(D, "_run", lambda argv, timeout=30: subprocess.CompletedProcess(argv, 1, b"", b""))
     with pytest.raises(SystemExit):
         D.layout()
@@ -242,7 +242,7 @@ def test_unmount_refused_while_docker_runs_on_that_disk(fake, monkeypatch, tmp_p
     monkeypatch.setattr(D, "_docker_running", lambda: True)
     for fn in (D.unmount, D.eject):
         with pytest.raises(SystemExit):
-            fn("disk5s1", force=True)  # Docker tidak bisa dipaksa
+            fn("disk5s1", force=True)  # Docker cannot be forced
         assert "Docker (Colima) sedang berjalan" in capsys.readouterr().err
     assert fake.actions() == []
 
@@ -263,7 +263,7 @@ def test_docker_data_on_disk_but_stopped_only_warns(fake, tmp_path, capsys):
 
 
 def test_docker_on_other_disk_does_not_block(fake, monkeypatch, tmp_path):
-    docker_on(tmp_path, "/Volumes/SSD - Ext2")  # awalan sama, disk lain
+    docker_on(tmp_path, "/Volumes/SSD - Ext2")  # same prefix, another disk
     monkeypatch.setattr(D, "_docker_running", lambda: True)
     D.unmount("disk5s1")
     assert fake.actions() == [[DU, "unmount", "disk5s1"]]
@@ -351,8 +351,8 @@ def _refusal(capsys, fn, *args, **kw):
 
 
 def test_refusals_and_notes_are_in_the_error_catalog(fake, monkeypatch, tmp_path, capsys, err_code):
-    """Penolakan dan catatan yang tampil di UI (dialog Lepas, galat cek, keluaran job) terdaftar di internal/core/errtexts.go,
-    jadi UI berbahasa Inggris menerjemahkannya. Argumen yang sendiri berupa pesan (alasan, saran macOS) juga terdaftar."""
+    """Refusals and notes shown in the UI (Unmount dialog, check errors, job output) are listed in internal/core/errtexts.go, so the English UI translates
+    them. Arguments that are messages themselves (reasons, macOS suggestions) are listed too."""
     assert err_code(_refusal(capsys, D.resolve, "disk99s1")) == ("err.system.drive_not_external_volume", {"id": "disk99s1"})
     assert err_code(_refusal(capsys, D.resolve, "/dev/x"))[0] == "err.system.invalid_disk_identifier_eg"
     assert err_code(_refusal(capsys, D.mount, "disk5s3")) == ("err.system.drive_locked", {"name": "Rahasia"})

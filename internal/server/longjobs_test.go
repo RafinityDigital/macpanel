@@ -8,8 +8,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Ganti versi database dan pemindahan data Docker sah berjalan lebih lama dari LongTimeout. Lewat batas itu prosesnya di-SIGKILL, jadi pemulihan
-// otomatisnya tidak sempat jalan: database tertinggal beku atau mati, Docker tertinggal mati.
+// Switching a database version and moving the Docker data may legitimately take longer than LongTimeout. Past that limit the process is killed with SIGKILL, so
+// its automatic rollback has no chance to run: the database is left frozen or stopped, Docker is left stopped.
 func TestCutoverJobsOutliveTheOrdinaryLimit(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.SetLab("sleep 1\necho SELESAI\n")
@@ -25,6 +25,6 @@ func TestCutoverJobsOutliveTheOrdinaryLimit(t *testing.T) {
 	}
 	o.App.BG.Wait()
 	if _, b := o.GetJSON("/api/jobs"); strings.Contains(b, "timeout") || strings.Count(b, `"ok"`) < 2 {
-		t.Fatalf("job dipotong batas biasa: %s", b)
+		t.Fatalf("the job was cut off by the ordinary limit: %s", b)
 	}
 }

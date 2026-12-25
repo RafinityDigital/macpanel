@@ -1,4 +1,4 @@
-"""Dokumen tidak boleh menunjuk ke yang tidak ada: tautan relatif di semua .md, dan perintah `lab ...` di panduan (id dan en)."""
+"""Documents must not point to things that do not exist: relative links in every .md, and `lab ...` commands in the guide (id and en)."""
 
 import argparse
 import re
@@ -28,12 +28,12 @@ def subs(p):
 
 
 def choices(p):
-    """Pilihan argumen posisi pertama, mis. on/off/status. None bila bebas."""
+    """Choices of the first positional argument, e.g. on/off/status. None when anything is allowed."""
     return next((a.choices for a in p._actions if not a.option_strings), None)
 
 
 def walk(p, words):
-    """Telusuri kata demi kata. Kembalian: (induk subperintah terakhir, subperintah terakhir, masalah pertama atau None)."""
+    """Walk word by word. Returns (parent of the last subcommand, last subcommand, first problem or None)."""
     parent, seen = p, False
     for i, w in enumerate(words):
         if w.startswith("-"):
@@ -67,7 +67,7 @@ def commands(text):
 def problem(line, root):
     first, *rest = re.split(r"\s\|\s", re.split(r"\s#|\s<\s", line)[0].replace("[", " ").replace("]", " "))
     parent, leaf, err = walk(root, first.split()[1:])
-    for part in map(str.split, rest):  # "lab site list | remove <nama>": sesudah | adalah saudara subperintah terakhir, atau pilihan lain untuk argumennya
+    for part in map(str.split, rest):  # "lab site list | remove <nama>": after | comes a sibling of the last subcommand, or another choice for its argument
         if not err and part and part[0] not in (choices(leaf) or ()):
             err = walk(parent, part)[2]
     return err
@@ -92,7 +92,7 @@ MESSAGES = sorted((ROOT / "ui/src/i18n/locales/parts").glob("*.??.ts"))
 
 @pytest.mark.parametrize("part", MESSAGES, ids=rel)
 def test_lab_commands_in_messages_exist(part):
-    """Pesan galat dan ringkasan pekerjaan menyuruh pengguna menjalankan `lab ...`; perintah yang tidak ada membuat langkah berikutnya buntu."""
+    """Error messages and job summaries tell the user to run `lab ...`; a command that does not exist makes the next step a dead end."""
     root = build_parser()
     found = re.findall(r"(?:[(`]|: )(lab [a-z][^)`.,;\"]*)", part.read_text())
     assert [f"{c}  <- {e}" for c in found if (e := walk(root, c.split()[1:])[2])] == []
@@ -103,8 +103,8 @@ def test_messages_are_really_scanned():
 
 
 def panel_trouble(text):
-    """Baris panduan yang tampil keliru di halaman Dokumentasi: pembaca markdown panel (ui/src/pages/Docs.tsx) tidak mengenal kode di dalam tebal
-    dan memecah sel tabel di setiap tanda |, juga yang berada di dalam kode."""
+    """Guide lines that display wrongly on the Documentation page: the panel's markdown reader (ui/src/pages/Docs.tsx) does not know code inside bold text and
+    splits table cells at every |, also inside code."""
     bad, fence, cols = [], False, 0
     for n, ln in enumerate(text.split("\n"), 1):
         if ln.startswith("```"):

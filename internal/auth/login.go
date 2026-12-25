@@ -71,7 +71,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	if u != nil && !u.Disabled {
 		ok = crypto.VerifyPassword(u.PassHash, in.Password)
 	} else {
-		crypto.VerifyPassword(a.Dummy, in.Password) // samakan waktu respons
+		crypto.VerifyPassword(a.Dummy, in.Password) // keep the response time the same
 	}
 	if !ok {
 		at.Fail()
@@ -104,7 +104,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	core.WriteJSON(w, 200, map[string]any{"need_totp": true, "csrf": ss.CSRF})
 }
 
-// verifyCode memeriksa TOTP atau recovery code untuk user sesi. Gagal dihitung sebagai percobaan.
+// verifyCode checks a TOTP or recovery code for the user of the session. A failure counts as an attempt.
 func verifyCode(a *core.App, ss *store.Session, code, ip string) bool {
 	u := a.Store.GetUser(ss.User)
 	if u == nil {
@@ -145,7 +145,7 @@ func TOTP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 		return
 	}
 	a.Store.DelSession(ss.ID)
-	tok, full := startSession(a, r, ss.UserID, "full", ip) // sesi baru: id berganti setelah naik tahap
+	tok, full := startSession(a, r, ss.UserID, "full", ip) // new session: the id changes after moving up a stage
 	at.ClearLogin(ss.User, ip)
 	a.SetCookie(w, tok, int(store.AbsTTL.Seconds()))
 	loginDone(a, r, ss.User, "login_ok", ip)
@@ -179,7 +179,7 @@ func StepUp(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if u == nil || u.Disabled || len(in.Password) > 256 || !crypto.VerifyPassword(u.PassHash, in.Password) {
 		at.Fail()
 		a.Store.Audit(ss.User, "stepup_fail", "", ip, a.Now())
-		core.WriteError(w, 400, "kata sandi salah") // 400 (bukan 401) agar UI tidak mengeluarkan sesi
+		core.WriteError(w, 400, "kata sandi salah") // 400 (not 401) so that the UI does not sign the session out
 		return
 	}
 	a.Store.SetStepUp(ss.ID, a.Now().Add(store.StepupTTL))

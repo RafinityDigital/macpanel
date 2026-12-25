@@ -11,20 +11,20 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// driveIDRE: hanya pengenal diskutil (disk5, disk5s1). Kepemilikan (harus volume disk eksternal fisik, bukan disk internal)
-// diperiksa CLI terhadap `diskutil list external physical` yang dibaca saat itu juga.
+// driveIDRE: only diskutil identifiers (disk5, disk5s1). What it belongs to (must be a volume of a physical external disk, not of the internal disk) is checked
+// by the CLI against `diskutil list external physical`, read at that moment.
 var driveIDRE = regexp.MustCompile(`^disk[0-9]{1,4}(s[0-9]{1,4})?$`)
 
-// ValidDriveID dipakai juga oleh tes.
+// ValidDriveID is also used by tests.
 func ValidDriveID(id string) bool { return driveIDRE.MatchString(id) }
 
-// SysDrives: GET /api/sys/drives. Disk eksternal fisik yang tercolok beserta volumenya, terpasang atau belum. Hanya baca.
+// SysDrives: GET /api/sys/drives. The connected physical external disks with their volumes, mounted or not. Read-only.
 func SysDrives(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"sys", "drive", "list"}, 60*time.Second, "gagal membaca disk eksternal")
 }
 
-// SysDriveCheck: GET /api/sys/drive/check?id=disk5s1[&eject=1]. Apakah volume (atau seluruh disk fisiknya) aman dilepas:
-// Docker, backup yang berjalan, file terbuka. Hanya baca; dialog Lepas menampilkannya sebelum pengguna menekan tombol.
+// SysDriveCheck: GET /api/sys/drive/check?id=disk5s1[&eject=1]. Whether the volume (or its whole physical disk) is safe to unmount: Docker, a running backup,
+// open files. Read-only; the Unmount dialog shows it before the user presses the button.
 func SysDriveCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	id := r.URL.Query().Get("id")
 	if !ValidDriveID(id) {
@@ -44,7 +44,7 @@ func SysDriveCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store
 	core.WriteJSON(w, 200, raw)
 }
 
-// labMessage: baris galat terakhir dari lab (tanpa awalan "lab: "), disamarkan dan dibatasi panjangnya.
+// labMessage: the last error line from lab (without the "lab: " prefix), masked and limited in length.
 func labMessage(out, fallback string) string {
 	lines := strings.Split(strings.TrimSpace(core.Scrub(out)), "\n")
 	msg := strings.TrimPrefix(strings.TrimSpace(lines[len(lines)-1]), "lab: ")
@@ -57,9 +57,9 @@ func labMessage(out, fallback string) string {
 	return msg
 }
 
-// SysDriveAct: POST /api/sys/drive {action: mount|unmount|eject, id, force, confirm}. Dijalankan sebagai job (diskutil bisa
-// menunggu belasan detik) dan diaudit. Melepas/mengeluarkan butuh konfirmasi kata sandi ulang; paksa juga butuh confirm "paksa".
-// CLI mengulang cek keamanan (Docker, backup, file terbuka) tepat sebelum diskutil, jadi cek di dialog bukan satu-satunya pagar.
+// SysDriveAct: POST /api/sys/drive {action: mount|unmount|eject, id, force, confirm}. Runs as a job (diskutil can wait for more than ten seconds) and is
+// audited. Unmount/eject needs the password again; force also needs confirm "paksa". The CLI repeats the safety checks (Docker, backup, open files) right
+// before diskutil, so the check in the dialog is not the only guard.
 func SysDriveAct(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Action  string
@@ -101,7 +101,7 @@ func SysDriveAct(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 		detail += " (paksa)"
 	}
 	before := mountedNow(a)
-	// Setelah selesai, buang cache daftar disk supaya kartu, Ringkasan, dan Pantau langsung melihat perubahan.
+	// When it is done, drop the cached disk list so that the card, Overview and Monitor see the change right away.
 	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "drive_"+in.Action, detail, args, "", func() {
 		forgetVolumes(a)
 		if in.Action != "mount" {
@@ -112,7 +112,7 @@ func SysDriveAct(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 
 const kReleased = "vol_released"
 
-// ReleasedVolumes: titik pasang yang dilepas atau dikeluarkan dari panel dan kapan, supaya tidak dikira disk yang putus sendiri.
+// ReleasedVolumes: the mount points that were unmounted or ejected from the panel, and when, so that they are not taken for a disk that dropped out by itself.
 func ReleasedVolumes(a *core.App) map[string]int64 {
 	m := map[string]int64{}
 	_ = json.Unmarshal([]byte(a.Store.Setting(kReleased, "")), &m)
@@ -121,7 +121,7 @@ func ReleasedVolumes(a *core.App) map[string]int64 {
 
 func mountedNow(a *core.App) []string {
 	vols := core.Local[volHolder](a, "volumes").c.peek()
-	if vols == nil { // belum pernah dibaca sejak panel dimulai
+	if vols == nil { // never read since the panel started
 		vols = volumesInfo(a)
 	}
 	out := []string{}
@@ -131,7 +131,7 @@ func mountedNow(a *core.App) []string {
 	return out
 }
 
-// markReleased mencatat volume yang benar-benar hilang sesudah aksi; aksi yang gagal tidak mencatat apa pun.
+// markReleased records the volumes that are really gone after the action; a failed action records nothing.
 func markReleased(a *core.App, before []string) {
 	still := map[string]bool{}
 	for _, v := range volumesInfo(a) {

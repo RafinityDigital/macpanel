@@ -9,9 +9,9 @@ import { validSourceUrl, type CatalogSource } from "./appModel";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
-// Ikon: GitBranch = sumber katalog (repo Git), Plus = tambah, RefreshCw = sinkron ulang, Trash2 = hapus.
+// Icons: GitBranch = catalog source (Git repo), Plus = add, RefreshCw = sync again, Trash2 = remove.
 
-/** Sumber katalog tambahan dari repo Git. Aplikasinya tidak terverifikasi: isi ditinjau dan disetujui saat memasang. */
+/** Extra catalog sources from Git repos. Their apps are not verified: the contents are reviewed and approved during the installation. */
 export function CatalogSources({ onChanged }: { onChanged: () => void }) {
   const t = useT();
   const q = usePoll(() => get<{ sources: CatalogSource[] }>("/api/docker/catalog/sources"), 30000);

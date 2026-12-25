@@ -5,7 +5,7 @@ import { trackJob } from "../../jobs";
 import { Alert, ConfirmDialog, EmptyState, Modal, State, useLoad } from "../../ui";
 import { AUTOREMOVE_WORD, kbBytes, lockKey, type AutoremovePlan, type InvRow, type RemovePlan } from "./inventory";
 
-/** Hapus satu alat CLI atau aplikasi Mac. Pratinjau dari lab pkg remove --dry-run; lab mengulang semua cek saat eksekusi. */
+/** Removes one CLI tool or Mac app. The preview comes from lab pkg remove --dry-run; lab repeats all checks on execution. */
 export function RemovePackageDialog({ row, onClose, onDone }: { row: InvRow; onClose: () => void; onDone: (ok: boolean) => void }) {
   const t = useT();
   const q = useLoad(() => post<RemovePlan>("/api/packages/remove/preview", { name: row.name, cask: row.cask }), [row.name, row.cask]);
@@ -58,7 +58,7 @@ export function RemovePackageDialog({ row, onClose, onDone }: { row: InvRow; onC
   );
 }
 
-/** Bersihkan pustaka yatim (brew autoremove). Pratinjau dari lab pkg autoremove --dry-run; ditolak bila ada paket MacPanel. */
+/** Cleans up orphaned libraries (brew autoremove). The preview comes from lab pkg autoremove --dry-run; refused when it contains a MacPanel package. */
 export function AutoremoveDialog({ onClose, onDone }: { onClose: () => void; onDone: (ok: boolean) => void }) {
   const t = useT();
   const q = useLoad(() => post<AutoremovePlan>("/api/packages/autoremove/preview", {}));

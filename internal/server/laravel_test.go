@@ -24,17 +24,17 @@ func TestLaravelDetectEndpoint(t *testing.T) {
 	}
 	p := out.Projects[0]
 	if p.Site != "demo" || p.Schedule.State != "recommended" || p.Schedule.Name != "demo-scheduler" || p.Queue.State != "sync" || p.Queue.Connection != "sync" {
-		t.Fatalf("isi: %+v", p)
+		t.Fatalf("content: %+v", p)
 	}
 	if w := o.Do("GET", "/api/laravel", "", "", "", nil); w.Code == 200 {
-		t.Fatalf("tanpa login harus ditolak: %d", w.Code)
+		t.Fatalf("should be rejected without login: %d", w.Code)
 	}
 	if w := o.Do("POST", "/api/laravel", "{}", o.Cookie, o.Csrf, nil); w.Code == 200 {
-		t.Fatalf("POST tidak boleh diterima: %d", w.Code)
+		t.Fatalf("POST must not be accepted: %d", w.Code)
 	}
 }
 
-// Badan permintaan yang disusun UI (laravelModel.createRequest) harus lolos validator dan sampai ke lab dengan argumen yang benar.
+// The request body the UI builds (laravelModel.createRequest) must pass the validator and reach lab with the right arguments.
 func TestLaravelSuggestionRequestsAreAcceptedAsSent(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	dir := filepath.Join(o.Home, "Developer/proj")
@@ -49,19 +49,19 @@ func TestLaravelSuggestionRequestsAreAcceptedAsSent(t *testing.T) {
 	o.Stepup()
 	for _, c := range cases {
 		if code, b := o.Post(c.path, c.body); code != 200 {
-			t.Fatalf("%s ditolak: %d %s", c.body, code, b)
+			t.Fatalf("%s was rejected: %d %s", c.body, code, b)
 		}
 		if !strings.Contains(o.Calls(), c.argv) {
-			t.Fatalf("argv tidak cocok.\nmau: %s\nada: %s", c.argv, o.Calls())
+			t.Fatalf("argv does not match.\nwant: %s\ngot: %s", c.argv, o.Calls())
 		}
 	}
-	// tanpa step-up ditolak dan lab tidak terpanggil
+	// refused without step-up, and lab is not called
 	o2 := testenv.NewP3Env(t)
 	body2 := strings.ReplaceAll(cases[0].body, dir, filepath.Join(o2.Home, "Developer/proj"))
 	if code, _ := o2.Post("/api/tasks/job", body2); code != 403 {
-		t.Fatalf("tanpa step-up harus 403: %d", code)
+		t.Fatalf("should give 403 without step-up: %d", code)
 	}
 	if o2.Calls() != "" {
-		t.Fatal("lab terpanggil tanpa step-up")
+		t.Fatal("lab was called without step-up")
 	}
 }

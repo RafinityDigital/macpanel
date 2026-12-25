@@ -1,4 +1,4 @@
-/** Rapikan isian domain: URL lengkap yang ditempel menjadi nama host saja (tanpa skema, jalur, port, atau titik penutup), huruf kecil. */
+/** Tidies up a domain field: a pasted full URL becomes just the host name (without scheme, path, port or trailing dot), in lower case. */
 export function normalizeHost(raw: string): string {
   let h = raw.trim().toLowerCase();
   h = h.replace(/^[a-z][a-z0-9+.-]*:\/\//, "");

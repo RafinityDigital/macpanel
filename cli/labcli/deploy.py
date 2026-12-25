@@ -40,7 +40,7 @@ def site_conf(name):
 
 
 def served(name):
-    """(folder yang dilayani, isi config yang menentukannya, situs Apache?). Di situs Apache nginx hanya meneruskan; folder dan PHP-nya ada di vhost."""
+    """(served folder, text of the config that decides it, Apache site?). For an Apache site nginx only forwards; the folder and its PHP are in the vhost."""
     t = site_conf(name)
     vhost = apache.SITES / f"{name}.conf"
     if f"proxy_pass http://127.0.0.1:{apache.PORT};" in t and vhost.exists():
@@ -55,7 +55,7 @@ def project(name):
     """Project folder (above public/ or the build output), which must be under ~/MacPanel/wwwroot. The PHP version comes from the FPM socket."""
     root, t, _ = served(name)
     if meta_of(APPS_DIR / name):
-        return (APPS_DIR / name).resolve(), None  # proyek Go/Python/Next.js
+        return (APPS_DIR / name).resolve(), None  # a Go/Python/Next.js project
     if root is None:
         die("situs ini tidak punya root (bukan situs PHP/statis)")
     base = (ROOT / "wwwroot").resolve()
@@ -188,7 +188,7 @@ def restart_workers(d):
 
 
 def run_step(step, d, v, run=None):
-    """run: pelaksana perintah. Bawaannya stream (dicari saat dipanggil, supaya tes bisa menggantinya); pemulihan memakai yang berbatas waktu."""
+    """run: what executes the command. The default is stream (looked up at call time, so that tests can replace it); a restore uses one with a time limit."""
     genv = dict(ENV, GIT_TERMINAL_PROMPT="0", COMPOSER_NO_INTERACTION="1", COMPOSER_ALLOW_SUPERUSER="0")
     phpx = php_binary(v) if v else "/opt/homebrew/bin/php"
     pm = node_pm(d)
@@ -240,7 +240,7 @@ def run_step(step, d, v, run=None):
             print("situs ini tidak memakai FPM")
             return False
         if fpm_off(v):
-            print(f"FPM {v} sedang dimatikan, jadi tidak dimulai ulang")  # opcache-nya ikut hilang saat FPM mati
+            print(f"FPM {v} sedang dimatikan, jadi tidak dimulai ulang")  # its opcache was lost when FPM stopped
             return True
         ok = restart_fpm(v)
         print("FPM dimulai ulang" if ok else "FPM tidak menjawab")
@@ -256,13 +256,13 @@ def run_step(step, d, v, run=None):
     return rc == 0
 
 
-LOCK_WAIT = 120  # detik
+LOCK_WAIT = 120  # seconds
 
 
 @contextlib.contextmanager
 def only_one(name):
-    """Satu deploy per situs: dua git/composer/npm bersamaan di folder yang sama saling merusak, dan panel, webhook, serta terminal tidak saling tahu.
-    flock lepas sendiri bila prosesnya mati."""
+    """One deploy per site: two git/composer/npm runs at the same time in one folder damage each other, and the panel, the webhook and the terminal do not
+    know about each other. flock is released by itself when the process dies."""
     p = HOME / ".config/macminiops/deploy" / f"{name}.lock"
     p.parent.mkdir(parents=True, exist_ok=True)
     with p.open("w") as f:

@@ -22,7 +22,7 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 	good := testenv.Sign(sec, push)
 	before := o.Calls()
 
-	// penolakan: tidak ada pemanggilan lab, jawaban seragam 404
+	// refusals: lab is not called, the answer is always the same 404
 	cases := []struct{ name, site, body, sig, ev, ip string }{
 		{"tanpa tanda tangan", "demo", push, "", "push", "9.9.9.1"},
 		{"tanda tangan salah", "demo", push, testenv.Sign("salah", push), "push", "9.9.9.2"},
@@ -40,48 +40,48 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh permintaan tak sah: %s", o.Calls())
+		t.Fatalf("lab was called by an invalid request: %s", o.Calls())
 	}
-	// GET / path lain / metode lain tidak ada
+	// GET, other paths and other methods do not exist
 	for _, p := range [][2]string{{"GET", "/hook/demo"}, {"GET", "/"}, {"POST", "/api/me"}, {"GET", "/api/sites"}, {"POST", "/hook/"}} {
 		r := httptest.NewRequest(p[0], p[1], nil)
 		w := httptest.NewRecorder()
 		deploy.HookHandler(o.App).ServeHTTP(w, r)
 		if w.Code != 404 && w.Code != 405 {
-			t.Errorf("%s %s -> %d (listener publik hanya boleh melayani POST /hook/{site})", p[0], p[1], w.Code)
+			t.Errorf("%s %s -> %d (the public listener may only serve POST /hook/{site})", p[0], p[1], w.Code)
 		}
 	}
 	if h := o.Hook("demo", push, good, "issues", "hdr", "1.1.1.1").Header().Get("Cache-Control"); h != "no-store" {
-		t.Errorf("Cache-Control harus no-store: %q", h)
+		t.Errorf("Cache-Control should be no-store: %q", h)
 	}
 	// ping
 	if w := o.Hook("demo", "{}", testenv.Sign(sec, "{}"), "ping", "p1", "1.1.1.1"); w.Code != 200 || o.Calls() != before {
 		t.Errorf("ping: %d", w.Code)
 	}
-	// event lain dan branch lain diabaikan
+	// other events and other branches are ignored
 	if w := o.Hook("demo", push, good, "issues", "e1", "1.1.1.1"); w.Code != 202 || o.Calls() != before {
-		t.Errorf("event lain: %d", w.Code)
+		t.Errorf("other event: %d", w.Code)
 	}
 	other := `{"ref":"refs/heads/feature","after":"abc"}`
 	if w := o.Hook("demo", other, testenv.Sign(sec, other), "push", "e2", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), "branch") || o.Calls() != before {
-		t.Errorf("branch lain: %d %s", w.Code, w.Body.String())
+		t.Errorf("other branch: %d %s", w.Code, w.Body.String())
 	}
 	tag := `{"ref":"refs/tags/main","after":"abc"}`
 	if w := o.Hook("demo", tag, testenv.Sign(sec, tag), "push", "e3", "1.1.1.1"); w.Code != 202 || o.Calls() != before {
-		t.Errorf("tag bernama sama dengan branch: %d", w.Code)
+		t.Errorf("tag with the same name as the branch: %d", w.Code)
 	}
 	del := `{"ref":"refs/heads/main","deleted":true}`
 	if w := o.Hook("demo", del, testenv.Sign(sec, del), "push", "e4", "1.1.1.1"); w.Code != 202 || o.Calls() != before {
 		t.Errorf("hapus branch: %d", w.Code)
 	}
 	if w := o.Hook("demo", "bukan json", testenv.Sign(sec, "bukan json"), "push", "e5", "1.1.1.1"); w.Code != 400 {
-		t.Errorf("payload rusak: %d", w.Code)
+		t.Errorf("broken payload: %d", w.Code)
 	}
 	big := strings.Repeat("x", deploy.HookMaxBody+10)
 	if w := o.Hook("demo", big, testenv.Sign(sec, big), "push", "e6", "1.1.1.1"); w.Code != 413 {
-		t.Errorf("terlalu besar: %d", w.Code)
+		t.Errorf("too large: %d", w.Code)
 	}
-	// sah: menjalankan deploy dengan langkah yang dikonfigurasi, bukan dari payload
+	// valid: runs the deploy with the configured steps, not with steps from the payload
 	w := o.Hook("demo", push, good, "push", "ok1", "1.1.1.1")
 	if w.Code != 202 {
 		t.Fatalf("sah: %d %s", w.Code, w.Body.String())
@@ -92,10 +92,10 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 	if !strings.Contains(o.Calls(), "CALL:[deploy][run][demo][git_pull,composer_install]") {
 		t.Fatalf("argv: %s", o.Calls())
 	}
-	// replay: nomor pengiriman tidak ikut ditandatangani, jadi nomor baru atau tanpa nomor tetap kiriman yang sama
+	// replay: the delivery number is not part of the signature, so a new number or no number is still the same delivery
 	for _, id := range []string{"ok1", "nomor-baru", ""} {
 		if w := o.Hook("demo", push, good, "push", id, "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), "ganda") {
-			t.Errorf("replay dengan nomor %q: %d %s", id, w.Code, w.Body.String())
+			t.Errorf("replay with the number %q: %d %s", id, w.Code, w.Body.String())
 		}
 	}
 	push = `{"ref":"refs/heads/main","after":"2222222222222222222222222222222222222222"}`
@@ -103,19 +103,19 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 	if w := o.Hook("demo", push, good, "push", "ok2", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), "cepat") {
 		t.Errorf("debounce: %d %s", w.Code, w.Body.String())
 	}
-	o.App.BG.Wait() // push yang tertunda selesai dulu
+	o.App.BG.Wait() // the delayed push finishes first
 	o.Advance(time.Minute)
 	push = `{"ref":"refs/heads/main","after":"3333333333333333333333333333333333333333"}`
 	good = testenv.Sign(sec, push)
 	if w := o.Hook("demo", push, good, "push", "ok3", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), `"job"`) {
-		t.Errorf("setelah jeda harus jalan: %d %s", w.Code, w.Body.String())
+		t.Errorf("should run after the gap: %d %s", w.Code, w.Body.String())
 	}
-	// audit memuat aksi webhook, tanpa secret
+	// the audit contains the webhook action, without the secret
 	time.Sleep(300 * time.Millisecond)
 	if au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String(); !strings.Contains(au, "webhook_deploy") || !strings.Contains(au, "hook_reject") || strings.Contains(au, sec) {
 		t.Errorf("audit: %s", au)
 	}
-	// dinonaktifkan: seragam 404 walau tanda tangan benar
+	// turned off: the same 404 even with a correct signature
 	o.Stepup()
 	o.Post("/api/sites/demo/hook", `{"enabled":false,"branch":"main","steps":["git_pull"]}`)
 	o.Advance(time.Minute)
@@ -126,6 +126,6 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 		t.Errorf("hapus: %d", c)
 	}
 	if w := o.Hook("demo", push, good, "push", "ok5", "1.1.1.9"); w.Code != 404 {
-		t.Errorf("terhapus: %d", w.Code)
+		t.Errorf("removed: %d", w.Code)
 	}
 }

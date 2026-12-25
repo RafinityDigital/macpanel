@@ -1,4 +1,4 @@
-"""`lab docker container|image|status`: keluaran yang bukan UTF-8, Docker yang macet, dan nama image yang sah. Program `docker` diganti skrip."""
+"""`lab docker container|image|status`: output that is not UTF-8, a stuck Docker, and valid image names. The `docker` program is replaced by a script."""
 
 import json
 import os
@@ -11,7 +11,7 @@ from labcli import docker
 
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
-    """Skrip pengganti `docker`; badannya bisa diganti per tes."""
+    """Script that replaces `docker`; its body can be changed per test."""
     f, sock = tmp_path / "docker", tmp_path / "docker.sock"
     sock.touch()
     monkeypatch.setattr(docker, "DOCKER", str(f))
@@ -26,7 +26,7 @@ def fake(tmp_path, monkeypatch):
 
 
 def test_logs_that_are_not_utf8_can_be_read(fake, capsys):
-    """Log container adalah byte apa saja. Dulu satu byte Latin-1 membuat lognya tidak bisa dibuka (UnicodeDecodeError)."""
+    """A container log can be any bytes. A single Latin-1 byte used to make the log impossible to open (UnicodeDecodeError)."""
     fake.body("printf 'caf\\351\\nselesai\\n'")
     docker.cmd_container(types.SimpleNamespace(act="logs", target="web", n=10))
     out = capsys.readouterr().out
@@ -39,7 +39,7 @@ BAD = ["", "-rf", "--all", "Nginx", "a b", "nginx:1\n", "a;b", "a:" + "x" * 300,
 
 @pytest.mark.parametrize("ref", GOOD)
 def test_every_valid_image_name_can_be_pulled_and_removed(fake, ref):
-    """Tag boleh berhuruf besar. Dulu ditolak, jadi image seperti minio tidak bisa ditarik, dan yang sudah ada tidak bisa dihapus dari panel."""
+    """Tags may have capital letters. They used to be refused, so images like minio could not be pulled, and existing ones not removed from the panel."""
     with pytest.raises(SystemExit) as e:
         docker.cmd_image(types.SimpleNamespace(act="pull", ref=ref))
     assert e.value.code == 0
@@ -65,7 +65,7 @@ def test_a_trailing_newline_is_not_part_of_a_name(fake, name):
 
 
 def slow(monkeypatch, *, ping):
-    """`docker` yang melewati batas waktunya; `ping`: juga untuk `docker version`."""
+    """A `docker` that exceeds its time limit; `ping`: also for `docker version`."""
     real = subprocess.run
 
     def run(cmd, **kw):
@@ -80,7 +80,7 @@ def slow(monkeypatch, *, ping):
     "call", [lambda: docker.status(), lambda: docker.need_running(), lambda: docker.cmd_image(types.SimpleNamespace(act="prune", ref=None))], ids=["status", "need_running", "prune"]
 )
 def test_a_docker_that_hangs_is_a_message(fake, monkeypatch, capsys, call):
-    """Docker yang macet: soketnya ada, tetapi tidak menjawab. Dulu semua perintah berakhir dengan traceback."""
+    """A stuck Docker: its socket exists, but it does not answer. Every command used to end in a traceback."""
     slow(monkeypatch, ping=True)
     with pytest.raises(SystemExit) as e:
         call()
@@ -106,7 +106,7 @@ def test_a_docker_that_hangs_does_not_hide_the_catalog(fake, monkeypatch, tmp_pa
 
 
 def test_a_docker_that_hangs_is_not_off(fake, monkeypatch):
-    """VM-nya masih memakai disk data: memindahkan datanya atau melepas disknya sekarang merusak volume."""
+    """The VM still uses the data disk: moving its data or unmounting the disk now would damage the volumes."""
     from labcli import dockerloc, drives
 
     slow(monkeypatch, ping=True)

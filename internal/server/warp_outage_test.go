@@ -23,8 +23,8 @@ func writeWarpState(t *testing.T, home, body string) {
 	}
 }
 
-// Proxy sistem yang dimatikan penjaga dan belum menyala lagi harus muncul sebagai peringatan di /api/alerts;
-// begitu menyala lagi (on_at terisi) atau catatannya rusak, peringatan itu tidak ada.
+// A system proxy that the guard turned off and that is not on again must show up as an alert in /api/alerts; once it is on again (on_at is set) or its record
+// is damaged, there is no such alert.
 func TestAlertsWarnWhileSystemProxyIsOffByGuard(t *testing.T) {
 	cases := []struct {
 		name, body string
@@ -53,7 +53,7 @@ func TestAlertsWarnWhileSystemProxyIsOffByGuard(t *testing.T) {
 			}
 			got := strings.Contains(out, `"warp-sysproxy-off"`) && strings.Contains(out, `"code":"warp.autooff"`) && strings.Contains(out, `"#/sistem/proxy"`)
 			if got != c.want {
-				t.Fatalf("peringatan=%v, seharusnya %v: %s", got, c.want, out)
+				t.Fatalf("alert=%v, should be %v: %s", got, c.want, out)
 			}
 		})
 	}
@@ -63,11 +63,11 @@ func TestOutageInTheFutureIsIgnored(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	writeWarpState(t, o.Home, fmt.Sprintf(`{"services":{},"last_off":{"off_at":%d}}`, o.App.Now().Add(time.Hour).Unix()))
 	if warp.OutageNow(o.App) != nil {
-		t.Fatal("waktu mati di masa depan harus diabaikan")
+		t.Fatal("a turn-off time in the future should be ignored")
 	}
 }
 
-// Mode ketat yang sedang menahan lalu lintas juga peringatan di semua halaman, dengan kalimat yang berbeda dari "dimatikan penjaga".
+// Strict mode that is holding traffic is also an alert on every page, with a different sentence than "turned off by the guard".
 func TestAlertsWarnWhileStrictModeHoldsTraffic(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	writeWarpState(t, o.Home, fmt.Sprintf(`{"services":{},"strict":true,"held":{"at":%d}}`, o.App.Now().Add(-time.Hour).Unix()))
@@ -76,11 +76,11 @@ func TestAlertsWarnWhileStrictModeHoldsTraffic(t *testing.T) {
 	}
 	writeWarpState(t, o.Home, `{"services":{},"strict":true}`)
 	if warp.OutageNow(o.App) != nil {
-		t.Fatal("mode ketat tanpa penahanan bukan gangguan")
+		t.Fatal("strict mode that holds nothing should not be an outage")
 	}
 }
 
-// Keadaan cakupan Semua aplikasi yang perlu diketahui muncul di semua halaman; keadaan biasa dan berkas rusak tidak.
+// States of the All apps coverage that the user needs to know about appear on every page; normal states and a damaged file do not.
 func TestAlertsForAllAppsCoverage(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	old := warp.TunStatusFile
@@ -96,7 +96,7 @@ func TestAlertsForAllAppsCoverage(t *testing.T) {
 			t.Errorf("%s: %+v", state, got)
 		}
 	}
-	// Percobaan yang gagal hanya tampil di tab Proxy, tidak menempel di lonceng.
+	// A failed trial is only shown on the Proxy tab and does not stick to the bell.
 	for _, bad := range []string{fmt.Sprintf(`{"state":"failed","since":%d}`, now.Unix()-60), "", "bukan json", `{"state":"held"}`, fmt.Sprintf(`{"state":"held","since":%d}`, now.Unix()+3600)} {
 		if err := os.WriteFile(warp.TunStatusFile, []byte(bad), 0o600); err != nil {
 			t.Fatal(err)

@@ -19,7 +19,7 @@ interface Props {
   onProtect: (id: string, on: boolean) => void;
 }
 
-/** Cache aplikasi lain yang ditemukan otomatis. Pilihannya ikut satu tombol "Tinjau pembersihan" di kartu yang sama. */
+/** Caches of other apps, found automatically. Their selection goes through the one "Review cleanup" button in the same card. */
 export function DetectedList({ rows, wl, picked, busy, toggle, pick, onProtect }: Props) {
   const t = useT();
   const [showSmall, setShowSmall] = useState(false);

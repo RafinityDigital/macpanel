@@ -31,7 +31,7 @@ const card = () => document.querySelector(".sec-new") as HTMLElement;
 beforeEach(() => { setLang("id"); setMe({ user: "admin" }); fail = false; posts.length = 0; });
 afterEach(() => { cleanup(); setMe({ user: "" }); });
 
-it("login baru milik sendiri: Ini saya, tanpa saran untuk akun lain", async () => {
+it("a new sign-in of your own: This was me, without the advice for other accounts", async () => {
   rows = [row(4, "admin")];
   render(<Security />);
   await waitFor(() => expect(card()).toBeTruthy());
@@ -41,7 +41,7 @@ it("login baru milik sendiri: Ini saya, tanpa saran untuk akun lain", async () =
   expect(posts).toEqual([{ u: "/api/security/new-logins/ack", b: { id: 4 } }]);
 });
 
-it("login baru akun lain: tombolnya Dikenali, dan sarannya menunjuk ke Pengguna", async () => {
+it("a new sign-in of another account: its button is Recognized, and the advice points to Users", async () => {
   rows = [row(4, "admin"), row(5, "sari")];
   render(<Security />);
   await waitFor(() => expect(card()).toBeTruthy());
@@ -49,7 +49,7 @@ it("login baru akun lain: tombolnya Dikenali, dan sarannya menunjuk ke Pengguna"
   expect(card().querySelector('a[href="#/pengguna"]')?.textContent).toBe("Buka Pengguna");
 });
 
-it("gagal menandai: pesannya di kartu itu dan barisnya masih bisa ditandai", async () => {
+it("marking fails: the message is in that card and the row can still be marked", async () => {
   fail = true;
   rows = [row(4, "admin")];
   render(<Security />);

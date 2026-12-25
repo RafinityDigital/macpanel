@@ -14,7 +14,7 @@ const esc = () => fireEvent.keyDown(document, { key: "Escape" });
 beforeEach(() => setLang("id"));
 afterEach(cleanup);
 
-it("belum disalin: Escape memperingatkan dulu, percobaan kedua menutup", () => {
+it("not copied yet: Escape warns first, the second attempt closes", () => {
   const onClose = show();
   esc();
   expect(onClose).not.toHaveBeenCalled();
@@ -23,7 +23,7 @@ it("belum disalin: Escape memperingatkan dulu, percobaan kedua menutup", () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-it("sudah disalin: Escape langsung menutup", async () => {
+it("already copied: Escape closes right away", async () => {
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
   const onClose = show();
   fireEvent.click(screen.getByRole("button", { name: /Kata sandi sementara/ }));

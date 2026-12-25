@@ -16,10 +16,10 @@ afterEach(() => {
 const press = (i = 0) => act(async () => void fireEvent.click(screen.getAllByRole("button")[i]));
 
 describe("CommandRow", () => {
-  it("menyalin perintah utuh dan menandai tombolnya sendiri, bukan tombol lain", async () => {
+  it("copies the whole command and marks its own button, not another one", async () => {
     render(<><CommandRow label="Langkah 1" cmd="lab a" /><CommandRow label="Langkah 2" cmd="lab b --apply" /></>);
     const [a, b] = screen.getAllByRole("button");
-    expect(b.textContent).toMatch(/^Salin.*Langkah 2/); // nama tombol menyebut langkahnya
+    expect(b.textContent).toMatch(/^Salin.*Langkah 2/); // the name of the button includes its step
     await press(1);
     expect(write).toHaveBeenCalledWith("lab b --apply");
     expect(b.textContent).toMatch(/^Tersalin/);
@@ -28,7 +28,7 @@ describe("CommandRow", () => {
     expect(b.textContent).toMatch(/^Salin/);
   });
 
-  it("clipboard ditolak: pesan tampil di baris itu dan perintah tetap terbaca", async () => {
+  it("clipboard refused: the message shows in that row and the command stays readable", async () => {
     write.mockRejectedValue(new Error("x"));
     render(<CommandRow cmd="lab a" />);
     await press();

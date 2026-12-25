@@ -9,12 +9,12 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Outage: proxy sistem dimatikan penjaga dan belum menyala lagi, atau (Held) mode ketat sedang menahan lalu lintasnya. Dibaca dari berkas status milik `lab warp`
-// (murah, tanpa menjalankan proses), supaya peringatan muncul di semua halaman, bukan hanya di tab Proxy.
+// Outage: the guard turned the system proxy off and it is not on again yet, or (Held) strict mode is holding its traffic. Read from the state file `lab warp`
+// writes (cheap, no process is started), so that the alert shows up on every page and not only on the Proxy tab.
 type Outage struct {
 	OffAt time.Time
 	Held  bool
-	// TunOffAt: Semua aplikasi mati sejak disiapkan ulang selagi menyala. Nol = tidak.
+	// TunOffAt: All apps has been off since it was set up again while it was on. Zero = this is not the case.
 	TunOffAt time.Time
 }
 
@@ -28,10 +28,10 @@ func statePath(a *core.App) string {
 	return filepath.Join(a.Home, ".config", "macminiops", "warp-sysproxy.json")
 }
 
-// tunSetupMax mencerminkan SETUP_S di tun.py: penyiapan ulang yang lebih lama dari ini sudah terputus, jadi tidak ada lagi yang menyalakannya.
+// tunSetupMax mirrors SETUP_S in tun.py: a repeated setup that takes longer than this was cut off, so nothing is left that would turn it on again.
 const tunSetupMax = 15 * time.Minute
 
-// tunLostAt membaca catatan `lab tun setup` (NOTE di tun.py). Sisi root sendiri hanya tahu "mati", yang bukan gangguan.
+// tunLostAt reads the note of `lab tun setup` (NOTE in tun.py). The root side itself only knows "off", which is not an outage.
 func tunLostAt(a *core.App) time.Time {
 	b, err := os.ReadFile(filepath.Join(a.Home, ".config", "macminiops", "tun-setup.json"))
 	if err != nil || len(b) > 1<<12 {
@@ -51,7 +51,7 @@ func tunLostAt(a *core.App) time.Time {
 	return at
 }
 
-// OutageNow mengembalikan nil bila tidak ada catatan, catatannya sudah ditutup (proxy menyala lagi), atau berkasnya tidak terbaca.
+// OutageNow returns nil when there is no record, when the record is closed (the proxy is on again), or when the file cannot be read.
 func OutageNow(a *core.App) *Outage {
 	o := sysproxyOutage(a)
 	if at := tunLostAt(a); !at.IsZero() {
@@ -94,7 +94,7 @@ func sysproxyOutage(a *core.App) *Outage {
 	return &Outage{OffAt: time.Unix(int64(at), 0)}
 }
 
-// Findings murni (tanpa I/O).
+// Findings is pure (no I/O).
 func Findings(o *Outage) []Finding {
 	if o == nil {
 		return nil

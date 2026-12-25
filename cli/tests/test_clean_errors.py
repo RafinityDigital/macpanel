@@ -1,4 +1,4 @@
-"""Galat sistem berkas dan pembacaan ukuran saat `lab clean`: harus menjadi galat item / ukuran tak pasti, bukan traceback atau angka 0 yang tampak pasti."""
+"""File system errors and size readings during `lab clean`: they must become an item error / an uncertain size, not a traceback or a 0 that looks certain."""
 
 import json
 import os
@@ -17,11 +17,11 @@ def env(tmp_path, monkeypatch):
 
 
 def test_tree_entry_that_cannot_be_removed_is_an_item_error_and_recorded(env, monkeypatch, tmp_path):
-    """Folder Hati-hati (bk:*) yang sebagian tidak bisa dihapus: dulu OSError lolos sebagai traceback dan riwayat tidak tercatat."""
+    """A Careful folder (bk:*) that can only partly be deleted: the OSError used to escape as a traceback and the history was not recorded."""
     h, r, cat = env
 
     def boom(p, *a, **k):
-        os.unlink(os.path.join(p, "k.db"))  # sebagian sudah terhapus saat galat muncul
+        os.unlink(os.path.join(p, "k.db"))  # part of it was already deleted when the error came up
         raise PermissionError(13, "Permission denied", str(p))
 
     monkeypatch.setattr(clean.shutil, "rmtree", boom)
@@ -30,11 +30,11 @@ def test_tree_entry_that_cannot_be_removed_is_an_item_error_and_recorded(env, mo
     assert res["items"] and "Permission denied" in res["items"][0]["error"]
     assert (h / "MacPanel/backup/migrasi-x-bot").is_dir()
     rec = json.loads(hist.read_text().splitlines()[-1])
-    assert rec["items"][0]["error"], "eksekusi nyata yang gagal tetap masuk riwayat"
+    assert rec["items"][0]["error"], "a real run that fails must still go into the history"
 
 
 def test_unreadable_entry_folder_is_an_item_error_not_a_crash(env, monkeypatch):
-    """Folder entri yang tidak bisa didaftar (izin macOS): galat item, entri lain tetap dikerjakan."""
+    """The folder of an entry cannot be listed (macOS permission): an item error, the other entries are still processed."""
     h, r, cat = env
     real = clean.Path.iterdir
 
@@ -57,7 +57,7 @@ class _Cp:
 
 @pytest.mark.parametrize("reclaim", ['"?"', '""', "null", '"banyak"'])
 def test_unparsable_build_cache_size_is_uncertain_not_a_crash(env, monkeypatch, reclaim):
-    """`docker system df` dengan angka yang tidak dikenali: dulu bytes=None dan seluruh `lab clean scan` jatuh saat mengurutkan."""
+    """`docker system df` with a number that is not recognized: it used to give bytes=None, and the whole `lab clean scan` crashed while sorting."""
     h, r, cat = env
     monkeypatch.setattr(clean, "docker_ready", lambda: True)
     monkeypatch.setattr(clean, "sh", lambda cmd, **kw: _Cp('{"Type":"Build Cache","Reclaimable":%s}\n' % reclaim) if cmd[:3] == ["docker", "system", "df"] else _Cp())
@@ -68,7 +68,7 @@ def test_unparsable_build_cache_size_is_uncertain_not_a_crash(env, monkeypatch, 
 
 
 def test_failed_docker_listing_is_uncertain_not_zero(env, monkeypatch):
-    """`docker image ls` gagal (daemon baru saja mati): ukuran tidak diketahui, bukan "0 byte, pasti"."""
+    """`docker image ls` fails (the daemon has just died): the size is unknown, not "0 bytes, certain"."""
     monkeypatch.setattr(clean, "docker_ready", lambda: True)
     monkeypatch.setattr(clean, "sh", lambda cmd, **kw: _Cp("", 1))
     e = next(x for x in clean.catalog() if x["id"] == "docker-prune")

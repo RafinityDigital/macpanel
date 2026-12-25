@@ -1,11 +1,11 @@
-"""lab public: buka SATU situs ke internet sementara lewat Cloudflare Quick Tunnel (cloudflared, tanpa akun/domain).
+"""lab public: open ONE site to the internet temporarily through a Cloudflare Quick Tunnel (cloudflared, no account/domain).
 
-Aman secara desain:
-- Tiap situs punya listener loopback sendiri (127.0.0.1:PORT, tanpa tailnet_only karena trafik tunnel datang dari mesin ini). Tunnel hanya
-  menunjuk ke listener itu, jadi Host palsu tidak bisa pindah ke situs lain.
-- Listener adalah salinan blok server HTTPS situs itu (php/static/proxy/auth tetap berlaku), tanpa TLS lokal.
-- Selalu ada batas waktu (TTL). Setelah itu tunnel, listener, dan state dibersihkan otomatis.
-- Situs sistem dan proxy ke layanan internal ditolak. Tidak dinyalakan lagi setelah reboot.
+Safe by design:
+- Each site has its own loopback listener (127.0.0.1:PORT, without tailnet_only because the tunnel traffic comes from this machine). The tunnel points only to
+  that listener, so a forged Host cannot reach another site.
+- The listener is a copy of the HTTPS server block of that site (php/static/proxy/auth still apply), without local TLS.
+- There is always a time limit (TTL). After that the tunnel, the listener, and the state are cleaned up automatically.
+- System sites and proxies to internal services are refused. Not started again after a reboot.
 """
 
 import contextlib
@@ -27,7 +27,7 @@ from labcli.nginx import NGINX_CONF, nginx_test
 
 CLOUDFLARED = "/opt/homebrew/bin/cloudflared"
 PUBLIC_DIR = HOME / ".config/macminiops/public"
-CONF_DIR = OPS / "nginx/public"  # di luar sites/: panel dan `lab site` tidak boleh menganggapnya situs
+CONF_DIR = OPS / "nginx/public"  # outside sites/: the panel and `lab site` must not treat it as a site
 INCLUDE_LINE = f"include {CONF_DIR}/*.conf;"
 PORT_MIN, PORT_MAX = 8450, 8499
 TTL_DEFAULT, TTL_MIN, TTL_MAX = 120, 5, 1440
@@ -42,7 +42,7 @@ def conf_path(name):
 
 
 def ensure_include():
-    """nginx.conf lama belum memuat nginx/public/*.conf: tambahkan sekali (dengan cadangan, dibatalkan bila nginx -t gagal)."""
+    """An old nginx.conf does not include nginx/public/*.conf yet: add it once (with a backup, undone when nginx -t fails)."""
     text = NGINX_CONF.read_text()
     if INCLUDE_LINE in text:
         return
@@ -84,7 +84,7 @@ def registered(name):
 
 
 def loaded(name):
-    """Job terdaftar DAN prosesnya hidup (job yang sudah keluar tetap terdaftar di launchd sampai bootout)."""
+    """The job is registered AND its process is alive (a job that has exited stays registered in launchd until bootout)."""
     r = sh(["/bin/launchctl", "print", f"gui/{UID}/{LABEL}{name}"])
     return r.returncode == 0 and re.search(r"^\s*state = running\s*$", r.stdout, re.M) is not None
 
@@ -99,8 +99,8 @@ def check_name(name):
 
 
 def scan(text):
-    """(posisi, tanda) tiap `;`, `{`, dan `}` yang berarti bagi nginx: bukan yang ada di komentar, kutipan, `${nama}`, atau di tengah kata."""
-    i, fresh = 0, True  # fresh = awal kata: hanya di situ `#`, kutip, dan `}` punya arti khusus
+    """(position, character) of every `;`, `{`, and `}` that means something to nginx: not those in comments, quotes, `${name}`, or inside a word."""
+    i, fresh = 0, True  # fresh = the start of a word: only there do `#`, quotes, and `}` have a special meaning
     while i < len(text):
         c = text[i]
         if fresh and c == "#":
@@ -127,7 +127,7 @@ NAME = re.compile(r"(?:\s|#[^\n]*\n)*([^\s;{}]*)")
 
 
 def statements(text):
-    """Pernyataan tingkat teratas: (teks lengkap berikut komentar di depannya, nama direktif, isi blok atau None)."""
+    """Top-level statements: (full text with the comment in front of it, directive name, contents of the block or None)."""
     depth = begin = brace = 0
     for i, c in scan(text):
         if c == "{":
@@ -144,7 +144,8 @@ def statements(text):
             begin = i + 1
 
 
-# Dibuang hanya di tingkat server: TLS dan pembatas tailnet (allow/deny di dalam location tetap, itu perlindungan situs), dan yang ditulis build_conf sendiri.
+# Dropped at the server level only: TLS and the tailnet restriction (allow/deny inside a location stays, that is the site's own protection), and whatever
+# build_conf writes itself.
 DROP = {"listen", "server_name", "http2", "allow", "deny", "server_tokens", "set_real_ip_from", "real_ip_header", "real_ip_recursive"}
 SERVES_FILES = re.compile(r"^\s*(root|alias|fastcgi_pass)\s", re.M)
 
@@ -154,7 +155,7 @@ def dropped(raw, name):
 
 
 def build_conf(name, port, text):
-    """Salin blok HTTPS situs menjadi listener loopback tanpa TLS dan tanpa pembatas tailnet."""
+    """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction."""
     https = lambda body: any(n == "listen" and re.search(r"[\s:]443\b", raw) for raw, n, _ in statements(body))
     blocks = [body for _, n, body in statements(text) if n == "server" and body is not None and https(body)]
     if len(blocks) != 1:
@@ -166,13 +167,13 @@ def build_conf(name, port, text):
         if int(m.group(1)) in INTERNAL_PORTS:
             die(f"proxy ke layanan internal (port {m.group(1)}) tidak boleh dibuka ke publik")
     inner = "".join(raw for raw, n, _ in statements(body) if not dropped(raw, n)).replace("$scheme", "https")
-    # Selalu paling depan, apa pun aturan milik situsnya: berkas tersembunyi (.env, .git) tidak boleh terbaca lewat internet. Aplikasi di balik proxy
-    # melayani berkasnya sendiri dan bisa memakai alamat seperti /node_modules/.vite/, jadi di sana hanya nama yang lazim berisi rahasia.
+    # Always at the very front, whatever rules the site itself has: hidden files (.env, .git) must not be readable over the internet. An app behind a proxy
+    # serves its own files and can use addresses such as /node_modules/.vite/, so there only the names that usually hold secrets are blocked.
     hidden = "(?!well-known)" if SERVES_FILES.search(body) else "(env|git|svn|hg|ht|ssh|aws|npmrc)"
     return (
         f"# Generated by `lab public on {name}`. Do not edit; it goes away when the tunnel stops.\n"
         f"server {{\n    listen 127.0.0.1:{port};\n    listen [::1]:{port};\n    server_name _;\n    server_tokens off;\n"
-        # Tanpa ini semua pengunjung tampak dari 127.0.0.1, jadi `allow 127.0.0.1` di dalam location dan aplikasi yang memercayai localhost terbuka untuk umum.
+        # Without this all visitors appear to come from 127.0.0.1, so `allow 127.0.0.1` inside a location and apps that trust localhost would be open to anyone.
         "    set_real_ip_from 127.0.0.1;\n    set_real_ip_from ::1;\n    real_ip_header CF-Connecting-IP;\n"
         "    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) { return 405; }\n"
         f"    location ~ /\\.{hidden} {{ return 404; }}\n{inner.strip(chr(10))}\n}}\n"
@@ -204,7 +205,7 @@ def reload_nginx():
 
 
 def cleanup(name):
-    """Idempotent: hapus listener + state, muat ulang nginx."""
+    """Idempotent: remove the listener + state, reload nginx."""
     had = conf_path(name).exists()
     conf_path(name).unlink(missing_ok=True)
     state_path(name).unlink(missing_ok=True)
@@ -299,8 +300,9 @@ def off_one(name):
 
 
 def sync():
-    """Samakan listener publik yang terbuka dengan config situsnya sekarang (dipanggil `lab nginx reload`). Listener adalah salinan: tanpa ini kata sandi
-    dasar atau batas yang baru disimpan tidak berlaku di alamat publik. Situs yang hilang, dijeda, atau tidak lagi boleh dibuka ditutup aksesnya."""
+    """Bring the open public listeners in line with the current config of their sites (called by `lab nginx reload`). A listener is a copy: without this, a
+    basic auth password or limit that was just saved would not apply on the public address. Access is closed for sites that are gone, paused, or no longer
+    allowed to be open."""
     for p in sorted(CONF_DIR.glob("public-*.conf")):
         name, old = p.stem[len("public-") :], p.read_text()
         m = re.search(r"^\s*listen 127\.0\.0\.1:(\d+);", old, re.M)
@@ -345,7 +347,7 @@ def status_rows():
     for n in names_active():
         st = read_state(n) or {}
         if not loaded(n):
-            if now - st.get("started", 0) > 90:  # sisa sesudah reboot/crash/TTL habis: bersihkan
+            if now - st.get("started", 0) > 90:  # leftover after a reboot/crash/expired TTL: clean it up
                 off_one(n)
             continue
         rows.append(
@@ -363,9 +365,9 @@ def status_rows():
 
 
 def dump(obj):
-    """JSON untuk panel yang lolos penyamar rahasianya (scrubRE di internal/core/runner.go): deretan 40+ huruf/angka/tanda hubung dikira token, dan
-    `password: x"` disamarkan berikut tanda kutipnya sehingga JSON-nya rusak. Karakter ke-30 tiap deretan, dan `:`/`=` sesudah kata seperti itu, ditulis
-    sebagai \\uXXXX: nilainya sama setelah dibaca sebagai JSON."""
+    """JSON for the panel that gets past its secret scrubber (scrubRE in internal/core/runner.go): a run of 40+ letters/digits/hyphens is taken for a token,
+    and `password: x"` is masked including its quote, which breaks the JSON. The 30th character of each run, and the `:`/`=` after such a word, are written
+    as \\uXXXX: the value is the same once it is read as JSON."""
     hide = lambda m: m.group()[:-1] + f"\\u{ord(m.group()[-1]):04x}"
     s = re.sub(r"(?i)(?:pass(?:word)?|token|secret|key)\s*[=:]", hide, json.dumps(obj))
     s = re.sub(r"(?i)bearer\s", hide, s)
@@ -387,7 +389,7 @@ def status(a):
 
 
 def run(a):
-    """Dijalankan launchd: jalankan cloudflared, tangkap alamat, matikan saat TTL habis atau diminta berhenti."""
+    """Run by launchd: start cloudflared, capture the address, shut it down when the TTL expires or it is asked to stop."""
     name, port, ttl = a.name, int(a.port), int(a.ttl)
     deadline = time.time() + ttl * 60
     p = subprocess.Popen(
@@ -417,7 +419,7 @@ def run(a):
         r, _, _ = select.select([p.stdout], [], [], 1.0)
         if not r:
             continue
-        # os.read, bukan readline: baris yang sudah masuk buffer Python tidak terlihat select, jadi alamatnya baru terbaca saat ada log berikutnya
+        # os.read, not readline: select does not see lines that are already in Python's buffer, so the address would only be read with the next log line
         chunk = os.read(p.stdout.fileno(), 65536)
         if not chunk:
             break
@@ -425,7 +427,7 @@ def run(a):
         for line in (ln.decode(errors="replace") for ln in lines):
             if (m := URL_RE.search(line)) and not url:
                 url = m.group(0)
-            if url and not got and "Registered tunnel connection" in line:  # alamat baru diumumkan setelah tunnel benar-benar tersambung
+            if url and not got and "Registered tunnel connection" in line:  # the address is announced only after the tunnel is really connected
                 st = read_state(name) or {}
                 st["url"] = url
                 write_state(name, st)

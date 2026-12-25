@@ -6,7 +6,7 @@ import { days, DEFAULT_PICK, describe, modes, nextRuns, toBody, type Mode, type 
 import { localeTag, t, useT, currentTld } from "../../i18n";
 import { usePhpVersions } from "../sites/usePhpVersions";
 
-// Ikon tipe: Terminal = skrip shell, Code2 = bahasa pemrograman, Link2 = URL; dipakai di tabel dan form agar tipe terbaca sekilas.
+// Type icons: Terminal = shell script, Code2 = programming language, Link2 = URL; used in the table and the form so the type can be seen at a glance.
 export type TaskType = "shell" | "php" | "node" | "python" | "url";
 
 export const taskTypes = (): { id: TaskType; label: string; hint: string; worker: boolean }[] => [
@@ -92,7 +92,7 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
         <p className={`small ${"error" in r ? "field-err" : "muted"}`}>
           {"error" in r ? r.error : <><strong>{describe(spec)}</strong>{next.length > 0 && <> · {t("dev.task.next")}: {next.map((d) => fmtNext(d)).join("; ")}</>}</>}
         </p>
-        {/* Untuk yang terbiasa crontab: padanannya. "every" bukan padanan: launchd menghitungnya sejak dimuat, tidak pada menit bulat. */}
+        {/* For those used to crontab: its equivalent. "every" is no equivalent: launchd counts it from when it was loaded, not on the full minute. */}
         {!("error" in r) && (spec.startsWith("every") ? <p className="small muted">{t("dev.task.everyNote")}</p> : pick.mode !== "custom" && pick.mode !== "boot" && <p className="small muted">{t("dev.task.sameAs")} <span className="mono">{spec}</span></p>)}
       </div>
     </fieldset>
@@ -102,7 +102,7 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
 export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "job"; onClose: () => void; onDone: () => void }) {
   const t = useT();
   const phpVersions = usePhpVersions();
-  // Tanpa pilihan, tugas memakai PHP yang ditautkan Homebrew, bukan versi situsnya dan bukan default terminal: sebut versinya.
+  // Without a choice a task uses the PHP linked by Homebrew, not the version of its site and not the terminal default: name the version.
   const brew = useLoad(() => get<{ brew_linked?: string }>("/api/php/default")).data?.brew_linked ?? "";
   const [f, setF] = useState({ name: "", dir: "", type: "shell" as TaskType, cmd: "", script: "", url: "", php: "", procs: "1" });
   const [pick, setPick] = useState<Pick>(DEFAULT_PICK);

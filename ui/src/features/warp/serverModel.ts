@@ -1,18 +1,18 @@
-// Model murni (tanpa React) untuk akun dan langganan proxy. Diuji di serverModel.test.ts.
+// Pure model (no React) for proxy accounts and subscriptions. Tested in serverModel.test.ts.
 import { matchServerText } from "../../serverText";
 
 export interface ProxyServer {
   key: string;
   name: string;
   type: string;
-  /** Alamat yang sudah disamarkan server. */
+  /** The address, already masked by the server. */
   host: string;
   ms: number | null;
-  /** null = belum diuji, false = tidak menjawab pada uji terakhir. */
+  /** null = not tested yet, false = did not answer in the last test. */
   ok: boolean | null;
-  /** Kegagalan ini sudah lama dan sedang diuji ulang di latar. */
+  /** This failure is old and is being retested in the background. */
   retest?: boolean;
-  /** Akun meminta sertifikat tidak diperiksa: diizinkan pengguna, atau permintaannya ditolak. */
+  /** The account asks not to check the certificate: allowed by the user, or the request was refused. */
   insecure: "" | "allowed" | "refused";
   plain: boolean;
   blocked: boolean;
@@ -30,16 +30,16 @@ const LABEL: Record<string, string> = { trojan: "Trojan", vless: "VLESS", vmess:
 export const typeLabel = (t: string) => LABEL[t] ?? t;
 export const typeList = (types: Record<string, number> | undefined) => Object.keys(types ?? {}).map(typeLabel).join(", ");
 
-/** Yang menjawab dari yang tercepat, lalu yang belum diuji, lalu yang gagal; urutan asal dipertahankan di tiap kelompok. */
+/** The ones that answer, fastest first, then the untested, then the failed; the original order is kept within each group. */
 export function bySpeed(rows: readonly ProxyServer[]): ProxyServer[] {
   const rank = (s: ProxyServer) => (s.blocked ? 3 : s.ok === false ? 2 : s.ok ? 0 : 1);
   return [...rows].sort((a, b) => rank(a) - rank(b) || (a.ms ?? 0) - (b.ms ?? 0));
 }
 
-/** Tempelan berupa satu URL langganan http tanpa enkripsi: butuh persetujuan sebelum dikirim. */
+/** The pasted text is a single http subscription URL without encryption: needs consent before it is sent. */
 export const isPlainHttp = (text: string) => /^http:\/\/\S+$/i.test(text.trim());
 
-/** Penolakan lab karena ada akun yang meminta sertifikat tidak diperiksa; null untuk galat lain. */
+/** The refusal by lab because an account asks not to check the certificate; null for other errors. */
 export function asksInsecure(e: unknown): { n: string; m: string } | null {
   const out = (e as { data?: { output?: unknown } } | null)?.data?.output;
   if (typeof out !== "string") return null;
@@ -65,7 +65,7 @@ function linkName(line: string): string {
   }
 }
 
-/** Nama yang sudah ada di tempelan, untuk mengisi kolom nama. "" bila tidak ada, acak, atau berupa URL langganan (lab yang mengambilnya dari penyedia). */
+/** The name already in the pasted text, for the name field. "" if there is none, or if it is random or a subscription URL (lab gets it from the provider). */
 export function suggestName(text: string): string {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const links = lines.filter((l) => /^(trojan|vless|vmess|ss|hysteria2|hy2):\/\//i.test(l));
@@ -78,5 +78,5 @@ export function suggestName(text: string): string {
   return name.slice(0, 40 - more.length).trim() + more;
 }
 
-/** Cari dan saring baru berguna untuk daftar panjang. */
+/** Search and filter are only useful for a long list. */
 export const LONG_LIST = 10;

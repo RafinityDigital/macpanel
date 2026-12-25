@@ -23,31 +23,31 @@ import PhpManage, { iniNow } from "./PhpManage";
 beforeEach(() => { setLang("id"); posts.length = 0; done = null; });
 afterEach(() => { cleanup(); setLang("id"); });
 
-describe("Kelola PHP", () => {
-  it("nilai yang sudah diubah tetap menyebut default-nya, supaya bisa dikembalikan", () => {
+describe("Manage PHP", () => {
+  it("a changed value still names its default, so that it can be put back", () => {
     expect(iniNow(ini("memory_limit", "512M", "128M"))).toBe("512M (default 128M)");
     expect(iniNow(ini("memory_limit", "128M", "128M"))).toBe("128M");
     expect(iniNow(ini("upload_max_filesize", "", "2M"))).toBe("default (2M)");
     expect(iniNow(ini("pm.max_children", "10", ""))).toBe("10");
   });
 
-  it("max_execution_time: default yang ditulis milik FPM (30), bukan 0 dari PHP CLI yang berarti tanpa batas", () => {
+  it("max_execution_time: the default shown is the one of FPM (30), not the 0 of the PHP CLI, which means no limit", () => {
     expect(iniNow(ini("max_execution_time", "", "0"))).toBe("default (30)");
     expect(iniNow(ini("max_execution_time", "120", "0"))).toBe("120 (default 30)");
-    expect(iniNow(ini("max_execution_time", "0", "30"))).toBe("0 (default 30)"); // CLI sudah benar: 0 pilihan pengguna tetap 0
+    expect(iniNow(ini("max_execution_time", "0", "30"))).toBe("0 (default 30)"); // CLI already correct: a 0 chosen by the user stays 0
   });
 
-  it("pengaturan: hanya kolom yang diisi yang dikirim, dan mengetik default mengembalikannya", async () => {
+  it("settings: only the fields that were filled in are sent, and typing the default puts it back", async () => {
     render(<PhpManage version="8.4" onClose={() => {}} />);
     fireEvent.click(screen.getByRole("tab", { name: "Pengaturan" }));
     const mem = await screen.findByLabelText("memory_limit");
     fireEvent.change(mem, { target: { value: " 128M " } });
-    fireEvent.change(screen.getByLabelText("pm.max_children"), { target: { value: "10" } }); // sama dengan sekarang: tidak ada yang berubah
+    fireEvent.change(screen.getByLabelText("pm.max_children"), { target: { value: "10" } }); // same as now: nothing changes
     fireEvent.click(screen.getByRole("button", { name: "Simpan dan mulai ulang FPM (1)" }));
     await waitFor(() => expect(posts).toEqual([["/api/php/8.4/ini", { values: { memory_limit: "128M" } }]]));
   });
 
-  it("ekstensi: hidup/mati dan pasang memakai rute yang benar; kegagalan kompilasi diringkas satu kalimat", async () => {
+  it("extensions: on/off and install use the right routes; a compile failure is summed up in one sentence", async () => {
     render(<PhpManage version="8.4" onClose={() => {}} />);
     fireEvent.click(await screen.findByRole("switch", { name: "Matikan redis" }));
     await waitFor(() => expect(posts).toEqual([["/api/php/8.4/ext/redis/disable", {}]]));

@@ -52,7 +52,7 @@ func PanelSettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *s
 		core.WriteError(w, 400, "tidak ada yang diubah")
 		return
 	}
-	// Semua diperiksa dulu, baru disimpan: permintaan yang ditolak tidak mengubah apa pun.
+	// Everything is checked first and only then saved: a rejected request changes nothing.
 	if in.Name != nil && !NameRE19.MatchString(strings.TrimSpace(*in.Name)) {
 		core.WriteError(w, 400, "nama panel: 1-40 karakter (huruf, angka, spasi, _ . & ' -)")
 		return

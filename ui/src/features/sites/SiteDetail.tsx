@@ -41,10 +41,10 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   const [cloning, setCloning] = useState(false);
   const host = `${name}.${currentTld()}`;
   const system = settings.data?.system ?? false;
-  const missing = settings.error === t("err.common.site_not_found"); // galat server sudah berbahasa UI di sini
-  // Sebelum pengaturannya terbaca belum diketahui ini situs sistem atau bukan, jadi tombol gandakan dan hapus menunggu.
+  const missing = settings.error === t("err.common.site_not_found"); // the server error is already in the UI language here
+  // Until its settings are read it is unknown whether this is a system site, so the clone and delete buttons wait.
   const own = !system && (!!settings.data || !!settings.error);
-  // Isian yang belum disimpan hilang bila tabnya ditinggalkan, jadi ditanyakan dulu.
+  // Unsaved input is lost when the tab is left, so it asks first.
   const dirty = useRef(false);
   const onDirty = useCallback((d: boolean) => {
     dirty.current = d;

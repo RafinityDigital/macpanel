@@ -37,7 +37,7 @@ async function copy(v: string, set: (n: Note) => void, what: string): Promise<bo
   }
 }
 
-// ---------- Panel: nama dan tema ----------
+// ---------- Panel: name and theme ----------
 function PanelCard() {
   const t = useT();
   const q = useLoad(() => get<{ name: string; theme: Pref; can_edit: boolean }>("/api/settings"));
@@ -54,7 +54,7 @@ function PanelCard() {
     setNote(null);
     try {
       setPublicSettings(await post<{ name: string; theme: string }>("/api/settings", body));
-      if (body.name !== undefined) setDraft(null); // mengganti tema tidak membuang nama yang sedang diketik
+      if (body.name !== undefined) setDraft(null); // changing the theme does not discard the name being typed
       setNote({ tone: "ok", text: done });
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
@@ -124,7 +124,7 @@ function PanelCard() {
 }
 
 // ---------- 2FA ----------
-const LOW_CODES = 2; // sisa recovery code yang sudah perlu diganti; panel belum punya tombol membuat yang baru
+const LOW_CODES = 2; // number of recovery codes left at which they need to be replaced; the panel has no button yet to create new ones
 
 /** No `qr` = the running panel predates the QR code (the new UI is installed, the program has not been restarted yet). */
 interface Setup2FA { secret: string; qr?: string[] }
@@ -463,7 +463,7 @@ function MadeDialog({ made, onClose }: { made: { token: string; scope: string };
 export default function Settings({ sub = "" }: { sub?: string }) {
   const t = useT();
   useRefocus();
-  useLanding("domain", sub === "domain"); // tautan #/pengaturan/domain, dari "Ubah akhiran domain" di tab DNS
+  useLanding("domain", sub === "domain"); // the link #/pengaturan/domain, from "Change domain suffix" in the DNS tab
   if (sub === "pemasangan") return <SetupHealth />;
   return (
     <>

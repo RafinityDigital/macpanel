@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { byteUnit, fmtBytes, fmtMem, fmtRate, fmtUptime, geometry, niceTop, summarize } from "./lib";
 
-describe("niceTop: empat interval berlabel bulat", () => {
-  it("beban 3 -> 4 (langkah 1), beban 5 -> 8 (langkah 2), batas bawah 4", () => {
+describe("niceTop: four intervals with round labels", () => {
+  it("load 3 -> 4 (step 1), load 5 -> 8 (step 2), lower limit 4", () => {
     expect(niceTop(3, 4)).toBe(4);
     expect(niceTop(5, 4)).toBe(8);
     expect(niceTop(0.2, 4)).toBe(4);
     expect(niceTop(9, 4)).toBe(20);
   });
-  it("selalu kelipatan 4 langkah dengan langkah 1, 2, atau 5 x 10^n", () => {
+  it("always a multiple of 4 steps, with a step of 1, 2, or 5 x 10^n", () => {
     for (const v of [1, 7, 33, 145, 999, 12345, 5e6, 3e9]) {
       const hi = niceTop(v, 1);
       const step = hi / 4;
@@ -17,7 +17,7 @@ describe("niceTop: empat interval berlabel bulat", () => {
       expect(hi).toBeGreaterThanOrEqual(v);
     }
   });
-  it("bandwidth: 145 KB/s -> 200 KB/s dengan tick 50, 100, 150, 200", () => {
+  it("bandwidth: 145 KB/s -> 200 KB/s with ticks 50, 100, 150, 200", () => {
     const v = 145 * 1000;
     const unit = byteUnit(Math.max(v, 4096) / 4);
     expect(unit).toBe(1000);
@@ -25,13 +25,13 @@ describe("niceTop: empat interval berlabel bulat", () => {
   });
 });
 
-describe("byteUnit dan format", () => {
-  it("memilih satuan terbesar yang muat", () => {
+describe("byteUnit and formatting", () => {
+  it("picks the largest unit that fits", () => {
     expect(byteUnit(500)).toBe(1);
     expect(byteUnit(1000)).toBe(1000);
     expect(byteUnit(5 * 1000 * 1000)).toBe(1000 * 1000);
   });
-  it("fmtBytes: koma desimal Indonesia, tanpa ',0' sisa", () => {
+  it("fmtBytes: Indonesian decimal comma, without a leftover ',0'", () => {
     expect(fmtBytes(0)).toBe("0 B");
     expect(fmtBytes(1000)).toBe("1 KB");
     expect(fmtBytes(1500)).toBe("1,5 KB");
@@ -42,7 +42,7 @@ describe("byteUnit dan format", () => {
     expect(fmtBytes(NaN)).toBe("n/a");
     expect(fmtBytes(-5)).toBe("0 B");
   });
-  it("sama dengan macOS: 146,05 GB desimal = 136 GiB; RAM 16 GiB tetap tampil 16 GB", () => {
+  it("same as macOS: 146.05 GB decimal = 136 GiB; 16 GiB of RAM is still shown as 16 GB", () => {
     expect(fmtBytes(146.05e9)).toBe("146,05 GB".replace(",05", "")); // 146 GB
     expect(fmtBytes(245.05e9)).toBe("245 GB");
     expect(fmtMem(16 * 1024 ** 3)).toBe("16 GB");
@@ -61,8 +61,8 @@ describe("byteUnit dan format", () => {
   });
 });
 
-describe("geometry dan summarize", () => {
-  it("memetakan titik ke path dan membatasi nilai di luar domain", () => {
+describe("geometry and summarize", () => {
+  it("maps points to a path and clamps values outside the domain", () => {
     const g = geometry([[0, 0], [10, 50], [20, 200]], 100, 100, 0, 100, { l: 0, r: 0, t: 0, b: 0 });
     expect(g.xs).toEqual([0, 50, 100]);
     expect(g.ys).toEqual([100, 50, 0]);

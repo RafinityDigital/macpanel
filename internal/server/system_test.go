@@ -13,13 +13,13 @@ func TestParseNetstatRealShape(t *testing.T) {
 		t.Fatalf("hanya interface ber-IPv4 non-loopback (LAN + Tailscale): %+v", m)
 	}
 	if e := m["en1"]; e.RX != 127070191 || e.TX != 20695228 || e.IP != "192.168.1.20" {
-		t.Fatalf("en1 salah: %+v", e)
+		t.Fatalf("wrong en1: %+v", e)
 	}
 	if u := m["utun4"]; u.RX != 9000 || u.TX != 12000 || u.IP != "100.64.0.10" {
-		t.Fatalf("utun4 (kolom Address kosong, dihitung dari kanan) salah: %+v", u)
+		t.Fatalf("wrong utun4 (empty Address column, counted from the right): %+v", u)
 	}
 	if _, ok := m["lo0"]; ok {
-		t.Fatal("loopback tidak boleh dilaporkan")
+		t.Fatal("loopback must not be reported")
 	}
 	if got := system.IfaceLabel("utun4", "100.64.0.10"); got != "Tailscale (utun4)" {
 		t.Fatal(got)
@@ -28,6 +28,6 @@ func TestParseNetstatRealShape(t *testing.T) {
 		t.Fatal(got)
 	}
 	if len(system.ParseNetstat("sampah\n\n")) != 0 {
-		t.Fatal("masukan sampah harus kosong")
+		t.Fatal("garbage input should give an empty result")
 	}
 }

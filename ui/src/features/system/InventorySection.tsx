@@ -11,12 +11,12 @@ import { safeHref } from "../updates/model";
 import { INV_DEFAULT, INV_FACETS, appHash, invSummary, invText, kindKey, rowAction, updateHash, usedByText, type InvRow } from "./inventory";
 import { AutoremoveDialog, RemovePackageDialog } from "./PackageDialogs";
 
-// Ikon: Package = paket Homebrew, RefreshCw = periksa lagi (sama dengan halaman Pembaruan), Lock = tidak bisa dihapus, Eraser = bersihkan pustaka.
+// Icons: Package = Homebrew package, RefreshCw = check again (same as the Updates page), Lock = cannot be removed, Eraser = clean up libraries.
 
 const EMPTY: InvRow[] = [];
 
-/** Tab Sistem > Paket: semua paket Homebrew (formula + cask). Hapus alat/aplikasi Mac dan bersihkan pustaka yatim.
- *  Padanan CLI: lab update inventory, lab pkg remove, lab pkg autoremove. */
+/** System > Packages tab: all Homebrew packages (formulas + casks). Removes tools/Mac apps and cleans up orphaned libraries.
+ *  CLI equivalents: lab update inventory, lab pkg remove, lab pkg autoremove. */
 export default function InventorySection() {
   const t = useT();
   const fresh = useRef(false);
@@ -35,9 +35,9 @@ export default function InventorySection() {
   const facets = useMemo(() => INV_FACETS.map((f) => ({ id: f.id, label: t(f.key), test: f.test })), [t]);
   const lv = useListView(rows, invText, 10, facets, { facet: INV_DEFAULT });
   const sum = invSummary(rows);
-  // Saringan bawaan menyembunyikan pustaka: pencarian yang kosong di sini bisa saja cocok di Semua, jadi tawarkan itu dulu.
+  // The default filter hides libraries: a search that is empty here may well match in All, so offer that first.
   const elsewhere = lv.filteredCount === 0 && lv.facet !== "all" && lv.q.trim() ? filterItems(rows, lv.q, invText).length : 0;
-  // Tombol ini membaca ulang Homebrew (?fresh=1); Muat ulang di bilah atas hanya mengambil hasil tersimpan (30 menit).
+  // This button reads Homebrew again (?fresh=1); Reload in the top bar only fetches the stored result (30 minutes).
   const recheck = () => {
     fresh.current = true;
     void q.reload();
@@ -97,8 +97,8 @@ export default function InventorySection() {
                   const key = `${r.cask ? "c" : "f"}:${r.name}`;
                   const href = safeHref(r.homepage);
                   const act = rowAction(r);
-                  // Chip hanya untuk yang tidak biasa (ditahan). Hal yang jarang dibutuhkan ada di Rincian.
-                  // Aplikasi Mac (cask) tidak ada di halaman Pembaruan, jadi tidak diberi tautan ke sana; caranya ada di Rincian.
+                  // A chip only for what is unusual (held). Things that are rarely needed are in Details.
+                  // Mac apps (casks) are not on the Updates page, so they get no link to it; how to do it is in Details.
                   const more = !!href || r.used_by.length > 0 || r.pinned || (r.cask && r.outdated);
                   const shown = more && open === key;
                   const box = `inv-more-${key}`;

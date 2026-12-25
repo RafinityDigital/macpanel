@@ -1,4 +1,4 @@
-"""lab db sizes: ukuran database per mesin (byte), tahan mesin mati dan keluaran aneh."""
+"""lab db sizes: database sizes per engine (bytes), robust against a dead engine and odd output."""
 
 import json
 import subprocess
@@ -43,7 +43,7 @@ def test_sizes_queries_exclude_system_schemas(monkeypatch):
 
 
 def test_one_installed_engine_is_listed_when_the_others_are_not(monkeypatch, tmp_path, capsys):
-    """`install.sh --with recommended` memasang satu mesin; dulu daftar database gagal seluruhnya karena dua mesin lain tidak ada."""
+    """`install.sh --with recommended` installs one engine; the whole database list used to fail because the other two engines were missing."""
     import types
 
     from labcli import dbcore
@@ -61,7 +61,7 @@ def test_one_installed_engine_is_listed_when_the_others_are_not(monkeypatch, tmp
 
 
 def test_restored_credentials_without_the_program_do_not_break_the_list(monkeypatch, tmp_path, capsys):
-    """Mac baru: db.env dari backup sudah ada, mesinnya belum dipasang."""
+    """A new Mac: db.env from the backup is already there, the engines are not installed yet."""
     from labcli import dbcore
 
     monkeypatch.setattr(dbcore, "CRED", tmp_path)

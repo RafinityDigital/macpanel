@@ -27,15 +27,15 @@ func vol(name string, usedPct uint64, mut ...func(*system.Volume)) system.Volume
 func TestExtraDiskAlertsAtNinetyAndNinetyFivePercent(t *testing.T) {
 	m := volAlerts(vol("a", 89), vol("b", 90), vol("c", 94), vol("d", 95), vol("e", 100))
 	if _, ok := m["vol-/Volumes/a"]; ok {
-		t.Fatal("89% belum perlu peringatan")
+		t.Fatal("the disk is at 89% but already raises an alert")
 	}
 	for id, lvl := range map[string]string{"vol-/Volumes/b": "warn", "vol-/Volumes/c": "warn", "vol-/Volumes/d": "bad", "vol-/Volumes/e": "bad"} {
 		if a, ok := m[id]; !ok || a.Level != lvl || a.Code != "vol.full" || a.Link != "#/pantau" {
-			t.Fatalf("%s: %+v (seharusnya %s)", id, a, lvl)
+			t.Fatalf("%s: %+v (should be %s)", id, a, lvl)
 		}
 	}
 	if a := m["vol-/Volumes/d"]; a.Args["name"] != "d" || a.Args["used"] != "95" || a.Args["free"] != "50.0" {
-		t.Fatalf("argumen: %+v", a.Args)
+		t.Fatalf("arguments: %+v", a.Args)
 	}
 }
 
@@ -48,7 +48,7 @@ func TestExtraDiskAlertSkipsMainDiskImagesReadOnlyAndUnmeasured(t *testing.T) {
 	)
 	for id := range m {
 		if len(id) > 4 && id[:4] == "vol-" {
-			t.Fatalf("tidak boleh ada peringatan disk tambahan: %s", id)
+			t.Fatalf("there must be no alert for an extra disk: %s", id)
 		}
 	}
 }
@@ -67,7 +67,7 @@ func TestFailingSmartIsCriticalOnAnyDiskIncludingTheMainOne(t *testing.T) {
 	}
 	for id := range m {
 		if id == "smart-/Volumes/sehat" || id == "smart-/Volumes/bisu" {
-			t.Fatalf("disk sehat atau tanpa SMART tidak boleh diperingatkan: %s", id)
+			t.Fatalf("a healthy disk or one without SMART must not raise an alert: %s", id)
 		}
 	}
 }
@@ -91,28 +91,28 @@ func TestDiskThatVanishedIsWarnedForOneHourOnly(t *testing.T) {
 		seen("ada", time.Minute), seen("baru", 5*time.Minute), seen("pas", time.Hour), seen("lama", time.Hour+time.Second), seen("depan", -time.Minute))
 	a, ok := m["vol-gone-/Volumes/baru"]
 	if !ok || a.Level != "warn" || a.Code != "vol.gone" || a.Args["name"] != "baru" || a.Args["time"] != "19:55" || a.Link != "#/pantau" {
-		t.Fatalf("disk yang baru hilang: %+v", a)
+		t.Fatalf("a disk that just disappeared: %+v", a)
 	}
 	if _, ok := m["vol-gone-/Volumes/pas"]; !ok {
-		t.Fatal("tepat 1 jam masih diperingatkan")
+		t.Fatal("at exactly 1 hour the alert should still be there")
 	}
 	for _, id := range []string{"vol-gone-/Volumes/ada", "vol-gone-/Volumes/lama", "vol-gone-/Volumes/depan"} {
 		if _, ok := m[id]; ok {
-			t.Fatalf("tidak boleh diperingatkan: %s", id)
+			t.Fatalf("must not raise an alert: %s", id)
 		}
 	}
 }
 
-// Daftar disk gagal dibaca (tanpa disk utama): tidak boleh menuduh semua disk hilang.
+// Reading the disk list failed (no main disk in it): must not claim that every disk is gone.
 func TestVanishedDiskIsNotClaimedWhenTheDiskListIsUnreadable(t *testing.T) {
 	now := time.Unix(2_000_000_000, 0)
 	s := SeenVolume{Mount: "/Volumes/usb", Name: "usb", LastT: now.Unix() - 60}
 	for name, vs := range map[string][]system.Volume{"kosong": nil, "tanpa disk utama": {vol("lain", 10)}} {
 		if _, ok := goneAlerts(now, vs, s)["vol-gone-/Volumes/usb"]; ok {
-			t.Fatalf("%s: daftar tak terbaca, jangan memperingatkan", name)
+			t.Fatalf("%s: the list cannot be read, so there should be no alert", name)
 		}
 	}
 	if _, ok := goneAlerts(now, []system.Volume{vol("utama", 10, func(v *system.Volume) { v.Mount = system.DataMount })}, s)["vol-gone-/Volumes/usb"]; !ok {
-		t.Fatal("daftar terbaca dan disk tidak ada: harus diperingatkan")
+		t.Fatal("the list was read and the disk is not in it: there should be an alert")
 	}
 }

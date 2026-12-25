@@ -121,7 +121,7 @@ func Disable2FA(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if len(in.Password) > 256 || !crypto.VerifyPassword(u.PassHash, in.Password) || !verifyCode(a, ss, in.Code, ip) {
 		at.Fail()
 		a.Store.Audit(ss.User, "2fa_disable_fail", "", ip, a.Now())
-		core.WriteError(w, 400, "kata sandi atau kode salah") // 400 agar UI tidak mengeluarkan sesi
+		core.WriteError(w, 400, "kata sandi atau kode salah") // 400 so that the UI does not sign the session out
 		return
 	}
 	if err := a.Store.DisableTOTP(u.ID, ss.ID); err != nil {

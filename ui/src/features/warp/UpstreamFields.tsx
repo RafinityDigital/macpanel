@@ -5,12 +5,12 @@ import type { AddForm } from "./egressModel";
 interface Props {
   form: AddForm;
   set: (k: keyof AddForm, v: string) => void;
-  /** Mengubah koneksi yang sudah punya login: kolomnya kosong karena yang tersimpan tidak pernah dikirim balik. */
+  /** Editing a connection that already has a login: the fields are empty because the stored one is never sent back. */
   keepLogin?: boolean;
   noLogin?: boolean;
 }
 
-/** Alamat dan login proxy kustom; sama saat menambah dan mengubah. */
+/** Address and login of a custom proxy; the same when adding and when editing. */
 export default function UpstreamFields({ form, set, keepLogin, noLogin }: Props) {
   const t = useT();
   return (

@@ -1,7 +1,7 @@
-"""Tes golden: bentuk perintah `lab` (argumen, pilihan, teks bantuan) tidak boleh berubah tanpa disengaja.
+"""Golden tests: the shape of the `lab` command (arguments, options, help text) must not change by accident.
 
-Panel (Go) memanggil `lab` dengan argumen tertentu; tes ini menjaga kontrak itu. Bila perubahan disengaja,
-perbarui snapshot: `python3 cli/tests/update_golden.py` lalu tinjau diff-nya.
+The panel (Go) calls `lab` with certain arguments; these tests guard that contract. When a change is intended, update the snapshot:
+`python3 cli/tests/update_golden.py`, then review the diff.
 """
 
 import argparse
@@ -9,7 +9,7 @@ import argparse
 from labcli import cli
 from labcli.cli import build_parser
 
-PHPS = ["8.2", "8.3", "8.4", "8.5", "8.6"]  # tetap: daftar asli mengikuti PHP yang terpasang di mesin
+PHPS = ["8.2", "8.3", "8.4", "8.5", "8.6"]  # fixed: the real list follows the PHP versions installed on the machine
 
 
 def walk(parser, path=()):
@@ -33,4 +33,4 @@ def test_every_top_level_command_is_registered():
 
     p = build_parser()
     tops = next(a for a in p._actions if isinstance(a, argparse._SubParsersAction)).choices
-    assert set(tops) == set(HANDLERS), "setiap perintah tingkat atas harus punya handler dan sebaliknya"
+    assert set(tops) == set(HANDLERS), "every top-level command must have a handler and the other way around"

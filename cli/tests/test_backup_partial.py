@@ -1,5 +1,5 @@
-"""Backup sebagian: satu mesin database tidak bisa di-dump (biasanya karena di-Stop), sisanya tersimpan. backup.sh-nya sendiri diuji di
-test_backup_script.py; di sini yang membacanya: retensi, hapus, daftar, pemulihan, penyusul, pembaruan, dan uninstall."""
+"""Partial backup: one database engine cannot be dumped (usually because it was stopped with Stop), the rest is saved. backup.sh itself is tested in
+test_backup_script.py; tested here is what reads it: retention, deletion, the list, restore, catch-up, updates, and uninstall."""
 
 import hashlib
 import json
@@ -23,7 +23,7 @@ ALL = list(dbver.DUMPS)
 
 @pytest.fixture
 def ext(world, monkeypatch):  # noqa: F811
-    """Lokasi aktif = disk eksternal kosong; ketiga mesin terdaftar di Mac ini."""
+    """Active location = an empty external disk; all three engines are registered on this Mac."""
     world.mounted.add(str(world.disk))
     world.fs[str(world.disk)] = "apfs"
     bd.write_dest({"BACKUP_DIR": str(world.disk), "OFFSITE_DIR": "", "AGE_RECIPIENT": ""})
@@ -58,12 +58,12 @@ def left(w):
     return sorted(p.name for p in w.root.iterdir())
 
 
-# ---------------------------------------------------------------- retensi dan hapus manual
+# ---------------------------------------------------------------- retention and manual deletion
 
 
 @pytest.mark.parametrize("keep,days", [(2, 0), (60, 1)])
 def test_the_last_backup_that_has_a_database_is_never_pruned(ext, keep, days):
-    """MariaDB mati sejak tanggal 4. Yang boleh hilang hanya backup yang MariaDB-nya sudah punya salinan lebih baru."""
+    """MariaDB has been off since the 4th. Only backups whose MariaDB already has a newer copy may disappear."""
     names = [ext.add(d) for d in (1, 2, 3)] + [ext.add(d, "mariadb") for d in (4, 5, 6)]
     prune(keep, days)
     assert names[2] in left(ext) and names[0] not in left(ext) and names[1] not in left(ext)
@@ -79,7 +79,7 @@ def test_it_can_go_once_a_newer_backup_has_that_database_again(ext):
 def test_two_databases_can_protect_two_backups(ext):
     a, b, c, d = ext.add(1), ext.add(2, "mysql"), ext.add(3, "mysql", "pgsql"), ext.add(4, "mysql", "pgsql", "mariadb")
     prune(1)
-    assert left(ext) == [a, b, c, d], "MySQL terakhir ada di a, PostgreSQL di b, MariaDB di c"
+    assert left(ext) == [a, b, c, d], "the last MySQL is in a, PostgreSQL in b, MariaDB in c"
 
 
 def test_a_cut_off_copy_does_not_count_as_a_newer_copy(ext):
@@ -95,13 +95,13 @@ def test_the_last_copy_cannot_be_deleted_by_hand(ext, capsys):
     with pytest.raises(SystemExit):
         delete(older, last)
     err = capsys.readouterr().err
-    assert last in err and "backup terakhir yang memuat MySQL, MariaDB" in err and left(ext) == [older, last, new], "ditolak sebelum ada yang dihapus"
+    assert last in err and "backup terakhir yang memuat MySQL, MariaDB" in err and left(ext) == [older, last, new], "refused before anything is deleted"
     delete(older)
     assert left(ext) == [last, new]
 
 
 def test_the_last_copy_of_a_removed_database_can_be_deleted_by_hand_only(ext, monkeypatch):
-    """Mesinnya sudah dicopot beserta datanya: tidak akan ada backup baru yang memuatnya, jadi larangan itu tidak akan pernah berakhir."""
+    """The engine was uninstalled along with its data: no new backup will ever contain it, so that ban would never end."""
     last, new = ext.add(1), ext.add(2, "mysql")
     monkeypatch.setattr(B, "registered", lambda e: e != "mysql")
     prune(1)
@@ -115,12 +115,12 @@ def test_registered_follows_the_rule_of_the_backup_script(monkeypatch, tmp_path)
     monkeypatch.setattr(setup, "root_keys", lambda: keys)
     monkeypatch.setattr(dbver, "bindir", lambda e, v=None: str(tmp_path / "bin") + "/")
     monkeypatch.setattr(setup, "data_dir", lambda e, v: tmp_path / "data")
-    assert not B.registered("mysql"), "program dan datanya tidak ada"
+    assert not B.registered("mysql"), "neither the program nor its data exists"
     (tmp_path / "data").mkdir()
     assert B.registered("mysql") and not B.registered("mariadb")
 
 
-# ---------------------------------------------------------------- daftar
+# ---------------------------------------------------------------- list
 
 
 def test_the_list_names_the_missing_databases_even_when_the_disk_is_away(ext, capsys):
@@ -146,7 +146,7 @@ def test_odd_manifests_do_not_break_the_list(tmp_path, text):
     assert L.skipped(tmp_path) == (["mariadb"] if text and "oracle" in text else [])
 
 
-# ---------------------------------------------------------------- pemulihan
+# ---------------------------------------------------------------- restore
 
 
 def partial(tmp_path):
@@ -177,7 +177,7 @@ def test_the_restore_page_explains_it_too(tmp_path):
     a, b = restoreplan.missing(info)
     assert "MariaDB tidak ada" in a and "20260101-023000" in a and "MySQL tidak ada" in b and "terakhir" not in b
     del info["skipped"]
-    assert restoreplan.missing(info) == [], "pemeriksaan yang tersimpan sebelum pembaruan"
+    assert restoreplan.missing(info) == [], "a check that was saved before the update"
 
 
 def test_restoring_the_missing_database_says_where_it_is(tmp_path):
@@ -191,7 +191,7 @@ def test_restoring_the_missing_database_says_where_it_is(tmp_path):
 def test_a_partial_backup_counts_as_done(box, monkeypatch):  # noqa: F811
     def stream(cmd, env=None):
         box.ran.append(cmd)
-        box.last = box.now + 600  # backup-last.json: ok:true, juga untuk yang sebagian
+        box.last = box.now + 600  # backup-last.json: ok:true, also for a partial one
         return 3
 
     monkeypatch.setattr(C, "stream", stream)
@@ -199,7 +199,7 @@ def test_a_partial_backup_counts_as_done(box, monkeypatch):  # noqa: F811
     for _ in range(3):
         box.now += 3600
         assert box.run() == 0
-    assert len(box.ran) == 1, "diulang tiap jam atau tiap login"
+    assert len(box.ran) == 1, "it was repeated every hour or at every login"
 
 
 def test_a_stopped_database_does_not_hold_the_catch_up(monkeypatch, tmp_path):
@@ -207,16 +207,16 @@ def test_a_stopped_database_does_not_hold_the_catch_up(monkeypatch, tmp_path):
     monkeypatch.setattr(setup, "data_dir", lambda e, v: tmp_path)
     monkeypatch.setattr(setup, "answers", lambda e: e == "pgsql")
     monkeypatch.setattr(services, "switched_off", lambda c: c["id"] == "mariadb")
-    assert C.databases_down() == ["mysql"], "MariaDB di-Stop: tidak akan menjawab. MySQL baru menyala: ditunggu"
+    assert C.databases_down() == ["mysql"], "MariaDB was stopped with Stop: it will not answer. MySQL has just started: it is waited for"
 
 
 def test_a_database_that_never_answers_does_not_cost_the_whole_backup(box, monkeypatch):  # noqa: F811
     monkeypatch.setattr(C, "databases_down", lambda: ["mariadb"])
     assert box.run() == 0 and len(box.ran) == 1
-    assert box.ran[0][0] >= at("2026-12-13 08:05") + (C.sched.MAX_TRIES - 1) * C.sched.RETRY, "databasenya diberi waktu penuh dulu"
+    assert box.ran[0][0] >= at("2026-12-13 08:05") + (C.sched.MAX_TRIES - 1) * C.sched.RETRY, "the databases should get their full time first"
 
 
-# ---------------------------------------------------------------- pembaruan dan uninstall
+# ---------------------------------------------------------------- updates and uninstall
 
 
 @pytest.fixture
@@ -251,7 +251,7 @@ def test_backup_state_reads_what_the_script_wrote(monkeypatch, tmp_path, text, w
 
 @pytest.mark.parametrize("rc,why", [(3, "mysql-all.sql.gz"), (1, "lab backup gagal")])
 def test_uninstall_names_the_database_a_partial_backup_lacks(tmp_path, monkeypatch, rc, why):
-    """`lab backup run` keluar 3: backup-nya ada, jadi yang menghentikan uninstall adalah data tanpa salinan, dengan namanya."""
+    """`lab backup run` exits 3: the backup exists, so what stops the uninstall is the data without a copy, by name."""
     import io
     import time
 

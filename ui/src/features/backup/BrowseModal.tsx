@@ -13,9 +13,9 @@ import { crumbsOf, joinPath, parseExtract, type LsArchive, type LsEntry, type Ls
 type Part = "developer" | "dotfiles";
 
 /**
- * Isi sebuah arsip dibaca per folder. Hasil selalu diikat ke (backup, bagian, folder) yang diminta: selama folder baru dimuat yang tampil adalah
- * kerangka pemuatan, BUKAN baris folder sebelumnya. Dulu baris lama tetap tampil dengan alamat folder baru, sehingga klik kedua membuka
- * "MacPanel/MacPanel" yang kosong dan Extract mengambil jalur yang salah. Respons yang datang terlambat dibuang.
+ * The contents of an archive are read folder by folder. A result is always tied to the (backup, part, folder) that was requested: while a new folder loads,
+ * the loading skeleton is shown, NOT the rows of the previous folder. The old rows used to stay visible with the address of the new folder, so a second click
+ * opened an empty "MacPanel/MacPanel" and Extract took the wrong path. Responses that arrive late are dropped.
  */
 function useListing(name: string, part: Part, prefix: string) {
   const key = `${name}|${part}|${prefix}`;

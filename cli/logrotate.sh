@@ -1,9 +1,9 @@
 #!/bin/bash
-# Rotasi log tanpa sudo. Dijalankan harian oleh launchd (com.macminiops.logrotate).
-# Hanya log yang ditulis MacPanel atau layanan yang dikelolanya. Log program lain tidak dibaca, dipotong, atau dihapus.
-# Aturan: bila file > LIMIT_KB -> salin ke <file>.<timestamp>.gz lalu kosongkan (copytruncate, aman untuk proses yang masih menulis).
-# Simpan KEEP salinan terbaru. Nginx: setelah rotasi kirim 'nginx -s reopen'.
-# Log akses per situs dibaca ekornya oleh halaman Trafik (8 MB terakhir) dan Log: batasnya lebih besar, dan SITE_KEEP_KB terakhir tetap di tempat.
+# Log rotation without sudo. Run daily by launchd (com.macminiops.logrotate).
+# Only logs written by MacPanel or by the services it manages. Logs of other programs are not read, truncated, or deleted.
+# Rule: when a file > LIMIT_KB -> copy it to <file>.<timestamp>.gz, then empty it (copytruncate, safe for processes that are still writing).
+# Keep the newest KEEP copies. Nginx: send 'nginx -s reopen' after the rotation.
+# The Traffic page (last 8 MB) and the Log page read the tail of the access log of each site: its limit is higher, and the last SITE_KEEP_KB stay in place.
 set -u
 export PATH=/opt/homebrew/bin:$PATH
 LIMIT_KB=${LIMIT_KB:-5120}; KEEP=${KEEP:-5}
@@ -26,9 +26,9 @@ LOGS=(
   "$HOME/Library/Logs/colima.log"
   "$HOME/Library/Logs/regproxy.log"
 )
-# glob (kosong bila belum ada): agen MacPanel (backup, pembaruan otomatis, DoH, penjaga, ...), worker/cron, pool PHP-FPM dev, Apache, PostgreSQL,
-# dan log galat/slow log MySQL serta MariaDB di datadir (nama berisi hostname).
-# koneksi proxy: proxy-tor-notice.log SENGAJA tidak ikut; persen kesiapan Tor dibaca dari sana, jadi mengosongkannya membuat Tor tampak belum siap
+# globs (empty when there is none yet): MacPanel agents (backup, automatic updates, DoH, guard, ...), worker/cron, PHP-FPM dev pools, Apache, PostgreSQL, and
+# the error logs/slow logs of MySQL and MariaDB in the datadir (the name contains the hostname).
+# proxy connections: proxy-tor-notice.log is left out ON PURPOSE; the Tor readiness percentage is read from it, so emptying it would make Tor look not ready yet
 for g in "$HOME"/Library/Logs/macminiops-*.log "$HOME"/Library/Logs/macminiops/proxy-*.log "$HOME"/Library/Logs/lab/*.log \
   /opt/homebrew/var/log/php-fpm-dev-*.log /opt/homebrew/var/log/httpd/*.log /opt/homebrew/var/log/postgresql@*.log \
   /opt/homebrew/var/mysql*/*.err /opt/homebrew/var/mysql*/*slow.log /opt/homebrew/var/mariadb*/*.err /opt/homebrew/var/mariadb*/*slow.log; do
@@ -36,7 +36,7 @@ for g in "$HOME"/Library/Logs/macminiops-*.log "$HOME"/Library/Logs/macminiops/p
 done
 ts=$(date +%Y%m%d-%H%M%S); rotated=0
 
-# rotate <berkas> <batas KB> <KB ekor yang dibiarkan di tempat>
+# rotate <file> <limit in KB> <KB of the tail that stay in place>
 rotate() {
   local f="$1" limit="$2" tail_kb="$3" kb size keep snap ok=0
   [ -f "$f" ] || return 0
@@ -45,7 +45,7 @@ rotate() {
   if [ "$tail_kb" -eq 0 ]; then
     if gzip -c "$f" > "$f.$ts.gz"; then : > "$f"; ok=1; fi
   else
-    # Dipotong di batas baris dari satu salinan: tiap baris ada di arsip ATAU di log, tidak di keduanya.
+    # Cut at a line boundary from one copy: every line is in the archive OR in the log, not in both.
     snap="$f.rotasi"
     if cp "$f" "$snap" && tail -c $((tail_kb * 1024)) "$snap" | tail -n +2 > "$snap.ekor"; then
       size=$(stat -f %z "$snap"); keep=$(stat -f %z "$snap.ekor")
@@ -53,7 +53,7 @@ rotate() {
     fi
     rm -f "$snap" "$snap.ekor"
   fi
-  if [ "$ok" = 0 ]; then rm -f "$f.$ts.gz"; echo "GAGAL dirotasi: $f" >&2; return 0; fi   # disk penuh: arsip setengah jadi dibuang, log dibiarkan
+  if [ "$ok" = 0 ]; then rm -f "$f.$ts.gz"; echo "GAGAL dirotasi: $f" >&2; return 0; fi   # disk full: the half-made archive is dropped, the log is left alone
   echo "rotated $f (${kb} KB)"; rotated=$((rotated+1))
   # shellcheck disable=SC2012 # this script chose the archive names itself
   ls -1t "$f".*.gz 2>/dev/null | tail -n +$((KEEP+1)) | while IFS= read -r old; do rm -f "$old"; done

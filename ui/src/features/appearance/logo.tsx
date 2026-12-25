@@ -2,8 +2,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { t } from "../../i18n";
 import { Atom, Boxes, Cloud, Command, Cpu, Flame, Gem, Hexagon, KeyRound, Layers, Leaf, Orbit, Rocket, Server, ShieldCheck, Terminal, Zap, type LucideIcon } from "lucide-react";
 
-// Logo panel: ikon bawaan (mengikuti warna aksen) atau gambar sendiri. Disimpan per browser, sama seperti gaya dan aksen.
-// Ikon lain dipilih karena relevan dengan server/ops; KeyRound tetap bawaan (kunci = akses).
+// The panel logo: a built-in icon (follows the accent color) or your own image. Stored per browser, like the style and the accent.
+// The other icons were chosen because they fit servers/ops; KeyRound stays the default (key = access).
 export const LOGOS: { id: string; label: string; Icon: LucideIcon }[] = [
   { id: "key", get label() { return t("settings.logo.key"); }, Icon: KeyRound },
   { id: "server", label: "Server", Icon: Server },
@@ -34,7 +34,7 @@ const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f));
 
-/** Hanya data:image/png yang kita buat sendiri yang diterima kembali dari penyimpanan (bukan URL sembarang). */
+/** Only a data:image/png made by the panel itself is accepted back from storage (not just any URL). */
 export const isImgSrc = (v: unknown): v is string => typeof v === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]{16,200000}$/.test(v);
 
 export function parseLogo(raw: string | null): Logo {
@@ -46,7 +46,7 @@ export function parseLogo(raw: string | null): Logo {
 let cache: { raw: string | null; logo: Logo } | null = null;
 export function currentLogo(): Logo {
   const raw = localStorage.getItem(KEY);
-  if (!cache || cache.raw !== raw) cache = { raw, logo: parseLogo(raw) }; // identitas stabil untuk useSyncExternalStore
+  if (!cache || cache.raw !== raw) cache = { raw, logo: parseLogo(raw) }; // stable identity for useSyncExternalStore
   return cache.logo;
 }
 
@@ -58,7 +58,7 @@ export function setLogo(l: Logo | null) {
 
 export const useLogo = () => useSyncExternalStore(subscribe, currentLogo);
 
-/** Gambar unggahan: dipotong persegi dari tengah, diperkecil 128 px, disimpan sebagai PNG baru (metadata asli dan isi aktif tidak ikut). */
+/** Uploaded image: cropped to a centered square, scaled down to 128 px, stored as a new PNG (original metadata and active content are left out). */
 export async function fileToLogo(file: File, S = 128): Promise<Logo> {
   if (!IMG_TYPES.includes(file.type)) throw new Error(t("settings.logo.errType"));
   if (file.size > MAX_IMG_BYTES) throw new Error(t("settings.logo.errSize"));
@@ -94,13 +94,13 @@ function setFavicon(href: string, type: string) {
   el.href = href;
 }
 
-/** Favicon mengikuti logo: gambar sendiri apa adanya; ikon digambar ulang dengan warna aksen aktif di atas kotak membulat. */
+/** The favicon follows the logo: your own image as it is; an icon is redrawn with the active accent color on a rounded square. */
 export function useFavicon(deps: string) {
   const l = useLogo();
   useEffect(() => {
     if (l.kind === "img") return setFavicon(l.src, "image/png");
     const css = getComputedStyle(document.documentElement);
-    // --accent berpasangan dengan --on-accent (kontras dijamin tes); --primary tidak: ikon gelap di atasnya hanya 2,9:1 di Studio terang.
+    // --accent is paired with --on-accent (a test guarantees the contrast); --primary is not: a dark icon on it has only 2.9:1 in light Studio.
     const bg = (css.getPropertyValue("--accent").trim() || "#e8590c").replace(/[^#\w(),.% -]/g, "");
     const fg = (css.getPropertyValue("--on-accent").trim() || "#1d1d1b").replace(/[^#\w(),.% -]/g, "");
     const svg = document.querySelector(".side .brand-ic svg");

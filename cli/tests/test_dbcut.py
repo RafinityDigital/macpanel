@@ -82,7 +82,7 @@ def test_prepare_failure_does_not_freeze_or_discard(env, tmp_path):
 def test_freeze_failure_discards_destination_and_thaws(env, tmp_path):
     d = Fake(fail="freeze")
     run(d, tmp_path)
-    # freeze yang gagal bisa meninggalkan efek separuh, jadi tetap dicairkan (idempoten) dan tujuan dibuang
+    # a freeze that fails can leave half an effect behind, so it is unfrozen anyway (idempotent) and the target is discarded
     assert d.calls == ["prepare", "freeze", "discard", "unfreeze"]
     assert "stop_src" not in d.calls and dbver.active("pgsql") == "17"
 
@@ -142,10 +142,10 @@ def test_rollback_continues_even_if_a_recovery_step_fails(env, tmp_path):
             self.calls.append("activate")
             raise sw.SwitchError("aktivasi gagal")
 
-    d = Both(fail="restart_src")  # aktivasi gagal, lalu menyalakan sumber juga gagal
+    d = Both(fail="restart_src")  # activation fails, then starting the source fails too
     r, logs, e = run(d, tmp_path)
     assert r is None and "restart_src meledak" in str(e) and "aktivasi gagal" in str(e)
-    assert d.calls[-3:] == ["discard", "restart_src", "unfreeze"]  # unfreeze tetap dicoba
+    assert d.calls[-3:] == ["discard", "restart_src", "unfreeze"]  # unfreeze is still tried
     assert any("PERHATIAN" in x for x in logs)
     assert dbver.active("pgsql") == "17"
 

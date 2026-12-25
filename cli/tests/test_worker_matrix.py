@@ -1,10 +1,9 @@
-"""Matriks lab worker / lab job: setiap jenis jadwal x tipe program x PHP/non-PHP dijalankan lewat dispatch CLI yang asli.
+"""Matrix of lab worker / lab job: every kind of schedule x type of program x PHP/non-PHP, run through the real CLI dispatch.
 
-Tujuan: sama dengan test_service_matrix.py. Cabang per jenis (worker KeepAlive vs job; --every/--at/--cron boot/interval/kalender;
-skrip shell vs perintah vs URL; dengan/tanpa --php) tidak boleh crash di salah satu kombinasi. Alur lengkap per kombinasi:
-add -> list -> status -> logs -> restart -> remove. launchctl dan plutil ditiru (subprocess milik modul worker diganti),
-semua folder (LaunchAgents, log, skrip, wwwroot) ada di tmp_path. Catatan: `lab worker` tidak punya start/stop; restart memakai
-`launchctl kickstart -k` dan remove memakai `bootout`.
+Goal: the same as test_service_matrix.py. The branches per kind (worker KeepAlive vs job; --every/--at/--cron boot/interval/calendar; shell script vs command
+vs URL; with/without --php) must not crash in any combination. The full flow per combination: add -> list -> status -> logs -> restart -> remove. launchctl and
+plutil are fakes (subprocess of the worker module is replaced); all folders (LaunchAgents, logs, scripts, wwwroot) are in tmp_path. Note: `lab worker` has no
+start/stop; restart uses `launchctl kickstart -k` and remove uses `bootout`.
 """
 
 import functools
@@ -26,7 +25,7 @@ class _R:
 
 
 class FakeLaunchd:
-    """launchctl + plutil tiruan: mencatat panggilan dan menyimpan label yang dimuat."""
+    """Fake launchctl + plutil: records the calls and keeps the labels that are loaded."""
 
     def __init__(self):
         self.calls = []
@@ -38,7 +37,7 @@ class FakeLaunchd:
         cmd = list(cmd)
         self.calls.append(cmd)
         if cmd[0] == "plutil":
-            plistlib.loads(Path(cmd[-1]).read_bytes())  # plist harus sah
+            plistlib.loads(Path(cmd[-1]).read_bytes())  # the plist must be valid
             return _R()
         if cmd[0] != "launchctl":
             raise AssertionError(f"perintah sistem tak terduga: {cmd}")
@@ -88,7 +87,7 @@ def fake(monkeypatch, tmp_path):
     monkeypatch.setattr(worker, "HOME", tmp_path)
     monkeypatch.setattr(worker, "BASE_PATH", [str(bindir), "/usr/bin", "/bin"])
     monkeypatch.setattr(worker, "php_bin", lambda v: str(tmp_path / f"php{v}/bin"))
-    monkeypatch.setattr(worker, "subprocess", types.SimpleNamespace(run=f.run))  # launchctl/plutil hanya lewat tiruan
+    monkeypatch.setattr(worker, "subprocess", types.SimpleNamespace(run=f.run))  # launchctl/plutil only through the fake
     f.tmp, f.dev = tmp_path, dev
     return f
 
@@ -99,7 +98,7 @@ def _parser():
 
 
 def lab(*argv, stdin=""):
-    """Jalur yang sama dengan `lab ...`: parser asli lalu HANDLERS (parser dibuat sekali; parse_args tidak menyimpan keadaan)."""
+    """The same path as `lab ...`: the real parser, then HANDLERS (the parser is built once; parse_args keeps no state)."""
     a = _parser().parse_args([str(x) for x in argv])
     old = sys.stdin
     sys.stdin = io.StringIO(stdin)
@@ -109,7 +108,7 @@ def lab(*argv, stdin=""):
         sys.stdin = old
 
 
-# (kind, id jadwal, argumen, pemeriksa plist)
+# (kind, schedule id, arguments, plist check)
 SCHEDULES = [
     ("worker", "keepalive", ["--procs", "1"], lambda p: p["KeepAlive"] is True and p["RunAtLoad"] is True),
     ("worker", "keepalive-x2", ["--procs", "2"], lambda p: p["KeepAlive"] is True),
@@ -146,7 +145,7 @@ def test_every_task_kind_full_lifecycle(fake, capsys, kind, sid, sched, check, t
             assert check(p), f"{kind}/{sid}: jadwal salah di plist: {p}"
             assert p["LabType"] == typ and "_script_text" not in p
             path0 = p["EnvironmentVariables"]["PATH"].split(":")[0]
-            assert (path0 == str(fake.tmp / "php8.4/bin")) == bool(php), "PATH PHP harus di depan hanya bila --php"
+            assert (path0 == str(fake.tmp / "php8.4/bin")) == bool(php), "the PHP path must come first in PATH only with --php"
             prog = p["ProgramArguments"]
             if typ == "shell":
                 assert prog == ["/bin/zsh", str(fake.tmp / f"tasks/{NAME}.sh")]
@@ -154,7 +153,7 @@ def test_every_task_kind_full_lifecycle(fake, capsys, kind, sid, sched, check, t
             elif typ == "url":
                 assert prog[0] == "/usr/bin/curl" and prog[-1] == "https://app.lab/cron?x=1"
             elif typ == "php":
-                assert prog[0] == (str(fake.tmp / "php8.4/bin/php") if php else str(fake.tmp / "bin/php")), "php harus dari versi yang dipilih"
+                assert prog[0] == (str(fake.tmp / "php8.4/bin/php") if php else str(fake.tmp / "bin/php")), "php must come from the chosen version"
             else:
                 assert Path(prog[0]).is_absolute()
         assert len(fake.ops("bootstrap")) == len(names)
@@ -183,13 +182,13 @@ def test_every_task_kind_full_lifecycle(fake, capsys, kind, sid, sched, check, t
         lab(kind, "remove", NAME)
         assert capsys.readouterr().out.count("dihapus:") == len(names)
         assert not list(worker.AGENTS.glob("*.plist")) and not fake.loaded
-        assert not (fake.tmp / f"tasks/{NAME}.sh").exists(), "skrip shell harus ikut dihapus"
-        assert (worker.LOGS / f"{names[0]}.log").exists(), "log dipertahankan"
+        assert not (fake.tmp / f"tasks/{NAME}.sh").exists(), "the shell script must be removed as well"
+        assert (worker.LOGS / f"{names[0]}.log").exists(), "the log must be kept"
     except SystemExit as e:
         pytest.fail(f"{kind}/{sid}/{typ}/{php}: die({capsys.readouterr().err.strip()}) code={e.code}")
 
 
-# Penolakan yang disengaja: harus die() dengan pesan, tidak boleh crash Python dan tidak boleh meninggalkan plist.
+# Deliberate refusals: must die() with a message, must not crash Python and must not leave a plist behind.
 REJECTS = [
     (["job", "add", NAME, "--cmd", "/bin/echo"], "", "pilih tepat satu"),
     (["job", "add", NAME, "--cmd", "/bin/echo", "--every", "5m", "--cron", "* * * * *"], "", "pilih tepat satu"),
@@ -244,7 +243,7 @@ def test_duplicate_and_launchctl_failure_leave_nothing_behind(fake, capsys, kind
 
 
 def test_list_survives_empty_and_foreign_plists(fake, capsys):
-    """Daftar kosong dan plist lama tanpa LabSchedule/LabType (dibuat versi lama) tetap tampil, tidak crash."""
+    """An empty list and old plists without LabSchedule/LabType (made by an older version) are still shown, without a crash."""
     for kind in ("worker", "job"):
         lab(kind, "list")
     worker.AGENTS.mkdir(parents=True)
@@ -254,7 +253,7 @@ def test_list_survives_empty_and_foreign_plists(fake, capsys):
 
 
 def test_matrix_covers_every_type_and_cron_kind():
-    assert set(TYPES) == set(worker.TYPES), "tipe tugas baru: tambahkan ke matriks ini"
+    assert set(TYPES) == set(worker.TYPES), "new task type: add it to this matrix"
     kinds = set()
     for _, _, sched, _ in SCHEDULES:
         if sched[0] == "--cron":
@@ -264,7 +263,7 @@ def test_matrix_covers_every_type_and_cron_kind():
 
 @pytest.mark.parametrize("kind,sched", [("worker", []), ("job", ["--every", "5m"])])
 def test_add_retries_transient_bootstrap_io_error(fake, monkeypatch, capsys, kind, sched):
-    """Regresi: nama yang baru dihapus bisa masih dilepas launchd; bootstrap pertama gagal 'Bootstrap failed: 5' lalu berhasil."""
+    """Regression: launchd may still be releasing a name that was just removed; the first bootstrap fails with 'Bootstrap failed: 5', then it works."""
     real, state = fake.run, {"fail": 1}
 
     def run(cmd, **kw):
@@ -281,7 +280,7 @@ def test_add_retries_transient_bootstrap_io_error(fake, monkeypatch, capsys, kin
     assert worker.plist_path(kind, NAME).exists()
 
 
-# ----------------------------------------------------------------- kegagalan dan nama yang berdekatan
+# ----------------------------------------------------------------- failures and neighboring names
 
 
 @pytest.fixture
@@ -295,7 +294,7 @@ def _cmd(fake, kind, name, *extra):
 
 
 def test_restart_that_fails_is_reported_as_failed(quiet):
-    """Dulu selalu keluar 0, jadi panel mencatat "ok" untuk worker yang tidak pernah dimulai ulang."""
+    """Used to exit 0 always, so the panel recorded "ok" for a worker that was never restarted."""
     _cmd(quiet, "worker", "api")
     quiet.loaded.clear()
     quiet.fail_bootstrap = True
@@ -344,7 +343,7 @@ def test_shared_script_survives_until_its_last_user_and_is_never_replaced(quiet)
     sf = worker.SCRIPTS / "tugas.sh"
     shell("worker", "echo satu\n", "--procs", "2")
     lab("worker", "remove", "tugas-1")
-    assert sf.read_text() == "echo satu\n", "tugas-2 masih menjalankan skrip ini"
+    assert sf.read_text() == "echo satu\n", "tugas-2 still runs this script"
     with pytest.raises(SystemExit):
         shell("job", "echo dua\n", "--every", "5m")
     assert sf.read_text() == "echo satu\n" and worker.names("job") == []

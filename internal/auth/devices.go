@@ -12,7 +12,7 @@ func setTrust(a *core.App, w http.ResponseWriter, tok string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{Name: store.TrustCookie, Value: tok, Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
-// DeviceLabel meringkas User-Agent menjadi label pendek (bukan data identitas).
+// DeviceLabel shortens the User-Agent to a brief label (not identity data).
 func DeviceLabel(ua string) string {
 	l := strings.ToLower(ua)
 	br := "Browser"

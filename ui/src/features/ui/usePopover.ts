@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Satu perilaku untuk semua popover bilah atas (Peringatan, Pekerjaan, Profil).
- * Menutup saat pengguna mengeklik di luar, memindahkan fokus keluar (Tab), atau menekan Esc (fokus kembali ke tombolnya).
- * Bila kontrol yang baru ditekan hilang dari layar (mis. "Tandai dibaca"), fokus pindah ke `[data-autofocus]` yang menggantikannya
- * atau ke popover, bukan jatuh ke <body>: elemen popover diberi `data-pop` dan `tabIndex={-1}`.
+ * One behavior for all popovers of the top bar (Alerts, Jobs, Profile).
+ * Closes when the user clicks outside, moves the focus out (Tab) or presses Esc (the focus returns to its button).
+ * When the control that was just pressed disappears from the screen (e.g. "Mark as read"), the focus moves to the `[data-autofocus]` that replaces it or to
+ * the popover, instead of falling to <body>: the popover element gets `data-pop` and `tabIndex={-1}`.
  */
 export function usePopover(open: boolean, close: () => void) {
   const box = useRef<HTMLDivElement>(null);

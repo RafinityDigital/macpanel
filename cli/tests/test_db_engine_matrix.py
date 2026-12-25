@@ -1,9 +1,8 @@
-"""Matriks database per mesin: MariaDB (3306), MySQL 8.4 (3307), PostgreSQL (5432) x semua perintah `lab db`, lewat dispatch CLI asli.
+"""Database matrix by engine: MariaDB (3306), MySQL 8.4 (3307), PostgreSQL (5432) x all `lab db` commands, through the real CLI dispatch.
 
-Tujuan: cabang is_my()/pgsql di db.py, dbcore.py, dbusers.py tidak boleh crash atau tertukar port/biner/kata sandi di salah satu
-mesin. Server database ditiru di tingkat subprocess (mariadb/mysql/psql/dump tidak pernah dijalankan): tiruan memeriksa bahwa tiap
-perintah memakai port mesinnya dan kata sandi yang benar, lalu menjawab SQL yang dikenalnya. SQL yang tidak dikenal = tes gagal,
-jadi jalur baru wajib ditambahkan ke tiruan. Kredensial, dump, dan daftar user ada di tmp_path.
+Purpose: the is_my()/pgsql branches in db.py, dbcore.py, dbusers.py must not crash or mix up the port/binary/password on any engine. The database servers are
+faked at the subprocess level (mariadb/mysql/psql/dump are never run): the fake checks that every command uses the port of its engine and the right password,
+then answers the SQL it knows. Unknown SQL = a failed test, so a new path has to be added to the fake. Credentials, dumps, and the user list are in tmp_path.
 """
 
 import functools
@@ -32,24 +31,24 @@ class _R:
 
 
 class FakeServer:
-    """Tiga server database tiruan. Kunci state: mesin."""
+    """Three fake database servers. Key of the state: the engine."""
 
     def __init__(self):
         self.dbs = {e: set() for e in ENGINES}
-        self.users = {e: {} for e in ENGINES}  # nama -> kata sandi
+        self.users = {e: {} for e in ENGINES}  # name -> password
         self.tables = {}
         self.root = dict(ROOTPW)
         self.down = set()
-        self.trust = False  # log_bin_trust_function_creators: binlog menyala secara bawaan hanya di MySQL
+        self.trust = False  # log_bin_trust_function_creators: only on MySQL is the binlog on by default
         self.calls = []
         self.cred = self.tmp = Path()
 
-    # ---- identifikasi dan pemeriksaan per perintah
+    # ---- identification and checks per command
     def _engine(self, cmd, env):
         eng = BIN.get(Path(cmd[0]).name)
         assert eng, f"biner tak dikenal: {cmd[0]}"
         if eng == "pgsql":
-            assert not any(a.startswith(("-p", "-P")) for a in cmd), "PostgreSQL memakai port bawaan 5432"
+            assert not any(a.startswith(("-p", "-P")) for a in cmd), "PostgreSQL should use its default port 5432"
             pw = env.get("PGPASSWORD")
         else:
             assert f"-P{PORT[eng]}" in cmd, f"{eng} harus ke port {PORT[eng]}: {cmd}"
@@ -93,7 +92,7 @@ class FakeServer:
             assert my
             return "1\n" if eng == "mysql" and not self.trust else "0\n"
         if m := re.fullmatch(r"SET GLOBAL log_bin_trust_function_creators=([01])", s):
-            assert eng == "mysql", "setelan ini hanya perlu disentuh bila binlog menyala"
+            assert eng == "mysql", "this setting needs to be touched only when the binlog is on"
             self.trust = m.group(1) == "1"
             return ""
         if m := re.search(r"schemata WHERE schema_name='(\w+)'" if my else r"pg_database WHERE datname='(\w+)'", s):
@@ -139,7 +138,7 @@ class FakeServer:
         return ""
 
     def popen(self, cmd, env=None, **kw):
-        if Path(cmd[0]).name in ("mariadb-dump", "mysqldump", "pg_dump"):  # dump dialirkan; pesan galatnya ke berkas
+        if Path(cmd[0]).name in ("mariadb-dump", "mysqldump", "pg_dump"):  # the dump is streamed; its error messages go to a file
             r = self.run(cmd, env=env)
             if r.returncode:
                 kw["stderr"].write(r.stderr)
@@ -158,8 +157,8 @@ class FakeServer:
                 if err:
                     self.stderr = io.BytesIO(err.encode())
                     return 1
-                assert user == target, "restore harus memakai user proyek, bukan root"
-                assert srv.trust == (eng == "mysql"), "tanpa setelan ini MySQL menolak trigger dan fungsi milik user proyek"
+                assert user == target, "the restore must use the project user, not root"
+                assert srv.trust == (eng == "mysql"), "without this setting MySQL refuses triggers and functions of the project user"
                 body = self.stdin.getvalue()
                 assert b"DEFINER" not in body
                 srv.tables[(eng, target)] = srv.tables.get((eng, target), 0) + body.count(b"CREATE TABLE")
@@ -198,7 +197,7 @@ def lab(*argv, stdin="", confirm=None):
     a = _parser().parse_args([str(x) for x in argv])
     old_in, old_input = sys.stdin, db.input if hasattr(db, "input") else None
     sys.stdin = io.StringIO(stdin)
-    db.input = lambda prompt="": confirm or ""  # konfirmasi `db drop` (input() dicari di modul db lebih dulu)
+    db.input = lambda prompt="": confirm or ""  # confirmation for `db drop` (input() is looked up in the db module first)
     try:
         return cli.HANDLERS[a.mod](a)
     finally:
@@ -234,7 +233,7 @@ def test_every_engine_full_lifecycle(srv, capsys, eng, privs, chosen):
     assert "toko" in srv.dbs[eng] and "toko" in srv.users[eng]
     creds = json.loads(ok(capsys, "db", "creds", "toko", *E))
     assert creds["DB_PORT"] == str(PORT[eng]) and creds["DB_CONNECTION"] == ("pgsql" if eng == "pgsql" else "mysql")
-    assert creds["DB_PASSWORD"] == srv.users[eng]["toko"], "kredensial tersimpan harus cocok dengan server"
+    assert creds["DB_PASSWORD"] == srv.users[eng]["toko"], "the saved credentials must match the server"
     assert f"DB_PORT={PORT[eng]}" in appenv.read_text() and (appenv.stat().st_mode & 0o777) == 0o600
 
     u = json.loads(ok(capsys, "db", "users", "toko", *E))
@@ -268,20 +267,20 @@ def test_every_engine_full_lifecycle(srv, capsys, eng, privs, chosen):
     assert len(dumps) == 1 and gzip.decompress(dumps[0].read_bytes()) == DUMP
 
     out = ok(capsys, "db", "restore", "toko", *E)
-    assert "(2 tabel)" in out, "restore memakai user proyek ke database kosong"
-    assert srv.trust is False, "setelan server harus kembali seperti semula"
-    assert "tidak kosong (2 tabel)" in rejected(capsys, "db", "restore", "toko", *E), "restore tidak boleh menimpa data"
+    assert "(2 tabel)" in out, "the restore should use the project user on an empty database"
+    assert srv.trust is False, "the server setting must be back to what it was"
+    assert "tidak kosong (2 tabel)" in rejected(capsys, "db", "restore", "toko", *E), "a restore must not overwrite data"
 
     ok(capsys, "db", "user", "add", "toko", "penulis", *E, "--privs", "rw")
     assert "nama tidak cocok" in rejected(capsys, "db", "drop", "toko", *E, confirm="salah")
     ok(capsys, "db", "drop", "toko", *E, confirm="toko")
-    assert "toko" not in srv.dbs[eng] and "toko" not in srv.users[eng] and "penulis" not in srv.users[eng], "drop harus membersihkan user tambahan"
+    assert "toko" not in srv.dbs[eng] and "toko" not in srv.users[eng] and "penulis" not in srv.users[eng], "drop must clean up the extra users"
     assert not (srv.cred / f"projects/toko.{eng}.env").exists()
 
     res = json.loads(ok(capsys, "db", "root-passwd", *E, *pwflag, **stdin_kw))
     assert res["ok"] and srv.root[eng] == (pw if chosen else res["password"])
-    assert f"{KEY[eng]}={srv.root[eng]}" in (srv.cred / "db.env").read_text(), "db.env harus mengikuti sandi root baru"
-    assert all(srv.root[e] == ROOTPW[e] for e in ENGINES if e != eng), "mesin lain tidak boleh tersentuh"
+    assert f"{KEY[eng]}={srv.root[eng]}" in (srv.cred / "db.env").read_text(), "db.env must follow the new root password"
+    assert all(srv.root[e] == ROOTPW[e] for e in ENGINES if e != eng), "other engines must not be touched"
 
 
 @pytest.mark.parametrize("eng", ENGINES)
@@ -310,7 +309,7 @@ def test_every_engine_rejections_are_controlled(srv, capsys, eng):
 
 @pytest.mark.parametrize("eng", ENGINES)
 def test_engine_down_does_not_crash_list_or_sizes(srv, capsys, eng):
-    """Satu mesin mati: list menandai 'tidak terjangkau', sizes melewatinya; mesin lain tetap terbaca."""
+    """One engine is down: list marks it "tidak terjangkau", sizes skips it; the other engines are still read."""
     for e in ENGINES:
         srv.dbs[e].add(f"d_{e}")
     srv.down.add(eng)
@@ -328,5 +327,5 @@ def test_missing_root_credentials_is_a_message_not_a_crash(srv, capsys):
 
 
 def test_matrix_covers_every_engine():
-    assert set(ENGINES) == set(dbcore.ENGINES), "mesin baru: tambahkan ke tiruan dan matriks ini"
+    assert set(ENGINES) == set(dbcore.ENGINES), "new engine: add it to the fake and to this matrix"
     assert {e: g["port"] for e, g in dbcore.ENG.items()} == {e: p for e, p in PORT.items() if e != "pgsql"}

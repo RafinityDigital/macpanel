@@ -24,13 +24,13 @@ describe("DockerDependents", () => {
   });
   afterEach(cleanup);
 
-  it("daftar kosong: pesan tidak ada container, tanpa daftar", async () => {
+  it("empty list: the message that there are no containers, without a list", async () => {
     render(<DockerDependents />);
     await waitFor(() => expect(screen.getByText(/Tidak ada container|No containers are running/)).toBeTruthy());
     expect(document.querySelector(".dep-list")).toBeNull();
   });
 
-  it("menampilkan jumlah, proyek, situs yang ikut mati, dan satu halaman saja bila sedikit", async () => {
+  it("shows the number, the projects, the sites that go down too, and a single page when there are few", async () => {
     reply = { running: 3, items: [{ name: "scopeweaver", kind: "project", running: 2, sites: ["scopeweaver.lab"] }, { name: "lepas", kind: "container", running: 1, sites: [] }] };
     render(<DockerDependents />);
     await waitFor(() => expect(rows()).toEqual(["scopeweaver", "lepas"]));
@@ -39,7 +39,7 @@ describe("DockerDependents", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("banyak item dipecah per halaman: tidak pernah lebih dari DEP_PAGE baris, semua bisa dijangkau", async () => {
+  it("many items are split into pages: never more than DEP_PAGE rows, all of them can be reached", async () => {
     reply = { running: 24, items: mk(12) };
     render(<DockerDependents />);
     await waitFor(() => expect(rows().length).toBe(DEP_PAGE));
@@ -58,14 +58,14 @@ describe("DockerDependents", () => {
     expect(rows()[0]).toBe("proj00");
   });
 
-  it("gagal membaca: pesan jelas, dialog tetap bisa dipakai (tidak melempar)", async () => {
+  it("a failed read: a clear message, the dialog still works (does not throw)", async () => {
     reply = new Error("boom");
     render(<DockerDependents />);
     await waitFor(() => expect(screen.getByText(/tidak bisa dibaca|could not be read/)).toBeTruthy());
     expect(document.querySelector(".dep-list")).toBeNull();
   });
 
-  it("jawaban dengan bentuk salah dianggap tidak terbaca, bukan menampilkan undefined", async () => {
+  it("an answer with a wrong shape counts as unreadable instead of showing undefined", async () => {
     reply = "bukan objek" as never;
     render(<DockerDependents />);
     await waitFor(() => expect(screen.getByText(/tidak bisa dibaca|could not be read/)).toBeTruthy());

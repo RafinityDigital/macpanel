@@ -1,4 +1,4 @@
-"""lab uninstall: rencana, pengaman path, backup terverifikasi, urutan, dan eksekusi pada HOME palsu (tidak menyentuh mesin)."""
+"""lab uninstall: plan, path safeguards, verified backup, order, and execution on a fake HOME (does not touch the machine)."""
 
 import io
 import json
@@ -70,10 +70,10 @@ def make_env(tmp_path, pf=True, extra_agents=(), **extra):
 
 
 class Rec:
-    """Runner palsu: mencatat perintah, tidak menjalankan apa pun, dan tidak membaca jaringan atau firewall mesin ini."""
+    """Fake runner: records commands, runs nothing, and does not read the network or the firewall of this machine."""
 
     def __init__(self, fail_on=None, net=(), pending=False, tun=None):
-        self.tun = tun  # folder palsu mode semua aplikasi
+        self.tun = tun  # fake folder of the All apps mode
         self.calls, self.fail_on, self.net, self.pending, self.asked = [], fail_on, list(net), pending, []
 
     def run(self, argv, sudo=False):
@@ -110,7 +110,7 @@ def test_levels_are_nested_and_protect_hermes(tmp_path):
     assert set(ids[1]) < set(ids[2]) < set(ids[3])
     for lv in (1, 2, 3):
         text = json.dumps(U.build_plan(env, lv, str(tmp_path / "out")))
-        assert "hermes-dashboard" not in text, "LaunchAgent Hermes tidak boleh disentuh"
+        assert "hermes-dashboard" not in text, "the Hermes LaunchAgent must not be touched"
         assert "/etc/resolver" not in text and "tailscale" not in text.lower()
     p1 = json.dumps(U.build_plan(env, 1))
     assert "wwwroot" not in p1 and "brew uninstall" not in p1 and str(env.mp) not in [s.get("path") for s in U.build_plan(env, 1)]
@@ -138,7 +138,7 @@ def test_order_backup_before_delete_and_mp_last(tmp_path):
     imp = next(i for i, s in enumerate(plan) if s["op"] == "rm" and s["path"] == str(env.mp))
     assert imp > max(i for i, s in enumerate(plan) if s["phase"] == "L3 hapus")
     assert all(s["phase"] == "L3 akhir" for s in plan[imp:])
-    assert plan[-1]["path"].endswith("bin/lab"), "tautan CLI paling akhir"
+    assert plan[-1]["path"].endswith("bin/lab"), "the CLI link must come last"
 
 
 def paths_removed(plan):
@@ -158,7 +158,7 @@ def test_level1_keeps_every_part_that_enforces_the_rustdesk_block(tmp_path):
     assert ["/bin/launchctl", "bootout", "system/com.macminiops.fw-helper"] in sudo
     assert set(U.FW_HELPER_FILES) <= paths_removed(plan)
     assert not set(U.PF_BLOCK_FILES) & paths_removed(plan)
-    assert not [a for a in sudo if "pfctl" in a[0] or "pf-block" in " ".join(a)], "tidak ada perintah yang menyentuh pf atau daemonnya"
+    assert not [a for a in sudo if "pfctl" in a[0] or "pf-block" in " ".join(a)], "no command may touch pf or its daemon"
     assert "rustdesk-lock.sh" not in json.dumps(plan)
     text = show(env, 1, plan)
     assert "termasuk RustDesk (port diblokir: 21118, 21119): daemon com.macminiops.pf-block" in text.split("Tetap ada")[1]
@@ -222,7 +222,7 @@ def test_tun_is_the_first_step_and_blocks_everything_until_it_is_gone(tmp_path):
         assert plan[0]["op"] == "check_tun"
         text = show(env, level, plan)
         assert "1. [Anda jalankan]" in text and "sudo /bin/bash /Library/MacPanelTun/remove.sh" in text
-        assert "lepas dengan caranya sendiri" not in text, "satu petunjuk, bukan dua"
+        assert "lepas dengan caranya sendiri" not in text, "one hint, not two"
         rec, out = Rec(tun=fake), io.StringIO()
         assert U.execute(env, plan, rec, out) == 1
         assert rec.calls == [] and "remove.sh" in out.getvalue()
@@ -246,8 +246,8 @@ def test_tun_installed_after_the_plan_still_stops_before_mihomo(tmp_path):
 def test_cmd_apply_with_tun_stops_before_asking_anything(tmp_path, monkeypatch, capsys):
     env = make_env(tmp_path, tun=True)
     monkeypatch.setattr(U, "detect", lambda: env)
-    monkeypatch.setattr(U, "execute", lambda *a, **k: pytest.fail("tidak boleh dijalankan"))
-    monkeypatch.setattr(U.subprocess, "run", lambda *a, **k: pytest.fail("sudo tidak boleh diminta"))
+    monkeypatch.setattr(U, "execute", lambda *a, **k: pytest.fail("must not be run"))
+    monkeypatch.setattr(U.subprocess, "run", lambda *a, **k: pytest.fail("must not ask for sudo"))
     assert U.uninstall_cmd(args(level=1, apply=True, yes=True)) == 1
     assert "sudo /bin/bash /Library/MacPanelTun/remove.sh" in capsys.readouterr().err
     assert U.uninstall_cmd(args(level=1)) == 0
@@ -293,7 +293,7 @@ def test_every_uninstall_error_and_prompt_has_english():
     assert len(found) > 40
     found = [re.sub(r"\{[^{}]*\}", "7", m) for m in found if re.search("[a-z]", m)]
     missing = [m for m in found if not (translate(m) or translate(m + "7"))]
-    # satu-satunya yang tersusun dari potongan kalimat; versi lengkapnya diperiksa tes rencana di atas
+    # the only one built from sentence fragments; its full version is checked by the plan test above
     assert [m for m in missing if not m.startswith("blokir port dari jaringan rumah7")] == []
 
 
@@ -323,11 +323,11 @@ def test_net_problems_reads_only(monkeypatch, tmp_path):
 
     assert U.net_problems(True, run()) == []
     assert "proxy sistem Wi-Fi" in U.net_problems(False, run("127.0.0.1", on="Yes"))[0]
-    assert U.net_problems(False, run(dns="127.0.0.1")) == [], "tingkat 1: dnsmasq tetap berjalan"
+    assert U.net_problems(False, run(dns="127.0.0.1")) == [], "level 1: dnsmasq must keep running"
     assert "dnsmasq akan dihentikan" in U.net_problems(True, run(dns="127.0.0.1"))[0]
     state.write_text(json.dumps({"enabled": False, "services": {"Wi-Fi": []}}))
     assert "belum dikembalikan" in U.net_problems(False, run())[0]
-    assert U.net_problems(False, run(services="")), "tidak terbaca bukan berarti aman"
+    assert U.net_problems(False, run(services="")), "unreadable does not mean safe"
     assert all(a.startswith(("-get", "-list")) for a in seen)
 
 
@@ -348,7 +348,7 @@ def test_workers_keep_running_at_level1_and_are_saved_at_level2(tmp_path):
         src.write_text(text)
         assert U.execute(env, U.build_plan(env, 2), Rec(), io.StringIO()) == 0
         assert not src.exists() and want.read_text() == text
-    assert saved.read_text() == "definisi", "versi lama tidak ditimpa"
+    assert saved.read_text() == "definisi", "the old version must not be overwritten"
     assert oct(saved.stat().st_mode & 0o777) == "0o600"
 
 
@@ -397,7 +397,7 @@ def test_detect_extra_reads_the_machine_layout(tmp_path, monkeypatch):
     add_worker(env)
     d = U.detect_extra(env.home, env.mp, env.brew, {"com.macminiops.panel"}, etc, daemons, lx)
     assert d["fw_helper"] and d["fw_ports"] == [21118, 21119] and d["tunnels"] == ["toko"] and d["workers"] == ["com.lab.job.laporan"]
-    assert d["resolvers"] == ["lab", "lama"], "ts.net milik Tailscale, dan berkas yang bukan buatan kita, tidak ikut"
+    assert d["resolvers"] == ["lab", "lama"], "ts.net belongs to Tailscale, and files MacPanel did not make must be left out"
     assert d["pf_backups"] == [str(etc / "pf.macminiops.conf.bak.1")] and d["net"] is False
     assert U.detect_extra(env.home, env.mp, env.brew, {"com.macminiops.proxy.tor"}, etc, daemons, lx)["net"] is True
     (env.home / ".config/macminiops/doh/state.json").write_text('{"enabled": true}')
@@ -480,11 +480,11 @@ def test_execute_level1_leaves_data(tmp_path):
     la = env.home / "Library/LaunchAgents"
     assert not (la / "com.macminiops.panel.plist").exists() and (la / "com.macminiops.9router.plist").exists()
     assert (env.mp / "wwwroot/site1/public/index.php").exists() and (env.home / ".config/macminiops/db.env").exists()
-    assert os.readlink(env.brew / "etc/nginx/nginx.conf") == str(env.mp / "server/nginx.conf"), "tautan nginx.conf tetap"
+    assert os.readlink(env.brew / "etc/nginx/nginx.conf") == str(env.mp / "server/nginx.conf"), "the nginx.conf link must stay"
     assert not (env.home / "Library/Logs/panel.log").exists() and (env.home / "Library/Logs/9router.log").exists()
 
 
-# ---------------------------------------------------------------- situs setelah tingkat 1
+# ---------------------------------------------------------------- sites after level 1
 
 REPO = Path(__file__).resolve().parents[2]
 NGINX = "/opt/homebrew/bin/nginx"
@@ -500,7 +500,7 @@ def test_level1_touches_nothing_that_sites_need(tmp_path):
     text = json.dumps(one)
     for w in ("services", "restore_nginx", "/etc/resolver", "etc/nginx", "saved-agents", "com.lab.", "mkcert", "bin/lab"):
         assert w not in text, w
-    # satu-satunya yang diubah di server/ adalah panel.conf, dan satu-satunya di dnsmasq adalah terusan DNS terenkripsi
+    # the only thing changed in server/ is panel.conf, and the only thing in dnsmasq is the forwarding for encrypted DNS
     assert [p for p in [*paths_removed(one), *(s["path"] for s in one if s["op"] == "panel_site")] if str(env.mp) in p] == [str(U.panel_conf(env.mp))]
     assert [p for p in paths_removed(one) if "dnsmasq" in p] == [str(env.brew / "etc/dnsmasq.d/macminiops-doh.conf")]
     stay = show(env, 1, one).split("Tetap ada")[1]
@@ -541,7 +541,7 @@ def test_panel_site_goes_before_the_agents_and_keeps_a_copy(tmp_path):
     argv = [a for _, a in rec.calls]
     test, reload = argv.index([nginx, "-t", "-q", "-c", str(env.mp / "server/nginx/nginx.conf")]), argv.index([nginx, "-s", "reload"])
     assert test < reload < next(i for i, a in enumerate(argv) if "bootout" in a)
-    assert U.execute(env, U.build_plan(env, 1), Rec(), out) == 0, "aman diulang"
+    assert U.execute(env, U.build_plan(env, 1), Rec(), out) == 0, "must be safe to repeat"
 
 
 def test_broken_nginx_config_stops_level1_but_not_level2(tmp_path):
@@ -549,12 +549,12 @@ def test_broken_nginx_config_stops_level1_but_not_level2(tmp_path):
     conf, out, rec = panel_site(env), io.StringIO(), Rec(fail_on="nginx -t")
     assert U.execute(env, U.build_plan(env, 1), rec, out) == 1
     assert conf.read_text() == "server { panel }" and "Situs panel dikembalikan" in out.getvalue()
-    assert not [a for _, a in rec.calls if "bootout" in a or "reload" in a], "belum ada yang dilepas"
+    assert not [a for _, a in rec.calls if "bootout" in a or "reload" in a], "nothing may be unloaded yet"
     assert U.execute(env, U.build_plan(env, 2), Rec(fail_on="nginx -t"), out) == 0 and not conf.exists()
 
 
 def sandbox_addsite(env, tmp_path, local=str):
-    """addsite.sh dari repo ini dengan prefix Homebrew palsu; mkcert diganti openssl, nginx mengikuti brew/bin/nginx."""
+    """addsite.sh from this repo with a fake Homebrew prefix; mkcert is replaced by openssl, nginx follows brew/bin/nginx."""
     (env.brew / "etc/nginx/certs").mkdir(parents=True, exist_ok=True)
     (env.mp / "server/tld").write_text("lab\n")
     for d in ("sites", "snippets", "public"):
@@ -582,7 +582,7 @@ def test_reinstall_after_level1_keeps_the_device_list(tmp_path):
     add = sandbox_addsite(env, tmp_path)
     conf, devices = U.panel_conf(env.mp), env.mp / "server/nginx/snippets/panel_devices.conf"
     add("panel", "9100")
-    assert conf.read_text().count("snippets/tailnet_only.conf;") == 2, "pemasangan pertama: belum ada daftar perangkat"
+    assert conf.read_text().count("snippets/tailnet_only.conf;") == 2, "first installation: there is no device list yet"
     devices.write_text("allow 100.64.0.2;\ndeny all;\n")
     env.panel_site = True
     assert U.execute(env, U.build_plan(env, 1), Rec(), io.StringIO()) == 0
@@ -593,9 +593,9 @@ def test_reinstall_after_level1_keeps_the_device_list(tmp_path):
     assert (conf.parent / "toko.conf").read_text().count("snippets/tailnet_only.conf;") == 2
 
 
-@pytest.mark.skipif(not os.access(NGINX, os.X_OK), reason="nginx Homebrew tidak terpasang")
+@pytest.mark.skipif(not os.access(NGINX, os.X_OK), reason="nginx from Homebrew is not installed")
 def test_sites_are_served_after_level1_and_an_nginx_restart(tmp_path):
-    """nginx sungguhan di port acak dengan folder sendiri. Pembungkusnya selalu memberi -c, jadi nginx mesin ini tidak pernah tersentuh."""
+    """A real nginx on a random port with its own folder. Its wrapper always passes -c, so this machine's nginx is never touched."""
     env = make_env(tmp_path)
     link, main = env.brew / "etc/nginx/nginx.conf", env.mp / "server/nginx/nginx.conf"
     ng = env.brew / "bin/nginx"
@@ -613,7 +613,7 @@ def test_sites_are_served_after_level1_and_an_nginx_restart(tmp_path):
         text = re.sub(r"listen \[::\]:\d+[^;]*;", "", text)
         return re.sub(r"listen 80\b", f"listen 127.0.0.1:{ports[0]}", re.sub(r"listen 443\b", f"listen 127.0.0.1:{ports[1]}", text))
 
-    add = sandbox_addsite(env, tmp_path, local)  # port acak sejak dari skripnya: 80 dan 443 tidak pernah diminta
+    add = sandbox_addsite(env, tmp_path, local)  # random ports from the script onward: 80 and 443 are never requested
     temp = "".join(f"{k}_temp_path {tmp_path}/t_{k};" for k in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
     conf = (REPO / "nginx/nginx.conf").read_text().replace("__HOME__/MacPanel", str(env.mp)).replace("__ROOT__", str(env.mp))
     main.write_text(f"pid {tmp_path}/nginx.pid;\n" + local(conf).replace("http {", f"http {{ access_log off; {temp}", 1))
@@ -660,14 +660,14 @@ def test_sites_are_served_after_level1_and_an_nginx_restart(tmp_path):
     try:
         add("toko", env.mp / "wwwroot/site1/public")
         add("panel", "9")
-        for _ in range(50):  # reload selesai di latar
+        for _ in range(50):  # the reload finishes in the background
             if get("panel")[0] == "502":
                 break
             time.sleep(0.1)
         assert get("toko") == ("200", "halo dari toko") and get("panel")[0] == "502"
         assert U.execute(env, U.build_plan(env, 1), Real(), io.StringIO()) == 0
         for again in (False, True):
-            if again:  # seperti nginx atau Mac dimulai ulang: berhenti total, lalu naik dari nginx.conf Homebrew
+            if again:  # like a restart of nginx or the Mac: a full stop, then a start from Homebrew's nginx.conf
                 nginx("-s", "stop")
                 for _ in range(50):
                     if not (tmp_path / "nginx.pid").exists():
@@ -675,11 +675,11 @@ def test_sites_are_served_after_level1_and_an_nginx_restart(tmp_path):
                     time.sleep(0.1)
                 nginx()
             assert get("toko") == ("200", "halo dari toko")
-            for _ in range(50):  # reload selesai di latar
+            for _ in range(50):  # the reload finishes in the background
                 if get("panel")[0] == "000":
                     break
                 time.sleep(0.1)
-            assert get("panel")[0] == "000", "situs panel hilang, bukan 502"
+            assert get("panel")[0] == "000", "the panel site must be gone, not a 502"
     finally:
         subprocess.run([str(ng), "-s", "stop"])
 
@@ -702,10 +702,10 @@ def test_execute_level3_full_with_verified_backup(tmp_path):
     assert any(n.endswith("index.php") for n in names) and not any("node_modules" in n for n in names)
     assert len(list(bk.glob("backup/staging/*/mysql-all.sql.gz"))) == 1
     assert oct(os.stat(bk).st_mode & 0o777) == "0o700" and oct(os.stat(bk / "config.tar.gz").st_mode & 0o777) == "0o600"
-    assert any(r for r, a in rec.calls), "ada langkah root yang lewat sudo"
+    assert any(r for r, a in rec.calls), "there must be a root step that goes through sudo"
     for r, a in rec.calls:
         if a and a[0].startswith(str(env.brew)) and "uninstall" in a:
-            assert not r, "brew uninstall berjalan sebagai user biasa"
+            assert not r, "brew uninstall must run as a normal user"
 
 
 def test_backup_without_fresh_dump_aborts_and_deletes_nothing(tmp_path):
@@ -779,14 +779,14 @@ def test_cmd_plan_only_changes_nothing(tmp_path, monkeypatch, capsys):
 def test_cmd_apply_requires_confirmation(tmp_path, monkeypatch, capsys):
     env = make_env(tmp_path)
     monkeypatch.setattr(U, "detect", lambda: env)
-    monkeypatch.setattr(U, "execute", lambda *a, **k: 99)  # jangan pernah menjalankan sungguhan di tes
+    monkeypatch.setattr(U, "execute", lambda *a, **k: 99)  # never run it for real in a test
     monkeypatch.setattr(U.subprocess, "run", lambda *a, **k: types.SimpleNamespace(returncode=1))
     monkeypatch.setattr(U.sys.stdin, "isatty", lambda: False)
     assert U.uninstall_cmd(args(level=1, apply=True)) == 1
-    assert U.uninstall_cmd(args(level=3, backup_dir=str(tmp_path / "o"), apply=True, yes=True)) == 1, "--yes tidak melewati konfirmasi tingkat 3"
+    assert U.uninstall_cmd(args(level=3, backup_dir=str(tmp_path / "o"), apply=True, yes=True)) == 1, "--yes must not skip the level 3 confirmation"
     assert U.uninstall_cmd(args(level=3, backup_dir=str(tmp_path / "o"), apply=True, confirm_host="salah")) == 1
     monkeypatch.setattr(U.subprocess, "run", lambda *a, **k: types.SimpleNamespace(returncode=0))
-    assert U.uninstall_cmd(args(level=3, backup_dir=str(tmp_path / "o"), apply=True, confirm_host=U.hostname())) == 99, "nama mesin benar: lanjut ke eksekusi"
+    assert U.uninstall_cmd(args(level=3, backup_dir=str(tmp_path / "o"), apply=True, confirm_host=U.hostname())) == 99, "right machine name: should go ahead"
     assert U.uninstall_cmd(args(level=3, backup_dir=str(tmp_path / "o"), apply=True, confirm_host="salah")) == 1
     assert env.mp.exists() and (env.home / "Library/LaunchAgents/com.macminiops.panel.plist").exists()
 
@@ -834,11 +834,11 @@ def test_docker_tools_optional_not_in_default_level3(tmp_path):
 
 
 def test_final_backup_cannot_be_inside_what_is_deleted_even_through_a_link(tmp_path):
-    """Pemeriksaan lama membandingkan teks path: tautan (atau huruf besar/kecil di APFS) ke ~/MacPanel lolos, lalu backup ikut terhapus."""
+    """The old check compared path text: a link (or upper/lower case on APFS) to ~/MacPanel passed, and the backup was then deleted along with it."""
     env = make_env(tmp_path)
     (tmp_path / "disk").symlink_to(env.mp / "backup")
     bad = [tmp_path / "disk/akhir", env.brew / "var/mysql/akhir", env.home / ".cache/macpanel/akhir"]
-    if (env.home / "macpanel").exists():  # disk tidak membedakan huruf besar/kecil
+    if (env.home / "macpanel").exists():  # the disk does not distinguish upper and lower case
         bad.append(env.home / "macpanel/akhir")
     for d in bad:
         with pytest.raises(U.UninstallError, match="backup-dir"):
@@ -853,7 +853,7 @@ def test_the_full_warp_tunnel_is_returned_before_its_guard_is_removed():
 
 
 def test_a_mac_without_docker_is_not_asked_to_stop_it(tmp_path):
-    """Pernah terjadi di Mac bersih: Docker tidak pernah dipasang, lalu penghapusan berhenti di tengah karena `colima` tidak ada."""
+    """It happened on a clean Mac: Docker was never installed, and the removal stopped halfway because `colima` did not exist."""
     env = make_env(tmp_path)
     asks = lambda: any(s.get("argv", [""])[0].endswith("bin/colima") for s in U.build_plan(env, 2))
     assert asks()
@@ -862,7 +862,7 @@ def test_a_mac_without_docker_is_not_asked_to_stop_it(tmp_path):
 
 
 def test_a_missing_program_is_an_exit_code_not_a_crash(tmp_path):
-    """Langkah yang boleh gagal tetap boleh gagal bila programnya sudah tidak ada; langkah wajib tetap menghentikan penghapusan."""
+    """A step that may fail may still fail when its program is already gone; a required step still stops the removal."""
     env, gone = make_env(tmp_path), str(tmp_path / "tidak-ada")
     assert U.Runner().run([gone]) == 127
     after = env.home / "Library/Logs/panel.log"

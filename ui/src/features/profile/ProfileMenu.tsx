@@ -6,8 +6,8 @@ import { useT } from "../../i18n";
 import { setDevicePref, useThemePref } from "../../settings";
 import { usePopover } from "../ui/usePopover";
 
-/** Profil di pojok kanan atas: avatar + nama, menu berisi Profil saya, Pengaturan, dan Keluar.
- *  Di layar < 375 px tombol tema di bilah atas disembunyikan (CSS) dan menu ini memuat pengganti tema (.pmenu-theme). */
+/** Profile in the top right corner: avatar + name, and a menu with My profile, Settings and Sign out.
+ *  On screens < 375 px the theme button in the top bar is hidden (CSS) and this menu holds the theme switch (.pmenu-theme). */
 export default function ProfileMenu({ role, onLogout }: { role: string; onLogout: () => void }) {
   const me = useMe();
   const t = useT();
@@ -46,7 +46,7 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
             </div>
           </div>
           <div className="pmenu-lang"><LanguageSelect /></div>
-          {/* role="menu" hanya membungkus butirnya: pilihan bahasa di atasnya bukan menuitem, dan panahnya milik <select>. */}
+          {/* role="menu" wraps only its items: the language choice above them is not a menuitem, and its arrow keys belong to the <select>. */}
           <div role="menu" aria-label={t("profile.menu")} onKeyDown={arrows}>
             <a role="menuitem" className="pmenu-item" href="#/profil" onClick={() => setOpen(false)}><UserRound size={18} aria-hidden="true" /> {t("profile.mine")}</a>
             <button role="menuitem" className="pmenu-item pmenu-theme" onClick={nextTheme} aria-label={t("theme.aria", { name: themeLabel })}>

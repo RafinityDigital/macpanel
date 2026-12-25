@@ -2,11 +2,11 @@ import { setCsrf, setRole } from "./api";
 import { isLang, setLang, setTld } from "./i18n";
 import { setMe } from "./features/profile/avatar";
 
-/** Jawaban GET /api/me. */
+/** Response of GET /api/me. */
 export interface MeResp { user: string; csrf?: string; role?: string; must_change?: boolean; display_name?: string; avatar?: string; lang?: string; tld?: string }
 
-/** Menerapkan /api/me ke semua penyimpan global: dipakai saat halaman dibuka DAN setelah login,
- *  supaya keduanya tidak pernah berbeda (dulu jalur login lupa nama/avatar, sehingga profil tampil "?" sampai reload). */
+/** Applies /api/me to all global stores: used when the page is opened AND after sign-in, so that the two never differ (the sign-in path used to forget
+ *  name/avatar, so the profile showed "?" until a reload). */
 export function applyMe(r: MeResp): { role: string; mustChange: boolean } {
   if (r.lang && isLang(r.lang)) setLang(r.lang);
   setTld(r.tld);
@@ -17,7 +17,7 @@ export function applyMe(r: MeResp): { role: string; mustChange: boolean } {
   return { role, mustChange: !!r.must_change };
 }
 
-/** Setelah keluar: lupakan profil akun sebelumnya, supaya akun berikutnya tidak sempat melihat nama yang lama. */
+/** After signing out: forget the profile of the previous account, so that the next account never sees the old name. */
 export function clearMe() {
   setMe({ user: "", display_name: "", avatar: "" });
 }

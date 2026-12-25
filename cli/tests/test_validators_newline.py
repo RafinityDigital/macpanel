@@ -1,5 +1,5 @@
-"""Validator nama tidak boleh menerima baris baru di akhir: di Python `$` cocok SEBELUM "\\n" penutup, jadi `re.match(r"^...$")`
-meloloskan "api\\n". Nama seperti itu berakhir di nama berkas plist, label launchd, argumen brew, atau daftar perlindungan."""
+"""A name validator must not accept a newline at the end: in Python `$` matches BEFORE a closing "\\n", so `re.match(r"^...$")`
+lets "api\\n" through. A name like that ends up in the name of a plist file, a launchd label, an argument of brew, or a protection list."""
 
 import argparse
 
@@ -39,7 +39,7 @@ CASES = [
 
 @pytest.mark.parametrize("rx,good", CASES, ids=[f"{i}-{g}" for i, (_, g) in enumerate(CASES)])
 def test_validators_reject_trailing_newline(rx, good):
-    assert rx.match(good), "contoh sah harus tetap diterima"
+    assert rx.match(good), "a valid example must still be accepted"
     assert not rx.match(good + "\n"), f"{rx.pattern!r} menerima baris baru di akhir"
 
 
@@ -49,7 +49,7 @@ def test_worker_name_with_newline_is_refused(tmp_path, monkeypatch):
     a = argparse.Namespace(dir=None, type="cmd", cmd="/bin/echo x", url=None, php=None, env=[], procs=1)
     with pytest.raises(SystemExit):
         worker.build("worker", "api\n", a)
-    assert not (tmp_path / "logs").exists(), "ditolak sebelum membuat apa pun"
+    assert not (tmp_path / "logs").exists(), "must be refused before anything is created"
 
 
 def test_whitelist_refuses_id_with_newline(tmp_path):

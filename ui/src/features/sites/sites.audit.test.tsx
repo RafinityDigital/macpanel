@@ -49,8 +49,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("batas IP", () => {
-  it("IP kedua bisa diketik: baris baru sesudah Enter tidak hilang, dan keduanya terkirim", async () => {
+describe("IP limit", () => {
+  it("a second IP can be typed: the new line after Enter does not disappear, and both are sent", async () => {
     render(<SettingsForm name="toko" kind="template" initial={model} system={false} section="akses" onSaved={() => {}} />);
     const box = screen.getByLabelText(t("dev.set.allowIps")) as HTMLTextAreaElement;
     type(box, "100.64.0.3\n");
@@ -61,11 +61,11 @@ describe("batas IP", () => {
   });
 });
 
-describe("situs yang tidak sehat", () => {
+describe("unhealthy sites", () => {
   const open = async (o: Partial<Site>) => {
     gets["/api/sites"] = { sites: [site(o)] };
     render(<SiteSummary name="toko" />);
-    await waitFor(() => expect(document.querySelector("dl.kv")).toBeTruthy()); // judul kartunya sudah tampil selama data dimuat, jadi bukan tanda selesai
+    await waitFor(() => expect(document.querySelector("dl.kv")).toBeTruthy()); // the card title already shows during loading, so it does not mean finished
     const p = document.querySelector(".site-help");
     return { text: p?.textContent ?? "", href: p?.querySelector("a")?.getAttribute("href") ?? null };
   };
@@ -75,18 +75,18 @@ describe("situs yang tidak sehat", () => {
     [{ http: 502, mode: "proxy", target: "3000", php: "" }, "127.0.0.1:3000", "#/tugas/worker"],
     [{ http: 0 }, "nginx", "#/aplikasi/nginx"],
     [{ http: 500 }, "storage/logs/laravel.log", null],
-  ])("%o menyebut langkah berikutnya", async (o, words, href) => {
+  ])("%o names the next step", async (o, words, href) => {
     const got = await open(o as Partial<Site>);
     expect(got.text).toContain(words);
     expect(got.href).toBe(href);
   });
-  it.each([{ http: 200 }, { http: 302 }, { http: 401 }, { http: 0, enabled: false }])("%o tidak menampilkan apa-apa", async (o) => {
+  it.each([{ http: 200 }, { http: 302 }, { http: 401 }, { http: 0, enabled: false }])("%o shows nothing", async (o) => {
     expect((await open(o)).text).toBe("");
   });
 });
 
-describe("situs baru", () => {
-  it("sesudah dibuat bersama database: halaman situsnya menyebut nama database dan tempat kata sandinya", async () => {
+describe("new site", () => {
+  it("after creating it together with a database: the site page names the database and where its password is", async () => {
     gets["/api/sites"] = { sites: [site({})] };
     gets["/api/services"] = { services: [{ id: "mysql", label: "MySQL 8.4", state: "running", port: 3307, installed: true }] };
     gets["/api/sites/toko-saya/settings"] = { kind: "template", model, system: false };
@@ -106,8 +106,8 @@ describe("situs baru", () => {
   });
 });
 
-describe("daftar situs", () => {
-  it("pemasangan baru: hanya situs panel sendiri yang ada, jadi langkah pertama tetap ditawarkan", async () => {
+describe("site list", () => {
+  it("new installation: only the panel's own site exists, so the first step is still offered", async () => {
     gets["/api/sites"] = { sites: [site({ name: "panel", host: "panel.lab", system: true, mode: "proxy", target: "9100" })] };
     render(<SiteList />);
     expect(await screen.findByText(t("empty.site.t"))).toBeTruthy();
@@ -116,22 +116,22 @@ describe("daftar situs", () => {
     expect(within(box).getByRole("button", { name: t("dev.site.add") })).toBeTruthy();
     expect(within(box).getByRole("button", { name: t("dev.sl.quick") })).toBeTruthy();
   });
-  it("sudah punya situs: ajakan memulai tidak tampil", async () => {
+  it("has sites already: the invitation to get started does not show", async () => {
     gets["/api/sites"] = { sites: [site({})] };
     render(<SiteList />);
     await waitFor(() => expect(document.querySelector("tbody .row-link")?.textContent).toBe("toko.lab"));
     expect(screen.queryByText(t("empty.site.t"))).toBeNull();
   });
-  it("situs berkata sandi (401) bukan gangguan; 404 dan 403 diberi arti", () => {
+  it("a site with a password (401) is not a problem; 404 and 403 get a meaning", () => {
     expect(health(site({ http: 401 })).tone).toBe("mute");
     expect(health(site({ http: 404 }))).toEqual({ tone: "warn", text: t("dev.site.http404") });
     expect(health(site({ http: 403 }))).toEqual({ tone: "warn", text: t("dev.site.http403") });
   });
 });
 
-describe("rincian situs", () => {
+describe("site details", () => {
   const gone = () => { throw new Error(t("err.common.site_not_found")); };
-  it("situs yang dijeda bisa diaktifkan dan dihapus dari halamannya sendiri", async () => {
+  it("a paused site can be resumed and deleted from its own page", async () => {
     let on = false;
     gets["/api/sites/arsip/settings"] = () => (on ? { kind: "template", model, system: false } : gone());
     gets["/api/sites"] = { sites: [site({ name: "arsip", host: "arsip.lab", enabled: false, http: 0 })] };
@@ -147,7 +147,7 @@ describe("rincian situs", () => {
     await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(5));
     expect(posts.at(-1)!.url).toBe("/api/sites/arsip/enable");
   });
-  it("situs yang memang tidak ada: tidak ada tombol hapus atau aktifkan", async () => {
+  it("a site that really does not exist: no delete or resume button", async () => {
     gets["/api/sites/hantu/settings"] = gone;
     gets["/api/sites"] = { sites: [site({})] };
     render(<SiteDetail name="hantu" />);
@@ -155,14 +155,14 @@ describe("rincian situs", () => {
     expect(screen.queryByText(t("dev.sd.rmSite"))).toBeNull();
     expect(screen.queryByRole("button", { name: t("dev.sl.resume") })).toBeNull();
   });
-  it("selama pengaturan dimuat, situs sistem tidak sempat menawarkan hapus dan kloning", async () => {
+  it("while the settings load, a system site never gets to offer delete and clone", async () => {
     gets["/api/sites/panel/settings"] = never;
     gets["/api/sites"] = never;
     render(<SiteDetail name="panel" />);
     expect(screen.queryByText(t("dev.sd.rmSite"))).toBeNull();
     expect(screen.queryByText(t("dev.sd.clone"))).toBeNull();
   });
-  it("isian yang belum disimpan ditanyakan dulu sebelum pindah tab", async () => {
+  it("unsaved input is asked about before switching tabs", async () => {
     gets["/api/sites/toko/settings"] = { kind: "template", model, system: false };
     gets["/api/sites"] = { sites: [site({})] };
     render(<SiteDetail name="toko" />);
@@ -180,13 +180,13 @@ describe("rincian situs", () => {
     expect(document.getElementById("tab-domain")!.getAttribute("aria-selected")).toBe("true");
     expect(folder).toBeTruthy();
   });
-  it("sesudah disimpan, pindah tab tidak bertanya lagi", async () => {
+  it("after saving, switching tabs does not ask again", async () => {
     gets["/api/sites/toko/settings"] = { kind: "template", model, system: false };
     gets["/api/sites"] = { sites: [site({})] };
     render(<SiteDetail name="toko" />);
     type(await screen.findByLabelText(t("dev.site.folder")), "/srv/www/lain/public");
     fireEvent.submit(document.querySelector("form")!);
-    await waitFor(() => expect(document.querySelector(".alert-ok")).toBeTruthy()); // pesan "Tersimpan" = simpannya selesai
+    await waitFor(() => expect(document.querySelector(".alert-ok")).toBeTruthy()); // the "Saved" message = saving is finished
     expect(posts[0]).toMatchObject({ url: "/api/sites/toko/settings", body: { target: "/srv/www/lain/public" } });
     fireEvent.click(document.getElementById("tab-domain")!);
     expect(screen.queryByText(t("dev.sd.unsaved"))).toBeNull();
@@ -194,7 +194,7 @@ describe("rincian situs", () => {
   });
 });
 
-it("editor config: memulihkan versi lama tidak membuang isi editor yang belum disimpan tanpa bertanya", async () => {
+it("config editor: restoring an old version does not discard unsaved editor content without asking", async () => {
   gets["/api/sites/toko/config"] = { content: "server {}", sha: "a", versions: [{ id: 7, at: 1, user: "admin", note: "" }] };
   render(<ConfigEditor name="toko" system={false} onSaved={() => {}} />);
   const box = await screen.findByLabelText(t("dev.conf.content"));
@@ -208,13 +208,13 @@ it("editor config: memulihkan versi lama tidak membuang isi editor yang belum di
   expect(posts).toEqual([{ url: "/api/sites/toko/restore", body: { id: 7 } }]);
 });
 
-it("SSL: sertifikat tanpa daftar nama tidak menjatuhkan halaman", async () => {
+it("SSL: a certificate without a list of names does not crash the page", async () => {
   gets["/api/sites/toko/ssl"] = { exists: true, host: "toko.lab", dns: null, issuer: "x", not_after: 1, days_left: 40, expired: false };
   render(<Ssl name="toko" />);
   expect(await screen.findByText("x")).toBeTruthy();
 });
 
-it(".env: Simpan baru aktif setelah ada perubahan, dan Tutup berubah menjadi Buang perubahan", async () => {
+it(".env: Save is only enabled after a change, and Close turns into Discard changes", async () => {
   gets["/api/sites/toko/env"] = { content: "APP_ENV=local", exists: true, path: "/srv/www/toko/.env" };
   render(<EnvEditor name="toko" />);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: t("dev.env.open") })); });

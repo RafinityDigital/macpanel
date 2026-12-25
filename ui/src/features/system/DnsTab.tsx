@@ -9,7 +9,7 @@ import EncryptedDnsCard from "../warp/EncryptedDns";
 import DnsLockCard, { toLockCard } from "./DnsLock";
 import { badSites, chip, headline, macVia, type DnsReport, type MacSide, type NetSide } from "./dns";
 
-// Ikon: Network = nama ke alamat di jaringan, ExternalLink = konsol Tailscale dibuka di tab baru.
+// Icons: Network = name to address on the network, ExternalLink = the Tailscale console opens in a new tab.
 
 const TS_DNS = "https://login.tailscale.com/admin/dns";
 

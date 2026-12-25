@@ -60,7 +60,7 @@ describe("dialog pembaruan", () => {
   };
   const go = (d: HTMLElement) => within(d).getAllByRole("button").find((b) => /^Upgrade$/.test((b.textContent ?? "").trim())) as HTMLButtonElement;
 
-  it("yang ikut berubah dan layanan yang direstart tampil sebelum bisa dikonfirmasi", async () => {
+  it("what else changes and the services that are restarted are shown before it can be confirmed", async () => {
     const d = await open();
     await waitFor(() => expect(go(d).disabled).toBe(false));
     expect(d.textContent).toContain("krb5 1.22.3 → 1.22.5");
@@ -68,7 +68,7 @@ describe("dialog pembaruan", () => {
     expect(d.textContent).toContain("Backup dibuat dulu");
   });
 
-  it("tanpa disk backup: perlu dicentang, dan persetujuannya ikut terkirim", async () => {
+  it("without a backup disk: a box must be ticked, and that consent is sent along", async () => {
     plan = { ...PLAN, backup: { ok: false, loc: "Disk", last: 0 } };
     const d = await open();
     const box = (await within(d).findByRole("checkbox")) as HTMLInputElement;
@@ -79,7 +79,7 @@ describe("dialog pembaruan", () => {
     await waitFor(() => expect(posts[0]?.body).toMatchObject({ target: "gh", no_backup: true }));
   });
 
-  it("menyentuh database tanpa disk backup: tidak bisa disetujui", async () => {
+  it("touches a database without a backup disk: cannot be approved", async () => {
     plan = { ...PLAN, databases: ["mysql@8.4"], backup: { ok: false, loc: "Disk", last: 0 } };
     const d = await open();
     await waitFor(() => expect(d.textContent).toContain("mysql@8.4"));
@@ -88,15 +88,15 @@ describe("dialog pembaruan", () => {
   });
 });
 
-describe("daftar", () => {
-  it("baris yang ditahan pin memberi alasan, tanpa tombol Upgrade", async () => {
+describe("list", () => {
+  it("a row held by a pin gives the reason, without an Upgrade button", async () => {
     updates = [row("php", { kind: "runtime", upgradable: false, note: "blocked", blocked_libs: ["krb5"], blocked_by: ["postgresql@17"] })];
     render(<Updates />);
     await screen.findByText(/krb5, yang dipakai postgresql@17/);
     expect(btn(/^Upgrade/)).toBeUndefined();
   });
 
-  it("target yang sedang berjalan tidak bisa diklik lagi; daftar dimuat ulang saat selesai", async () => {
+  it("a target that is running cannot be clicked again; the list is reloaded when it finishes", async () => {
     render(<Updates />);
     await waitFor(() => expect(btn(/^Upgrade gh$/)).toBeTruthy());
     setJobs([{ id: 1, status: "antre", action: "update_apply gh" }]);
@@ -107,7 +107,7 @@ describe("daftar", () => {
     await waitFor(() => expect(gets.filter((u) => u === "/api/updates?fresh=1")).toHaveLength(1));
   });
 
-  it("alasan otomatis hanya tampil saat pemasangan otomatis menyala", async () => {
+  it("the automatic-install reason is only shown while automatic install is on", async () => {
     updates = [row("gh", { auto: true, auto_reason: "" }), row("git", { auto_reason: "shared", auto_names: ["php"] })];
     render(<Updates />);
     await screen.findByText("Dipasang otomatis pada jadwal berikutnya.");
@@ -124,8 +124,8 @@ describe("daftar", () => {
   });
 });
 
-describe("kartu pembaruan otomatis", () => {
-  it("mati secara bawaan dan sakelarnya mengirim setelan lengkap", async () => {
+describe("automatic updates card", () => {
+  it("off by default, and its switch sends the complete settings", async () => {
     auto = { ...AUTO, enabled: false, state: "off" };
     render(<Updates />);
     const sw = await screen.findByRole("switch");
@@ -143,13 +143,13 @@ describe("kartu pembaruan otomatis", () => {
     [{ state: "running" }, /Sedang berjalan/],
     [{ backup_ok: false }, /Belum ada backup baru/],
     [{}, /Belum pernah berjalan/],
-  ])("keadaan %o dijelaskan", async (change, re) => {
+  ])("the state %o is explained", async (change, re) => {
     auto = { ...AUTO, ...change };
     render(<Updates />);
     expect((await screen.findAllByText(re)).length).toBeGreaterThan(0);
   });
 
-  it("kegagalan menahan pemasangan sampai dilanjutkan pemilik", async () => {
+  it("a failure holds installs until they are resumed by hand", async () => {
     auto = { ...AUTO, hold: { at: 1, name: "gh" }, last: { id: 3, at: 1, ended: 2, late: true, mode: "install", result: "failed", why: "", installed: [], failed: { name: "gh", from: "1.0", to: "1.1", why: "partial" }, skipped: [{ name: "php", from: "1", to: "2", reason: "runtime" }, { name: "go", from: "1", to: "2", reason: "runtime" }], errors: [] } };
     render(<Updates />);
     await screen.findByText(/gh gagal diperbarui/);
@@ -159,7 +159,7 @@ describe("kartu pembaruan otomatis", () => {
     await waitFor(() => expect(posts[0]?.url).toBe("/api/updates/auto/ack"));
   });
 
-  it("jadwal bisa diubah; hari hilang saat tiap hari", async () => {
+  it("the schedule can be changed; the day field disappears when it runs every day", async () => {
     render(<Updates />);
     await waitFor(() => expect(btn(/^Ubah$/)).toBeTruthy());
     fireEvent.click(btn(/^Ubah$/));

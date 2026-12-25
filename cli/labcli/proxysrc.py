@@ -1,13 +1,13 @@
-"""Sumber proxy: WARP, Tor, proxy kustom, dan akun Trojan/VLESS/VMess/SS/Hysteria2 atau langganan (lihat mihomo.py).
-Tiap sumber hanya menyediakan SATU port lokal di 127.0.0.1.
+"""Proxy sources: WARP, Tor, a custom proxy, and Trojan/VLESS/VMess/SS/Hysteria2 accounts or a subscription (see mihomo.py).
+Each source provides just ONE local port on 127.0.0.1.
 
-"Sumber aktif" cukup mengganti port yang dipakai proxy sistem macOS dan proxy aplikasi Docker; sisanya tidak peduli sumbernya apa.
-Id sumber tetap (port, LaunchAgent, dan pilihan bergantung padanya); yang bisa diganti hanya nama tampilnya (`label`).
+The "active source" only decides which port the macOS system proxy and the proxy of Docker apps use; nothing else cares what the source is.
+The id of a source is fixed (its port, LaunchAgent, and selection depend on it); only its display name (`label`) can be changed.
 
-Keamanan:
-- Semua listener bind ke 127.0.0.1. Container Docker menjangkaunya lewat host.docker.internal.
-- Login proxy kustom tidak pernah masuk ke argumen proses atau ke container: disimpan di berkas 0600 dan dipakai oleh penerus lokal (gost).
-- Semua nilai divalidasi dengan fullmatch, dan semua perintah tanpa shell dari string.
+Security:
+- All listeners bind to 127.0.0.1. Docker containers reach them through host.docker.internal.
+- The login of a custom proxy never gets into process arguments or a container: it is stored in a 0600 file and used by the local forwarder (gost).
+- All values are validated with fullmatch, and no command is built as a shell string.
 """
 
 import contextlib
@@ -36,12 +36,12 @@ LABEL_PREFIX = "com.macminiops.proxy."
 BREW = "/opt/homebrew/bin"
 TOR_BIN, GOST_BIN = f"{BREW}/tor", f"{BREW}/gost"
 HOST = "127.0.0.1"
-BASE_PORT = {"tor": 40010, "custom": 40200, "proxy": 40300}  # rentangnya sama dengan warp.PANEL_PORTS
-ADDED = ("tor", "custom", "proxy")  # jenis lain di registry = sisa versi lama: tampil, tidak pernah dijalankan, hanya bisa dihapus
+BASE_PORT = {"tor": 40010, "custom": 40200, "proxy": 40300}  # the same range as warp.PANEL_PORTS
+ADDED = ("tor", "custom", "proxy")  # other kinds in the registry = leftovers of an old version: shown, never started, can only be removed
 KINDS = ("warp", *ADDED)
 ID_RE = re.compile(r"[a-z][a-z0-9-]{1,19}")
 HOST_RE = re.compile(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}")
-CRED_RE = re.compile(r"[\x21-\x7e]{1,128}")  # tanpa spasi dan karakter kendali
+CRED_RE = re.compile(r"[\x21-\x7e]{1,128}")  # no spaces or control characters
 SCHEMES = ("http", "https", "socks5")
 
 
@@ -75,7 +75,7 @@ def check_cred(v, what):
 
 
 def mask_ip(ip):
-    """Samaran yang sama di semua kartu (warp.mask_ip): IPv4 a.b.*.*, IPv6 dua grup pertama. (Bentuk lama, 6 huruf depan + 4 belakang, membiarkan IP pendek tampil utuh.)"""
+    """Same mask on all cards (warp.mask_ip): IPv4 a.b.*.*, IPv6 first two groups. (The old form, first 6 + last 4 characters, showed short IPs in full.)"""
     return _mask(ip) or "(kosong)"
 
 
@@ -83,7 +83,7 @@ def mask_ip(ip):
 
 
 def load():
-    """active: id sumber yang dipilih, atau None = sengaja tidak ada yang dipilih. Registry lama tanpa kolom itu berarti "warp"."""
+    """active: the id of the selected source, or None = deliberately none selected. An old registry without this field means "warp"."""
     try:
         d = json.loads(REG.read_text())
         if isinstance(d, dict) and isinstance(d.get("sources"), dict):
@@ -112,7 +112,7 @@ def save(d):
 
 
 def load_pending():
-    """Id penyiapan VPS yang belum selesai dari versi lama. Hanya untuk ditampilkan dan dibuang."""
+    """Ids of VPS setups that an old version did not finish. Only to be shown and discarded."""
     try:
         d = json.loads((DIR / "pending.json").read_text())
         return sorted(k for k in d if ID_RE.fullmatch(k)) if isinstance(d, dict) else []
@@ -130,7 +130,7 @@ def drop_pending(sid):
 
 
 def write_private(path, text):
-    """Berkas dibuat dengan izin 0600 sejak awal, bukan dilonggarkan lalu dikencangkan."""
+    """The file is created with mode 0600 from the start, not opened up first and tightened afterwards."""
     tmp = path.with_name(path.name + ".new")
     tmp.unlink(missing_ok=True)
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -173,7 +173,7 @@ def plist_path(sid):
     return AGENTS / f"{label(sid)}.plist"
 
 
-# ------------------------------------------------------------------ pembuat konfigurasi (murni)
+# ------------------------------------------------------------------ building the configuration (pure)
 
 
 def torrc(port, data_dir, log):
@@ -196,8 +196,8 @@ def gost_config(port, scheme, host, uport, user=None, password=None):
 
     if proxyacct.public_name(host):
         node["resolver"] = "own"
-        # Jaringan yang memblokir DoH tidak boleh mematikan koneksinya: gost tidak bisa kembali ke DNS macOS, jadi DNS biasa yang terakhir.
-        # Tanpa batas waktu, DoH yang diam menahan tiap sambungan lebih dari 15 detik (terukur 2026-12-24).
+        # A network that blocks DoH must not take the connection down: gost cannot fall back to macOS DNS, so plain DNS comes last.
+        # Without a timeout, a silent DoH server holds up every connection for more than 15 seconds (measured on 2026-12-24).
         out["resolvers"] = [{"name": "own", "nameservers": [*({"addr": x, "timeout": "2s"} for x in proxyacct.OWN_DNS), *({"addr": x} for x in proxyacct.PLAIN_DNS)]}]
     return out
 
@@ -224,8 +224,8 @@ def _uid():
 
 
 def own_dns(sid, s, run=None):
-    """Koneksi dari versi lama belum (atau belum lengkap) mencari nama servernya sendiri: tulis ulang dan jalankan lagi sebelum DNS macOS dipindah
-    ke dalamnya."""
+    """A connection from an old version does not resolve its server name by itself yet (or not completely): rewrite it and start it again before macOS DNS is
+    moved into it."""
     from labcli import proxyacct
 
     if s.get("kind") != "custom" or not proxyacct.public_name(s["host"]):
@@ -268,7 +268,7 @@ def loaded(sid, run=None):
 
 
 def tor_progress(log=None):
-    """Persen bootstrap Tor terakhir dari log notice (0 bila belum ada). Port Tor sudah terbuka sebelum rangkaian siap, jadi `alive` saja tidak cukup."""
+    """Latest Tor bootstrap percentage from the notice log (0 if none yet). The Tor port opens before the circuit is ready, so `alive` alone is not enough."""
     try:
         txt = (log or LOGDIR / "proxy-tor-notice.log").read_text(errors="replace")
     except OSError:
@@ -278,7 +278,7 @@ def tor_progress(log=None):
 
 
 def ready(sid, reg=None, port=None):
-    """Siap dipakai: listener menjawab, dan untuk Tor juga bootstrap 100%."""
+    """Ready for use: the listener answers, and for Tor the bootstrap is at 100% as well."""
     reg = reg or load()
     port = port if port is not None else port_of(sid, reg)
     if not alive(port):
@@ -296,7 +296,7 @@ def alive(port, timeout=2.0):
         return False
 
 
-# ------------------------------------------------------------------ operasi
+# ------------------------------------------------------------------ operations
 
 
 def need_bin(path, formula):
@@ -305,7 +305,7 @@ def need_bin(path, formula):
 
 
 def check_new_id(sid, kind, reg):
-    """Id untuk sumber baru: sah, tidak dicadangkan jenis lain, dan belum dipakai."""
+    """An id for a new source: valid, not reserved for another kind, and not in use yet."""
     if sid in KINDS and sid != kind:
         raise SourceError("id itu dicadangkan")
     if not ID_RE.fullmatch(sid):
@@ -316,12 +316,12 @@ def check_new_id(sid, kind, reg):
 
 
 def display(sid, s):
-    """Nama yang dibaca pengguna; id hanya bila belum diberi nama."""
+    """The name the user reads; the id only when it has not been given a name."""
     return s.get("label") or ("Tor" if s.get("kind") == "tor" else sid)
 
 
 def check_label(v, reg, sid=None):
-    """Nama tampil: bebas, tetapi satu baris, pendek, tidak dipakai koneksi lain, dan tidak menyerupai tautan atau rahasia."""
+    """Display name: free text, but one line, short, not used by another connection, and not resembling a link or a secret."""
     from labcli import proxyacct
 
     name = proxyacct.clean_label(v)
@@ -349,7 +349,7 @@ def _save_login(sid, secret):
 
 
 def add_source(sid, kind, opts, reg=None, secret=None, name=None):
-    """Daftarkan sumber (belum dijalankan). Mengembalikan catatan sumber."""
+    """Register a source (not started yet). Returns the record of the source."""
     reg = reg or load()
     if kind not in ("tor", "custom"):
         raise SourceError("jenis sumber harus tor, custom, atau proxy (WARP sudah bawaan)")
@@ -372,7 +372,7 @@ def add_source(sid, kind, opts, reg=None, secret=None, name=None):
 
 
 def rename_source(sid, name):
-    """Hanya nama tampil. Kosong = kembali memakai id."""
+    """Only the display name. Empty = back to the id."""
     with _mihomo().lock():
         reg = load()
         s = need(sid, reg)
@@ -387,7 +387,7 @@ def rename_source(sid, name):
 
 
 def need(sid, reg):
-    """Catatan sumber yang masih didukung, atau galat dengan alasannya."""
+    """The record of a source that is still supported, or an error with the reason."""
     s = reg["sources"].get(sid)
     if not s:
         raise SourceError(f"sumber '{sid}' tidak ada")
@@ -396,7 +396,7 @@ def need(sid, reg):
     return s
 
 
-TRIAL = "0uji"  # bukan id yang sah, jadi tidak bisa bentrok dengan koneksi mana pun
+TRIAL = "0uji"  # not a valid id, so it cannot clash with any connection
 
 
 def kept(why):
@@ -408,7 +408,7 @@ def _spawn(argv):
 
 
 def _try_custom(rec, password, port, run=None, spawn=None, sleep=time.sleep):
-    """Jalankan penerus sementara di port lain dan coba keluar lewat pengaturan baru. Yang lama tidak disentuh."""
+    """Run a temporary forwarder on another port and try to go out through the new settings. The old one is not touched."""
     need_bin(GOST_BIN, "gost")
     cfg = DIR / f"gost-{TRIAL}.json"
     proc = None
@@ -431,7 +431,7 @@ def _try_custom(rec, password, port, run=None, spawn=None, sleep=time.sleep):
 
 
 def edit_custom(sid, opts, secret=None, no_login=False, run=None, spawn=None, sleep=time.sleep):
-    """Ubah proxy kustom. Isian yang tidak diberikan tetap. Diuji dulu; bila gagal, yang lama tetap berjalan."""
+    """Change a custom proxy. Fields that are not given stay the same. It is tested first; on failure the old one keeps running."""
     with _mihomo().lock():
         reg = load()
         old = need(sid, reg)
@@ -445,7 +445,7 @@ def edit_custom(sid, opts, secret=None, no_login=False, run=None, spawn=None, sl
         elif opts.get("user"):
             new["user"], pw = check_cred(opts["user"], "user proxy"), check_cred(secret or "", "password proxy")
         elif old["user"] and any(new[k] != old[k] for k in ("scheme", "host", "up_port")):
-            raise SourceError("alamat proxy diganti; isi lagi user dan password-nya, atau hapus login-nya")  # login lama tidak dikirim ke alamat baru
+            raise SourceError("alamat proxy diganti; isi lagi user dan password-nya, atau hapus login-nya")  # the old login is not sent to the new address
         if new == old and pw == old_pw:
             return False
         _try_custom(new, pw or "", _mihomo().free_port(reg), run, spawn, sleep)
@@ -464,7 +464,7 @@ def edit_custom(sid, opts, secret=None, no_login=False, run=None, spawn=None, sl
                 start_source(sid, run)
             raise kept("koneksi baru tidak mau berjalan") from None
     proxystat.forget(sid)
-    if active_id() == sid:  # proxy yang baru belum tentu membawa UDP
+    if active_id() == sid:  # the new proxy does not necessarily carry UDP
         with contextlib.suppress(WarpError):
             _tun().sync(udp=True)
     return True
@@ -522,7 +522,7 @@ def stop_source(sid, run=None):
     if s["kind"] == "proxy":
         _mihomo().stop(sid)
         return "dihentikan"
-    bootout(sid, run, remove_plist=True)  # plist yang tertinggal (RunAtLoad) menyalakannya lagi saat login berikutnya; start menulisnya ulang
+    bootout(sid, run, remove_plist=True)  # a plist left behind (RunAtLoad) would start it again at the next login; start writes it anew
     return "dihentikan"
 
 
@@ -538,12 +538,12 @@ def sysproxy_rows():
 
 
 def _under_sysproxy(sid, reg):
-    """Proxy sistem menyala lewat koneksi ini. Menghentikan atau menghapusnya membuat aplikasi tiba-tiba keluar tanpa proxy."""
+    """The system proxy is on and goes through this connection. Stopping or removing it would make apps suddenly go out without a proxy."""
     return any(r["enabled"] and (reg.get("active") == sid or r["port"] == reg["sources"][sid]["port"]) for r in sysproxy_rows())
 
 
 def clear_active():
-    """Tidak ada koneksi yang dipilih. Rencana nyala ulang penjaga ikut dibatalkan supaya proxy sistem tidak menyala lagi tanpa koneksi."""
+    """No connection is selected. The guard's plan to turn the system proxy back on is canceled too, so that it does not come back on without a connection."""
     from labcli import warp
 
     reg = load()
@@ -553,7 +553,8 @@ def clear_active():
 
 
 def remove_source(sid, run=None):
-    """Hapus sumber, juga yang sedang dipilih (lalu tidak ada yang dipilih). Ditolak selama proxy sistem atau cakupan Semua aplikasi memakainya: aplikasi tidak boleh tiba-tiba keluar tanpa proxy."""
+    """Remove a source, also the selected one (then nothing is selected). Refused while the system proxy or the All apps coverage uses it: apps must not
+    suddenly go out without a proxy."""
     reg = load()
     if sid not in reg["sources"]:
         if sid in load_pending():
@@ -586,7 +587,7 @@ def remove_source(sid, run=None):
 
 
 def use_source(sid, info=None):
-    """Jadikan aktif. Syarat: listener sumber itu benar-benar menjawab."""
+    """Make it the active one. Condition: the listener of that source really answers."""
     reg = load()
     port = port_of(sid, reg, info)
     if not alive(port):
@@ -603,15 +604,15 @@ def use_source(sid, info=None):
 
 
 def active_id(reg=None):
-    """Id koneksi yang dipilih, atau None. Id yang sumbernya sudah tidak ada juga berarti None, bukan kembali ke WARP."""
+    """The id of the selected connection, or None. An id whose source no longer exists also means None, not a fallback to WARP."""
     reg = reg or load()
     sid = reg.get("active", "warp")
     return sid if sid == "warp" or (sid in reg["sources"] and not unsupported(reg["sources"][sid])) else None
 
 
 def _prove(sid, s, full):
-    """Diuji sekarang, sebelum lalu lintas dipindah: catatan uji koneksi yang tidak dipakai bisa sudah basi, dan penerus di Mac ini tetap mendengarkan
-    walau tujuannya mati."""
+    """Tested now, before any traffic moves: the recorded test of a connection that is not in use can be stale, and the forwarder on this Mac keeps listening
+    even when its destination is dead."""
     from labcli import warp
 
     if warp._port_serving(sid, s["port"], probe=True) and (not full or reaches(s["port"])):
@@ -624,15 +625,15 @@ def _prove(sid, s, full):
 
 
 def switch_to(sid):
-    """Pilih koneksi; yang sedang menyala (proxy sistem atau Semua aplikasi) ikut diarahkan. Bila gagal, pilihan dan lalu lintas tetap pada koneksi lama."""
+    """Select a connection; what is on (system proxy or All apps) moves along. On failure, the selection and the traffic stay on the old connection."""
     from labcli import warp
 
     reg = load()
     before, s = reg["active"], reg["sources"].get(sid)
     on, full = warp.sysproxy_info()["enabled"], _tun().carrying()
-    # Uji yang ikut tertahan koneksi lama bukan bukti: koneksi yang sehat pun pasti gagal. Yang ini diuji sesudah servernya diberi jalan.
+    # A test that the old connection also holds back proves nothing: even a healthy connection would fail. This one is tested once its server has a route.
     late = bool(s) and sid != before and full and _tun().in_the_way()
-    if s and sid != before and (on or full) and not late and ready(sid, reg, s["port"]):  # yang belum siap dijelaskan use_source
+    if s and sid != before and (on or full) and not late and ready(sid, reg, s["port"]):  # use_source explains one that is not ready yet
         _prove(sid, s, full)
     use_source(sid)
     try:
@@ -645,7 +646,7 @@ def switch_to(sid):
         reg = load()
         reg["active"] = before
         save(reg)
-        if on:  # yang sudah sempat pindah dikembalikan juga
+        if on:  # anything that had already moved is moved back too
             with contextlib.suppress(WarpError):
                 warp.sysproxy_on()
         with contextlib.suppress(WarpError):
@@ -655,8 +656,8 @@ def switch_to(sid):
 
 
 def upstream_up(s, timeout=4.0):
-    """Server tujuan proxy kustom masih menerima sambungan. gost di Mac ini tetap mendengarkan walau tujuannya mati. Nama yang tidak ditemukan bukan bukti:
-    gost mencarinya dengan DNS-nya sendiri."""
+    """The destination server of a custom proxy still accepts connections. gost on this Mac keeps listening even when its destination is dead. A name that is
+    not found proves nothing: gost looks it up with its own DNS."""
     if s.get("kind") != "custom" or not s.get("host"):
         return True
     try:
@@ -669,7 +670,7 @@ def upstream_up(s, timeout=4.0):
 
 
 def reaches(port, run=None):
-    """Satu permintaan kecil sampai ke internet lewat port ini: syarat yang sama dengan layanan root (tun.sh, reach)."""
+    """One small request reaches the internet through this port: the same condition as the root service uses (tun.sh, reach)."""
     for url in _mihomo().TEST_URLS:
         r = (run or _run)(["/usr/bin/curl", "-q", "-s", "-o", "/dev/null", "-m", "8", "-w", "%{http_code}", "--socks5-hostname", f"{HOST}:{int(port)}", url], timeout=12)
         if r.returncode == 0 and r.stdout.strip() == "204":
@@ -678,7 +679,7 @@ def reaches(port, run=None):
 
 
 def outside(run=None):
-    """Mac ini sendiri, tanpa proxy, sampai ke internet lewat rutenya sekarang?"""
+    """Does this Mac itself, without a proxy, reach the internet over its current route?"""
     for url in _mihomo().TEST_URLS:
         r = (run or _run)(["/usr/bin/curl", "-q", "-s", "-o", "/dev/null", "-m", "5", "-w", "%{http_code}", "--noproxy", "*", url], timeout=8)
         if r.returncode == 0 and r.stdout.strip() == "204":
@@ -687,7 +688,7 @@ def outside(run=None):
 
 
 def egress_ip(port, run=None, tor=False):
-    """IP keluar lewat proxy. Dikembalikan UTUH ke pemanggil; tampilkan hanya setelah mask_ip."""
+    """The exit IP through the proxy. Returned IN FULL to the caller; show it only after mask_ip."""
     run = run or _run
     url = "https://check.torproject.org/api/ip" if tor else "https://api.ipify.org"
     r = run(["/usr/bin/curl", "-s", "-m", "20", "--socks5-hostname", f"{HOST}:{int(port)}", url], timeout=30)
@@ -703,7 +704,7 @@ def egress_ip(port, run=None, tor=False):
 
 
 def differs(ip, direct):
-    """Alamat penuh dibandingkan di sini, sebelum disamarkan. None = salah satunya tidak diketahui, jadi tidak ada kesimpulan."""
+    """The full addresses are compared here, before they are masked. None = one of them is unknown, so there is no conclusion."""
     try:
         return ipaddress.ip_address(ip) != ipaddress.ip_address(direct)
     except ValueError:
@@ -711,7 +712,7 @@ def differs(ip, direct):
 
 
 def exit_trace(port, run=None):
-    """Negara IP keluar dan jeda satu permintaan lewat sambungan yang sudah terbuka (Mac -> sumber -> Cloudflare -> balik)."""
+    """Country of the exit IP and the delay of one request over a connection that is already open (Mac -> source -> Cloudflare -> back)."""
     r = (run or _run)(["/usr/bin/curl", "-s", "-m", "15", "-w", "\nwaktu=%{time_pretransfer} %{time_starttransfer}\n", "--socks5-hostname", f"{HOST}:{int(port)}", TRACE_URL], timeout=20)
     d = parse_trace(r.stdout)
     loc = d.get("loc", "")
@@ -750,7 +751,7 @@ def describe(sid, s, info=None, snap=None):
     d["check"] = proxystat.read("check", sid) or None
     d["label"] = s.get("label", "") if s else ""
     if kind == "custom":
-        d |= {"scheme": s["scheme"], "host": s["host"], "up_port": s["up_port"], "login": bool(s["user"])}  # password TIDAK pernah dikembalikan
+        d |= {"scheme": s["scheme"], "host": s["host"], "up_port": s["up_port"], "login": bool(s["user"])}  # the password is NEVER returned
     elif kind == "tor":
         d["installed"] = os.access(TOR_BIN, os.X_OK)
         d["progress"] = tor_progress() if d["running"] else 0
@@ -762,7 +763,7 @@ def describe(sid, s, info=None, snap=None):
 def status(info=None):
     info = info or warp_info()
     reg = load()
-    has_warp = bool(info.get("installed", True))  # WARP hanya koneksi biasa: tampil bila terpasang
+    has_warp = bool(info.get("installed", True))  # WARP is just an ordinary connection: shown when it is installed
     active = active_id(reg)
     if active == "warp" and not has_warp:
         active = None
@@ -773,7 +774,7 @@ def status(info=None):
 
 
 def install_tool(kind, run=None):
-    """brew install tor / gost / mihomo (formula resmi Homebrew, tanpa sudo)."""
+    """brew install tor / gost / mihomo (official Homebrew formulas, no sudo)."""
     run = run or _run
     formula = {"tor": "tor", "custom": "gost", "proxy": "mihomo"}.get(kind)
     if not formula:
@@ -786,7 +787,7 @@ def install_tool(kind, run=None):
 
 
 def _exit_or_reason(f_ip, sid, s):
-    """Hasil uji IP keluar. Untuk akun lewat mihomo, kegagalannya dijelaskan dan alasannya ikut tersimpan untuk kartu."""
+    """Result of the exit IP test. For accounts through mihomo, a failure is explained and the reason is also stored for the card."""
     try:
         return f_ip.result()
     except (SourceError, subprocess.TimeoutExpired):
@@ -797,8 +798,8 @@ def _exit_or_reason(f_ip, sid, s):
 
 
 def test_source(sid, run=None):
-    """Uji nyata: keluar lewat sumber itu dan bandingkan dengan IP tanpa proxy. IP disamarkan; Tor juga dicek lewat check.torproject.org.
-    Selama cakupan Semua aplikasi menyala, permintaan "langsung" pun lewat koneksi, jadi pembandingnya tidak ada dan tidak ada kesimpulan."""
+    """A real test: go out through that source and compare with the IP without a proxy. IPs are masked; Tor is also checked through check.torproject.org.
+    While the All apps coverage is on, even the "direct" request goes through the connection, so there is nothing to compare with and no conclusion."""
     reg = load()
     port = port_of(sid, reg)
     if not alive(port):
@@ -807,7 +808,7 @@ def test_source(sid, run=None):
         raise SourceError(f"Tor belum siap (bootstrap {tor_progress()}%); tunggu sampai 100%")
     kind = "warp" if sid == "warp" else reg["sources"][sid]["kind"]
     s = reg["sources"].get(sid, {})
-    with ThreadPoolExecutor(3) as ex:  # bersamaan, supaya tetap muat dalam batas waktu panel
+    with ThreadPoolExecutor(3) as ex:  # at the same time, so that it still fits in the panel's time limit
         f_ip = ex.submit(egress_ip, port, run, kind == "tor")
         f_direct = ex.submit(run or _run, ["/usr/bin/curl", "-s", "-m", "15", "https://api.ipify.org"], 25)
         f_trace = ex.submit(exit_trace, port, run) if kind != "tor" else None
@@ -815,7 +816,7 @@ def test_source(sid, run=None):
         direct = "" if _tun().active() else f_direct.result().stdout.strip()
         trace = f_trace.result() if f_trace else {"country": "", "ms": None}
     if kind == "proxy" and s.get("count") == 1:
-        _mihomo().sweep(sid, only_current=True)  # satu server: tombol Uji yang sama juga memperbarui jeda server itu
+        _mihomo().sweep(sid, only_current=True)  # one server: the same Test button also refreshes the delay of that server
     out = {"id": sid, "via": mask_ip(ip), "direct": mask_ip(direct), "different": differs(ip, direct), **trace, "at": int(time.time())}
     if is_tor is not None:
         out["is_tor"] = is_tor
@@ -830,7 +831,7 @@ def _login_stdin(a):
 
 
 def edit_cmd(a):
-    """`lab egress edit`: nama, dan bila diminta konfigurasinya. Konfigurasi dulu: bila ditolak, namanya juga tidak berubah."""
+    """`lab egress edit`: the name, and on request the configuration. The configuration goes first: if it is refused, the name does not change either."""
     s = need(a.id, load())
     if a.name is not None and a.name.strip():
         check_label(a.name, load(), a.id)

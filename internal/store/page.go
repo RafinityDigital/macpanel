@@ -5,24 +5,22 @@ import (
 	"strings"
 )
 
-// Kontrak pagination untuk daftar yang disimpan di database (audit, jobs).
-// Memakai cursor (id terakhir yang sudah dilihat), bukan offset: baris baru terus masuk di depan,
-// dan offset akan menggeser halaman saat dibaca.
+// Pagination contract for lists stored in the database (audit, jobs). It uses a cursor (the last id already seen), not an offset: new rows keep coming in at
+// the front, and an offset would shift the pages while they are being read.
 
 const (
 	DefaultPageLimit = 25
 	MaxPageLimit     = 200
 )
 
-// PageReq: Limit di luar 1..MaxPageLimit dipaksa ke batas; Cursor 0 = mulai dari yang terbaru;
-// Q mencari (tanpa membedakan huruf besar/kecil) di kolom teks.
+// PageReq: a Limit outside 1..MaxPageLimit is forced to the bound; Cursor 0 = start with the newest; Q searches (case-insensitive) in the text columns.
 type PageReq struct {
 	Limit  int
 	Cursor int64
 	Q      string
 }
 
-// Page: Next > 0 berarti masih ada halaman berikutnya (kirim sebagai cursor); Total = jumlah baris yang cocok Q.
+// Page: Next > 0 means there is another page (send it as the cursor); Total = number of rows that match Q.
 type Page[T any] struct {
 	Rows  []T   `json:"rows"`
 	Next  int64 `json:"next"`
@@ -39,13 +37,13 @@ func (p PageReq) limit() int {
 	return p.Limit
 }
 
-// likePattern membuat pola LIKE aman: % _ dan \ dalam input diperlakukan sebagai huruf biasa.
+// likePattern builds a safe LIKE pattern: % _ and \ in the input are treated as ordinary characters.
 func likePattern(q string) string {
 	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 	return "%" + r.Replace(strings.ToLower(Clean(q, 100))) + "%"
 }
 
-// where merakit klausa WHERE untuk kolom teks; cols adalah nama kolom tetap dari kode (bukan input pengguna).
+// where builds the WHERE clause for the text columns; cols are fixed column names from the code (not user input).
 func (p PageReq) where(cols ...string) (string, []any) {
 	var conds []string
 	var args []any
@@ -64,8 +62,7 @@ func (p PageReq) where(cols ...string) (string, []any) {
 	return " WHERE " + strings.Join(conds, " AND "), args
 }
 
-// paged menjalankan pola yang sama untuk semua tabel berurut id menurun.
-// scan membaca satu baris (id selalu kolom pertama) dan mengembalikan nilainya beserta id-nya.
+// paged runs the same pattern for every table ordered by descending id. scan reads one row (id is always the first column) and returns its value and its id.
 func paged[T any](s *Store, table, cols string, textCols []string, p PageReq, scan func(rows interface{ Scan(...any) error }) (T, int64, error)) (Page[T], error) {
 	out := Page[T]{Rows: []T{}}
 	w, args := p.where(textCols...)
@@ -83,7 +80,7 @@ func paged[T any](s *Store, table, cols string, textCols []string, p PageReq, sc
 		qargs = append(qargs, p.Cursor)
 	}
 	lim := p.limit()
-	qargs = append(qargs, lim+1) // satu baris ekstra untuk tahu apakah masih ada halaman berikutnya
+	qargs = append(qargs, lim+1) // one extra row to know whether there is another page
 	rows, err := s.DB.Query("SELECT "+cols+" FROM "+table+cond+" ORDER BY id DESC LIMIT ?", qargs...)
 	if err != nil {
 		return out, err

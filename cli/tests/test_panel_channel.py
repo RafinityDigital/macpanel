@@ -66,14 +66,14 @@ def panel(body, status=200):
 
 def test_a_clone_of_stable_hears_about_releases_only(repo, tmp_path):
     commit(repo, "pekerjaan harian")
-    assert fetch_panel(tmp_path / "stable")[2] == 0, "commit di main belum dirilis"
+    assert fetch_panel(tmp_path / "stable")[2] == 0, "a commit on main is not released yet"
     sha = git(repo, "rev-parse", "--short", "HEAD")
     assert fetch_panel(tmp_path / "main") == ("v0.1.0", f"v0.1.0-1-g{sha}", 1)
     git(repo, "tag", "-am", "rilis", "v0.2.0")
     git(repo, "branch", "-f", "stable", "main")
     assert fetch_panel(tmp_path / "stable") == ("v0.1.0", "v0.2.0", 1), "the latest version is named by its release number, not by a hash"
     git(tmp_path / "stable", "checkout", "-q", "--detach")
-    assert fetch_panel(tmp_path / "stable")[2] == 1, "tanpa cabang: dibandingkan dengan main"
+    assert fetch_panel(tmp_path / "stable")[2] == 1, "without a branch: should be compared with main"
 
 
 def test_the_installed_version_is_the_running_panel_not_the_code_on_disk(repo, tmp_path):
@@ -154,7 +154,7 @@ def test_lab_version_prints_one_line_and_needs_no_command(capsys):
 
 
 def test_the_update_hint_fetches_the_new_code(monkeypatch, capsys):
-    """`make deploy` membangun ulang commit yang lama: sesudahnya "3 commit baru" tetap tampil."""
+    """`make deploy` rebuilds the old commit: afterwards "3 commit baru" is still shown."""
     item = {"kind": "panel", "source": "git", "name": "MacPanel", "from": "aaa", "to": "bbb", "behind": 3, "major": False}
     monkeypatch.setattr(update, "collect", lambda *a, **k: ([item], [], []))
     update.check(argparse.Namespace(json=False))

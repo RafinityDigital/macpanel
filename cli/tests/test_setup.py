@@ -1,4 +1,4 @@
-"""lab setup: database baru, agen, worker tersimpan, dan pemeriksaan. Semua jalur palsu; tidak ada brew, launchctl, atau server asli."""
+"""lab setup: new databases, agents, saved workers, and the checks. All paths are fake; there is no real brew, launchctl or server."""
 
 import os
 import plistlib
@@ -18,7 +18,7 @@ def done(rc=0, out="", err=""):
 
 @pytest.fixture
 def box(tmp_path, monkeypatch):
-    """Prefix, HOME, dan launchctl palsu. b.up menentukan apakah database 'menjawab' setelah layanannya dinyalakan."""
+    """Fake prefix, HOME and launchctl. b.up decides whether the database 'answers' after its service is started."""
     b = types.SimpleNamespace(tmp=tmp_path, calls=[], up=True, started=False, inits=[])
     for n, p in {"PREFIX": "brew", "LAUNCH": "home/LaunchAgents", "LOGS": "home/Logs", "CRED": "home/cred", "SAVED": "mp/server/saved-agents", "OPS": "mp/server"}.items():
         monkeypatch.setattr(S, n, tmp_path / p)
@@ -53,10 +53,10 @@ def box(tmp_path, monkeypatch):
 def test_a_new_database_gets_data_a_private_password_and_a_service(box, capsys, eng, folder):
     S.setup_db(eng, sleep=lambda s: None)
     data = box.tmp / "brew/var" / folder
-    assert (data / "ibdata1").exists() and [p.name for p in data.parent.iterdir()] == [folder], "tidak boleh ada folder sementara tersisa"
+    assert (data / "ibdata1").exists() and [p.name for p in data.parent.iterdir()] == [folder], "no temporary folder may be left behind"
     pw = S.root_keys()[sw.ROOT_KEY[eng]]
     assert len(pw) >= 20 and box.env.stat().st_mode & 0o777 == 0o600
-    assert pw not in capsys.readouterr().out and pw not in str(box.calls), "kata sandi tidak dicetak dan tidak menjadi argumen"
+    assert pw not in capsys.readouterr().out and pw not in str(box.calls), "the password must not be printed or become an argument"
     if eng == "mariadb":
         p = plistlib.loads((S.LAUNCH / "com.macminiops.mariadb.plist").read_bytes())
         assert f"--defaults-file={S.PREFIX}/etc/mariadb/my.cnf" in p["ProgramArguments"]
@@ -77,7 +77,7 @@ def test_existing_data_without_its_password_is_never_touched(box):
 
 
 def test_reinstall_reuses_existing_data_and_password(box):
-    """Setelah uninstall tingkat 2: data dan db.env masih ada, LaunchAgent MariaDB sudah hilang."""
+    """After uninstall level 2: the data and db.env still exist, the MariaDB LaunchAgent is gone."""
     d = box.tmp / "brew/var/mariadb"
     d.mkdir(parents=True)
     (d / "ibdata1").write_text("penting")
@@ -158,7 +158,7 @@ def test_stack_only_plans_without_yes_and_reports_every_failure(box, monkeypatch
     assert S.stack(a) == 0 and not ran
     a.yes = True
     assert S.stack(a) == 1
-    assert [S.LABBIN, "php", "install", "8.5"] in ran and any(x[1:4] == ["setup", "db", "mariadb"] for x in ran), "satu kegagalan tidak menghentikan sisanya"
+    assert [S.LABBIN, "php", "install", "8.5"] in ran and any(x[1:4] == ["setup", "db", "mariadb"] for x in ran), "one failure must not stop the rest"
     assert "Gagal: PHP 8.4." in capsys.readouterr().out
     a.php = "8.4;rm"
     with pytest.raises(S.SetupError):
@@ -193,10 +193,10 @@ def serve(i, data, port, run, prefix):
     return subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, **sw.LOCALE})
 
 
-@pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="biner database asli; set MACPANEL_DB_INTEGRATION=1")
+@pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="real database binaries; set MACPANEL_DB_INTEGRATION=1")
 @pytest.mark.parametrize("eng", list(dbver.DEFAULTS))
 def test_real_server_starts_from_the_new_data_with_our_configuration(tmp_path, monkeypatch, eng):
-    """Biner asli di folder dan port sementara: folder data yang sudah diganti nama harus bisa dijalankan dengan berkas konfigurasi yang kita tulis."""
+    """Real binaries in a temporary folder and port: a data folder that was renamed must run with the configuration file that setup writes."""
     monkeypatch.setattr(S, "PREFIX", tmp_path)
     monkeypatch.setattr(S, "CRED", tmp_path / "cred")
     (tmp_path / "etc").mkdir()
@@ -216,9 +216,9 @@ def test_real_server_starts_from_the_new_data_with_our_configuration(tmp_path, m
             time.sleep(0.5)
         assert r.stdout.strip() == "1", r.stderr
         if eng != "pgsql":
-            assert ask(i, "SELECT @@bind_address").stdout.strip() == "127.0.0.1", "konfigurasi kita harus terbaca"
+            assert ask(i, "SELECT @@bind_address").stdout.strip() == "127.0.0.1", "the configuration that setup writes must be read"
         i.rootpw = "salah-sandi-1234"
-        assert ask(i, "SELECT 1", check=False).returncode != 0, "tanpa kata sandi yang benar harus ditolak"
+        assert ask(i, "SELECT 1", check=False).returncode != 0, "must be refused without the right password"
     finally:
         p.terminate()
         p.wait(60)

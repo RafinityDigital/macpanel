@@ -45,16 +45,16 @@ func TestDockerDependentsListsRunningProjectsAndTheirSites(t *testing.T) {
 		t.Fatalf("%s", b)
 	}
 	if len(d.Items[0].Sites) != 1 || !strings.HasPrefix(d.Items[0].Sites[0], "sw.") {
-		t.Fatalf("situs harus terpetakan lewat port compose: %s", b)
+		t.Fatalf("the site should be mapped through the compose port: %s", b)
 	}
 	if strings.Contains(b, "old") {
-		t.Fatalf("container yang sudah berhenti tidak boleh ikut: %s", b)
+		t.Fatalf("a container that has stopped must not be included: %s", b)
 	}
 }
 
 func TestDockerDependentsNeedsLoginAndFailsClean(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	if c := o.Do("GET", "/api/docker/dependents", "", "", "", nil).Code; c != 401 {
-		t.Fatalf("tanpa login harus 401: %d", c)
+		t.Fatalf("should give 401 without login: %d", c)
 	}
 }

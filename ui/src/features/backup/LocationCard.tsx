@@ -7,9 +7,9 @@ import { Alert, Card, Chip, Modal, State, usePoll } from "../../ui";
 import { OK_MS, useExpire } from "../ui/useExpire";
 import { type BackupLoc, fsLabel, INTERNAL, type LocsResponse, locLabel, pickable } from "./model";
 
-/** Kartu "Lokasi backup": satu lokasi aktif yang dipilih dari disk yang sedang terbaca (internal atau eksternal). */
+/** The "Backup location" card: one active location, chosen from the disks that can be read now (internal or external). */
 export function useLocations() {
-  // Membaca disk eksternal: tiap 60 detik supaya HDD USB tidak terus dibangunkan (Muat ulang di navbar tetap bisa kapan saja).
+  // This reads the external disk: every 60 seconds, so that a USB HDD is not woken all the time (Reload in the navbar still works at any moment).
   return usePoll(() => get<LocsResponse>("/api/backups/locations"), 60000);
 }
 
@@ -27,7 +27,7 @@ export default function LocationCard({ q, legacyOffsite, onChanged }: { q: Retur
   const sel = picked ?? active?.id ?? INTERNAL;
   const chosen = locs.find((l) => l.id === sel);
   const nameOf = (l: BackupLoc) => (l.id === INTERNAL ? t("ops.bkl.internal") : l.name);
-  /** Di tengah kalimat: "disk internal" huruf kecil; nama disk apa adanya. */
+  /** Inside a sentence: "the internal disk" in lower case; the name of a disk as it is. */
   const nameIn = (l: BackupLoc) => (l.id === INTERNAL ? t("ops.bkl.internalIn") : l.name);
   const apply = async () => {
     if (!chosen) return;

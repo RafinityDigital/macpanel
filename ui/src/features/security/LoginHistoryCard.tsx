@@ -16,7 +16,7 @@ interface Resp extends CursorPage<LoginRow> {
   all_users: boolean;
 }
 
-/** Riwayat login berhalaman (cursor) dengan filter hasil di server. Respons basi (filter berubah saat menunggu) diabaikan. */
+/** Paged sign-in history (cursor) with the result filter on the server. A stale response (the filter changed while waiting) is ignored. */
 function useLogins(filter: LoginFilter) {
   const [st, setSt] = useState<CursorState<LoginRow>>(emptyCursor<LoginRow>());
   const [meta, setMeta] = useState<{ days: number; all: boolean }>({ days: 90, all: false });

@@ -1,11 +1,11 @@
-"""lab restore apply: memulihkan situs, database, worker, dan cron dari satu backup, per item dan bisa dilanjutkan.
+"""lab restore apply: restores sites, databases, workers, and cron from one backup, per item and resumable.
 
-Aturan yang dijaga di sini:
-  - Situs, folder, dan database yang sudah ada tidak pernah ditimpa. Folder dan konfigurasi baru dibuat secara eksklusif, dan dicatat
-    (inode) supaya jalan berikutnya mengenali miliknya sendiri.
-  - Kegagalan satu situs berhenti di situs itu; pembersihan hanya menyentuh yang dibuat jalan ini.
-  - Worker dan cron disimpan mati (labcli.worker.DISABLED).
-  - Kunci dan isi rahasia hanya di memori: tidak dicetak, tidak masuk argumen, tidak masuk catatan hasil.
+The rules kept here:
+  - Existing sites, folders, and databases are never overwritten. New folders and configurations are created exclusively, and recorded (inode) so that the next
+    run recognizes its own.
+  - A failure of one site stops at that site; the cleanup only touches what this run created.
+  - Workers and cron are stored turned off (labcli.worker.DISABLED).
+  - The key and secret contents stay in memory: not printed, not in arguments, not in the result record.
 """
 
 import contextlib
@@ -28,7 +28,7 @@ from labcli.restoreplan import SetupError, t
 from labcli.setup import reason
 
 STEPS = ("files", "env", "db", "packages", "build", "domain", "check")
-STEP_LIMIT = 20 * 60  # detik per perintah paket/build
+STEP_LIMIT = 20 * 60  # seconds per package/build command
 PLIST_KEYS = ("ProgramArguments", "ProcessType", "Nice", "LabType", "LabSchedule", "KeepAlive", "RunAtLoad", "ThrottleInterval", "StartInterval", "StartCalendarInterval")
 LARAVEL_CACHE = ("config.php", "events.php", "packages.php", "services.php", "routes-v7.php")
 
@@ -46,14 +46,14 @@ def step_name(s):
 
 
 class Fail(SetupError):
-    """Kegagalan satu langkah, dengan apa yang harus dilakukan sesudahnya."""
+    """A step that failed, with what has to be done next."""
 
     def __init__(self, msg, fix=""):
         super().__init__(msg)
         self.fix = fix
 
 
-# ---------------------------------------------------------------- menjalankan perintah proyek dengan batas waktu
+# ---------------------------------------------------------------- running project commands with a time limit
 
 
 def descendants(pid):
@@ -70,7 +70,7 @@ def descendants(pid):
 
 
 def run_limited(argv, cwd=None, env=None, stdin=None, limit=None):
-    """Seperti core.stream, dengan batas waktu yang juga menghentikan proses turunannya. Grup proses tidak dipisah: panel tetap bisa menghentikan semuanya."""
+    """Like core.stream, with a time limit that also stops the descendants. The process group is not split off: the panel can still stop everything."""
     limit = limit or STEP_LIMIT
     p = subprocess.Popen(argv, cwd=cwd, env=env or ENV, stdin=stdin if stdin is not None else subprocess.DEVNULL)
     try:
@@ -86,11 +86,11 @@ def run_limited(argv, cwd=None, env=None, stdin=None, limit=None):
         return 124
 
 
-# ---------------------------------------------------------------- mengubah .env dan wp-config.php di folder yang dipulihkan
+# ---------------------------------------------------------------- changing .env and wp-config.php in the restored folder
 
 
 def replace_file(path, text):
-    """Ganti isi berkas di folder yang kita buat, izin 0600. Tautan ditolak."""
+    """Replace the contents of a file in a folder that was created here, mode 0600. Links are refused."""
     if path.is_symlink():
         raise Fail(t(f"{path.name} berupa tautan; tidak diubah", f"{path.name} is a link; it was not changed"))
     tmp = path.with_name(path.name + ".pulih-tmp")
@@ -100,7 +100,7 @@ def replace_file(path, text):
 
 
 def set_env(path, kv):
-    """Ubah nilai di .env di tempatnya; baris lain dan urutannya tetap. Mengembalikan nama variabel yang berubah."""
+    """Change values in .env in place; the other lines and their order stay. Returns the names of the variables that changed."""
     lines, changed = path.read_text(errors="surrogateescape").splitlines(), []
     now = plan.dotenv("\n".join(lines))
     for k, v in kv.items():
@@ -118,7 +118,7 @@ def set_env(path, kv):
 
 
 def point_config(d, name, user, pw):
-    """Samakan pengguna dan kata sandi database di .env (DB_* atau DATABASE_URL) atau wp-config.php. (berkas, nama yang berubah) atau None."""
+    """Make .env (DB_* or DATABASE_URL) or wp-config.php use the right database user and password. (file, names that changed) or None."""
     env, wp = d / ".env", d / "wp-config.php"
     if env.is_file():
         now = plan.dotenv(env.read_text(errors="surrogateescape"))
@@ -142,7 +142,7 @@ def point_config(d, name, user, pw):
     return None
 
 
-# ---------------------------------------------------------------- satu pemulihan
+# ---------------------------------------------------------------- one restore
 
 
 class Restore:
@@ -152,10 +152,10 @@ class Restore:
         self.paths = raw["paths"]
         for k in ("results", "folders", "confs"):
             st.setdefault(k, {})
-        self.tried = set()  # database yang sudah dicoba di jalan ini
-        self.fresh = {}  # hasil ekstrak jalan ini: {folder: dict}
+        self.tried = set()  # databases already tried in this run
+        self.fresh = {}  # what this run extracted: {folder: dict}
 
-    # ---- catatan
+    # ---- record
 
     def note(self, kind, i, **kw):
         r = self.st["results"].setdefault(f"{kind}:{i}", dict(status="wait", step="", steps={}, notes=[], error="", fix=""))
@@ -164,13 +164,13 @@ class Restore:
         return r
 
     def say(self, who, text):
-        with contextlib.suppress(OSError):  # panel dimuat ulang di tengah jalan: pipanya tertutup, pekerjaannya diteruskan dan hasilnya ada di catatan
+        with contextlib.suppress(OSError):  # the panel was reloaded halfway: its pipe is closed, the work goes on and the result is in the record
             print(f"[{who}] {text}", flush=True)
 
-    # ---- berkas
+    # ---- files
 
     def extract(self):
-        """Semua folder yang dibutuhkan, dalam satu kali baca arsip, lewat folder sementara di sebelah tujuannya."""
+        """All folders that are needed, in one pass over the archive, through temporary folders next to their destination."""
         want = []
         for s in self.sites:
             f = s["folder"]
@@ -200,11 +200,11 @@ class Restore:
         return self.raw["folders"].get(f, {}).get("dir")
 
     def place(self, f, src):
-        """Pindahkan ke tempatnya. mkdir gagal bila nama itu sudah ada, jadi folder orang lain tidak mungkin tertimpa."""
+        """Move it into place. mkdir fails when the name already exists, so a folder of someone else can never be overwritten."""
         dst = APPS_DIR / f
         for proj in {s["project"] for s in self.sites if s["folder"] == f}:
             cache = src / proj / "bootstrap/cache"
-            for c in LARAVEL_CACHE if cache.is_dir() and not cache.is_symlink() else ():  # memuat jalur dan sandi Mac lama; Laravel membuatnya lagi
+            for c in LARAVEL_CACHE if cache.is_dir() and not cache.is_symlink() else ():  # holds paths and passwords of the old Mac; Laravel creates it again
                 (cache / c).unlink(missing_ok=True)
         try:
             dst.mkdir()
@@ -214,7 +214,7 @@ class Restore:
             os.rename(src, dst)
         except OSError as e:
             try:
-                dst.rmdir()  # hanya folder kosong yang baru kita buat; bila sudah diisi program lain, dibiarkan
+                dst.rmdir()  # only the empty folder that was just created here; if another program has filled it, it stays
             except OSError:
                 pass
             return e.strerror
@@ -223,7 +223,7 @@ class Restore:
         plan.save_state(self.st)
         return None
 
-    # ---- langkah situs. Mengembalikan (status, catatan): ok, skip, atau todo (perlu tindakan pengguna)
+    # ---- site steps. They return (status, notes): ok, skip, or todo (the user has to act)
 
     def dir(self, s):
         return APPS_DIR / s["folder"] / s["project"] if s["folder"] else None
@@ -244,7 +244,7 @@ class Restore:
         return "ok", out
 
     def env_text(self, s, data):
-        """(isi baru, nama variabel yang berubah) sesudah jalur dan akhiran domain lama disesuaikan."""
+        """(new contents, names of the variables that changed) after adapting the old paths and the old domain suffix."""
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
@@ -292,7 +292,7 @@ class Restore:
         return "ok", out
 
     def cred(self, eng, name, s):
-        """Pengguna dan kata sandi lama database: berkas kredensial proyek, lalu .env atau wp-config.php situsnya."""
+        """The old user and password of the database: the credentials file of the project, then the .env or wp-config.php of its site."""
         f = self.raw["secrets"].get(f".config/macminiops/projects/{name}.{eng}.env")
         if f:
             v = plan.dotenv(f.decode("utf-8", "replace"))
@@ -310,13 +310,13 @@ class Restore:
         return None
 
     def cred_name(self, s):
-        """Nama database yang disebut .env situs yang sudah dipulihkan."""
+        """The database name in the .env of a restored site."""
         env = self.dir(s) / ".env"
         ref = plan.db_of_env(plan.dotenv(env.read_text(errors="replace"))) if env.is_file() else None
         return ref["name"] if ref else ""
 
     def one_db(self, d, s=None):
-        """Pulihkan satu database (atau kenali yang sudah kita pulihkan). Mengembalikan catatannya."""
+        """Restore one database (or recognize one that was already restored here). Returns its record."""
         self.tried.add(d["id"])
         old = self.st["results"].get(f"db:{d['id']}", {})
         if old.get("status") == "ok" and plan.db_here(d):
@@ -358,7 +358,7 @@ class Restore:
             if not s["folder"]:
                 continue
             ref = self.cred_name(s)
-            # .env hanya menunjuk satu database; database lain yang dipasangkan ke situs ini tidak boleh menggesernya
+            # .env points to only one database; another database that is paired with this site must not push it aside
             hit = None if len(mine) > 1 and ref and ref != d["name"] else point_config(self.dir(s), d["name"], cred["DB_USERNAME"], cred["DB_PASSWORD"])
             if hit and hit[1]:
                 out.append(t(f"{hit[0]}: disesuaikan: ", f"{hit[0]}: updated: ") + ", ".join(hit[1]))
@@ -419,7 +419,7 @@ class Restore:
         return "todo" if "node_manual" in want else "ok", out
 
     def composer(self, s, d):
-        """vendor dari backup kehilangan folder dist milik paket, jadi dipasang ulang dari composer.lock. Gagal = vendor semula dikembalikan."""
+        """vendor from a backup lacks the dist folders of packages, so it is installed again from composer.lock. Failure = the original vendor is put back."""
         old = d / ".vendor-pulih"
         if (d / "vendor").is_dir() and not old.exists():
             os.rename(d / "vendor", old)
@@ -440,14 +440,14 @@ class Restore:
             self.deploy_step(s, "node_build" if x == "build" else "go_build")
         return "ok", []
 
-    # ---- alamat (nginx)
+    # ---- address (nginx)
 
     def conf_text(self, s, text):
         new = self.paths.swap(text)
         return domain.rewrite(new, self.info["old_tld"], tld(), keep_old=False) if self.info["old_tld"] != tld() else new
 
     def policy_ok(self, s, text):
-        """Aturan yang sama dengan editor konfigurasi panel (sites.CheckConf). Subdomain milik situs ini sendiri dilepas dulu: aturannya tidak mengenalnya."""
+        """The same rules as the panel's configuration editor (sites.CheckConf). Subdomains of this site are taken out first: the rules do not know them."""
         host = f"{s['name']}.{tld()}"
         lean = re.sub(r"(server_name\s+)([^;]+)(;)", lambda m: m.group(1) + " ".join(x for x in m.group(2).split() if not x.endswith("." + host)) + m.group(3), text)
         try:
@@ -462,7 +462,7 @@ class Restore:
         return t("program panel tidak bisa memeriksanya", "the panel program could not check it") if r.returncode else ""
 
     def restore_conf(self, s):
-        """Pasang konfigurasi tersimpan. Mengembalikan alasan bila tidak bisa dipakai; tidak ada sisa bila gagal."""
+        """Install the stored configuration. Returns the reason when it cannot be used; nothing is left behind on failure."""
         text = self.conf_text(s, self.raw["confs"][s["name"] + (".conf" if s["enabled"] else ".conf.disabled")] or "")
         why = self.policy_ok(s, text)
         if why:
@@ -484,7 +484,7 @@ class Restore:
                     w.write(self.raw["auth"][s["name"]])
                 made.append(auth)
             if made and (pem in made or key in made):
-                pem.parent.mkdir(mode=0o700, parents=True, exist_ok=True)  # Mac baru: Homebrew tidak membuat folder ini
+                pem.parent.mkdir(mode=0o700, parents=True, exist_ok=True)  # new Mac: Homebrew does not create this folder
                 domain.issue_cert(pem, key, domain.local_names(text, [tld()]))
             r = nginx_test()
             if r.returncode:
@@ -583,7 +583,7 @@ class Restore:
         r = self.note("site", s["id"], status="run", error="", fix="")
         r["steps"] = {k: v for k, v in r["steps"].items() if v == "ok" and k != "check"}
         r["notes"] = [n for n in r["notes"] if n["step"] in r["steps"]]
-        # Kunci atau kredensial bisa baru ada di jalan ini, jadi .env dan pasangan database selalu diperiksa lagi (keduanya aman diulang).
+        # The key or credentials may only be there since this run, so .env and the database pairs are always checked again (both are safe to repeat).
         for step in STEPS:
             if r["steps"].get(step) == "ok" and step not in ("files", "env", "db", "domain"):
                 continue
@@ -606,10 +606,10 @@ class Restore:
         self.note("site", s["id"], status=end)
         return end
 
-    # ---- worker dan cron
+    # ---- workers and cron
 
     def safe_plist(self, k, p):
-        """Definisi baru dari yang tersimpan: hanya kunci yang dikenal, jalur disesuaikan, log selalu di folder Mac ini."""
+        """A new definition from the stored one: only known keys, paths adapted, logs always in the folder of this Mac."""
         d = self.paths.deep(p)
         work = str(d.get("WorkingDirectory", ""))
         if os.path.normpath(work) != work or not (work + "/").startswith(f"{APPS_DIR}/"):
@@ -645,7 +645,7 @@ class Restore:
         self.say(k["name"], "; ".join(out))
         return "ok"
 
-    # ---- semuanya
+    # ---- everything
 
     def run(self):
         res = []
@@ -663,7 +663,7 @@ class Restore:
         return res
 
 
-# ---------------------------------------------------------------- perintah
+# ---------------------------------------------------------------- commands
 
 
 def backup_folder(a):
@@ -681,7 +681,7 @@ def read_key(a):
 
 
 def check_backup(a):
-    """Periksa keutuhan dan isi backup, lalu simpan ringkasannya (tanpa rahasia) untuk ditampilkan."""
+    """Check the integrity and the contents of a backup, then store its summary (no secrets) for display."""
     folder, key = backup_folder(a), read_key(a)
     hold = plan.lock()
     try:
@@ -699,7 +699,7 @@ def check_backup(a):
 
 
 def keep_pairs(st, info):
-    """Pasangan situs-database pilihan pengguna bertahan saat backup diperiksa ulang."""
+    """The site-database pairs chosen by the user survive when the backup is checked again."""
     for d in info["databases"]:
         pick = st.get("pairs", {}).get(d["id"])
         if pick and d["how"] == "unknown" and any(s["id"] == pick for s in info["sites"]):
@@ -708,7 +708,7 @@ def keep_pairs(st, info):
 
 
 def tame(v):
-    """Panel menyamarkan 'password: ...' sampai spasi berikutnya, juga tanda kutip penutup JSON. Pemisahnya dibuang supaya JSON tetap utuh."""
+    """The panel masks 'password: ...' up to the next space, also the closing quote of the JSON. The separator is dropped so that the JSON stays intact."""
     if isinstance(v, str):
         return re.sub(r"(?i)(pass(?:word)?|token|secret|key)\s*[=:]\s*", r"\1 ", v)
     if isinstance(v, list):
@@ -725,7 +725,7 @@ def show(a):
 
 
 def choose(rows, arg, what):
-    """Item yang dipilih: 'all' = semua yang bisa dipulihkan. Nama yang tidak dikenal atau tidak bisa dipulihkan ditolak sebelum apa pun berubah."""
+    """The selected items: 'all' = everything that can be restored. Names that are unknown or cannot be restored are refused before anything changes."""
     if arg == "all":
         return [r for r in rows if not r["blocked"] and not r["done"]]
     by, out = {r["id"]: r for r in rows}, []
@@ -778,7 +778,7 @@ def apply_backup(a):
             if not d or (site and all(s["id"] != site for s in info["sites"])):
                 raise SetupError(t(f"pasangan tidak dikenal: {pair}", f"unknown pair: {pair}"))
             if d["how"] in ("env", "wp"):
-                continue  # sudah pasti dari konfigurasi situsnya
+                continue  # already certain from the configuration of its site
             d.update(sites=[site] if site else [], how="chosen")
             st.setdefault("pairs", {})[db] = site
         o = plan.overlay(dict(st, results=st.get("results", {})))
@@ -799,7 +799,7 @@ def apply_backup(a):
         want, free = plan.space_needed(info, {s["folder"] for s in sites if s["folder"] and not plan.ours(st, s["folder"])}, {d["id"] for d in dbs}), plan.free_space()
         if want > free:
             raise SetupError(t(f"ruang disk kurang: butuh sekitar {want >> 20} MB, tersisa {free >> 20} MB", f"not enough disk space: about {want >> 20} MB needed, {free >> 20} MB free"))
-        for old in APPS_DIR.glob(".pulih-*"):  # sisa pemulihan mana pun yang terputus: hanya satu yang bisa berjalan, dan kuncinya sedang dipegang
+        for old in APPS_DIR.glob(".pulih-*"):  # leftovers of any interrupted restore: only one can run at a time, and its lock is held here
             if re.fullmatch(r"\.pulih-[0-9a-f]{16}-\d+", old.name):
                 shutil.rmtree(old, ignore_errors=True)
         st["run"] = dict(at=int(time.time()), sites=[s["id"] for s in sites], dbs=[d["id"] for d in dbs], tasks=[k["id"] for k in tasks], ended=0)
@@ -807,7 +807,7 @@ def apply_backup(a):
             for r in rows:
                 was = st.setdefault("results", {}).get(f"{kind}:{r['id']}")
                 if was and was["status"] in ("run", "wait"):
-                    was["status"] = "fail"  # jalan sebelumnya terputus; langkah yang sudah selesai tetap diingat
+                    was["status"] = "fail"  # the previous run was interrupted; the steps that finished are still remembered
         plan.save_state(st)
         res = Restore(folder, st["info"], raw, st, sites, {d["id"] for d in dbs}, tasks, build).run()
         st["run"]["ended"] = int(time.time())

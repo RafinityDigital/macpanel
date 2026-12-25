@@ -1,4 +1,4 @@
-// Cermin cli/labcli/domain.py (validasi akhiran). Dijaga tes agar daftar dan aturannya tidak menyimpang dari server.
+// Mirror of cli/labcli/domain.py (suffix validation). A test makes sure that its lists and rules do not drift away from the server.
 export const RECOMMENDED = ["lab", "test", "internal", "home.arpa"] as const;
 export const RESERVED = ["local", "localhost", "onion", "invalid", "example", "arpa", "in-addr.arpa", "ip6.arpa", "alt"];
 export const PUBLIC = (
@@ -46,7 +46,7 @@ export interface DomainStatus {
 export type Manual = { code: "tailscale_dns" | "env_urls" | "restart_apps" | "jobs_urls" | "relogin"; tld?: string; ip?: string; n?: number; apps?: string[]; jobs?: string[]; host?: string };
 export interface SetResult { old: string; new: string; backup: string; manual: Manual[]; warn_certs: string[]; panel_restart: boolean }
 
-/** Keluaran `lab domain set|finish|rollback` berakhir dengan satu baris `OK: {json}`; ambil JSON-nya. */
+/** The output of `lab domain set|finish|rollback` ends with one line `OK: {json}`; take its JSON. */
 function okLine<T>(out: string): T | null {
   for (const ln of out.split("\n").reverse()) {
     const i = ln.indexOf("OK: {");
@@ -63,10 +63,10 @@ function okLine<T>(out: string): T | null {
 
 export const parseResult = (out: string) => okLine<SetResult>(out);
 
-/** Situs dan aplikasi yang dibuat atau diubah sesudah penggantian: rollback mempertahankannya, hanya nama hostnya yang kembali. */
+/** Sites and apps created or changed after the switch: the rollback keeps them, only their host names go back. */
 export const keptNames = (out: string): string[] => okLine<{ kept?: string[] }>(out)?.kept ?? [];
 
-/** Alamat panel yang berhenti bekerja sesudah aksi ini, bila halaman ini sedang dibuka lewat alamat itu; dan alamat penggantinya. */
+/** The panel address that stops working after this action, if this page is open through that address; and the address that replaces it. */
 export function leavingHost(host: string, act: "finish" | "rollback", d: Pick<DomainStatus, "tld" | "old">): { host: string; next: string } | null {
   if (!d.old) return null;
   const [gone, stays] = act === "finish" ? [d.old, d.tld] : [d.tld, d.old];
@@ -76,14 +76,14 @@ export function leavingHost(host: string, act: "finish" | "rollback", d: Pick<Do
 export type DomainPhase = "normal" | "transition";
 export const phaseOf = (d: Pick<DomainStatus, "old">): DomainPhase => (d.old ? "transition" : "normal");
 
-/** Tombol Lanjut aktif bila akhiran sah, berbeda dari sekarang, dan (untuk yang tidak disarankan) risikonya sudah disetujui. */
+/** Continue is enabled when the suffix is valid, differs from the current one, and (when not recommended) its risk has been accepted. */
 export function canReview(c: Check, current: string, acceptedRisk: boolean): boolean {
   return c.ok && c.tld !== current && (c.level !== "warn" || acceptedRisk);
 }
 
 export const confirmMatches = (typed: string, tld: string) => typed.trim() !== "" && typed === tld;
 
-/** Sasaran DNS Tailscale (split DNS): domain dan nameserver yang harus diisi di konsol admin. */
+/** Target of the Tailscale DNS (split DNS): the domain and nameserver that have to be entered in the admin console. */
 export function tailscaleTarget(tld: string, ip: string | null) {
   return { domain: tld, nameserver: ip ?? "" };
 }

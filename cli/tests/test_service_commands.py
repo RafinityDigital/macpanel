@@ -1,12 +1,12 @@
-"""Matriks perintah layanan: tiap layanan katalog x start/stop/restart/autostart lewat `services.service` asli dengan `sh` tiruan,
-dan perintah yang dikirim diperiksa persis (bukan hanya "tidak crash").
+"""Matrix of service commands: every catalog service x start/stop/restart/autostart through the real `services.service` with a fake `sh`, and the commands
+it sends are checked exactly (not only "does not crash").
 
-Yang dijaga:
-- layanan brew dengan plist sendiri (CUSTOM_PLIST) selalu start/restart dengan --file; tanpa itu Homebrew menulis ulang plist bawaan
-  dan layanan mendengar di semua antarmuka;
-- di luar services.py tidak ada `brew services start|restart` polos untuk formula sembarang;
-- status layanan dibaca dari koneksi port/soket, bukan dari kata `brew services` atau launchd;
-- autostart (launchctl enable/disable) hanya untuk Docker, dan hasilnya dibaca ulang.
+What is guarded:
+- brew services with their own plist (CUSTOM_PLIST) always start/restart with --file; without it Homebrew writes the default plist again and the service
+  listens on all interfaces;
+- outside services.py there is no plain `brew services start|restart` for an arbitrary formula;
+- the service status is read from a port/socket connection, not from what `brew services` or launchd says;
+- autostart (launchctl enable/disable) is only for Docker, and its result is read back.
 """
 
 import argparse
@@ -86,32 +86,32 @@ LAUNCHD_IDS = [c["id"] for c in sv.CATALOG if c["kind"] == "launchd" and c["ctl"
 @pytest.mark.parametrize("sid", BREW_IDS)
 def test_brew_service_sends_exactly_one_brew_services_command(fake, capsys, sid, action):
     c = sv.BY_ID[sid]
-    fake.up = action == "stop"  # mulai dari keadaan sebaliknya
+    fake.up = action == "stop"  # start from the opposite state
     act(sid, action)
     brew = [x for x in fake.calls if x[0] == sv.BREW and x[2] != "list"]
     want = [sv.BREW, "services", action, c["name"]]
     if c["name"] in sv.CUSTOM_PLIST and action != "stop":
         want.append(f"--file={sv.LAUNCH / (c['name'] + '.plist')}")
     assert brew == [want]
-    assert not [x for x in fake.calls if x[0].endswith("launchctl") and x[1] != "print"], "layanan brew tidak disentuh lewat launchctl langsung"
+    assert not [x for x in fake.calls if x[0].endswith("launchctl") and x[1] != "print"], "a brew service must not be touched through launchctl directly"
     assert "OK" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("name", sorted(sv.CUSTOM_PLIST))
 def test_custom_plist_service_is_never_restarted_plain(fake, name):
-    """mailpit/httpd: start dan restart WAJIB --file (plist loopback). Tanpa itu layanan terbuka ke semua antarmuka lagi."""
+    """mailpit/httpd: start and restart MUST use --file (loopback plist). Without it the service is open to all interfaces again."""
     for action in ("start", "restart"):
         argv = sv.brew_service_argv(action, name)
         assert argv[:4] == [sv.BREW, "services", action, name] and argv[4].startswith("--file=") and len(argv) == 5
     assert sv.brew_service_argv("stop", name) == [sv.BREW, "services", "stop", name]
     sv.restart_brew(name)
     assert fake.calls[-1][4].startswith("--file=")
-    assert any(c["kind"] == "brew" and c["name"] == name for c in sv.CATALOG), "CUSTOM_PLIST hanya untuk layanan brew di katalog"
+    assert any(c["kind"] == "brew" and c["name"] == name for c in sv.CATALOG), "CUSTOM_PLIST is only for brew services in the catalog"
 
 
 def test_no_plain_brew_services_start_or_restart_outside_services_module():
-    """Panggilan `brew services start|restart <formula>` di modul lain melewati plist kustom. Yang boleh: modul yang hanya menangani
-    formula database/PHP/Redis/Tailscale (bukan layanan ber-plist kustom). Modul baru wajib lewat services.restart_brew."""
+    """A `brew services start|restart <formula>` call in another module bypasses the custom plist. Allowed: modules that only handle the formulas of
+    databases/PHP/Redis/Tailscale (not services with a custom plist). A new module must go through services.restart_brew."""
     allowed = {"dbcfg.py", "dbcutdrv.py", "php.py", "phpenv.py", "redis.py", "setup.py", "tailscale.py"}
     found = set()
     for f in glob.glob(os.path.join(PKG, "*.py")):
@@ -123,7 +123,7 @@ def test_no_plain_brew_services_start_or_restart_outside_services_module():
                 if "services" in lit and (set(lit) & {"start", "restart"}):
                     found.add(os.path.basename(f))
     assert found <= allowed, f"brew services start/restart polos di {sorted(found - allowed)}: pakai services.restart_brew / brew_service_argv"
-    for f in found:  # modul yang diizinkan tidak boleh menyebut layanan ber-plist kustom
+    for f in found:  # an allowed module must not mention a service with a custom plist
         src = open(os.path.join(PKG, f)).read()
         assert not any(f'"{n}"' in src and '"services"' in src and f'"restart", "{n}"' in src for n in sv.CUSTOM_PLIST), f
 
@@ -139,35 +139,35 @@ def test_launchd_service_start_stop_restart_commands(fake, capsys, sid):
     assert lc() == [["bootstrap", f"gui/{sv.UID}", plist]]
 
     fake.calls.clear()
-    act(sid, "start")  # sudah dimuat: tidak boleh bootstrap kedua kali (galat "already bootstrapped")
+    act(sid, "start")  # already loaded: must not bootstrap a second time (the error "already bootstrapped")
     assert lc() == []
 
     fake.calls.clear()
     act(sid, "restart")
-    assert lc() == [["bootout", tgt], ["bootstrap", f"gui/{sv.UID}", plist]], "bootout (SIGTERM) lalu bootstrap; bukan kickstart -k (SIGKILL)"
+    assert lc() == [["bootout", tgt], ["bootstrap", f"gui/{sv.UID}", plist]], "bootout (SIGTERM), then bootstrap; not kickstart -k (SIGKILL)"
     assert not any("kickstart" in x for x in fake.calls)
 
     fake.calls.clear()
     act(sid, "stop")
     assert lc() == [["bootout", tgt]]
-    assert not [x for x in fake.calls if x[0] == sv.BREW], "layanan launchd tidak disentuh lewat brew services"
+    assert not [x for x in fake.calls if x[0] == sv.BREW], "a launchd service must not be touched through brew services"
 
     fake.calls.clear()
-    act(sid, "stop")  # sudah berhenti: "No such process" = tujuan sudah tercapai
+    act(sid, "stop")  # already stopped: "No such process" = the goal is already reached
     assert "berhenti" in capsys.readouterr().out.splitlines()[-1]
 
 
 @pytest.mark.parametrize("sid", [x for x in LAUNCHD_IDS if x != "docker"])
 def test_stop_returns_only_after_the_job_is_gone(fake, monkeypatch, capsys, sid):
-    """MariaDB menutup port dulu, lalu menulis sisa data beberapa detik selagi job-nya masih dimuat. Bila stop sudah melapor "berhenti" saat itu,
-    start yang segera menyusul melihat job "masih dimuat", tidak mengirim apa pun, dan layanannya tetap mati."""
+    """MariaDB closes its port first, then writes its remaining data for a few seconds while its job is still loaded. If stop already reports "stopped" then,
+    a start that follows right away sees the job as "still loaded", sends nothing, and the service stays off."""
     lag = {"n": 0}
     real = fake.sh
 
     def sh(cmd, **kw):
         r = real(cmd, **kw)
         if cmd[0].endswith("launchctl") and cmd[1] == "bootout":
-            lag["n"] = 6  # enam pemeriksaan berikutnya job masih terlihat
+            lag["n"] = 6  # the job is still visible for the next six checks
         return r
 
     def loaded(name):
@@ -179,13 +179,13 @@ def test_stop_returns_only_after_the_job_is_gone(fake, monkeypatch, capsys, sid)
     monkeypatch.setattr(sv, "sh", sh)
     monkeypatch.setattr(sv, "launchd_loaded", loaded)
     act(sid, "stop")
-    assert not loaded(sid), "berhenti = job sudah benar-benar lepas"
+    assert not loaded(sid), "stopped = the job must be really unloaded"
     act(sid, "start")
     assert fake.up and "berjalan" in capsys.readouterr().out.splitlines()[-1]
 
 
 def test_start_retries_bootstrap_like_restart_does(fake, monkeypatch, capsys):
-    """launchd sesekali menjawab "Bootstrap failed: 5: Input/output error" tepat setelah job lama dilepas."""
+    """launchd sometimes answers "Bootstrap failed: 5: Input/output error" right after the old job was unloaded."""
     real, n = fake.sh, {"fail": 2}
 
     def sh(cmd, **kw):
@@ -204,8 +204,8 @@ def test_start_retries_bootstrap_like_restart_does(fake, monkeypatch, capsys):
 @pytest.mark.parametrize("sid", [x for x in LAUNCHD_IDS if x != "docker"])
 @pytest.mark.parametrize("action", ["start", "restart"])
 def test_start_works_on_a_label_turned_off_in_launchd(fake, monkeypatch, capsys, sid, action):
-    """Label yang ditandai disabled (launchctl disable, atau halaman Pembersihan) menolak bootstrap dengan "5: Input/output error" tanpa sebab.
-    Restart hanya untuk yang masih berjalan; yang di-Stop dijaga test_stop_stays_off.py."""
+    """A label marked disabled (launchctl disable, or the Cleanup page) refuses bootstrap with "5: Input/output error" without saying why.
+    Restart is only for what is still running; what was stopped with Stop is guarded by test_stop_stays_off.py."""
     real, label = fake.sh, sv.BY_ID[sid]["name"]
     monkeypatch.setattr(sv, "sh", lambda cmd, **kw: _R(5, "", "Bootstrap failed: 5: Input/output error") if "bootstrap" in cmd and label in fake.disabled else real(cmd, **kw))
     fake.disabled.add(label)
@@ -215,17 +215,17 @@ def test_start_works_on_a_label_turned_off_in_launchd(fake, monkeypatch, capsys,
 
 
 def test_docker_autostart_off_survives_start_and_stop(fake):
-    """Sakelar mati harus bertahan: start meng-enable hanya untuk bootstrap lalu men-disable lagi; stop men-disable lagi."""
+    """A switch that is off must stay off: start enables only for the bootstrap and then disables again; stop disables again."""
     label = sv.BY_ID["docker"]["name"]
     fake.disabled.add(label)
     fake.loaded, fake.up = False, False
     act("docker", "start")
-    assert label in fake.disabled, "setelah start, autostart yang mati tetap mati"
+    assert label in fake.disabled, "after start, an autostart that was off must stay off"
     order = [x[1] for x in fake.calls if x[0].endswith("launchctl") and x[1] in ("enable", "bootstrap", "disable")]
     assert order == ["enable", "bootstrap", "disable"]
     act("docker", "stop")
     assert label in fake.disabled
-    assert any(x[0].endswith("/colima") and x[1] == "stop" for x in fake.calls), "VM dimatikan, bukan hanya job launchd dilepas"
+    assert any(x[0].endswith("/colima") and x[1] == "stop" for x in fake.calls), "the VM must be shut down, not only its launchd job unloaded"
 
 
 def test_docker_stop_that_hangs_is_reported_not_a_traceback(fake, monkeypatch, capsys):
@@ -267,12 +267,12 @@ def test_autostart_matrix(fake, capsys, sid, value):
     out = capsys.readouterr().out.strip()
     assert out == {"on": "on", "off": "off", "status": "on"}[value]
     assert (label in fake.disabled) == (value == "off")
-    assert not [x for x in fake.calls if x[1] in ("bootstrap", "bootout")], "autostart tidak menyalakan atau mematikan VM"
+    assert not [x for x in fake.calls if x[1] in ("bootstrap", "bootout")], "autostart must not start or stop the VM"
 
 
 def test_autostart_reports_failure_when_state_did_not_change(fake, capsys, monkeypatch):
     real = fake.sh
-    monkeypatch.setattr(sv, "sh", lambda cmd, **kw: _R() if cmd[1] == "disable" else real(cmd, **kw))  # disable "berhasil" tetapi tidak berefek
+    monkeypatch.setattr(sv, "sh", lambda cmd, **kw: _R() if cmd[1] == "disable" else real(cmd, **kw))  # disable "succeeds" but has no effect
     with pytest.raises(SystemExit):
         act("docker", "autostart", "off")
     assert "tidak berubah" in capsys.readouterr().err
@@ -283,7 +283,7 @@ def test_autostart_reports_failure_when_state_did_not_change(fake, capsys, monke
     [('\t"com.macminiops.colima" => disabled', True), ('\t"com.macminiops.colima" => enabled', False), ('\t"com.macminiops.colima" => true', True), ('\t"com.macminiops.colima" => false', False)],
 )
 def test_launchd_disabled_reads_both_output_formats(monkeypatch, line, want):
-    """macOS lama menulis `=> true/false`, yang baru `=> disabled/enabled`. Salah baca = sakelar autostart Docker tampil menyala padahal mati."""
+    """Old macOS writes `=> true/false`, the new one `=> disabled/enabled`. Reading it wrong = the Docker autostart switch shows on although it is off."""
     monkeypatch.setattr(sv, "sh", lambda cmd, **kw: _R(0, "disabled services = {\n" + line + '\n\t"com.macminiops.colima2" => disabled\n}\n'))
     assert sv.launchd_disabled("com.macminiops.colima") is want
 
@@ -293,7 +293,7 @@ def test_launchd_disabled_does_not_match_label_prefix(monkeypatch):
     assert sv.launchd_disabled("com.macminiops.colima") is False
 
 
-# ---------------------------------------------------------------- status dari port/soket
+# ---------------------------------------------------------------- status from port/socket
 
 
 def _snap(monkeypatch, tmp_path, up, brew_status="[]", versions="nginx 1.0\nredis 8.0\nmailpit 1.2\n"):
@@ -312,11 +312,11 @@ def _snap(monkeypatch, tmp_path, up, brew_status="[]", versions="nginx 1.0\nredi
 
 
 def test_state_comes_from_the_socket_not_from_brew_or_launchd(monkeypatch, tmp_path):
-    """brew bilang "started" tetapi port tidak menjawab = berhenti; brew bilang "none" tetapi port menjawab = berjalan."""
+    """brew says "started" but the port does not answer = stopped; brew says "none" but the port answers = running."""
     (tmp_path / "com.macminiops.mariadb.plist").write_text("x")
     rows = _snap(monkeypatch, tmp_path, lambda c: c["id"] == "redis", '[{"name":"nginx","status":"started"},{"name":"redis","status":"none"},{"name":"mailpit","status":"error"}]')
     assert rows["nginx"]["state"] == "stopped" and rows["redis"]["state"] == "running" and rows["mailpit"]["state"] == "error"
-    assert rows["mariadb"]["state"] == "stopped", "launchd: plist ada tetapi port tertutup = berhenti"
+    assert rows["mariadb"]["state"] == "stopped", "launchd: plist exists but the port is closed = stopped"
     assert rows["memcached"]["state"] == "not_installed" and rows["memcached"]["autostart"] is None
 
 
@@ -330,7 +330,7 @@ def test_probe_uses_port_then_socket_then_process(monkeypatch):
         assert sv.probe(c) is True
         kind = "tcp" if c["port"] else "unix" if c["sock"] else "proc"
         assert [s[0] for s in seen] == [kind], c["id"]
-    assert all(c["port"] or c["sock"] or c["proc"] for c in sv.CATALOG), "tiap layanan punya cara dibuktikan hidup"
+    assert all(c["port"] or c["sock"] or c["proc"] for c in sv.CATALOG), "every service needs a way to prove that it is alive"
 
 
 def test_real_socket_probes(tmp_path):
@@ -365,7 +365,7 @@ def test_not_installed_service_is_refused_before_any_command(fake, monkeypatch):
 
 
 def test_action_that_does_not_take_effect_is_a_failure(fake, capsys, monkeypatch):
-    """Perintah diterima tetapi port tidak pernah naik (atau tidak pernah turun): keluar bukan 0, bukan "OK"."""
+    """The command is accepted but the port never comes up (or never goes down): exits with something other than 0, not "OK"."""
     monkeypatch.setattr(sv, "probe", lambda c: False)
     with pytest.raises(SystemExit) as e:
         act("redis", "start")

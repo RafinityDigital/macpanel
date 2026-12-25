@@ -15,7 +15,7 @@ import { appDesc, appNotes, errMsg } from "../../serverText";
 
 const PAGE_ROWS = 8;
 
-/** Katalog aplikasi Docker: tabel dengan cari, tab kategori satu baris, dan halaman (pola sama dengan daftar Website). */
+/** Docker app catalog: a table with search, category tabs on one line, and pages (the same pattern as the Websites list). */
 export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   const t = useT();
   const list = usePoll(() => get<{ apps: AppInfo[] }>("/api/docker/apps"), 8000);
@@ -24,7 +24,7 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   const apps = list.data?.apps ?? [];
   const lv = useListView(apps, appSearchText, PAGE_ROWS, APP_FACETS);
   const ram = runningRam(apps);
-  // Pemasangan bisa berjalan bermenit-menit; tombol baris itu terkunci selama jobnya aktif supaya tidak terkirim dua kali.
+  // An installation can run for minutes; the button of that row is locked while its job is active, so that it is not sent twice.
   const jobs = useTrackedJobs();
   const sending = useBusy();
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -32,7 +32,7 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   const working = (a: AppInfo) =>
     sending.has(a.id) ||
     jobs.some((j) => isActive(j.status) && (j.label.startsWith(t("dev.docker.app.installJob", { name: a.name, ref: "" })) || j.label === t("dev.docker.app.startJob", { name: a.name }) || j.label === t("dev.docker.app.removeJob", { name: a.name }) || j.label === t("dev.docker.app.removeDataJob", { name: a.name })));
-  // Id aplikasi katalog sama dengan folder dan nama proyek Compose-nya (dituntut catalogsrc.py), jadi menyalakannya lewat rute Compose yang sudah ada.
+  // The id of a catalog app equals its folder and its Compose project name (required by catalogsrc.py), so it is started through the existing Compose route.
   const start = (a: AppInfo) => sending.run(a.id, async () => {
     setNote(null);
     try {
@@ -89,7 +89,7 @@ function AppRow({ a, dockerRunning, busy, onInstall, onStart, onRemove }: { a: A
   const t = useT();
   const url = openUrl(a);
   const ram = ramLabel(a.ram_mb);
-  // Docker mati: tombolnya tetap ada tetapi terkunci; alasannya tertulis di atas tabel.
+  // Docker is off: the button is still there but locked; the reason is written above the table.
   const locked = busy || !dockerRunning;
   return (
     <tr>
@@ -243,7 +243,7 @@ function InstallDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => 
 
 function RemoveDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => void; onDone: () => void }) {
   const t = useT();
-  // Sudah dihapus dengan data disimpan: yang tersisa hanya datanya, jadi "hapus, simpan data" tidak akan melakukan apa pun dan tidak ditawarkan.
+  // Already removed with its data kept: only the data is left, so "Remove, keep data" would do nothing and is not offered.
   const leftover = app.state === "removed";
   const [wipe, setWipe] = useState(leftover);
   const [typed, setTyped] = useState("");

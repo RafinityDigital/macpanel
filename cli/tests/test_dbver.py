@@ -74,7 +74,7 @@ def test_services_catalog_follows_dbver(tmp_path, monkeypatch):
         importlib.reload(services)
 
 
-# Penjaga: versi database tidak boleh tertulis tetap di kode (kecuali dbver.py, uninstall.py yang berdiri sendiri, dan tes).
+# Guard: database versions must not be hard-coded (except in dbver.py, the standalone uninstall.py, and tests).
 HARD = re.compile(r"postgresql@\d|mysql@\d|mariadb@\d|PostgreSQL \d|MySQL \d|MariaDB \d")
 ALLOWED = {"dbver.py", "uninstall.py"}
 

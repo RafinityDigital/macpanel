@@ -1,4 +1,4 @@
-// Susunan tab Proxy: Status, Koneksi, Perlindungan. Tidak menyebut WARP: semua kalimat di sini berlaku untuk koneksi apa pun.
+// Layout of the Proxy tab: Status, Connections, Protection. Does not mention WARP: every sentence here applies to any connection.
 const proxy: Record<string, string> = {
   "proxy.status": "Status",
   "proxy.protection": "Perlindungan",

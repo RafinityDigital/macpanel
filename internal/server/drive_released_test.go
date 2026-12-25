@@ -7,8 +7,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Panel baru dimulai (mis. sesudah deploy) dan aksi pertamanya mengeluarkan disk: daftar disk belum pernah dibaca, jadi dulu tidak ada yang dicatat
-// dan lima menit kemudian lonceng serta ponsel mendapat "disk hilang".
+// The panel just started (e.g. after a deploy) and its first action ejects a disk: the disk list has never been read, so nothing used to be recorded and five
+// minutes later the bell and the phone got "disk gone".
 func TestTheFirstReleaseAfterARestartIsRemembered(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in
 "sys volumes") if [ -f "$(dirname "$0")/lepas" ]; then printf '{"volumes":[{"name":"M","mount":"/System/Volumes/Data"}]}'; else printf '{"volumes":[{"name":"M","mount":"/System/Volumes/Data"},{"name":"U","mount":"/Volumes/U"}]}'; fi;;
@@ -21,6 +21,6 @@ func TestTheFirstReleaseAfterARestartIsRemembered(t *testing.T) {
 	}
 	o.WaitJob(testenv.JobID(t, b))
 	if m := system.ReleasedVolumes(o.App); len(m) != 1 || m["/Volumes/U"] == 0 {
-		t.Fatalf("yang dilepas harus dicatat: %v", m)
+		t.Fatalf("what was released should be recorded: %v", m)
 	}
 }

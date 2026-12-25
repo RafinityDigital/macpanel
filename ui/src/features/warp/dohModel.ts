@@ -1,11 +1,11 @@
-// Model murni kartu DNS terenkripsi: tipe jawaban `lab doh` dan keputusan tampilan, tanpa React supaya bisa diuji langsung.
+// Pure model of the encrypted DNS card: the types of the `lab doh` response and the display decisions, without React so that it can be tested directly.
 
 export type DohService = { name: string; dns: string[]; ours: boolean };
 
 export type DohStatus = {
   installed: boolean;
   enabled: boolean;
-  /** Rantai mati terlalu lama: DNS biasa dipakai sementara, penjaga mengembalikannya sendiri. */
+  /** The chain was down for too long: plain DNS is used for now, and the guard switches back on its own. */
   held?: boolean;
   provider: string;
   providers: string[];
@@ -15,7 +15,7 @@ export type DohStatus = {
   upstream_ok: boolean;
   system_ok: boolean;
   services: DohService[];
-  /** "warp" = WARP penuh sedang menggantikan DNS macOS, jadi penyedia yang dipilih tidak dipakai. */
+  /** "warp" = full WARP is replacing the macOS DNS, so the chosen provider is not used. */
   taken_by?: string;
 };
 
@@ -25,12 +25,12 @@ export type DohTest = {
   doh: string;
   system: string;
   intercepted: boolean;
-  /** Semua aplikasi sedang menyala, jadi DNS biasa dijawab lewat koneksi: tidak ada jalur operator yang bisa diuji. */
+  /** All apps is on, so plain DNS is answered through the connection: there is no path through the internet provider that can be tested. */
   carried?: boolean;
   system_uses_doh: boolean;
 };
 
-/** off = belum menyala; on = menyala dan rantai menjawab; broken = menyala tetapi rantai tidak menjawab; held = penjaga memakai DNS biasa untuk sementara. */
+/** off = not turned on; on = on and the chain answers; broken = on but the chain does not answer; held = the guard uses plain DNS for the time being. */
 export type DohPhase = "off" | "on" | "broken" | "held" | "warp";
 
 export function dohPhase(d: DohStatus): DohPhase {
@@ -40,7 +40,7 @@ export function dohPhase(d: DohStatus): DohPhase {
   return d.upstream_ok && d.system_ok ? "on" : "broken";
 }
 
-/** Hasil uji untuk ditampilkan: dicegat, lolos, tidak perlu diuji, atau belum bisa disimpulkan (DoH belum berjalan atau tidak ada jawaban). */
+/** Test result to show: intercepted, clean, no test needed, or no conclusion yet (DoH is not running yet or there is no answer). */
 export type Verdict = "intercepted" | "clean" | "carried" | "unknown";
 
 export const VERDICT_TONE = { intercepted: "warn", clean: "ok", carried: "ok", unknown: "warn" } as const;
@@ -51,7 +51,7 @@ export function testVerdict(r: DohTest): Verdict {
   return r.intercepted ? "intercepted" : "clean";
 }
 
-/** Penyedia yang boleh dipilih: hanya yang dilaporkan lab, dengan bawaan cloudflare bila ada. */
+/** The providers that may be chosen: only the ones lab reports, with cloudflare as the default when it is there. */
 export function defaultProvider(d: DohStatus): string {
   if (d.provider && d.providers.includes(d.provider)) return d.provider;
   return d.providers.includes("cloudflare") ? "cloudflare" : (d.providers[0] ?? "");

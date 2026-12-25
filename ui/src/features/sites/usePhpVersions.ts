@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { get } from "../../api";
 
-/** Tidak ada daftar versi yang di-hardcode: daftar nyata datang dari server, jadi 8.6, 8.7, dst. muncul sendiri. */
+/** There is no hardcoded list of versions: the real list comes from the server, so 8.6, 8.7 etc. appear by themselves. */
 export const PHP_FALLBACK: string[] = [];
 
 export const sortVersions = (vs: readonly string[]): string[] => [...new Set(vs)].sort((a, b) => a.split(".").map(Number).reduce((d, x, i) => d || x - Number(b.split(".")[i]), 0));
 
-/** Daftar versi PHP untuk pilihan formulir: yang terpasang di server (terurut menurut angka); cadangan statis sampai termuat. */
+/** List of PHP versions for the form options: those installed on the server (sorted by number); a static fallback until it is loaded. */
 export function usePhpVersions(): string[] {
   const [vs, setVs] = useState<string[]>(PHP_FALLBACK);
   useEffect(() => {
@@ -24,14 +24,14 @@ export function usePhpVersions(): string[] {
   return vs;
 }
 
-/** a >= b untuk versi "mayor.minor" (angka, bukan teks: 8.10 lebih baru dari 8.5). */
+/** a >= b for "major.minor" versions (as numbers, not as text: 8.10 is newer than 8.5). */
 export const phpAtLeast = (a: string, b: string): boolean => {
   const [a1 = 0, a2 = 0] = a.split(".").map(Number);
   const [b1 = 0, b2 = 0] = b.split(".").map(Number);
   return a1 > b1 || (a1 === b1 && a2 >= b2);
 };
 
-/** Versi bawaan formulir: PHP CLI default server bila terpasang, kalau tidak yang terbaru terpasang; kosong sampai data termuat. */
+/** Default version in forms: the server's default PHP CLI when it is installed, otherwise the newest installed one; empty until the data is loaded. */
 export const pickPreferred = (def: string, installed: readonly string[]): string => {
   const vs = sortVersions(installed);
   return def && vs.includes(def) ? def : (vs[vs.length - 1] ?? "");
@@ -53,7 +53,7 @@ export function usePhpPreferred(): string {
   return v;
 }
 
-/** true hanya bila server sudah menjawab dan memang belum ada PHP terpasang (bukan saat masih memuat atau gagal). */
+/** true only when the server has answered and no PHP is installed yet (not while still loading or after a failure). */
 export function useNoPhp(): boolean {
   const [none, setNone] = useState(false);
   useEffect(() => {

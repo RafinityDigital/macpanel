@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { LIMIT_MS, refreshAll, refreshCount, registerRefresh } from "./refresh";
 import { typingTarget } from "./features/refresh/RefreshButton";
 
-describe("muat ulang data halaman", () => {
-  it("memanggil semua sumber terdaftar, galat satu tidak menghentikan yang lain", async () => {
+describe("reloading the page data", () => {
+  it("calls all registered sources, an error in one does not stop the others", async () => {
     const hits: string[] = [];
     const a = registerRefresh(async () => void hits.push("a"));
     const b = registerRefresh(async () => {
@@ -17,7 +17,7 @@ describe("muat ulang data halaman", () => {
     c();
     expect(refreshCount()).toBe(0);
   });
-  it("panggilan ganda saat masih berjalan diabaikan", async () => {
+  it("a second call while the first is still running is ignored", async () => {
     let n = 0;
     let done!: () => void;
     const un = registerRefresh(
@@ -34,7 +34,7 @@ describe("muat ulang data halaman", () => {
     expect(n).toBe(1);
     un();
   });
-  it("pintasan tidak aktif saat mengetik", () => {
+  it("the shortcut is not active while typing", () => {
     const el = (tagName: string, isContentEditable = false) =>
       ({ tagName, isContentEditable }) as unknown as EventTarget;
     expect(typingTarget(el("INPUT"))).toBe(true);
@@ -43,7 +43,7 @@ describe("muat ulang data halaman", () => {
     expect(typingTarget(el("BUTTON"))).toBe(false);
     expect(typingTarget(null)).toBe(false);
   });
-  it("sumber yang macet tidak membuat muat ulang menggantung", async () => {
+  it("a stuck source does not make the reload hang", async () => {
     vi.useFakeTimers();
     const un = registerRefresh(() => new Promise(() => {}));
     const p = refreshAll();

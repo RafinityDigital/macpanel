@@ -15,7 +15,7 @@ interface Device {
   current: boolean;
 }
 
-/** Perangkat tepercaya (dipindah dari halaman Profil; API tetap /api/me/devices). */
+/** Trusted devices (moved here from the Profile page; the API is still /api/me/devices). */
 export default function TrustedDevicesCard() {
   const t = useT();
   const q = useLoad(() => get<{ devices: Device[]; days: number }>("/api/me/devices"));

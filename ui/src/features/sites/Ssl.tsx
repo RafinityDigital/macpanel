@@ -42,7 +42,7 @@ export function Ssl({ name }: { name: string }) {
         {data?.note && <p className="small muted">{t("manage.ssl.note")}</p>}
       </State>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      {/* Saat sertifikat rusak/tidak terbaca (galat), menerbitkan ulang justru jalan keluarnya. */}
+      {/* When the certificate is broken/unreadable (error), issuing it again is exactly the way out. */}
       {(data ? data.exists : !!error) && (
         <div>
           <button className="btn" onClick={renew} disabled={busy}>{busy ? t("dev.ssl.renewing") : t("dev.ssl.renew")}</button>

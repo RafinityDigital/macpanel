@@ -1,4 +1,4 @@
-"""Pembacaan semua disk terpasang. Regresi: dulu hanya /System/Volumes/Data, sehingga disk USB eksternal tidak pernah tampak."""
+"""Reading all mounted disks. Regression: it used to read only /System/Volumes/Data, so an external USB disk never showed up."""
 
 import subprocess
 from collections import namedtuple
@@ -46,7 +46,7 @@ def test_mount_point_with_spaces_and_parentheses_free_options():
 
 def test_external_usb_disk_is_listed_regression():
     names = [r["name"] for r in run()]
-    assert "HDD - RA" in names, "disk eksternal harus tampak (bug asli: hanya 1 disk terbaca)"
+    assert "HDD - RA" in names, "an external disk must show up (original bug: only 1 disk was read)"
 
 
 def test_internal_disk_listed_once_with_friendly_name_and_data_usage():

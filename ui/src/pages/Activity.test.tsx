@@ -36,7 +36,7 @@ const rows = () => document.querySelectorAll(".job-table tbody tr").length;
 beforeEach(() => { down = false; auditGets = 0; role = "viewer"; asked.length = 0; setLang("id"); });
 afterEach(() => { vi.useRealTimers(); cleanup(); setLang("id"); });
 
-it("pintasan mengirim kode server tanpa menampilkannya di kolom cari; mengetik melepas pintasannya", async () => {
+it("a shortcut sends the server code without showing it in the search field; typing releases the shortcut", async () => {
   all = [job(2, "gagal"), job(1)];
   setLang("en");
   render(<Activity />);
@@ -55,7 +55,7 @@ it("pintasan mengirim kode server tanpa menampilkannya di kolom cari; mengetik m
   expect(asked).not.toContain("gagalbackup");
 });
 
-it("hasil hapus tampil di kartu Pekerjaan, bukan di awal halaman yang bisa beberapa layar di atasnya", async () => {
+it("the result of a deletion is shown in the Jobs card, not at the top of the page, which can be several screens above it", async () => {
   role = "admin";
   all = [job(2, "gagal"), job(1)];
   render(<Activity />);
@@ -66,7 +66,7 @@ it("hasil hapus tampil di kartu Pekerjaan, bukan di awal halaman yang bisa beber
   expect(said.closest(".act-note")?.closest(".card")).toBe(document.querySelector(".job-table")?.closest(".card"));
 });
 
-it("selama ada proses berjalan, daftar yang sudah dimuat lebih banyak tidak menyusut lagi", async () => {
+it("while a process is running, a list that has loaded more rows does not shrink again", async () => {
   all = Array.from({ length: 70 }, (_, i) => job(70 - i));
   all[0].status = "berjalan";
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -82,7 +82,7 @@ it("selama ada proses berjalan, daftar yang sudah dimuat lebih banyak tidak meny
   expect(document.querySelectorAll(".job-table .job-name")[0].textContent).toContain("71");
 });
 
-it("Muat ulang di bilah atas ikut memuat Aktivitas, dan yang gagal tidak menghapus daftar", async () => {
+it("Reload in the top bar also loads Activity, and a failure does not clear the list", async () => {
   all = [job(2), job(1)];
   render(<Activity />);
   await waitFor(() => expect(rows()).toBe(2));
@@ -97,7 +97,7 @@ it("Muat ulang di bilah atas ikut memuat Aktivitas, dan yang gagal tidak menghap
   expect(rows()).toBe(3);
 });
 
-it("selama memuat atau saat gagal, jumlahnya belum diketahui: jangan menulis Kosong", async () => {
+it("while loading or after a failure the count is not known yet: does not say Empty", async () => {
   all = [];
   down = true;
   render(<Activity />);

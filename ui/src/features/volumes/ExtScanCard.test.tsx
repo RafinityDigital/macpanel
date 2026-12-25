@@ -22,19 +22,19 @@ describe("ExtScanCard", () => {
   });
   afterEach(cleanup);
 
-  it("jenis disk, format, dan sambungannya memakai label biasa, bukan tanda status", () => {
+  it("the type, format and connection of a disk use plain labels, not status marks", () => {
     render(<ExtScanCard vol={vol} scan={scan} onDone={() => {}} />);
     for (const s of ["HDD", "exfat", "USB"]) expect(screen.getByText(s).className).toBe("fs-tag");
     expect(document.querySelector(".chip")).toBeNull();
   });
 
-  it("analisis yang gagal dikatakan; hasil lama tetap tampil", async () => {
+  it("a failed analysis is reported; the old result stays visible", async () => {
     const done = vi.fn();
     posted = 0;
     render(<ExtScanCard vol={vol} scan={scan} onDone={done} />);
     const again = screen.getByRole<HTMLButtonElement>("button", { name: /Analisis ulang/ });
     fireEvent.click(again);
-    expect(again.disabled).toBe(false); // fokusnya tidak boleh hilang saat memproses
+    expect(again.disabled).toBe(false); // the focus must not be lost while processing
     expect(again.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(again);
     await waitFor(() => expect(jobDone).toBeTruthy());
@@ -45,7 +45,7 @@ describe("ExtScanCard", () => {
     expect(done).toHaveBeenCalledTimes(1);
   });
 
-  it("analisis yang berhasil tidak memberi peringatan", async () => {
+  it("a successful analysis gives no warning", async () => {
     render(<ExtScanCard vol={vol} onDone={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /Analisis sekarang/ }));
     await waitFor(() => expect(jobDone).toBeTruthy());

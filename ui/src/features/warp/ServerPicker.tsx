@@ -12,22 +12,22 @@ import type { EgressSource } from "./egressModel";
 import { hasPick, moving } from "./moving";
 import { bySpeed, LONG_LIST, typeLabel, type ProxyServer, type ServerList } from "./serverModel";
 
-// Ikon: Gauge = uji jeda, RefreshCw = perbarui langganan, Plus = tambah server, Pencil = ubah server.
+// Icons: Gauge = delay test, RefreshCw = update the subscription, Plus = add a server, Pencil = edit a server.
 
 export const SERVER_PAGE = 10;
-const RETEST_WAIT = 6000; // sedikit lebih lama daripada batas waktu uji jeda di mihomo (5 detik)
+const RETEST_WAIT = 6000; // slightly longer than the time limit of the delay test in mihomo (5 seconds)
 const FACETS = ["trojan", "vless", "vmess", "ss", "hysteria2"].map((id) => ({ id, label: typeLabel(id), test: (s: ProxyServer) => s.type === id }));
 
 interface Props {
   s: EgressSource;
-  /** Semua aplikasi sedang lewat koneksi ini, jadi ganti server bisa memindahkan jaringan. */
+  /** All apps are going through this connection now, so changing the server can move the network. */
   covered?: boolean;
   busy: string;
   reload: () => Promise<unknown>;
   run: (key: string, call: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 }
 
-/** Server di dalam satu koneksi. Satu server: fakta saja. Beberapa server: satu dipakai pada satu waktu, dipilih otomatis atau dikunci. */
+/** The servers inside one connection. One server: just facts. Several servers: one is used at a time, picked automatically or locked. */
 export default function ServerPicker({ s, covered = false, busy, run, reload }: Props) {
   const t = useT();
   const [data, setData] = useState<ServerList | null>(null);
@@ -40,9 +40,9 @@ export default function ServerPicker({ s, covered = false, busy, run, reload }: 
       setErr(errText(e));
     }
   }, [s.id]);
-  // Dimuat ulang saat keadaannya berubah, juga bila diubah dari terminal.
+  // Reloaded when the state changes, also when it is changed from the terminal.
   useEffect(() => { void load(); }, [load, s.running, s.updated, s.pick, s.server?.name, s.server?.at, s.check?.at]);
-  // Kegagalan lama sedang diuji ulang di latar: hasilnya dibaca sesudah batas waktu ujinya. Dibatasi, supaya tidak berputar terus.
+  // Old failures are being retested in the background: the result is read after the time limit of that test. Limited, so that it does not loop forever.
   const again = useRef(0);
   const retesting = !!data?.servers.some((x) => x.retest);
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function ServerPicker({ s, covered = false, busy, run, reload }: 
     const id = setTimeout(() => { again.current++; void load(); }, RETEST_WAIT);
     return () => clearTimeout(id);
   }, [data, retesting, load]);
-  useRefreshable(load); // Muat ulang di bilah atas juga mencoba lagi daftar yang gagal dibaca
+  useRefreshable(load); // Reload in the top bar also retries a list that could not be read
   const rows = useMemo(() => bySpeed(data?.servers ?? []), [data]);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ProxyServer | null>(null);

@@ -6,7 +6,7 @@ vi.hoisted(() => {
   Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) });
   window.scrollTo = () => {};
 });
-// Yang diuji kerangkanya, bukan isi halaman.
+// This tests the shell, not the contents of the pages.
 vi.mock("./pages/Overview", () => ({ default: () => <h1>Ringkasan</h1> }));
 vi.mock("./pages/Sites", () => ({ default: ({ sub }: { sub: string }) => <h1>situs [{sub}]</h1> }));
 
@@ -33,8 +33,8 @@ const menu = () => document.querySelector(".menu-btn") as HTMLElement;
 const close = () => document.querySelector(".sheet-close") as HTMLElement;
 const isOpen = () => !!document.querySelector(".sheet-open");
 
-describe("Laci menu di ponsel", () => {
-  it("terbuka: fokus masuk ke laci dan isi di belakangnya tidak bisa dijangkau; Esc menutup dan mengembalikan fokus", async () => {
+describe("Menu drawer on a phone", () => {
+  it("open: the focus moves into the drawer and the content behind it cannot be reached; Esc closes it and returns the focus", async () => {
     await open("#/ringkasan");
     menu().focus();
     fireEvent.click(menu());
@@ -48,29 +48,29 @@ describe("Laci menu di ponsel", () => {
     expect(document.body.classList.contains("modal-open")).toBe(false);
     expect(document.activeElement).toBe(menu());
   });
-  it("memilih halaman yang sedang terbuka tetap menutup laci (alamatnya tidak berubah, jadi tidak ada hashchange)", async () => {
+  it("choosing the page that is already open still closes the drawer (the address does not change, so there is no hashchange)", async () => {
     await open("#/ringkasan");
     fireEvent.click(menu());
     fireEvent.click(screen.getByRole("link", { name: "Ringkasan" }));
     expect(isOpen()).toBe(false);
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); // jsdom berpindah alamat sesudah klik selesai
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); // jsdom changes the address after the click is done
   });
 });
 
-describe("Alamat", () => {
-  it("alamat dengan % rusak dibuka apa adanya, tidak menjatuhkan panel", async () => {
+describe("Address", () => {
+  it("an address with a broken % reaches the page as it is and does not crash the panel", async () => {
     await open("#/website/%E0%A4%A");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("situs [%E0%A4%A]");
     expect(document.querySelector(".side")).toBeTruthy();
   });
-  it("halaman tak dikenal mengatakannya dan memberi jalan kembali, bukan diam-diam menampilkan Ringkasan", async () => {
+  it("an unknown page says so and offers a way back, instead of silently showing the Overview (`Ringkasan`)", async () => {
     await open("#/tidak-ada");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Halaman tidak ditemukan");
     expect(document.querySelector(".main")!.textContent).toContain("#/tidak-ada");
     expect(screen.getByRole("link", { name: "Buka Ringkasan" }).getAttribute("href")).toBe("#/ringkasan");
     expect(document.querySelector(".side [aria-current]")).toBeNull();
   });
-  it("judul dokumen mengikuti halaman", async () => {
+  it("the document title follows the page", async () => {
     await open("");
     expect(document.title).toBe("Ringkasan · MacPanel");
     await goto("#/website");
@@ -80,9 +80,9 @@ describe("Alamat", () => {
   });
 });
 
-it("atribut lang mengikuti bahasa tersimpan sejak layar pertama", async () => {
+it("the lang attribute follows the stored language from the first screen on", async () => {
   localStorage.setItem("panel-lang", "en");
-  document.documentElement.lang = "id"; // bawaan index.html
+  document.documentElement.lang = "id"; // the default in index.html
   routes["/api/me"] = undefined;
   vi.stubGlobal("fetch", async () => ({ status: 401, ok: false, text: async () => JSON.stringify({ error: "x", code: "err.common.not_signed" }) }));
   await open("#/ringkasan");
@@ -91,7 +91,7 @@ it("atribut lang mengikuti bahasa tersimpan sejak layar pertama", async () => {
 });
 
 describe("Sidebar ciut", () => {
-  it("nama aksesibel tombolnya memuat teks yang terlihat", async () => {
+  it("the accessible name of the button contains the visible text", async () => {
     await open("#/ringkasan");
     const btn = () => document.querySelector(".side-collapse") as HTMLElement;
     for (let i = 0; i < 2; i++) {
@@ -101,8 +101,8 @@ describe("Sidebar ciut", () => {
   });
 });
 
-describe("Baki pekerjaan", () => {
-  it("pekerjaan gagal: pesannya tampil sekali, dan yang diumumkan hanya status (bukan jam yang berdetak)", async () => {
+describe("Job tray", () => {
+  it("a failed job: its message is shown once, and only the status is announced (not the ticking clock)", async () => {
     vi.useFakeTimers();
     const row = (status: string) => ({ id: 7, at: 1, started: 1, ended: 0, action: "db dump toko", status, user: "admin", code: 1, size: 0 });
     routes["/api/jobs/active"] = { jobs: [row("berjalan")] };

@@ -1,4 +1,4 @@
-"""lab worker / job: proses latar belakang dan cron lewat launchd."""
+"""lab worker / job: background processes and cron through launchd."""
 
 import os
 import plistlib
@@ -19,8 +19,8 @@ AGENTS = HOME / "Library/LaunchAgents"
 LOGS = HOME / "Library/Logs/lab"
 
 
-# Worker/cron hasil pemulihan yang belum dinyalakan. Sengaja di luar LaunchAgents (launchd tidak bisa memuatnya sendiri, juga sesudah
-# Mac dimulai ulang) dan di luar ~/MacPanel, karena env-nya bisa memuat rahasia dan ~/MacPanel masuk arsip backup polos.
+# Restored workers/cron jobs that have not been turned on yet. Deliberately outside LaunchAgents (launchd cannot load them by itself, not even after the Mac
+# restarts) and outside ~/MacPanel, because their env can hold secrets and ~/MacPanel goes into the plain backup archive.
 DISABLED = HOME / ".config/macminiops/disabled-tasks"
 
 
@@ -31,7 +31,7 @@ BASE_PATH = [str(HOME / ".local/share/mise/shims"), "/opt/homebrew/bin", "/usr/b
 
 
 def php_bin(v):
-    """Folder bin PHP seri v dari formula Homebrew yang sesungguhnya (php@X.Y atau php), bukan peta tetap."""
+    """The bin folder of PHP series v from the actual Homebrew formula (php@X.Y or php), not from a fixed map."""
     return f"/opt/homebrew/opt/{formula(v)}/bin"
 
 
@@ -43,7 +43,7 @@ URL_RE = re.compile(r"https?://[A-Za-z0-9._~:/?&=%+,@#-]{1,300}")
 
 
 def under_dev(d):
-    """True bila folder (jalur asli) ada di wwwroot. Akarnya juga dijadikan jalur asli: ~/MacPanel bisa berupa symlink ke disk lain."""
+    """True when the folder (real path) is in wwwroot. The root is turned into a real path too: ~/MacPanel can be a symlink to another disk."""
     root = DEV_ROOT.resolve()
     return d == root or root in d.parents
 
@@ -69,7 +69,7 @@ def build(kind, n, a, idx=None):
     if not under_dev(d):
         die("folder harus di bawah ~/MacPanel/wwwroot")
     if a.php and not os.access(f"{php_bin(a.php)}/php", os.X_OK):
-        die(f"PHP {a.php} belum terpasang")  # tanpa ini PATH jatuh ke php bawaan dan tugasnya berjalan dengan versi lain
+        die(f"PHP {a.php} belum terpasang")  # without this, PATH falls back to the default php and the task runs with another version
     typ = getattr(a, "type", "cmd") or "cmd"
     path = ([php_bin(a.php)] if a.php else []) + BASE_PATH
     script_file = None
@@ -116,7 +116,7 @@ def build(kind, n, a, idx=None):
         "LabType": typ,
     }
     if idx:
-        p["LabGroup"] = n  # anggota --procs; dibaca targets() supaya nama yang kebetulan mirip tidak ikut terkena
+        p["LabGroup"] = n  # member of --procs; read by targets() so that a name that happens to look alike is not hit too
     if script_file is not None:
         p["LabScript"] = str(script_file)
         p["_script_text"] = text
@@ -156,7 +156,7 @@ def build(kind, n, a, idx=None):
 
 
 def _script_shared(sf, own):
-    """Worker/cron LAIN yang menjalankan berkas skrip yang sama (proses lain dari --procs, atau worker dan cron bernama sama)."""
+    """OTHER workers/cron jobs that run the same script file (other processes of --procs, or a worker and a cron job with the same name)."""
     for f in [*AGENTS.glob("com.lab.*.plist"), *DISABLED.glob("com.lab.*.plist")]:
         p = read_plist(f)
         if p.get("LabScript") == str(sf) and p.get("Label") != own:
@@ -198,7 +198,7 @@ def install(kind, nm, p):
         f.unlink()
         _drop_script(p)
         die("plist tidak valid: " + lint)
-    # job bernama sama yang baru dihapus bisa masih dilepas launchd ("Bootstrap failed: 5"): tunggu, lalu coba beberapa kali
+    # launchd may still be unloading a job of the same name that was just deleted ("Bootstrap failed: 5"): wait, then try a few times
     launchd.wait_gone(lc, f"gui/{UID}/{label(kind, nm)}")
     r = launchd.bootstrap(lc, f"gui/{UID}", f)
     if r.returncode:
@@ -228,7 +228,7 @@ def folders(kind, stored=True):
 
 
 def save_disabled(kind, nm, p):
-    """Simpan definisi tanpa menyalakannya. FileExistsError bila nama itu sudah tersimpan; tidak pernah menimpa."""
+    """Save the definition without turning it on. FileExistsError when that name is already saved; never overwrites."""
     DISABLED.mkdir(parents=True, exist_ok=True)
     os.chmod(DISABLED, 0o700)
     fd = os.open(disabled_path(kind, nm), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -237,7 +237,7 @@ def save_disabled(kind, nm, p):
 
 
 def enable(kind, nm):
-    """Nyalakan worker/cron yang tersimpan mati. Gagal = tetap tersimpan, jadi bisa dicoba lagi."""
+    """Turn on a worker/cron job that was saved in the off state. Failed = it stays saved, so it can be tried again."""
     f = disabled_path(kind, nm)
     if nm in names(kind) or not f.exists():
         die(f"{kind} '{nm}' " + ("sudah aktif" if nm in names(kind) else "tidak ada di daftar nonaktif"))
@@ -287,7 +287,7 @@ def cmd_add(kind, a):
                 install(kind, nm, p)
                 made.append(nm)
         except SystemExit:
-            for nm in made:  # semua atau tidak sama sekali: sisa sebagian membuat percobaan ulang ditolak "sudah ada"
+            for nm in made:  # all or nothing: a partial leftover gets the next attempt refused with "already exists"
                 remove_one(kind, nm)
             raise
     else:
@@ -296,8 +296,8 @@ def cmd_add(kind, a):
 
 
 def remove_one(kind, n):
-    """Lepas dari launchd, lalu hapus plist dan skripnya. "" bila tuntas; pesan launchctl bila job-nya masih dimuat: berkasnya dibiarkan
-    supaya tetap tampil dan bisa dicoba lagi. Proses yang lambat berhenti diberi waktu (launchd mengirim SIGKILL setelah 20 detik)."""
+    """Unload from launchd, then delete the plist and the script. "" when done; launchctl's message when the job is still loaded: the files are left in place
+    so that it stays visible and can be tried again. A process that is slow to stop gets time (launchd sends SIGKILL after 20 seconds)."""
     tgt = f"gui/{UID}/{label(kind, n)}"
     r = lc("bootout", tgt)
     if r.returncode and not launchd.wait_gone(lc, tgt, tries=100):
@@ -308,8 +308,8 @@ def remove_one(kind, n):
 
 
 def group(kind, n, have):
-    """Anggota `--procs` bernama n. Dikenali dari tanda LabGroup; yang dibuat sebelum tanda itu ada: n-1 beserta tetangganya yang menjalankan
-    perintah dan folder yang sama persis. Nama yang mirip saja tidak cukup."""
+    """Members of the `--procs` group n. Recognized by the LabGroup mark; for those created before that mark existed: n-1 plus the neighbors that run exactly
+    the same command in the same folder. A similar name alone is not enough."""
     rows = {x: read_plist(plist_path(kind, x)) for x in have if re.fullmatch(re.escape(n) + r"-\d+", x)}
     first = rows.get(f"{n}-1", {})
 
@@ -319,8 +319,8 @@ def group(kind, n, have):
 
 
 def targets(kind, n):
-    """Nama yang persis, atau (bila tidak ada) kelompok --procs. "api" dan "api-2" bisa dua worker berbeda: aksi pada yang satu, juga yang
-    terulang setelah ia dihapus, tidak boleh mengenai yang lain."""
+    """The exact name, or (when there is none) the --procs group. "api" and "api-2" can be two different workers: an action on one, even when repeated after it
+    was deleted, must not hit the other."""
     have = names(kind)
     t = [n] if n in have else group(kind, n, have)
     if not t:
@@ -328,7 +328,7 @@ def targets(kind, n):
     return t
 
 
-LIST = "{:24} {:14}{:8}{:6}"  # spasi sesudah nama: nama 24-40 huruf tidak boleh menempel ke statusnya (panel membaca per kolom)
+LIST = "{:24} {:14}{:8}{:6}"  # a space after the name: a name of 24-40 letters must not run into its status (the panel reads by column)
 
 
 def row(n, p, state, pid, ex):
@@ -366,7 +366,7 @@ def run(kind, a):
     elif a.act == "restart":
         bad = []
         for n in targets(kind, a.name):
-            if info(kind, n)[0] == "tidak dimuat":  # kickstart hanya mengenal tugas yang dimuat, dan justru yang terlepas inilah yang ingin dipulihkan
+            if info(kind, n)[0] == "tidak dimuat":  # kickstart only knows loaded tasks, and the unloaded one is exactly the one to bring back
                 r = lc("bootstrap", f"gui/{UID}", str(plist_path(kind, n)))
             else:
                 r = lc("kickstart", "-k", f"gui/{UID}/{label(kind, n)}")

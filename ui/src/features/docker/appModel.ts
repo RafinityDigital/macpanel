@@ -39,29 +39,29 @@ export type Tone = "ok" | "warn" | "mute";
 
 export const stateTone = (s: AppState): Tone => (s === "running" ? "ok" : s === "stopped" ? "warn" : "mute");
 
-/** Versi bawaan: rilis (tag) terbaru; cabang hanya bila tidak ada tag. null bila daftar kosong. */
+/** Default version: the newest release (tag); a branch only when there are no tags. null for an empty list. */
 export function defaultRef(refs: AppRef[]): string | null {
   return refs.find((r) => r.kind === "tag")?.ref ?? refs[0]?.ref ?? null;
 }
 
-/** Pasang butuh Docker berjalan, dan aplikasi belum terpasang (atau sudah dihapus dengan data disimpan). */
+/** Installing needs a running Docker and an app that is not installed yet (or was removed with its data kept). */
 export function installable(a: AppInfo, dockerRunning: boolean): boolean {
   return dockerRunning && (a.state === "not_installed" || a.state === "removed");
 }
 
-/** Hapus selalu butuh Docker: juga pada aplikasi yang containernya sudah dihapus, karena volume dan image-nya hanya bisa dibuang lewat Compose. */
+/** Removing always needs Docker: also for an app whose containers are already gone, because only Compose can remove its volumes and images. */
 export function removable(a: AppInfo, dockerRunning: boolean): boolean {
   return dockerRunning && a.state !== "not_installed";
 }
 
-/** Menghapus data tidak bisa dibatalkan: wajib mengetik ulang id aplikasi. Tanpa data, tidak perlu mengetik. */
+/** Deleting data cannot be undone: the app id has to be retyped. Without the data no typing is needed. */
 export function removeReady(deleteData: boolean, typed: string, id: string): boolean {
   return !deleteData || typed === id;
 }
 
 export const siteUrl = (site: string): string | null => (/^[a-z0-9][a-z0-9.-]{0,60}$/.test(site) ? `https://${site}` : null);
 
-/** Alamat tombol Buka: situs + jalur masuk dari manifest (mis. konsol yang bukan di akar). Jalur tak sah diabaikan, tidak pernah dipakai mentah. */
+/** Address of the Open button: site + entry path from the manifest (e.g. a console that is not at the root). An invalid path is ignored, never used raw. */
 export function openUrl(a: Pick<AppInfo, "site" | "open_path">): string | null {
   const base = siteUrl(a.site);
   if (!base) return null;
@@ -71,22 +71,22 @@ export function openUrl(a: Pick<AppInfo, "site" | "open_path">): string | null {
 
 export const isInstalled = (a: AppInfo): boolean => a.state === "running" || a.state === "stopped";
 
-/** Teks yang dicari kolom cari: nama, id, deskripsi, dan kategori (supaya mengetik "database" menemukan semua aplikasi database). */
-/** Teks pencarian: deskripsi dalam bahasa UI dan teks asli, supaya kata kunci dari kedua bahasa ketemu. */
+/** Text that the search field looks through: name, id, description, and category (so that typing "database" finds all database apps). */
+/** Search text: the description in the UI language and the original text, so that keywords in both languages are found. */
 export const appSearchText = (a: AppInfo): string => `${a.name} ${a.id} ${appDesc(a)} ${a.desc} ${a.category}`;
 
-/** Estimasi memori dari manifest: "~150 MB", "~1.2 GB", atau "" bila tidak diketahui. Hanya perkiraan, bukan ukuran nyata. */
+/** Memory estimate from the manifest: "~150 MB", "~1.2 GB", or "" when unknown. Only an estimate, not the real size. */
 export function ramLabel(mb: number): string {
   if (!Number.isFinite(mb) || mb <= 0) return "";
   return mb >= 1024 ? `~${(mb / 1024).toFixed(1).replace(".", decimalSep())} GB` : `~${Math.round(mb)} MB`;
 }
 
-/** Jumlah estimasi memori aplikasi yang sedang berjalan. */
+/** Sum of the memory estimates of the running apps. */
 export function runningRam(apps: readonly AppInfo[]): number {
   return apps.filter((a) => a.state === "running").reduce((n, a) => n + Math.max(0, a.ram_mb || 0), 0);
 }
 
-/** Aplikasi dari sumber luar (belum diverifikasi) wajib ditinjau dan disetujui eksplisit sebelum dipasang. */
+/** An app from an outside source (not verified) must be reviewed and explicitly approved before it is installed. */
 export const needsReview = (a: AppInfo): boolean => !a.verified;
 
 export function canConfirmInstall(a: AppInfo, accepted: boolean, picked: string | null): boolean {
@@ -111,7 +111,7 @@ export interface CatalogSource {
   rejected: { file: string; why: string }[];
 }
 
-/** Cermin pola Go/Python: hanya https, tanpa kredensial, bukan IP mentah atau localhost. */
+/** Mirrors the Go/Python pattern: only https, no credentials, not a raw IP or localhost. */
 const SRC_URL = /^https:\/\/[A-Za-z0-9][A-Za-z0-9.-]{0,100}\.[a-z]{2,}(:[0-9]{1,5})?\/[A-Za-z0-9._~/-]{1,200}$/;
 export function validSourceUrl(u: string): boolean {
   if (!SRC_URL.test(u) || u.includes("@") || u.includes("..")) return false;

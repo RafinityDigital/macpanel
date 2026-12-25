@@ -1,5 +1,5 @@
-// Package diskclean: analisis disk, pembersihan berbasis katalog, dan ringkasan memori. Semua kerja lewat `lab clean` dan `lab mem`.
-// Panel tidak pernah mengirim jalur: hanya id entri katalog yang divalidasi bentuknya di sini dan dicek ulang oleh CLI.
+// Package diskclean: disk analysis, cleanup based on a catalog, and a memory summary. All work goes through `lab clean` and `lab mem`. The panel never sends
+// paths: only ids of catalog entries, whose format is validated here and which the CLI checks again.
 package diskclean
 
 import (
@@ -14,7 +14,7 @@ import (
 
 const maxIDs = 80
 
-// Bentuk id katalog: "go-build" atau "bk:nama-folder". Tanpa garis miring, titik-titik, atau awalan "-".
+// Format of a catalog id: "go-build" or "bk:folder-name". Without a slash, "..", or a leading "-".
 var idRE = regexp.MustCompile(`^(?:bk:|cx:|lc:|xc:)?[A-Za-z0-9][A-Za-z0-9._-]{0,89}$`)
 
 func validIDs(ids []string) (string, bool) {
@@ -34,8 +34,8 @@ func validIDs(ids []string) (string, bool) {
 	return "", true
 }
 
-// carefulStatic: id katalog tetap (bukan folder bk:/cx:) yang berada di tingkat Hati-hati pada cli/labcli/clean.py.
-// Dijaga tes (TestCarefulStaticMatchesCatalog) agar daftar ini tidak menyimpang dari katalog.
+// carefulStatic: fixed catalog ids (not bk:/cx: folders) of the Careful tier in cli/labcli/clean.py. A test (TestCarefulStaticMatchesCatalog) keeps this list
+// from drifting away from the catalog.
 var carefulStatic = map[string]bool{"docker-build-all": true, "colima-cache": true}
 
 func careful(ids []string) []string {
@@ -48,8 +48,8 @@ func careful(ids []string) []string {
 	return out
 }
 
-// detected: id cache aplikasi yang terdeteksi otomatis ("lc:nama" di ~/Library/Caches, "xc:nama" di ~/.cache). Kelasnya
-// (aman/tinjau/terkunci) dihitung ulang oleh CLI; di sini hanya bentuk id dan persetujuan eksplisit yang dijaga.
+// detected: ids of app caches that were detected automatically ("lc:name" in ~/Library/Caches, "xc:name" in ~/.cache). The CLI computes their class ("aman",
+// "tinjau" or "terkunci") again; only the format of the id and the explicit consent are guarded here.
 func detected(ids []string) bool {
 	for _, id := range ids {
 		if strings.HasPrefix(id, "lc:") || strings.HasPrefix(id, "xc:") {
@@ -72,7 +72,7 @@ func pass(w http.ResponseWriter, res core.Result, fail string) (json.RawMessage,
 	return json.RawMessage(out), true
 }
 
-// Last: GET /api/clean. Hasil analisis terakhir (null bila belum pernah).
+// Last: GET /api/clean. The result of the last analysis (null when there has never been one).
 func Last(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"clean", "last"}, ""), "tidak bisa membaca hasil analisis")
 	if !ok {
@@ -81,7 +81,7 @@ func Last(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session)
 	core.WriteJSON(w, 200, map[string]any{"scan": raw})
 }
 
-// Scan: POST /api/clean/scan. Pengukuran berat (puluhan detik), jadi berjalan sebagai job.
+// Scan: POST /api/clean/scan. The measurement is heavy (tens of seconds), so it runs as a job.
 func Scan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
@@ -96,7 +96,7 @@ type runIn struct {
 	ReviewAck bool     `json:"review_ack"`
 }
 
-// Preview: POST /api/clean/preview. Pratinjau (dry-run) tanpa menghapus apa pun.
+// Preview: POST /api/clean/preview. A preview (dry run) that deletes nothing.
 func Preview(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in runIn
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
@@ -114,8 +114,7 @@ func Preview(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	core.WriteJSON(w, 200, map[string]any{"preview": raw})
 }
 
-// Run: POST /api/clean/run. Menghapus; step-up wajib. Tingkat Hati-hati: tepat satu folder per permintaan dan nama
-// folder harus diketik ulang (`typed`).
+// Run: POST /api/clean/run. Deletes; step-up is required. Careful tier: exactly one folder per request, and the folder name has to be typed again (`typed`).
 func Run(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in runIn
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
@@ -155,7 +154,7 @@ func Run(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "clean_run", strings.Join(in.IDs, ","), args, ""))
 }
 
-// Mem: GET /api/mem. Ringkasan memori, proses terbesar per layanan, dan saran penghematan.
+// Mem: GET /api/mem. A memory summary, the biggest processes per service, and suggestions for saving memory.
 func Mem(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"mem", "top"}, ""), "tidak bisa membaca memori")
 	if !ok {
@@ -164,7 +163,7 @@ func Mem(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) 
 	core.WriteJSON(w, 200, raw)
 }
 
-// History: GET /api/clean/history. Riwayat pembersihan nyata (terbaru dulu) dan total ruang yang pernah dibebaskan.
+// History: GET /api/clean/history. The history of real cleanups (newest first) and the total space freed so far.
 func History(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"clean", "history"}, ""), "tidak bisa membaca riwayat pembersihan")
 	if !ok {
@@ -173,7 +172,7 @@ func History(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Sessi
 	core.WriteJSON(w, 200, raw)
 }
 
-// Whitelist: GET /api/clean/whitelist. Id entri yang dilindungi dari pembersihan.
+// Whitelist: GET /api/clean/whitelist. The ids of the entries that are protected from cleanup.
 func Whitelist(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"clean", "whitelist", "list"}, ""), "tidak bisa membaca daftar perlindungan")
 	if !ok {
@@ -182,7 +181,7 @@ func Whitelist(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Ses
 	core.WriteJSON(w, 200, raw)
 }
 
-// Protect: POST /api/clean/whitelist. Menambah perlindungan tidak butuh step-up (hanya menambah keamanan); mencabutnya butuh.
+// Protect: POST /api/clean/whitelist. Adding protection does not need step-up (it only adds safety); removing it does.
 func Protect(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		ID      string `json:"id"`
@@ -205,10 +204,10 @@ func Protect(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "clean_unprotect", in.ID, a.Mutate([]string{"clean", "whitelist", "remove", in.ID}, ""))
 }
 
-// installerIDRE: id installer = "in:" + 12 hex dari hash jalur relatif (dibuat CLI). Klien tidak pernah mengirim jalur.
+// installerIDRE: installer id = "in:" + 12 hex digits of the hash of the relative path (made by the CLI). The client never sends a path.
 var installerIDRE = regexp.MustCompile(`^in:[0-9a-f]{12}\z`)
 
-// Installers: GET /api/clean/installers. Daftar installer lama di Downloads/Desktop. Hanya membaca.
+// Installers: GET /api/clean/installers. The list of old installers in Downloads/Desktop. Read-only.
 func Installers(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"clean", "installers", "scan"}, ""), "tidak bisa membaca daftar installer")
 	if !ok {
@@ -217,8 +216,8 @@ func Installers(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Se
 	core.WriteJSON(w, 200, raw)
 }
 
-// InstallersTrash: POST /api/clean/installers/trash. Memindahkan ke Tempat Sampah (bukan hapus permanen); CLI memindai ulang dan hanya
-// bertindak pada id yang ada di hasil segar. Berjalan sebagai job; butuh step-up.
+// InstallersTrash: POST /api/clean/installers/trash. Moves them to the Trash (not a permanent deletion); the CLI scans again and only acts on ids that are in
+// the fresh result. Runs as a job; needs step-up.
 func InstallersTrash(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -245,7 +244,7 @@ func InstallersTrash(a *core.App, w http.ResponseWriter, r *http.Request, ss *st
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "clean_installers", strings.Join(in.IDs, ","), args, ""))
 }
 
-// Large: GET /api/clean/large. Hasil pencarian file besar terakhir (null bila belum pernah). Hanya membaca.
+// Large: GET /api/clean/large. The result of the last search for large files (null when there has never been one). Read-only.
 func Large(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"clean", "large", "last"}, ""), "tidak bisa membaca daftar file besar")
 	if !ok {
@@ -254,7 +253,7 @@ func Large(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session
 	core.WriteJSON(w, 200, map[string]any{"large": raw})
 }
 
-// LargeScan: POST /api/clean/large/scan. Menelusuri folder rumah (sampai 60 detik), jadi berjalan sebagai job. Tidak mengubah apa pun.
+// LargeScan: POST /api/clean/large/scan. Walks through the home folder (up to 60 seconds), so it runs as a job. Changes nothing.
 func LargeScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
@@ -263,10 +262,10 @@ func LargeScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "clean_large", "disk", []string{"clean", "large", "scan"}, ""))
 }
 
-// purgeIDRE: id hapus-ketergantungan = "pg:" + 12 hex dari hash jalur relatif (dibuat CLI). Klien tidak pernah mengirim jalur.
+// purgeIDRE: dependency removal id = "pg:" + 12 hex digits of the hash of the relative path (made by the CLI). The client never sends a path.
 var purgeIDRE = regexp.MustCompile(`^pg:[0-9a-f]{12}\z`)
 
-// Purge: GET /api/clean/purge. Hasil pencarian node_modules/vendor terakhir (null bila belum pernah). Hanya membaca.
+// Purge: GET /api/clean/purge. The result of the last search for node_modules/vendor (null when there has never been one). Read-only.
 func Purge(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"clean", "purge", "last"}, ""), "tidak bisa membaca daftar node_modules/vendor")
 	if !ok {
@@ -275,7 +274,7 @@ func Purge(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session
 	core.WriteJSON(w, 200, map[string]any{"purge": raw})
 }
 
-// PurgeScan: POST /api/clean/purge/scan. Menelusuri folder rumah (sampai 60 detik), jadi berjalan sebagai job. Tidak mengubah apa pun.
+// PurgeScan: POST /api/clean/purge/scan. Walks through the home folder (up to 60 seconds), so it runs as a job. Changes nothing.
 func PurgeScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
@@ -284,8 +283,8 @@ func PurgeScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "clean_purge_scan", "disk", []string{"clean", "purge", "scan"}, ""))
 }
 
-// PurgeRun: POST /api/clean/purge/run. Menghapus node_modules/vendor (permanen, bisa dipasang ulang dari lockfile). CLI memindai ulang dan hanya
-// bertindak pada id yang di hasil segar berstatus layak (tidak dilayani nginx, tidak dipakai proses, tidak aktif, punya lockfile). Job; step-up.
+// PurgeRun: POST /api/clean/purge/run. Deletes node_modules/vendor (permanently; they can be installed again from the lockfile). The CLI scans again and only
+// acts on ids that are eligible in the fresh result (not served by nginx, not used by a process, inactive, with a lockfile). Job; step-up.
 func PurgeRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -317,7 +316,7 @@ var (
 	optIDs    = map[string]bool{"op:saved-state": true, "op:ql-cache": true}
 )
 
-// Optimize: GET /api/clean/optimize. Jadwal LaunchAgent bermasalah dan tugas pemeliharaan beserta perkiraan dampaknya. Hanya membaca.
+// Optimize: GET /api/clean/optimize. LaunchAgent schedules with a problem, and the maintenance tasks with their estimated effect. Read-only.
 func Optimize(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	ag, ok := pass(w, a.RunLab([]string{"clean", "agents", "scan"}, ""), "tidak bisa membaca daftar LaunchAgent")
 	if !ok {
@@ -330,7 +329,7 @@ func Optimize(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Sess
 	core.WriteJSON(w, 200, map[string]any{"agents": ag, "optimize": op})
 }
 
-// AgentsAct: POST /api/clean/agents/act. {action: disable|trash, ids}. Hanya jadwal berstatus yatim yang diproses (CLI memindai ulang). Job; step-up.
+// AgentsAct: POST /api/clean/agents/act. {action: disable|trash, ids}. Only orphaned schedules are processed (the CLI scans again). Job; step-up.
 func AgentsAct(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Action string   `json:"action"`
@@ -362,7 +361,7 @@ func AgentsAct(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "clean_agents", in.Action+":"+strings.Join(in.IDs, ","), args, ""))
 }
 
-// OptimizeRun: POST /api/clean/optimize/run. {ids} dari daftar tetap. Job; step-up.
+// OptimizeRun: POST /api/clean/optimize/run. {ids} from a fixed list. Job; step-up.
 func OptimizeRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		IDs []string `json:"ids"`
@@ -389,12 +388,12 @@ func OptimizeRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "clean_optimize", strings.Join(in.IDs, ","), args, ""))
 }
 
-// appIDRE: id aplikasi = "ap:" + 12 hex dari hash jalur (dibuat CLI). Klien tidak pernah mengirim jalur.
+// appIDRE: app id = "ap:" + 12 hex digits of the hash of the path (made by the CLI). The client never sends a path.
 var appIDRE = regexp.MustCompile(`^ap:[0-9a-f]{12}\z`)
 
 const maxAppIDs = 10
 
-// Apps: GET /api/clean/apps. Hasil pencarian aplikasi terakhir (null bila belum pernah). Hanya membaca.
+// Apps: GET /api/clean/apps. The result of the last search for apps (null when there has never been one). Read-only.
 func Apps(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	raw, ok := pass(w, a.RunLab([]string{"clean", "apps", "last"}, ""), "tidak bisa membaca daftar aplikasi")
 	if !ok {
@@ -403,7 +402,7 @@ func Apps(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session)
 	core.WriteJSON(w, 200, map[string]any{"apps": raw})
 }
 
-// AppsScan: POST /api/clean/apps/scan. Mengukur semua aplikasi (puluhan detik), jadi berjalan sebagai job. Tidak mengubah apa pun.
+// AppsScan: POST /api/clean/apps/scan. Measures all apps (tens of seconds), so it runs as a job. Changes nothing.
 func AppsScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
@@ -412,8 +411,8 @@ func AppsScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "clean_apps_scan", "disk", []string{"clean", "apps", "scan"}, ""))
 }
 
-// AppsRemove: POST /api/clean/apps/remove. Memindahkan aplikasi ke Tempat Sampah (bukan hapus permanen), tanpa sudo. CLI memindai ulang dan
-// hanya bertindak pada id berstatus layak (milik pengguna, tidak dilindungi, tidak berjalan). Job; step-up.
+// AppsRemove: POST /api/clean/apps/remove. Moves apps to the Trash (not a permanent deletion), without sudo. The CLI scans again and only acts on eligible ids
+// (owned by the user, not protected, not running). Job; step-up.
 func AppsRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		IDs []string `json:"ids"`

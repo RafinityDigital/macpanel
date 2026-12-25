@@ -1,5 +1,5 @@
-# gitleaks memindai seluruh riwayat git di job `hygiene` (ci.yml): aturan bawaannya, ditambah pengecualian di bawah.
-# Yang dikecualikan adalah NILAI rekaan di berkas tes, bukan berkasnya: rahasia sungguhan yang salah masuk ke berkas tes tetap tertangkap.
+# gitleaks scans the whole git history in the job `hygiene` (ci.yml): its built-in rules, plus the exceptions below. The exceptions are made-up VALUES in test
+# files, not the files themselves: a real secret that ends up in a test file by mistake is still caught.
 [extend]
 useDefault = true
 

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { Alert } from "../../ui";
 
-/** Hasil satu aksi di kartu panjang. Menempel di bawah bilah atas selama kartunya terlihat, karena tombolnya bisa jauh di bawah: di ponsel, pesan
- *  di awal kartu Koneksi berada lebih dari satu layar di atas tombol yang ditekan, lalu hilang sebelum sempat terlihat.
- *  `focus`: tombol yang ditekan ikut hilang (barisnya dihapus, keadaannya berganti), jadi fokus pindah ke pesan ini, bukan jatuh ke <body>.
- *  Tiap hasil baru memindahkannya lagi, juga saat pesan sebelumnya masih tampil; karena itu `note` harus objek dari state, bukan dibuat saat render. */
+/** Result of one action in a long card. Sticks below the top bar while the card is visible, because the button can be far down: on a phone, a message at the
+ *  start of the Connections card is more than one screen above the pressed button, and disappears before it can be seen.
+ *  `focus`: the pressed button disappears too (its row is removed, its state changes), so the focus moves to this message instead of falling to <body>.
+ *  Every new result moves it again, also while the previous message still shows; that is why `note` must be an object from state, not created on render. */
 export function ActionNote({ note, focus = false }: { note: { tone: "ok" | "bad" | "warn"; text: string } | null; focus?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (focus) box.current?.focus({ preventScroll: true }); }, [note, focus]);

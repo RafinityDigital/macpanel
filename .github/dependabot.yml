@@ -1,4 +1,4 @@
-# Aktif begitu berkas ini ada di `main`, juga selama repo privat. Rilis baru ditunggu 7 hari supaya paket yang disusupi sempat ditarik.
+# Active as soon as this file is on `main`, also while the repo is private. New releases wait 7 days, so that a compromised package can still be withdrawn.
 version: 2
 updates:
   - package-ecosystem: github-actions

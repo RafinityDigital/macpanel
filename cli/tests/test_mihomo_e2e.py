@@ -1,7 +1,7 @@
-"""Uji menyeluruh koneksi mihomo dengan biner mihomo asli di loopback: satu mihomo sebagai server (peer), satu lagi yang dikelola labcli.mihomo.
+"""End-to-end test of mihomo connections with the real mihomo binary on loopback: one mihomo as the server (peer), another managed by labcli.mihomo.
 
-Tanpa internet: tujuan akhirnya server HTTP kecil di Mac ini. launchd diganti proses biasa yang selalu dimatikan. Dilewati bila mihomo tidak terpasang.
-Port 45300-45399 dipakai khusus untuk tes ini.
+No internet: the final target is a small HTTP server on this Mac. launchd is replaced by a normal process that is always killed. Skipped when mihomo is not
+installed. Ports 45300-45399 are reserved for this test.
 """
 
 import hashlib
@@ -22,7 +22,7 @@ from labcli import mihomo as M
 from labcli import proxyacct, proxystat
 from labcli import proxysrc as P
 
-pytestmark = pytest.mark.skipif(not os.access(M.BIN, os.X_OK) or not shutil.which("openssl"), reason="butuh mihomo dan openssl")
+pytestmark = pytest.mark.skipif(not os.access(M.BIN, os.X_OK) or not shutil.which("openssl"), reason="needs mihomo and openssl")
 
 UUID = "11111111-2222-4333-8444-555555555555"
 PW = "Sandi-Rahasia-123"
@@ -114,7 +114,7 @@ def peer():
 
 @pytest.fixture()
 def lab(monkeypatch):
-    """labcli.mihomo di folder pendek (batas panjang jalur soket Unix), dengan proses biasa sebagai pengganti launchd."""
+    """labcli.mihomo in a short folder (length limit of Unix socket paths), with a normal process instead of launchd."""
     d = Path(tempfile.mkdtemp(prefix="mhc"))
     monkeypatch.setattr(P, "DIR", d / "px")
     monkeypatch.setattr(P, "REG", d / "px" / "sources.json")
@@ -122,7 +122,7 @@ def lab(monkeypatch):
     monkeypatch.setitem(P.BASE_PORT, "proxy", 45320)
     monkeypatch.setattr(M, "TEST_URLS", (f"http://127.0.0.1:{HTTP}/generate_204",))
     monkeypatch.setattr(M, "DELAY_MS", 3000)
-    monkeypatch.setattr(proxyacct, "classify_ip", lambda ip: "public")  # di sini servernya memang di loopback
+    monkeypatch.setattr(proxyacct, "classify_ip", lambda ip: "public")  # here the server really is on loopback
     monkeypatch.setattr(P, "warp_info", lambda *a, **k: {"proxy_port": 40000, "installed": False})
     monkeypatch.setattr(P, "sysproxy_rows", lambda: [])
     monkeypatch.setattr(P, "test_source", lambda sid, run=None: {"via": "203.0.*.*"})
@@ -253,7 +253,7 @@ def test_picking_another_server_reopens_only_this_connection(peer, lab):
     )
     time.sleep(1)
     M.pick("satu", "b")
-    slow.communicate(timeout=3)  # ditutup jauh sebelum 4 detik penuh
+    slow.communicate(timeout=3)  # closed long before the full 4 seconds
     assert through(port) == "204"
 
 
@@ -292,7 +292,7 @@ def test_only_loopback_ports_no_control_port_and_nothing_leaks(peer, lab):
 
 
 class Forward:
-    """Penerus TCP kecil yang bisa dimatikan: server yang tiba-tiba hilang."""
+    """A small TCP forwarder that can be switched off: a server that suddenly disappears."""
 
     def __init__(self, port, to):
         self.s = socket.create_server(("127.0.0.1", port))
@@ -334,10 +334,10 @@ def test_guard_probe_finds_a_dead_server(peer, lab, monkeypatch):
     s = P.load()["sources"]["satu"]
     assert M.serving("satu", s, probe=True) is True
     gate.stop()
-    assert M.serving("satu", s, probe=True) is True  # hasil uji kurang dari semenit: belum diuji ulang
+    assert M.serving("satu", s, probe=True) is True  # the test result is less than a minute old: not tested again yet
     monkeypatch.setattr(M, "FRESH_S", 0)
     assert M.serving("satu", s, probe=True) is False
-    assert M.serving("satu", s) is False  # hasil uji terakhir dipakai tanpa menghubungi server lagi
+    assert M.serving("satu", s) is False  # the last test result is used without contacting the server again
     assert proxystat.read("sweep", "satu")["at"] > 0
 
 

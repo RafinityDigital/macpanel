@@ -59,7 +59,7 @@ OLDTLD=""; if [ -f "$OPS/tld" ]; then OLDTLD="$(tr -d '[:space:]' < "$OPS/tld")"
 if [ -n "$OLDTLD" ] && [ -n "$TLD" ] && [ "$TLD" != "$OLDTLD" ]; then die "this installation already uses .$OLDTLD. Change it with 'lab domain set $TLD', not with --tld."; fi
 TLD="${OLDTLD:-${TLD:-lab}}"
 
-# `nginx -t` tetap lulus walau port dipegang program lain, jadi diperiksa di sini, sebelum ada yang dipasang.
+# `nginx -t` passes even when another program holds the port, so this is checked here, before anything is installed.
 taken() { nc -z -w 1 127.0.0.1 "$1" >/dev/null 2>&1; }
 BUSY=""
 pgrep -f "nginx: master process $BREWP/" >/dev/null || for p in 80 443; do if taken $p; then BUSY="$BUSY $p"; fi; done
@@ -70,7 +70,7 @@ have_tool() { command -v "$1" >/dev/null 2>&1 || { command -v mise >/dev/null 2>
 MISSING=()
 for f in "${NEED[@]}"; do "$BREWP/bin/brew" list --versions "$f" >/dev/null 2>&1 || MISSING+=("$f"); done
 for f in go node pnpm; do have_tool "$f" || MISSING+=("$f"); done
-[ -x "$BREWP/bin/python3" ] || MISSING+=(python3)  # CLI `lab`; Python 3.9 dari Command Line Tools terlalu lama
+[ -x "$BREWP/bin/python3" ] || MISSING+=(python3)  # the `lab` CLI; Python 3.9 from the Command Line Tools is too old
 
 # A Node that is too old would only stop the build, after the packages are installed and the folders made. The requirement is read from the locked Vite version.
 NODE_NEEDS="$(sed -n "/^  vite@/,/engines:/s/.*{node: '*\([^'}]*\)'*}.*/\1/p" "$SRC/ui/pnpm-lock.yaml" 2>/dev/null | sed -n 1p || true)"
@@ -123,7 +123,7 @@ if [ "$BREW" = 1 ] && [ ${#MISSING[@]} -gt 0 ]; then
   say "Installing Homebrew packages: ${MISSING[*]}"
   export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_CURL_RETRIES=5
   FAILED=""
-  for f in "${MISSING[@]}"; do   # satu per satu: satu unduhan gagal tidak membatalkan paket lain
+  for f in "${MISSING[@]}"; do   # one by one: a failed download does not cancel the other packages
     "$BREWP/bin/brew" install "$f" || { sleep "${MACPANEL_RETRY_DELAY:-5}"; "$BREWP/bin/brew" install "$f"; } || FAILED="$FAILED $f"
   done
   [ -z "$FAILED" ] || die "Homebrew could not install:$FAILED. Fix the message above (often the network), then run this again; finished packages are skipped."
@@ -137,18 +137,18 @@ for f in lab panelctl addsite.sh backup.sh logrotate.sh pg-stale-pid-guard.sh; d
   chmod +x "$SRC/cli/$f"; ln -sfn "../panel/cli/$f" "$OPS/scripts/$f"
 done
 [ -n "$OLDTLD" ] || echo "$TLD" > "$OPS/tld"
-bash "$SRC/scripts/guide.sh" install  # panduan pengguna untuk halaman Dokumentasi
-# Berkas nginx dari repo. Yang Anda ubah tidak ditimpa (batas akses, streaming). Yang persis sama dengan rilis lama tidak pernah Anda ubah,
-# jadi diganti; tanpa ini perbaikan nginx tidak pernah sampai ke pemasangan lama.
-from_older_release() { # $1 = sumber di repo, $2 = berkas terpasang
+bash "$SRC/scripts/guide.sh" install  # the user guide for the Documentation page
+# nginx files from the repo. Files you changed are not overwritten (access limits, streaming). A file that is identical to an older release was never changed by
+# you, so it is replaced; without this, nginx fixes would never reach an older installation.
+from_older_release() { # $1 = source in the repo, $2 = installed file
   local rel="${1#"$SRC"/}" c
   for c in $(git -C "$SRC" log --format=%H -- "$rel" 2>/dev/null); do
     if git -C "$SRC" show "$c:$rel" 2>/dev/null | sed -e "s#__ROOT__#$MP#g" -e "s#__HOME__#$HOME#g" | cmp -s - "$2"; then return 0; fi
   done
   return 1
 }
-SWAPPED=()   # berkas yang diganti; dikembalikan di bawah bila nginx menolaknya
-place() { # $1 = sumber di repo, $2 = tujuan
+SWAPPED=()   # the files that were replaced; put back below when nginx refuses them
+place() { # $1 = source in the repo, $2 = destination
   sed "s#__ROOT__#$MP#g" "$1" > "$2.new"
   if [ ! -f "$2" ]; then mv "$2.new" "$2"
   elif cmp -s "$2" "$2.new"; then rm -f "$2.new"
@@ -164,7 +164,7 @@ tool() { if command -v "$1" >/dev/null 2>&1 && command -v node >/dev/null 2>&1; 
 if [ -f "$AGENT" ]; then STILL="The panel you already have keeps running"; else STILL="The panel is not installed yet"; fi
 ( cd "$PANEL/ui" && tool pnpm install --frozen-lockfile && tool pnpm run build ) || die "building the interface failed (see above). $STILL; fix the message above and run this again."
 ( cd "$PANEL" && tool go build -ldflags "$(bash scripts/version.sh)" -o panel ./cmd/panel && tool go build -o fwhelper ./cmd/fwhelper ) || die "building the panel failed (see above). $STILL; fix the message above and run this again."
-( cd "$PANEL" && bash scripts/sign.sh panel ) || true  # tanpa sertifikat lokal: tidak ditandatangani, bukan kegagalan
+( cd "$PANEL" && bash scripts/sign.sh panel ) || true  # no local certificate: not signed, which is not a failure
 VERSION="$("$PANEL/panel" version)" || die "the new panel program does not start (see above). $STILL."
 echo "  $VERSION in $PANEL/panel"
 
@@ -176,7 +176,7 @@ fi
 LAB="$OPS/scripts/lab"
 say "System integration"
 for c in lab panelctl; do
-  # Tautan milik program lain (Homebrew punya formula `lab` untuk GitLab) tidak diambil alih; panel sendiri memanggil $OPS/scripts/lab.
+  # A link that belongs to another program (Homebrew has a `lab` formula for GitLab) is not taken over; the panel itself calls $OPS/scripts/lab.
   l="$BREWP/bin/$c"; to="$(readlink "$l" 2>/dev/null || true)"
   if [ -e "$l" ] && [[ "$to" != */server/scripts/"$c" ]]; then echo "  $l belongs to another program; kept"; NEXT+=("$l belongs to another program, so typing '$c' runs that one. MacPanel's own: $OPS/scripts/$c")
   else ln -sfn "$OPS/scripts/$c" "$l"; echo "  $l -> $OPS/scripts/$c"; fi
@@ -198,7 +198,7 @@ HADUSERS="$("$PANEL/panel" user list 2>/dev/null || true)"
 KEYRC=0; K="$("$PANEL/panel" init-key 2>&1)" || KEYRC=$?
 if [ "$KEYRC" = 0 ]; then
   echo "  $K"
-  if [ -n "$HADUSERS" ]; then  # panel.db lama (reinstall atau dari backup) dengan kunci baru: rahasia 2FA lama tidak terbaca
+  if [ -n "$HADUSERS" ]; then  # an old panel.db (reinstall or from a backup) with a new key: the old 2FA secrets cannot be read
     u="$(printf '%s\n' "$HADUSERS" | awk 'NR==1{print $1}')"
     NEXT+=("Existing accounts were found but the old 2FA key is gone, so their codes no longer work. For each account: $PANEL/panel user 2fa on $u --lang en   (shows a new QR code)")
   fi
@@ -208,7 +208,7 @@ else echo "  $K"; NEXT+=("Create the key: $PANEL/panel init-key --lang en   (ove
 say "Panel LaunchAgent"
 xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 ORIGIN="https://panel.$TLD"
-if [ -f "$AGENT" ]; then  # saat ganti akhiran domain, `lab domain` menulis dua origin; jangan hilangkan yang lama
+if [ -f "$AGENT" ]; then  # during a domain suffix change `lab domain` writes two origins; do not drop the old one
   OLD="$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments' "$AGENT" 2>/dev/null | sed -n '/--origin/{n;s/^ *//;p;}' || true)"
   case ",$OLD," in *",$ORIGIN,"*) ORIGIN="$OLD";; esac
 fi
@@ -232,11 +232,11 @@ EOF
 if [ -f "$AGENT" ] && ! cmp -s "$AGENT" "$AGENT.new"; then cp -p "$AGENT" "$AGENT.bak-$STAMP"; fi
 mv "$AGENT.new" "$AGENT"
 D="gui/$(id -u)"
-launchctl enable "$D/$LABEL" 2>/dev/null || true   # label yang pernah dimatikan menolak bootstrap
+launchctl enable "$D/$LABEL" 2>/dev/null || true   # a label that was ever disabled refuses bootstrap
 if bash "$SRC/scripts/wait-jobs.sh" "  waiting for running panel jobs to finish (up to 30 minutes)"; then
   launchctl bootout "$D/$LABEL" 2>/dev/null || true
   LOADED=0
-  for _ in 1 2 3 4 5 6 7 8; do  # bootout selesai di latar; bootstrap terlalu cepat gagal "5: Input/output error"
+  for _ in 1 2 3 4 5 6 7 8; do  # bootout finishes in the background; a bootstrap that comes too early fails with "5: Input/output error"
     if ERR="$(launchctl bootstrap "$D" "$AGENT" 2>&1)"; then LOADED=1; break; fi
     sleep "${MACPANEL_RETRY_DELAY:-1}"
   done
@@ -259,8 +259,8 @@ say "https://panel.$TLD in nginx"
 if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"; "$LAB" setup upgrade --lang en || NEXT+=("Apply the changes outside the panel binary: lab setup upgrade")
 elif OUT="$("$OPS/scripts/addsite.sh" panel 9100 2>&1)"; then echo "  site created"
 else printf '%s\n' "$OUT" | site_text; NEXT+=("The panel site was not created (reason above). Then run: $OPS/scripts/addsite.sh panel 9100"); fi
-# Berkas rilis ini bisa bentrok dengan yang Anda ubah sendiri (mis. client_max_body_size di panel.conf). nginx yang sedang berjalan tidak terganggu, tetapi
-# tidak mau start lagi setelah reboot: semua situs dan panel mati. Jadi yang lama dikembalikan, kecuali penyebabnya memang bukan berkas ini.
+# The files of this release can clash with what you changed yourself (e.g. client_max_body_size in panel.conf). The running nginx is not affected, but it would
+# not start again after a reboot: all sites and the panel would be down. So the old files are put back, unless these files are not the cause.
 if [ ${#SWAPPED[@]} -gt 0 ] && ! nginx -t >/dev/null 2>&1; then
   for f in "${SWAPPED[@]}"; do mv "$f" "$f.new"; cp -p "$f.bak.$STAMP" "$f"; done
   if nginx -t >/dev/null 2>&1; then
@@ -276,7 +276,7 @@ else printf '%s\n' "$ERR" | grep -E 'emerg|error' | head -3 || true; NEXT+=("ngi
 # DNS: the file is prepared without sudo. Port 53 and /etc/resolver need root: that is `lab dns lock`, printed as a next step. Once locked, this
 # file is no longer read, so there is nothing to ask for.
 DNSC="$BREWP/etc/dnsmasq.conf"
-if ! grep -qE '^[[:space:]]*[^#[:space:]]' "$DNSC" 2>/dev/null; then  # tidak ada, atau contoh bawaan yang semuanya komentar
+if ! grep -qE '^[[:space:]]*[^#[:space:]]' "$DNSC" 2>/dev/null; then  # missing, or the default example that is all comments
   if [ ! -f "$OPS/dnsmasq.conf" ]; then
     printf '# DNS lokal .%s. Hanya menjawab .%s, tidak meneruskan nama lain (bukan open resolver).\nport=53\nlisten-address=127.0.0.1\nbind-interfaces\nno-resolv\nno-hosts\ndomain-needed\naddress=/%s/127.0.0.1\n' "$TLD" "$TLD" "$TLD" > "$OPS/dnsmasq.conf"
   fi

@@ -6,7 +6,7 @@ import { refreshAll, useRefreshState } from "../../refresh";
 
 const fmtTime = (ms: number) => fmtClock(Math.floor(ms / 1000), false);
 
-/** Mengetik di kolom isian tidak boleh memicu pintasan. */
+/** Typing in an input field must not trigger the shortcut. */
 export function typingTarget(el: EventTarget | null): boolean {
   const n = el as HTMLElement | null;
   if (!n || !n.tagName) return false;
@@ -19,7 +19,7 @@ export function typingTarget(el: EventTarget | null): boolean {
   );
 }
 
-/** Tombol navbar: muat ulang semua data di halaman aktif. Data lama tetap tampil sampai yang baru tiba. Pintasan Shift+R. */
+/** Navbar button: reloads all data on the active page. The old data stays visible until the new data arrives. Shortcut Shift+R. */
 export default function RefreshButton() {
   const t = useT();
   const { busy, at } = useRefreshState();
@@ -48,7 +48,7 @@ export default function RefreshButton() {
       <button
         className={`btn refresh-btn${busy ? " busy" : ""}`}
         onClick={() => void refreshAll()}
-        aria-disabled={busy} /* bukan `disabled`: tombol yang dimatikan saat ditekan membuang fokus keyboard ke <body>; refreshAll mengabaikan panggilan ganda */
+        aria-disabled={busy} /* not `disabled`: a button disabled while pressed drops the keyboard focus to <body>; refreshAll ignores duplicate calls */
         aria-label={tip}
         title={tip}
         aria-keyshortcuts="Shift+R"

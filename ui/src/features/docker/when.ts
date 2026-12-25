@@ -3,7 +3,7 @@ import { localeTag, t } from "../../i18n";
 type Unit = "second" | "minute" | "hour" | "day" | "week" | "month" | "year";
 interface Span { n: number; unit: Unit }
 
-/** Lama waktu versi Docker CLI ("5 days", "About an hour", "Less than a second") -> jumlah dan satuannya. */
+/** A duration as the Docker CLI writes it ("5 days", "About an hour", "Less than a second") -> number and unit. */
 function span(s: string): Span | null {
   const m = /^(less than a|about an?|\d+) (second|minute|hour|day|week|month|year)s?$/i.exec(s.trim());
   return m ? { n: /^\d/.test(m[1]) ? Number(m[1]) : 1, unit: m[2].toLowerCase() as Unit } : null;
@@ -13,14 +13,14 @@ const long = (x: Span) => new Intl.NumberFormat(localeTag(), { style: "unit", un
 
 const NOTE: Record<string, string> = { healthy: "healthy", unhealthy: "unhealthy", "health: starting": "starting", Paused: "paused" };
 
-/** Umur image ("3 weeks ago") dalam bahasa antarmuka. Bentuk yang tidak dikenal tampil apa adanya. */
+/** Image age ("3 weeks ago") in the interface language. An unknown form is shown as it is. */
 export function dockerAgo(s: string): string {
   const m = /^(.+) ago$/.exec(s.trim());
   const x = m && span(m[1]);
   return x ? ago(x) : s;
 }
 
-/** Kolom status `docker ps` ("Up 5 days (healthy)", "Exited (1) 3 days ago") dalam bahasa antarmuka. Bentuk yang tidak dikenal tampil apa adanya. */
+/** The status column of `docker ps` ("Up 5 days (healthy)", "Exited (1) 3 days ago") in the interface language. An unknown form is shown as it is. */
 export function dockerStatus(s: string): string {
   const raw = s.trim();
   if (raw === "Created") return t("dev.docker.st.created");

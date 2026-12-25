@@ -1,13 +1,13 @@
-"""Driver layanan NYATA untuk `lab db switch`: brew services (PostgreSQL, MySQL lama) dan launchd (MariaDB, MySQL baru).
+"""Driver for the REAL services of `lab db switch`: brew services (PostgreSQL, old MySQL) and launchd (MariaDB, new MySQL).
 
-PERINGATAN KEJUJURAN: orkestrasi (dbcut.switch), freeze, migrasi, dan rollback sudah diuji dengan biner asli di sandbox.
-Modul ini menyentuh `brew services` dan `launchctl` milik layanan live; urutan perintah dan penyuntingan berkas diuji
-dengan tiruan dan salinan berkas konfigurasi, tetapi BELUM pernah dijalankan pada layanan live.
+HONEST WARNING: the orchestration (dbcut.switch), freeze, migration and rollback were tested with real binaries in a sandbox. This module touches the
+`brew services` and `launchctl` of live services; the order of the commands and the editing of files were tested with fakes and with copies of the
+configuration files, but it has NEVER YET been run on a live service.
 
-Aturan yang dipegang di sini:
-  - data sumber tidak pernah dihapus; tujuan yang gagal dipindah ke `<datadir>.failed-<waktu>`, bukan dihapus;
-  - berkas konfigurasi dicadangkan `.bak-<waktu>` sebelum diubah dan dipulihkan saat rollback;
-  - kata sandi hanya lewat Inst (memori), tidak pernah dicetak atau ditulis ke argumen proses.
+Rules that hold here:
+  - source data is never deleted; a target that failed is moved to `<datadir>.failed-<time>`, not deleted;
+  - configuration files are backed up as `.bak-<time>` before a change and put back on a rollback;
+  - passwords only go through Inst (memory) and are never printed or written to process arguments.
 """
 
 import os
@@ -24,14 +24,14 @@ from labcli import dbswitch as sw
 BREW = "/opt/homebrew/bin/brew"
 LAUNCHCTL = "/bin/launchctl"
 PREFIX = Path("/opt/homebrew")
-FRESH_PG_DIRS = {"1", "4", "5"}  # database template bawaan initdb
+FRESH_PG_DIRS = {"1", "4", "5"}  # the template databases that initdb creates
 
 
-# ------------------------------------------------------------------ fungsi murni (diuji pada salinan berkas)
+# ------------------------------------------------------------------ pure functions (tested on copies of the files)
 
 
 def rewrite_mariadb_plist(data, src_formula, dst_formula, dst_datadir):
-    """Ganti biner, basedir, dan folder kerja pada plist MariaDB. data = isi plist (bytes). Mengembalikan bytes baru."""
+    """Replace the binary, basedir and working folder in the MariaDB plist. data = content of the plist (bytes). Returns the new bytes."""
     d = plistlib.loads(data)
     args = list(d.get("ProgramArguments", []))
     if len(args) < 3 or src_formula not in args[0]:
@@ -44,7 +44,7 @@ def rewrite_mariadb_plist(data, src_formula, dst_formula, dst_datadir):
 
 
 def rewrite_cnf_datadir(text, new_dir):
-    """Ganti baris `datadir = ...` pada my.cnf. Gagal bila tidak ada tepat satu baris."""
+    """Replace the line `datadir = ...` in my.cnf. Fails unless there is exactly one such line."""
     lines = text.splitlines()
     idx = [i for i, ln in enumerate(lines) if re.match(r"^\s*datadir\s*=", ln)]
     if len(idx) != 1:
@@ -54,7 +54,7 @@ def rewrite_cnf_datadir(text, new_dir):
 
 
 def mysql_plist(label, formula, datadir, log):
-    """Plist launchd untuk MySQL hasil pindah versi. Konfigurasi (port 3307, soket) tetap dari /opt/homebrew/etc/my.cnf(.d)."""
+    """The launchd plist for MySQL after a version switch. The configuration (port 3307, socket) still comes from /opt/homebrew/etc/my.cnf(.d)."""
     base = f"{dbver.BREW_OPT}/{formula}"
     return plistlib.dumps(
         {
@@ -62,7 +62,7 @@ def mysql_plist(label, formula, datadir, log):
             "ProgramArguments": [f"{base}/bin/mysqld", f"--basedir={base}", f"--datadir={datadir}"],
             "RunAtLoad": True,
             "KeepAlive": True,
-            # Tanpa ProcessType=Background: query database ikut berprioritas rendah bila diset Background.
+            # No ProcessType=Background: database queries would get a low priority too if it were set to Background.
             "ThrottleInterval": 30,
             "Umask": 63,
             "WorkingDirectory": str(datadir),
@@ -73,7 +73,7 @@ def mysql_plist(label, formula, datadir, log):
 
 
 def fresh_pg_cluster(path):
-    """True bila folder adalah cluster PostgreSQL kosong bawaan (hasil `brew postinstall`): aman dipindahkan ke samping."""
+    """True when the folder is the empty default PostgreSQL cluster (made by `brew postinstall`): safe to move aside."""
     p = Path(path)
     if (p / "postmaster.pid").exists() or not (p / "PG_VERSION").exists():
         return False
@@ -82,7 +82,7 @@ def fresh_pg_cluster(path):
 
 
 def aside(path, ts, tag="failed"):
-    """Pindahkan folder ke samping (bukan hapus). Mengembalikan path baru atau None bila tidak ada."""
+    """Move a folder aside (do not delete it). Returns the new path, or None when it does not exist."""
     p = Path(path)
     if not p.exists():
         return None
@@ -105,9 +105,9 @@ class LiveDriver(dbcut.Driver):
         self.tries = wait_tries
         self.dst = None
         self.activated = False
-        self.moved = None  # cluster kosong bawaan yang kita pindahkan ke samping saat menyiapkan tujuan
+        self.moved = None  # the empty default cluster that was moved aside while preparing the target
         self.baks = {}
-        self.kind = dbver.service_kind(eng)  # cara sumber dijalankan SEBELUM commit() mencatat yang baru
+        self.kind = dbver.service_kind(eng)  # how the source was run BEFORE commit() records the new way
         self.src_formula = dbver.formula(eng, self._src.ver)
         self.dst_formula = dbver.formula(eng, dst_ver)
         self.dst_datadir = dbver.datadir(eng, dst_ver) if eng == "pgsql" else f"{dbver.VAR}/{dbver.FORMULA[eng]}-{dst_ver}"
@@ -147,7 +147,7 @@ class LiveDriver(dbcut.Driver):
         raise NotImplementedError
 
     def _prepare_files(self):
-        """Hal khusus mesin sebelum inisialisasi (mis. cluster kosong PostgreSQL)."""
+        """Engine-specific work before the initialization (e.g. the empty cluster of PostgreSQL)."""
 
     # ---- Driver
     def prepare_dst(self):
@@ -156,19 +156,19 @@ class LiveDriver(dbcut.Driver):
         self._prepare_files()
         if Path(self.dst_datadir).exists():
             raise sw.SwitchError(f"{self.dst_datadir} sudah ada dan bukan cluster kosong; tidak ditimpa. Sisa percobaan yang terputus dibereskan oleh: lab db recover {self.eng} --yes")
-        d = sw.new_temp(self.eng, self.dst_ver, rootpw=self._src.rootpw)  # kata sandi root sama dengan sumber
+        d = sw.new_temp(self.eng, self.dst_ver, rootpw=self._src.rootpw)  # same root password as the source
         d.datadir = self.dst_datadir
         self.dst = d
         try:
             sw.init_start(d)
             self._after_init(d)
-        except BaseException:  # dbcut.switch belum memegang tujuan ini, jadi tidak akan membuangnya
+        except BaseException:  # dbcut.switch does not hold this target yet, so it will not discard it
             self.discard_dst()
             raise
         return d
 
     def _after_init(self, d):
-        """Sesudah inisialisasi, sebelum migrasi."""
+        """After the initialization, before the migration."""
 
     def freeze(self):
         dbcut.freeze_inst(self._src)
@@ -185,11 +185,11 @@ class LiveDriver(dbcut.Driver):
         if d is None:
             raise sw.SwitchError("tujuan belum disiapkan")
         sw.stop(d)
-        self.activated = True  # SEBELUM menyalakan: bila gagal di tengah, rollback tetap mematikannya
+        self.activated = True  # BEFORE starting it: when that fails halfway, the rollback still stops it
         self._start_dst_service()
         live = sw.Inst(self.eng, self.dst_ver, self.dst_datadir, self._src.port, self._src.rootpw, started=True)
         self._wait(live)
-        sw.destroy_temp(d)  # server sementaranya sudah berhenti; folder kerja dan lognya tidak dipakai lagi
+        sw.destroy_temp(d)  # its temporary server has already stopped; the working folder and its log are no longer needed
         return live
 
     def restart_src(self):
@@ -224,9 +224,9 @@ class LiveDriver(dbcut.Driver):
         return self.sh([LAUNCHCTL, *a], check=False)
 
     def _bootstrap(self, plist, label=None):
-        if label:  # baru saja di-bootout: tunggu job lama benar-benar hilang (balapan launchd "Bootstrap failed: 5")
+        if label:  # just booted out: wait until the old job is really gone (launchd race "Bootstrap failed: 5")
             launchd.wait_gone(self._launchctl, f"gui/{self.uid}/{label}")
-        # Label yang pernah di-Stop ditandai disabled: ia menolak bootstrap, dan database yang baru dipindah tidak naik lagi sesudah Mac dimulai ulang.
+        # A label once stopped with Stop is marked disabled: it refuses bootstrap, and a newly switched database does not come up after the Mac restarts.
         self._launchctl("enable", f"gui/{self.uid}/{Path(plist).stem}")
         r = launchd.bootstrap(self._launchctl, f"gui/{self.uid}", plist)
         if r.returncode:
@@ -239,16 +239,16 @@ class LiveDriver(dbcut.Driver):
 class PgLive(LiveDriver):
     def _prepare_files(self):
         share = PREFIX / "share" / self.dst_formula
-        if not share.exists():  # formula keg-only: symlink share/lib dibuat oleh post_install
+        if not share.exists():  # keg-only formula: the share/lib symlinks are made by post_install
             self.sh([BREW, "postinstall", self.dst_formula])
         d = Path(self.dst_datadir)
         if d.exists():
             if not fresh_pg_cluster(d):
-                return  # prepare_dst akan menolak: bukan cluster kosong
+                return  # prepare_dst will refuse: not an empty cluster
             self.moved = aside(d, self.ts, "fresh")
 
     def _after_init(self, d):
-        # pg_hba.conf sumber (aturan autentikasi) dipakai juga di tujuan; soket dan port tetap bawaan
+        # pg_hba.conf of the source (authentication rules) is also used for the target; the socket and port keep their defaults
         src_hba = Path(self._src.datadir) / "pg_hba.conf"
         if src_hba.exists():
             shutil.copy2(src_hba, Path(d.datadir) / "pg_hba.conf")
@@ -306,14 +306,14 @@ class MysqlLive(LiveDriver):
             self.sh([BREW, "services", "stop", self.src_formula])
 
     def _start_src_service(self):
-        if dbver.service_kind("mysql") != self.kind:  # gagal sesudah commit(): catatannya juga harus kembali
+        if dbver.service_kind("mysql") != self.kind:  # failed after commit(): its record must go back too
             dbver.save_service("mysql", self.kind)
         if self.plist_path.exists() and self.kind == "launchd":
             self._bootout(self.label)
             self._bootstrap(self.plist_path, self.label)
         else:
             if self.plist_path.exists():
-                self.plist_path.unlink()  # plist buatan kita yang gagal; sumber tetap brew
+                self.plist_path.unlink()  # the plist made here that failed; the source stays with brew
             self.sh([BREW, "services", "start", self.src_formula])
 
     def _start_dst_service(self):
@@ -337,8 +337,8 @@ LOCK = Path.home() / ".config/macminiops/db-switch.lock"
 
 
 def lock_owner(p):
-    """pid pemegang kunci yang masih berjalan, atau None. Nomor pid dipakai ulang, terutama setelah reboot: proses yang lahir SESUDAH kuncinya
-    ditulis bukan pemiliknya."""
+    """The pid of the lock holder that is still running, or None. Pids are reused, especially after a reboot: a process that was born AFTER the lock was
+    written is not its owner."""
     try:
         pid, written = int(p.read_text().strip()), p.stat().st_mtime
     except (OSError, ValueError):
@@ -359,12 +359,12 @@ def lock_owner(p):
     try:
         born = time.mktime(time.strptime(" ".join(r.stdout.split()), "%a %b %d %H:%M:%S %Y"))
     except ValueError:
-        return pid  # waktu lahirnya tidak terbaca: anggap masih berjalan
+        return pid  # its start time is not readable: assume that it is still running
     return None if born > written + 1 else pid
 
 
 def take_lock(path=None):
-    """Satu pindah versi pada satu waktu. Kunci berisi pid; kunci milik proses yang sudah mati diambil alih."""
+    """One version switch at a time. The lock holds a pid; the lock of a process that has died is taken over."""
     p = Path(path) if path else LOCK
     p.parent.mkdir(parents=True, exist_ok=True)
     for _ in range(2):
@@ -382,8 +382,8 @@ def take_lock(path=None):
 
 
 def finish(eng, target):
-    """Versi tujuan SUDAH melayani port live: percobaan sebelumnya terputus sesudah datanya diverifikasi dan layanannya ditukar, tinggal mencatatnya.
-    True bila itu keadaannya. Tidak ada data yang disentuh."""
+    """The target version ALREADY serves the live port: an earlier attempt was cut off after its data was verified and the service swapped, so only recording
+    it is left. True when that is the case. No data is touched."""
     if sw.served(sw.live_inst(eng)) != target:
         return False
     make(eng, target).commit()
@@ -392,7 +392,7 @@ def finish(eng, target):
 
 
 def cmd_switch(a):
-    """lab db switch <mesin> <versi> [--dry-run] --yes : pindah versi mayor dengan bekukan tulis dan rollback otomatis."""
+    """lab db switch <engine> <version> [--dry-run] --yes : switch the major version with frozen writes and automatic rollback."""
     import sys
 
     from labcli.core import ROOT
@@ -414,7 +414,7 @@ def cmd_switch(a):
     if a.dry_run or not a.yes:
         print("(dry-run: tidak ada yang diubah)" if a.dry_run else "Tambahkan --yes untuk menjalankan.")
         sys.exit(0 if a.dry_run else 2)
-    with pkglock.hold(f"db switch {eng}"):  # `lab update` atau pembaruan otomatis bisa memulai ulang server yang sedang disalin
+    with pkglock.hold(f"db switch {eng}"):  # `lab update` or an automatic update could restart the server that is being copied
         try:
             lock = take_lock()
         except sw.SwitchError as e:

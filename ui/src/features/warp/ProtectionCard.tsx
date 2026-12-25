@@ -7,9 +7,9 @@ import StrictMode from "./StrictMode";
 import { tunActive, type TunStatus } from "./tunModel";
 import WebrtcGuard from "./WebrtcGuard";
 
-// Ikon: ShieldCheck = perlindungan.
+// Icon: ShieldCheck = protection.
 
-/** Perlindungan yang tidak bergantung pada koneksi yang dipilih. Tiap perlindungan satu bagian <section>. */
+/** Protections that do not depend on the chosen connection. Each protection is one <section>. */
 export default function ProtectionCard({ w, failed = false, tun, reload }: { w: WarpStatus | null | undefined; failed?: boolean; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
   return (

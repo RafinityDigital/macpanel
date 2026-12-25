@@ -1,4 +1,4 @@
-"""install.sh pada Mac yang sudah berisi: rilis lama MacPanel, atau program lain di port yang sama. Kotak pasirnya dari test_install_sh.py."""
+"""install.sh on a Mac that is not empty: an old MacPanel release, or another program on the same port. The sandbox comes from test_install_sh.py."""
 
 import subprocess
 
@@ -18,7 +18,7 @@ def git(src, *a):
 
 
 def test_an_untouched_nginx_file_from_an_older_release_is_updated(mac):
-    """Berkas yang persis sama dengan rilis lama tidak pernah diubah pengguna: diganti. Yang diubah pengguna: dibiarkan dan disebut di akhir."""
+    """A file identical to an old release was never changed by the user: it is replaced. One that the user changed is left alone and named at the end."""
     repo_conf, repo_proxy = mac.src / "nginx/nginx.conf", mac.src / "nginx/snippets/proxy.conf"
     new, snip = repo_conf.read_text(), repo_proxy.read_text()
     repo_conf.write_text(new.replace("__ROOT__/server", "__HOME__/MacPanel/server") + "# rilis lama\n")
@@ -28,14 +28,14 @@ def test_an_untouched_nginx_file_from_an_older_release_is_updated(mac):
     git(mac.src, "commit", "-qm", "rilis lama")
     mac.ok()
     conf, proxy = mac.root / "server/nginx/nginx.conf", mac.root / "server/nginx/snippets/proxy.conf"
-    conf.write_text(repo_conf.read_text().replace("__HOME__", str(mac.home)))  # yang ditinggalkan pemasang v0.1.0
-    proxy.write_text(proxy.read_text() + "proxy_read_timeout 5s;\n")  # diubah pengguna
+    conf.write_text(repo_conf.read_text().replace("__HOME__", str(mac.home)))  # what the v0.1.0 installer left behind
+    proxy.write_text(proxy.read_text() + "proxy_read_timeout 5s;\n")  # changed by the user
     repo_conf.write_text(new)
     repo_proxy.write_text(snip)
     git(mac.src, "commit", "-qam", "rilis baru")
     out = mac.ok()
     assert conf.read_text() == new.replace("__ROOT__", str(mac.root)) and f"updated {conf}" in out
-    assert [p.read_text() for p in conf.parent.glob("nginx.conf.bak.*")][0].endswith("# rilis lama\n"), "berkas lama harus tersimpan"
+    assert [p.read_text() for p in conf.parent.glob("nginx.conf.bak.*")][0].endswith("# rilis lama\n"), "the old file must be kept"
     assert "proxy_read_timeout 5s;" in proxy.read_text() and f"You changed {proxy}" in out.split("Steps left for you")[1]
 
 

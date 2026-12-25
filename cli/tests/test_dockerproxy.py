@@ -1,4 +1,4 @@
-"""Tes proxy WARP untuk proyek Compose umum: penemuan dari label, file tambahan, pemulihan, keamanan jalur. Docker tiruan."""
+"""Tests of the WARP proxy for any Compose project: discovery from labels, the extra file, restoring, path safety. Docker is a fake."""
 
 import subprocess
 
@@ -69,15 +69,15 @@ def test_status_marks_external_and_proxy_state(env):
     s = D.status()
     assert s[0]["id"] == "proj" and s[0]["external"] and s[0]["available"] and not s[0]["uses_warp"] and not s[0]["other"] and s[0]["reachable"] is True
     (home / "wwwroot" / "proj").mkdir(parents=True)
-    assert D.status()[0]["external"] is False, "folder di wwwroot = proyek panel"
+    assert D.status()[0]["external"] is False, "a folder in wwwroot should make it a panel project"
     for c in f.items:
         c["Config"]["Env"] = ["HTTP_PROXY=http://host.docker.internal:40000"]
     assert D.status()[0]["uses_warp"]
     env[1].update(proxy_port=0, proxy_alive=False, source=None)
-    assert D.status()[0]["uses_warp"], "tetap terlihat menyala walau koneksinya sudah berganti atau dihapus"
+    assert D.status()[0]["uses_warp"], "should still show as on although its connection was changed or removed"
     f.items[0]["Config"]["Env"] = ["HTTP_PROXY=http://kantor:3128"]
     s = D.status()[0]
-    assert s["other"] and not s["uses_warp"] and s["value"] == "", "proxy beragam tidak boleh tampil sebagai nilai tunggal"
+    assert s["other"] and not s["uses_warp"] and s["value"] == "", "mixed proxies must not show as a single value"
 
 
 def test_status_excludes_catalog_projects_and_is_empty_without_docker(env, monkeypatch):
@@ -106,28 +106,28 @@ def test_override_contains_only_our_values_and_validated_service_names():
 
 def test_on_writes_override_0600_and_runs_compose_with_original_plus_override_only_for_running_services(env):
     f, _, home, proj = env
-    f.items[1]["State"]["Status"] = "exited"  # db berhenti: tidak boleh ikut dinyalakan
+    f.items[1]["State"]["Status"] = "exited"  # db is stopped: it must not be started along with the rest
     assert D.set_project("proj", True) == "menyala"
     ov = D.OVERRIDE_DIR / "proj.yaml"
     assert ov.exists() and oct(ov.stat().st_mode & 0o777) == "0o600" and oct(D.OVERRIDE_DIR.stat().st_mode & 0o777) == "0o700"
     up = [c for c in f.calls if c[0] == "compose"][-1]
-    assert up[-5:] == ["up", "-d", "--no-build", "--no-deps", "web"], "hanya service yang berjalan"
+    assert up[-5:] == ["up", "-d", "--no-build", "--no-deps", "web"], "only the running services should be passed"
     assert up.count("-f") == 2 and str(proj / "compose.yaml") in up and str(ov) in up and up.index(str(ov)) > up.index(str(proj / "compose.yaml"))
     assert "db:" not in ov.read_text() and "web:" in ov.read_text()
 
 
 def test_off_ignores_our_override_recorded_in_container_labels_regression(env):
-    """Bug nyata: label config_files container yang dibuat ulang memuat file tambahan kita; mematikan harus menyaringnya."""
+    """Real bug: the config_files label of a recreated container includes MacPanel's extra file; turning off has to filter it out."""
     f, _, _, proj = env
     D.set_project("proj", True)
     lab = f"{proj / 'compose.yaml'},{D.OVERRIDE_DIR / 'proj.yaml'}"
     for c in f.items:
         c["Config"]["Labels"]["com.docker.compose.project.config_files"] = lab
         c["Config"]["Env"] = ["HTTP_PROXY=http://host.docker.internal:40000"]
-    assert D.status()[0]["available"], "file tambahan tidak boleh membuat proyek dianggap tidak terbaca"
+    assert D.status()[0]["available"], "the extra file must not make the project count as unreadable"
     assert D.set_project("proj", False) == "dimatikan"
     up = [c for c in f.calls if c[0] == "compose"][-1]
-    assert up.count("-f") == 1 and not any("warp-compose" in a for a in up), "compose off harus memakai berkas asli saja"
+    assert up.count("-f") == 1 and not any("warp-compose" in a for a in up), "compose off must use only the original files"
     assert not (D.OVERRIDE_DIR / "proj.yaml").exists()
 
 
@@ -216,7 +216,7 @@ SPEC = {"kind": "pg_setting", "service": "postgres", "app_service": "app", "key"
 
 
 def test_apps_status_hides_catalog_apps_that_are_not_installed(env, monkeypatch):
-    """Aplikasi katalog yang sudah dihapus tidak boleh tetap tampil; yang terpasang (jalan atau berhenti) tampil, urut nama."""
+    """A catalog app that was removed must not stay listed; installed ones (running or stopped) are listed, sorted by name."""
     from labcli import appproxy as A
 
     cat = {i: {"id": i, "name": i.title(), "dir": i, "proxy": SPEC} for i in ("zeta", "alpha", "gone")}
@@ -252,13 +252,13 @@ def test_safe_path_rejects_a_relative_path_even_if_it_exists_under_the_cwd(env, 
     assert (proj / "compose.yaml").exists() and D.safe_path("compose.yaml") is None
 
 
-# ---------------------------------------------------------------- compose up gagal di tengah
+# ---------------------------------------------------------------- compose up fails halfway
 
 
 @pytest.mark.parametrize("how", ["rc", "timeout"])
 def test_a_failed_switch_puts_the_original_containers_back(env, monkeypatch, how):
-    """`up` menghentikan container lama sebelum membuat yang baru. Bila gagal di antaranya, situsnya mati; dulu hanya berkas tambahannya yang dibuang,
-    dan bila melewati batas waktu berkas itu pun tertinggal."""
+    """`up` stops the old containers before it creates the new ones. If it fails in between, the site is down; only the extra file used to be discarded,
+    and after a timeout even that file was left behind."""
     f, _, _, proj = env
     ups = []
 
@@ -274,7 +274,7 @@ def test_a_failed_switch_puts_the_original_containers_back(env, monkeypatch, how
     monkeypatch.setattr(D, "_dk", dk)
     with pytest.raises(WarpError, match="dikembalikan"):
         D.set_project("proj", True)
-    assert len(ups) == 2 and ups[1] == [str(proj / "compose.yaml")], "container asli harus dinyalakan lagi dari berkas aslinya"
+    assert len(ups) == 2 and ups[1] == [str(proj / "compose.yaml")], "the original containers must be started again from their original file"
     assert not (D.OVERRIDE_DIR / "proj.yaml").exists()
 
 

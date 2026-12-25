@@ -1,8 +1,8 @@
-"""`lab` untuk kotak pasir situs (lihat sitebox.py): modul situs yang ASLI (site, nginx, apache, deploy, composer, install, projects, php)
-berjalan dengan semua jalur /opt/homebrew dialihkan ke prefix palsu. Perintah yang menyentuh launchd, database, atau jaringan tidak
-dijalankan: dicatat ke $STUB/calls lalu dijawab dari berkas di $STUB.
+"""`lab` for the site sandbox (see sitebox.py): the REAL site modules (site, nginx, apache, deploy, composer, install, projects, php) run with every
+/opt/homebrew path redirected to the fake prefix. Commands that touch launchd, databases, or the network are not run: they are recorded in $STUB/calls and
+answered from files in $STUB.
 
-Dijalankan sebagai $MACPANEL_HOME/server/scripts/lab oleh sitebox.Box.lab() dan oleh addsite.sh di dalam kotak pasir.
+Run as $MACPANEL_HOME/server/scripts/lab by sitebox.Box.lab() and by addsite.sh inside the sandbox.
 """
 
 import json
@@ -26,7 +26,7 @@ def flag(name):
 
 
 def swap(cmd):
-    """argv[0] di bawah /opt/homebrew -> prefix palsu; alat sistem yang punya tiruan di $STUB/bin memakai tiruannya."""
+    """argv[0] under /opt/homebrew -> the fake prefix; system tools that have a stub in $STUB/bin use that stub."""
     if not isinstance(cmd, (list, tuple)) or not cmd:
         return cmd
     exe = str(cmd[0])
@@ -69,7 +69,7 @@ note("lab " + " ".join(args))
 
 
 def fake_db(act, name, eng, file=""):
-    """Database tiruan di $STUB/db/<mesin>/<nama> dengan aturan nama yang ASLI; isinya teks supaya terlihat apakah data ikut tersalin."""
+    """Fake databases in $STUB/db/<engine>/<name> with the REAL naming rules; the contents are text, to show whether the data was copied along."""
     from labcli.dbcore import check_name, die
 
     if act == "sizes":  # empty ones are absent, just like in information_schema
@@ -103,7 +103,7 @@ def fake_db(act, name, eng, file=""):
         d.write_text(Path(file).read_text())
 
 
-# Perintah yang tidak boleh berjalan sungguhan di tes: jawaban datang dari berkas (out-<mod>-<act>), gagal bila ada fail-<mod>-<act>.
+# Commands that must not really run in a test: the answers come from files (out-<mod>-<act>), and they fail when fail-<mod>-<act> exists.
 if args and args[0] in ("worker", "job", "db", "public", "service", "app", "sys", "backup", "docker", "redis") and not (args[0] == "public" and flag("public-real")):
     key = "-".join(args[:2])
     if flag("fail-" + key):
@@ -125,7 +125,7 @@ from labcli import core  # noqa: E402
 
 core.ENV["PATH"] = f"{BREW}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 core.BREW, core.MISE = f"{BREW}/bin/brew", f"{BREW}/bin/mise"
-core.formula = lambda v, opt=None: f"php@{v}"  # tata letak tetap: tidak membaca /opt/homebrew milik mesin ini
+core.formula = lambda v, opt=None: f"php@{v}"  # fixed layout: does not read the /opt/homebrew of this machine
 core.PHPS = ["8.2", "8.3", "8.4", "8.5"]
 
 from labcli import phpenv  # noqa: E402
@@ -154,7 +154,7 @@ from labcli import worker  # noqa: E402
 
 
 def fake_launchctl(*a):
-    """Status launchd tiruan: job terdaftar = berkas di $STUB/launchd."""
+    """Fake launchd state: a registered job = a file in $STUB/launchd."""
     note("launchctl " + " ".join(a))
     d = STUB / "launchd"
     d.mkdir(exist_ok=True)

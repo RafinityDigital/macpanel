@@ -12,7 +12,7 @@ interface Common {
   onSaved: () => Promise<unknown>;
 }
 
-/** Tambah server ke koneksi tempelan. Server baru diuji dulu; yang lama tidak terganggu. */
+/** Add a server to a pasted connection. The new server is tested first; the existing ones are not disturbed. */
 export function AddServer({ id, onClose, onSaved }: Common) {
   const t = useT();
   const p = usePaste();
@@ -43,7 +43,7 @@ export function AddServer({ id, onClose, onSaved }: Common) {
   );
 }
 
-/** Ganti nama server, atau hapus dari koneksi tempelan yang punya lebih dari satu server. */
+/** Rename a server, or remove it from a pasted connection that has more than one server. */
 export function EditServer({ id, server, removable, onClose, onSaved }: Common & { server: ProxyServer; removable: boolean }) {
   const t = useT();
   const [name, setName] = useState(server.name);

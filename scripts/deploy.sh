@@ -1,6 +1,6 @@
 #!/bin/bash
-# Ganti proses panel di launchd dengan biner ./panel yang baru dibangun.
-# Jebakan: JANGAN `launchctl kickstart -k` setelah rebuild (EX_CONFIG 78); pakai bootout lalu bootstrap, lalu tunggu.
+# Replace the panel process in launchd with the freshly built ./panel binary.
+# Pitfall: do NOT use `launchctl kickstart -k` after a rebuild (EX_CONFIG 78); use bootout, then bootstrap, then wait.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LABEL=com.macminiops.panel
@@ -8,9 +8,9 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 U=$(id -u)
 [ -x ./panel ] || { echo "there is no ./panel binary (run make build)"; exit 1; }
 [ -f "$PLIST" ] || { echo "there is no LaunchAgent: $PLIST (run install.sh)"; exit 1; }
-# Perubahan rilis di luar biner (konfigurasi nginx situs panel, LaunchAgent baru). Gagal di sini tidak membatalkan deploy: yang lama tetap jalan.
+# Release changes outside the binary (nginx config of the panel site, a new LaunchAgent). A failure here does not cancel the deploy: the old ones keep working.
 cli/lab setup upgrade || echo "WARNING: the changes outside the binary were not applied (see above). Try again: lab setup upgrade"
-# Tepat sebelum panel dihentikan, supaya job yang dimulai selama langkah di atas ikut ditunggu.
+# Right before the panel is stopped, so that jobs started during the steps above are waited for as well.
 bash scripts/wait-jobs.sh "waiting for the running jobs of the panel (30 minutes at most)" || { echo "FAILED: the jobs above are still running, so the old panel stays. Try again later, or cut those jobs off: DEPLOY_NOW=1 make deploy"; exit 1; }
 launchctl bootout "gui/$U/$LABEL" 2>/dev/null || true
 sleep 3

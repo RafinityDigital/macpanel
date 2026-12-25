@@ -1,4 +1,4 @@
-"""`lab setup upgrade`: batas tunggu nginx situs panel diganti sekali, bisa diulang, dan dibatalkan bila nginx menolak."""
+"""`lab setup upgrade`: the nginx timeout of the panel site is replaced once, can be repeated, and is undone when nginx refuses."""
 
 import plistlib
 import subprocess
@@ -72,14 +72,14 @@ def test_the_panel_snippet_differs_from_the_shared_one_only_in_its_limits_and_co
 
 
 def test_api_answers_are_never_compressed():
-    """Rahasia yang dikompresi bersama masukan dari luar bisa ditebak dari ukurannya (BREACH)."""
+    """A secret compressed together with input from outside can be guessed from its size (BREACH)."""
     kinds = next(x for x in rules("panel_proxy.conf") if x.startswith("gzip_types"))
     assert "json" not in kinds and "*" not in kinds
 
 
 @pytest.fixture
 def released(site):
-    """Pemasangan lama: snippet panel persis isi rilis sebelumnya, dan repo panel mengenal rilis itu."""
+    """An old installation: the panel snippet has exactly the content of an earlier release, and the panel repo knows that release."""
     site.snip = site.ops / "nginx/snippets/panel_proxy.conf"
     site.old = "proxy_read_timeout 3600s;\n"
     site.snip.write_text(site.old)
@@ -91,7 +91,7 @@ def released(site):
             return plain(cmd, **k)
         return subprocess.CompletedProcess(cmd, 0, "baru\nlama\n" if "log" in cmd else {"baru": site.new, "lama": site.old}[cmd[-1].split(":")[0]], "")
 
-    S.sh = sh  # dikembalikan oleh monkeypatch milik `site`
+    S.sh = sh  # put back by the monkeypatch of `site`
     return site
 
 
@@ -119,7 +119,7 @@ def test_a_rejected_panel_snippet_is_restored(released):
 
 @pytest.fixture
 def agents(site, tmp_path, monkeypatch):
-    """Empat jadwal seperti yang dipasang versi lama, dan biner panel tiruan."""
+    """Four schedules as an old version installed them, and a fake panel binary."""
     import plistlib
 
     from labcli import autoupdate, backup, backupcatch, backuploc
@@ -149,13 +149,13 @@ def agents(site, tmp_path, monkeypatch):
 
 
 def test_old_schedules_move_to_the_panel_binary_and_keep_their_time(agents):
-    """Regresi 2026-12-24: bash dari launchd ditolak macOS di disk eksternal, jadi backup terjadwal tidak pernah jalan."""
+    """Regression 2026-12-24: macOS refuses bash from launchd on an external disk, so the scheduled backups never ran."""
     agents.off = {"com.macminiops.auto-update"}
     S.jobs_via_panel()
     for job in agents.files:
         p = agents.read(job)
         assert p["ProgramArguments"] == [str(agents.panel), "job", job] and p["StartCalendarInterval"] == {"Hour": 4, "Minute": 20}
-    assert agents.loaded == ["com.macminiops.backup", "com.macminiops.backup-mount", "com.macminiops.backup-catchup"], "yang dimatikan tetap mati"
+    assert agents.loaded == ["com.macminiops.backup", "com.macminiops.backup-mount", "com.macminiops.backup-catchup"], "what was turned off must stay off"
     agents.loaded.clear()
     S.jobs_via_panel()
     assert agents.loaded == []
@@ -176,7 +176,7 @@ def test_schedules_without_a_panel_binary_or_edited_by_hand_are_left_alone(agent
 
 @pytest.fixture
 def jobs(tmp_path, monkeypatch):
-    """LaunchAgent palsu. `state` = jawaban `launchctl print` per label: None = tidak dimuat."""
+    """Fake LaunchAgents. `state` = the answer of `launchctl print` per label: None = not loaded."""
     la, panel = tmp_path / "LaunchAgents", tmp_path / "mp/server/panel/panel"
     la.mkdir()
     b = types.SimpleNamespace(state={}, calls=[], fail=set(), panel=str(panel))
@@ -203,7 +203,7 @@ def jobs(tmp_path, monkeypatch):
 
 
 def test_schedules_that_run_the_panel_are_reloaded_after_its_binary_changes(jobs):
-    """macOS mematikan jalan pertama jadwal yang binernya diganti sesudah ia dimuat: backup malam sesudah rilis terlewat tanpa kabar."""
+    """macOS kills the first run of a schedule whose binary was replaced after it was loaded: the nightly backup after a release was silently skipped."""
     jobs.add("com.macminiops.backup", [jobs.panel, "job", "backup"], "not running")
     jobs.add("com.macminiops.panel", [jobs.panel, "serve"], "running")
     jobs.add("com.macminiops.logrotate", ["/bin/bash", "/x/logrotate.sh"], "not running")
@@ -211,7 +211,7 @@ def test_schedules_that_run_the_panel_are_reloaded_after_its_binary_changes(jobs
     S.refresh_panel_jobs()
     assert jobs.did("com.macminiops.backup") == ["bootout", "bootstrap"]
     assert not jobs.did("com.macminiops.panel") and not jobs.did("com.macminiops.logrotate")
-    assert not jobs.did("com.macminiops.backup-mount"), "yang sengaja dimatikan tidak dinyalakan"
+    assert not jobs.did("com.macminiops.backup-mount"), "what was turned off on purpose must not be turned on"
 
 
 def test_a_running_backup_is_waited_for_and_never_cut_off(jobs, capsys):

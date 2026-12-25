@@ -13,7 +13,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Batas waktu habis: lab diberi kesempatan membatalkan pekerjaannya sendiri; yang tidak mau berhenti (dan anak prosesnya) tetap dimatikan.
+// Time limit reached: lab gets the chance to undo its own work; what refuses to stop (and its child processes) is killed all the same.
 func TestTimeoutLetsLabCleanUpButNeverHangs(t *testing.T) {
 	old := core.StopGrace
 	t.Cleanup(func() { core.StopGrace = old })
@@ -24,7 +24,7 @@ esac`)
 	core.StopGrace = 20 * time.Second
 	r := o.App.RunLabTimeout([]string{"rapi"}, "", 3*time.Second)
 	if _, err := os.Stat(filepath.Join(o.Home, "bersih")); err != nil || !r.TimedOut {
-		t.Fatalf("pembatalan tidak sempat berjalan: %+v", r)
+		t.Fatalf("the undo had no chance to run: %+v", r)
 	}
 	core.StopGrace = time.Second
 	if r := o.App.RunLabTimeout([]string{"bandel"}, "", 3*time.Second); !r.TimedOut {
@@ -38,7 +38,7 @@ esac`)
 		pid, _ := strconv.Atoi(s)
 		for end := time.Now().Add(10 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(50 * time.Millisecond) {
 			if time.Now().After(end) {
-				t.Fatalf("proses %d yang mengabaikan SIGTERM masih berjalan", pid)
+				t.Fatalf("process %d, which ignores SIGTERM, is still running", pid)
 			}
 		}
 	}

@@ -48,7 +48,7 @@ var ipv4RE = regexp.MustCompile(`^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$`)
 
 var ifaceNameR = regexp.MustCompile(`^[a-z]+[0-9]+\*?$`)
 
-// parseTop mengambil sampel TERAKHIR (sampel pertama top mencerminkan waktu sejak boot, bukan saat ini).
+// parseTop takes the LAST sample (the first sample of top reflects the time since boot, not the current moment).
 func parseTop(out string) (float64, bool) {
 	cpu, ok := 0.0, false
 	for _, ln := range strings.Split(out, "\n") {
@@ -65,8 +65,8 @@ func parseTop(out string) (float64, bool) {
 	return cpu, ok
 }
 
-// parseVMStat menghitung "Memory Used" ala Activity Monitor: App Memory (halaman anonim dikurangi purgeable)
-// + Wired + Compressed, dibagi memori fisik. Cache file TIDAK dihitung terpakai, sama seperti Activity Monitor.
+// parseVMStat computes "Memory Used" the way Activity Monitor does: App Memory (anonymous pages minus purgeable) + Wired + Compressed, divided by physical
+// memory. The file cache does NOT count as used, same as in Activity Monitor.
 func parseVMStat(out string, total uint64) (float64, bool) {
 	if total == 0 {
 		return 0, false
@@ -127,8 +127,8 @@ type netCounter struct {
 	IP     string
 }
 
-// parseNetstat membaca `netstat -ibn`. Kolom dihitung dari KANAN karena kolom Address kosong pada utun*.
-// Hanya interface ber-IPv4 non-loopback yang dilaporkan (LAN dan Tailscale), bukan puluhan interface tidur.
+// parseNetstat reads `netstat -ibn`. Columns are counted from the RIGHT because the Address column is empty on utun*. Only non-loopback interfaces with IPv4
+// are reported (LAN and Tailscale), not dozens of sleeping interfaces.
 func ParseNetstat(out string) map[string]netCounter {
 	cnt := map[string]netCounter{}
 	ips := map[string]string{}
@@ -172,8 +172,8 @@ type ProcInfo struct {
 	RSSMB float64 `json:"rss_mb"`
 }
 
-// parsePS membaca `ps -Aco pid,pcpu,rss,comm -r` (comm saja: argumen proses bisa memuat rahasia dan tidak ditampilkan).
-// topBy mengambil n proses dengan nilai terbesar menurut key (urutan stabil untuk nilai sama).
+// parsePS reads `ps -Aco pid,pcpu,rss,comm -r` (comm only: process arguments can contain secrets and are not shown).
+// topBy takes the n processes with the largest value by key (stable order for equal values).
 func topBy(all []ProcInfo, n int, key func(ProcInfo) float64) []ProcInfo {
 	c := append([]ProcInfo(nil), all...)
 	sort.SliceStable(c, func(i, j int) bool { return key(c[i]) > key(c[j]) })
@@ -211,7 +211,7 @@ type Collector struct {
 	mu       sync.Mutex
 	prev     map[string]netCounter
 	prevT    time.Time
-	cpuAt    int64 // kapan nilai di last terakhir benar-benar terbaca (0 = belum pernah)
+	cpuAt    int64 // the last time the values in `last` were really read (0 = never)
 	memAt    int64
 	last     struct {
 		CPU, Mem, Disk float64
@@ -220,10 +220,10 @@ type Collector struct {
 	}
 }
 
-// purgeableJS membaca kapasitas "important usage" volume (angka yang dipakai Pengaturan Sistem). Tanpa shell dari string: skrip tetap.
+// purgeableJS reads the "important usage" capacity of the volume (the number System Settings uses). No shell from a string: the script is fixed.
 const purgeableJS = `ObjC.import("Foundation");var r=$.NSURL.fileURLWithPath("/").resourceValuesForKeysError($(["NSURLVolumeAvailableCapacityForImportantUsageKey"]),null);String(ObjC.unwrap(r.objectForKey("NSURLVolumeAvailableCapacityForImportantUsageKey")))`
 
-// parsePurgeable: selisih antara kapasitas "important usage" dan ruang bebas sebenarnya; 0 bila tidak masuk akal.
+// parsePurgeable: the difference between the "important usage" capacity and the real free space; 0 when it makes no sense.
 func parsePurgeable(out string, free uint64) uint64 {
 	v, err := strconv.ParseUint(strings.TrimSpace(out), 10, 64)
 	if err != nil || v <= free {
@@ -236,7 +236,7 @@ func NewCollector(a *core.App) *Collector {
 	return &Collector{a: a, Runner: realRun, Disk: diskUsage}
 }
 
-// DataMount: volume data internal macOS (yang diukur sebagai "Disk" utama).
+// DataMount: the internal data volume of macOS (the one measured as the main "Disk").
 const DataMount = "/System/Volumes/Data"
 
 func diskUsage() (uint64, uint64) {
@@ -249,7 +249,7 @@ func diskUsage() (uint64, uint64) {
 	return st.Blocks * uint64(st.Bsize), st.Bavail * uint64(st.Bsize)
 }
 
-// Sample mengambil satu sampel dan menyimpannya. Nilai yang gagal dibaca TIDAK dikarang: sampel dilewati bila CPU dan memori sama-sama gagal.
+// Sample takes one sample and stores it. A value that could not be read is NOT made up: the sample is skipped when both CPU and memory failed.
 func (c *Collector) Sample(now time.Time) {
 	t := now.Unix()
 	cpu, cpuOK := 0.0, false
@@ -287,7 +287,7 @@ func (c *Collector) Sample(now time.Time) {
 		dt := now.Sub(c.prevT).Seconds()
 		for name, cur := range nets {
 			p, ok := c.prev[name]
-			if !ok || cur.RX < p.RX || cur.TX < p.TX { // interface baru atau penghitung diatur ulang: tidak ada laju
+			if !ok || cur.RX < p.RX || cur.TX < p.TX { // new interface or counter reset: no rate
 				continue
 			}
 			c.a.Store.AddNet(t, name, IfaceLabel(name, cur.IP), float64(cur.RX-p.RX)/dt, float64(cur.TX-p.TX)/dt, int64(cur.RX-p.RX), int64(cur.TX-p.TX))
@@ -295,7 +295,7 @@ func (c *Collector) Sample(now time.Time) {
 	}
 	c.prev, c.prevT = nets, now
 	c.last.Disk, c.last.Load, c.last.Nets = diskPct, load, nets
-	if cpuOK { // yang gagal dibaca memakai nilai sah terakhir, bukan nol: `top` justru melewati batas waktu saat Mac sibuk
+	if cpuOK { // a failed read uses the last valid value, not zero: `top` exceeds its time limit exactly when the Mac is busy
 		c.last.CPU, c.cpuAt = cpu, t
 	}
 	if memOK {
@@ -303,10 +303,10 @@ func (c *Collector) Sample(now time.Time) {
 	}
 }
 
-// sampleTTL: nilai CPU dan memori yang lebih tua dari ini tampil sebagai tidak diketahui.
+// sampleTTL: CPU and memory values older than this are shown as unknown.
 const sampleTTL = 10 * sampleEvery
 
-// sampleAt: waktu nilai CPU dan memori terakhir terbaca (yang lebih tua dari keduanya); 0 = belum ada atau sudah terlalu lama. c.mu terkunci.
+// sampleAt: when the CPU and memory values were last read (the older of the two); 0 = none yet or too long ago. c.mu is locked.
 func (c *Collector) sampleAt(now time.Time) int64 {
 	at := min(c.cpuAt, c.memAt)
 	if now.Unix()-at > int64(sampleTTL/time.Second) {
@@ -315,14 +315,14 @@ func (c *Collector) sampleAt(now time.Time) int64 {
 	return at
 }
 
-// volEvery: pemakaian disk tambahan berubah lambat, jadi dicatat tiap 10 sampel (5 menit), bukan tiap 30 detik.
+// volEvery: the usage of extra disks changes slowly, so it is recorded every 10 samples (5 minutes), not every 30 seconds.
 const volEvery = 10
 
-// SampleVolumes mencatat pemakaian tiap disk tambahan (bukan volume data internal, yang sudah ada di metrics.disk).
+// SampleVolumes records the usage of every extra disk (not of the internal data volume, which is already in metrics.disk).
 func SampleVolumes(a *core.App, now time.Time) {
 	pts, vols := []store.VolPoint{}, volumesInfo(a)
 	if a.Now().Sub(VolumesRead(a)) > volumesTTL {
-		return // gagal dibaca: daftar lama bukan pengukuran baru
+		return // could not be read: the old list is not a new measurement
 	}
 	for _, v := range vols {
 		if v.Mount == DataMount || v.Total == 0 {
@@ -388,7 +388,7 @@ type SystemInfo struct {
 	MemTotal  uint64 `json:"mem_total"`
 	DiskTotal uint64 `json:"disk_total"`
 	DiskFree  uint64 `json:"disk_free"`
-	// Ruang yang boleh dibebaskan macOS sendiri (cache, snapshot); "tersedia" di Pengaturan Sistem = DiskFree + DiskPurgeable.
+	// Space that macOS may free by itself (caches, snapshots); "available" in System Settings = DiskFree + DiskPurgeable.
 	DiskPurgeable uint64     `json:"disk_purgeable"`
 	Volumes       []Volume   `json:"volumes"`
 	Boot          int64      `json:"boot"`
@@ -401,10 +401,10 @@ type SystemInfo struct {
 	Tailnet       string     `json:"tailnet_ip"`
 	Nets          []NetNow   `json:"nets"`
 	Top           []ProcInfo `json:"top"`
-	// TopMem: pemakai memori terbesar (RSS) dari keluaran ps yang sama; nama diringkas tanpa digabung.
+	// TopMem: the largest memory users (RSS) from the same ps output; names are shortened but not merged.
 	TopMem []ProcInfo  `json:"top_mem"`
 	Backup *BackupInfo `json:"backup"`
-	// BackupUnknown: info backup belum terbaca karena disk lokasinya lambat menjawab (HDD USB bangun/macet). Bukan "belum ada backup".
+	// BackupUnknown: the backup info has not been read yet because its disk is slow to answer (USB HDD waking up/stuck). Not the same as "no backups yet".
 	BackupUnknown bool           `json:"backup_unknown,omitempty"`
 	Extra         map[string]any `json:"-"`
 }
@@ -422,14 +422,14 @@ type BackupInfo struct {
 	Count int    `json:"count"`
 	Local bool   `json:"local_only"`
 	Name  string `json:"name"`
-	// Auto/EveryDays: jadwal otomatis dari backup.conf; ambang "backup lama" mengikuti jadwal, bukan angka tetap.
+	// Auto/EveryDays: the automatic schedule from backup.conf; the threshold for an "old backup" follows the schedule, not a fixed number.
 	Auto      bool         `json:"auto"`
 	EveryDays int          `json:"every_days"`
 	Offsite   *OffsiteInfo `json:"offsite,omitempty"`
-	// Loc: nama disk lokasi backup aktif ("" = disk internal). LocMissing: disk lokasinya sedang tidak terpasang; At/Name/Count berasal dari katalog.
+	// Loc: disk name of the active backup location ("" = internal disk). LocMissing: that disk is not mounted now; At/Name/Count come from the catalog.
 	Loc        string `json:"loc,omitempty"`
 	LocMissing bool   `json:"loc_missing,omitempty"`
-	// Skipped: nama mesin database yang tidak ikut backup terakhir (backup sebagian), menurut manifest-nya. Kosong = lengkap.
+	// Skipped: names of the database engines left out of the last backup (a partial backup), according to its manifest. Empty = complete.
 	Skipped []string `json:"skipped,omitempty"`
 }
 
@@ -440,7 +440,7 @@ func backupInfo(a *core.App) *BackupInfo {
 	if loc != "" {
 		root = loc + "/macmini-backup"
 		if !isMountedDir(loc) {
-			// Disk lokasi dicabut: ingatan dari katalog (disk internal), bukan "belum ada backup".
+			// The disk of the location is unplugged: what the catalog remembers (internal disk), not "no backups yet".
 			at, name, count, skipped := catalogNewest(a.Home, loc)
 			if count == 0 {
 				return nil
@@ -521,8 +521,8 @@ func systemInfo(a *core.App) SystemInfo {
 	return si
 }
 
-// BackupReadWait: batas tunggu membaca info backup. Lokasi backup bisa di disk USB yang sedang tidur atau macet;
-// ringkasan sistem dan peringatan (dipegang kunci yang sama) tidak boleh ikut menunggu.
+// BackupReadWait: how long to wait for the backup info. The backup location can be on a USB disk that is asleep or stuck; the system summary and the alerts
+// (held by the same lock) must not wait along with it.
 var BackupReadWait = 3 * time.Second
 
 type bkHolder struct {
@@ -532,9 +532,8 @@ type bkHolder struct {
 	running bool
 }
 
-// backupInfoTimed: baca info backup di goroutine terpisah. Bila lewat batas, kembalikan hasil terakhir yang diketahui;
-// bila belum pernah terbaca, unknown=true (bukan nil yang berarti "belum ada backup"). Pembacaan yang terlambat tetap
-// menyimpan hasilnya untuk panggilan berikutnya, dan hanya satu pembacaan berjalan pada satu waktu.
+// backupInfoTimed: read the backup info in a separate goroutine. After the limit, return the last known result; if it was never read, unknown=true (not nil,
+// which means "no backups yet"). A late read still saves its result for the next call, and only one read runs at a time.
 func backupInfoTimed(a *core.App, wait time.Duration) (*BackupInfo, bool) {
 	h := core.Local[bkHolder](a, "backup-info")
 	h.mu.Lock()
@@ -564,7 +563,7 @@ func backupInfoTimed(a *core.App, wait time.Duration) (*BackupInfo, bool) {
 	}
 }
 
-// cachedSystemInfo: ringkasan sistem dengan cache 8 detik; dipakai hSystem dan peringatan.
+// cachedSystemInfo: the system summary with a cache of 8 seconds; used by hSystem and the alerts.
 func CachedSystemInfo(a *core.App) SystemInfo {
 	st := core.Local[sysState](a, "system")
 	st.mu.Lock()
@@ -587,21 +586,21 @@ type sysState struct {
 	at    time.Time
 }
 
-// colHolder: pengumpul metrik yang sedang berjalan (kosong di tes).
+// colHolder: the metrics collector that is running (empty in tests).
 type colHolder struct{ c *Collector }
 
 func SetCollector(a *core.App, c *Collector) { core.Local[colHolder](a, "collector").c = c }
 
 func ActiveCollector(a *core.App) *Collector { return core.Local[colHolder](a, "collector").c }
 
-// VolHistory: riwayat satu disk tambahan plus apakah sekarang terpasang.
+// VolHistory: the history of one extra disk plus whether it is mounted now.
 type VolHistory struct {
 	store.VolSeries
 	Mounted bool `json:"mounted"`
 }
 
-// volSeries menggabungkan riwayat tersimpan dengan daftar disk yang terpasang sekarang: disk yang baru dicolok dan belum
-// punya sampel tetap muncul (tanpa titik), dan disk yang dicabut tetap terlihat sampai riwayatnya habis.
+// volSeries combines the stored history with the list of disks mounted now: a disk that was just connected and has no samples yet still appears (without
+// points), and an unplugged disk stays visible until its history runs out.
 func volSeries(a *core.App, since, bucket int64) []VolHistory {
 	out := []VolHistory{}
 	seen := map[string]int{}

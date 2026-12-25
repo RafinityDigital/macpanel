@@ -27,28 +27,28 @@ const items = () => screen.queryAllByRole("listitem").map((li) => li.textContent
 const status = () => screen.queryByRole("status")?.textContent;
 
 describe("ListSearch", () => {
-  it("tersembunyi bila daftar kecil dan belum dicari", () => {
+  it("hidden when the list is small and nothing was searched yet", () => {
     render(<Demo items={names(5)} />);
     expect(screen.queryByLabelText("Cari situs")).toBeNull();
     expect(items()).toHaveLength(5);
   });
-  it("tampil bila daftar cukup besar, dengan label terlihat", () => {
+  it("shown when the list is large enough, with a visible label", () => {
     render(<Demo items={names(12)} />);
     expect(screen.getByLabelText("Cari situs")).toBeTruthy();
     expect(status()).toBe("1 sampai 10 dari 12");
   });
-  it("mengetik menyaring, mengembalikan ke halaman 1, dan menyebut jumlah cocok", async () => {
+  it("typing filters, goes back to page 1 and states the number of matches", async () => {
     const u = userEvent.setup();
     render(<Demo items={names(30)} />);
     await u.click(screen.getByRole("button", { name: /Berikutnya/ }));
     expect(items()[0]).toBe("situs-11");
     await u.type(screen.getByLabelText("Cari situs"), "situs-2");
-    expect(items()[0]).toBe("situs-20"); // kembali ke halaman 1 dari hasil saringan
-    expect(items()).toHaveLength(10); // situs-20 sampai situs-29: tepat satu halaman penuh
+    expect(items()[0]).toBe("situs-20"); // back on page 1 of the filtered result
+    expect(items()).toHaveLength(10); // items 20 to 29: exactly one full page
     expect(status()).toBe("10 dari 30 cocok.");
     expect(screen.queryByRole("navigation")).toBeNull();
   });
-  it("tanpa hasil: kotak cari tetap ada supaya bisa dikoreksi, ringkasan menjelaskan", async () => {
+  it("no results: the search box stays so that it can be corrected, and the summary explains", async () => {
     const u = userEvent.setup();
     render(<Demo items={names(12)} />);
     await u.type(screen.getByLabelText("Cari situs"), "zzz");
@@ -57,18 +57,18 @@ describe("ListSearch", () => {
     expect(screen.getByLabelText("Cari situs")).toBeTruthy();
     expect(screen.queryByRole("navigation")).toBeNull();
   });
-  it("ringkasan memakai role status agar dibacakan pembaca layar", () => {
+  it("the summary has role status so that screen readers announce it", () => {
     render(<Demo items={names(12)} />);
     expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
   });
 });
 
 describe("Pager", () => {
-  it("tidak muncul bila hanya satu halaman", () => {
+  it("does not appear when there is only one page", () => {
     render(<Demo items={names(10)} />);
     expect(screen.queryByRole("navigation", { name: "Halaman daftar" })).toBeNull();
   });
-  it("halaman pertama: Sebelumnya nonaktif; terakhir: Berikutnya nonaktif", async () => {
+  it("first page: the Previous button is disabled; last page: the Next button is disabled", async () => {
     const u = userEvent.setup();
     render(<Demo items={names(25)} />);
     const prev = () => screen.getByRole("button", { name: /Sebelumnya/ }) as HTMLButtonElement;
@@ -80,17 +80,17 @@ describe("Pager", () => {
     expect([prev().disabled, next().disabled]).toEqual([false, true]);
     expect(items()).toHaveLength(5);
   });
-  it("REGRESI: sampai di halaman terakhir, fokus pindah ke Sebelumnya (tidak jatuh ke body)", async () => {
+  it("REGRESSION: on reaching the last page, the focus moves to Sebelumnya (it does not fall to body)", async () => {
     const u = userEvent.setup();
     render(<Demo items={names(25)} />);
     const next = screen.getByRole("button", { name: /Berikutnya/ });
     next.focus();
     await u.keyboard("{Enter}");
-    await u.keyboard("{Enter}"); // sekarang di halaman 3, Berikutnya nonaktif
+    await u.keyboard("{Enter}"); // now on page 3, so the Berikutnya button is disabled
     expect(screen.getByText("Halaman 3 dari 3")).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /Sebelumnya/ }));
   });
-  it("REGRESI: kembali ke halaman 1, fokus pindah ke Berikutnya", async () => {
+  it("REGRESSION: back on page 1, the focus moves to Berikutnya", async () => {
     const u = userEvent.setup();
     render(<Demo items={names(25)} />);
     await u.click(screen.getByRole("button", { name: /Berikutnya/ }));
@@ -100,7 +100,7 @@ describe("Pager", () => {
     expect(screen.getByText("Halaman 1 dari 3")).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: /Berikutnya/ }));
   });
-  it("di tengah (bukan batas) fokus tetap di tombol yang ditekan", async () => {
+  it("in the middle (not at an end) the focus stays on the pressed button", async () => {
     const u = userEvent.setup();
     render(<Demo items={names(45)} />);
     const next = screen.getByRole("button", { name: /Berikutnya/ });
@@ -109,15 +109,15 @@ describe("Pager", () => {
     expect(screen.getByText("Halaman 2 dari 5")).toBeTruthy();
     expect(document.activeElement).toBe(next);
   });
-  it("menandai halaman sekarang untuk teknologi bantu", () => {
+  it("marks the current page for assistive technology", () => {
     render(<Demo items={names(25)} />);
     const nav = screen.getByRole("navigation", { name: "Halaman daftar" });
     expect(within(nav).getByText("Halaman 1 dari 3").getAttribute("aria-current")).toBe("page");
   });
 });
 
-describe("useListView: item berubah", () => {
-  it("halaman dijepit bila item berkurang (mis. dihapus) dan tidak menampilkan halaman kosong", async () => {
+describe("useListView: items change", () => {
+  it("the page is clamped when there are fewer items (e.g. after a delete) and no empty page is shown", async () => {
     const u = userEvent.setup();
     const { rerender } = render(<Demo items={names(25)} />);
     await u.click(screen.getByRole("button", { name: /Berikutnya/ }));
@@ -130,7 +130,7 @@ describe("useListView: item berubah", () => {
 });
 
 describe("PagedList", () => {
-  it("merender li dari render() dan memakai pencarian serta halaman", async () => {
+  it("renders the li from render() and uses search and pages", async () => {
     const u = userEvent.setup();
     render(<PagedList items={names(23)} text={(s) => s} label="Cari database" render={(s) => <li key={s}>{s}</li>} />);
     expect(items()).toHaveLength(10);
@@ -138,7 +138,7 @@ describe("PagedList", () => {
     expect(items().every((t) => t?.includes("-2"))).toBe(true);
     expect(items()).toEqual(["situs-20", "situs-21", "situs-22", "situs-23"]);
   });
-  it("daftar kecil: tanpa kotak cari dan tanpa pager", () => {
+  it("small list: no search box and no pager", () => {
     render(<PagedList items={names(3)} text={(s) => s} render={(s) => <li key={s}>{s}</li>} />);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("navigation")).toBeNull();
@@ -160,18 +160,18 @@ describe("tab filter", () => {
       </div>
     );
   }
-  it("menyaring, menjaga angka tab, dan kembali ke halaman 1", async () => {
+  it("filters, keeps the tab counts and goes back to page 1", async () => {
     const u = userEvent.setup();
     render(<F />);
     const bar = screen.getByRole("group", { name: "Filter jenis" });
     expect(within(bar).getByRole("button", { name: /^proxy 3$/ })).toBeTruthy();
-    expect(within(bar).queryByRole("button", { name: /statis/ })).toBeNull(); // 0 item disembunyikan
-    await u.click(screen.getByRole("button", { name: "Berikutnya" })); // halaman 2 dari Semua
+    expect(within(bar).queryByRole("button", { name: /statis/ })).toBeNull(); // a tab with 0 items is hidden
+    await u.click(screen.getByRole("button", { name: "Berikutnya" })); // page 2 of All
     await u.click(within(bar).getByRole("button", { name: /^proxy/ }));
-    expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual(["c-proxy", "d-proxy"]); // halaman 1 lagi
+    expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual(["c-proxy", "d-proxy"]); // page 1 again
     expect(within(bar).getByRole("button", { name: /^proxy/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(bar).getByRole("button", { name: /^php 2$/ })).toBeTruthy(); // angka tidak berubah
+    expect(within(bar).getByRole("button", { name: /^php 2$/ })).toBeTruthy(); // the count does not change
     await u.type(screen.getByRole("searchbox"), "e-");
-    expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual(["e-proxy"]); // filter + cari bersama
+    expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual(["e-proxy"]); // filter + search together
   });
 });

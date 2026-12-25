@@ -18,7 +18,7 @@ func writeDict(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// reasons: alasan yang wajib ada supaya kamus tiruan lengkap.
+// reasons: the reasons that must be there for a fake dictionary to be complete.
 func reasons() string {
 	var b strings.Builder
 	for _, k := range pushReasonKeys {
@@ -38,19 +38,19 @@ func TestPushDictFollowsTheUIDictionary(t *testing.T) {
 	}
 	for _, want := range []string{"DO NOT EDIT", `"Title \"{name}\""`, `"Judul \"{name}\""`, `"temp °C"`} {
 		if !strings.Contains(string(out), want) {
-			t.Errorf("%s tidak ada:\n%s", want, out)
+			t.Errorf("%s is missing:\n%s", want, out)
 		}
 	}
 	if strings.Contains(string(out), "nav.x") {
-		t.Error("kunci yang tidak dipakai pesan ponsel tidak perlu ikut")
+		t.Error("a key that the phone messages do not use should not be included")
 	}
 	id["b.en.ts"] = "  \"push.y\": \"temperature °C\",\n"
 	if again, err := pushDict(writeDict(t, id)); err != nil || string(again) == string(out) {
-		t.Errorf("kamus berubah tetapi tabelnya sama (%v)", err)
+		t.Errorf("the dictionary changed but the table stayed the same (%v)", err)
 	}
 }
 
-// Bentuk yang tidak terbaca harus menggagalkan generator, bukan hilang diam-diam dari pesan.
+// A form that cannot be read must make the generator fail, not silently disappear from the messages.
 func TestPushDictRefusesWhatItCannotRead(t *testing.T) {
 	base := func() map[string]string {
 		return map[string]string{"a.id.ts": "  \"alert.x.t\": \"a\",\n" + reasons(), "a.en.ts": "  \"alert.x.t\": \"b\",\n" + reasons()}
@@ -68,7 +68,7 @@ func TestPushDictRefusesWhatItCannotRead(t *testing.T) {
 		m := base()
 		change(m)
 		if out, err := pushDict(writeDict(t, m)); err == nil {
-			t.Errorf("%s: harus gagal, malah:\n%s", name, out)
+			t.Errorf("%s: should fail, instead got:\n%s", name, out)
 		}
 	}
 }

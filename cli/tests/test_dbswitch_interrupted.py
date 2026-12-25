@@ -1,7 +1,7 @@
-"""Pindah versi mayor yang terputus: keluaran tertutup, sinyal, dan proses yang mati di tiap langkah, lalu `lab db recover` dan percobaan ulang.
+"""An interrupted major version switch: closed output, signals, and a process that dies at every step, then `lab db recover` and another attempt.
 
-Mesin tiruan (`World`) memodelkan yang nyata: brew services, launchd yang membaca plist saat dimuat, port live, folder data, beku tulis (tersimpan
-di berkas pada PostgreSQL, hilang saat restart pada MySQL/MariaDB), server sementara yang tertinggal, dan reboot. Tidak ada biner database yang jalan.
+The fake machine (`World`) models the real one: brew services, launchd reading the plist when it is loaded, the live port, data folders, the write freeze
+(kept in a file on PostgreSQL, gone after a restart on MySQL/MariaDB), a temporary server left behind, and a reboot. No database binary is run.
 """
 
 import os
@@ -26,16 +26,16 @@ DEAD = 2**22 + 12345
 
 
 class Killed(BaseException):
-    """SIGKILL atau listrik padam: setelah ini tidak ada satu pun tindakan yang boleh berpengaruh."""
+    """SIGKILL or a power cut: after this, not a single action may have any effect."""
 
 
 class World:
     def __init__(self, tmp, monkeypatch, eng, src, dst, kind=None):
         self.eng, self.src_ver, self.dst_ver, self.var, self.home = eng, src, dst, tmp / "var", tmp
         self.kill_at, self.dead, self.steps = None, False, []
-        self.running = {}  # kunci layanan (formula brew atau label launchd) -> (versi, folder data)
-        self.registered = {}  # layanan yang dinyalakan lagi oleh launchd setelah reboot
-        self.temp = None  # folder data server sementara yang sedang jalan
+        self.running = {}  # service key (brew formula or launchd label) -> (version, data folder)
+        self.registered = {}  # services that launchd starts again after a reboot
+        self.temp = None  # data folder of the temporary server that is running
         self.frozen_mem = False
         self.agents = tmp / "Library/LaunchAgents"
         self.agents.mkdir(parents=True)
@@ -60,7 +60,7 @@ class World:
             for n in ("initdb", "mysqld", "mariadbd"):
                 (b / n).touch()
             (tmp / "share" / dbver.formula(eng, v)).mkdir(parents=True)
-        # keadaan awal: versi lama melayani
+        # initial state: the old version is serving
         self.data = self.var / (f"postgresql@{src}" if eng == "pgsql" else eng if self.kind == dbver.SERVICE_DEFAULT[eng] else f"{eng}-{src}")
         self.mkdata(self.data, src, user=True)
         self.label = dbver.LAUNCHD_LABEL.get(eng)
@@ -93,13 +93,13 @@ class World:
         (d / "PG_VERSION").write_text(ver)
         (d / "isi.txt").write_text(f"data versi {ver}")
 
-    # ---- mati
+    # ---- dying
     def alive(self):
         if self.dead:
             raise Killed
 
     def step(self, name):
-        """Titik mati berada tepat SESUDAH langkah `name` selesai."""
+        """The point of death is right AFTER step `name` has finished."""
         self.steps.append(name)
         if self.kill_at == name:
             self.dead = True
@@ -185,7 +185,7 @@ class World:
             self.step("verify")
         return DBS
 
-    # ---- layanan
+    # ---- services
     def brew(self, act, formula):
         ver = formula.split("@")[1]
         self.running.pop(formula, None)
@@ -226,7 +226,7 @@ class World:
 
     def reboot(self):
         self.running, self.frozen_mem = {}, False
-        self.temp = None  # server sementara tidak hidup lagi; postmaster.pid-nya tertinggal
+        self.temp = None  # the temporary server does not come back; its postmaster.pid is left behind
         for k, v in self.registered.items():
             if "@" in k:
                 self.running[k] = v
@@ -271,7 +271,7 @@ CASES = {
     "pgsql": ("pgsql", "17", "18", None),
     "mariadb": ("mariadb", "11.8", "12.3", None),
     "mysql": ("mysql", "8.4", "9.0", None),  # brew -> launchd
-    "mysql-2": ("mysql", "9.0", "9.4", "launchd"),  # pindah kedua: sudah launchd
+    "mysql-2": ("mysql", "9.0", "9.4", "launchd"),  # second switch: already on launchd
 }
 
 
@@ -283,8 +283,8 @@ def world(request, tmp_path, monkeypatch):
 def test_the_model_switches_cleanly(world):
     world.switch()
     assert world.serving()[0] == world.dst_ver == dbver.active(world.eng) and not world.lock.exists()
-    assert (world.data / "isi.txt").read_text() == f"data versi {world.src_ver}", "data lama tidak dihapus"
-    assert list(world.scratch.iterdir()) == [], "folder kerja server sementara tertinggal"
+    assert (world.data / "isi.txt").read_text() == f"data versi {world.src_ver}", "the old data must not be deleted"
+    assert list(world.scratch.iterdir()) == [], "the working folder of the temporary server was left behind"
 
 
 def test_finishing_needs_the_target_to_be_the_one_serving(world):
@@ -297,22 +297,22 @@ POINTS = ["prepare", "freeze", "migrate", "stop_src", "config", "activate", "ver
 @pytest.mark.parametrize("reboot", [False, True], ids=["proses-mati", "reboot"])
 @pytest.mark.parametrize("point", POINTS)
 def test_killed_at_every_step_then_recovered_then_retried(world, point, reboot):
-    """Sesudah `lab db recover --yes`: versi yang tercatat aktif melayani dan bisa ditulis, ATAU pemulihan menolak dan menyebut versi yang sedang
-    melayani. Tidak pernah "pulih" padahal versi lain yang melayani. Percobaan ulang tidak boleh terhalang sisa percobaan pertama."""
+    """After `lab db recover --yes`: the version recorded as active serves and can be written to, OR the recovery refuses and names the version that is
+    serving. Never "recovered" while another version is the one serving. Another attempt must not be blocked by leftovers of the first one."""
     if point == "config" and world.eng == "pgsql" or point == "save_service" and world.eng != "mysql":
-        pytest.skip("langkah ini tidak ada pada mesin ini")
+        pytest.skip("this step does not exist for this engine")
     world.switch(kill_at=point)
     if reboot:
         world.reboot()
     found = {c for c, _ in rc.diagnose(world.probes())}
-    if point == "save":  # semuanya selesai, tinggal kuncinya
+    if point == "save":  # everything is done, only the lock is left
         assert world.recover() and world.serving()[0] == world.dst_ver == dbver.active(world.eng)
         return
     if world.serving() and world.serving()[0] == world.dst_ver:
         assert "drift" in found, f"versi {world.dst_ver} melayani tetapi yang tercatat {dbver.active(world.eng)}, dan diagnosisnya: {found}"
         with pytest.raises(sw.SwitchError, match=re.escape(world.dst_ver)):
             world.recover()
-        assert world.finish(world.dst_ver) is True, "menjalankan ulang pindah versi ke versi yang sudah melayani harus menyelesaikannya"
+        assert world.finish(world.dst_ver) is True, "running the version switch again to the version that already serves must complete it"
         assert dbver.active(world.eng) == world.dst_ver and dbver.service_kind("mysql") == ("launchd" if world.eng == "mysql" else "brew")
         assert world.recover() == ["kunci basi dibersihkan"] and rc.diagnose(world.probes()) == []
         return
@@ -321,11 +321,11 @@ def test_killed_at_every_step_then_recovered_then_retried(world, point, reboot):
     assert world.serving() == (world.src_ver, str(world.data)), f"yang melayani: {world.serving()}"
     assert not p.frozen() and not world.lock.exists()
     assert (world.data / "isi.txt").read_text() == f"data versi {world.src_ver}"
-    world.switch()  # percobaan ulang
+    world.switch()  # another attempt
     assert world.serving()[0] == world.dst_ver == dbver.active(world.eng)
 
 
-# ---------------------------------------------------------------- keluaran tertutup dan sinyal
+# ---------------------------------------------------------------- closed output and signals
 
 
 STEPS = ["prepare", "freeze", "stop_src", "activate"]
@@ -342,8 +342,8 @@ def plain(tmp_path, monkeypatch):
 @pytest.mark.parametrize("fail", [None, *STEPS])
 @pytest.mark.parametrize("nth", range(1, 7))
 def test_a_closed_output_never_skips_the_rollback(plain, fail, nth):
-    """Panel berhenti atau Terminal ditutup di tengah jalan: pipa keluaran tertutup dan setiap print melempar BrokenPipeError. Baris pertama blok
-    pemulihan adalah print, jadi dulu database ditinggal beku atau mati."""
+    """The panel stops or Terminal is closed halfway: the output pipe is closed and every print raises BrokenPipeError. The first line of the recovery block is
+    a print, so the database used to be left frozen or stopped."""
     n = []
 
     def log(m):
@@ -390,10 +390,10 @@ else:
 @pytest.mark.parametrize(
     ("sigs", "want"),
     [
-        ([signal.SIGHUP], "selesai"),  # Terminal ditutup atau ssh putus: pindah versi diteruskan sampai selesai
-        ([signal.SIGTERM], "SwitchError"),  # diminta berhenti: kembali ke versi lama dulu
+        ([signal.SIGHUP], "selesai"),  # Terminal closed or ssh dropped: the version switch goes on until it is finished
+        ([signal.SIGTERM], "SwitchError"),  # asked to stop: go back to the old version first
         ([signal.SIGINT], "SwitchError"),
-        ([signal.SIGINT, signal.SIGINT, signal.SIGINT], "SwitchError"),  # Ctrl+C ditekan lagi saat pemulihan sedang berjalan
+        ([signal.SIGINT, signal.SIGINT, signal.SIGINT], "SwitchError"),  # Ctrl+C pressed again while the recovery is running
         ([signal.SIGTERM, signal.SIGINT, signal.SIGHUP], "SwitchError"),
     ],
     ids=["hup", "term", "int", "int-berulang", "campur"],
@@ -420,11 +420,11 @@ def test_signals_never_leave_the_database_down(tmp_path, sigs, want):
         assert got[-4:-1] == ["discard", "restart_src", "unfreeze"], got
 
 
-# ---------------------------------------------------------------- kunci
+# ---------------------------------------------------------------- lock
 
 
 def test_a_lock_whose_pid_now_belongs_to_another_program_is_stale(tmp_path, monkeypatch):
-    """Setelah reboot nomor pid dipakai ulang. Dulu: "pindah versi masih berjalan", jadi `recover` menolak bekerja dan percobaan ulang ditolak."""
+    """After a reboot pid numbers are reused. Before: "a version switch is still running", so `recover` refused to work and another attempt was refused."""
     w = World(tmp_path, monkeypatch, *CASES["mariadb"])
     other = subprocess.Popen(["/bin/sleep", "60"])
     try:

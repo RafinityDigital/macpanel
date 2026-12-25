@@ -1,13 +1,13 @@
 import { t, currentTld } from "../../i18n";
 import { errMsg } from "../../serverText";
 
-// Logika murni untuk pengaturan notifikasi ponsel (ntfy). Aturan topik dan server sama dengan server.
+// Pure logic for the phone notification settings (ntfy). The rules for the topic and the server are the same as on the server.
 
 export interface NotifyCfg {
   enabled: boolean;
   server: string;
   min: "bad" | "warn";
-  /** Bahasa pesan. "" = belum pernah diatur; tidak ada di server lama. */
+  /** Message language. "" = never set; absent on an old server. */
   lang?: string;
   topic_set: boolean;
   last: { at: number; ok: boolean; error?: string };
@@ -18,7 +18,7 @@ export const TOPIC_RE = /^[A-Za-z0-9_-]{16,64}$/;
 
 export const topicError = (topic: string): string => (TOPIC_RE.test(topic) ? "" : t("settings.notify.topicErr"));
 
-/** Alamat server: harus https dan bukan alamat internal. Server tetap memeriksa ulang; ini hanya agar galat muncul sebelum menyimpan. */
+/** Server address: must be https and not an internal address. The server still checks again; this only makes errors appear before saving. */
 export function serverError(raw: string): string {
   let u: URL;
   try {
@@ -37,7 +37,7 @@ export function serverError(raw: string): string {
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
 
-/** Topik acak 24 karakter (144 bit) dari sumber acak aman. Alfabet 64 karakter, jadi pemetaan byte tanpa bias (256 habis dibagi 64). */
+/** Random topic of 24 characters (144 bits) from a secure random source. The alphabet has 64 characters, so the byte mapping has no bias (64 divides 256). */
 export function genTopic(rand: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
   return Array.from(rand(24), (b) => ALPHABET[b % 64]).join("");
 }

@@ -1,6 +1,6 @@
 export type TaskType = "shell" | "url" | "php" | "node" | "python" | "cmd";
 
-/** Perintah tugas tersimpan dengan path absolut  (mis. /opt/homebrew/opt/php@8.3/bin/php artisan ...); ambil jenis dan teks ringkas untuk tabel. */
+/** Task commands are stored with an absolute path (e.g. /opt/homebrew/opt/php@8.3/bin/php artisan ...); gets the type and a short text for the table. */
 export function parseTaskCommand(raw: string): { type: TaskType; text: string } {
   const cmd = raw.trim();
   if (cmd.startsWith("[shell]")) return { type: "shell", text: cmd.slice(7).trim() };

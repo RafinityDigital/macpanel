@@ -48,7 +48,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("tab Firewall & port", () => {
-  it("port yang aturannya berlaku tampil Diblokir, SSH terdaftar tanpa tombol blokir", async () => {
+  it("a port whose rule is in effect shows as Diblokir, SSH is listed without a block button", async () => {
     render(<SecurityTab />);
     await waitFor(() => expect(row("RustDesk").textContent).toContain("Diblokir"));
     await waitFor(() => expect(row("SSH").textContent).toContain("Login butuh kunci"));
@@ -58,7 +58,7 @@ describe("tab Firewall & port", () => {
     expect(screen.getByText("1 layanan lain hanya bisa dibuka dari Mac ini")).toBeTruthy();
   });
 
-  it("Blokir dari LAN: dialog, satu permintaan, barisnya berubah jadi Diblokir dan hasilnya mendapat fokus", async () => {
+  it("blocking from the LAN: a dialog, one request, the row changes to Diblokir and the result gets the focus", async () => {
     render(<SecurityTab />);
     const btn = await screen.findByRole("button", { name: "Blokir port 8025 dari jaringan rumah" });
     onPost = () => { data["/api/firewall"] = fw({ active: [8025, 21118] }, [{ port: 8025, mode: "tailnet" }, { port: 21118, mode: "tailnet" }]); };
@@ -73,7 +73,7 @@ describe("tab Firewall & port", () => {
     expect(document.activeElement?.textContent).toContain("Port 8025 sekarang diblokir");
   });
 
-  it("blokir yang gagal: dialog tetap terbuka dengan sebabnya, baris tidak berubah", async () => {
+  it("a failed block: the dialog stays open with the reason, the row does not change", async () => {
     render(<SecurityTab />);
     onPost = () => { throw new Error("helper menolak"); };
     fireEvent.click(await screen.findByRole("button", { name: "Blokir port 8025 dari jaringan rumah" }));
@@ -83,21 +83,21 @@ describe("tab Firewall & port", () => {
     expect(row("mailpit").textContent).toContain("Perlu perhatian");
   });
 
-  it("tombol Pertahankan tetap ada dan bekerja walau semua muat ulang gagal", async () => {
+  it("the Pertahankan button stays and works even when every reload fails", async () => {
     data["/api/firewall"] = fw({ pending: { until: Date.now() / 1000 + 50 } });
     render(<SecurityTab />);
     const keep = await screen.findByRole("button", { name: "Pertahankan" });
-    // paling atas di tab: waktunya terbatas, dan di ponsel kartu port ada jauh di bawah
+    // at the very top of the tab: its time is limited, and on a phone the port card is far down
     expect(keep.compareDocumentPosition(document.querySelector(".card")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.activeElement!.contains(keep)).toBe(true);
     for (const p of Object.keys(data)) data[p] = new Error("putus");
     await act(async () => { await refreshAll(); });
-    expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(3); // ketiga kartu melaporkan gagal memuat
+    expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(3); // all three cards report that loading failed
     fireEvent.click(screen.getByRole("button", { name: "Pertahankan" }));
     await waitFor(() => expect(posts).toEqual([{ path: "/api/firewall/confirm", body: {} }]));
   });
 
-  it("fokus: yang sudah menunggu saat tab dibuka tidak merebutnya dari bilah tab; yang baru ditambah membawanya ke Pertahankan", async () => {
+  it("focus: one that was already waiting when the tab opens does not take it from the tab bar; a newly added one moves it to Pertahankan", async () => {
     const pending = fw({ pending: { until: Date.now() / 1000 + 50 } });
     const page = () => render(<><button>bilah</button><SecurityTab /></>);
     const bar = () => screen.getByRole("button", { name: "bilah" });
@@ -118,7 +118,7 @@ describe("tab Firewall & port", () => {
     expect(document.activeElement!.contains(screen.getByRole("button", { name: "Pertahankan" }))).toBe(true);
   });
 
-  it("Pertahankan: klik kedua diabaikan, lalu fokus pindah ke hasilnya karena tombolnya hilang", async () => {
+  it("Pertahankan: a second click is ignored, then the focus moves to the result because the button is gone", async () => {
     data["/api/firewall"] = fw({ pending: { until: Date.now() / 1000 + 50 } });
     render(<SecurityTab />);
     const keep = await screen.findByRole<HTMLButtonElement>("button", { name: "Pertahankan" });
@@ -133,7 +133,7 @@ describe("tab Firewall & port", () => {
     await waitFor(() => expect(document.activeElement?.className).toContain("ex-note"));
   });
 
-  it("Cabut tanda tidak dimatikan saat menunggu, dan klik kedua tidak mengirim permintaan lagi", async () => {
+  it("Cabut tanda is not disabled while waiting, and a second click does not send another request", async () => {
     render(<SecurityTab />);
     const b = await screen.findByRole<HTMLButtonElement>("button", { name: /^Cabut tanda/, hidden: true });
     fireEvent.click(b);
@@ -144,17 +144,17 @@ describe("tab Firewall & port", () => {
     expect(posts).toEqual([{ path: "/api/exposure/revoke", body: { entry: "?:22" } }]);
   });
 
-  it("aturan yang tidak berlaku menyebut langkah berikutnya", async () => {
+  it("a rule that is not in effect names the next step", async () => {
     data["/api/firewall"] = fw({ active: [] }, [{ port: 21118, mode: "tailnet" }]);
     render(<SecurityTab />);
     await screen.findByText(/^Aturan bertanda Tidak berlaku/);
-    expect(within(card("Port yang diblokir")).getByText("lab firewall install", { selector: "code" })).toBeTruthy(); // bisa disalin, bukan di tengah kalimat
+    expect(within(card("Port yang diblokir")).getByText("lab firewall install", { selector: "code" })).toBeTruthy(); // copyable, not in mid-sentence
   });
 
   it.each([
     ["helper belum terpasang", { installed: false, reachable: false, active: [] }, /aktif setelah helper firewall terpasang/],
     ["pf mati", { pf_enabled: false }, /firewall paket macOS \(pf\) mati/],
-  ])("tombol Blokir tidak hilang saat %s: mati, dengan sebabnya", async (_n, h, why) => {
+  ])("the Blokir button does not disappear when %s: it is disabled, with the reason", async (_n, h, why) => {
     data["/api/firewall"] = fw(h, []);
     render(<SecurityTab />);
     const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Blokir port 8025 dari jaringan rumah" });
@@ -163,7 +163,7 @@ describe("tab Firewall & port", () => {
     expect(within(row("SSH")).queryByRole("button")).toBeNull();
   });
 
-  it("blokir semua perangkat selalu dikirim dengan pembatalan otomatis 60 detik", async () => {
+  it("a block for all devices is always sent with an automatic revert after 60 seconds", async () => {
     render(<SecurityTab />);
     fireEvent.click(await screen.findByRole("button", { name: "Tambah aturan" }));
     fireEvent.change(screen.getByLabelText("Port"), { target: { value: "8080" } });
@@ -173,7 +173,7 @@ describe("tab Firewall & port", () => {
     await waitFor(() => expect(posts).toEqual([{ path: "/api/firewall/rules", body: { port: 8080, mode: "none", revert_after: 60 } }]));
   });
 
-  it("port 22 ditolak di formulir, dan 443 hanya boleh dari jaringan rumah", async () => {
+  it("port 22 is refused in the form, and 443 may only be blocked from the home network", async () => {
     render(<SecurityTab />);
     fireEvent.click(await screen.findByRole("button", { name: "Tambah aturan" }));
     const go = () => screen.getByRole<HTMLButtonElement>("button", { name: "Blokir" });
@@ -185,15 +185,15 @@ describe("tab Firewall & port", () => {
     expect(go().disabled).toBe(true);
   });
 
-  it("status SSH gagal dibaca: dua kartu lain tetap tampil", async () => {
+  it("the SSH status could not be read: the other two cards still show", async () => {
     data["/api/sys/security"] = new Error("gagal baca");
     render(<SecurityTab />);
     await waitFor(() => expect(row("mailpit")).toBeTruthy());
     expect(within(card("Login SSH")).getByRole("alert")).toBeTruthy();
-    expect(row("SSH").textContent).not.toContain("kunci"); // tidak tahu, jadi tidak menjanjikan
+    expect(row("SSH").textContent).not.toContain("kunci"); // unknown, so it promises nothing
   });
 
-  it("SSH mati: kartunya mengatakannya, dan 'Diizinkan' tidak diberi nada bahaya", async () => {
+  it("SSH off: the card says so, and 'Allowed' does not get a danger tone", async () => {
     data["/api/sys/security"] = { firewall: true, ssh: { password_auth: opt("yes", true), root_login: opt("no"), kbd_interactive: opt("yes", true), unreadable: [] } };
     const v = data["/api/exposure"] as { items: { port: number }[] };
     v.items = v.items.filter((i) => i.port !== 22);
@@ -207,7 +207,7 @@ describe("tab Firewall & port", () => {
     ["belum diperiksa", { now: null, items: [] }],
     ["pemeriksaan sudah lama", { stale: true, items: [] }],
     ["alamat tidak terbaca", { now: { at: 1, lan_ip: null, errors: [] }, items: [] }],
-  ])("SSH tidak disebut mati bila %s", async (_n, over) => {
+  ])("SSH is not reported as off when %s", async (_n, over) => {
     data["/api/sys/security"] = { firewall: true, ssh: { password_auth: opt("yes", true), root_login: opt("no"), kbd_interactive: opt("no"), unreadable: [] } };
     data["/api/exposure"] = { ...(data["/api/exposure"] as object), ...over };
     render(<SecurityTab />);
@@ -215,7 +215,7 @@ describe("tab Firewall & port", () => {
     expect(card("Login SSH").querySelector(".chip-bad")).toBeTruthy();
   });
 
-  it("yang ditandai wajar disebut namanya, bukan '?:22', dan punya bagiannya sendiri", async () => {
+  it("entries marked as intended are shown by name, not as '?:22', and have a section of their own", async () => {
     render(<SecurityTab />);
     const revoke = await screen.findByRole("button", { name: /^Cabut tanda\s*SSH port 22$/ });
     expect(revoke.closest("details")!.querySelector("summary")!.textContent).toContain("Yang ditandai wajar");
@@ -225,7 +225,7 @@ describe("tab Firewall & port", () => {
     expect(posts).toEqual([{ path: "/api/exposure/revoke", body: { entry: "?:22" } }]);
   });
 
-  it("helper usang bisa dipasang ulang dari panel, tidak hanya lewat Terminal", async () => {
+  it("an outdated helper can be reinstalled from the panel, not only through Terminal", async () => {
     data["/api/firewall"] = fw({ outdated: true });
     render(<SecurityTab />);
     fireEvent.change(await screen.findByLabelText("Kata sandi login Mac"), { target: { value: "rahasia" } });
@@ -233,7 +233,7 @@ describe("tab Firewall & port", () => {
     await waitFor(() => expect(posts).toEqual([{ path: "/api/firewall/install", body: { password: "rahasia" } }]));
   });
 
-  it("port yang sudah punya aturan: pilihan yang sama ditolak, pilihan lain mengatakan aturannya diganti", async () => {
+  it("a port that already has a rule: the same choice is refused, another choice says that the rule is replaced", async () => {
     render(<SecurityTab />);
     fireEvent.click(await screen.findByRole("button", { name: "Tambah aturan" }));
     const go = () => screen.getByRole<HTMLButtonElement>("button", { name: "Blokir" });
@@ -245,7 +245,7 @@ describe("tab Firewall & port", () => {
     expect(card("Port yang diblokir").textContent).toContain("menggantikannya");
   });
 
-  it("aturan yang tertulis tetapi tidak berlaku boleh dikirim lagi", async () => {
+  it("a rule that is written but not in effect may be sent again", async () => {
     data["/api/firewall"] = fw({ active: [] });
     render(<SecurityTab />);
     fireEvent.click(await screen.findByRole("button", { name: "Tambah aturan" }));
@@ -253,7 +253,7 @@ describe("tab Firewall & port", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Blokir" }).disabled).toBe(false);
   });
 
-  it("hapus aturan: hasilnya mendapat fokus karena barisnya sudah tidak ada", async () => {
+  it("removing a rule: the result gets the focus because the row is gone", async () => {
     render(<SecurityTab />);
     fireEvent.click(await screen.findByRole("button", { name: /^Hapus aturan\s*21118$/ }));
     const dlg = screen.getByRole("dialog");
@@ -263,7 +263,7 @@ describe("tab Firewall & port", () => {
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Aturan port 21118 dihapus."));
   });
 
-  it("hapus helper: dialog menyebut port mana yang terbuka lagi", async () => {
+  it("removing the helper: the dialog names the ports that open up again", async () => {
     render(<SecurityTab />);
     fireEvent.click(await screen.findByRole("button", { name: "Hapus helper dan semua aturan" }));
     expect(screen.getByRole("dialog").textContent).toContain("Port yang terbuka lagi ke jaringan rumah: 21118.");

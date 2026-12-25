@@ -3,13 +3,13 @@ package hardware
 import "math"
 
 const (
-	minSpanDays   = 1.0  // butuh data minimal sehari: tren dari beberapa jam hanya menangkap satu unduhan
-	minPoints     = 24   // dan cukup titik
-	flatPctPerDay = 0.02 // di bawah ini dianggap stabil
-	maxDays       = 3650 // lebih dari 10 tahun tidak berarti
+	minSpanDays   = 1.0  // needs at least one day of data: a trend over a few hours only catches a single download
+	minPoints     = 24   // and enough points
+	flatPctPerDay = 0.02 // below this it counts as stable
+	maxDays       = 3650 // more than 10 years means nothing
 )
 
-// Forecast: perkiraan kapan disk penuh dari tren linear pemakaian disk (persen).
+// Forecast: an estimate of when the disk will be full, from the linear trend of the disk usage (percent).
 type Forecast struct {
 	OK         bool     `json:"ok"`
 	Reason     string   `json:"reason,omitempty"`
@@ -20,8 +20,8 @@ type Forecast struct {
 	SpanDays   float64  `json:"span_days"`
 }
 
-// ForecastDisk memakai regresi kuadrat terkecil. pts = [waktu detik, persen terpakai]. R2 rendah berarti
-// pemakaian naik-turun tidak beraturan (mis. sering hapus), jadi perkiraan tidak boleh dijadikan alert.
+// ForecastDisk uses least-squares regression. pts = [time in seconds, percent used]. A low R2 means that the usage goes up and down irregularly (e.g. frequent
+// deletes), so the forecast must not become an alert.
 func ForecastDisk(pts [][2]float64, totalBytes uint64) Forecast {
 	f := Forecast{}
 	n := len(pts)
@@ -51,7 +51,7 @@ func ForecastDisk(pts [][2]float64, totalBytes uint64) Forecast {
 	if vy := fn*syy - sy*sy; vy > 0 {
 		f.R2 = math.Round(((fn*sxy-sx*sy)*(fn*sxy-sx*sy)/(den*vy))*100) / 100
 	} else {
-		f.R2 = 1 // semua nilai sama: garis datar sempurna
+		f.R2 = 1 // all values are equal: a perfectly flat line
 	}
 	f.OK = true
 	f.PctPerDay = math.Round(slope*1000) / 1000

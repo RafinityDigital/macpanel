@@ -8,8 +8,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// nginx menolak direktif skalar yang muncul dua kali di satu blok, termasuk yang datang dari include. Situs proxy yang disimpan lewat panel
-// memuat proxy.conf (proxy_read_timeout 300s) DAN batas waktunya sendiri, jadi `nginx -t` selalu gagal dan pengaturannya tidak pernah tersimpan.
+// nginx refuses a scalar directive that appears twice in one block, also when it comes from an include. A proxy site saved in the panel used to contain
+// proxy.conf (proxy_read_timeout 300s) AND its own timeout, so `nginx -t` always failed and its settings were never saved.
 func TestProxySiteHasNoDuplicateDirective(t *testing.T) {
 	a := &core.App{NginxDir: "/mp/server/nginx", CertDir: "/certs", LogDir: "/logs", TLD: "lab", Wwwroot: t.TempDir(), SitesDir: t.TempDir()}
 	conf, err := Generate(a, "api", Model{Mode: "proxy", Target: "3000", MaxBody: 10, ReadTimeout: 45, ForceHTTPS: true})
@@ -17,7 +17,7 @@ func TestProxySiteHasNoDuplicateDirective(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := CheckConf(a, "api", conf); err != nil {
-		t.Fatalf("aturan editor menolak hasil panel sendiri: %v", err)
+		t.Fatalf("the editor rules reject the panel's own output: %v", err)
 	}
 	snip, err := os.ReadFile("../../nginx/snippets/proxy.conf")
 	if err != nil {
@@ -50,17 +50,17 @@ func TestProxySiteHasNoDuplicateDirective(t *testing.T) {
 						continue
 					}
 					if _, dup := seen[d.Name]; dup {
-						t.Errorf("direktif ganda di location /: %s", d.Name)
+						t.Errorf("duplicate directive in location /: %s", d.Name)
 					}
 					seen[d.Name] = strings.Join(d.Args, " ")
 				}
 			}
 			if seen["proxy_read_timeout"] != "45s" || seen["proxy_buffering"] != "off" || seen["proxy_http_version"] != "1.1" || headers != 6 {
-				t.Errorf("pengaturan proxy tidak lengkap: %v, %d header", seen, headers)
+				t.Errorf("incomplete proxy settings: %v, %d headers", seen, headers)
 			}
 		}
 	}
 	if checked != 1 {
-		t.Fatalf("location / diperiksa %d kali", checked)
+		t.Fatalf("location / was checked %d times", checked)
 	}
 }

@@ -7,7 +7,7 @@ import { useT } from "../i18n";
 
 export default function Sites({ sub }: { sub: string }) {
   const t = useT();
-  // Hasil "Tambah situs" ikut pindah ke halaman situs yang baru. Tanpa ini pengguna mendarat di sana tanpa tahu nama databasenya dan di mana kata sandinya.
+  // The result of "Add site" moves along to the new site's page. Without it the user lands there not knowing the database name or where its password is.
   const [made, setMade] = useState<{ name: string; db: string; git: boolean } | null>(null);
   useExpire(made, () => setMade(null));
   if (!sub) return <SiteList onMade={(name, db, from) => setMade({ name, db: db ?? "", git: from === "git" })} />;
@@ -17,6 +17,6 @@ export default function Sites({ sub }: { sub: string }) {
     : mine.db
       ? { tone: "ok" as const, text: t("dev.site.madeDb", { name: sub, db: mine.db }), link: { href: "#/database", text: t("nav.databases") } }
       : { tone: "ok" as const, text: t(mine.git ? "src.g.made" : "dev.site.made", { name: sub }) };
-  // key: pindah situs (gandakan, pencarian global) memasang ulang semuanya. Tanpa ini formulir situs lama tetap terisi dan "Simpan" menulisnya ke situs baru.
+  // key: another site (duplicate, global search) mounts everything again. Without it the old site's form stays filled in and "Save" writes it to the new site.
   return <SiteDetail key={sub} name={sub} start={mine?.git ? "deploy" : undefined} notice={<PageNote note={note} onClose={() => setMade(null)} />} />;
 }

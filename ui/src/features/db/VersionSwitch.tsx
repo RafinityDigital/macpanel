@@ -6,7 +6,7 @@ import { Alert, Chip, ConfirmDialog, EmptyState, Modal, State, useLoad } from ".
 import { useT } from "../../i18n";
 import { confirmWord, defaultPick, hasInstalledNewer, rowState, selectable, type DbEngine, type Mode, type VersionsResp } from "./versionModel";
 
-/** "Ganti versi" ala aaPanel: daftar versi, pilih satu, lalu alur terpandu (pasang, latih, ganti) yang berjalan sebagai job. */
+/** "Change version" in the style of aaPanel: a list of versions, pick one, then a guided flow (install, rehearse, switch) that runs as a job. */
 export function VersionSwitch({ engine, onClose, onDone }: { engine: DbEngine; onClose: () => void; onDone: () => void }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<VersionsResp>(`/api/db/${engine}/versions`), [engine]);

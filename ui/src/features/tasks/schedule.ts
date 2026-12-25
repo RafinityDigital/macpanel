@@ -1,5 +1,5 @@
-// Jadwal cron untuk form tugas: ekspresi dari pilihan, validasi, uraian bahasa Indonesia, dan 3 waktu jalan berikutnya.
-// Aturannya sengaja sama dengan cli/labcli/cronspec.py (yang berwenang); di sini hanya untuk umpan balik cepat sebelum kirim.
+// Cron schedule for the task form: the expression from the choices, validation, a description in Indonesian, and the next 3 run times.
+// The rules are deliberately the same as in cli/labcli/cronspec.py (which is authoritative); here they only give quick feedback before sending.
 import { t } from "../../i18n";
 
 export type Mode = "minutes" | "hours" | "hourly" | "daily" | "weekly" | "monthly" | "custom" | "boot";
@@ -21,10 +21,10 @@ const monthLong = (i: number): string => t(`dev.sch.month.${i}`);
 
 export interface Pick {
   mode: Mode;
-  n: string; // menit atau jam
-  minute: string; // menit ke-
+  n: string; // minutes or hours
+  minute: string; // minute number
   time: string; // HH:MM
-  days: number[]; // 0 = Minggu
+  days: number[]; // 0 = Sunday
   dom: string; // tanggal 1-31
   cron: string;
 }
@@ -38,7 +38,7 @@ const hm = (s: string): [number, number] | null => {
   return m ? [Number(m[1]), Number(m[2])] : null;
 };
 
-/** Isi kolom jadwal untuk API, atau pesan galat. */
+/** Content of the schedule field for the API, or an error message. */
 export function toBody(p: Pick): { body: Body } | { error: string } {
   const int = (s: string, lo: number, hi: number) => (/^\d{1,3}$/.test(s) && Number(s) >= lo && Number(s) <= hi ? Number(s) : null);
   switch (p.mode) {
@@ -118,7 +118,7 @@ export function parseCron(expr: string): Parsed | { error: string } {
   const e = expr.trim().replace(/\s+/g, " ");
   if (e === "@reboot") return { boot: true };
   const parts = (ALIAS[e] ?? e).split(" ");
-  // Satu baris crontab utuh yang ditempel (jadwal + perintah): sebut apa yang harus dibuang, bukan hanya "harus 5 kolom".
+  // A whole crontab line was pasted (schedule + command): say what has to be removed, not just "must have 5 fields".
   if (parts.length > 5 && !("error" in parseCron(parts.slice(0, 5).join(" ")))) return { error: t("dev.sch.err.fullLine", { cron: parts.slice(0, 5).join(" ") }) };
   if (parts.length !== 5) return { error: t("dev.sch.err.cols") };
   const sets: number[][] = [];
@@ -152,13 +152,13 @@ function ranges(v: number[], fmt: (n: number) => string): string {
   return out.join(", ");
 }
 
-/** Menit yang berjarak sama sepanjang jam dan mulai dari 0 (mis. 0, 15, 30, 45): jaraknya. 0 bila bukan pola itu, termasuk daftar sebagian seperti "0,15". */
+/** Minutes evenly spaced over the hour and starting at 0 (e.g. 0, 15, 30, 45): the spacing. 0 for any other pattern, including a partial list like "0,15". */
 const evenStep = (mi: number[]): number => (mi.length > 1 && mi[0] === 0 && mi.every((m, i) => i === 0 || m - mi[i - 1] === mi[1]) && 60 % mi[1] === 0 && mi.length === 60 / mi[1] ? mi[1] : 0);
 
-/** Uraian singkat untuk ekspresi cron, "every Nm" dari lab, atau "@reboot". Tidak pernah melempar. */
+/** Short description of a cron expression, "every Nm" from lab, or "@reboot". Never throws. */
 export function describe(spec: string): string {
   const s = spec.trim();
-  // Detik muncul pada LaunchAgent yang tidak dibuat lewat panel (StartInterval).
+  // Seconds occur in LaunchAgents that were not created through the panel (StartInterval).
   const ev = /^every (\d+)([smh])$/.exec(s);
   if (ev) {
     const sec = Number(ev[1]) * { s: 1, m: 60, h: 3600 }[ev[2] as "s" | "m" | "h"];
@@ -189,7 +189,7 @@ export function describe(spec: string): string {
   return parts.join(", ");
 }
 
-/** n waktu jalan berikutnya (waktu lokal browser; zona waktu Mac mini bisa berbeda). Kosong untuk @reboot atau galat. */
+/** The next n run times (local time of the browser; the time zone of the Mac mini may differ). Empty for @reboot or an error. */
 export function nextRuns(spec: string, n = 3, from = new Date()): Date[] {
   const r = parseCron(spec);
   if ("error" in r || r.boot) return [];

@@ -23,7 +23,7 @@ func (s *Store) RecoveryLeft(uid int64) int {
 	return n
 }
 
-// EnableTOTP memasang secret baru, mengganti recovery code, dan mencabut perangkat tepercaya serta sesi lain.
+// EnableTOTP sets a new secret, replaces the recovery codes, and revokes trusted devices and other sessions.
 func (s *Store) EnableTOTP(uid int64, enc []byte, recHashes []string, step int64, keepSession string) error {
 	tx, err := s.DB.Begin()
 	if err != nil {
@@ -71,7 +71,7 @@ func (s *Store) DisableTOTP(uid int64, keepSession string) error {
 	return tx.Commit()
 }
 
-// UseTOTPStep: atomik, hanya berhasil bila step lebih besar dari yang tercatat (anti-replay, aman terhadap race).
+// UseTOTPStep: atomic, only succeeds when step is greater than the recorded one (anti-replay, safe against races).
 func (s *Store) UseTOTPStep(uid, step int64) bool {
 	r, err := s.DB.Exec("UPDATE users SET totp_last=? WHERE id=? AND totp_last<?", step, uid, step)
 	if err != nil {

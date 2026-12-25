@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Nama pengguna proxy boleh diawali tanda minus; sebagai argumen terpisah argparse mengiranya pilihan lain dan menolaknya.
+// A proxy user name may start with a minus sign; as a separate argument argparse takes it for another option and refuses it.
 func TestEgressAddAcceptsAUserThatStartsWithADash(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	o.Stepup()

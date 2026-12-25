@@ -7,25 +7,25 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Disk lokasi backup yang macet tidak boleh menahan ringkasan sistem: batas tunggu habis -> unknown, bukan "belum ada backup".
+// A stuck disk at the backup location must not hold up the system summary: timeout -> unknown, not "no backups yet".
 func TestBackupInfoTimedDoesNotBlock(t *testing.T) {
 	a := &core.App{Home: t.TempDir(), Root: t.TempDir()}
 	h := core.Local[bkHolder](a, "backup-info")
-	h.running = true // pembacaan sebelumnya masih tertahan disk
+	h.running = true // the previous read is still held up by the disk
 	start := time.Now()
 	v, unknown := backupInfoTimed(a, 50*time.Millisecond)
 	if time.Since(start) > 40*time.Millisecond {
-		t.Fatalf("tidak boleh menunggu saat pembacaan lain masih berjalan")
+		t.Fatalf("must not wait while another read is still running")
 	}
 	if v != nil || !unknown {
-		t.Fatalf("belum pernah terbaca: harus unknown, dapat %v %v", v, unknown)
+		t.Fatalf("never read yet: should be unknown, got %v %v", v, unknown)
 	}
 	h.mu.Lock()
 	h.last, h.has, h.running = &BackupInfo{At: 7}, true, true
 	h.mu.Unlock()
 	v, unknown = backupInfoTimed(a, 50*time.Millisecond)
 	if v == nil || v.At != 7 || unknown {
-		t.Fatalf("harus memakai hasil terakhir yang diketahui, dapat %v %v", v, unknown)
+		t.Fatalf("should use the last known result, got %v %v", v, unknown)
 	}
 }
 
@@ -33,7 +33,7 @@ func TestBackupInfoTimedReadsNormally(t *testing.T) {
 	a := &core.App{Home: t.TempDir(), Root: t.TempDir()}
 	v, unknown := backupInfoTimed(a, 2*time.Second)
 	if unknown {
-		t.Fatalf("folder lokal cepat terbaca, tidak boleh unknown")
+		t.Fatalf("a local folder reads fast, it must not be unknown")
 	}
-	_ = v // tanpa backup: nil
+	_ = v // without a backup: nil
 }

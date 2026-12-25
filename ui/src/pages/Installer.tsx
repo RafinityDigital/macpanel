@@ -9,15 +9,15 @@ import { useT } from "../i18n";
 import { jobFail } from "../features/php/reason";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "../features/sites/usePhpVersions";
 
-// Sama dengan newSiteRE dan appNameRE di internal/sites/install.go. Aplikasi dijalankan sebagai worker, jadi namanya diawali huruf.
-// Syarat ditaruh di `pattern`, bukan dipakai mematikan tombol: browser menunjuk kolomnya dan menyebut syaratnya.
+// Same as newSiteRE and appNameRE in internal/sites/install.go. An app runs as a worker, so its name starts with a letter.
+// The rule is put in `pattern` instead of being used to disable the button: the browser points to the field and states the rule.
 export const NAME = "[a-z0-9]([a-z0-9\\-]{0,28}[a-z0-9])?";
 export const APP_NAME = "[a-z]([a-z0-9\\-]{0,28}[a-z0-9])?";
 /** 1024-65535. */
 const PORT = "102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]";
 const DBS: Engine[] = ["mariadb", "mysql"];
 
-/** Nama salinan yang selalu sah: paling panjang 30 huruf, tidak berakhir tanda hubung, dan bukan nama sumbernya. */
+/** A name for the copy that is always valid: at most 30 characters, does not end in a hyphen, and is not the name of the source. */
 export function stagingName(src: string): string {
   const fit = (tail: string) => src.slice(0, 30 - tail.length).replace(/-+$/, "") + tail;
   const first = fit("-staging");
@@ -41,7 +41,7 @@ const APP_HINT: Record<string, string> = {
 function useRun(onDone: (name: string) => void) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  // Dialog boleh ditutup selama pemasangan berjalan (progresnya di baki). Setelah itu halaman tidak boleh berpindah sendiri.
+  // The dialog may be closed while the install runs (its progress is in the tray). After that the page must not navigate on its own.
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -82,16 +82,16 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   const php = phpPick || preferred;
   const svcs = useServices().data?.services;
   const [dbPick, setDbPick] = useState("");
-  const db = (dbPick || usableEngine(svcs, DBS)) as Engine; // yang berjalan, bukan sekadar terpasang: pemasangan gagal bila servernya mati
+  const db = (dbPick || usableEngine(svcs, DBS)) as Engine; // the one that is running, not merely installed: the install fails when its server is off
   const { busy, err, run } = useRun(onDone);
   const meta = KINDS.find((k) => k.id === kind)!;
   const isApp = !!meta.tool;
   const tool = kind === "nextjs" ? "Node" : meta.label;
   const versions = (rts.data?.runtimes ?? []).filter((r) => r.tool === meta.tool && !r.pruned);
   const def = versions.find((r) => r.default);
-  // Tanpa versi, server memakai default-nya. Bila belum ada default, versi pertama yang terpasang dipilihkan.
+  // Without a version the server uses its default. If there is no default yet, the first installed version is preselected.
   const rv = runtime || (def ? "" : (versions[0]?.version ?? ""));
-  // Yang pasti ditolak server dikatakan sekarang, bukan setelah nama dan kata sandi diketik.
+  // What the server is sure to refuse is said now, not after a name and a password have been typed.
   const missing = !isApp || !rts.data ? "" : versions.length === 0 ? tool : kind === "nextjs" && !rts.data.runtimes.some((r) => r.tool === "pnpm") ? "pnpm" : "";
   const noRt = isApp ? missing !== "" : noPhp;
   const noDb = !isApp && !!engineOff(svcs, db);

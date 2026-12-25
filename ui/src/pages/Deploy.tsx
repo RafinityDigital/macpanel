@@ -28,7 +28,7 @@ export default function Deploy({ name }: { name: string }) {
   const q = useLoad(() => get<Info>(`/api/sites/${name}/deploy`), [name]);
   const [sel, setSel] = useState<Set<string> | null>(null);
   const [sending, setBusy] = useState(false);
-  // Deploy tetap berjalan saat pindah tab; tombolnya ikut status job, bukan hanya status komponen ini.
+  // A deploy keeps running when the tab changes; its button follows the job status, not just the state of this component.
   const jobActive = useJobActive();
   const busy = sending || jobActive(t("ops.dp.job", { name }));
   const [out, setOut] = useState<{ ok: boolean; text: string } | null>(null);

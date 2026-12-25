@@ -24,7 +24,7 @@ describe("Docs", () => {
 
   const wait = () => waitFor(() => expect(document.querySelector(".docs-index")).toBeTruthy());
 
-  it("daftar bab punya ikon di setiap baris dan menandai bab aktif", async () => {
+  it("the chapter list has an icon in every row and marks the active chapter", async () => {
     render(<Docs sub="02-website" />);
     await wait();
     const links = [...document.querySelectorAll(".docs-index a")];
@@ -33,14 +33,14 @@ describe("Docs", () => {
     expect(links.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual(["Website"]);
   });
 
-  it("sub tidak dikenal jatuh ke bab pertama; judul h1 dibuang dari isi dan ditampilkan di kepala", async () => {
+  it("an unknown sub falls back to the first chapter; the h1 title is removed from the content and shown in the header", async () => {
     render(<Docs sub="tidak-ada" />);
     await wait();
     expect(document.querySelector(".docs-title")?.textContent).toBe("Pengenalan");
     expect(document.querySelector(".docs-body h1")).toBeNull();
   });
 
-  it("daftar isi memuat judul level 2/3 dengan id yang ada di isi, dan blok kode punya tombol salin", async () => {
+  it("the table of contents has the level 2/3 headings with ids that exist in the content, and code blocks have a copy button", async () => {
     render(<Docs sub="01-pengenalan" />);
     await wait();
     const btns = [...document.querySelectorAll(".docs-toc button")];
@@ -50,7 +50,7 @@ describe("Docs", () => {
     expect(document.querySelectorAll(".docs-copy")).toHaveLength(1);
   });
 
-  it("daftar bertingkat tetap bertingkat, dan langkah sesudah blok kode melanjutkan nomornya", async () => {
+  it("nested lists stay nested, and a step after a code block continues the numbering", async () => {
     payload.docs = [D("01-pengenalan", "Pengenalan", "# Pengenalan\n- Gaya:\n  - Studio\n    lanjutan\n  - Terakota\n- Logo\n  baris kedua\n\n1. Satu\n2. Dua\n```\nlab status\n```\n3. Tiga\n   - rincian\n4. Empat\n")];
     render(<Docs sub="01-pengenalan" />);
     await wait();
@@ -62,7 +62,7 @@ describe("Docs", () => {
     expect(ols[1].querySelector("li > ul > li")?.textContent).toBe("rincian");
   });
 
-  it("tabel bisa ditumpuk di ponsel: sel pertama menjadi judul barisnya, sel lain membawa judul kolomnya, sel kosong tanpa judul", async () => {
+  it("tables can be stacked on phones: the first cell becomes the row title, other cells carry their column title, empty cells have no title", async () => {
     payload.docs = [D("01-pengenalan", "Pengenalan", "# Pengenalan\n| Bagian | `lab` | Anda |\n|---|---|---|\n| Situs | ya | |\n")];
     render(<Docs sub="01-pengenalan" />);
     await wait();
@@ -71,7 +71,7 @@ describe("Docs", () => {
     expect([...row.querySelectorAll("td")].map((c) => [c.dataset.label, c.textContent])).toEqual([["lab", "ya"], [undefined, ""]]);
   });
 
-  it("blok kode: hasil salin tampil di tombolnya, dan kegagalannya diberitahukan", async () => {
+  it("code block: the copy result is shown on its button, and a failure is reported", async () => {
     const write = vi.fn(async (_: string) => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
     render(<Docs sub="01-pengenalan" />);
@@ -86,7 +86,7 @@ describe("Docs", () => {
     await waitFor(() => expect(document.querySelector(".docs-body [role=status]")).toBeTruthy());
   });
 
-  it("pager menunjuk bab sebelumnya dan berikutnya; bab pertama tanpa Sebelumnya", async () => {
+  it("the pager points to the previous and next chapter; the first chapter has no Previous", async () => {
     render(<Docs sub="02-website" />);
     await wait();
     expect([...document.querySelectorAll(".docs-pg")].map((a) => a.getAttribute("href"))).toEqual(["#/dokumen/01-pengenalan", "#/dokumen/03-database"]);
@@ -96,7 +96,7 @@ describe("Docs", () => {
     expect([...document.querySelectorAll(".docs-pg")].map((a) => a.getAttribute("href"))).toEqual(["#/dokumen/02-website"]);
   });
 
-  it("pencarian menyaring, menampilkan jumlah dan cuplikan bertanda, dan tanpa hasil memberi pesan", async () => {
+  it("the search filters, shows the count and highlighted snippets, and gives a message when there are no results", async () => {
     render(<Docs sub="01-pengenalan" />);
     await wait();
     const input = document.querySelector(".docs-search input") as HTMLInputElement;
@@ -109,7 +109,7 @@ describe("Docs", () => {
     expect(document.querySelector(".docs-none")).toBeTruthy();
   });
 
-  it("memberi tahu bila bahasa yang disajikan berbeda dari bahasa antarmuka", async () => {
+  it("says so when the language served differs from the interface language", async () => {
     payload.lang = "xx";
     render(<Docs sub="01-pengenalan" />);
     await wait();

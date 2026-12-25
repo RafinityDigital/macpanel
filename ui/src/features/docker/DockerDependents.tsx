@@ -7,14 +7,14 @@ import { Pager, useListView } from "../list/ListTools";
 export interface Dependent { name: string; kind: "project" | "container"; running: number; sites: string[] }
 export interface Dependents { running: number; items: Dependent[] }
 
-/** 5 baris per halaman: dialog tidak memanjang ke bawah walau ada puluhan container. */
+/** 5 rows per page: the dialog does not grow downward even with dozens of containers. */
 export const DEP_PAGE = 5;
 
-/** Isi dialog "Hentikan Docker": apa yang ikut berhenti. Hanya membaca; gagal membaca tidak memblokir penghentian. */
+/** Content of the "Stop Docker" dialog: what stops along with it. Read-only; a failed read does not block stopping. */
 export default function DockerDependents() {
   const t = useT();
   const q = useLoad(() => get<Dependents>("/api/docker/dependents"));
-  // Bentuk jawaban tidak sesuai (server lain/versi lama): perlakukan sebagai tidak terbaca, jangan tampilkan "undefined".
+  // The shape of the answer does not fit (another server/old version): treat it as unreadable, do not show "undefined".
   const valid = !!q.data && Array.isArray(q.data.items) && Number.isFinite(q.data.running);
   const items = valid ? q.data!.items : [];
   const lv = useListView(items, (d) => `${d.name} ${d.sites.join(" ")}`, DEP_PAGE);

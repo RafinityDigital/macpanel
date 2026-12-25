@@ -7,13 +7,13 @@ CREATE TABLE IF NOT EXISTS volm(t INTEGER NOT NULL, mount TEXT NOT NULL, name TE
   total INTEGER NOT NULL, used INTEGER NOT NULL, PRIMARY KEY(t, mount));
 `
 
-// VolPoint: pemakaian satu disk tambahan pada satu waktu.
+// VolPoint: the usage of one extra disk at one point in time.
 type VolPoint struct {
 	Mount, Name, Kind string
 	Total, Used       uint64
 }
 
-// AddVols menyimpan satu sampel untuk tiap disk. Disk tanpa ukuran (gagal dibaca) dilewati: nol bukan data.
+// AddVols stores one sample for every disk. A disk without a size (could not be read) is skipped: zero is not data.
 func (s *Store) AddVols(t int64, vols []VolPoint) {
 	for _, v := range vols {
 		if v.Total == 0 || v.Used > v.Total || v.Mount == "" {
@@ -24,7 +24,7 @@ func (s *Store) AddVols(t int64, vols []VolPoint) {
 	}
 }
 
-// VolSeries: riwayat satu disk. Points = [waktu ember, persen terpakai rata-rata]; Last* dari sampel terakhirnya.
+// VolSeries: history of one disk. Points = [bucket time, average percent used]; Last* come from its last sample.
 type VolSeries struct {
 	Mount  string       `json:"mount"`
 	Name   string       `json:"name"`
@@ -35,7 +35,7 @@ type VolSeries struct {
 	Used   uint64       `json:"used"`
 }
 
-// VolSeriesAll mengembalikan semua disk yang punya sampel sejak `since`, urut nama. Selalu slice (bukan nil).
+// VolSeriesAll returns all disks that have samples since `since`, sorted by name. Always a slice (not nil).
 func (s *Store) VolSeriesAll(since, bucket int64) []VolSeries {
 	out := []VolSeries{}
 	idx := map[string]int{}

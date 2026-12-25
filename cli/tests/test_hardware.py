@@ -1,4 +1,4 @@
-"""lab sys hw / ssd: parser dan logika sumber data (macmon utama, Netdata cadangan)."""
+"""lab sys hw / ssd: parsers and data source logic (macmon first, Netdata as the fallback)."""
 
 import json
 import plistlib
@@ -10,7 +10,7 @@ from labcli import hardware as hw
 
 @pytest.fixture(autouse=True)
 def _pmset(monkeypatch):
-    """hw_snapshot tanpa `therm` menjalankan pmset; jawabannya tidak boleh bergantung pada mesin ini."""
+    """hw_snapshot without `therm` runs pmset; its answer must not depend on this machine."""
     monkeypatch.setattr(hw, "sh", lambda cmd, **k: subprocess.CompletedProcess(cmd, 1, "", ""))
 
 
@@ -67,7 +67,7 @@ def test_missing_parts_become_null():
     r = hw.parse_macmon(line({"temp": {"cpu_temp_avg": 50.0}}))
     assert r["fan"] is None and r["power"] is None and r["mem"] is None
     r = hw.parse_macmon(line({"temp": {"cpu_temp_avg": 50.0}, "fans": [{"rpm": -1}], "memory": {"pressure_percent": 150}}))
-    assert r["fan"] is None and r["mem"] is None  # nilai mustahil dibuang
+    assert r["fan"] is None and r["mem"] is None  # impossible values are dropped
 
 
 def test_fan_at_zero_rpm_is_real_data_not_missing():
@@ -86,7 +86,7 @@ def nd(avg):
 
 def test_parse_netdata_temp():
     assert hw.parse_netdata_temp(nd(55.5)) == 55.5
-    assert hw.parse_netdata_temp(nd(0)) is None  # sensor yang tidak ada dilaporkan 0
+    assert hw.parse_netdata_temp(nd(0)) is None  # a sensor that does not exist is reported as 0
     assert hw.parse_netdata_temp({"labels": ["time", "x"], "data": [[1, 5]]}) is None
     assert hw.parse_netdata_temp({"labels": ["time", "avg"], "data": []}) is None
     assert hw.parse_netdata_temp({}) is None and hw.parse_netdata_temp(None) is None
@@ -113,7 +113,7 @@ def test_snapshot_prefers_macmon_and_adds_missing_sensors_from_netdata():
         now=lambda: 1700000000,
     )
     assert s["source"] == "macmon" and s["errors"] == []
-    assert s["temps"]["cpu"] == 42.7  # bukan 99 dari Netdata: skala sensor berbeda tidak dicampur
+    assert s["temps"]["cpu"] == 42.7  # not the 99 from Netdata: different sensor scales are not mixed
     assert s["temps"]["ssd"] == 48.1 and s["temps"]["ambient"] == 39.0
     assert s["at"] == 1700000000
 
@@ -121,7 +121,7 @@ def test_snapshot_prefers_macmon_and_adds_missing_sensors_from_netdata():
 def test_snapshot_falls_back_to_netdata_and_says_so():
     s = hw.hw_snapshot(smart=lambda: None, macmon=lambda: (None, "macmon tidak terpasang"), netdata=lambda: {"cpu": 55.0}, therm=None)
     assert s["source"] == "netdata" and s["temps"] == {"cpu": 55.0}
-    assert s["fan"] is None and s["power"] is None  # daya Netdata terbukti salah: tidak dipakai
+    assert s["fan"] is None and s["power"] is None  # Netdata's power value is proven wrong: not used
     assert any("macmon tidak terpasang" in e for e in s["errors"])
     assert any("skala" in e for e in s["errors"])
 
@@ -145,7 +145,7 @@ def test_parse_diskutil():
     r = hw.parse_diskutil(plist(MediaName="APPLE SSD AP0256Z", SolidState=True, SMARTStatus="Verified", TotalSize=245054767104, ParentWholeDisk="disk0"))
     assert r == {"parent": "disk0", "name": "APPLE SSD AP0256Z", "solid_state": True, "smart": "Verified", "size": 245054767104}
     assert hw.parse_diskutil(plist(SMARTStatus="Failing"))["smart"] == "Failing"
-    assert hw.parse_diskutil(plist(MediaName="x"))["smart"] is None  # tidak ada status: tidak dikarang "Verified"
+    assert hw.parse_diskutil(plist(MediaName="x"))["smart"] is None  # no status: "Verified" is not made up
     assert hw.parse_diskutil(b"bukan plist") is None
 
 

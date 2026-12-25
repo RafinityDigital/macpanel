@@ -1,8 +1,8 @@
-"""Tes live: siklus database dan user database di mesin nyata (MariaDB, MySQL, PostgreSQL).
+"""Live tests: the life cycle of databases and database users on real engines (MariaDB, MySQL, PostgreSQL).
 
-Jalankan: MACPANEL_LIVE=1 python3 -m pytest cli/tests -m live
-Membuat database sementara `zz_<acak>` dan menghapusnya (beserta dump terakhir) di akhir. Tidak menyentuh database lain.
-Kata sandi tidak pernah dicetak.
+Run: MACPANEL_LIVE=1 python3 -m pytest cli/tests -m live
+Creates a temporary database `zz_<random>` and deletes it (with its last dump) at the end. Does not touch other databases.
+Passwords are never printed.
 """
 
 import json
@@ -80,12 +80,12 @@ def test_extra_user_privileges_are_enforced(db):
     assert r.returncode == 0, r.stderr
     upw = json.loads(r.stdout)["password"]
     assert q(engine, user, upw, name, "select v from t").returncode == 0
-    assert q(engine, user, upw, name, "insert into t values (2, 20)").returncode != 0  # baca-saja menolak tulis
+    assert q(engine, user, upw, name, "insert into t values (2, 20)").returncode != 0  # read-only refuses writes
     assert lab("db", "user", "privs", name, user, "--engine", engine, "--privs", "rw").returncode == 0
     assert q(engine, user, upw, name, "insert into t values (2, 20)").returncode == 0
-    assert q(engine, user, upw, name, "drop table t").returncode != 0  # rw tidak boleh mengubah struktur
+    assert q(engine, user, upw, name, "drop table t").returncode != 0  # rw must not change the structure
     assert lab("db", "user", "remove", name, user, "--engine", engine).returncode == 0
-    assert q(engine, user, upw, name, "select 1").returncode != 0  # user sudah hilang
+    assert q(engine, user, upw, name, "select 1").returncode != 0  # the user is gone
 
 
 def test_own_password_rules_and_rotation(db):
@@ -97,7 +97,7 @@ def test_own_password_rules_and_rotation(db):
     new = "SandiBaru-" + secrets.token_hex(6)
     ok = lab("db", "user", "passwd", name, user, "--engine", engine, "--password-stdin", inp=new + "\n")
     assert ok.returncode == 0
-    assert new not in ok.stdout + ok.stderr  # kata sandi tidak dicetak ulang
+    assert new not in ok.stdout + ok.stderr  # the password is not printed again
     assert q(engine, user, new, name, "select 1").returncode == 0
     lab("db", "user", "remove", name, user, "--engine", engine)
 

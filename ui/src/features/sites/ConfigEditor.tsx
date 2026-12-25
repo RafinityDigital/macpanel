@@ -10,11 +10,11 @@ export function ConfigEditor({ name, system, onSaved, onDirty }: { name: string;
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<{ content: string; sha: string; versions: { id: number; at: number; user: string; note: string }[] }>(`/api/sites/${name}/config`), [name]);
   const [text, setText] = useState("");
-  // Versi server yang menjadi dasar editan. Muat ulang (tombol navbar) tidak boleh membuang editan yang belum disimpan.
+  // The server version that the edits are based on. Reload (navbar button) must not discard unsaved edits.
   const [base, setBase] = useState<{ content: string; sha: string } | null>(null);
   const force = useRef(false);
   const [busy, setBusy] = useState(false);
-  /** Versi yang diminta dipulihkan selagi editor berisi perubahan yang belum disimpan. */
+  /** The version whose restore was requested while the editor holds unsaved changes. */
   const [ask, setAsk] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));

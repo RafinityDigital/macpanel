@@ -7,8 +7,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// errDictPath: kamus id pesan galat server, diturunkan dari katalog Go supaya teks id selalu sama persis dengan pesan
-// yang dikirim server (UI mencocokkan pesan mentah ke kode lewat kamus ini). Terjemahan en ditulis tangan di err.en.ts.
+// errDictPath: the Indonesian (id) dictionary of server error messages, derived from the Go catalog so that the id text is always exactly the message the
+// server sends (the UI matches raw messages to codes through this dictionary). The en translations are written by hand in err.en.ts.
 const errDictPath = "ui/src/i18n/locales/parts/err.id.ts"
 
 func quote(s string) string {

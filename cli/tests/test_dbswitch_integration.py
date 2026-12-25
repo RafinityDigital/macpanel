@@ -1,6 +1,6 @@
-"""Tes integrasi migrasi database dengan BINER ASLI Homebrew, hanya pada instance sementara (data live tidak disentuh).
+"""Integration test of the database migration with the REAL Homebrew BINARIES, only on temporary instances (live data is not touched).
 
-Dilewati otomatis bila biner versi tujuan belum terpasang. Jalankan: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbswitch_integration.py
+Skipped automatically when the binaries of the target version are not installed. Run: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbswitch_integration.py
 """
 
 import os
@@ -40,7 +40,7 @@ def seed(i):
 def pair(request):
     eng, old, new, probe = request.param
     if not ENABLED:
-        pytest.skip("integrasi dimatikan (set MACPANEL_DB_INTEGRATION=1)")
+        pytest.skip("integration tests are off (set MACPANEL_DB_INTEGRATION=1)")
     if not (have(eng, old, probe) and have(eng, new, probe)):
         pytest.skip(f"biner {eng} {old} atau {new} belum terpasang")
     src = sw.new_temp(eng, old)

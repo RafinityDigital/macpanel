@@ -22,7 +22,7 @@ const PRIV_LABEL: Record<string, string> = {
 };
 const ENGINE_LABEL: Record<string, string> = { mariadb: "MariaDB", mysql: "MySQL", pgsql: "PostgreSQL" };
 
-/** Tampilkan rahasia sekali (kata sandi acak). Selama belum disalin, sentuhan di luar dialog dan Escape hanya memperingatkan. */
+/** Shows a secret once (a random password). As long as it has not been copied, a touch outside the dialog and Escape only warn. */
 export function SecretDialog({ title, label, value, note, onClose }: { title: string; label: string; value: string; note?: string; onClose: () => void }) {
   const t = useT();
   const [msg, setMsg] = useState("");
@@ -64,7 +64,7 @@ export function SecretDialog({ title, label, value, note, onClose }: { title: st
   );
 }
 
-/** Dialog ganti kata sandi: acak atau pilihan sendiri, dengan ketik ulang nama. */
+/** Dialog to change a password: random or your own choice, with the name typed again. */
 export function PasswordDialog({ title, word, hint, onClose, onSubmit }: { title: string; word: string; hint?: string; onClose: () => void; onSubmit: (password: string | undefined) => Promise<void> }) {
   const t = useT();
   const [typed, setTyped] = useState("");
@@ -344,7 +344,7 @@ function PrivDialog({ user, onClose, onSubmit }: { user: DbUser; onClose: () => 
   );
 }
 
-// ---------- kata sandi root ----------
+// ---------- root passwords ----------
 export function RootPasswords() {
   const t = useT();
   const [eng, setEng] = useState<string | null>(null);
@@ -352,7 +352,7 @@ export function RootPasswords() {
   const [note, setNote] = useState("");
   useExpire(note, () => setNote(""), OK_MS);
   const svcs = useServices().data?.services;
-  const shown = ENGINES.filter((e) => engineOff(svcs, e) !== "not_installed"); // tanpa server tidak ada kata sandi yang bisa diganti
+  const shown = ENGINES.filter((e) => engineOff(svcs, e) !== "not_installed"); // without a server there is no password to change
   if (shown.length === 0) return null;
   return (
     <Card title={t("db.root.title")}>

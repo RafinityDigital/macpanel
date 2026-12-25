@@ -1,4 +1,4 @@
-"""scripts/check-secrets.sh di repo sementara: apa yang harus tertangkap, dan contoh yang sah tidak boleh tertangkap."""
+"""scripts/check-secrets.sh in a temporary repo: what must be caught, and valid examples that must not be caught."""
 
 import shutil
 import subprocess
@@ -27,7 +27,7 @@ def test_examples_are_allowed(repo):
     assert run(repo) == (0, "secrets: clean\n")
 
 
-# Dirakit dari potongan supaya berkas ini sendiri tidak ditandai.
+# Assembled from pieces so that this file itself is not flagged.
 @pytest.mark.parametrize("text", ["/Users/" + "Budi.S-1/x", "100." + "77.1.2", "mac.tail" + "0a1b2c.ts.net", "budi" + "@gmail.com"])
 @pytest.mark.parametrize("prefix", [b"", b"\x00\xff\x00"], ids=["teks", "biner"])
 def test_personal_data_is_found_in_text_and_binary_files(repo, text, prefix):
@@ -40,7 +40,7 @@ def test_personal_data_is_found_in_text_and_binary_files(repo, text, prefix):
 def test_forbidden_file_names(repo, name):
     (repo / name).parent.mkdir(exist_ok=True)
     (repo / name).write_text("x")
-    subprocess.run(["git", "add", "-f", name], cwd=repo, check=True)  # walau di-ignore, yang dipaksa masuk harus ketahuan
+    subprocess.run(["git", "add", "-f", name], cwd=repo, check=True)  # even when ignored, a file that was forced in must be found
     rc, out = run(repo)
     assert rc == 1 and name in out
 

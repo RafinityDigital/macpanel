@@ -1,5 +1,5 @@
-"""`lab dbcfg set`: nilai yang sah harus tersimpan, dan yang gagal harus benar-benar dikembalikan. Redis dan MariaDB-nya tiruan: ia membaca berkas
-konfigurasi yang ditulis kode, menolak naik bila berkas itu rusak atau `include`-nya hilang, dan menjawab CONFIG GET seperti aslinya."""
+"""`lab dbcfg set`: a valid value must be saved, and a failed one must really be rolled back. Redis and MariaDB are fakes: they read the configuration files
+that the code writes, refuse to start when such a file is damaged or its `include` is missing, and answer CONFIG GET like the real ones."""
 
 import json
 import os
@@ -11,7 +11,7 @@ from labcli import dbcfg as G
 
 
 class Redis:
-    """Redis tiruan: `up` hanya bila redis.conf dan semua `include` terbaca (aslinya: "Fatal error, can't open config file")."""
+    """Fake Redis: `up` only when redis.conf and every `include` can be read (the real one: "Fatal error, can't open config file")."""
 
     def __init__(self, conf, password=None):
         self.conf, self.password, self.up, self.refuse, self.restarts, self.tmp = conf, password, True, None, 0, conf.parent
@@ -92,7 +92,7 @@ def shown(capsys):
 
 
 def test_turning_redis_snapshots_off_works(redis):
-    """CONFIG GET save menjawab nilai KOSONG bila snapshot mati. Dulu dibaca sebagai "tidak naik", jadi nilai yang sah selalu dikembalikan."""
+    """CONFIG GET save answers with an EMPTY value when snapshots are off. That used to be read as "did not start", so a valid value was always rolled back."""
     put("save=off")
     assert redis.up and redis.values()["save"] == ""
 
@@ -101,7 +101,7 @@ def test_snapshots_stay_off_when_another_setting_is_saved(redis, capsys):
     put("save=off")
     put("maxmemory=256mb")
     assert redis.values() == {"maxmemory": "256mb", "maxmemory-policy": "noeviction", "appendonly": "no", "save": ""}
-    assert shown(capsys)["save"][0] == "off", "form harus menampilkan nilai yang tersimpan"
+    assert shown(capsys)["save"][0] == "off", "the form must show the saved value"
 
 
 def test_default_snapshots_are_shown_as_default(redis, capsys):
@@ -120,12 +120,12 @@ def test_settings_can_be_saved_when_redis_has_a_password(redis, monkeypatch):
 
 
 def test_a_failed_first_change_brings_redis_back(redis, capsys):
-    """Pertama kali: berkas panel belum ada. Pengembalian dulu menghapus berkasnya tetapi meninggalkan baris include, jadi Redis tidak bisa naik lagi."""
+    """First time: the panel's file does not exist yet. The rollback used to delete the file but leave the include line, so Redis could not start again."""
     redis.refuse = lambda v: v["maxmemory"] != "0"
     before = redis.conf.read_text()
     with pytest.raises(SystemExit):
         put("maxmemory=1mb")
-    assert redis.up, "Redis mati setelah pengaturan dikembalikan"
+    assert redis.up, "Redis is down after the setting was rolled back"
     assert redis.conf.read_text() == before and "dikembalikan" in capsys.readouterr().err
 
 
@@ -163,7 +163,7 @@ def test_a_restart_that_times_out_still_rolls_back(redis, monkeypatch):
 
 @pytest.mark.parametrize("victim", ["macpanel.conf", "redis.conf"])
 def test_a_full_disk_changes_nothing(redis, monkeypatch, capsys, victim):
-    """Baris include tidak boleh terpasang tanpa berkasnya: Redis yang sedang jalan akan menolak naik pada restart berikutnya."""
+    """The include line must not be there without its file: the running Redis would refuse to start at the next restart."""
     from pathlib import Path
 
     before, real = redis.conf.read_text(), Path.write_text
@@ -182,7 +182,7 @@ def test_a_full_disk_changes_nothing(redis, monkeypatch, capsys, victim):
 
 
 def test_a_refused_restart_is_not_success(redis, monkeypatch, capsys):
-    """brew menolak restart, server lama tetap menjawab dengan nilai lama: itu bukan "OK"."""
+    """brew refuses the restart, the old server keeps answering with the old value: that is not "OK"."""
     monkeypatch.setattr(G, "restart_db", lambda eng, svc: subprocess.CompletedProcess([], 1, "", "Error: brew sedang dipakai proses lain"))
     before = redis.conf.read_text()
     with pytest.raises(SystemExit):
@@ -239,7 +239,7 @@ def test_bad_values_change_nothing(maria, pair):
 def test_backups_of_the_settings_file_do_not_pile_up(redis):
     for i in range(12):
         put(f"maxmemory={i + 1}mb")
-        for f in redis.tmp.glob("redis.d/*.bak.*"):  # nama cadangan memakai detik; beri nama unik supaya tidak saling timpa
+        for f in redis.tmp.glob("redis.d/*.bak.*"):  # backup names go down to the second; give unique names so that they do not overwrite each other
             if len(f.name.split(".")[-1]) == 15:
                 os.rename(f, f"{f}{i:02d}")
     assert len(list(redis.tmp.glob("redis.d/*.bak.*"))) <= 5

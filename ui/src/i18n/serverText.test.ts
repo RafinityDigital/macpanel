@@ -10,7 +10,7 @@ import { LOCALES, setLang } from "./index";
 
 const repo = join(process.cwd(), "..");
 
-/** Semua berkas sumber (bukan tes) berakhiran ext di bawah dir, rekursif. */
+/** All source files (not tests) that end in ext below dir, recursively. */
 function files(dir: string, ext: string): string[] {
   const out: string[] = [];
   for (const n of readdirSync(dir)) {
@@ -24,10 +24,10 @@ function files(dir: string, ext: string): string[] {
 
 const ID_WORDS = /\b(tidak|gagal|harus|sudah|belum|untuk|dengan|ketik|ulang|hanya|tanpa|atau|lewat|dulu|situs|berkas|pengguna|layanan|dihapus|terpasang)\b/i;
 
-describe("teks server di UI dua bahasa", () => {
+describe("server texts in the bilingual UI", () => {
   afterEach(() => setLang("id"));
 
-  it("setiap pesan literal WriteError di internal/** dikenali kamus err.* dan punya terjemahan en", () => {
+  it("every literal WriteError message in internal/** is known to the err.* dictionary and has an en translation", () => {
     let n = 0;
     for (const f of files(join(repo, "internal"), ".go")) {
       for (const m of readFileSync(f, "utf8").matchAll(/WriteError\(w, \d+, "((?:[^"\\]|\\.)*)"\)/g)) {
@@ -41,14 +41,14 @@ describe("teks server di UI dua bahasa", () => {
     expect(n).toBeGreaterThan(300);
   });
 
-  it("nilai en untuk err.*, jobsum.*, dan job.* tidak memuat kata Indonesia", () => {
+  it("the en values of err.*, jobsum.*, and job.* contain no Indonesian words", () => {
     for (const [k, v] of Object.entries(LOCALES.en.messages)) {
       if (!/^(err|jobsum|job)\./.test(k)) continue;
       expect(ID_WORDS.test(v.replace("type hapus", "")), `${k}: ${v}`).toBe(false);
     }
   });
 
-  it("errFromBody memakai code+args dari server, dan argumen yang berupa pesan server ikut diterjemahkan", () => {
+  it("errFromBody uses code+args from the server, and arguments that are server messages are translated too", () => {
     setLang("en");
     expect(errFromBody({ error: "pengaturan tidak didukung: x", code: "err.common.unsupported_setting", args: { key: "x" } }, "")).toBe("unsupported setting: x");
     expect(errMsg("ditolak kebijakan: baris 3: direktif 'lua' tidak diizinkan")).toBe("refused by policy: line 3: directive 'lua' is not allowed");
@@ -61,14 +61,14 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg("ditolak kebijakan: baris 3: direktif 'lua' tidak diizinkan")).toBe("ditolak kebijakan: baris 3: direktif 'lua' tidak diizinkan");
   });
 
-  it("errText: 403 akun hanya-baca, galat validasi, dan aksi gagal (422 tanpa error) dalam bahasa en", () => {
+  it("errText: 403 for a read-only account, a validation error, and a failed action (422 without error) in en", () => {
     setLang("en");
     expect(errText(new ApiError(403, "akun ini hanya-baca", { error: "akun ini hanya-baca", code: "err.core.account_readonly" }))).toBe("this account is read-only");
     expect(errText(new ApiError(400, "aksi harus start, stop, atau restart", { error: "aksi harus start, stop, atau restart" }))).toBe("action must be start, stop or restart");
     expect(errText(new ApiError(422, "HTTP 422", { job: 3, status: "gagal", output: "lab: x" }))).toBe("Failed\nlab: x");
   });
 
-  it("pesan offsite dari CLI ikut terdaftar dan diterjemahkan", () => {
+  it("offsite messages from the CLI are registered and translated too", () => {
     const py = readFileSync(join(repo, "cli/labcli/backupdest.py"), "utf8");
     expect(py).toContain("disk tujuan tidak terpasang atau salinan hilang");
     setLang("en");
@@ -83,7 +83,7 @@ describe("teks server di UI dua bahasa", () => {
   const DOCKER_DISK =
     "disk eksternal 'HDD - RA' yang menyimpan data Docker belum terpasang (/Volumes/HDD - RA). Docker tidak dinyalakan supaya Colima tidak berjalan tanpa disk datanya. Pasang disk itu dulu, lalu nyalakan Docker lagi";
 
-  it("penolakan CLI lab (Docker, Pembaruan, disk eksternal) terdaftar; awalan 'lab: ' dibuang sebelum dicocokkan", () => {
+  it("refusals of the lab CLI (Docker, Updates, external disks) are registered; the prefix 'lab: ' is removed before matching", () => {
     const py = (f: string) => readFileSync(join(repo, "cli/labcli", f), "utf8");
     expect(py("dockerloc.py")).toContain("yang menyimpan data Docker belum terpasang ({vol}). ");
     expect(py("update.py")).toContain("lepas pin dulu di halaman Pembaruan");
@@ -96,7 +96,7 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg("fzf di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")).toBe("fzf is pinned: unpin it on the Updates page first if you really want to move to its major version");
     expect(errMsg("upgrade fzf merusak formula ter-pin tanpa versi pengganti: dipakai oleh mysql@8.4 yang di-pin, belum ada versi yang dibangun ulang")).toMatch(/^upgrading fzf would break .* used by mysql@8\.4, which are pinned/);
     expect(errMsg("upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor")).toMatch(/libraries skipped for a major version/);
-    // alasan bertingkat: "tidak dilepas: <alasan>" dan "diskutil gagal (kode N). <saran>"
+    // nested reasons: "tidak dilepas: <reason>" and "diskutil gagal (kode N). <advice>"
     expect(errMsg("tidak dilepas: disk masih dipakai oleh: Preview, Terminal. Tutup aplikasi itu (atau file yang terbuka di disk ini), lalu coba lagi")).toBe(
       "not unmounted: the disk is still in use by: Preview, Terminal. Close those apps (or the files open on this disk), then try again",
     );
@@ -108,15 +108,15 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg(DOCKER_DISK)).toBe(DOCKER_DISK);
   });
 
-  it("semua pesan yang bisa sampai ke tab Sistem (firewall, paparan, pembersihan) terdaftar dan punya terjemahan en", () => {
+  it("every message that can reach the System tab (firewall, exposure, cleanup) is registered and has an en translation", () => {
     const src = (f: string) => readFileSync(join(repo, f), "utf8");
-    // f-string: {ekspresi} diganti contoh nilai, jadi yang diperiksa adalah bagian tetapnya
+    // f-string: {expression} is replaced with a sample value, so what is checked is the fixed part
     const py = (f: string, re: RegExp) => [...src(f).matchAll(re)].map((m) => m[1].replace(/\{[^{}]*\}/g, "7"));
     const msgs = [
       ...py("cli/labcli/firewall.py", /raise (?:FirewallError|HelperUnavailable)\((?:r\.get\("error"\) or )?f?"((?:[^"\\]|\\.)*)"/g),
       ...py("cli/labcli/exposure.py", /errors\.append\(f?"((?:[^"\\]|\\.)*)"/g).map((s) => (s.endsWith(": ") ? `${s}x` : s)),
       ...[...src("internal/diskclean/diskclean.go").matchAll(/pass\(w, .*, "([^"]+)"\)/g)].map((m) => m[1]),
-      // LabJSON menerima pesannya sebagai argumen, jadi tidak terlihat oleh pemeriksaan WriteError di atas
+      // LabJSON takes its message as an argument, so the WriteError check above does not see it
       ...files(join(repo, "internal"), ".go").flatMap((f) => [...readFileSync(f, "utf8").matchAll(/core\.LabJSON\(a, w, .*"([^"]+)"\)$/gm)].map((m) => m[1])),
     ];
     expect(msgs.length).toBeGreaterThan(60);
@@ -126,7 +126,7 @@ describe("teks server di UI dua bahasa", () => {
     });
     expect(missing).toEqual([]);
     setLang("en");
-    // pola dicocokkan ke SELURUH baris: baris nyata dari firewall.py, bukan potongannya
+    // the pattern is matched against the WHOLE line: real lines from firewall.py, not pieces of them
     for (const line of [
       "OK: port 8025 diblokir dari jaringan rumah (Tailscale tetap boleh). Aturannya terbukti berlaku di kernel.",
       "OK: port 8025 diblokir dari semua perangkat lain, termasuk Tailscale. Aturannya terbukti berlaku di kernel.",
@@ -135,7 +135,7 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg("lab: aturan tertulis tetapi belum aktif di kernel; lihat /var/log/macminiops-pf-block.log")).toMatch(/is not active yet in the kernel/);
   });
 
-  it("errText: keluaran job dengan penolakan lab yang dikenal diterjemahkan, baris lain apa adanya", () => {
+  it("errText: job output with a known lab refusal is translated, other lines stay as they are", () => {
     const output = `==> colima start\nlab: ${DOCKER_DISK}`;
     setLang("en");
     const s = errText(new ApiError(422, "HTTP 422", { job: 4, status: "gagal", output }));
@@ -145,7 +145,7 @@ describe("teks server di UI dua bahasa", () => {
     expect(errText(new ApiError(422, "HTTP 422", { job: 4, status: "gagal", output }))).toBe(`Gagal\n${output}`);
   });
 
-  it("penolakan katalog Docker dan kebijakan compose: semua teks di CLI terdaftar dan diterjemahkan", () => {
+  it("refusals of the Docker catalog and the compose policy: every text in the CLI is registered and translated", () => {
     const src = (f: string) => readFileSync(join(repo, "cli/labcli", f), "utf8");
     const cat = src("catalogsrc.py");
     const pol = src("docker.py");
@@ -169,9 +169,9 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg("web: privileged tidak diizinkan")).toBe("web: privileged tidak diizinkan");
   });
 
-  it("setiap entri lab.*, policy.*, jobsum.*, dan joblog.* menemukan terjemahannya sendiri, tidak tertutup pola lain yang lebih umum", () => {
+  it("every lab.*, policy.*, jobsum.*, and joblog.* entry finds its own translation and is not hidden by another, more general pattern", () => {
     const { id, en } = LOCALES;
-    const shape = (k: string) => en.messages[k]?.replace(/\{\w+\}/g, "{}"); // nama isian boleh berbeda, hasilnya di layar sama
+    const shape = (k: string) => en.messages[k]?.replace(/\{\w+\}/g, "{}"); // placeholder names may differ, the result on the screen is the same
     const bad: string[] = [];
     const n = { jobsum: 0, joblog: 0, lab: 0 };
     for (const [k, v] of Object.entries(id.messages)) {
@@ -187,33 +187,33 @@ describe("teks server di UI dua bahasa", () => {
     expect(bad).toEqual([]);
   });
 
-  it("alasan CLI lab: penolakan, alasan di dalam alasan, dan pesan beberapa baris diterjemahkan", () => {
+  it("lab CLI reasons: refusals, reasons inside reasons, and messages of several lines are translated", () => {
     setLang("en");
     expect(errMsg("lab: simpan 1-60 backup")).toBe("keep 1-60 backups");
     expect(errMsg("lab: pecl install gagal (penyebab di atas)")).toBe("pecl install failed (see the cause above)");
     expect(errMsg("lab: sumber 'tor' belum melayani di 127.0.0.1:9050")).toBe("connection 'tor' is not serving on 127.0.0.1:9050 yet");
-    // alasan bertingkat, dan kata tetap di dalam pesan
+    // nested reasons, and fixed words inside a message
     expect(errMsg("lab: --cron: jam: di luar rentang 0-23")).toBe("--cron: hour: outside the range 0-23");
     expect(errMsg("lab: brew uninstall gagal")).toBe("brew uninstall failed");
-    // baris pertama dari lab, sisanya keluaran alat apa adanya
+    // the first line is from lab, the rest is tool output as it is
     expect(errMsg("lab: nginx -t menolak konfigurasi baru:\nnginx: [emerg] unexpected end of file")).toBe("nginx -t rejected the new configuration:\nnginx: [emerg] unexpected end of file");
-    // skrip addsite.sh menolak tanpa awalan "lab: "
+    // the script addsite.sh refuses without the prefix "lab: "
     expect(errText(new ApiError(422, "HTTP 422", { job: 4, status: "gagal", output: "FPM 8.3 belum jalan (brew services start php@8.3)" }))).toBe("Failed\nFPM 8.3 is not running yet (brew services start php@8.3)");
     expect(summaryLine("PERINGATAN LOKASI BACKUP: rsync gagal (salinan kerja: /b/1)")).toMatchObject({ kind: "warn", text: "BACKUP LOCATION: rsync failed (working copy: /b/1)" });
-    // kata yang harus diketik tidak ikut diterjemahkan
+    // the word that has to be typed is not translated
     expect(errMsg("ketik pasang untuk konfirmasi")).toBe("type pasang to confirm");
     setLang("id");
     expect(errMsg("lab: simpan 1-60 backup")).toBe("simpan 1-60 backup");
   });
 
-  it("detail peringatan offsite menerjemahkan galat server", () => {
+  it("the detail of the offsite alert translates the server error", () => {
     setLang("en");
     const d = alertDetail({ title: "x", detail: "mentah", code: "backup.offsite", args: { err: "disk tujuan tidak terpasang atau salinan hilang" } });
     expect(d).toMatch(/not mounted/);
     expect(d).not.toMatch(/tidak/);
   });
 
-  it("layanan php versi baru memakai deskripsi terjemahan, bukan teks Indonesia server", () => {
+  it("a php service of a new version uses the translated description, not the Indonesian text of the server", () => {
     setLang("en");
     expect(svcDesc("php-8.9", "Pool dev (unix socket); log master FPM")).toMatch(/Dev pool/);
     expect(svcDesc("zz-tak-dikenal", "teks server")).toBe("teks server");
@@ -222,10 +222,10 @@ describe("teks server di UI dua bahasa", () => {
   });
 });
 
-describe("judul, status, dan ringkasan job", () => {
+describe("job title, status, and summary", () => {
   afterEach(() => setLang("id"));
 
-  it("judul job dari nama aksi; docker_start tanpa detail = Docker, dengan detail = container; aksi tak dikenal apa adanya", () => {
+  it("job title from the action name; docker_start without a detail = Docker, with a detail = container; an unknown action stays as it is", () => {
     setLang("en");
     expect(jobLabel("service_restart nginx")).toBe("Restart service nginx");
     expect(jobLabel("docker_start ")).toBe("Start Docker");
@@ -233,7 +233,7 @@ describe("judul, status, dan ringkasan job", () => {
     expect(jobLabel("aksi_baru x")).toBe("aksi_baru x");
   });
 
-  it("penolakan lab yang terdaftar menjadi baris ringkasan Gagal; baris disk eksternal dan pembersihan usernet ikut diterjemahkan", () => {
+  it("a registered lab refusal becomes a Failed summary line; the lines about external disks and the usernet cleanup are translated too", () => {
     setLang("en");
     const out = "$ diskutil unmount disk5s1\ncatatan: x\nlab: tidak dilepas: Backup sedang berjalan dan disk 'SSD - Ext' adalah tujuannya. Tunggu backup selesai, lalu lepas disk ini";
     expect(jobSummary(out)).toEqual([
@@ -247,7 +247,7 @@ describe("judul, status, dan ringkasan job", () => {
     expect(lastLineText(out)).toMatch(/^Failed: not unmounted: A backup is running/);
   });
 
-  it("baris ringkasan lab dikenali dan diterjemahkan; log lain tidak diubah", () => {
+  it("lab summary lines are recognized and translated; other log lines are not changed", () => {
     setLang("en");
     const out = "==> Downloading php\nmengunduh paket...\nOK: PHP 8.4 terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php 8.4\nPERINGATAN KERAS: pin redis GAGAL dipasang lagi. Jalankan: brew pin redis";
     const s = jobSummary(out);
@@ -264,7 +264,7 @@ describe("judul, status, dan ringkasan job", () => {
     expect(jobSummary(out)[0].text).toBe("PHP 8.4 terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php 8.4");
   });
 
-  it("alasan pembaruan yang ditahan pin tampil dalam bahasa UI", () => {
+  it("the reason for an update held by a pin is shown in the UI language", () => {
     setLang("en");
     expect(failReason("lab: upgrade php@8.2 ditahan: ikut menaikkan krb5, yang dipakai postgresql@17 (di-pin). Tunggu Homebrew membangun ulang postgresql@17, lalu periksa lagi")).toBe(
       "upgrading php@8.2 is on hold: it would also raise krb5, which pinned postgresql@17 uses. Wait for Homebrew to rebuild postgresql@17, then check again",
@@ -272,7 +272,7 @@ describe("judul, status, dan ringkasan job", () => {
     expect(failReason("belum naik: krb5")).toBe("not upgraded: krb5");
   });
 
-  it("kata tetap dari lab di dalam ringkasan ikut diterjemahkan (paket/pustaka)", () => {
+  it("fixed words from lab inside a summary are translated too (package/library)", () => {
     setLang("en");
     expect(summaryLine("GAGAL: tidak ada pustaka yang naik. Cek: brew doctor")?.text).toBe("none of the libraries were upgraded. Check: brew doctor");
     expect(summaryLine("OK: 3 paket diperbarui, 2 dependent ikut")?.text).toBe("3 packages updated, 2 dependents along");
@@ -292,7 +292,7 @@ describe("log audit", () => {
   afterEach(() => setLang("id"));
   const go = () => files(join(repo, "internal"), ".go").filter((f) => !f.includes("/testenv/")).map((f) => readFileSync(f, "utf8")).join("\n");
   const CODE = "[a-z0-9]+(?:_[a-z0-9]+)+";
-  // Aksi yang dirangkai di Go ("docker_"+act): isi yang mungkin ditulis di sini, awalan baru membuat tes ini merah.
+  // Actions that are put together in Go ("docker_"+act): the possible values are listed here, a new prefix makes this test fail.
   const BUILT: Record<string, string[]> = {
     docker_: ["start", "stop", "restart", "remove"],
     docker_compose_: ["up", "down"],
@@ -315,7 +315,7 @@ describe("log audit", () => {
     _remove: ["worker", "job"],
   };
 
-  it("setiap aksi yang dicatat server (Audit, Record, StartAsync, RunSudo) punya label di kedua bahasa", () => {
+  it("every action the server records (Audit, Record, StartAsync, RunSudo) has a label in both languages", () => {
     const src = go();
     const seen = new Set<string>(["deploy"]);
     for (const m of src.matchAll(new RegExp(`(?:\\.Audit|\\.Record|StartAsync(?:Then|Limit)?|[rR]unSudo)\\([^\\n"]*(?:"(?:webhook|otomatis)", )?"(${CODE})"`, "g"))) seen.add(m[1]);
@@ -329,7 +329,7 @@ describe("log audit", () => {
     for (const l of Object.values(LOCALES)) expect([...seen].filter((a) => !(`audit.act.${a}` in l.messages))).toEqual([]);
   });
 
-  it("detail audit berbahasa Indonesia dari server punya terjemahan", () => {
+  it("audit details in Indonesian from the server have a translation", () => {
     const base = Object.entries(LOCALES.id.messages).filter(([k]) => k.startsWith("audit.det.")).map(([, v]) => v);
     const bad: string[] = [];
     let n = 0;
@@ -346,7 +346,7 @@ describe("log audit", () => {
     expect(bad).toEqual([]);
   });
 
-  it("detail dan pelaku audit tampil dalam bahasa UI; nama dan nilai lain tidak disentuh", () => {
+  it("audit details and actors are shown in the UI language; names and other values are not touched", () => {
     setLang("en");
     expect(auditDetail("lokal -> mulai")).toBe("local -> started");
     expect(auditDetail("- -> gagal")).toBe("failed");

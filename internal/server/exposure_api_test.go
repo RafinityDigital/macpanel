@@ -31,7 +31,7 @@ type expView struct {
 	CanEdit  bool     `json:"can_edit"`
 }
 
-// asEnv: bagian opsEnv (tipe tak diekspor) yang dipakai pembantu ini.
+// asEnv: the part of opsEnv (an unexported type) that this helper uses.
 type asEnv interface {
 	As(cookie, csrf, method, path, body string) (int, string)
 }
@@ -61,19 +61,19 @@ func TestExposureSampleCountsConsecutiveAndResets(t *testing.T) {
 	exposure.SetFetch(o.App, exposedSnap(mailpit))
 	exposure.Sample(o.App, now)
 	if f := exposure.Findings(exposure.InputsNow(o.App)); len(f) != 0 {
-		t.Fatalf("sampel pertama belum cukup: %+v", f)
+		t.Fatalf("the first sample should not be enough: %+v", f)
 	}
 	exposure.Sample(o.App, now.Add(5*time.Minute))
 	if f := exposure.Findings(exposure.InputsNow(o.App)); len(f) != 1 {
-		t.Fatalf("dua sampel berturut-turut: %+v", f)
+		t.Fatalf("two samples in a row: %+v", f)
 	}
-	// hilang satu sampel: hitungan reset
+	// gone for one sample: the count resets
 	exposure.SetFetch(o.App, exposedSnap())
 	exposure.Sample(o.App, now.Add(10*time.Minute))
 	exposure.SetFetch(o.App, exposedSnap(mailpit))
 	exposure.Sample(o.App, now.Add(15*time.Minute))
 	if f := exposure.Findings(exposure.InputsNow(o.App)); len(f) != 0 {
-		t.Fatalf("hitungan harus reset setelah menghilang: %+v", f)
+		t.Fatalf("the count should reset after it disappeared: %+v", f)
 	}
 }
 
@@ -86,28 +86,28 @@ func TestExposureFetchFailureKeepsCountsAndLastSnapshot(t *testing.T) {
 	exposure.SetFetch(o.App, func() (exposure.Snapshot, error) { return exposure.Snapshot{}, errors.New("lsof mati") })
 	exposure.Sample(o.App, now.Add(10*time.Minute))
 	if f := exposure.Findings(exposure.InputsNow(o.App)); len(f) != 1 {
-		t.Fatalf("gagal mengukur bukan berarti sudah aman: %+v", f)
+		t.Fatalf("a failed measurement does not mean it is safe now: %+v", f)
 	}
 }
 
 func TestExposureAllowlistDefaultsPersistenceAndExplicitEmpty(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if got := exposure.Allowed(o.App); strings.Join(got, ",") != strings.Join(exposure.DefaultAllow, ",") {
-		t.Fatalf("bawaan: %v", got)
+		t.Fatalf("defaults: %v", got)
 	}
 	for _, bad := range []string{"bukan json", `{"a":1}`, `"str"`} {
 		o.App.Store.SetSetting("exposure_allow", bad)
 		if got := exposure.Allowed(o.App); len(got) != len(exposure.DefaultAllow) {
-			t.Errorf("isi rusak %q harus jatuh ke bawaan: %v", bad, got)
+			t.Errorf("the broken content %q should fall back to the defaults: %v", bad, got)
 		}
 	}
 	o.App.Store.SetSetting("exposure_allow", `["x:1","BAD ENTRY","x:1","y:70000","z:2"]`)
 	if got := exposure.Allowed(o.App); strings.Join(got, ",") != "x:1,z:2" {
-		t.Fatalf("entri tidak sah dan ganda dibuang: %v", got)
+		t.Fatalf("invalid and duplicate entries should be dropped: %v", got)
 	}
 	o.App.Store.SetSetting("exposure_allow", `[]`)
 	if got := exposure.Allowed(o.App); len(got) != 0 {
-		t.Fatalf("daftar yang sengaja dikosongkan dihormati (bawaan tidak muncul lagi): %v", got)
+		t.Fatalf("a list emptied on purpose should be respected (the defaults do not come back): %v", got)
 	}
 }
 
@@ -126,20 +126,20 @@ func TestExposureAPIAllowRevokeFlowAffectsAlertsImmediately(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 	if !strings.Contains(alerts(), "exposure-mailpit-8025") {
-		t.Fatal("alert harus muncul di /api/alerts (dan karenanya di notifikasi ponsel)")
+		t.Fatal("the alert should appear in /api/alerts (and therefore in the phone notifications)")
 	}
 	if code, b := o.Post("/api/exposure/allow", `{"entry":"Mailpit:8025"}`); code != 200 {
 		t.Fatalf("%d %s", code, b)
 	}
 	v = getExp(t, o, o.Cookie, o.Csrf)
 	if statusOf(v, "mailpit:8025") != "allowed" || v.Findings != 0 {
-		t.Fatalf("setelah diizinkan: %+v", v)
+		t.Fatalf("after allowing it: %+v", v)
 	}
 	if strings.Contains(alerts(), "exposure-mailpit-8025") {
-		t.Fatal("alert harus hilang segera setelah diizinkan")
+		t.Fatal("the alert should disappear as soon as it is allowed")
 	}
 	if code, _ := o.Post("/api/exposure/allow", `{"entry":"mailpit:8025"}`); code != 200 {
-		t.Fatal("mengizinkan dua kali harus idempoten")
+		t.Fatal("allowing twice should be idempotent")
 	}
 	n := 0
 	for _, e := range getExp(t, o, o.Cookie, o.Csrf).Allowed {
@@ -148,16 +148,16 @@ func TestExposureAPIAllowRevokeFlowAffectsAlertsImmediately(t *testing.T) {
 		}
 	}
 	if n != 1 {
-		t.Fatalf("tidak boleh ganda: %d", n)
+		t.Fatalf("must not be listed twice: %d", n)
 	}
 	if code, _ := o.Post("/api/exposure/revoke", `{"entry":"mailpit:8025"}`); code != 200 {
 		t.Fatal("revoke")
 	}
 	if statusOf(getExp(t, o, o.Cookie, o.Csrf), "mailpit:8025") != "flagged" || !strings.Contains(alerts(), "exposure-mailpit-8025") {
-		t.Fatal("setelah dicabut harus muncul lagi")
+		t.Fatal("should appear again after the permission is removed")
 	}
 	if code, _ := o.Post("/api/exposure/revoke", `{"entry":"tidak-ada:1"}`); code != 200 {
-		t.Fatal("mencabut yang tidak ada harus idempoten")
+		t.Fatal("removing one that does not exist should be idempotent")
 	}
 	var acts []string
 	for _, a := range o.App.Store.RecentAudit(30) {
@@ -166,7 +166,7 @@ func TestExposureAPIAllowRevokeFlowAffectsAlertsImmediately(t *testing.T) {
 		}
 	}
 	if strings.Join(acts, ",") != "exposure_revoke:mailpit:8025,exposure_allow:mailpit:8025" {
-		t.Fatalf("audit hanya mencatat perubahan nyata, terbaru dulu: %v", acts)
+		t.Fatalf("the audit should record only real changes, newest first: %v", acts)
 	}
 }
 
@@ -175,12 +175,12 @@ func TestExposureAPIRejectsBadInput(t *testing.T) {
 	before := getExp(t, o, o.Cookie, o.Csrf).Allowed
 	for _, body := range []string{`{"entry":""}`, `{"entry":"x"}`, `{"entry":"x:0"}`, `{"entry":"x:70000"}`, `{"entry":"a b:80"}`, `{"entry":"x:80;id"}`, `{}`, `[]`, `x`, `{"entry":5}`} {
 		if code, _ := o.Post("/api/exposure/allow", body); code != 400 {
-			t.Errorf("%s harus 400, dapat %d", body, code)
+			t.Errorf("%s should give 400, got %d", body, code)
 		}
 	}
 	after := getExp(t, o, o.Cookie, o.Csrf).Allowed
 	if strings.Join(before, ",") != strings.Join(after, ",") {
-		t.Fatalf("input buruk tidak boleh mengubah daftar: %v -> %v", before, after)
+		t.Fatalf("bad input must not change the list: %v -> %v", before, after)
 	}
 }
 
@@ -193,10 +193,10 @@ func TestExposureAPIAllowlistCapped(t *testing.T) {
 	b, _ := json.Marshal(l)
 	o.App.Store.SetSetting("exposure_allow", string(b))
 	if code, _ := o.Post("/api/exposure/allow", `{"entry":"baru:9"}`); code != 400 {
-		t.Fatalf("daftar penuh harus ditolak: %d", code)
+		t.Fatalf("adding to a full list should be rejected: %d", code)
 	}
 	if code, _ := o.Post("/api/exposure/revoke", `{"entry":"pa:1"}`); code != 200 {
-		t.Fatal("mencabut tetap boleh saat penuh")
+		t.Fatal("removing should still be allowed when the list is full")
 	}
 }
 
@@ -205,27 +205,27 @@ func itoa(i int) string { b, _ := json.Marshal(i); return string(b) }
 func TestExposureAPIPermissions(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if w := o.Do("GET", "/api/exposure", "", "", "", nil); w.Code != 401 {
-		t.Fatalf("tanpa login: %d", w.Code)
+		t.Fatalf("without login: %d", w.Code)
 	}
 	if w := o.Do("POST", "/api/exposure/allow", `{"entry":"a:1"}`, "", "", nil); w.Code != 401 {
-		t.Fatalf("POST tanpa login: %d", w.Code)
+		t.Fatalf("POST without login: %d", w.Code)
 	}
 	o.Stepup()
 	tok, _ := o.MkToken("full")
 	if code, _ := o.Bearer("GET", "/api/exposure", "", tok); code != 200 {
-		t.Fatalf("token boleh membaca: %d", code)
+		t.Fatalf("a token should be able to read: %d", code)
 	}
 	for _, p := range []string{"/api/exposure/allow", "/api/exposure/revoke"} {
 		if code, _ := o.Bearer("POST", p, `{"entry":"a:1"}`, tok); code != 403 {
-			t.Errorf("token tidak boleh mengubah daftar izin %s: %d", p, code)
+			t.Errorf("a token must not change the allow list %s: %d", p, code)
 		}
 	}
 	if core.TokenAllowed("POST", "/api/exposure/allow") || !core.TokenAllowed("GET", "/api/exposure") {
-		t.Fatal("TokenAllowed: tulis ditutup, baca terbuka")
+		t.Fatal("TokenAllowed: writing should be closed, reading open")
 	}
 	o.App.Store.DB.Exec("UPDATE users SET role='viewer'")
 	if v := getExp(t, o, o.Cookie, o.Csrf); v.CanEdit {
-		t.Fatal("viewer tidak boleh mengedit")
+		t.Fatal("a viewer must not edit")
 	}
 	if code, _ := o.Post("/api/exposure/allow", `{"entry":"a:1"}`); code != 403 {
 		t.Fatalf("viewer: %d", code)
@@ -237,6 +237,6 @@ func TestExposureJSONListsNeverNullBeforeFirstSample(t *testing.T) {
 	w := o.Do("GET", "/api/exposure", "", o.Cookie, "", nil)
 	body := w.Body.String()
 	if !strings.Contains(body, `"items":[]`) || !strings.Contains(body, `"allowed":[`) || strings.Contains(body, `"allowed":null`) {
-		t.Fatalf("daftar harus [] bukan null (UI membaca .length): %s", body)
+		t.Fatalf("the list should be [], not null (the UI reads .length): %s", body)
 	}
 }

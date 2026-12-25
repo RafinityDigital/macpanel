@@ -1,8 +1,8 @@
-"""Pindah Mac sungguhan, di kotak pasir: backup.sh, age, MariaDB, nginx, php-fpm, dan mkcert yang asli, lalu `lab restore apply`.
+"""A real move to a new Mac, in a sandbox: the real backup.sh, age, MariaDB, nginx, php-fpm and mkcert, then `lab restore apply`.
 
-"Mac lama" dan "Mac baru" adalah dua folder rumah berbeda dengan akhiran domain berbeda. sandbox-exec menolak tulis di luar folder uji dan
-menolak launchctl, security, brew, dan sudo yang asli. Port dan prefix Homebrew diganti di SALINAN skrip, jadi layanan mesin ini tidak tersentuh.
-Yang tiruan: brew, launchctl (dicatat), mise (langsung menjalankan node), docker.
+The "old Mac" and the "new Mac" are two different home folders with different domain suffixes. sandbox-exec refuses writes outside the test folder and
+refuses the real launchctl, security, brew and sudo. Ports and the Homebrew prefix are changed in a COPY of the scripts, so this machine's services are not
+touched. Fakes: brew, launchctl (recorded), mise (runs node directly), docker.
 """
 
 import json
@@ -24,11 +24,11 @@ PHP = "8.4"
 TOOLS = ("nginx", "mkcert", "age", "age-keygen")
 MISSING = [x for x in (*(f"bin/{n}" for n in TOOLS), f"opt/php@{PHP}/sbin/php-fpm", f"opt/{dbver.formula('mariadb')}/bin/mariadbd") if not (BREW / x).exists()]
 NODE = shutil.which("node")
-if NODE and Path(NODE).resolve().name == "mise":  # shim mise mencari pengaturannya di HOME, yang di sini HOME tiruan: pakai program aslinya
+if NODE and Path(NODE).resolve().name == "mise":  # the mise shim looks for its settings in HOME, which is a fake HOME here: use the real program
     NODE = subprocess.run([str(Path(NODE).resolve()), "which", "node"], capture_output=True, text=True).stdout.strip() or None
 pytestmark = [
     pytest.mark.macos,
-    pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="biner asli; set MACPANEL_DB_INTEGRATION=1"),
+    pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="real binaries; set MACPANEL_DB_INTEGRATION=1"),
     pytest.mark.skipif(bool(MISSING) or not NODE, reason=f"belum terpasang: {MISSING or 'node'}"),
 ]
 
@@ -47,7 +47,7 @@ def free_port():
 
 
 class Mac:
-    """Satu Mac tiruan: HOME, ~/MacPanel, dan salinan skrip panel yang prefix dan portnya diarahkan ke kotak pasir."""
+    """One fake Mac: HOME, ~/MacPanel, and a copy of the panel scripts with prefix and ports pointing to the sandbox."""
 
     def __init__(self, box, name, tld):
         self.box, self.home, self.tld = box, box.base / name, tld
@@ -103,7 +103,7 @@ class Mac:
 class Box:
     def __init__(self):
         self.base = Path(tempfile.mkdtemp(prefix="mp-")).resolve()
-        self.prefix = self.base / "pfx"  # pendek: jalur soket maksimal 104 huruf; dan bukan awalan nama folder rumahnya
+        self.prefix = self.base / "pfx"  # short: a socket path has at most 104 characters; and it is not a prefix of its home folder's name
         self.http, self.https, self.db_port = free_port(), free_port(), free_port()
         self.outputs, self.procs, self.db = [], [], None
         for d in ("bin", "opt", "etc/nginx/certs", "var/run/t", "var/log/nginx/sites", "../tmp", "../ca"):
@@ -145,7 +145,7 @@ class Box:
         return s
 
     def policy_wrapper(self):
-        """Program panel asli, dengan prefix dan port kotak pasir dikembalikan ke bentuk aslinya sebelum diperiksa."""
+        """The panel's real program, with the sandbox prefix and ports put back to their original form before checking."""
         s = [f"s#{self.prefix}#/opt/homebrew#g", f"s/listen 127.0.0.1:{self.http};/listen 80; listen [::]:80;/", f"s/listen 127.0.0.1:{self.https} ssl;/listen 443 ssl; listen [::]:443 ssl;/"]
         return "#!/bin/bash\nsed " + " ".join(f"-e '{x}'" for x in s) + f' | {self.panel} "$@"\n'
 
@@ -199,7 +199,7 @@ def node_site(d, build):
 
 
 def old_mac(box):
-    """Isi Mac lama lewat perintah `lab` yang sama dengan yang dipakai panel, lalu backup.sh asli."""
+    """The contents of the old Mac, made with the same `lab` commands the panel uses, then the real backup.sh."""
     a = Mac(box, "ali", "lab")
     box.start_db(a)
     a.nginx()
@@ -247,7 +247,7 @@ def old_mac(box):
     dst.parent.mkdir(parents=True)
     shutil.copytree(src, dst)
     a.nginx("-s", "stop")
-    shutil.rmtree(a.home)  # Mac lama sudah tidak ada
+    shutil.rmtree(a.home)  # the old Mac is gone
     for f in (box.prefix / "etc/nginx/certs").iterdir():
         f.unlink()
     return dst, keyfile
@@ -265,12 +265,12 @@ def test_moving_to_a_new_mac_with_another_home_and_domain(box):
     (www / "bentrok/index.html").write_text("milik Mac baru")
     sw.my_cli(box.db, "CREATE DATABASE arsip; CREATE TABLE arsip.asli(x INT); INSERT INTO arsip.asli VALUES (9);")
 
-    # tanpa kunci: isinya tetap terbaca, dan pasangan database tidak ditebak
+    # without the key: the contents can still be read, and database pairs are not guessed
     b.lab("restore", "check", backup)
     p = b.show(backup)
     d = next(d for d in p["databases"] if d["name"] == "toko")
     assert (d["how"], d["sites"], d["hint"]) == ("unknown", [], "toko")
-    # dengan kunci yang salah: ditolak dengan alasannya
+    # with the wrong key: refused with the reason
     other = subprocess.run([str(BREW / "bin/age-keygen")], capture_output=True, text=True).stdout
     assert "bukan pasangan backup ini" in b.lab("restore", "check", backup, "--key-stdin", inp=other, ok=False).stderr
     b.lab("restore", "check", backup, "--key-stdin", inp=key)
@@ -282,7 +282,7 @@ def test_moving_to_a_new_mac_with_another_home_and_domain(box):
     assert {k["id"] for k in p["tasks"]} == {"com.lab.worker.kabar", "com.lab.job.bersih"}
     assert b.lab("restore", "apply", backup, "--sites", "bentrok", "--yes", ok=False).returncode == 1
 
-    # rencana tanpa --yes tidak mengubah apa pun
+    # a plan without --yes changes nothing
     before = sorted(www.rglob("*"))
     r = b.lab("restore", "apply", backup, "--sites", "all", "--dbs", "all", "--tasks", "all", "--key-stdin", inp=key)
     assert "Belum ada yang diubah" in r.stdout and "kode proyek" in r.stdout and sorted(www.rglob("*")) == before
@@ -294,32 +294,32 @@ def test_moving_to_a_new_mac_with_another_home_and_domain(box):
     res = {s["id"]: s["result"] for s in st["sites"]}
     assert res["toko"]["status"] == "ok" and res["rusak"]["status"] == "fail" and res["rusak"]["step"] == "build" and res["rusak"]["fix"], res
 
-    # situs PHP menjawab dengan data dan .env dari backup, jalur dan domain sudah milik Mac baru, header khusus dari conf lama ikut
+    # the PHP site answers with the data and .env from the backup, paths and domain are those of the new Mac, the custom header of the old conf comes along
     page = b.get("toko", header=True)
     assert f"barang: 2 {www}/toko/storage https://toko.test" in page and "x-toko: khusus" in page.lower(), page + r.stdout
     assert (www / "toko/.env").stat().st_mode & 0o777 == 0o600 and os.readlink(www / "toko/public/storage") == "../storage"
     assert "disesuaikan dengan Mac ini: APP_URL, CATATAN" in r.stdout and str(b.home.parent / "ali") not in (www / "toko/.env").read_text()
-    # situs berkata sandi dan wildcard memakai konfigurasi lamanya: tetap terkunci, subdomain ikut akhiran baru
+    # the site with a password and a wildcard uses its old configuration: it stays locked, and the subdomain gets the new suffix
     assert res["tertutup"]["status"] == "ok" and not any("standar" in n["text"] for n in res["tertutup"]["notes"]), r.stdout
     assert "401" in b.get("tertutup", header=True) and "401" in b.get("cabang.tertutup", header=True)
     assert b.get("tertutup", user="tamu:sandi-uji") == "isi tertutup"
     assert (b.root / "server/nginx/auth/tertutup.htpasswd").stat().st_mode & 0o777 == 0o600
-    # yang sudah ada tidak tersentuh
+    # what already existed is untouched
     assert (www / "bentrok/index.html").read_text() == "milik Mac baru" and not (b.root / "server/nginx/sites/bentrok.conf").exists()
     assert sw.my_cli(box.db, "SELECT x FROM arsip.asli").stdout.strip() == "9"
-    # worker dan cron tersimpan mati; launchd tidak pernah diminta apa pun
+    # worker and cron are saved turned off; launchd is never asked for anything
     assert not list((b.home / "Library/LaunchAgents").iterdir()) and "bootstrap" not in b.launchctl()
     assert "nonaktif" in b.lab("worker", "list").stdout and "nonaktif" in b.lab("job", "list").stdout
     assert res["kabar"]["status"] == "todo" and "Nyalakan worker kabar" in res["kabar"]["notes"][-1]["text"]
     assert (www / "kabar/dist/halaman.txt").read_text() == "kabar baik\n" and not list(www.glob(".pulih-*"))
 
-    # melanjutkan: hanya yang gagal yang dikerjakan
+    # continuing: only what failed is done
     (www / "rusak/perbaikan").touch()
     ino = (www / "rusak").stat().st_ino
     r = b.lab("restore", "apply", backup, "--sites", "rusak,toko", "--key-stdin", "--yes", inp=key)
     assert "[toko]" not in r.stdout and "node_install" not in r.stdout and (www / "rusak").stat().st_ino == ino and "pulih" in b.get("rusak")
 
-    # menyalakan worker adalah tindakan terpisah, dan sesudahnya aplikasinya terbuka
+    # starting the worker is a separate action, and after that its app opens
     b.lab("worker", "enable", "kabar")
     b.lab("job", "enable", "bersih")
     assert "bootstrap" in b.launchctl() and (b.root / "server/tasks/bersih.sh").read_text() == f"date >> {www}/toko/storage/catatan\n"
@@ -328,7 +328,7 @@ def test_moving_to_a_new_mac_with_another_home_and_domain(box):
     time.sleep(1)
     assert b.get("kabar") == "kabar baik\n"
 
-    # kunci dan kata sandi tidak tertinggal di mana pun
+    # the key and the password are not left behind anywhere
     secret = next(ln for ln in key.splitlines() if ln.startswith("AGE-SECRET"))
     pw = next(ln for ln in (www / "toko/.env").read_text().splitlines() if ln.startswith("DB_PASSWORD=")).split("=", 1)[1]
     text = "".join(box.outputs) + (box.base / "age.log").read_text()

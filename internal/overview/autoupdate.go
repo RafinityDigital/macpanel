@@ -9,13 +9,13 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/updates"
 )
 
-// Hasil pembaruan otomatis -> audit dan notifikasi. Jalannya sendiri terjadi di LaunchAgent lab di luar panel, jadi panel membaca
-// berkas statusnya tiap tick dan menangani setiap jalan tepat satu kali (nomor jalan terakhir disimpan di setelan).
+// Results of automatic updates -> audit and notifications. The run itself happens in the LaunchAgent of lab, outside the panel, so the panel reads its status
+// file on every tick and handles each run exactly once (the number of the last run is kept in the settings).
 
 const kAutoSeen = "auto_update_seen"
 
-// autoAlert: peringatan di panel selama pemasangan ditahan setelah kegagalan. Local = tidak dikirim oleh NotifyTick (ringkasan jalan
-// itu sudah dikirim sekali oleh AutoUpdateTick, dan pengingat tiap 6 jam untuk hal yang sama hanya mengganggu).
+// autoAlert: the alert in the panel while installing is on hold after a failure. Local = not sent by NotifyTick (the summary of that run was already sent once
+// by AutoUpdateTick, and a reminder every 6 hours about the same thing would only be annoying).
 func autoAlert(h *updates.AutoHold) []Alert {
 	if h == nil {
 		return nil
@@ -43,7 +43,7 @@ func namesOf(lang string, in []updates.AutoItem, max int) string {
 	return strings.Join(out, ", ")
 }
 
-// AutoSummary: satu pesan untuk satu jalan (judul, isi, tingkat) dalam bahasa pesan yang dipilih.
+// AutoSummary: one message for one run (title, body, level) in the chosen message language.
 func AutoSummary(lang string, r *updates.AutoRun) (title, body, level string) {
 	parts := []string{}
 	say := func(key string, args map[string]any) { parts = append(parts, mustText(lang, "push.auto."+key, args)) }
@@ -71,8 +71,8 @@ func AutoSummary(lang string, r *updates.AutoRun) (title, body, level string) {
 	return mustText(lang, "push.auto.waiting.t", nil), body, "warn"
 }
 
-// AutoUpdateTick mencatat jalan baru di audit dan mengirim satu ringkasannya bila layak dan notifikasi ponsel aktif. Batas laju bersama
-// tetap berlaku; bila tertahan atau gagal terkirim, dicoba lagi pada tick berikutnya selama jalannya belum berumur sehari.
+// AutoUpdateTick records a new run in the audit and sends one summary of it when that is worthwhile and phone notifications are on. The shared rate limit still
+// applies; when the message is held back or fails to go out, it is tried again on the next tick while the run is less than a day old.
 func AutoUpdateTick(a *core.App, now time.Time) {
 	run, _ := updates.ReadAutoState(a.Home)
 	if run == nil {
@@ -94,7 +94,7 @@ func AutoUpdateTick(a *core.App, now time.Time) {
 	_ = a.Store.SetSetting(kAutoSeen, id)
 }
 
-// NotifyOnce mengirim ringkasan lewat saluran notifikasi yang sudah diatur. True = selesai (terkirim, atau notifikasi memang mati).
+// NotifyOnce sends the summary through the notification channel that is set up. True = done (sent, or notifications are off).
 func NotifyOnce(a *core.App, now time.Time, run *updates.AutoRun) bool {
 	c := loadConfig(a)
 	if !c.Enabled || c.Topic == "" {

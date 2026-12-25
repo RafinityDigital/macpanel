@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { useT } from "../../i18n";
 
-/** Jalur dalam huruf mono + tombol salin. Jalur panjang dipotong dengan elipsis di tengah layar sempit, tetapi tetap utuh di title dan saat disalin. */
+/** A path in the mono font + a copy button. A long path is cut with an ellipsis on a narrow screen, but stays complete in the title and when copied. */
 export default function CopyPath({ path, label }: { path: string; label: string }) {
   const t = useT();
   const [done, setDone] = useState(false);

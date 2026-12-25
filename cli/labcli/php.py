@@ -1,4 +1,4 @@
-"""lab php: pasang dan hapus versi PHP beserta pool FPM."""
+"""lab php: install and remove PHP versions with their FPM pools."""
 
 import os
 import pwd
@@ -32,9 +32,9 @@ ETC = Path("/opt/homebrew/etc/php")
 
 
 def prepare_fpm(v, etc=None):
-    """Siapkan FPM versi v: nonaktifkan www.conf bawaan (membuka TCP 127.0.0.1:9000 dan merebut port dari versi lain),
-    pastikan pool dev ada, lalu uji konfigurasi. Aman diulang. Dipanggil setelah install DAN setiap `brew upgrade` PHP,
-    karena Homebrew mengembalikan www.conf bawaan saat upgrade. Mengembalikan daftar yang dilakukan."""
+    """Prepare FPM for version v: disable the default www.conf (it opens TCP 127.0.0.1:9000 and takes the port from other versions), make sure the dev pool
+    exists, then test the configuration. Safe to repeat. Called after install AND after every `brew upgrade` of PHP, because Homebrew brings the default
+    www.conf back on an upgrade. Returns the list of what was done."""
     d = Path(etc or ETC) / v / "php-fpm.d"
     done = []
     www = d / "www.conf"
@@ -57,7 +57,7 @@ def _series_key(v):
 
 
 def stale_series(cellar=None, opt=None):
-    """Seri lama yang masih menumpang di formula `php` (keg lama di Cellar/php) padahal `php` sudah berpindah ke seri lebih baru."""
+    """Old series that still sit in the `php` formula (old kegs in Cellar/php) although `php` has already moved on to a newer series."""
     import re
 
     from labcli.core import BREW_OPT
@@ -75,7 +75,7 @@ def stale_series(cellar=None, opt=None):
 
 
 def _service_state(name):
-    """Status layanan menurut Homebrew: "started", "none" (dimatikan), "error", ...; "" bila tidak terdaftar."""
+    """Service state according to Homebrew: "started", "none" (turned off), "error", ...; "" when it is not listed."""
     rows = (ln.split() for ln in sh([BREW, "services", "list"]).stdout.splitlines())
     return next((p[1] for p in rows if len(p) > 1 and p[0] == name), "")
 
@@ -85,8 +85,8 @@ def _started(name):
 
 
 def rotate(a):
-    """Lepas seri lama dari formula `php` ke `php@X.Y` supaya BERDAMPINGAN dengan seri terbaru, bukan digantikan.
-    Urutan menjaga waktu mati sependek mungkin: pasang php@X.Y dulu (lama, tanpa mematikan apa pun), baru ganti proses FPM."""
+    """Move the old series out of the `php` formula to `php@X.Y`, so that they live NEXT TO the newest series instead of being replaced.
+    The order keeps the downtime as short as possible: install php@X.Y first (slow, but it stops nothing), only then switch the FPM process."""
     cur = latest_php_series()
     if not cur:
         die("formula php belum terpasang")
@@ -98,7 +98,7 @@ def rotate(a):
     if a.dry_run:
         return
     state = _service_state("php")
-    was, off = state == "started", state == "none"  # yang dimatikan lewat Stop tetap mati: pembaruan paket tidak boleh menyalakannya
+    was, off = state == "started", state == "none"  # what was turned off with Stop stays off: a package update must not start it
     for o in olds:
         f = f"php@{o}"
         if not Path(f"/opt/homebrew/opt/{f}").exists():
@@ -132,14 +132,13 @@ def rotate(a):
 
 
 def version_of_formula(name):
-    """'php@8.3' -> '8.3'; formula tak dikenal -> None."""
+    """'php@8.3' -> '8.3'; unknown formula -> None."""
     return next((v for v in PHPS if formula(v) == name), None)
 
 
 def write_pool(path, v):
-    """Tulis pool dev bila belum ada. Bila sudah ada dan sah (socket yang benar), BIARKAN: file itu memuat penyetelan
-    pengguna (lab ini set / panel) yang tidak boleh hilang saat `php install` dijalankan ulang. Bila ada tetapi tidak
-    sah, simpan cadangan berstempel waktu lalu tulis ulang dari templat."""
+    """Write the dev pool if it is missing. When it exists and is valid (the right socket), LEAVE it: the file holds the user's tuning (lab ini set / panel),
+    which must not be lost when `php install` is run again. When it exists but is invalid, save a timestamped backup and rewrite it from the template."""
     want = f"listen = /opt/homebrew/var/run/php-fpm-dev-{v}.sock"
     if path.exists():
         cur = path.read_text()
@@ -151,7 +150,7 @@ def write_pool(path, v):
 
 
 def users(v):
-    """Yang berhenti bekerja bila PHP v dihapus: (situs nginx dan Apache, juga yang dijeda; worker dan cron)."""
+    """What stops working when PHP v is removed: (nginx and Apache sites, also paused ones; workers and cron)."""
     sites = {}
     for d in (OPS / "nginx/sites", OPS / "apache/sites"):
         for p in sorted([*d.glob("*.conf"), *d.glob("*.conf.disabled")]):
@@ -173,7 +172,7 @@ def remove(v, f):
     sh([BREW, "services", "stop", f])
     r = sh([BREW, "uninstall", f])
     if r.returncode:
-        sh([BREW, "services", "start", f])  # PHP-nya masih ada: jangan tinggalkan FPM mati
+        sh([BREW, "services", "start", f])  # PHP is still there: do not leave FPM off
         die(f"brew uninstall {f} gagal: " + (r.stderr or r.stdout).strip()[-300:])
     print(f"OK: PHP {v} dihapus")
     if phpdefault.read_default() == v:
@@ -195,7 +194,7 @@ def install(v, f):
         else:
             die("brew install gagal")
     prepare_fpm(v)
-    if not phpenv.restart_fpm(v):  # berkas socket saja tidak cukup: bisa sisa proses yang sudah mati
+    if not phpenv.restart_fpm(v):  # the socket file alone is not enough: it can be a leftover of a process that has died
         die(f"PHP {v} terpasang, tetapi FPM-nya tidak menjawab; periksa log: /opt/homebrew/var/log/php-fpm-dev-{v}.log")
     print(f"OK: PHP {v} terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php {v}")
 
@@ -207,8 +206,7 @@ def php(a):
             ver = phpenv.php_out(v, "-r", "echo PHP_VERSION;") if ok else "-"
             print(f"{v}  terpasang={'ya' if ok else 'tidak':5} versi={ver or '?':8} fpm_socket={'ada' if phpenv.sock(v).exists() else '-'}")
         return
-    # Satu kunci dengan pembaruan otomatis, `lab update apply`, dan `lab pkg`. Dipegang di sini, bukan di rotate(): `lab update` memanggilnya selagi
-    # memegang kunci yang sama.
+    # The same lock as automatic updates, `lab update apply`, and `lab pkg`. Held here, not in rotate(): `lab update` calls that while holding this lock.
     if a.act == "rotate":
         if a.dry_run:
             return rotate(a)

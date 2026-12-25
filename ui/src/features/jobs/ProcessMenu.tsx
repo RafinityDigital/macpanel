@@ -13,8 +13,9 @@ import { JobDetail, StatusChip, durationOf } from "./JobDetail";
 const WINDOW = 50;
 
 /**
- * Tombol Pekerjaan di header: badge jumlah yang antre/berjalan, popover bertab (Semua, Berjalan, Antre, Selesai, Gagal, Timeout)
- * berisi pekerjaan panel terbaru ("Proses" hanya untuk proses macOS di Sistem). Klik satu baris membuka detailnya. Daftar dimuat saat dibuka dan diperbarui selama terbuka.
+ * Jobs button in the header: a badge with the number of queued/running jobs and a popover with tabs (All, Running, Queued, Done, Failed, Timed out) that holds
+ * the latest panel jobs ("Processes" is only for macOS processes in System). Clicking a row opens its details. The list is loaded on opening and updated while
+ * it is open.
  */
 export default function ProcessMenu() {
   const t = useT();
@@ -50,7 +51,7 @@ export default function ProcessMenu() {
     return () => clearInterval(h);
   }, [open, load]);
 
-  // Setelah data pertama masuk, buka tab yang paling berguna (Berjalan/Antre bila ada); setelah itu pilihan pengguna dihormati.
+  // Once the first data is in, open the most useful tab (Running/Queued if there are any); after that the user's choice is respected.
   useEffect(() => {
     if (open && rows && first.current) {
       first.current = false;
@@ -58,7 +59,7 @@ export default function ProcessMenu() {
     }
   }, [open, rows]);
 
-  // Pilihan pengguna selalu menang: setelah memilih tab sendiri, tab otomatis dari data pertama tidak boleh menimpanya.
+  // The user's choice always wins: once a tab was picked by hand, the automatic tab from the first data must not override it.
   const pickTab = (id: JobTab) => {
     first.current = false;
     setTab(id);

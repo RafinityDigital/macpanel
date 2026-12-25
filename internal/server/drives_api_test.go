@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// lab palsu: daftar disk, cek pemakaian (disk9s9 ditolak seperti CLI menolak volume yang bukan disk eksternal), aksi = ok.
+// fake lab: disk list, usage check (disk9s9 is refused the way the CLI refuses a volume that is not an external disk), actions = ok.
 const fakeDrive = `case "$1 $2 $3" in
 "sys drive list") printf '{"disks":[{"id":"disk6","name":"HDD","size":500,"bus":"USB","ejectable":true,"volumes":[{"id":"disk6s1","disk":"disk6","name":"HDD - RA","size":500,"fs":"ExFAT","mounted":false,"mount":"","locked":false,"mountable":true}]}]}';;
 "sys drive check") if [ "$4" = disk9s9 ]; then echo "lab: disk9s9 bukan volume di disk eksternal yang tercolok" >&2; exit 1; fi
@@ -25,11 +25,11 @@ func TestDrivesListAndCheckAreReadOnly(t *testing.T) {
 	}
 	c := o.Calls()
 	if !strings.Contains(c, "[sys][drive][list]") || !strings.Contains(c, "[sys][drive][check][disk5s1][--eject]") {
-		t.Fatalf("argumen salah: %q", c)
+		t.Fatalf("wrong arguments: %q", c)
 	}
 	code, body := o.GetJSON("/api/sys/drive/check?id=disk9s9")
 	if code != 400 || !strings.Contains(body, "bukan volume di disk eksternal") || strings.Contains(body, "lab:") {
-		t.Fatalf("alasan dari CLI harus diteruskan tanpa awalan: %d %s", code, body)
+		t.Fatalf("the reason from the CLI should be passed on without the prefix: %d %s", code, body)
 	}
 }
 
@@ -38,22 +38,22 @@ func TestDriveIDValidatedBeforeLab(t *testing.T) {
 	o.Stepup()
 	for _, id := range []string{"", "/dev/disk5s1", "disk5s1;rm", "-force", "disk5s1s1", "disk", "disk5s", "Disk5"} {
 		if code, _ := o.GetJSON("/api/sys/drive/check?id=" + id); code != 400 {
-			t.Errorf("check %q harus 400, dapat %d", id, code)
+			t.Errorf("check %q should give 400, got %d", id, code)
 		}
 		if code, _ := o.Post("/api/sys/drive", `{"action":"mount","id":`+testenv.JsonQuote(id)+`}`); code != 400 {
-			t.Errorf("mount %q harus 400, dapat %d", id, code)
+			t.Errorf("mount %q should give 400, got %d", id, code)
 		}
 	}
 	for _, a := range []string{"", "format", "erase", "unmountDisk"} {
 		if code, _ := o.Post("/api/sys/drive", `{"action":"`+a+`","id":"disk5s1"}`); code != 400 {
-			t.Errorf("aksi %q harus 400, dapat %d", a, code)
+			t.Errorf("action %q should give 400, got %d", a, code)
 		}
 	}
 	if code, _ := o.Post("/api/sys/drive", `{"action":"mount","id":"disk6s1","force":true,"confirm":"paksa"}`); code != 400 {
-		t.Error("paksa tidak berlaku untuk pasang")
+		t.Error("force does not apply to mount")
 	}
 	if strings.Contains(o.Calls(), "[sys][drive]") {
-		t.Fatalf("masukan tidak sah tidak boleh sampai ke lab: %q", o.Calls())
+		t.Fatalf("invalid input must not reach lab: %q", o.Calls())
 	}
 }
 
@@ -67,7 +67,7 @@ func TestDriveMountRunsAsJobWithoutStepUp(t *testing.T) {
 		t.Fatalf("job: %+v", j)
 	}
 	if !strings.Contains(o.Calls(), "[sys][drive][mount][disk6s1] ") {
-		t.Fatalf("argumen salah: %q", o.Calls())
+		t.Fatalf("wrong arguments: %q", o.Calls())
 	}
 }
 
@@ -75,15 +75,15 @@ func TestDriveUnmountEjectNeedStepUpAndForceNeedsTypedConfirm(t *testing.T) {
 	o := testenv.NewOpsEnv(t, fakeDrive)
 	for _, a := range []string{"unmount", "eject"} {
 		if code, body := o.Post("/api/sys/drive", `{"action":"`+a+`","id":"disk5s1"}`); code != 403 || !strings.Contains(body, "kata sandi ulang") {
-			t.Fatalf("%s tanpa step-up: %d %s", a, code, body)
+			t.Fatalf("%s without step-up: %d %s", a, code, body)
 		}
 	}
 	o.Stepup()
 	if code, _ := o.Post("/api/sys/drive", `{"action":"unmount","id":"disk5s1","force":true}`); code != 400 {
-		t.Fatal("paksa tanpa ketik paksa harus 400")
+		t.Fatal("force without typing `paksa` should give 400")
 	}
 	if strings.Contains(o.Calls(), "[sys][drive]") {
-		t.Fatalf("belum boleh ada panggilan: %q", o.Calls())
+		t.Fatalf("there must be no call yet: %q", o.Calls())
 	}
 	code, body := o.Post("/api/sys/drive", `{"action":"unmount","id":"disk5s1"}`)
 	if code != 202 {
@@ -97,6 +97,6 @@ func TestDriveUnmountEjectNeedStepUpAndForceNeedsTypedConfirm(t *testing.T) {
 	o.WaitJob(testenv.JobID(t, body))
 	c := o.Calls()
 	if !strings.Contains(c, "[sys][drive][unmount][disk5s1] ") || !strings.Contains(c, "[sys][drive][eject][disk5s1][--force]") {
-		t.Fatalf("argumen salah: %q", c)
+		t.Fatalf("wrong arguments: %q", c)
 	}
 }

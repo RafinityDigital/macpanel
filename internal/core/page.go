@@ -7,8 +7,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// PageParams membaca ?limit=&cursor=&q= untuk daftar yang dipaginasi di server.
-// Nilai tidak valid ditolak (galat ditulis ke w, ok=false) agar klien tahu salahnya, bukan diam-diam diganti.
+// PageParams reads ?limit=&cursor=&q= for lists that are paginated on the server. An invalid value is rejected (the error is written to w, ok=false) so that
+// the client knows what is wrong, instead of the value being replaced silently.
 func PageParams(w http.ResponseWriter, r *http.Request) (store.PageReq, bool) {
 	var p store.PageReq
 	q := r.URL.Query()

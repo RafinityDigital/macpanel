@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lab: CLI untuk environment lokal (mirip aaPanel). Semua logika ada di paket labcli (cli/labcli)."""
+"""lab: CLI for the local environment (similar to aaPanel). All logic is in the labcli package (cli/labcli)."""
 
 import os
 import sys

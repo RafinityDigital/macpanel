@@ -1,16 +1,15 @@
-"""lab proxy: proxy registry npm lokal yang MELANJUTKAN unduhan yang terputus.
+"""lab proxy: a local npm registry proxy that RESUMES interrupted downloads.
 
-Masalah yang diselesaikan: jaringan sering memutus unduhan besar (mis. tarball `next` 43,7 MB berhenti di ~25 MB dengan
-ECONNRESET). pnpm dan npm mengulang dari awal dan tidak melanjutkan, sehingga instalasi gagal berulang. `curl -C -`
-terbukti melanjutkan dan hasilnya identik dengan integritas SHA-512 registry. Proxy ini membawa perilaku itu ke pnpm/npm.
+The problem it solves: the network often cuts off large downloads (e.g. the 43.7 MB `next` tarball stopped at ~25 MB with ECONNRESET). pnpm and npm start over
+from the beginning and do not resume, so installs fail again and again. `curl -C -` was proven to resume, and the result matches the registry's SHA-512
+integrity. This proxy brings that behavior to pnpm/npm.
 
-Cara kerja (hanya stdlib, bind 127.0.0.1):
-- GET /<paket>: diteruskan ke registry; `dist.tarball` ditulis ulang agar menunjuk ke proxy ini.
-- GET /<paket>/-/<berkas>.tgz: diunduh ke cache dengan `Range` dan diulang sampai utuh, sambil dialirkan ke klien.
-  Bila klien putus atau timeout, unduhan TETAP berjalan; percobaan klien berikutnya langsung memakai cache.
-  Setengah-unduhan bertahan di disk (juga setelah proxy dimulai ulang). Integritas (sha512/sha1) diperiksa bila diketahui
-  dari metadata; klien tetap memeriksa lockfile-nya sendiri.
-- Hanya GET, hanya path npm yang sah, hanya ke registry yang diizinkan. Bukan proxy umum.
+How it works (stdlib only, bind 127.0.0.1):
+- GET /<package>: passed on to the registry; `dist.tarball` is rewritten to point to this proxy.
+- GET /<package>/-/<file>.tgz: downloaded into the cache with `Range` and repeated until complete, while it is streamed to the client. When the client
+  disconnects or times out, the download KEEPS running; the client's next attempt uses the cache right away. A half download survives on disk (also after a
+  proxy restart). Integrity (sha512/sha1) is checked when it is known from the metadata; the client still checks its own lockfile.
+- GET only, valid npm paths only, and only to allowed registries. Not a general proxy.
 """
 
 import base64
@@ -42,7 +41,7 @@ CONFIG = Path.home() / ".config/macminiops/regproxy.json"
 LABEL = "com.macminiops.regproxy"
 PLIST = Path.home() / "Library/LaunchAgents" / f"{LABEL}.plist"
 LOG = Path.home() / "Library/Logs/regproxy.log"
-SEG = r"(?:[A-Za-z0-9@._~+-]|%2[fF])+"  # satu-satunya persen-encoding yang sah di path npm: %2f (paket ber-scope)
+SEG = r"(?:[A-Za-z0-9@._~+-]|%2[fF])+"  # the only valid percent-encoding in an npm path: %2f (scoped package)
 PATH_OK = re.compile(rf"^/{SEG}(/{SEG}){{0,3}}\Z")
 CHUNK = 64 * 1024
 PART_MAX_AGE = 2 * 86400
@@ -50,11 +49,11 @@ FILE_MAX_AGE = 30 * 86400
 PRUNE_EVERY = 86400
 
 
-# ---------------- unduhan yang bisa dilanjutkan ----------------
+# ---------------- resumable downloads ----------------
 
 
 def parse_integrity(s):
-    """'sha512-<base64>' atau 'sha1-<base64>' atau 40 heks (shasum) -> (algoritma, bytes) atau None."""
+    """'sha512-<base64>' or 'sha1-<base64>' or 40 hex digits (shasum) -> (algorithm, bytes) or None."""
     if not s or not isinstance(s, str):
         return None
     m = re.match(r"^(sha512|sha384|sha256|sha1)-([A-Za-z0-9+/=]+)$", s.strip())
@@ -77,7 +76,7 @@ def file_digest(path, algo):
 
 
 class Download:
-    """Satu unduhan yang diulang dengan Range sampai utuh. Aman dibaca banyak thread (Condition)."""
+    """One download, repeated with Range until it is complete. Safe to read from many threads (Condition)."""
 
     def __init__(self, url, dest, integrity=None):
         self.url, self.dest = url, Path(dest)
@@ -87,7 +86,7 @@ class Download:
         self.have = 0
         self.done = False
         self.error = None
-        self.gen = 0  # naik saat unduhan terpaksa mulai dari nol (server mengabaikan Range)
+        self.gen = 0  # goes up when the download has to start from zero (the server ignores Range)
         self.attempts = 0
         self.cond = threading.Condition()
 
@@ -101,7 +100,7 @@ class Download:
         opener = opener or urllib.request.build_opener()
         for attempt in range(1, max_attempts + 1):
             self.attempts = attempt
-            self.dest.parent.mkdir(parents=True, exist_ok=True)  # tiap percobaan: `lab proxy purge` bisa menghapusnya di tengah unduhan
+            self.dest.parent.mkdir(parents=True, exist_ok=True)  # on every attempt: `lab proxy purge` can delete it in the middle of a download
             have = self.part.stat().st_size if self.part.exists() else 0
             headers = {"User-Agent": "macpanel-regproxy", "Accept-Encoding": "identity"}
             if have:
@@ -110,7 +109,7 @@ class Download:
                 with opener.open(urllib.request.Request(self.url, headers=headers), timeout=timeout) as r:
                     status = r.status
                     clen = int(r.headers.get("Content-Length") or -1)
-                    if have and status == 200:  # Range diabaikan: mulai dari nol
+                    if have and status == 200:  # Range ignored: start from zero
                         have = 0
                         self.part.unlink(missing_ok=True)
                         self._set(gen=self.gen + 1, have=0)
@@ -144,7 +143,7 @@ class Download:
                                 break
             except urllib.error.HTTPError as e:
                 if e.code == 416 and self.total is not None and have == self.total:
-                    pass  # sudah lengkap: lanjut ke verifikasi
+                    pass  # already complete: go on to the verification
                 elif e.code == 416:
                     self.part.unlink(missing_ok=True)
                     self._set(have=0, gen=self.gen + 1)
@@ -165,7 +164,7 @@ class Download:
                 self.part.unlink(missing_ok=True)
                 self._set(have=0, gen=self.gen + 1)
                 continue
-            if self.total is None and have > 0:  # server tidak menyebut ukuran dan tutup bersih: anggap utuh
+            if self.total is None and have > 0:  # the server states no size and closed cleanly: treat it as complete
                 self._set(total=have)
                 return self._finish()
             sleep(min(backoff * attempt, 15))
@@ -190,7 +189,7 @@ class Manager:
         self.opener, self.run_kw = opener, run_kw
         self.lock = threading.Lock()
         self.active = {}
-        self.starts = 0  # berapa unduhan upstream dimulai (untuk tes: banyak klien, satu unduhan)
+        self.starts = 0  # how many upstream downloads were started (for tests: many clients, one download)
 
     def dest_for(self, path):
         return self.cache / "files" / hashlib.sha256(path.encode()).hexdigest()
@@ -202,7 +201,7 @@ class Manager:
         dest = self.dest_for(path)
         with self.lock:
             d = self.active.get(path)
-            if d and not d.error and (not d.done or dest.exists()):  # selesai tetapi berkasnya sudah dibersihkan = unduh lagi
+            if d and not d.error and (not d.done or dest.exists()):  # finished, but the file was already cleaned up = download again
                 return d
             d = Download(url, dest, integrity)
             self.active[path] = d
@@ -216,7 +215,7 @@ class Manager:
         for f in (self.cache / "files").glob("*"):
             try:
                 age = now - f.stat().st_mtime
-            except OSError:  # unduhan yang baru saja selesai berganti nama
+            except OSError:  # a download that has just finished changed its name
                 continue
             if (f.suffix == ".part" and age > PART_MAX_AGE) or (f.suffix != ".part" and age > FILE_MAX_AGE):
                 f.unlink(missing_ok=True)
@@ -238,8 +237,8 @@ def _rewrite_dist(dist, up, base, integ):
 
 
 def rewrite_packument(doc, upstream, base, integ):
-    """Tulis ulang dist.tarball yang menunjuk ke upstream agar menunjuk ke `base`, dan catat integritasnya per path.
-    Menangani dokumen paket penuh/ringkas (`versions`) dan dokumen satu versi (`dist` di tingkat atas)."""
+    """Rewrite every dist.tarball that points to the upstream so that it points to `base`, and record its integrity per path.
+    Handles full/abbreviated package documents (`versions`) and single-version documents (`dist` at the top level)."""
     up = upstream.rstrip("/")
     if not isinstance(doc, dict):
         return doc
@@ -269,9 +268,9 @@ class Handler(BaseHTTPRequestHandler):
 
     @property
     def srv(self):
-        return self.server  # bertipe Server (lihat make_server)
+        return self.server  # of type Server (see make_server)
 
-    def log_message(self, *a):  # log akses tidak dicatat: tidak ada yang berguna dan nama paket bukan rahasia tetapi bising
+    def log_message(self, *a):  # no access log: there is nothing useful in it, and package names are not secret but noisy
         pass
 
     def _send(self, code, body=b"", ctype="text/plain; charset=utf-8", extra=None):
@@ -324,7 +323,7 @@ class Handler(BaseHTTPRequestHandler):
             time.sleep(min(1.5 * (attempt + 1), 5))
         else:
             return self._send(502, f"registry tidak terjangkau ({last})".encode())
-        base = f"http://127.0.0.1:{srv.server_address[1]}"  # selalu alamat loopback kita, bukan Host dari klien
+        base = f"http://127.0.0.1:{srv.server_address[1]}"  # always the loopback address of this proxy, not the Host from the client
         try:
             doc = json.loads(raw)
         except ValueError:
@@ -350,7 +349,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "HEAD":
             return
         gen, sent = d.gen, 0
-        hold = 1 if d.integrity else 0  # byte terakhir ditahan sampai verifikasi lulus: berkas yang salah tidak pernah tampak lengkap bagi klien
+        hold = 1 if d.integrity else 0  # the last byte is held back until the verification passes: a wrong file never looks complete to the client
         while sent < d.total:
             path_now = d.dest if d.done else d.part
             try:
@@ -358,7 +357,7 @@ class Handler(BaseHTTPRequestHandler):
             except FileNotFoundError:
                 f = open(d.dest, "rb") if d.dest.exists() else None
             if f is None:
-                if d.error or d.done:  # sudah selesai tetapi berkasnya dibersihkan sebelum sempat dikirim: klien mengulang
+                if d.error or d.done:  # finished, but the file was cleaned up before it could be sent: the client retries
                     break
                 with d.cond:
                     d.cond.wait(timeout=1)
@@ -367,14 +366,14 @@ class Handler(BaseHTTPRequestHandler):
                 f.seek(sent)
                 while sent < d.total:
                     if d.gen != gen or d.error:
-                        self.close_connection = True  # klien akan mengulang; potongan lama tidak boleh bercampur dengan yang baru
+                        self.close_connection = True  # the client will retry; old chunks must not mix with the new ones
                         return
                     avail = (d.total if d.done else max(d.have - hold, 0)) - sent
                     if avail <= 0:
                         with d.cond:
                             d.cond.wait(timeout=2)
                         if d.done and sent < d.total:
-                            break  # file dipindah (rename); buka ulang dari dest
+                            break  # the file was moved (rename); open it again from dest
                         continue
                     chunk = f.read(min(CHUNK, avail))
                     if not chunk:
@@ -421,7 +420,7 @@ class Server(ThreadingHTTPServer):
         self.manager = Manager(cache, opener=opener, **run_kw)
         self.pruned = time.monotonic()
 
-    def service_actions(self):  # dipanggil serve_forever tiap setengah detik
+    def service_actions(self):  # called by serve_forever every half second
         if time.monotonic() - self.pruned >= PRUNE_EVERY:
             self.pruned = time.monotonic()
             self.manager.prune()
@@ -436,7 +435,7 @@ def make_server(port=PORT, upstream=ALLOWED_UPSTREAMS[0], cache=CACHE_DIR, **kw)
     return Server(("127.0.0.1", port), upstream, cache, **kw)
 
 
-# ---------------- konfigurasi dan perintah ----------------
+# ---------------- configuration and commands ----------------
 
 
 def load_config():
@@ -457,7 +456,7 @@ def healthy(port=PORT, timeout=1.5):
 
 
 def env_overrides():
-    """Untuk subproses npm/pnpm milik lab: arahkan ke proxy BILA diaktifkan dan sehat; selain itu {} (langsung ke registry)."""
+    """For lab's own npm/pnpm subprocesses: point them at the proxy IF it is enabled and healthy; otherwise {} (straight to the registry)."""
     if load_config()["enabled"] and healthy():
         return {"npm_config_registry": f"http://127.0.0.1:{PORT}/"}
     return {}

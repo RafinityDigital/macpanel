@@ -1,6 +1,6 @@
 import type { Tone } from "../../ui";
 
-/** Keluaran `lab sys dns`. Kode saja; kalimatnya ada di i18n (system.dns.*). */
+/** Output of `lab sys dns`. Codes only; the sentences are in i18n (system.dns.*). */
 export type MacCause = "local" | "remote" | "nodnsmasq" | "noresolver" | "elsewhere" | "norecord" | "address" | "cache" | "hosts";
 export type NetCause = "absent" | "stopped" | "local" | "stale" | "norecord" | "nodnsmasq" | "otherserver" | "noroute";
 export interface DnsStep {
@@ -31,7 +31,7 @@ export interface DnsReport {
 
 export const badSites = (d: DnsReport) => new Set(d.sites.bad.map((b) => b.name)).size;
 
-/** Kalimat jawaban di atas kartu. Tailscale yang tidak dipakai bukan kerusakan. */
+/** The answer sentence at the top of the card. An unused Tailscale is not a fault. */
 export function headline(d: DnsReport): string {
   const mac = d.mac.state === "ok";
   const net = d.tailnet.state === "ok" || d.tailnet.state === "off";
@@ -50,5 +50,5 @@ export function chip(s: MacSide | NetSide): { tone: Tone; key: string } {
   return { tone: "bad", key: s.cause === "noroute" ? "system.dns.c.noroute" : "system.dns.c.down" };
 }
 
-/** Siapa yang menjawab di Mac ini: resolver lokal, server lain, atau DNS bawaan macOS (tanpa /etc/resolver). */
+/** Who answers on this Mac: the local resolver, another server, or the built-in DNS of macOS (without /etc/resolver). */
 export const macVia = (s: MacSide) => (!s.server ? "system" : s.server.startsWith("127.") ? "local" : "other");

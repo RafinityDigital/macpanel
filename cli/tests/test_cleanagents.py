@@ -200,7 +200,7 @@ def test_program_that_is_a_dangling_symlink_counts_as_present_conservatively(hom
 
 
 def test_program_on_an_unmounted_disk_or_behind_a_refusal_is_not_an_orphan(home, tmp_path):
-    """SSD eksternal yang sedang dilepas, atau folder yang tidak boleh dilihat: programnya tidak terbukti hilang, jadi jangan ditawarkan untuk dibuang."""
+    """An external SSD that is disconnected right now, or a folder that may not be viewed: the program is not proven gone, so do not offer to throw it away."""
     agent(home, "com.acme.ssd.plist", prog="/Volumes/Disk yang tidak terpasang/bin/x")
     locked = tmp_path / "terkunci"
     (locked / "bin").mkdir(parents=True)

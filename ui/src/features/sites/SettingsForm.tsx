@@ -8,7 +8,7 @@ import { sortVersions, usePhpPreferred, usePhpVersions } from "./usePhpVersions"
 import { useT, currentTld } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
 
-/** Nama preset yang dibaca pengguna; nilainya tetap id yang dikenal server. */
+/** Preset names that the user reads; the value stays the id known to the server. */
 const PRESET: Record<string, string> = { laravel: "Laravel", wordpress: "WordPress", spa: "SPA" };
 
 export function SettingsForm({ name, kind, initial, system, section, onSaved, onDirty }: { name: string; kind: string; initial: Model; system: boolean; section: string; onSaved: () => void; onDirty?: (d: boolean) => void }) {
@@ -19,7 +19,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
   const [replace, setReplace] = useState(false);
   const [busy, setBusy] = useState(false);
   const [aliasText, setAliasText] = useState((initial.aliases ?? []).join("\n"));
-  // Teks mentah, bukan hasil saringannya: baris kosong yang baru dibuat Enter harus bertahan supaya IP kedua bisa diketik.
+  // The raw text, not the filtered result: the empty line that Enter just made must stay so that a second IP can be typed.
   const [ipText, setIpText] = useState((initial.allow_ips ?? []).join("\n"));
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
@@ -29,7 +29,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
     onDirty?.(dirty);
     return () => onDirty?.(false);
   }, [dirty, onDirty]);
-  // Versi yang dipakai situs selalu ada di pilihan, walau sudah dihapus dari server: tanpa ini <select> menampilkan versi lain yang tidak pernah dipilih.
+  // The site's version is always among the options, even when removed from the server: without this <select> shows another version that was never chosen.
   const phpOptions = sortVersions([...phpVersions, m.php ?? ""].filter(Boolean));
   const set = <K extends keyof Model>(k: K, v: Model[K]) => setM((p) => ({ ...p, [k]: v }));
   const presets = m.mode === "php" ? ["laravel", "wordpress"] : m.mode === "statis" ? ["static", "spa"] : [];
@@ -58,7 +58,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
 
   return (
     <form onSubmit={save} className="stack-l">
-      {/* Config buatan panel adalah keadaan biasa; baris ini hanya berguna bila ada yang perlu diketahui sebelum menyimpan. */}
+      {/* A config made by the panel is the normal case; this line only helps when there is something to know before saving. */}
       {kindLabel[kind] && (
         <p className="small muted">
           {t("dev.set.status")}: {kind === "custom" ? <Chip tone="warn">{kindLabel[kind]}</Chip> : <Tag>{kindLabel[kind]}</Tag>}

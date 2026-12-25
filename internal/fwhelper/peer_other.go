@@ -7,7 +7,7 @@ import (
 	"net"
 )
 
-// PeerUID hanya didukung di macOS; di tempat lain permintaan selalu ditolak (fail closed).
+// PeerUID is only supported on macOS; everywhere else the request is always rejected (fail closed).
 func PeerUID(net.Conn) (int, error) {
 	return -1, errors.New("pemeriksaan pemanggil hanya didukung di macOS")
 }

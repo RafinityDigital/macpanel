@@ -1,13 +1,13 @@
-"""lab sys dns: apakah nama situs lokal terjawab, di Mac ini dan di perangkat tailnet. Hanya membaca, tanpa sudo.
+"""lab sys dns: checks whether the local site names are answered, on this Mac and on the tailnet devices. Only reads, no sudo.
 
-Dua jalur yang berbeda, diperiksa terpisah dan bersamaan:
-- Mac ini: berkas /etc/resolver/<akhiran> menunjuk sebuah server DNS (di sini 127.0.0.1:5354, di pemasangan lain bisa
-  127.0.0.1:53 atau server Tailscale). Tanpa berkas itu yang menjawab adalah DNS sistem.
-- Perangkat tailnet: split DNS di konsol Tailscale meneruskan <akhiran> ke dnsmasq di Mac ini, yang menjawab IP Tailscale-nya.
+Two different paths, checked separately and at the same time:
+- This Mac: the file /etc/resolver/<suffix> points to a DNS server (here 127.0.0.1:5354, on other installations it can be 127.0.0.1:53 or the server
+  of Tailscale). Without that file the system DNS answers.
+- Tailnet devices: split DNS in the Tailscale console forwards <suffix> to dnsmasq on this Mac, which answers with its Tailscale IP.
 
-Tiap pertanyaan DNS dibatasi QUERY_S dan tiap perintah CMD_S, jadi halaman tetap cepat justru saat DNS mati.
-Kegagalan dilaporkan sebagai kode (`cause`) dan langkah (`steps`); kalimatnya milik UI. Yang tidak bisa dibuktikan dari Mac
-ini (mis. pengaturan DNS di HP) tidak diklaim.
+Every DNS query is limited to QUERY_S and every command to CMD_S, so the page stays fast exactly when DNS is down.
+Failures are reported as a code (`cause`) and steps (`steps`); the sentences belong to the UI. What cannot be proven from this Mac (e.g. the DNS settings
+of a phone) is not claimed.
 """
 
 import ipaddress
@@ -34,13 +34,13 @@ MAX_SITES = 200
 DNSMASQ_D = Path("/opt/homebrew/etc/dnsmasq.d")
 DNSMASQ_OPT = Path("/opt/homebrew/opt/dnsmasq")
 HOSTS = Path("/etc/hosts")
-AGENT = "com.macminiops.dns-local"  # resolver khusus Mac ini (opsional)
+AGENT = "com.macminiops.dns-local"  # resolver only for this Mac (optional)
 AGENT_PLIST = HOME / "Library/LaunchAgents" / f"{AGENT}.plist"
 KEEP = ("address", "listen-address", "port", "server", "no-resolv", "domain-needed")
 
 
 def run_quick(argv, timeout=CMD_S):
-    """Keluaran perintah, atau None bila gagal, tidak ada, atau terlalu lama."""
+    """Output of the command, or None when it fails, does not exist or takes too long."""
     try:
         r = subprocess.run(argv, env=dict(ENV, HOME=str(HOME), USER=HOME.name), text=True, capture_output=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
@@ -49,8 +49,8 @@ def run_quick(argv, timeout=CMD_S):
 
 
 def ask(server, port, name, timeout=QUERY_S):
-    """Alamat A pertama dari server itu; "" bila dijawab tanpa alamat; None bila tidak menjawab.
-    Soket disambungkan dulu supaya port yang tertutup langsung ditolak, tidak menunggu batas waktu."""
+    """The first A address from that server; "" when it answers without an address; None when it does not answer.
+    The socket is connected first so that a closed port is refused at once instead of waiting for the time limit."""
     ident = int.from_bytes(os.urandom(2), "big")
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -61,13 +61,13 @@ def ask(server, port, name, timeout=QUERY_S):
     except (OSError, ValueError):
         return None
     if len(data) >= 4 and int.from_bytes(data[:2], "big") == ident and data[3] & 0x0F in (3, 5):
-        return ""  # NXDOMAIN atau REFUSED: servernya hidup, tetapi tidak mengenal nama ini
+        return ""  # NXDOMAIN or REFUSED: the server is alive, but it does not know this name
     ips = parse_a(data, ident)
     return None if ips is None else (ips[0] if ips else "")
 
 
 def system_lookup(name, run=run_quick):
-    """Jawaban DNS sistem macOS (termasuk /etc/hosts), seperti yang dipakai browser. None bila tidak terbaca tepat waktu."""
+    """Answer of the macOS system DNS (including /etc/hosts), as browsers use it. None when it cannot be read in time."""
     out = run(["/usr/bin/dscacheutil", "-q", "host", "-a", "name", name])
     if out is None:
         return None
@@ -83,7 +83,7 @@ def read(path):
 
 
 def parse_resolver(text):
-    """Isi berkas /etc/resolver/<akhiran> -> (server IPv4, port)."""
+    """Content of the file /etc/resolver/<suffix> -> (IPv4 server, port)."""
     servers, port = [], 53
     for ln in (text or "").splitlines():
         p = ln.split("#")[0].split()
@@ -126,8 +126,8 @@ def hosts_file(text):
 
 
 def parse_tailscale(status, dns, zone):
-    """(state, ip, route) dari `tailscale status --json` dan `tailscale dns status --json`.
-    route: daftar server split DNS untuk zone, [] bila terbaca tetapi tidak ada, None bila tidak terbaca (versi lama)."""
+    """(state, ip, route) from `tailscale status --json` and `tailscale dns status --json`.
+    route: list of the split DNS servers for zone, [] when it is readable but there are none, None when it is not readable (old version)."""
     try:
         d = json.loads(status or "")
         me = d.get("Self") or {}
@@ -162,11 +162,11 @@ def is_here(ip, mine):
     return ip.startswith("127.") or ip in mine
 
 
-# ---------------------------------------------------------------- langkah perbaikan (dijalankan pemilik, bukan panel)
+# ---------------------------------------------------------------- repair steps (run by the user, not by the panel)
 
 
 def edit_step(conf, zone, ip, listen=None):
-    """Ganti alamat di berkas dnsmasq. Jalur asli dipakai: `sed -i` pada symlink akan mengganti symlink-nya."""
+    """Replace the address in the dnsmasq file. The real path is used: `sed -i` on a symlink would replace the symlink."""
     cmd = ["sed", "-i", "", "-e", f"s|^address=/{zone}/.*|address=/{zone}/{ip}|"]
     if listen:
         cmd += ["-e", f"s|^listen-address=.*|listen-address={listen}|"]
@@ -174,7 +174,7 @@ def edit_step(conf, zone, ip, listen=None):
 
 
 def record_step(zone, ip):
-    """Aturan <akhiran> belum ada di dnsmasq.conf: tambahkan satu baris."""
+    """The rule for <suffix> is not in dnsmasq.conf yet: add one line."""
     return dict(code="edit", cmd=f"echo {shlex.quote(f'address=/{zone}/{ip}')} >> {shlex.quote(os.path.realpath(DNSMASQ_CONF))}")
 
 
@@ -207,7 +207,7 @@ def agent_conf():
     try:
         args = plistlib.loads(AGENT_PLIST.read_bytes())["ProgramArguments"]
         return args[args.index("-C") + 1]
-    except Exception:  # plistlib melempar ExpatError untuk XML terpotong, dan itu bukan ValueError
+    except Exception:  # plistlib raises ExpatError for truncated XML, and that is not a ValueError
         return None
 
 
@@ -217,7 +217,7 @@ def restart_agent(run=run_quick):
     return dict(code="restart", cmd=f"launchctl kickstart -k gui/$(id -u)/{AGENT}")
 
 
-# ---------------------------------------------------------------- dua jalur
+# ---------------------------------------------------------------- two paths
 
 
 def side(state, **kw):
@@ -235,7 +235,7 @@ def resolver_step(zone, port):
 
 
 def check_mac(zone, probe, resolver, mine, main_port=53, ask=ask, lookup=system_lookup, run=run_quick):
-    """Jalur Mac ini. state: ok, down (tidak terjawab), wrong (alamat komputer lain)."""
+    """The path of this Mac. state: ok, down (not answered), wrong (the address of another computer)."""
     servers, port = parse_resolver(resolver)
     server = ip = None
     for s in servers:
@@ -277,8 +277,8 @@ def check_mac(zone, probe, resolver, mine, main_port=53, ask=ask, lookup=system_
 
 
 def check_tailnet(zone, probe, ts, lines, ask=ask):
-    """Jalur perangkat tailnet, ditanyakan ke server yang memang akan mereka tanya. state: off, ok, down, wrong.
-    route: set, none (split DNS belum ada), unknown (tidak terbaca)."""
+    """The path of the tailnet devices, queried on the server that they would really query. state: off, ok, down, wrong.
+    route: set, none (there is no split DNS yet), unknown (not readable)."""
     state, me, route = ts
     if state != "running":
         return side("off", cause=state, route="unknown")
@@ -314,7 +314,7 @@ def site_hosts(zone):
 
 
 def check_sites(hosts, mac, net, mine, me, hosts_map, ask=ask):
-    """Situs yang salah alamat, hanya lewat jalur yang memang menjawab (jalur mati sudah dilaporkan sekali, bukan per situs)."""
+    """Sites with a wrong address, only over a path that does answer (a dead path is already reported once, not per site)."""
     jobs = [("mac", h) for h in hosts if mac["state"] == "ok"] + [("tailnet", h) for h in hosts if net["state"] == "ok"]
 
     def one(j):
@@ -353,7 +353,7 @@ def dns_report():
         sites=dict(total=len(hosts), bad=bad),
         config=lines,
         resolver=(resolver or "").strip() or None,
-        # Kunci lama, untuk klien API dan UI yang belum diperbarui.
+        # Old keys, for API clients and UIs that are not updated yet.
         wildcard=wild,
         tailscale_ip=me,
         wildcard_matches_tailscale=(me == wild) if me and wild else None,

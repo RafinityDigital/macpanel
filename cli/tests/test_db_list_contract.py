@@ -1,7 +1,7 @@
-"""Kontrak keluaran `lab db list`: berkas golden yang sama dibaca tes Go (internal/server/databases_test.go).
+"""Output contract of `lab db list`: the Go test reads the same golden file (internal/server/databases_test.go).
 
-Panel pernah menampilkan daftar database kosong karena judul bagian berubah (menjadi 'MariaDB 11.8:') sementara parser Go
-masih mencocokkan 'MariaDB:'. Python wajib mencetak persis format golden, dan Go wajib bisa mem-parse golden: dua sisi terkunci.
+The panel once showed an empty database list because the section heading had changed (to 'MariaDB 11.8:') while the Go parser still matched 'MariaDB:'. Python
+must print exactly the golden format, and Go must be able to parse the golden file: both sides are locked.
 """
 
 from pathlib import Path

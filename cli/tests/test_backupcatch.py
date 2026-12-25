@@ -1,4 +1,4 @@
-"""Mengejar satu backup terjadwal yang terlewat karena Mac mati (backupcatch.py). Tanpa launchd, database, atau backup sungguhan."""
+"""Catching up on one scheduled backup that was missed because the Mac was off (backupcatch.py). No real launchd, database, or backup."""
 
 import json
 import plistlib
@@ -19,7 +19,7 @@ def at(s):
 
 @pytest.fixture
 def box(tmp_path, monkeypatch):
-    """Jadwal harian 02:30, dinyalakan 1 Des, backup terakhir 10 Des 02:40. b.now = jam palsu; sleep memajukannya."""
+    """Daily schedule 02:30, turned on Dec 1, last backup Dec 10 02:40. b.now = a fake clock; sleep moves it forward."""
     b = types.SimpleNamespace(now=at("2026-12-13 08:00"), ran=[], off=False, down=[], busy="", mounted=True, tmp=tmp_path)
     monkeypatch.setattr(C, "STATE", tmp_path / "catchup.json")
     monkeypatch.setattr(C, "ATTEMPT", tmp_path / "attempt")
@@ -48,10 +48,10 @@ def test_three_missed_nights_run_exactly_one_backup(box, monkeypatch):
     monkeypatch.setitem(C.ENV, "BACKUP_FORCE", "1")
     assert box.run() == 0
     assert len(box.ran) == 1 and box.ran[0][1][1].endswith("scripts/backup.sh")
-    assert box.ran[0][0] >= at("2026-12-13 08:05"), "layanan diberi waktu setelah login"
-    assert "BACKUP_FORCE" not in box.ran[0][2], "tetap tunduk pada ENABLED dan EVERY_DAYS di backup.sh"
+    assert box.ran[0][0] >= at("2026-12-13 08:05"), "the services should get time after login"
+    assert "BACKUP_FORCE" not in box.ran[0][2], "it must still obey ENABLED and EVERY_DAYS in backup.sh"
     box.now += 3600
-    assert box.run() == 0 and len(box.ran) == 1, "login kedua di hari yang sama"
+    assert box.run() == 0 and len(box.ran) == 1, "second login on the same day"
 
 
 def test_a_crash_during_the_catch_up_is_not_repeated_at_every_login(box, monkeypatch):
@@ -71,9 +71,9 @@ def test_nothing_runs_when_there_is_nothing_to_catch_up(box, why):
         backup.BK_PLIST.unlink()
     if why == "notmissed":
         box.last = at("2026-12-13 02:41")
-    if why == "attempted":  # jadwalnya berjalan tetapi gagal: sudah terlihat di log, bukan "terlewat"
+    if why == "attempted":  # the schedule ran but failed: that already shows in the log, it is not "missed"
         C.ATTEMPT.write_text(str(at("2026-12-13 02:30") + 1))
-    if why == "fresh":  # agen baru dipasang lewat pembaruan panel: belum ada catatan
+    if why == "fresh":  # the agent has only just been installed by a panel update: there is no record yet
         C.STATE.unlink()
     if why == "clock":
         C.STATE.write_text(json.dumps({"since": box.now + 9 * DAY}))
@@ -84,7 +84,7 @@ def test_no_catch_up_right_after_the_schedule_is_changed(box):
     C.anchor(box.now - 60)
     assert box.run() == 0 and not box.ran
     box.now += DAY
-    assert box.run() == 0 and len(box.ran) == 1, "slot sesudahnya tetap dikejar"
+    assert box.run() == 0 and len(box.ran) == 1, "the next slot should still be caught up on"
 
 
 def test_interval_schedules_wait_for_their_own_interval(box):
@@ -124,7 +124,7 @@ def test_gives_up_after_about_twelve_hours(box, capsys):
     assert box.run() == 1 and not box.ran and "dilepas" in capsys.readouterr().out
     assert box.now < at("2026-12-14 02:30")
     box.mounted = True
-    assert box.run() == 0 and not box.ran, "slot yang sudah dilepas tidak dicoba lagi pada login berikutnya"
+    assert box.run() == 0 and not box.ran, "a slot that was given up must not be tried again at the next login"
 
 
 @pytest.mark.macos
@@ -139,8 +139,8 @@ def test_backup_script_records_that_it_started_and_refuses_a_forced_run_while_bu
     assert int((a / "h/.config/macminiops/backup-attempt").read_text()) >= t0
     with running_backup() as pid:
         r = run_script(b, None, force=True, lock_pid=pid)
-        assert r.returncode == 5 and "sedang berjalan" in r.stdout, "diminta orang, tetapi tidak ada backup baru: bukan sukses"
-        assert run_script(c, None, lock_pid=pid).returncode == 0, "jadwal tetap diam"
+        assert r.returncode == 5 and "sedang berjalan" in r.stdout, "a person asked for it, but there is no new backup: that is not a success"
+        assert run_script(c, None, lock_pid=pid).returncode == 0, "the schedule should stay silent"
 
 
 def test_agent_is_installed_by_upgrade_only_where_backups_are_scheduled(tmp_path, monkeypatch):

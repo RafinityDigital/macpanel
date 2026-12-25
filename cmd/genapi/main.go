@@ -1,9 +1,9 @@
-// Command genapi menulis (atau memeriksa) docs/openapi.json dan ui/src/api.gen.ts dari tabel rute Go, serta kamus id
-// pesan galat server (ui/src/i18n/locales/parts/err.id.ts) dari internal/core/errtexts.go. Arah sebaliknya: kalimat pesan ke ponsel
-// (internal/overview/notify_text_gen.go) dari kamus UI.
+// Command genapi writes (or checks) docs/openapi.json and ui/src/api.gen.ts from the Go route table, and the Indonesian (id) dictionary of server error
+// messages (ui/src/i18n/locales/parts/err.id.ts) from internal/core/errtexts.go. In the other direction: the sentences of the phone messages
+// (internal/overview/notify_text_gen.go) from the UI dictionary.
 //
-//	go run ./cmd/genapi          tulis berkas
-//	go run ./cmd/genapi -check   gagal (exit 1) bila berkas di disk berbeda dari yang seharusnya
+//	go run ./cmd/genapi          write the files
+//	go run ./cmd/genapi -check   fail (exit 1) if a file on disk differs from what it should be
 package main
 
 import (

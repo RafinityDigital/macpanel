@@ -1,4 +1,4 @@
-"""Rencana = kenyataan, backup sungguhan, dan "sudah terbaru" (bug nyata 2026-12-23 di riwayat job halaman Pembaruan)."""
+"""Plan = reality, a real backup, and "already up to date" (real bugs from 2026-12-23 in the job history of the Updates page)."""
 
 import io
 import shutil
@@ -24,7 +24,7 @@ def row(name, cur, new, kind="lib", **kw):
 
 
 def graph(compat=None, built=None):
-    """freetds dan krb5 dipakai php; krb5 juga dipakai postgresql@17 yang di-pin. Persis bentuk kejadian job 497."""
+    """freetds and krb5 are used by php; krb5 is also used by the pinned postgresql@17. Exactly the shape of the incident in job 497."""
     deps = {"php": {"freetds", "krb5"}, "php@8.2": {"freetds", "krb5"}, PG: {"krb5"}, "freetds": set(), "krb5": set(), "zstd": set()}
     used = {"freetds": {"php", "php@8.2"}, "krb5": {"php", "php@8.2", PG}}
     return dict(deps_all=deps, used_by_all=used, compat=compat or {}, built=built or {})
@@ -48,22 +48,22 @@ def world(fake, monkeypatch):
     fake.pins = {PG}
     fake.started |= {"php", "php@8.2", PG}
     monkeypatch.setattr(update, "collect_brew", lambda: (incident(g), {PG}))
-    monkeypatch.setattr(update.phpmod, "prepare_fpm", lambda v: [])  # yang asli mengubah config PHP-FPM mesin ini
+    monkeypatch.setattr(update.phpmod, "prepare_fpm", lambda v: [])  # the real one changes this machine's PHP-FPM config
     return fake
 
 
-# ---- (1) penjaga pin tidak boleh dilewati lewat dependent
+# ---- (1) the pin guard must not be bypassed through a dependent
 
 
 def test_incident_497_blocked_lib_never_rises_through_a_dependent(world, capsys):
-    """lib:all menyebut krb5 dilewati, lalu brew menaikkan php (dependent freetds) dan krb5 ikut naik. Kini freetds ikut ditahan
-    karena php harus ikut, dan php menarik krb5. zstd yang tidak terkait tetap naik."""
+    """lib:all said that krb5 was skipped, then brew upgraded php (a dependent of freetds) and krb5 went along. Now freetds is held back as well,
+    because php has to go along, and php pulls in krb5. The unrelated zstd is still upgraded."""
     update.apply(args("lib:all"))
     assert world.versions["krb5"] == "1.22.3" and world.versions["php"] == "8.6.0" and world.versions["php@8.2"] == "8.2.36"
     assert world.versions["zstd"] == "1.5.7" and world.versions["freetds"] == "1.6.4"
     out = capsys.readouterr().out
     assert "freetds (ikut menaikkan krb5" in out
-    assert world.restarts == [], "tombol pustaka tidak me-restart PHP"
+    assert world.restarts == [], "the library button must not restart PHP"
 
 
 def test_brew_never_upgrades_dependents_on_its_own(world):
@@ -82,7 +82,7 @@ def test_php_row_says_beforehand_why_it_is_held(world, capsys, err_code):
 
 
 def test_dependent_that_must_follow_is_in_the_plan_with_its_restart(world, monkeypatch, capsys):
-    """Tanpa pin: php harus ikut freetds (kompatibilitas tidak dinyatakan). Itu boleh, asal tertulis sebelum konfirmasi."""
+    """Without the pin: php has to go along with freetds (compatibility is not declared). That is fine as long as it is written before the confirmation."""
     g = graph()
     rows = [row("freetds", "1.6.4", "1.6.5"), row("php", "8.6.0", "8.6.1", "runtime"), row("krb5", "1.22.3", "1.22.5")]
     monkeypatch.setattr(update, "collect_brew", lambda: (rows, set()))
@@ -144,7 +144,7 @@ def test_parse_dry_run_reads_new_dependencies_and_current():
     assert d["installs"] == ["libnew"] and d["current"] == ["gh"] and [x["name"] for x in d["requested"]] == ["mycli"]
 
 
-# ---- (2) patch yang kompatibel: hanya dengan bukti
+# ---- (2) compatible patches: only with proof
 
 COMPAT = dict(compat={"krb5": 1}, built={PG: {"krb5": 1}, "php": {"krb5": 1}, "php@8.2": {"krb5": 1}})
 
@@ -216,7 +216,7 @@ def test_abi_proof_fails_closed_without_linkage_or_bottle(tmp_path, monkeypatch)
     assert update.abi_proof("krb5", [PG])[0] is False
 
 
-@pytest.mark.skipif(not (shutil.which("cc") and Path("/usr/bin/otool").exists()), reason="butuh alat Xcode")
+@pytest.mark.skipif(not (shutil.which("cc") and Path("/usr/bin/otool").exists()), reason="needs the Xcode tools")
 def test_dylib_facts_reads_a_real_dylib(tmp_path):
     (tmp_path / "a.c").write_text("int satu(void){return 1;} int dua(void){return 2;}")
     subprocess.run(["cc", "-dynamiclib", "-compatibility_version", "2.0.0", "-current_version", "2.2.0", "-o", str(tmp_path / "a.dylib"), str(tmp_path / "a.c")], check=True)
@@ -262,14 +262,14 @@ def test_library_linked_by_a_pinned_database_counts_as_database():
 
 
 def test_backup_that_exits_zero_without_a_backup_is_a_failure(world, monkeypatch, capsys):
-    """backup.sh keluar 0 juga saat dilewati; hanya catatan backup baru yang membuktikan backup jadi."""
+    """backup.sh exits with 0 even when it is skipped; only a new backup record proves that a backup was made."""
     monkeypatch.setattr(update, "backup_state", lambda: dict(ok=True, loc="", last=1))
     with pytest.raises(SystemExit):
         update.apply(args("lib:all", no_backup=True))
     assert "backup gagal" in capsys.readouterr().err and world.versions["zstd"] == "1.5.6"
 
 
-# ---- (4) sudah terbaru bukan kegagalan
+# ---- (4) already up to date is not a failure
 
 
 def test_second_run_on_current_package_is_ok(world, monkeypatch, capsys):
@@ -291,13 +291,13 @@ def test_one_package_job_at_a_time(world, capsys, err_code):
     update.apply(args("lib:all"))
 
 
-# ---- (6) versi aktif
+# ---- (6) the active version
 
 
 def test_from_is_the_active_keg_not_the_oldest():
     out = {"formulae": [{"name": "tailscale", "installed_versions": ["1.104.7", "1.106.6"], "current_version": "1.106.7"}]}
     assert uc.brew_items(out, set(), {"tailscale"}, set(), {}, {"tailscale": "1.106.6"})[0]["from"] == "1.106.6"
-    assert uc.brew_items(out, set(), {"tailscale"}, set())[0]["from"] == "1.106.6", "tanpa symlink opt: keg terbaru"
+    assert uc.brew_items(out, set(), {"tailscale"}, set())[0]["from"] == "1.106.6", "without an opt symlink: the newest keg"
     out["formulae"][0]["installed_versions"] = ["1.106.6", "1.106.7"]
     assert uc.brew_items(out, set(), {"tailscale"}, set(), {}, {"tailscale": "1.106.6"})[0]["from"] == "1.106.6"
 
@@ -312,7 +312,7 @@ def test_graph_and_inventory_use_the_linked_keg():
 
 @pytest.mark.parametrize("run", [update.apply, update.plan])
 def test_new_php_series_never_raises_a_library_under_a_pin(world, monkeypatch, capsys, err_code, run):
-    """Alur seri baru tidak melepas pin; bila pustaka yang ikut naik butuh formula ter-pin dibangun ulang, berhenti sebelum ada yang berubah."""
+    """The flow for a new series does not unpin; when a library that goes along needs a pinned formula rebuilt, it stops before anything changes."""
     new = dict(row("PHP 8.7", "8.6.0", "8.7.0", "newver"), formula="php", target="newver:php:8.7")
     lib = dict(row("krb5", "1.22.3", "1.22.5", "lib"), with_pinned=[PG])
     monkeypatch.setattr(update, "collect_brew", lambda: ([new, lib, row(PG, "17.12", "17.12_1", "service", pinned=True)], {PG}))

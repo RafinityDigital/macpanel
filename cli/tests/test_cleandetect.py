@@ -14,11 +14,11 @@ def test_classify_rules():
     assert cl("com.apple.Music") == "terkunci"
     assert cl("COM.APPLE.helpd") == "terkunci"
     assert cl("com.google.Chrome") == "tinjau"  # terpasang
-    assert cl("com.google.Chrome.helper") == "tinjau"  # turunan dari aplikasi terpasang
+    assert cl("com.google.Chrome.helper") == "tinjau"  # derived from an installed app
     assert cl("org.removed.app") == "aman"  # yatim
-    assert cl("Dia") == "tinjau"  # nama polos: yatim tidak bisa dibuktikan
+    assert cl("Dia") == "tinjau"  # plain name: cannot be proven to be orphaned
     assert cl("go-build") == "tinjau"
-    assert cl("com.google.Chrome", comms=["google chrome"]) == "terkunci"  # sedang berjalan
+    assert cl("com.google.Chrome", comms=["google chrome"]) == "terkunci"  # running
     assert cl("org.removed.app", comms=["org.removed.app"]) == "terkunci"
     for bad in ("a b", "x;rm", "-x", "", "a/b"):
         assert cl(bad) == "terkunci"
@@ -147,7 +147,7 @@ def test_scan_rows_report_running_processes(monkeypatch, tmp_path):
         clean.E("go", "Go", "safe", [tmp_path / "y"], "w", busy=["go"]),
         clean.E("v", "V", "show", [tmp_path / "z"], "w"),
     ]
-    for d in "xyz":  # yang tidak ada di Mac ini tidak dilaporkan
+    for d in "xyz":  # what does not exist on this Mac is not reported
         (tmp_path / d).mkdir()
     rows = {r["id"]: r for r in clean.scan(cat)["rows"]}
     assert rows["chrome-cache"]["busy"] == ["Google Chrome"]
@@ -156,7 +156,7 @@ def test_scan_rows_report_running_processes(monkeypatch, tmp_path):
 
 
 def test_installed_apps_skips_malformed_info_plist(tmp_path):
-    """Info.plist rusak melempar ExpatError (bukan ValueError); sebelumnya itu menggagalkan seluruh pemindaian pembersih disk."""
+    """A damaged Info.plist raises ExpatError (not ValueError); before, that made the whole disk cleanup scan fail."""
     import plistlib
 
     apps = tmp_path / "Applications"

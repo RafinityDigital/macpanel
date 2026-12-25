@@ -1,5 +1,5 @@
-"""Pindah koneksi selagi WARP mode penuh (cakupan Semua aplikasi) mati. Sisi root = tun.sh asli dengan route tiruan (test_tun.Root); tiap uji
-koneksi dijawab menurut tabel rute itu, jadi pagar dan rute WARP yang macet berlaku juga untuk ujinya."""
+"""Switching connections while WARP full mode (All apps coverage) is down. Root side = the real tun.sh with a fake route (test_tun.Root); every test of a
+connection is answered from that routing table, so the fence and a stuck WARP route apply to the test as well."""
 
 import os
 
@@ -15,14 +15,14 @@ pytestmark = pytest.mark.macos
 @pytest.fixture
 def mac(root, monkeypatch):  # noqa: F811
     def out():
-        """Sambungan biasa (gost, python, curl) dari Mac ini sampai ke SERVER?"""
+        """Does a normal connection (gost, python, curl) from this Mac reach SERVER?"""
         if root.tun_pid() or f"-inet -host {SERVER} 192.168.0.1" in root.routes():
-            return True  # lewat inti (gost -> DIRECT), atau jalan langsung untuk server koneksi yang dipilih
+            return True  # through the core (gost -> DIRECT), or the direct way for the server of the chosen connection
         if (root.f / "warpif").exists():
-            return (root.f / "inet").read_text().strip() == "204"  # WARP memegang rutenya; yang macet tidak meneruskan apa pun
+            return (root.f / "inet").read_text().strip() == "204"  # WARP holds its routes; a stuck one forwards nothing
         return not set(FENCE) <= set(root.routes())
 
-    def restore(run=None, from_guard=False):  # WARP kembali ke mode proxy: rutenya dilepas
+    def restore(run=None, from_guard=False):  # WARP goes back to proxy mode: its routes are released
         (root.f / "warpif").unlink(missing_ok=True)
         root.set(inet="204")
 
@@ -52,7 +52,7 @@ def die(root, monkeypatch, strict, stuck):  # noqa: F811
     monkeypatch.setattr(warp, "is_strict", lambda state_path=None: strict)
     warp_kept(root, strict)
     if stuck:
-        root.set(inet="000")  # masih memegang rutenya, tetapi tidak meneruskan apa pun
+        root.set(inet="000")  # still holds its routes, but forwards nothing
     else:
         (root.f / "warpif").unlink()
     root.wait("held" if strict else "waiting", "dead")
@@ -60,20 +60,20 @@ def die(root, monkeypatch, strict, stuck):  # noqa: F811
 
 @pytest.mark.parametrize("strict,stuck", [(True, False), (True, True), (False, True)])
 def test_a_dead_warp_can_be_left_for_a_connection_that_works(root, mac, monkeypatch, strict, stuck):  # noqa: F811
-    """Koneksi baru tidak bisa diuji lebih dulu: pagar mode ketat atau rute WARP yang macet ikut menahan ujinya. Menolaknya menutup jalan keluar
-    persis saat dibutuhkan."""
+    """A new connection cannot be tested first: the strict mode fence or a stuck WARP route holds back the test too. Refusing it closes the way out
+    exactly when it is needed."""
     die(root, monkeypatch, strict, stuck)
-    assert mac() is False, "ujinya sendiri tertahan"
+    assert mac() is False, "the test itself is held back"
     assert P.switch_to("vpn") is True
     root.wait("on")
     assert P.active_id() == "vpn" and root.status()["port"] == 40300
 
 
-# ---- koneksi biasa (bukan WARP) yang mati di mode ketat: intinya masih jalan, jadi koneksi baru bisa diuji lebih dulu
+# ---- a normal connection (not WARP) that is down in strict mode: its core still runs, so a new connection can be tested first
 
 
 def test_strict_mode_leaves_a_dead_connection_for_one_that_works(root, mac, monkeypatch):  # noqa: F811
-    """Uji berkala yang dimulai lewat koneksi lama selesai sesudah pindah; hasil "mati"-nya bukan milik koneksi baru."""
+    """A periodic test that started through the old connection ends after the switch; its "down" result does not belong to the new connection."""
     monkeypatch.setattr(warp, "is_strict", lambda state_path=None: True)
     P.save({"active": "a", "sources": {n: {"kind": "custom", "port": p, "scheme": "http", "host": "vpn.example", "up_port": 443, "user": ""} for n, p in (("a", 40200), ("vpn", 40300))}})
     root.put().trial(port=40200, strict=True).ask("confirm")
@@ -84,7 +84,7 @@ def test_strict_mode_leaves_a_dead_connection_for_one_that_works(root, mac, monk
 
     def write(text):
         if " set 40300 " in text:
-            root.set(conn="204")  # lewat koneksi baru internetnya ada
+            root.set(conn="204")  # through the new connection there is internet
         real(text)
 
     monkeypatch.setattr(tun, "_write", write)
@@ -100,7 +100,7 @@ def test_a_connection_that_is_dead_too_is_given_back(root, mac, monkeypatch, str
     with pytest.raises(P.SourceError) as e:
         P.switch_to("vpn")
     assert err_code(str(e.value))[0] == "err.px.switch_dead"
-    assert P.active_id() == "warp" and root.status()["port"] == 40000 and not root.proxy_on, "proxy sistem yang tadinya mati tidak boleh ikut menyala"
+    assert P.active_id() == "warp" and root.status()["port"] == 40000 and not root.proxy_on, "a system proxy that was off must not turn on as well"
 
 
 def test_a_healthy_warp_is_not_left_for_a_connection_that_reaches_nothing(root, mac, monkeypatch, err_code):  # noqa: F811
@@ -110,4 +110,4 @@ def test_a_healthy_warp_is_not_left_for_a_connection_that_reaches_nothing(root, 
     with pytest.raises(P.SourceError) as e:
         P.switch_to("vpn")
     assert err_code(str(e.value))[0] == "err.px.switch_dead"
-    assert P.active_id() == "warp" and root.status()["state"] == "on" and root.status()["nonce"] == before, "tidak ada yang dikirim ke sisi root"
+    assert P.active_id() == "warp" and root.status()["state"] == "on" and root.status()["nonce"] == before, "nothing should be sent to the root side"

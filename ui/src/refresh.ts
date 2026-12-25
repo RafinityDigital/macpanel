@@ -1,15 +1,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * Muat ulang data halaman tanpa refresh browser.
- * Setiap hook data (useLoad, usePoll, useSharedPoll) yang sedang terpasang mendaftarkan fungsi muat ulangnya di sini;
- * tombol navbar dan pintasan Shift+R memanggil semuanya sekaligus. Hanya mengulang GET yang sudah ada:
- * aksi berat seperti hitung ulang du atau scan disk tidak ikut (itu tombol masing-masing).
+ * Reloads the page data without refreshing the browser.
+ * Every mounted data hook (useLoad, usePoll, useSharedPoll) registers its reload function here; the navbar button and the shortcut Shift+R call all of them
+ * at once. Only repeats GETs that already exist: heavy actions such as a new du count or a disk scan are not included (they have their own buttons).
  */
 type Task = () => Promise<unknown>;
 
 const tasks = new Set<Task>();
-/** Satu sumber yang macet (mis. disk USB yang tidak menjawab) tidak boleh membuat tombol berputar selamanya; datanya tetap diganti saat tiba. */
+/** One stuck source (e.g. a USB disk that does not answer) must not keep the button spinning forever; its data is still replaced when it arrives. */
 export const LIMIT_MS = 20000;
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 let state = { busy: false, at: 0 };
@@ -23,7 +22,7 @@ export function registerRefresh(f: Task): () => void {
   };
 }
 
-/** Pasang fungsi muat ulang selama komponen terpasang. */
+/** Registers a reload function while the component is mounted. */
 export function useRefreshable(f: Task) {
   useEffect(() => {
     const off = registerRefresh(f);
@@ -31,7 +30,7 @@ export function useRefreshable(f: Task) {
   }, [f]);
 }
 
-/** Jalankan semua muat ulang yang terdaftar. Panggilan ganda saat masih berjalan diabaikan. Mengembalikan jumlah sumber data. */
+/** Runs all registered reloads. A second call while they are still running is ignored. Returns the number of data sources. */
 export async function refreshAll(): Promise<number> {
   if (state.busy) return 0;
   const list = [...tasks];
@@ -65,5 +64,5 @@ export function useRefreshState() {
   );
 }
 
-/** Untuk tes. */
+/** For tests. */
 export const refreshCount = () => tasks.size;

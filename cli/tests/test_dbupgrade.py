@@ -66,7 +66,7 @@ def test_install_uses_skip_post_install_and_retries(monkeypatch):
     sw.install_formula("mysql", "9.7", log=lambda m: None, runner=r, sleep=lambda s: None)
     installs = [c for c in r.calls if c[1] == "install"]
     assert len(installs) == 3 and installs[0] == [sw.BREW, "install", "--skip-post-install", "mysql@9.7"]
-    assert not any(c[1] == "postinstall" for c in r.calls), "MySQL tidak boleh menjalankan post_install (menyentuh var/mysql)"
+    assert not any(c[1] == "postinstall" for c in r.calls), "MySQL must not run post_install (it touches var/mysql)"
 
 
 def test_install_gives_up_after_retries_and_changes_nothing_else(monkeypatch):
@@ -106,9 +106,9 @@ def test_install_pgsql_runs_postinstall_and_removes_only_a_fresh_cluster(tmp_pat
 
     monkeypatch.setattr(Path, "exists", lambda self: False if str(self).startswith("/opt/homebrew/share/") else self.stat() is not None if False else __import__("os").path.exists(str(self)))
     sw.install_formula("pgsql", "18", log=lambda m: None, runner=mk)
-    assert not data.exists(), "cluster kosong buatan post_install harus dibuang"
+    assert not data.exists(), "the empty cluster created by post_install must be thrown away"
 
-    # cluster yang berisi database pengguna TIDAK boleh dibuang
+    # a cluster that holds user databases must NOT be thrown away
     def mk2(cmd):
         if cmd[1] == "postinstall":
             (data / "base" / "16384").mkdir(parents=True)
@@ -126,7 +126,7 @@ def _cmd(name):
 
 @pytest.mark.parametrize("name", ["install", "upgrade", "switch", "recover"])
 def test_a_package_update_in_progress_blocks_every_version_change(flow, monkeypatch, tmp_path, capsys, name):
-    """`lab update` atau pembaruan otomatis memulai ulang server database. Di tengah penyalinan itu berarti salinan yang tidak utuh."""
+    """`lab update` or automatic updates restart the database server. In the middle of copying, that means an incomplete copy."""
     monkeypatch.setattr("labcli.core.ROOT", tmp_path)
     monkeypatch.setattr(sw, "data_bytes", lambda d: 0)
     monkeypatch.setattr(dbcutdrv, "finish", lambda *a: False)
@@ -141,9 +141,9 @@ def test_a_package_update_in_progress_blocks_every_version_change(flow, monkeypa
         _cmd(name)
     except SystemExit as x:
         assert not x.code
-    assert flow, "sesudah pembaruan selesai harus bisa berjalan"
+    assert flow, "it must be able to run once the update is finished"
     with pkglock.try_hold("sesudah") as got:
-        assert got, "kuncinya harus dilepas"
+        assert got, "the lock must be released"
 
 
 # ---- cmd_upgrade

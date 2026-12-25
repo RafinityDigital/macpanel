@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** Penjaga tampilan HP (iPhone Safari, 320–430 px). Membaca sumber CSS/TSX langsung: vitest mengosongkan CSS yang diimpor. */
+/** Guard for the phone layout (iPhone Safari, 320–430 px). Reads the CSS/TSX sources directly: vitest empties imported CSS. */
 const src = (f: string) => readFileSync(join(__dirname, f), "utf8");
 const css = { styles: src("styles.css"), skins: src("skins.css") };
 
 type Rule = { sel: string; body: string; at: string[] };
 
-/** Pecah CSS jadi aturan gaya beserta @media/@supports yang membungkusnya (cukup untuk CSS proyek ini: tanpa string berisi kurung kurawal). */
+/** Splits CSS into style rules with the @media/@supports around them (enough for the CSS of this project: no strings that contain braces). */
 function rules(text: string): Rule[] {
   const s = text.replace(/\/\*[\s\S]*?\*\//g, "");
   const out: Rule[] = [];
@@ -36,26 +36,26 @@ function rules(text: string): Rule[] {
 const inHover = (r: Rule) => r.at.some((a) => /\(hover:\s*hover\)/.test(a));
 const stickyHover = (text: string) => rules(text).filter((r) => r.sel.includes(":hover") && !inHover(r)).map((r) => r.sel);
 
-describe("tampilan HP", () => {
-  it("pemecah aturan CSS mengenali :hover di luar dan di dalam @media (hover: hover)", () => {
+describe("phone layout", () => {
+  it("the CSS rule splitter recognizes :hover outside and inside @media (hover: hover)", () => {
     expect(stickyHover("a:hover{color:red} @media (hover: hover) and (pointer: fine) { b:hover{color:red} } @media (max-width: 9px) { c:hover{x:y} }")).toEqual(["a:hover", "c:hover"]);
   });
 
-  it("setiap :hover dibungkus @media (hover: hover): di iOS ketukan = hover yang lengket (baris tabel pertama tetap abu-abu)", () => {
+  it("every :hover is wrapped in @media (hover: hover): on iOS a tap = a sticky hover (the first table row stays gray)", () => {
     expect(stickyHover(css.styles)).toEqual([]);
     expect(stickyHover(css.skins)).toEqual([]);
-    // memastikan pemindai benar-benar melihat aturan hover (bukan lulus karena tidak menemukan apa pun)
+    // makes sure that the scanner really sees hover rules (and does not pass because it found nothing)
     expect(rules(css.styles).filter((r) => r.sel.includes(":hover")).length).toBeGreaterThan(20);
   });
 
-  it("label data-label selalu huruf UI (var(--font)), tidak ikut mono dari selnya", () => {
+  it("data-label labels always use the UI font (var(--font)) and do not take mono from their cell", () => {
     const lbl = rules(css.styles).filter((r) => /content:\s*attr\(data-label\)/.test(r.body));
     expect(lbl.length).toBeGreaterThanOrEqual(3);
     for (const r of lbl) expect(r.body, r.sel).toMatch(/font(-family)?:[^;]*var\(--font\)/);
   });
 
-  it("tabel bertumpuk sejajar isi kartu: tanpa pelebaran sorotan desktop di HP, label kolom kiri, aksi tanpa label", () => {
-    // Lebar .main yang menentukan, bukan jendela: di tablet sidebar mengambil sebagian besar ruang.
+  it("stacked tables line up with the card content: no widened desktop highlight on phones, labels in the left column, actions without a label", () => {
+    // The width of .main decides, not the window: on a tablet the sidebar takes most of the space.
     const m = rules(css.styles).filter((r) => r.at.some((a) => /^@container main \(max-width:\s*720px\)/.test(a)));
     const one = (sel: string) => m.find((r) => r.sel === sel)?.body ?? "";
     expect(one(".tbl.tbl-stack")).toMatch(/margin-inline:\s*0/);
@@ -66,10 +66,10 @@ describe("tampilan HP", () => {
     expect(svc?.body).toMatch(/margin-inline:\s*0/);
   });
 
-  it("tab setinggi target sentuh di semua gaya: skin tidak menetapkan tinggi tetap yang mengalahkan aturan 44 px", () => {
+  it("tabs are as tall as a touch target in every style: no skin sets a fixed height that overrides the 44 px rule", () => {
     const tab = [...rules(css.styles), ...rules(css.skins)].filter((r) => r.sel.split(",").some((s) => /\.tab$/.test(s.trim())) && /min-height/.test(r.body));
     expect(tab.length).toBeGreaterThan(1);
-    // 44 px di layar sentuh dan di HP, dan variabel --ctl juga 44 px di keduanya
+    // 44 px on touch screens and on phones, and the variable --ctl is also 44 px on both
     for (const q of [/pointer:\s*coarse/, /max-width:\s*760px/]) {
       const touch = rules(css.styles).filter((r) => r.at.some((a) => q.test(a)));
       expect(touch.some((r) => /\.tab(,|$)/.test(r.sel) && /min-height:\s*44px/.test(r.body)), String(q)).toBe(true);
@@ -78,13 +78,13 @@ describe("tampilan HP", () => {
     for (const r of rules(css.skins).filter((x) => /\.tab$/.test(x.sel))) expect(r.body, r.sel).not.toMatch(/min-height:\s*(?!44px)\d+px/);
   });
 
-  it("kolom cari dan ringkasannya mengikuti lebar .main (dulu turun satu huruf per baris di 768 px)", () => {
+  it("the search field and its summary follow the width of .main (used to wrap to one letter per line at 768 px)", () => {
     const two = rules(css.styles).filter((r) => r.sel === ".list-tools" && /420px/.test(r.body));
     expect(two.length).toBe(1);
     expect(two[0].at.join()).toMatch(/^@container main \(min-width/);
   });
 
-  it("bilah atas muat di 320 px: tombol tema pindah ke menu profil di bawah 375 px", () => {
+  it("the top bar fits in 320 px: the theme button moves to the profile menu below 375 px", () => {
     const narrow = rules(css.styles).filter((r) => r.at.some((a) => /max-width:\s*374/.test(a)));
     expect(narrow.find((r) => r.sel === ".top-actions .theme-btn")?.body).toMatch(/display:\s*none/);
     expect(narrow.find((r) => r.sel === ".pmenu-theme")?.body).toMatch(/display:\s*flex/);
@@ -92,24 +92,24 @@ describe("tampilan HP", () => {
     expect(src("features/profile/ProfileMenu.tsx")).toMatch(/pmenu-theme/);
   });
 
-  it("kolom isian minimal 16 px di layar sentuh (Safari tidak memperbesar halaman saat fokus)", () => {
+  it("fields are at least 16 px on touch screens (Safari does not zoom the page on focus)", () => {
     const coarse = rules(css.styles).filter((r) => r.at.some((a) => /pointer:\s*coarse/.test(a)) && /font-size:\s*16px/.test(r.body));
     const sels = coarse.flatMap((r) => r.sel.split(",").map((x) => x.trim()));
     for (const need of ["input", "select", "textarea", "input.mono", ".search-box input", ".langsel-box select"]) expect(sels, need).toContain(need);
   });
 
-  it("area aman iOS dan tinggi dialog mengikuti layar", () => {
+  it("the iOS safe area and the dialog height follow the screen", () => {
     expect(src("../index.html")).toMatch(/viewport-fit=cover/);
     expect(css.styles).toMatch(/env\(safe-area-inset-top/);
-    // desktop/tablet dan HP masing-masing: dialog dibatasi tinggi layar yang terlihat
+    // desktop/tablet and phones each: the dialog is limited to the visible screen height
     expect(rules(css.styles).find((r) => r.sel === ".modal" && r.at.length === 0 && /max-height:[^;]*100dvh/.test(r.body))).toBeTruthy();
     expect(rules(css.styles).find((r) => r.sel === ".modal" && r.at.some((a) => /max-width:\s*760px/.test(a)) && /max-height:[^;]*100dvh/.test(r.body))).toBeTruthy();
     expect(rules(css.styles).find((r) => r.sel === ".modal-body" && /overflow-y:\s*auto/.test(r.body))).toBeTruthy();
   });
-  it("tabel bertumpuk tidak memakai sorotan baris (barisnya tanpa padding samping, sorotan menempel ke teks)", () => {
+  it("stacked tables do not use a row highlight (their rows have no side padding, the highlight would stick to the text)", () => {
     const all = rules(css.styles);
     const width = (r: Rule) => r.at.map((a) => /max-width:\s*(\d+)/.exec(a)?.[1]).find(Boolean);
-    // aturan yang mengubah baris tabel jadi blok/flex/grid di layar sempit = tabel bertumpuk
+    // a rule that turns table rows into block/flex/grid on a narrow screen = a stacked table
     const stacked = all.filter((r) => width(r) && /(^|[\s,])[^,]*\btr\b[^,]*$/.test(r.sel) && !r.sel.includes(":") && /display:\s*(block|flex|grid)/.test(r.body));
     expect(stacked.length).toBeGreaterThan(0);
     const off = all.filter((r) => inHover(r) && r.sel.includes("tr:hover") && /background:\s*none/.test(r.body));

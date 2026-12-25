@@ -11,7 +11,7 @@ import AlertHistory from "./AlertHistory";
 export type AlertTab = "all" | "bad" | "warn";
 export const ALERT_TABS: AlertTab[] = ["all", "bad", "warn"];
 
-/** Penting dulu, lalu Perhatian; urutan server dipertahankan di dalam tiap kelompok. */
+/** Important first, then Attention; the order of the server is kept within each group. */
 export function sortAlerts(list: AlertItem[]): AlertItem[] {
   return [
     ...list.filter((a) => a.level === "bad"),
@@ -27,7 +27,7 @@ export function filterAlerts(list: AlertItem[], tab: AlertTab): AlertItem[] {
       );
 }
 
-/** Ke mana peringatan dikirim selain panel: ntfy, kanal lain, atau hanya panel. */
+/** Where alerts are sent besides the panel: ntfy, another channel, or the panel only. */
 export function notifyKey(
   code?: string,
   text?: string,
@@ -38,9 +38,8 @@ export function notifyKey(
 }
 
 /**
- * Lonceng di header: badge jumlah peringatan (merah bila ada yang penting), popover bertab Semua/Penting/Perhatian.
- * Tiap baris membawa ke halaman yang bersangkutan. Data dari poll bersama /api/alerts (60 detik), jadi membuka menu
- * tidak menambah permintaan.
+ * The bell in the header: a badge with the number of alerts (red when one is important), a popover with the tabs All/Important/Attention. Each row leads to
+ * the page it is about. The data comes from the shared poll of /api/alerts (60 seconds), so opening the menu adds no requests.
  */
 export default function AlertMenu({ role = "" }: { role?: string }) {
   const t = useT();
@@ -53,7 +52,7 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
   const uBad = unread.some((a) => a.level === "bad");
   const [err, setErr] = useState("");
   const [hist, setHist] = useState(false);
-  /** id kosong = semua. Hanya menghilangkan angkanya; peringatannya tetap ada sampai masalahnya selesai. */
+  /** Empty id = all. Only removes the number; the alerts stay until the problem is solved. */
   const markRead = async (id: string) => {
     setErr("");
     try {

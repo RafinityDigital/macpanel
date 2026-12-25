@@ -1,10 +1,10 @@
-"""lab db recover: pulihkan keadaan yang tertinggal bila pindah versi terhenti di tengah jalan (panel/Mac berhenti, proses dimatikan).
+"""lab db recover: recover from the state that a version switch leaves behind when it stops halfway (the panel/Mac stopped, the process was killed).
 
-Yang bisa tertinggal: kunci basi, beku tulis, layanan sumber mati, konfigurasi (plist/my.cnf) yang sudah diarahkan ke versi baru
-padahal versi aktif belum berganti, dan folder sisa. Tanpa --yes hanya mendiagnosis. Pemulihan tidak pernah menghapus data:
-folder sisa hanya dilaporkan, plist yatim dipindahkan ke samping.
+What can be left behind: a stale lock, frozen writes, a stopped source service, a configuration (plist/my.cnf) that already points to the new version
+although the active version has not changed, and leftover folders. Without --yes it only diagnoses. The recovery never deletes data: leftover folders
+are only reported, an orphaned plist is moved aside.
 
-Semua akses ke layanan lewat `Probes` supaya urutan pemulihan bisa diuji dengan tiruan dan dengan instance sandbox berbiner asli.
+All access to services goes through `Probes`, so that the order of the recovery can be tested with fakes and with sandbox instances that use real binaries.
 """
 
 import os
@@ -18,14 +18,14 @@ from labcli import dbswitch as sw
 
 
 class Probes:
-    """Antarmuka akses ke keadaan nyata. Semua metode boleh mengangkat sw.SwitchError."""
+    """Interface for access to the real state. All methods may raise sw.SwitchError."""
 
     def lock_pid(self):
-        """pid yang memegang kunci pindah versi, atau None bila tidak ada kunci. Kunci basi: pid sudah mati."""
+        """The pid that holds the lock of the version switch, or None when there is no lock. Stale lock: the pid is dead."""
         raise NotImplementedError
 
     def lock_alive(self, pid):
-        """pid <= 0 (isi kunci rusak) dianggap basi: os.kill(0, 0) justru menandai seluruh grup proses sebagai hidup."""
+        """pid <= 0 (damaged lock content) counts as stale: os.kill(0, 0) would report the whole process group as alive."""
         return pid > 0 and pid_alive(pid)
 
     def clear_lock(self):
@@ -44,20 +44,20 @@ class Probes:
         raise NotImplementedError
 
     def drift(self) -> "str | None":
-        """Deskripsi penyimpangan konfigurasi (mengarah ke versi yang belum aktif), atau None."""
+        """Description of a configuration drift (it points to a version that is not active yet), or None."""
         return None
 
     def restore_drift(self):
         pass
 
     def pre_start(self):
-        """Dijalankan tepat sebelum menyalakan layanan yang mati (mis. PostgreSQL membersihkan penanda beku di berkas)."""
+        """Runs right before a stopped service is started (e.g. PostgreSQL clears the freeze marker in its file)."""
 
     def leftovers(self):
         return []
 
     def set_aside(self):
-        """Singkirkan (bukan hapus) folder data tujuan dari percobaan yang terputus, supaya percobaan berikutnya tidak ditolak. Mengembalikan keterangannya."""
+        """Set aside (not delete) the target data folder of an interrupted attempt, so that the next attempt is not refused. Returns a description of it."""
         return []
 
 
@@ -72,7 +72,7 @@ def pid_alive(pid):
 
 
 def diagnose(p):
-    """Temuan (kode, teks) tanpa mengubah apa pun."""
+    """Findings (code, text) without changing anything."""
     out = []
     pid = p.lock_pid()
     if pid is not None:
@@ -94,15 +94,15 @@ def diagnose(p):
 
 
 def recover(p, log=print, settle=0):
-    """Pulihkan sesuai temuan. Mengembalikan daftar tindakan. Menolak bila pindah versi lain masih berjalan."""
+    """Recover according to the findings. Returns the list of actions. Refuses while another version switch is still running."""
     found = diagnose(p)
     codes = {c for c, _ in found}
     if "lock_live" in codes:
         raise sw.SwitchError(next(t for c, t in found if c == "lock_live") + "; tidak ada yang diubah")
     actions = []
     if "drift" in codes and "down" not in codes:
-        # Layanan menjawab padahal konfigurasi mengarah ke versi yang belum aktif: versi BARU kemungkinan sedang melayani.
-        # Mengembalikan ke versi lama bisa menghilangkan tulis yang terjadi sejak aktivasi, jadi ini keputusan manual.
+        # The service answers although the configuration points to a version that is not active yet: the NEW version is probably serving. Going back to the old
+        # version can lose writes made since the activation, so this is a manual decision.
         raise sw.SwitchError(
             next(t for c, t in found if c == "drift")
             + ". Layanan sedang menjawab, dan tulis di sana bisa hilang bila dikembalikan otomatis. Tidak ada yang diubah. Tetap memakai versi yang melayani sekarang: jalankan lagi perintah pindah versi ke versi itu (lab db switch <mesin> <versi> --yes), yang tersisa hanya mencatatnya. Kembali ke versi lama: pulihkan konfigurasi dari .bak-* secara manual."
@@ -126,7 +126,7 @@ def recover(p, log=print, settle=0):
         actions.append("pembekuan tulis dicairkan")
         log(actions[-1])
     if "lock_stale" in codes:
-        for what in p.set_aside():  # sebelum kuncinya dihapus: waktu kunci itulah bukti folder mana yang berasal dari percobaan ini
+        for what in p.set_aside():  # before the lock is deleted: the time of the lock is the proof of which folder comes from this attempt
             actions.append(what)
             log(what)
         p.clear_lock()
@@ -135,7 +135,7 @@ def recover(p, log=print, settle=0):
     return actions
 
 
-# ------------------------------------------------------------------ probes nyata
+# ------------------------------------------------------------------ real probes
 
 
 class LiveProbes(Probes):
@@ -150,7 +150,7 @@ class LiveProbes(Probes):
         self.drv = dv.make(eng, self.live.ver, src_inst=self.live, sh=sh, home=self.home)
         self.dv = dv
 
-    # kunci
+    # lock
     def lock_pid(self):
         try:
             return int(self.lock.read_text().strip())
@@ -163,7 +163,7 @@ class LiveProbes(Probes):
     def clear_lock(self):
         self.lock.unlink(missing_ok=True)
 
-    # keadaan
+    # state
     def reachable(self):
         try:
             r = sw.pg_cli(self.live, "SELECT 1", check=False) if self.eng == "pgsql" else sw.my_cli(self.live, "SELECT 1", check=False)
@@ -172,7 +172,7 @@ class LiveProbes(Probes):
             return False
 
     def switched_off(self):
-        """Dimatikan lewat Stop, bukan tertinggal mati oleh pindah versi. `lab db recover` tanpa nama mesin tidak menyalakannya."""
+        """Turned off with Stop, not left off by a version switch. `lab db recover` without an engine name does not start it."""
         from labcli import services
 
         return services.switched_off(services.BY_ID[dbver.SERVICE_ID[self.eng]])
@@ -202,13 +202,13 @@ class LiveProbes(Probes):
 
     def pre_start(self):
         if self.eng == "pgsql":
-            dbcut.strip_pg_freeze(self.live.datadir)  # lapis 1: cegah naik read-only; lapis 2: recover() tetap mencairkan bila masih beku
+            dbcut.strip_pg_freeze(self.live.datadir)  # layer 1: do not come up read-only; layer 2: recover() still unfreezes it when it is frozen
 
     def start_service(self):
         self.drv._start_src_service()
         self.drv._wait(self.live)
 
-    # konfigurasi
+    # configuration
     def _mariadb_plist(self):
         return self.home / "Library/LaunchAgents/com.macminiops.mariadb.plist"
 
@@ -219,7 +219,7 @@ class LiveProbes(Probes):
         return {"mariadb": self._mariadb_plist, "mysql": self._mysql_plist}[self.eng]()
 
     def _plist_formula(self, path):
-        """Formula yang dijalankan sebuah plist (`mysql@<versi>`), None bila tidak terbaca."""
+        """The formula that a plist runs (`mysql@<version>`), None when it is not readable."""
         try:
             args = plistlib.loads(path.read_bytes()).get("ProgramArguments") or [""]
         except (*backupdest.PLIST_ERRORS, AttributeError):
@@ -256,13 +256,13 @@ class LiveProbes(Probes):
         if self.eng == "mariadb":
             raise sw.SwitchError("tidak ada cadangan plist yang cocok dengan versi aktif; pulihkan manual dari .bak-*")
         self.drv._bootout(dbver.LAUNCHD_LABEL[self.eng])
-        plist.rename(plist.with_name(plist.name + f".orphan-{time.strftime('%Y%m%d-%H%M%S')}"))  # sumbernya dijalankan brew, jadi tidak pernah punya plist
+        plist.rename(plist.with_name(plist.name + f".orphan-{time.strftime('%Y%m%d-%H%M%S')}"))  # the source is run by brew, so it never had a plist
         if dbver.service_kind("mysql") != "brew":
             dbver.save_service("mysql", "brew")
         self.drv.kind = "brew"
 
     def _unfinished(self):
-        """[(versi, folder)] tujuan yang belum aktif: versinya lebih baru dari yang aktif."""
+        """[(version, folder)] of targets that are not active yet: their version is newer than the active one."""
         name = dbver.FORMULA[self.eng] + ("@" if self.eng == "pgsql" else "-")
         out = []
         for d in sorted(self.var.glob(name + "*")):
@@ -280,7 +280,7 @@ class LiveProbes(Probes):
         for v, d in self._unfinished():
             st = d.stat()
             if getattr(st, "st_birthtime", st.st_ctime) < since - 1:
-                continue  # sudah ada sebelum percobaan itu: bukan buatannya
+                continue  # already there before that attempt: not made by it
             if not sw.stop_orphan(self.eng, v, d):
                 out.append(f"PERHATIAN: server sementara di {d} tidak mau berhenti; foldernya dibiarkan")
                 continue
@@ -297,7 +297,7 @@ class LiveProbes(Probes):
         return out
 
 
-# ------------------------------------------------------------------ probes sandbox (instance sementara, biner asli)
+# ------------------------------------------------------------------ sandbox probes (temporary instances, real binaries)
 
 
 class SandboxProbes(Probes):
@@ -344,7 +344,7 @@ class SandboxProbes(Probes):
 
 
 def cmd_recover(a):
-    """lab db recover [mesin] [--yes]: diagnosis (tanpa --yes) atau pemulihan sisa pindah versi yang terhenti."""
+    """lab db recover [engine] [--yes]: diagnosis (without --yes) or recovery of what a stopped version switch left behind."""
     import sys
 
     engines = [a.engine] if a.engine else ["pgsql", "mariadb", "mysql"]
@@ -358,7 +358,7 @@ def cmd_recover(a):
             bad = True
             continue
         issues = [f for f in found if f[0] != "leftover"]
-        if not a.engine and [c for c, _ in issues] == ["down"] and p.switched_off():  # tanpa kunci atau konfigurasi yang tertinggal: bukan sisa pindah versi
+        if not a.engine and [c for c, _ in issues] == ["down"] and p.switched_off():  # no lock or configuration left behind: not from a version switch
             found = [f for f in found if f[0] == "leftover"]
             issues = []
             print(f"{dbver.label(eng)}: dimatikan, dibiarkan mati. Menyalakannya: lab service start {dbver.SERVICE_ID[eng]}")

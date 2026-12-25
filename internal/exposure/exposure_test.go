@@ -20,7 +20,7 @@ func TestKeyLowercasesAndHiddenUsesQuestionMark(t *testing.T) {
 		t.Fatal(k)
 	}
 	if k := Key(Listener{Proc: "sshd", Port: 22, Hidden: true}); k != "?:22" {
-		t.Fatalf("hidden selalu '?': %s", k)
+		t.Fatalf("hidden should always be '?': %s", k)
 	}
 	if k := Key(Listener{Proc: "", Port: 9}); k != "?:9" {
 		t.Fatal(k)
@@ -61,41 +61,41 @@ func TestStatusPriority(t *testing.T) {
 	}
 	for want, l := range cases {
 		if got := Status(l, allow); got != want {
-			t.Errorf("%s: dapat %s", want, got)
+			t.Errorf("%s: got %s", want, got)
 		}
 	}
-	// diizinkan tetapi tidak terjangkau: tetap 'blocked' (fakta lebih penting daripada izin)
+	// allowed but not reachable: still 'blocked' (the fact matters more than the permission)
 	if Status(lis("nginx", 80, "all", bp(false)), allow) != "blocked" {
-		t.Error("izin tidak boleh menutupi fakta 'diblokir'")
+		t.Error("a permission must not hide the fact that the port is 'blocked'")
 	}
 }
 
 func TestValidEntry(t *testing.T) {
 	for _, ok := range []string{"mailpit:8025", "nginx:80", "?:22", "python3.14:9119", "a-b_c.d:65535", "x:1"} {
 		if !ValidEntry(ok) {
-			t.Errorf("harus sah: %s", ok)
+			t.Errorf("should be valid: %s", ok)
 		}
 	}
 	for _, bad := range []string{"", "mailpit", ":80", "mailpit:0", "mailpit:65536", "mailpit:99999", "Mailpit:80", "a b:80", "a/b:80", "x:y", "x:80;rm", "x:-1", "?:", "??:22", strings.Repeat("a", 41) + ":1", "a:1\n", "a:1:2"} {
 		if ValidEntry(bad) {
-			t.Errorf("harus ditolak: %q", bad)
+			t.Errorf("should be rejected: %q", bad)
 		}
 	}
 }
 
-// Peringatan harus selalu bisa ditandai wajar: kunci dari nama proses apa pun lolos ValidEntry, dan dua port tetap berbeda.
+// It must always be possible to mark an alert as intended: the key of any process name passes ValidEntry, and two ports stay different.
 func TestEveryProcessNameCanBeAllowed(t *testing.T) {
 	for _, name := range []string{"Plex Media Server", `Google\x20Chrome\x20H`, "Réseau", "a:b", strings.Repeat("x y", 20), "nginx"} {
 		k := Key(Listener{Proc: name, Port: 32400})
 		if !ValidEntry(k) || !strings.HasSuffix(k, ":32400") {
-			t.Errorf("%q -> %q tidak bisa diizinkan", name, k)
+			t.Errorf("%q -> %q cannot be allowed", name, k)
 		}
 	}
 	if k := Key(Listener{Proc: "nginx", Port: 80}); k != "nginx:80" {
-		t.Error("izin yang sudah tersimpan berubah:", k)
+		t.Error("a permission that was already stored has changed:", k)
 	}
 	if Key(Listener{Proc: "?", Port: 22}) != "?:22" {
-		t.Error("proses tak terlihat")
+		t.Error("process not visible")
 	}
 }
 
@@ -110,16 +110,16 @@ func TestSanitizeDropsBadPortsCapsAndDefaultsScope(t *testing.T) {
 	}}
 	s.Sanitize()
 	if len(s.Listeners) != 3 {
-		t.Fatalf("port mustahil harus dibuang: %+v", s.Listeners)
+		t.Fatalf("impossible ports should be dropped: %+v", s.Listeners)
 	}
 	if s.Listeners[1].Proc != "?" || s.Listeners[1].Scope != "lan" {
-		t.Fatalf("proc kosong jadi ?, scope tak dikenal jadi lan (hati-hati): %+v", s.Listeners[1])
+		t.Fatalf("an empty proc should become ?, an unknown scope should become lan (to be careful): %+v", s.Listeners[1])
 	}
 	if len(s.Listeners[2].Proc) > 60 {
-		t.Fatal("nama proses harus dibatasi")
+		t.Fatal("the process name should be limited")
 	}
 	if s.Errors == nil || strings.ContainsRune(*s.LanIP, 0) {
-		t.Fatal("Errors tidak boleh nil; byte kontrol dibuang")
+		t.Fatal("Errors must not be nil; control bytes should be dropped")
 	}
 	var many Snapshot
 	for i := 1; i <= 500; i++ {
@@ -127,7 +127,7 @@ func TestSanitizeDropsBadPortsCapsAndDefaultsScope(t *testing.T) {
 	}
 	many.Sanitize()
 	if len(many.Listeners) != maxListeners {
-		t.Fatalf("dibatasi %d, dapat %d", maxListeners, len(many.Listeners))
+		t.Fatalf("should be limited to %d, got %d", maxListeners, len(many.Listeners))
 	}
 }
 
@@ -140,7 +140,7 @@ func TestFindingsNeedConfirmationAndRespectAllowlist(t *testing.T) {
 
 	base.Counts = map[string]int{"mailpit:8025": 1}
 	if f := Findings(base); len(f) != 0 {
-		t.Fatalf("satu sampel belum cukup: %+v", f)
+		t.Fatalf("one sample should not be enough: %+v", f)
 	}
 	base.Counts = map[string]int{"mailpit:8025": ConfirmSamples}
 	f := Findings(base)
@@ -149,7 +149,7 @@ func TestFindingsNeedConfirmationAndRespectAllowlist(t *testing.T) {
 	}
 	base.Allow = append([]string{"mailpit:8025"}, DefaultAllow...)
 	if f := Findings(base); len(f) != 0 {
-		t.Fatalf("diizinkan harus hilang segera (hitungan tidak bergantung izin): %+v", f)
+		t.Fatalf("an allowed one should disappear at once (the count does not depend on the permission): %+v", f)
 	}
 }
 
@@ -177,7 +177,7 @@ func TestFindingsSensitivePortIsBadAndHiddenIsNamedByService(t *testing.T) {
 		by[x.ID] = x
 	}
 	if by["exposure-redis-ser-6379"].Level != "bad" {
-		t.Errorf("port data (redis) harus bad: %+v", by)
+		t.Errorf("a data port (redis) should be bad: %+v", by)
 	}
 	h := by["exposure-x-88"]
 	if h.Level != "warn" || !strings.Contains(h.Title, "tidak dikenal") || !strings.Contains(h.Title, "kerberos") || !strings.Contains(h.Title, "88") {
@@ -190,19 +190,19 @@ func TestFindingsDedupAndOrder(t *testing.T) {
 	in := Inputs{Snap: snap(a, a, lis("a", 1, "lan", bp(true))), Counts: map[string]int{"a:1": 2, "b:2": 2}, Allow: nil, Now: time.Unix(1000, 0)}
 	f := Findings(in)
 	if len(f) != 2 || f[0].ID != "exposure-a-1" || f[1].ID != "exposure-b-2" {
-		t.Fatalf("satu temuan per key, urut stabil: %+v", f)
+		t.Fatalf("should be one finding per key, in a stable order: %+v", f)
 	}
 }
 
 func TestFindingsStaleAndNoSnapshot(t *testing.T) {
 	if f := Findings(Inputs{}); len(f) != 0 {
-		t.Fatal("tanpa snapshot: tidak ada temuan")
+		t.Fatal("without a snapshot there should be no findings")
 	}
 	f := Findings(Inputs{Snap: snap(), Stale: true, Now: time.Unix(1000+3600, 0)})
 	if len(f) != 1 || f[0].ID != "exposure-stale" || f[0].Level != "warn" || !strings.Contains(f[0].Detail, "60 menit") {
 		t.Fatalf("%+v", f)
 	}
-	// data basi tidak boleh menampilkan temuan lama seakan-akan terkini
+	// stale data must not show old findings as if they were current
 	f = Findings(Inputs{Snap: snap(lis("m", 1, "all", bp(true))), Counts: map[string]int{"m:1": 5}, Stale: true, Now: time.Unix(5000, 0)})
 	if len(f) != 1 || f[0].ID != "exposure-stale" {
 		t.Fatalf("%+v", f)
@@ -221,13 +221,13 @@ func TestPFGuardedIsNotAFinding(t *testing.T) {
 	yes := true
 	l := Listener{Proc: "RustDesk", Port: 21118, Scope: "all", LanReachable: &yes, PFGuarded: true}
 	if Exposed(l) {
-		t.Fatal("port yang dijaga pf tidak boleh jadi temuan")
+		t.Fatal("a port guarded by pf must not become a finding")
 	}
 	if got := Status(l, map[string]bool{}); got != "guarded" {
 		t.Fatalf("status = %q, want guarded", got)
 	}
 	l.PFGuarded = false
 	if !Exposed(l) || Status(l, map[string]bool{}) != "flagged" {
-		t.Fatal("tanpa penjaga pf, tetap temuan")
+		t.Fatal("without the pf guard it should still be a finding")
 	}
 }

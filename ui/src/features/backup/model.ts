@@ -1,27 +1,27 @@
-/** Lokasi backup tunggal: tipe dari `lab backup loc list` dan aturan pilih/pindah. Daftar disk berasal dari sistem, tidak ada nama yang ditulis tetap. */
+/** The single backup location: types from `lab backup loc list` and the rules for choosing/moving. The disks come from the system, no name is hard-coded. */
 
 export const INTERNAL = "internal";
 
 export interface BackupLoc {
   id: string;
-  /** Nama disk (dari /Volumes); kosong untuk disk internal. */
+  /** Name of the disk (from /Volumes); empty for the internal disk. */
   name: string;
   kind: "internal" | "external";
   mounted: boolean;
   active: boolean;
-  /** Jumlah backup tercatat di katalog untuk lokasi ini. */
+  /** Number of backups recorded in the catalog for this location. */
   count: number;
   fs: string;
   total: number;
   free: number;
   writable: boolean;
-  /** Format tanpa izin berkas (exFAT/FAT/NTFS): isi backup bisa dibaca siapa pun yang mencolok disk. */
+  /** A format without file permissions (exFAT/FAT/NTFS): anyone who plugs in the disk can read the contents of the backups. */
   weak_perms: boolean;
-  /** Backup yang ditemukan langsung di disk ini (mis. dari pemakaian sebelumnya). */
+  /** Backups found directly on this disk (e.g. from earlier use). */
   found: number;
-  /** false: nama disk memuat karakter di luar pola aman (mis. tanda kurung), server menolaknya. */
+  /** false: the disk name has characters outside the safe pattern (e.g. parentheses), the server refuses it. */
   supported?: boolean;
-  /** Folder tempat backup disimpan di lokasi ini (~/... atau /Volumes/<disk>/...). */
+  /** Folder where backups are stored at this location (~/... or /Volumes/<disk>/...). */
   path?: string;
 }
 
@@ -30,10 +30,11 @@ export interface LocsResponse {
   locations: BackupLoc[];
 }
 
-/** Backup utuh selalu punya SHA256SUMS (ditulis paling akhir). Tanpanya: salinan yang terputus karena disk dicabut atau Mac mati di tengah menyalin. Cermin `incomplete()` di backuploc.py. */
+/** A complete backup always has SHA256SUMS (written last). Without it: a copy that was cut off because the disk was unplugged or the Mac died while copying.
+ *  Mirrors `incomplete()` in backuploc.py. */
 export const isWhole = (r: { files: string[] }): boolean => r.files.includes("SHA256SUMS");
 
-/** Arsip .env dan kata sandi, terenkripsi. Hanya ada bila kunci publik age sudah diatur. */
+/** Archive of .env files and passwords, encrypted. Exists only when the age public key is set. */
 export const SECRETS = "secrets.tar.gz.age";
 /** The Secrets in backups card on the Backups page, and its address. */
 export const SECRETS_ID = "bk-rahasia";
@@ -44,7 +45,7 @@ export interface SecretsState { key: string; ok: boolean; installed: boolean }
 export type SecretsMode = "off" | "broken" | "noage" | "on";
 /** Only "on" means the next backup includes the secrets. */
 export const secretsMode = (s: SecretsState): SecretsMode => (!s.key ? "off" : !s.ok ? "broken" : !s.installed ? "noage" : "on");
-/** Berkas yang ditulis cli/backup.sh -> isinya dalam kata yang dikenal pengguna. Berawalan "ops." = kunci i18n, selain itu nama produk. */
+/** File written by cli/backup.sh -> its contents in words the user knows. Starts with "ops." = an i18n key, anything else is a product name. */
 const MAIN: Record<string, string> = {
   "postgres-all.sql.gz": "PostgreSQL",
   "mysql-all.sql.gz": "MySQL",
@@ -58,12 +59,12 @@ const MORE: Record<string, string> = {
   "dotfiles.tar.gz": "ops.bk.part.dot",
   "ssh-public-keys.tar.gz": "ops.bk.part.ssh",
 };
-/** Berkas pemeriksa dan daftar isi: bukan sesuatu yang dipulihkan pengguna. */
+/** Check file and list of contents: not something a user restores. */
 const META = new Set(["SHA256SUMS", "manifest.json"]);
 const DOCKER_DUMP = /^docker-.+\.sql\.gz$/;
 type Tr = (k: string, v?: Record<string, string | number>) => string;
 
-/** Isi satu backup untuk dibaca orang: `main` yang dicari saat butuh backup, `more` sisanya. Berkas yang tidak dikenal masuk `main` dengan namanya, tidak disembunyikan. */
+/** What is in a backup, for people: `main` is what you look for when you need a backup, `more` is the rest. Unknown files go to `main` by name, not hidden. */
 export function backupParts(files: readonly string[], t: Tr): { main: string[]; more: string[] } {
   const pick = (m: Record<string, string>) => Object.entries(m).filter(([f]) => files.includes(f)).map(([, v]) => (v.startsWith("ops.") ? t(v) : v));
   const docker = files.filter((f) => DOCKER_DUMP.test(f)).length;
@@ -71,7 +72,7 @@ export function backupParts(files: readonly string[], t: Tr): { main: string[]; 
   return { main: [...pick(MAIN), ...(docker ? [t("ops.bk.part.docker", { n: docker })] : []), ...rest], more: pick(MORE) };
 }
 
-/** Satu kalimat untuk kolom Isi; `full` untuk tooltip dan pencarian. */
+/** One sentence for the Contents column; `full` for the tooltip and the search. */
 export function partsText(files: readonly string[], t: Tr): { short: string; full: string } {
   const { main, more } = backupParts(files, t);
   const full = [...main, ...more].join(", ");
@@ -101,13 +102,13 @@ export interface HealthRow {
   loc: string;
   files: string[];
   available: boolean;
-  /** Mesin database yang tidak ikut (pgsql, mysql, mariadb); kosong atau tidak ada = lengkap. */
+  /** Database engines that were left out (pgsql, mysql, mariadb); empty or missing = complete. */
   skipped?: string[];
 }
 
 /**
- * Kapan backup terakhir? Hanya yang utuh dihitung. `last` boleh di disk yang sedang dicabut; `readable` yang bisa dibaca sekarang.
- * `late`: lewat lebih dari sehari dari jadwalnya. Kelonggaran sehari karena Mac yang tidur menunda backup sampai bangun.
+ * When was the last backup? Only complete ones count. `last` may be on a disk that is unplugged; `readable` is one that can be read now.
+ * `late`: more than a day past its schedule. One day of grace, because a sleeping Mac delays the backup until it wakes up.
  */
 export function backupHealth<R extends HealthRow>(rows: readonly R[], cfg: { enabled: boolean; every_days: number } | null, now = Date.now() / 1000): { last: R | null; readable: R | null; late: boolean } {
   const whole = rows.filter(isWhole).sort((a, b) => b.at - a.at);
@@ -115,7 +116,7 @@ export function backupHealth<R extends HealthRow>(rows: readonly R[], cfg: { ena
   return { last, readable: whole.find((r) => r.available) ?? null, late: !!cfg?.enabled && !!last && now - last.at > (cfg.every_days + 1) * 86400 };
 }
 
-/** Alasan satu backup masuk daftar hapus (teks dari `lab backup prune --dry-run`) -> kunci i18n; null = teks tak dikenal, tampil apa adanya. */
+/** Why a backup is on the delete list (text from `lab backup prune --dry-run`) -> i18n key; null = unknown text, shown as it is. */
 export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.days" | "ops.bc.r.partial"; n: number } | null {
   if (raw === "salinan yang terputus") return { key: "ops.bc.r.partial", n: 0 };
   const keep = /^melebihi (\d+) backup terakhir$/.exec(raw);
@@ -126,7 +127,7 @@ export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.day
 
 export type Pick = "ok" | "unmounted" | "readonly" | "unsupported";
 
-/** Bisa dipilih? Disk yang dicabut atau tidak bisa ditulis tetap tampil (agar daftar tidak menghilang) tetapi tidak bisa dipilih. */
+/** Can it be chosen? A disk that is unplugged or cannot be written to stays visible (so that the list does not vanish) but cannot be chosen. */
 export function pickable(l: BackupLoc): Pick {
   if (!l.mounted) return "unmounted";
   if (!l.writable) return "readonly";
@@ -137,7 +138,7 @@ export function pickable(l: BackupLoc): Pick {
 const FS: Record<string, string> = { exfat: "exFAT", apfs: "APFS", msdos: "FAT", ntfs: "NTFS", hfs: "HFS+" };
 export const fsLabel = (fs: string): string => FS[fs] ?? (fs ? fs.toUpperCase() : "");
 
-/** Nama tampilan sebuah id lokasi: internal diterjemahkan, disk memakai namanya (tanpa awalan /Volumes/). */
+/** Display name of a location id: internal is translated, a disk uses its name (without the prefix /Volumes/). */
 export function locLabel(id: string, internalLabel: string): string {
   return id === INTERNAL ? internalLabel : id.replace(/^\/Volumes\//, "");
 }
@@ -151,18 +152,18 @@ export interface RowLoc {
 export const canMove = <R extends RowLoc & { name: string }>(r: R, active: string, rows: readonly R[]): boolean =>
   r.available && r.loc !== active && !rows.some((x) => x.name === r.name && x.loc === active);
 
-/** Lokasi aktif dari daftar; null selama belum termuat. */
+/** The active location from the list; null until it is loaded. */
 export const activeOf = (d: LocsResponse | null | undefined): BackupLoc | null => d?.locations.find((l) => l.active) ?? null;
 
-// ---------------------------------------------------------------- penjelajah isi arsip
+// ---------------------------------------------------------------- archive browser
 
 export interface LsEntry {
   name: string;
   dir: boolean;
-  /** Berkas: ukuran; folder: jumlah ukuran semua isinya. */
+  /** File: its size; folder: the total size of everything in it. */
   size: number;
   mtime: number;
-  /** false: nama memuat karakter yang tidak bisa dibuka/diekstrak. */
+  /** false: the name has characters that cannot be opened/extracted. */
   ok: boolean;
 }
 
@@ -170,7 +171,7 @@ export interface LsArchive {
   name: string;
   part: string;
   file: string;
-  /** Jalur arsip lengkap (~/... atau /Volumes/<disk>/...). */
+  /** Full path of the archive (~/... or /Volumes/<disk>/...). */
   path: string;
   loc: string;
   disk: string;
@@ -190,17 +191,17 @@ export interface LsResponse {
 
 export const joinPath = (prefix: string, name: string): string => (prefix ? `${prefix}/${name}` : name);
 
-/** Remah jalur: [{label, path}] dari akar; akar tidak termasuk. */
+/** Breadcrumbs: [{label, path}] from the root; the root itself is not included. */
 export function crumbsOf(prefix: string): { label: string; path: string }[] {
   const parts = prefix ? prefix.split("/") : [];
   return parts.map((label, i) => ({ label, path: parts.slice(0, i + 1).join("/") }));
 }
 
-/** Folder tujuan dan jumlah entri dari keluaran `lab backup extract` ("OK: 12 entri diekstrak ke /jalur (berkas asli ...)"). */
+/** Target folder and number of entries from the output of `lab backup extract` ("OK: 12 entri diekstrak ke /jalur (berkas asli ...)"). */
 export function parseExtract(out: string): { n: number; path: string } | null {
   const m = /OK:\s+(\d+)\s+entri diekstrak ke\s+(.+?)\s+\(berkas asli/.exec(out);
   return m ? { n: Number(m[1]), path: m[2] } : null;
 }
 
-/** Jalur dengan awalan rumah dipendekkan ke ~ untuk tampilan. */
+/** A path with the home prefix shortened to ~ for display. */
 export const tildePath = (p: string): string => p.replace(/^\/Users\/[^/]+(?=\/|$)/, "~");

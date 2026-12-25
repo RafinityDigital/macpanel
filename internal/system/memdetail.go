@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// MemDetail memecah pemakaian memori seperti Activity Monitor. Nilai dalam byte; nil = tidak terbaca (tidak dikarang).
-// App + Wired + Compressed = "terpakai" (sama dengan si.Mem). Cached = berkas yang disimpan sementara dan bisa dilepas kapan saja.
+// MemDetail breaks down memory usage like Activity Monitor. Values in bytes; nil = not readable (not made up). App + Wired + Compressed = "used" (same as
+// si.Mem). Cached = files kept temporarily that can be released at any time.
 type MemDetail struct {
 	App        *uint64 `json:"app"`
 	Wired      *uint64 `json:"wired"`
@@ -16,7 +16,7 @@ type MemDetail struct {
 	Cached     *uint64 `json:"cached"`
 	SwapUsed   *uint64 `json:"swap_used"`
 	SwapTotal  *uint64 `json:"swap_total"`
-	// Pressure: "normal", "warn", atau "critical" dari kern.memorystatus_vm_pressure_level; "" = tidak terbaca.
+	// Pressure: "normal", "warn" or "critical" from kern.memorystatus_vm_pressure_level; "" = not readable.
 	Pressure string `json:"pressure"`
 }
 

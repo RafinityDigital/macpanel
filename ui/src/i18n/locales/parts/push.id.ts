@@ -1,4 +1,5 @@
-// Kalimat pesan ke ponsel di luar judul dan isi peringatan (alert.*). Hanya dipakai server: `make gen-api` menyalinnya ke internal/overview/notify_text_gen.go.
+// Sentences in phone messages besides the title and body of an alert (alert.*). Only the server uses them: `make gen-api` copies them to
+// internal/overview/notify_text_gen.go.
 const push: Record<string, string> = {
   "push.recovered.t": "MacPanel pulih: {title}",
   "push.recovered.d": "Peringatan ini sudah tidak aktif.",

@@ -1,16 +1,16 @@
-"""lab clean purge: hapus node_modules / vendor proyek yang TIDAK aktif (bisa dipasang ulang dari lockfile).
+"""lab clean purge: delete node_modules / vendor of projects that are NOT active (they can be installed again from the lockfile).
 
-Prinsip keamanan (fail-closed: tidak yakin = tidak ditawarkan):
-- Kandidat hanya folder bernama persis `node_modules` (induknya punya package.json) atau `vendor` (induknya punya composer.json),
-  dan induknya punya lockfile (supaya bisa dipasang ulang sama persis). Tanpa lockfile: terlihat, tetapi tidak bisa dihapus.
-- Proyek yang DILAYANI nginx tidak pernah bisa dihapus: root/alias di konfigurasi nginx (termasuk yang dimatikan), seluruh
-  ~/MacPanel, dan bila konfigurasi tidak terbaca semua dianggap dilayani.
-- Proyek yang sedang dipakai proses (cwd proses di dalamnya) tidak bisa dihapus; bila daftar proses tak bisa dibaca, semua dianggap dipakai.
-- "Tidak aktif": tidak ada perubahan (folder proyek, isi tingkat atas, lockfile, .git) selama INACTIVE_DAYS hari.
-- Klien hanya mengirim id (`pg:<12 hex>`, hash dari jalur relatif), TIDAK jalur. `run` memindai ulang dan hanya bertindak pada id
-  yang di hasil segar berstatus ok, lalu mengecek ulang tepat sebelum menghapus (bukan symlink, di bawah rumah, nama dan manifest benar).
-- Penghapusan permanen (bukan Tempat Sampah) karena isinya bisa dibuat ulang; tidak mengikuti symlink.
-- Folder yang tidak terbaca dilaporkan; batas waktu pemindaian menandai hasil tidak lengkap.
+Safety principles (fail-closed: not sure = not offered):
+- Candidates are only folders named exactly `node_modules` (the parent has a package.json) or `vendor` (the parent has a composer.json), and the parent
+  has a lockfile (so that exactly the same can be installed again). Without a lockfile: visible, but it cannot be deleted.
+- A project that nginx SERVES can never be deleted: root/alias in the nginx configuration (including what is turned off), everything in ~/MacPanel, and
+  when the configuration is not readable all projects count as served.
+- A project in use by a process (the cwd of the process is inside it) cannot be deleted; when the process list cannot be read, all count as in use.
+- "Not active": no change (project folder, top-level content, lockfile, .git) for INACTIVE_DAYS days.
+- The client only sends an id (`pg:<12 hex>`, hash of the relative path), NOT a path. `run` scans again and only acts on ids that have the status ok in
+  the fresh result, then checks again right before deleting (not a symlink, below the home folder, correct name and manifest).
+- The deletion is permanent (not the Trash) because the content can be created again; symlinks are not followed.
+- Folders that cannot be read are reported; the time limit of the scan marks the result as incomplete.
 """
 
 import hashlib
@@ -35,7 +35,7 @@ KINDS = {
     "node_modules": ("node", "package.json", ("package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock")),
     "vendor": ("php", "composer.json", ("composer.lock",)),
 }
-# Status "tidak layak" sekaligus kode alasan-dilewati di UI (dijaga tes terhadap SKIP_CODES).
+# The "not eligible" states are also the skip-reason codes in the UI (a test checks them against SKIP_CODES).
 INELIGIBLE = ("served", "running", "procs", "nolock", "recent")
 ID_RE = re.compile(r"^pg:[0-9a-f]{12}\Z")
 ROOT_RE = re.compile(r"(?<![\w$])(?:root|alias)\s+([^;{}]+);")
@@ -51,7 +51,7 @@ def _clean_name(s):
 
 
 def served_roots(nginx_dir=None, root=None):
-    """(daftar jalur nyata, terbaca). Konfigurasi yang tak terbaca = tidak terbaca (pemanggil menganggap semua dilayani)."""
+    """(list of real paths, readable). An unreadable configuration = not readable (the caller treats everything as served)."""
     root = Path(root or ROOT)
     d = Path(nginx_dir) if nginx_dir else root / "server/nginx"
     out = [os.path.realpath(root)]
@@ -70,7 +70,7 @@ def served_roots(nginx_dir=None, root=None):
 
 
 def running_cwds():
-    """(set jalur nyata cwd proses, ok). Satu panggilan lsof; gagal = tidak ok."""
+    """(set of the real cwd paths of the processes, ok). One lsof call; failed = not ok."""
     try:
         r = subprocess.run(["/usr/sbin/lsof", "-nP", "-d", "cwd", "-Fn"], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
@@ -81,17 +81,17 @@ def running_cwds():
 
 
 def _inside(child, parent):
-    """child sama dengan / di bawah parent."""
+    """child equals / is below parent."""
     return child == parent or child.startswith(parent + os.sep)
 
 
 def _related(a, b):
-    """Satu jalur sama dengan / di bawah / di atas jalur lain."""
+    """One path equals / is below / is above another."""
     return a == b or a.startswith(b + os.sep) or b.startswith(a + os.sep)
 
 
 def _idle(d, lockfile, now):
-    """Hari sejak perubahan terakhir proyek (folder, isi tingkat atas, lockfile, .git)."""
+    """Days since the last change of the project (folder, top-level content, lockfile, .git)."""
     newest = 0.0
     paths = [d, d / lockfile, d / ".git/HEAD", d / ".git/index", d / ".git/logs/HEAD"]
     try:
@@ -107,12 +107,12 @@ def _idle(d, lockfile, now):
 
 
 def scan(*a, **kw):
-    """Hasil: dict(at, rows, total, ok_total, dirs, unreadable, complete, truncated, procs_ok, nginx_ok, days). Hanya membaca."""
+    """Result: dict(at, rows, total, ok_total, dirs, unreadable, complete, truncated, procs_ok, nginx_ok, days). Only reads."""
     return _scan(*a, **kw)[0]
 
 
 def _scan(home=None, now=None, limit=TIME_LIMIT, clock=time.monotonic, served_fn=served_roots, procs_fn=running_cwds, size_fn=None):
-    """(hasil, {id: jalur asli}). Jalur asli hanya dipakai di dalam proses; tidak pernah dikirim ke klien."""
+    """(result, {id: real path}). The real paths are only used inside the process; they are never sent to the client."""
     home = Path(os.path.realpath(home or HOME))
     now = now if now is not None else time.time()
     size_fn = size_fn or (lambda p: clean.du_bytes(p, timeout=60)[0])
@@ -195,7 +195,7 @@ def _rmtree(p):
     errs = []
 
     def onexc(fn, path, exc):
-        try:  # folder tanpa izin tulis: coba sekali setelah memberi izin pemilik
+        try:  # folder without write permission: try once after granting it to the owner
             os.chmod(os.path.dirname(path), 0o700)
             fn(path)
         except OSError:
@@ -206,7 +206,7 @@ def _rmtree(p):
 
 
 def purge(ids, apply, home=None, now=None, history_path=None, purge_path=None, **scan_kw):
-    """Pratinjau bila apply=False. Bentuk jawaban sama dengan `lab clean run`."""
+    """A preview when apply=False. The answer has the same form as `lab clean run`."""
     home = Path(os.path.realpath(home or HOME))
     if not ids:
         raise clean.CleanError("sebutkan id (lihat: lab clean purge scan)")
@@ -245,7 +245,7 @@ def purge(ids, apply, home=None, now=None, history_path=None, purge_path=None, *
 
 
 def forget(ids, path=None):
-    """Coret id yang sudah terhapus dari hasil pencarian tersimpan, supaya daftar di panel tidak menampilkan folder yang sudah tidak ada."""
+    """Drop deleted ids from the stored search result, so that the list in the panel does not show folders that no longer exist."""
     p = Path(path or PURGE_FILE)
     d = load(p)
     if d is None or not ids:
@@ -257,7 +257,7 @@ def forget(ids, path=None):
     try:
         save(d, p)
     except OSError:
-        pass  # daftar basi tidak berbahaya: run selalu memindai ulang
+        pass  # a stale list is harmless: run always scans again
 
 
 def save(data, path=None):

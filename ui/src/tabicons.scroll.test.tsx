@@ -5,8 +5,8 @@ import { Tabs } from "./ui";
 
 afterEach(cleanup);
 
-describe("Tabs dengan panah geser", () => {
-  it("panah kanan menggeser deretan ke kanan, panah kiri ke kiri, dan keduanya di luar urutan Tab keyboard", () => {
+describe("Tabs with scroll arrows", () => {
+  it("the right arrow scrolls the row to the right, the left arrow to the left, and both are outside the keyboard Tab order", () => {
     const { container } = render(<Tabs tabs={[{ id: "a", label: "A" }, { id: "b", label: "B" }]} value="a" onChange={() => {}} label="x" />);
     const row = container.querySelector<HTMLElement>(".tabs")!;
     const by = vi.fn();
@@ -20,6 +20,6 @@ describe("Tabs dengan panah geser", () => {
     expect(by.mock.calls[0][0].left).toBeGreaterThan(0);
     fireEvent.click(prev);
     expect(by.mock.calls[1][0].left).toBeLessThan(0);
-    expect(container.querySelectorAll("[role=tab]")).toHaveLength(2); // panah bukan tab
+    expect(container.querySelectorAll("[role=tab]")).toHaveLength(2); // arrows are not tabs
   });
 });

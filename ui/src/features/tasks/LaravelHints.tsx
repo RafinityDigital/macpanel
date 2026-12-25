@@ -8,7 +8,7 @@ import { createRequest, needsAttention, sortProjects, type LaravelProject, type 
 
 const TONE: Record<string, Tone> = { present: "ok", recommended: "warn", check: "info", unused: "mute", sync: "mute" };
 
-/** Saran cron scheduler dan worker queue untuk proyek Laravel yang terdeteksi. Tidak membuat apa pun sampai tombolnya ditekan. */
+/** Suggests the scheduler cron job and the queue worker for detected Laravel projects. Creates nothing until the button is pressed. */
 export default function LaravelHints({ onChanged }: { onChanged: () => void }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<{ projects: LaravelProject[] }>("/api/laravel"));

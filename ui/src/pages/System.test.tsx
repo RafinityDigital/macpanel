@@ -9,7 +9,7 @@ vi.mock("../api", async (orig) => ({ ...(await orig<object>()), get: () => new P
 import System from "./System";
 
 const jumps: boolean[] = [];
-/** Pengganti App: membaca hash dan mencatat apakah perpindahan dianggap perpindahan halaman (scroll + fokus). */
+/** Stand-in for App: reads the hash and records whether a move counts as a page change (scroll + focus). */
 function Host() {
   const [sub, setSub] = useState(location.hash.split("/")[2]);
   useEffect(() => {
@@ -24,12 +24,12 @@ function Host() {
 }
 const on = () => screen.getAllByRole("tab").find((x) => x.getAttribute("aria-selected") === "true")!;
 
-describe("tab Sistem dan alamat halaman", () => {
+describe("System tabs and the page address", () => {
   beforeEach(() => { jumps.length = 0; location.hash = "#/sistem/dns"; });
   afterEach(() => { cleanup(); });
 
-  it("klik tab mengubah alamat tanpa dianggap pindah halaman; tautan luar tetap pindah halaman", async () => {
-    await new Promise((r) => setTimeout(r, 0)); // hashchange dari beforeEach
+  it("clicking a tab changes the address without counting as a page change; an outside link is still a page change", async () => {
+    await new Promise((r) => setTimeout(r, 0)); // hashchange from beforeEach
     render(<Host />);
     expect(on().id).toBe("tab-dns");
     fireEvent.click(screen.getByRole("tab", { name: "Proxy" }));
@@ -41,7 +41,7 @@ describe("tab Sistem dan alamat halaman", () => {
     expect(jumps).toEqual([false, true]);
   });
 
-  it("alamat lama tetap sampai: Docker dan Uninstall pindah halaman, swap pindah tab, tanpa riwayat tambahan", () => {
+  it("old addresses still arrive: Docker and Uninstall change the page, swap changes the tab, without extra history", () => {
     const n = history.length;
     const go = (h: string) => { history.replaceState(null, "", h); followMoved(); return location.hash; };
     expect(go("#/sistem/docker")).toBe("#/docker");
@@ -52,7 +52,7 @@ describe("tab Sistem dan alamat halaman", () => {
     expect(history.length).toBe(n);
   });
 
-  it("panah kanan memindahkan tab dan fokus tetap di deret tab", async () => {
+  it("the right arrow moves to the next tab and the focus stays in the tab row", async () => {
     await new Promise((r) => setTimeout(r, 0));
     render(<Host />);
     on().focus();
@@ -61,14 +61,14 @@ describe("tab Sistem dan alamat halaman", () => {
     expect(document.activeElement?.id).toBe("tab-tailscale");
   });
 
-  it("tab aktif menunjuk panel yang benar-benar ada", async () => {
+  it("the active tab points to a panel that really exists", async () => {
     render(<Host />);
     const panel = document.getElementById(on().getAttribute("aria-controls")!);
     expect(panel?.getAttribute("role")).toBe("tabpanel");
     expect(panel?.getAttribute("aria-labelledby")).toBe(on().id);
   });
 
-  it("bagian tak dikenal membuka tab pertama", () => {
+  it("an unknown section opens the first tab", () => {
     render(<System sub="ngawur" />);
     expect(on().id).toBe("tab-keamanan");
   });

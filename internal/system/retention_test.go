@@ -22,7 +22,7 @@ func tmpStore(t *testing.T) *store.Store {
 func TestRetentionDaysDefaultsAndClamp(t *testing.T) {
 	st := tmpStore(t)
 	if a, j := retentionDays(st); a != auditKeepDays || j != jobsKeepDays {
-		t.Fatalf("bawaan: %d %d", a, j)
+		t.Fatalf("default: %d %d", a, j)
 	}
 	cases := []struct {
 		a, j         string
@@ -52,27 +52,27 @@ func TestPruneHistoryUsesConfiguredDaysAndKeepsMinimums(t *testing.T) {
 	st := tmpStore(t)
 	now := time.Unix(1_800_000_000, 0)
 	day := 24 * time.Hour
-	for i := 0; i < 1100; i++ { // 1100 audit berumur 200 hari
+	for i := 0; i < 1100; i++ { // 1100 audit rows, 200 days old
 		st.Audit("a", "x", strconv.Itoa(i), "", now.Add(-200*day))
 	}
-	for i := 0; i < 300; i++ { // 300 job berumur 20 hari
+	for i := 0; i < 300; i++ { // 300 jobs, 20 days old
 		st.AddJob("a", "j", "ok", "", 0, now.Add(-20*day))
 	}
-	// bawaan (365/90): tidak ada yang cukup tua
+	// default (365/90): nothing is old enough
 	if a, j := pruneHistory(st, now); a != 0 || j != 0 {
-		t.Fatalf("bawaan tidak boleh membuang apa pun: %d %d", a, j)
+		t.Fatalf("the default must not drop anything: %d %d", a, j)
 	}
 	st.SetSetting(keyAuditDays, "180")
 	st.SetSetting(keyJobsDays, "7")
 	a, j := pruneHistory(st, now)
-	if a != 100 { // 1100 lebih tua dari 180 hari, tapi sisa minimum 1000 baris
-		t.Fatalf("audit dibuang=%d, mau 100 (sisa minimum %d)", a, auditKeepMin)
+	if a != 100 { // 1100 are older than 180 days, but at least 1000 rows must remain
+		t.Fatalf("audit dropped=%d, want 100 (at least %d must remain)", a, auditKeepMin)
 	}
-	if j != 100 { // 300 lebih tua dari 7 hari, sisa minimum 200
-		t.Fatalf("job dibuang=%d, mau 100 (sisa minimum %d)", j, jobsKeepMin)
+	if j != 100 { // 300 are older than 7 days, at least 200 must remain
+		t.Fatalf("jobs dropped=%d, want 100 (at least %d must remain)", j, jobsKeepMin)
 	}
 	if n, err := st.VerifyAudit(); err != nil || n != 1000 {
-		t.Fatalf("rantai audit setelah dipangkas: n=%d err=%v", n, err)
+		t.Fatalf("audit chain after pruning: n=%d err=%v", n, err)
 	}
 }
 
@@ -95,7 +95,7 @@ func TestHistStateMarksEditableAndFixedTables(t *testing.T) {
 	}
 	for _, id := range []string{"metrics", "netm", "netq", "hw"} {
 		if m := by[id]; m.Editable || m.KeepDays != 7 {
-			t.Errorf("%s harus tetap 7 hari dan tidak bisa diubah: %+v", id, m)
+			t.Errorf("%s should stay at 7 days and not be changeable: %+v", id, m)
 		}
 	}
 }

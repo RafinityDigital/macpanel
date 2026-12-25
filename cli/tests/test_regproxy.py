@@ -1,4 +1,4 @@
-"""regproxy: unduhan dilanjutkan dengan Range, integritas diperiksa, banyak klien satu unduhan. Upstream palsu lokal yang memutus koneksi."""
+"""regproxy: downloads resume with Range, integrity is checked, many clients share one download. A fake local upstream that drops connections."""
 
 import hashlib
 import http.client
@@ -18,7 +18,7 @@ SHA512 = "sha512-" + __import__("base64").b64encode(hashlib.sha512(BODY).digest(
 
 
 class Upstream:
-    """Memutus koneksi setelah `cut` byte pada `cuts` permintaan pertama; mendukung Range kecuali ignore_range."""
+    """Drops the connection after `cut` bytes on the first `cuts` requests; supports Range unless ignore_range."""
 
     def __init__(self, cut=100_000, cuts=3, ignore_range=False, body=BODY, bad_status=None):
         self.cut, self.cuts, self.ignore_range, self.body, self.bad_status = cut, cuts, ignore_range, body, bad_status
@@ -100,7 +100,7 @@ def test_resumes_after_repeated_cuts_and_matches_bytes(stack):
     assert got == BODY
     ranges = [r[1] for r in up.requests if r[0].endswith(".tgz")]
     assert ranges[0] is None and all(r and r.startswith("bytes=") for r in ranges[1:]), ranges
-    assert len(ranges) >= 3, "harus mencoba ulang dengan Range, bukan dari awal"
+    assert len(ranges) >= 3, "must try again with Range, not from the start"
 
 
 def test_metadata_tarball_rewritten_to_loopback_proxy(stack):
@@ -117,23 +117,23 @@ def test_second_request_served_from_cache(stack):
     assert fetch(url + "/pk/-/pk-1.0.0.tgz") == BODY
     n = len(up.requests)
     assert fetch(url + "/pk/-/pk-1.0.0.tgz") == BODY
-    assert len(up.requests) == n, "cache: tanpa permintaan upstream baru"
+    assert len(up.requests) == n, "cache: must make no new upstream request"
 
 
 def test_integrity_mismatch_rejected_and_not_cached(stack):
     up, px, url = stack(cuts=0)
     fetch(url + "/pk")
-    up.body = os.urandom(len(BODY))  # isi berbeda dari yang dijanjikan metadata
+    up.body = os.urandom(len(BODY))  # content that differs from what the metadata promised
     with pytest.raises((urllib.error.URLError, http.client.HTTPException, OSError)):
-        fetch(url + "/pk/-/pk-1.0.0.tgz")  # klien TIDAK boleh menerima berkas utuh yang integritasnya salah
+        fetch(url + "/pk/-/pk-1.0.0.tgz")  # the client must NOT receive a complete file with the wrong integrity
     files = list((px.manager.cache / "files").glob("*")) if (px.manager.cache / "files").exists() else []
-    assert not [f for f in files if f.suffix != ".part"], "berkas yang integritasnya salah tidak boleh masuk cache"
+    assert not [f for f in files if f.suffix != ".part"], "a file with the wrong integrity must not enter the cache"
 
 
 def test_server_ignoring_range_restarts_cleanly(stack):
     up, px, url = stack(cut=100_000, cuts=2, ignore_range=True)
     got = None
-    for _ in range(4):  # klien sungguhan mengulang saat koneksi diputus di tengah
+    for _ in range(4):  # real clients retry when the connection drops halfway
         try:
             got = fetch(url + "/pk/-/pk-1.0.0.tgz", timeout=30)
             break
@@ -167,8 +167,8 @@ def test_client_disconnect_does_not_stop_download(stack):
     c.request("GET", "/pk/-/pk-1.0.0.tgz")
     r = c.getresponse()
     r.read(1000)
-    c.close()  # klien menyerah di tengah
-    assert fetch(url + "/pk/-/pk-1.0.0.tgz") == BODY, "percobaan berikutnya berhasil dari unduhan yang tetap berjalan"
+    c.close()  # the client gives up halfway
+    assert fetch(url + "/pk/-/pk-1.0.0.tgz") == BODY, "the next attempt should succeed from the download that kept running"
 
 
 def test_rejects_bad_methods_paths_and_absolute_uri(stack):
@@ -188,7 +188,7 @@ def test_rejects_bad_methods_paths_and_absolute_uri(stack):
     c.putheader("Host", "evil.example")
     c.endheaders()
     assert c.getresponse().status == 400
-    assert up.requests == [], "tidak ada permintaan sah yang diteruskan"
+    assert up.requests == [], "there was no valid request to forward"
 
 
 def test_only_allowed_upstreams(tmp_path):
@@ -231,7 +231,7 @@ def test_env_overrides_only_when_enabled_and_healthy(monkeypatch):
     assert P.env_overrides() == {}
     monkeypatch.setattr(P, "load_config", lambda: {"enabled": True, "upstream": P.ALLOWED_UPSTREAMS[0]})
     monkeypatch.setattr(P, "healthy", lambda *a, **k: False)
-    assert P.env_overrides() == {}, "proxy mati: langsung ke registry, jangan memutus instalasi"
+    assert P.env_overrides() == {}, "proxy down: go straight to the registry, do not break the installation"
     monkeypatch.setattr(P, "healthy", lambda *a, **k: True)
     assert P.env_overrides() == {"npm_config_registry": f"http://127.0.0.1:{P.PORT}/"}
 
@@ -250,11 +250,11 @@ def test_single_version_document_is_rewritten_too(stack):
 def test_foreign_tarball_hosts_are_left_alone():
     d = {"versions": {"1": {"dist": {"tarball": "https://evil.example/x.tgz"}}}}
     P.rewrite_packument(d, "https://registry.npmjs.org", "http://127.0.0.1:1", {})
-    assert d["versions"]["1"]["dist"]["tarball"] == "https://evil.example/x.tgz", "hanya host upstream yang ditulis ulang"
+    assert d["versions"]["1"]["dist"]["tarball"] == "https://evil.example/x.tgz", "only the upstream host should be rewritten"
 
 
 def test_purged_cache_is_downloaded_again(stack, tmp_path):
-    """`lab proxy purge` selagi proxy berjalan (ia selalu berjalan bila diaktifkan). Dulu paket yang pernah diunduh lalu ditunggu selamanya: npm macet."""
+    """`lab proxy purge` while the proxy runs (it always runs when enabled). A package downloaded before was then waited for forever: npm hung."""
     up, _, base = stack(cuts=0)
     assert fetch(f"{base}/pk/-/pk-1.0.0.tgz") == BODY
     shutil.rmtree(tmp_path / "c/files")
@@ -273,7 +273,7 @@ def test_purge_during_a_download_restarts_it(tmp_path):
 
 
 def test_old_cache_is_pruned_while_running(tmp_path, monkeypatch):
-    """Dulu hanya saat proxy dimulai: di Mac yang menyala berbulan-bulan cache-nya tumbuh terus."""
+    """Used to happen only when the proxy started: on a Mac that stays on for months, the cache kept growing."""
     px = P.make_server(port=0, cache=tmp_path)
     try:
         old = tmp_path / "files/lama"
@@ -281,9 +281,9 @@ def test_old_cache_is_pruned_while_running(tmp_path, monkeypatch):
         old.write_bytes(b"x")
         os.utime(old, (1, 1))
         px.service_actions()
-        assert old.exists(), "belum waktunya"
+        assert old.exists(), "not due yet"
         monkeypatch.setattr(P, "PRUNE_EVERY", 0)
-        (tmp_path / "files/hilang").symlink_to(tmp_path / "tidak-ada")  # berkas yang lenyap di tengah pemangkasan tidak boleh menjatuhkan server
+        (tmp_path / "files/hilang").symlink_to(tmp_path / "tidak-ada")  # a file that vanishes during pruning must not bring the server down
         px.service_actions()
         assert not old.exists()
     finally:

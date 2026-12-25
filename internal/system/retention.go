@@ -11,10 +11,9 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Aturan retensi riwayat. Audit disimpan lama (jejak keamanan); keluaran job tidak perlu selama itu.
-// Selalu ada sisa minimum supaya riwayat tidak kosong di instalasi yang jarang dipakai.
-// Masa simpan audit dan job bisa diubah dari panel (pengaturan retention.*), dengan batas bawah agar jejak keamanan
-// tidak bisa dihapus mendadak. Metrik jaringan/perangkat keras tetap 7 hari.
+// Retention rules for the history. The audit log is kept for a long time (security trail); job output does not need to stay that long. A minimum always
+// remains, so that the history is not empty on an install that is rarely used. How long audit and jobs are kept can be changed in the panel (settings
+// retention.*), with a lower bound so that the security trail cannot be deleted suddenly. Network/hardware metrics stay at 7 days.
 const (
 	auditKeepDays = 365
 	auditKeepMin  = 1000
@@ -29,7 +28,7 @@ const (
 	keyJobsDays  = "retention.jobs_days"
 )
 
-// retentionDays membaca pengaturan; nilai hilang, bukan angka, atau di luar batas kembali ke bawaan (gagal-aman, bukan menghapus lebih banyak).
+// retentionDays reads the settings; a value that is missing, not a number or out of bounds falls back to the default (fail-safe, it does not delete more).
 func retentionDays(st *store.Store) (audit, jobs int) {
 	return clampDays(st.Setting(keyAuditDays, ""), auditKeepDays, MinAuditDays), clampDays(st.Setting(keyJobsDays, ""), jobsKeepDays, MinJobsDays)
 }
@@ -98,13 +97,13 @@ func histState(st *store.Store) histInfo {
 	return info
 }
 
-// Storage: GET /api/history/storage. Apa yang disimpan panel, sejak kapan, dan berapa lama. Hanya membaca.
+// Storage: GET /api/history/storage. What the panel stores, since when, and for how long. Read-only.
 func Storage(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	core.WriteJSON(w, 200, histState(a.Store))
 }
 
-// SetRetention: POST /api/history/retention. Mengubah masa simpan audit dan job (batas bawah dijaga), opsional langsung memangkas.
-// Memperpendek masa simpan membuang riwayat lama secara permanen, jadi butuh step-up dan dicatat di audit.
+// SetRetention: POST /api/history/retention. Changes how long audit and jobs are kept (the lower bound is enforced), optionally prunes right away. Shortening
+// the time drops old history permanently, so it needs step-up and is recorded in the audit log.
 func SetRetention(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		AuditDays *int `json:"audit_days"`
@@ -145,9 +144,8 @@ func SetRetention(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	core.WriteJSON(w, 200, map[string]any{"storage": st, "pruned": map[string]int64{"audit": pa, "jobs": pj}})
 }
 
-// PruneAuditBefore menghapus log audit yang lebih tua dari tanggal pilihan admin (step-up). Pemangkasan selalu dari
-// ujung terlama, jadi rantai hash tetap valid lewat jangkar; baris terbaru tidak pernah ikut terhapus, dan aksi ini
-// sendiri dicatat sesudahnya sebagai baris baru di rantai.
+// PruneAuditBefore deletes audit log rows older than a date the admin picks (step-up). Pruning always starts at the oldest end, so the hash chain stays valid
+// through the anchor; the newest rows are never deleted, and this action itself is recorded afterward as a new row in the chain.
 func PruneAuditBefore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Before int64 `json:"before"`

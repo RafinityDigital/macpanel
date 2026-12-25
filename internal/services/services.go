@@ -26,7 +26,7 @@ type ServiceInfo struct {
 	Optional  bool   `json:"optional"`
 	Desc      string `json:"desc"`
 	HasLog    bool   `json:"has_log"`
-	// Autostart hanya diisi untuk Docker (Colima); layanan lain null.
+	// Autostart is only set for Docker (Colima); it is null for other services.
 	Autostart *bool `json:"autostart"`
 }
 
@@ -38,9 +38,8 @@ var optionalApp = map[string]bool{"memcached": true, "mailpit": true, "9router":
 
 var SvcStates = map[string]bool{"running": true, "stopped": true, "not_installed": true, "error": true}
 
-// svcCache: satu pembacaan `lab service list` dipakai bersama oleh /api/services dan /api/alerts.
-// Tanpa ini tiap halaman memicu dua proses lab (sekitar 1 dtk masing-masing). Satu penjaga untuk semua
-// pemanggil (single-flight), basi setelah svcTTL atau begitu ada aksi mutasi selesai (MutGen berubah).
+// svcCache: one read of `lab service list` is shared by /api/services and /api/alerts. Without it every page starts two lab processes (about 1 s each). One
+// guard for all callers (single-flight); stale after svcTTL or as soon as a mutating action finishes (MutGen changes).
 type svcCache struct {
 	mu   sync.Mutex
 	rows []ServiceInfo
@@ -54,7 +53,7 @@ const svcTTL = 5 * time.Second
 var errSvcList = errors.New("gagal membaca daftar layanan")
 var errSvcParse = errors.New("keluaran layanan tidak terbaca")
 
-// CachedList mengembalikan salinan daftar layanan; galat tidak di-cache.
+// CachedList returns a copy of the service list; an error is not cached.
 func CachedList(a *core.App) ([]ServiceInfo, error) {
 	c := core.Local[svcCache](a, "svc-list")
 	c.mu.Lock()
@@ -73,7 +72,7 @@ func CachedList(a *core.App) ([]ServiceInfo, error) {
 		c.ok = false
 		return nil, errSvcParse
 	}
-	for i := range rows { // nilai dari lab dibatasi lagi di sisi panel
+	for i := range rows { // values from lab are limited once more on the panel side
 		if !SvcStates[rows[i].State] {
 			rows[i].State = "error"
 		}
@@ -118,7 +117,7 @@ func ServiceAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 		core.WriteError(w, 400, "layanan ini tidak dikendalikan dari panel")
 		return
 	}
-	if act != "start" && !a.RequireStepUp(w, ss) { // menghentikan/memulai ulang bisa memutus situs dan database
+	if act != "start" && !a.RequireStepUp(w, ss) { // stopping/restarting can cut off sites and databases
 		return
 	}
 	args := []string{"service", act, id}
@@ -126,7 +125,7 @@ func ServiceAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 		a.Record(w, ss, a.ClientIP(r), "service_"+act, id, a.Mutate(args, ""))
 		return
 	}
-	// VM Docker butuh sampai 5 menit untuk naik, dan mematikannya sampai 150 detik; batas biasa (120 detik) memotongnya di tengah jalan.
+	// The Docker VM needs up to 5 minutes to start, and up to 150 seconds to stop; the normal limit (120 seconds) cuts it off halfway.
 	a.Mu.Lock()
 	res := a.RunLabTimeout(args, "", a.LongTimeout)
 	a.MutGen.Add(1)
@@ -134,7 +133,7 @@ func ServiceAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	a.Record(w, ss, a.ClientIP(r), "service_"+act, id, res)
 }
 
-// autostartIDs: layanan yang punya sakelar nyala-otomatis. Daftar tertutup, bukan input bebas.
+// autostartIDs: services that have a switch for automatic start. A closed list, not free input.
 var autostartIDs = map[string]bool{"docker": true}
 
 func ServiceAutostart(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -156,7 +155,7 @@ func ServiceAutostart(a *core.App, w http.ResponseWriter, r *http.Request, ss *s
 		core.WriteError(w, 400, "enabled wajib diisi (true atau false)")
 		return
 	}
-	if !a.RequireStepUp(w, ss) { // mengubah perilaku saat Mac menyala
+	if !a.RequireStepUp(w, ss) { // changes what happens when the Mac starts
 		return
 	}
 	v := "off"

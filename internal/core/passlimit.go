@@ -6,18 +6,17 @@ import (
 	"time"
 )
 
-// PassLimiter membatasi percobaan password sudo yang salah per pengguna, supaya panel tidak bisa dipakai menebak password login Mac.
-// Satu pembatas dipakai bersama oleh semua fitur yang meneruskan password ke sudo (pasang helper firewall, pasang/hapus WARP):
-// menebak lewat fitur yang berbeda tidak menambah jatah.
+// PassLimiter limits wrong sudo password attempts per user, so that the panel cannot be used to guess the login password of the Mac. One limiter is shared by
+// all features that pass a password to sudo (installing the firewall helper, installing/removing WARP): guessing through another feature gives no extra tries.
 type PassLimiter struct {
 	mu  sync.Mutex
 	bad map[string][]time.Time
-	run map[string]int // sedang diuji sudo, hasilnya belum diketahui
+	run map[string]int // being tested by sudo, result not known yet
 	Max int
 	Win time.Duration
 }
 
-// SudoPass: pembatas bersama untuk semua endpoint yang menerima password sudo.
+// SudoPass: the shared limiter for all endpoints that accept a sudo password.
 var SudoPass = &PassLimiter{bad: map[string][]time.Time{}, run: map[string]int{}, Max: 5, Win: 10 * time.Minute}
 
 func (l *PassLimiter) recent(user string, now time.Time) []time.Time {
@@ -31,8 +30,8 @@ func (l *PassLimiter) recent(user string, now time.Time) []time.Time {
 	return keep
 }
 
-// Begin mengambil satu jatah SEBELUM password diteruskan ke sudo; percobaan yang masih berjalan ikut dihitung. Dengan Locked lalu Fail,
-// permintaan serentak sama-sama lolos pemeriksaan sebelum kegagalan pertama tercatat. false = terkunci; bila true, akhiri dengan End.
+// Begin takes one attempt from the allowance BEFORE the password is passed to sudo; attempts that are still running count as well. With Locked and then Fail,
+// concurrent requests would all pass the check before the first failure is recorded. false = locked; when true, finish with End.
 func (l *PassLimiter) Begin(user string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -43,7 +42,7 @@ func (l *PassLimiter) Begin(user string, now time.Time) bool {
 	return true
 }
 
-// End mengembalikan jatah dari Begin. bad = sudo menolak password itu.
+// End gives back the attempt taken by Begin. bad = sudo rejected that password.
 func (l *PassLimiter) End(user string, now time.Time, bad bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -55,38 +54,38 @@ func (l *PassLimiter) End(user string, now time.Time, bad bool) {
 	}
 }
 
-// Locked: true bila pengguna sudah mencapai batas dalam jendela waktu.
+// Locked: true when the user has reached the limit within the time window.
 func (l *PassLimiter) Locked(user string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.recent(user, now))+l.run[user] >= l.Max
 }
 
-// Fail mencatat satu percobaan salah.
+// Fail records one wrong attempt.
 func (l *PassLimiter) Fail(user string, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.bad[user] = append(l.recent(user, now), now)
 }
 
-// Reset menghapus hitungan satu pengguna (setelah berhasil).
+// Reset clears the count of one user (after a success).
 func (l *PassLimiter) Reset(user string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.bad, user)
 }
 
-// ResetAll mengosongkan semua hitungan (dipakai tes; keadaannya global per proses).
+// ResetAll clears all counts (used by tests; the state is global per process).
 func (l *PassLimiter) ResetAll() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.bad, l.run = map[string][]time.Time{}, map[string]int{}
 }
 
-// ValidPassword: bukan validasi isi password, hanya batas aman sebelum dikirim ke sudo (satu baris, tanpa NUL, tidak kosong, maks 256).
+// ValidPassword: not a validation of what the password contains, only safe limits before it is sent to sudo (one line, no NUL, not empty, at most 256).
 func ValidPassword(p string) bool {
 	return p != "" && len(p) <= 256 && !strings.ContainsAny(p, "\n\r\x00")
 }
 
-// ExitBadPassword: kode keluar `lab ... --password-stdin` bila password sudo salah.
+// ExitBadPassword: the exit code of `lab ... --password-stdin` when the sudo password is wrong.
 const ExitBadPassword = 3

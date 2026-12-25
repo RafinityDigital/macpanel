@@ -7,8 +7,8 @@ import { useExpire } from "../ui/useExpire";
 import type { Site } from "./types";
 
 /**
- * Situs tanpa config aktif: dijeda, atau memang tidak ada. Server menjawab keduanya dengan 404 yang sama, jadi bedanya dibaca dari daftar situs.
- * `children` (kartu hapus) hanya tampil untuk situs yang dijeda: tanpa ini situs yang dijeda tidak bisa dihapus dari panel.
+ * A site without an active config: paused, or really not there. The server answers both with the same 404, so the difference is read from the list of sites.
+ * `children` (the delete card) only shows for a paused site: without it a paused site could not be deleted from the panel.
  */
 export function MissingSite({ name, host, onResumed, children }: { name: string; host: string; onResumed: () => Promise<void>; children: ReactNode }) {
   const t = useT();

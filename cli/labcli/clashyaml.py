@@ -1,9 +1,9 @@
-"""Pembaca YAML kecil untuk satu keperluan: mengambil daftar `proxies` dari berkas Clash yang TIDAK dipercaya.
+"""Small YAML reader for one purpose: getting the `proxies` list out of an UNTRUSTED Clash file.
 
-Python bawaan tidak punya YAML dan panel tidak memasang paket tambahan. Yang didukung hanya yang dipakai berkas Clash di bagian itu: daftar dan peta
-blok, bentuk [..] dan {..}, teks polos atau berkutip, komentar, dan JSON. Anchor, alias, merge key, blok teks (| >), tag selain teks, dan kunci ganda
-DITOLAK, bukan ditebak. Bagian lain dari berkas (dns, tun, rules, ...) tidak pernah dibaca.
-Tidak ada objek yang dibuat selain dict, list, dan str. Pesan galat hanya menyebut nomor baris, tidak pernah isinya.
+Plain Python has no YAML and the panel installs no extra packages. Only what Clash files use in that part is supported: block lists and maps, the
+[..] and {..} forms, plain or quoted text, comments, and JSON. Anchors, aliases, merge keys, text blocks (| >), tags other than text, and duplicate
+keys are REJECTED, not guessed. Other parts of the file (dns, tun, rules, ...) are never read.
+No objects are created other than dict, list and str. Error messages only give the line number, never the content.
 """
 
 import json
@@ -19,7 +19,7 @@ class YamlError(ValueError):
 
 
 class Plain(str):
-    """Teks tanpa kutip, disimpan apa adanya: `0123` tetap "0123", tidak menjadi angka oktal."""
+    """Text without quotes, kept as it is: `0123` stays "0123" and does not become an octal number."""
 
     __slots__ = ()
 
@@ -53,14 +53,14 @@ class _Reader:
         return self.i - (self.s.rfind("\n", 0, self.i) + 1)
 
     def inline(self):
-        """Lewati spasi dan komentar di baris ini. True bila baris sudah habis."""
+        """Skip spaces and comments on this line. True when the line has ended."""
         self.i = _SPACE.match(self.s, self.i).end()
         if self.peek() == "#" and (self.i == 0 or self.s[self.i - 1] in " \t\n"):
             self.i = _COMMENT.match(self.s, self.i).end()
         return self.peek() in ("", "\n")
 
     def next_line(self):
-        """Maju ke isi berikutnya; kembalikan kolomnya, atau -1 bila habis atau dokumen berakhir. Tidak bergerak bila sudah di awal isi sebuah baris."""
+        """Go to the next content; return its column, or -1 when the text or document ends. Stays put when already at the start of the content of a line."""
         while self.inline():
             if self.i >= self.n:
                 return -1
@@ -94,7 +94,7 @@ class _Reader:
                     out.append("'")
                     continue
                 v = "".join(out)
-                return v.encode("utf-16", "surrogatepass").decode("utf-16", "replace") if _SURROGATE.search(v) else v  # pasangan surrogate gaya JSON
+                return v.encode("utf-16", "surrogatepass").decode("utf-16", "replace") if _SURROGATE.search(v) else v  # JSON-style surrogate pairs
             if c == "\\" and q == '"':
                 e = self.peek()
                 self.i += 1
@@ -126,7 +126,7 @@ class _Reader:
         self.i = m.end()
         return Plain(m.group().rstrip(" \t"))
 
-    # ---- bentuk [..] dan {..}
+    # ---- the [..] and {..} forms
 
     def flow_gap(self):
         while self.inline() and self.i < self.n:
@@ -165,7 +165,7 @@ class _Reader:
             elif self.peek() != end:
                 self.fail("pemisah koma hilang")
 
-    # ---- bentuk blok
+    # ---- block form
 
     def put(self, d, k, v):
         if k == "<<":
@@ -182,7 +182,7 @@ class _Reader:
         return self.peek() == "-" and self.s[self.i + 1 : self.i + 2] in ("", " ", "\t", "\n")
 
     def value(self, col, depth):
-        """Nilai sesudah `kunci:` pada peta di kolom `col`."""
+        """The value after `key:` in the map at column `col`."""
         if not self.inline():
             v = self.flow(depth) if self.peek() in ("[", "{") else self.scalar(False)
             self.line_end()
@@ -246,13 +246,13 @@ class _Reader:
 
 
 def looks_like(text):
-    """Teks ini berkas Clash (atau potongan daftar proxies), bukan daftar tautan?"""
+    """Is this text a Clash file (or a piece of a proxies list), and not a list of links?"""
     head = text.lstrip("\ufeff \t\r\n")
     return bool(_TOP.search(text)) or head[:1] in ("{", "[") or bool(_ITEM.search(text))
 
 
 def read_proxies(text):
-    """Isi `proxies:` sebagai list. Menerima berkas penuh, daftar saja, satu akun saja, atau JSON. Melempar YamlError bila tidak terbaca."""
+    """The content of `proxies:` as a list. Accepts a full file, only the list, only one account, or JSON. Raises YamlError when it is not readable."""
     text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     got = None
     if text.lstrip()[:1] in ("{", "["):

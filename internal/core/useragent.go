@@ -2,8 +2,7 @@ package core
 
 import "strings"
 
-// UAInfo meringkas User-Agent menjadi nama browser dan sistem operasi. Nilai yang tidak dikenali dikembalikan
-// kosong (bukan tebakan), supaya UI menampilkan "-".
+// UAInfo reduces a User-Agent to a browser name and an operating system. Unrecognized values come back empty (not guessed), so that the UI shows "-".
 func UAInfo(ua string) (browser, os string) {
 	l := strings.ToLower(ua)
 	for _, b := range [][2]string{{"edg/", "Edge"}, {"edgios", "Edge"}, {"firefox", "Firefox"}, {"fxios", "Firefox"}, {"opr/", "Opera"}, {"crios", "Chrome"}, {"chrome", "Chrome"}, {"safari", "Safari"}} {
@@ -21,11 +20,11 @@ func UAInfo(ua string) (browser, os string) {
 	return browser, os
 }
 
-// uaSep memisahkan browser dan sistem operasi di kolom detail audit login.
+// uaSep separates the browser and the operating system in the detail column of the login audit.
 const uaSep = " · "
 
-// UADetail: ringkasan User-Agent untuk kolom detail audit login, mis. "Chrome · macOS". Kosong bila tidak dikenali.
-// Hanya nama browser dan OS yang disimpan, bukan User-Agent mentah.
+// UADetail: a summary of the User-Agent for the detail column of the login audit, e.g. "Chrome · macOS". Empty when it is not recognized. Only the names of
+// the browser and the OS are stored, not the raw User-Agent.
 func UADetail(ua string) string {
 	b, o := UAInfo(ua)
 	if b == "" && o == "" {
@@ -34,7 +33,7 @@ func UADetail(ua string) string {
 	return b + uaSep + o
 }
 
-// ParseUADetail membaca kembali UADetail. Detail lama (mis. "password") menghasilkan nilai kosong.
+// ParseUADetail reads a UADetail back. Old details (e.g. "password") give empty values.
 func ParseUADetail(d string) (browser, os string) {
 	b, o, ok := strings.Cut(d, uaSep)
 	if !ok {

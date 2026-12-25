@@ -1,4 +1,4 @@
-// Tipe dan logika murni untuk konektivitas (Tailscale, internet, DNS).
+// Types and pure logic for connectivity (Tailscale, internet, DNS).
 import type { Pt, Status } from "../hardware/model";
 import { decimalSep, t } from "../../i18n";
 import { errMsg } from "../../serverText";
@@ -50,11 +50,11 @@ export function dnsStatus(d: NetSnapshot["dns_local"] | undefined): Status {
   return d.ok ? { tone: "ok", text: t("system.net.answered") } : { tone: "bad", text: t("system.net.failed") };
 }
 
-/** Ketersediaan dari sampel yang ada (bukan dari waktu): panel yang mati tidak dihitung "internet turun". */
+/** Availability from the samples there are (not from time): a panel that was off does not count as "internet down". */
 export function uptimePct(bad: number, total: number): string {
   if (total <= 0) return t("fmt.na");
   const up = ((total - bad) / total) * 100;
-  // 99,99 yang dibulatkan ke 100 menyesatkan bila masih ada kegagalan
+  // 99.99 rounded up to 100 is misleading while there still are failures
   const r = bad > 0 && up > 99.9 ? 99.9 : Math.round(up * 10) / 10;
   return `${String(r).replace(".", decimalSep())}%`;
 }

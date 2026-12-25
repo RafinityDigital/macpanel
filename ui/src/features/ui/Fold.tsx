@@ -3,16 +3,16 @@ import { ChevronDown } from "lucide-react";
 
 interface Props {
   title: string;
-  /** Ringkasan isi yang terlihat selama tertutup, misalnya jumlah dan ukuran. */
+  /** Summary of the content, visible while closed, for example a count and a size. */
   meta?: string;
   className?: string;
-  /** Hanya bila pemanggil perlu tahu keadaannya; selain itu browser yang mengurus. */
+  /** Only when the caller needs to know the state; otherwise the browser handles it. */
   open?: boolean;
   onToggle?: (open: boolean) => void;
   children: ReactNode;
 }
 
-/** Satu-satunya bagian lipat di panel: bilah judul yang bisa ditekan, isinya di dalam bingkai yang sama. */
+/** The only collapsible section in the panel: a title bar that can be pressed, with the content inside the same frame. */
 export function Fold({ title, meta, className = "", open, onToggle, children }: Props) {
   return (
     <details className={`fold ${className}`.trim()} open={open} onToggle={onToggle && ((e) => onToggle(e.currentTarget.open))}>

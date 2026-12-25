@@ -10,7 +10,7 @@ MB = 1000 * 1000
 
 
 def blob(p, size, mtime=None):
-    """File dengan blok terpakai nyata (bukan sparse)."""
+    """A file with blocks that are really used (not sparse)."""
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(os.urandom(1024) * (size // 1024))
     if mtime is not None:
@@ -44,16 +44,16 @@ def test_finds_large_files_sorted_by_allocated_size_with_relative_paths_and_age(
 def test_sparse_file_is_measured_by_allocated_blocks_not_apparent_size(home):
     f = home / "disk.img"
     with open(f, "wb") as fh:
-        fh.truncate(5000 * MB)  # ukuran semu 5 GB, hampir tidak ada blok terpakai
+        fh.truncate(5000 * MB)  # apparent size 5 GB, almost no blocks used
     blob(home / "nyata.bin", 3 * MB)
     res = cleanlarge.scan(home, min_bytes=2 * MB, now=NOW)
-    assert paths(res) == ["~/nyata.bin"], "file sparse tidak boleh tampil sebagai 5 GB"
+    assert paths(res) == ["~/nyata.bin"], "a sparse file must not show up as 5 GB"
 
 
 def test_skips_library_trash_symlinks_and_other_top_level_only_for_those_names(home, tmp_path):
     blob(home / "Library/Caches/big.bin", 3 * MB)
     blob(home / ".Trash/sampah.bin", 3 * MB)
-    blob(home / "Documents/Library/boleh.bin", 3 * MB)  # "Library" hanya dilewati di tingkat atas
+    blob(home / "Documents/Library/boleh.bin", 3 * MB)  # "Library" is skipped only at the top level
     outside = blob(tmp_path / "luar.bin", 3 * MB)
     (home / "tautan.bin").symlink_to(outside)
     (home / "folder-tautan").symlink_to(tmp_path)
@@ -184,7 +184,7 @@ def test_threshold_is_inclusive_at_the_exact_allocated_size(home):
 
 
 def test_media_libraries_are_skipped_without_opening_them(home, monkeypatch):
-    """Photos Library memicu dialog izin macOS dan menahan proses: jangan pernah dibuka."""
+    """A Photos Library triggers the macOS permission dialog and holds up the process: never open it."""
     lib = home / "Pictures/Photos Library.photoslibrary/originals"
     lib.mkdir(parents=True)
     opened = []
@@ -195,7 +195,7 @@ def test_media_libraries_are_skipped_without_opening_them(home, monkeypatch):
 
 
 def test_scan_bounded_returns_partial_result_when_a_folder_open_hangs(home, monkeypatch):
-    """Dialog izin yang tidak dijawab = os.scandir tertahan selamanya; hasil parsial harus kembali dalam batas keras."""
+    """A permission dialog that is not answered = os.scandir blocks forever; partial results must come back within the hard limit."""
     import threading
 
     gate = threading.Event()

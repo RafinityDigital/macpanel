@@ -1,4 +1,4 @@
-// Keadaan kosong (EmptyState): judul singkat (.t), satu kalimat (.d), label aksi (.a). Bahasa awam, tanpa istilah teknis bila bisa.
+// Empty states (EmptyState): a short title (.t), one sentence (.d), the action label (.a). Everyday language, without technical terms where possible.
 const m: Record<string, string> = {
   "empty.search.title": "Tidak ada yang cocok dengan “{q}”",
   "empty.search.desc": "Coba kata lain atau periksa ejaannya.",

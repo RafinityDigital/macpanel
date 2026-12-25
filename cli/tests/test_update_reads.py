@@ -1,5 +1,5 @@
-"""Pembaruan: pembacaan yang gagal (brew, mise) tidak boleh tampil sebagai "semua terbaru", dan aplikasi npm yang sengaja dimatikan
-tetap mati setelah di-upgrade."""
+"""Updates: a failed read (brew, mise) must not show as "everything is up to date", and an npm app that was turned off on purpose
+stays off after its upgrade."""
 
 import json
 from types import SimpleNamespace
@@ -15,7 +15,7 @@ OUTDATED = {"formulae": [{"name": "wget", "installed_versions": ["1.24"], "curre
 
 
 class Mesin:
-    """`sh` tiruan: tiap perintah dibedakan dari kata kuncinya; `gagal` = perintah yang keluar 1 tanpa keluaran."""
+    """Fake `sh`: every command is told apart by its keyword; `gagal` = commands that exit with 1 and no output."""
 
     def __init__(self):
         self.gagal, self.calls, self.outdated = set(), [], OUTDATED
@@ -49,8 +49,8 @@ def mesin(monkeypatch, tmp_path):
     monkeypatch.setattr(update, "OPS", tmp_path / "server")
     monkeypatch.setattr(update, "ROOT", tmp_path)
     monkeypatch.setattr(update, "brew_versions", lambda: {"wget": "1.24"})
-    monkeypatch.setattr(update, "stream", lambda *a, **k: pytest.fail("tidak boleh menjalankan brew upgrade"))
-    monkeypatch.setattr(update, "_backup_or_die", lambda *a, **k: pytest.fail("tidak boleh membuat backup"))
+    monkeypatch.setattr(update, "stream", lambda *a, **k: pytest.fail("must not run brew upgrade"))
+    monkeypatch.setattr(update, "_backup_or_die", lambda *a, **k: pytest.fail("must not make a backup"))
     monkeypatch.setattr(autoupdate, "SU_PLIST", tmp_path / "tidak-ada.plist")
     yield m
     update._GRAPH.clear()
@@ -70,7 +70,7 @@ def test_nothing_outdated_is_not_an_error(mesin):
 def test_failed_brew_outdated_is_reported_not_shown_as_up_to_date(mesin, capsys):
     mesin.gagal.add("brew outdated")
     items, _pins, errors = update.collect()
-    assert items == [] and "homebrew" in errors, "gagal dibaca bukan berarti tidak ada pembaruan"
+    assert items == [] and "homebrew" in errors, "a failed read does not mean there are no updates"
     update.check(SimpleNamespace(json=False))
     out = capsys.readouterr().out
     assert "Homebrew: semua terbaru" not in out and "Gagal diperiksa: homebrew" in out
@@ -96,7 +96,7 @@ def test_apply_never_claims_up_to_date_when_the_read_failed(mesin, capsys, targe
 def test_failed_mise_read_is_reported(mesin, capsys, cmd):
     mesin.gagal.add(cmd)
     items, _pins, errors = update.collect()
-    assert errors == ["mise"] and [i["name"] for i in items] == ["wget"], "sumber lain tetap diperiksa"
+    assert errors == ["mise"] and [i["name"] for i in items] == ["wget"], "the other sources must still be checked"
     update.check(SimpleNamespace(json=False))
     assert "mise: semua terbaru" not in capsys.readouterr().out
 
@@ -118,21 +118,21 @@ def test_mac_without_mise_is_not_a_crash_nor_a_permanent_warning(mesin, monkeypa
     assert "mise belum terpasang" in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------- hasil brew upgrade yang tidak bisa dipastikan
+# ---------------------------------------------------------------- results of brew upgrade that cannot be confirmed
 
 
 def test_target_that_did_not_change_is_reported_even_when_outdated_cannot_be_read(monkeypatch, env, fake):
     fake.versions.update(nss="3.1", zstd="1.5")
     fake.to.update(nss="3.2", zstd="1.6")
     fake.ignore = {"zstd"}
-    monkeypatch.setattr(update, "outdated_names", lambda: None)  # `brew outdated` gagal setelah upgrade
+    monkeypatch.setattr(update, "outdated_names", lambda: None)  # `brew outdated` fails after the upgrade
     assert update.brew_upgrade(["nss", "zstd"], []) == update.EXIT_PARTIAL
 
 
 fake = tua.fake
 
 
-# ---------------------------------------------------------------- aplikasi npm yang sengaja dimatikan
+# ---------------------------------------------------------------- npm apps that were turned off on purpose
 
 
 def launchctl(env):
@@ -141,7 +141,7 @@ def launchctl(env):
 
 @pytest.fixture
 def stopped(env, monkeypatch):
-    """Layanan dimatikan pemilik (tidak dimuat di launchd). kickstart gagal; port hanya menjawab saat job dimuat."""
+    """The user turned the service off (not loaded in launchd). kickstart fails; the port answers only while the job is loaded."""
     st = {"loaded": False, "sehat": True, "off": False}
     real = update.sh
 
@@ -155,7 +155,7 @@ def stopped(env, monkeypatch):
         if c[1] in ("enable", "disable"):
             st["off"] = c[1] == "disable"
         if c[1] == "bootstrap":
-            if st["off"]:  # launchd menolak memuat label yang ditandai mati
+            if st["off"]:  # launchd refuses to load a label that is marked as off
                 return SimpleNamespace(stdout="", stderr="Bootstrap failed: 5: Input/output error", returncode=5)
             st["loaded"] = True
         if c[1] == "bootout":
@@ -173,9 +173,9 @@ def stopped(env, monkeypatch):
 
 def test_upgrade_of_a_stopped_npm_app_succeeds_and_leaves_it_stopped(env, stopped, capsys):
     update.apply(args("npm:9router"))
-    assert len(tua.installs(env)) == 1, "versi baru dipertahankan, tidak di-rollback"
-    assert stopped["loaded"] is False, "layanan yang dimatikan pemilik tetap mati"
-    assert launchctl(env) == ["bootstrap", "bootout"], "dinyalakan sebentar hanya untuk uji sehat"
+    assert len(tua.installs(env)) == 1, "the new version must be kept, not rolled back"
+    assert stopped["loaded"] is False, "a service the user turned off must stay off"
+    assert launchctl(env) == ["bootstrap", "bootout"], "started for a moment, only for the health check"
     assert "tetap dimatikan" in capsys.readouterr().out
 
 
@@ -184,16 +184,16 @@ def test_upgrade_keeps_the_stop_mark_that_survives_a_restart(env, stopped, sehat
     stopped.update(off=True, sehat=sehat)
     if sehat:
         update.apply(args("npm:9router"))
-        assert launchctl(env) == ["enable", "bootstrap", "disable", "bootout"], "tanda mati dipasang lagi sebelum uji sehat, bukan sesudahnya"
+        assert launchctl(env) == ["enable", "bootstrap", "disable", "bootout"], "the off mark must be set again before the health check, not after"
     else:
         with pytest.raises(SystemExit):
             update.apply(args("npm:9router"))
-    assert (stopped["loaded"], stopped["off"]) == (False, True), "layanan yang di-Stop tetap mati, juga sesudah Mac dimulai ulang"
+    assert (stopped["loaded"], stopped["off"]) == (False, True), "a service stopped with Stop must stay off, also after the Mac restarts"
 
 
 def test_unhealthy_upgrade_of_a_stopped_npm_app_is_rolled_back_and_left_stopped(env, stopped, capsys):
     stopped["sehat"] = False
     with pytest.raises(SystemExit):
         update.apply(args("npm:9router"))
-    assert "9router@0.5.119" in tua.installs(env)[1], "paket dikembalikan"
-    assert stopped["loaded"] is False, "rollback tidak menyalakan layanan yang dimatikan pemilik"
+    assert "9router@0.5.119" in tua.installs(env)[1], "the package must be rolled back"
+    assert stopped["loaded"] is False, "a rollback must not start a service the user turned off"

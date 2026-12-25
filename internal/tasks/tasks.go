@@ -25,7 +25,7 @@ type TaskRow struct {
 func ParseTasks(out string) []TaskRow {
 	res := []TaskRow{}
 	for _, l := range strings.Split(out, "\n") {
-		head, cmd, _ := strings.Cut(l, "\t") // jadwal dan perintah dipisah tab; format lama tanpa tab tetap terbaca
+		head, cmd, _ := strings.Cut(l, "\t") // schedule and command are separated by a tab; the old format without a tab can still be read
 		f := strings.Fields(head)
 		if len(f) < 4 || f[0] == "NAMA" {
 			continue
@@ -50,7 +50,7 @@ var everyRE = regexp.MustCompile(`^[0-9]{1,3}[mh]$`)
 
 var atRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
-var cmdPrograms = map[string]map[string]bool{ // program yang boleh -> subperintah pertama yang boleh (nil = bebas)
+var cmdPrograms = map[string]map[string]bool{ // allowed program -> allowed first subcommands (nil = anything)
 	"php": nil, "node": nil, "python3": nil, "python": nil,
 	"npm": {"run": true, "start": true}, "pnpm": {"run": true, "start": true}, "composer": {"run-script": true, "run": true},
 }
@@ -60,14 +60,14 @@ var cmdBannedFlags = map[string]bool{
 	"-e": true, "--eval": true, "-p": true, "--print": true, "--require": true, "-c": true, "--interactive": true, // node, python
 }
 
-// validCmd memeriksa perintah worker/cron. Worker menjalankan kode proyek seperti Supervisor; yang dicegah adalah
-// kode sembarang lewat flag (-r, -e, -c), program asing, jalur di luar ~/MacPanel/wwwroot, dan port debug.
+// validCmd checks the command of a worker/cron job. A worker runs project code like Supervisor does; what is blocked is arbitrary code through flags (-r, -e,
+// -c), unknown programs, paths outside ~/MacPanel/wwwroot, and debug ports.
 func ValidCmd(a *core.App, cmd string) error {
 	if !cmdCharsRE.MatchString(cmd) {
 		return errors.New("perintah hanya boleh huruf, angka, dan _ . / : = @ % + , ~ - (tanpa kutip, $, ;, |, &)")
 	}
 	f := strings.Fields(cmd)
-	if len(f) == 0 { // hanya spasi
+	if len(f) == 0 { // only spaces
 		return errors.New("program harus salah satu: php, node, python3, python, npm, pnpm, composer")
 	}
 	allowed, ok := cmdPrograms[f[0]]
@@ -106,7 +106,7 @@ var cronRE = regexp.MustCompile(`^[0-9A-Za-z*/,@ -]{1,100}$`)
 
 const maxScript = 20000
 
-// ValidScript: skrip shell bebas (pilihan pemilik panel, di balik kata sandi ulang dan tercatat), hanya dibatasi ukuran dan NUL.
+// ValidScript: a free shell script (behind the password prompt and recorded), limited only in size and NUL.
 func ValidScript(s string) error {
 	switch {
 	case strings.TrimSpace(s) == "":
@@ -305,7 +305,7 @@ func TaskRestart(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	a.Record(w, ss, a.ClientIP(r), k+"_restart", n, a.Mutate([]string{k, "restart", n}, ""))
 }
 
-// TaskEnable menyalakan worker/cron hasil pemulihan yang masih tersimpan mati. Meminta kata sandi ulang: sejak ini perintahnya berjalan sendiri.
+// TaskEnable turns on a worker/cron job that was restored and is still stored as off. Asks for the password again: from here on its command runs by itself.
 func TaskEnable(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	k, n, ok := taskName(w, r)
 	if !ok {
@@ -359,7 +359,7 @@ func TaskLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sess
 	core.WriteJSON(w, 200, map[string]any{"name": n, "log": core.CleanLog(res.Out)})
 }
 
-// Laravel: proyek Laravel di nginx beserta saran cron scheduler / worker queue (hanya membaca; pembuatan lewat POST /api/tasks/{kind}).
+// Laravel: the Laravel projects in nginx with suggestions for a scheduler cron / queue worker (read-only; created through POST /api/tasks/{kind}).
 func Laravel(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"laravel", "detect"}, 30*time.Second, "gagal mendeteksi proyek Laravel")
 }

@@ -1,4 +1,4 @@
-"""lab update: periksa dan terapkan pembaruan (Homebrew, mise, aplikasi npm, pustaka; MacPanel hanya diberitahukan)."""
+"""lab update: check for and apply updates (Homebrew, mise, npm apps, libraries; for MacPanel it only reports them)."""
 
 import json
 import re
@@ -23,43 +23,43 @@ from labcli.core import BREW, ENV, MISE, OPS, ROOT, UID, die, sh, stream
 from labcli.runtime import TOOLS
 from labcli.services import NR_NPM
 
-# Aplikasi npm yang boleh di-upgrade dari panel: nama paket -> (folder di server/apps, label launchd, port untuk uji sehat).
+# npm apps that may be upgraded from the panel: package name -> (folder in server/apps, launchd label, port for the health check).
 NPM_APPS = {"9router": ("9router", "com.macminiops.9router", 20128)}
-# Folder data aplikasi npm: dicadangkan sebelum upgrade dan dipulihkan saat rollback (versi baru bisa memigrasi data saat start).
+# Data folders of the npm apps: backed up before an upgrade and restored on rollback (a new version can migrate the data when it starts).
 HOME = Path.home()
 NPM_DATA = {"9router": HOME / ".9router"}
 DATA_SKIP = ("runtime", "logs")
 
 
-# Kode keluar "sebagian berhasil": sebagian target naik, tetapi ada yang tertinggal, rusak, atau layanan bermasalah.
-# Panel memetakan kode ini (hanya untuk update_apply) ke status job "sebagian".
+# Exit code for "partly done": some targets were upgraded, but something was left behind or broken, or a service has a problem. The panel maps this code (only
+# for update_apply) to the job status "sebagian".
 EXIT_PARTIAL = 3
-# `make deploy` hanya membangun kode yang sudah ada di disk; yang mengambil versi barunya adalah git pull.
+# `make deploy` only builds the code that is already on disk; git pull is what fetches the new version.
 PANEL_UPDATE = f"cd {OPS}/panel && git pull --ff-only && ./install.sh --yes"
 
-# brew hanya menyentuh yang diminta dan dependensinya. Tanpa ini brew sendiri menaikkan semua dependent usang (php sebagai pemakai
-# freetds) beserta dependensi MEREKA (krb5) yang tidak disebut di dry-run mana pun. Tugas yang dimatikan itu diambil alih di sini:
-# dependent yang perlu ikut masuk rencana (updatecheck.full_plan), dan linkage semua pemakai dicek serta diperbaiki setelahnya.
+# brew only touches what was asked for and its dependencies. Without this, brew upgrades every outdated dependent on its own (php as a user of freetds) along
+# with THEIR dependencies (krb5), which no dry run mentions. The job that is switched off this way is taken over here: dependents that have to come along go
+# into the plan (updatecheck.full_plan), and the linkage of everything that uses them is checked and repaired afterwards.
 BREW_ENV = dict(ENV, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK="1", HOMEBREW_NO_INSTALL_CLEANUP="1", HOMEBREW_NO_ENV_HINTS="1")
-# Dengan HOMEBREW_NO_AUTO_UPDATE saja, data versi Homebrew tidak pernah disegarkan dan daftar pembaruan bisa basi berhari-hari.
-# Ini menyegarkan datanya saja (maksimal sekali per 24 jam atau sesuai umur bawaan brew), bukan Homebrew atau paket.
+# With HOMEBREW_NO_AUTO_UPDATE alone, Homebrew's version data is never refreshed and the list of updates can be days out of date. This refreshes only the data
+# (at most once per 24 hours, or after brew's own default age), not Homebrew or any package.
 CHECK_ENV = dict(ENV, HOMEBREW_FORCE_API_AUTO_UPDATE="1")
 
-# --formula: tanpa ini nama yang juga dimiliki sebuah cask (alat `flock` dari tap vs cask `flock`) dianggap cask dan upgrade-nya gagal.
+# --formula: without it, a name that a cask also has (the `flock` tool from a tap vs the `flock` cask) is taken for the cask and its upgrade fails.
 UPGRADE = [BREW, "upgrade", "--formula"]
 
 _GRAPH = {}
 
 
 def brew_graph():
-    """Graf dependensi terpasang dari `brew info --json=v2 --installed` (sekali per proses)."""
+    """Graph of the installed dependencies from `brew info --json=v2 --installed` (once per process)."""
     if "g" not in _GRAPH:
         _GRAPH["g"] = uc.brew_graph(uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout))
     return _GRAPH["g"]
 
 
 def pin_links(pins, graph, libs):
-    """{pin: set(formula yang pustakanya di-link langsung)} untuk pin yang memakai salah satu pustaka; None = tidak terbaca."""
+    """{pin: set(formulas whose libraries it links directly)} for the pins that use one of the libraries; None = could not be read."""
     want = {p for lib in libs for p in graph.get("used_by_all", {}).get(lib, ()) if p in pins}
     out = {}
     for p in sorted(want):
@@ -69,13 +69,13 @@ def pin_links(pins, graph, libs):
 
 
 class BrewUnreadable(Exception):
-    """`brew outdated` atau daftar pin tidak terbaca: keadaan paket TIDAK DIKETAHUI, bukan "semuanya terbaru"."""
+    """`brew outdated` or the list of pins could not be read: the state of the packages is UNKNOWN, not "everything is up to date"."""
 
 
 def collect_brew():
-    """(item_homebrew, pins). Keluaran brew bisa diawali baris '==> ...', jadi JSON diambil mulai kurung kurawal pertama.
-    Pustaka ditandai penjaga pin: dipakai oleh formula ter-pin yang me-link-nya -> ikut diperbarui bersama atau dilewati.
-    BrewUnreadable bila pembacaannya gagal; pin yang tidak terbaca akan melewati penjaga pin, jadi itu juga gagal."""
+    """(item_homebrew, pins). The output of brew can start with lines like '==> ...', so the JSON is taken from the first curly brace on. Libraries are marked
+    by the pin guard: used by a pinned formula that links them -> updated together with it, or skipped. BrewUnreadable when the reading fails; pins that
+    cannot be read would bypass the pin guard, so that is a failure too."""
     pinned = sh([BREW, "list", "--pinned"])
     pins = uc.short_names(pinned.stdout)
     out = uc.json_from(sh([BREW, "outdated", "--json=v2"], env=CHECK_ENV).stdout)
@@ -92,7 +92,7 @@ def collect_brew():
 
 
 def mise_json(*args):
-    """Keluaran JSON sebuah perintah mise. ValueError bila perintahnya gagal: kosong karena galat bukan berarti tidak ada pembaruan."""
+    """JSON output of a mise command. ValueError when the command fails: empty because of an error does not mean there are no updates."""
     r = sh([MISE, *args, "--json"])
     if r.returncode:
         raise ValueError(f"mise {' '.join(args)} gagal")
@@ -112,7 +112,7 @@ def collect(with_net=True, seen=None):
         inst = {k: {uc.series_of(k, v.get("version", "")) for v in vs} for k, vs in ls.items()}
         items += uc.mise_items(o, set(TOOLS), installed=inst, bump=b)
     except FileNotFoundError:
-        pass  # mise tidak terpasang di Mac ini: tidak ada runtime mise yang perlu diperiksa
+        pass  # mise is not installed on this Mac: there are no mise runtimes to check
     except (ValueError, AttributeError):
         errors.append("mise")
     if with_net:
@@ -137,7 +137,7 @@ def check(a):
     seen = {}
     items, pins, errors = collect(seen=seen)
     if getattr(a, "json", False):
-        from labcli import autoupdate  # di sini karena autoupdate mengimpor modul ini
+        from labcli import autoupdate  # here because autoupdate imports this module
 
         g = brew_graph()
         autoupdate.annotate(items, g, autoupdate.service_names(g))
@@ -182,9 +182,9 @@ def check(a):
 
 
 def backup_state():
-    """Bisakah backup dibuat sekarang, dan kapan yang berhasil terakhir? Hanya baca.
-    {ok, loc, last, skipped}: ok=False bila lokasi backup (disk eksternal) tidak terpasang; last = detik unix backup berhasil terakhir (juga yang
-    sebagian), 0 = tidak diketahui; skipped = mesin database yang tidak ikut backup itu."""
+    """Can a backup be made right now, and when was the last successful one? Read-only.
+    {ok, loc, last, skipped}: ok=False when the backup location (an external disk) is not mounted; last = unix seconds of the last successful backup
+    (partial ones count too), 0 = unknown; skipped = the database engines that are missing from that backup."""
     loc = backuploc.active()
     ok = loc == backuploc.INTERNAL or (backuploc.is_mounted(loc) and Path(loc).is_dir())
     d = backupdest.read_json(HOME / ".config/macminiops/backup-last.json")
@@ -198,9 +198,9 @@ def backup_state():
 
 
 def _backup_or_die(databases=(), no_backup=False):
-    """Buat backup SEKARANG dan buktikan jadi. backup.sh sengaja keluar 0 saat disk tidak ada atau jadwal dimatikan (benar untuk jadwal,
-    menyesatkan di sini), jadi hasilnya dinilai dari backup-last.json. Tanpa backup hanya boleh bila lokasinya memang tidak ada,
-    pengguna menyetujuinya (--no-backup), dan rencananya tidak menyentuh database."""
+    """Make a backup NOW and prove that it exists. backup.sh exits 0 on purpose when the disk is missing or the schedule is off (right for the schedule,
+    misleading here), so the result is judged from backup-last.json. Going without a backup is allowed only when the location really is not there, the user
+    agreed to it (--no-backup), and the plan does not touch a database."""
     st = backup_state()
     if not st["ok"]:
         if databases:
@@ -214,7 +214,7 @@ def _backup_or_die(databases=(), no_backup=False):
     st = backup_state()
     if rc not in (0, EXIT_PARTIAL) or st["last"] < t0:
         die("backup gagal, update dibatalkan")
-    # Backup sebagian cukup untuk paket lain, tetapi tidak untuk database yang justru dilewatinya.
+    # A partial backup is enough for other packages, but not for the very databases it skipped.
     lost = {dbver.FORMULA[e]: dbver.LABEL[e] for e in st.get("skipped", ())}
     hit = sorted({lost[n.split("@")[0]] for n in databases if n.split("@")[0] in lost})
     if hit:
@@ -229,7 +229,7 @@ def _log(line):
 
 
 def _alive(port, wait=45):
-    """True bila server menjawab HTTP (status apa pun di bawah 500) dalam `wait` detik."""
+    """True when the server answers over HTTP (any status below 500) within `wait` seconds."""
     end = time.time() + wait
     while time.time() < end:
         try:
@@ -260,8 +260,8 @@ def apply_npm(a, name):
     if major and not getattr(a, "allow_major", False):
         die(f"{cur} -> {new} berganti versi mayor (atau minor di seri 0.x): baca catatan rilis, lalu ulangi dengan --allow-major")
     data = NPM_DATA.get(name)
-    was_up = svcmod.launchd_loaded(label)  # yang dimatikan pemilik dinyalakan sebentar untuk uji sehat, lalu dimatikan lagi
-    held = svcmod.launchd_disabled(label)  # di-Stop: tetap mati juga sesudah Mac dimulai ulang
+    was_up = svcmod.launchd_loaded(label)  # one the user had stopped is started briefly for the health check, then stopped again
+    held = svcmod.launchd_disabled(label)  # stopped with Stop: it stays off, also after the Mac restarts
     plan = "simpan package*.json" + (f" dan data {data}" if data else "")
     how = f"restart {label}" if was_up else f"nyalakan {label} sebentar"
     print(f"rencana: {plan} -> npm install {name}@{new} (tanpa skrip) -> {how} -> uji sehat -> rollback bila gagal" + ("" if was_up else " -> matikan lagi"))
@@ -290,8 +290,8 @@ def apply_npm(a, name):
     target, plist = f"gui/{UID}/{label}", HOME / "Library/LaunchAgents" / f"{label}.plist"
 
     def boot():
-        """Muat layanannya. Label yang di-Stop menolak bootstrap, jadi dibuka lalu LANGSUNG ditandai lagi: job yang sudah berjalan tidak terpengaruh, dan
-        pembaruan yang terputus di tengah uji sehat tidak membuatnya menyala sendiri sesudah Mac dimulai ulang."""
+        """Load the service. A label that was stopped with Stop refuses bootstrap, so it is enabled and IMMEDIATELY marked again: a job that is already running
+        is not affected, and an update that is cut off in the middle of the health check does not make it start by itself after the Mac restarts."""
         if held:
             lc("enable", target)
         try:
@@ -301,7 +301,7 @@ def apply_npm(a, name):
                 lc("disable", target)
 
     def leave():
-        """Kembalikan keadaan semula: layanan yang tadinya mati dimatikan lagi."""
+        """Put back the original state: a service that was off is stopped again."""
         if not was_up:
             lc("bootout", target)
 
@@ -317,7 +317,7 @@ def apply_npm(a, name):
         install(cur)
         restore()
         if data:
-            # Versi baru bisa sudah memigrasi data saat start; hentikan layanan dulu supaya data lama tidak ditimpa lagi.
+            # The new version may already have migrated the data when it started; stop the service first so that the old data is not overwritten again.
             lc("bootout", target)
             restore_data(bk / "data", data)
             launchd.wait_gone(lc, target)
@@ -334,8 +334,8 @@ def apply_npm(a, name):
 
 
 def snapshot_data(src, dst):
-    """Salin folder data aplikasi. Basis data SQLite disalin lewat API backup (konsisten walau aplikasi sedang menulis, WAL ikut);
-    folder yang bisa dibangun ulang (runtime, logs) dilewati."""
+    """Copy the app's data folder. SQLite databases are copied through the backup API (consistent even while the app is writing, WAL included); folders that
+    can be rebuilt (runtime, logs) are skipped."""
     skip = shutil.ignore_patterns(*DATA_SKIP, "*.sqlite", "*.sqlite-wal", "*.sqlite-shm", "*.db", "*.db-wal", "*.db-shm")
     shutil.copytree(src, dst, ignore=skip, symlinks=True)
     for db in [*src.rglob("*.sqlite"), *src.rglob("*.db")]:
@@ -354,7 +354,7 @@ def snapshot_data(src, dst):
 
 
 def restore_data(bk, dst):
-    """Kembalikan salinan data. Berkas -wal/-shm milik versi baru dibuang supaya tidak diputar ulang ke basis data lama."""
+    """Put the copy of the data back. The -wal/-shm files of the new version are thrown away so that they are not replayed into the old database."""
     for db in [*bk.rglob("*.sqlite"), *bk.rglob("*.db")]:
         live = dst / db.relative_to(bk)
         for extra in (live.with_name(live.name + "-wal"), live.with_name(live.name + "-shm")):
@@ -363,12 +363,12 @@ def restore_data(bk, dst):
 
 
 def up_to_date(name):
-    """Diminta memperbarui sesuatu yang sudah terbaru: keinginannya sudah terpenuhi, jadi berhasil, bukan gagal."""
+    """Asked to update something that is already up to date: the wish is already fulfilled, so this is success, not failure."""
     print(f"OK: {name} sudah versi terbaru")
 
 
 def plan_text(p, rows):
-    """Baris rencana yang sama untuk lib:all dan satu formula: semua yang berubah, termasuk yang tidak diminta."""
+    """The same plan lines for lib:all and for one formula: everything that changes, including what was not asked for."""
 
     def ver(names):
         return ", ".join(f"{n} {rows[n]['from']} -> {rows[n]['to']}" if n in rows else n for n in names)
@@ -389,13 +389,13 @@ def by_formula(items):
 
 
 def databases_in(p, rows):
-    """Database yang disentuh rencana: ikut naik, atau di-pin dan me-link pustaka yang naik."""
+    """Databases that the plan touches: upgraded along, or pinned and linking a library that is upgraded."""
     hit = set(p["touched"]) | {d for n in p["touched"] for d in rows.get(n, {}).get("pinned_dependents", [])}
     return sorted(n for n in hit if uc.DB_BREW.match(n))
 
 
 def prove_abi(p):
-    """Buktikan semua pustaka check_abi di rencana. Mengembalikan {pustaka: alasan} yang TIDAK terbukti."""
+    """Prove all check_abi libraries in the plan. Returns {library: reason} for those that are NOT proven."""
     bad = {}
     for lib, pins in sorted(p["check_abi"].items()):
         ok, why = abi_proof(lib, pins)
@@ -406,7 +406,7 @@ def prove_abi(p):
 
 
 def libs_plan(items):
-    """(rencana, nama, pin, dilewati) untuk lib:all. Pustaka yang menarik sesuatu yang ditahan sudah ditandai skip oleh collect_brew."""
+    """(plan, names, pins, skipped) for lib:all. Libraries that would pull in something held back are already marked skip by collect_brew."""
     ok, co, skipped = uc.lib_plan(items)
     p = uc.full_plan(ok, items, brew_graph() if ok else {})
     return p, ok, sorted(set(co) | set(p["pinned"])), skipped
@@ -445,11 +445,11 @@ def apply_libs(a):
         sys.exit(rc)
 
 
-# ---- bukti sebelum berjalan: dry-run harus sama dengan rencana, dan pustaka milik formula ter-pin harus terbukti kompatibel
+# ---- proof before running: the dry run must match the plan, and the libraries of pinned formulas must be proven compatible
 
 
 def dry_run_read(names):
-    """(hasil parse_dry_run, galat) untuk `brew upgrade --dry-run`; galat "" bila terbaca."""
+    """(result of parse_dry_run, error) for `brew upgrade --dry-run`; error is "" when it could be read."""
     r = sh([*UPGRADE, "--dry-run", *names], env=BREW_ENV)
     d = uc.parse_dry_run((r.stdout or "") + "\n" + (r.stderr or ""))
     if r.returncode:
@@ -458,8 +458,8 @@ def dry_run_read(names):
 
 
 def dry_run_diff(names, expected):
-    """Bandingkan `brew upgrade --dry-run` (lingkungan yang sama dengan eksekusi) dengan rencana. [] bila cocok; selain itu alasannya.
-    Tidak terbaca = tidak cocok: lebih baik berhenti daripada menjalankan sesuatu yang tidak ditampilkan ke pengguna."""
+    """Compare `brew upgrade --dry-run` (same environment as the real run) with the plan. [] when they match; otherwise the reasons. Unreadable = no match:
+    better to stop than to run something the user was not shown."""
     if not names:
         return []
     d, err = dry_run_read(names)
@@ -472,7 +472,7 @@ def dry_run_diff(names, expected):
 
 
 def die_if_plan_differs(names, expected, co):
-    # Formula yang masih di-pin membuat dry-run gagal; untuk rencana seperti itu cek diulang di brew_upgrade setelah pin dilepas.
+    # Formulas that are still pinned make the dry run fail; for such a plan the check is repeated in brew_upgrade after the pins are released.
     diff = [] if co else dry_run_diff(names, expected)
     if diff:
         die(f"rencana Homebrew berbeda dari yang ditampilkan ({'; '.join(diff[:5])}). Tidak ada yang diubah; periksa lagi pembaruannya lalu ulangi")
@@ -482,7 +482,7 @@ OTOOL_VER = re.compile(r"^\s+\S+ \(compatibility version ([\d.]+), current versi
 
 
 def dylib_facts(path):
-    """(versi kompatibilitas, set simbol yang diekspor) sebuah dylib; None bila tidak terbaca."""
+    """(compatibility version, set of exported symbols) of a dylib; None when it cannot be read."""
     o = sh(["/usr/bin/otool", "-L", str(path)])
     n = sh(["/usr/bin/nm", "-gUj", str(path)])
     m = OTOOL_VER.match(((o.stdout or "").splitlines()[1:2] or [""])[0])
@@ -493,9 +493,9 @@ def dylib_facts(path):
 
 
 def abi_proof(lib, pins, opt=Path("/opt/homebrew/opt")):
-    """(terbukti, alasan). Unduh bottle baru ke cache (belum memasang apa pun), lalu untuk tiap dylib yang di-link formula ter-pin:
-    berkasnya masih ada dengan nama yang sama, versi kompatibilitasnya tidak turun, dan semua simbol lama masih diekspor.
-    Yang dibuktikan: program lama masih bisa memuat dan menemukan semua fungsinya. Perubahan perilaku di dalam fungsi tidak terlihat."""
+    """(proven, reason). Download the new bottle into the cache (nothing is installed yet), then for every dylib that the pinned formula links: the file is
+    still there under the same name, its compatibility version has not gone down, and every old symbol is still exported. What this proves: the old program
+    can still load and find all its functions. A change of behavior inside a function is not visible."""
     want = set()
     for p in pins:
         files = uc.linked_files(sh([BREW, "linkage", p]).stdout, lib)
@@ -541,7 +541,7 @@ def _skip_text(skipped):
     return "; ".join(one(s) for s in skipped)
 
 
-# ---- eksekutor brew upgrade bersama: pin, linkage, cleanup, restart layanan, penjaga bind
+# ---- shared brew upgrade executor: pins, linkage, cleanup, service restarts, bind guard
 
 
 def started_services():
@@ -550,19 +550,19 @@ def started_services():
 
 
 def brew_versions():
-    """Versi AKTIF tiap formula. Cleanup ditunda selama apply, jadi keg lama masih terdaftar (`mailpit 1.35.1 1.35.0`);
-    kolom terakhir bukan versi aktif. Pakai jalur services.brew_versions yang membaca tujuan symlink opt/<formula>."""
+    """The ACTIVE version of each formula. Cleanup is postponed during apply, so the old keg is still listed (`mailpit 1.35.1 1.35.0`); the last column is
+    not the active version. Go through services.brew_versions, which reads the target of the opt/<formula> symlink."""
     return svcmod.brew_versions()
 
 
 def outdated_names():
-    """Nama formula yang masih usang; None bila `brew outdated` gagal (tidak diketahui, bukan kosong)."""
+    """Names of the formulas that are still outdated; None when `brew outdated` fails (unknown, not empty)."""
     d = uc.json_from(sh([BREW, "outdated", "--json=v2"]).stdout)
     return {uc.short(f.get("name")) for f in d["formulae"]} if isinstance(d.get("formulae"), list) else None
 
 
 def listeners(name):
-    """Alamat dengar TCP proses layanan brew (PID dari launchd sh.brew.<f>). Kosong bila tidak terbaca."""
+    """TCP listen addresses of the process of a brew service (PID from launchd sh.brew.<f>). Empty when they cannot be read."""
     r = sh(["/bin/launchctl", "list", f"sh.brew.{name}"])
     m = re.search(r'"PID" = (\d+);', r.stdout or "")
     if not m:
@@ -577,8 +577,7 @@ def linkage_broken(names):
 
 
 def restart_checked(name, before):
-    """Restart lewat jalur lab (plist kustom dipertahankan), lalu pastikan jalan dan bind tidak melebar.
-    Mengembalikan (ok, pesan)."""
+    """Restart through lab (a custom plist is kept), then make sure it runs and its bind has not widened. Returns (ok, message)."""
     svcmod.restart_brew(name)
     time.sleep(5)
     if name not in started_services():
@@ -597,15 +596,15 @@ def restart_checked(name, before):
 
 
 def brew_upgrade(names, pinned_co, label="paket", expected=None):
-    """brew upgrade bersama dengan pengaman. Mengembalikan kode keluar: 0 berhasil, EXIT_PARTIAL sebagian, 1 gagal.
+    """Shared brew upgrade with safeguards. Returns the exit code: 0 success, EXIT_PARTIAL partly done, 1 failed.
 
-    1. pin yang ikut diperbarui dilepas, lalu SELALU dipasang lagi (finally);
-    2. BREW_ENV: keg lama tidak dihapus sebelum dependent terbukti sehat, dan brew tidak menaikkan dependent atas kemauannya sendiri.
-       expected = semua yang boleh berubah; yang berubah di luar itu dilaporkan sebagai masalah;
-    3. hasil dinilai dari versi terpasang dan brew outdated, bukan dari kode keluar brew saja;
-    4. `brew linkage --test` pada semua dependent terpasang dari yang naik; yang rusak diperbaiki (upgrade/reinstall)
-       kecuali di-pin (dilaporkan keras); cleanup hanya bila semua sehat;
-    5. layanan berstatus started yang ikut berubah di-restart lewat jalur lab; bind dibandingkan sebelum/sesudah."""
+    1. pins that are updated along are released, then ALWAYS set again (finally);
+    2. BREW_ENV: old kegs are not removed before the dependents are proven healthy, and brew does not upgrade dependents of its own accord.
+       expected = everything that may change; anything that changes beyond it is reported as a problem;
+    3. the result is judged from the installed versions and brew outdated, not from brew's exit code alone;
+    4. `brew linkage --test` on every installed dependent of what was upgraded; broken ones are repaired (upgrade/reinstall) unless they are pinned
+       (reported loudly); cleanup only when everything is healthy;
+    5. services with status started that changed as well are restarted through lab; their binds are compared before and after."""
     g = brew_graph()
     started = started_services()
     binds = {n: listeners(n) for n in sorted(started)}
@@ -633,7 +632,7 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
     after = brew_versions()
     changed = {n for n, v in after.items() if before.get(n) != v}
     old = outdated_names()
-    left = sorted(set(want) - changed if old is None else set(want) & old)  # tidak terbaca: yang versinya tidak berubah dianggap belum naik
+    left = sorted(set(want) - changed if old is None else set(want) & old)  # unreadable: those whose version did not change count as not upgraded
     done = [n for n in want if n in changed]
     print(f"\nHasil brew upgrade (kode keluar {rc}): {len(done)}/{len(want)} {label} naik")
     for n in want:
@@ -644,7 +643,7 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
     odd = sorted(changed - set(want) - set(expected)) if expected is not None else []
     if odd:
         problems.append(f"berubah di luar rencana: {', '.join(odd)}")
-    # Linkage: dependent terpasang (rekursif) dari semua yang berubah, ditambah yang berubah sendiri.
+    # Linkage: the installed dependents (recursive) of everything that changed, plus what changed itself.
     used_all = g.get("used_by_all", {})
     check = set(changed) | {d for n in changed for d in used_all.get(n, ())}
     check &= set(after)
@@ -661,7 +660,7 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
         for n in sorted(broken):
             hit = sorted(set(held) & (g.get("deps_all", {}).get(n, set()) | {n}))
             if n not in pins and hit:
-                # Perbaikan lewat brew ikut menaikkan dependensi usang; jangan sampai itu merusak formula ter-pin.
+                # A repair through brew also upgrades outdated dependencies; that must not break a pinned formula.
                 print(f"PERINGATAN KERAS: {n} rusak, tetapi memperbaikinya ikut menaikkan {', '.join(hit)} yang dipakai {', '.join(held[hit[0]])} (di-pin)")
                 problems.append(f"{n}: rusak, perbaikan ditahan pin")
                 continue
@@ -685,7 +684,7 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
     final = brew_versions()
     changed |= {n for n, v in final.items() if after.get(n) != v}
     for v in sorted({phpmod.version_of_formula(n) for n in changed} - {None}):
-        # Homebrew mengembalikan www.conf bawaan (TCP 127.0.0.1:9000) saat upgrade PHP; tanpa ini FPM berebut port dan situs 502.
+        # Homebrew puts the default www.conf back (TCP 127.0.0.1:9000) on a PHP upgrade; without this, FPMs fight over the port and sites answer 502.
         for step in phpmod.prepare_fpm(v):
             print(f"  FPM {v}: {step}")
     for n in sorted(started & changed):
@@ -708,8 +707,8 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
 
 
 def newver_php_plan(items):
-    """Rencana seri PHP baru. Alurnya memanggil brew langsung dan tidak melepas pin, jadi rencana yang butuh formula ter-pin ikut naik
-    ditolak: perbarui formula itu dulu lewat jalur biasa (yang melepas dan memasang lagi pin-nya)."""
+    """Plan for a new PHP series. The flow calls brew directly and does not release pins, so a plan that needs a pinned formula to be upgraded as well is
+    refused: update that formula first in the usual way (which releases its pin and sets it again)."""
     p = uc.full_plan(["php"], items, brew_graph())
     die_if_blocked("php", p)
     if p["pinned"]:
@@ -719,7 +718,7 @@ def newver_php_plan(items):
 
 
 def apply_newver(a, t):
-    """Pasang seri baru BERDAMPINGAN. Tidak pernah mengganti versi yang sudah ada dan tidak mengubah default."""
+    """Install a new series SIDE BY SIDE. Never replaces an existing version and does not change the default."""
     parts = t.split(":", 2)
     if len(parts) != 3:
         die("target versi baru tidak valid")
@@ -766,16 +765,15 @@ MISE_ATTEST = re.compile(r"attestations? verification failed", re.I)
 
 
 def mise_hint(text):
-    """Saran untuk kegagalan mise yang dikenal. Verifikasi tanda tangan rilis gagal biasanya karena proyeknya mengganti
-    identitas penandatangan (mis. pnpm pindah ke rilis GitHub yang ditandatangani dotcom.releases.github.com) dan mise
-    versi lama belum mengenalinya. Solusinya memperbarui mise, BUKAN mematikan verifikasi."""
+    """Advice for known mise failures. Verification of a release signature usually fails because the project changed its signing identity (e.g. pnpm moved to
+    GitHub releases signed by dotcom.releases.github.com) and an old mise does not know it yet. The fix is to update mise, NOT to turn verification off."""
     if MISE_ATTEST.search(text or ""):
         return "SARAN: verifikasi tanda tangan rilis ditolak oleh mise versi ini. Perbarui mise dulu (Pembaruan > Alat > mise, atau: lab update apply mise), lalu ulangi. Jangan mematikan verifikasi."
     return ""
 
 
 def stream_tee(cmd):
-    """Seperti stream(), tetapi keluaran juga dikumpulkan (maks 64 KB terakhir) supaya pesan galat bisa dikenali."""
+    """Like stream(), but the output is also collected (at most the last 64 KB) so that error messages can be recognized."""
     p = subprocess.Popen(cmd, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     tail = []
     size = 0
@@ -804,7 +802,7 @@ BREW_UNREADABLE = "brew outdated gagal, daftar pembaruan tidak terbaca (jaringan
 
 
 def apply(a):
-    """Satu pekerjaan paket pada satu waktu: berbagi kunci dengan pembaruan otomatis dan `lab pkg`."""
+    """One package job at a time: shares the lock with automatic updates and `lab pkg`."""
     try:
         if a.dry_run:
             return _apply(a)
@@ -872,22 +870,22 @@ def _apply(a):
 
 
 def formula_plan(t, items, allow_major=False, allow_pinned=False):
-    """Rencana upgrade satu formula: {row, names (tanpa pin), pinned (dilepas sementara)}. die() bila tidak boleh.
-    `brew upgrade t` juga menaikkan dependensinya yang usang, jadi penjaga pin pustaka berlaku juga di sini."""
+    """Upgrade plan for one formula: {row, names (without pins), pinned (released for a while)}. die() when it is not allowed. `brew upgrade t` also upgrades
+    its outdated dependencies, so the library pin guard applies here too."""
     row = next((i for i in items if i["name"] == t and i["source"] == "homebrew"), None)
     if not row:
         die(f"{t} tidak terpasang lewat Homebrew")
     cur, new = row["from"], row["to"]
     lib = row["kind"] == "lib"
     if lib:
-        # Satu pustaka hanya boleh sendiri bila dilewati SEMATA karena versi mayor, dikonfirmasi --allow-major,
-        # tidak di-pin, dan tidak diblokir dependent ter-pin. Selain itu tetap lewat lib:all.
+        # A library may be upgraded on its own only when it was skipped SOLELY because of a major version, was confirmed with --allow-major, is not pinned, and
+        # is not blocked by a pinned dependent. Otherwise it still goes through lib:all.
         if not allow_major or row.get("skip") != "major":
             die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'lab update apply lib:all'")
         if row["pinned"]:
             die(f"{t} di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")
         if row.get("blocked_by"):
-            # Bentuk tetap (terdaftar di internal/core/errtexts.go) supaya UI bisa menerjemahkannya.
+            # Fixed wording (registered in internal/core/errtexts.go) so that the UI can translate it.
             users = ", ".join(row["blocked_by"])
             die(f"upgrade {t} merusak formula ter-pin tanpa versi pengganti: dipakai oleh {users} yang di-pin, belum ada versi yang dibangun ulang")
     elif row["major"]:
@@ -907,7 +905,7 @@ def formula_plan(t, items, allow_major=False, allow_pinned=False):
 
 
 def die_if_blocked(t, p):
-    """Bentuk pesan tetap (terdaftar di internal/core/errtexts.go) supaya UI bisa menerjemahkannya; selalu menyebut langkah berikutnya."""
+    """Fixed wording of the message (registered in internal/core/errtexts.go) so that the UI can translate it; always names the next step."""
     if p["blocked"]:
         libs = ", ".join(b["name"] for b in p["blocked"])
         users = ", ".join(sorted({u for b in p["blocked"] for u in b["blocked_by"]}))
@@ -924,12 +922,12 @@ def die_if_unproven(t, p):
         die_if_blocked(t, dict(blocked=[dict(name=n, blocked_by=[users]) for n in sorted(bad)], stuck=[]))
 
 
-# ---- rencana transparan dan inventaris (hanya baca)
+# ---- transparent plan and inventory (read-only)
 
 
 def plan(a):
-    """`lab update plan <target> [--json]`: semua yang akan berubah sebelum konfirmasi. Hanya membaca; `brew upgrade --dry-run`
-    tidak mengubah paket terpasang (hanya mengunduh manifes bottle ke cache)."""
+    """`lab update plan <target> [--json]`: everything that will change, before confirmation. Only reads; `brew upgrade --dry-run` does not change installed
+    packages (it only downloads bottle manifests into the cache)."""
     t = a.target
     try:
         items, _ = collect_brew() if not t.startswith(("npm:", "mise:")) else ([], set())
@@ -971,7 +969,7 @@ def plan(a):
         res["dependents"] = [ver(n) for n in extra]
         if p["check_abi"]:
             res["notes"].append("check-abi:" + ",".join(sorted(p["check_abi"])))
-        # Dry-run memakai lingkungan yang sama dengan eksekusi; bila menyebut sesuatu di luar rencana, itu ikut ditampilkan dan apply menolak.
+        # The dry run uses the same environment as the real run; when it names something outside the plan, that is shown too and apply refuses.
         if names and not co:
             if dry_run_diff([*names, *p["along"]], p["touched"]):
                 res["notes"].append("dry-run-failed")
@@ -998,14 +996,14 @@ def plan(a):
 
 
 def inventory(a):
-    """`lab update inventory [--json]`: semua paket Homebrew terpasang (formula + cask), hanya baca."""
+    """`lab update inventory [--json]`: every installed Homebrew package (formulas + casks), read-only."""
     info = uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout)
     leaves = uc.short_names(sh([BREW, "leaves"]).stdout)
     sl = sh([BREW, "services", "list"]).stdout
     svc = pkgmod.services_names(sl)
     pins = uc.short_names(sh([BREW, "list", "--pinned"]).stdout)
     items = uc.inventory_items(info, svc, leaves, pins, brew_versions())
-    # Kolom aksi tab Paket: boleh dihapus, alasan terkunci, dan link ke halaman Aplikasi (lab pkg menghitung ulang saat eksekusi).
+    # Action column of the Packages tab: may be removed, the reason it is locked, and the link to the Apps page (lab pkg works this out again when it runs).
     pkgmod.annotate(items, info, started=pkgmod.services_started(sl), svc_names=svc, leaves=leaves, pins=pins)
     r = sh([BREW, "autoremove", "--dry-run"])
     orphans = pkgmod.parse_autoremove((r.stdout or "") + "\n" + (r.stderr or ""))[:200]

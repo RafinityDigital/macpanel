@@ -3,7 +3,7 @@ import { Card, Chip, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { MODE_LABEL, cert, health, healthHelp, type Site } from "./types";
 
-/** Ringkasan satu situs di tab Umum: status nyata, jenis, PHP, sumber, sertifikat. Berlaku juga untuk situs ber-config kustom yang tidak punya formulir. */
+/** Summary of one site in the General tab: real status, type, PHP, source, certificate. Also for sites with a custom config, which have no form. */
 export function SiteSummary({ name }: { name: string }) {
   const t = useT();
   const q = useLoad(() => get<{ sites: Site[] }>("/api/sites"), [name]);

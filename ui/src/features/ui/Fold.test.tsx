@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Fold } from "./Fold";
 
 describe("Fold", () => {
-  it("judul, ringkasan, dan isi berada dalam satu details; penanda panah tidak dibacakan", () => {
+  it("title, summary and content are in one details element; the arrow marker is not read out", () => {
     const { container } = render(
       <Fold title="Cara kerja" meta="3 butir">
         <p>Isi lipatan</p>
@@ -19,7 +19,7 @@ describe("Fold", () => {
     expect((d as HTMLDetailsElement).open).toBe(false);
   });
 
-  it("tanpa open dari pemanggil, browser yang mengurus buka-tutup", () => {
+  it("without open from the caller, the browser handles opening and closing", () => {
     const { container } = render(
       <Fold title="Rincian">
         <p>x</p>
@@ -31,7 +31,7 @@ describe("Fold", () => {
     expect(d.open).toBe(true);
   });
 
-  it("pemanggil yang memegang keadaan diberi tahu saat dibuka dan ditutup", () => {
+  it("a caller that holds the state is told when it opens and closes", () => {
     function Host() {
       const [open, setOpen] = useState(false);
       return (
@@ -54,7 +54,7 @@ describe("Fold", () => {
     expect(screen.getByTestId("state").textContent).toBe("tutup");
   });
 
-  it("kelas tambahan dari pemanggil tidak menghapus kelas dasar", () => {
+  it("an extra class from the caller does not remove the base class", () => {
     const { container } = render(
       <Fold title="Daftar isi" className="docs-toc-m">
         <p>x</p>

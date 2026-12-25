@@ -1,11 +1,11 @@
-"""lab domain: akhiran (TLD) domain lokal yang berlaku global, dan migrasinya.
+"""lab domain: the local domain suffix (TLD) that applies everywhere, and its migration.
 
-Sumber kebenaran: berkas `<root>/server/tld`. Selama migrasi, akhiran lama ada di `<root>/server/tld-old` dan kedua nama
-dilayani berdampingan (server_name berisi nama baru + lama, sertifikat memuat keduanya, dnsmasq menjawab keduanya), sehingga
-perangkat yang belum mengenal akhiran baru tidak terkunci. `finish` mematikan nama lama; `rollback` memulihkan cadangan.
+Source of truth: the file `<root>/server/tld`. During a migration the old suffix is in `<root>/server/tld-old` and both names are served side by side
+(server_name has the new + the old name, the certificate contains both, dnsmasq answers both), so that a device that does not know the new suffix yet is
+not locked out. `finish` turns off the old name; `rollback` restores the backup.
 
-Yang butuh sudo hanya dnsmasq (mulai ulang) dan /etc/resolver; password lewat stdin lewat Runner yang sama dengan `lab doh`.
-Yang tidak pernah diubah otomatis: berkas .env aplikasi Anda (hanya dilaporkan) dan DNS Tailscale (konsol admin).
+Only dnsmasq (restart) and /etc/resolver need sudo; the password goes through stdin by the same Runner as `lab doh`.
+Never changed automatically: the .env files of your applications (only reported) and the Tailscale DNS (admin console).
 """
 
 import json
@@ -32,15 +32,15 @@ DNSMASQ_BIN = "/opt/homebrew/opt/dnsmasq/sbin/dnsmasq"
 
 DEFAULT_TLD = "lab"
 RECOMMENDED = ("lab", "test", "internal", "home.arpa")
-# Tidak pernah boleh: bentrok protokol (mDNS), tidak bisa dari perangkat lain, atau dicadangkan untuk keperluan lain.
+# Never allowed: clashes with a protocol (mDNS), does not work from other devices, or is reserved for other purposes.
 RESERVED = {"local", "localhost", "onion", "invalid", "example", "arpa", "in-addr.arpa", "ip6.arpa", "alt"}
-# TLD publik populer dan yang dipaksa HTTPS (HSTS preload): nama situs lokal di sini akan menabrak internet nyata.
+# Popular public TLDs and those with forced HTTPS (HSTS preload): a local site name here would collide with the real internet.
 PUBLIC = set(
     "com net org io ai co me tv cc xyz info biz online site tech cloud store shop blog one app dev page new zip mov foo day "
     "app edu gov mil int cn ru de uk fr jp in us nl br au ca id my sg th vn ph kr tw hk es it pl se no fi dk ch at be pt gr "
     "tr ua cz ro hu bg ir il za mx ar cl pe ve nz ie".split()
 )
-# Dipakai luas di jaringan rumah/kantor tetapi tidak resmi dicadangkan: boleh, dengan konfirmasi.
+# Widely used in home/office networks but not officially reserved: allowed, with a confirmation.
 COLLISION = {"home", "corp", "lan", "intranet", "private", "localdomain", "internal-lab"}
 
 LABEL = r"[a-z]([a-z0-9-]{0,18}[a-z0-9])?"
@@ -53,7 +53,7 @@ class DomainError(Exception):
     pass
 
 
-# ----------------------------------------------------------------------------- dasar
+# ----------------------------------------------------------------------------- basics
 
 
 def tld_file():
@@ -73,7 +73,7 @@ def current_tld():
 
 
 def transition_old():
-    """Akhiran lama yang masih dilayani berdampingan, atau None."""
+    """The old suffix that is still served side by side, or None."""
     try:
         v = old_file().read_text().strip().lower()
     except OSError:
@@ -82,7 +82,7 @@ def transition_old():
 
 
 def active_tlds():
-    """Semua akhiran yang saat ini dilayani: yang utama dan (bila ada migrasi berjalan) yang lama."""
+    """All suffixes that are served now: the main one and (when a migration is in progress) the old one."""
     cur, old = current_tld(), transition_old()
     return [cur] + ([old] if old and old != cur else [])
 
@@ -99,7 +99,7 @@ def atomic_write(path, text, mode=None):
 
 
 def validate(raw):
-    """Periksa calon akhiran. level: ok (disarankan), warn (boleh dengan konfirmasi), bad (ditolak). `code` kunci terjemahan UI."""
+    """Check a candidate suffix. level: ok (recommended), warn (allowed with a confirmation), bad (rejected). `code` is the translation key for the UI."""
     t = (raw or "").strip().lower().lstrip(".")
     if not t:
         return dict(tld="", ok=False, level="bad", code="empty")
@@ -118,20 +118,20 @@ def validate(raw):
 
 
 def host_re(tld):
-    """Nama host berakhiran `tld`. Tidak menangkap domain lain (x.lab.example.com) tetapi menangkap x.lab.pem (nama berkas sertifikat)."""
+    """Host names that end in `tld`. Does not match other domains (x.lab.example.com) but does match x.lab.pem (the file name of a certificate)."""
     t = re.escape(tld)
     return re.compile(rf"(?<![A-Za-z0-9_-])((?:{HOST_LABEL}\.)+){t}(?=(?:{FILE_EXT}\b)|(?![A-Za-z0-9_-]|\.[A-Za-z0-9]))")
 
 
-# server_name nginx (kelompok 1-3), atau satu baris ServerName/ServerAlias Apache (4-6)
+# server_name of nginx (groups 1-3), or one ServerName/ServerAlias line of Apache (4-6)
 NAMES_RE = re.compile(r"(server_name\s+)([^;]+)(;)|^([ \t]*)Server(Name|Alias)[ \t]+(\S[^\n]*?)[ \t]*(?:\n|\Z)", re.MULTILINE)
 
 
 def rewrite(text, old, new, keep_old=True):
-    """Ganti nama host `.old` menjadi `.new` di seluruh teks konfigurasi. Di daftar nama situs (server_name nginx, ServerName/ServerAlias Apache) nama
-    lama ikut dipertahankan di belakang nama baru (keep_old) agar kedua nama dilayani selama masa transisi."""
+    """Change the host names from `.old` to `.new` in the whole configuration text. In the lists of site names (server_name of nginx, ServerName/ServerAlias
+    of Apache) the old name is kept behind the new one (keep_old), so that both names are served during the transition."""
     rx = host_re(old)
-    main = ""  # ServerName vhost yang sedang dibaca
+    main = ""  # ServerName of the vhost that is being read
 
     def swap(m):
         return m.group(1) + new
@@ -162,7 +162,7 @@ def rewrite(text, old, new, keep_old=True):
 
 
 def drop_old(text, old):
-    """Buang nama berakhiran `.old` dari daftar nama situs (selesai masa transisi). Rujukan lain sudah berupa nama baru."""
+    """Remove names that end in `.old` from the lists of site names (the transition is over). Other references already use the new name."""
     rx = host_re(old)
 
     def directive(m):
@@ -184,12 +184,12 @@ def server_names(text):
 
 
 def local_names(text, tlds):
-    """Nama server_name yang berakhiran salah satu akhiran lokal (inilah yang boleh masuk sertifikat mkcert)."""
+    """The server_name names that end in one of the local suffixes (only these may go into an mkcert certificate)."""
     return [n for n in server_names(text) if any(host_re(t).fullmatch(n) for t in tlds)]
 
 
 def cert_paths(text):
-    """Jalur sertifikat di dalam folder CERTS yang dirujuk konfigurasi: (pem, key) atau None bila bukan jalur kita."""
+    """The certificate paths inside the CERTS folder that the configuration refers to: (pem, key), or None when the path is not in that folder."""
     c = re.search(r"ssl_certificate\s+([^;\s]+);", text)
     k = re.search(r"ssl_certificate_key\s+([^;\s]+);", text)
     if not c or not k:
@@ -201,7 +201,7 @@ def cert_paths(text):
 
 
 def cert_sans(pem):
-    """Nama (SAN) di dalam berkas sertifikat; kosong bila tak terbaca. Dipakai agar wildcard lama (*.situs.lab) ikut terbawa ke sertifikat baru."""
+    """The names (SAN) in a certificate file; empty when it is not readable. Used so that old wildcards (*.site.lab) carry over to the new certificate."""
     try:
         import ssl
 
@@ -212,7 +212,7 @@ def cert_sans(pem):
 
 
 def wildcard_names(pem, old, new):
-    """Wildcard di sertifikat lama (mis. *.untung.lab) dipetakan ke akhiran baru (*.untung.test)."""
+    """Wildcards of the old certificate (e.g. *.untung.lab) mapped to the new suffix (*.untung.test)."""
     rx = host_re(old)
     out = []
     for n in cert_sans(pem):
@@ -235,7 +235,7 @@ def model_of(text):
 
 
 def site_files():
-    """Semua situs, termasuk yang dijeda (*.conf.disabled): tanpa ini namanya dan sertifikatnya tertinggal di akhiran lama dan tidak bisa diaktifkan lagi."""
+    """All sites, including paused ones (*.conf.disabled): otherwise their name and certificate stay on the old suffix and they cannot be enabled again."""
     d = OPS / "nginx/sites"
     return sorted(p for p in [*d.glob("*.conf"), *d.glob("*.conf.disabled")] if p.is_file() and not p.is_symlink())
 
@@ -245,7 +245,7 @@ def site_name(p):
 
 
 def extra_files():
-    """Konfigurasi lain yang memuat nama host: listener publik sementara dan vhost Apache."""
+    """Other configuration that contains host names: the temporary public listeners and the Apache vhosts."""
     out = []
     for d in (OPS / "nginx/public", OPS / "apache/sites"):
         if d.is_dir():
@@ -254,7 +254,7 @@ def extra_files():
 
 
 def compose_files(wwwroot=None):
-    """docker-compose.yml aplikasi Docker terpasang yang memuat nama host lokal (ROOT_URL, WEBHOOK_URL, dsb)."""
+    """The docker-compose.yml of installed Docker apps that contains local host names (ROOT_URL, WEBHOOK_URL and so on)."""
     base = wwwroot or (ROOT / "wwwroot")
     out = []
     if base.is_dir():
@@ -269,9 +269,9 @@ ENV_KEY_RE = re.compile(r"^(APP_URL|[A-Z0-9_]*(URL|HOST|DOMAIN|ORIGIN)[A-Z0-9_]*
 
 
 def env_hits(tlds, wwwroot=None):
-    """Berkas .env proyek yang menyebut nama host lokal: HANYA nama berkas dan nama kunci yang dilaporkan, tanpa nilai. Tidak diubah."""
+    """The .env files of projects that mention local host names: ONLY the file name and the key names are reported, without values. Not changed."""
     base = wwwroot or (ROOT / "wwwroot")
-    # nama host lengkap (app.lab) maupun domain sesi telanjang (.lab)
+    # full host names (app.lab) as well as the bare session domain (.lab)
     rxs = [host_re(t) for t in tlds] + [re.compile(rf"(?<![A-Za-z0-9_-])\.{re.escape(t)}(?![A-Za-z0-9_-])") for t in tlds]
     hits = []
     if not base.is_dir():
@@ -300,7 +300,7 @@ AGENTS = Path(os.environ.get("MACPANEL_AGENTS_DIR", str(HOME / "Library/LaunchAg
 
 
 def job_hits(tlds, agents=None):
-    """Job cron dan worker (LaunchAgent com.lab.*) yang perintahnya menyebut nama host lokal (mis. URL schedule/run). Hanya nama job; tidak diubah."""
+    """Cron jobs and workers (LaunchAgent com.lab.*) whose command mentions a local host name (e.g. a schedule/run URL). Only the job names; not changed."""
     base = agents or AGENTS
     rxs = [host_re(t) for t in tlds]
     out = []
@@ -391,7 +391,7 @@ def inventory(new=None):
     return out
 
 
-# ----------------------------------------------------------------------------- langkah
+# ----------------------------------------------------------------------------- steps
 
 
 def nginx_test():
@@ -401,7 +401,7 @@ def nginx_test():
 
 def nginx_reload():
     if sh(["/usr/bin/pgrep", "-f", "nginx: master"]).returncode:
-        return True  # nginx tidak berjalan: tidak ada yang dimuat ulang
+        return True  # nginx is not running: there is nothing to reload
     return sh([NGINX, "-s", "reload"]).returncode == 0
 
 
@@ -438,7 +438,7 @@ def snapshot(old, new, files, kind="set"):
     ts = time.strftime("%Y%m%d-%H%M%S")
     base = ROOT / "backup"
     d, n = base / f"domain-{ts}-{kind}", 1
-    while d.exists():  # dua langkah dalam detik yang sama tidak boleh menimpa cadangan
+    while d.exists():  # two steps in the same second must not overwrite a backup
         n += 1
         d = base / f"domain-{ts}-{kind}-{n}"
     d.mkdir(parents=True, exist_ok=False, mode=0o700)
@@ -454,8 +454,8 @@ def snapshot(old, new, files, kind="set"):
 
 
 def restore_files(bdir, manifest):
-    """Kembalikan semua berkas dari cadangan yang dibuat di awal langkah ini.
-    Berkas tld yang dulu tidak ada (akhiran bawaan) dihapus: tanpa itu akhiran baru tetap berlaku di atas konfigurasi lama."""
+    """Put back all files from the backup that was made at the start of this step.
+    A tld file that did not exist before (default suffix) is deleted: otherwise the new suffix would stay in effect on top of the old configuration."""
     errs = []
     for ent in manifest["files"]:
         try:
@@ -484,7 +484,7 @@ def save_manifest(d, manifest):
 
 
 def detached_panel_restart(delay=3):
-    """Mulai ulang panel SETELAH proses ini selesai (panel yang memanggil kita ikut mati saat restart)."""
+    """Restart the panel AFTER this process has finished (the panel that called it goes down during the restart)."""
     if os.environ.get("MACPANEL_NO_RESTART"):
         return False
     uid = os.getuid()
@@ -499,13 +499,13 @@ def detached_panel_restart(delay=3):
 
 
 def apache_reload():
-    """Vhost memuat nama host: tanpa muat ulang, Apache menjawab nama barunya dengan vhost bawaan (403)."""
+    """The vhosts contain host names: without a reload Apache answers the new name with the default vhost (403)."""
     if any(p.parent == OPS / "apache/sites" for p in extra_files()):
         apache.graceful()
 
 
 def moved_origins(old, new):
-    """Alamat panel untuk masa transisi: nama baru dan lama berdampingan; alamat tambahan milik Anda (mis. nama Tailscale) tidak berubah."""
+    """Panel addresses for the transition: the new and the old name side by side; your additional addresses (e.g. a Tailscale name) do not change."""
     out = [x for o in panel_origins() for x in (host_re(old).sub(lambda m: m.group(1) + new, o), o)]
     return list(dict.fromkeys(out)) or [f"https://panel.{new}", f"https://panel.{old}"]
 
@@ -520,7 +520,7 @@ def set_panel_origins(origins):
 
 
 def refresh_proxy_bypass():
-    """Bila proxy sistem sedang menyala, perbarui daftar bypass agar akhiran baru tidak ikut diproxy."""
+    """When the system proxy is on, update the bypass list so that the new suffix does not go through the proxy."""
     try:
         from labcli import warp
 
@@ -588,7 +588,7 @@ def apply_set(new, runner, confirm_warn=False):
         runner.say("  ! gagal; memulihkan cadangan")
         for err in restore_files(bdir, manifest):
             runner.say("  ! tidak bisa dipulihkan: " + err)
-        old_file().unlink(missing_ok=True)  # plan_set menjamin belum ada sebelum langkah ini
+        old_file().unlink(missing_ok=True)  # plan_set guarantees that it did not exist before this step
         for p in made_certs:
             for q in p:
                 try:
@@ -606,7 +606,7 @@ def apply_set(new, runner, confirm_warn=False):
         apache_reload()
 
     try:
-        # 1. sertifikat: nama baru + lama, ditulis ke jalur bernama baru (yang lama dibiarkan sampai finish)
+        # 1. certificates: new + old name, written to a path with the new name (the old one is left alone until finish)
         new_texts, warn_certs = {}, []
         sites_now = site_files()
         for p in sites_now + extra_files():
@@ -616,7 +616,7 @@ def apply_set(new, runner, confirm_warn=False):
             cp_new = cert_paths(nt)
             cp_old = cert_paths(text)
             if p in sites_now and local_names(text, [old]) and "ssl_certificate" in text and (cp_old is None or cp_new == cp_old):
-                warn_certs.append(site_name(p))  # sertifikat di luar folder kita atau bukan bernama host: tidak bisa dibuat ulang otomatis
+                warn_certs.append(site_name(p))  # certificate outside the CERTS folder or not named after the host: cannot be issued again automatically
             if p in sites_now and cp_new and cp_old and cp_new != cp_old:
                 names = local_names(nt, [new, old])
                 for w in wildcard_names(cp_old[0], old, new):
@@ -626,7 +626,7 @@ def apply_set(new, runner, confirm_warn=False):
                     issue_cert(cp_new[0], cp_new[1], names)
                     made_certs.append((cp_new[0], cp_new[1]))
         runner.say(f"  - sertifikat baru: {len(made_certs)}")
-        # 2. dnsmasq: tambahkan akhiran baru berdampingan dengan yang lama
+        # 2. dnsmasq: add the new suffix next to the old one
         if dnslock.locked():
             dnsmasq_changed = True
             dnslock.change(runner, tlds=(new, old))
@@ -652,7 +652,7 @@ def apply_set(new, runner, confirm_warn=False):
         manifest["created_resolver"] = created_resolver
         manifest["created_certs"] = [str(x) for pair in made_certs for x in pair]
         save_manifest(bdir, manifest)
-        # 4. nginx / apache / listener publik
+        # 4. nginx / apache / public listeners
         for p, nt in new_texts.items():
             atomic_write(p, nt)
             written.append(p)
@@ -663,18 +663,18 @@ def apply_set(new, runner, confirm_warn=False):
             raise DomainError("nginx reload gagal")
         apache_reload()
         runner.say(f"  - nginx: {len(written)} berkas ditulis ulang, reload berhasil")
-        # 5. aplikasi Docker (berkas compose): nama baru saja; aplikasi perlu dimulai ulang oleh Anda
+        # 5. Docker apps (compose files): only the new name; you have to restart the apps yourself
         for p in compose_files():
             t = p.read_text(errors="replace")
             nt = rewrite(t, old, new, keep_old=False)
             if nt != t:
                 atomic_write(p, nt)
-        # 6. status dan panel (terakhir)
+        # 6. state and panel (last)
         atomic_write(old_file(), old + "\n", 0o644)
         atomic_write(tld_file(), new + "\n", 0o644)
         set_panel_origins(moved_origins(old, new))
         refresh_proxy_bypass()
-    except BaseException:  # termasuk Ctrl+C dan SIGTERM
+    except BaseException:  # including Ctrl+C and SIGTERM
         hold_signals()
         undo()
         raise
@@ -685,7 +685,7 @@ def apply_set(new, runner, confirm_warn=False):
 def dnsmasq_dry_test(text):
     exe = DNSMASQ_BIN if Path(DNSMASQ_BIN).exists() else shutil.which("dnsmasq")
     if not exe:
-        return True  # tidak bisa diuji; dnsmasq di mesin ini memang ada (Homebrew), jadi ini hanya cabang tes
+        return True  # cannot be tested; dnsmasq does exist on this machine (Homebrew), so this branch is only for tests
     tmp = ROOT / f".dnsmasq-test-{os.getpid()}.conf"
     try:
         tmp.write_text(text)
@@ -695,8 +695,8 @@ def dnsmasq_dry_test(text):
 
 
 def apply_finish(runner):
-    """Matikan nama lama. Langkah yang bisa dibatalkan dulu (konfigurasi, dnsmasq); sertifikat dibuat ulang paling akhir dan tidak fatal
-    (sertifikat lama tetap sah untuk nama baru bila pembuatan ulang gagal)."""
+    """Turn off the old name. Steps that can be undone come first (configuration, dnsmasq); the certificates are issued again at the very end, and a failure
+    there is not fatal (the old certificate stays valid for the new name when issuing a new one fails)."""
     old = transition_old()
     if not old:
         raise DomainError("tidak ada migrasi yang berjalan")
@@ -722,7 +722,7 @@ def apply_finish(runner):
             raise DomainError("nginx -t menolak konfigurasi akhir:\n" + out)
         nginx_reload()
         apache_reload()
-        set_panel_origins([o for o in panel_origins() if not host_re(old).search(o)] or [f"https://panel.{new}"])  # bisa menolak: sebelum dnsmasq dan /etc/resolver, yang butuh sudo untuk dikembalikan
+        set_panel_origins([o for o in panel_origins() if not host_re(old).search(o)] or [f"https://panel.{new}"])  # can refuse: before dnsmasq and /etc/resolver, which need sudo to be put back
         if dnslock.locked():
             dnsmasq_changed = True
             dnslock.change(runner, tlds=(new,))
@@ -762,10 +762,10 @@ def apply_finish(runner):
 
 
 def rollback_plan(bdir, manifest):
-    """Isi setiap berkas sesudah migrasi dibatalkan: (berkas -> isi, nama yang suntingannya dipertahankan, sertifikat yang dibuat ulang, sertifikat basi).
+    """Content of every file after the migration is undone: (file -> content, names whose edits are kept, certificates to issue again, stale certificates).
 
-    Yang tidak disentuh sejak `set` kembali persis seperti cadangannya. Yang disunting atau dibuat selama transisi mempertahankan isinya; hanya nama
-    hostnya yang kembali ke akhiran lama. Yang sudah Anda hapus tidak dihidupkan lagi."""
+    What was not touched since `set` goes back exactly to its backup. What was edited or created during the transition keeps its content; only its host
+    names go back to the old suffix. What you deleted is not brought back."""
     old, new = manifest["old"], manifest["new"]
     copies = {ent["src"].removesuffix(".disabled"): bdir / ent["copy"] for ent in manifest["files"]}
     texts, kept, certs, stale = {}, [], [], [Path(q) for q in manifest.get("created_certs", [])]
@@ -791,8 +791,8 @@ def rollback_plan(bdir, manifest):
 
 
 def apply_rollback(runner, name=None):
-    """Batalkan migrasi yang belum diselesaikan. Suntingan yang dibuat selama transisi dipertahankan (lihat rollback_plan); gagal di tengah = keadaan
-    transisi kembali seperti sebelum perintah ini, jadi bisa diulang."""
+    """Undo a migration that is not finished. Edits made during the transition are kept (see rollback_plan); a failure halfway = the transition state goes back
+    to what it was before this command, so it can be repeated."""
     if not transition_old():
         raise DomainError("tidak ada migrasi yang bisa dibatalkan: akhiran lama sudah dimatikan (finish). Untuk kembali, jalankan lab domain set <akhiran lama>")
     bdir = (ROOT / "backup" / name) if name else latest_backup()
@@ -821,7 +821,7 @@ def apply_rollback(runner, name=None):
         if "tld" in first:
             shutil.copy2(first["tld"], tld_file())
         else:
-            tld_file().unlink(missing_ok=True)  # dulu akhiran bawaan tanpa berkas
+            tld_file().unlink(missing_ok=True)  # used to be the default suffix, without a file
         if "plist" in first:
             set_panel_origins(panel_origins(first["plist"]))
         if not dnslock.locked():

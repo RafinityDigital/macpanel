@@ -31,7 +31,7 @@ func TestOpsSortedWithParamsLevelsAndTokenFlag(t *testing.T) {
 	}
 	want := "GET /api/db/{engine}/{name}/dbusers|GET /api/me/devices|GET /api/sites|POST /api/sites/{name}/disable|GET /healthz"
 	if strings.Join(order, "|") != want {
-		t.Fatalf("urutan:\n got %v\nwant %s", order, want)
+		t.Fatalf("order:\n got %v\nwant %s", order, want)
 	}
 	by := map[string]Op{}
 	for _, o := range ops {
@@ -44,25 +44,25 @@ func TestOpsSortedWithParamsLevelsAndTokenFlag(t *testing.T) {
 		t.Fatalf("level: %+v", by)
 	}
 	if by["GET /api/me/devices"].Token {
-		t.Fatal("/api/me/* tidak boleh lewat token")
+		t.Fatal("/api/me/* should not be allowed with a token")
 	}
 	if !by["GET /api/sites"].Token {
-		t.Fatal("/api/sites boleh lewat token")
+		t.Fatal("/api/sites should be allowed with a token")
 	}
 }
 
 func TestOpsRejectsDuplicateBadMethodAndBadPath(t *testing.T) {
 	if _, err := Ops([]core.Route{rt("GET", "/a", core.Full), rt("GET", "/a", core.Full)}); err == nil {
-		t.Error("rute ganda harus ditolak")
+		t.Error("a duplicate route should be rejected")
 	}
 	if _, err := Ops([]core.Route{rt("DELETE", "/a", core.Full)}); err == nil {
-		t.Error("metode tak dikenal harus ditolak (jangan diam-diam hilang dari tipe)")
+		t.Error("an unknown method should be rejected (it must not silently disappear from the types)")
 	}
 	if _, err := Ops([]core.Route{rt("GET", "api/x", core.Full)}); err == nil {
-		t.Error("path tanpa / harus ditolak")
+		t.Error("a path without / should be rejected")
 	}
 	if _, err := Ops([]core.Route{rt("GET", "/a", core.Full), rt("POST", "/a", core.Full)}); err != nil {
-		t.Errorf("metode berbeda pada path sama sah: %v", err)
+		t.Errorf("different methods on the same path are valid: %v", err)
 	}
 }
 
@@ -74,11 +74,11 @@ func TestOperationIDStableAndUnique(t *testing.T) {
 	}
 	for _, id := range []string{"get_api_sites_name_settings", "post_api_sites_name_settings", "get_healthz"} {
 		if !ids[id] {
-			t.Errorf("operationId %q tidak ada: %v", id, ids)
+			t.Errorf("operationId %q is missing: %v", id, ids)
 		}
 	}
 	if len(ids) != 3 {
-		t.Errorf("operationId harus unik: %v", ids)
+		t.Errorf("operationId should be unique: %v", ids)
 	}
 }
 
@@ -91,10 +91,10 @@ func TestOpenAPIStructureAndDeterminism(t *testing.T) {
 	}
 	b, _ := OpenAPI(ops)
 	if string(a) != string(b) {
-		t.Fatal("keluaran harus deterministik")
+		t.Fatal("the output should be deterministic")
 	}
 	if !strings.HasSuffix(string(a), "\n") {
-		t.Fatal("harus diakhiri newline")
+		t.Fatal("the output should end with a newline")
 	}
 	var doc struct {
 		OpenAPI string `json:"openapi"`
@@ -120,7 +120,7 @@ func TestOpenAPIStructureAndDeterminism(t *testing.T) {
 		t.Fatalf("get ssl: %+v", g)
 	}
 	if _, ok := doc.Paths["/api/sites/{name}/ssl"]["post"]; !ok {
-		t.Fatal("post ssl hilang")
+		t.Fatal("post ssl is missing")
 	}
 	if doc.Paths["/healthz"]["get"].Level != "public" || len(doc.Paths["/healthz"]["get"].Parameters) != 0 {
 		t.Fatalf("healthz: %+v", doc.Paths["/healthz"]["get"])
@@ -140,14 +140,14 @@ func TestTypeScriptUnionsAndTokenBlocked(t *testing.T) {
 		`"GET /api/me/devices",`,
 	} {
 		if !strings.Contains(ts, want) {
-			t.Errorf("tidak ada %q dalam:\n%s", want, ts)
+			t.Errorf("%q is missing in:\n%s", want, ts)
 		}
 	}
 	if strings.Contains(ts, `"GET /api/sites",`) {
-		t.Error("/api/sites boleh lewat token, tidak boleh ada di TOKEN_BLOCKED")
+		t.Error("/api/sites is allowed with a token and should not be in TOKEN_BLOCKED")
 	}
 	if i := strings.Index(ts, "export type PostPath"); strings.Contains(ts[:i], "disable") {
-		t.Error("rute POST bocor ke GetPath")
+		t.Error("a POST route leaked into GetPath")
 	}
 }
 

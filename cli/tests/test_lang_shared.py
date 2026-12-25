@@ -1,4 +1,4 @@
-"""`--lang en` pada setup dan restore: alasan dari modul bersama ikut berbahasa Inggris."""
+"""`--lang en` for setup and restore: reasons from shared modules are in English too."""
 
 import ast
 import re
@@ -8,7 +8,7 @@ from pathlib import Path
 from labcli import dbswitch, setup, shared_en
 
 LAB = Path(__file__).resolve().parents[1] / "labcli"
-# Fungsi modul bersama yang dipanggil setup/restore dan galatnya sampai ke layar.
+# Functions of shared modules that setup/restore call and whose errors reach the screen.
 USED = {
     "dbswitch.py": {"sh", "init_start", "install_formula", "live_inst", "user_dbs"},
     "dbcore.py": {"load_root", "my_run", "pg_run"},
@@ -29,7 +29,7 @@ def raised(file, names):
 
 def test_every_shared_reason_has_english():
     texts = [t for f, names in USED.items() for t in raised(f, names)]
-    assert len(texts) >= 13, "pemindai tidak lagi menemukan teksnya"
+    assert len(texts) >= 13, "the scanner no longer finds the texts"
     assert [t for t in texts if re.search(r"[a-z]{4}", t) and not shared_en.translate(t)] == []
 
 

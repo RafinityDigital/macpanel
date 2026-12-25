@@ -14,11 +14,11 @@ const P: Plan = {
   notes: ["pinned-skipped:postgresql@17,mysql@8.0"],
 };
 
-describe("rencana pembaruan", () => {
-  it("total = diminta + pin yang ikut + dependent yang ikut", () => {
+describe("update plan", () => {
+  it("total = requested + pinned ones that come along + dependents that come along", () => {
     expect(planTotal(P)).toBe(4);
   });
-  it("hanya target Homebrew yang meminta rencana", () => {
+  it("only Homebrew targets ask for a plan", () => {
     expect(needsPlan("lib:all", "homebrew")).toBe(true);
     expect(needsPlan("nginx", "homebrew")).toBe(true);
     expect(needsPlan("npm:9router", "npm")).toBe(false);
@@ -26,11 +26,11 @@ describe("rencana pembaruan", () => {
     expect(needsPlan("newver:php:8.7", "homebrew")).toBe(true);
     expect(needsPlan("newver:mise:node@28", "mise")).toBe(false);
   });
-  it("pin yang dilewati brew dibaca dari catatan", () => {
+  it("pinned ones skipped by brew are read from the notes", () => {
     expect(pinnedSkipped(P)).toEqual(["postgresql@17", "mysql@8.0"]);
     expect(pinnedSkipped({ ...P, notes: [] })).toEqual([]);
   });
-  it("tanpa disk backup perlu persetujuan; bila menyentuh database, tertutup", () => {
+  it("without the backup disk it needs consent; when it touches a database, it is closed", () => {
     const missing = { ok: false, loc: "Disk", last: 0 };
     expect(planGate(P)).toBe("ok");
     expect(planGate({ ...P, backup: { ...missing, ok: true } })).toBe("ok");
@@ -38,7 +38,7 @@ describe("rencana pembaruan", () => {
     expect(planGate({ ...P, backup: missing, databases: ["mysql@8.4"] })).toBe("no");
     for (const n of ["current", "nothing", "dry-run-failed"]) expect(planGate({ ...P, notes: [n] })).toBe("no");
   });
-  it("pustaka yang harus dibuktikan dibaca dari catatan", () => {
+  it("libraries that have to be proven are read from the notes", () => {
     expect(abiChecked({ ...P, notes: ["check-abi:krb5,zstd"] })).toEqual(["krb5", "zstd"]);
     expect(abiChecked(P)).toEqual([]);
   });

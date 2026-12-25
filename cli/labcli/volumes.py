@@ -1,8 +1,8 @@
-"""Daftar semua disk/volume yang terpasang (internal, eksternal, jaringan), hanya baca.
+"""List of all mounted disks/volumes (internal, external, network), read-only.
 
-Dulu panel hanya melaporkan satu titik (/System/Volumes/Data), jadi disk USB atau SSD eksternal tidak pernah tampak.
-Sekarang daftar diambil dari `mount` (apa yang benar-benar terpasang), diperkaya `diskutil info` (nama, tipe, internal/eksternal, SSD/HDD).
-Volume sistem macOS (Preboot, VM, Update, Recovery, dst.) disembunyikan karena itu bukan disk yang bisa diisi pengguna.
+The panel used to report only one mount point (/System/Volumes/Data), so USB disks and external SSDs never showed up. The list now comes from `mount` (what is
+really mounted), enriched with `diskutil info` (name, type, internal/external, SSD/HDD). macOS system volumes (Preboot, VM, Update, Recovery, etc.) are hidden
+because they are not disks a user can fill.
 """
 
 import json
@@ -19,13 +19,13 @@ DATA = "/System/Volumes/Data"
 
 MOUNT_RE = re.compile(r"^(?P<dev>.+?) on (?P<mp>/.*?) \((?P<opts>[^)]*)\)\s*$")
 NETWORK_FS = {"smbfs", "nfs", "afpfs", "webdav"}
-# Titik pasang yang dikelola macOS; bukan penyimpanan pengguna.
+# Mount points that macOS manages; not user storage.
 SYSTEM_MOUNTS = ("/System/Volumes/", "/private/var/", "/Library/Developer/")
 SYSTEM_NAMES = {"Recovery", "Preboot", "Update", "VM", "xarts", "iSCPreboot", "Hardware", "Data"}
 
 
 def parse_mount(text):
-    """Baris `mount` -> [{dev, mp, fs, opts}] untuk yang bisa menjadi disk: perangkat /dev/ atau fs jaringan."""
+    """`mount` lines -> [{dev, mp, fs, opts}] for those that can be a disk: a /dev/ device or a network fs."""
     out = []
     for ln in text.splitlines():
         m = MOUNT_RE.match(ln)
@@ -41,9 +41,9 @@ def parse_mount(text):
 
 def is_system_mount(mp):
     if mp == DATA:
-        return False  # ini disk internal Mac yang sebenarnya (dilaporkan sebagai "/" )
+        return False  # this is the real internal disk of the Mac (reported as "/")
     if mp == "/":
-        return True  # volume sistem read-only; ukurannya sama dengan Data, tampilkan satu saja
+        return True  # read-only system volume; its size is the same as Data, show only one of them
     if any(mp.startswith(p) for p in SYSTEM_MOUNTS):
         return True
     if mp.startswith("/Volumes/"):
@@ -55,12 +55,12 @@ def is_system_mount(mp):
     return False
 
 
-# Status SMART yang dilaporkan diskutil. Nilai lain (atau tidak ada) = tidak diketahui, ditulis "".
+# SMART status as reported by diskutil. Any other value (or none) = unknown, written as "".
 SMART_STATES = ("Verified", "Failing", "Not Supported")
 
 
 def classify(info, fs):
-    """Jenis untuk ditampilkan: internal | external | network | image."""
+    """Kind to display: internal | external | network | image."""
     if fs in NETWORK_FS:
         return "network"
     if info.get("VirtualOrPhysical") == "Virtual" or (info.get("BusProtocol") or "").lower() == "disk image":
@@ -92,17 +92,17 @@ def entry(mnt, info, usage):
 
 
 def diskutil_info(mp):
-    try:  # disk yang tidur bisa melewati batas waktu: volumenya tetap tampil, hanya tanpa keterangan tambahan
+    try:  # a sleeping disk can run past the time limit: its volume is still shown, only without the extra details
         return plistlib.loads(subprocess.run([DISKUTIL, "info", "-plist", mp], capture_output=True, timeout=15).stdout)
     except Exception:
         return {}
 
 
 def collect(mount_text=None, info_fn=diskutil_info, disk_usage=shutil.disk_usage):
-    """Semua volume pengguna. Satu volume yang tidak terbaca tidak boleh menggagalkan seluruh daftar."""
+    """All user volumes. One volume that cannot be read must not make the whole list fail."""
     if mount_text is None:
         r = subprocess.run([MOUNT], capture_output=True, text=True, timeout=15)
-        if r.returncode or not r.stdout:  # disk internal selalu ada: daftar kosong berarti gagal membaca
+        if r.returncode or not r.stdout:  # the internal disk is always there: an empty list means the reading failed
             die("daftar disk tidak terbaca: perintah mount gagal")
         mount_text = r.stdout
     rows, seen = [], set()
@@ -117,7 +117,7 @@ def collect(mount_text=None, info_fn=diskutil_info, disk_usage=shutil.disk_usage
             continue
         info = info_fn("/" if mnt["mp"] == DATA else mnt["mp"])
         rows.append(entry(mnt, info, usage))
-    # disk internal dulu, lalu eksternal, lalu sisanya; di dalam kelompok urut nama
+    # the internal disk first, then external ones, then the rest; within a group sorted by name
     order = {"internal": 0, "external": 1, "network": 2, "image": 3}
     rows.sort(key=lambda r: (order.get(r["kind"], 9), r["name"].lower()))
     return rows

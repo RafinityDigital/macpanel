@@ -8,14 +8,14 @@ export interface Proc {
   rss_mb: number;
   etime: string;
   killable: boolean;
-  /** Nama folder kerja saja (tanpa jalur). Hanya untuk proses pengembangan. */
+  /** Only the name of the working folder (without the path). Only for development processes. */
   project?: string | null;
   ports?: number[];
 }
 
 export type ProcSort = "cpu" | "mem";
 
-/** Lama berjalan dari `ps` ("[[hari-]jam:]menit:detik") dalam detik; null bila bentuknya lain. */
+/** Running time from `ps` ("[[days-]hours:]minutes:seconds") in seconds; null when it has another form. */
 export function etimeSec(s: string): number | null {
   const m = /^(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)$/.exec(s.trim());
   return m ? Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3]) * 60 + Number(m[4]) : null;
@@ -33,7 +33,7 @@ export function sortProcs(rows: readonly Proc[], by: ProcSort): Proc[] {
   return [...rows].sort((a, b) => big(b)[0] - big(a)[0] || big(b)[1] - big(a)[1]);
 }
 
-/** Pembeda antar proses bernama sama: PID, folder proyek, port. */
+/** What tells processes with the same name apart: PID, project folder, port. */
 export function procDetail(p: Proc): string {
   const ports = p.ports ?? [];
   return [`PID ${p.pid}`, p.project ? t("system.proc.folder", { name: p.project }) : "", ports.length ? t("system.proc.port", { ports: ports.join(", ") }) : ""].filter(Boolean).join(" · ");

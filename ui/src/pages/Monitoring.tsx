@@ -54,7 +54,7 @@ export default function Monitoring() {
         )}
       </State>
 
-      {/* Di luar State metrik: masing-masing punya sumber sendiri, jadi grafik CPU yang gagal dimuat tidak ikut menghilangkannya. */}
+      {/* Outside the State of the metrics: each has its own source, so a CPU chart that fails to load does not take them away too. */}
       <HardwareSection range={range} />
 
       <NetSection range={range} />

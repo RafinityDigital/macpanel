@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// Regresi: daftar kosong harus menjadi "[]". Versi sebelumnya memakai append([]Alert(nil), ...) dan
-// menghasilkan "null", yang mengosongkan seluruh UI.
+// Regression: an empty list must become "[]". An earlier version used append([]Alert(nil), ...) and produced "null", which blanked the whole UI.
 func TestNonNilGivesEmptyArrayNotNull(t *testing.T) {
 	for name, in := range map[string][]Alert{"nil": nil, "kosong": {}} {
 		b, _ := json.Marshal(map[string]any{"alerts": nonNil(in)})
@@ -18,6 +17,6 @@ func TestNonNilGivesEmptyArrayNotNull(t *testing.T) {
 	out := nonNil(src)
 	out[0].ID = "diubah"
 	if src[0].ID != "a" {
-		t.Error("hasil harus salinan, bukan irisan yang sama (cache alert tidak boleh ikut berubah)")
+		t.Error("the result should be a copy, not the same slice (the alert cache must not change with it)")
 	}
 }

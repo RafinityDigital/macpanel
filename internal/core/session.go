@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// tokenAllowed: rute yang tidak pernah boleh dipanggil dengan token.
+// tokenAllowed: routes that may never be called with a token.
 func TokenAllowed(method, path string) bool {
 	switch {
 	case strings.HasPrefix(path, "/api/auth/"), strings.HasPrefix(path, "/api/me/"), strings.HasPrefix(path, "/api/security/"):
@@ -23,7 +23,7 @@ func TokenAllowed(method, path string) bool {
 		return false
 	case method != "GET" && method != "HEAD" && strings.Contains(path, "/dbusers"):
 		return false
-	case method != "GET" && method != "HEAD" && strings.HasPrefix(path, "/api/restore/"): // menerima kunci privat dan menjalankan kode proyek
+	case method != "GET" && method != "HEAD" && strings.HasPrefix(path, "/api/restore/"): // accepts a private key and runs project code
 		return false
 	case method != "GET" && method != "HEAD" && adminHands(path):
 		return false
@@ -31,8 +31,8 @@ func TokenAllowed(method, path string) bool {
 	return true
 }
 
-// adminHands: rute pengubah yang handlernya hanya melayani admin di browser (AdminOnly atau HumanOnly): riwayat, jejak audit, dan disk.
-// Disebut di sini supaya tidak diiklankan ke token yang pasti ditolak.
+// adminHands: mutating routes whose handler serves only an admin in the browser (AdminOnly or HumanOnly): history, the audit trail, and disks. They are listed
+// here so that they are not advertised to a token that is certain to be rejected.
 func adminHands(path string) bool {
 	for _, p := range []string{"/api/jobs/", "/api/alerts/", "/api/history/", "/api/audit/", "/api/docker/location/"} {
 		if strings.HasPrefix(path, p) {
@@ -42,8 +42,8 @@ func adminHands(path string) bool {
 	return path == "/api/sys/drive" || path == "/api/sys/vol/scan"
 }
 
-// operateRoutes: rute pengubah yang jalan dengan token "operate" karena handlernya tidak meminta kata sandi ulang. Isinya nama aksi bila hanya
-// sebagian aksi di rute itu yang tidak memintanya. Dicocokkan dengan handler oleh TestTokenScopeMatchesTheHandlers.
+// operateRoutes: mutating routes that work with an "operate" token because their handler does not ask for the password again. The value lists action names when
+// only some of the actions on that route do not ask for it. TestTokenScopeMatchesTheHandlers compares this with the handlers.
 var operateRoutes = map[string][]string{
 	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/{action}": {"enable"},
 	"/api/deploy/key": nil, "/api/deploy/host/check": nil,
@@ -59,8 +59,8 @@ var operateRoutes = map[string][]string{
 // readRoutes: reader routes where part of the content needs a "full" token. Listed is the part a "read" token may have (the kind value for site logs).
 var readRoutes = map[string][]string{"/api/sites/{name}/logs": {"access", "error"}}
 
-// TokenScope: tingkat token terendah untuk pola rute ini ("" = tertutup untuk token), dan nama aksinya bila tingkat itu hanya cukup untuk
-// sebagian aksi (sisanya butuh "full").
+// TokenScope: the lowest token scope for this route pattern ("" = closed to tokens), and the action names when that scope is enough for only some of the
+// actions (the rest need "full").
 func TokenScope(method, path string) (string, []string) {
 	switch {
 	case !TokenAllowed(method, path):
@@ -74,14 +74,14 @@ func TokenScope(method, path string) (string, []string) {
 	return "full", nil
 }
 
-// bearer membaca "Authorization: Bearer <token>". Kembalian nil + kode bila tidak sah.
+// bearer reads "Authorization: Bearer <token>". It returns nil + a code when the token is not valid.
 func (a *App) bearer(r *http.Request) (*store.Session, int) {
 	ip, now := a.ClientIP(r), a.Now()
 	ss := a.Store.TokenSession(strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")), ip, now)
 	if ss != nil {
-		return ss, 0 // token sah tidak ikut terkunci oleh skrip lain di komputer yang sama; token acak 256 bit tidak bisa ditebak
+		return ss, 0 // a valid token is not locked out by another script on the same computer; a random 256-bit token cannot be guessed
 	}
-	// Terpisah dari hitungan login, supaya token kedaluwarsa tidak mengunci form masuk. Di atas batas tidak ada lagi yang ditulis ke audit.
+	// Separate from the login counts, so that an expired token does not lock the sign-in form. Above the limit nothing more is written to the audit trail.
 	if _, ok := a.Store.TakeAttempts([]store.Limit{{Key: "tok:" + ip, Max: MaxPerIP * 3}}, now.Add(-LockWindow), now); !ok {
 		return nil, 429
 	}
@@ -105,8 +105,8 @@ func (a *App) Session(r *http.Request) *store.Session {
 	return a.Store.GetSession(c.Value, a.Now(), idleOf(r))
 }
 
-// idleOf membaca X-Idle: detik sejak masukan terakhir di halaman, dikirim UI pada tiap permintaan. UI menyegarkan datanya sendiri tiap beberapa detik;
-// tanpa keterangan ini tab yang ditinggal terbuka tampak dipakai terus dan batasnya (Store.IdleTTL) tidak pernah berlaku.
+// idleOf reads X-Idle: the seconds since the last input on the page, sent by the UI with every request. The UI refreshes its own data every few seconds;
+// without this information a tab that was left open looks as if it is in use all the time, and its limit (Store.IdleTTL) never applies.
 func idleOf(r *http.Request) time.Duration {
 	n, err := strconv.Atoi(r.Header.Get("X-Idle"))
 	if err != nil || n < 0 {
@@ -115,9 +115,9 @@ func idleOf(r *http.Request) time.Duration {
 	return time.Duration(min(n, 86400)) * time.Second
 }
 
-// sessionHeaders memberi tahu UI kapan sesi ini berakhir, di tiap jawaban: X-Idle-Limit = batas tanpa sentuhan yang berlaku sekarang (detik), dan
-// X-Session-Left = sisa sampai batas mutlak. UI memakainya untuk memberi peringatan sebelum keluar; batas yang baru diubah admin ikut terbaca di
-// semua tab dan perangkat tanpa memuat ulang halaman.
+// sessionHeaders tells the UI in every answer when this session ends: X-Idle-Limit = the idle limit that applies now (seconds), and X-Session-Left = what
+// remains until the absolute limit. The UI uses them to warn before signing out; a limit that an admin has just changed reaches all tabs and devices without
+// reloading the page.
 func sessionHeaders(w http.ResponseWriter, ss *store.Session, now time.Time) {
 	w.Header().Set("X-Idle-Limit", strconv.Itoa(int(ss.Idle.Seconds())))
 	w.Header().Set("X-Session-Left", strconv.FormatInt(ss.Expires-now.Unix(), 10))
@@ -185,7 +185,7 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 	}
 }
 
-// RequireStepUp dipakai aksi destruktif (fase berikutnya).
+// RequireStepUp is used by destructive actions (next phase).
 func (a *App) RequireStepUp(w http.ResponseWriter, ss *store.Session) bool {
 	if ss.Via == "token" {
 		if ss.Scope == "full" {
@@ -201,12 +201,12 @@ func (a *App) RequireStepUp(w http.ResponseWriter, ss *store.Session) bool {
 	return false
 }
 
-// mustChangeOK: akun dengan kata sandi sementara hanya boleh mengganti kata sandi, menyiapkan 2FA, dan memilih bahasanya.
+// mustChangeOK: an account with a temporary password may only change the password, set up 2FA, and choose its language.
 func mustChangeOK(p string) bool {
 	return p == "/api/me" || p == "/api/me/password" || p == "/api/me/lang" || strings.HasPrefix(p, "/api/me/2fa") || strings.HasPrefix(p, "/api/auth/") || p == "/api/settings/public" || p == "/api/settings"
 }
 
-// viewerSelfService: satu-satunya penulisan yang boleh dilakukan akun hanya-baca, semuanya hanya menyangkut akunnya sendiri.
+// viewerSelfService: the only writes that a read-only account may make; all of them concern only its own account.
 func viewerSelfService(p string) bool {
 	return p == "/api/auth/logout" || p == "/api/auth/stepup" || p == "/api/me/password" || p == "/api/me/lang" || p == "/api/me/profile" || strings.HasPrefix(p, "/api/me/2fa/") || p == "/api/me/devices/revoke" ||
 		p == "/api/me/sessions/revoke" || p == "/api/me/sessions/revoke-others" || p == "/api/security/new-logins/ack" ||

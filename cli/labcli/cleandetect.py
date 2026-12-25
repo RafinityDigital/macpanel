@@ -1,14 +1,14 @@
-"""Deteksi dinamis cache aplikasi untuk `lab clean`: subfolder langsung di ~/Library/Caches dan ~/.cache.
+"""Dynamic detection of app caches for `lab clean`: direct subfolders of ~/Library/Caches and ~/.cache.
 
-Prinsip keamanan (lebih ketat dari katalog tetap karena isinya tidak dikenal):
-- Hanya SUBFOLDER LANGSUNG kedua akar itu, bukan symlink, dengan nama yang lolos pola ketat. Tidak ada jalur dari masukan.
-- Id berbentuk "lc:<nama>" (Library/Caches) dan "xc:<nama>" (.cache); jalur dibangun ulang dari nama saat dipakai.
-- Kelas dihitung ulang setiap kali dipakai, tidak dipercaya dari hasil analisis lama:
-    terkunci : cache sistem Apple (com.apple.*), aplikasinya sedang berjalan, tidak terbaca (izin), atau nama tak didukung.
-               Tidak pernah dihapus.
-    aman     : cache aplikasi yatim (aplikasinya sudah tidak terpasang). Boleh dihapus.
-    tinjau   : cache aplikasi terpasang atau alat yang isinya tidak bisa dibuktikan aman. Dihapus hanya dengan persetujuan eksplisit.
-- Yang sudah ada di katalog tetap dilewati (tidak ganda).
+Safety principles (stricter than the fixed catalog, because the content is unknown):
+- Only DIRECT SUBFOLDERS of those two roots, no symlinks, with a name that passes a strict pattern. No paths from input.
+- Ids have the form "lc:<name>" (Library/Caches) and "xc:<name>" (.cache); the path is built again from the name on use.
+- The class is worked out again on every use and never trusted from an old analysis:
+    `terkunci` : a cache of the Apple system (com.apple.*), the app is running, not readable (permission), or an unsupported name.
+                 Never deleted.
+    `aman`     : the cache of an orphaned app (the app is no longer installed). May be deleted.
+    `tinjau`   : the cache of an installed app or tool whose content cannot be proven safe. Deleted only with explicit consent.
+- What is already in the fixed catalog is skipped (no duplicates).
 """
 
 import plistlib
@@ -24,7 +24,7 @@ APP_DIRS = ("/Applications", "~/Applications", "/System/Applications", "/Applica
 
 
 def installed_apps(home, dirs=None):
-    """{bundle_id_kecil: nama_app} dari Info.plist aplikasi terpasang (satu tingkat, termasuk subfolder seperti Utilities)."""
+    """{lower_case_bundle_id: app_name} from the Info.plist of the installed apps (one level, including subfolders such as Utilities)."""
     out = {}
     roots = [Path(str(d).replace("~", str(home))) for d in (dirs or APP_DIRS)]
     for root in roots:
@@ -38,7 +38,7 @@ def installed_apps(home, dirs=None):
             try:
                 info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
             except (OSError, ValueError, plistlib.InvalidFileException, ExpatError):
-                continue  # Info.plist rusak (mis. app game port iOS): lewati, jangan menggagalkan seluruh pemindaian
+                continue  # damaged Info.plist (e.g. an iOS game port): skip it, do not fail the whole scan
             bid = str(info.get("CFBundleIdentifier") or "").lower()
             if bid:
                 out[bid] = str(info.get("CFBundleName") or app.stem)
@@ -60,7 +60,7 @@ def _related(folder, bid):
 
 
 def classify(name, apps, comms):
-    """(kelas, sumber, yatim, berjalan, alasan). Murni: tidak menyentuh disk, supaya mudah diuji."""
+    """(class, source, orphaned, running, reason). Pure: does not touch the disk, so that it is easy to test."""
     n = name.lower()
     if not NAME_OK.match(name):
         return "terkunci", "lainnya", False, False, "nama tidak didukung"
@@ -83,7 +83,7 @@ def covered(catalog_paths):
 
 
 def candidates(home, covered_paths):
-    """[(id, nama, akar_tampil, path)] subfolder langsung yang layak dipindai."""
+    """[(id, name, displayed_root, path)] of the direct subfolders that are worth scanning."""
     out = []
     for key, rel in ROOTS.items():
         root = Path(home) / rel
@@ -103,7 +103,7 @@ def candidates(home, covered_paths):
 
 
 def parse_id(id_, home):
-    """Path dari id "lc:nama"/"xc:nama", atau None bila bentuknya tidak sah atau tidak ada."""
+    """The path for an id "lc:name"/"xc:name", or None when its form is invalid or it does not exist."""
     m = re.fullmatch(r"(lc|xc):(.+)", id_ or "")
     if not m or not NAME_OK.match(m.group(2)) or ".." in m.group(2):
         return None
@@ -116,7 +116,7 @@ def parse_id(id_, home):
 
 
 def scan_rows(home, covered_paths, size_fn, apps=None, comms=None, workers=8):
-    """Semua baris terdeteksi, terurut menurut ukuran (penyaringan ukuran dilakukan UI). size_fn(path) -> (byte, terbaca)."""
+    """All detected rows, sorted by size (the UI filters by size). size_fn(path) -> (bytes, readable)."""
     apps = installed_apps(home) if apps is None else apps
     comms = running_comms() if comms is None else comms
     cands = candidates(home, covered_paths)

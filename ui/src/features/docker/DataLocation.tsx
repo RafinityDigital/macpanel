@@ -31,7 +31,7 @@ export interface LocStatus {
   backup: { path: string; bytes: number; at: number | null } | null;
 }
 
-/** Bentuk JSON dari server dicek; yang salah bentuk dianggap tidak terbaca, bukan ditebak. */
+/** The shape of the JSON from the server is checked; a wrong one counts as unreadable and is not guessed at. */
 export function parseLoc(v: unknown): LocStatus | null {
   const d = v as LocStatus | null;
   if (
@@ -59,8 +59,8 @@ export function parseLoc(v: unknown): LocStatus | null {
 }
 
 /**
- * Lokasi data Docker: image, container, dan volume (disk data VM Colima) disimpan di internal atau disk eksternal APFS.
- * Memindah adalah job di server: hentikan Docker, salin, cek per byte, alihkan, nyalakan lagi. Lokasi lama disimpan sebagai cadangan.
+ * Docker data location: images, containers, and volumes (the data disk of the Colima VM) are stored on the internal disk or on an external APFS disk.
+ * Moving is a job on the server: stop Docker, copy, compare byte by byte, switch over, start again. The old location is kept as a backup.
  */
 export function DataLocation() {
   const t = useT();
@@ -78,7 +78,7 @@ export function DataLocation() {
     cur?.kind === "internal"
       ? t("dev.docker.loc.internal")
       : (cur?.name ?? "?");
-  // Pemindahan berjalan di server dan boleh ditinggal: sepulangnya ke halaman ini pilihannya tetap terkunci sampai jobnya selesai.
+  // The move runs on the server and this page may be left: back on it, the choice stays locked until the job is done.
   const moving = d?.candidates.find((c) => jobActive(t("dev.docker.loc.job", { name: c.name })));
   const busy = sent || !!moving;
 

@@ -3,7 +3,7 @@ export interface Heading { level: 2 | 3; text: string; id: string }
 export interface Snippet { before: string; match: string; after: string }
 export interface Hit { doc: DocLike; titleHit: boolean; count: number; snippet: Snippet | null }
 
-/** Buang penanda markdown inline agar teks judul/cuplikan bersih. */
+/** Strips inline markdown marks so that title/snippet texts are clean. */
 export function plain(s: string): string {
   return s.replace(/`([^`]+)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*\s][^*]*)\*/g, "$1").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim();
 }
@@ -13,7 +13,7 @@ export function slugify(s: string): string {
   return base || "bagian";
 }
 
-/** Penghasil id unik berurutan; dipakai bersama oleh daftar isi dan renderer agar id selalu cocok. */
+/** Generator of unique ids, in order; shared by the table of contents and the renderer so that the ids always match. */
 export function makeSlugger(): (text: string) => string {
   const used = new Map<string, number>();
   return (text) => {
@@ -24,7 +24,7 @@ export function makeSlugger(): (text: string) => string {
   };
 }
 
-/** Judul level 2 dan 3 (di luar blok kode). Semua level >=2 ikut dihitung untuk id agar urutan slug sama dengan renderer. */
+/** Headings of level 2 and 3 (outside code blocks). All levels >=2 count for the ids, so that the slug order is the same as in the renderer. */
 export function extractHeadings(md: string): Heading[] {
   const slug = makeSlugger();
   const out: Heading[] = [];
@@ -61,14 +61,14 @@ const ICONS: Array<[RegExp, string]> = [
   [/proxy|warp|jaringan/, "network"],
 ];
 
-/** Kunci ikon dari nama berkas (tanpa nomor urut); tak dikenal -> "doc". */
+/** Icon key from the file name (without the sequence number); unknown -> "doc". */
 export function docIconKey(name: string): string {
   const base = name.replace(/^\d+-/, "");
   for (const [re, k] of ICONS) if (re.test(base)) return k;
   return "doc";
 }
 
-/** Teks polos untuk pencarian dan cuplikan: tanpa penanda judul/daftar/kutipan, baris pemisah tabel, dan tanda tabel. */
+/** Plain text for search and snippets: without heading/list/quote marks, table separator rows, and table marks. */
 export function searchText(md: string): string {
   return md
     .replace(/```\w*\n?/g, "")
@@ -80,7 +80,7 @@ export function searchText(md: string): string {
     .trim();
 }
 
-/** Cari judul dan isi; judul diutamakan, lalu jumlah kemunculan. Cuplikan diambil dari kecocokan isi pertama. */
+/** Searches titles and contents; titles come first, then the number of hits. The snippet comes from the first match in the contents. */
 export function searchDocs(docs: readonly DocLike[], term: string): Hit[] {
   const q = term.trim().toLowerCase();
   if (!q) return docs.map((doc) => ({ doc, titleHit: false, count: 0, snippet: null }));

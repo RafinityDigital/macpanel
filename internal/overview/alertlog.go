@@ -9,14 +9,14 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// alertView: peringatan aktif menurut pengguna yang meminta.
+// alertView: an active alert as seen by the user who asks.
 type alertView struct {
 	Alert
 	Since int64 `json:"since"`
 	Read  bool  `json:"read"`
 }
 
-// trackAlerts mencatat daftar yang baru dihitung ke riwayat.
+// trackAlerts records the freshly computed list in the history.
 func trackAlerts(a *core.App, list []Alert) {
 	now := make([]store.AlertNow, 0, len(list))
 	for _, x := range list {
@@ -39,7 +39,7 @@ func viewAlerts(a *core.App, list []Alert, user int64) []alertView {
 	return out
 }
 
-// AlertsRead: POST /api/alerts/read {id}. id kosong = semua peringatan aktif. Hanya tanda untuk pengguna ini; peringatannya tetap ada.
+// AlertsRead: POST /api/alerts/read {id}. An empty id = all active alerts. It is only a mark for this user; the alert itself stays.
 func AlertsRead(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{ ID string }
 	if !core.DecodeJSON(w, r, &in) || !core.HumanOnly(w, ss) {
@@ -49,12 +49,12 @@ func AlertsRead(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	core.WriteJSON(w, 200, map[string]any{"ok": true})
 }
 
-// AlertsHistory: GET /api/alerts/history. Kejadian 30 hari terakhir, termasuk yang masih aktif (ended 0).
+// AlertsHistory: GET /api/alerts/history. Events of the last 30 days, including the ones that are still active (ended 0).
 func AlertsHistory(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.WriteJSON(w, 200, map[string]any{"events": a.Store.AlertHistory()})
 }
 
-// AlertsHistoryClear: POST /api/alerts/history/clear. Menghapus yang sudah selesai saja.
+// AlertsHistoryClear: POST /api/alerts/history/clear. Removes only the ones that have ended.
 func AlertsHistoryClear(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.AdminOnly(w, ss) || !a.RequireStepUp(w, ss) {
 		return

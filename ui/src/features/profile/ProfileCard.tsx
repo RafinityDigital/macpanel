@@ -8,12 +8,12 @@ import LanguageSelect from "./LanguageSelect";
 import { useT } from "../../i18n";
 import { Avatar, AVATARS, setMe, useMe } from "./avatar";
 
-// Ikon: ImageUp = unggah foto, Check = pilihan aktif.
+// Icons: ImageUp = upload a photo, Check = the active choice.
 export default function ProfileCard() {
   const me = useMe();
   const t = useT();
-  // null = belum disentuh. Profil bisa tiba sesudah kartu ini tampil (baru saja masuk); salinan awal yang kosong akan terlihat seperti
-  // perubahan dan menghapus nama saat disimpan.
+  // null = not touched yet. The profile can arrive after this card shows (right after signing in); an empty initial copy would look like a change and delete
+  // the name on saving.
   const [nameEdit, setName] = useState<string | null>(null);
   const [avatarEdit, setAvatar] = useState<string | null>(null);
   const name = nameEdit ?? me.display_name;

@@ -23,7 +23,7 @@ const ENGINES = [
 export default function DbConfig() {
   const t = useT();
   const [picked, setEng] = useState("mariadb");
-  // Server yang belum terpasang tidak punya berkas pengaturan; tanpa saringan ini tabnya hanya berisi "Gagal memuat".
+  // A server that is not installed has no settings file; without this filter its tab would only contain "Failed to load".
   const svcs = useServices().data?.services;
   const tabs = ENGINES.filter((e) => svcs?.find((s) => s.id === e.id)?.state !== "not_installed");
   const eng = tabs.some((e) => e.id === picked) ? picked : tabs[0]?.id;
@@ -59,7 +59,7 @@ function Form({ engine }: { engine: string }) {
       trackJob(r.job, t("db.cfg.job", { engine }), (j) => {
         setBusy(false);
         setNote(j.status === "ok" ? { tone: "ok", text: t("db.cfg.ok") } : { tone: "bad", text: jobFail(j.output, t("db.cfg.fail")) });
-        // Gagal: isian tetap ada supaya bisa diperbaiki, tidak diketik ulang.
+        // Failed: what was typed stays so that it can be corrected, not typed again.
         if (j.status === "ok") setEdit({});
         q.reload();
       });

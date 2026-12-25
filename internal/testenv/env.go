@@ -118,7 +118,7 @@ bridge0    1500  <Link#14>   02:00:00:00:00:00        0     0          0        
 awdl0      1500  <Link#17>   02:00:00:00:00:00       21     0      12303       24     0       3687     0
 `
 
-// fakeRun meniru perintah sistem; mencatat nama program dan menolak yang tidak diharapkan.
+// fakeRun imitates system commands; it records the program name and refuses the ones that are not expected.
 func FakeRunner(t *testing.T, net *string, cpuFail *bool, calls *[]string) system.Runner {
 	return func(_ time.Duration, name string, args ...string) (string, error) {
 		*calls = append(*calls, name)
@@ -138,7 +138,7 @@ func FakeRunner(t *testing.T, net *string, cpuFail *bool, calls *[]string) syste
 		case "/usr/sbin/netstat":
 			return *net, nil
 		}
-		t.Fatalf("program tak terduga dipanggil: %s", name)
+		t.Fatalf("unexpected program called: %s", name)
 		return "", nil
 	}
 }
@@ -189,7 +189,7 @@ func SetupHook(t *testing.T, o *opsEnv) string {
 	var out struct{ Secret string }
 	json.Unmarshal([]byte(b), &out)
 	if len(out.Secret) != 64 {
-		t.Fatalf("secret harus 64 hex: %q", out.Secret)
+		t.Fatalf("the secret should be 64 hex digits: %q", out.Secret)
 	}
 	return out.Secret
 }
@@ -284,7 +284,7 @@ func NewP3Env(t *testing.T) *opsEnv {
 	return o
 }
 
-// AppOf membuka aplikasi dari lingkungan yang diteruskan sebagai interface (tipe opsEnv tidak diekspor).
+// AppOf gets the app out of an environment that was passed as an interface (the type opsEnv is not exported).
 func AppOf(v any) *core.App { return v.(*opsEnv).App }
 
 func (o *opsEnv) WaitJob(id int64) store.JobRow {
@@ -303,7 +303,7 @@ func JobID(t *testing.T, body string) int64 {
 	t.Helper()
 	var m struct{ Job int64 }
 	if err := json.Unmarshal([]byte(body), &m); err != nil || m.Job == 0 {
-		t.Fatalf("tidak ada id job: %s", body)
+		t.Fatalf("no job id: %s", body)
 	}
 	return m.Job
 }
@@ -397,7 +397,7 @@ const FakeSys = `case "$1 $2" in
 *) echo "ok $1 $2";;
 esac`
 
-// opsEnv: env login + `lab` palsu yang mencatat argv dan stdin, HOME dan folder situs sementara.
+// opsEnv: a signed-in env + a fake `lab` that records argv and stdin, a temporary HOME and site folder.
 type opsEnv struct {
 	*env
 	log    string
@@ -429,10 +429,10 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 	e.App.LabBin, e.App.Home, e.App.SitesDir = filepath.Join(filepath.Dir(here), "testdata/lab"), home, filepath.Join(home, "sites")
 	e.App.ApacheDir = filepath.Join(home, "apache", "sites")
 	e.App.Root, e.App.Wwwroot = home, filepath.Join(home, "Developer")
-	e.App.NginxDir, e.App.CertDir = filepath.Join(home, "nginx"), filepath.Join(home, "certs") // tes tidak boleh menulis ke config mesin
+	e.App.NginxDir, e.App.CertDir = filepath.Join(home, "nginx"), filepath.Join(home, "certs") // tests must not write to the config of the machine
 	e.App.LogDir, e.App.ErrLog = filepath.Join(home, "logs"), filepath.Join(home, "error.log")
 	e.App.Timeout = 5 * time.Second
-	e.App.ProbeAddr = "" // tes tidak boleh menyentuh jaringan
+	e.App.ProbeAddr = "" // tests must not touch the network
 	os.WriteFile(filepath.Join(home, "sites/demo.conf"), []byte("server {\n    root "+home+"/Developer/proj/public;\n    fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-8.4.sock;\n}"), 0o644)
 	os.WriteFile(filepath.Join(home, "sites/api.conf"), []byte("server { location / { proxy_pass http://127.0.0.1:3000; } }"), 0o644)
 	os.WriteFile(filepath.Join(home, "sites/home.conf"), []byte("server {\n    root /x;\n}"), 0o644)
@@ -440,7 +440,7 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 	return o
 }
 
-// SetLab mengganti isi `lab` tiruan tes ini (skrip sh). Jangan menulis ke App.LabBin: itu peluncur bersama (testdata/lab).
+// SetLab replaces the content of this test's fake `lab` (an sh script). Do not write to App.LabBin: that is the shared launcher (testdata/lab).
 func (o *opsEnv) SetLab(script string) {
 	o.t.Helper()
 	if err := os.WriteFile(filepath.Join(o.Home, "lab.sh"), []byte(script), 0o600); err != nil {
@@ -475,17 +475,17 @@ type env struct {
 	App    *core.App
 	h      http.Handler
 	Secret []byte
-	clock  atomic.Int64 // jam tiruan, UnixNano; lihat Now
+	clock  atomic.Int64 // fake clock, UnixNano; see Now
 	Codes  []string
 	Dbp    string
 }
 
-// Now, SetNow, Advance: jam tiruan panel. Pekerjaan latar ikut membacanya, jadi tidak boleh berupa medan biasa (data race).
+// Now, SetNow, Advance: the fake clock of the panel. Background jobs read it too, so it must not be a plain field (data race).
 func (e *env) Now() time.Time          { return time.Unix(0, e.clock.Load()) }
 func (e *env) SetNow(t time.Time)      { e.clock.Store(t.UnixNano()) }
 func (e *env) Advance(d time.Duration) { e.clock.Add(int64(d)) }
 
-// adminHash: sandi admin tes dengan argon2id murah. Parameternya tersimpan di hash, jadi login tes tetap lewat VerifyPassword yang asli.
+// adminHash: the test admin password with cheap argon2id. The parameters are stored in the hash, so a test sign-in still goes through the real VerifyPassword.
 var adminHash = func() string {
 	salt, enc := []byte("garam-untuk-tes!"), base64.RawStdEncoding.EncodeToString
 	return "$argon2id$v=19$m=64,t=1,p=1$" + enc(salt) + "$" + enc(argon2.IDKey([]byte("kata-sandi-panjang-123"), salt, 1, 64, 1, 32))
@@ -609,7 +609,7 @@ case "$1 $2" in
 *) echo "ok $1 $2";;
 esac`
 
-// siteEnv: opsEnv + direktori nginx/cert/log sementara dan situs yang bisa disunting.
+// siteEnv: opsEnv + temporary nginx/cert/log directories and sites that can be edited.
 func NewSiteEnv(t *testing.T) *opsEnv {
 	t.Helper()
 	o := NewOpsEnv(t, fakeNginx)
@@ -642,7 +642,7 @@ func JsonStrict(s string, v any) error {
 	return decodeJSONString(s, v)
 }
 
-// Base menghasilkan config sah yang kemudian dirusak satu hal per kasus.
+// Base returns a valid config that is then broken in one way per case.
 func (o *opsEnv) Base() string {
 	return "server {\n    listen 80;\n    server_name toko.lab;\n    include " + o.App.NginxDir + "/snippets/tailnet_only.conf;\n    return 301 https://$host$request_uri;\n}\nserver {\n    listen 443 ssl;\n    server_name toko.lab;\n    include " + o.App.NginxDir + "/snippets/tailnet_only.conf;\n    ssl_certificate " + o.App.CertDir + "/toko.lab.pem;\n    ssl_certificate_key " + o.App.CertDir + "/toko.lab-key.pem;\n    root " + o.Public() + ";\n    location / { try_files $uri =404; }\n}\n"
 }

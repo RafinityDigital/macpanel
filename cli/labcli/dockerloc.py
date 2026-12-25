@@ -1,24 +1,24 @@
-"""lab docker location: di disk mana data Docker (disk data VM Colima) disimpan, dan memindahkannya.
+"""lab docker location: on which disk the Docker data (the data disk of the Colima VM) is stored, and moving it.
 
-Yang dipindah hanya folder disk data Colima (`~/.colima/_lima/_disks/colima`, berisi `datadisk`: image, container, volume).
-Disk boot VM dan konfigurasi Colima tetap di internal. Program Homebrew dan database native tidak pernah dipindah.
+Only the folder of the Colima data disk is moved (`~/.colima/_lima/_disks/colima`, with the `datadisk`: images, containers, volumes).
+The boot disk of the VM and the Colima configuration stay on the internal disk. Homebrew programs and native databases are never moved.
 
-Urutan `move` (tiap langkah dicek, tidak ada yang dihapus):
-  1. validasi tujuan: Internal, atau disk eksternal yang sedang terpasang, APFS, bisa ditulis, ruang cukup;
-  2. hentikan Docker bila sedang berjalan (cara yang sama dengan tombol Stop panel);
-  3. salin ke folder sementara di tujuan, bandingkan per byte (`cmp`), lalu ganti nama ke nama akhirnya;
-  4. alihkan: `_disks/colima` menjadi symlink ke tujuan (eksternal) atau folder asli (internal), dalam satu langkah;
-     lokasi lama TIDAK dihapus, dicatat sebagai cadangan di ~/.config/macminiops/docker-location.json;
-  5. nyalakan Docker lagi bila tadi berjalan dan pastikan container yang tadi jalan jalan lagi.
-     Bila Docker gagal menyala, pengalihan dibatalkan (kembali ke lokasi lama) dan Docker dinyalakan dari sana.
-Cadangan hanya dihapus lewat `lab docker location forget-backup` (panel meminta konfirmasi).
+Order of `move` (every step is checked, nothing is deleted):
+  1. validate the target: Internal, or an external disk that is mounted now, APFS, writable, with enough space;
+  2. stop Docker when it is running (the same way as the Stop button of the panel);
+  3. copy to a temporary folder on the target, compare byte by byte (`cmp`), then rename it to its final name;
+  4. switch over: `_disks/colima` becomes a symlink to the target (external) or the real folder (internal), in one step;
+     the old location is NOT deleted, it is recorded as a backup in ~/.config/macminiops/docker-location.json;
+  5. start Docker again when it was running before and make sure that the containers that were running run again.
+     When Docker does not start, the switch is undone (back to the old location) and Docker is started from there.
+The backup is only deleted by `lab docker location forget-backup` (the panel asks for confirmation).
 
-`_disks/colima` tidak boleh hilang sesaat pun: tanpa itu Colima membuat disk data baru yang KOSONG, dan LaunchAgent-nya bisa menyalakannya sendiri.
-Rencananya dicatat (`pending`) sebelum menyalin, jadi perintah yang mati di tengah dirapikan oleh pemindahan berikutnya.
+`_disks/colima` must not be missing for a single moment: without it Colima creates a new, EMPTY data disk, and its LaunchAgent may start it by itself.
+The plan is recorded (`pending`) before the copy, so a command that dies halfway is tidied up by the next move.
 
-ExFAT/FAT tidak diterima: disk VM butuh file sparse dan izin POSIX. Disk eksternal juga harus terpasang sebelum Docker
-dinyalakan (dijaga oleh `datadisk_problem` di `lab service start` dan pembungkus LaunchAgent), dan macOS meminta izin
-"Removable Volumes" untuk colima saat pertama kali membacanya.
+ExFAT/FAT is not accepted: the VM disk needs sparse files and POSIX permissions. The external disk must also be mounted before Docker is started
+(guarded by `datadisk_problem` in `lab service start` and by the wrapper of the LaunchAgent), and macOS asks for the "Removable Volumes" permission for
+colima the first time it reads the disk.
 """
 
 import argparse
@@ -48,7 +48,7 @@ def _fail(e):
 
 
 def _alloc(d, strict=False):
-    """Byte terpakai nyata (blok) semua file di folder disk data. Folder tidak ada = 0; `strict`: folder yang tidak terbaca melempar OSError."""
+    """Bytes really in use (blocks) by all files in the data disk folder. No folder = 0; `strict`: a folder that is not readable raises OSError."""
     total = 0
     for root, _dirs, files in os.walk(d, onerror=_fail if strict else None):
         for f in files:
@@ -69,7 +69,7 @@ def _mount_of(path, vols):
 
 
 def current(vols, link=None):
-    """Lokasi sekarang: {kind: internal|external|missing|broken, path, mount, name}."""
+    """The current location: {kind: internal|external|missing|broken, path, mount, name}."""
     link = LINK if link is None else link
     if link.is_symlink():
         target = Path(os.readlink(link))
@@ -92,12 +92,11 @@ VOLUMES = Path("/Volumes")
 
 
 def datadisk_problem(link=None, ismount=None):
-    """Alasan Docker TIDAK boleh dinyalakan sekarang, atau "" bila aman.
+    """The reason why Docker must NOT be started now, or "" when it is safe.
 
-    Bila disk data Colima adalah symlink ke disk eksternal yang belum terpasang, `colima start` tetap menyalakan VM tanpa
-    disk datanya dan memperbesar disk boot VM; setelah disk eksternal terpasang setiap start gagal ("disk shrinking is not
-    supported"). Nama disk dibaca dari target symlink, tidak ditulis mati. Disk data internal (folder biasa) atau belum ada
-    (Colima belum pernah dinyalakan) selalu boleh."""
+    When the Colima data disk is a symlink to an external disk that is not mounted, `colima start` still starts the VM without its data disk and enlarges
+    the boot disk of the VM; once the external disk is mounted, every start fails ("disk shrinking is not supported"). The name of the disk is read from
+    the target of the symlink, not hard-coded. An internal data disk (an ordinary folder) or none yet (Colima was never started) is always allowed."""
     link = LINK if link is None else link
     if not link.is_symlink():
         return ""
@@ -110,7 +109,7 @@ def datadisk_problem(link=None, ismount=None):
     if rel is not None and rel.parts:
         vol = VOLUMES / rel.parts[0]
         if not (ismount or os.path.ismount)(str(vol)):
-            # Kedua pesan ini terdaftar di katalog galat (internal/core/errtexts.go) supaya UI menerjemahkannya: ubah bersama.
+            # Both messages are listed in the error catalog (internal/core/errtexts.go) so that the UI can translate them: change them together.
             disk = rel.parts[0]
             return (
                 f"disk eksternal '{disk}' yang menyimpan data Docker belum terpasang ({vol}). "
@@ -122,7 +121,7 @@ def datadisk_problem(link=None, ismount=None):
 
 
 def candidates(vols, need, cur):
-    """Tujuan yang bisa dipilih. Tiap entri punya ok + kode alasan bila tidak bisa (current|fs|readonly|space), ditampilkan, bukan disembunyikan."""
+    """Targets that can be chosen. Every entry has ok + a reason code when it cannot be chosen (current|fs|readonly|space); it is shown, not hidden."""
     iv = next((v for v in vols if v.get("kind") == "internal"), {})
     ifree = iv.get("free") if isinstance(iv.get("free"), int) else None
     ireason = "current" if cur["kind"] == "internal" else "space" if ifree is not None and ifree < need + HEADROOM else ""
@@ -161,7 +160,8 @@ def save_state(d, p=None):
 
 
 def _sig(d):
-    """Ciri disk data (ukuran dan waktu ubah; salinan cp -p sama). Nama disk bukan identitas: folder di disk lain yang bernama sama bukan milik kita."""
+    """Signature of the data disk (size and modification time; a cp -p copy has the same one). The name of a disk is not an identity: a folder on another disk
+    with the same name does not belong to the panel."""
     try:
         st = (Path(d) / "datadisk").stat()
         return [st.st_size, int(st.st_mtime)]
@@ -170,9 +170,9 @@ def _sig(d):
 
 
 def backup_info(st, cur):
-    """Cadangan yang tercatat dan masih ada. Tidak pernah sama dengan lokasi aktif."""
+    """The backup that is recorded and still exists. Never the same as the active location."""
     b = st.get("backup")
-    if not isinstance(b, str) or not b or (st.get("pending") and cur["path"] != st.get("to")):  # terputus sebelum dialihkan: belum ada cadangan
+    if not isinstance(b, str) or not b or (st.get("pending") and cur["path"] != st.get("to")):  # interrupted before the switch: there is no backup yet
         return None
     p = Path(b)
     if p.is_symlink() or not p.is_dir() or not (p / "datadisk").exists() or (st.get("sig") and _sig(p) != st["sig"]):
@@ -192,7 +192,7 @@ def _vols():
 
 
 def _docker_running():
-    """Docker yang macet BUKAN Docker yang mati: VM-nya masih membuka disk data, jadi jangan disalin atau dilepas."""
+    """A stuck Docker is NOT a stopped Docker: its VM still has the data disk open, so do not copy or unmount it."""
     from labcli.docker import ping
 
     st = ping()
@@ -209,8 +209,8 @@ def _containers():
 
 
 def _svc(act):
-    """Nyalakan/hentikan Docker lewat jalur yang sama dengan tombol panel. Galat dikembalikan, bukan menghentikan program. Keluarannya ditampung:
-    panel yang dimuat ulang menutup pipanya, dan print di dalamnya tidak boleh memutus pemindahan."""
+    """Start/stop Docker by the same path as the button of the panel. An error is returned and does not end the program. The output is captured: a panel that
+    is reloaded closes its pipe, and a print in there must not cut off the move."""
     from labcli.services import service
 
     out = io.StringIO()
@@ -251,7 +251,7 @@ def _step(n, msg):
 
 
 def _drop(p):
-    """Buang salinan kita sendiri: folder, atau tautan sisa pengalihan."""
+    """Remove a copy that was made here: a folder, or a link left over from the switch."""
     if p.is_symlink():
         p.unlink()
     elif p.exists():
@@ -259,11 +259,11 @@ def _drop(p):
 
 
 def _swap(a, b):
-    """Tukar dua nama dalam satu langkah (RENAME_SWAP, APFS): tidak ada saat di mana salah satunya hilang."""
+    """Swap two names in one step (RENAME_SWAP, APFS): there is no moment in which one of them is missing."""
     f = getattr(ctypes.CDLL(None), "renamex_np", None)
     if f and f(os.fsencode(a), os.fsencode(b), ctypes.c_uint(2)) == 0:
         return
-    tmp = a.with_name(a.name + ".tukar")  # sistem berkas tanpa penukaran: tiga langkah biasa
+    tmp = a.with_name(a.name + ".tukar")  # file system without a swap: three ordinary steps
     a.rename(tmp)
     try:
         b.rename(a)
@@ -274,11 +274,11 @@ def _swap(a, b):
 
 
 def _relink(new, park=None):
-    """Jadikan `new` lokasi aktif: folder di _disks menjadi LINK itu sendiri, folder di disk lain ditunjuk LINK. Folder data yang tadinya menempati LINK
-    pindah ke `park`."""
+    """Make `new` the active location: a folder in _disks becomes LINK itself, a folder on another disk is what LINK points to. The data folder that was at
+    LINK moves to `park`."""
     if new.parent == DISKS:
         _swap(LINK, new)
-        new.unlink()  # sekarang berisi tautan lama
+        new.unlink()  # now holds the old link
     elif LINK.is_symlink():
         tmp = DISKS / "colima.link"
         tmp.unlink(missing_ok=True)
@@ -294,7 +294,7 @@ def _relink(new, park=None):
 
 
 def _settle(cur):
-    """Rapikan pemindahan yang mati di tengah, lalu kembalikan catatannya. Salinan yang belum pernah dipakai dibuang; yang sudah dialihkan tinggal dicatat."""
+    """Tidy up a move that died halfway and return the record. A copy that was never used is removed; one already switched over only has to be recorded."""
     st = load_state()
     p = st.pop("pending", None)
     if not p:
@@ -314,7 +314,7 @@ def _settle(cur):
 
 
 class _Stop(Exception):
-    """Sebab pemindahan dibatalkan sebelum dialihkan."""
+    """The reason why the move was canceled before the switch."""
 
 
 def _copy(src, work):
@@ -359,11 +359,11 @@ def _move(a):
     if os.path.lexists(final):
         die(f"folder tujuan sudah ada: {final}. Pindahkan atau hapus dulu agar tidak tertimpa")
     work = final.with_name(final.name + ".partial")
-    try:  # sebelum Docker dihentikan: macOS bisa menolak disk eksternal walau izin berkasnya benar
+    try:  # before Docker is stopped: macOS can refuse an external disk even when its file permissions are right
         work.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryFile(dir=work.parent):
             pass
-        _drop(work)  # sisa salinan setengah jadi milik perintah ini sendiri, tidak pernah dipakai Docker
+        _drop(work)  # half-finished copy left over from this command itself, never used by Docker
         was_running = _docker_running()
     except (OSError, subprocess.SubprocessError) as e:
         die(f"tujuan {c['name']} tidak bisa ditulis atau Docker tidak menjawab ({getattr(e, 'strerror', None) or e}); Docker tidak dihentikan dan tidak ada yang diubah")
@@ -381,7 +381,7 @@ def _move(a):
         else:
             _step(2, "Docker sudah berhenti")
         if (src / "in_use_by").is_symlink():
-            # Lima menandai disk yang sedang dipakai VM; menyalin disk yang masih terbuka menghasilkan salinan rusak
+            # Lima marks a disk that a VM is using; copying a disk that is still open gives a damaged copy
             raise _Stop("disk data masih dipakai VM (in_use_by); pastikan Docker benar-benar berhenti lalu coba lagi")
         save_state(dict(pending=str(final), sig=_sig(src), backup=str(backup), at=int(time.time()), to=str(LINK if a.target == "internal" else final), **{"from": cur["path"]}))
         _step(3, "menyalin dan membandingkan per byte (bisa beberapa menit di disk USB)")
@@ -409,7 +409,7 @@ def _move(a):
     _step(5, "menyalakan Docker dari lokasi baru")
     err = start()
     if err:
-        # Batalkan pengalihan: kembali ke lokasi lama yang utuh, lalu nyalakan dari sana. Dihentikan dulu, karena launchd masih mencoba dengan salinan baru.
+        # Undo the switch: back to the old, intact location, then start from there. Stopped first, because launchd is still trying with the new copy.
         _svc("stop")
         _relink(backup, final)
         save_state({"backup": str(final), "sig": _sig(final), "at": int(time.time()), "from": str(final), "to": cur["path"], "failed": True})

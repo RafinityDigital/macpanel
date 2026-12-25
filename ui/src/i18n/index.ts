@@ -2,14 +2,14 @@ import { useSyncExternalStore } from "react";
 import idBase from "./locales/id";
 import enBase from "./locales/en";
 
-// Kamus dibagi: berkas dasar (locales/id.ts, en.ts) + potongan per area (locales/parts/<area>.id.ts, <area>.en.ts) yang dimuat otomatis.
-// Satu area = satu berkas sehingga banyak orang bisa menerjemahkan bersamaan tanpa konflik. Kunci dijaga tes (i18n.test.ts), bukan tipe.
+// The dictionary is split: base files (locales/id.ts, en.ts) + parts per area (locales/parts/<area>.id.ts, <area>.en.ts), which are loaded automatically.
+// One area = one file, so that many people can translate at the same time without conflicts. The keys are guarded by a test (i18n.test.ts), not by types.
 const gather = (mods: Record<string, { default: Record<string, string> }>) => Object.assign({}, ...Object.values(mods).map((m) => m.default)) as Record<string, string>;
 const id: Record<string, string> = { ...idBase, ...gather(import.meta.glob("./locales/parts/*.id.ts", { eager: true })) };
 const en: Record<string, string> = { ...enBase, ...gather(import.meta.glob("./locales/parts/*.en.ts", { eager: true })) };
 
-// Menambah bahasa: salin locales/id.ts menjadi locales/<kode>.ts, terjemahkan nilainya, lalu daftarkan satu baris di LOCALES.
-// Tes i18n.test.ts menjaga setiap bahasa punya kunci yang sama dengan id (bahasa dasar) dan placeholder {x} yang sama.
+// To add a language: copy locales/id.ts to locales/<code>.ts, translate the values, then register one line in LOCALES. The test i18n.test.ts makes sure that
+// every language has the same keys as id (the base language) and the same {x} placeholders.
 export type Messages = Record<string, string>;
 export const LOCALES: Record<string, { label: string; native: string; messages: Messages }> = {
   id: { label: "Indonesian", native: "Bahasa Indonesia", messages: id },
@@ -19,17 +19,17 @@ export const DEFAULT_LANG = "id";
 const KEY = "panel-lang";
 export type Key = string;
 
-let mem: string | null = null; // cadangan bila penyimpanan terblokir
+let mem: string | null = null; // fallback when storage is blocked
 const subs = new Set<() => void>();
 export const isLang = (v: unknown): v is string => typeof v === "string" && Object.prototype.hasOwnProperty.call(LOCALES, v);
 
-/** Urutan: pilihan tersimpan di browser (diselaraskan dengan akun saat masuk) > bahasa browser > bawaan. */
+/** Order: the choice stored in the browser (synchronized with the account at sign-in) > browser language > default. */
 export function currentLang(): string {
   let s: string | null = null;
   try {
     s = localStorage.getItem(KEY);
   } catch {
-    /* penyimpanan terblokir (mode privat) */
+    /* storage is blocked (private mode) */
   }
   if (!s) s = mem;
   if (isLang(s)) return s;
@@ -43,13 +43,13 @@ export function setLang(l: string) {
   try {
     localStorage.setItem(KEY, l);
   } catch {
-    /* tetap berlaku untuk sesi ini */
+    /* still applies to this session */
   }
   if (typeof document !== "undefined") document.documentElement.lang = l;
   subs.forEach((f) => f());
 }
 
-// Akhiran domain lokal global (.lab, .test, ...). Sumbernya server (/api/me); sebelum masuk ditebak dari alamat panel.<akhiran>.
+// The global local-domain suffix (.lab, .test, ...). It comes from the server (/api/me); before sign-in it is guessed from the address panel.<suffix>.
 let tldMem = "";
 const TLD_OK = /^[a-z]([a-z0-9-]{0,18}[a-z0-9])?(\.[a-z]([a-z0-9-]{0,18}[a-z0-9])?){0,2}$/;
 const guessTld = () => {
@@ -64,12 +64,13 @@ export function setTld(v: string | undefined | null) {
   }
 }
 
-/** Ganti {nama} dari vars; {tld} terisi otomatis dengan akhiran domain lokal yang berlaku bila tidak diberikan. */
+/** Replaces {name} from vars; {tld} is filled automatically with the current local domain suffix when it is not given. */
 export function format(msg: string, vars?: Record<string, string | number>): string {
   return msg.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : k === "tld" ? currentTld() : m));
 }
 
-/** Jamak: bila vars.n angka dan ada kunci "<key>.one", bentuk itu dipakai saat Intl.PluralRules(bahasa) menyebut "one". Bahasa lain boleh menambah ".few"/".many". */
+/** Plurals: if vars.n is a number and the key "<key>.one" exists, that form is used when Intl.PluralRules(language) says "one". Other languages may add
+ *  ".few"/".many". */
 export function translate(lang: string, key: Key, vars?: Record<string, string | number>): string {
   const msgs = LOCALES[lang]?.messages ?? LOCALES[DEFAULT_LANG].messages;
   let k: string = key;
@@ -79,7 +80,7 @@ export function translate(lang: string, key: Key, vars?: Record<string, string |
       const form = new Intl.PluralRules(lang).select(n);
       if (form !== "other" && `${key}.${form}` in msgs) k = `${key}.${form}`;
     } catch {
-      /* kode bahasa tak dikenal Intl: pakai bentuk dasar */
+      /* a language code Intl does not know: use the base form */
     }
   }
   const m = (msgs as Record<string, string>)[k] ?? (LOCALES[DEFAULT_LANG].messages as Record<string, string>)[k] ?? key;
@@ -88,14 +89,14 @@ export function translate(lang: string, key: Key, vars?: Record<string, string |
 
 export const t = (key: Key, vars?: Record<string, string | number>) => translate(currentLang(), key, vars);
 
-/** Hook: komponen dirender ulang saat bahasa berganti. */
+/** Hook: the component is rendered again when the language changes. */
 export function useT() {
   const lang = useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), currentLang);
   return (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
 }
 export const useLang = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), currentLang);
 
-/** Tag locale untuk Intl/tanggal. id->id-ID, en->en-US; bahasa lain memakai kodenya sendiri. */
+/** Locale tag for Intl/dates. id->id-ID, en->en-US; other languages use their own code. */
 export const localeTag = () => ({ id: "id-ID", en: "en-US" } as Record<string, string>)[currentLang()] ?? currentLang();
-/** Pemisah desimal bahasa saat ini (koma untuk id, titik untuk en). */
+/** Decimal separator of the current language (comma for id, period for en). */
 export const decimalSep = () => (1.5).toLocaleString(localeTag()).charAt(1);

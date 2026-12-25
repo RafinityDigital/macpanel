@@ -6,14 +6,14 @@ import { currentLang, useLang, useT } from "../../i18n";
 import ErrorBoundary from "../../ErrorBoundary";
 import { fromDatabases, fromDocs, fromServices, fromSites, fromTasks, GROUP_ORDER, PAGES, rank, type Group, type Item } from "./model";
 
-// Ikon per jenis hasil, dipilih sesuai isinya: Compass = halaman, Globe = situs, Server = layanan, Database, Cog = tugas, BookOpen = dokumen.
+// Icon per kind of result, chosen to match the content: Compass = page, Globe = site, Server = service, Database, Cog = task, BookOpen = document.
 const ICON: Record<Group, typeof Globe> = { Halaman: Compass, Website: Globe, Layanan: Server, Database: Database, Tugas: Cog, Dokumen: BookOpen };
 
 const TTL = 60_000;
 let cache: { at: number; lang: string; items: Item[]; failed: number } | null = null;
 
 async function loadIndex(): Promise<{ items: Item[]; failed: number }> {
-  // Hasil yang sebagian gagal tidak dipakai ulang (buka lagi = coba lagi), dan keterangan tiap baris mengikuti bahasa saat dimuat.
+  // A partly failed result is not reused (open again = try again), and the description of each row follows the language at load time.
   if (cache && cache.failed === 0 && cache.lang === currentLang() && Date.now() - cache.at < TTL) return cache;
   const src = await Promise.allSettled([
     get<{ sites: Parameters<typeof fromSites>[0] }>("/api/sites").then((d) => fromSites(d.sites)),
@@ -30,14 +30,14 @@ async function loadIndex(): Promise<{ items: Item[]; failed: number }> {
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 
-/** Tombol di bilah atas + dialog pencarian. Ctrl/Cmd+K membuka dari mana saja; "/" membuka bila tidak sedang mengetik. */
+/** Button in the top bar + the search dialog. Ctrl/Cmd+K opens it from anywhere; "/" opens it when not typing. */
 export default function GlobalSearch({ role }: { role: string }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((o) => !o && !document.body.classList.contains("modal-open")); // tidak menumpuk di atas dialog lain (konfirmasi, kata sandi ulang)
+        setOpen((o) => !o && !document.body.classList.contains("modal-open")); // does not stack on top of another dialog (confirmation, password prompt)
       } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !document.body.classList.contains("modal-open")) {
         e.preventDefault();
         setOpen(true);

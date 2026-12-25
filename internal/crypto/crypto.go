@@ -26,8 +26,8 @@ const (
 	argonP = 2
 )
 
-// argonSlots: paling banyak 2 perhitungan sekaligus (2 x 64 MiB). Login datang dari klien yang belum dikenal; tanpa batas ini ledakan login
-// memakan 64 MiB per koneksi. Yang lain menunggu giliran, sekitar 0,1 detik per perhitungan.
+// argonSlots: at most 2 computations at a time (2 x 64 MiB). Logins come from clients that are not known yet; without this limit a burst of logins takes 64 MiB
+// per connection. The others wait for their turn, about 0.1 seconds per computation.
 var argonSlots = make(chan struct{}, 2)
 
 func argonKey(pw string, salt []byte, t, m uint32, p uint8, n uint32) []byte {
@@ -85,7 +85,7 @@ func TotpAt(secret []byte, step int64) string {
 	return fmt.Sprintf("%06d", code)
 }
 
-// VerifyTOTP menerima langkah sekarang dan +-1, tetapi menolak langkah <= lastStep (anti-replay).
+// VerifyTOTP accepts the current step and +-1, but rejects a step <= lastStep (anti-replay).
 func VerifyTOTP(secret []byte, code string, now time.Time, lastStep int64) (int64, bool) {
 	if len(code) != 6 {
 		return 0, false

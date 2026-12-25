@@ -11,8 +11,8 @@ import (
 	"syscall"
 )
 
-// OffsiteInfo: keadaan salinan offsite (disk eksternal). Sumber kebenaran sama dengan `lab backup dest status`:
-// catatan sinkron terakhir dari backup.sh (offsite-last.json) + tujuan di backup-dest.conf.
+// OffsiteInfo: the state of the offsite copy (external disk). Same source of truth as `lab backup dest status`: the last sync record from backup.sh
+// (offsite-last.json) + the destination in backup-dest.conf.
 type OffsiteInfo struct {
 	Configured bool   `json:"configured"`
 	OK         bool   `json:"ok"`
@@ -28,7 +28,7 @@ var (
 	reBackDir = regexp.MustCompile(`(?m)^BACKUP_DIR=(/Volumes/[A-Za-z0-9._@+ -]{1,80}(?:/[A-Za-z0-9._@+ -]{1,80}){0,3})$`)
 )
 
-// backupSchedule membaca backup.conf: jadwal otomatis aktif atau tidak, dan tiap berapa hari. Rusak/tidak ada = aktif, harian.
+// backupSchedule reads backup.conf: whether the automatic schedule is on, and every how many days. Damaged/missing = on, daily.
 func backupSchedule(home string) (auto bool, every int) {
 	auto, every = true, 1
 	b, err := os.ReadFile(filepath.Join(home, ".config/macminiops/backup.conf"))
@@ -86,7 +86,7 @@ func offsiteInfo(home string, now int64) *OffsiteInfo {
 	return o
 }
 
-// backupLocation: lokasi backup aktif dari backup-dest.conf ("" = disk internal). Nilai yang tidak lolos pola dianggap internal.
+// backupLocation: the active backup location from backup-dest.conf ("" = internal disk). A value that does not match the pattern counts as internal.
 func backupLocation(home string) string {
 	b, err := os.ReadFile(filepath.Join(home, ".config/macminiops/backup-dest.conf"))
 	if err != nil {
@@ -99,7 +99,7 @@ func backupLocation(home string) string {
 	return string(m[1])
 }
 
-// isMountedDir: folder lokasi ada DAN volume /Volumes/<disk>-nya benar-benar terpasang (beda perangkat dari /Volumes), bukan sisa folder kosong.
+// isMountedDir: the location folder exists AND its volume /Volumes/<disk> is really mounted (a different device than /Volumes), not a leftover empty folder.
 func isMountedDir(loc string) bool {
 	parts := strings.Split(loc, "/") // "", "Volumes", "<disk>", ...
 	if len(parts) < 3 {
@@ -114,7 +114,7 @@ func isMountedDir(loc string) bool {
 	return err == nil && st.IsDir()
 }
 
-// databaseNames: nama mesin database untuk ditampilkan; urutan dan id sama dengan dbver.DUMPS di cli.
+// databaseNames: names of the database engines for display; the order and the ids are the same as dbver.DUMPS in cli.
 func databaseNames(ids []string) (out []string) {
 	for _, e := range [][2]string{{"pgsql", "PostgreSQL"}, {"mysql", "MySQL"}, {"mariadb", "MariaDB"}} {
 		if slices.Contains(ids, e[0]) {
@@ -131,7 +131,7 @@ func databaseNames(ids []string) (out []string) {
 
 var dockerProjectRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,60}$`)
 
-// manifestSkipped: mesin database yang tidak ikut satu backup. Backup lama tidak mencatatnya: isinya selalu lengkap.
+// manifestSkipped: the database engines that were left out of one backup. Old backups do not record this: they are always complete.
 func manifestSkipped(dir string) []string {
 	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
@@ -146,7 +146,7 @@ func manifestSkipped(dir string) []string {
 	return databaseNames(m.Skipped)
 }
 
-// catalogNewest: backup terbaru yang tercatat di katalog (disk internal) untuk satu lokasi; dipakai saat disk lokasinya dicabut.
+// catalogNewest: the newest backup recorded in the catalog (internal disk) for one location; used when the disk of that location is unplugged.
 func catalogNewest(home, loc string) (at int64, name string, count int, skipped []string) {
 	b, err := os.ReadFile(filepath.Join(home, ".config/macminiops/backup-catalog.json"))
 	if err != nil {

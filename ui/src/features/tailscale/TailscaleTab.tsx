@@ -9,7 +9,7 @@ import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 import { actionsFor, osName, phase, shortName, sortDevices, viaApp, type Action, type Phase, type TsDevice, type TsInfo } from "./model";
 
-// Ikon: Waypoints = jalur tailnet, MonitorSmartphone = perangkat, SquareTerminal = perintah untuk dijalankan sendiri.
+// Icons: Waypoints = tailnet path, MonitorSmartphone = devices, SquareTerminal = commands to run yourself.
 
 export default function TailscaleTab() {
   const t = useT();
@@ -29,7 +29,7 @@ export default function TailscaleTab() {
           <EmptyState kind="off" compact icon={MonitorSmartphone} title={t("empty.tsdev.t")} desc={t("empty.tsdev.d")} />
         </Card>
       )}
-      {/* Tanpa data tidak ada perintah: "jalankan Tailscale" untuk layanan yang mungkin sedang berjalan hanya menyesatkan. */}
+      {/* No data, no commands: "start Tailscale" for a service that may well be running is only misleading. */}
       {d && p && !viaApp(d) && <Manage p={p} />}
     </div>
   );
@@ -40,7 +40,7 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
   const n = d.tailnet;
   const app = viaApp(d);
   const offline = p === "running" && !!n && !n.self_online;
-  // Tailscale.app diatur lewat aplikasinya, jadi langkahnya menyebut aplikasi itu, bukan perintah.
+  // Tailscale.app is controlled through the app itself, so the step names that app, not a command.
   const next = app && (offline || p !== "running") ? `system.ts.app.${offline ? "offline" : p}` : `system.ts.next.${offline ? "offline" : p}`;
   return (
     <div className="stack">
@@ -48,7 +48,7 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
       <p>{t(next)}</p>
       {p === "unknown" && d.error && <Alert tone="warn">{errMsg(d.error)}</Alert>}
       {n && n.health.length > 0 && <Alert tone="warn">{t("system.ts.health", { list: n.health.join("; ") })}</Alert>}
-      {/* Hanya saat sudah tersambung: selain itu ada satu hal yang harus dibereskan lebih dulu, dan dua saran sekaligus membingungkan. */}
+      {/* Only when connected: otherwise one thing has to be fixed first, and two suggestions at once are confusing. */}
       {p === "running" && !offline && !app && !d.daemon_plist && (
         <Alert tone="warn">
           <div className="stack">

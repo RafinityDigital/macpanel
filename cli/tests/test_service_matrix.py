@@ -1,8 +1,8 @@
-"""Matriks aksi layanan: setiap layanan di katalog x start/stop/restart dijalankan dengan launchctl/brew tiruan.
+"""Matrix of service actions: every service in the catalog x start/stop/restart is run with a fake launchctl/brew.
 
-Tujuan: jalur kode per jenis layanan (brew, launchd, Docker, Cloudflare) tidak boleh crash. Bug nyata yang memicu tes ini:
-restart MySQL/PHP (brew) gagal 'UnboundLocalError: manual' karena variabel khusus Docker hanya dibuat di cabang launchd,
-dan baik pyright maupun pylint tidak menangkapnya. Tidak ada perintah sistem asli yang dijalankan.
+Purpose: the code paths per kind of service (brew, launchd, Docker, Cloudflare) must not crash. The real bug behind this test: restarting MySQL/PHP (brew)
+failed with 'UnboundLocalError: manual' because a variable only for Docker was created only in the launchd branch, and neither pyright nor pylint caught it.
+No real system command is run.
 """
 
 import argparse
@@ -62,17 +62,17 @@ IDS = [c["id"] for c in sv.CATALOG]
 def test_every_service_action_runs_without_crashing(fake, capsys, sid, act):
     c = sv.BY_ID[sid]
     fake.want["up"] = act != "stop"
-    if not c["ctl"]:  # sengaja ditolak (dnsmasq root, panel sendiri): harus pesan terkendali, bukan crash
+    if not c["ctl"]:  # refused on purpose (dnsmasq as root, the panel itself): must be a controlled message, not a crash
         with pytest.raises(SystemExit):
             sv.service(argparse.Namespace(act=act, id=sid, json=False, value=None))
         assert "tidak bisa dikendalikan" in capsys.readouterr().err
         return
     try:
         sv.service(argparse.Namespace(act=act, id=sid, json=False, value=None))
-    except SystemExit as e:  # die(): pesan galat terkendali, bukan crash Python
+    except SystemExit as e:  # die(): a controlled error message, not a Python crash
         pytest.fail(f"{sid} {act}: die({capsys.readouterr().err.strip()}) code={e.code}")
     out = capsys.readouterr().out
-    if sid == "cloudflared" and act != "start":  # stop = matikan akses publik semua situs (public.off ditiru, tanpa keluaran)
+    if sid == "cloudflared" and act != "start":  # stop = turn off the public access of all sites (public.off is faked, without output)
         return
     assert "OK" in out, f"{sid} {act}: keluaran tanpa OK: {out!r}"
 

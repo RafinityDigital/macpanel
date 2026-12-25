@@ -10,7 +10,7 @@ import { canReview, confirmMatches, keptNames, leavingHost, parseResult, phaseOf
 
 const LEVEL_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad" };
 
-// Ikon: Globe = domain, Network = DNS, ShieldCheck = sertifikat, TriangleAlert = perhatian, ArrowRight = nama lama -> baru, RotateCcw = batalkan.
+// Icons: Globe = domain, Network = DNS, ShieldCheck = certificate, TriangleAlert = attention, ArrowRight = old -> new name, RotateCcw = roll back.
 
 function CopyValue({ value, label }: { value: string; label: string }) {
   const t = useT();
@@ -28,7 +28,7 @@ function CopyValue({ value, label }: { value: string; label: string }) {
             setDone(true);
             setTimeout(() => setDone(false), 1500);
           } catch {
-            /* papan klip bisa diblokir */
+            /* the clipboard can be blocked */
           }
         }}
       >
@@ -39,8 +39,8 @@ function CopyValue({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Dialog yang meminta password sudo untuk satu aksi (selesaikan/batalkan migrasi). Password dibuang dari state segera setelah dikirim.
- *  `leaving`: halaman ini sedang dibuka lewat alamat yang akan dimatikan aksi itu. */
+/** Dialog that asks for the sudo password for one action (finish/roll back the migration). The password is dropped from the state right after it is sent.
+ *  `leaving`: this page is open through the address that the action will switch off. */
 function SudoDialog({ title, body, leaving, verb, busyText, onSubmit, onClose }: { title: string; body: string; leaving: { host: string; next: string } | null; verb: string; busyText: string; onSubmit: (pw: string) => Promise<void>; onClose: () => void }) {
   const t = useT();
   const [pw, setPw] = useState("");
@@ -135,7 +135,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
   const same = c.ok && c.tld === d.tld;
   const ip = d.dns.ip ?? "";
 
-  // Tombol Lanjut dan Kembali ikut terlepas saat langkahnya berganti: fokus pindah ke isian langkah itu, atau ke daftar langkahnya.
+  // The Continue and Back buttons are unmounted when the step changes: the focus moves to the field of that step, or to its list of steps.
   useEffect(() => {
     if (step === 1) steps.current?.focus();
     else first.current?.focus();
@@ -293,7 +293,7 @@ export default function DomainSection() {
   const [dlg, setDlg] = useState<"" | "change" | "finish" | "rollback">("");
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
-  // Alamat halaman ini baru saja dimatikan: tidak hilang sendiri, karena sesudahnya hanya tautan ini yang masih berguna.
+  // The address of this page was just switched off: this does not disappear by itself, because afterward only this link is still useful.
   const [left, setLeft] = useState<{ host: string; next: string } | null>(null);
   const d = q.data;
   const phase = d ? phaseOf(d) : "normal";

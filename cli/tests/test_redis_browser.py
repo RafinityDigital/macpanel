@@ -1,8 +1,8 @@
-"""Penelusur kunci Redis (`lab redis info|scan|get|del`): nilai biner, nama kunci aneh, database besar, dan server yang menolak.
+"""Redis key browser (`lab redis info|scan|get|del`): binary values, odd key names, large databases, and a server that refuses.
 
-`Cli` meniru redis-cli di tingkat subprocess; perilakunya dicatat dari redis-cli 8.12: tanpa -e, penolakan server keluar dengan kode 0 di stdout; --raw
-memisahkan elemen dengan baris baru tanpa mengutip; --json memberi satu nilai JSON berisi byte mentah. Tes bertanda live memastikannya dengan
-redis-server sungguhan di port sandbox.
+`Cli` imitates redis-cli at the subprocess level; its behavior was recorded from redis-cli 8.12: without -e, a refusal by the server exits with code 0 and
+goes to stdout; --raw separates elements with newlines without quoting; --json gives one JSON value with raw bytes. The tests marked live confirm this with
+a real redis-server on a sandbox port.
 """
 
 import fnmatch
@@ -61,7 +61,7 @@ class Cli:
                 v = self.reply(*args)
                 out += (v if args[0].upper() == b"INFO" or not js else dump(v)) + b"\n" if isinstance(v, bytes) else (dump(v) if js else flat(v)) + b"\n"
         if text:
-            out, err = out.decode("utf-8"), err.decode("utf-8")  # ketat, seperti subprocess
+            out, err = out.decode("utf-8"), err.decode("utf-8")  # strict, like subprocess
         return subprocess.CompletedProcess(cmd, rc, out, err)
 
     def reply(self, name, *a):
@@ -113,11 +113,11 @@ def run(capsys, act, arg=None, db=0):
     return json.loads(out) if act != "del" else out
 
 
-# ---------------------------------------------------------------- server menolak
+# ---------------------------------------------------------------- the server refuses
 
 
 def test_a_refused_delete_is_not_reported_as_done(cli, capsys):
-    """Disk penuh: Redis menolak semua penulisan (MISCONF). Dulu: "OK: MISCONF Redis is configured ... kunci dihapus", keluar 0."""
+    """Disk full: Redis refuses all writes (MISCONF). Before: "OK: MISCONF Redis is configured ... keys deleted", exit 0."""
     cli.data[b"a"] = (b"string", b"1")
     cli.refuse[b"DEL"] = b"MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk."
     with pytest.raises(SystemExit) as e:
@@ -144,11 +144,11 @@ def test_no_answer_and_no_redis_are_messages_not_tracebacks(cli, capsys, act, st
     assert want in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------- isi dan nama
+# ---------------------------------------------------------------- contents and names
 
 
 def test_binary_values_can_be_viewed(cli, capsys):
-    """Nilai biner biasa di Redis (igbinary, msgpack, gzip). Dulu satu byte non-UTF-8 membuat halamannya menjawab "kunci tidak ada"."""
+    """Binary values are normal in Redis (igbinary, msgpack, gzip). One non-UTF-8 byte used to make the page answer "the key does not exist"."""
     cli.data[b"b"] = (b"string", b"\xff\xd8\x00a")
     v = run(capsys, "get", "b")
     assert v["size"] == 4 and v["value"].startswith("\\xff\\xd8") and v["truncated"] is False
@@ -163,7 +163,7 @@ def test_a_long_text_is_not_cut_inside_a_character(cli, capsys):
 def test_only_a_value_that_is_cut_is_called_partial(cli, capsys):
     cli.data[b"s"] = (b"string", b"x" * 150)
     cli.data[b"l"] = (b"list", [b"y"] * 101)
-    assert run(capsys, "get", "s")["truncated"] is False, "150 byte tampil utuh; dulu selalu disebut sebagian"
+    assert run(capsys, "get", "s")["truncated"] is False, "150 bytes are shown in full; used to be called partial every time"
     assert run(capsys, "get", "l")["truncated"] is True
 
 
@@ -171,22 +171,22 @@ def test_one_odd_key_does_not_hide_the_others(cli, capsys):
     cli.data = {b"a": (b"string", b"1"), b"bin\xff\x00": (b"string", b"1"), b"dua\nbaris": (b"hash", [b"f", b"v"]), b"z": (b"list", [])}
     got = run(capsys, "scan")
     assert [(k["key"], k["type"]) for k in got["keys"]] == [("a", "string"), ("bin\\xff\x00", "string"), ("dua\nbaris", "hash"), ("z", "list")]
-    assert [k["ok"] for k in got["keys"]] == [True, False, False, True], "yang namanya tidak bisa dikirim kembali ditandai"
+    assert [k["ok"] for k in got["keys"]] == [True, False, False, True], "names that cannot be sent back should be marked"
 
 
 def test_a_huge_hash_is_not_read_whole(cli, capsys):
     cli.data[b"h"] = (b"hash", [x for i in range(50_000) for x in (b"f%d" % i, b"v")])
     real = cli.reply
-    cli.reply = lambda name, *a: pytest.fail("HGETALL membaca semuanya") if name.upper() == b"HGETALL" else real(name, *a)
+    cli.reply = lambda name, *a: pytest.fail("HGETALL reads everything") if name.upper() == b"HGETALL" else real(name, *a)
     v = run(capsys, "get", "h")
     assert v["size"] == 50_000 and v["truncated"] is True and v["value"].splitlines()[:2] == ["f0", "v"]
 
 
-# ---------------------------------------------------------------- database besar
+# ---------------------------------------------------------------- large databases
 
 
 def test_more_than_200_keys_says_there_are_more(cli, capsys):
-    """Dulu 350 kunci tampil sebagai 200 tanpa pemberitahuan, karena pindaiannya sendiri sudah selesai."""
+    """350 keys used to show as 200 without any notice, because the scan itself was already complete."""
     cli.data = {b"k%d" % i: (b"string", b"") for i in range(350)}
     got = run(capsys, "scan")
     assert len(got["keys"]) == 200 and got["more"] is True
@@ -195,14 +195,14 @@ def test_more_than_200_keys_says_there_are_more(cli, capsys):
 
 
 def test_an_empty_result_has_no_rows(cli, capsys):
-    """redis-cli --raw mencetak larik kosong sebagai satu baris kosong: dulu tampil sebagai satu kunci tanpa nama."""
+    """redis-cli --raw prints an empty array as one empty line: it used to show as one key without a name."""
     assert run(capsys, "scan") == dict(keys=[], more=False)
     cli.data = {b"a": (b"string", b"")}
     assert run(capsys, "scan", "zz*") == dict(keys=[], more=False)
 
 
 def test_a_key_deep_in_a_large_database_is_found(cli, capsys):
-    """Dulu pindaian berhenti setelah 30 ribu kunci: hasilnya kosong padahal kuncinya ada."""
+    """The scan used to stop after 30 thousand keys: the result was empty although the key existed."""
     cli.data = {b"cache:%d" % i: (b"string", b"") for i in range(100_000)}
     cli.data[b"user:7"] = (b"string", b"x")
     got = run(capsys, "scan", "user:*")
@@ -241,7 +241,7 @@ def test_the_same_against_a_real_redis(sb, capsys):  # noqa: F811
     assert "ERR unknown command" in capsys.readouterr().err
 
 
-# ---------------------------------------------------------------- kata sandi: disk penuh dan berkas rusak
+# ---------------------------------------------------------------- password: full disk and broken files
 
 
 @pytest.fixture
@@ -274,7 +274,7 @@ def test_a_full_disk_never_truncates_redis_conf(conf, monkeypatch, act):
     with pytest.raises((SystemExit, OSError)):
         getattr(R, f"password_{act}")(conf.conf, conf.env, lambda: None)
     monkeypatch.undo()
-    assert conf.conf.read_text() == before, "redis.conf terpotong: Redis tidak bisa naik lagi"
+    assert conf.conf.read_text() == before, "redis.conf was cut off: Redis cannot start again"
     assert conf.env.exists() == (act == "disable")
 
 
@@ -289,7 +289,7 @@ def test_a_damaged_env_file_does_not_stop_the_rollback(conf, monkeypatch, capsys
 
     with pytest.raises(SystemExit):
         R.password_enable(conf.conf, conf.env, restart)
-    assert conf.conf.read_text() == before and len(restarts) == 2, "Redis harus dinyalakan lagi dengan konfigurasi lama"
+    assert conf.conf.read_text() == before and len(restarts) == 2, "Redis must be started again with the old configuration"
     assert conf.env.read_text() == "rusak tanpa tanda sama dengan"
 
 

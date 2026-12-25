@@ -25,8 +25,8 @@ afterEach(() => {
 const pick = (label = "Bahasa pesan") => screen.getByLabelText<HTMLSelectElement>(label);
 const save = (label = "Simpan") => screen.getByRole<HTMLButtonElement>("button", { name: label });
 
-describe("bahasa pesan ke ponsel", () => {
-  it("memilih bahasa menyimpan hanya bahasanya, dan pilihannya bertahan", async () => {
+describe("language of the messages to the phone", () => {
+  it("choosing a language saves only the language, and the choice persists", async () => {
     cfg = { ...base, lang: "id" };
     render(<NotifyCard />);
     await waitFor(() => expect(pick().value).toBe("id"));
@@ -39,18 +39,18 @@ describe("bahasa pesan ke ponsel", () => {
     expect(pick().value).toBe("en");
   });
 
-  it("belum pernah diatur: bahasa panel yang ditawarkan, dan ikut tersimpan bersama topiknya", async () => {
+  it("never set before: the panel's language is offered, and is saved together with the topic", async () => {
     setLang("en");
     cfg = { ...base, enabled: false, topic_set: false, lang: "" };
     render(<NotifyCard />);
     await waitFor(() => expect(pick("Message language").value).toBe("en"));
-    expect(save("Save").disabled).toBe(true); // tawaran bukan perubahan
+    expect(save("Save").disabled).toBe(true); // an offer is not a change
     fireEvent.change(screen.getByLabelText("Topic (secret)"), { target: { value: "abcdefghijklmnop" } });
     fireEvent.click(save("Save"));
     await waitFor(() => expect(posts).toEqual([{ path: "/api/notify", body: { topic: "abcdefghijklmnop", lang: "en" } }]));
   });
 
-  it("pemasangan lama tetap Indonesia walau panelnya berbahasa Inggris, dan bantuan tidak lagi menyebut hanya Indonesia", async () => {
+  it("an old installation stays Indonesian even when its panel is in English, and the help no longer says Indonesian only", async () => {
     setLang("en");
     cfg = { ...base, lang: "id" };
     render(<NotifyCard />);
@@ -58,7 +58,7 @@ describe("bahasa pesan ke ponsel", () => {
     expect(document.body.textContent).not.toMatch(/Indonesian for now/);
   });
 
-  it("server lama tanpa keterangan bahasa: pilihannya tidak ditampilkan", async () => {
+  it("an old server without language information: the choice is not shown", async () => {
     cfg = { ...base };
     render(<NotifyCard />);
     await waitFor(() => expect(screen.getByLabelText("Kirim peringatan")).toBeTruthy());

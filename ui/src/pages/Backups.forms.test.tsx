@@ -44,11 +44,11 @@ const show = async () => {
   await within(card(/^Jadwal|^Schedule/)).findByRole("checkbox");
 };
 
-describe("formulir di halaman Backup", () => {
+describe("forms on the Backups page", () => {
   beforeEach(() => { setLang("id"); posts.length = 0; tracked = []; jobCb = null; backups = [row("b9", 1), row("b2", 2), row("b3", 40)]; cfg = { ...cfg, keep: 7 }; });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("angka bisa dikosongkan lalu diisi ulang; nilai lama tidak muncul lagi di tengah mengetik", async () => {
+  it("a number can be cleared and filled in again; the old value does not come back while typing", async () => {
     await show();
     const keeps = [...document.querySelectorAll<HTMLInputElement>("input[type=number][max='60']")];
     expect(keeps).toHaveLength(2);
@@ -60,7 +60,7 @@ describe("formulir di halaman Backup", () => {
     }
   });
 
-  it("jadwal yang disimpan langsung dipakai kartu Rapikan", async () => {
+  it("a saved schedule is used by the Clean up old backups card right away", async () => {
     await show();
     const [sched, clean] = [...document.querySelectorAll<HTMLInputElement>("input[type=number][max='60']")];
     fireEvent.change(sched, { target: { value: "3" } });
@@ -69,13 +69,13 @@ describe("formulir di halaman Backup", () => {
     await waitFor(() => expect(clean.value).toBe("3"));
   });
 
-  it("backup yang masih berjalan dari kunjungan sebelumnya tidak bisa dijalankan dua kali", async () => {
+  it("a backup still running from an earlier visit cannot be started twice", async () => {
     tracked = [{ id: 7, status: "berjalan", action: "backup_run lokal" }];
     await show();
     expect((document.querySelector(".page-actions .btn-primary") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("backup gagal: hanya sebabnya, bukan seluruh log", async () => {
+  it("a failed backup: only the reason, not the whole log", async () => {
     await show();
     fireEvent.click(document.querySelector(".page-actions .btn-primary")!);
     await waitFor(() => expect(jobCb).toBeTruthy());
@@ -84,7 +84,7 @@ describe("formulir di halaman Backup", () => {
     expect(a.textContent).not.toContain("menyalin");
   });
 
-  it("pilihan yang sudah tidak ada di daftar tidak ikut dihapus", async () => {
+  it("selected items that are no longer in the list are not deleted", async () => {
     await show();
     for (const n of ["b2", "b3"]) fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(n) }));
     expect(screen.getByRole("button", { name: /terpilih.*2|2.*terpilih|Hapus.*2/ })).toBeTruthy();
@@ -95,7 +95,7 @@ describe("formulir di halaman Backup", () => {
     expect(screen.getByRole("button", { name: /terpilih.*1|1.*terpilih|Hapus.*1/ })).toBeTruthy();
   });
 
-  it("Inggris: alasan pratinjau dan kata konfirmasi ikut diterjemahkan", async () => {
+  it("English: the preview reasons and the confirmation word are translated too", async () => {
     setLang("en");
     await show();
     fireEvent.click(screen.getByRole("button", { name: /Preview/ }));

@@ -14,7 +14,7 @@ const warp: EgressSource = { id: "warp", kind: "warp", port: 40000, alive: true,
 const e = (active: string | null, ...sources: EgressSource[]): EgressStatus => ({ active, sources: sources.length ? sources : [warp, vps] });
 
 describe("proxyView", () => {
-  it("jalur keluar: langsung, lewat koneksi, tidak menjawab, proxy lain", () => {
+  it("way out: direct, through a connection, not answering, another proxy", () => {
     expect(proxyView(w(), e("vps")).exit).toBe("direct");
     expect(proxyView(w({}, true), e("vps")).exit).toBe("via");
     expect(proxyView(w({}, true), e("vps", { ...vps, alive: false })).exit).toBe("down");
@@ -22,19 +22,19 @@ describe("proxyView", () => {
     f.sysproxy.services[0].foreign = true;
     expect(proxyView(f, e("vps")).exit).toBe("foreign");
   });
-  it("tidak ada yang dipilih, atau id yang tidak ada di daftar: tidak pernah memilihkan WARP", () => {
+  it("nothing chosen, or an id that is not in the list: never chooses WARP on its own", () => {
     for (const a of [null, "hilang"]) expect(proxyView(w(), e(a))).toMatchObject({ chosen: null, ready: false });
     expect(proxyView(w({}, true), e(null)).exit).toBe("down");
   });
 });
 
-it("WARP siap hanya dalam mode proxy, walau portnya menjawab", () => {
+it("WARP is ready only in proxy mode, even if its port answers", () => {
   expect(isReady(warp, w())).toBe(true);
   expect(isReady(warp, w({ mode: "doh" }))).toBe(false);
   expect(isReady(vps, w({ state: "disconnected", proxy_alive: false }))).toBe(true);
 });
 
-it("satu keadaan per baris; yang tidak mengubah IP tidak pernah disebut Siap, Dipilih, atau Dipakai", () => {
+it("one state per row; a connection that does not change the IP is never called Ready, Chosen, or In use", () => {
   const st = (s: EgressSource, on: boolean, active: string | null) => rowState(s, w({}, on), proxyView(w({}, on), e(active, warp, s)));
   expect([st(vps, true, "vps"), st(vps, false, "vps"), st(vps, false, "warp"), st({ ...vps, alive: false }, true, "vps")]).toEqual(["used", "chosen", "ready", "live"]);
   const same = { ...vps, check: { via: "1.2.*.*", at: 1, different: false } };
@@ -42,7 +42,7 @@ it("satu keadaan per baris; yang tidak mengubah IP tidak pernah disebut Siap, Di
   expect(st({ ...vps, kind: "old", alive: false }, false, null)).toBe("old");
 });
 
-it("mode ketat: koneksi mati berarti ditahan, bukan keluar langsung", () => {
+it("strict mode: a dead connection means held, not going out directly", () => {
   const s = w({}, true);
   s.sysproxy.strict = true;
   expect(proxyView(s, e("vps", { ...vps, alive: false })).exit).toBe("held");
@@ -51,25 +51,25 @@ it("mode ketat: koneksi mati berarti ditahan, bukan keluar langsung", () => {
   expect(proxyView(s, e("vps", { ...vps, alive: false })).exit).toBe("direct");
 });
 
-it("nama tampil: pilihan pengguna, lalu nama baku atau id", () => {
+it("display name: the user's choice, then the standard name or the id", () => {
   expect([sourceName(vps), sourceName({ ...vps, label: "Kantor" }), sourceName({ id: "tor", kind: "tor" }), sourceName({ id: "tor", kind: "tor", label: "Tor rumah" })]).toEqual(["vps", "Kantor", "Tor", "Tor rumah"]);
 });
 
-it("carriesProxy: yang dipilih, atau yang portnya masih ditunjuk proxy sistem", () => {
+it("carriesProxy: the chosen one, or the one whose port the system proxy still points to", () => {
   expect(carriesProxy(vps, w(), e("vps"))).toBe(false);
   expect(carriesProxy(vps, w({}, true, 40200), e("vps"))).toBe(true);
   expect(carriesProxy(vps, w({}, true, 40200), e("warp"))).toBe(true);
   expect(carriesProxy(vps, w({}, true, 40000), e("warp"))).toBe(false);
 });
 
-it("rincian terbuka sendiri hanya bila ada yang harus dikerjakan", () => {
+it("details open on their own only when there is something to do", () => {
   expect(needsAttention(vps, w(), e("vps"))).toBe(false);
   expect(needsAttention({ ...vps, alive: false }, w(), e("vps"))).toBe(true);
   expect(needsAttention({ ...vps, alive: false }, w(), e("warp"))).toBe(false);
   expect(needsAttention(warp, w({ mode_safe: false }), e("vps"))).toBe(true);
 });
 
-it("knownIp memakai ukuran terbaru untuk jalur yang sedang dipakai, bukan hasil koneksi lain", () => {
+it("knownIp uses the latest measurement for the path in use, not the result of another connection", () => {
   const side = (ip: string) => ({ ip, colo: "", warp: "", error: "" });
   const ip: IpCheck = { source: "vps", direct: side("198.51.*.*"), proxy: side("203.0.*.*"), hidden: true, at: 20 };
   const c = { ...vps, check: { via: "192.0.*.*", at: 10 } };
@@ -81,13 +81,13 @@ it("knownIp memakai ukuran terbaru untuk jalur yang sedang dipakai, bukan hasil 
   expect(knownIp(proxyView(w(), e("vps", c)), null)).toBeNull();
 });
 
-it("appsStillOn hanya aplikasi yang memakai proxy dari panel", () => {
+it("appsStillOn contains only apps that use the proxy of the panel", () => {
   expect(appsStillOn(undefined)).toEqual([]);
   const a = { id: "a", uses_warp: true } as never;
   expect(appsStillOn([a, { id: "b", uses_warp: false, other: true } as never])).toEqual([a]);
 });
 
-it("baris koneksi hanya disebut Dipakai selama lalu lintas memang lewat situ", () => {
+it("a connection row is only called In use while traffic really goes through it", () => {
   const t = (state: TunStatus["state"], o: Partial<TunStatus> = {}) => rowState(vps, w(), proxyView(w(), e("vps"), { installed: true, state, trial: 180, source: "vps", ...o }));
   expect([t("on"), t("trial")]).toEqual(["used", "used"]);
   expect([t("waiting"), t("held"), t("starting"), t("unknown"), t("on", { answers: false })]).toEqual(["chosen", "chosen", "chosen", "chosen", "chosen"]);

@@ -32,11 +32,11 @@ import Docker from "./Docker";
 
 const btn = (re: RegExp) => screen.getAllByRole("button").find((b) => re.test(b.textContent ?? "")) as HTMLButtonElement;
 
-describe("halaman Docker saat Docker mati", () => {
+describe("Docker page while Docker is off", () => {
   beforeEach(() => { posts.length = 0; bodies.length = 0; postFail = null; release = null; running = false; });
   afterEach(cleanup);
 
-  it("bisa dinyalakan langsung dari halaman ini; tombol terkunci selama berjalan", async () => {
+  it("can be started directly from this page; the button is locked while that runs", async () => {
     render(<Docker />);
     await waitFor(() => expect(btn(/Start Docker|Nyalakan Docker/)).toBeTruthy());
     fireEvent.click(btn(/Start Docker|Nyalakan Docker/));
@@ -46,7 +46,7 @@ describe("halaman Docker saat Docker mati", () => {
     await act(async () => release!());
   });
 
-  it("gagal menyalakan: pesan galat tampil dan tombol aktif lagi", async () => {
+  it("starting fails: the error message is shown and the button is active again", async () => {
     postFail = new Error("colima gagal start");
     render(<Docker />);
     await waitFor(() => expect(btn(/Start Docker|Nyalakan Docker/)).toBeTruthy());
@@ -56,11 +56,11 @@ describe("halaman Docker saat Docker mati", () => {
   });
 });
 
-describe("halaman Docker saat Docker berjalan", () => {
+describe("Docker page while Docker is running", () => {
   beforeEach(() => { posts.length = 0; bodies.length = 0; postFail = null; release = null; running = true; });
   afterEach(cleanup);
 
-  it("Matikan minta konfirmasi berisi container yang ikut berhenti, lalu mengirim job stop", async () => {
+  it("Turn off asks for confirmation with the containers that will stop too, then sends the stop job", async () => {
     render(<Docker />);
     await waitFor(() => expect(btn(/Stop Docker|Matikan Docker/)).toBeTruthy());
     fireEvent.click(btn(/Stop Docker|Matikan Docker/));

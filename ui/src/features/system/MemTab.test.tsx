@@ -18,7 +18,7 @@ describe("tab Memori", () => {
   });
   afterEach(cleanup);
 
-  it("tidak ada kartu yang hilang saat isinya kosong atau tidak terbaca", async () => {
+  it("no card disappears when its content is empty or unreadable", async () => {
     mem.swap = null;
     render(<MemTab />);
     for (const name of ["Pemakai memori terbesar", "Layanan yang bisa dihentikan", "Swap (cadangan memori di SSD)"]) expect(await screen.findByRole("heading", { level: 2, name })).toBeTruthy();
@@ -26,14 +26,14 @@ describe("tab Memori", () => {
     expect(screen.getByText("Tidak ada layanan yang perlu dihentikan")).toBeTruthy();
   });
 
-  it("dialog Hentikan mengatakan layanannya tetap mati setelah Mac dimulai ulang", async () => {
+  it("the Hentikan dialog says that the service stays off after the Mac restarts", async () => {
     mem.suggestions = [{ id: "mysql", label: "MySQL", mb: 400, reason: "" }];
     render(<MemTab />);
     fireEvent.click(await screen.findByRole("button", { name: /^Hentikan\s*MySQL$/ }));
     expect(screen.getByRole("dialog").textContent).toContain("MySQL tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan Mulai.");
   });
 
-  it("RAM tidak disebut longgar saat macOS melaporkan memori tertekan", async () => {
+  it("RAM is not called ample while macOS reports memory pressure", async () => {
     render(<MemTab />);
     expect(await screen.findByText(LEFT)).toBeTruthy();
     cleanup();

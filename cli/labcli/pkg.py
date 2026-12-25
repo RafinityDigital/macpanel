@@ -1,13 +1,13 @@
-"""lab pkg: hapus satu paket Homebrew (alat CLI atau aplikasi Mac) dengan aman, dan bersihkan pustaka yatim.
+"""lab pkg: remove one Homebrew package (a CLI tool or a Mac app) safely, and clean up orphaned libraries.
 
-Prinsip:
-- Tanpa --yes hanya rencana (apa yang dihapus, ukuran yang kembali, pustaka yang jadi yatim, baris Brewfile).
-- Kelayakan selalu dihitung ulang dari Homebrew saat itu juga (bukan dari cache inventaris atau dari panel).
-- Hanya alat CLI (kind tool) dan aplikasi Mac (cask) yang dipasang sendiri, tidak dipakai paket lain, tidak di-pin,
-  tidak punya layanan berjalan, dan tidak dipakai MacPanel (protected_formulas).
-- `brew uninstall` TANPA --force dan TANPA --zap (data dan preferensi aplikasi tetap ada); pin ditolak, tidak dilepas.
-- HOMEBREW_NO_AUTOREMOVE=1 saat uninstall: pustaka yatim tidak ikut terhapus diam-diam; dibersihkan lewat
-  `lab pkg autoremove` yang punya pratinjau sendiri dan menolak bila ada paket yang dipakai MacPanel.
+Principles:
+- Without --yes only a plan (what is removed, how much space comes back, which libraries become orphans, the Brewfile lines).
+- Eligibility is always computed again from Homebrew at that moment (not from the inventory cache or from the panel).
+- Only CLI tools (kind tool) and Mac apps (cask) that were installed on request, are not used by another package, are not pinned, have no running service, and
+  are not used by MacPanel (protected_formulas).
+- `brew uninstall` WITHOUT --force and WITHOUT --zap (the data and preferences of an app stay); a pin is refused, not released.
+- HOMEBREW_NO_AUTOREMOVE=1 during the uninstall: orphaned libraries are not silently removed along with it; `lab pkg autoremove` cleans them up, with a preview
+  of its own, and refuses when a package that MacPanel uses is among them.
 """
 
 import datetime
@@ -26,19 +26,19 @@ from labcli.core import BREW, ENV, OPS, die, du_kb, sh, stream
 
 PREFIX = "/opt/homebrew"
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9@._+-]{0,59}\Z")
-# Nama lengkap dari tap pihak ketiga: pemilik/tap/nama.
+# Full name from a third-party tap: owner/tap/name.
 FULL_RE = re.compile(r"^(?:[a-z0-9][a-z0-9_.-]{0,38}/[a-z0-9][a-z0-9_.-]{0,38}/)?[a-z0-9][a-z0-9@._+-]{0,59}\Z")
 
 LABCLI = Path(__file__).resolve().parent
 REPO = LABCLI.parents[1]
 
-# ---- daftar terlindungi (dipakai MacPanel), dihitung dari kode
+# ---- protected list (used by MacPanel), computed from the code
 
 REF_RE = re.compile(r"/opt/homebrew/(?:bin|opt)/([A-Za-z0-9@._+-]+)")
 OPT_FSTR_RE = re.compile(r"\{(?:\w+\.)?BREW_OPT\}/([a-z0-9][a-z0-9@._+-]*)")
-# Biner yang dicari lewat PATH (mis. shutil.which("macmon")) juga dianggap dipanggil kode.
+# Binaries that are looked up through PATH (e.g. shutil.which("macmon")) also count as called by the code.
 WHICH_RE = re.compile(r"""which\(\s*["']([a-z0-9][a-z0-9@._+-]*)["']""")
-# Alat yang hanya terlindungi bila kode benar-benar memanggilnya sebagai argv (mis. ["gh", ...]).
+# Tools that are protected only when the code really calls them as argv (e.g. ["gh", ...]).
 ARGV_TOOLS = ("gh",)
 DB_RE = re.compile(r"^(mysql|mariadb|postgresql)(@[\d.]+)?\Z")
 PHP_RE = re.compile(r"^php(@\d+\.\d+)?\Z")
@@ -68,8 +68,8 @@ def _clean(n):
 
 
 def scan_refs(dirs=None):
-    """Nama yang dirujuk kode: /opt/homebrew/(bin|opt)/<nama>, f"{BREW_OPT}/<nama>", dan argv ["gh", ...].
-    Mengembalikan (bin_atau_opt: set, argv: set). Berkas tes dilewati."""
+    """Names that the code refers to: /opt/homebrew/(bin|opt)/<name>, f"{BREW_OPT}/<name>", and argv ["gh", ...].
+    Returns (bin_or_opt: set, argv: set). Test files are skipped."""
     if dirs is None:
         dirs = [LABCLI, REPO / "internal", REPO / "cmd"]
     refs, argv = set(), set()
@@ -78,7 +78,7 @@ def scan_refs(dirs=None):
         if not d.is_dir():
             continue
         for f in sorted(d.rglob("*")):
-            # pkg.py sendiri berisi daftar pola (ARGV_TOOLS); memindainya membuat semua pola tampak "dipakai".
+            # pkg.py itself contains the list of patterns (ARGV_TOOLS); scanning it would make every pattern look "used".
             if f.suffix not in (".py", ".go") or f.name.endswith("_test.go") or f.name.startswith("test_") or "tests" in f.parts or f.resolve() == Path(__file__).resolve():
                 continue
             try:
@@ -96,7 +96,7 @@ def scan_refs(dirs=None):
 
 
 def owner_of(path, prefix=PREFIX):
-    """Paket pemilik sebuah berkas di prefix Homebrew lewat tujuan symlink: Cellar/<f>/... atau Caskroom/<c>/...; None bila bukan."""
+    """The package that owns a file in the Homebrew prefix, through its symlink target: Cellar/<f>/... or Caskroom/<c>/...; None otherwise."""
     try:
         real = os.path.realpath(path)
     except OSError:
@@ -110,7 +110,7 @@ def owner_of(path, prefix=PREFIX):
 
 
 def catalog_names():
-    """{formula: id katalog} untuk layanan Homebrew di halaman Aplikasi (termasuk paket Docker)."""
+    """{formula: catalog id} for the Homebrew services on the Apps page (including the Docker packages)."""
     from labcli import services as svc
 
     out = {c["name"]: c["id"] for c in svc.CATALOG if c["kind"] == "brew"}
@@ -130,16 +130,16 @@ def ext_brew():
 
 
 def bundle_formulas():
-    """Paket bawaan MacPanel (yang dilepas `lab uninstall`), mis. macmon untuk kartu Kesehatan mesin."""
+    """The packages that come with MacPanel (the ones `lab uninstall` removes), e.g. macmon for the Machine health card."""
     from labcli import uninstall
 
     return set(uninstall.FORMULAS) | set(uninstall.DOCKER_FORMULAS)
 
 
 def git_helper_bins(text=None):
-    """Nama binari Homebrew yang dipakai konfigurasi git global sebagai helper (credential.*helper, core.sshCommand,
-    gpg.program). Contoh nyata: credential.https://github.com.helper = '!/opt/homebrew/bin/gh auth git-credential';
-    menghapus gh membuat git push/pull HTTPS ke GitHub gagal. text = keluaran `git config --get-regexp` (untuk tes)."""
+    """Names of the Homebrew binaries that the global git configuration uses as helpers (credential.*helper, core.sshCommand, gpg.program). A real example:
+    credential.https://github.com.helper = '!/opt/homebrew/bin/gh auth git-credential'; removing gh makes git push/pull over HTTPS to GitHub fail.
+    text = the output of `git config --get-regexp` (for tests)."""
     if text is None:
         try:
             r = subprocess.run(
@@ -155,13 +155,13 @@ def git_helper_bins(text=None):
 
 
 def protected_formulas(dirs=None, prefix=PREFIX, catalog=None, exts=None, names=(), bundle=None, git_bins=None):
-    """{nama paket: alasan} untuk semua paket yang dipakai MacPanel. Satu-satunya sumber daftar terlindungi.
+    """{package name: reason} for all packages that MacPanel uses. The only source of the protected list.
 
-    Alasan (kode untuk UI): catalog (layanan di halaman Aplikasi), database, runtime (php*, mise), core (nginx, DNS, sertifikat,
-    Tailscale), docker, tunnel (cloudflared), deploy (git, gh bila dipanggil kode), tools (uv), ext (bahan build ekstensi PHP),
-    bundle (paket bawaan MacPanel menurut `lab uninstall`),
-    code (dirujuk kode MacPanel lewat /opt/homebrew/bin|opt/<nama>; pemilik symlink bin juga ikut, mis. warp-cli -> cask).
-    names = paket terpasang: pola database (mysql*, mariadb*, postgresql*) dan php* berlaku untuk semuanya."""
+    Reasons (codes for the UI): catalog (a service on the Apps page), database, runtime (php*, mise), core (nginx, DNS, certificates, Tailscale), docker,
+    tunnel (cloudflared), deploy (git, gh when the code calls it), tools (uv), ext (build requirements of the PHP extensions), bundle (packages that come
+    with MacPanel according to `lab uninstall`), code (the MacPanel code refers to it through /opt/homebrew/bin|opt/<name>; the owner of a bin symlink
+    counts too, e.g. warp-cli -> cask).
+    names = the installed packages: the patterns for databases (mysql*, mariadb*, postgresql*) and php* apply to all of them."""
     catalog = catalog_names() if catalog is None else catalog
     exts = ext_brew() if exts is None else exts
     bundle = bundle_formulas() if bundle is None else bundle
@@ -201,11 +201,11 @@ def protected_formulas(dirs=None, prefix=PREFIX, catalog=None, exts=None, names=
     return out
 
 
-# ---- fakta terpasang dan kelayakan
+# ---- facts about what is installed, and eligibility
 
 
 def services_started(text):
-    """Formula dengan layanan brew yang berjalan (status started/scheduled) dari `brew services list`."""
+    """Formulas with a running brew service (status started/scheduled) from `brew services list`."""
     out = set()
     for ln in (text or "").splitlines()[1:]:
         p = ln.split()
@@ -219,7 +219,7 @@ def services_names(text):
 
 
 def facts(info, leaves, svc_names, started, pins):
-    """{(nama, cask): fakta} untuk semua paket terpasang dari `brew info --json=v2 --installed`."""
+    """{(name, cask): facts} for all installed packages from `brew info --json=v2 --installed`."""
     g = uc.brew_graph(info)
     pins = set(pins) | g["pinned"]
     out = {}
@@ -254,9 +254,9 @@ def facts(info, leaves, svc_names, started, pins):
 
 
 def block_reason(f, protected):
-    """Alasan paket TIDAK boleh dihapus dari panel/CLI; "" bila boleh. f = satu entri facts() atau None (tidak terpasang).
+    """Reason why a package must NOT be removed from the panel/CLI; "" when it may be. f = one entry of facts() or None (not installed).
 
-    Urutan sengaja: alasan terkunci yang paling bermakna bagi pengguna lebih dulu."""
+    The order is deliberate: the lock reason that means the most to the user comes first."""
     if not f:
         return "missing"
     if f["name"] in protected:
@@ -280,7 +280,7 @@ def block_reason(f, protected):
 
 
 def uninstall_argv(name, cask):
-    """argv brew uninstall. TIDAK PERNAH --force (mengabaikan dependent/pin) atau --zap (menghapus data pengguna)."""
+    """argv of brew uninstall. NEVER --force (it ignores dependents/pins) or --zap (it deletes user data)."""
     if not NAME_RE.match(name or ""):
         raise ValueError("nama paket tidak valid")
     return [BREW, "uninstall", "--cask" if cask else "--formula", name]
@@ -294,8 +294,8 @@ def brewfile_path():
 
 
 def brewfile_matches(text, name, cask):
-    """Indeks baris Brewfile yang mencatat paket ini persis: `brew "x"`, `brew "pemilik/tap/x"`, `cask "x"` (boleh diikuti opsi
-    atau komentar). Nama lain yang hanya mirip (x-extra, xx) dan komentar tidak cocok."""
+    """Indexes of the Brewfile lines that record exactly this package: `brew "x"`, `brew "owner/tap/x"`, `cask "x"` (options or a comment may follow). Names
+    that only look similar (x-extra, xx) and comments do not match."""
     kw = "cask" if cask else "brew"
     rx = re.compile(r"""^\s*""" + kw + r"""\s+(["'])(?:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/)?""" + re.escape(name) + r"""\1\s*(?:[,#].*)?$""")
     return [i for i, ln in enumerate((text or "").splitlines()) if rx.match(ln)]
@@ -312,8 +312,8 @@ def brewfile_lines(name, cask, path=None):
 
 
 def brewfile_remove(name, cask, path=None, now=None):
-    """Hapus baris yang cocok persis. Cadangan Brewfile.bak-<waktu> di sebelahnya, tulis atomik (berkas sementara + rename),
-    izin berkas dipertahankan. Mengembalikan (baris_dihapus, jalur_cadangan); tanpa kecocokan: ([], None) dan berkas tidak disentuh."""
+    """Remove the lines that match exactly. Puts a backup Brewfile.bak-<time> next to the file, writes atomically (temporary file + rename), and keeps the file
+    permissions. Returns (removed_lines, backup_path); without a match: ([], None) and the file is not touched."""
     p = Path(path or brewfile_path())
     try:
         text = p.read_text()
@@ -345,8 +345,8 @@ def brewfile_remove(name, cask, path=None, now=None):
 
 
 def parse_autoremove(text):
-    """Nama formula dari bagian '==> Would autoremove N unneeded formula(e):' (atau 'Autoremoving ...') keluaran brew.
-    Satu nama per baris, bisa berawalan tap (pemilik/tap/nama). Baris lain (Would uninstall, daftar berkas) diabaikan."""
+    """Formula names from the '==> Would autoremove N unneeded formula(e):' section (or 'Autoremoving ...') of the brew output.
+    One name per line, possibly with a tap prefix (owner/tap/name). Other lines (Would uninstall, file lists) are ignored."""
     out, on = [], False
     for raw in (text or "").splitlines():
         ln = uc.ANSI.sub("", raw).strip()
@@ -368,7 +368,7 @@ def plan_hash(names):
     return hashlib.sha256("\n".join(sorted(names)).encode()).hexdigest()[:12]
 
 
-# ---- pembacaan Homebrew (dipakai bersama oleh plan/remove/autoremove/inventory)
+# ---- reading from Homebrew (shared by plan/remove/autoremove/inventory)
 
 
 def unreadable(r):
@@ -376,8 +376,7 @@ def unreadable(r):
 
 
 def brew_read(*args):
-    """Keluaran satu perintah baca Homebrew. Gagal = berhenti: keluaran kosongnya akan terbaca sebagai "tidak ada layanan berjalan" atau "tidak ada
-    pustaka yang tidak terpakai"."""
+    """Output of one Homebrew read command. Failure = stop: its empty output would be read as "no running services" or "no unused libraries"."""
     r = sh([BREW, *args])
     if r.returncode:
         unreadable(r)
@@ -387,7 +386,7 @@ def brew_read(*args):
 def read_state():
     r = sh([BREW, "info", "--json=v2", "--installed"])
     info = uc.json_from(r.stdout)
-    if "formulae" not in info:  # satu formula rusak bisa membuat kodenya bukan nol walau daftarnya utuh
+    if "formulae" not in info:  # one broken formula can make the exit code nonzero although the list is complete
         unreadable(r)
     leaves = uc.short_names(brew_read("leaves"))
     sl = brew_read("services", "list")
@@ -408,7 +407,7 @@ def app_kb(f):
 
 
 def plan_remove(name, cask, state=None, protected=None):
-    """Rencana hapus satu paket (hanya baca)."""
+    """The plan to remove one package (read-only)."""
     _info, fx = state or read_state()
     protected = protected_formulas(names=[k[0] for k in fx]) if protected is None else protected
     f = fx.get((name, cask))
@@ -548,8 +547,8 @@ def remove(a):
 
 
 def plan_autoremove(state=None, protected=None):
-    """Pratinjau brew autoremove (hanya baca): nama, perkiraan ukuran, paket terlindungi di dalamnya, dan paket terpasang yang
-    memakai salah satunya (untuk cek linkage sesudahnya; biasanya kosong)."""
+    """Preview of brew autoremove (read-only): names, estimated size, the protected packages among them, and the installed packages that use one of them (for
+    the linkage check afterwards; usually empty)."""
     _info, fx = state or read_state()
     protected = protected_formulas(names=[k[0] for k in fx]) if protected is None else protected
     r = sh([BREW, "autoremove", "--dry-run"])
@@ -616,7 +615,7 @@ def autoremove(a):
 
 
 def annotate(items, info, protected=None, started=None, svc_names=None, leaves=None, pins=None):
-    """Tambahkan removable, block, protected_reason, dan app_id (id katalog Aplikasi) ke baris inventaris."""
+    """Add removable, block, protected_reason, and app_id (the id in the Apps catalog) to the inventory rows."""
     fx = facts(info, set(leaves or ()), set(svc_names or ()), set(started or ()), set(pins or ()))
     protected = protected_formulas(names=[k[0] for k in fx]) if protected is None else protected
     cat = catalog_names()

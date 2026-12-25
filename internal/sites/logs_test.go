@@ -131,10 +131,10 @@ func (b *logBox) kinds(name string) string {
 	return strings.Join(ids, " ")
 }
 
-// Log yang tidak bisa dibaca bukan log kosong: UI menampilkan daftar kosong sebagai "Tidak ada error untuk situs ini".
+// A log that cannot be read is not an empty log: the UI shows an empty list as "No errors for this site".
 func TestLogsUnreadableIsNotEmpty(t *testing.T) {
 	if os.Geteuid() == 0 {
-		t.Skip("root membaca berkas 0000")
+		t.Skip("root can read files with mode 0000")
 	}
 	b := newLogBox(t)
 	b.php("toko", "toko/public")
@@ -142,7 +142,7 @@ func TestLogsUnreadableIsNotEmpty(t *testing.T) {
 	kinds := []string{"access", "error", "app", "php"}
 	for _, kind := range kinds {
 		if code, r := b.get("toko", "kind="+kind, admin); code != 200 || len(r.Lines) != 0 {
-			t.Errorf("%s: berkas belum ada harus 200 dan kosong, dapat %d %q", kind, code, r.Lines)
+			t.Errorf("%s: a file that does not exist yet should return 200 and be empty, got %d %q", kind, code, r.Lines)
 		}
 	}
 	for _, f := range []string{b.a.ErrLog, filepath.Join(b.a.LogDir, "toko.log"), phpLogPath(b.a, "8.4"), filepath.Join(b.www, "toko/storage/logs/laravel.log")} {
@@ -153,7 +153,7 @@ func TestLogsUnreadableIsNotEmpty(t *testing.T) {
 	}
 	for _, kind := range kinds {
 		if code, _ := b.get("toko", "kind="+kind, admin); code != 500 {
-			t.Errorf("%s: berkas tanpa izin baca harus 500, dapat %d", kind, code)
+			t.Errorf("%s: a file without read permission should return 500, got %d", kind, code)
 		}
 	}
 }

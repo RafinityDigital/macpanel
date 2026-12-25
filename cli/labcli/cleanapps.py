@@ -1,14 +1,14 @@
-"""lab clean apps: hapus aplikasi macOS milik pengguna ke Tempat Sampah beserta sisa yang aman, tanpa sudo.
+"""lab clean apps: move the user's macOS apps to the Trash together with the leftovers that are safe to remove, without sudo.
 
-Prinsip (fail-closed: tidak yakin = tidak ditawarkan):
-- Hanya `*.app` tingkat atas di /Applications dan ~/Applications. Bundle id dibaca dari Info.plist; plist rusak = "unknown", terkunci.
-- Terkunci: bukan milik pengguna atau folder induk tak bisa ditulis ("root", butuh sudo), `com.apple.*`, aplikasi yang dipakai mesin ini
-  (Hermes, RustDesk, Tailscale, Cloudflare), aplikasi yang dipasang lewat Homebrew ("cask": dihapus lewat Sistem > Paket), aplikasi yang sedang
-  berjalan, atau daftar proses tak terbaca.
-- Dipindah ke Tempat Sampah (rename, tanpa hapus permanen): aplikasinya dan sisa yang bisa dibuat ulang (Caches, Saved Application State,
-  HTTPStorages, WebKit) milik bundle id itu. Dipertahankan dan hanya dilaporkan: Application Support, Preferences, Containers, LaunchAgent
-  berlabel sama (data/pengaturan pribadi).
-- Klien hanya mengirim id (`ap:<12 hex>`, hash jalur). `remove` memindai ulang dan mengecek ulang tepat sebelum bertindak.
+Principles (fail-closed: not sure = not offered):
+- Only top-level `*.app` in /Applications and ~/Applications. The bundle id is read from Info.plist; a damaged plist = "unknown", locked.
+- Locked: not owned by the user or the parent folder is not writable ("root", needs sudo), `com.apple.*`, apps that this machine uses
+  (Hermes, RustDesk, Tailscale, Cloudflare), apps installed through Homebrew ("cask": removed in System > Packages), apps that are running, or when the
+  process list is not readable.
+- Moved to the Trash (rename, no permanent deletion): the app and the leftovers that can be created again (Caches, Saved Application State,
+  HTTPStorages, WebKit) of that bundle id. Kept and only reported: Application Support, Preferences, Containers, a LaunchAgent with the same label
+  (personal data/settings).
+- The client only sends an id (`ap:<12 hex>`, hash of the path). `remove` scans again and checks again right before it acts.
 """
 
 import hashlib
@@ -24,7 +24,7 @@ from labcli import clean
 from labcli.core import HOME
 
 APPS_FILE = HOME / ".config/macminiops/clean-apps.json"
-# Kode alasan-dilewati bila status bukan ok (dijaga tes terhadap SKIP_CODES di UI).
+# Skip-reason codes for when the status is not ok (a test checks them against SKIP_CODES in the UI).
 APP_SKIP = {"unknown": "app_unknown", "protected": "app_protected", "cask": "app_cask", "root": "app_root", "procs": "app_procs", "running": "app_running"}
 CASK_WHY = "dipasang lewat Homebrew; hapus di Sistem > Paket"
 CASKROOM = Path("/opt/homebrew/Caskroom")
@@ -62,7 +62,7 @@ def _clean_name(s):
 
 
 def running_apps():
-    """(daftar baris `comm` penuh, ok). Gagal = tidak ok."""
+    """(list of the full `comm` lines, ok). Failed = not ok."""
     try:
         r = subprocess.run(["/bin/ps", "-axo", "comm="], capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.TimeoutExpired):
@@ -93,10 +93,10 @@ def _du(p):
 
 
 def cask_apps(room=None):
-    """{(perangkat, inode): cask} aplikasi yang dipasang Homebrew; None bila Caskroom ada tetapi tidak terbaca.
+    """{(device, inode): cask} of the apps that Homebrew installed; None when the Caskroom exists but is not readable.
 
-    Homebrew memindahkan aplikasinya ke /Applications dan meninggalkan symlink di Caskroom/<cask>/<versi>/, yang dicarinya lagi saat upgrade dan uninstall.
-    Aplikasi yang dibuang tanpa sepengetahuannya tetap tercatat terpasang, dan `brew upgrade` berhenti di sana."""
+    Homebrew moves the app to /Applications and leaves a symlink in Caskroom/<cask>/<version>/, which it looks up again on upgrade and uninstall.
+    An app that was removed without its knowledge stays recorded as installed, and `brew upgrade` stops there."""
     room, out = Path(room or CASKROOM), {}
     try:
         casks = os.listdir(room)
@@ -105,11 +105,11 @@ def cask_apps(room=None):
     except OSError:
         return None
     for cask in casks:
-        for depth in ("*/*.app", "*/*/*.app", "*/*/*/*.app"):  # arsip cask kadang menaruh aplikasinya di dalam folder
+        for depth in ("*/*.app", "*/*/*.app", "*/*/*/*.app"):  # a cask archive sometimes puts its app inside a folder
             for link in (room / cask).glob(depth):
                 try:
                     st = os.stat(link) if link.is_symlink() else None
-                except OSError:  # aplikasinya sudah tidak ada
+                except OSError:  # the app is gone
                     continue
                 if st:
                     out[(st.st_dev, st.st_ino)] = cask
@@ -168,7 +168,7 @@ def _apps(home, dirs):
 
 
 def scan(home=None, now=None, dirs=None, procs_fn=running_apps, du_fn=_du, uid=None):
-    """Hanya membaca. Hasil: dict(at, rows, total, procs_ok)."""
+    """Only reads. Result: dict(at, rows, total, procs_ok)."""
     home = Path(home or HOME)
     uid = os.getuid() if uid is None else uid
     comms, procs_ok = procs_fn()
@@ -208,7 +208,7 @@ def _unique(trash, name):
 
 
 def remove(ids, apply, home=None, now=None, dirs=None, procs_fn=running_apps, du_fn=_du, uid=None, history_path=None, apps_path=None):
-    """Bentuk jawaban sama dengan `lab clean run`. Pratinjau bila apply=False."""
+    """The answer has the same form as `lab clean run`. A preview when apply=False."""
     if not ids:
         raise clean.CleanError("sebutkan id aplikasi (lihat: lab clean apps scan)")
     home = Path(home or HOME)
@@ -294,7 +294,7 @@ def load(path=None):
 
 
 def forget(ids, path=None):
-    """Coret aplikasi yang sudah dipindah dari hasil tersimpan."""
+    """Drop moved apps from the stored result."""
     p = Path(path or APPS_FILE)
     d = load(p)
     if d is None or not ids:

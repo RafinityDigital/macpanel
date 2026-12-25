@@ -1,4 +1,4 @@
-"""Kata sandi Redis: konfigurasi idempoten, env tidak lewat argumen proses, aktif/nonaktif/rollback pada Redis sandbox (port 6391)."""
+"""Redis password: idempotent configuration, env not passed as process arguments, enable/disable/rollback on a sandbox Redis (port 6391)."""
 
 import os
 import socket
@@ -18,10 +18,10 @@ def test_patch_conf_adds_block_once_and_removes_cleanly():
     base = "port 6379\nbind 127.0.0.1\n# requirepass foobared\n"
     on = R.patch_conf(base, "abc123")
     assert on.count(R.MARK_BEGIN) == 1 and "requirepass abc123\n" in on
-    assert on.startswith(base), "isi lama tidak boleh berubah"
+    assert on.startswith(base), "the old content must not change"
     again = R.patch_conf(on, "xyz789")
-    assert again.count(R.MARK_BEGIN) == 1 and "xyz789" in again and "abc123" not in again, "memasang ulang mengganti, bukan menumpuk"
-    assert R.patch_conf(on, None) == base, "membuang blok mengembalikan teks persis seperti semula"
+    assert again.count(R.MARK_BEGIN) == 1 and "xyz789" in again and "abc123" not in again, "installing again must replace, not pile up"
+    assert R.patch_conf(on, None) == base, "removing the block must give back exactly the original text"
 
 
 def test_patch_conf_without_trailing_newline():
@@ -32,9 +32,9 @@ def test_patch_conf_without_trailing_newline():
 def test_patch_conf_refuses_manual_requirepass():
     with pytest.raises(ValueError, match="manual"):
         R.patch_conf("port 1\nrequirepass rahasia\n", "x")
-    # baris yang dikomentari bukan pengaturan aktif
+    # a commented line is not an active setting
     R.patch_conf("port 1\n#requirepass rahasia\n", "x")
-    # manual + blok kita: tetap ditolak (jangan menyembunyikan pengaturan pemilik)
+    # manual + the MacPanel block: still refused (do not hide a setting of the user)
     with pytest.raises(ValueError):
         R.patch_conf(R.conf_block("a") + "requirepass manual\n", "b")
 
@@ -42,7 +42,7 @@ def test_patch_conf_refuses_manual_requirepass():
 def test_conf_managed():
     assert R.conf_managed(R.conf_block("a"))
     assert not R.conf_managed("port 1\n")
-    assert not R.conf_managed(R.MARK_BEGIN + "\nrequirepass a\n")  # blok tidak lengkap
+    assert not R.conf_managed(R.MARK_BEGIN + "\nrequirepass a\n")  # incomplete block
 
 
 def test_read_password_variants(tmp_path):
@@ -69,14 +69,14 @@ def test_password_goes_via_env_never_argv(monkeypatch, tmp_path):
     monkeypatch.setattr(R.subprocess, "run", fake_run)
     for ask in (lambda: R.call(0, "DBSIZE"), lambda: R.batch(0, [[b"DBSIZE"]]), lambda: R.info(0, "memory")):
         ask()
-        assert "SUPERSECRET123" not in " ".join(seen["cmd"]), "kata sandi tidak boleh ada di argumen (terlihat di ps)"
+        assert "SUPERSECRET123" not in " ".join(seen["cmd"]), "the password must not be in the arguments (visible in ps)"
         assert seen["env"].get("REDISCLI_AUTH") == "SUPERSECRET123"
 
 
 def test_no_auth_env_when_no_password_file(monkeypatch, tmp_path):
     monkeypatch.setattr(R, "REDIS_ENV", tmp_path / "tidak-ada.env")
     monkeypatch.setenv("REDISCLI_AUTH", "warisan-dari-shell")
-    assert "REDISCLI_AUTH" not in R._env(), "nilai warisan dari shell tidak boleh bocor ke redis-cli bila kita tidak mengelola sandi"
+    assert "REDISCLI_AUTH" not in R._env(), "a value inherited from the shell must not leak to redis-cli when MacPanel does not manage the password"
 
 
 def test_noauth_error_has_actionable_message(monkeypatch, tmp_path, capsys):
@@ -95,7 +95,7 @@ def test_write_env_is_0600_and_atomic(tmp_path):
     assert R.read_password(p) == "pw2" and not list(p.parent.glob("*.tmp"))
 
 
-# ---------------- sandbox: Redis sungguhan di port 6391 ----------------
+# ---------------- sandbox: a real Redis on port 6391 ----------------
 
 live = pytest.mark.live
 REDIS_SERVER = "/opt/homebrew/bin/redis-server"
@@ -131,12 +131,12 @@ class Sandbox:
 @pytest.fixture
 def sb(tmp_path, monkeypatch):
     if not os.path.exists(REDIS_SERVER):
-        pytest.skip("redis-server tidak terpasang")
+        pytest.skip("redis-server is not installed")
     s = Sandbox(tmp_path)
     monkeypatch.setattr(R, "PORT", SANDBOX_PORT)
     monkeypatch.setattr(R, "REDIS_ENV", s.env)
     s.start()
-    assert R.wait_for("ok", None, 10), "sandbox Redis tidak naik"
+    assert R.wait_for("ok", None, 10), "the sandbox Redis did not start"
     yield s
     s.stop()
 
@@ -150,17 +150,17 @@ def test_enable_requires_password_then_disable_restores(sb):
     pw = R.read_password(sb.env)
     assert pw and len(pw) >= 24
     assert oct(sb.env.stat().st_mode & 0o777) == "0o600"
-    assert R.ping(None) == "noauth", "tanpa kata sandi harus ditolak"
+    assert R.ping(None) == "noauth", "must be refused without a password"
     assert R.ping("salah-besar") == "wrong"
     assert R.ping(pw) == "ok"
-    assert R.call(0, "DBSIZE") == 0, "lab redis harus bisa bekerja otomatis lewat berkas env"
+    assert R.call(0, "DBSIZE") == 0, "lab redis must work automatically through the env file"
     baks = list(sb.conf.parent.glob("redis.conf.bak.*"))
     assert len(baks) == 1 and oct(baks[0].stat().st_mode & 0o777) == "0o600"
-    assert "requirepass" not in baks[0].read_text(), "cadangan adalah konfigurasi sebelum diubah"
+    assert "requirepass" not in baks[0].read_text(), "the backup should be the configuration from before the change"
     st = R.password_status(sb.conf, sb.env)
     assert st["managed"] and st["with_password"] == "ok" and st["without_password"] == "noauth" and st["env_mode"] == "0o600"
-    assert pw not in str(st), "status tidak boleh menampilkan kata sandi"
-    assert R.password_enable(sb.conf, sb.env, restart) == "sudah aktif", "idempoten: tidak mengganti sandi yang sudah berfungsi"
+    assert pw not in str(st), "status must not show the password"
+    assert R.password_enable(sb.conf, sb.env, restart) == "sudah aktif", "idempotent: must not change a password that already works"
     assert R.read_password(sb.env) == pw
 
     msg = R.password_disable(sb.conf, sb.env, restart)
@@ -173,16 +173,16 @@ def test_enable_requires_password_then_disable_restores(sb):
 def test_failed_enable_rolls_back_conf_and_env(sb):
     original = sb.conf.read_text()
 
-    def bad_restart():  # "restart" yang tetap memakai konfigurasi LAMA: kata sandi baru tidak akan berlaku
-        sb.start(None)  # sb.conf sudah ditulis ulang, jadi paksa konfigurasi lama lewat berkas lain
+    def bad_restart():  # a "restart" that keeps using the OLD configuration: the new password will not take effect
+        sb.start(None)  # sb.conf has already been rewritten, so force the old configuration through another file
         old = sb.conf.parent / "old.conf"
         old.write_text(original)
         sb.start(old)
 
     with pytest.raises(SystemExit):
         R.password_enable(sb.conf, sb.env, bad_restart)
-    assert sb.conf.read_text() == original, "konfigurasi harus kembali persis"
-    assert not sb.env.exists(), "berkas env baru harus dibuang"
+    assert sb.conf.read_text() == original, "the configuration must be back exactly as it was"
+    assert not sb.env.exists(), "the new env file must be discarded"
 
 
 @live
@@ -207,7 +207,7 @@ def test_enable_refuses_manual_requirepass_without_touching_anything(sb):
     with pytest.raises(ValueError):
         R.password_enable(sb.conf, sb.env, sb.start)
     assert sb.conf.read_text() == before and not sb.env.exists()
-    assert not list(sb.conf.parent.glob("redis.conf.bak.*")), "penolakan terjadi sebelum cadangan dibuat"
+    assert not list(sb.conf.parent.glob("redis.conf.bak.*")), "the refusal must come before a backup is made"
 
 
 @live

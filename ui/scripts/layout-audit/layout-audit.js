@@ -1,7 +1,7 @@
-// Audit tata letak: cari saudara yang bertumpuk dan teks yang meluber. Dipanggil lewat js(); mengembalikan daftar temuan.
+// Layout audit: finds overlapping siblings and overflowing text. Called through js(); returns the list of findings.
 (() => {
   const vis = (el) => {
-    if (el.checkVisibility && !el.checkVisibility()) return false; // isi <details> yang tertutup tetap punya kotak
+    if (el.checkVisibility && !el.checkVisibility()) return false; // the content of a closed <details> still has a box
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && s.opacity !== "0";
@@ -17,12 +17,12 @@
     return /auto|scroll|hidden|clip/.test(s.overflowX) || el.closest("pre,code,.tbl-wrap,svg,.sr,[aria-hidden=true],.scrim,.proc-pop");
   };
   const out = [];
-  // Lebar layar sebenarnya: di HP (meta viewport) viewport tata letak ikut melebar bila isinya terlalu lebar, jadi innerWidth bisa > layar.
+  // The real screen width: on a phone (meta viewport) the layout viewport grows along with content that is too wide, so innerWidth can be > the screen.
   const VW = Math.min(innerWidth, screen.width || innerWidth);
   const root = document.querySelector(".app") || document.body;
-  // Teks sebaris yang terlipat punya satu kotak per baris; kotak luarnya selebar paragraf dan "menimpa" saudaranya padahal tidak.
+  // Inline text that wraps has one box per line; its outer box is as wide as the paragraph and "covers" its siblings although it does not.
   const boxes = (el) => (getComputedStyle(el).display === "inline" ? [...el.getClientRects()] : [el.getBoundingClientRect()]);
-  // 1) saudara bertumpuk
+  // 1) overlapping siblings
   for (const parent of root.querySelectorAll("*")) {
     if (parent.closest("svg,.sr,.scrim") || parent.tagName === "TABLE") continue;
     const kids = [...parent.children].filter((k) => vis(k) && getComputedStyle(k).position !== "absolute" && getComputedStyle(k).position !== "fixed" && !k.classList.contains("sr"));
@@ -37,10 +37,10 @@
             if (w > 2 && h > 2) out.push(`TUMPUK ${name(kids[i])} x ${name(kids[j])} (${Math.round(w)}x${Math.round(h)})`);
           }
   }
-  // 2) isi meluber keluar dari kotaknya
+  // 2) content that overflows its box
   for (const el of root.querySelectorAll("p,span,dt,dd,strong,h1,h2,h3,a,button,li,label,td,th,div")) {
     if (!vis(el) || skipScroll(el)) continue;
-    // Sengaja lebih lebar dari kotaknya: area sentuh saklar (::before, 4 px) dan tabel yang melebar ke tepi kartu (padding kartu, 24 px).
+    // Wider than their box on purpose: the touch area of a switch (::before, 4 px) and tables that reach the edge of the card (card padding, 24 px).
     const allow = el.querySelector(".tbl-wrap") ? 24 : el.matches(".switch") || el.querySelector(".switch") ? 4 : 2;
     if (el.scrollWidth > el.clientWidth + allow && el.clientWidth > 0) {
       const s = getComputedStyle(el);
@@ -48,11 +48,11 @@
       out.push(`LUBER ${name(el)} (${el.scrollWidth}>${el.clientWidth})`);
     }
   }
-  // 3) halaman melebar ke samping
+  // 3) a page that grows sideways
   const pageW = Math.max(document.documentElement.scrollWidth, innerWidth);
   if (pageW > VW + 1) out.push(`HALAMAN-LEBAR ${pageW}>${VW}`);
-  // 4) teks satu kata terlalu sempit: label yang terlipat jadi >2 baris dalam kotak < 70px
-  // baris teks nyata (Range.getClientRects), bukan tinggi kotak: tombol 44 px bukan berarti dua baris
+  // 4) a single word that is squeezed: a label that wraps to >2 lines in a box < 70px
+  // real lines of text (Range.getClientRects), not the height of the box: a 44 px button does not mean two lines
   const lines = (el) => {
     const tops = new Set();
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -72,7 +72,7 @@
     const lim = el.matches(".btn,.chip,th,dt,.kpi-h") ? 1 : 3;
     if (n > lim && (el.matches(".btn,.chip,th") || words <= 3)) out.push(`TERLIPAT ${name(el)} (${n} baris, ${Math.round(el.getBoundingClientRect().width)}px)`);
   }
-  // 5) elemen yang keluar dari layar (mis. tombol bilah atas terpotong); body overflow-x:hidden menyembunyikannya dari HALAMAN-LEBAR
+  // 5) elements outside the screen (e.g. a cut-off button in the top bar); body overflow-x:hidden hides them from `HALAMAN-LEBAR`
   const fixedPop = ".proc-pop,.pmenu-pop,.scrim,.side,.tray,.sr,[aria-hidden=true]";
   let offN = 0;
   for (const el of document.querySelectorAll("header *, .main *")) {
@@ -86,7 +86,7 @@
     const r = el.getBoundingClientRect();
     if ((r.right > VW + 1 || r.left < -1) && offN++ < 8) out.push(`KELUAR-LAYAR ${name(el)} (${Math.round(r.left)}..${Math.round(r.right)} dari ${VW})`);
   }
-  // 6) tabel bertumpuk (.tbl-stack di HP): isi baris harus sejajar dengan isi kartu (padding kiri/kanan sama)
+  // 6) stacked tables (.tbl-stack on a phone): the content of a row must line up with the content of the card (same left/right padding)
   for (const tr of document.querySelectorAll(".tbl-stack tbody tr")) {
     if (!vis(tr) || getComputedStyle(tr).display === "table-row") continue;
     const card = tr.closest(".fold-body, .card, .modal-body");
@@ -100,13 +100,13 @@
     const tl = tr.getBoundingClientRect();
     if (Math.abs(l - inL) > 2 || r > inR + 2 || Math.abs(tl.right - inR) > 2) out.push(`INSET ${name(tr)} (isi ${Math.round(l)}..${Math.round(r)}, baris ..${Math.round(tl.right)}, kartu ${Math.round(inL)}..${Math.round(inR)})`);
   }
-  // 7) label data-label harus huruf UI (bukan mono) walau selnya .mono
+  // 7) data-label labels must use the UI font (not mono) even when the cell is .mono
   for (const td of document.querySelectorAll("td[data-label]")) {
     if (!vis(td)) continue;
     const b = getComputedStyle(td, "::before");
     if (b.content && b.content !== "none" && b.content !== "normal" && /mono|menlo|courier/i.test(b.fontFamily)) out.push(`LABEL-MONO ${name(td)} (${b.fontFamily.slice(0, 30)})`);
   }
-  // 8) layar sentuh: aturan :hover yang aktif tanpa (hover:hover) jadi "lengket" setelah diketuk di iOS
+  // 8) touch screens: :hover rules that are active without (hover:hover) become "sticky" after a tap on iOS
   if (matchMedia("(hover: none)").matches) {
     const sticky = [];
     const scan = (rules, active) => {
@@ -116,9 +116,9 @@
         else if (active && r.selectorText && /:hover/.test(r.selectorText)) sticky.push(r.selectorText);
       }
     };
-    for (const ss of document.styleSheets) { try { scan(ss.cssRules, true); } catch { /* lintas origin */ } }
+    for (const ss of document.styleSheets) { try { scan(ss.cssRules, true); } catch { /* cross-origin */ } }
     if (sticky.length) out.push(`HOVER-SENTUH ${sticky.length} aturan :hover aktif, mis. ${sticky.slice(0, 3).join(" | ")}`);
-    // target sentuh < 44 px dan input < 16 px (Safari memperbesar halaman saat fokus)
+    // touch targets < 44 px and inputs < 16 px (Safari zooms the page on focus)
     const small = [...root.querySelectorAll("button, .btn, [role=tab], select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden])")]
       .filter((e) => vis(e) && !e.closest(".sr,[aria-hidden=true]") && e.getBoundingClientRect().height < 43.5 && !e.classList.contains("switch") && !e.closest("label"));
     for (const e of small.slice(0, 8)) out.push(`TARGET-KECIL ${name(e)} (${Math.round(e.getBoundingClientRect().height)}px)`);

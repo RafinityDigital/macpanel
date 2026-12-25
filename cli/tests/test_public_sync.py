@@ -1,5 +1,5 @@
-"""Akses publik dan config situs yang berubah: listener publik adalah SALINAN blok server situs, jadi harus ikut berubah atau ditutup.
-Modul public.py yang asli berjalan di kotak pasir (sitebox.py); launchctl diblokir, jadi job tunnel selalu terbaca "tidak terdaftar"."""
+"""Public access and a site config that changes: the public listener is a COPY of the site's server block, so it has to change along or be closed.
+The real public.py module runs in the sandbox (sitebox.py); launchctl is blocked, so a tunnel job always reads as "not registered"."""
 
 import json
 
@@ -18,7 +18,7 @@ def box(tmp_path):
 
 
 def open_public(box, name="toko", port=8450):
-    """Keadaan sesudah `lab public on`: listener di nginx/public dan state, tanpa tunnel sungguhan."""
+    """The state after `lab public on`: the listener in nginx/public and the state, without a real tunnel."""
     text = (box.sites / f"{name}.conf").read_text()
     (box.ops / f"nginx/public/public-{name}.conf").write_text(public.build_conf(name, port, text))
     d = box.home / ".config/macminiops/public"
@@ -28,7 +28,7 @@ def open_public(box, name="toko", port=8450):
 
 
 def test_saved_protection_also_applies_to_the_public_address(box):
-    """Dulu kata sandi dasar yang dinyalakan selagi situs terbuka ke publik hanya berlaku di alamat .lab; alamat publiknya tetap tanpa kata sandi."""
+    """A basic password turned on while the site was public used to apply only to the .lab address; the public address stayed without a password."""
     box.ok("site", "add", "toko", "3000")
     box.ok("site", "add", "toko-2", "3001")
     pub, other = open_public(box), open_public(box, "toko-2", 8451)
@@ -72,7 +72,7 @@ def test_listener_of_a_vanished_site_is_closed_on_reload(box):
 
 
 def test_long_site_names_work_like_everywhere_else(box):
-    """Situs boleh bernama sampai 40 karakter; `lab public` dan `lab deploy` dulu berhenti di 30 dengan "nama situs tidak valid"."""
+    """A site name may have up to 40 characters; `lab public` and `lab deploy` used to stop at 30 with "invalid site name"."""
     n = "a" * 39 + "b"
     box.ok("site", "add", n, "3000")
     pub = open_public(box, n)
@@ -83,7 +83,7 @@ def test_long_site_names_work_like_everywhere_else(box):
 
 
 def test_status_json_survives_the_panel_secret_filter():
-    """Runner panel menyamarkan deretan 40+ karakter. Subdomain tunnel (empat kata) bisa lebih panjang: alamatnya hilang dan UI menunggu selamanya."""
+    """The panel's runner masks runs of 40+ characters. A tunnel subdomain (four words) can be longer: its address vanished and the UI waited forever."""
     import re
 
     url = "https://representative-considerations-governmental-x.trycloudflare.com"

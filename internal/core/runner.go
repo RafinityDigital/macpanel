@@ -23,7 +23,7 @@ type limitedBuf struct {
 	b  []byte
 }
 
-// String mengembalikan keluaran dengan baris progres sudah dipadatkan (pemadatan saat menulis hanya berjalan di atas batas).
+// String returns the output with its progress lines already compacted (compacting while writing happens only above the limit).
 func (l *limitedBuf) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -35,16 +35,16 @@ func (l *limitedBuf) Write(p []byte) (int, error) {
 	defer l.mu.Unlock()
 	l.b = append(l.b, p...)
 	if len(l.b) > MaxOutput {
-		// Pull image menulis ratusan KB baris progres yang hampir sama; padatkan dulu agar pesan hasil di akhir tidak ikut terbuang.
+		// An image pull writes hundreds of KB of nearly identical progress lines; compact them first so that the result message at the end is not dropped too.
 		l.b = []byte(store.CompactProgress(string(l.b)))
 	}
 	if len(l.b) > MaxOutput {
-		// Masih terlalu besar: simpan awal dan akhir, buang bagian tengah (hasil akhir ada di ujung).
+		// Still too large: keep the start and the end, drop the middle (the final result is at the end).
 		head := l.b[:HeadKeep]
 		tail := l.b[len(l.b)-(MaxOutput-HeadKeep-len(cutMark)):]
 		l.b = append(append(append([]byte{}, head...), cutMark...), tail...)
 	}
-	return len(p), nil // selalu "sukses" agar proses tidak macet
+	return len(p), nil // always "success" so that the process does not get stuck
 }
 
 const HeadKeep = 16 << 10
@@ -71,8 +71,8 @@ func Scrub(s string) string {
 	})
 }
 
-// runLab satu-satunya cara panel menyentuh sistem: biner `lab` (path tetap), argv berupa list (tanpa shell),
-// env dibersihkan, timeout, batas output, seluruh grup proses dimatikan saat timeout.
+// runLab is the only way the panel touches the system: the `lab` binary (fixed path), argv as a list (no shell), a clean env, a timeout, an output limit, and
+// the whole process group is killed on a timeout.
 func (a *App) RunLab(args []string, stdin string) Result {
 	return a.RunLabTimeout(args, stdin, a.Timeout)
 }
@@ -81,10 +81,10 @@ func (a *App) RunLabTimeout(args []string, stdin string, timeout time.Duration) 
 	return a.runLab(args, stdin, timeout, nil)
 }
 
-// StopGrace: waktu untuk lab membereskan sendiri setelah batas waktunya habis (menghapus folder, database, dan worker yang baru dibuat).
+// StopGrace: the time lab gets to clean up after itself once its time limit has run out (deleting the folder, database, and worker it has just created).
 var StopGrace = 30 * time.Second
 
-// runLab: onTick (opsional) dipanggil tiap 2 detik dengan keluaran sementara (sudah disamarkan) selama perintah berjalan.
+// runLab: onTick (optional) is called every 2 seconds with the output so far (already scrubbed) while the command runs.
 func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick func(string)) Result {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -93,7 +93,7 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 	cmd.Dir = a.Home
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	// SIGTERM dulu: lab membatalkan pekerjaan setengah jadinya (cli/labcli/undo.py). Yang belum selesai setelah StopGrace di-SIGKILL.
+	// SIGTERM first: lab undoes its half-finished work (cli/labcli/undo.py). What is not finished after StopGrace gets SIGKILL.
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = StopGrace
 	var buf limitedBuf
@@ -120,7 +120,7 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 	}
 	err := cmd.Run()
 	if ctx.Err() != nil && cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // sisa grup proses, termasuk anak yang mengabaikan SIGTERM
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // the rest of the process group, including children that ignore SIGTERM
 	}
 	res := Result{Out: Scrub(buf.String())}
 	var ee *exec.ExitError
@@ -147,8 +147,8 @@ var BlockedPorts = map[int]bool{3306: true, 3307: true, 5432: true, 6379: true, 
 
 var phpVerRE = regexp.MustCompile(`^(\d)\.(\d{1,2})$`)
 
-// ValidPHP: seri PHP sah = mayor.minor numerik, 8.2 atau lebih baru. Tidak memakai daftar tetap, supaya 8.6, 8.7, dst. langsung
-// diterima tanpa mengubah kode. Nilai ini dipakai dalam nama soket dan argumen lab, jadi bentuknya dibatasi ketat.
+// ValidPHP: a valid PHP series = numeric major.minor, 8.2 or newer. There is no fixed list, so 8.6, 8.7, and so on are accepted right away without a code
+// change. The value is used in socket names and lab arguments, so its form is strictly limited.
 func ValidPHP(v string) bool {
 	m := phpVerRE.FindStringSubmatch(v)
 	if m == nil {
@@ -159,7 +159,7 @@ func ValidPHP(v string) bool {
 	return maj > 8 || (maj == 8 && min >= 2)
 }
 
-// UnderDev mengembalikan path nyata (symlink diikuti) bila berada di bawah ~/MacPanel/wwwroot.
+// UnderDev returns the real path (symlinks followed) when it is below ~/MacPanel/wwwroot.
 func (a *App) UnderDev(p string) (string, error) {
 	if p == "" || strings.ContainsAny(p, "\x00\n\r") {
 		return "", errors.New("path tidak valid")
@@ -211,9 +211,9 @@ func (a *App) ValidEnvFile(p string) (string, error) {
 	return filepath.Join(real, b), nil
 }
 
-// Record menyimpan hasil aksi ke tabel job dan audit, lalu menjawab klien.
+// Record saves the result of an action in the job and audit tables, then answers the client.
 func (a *App) Record(w http.ResponseWriter, ss *store.Session, ip, action, detail string, res Result) {
-	if res.Code == codeBusy { // tidak ada yang dijalankan: bukan pekerjaan yang gagal, dan klien boleh mengulanginya
+	if res.Code == codeBusy { // nothing was run: this is not a failed job, and the client may try again
 		a.Store.Audit(ss.User, action, detail+" -> sibuk, tidak dijalankan", ip, a.Now())
 		WriteError(w, 409, errBusy.Error())
 		return
@@ -234,16 +234,16 @@ func (a *App) Record(w http.ResponseWriter, ss *store.Session, ip, action, detai
 	WriteJSON(w, code, map[string]any{"job": id, "status": status, "output": res.Out})
 }
 
-// QuickWait: berapa lama aksi cepat menunggu aksi panjang (pembaruan, kloning, pemulihan: bisa 30 menit atau lebih). Lewat dari itu pemakai sudah
-// meninggalkan halamannya, dan aksi yang tetap dijalankan belakangan (mis. hapus situs) mengejutkan.
+// QuickWait: how long a quick action waits for a long one (update, clone, restore: can take 30 minutes or more). After that the user has left the page, and an
+// action that still runs later (e.g. deleting a site) comes as a surprise.
 var QuickWait = 20 * time.Second
 
 var errBusy = errors.New("aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai")
 
-// codeBusy tidak pernah dipakai lab sebagai kode keluar, jadi hasil Busy bisa dikenali.
+// codeBusy is never used by lab as an exit code, so a Busy result can be recognized.
 const codeBusy = 75
 
-// LockQuick mengambil Mu untuk satu aksi cepat. false = masih dipakai setelah QuickWait; jangan jalankan apa pun.
+// LockQuick takes Mu for one quick action. false = still in use after QuickWait; do not run anything.
 func (a *App) LockQuick() bool {
 	for end := time.Now().Add(QuickWait); !a.Mu.TryLock(); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(end) {
@@ -253,7 +253,7 @@ func (a *App) LockQuick() bool {
 	return true
 }
 
-// LockOr409 = LockQuick untuk handler yang menjawab sendiri.
+// LockOr409 = LockQuick for handlers that answer by themselves.
 func (a *App) LockOr409(w http.ResponseWriter) bool {
 	if a.LockQuick() {
 		return true
@@ -262,11 +262,11 @@ func (a *App) LockOr409(w http.ResponseWriter) bool {
 	return false
 }
 
-// Busy: hasil aksi yang tidak dijalankan karena LockQuick gagal.
+// Busy: the result of an action that was not run because LockQuick failed.
 func Busy() Result { return Result{Code: codeBusy, Out: errBusy.Error()} }
 
 func (a *App) Mutate(args []string, stdin string) Result {
-	if !a.LockQuick() { // satu aksi mutasi pada satu waktu
+	if !a.LockQuick() { // one mutating action at a time
 		return Busy()
 	}
 	defer a.Mu.Unlock()
@@ -284,15 +284,15 @@ func StatusOf(res Result) string {
 	return "ok"
 }
 
-// StartAsync menjalankan aksi lama (install, update) di latar belakang; klien memantau lewat GET /api/jobs/{id}.
-// ExitPartial: kode keluar lab untuk "sebagian berhasil" (mis. sebagian paket naik, tetapi ada yang tertinggal atau rusak).
-// Hanya aksi di PartialActions yang memakai arti ini; aksi lain tetap "gagal" untuk kode bukan 0.
+// StartAsync runs a long action (install, update) in the background; the client follows it through GET /api/jobs/{id}.
+// ExitPartial: the lab exit code for "partly succeeded" (e.g. some packages were upgraded, but others were left behind or broken). Only the actions in
+// PartialActions use this meaning; other actions stay "gagal" for any code other than 0.
 const ExitPartial = 3
 
 var PartialActions = map[string]bool{
 	"update_apply": true, "restore_run": true, "pkg_autoremove": true, "pkg_remove": true,
 	"clean_run": true, "clean_installers": true, "clean_purge": true, "clean_agents": true, "clean_optimize": true, "clean_apps": true,
-	"backup_run": true, // ada mesin database yang tidak bisa di-dump; sisanya tersimpan
+	"backup_run": true, // a database engine could not be dumped; the rest is saved
 	"site_git":   true, // the code is cloned, but nothing in it can be served as is
 }
 
@@ -300,25 +300,25 @@ func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []st
 	return a.StartAsyncThen(ss, ip, action, detail, args, stdin, nil)
 }
 
-// StartAsyncThen = StartAsync dengan after (opsional) yang dipanggil setelah lab selesai dan SEBELUM job ditandai selesai,
-// mis. membuang cache bacaan supaya UI yang memuat ulang begitu job selesai mendapat data baru.
+// StartAsyncThen = StartAsync with after (optional), which is called after lab has finished and BEFORE the job is marked as done, e.g. to drop a read cache so
+// that a UI that reloads as soon as the job is done gets new data.
 func (a *App) StartAsyncThen(ss *store.Session, ip, action, detail string, args []string, stdin string, after func()) int64 {
 	return a.startAsync(ss, ip, action, detail, args, stdin, a.LongTimeout, after)
 }
 
-// CutoverLimit: ganti versi database dan pemindahan data Docker. Lewat batas, lab di-SIGKILL dan pemulihan otomatisnya tidak jalan.
+// CutoverLimit: changing the database version and moving the Docker data. Past the limit, lab gets SIGKILL and its automatic restore does not run.
 const CutoverLimit = 3 * time.Hour
 
 // InstallLimit: a database engine is a download of tens to hundreds of MB; on a slow connection LongTimeout runs out first.
 const InstallLimit = time.Hour
 
-// StartAsyncLimit = StartAsync dengan batas waktu sendiri, untuk aksi yang sah berjalan lebih lama dari LongTimeout.
+// StartAsyncLimit = StartAsync with its own time limit, for actions that legitimately run longer than LongTimeout.
 func (a *App) StartAsyncLimit(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration) int64 {
 	return a.startAsync(ss, ip, action, detail, args, stdin, limit, nil)
 }
 
 func (a *App) startAsync(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration, after func()) int64 {
-	// Aksi panjang berbagi satu kunci: yang datang belakangan benar-benar antre, jadi statusnya "antre" sampai kunci didapat.
+	// Long actions share one lock: one that comes later really waits in the queue, so its status is "antre" until it gets the lock.
 	id := a.Store.AddJob(ss.User, action+" "+detail, store.JobQueued, "", 0, a.Now())
 	a.Store.Audit(ss.User, action, detail+" -> mulai", ip, a.Now())
 	user := ss.User
@@ -347,7 +347,7 @@ func RespondAsync(w http.ResponseWriter, id int64) {
 	WriteJSON(w, 202, map[string]any{"job": id, "status": store.JobQueued})
 }
 
-// LabSecret menjalankan lab dengan kata sandi lewat stdin dan menjaga agar tidak pernah muncul di galat.
+// LabSecret runs lab with a password through stdin and makes sure that it never appears in an error.
 func (a *App) LabSecret(w http.ResponseWriter, args []string, pw string) (map[string]any, bool) {
 	stdin := ""
 	if pw != "" {

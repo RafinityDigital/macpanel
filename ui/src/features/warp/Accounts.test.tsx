@@ -40,7 +40,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AccountForm", () => {
-  it("menyimpan lalu langsung menyambungkan", async () => {
+  it("saves and then connects right away", async () => {
     const close = vi.fn();
     render(<AccountForm taken={[]} onClose={close} />);
     expect(go().disabled).toBe(true);
@@ -50,7 +50,7 @@ describe("AccountForm", () => {
     expect(posts).toEqual([{ path: "/api/egress/sources", body: { kind: "proxy", id: "sg", name: "SG", accounts: LINK, tls: "ask", allow_http: false } }, { path: "/api/egress/sg/start", body: {} }]);
   });
 
-  it("server yang tidak menjawab: tersimpan, alasannya disampaikan", async () => {
+  it("a server that does not answer: saved, and the reason is given", async () => {
     fail["/api/egress/sg/start"] = new Error("server tidak menjawab");
     const close = vi.fn();
     render(<AccountForm taken={[]} onClose={close} />);
@@ -59,7 +59,7 @@ describe("AccountForm", () => {
     await waitFor(() => expect(close).toHaveBeenCalledWith({ tone: "bad", text: expect.stringMatching(/tersimpan, tetapi belum tersambung[^]*tidak menjawab/) }));
   });
 
-  it("sertifikat: tidak pernah dilewati tanpa pilihan, dan bawaannya tetap diperiksa", async () => {
+  it("certificate: the check is never skipped without a choice, and the default is still to check", async () => {
     fail["/api/egress/sources"] = { data: { output: "lab: 1 dari 2 server meminta sertifikat TLS tidak diperiksa; pilih dulu: tetap diperiksa, atau izinkan tanpa pemeriksaan" } };
     render(<AccountForm taken={[]} onClose={vi.fn()} />);
     paste(LINK);
@@ -69,13 +69,13 @@ describe("AccountForm", () => {
     const [verify, insecure] = within(q).getAllByRole("radio") as HTMLInputElement[];
     expect([verify.checked, insecure.checked]).toEqual([true, false]);
     fireEvent.click(insecure);
-    paste(LINK + "x"); // isi lain: izin tadi tidak ikut terbawa
+    paste(LINK + "x"); // other content: the earlier permission is not carried over
     expect(screen.queryByRole("radiogroup")).toBeNull();
     fireEvent.click(go());
     await waitFor(() => expect(posts.filter((p) => p.path === "/api/egress/sources").map((p) => p.body.tls)).toEqual(["ask", "ask"]));
   });
 
-  it("izin eksplisit dikirim apa adanya", async () => {
+  it("explicit permission is sent as it is", async () => {
     fail["/api/egress/sources"] = { data: { output: "lab: 1 dari 1 server meminta sertifikat TLS tidak diperiksa; pilih dulu: tetap diperiksa, atau izinkan tanpa pemeriksaan" } };
     render(<AccountForm taken={[]} onClose={vi.fn()} />);
     paste(LINK);
@@ -85,7 +85,7 @@ describe("AccountForm", () => {
     await waitFor(() => expect(posts[1]?.body.tls).toBe("insecure"));
   });
 
-  it("langganan http terkunci sampai disetujui", async () => {
+  it("an http subscription is locked until it is agreed to", async () => {
     render(<AccountForm taken={[]} onClose={vi.fn()} />);
     paste("http://sub.example/x");
     expect(go().disabled).toBe(true);
@@ -94,7 +94,7 @@ describe("AccountForm", () => {
     await waitFor(() => expect(posts[0]?.body.allow_http).toBe(true));
   });
 
-  it("nama terisi dari akun sampai diubah sendiri; nama acak dan 'proxy' tidak pernah diusulkan", async () => {
+  it("the name is filled in from the account until it is changed by hand; random names and 'proxy' are never suggested", async () => {
     render(<AccountForm taken={["kantor"]} onClose={vi.fn()} />);
     paste(LINK);
     expect(nameBox().value).toBe("SG");
@@ -107,7 +107,7 @@ describe("AccountForm", () => {
     await waitFor(() => expect(posts[0]?.body).toMatchObject({ id: "kantor-2", name: "Kantor" }));
   });
 
-  it("nama kosong dikirim kosong supaya panel memakai nama dari langganan", async () => {
+  it("an empty name is sent empty so that the panel uses the name from the subscription", async () => {
     render(<AccountForm taken={[]} onClose={vi.fn()} />);
     paste("https://sub.example/x");
     fireEvent.click(go());
@@ -125,7 +125,7 @@ describe("ServerPicker", () => {
   const LINKS: EgressSource = { ...SRC, mode: "links", usage: {}, skipped: {} };
   const text = () => document.body.textContent!;
 
-  it("satu server: hanya fakta, tanpa otomatis, daftar, pilihan, saringan, atau uji semua", async () => {
+  it("one server: only facts, without automatic, list, choice, filter or test all", async () => {
     list.servers = [sv(1, { ms: 40, ok: true })];
     await show({ ...LINKS, count: 1 });
     for (const w of ["SG 1", "Trojan", "***.example.com", "40 ms"]) expect(text()).toContain(w);
@@ -134,7 +134,7 @@ describe("ServerPicker", () => {
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Ganti nama server", "Tambah server"]);
   });
 
-  it("server cadangan dengan kegagalan lama: tampil sedang diuji, lalu hasil barunya terbaca sendiri", async () => {
+  it("a spare server with an old failure: shows as being tested, then its new result appears by itself", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       list.servers = [sv(1, { ms: 67, ok: true }), sv(2, { ok: false, retest: true })];
@@ -150,7 +150,7 @@ describe("ServerPicker", () => {
     }
   });
 
-  it("dua server: penjelasan, cara memilih, dan satu keadaan per server; tanpa cari dan saringan", async () => {
+  it("two servers: an explanation, how to choose, and one state per server; without search and filter", async () => {
     list.servers = [sv(1), sv(2)];
     await show({ ...LINKS, count: 2 });
     expect(screen.getByText("Server di koneksi ini (2)")).toBeTruthy();
@@ -167,7 +167,7 @@ describe("ServerPicker", () => {
     await waitFor(() => expect(posts).toEqual([{ path: "/api/egress/akun/pick", body: { server: "k2" } }]));
   });
 
-  it("manual: menyebut server yang dikunci dan jalan kembali ke otomatis", async () => {
+  it("manual: names the locked server and the way back to automatic", async () => {
     Object.assign(list, { servers: [sv(1), sv(2)], pick: "k2", now: "k2" });
     await show({ ...LINKS, pick: "k2" });
     expect(text()).toMatch(/Manual\. *Selalu memakai SG 2/);
@@ -175,7 +175,7 @@ describe("ServerPicker", () => {
     await waitFor(() => expect(posts[0].body).toEqual({ server: "auto" }));
   });
 
-  it("daftar panjang dipecah per halaman, bisa dicari dan disaring", async () => {
+  it("a long list is split into pages and can be searched and filtered", async () => {
     await show();
     expect(screen.getAllByRole("listitem")).toHaveLength(SERVER_PAGE);
     const tabs = within(screen.getByRole("group", { name: "Saring menurut jenis" })).getAllByRole("button").map((b) => b.textContent!.replace(/\d+/, "").trim());
@@ -184,20 +184,20 @@ describe("ServerPicker", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("menampilkan masa berlaku, kuota, dan yang dilewati", async () => {
+  it("shows the validity period, the quota and what was skipped", async () => {
     await show();
     expect(text()).toContain("jam-5");
     expect(text()).toContain("Berlaku sampai");
     expect(text()).toMatch(/3 server tidak dipakai\. Jenis akun/);
   });
 
-  it("uji jeda mengurutkan dari yang tercepat", async () => {
+  it("the delay test sorts from the fastest", async () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Uji jeda semua server" }));
     await waitFor(() => expect(screen.getAllByRole("listitem")[0].textContent).toContain("SG 40"));
   });
 
-  it("berhenti: uji terkunci dengan alasan; server terkunci ditulis akan dipakai; langganan tidak bisa ditambah server", async () => {
+  it("stopped: the test is locked with a reason; a locked server is described as will be used; no server can be added to a subscription", async () => {
     Object.assign(list, { running: false, pick: "k2", servers: [sv(1), sv(2)] });
     await show({ ...SRC, running: false, alive: false });
     expect((screen.getByRole("button", { name: "Uji jeda semua server" }) as HTMLButtonElement).disabled).toBe(true);
@@ -207,7 +207,7 @@ describe("ServerPicker", () => {
     expect(screen.queryByRole("button", { name: "Tambah server" })).toBeNull();
   });
 
-  it("server dengan alamat ditolak tidak bisa dipakai; izin sertifikat selalu terlihat", async () => {
+  it("a server with a refused address cannot be used; a certificate permission is always visible", async () => {
     list.servers = [sv(1, { blocked: true }), sv(2, { insecure: "allowed" }), sv(3, { insecure: "refused", plain: true })];
     list.now = "k2";
     await show({ ...SRC, tls: "insecure" });
@@ -215,7 +215,7 @@ describe("ServerPicker", () => {
     for (const r of [/Sertifikat tidak diperiksa\./, /tetap diperiksa\./, /Tanpa enkripsi/, /sesuai izin Anda/]) expect(text()).toMatch(r);
   });
 
-  it("menambah server: diuji dulu, penolakan tampil di dialog dan tempelan tidak hilang", async () => {
+  it("adding a server: tested first, a refusal shows in the dialog and the pasted text is not lost", async () => {
     list.servers = [sv(1)];
     await show({ ...LINKS, count: 1 });
     fireEvent.click(screen.getByRole("button", { name: "Tambah server" }));
@@ -232,7 +232,7 @@ describe("ServerPicker", () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it("ganti nama dan hapus server; hapus butuh dua kali tekan", async () => {
+  it("renames and removes a server; removing takes two presses", async () => {
     list.servers = [sv(1), sv(2)];
     await show({ ...LINKS, count: 2 });
     fireEvent.click(screen.getByRole("button", { name: "Ubah server SG 2" }));
@@ -256,7 +256,7 @@ describe("EditConnection", () => {
   };
   const save = () => screen.getByRole("button", { name: "Simpan" }) as HTMLButtonElement;
 
-  it("ganti nama saja: hanya nama yang dikirim; akunnya kosong dan tetap", async () => {
+  it("rename only: just the name is sent; the account field is empty and the account stays the same", async () => {
     const close = open({ ...SRC, label: "Lama" });
     expect(document.querySelector("textarea")!.value).toBe("");
     expect(save().disabled).toBe(true);
@@ -266,7 +266,7 @@ describe("EditConnection", () => {
     expect(posts).toEqual([{ path: "/api/egress/akun/edit", body: { name: "Baru" } }]);
   });
 
-  it("isi baru ditolak: dialog tetap terbuka dengan alasannya; menyebut proxy tidak dimatikan", async () => {
+  it("new content refused: the dialog stays open with the reason; it says that the proxy is not turned off", async () => {
     fail["/api/egress/akun/edit"] = new Error("yang lama tetap dipakai");
     const close = open(SRC, true);
     expect(screen.getByRole("dialog").textContent).toMatch(/proxy tidak dimatikan/);
@@ -276,7 +276,7 @@ describe("EditConnection", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("proxy kustom: ganti alamat menuntut login lagi atau dihapus; password lama tidak pernah ditampilkan", async () => {
+  it("custom proxy: changing the address requires entering the login again or removing it; the old password is never shown", async () => {
     open({ id: "kantor", kind: "custom", port: 40200, alive: true, running: true, scheme: "http", host: "a.example", up_port: 1, login: true });
     expect((document.querySelector("input[type=password]") as HTMLInputElement).value).toBe("");
     fireEvent.change(screen.getByLabelText("Alamat host"), { target: { value: "b.example" } });
@@ -287,7 +287,7 @@ describe("EditConnection", () => {
     await waitFor(() => expect(posts[0].body).toEqual({ scheme: "http", host: "b.example", up_port: 1, no_login: true }));
   });
 
-  it("Tor hanya bisa ganti nama", () => {
+  it("Tor can only be renamed", () => {
     open({ id: "tor", kind: "tor", port: 40010, alive: true, running: true });
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
   });

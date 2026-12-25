@@ -1,4 +1,4 @@
-"""logrotate.sh asli di HOME palsu: log agen panel yang terus tumbuh ikut dirotasi."""
+"""The real logrotate.sh in a fake HOME: the panel's agent logs, which keep growing, are rotated too."""
 
 import glob
 import gzip
@@ -12,7 +12,7 @@ SCRIPT = os.path.join(os.path.dirname(__file__), "..", "logrotate.sh")
 
 
 def rotate(tmp_path, **env):
-    # Hanya berkas di HOME palsu yang boleh tersentuh: jalur Homebrew mesin ini diganti ke folder di tmp_path.
+    # Only files in the fake HOME may be touched: this machine's Homebrew path is replaced with a folder in tmp_path.
     text = open(SCRIPT).read().replace("/opt/homebrew", str(tmp_path / "brew")).replace("pgrep -f 'nginx: master'", "false")
     r = subprocess.run(["/bin/bash", "-c", text], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "LIMIT_KB": "64", **env}, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and not r.stderr, r.stderr
@@ -25,8 +25,8 @@ def lines(n, width=100):
 
 @pytest.mark.macos
 def test_site_access_logs_are_rotated_and_keep_their_tail(tmp_path):
-    """Log akses per situs (dibuat saat setelan situs disimpan lewat panel) dulu tidak pernah dirotasi dan tumbuh tanpa batas. Halaman Trafik dan
-    Log membaca ekornya, jadi ekor itu dipertahankan."""
+    """Access logs per site (created when site settings are saved in the panel) were never rotated before and grew without limit. The Traffic and Logs pages
+    read their tail, so that tail is kept."""
     d = tmp_path / "brew/var/log/nginx/sites"
     d.mkdir(parents=True)
     f = d / "toko.log"
@@ -36,13 +36,13 @@ def test_site_access_logs_are_rotated_and_keep_their_tail(tmp_path):
     out = rotate(tmp_path, SITE_LIMIT_KB="200", SITE_KEEP_KB="50")
     left = f.read_text().splitlines()
     assert "toko.log" in out and small.read_text() == lines(10)
-    assert 0 < f.stat().st_size <= 50 * 1024 and left[-1].startswith("00002999"), "baris terbaru tetap ada"
+    assert 0 < f.stat().st_size <= 50 * 1024 and left[-1].startswith("00002999"), "the newest line must still be there"
     gz = list(d.glob("toko.log.*.gz"))
     assert len(gz) == 1
     old = gzip.decompress(gz[0].read_bytes()).decode()
-    assert old + f.read_text() == lines(3000), "tidak ada baris yang hilang atau tercatat dua kali"
+    assert old + f.read_text() == lines(3000), "no line may be lost or recorded twice"
     rotate(tmp_path, SITE_LIMIT_KB="200", SITE_KEEP_KB="50")
-    assert len(list(d.glob("toko.log.*.gz"))) == 1, "belum besar lagi: tidak dirotasi lagi"
+    assert len(list(d.glob("toko.log.*.gz"))) == 1, "not large again yet: must not be rotated again"
 
 
 @pytest.mark.macos
@@ -61,9 +61,9 @@ def test_every_log_the_code_writes_is_covered(tmp_path):
         "Library/Logs/colima.log",
         "Library/Logs/lab/api.log",
     ]
-    # LaunchAgent milik MacPanel: nama lognya dibaca dari kode supaya agen baru tidak terlupa.
+    # MacPanel's own LaunchAgents: their log names are read from the code so that a new agent is not forgotten.
     src = "".join(open(p).read() for p in glob.glob(os.path.join(os.path.dirname(__file__), "..", "labcli", "*.py")))
-    agents = sorted(set(re.findall(r"\b(macminiops-[a-z-]+\.log)\b", src)) - {"macminiops-pf-block.log", "macminiops-fw-helper.log", "macminiops-pf-rustdesk.log"})  # /var/log, milik root
+    agents = sorted(set(re.findall(r"\b(macminiops-[a-z-]+\.log)\b", src)) - {"macminiops-pf-block.log", "macminiops-fw-helper.log", "macminiops-pf-rustdesk.log"})  # /var/log, root-owned
     assert len(agents) >= 6
     for n in names + [f"Library/Logs/{a}" for a in agents]:
         f = tmp_path / n
@@ -71,18 +71,18 @@ def test_every_log_the_code_writes_is_covered(tmp_path):
         f.write_text(lines(1000))
     rotate(tmp_path)
     fat = [n for n in names + [f"Library/Logs/{a}" for a in agents] if (tmp_path / n).stat().st_size]
-    assert fat == [], "log ini tumbuh tanpa batas"
+    assert fat == [], "these logs grow without limit"
 
 
 @pytest.mark.macos
 def test_logs_of_other_programs_are_left_alone(tmp_path):
-    """Skrip ini dipasang di Mac siapa pun: memotong atau menghapus log program yang bukan milik MacPanel bukan urusannya."""
+    """This script is installed on anybody's Mac: cutting or deleting logs of programs that are not MacPanel's is none of its business."""
     logs = tmp_path / "Library/Logs"
     (logs / "RustDesk").mkdir(parents=True)
     other = [logs / n for n in ("RustDesk/RustDesk_r2026-01-01_00-00-00.log", "hermes-dashboard.log", "portal-build.log")]
     for f in other:
         f.write_text(lines(1000))
-        os.utime(f, (1_000_000, 1_000_000))  # jauh lebih tua dari 14 hari
+        os.utime(f, (1_000_000, 1_000_000))  # far older than 14 days
     out = rotate(tmp_path)
     assert all(f.exists() and f.read_text() == lines(1000) for f in other) and not list(logs.rglob("*.gz"))
     assert "RustDesk" not in out
@@ -110,7 +110,7 @@ def test_agent_logs_are_rotated_but_the_tor_progress_log_is_kept(tmp_path):
     tor = logs / "macminiops/proxy-tor-notice.log"
     for f in [*big, tor]:
         f.write_bytes(b"x" * 3 * 1024 * 1024)
-    # Hanya berkas di HOME palsu yang boleh tersentuh: jalur Homebrew mesin ini diganti ke folder kosong.
+    # Only files in the fake HOME may be touched: this machine's Homebrew path is replaced with an empty folder.
     text = open(SCRIPT).read().replace("/opt/homebrew", str(tmp_path / "brew"))
     text = text.replace("pgrep -f 'nginx: master'", "false")
     r = subprocess.run(["/bin/bash", "-c", text], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "LIMIT_KB": "2048"}, capture_output=True, text=True, timeout=60)

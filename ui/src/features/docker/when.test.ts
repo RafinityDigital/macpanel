@@ -5,7 +5,7 @@ import { dockerAgo, dockerStatus } from "./when";
 
 afterEach(() => setLang("id"));
 
-describe("waktu dan status dari Docker CLI", () => {
+describe("times and status from the Docker CLI", () => {
   it.each([
     ["Up 5 days (healthy)", "Menyala 5 hari, sehat", "Up 5 days, healthy"],
     ["Up About an hour", "Menyala 1 jam", "Up 1 hour"],
@@ -22,7 +22,7 @@ describe("waktu dan status dari Docker CLI", () => {
     expect(dockerStatus(raw)).toBe(en);
   });
 
-  it("umur image; bentuk yang tidak dikenal tampil apa adanya, tidak pernah hilang", () => {
+  it("image age; an unknown form is shown as it is and never disappears", () => {
     setLang("id");
     expect(dockerAgo("3 weeks ago")).toBe("3 minggu yang lalu");
     expect(dockerAgo("Less than a second ago")).toBe("1 detik yang lalu");

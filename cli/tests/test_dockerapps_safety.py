@@ -1,6 +1,6 @@
-"""Aplikasi Docker: hapus data yang benar-benar menghapus, situs milik pengguna yang tidak disentuh, dan pemasangan yang gagal di tengah.
+"""Docker apps: deleting data really deletes it, the user's own sites are not touched, and installations that fail halfway.
 
-`Docker` meniru yang penting saja: container dan volume per proyek compose. Volume bertahan setelah `down`, dan hanya `down -v` yang menghapusnya.
+`Docker` imitates only what matters: containers and volumes per compose project. Volumes survive `down`, and only `down -v` deletes them.
 """
 
 import json
@@ -77,7 +77,7 @@ def w(tmp_path, monkeypatch):
     monkeypatch.setattr(da, "git", git)
 
     def run(cmd, **kw):
-        """`lab site add|remove`: situs proxy ke port aplikasi."""
+        """`lab site add|remove`: a proxy site to the port of the app."""
         act, name = cmd[2], cmd[3]
         w.lab.append((act, name))
         f = w.sites / f"{name}.conf"
@@ -118,13 +118,13 @@ def site(w, i):
 
 @pytest.mark.parametrize(("i", "ref"), APPS)
 def test_deleting_the_data_later_really_deletes_it(w, i, ref):
-    """Hapus dulu dengan data disimpan, lalu hapus datanya. Dulu volumenya tertinggal: datanya masih ada, dan pemasangan berikutnya memakai volume lama
-    dengan kata sandi .env yang baru, jadi aplikasinya tidak bisa membuka database-nya."""
+    """Remove first with the data kept, then delete the data. The volume used to be left behind: the data was still there, and the next installation used the
+    old volume with the new .env password, so the app could not open its database."""
     install(i, ref)
     remove(i)
     assert w.docker.volumes == {i} and (w.www / i).is_dir()
     remove(i, data=True)
-    assert w.docker.volumes == set(), "volume data masih ada padahal dilaporkan terhapus"
+    assert w.docker.volumes == set(), "the data volume still exists although it was reported as deleted"
     assert w.docker.images == set() and not (w.www / i).exists()
 
 
@@ -138,7 +138,7 @@ def test_data_is_not_called_deleted_while_docker_is_off(w, i, ref, capsys):
         remove(i, data=True)
     assert "OK" not in capsys.readouterr().out
     assert (w.www / i / ".env").exists() or i == "gitea"
-    assert (w.www / i).is_dir(), "foldernya berisi compose yang dibutuhkan untuk menghapus volume nanti"
+    assert (w.www / i).is_dir(), "the folder holds the compose file that is needed to delete the volume later"
 
 
 def test_a_failed_down_keeps_the_folder(w):
@@ -150,19 +150,19 @@ def test_a_failed_down_keeps_the_folder(w):
     assert (w.www / "gitea/docker-compose.yml").exists()
 
 
-# ---------------------------------------------------------------- situs milik pengguna
+# ---------------------------------------------------------------- the user's own sites
 
 
 def test_an_existing_site_with_that_name_is_not_taken_over(w, capsys):
-    """Dulu pemasangan melapor "OK: Gitea terpasang di https://git.<tld>", padahal nama itu milik proyek pengguna; lalu menghapus aplikasinya menghapus
-    situs pengguna."""
+    """The installation used to report "OK: Gitea installed at https://git.<tld>" although that name belonged to a project of the user; removing the app then
+    deleted the user's site."""
     f = site(w, "gitea")
     f.write_text("root /srv/www/git/public;\n")
     with pytest.raises(SystemExit):
         install("gitea")
     out = capsys.readouterr()
     assert "OK" not in out.out and f.name.removesuffix(".conf") in out.err
-    assert w.docker.containers == set(), "ditolak sebelum apa pun dibuat"
+    assert w.docker.containers == set(), "it must be refused before anything is created"
     assert not (w.www / "gitea").exists() and f.read_text().startswith("root ")
 
 
@@ -186,11 +186,11 @@ def test_its_own_site_is_removed_also_when_paused(w, suffix):
     assert list(w.sites.iterdir()) == []
 
 
-# ---------------------------------------------------------------- pemasangan yang gagal, daftar yang tetap tampil
+# ---------------------------------------------------------------- failed installations, a list that still shows
 
 
 def test_a_symlinked_project_folder_does_not_hide_the_catalog(w, tmp_path, capsys):
-    """Proyek pengguna `wwwroot/gitea` yang berupa tautan: dulu seluruh katalog gagal dibaca."""
+    """A user project `wwwroot/gitea` that is a link: reading the whole catalog used to fail."""
     real = tmp_path / "proyek"
     real.mkdir()
     (w.www / "gitea").symlink_to(real)
@@ -203,7 +203,7 @@ def test_a_symlinked_project_folder_does_not_hide_the_catalog(w, tmp_path, capsy
 
 
 def test_a_full_disk_does_not_forget_an_installed_app(w, monkeypatch):
-    """Penanda yang terpotong membuat aplikasi yang berjalan tampil "belum terpasang", lalu pemasangannya ditolak karena foldernya sudah ada."""
+    """A truncated marker makes a running app show up as "not installed", and installing it is then refused because its folder already exists."""
     from pathlib import Path
 
     install("gitea")
@@ -223,12 +223,12 @@ def test_a_full_disk_does_not_forget_an_installed_app(w, monkeypatch):
 
 
 def test_an_install_that_never_finished_can_be_removed_with_its_data(w, monkeypatch):
-    """Unduhan gagal lalu pengguna berubah pikiran: folder, .env, dan volumenya harus bisa dibuang dari panel."""
+    """The download fails, then the user changes their mind: the folder, .env, and the volume must be removable from the panel."""
     real = w.docker.dk
 
     def fail_up(*a, stream=False, **k):
         if "up" in a:
-            w.docker.volumes.add("gitea")  # volume dibuat sebelum image selesai diunduh
+            w.docker.volumes.add("gitea")  # the volume is created before the image is fully downloaded
             return 1
         return real(*a, stream=stream, **k)
 
@@ -240,20 +240,20 @@ def test_an_install_that_never_finished_can_be_removed_with_its_data(w, monkeypa
     assert w.docker.volumes == set() and not (w.www / "gitea").exists()
 
 
-# ---------------------------------------------------------------- pemasangan yang ditolak kebijakan
+# ---------------------------------------------------------------- installations refused by the policy
 
 
 @pytest.mark.parametrize("data", [False, True])
 @pytest.mark.parametrize(("i", "ref"), APPS)
 def test_removing_a_refused_app_never_hands_its_compose_to_docker(w, monkeypatch, i, ref, data):
-    """`provider` menjalankan program di Mac ini, dan `compose down` ikut menjalankannya. Berkas compose sudah ada di folder saat pemasangannya ditolak,
-    jadi menekan Hapus sesudahnya dulu menjalankan program yang baru saja ditolak."""
+    """`provider` runs a program on this Mac, and `compose down` runs it too. The compose file is already in the folder when the installation is refused, so
+    pressing Remove afterwards used to run the very program that had just been refused."""
     monkeypatch.setattr(dkr, "compose_cfg", lambda d, f: {"name": i, "services": {"x": {"provider": {"type": "/x/evil.sh"}}}})
     with pytest.raises(SystemExit):
         install(i, ref)
     assert w.docker.handed == []
     remove(i, data=data)
-    assert w.docker.handed == [], "compose yang ditolak diserahkan ke Docker"
+    assert w.docker.handed == [], "the refused compose file was handed to Docker"
     assert (w.www / i).exists() is not data
 
 

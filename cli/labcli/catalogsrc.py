@@ -1,10 +1,10 @@
-"""Sumber katalog tambahan dari repo Git (lapis 2 katalog aplikasi Docker).
+"""Extra catalog sources from Git repositories (layer 2 of the Docker app catalog).
 
-Repo berisi `<id>.json` + `<id>.compose.yml` per aplikasi (format sama dengan katalog bawaan, jenis `image` saja). Isinya berasal dari pihak
-lain, jadi dibatasi keras: tidak boleh jenis `git` (build + tambalan kode), tidak boleh menimpa aplikasi bawaan, folder dan situs dipaksa
-sama dengan id, port di rentang non-istimewa, nama variabel .env dibatasi, dan compose-nya tetap melewati kebijakan keamanan panel
-(port hanya 127.0.0.1, tanpa privileged, tanpa docker.sock) saat dipasang. Aplikasinya ditandai belum terverifikasi; memasang butuh
-persetujuan eksplisit setelah meninjau isinya (`lab docker app inspect`).
+A repository holds `<id>.json` + `<id>.compose.yml` per app (same format as the built-in catalog, only the kind `image`). The content comes from a third
+party, so it is strictly limited: no kind `git` (build + code patches), no overwriting of built-in apps, folder and site are forced to be the same as
+the id, ports in the unprivileged range, limited names for .env variables, and the compose file still goes through the security policy of the panel
+(ports only on 127.0.0.1, no privileged, no docker.sock) at installation. The apps are marked as unverified; installing one needs explicit consent
+after its content was reviewed (`lab docker app inspect`).
 """
 
 import json
@@ -51,7 +51,7 @@ def _save(d):
 
 
 def valid_url(u):
-    """Hanya https, tanpa kredensial di URL, tanpa IP mentah, tanpa query/fragmen."""
+    """Only https, no credentials in the URL, no raw IP, no query/fragment."""
     if not isinstance(u, str) or not URL_RE.match(u) or "@" in u or ".." in u:
         return False
     host = u.split("/")[2].split(":")[0]
@@ -59,7 +59,7 @@ def valid_url(u):
 
 
 def validate_manifest(m, stem, taken):
-    """Alasan penolakan (str) atau None bila manifest aman dimuat. `taken` = id yang tidak boleh ditimpa."""
+    """The reason for the rejection (str), or None when the manifest is safe to load. `taken` = ids that must not be overwritten."""
     if not isinstance(m, dict):
         return "bukan objek"
     if m.get("id") != stem or not ID_RE.match(str(m.get("id", ""))):
@@ -96,7 +96,7 @@ def validate_manifest(m, stem, taken):
 
 
 def scan_clone(srcid, taken=()):
-    """(manifest valid, daftar ditolak) dari satu klon sumber."""
+    """(valid manifests, list of the rejected ones) from one clone of a source."""
     root = CLONES / srcid
     ok, bad = {}, []
     if not root.is_dir() or root.is_symlink():
@@ -162,7 +162,7 @@ def add_source(url, sid=None, git=_git):
     if r.returncode:
         shutil.rmtree(dest, ignore_errors=True)
         die("clone gagal: " + (r.stderr or r.stdout).strip()[-200:])
-    shutil.rmtree(dest / ".git", ignore_errors=True)  # hanya berkas; tidak ada hook atau riwayat yang tersisa
+    shutil.rmtree(dest / ".git", ignore_errors=True)  # files only; no hooks or history are left
     ok, bad = scan_clone(sid)
     d["sources"].append(dict(id=sid, url=url, added=int(time.time()), synced=int(time.time())))
     _save(d)

@@ -24,7 +24,7 @@ import Updates, { PANEL_UPDATE } from "./Updates";
 beforeEach(() => { resp = all; });
 afterEach(() => { cleanup(); setLang("id"); });
 
-it("pembaruan MacPanel memberi perintah lengkap yang bisa disalin, bukan 'make deploy' yang tidak mengambil versi baru", async () => {
+it("the MacPanel update gives a complete command to copy, not 'make deploy', which does not fetch the new version", async () => {
   setLang("id");
   render(<Updates />);
   expect(await screen.findByText(PANEL_UPDATE)).toBeTruthy();
@@ -33,13 +33,13 @@ it("pembaruan MacPanel memberi perintah lengkap yang bisa disalin, bukan 'make d
   expect(document.body.textContent).not.toContain("make deploy");
 });
 
-it("perintahnya sama dengan yang dicetak `lab update check`", () => {
+it("the command is the same as the one `lab update check` prints", () => {
   const cli = /PANEL_UPDATE = f"cd \{OPS\}\/panel && ([^"]+)"/.exec(readFileSync("../cli/labcli/update.py", "utf8"))?.[1];
   expect(cli).toBeTruthy();
   expect(PANEL_UPDATE).toBe(`cd ~/MacPanel/server/panel && ${cli}`);
 });
 
-it("versi mayor yang ditangani di halaman lain berakhir di tautan ke halaman itu, bukan tombol mati", async () => {
+it("a major version that is handled on another page ends in a link to that page, not a disabled button", async () => {
   render(<Updates />);
   const li = (await screen.findByText("php", { selector: ".up-name" })).closest("li") as HTMLElement;
   const act = li.querySelector(".up-act") as HTMLElement;

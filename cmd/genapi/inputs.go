@@ -1,7 +1,7 @@
 package main
 
-// Isian tiap rute (badan JSON dan parameter query) dibaca dari handler lewat go/ast: struct yang diisi core.DecodeJSON dan nama yang diambil dari
-// r.URL.Query(). Handler tetap satu-satunya sumber; tidak ada daftar kedua yang harus dijaga. Isian wajib tidak bisa diturunkan, jadi tidak ditandai.
+// The inputs of each route (JSON body and query parameters) are read from its handler through go/ast: the struct core.DecodeJSON fills and the names taken from
+// r.URL.Query(). The handler stays the only source; there is no second list to maintain. Which inputs are required cannot be derived, so it is not marked.
 
 import (
 	"go/ast"
@@ -64,7 +64,7 @@ func load(pkg string) *pkgDecls {
 	return p
 }
 
-// fillInputs mengisi Body dan Query tiap operasi dari handlernya.
+// fillInputs fills in the Body and Query of every operation from its handler.
 func fillInputs(ops []apispec.Op, routes []core.Route) {
 	for _, rt := range routes {
 		name := runtime.FuncForPC(reflect.ValueOf(rt.H).Pointer()).Name()
@@ -72,7 +72,7 @@ func fillInputs(ops []apispec.Op, routes []core.Route) {
 		if !ok {
 			continue
 		}
-		part := strings.Split(rest, ".") // paket.Fungsi atau paket.Fungsi.func1
+		part := strings.Split(rest, ".") // package.Function or package.Function.func1
 		i := slices.IndexFunc(ops, func(o apispec.Op) bool { return o.Method == rt.Method && o.Path == rt.Path })
 		p := load(part[0])
 		if rt.Method == "POST" {
@@ -82,7 +82,7 @@ func fillInputs(ops []apispec.Op, routes []core.Route) {
 	}
 }
 
-// body mencari struct yang diisi DecodeJSON di fungsi ini, atau di fungsi sepaket yang menerima permintaannya.
+// body looks for the struct that DecodeJSON fills in this function, or in a function of the same package that receives its request.
 func (p *pkgDecls) body(fn string, seen map[string]bool) map[string]any {
 	fd := p.funcs[fn]
 	if fd == nil || seen[fn] {
@@ -157,12 +157,12 @@ func (p *pkgDecls) schema(e ast.Expr) map[string]any {
 			return p.schema(t)
 		}
 	}
-	return map[string]any{} // bentuk lain (mis. tipe paket lain): apa saja
+	return map[string]any{} // any other form (e.g. a type from another package): anything
 }
 
 func (p *pkgDecls) fields(st *ast.StructType, props map[string]any) {
 	for _, f := range st.Fields.List {
-		if len(f.Names) == 0 { // struct tertanam: isiannya ikut di tingkat yang sama
+		if len(f.Names) == 0 { // embedded struct: its fields go on the same level
 			if id, ok := f.Type.(*ast.Ident); ok {
 				if in, ok := p.types[id.Name].(*ast.StructType); ok {
 					p.fields(in, props)
@@ -184,7 +184,7 @@ func (p *pkgDecls) fields(st *ast.StructType, props map[string]any) {
 	}
 }
 
-// query: nama yang diambil dengan r.URL.Query().Get("x"), langsung atau lewat q := r.URL.Query(). core.PageParams membaca tiga nama tetap.
+// query: the names taken with r.URL.Query().Get("x"), directly or through q := r.URL.Query(). core.PageParams reads three fixed names.
 func (p *pkgDecls) query(fn string, seen map[string]bool) []string {
 	fd := p.funcs[fn]
 	if fd == nil || seen[fn] {

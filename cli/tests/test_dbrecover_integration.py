@@ -1,7 +1,7 @@
-"""Tes integrasi `lab db recover` dengan BINER ASLI pada instance sementara (layanan live tidak disentuh).
+"""Integration test of `lab db recover` with the REAL BINARIES on temporary instances (live services are not touched).
 
-Skenario: pindah versi terhenti (a) setelah membekukan tulis, (b) saat layanan sumber sudah dimatikan, (c) proses dimatikan paksa.
-Jalankan: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbrecover_integration.py
+Scenarios: a version switch stopped (a) after freezing writes, (b) when the source service was already stopped, (c) because the process was killed.
+Run: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbrecover_integration.py
 """
 
 import os
@@ -22,7 +22,7 @@ ENGINES = [("pgsql", "initdb"), ("mysql", "mysqld"), ("mariadb", "mariadbd")]
 def inst(request, tmp_path, monkeypatch):
     eng, probe = request.param
     if not ENABLED:
-        pytest.skip("integrasi dimatikan (set MACPANEL_DB_INTEGRATION=1)")
+        pytest.skip("integration tests are off (set MACPANEL_DB_INTEGRATION=1)")
     ver = dbver.DEFAULTS[eng]
     if not have(eng, ver, probe):
         pytest.skip(f"biner {eng} {ver} tidak terpasang")
@@ -42,7 +42,7 @@ def probes(i, tmp_path):
 
 def test_freeze_left_behind_is_thawed_and_data_is_intact(inst, tmp_path):
     before = sw.fingerprint(inst)
-    dbcut.freeze_inst(inst)  # lalu prosesnya "mati" sebelum sempat mencairkan
+    dbcut.freeze_inst(inst)  # then the process "dies" before it can unfreeze
     assert write_as_app(inst, 1) != 0
     p = probes(inst, tmp_path)
     assert [c for c, _ in rc.diagnose(p)] == ["frozen"]
@@ -53,7 +53,7 @@ def test_freeze_left_behind_is_thawed_and_data_is_intact(inst, tmp_path):
 
 
 def test_source_stopped_while_frozen_comes_back_writable(inst, tmp_path):
-    """Beku lalu layanan dimatikan. PostgreSQL menyimpan beku di berkas. Dua lapis: dibersihkan sebelum start, dan dicairkan sesudahnya bila masih beku."""
+    """Frozen, then the service is stopped. PostgreSQL keeps the freeze in a file. Two layers: cleared before start, and lifted after it if still frozen."""
     before = sw.fingerprint(inst)
     dbcut.freeze_inst(inst)
     sw.stop(inst)
@@ -63,7 +63,7 @@ def test_source_stopped_while_frozen_comes_back_writable(inst, tmp_path):
     acts = rc.recover(p, log=lambda m: None)
     assert "layanan versi aktif dinyalakan" in acts
     assert p.reachable() and not p.frozen()
-    assert write_as_app(inst, 3) == 0, "setelah pemulihan aplikasi harus bisa menulis"
+    assert write_as_app(inst, 3) == 0, "after the recovery the app must be able to write"
     after = sw.fingerprint(inst)
     assert after["databases"]["app1"].keys() == before["databases"]["app1"].keys()
     assert after["users"] == before["users"]
@@ -72,7 +72,7 @@ def test_source_stopped_while_frozen_comes_back_writable(inst, tmp_path):
 def test_process_killed_with_stale_lock_is_restarted_and_data_survives(inst, tmp_path):
     before = sw.fingerprint(inst)
     lock = tmp_path / "lock"
-    lock.write_text("4194999")  # pid tak ada: kunci basi
+    lock.write_text("4194999")  # no such pid: a stale lock
     if inst.eng == "pgsql":
         pid = int(Path(inst.datadir, "postmaster.pid").read_text().splitlines()[0])
         os.kill(pid, signal.SIGKILL)

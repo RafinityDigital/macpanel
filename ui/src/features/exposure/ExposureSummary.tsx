@@ -5,7 +5,7 @@ import { Card, State, usePoll } from "../../ui";
 import type { FwStatus } from "../firewall/model";
 import { exRows, summary, type ExView } from "./model";
 
-/** Satu kalimat di Pantau; daftar dan tindakannya ada di Sistem > Firewall & port. */
+/** One sentence on Monitor; the list and its actions are in System > Firewall & ports. */
 export default function ExposureSummary() {
   const t = useT();
   const q = usePoll(() => get<ExView>("/api/exposure"), 60000);

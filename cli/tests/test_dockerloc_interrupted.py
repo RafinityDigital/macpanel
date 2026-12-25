@@ -1,9 +1,9 @@
-"""Memindahkan data Docker (`lab docker location move`) yang terputus: mati seketika di setiap langkah, sinyal, dan keluaran yang tertutup.
+"""Moving the Docker data (`lab docker location move`) when it is interrupted: sudden death at every step, signals, and closed output.
 
-Tanpa `_disks/colima`, Colima membuat disk data baru yang KOSONG saat dinyalakan, dan LaunchAgent-nya bisa menyalakannya sendiri setelah reboot. Jadi aturannya:
-kapan pun perintah ini mati, tautan itu harus ada dan menunjuk ke data yang utuh.
+Without `_disks/colima`, Colima creates a new, EMPTY data disk when it starts, and its LaunchAgent can start it by itself after a reboot. So the rule is:
+whenever this command dies, that link must exist and point to intact data.
 
-Perintahnya dijalankan di proses anak (fork) di atas folder sementara, supaya "mati" berarti benar-benar mati: tanpa except, tanpa finally.
+The command runs in a child process (fork) on a temporary folder, so that "dead" means really dead: no except, no finally.
 """
 
 import argparse
@@ -47,7 +47,7 @@ def move(target):
 
 
 def child(fn):
-    """Jalankan fn di proses anak; kode keluarnya (negatif = mati oleh sinyal)."""
+    """Run fn in a child process; its exit code (negative = killed by a signal)."""
     pid = os.fork()
     if not pid:
         rc = 0
@@ -63,7 +63,7 @@ def child(fn):
 
 
 def die_at(n):
-    """Mati tepat sebelum operasi berkas atau program ke-n."""
+    """Die right before the nth file operation or program."""
     seen = [0]
 
     def hook(event, args):
@@ -76,12 +76,12 @@ def die_at(n):
 
 
 def active_data(w):
-    """Data yang dipakai Colima bila dinyalakan sekarang; None bila ia akan membuat disk kosong baru."""
+    """The data Colima would use if it were started now; None when it would create a new empty disk."""
     return (w.link / "datadisk").read_bytes() if os.path.lexists(w.link) else None
 
 
 def leftovers(w):
-    """Salinan setengah jadi. Cadangan yang tercatat bukan sisa: pengguna bisa menghapusnya dari panel."""
+    """Half-finished copies. A recorded backup is not a leftover: the user can delete it from the panel."""
     b = json.loads(dl.STATE.read_text()).get("backup") if dl.STATE.exists() else None
     all_ = [p for p in w.disks.iterdir() if p != w.link] + [p for v in w.vol.values() for p in (v / "colima/_disks").glob("*")]
     return [p for p in all_ if (p.is_dir() or p.is_symlink()) and str(p) != b and not (w.link.is_symlink() and p == w.link.resolve())]
@@ -107,7 +107,7 @@ def test_dying_at_any_step_never_leaves_docker_without_its_data(w, route, tmp_pa
             break
         if active_data(w) != w.data:
             bad.append((n, "Colima akan membuat disk data kosong"))
-        else:  # percobaan berikutnya harus bisa jalan sampai selesai tanpa pengguna membersihkan apa pun
+        else:  # the next attempt must be able to run to the end without the user cleaning up anything
             w.state.write_text("on")
             done = dl.current(dl._vols())["path"] == target
             if child(lambda: dl.forget_backup(None) if done else move(last)):  # noqa: B023 - called right here
@@ -119,13 +119,13 @@ def test_dying_at_any_step_never_leaves_docker_without_its_data(w, route, tmp_pa
             shutil.copytree(start / d, tmp_path / d, symlinks=True)
         dl.STATE.unlink(missing_ok=True)
         w.state.write_text("on")
-    assert n > 10, "titik matinya tidak terpasang"
+    assert n > 10, "the point of death was not set"
     assert not bad, "\n".join(f"mati sebelum operasi ke-{i}: {why}" for i, why in bad)
 
 
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT], ids=lambda s: s.name)
 def test_a_signal_during_the_copy_does_not_leave_docker_off(w, monkeypatch, sig):
-    """Job panel yang dibatalkan, Terminal yang ditutup, atau Ctrl+C. Dulu Docker tetap mati dan salinan setengah jadinya tertinggal."""
+    """A canceled panel job, a closed Terminal, or Ctrl+C. Docker used to stay off and the half-finished copy was left behind."""
     real = dl.subprocess.run
 
     def run(cmd, **kw):
@@ -136,12 +136,12 @@ def test_a_signal_during_the_copy_does_not_leave_docker_off(w, monkeypatch, sig)
 
     monkeypatch.setattr(dl.subprocess, "run", run)
     child(lambda: move(w.vol["SSD"]))
-    assert w.state.read_text() == "on", "Docker dibiarkan mati"
+    assert w.state.read_text() == "on", "Docker was left off"
     assert active_data(w) == w.data and leftovers(w) == []
 
 
 def test_a_closed_output_does_not_stop_the_move(w):
-    """Panel yang dimuat ulang menutup pipanya: print berikutnya melempar BrokenPipeError, dan Docker sudah dihentikan."""
+    """A panel that is reloaded closes its pipe: the next print raises BrokenPipeError, and Docker has already been stopped."""
 
     real = dl.subprocess.run
 
@@ -170,7 +170,7 @@ def test_it_says_so_when_docker_stays_off_after_the_rollback(w, monkeypatch, cap
 
 
 def test_a_folder_that_is_not_ours_is_never_removed(w):
-    """Folder tujuan yang sudah ada dan tidak tercatat sebagai salinan kita bisa berisi data Docker dari Mac lain."""
+    """A destination folder that already exists and is not recorded as a copy made here can hold Docker data from another Mac."""
     other = w.vol["SSD"] / dl.EXT_SUBDIR
     other.mkdir(parents=True)
     (other / "datadisk").write_bytes(b"punya Mac lain")
@@ -180,7 +180,7 @@ def test_a_folder_that_is_not_ours_is_never_removed(w):
 
 
 def test_leftovers_are_only_removed_from_the_disk_that_has_them(w):
-    """Nama disk bukan identitas: setelah pemindahan terputus, disk LAIN bernama sama bisa berisi data Docker dari Mac lain."""
+    """A disk name is not an identity: after an interrupted move, ANOTHER disk with the same name can hold Docker data from another Mac."""
 
     def die_after_rename():
         dl._relink = lambda *a: os._exit(99)
@@ -199,7 +199,7 @@ def test_leftovers_are_only_removed_from_the_disk_that_has_them(w):
 
 @pytest.mark.parametrize("boom", [SystemExit(1), OSError(32, "Broken pipe"), dl.subprocess.TimeoutExpired(["colima", "stop"], 150)], ids=lambda e: type(e).__name__)
 def test_every_way_the_service_can_fail_is_an_answer(monkeypatch, boom):
-    """`colima stop` yang macet melempar TimeoutExpired: dulu menembus ke luar, dan Docker yang setengah berhenti dibiarkan begitu."""
+    """A `colima stop` that hangs raises TimeoutExpired: it used to escape, and a half-stopped Docker was left that way."""
     from labcli import services
 
     def service(a):
@@ -212,7 +212,7 @@ def test_every_way_the_service_can_fail_is_an_answer(monkeypatch, boom):
 
 
 def test_unreadable_data_is_not_measured_as_zero(w):
-    """Ukuran 0 berarti "ruangnya cukup" untuk disk mana pun, lalu Docker dihentikan untuk salinan yang pasti gagal."""
+    """A size of 0 means "there is enough space" for any disk, and Docker is then stopped for a copy that is bound to fail."""
     os.chmod(w.link, 0)
     try:
         with pytest.raises(SystemExit):

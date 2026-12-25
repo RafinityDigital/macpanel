@@ -11,7 +11,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Satu disk yang macet membuat `lab sys volumes` gagal terus. Daftar lama tetap tampil, tetapi bukan pengukuran baru dan tidak boleh diam-diam.
+// One stuck disk makes `lab sys volumes` fail all the time. The old list stays visible, but it is not a new measurement, and that must not happen silently.
 func TestADiskListThatCannotBeReadIsNotANewMeasurementAndIsReported(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in
 "sys volumes") [ -f "$(dirname "$0")/macet" ] && exit 1; printf '{"volumes":[{"name":"M","mount":"/System/Volumes/Data","total":10,"used":1},{"name":"U","mount":"/Volumes/U","kind":"external","total":10,"used":1}]}';;
@@ -21,7 +21,7 @@ func TestADiskListThatCannotBeReadIsNotANewMeasurementAndIsReported(t *testing.T
 	lastSeen := func() int64 {
 		s := o.App.Store.VolSeriesAll(0, 60)
 		if len(s) != 1 {
-			t.Fatalf("riwayat disk: %+v", s)
+			t.Fatalf("disk history: %+v", s)
 		}
 		return s[0].LastT
 	}
@@ -37,20 +37,20 @@ func TestADiskListThatCannotBeReadIsNotANewMeasurementAndIsReported(t *testing.T
 		system.SampleVolumes(o.App, o.Now())
 	}
 	if got := lastSeen(); got != first {
-		t.Fatalf("daftar lama dicatat sebagai pengukuran baru: %d, seharusnya %d", got, first)
+		t.Fatalf("the old list was recorded as a new measurement: %d, should be %d", got, first)
 	}
 	if b := alerts(); strings.Contains(b, "Daftar disk") {
-		t.Fatalf("gagal sebentar belum perlu diperingatkan: %s", b)
+		t.Fatalf("a short failure does not need an alert yet: %s", b)
 	}
 	o.Advance(10 * time.Minute)
 	if b := alerts(); !strings.Contains(b, `"id":"disks-unread"`) || strings.Contains(b, `"id":"vol-gone-`) {
-		t.Fatalf("setelah 19 menit gagal: %s", b)
+		t.Fatalf("after 19 minutes of failures: %s", b)
 	}
 	if err := os.Remove(stuck); err != nil {
 		t.Fatal(err)
 	}
 	o.Advance(2 * time.Minute)
 	if b := alerts(); strings.Contains(b, "disks-unread") {
-		t.Fatalf("terbaca lagi: %s", b)
+		t.Fatalf("readable again: %s", b)
 	}
 }

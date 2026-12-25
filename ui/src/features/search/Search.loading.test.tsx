@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-// Data dinamis (situs, layanan, ...) tidak pernah selesai dimuat: dialog harus tetap menampilkan halaman statis,
-// dengan baris status pemuatan di bawahnya (bukan skeleton daftar), dan tidak boleh berkata "tidak ada hasil".
+// The dynamic data (sites, services, ...) never finishes loading: the dialog must still show the static pages, with a loading status line below them (not a
+// list skeleton), and must not say "no results".
 vi.mock("../../api", () => ({
   get: () => new Promise(() => {}),
   errText: (e: unknown) => String(e),
@@ -11,25 +11,25 @@ vi.mock("../../api", () => ({
 
 import GlobalSearch from "./Search";
 
-// jsdom tidak punya scrollIntoView (dipakai untuk menggulir ke opsi aktif).
+// jsdom has no scrollIntoView (used to scroll to the active option).
 Element.prototype.scrollIntoView = function () {};
 
-describe("GlobalSearch saat indeks masih dimuat", () => {
+describe("GlobalSearch while the index is still loading", () => {
   afterEach(cleanup);
 
-  it("menampilkan halaman statis + baris pemuatan, tanpa skeleton", () => {
+  it("shows the static pages + a loading line, without a skeleton", () => {
     render(<GlobalSearch role="admin" />);
     fireEvent.click(screen.getByRole("button", { name: /cari|search/i }));
     expect(screen.getAllByRole("option").length).toBeGreaterThan(3);
     expect(document.querySelector(".sk-wrap")).toBeNull();
     const status = document.querySelector(".search-loading");
     expect(status).not.toBeNull();
-    // Baris pemuatan ada SETELAH daftar, bukan menggantikan item yang sudah ada.
+    // The loading line comes AFTER the list, it does not replace the items that are already there.
     const list = document.querySelector(".search-list")!;
     expect(list.compareDocumentPosition(status!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("kueri tanpa hasil saat masih memuat berkata 'mencari', bukan 'tidak ada hasil'", () => {
+  it("a query without results while still loading says 'searching', not 'no results'", () => {
     render(<GlobalSearch role="admin" />);
     fireEvent.click(screen.getByRole("button", { name: /cari|search/i }));
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "zzqqxx-tidak-ada" } });

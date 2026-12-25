@@ -40,7 +40,7 @@ describe("MaintenanceSection", () => {
   beforeEach(() => { reply = null; posts.length = 0; jobDone = null; });
   afterEach(cleanup);
 
-  it("tugas tanpa isi tidak bisa dipilih; bar jalankan hanya muncul bila ada yang bisa", async () => {
+  it("a task with nothing to do cannot be selected; the run bar appears only when something can be", async () => {
     reply = view([], [task("op:saved-state", 0), task("op:ql-cache", 0)]);
     render(<MaintenanceSection onDone={() => {}} />);
     await waitFor(() => expect(card(T)).toBeTruthy());
@@ -49,16 +49,16 @@ describe("MaintenanceSection", () => {
     expect(card(A).textContent).toMatch(/No job with a missing program|Tidak ada jadwal yang programnya hilang/);
   });
 
-  it("proses tak terperiksa mematikan saved-state walau ada kandidat; ql-cache tetap bisa", async () => {
+  it("unchecked processes disable saved-state even when there are candidates; ql-cache still works", async () => {
     reply = view([], [task("op:saved-state", 3, { procs_ok: false }), task("op:ql-cache", 1)]);
     render(<MaintenanceSection onDone={() => {}} />);
     await waitFor(() => expect(card(T)).toBeTruthy());
     expect(boxes(card(T)).map((b) => b.disabled)).toEqual([true, false]);
     expect(card(T).textContent).toMatch(/could not check running apps|tidak bisa memeriksa aplikasi/);
-    expect(card(T).textContent).not.toMatch(/Nothing to do|Tidak ada yang perlu dikerjakan/); // belum diketahui, jadi tidak boleh dikatakan kosong
+    expect(card(T).textContent).not.toMatch(/Nothing to do|Tidak ada yang perlu dikerjakan/); // not known yet, so it must not be called empty
   });
 
-  it("dibaca ulang setelah satu putaran analisis selesai", async () => {
+  it("read again after one round of analysis is done", async () => {
     reply = view([], [task("op:saved-state", 0), task("op:ql-cache", 0)]);
     const { rerender } = render(<MaintenanceSection tick={0} onDone={() => {}} />);
     await waitFor(() => expect(card(T)).toBeTruthy());
@@ -67,7 +67,7 @@ describe("MaintenanceSection", () => {
     await waitFor(() => expect(boxes(card(T)).map((b) => b.disabled)).toEqual([false, true]));
   });
 
-  it("jalankan: konfirmasi ketik kata, POST hanya id tugas terpilih lalu muat ulang", async () => {
+  it("run: confirm by typing the word, POST only the ids of the selected tasks, then reload", async () => {
     reply = view([], [task("op:saved-state", 3), task("op:ql-cache", 1)]);
     render(<MaintenanceSection onDone={() => {}} />);
     await waitFor(() => expect(boxes(card(T)).length).toBe(2));
@@ -87,7 +87,7 @@ describe("MaintenanceSection", () => {
     expect(boxes(card(T))[0].checked).toBe(false);
   });
 
-  it("jadwal: hanya yang yatim bisa dicentang; tak pasti dan dilindungi terkunci dengan alasan tertulis", async () => {
+  it("schedules: only orphaned ones can be ticked; uncertain and protected ones are locked with a written reason", async () => {
     reply = view([ag(1), ag(2, "unknown"), ag(3, "protected")], [task("op:ql-cache", 0)]);
     render(<MaintenanceSection onDone={() => {}} />);
     await waitFor(() => expect(boxes(card(A)).length).toBe(1));
@@ -105,7 +105,7 @@ describe("MaintenanceSection", () => {
     expect(txt).toMatch(/Program not stated|Program tidak tertulis/);
   });
 
-  it("tanpa jadwal yatim tidak ada bar aksi", async () => {
+  it("without orphaned schedules there is no action bar", async () => {
     reply = view([ag(2, "unknown"), ag(3, "protected")], [task("op:ql-cache", 0)]);
     render(<MaintenanceSection onDone={() => {}} />);
     await waitFor(() => expect(card(A)).toBeTruthy());
@@ -118,7 +118,7 @@ describe("MaintenanceSection", () => {
     it(`jadwal ${act}: POST berisi aksi dan id yatim saja`, async () => {
       reply = view([ag(1), ag(2, "unknown"), ag(4)], [task("op:ql-cache", 0)]);
       render(<MaintenanceSection onDone={() => {}} />);
-      await waitFor(() => expect(boxes(card(A)).length).toBe(2)); // yang tak yatim dilipat
+      await waitFor(() => expect(boxes(card(A)).length).toBe(2)); // the ones that are not orphaned are folded
       for (const b of boxes(card(A))) fireEvent.click(b);
       fireEvent.click(card(A).querySelectorAll(".sticky-bar .btn")[btnIdx] as HTMLButtonElement);
       const dlg = await screen.findByRole("dialog");
@@ -131,7 +131,7 @@ describe("MaintenanceSection", () => {
     });
   }
 
-  it("setelah job selesai seleksi jadwal dikosongkan walau daftar yang sama masih yatim", async () => {
+  it("after the job is done the schedule selection is cleared even when the same list is still orphaned", async () => {
     reply = view([ag(1), ag(4)], [task("op:ql-cache", 0)]);
     const done = vi.fn();
     render(<MaintenanceSection onDone={done} />);
@@ -149,14 +149,14 @@ describe("MaintenanceSection", () => {
     await waitFor(() => expect(boxes(card(A)).map((b) => b.checked)).toEqual([false, false]));
   });
 
-  it("folder tak terbaca diberi tahu", async () => {
+  it("an unreadable folder is reported", async () => {
     reply = view([], [task("op:ql-cache", 0)], { unreadable: true });
     render(<MaintenanceSection onDone={() => {}} />);
     await waitFor(() => expect(card(A)).toBeTruthy());
     expect(card(A).textContent).toMatch(/could not be read|tidak terbaca/);
   });
 
-  it("bentuk salah atau galat jaringan: tidak terbaca, tanpa undefined, tanpa kartu jadwal", async () => {
+  it("a wrong shape or a network error: unreadable, without undefined, without the schedule card", async () => {
     const good = view([ag(1)], [task("op:ql-cache", 1)]);
     const g = good as { agents: Record<string, unknown>; optimize: { tasks: Record<string, unknown>[] } };
     for (const badv of ["x", {}, { agents: g.agents }, { ...good, agents: { ...g.agents, unreadable: "ya" } }, { ...good, agents: { ...g.agents, rows: [{ ...ag(1), state: "boleh" }] } }, { ...good, optimize: { tasks: [{ ...g.optimize.tasks[0], id: "op:evil" }] } }, { ...good, optimize: { tasks: [{ ...g.optimize.tasks[0], procs_ok: 1 }] } }, new Error("putus")]) {
@@ -170,7 +170,7 @@ describe("MaintenanceSection", () => {
     }
   });
 
-  it("semua kunci terjemahan yang dipakai dua kartu ada di en dan id", () => {
+  it("all translation keys used by the two cards exist in en and id", () => {
     const src = ["MaintenanceSection.tsx", "AgentsSection.tsx", "AppsSection.tsx"].map((f) => readFileSync(join(process.cwd(), "src/features/clean", f), "utf8")).join("\n");
     const keys = new Set([...src.matchAll(/"(system\.cl\.[A-Za-z0-9_.]+)"/g)].map((m) => m[1]));
     for (const s of ["orphan", "unknown", "protected"]) keys.add(`system.cl.ag.st.${s}`);
@@ -183,7 +183,7 @@ describe("MaintenanceSection", () => {
     expect(keys.size).toBeGreaterThan(30);
   });
 
-  it("jadwal berhalaman 8 baris dengan pencarian; yang tak yatim dilipat secara bawaan dan tombol bisa membuka/menutup", async () => {
+  it("schedules are paged by 8 rows, with a search; those not orphaned are folded by default and a button can open/close them", async () => {
     const many = [...Array.from({ length: 3 }, (_, i) => ag(i + 1)), ...Array.from({ length: 14 }, (_, i) => ({ ...ag(i + 10, "protected"), label: `com.macminiops.p${i}` }))];
     reply = view(many, [task("op:ql-cache", 0)]);
     render(<MaintenanceSection onDone={() => {}} />);

@@ -11,11 +11,11 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Pesan ke ponsel dikirim dalam bahasa yang dipilih di kartu Notifikasi ponsel, dan kalimatnya sama dengan yang tampil di panel.
+// Phone messages are sent in the language chosen on the Phone notifications card, and their sentences are the same as in the panel.
 func TestNotifyMessagesFollowTheChosenLanguage(t *testing.T) {
 	n, tick, post, get, _ := setupNotify(t, "bad")
 	if get()["lang"] != "id" {
-		t.Fatalf("pemasangan yang belum memilih bahasa tetap Indonesia: %v", get()["lang"])
+		t.Fatalf("an installation that has not chosen a language should stay Indonesian: %v", get()["lang"])
 	}
 	tick(50)
 	if c, b := post("/api/notify", `{"lang":"en"}`); c != 200 || !strings.Contains(b, `"lang":"en"`) {
@@ -24,18 +24,18 @@ func TestNotifyMessagesFollowTheChosenLanguage(t *testing.T) {
 	tick(97)
 	tick(97)
 	if m := n.f.last(); n.f.n() != 1 || m.Title != "MacPanel: CPU temperature high" || m.Body != "97 °C" {
-		t.Fatalf("peringatan: %d %+v", n.f.n(), m)
+		t.Fatalf("alert: %d %+v", n.f.n(), m)
 	}
 	tick(50)
 	if m := n.f.last(); n.f.n() != 2 || m.Title != "MacPanel recovered: CPU temperature high" || m.Body != "This alert is no longer active." {
-		t.Fatalf("pulih: %d %+v", n.f.n(), m)
+		t.Fatalf("recovered: %d %+v", n.f.n(), m)
 	}
 	if c, b := post("/api/notify/test", `{}`); c != 200 || n.f.last().Title != "MacPanel: test notification" || strings.Contains(n.f.last().Body, "ponsel") {
-		t.Fatalf("uji: %d %s %+v", c, b, n.f.last())
+		t.Fatalf("test: %d %s %+v", c, b, n.f.last())
 	}
 }
 
-// Bahasa diganti di antara peringatan dan pulihnya: pesan pulih tidak boleh campuran dua bahasa.
+// The language changes between the alert and its recovery: the recovery message must not mix two languages.
 func TestNotifyRecoveryUsesTheLanguageInForceNow(t *testing.T) {
 	n, tick, post, _, _ := setupNotify(t, "bad")
 	tick(50)
@@ -66,7 +66,7 @@ func TestNotifyLanguageIsValidatedAndAudited(t *testing.T) {
 	}
 }
 
-// Belum ada topik dan belum ada pilihan: server menyebutnya kosong, supaya kartu menawarkan bahasa yang sedang dipakai.
+// No topic and no choice yet: the server reports it as empty, so that the card offers the language in use.
 func TestNotifyLanguageIsOpenUntilFirstSetup(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	lang := func() string {
@@ -74,13 +74,13 @@ func TestNotifyLanguageIsOpenUntilFirstSetup(t *testing.T) {
 		return b
 	}
 	if b := lang(); !strings.Contains(b, `"lang":""`) {
-		t.Fatalf("belum diatur: %s", b)
+		t.Fatalf("not set yet: %s", b)
 	}
 	o.Stepup()
 	f := newFakeNtfy(t)
 	overview.SetNotifyHTTP(o.App, f.srv.Client(), true)
 	if c, b := o.Post("/api/notify", `{"server":"`+f.srv.URL+`","topic":"`+topic+`"}`); c != http.StatusOK || !strings.Contains(b, `"lang":"id"`) {
-		t.Fatalf("topik tanpa pilihan bahasa = Indonesia seperti sebelumnya: %d %s", c, b)
+		t.Fatalf("a topic without a language choice = Indonesian as before: %d %s", c, b)
 	}
 }
 
@@ -96,16 +96,16 @@ func TestAutoUpdateSummaryFollowsTheChosenLanguage(t *testing.T) {
 	}
 	one := `{"name":"gh","from":"1.0","to":"1.1"}`
 	if m := send(1, `"result":"ok","installed":[`+one+`],"skipped":[{"name":"php","from":"1","to":"2","reason":"runtime"}]`); m.Title != "MacPanel: 1 tool updated" || m.Body != "Installed: gh 1.1. 1 update is waiting for you." {
-		t.Errorf("berhasil: %+v", m)
+		t.Errorf("succeeded: %+v", m)
 	}
 	if m := send(2, `"result":"failed","failed":{"name":"gh","from":"1.0","to":"1.1","why":"partial"}`); m.Title != "MacPanel: automatic update failed" || !strings.HasPrefix(m.Body, "Failed: gh. ") {
-		t.Errorf("gagal: %+v", m)
+		t.Errorf("failed: %+v", m)
 	}
 	many := strings.TrimSuffix(strings.Repeat(one+",", 8), ",")
 	if m := send(3, `"result":"ok","installed":[`+many+`]`); m.Title != "MacPanel: 8 tools updated" || !strings.HasSuffix(m.Body, "+2 more.") {
-		t.Errorf("banyak: %+v", m)
+		t.Errorf("many: %+v", m)
 	}
 	if m := send(4, `"result":"ok","why":"backup","skipped":[`+one+`,`+one+`]`); m.Title != "MacPanel: updates available" || strings.Contains(m.Body, "Tidak") || !strings.HasSuffix(m.Body, "2 updates are waiting for you.") {
-		t.Errorf("menunggu: %+v", m)
+		t.Errorf("waiting: %+v", m)
 	}
 }

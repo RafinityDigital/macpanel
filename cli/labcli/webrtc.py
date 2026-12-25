@@ -1,13 +1,12 @@
-"""WebRTC di browser: apa yang bisa ditutup dari akun biasa (tanpa root), dan apa yang harus disetel sendiri di browsernya.
+"""WebRTC in the browser: what can be closed from a normal account (without root), and what you have to set yourself in the browser.
 
-WebRTC bisa memakai UDP langsung, di luar proxy sistem, sehingga situs melihat IP tanpa proxy.
+WebRTC can use UDP directly, outside the system proxy, so that a site sees the IP without the proxy.
 
-- Firefox membaca kebijakan dari ~/Library/Preferences/org.mozilla.firefox tanpa sudo (didokumentasikan Mozilla), jadi bisa dimatikan dari sini:
-  Preferences > media.peerconnection.enabled = false, terkunci. Kebijakan administrator selalu menang; DisableMacOSUserPolicies mematikan jalur ini.
-- Chrome, Edge, dan Brave: `defaults write` di akun biasa hanya memberi kebijakan tingkat "recommended", sedangkan WebRtcIPHandling
-  (Chrome/Brave) dan WebRtcLocalhostIpHandling (Edge) didokumentasikan hanya untuk tingkat wajib, yang butuh profil perangkat.
-  Karena itu tidak ada sakelar di sini, hanya langkah manual.
-- Safari tidak punya pengaturan pengguna yang didokumentasikan untuk ini.
+- Firefox reads policies from ~/Library/Preferences/org.mozilla.firefox without sudo (documented by Mozilla), so it can be turned off from here:
+  Preferences > media.peerconnection.enabled = false, locked. An administrator policy always wins; DisableMacOSUserPolicies turns this path off.
+- Chrome, Edge, and Brave: `defaults write` in a normal account only gives a policy of level "recommended", while WebRtcIPHandling (Chrome/Brave) and
+  WebRtcLocalhostIpHandling (Edge) are documented only for the mandatory level, which needs a device profile. So there is no switch here, only manual steps.
+- Safari has no documented user setting for this.
 """
 
 import json
@@ -53,7 +52,7 @@ def read_domain(domain, run):
 
 
 def firefox(run):
-    """{"on", "why"}: why = kode di NEED bila sakelarnya tidak bisa dipakai."""
+    """{"on", "why"}: why = a code in NEED when the switch cannot be used."""
     user, admin = read_domain(USER_DOMAIN, run), read_domain(ADMIN_DOMAIN, run)
     on = all(k in user and type(user[k]) in (type(v), int) and user[k] == v for k, v in WANT.items())
     why = ""
@@ -86,7 +85,7 @@ def _set(key, v, run):
 
 
 def _restore(prev, run, now):
-    """Kembalikan hanya nilai yang masih milik panel; yang sudah diubah orang lain dibiarkan."""
+    """Put back only the values that still belong to the panel; those changed by someone else are left alone."""
     for key, want in WANT.items():
         if now.get(key) != want:
             continue
@@ -116,7 +115,7 @@ def turn_on(run=None):
     if any(type(v) not in (bool, int, float, str) for v in prev.values()):
         raise P.SourceError(NEED["custom"])
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    if not STATE.exists():  # menyalakan ulang tidak boleh menimpa catatan nilai yang paling awal
+    if not STATE.exists():  # turning it on again must not overwrite the record of the very first value
         P.write_private(STATE, json.dumps(prev))
     try:
         for k, v in WANT.items():
@@ -134,7 +133,7 @@ def turn_off(run=None):
     if not STATE.exists():
         if not firefox(run)["on"]:
             return
-        prev = {"EnterprisePoliciesEnabled": True}  # catatannya tidak ada: hanya kebijakan WebRTC yang dilepas, yang lain mungkin masih dipakai
+        prev = {"EnterprisePoliciesEnabled": True}  # no record: only the WebRTC policy is released, others may still be in use
     _restore(prev, run, read_domain(USER_DOMAIN, run))
     STATE.unlink(missing_ok=True)
 

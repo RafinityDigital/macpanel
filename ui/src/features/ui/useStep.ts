@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-/** Dipakai sebagai `ref`: fokus pindah ke elemen itu begitu dipasang. Digulirkan hanya bila ia di luar layar atau tertutup bilah atas. */
+/** Used as a `ref`: the focus moves to that element as soon as it is mounted. Scrolled only when it is off the screen or covered by the top bar. */
 export const focusIn = (el: HTMLElement | null) => {
   if (!el) return;
   el.focus({ preventScroll: true });
@@ -8,9 +8,9 @@ export const focusIn = (el: HTMLElement | null) => {
   if (top < 72 || top > window.innerHeight - 72) el.scrollIntoView?.({ block: "center" });
 };
 
-/** Isian yang menggantikan tombol pembukanya. Tombol itu dilepas dari halaman, jadi tanpa ini fokus jatuh ke <body>: beri `ref={focusIn}` pada isiannya,
- *  dan `ref={step.back ? focusIn : undefined}` pada tombolnya supaya fokus kembali ke sana sesudah ditutup. */
+/** A field that replaces the button that opened it. That button is removed from the page, so without this the focus falls to <body>: put `ref={focusIn}` on
+ *  the field, and `ref={step.back ? focusIn : undefined}` on the button so that the focus returns there after closing. */
 export function useStep() {
-  const [open, setOpen] = useState<boolean | null>(null); // null: belum pernah dibuka
+  const [open, setOpen] = useState<boolean | null>(null); // null: never opened
   return { open: open === true, back: open === false, show: () => setOpen(true), hide: () => setOpen(false) };
 }

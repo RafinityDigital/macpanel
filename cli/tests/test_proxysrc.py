@@ -1,4 +1,4 @@
-"""Tes sumber proxy: validasi, sisa versi lama (tunnel SSH), kerahasiaan login proxy kustom, registry, pembuat konfigurasi. Tanpa jaringan dan tanpa launchd nyata."""
+"""Proxy source tests: validation, old-version leftovers (SSH tunnel), secrecy of custom proxy logins, registry, config builder. No network or real launchd."""
 
 import http.server
 import json
@@ -83,13 +83,13 @@ def test_launchd_plist_runs_keepalive_without_shell():
     assert all(a not in ("/bin/sh", "/bin/bash", "-c") for a in pl["ProgramArguments"])
 
 
-# ---- registry dan operasi
+# ---- registry and operations
 
 
 def test_add_custom_stores_password_0600_outside_registry(env):
     P.add_source("kantor", "custom", {"scheme": "http", "host": "up.example", "up_port": 3128, "user": "u1"}, secret="Rahasia-123")
     reg = (P.REG).read_text()
-    assert "Rahasia-123" not in reg, "password tidak boleh ada di registry"
+    assert "Rahasia-123" not in reg, "the password must not be in the registry"
     f = P.SECRETS / "kantor"
     assert f.read_text() == "Rahasia-123" and oct(f.stat().st_mode & 0o777) == "0o600"
     assert oct(P.DIR.stat().st_mode & 0o777) == "0o700" and oct(P.REG.stat().st_mode & 0o777) == "0o600"
@@ -116,7 +116,7 @@ def test_add_rejects_bad_input_and_duplicates(env):
         P.add_source("c1", "custom", {"scheme": "ftp", "host": "h.example", "up_port": 1})
     with pytest.raises(P.SourceError, match="password"):
         P.add_source("c2", "custom", {"scheme": "http", "host": "h.example", "up_port": 1, "user": "u"}, secret="has space")
-    assert set(P.load()["sources"]) == {"tor"}, "yang gagal tidak boleh tersimpan"
+    assert set(P.load()["sources"]) == {"tor"}, "what failed must not be saved"
 
 
 def test_ports_are_unique_and_per_kind(env):
@@ -136,7 +136,7 @@ def test_use_requires_a_listening_source(env, monkeypatch):
     monkeypatch.setattr(P, "tor_progress", lambda log=None: 60)
     with pytest.raises(P.SourceError, match="belum siap"):
         P.use_source("tor", {"proxy_port": 40000})
-    assert P.active_id() == "warp", "Tor yang belum bootstrap tidak boleh jadi sumber aktif"
+    assert P.active_id() == "warp", "a Tor that has not bootstrapped must not become the active source"
     monkeypatch.setattr(P, "tor_progress", lambda log=None: 100)
     assert P.use_source("tor", {"proxy_port": 40000}) == "tor" and P.active_id() == "tor"
     with pytest.raises(P.SourceError, match="tidak ada"):
@@ -155,7 +155,7 @@ def test_removing_the_chosen_source_is_refused_while_the_system_proxy_is_on(env,
     with pytest.raises(P.SourceError) as e:
         P.remove_source("kantor")
     assert err_code(str(e.value))[0] == "err.vps.source_carries_proxy"
-    assert P.active_id() == "kantor" and (P.SECRETS / "kantor").exists(), "yang ditolak tidak boleh berubah sedikit pun"
+    assert P.active_id() == "kantor" and (P.SECRETS / "kantor").exists(), "what is refused must not change anything at all"
 
 
 def test_stopping_what_the_system_proxy_uses_is_refused(env, monkeypatch, err_code):
@@ -176,7 +176,7 @@ def test_a_source_the_system_proxy_still_points_at_is_refused_even_when_not_chos
     with pytest.raises(P.SourceError, match="masih menyala"):
         P.remove_source("kantor")
     monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"service": "Wi-Fi", "enabled": True, "port": 40000}])
-    assert P.remove_source("kantor") == "dihapus" and P.active_id() == "warp", "proxy sistem lewat koneksi lain bukan halangan"
+    assert P.remove_source("kantor") == "dihapus" and P.active_id() == "warp", "a system proxy through another connection is no obstacle"
 
 
 def test_removing_the_chosen_source_leaves_nothing_chosen_and_cancels_the_guard_plan(env, monkeypatch, capsys):
@@ -188,7 +188,7 @@ def test_removing_the_chosen_source_leaves_nothing_chosen_and_cancels_the_guard_
     assert P.egress_cmd(cli.build_parser().parse_args(["egress", "remove", "kantor"])) == 0
     assert "tidak ada koneksi yang dipilih" in capsys.readouterr().out
     assert json.loads(P.REG.read_text()) == {"active": None, "sources": {}} and not (P.SECRETS / "kantor").exists()
-    assert P.active_id() is None and P.status({"proxy_port": 40000, "installed": True})["active"] is None, "tidak boleh kembali ke WARP diam-diam"
+    assert P.active_id() is None and P.status({"proxy_port": 40000, "installed": True})["active"] is None, "must not go back to WARP silently"
     assert W.load_state() == {"services": {}}
 
 
@@ -267,11 +267,11 @@ def test_test_source_refuses_unready_tor_and_masks_ips(env, monkeypatch):
 
     r = P.test_source("tor", run)
     assert r["different"] is True and r["is_tor"] is True and r["via"] == "185.220.*.*"
-    assert "101.5" not in json.dumps(r) and "232.156" not in json.dumps(r), "IP penuh tidak boleh keluar"
+    assert "101.5" not in json.dumps(r) and "232.156" not in json.dumps(r), "the full IP must not get out"
 
 
 def test_bootstrap_retries_transient_launchd_io_error(env):
-    """Regresi: bootstrap tepat setelah bootout bisa gagal 'Bootstrap failed: 5' selagi launchd masih melepas job lama."""
+    """Regression: bootstrap right after bootout can fail with 'Bootstrap failed: 5' while launchd is still unloading the old job."""
     calls, state = [], {"linger": 1, "fail": 1}
 
     def run(argv, timeout=30, input=None):
@@ -297,7 +297,7 @@ def test_bootstrap_still_fails_loudly_after_retries(env):
         P.bootstrap("tor", ["/bin/true"], run=run)
 
 
-# ---- sisa versi lama: tunnel SSH dan penyiapan VPS yang belum selesai
+# ---- leftovers of old versions: SSH tunnels and an unfinished VPS setup
 
 OLD = {"kind": "ssh", "port": 40100, "host": "vps.example", "ssh_port": 22, "user": "u", "key": "/k", "known_hosts": "/kh"}
 
@@ -357,7 +357,7 @@ def test_an_old_ssh_record_still_carrying_the_system_proxy_is_refused(legacy, mo
     assert str(e.value) == P.CARRIES
 
 
-# ---- nama tampil
+# ---- display names
 
 
 def test_a_name_is_only_a_label(env, err_code):
@@ -383,7 +383,7 @@ def test_a_name_is_only_a_label(env, err_code):
     assert "label" not in P.load()["sources"]["tor"] and P.display("tor", {"kind": "tor"}) == "Tor"
 
 
-# ---- mengubah proxy kustom
+# ---- changing a custom proxy
 
 
 class Proc:
@@ -456,7 +456,7 @@ def test_the_stored_login_is_never_sent_to_a_new_address(custom, err_code):
     assert "auth" not in node(custom["cfg"][0])["connector"] and not (P.SECRETS / "kantor").exists() and P.load()["sources"]["kantor"]["user"] == ""
 
 
-# ---- IP sama dengan IP tanpa proxy
+# ---- IP equal to the IP without a proxy
 
 
 @pytest.mark.parametrize("direct,want", [("203.0.113.9", False), ("203.0.7.7", True), ("", None)])
@@ -471,7 +471,7 @@ def test_same_exit_ip_is_decided_on_full_addresses_and_remembered(env, monkeypat
 
 
 def test_a_stopped_source_does_not_come_back_at_the_next_login(env):
-    """Agen koneksi memakai RunAtLoad: plist yang tertinggal menyalakan lagi koneksi yang sudah dihentikan setelah reboot."""
+    """Connection agents use RunAtLoad: a plist left behind starts a stopped connection again after a reboot."""
     P.add_source("tor", "tor", {})
     ok = lambda argv, timeout=20: subprocess.CompletedProcess(argv, 1 if "print" in argv else 0, "", "")  # noqa: E731
     P.bootstrap("tor", ["/bin/echo"], ok)
@@ -489,7 +489,7 @@ def test_a_custom_proxy_looks_up_its_own_server_name(monkeypatch, tmp_path):
     monkeypatch.setattr(P, "start_source", lambda sid, run=None: ran.append(sid))
     monkeypatch.setattr(P, "alive", lambda port: True)
     rec = {"kind": "custom", "scheme": "https", "host": "up.example", "up_port": 1, "port": 1}
-    for old in ({}, {"resolvers": [{"name": "own", "nameservers": [{"addr": x} for x in proxyacct.OWN_DNS]}]}):  # dari versi lama
+    for old in ({}, {"resolvers": [{"name": "own", "nameservers": [{"addr": x} for x in proxyacct.OWN_DNS]}]}):  # from an old version
         (tmp_path / "gost-x.json").write_text(json.dumps(old))
         assert P.own_dns("x", rec) and ran.pop() == "x"
     (tmp_path / "gost-x.json").write_text(json.dumps(c))
@@ -509,11 +509,11 @@ def test_reaching_the_internet_takes_one_of_the_two_test_pages(monkeypatch, code
 
     monkeypatch.setattr(mihomo, "TEST_URLS", ("a", "b"))
     assert P.reaches(40200, run) is want
-    assert all("127.0.0.1:40200" in a and "-m" in a and a[1] == "-q" for a in asked), "lewat port itu, dengan batas waktu, tanpa ~/.curlrc"
+    assert all("127.0.0.1:40200" in a and "-m" in a and a[1] == "-q" for a in asked), "through that port, with a time limit, without ~/.curlrc"
 
 
 def test_names_under_a_local_domain_being_replaced_are_still_local(monkeypatch, tmp_path):
-    """Selama akhiran .lab diganti, yang lama masih dilayani; DNS di internet tidak mengenal keduanya."""
+    """While the .lab suffix is being changed, the old one is still served; DNS on the internet knows neither of them."""
     from labcli import core
 
     monkeypatch.setattr(core, "OPS", tmp_path)
@@ -522,10 +522,10 @@ def test_names_under_a_local_domain_being_replaced_are_still_local(monkeypatch, 
     assert [proxyacct.public_name(h) for h in ("vpn.baru", "VPN.Lama.", "vpn", "192.0.2.1", "2001:db8::1", "nas.tail1.ts.net", "vpn.contoh.example.")] == [False] * 6 + [True]
 
 
-@pytest.mark.skipif(not os.access(P.GOST_BIN, os.X_OK), reason="butuh gost")
+@pytest.mark.skipif(not os.access(P.GOST_BIN, os.X_OK), reason="needs gost")
 @pytest.mark.parametrize("doh", ["refused", "silent"])
 def test_a_network_that_blocks_doh_does_not_kill_a_custom_proxy(monkeypatch, tmp_path, doh):
-    """gost asli di loopback: satu sebagai proxy tujuan, satu sebagai koneksinya. Nama servernya hanya dikenal DNS biasa tiruan."""
+    """The real gost on loopback: one as the target proxy, one as its connection. Only the fake plain DNS knows the server name."""
 
     def answer(sock):
         while True:
@@ -544,7 +544,7 @@ def test_a_network_that_blocks_doh_does_not_kill_a_custom_proxy(monkeypatch, tmp
         k.bind(("127.0.0.1", 0))
     dns, hole, dead, up, mine = socks
     ports = [k.getsockname()[1] for k in socks]
-    hole.listen(50)  # menerima sambungan tetapi tidak pernah menjawab
+    hole.listen(50)  # accepts connections but never answers
     for k in (dead, up, mine):
         k.close()
     threading.Thread(target=answer, args=(dns,), daemon=True).start()

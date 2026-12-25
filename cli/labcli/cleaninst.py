@@ -1,12 +1,12 @@
-"""lab clean installers: cari installer lama (.dmg/.pkg/.mpkg/.iso/.xip) di Downloads dan Desktop, lalu pindahkan ke Tempat Sampah.
+"""lab clean installers: find old installers (.dmg/.pkg/.mpkg/.iso/.xip) in Downloads and Desktop, then move them to the Trash.
 
-Prinsip keamanan:
-- Hanya dua folder (Downloads, Desktop), kedalaman 2 (file langsung atau satu subfolder). Symlink, file tersembunyi, dan file yang baru diubah tidak pernah ikut
-  (unduhan yang belum selesai berakhiran .download/.crdownload sehingga otomatis di luar daftar ekstensi).
-- Klien hanya mengirim id (hash dari jalur relatif), TIDAK pernah jalur. `trash` memindai ulang dan hanya bertindak pada id yang ada di hasil segar.
-- Dicek ulang tepat sebelum dipindah (bukan symlink, masih langsung di bawah folder yang dipindai). Dipindah dengan rename ke ~/.Trash; bila gagal
-  tidak ada salinan-lalu-hapus. Tidak ada penghapusan permanen. "Put Back" Finder tidak tersedia; pulihkan manual dari Tempat Sampah.
-- Folder yang tidak terbaca (izin macOS) dilaporkan, bukan dianggap kosong.
+Safety principles:
+- Only two folders (Downloads, Desktop), depth 2 (direct files or one subfolder). Symlinks, hidden files and recently changed files are never included
+  (unfinished downloads end in .download/.crdownload, so they are outside the list of extensions anyway).
+- The client only sends an id (hash of the relative path), NEVER a path. `trash` scans again and only acts on ids that are in the fresh result.
+- Checked again right before the move (not a symlink, still directly below a scanned folder). Moved by a rename to ~/.Trash; when that fails there is
+  no copy-then-delete. No permanent deletion. "Put Back" in the Finder is not available; restore by hand from the Trash.
+- A folder that cannot be read (macOS permission) is reported, not taken for empty.
 """
 
 import hashlib
@@ -31,12 +31,12 @@ def _id(rel):
 
 
 def _size(p):
-    """File biasa: ukuran sebenarnya. Bundel folder (.pkg/.mpkg): du."""
+    """Regular file: its actual size. Folder bundle (.pkg/.mpkg): du."""
     return clean.du_bytes(p)[0] if p.is_dir() else p.stat().st_size
 
 
 def scan(home=None, now=None):
-    """Hasil: dict(at, rows, total, unreadable). Hanya membaca."""
+    """Result: dict(at, rows, total, unreadable). Only reads."""
     home = Path(home or HOME)
     now = now if now is not None else time.time()
     rows, unreadable = [], []
@@ -87,7 +87,7 @@ def _unique(trash, name):
 
 
 def trash(ids, apply, home=None, now=None, history_path=None):
-    """Pratinjau bila apply=False. Mengembalikan bentuk yang sama dengan `lab clean run`."""
+    """A preview when apply=False. Returns the same form as `lab clean run`."""
     home = Path(home or HOME)
     if not ids:
         raise clean.CleanError("sebutkan id installer (lihat: lab clean installers scan)")

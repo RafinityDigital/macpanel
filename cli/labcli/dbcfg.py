@@ -1,4 +1,4 @@
-"""lab dbcfg: pengaturan server MariaDB/MySQL/Redis (berkas milik panel, bukan my.cnf asli)."""
+"""lab dbcfg: server settings of MariaDB/MySQL/Redis (in files of the panel, not in the original my.cnf)."""
 
 import json
 import os
@@ -59,7 +59,7 @@ REDIS_CONF = Path("/opt/homebrew/etc/redis.conf")
 REDIS_INC = Path("/opt/homebrew/etc/redis.d/macpanel.conf")
 
 
-MAX_BAK = 5  # cadangan konfigurasi yang disimpan per berkas
+MAX_BAK = 5  # configuration backups that are kept per file
 
 
 def _kv_file(path, keys):
@@ -69,13 +69,13 @@ def _kv_file(path, keys):
             m = re.match(r"^([a-z_-]+)\s+(.*?)\s*$", l) if path == REDIS_INC else re.match(r"^([a-z_]+)\s*=\s*(.*?)\s*$", l)
             if m and m.group(1) in keys:
                 cur[m.group(1)] = m.group(2).strip('"')
-    if "save" in cur:  # di berkas berupa sintaks Redis; pilihan yang dikenal form dan `set` hanya off dan default
+    if "save" in cur:  # in the file it is Redis syntax; the only choices that the form and `set` know are off and default
         cur["save"] = "default" if cur["save"] else "off"
     return cur
 
 
 def _write(p, text):
-    """Tulis lewat berkas sementara lalu ganti nama: disk penuh tidak boleh memotong konfigurasi yang sedang dipakai."""
+    """Write through a temporary file and rename it: a full disk must not truncate the configuration that is in use."""
     tmp = p.with_name(f".{p.name}.tmp")
     try:
         tmp.write_text(text)
@@ -92,14 +92,14 @@ def _backup(p):
 
 
 def switched_off(eng):
-    """Layanannya di-Stop: pengaturan disimpan tanpa menyalakannya."""
+    """The service was stopped with Stop: the settings are saved without starting it."""
     from labcli import services
 
     return services.switched_off(services.BY_ID[eng])
 
 
 def restart_db(eng, svc):
-    """Mulai ulang layanan sesuai jenisnya (MariaDB dan MySQL hasil `lab db switch` = launchd; lainnya brew services)."""
+    """Restart a service according to its kind (MariaDB, and MySQL after `lab db switch` = launchd; the others = brew services)."""
     if eng == "mariadb":
         return restart_launchd(MARIADB_LABEL)
     if eng == "mysql" and dbver.service_kind("mysql") == "launchd":
@@ -126,7 +126,7 @@ def my_live(eng, k):
 
 
 def restart_launchd(label, wait=90):
-    """Hentikan dengan SIGTERM (bootout, bukan kickstart -k yang SIGKILL: berbahaya untuk database), tunggu benar-benar mati, lalu muat lagi."""
+    """Stop with SIGTERM (bootout, not kickstart -k, which is a SIGKILL: dangerous for a database), wait until it is really down, then load it again."""
     plist = str(HOME / "Library/LaunchAgents" / f"{label}.plist")
     dom = f"gui/{os.getuid()}"
     lc = lambda *a: sh(["/bin/launchctl", *a])
@@ -136,7 +136,7 @@ def restart_launchd(label, wait=90):
 
 
 def redis_live(k):
-    """Nilai yang sedang dipakai Redis, None bila tidak terbaca. Snapshot mati dijawab Redis dengan nilai kosong, bukan tanpa jawaban."""
+    """The value Redis uses now, None when it cannot be read. When snapshots are off, Redis answers with an empty value, not with no answer."""
     from labcli import redis
 
     r = sh([redis.RCLI, "-h", "127.0.0.1", "CONFIG", "GET", k], env=redis._env())
@@ -147,7 +147,7 @@ def redis_live(k):
 
 
 def _restart(eng, svc):
-    """Pesan galat, kosong bila perintahnya diterima."""
+    """The error message, empty when the command was accepted."""
     try:
         r = restart_db(eng, svc)
     except (OSError, subprocess.SubprocessError) as e:
@@ -194,7 +194,7 @@ def dbcfg(a):
         die("tidak ada nilai")
     cur = _kv_file(path, keys)
     cur.update(pairs)
-    undo = {}  # berkas -> isi lama (None = belum ada). Dikembalikan SEMUA: `include` ke berkas yang sudah dihapus membuat Redis menolak naik
+    undo = {}  # file -> old content (None = did not exist). ALL are put back: an `include` of a file that was deleted makes Redis refuse to start
 
     def put(p, text):
         old = p.read_text() if p.exists() else None
@@ -217,7 +217,7 @@ def dbcfg(a):
         if cur.get("slow_query_log") == "1":
             body += f"slow_query_log_file = {slow}\n"
         svc, port = ("mariadb", 3306) if eng == "mariadb" else (dbver.formula("mysql"), 3307)
-        # my.cnf MariaDB hanya dibaca lewat --defaults-file; pastikan folder include-nya dimuat
+        # my.cnf of MariaDB is only read through --defaults-file; make sure that its include folder is loaded
         main, line = (MARIADB_DIR / "my.cnf", f"!includedir {MARIADB_DIR}/my.cnf.d") if eng == "mariadb" else (None, "")
     else:
         body = "# Managed by MacPanel (`lab dbcfg`). Do not edit.\n"
@@ -232,7 +232,7 @@ def dbcfg(a):
         die(f"{main} tidak ada; pasang {eng} dulu")
     off = switched_off(eng)
     try:
-        put(path, body)  # berkasnya dulu, baru baris yang menunjuknya: berhenti di antaranya tidak boleh meninggalkan include ke berkas yang tidak ada
+        put(path, body)  # the file first, then the line that points to it: stopping in between must not leave an include of a file that does not exist
         if main and line not in main.read_text():
             put(main, main.read_text().rstrip("\n") + "\n\n" + ("# MacPanel\n" if eng == "redis" else "") + line + "\n")
     except OSError as e:

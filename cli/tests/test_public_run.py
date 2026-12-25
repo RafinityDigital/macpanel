@@ -1,4 +1,4 @@
-"""Proses `lab public _run` dengan cloudflared tiruan (skrip shell). Tidak ada jaringan, launchd, atau nginx."""
+"""The `lab public _run` process with a fake cloudflared (shell script). No network, launchd or nginx."""
 
 import signal
 import time
@@ -9,8 +9,8 @@ from labcli import public
 
 
 def test_address_is_announced_when_all_log_lines_arrive_at_once(tmp_path, monkeypatch):
-    """cloudflared mencetak alamat dan "Registered" berdekatan lalu diam. readline menarik semuanya ke buffer Python dan mengembalikan satu baris;
-    select lalu menunggu keluaran baru yang tidak pernah datang, sehingga `lab public on` menyerah padahal tunnel tersambung."""
+    """cloudflared prints the address and "Registered" close together and then goes silent. readline pulls everything into Python's buffer and returns one
+    line; select then waits for new output that never comes, so `lab public on` gave up although the tunnel was connected."""
     fake = tmp_path / "cloudflared"
     fake.write_text("#!/bin/sh\nprintf 'INF Requesting new quick Tunnel\\nINF |  https://contoh-uji.trycloudflare.com  |\\nINF Registered tunnel connection connIndex=0\\n'\nexec /bin/sleep 30\n")
     fake.chmod(0o755)
@@ -24,7 +24,7 @@ def test_address_is_announced_when_all_log_lines_arrive_at_once(tmp_path, monkey
     old = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
     try:
         with pytest.raises(SystemExit):
-            public.run(types.SimpleNamespace(name="situs", port=8450, ttl=1))  # 1 menit = 3 detik
+            public.run(types.SimpleNamespace(name="situs", port=8450, ttl=1))  # 1 minute = 3 seconds
     finally:
         signal.signal(signal.SIGTERM, old[0])
         signal.signal(signal.SIGINT, old[1])

@@ -1,4 +1,4 @@
-"""Tes proxy WARP untuk aplikasi Docker: validasi nilai (anti injeksi SQL), simpan/kembalikan proxy lama, syarat WARP, restart. Docker tiruan."""
+"""Tests of the WARP proxy for Docker apps: value validation (against SQL injection), save/restore the old proxy, WARP requirements, restart. Fake Docker."""
 
 import re
 import subprocess
@@ -90,7 +90,7 @@ def test_write_value_rejects_anything_but_the_exact_pattern(env, evil):
     f, _, _ = env
     with pytest.raises(WarpError):
         A.write_value(M, "scopeweaver-postgres-1", evil)
-    assert f.sql == [], "nilai tidak sah tidak boleh sampai ke database"
+    assert f.sql == [], "an invalid value must not reach the database"
 
 
 def test_restore_value_only_returns_sql_safe_previous_values():
@@ -142,7 +142,7 @@ def test_users_own_proxy_is_saved_and_restored_on_off(env):
     A.app_set("scopeweaver", True)
     assert f.value.startswith("socks5://host.docker.internal")
     A.app_set("scopeweaver", False)
-    assert f.value == "http://proxy.kantor:8080", "proxy milik pengguna harus kembali persis"
+    assert f.value == "http://proxy.kantor:8080", "the user's own proxy must come back exactly as it was"
     assert A.load_state() == {}
 
 
@@ -154,7 +154,7 @@ def test_off_without_ours_never_touches_a_foreign_proxy(env):
 
 
 def test_app_turned_on_under_another_connection_is_still_ours_and_can_be_turned_off(env):
-    """Regresi: sesudah koneksi aktif berganti, aplikasi dianggap memakai 'proxy lain' dan tidak bisa dimatikan dari panel."""
+    """Regression: after the active connection changed, the app was taken to use 'another proxy' and could not be turned off from the panel."""
     f, act, _ = env
     f.value = "http://proxy.kantor:8080"
     A.app_set("scopeweaver", True)
@@ -162,7 +162,7 @@ def test_app_turned_on_under_another_connection_is_still_ours_and_can_be_turned_
     s = A.app_status(M, probe=False)
     assert s["uses_warp"] and not s["other"] and s["reachable"] is None
     A.app_set("scopeweaver", True)
-    assert f.value.endswith(":40100") and A.load_state()["scopeweaver"]["prev"] == "http://proxy.kantor:8080", "nilai panel sendiri bukan 'proxy lama pengguna'"
+    assert f.value.endswith(":40100") and A.load_state()["scopeweaver"]["prev"] == "http://proxy.kantor:8080", "the panel's value is not the user's old proxy"
     act.update(proxy_port=0, proxy_alive=False, source=None)
     with pytest.raises(WarpError, match="belum ada koneksi yang dipilih"):
         A.app_set("scopeweaver", True)
@@ -193,7 +193,7 @@ def test_status_degrades_gracefully(env):
     s = A.app_status(M)
     assert s["available"] is False and "Docker" in s["reason"]
     f.docker_up, warp["proxy_alive"] = True, False
-    assert A.app_status(M)["reachable"] is None, "tanpa proxy WARP tidak ada yang diuji"
+    assert A.app_status(M)["reachable"] is None, "without the WARP proxy there is nothing to test"
 
 
 def test_db_identifiers_must_look_like_identifiers(env):
@@ -209,11 +209,11 @@ def test_unsupported_app_is_refused(env, monkeypatch):
         A.app_set("lain", True)
 
 
-# ---------------------------------------------------------------- container aplikasi menolak direstart
+# ---------------------------------------------------------------- the app's container refuses to restart
 
 
 def no_restart(f, monkeypatch):
-    """Nilai di database sudah berubah, tetapi aplikasinya masih berjalan dengan nilai lama: ia hanya membacanya saat start."""
+    """The value in the database has changed, but the app still runs with the old value: it only reads it at start."""
 
     def dk(args, input=None, timeout=30):
         if args[0] == "restart":
@@ -225,7 +225,7 @@ def no_restart(f, monkeypatch):
 
 @pytest.mark.parametrize("before", ["", "http://proxy.kantor:8080"])
 def test_a_failed_restart_when_turning_on_is_not_remembered_as_on(env, monkeypatch, before):
-    """Dulu percobaan berikutnya menjawab "sudah menyala" tanpa merestart, padahal aplikasinya masih menghubungi target langsung dengan IP asli."""
+    """The next attempt used to answer "already on" without a restart, although the app still contacted its targets directly, with the real IP."""
     f, _, _ = env
     f.value = before
     with monkeypatch.context() as m:
@@ -246,14 +246,14 @@ def test_a_failed_restart_when_turning_off_can_be_tried_again(env, monkeypatch):
         no_restart(f, m)
         with pytest.raises(WarpError, match="restart"):
             A.app_set("scopeweaver", False)
-    assert A.app_status(M, probe=False)["uses_warp"], "aplikasinya memang masih memakai proxy"
+    assert A.app_status(M, probe=False)["uses_warp"], "the app really does still use the proxy"
     n = len(f.restarts)
     assert A.app_set("scopeweaver", False) == "dimatikan" and len(f.restarts) == n + 1
     assert f.value == "http://proxy.kantor:8080"
 
 
 def test_a_proxy_that_cannot_be_put_back_is_never_replaced(env):
-    """Kata sandi proxy pengguna berisi karakter di luar pola: dulu ditimpa, lalu saat dimatikan nilainya menjadi kosong tanpa pemberitahuan."""
+    """The user's proxy password has characters outside the pattern: the value used to be overwritten, and turning the proxy off then silently emptied it."""
     f, _, _ = env
     f.value = "http://andi:p$w#1@proxy.kantor:8080"
     with pytest.raises(WarpError, match="tidak bisa dikembalikan"):

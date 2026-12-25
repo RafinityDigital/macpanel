@@ -1,22 +1,23 @@
-"""lab uninstall: lepas MacPanel dan (bila diminta) seluruh aplikasi bundelnya. Dijalankan USER di terminal, bukan dari panel.
+"""lab uninstall: remove MacPanel and (if asked) all the apps bundled with it. Run by the USER in a terminal, not from the panel.
 
-Tiga tingkat, masing-masing mencakup tingkat sebelumnya:
-  1  panel dan integrasinya (LaunchAgent panel, proxy, DNS terenkripsi, backup; helper root firewall; kunci Keychain; situs panel di nginx).
-       Situs lain TETAP dilayani, juga setelah nginx atau Mac dimulai ulang: tautan nginx.conf, snippet, sertifikat, resolver, dnsmasq, PHP-FPM,
-       worker, cron, dan logrotate tidak dilepas.
-       Proxy dan DNS sistem dikembalikan DULU. Port yang diblokir, termasuk RustDesk, TETAP diblokir: daemon pf-block dan berkasnya tidak disentuh.
-  2  + aplikasi bundel dihentikan dan dilepas dari login (nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma),
-       nginx.conf kembali ke bawaan Homebrew, logrotate dilepas, worker dan cron dihentikan dengan definisi disimpan, dan blokir port dilepas. Paket dan DATA tetap ada.
-  3  + backup akhir ke luar ~/MacPanel yang DIVERIFIKASI (dibuat selagi database masih berjalan), lalu paket brew bundel dihapus, data database
-       dan situs dihapus, CA mkcert dilepas, ~/MacPanel dan ~/.config/macminiops dihapus.
+Three levels, each of which includes the previous one:
+  1  the panel and its integrations (LaunchAgents of the panel, proxy, encrypted DNS, backup; firewall root helper; Keychain key; the panel site in nginx).
+       Other sites are STILL served, also after a restart of nginx or the Mac: the nginx.conf link, snippets, certificates, resolver, dnsmasq, PHP-FPM,
+       workers, cron, and logrotate are not removed.
+       The system proxy and DNS are put back FIRST. Blocked ports, including RustDesk, STAY blocked: the pf-block daemon and its files are not touched.
+  2  + the bundled apps are stopped and removed from login (nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma), nginx.conf
+       goes back to the Homebrew default, logrotate is removed, workers and cron are stopped with their definitions saved, and the port blocks are lifted.
+       Packages and DATA stay.
+  3  + a final backup outside ~/MacPanel that is VERIFIED (made while the databases are still running), then the bundled brew packages are removed, the data of
+       the databases and sites is deleted, the mkcert CA is removed, and ~/MacPanel and ~/.config/macminiops are deleted.
 
-Tanpa --apply hanya mencetak rencana (aman, tidak mengubah apa pun). Langkah root memakai `sudo` per langkah (argumen tetap, path absolut,
-tanpa shell dari string); password diketik di terminal ini.
+Without --apply it only prints the plan (safe, changes nothing). Root steps use `sudo` per step (fixed arguments, absolute paths, no shell string); the
+password is typed in this terminal.
 
-LaunchAgent com.macminiops.* dicari di mesin, bukan dari daftar tetap: komponen baru ikut dilepas (yang tidak dikenal di tingkat 2).
+The com.macminiops.* LaunchAgents are looked up on the machine, not in a fixed list: new components are removed too (those that are not known at level 2).
 
-Tidak pernah disentuh: Tailscale (termasuk /etc/resolver/ts.net), aplikasi RustDesk, Hermes (~/.hermes dan LaunchAgent hermes-dashboard),
-Homebrew sendiri, toolchain (mise, go, node, mkcert biner, sqlite, composer), dan data pribadi di luar daftar di bawah.
+Never touched: Tailscale (including /etc/resolver/ts.net), the RustDesk app, Hermes (~/.hermes and the LaunchAgent hermes-dashboard), Homebrew itself, the
+toolchain (mise, go, node, the mkcert binary, sqlite, composer), and personal data outside the lists below.
 """
 
 import filecmp
@@ -47,9 +48,9 @@ PANEL_AGENTS = [
     "com.macminiops.doh",
     "com.macminiops.mihomo",
 ]
-PROXY_PREFIX = "com.macminiops.proxy."  # satu agen per koneksi proxy (Tor, proxy kustom, sisa versi lama)
-# Dipakai situs dan database yang tetap berjalan di tingkat 1: dns-local menjawab *.lab untuk Mac ini; logrotate menjaga log nginx, PHP-FPM,
-# database, dan worker tidak memenuhi disk (skripnya di server/scripts, tidak butuh panel).
+PROXY_PREFIX = "com.macminiops.proxy."  # one agent per proxy connection (Tor, custom proxy, leftovers of an old version)
+# Used by sites and databases that keep running at level 1: dns-local answers *.lab for this Mac; logrotate keeps the logs of nginx, PHP-FPM, databases, and
+# workers from filling the disk (its script is in server/scripts and does not need the panel).
 APP_AGENTS = [
     "com.macminiops.9router",
     "com.macminiops.uptime-kuma",
@@ -61,7 +62,7 @@ APP_AGENTS = [
     "com.macminiops.logrotate",
 ]
 KEEP_AGENTS = ["com.macminiops.hermes-dashboard"]
-# Agen yang menjadi jalur internet Mac ini saat proxy atau DNS terenkripsi menyala: tidak boleh dilepas sebelum pengaturannya dikembalikan.
+# The agents that carry this Mac's internet while the proxy or encrypted DNS is on: they must not be removed before those settings are put back.
 NET_AGENTS = {"com.macminiops.warp-guard", "com.macminiops.warp-full", "com.macminiops.doh-guard", "com.macminiops.doh", "com.macminiops.mihomo"}
 
 DAEMONS = "/Library/LaunchDaemons"
@@ -72,12 +73,12 @@ FW_HELPER_FILES = [
     "/var/run/macminiops-fw.sock",
     "/var/log/macminiops-fw-helper.log",
 ]
-# Mode semua aplikasi (TUN) punya pelepas sendiri. Dikenali dari foldernya saja, tanpa mengimpor modulnya. Selama masih ada, lalu lintas Mac ini
-# bisa bergantung pada mihomo: melepas mihomo lebih dulu dapat memutus internet, jadi pengguna menjalankan pelepas ini sebelum langkah lain.
+# All apps mode (TUN) has its own uninstaller. It is recognized by its folder alone, without importing its module. While it is there, the traffic of this Mac
+# can depend on mihomo: removing mihomo first could cut off the internet, so the user runs this uninstaller before the other steps.
 TUN_DIR = "/Library/MacPanelTun"
 TUN_DAEMON = "com.macminiops.tun"
 TUN_REMOVE = f"sudo /bin/bash {TUN_DIR}/remove.sh"
-FW_PENDING = "/var/db/macminiops-fw.pending"  # ada = perubahan firewall menunggu konfirmasi dan akan dibatalkan helper
+FW_PENDING = "/var/db/macminiops-fw.pending"  # exists = a firewall change is waiting for confirmation and the helper will undo it
 PF_CONF = "/etc/pf.macminiops.conf"
 PF_BLOCK_FILES = [
     f"{DAEMONS}/com.macminiops.pf-block.plist",
@@ -92,7 +93,7 @@ KNOWN_DAEMONS = {"com.macminiops.fw-helper", "com.macminiops.pf-block", "com.mac
 
 
 def _php_formulas(opt="/opt/homebrew/opt"):
-    """php@X.Y terpasang, dibaca dari Homebrew (modul ini sengaja tidak mengimpor labcli lain). Seri PHP baru ikut tanpa mengubah daftar."""
+    """Installed php@X.Y, read from Homebrew (this module imports no other labcli on purpose). New PHP series are covered without changing a list."""
     try:
         return sorted(n for n in os.listdir(opt) if n.startswith("php@"))
     except OSError:
@@ -101,11 +102,12 @@ def _php_formulas(opt="/opt/homebrew/opt"):
 
 USER_SERVICES = ["nginx", "httpd", "php", *_php_formulas(), "mysql@8.4", "mariadb@11.8", "postgresql@17", "redis", "mailpit", "netdata", "memcached"]
 ROOT_SERVICES = ["dnsmasq"]
-# Paket yang namanya memuat versi: `lab db switch` dan seri PHP baru memasang nama yang tidak ada di daftar tetap.
+# Packages with a version in their name: `lab db switch` and new PHP series install names that are not in the fixed lists.
 VERSIONED = re.compile(r"(php|mysql|mariadb|postgresql)(@[\d.]+)?")
-# Folder data database di var/: bawaan Homebrew, milik `lab db switch` (mysql-9.4), dan sisa pemasangan atau pindah versi (.fresh-, .failed-, .setup-).
+# Database data folders in var/: the Homebrew defaults, the ones of `lab db switch` (mysql-9.4), and leftovers of an install or a version switch (.fresh-,
+# .failed-, .setup-).
 DB_DIR = re.compile(r"(mysql|mariadb|postgresql)(?:@\d+|-[\d.]+)?(?:\.(?:fresh|failed|setup)-\d{8}-\d{6})?")
-# mesin -> (kunci kata sandi root di db.env, berkas dump di backup). Tanpa kata sandi itu cli/backup.sh melewati mesinnya.
+# engine -> (key of the root password in db.env, dump file in the backup). Without that password cli/backup.sh skips the engine.
 DB_DUMP = {"mysql": ("MYSQL_ROOT_PASSWORD", "mysql-all.sql.gz"), "mariadb": ("MARIADB_ROOT_PASSWORD", "mariadb-all.sql.gz"), "postgresql": ("POSTGRES_PASSWORD", "postgres-all.sql.gz")}
 FORMULAS = [
     "nginx",
@@ -131,10 +133,10 @@ FORMULAS = [
     "gost",
     "dnscrypt-proxy",
 ]
-# Alat Docker mungkin dipakai di luar panel: hanya dihapus bila diminta (--with-docker-tools atau dijawab ya saat apply).
+# The Docker tools may be in use outside the panel: only removed on request (--with-docker-tools, or when answered with yes during apply).
 DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
 DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "db/redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx", "log/httpd", "run/httpd"]
-MP_DIRS = ["wwwroot", "docs", "notes", "backup", "server"]  # buatan panel di ~/MacPanel, semuanya masuk backup akhir; server terakhir: `lab` berjalan dari sana
+MP_DIRS = ["wwwroot", "docs", "notes", "backup", "server"]  # made by the panel in ~/MacPanel, all in the final backup; server last: `lab` runs from there
 LOG_FILES = {
     1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-auto-update.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops-warp-full.log", "macminiops"],
     2: ["9router.log", "colima.log", "mariadb.log", "mysql.log", "uptime-kuma.log", "macminiops-logrotate.log", "macminiops-pg-guard.log"],
@@ -155,11 +157,11 @@ class UninstallError(Exception):
     pass
 
 
-LANG = "id"  # bahasa keluaran; diisi uninstall_cmd dari --lang
+LANG = "id"  # output language; uninstall_cmd sets it from --lang
 
 
 def T(text):
-    """Teks untuk layar. Rencana dan galat disusun dalam bahasa Indonesia; terjemahannya di uninstall_en.py."""
+    """Text for the screen. The plan and the errors are written in Indonesian; their translations are in uninstall_en.py."""
     if LANG != "en":
         return text
     from labcli.uninstall_en import translate
@@ -172,7 +174,7 @@ def hostname():
 
 
 class Env:
-    """Keadaan mesin yang relevan. Dibuat dari mesin nyata (detect) atau dirakit tes."""
+    """The state of the machine that matters here. Made from a real machine (detect) or put together by a test."""
 
     def __init__(
         self,
@@ -217,15 +219,15 @@ class Env:
         self.mkcert_caroot = Path(mkcert_caroot) if mkcert_caroot else None
         self.root_base = Path(root_base)
         self.fw_helper, self.fw_ports, self.pf_backups = fw_helper, list(fw_ports), list(pf_backups)
-        self.tun = tun  # mode semua aplikasi masih terpasang
-        self.panel_site = panel_site  # situs panel.<akhiran> ada di nginx
-        self.net = net  # proxy atau DNS sistem mungkin masih diatur panel
+        self.tun = tun  # All apps mode is still installed
+        self.panel_site = panel_site  # the site panel.<suffix> is in nginx
+        self.net = net  # the system proxy or DNS may still be set by the panel
         self.doh_snippet, self.webrtc, self.colima_data = doh_snippet, webrtc, colima_data
         self.tunnels, self.workers, self.resolvers = list(tunnels), list(workers), list(resolvers)
         self.daemons, self.leftovers = list(daemons), list(leftovers)
-        self.db_dirs, self.undumped = list(db_dirs), list(undumped)  # folder data database yang ada; di antaranya yang tidak pernah ikut backup
-        self.strangers = list(strangers)  # isi ~/MacPanel yang bukan buatan panel
-        self.own_tunnel = own_tunnel  # cloudflared juga dipakai tunnel buatan Anda sendiri
+        self.db_dirs, self.undumped = list(db_dirs), list(undumped)  # database data folders that exist; among them the ones that never go into a backup
+        self.strangers = list(strangers)  # things in ~/MacPanel that the panel did not make
+        self.own_tunnel = own_tunnel  # cloudflared is also used by a tunnel that you made yourself
         self.dns_lock = dns_lock  # locked dnsmasq: {"dir": its folder, "plain": apply.sh arguments without encrypted DNS, empty when it is off}
 
 
@@ -238,7 +240,7 @@ def _json(path):
 
 
 def blocked_ports(path="/etc/macminiops-pf.ports"):
-    """Port yang tertulis diblokir (`port mode` per baris); baris aneh dilewati karena ini hanya untuk ditampilkan."""
+    """The ports that are listed as blocked (`port mode` per line); odd lines are skipped because this is only for display."""
     try:
         lines = Path(path).read_text().splitlines()
     except OSError:
@@ -247,7 +249,7 @@ def blocked_ports(path="/etc/macminiops-pf.ports"):
 
 
 def our_resolvers(tlds, folder="/etc/resolver"):
-    """Berkas resolver akhiran lokal yang dibuat MacPanel: bertanda `macminiops`, atau persis satu baris yang ditulis `lab domain`."""
+    """The resolver files of a local suffix that MacPanel made: marked `macminiops`, or exactly the one line that `lab domain` writes."""
     out = []
     for z in tlds:
         try:
@@ -260,26 +262,26 @@ def our_resolvers(tlds, folder="/etc/resolver"):
 
 
 def untouched(env):
-    """Yang tidak pernah disentuh. Dua program yang tidak dipasang MacPanel hanya disebut bila memang ada di Mac ini."""
+    """What is never touched. The two programs that MacPanel does not install are only mentioned when they really are on this Mac."""
     absent = {RUSTDESK: not RUSTDESK_APP.exists(), HERMES: env is not None and not (env.home / ".hermes").exists()}
     return [u for u in UNTOUCHED if not absent.get(u)]
 
 
 def strangers(mp):
-    """Isi ~/MacPanel yang bukan buatan panel. Tidak masuk backup akhir, jadi tidak ikut dihapus."""
+    """Things in ~/MacPanel that the panel did not make. They do not go into the final backup, so they are not deleted."""
     return sorted(p.name for p in mp.iterdir() if p.name not in (*MP_DIRS, ".DS_Store")) if mp.is_dir() else []
 
 
 def engine_of(folder):
-    """Mesin pemilik sebuah folder data di var/ ("" bila bukan folder data database)."""
+    """The engine that owns a data folder in var/ ("" when it is not a database data folder)."""
     m = DB_DIR.fullmatch(folder)
     return m[1] if m else ""
 
 
 def undumped_dirs(var, folders, db_env, pg):
-    """Folder berisi data yang tidak pernah ikut `lab backup`: milik mesin yang kata sandi root-nya tidak ada di db.env, dan klaster PostgreSQL lain.
-    Homebrew memberi tiap versi PostgreSQL foldernya sendiri: postgresql@14 di samping versi yang dikelola panel (`pg`) adalah milik Anda, dan dump
-    `postgres-all.sql.gz` tidak memuatnya."""
+    """Folders with data that never goes into `lab backup`: those of an engine without its root password in db.env, and other PostgreSQL clusters.
+    Homebrew gives every PostgreSQL version its own folder: a postgresql@14 next to the version that the panel manages (`pg`) is yours, and the dump
+    `postgres-all.sql.gz` does not contain it."""
     try:
         known = {k.strip() for k, _, v in (ln.partition("=") for ln in Path(db_env).read_text().splitlines()) if v.strip().strip("'\"")}
     except OSError:
@@ -289,7 +291,7 @@ def undumped_dirs(var, folders, db_env, pg):
 
 
 def own_tunnel(home, daemons):
-    """Tunnel Cloudflare buatan Anda sendiri (mis. SSH dari jauh). `lab public` tidak pernah menulis ke tempat-tempat ini."""
+    """Cloudflare tunnels that you made yourself (e.g. for SSH from elsewhere). `lab public` never writes to these places."""
     la, cf = home / "Library/LaunchAgents", home / ".cloudflared"
     jobs = [daemons / "com.cloudflare.cloudflared.plist", la / "com.cloudflare.cloudflared.plist", la / "sh.brew.cloudflared.plist", daemons / "sh.brew.cloudflared.plist"]
     return any(p.exists() for p in jobs) or any(next(cf.glob(x), None) for x in ("*.json", "*.yml", "*.yaml", "cert.pem"))
@@ -300,7 +302,7 @@ def panel_conf(mp):
 
 
 def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS), libexec=Path("/usr/local/libexec"), tun=TUN_DIR):
-    """Komponen di luar daftar paket: helper firewall, blokir pf, jalur internet, tunnel, worker, resolver. Hanya membaca."""
+    """Components outside the package lists: firewall helper, pf blocks, internet path, tunnels, workers, resolvers. Read-only."""
     from labcli import dbver, dnslock
     from labcli.core import active_tlds
 
@@ -362,7 +364,7 @@ def detect(home=None, mp=None):
     return Env(home, mp, os.getuid(), brew, agents, fm, services, pf_block, pf_rustdesk, kc, nginx_link, links, caroot, **detect_extra(home, mp, brew, agents))
 
 
-# ---------------------------------------------------------------- rencana
+# ---------------------------------------------------------------- plan
 
 
 def step(level, phase, op, desc, **kw) -> dict[str, Any]:
@@ -388,11 +390,11 @@ def allowed_roots(env):
 
 
 def guard_path(env, path):
-    """Hanya path di dalam akar yang diizinkan (dan bukan akar itu sendiri kecuali ~/MacPanel dan folder konfigurasi kita)."""
+    """Only paths inside an allowed root (and not the root itself, except ~/MacPanel and the configuration folder of MacPanel)."""
     p = Path(os.path.abspath(path))
     if p in (env.home, Path("/"), env.home / "Library", env.brew, env.brew / "var", env.brew / "bin", env.home / "Library/LaunchAgents", env.home / "Library/Logs"):
         raise UninstallError(f"menolak menghapus {p}")
-    if _inside(env.home, p) or _inside(env.brew, p):  # MACPANEL_HOME bebas diisi, juga dengan induk folder rumah atau huruf besar yang berbeda
+    if _inside(env.home, p) or _inside(env.brew, p):  # MACPANEL_HOME can be anything, also a parent of the home folder or a path in different letter case
         raise UninstallError(f"menolak menghapus {p}: folder rumah atau Homebrew ada di dalamnya")
     for root in allowed_roots(env):
         if root is None:
@@ -404,29 +406,29 @@ def guard_path(env, path):
 
 
 def _inside(child, parent):
-    """child sama dengan atau di dalam parent, menurut disk: lewat tautan, dan di APFS tanpa membedakan huruf besar/kecil."""
+    """child is the same as parent or inside it, according to the disk: through links, and on APFS regardless of upper/lower case."""
     c, p = Path(os.path.realpath(child)), Path(os.path.realpath(parent))
     return any(a == p or (a.exists() and p.exists() and os.path.samefile(a, p)) for a in (c, *c.parents))
 
 
 def data_dirs(env):
-    """Folder di var/ yang dihapus tingkat 3: daftar tetap dan folder database versi lain, tanpa yang tidak pernah ikut backup."""
+    """The folders in var/ that level 3 deletes: the fixed list and the database folders of other versions, without those that never go into a backup."""
     return [d for d in dict.fromkeys([*DATA_DIRS, *env.db_dirs]) if d not in env.undumped]
 
 
 def ours(names, fixed):
-    """Nama paket atau layanan milik bundel: daftar tetap (menurut urutannya), lalu versi lain yang terpasang."""
+    """Names of the packages or services in the bundle: the fixed list (in its order), then other versions that are installed."""
     return [*[n for n in fixed if n in names], *sorted(n for n in names if n not in fixed and VERSIONED.fullmatch(n))]
 
 
 def build_plan(env, level, backup_dir=None, with_docker=False):
-    """Daftar langkah berurutan. Tidak mengubah mesin; yang dibaca hanya letak --backup-dir."""
+    """The steps in order. Does not change the machine; the only thing it reads is where --backup-dir is."""
     if level not in (1, 2, 3, 4):
         raise UninstallError("tingkat harus 1, 2, 3, atau 4")
     if level == 4:
         return tailscale_steps(env)
     if level == 3:
-        guard_path(env, env.mp)  # sebelum apa pun dilepas, bukan di langkah terakhir
+        guard_path(env, env.mp)  # before anything is removed, not in the last step
         if not backup_dir:
             raise UninstallError("tingkat 3 wajib --backup-dir (lokasi di luar ~/MacPanel)")
         bd = Path(os.path.abspath(backup_dir))
@@ -446,7 +448,7 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     def lab(lvl, phase, desc, *args, tolerate=False):
         P.append(step(lvl, phase, "exec", desc, argv=[str(env.mp / "server/scripts/lab"), *args], tolerate=tolerate))
 
-    # tingkat 1: jalur internet dikembalikan dan DIPERIKSA sebelum satu agen pun dilepas
+    # level 1: the internet path is put back and CHECKED before a single agent is removed
     if env.tun:
         P.append(step(1, "L1 persiapan", "check_tun", f"lepas mode semua aplikasi (TUN) lebih dulu, di Terminal: {TUN_REMOVE}"))
     if env.fw_helper:
@@ -461,7 +463,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         lab(1, "L1 persiapan", "kembalikan pengaturan WebRTC Firefox", "webrtc", "off", "firefox", tolerate=True)
     for n in env.tunnels:
         lab(1, "L1 persiapan", f"tutup alamat publik sementara situs {n}", "public", "off", n, tolerate=True)
-    # Hanya situs panel: tanpa panel ia menjawab 502. Sebelum agen dilepas, jadi nginx yang menolak konfigurasinya menghentikan semuanya selagi panel masih ada.
+    # Only the panel site: without the panel it answers 502. Before the agents are removed, so that an nginx that refuses the configuration stops everything
+    # while the panel is still there.
     if env.panel_site:
         conf, main = str(panel_conf(env.mp)), str(env.mp / "server/nginx/nginx.conf")
         P.append(step(1, "L1 persiapan", "panel_site", "hapus situs panel dari nginx; situs lain tetap dilayani", path=conf, conf=main, strict=level == 1))
@@ -472,7 +475,7 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
             P.append(step(1, "L1 panel", "sudo", "mulai ulang dnsmasq tanpa terusan itu", argv=["/bin/launchctl", "kickstart", "-k", "system/sh.brew.dnsmasq"], tolerate=True))
     if env.dns_lock and env.dns_lock["plain"]:
         P.append(step(1, "L1 panel", "sudo", "hapus terusan DNS terenkripsi dari dnsmasq", argv=["/bin/bash", f"{env.dns_lock['dir']}/apply.sh", "set", *env.dns_lock["plain"]], tolerate=True))
-    # Hanya helper (pintu untuk MENGUBAH aturan). Yang menegakkan blokir adalah daemon pf-block; di tingkat 1 ia dan berkasnya tidak disentuh.
+    # Only the helper (the door for CHANGING the rules). The pf-block daemon enforces the blocks; at level 1 the daemon and its files are not touched.
     if env.fw_helper:
         P.append(step(1, "L1 firewall", "sudo", "hentikan helper root firewall", argv=["/bin/launchctl", "bootout", "system/com.macminiops.fw-helper"], tolerate=True))
         for f in FW_HELPER_FILES:
@@ -494,7 +497,7 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     if level == 1:
         return _sorted(P)
 
-    # tingkat 2. Worker dan situs berhenti dulu, lalu (tingkat 3) backup selagi database masih berjalan, baru sisanya.
+    # level 2. Workers and sites stop first, then (level 3) the backup while the databases are still running, and only then the rest.
     for w in env.workers:
         P.append(step(2, "L2 worker", "exec", f"hentikan {w}", argv=["/bin/launchctl", "bootout", f"{gl}/{w}"], tolerate=True))
         P.append(step(2, "L2 worker", "save_agent", f"simpan definisi {w} ke {saved_dir(env)}", path=str(la / f"{w}.plist"), dest=str(saved_dir(env) / f"{w}.plist")))
@@ -502,10 +505,10 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")
     agent_steps(unknown_agents(env), 2, "L2 aplikasi")
-    for s in ours(env.services - set(env.undumped), USER_SERVICES):  # layanan dan paket klaster milik Anda ikut dibiarkan
+    for s in ours(env.services - set(env.undumped), USER_SERVICES):  # the service and package of a cluster of your own are left alone too
         web = s in ("nginx", "httpd") or s.startswith("php")
         P.append(step(2, "L2 situs" if web else "L2 aplikasi", "exec", f"hentikan dan lepas layanan brew {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
-    if env.nginx_link:  # setelah nginx berhenti. Di tingkat 1 tautan ini tetap: tanpa itu situs hilang begitu nginx atau Mac dimulai ulang
+    if env.nginx_link:  # after nginx has stopped. At level 1 this link stays: without it the sites are gone as soon as nginx or the Mac is restarted
         ngx = str(env.brew / "etc/nginx/nginx.conf")
         P.append(step(2, "L2 situs", "rm", "lepas tautan nginx.conf ke ~/MacPanel", path=ngx))
         P.append(step(2, "L2 situs", "restore_nginx", "pulihkan nginx.conf bawaan Homebrew (bila ada)", default=f"{ngx}.default", dest=ngx))
@@ -531,11 +534,11 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     if level == 2:
         return _sorted(P)
 
-    # tingkat 3
+    # level 3
     bd = Path(os.path.abspath(backup_dir))
     P.append(step(3, "L3 backup", "backup", f"backup akhir ke {bd} (backup DB, situs tanpa node_modules, backup lama, konfigurasi, catatan) lalu verifikasi", dest=str(bd)))
     for f in ours(env.formulas - set(env.undumped), FORMULAS + (DOCKER_FORMULAS if with_docker else [])):
-        if f == "cloudflared" and env.own_tunnel:  # jalur jarak jauh Anda; seperti Tailscale, tidak diputus di tingkat ini
+        if f == "cloudflared" and env.own_tunnel:  # your own remote access; like Tailscale, it is not cut off at this level
             continue
         P.append(step(3, "L3 hapus", "exec", f"brew uninstall {f}", argv=[str(env.brew / "bin/brew"), "uninstall", "--formula", f], tolerate=True))
     for d in data_dirs(env):
@@ -560,7 +563,7 @@ TS_FORMULA = "tailscale"
 
 
 def tailscale_steps(env):
-    """Tingkat 4: hanya Tailscale (paket Homebrew dan daemon sistem). Berdiri sendiri, tidak memuat tingkat 1-3."""
+    """Level 4: only Tailscale (the Homebrew package and the system daemon). It stands alone and does not include levels 1-3."""
     P = []
     if TS_FORMULA in env.formulas:
         P.append(
@@ -571,7 +574,7 @@ def tailscale_steps(env):
 
 
 def remote_over_tailnet(environ=None):
-    """True bila sesi SSH ini datang dari alamat tailnet (100.64.0.0/10 atau fd7a:115c:a1e0::/48): memutus Tailscale akan memutus sesinya."""
+    """True when this SSH session comes from a tailnet address (100.64.0.0/10 or fd7a:115c:a1e0::/48): disconnecting Tailscale would end the session."""
     import ipaddress
 
     sc = (environ if environ is not None else os.environ).get("SSH_CONNECTION", "").split()
@@ -580,11 +583,11 @@ def remote_over_tailnet(environ=None):
     try:
         ip = ipaddress.ip_address(sc[0])
     except ValueError:
-        return True  # tidak terbaca: anggap berisiko
+        return True  # cannot be read: assume a risk
     return ip in ipaddress.ip_network("100.64.0.0/10") or ip in ipaddress.ip_network("fd7a:115c:a1e0::/48")
 
 
-# L3 backup sebelum L2 aplikasi: dump database hanya bisa dibuat selagi databasenya berjalan.
+# The L3 backup before the L2 apps: database dumps can only be made while the databases are running.
 _ORDER = {
     "L1 persiapan": 5,
     "L1 panel": 10,
@@ -601,18 +604,18 @@ _ORDER = {
 
 
 def unknown_agents(env):
-    """LaunchAgent com.macminiops.* yang tidak ada di daftar mana pun: komponen lebih baru dari berkas ini. Dilepas di tingkat 2."""
+    """The com.macminiops.* LaunchAgents that are in no list: components newer than this file. Removed at level 2."""
     known = {*PANEL_AGENTS, *APP_AGENTS, *KEEP_AGENTS}
     return sorted(a for a in env.agents if a not in known and not a.startswith(PROXY_PREFIX))
 
 
 def saved_dir(env):
-    """Definisi worker dan cron. Di dalam server/, jadi ikut backup akhir tingkat 3 bersama skripnya (server/tasks)."""
+    """The definitions of workers and cron. Inside server/, so they go into the final backup of level 3 together with their scripts (server/tasks)."""
     return env.mp / "server/saved-agents"
 
 
 def kept(env, level, plan, with_docker=False):
-    """Yang TETAP ada setelah rencana ini, dihitung dari mesin dan rencananya (bukan teks tetap)."""
+    """What is STILL there after this plan, computed from the machine and the plan (not a fixed text)."""
     if level == 4:
         return []
     gone = {s["path"] for s in plan if s["op"] in ("rm", "save_agent")}
@@ -666,7 +669,7 @@ def kept(env, level, plan, with_docker=False):
 
 
 def _sorted(plan):
-    """Urut menurut fase; di dalam fase urutan penyusunan dipertahankan (sort stabil)."""
+    """Sort by phase; within a phase the order in which the steps were made is kept (stable sort)."""
     return sorted(plan, key=lambda s: _ORDER[s["phase"]])
 
 
@@ -702,8 +705,8 @@ def _tar(src, out, skip=("node_modules",)):
 
 
 def new_backup(env, since):
-    """Folder yang baru dibuat `lab backup run` menurut catatannya sendiri (backup-last.json). Lokasinya bisa di disk lain, dan folder kerja di
-    ~/MacPanel/backup selalu berubah, jadi umur berkas di sana tidak membuktikan apa pun."""
+    """The folder that `lab backup run` has just made, according to its own record (backup-last.json). The location can be on another disk, and the working
+    folder in ~/MacPanel/backup always changes, so the age of the files there proves nothing."""
     d = _json(env.home / ".config/macminiops/backup-last.json")
     name, loc, at = d.get("name"), d.get("loc"), d.get("at")
     if d.get("ok") is True and isinstance(at, int) and at >= since - 5 and re.fullmatch(r"\d{8}-\d{6}", str(name)):
@@ -714,14 +717,14 @@ def new_backup(env, since):
 
 
 def missing_dumps(env, backup):
-    """Folder data yang akan dihapus tetapi dump mesinnya tidak ada di backup itu."""
+    """Data folders that are about to be deleted while the dump of their engine is not in that backup."""
     var = env.brew / "var"
     filled = [(var / d, backup / DB_DUMP[engine_of(d)][1]) for d in data_dirs(env) if engine_of(d) and (var / d).is_dir() and any((var / d).iterdir())]
     return [f"{d} ({dump.name})" for d, dump in filled if not (dump.is_file() and dump.stat().st_size)]
 
 
 def make_backup(env, dest, run_lab_backup, now=time.time):
-    """Backup akhir. Mengembalikan folder backup. Dibatalkan (UninstallError) bila ruang kurang atau verifikasi gagal."""
+    """The final backup. Returns the backup folder. Canceled (UninstallError) when there is not enough space or the verification fails."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     os.chmod(dest, 0o700)
@@ -752,7 +755,7 @@ def make_backup(env, dest, run_lab_backup, now=time.time):
             arts.append(o)
     if bk.is_dir():
         shutil.copytree(bk, out / "backup", symlinks=True)
-    if bk not in fresh.parents:  # lokasi backup di disk lain: dump terakhirnya tetap ikut ke sini
+    if bk not in fresh.parents:  # the backup location is on another disk: its latest dump is still included here
         shutil.copytree(fresh, out / "backup/staging" / fresh.name, symlinks=True)
     manifest = {}
     for p in sorted(out.rglob("*")):
@@ -766,7 +769,7 @@ def make_backup(env, dest, run_lab_backup, now=time.time):
 
 
 def verify_backup(out):
-    """Baca ulang: hash cocok dengan manifest, dan setiap arsip bisa dibaca sampai habis. Gagal = UninstallError."""
+    """Read everything back: the hashes match the manifest, and every archive can be read to the end. Failure = UninstallError."""
     out = Path(out)
     try:
         m = json.loads((out / "MANIFEST.json").read_text())["files"]
@@ -799,14 +802,14 @@ def verify_backup(out):
 
 
 def net_problems(stops_dns, run=None):
-    """Alasan melepas layanan sekarang akan memutus internet Mac ini. Kosong = aman. Hanya membaca (`networksetup -get...`)."""
+    """Reasons why removing the services now would cut off the internet of this Mac. Empty = safe. Read-only (`networksetup -get...`)."""
     from labcli import securedns, warp
 
     svcs = warp.enabled_services(run)
     if not svcs:
         return ["pengaturan jaringan macOS tidak terbaca"]
     socks = [(s, warp.service_socks(s, run)) for s in svcs]
-    # panel_port, bukan is_ours: port milik koneksi yang sudah dihapus dari daftar pun akan mati bersama agennya
+    # panel_port, not is_ours: the port of a connection that was already removed from the list also dies with its agent
     out = [f"proxy sistem {s} masih menunjuk ke MacPanel" for s, k in socks if k["enabled"] and k["server"] == warp.PROXY_HOST and warp.panel_port(k["port"])]
     held = securedns.load_state()["services"]
     for s in svcs:
@@ -818,7 +821,7 @@ def net_problems(stops_dns, run=None):
 
 
 def save_agent(env, src, dest):
-    """Pindahkan definisi worker/cron: salin, bandingkan isinya, baru hapus aslinya. Versi lain yang sudah tersimpan tidak ditimpa."""
+    """Move a worker/cron definition: copy it, compare the contents, only then delete the original. Another version already saved is not overwritten."""
     src, dest = guard_path(env, src), Path(dest)
     if dest.parent != saved_dir(env) or not src.name.startswith("com.lab."):
         raise UninstallError(f"menolak memindahkan {src}")
@@ -839,10 +842,10 @@ def save_agent(env, src, dest):
 
 
 def remove_panel_site(env, runner, path, main, strict, now=time.time):
-    """Lepas panel.conf dari nginx. Isinya disimpan di server/nginx/ (di luar sites/, jadi tidak dimuat).
+    """Take panel.conf out of nginx. Its contents are saved in server/nginx/ (outside sites/, so it is not loaded).
 
-    strict (tingkat 1): bila nginx menolak konfigurasi sisanya, panel.conf dikembalikan dan pelepasan berhenti, karena situs lain tidak akan naik
-    lagi setelah nginx dimulai ulang. Di tingkat 2 dan 3 nginx dihentikan sesudah ini."""
+    strict (level 1): when nginx refuses the configuration that remains, panel.conf is put back and the removal stops, because the other sites would not
+    come up again after nginx is restarted. At levels 2 and 3 nginx is stopped after this."""
     conf = guard_path(env, path)
     if not conf.exists():
         return None
@@ -858,7 +861,7 @@ def remove_panel_site(env, runner, path, main, strict, now=time.time):
         raise UninstallError(
             "nginx menolak konfigurasinya (pesan di atas), jadi situs tidak akan jalan lagi setelah nginx dimulai ulang. Situs panel dikembalikan; perbaiki berkas yang disebut, lalu ulangi"
         )
-    runner.run([nginx, "-s", "reload"])  # gagal bila nginx sedang mati: konfigurasi baru dibaca saat ia naik
+    runner.run([nginx, "-s", "reload"])  # fails when nginx is down: it reads the new configuration when it comes up
     return saved
 
 
@@ -868,7 +871,7 @@ class Runner:
         try:
             return subprocess.run(full).returncode
         except FileNotFoundError:
-            return 127  # programnya tidak ada: sama dengan jawaban shell, dan langkah yang boleh gagal tetap boleh gagal
+            return 127  # the program does not exist: the same answer as a shell gives, and a step that may fail still may fail
 
     def net_problems(self, stops_dns):
         return net_problems(stops_dns)
@@ -886,7 +889,7 @@ def tun_blocker():
 
 def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
     runner = runner or Runner()
-    os.chdir(env.home)  # jangan berdiri di dalam folder yang akan dihapus
+    os.chdir(env.home)  # do not stand inside a folder that is about to be deleted
     n = len(plan)
     for i, s in enumerate(plan, 1):
         print(f"[{i}/{n}] {T(s['desc'])}", file=out)
@@ -912,7 +915,7 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
                 if runner.fw_pending():
                     raise UninstallError("ada perubahan firewall yang menunggu konfirmasi; pertahankan (lab firewall confirm) atau tunggu dibatalkan otomatis, lalu ulangi")
             elif op in ("check_tun", "check_net") and runner.tun_present():
-                raise UninstallError(tun_blocker())  # check_net juga: TUN bisa saja dipasang setelah rencana dibuat
+                raise UninstallError(tun_blocker())  # check_net too: the TUN may have been installed after the plan was made
             elif op == "check_tun":
                 print("      " + T("(sudah dilepas)"), file=out)
             elif op == "check_net":
@@ -930,7 +933,7 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
                 if d.exists() and not os.path.lexists(t):
                     shutil.copy2(d, t)
             elif op == "backup":
-                # 3 = sebagian: ada mesin database yang tidak ikut. missing_dumps di make_backup yang menilai apakah datanya masih ada di sini, dan menyebutnya.
+                # 3 = partial: a database engine was left out. missing_dumps in make_backup decides whether its data is still here, and names it.
                 lb = lab_backup or (lambda: runner.run([str(env.mp / "server/scripts/lab"), "backup", "run"]) in (0, 3) or (_ for _ in ()).throw(UninstallError("lab backup gagal")))
                 outdir = make_backup(env, s["dest"], lb)
                 print("      " + T(f"backup terverifikasi: {outdir}"), file=out)
@@ -971,7 +974,7 @@ def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
         }.get(s["op"], "")
         where = f": {s['path']}" if gone else ""
         desc = T(s["desc"])
-        if gone:  # kata kerjanya sudah ada di tanda [hapus]
+        if gone:  # the verb is already in the [hapus] mark
             desc = desc.removeprefix("hapus ").removeprefix("delete ")
         print(f"  {i:>2}. {T(tag) if tag else ''}{desc}{where}", file=out)
     if env is not None and env.net and level != 4:

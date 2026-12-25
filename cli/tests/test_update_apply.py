@@ -45,21 +45,21 @@ def env(tmp_path, monkeypatch):
     def sh(cmd, **kw):
         calls.append(list(map(str, cmd)))
         if "kickstart" in cmd and state.get("migrate"):
-            # Versi baru memigrasi data saat start (dan meninggalkan WAL miliknya).
+            # The new version migrates the data at start (and leaves its own WAL behind).
             c = sqlite3.connect(data / "db/data.sqlite")
             c.execute("update t set v='migrasi-baru'")
             c.commit()
             c.close()
             (data / "jwt-secret").write_text("baru")
         if cmd[:2] == ["/bin/launchctl", "print"]:
-            return SimpleNamespace(stdout="", stderr="Could not find service", returncode=113)  # sudah di-bootout
+            return SimpleNamespace(stdout="", stderr="Could not find service", returncode=113)  # already booted out
         return SimpleNamespace(stdout="", stderr="", returncode=0)
 
     monkeypatch.setattr(update, "stream", stream)
     monkeypatch.setattr(update, "sh", sh)
     monkeypatch.setattr(update.uc, "read_npm_outdated", lambda npm, folder: state["outdated"])
     monkeypatch.setattr(update, "_alive", lambda port, wait=45: state["alive"])
-    monkeypatch.setattr(update.svcmod, "launchd_loaded", lambda label: True)  # layanan sedang berjalan (yang dimatikan: test_update_reads.py)
+    monkeypatch.setattr(update.svcmod, "launchd_loaded", lambda label: True)  # the service is running (for a stopped one: test_update_reads.py)
     monkeypatch.setattr(update.svcmod, "launchd_disabled", lambda label: False)
     monkeypatch.setattr(update, "backup_state", lambda: dict(ok=True, loc="", last=int(time.time()) + 5))
     return SimpleNamespace(app=app, calls=calls, state=state, root=root, data=data)
@@ -106,9 +106,9 @@ def test_npm_major_with_allow_backs_up_data_and_upgrades(env):
     update.apply(args("npm:9router", major=True))
     bk = next((env.root / "backup").glob("update-npm-9router-*")) / "data"
     c = sqlite3.connect(bk / "db/data.sqlite")
-    assert c.execute("select v from t").fetchone()[0] == "lama", "salinan SQLite lewat API backup harus berisi data, termasuk yang masih di WAL"
+    assert c.execute("select v from t").fetchone()[0] == "lama", "the SQLite copy from the backup API must hold the data, also what is still in the WAL"
     c.close()
-    assert (bk / "jwt-secret").read_text() == "lama" and not (bk / "runtime").exists(), "runtime dibangun ulang, tidak perlu disalin"
+    assert (bk / "jwt-secret").read_text() == "lama" and not (bk / "runtime").exists(), "the runtime is rebuilt and need not be copied"
     assert oct(bk.stat().st_mode & 0o777) == "0o700"
     assert "9router@0.6.0" in installs(env)[0] and len(kicks(env)) == 1
 
@@ -117,10 +117,10 @@ def test_npm_major_unhealthy_restores_migrated_data_with_service_stopped(env):
     env.state.update(outdated={"9router": {"current": "0.5.119", "latest": "0.6.0"}}, alive=False, migrate=True)
     with pytest.raises(SystemExit):
         update.apply(args("npm:9router", major=True))
-    assert dbval(env) == "lama" and (env.data / "jwt-secret").read_text() == "lama", "data hasil migrasi versi baru harus dipulihkan"
+    assert dbval(env) == "lama" and (env.data / "jwt-secret").read_text() == "lama", "data migrated by the new version must be restored to the old state"
     assert "9router@0.5.119" in installs(env)[1] and "^0.5.119" in (env.app / "package.json").read_text()
     seq = [c[1] for c in env.calls if c and c[0] == "/bin/launchctl" and c[1] != "print"]
-    assert seq == ["kickstart", "bootout", "bootstrap"], "layanan dihentikan sebelum data dipulihkan, lalu dinyalakan lagi"
+    assert seq == ["kickstart", "bootout", "bootstrap"], "the service must be stopped before the data is restored, then started again"
 
 
 def test_npm_already_current_is_success(env, capsys):
@@ -167,27 +167,27 @@ def brew_rows(*rows):
 
 
 class FakeBrew:
-    """Keadaan Homebrew tiruan untuk eksekutor brew_upgrade: versi terpasang, layanan started, pin, linkage, listener."""
+    """Fake Homebrew state for the brew_upgrade executor: installed versions, started services, pins, linkage, listeners."""
 
     def __init__(self, versions, started=(), pins=(), outdated_to=None, used_by_all=None):
         self.versions = dict(versions)
         self.started = set(started)
         self.pins = set(pins)
-        self.to = dict(outdated_to or {})  # nama -> versi baru yang tersedia
+        self.to = dict(outdated_to or {})  # name -> the new version that is available
         self.used_by_all = used_by_all or {}
-        self.broken = set()  # rusak setelah upgrade (diisi oleh tes)
+        self.broken = set()  # broken after the upgrade (filled in by the test)
         self.fix_on_repair = True
-        self.binds = {}  # nama -> set alamat (sebelum)
-        self.binds_after = {}  # nama -> set alamat setelah restart pertama
+        self.binds = {}  # name -> set of addresses (before)
+        self.binds_after = {}  # name -> set of addresses after the first restart
         self.restarts = []
         self.upgrade_rc = 0
         self.pin_ops = []
-        self.ignore = set()  # target yang tidak berhasil naik
+        self.ignore = set()  # targets that do not get upgraded
         self.cleanups = []
         self.env_seen = []
         self.also = {}
-        self.needs = {}  # formula -> dependensinya: brew menaikkan yang usang bersama formula itu
-        self.surprise = []  # nama yang disebut dry-run di luar dugaan
+        self.needs = {}  # formula -> its dependencies: brew upgrades the outdated ones together with that formula
+        self.surprise = []  # names the dry run mentions unexpectedly
         self.raise_on_upgrade = False
 
     def bump(self, n):
@@ -197,7 +197,7 @@ class FakeBrew:
         self.versions[n] = self.to.pop(n)
 
     def dry_run(self, names):
-        """Seperti brew sungguhan: dependensi usang dari yang DIMINTA disebut, dependensi milik dependent tidak."""
+        """Like the real brew: outdated dependencies of what was REQUESTED are mentioned, dependencies of a dependent are not."""
         old = [n for n in names if n in self.to]
         deps = sorted({d for n in old for d in self.needs.get(n, ()) if d in self.to} - set(old))
         out = [f"Warning: {n} {self.versions.get(n, '1')} already installed" for n in names if n not in self.to]
@@ -213,11 +213,11 @@ class FakeBrew:
         self.env_seen.append(dict(env or {}))
         for n in names:
             if n in self.pins:
-                continue  # brew tidak menaikkan formula ter-pin
+                continue  # brew does not upgrade a pinned formula
             if n in self.to and n not in self.ignore:
                 self.bump(n)
                 if (env or {}).get("HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK") != "1":
-                    for d in self.also.get(n, ()):  # dependent yang dinaikkan brew atas kemauannya sendiri, beserta dependensinya
+                    for d in self.also.get(n, ()):  # dependents that brew upgrades of its own accord, together with their dependencies
                         if d in self.to and d not in self.pins:
                             self.bump(d)
         if self.raise_on_upgrade:
@@ -228,7 +228,7 @@ class FakeBrew:
 @pytest.fixture
 def fake(env, monkeypatch):
     fb = FakeBrew({})
-    fb.raw = []  # argv apa adanya; di tempat lain --formula (penunjuk jenis, dicek test_tap_packages.py) dilepas supaya nama mudah dibandingkan
+    fb.raw = []  # argv as it is; elsewhere --formula (names the kind, checked in test_tap_packages.py) is stripped so that names are easy to compare
     base_sh, base_stream = update.sh, update.stream
 
     def plain(cmd):
@@ -327,7 +327,7 @@ def test_single_lib_and_major_formula_refused(libs):
 
 
 def test_major_skipped_lib_upgrades_alone_with_allow_major(libs):
-    """Pustaka yang dilewati SEMATA karena mayor boleh diperbarui sendiri setelah konfirmasi (--allow-major)."""
+    """A library that was skipped ONLY because it is a major update may be updated on its own after a confirmation (--allow-major)."""
     update.apply(args("libpq", major=True))
     cmds = libs.calls
     up = next(c for c in cmds if c[1:2] == ["upgrade"])
@@ -341,7 +341,7 @@ def test_lib_not_skipped_for_major_still_refused_with_allow_major(libs):
     assert not any(c[1:2] == ["upgrade"] for c in libs.calls)
 
 
-# ---- upgrade PHP: Homebrew mengembalikan www.conf bawaan (TCP 127.0.0.1:9000)
+# ---- PHP upgrade: Homebrew puts the default www.conf back (TCP 127.0.0.1:9000)
 
 
 @pytest.fixture
@@ -371,7 +371,7 @@ def test_php_upgrade_disables_www_conf_before_restart_and_keeps_pool_tuning(fpm)
     assert "pm.max_children = 99" in (fpm.dir / "dev.conf").read_text()
     assert any(c[-1] == "-t" for c in fpm.tests)
     assert any(c[1:3] == ["upgrade", "php@8.3"] for c in fpm.env.calls)
-    assert fpm.fake.restarts == [("restart", "php@8.3")], "restart lewat jalur lab, setelah upgrade dan prepare_fpm"
+    assert fpm.fake.restarts == [("restart", "php@8.3")], "restart goes through lab, after the upgrade and prepare_fpm"
 
 
 def test_php_upgrade_config_test_failure_stops_before_restart(fpm, monkeypatch):

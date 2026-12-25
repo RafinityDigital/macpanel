@@ -16,7 +16,7 @@ func TestValidCmdTable(t *testing.T) {
 	good := []string{"php artisan queue:work --tries=3 --sleep=3", "node worker.js", "python3 -m celery worker", "npm run worker", "pnpm start", "composer run-script x", "php " + o.Home + "/Developer/proj/artisan schedule:run"}
 	for _, c := range good {
 		if err := tasks.ValidCmd(o.App, c); err != nil {
-			t.Errorf("harus sah: %q: %v", c, err)
+			t.Errorf("should be valid: %q: %v", c, err)
 		}
 	}
 	bad := []string{
@@ -27,7 +27,7 @@ func TestValidCmdTable(t *testing.T) {
 	}
 	for _, c := range bad {
 		if err := tasks.ValidCmd(o.App, c); err == nil {
-			t.Errorf("harus DITOLAK: %q", c)
+			t.Errorf("should be REJECTED: %q", c)
 		}
 	}
 }

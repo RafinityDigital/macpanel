@@ -13,7 +13,7 @@ import { parsePurge, purgeBytes, purgeable, scanAge } from "./model";
 
 export const PURGE_PAGE = 8;
 
-/** node_modules/vendor proyek tidak aktif. Klien hanya mengirim id; CLI memindai ulang dan menolak apa pun yang tidak layak. */
+/** node_modules/vendor of inactive projects. The client sends only ids; the CLI scans again and refuses anything that is not eligible. */
 export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
   const q = useLoad(() => get<{ purge: unknown }>("/api/clean/purge"), [tick]);
@@ -39,8 +39,8 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
       return n;
     });
 
-  // Hanya hasil pindai baru yang mengosongkan pilihan. `tick` juga naik saat bagian lain selesai, dan itu tidak boleh menghapus centang di sini.
-  // Dikosongkan saat render, bukan di useEffect (lihat CleanSection).
+  // Only a new scan result clears the selection. `tick` also goes up when another section finishes, and that must not remove the ticks here.
+  // It is cleared during render, not in useEffect (see CleanSection).
   const at = data?.at;
   const [pickedAt, setPickedAt] = useState(at);
   if (pickedAt !== at) {

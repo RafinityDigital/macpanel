@@ -32,10 +32,10 @@ func TestComposePortOwnersLoopbackOnlyAndDedup(t *testing.T) {
 	ps := ComposeProjects(root)
 	for _, p := range ps {
 		if p.Name == "scopeweaver" && !reflect.DeepEqual(p.Ports, []string{"5433", "8787"}) {
-			t.Fatalf("port harus unik dan terurut: %v", p.Ports)
+			t.Fatalf("the ports should be unique and sorted: %v", p.Ports)
 		}
 		if p.Name == "publik" && len(p.Ports) != 0 {
-			t.Fatalf("port yang tidak loopback tidak boleh dihitung: %v", p.Ports)
+			t.Fatalf("a port that is not on loopback should not be counted: %v", p.Ports)
 		}
 	}
 }
@@ -43,9 +43,9 @@ func TestComposePortOwnersLoopbackOnlyAndDedup(t *testing.T) {
 func TestComposeProjectsIgnoresUnsafeInput(t *testing.T) {
 	root := t.TempDir()
 	if ComposeProjects(filepath.Join(root, "tidak-ada")) != nil {
-		t.Fatal("wwwroot tak ada harus nil")
+		t.Fatal("a missing wwwroot should give nil")
 	}
-	mkproj(t, root, "Besar", "docker-compose.yml", "127.0.0.1:1111:1\n") // nama huruf besar tak lolos SiteRE
+	mkproj(t, root, "Besar", "docker-compose.yml", "127.0.0.1:1111:1\n") // a name with a capital letter does not pass SiteRE
 	mkproj(t, root, "gede", "docker-compose.yml", strings.Repeat("x", composeMaxBytes+1)+"\n127.0.0.1:2222:1\n")
 	mkproj(t, root, "lain", "docker-compose.bench.yml", "127.0.0.1:3333:1\n")
 	outside := t.TempDir()
@@ -60,7 +60,7 @@ func TestComposeProjectsIgnoresUnsafeInput(t *testing.T) {
 	_ = os.Symlink(filepath.Join(outside, "docker-compose.yml"), filepath.Join(d, "docker-compose.yml"))
 	got := ComposePortOwners(root)
 	if len(got) != 0 {
-		t.Fatalf("tidak ada yang boleh terbaca: %v", got)
+		t.Fatalf("nothing should be read: %v", got)
 	}
 }
 
@@ -85,6 +85,6 @@ func TestProxySiteHostsEnabledOnlyAndSafe(t *testing.T) {
 		t.Fatalf("got %v want %v", got, want)
 	}
 	if len(ProxySiteHosts(filepath.Join(d, "tidak-ada"), "lab")) != 0 {
-		t.Fatal("folder tak ada harus kosong")
+		t.Fatal("a missing folder should give an empty result")
 	}
 }

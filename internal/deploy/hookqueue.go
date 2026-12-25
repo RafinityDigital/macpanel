@@ -13,21 +13,21 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// HookMinGap: jeda minimal antara akhir satu deploy webhook dan awal deploy berikutnya untuk situs yang sama.
+// HookMinGap: the minimum gap between the end of one webhook deploy and the start of the next one for the same site.
 const HookMinGap = 15 * time.Second
 
-// HookWait menunggu sisa jeda sebelum deploy susulan. Variabel supaya tes tidak menunggu sungguhan.
+// HookWait waits for the rest of the gap before a follow-up deploy. It is a variable so that tests do not really wait.
 var HookWait = time.Sleep
 
-// Push yang belum selesai saat panel mati dilanjutkan setelah hidup lagi, selama belum lebih dari hookMaxAge (sesudah itu mengejutkan, bukan membantu)
-// dan paling banyak hookMaxResume kali (deploy yang justru mematikan panel tidak boleh mengulang dirinya terus).
+// A push that was unfinished when the panel stopped is resumed when the panel runs again, as long as it is not older than hookMaxAge (after that it surprises
+// instead of helping) and at most hookMaxResume times (a deploy that itself stops the panel must not keep repeating itself).
 const (
 	hookMaxAge    = 24 * time.Hour
 	hookMaxResume = 2
 )
 
-// hookQueue: per situs paling banyak satu deploy berjalan dan SATU push tertunda (yang terbaru). Deploy selalu menarik ujung branch, jadi
-// satu kali susulan cukup untuk berapa pun push yang datang selagi sibuk. Push terbaru yang belum selesai dicatat di database (lihat remember).
+// hookQueue: per site at most one running deploy and ONE pending push (the latest). A deploy always pulls the tip of the branch, so one follow-up is enough for
+// any number of pushes that arrive while the site is busy. The latest unfinished push is recorded in the database (see remember).
 type hookQueue struct {
 	mu     sync.Mutex
 	sites  map[string]*hookSlot
@@ -38,13 +38,13 @@ type hookSlot struct{ next *hookPush }
 
 type hookPush struct {
 	Branch, Commit, IP string
-	At                 int64 // kapan push diterima
-	Resumed            int   // berapa kali sudah dilanjutkan karena panel mati di tengah
+	At                 int64 // when the push was received
+	Resumed            int   // how many times it was resumed because the panel stopped midway
 }
 
 func pendingKey(site string) string { return "hook_pending:" + site }
 
-// remember mencatat push yang harus dilanjutkan bila panel mati sekarang; nil = tidak ada lagi. Dipanggil dengan q.mu terkunci.
+// remember records the push that has to be resumed if the panel stops now; nil = none left. Called with q.mu locked.
 func remember(a *core.App, site string, p *hookPush) {
 	v := ""
 	if p != nil {
@@ -54,7 +54,7 @@ func remember(a *core.App, site string, p *hookPush) {
 	_ = a.Store.SetSetting(pendingKey(site), v)
 }
 
-// resumeOnce melanjutkan push yang belum selesai saat panel terakhir mati. Jedanya sama dengan deploy susulan.
+// resumeOnce resumes the pushes that were unfinished when the panel last stopped. The gap is the same as for a follow-up deploy.
 func (q *hookQueue) resumeOnce(a *core.App) {
 	q.resume.Do(func() {
 		q.mu.Lock()
@@ -78,7 +78,7 @@ func (q *hookQueue) resumeOnce(a *core.App) {
 	})
 }
 
-// start memegang situs lalu menjalankan first dan semua push yang tertunda di latar. Dipanggil dengan q.mu terkunci.
+// start claims the site, then runs first and all pending pushes in the background. Called with q.mu locked.
 func (q *hookQueue) start(a *core.App, site string, s *hookSlot, first func()) {
 	if q.sites == nil {
 		q.sites = map[string]*hookSlot{}
@@ -99,7 +99,7 @@ func shortCommit(s string) string {
 	return notHex.ReplaceAllString(s, "")
 }
 
-// push menerima satu push yang sudah sah: langsung dijalankan, atau diingat bila situsnya sibuk atau baru saja selesai.
+// push takes one push that is already known to be valid: it runs right away, or is remembered when its site is busy or has only just finished.
 func (q *hookQueue) push(a *core.App, w http.ResponseWriter, h *store.Hook, p hookPush) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -119,7 +119,7 @@ func (q *hookQueue) push(a *core.App, w http.ResponseWriter, h *store.Hook, p ho
 	hookReply(w, 202, map[string]any{"job": run.id, "status": "berjalan"})
 }
 
-// drain menjalankan push yang tertunda sampai habis, lalu melepas situsnya. Webhook dibaca ulang: bisa sudah dimatikan, dihapus, atau diganti.
+// drain runs the pending pushes until none are left, then releases the site. The webhook is read again: it may have been turned off, deleted or changed.
 func (q *hookQueue) drain(a *core.App, site string) {
 	for {
 		q.mu.Lock()
@@ -132,7 +132,7 @@ func (q *hookQueue) drain(a *core.App, site string) {
 		q.mu.Unlock()
 		HookWait(HookMinGap)
 		q.mu.Lock()
-		p := *q.sites[site].next // yang terbaru, termasuk yang datang selama menunggu
+		p := *q.sites[site].next // the latest one, also when it arrived during the wait
 		q.sites[site].next = nil
 		q.mu.Unlock()
 		if h := a.Store.GetHook(site); h != nil && h.Enabled && h.Branch == p.Branch {

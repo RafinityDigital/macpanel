@@ -2,8 +2,8 @@ package core
 
 import "strings"
 
-// ValidMount: /Volumes/<satu nama>, tanpa pemisah lain, "..", karakter kendali, atau awalan "-" (bukan opsi CLI).
-// Hanya bentuk yang disaring di sini; CLI tetap mencocokkan jalur ke disk yang benar-benar terpasang.
+// ValidMount: /Volumes/<one name>, without another separator, "..", control characters, or a leading "-" (not a CLI option). Only the form is filtered here;
+// the CLI still matches the path against the disks that are really mounted.
 func ValidMount(m string) bool {
 	name, ok := strings.CutPrefix(m, "/Volumes/")
 	if !ok || name == "" || len(m) > 255 || strings.Contains(name, "/") || name == "." || name == ".." || strings.HasPrefix(name, "-") {

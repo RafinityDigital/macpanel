@@ -7,8 +7,8 @@ import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
 import { changed, isDefault, parseNum, THR_FIELDS, thrError, type Thr } from "./thresholds";
 
-// Ikon SlidersHorizontal: kartu ini tentang ambang yang digeser, jadi relevan dengan isinya.
-// Ambang bawaan adalah tebakan beralasan; kartu ini menampilkan bawaan di samping nilai aktif agar mudah dibandingkan.
+// SlidersHorizontal icon: this card is about thresholds that are adjusted, so it matches the content.
+// The default thresholds are educated guesses; this card shows the default next to the active value so they are easy to compare.
 
 interface Resp {
   thresholds: Thr;
@@ -21,7 +21,7 @@ type Note = { tone: "ok" | "bad"; text: string } | null;
 export default function ThresholdsCard() {
   const t = useT();
   const q = useLoad(() => get<Resp>("/api/hw/thresholds"));
-  // Hanya kolom yang disentuh; sisanya dibaca dari server, jadi Muat ulang tidak menimpa yang sedang diketik.
+  // Only the fields that were touched; the rest is read from the server, so Reload does not overwrite what is being typed.
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);

@@ -10,13 +10,13 @@ import { Fold } from "../ui/Fold";
 import { defaultProvider, dohPhase, servicesLabel, testVerdict, VERDICT_TONE, type DohStatus, type DohTest } from "./dohModel";
 import { useAct } from "./useAct";
 
-// Ikon: ShieldCheck = perlindungan / menyalakan, ShieldOff = mematikan, FlaskConical = uji pencegatan.
+// Icons: ShieldCheck = protection / turn on, ShieldOff = turn off, FlaskConical = interception test.
 
 const PHASE_TONE = { off: "mute", on: "ok", broken: "bad", held: "warn", warp: "mute" } as const;
 const HASH = "#/sistem/dns/terenkripsi";
 const useDoh = () => usePoll(() => get<DohStatus>("/api/doh"), 15000);
 
-/** Kartu kedua di tab DNS: jalur nama situs internet. Kartu pertama (alamat situs lokal) tidak bergantung padanya. */
+/** The second card in the DNS tab: the path for names of internet sites. The first card (addresses of local sites) does not depend on it. */
 export default function EncryptedDnsCard() {
   const t = useT();
   const q = useDoh();
@@ -27,7 +27,7 @@ export default function EncryptedDnsCard() {
   const [prov, setProv] = useState("");
   const [test, setTest] = useState<DohTest | null>(null);
   const d = q.data;
-  // Tautan dari tab Proxy dan pencarian mendarat di kartu ini, bukan di kartu alamat lokal.
+  // Links from the Proxy tab and the search land on this card, not on the card with the local addresses.
   const linked = (!!d || !!q.error) && location.hash === HASH;
   useLanding("px-doh", linked);
   useEffect(() => {
@@ -36,10 +36,10 @@ export default function EncryptedDnsCard() {
   const phase = d ? dohPhase(d) : "off";
   const verdict = test ? testVerdict(test) : null;
 
-  /** Password dibuang dari state segera setelah dikirim; tidak disimpan di sisi browser. */
+  /** The password is dropped from state as soon as it is sent; it is not stored on the browser side. */
   const turnOn = async () => {
     const secret = pw;
-    setTest(null); // hasil uji hanya berlaku untuk keadaan saat diuji
+    setTest(null); // a test result only holds for the state it was taken in
     setPw("");
     if (await act("on", () => post("/api/doh/on", { password: secret, provider: prov || (d ? defaultProvider(d) : "cloudflare") }), t("doh.enabled"))) form.hide();
   };
@@ -126,7 +126,7 @@ export default function EncryptedDnsCard() {
   );
 }
 
-/** Satu baris di kartu Perlindungan tab Proxy: keadaannya saja. Pengaturannya ada di tab DNS. */
+/** One line in the Protection card of the Proxy tab: only the state. The settings are in the DNS tab. */
 export function EncryptedDnsLine() {
   const t = useT();
   const { data: d, error } = useDoh();

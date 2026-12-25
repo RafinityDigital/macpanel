@@ -39,7 +39,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   const auto = svc.data?.services.find((s) => s.id === "docker")?.autostart ?? null;
   const [autoBusy, setAutoBusy] = useState(false);
   const [tab, setTab] = useState("apps");
-  // docker stats butuh ~2 detik per panggilan: hanya diminta saat tab Container terbuka, tiap 30 detik.
+  // docker stats takes ~2 seconds per call: only requested while the Containers tab is open, every 30 seconds.
   const wantStats = !!ov.data?.status.running && tab === "container";
   const stats = usePoll(() => (wantStats ? get<{ stats: Stat[] }>("/api/docker/stats") : Promise.resolve({ stats: [] })), 30000, [wantStats]);
   const ctrs = useListView(ov.data?.containers ?? [], (c) => `${c.name} ${c.image} ${c.project}`, undefined, ctrFacets());
@@ -73,7 +73,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
     } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
     setAutoBusy(false);
   };
-  // Nyalakan/matikan VM Colima sebagai job di latar: boot bisa 1 sampai 5 menit, jadi tidak terikat batas request.
+  // Start/stop the Colima VM as a background job: booting can take 1 to 5 minutes, so it is not bound by the request limit.
   const [sent, setPower] = useState<"start" | "stop" | null>(null);
   const power = sent ?? (jobActive(t("dev.docker.start")) ? "start" : jobActive(t("dev.docker.stop")) ? "stop" : null);
   const [askStop, setAskStop] = useState(false);
@@ -163,7 +163,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
             <Tabs label={t("dev.docker.sections")} value={tab} onChange={setTab} tabs={[{ id: "apps", label: t("dev.docker.tab.apps") }, { id: "container", label: t("dev.docker.tab.ctr") }, { id: "compose", label: t("dev.docker.tab.compose") }, { id: "image", label: t("dev.docker.tab.img") }]} />
             <TabPanel id={tab}>
             {tab === "apps" && <AppCatalog dockerRunning={st.running} />}
-            {/* Docker mati: tabnya tetap ada dan menjelaskan kenapa kosong, bukan daftar kosong yang tampak seperti "belum ada". */}
+            {/* Docker is off: the tabs stay and explain why they are empty, instead of an empty list that looks like "none yet". */}
             {!st.running && tab !== "apps" && (
               <Card>
                 <EmptyState kind="off" compact icon={tab === "compose" ? FolderGit2 : tab === "image" ? Layers : Container} title={t("dev.docker.off.t")} desc={t(`dev.docker.off.${tab}`)} action={{ label: t("dev.docker.recheck"), icon: RotateCw, onClick: () => void ov.reload() }} />
@@ -289,7 +289,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                       </thead>
                       <tbody>
                         {imgs.view.rows.map((i) => {
-                          // Image tanpa tag hanya bisa disebut lewat ID-nya: itulah yang tampil dan yang diketik ulang saat menghapus.
+                          // An image without a tag can only be named by its ID: that is what is shown and what is typed again when deleting.
                           const named = !!i.tag && i.tag !== "<none>";
                           const ref = named ? `${i.repo}:${i.tag}` : i.id;
                           return (
@@ -314,7 +314,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
             </TabPanel>
           </>
         )}
-        {/* Pengaturan Docker di bawah: status dan isi (container, aplikasi) lebih sering dipakai */}
+        {/* Docker settings at the bottom: the status and the contents (containers, apps) are used more often */}
         {st?.installed && <Autostart on={auto} busy={autoBusy} onChange={setAuto} />}
         {st?.installed && <DataLocation />}
       </State>
@@ -340,7 +340,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   );
 }
 
-// Sama dengan dockerRefRE di internal/docker: nama huruf kecil, tag boleh huruf besar (mis. minio/minio:RELEASE.2025-01-01T00-00-00Z).
+// Same as dockerRefRE in internal/docker: names in lower case, tags may be upper case (e.g. minio/minio:RELEASE.2025-01-01T00-00-00Z).
 const IMAGE_REF = "[a-z0-9][a-z0-9._\\/\\-]{0,200}(:[0-9]{1,5}\\/[a-z0-9._\\/\\-]{1,200})?(:[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,127})?(@sha256:[a-f0-9]{64})?";
 
 function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {

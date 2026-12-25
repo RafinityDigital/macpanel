@@ -1,15 +1,15 @@
 /**
- * Urutan permintaan untuk satu sumber data. Jawaban yang lambat bisa tiba sesudah jawaban yang lebih baru; yang tua tidak boleh menimpanya.
- * Yang dibandingkan adalah jawaban yang SUDAH tampil, bukan permintaan terakhir: server yang selalu lebih lambat dari jeda polling tetap menampilkan data.
+ * The order of requests for one data source. A slow response can arrive after a newer one; the old one must not overwrite it.
+ * What is compared is the response that is ALREADY shown, not the last request: a server that is always slower than the polling interval still shows data.
  */
 export interface Order {
-  /** Nomor untuk permintaan baru. */
+  /** A number for a new request. */
   next: () => number;
-  /** Bolehkah hasil permintaan ini dipakai? Yang diterima membuat semua yang lebih tua tidak berlaku. */
+  /** May the result of this request be used? An accepted one makes everything older invalid. */
   take: (n: number) => boolean;
-  /** Apakah ini permintaan paling akhir. */
+  /** Whether this is the latest request. */
   last: (n: number) => boolean;
-  /** Sumbernya berganti (situs, rentang, mesin): semua jawaban yang masih di jalan tidak berlaku lagi. */
+  /** The source has changed (site, range, engine): every response still on its way no longer applies. */
   drop: () => void;
 }
 

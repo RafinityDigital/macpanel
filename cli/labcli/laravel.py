@@ -1,7 +1,7 @@
-"""lab laravel detect: proyek Laravel yang dilayani nginx, plus saran cron scheduler dan worker queue.
+"""lab laravel detect: Laravel projects served by nginx, plus suggestions for the scheduler cron and the queue worker.
 
-Hanya membaca. Tidak membuat apa pun; pembuatan memakai `lab job add` / `lab worker add` yang sudah ada.
-Dari .env hanya satu nilai yang dibaca (QUEUE_CONNECTION); isi lain tidak pernah disentuh atau dicetak.
+Read-only. It creates nothing; use the existing `lab job add` / `lab worker add` for that.
+Only one value is read from .env (QUEUE_CONNECTION); the rest is never touched or printed.
 """
 
 import json
@@ -57,7 +57,7 @@ def _count_schedule(project):
 
 
 def _queue_users(project):
-    """Jumlah berkas PHP di app/ dan Modules/ yang memakai queue (dispatch, ShouldQueue). Dibatasi supaya cepat."""
+    """Number of PHP files in app/ and Modules/ that use the queue (dispatch, ShouldQueue). Limited to keep it fast."""
     seen = hits = 0
     for top in ("app", "Modules"):
         base = project / top
@@ -102,13 +102,13 @@ def _composer(project):
 
 
 def _tasks():
-    """Job dan worker yang sudah ada: (jenis, nama, folder kerja, argumen)."""
+    """The jobs and workers that already exist: (kind, name, working directory, arguments)."""
     out = []
     for kind in ("job", "worker"):
         for p in sorted(AGENTS.glob(f"com.lab.{kind}.*.plist")):
             try:
                 d = plistlib.loads(p.read_bytes())
-            except Exception:  # plistlib melempar ExpatError untuk XML terpotong, dan itu bukan ValueError
+            except Exception:  # plistlib raises ExpatError for truncated XML, and that is not a ValueError
                 continue
             name = p.name[len(f"com.lab.{kind}.") : -len(".plist")]
             out.append((kind, name, str(d.get("WorkingDirectory", "")), " ".join(str(x) for x in d.get("ProgramArguments", []))))
@@ -167,7 +167,7 @@ def projects():
             )
         )
     for r in res:
-        # nama task harus lolos aturan lab worker/job; bila tidak, kosong (UI tidak menawarkan pembuatan otomatis)
+        # the task name must pass the rules of lab worker/job; otherwise it is empty (the UI does not offer to create it)
         for part in (r["schedule"], r["queue"]):
             if not TASK_NAME_RE.match(part["name"]):
                 part["name"] = ""

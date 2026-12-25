@@ -8,42 +8,42 @@ import { applyCommand, LEVELS, planCommand } from "./model";
 
 afterEach(cleanup);
 
-describe("mencopot MacPanel", () => {
-  it("rencana tidak pernah memuat --apply, perintah jalan selalu memuatnya", () => {
+describe("uninstalling MacPanel", () => {
+  it("the plan never contains --apply, the run command always does", () => {
     for (const l of LEVELS) {
       expect(planCommand(l.id)).not.toContain("--apply");
       expect(applyCommand(l.id).endsWith(" --apply")).toBe(true);
     }
   });
-  it("tingkat 3 wajib folder backup di luar ~/MacPanel", () => {
+  it("level 3 requires a backup folder outside ~/MacPanel", () => {
     expect(planCommand(3)).toContain("--backup-dir ~/Backups-macpanel");
     expect(planCommand(3)).not.toContain("MacPanel/");
     expect(planCommand(1)).not.toContain("--backup-dir");
   });
-  it("hanya tingkat 3 yang menghapus data; setiap daftar terisi", () => {
+  it("only level 3 deletes data; every list is filled", () => {
     expect(LEVELS.map((l) => l.danger)).toEqual([false, false, true]);
     for (const l of LEVELS) for (const s of [l.title, l.hint, ...l.what, ...l.keeps]) expect(s).not.toMatch(/^system\.un/);
   });
-  it("tingkat 1 mempertahankan blokir port, tingkat 2 menyebut bahwa portnya terbuka lagi", () => {
+  it("level 1 keeps the port blocks, level 2 says that the ports open up again", () => {
     expect(LEVELS[0].keeps.join(" ")).toMatch(/blokir port/);
     expect(LEVELS[0].what.join(" ")).not.toMatch(/blokir port/);
     expect(LEVELS[1].what.join(" ")).toMatch(/port yang diblokir terbuka lagi/);
   });
-  it("daftarnya hanya menyebut yang ada di setiap Mac, bukan aplikasi milik satu pemasangan", () => {
+  it("the lists only name what exists on every Mac, not the apps of one installation", () => {
     for (const lang of ["id", "en"] as const) {
       setLang(lang);
       for (const l of LEVELS) expect([...l.what, ...l.keeps].join(" ")).not.toMatch(/RustDesk|Hermes/);
     }
     setLang("id");
   });
-  it("tingkat 3 menyebut data yang tidak ikut backup akhir, karena lab tidak menghapusnya", () => {
+  it("level 3 names the data that is not in the final backup, because lab does not delete it", () => {
     for (const lang of ["id", "en"] as const) {
       setLang(lang);
       expect(LEVELS[2].keeps.join(" | ")).toMatch(/(database yang bukan dipasang MacPanel|databases MacPanel did not install).*~\/MacPanel/);
     }
     setLang("id");
   });
-  it("tingkat 1 menyebut situs tetap dilayani; konfigurasi nginx baru dilepas di tingkat 2", () => {
+  it("level 1 says that the sites are still served; the nginx configuration is only removed at level 2", () => {
     for (const lang of ["id", "en"] as const) {
       setLang(lang);
       const [one, two] = LEVELS;
@@ -55,7 +55,7 @@ describe("mencopot MacPanel", () => {
     }
     setLang("id");
   });
-  it("dalam bahasa Inggris perintahnya meminta keluaran Inggris juga", () => {
+  it("in English the command asks for English output too", () => {
     setLang("en");
     expect(planCommand(1)).toBe("lab uninstall --level 1 --lang en");
     expect(applyCommand(3)).toBe("lab uninstall --level 3 --backup-dir ~/Backups-macpanel --lang en --apply");
@@ -63,7 +63,7 @@ describe("mencopot MacPanel", () => {
     setLang("id");
     expect(ACTIONS.uninstall.run).toBe("lab uninstall --level 4 --apply");
   });
-  it("satu pilihan dibuka sekaligus: perintah dan daftarnya mengikuti pilihan", () => {
+  it("one choice open at a time: the commands and the lists follow the choice", () => {
     render(<UninstallCard focus={false} />);
     const cmds = () => [...document.querySelectorAll("code")].map((c) => c.textContent);
     expect(cmds()).toEqual(["lab uninstall --level 1", "lab uninstall --level 1 --apply"]);

@@ -75,7 +75,7 @@ def cmd_map():
 
 
 def dev_name(name):
-    """Nama program tanpa versi: Python (framework Homebrew/Xcode), python3.14, dan php8.4 adalah python dan php yang sama."""
+    """Program name without the version: Python (the Homebrew/Xcode framework), python3.14, and php8.4 are the same python and php."""
     return re.sub(r"[\d.]+$", "", name.lower())
 
 
@@ -83,8 +83,8 @@ SERVICE_LABEL = re.compile(r"^(com\.macminiops\.|sh\.brew\.|homebrew\.mxcl\.)")
 
 
 def service_pids():
-    """({pid: label} tiap job launchd milik pengguna ini, {pid: ppid}), atau None bila tidak terbaca.
-    Job "application.*" adalah aplikasi yang dibuka dari Finder (mis. Terminal), bukan layanan."""
+    """({pid: label} of every launchd job of this user, {pid: ppid}), or None when it cannot be read.
+    A job "application.*" is an app opened from Finder (e.g. Terminal), not a service."""
     from labcli.memswap import parse_launchctl
 
     jobs = {pid: lb for lb, pid in parse_launchctl(sh(["/bin/launchctl", "list"]).stdout).items() if not lb.startswith("application.")}
@@ -99,8 +99,8 @@ def service_pids():
 
 
 def managed(pid, services):
-    """Dijaga launchd: proses ini sendiri sebuah job, atau turunan layanan panel/Homebrew. launchd akan menyalakannya lagi;
-    tempat mengaturnya adalah Aplikasi atau Worker. Tidak terbaca = dianggap dijaga."""
+    """Kept alive by launchd: this process is a job itself, or a descendant of a panel/Homebrew service. launchd would start it again; it is managed in Apps or
+    in Workers and cron. Cannot be read = treated as kept alive."""
     if services is None:
         return True
     jobs, parents = services
@@ -116,7 +116,7 @@ def managed(pid, services):
 
 
 def bundled(path):
-    """Program di dalam paket aplikasi lain (mis. python milik sebuah aplikasi). Python.app adalah pembungkus Python itu sendiri."""
+    """A program inside the bundle of another app (e.g. the python of some app). Python.app is the wrapper of Python itself."""
     apps = re.findall(r"/([^/]+)\.app/Contents/", path)
     return bool(apps) and apps[-1] != "Python"
 
@@ -136,7 +136,7 @@ PROCS_MAX = 1000
 
 
 def own_probes(rows, cmds):
-    """Pembacaan ini sendiri: proses `lab` ini beserta turunannya, dan `lab` lain yang baru saja mulai (panel membaca beberapa hal sekaligus)."""
+    """This reading itself: this `lab` process with its descendants, and other `lab` processes that just started (the panel reads several things at once)."""
     out = {os.getpid()}
     script = os.path.realpath(sys.argv[0])
     out |= {r["pid"] for r in rows if r["etime"] in ("00:00", "00:01", "00:02") and script in cmds.get(r["pid"], "")}
@@ -148,7 +148,7 @@ def own_probes(rows, cmds):
 
 
 def parse_lsof_n(text):
-    """Keluaran `lsof -Fpn` -> [(pid, nama)]."""
+    """Output of `lsof -Fpn` -> [(pid, name)]."""
     out, pid = [], None
     for l in text.splitlines():
         if l[:1] == "p" and l[1:].isdigit():
@@ -159,13 +159,13 @@ def parse_lsof_n(text):
 
 
 def project_name(cwd):
-    """NAMA folder kerja saja. Folder rumah dan folder di luarnya bukan proyek, jadi tidak disebut."""
+    """Only the NAME of the working directory. The home folder and folders outside it are not projects, so they are not mentioned."""
     p = Path(cwd)
     return p.name[:60] if HOME in p.parents else None
 
 
 def whereabouts(pids):
-    """{pid: {project, ports}} supaya beberapa "node" bisa dibedakan. Argumen dan jalur lengkap tidak dibaca di sini: bisa memuat rahasia."""
+    """{pid: {project, ports}} so that several "node" processes can be told apart. Arguments and full paths are not read here: they can contain secrets."""
     if not pids:
         return {}
     out = {p: dict(project=None, ports=[]) for p in pids}
@@ -190,7 +190,7 @@ def whereabouts(pids):
 
 
 def sys_procs(everything=False):
-    """Proses milik pengguna ini, CPU terbesar dulu. Bawaan 40 teratas; `--all` (dipakai panel) semuanya."""
+    """The processes of this user, highest CPU use first. By default the top 40; `--all` (used by the panel) gives all of them."""
     rows = [r for r in ps_rows() if r["mine"]]
     cmds = cmd_map()
     skip = own_probes(rows, cmds)
@@ -204,7 +204,7 @@ def sys_procs(everything=False):
     where = whereabouts([r["pid"] for r in rows if dev_name(r["name"]) in DEV_COMM])
     for r in rows:
         r.update(where.get(r["pid"], dict(project=None, ports=[])))
-        del r["path"], r["ppid"]  # jalur program tidak keluar dari sini
+        del r["path"], r["ppid"]  # the program path does not leave this function
     print(json.dumps(dict(procs=rows, total=total)))
 
 
@@ -247,7 +247,7 @@ def sys_disk():
             items.append((lab, p))
     from concurrent.futures import ThreadPoolExecutor
 
-    # du per folder berjalan paralel: total waktu = folder terlambat (biasanya ~/.hermes dengan ratusan ribu file), bukan jumlahnya
+    # one du per folder, in parallel: total time = the slowest folder (usually ~/.hermes with hundreds of thousands of files), not their sum
     items = items[:60]
     with ThreadPoolExecutor(max_workers=6) as ex:
         sizes = list(ex.map(lambda it: du_kb(it[1]), items))
@@ -272,7 +272,7 @@ def save_disk_cache(d, p=None):
 
 
 def load_disk_cache(p=None):
-    """Hasil hitung terakhir, atau None bila belum ada/rusak. Angka ruang kosong selalu dibaca ulang (murah)."""
+    """The last computed result, or None when there is none yet or it is broken. The free space is always read again (cheap)."""
     try:
         d = json.loads(Path(p or DISK_CACHE).read_text())
     except (OSError, ValueError):
@@ -286,7 +286,7 @@ def load_disk_cache(p=None):
 
 
 def sys_disk_cached():
-    """Untuk panel: tampilkan hasil tersimpan seketika; hitung langsung hanya bila belum pernah ada."""
+    """For the panel: show the stored result at once; compute on the spot only when there has never been one."""
     d = load_disk_cache()
     if d is None:
         return sys_disk()
@@ -296,12 +296,12 @@ def sys_disk_cached():
 SSHD_CONFIG = Path("/etc/ssh/sshd_config")
 
 
-# Bawaan OpenSSH di macOS bila tidak ada baris yang mengaturnya.
+# The OpenSSH defaults on macOS when no line sets them.
 SSH_DEFAULTS = {"password_auth": ("passwordauthentication", "yes"), "root_login": ("permitrootlogin", "prohibit-password"), "kbd_interactive": ("kbdinteractiveauthentication", "yes")}
 
 
 def _sshd_lines(path, skipped, depth=0):
-    """Baris config menurut urutan baca sshd: `Include` dibuka di tempatnya. Berhenti di `Match` (hanya berlaku untuk sebagian sambungan)."""
+    """The config lines in the order that sshd reads them: an `Include` is opened in place. Stops at `Match` (it applies to only some connections)."""
     try:
         text = path.read_text(errors="replace")
     except OSError:
@@ -325,18 +325,18 @@ def _sshd_lines(path, skipped, depth=0):
 
 
 def ssh_login(config=None):
-    """Cara masuk SSH yang berlaku. sshd memakai nilai PERTAMA yang ditemui, dan macOS menaruh Include sshd_config.d/* di baris atas,
-    jadi berkas di folder itu menang atas sshd_config."""
+    """The SSH sign-in methods in effect. sshd uses the FIRST value it meets, and macOS puts Include sshd_config.d/* in the top lines, so the files in that
+    folder win over sshd_config."""
     first, skipped = {}, []
     for key, val in _sshd_lines(Path(config or SSHD_CONFIG), skipped):
         first.setdefault("kbdinteractiveauthentication" if key == "challengeresponseauthentication" else key, val)
     out = {name: dict(value=first.get(key, default), is_default=key not in first) for name, (key, default) in SSH_DEFAULTS.items()}
-    # berkas yang tidak terbaca bisa memuat nilai yang menang: UI menyebutnya, bukan menampilkan tebakan sebagai fakta
+    # a file that cannot be read may contain the value that wins: the UI says so instead of showing a guess as a fact
     return dict(out, unreadable=skipped)
 
 
 def sys_security():
-    """Firewall aplikasi macOS dan cara masuk SSH. Daftar port ada di `lab sys exposure`, satu-satunya sumbernya."""
+    """The macOS application firewall and the SSH sign-in methods. The list of ports is in `lab sys exposure`, its only source."""
     fw = sh(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"]).stdout
     m = re.search(r"\b(enabled|disabled)\b", fw, re.IGNORECASE)
     print(json.dumps(dict(firewall=(m[1].lower() == "enabled") if m else None, ssh=ssh_login())))

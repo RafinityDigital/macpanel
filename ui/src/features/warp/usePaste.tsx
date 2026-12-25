@@ -4,7 +4,7 @@ import { useT } from "../../i18n";
 import { Alert, Field } from "../../ui";
 import { asksInsecure, isPlainHttp } from "./serverModel";
 
-/** Tempelan akun beserta dua persetujuannya (http, sertifikat). Dipakai saat menambah koneksi, menggantinya, dan menambah server. */
+/** Pasted accounts with their two consents (http, certificate). Used when adding a connection, replacing it, and adding a server. */
 export function usePaste() {
   const [text, setText] = useState("");
   const [http, setHttp] = useState(false);
@@ -14,12 +14,12 @@ export function usePaste() {
   const plain = isPlainHttp(text);
   const edit = (v: string) => {
     setText(v);
-    setAsk(null); // persetujuan hanya berlaku untuk isi yang ditanyakan
+    setAsk(null); // a consent only holds for the content it was asked for
     setTls("verify");
     setHttp(false);
     setErr("");
   };
-  /** Kegagalan dari server: pertanyaan sertifikat, atau galat biasa. */
+  /** A failure from the server: the certificate question, or an ordinary error. */
   const failed = (e: unknown) => {
     const q = asksInsecure(e);
     if (q) setAsk(q);

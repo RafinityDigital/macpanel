@@ -5,7 +5,7 @@ const ENGINE: Record<string, string> = { pgsql: "PostgreSQL", mysql: "MySQL", ma
 /** An entry of `skipped`: a database engine, or a Docker app as docker:<project>. */
 const skippedName = (e: string) => (e.startsWith("docker:") ? `${e.slice(7)} (Docker)` : (ENGINE[e] ?? e));
 
-/** Backup sebagian: menyebut database yang tidak ikut karena tidak bisa di-dump (biasanya sedang dihentikan). Tidak tampil untuk backup lengkap. */
+/** A partial backup: names the databases left out because they could not be dumped (usually stopped). Not shown for a complete backup. */
 export function PartialNote({ skipped }: { skipped?: readonly string[] | null }) {
   const t = useT();
   if (!skipped?.length) return null;

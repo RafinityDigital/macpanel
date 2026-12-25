@@ -11,8 +11,8 @@ import { health } from "./types";
 const site = (o: Partial<Site>): Site => ({ name: "untung", host: "untung.lab", mode: "php", target: "~/MacPanel/wwwroot/untung/public", php: "8.3", system: false, enabled: true, http: 200, ms: 84, ssl_days: 802, ...o });
 afterEach(cleanup);
 
-describe("ringkasan situs", () => {
-  it("menampilkan status nyata, jenis, PHP, folder, dan sertifikat untuk situs yang dipilih saja", async () => {
+describe("site summary", () => {
+  it("shows the real status, type, PHP, folder and certificate for the selected site only", async () => {
     sites = [site({ name: "lain", php: "8.4", target: "x" }), site({})];
     const { container } = render(<SiteSummary name="untung" />);
     await waitFor(() => expect(container.querySelector(".kv")).toBeTruthy());
@@ -24,7 +24,7 @@ describe("ringkasan situs", () => {
     expect(txt).toMatch(/802/);
   });
 
-  it("situs proxy menampilkan tujuan 127.0.0.1:port dan tidak punya baris PHP", async () => {
+  it("a proxy site shows the target 127.0.0.1:port and has no PHP row", async () => {
     sites = [site({ name: "api", mode: "proxy", target: "8787", php: undefined, ssl_days: null })];
     const { container } = render(<SiteSummary name="api" />);
     await waitFor(() => expect(container.querySelector(".kv")).toBeTruthy());
@@ -32,7 +32,7 @@ describe("ringkasan situs", () => {
     expect([...container.querySelectorAll("dt")].some((d) => d.textContent === "PHP")).toBe(false);
   });
 
-  it("situs yang tidak ada di daftar: tidak menampilkan apa pun", async () => {
+  it("a site that is not in the list: shows nothing", async () => {
     sites = [site({})];
     const { container } = render(<SiteSummary name="hilang" />);
     await new Promise((r) => setTimeout(r, 30));
@@ -41,7 +41,7 @@ describe("ringkasan situs", () => {
 });
 
 describe("health", () => {
-  it("2xx hijau, 3xx abu-abu netral (redirect bukan bukti sehat, dan bukan peringatan), 4xx waspada, 5xx dan tak menjawab merah, jeda abu-abu", () => {
+  it("2xx green, 3xx neutral gray (a redirect is no proof of health, and no warning), 4xx caution, 5xx and no answer red, paused gray", () => {
     expect(health(site({ http: 200 })).tone).toBe("ok");
     expect(health(site({ http: 307 })).tone).toBe("mute");
     expect(health(site({ http: 404 })).tone).toBe("warn");

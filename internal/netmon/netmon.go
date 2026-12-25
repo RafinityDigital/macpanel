@@ -1,6 +1,5 @@
-// Package netmon: konektivitas mesin (Tailscale, internet, DNS). Data dari `lab sys net`, divalidasi ulang di sini,
-// disimpan 7 hari, dan diturunkan menjadi peringatan. Alert baru muncul setelah beberapa sampel gagal berturut-turut:
-// satu paket hilang tidak boleh membuat pemilik panik, tetapi putus 3 menit harus terlihat.
+// Package netmon: the connectivity of the machine (Tailscale, internet, DNS). The data comes from `lab sys net`, is validated again here, kept for 7 days and
+// turned into alerts. An alert appears only after several failed samples in a row: one lost packet must not cause panic, but a 3 minute outage must show.
 package netmon
 
 import (
@@ -22,7 +21,7 @@ const (
 	StaleAfter  = 4 * SampleEvery
 	retain      = 7 * 24 * 3600
 
-	// Ambang alert (jumlah sampel berturut-turut = menit, karena sampel tiap 60 detik).
+	// Alert thresholds (number of samples in a row = minutes, because there is a sample every 60 seconds).
 	TSDownSamples   = 2
 	InetDownSamples = 3
 	DNSDownSamples  = 2
@@ -50,7 +49,7 @@ type DNS struct {
 	MS   *float64 `json:"ms"`
 }
 
-// Snapshot cermin keluaran `lab sys net`.
+// Snapshot mirrors the output of `lab sys net`.
 type Snapshot struct {
 	At        int64      `json:"at"`
 	Tailscale *Tailscale `json:"tailscale"`
@@ -67,7 +66,7 @@ func okMS(p *float64) *float64 {
 	return p
 }
 
-// Sanitize membuang nilai mustahil dan membatasi teks dari proses luar.
+// Sanitize drops impossible values and limits text from the outside process.
 func (s *Snapshot) Sanitize() {
 	if t := s.Tailscale; t != nil {
 		t.State = store.Clean(t.State, 20)
@@ -132,7 +131,7 @@ type state struct {
 
 func st(a *core.App) *state { return core.Local[state](a, "netmon") }
 
-// SetFetch mengganti sumber data (tes).
+// SetFetch replaces the data source (tests).
 func SetFetch(a *core.App, f func() (Snapshot, error)) {
 	x := st(a)
 	x.mu.Lock()
@@ -152,8 +151,7 @@ func fetchLab(a *core.App) (Snapshot, error) {
 	return s, nil
 }
 
-// Sample mengambil dan menyimpan satu sampel. Gagal mengambil TIDAK ditulis sebagai "internet mati":
-// tidak mampu mengukur berbeda dari hasil ukur yang buruk.
+// Sample takes and stores one sample. A failure to take one is NOT recorded as "internet down": not being able to measure differs from a bad measurement.
 func Sample(a *core.App, now time.Time) {
 	x := st(a)
 	x.mu.Lock()
@@ -192,8 +190,8 @@ func Run(ctx context.Context, a *core.App) {
 	}
 }
 
-// Finding: peringatan turunan (overview mengubahnya menjadi Alert).
-// Code + Args: kunci terjemahan stabil untuk UI (Title/Detail tetap Indonesia sebagai cadangan dan untuk notifikasi).
+// Finding: a derived alert (overview turns it into an Alert).
+// Code + Args: a stable translation key for the UI (Title/Detail stay in Indonesian, as the fallback and for notifications).
 type Finding struct {
 	ID, Level, Title, Detail string
 	Code                     string
@@ -203,9 +201,9 @@ type Finding struct {
 type Inputs struct {
 	Snap   *Snapshot
 	Stale  bool
-	Recent []store.NetqPoint // terbaru dulu
+	Recent []store.NetqPoint // newest first
 	Now    time.Time
-	TLD    string // akhiran domain lokal (kosong = lab); hanya untuk teks temuan
+	TLD    string // suffix of the local domain (empty = lab); only for the text of the findings
 }
 
 func InputsNow(a *core.App) Inputs {
@@ -223,7 +221,7 @@ func InputsNow(a *core.App) Inputs {
 	return in
 }
 
-// lastN: n sampel terbaru semuanya memenuhi bad, dan jumlahnya cukup.
+// lastN: the n newest samples all satisfy bad, and there are enough of them.
 func lastN(r []store.NetqPoint, n int, bad func(store.NetqPoint) bool) bool {
 	if len(r) < n {
 		return false
@@ -236,7 +234,7 @@ func lastN(r []store.NetqPoint, n int, bad func(store.NetqPoint) bool) bool {
 	return true
 }
 
-// Findings murni (tanpa I/O).
+// Findings is pure (no I/O).
 func Findings(in Inputs) []Finding {
 	out := []Finding{}
 	if in.Snap == nil {

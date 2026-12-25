@@ -25,7 +25,7 @@ const (
 	uaIPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 )
 
-// Lab palsu: daftar perangkat tailnet (termasuk entri jahat yang harus dibuang) dan nginx test/reload yang bisa digagalkan.
+// Fake lab: the tailnet device list (including a malicious entry that must be dropped) and an nginx test/reload that can be made to fail.
 const fakeSec = `D=$(dirname "$0")
 case "$1 $2" in
 "tailscale devices") printf '{"devices":[{"name":"mini","dns":"mini.ts.net.","os":"macOS","ips":["100.64.0.10","fd7a:115c:a1e0::a"],"online":true,"self":true},{"name":"laptop","dns":"laptop.ts.net","os":"linux","ips":["100.64.0.20"],"online":true,"self":false},{"name":"phone","dns":"","os":"iOS","ips":["100.64.0.30","fd7a:115c:a1e0::1e"],"online":false,"self":false},{"name":"jahat;\\n allow all","ips":["8.8.8.8"]}],"error":null}';;
@@ -53,7 +53,7 @@ func newSecEnv(t *testing.T) *secEnv {
 	return &secEnv{app: o.App, home: o.Home, now: o.Now, advance: o.Advance, code: o.Code, calls: o.Calls, h: server.Handler(o.App)}
 }
 
-// do: permintaan dengan IP klien dan User-Agent pilihan (lewat nginx di loopback: X-Forwarded-For).
+// do: a request with a chosen client IP and User-Agent (through nginx on loopback: X-Forwarded-For).
 func (s *secEnv) do(method, path, body, cookie, csrf, ip, ua string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
 	r.RemoteAddr = "127.0.0.1:50000"
@@ -71,7 +71,7 @@ func (s *secEnv) do(method, path, body, cookie, csrf, ip, ua string) *httptest.R
 	return w
 }
 
-// login lengkap (kata sandi + TOTP) dari ip/ua tertentu; waktu dimajukan supaya kode TOTP baru.
+// login does a full login (password + TOTP) from the given ip/ua; time moves forward so that the TOTP code is new.
 func (s *secEnv) login(t *testing.T, ip, ua string) (string, string) {
 	t.Helper()
 	s.advance(31 * time.Second)
@@ -144,8 +144,8 @@ func TestSessionsListShowsDeviceAndRevokeRules(t *testing.T) {
 	ckC, _ := s.login(t, "192.168.1.9", uaMac)
 
 	r := s.sessions(t, ckA, "100.64.0.20")
-	if len(r.Sessions) != 4 { // + sesi dari NewOpsEnv
-		t.Fatalf("jumlah sesi: %+v", r.Sessions)
+	if len(r.Sessions) != 4 { // + the session from NewOpsEnv
+		t.Fatalf("number of sessions: %+v", r.Sessions)
 	}
 	var cur, phone, lan, curID int64
 	for _, x := range r.Sessions {
@@ -154,56 +154,56 @@ func TestSessionsListShowsDeviceAndRevokeRules(t *testing.T) {
 			cur++
 			curID = x.ID
 			if x.Browser != "Chrome" || x.OS != "Linux" || x.Device != "laptop" || x.IP != "100.64.0.20" {
-				t.Errorf("sesi ini: %+v", x)
+				t.Errorf("this session: %+v", x)
 			}
 		case x.IP == "100.64.0.30":
 			phone = x.ID
 			if x.Device != "phone" || x.OS != "iOS" || x.Browser != "Safari" {
-				t.Errorf("sesi iPhone: %+v", x)
+				t.Errorf("iPhone session: %+v", x)
 			}
 		case x.IP == "192.168.1.9":
 			lan = x.ID
 			if x.Device != "" || x.OS != "macOS" {
-				t.Errorf("IP di luar tailnet tidak boleh diberi nama perangkat: %+v", x)
+				t.Errorf("an IP outside the tailnet must not get a device name: %+v", x)
 			}
 		}
 	}
 	if cur != 1 || phone == 0 || lan == 0 {
-		t.Fatalf("penanda sesi: cur=%d phone=%d lan=%d", cur, phone, lan)
+		t.Fatalf("session marks: cur=%d phone=%d lan=%d", cur, phone, lan)
 	}
 
-	// Sesi yang sedang dipakai tidak bisa dikeluarkan dari daftar (bahkan sebelum verifikasi ulang).
+	// The session in use cannot be signed out from the list (even before step-up verification).
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(curID, 10)+`}`, ckA, csA, "100.64.0.20", ""); w.Code != 400 || !strings.Contains(w.Body.String(), "Keluar") {
-		t.Fatalf("revoke sesi sendiri: %d %s", w.Code, w.Body)
+		t.Fatalf("revoking its own session: %d %s", w.Code, w.Body)
 	}
-	// Butuh verifikasi ulang.
+	// Needs step-up verification.
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(phone, 10)+`}`, ckA, csA, "100.64.0.20", ""); w.Code != 403 || !strings.Contains(w.Body.String(), "kata sandi ulang") {
-		t.Fatalf("revoke tanpa stepup: %d %s", w.Code, w.Body)
+		t.Fatalf("revoke without stepup: %d %s", w.Code, w.Body)
 	}
 	s.stepup(t, ckA, csA, "100.64.0.20")
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(phone, 10)+`}`, ckA, csA, "100.64.0.20", ""); w.Code != 200 {
 		t.Fatalf("revoke: %d %s", w.Code, w.Body)
 	}
 	if w := s.do("GET", "/api/me", "", ckB, "", "100.64.0.30", ""); w.Code != 401 {
-		t.Fatalf("sesi yang dikeluarkan masih hidup: %d", w.Code)
+		t.Fatalf("the session that was signed out is still alive: %d", w.Code)
 	}
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(phone, 10)+`}`, ckA, csA, "100.64.0.20", ""); w.Code != 404 {
-		t.Fatalf("revoke ulang: %d", w.Code)
+		t.Fatalf("revoking again: %d", w.Code)
 	}
 	if !hasAudit(s.actions(), "session_revoke|Safari di iOS, 100.64.0.30") {
 		t.Fatalf("audit revoke: %v", s.actions())
 	}
 
-	// Keluarkan semua kecuali ini.
+	// Sign out all except this one.
 	w := s.do("POST", "/api/me/sessions/revoke-others", `{}`, ckA, csA, "100.64.0.20", "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"revoked":2`) {
 		t.Fatalf("revoke-others: %d %s", w.Code, w.Body)
 	}
 	if w := s.do("GET", "/api/me", "", ckC, "", "192.168.1.9", ""); w.Code != 401 {
-		t.Fatalf("sesi lain masih hidup: %d", w.Code)
+		t.Fatalf("another session is still alive: %d", w.Code)
 	}
 	if r := s.sessions(t, ckA, "100.64.0.20"); len(r.Sessions) != 1 || !r.Sessions[0].Current {
-		t.Fatalf("sisa sesi: %+v", r.Sessions)
+		t.Fatalf("sessions left: %+v", r.Sessions)
 	}
 	if !hasAudit(s.actions(), "session_revoke_others|2 sesi") {
 		t.Fatalf("audit revoke-others: %v", s.actions())
@@ -215,7 +215,7 @@ func TestSessionsOtherUserAndTokenCannotTouch(t *testing.T) {
 	ck, cs := s.login(t, "100.64.0.20", uaLinux)
 	st := s.app.Store
 	if !st.CreateAccount("budi", crypto.HashPassword("kata-sandi-budi-123"), []byte{}, "viewer", s.now().Unix()) {
-		t.Fatal("buat akun")
+		t.Fatal("create account")
 	}
 	u := st.GetUser("budi")
 	_, other := st.NewSession(u.ID, "full", s.now())
@@ -223,19 +223,19 @@ func TestSessionsOtherUserAndTokenCannotTouch(t *testing.T) {
 	st.DB.QueryRow("SELECT rowid FROM sessions WHERE id=?", other.ID).Scan(&rowid)
 	s.stepup(t, ck, cs, "100.64.0.20")
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(rowid, 10)+`}`, ck, cs, "100.64.0.20", ""); w.Code != 404 {
-		t.Fatalf("sesi akun lain tidak boleh disentuh: %d", w.Code)
+		t.Fatalf("the session of another account must not be touched: %d", w.Code)
 	}
 	if st.GetSession("x", s.now(), 0) != nil {
-		t.Fatal("tak terduga")
+		t.Fatal("unexpected")
 	}
 	var n int
 	st.DB.QueryRow("SELECT COUNT(*) FROM sessions WHERE id=?", other.ID).Scan(&n)
 	if n != 1 {
-		t.Fatal("sesi akun lain terhapus")
+		t.Fatal("the session of another account was deleted")
 	}
 	for _, p := range []string{"/api/me/sessions", "/api/security/logins", "/api/security/panel-access", "/api/security/new-logins"} {
 		if core.TokenAllowed("GET", p) {
-			t.Errorf("%s tidak boleh lewat token", p)
+			t.Errorf("%s must not be allowed with a token", p)
 		}
 	}
 }
@@ -272,7 +272,7 @@ func TestLoginHistoryResultsFilterAndScope(t *testing.T) {
 	s := newSecEnv(t)
 	st := s.app.Store
 	old := s.now().Add(-100 * 24 * time.Hour)
-	st.Audit("admin", "login_ok", "Firefox · Linux", "100.64.0.20", old) // di luar 90 hari
+	st.Audit("admin", "login_ok", "Firefox · Linux", "100.64.0.20", old) // outside the 90 days
 	ck, cs := s.login(t, "100.64.0.20", uaLinux)
 	s.do("POST", "/api/auth/login", `{"name":"admin","password":"salah-salah-salah"}`, "", "", "100.64.0.30", uaIPhone)
 	s.do("POST", "/api/auth/login", `{"name":"tamu","password":"salah-salah-salah"}`, "", "", "192.168.1.9", uaMac)
@@ -288,41 +288,41 @@ func TestLoginHistoryResultsFilterAndScope(t *testing.T) {
 	}
 	want := []string{"ok/admin/100.64.0.20", "logout/admin/100.64.0.20", "fail_totp/admin/100.64.0.30", "fail_password/tamu/192.168.1.9", "fail_password/admin/100.64.0.30", "ok/admin/100.64.0.20", "ok/admin/100.64.0.20"}
 	if strings.Join(got, " ") != strings.Join(want, " ") || !all.AllUsers {
-		t.Fatalf("riwayat:\n got %v\nwant %v", got, want)
+		t.Fatalf("history:\n got %v\nwant %v", got, want)
 	}
 	if r := all.Rows[2]; r.Device != "phone" || r.Browser != "Safari" || r.OS != "iOS" {
-		t.Errorf("baris 2FA gagal: %+v", r)
+		t.Errorf("failed 2FA row: %+v", r)
 	}
 	if r := all.Rows[3]; r.Device != "" || r.OS != "macOS" {
 		t.Errorf("IP non-tailnet: %+v", r)
 	}
 	if f := s.logins(t, ck, "?result=fail"); f.Total != 3 {
-		t.Errorf("filter gagal: %+v", f)
+		t.Errorf("filter for failures: %+v", f)
 	}
 	if f := s.logins(t, ck, "?result=logout"); f.Total != 1 {
-		t.Errorf("filter keluar: %+v", f)
+		t.Errorf("filter for logouts: %+v", f)
 	}
 	if w := s.do("GET", "/api/security/logins?result=apa", "", ck, "", "100.64.0.20", ""); w.Code != 400 {
-		t.Errorf("filter tak dikenal: %d", w.Code)
+		t.Errorf("unknown filter: %d", w.Code)
 	}
 	p1 := s.logins(t, ck, "?limit=3")
 	if len(p1.Rows) != 3 || p1.Next == 0 {
-		t.Fatalf("halaman 1: %+v", p1)
+		t.Fatalf("page 1: %+v", p1)
 	}
 	p2 := s.logins(t, ck, "?limit=3&cursor="+strconv.FormatInt(p1.Next, 10))
 	if len(p2.Rows) != 3 || p2.Rows[0].ID >= p1.Rows[2].ID {
-		t.Fatalf("halaman 2: %+v", p2)
+		t.Fatalf("page 2: %+v", p2)
 	}
 
-	// Akun hanya-baca hanya melihat riwayatnya sendiri.
+	// A read-only account sees only its own history.
 	st.DB.Exec("UPDATE users SET role='viewer'")
 	v := s.logins(t, ck, "")
 	if v.AllUsers {
-		t.Error("viewer tidak boleh melihat semua akun")
+		t.Error("a viewer must not see all accounts")
 	}
 	for _, r := range v.Rows {
 		if r.User != "admin" {
-			t.Errorf("viewer melihat akun lain: %+v", r)
+			t.Errorf("a viewer sees another account: %+v", r)
 		}
 	}
 }
@@ -330,16 +330,16 @@ func TestLoginHistoryResultsFilterAndScope(t *testing.T) {
 func TestNewDeviceLoginAlertOncePerDevice(t *testing.T) {
 	s := newSecEnv(t)
 	st := s.app.Store
-	// Login pertama (NewOpsEnv, dari 100.64.0.20) menjadi patokan: tidak ada peringatan.
+	// The first login (NewOpsEnv, from 100.64.0.20) becomes the baseline: no alert.
 	if n := st.NewLogins(0, ""); len(n) != 0 {
-		t.Fatalf("login pertama tidak boleh dianggap perangkat baru: %+v", n)
+		t.Fatalf("the first login must not count as a new device: %+v", n)
 	}
 	s.login(t, "100.64.0.20", uaLinux)
 	s.login(t, "100.64.0.30", uaIPhone)
-	s.login(t, "100.64.0.30", uaIPhone) // perangkat sama: tidak dua kali
+	s.login(t, "100.64.0.30", uaIPhone) // same device: not twice
 	n := st.NewLogins(0, "")
 	if len(n) != 1 || n[0].IP != "100.64.0.30" || n[0].User != "admin" {
-		t.Fatalf("login baru: %+v", n)
+		t.Fatalf("new login: %+v", n)
 	}
 	in := auth.LoginInputsNow(s.app)
 	fs := auth.LoginFindings(in)
@@ -358,16 +358,16 @@ func TestNewDeviceLoginAlertOncePerDevice(t *testing.T) {
 		t.Fatalf("ack: %d %s", w.Code, w.Body)
 	}
 	if len(st.NewLogins(0, "")) != 0 || len(auth.LoginFindings(auth.LoginInputsNow(s.app))) != 0 {
-		t.Fatal("ack tidak menghapus peringatan")
+		t.Fatal("ack does not clear the alert")
 	}
-	// Setelah 24 jam peringatan hilang sendiri.
+	// After 24 hours the alert goes away on its own.
 	st.NoteLogin("admin", "100.64.0.40", "", s.now())
 	if len(auth.LoginFindings(auth.LoginInputsNow(s.app))) != 1 {
-		t.Fatal("login baru kedua")
+		t.Fatal("second new login")
 	}
 	s.advance(store.LoginNewWindow + time.Minute)
 	if f := auth.LoginFindings(auth.LoginInputsNow(s.app)); len(f) != 0 {
-		t.Fatalf("peringatan lama masih tampil: %+v", f)
+		t.Fatalf("the old alert still shows: %+v", f)
 	}
 }
 
@@ -380,13 +380,13 @@ func TestNoteLoginSeedsFromAuditHistory(t *testing.T) {
 	st.Audit("ani", "login_ok", "", "100.64.0.20", now.Add(-48*time.Hour))
 	st.Audit("ani", "login_fail", "", "100.64.0.99", now.Add(-47*time.Hour))
 	if st.NoteLogin("ani", "100.64.0.20", "", now) {
-		t.Fatal("IP lama dari audit bukan perangkat baru")
+		t.Fatal("an old IP from the audit is not a new device")
 	}
 	if !st.NoteLogin("ani", "100.64.0.99", "", now) {
-		t.Fatal("IP yang hanya pernah gagal login adalah perangkat baru")
+		t.Fatal("an IP that has only ever failed to log in is a new device")
 	}
 	if st.NoteLogin("budi", "100.64.0.50", "", now) {
-		t.Fatal("akun tanpa riwayat: login pertama hanya patokan")
+		t.Fatal("account without history: the first login is only the baseline")
 	}
 	if n, err := st.VerifyAudit(); err != nil || n != 2 {
 		t.Fatalf("rantai audit: %d %v", n, err)
@@ -396,18 +396,18 @@ func TestNoteLoginSeedsFromAuditHistory(t *testing.T) {
 func TestLoginFailureFindings(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	if f := auth.LoginFindings(auth.LoginInputs{Now: now, Fails: store.LoginFailStats{Fails: 4}}); len(f) != 0 {
-		t.Fatalf("4 gagal belum peringatan: %+v", f)
+		t.Fatalf("4 failures should not be an alert yet: %+v", f)
 	}
 	f := auth.LoginFindings(auth.LoginInputs{Now: now, Fails: store.LoginFailStats{Fails: 5, LastIP: "100.64.0.30", LastUser: "admin"}, Names: map[string]string{"100.64.0.30": "phone"}})
 	if len(f) != 1 || f[0].Level != "warn" || f[0].Code != "login.failures" || !strings.Contains(f[0].Detail, "phone (100.64.0.30)") {
-		t.Fatalf("5 gagal: %+v", f)
+		t.Fatalf("5 failures: %+v", f)
 	}
 	f = auth.LoginFindings(auth.LoginInputs{Now: now, Fails: store.LoginFailStats{Fails: 1, Locked: 1, LastIP: "192.168.1.9", LastUser: "tamu"}})
 	if len(f) != 1 || f[0].Level != "bad" || f[0].Code != "login.locked" || f[0].ID != "login-fail" {
 		t.Fatalf("terkunci: %+v", f)
 	}
 
-	// Lewat HTTP: 5 kata sandi salah -> akun terkunci -> peringatan "bad"; setelah 15 menit hilang.
+	// Over HTTP: 5 wrong passwords -> account locked out -> "bad" alert; gone after 15 minutes.
 	s := newSecEnv(t)
 	for i := 0; i < 6; i++ {
 		s.do("POST", "/api/auth/login", `{"name":"admin","password":"salah-salah-salah"}`, "", "", "192.168.1.9", uaMac)
@@ -417,18 +417,18 @@ func TestLoginFailureFindings(t *testing.T) {
 		t.Fatalf("temuan: %+v", fs)
 	}
 	if !hasAudit(s.actions(), "login_locked|Safari · macOS") || !hasAudit(s.actions(), "login_fail|Safari · macOS") {
-		t.Fatalf("audit gagal/terkunci tanpa browser: %v", s.actions())
+		t.Fatalf("failed/locked audit entry without a browser: %v", s.actions())
 	}
 	s.advance(16 * time.Minute)
 	if fs := auth.LoginFindings(auth.LoginInputsNow(s.app)); len(fs) != 0 {
-		t.Fatalf("peringatan harus hilang setelah jendela: %+v", fs)
+		t.Fatalf("the alert should be gone after the window: %+v", fs)
 	}
 	if n, err := s.app.Store.VerifyAudit(); err != nil || n == 0 {
 		t.Fatalf("rantai audit: %d %v", n, err)
 	}
 }
 
-// ---------- daftar perangkat yang boleh membuka panel ----------
+// ---------- devices that may open the panel ----------
 
 func (s *secEnv) panelConf(include string) {
 	inc := "    include " + filepath.Join(s.app.NginxDir, "snippets", include) + ";\n"
@@ -483,20 +483,20 @@ func TestPanelAccessStatusAndGuards(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	if len(st.Devices) != 3 || !st.Devices[0].Self || st.Devices[0].Name != "mini" {
-		t.Fatalf("perangkat (mesin ini dulu, entri jahat dibuang): %+v", st.Devices)
+		t.Fatalf("devices (this machine first, malicious entry dropped): %+v", st.Devices)
 	}
 	byName := map[string]int{}
 	for i, d := range st.Devices {
 		byName[d.Name] = i
 	}
 	if d := st.Devices[byName["phone"]]; !d.Partial || d.Allowed {
-		t.Errorf("phone hanya IPv4 yang diizinkan: %+v", d)
+		t.Errorf("only the IPv4 of phone should be allowed: %+v", d)
 	}
 	if d := st.Devices[byName["laptop"]]; !d.Allowed || !d.Client {
 		t.Errorf("laptop: %+v", d)
 	}
 	if len(st.Others) != 1 || st.Others[0].IP != "100.100.1.1" {
-		t.Errorf("alamat lain: %+v", st.Others)
+		t.Errorf("other addresses: %+v", st.Others)
 	}
 
 	before := s.snippet()
@@ -508,43 +508,43 @@ func TestPanelAccessStatusAndGuards(t *testing.T) {
 		{`{"ips":["8.8.8.8"],"sha":"` + st.SHA + `"}`, "ditolak"},
 		{`{"ips":["0.0.0.0/0"],"sha":"` + st.SHA + `"}`, "ditolak"},
 		{`{"ips":["100.64.0.20; allow all"],"sha":"` + st.SHA + `"}`, "ditolak"},
-		{`{"ips":["100.64.0.30"],"sha":"` + st.SHA + `"}`, "tidak ada di daftar"}, // anti-lockout: laptop (perangkat ini) tidak dicentang
+		{`{"ips":["100.64.0.30"],"sha":"` + st.SHA + `"}`, "tidak ada di daftar"}, // anti-lockout: laptop (this device) is not ticked
 	} {
 		if w := post(c.body); w.Code != 400 || !strings.Contains(w.Body.String(), c.want) {
 			t.Errorf("%s -> %d %s", c.body, w.Code, w.Body)
 		}
 	}
 	if w := post(`{"ips":["100.64.0.20"],"sha":"` + st.SHA + `"}`); w.Code != 403 || !strings.Contains(w.Body.String(), "kata sandi ulang") {
-		t.Fatalf("tanpa stepup: %d %s", w.Code, w.Body)
+		t.Fatalf("without stepup: %d %s", w.Code, w.Body)
 	}
 	s.stepup(t, ck, cs, "100.64.0.20")
 	if w := post(`{"ips":["100.64.0.20"],"sha":"basi"}`); w.Code != 409 {
-		t.Fatalf("sha basi: %d %s", w.Code, w.Body)
+		t.Fatalf("stale sha: %d %s", w.Code, w.Body)
 	}
 	if s.snippet() != before || strings.Contains(s.calls(), "[nginx]") {
-		t.Fatalf("penolakan tidak boleh menulis atau memanggil nginx: %s", s.calls())
+		t.Fatalf("a refusal must not write anything or call nginx: %s", s.calls())
 	}
 
-	// Gagal nginx -t: berkas lama dipulihkan.
+	// nginx -t fails: the old file is put back.
 	os.WriteFile(filepath.Join(s.home, "fail_test"), nil, 0o644)
 	if w := post(`{"ips":["100.64.0.20","fd7a:115c:a1e0::1e","100.64.0.30"],"sha":"` + st.SHA + `"}`); w.Code != 422 || !strings.Contains(w.Body.String(), "dipulihkan") {
-		t.Fatalf("nginx -t gagal: %d %s", w.Code, w.Body)
+		t.Fatalf("nginx -t failed: %d %s", w.Code, w.Body)
 	}
 	if s.snippet() != before {
-		t.Fatal("rollback nginx -t gagal")
+		t.Fatal("the nginx -t rollback failed")
 	}
 	os.Remove(filepath.Join(s.home, "fail_test"))
-	// Gagal reload: dipulihkan dan reload diulang.
+	// The reload fails: put back, and the reload runs again.
 	os.WriteFile(filepath.Join(s.home, "fail_reload"), nil, 0o644)
 	if w := post(`{"ips":["100.64.0.20"],"sha":"` + st.SHA + `"}`); w.Code != 422 {
-		t.Fatalf("reload gagal: %d %s", w.Code, w.Body)
+		t.Fatalf("reload failed: %d %s", w.Code, w.Body)
 	}
 	if s.snippet() != before || strings.Count(s.calls(), "[nginx][reload]") != 2 {
 		t.Fatalf("rollback reload: %s", s.calls())
 	}
 	os.Remove(filepath.Join(s.home, "fail_reload"))
 
-	// Berhasil: loopback + Mac mini selalu ada, perangkat terpilih bernama, cadangan bertanggal, audit.
+	// Success: loopback + Mac mini are always there, the chosen devices have a name, dated backup, audit.
 	w := post(`{"ips":["100.64.0.20","100.64.0.30","fd7a:115c:a1e0::1e"],"sha":"` + st.SHA + `"}`)
 	if w.Code != 200 {
 		t.Fatalf("apply: %d %s", w.Code, w.Body)
@@ -552,7 +552,7 @@ func TestPanelAccessStatusAndGuards(t *testing.T) {
 	got := s.snippet()
 	for _, want := range []string{"allow 127.0.0.1;\n", "allow ::1;\n", "allow 100.64.0.10;  # mini (mesin ini)\n", "allow fd7a:115c:a1e0::a;", "allow 100.64.0.20;  # laptop\n", "allow fd7a:115c:a1e0::1e;  # phone\n", "deny all;\n"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("snippet tanpa %q:\n%s", want, got)
+			t.Errorf("snippet without %q:\n%s", want, got)
 		}
 	}
 	if strings.Contains(got, "100.100.1.1") || !strings.HasSuffix(got, "deny all;\n") {
@@ -560,19 +560,19 @@ func TestPanelAccessStatusAndGuards(t *testing.T) {
 	}
 	baks, _ := filepath.Glob(filepath.Join(s.app.NginxDir, "panel_devices.conf.bak-*"))
 	if len(baks) == 0 {
-		t.Fatal("tidak ada cadangan")
+		t.Fatal("there is no backup")
 	}
 	if b, _ := os.ReadFile(baks[len(baks)-1]); string(b) != before {
-		t.Fatal("isi cadangan salah")
+		t.Fatal("wrong backup content")
 	}
 	if !hasAudit(s.actions(), "panel_access_set|3 perangkat: laptop, phone, phone") {
 		t.Fatalf("audit: %v", s.actions())
 	}
 	if after := s.pa(t, ck); after.SHA == st.SHA || len(after.Others) != 0 {
-		t.Fatalf("status setelah apply: %+v", after)
+		t.Fatalf("status after apply: %+v", after)
 	}
 
-	// Viewer dan permintaan dari loopback (Mac mini sendiri).
+	// Viewer, and requests from loopback (the Mac mini itself).
 	s.app.Store.DB.Exec("UPDATE users SET role='viewer'")
 	if w := s.do("GET", "/api/security/panel-access", "", ck, "", "100.64.0.20", ""); w.Code != 403 {
 		t.Fatalf("viewer: %d", w.Code)
@@ -584,14 +584,14 @@ func TestPanelAccessEnableSwitchesIncludeAndRollsBack(t *testing.T) {
 	s.panelConf("tailnet_only.conf")
 	confPath := filepath.Join(s.home, "sites", "panel.conf")
 	orig, _ := os.ReadFile(confPath)
-	ck, cs := s.login(t, "127.0.0.1", uaMac) // dari Mac mini sendiri (loopback): tidak bisa terkunci
+	ck, cs := s.login(t, "127.0.0.1", uaMac) // from the Mac mini itself (loopback): cannot get locked out
 	st := s.pa(t, ck)
 	if st.Mode != "tailnet" || st.Exists {
-		t.Fatalf("status awal: %+v", st)
+		t.Fatalf("initial status: %+v", st)
 	}
 	for _, d := range st.Devices {
 		if !d.Allowed {
-			t.Errorf("sebelum aktif semua perangkat tailnet boleh: %+v", d)
+			t.Errorf("before it is turned on every tailnet device should be allowed: %+v", d)
 		}
 	}
 	s.stepup(t, ck, cs, "127.0.0.1")
@@ -599,11 +599,11 @@ func TestPanelAccessEnableSwitchesIncludeAndRollsBack(t *testing.T) {
 		return s.do("POST", "/api/security/panel-access", body, ck, cs, "127.0.0.1", "")
 	}
 	if w := post(`{"ips":["100.64.0.30"],"sha":""}`); w.Code != 409 || !strings.Contains(w.Body.String(), "aktifkan dulu") {
-		t.Fatalf("tanpa enable: %d %s", w.Code, w.Body)
+		t.Fatalf("without enable: %d %s", w.Code, w.Body)
 	}
 	os.WriteFile(filepath.Join(s.home, "fail_test"), nil, 0o644)
 	if w := post(`{"ips":["100.64.0.30"],"sha":"","enable":true}`); w.Code != 422 {
-		t.Fatalf("enable gagal: %d %s", w.Code, w.Body)
+		t.Fatalf("enable failed: %d %s", w.Code, w.Body)
 	}
 	if b, _ := os.ReadFile(confPath); string(b) != string(orig) || s.snippet() != "" {
 		t.Fatalf("rollback enable: conf=%s snippet=%q", b, s.snippet())
@@ -617,16 +617,16 @@ func TestPanelAccessEnableSwitchesIncludeAndRollsBack(t *testing.T) {
 		t.Fatalf("panel.conf:\n%s", b)
 	}
 	if baks, _ := filepath.Glob(filepath.Join(s.app.NginxDir, "panel.conf.bak-*")); len(baks) == 0 {
-		t.Fatalf("cadangan panel.conf: %v", baks)
+		t.Fatalf("panel.conf backup: %v", baks)
 	}
 	if st := s.pa(t, ck); st.Mode != "devices" {
-		t.Fatalf("mode setelah enable: %+v", st)
+		t.Fatalf("mode after enable: %+v", st)
 	}
 	if !hasAudit(s.actions(), "panel_access_enable|1 perangkat: phone") {
 		t.Fatalf("audit: %v", s.actions())
 	}
 
-	// Bentuk config tak dikenal: tidak ada yang diubah.
+	// Unknown shape of the config: nothing is changed.
 	os.WriteFile(confPath, []byte("server { listen 443; }\n"), 0o644)
 	if w := post(`{"ips":["100.64.0.30"],"sha":"x","enable":true}`); w.Code != 409 || !strings.Contains(w.Body.String(), "tidak dikenali") {
 		t.Fatalf("unknown: %d %s", w.Code, w.Body)
@@ -640,6 +640,6 @@ func TestUAInfo(t *testing.T) {
 		}
 	}
 	if b, o := core.ParseUADetail("password"); b != "" || o != "" {
-		t.Error("detail lama harus kosong")
+		t.Error("the old detail should be empty")
 	}
 }

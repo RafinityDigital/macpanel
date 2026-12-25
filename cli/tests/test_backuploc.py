@@ -1,4 +1,4 @@
-"""Lokasi backup tunggal: disk dibaca dari sistem (tanpa nama tertulis), katalog tetap ada saat disk dicabut, pemindahan terverifikasi."""
+"""Single backup location: disks are read from the system (no hard-coded names), the catalog stays when a disk is unplugged, moves are verified."""
 
 import hashlib
 import json
@@ -17,7 +17,7 @@ from labcli import backuploc as L
 
 
 class Sys:
-    """Sistem tiruan: /Volumes di tmp_path, daftar volume terpasang bisa diubah, launchctl dicatat."""
+    """Fake system: /Volumes in tmp_path, the list of mounted volumes can be changed, launchctl is recorded."""
 
     def __init__(self, tmp):
         self.vols = tmp / "Volumes"
@@ -91,7 +91,7 @@ def loc_of(disk, sub=""):
     return str(disk) + (("/" + sub) if sub else "")
 
 
-# ----------------------------------------------------------------- disk dibaca dari sistem
+# ----------------------------------------------------------------- disks are read from the system
 
 
 def test_volumes_come_from_the_system_and_hide_system_and_network_mounts(sysx):
@@ -109,7 +109,7 @@ def test_volumes_come_from_the_system_and_hide_system_and_network_mounts(sysx):
     )
     sysx.diskutil = {str(ssd): {"Internal": False}, str(other): {"Internal": False}}
     vs = L.volumes(sysx.run)
-    assert [v["name"] for v in vs] == ["Seagate", "SSD - Ext"], "hanya disk yang benar-benar terpasang dan terlihat; tanpa nama yang ditulis tetap"
+    assert [v["name"] for v in vs] == ["Seagate", "SSD - Ext"], "only disks that are really mounted and visible; no hard-coded names"
     ssd_v = next(v for v in vs if v["name"] == "SSD - Ext")
     assert ssd_v["fs"] == "exfat" and ssd_v["weak_perms"] is True and ssd_v["kind"] == "external" and ssd_v["free"] > 0 and ssd_v["writable"] is True
     assert next(v for v in vs if v["name"] == "Seagate")["weak_perms"] is False
@@ -120,7 +120,7 @@ def test_volume_with_an_unsupported_name_is_listed_but_flagged(sysx):
     sysx.mount_out = f"/dev/d1 on {ok} (apfs, local)\n/dev/d2 on {bad} (apfs, local)"
     sysx.diskutil = {str(ok): {"Internal": False}, str(bad): {"Internal": False}}
     vs = {v["name"]: v for v in L.volumes(sysx.run)}
-    assert vs["Bagus"]["supported"] is True and vs["Disk (2)"]["supported"] is False, "set_location akan menolak nama ini: UI tidak boleh menawarkannya"
+    assert vs["Bagus"]["supported"] is True and vs["Disk (2)"]["supported"] is False, "set_location would refuse this name: the UI must not offer it"
     with pytest.raises(SystemExit):
         L.set_location(str(bad))
 
@@ -136,9 +136,9 @@ def test_loc_list_does_not_scan_disks(sysx, capsys, monkeypatch):
 def test_internal_disk_is_labelled_and_unknown_defaults_to_external(sysx):
     a, b = sysx.add_disk("Dua"), sysx.add_disk("Tiga")
     sysx.mount_out = f"/dev/d1 on {a} (apfs, local)\n/dev/d2 on {b} (apfs, local)"
-    sysx.diskutil = {str(a): {"Internal": True}}  # b: diskutil gagal
+    sysx.diskutil = {str(a): {"Internal": True}}  # b: diskutil fails
     kinds = {v["name"]: v["kind"] for v in L.volumes(sysx.run)}
-    assert kinds == {"Dua": "internal_disk", "Tiga": "external"}, "tidak yakin = anggap eksternal (peringatan lebih hati-hati)"
+    assert kinds == {"Dua": "internal_disk", "Tiga": "external"}, "not sure = assume external (the more cautious warning)"
 
 
 def test_volumes_reports_existing_backups_found_on_a_disk(sysx):
@@ -150,7 +150,7 @@ def test_volumes_reports_existing_backups_found_on_a_disk(sysx):
     assert L.volumes(sysx.run)[0]["found"] == 2
 
 
-# ----------------------------------------------------------------- memilih lokasi
+# ----------------------------------------------------------------- choosing a location
 
 
 def test_set_external_location_writes_conf_creates_private_root_and_arms_the_mount_trigger(sysx):
@@ -159,12 +159,12 @@ def test_set_external_location_writes_conf_creates_private_root_and_arms_the_mou
     r = L.set_location(loc_of(d))
     assert r == {"active": str(d), "cleared_offsite": True}
     cfg = bd.read_dest()
-    assert cfg["BACKUP_DIR"] == str(d) and cfg["OFFSITE_DIR"] == "", "satu lokasi: offsite lama dimatikan"
+    assert cfg["BACKUP_DIR"] == str(d) and cfg["OFFSITE_DIR"] == "", "one location: the old offsite copy should be turned off"
     root = d / L.SUBDIR
     assert root.is_dir() and (root.stat().st_mode & 0o777) == 0o700
     assert L.active() == str(d)
     boot = [c for c in sysx.calls if c[:2] == ["/bin/launchctl", "bootstrap"]]
-    assert boot, "agen 'saat disk dicolok' harus dipasang untuk lokasi eksternal"
+    assert boot, "the 'when the disk is plugged in' agent must be installed for an external location"
     pl = plistlib.loads(L.MOUNT_PLIST.read_bytes())
     assert pl["StartOnMount"] is True and pl["EnvironmentVariables"]["BACKUP_ON_MOUNT"] == "1" and pl["ProgramArguments"][-1].endswith("scripts/backup.sh")
 
@@ -194,7 +194,7 @@ def test_set_location_rejects_bad_targets(sysx, tmp_path):
             L.set_location(str(ro))
     finally:
         ro.chmod(0o700)
-    assert bd.read_dest()["BACKUP_DIR"] == "", "penolakan tidak boleh mengubah konfigurasi"
+    assert bd.read_dest()["BACKUP_DIR"] == "", "a refusal must not change the configuration"
 
 
 def test_garbage_backup_dir_in_config_falls_back_to_internal(sysx):
@@ -202,7 +202,7 @@ def test_garbage_backup_dir_in_config_falls_back_to_internal(sysx):
     assert L.active() == L.INTERNAL
 
 
-# ----------------------------------------------------------------- katalog: disk dicabut, daftar tetap
+# ----------------------------------------------------------------- catalog: disk unplugged, the list stays
 
 
 def test_catalog_keeps_rows_of_an_ejected_disk_and_marks_them_unavailable(sysx):
@@ -213,13 +213,13 @@ def test_catalog_keeps_rows_of_an_ejected_disk_and_marks_them_unavailable(sysx):
     rows = {r["name"]: r for r in L.listing()}
     assert rows["20260105-020000"]["available"] and rows["20260101-020000"]["loc"] == L.INTERNAL
     hidden = d.parent / ".dicabut"
-    d.rename(hidden)  # dicabut sungguhan: /Volumes/<disk> hilang beserta isinya
+    d.rename(hidden)  # really unplugged: /Volumes/<disk> is gone along with its contents
     sysx.mounted.discard(str(d))
     rows = {r["name"]: r for r in L.listing()}
-    assert rows["20260105-020000"]["available"] is False, "baris tetap ada, ditandai tidak ditemukan"
+    assert rows["20260105-020000"]["available"] is False, "the row should stay, marked as not found"
     assert rows["20260101-020000"]["available"] is True
-    assert json.loads(L.CATALOG.read_text())["items"], "katalog di disk internal tidak boleh ikut kosong"
-    hidden.rename(d)  # dicolok lagi
+    assert json.loads(L.CATALOG.read_text())["items"], "the catalog on the internal disk must not become empty too"
+    hidden.rename(d)  # plugged in again
     sysx.mounted.add(str(d))
     assert {r["name"]: r["available"] for r in L.listing()}["20260105-020000"] is True
 
@@ -232,7 +232,7 @@ def test_catalog_drops_rows_deleted_while_the_disk_is_mounted(sysx):
     import shutil
 
     shutil.rmtree(d / L.SUBDIR / "20260105-020000")
-    assert L.listing() == [], "disk terpasang dan folder memang tidak ada: itu hilang, bukan tidak ditemukan"
+    assert L.listing() == [], "the disk is mounted and the folder really does not exist: that is gone, not 'not found'"
 
 
 def test_corrupt_catalog_is_rebuilt_not_fatal(sysx):
@@ -240,7 +240,7 @@ def test_corrupt_catalog_is_rebuilt_not_fatal(sysx):
     make_backup(sysx.internal, "20260101-020000")
     assert [r["name"] for r in L.listing()] == ["20260101-020000"]
     L.CATALOG.write_text(json.dumps({"items": [{"loc": "/etc", "name": "20260101-020000", "at": 1, "size": 1}, {"loc": "internal", "name": "../../x", "at": 1, "size": 1}]}))
-    assert L.load_catalog()["items"] == [], "entri katalog dengan lokasi/nama tidak valid dibuang"
+    assert L.load_catalog()["items"] == [], "catalog entries with an invalid location/name should be dropped"
 
 
 def test_catalog_file_is_private(sysx):
@@ -258,10 +258,10 @@ def test_locations_lists_internal_mounted_disks_and_remembered_unmounted_ones(sy
     rows = {r["id"]: r for r in L.locations(sysx.run)}
     assert rows[L.INTERNAL]["active"] and rows[L.INTERNAL]["mounted"] and rows[L.INTERNAL]["kind"] == "internal"
     assert rows[str(d)]["mounted"] and rows[str(d)]["fs"] == "exfat" and rows[str(d)]["weak_perms"] and not rows[str(d)]["active"]
-    assert rows[str(gone)]["mounted"] is False and rows[str(gone)]["count"] == 1, "lokasi yang dicabut tetap ada di daftar"
+    assert rows[str(gone)]["mounted"] is False and rows[str(gone)]["count"] == 1, "an unplugged location should stay in the list"
 
 
-# ----------------------------------------------------------------- retensi, hapus, arsip lintas lokasi
+# ----------------------------------------------------------------- retention, deletion, archives across locations
 
 
 def test_retention_only_touches_the_active_location(sysx):
@@ -269,7 +269,7 @@ def test_retention_only_touches_the_active_location(sysx):
     L.set_location(loc_of(d))
     for n in ("20260101-020000", "20260102-020000", "20260103-020000"):
         make_backup(d / L.SUBDIR, n)
-    make_backup(sysx.internal, "20251201-020000")  # lokasi lama: tidak boleh ikut dipangkas
+    make_backup(sysx.internal, "20251201-020000")  # old location: must not be pruned too
     assert B.bk_names() == ["20260103-020000", "20260102-020000", "20260101-020000"]
     assert [n for n, _ in B.bk_plan(1, 0)] == ["20260102-020000", "20260101-020000"]
 
@@ -279,7 +279,7 @@ def test_retention_does_nothing_while_the_active_disk_is_unplugged(sysx):
     L.set_location(loc_of(d))
     make_backup(d / L.SUBDIR, "20260101-020000")
     sysx.mounted.discard(str(d))
-    assert B.bk_names() == [] and B.bk_plan(1, 0) == [], "tidak ada yang boleh dipangkas bila lokasi aktif tidak terbaca"
+    assert B.bk_names() == [] and B.bk_plan(1, 0) == [], "nothing may be pruned when the active location cannot be read"
 
 
 def test_delete_works_across_locations_but_protects_the_newest_and_refuses_unplugged(sysx):
@@ -292,9 +292,9 @@ def test_delete_works_across_locations_but_protects_the_newest_and_refuses_unplu
     L.save_catalog({"items": [{"loc": str(gone), "name": "20251201-020000", "at": 1, "size": 1, "files": []}]})
     ns = lambda *n: types.SimpleNamespace(names=list(n), loc=None)  # noqa: E731
     with pytest.raises(SystemExit):
-        B.bk_delete(ns("20260105-020000"))  # terbaru
+        B.bk_delete(ns("20260105-020000"))  # newest
     with pytest.raises(SystemExit):
-        B.bk_delete(ns("20251201-020000"))  # disk tidak terpasang
+        B.bk_delete(ns("20251201-020000"))  # disk not mounted
     assert (gone / L.SUBDIR / "20251201-020000").exists()
     B.bk_delete(ns("20260101-020000"))
     assert not old.exists()
@@ -317,7 +317,7 @@ def test_find_prefers_the_active_location(sysx):
     assert L.find("20260101-020000") == (str(d), new)
 
 
-# ----------------------------------------------------------------- pindahkan
+# ----------------------------------------------------------------- move
 
 
 def test_move_copies_verifies_then_removes_the_source(sysx):
@@ -334,7 +334,7 @@ def test_move_copies_verifies_then_removes_the_source(sysx):
 def test_move_keeps_the_source_when_checksums_do_not_match(sysx):
     d = sysx.add_disk("SSD - Ext")
     src = make_backup(sysx.internal, "20260101-020000")
-    (src / "a.txt").write_bytes(b"RUSAK")  # SHA256SUMS tidak lagi cocok
+    (src / "a.txt").write_bytes(b"RUSAK")  # SHA256SUMS no longer matches
     L.set_location(loc_of(d))
     with pytest.raises(SystemExit):
         L.move(["20260101-020000"])
@@ -345,7 +345,7 @@ def test_move_refuses_bad_requests(sysx, monkeypatch):
     d = sysx.add_disk("SSD - Ext")
     src = make_backup(sysx.internal, "20260101-020000")
     with pytest.raises(SystemExit):
-        L.move(["20260101-020000"])  # sudah di lokasi aktif (internal)
+        L.move(["20260101-020000"])  # already at the active location (internal)
     L.set_location(loc_of(d))
     for bad in ([], ["../../x"], ["20269999-000000"], [f"20260101-0200{i:02d}" for i in range(11)]):
         with pytest.raises(SystemExit):
@@ -380,7 +380,7 @@ def test_backup_list_reports_locations_active_and_availability(sysx, capsys):
     assert out["active"] == str(d)
     assert {r["name"]: r["available"] for r in out["backups"]} == {"20260101-020000": True}
     assert {x["id"] for x in out["locations"]} >= {L.INTERNAL, str(d)}
-    assert "offsite_info" in out, "bidang lama tetap ada agar klien lama tidak patah"
+    assert "offsite_info" in out, "the old fields should stay so that old clients do not break"
 
 
 def test_cli_set_reports_the_offsite_switch_off(sysx, capsys):
@@ -401,7 +401,7 @@ def test_set_location_proves_the_root_is_writable_not_just_creatable(sysx):
     d = sysx.add_disk("SSD - Ext")
     root = d / L.SUBDIR
     root.mkdir()
-    root.chmod(0o500)  # folder ada tetapi tidak bisa ditulis: mkdir(exist_ok) lolos, uji tulis harus menolak
+    root.chmod(0o500)  # the folder exists but is not writable: mkdir(exist_ok) passes, the write test must refuse it
     try:
         with pytest.raises(SystemExit):
             L.set_location(str(d))
@@ -417,10 +417,10 @@ def test_set_location_rejects_a_symlinked_root(sysx, tmp_path):
     (d / L.SUBDIR).symlink_to(target)
     with pytest.raises(SystemExit):
         L.set_location(str(d))
-    assert not list(target.iterdir()), "tidak boleh menulis lewat symlink"
+    assert not list(target.iterdir()), "it must not write through a symlink"
 
 
-# ----------------------------------------------------------------- lupakan lokasi
+# ----------------------------------------------------------------- forget a location
 
 
 def test_forget_removes_an_unplugged_location_from_the_catalog_only(sysx):
@@ -430,7 +430,7 @@ def test_forget_removes_an_unplugged_location_from_the_catalog_only(sysx):
     L.save_catalog({"items": [{"loc": str(gone), "name": "20260103-020000", "at": 5, "size": 9, "files": []}, {"loc": L.INTERNAL, "name": "20260101-020000", "at": 1, "size": 1, "files": []}]})
     assert L.forget(str(gone)) == 1
     assert [i["loc"] for i in L.load_catalog()["items"]] == [L.INTERNAL]
-    assert folder.exists(), "isi disk tidak boleh disentuh"
+    assert folder.exists(), "the contents of the disk must not be touched"
     assert str(gone) not in {r["id"] for r in L.locations(sysx.run)}
 
 
@@ -455,11 +455,11 @@ def test_cli_forget_prints_result(sysx, capsys):
     assert "1 backup dilupakan" in capsys.readouterr().out and L.load_catalog()["items"] == []
 
 
-# ----------------------------------------------------------------- penjelajah isi arsip
+# ----------------------------------------------------------------- browser for archive contents
 
 
 def make_tar(path, members):
-    """members: {nama: bytes | None}; None = folder. Nama dipakai persis (boleh '(main)', '[id]', '._x')."""
+    """members: {name: bytes | None}; None = folder. Names are used exactly as given ('(main)', '[id]', '._x' are allowed)."""
     with tarfile.open(path, "w:gz") as tf:
         for nm, data in members.items():
             ti = tarfile.TarInfo(nm)
@@ -504,18 +504,18 @@ def ls(prefix="", name="20260102-020000", part="developer", capsys=None):
 
 def test_ls_lists_folders_first_with_recursive_sizes_and_hides_appledouble(arc, capsys):
     r = ls("MacPanel/wwwroot/app", capsys=capsys)
-    assert [(e["name"], e["dir"], e["size"]) for e in r["entries"]] == [("(main)", True, 140), ("index.php", False, 7)]  # ._index.php disembunyikan dari daftar
+    assert [(e["name"], e["dir"], e["size"]) for e in r["entries"]] == [("(main)", True, 140), ("index.php", False, 7)]  # ._index.php is hidden from the list
     root = ls("MacPanel", capsys=capsys)
     assert [e["name"] for e in root["entries"]] == ["docs", "wwwroot", "CHANGELOG.md"]
-    assert {e["name"]: e["size"] for e in root["entries"]}["wwwroot"] == 151, "ukuran folder = semua yang ikut terekstrak, termasuk metadata tersembunyi"
+    assert {e["name"]: e["size"] for e in root["entries"]}["wwwroot"] == 151, "folder size = everything that is extracted, including hidden metadata"
     assert all(e["mtime"] == 1_700_000_000 for e in r["entries"])
 
 
 def test_ls_reports_where_the_archive_lives(arc, capsys, sysx):
     a = ls("", capsys=capsys)["archive"]
     assert a["loc"] == L.INTERNAL and a["disk"] == "" and a["file"] == "developer.tar.gz"
-    assert a["path"].startswith("~/") and a["path"].endswith("/20260102-020000/developer.tar.gz"), "jalur dipendekkan ke ~, bukan nama pengguna"
-    assert a["files"] == 5 and a["bytes"] == 100 + 40 + 7 + 4 + 5, "jumlah berkas dan byte nyata, bukan perkiraan"
+    assert a["path"].startswith("~/") and a["path"].endswith("/20260102-020000/developer.tar.gz"), "the path should be shortened to ~, without the user name"
+    assert a["files"] == 5 and a["bytes"] == 100 + 40 + 7 + 4 + 5, "the number of files and bytes must be real, not an estimate"
     d = sysx.add_disk("SSD - Ext")
     L.set_location(loc_of(d))
     dd = make_backup(d / L.SUBDIR, "20260103-020000", {"x.txt": b"1"})
@@ -527,7 +527,7 @@ def test_ls_reports_where_the_archive_lives(arc, capsys, sysx):
 def test_ls_unknown_folder_is_reported_not_faked(arc, capsys):
     r = ls("MacPanel/tidak-ada", capsys=capsys)
     assert r["missing"] is True and r["entries"] == []
-    assert ls("MacPanel/docs", capsys=capsys)["missing"] is False, "folder kosong ada, bukan hilang"
+    assert ls("MacPanel/docs", capsys=capsys)["missing"] is False, "an empty folder is there, it is not missing"
 
 
 def test_ls_uses_the_cached_index_and_rebuilds_when_the_archive_changes(arc, capsys, monkeypatch):
@@ -541,7 +541,7 @@ def test_ls_uses_the_cached_index_and_rebuilds_when_the_archive_changes(arc, cap
     make_tar(arc / "developer.tar.gz", {**TREE, "MacPanel/baru.txt": b"n"})
     os.utime(arc / "developer.tar.gz", (1_800_000_000, 1_800_000_000))
     assert "baru.txt" in [e["name"] for e in ls("MacPanel", capsys=capsys)["entries"]]
-    assert len(list(X.INDEX_DIR.glob("*.json.gz"))) == 1, "indeks lama arsip yang berubah dibuang"
+    assert len(list(X.INDEX_DIR.glob("*.json.gz"))) == 1, "the old index of a changed archive should be thrown away"
 
 
 def test_corrupt_index_is_rebuilt(arc, capsys):
@@ -570,7 +570,7 @@ def test_extract_matches_names_literally_including_brackets_and_parentheses(arc,
     out = extract("MacPanel/wwwroot/app/(main)/[id]", capsys)
     (dest,) = (tmp_path / "restore").iterdir()
     got = sorted(str(p.relative_to(dest)) for p in dest.rglob("*") if p.is_file())
-    assert got == ["MacPanel/wwwroot/app/(main)/[id]/page.tsx"], "hanya folder itu; saudaranya (other.tsx, index.php) tidak ikut"
+    assert got == ["MacPanel/wwwroot/app/(main)/[id]/page.tsx"], "only that folder; its siblings (other.tsx, index.php) must not come along"
     assert (dest / "MacPanel/wwwroot/app/(main)/[id]/page.tsx").read_bytes() == b"x" * 100
     assert "2 entri diekstrak" in out and str(dest) in out
     assert oct(dest.stat().st_mode & 0o777) == "0o700"
@@ -580,13 +580,13 @@ def test_extract_does_not_expand_glob_characters(arc, capsys, tmp_path):
     for pat in ("*", "MacPanel/*", "MacPanel/wwwroot/app/(main)/[i?]", "MacPanel/wwwroot/app/(main)/["):
         with pytest.raises(SystemExit):
             extract(pat, capsys)
-    assert list((tmp_path / "restore").iterdir()) == [], "tidak ada sisa folder tujuan"
+    assert list((tmp_path / "restore").iterdir()) == [], "the destination folder must not be left behind"
 
 
 def test_extract_prefix_match_does_not_leak_into_sibling_names(arc, capsys, tmp_path):
     extract("MacPanel/wwwroot/app/index.php", capsys)
     (dest,) = (tmp_path / "restore").iterdir()
-    assert [p.name for p in dest.rglob("*") if p.is_file()] == ["index.php"], "'index.php' tidak boleh ikut membawa '._index.php'"
+    assert [p.name for p in dest.rglob("*") if p.is_file()] == ["index.php"], "'index.php' must not bring '._index.php' along"
 
 
 def test_extract_blocks_archive_members_that_escape_the_destination(sysx, capsys, tmp_path, monkeypatch):
@@ -597,12 +597,12 @@ def test_extract_blocks_archive_members_that_escape_the_destination(sysx, capsys
     with pytest.raises(SystemExit):
         extract("ok", capsys, name="20260104-020000")
     assert not (tmp_path / "evil.txt").exists() and not list(tmp_path.rglob("evil.txt"))
-    assert list((tmp_path / "restore").iterdir()) == [], "gagal = folder tujuan dibersihkan"
+    assert list((tmp_path / "restore").iterdir()) == [], "on failure the destination folder should be cleaned up"
 
 
 def test_extract_of_a_laravel_site_keeps_everything(sysx, capsys, tmp_path, monkeypatch):
-    """`php artisan storage:link` membuat tautan ABSOLUT, jadi hampir setiap situs Laravel memilikinya. Dulu satu tautan itu menggagalkan seluruh ekstrak.
-    Hal yang sama terjadi pada tautan keras ke berkas di luar folder yang dipilih (`git clone` lokal) dan pada fifo."""
+    """`php artisan storage:link` creates an ABSOLUTE link, so nearly every Laravel site has one. That single link used to make the whole extraction fail. The
+    same happened with hard links to files outside the chosen folder (a local `git clone`) and with a fifo."""
     monkeypatch.setattr(X, "INDEX_DIR", tmp_path / "idx")
     monkeypatch.setattr(B, "RESTORE_DIR", tmp_path / "restore")
     d = make_backup(sysx.internal, "20260104-020000", {"x.txt": b"1"})
@@ -630,11 +630,11 @@ def test_extract_of_a_laravel_site_keeps_everything(sysx, capsys, tmp_path, monk
     (dest,) = (tmp_path / "restore").iterdir()
     site = dest / w / "toko"
     assert (site / ".env").read_bytes() == b"APP_KEY=x" and (site / "public/storage/foto.jpg").read_bytes() == b"foto"
-    assert not os.path.isabs(os.readlink(site / "public/storage")), "tautannya harus menunjuk ke hasil ekstrak, bukan ke situs yang sedang berjalan"
+    assert not os.path.isabs(os.readlink(site / "public/storage")), "the link must point to the extracted files, not to the running site"
     assert (site / "obj").read_bytes() == b"objek git" and os.access(site / "artisan", os.X_OK)
     assert not os.path.lexists(site / "public/naik") and not os.path.lexists(site / "pipa")
-    assert (site / "public/luar/tembus.txt").read_bytes() == b"pwn" and not (site / "public/luar").is_symlink(), "tidak menulis lewat tautan"
-    assert "public/naik" in out and "tidak ikut" in out, "yang dilewati harus disebut"
+    assert (site / "public/luar/tembus.txt").read_bytes() == b"pwn" and not (site / "public/luar").is_symlink(), "it must not write through a link"
+    assert "public/naik" in out and "tidak ikut" in out, "what was skipped must be named"
     assert not (dest / w / "lain").exists()
 
 
@@ -687,7 +687,7 @@ def test_archives_written_with_dot_slash_prefix_are_listed_and_extracted(sysx, c
     d = make_backup(sysx.internal, "20260106-020000", {"x.txt": b"1"})
     make_tar(d / "dotfiles.tar.gz", {"./": None, "./.zshrc": b"export A=1", "./.config": None, "./.config/app.toml": b"k=1"})
     r = ls("", name="20260106-020000", part="dotfiles", capsys=capsys)
-    assert [(e["name"], e["dir"]) for e in r["entries"]] == [(".config", True), (".zshrc", False)], "'./' di depan nama tidak boleh membuat folder akar tampak kosong"
+    assert [(e["name"], e["dir"]) for e in r["entries"]] == [(".config", True), (".zshrc", False)], "a leading './' must not make the root folder look empty"
     assert ls(".config", name="20260106-020000", part="dotfiles", capsys=capsys)["entries"][0]["name"] == "app.toml"
     extract(".config/app.toml", capsys, name="20260106-020000", part="dotfiles")
     (dest,) = (tmp_path / "restore").iterdir()
@@ -701,7 +701,7 @@ def test_index_key_changes_with_size_and_mtime(tmp_path):
     os.utime(f, ns=(1_000_000_000, 1_000_000_000))
     k1 = X._key(f)
     os.utime(f, ns=(2_000_000_000, 2_000_000_000))
-    assert X._key(f) != k1, "arsip ditulis ulang dengan ukuran sama harus diindeks ulang"
+    assert X._key(f) != k1, "an archive rewritten at the same size must be indexed again"
     f.write_bytes(b"abcd")
     assert X._key(f) not in (k1,)
 
@@ -720,7 +720,7 @@ def test_ls_marks_entries_whose_names_cannot_be_extracted(sysx, capsys, tmp_path
     make_tar(d / "developer.tar.gz", {"top": None, "top/ok.txt": b"1", "top/a;b": b"2", "top/-lead": b"3", "top/q*": b"4", "top/(p)": b"5"})
     r = ls("top", name="20260107-020000", capsys=capsys)
     assert {e["name"]: e["ok"] for e in r["entries"]} == {"(p)": True, "-lead": True, "a;b": False, "ok.txt": True, "q*": False}, (
-        "'-lead' sah di dalam folder; yang dilarang hanya awalan '-' pada JALUR penuh"
+        "'-lead' is valid inside a folder; only a leading '-' on the full PATH is forbidden"
     )
     with pytest.raises(SystemExit):
         extract("top/a;b", capsys, name="20260107-020000")

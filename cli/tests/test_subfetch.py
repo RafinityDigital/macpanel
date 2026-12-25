@@ -1,4 +1,4 @@
-"""Tes unduhan langganan: hanya alamat publik, https saja, pengalihan diperiksa ulang, ukuran dan waktu dibatasi, URL tidak pernah bocor ke galat."""
+"""Subscription download tests: public addresses only, https only, redirects checked again, size and time limited, the URL never leaks into an error."""
 
 import gzip
 import http.server
@@ -200,7 +200,7 @@ def test_untrusted_certificate_is_refused(web, tmp_path, monkeypatch):
     assert code("https://a.example/") == "tls"
     good = ssl.create_default_context(cafile=str(tmp_path / "c"))
     assert S.fetch("https://a.example/", lookup=lambda h: [PUBLIC], context=good)[0] == "ok"
-    assert code("https://lain.example/", context=good) == "tls"  # nama tidak cocok
+    assert code("https://lain.example/", context=good) == "tls"  # the name does not match
 
 
 @pytest.mark.parametrize(

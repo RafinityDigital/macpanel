@@ -1,4 +1,4 @@
-"""lab nginx: uji, muat ulang, dan sertifikat lokal (mkcert)."""
+"""lab nginx: test, reload, and local certificates (mkcert)."""
 
 import os
 import re
@@ -19,7 +19,7 @@ def nginx_test():
 
 
 def reload_error():
-    """Muat ulang nginx; mengembalikan alasan bila gagal, kosong bila berhasil. Nginx yang tidak berjalan bukan kegagalan: config dibaca saat ia dinyalakan."""
+    """Reload nginx; returns the reason on failure, empty on success. An nginx that is not running is not a failure: the config is read when it is started."""
     if sh(["/usr/bin/pgrep", "-f", "nginx: master"]).returncode:
         return ""
     r = sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
@@ -28,7 +28,7 @@ def reload_error():
 
 def nginx(a):
     if a.act == "reload":
-        from labcli import public  # di sini, bukan di atas: public memakai modul ini
+        from labcli import public  # here, not at the top: public uses this module
 
         public.sync()
     t = nginx_test()
@@ -46,18 +46,18 @@ def nginx(a):
     print("OK: nginx -t lolos, reload berhasil")
 
 
-LABEL = r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?"  # nama situs, sama dengan core.SiteRE di panel (1-40); label DNS maksimal 63
+LABEL = r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?"  # site name, the same as core.SiteRE in the panel (1-40); a DNS label is at most 63
 
 
 def local_names(text):
-    """Nama lokal di `server_name` (termasuk wildcard, dan akhiran lama selama migrasi domain): semuanya harus ada di sertifikat mkcert."""
+    """The local names in `server_name` (including wildcards, and the old suffix during a domain migration): all of them must be in the mkcert certificate."""
     tlds = "|".join(re.escape(t) for t in active_tlds())
     names = [n for m in re.finditer(r"^\s*server_name\s+([^;]+);", text, re.M) for n in m.group(1).split()]
     return [n for n in dict.fromkeys(names) if re.fullmatch(rf"(\*\.)?({LABEL}\.)+({tlds})", n)]
 
 
 def cert(name, aliases=()):
-    """Buat ulang sertifikat situs untuk semua nama yang dilayaninya ditambah `aliases`. Gagal di mana pun = sertifikat lama tetap dipakai."""
+    """Recreate the certificate of a site for all names it serves plus `aliases`. A failure at any point = the old certificate stays in use."""
     if not re.fullmatch(LABEL, name):
         die("nama situs tidak valid")
     if not (OPS / "tld").exists():

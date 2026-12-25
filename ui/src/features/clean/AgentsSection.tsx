@@ -11,7 +11,7 @@ import { orphanIds, type AgentScan } from "./model";
 
 export const AGENTS_PAGE = 8;
 
-/** Jadwal otomatis yatim. Klien hanya mengirim id dan aksi; CLI memindai ulang dan menolak yang bukan yatim. */
+/** Orphaned scheduled jobs. The client sends only an id and an action; the CLI scans again and refuses anything that is not orphaned. */
 export function AgentsSection({
   data,
   reload,

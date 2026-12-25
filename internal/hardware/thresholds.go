@@ -9,10 +9,10 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Thresholds: ambang peringatan perangkat keras. Bawaan = tebakan beralasan; pemilik dapat mengubahnya setelah
-// melihat riwayat nyata mesinnya. Disimpan sebagai JSON di setting "hw_thresholds".
+// Thresholds: the alert thresholds for the hardware. The defaults are educated guesses; change them after looking at the real history of the machine.
+// Stored as JSON in the setting "hw_thresholds".
 type Thresholds struct {
-	CPUWarn   float64 `json:"cpu_warn"` // berlaku juga untuk GPU
+	CPUWarn   float64 `json:"cpu_warn"` // also applies to the GPU
 	CPUBad    float64 `json:"cpu_bad"`
 	SSDWarn   float64 `json:"ssd_warn"`
 	SSDBad    float64 `json:"ssd_bad"`
@@ -27,8 +27,8 @@ func DefaultThresholds() Thresholds {
 	return Thresholds{CPUWarn: 85, CPUBad: 95, SSDWarn: 70, SSDBad: 80, PressWarn: 80, PressBad: 90, SwapMB: 2048}
 }
 
-// Validate menolak nilai di luar akal sehat. Batas bawah mencegah alert yang menyala terus (mis. 20 °C),
-// batas atas mencegah alert yang tidak mungkin menyala (mis. 300 °C).
+// Validate rejects values outside a sane range. The lower bound prevents an alert that is always on (e.g. 20 °C), the upper bound an alert that can never fire
+// (e.g. 300 °C).
 func (t Thresholds) Validate() error {
 	pair := func(name string, w, b, lo, hi float64) error {
 		if w < lo || b > hi || w != w || b != b {
@@ -59,27 +59,26 @@ func ftoa(v float64) string {
 	return string(b)
 }
 
-// LoadThresholds membaca ambang tersimpan. Isi rusak atau tidak sah jatuh ke bawaan, bukan ke nol
-// (nol akan membuat setiap pembacaan memicu alert).
+// LoadThresholds reads the stored thresholds. Broken or invalid content falls back to the defaults, not zero (zero would trigger an alert on every reading).
 func LoadThresholds(a *core.App) Thresholds {
 	d := DefaultThresholds()
 	raw := a.Store.Setting(thresholdKey, "")
 	if raw == "" {
 		return d
 	}
-	t := d // field yang tidak ada di JSON tetap bawaan
+	t := d // fields missing from the JSON keep their default
 	if json.Unmarshal([]byte(raw), &t) != nil || t.Validate() != nil {
 		return d
 	}
 	return t
 }
 
-// ThresholdsGet: GET /api/hw/thresholds (semua peran boleh membaca; hanya admin mengubah).
+// ThresholdsGet: GET /api/hw/thresholds (every role may read; only an admin changes them).
 func ThresholdsGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	core.WriteJSON(w, 200, map[string]any{"thresholds": LoadThresholds(a), "defaults": DefaultThresholds(), "can_edit": ss.Role == "admin" && ss.Via != "token"})
 }
 
-// ThresholdsSet: POST /api/hw/thresholds. Isi {"reset":true} mengembalikan bawaan.
+// ThresholdsSet: POST /api/hw/thresholds. The body {"reset":true} restores the defaults.
 func ThresholdsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.AdminOnly(w, ss) {
 		return

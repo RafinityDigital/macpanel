@@ -10,21 +10,21 @@ const base: WarpStatus = {
 const w = (o: Partial<WarpStatus>): WarpStatus => ({ ...base, ...o });
 
 describe("phase", () => {
-  it("siap hanya bila tersambung, mode proxy, dan proxy melayani", () => {
+  it("ready only when connected, in proxy mode, and the proxy is serving", () => {
     expect(phase(base)).toBe("ready");
     expect(phase(w({ proxy_alive: false }))).toBe("dns");
     expect(phase(w({ mode: "doh" }))).toBe("dns");
   });
-  it("mode tidak aman mengalahkan status tersambung", () => {
+  it("an unsafe mode wins over the connected state", () => {
     expect(phase(w({ mode: "warp", mode_safe: false }))).toBe("unsafe");
     expect(phase(w({ mode: "warp", mode_safe: false, state: "disconnected" }))).toBe("unsafe");
   });
-  it("belum terpasang atau belum terdaftar", () => {
+  it("not installed or not registered", () => {
     expect(phase(w({ installed: false }))).toBe("notinstalled");
     expect(phase(w({ cli: false }))).toBe("notinstalled");
     expect(phase(w({ registered: false }))).toBe("unregistered");
   });
-  it("terputus dan menyambung", () => {
+  it("disconnected and connecting", () => {
     expect(phase(w({ state: "disconnected" }))).toBe("off");
     expect(phase(w({ state: "unavailable" }))).toBe("off");
     expect(phase(w({ state: "connecting" }))).toBe("connecting");
@@ -32,7 +32,7 @@ describe("phase", () => {
 });
 
 describe("canSysproxy", () => {
-  it("butuh tersambung, mode proxy, dan proxy hidup sekaligus", () => {
+  it("needs to be connected, in proxy mode, and the proxy alive, all at once", () => {
     expect(canSysproxy(base)).toBe(true);
     expect(canSysproxy(w({ state: "disconnected" }))).toBe(false);
     expect(canSysproxy(w({ mode: "doh" }))).toBe(false);
@@ -41,34 +41,34 @@ describe("canSysproxy", () => {
 });
 
 describe("foreignServices", () => {
-  it("mendaftar layanan yang sudah memakai proxy milik orang lain", () => {
+  it("lists the services that already use someone else's proxy", () => {
     const x = w({ sysproxy: { ...base.sysproxy, services: [{ service: "Wi-Fi", enabled: false, server: "p", port: 1, foreign: true }, { service: "Ethernet", enabled: false, server: "", port: 0, foreign: false }] } });
     expect(foreignServices(x)).toEqual(["Wi-Fi"]);
     expect(foreignServices(base)).toEqual([]);
   });
 });
 
-describe("pemberitahuan proxy sistem sempat mati", () => {
+describe("notice that the system proxy was off for a while", () => {
   const sp = (enabled: boolean, last_off: WarpStatus["sysproxy"]["last_off"]) => ({ ...base.sysproxy, enabled, last_off });
   const OFF = 1_000_000, ON = OFF + 3600;
 
-  it("menyala lagi belum lama: rentang mati dikembalikan", () => {
+  it("back on not long ago: returns the period it was off", () => {
     expect(recentOutage(sp(true, { off_at: OFF, on_at: ON }), ON + 60)).toEqual({ from: OFF, to: ON });
     expect(recentOutage(sp(true, { off_at: OFF, on_at: ON }), ON + BACK_ON_NOTICE_S)).toEqual({ from: OFF, to: ON });
   });
 
-  it("sudah lewat batas tampil: tidak ada pemberitahuan", () => {
+  it("past the display limit: no notice", () => {
     expect(recentOutage(sp(true, { off_at: OFF, on_at: ON }), ON + BACK_ON_NOTICE_S + 1)).toBeNull();
   });
 
-  it("masih mati, tanpa catatan, atau proxy sedang tidak menyala: tidak ada pemberitahuan 'sudah menyala'", () => {
+  it("still off, no record, or the proxy is not on now: no 'back on' notice", () => {
     expect(recentOutage(sp(true, { off_at: OFF, on_at: null }), ON)).toBeNull();
     expect(recentOutage(sp(true, null), ON)).toBeNull();
     expect(recentOutage(sp(true, undefined), ON)).toBeNull();
     expect(recentOutage(sp(false, { off_at: OFF, on_at: ON }), ON + 60)).toBeNull();
   });
 
-  it("catatan tidak masuk akal (nyala sebelum mati, atau di masa depan) diabaikan", () => {
+  it("a record that makes no sense (on before off, or in the future) is ignored", () => {
     expect(recentOutage(sp(true, { off_at: ON, on_at: OFF }), ON + 60)).toBeNull();
     expect(recentOutage(sp(true, { off_at: OFF, on_at: ON }), ON - 3600)).toBeNull();
   });
@@ -77,12 +77,12 @@ describe("pemberitahuan proxy sistem sempat mati", () => {
 describe("ipVerdict", () => {
   const side = (ip: string, error = "") => ({ ip, colo: "", warp: "", error });
   const base = { source: "warp", at: 0, hidden: false };
-  it("jalur gagal = tidak bisa dipastikan (regresi: dulu tampil merah 'tidak tersembunyi')", () => {
+  it("a failed path = cannot be determined (regression: used to show a red 'not hidden')", () => {
     expect(ipVerdict({ ...base, direct: side("109.123.*.*"), proxy: side("", "waktu habis (curl 28)") })).toBe("unknown");
     expect(ipVerdict({ ...base, unknown: true, direct: side(""), proxy: side("104.28.*.*") })).toBe("unknown");
     expect(IP_VERDICT_TONE.unknown).toBe("warn");
   });
-  it("dua IP ada tetapi tidak tersembunyi tetap merah; tersembunyi hijau", () => {
+  it("two IPs that are there but not hidden stay red; hidden is green", () => {
     expect(ipVerdict({ ...base, unknown: false, direct: side("109.123.*.*"), proxy: side("109.123.*.*") })).toBe("notHidden");
     expect(ipVerdict({ ...base, hidden: true, direct: side("109.123.*.*"), proxy: side("104.28.*.*") })).toBe("hidden");
   });

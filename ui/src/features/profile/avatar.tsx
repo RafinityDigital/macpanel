@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Bot, Cat, Coffee, Dog, Fish, Gamepad2, Ghost, Music, Rabbit, Rocket, Smile, Star, User, type LucideIcon } from "lucide-react";
 
-// Avatar bawaan: ikon dengan latar warna aksen. Gambar sendiri disimpan sebagai PNG kecil (data URL) di server, per akun.
+// Built-in avatars: icons on a background in the accent color. A picture of your own is stored as a small PNG (data URL) on the server, per account.
 export const AVATARS: { id: string; Icon: LucideIcon }[] = [
   { id: "user", Icon: User }, { id: "smile", Icon: Smile }, { id: "cat", Icon: Cat }, { id: "dog", Icon: Dog },
   { id: "rabbit", Icon: Rabbit }, { id: "fish", Icon: Fish }, { id: "bot", Icon: Bot }, { id: "ghost", Icon: Ghost },
@@ -13,7 +13,7 @@ export const initials = (display: string, name: string) => {
   return ((w[0]?.[0] ?? "?") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();
 };
 
-/** Hanya PNG data kecil dan id ikon yang dikenal yang dirender; selain itu awalan nama. */
+/** Only small PNG data and known icon ids are rendered; anything else gives the initials of the name. */
 export const isPngAvatar = (v: string) => v.length <= 60000 && /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
 
 export function Avatar({ name, display = "", avatar = "", size = 36 }: { name: string; display?: string; avatar?: string; size?: number }) {
@@ -28,6 +28,6 @@ export interface Me { user: string; display_name: string; avatar: string }
 let me: Me = { user: "", display_name: "", avatar: "" };
 const subs = new Set<() => void>();
 export const setMe = (m: Partial<Me>) => { me = { ...me, ...m }; subs.forEach((f) => f()); };
-/** Nilai saat ini, untuk tes dan kode di luar React. */
+/** The current value, for tests and code outside React. */
 export const peekMe = (): Me => me;
 export const useMe = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => me);

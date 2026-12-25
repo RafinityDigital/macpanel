@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Perbarui snapshot golden teks bantuan `lab`. Jalankan hanya bila perubahan perintah disengaja, lalu tinjau diff-nya."""
+"""Update the golden snapshot of the `lab` help texts. Run it only when a change to the commands is intended, then review the diff."""
 
 import json
 import os

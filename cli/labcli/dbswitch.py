@@ -1,9 +1,9 @@
-"""Migrasi database antar versi mayor: instance sumber -> instance tujuan (dump, restore, verifikasi).
+"""Database migration between major versions: source instance -> target instance (dump, restore, verify).
 
-Modul ini TIDAK memutus apa pun di instance live. Ia bekerja pada dua `Inst` (sumber dan tujuan) yang ditentukan pemanggil:
-  - uji coba (rehearse) dan tes: keduanya instance sementara di port acak, datadir sementara;
-  - `lab db switch`: sumber = instance live (hanya dibaca), tujuan = instance baru di port sementara.
-Rahasia (kata sandi) hanya lewat variabel lingkungan atau berkas 0600 dan tidak pernah dicetak.
+This module does NOT interrupt anything on a live instance. It works on two `Inst` (source and target) that the caller chooses:
+  - rehearsal (rehearse) and tests: both are temporary instances on random ports with a temporary datadir;
+  - `lab db switch`: source = the live instance (only read), target = a new instance on a temporary port.
+Secrets (passwords) only go through environment variables or 0600 files and are never printed.
 """
 
 import contextlib
@@ -26,11 +26,11 @@ SYS_MY = {"information_schema", "mysql", "performance_schema", "sys"}
 SYS_USERS = {"root", "mysql.sys", "mysql.session", "mysql.infoschema", "mariadb.sys", "PUBLIC"}
 IDENT = re.compile(r"^[A-Za-z0-9_$.@+-]{1,64}\Z")
 MAX_BYTES = 8 << 30
-BULK = 3600  # detik untuk SATU dump atau pemuatan; 15 menit bawaan sh() terlalu pendek untuk data sebesar MAX_BYTES
-TOTAL = 150 * 60  # seluruh alur. Di bawah core.CutoverLimit (3 jam): lewat batas itu panel mematikan lab dengan SIGKILL dan pemulihan tidak sempat jalan
+BULK = 3600  # seconds for ONE dump or load; the 15 minutes that sh() has by default are too short for data the size of MAX_BYTES
+TOTAL = 150 * 60  # the whole flow. Below core.CutoverLimit (3 hours): past that limit the panel kills lab with SIGKILL and the recovery gets no chance to run
 
 
-# Locale eksplisit: proses tanpa terminal (launchd, cron, panel) sering punya locale kosong dan PostgreSQL menolak start.
+# Explicit locale: processes without a terminal (launchd, cron, panel) often have an empty locale, and PostgreSQL then refuses to start.
 LOCALE = {"LC_ALL": "en_US.UTF-8", "LANG": "en_US.UTF-8"}
 
 
@@ -45,7 +45,7 @@ class Inst:
     datadir: str
     port: int
     rootpw: str
-    run: str = ""  # folder soket/pid sementara
+    run: str = ""  # temporary folder for the socket/pid
     started: bool = False
     log: str = ""
     extra: dict = field(default_factory=dict)
@@ -65,12 +65,12 @@ def free_port():
         return s.getsockname()[1]
 
 
-_until = None  # batas waktu alur yang sedang berjalan (time.monotonic)
+_until = None  # time limit of the flow that is running (time.monotonic)
 
 
 @contextlib.contextmanager
 def time_box(secs):
-    """Batas waktu total. Perintah sesudahnya hanya mendapat sisa waktunya; None = tanpa batas (dipakai pemulihan, yang harus selalu selesai)."""
+    """Total time limit. Later commands only get the time that remains; None = no limit (used by the recovery, which must always finish)."""
     global _until
     old, _until = _until, time.monotonic() + secs if secs else None
     try:
@@ -80,7 +80,7 @@ def time_box(secs):
 
 
 def sh(cmd, env=None, inp=None, check=True, timeout=900, stdin=None):
-    """Perintah tanpa shell. stdin: berkas yang dialirkan apa adanya (byte), untuk dump yang tidak boleh ditampung di memori atau dibaca sebagai teks."""
+    """A command without a shell. stdin: a file that is streamed as it is (bytes), for a dump that must not be held in memory or read as text."""
     e = dict(os.environ)
     e.update(LOCALE)
     e.update(env or {})
@@ -101,7 +101,7 @@ def sh(cmd, env=None, inp=None, check=True, timeout=900, stdin=None):
 def _trap(handlers):
     old = {}
     for sig, h in handlers.items():
-        with contextlib.suppress(ValueError):  # hanya thread utama yang boleh memasang penangan sinyal
+        with contextlib.suppress(ValueError):  # only the main thread may install a signal handler
             old[sig] = signal.signal(sig, h)
     return old
 
@@ -112,8 +112,8 @@ def _asked_to_stop(signum, _):
 
 @contextlib.contextmanager
 def unbroken():
-    """Alur yang tidak boleh ditinggal separuh jalan. Terminal ditutup atau ssh terputus (SIGHUP): diteruskan sampai selesai. Diminta berhenti
-    (SIGTERM, mis. Mac dimatikan): menjadi pengecualian seperti Ctrl+C, supaya pembersihan dan pemulihannya jalan. Bawaan Python: mati seketika."""
+    """A flow that must not be left halfway. Terminal closed or ssh cut off (SIGHUP): it goes on until it is finished. Asked to stop (SIGTERM, e.g. the
+    Mac shuts down): becomes an exception like Ctrl+C, so that its cleanup and recovery run. The default of Python: die at once."""
     old = _trap({signal.SIGHUP: signal.SIG_IGN, signal.SIGTERM: _asked_to_stop})
     old[signal.SIGINT] = signal.getsignal(signal.SIGINT)
     try:
@@ -123,12 +123,12 @@ def unbroken():
 
 
 def no_interrupts():
-    """Mulai pemulihan: Ctrl+C yang ditekan lagi tidak boleh menghentikannya. Dikembalikan oleh unbroken()."""
+    """Start of the recovery: another Ctrl+C must not stop it. Put back by unbroken()."""
     _trap(dict.fromkeys((signal.SIGINT, signal.SIGTERM, signal.SIGHUP), signal.SIG_IGN))
 
 
 def quiet(log):
-    """Catatan kemajuan tidak boleh menggagalkan alurnya: panel yang berhenti atau Terminal yang ditutup membuat print melempar galat."""
+    """A progress message must not make the flow fail: a panel that stops or a Terminal that is closed makes print raise an error."""
 
     def say(m):
         with contextlib.suppress(OSError, ValueError):
@@ -151,11 +151,11 @@ def pg_env(i):
 
 
 def pg_cli(i, sql, db="postgres", check=True, extra=()):
-    # via stdin (bukan -c): beberapa perintah tidak dibungkus satu transaksi, jadi CREATE DATABASE boleh ikut
+    # through stdin (not -c): several commands are not wrapped in one transaction, so CREATE DATABASE may be among them
     return sh([i.bin + "psql", "-h127.0.0.1", f"-p{i.port}", "-Udev", "-d", db, "-At", "-X", "-v", "ON_ERROR_STOP=1", *extra], pg_env(i), inp=sql, check=check)
 
 
-# ---------------------------------------------------------------- siklus hidup instance sementara
+# ---------------------------------------------------------------- life cycle of a temporary instance
 
 
 def new_temp(eng, ver, rootpw=None):
@@ -165,14 +165,14 @@ def new_temp(eng, ver, rootpw=None):
 
 
 def init_start(i):
-    """Buat datadir baru dan jalankan di i.port (hanya 127.0.0.1). Kata sandi root diset ke i.rootpw."""
+    """Create a new datadir and run it on i.port (127.0.0.1 only). The root password is set to i.rootpw."""
     if i.eng == "pgsql":
         pw = Path(i.run) / "pw"
         pw.write_text(i.rootpw)
         os.chmod(pw, 0o600)
         sh([i.bin + "initdb", "-D", i.datadir, "-U", "dev", "-E", "UTF8", "--locale=en_US.UTF-8", "--auth-host=scram-sha-256", "--auth-local=trust", f"--pwfile={pw}"])
         pw.unlink()
-        i.started = True  # sebelum menyalakan: pg_ctl yang kehabisan waktu bisa meninggalkan server yang tetap jalan
+        i.started = True  # before starting it: a pg_ctl that runs out of time can leave a server behind that keeps running
         sh([i.bin + "pg_ctl", "-D", i.datadir, "-l", i.log, "-w", "-t", "60", "-o", f"-p {i.port} -c listen_addresses=127.0.0.1 -c unix_socket_directories={i.run}", "start"])
         return
     if i.eng == "mysql":
@@ -197,7 +197,7 @@ def init_start(i):
         raise SwitchError("server tujuan tidak siap dalam 120 detik")
     setup = (
         f"CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY '{i.rootpw}'; "
-        f"ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY '{i.rootpw}'; "  # mariadb-install-db sudah membuatnya tanpa sandi
+        f"ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY '{i.rootpw}'; "  # mariadb-install-db already created it without a password
         f"GRANT ALL ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; "
         f"ALTER USER 'root'@'localhost' IDENTIFIED BY '{i.rootpw}'; FLUSH PRIVILEGES;"
     )
@@ -229,7 +229,7 @@ def destroy_temp(i):
 
 
 def stop_orphan(eng, ver, datadir, tries=60):
-    """Hentikan server sementara yang tertinggal di `datadir` karena proses induknya mati. False bila masih ada yang memakainya."""
+    """Stop a temporary server that was left on `datadir` because its parent process died. False when something still uses it."""
     if eng == "pgsql":
         if (Path(datadir) / "postmaster.pid").exists():
             stop(Inst(eng, ver, str(datadir), 0, "", started=True))
@@ -247,7 +247,7 @@ def stop_orphan(eng, ver, datadir, tries=60):
     return False
 
 
-# ---------------------------------------------------------------- inventaris dan verifikasi
+# ---------------------------------------------------------------- inventory and verification
 
 
 def user_dbs(i):
@@ -264,7 +264,7 @@ def user_dbs(i):
 
 
 def table_rows(i, db):
-    """{tabel: jumlah baris} eksak untuk satu database."""
+    """Exact {table: number of rows} for one database."""
     out = {}
     if i.eng == "pgsql":
         q = (
@@ -298,7 +298,7 @@ def fingerprint(i):
 
 
 def diff(a, b):
-    """Daftar perbedaan manusiawi antara dua fingerprint (kosong = identik)."""
+    """Human-readable list of the differences between two fingerprints (empty = identical)."""
     out = []
     for d in sorted(set(a["databases"]) | set(b["databases"])):
         x, y = a["databases"].get(d), b["databases"].get(d)
@@ -324,11 +324,11 @@ def data_bytes(path):
     return n
 
 
-# ---------------------------------------------------------------- migrasi
+# ---------------------------------------------------------------- migration
 
 
 def migrate(src, dst, workdir):
-    """Salin semua database dan pengguna dari src ke dst (dst sudah jalan dan kosong). Mengembalikan fingerprint sumber."""
+    """Copy all databases and users from src to dst (dst is already running and empty). Returns the fingerprint of the source."""
     work = Path(workdir)
     work.mkdir(parents=True, exist_ok=True)
     os.chmod(work, 0o700)
@@ -337,7 +337,7 @@ def migrate(src, dst, workdir):
     if user_dbs(dst) or project_users(dst):
         raise SwitchError("instance tujuan tidak kosong; dibatalkan")
     own = table_rows(src, "postgres") if src.eng == "pgsql" else {}
-    if own:  # tidak ikut inventaris: tanpa pemeriksaan ini isinya tertinggal di versi lama dan verifikasinya tetap "cocok"
+    if own:  # not part of the inventory: without this check its content stays behind in the old version and the verification still says "match"
         raise SwitchError(f"database bawaan `postgres` berisi {len(own)} tabel ({', '.join(list(own)[:3])}) dan tidak ikut dipindah. Pindahkan ke database sendiri dulu")
     before = fingerprint(src)
     if src.eng == "pgsql":
@@ -356,7 +356,7 @@ def _migrate_pg(src, dst, work, before):
     r = sh([dst.bin + "pg_dumpall", "-h127.0.0.1", f"-p{src.port}", "-Udev", "--roles-only"], pg_env(src))
     keep = []
     for ln in r.stdout.splitlines():
-        if re.match(r"^(CREATE|ALTER) ROLE dev\b", ln):  # peran bootstrap sudah ada di tujuan
+        if re.match(r"^(CREATE|ALTER) ROLE dev\b", ln):  # the bootstrap role already exists on the target
             continue
         keep.append(ln)
     roles.write_text("\n".join(keep) + "\n")
@@ -380,7 +380,7 @@ def _my_users_sql(src):
             raise SwitchError("nama pengguna tidak biasa; migrasi otomatis ditolak")
         q = f"'{u}'@'{h}'"
         if src.eng == "mysql":
-            # Hash MySQL (caching_sha2_password) berupa data biner: SHOW CREATE USER merusaknya. Pindahkan sebagai HEX.
+            # MySQL hashes (caching_sha2_password) are binary data: SHOW CREATE USER corrupts them. Move them as HEX.
             row = my_cli(src, f"SELECT plugin, HEX(authentication_string) FROM mysql.user WHERE user='{u}' AND host='{h}'").stdout.strip().split("\t")
             if len(row) != 2 or not re.fullmatch(r"[a-z0-9_]{1,40}", row[0]) or not re.fullmatch(r"[0-9A-F]*", row[1]):
                 raise SwitchError(f"hash pengguna {u}@{h} tidak terbaca; migrasi otomatis ditolak")
@@ -405,7 +405,7 @@ def _migrate_my(src, dst, work, before):
         flags = ["--single-transaction", "--routines", "--events", "--triggers", "--databases", *dbs]
         if src.eng == "mysql":
             flags += ["--no-tablespaces", "--set-gtid-purged=OFF"]
-        # langsung ke berkas dan dari berkas: kolom biner bukan teks UTF-8, dan dump 8 GB tidak muat di memori
+        # straight to a file and from a file: binary columns are not UTF-8 text, and an 8 GB dump does not fit in memory
         sh([dumpbin, "-h127.0.0.1", f"-P{src.port}", "-uroot", f"--result-file={f}", *flags], my_env(src), timeout=BULK)
         _private(f)
         with open(f, "rb") as data:
@@ -414,13 +414,13 @@ def _migrate_my(src, dst, work, before):
 
 
 def moving_tables(before, now):
-    """Tabel yang isinya berubah di sumber selama latihan (sesi, antrean, log): [(database, tabel)]."""
+    """Tables whose content changed on the source during the rehearsal (sessions, queues, logs): [(database, table)]."""
     b, n = before["databases"], now["databases"]
     return [(d, t) for d in sorted(set(b) | set(n)) for t in sorted(set(b.get(d, {})) | set(n.get(d, {}))) if b.get(d, {}).get(t) != n.get(d, {}).get(t)]
 
 
 def rehearse(src, workdir, ver):
-    """Latihan penuh pada data sumber: instance tujuan sementara, migrasi, bandingkan, bersihkan. Tidak mengubah apa pun yang live."""
+    """Full rehearsal on the source data: a temporary target instance, migrate, compare, clean up. Changes nothing that is live."""
     dst = new_temp(src.eng, ver)
     try:
         init_start(dst)
@@ -428,7 +428,7 @@ def rehearse(src, workdir, ver):
         after = fingerprint(dst)
         problems = diff(before, after)
         moving = []
-        if problems:  # sumbernya tidak dibekukan saat latihan: tabel yang sedang ditulis aplikasi wajar berbeda, dan diperiksa persis saat pindah sungguhan
+        if problems:  # the source is not frozen in a rehearsal: tables that an application writes to may differ, and the real switch checks them exactly
             moving = moving_tables(before, fingerprint(src))
             still = lambda f: {"databases": {d: {t: n for t, n in tabs.items() if (d, t) not in moving} for d, tabs in f["databases"].items()}, "users": f["users"]}
             problems = diff(still(before), still(after))
@@ -442,7 +442,7 @@ def rehearse(src, workdir, ver):
             "users": len(before["users"]),
         }
     except BaseException:
-        no_interrupts()  # server sementara harus sempat dihentikan
+        no_interrupts()  # there must be time to stop the temporary server
         raise
     finally:
         destroy_temp(dst)
@@ -452,14 +452,14 @@ def summary_json(d):
     return json.dumps(d, ensure_ascii=False)
 
 
-# ---------------------------------------------------------------- instance live (hanya dibaca) dan latihan
+# ---------------------------------------------------------------- the live instance (only read) and the rehearsal
 
 LIVE_PORT = {"pgsql": 5432, "mariadb": 3306, "mysql": 3307}
 ROOT_KEY = {"pgsql": "POSTGRES_PASSWORD", "mariadb": "MARIADB_ROOT_PASSWORD", "mysql": "MYSQL_ROOT_PASSWORD"}
 
 
 def live_inst(eng, env_path=None):
-    """Instance yang sedang melayani (versi aktif dari dbver). Kata sandi dibaca dari db.env, tidak dicetak."""
+    """The instance that is serving now (the active version from dbver). Passwords are read from db.env and not printed."""
     p = Path(env_path) if env_path else Path.home() / ".config/macminiops/db.env"
     root = {}
     try:
@@ -477,7 +477,7 @@ def live_inst(eng, env_path=None):
 
 
 def served(i):
-    """Versi yang benar-benar menjawab di port instance itu (mayor untuk PostgreSQL, mayor.minor untuk lainnya), None bila tidak terbaca."""
+    """The version that really answers on the port of that instance (major for PostgreSQL, major.minor for the others), None when it is not readable."""
     try:
         if i.eng == "pgsql":
             m = re.fullmatch(r"(\d{1,2})\d{4}", pg_cli(i, "SHOW server_version_num", check=False).stdout.strip())
@@ -493,7 +493,7 @@ def vkey(v):
 
 
 def preflight(eng, target, free_bytes=None, data_bytes_=None, exists=None):
-    """Periksa hal yang bisa diperiksa tanpa mengubah apa pun. Mengembalikan daftar masalah (kosong = lolos)."""
+    """Check what can be checked without changing anything. Returns the list of problems (empty = passed)."""
     problems = []
     if eng not in dbver.DEFAULTS:
         return ["mesin tidak dikenal"]
@@ -518,7 +518,7 @@ def preflight(eng, target, free_bytes=None, data_bytes_=None, exists=None):
 
 
 def cmd_rehearse(a):
-    """lab db rehearse <mesin> <versi>: latihan penuh pada data live (hanya dibaca). Dump dihapus setelahnya."""
+    """lab db rehearse <engine> <version>: full rehearsal on the live data (only read). The dumps are deleted afterwards."""
     import sys
 
     from labcli.core import ROOT
@@ -539,7 +539,7 @@ def cmd_rehearse(a):
         print("GAGAL:", e)
         sys.exit(1)
     finally:
-        shutil.rmtree(work, ignore_errors=True)  # dump berisi data dan hash sandi: jangan ditinggal
+        shutil.rmtree(work, ignore_errors=True)  # the dumps contain data and password hashes: do not leave them behind
     r["engine"], r["from"], r["to"], r["seconds"] = eng, src.ver, target, round(time.time() - t0, 1)
     if a.json:
         print(summary_json(r))
@@ -565,7 +565,7 @@ def _private_dir(p):
     return p
 
 
-# ---------------------------------------------------------------- daftar versi, pemasangan, alur terpandu
+# ---------------------------------------------------------------- list of versions, installation, guided flow
 
 VER_PATTERN = {"pgsql": r"^postgresql@([0-9]{1,2})$", "mysql": r"^mysql@([0-9]{1,2}\.[0-9]{1,2})$", "mariadb": r"^mariadb@([0-9]{1,2}\.[0-9]{1,2})$"}
 BREW = "/opt/homebrew/bin/brew"
@@ -574,7 +574,7 @@ BREW = "/opt/homebrew/bin/brew"
 def _brew_search(eng):
     def run():
         r = subprocess.run([BREW, "search", "--formulae", f"/^{dbver.FORMULA[eng]}@/"], capture_output=True, text=True, timeout=60, env=dict(os.environ, HOMEBREW_NO_AUTO_UPDATE="1"))
-        if r.returncode:  # gagal membaca bukan "tidak ada versi lain"
+        if r.returncode:  # a failed read does not mean "no other versions"
             raise SwitchError((r.stderr or r.stdout).strip()[-200:])
         return r.stdout
 
@@ -582,14 +582,14 @@ def _brew_search(eng):
 
 
 def available_versions(eng, brew_search=None, installed=None):
-    """Versi mesin yang dikenal Homebrew + yang terpasang. brew_search() -> daftar nama formula (bisa dilempar saat offline)."""
+    """Engine versions that Homebrew knows + the installed ones. brew_search() -> list of formula names (may raise when offline)."""
     cur = dbver.active(eng)
     pat = re.compile(VER_PATTERN[eng])
     names, note = set(), ""
     try:
         out = (brew_search or _brew_search(eng))()
         names = {ln.strip() for ln in out.splitlines() if ln.strip()}
-    except Exception:  # offline atau brew bermasalah: tetap tampilkan yang terpasang
+    except Exception:  # offline, or brew has a problem: still show the installed ones
         note = "daftar Homebrew tidak terbaca; hanya versi terpasang yang ditampilkan"
     have = installed if installed is not None else {p.name for p in Path(dbver.BREW_OPT).glob(f"{dbver.FORMULA[eng]}@*")}
     vers = {}
@@ -609,7 +609,7 @@ def cmd_versions(a):
 
 
 def install_formula(eng, ver, log=print, runner=None, retries=3, sleep=time.sleep):
-    """brew install --skip-post-install (tidak menyentuh var/mysql). PostgreSQL: lalu symlink post_install dan buang cluster kosong."""
+    """brew install --skip-post-install (does not touch var/mysql). PostgreSQL: then the post_install symlinks, and the empty cluster is removed."""
     from labcli.dbcutdrv import fresh_pg_cluster
 
     run = runner or (lambda cmd: subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_NO_INSTALL_CLEANUP="1")))
@@ -629,9 +629,9 @@ def install_formula(eng, ver, log=print, runner=None, retries=3, sleep=time.slee
             why = (r.stderr or r.stdout or "").strip()[-300:]
             raise SwitchError(f"brew install {f} gagal; tidak ada yang diubah" + (f". Pesan brew: {why}" if why else ""))
     if eng == "pgsql" and not Path(f"/opt/homebrew/share/{f}").exists():
-        run([BREW, "postinstall", f])  # membuat symlink share/lib yang dibutuhkan biner keg-only
+        run([BREW, "postinstall", f])  # creates the share/lib symlinks that the keg-only binaries need
         d = Path(dbver.datadir("pgsql", ver))
-        if d.exists() and fresh_pg_cluster(d):  # post_install ikut membuat cluster kosong: buang hanya bila benar-benar kosong
+        if d.exists() and fresh_pg_cluster(d):  # post_install also creates an empty cluster: remove it only when it is really empty
             shutil.rmtree(d)
             log("cluster kosong bawaan post_install dibuang")
 
@@ -647,7 +647,7 @@ def cmd_install(a):
 
 
 def cmd_upgrade(a):
-    """lab db upgrade <mesin> <versi> [--rehearse-only] --yes: pasang -> latih -> (ganti). Satu alur terpandu untuk panel."""
+    """lab db upgrade <engine> <version> [--rehearse-only] --yes: install -> rehearse -> (switch). One guided flow for the panel."""
     import sys
 
     from labcli import dbcutdrv
@@ -658,14 +658,14 @@ def cmd_upgrade(a):
         sys.exit(1)
     cur = dbver.active(eng)
     if target == cur or vkey(target) < vkey(cur):
-        # exists=True: di sini hanya soal urutan versi; ketersediaan formula ditangani tahap pemasangan
+        # exists=True: this is only about the order of the versions; the install step deals with the availability of the formula
         for p in preflight(eng, target, free_bytes=1 << 50, data_bytes_=0, exists=lambda p: True) or ["versi tidak valid"]:
             print("TOLAK:", p)
         sys.exit(1)
     if not a.yes:
         print(f"Rencana: pasang {dbver.formula(eng, target)} bila perlu, latihan pada data live (hanya membaca), {'berhenti di situ' if a.rehearse_only else 'lalu ganti versi'}. Tambahkan --yes.")
         sys.exit(2)
-    with pkglock.hold(f"db upgrade {eng}"):  # `lab update` atau pembaruan otomatis bisa memulai ulang server yang sedang disalin
+    with pkglock.hold(f"db upgrade {eng}"):  # `lab update` or an automatic update could restart the server that is being copied
         try:
             lock = dbcutdrv.take_lock()
         except SwitchError as e:

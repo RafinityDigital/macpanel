@@ -1,9 +1,9 @@
 #!/bin/bash
-# Tandatangani biner panel dengan sertifikat lokal "MacPanel Local Signing" (keychain login Mac ini).
-# Tujuan: izin macOS (Removable Volumes, Downloads, dst.) tetap berlaku setelah deploy. Biner tanpa tanda tangan
-# dikenali TCC lewat cdhash, jadi setiap build baru dianggap aplikasi baru dan izinnya hilang.
-# Tidak pernah menggagalkan build: tanpa sertifikat, atau bila keychain menolak/menunggu, biner tetap dipakai apa adanya.
-# Yang ditandatangani salinan; biner asli baru diganti bila tanda tangan terbukti benar.
+# Sign the panel binary with the local certificate "MacPanel Local Signing" (login keychain of this Mac).
+# Goal: macOS permissions (Removable Volumes, Downloads, etc.) stay in force after a deploy. TCC recognizes an unsigned binary by its cdhash, so every new build
+# counts as a new app and the permissions are lost.
+# Never makes the build fail: without the certificate, or when the keychain refuses or waits, the binary is used as it is.
+# A copy is signed; the original binary is replaced only when the signature is proven to be correct.
 set -u
 BIN=${1:?pakai: sign.sh <biner> [identifier]}
 ID=${2:-com.macminiops.panel}
@@ -16,7 +16,7 @@ if ! security find-identity -p codesigning 2>/dev/null | grep -q "\"$NAME\""; th
 fi
 TMP="$BIN.signing"
 cp -p "$BIN" "$TMP" || exit 0
-# codesign bisa menunggu dialog izin keychain tanpa batas; batasi SIGN_WAIT detik (default 30).
+# codesign can wait for the keychain permission dialog without end; limit it to SIGN_WAIT seconds (default 30).
 /usr/bin/codesign -f -s "$NAME" --identifier "$ID" "$TMP" 2>/dev/null &
 pid=$!
 for _ in $(seq 1 "${SIGN_WAIT:-30}"); do

@@ -1,4 +1,4 @@
-"""lab ext: ekstensi PHP (PECL dan bawaan)."""
+"""lab ext: PHP extensions (PECL and built in)."""
 
 import json
 import re
@@ -11,7 +11,7 @@ from labcli import pkglock
 from labcli.core import BREW, ENV, die, sh, stream
 from labcli.phpenv import conf_dir, fpm_off, need_php, php_home, php_out, restart_fpm
 
-# Hanya ekstensi yang sudah diuji pasang di mesin ini.
+# Only extensions whose installation was tested on this machine.
 EXTS = {
     "redis": dict(label="Redis (phpredis)", zend=False, brew=[]),
     "apcu": dict(label="APCu (cache memori)", zend=False, brew=["pcre2"]),
@@ -57,7 +57,7 @@ def ext_list(v):
 
 
 def strip_pecl_ini_lines(v, n):
-    """`pecl install` menyisipkan extension="x.so" ke php.ini; pindahkan ke conf.d agar bisa dimatikan satu per satu."""
+    """`pecl install` inserts extension="x.so" into php.ini; move it to conf.d so that extensions can be turned off one by one."""
     p = conf_dir(v) / "php.ini"
     if not p.exists():
         return
@@ -80,7 +80,7 @@ def write_ext_ini(v, n):
 
 
 def ext_act(a):
-    """Ubah satu ekstensi. Dipanggil lewat ext_cmd, yang memegang kunci paket."""
+    """Change one extension. Called through ext_cmd, which holds the package lock."""
     v, n = a.php, a.name
     need_php(v)
     if n not in EXTS:
@@ -101,7 +101,7 @@ def ext_act(a):
                 else:
                     die(f"brew install {b} gagal setelah 4 percobaan (jaringan?)")
             pecl = str(php_home(v) / "bin/pecl")
-            # Cellar/<php>/pecl adalah symlink ke lib/php/pecl; bila tujuan belum ada, pecl gagal mkdir.
+            # Cellar/<php>/pecl is a symlink to lib/php/pecl; when its target does not exist yet, pecl fails at mkdir.
             try:
                 (php_home(v) / "pecl").resolve().mkdir(parents=True, exist_ok=True)
             except OSError as e:
@@ -142,7 +142,7 @@ def ext_act(a):
     ok = off or restart_fpm(v)
     mods = {m.lower() for m in modules(v)}
     want = a.act in ("install", "enable")
-    if want and (n not in mods or not ok):  # termuat di CLI belum berarti FPM mau start: tanpa pembatalan semua situs di versi ini mati
+    if want and (n not in mods or not ok):  # loaded in the CLI does not mean that FPM starts: without an undo all sites on this version would be down
         ini.unlink(missing_ok=True)
         back = off or restart_fpm(v)
         why = f"{n} tidak termuat di PHP {v}" if n not in mods else f"FPM {v} tidak menjawab dengan {n} aktif"
@@ -160,6 +160,6 @@ def ext_act(a):
 def ext_cmd(a):
     if a.act == "list":
         return ext_list(a.php)
-    # Satu kunci dengan pembaruan paket: `brew upgrade php` mengganti folder ekstensi dan memulai ulang FPM yang sama.
+    # The same lock as package updates: `brew upgrade php` replaces the extension folder and restarts the same FPM.
     with pkglock.hold(f"ext {a.act} {a.name} {a.php}"):
         return ext_act(a)

@@ -1,4 +1,4 @@
 #!/bin/sh
-# Peluncur tetap untuk `lab` tiruan; isinya ($HOME/lab.sh) milik tiap tes. macOS memeriksa setiap skrip BARU pada jalan pertamanya, 0,3-0,5 detik.
-# Dengan satu berkas tetap biaya itu dibayar sekali, bukan sekali per tes.
+# Fixed launcher for the fake `lab`; its contents ($HOME/lab.sh) belong to each test. macOS checks every NEW script on its first run, 0.3-0.5 seconds. With one
+# fixed file that cost is paid once, not once per test.
 exec /bin/sh "$HOME/lab.sh" "$@"

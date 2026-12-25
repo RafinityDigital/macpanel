@@ -20,7 +20,7 @@ def cfg(tmp_path, monkeypatch):
     def forbidden(*a, **k):
         raise AssertionError("tes unit tidak boleh menginisialisasi atau menyalakan database sungguhan (pakai tiruan)")
 
-    # Pagar permanen: versi awal sebuah tes pernah benar-benar menjalankan initdb/mariadbd di /opt/homebrew/var.
+    # Permanent fence: an early version of a test once really ran initdb/mariadbd in /opt/homebrew/var.
     monkeypatch.setattr(sw, "init_start", forbidden)
     monkeypatch.setattr(sw.subprocess, "Popen", forbidden)
 
@@ -50,7 +50,7 @@ def test_mariadb_plist_rewrite_refuses_unknown_shapes(bad):
         dv.rewrite_mariadb_plist(plistlib.dumps(bad), "mariadb@11.8", "mariadb@12.3", "/x")
 
 
-@pytest.mark.skipif(not REAL_PLIST.exists(), reason="plist MariaDB asli tidak ada")
+@pytest.mark.skipif(not REAL_PLIST.exists(), reason="the real MariaDB plist does not exist")
 def test_rewrite_works_on_a_copy_of_the_real_mariadb_plist_and_leaves_original_alone():
     before = REAL_PLIST.read_bytes()
     new = plistlib.loads(dv.rewrite_mariadb_plist(before, "mariadb@11.8", "mariadb@12.3", "/opt/homebrew/var/mariadb-12.3"))
@@ -70,7 +70,7 @@ def test_cnf_datadir_rewrite():
         dv.rewrite_cnf_datadir("datadir = /a\ndatadir = /b\n", "/x")
 
 
-@pytest.mark.skipif(not REAL_CNF.exists(), reason="my.cnf MariaDB asli tidak ada")
+@pytest.mark.skipif(not REAL_CNF.exists(), reason="the real MariaDB my.cnf does not exist")
 def test_cnf_rewrite_on_the_real_file_content_keeps_everything_else():
     t = REAL_CNF.read_text()
     out = dv.rewrite_cnf_datadir(t, "/opt/homebrew/var/mariadb-12.3")
@@ -82,7 +82,7 @@ def test_mysql_plist_shape():
     d = plistlib.loads(dv.mysql_plist("com.macminiops.mysql", "mysql@9.7", "/opt/homebrew/var/mysql-9.7", "/tmp/l.log"))
     assert d["ProgramArguments"] == ["/opt/homebrew/opt/mysql@9.7/bin/mysqld", "--basedir=/opt/homebrew/opt/mysql@9.7", "--datadir=/opt/homebrew/var/mysql-9.7"]
     assert d["Label"] == "com.macminiops.mysql" and d["KeepAlive"] and d["RunAtLoad"]
-    assert not any("password" in str(v).lower() for v in d.values()), "tidak boleh ada kata sandi di plist"
+    assert not any("password" in str(v).lower() for v in d.values()), "there must be no password in the plist"
 
 
 def test_fresh_pg_cluster_detection(tmp_path):
@@ -91,10 +91,10 @@ def test_fresh_pg_cluster_detection(tmp_path):
     (c / "base" / "5").mkdir()
     (c / "PG_VERSION").write_text("18")
     assert dv.fresh_pg_cluster(c) is True
-    (c / "base" / "16384").mkdir()  # ada database pengguna
+    (c / "base" / "16384").mkdir()  # there is a user database
     assert dv.fresh_pg_cluster(c) is False
     (c / "base" / "16384").rmdir()
-    (c / "postmaster.pid").write_text("1")  # sedang berjalan
+    (c / "postmaster.pid").write_text("1")  # running
     assert dv.fresh_pg_cluster(c) is False
     assert dv.fresh_pg_cluster(tmp_path / "tidak-ada") is False
 
@@ -110,7 +110,7 @@ def test_aside_moves_never_deletes(tmp_path):
     assert dv.aside(d, "T3", "fresh").name == "data.fresh-T3"
 
 
-# ---- urutan perintah layanan dengan sh tiruan
+# ---- order of the service commands with a fake sh
 
 
 class Rec:
@@ -167,7 +167,7 @@ def test_activated_flag_is_set_before_starting_the_service(tmp_path, monkeypatch
     monkeypatch.setattr(d, "_start_dst_service", boom)
     with pytest.raises(sw.SwitchError):
         d.activate_dst()
-    assert d.activated is True, "layanan setengah naik harus tetap dimatikan oleh rollback"
+    assert d.activated is True, "a service that came up halfway must still be stopped by the rollback"
 
 
 def test_mariadb_activation_backs_up_rewrites_and_rollback_restores(tmp_path, monkeypatch):
@@ -187,7 +187,7 @@ def test_mariadb_activation_backs_up_rewrites_and_rollback_restores(tmp_path, mo
     assert rec.has(dv.LAUNCHCTL, "bootstrap", "gui/501", str(plist))
     d.discard_dst()
     d.restart_src()
-    assert plist.read_bytes() == orig_plist and cnf.read_text() == orig_cnf, "rollback harus memulihkan berkas persis"
+    assert plist.read_bytes() == orig_plist and cnf.read_text() == orig_cnf, "the rollback must restore the files exactly"
     assert rec.idx(dv.LAUNCHCTL, "bootout", "gui/501/com.macminiops.mariadb") < len(rec.calls)
 
 
@@ -202,7 +202,7 @@ def test_mysql_commit_marks_service_as_launchd_and_rollback_removes_new_plist(tm
     assert d.plist_path.exists() and rec.has(dv.LAUNCHCTL, "bootstrap", "gui/501", str(d.plist_path))
     d.discard_dst()
     d.restart_src()
-    assert not d.plist_path.exists(), "plist baru buatan kita harus disingkirkan saat rollback"
+    assert not d.plist_path.exists(), "the new plist that the switch created must be removed on rollback"
     assert rec.has(dv.BREW, "services", "start", "mysql@8.4")
     assert dbver.service_kind("mysql") == "brew"
     d.commit()
@@ -233,7 +233,7 @@ def test_take_lock_is_exclusive_and_reclaims_stale(tmp_path):
     assert dv.take_lock(p) == p
     with pytest.raises(sw.SwitchError, match="sedang berjalan"):
         dv.take_lock(p)
-    p.write_text("999999")  # pid tak ada
+    p.write_text("999999")  # no such pid
     assert dv.take_lock(p) == p
 
 
@@ -243,7 +243,7 @@ def test_service_kind_defaults_and_validation(tmp_path):
     dbver.save_service("mysql", "launchd", f)
     assert dbver.service_kind("mysql", f) == "launchd"
     dbver.save("mysql", "9.7", f)
-    assert dbver.service_kind("mysql", f) == "launchd", "save() tidak boleh menghapus jenis layanan"
+    assert dbver.service_kind("mysql", f) == "launchd", "save() must not delete the service kind"
     for eng, kind in (("pgsql", "launchd"), ("mysql", "cron"), ("oracle", "brew")):
         with pytest.raises(ValueError):
             dbver.save_service(eng, kind, f)
@@ -255,13 +255,13 @@ def test_guard_makes_a_real_database_start_impossible_in_unit_tests(tmp_path, mo
     (tmp_path / "mariadbd").write_text("")
     d.dst_datadir = str(tmp_path / "belum-ada")
     with pytest.raises(AssertionError, match="tidak boleh menginisialisasi"):
-        d.prepare_dst()  # tanpa pagar ini, baris ini akan menjalankan database sungguhan
+        d.prepare_dst()  # without this fence, this line would run a real database
     assert not Path(d.dst_datadir).exists()
 
 
 def test_failed_preparation_stops_the_temporary_server_and_can_be_repeated(tmp_path, monkeypatch):
-    """Orkestrator belum memegang tujuan saat prepare_dst gagal, jadi tidak membersihkannya: server sementara tetap jalan dan folder datanya membuat
-    percobaan berikutnya selalu ditolak ("sudah ada dan bukan cluster kosong")."""
+    """The orchestrator does not hold the target yet when prepare_dst fails, so it does not clean it up: the temporary server keeps running and its data folder
+    gets every following attempt refused ("already exists and is not an empty cluster")."""
     d, rec = drv("mariadb", tmp_path, monkeypatch, "11.8")
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin/mariadbd").touch()

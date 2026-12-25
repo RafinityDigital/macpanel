@@ -11,7 +11,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Perintah akun di Terminal adalah jalan terakhir pemilik yang terkunci, jadi diuji sebagai proses sungguhan: biner tes ini menjalankan main().
+// The account commands in Terminal are the last resort of an owner who is locked out, so they are tested as a real process: this test binary runs main().
 func TestMain(m *testing.M) {
 	if os.Getenv("PANEL_TEST_MAIN") == "1" {
 		readKey = func(string) ([]byte, error) { return make([]byte, 32), nil }
@@ -54,18 +54,18 @@ func TestTheLastAdminCannotBeRemovedFromTheTerminal(t *testing.T) {
 		}
 	}
 	if out, ok := panelCLI(t, e.Dbp, "", "user", "remove", "tidak-ada"); ok || !strings.Contains(out, "user tidak ada") {
-		t.Fatalf("nama yang salah: ok=%v %s", ok, out)
+		t.Fatalf("wrong name: ok=%v %s", ok, out)
 	}
 	if !st.CreateAccount("budi", crypto.HashPassword("kata-sandi-budi-123"), []byte{}, "admin", e.Now().Unix()) {
-		t.Fatal("persiapan")
+		t.Fatal("setup")
 	}
 	for _, a := range [][]string{{"user", "role", "admin", "viewer"}, {"user", "remove", "admin"}} {
 		if out, ok := panelCLI(t, e.Dbp, "", a...); !ok {
-			t.Fatalf("masih ada admin lain, %v ditolak: %s", a, out)
+			t.Fatalf("there is still another admin, but %v was refused: %s", a, out)
 		}
 	}
 	if st.GetUser("admin") != nil || st.AdminsExcept("") != 1 {
-		t.Fatal("admin seharusnya terhapus dan budi tinggal")
+		t.Fatal("admin should be removed and budi should remain")
 	}
 }
 
@@ -73,7 +73,7 @@ func TestAnOwnerWhoIsLockedOutGetsBackIn(t *testing.T) {
 	e := testenv.NewEnv(t)
 	st := e.App.Store
 	if out, ok := panelCLI(t, e.Dbp, "terlalu\n", "user", "passwd", "admin", "--password-stdin"); ok || !strings.Contains(out, "minimal 12") {
-		t.Fatalf("sandi pendek: ok=%v %s", ok, out)
+		t.Fatalf("short password: ok=%v %s", ok, out)
 	}
 	if out, ok := panelCLI(t, e.Dbp, "sandi-baru-yang-panjang\n", "user", "passwd", "admin", "--password-stdin"); !ok || !crypto.VerifyPassword(st.GetUser("admin").PassHash, "sandi-baru-yang-panjang") {
 		t.Fatalf("passwd: ok=%v %s", ok, out)

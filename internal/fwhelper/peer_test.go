@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Uji dengan socket Unix NYATA dan LOCAL_PEERCRED NYATA: uid pemanggil dibaca kernel, bukan klaim klien.
+// Test with a REAL Unix socket and the REAL LOCAL_PEERCRED: the kernel reads the uid of the caller, it is not a claim by the client.
 func serveReal(t *testing.T, allow int) (*Server, string) {
 	t.Helper()
 	d, err := os.MkdirTemp("/tmp", "fwt")
@@ -57,13 +57,13 @@ func TestRealSocketAllowsOwnerAndRejectsOtherUID(t *testing.T) {
 	me := os.Getuid()
 	_, sock := serveReal(t, me)
 	if r := callReal(t, sock, `{"op":"status"}`); !r.OK {
-		t.Fatalf("pemilik harus diterima: %+v", r)
+		t.Fatalf("the owner should be accepted: %+v", r)
 	}
 	s2, sock2 := serveReal(t, me+1)
 	if r := callReal(t, sock2, `{"op":"set","port":8080,"mode":"none"}`); r.OK || r.Error != "tidak diizinkan" {
-		t.Fatalf("uid berbeda harus ditolak oleh kernel-backed peercred: %+v", r)
+		t.Fatalf("a different uid should be rejected by the kernel-backed peercred: %+v", r)
 	}
 	if _, err := os.Stat(s2.PortsFile); err == nil {
-		t.Fatal("penolakan tidak boleh mengubah berkas")
+		t.Fatal("a rejection must not change files")
 	}
 }

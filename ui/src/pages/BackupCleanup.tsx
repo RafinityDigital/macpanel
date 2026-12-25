@@ -14,7 +14,7 @@ interface Plan {
   kept: number;
 }
 
-/** `tick` naik saat jadwal disimpan: angka awalnya mengikuti jadwal yang baru. `disk`: lokasi aktif; `lab backup prune` hanya menyentuh backup di sana. */
+/** `tick` rises when the schedule is saved: the initial numbers follow the new one. `disk`: active location; `lab backup prune` only touches backups there. */
 export function CleanupCard({ tick = 0, disk, onChanged }: { tick?: number; disk: string; onChanged: () => void }) {
   const t = useT();
   const cfg = useLoad(() => get<{ keep: number; days: number }>("/api/backups/config"), [tick]);

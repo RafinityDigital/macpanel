@@ -15,7 +15,7 @@ func listCalls(o interface{ Calls() string }) int {
 	return strings.Count(o.Calls(), "CALL:[service][list]")
 }
 
-// Daftar layanan dibaca satu kali untuk /api/services dan /api/alerts sekaligus; aksi mutasi membuatnya dibaca ulang.
+// The service list is read once for both /api/services and /api/alerts; a mutating action causes it to be read again.
 func TestServiceListIsSharedAndInvalidatedByMutation(t *testing.T) {
 	o := testenv.NewOpsEnv(t, fakeSvc)
 	for i := 0; i < 3; i++ {
@@ -27,13 +27,13 @@ func TestServiceListIsSharedAndInvalidatedByMutation(t *testing.T) {
 		t.Fatalf("alerts: %d", c)
 	}
 	if n := listCalls(o); n != 1 {
-		t.Fatalf("4 permintaan harus memakai 1 pembacaan lab, dapat %d", n)
+		t.Fatalf("4 requests should use 1 lab read, got %d", n)
 	}
 	if c, b := o.Post("/api/services/nginx/start", "{}"); c != 200 {
 		t.Fatalf("start: %d %s", c, b)
 	}
 	o.GetJSON("/api/services")
 	if n := listCalls(o); n != 2 {
-		t.Fatalf("setelah aksi mutasi daftar harus dibaca ulang (2 pembacaan), dapat %d", n)
+		t.Fatalf("after a mutating action the list should be read again (2 reads), got %d", n)
 	}
 }

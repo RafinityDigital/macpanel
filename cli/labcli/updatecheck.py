@@ -1,14 +1,14 @@
-"""Klasifikasi dan deteksi pembaruan untuk `lab update check --json`.
+"""Classification and detection of updates for `lab update check --json`.
 
-Satu daftar datar dengan `kind`, supaya panel bisa memisahkannya menjadi tab:
-  runtime : PHP, Python/Node/Go dari Homebrew, dan alat mise (node, go, python, pnpm)
-  service : layanan yang dijalankan Homebrew (nginx, PostgreSQL, MySQL, Redis, Apache, cloudflared, dnsmasq, ...)
-  app     : aplikasi npm di server/apps/* (mis. 9Router)
-  tool    : alat CLI yang Anda pasang sendiri (gh, composer, ...)
-  lib     : pustaka dependensi yang dipasang Homebrew otomatis (bukan pasangan langsung)
-  panel   : MacPanel sendiri (commit baru di cabang yang diklona)
+One flat list with a `kind`, so that the panel can split it into tabs:
+  runtime : PHP, Python/Node/Go from Homebrew, and the mise tools (node, go, python, pnpm)
+  service : services that Homebrew runs (nginx, PostgreSQL, MySQL, Redis, Apache, cloudflared, dnsmasq, ...)
+  app     : npm apps in server/apps/* (e.g. 9Router)
+  tool    : CLI tools you installed yourself (gh, composer, ...)
+  lib     : dependency libraries that Homebrew installed automatically (not installed directly)
+  panel   : MacPanel itself (new commits on the cloned branch)
 
-Fungsi di sini tidak menyentuh disk atau jaringan, kecuali yang namanya diawali `fetch_` atau `read_`.
+The functions here do not touch the disk or the network, except those whose name starts with `fetch_` or `read_`.
 """
 
 import json
@@ -26,7 +26,7 @@ RELEASE = re.compile(r"(v\d[\w.]*(-[\w.]+)*|[0-9a-f]{7,40})\Z", re.ASCII)
 
 
 def json_from(text):
-    """JSON dari keluaran yang mungkin diawali baris lain (Homebrew kadang mencetak '==> Downloading ...' ke stdout)."""
+    """JSON from output that may start with other lines (Homebrew sometimes prints '==> Downloading ...' to stdout)."""
     i = (text or "").find("{")
     if i < 0:
         return {}
@@ -37,7 +37,7 @@ def json_from(text):
 
 
 def is_major(cur, new):
-    """Berganti versi mayor. Untuk 0.x, perubahan minor juga dianggap berisiko (semver 0.x tidak menjanjikan kompatibilitas)."""
+    """A change of major version. For 0.x, a minor change counts as risky too (semver 0.x promises no compatibility)."""
     a, b = str(cur).split("."), str(new).split(".")
     if a[0] != b[0]:
         return True
@@ -45,11 +45,11 @@ def is_major(cur, new):
 
 
 def series(v):
-    """Seri rilis (mayor.minor). Runtime seperti PHP/Python/Node berganti seri = versi baru yang bisa merusak proyek, bukan patch."""
+    """Release series (major.minor). A runtime such as PHP/Python/Node changing series = a new version that can break projects, not a patch."""
     return tuple(str(v).split(".")[:2])
 
 
-# Kedalaman "seri" per alat mise: node/pnpm berganti seri di angka mayor (22, 24, 26); python/go di mayor.minor (3.13, 1.27).
+# Depth of a "series" per mise tool: node/pnpm change series at the major number (22, 24, 26); python/go at major.minor (3.13, 1.27).
 SERIES_DEPTH = {"node": 1, "pnpm": 1, "python": 2, "go": 2}
 MISE_SERIES = re.compile(r"^\d+(\.\d+){0,2}\Z")
 
@@ -60,13 +60,13 @@ def series_of(tool, version, depth=None):
 
 
 def short(name):
-    """Nama pendek formula. `brew leaves`, `brew outdated`, `brew list --pinned`, dan dependensi menulis formula tap pihak ketiga sebagai
-    `pemilik/tap/nama`, sedangkan `brew info` dan `brew list --versions` memakai nama pendek. Satu rak Cellar = satu nama pendek."""
+    """Short name of a formula. `brew leaves`, `brew outdated`, `brew list --pinned`, and dependencies write a formula from a third-party tap as
+    `owner/tap/name`, while `brew info` and `brew list --versions` use the short name. One Cellar rack = one short name."""
     return str(name).rsplit("/", 1)[-1]
 
 
 def short_names(text):
-    """Himpunan nama pendek dari keluaran brew satu nama per baris."""
+    """Set of short names from brew output with one name per line."""
     return {short(n) for n in (text or "").split()}
 
 
@@ -83,7 +83,7 @@ HOMEPAGE = re.compile(r"^https?://[A-Za-z0-9.-]{1,100}(/[A-Za-z0-9._~%/+:@!$&'()
 
 
 def action_page(kind, name):
-    """Halaman panel tempat versi mayor runtime/database/layanan ditangani (id rute UI). Alat dan pustaka: tidak ada."""
+    """The panel page where major versions of a runtime/database/service are handled (UI route id). Tools and libraries: none."""
     if kind == "runtime":
         return "runtime"
     if kind == "service":
@@ -96,15 +96,15 @@ def safe_homepage(url):
 
 
 def active_version(f, active=None):
-    """Versi AKTIF dari satu baris `brew outdated`. `installed_versions` memuat semua keg terurut naik (tailscale: 1.104.7 lama dan
-    1.106.6 aktif), jadi elemen pertama bukan yang dipakai. active = {formula: versi tujuan symlink opt/<formula>}."""
+    """The ACTIVE version from one `brew outdated` row. `installed_versions` holds all kegs in ascending order (tailscale: 1.104.7 old and 1.106.6 active),
+    so the first element is not the one in use. active = {formula: the version that the opt/<formula> symlink points to}."""
     vs = f.get("installed_versions") or [""]
     cur = (active or {}).get(short(f.get("name")))
     return cur if cur in vs else vs[-1]
 
 
 def brew_items(outdated, pins, services, leaves, graph=None, active=None):
-    """graph = hasil brew_graph() (opsional): menambahkan used_by dan homepage. active = versi aktif per formula (symlink opt)."""
+    """graph = the result of brew_graph() (optional): adds used_by and homepage. active = the active version per formula (opt symlink)."""
     g = graph or {}
     used, home = g.get("used_by", {}), g.get("homepage", {})
     out = []
@@ -121,7 +121,7 @@ def brew_items(outdated, pins, services, leaves, graph=None, active=None):
         major = is_major(cur, new) or (kind == "runtime" and series(cur) != series(new))
         pinned = n in pins
         note = "major" if major else ("pinned" if pinned else ("bulk" if kind == "lib" else ("restart" if kind == "service" else "")))
-        # Alat CLI tanpa data boleh naik mayor dengan konfirmasi (allow_major); runtime/layanan mayor ditangani di halamannya.
+        # A CLI tool without data may go up a major version after confirmation (allow_major); major runtimes/services are handled on their own page.
         can = kind != "lib" and (not major or kind == "tool")
         row = dict(kind=kind, source="homebrew", name=n, **{"from": cur, "to": new}, pinned=pinned, major=major, upgradable=can, target=n, note=note)
         row["used_by"] = sorted(used.get(n, ()))[:20]
@@ -138,13 +138,13 @@ def brew_items(outdated, pins, services, leaves, graph=None, active=None):
     return out
 
 
-# ---- graf dependensi Homebrew (dari `brew info --json=v2 --installed`; tanpa `brew uses` per formula yang lambat)
+# ---- Homebrew dependency graph (from `brew info --json=v2 --installed`; without `brew uses` per formula, which is slow)
 
 
 def brew_graph(info):
-    """{used_by: {f: set(dependent langsung)}, used_by_all: {f: set(dependent rekursif)}, deps_all: {f: set(dependensi rekursif)},
-    homepage, on_request, version, pinned}. Dependent langsung = formula terpasang yang mendeklarasikan f di `dependencies`;
-    rekursif = juga lewat runtime_dependencies terpasang (sudah tertutup) dan penelusuran balik."""
+    """{used_by: {f: set(direct dependents)}, used_by_all: {f: set(recursive dependents)}, deps_all: {f: set(recursive dependencies)}, homepage, on_request,
+    version, pinned}. Direct dependent = an installed formula that declares f in `dependencies`; recursive = also through installed runtime_dependencies
+    (already closed) and a reverse walk."""
     formulae = (info or {}).get("formulae", []) or []
     names = {f.get("name") for f in formulae if f.get("name")}
     used, deps_all, home, onreq, ver, pinned = {}, {}, {}, {}, {}, set()
@@ -154,14 +154,14 @@ def brew_graph(info):
         if not n:
             continue
         kegs = f.get("installed") or [{}]
-        # Beberapa keg bisa menumpuk; yang ter-link adalah yang dipakai. Formula keg-only tidak punya linked_keg: ambil yang terakhir.
+        # Several kegs can pile up; the linked one is the one in use. A keg-only formula has no linked_keg: take the last one.
         inst = next((k for k in kegs if k and k.get("version") == f.get("linked_keg")), kegs[-1]) or {}
         direct = {short(d) for d in f.get("dependencies") or []} & names
         rt = {short(d.get("full_name")) for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
         deps_all[n] = (direct | rt) & names
         for d in direct:
             used.setdefault(d, set()).add(n)
-        # Versi kompatibilitas ABI yang dicatat Homebrew: milik formula terbaru, dan milik pustaka saat dependent ini dipasang.
+        # ABI compatibility versions as recorded by Homebrew: the one of the latest formula, and the one of the library when this dependent was installed.
         compat[n] = f.get("compatibility_version")
         built[n] = {short(d.get("full_name")): d.get("compatibility_version") for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
         tap[n] = f.get("tap") or ""
@@ -172,7 +172,7 @@ def brew_graph(info):
         ver[n] = inst.get("version") or ""
         if f.get("pinned"):
             pinned.add(n)
-    # Tutup dependensi secara rekursif (runtime_dependencies sudah tertutup, tetapi `dependencies` tidak).
+    # Close the dependencies recursively (runtime_dependencies is already closed, but `dependencies` is not).
     changed = True
     while changed:
         changed = False
@@ -189,7 +189,7 @@ def brew_graph(info):
 
 
 def parse_linkage(text):
-    """Nama formula yang pustakanya di-link langsung, dari bagian 'Homebrew libraries:' keluaran `brew linkage <f>`."""
+    """Names of the formulas whose libraries are linked directly, from the 'Homebrew libraries:' section of the `brew linkage <f>` output."""
     out, on = set(), False
     for ln in (text or "").splitlines():
         if not ln.startswith(" "):
@@ -202,16 +202,16 @@ def parse_linkage(text):
 
 
 def abi_declared(lib, user, graph):
-    """True bila Homebrew MENCATAT bahwa versi baru `lib` masih satu versi kompatibilitas dengan saat `user` dipasang. Catatan yang
-    hilang di salah satu sisi = tidak diketahui = False. Ini syarat perlu, bukan bukti: untuk formula ter-pin, `apply` masih
-    memeriksa isi bottle baru (lihat update.abi_proof) sebelum mengubah apa pun."""
+    """True when Homebrew RECORDED that the new version of `lib` still has the compatibility version from when `user` was installed. A record that is missing
+    on either side = unknown = False. This is a necessary condition, not proof: for a pinned formula, `apply` still checks the contents of the new bottle
+    (see update.abi_proof) before it changes anything."""
     new = graph.get("compat", {}).get(lib)
     old = graph.get("built", {}).get(user, {}).get(lib)
     return type(new) is int and type(old) is int and new == old
 
 
 def linked_files(text, lib):
-    """Nama berkas dylib milik `lib` yang di-link langsung, dari keluaran `brew linkage <f>`."""
+    """Names of the dylib files of `lib` that are linked directly, from the output of `brew linkage <f>`."""
     out, on = set(), False
     for ln in (text or "").splitlines():
         if not ln.startswith(" "):
@@ -224,17 +224,16 @@ def linked_files(text, lib):
 
 
 def held_libs(rows):
-    """{pustaka: [pin yang menahannya]} yang tidak boleh naik, termasuk yang masih menunggu bukti kompatibilitas."""
+    """{library: [pins that hold it back]} for libraries that must not be upgraded, including those still waiting for proof of compatibility."""
     return {r["name"]: r.get("blocked_by") or r["check_abi"] for r in rows if r.get("kind") == "lib" and not r.get("blocked_libs") and (r.get("blocked_by") or r.get("check_abi"))}
 
 
 def pin_guard(lib, pins, used_by_all, outdated, links):
-    """Dependent ter-pin yang bisa rusak bila `lib` di-upgrade (brew tidak membangun ulang formula yang di-pin).
+    """Pinned dependents that can break when `lib` is upgraded (brew does not rebuild a pinned formula).
 
-    Berisiko = formula ter-pin yang memakai lib (rekursif) DAN me-link pustakanya langsung (links[pin] = set dari
-    parse_linkage; None = tidak diketahui -> dianggap berisiko). Kembalikan (berisiko, ikut_diupgrade, memblokir):
-    dependent ter-pin yang punya pembaruan non-mayor di brew outdated ikut di-upgrade (unpin -> upgrade -> pin);
-    yang tidak punya membuat lib dilewati."""
+    At risk = a pinned formula that uses lib (recursively) AND links its library directly (links[pin] = the set from parse_linkage; None = unknown ->
+    counts as at risk). Returns (at risk, upgraded along, blocking): a pinned dependent with a non-major update in brew outdated is upgraded along (unpin
+    -> upgrade -> pin); one without makes lib skipped."""
     risk = sorted(p for p in used_by_all.get(lib, ()) if p in pins and p != lib and (links.get(p) is None or lib in links[p]))
     co, block = [], []
     for p in risk:
@@ -244,16 +243,15 @@ def pin_guard(lib, pins, used_by_all, outdated, links):
 
 
 def guard_libs(rows, pins, graph, links):
-    """Tandai baris pustaka (dari brew_items) dengan pinned_dependents, with_pinned, blocked_by, dan skip='blocked'.
-    Pustaka yang dilewati karena mayor tetap skip='major' tetapi ikut dinilai (blocked_by/with_pinned), karena boleh
-    diperbarui satu per satu dengan --allow-major selama tidak diblokir pin."""
+    """Mark library rows (from brew_items) with pinned_dependents, with_pinned, blocked_by, and skip='blocked'. A library skipped because of a major version
+    keeps skip='major' but is assessed too (blocked_by/with_pinned), because it may be updated one at a time with --allow-major unless a pin blocks it."""
     outdated = {r["name"]: r for r in rows if r.get("source") == "homebrew"}
     for r in rows:
         if r.get("kind") != "lib" or r.get("skip") not in (None, "major"):
             continue
         risk, co, block = pin_guard(r["name"], pins, graph.get("used_by_all", {}), outdated, links)
         r["pinned_dependents"] = risk
-        # Patch/minor dengan versi kompatibilitas sama: boleh direncanakan, asalkan apply membuktikannya dari bottle (check_abi).
+        # Patch/minor with the same compatibility version: may be planned, as long as apply proves it from the bottle (check_abi).
         if block and not r.get("major") and all(abi_declared(r["name"], p, graph) and links.get(p) for p in block):
             r["check_abi"] = block
             block = []
@@ -266,26 +264,26 @@ def guard_libs(rows, pins, graph, links):
     return rows
 
 
-# ---- rencana lengkap: semua yang akan disentuh, bukan hanya yang diminta
+# ---- full plan: everything that will be touched, not only what was asked for
 
 
 def formula_of(row):
-    """Nama formula Homebrew sebuah baris (seri PHP baru memakai nama tampilan 'PHP 8.7')."""
+    """Homebrew formula name of a row (a new PHP series uses the display name 'PHP 8.7')."""
     return row.get("formula") or row["name"]
 
 
 def full_plan(names, rows, graph):
-    """Semua formula yang berubah bila `names` di-upgrade, dihitung sampai tidak ada tambahan lagi.
+    """Every formula that changes when `names` is upgraded, computed until nothing more is added.
 
-    Mengapa tidak cukup `brew upgrade --dry-run`: dry-run menyebut dependent (php, php@8.2, ...) tetapi TIDAK menyebut dependensi
-    usang milik dependent itu. Pada 2026-12-23 `lib:all` melewati krb5, brew menaikkan php sebagai dependent, dan php menarik krb5.
-    Karena itu apply menjalankan brew dengan HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 (brew hanya menyentuh yang diminta dan
-    dependensinya), dan dependent yang memang harus ikut dimasukkan ke rencana di sini secara terbuka.
+    Why `brew upgrade --dry-run` is not enough: the dry run names the dependents (php, php@8.2, ...) but does NOT name the outdated dependencies of those
+    dependents. On 2026-12-23 `lib:all` skipped krb5, brew upgraded php as a dependent, and php pulled krb5 up. That is why apply runs brew with
+    HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 (brew only touches what was asked for and its dependencies), and dependents that really have to come along are
+    put into the plan here, in the open.
 
-    along   : dependent usang yang ikut diminta, karena Homebrew tidak menyatakan pustakanya masih kompatibel dengannya
-    deps    : dependensi usang yang ditarik naik oleh brew
-    pinned  : pin yang dilepas sementara; check_abi: {pustaka: [pin]} yang harus dibuktikan dulu
-    blocked : [{name, blocked_by}] pustaka yang tidak boleh naik; stuck: [{name, needs}] dependent yang harus ikut tetapi tidak bisa"""
+    along   : outdated dependents that are requested along, because Homebrew does not state that the library is still compatible with them
+    deps    : outdated dependencies that brew pulls up
+    pinned  : pins released for a while; check_abi: {library: [pins]} that must be proven first
+    blocked : [{name, blocked_by}] libraries that must not be upgraded; stuck: [{name, needs}] dependents that have to come along but cannot"""
     by = {formula_of(r): r for r in rows if r.get("source") == "homebrew"}
     deps_all, used_all = graph.get("deps_all", {}), graph.get("used_by_all", {})
     seen, along, pinned, stuck, todo = [], set(), set(), {}, list(names)
@@ -306,7 +304,7 @@ def full_plan(names, rows, graph):
         for d in sorted(used_all.get(n, ())):
             r = by.get(d)
             if not r or d in seen or d in along or r.get("pinned") or abi_declared(n, d, graph):
-                continue  # tidak usang (Homebrew menganggapnya tidak perlu dibangun ulang), di-pin (penjaga pin), atau kompatibel
+                continue  # not outdated (Homebrew sees no need to rebuild it), pinned (the pin guard), or compatible
             if r.get("kind") == "newver" or r.get("major") or r.get("skip") in ("major", "pinned", "needs"):
                 stuck[n] = d
                 continue
@@ -327,10 +325,10 @@ def full_plan(names, rows, graph):
 
 
 def mark_blocked_rows(rows, graph):
-    """Baris yang upgrade-nya pasti ditolak harus mengatakannya sebelum tombolnya ditekan. php menarik krb5 yang ditahan pin:
-    upgradable=False, note='blocked', blocked_libs + blocked_by. needs = paket yang harus diperbarui lebih dulu. Pustaka seperti itu dilewati dari lib:all."""
+    """A row whose upgrade is sure to be refused must say so before its button is pressed. php pulls in krb5, which a pin holds back: upgradable=False,
+    note='blocked', blocked_libs + blocked_by. needs = packages that must be updated first. Such a library is left out of lib:all."""
     todo = [r for r in rows if r.get("source") == "homebrew" and r.get("kind") != "panel" and not r.get("skip")]
-    plans = [(r, full_plan([formula_of(r)], rows, graph)) for r in todo]  # hitung semua dulu: hasil satu baris tidak memengaruhi yang lain
+    plans = [(r, full_plan([formula_of(r)], rows, graph)) for r in todo]  # compute all of them first: the result of one row does not affect the others
     for r, p in plans:
         held = [b for b in p["blocked"] if b["name"] != formula_of(r) and set(b["blocked_by"]) - {r["name"]}]
         libs = [b["name"] for b in held]
@@ -348,7 +346,7 @@ def mark_blocked_rows(rows, graph):
 
 
 def lib_plan(rows):
-    """Rencana 'perbarui semua pustaka': (yang diperbarui, pin yang ikut diperbarui, yang dilewati beserta alasan)."""
+    """The 'update all libraries' plan: (what is updated, pins that are updated along, what is skipped and why)."""
     libs = [r for r in rows if r.get("kind") == "lib"]
     ok = [r["name"] for r in libs if not r.get("skip")]
     co = sorted({p for r in libs if not r.get("skip") for p in r.get("with_pinned", [])})
@@ -368,18 +366,18 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def parse_dry_run(text):
-    """Keluaran `brew upgrade --dry-run <f...>` -> {requested, dependents: [{name, from, to}], pinned_skipped: [nama]}.
+    """Output of `brew upgrade --dry-run <f...>` -> {requested, dependents: [{name, from, to}], pinned_skipped: [names]}.
 
-    Bagian yang dikenali: '==> Would upgrade N requested outdated package(s)', '==> Would upgrade N dependent(s)' (dependent
-    yang IKUT diperbarui tanpa diminta) dan 'Warning: Not upgrading N pinned dependent(s):' (baris berikutnya: 'a 1.0, b 2.0')."""
+    Recognized sections: '==> Would upgrade N requested outdated package(s)', '==> Would upgrade N dependent(s)' (dependents that are updated ALONG without
+    being asked for) and 'Warning: Not upgrading N pinned dependent(s):' (next line: 'a 1.0, b 2.0')."""
     out = dict(requested=[], dependents=[], pinned_skipped=[], installs=[], current=[])
     sect = None
     for raw in (text or "").splitlines():
         ln = ANSI.sub("", raw).rstrip()
         m = DRY_HEAD.match(ln)
         if m:
-            # 'dependent(s)' = pemakai yang ikut dibangun ulang; 'dependency/dependencies' = pustaka yang ditarik naik oleh
-            # paket yang diminta (mycli -> cryptography mayor). Keduanya berubah tanpa diminta, jadi tampil di bagian yang sama.
+            # 'dependent(s)' = packages that use it and are rebuilt along; 'dependency/dependencies' = libraries pulled up by the requested package (mycli -> a
+            # major version of cryptography). Both change without being asked for, so they appear in the same section.
             sect = "dependents" if m.group(2).startswith("dependen") else "requested"
             continue
         if DRY_INSTALL.match(ln):
@@ -414,9 +412,9 @@ def parse_dry_run(text):
 
 
 def broken_from_linkage_test(text):
-    """Nama formula yang rusak dari `brew linkage --test a b c`. Formatnya: '==> Checking a linkage', lalu bila rusak bagian
-    'Missing libraries:' / 'Broken dependencies:' (judul di kolom 0, isinya berindentasi). Bagian lain (mis. 'Undeclared
-    dependencies with linkage') hanya catatan kerapian formula, bukan program yang gagal jalan."""
+    """Names of the broken formulas from `brew linkage --test a b c`. The format: '==> Checking a linkage', then, when it is broken, a section
+    'Missing libraries:' / 'Broken dependencies:' (heading in column 0, contents indented). Other sections (e.g. 'Undeclared dependencies with linkage')
+    are only notes on the tidiness of the formula, not a program that fails to run."""
     bad, cur = set(), None
     for raw in (text or "").splitlines():
         ln = ANSI.sub("", raw).rstrip()
@@ -433,7 +431,7 @@ INV_KINDS = ("app", "runtime", "tool", "lib")
 
 
 def parse_lsof_listen(text):
-    """Alamat dengar TCP dari `lsof -nP -a -p PID -iTCP -sTCP:LISTEN -Fn` (baris 'n127.0.0.1:8025', 'n*:1025', 'n[::1]:8025')."""
+    """TCP listen addresses from `lsof -nP -a -p PID -iTCP -sTCP:LISTEN -Fn` (lines 'n127.0.0.1:8025', 'n*:1025', 'n[::1]:8025')."""
     out = set()
     for ln in (text or "").splitlines():
         if ln.startswith("n") and ":" in ln and "->" not in ln:
@@ -447,8 +445,8 @@ def is_loopback(addr):
 
 
 def bind_widened(before, after):
-    """Alamat dengar baru yang TIDAK loopback padahal sebelumnya layanan itu hanya mendengar di loopback per port
-    (mis. mailpit 127.0.0.1:8025 -> *:8025 setelah plist kustom tertimpa). Port yang memang sudah terbuka sebelumnya tidak dihitung."""
+    """New listen addresses that are NOT loopback although the service used to listen only on loopback, per port (e.g. mailpit 127.0.0.1:8025 -> *:8025 after
+    a custom plist was overwritten). Ports that were already open before do not count."""
     if not before:
         return []
     open_before = {a.rsplit(":", 1)[-1] for a in before if not is_loopback(a)}
@@ -457,7 +455,7 @@ def bind_widened(before, after):
 
 
 def inventory_items(info, services, leaves, pins=(), active=None):
-    """Semua paket Homebrew terpasang (formula + cask) untuk tab Sistem > Paket. Jenis: app (layanan atau cask), runtime, tool, lib."""
+    """Every installed Homebrew package (formulas + casks) for the System > Packages tab. Kinds: app (service or cask), runtime, tool, lib."""
     g = brew_graph(info)
     pins = set(pins) | g["pinned"]
     out = []
@@ -519,8 +517,8 @@ def mise_newver_item(tool, cur, latest):
 
 
 def mise_items(outdated, tools, installed=None, bump=None):
-    """Update di dalam seri yang sama -> kind runtime. Seri baru (node 28, python 3.15, ...) -> kind newver: dipasang BERDAMPINGAN,
-    tidak pernah menggantikan. installed = {alat: {seri}} agar seri yang sudah terpasang tidak ditawarkan lagi."""
+    """An update within the same series -> kind runtime. A new series (node 28, python 3.15, ...) -> kind newver: installed SIDE BY SIDE, never as a
+    replacement. installed = {tool: {series}} so that a series that is already installed is not offered again."""
     installed = installed or {}
     out, seen = [], set()
 
@@ -550,14 +548,14 @@ def mise_items(outdated, tools, installed=None, bump=None):
 
 
 def npm_items(app, outdated, upgradable_apps):
-    """app = nama folder di server/apps; outdated = keluaran `npm outdated --json` di folder itu."""
+    """app = folder name in server/apps; outdated = output of `npm outdated --json` in that folder."""
     out = []
     for name, v in (outdated or {}).items():
         cur, new = v.get("current"), v.get("latest")
         if not cur or not new or cur == new:
             continue
         major = is_major(cur, new)
-        # Aplikasi yang dikenal boleh di-upgrade walau mayor: panel meminta konfirmasi, mencadangkan data, dan rollback bila tidak sehat.
+        # A known app may be upgraded even to a new major version: the panel asks for confirmation, backs up the data, and rolls back when it is not healthy.
         can = name in upgradable_apps
         out.append(
             dict(
@@ -589,7 +587,7 @@ def summarize(items):
 
 
 def read_npm_outdated(npm, folder, timeout=45):
-    """`npm outdated --json` keluar dengan kode 1 bila ada yang usang; itu normal. None bila gagal diukur."""
+    """`npm outdated --json` exits with code 1 when something is outdated; that is normal. None when it could not be measured."""
     try:
         r = subprocess.run([str(npm), "outdated", "--json"], cwd=str(folder), capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
@@ -648,7 +646,7 @@ def fetch_panel(repo, url="", timeout=25):
         if git("fetch", "-q", "origin").returncode != 0:
             return None
         up = git("rev-parse", "--abbrev-ref", "@{upstream}").stdout.strip()
-        up = up if up.startswith("origin/") else "origin/main"  # cabang yang diklona: `stable` bagi pengguna, `main` bagi pengembang
+        up = up if up.startswith("origin/") else "origin/main"  # the cloned branch: `stable` for users, `main` for developers
         running = fetch_version(url) if url else ""
         name = running.removesuffix("-dirty")
         known = RELEASE.match(name) and git("rev-parse", "-q", "--verify", name + "^{commit}").returncode == 0

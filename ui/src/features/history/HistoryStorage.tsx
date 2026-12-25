@@ -9,7 +9,7 @@ import { MIN_AUDIT_DAYS, MIN_JOBS_DAYS, parseDays, parseHistInfo, type HistInfo 
 
 type Pruned = { audit: number; jobs: number };
 
-/** Apa yang disimpan panel, sejak kapan, dan berapa lama; masa simpan audit dan job bisa diubah. */
+/** What the panel stores, since when and for how long; the retention of the audit log and the jobs can be changed. */
 export function HistoryStorage() {
   const t = useT();
   const q = useLoad(() => get<unknown>("/api/history/storage"));
@@ -28,7 +28,7 @@ export function HistoryStorage() {
       setAudit(String(info.audit_days));
       setJobs(String(info.jobs_days));
     }
-    // hanya saat nilai server berubah (muat awal atau setelah disimpan)
+    // only when the server value changes (first load or after saving)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info?.audit_days, info?.jobs_days]);
 

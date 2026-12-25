@@ -5,7 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 vi.mock("./api", () => ({ errText: (e: unknown) => (e instanceof Error ? e.message : String(e)) }));
 import { useLoad, usePoll } from "./ui";
 
-/** Jawaban yang dilepas satu per satu, supaya urutan tibanya bisa dibalik. */
+/** Responses that are released one by one, so that their order of arrival can be reversed. */
 let calls: { key: string; ok: (v: unknown) => void; fail: (m: string) => void }[] = [];
 const fetcher = (key: string) => new Promise<unknown>((res, rej) => calls.push({ key, ok: res, fail: (m) => rej(new Error(m)) }));
 type Q = { data: unknown; error: string; loading: boolean; reload: () => Promise<void> };
@@ -25,7 +25,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 for (const [name, C] of [["useLoad", Load], ["usePoll", Poll]] as const) {
   describe(`${name}: jawaban yang tiba terbalik`, () => {
-    it("jawaban lama yang lambat tidak menimpa yang lebih baru", async () => {
+    it("a slow old response does not overwrite a newer one", async () => {
       render(<C k="a" />);
       await settle(() => void q.reload());
       expect(calls.length).toBe(2);
@@ -35,7 +35,7 @@ for (const [name, C] of [["useLoad", Load], ["usePoll", Poll]] as const) {
       expect(q.loading).toBe(false);
     });
 
-    it("kegagalan lama yang lambat tidak menampilkan galat di atas data baru", async () => {
+    it("a slow old failure does not show an error above new data", async () => {
       render(<C k="a" />);
       await settle(() => void q.reload());
       await settle(() => calls[1].ok("baru"));
@@ -44,7 +44,7 @@ for (const [name, C] of [["useLoad", Load], ["usePoll", Poll]] as const) {
       expect(q.error).toBe("");
     });
 
-    it("sumber berganti: jawaban sumber lama dibuang walau tiba lebih dulu", async () => {
+    it("the source changes: the response of the old source is dropped even if it arrives first", async () => {
       const r = render(<C k="1h" />);
       r.rerender(<C k="7d" />);
       await settle(() => calls[0].ok("data 1h"));
@@ -55,7 +55,7 @@ for (const [name, C] of [["useLoad", Load], ["usePoll", Poll]] as const) {
       expect(q.loading).toBe(false);
     });
 
-    it("muat ulang yang gagal mempertahankan data terakhir", async () => {
+    it("a failed reload keeps the last data", async () => {
       render(<C k="a" />);
       await settle(() => calls[0].ok("isi"));
       await settle(() => void q.reload());
@@ -67,8 +67,8 @@ for (const [name, C] of [["useLoad", Load], ["usePoll", Poll]] as const) {
   });
 }
 
-describe("usePoll dengan server yang selalu lebih lambat dari jedanya", () => {
-  it("tetap menampilkan data: jawaban yang berurutan diterima walau sudah ada permintaan berikutnya", async () => {
+describe("usePoll with a server that is always slower than its interval", () => {
+  it("still shows data: responses in order are accepted even when the next request is already out", async () => {
     render(<Poll k="a" every={1000} />);
     await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
     expect(calls.length).toBe(3);

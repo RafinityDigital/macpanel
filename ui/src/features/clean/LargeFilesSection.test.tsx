@@ -27,27 +27,27 @@ vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, cb: (j: { sta
 import { LARGE_PAGE, LargeFilesSection } from "./LargeFilesSection";
 
 const rowsText = () => [...document.querySelectorAll(".crow .clean-name")].map((e) => e.textContent);
-const findBtn = () => document.querySelector(".btn-primary") as HTMLButtonElement; // teksnya berubah saat sibuk
+const findBtn = () => document.querySelector(".btn-primary") as HTMLButtonElement; // its text changes while busy
 
 describe("LargeFilesSection", () => {
   beforeEach(() => { reply = null; posts.length = 0; postErr = null; jobDone = null; });
   afterEach(cleanup);
 
-  it("belum pernah dipindai: ajakan mencari, tombol 'cari', tanpa daftar", async () => {
+  it("never scanned: a prompt to search, a 'find' button, no list", async () => {
     render(<LargeFilesSection />);
     await waitFor(() => expect(screen.getByText(/belum pernah dijalankan|has been run yet/)).toBeTruthy());
     expect(/Cari file besar|Find large files/.test(findBtn().textContent ?? "")).toBe(true);
     expect(document.querySelector(".crow")).toBeNull();
   });
 
-  it("menampilkan jalur, ukuran, umur, ringkasan, dan tidak punya tombol hapus", async () => {
+  it("shows path, size, age and summary, and has no delete button", async () => {
     reply = scanOf([row(0), row(1, 5e8, 0), row(2, 4e8, 1)]);
     render(<LargeFilesSection />);
     await waitFor(() => expect(rowsText().length).toBe(3));
     const ages = [...document.querySelectorAll(".crow .small.muted")].map((e) => e.textContent ?? "");
     expect(ages[0]).toMatch(/^(modified|diubah) .*(40|hari|days)/);
     expect(ages[1]).toMatch(/^(modified today|diubah hari ini)$/);
-    expect(ages[2]).toMatch(/^(modified|diubah) .*(1 day|1 hari)/); // tepat 1 hari bukan "hari ini"
+    expect(ages[2]).toMatch(/^(modified|diubah) .*(1 day|1 hari)/); // exactly 1 day is not "today"
     expect(ages[2]).not.toMatch(/today|hari ini/);
     expect(ages.join(" ")).not.toMatch(/created|dibuat/);
     expect(rowsText()[0]).toBe("~/Movies/film-0.mov");
@@ -57,7 +57,7 @@ describe("LargeFilesSection", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("pencarian: POST scan lalu memuat ulang daftar setelah job selesai", async () => {
+  it("search: POST scan, then reloads the list when the job is done", async () => {
     render(<LargeFilesSection />);
     await waitFor(() => expect(findBtn()).toBeTruthy());
     fireEvent.click(findBtn());
@@ -71,7 +71,7 @@ describe("LargeFilesSection", () => {
     expect(document.body.textContent).not.toMatch(/did not finish|tidak selesai/);
   });
 
-  it("pencarian yang gagal dikatakan, bukan diam seolah belum pernah dijalankan", async () => {
+  it("a failed search is reported, not kept silent as if it had never run", async () => {
     render(<LargeFilesSection />);
     await waitFor(() => expect(findBtn()).toBeTruthy());
     fireEvent.click(findBtn());
@@ -81,7 +81,7 @@ describe("LargeFilesSection", () => {
     expect(findBtn().disabled).toBe(false);
   });
 
-  it("daftar yang gagal dibaca bisa dicoba lagi dari tempatnya", async () => {
+  it("a list that could not be read can be retried in place", async () => {
     reply = new Error("putus");
     render(<LargeFilesSection />);
     const again = await screen.findByRole("button", { name: /Coba lagi|Try again|Retry/ });
@@ -90,7 +90,7 @@ describe("LargeFilesSection", () => {
     await waitFor(() => expect(rowsText().length).toBe(1));
   });
 
-  it("galat memulai pencarian ditampilkan dan tombol aktif kembali", async () => {
+  it("an error when starting the search is shown and the button is enabled again", async () => {
     postErr = new Error("hanya admin");
     render(<LargeFilesSection />);
     await waitFor(() => expect(findBtn()).toBeTruthy());
@@ -99,7 +99,7 @@ describe("LargeFilesSection", () => {
     expect(findBtn().disabled).toBe(false);
   });
 
-  it("tidak lengkap, folder tak terbaca, dan terpotong masing-masing diberi tahu", async () => {
+  it("incomplete, unreadable folder, and truncated are each reported", async () => {
     reply = scanOf([row(0)], { complete: false, unreadable: ["Desktop"], truncated: true });
     render(<LargeFilesSection />);
     await waitFor(() => expect(rowsText().length).toBe(1));
@@ -109,14 +109,14 @@ describe("LargeFilesSection", () => {
     expect(document.body.textContent).toMatch(/Only the largest 1|Hanya 1 terbesar/);
   });
 
-  it("lengkap dan bersih: tanpa peringatan; kosong: pesan tidak ada file", async () => {
+  it("complete and clean: no warning; empty: the message that there are no files", async () => {
     reply = scanOf([]);
     render(<LargeFilesSection />);
     await waitFor(() => expect(screen.getByText(/Tidak ditemukan file|No file of 200 MB/)).toBeTruthy());
     expect(document.querySelector(".alert")).toBeNull();
   });
 
-  it("berhalaman LARGE_PAGE baris per halaman", async () => {
+  it("paged, LARGE_PAGE rows per page", async () => {
     reply = scanOf(Array.from({ length: 20 }, (_, i) => row(i)));
     render(<LargeFilesSection />);
     await waitFor(() => expect(rowsText().length).toBe(LARGE_PAGE));
@@ -125,7 +125,7 @@ describe("LargeFilesSection", () => {
     await waitFor(() => expect(rowsText()[0]).toBe("~/Movies/film-8.mov"));
   });
 
-  it("salin jalur memakai clipboard dan melapor; gagal clipboard dilaporkan", async () => {
+  it("copy path uses the clipboard and says so; a clipboard failure is reported", async () => {
     reply = scanOf([row(0)]);
     const write = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
@@ -139,7 +139,7 @@ describe("LargeFilesSection", () => {
     await waitFor(() => expect(document.body.textContent).not.toMatch(/Disalin: ~|Copied: ~/));
   });
 
-  it("bentuk salah atau galat jaringan: pesan tak terbaca, tanpa undefined", async () => {
+  it("a wrong shape or a network error: the unreadable message, without undefined", async () => {
     for (const bad of ["x", { rows: [] }, { ...scanOf([row(0)]), complete: "ya" }, { ...scanOf([row(0)]), rows: [{ path: 1 }] }, new Error("putus")]) {
       reply = bad;
       const { unmount } = render(<LargeFilesSection />);
@@ -150,7 +150,7 @@ describe("LargeFilesSection", () => {
     }
   });
 
-  it("jalur yang disamarkan server tidak bisa disalin; jalur biasa tetap bisa", async () => {
+  it("a path masked by the server cannot be copied; a normal path still can", async () => {
     reply = scanOf([{ path: "~/.hermes/models/Qwen3.[disamarkan].gguf", bytes: 7e9, age_days: 1 }, row(1)]);
     render(<LargeFilesSection />);
     await waitFor(() => expect(rowsText().length).toBe(2));

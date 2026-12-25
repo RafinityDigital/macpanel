@@ -1,4 +1,4 @@
-"""lab uninstall: data database tidak pernah dihapus tanpa salinannya di backup akhir, dan versi mesin selain bawaan ikut dilepas."""
+"""lab uninstall: database data is never deleted without a copy in the final backup, and engine versions other than the default are removed too."""
 
 import io
 import json
@@ -14,13 +14,13 @@ DUMPS = {"mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz", "postgres
 
 
 def lab_backup(env, root=None, dumps=("mysql", "mariadb", "postgresql"), **last):
-    """`lab backup run` tiruan: folder bertanggal di lokasi aktif, dan catatan backup-last.json seperti cli/backup.sh."""
+    """Fake `lab backup run`: a dated folder in the active location, and the record backup-last.json like cli/backup.sh."""
 
     def run():
         ts = time.strftime("%Y%m%d-%H%M%S")
         d = (root / "macmini-backup" if root else env.mp / "backup/staging") / ts
         d.mkdir(parents=True)
-        (env.mp / "backup/.work").mkdir(exist_ok=True)  # selalu tersentuh, juga bila hasilnya di disk lain
+        (env.mp / "backup/.work").mkdir(exist_ok=True)  # always touched, also when the result goes to another disk
         for e in dumps:
             (d / DUMPS[e]).write_bytes(b"dump " + e.encode())
         rec = {"ok": True, "loc": str(root) if root else "internal", "name": ts, "at": int(time.time()), **last}
@@ -36,11 +36,11 @@ def level3(env, tmp_path, backup, rec=None):
     return rc, out.getvalue()
 
 
-# ---------------------------------------------------------------- backup akhir
+# ---------------------------------------------------------------- the final backup
 
 
 def test_final_backup_includes_the_dump_when_backups_go_to_another_disk(tmp_path):
-    """Lokasi backup di disk eksternal: ~/MacPanel/backup hanya berisi folder kerja. Backup akhir dulu "terverifikasi" tanpa satu pun dump."""
+    """Backup location on an external disk: ~/MacPanel/backup holds only work folders. The final backup used to be "verified" without a single dump."""
     env = tu.make_env(tmp_path)
     rc, out = level3(env, tmp_path, lab_backup(env, root=tmp_path / "disk"))
     assert rc == 0, out
@@ -78,7 +78,7 @@ def test_empty_data_folders_need_no_dump(tmp_path):
     assert level3(env, tmp_path, lab_backup(env, dumps=()))[0] == 0
 
 
-# ---------------------------------------------------------------- database yang tidak dikelola MacPanel
+# ---------------------------------------------------------------- databases that MacPanel does not manage
 
 
 def extra(env, tmp_path):
@@ -86,7 +86,7 @@ def extra(env, tmp_path):
 
 
 def test_a_database_macpanel_never_managed_is_left_alone(tmp_path):
-    """MySQL milik pengguna sendiri, dipasang sebelum MacPanel: kata sandinya tidak ada di db.env, jadi `lab backup` melewatinya."""
+    """The user's own MySQL, installed before MacPanel: its password is not in db.env, so `lab backup` skips it."""
     env = tu.make_env(tmp_path)
     (env.brew / "var/postgresql@17/PG_VERSION").write_text("17")
     (env.home / ".config/macminiops/db.env").write_text("# komentar\nPOSTGRES_PASSWORD='x'\nMYSQL_ROOT_PASSWORD=\n")
@@ -103,7 +103,7 @@ def test_a_database_macpanel_never_managed_is_left_alone(tmp_path):
 
 
 def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
-    """postgresql@14 milik pengguna di samping 17 milik panel. pg_dumpall hanya memuat 17, jadi berkas dumpnya ada tetapi bukan salinan klaster 14."""
+    """The user's postgresql@14 next to the panel's 17. pg_dumpall contains only 17, so its dump file exists but is not a copy of cluster 14."""
     env = tu.make_env(tmp_path)
     for n in ("postgresql", "postgresql@14", "postgresql@17"):
         (env.brew / "var" / n).mkdir(parents=True, exist_ok=True)
@@ -115,11 +115,11 @@ def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
     env.formulas.add("postgresql@14")
     env.services.add("postgresql@14")
     plan = U.build_plan(env, 3, str(tmp_path / "o"))
-    assert not [s for s in plan if "postgresql@14" in json.dumps(s)], "layanan, paket, dan datanya tidak disentuh"
+    assert not [s for s in plan if "postgresql@14" in json.dumps(s)], "its service, package and data must not be touched"
     assert str(env.brew / "var/postgresql@14") in tu.show(env, 3, plan).split("Tetap ada")[1]
     rc, out = level3(env, tmp_path, lab_backup(env))
     assert rc == 0 and (env.brew / "var/postgresql@14/PG_VERSION").read_text() == "14", out
-    # sesudah `lab db switch pgsql 18`, klaster 18 milik panel dan ikut dump
+    # after `lab db switch pgsql 18`, cluster 18 belongs to the panel and is part of the dump
     (env.brew / "var/postgresql@18").mkdir()
     (env.brew / "var/postgresql@18/PG_VERSION").write_text("18")
     (env.home / ".config/macminiops").mkdir(parents=True, exist_ok=True)
@@ -129,11 +129,11 @@ def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
 
 
 def test_cloudflared_stays_while_your_own_tunnel_uses_it(tmp_path):
-    """`cloudflared service install` untuk SSH dari jauh memakai paket yang sama dengan `lab public`. Mencopotnya memutus akses itu sesudah reboot."""
+    """`cloudflared service install` for SSH from outside uses the same package as `lab public`. Removing it cuts off that access after a reboot."""
     env = tu.make_env(tmp_path)
     env.formulas.add("cloudflared")
     gone = lambda: any(s["op"] == "exec" and s["argv"][-1] == "cloudflared" for s in U.build_plan(env, 3, str(tmp_path / "o")))
-    assert not extra(env, tmp_path)["own_tunnel"] and gone(), "hanya dipakai lab public: ikut dicopot"
+    assert not extra(env, tmp_path)["own_tunnel"] and gone(), "used only by lab public: should be removed too"
     (env.home / ".cloudflared").mkdir()
     (env.home / ".cloudflared/config.yml").write_text("tunnel: rumah\n")
     env.own_tunnel = extra(env, tmp_path)["own_tunnel"]
@@ -141,11 +141,11 @@ def test_cloudflared_stays_while_your_own_tunnel_uses_it(tmp_path):
     assert "cloudflared" in tu.show(env, 3, U.build_plan(env, 3, str(tmp_path / "o"))).split("Tetap ada")[1]
 
 
-# ---------------------------------------------------------------- versi lain
+# ---------------------------------------------------------------- other versions
 
 
 def test_other_database_versions_and_apache_are_stopped_and_removed_too(tmp_path):
-    """`lab db switch` dan seri PHP baru mengganti nama paket, layanan, dan folder datanya."""
+    """`lab db switch` and a new PHP series change the names of packages, services and data folders."""
     env = tu.make_env(tmp_path)
     new = ["mysql@9.4", "postgresql@18", "mariadb@12.1", "php@8.6", "httpd"]
     for d in ("mysql-9.4", "mariadb-12.1", "mariadb", "postgresql@18", "postgresql@18.fresh-20260101-000000", "mysql-notes", "db/redis"):
@@ -161,7 +161,7 @@ def test_other_database_versions_and_apache_are_stopped_and_removed_too(tmp_path
     assert {*new, "cloudflared", "smartmontools"} <= removed and "caddy" not in removed
     data = {Path(s["path"]).relative_to(env.brew / "var").as_posix() for s in plan if s["op"] == "rm" and s["path"].startswith(str(env.brew / "var"))}
     assert {"mysql", "mysql-9.4", "mariadb", "mariadb-12.1", "postgresql@17", "postgresql@18", "postgresql@18.fresh-20260101-000000", "db/redis"} <= data
-    assert "mysql-notes" not in data, "folder yang bukan buatan Homebrew atau MacPanel tidak disentuh"
+    assert "mysql-notes" not in data, "a folder that neither Homebrew nor MacPanel made must not be touched"
     with pytest.raises(U.UninstallError, match="backup-dir"):
         U.build_plan(env, 3, str(env.brew / "var/mysql-9.4/x"))
 
@@ -178,12 +178,12 @@ def test_redis_data_is_in_the_final_backup_before_it_goes(tmp_path):
 def test_every_log_macpanel_writes_is_removed_by_level_3():
     src = "".join(p.read_text() for p in Path(U.__file__).parent.glob("*.py") if p.name != "uninstall.py")
     names = set(re.findall(r"\b(macminiops-[a-z-]+\.log|(?:mysql|mariadb|colima|9router|uptime-kuma|panel|regproxy)\.log)\b", src))
-    root = {"macminiops-pf-block.log", "macminiops-fw-helper.log", "macminiops-pf-rustdesk.log"}  # /var/log, dihapus lewat sudo
+    root = {"macminiops-pf-block.log", "macminiops-fw-helper.log", "macminiops-pf-rustdesk.log"}  # /var/log, removed through sudo
     assert len(names) > 12 and names - root - {n for v in U.LOG_FILES.values() for n in v} == set()
 
 
 def test_the_plan_names_other_programs_only_when_they_are_here(tmp_path, monkeypatch):
-    """Rencana uninstall di Mac pengguna lain tidak menyebut program yang tidak ia kenal."""
+    """The uninstall plan on another user's Mac does not mention programs that user does not know."""
     env = tu.make_env(tmp_path)
     monkeypatch.setattr(U, "RUSTDESK_APP", tmp_path / "RustDesk.app")
     (env.home / ".hermes").rmdir() if (env.home / ".hermes").is_dir() else None
@@ -196,11 +196,11 @@ def test_the_plan_names_other_programs_only_when_they_are_here(tmp_path, monkeyp
     assert "aplikasi RustDesk" in text and "Hermes: ~/.hermes" in text
 
 
-# ---------------------------------------------------------------- folder kerja
+# ---------------------------------------------------------------- the work folder
 
 
 def test_your_own_files_in_the_work_folder_are_left_alone(tmp_path):
-    """Isi ~/MacPanel yang bukan buatan panel tidak masuk backup akhir, tetapi dulu ikut terhapus bersama foldernya."""
+    """Things in ~/MacPanel that the panel did not make are not in the final backup, but used to be deleted along with the folder."""
     env = tu.make_env(tmp_path)
     (env.mp / "proyek-lain").mkdir()
     (env.mp / "proyek-lain/kode.txt").write_text("asli")
@@ -218,7 +218,7 @@ def test_your_own_files_in_the_work_folder_are_left_alone(tmp_path):
 
 @pytest.mark.parametrize("where", ["rumah", "induk rumah", "rumah lewat tautan"])
 def test_a_work_folder_that_holds_your_home_is_refused_before_anything_changes(tmp_path, where):
-    """MACPANEL_HOME bebas diisi. Folder yang memuat folder rumah tidak boleh sampai ke langkah hapus."""
+    """MACPANEL_HOME can be set to anything. A folder that contains the home folder must not get as far as the delete step."""
     env = tu.make_env(tmp_path)
     link = tmp_path / "tautan"
     link.symlink_to(env.home)
@@ -227,11 +227,11 @@ def test_a_work_folder_that_holds_your_home_is_refused_before_anything_changes(t
         U.build_plan(env, 3, str(tmp_path / "o"))
     with pytest.raises(U.UninstallError):
         U.guard_path(env, env.mp)
-    U.build_plan(env, 1)  # tingkat 1 dan 2 tidak menghapus folder kerjanya
+    U.build_plan(env, 1)  # levels 1 and 2 do not delete the work folder
 
 
 def test_a_linked_work_folder_says_where_the_files_stay(tmp_path):
-    """~/MacPanel berupa tautan ke disk lain: yang dihapus hanya tautannya."""
+    """~/MacPanel is a link to another disk: only the link is deleted."""
     env = tu.make_env(tmp_path)
     real = tmp_path / "disk/MacPanel"
     real.parent.mkdir()
@@ -243,7 +243,7 @@ def test_a_linked_work_folder_says_where_the_files_stay(tmp_path):
 
 
 def test_the_work_folder_lines_have_english(tmp_path, monkeypatch):
-    """Langkah per folder hanya muncul bila ada berkas Anda sendiri, jadi tidak terlihat oleh tes rencana berbahasa Inggris yang umum."""
+    """The per-folder step appears only when there are files of your own, so the general test of the English plan does not see it."""
     monkeypatch.setattr(U, "LANG", "en")
     env = tu.make_env(tmp_path)
     env.strangers = ["CHANGELOG.md", "proyek-lain"]

@@ -10,8 +10,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Aksi cepat yang datang selagi aksi panjang berjalan dulu menunggu sampai selesai (bisa 30 menit) tanpa penjelasan, lalu tetap dijalankan walau halamannya
-// sudah ditutup: situs terhapus lama setelah pemiliknya mengira tombolnya tidak bekerja.
+// A quick action that came in while a long action was running used to wait until that finished (up to 30 minutes) without any explanation, and then ran even if
+// the page had been closed: a site was deleted long after its owner thought the button did not work.
 func TestQuickActionGivesUpInsteadOfRunningLongAfterItWasAsked(t *testing.T) {
 	old := core.QuickWait
 	t.Cleanup(func() { core.QuickWait = old })
@@ -29,14 +29,14 @@ func TestQuickActionGivesUpInsteadOfRunningLongAfterItWasAsked(t *testing.T) {
 		}
 	}
 	if _, b := o.GetJSON("/api/jobs"); strings.Contains(b, "site_remove") {
-		t.Errorf("aksi yang tidak dijalankan tercatat sebagai pekerjaan: %s", b)
+		t.Errorf("an action that was not run is recorded as a job: %s", b)
 	}
 	o.App.BG.Wait()
 	if strings.Contains(o.Calls(), "[remove]") {
-		t.Error("situs tetap dihapus belakangan")
+		t.Error("the site was still deleted later")
 	}
 	core.QuickWait = 5 * time.Second
 	if c, b := o.Post("/api/sites/demo/remove", `{"confirm":"demo"}`); c != 200 {
-		t.Errorf("setelah selesai harus jalan lagi: %d %s", c, b)
+		t.Errorf("should work again after the long action finished: %d %s", c, b)
 	}
 }

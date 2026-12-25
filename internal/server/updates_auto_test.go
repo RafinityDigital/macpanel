@@ -24,17 +24,17 @@ func TestSameUpdateIsNotQueuedTwice(t *testing.T) {
 	}
 	id := testenv.JobID(t, b)
 	if c, b := o.Post("/api/updates/apply", body); c != 409 || !strings.Contains(b, "err.updates.already_queued") {
-		t.Fatalf("target sama saat masih berjalan harus 409: %d %s", c, b)
+		t.Fatalf("the same target while it is still running should return 409: %d %s", c, b)
 	}
 	c, b = o.Post("/api/updates/apply", `{"target":"gh","confirm":"gh"}`)
 	if c != 202 {
-		t.Fatalf("target lain boleh antre: %d %s", c, b)
+		t.Fatalf("another target should be allowed to queue: %d %s", c, b)
 	}
 	other := testenv.JobID(t, b)
 	o.WaitJob(id)
 	o.WaitJob(other)
 	if c, b := o.Post("/api/updates/apply", body); c != 202 {
-		t.Fatalf("setelah selesai boleh lagi: %d %s", c, b)
+		t.Fatalf("should be allowed again once it has finished: %d %s", c, b)
 	} else {
 		o.WaitJob(testenv.JobID(t, b))
 	}
@@ -45,12 +45,12 @@ func TestUpdateListIsFreshAfterAnUpdateJob(t *testing.T) {
 	o.Stepup()
 	_, b := o.Post("/api/updates/apply", `{"target":"zz-slow","confirm":"zz-slow"}`)
 	id := testenv.JobID(t, b)
-	o.GetJSON("/api/updates") // dibaca saat job berjalan: tidak boleh bertahan setelah job selesai
+	o.GetJSON("/api/updates") // read while the job is running: must not survive the end of the job
 	n := strings.Count(o.Calls(), "[update][check]")
 	o.WaitJob(id)
 	o.GetJSON("/api/updates")
 	if strings.Count(o.Calls(), "[update][check]") != n+1 {
-		t.Fatal("daftar lama masih dipakai setelah pembaruan selesai")
+		t.Fatal("the old list is still used after the update finished")
 	}
 }
 
@@ -65,7 +65,7 @@ func TestNoBackupConsentIsExplicitAndScoped(t *testing.T) {
 	_, b := o.Post("/api/updates/apply", `{"target":"gh","confirm":"gh"}`)
 	o.WaitJob(testenv.JobID(t, b))
 	if strings.Contains(o.Calls(), "--no-backup") {
-		t.Fatal("tanpa persetujuan, --no-backup tidak boleh dikirim")
+		t.Fatal("--no-backup must not be sent without consent")
 	}
 	_, b = o.Post("/api/updates/apply", `{"target":"gh","confirm":"gh","no_backup":true}`)
 	o.WaitJob(testenv.JobID(t, b))
@@ -78,10 +78,10 @@ func TestAutoUpdateSettingsAreStrict(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	good := `{"enabled":true,"mode":"install","every":"weekly","day":"sun","time":"04:00"}`
 	if c, b := o.Post("/api/updates/auto", good); c != 403 || !strings.Contains(b, "kata sandi ulang") {
-		t.Fatalf("tanpa step-up: %d %s", c, b)
+		t.Fatalf("without step-up: %d %s", c, b)
 	}
 	if c, _ := o.Post("/api/updates/auto/ack", `{}`); c != 403 {
-		t.Fatalf("ack tanpa step-up: %d", c)
+		t.Fatalf("ack without step-up: %d", c)
 	}
 	o.Stepup()
 	before := o.Calls()
@@ -101,7 +101,7 @@ func TestAutoUpdateSettingsAreStrict(t *testing.T) {
 		}
 	}
 	if o.Calls() != before {
-		t.Fatal("lab terpanggil oleh masukan buruk")
+		t.Fatal("lab was called with bad input")
 	}
 	c, b := o.Post("/api/updates/auto", good)
 	if c != 200 || !strings.Contains(b, `"state":"on"`) {
@@ -119,7 +119,7 @@ func TestParseAutoDropsForeignValues(t *testing.T) {
 	base := `"mode":"install","every":"weekly","day":"sun","time":"04:00","state":"on"`
 	for _, bad := range []string{`x`, `{}`, `{"mode":"x","every":"weekly","day":"sun","time":"04:00","state":"on"}`, strings.Replace("{"+base+"}", `"on"`, `"hacked"`, 1)} {
 		if _, err := updates.ParseAuto(bad); err == nil {
-			t.Errorf("harus ditolak: %s", bad)
+			t.Errorf("should be rejected: %s", bad)
 		}
 	}
 	s, err := updates.ParseAuto("{" + base + `,"hold":{"at":1,"name":"<b>"},"last":{"id":1,"result":"ok","why":"evil","installed":[{"name":"gh","from":"1","to":"2"},{"name":"<script>","from":"1","to":"2"}],"skipped":[{"name":"Visual Studio","from":"1","to":"2","reason":"evil","names":["a;b","php"]},{"name":"x","from":"$(id)","to":"2"}]}}`)
@@ -130,7 +130,7 @@ func TestParseAutoDropsForeignValues(t *testing.T) {
 		t.Fatalf("%+v %+v", s.Last, s.Hold)
 	}
 	if s, err := updates.ParseAuto("{" + base + `,"last":{"id":1,"result":"evil"}}`); err != nil || s.Last != nil {
-		t.Fatalf("hasil asing harus dibuang: %+v %v", s.Last, err)
+		t.Fatalf("an unknown result should be dropped: %+v %v", s.Last, err)
 	}
 }
 
@@ -173,7 +173,7 @@ func TestFailedJobsCarryOneLineReason(t *testing.T) {
 	o.App.Store.AddJob("u", "update_apply gh", "ok", "lab: bukan alasan", 0, now)
 	_, b := o.GetJSON("/api/jobs")
 	if !strings.Contains(b, `"reason":"lab: x di-pin"`) || strings.Contains(b, "bukan alasan") || strings.Contains(b, "rahasia di log") {
-		t.Fatalf("daftar job: %s", b)
+		t.Fatalf("job list: %s", b)
 	}
 }
 
@@ -195,7 +195,7 @@ func TestAutoUpdateSendsOneSummaryPerRun(t *testing.T) {
 	now := app.Now()
 	overview.AutoUpdateTick(app, now)
 	if n.f.n() != 0 {
-		t.Fatal("tanpa berkas status tidak ada pesan")
+		t.Fatal("there should be no message without a status file")
 	}
 	run := func(id, result, extra string, push string) string {
 		return `{"last":{"id":` + id + `,"at":5,"ended":` + strconv.FormatInt(now.Unix(), 10) + `,"result":"` + result + `","push":` + push + extra + `}`
@@ -207,8 +207,8 @@ func TestAutoUpdateSendsOneSummaryPerRun(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		overview.AutoUpdateTick(app, now.Add(time.Duration(i)*time.Minute))
 	}
-	if n.f.n() != 2 { // satu gagal terkirim, satu berhasil
-		t.Fatalf("satu jalan = satu pesan (dicoba lagi bila gagal kirim): %d", n.f.n())
+	if n.f.n() != 2 { // one failed to send, one succeeded
+		t.Fatalf("one run = one message (tried again when sending fails): %d", n.f.n())
 	}
 	if m := n.f.last(); !strings.Contains(m.Body, "gh 1.1") || !strings.Contains(m.Body, "1 pembaruan menunggu") {
 		t.Fatalf("%+v", m)
@@ -216,16 +216,16 @@ func TestAutoUpdateSendsOneSummaryPerRun(t *testing.T) {
 	writeAuto(t, app.Home, run("2", "ok", "", "false")+`}`)
 	overview.AutoUpdateTick(app, now)
 	if n.f.n() != 2 {
-		t.Fatal("tidak ada yang baru: tidak ada pesan")
+		t.Fatal("nothing new: there should be no message")
 	}
 	writeAuto(t, app.Home, run("3", "failed", `,"failed":{"name":"gh","from":"1.0","to":"1.1","why":"partial"}`, "true")+`,"hold":{"at":5,"name":"gh"}}`)
 	overview.AutoUpdateTick(app, now)
 	overview.AutoUpdateTick(app, now)
 	if n.f.n() != 3 || n.f.last().Priority != "high" {
-		t.Fatalf("gagal: satu pesan penting: %d %+v", n.f.n(), n.f.last())
+		t.Fatalf("failed: there should be one important message: %d %+v", n.f.n(), n.f.last())
 	}
 	_, a := o.GetJSON("/api/audit?q=update_auto_run")
 	if strings.Count(a, `"action":"update_auto_run"`) != 3 {
-		t.Fatalf("tiap jalan tercatat tepat sekali: %s", a)
+		t.Fatalf("every run should be recorded exactly once: %s", a)
 	}
 }

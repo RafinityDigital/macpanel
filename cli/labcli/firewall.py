@@ -1,14 +1,14 @@
-"""lab firewall: tutup port dari jaringan rumah (LAN) lewat pf, tanpa panel memegang hak root.
+"""lab firewall: close ports to the home network (LAN) with pf, without the panel holding root rights.
 
-Model keamanan: perintah ini dijalankan USER di terminal; sudo dipanggil per langkah dengan argumen tetap (tanpa shell dari string).
-Yang berjalan sebagai root hanyalah loader milik root di /usr/local/libexec (disalin dengan `install`, bukan dari folder user)
-dan berkas daftar port milik root. Panel hanya menampilkan perintahnya.
+Security model: the USER runs this command in a terminal; sudo is called per step with fixed arguments (no shell built from a string).
+What runs as root is only the loader owned by root in /usr/local/libexec (copied with `install`, not from a user folder), with the port list file owned
+by root. The panel only shows the commands.
 
-Aturan per port: loopback boleh; tailnet (IPv4 dan IPv6, lewat antarmuka Tailscale) boleh bila mode `tailnet`; sisanya diblokir
-(TCP dan UDP). Saat boot, loader memblokir DULU baru menunggu Tailscale, jadi tidak ada celah terbuka.
+Rule per port: loopback is allowed; the tailnet (IPv4 and IPv6, through the Tailscale interface) is allowed in `tailnet` mode; everything else is blocked
+(TCP and UDP). At boot the loader blocks FIRST and only then waits for Tailscale, so there is no open gap.
 
-Anchor `macminiops-block` berbagi /etc/pf.macminiops.conf dengan kunci RustDesk (anchor `macminiops-rustdesk`), jadi keduanya
-tidak saling menimpa saat `pfctl -f`.
+The anchor `macminiops-block` shares /etc/pf.macminiops.conf with the RustDesk lock (anchor `macminiops-rustdesk`), so that the two do not overwrite each
+other on `pfctl -f`.
 """
 
 import os
@@ -38,7 +38,7 @@ HELPER_BIN = "/usr/local/libexec/macminiops-fwhelper"
 HELPER_CONF = "/etc/macminiops-fw.conf"
 HELPER_LABEL = "com.macminiops.fw-helper"
 HELPER_PLIST = f"/Library/LaunchDaemons/{HELPER_LABEL}.plist"
-HELPER_VERSION = 1  # harus sama dengan fwhelper.Version di Go
+HELPER_VERSION = 1  # must be the same as fwhelper.Version in Go
 LEGACY_RUSTDESK = {"anchor_file": f"/etc/pf.anchors/{RUSTDESK_ANCHOR}", "plist": "/Library/LaunchDaemons/com.macminiops.pf-rustdesk.plist", "loader": "/usr/local/libexec/macminiops-pf-rustdesk"}
 RUSTDESK_PORTS = (21118, 21119)
 PROTECTED_NONE = {53: "DNS situs lokal", 80: "nginx (situs dan panel)", 443: "nginx (situs dan panel)", 9100: "panel", 9101: "webhook panel", 41641: "Tailscale"}
@@ -52,8 +52,8 @@ ROOT_UID = 0
 
 
 def need_root_folder(path):
-    """Program root hanya aman di folder yang seluruhnya milik root. Di Mac yang /usr/local-nya pernah di-chown ke akun biasa (saran umum untuk npm dan
-    Homebrew Intel), program apa pun di akun itu bisa mengganti berkasnya, dan penggantinya dijalankan sebagai root saat boot berikutnya."""
+    """A program for root is only safe in a folder that belongs entirely to root. On a Mac whose /usr/local was once chowned to an ordinary account (common
+    advice for npm and Intel Homebrew), any program of that account can replace the file, and the replacement runs as root at the next boot."""
     p = os.path.dirname(path)
     while p != "/":
         if os.path.lexists(p):
@@ -68,7 +68,7 @@ def valid_port(p):
 
 
 def parse_ports(text):
-    """`port mode` per baris; baris kosong dan #komentar dilewati. Kesalahan = FirewallError (jangan menebak isi berkas keamanan)."""
+    """`port mode` per line; empty lines and #comments are skipped. A mistake = FirewallError (do not guess the content of a security file)."""
     out = {}
     for n, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
@@ -90,7 +90,7 @@ def render_ports(ports):
 
 
 def render_anchor(ports, tsif):
-    """Isi anchor. Harus identik dengan keluaran loader (dijaga tes)."""
+    """Content of the anchor. Must be identical to the output of the loader (guarded by a test)."""
     lines = ["pass in quick on lo0 all"]
     for p in sorted(ports):
         if ports[p] == "tailnet" and tsif:
@@ -196,7 +196,7 @@ def render_plist():
 
 
 def build_conf(existing, base):
-    """Konfigurasi pf utama = (konfigurasi yang ada, atau bawaan sistem) + anchor kita. Idempoten."""
+    """The main pf configuration = (the existing configuration, or the system default) + the anchor of the panel. Idempotent."""
     text = existing if existing is not None else base
     marker = f'anchor "{ANCHOR}"'
     if marker in text:
@@ -218,7 +218,7 @@ def check_port_args(port, mode):
 
 
 def pf_syntax_ok(anchor_text):
-    """Validasi sintaks aturan dengan `pfctl -n` (tanpa root, tanpa memuat apa pun). Mengembalikan (ok, pesan)."""
+    """Validate the syntax of the rules with `pfctl -n` (no root, loads nothing). Returns (ok, message)."""
     with tempfile.NamedTemporaryFile("w", suffix=".anchor", delete=False) as f:
         f.write(anchor_text)
         name = f.name
@@ -239,7 +239,7 @@ def read_ports_file(path=PORTS_FILE):
 
 
 def guarded_listing():
-    """Port yang dicakup aturan block di anchor milik kita (bukti TERTULIS, bukan AKTIF)."""
+    """Ports covered by block rules in the anchor of the panel (proves WRITTEN, not ACTIVE)."""
     from labcli.exposure import pf_guarded_ports
 
     return sorted(pf_guarded_ports())
@@ -250,7 +250,7 @@ class HelperUnavailable(FirewallError):
 
 
 def helper_call(req, sock=HELPER_SOCK, timeout=8):
-    """Satu permintaan JSON ke helper root lewat socket Unix (tanpa sudo). HelperUnavailable bila helper belum terpasang/jalan."""
+    """One JSON request to the root helper through a Unix socket (no sudo). HelperUnavailable when the helper is not installed/running."""
     import json
     import socket
 
@@ -278,8 +278,8 @@ def helper_call(req, sock=HELPER_SOCK, timeout=8):
 
 
 def helper_info(call=None):
-    """Keadaan helper untuk `status`: terpasang, terjangkau, versi, port AKTIF di kernel (hanya helper root yang bisa membuktikannya)."""
-    call = call or helper_call  # dicari saat dijalankan (bukan saat definisi) agar bisa diganti pada tes
+    """State of the helper for `status`: installed, reachable, version, ports ACTIVE in the kernel (only the root helper can prove that)."""
+    call = call or helper_call  # looked up at run time (not at definition time) so that tests can replace it
     info = {"installed": os.path.exists(HELPER_BIN), "reachable": False, "version": None, "outdated": False, "pf_enabled": None, "active": [], "pending": None, "error": ""}
     try:
         r = call({"op": "status"})
@@ -310,12 +310,12 @@ def status():
 
 
 class Runner:
-    """Menjalankan langkah sudo. Dipisah supaya perencanaan bisa diuji dan --dry-run tidak menyentuh apa pun."""
+    """Runs the sudo steps. Separate, so that the planning can be tested and --dry-run touches nothing."""
 
     def __init__(self, dry=False, out=sys.stdout, password=None):
         self.dry, self.out = dry, out
         self.tmp = []
-        self.password = password  # hanya di memori; tidak pernah dicetak, disimpan, atau dimasukkan ke argumen proses
+        self.password = password  # only in memory; never printed, stored or put into process arguments
 
     def say(self, *a):
         print(*a, file=self.out)
@@ -333,7 +333,7 @@ class Runner:
         if self.dry:
             return subprocess.CompletedProcess(full, 0, "", "")
         if self.password is not None:
-            # password lewat stdin (sudo -S), BUKAN argumen/env; keluaran ditangkap supaya prompt tidak bocor ke log
+            # the password goes through stdin (sudo -S), NOT through arguments/env; the output is captured so that the prompt does not leak into a log
             r = subprocess.run(["sudo", "-S", "-p", "", *argv], text=True, input=self.password + "\n", capture_output=True)
         else:
             r = subprocess.run(full, text=True, capture_output=capture)
@@ -350,8 +350,8 @@ class Runner:
 
 
 def install_plan(ports, run, base_conf_text=None, migrate_rustdesk=False):
-    """Urutan aman: pasang loader+daftar port, tulis anchor, validasi konfigurasi baru SEBELUM mengganti yang lama (dengan cadangan),
-    muat, lalu daftarkan daemon boot. Gagal di tengah tidak meninggalkan konfigurasi pf rusak."""
+    """A safe order: install the loader+port list, write the anchor, validate the new configuration BEFORE replacing the old one (with a backup), load it,
+    then register the boot daemon. A failure halfway leaves no broken pf configuration behind."""
     if not run.dry:
         need_root_folder(LOADER)
     ts = time.strftime("%Y%m%d-%H%M%S")
@@ -407,13 +407,13 @@ def render_helper_plist():
 
 
 def strip_rustdesk(conf_text):
-    """Buang baris anchor kunci RustDesk lama dari konfigurasi pf (sekarang dikelola sebagai aturan biasa di daftar port)."""
+    """Remove the anchor lines of the old RustDesk lock from the pf configuration (it is now managed as an ordinary rule in the port list)."""
     return "".join(ln for ln in conf_text.splitlines(keepends=True) if RUSTDESK_ANCHOR not in ln)
 
 
 def install_helper_plan(ports, run, helper_src, uid, migrate_rustdesk=False):
-    """Pasang SEMUANYA sekali (butuh sudo, password diketik di terminal): loader baru, daftar port, daemon boot, helper root.
-    Setelah ini blokir/izinkan port dari panel atau `lab firewall block` tidak lagi butuh sudo."""
+    """Install EVERYTHING once (needs sudo, the password is typed in the terminal): the new loader, the port list, the boot daemon, the root helper.
+    After this, blocking/allowing a port from the panel or with `lab firewall block` no longer needs sudo."""
     if not os.path.isfile(helper_src):
         raise FirewallError(f"biner helper tidak ada: {helper_src} (jalankan: make build)")
     ports = dict(ports)
@@ -431,7 +431,7 @@ def install_helper_plan(ports, run, helper_src, uid, migrate_rustdesk=False):
 
 
 def verify(ports, run, rustdesk=True):
-    """Bukti AKTIF: pf menyala dan aturan benar-benar termuat di kernel. Butuh sudo."""
+    """Proof of ACTIVE: pf is on and the rules are really loaded in the kernel. Needs sudo."""
     problems = []
     r = run.sudo("status pf", ["/sbin/pfctl", "-s", "info"], tolerate=True, capture=True)
     enabled = "Status: Enabled" in (r.stdout or "")
@@ -455,7 +455,7 @@ def verify(ports, run, rustdesk=True):
 
 
 def helper_set(port, mode, revert=0, call=None):
-    """Ubah satu aturan lewat helper (tanpa sudo). Mengembalikan jawaban helper; FirewallError bila ditolak."""
+    """Change one rule through the helper (no sudo). Returns the answer of the helper; FirewallError when it is refused."""
     call = call or helper_call
     req = {"op": "set", "port": port, "mode": mode}
     if revert:
@@ -472,7 +472,7 @@ EXIT_BAD_PASSWORD = 3
 
 
 def check_sudo_password(pw, runner=subprocess.run):
-    """Uji password tanpa menjalankan apa pun yang berubah. `sudo -k` dulu agar kredensial tersimpan tidak meloloskan password salah."""
+    """Test the password without running anything that makes a change. `sudo -k` first, so that cached credentials do not let a wrong password pass."""
     if not pw or "\n" in pw or "\x00" in pw or len(pw) > 256:
         return False
     runner(["sudo", "-k"], capture_output=True)
@@ -488,7 +488,7 @@ def read_password_stdin(stream=None):
 
 
 def cmd_uninstall(a, run):
-    """Hapus helper dan SEMUA aturan. Lewat helper (tanpa sudo); bila helper tidak ada, jalur sudo manual."""
+    """Remove the helper and ALL rules. Through the helper (no sudo); when there is no helper, the manual sudo path."""
     if not run.dry:
         try:
             r = helper_call({"op": "uninstall"})
@@ -594,7 +594,7 @@ def firewall_cmd(a):
         elif port not in ports:
             raise FirewallError(f"port {port} tidak ada di daftar blokir (lab firewall status)")
         if not run.dry:
-            try:  # jalur utama: helper root (tanpa sudo, tanpa password)
+            try:  # main path: the root helper (no sudo, no password)
                 r = helper_set(port, mode, getattr(a, "revert_after", 0) or 0)
             except HelperUnavailable:
                 pass

@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Dir adalah satu direktif nginx (dengan blok bila Open).
+// Dir is one nginx directive (with a block when Open).
 type Dir struct {
 	Name  string
 	Args  []string
@@ -28,8 +28,8 @@ func isDelim(r rune) bool {
 	return r == ' ' || r == '\t' || r == '\r' || r == '\n' || r == ';' || r == '{' || r == '}'
 }
 
-// parseNginx adalah parser ketat yang meniru aturan token nginx (komentar hanya di awal token,
-// backslash mengutip karakter berikutnya, kutip ' dan "). Apa pun yang tidak jelas ditolak (fail-closed).
+// parseNginx is a strict parser that mirrors the token rules of nginx (quotes ' and ", a backslash quotes the next character, a comment only at the start of a
+// token). Anything unclear is rejected (fail-closed).
 func parseNginx(src string) ([]*Dir, error) {
 	if len(src) > maxConfSize {
 		return nil, errors.New("config terlalu besar (maks 64 KB)")
@@ -165,11 +165,11 @@ var rewriteOK = regexp.MustCompile(`^[A-Za-z0-9_\-./^$()*+?|\[\]:%=&~,@!]+$`)
 
 var uriVar = regexp.MustCompile(`\$([A-Za-z0-9_]+)`)
 
-// Nilainya sudah dinormalkan nginx atau tidak bisa memuat "/" dari pengunjung.
+// The value is already normalized by nginx or cannot contain a "/" from the visitor.
 var uriVarOK = regexp.MustCompile(`^(uri|document_uri|host|server_name|scheme|[1-9])$`)
 
-// leavesRoot: nginx menyambung nilai ini ke root apa adanya. ".." atau variabel yang isinya dikirim pengunjung ($arg_x, $http_x) membuatnya
-// menyajikan berkas mana pun milik akun ini, jadi memeriksa `root` saja tidak cukup. Bagian sesudah "?" hanya query string.
+// leavesRoot: nginx appends this value to root as it is. ".." or a variable whose content is sent by the visitor ($arg_x, $http_x) makes it serve any file that
+// belongs to this account, so checking `root` alone is not enough. The part after "?" is only the query string.
 func leavesRoot(x string) bool {
 	x, _, _ = strings.Cut(strings.ReplaceAll(x, "$is_args", "?"), "?")
 	for _, seg := range strings.Split(x, "/") {
@@ -195,7 +195,7 @@ type policy struct {
 	host string
 }
 
-// direktif yang BOLEH. Selain ini ditolak (include, load_module, if, set, map, upstream, perl/lua/js, allow, deny, alias, error_log, dll).
+// directives that are ALLOWED. Anything else is rejected (include, load_module, if, set, map, upstream, perl/lua/js, allow, deny, alias, error_log, etc).
 var allowedDirs = map[string]bool{
 	"server": true, "listen": true, "server_name": true, "http2": true, "include": true, "ssl_certificate": true, "ssl_certificate_key": true,
 	"location": true, "root": true, "index": true, "return": true, "rewrite": true, "try_files": true, "client_max_body_size": true,
@@ -253,7 +253,7 @@ func (p *policy) server(s *Dir) error {
 }
 
 func (p *policy) block(ds []*Dir, inServer bool) error {
-	// Blok yang punya allow/deny harus berakhir dengan 'deny all'; kalau tidak, blok location bisa membuka akses di luar tailnet.
+	// A block with allow/deny must end with 'deny all'; otherwise a location block can open access from outside the tailnet.
 	var lastACL *Dir
 	for _, d := range ds {
 		if d.Name == "allow" || d.Name == "deny" {
@@ -308,7 +308,7 @@ func (p *policy) one(d *Dir) error {
 			return bad(d, "nama pertama harus tepat "+p.host+" (maks 10 domain tambahan)")
 		}
 		for _, al := range d.Args[1:] {
-			if al == "*."+p.host { // addsite.sh --wildcard: subdomain milik situs ini sendiri
+			if al == "*."+p.host { // addsite.sh --wildcard: a subdomain of this site itself
 				continue
 			}
 			if !aliasValid(a, al) {
@@ -387,7 +387,7 @@ func (p *policy) one(d *Dir) error {
 			return bad(d, "SCRIPT_FILENAME harus $realpath_root$fastcgi_script_name")
 		}
 		if n == "PATH_TRANSLATED" && d.Args[1] != "$realpath_root$fastcgi_path_info" && d.Args[1] != "$document_root$fastcgi_path_info" {
-			return bad(d, "parameter "+n+" dilarang") // PHP-FPM menjalankan berkas ini bila SCRIPT_FILENAME tidak ada
+			return bad(d, "parameter "+n+" dilarang") // PHP-FPM runs this file when SCRIPT_FILENAME is missing
 		}
 	case "access_log":
 		if len(d.Args) != 1 || (d.Args[0] != "off" && d.Args[0] != a.LogDir+"/"+p.name+".log") {

@@ -35,7 +35,7 @@ func TestBuildDependentsGroupsRunningAndMapsSites(t *testing.T) {
 func TestBuildDependentsEmptyAndCapped(t *testing.T) {
 	d := buildDependents(nil, nil, nil)
 	if d.Running != 0 || d.Items == nil || len(d.Items) != 0 {
-		t.Fatalf("kosong harus [] bukan null: %+v", d)
+		t.Fatalf("empty should be [], not null: %+v", d)
 	}
 	var cs []overviewContainer
 	for i := 0; i < maxDependents+50; i++ {
@@ -43,11 +43,11 @@ func TestBuildDependentsEmptyAndCapped(t *testing.T) {
 	}
 	d = buildDependents(cs, nil, nil)
 	if len(d.Items) != maxDependents || d.Running != maxDependents+50 {
-		t.Fatalf("daftar dibatasi %d tetapi jumlah berjalan tetap benar: items=%d running=%d", maxDependents, len(d.Items), d.Running)
+		t.Fatalf("the list should be limited to %d while the running count stays correct: items=%d running=%d", maxDependents, len(d.Items), d.Running)
 	}
 }
 
-// Situs yang bergantung pada `docker run` atau proyek di luar wwwroot ikut mati juga; dulu tidak disebut, karena hanya compose di wwwroot yang dilihat.
+// Sites that depend on `docker run` or on a project outside wwwroot go down too; these used to be missing, because only compose files in wwwroot were checked.
 func TestBuildDependentsFindsSitesFromOpenPorts(t *testing.T) {
 	cs := []overviewContainer{
 		{Name: "lepas", State: "running", Ports: "127.0.0.1:9000->80/tcp, 443/tcp"},

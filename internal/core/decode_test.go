@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Agen dan skrip tidak punya skema isian; "bad request" saja tidak memberi tahu kunci mana yang salah ketik.
+// Agents and scripts have no schema of the fields; "bad request" alone does not tell them which key has a typo.
 func TestDecodeSaysWhichFieldIsWrong(t *testing.T) {
 	for body, want := range map[string]string{
 		`{"nama":"blog"}`:           `unknown field \"nama\"`,
@@ -24,7 +24,7 @@ func TestDecodeSaysWhichFieldIsWrong(t *testing.T) {
 		}
 		w := httptest.NewRecorder()
 		if DecodeJSON(w, httptest.NewRequest("POST", "/", strings.NewReader(body)), &in) {
-			t.Errorf("%.40s seharusnya ditolak", body)
+			t.Errorf("%.40s should be rejected", body)
 			continue
 		}
 		got := w.Body.String()
@@ -32,7 +32,7 @@ func TestDecodeSaysWhichFieldIsWrong(t *testing.T) {
 			t.Errorf("%.40s: %s", body, got)
 		}
 		if strings.Contains(got, "sembilan-puluh") {
-			t.Errorf("nilai isian ikut di jawaban: %s", got)
+			t.Errorf("the field value is in the answer: %s", got)
 		}
 	}
 }

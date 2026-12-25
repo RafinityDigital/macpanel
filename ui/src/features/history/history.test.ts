@@ -8,7 +8,7 @@ const t = (over: object = {}) => ({ id: "audit", rows: 3, oldest: 5, keep_days: 
 const ok = (over: object = {}) => ({ db_bytes: 10, wal_bytes: 5, max_days: 3650, audit_days: 365, jobs_days: 90, tables: [t()], ...over });
 
 describe("parseDays", () => {
-  it("menerima bilangan bulat di dalam batas, menolak yang lain", () => {
+  it("accepts whole numbers within the limits, rejects everything else", () => {
     expect(parseDays("90", 90, 3650)).toBe(90);
     expect(parseDays("3650", 90, 3650)).toBe(3650);
     expect(parseDays("89", 90, 3650)).toBeNull();
@@ -20,13 +20,13 @@ describe("parseDays", () => {
 });
 
 describe("parseHistInfo", () => {
-  it("menerima bentuk benar dan menolak yang salah tanpa menebak", () => {
+  it("accepts the right shape and rejects a wrong one without guessing", () => {
     expect(parseHistInfo(ok())).toEqual(ok());
     for (const bad of [null, undefined, "x", 1, {}, ok({ tables: {} }), ok({ db_bytes: "10" }), ok({ max_days: NaN }), ok({ tables: [t({ rows: "3" })] }), ok({ tables: [t({ editable: "ya" })] }), ok({ tables: [t({ id: 5 })] }), ok({ tables: [null] }), ok({ audit_days: undefined })]) {
       expect(parseHistInfo(bad)).toBeNull();
     }
   });
-  it("nama tabel sama persis dengan internal/store/histstats.go dan punya terjemahan en + id", () => {
+  it("the table names are exactly those in internal/store/histstats.go and have en + id translations", () => {
     const go = readFileSync(new URL("../../../../internal/store/histstats.go", import.meta.url), "utf8");
     const m = go.match(/histTables = \[\]struct\{ Table, Col string \}\{([^}]*(?:\}[^}]*)*?)\}\n/);
     const names = [...(m?.[1] ?? "").matchAll(/\{"([a-z]+)", "[a-z]+"\}/g)].map((x) => x[1]);

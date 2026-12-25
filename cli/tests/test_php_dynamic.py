@@ -1,4 +1,4 @@
-"""Versi PHP tidak boleh di-hardcode: worker, appinstall, dan addsite.sh mengikuti PHP yang terpasang."""
+"""PHP versions must not be hardcoded: worker, appinstall and addsite.sh follow the PHP versions that are installed."""
 
 import os
 import subprocess
@@ -30,7 +30,7 @@ def test_preferred_php_falls_back_to_newest_installed(monkeypatch):
     monkeypatch.setattr(pd, "read_default", lambda: "")
     assert pd.preferred_php() == "8.3"
     monkeypatch.setattr(pd, "read_default", lambda: "8.6")
-    assert pd.preferred_php() == "8.3", "default yang tidak terpasang diabaikan"
+    assert pd.preferred_php() == "8.3", "a default that is not installed should be ignored"
 
 
 def test_preferred_php_empty_when_nothing_installed(monkeypatch):
@@ -42,7 +42,7 @@ def test_preferred_php_empty_when_nothing_installed(monkeypatch):
 
 @pytest.fixture
 def home(tmp_path):
-    """Akar MacPanel sementara: addsite.sh membaca server/tld, dan tes tidak boleh bergantung pada milik mesin ini."""
+    """A temporary MacPanel root: addsite.sh reads server/tld, and a test must not depend on the one of this machine."""
     (tmp_path / "server").mkdir()
     (tmp_path / "server" / "tld").write_text("lab\n")
     return tmp_path
@@ -55,10 +55,10 @@ def run_addsite(home, php):
 
 
 def test_addsite_accepts_any_major_minor_and_only_the_fpm_socket_decides(home):
-    for v in ("8.77", "9.0"):  # tidak ada socket FPM-nya: ditolak karena itu, bukan karena daftar tetap
+    for v in ("8.77", "9.0"):  # it has no FPM socket: refused for that reason, not because of a fixed list
         code, out = run_addsite(home, v)
         assert code != 0 and f"FPM {v} belum jalan" in out, (v, out)
-    code, out = run_addsite(home, "8.6")  # 8.6 dulu ditolak daftar tetap 8.2-8.5; kini lolos validasi versi
+    code, out = run_addsite(home, "8.6")  # 8.6 used to be refused by a fixed list 8.2-8.5; now it passes the version check
     assert "mayor.minor" not in out and "harus 8.3" not in out, out
 
 

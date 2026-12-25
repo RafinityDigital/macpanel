@@ -160,12 +160,12 @@ type BackupRow struct {
 	At    int64    `json:"at"`
 	Size  int64    `json:"size"`
 	Files []string `json:"files"`
-	// Loc: lokasi backup ("internal" atau /Volumes/<disk>[/sub]); Available false = disk lokasinya sedang tidak terpasang (baris tetap ditampilkan).
+	// Loc: the backup location ("internal" or /Volumes/<disk>[/sub]); Available false = its disk is not mounted at the moment (the row is still shown).
 	Loc       string `json:"loc"`
 	Available bool   `json:"available"`
-	// Path: folder backup ini, jalur lengkap (~/... untuk disk internal, /Volumes/<disk>/... untuk eksternal).
+	// Path: the folder of this backup, as a full path (~/... on the internal disk, /Volumes/<disk>/... on an external one).
 	Path string `json:"path"`
-	// Skipped: mesin database (pgsql, mysql, mariadb) yang tidak ikut backup ini. Tidak ada = backup lengkap.
+	// Skipped: database engines (pgsql, mysql, mariadb) that are not in this backup. Absent = the backup is complete.
 	Skipped []string `json:"skipped,omitempty"`
 }
 
@@ -173,11 +173,11 @@ func Backups(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	res := a.RunLab([]string{"backup", "list"}, "")
 	var l struct {
 		Backups []BackupRow `json:"backups"`
-		// Locations/Active: daftar lokasi (internal + disk yang terbaca + yang pernah dipakai) dan lokasi aktif, diteruskan dari `lab backup list`.
+		// Locations/Active: the locations (internal + readable disks + those used before) and the active one, passed on from `lab backup list`.
 		Locations []map[string]any `json:"locations"`
 		Active    string           `json:"active"`
 		Offsite   bool             `json:"offsite"`
-		// OffsiteInfo diteruskan apa adanya dari `lab backup list` (configured, ok, error, ...).
+		// OffsiteInfo is passed on unchanged from `lab backup list` (configured, ok, error, ...).
 		OffsiteInfo map[string]any `json:"offsite_info,omitempty"`
 	}
 	if res.Code != 0 || !core.ParseLabJSON(res.Out, &l) {
@@ -193,8 +193,8 @@ func Backups(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	core.WriteJSON(w, 200, l)
 }
 
-// copyLimit: lamanya mengikuti besar data dan kecepatan disk tujuan (USB lambat). Dengan batas aksi panjang biasa (30 menit) backup besar selalu
-// di-SIGKILL di tengah jalan, jadi tidak pernah berhasil dari panel.
+// copyLimit: the time depends on the amount of data and the speed of the target disk (slow USB). With the normal limit for long actions (30 minutes) a large
+// backup would always get SIGKILL halfway, so it would never succeed from the panel.
 const copyLimit = 3 * time.Hour
 
 func BackupRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -210,7 +210,7 @@ func BackupRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 
 var bkNameRE = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}$`)
 
-// bkLocRE: lokasi backup = "internal" atau folder di bawah /Volumes/<disk> (maks 4 tingkat). Divalidasi ulang oleh `lab backup loc set`.
+// bkLocRE: a backup location = "internal" or a folder below /Volumes/<disk> (at most 4 levels). `lab backup loc set` validates it again.
 var bkLocRE = regexp.MustCompile(`^(internal|/Volumes/[A-Za-z0-9._@+ -]{1,80}(/[A-Za-z0-9._@+ -]{1,80}){0,3})$`)
 
 func bkLocOK(p string) bool {
@@ -229,8 +229,9 @@ const bkMoveMax = 10
 
 var bkTimeRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
-// bkPathRE: jalur di dalam arsip. Dicocokkan LITERAL oleh `lab backup extract` (tarfile, bukan glob), jadi tanda kurung, kurung siku, dan % (mis. "(main)", "[id]")
-// aman. Yang tetap ditolak: karakter kendali, metakarakter shell dan glob (; $ ` | < > \ " * ?). Awalan "-" ditolak agar tidak dibaca sebagai opsi.
+// bkPathRE: a path inside the archive. `lab backup extract` matches it LITERALLY (tarfile, not a glob), so parentheses, square brackets, and % (e.g. "(main)",
+// "[id]") are safe. Still rejected: control characters, shell and glob metacharacters (; $ ` | < > \ " * ?). A leading "-" is rejected so that it is not read
+// as an option.
 var bkPathRE = regexp.MustCompile("^[^\\x00-\\x1f\\x7f;$`|<>\\\\\"*?]{1,300}$")
 
 func bkPathOK(p string) bool {
@@ -293,7 +294,8 @@ func BackupCfgSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	a.Record(w, ss, a.ClientIP(r), "backup_config", in.Time+" keep "+strconv.Itoa(in.Keep), a.Mutate([]string{"backup", "config", "set", "--time", in.Time, "--keep", strconv.Itoa(in.Keep), "--days", strconv.Itoa(in.Days), "--extra-days", strconv.Itoa(in.ExtraDays), "--enabled", enabled, "--every-days", strconv.Itoa(every)}, ""))
 }
 
-// BackupEntry: satu berkas/folder di dalam arsip. Size folder = jumlah rekursif; OK false = nama memuat karakter yang tidak didukung (tidak bisa dibuka/diekstrak).
+// BackupEntry: one file/folder inside the archive. Size of a folder = the recursive total; OK false = the name contains a character that is not supported (it
+// cannot be opened/extracted).
 type BackupEntry struct {
 	Name  string `json:"name"`
 	Dir   bool   `json:"dir"`
@@ -313,7 +315,7 @@ func BackupLs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sess
 	if prefix != "" {
 		args = append(args, prefix)
 	}
-	// Pembacaan pertama sebuah arsip membangun indeksnya (beberapa detik; lebih lama di disk eksternal yang lambat); sesudahnya instan.
+	// The first read of an archive builds its index (a few seconds; longer on a slow external disk); after that it is instant.
 	res := a.RunLabTimeout(args, "", 180e9)
 	var l struct {
 		Prefix    string         `json:"prefix"`
@@ -352,7 +354,7 @@ func BackupExtract(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "backup_extract", in.Name+" "+in.Part+" "+in.Path, []string{"backup", "extract", in.Name, in.Part, in.Path}, ""))
 }
 
-// BackupLocations: lokasi backup yang dikenal (internal, disk yang sedang terpasang beserta format dan sisa ruangnya, dan yang pernah dipakai tetapi dicabut).
+// BackupLocations: the known backup locations (internal, the mounted disks with their format and free space, and the disks used before but now unplugged).
 func BackupLocations(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	res := a.RunLab([]string{"backup", "loc", "list"}, "")
 	var l struct {
@@ -370,7 +372,7 @@ func BackupLocations(a *core.App, w http.ResponseWriter, r *http.Request, _ *sto
 	core.WriteJSON(w, 200, l)
 }
 
-// BackupLocationSet: pilih lokasi backup tunggal. Memilih lokasi mematikan salinan offsite lama (satu lokasi).
+// BackupLocationSet: chooses the single backup location. Choosing a location turns off the old offsite copy (one location).
 func BackupLocationSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{ Loc string }
 	if !core.DecodeJSON(w, r, &in) {
@@ -386,7 +388,7 @@ func BackupLocationSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *
 	a.Record(w, ss, a.ClientIP(r), "backup_location", in.Loc, a.Mutate([]string{"backup", "loc", "set", "--loc", in.Loc}, ""))
 }
 
-// BackupMove: salin backup dari lokasi lama ke lokasi aktif, verifikasi checksum, baru hapus sumbernya (job; bisa lama).
+// BackupMove: copies the backups from the old location to the active one, verifies the checksums, and only then deletes the source (a job; it can take long).
 func BackupMove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{ Names, Locs []string }
 	if !core.DecodeJSON(w, r, &in) {
@@ -410,8 +412,8 @@ func BackupMove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "backup_move", strings.Join(in.Names, " "), args, "", copyLimit))
 }
 
-// BackupLocationForget: lupakan lokasi yang disknya tidak dipakai lagi (hapus dari katalog; isi disk tidak disentuh). Hanya disk eksternal yang tidak terpasang dan bukan lokasi aktif;
-// `lab backup loc forget` memeriksa ulang semuanya.
+// BackupLocationForget: forgets a location whose disk is no longer used (removes it from the catalog; the content of the disk is not touched). Only for an
+// external disk that is not mounted and is not the active location; `lab backup loc forget` checks all of this again.
 func BackupLocationForget(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{ Loc string }
 	if !core.DecodeJSON(w, r, &in) {

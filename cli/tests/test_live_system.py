@@ -1,13 +1,13 @@
-"""Tes live perintah pengubah sistem: site, php, update, app, worker. Menyentuh mesin nyata dengan sandbox.
+"""Live tests of the commands that change the system: site, php, update, app, worker. They touch the real machine, with a sandbox.
 
-Jalankan: MACPANEL_LIVE=1 python3 -m pytest cli/tests/test_live_system.py -m live
+Run: MACPANEL_LIVE=1 python3 -m pytest cli/tests/test_live_system.py -m live
 Sandbox:
-- situs `zz-live-<acak>` (folder statis di wwwroot), dihapus di akhir termasuk sertifikatnya;
-- `php install 8.5` hanya pada versi yang tidak dipakai situs mana pun (idempoten: tidak memasang ulang);
-- `update apply --dry-run` (tidak mengubah apa pun), dan penolakan tanpa --dry-run untuk kasus yang harus ditolak;
-- aplikasi opsional `memcached` (kecil): pasang lalu hapus, hanya bila belum terpasang sebelumnya;
-- worker `zz-live-<acak>` dengan perintah tidak berbahaya.
-Tidak menyentuh situs, database, atau layanan milik pengguna.
+- the site `zz-live-<random>` (a static folder in wwwroot), removed at the end together with its certificate;
+- `php install 8.5` only on a version that no site uses (idempotent: it does not install again);
+- `update apply --dry-run` (changes nothing), and refusals without --dry-run for the cases that must be refused;
+- the optional app `memcached` (small): install, then remove, only when it was not installed before;
+- the worker `zz-live-<random>` with a harmless command.
+Does not touch the user's sites, databases or services.
 """
 
 import hashlib
@@ -42,7 +42,7 @@ def nginx_ok():
 
 
 def http(host, path="/", timeout=8):
-    """GET https://<host>/ ke 127.0.0.1 dengan SNI dan Host = host (tanpa bergantung DNS). Mengembalikan (kode, isi) atau (None, galat)."""
+    """GET https://<host>/ to 127.0.0.1 with SNI and Host = host (does not depend on DNS). Returns (code, body) or (None, error)."""
     import socket
 
     ctx = ssl.create_default_context()
@@ -81,8 +81,8 @@ def test_site_full_lifecycle(site):
     r = lab("site", "add", name, str(folder))
     assert r.returncode == 0, r.stdout + r.stderr
     assert (SITES / f"{name}.conf").exists()
-    assert (CERTS / f"{host}.pem").exists() and (CERTS / f"{host}-key.pem").exists(), "sertifikat harus dibuat"
-    assert nginx_ok(), "nginx -t harus lulus setelah add"
+    assert (CERTS / f"{host}.pem").exists() and (CERTS / f"{host}-key.pem").exists(), "a certificate must be created"
+    assert nginx_ok(), "nginx -t must pass after add"
     assert host in lab("site", "list").stdout
     time.sleep(1)
     code, body = http(host)
@@ -93,28 +93,28 @@ def test_site_full_lifecycle(site):
     assert nginx_ok()
     time.sleep(1)
     code, body = http(host)
-    assert code != 200 or f"{name}-ok" not in body, "situs nonaktif tidak boleh menyajikan isinya"
+    assert code != 200 or f"{name}-ok" not in body, "a disabled site must not serve its content"
 
     r = lab("site", "enable", name)
     assert r.returncode == 0, r.stdout + r.stderr
     time.sleep(1)
     code, body = http(host)
-    assert code == 200 and f"{name}-ok" in body, "setelah enable harus kembali melayani"
+    assert code == 200 and f"{name}-ok" in body, "must serve again after enable"
 
     r = lab("site", "remove", name)
     assert r.returncode == 0, r.stdout + r.stderr
     assert not (SITES / f"{name}.conf").exists() and not (SITES / f"{name}.conf.disabled").exists()
-    assert not (CERTS / f"{host}.pem").exists() and not (CERTS / f"{host}-key.pem").exists(), "sertifikat harus ikut terhapus"
-    assert nginx_ok(), "nginx -t harus lulus setelah remove"
+    assert not (CERTS / f"{host}.pem").exists() and not (CERTS / f"{host}-key.pem").exists(), "the certificate must be deleted too"
+    assert nginx_ok(), "nginx -t must pass after remove"
     assert host not in lab("site", "list").stdout
 
 
 def test_site_rejects_bad_names_and_changes_nothing():
     before = sorted(p.name for p in SITES.iterdir())
-    for bad in ["../x", "a b", "UP", "-x", "x;rm", "a/b", "", "x" * 41, "x" * 64, "a.b"]:  # 41 melewati batas panel (1-40); 64 melewati batas label DNS
+    for bad in ["../x", "a b", "UP", "-x", "x;rm", "a/b", "", "x" * 41, "x" * 64, "a.b"]:  # 41 exceeds the panel limit (1-40); 64 exceeds the DNS label limit
         r = lab("site", "add", bad, str(ROOT / "wwwroot"))
         assert r.returncode != 0, f"nama {bad!r} harus ditolak"
-    assert sorted(p.name for p in SITES.iterdir()) == before, "penolakan tidak boleh meninggalkan berkas"
+    assert sorted(p.name for p in SITES.iterdir()) == before, "a refusal must not leave files behind"
     assert nginx_ok()
 
 
@@ -137,7 +137,7 @@ def test_site_add_duplicate_does_not_break_nginx(site):
     assert lab("site", "add", name, str(folder)).returncode == 0
     time.sleep(1)
     dup = lab("site", "add", name, str(folder))
-    assert dup.returncode != 0 and "sudah ada" in dup.stdout + dup.stderr, "add ganda harus ditolak, bukan menimpa diam-diam"
+    assert dup.returncode != 0 and "sudah ada" in dup.stdout + dup.stderr, "a second add must be refused, not overwrite silently"
     assert nginx_ok()
     time.sleep(1)
     code, body = http(f"{name}.{tld()}")
@@ -158,29 +158,29 @@ def test_php_list_and_validation():
 def test_php_remove_refused_while_in_use_and_nothing_changes():
     used = [v for v in ("8.3", "8.4", "8.5") if any(f"php-fpm-dev-{v}.sock" in p.read_text() for p in SITES.glob("*.conf"))]
     if not used:
-        pytest.skip("tidak ada situs PHP yang aktif untuk dipakai sebagai bukti")
+        pytest.skip("no active PHP site to use as proof")
     v = used[0]
     r = lab("php", "remove", v)
     assert r.returncode != 0 and "masih dipakai" in (r.stdout + r.stderr), r.stdout + r.stderr
-    assert f"{v}  terpasang=ya" in lab("php", "list").stdout, "versi yang dipakai tidak boleh terhapus"
-    assert Path(f"/opt/homebrew/var/run/php-fpm-dev-{v}.sock").exists(), "FPM yang dipakai tidak boleh berhenti"
+    assert f"{v}  terpasang=ya" in lab("php", "list").stdout, "a version in use must not be removed"
+    assert Path(f"/opt/homebrew/var/run/php-fpm-dev-{v}.sock").exists(), "an FPM in use must not stop"
 
 
 def test_php_install_on_installed_version_is_idempotent():
     v = "8.5"
     if f"{v}  terpasang=ya" not in lab("php", "list").stdout:
-        pytest.skip("PHP 8.5 tidak terpasang")
+        pytest.skip("PHP 8.5 is not installed")
     if any(f"php-fpm-dev-{v}.sock" in p.read_text() for p in SITES.glob("*.conf")):
-        pytest.skip("PHP 8.5 dipakai situs: restart FPM akan mengganggu")
+        pytest.skip("PHP 8.5 is used by a site: restarting FPM would disturb it")
     conf = Path(f"/opt/homebrew/etc/php/{v}/php-fpm.d/dev.conf")
     before = hashlib.sha256(conf.read_bytes()).hexdigest()
     ver_before = subprocess.run(["/opt/homebrew/opt/php/bin/php", "-r", "echo PHP_VERSION;"], capture_output=True, text=True).stdout
     r = lab("php", "install", v, timeout=400)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert hashlib.sha256(conf.read_bytes()).hexdigest() == before, "pool dev harus identik setelah install ulang"
-    assert not (conf.parent / "www.conf").exists(), "www.conf bawaan (TCP 9000) tidak boleh kembali"
+    assert hashlib.sha256(conf.read_bytes()).hexdigest() == before, "the dev pool must be identical after installing again"
+    assert not (conf.parent / "www.conf").exists(), "the default www.conf (TCP 9000) must not come back"
     assert Path(f"/opt/homebrew/var/run/php-fpm-dev-{v}.sock").exists()
-    assert subprocess.run(["/opt/homebrew/opt/php/bin/php", "-r", "echo PHP_VERSION;"], capture_output=True, text=True).stdout == ver_before, "versi tidak boleh berubah"
+    assert subprocess.run(["/opt/homebrew/opt/php/bin/php", "-r", "echo PHP_VERSION;"], capture_output=True, text=True).stdout == ver_before, "version changed"
 
 
 # ---------------- update ----------------
@@ -192,11 +192,11 @@ def test_update_check_and_dry_run_changes_nothing():
     outdated = [ln.split()[0] for ln in r.stdout.splitlines() if ln.startswith("  ") and "->" in ln and "PIN" not in ln]
     cand = next((p for p in outdated if p in ("gh", "dav1d", "libomp", "libksba")), None)
     if not cand:
-        pytest.skip("tidak ada paket usang kecil yang aman untuk dry-run")
+        pytest.skip("no small outdated package that is safe for a dry run")
     before = subprocess.run([f"{BREW}/brew", "list", "--versions", cand], capture_output=True, text=True, env=ENV).stdout
     r = lab("update", "apply", cand, "--dry-run")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert subprocess.run([f"{BREW}/brew", "list", "--versions", cand], capture_output=True, text=True, env=ENV).stdout == before, "dry-run tidak boleh mengubah versi"
+    assert subprocess.run([f"{BREW}/brew", "list", "--versions", cand], capture_output=True, text=True, env=ENV).stdout == before, "dry-run changed versions"
 
 
 def test_update_apply_refuses_invalid_and_unsafe_targets():
@@ -218,26 +218,26 @@ def test_app_rejects_unknown_and_core_services():
 
 def test_app_memcached_install_remove_roundtrip():
     if "memcached   terpasang" in lab("app", "list").stdout:
-        pytest.skip("memcached sudah terpasang sebelum tes: tidak dihapus agar tidak mengubah mesin")
+        pytest.skip("memcached was installed before the test: not removed, so that the machine stays as it was")
     try:
         r = lab("app", "install", "memcached", timeout=600)
         assert r.returncode == 0, "pasang gagal (jaringan?): " + (r.stdout + r.stderr)[-300:]
         assert "memcached   terpasang" in lab("app", "list").stdout
-        assert subprocess.run(["/usr/bin/nc", "-z", "-w", "2", "127.0.0.1", "11211"]).returncode != 0, "pasang saja tidak boleh menyalakan layanan"
+        assert subprocess.run(["/usr/bin/nc", "-z", "-w", "2", "127.0.0.1", "11211"]).returncode != 0, "installing alone must not start the service"
         st = lab("service", "start", "memcached")
         assert st.returncode == 0, st.stdout + st.stderr
         for _ in range(10):
             if subprocess.run(["/usr/bin/nc", "-z", "-w", "2", "127.0.0.1", "11211"]).returncode == 0:
                 break
             time.sleep(1)
-        assert subprocess.run(["/usr/bin/nc", "-z", "-w", "3", "127.0.0.1", "11211"]).returncode == 0, "memcached harus mendengar di 11211 setelah start"
+        assert subprocess.run(["/usr/bin/nc", "-z", "-w", "3", "127.0.0.1", "11211"]).returncode == 0, "memcached must listen on 11211 after start"
         addr = subprocess.run(["/usr/sbin/lsof", "-nP", "-iTCP:11211", "-sTCP:LISTEN"], capture_output=True, text=True).stdout
         assert "127.0.0.1" in addr and "*:11211" not in addr, "harus bind loopback saja: " + addr
     finally:
         r = lab("app", "remove", "memcached", timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "memcached   belum" in lab("app", "list").stdout
-    assert subprocess.run(["/usr/bin/nc", "-z", "-w", "2", "127.0.0.1", "11211"]).returncode != 0, "setelah hapus port harus tertutup"
+    assert subprocess.run(["/usr/bin/nc", "-z", "-w", "2", "127.0.0.1", "11211"]).returncode != 0, "the port must be closed after remove"
 
 
 # ---------------- worker ----------------
@@ -254,7 +254,7 @@ def test_worker_lifecycle(tmp_path):
         time.sleep(2)
         assert name in lab("worker", "list").stdout
         out = subprocess.run(["launchctl", "list"], capture_output=True, text=True).stdout
-        assert label in out, "label launchd harus terdaftar"
+        assert label in out, "the launchd label must be registered"
         st = lab("worker", "status", name)
         assert st.returncode == 0 and "jalan" in st.stdout, st.stdout + st.stderr
         assert lab("worker", "restart", name).returncode == 0
@@ -262,7 +262,7 @@ def test_worker_lifecycle(tmp_path):
         assert "jalan" in lab("worker", "status", name).stdout
         assert lab("worker", "logs", name, "-n", "5").returncode == 0
         dup = lab("worker", "add", name, "--dir", str(folder), "--cmd", "/bin/sleep 600")
-        assert dup.returncode in (0, 1, 2)  # menimpa atau menolak; tidak boleh meninggalkan dua proses
+        assert dup.returncode in (0, 1, 2)  # overwrites or refuses; must not leave two processes
         procs = subprocess.run(["pgrep", "-f", "sleep 600"], capture_output=True, text=True).stdout.split()
         assert len(procs) <= 2, f"proses ganda setelah add ulang: {procs}"
     finally:
@@ -270,8 +270,8 @@ def test_worker_lifecycle(tmp_path):
         subprocess.run(["rm", "-rf", str(folder)])
     assert r.returncode == 0, r.stdout + r.stderr
     time.sleep(1)
-    assert label not in subprocess.run(["launchctl", "list"], capture_output=True, text=True).stdout, "label harus hilang"
-    assert subprocess.run(["pgrep", "-f", "sleep 600"], capture_output=True, text=True).stdout.strip() == "", "proses harus mati"
+    assert label not in subprocess.run(["launchctl", "list"], capture_output=True, text=True).stdout, "the label must be gone"
+    assert subprocess.run(["pgrep", "-f", "sleep 600"], capture_output=True, text=True).stdout.strip() == "", "the process must be dead"
     assert name not in lab("worker", "list").stdout
 
 

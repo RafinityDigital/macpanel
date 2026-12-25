@@ -1,6 +1,6 @@
-"""Satu kunci untuk semua yang mengubah paket: `lab update apply|pin`, `lab pkg`, dan pembaruan otomatis.
+"""One lock for everything that changes packages: `lab update apply|pin`, `lab pkg`, and automatic updates.
 
-Memakai flock, jadi kunci lepas sendiri bila prosesnya mati atau Mac mati mendadak; tidak ada kunci basi yang harus dibersihkan."""
+It uses flock, so the lock releases itself when its process dies or the Mac goes down suddenly; there is no stale lock to clean up."""
 
 import contextlib
 import fcntl
@@ -18,7 +18,7 @@ def _open():
 
 
 def owner():
-    """Apa yang memegang kunci menurut catatannya ("" bila tidak terbaca)."""
+    """What holds the lock according to its note ("" when it cannot be read)."""
     try:
         return str(json.loads(PATH.read_text()).get("what", ""))[:80]
     except (OSError, ValueError, AttributeError):
@@ -27,7 +27,7 @@ def owner():
 
 @contextlib.contextmanager
 def try_hold(what):
-    """Yield True bila kunci didapat, False bila sedang dipegang proses lain."""
+    """Yields True when the lock was acquired, False when another process holds it."""
     fd = _open()
     try:
         try:

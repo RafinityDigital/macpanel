@@ -1,10 +1,9 @@
-// Package panelaccess: daftar perangkat yang boleh membuka panel (allowlist nginx untuk situs panel).
+// Package panelaccess: the devices that may open the panel (nginx allowlist for the panel site).
 //
-// Berkas yang disentuh: <NginxDir>/snippets/panel_devices.conf (daftar allow/deny) dan, hanya saat
-// mengaktifkan, <SitesDir>/panel.conf (include tailnet_only.conf diganti include panel_devices.conf).
-// Setiap perubahan: cadangan bertanggal -> tulis atomik -> nginx -t -> reload; gagal di mana pun = isi lama
-// dipulihkan (dan nginx di-reload lagi bila reload sudah dicoba). Pengaman: perangkat yang sedang dipakai tidak
-// boleh terhapus dari daftar, daftar tidak boleh kosong, loopback dan Mac mini sendiri selalu diizinkan.
+// Files touched: <NginxDir>/snippets/panel_devices.conf (the allow/deny list) and, only when turning it on, <SitesDir>/panel.conf (include tailnet_only.conf is
+// replaced by include panel_devices.conf). Every change: dated backup -> atomic write -> nginx -t -> reload; a failure anywhere = the old content is put back
+// (and nginx is reloaded again if the reload was already tried). Safeguards: the device in use must not be removed from the list, the list must not be empty,
+// and loopback and the Mac mini itself are always allowed.
 package panelaccess
 
 import (
@@ -37,8 +36,8 @@ func tailnetInclude(a *core.App) string {
 }
 func devicesInclude(a *core.App) string { return "include " + snippetPath(a) + ";" }
 
-// Mode menurut panel.conf: "devices" (memakai daftar perangkat), "tailnet" (semua perangkat tailnet; belum aktif),
-// atau "unknown" (berkas tidak ada atau bentuknya tidak dikenal; panel tidak mengubah apa pun).
+// The mode according to panel.conf: "devices" (uses the device list), "tailnet" (every tailnet device; not active yet) or "unknown" (the file is missing or has
+// an unknown shape; the panel changes nothing).
 func modeOf(a *core.App, conf string) string {
 	dev, tail := strings.Count(conf, devicesInclude(a)), strings.Count(conf, tailnetInclude(a))
 	servers := strings.Count(conf, "server {")
@@ -58,8 +57,8 @@ type entry struct {
 	Comment string `json:"comment"`
 }
 
-// parseSnippet membaca baris "allow X;  # komentar". Baris lain selain "deny all;", komentar, dan baris kosong
-// dihitung sebagai aturan lain (custom) yang akan hilang bila daftar ditulis ulang.
+// parseSnippet reads the lines "allow X;  # comment". Any line other than "deny all;", comments and empty lines counts as another rule (custom) that will be
+// lost when the list is rewritten.
 func parseSnippet(s string) (entries []entry, custom int) {
 	for _, ln := range strings.Split(s, "\n") {
 		body, comment, _ := strings.Cut(ln, "#")
@@ -98,7 +97,7 @@ func canon(s string) string {
 
 func isLoopback(s string) bool { ip := net.ParseIP(s); return ip != nil && ip.IsLoopback() }
 
-// covers: apakah daftar alamat (IP atau CIDR) mencakup ip.
+// covers: whether the list of addresses (IP or CIDR) covers ip.
 func covers(list []string, ip string) bool {
 	p := net.ParseIP(ip)
 	if p == nil {
@@ -117,9 +116,9 @@ func covers(list []string, ip string) bool {
 
 type deviceView struct {
 	core.TailDevice
-	Allowed bool `json:"allowed"` // semua IP perangkat ada di daftar
-	Partial bool `json:"partial"` // sebagian IP saja
-	Client  bool `json:"client"`  // perangkat yang dipakai untuk permintaan ini
+	Allowed bool `json:"allowed"` // all IPs of the device are in the list
+	Partial bool `json:"partial"` // only some of the IPs
+	Client  bool `json:"client"`  // the device this request comes from
 }
 
 type status struct {
@@ -129,7 +128,7 @@ type status struct {
 	Exists       bool         `json:"exists"`
 	Custom       int          `json:"custom"`
 	Devices      []deviceView `json:"devices"`
-	Others       []entry      `json:"others"` // alamat di daftar yang bukan perangkat tailnet yang dikenal
+	Others       []entry      `json:"others"` // addresses in the list that are not a known tailnet device
 	ClientIP     string       `json:"client_ip"`
 	ClientDevice string       `json:"client_device"`
 	ClientLocal  bool         `json:"client_local"`
@@ -173,7 +172,7 @@ func build(a *core.App, r *http.Request) status {
 				n++
 			}
 		}
-		// Saat belum aktif (tailnet_only), semua perangkat tailnet memang boleh: daftar awal = semua perangkat.
+		// While it is not active (tailnet_only), every tailnet device is allowed: the initial list = all devices.
 		v.Allowed = d.Self || (st.Mode == "tailnet" && !exists) || n == len(d.IPs)
 		v.Partial = !v.Allowed && n > 0
 		v.Client = covers(d.IPs, st.ClientIP)
@@ -205,7 +204,7 @@ func Status(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	core.WriteJSON(w, 200, build(a, r))
 }
 
-// Render menghasilkan isi snippet: loopback, Mac mini sendiri, lalu perangkat terpilih (dengan nama sebagai komentar).
+// Render produces the content of the snippet: loopback, the Mac mini itself, then the chosen devices (with their name as a comment).
 func Render(self []entry, picked []entry) string {
 	var b strings.Builder
 	b.WriteString("# Devices allowed to open the panel. Written by the panel (Security > Devices allowed to open the panel).\n")
@@ -237,7 +236,7 @@ type applyIn struct {
 	Enable bool     `json:"enable"`
 }
 
-// Apply: POST /api/security/panel-access. Admin, verifikasi ulang, tercatat di audit.
+// Apply: POST /api/security/panel-access. Admin, step-up verification, recorded in the audit.
 func Apply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !core.HumanOnly(w, ss) || !core.AdminOnly(w, ss) {
 		return
@@ -357,7 +356,7 @@ type applyErr struct{ msg, out string }
 
 func (e applyErr) Error() string { return e.msg }
 
-// applyFiles: cadangan -> tulis atomik -> nginx -t -> reload, dengan pemulihan otomatis. newConf kosong = panel.conf tidak diubah.
+// applyFiles: backup -> atomic write -> nginx -t -> reload, with automatic rollback. An empty newConf = panel.conf is not changed.
 func applyFiles(a *core.App, existed bool, old, content, conf, newConf string) error {
 	snip, confPath := snippetPath(a), a.SiteFile(panelSite)
 	if err := os.MkdirAll(filepath.Dir(snip), 0o755); err != nil {
@@ -407,15 +406,14 @@ func applyFiles(a *core.App, existed bool, old, content, conf, newConf string) e
 }
 
 func atomicWrite(path, content string) error {
-	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp") // tidak berakhiran .conf: tidak ikut di-include nginx
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp") // does not end in .conf: nginx does not include it
 	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
 		return err
 	}
 	return os.Rename(tmp, path)
 }
 
-// backup menulis <NginxDir>/<name>.bak-<stamp> (di luar snippets/ dan sites/, jadi tidak pernah di-include nginx)
-// dan menyisakan keepBackups cadangan terbaru.
+// backup writes <NginxDir>/<name>.bak-<stamp> (outside snippets/ and sites/, so nginx never includes it) and keeps the newest keepBackups backups.
 func backup(a *core.App, name, stamp, content string) error {
 	p := filepath.Join(a.NginxDir, name+".bak-"+stamp)
 	for i := 2; ; i++ {
@@ -434,7 +432,7 @@ func backup(a *core.App, name, stamp, content string) error {
 	return nil
 }
 
-// backups: cadangan berkas name, terlama dulu.
+// backups: the backups of the file name, oldest first.
 func backups(a *core.App, name string) []string {
 	m, _ := filepath.Glob(filepath.Join(a.NginxDir, name+".bak-*"))
 	sort.Strings(m)

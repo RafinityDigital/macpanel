@@ -15,14 +15,14 @@ import (
 	"strings"
 )
 
-// pushDictPath: kalimat pesan ke ponsel untuk Go, diturunkan dari kamus UI: pesan di ponsel sama persis dengan yang tampil di panel, dan
-// kalimatnya hanya ditulis di satu tempat.
+// pushDictPath: the sentences of the phone messages for Go, derived from the UI dictionary: a message on the phone is exactly the same as the one shown in the
+// panel, and its sentence is written in only one place.
 const pushDictPath = "internal/overview/notify_text_gen.go"
 
 // uiPartsDir: potongan kamus UI, <area>.<bahasa>.ts.
 const uiPartsDir = "ui/src/i18n/locales/parts"
 
-// pushReasonKeys: alasan yang datang sebagai teks (backup.sh, lab) dan bisa mengisi {err} pada peringatan. Tabelnya membuat ponsel mengenalinya.
+// pushReasonKeys: reasons that arrive as text (backup.sh, lab) and can fill {err} in an alert. The table lets the phone recognize them.
 var pushReasonKeys = []string{
 	"err.backup.destination_disk_not_mounted",
 	"lab.backup.offsite_other_disk",
@@ -36,14 +36,14 @@ var pushReasonKeys = []string{
 
 var (
 	dictLine = regexp.MustCompile(`(?m)^[ \t]*("(?:[^"\\]|\\.)*"):[ \t]*("(?:[^"\\]|\\.)*"),?[ \t]*$`)
-	pushLine = regexp.MustCompile(`(?m)^[ \t]*"((?:alert|push)\.[^"]*)"`) // yang dipakai pesan ponsel, dalam bentuk apa pun
+	pushLine = regexp.MustCompile(`(?m)^[ \t]*"((?:alert|push)\.[^"]*)"`) // what the phone messages use, in any form
 )
 
 func pushKey(k string) bool {
 	return strings.HasPrefix(k, "alert.") || strings.HasPrefix(k, "push.") || slices.Contains(pushReasonKeys, k)
 }
 
-// readDicts membaca kunci yang dipakai pesan ponsel: bahasa -> kunci -> kalimat. Baris yang tidak terbaca atau kunci yang tidak lengkap adalah galat.
+// readDicts reads the keys that the phone messages use: language -> key -> sentence. An unreadable line or an incomplete set of keys is an error.
 func readDicts(dir string) (map[string]map[string]string, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.*.ts"))
 	if err != nil || len(files) == 0 {
@@ -82,7 +82,7 @@ func readDicts(dir string) (map[string]map[string]string, error) {
 	return out, complete(out)
 }
 
-// complete: tiap bahasa punya kunci yang sama, dan semua alasan ada.
+// complete: every language has the same keys, and all reasons are there.
 func complete(dicts map[string]map[string]string) error {
 	all := map[string]bool{}
 	for _, d := range dicts {

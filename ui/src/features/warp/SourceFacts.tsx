@@ -3,7 +3,7 @@ import { localeTag, useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { countryName, type EgressSource } from "./egressModel";
 
-/** Hasil ukur terakhir koneksi. Tidak memanggil layanan luar. */
+/** The last measurement of the connection. Does not call any outside service. */
 export default function SourceFacts({ s }: { s: EgressSource }) {
   const t = useT();
   const c = s.check;

@@ -34,8 +34,8 @@ const confirm = async (word: string) => {
   fireEvent.click(go);
 };
 
-describe("Docker dalam bahasa Inggris", () => {
-  it("pindah lokasi data: mengetik 'move'", async () => {
+describe("Docker in English", () => {
+  it("moving the data location: type 'move'", async () => {
     render(<DataLocation />);
     fireEvent.click(await screen.findByRole("radio"));
     fireEvent.click(screen.getByRole("button", { name: /SSD/ }));
@@ -43,7 +43,7 @@ describe("Docker dalam bahasa Inggris", () => {
     await waitFor(() => expect(posts).toEqual([{ url: "/api/docker/location/move", body: { target: "/Volumes/SSD" } }]));
   });
 
-  it("hapus cadangan: mengetik 'delete', yang dikirim tetap 'hapus' (dituntut server)", async () => {
+  it("deleting the backup: type 'delete', what is sent stays 'hapus' (required by the server)", async () => {
     render(<DataLocation />);
     await screen.findByText("/x/cadangan");
     fireEvent.click(document.querySelector<HTMLElement>(".loc-bak button")!);
@@ -51,15 +51,15 @@ describe("Docker dalam bahasa Inggris", () => {
     await waitFor(() => expect(posts).toEqual([{ url: "/api/docker/location/forget-backup", body: { confirm: "hapus" } }]));
   });
 
-  it("alasan aplikasi sumber luar ditolak diterjemahkan", async () => {
+  it("the reason why an app from an outside source is refused is translated", async () => {
     render(<CatalogSources onChanged={() => {}} />);
     expect(await screen.findByText("b.json: the id must match the file name")).toBeTruthy();
   });
 
-  it("tidak ada kata konfirmasi yang ditanam sebagai kata Indonesia di kode", () => {
+  it("no confirmation word is hard-coded as an Indonesian word", () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : /\.tsx$/.test(n) && !n.includes(".test.") ? [join(d, n)] : []));
     const bad: string[] = [];
-    // "firewall" dan "warp" adalah nama, sama di kedua bahasa
+    // "firewall" and "warp" are names, the same in both languages
     for (const f of walk("src")) for (const m of readFileSync(f, "utf8").matchAll(/\bword="([^"]+)"|typed\w* === "([^"]+)"/g)) if (!["firewall", "warp"].includes(m[1] ?? m[2])) bad.push(`${f}: ${m[0]}`);
     expect(bad).toEqual([]);
   });

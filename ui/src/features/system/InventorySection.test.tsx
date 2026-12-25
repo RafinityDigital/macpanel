@@ -52,7 +52,7 @@ describe("tab Paket", () => {
   it.each([
     ["ok", "bat sudah dihapus."],
     ["gagal", "bat tidak terhapus. Alasannya ada di Pekerjaan, di bilah atas."],
-  ])("hasil hapus paket (%s) ditulis di kartunya dan daftarnya dibaca ulang", async (status, text) => {
+  ])("the result of removing a package (%s) is written in its card and the list is read again", async (status, text) => {
     await show();
     search("bat");
     fireEvent.click(row("bat").getByRole("button", { name: /^Hapus/ }));
@@ -64,7 +64,7 @@ describe("tab Paket", () => {
     await waitFor(() => expect(gets.at(-1)).toBe("/api/updates/inventory?fresh=1"));
   });
 
-  it("dibuka pada paket yang dipasang langsung, 10 per halaman; pustaka ada di Semua", async () => {
+  it("opens on directly installed packages, 10 per page; libraries are under All", async () => {
     await show();
     expect(names().length).toBe(10);
     expect(screen.getByRole("button", { name: /^Dipasang langsung/ }).getAttribute("aria-pressed")).toBe("true");
@@ -74,7 +74,7 @@ describe("tab Paket", () => {
     expect(row("openssl@4").getByText(/Pustaka · ikut terpasang/)).toBeTruthy();
   });
 
-  it("saringan Ada pembaruan dan Bisa dihapus", async () => {
+  it("the Has update and Can be removed filters", async () => {
     await show();
     filter(/^Ada pembaruan/);
     expect(names()).toEqual(["gh", "iterm2"]);
@@ -83,7 +83,7 @@ describe("tab Paket", () => {
     expect(row("bat").getByRole("button", { name: /^Hapus/ })).toBeTruthy();
   });
 
-  it("pencarian yang hanya cocok di luar saringan menawarkan pencarian di semua paket", async () => {
+  it("a search that only matches outside the filter offers a search in all packages", async () => {
     await show();
     search("openssl");
     expect(names()).toEqual([]);
@@ -93,7 +93,7 @@ describe("tab Paket", () => {
     expect(screen.queryByRole("button", { name: /Cari di semua paket/ })).toBeNull();
   });
 
-  it("chip hanya untuk yang ditahan; keadaan normal tidak ditandai", async () => {
+  it("a chip only for held ones; the normal state is not marked", async () => {
     await show();
     filter(/^Semua/);
     search("a");
@@ -102,7 +102,7 @@ describe("tab Paket", () => {
     expect([...document.querySelectorAll("tbody .chip")].map((c) => c.textContent)).toEqual(["Ditahan"]);
   });
 
-  it("tautan membawa nama paket atau id aplikasi; aplikasi Mac tidak ditautkan ke Pembaruan", async () => {
+  it("links carry the package name or the app id; Mac apps are not linked to Updates", async () => {
     await show();
     filter(/^Ada pembaruan/);
     expect(row("gh").getByRole("link", { name: /Perbarui ke 2\.108\.0/ }).getAttribute("href")).toBe("#/pembaruan/gh");
@@ -114,7 +114,7 @@ describe("tab Paket", () => {
     expect(row("mysql@8.4").getByRole("link", { name: /Kelola di Aplikasi/ }).getAttribute("href")).toBe("#/aplikasi/mysql");
   });
 
-  it("Rincian memuat situs resmi dan semua pemakai, satu baris terbuka pada satu waktu", async () => {
+  it("Rincian holds the official website and everything that uses the package, one row open at a time", async () => {
     await show();
     expect(screen.queryByRole("link", { name: /example\.org/ })).toBeNull();
     filter(/^Pustaka/);
@@ -131,13 +131,13 @@ describe("tab Paket", () => {
     expect(document.querySelectorAll(".inv-more").length).toBe(1);
   });
 
-  it("Periksa lagi membaca ulang Homebrew; bila gagal data lama tetap tampil", async () => {
+  it("the Check again button reads Homebrew again; when that fails, the old data stays visible", async () => {
     await show();
     expect(gets).toEqual(["/api/updates/inventory"]);
     fail = true;
     const again = screen.getByRole<HTMLButtonElement>("button", { name: "Periksa lagi" });
     fireEvent.click(again);
-    expect(again.disabled).toBe(false); // fokusnya tidak boleh hilang saat memproses
+    expect(again.disabled).toBe(false); // the focus must not be lost while processing
     expect(again.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(again);
     await screen.findByText(/gagal contoh/i);
@@ -145,7 +145,7 @@ describe("tab Paket", () => {
     expect(names().length).toBe(10);
   });
 
-  it("Bersihkan pustaka tetap terlihat saat tidak ada yang perlu dibersihkan", async () => {
+  it("the Bersihkan pustaka button stays visible when there is nothing to clean up", async () => {
     await show();
     const b = screen.getByRole<HTMLButtonElement>("button", { name: /Bersihkan pustaka tak terpakai/ });
     expect(b.disabled).toBe(true);

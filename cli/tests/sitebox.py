@@ -1,10 +1,10 @@
-"""Kotak pasir untuk menguji perintah situs dari ujung ke ujung: addsite.sh dan modul labcli yang ASLI berjalan sebagai proses terpisah di
-dalam HOME, MACPANEL_HOME, dan prefix Homebrew palsu. nginx, mkcert, httpd, php, composer, brew, mise, dan pgrep adalah tiruan yang
-mencatat panggilan ke $STUB/calls dan bisa dibuat gagal lewat berkas penanda. sandbox-exec menolak tulis di luar folder sementara,
-jaringan, dan menjalankan apa pun dari /opt/homebrew atau launchctl, jadi mesin ini tidak bisa tersentuh walau ada jalur yang lolos.
+"""Sandbox for testing the site commands end to end: the REAL addsite.sh and labcli modules run as separate processes in a fake HOME, MACPANEL_HOME, and
+Homebrew prefix. nginx, mkcert, httpd, php, composer, brew, mise, and pgrep are stubs that record their calls in $STUB/calls and can be made to fail with
+marker files. sandbox-exec refuses writes outside the temporary folder, the network, and running anything from /opt/homebrew or launchctl, so this machine
+cannot be touched even if a path slips through.
 
-Yang dibuktikan: urutan, berkas yang ditulis dan dibersihkan, kode keluar, dan pesan. Yang TIDAK dibuktikan: perilaku nginx, Apache,
-mkcert, PHP-FPM, dan launchd yang asli.
+What this proves: the order, the files that are written and cleaned up, the exit codes, and the messages. What it does NOT prove: the behavior of the real
+nginx, Apache, mkcert, PHP-FPM, and launchd.
 """
 
 import os
@@ -138,7 +138,7 @@ def script(path, body):
 
 
 class Box:
-    """Satu MacPanel palsu yang bertahan di antara beberapa perintah lab."""
+    """One fake MacPanel that persists across several lab commands."""
 
     def __init__(self, tmp, tld="lab", php=("8.3", "8.4")):
         self.tmp = Path(os.path.realpath(tmp))
@@ -160,7 +160,7 @@ class Box:
             (self.brew / f"etc/php/{v}/php-fpm.d").mkdir(parents=True, exist_ok=True)
             (self.brew / f"etc/php/{v}/php.ini").write_text("; php.ini\n")
             self.fpm(v)
-        script(self.stub / "bin/pgrep", STUBS["bin/pgrep"])  # dipanggil Python dengan jalur mutlak /usr/bin/pgrep
+        script(self.stub / "bin/pgrep", STUBS["bin/pgrep"])  # Python calls it by its absolute path /usr/bin/pgrep
         script(self.stub / "bin/curl", CURL)
         script(self.stub / "bin/ssh-keyscan", KEYSCAN)
         (self.stub / "hostkey").write_text(f"HOST ssh-ed25519 {HOSTKEY}\n")
@@ -174,7 +174,7 @@ class Box:
         self.out = ""
 
     def fpm(self, v, up=True):
-        """Socket FPM tiruan (addsite.sh memeriksa -S). Jalur AF_UNIX dibatasi 104 byte, jadi di-bind dengan nama relatif."""
+        """Fake FPM socket (addsite.sh checks -S). AF_UNIX paths are limited to 104 bytes, so it is bound with a relative name."""
         p = self.brew / f"var/run/php-fpm-dev-{v}.sock"
         p.unlink(missing_ok=True)
         if not up:
@@ -219,14 +219,14 @@ class Box:
         return r.returncode
 
     def start(self, *args):
-        """Jalankan `lab ...` tanpa menunggu, di grup prosesnya sendiri seperti yang dilakukan panel. Untuk menguji proses yang dihentikan di tengah."""
-        # pytest yang dijalankan di latar mewariskan SIGINT yang diabaikan; panel (launchd) tidak
+        """Run `lab ...` without waiting, in its own process group as the panel does. For testing a process that is stopped halfway."""
+        # a pytest that runs in the background passes on an ignored SIGINT; the panel (launchd) does not
         default_int = ["/usr/bin/perl", "-e", "$SIG{INT} = 'DEFAULT'; exec @ARGV or die $!"]
         argv = [*default_int, SANDBOX, "-p", self.profile(), "/bin/bash", self.ops / "scripts/lab", *args]
         return subprocess.Popen(list(map(str, argv)), env=self.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=self.tmp, start_new_session=True)
 
     def wait_call(self, prefix, timeout=20):
-        """Tunggu sampai sebuah perintah tiruan dipanggil (mis. mkcert), tanda proses sudah sampai di tengah."""
+        """Wait until a stub command is called (e.g. mkcert), the sign that the process is halfway."""
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             if any(c.startswith(prefix) for c in self.calls()):
@@ -235,7 +235,7 @@ class Box:
         raise AssertionError(f"{prefix} tidak pernah dipanggil: {self.calls()}")
 
     def lab(self, *args, **kw):
-        """Jalankan `lab ...`; mengembalikan kode keluar (keluaran di self.out)."""
+        """Run `lab ...`; returns the exit code (output in self.out)."""
         return self.run(["/bin/bash", self.ops / "scripts/lab", *args], **kw)
 
     def ok(self, *args, **kw):
@@ -263,7 +263,7 @@ class Box:
         return lines
 
     def tree(self, *roots):
-        """Isi semua berkas di bawah folder yang dikelola (untuk membandingkan sebelum dan sesudah aksi yang harus tidak berbekas)."""
+        """Contents of all files under the managed folders (to compare before and after an action that must leave no trace)."""
         out = {}
         for base in roots or (self.sites, self.certs, self.ops / "apache", self.ops / "nginx/public", self.www):
             for p in sorted(base.rglob("*")) if base.exists() else []:
@@ -301,7 +301,7 @@ class Box:
         return r.stdout.strip()
 
     def project(self, name, kind="php"):
-        """Folder proyek di wwwroot: php (Laravel: public/index.php + artisan), static (index.html), atau wp (index.php di akar)."""
+        """Project folder in wwwroot: php (Laravel: public/index.php + artisan), static (index.html), or wp (index.php at the root)."""
         d = self.www / name
         (d / "public").mkdir(parents=True, exist_ok=True)
         if kind == "php":

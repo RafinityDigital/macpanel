@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-// Regresi halaman kelompok Kelola dan Gambaran. Tiap tes memakai halaman aslinya; hanya jaringan dan daftar job yang dipalsukan.
+// Regressions of the pages in the Manage and Overview groups. Each test uses the real page; only the network and the job list are faked.
 type Reply = unknown | ((url: string) => unknown);
 let gets: Record<string, Reply> = {};
 let posts: { url: string; body: any }[] = [];
@@ -61,7 +61,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Ringkasan", () => {
-  it("daftar layanan gagal dibaca: tidak boleh menyatakan semuanya berjalan", async () => {
+  it("the service list could not be read: must not claim that everything is running", async () => {
     gets = { "/api/services": new Error("mati") };
     render(<Overview />);
     await waitFor(() => expect(document.querySelector("h1.hero-title")).toBeTruthy());
@@ -69,7 +69,7 @@ describe("Ringkasan", () => {
     expect(h.textContent).not.toMatch(/berjalan/i);
     expect(h.textContent).toContain("belum terbaca");
   });
-  it("jumlah situs yang gagal dibaca tidak ditulis sebagai 'belum ada situs'", async () => {
+  it("a site count that could not be read is not written as 'no sites yet'", async () => {
     gets = { "/api/services": { services: [] }, "/api/db": { databases: { mariadb: ["dev", "toko"], mysql: [], pgsql: ["dev"] }, system: ["dev"] } };
     render(<Overview />);
     const tile = async (h: string) => (await waitFor(() => document.querySelector(`a.qa-item[href="${h}"] .qa-st`)!)).textContent ?? "";
@@ -78,21 +78,21 @@ describe("Ringkasan", () => {
   });
 });
 
-it("lonceng: peringatan gagal dibaca tidak diumumkan sebagai tidak ada peringatan", async () => {
+it("bell: alerts that could not be read are not announced as no alerts", async () => {
   gets = { "/api/alerts": new Error("mati") };
   render(<AlertMenu />);
   await waitFor(() => expect(screen.getByRole("button").getAttribute("aria-label")).toContain("belum terbaca"));
 });
 
-it("Pantau: grafik CPU gagal dimuat tidak menghilangkan bagian perangkat keras dan jaringan", async () => {
+it("Monitor: a CPU chart that fails to load does not remove the hardware and network sections", async () => {
   gets = {};
   render(<Monitoring />);
   await waitFor(() => expect(document.querySelectorAll("h2.card-title").length).toBeGreaterThan(1));
   expect(document.body.textContent).toContain("/api/hw");
 });
 
-describe("Situs", () => {
-  it("database gagal setelah situs jadi: coba lagi hanya membuat database", async () => {
+describe("Sites", () => {
+  it("the database fails after the site is done: trying again only creates the database", async () => {
     gets = { "/api/php": { php: [{ version: "8.4", installed: true }] }, "/api/php/default": { default: "8.4", installed: ["8.4"] } };
     onPost = (u) => { if (u === "/api/db") throw new Error("mati"); return {}; };
     render(<AddSite onClose={() => {}} onDone={() => {}} />);
@@ -106,7 +106,7 @@ describe("Situs", () => {
     await act(async () => { fireEvent.submit(form); });
     expect(posts.map((p) => p.url)).toEqual(["/api/sites", "/api/db", "/api/db"]);
   });
-  it("pindah situs tidak membawa isian config situs lama", async () => {
+  it("switching sites does not carry over the config input of the old site", async () => {
     const conf = (n: string) => ({ content: `# ${n}`, sha: n, versions: [] });
     gets = {
       "/api/sites": { sites: [] }, "/api/php": { php: [] }, "/api/php/default": { default: "", installed: [] },
@@ -120,7 +120,7 @@ describe("Situs", () => {
     r.rerender(<Sites sub="b" />);
     expect((document.getElementById("conf-text") as HTMLTextAreaElement | null)?.value ?? "").not.toBe("# a");
   });
-  it("muat ulang tidak membuang editan config yang belum disimpan", async () => {
+  it("a reload does not discard unsaved config edits", async () => {
     gets = { "/api/sites/a/config": { content: "lama", sha: "1", versions: [] } };
     render(<ConfigEditor name="a" system={false} onSaved={() => {}} />);
     const ta = await waitFor(() => { const e = document.getElementById("conf-text") as HTMLTextAreaElement; expect(e.value).toBe("lama"); return e; });
@@ -129,14 +129,14 @@ describe("Situs", () => {
     await act(async () => { await refreshAll(); });
     expect((document.getElementById("conf-text") as HTMLTextAreaElement).value).toBe("editan saya");
   });
-  it("log: baris akses tidak tampil di bawah pilihan log error", async () => {
+  it("logs: access lines do not show under the error log choice", async () => {
     gets = { "/api/sites/a/logs": (u: string) => (u.includes("kind=access") ? { lines: ["BARIS-AKSES"], note: "" } : never()) };
     render(<Logs name="a" />);
     await screen.findByText(/BARIS-AKSES/);
     type(document.querySelector("select")!, "error");
     await waitFor(() => expect(screen.queryByText(/BARIS-AKSES/)).toBeNull());
   });
-  it("webhook: nama cabang yang ditolak server tidak bisa dikirim", async () => {
+  it("webhook: a branch name that the server refuses cannot be sent", async () => {
     gets = { "/api/sites/a/hook": { configured: false } };
     render(<Webhook name="a" steps={[{ id: "git_pull", label: "x" }]} />);
     const inp = await waitFor(() => { const e = document.querySelector("input.mono")!; expect(e).toBeTruthy(); return e; });
@@ -146,12 +146,12 @@ describe("Situs", () => {
 });
 
 describe("Database", () => {
-  it("server mati dibedakan dari belum ada database", async () => {
+  it("a stopped server is told apart from having no databases yet", async () => {
     gets = { "/api/db": { databases: { mariadb: ["toko"], mysql: [], pgsql: [] }, system: ["dev"] }, "/api/db/sizes": { sizes: {} }, "/api/services": { services: [svc("mariadb", "running"), svc("mysql", "stopped"), svc("postgresql", "running")] } };
     render(<Databases />);
     expect(await screen.findByText("mysql tidak berjalan")).toBeTruthy();
   });
-  it("simpan pengaturan gagal: isian tetap ada", async () => {
+  it("saving the settings fails: the input stays", async () => {
     gets = { "/api/dbcfg/mariadb": { keys: [{ key: "max_connections", value: "", live: "151", hint: "" }] } };
     onPost = () => ({ job: 1 });
     render(<DbConfig />);
@@ -161,7 +161,7 @@ describe("Database", () => {
     await act(async () => { jobDone?.({ status: "gagal", output: "ditolak" }); });
     expect((screen.getByLabelText("max_connections") as HTMLInputElement).value).toBe("500");
   });
-  it("Redis: kunci db 0 tidak bisa dihapus dari db lain selama daftar barunya dimuat", async () => {
+  it("Redis: a key of db 0 cannot be deleted from another db while the new list is loading", async () => {
     gets = { "/api/redis/info": { dbsize: 1, used_memory: "1M", maxmemory: "0" }, "/api/redis/scan": (u: string) => (u.includes("db=0") ? { keys: [{ key: "sesi", type: "string", ttl: -1 }], more: false } : never()) };
     render(<RedisBrowser />);
     await screen.findByText("sesi", { selector: "p" });
@@ -170,16 +170,16 @@ describe("Database", () => {
   });
 });
 
-describe("Worker dan cron", () => {
+describe("Workers and cron", () => {
   const task = (name: string) => ({ name, status: "jalan", pid: "1", exit: "0", schedule: "tiap 300s", cmd: "" });
-  it("pindah tab: worker tidak tampil (dan tidak bisa dihapus) sebagai cron", async () => {
+  it("switching tabs: a worker does not show (and cannot be deleted) as a cron job", async () => {
     gets = { "/api/laravel": { projects: [] }, "/api/tasks/worker": { tasks: [task("antrean")] }, "/api/tasks/job": never };
     render(<Tasks />);
     await screen.findByText("antrean", { selector: "td, th" });
     fireEvent.click(document.getElementById("tab-job")!);
     await waitFor(() => expect(screen.queryByText("antrean", { selector: "td, th" })).toBeNull());
   });
-  it("mulai ulang terkunci selama permintaan berjalan dan statusnya diterjemahkan", async () => {
+  it("restart is locked while the request is running, and the status is translated", async () => {
     setLang("en");
     gets = { "/api/laravel": { projects: [] }, "/api/tasks/worker": { tasks: [task("antrean")] } };
     onPost = never;
@@ -194,7 +194,7 @@ describe("Worker dan cron", () => {
   });
 });
 
-it("pencarian: layanan membuka barisnya dan keterangannya mengikuti bahasa", () => {
+it("search: a service opens its row and its description follows the language", () => {
   setLang("en");
   expect(fromServices([svc("nginx", "running", "Cache dan antrean")])[0]).toMatchObject({ hash: "#/aplikasi/nginx" });
   expect(fromServices([svc("nginx", "running", "Cache dan antrean")])[0].hint).not.toContain("antrean");

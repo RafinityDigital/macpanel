@@ -44,7 +44,7 @@ const UPD = /^(Perbarui|Update) (\S+)$/;
 async function openLibTab() {
   render(<Updates />);
   const tab = await waitFor(() => {
-    // Hanya pustaka yang usang: bilah tab disembunyikan, baris ringkasan pustaka membuka tab Pustaka.
+    // Only libraries are outdated: the tab bar is hidden, and the summary line about libraries opens the Libraries tab.
     const b = screen.getAllByRole("button").find((x) => /^(Pustaka|Libraries|Lihat pustaka|View libraries)/i.test((x.textContent ?? "").trim()));
     if (!b) throw new Error("tombol tab pustaka belum tampil");
     return b;
@@ -53,7 +53,7 @@ async function openLibTab() {
   await screen.findByText(/^(Dilewati|Skipped)/);
 }
 
-describe("pustaka yang dilewati karena versi mayor", () => {
+describe("libraries skipped because of a major version", () => {
   beforeEach(() => {
     posts.length = 0;
     gets.length = 0;
@@ -61,7 +61,7 @@ describe("pustaka yang dilewati karena versi mayor", () => {
   });
   afterEach(cleanup);
 
-  it("tombol Perbarui hanya pada pustaka yang dilewati semata karena mayor", async () => {
+  it("the Update button is only on libraries skipped solely because of a major version", async () => {
     await openLibTab();
     const per = screen
       .getAllByRole("button")
@@ -70,7 +70,7 @@ describe("pustaka yang dilewati karena versi mayor", () => {
     expect(per).toEqual(["fzf"]);
   });
 
-  it("dialog menyebut versi, pemakai, dan catatan rilis, lalu mengirim allow_major", async () => {
+  it("the dialog names the version, the users of the library, and the release notes, then sends allow_major", async () => {
     await openLibTab();
     const btn = screen.getAllByRole("button").find((b) => UPD.test((b.textContent ?? "").trim())) as HTMLButtonElement;
     fireEvent.click(btn);

@@ -1,12 +1,12 @@
-// Model murni (tanpa React) untuk koneksi di kartu Koneksi. Diuji di egressModel.test.ts.
+// Pure model (no React) for the connections in the Connections card. Tested in egressModel.test.ts.
 
 export type SourceKind = "warp" | "tor" | "custom" | "proxy" | "old";
 
 export interface EgressSource {
   id: string;
-  /** old = sisa jenis yang tidak didukung lagi: tidak pernah dijalankan, hanya bisa dihapus. */
+  /** old = leftover of a type that is no longer supported: never started, can only be deleted. */
   kind: SourceKind;
-  /** Nama tampil dari pengguna; "" = pakai id. */
+  /** Display name from the user; "" = use the id. */
   label?: string;
   port: number;
   alive: boolean;
@@ -17,39 +17,39 @@ export interface EgressSource {
   scheme?: string;
   up_port?: number;
   login?: boolean;
-  /** Kode alasan akun belum tersambung (err.px.why_<kode>), "" bila tidak ada. */
+  /** Reason code why the account is not connected (err.px.why_<code>), "" if there is none. */
   why?: string;
   check?: EgressCheck | null;
-  /** Hanya jenis proxy (akun atau langganan lewat mihomo). */
+  /** Only for the type proxy (accounts or a subscription through mihomo). */
   mode?: "links" | "sub";
   count?: number;
   types?: Record<string, number>;
-  /** Akun yang tidak dipakai: kode alasan (err.px.skip_<kode>) -> jumlah. */
+  /** Accounts that are not used: reason code (err.px.skip_<code>) -> count. */
   skipped?: Record<string, number>;
   updated?: number;
   usage?: { used?: number; total?: number; expire?: number };
-  /** "auto" atau kunci server. */
+  /** "auto" or the key of a server. */
   pick?: string;
   tls?: "verify" | "insecure";
   http?: boolean;
-  /** Server yang dipakai sekarang; ms null = belum diuji atau gagal. */
+  /** The server in use now; ms null = not tested yet or failed. */
   server?: { name: string; type: string; host?: string; ms: number | null; at: number | null } | null;
-  /** Saat semua server gagal: alasan yang terlihat pada salah satunya. */
+  /** When all servers fail: the reason seen on one of them. */
   why_first?: string;
 }
 
-/** Hasil ukur terakhir (saat Uji atau sesudah tersambung), bukan keadaan saat ini. */
+/** The last measurement (on Test or after connecting), not the current state. */
 export interface EgressCheck {
   via: string;
   country?: string;
   ms?: number | null;
   at: number;
-  /** false = sama dengan IP tanpa proxy (dibandingkan utuh di server); null = tidak diketahui. */
+  /** false = same as the IP without a proxy (compared in full on the server); null = unknown. */
   different?: boolean | null;
 }
 
 export interface EgressStatus {
-  /** null = tidak ada koneksi yang dipilih; panel tidak pernah memilihkan sendiri. */
+  /** null = no connection is chosen; the panel never chooses one on its own. */
   active: string | null;
   sources: EgressSource[];
 }
@@ -64,13 +64,13 @@ export interface EgressTest {
 
 export type SourceState = "ready" | "starting" | "stopped" | "missing" | "connecting" | "failing";
 
-/** Tor membuka port sebelum rangkaiannya siap, jadi "siap" untuk Tor berarti bootstrap 100%. */
+/** Tor opens its port before its circuits are ready, so "ready" for Tor means bootstrap 100%. */
 export function sourceReady(s: EgressSource): boolean {
   if (!s.alive) return false;
   return s.kind !== "tor" || (s.progress ?? 0) >= 100;
 }
 
-/** Keadaan koneksi itu sendiri, terlepas dari apakah sedang dipilih (lihat choice di proxyModel). */
+/** The state of the connection itself, regardless of whether it is chosen (see choice in proxyModel). */
 export function liveState(s: EgressSource): SourceState {
   if (s.installed === false) return "missing";
   if (s.kind === "tor" && s.running && !sourceReady(s)) return "starting";
@@ -79,7 +79,7 @@ export function liveState(s: EgressSource): SourceState {
   return "stopped";
 }
 
-/** Nama negara dari kode dua huruf dalam bahasa UI; kode apa adanya bila browser tidak mengenalnya. */
+/** Country name for a two-letter code in the UI language; the code as it is when the browser does not know it. */
 export function countryName(code: string | undefined, locale: string): string {
   if (!code || !/^[A-Z]{2}$/.test(code)) return "";
   try {
@@ -89,10 +89,10 @@ export function countryName(code: string | undefined, locale: string): string {
   }
 }
 
-/** Sudah diukur: IP keluarnya sama dengan IP tanpa proxy. Sebabnya tidak diketahui (bisa juga VPN di router). */
+/** Measured: the exit IP is the same as the IP without a proxy. The cause is unknown (it can also be a VPN on the router). */
 export const sameIp = (s: EgressSource) => s.check?.different === false;
 
-// ---------------------------------------------------------------- formulir tambah dan ubah (cermin validasi di server; server tetap memeriksa)
+// ---------------------------------------------------------------- add and edit forms (mirrors the validation on the server; the server still checks)
 
 export interface AddForm {
   kind: "tor" | "custom";
@@ -111,7 +111,7 @@ const CRED_RE = /^[\x21-\x7e]{1,128}$/;
 const portOk = (v: string) => /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535;
 export const NAME_MAX = 40;
 
-/** Kunci i18n kolom pertama yang salah, atau "" bila formulir sah. */
+/** The i18n key of the first wrong field, or "" when the form is valid. */
 export function addProblem(f: AddForm): "" | "host" | "port" | "scheme" | "login" {
   if (f.kind === "tor") return "";
   if (!["http", "https", "socks5"].includes(f.scheme)) return "scheme";
@@ -124,7 +124,7 @@ export function addProblem(f: AddForm): "" | "host" | "port" | "scheme" | "login
 
 const RESERVED = ["warp", "tor", "custom", "proxy"];
 
-/** Id tetap untuk koneksi baru, dari namanya. Sama dengan proxyacct.slug di lab; pengguna tidak perlu mengisinya. */
+/** The permanent id of a new connection, from its name. Same as proxyacct.slug in lab; the user does not have to fill it in. */
 export function slug(name: string, taken: readonly string[]): string {
   const s = name.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+/, "").slice(0, 16).replace(/-+$/, "");
   const base = s.length > 1 ? s : "akun";
@@ -133,7 +133,7 @@ export function slug(name: string, taken: readonly string[]): string {
   return out;
 }
 
-/** Badan JSON untuk POST /api/egress/sources. Kolom yang tidak relevan untuk jenisnya tidak ikut terkirim. */
+/** JSON body for POST /api/egress/sources. Fields that are not relevant for the type are not sent. */
 export function addBody(f: AddForm, taken: readonly string[]): Record<string, unknown> {
   const name = f.name.trim() || (f.kind === "custom" ? f.host.slice(0, NAME_MAX) : "");
   const b: Record<string, unknown> = { kind: f.kind };

@@ -1,4 +1,4 @@
-"""lab backup dest: validasi tujuan offsite/kunci age dan status offsite NYATA (bukan sekadar berkas penanda)."""
+"""lab backup dest: validation of the offsite destination/age key, and the REAL offsite status (not just a marker file)."""
 
 import json
 import os
@@ -25,7 +25,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(bd, "LAST", cfg / "offsite-last.json")
     vol = tmp_path / "Volumes" / "disk"
     (vol / "mm").mkdir(parents=True)
-    # /Volumes tiruan: mounted() dan DIR_RE dibelokkan ke tmp_path
+    # fake /Volumes: mounted() and DIR_RE are redirected to tmp_path
     monkeypatch.setattr(bd, "DIR_RE", __import__("re").compile(r"^" + str(tmp_path / "Volumes") + r"/[A-Za-z0-9._ -]+(/[A-Za-z0-9._ -]+){0,3}$"))
     monkeypatch.setattr(bd, "volume_of", lambda p: str(tmp_path / "Volumes" / "disk"))
     monkeypatch.setattr(os.path, "ismount", lambda p: p == str(vol))
@@ -139,7 +139,7 @@ def test_install_waits_for_other_package_work(brew):
 def test_config_file_is_0600_and_dir_validated_exists_and_writable(env):
     bd.cmd_dest(A(dir=str(env / "mm"), age=AGE_OK))
     assert oct(bd.DEST_CONF.stat().st_mode & 0o777) == "0o600"
-    assert (env / "mm/macmini-backup").is_dir(), "penanda untuk backup.sh: disk inilah yang dipilih"
+    assert (env / "mm/macmini-backup").is_dir(), "the marker for backup.sh: this is the disk that was chosen"
     with pytest.raises(SystemExit):
         bd.cmd_dest(A(dir=str(env / "tidak-ada")))
 
@@ -205,10 +205,10 @@ def test_clear_removes_destination(env):
 
 
 def test_dotdot_inside_a_valid_looking_path_is_rejected(env):
-    """DIR_RE mengizinkan titik (nama disk berisi titik), jadi komponen '..' harus ditolak oleh pemeriksaan tersendiri."""
+    """DIR_RE allows dots (disk names contain dots), so a '..' component must be rejected by a check of its own."""
     vol = env.parent
     with pytest.raises(SystemExit):
-        bd.cmd_dest(A(dir=f"{vol}/disk/../disk/mm"))  # ada, bisa ditulis, dan lolos DIR_RE: hanya pemeriksaan ".." yang menolaknya
+        bd.cmd_dest(A(dir=f"{vol}/disk/../disk/mm"))  # exists, is writable, and passes DIR_RE: only the ".." check rejects it
 
 
 def test_clear_keeps_the_active_backup_location(env):

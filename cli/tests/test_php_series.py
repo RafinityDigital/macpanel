@@ -40,7 +40,7 @@ def test_formula_names_old_series_php_at_and_only_latest_series_php(tmp_path):
     assert core.formula("8.3", opt) == "php@8.3"
     keg(tmp_path, "php@8.5", "8.5.13", "php@8.5")
     assert core.formula("8.5", opt) == "php@8.5"
-    keg(tmp_path, "php@8.6", "8.6.0", "php@8.6")  # seri dilepas Homebrew setelah 8.7 rilis
+    keg(tmp_path, "php@8.6", "8.6.0", "php@8.6")  # the series Homebrew split off after 8.7 was released
     keg(tmp_path, "php", "8.7.0")
     assert core.formula("8.6", opt) == "php@8.6" and core.formula("8.7", opt) == "php"
 
@@ -227,7 +227,7 @@ def test_live_catalog_has_no_duplicate_ids_and_one_row_per_php_series():
 
 def test_homebrew_alias_php_at_latest_is_not_a_versioned_formula(tmp_path):
     opt = keg(tmp_path, "php", "8.6.0")
-    (tmp_path / "opt" / "php@8.6").symlink_to(tmp_path / "Cellar" / "php" / "8.6.0")  # alias buatan Homebrew
+    (tmp_path / "opt" / "php@8.6").symlink_to(tmp_path / "Cellar" / "php" / "8.6.0")  # alias made by Homebrew
     assert core.formula("8.6", opt) == "php"
     keg(tmp_path, "php@8.5", "8.5.13", "php@8.5")
     assert core.formula("8.5", opt) == "php@8.5"

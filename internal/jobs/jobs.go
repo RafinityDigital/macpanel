@@ -18,7 +18,7 @@ func Jobs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session)
 		core.WriteError(w, 500, "gagal membaca riwayat pekerjaan")
 		return
 	}
-	// "jobs" dipertahankan untuk klien lama; "rows", "next", "total" adalah kontrak pagination baru
+	// "jobs" stays for old clients; "rows", "next" and "total" are the new pagination contract
 	core.WriteJSON(w, 200, map[string]any{"jobs": pg.Rows, "rows": pg.Rows, "next": pg.Next, "total": pg.Total})
 }
 
@@ -36,7 +36,7 @@ func Job(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 	core.WriteJSON(w, 200, j)
 }
 
-// Active: job yang antre atau berjalan, untuk baki proses dan pemulihan pemantauan setelah halaman dimuat ulang.
+// Active: the jobs that are queued or running, for the process tray and for picking up monitoring again after a page reload.
 func Active(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	rows := a.Store.ActiveJobs()
 	if rows == nil {
@@ -45,7 +45,7 @@ func Active(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Sessio
 	core.WriteJSON(w, 200, map[string]any{"jobs": rows, "now": a.Now().Unix()})
 }
 
-// Delete menghapus satu riwayat job yang sudah selesai (admin + step-up). Job antre/berjalan ditolak.
+// Delete removes the history entry of one finished job (admin + step-up). A queued or running job is refused.
 func Delete(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id < 1 {
@@ -81,7 +81,7 @@ func Delete(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	core.WriteJSON(w, 200, map[string]any{"deleted": 1})
 }
 
-// DeleteMany menghapus banyak riwayat job: scope "failed" (gagal/timeout/terputus) atau "done" (semua yang selesai).
+// DeleteMany removes many job history entries: scope "failed" (failed/timeout/interrupted) or "done" (everything that has finished).
 func DeleteMany(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Scope string `json:"scope"`

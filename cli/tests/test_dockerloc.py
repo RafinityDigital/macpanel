@@ -65,7 +65,7 @@ def test_state_private_and_backup_never_active(tmp_path):
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    """Lingkungan palsu: folder disk Colima internal dan satu disk eksternal APFS di tmp."""
+    """Fake environment: Colima's internal disk folder and one external APFS disk in tmp."""
     disks = tmp_path / "home/_disks"
     disks.mkdir(parents=True)
     src = disks / "colima"
@@ -93,7 +93,7 @@ def world(tmp_path, monkeypatch):
         return ""
 
     monkeypatch.setattr(dl, "_svc", svc)
-    assert dl.current(vs)["path"] == str(src), "tes harus memakai folder palsu, bukan disk Colima asli"
+    assert dl.current(vs)["path"] == str(src), "the test must use the fake folder, not the real Colima disk"
     monkeypatch.setattr(dl, "load_state", lambda p=None: json.loads((tmp_path / "state.json").read_text()) if (tmp_path / "state.json").exists() else {})
     monkeypatch.setattr(dl, "save_state", lambda d, p=None: (tmp_path / "state.json").write_text(json.dumps(d)))
     return dict(tmp=tmp_path, disks=disks, src=src, ext=ext, calls=calls, st=st)
@@ -121,7 +121,7 @@ def test_move_internal_to_external_keeps_backup(world, capsys):
 
 def test_move_back_to_internal(world):
     dl.move(ns(str(world["ext"])))
-    # cadangan dari langkah pertama harus dihapus dulu sebelum pindah lagi
+    # the backup from the first step must be deleted before moving again
     with pytest.raises(SystemExit):
         dl.move(ns("internal"))
     dl.forget_backup(None)
@@ -137,8 +137,8 @@ def test_failed_start_rolls_back(world):
     with pytest.raises(SystemExit):
         dl.move(ns(str(world["ext"])))
     link = world["disks"] / "colima"
-    assert link.is_dir() and not link.is_symlink(), "harus kembali ke folder internal yang asli"
-    assert world["calls"] == ["stop", "start", "stop", "start"], "dihentikan dulu: launchd masih mencoba dengan salinan baru saat tautannya dikembalikan"
+    assert link.is_dir() and not link.is_symlink(), "it must go back to the original internal folder"
+    assert world["calls"] == ["stop", "start", "stop", "start"], "it must be stopped first: launchd still tries the new copy while the link is put back"
     st = json.loads((world["tmp"] / "state.json").read_text())
     assert st["failed"] is True and st["backup"] == str(world["ext"] / dl.EXT_SUBDIR)
 
@@ -150,7 +150,7 @@ def test_refuses_bad_targets(world):
     (world["ext"] / dl.EXT_SUBDIR).mkdir(parents=True)
     with pytest.raises(SystemExit):
         dl.move(ns(str(world["ext"])))
-    assert world["calls"] == [], "tidak boleh menghentikan Docker bila tujuan ditolak"
+    assert world["calls"] == [], "Docker must not be stopped when the destination is refused"
 
 
 def test_stopped_docker_stays_stopped(world):
@@ -160,7 +160,7 @@ def test_stopped_docker_stays_stopped(world):
 
 
 def test_unwritable_destination_is_found_before_docker_is_stopped(world, monkeypatch):
-    """macOS menolak disk eksternal (izin Removable Volumes): dulu Docker sudah dihentikan, lalu perintahnya jatuh dan Docker tetap mati."""
+    """macOS denies the external disk (Removable Volumes permission): Docker used to be stopped already when the command crashed, and Docker stayed off."""
     from types import SimpleNamespace
 
     calls = []
@@ -176,7 +176,7 @@ def test_unwritable_destination_is_found_before_docker_is_stopped(world, monkeyp
 
 
 def test_failed_switch_puts_the_old_location_back(world, monkeypatch):
-    """Tanpa _disks/colima, Colima membuat disk data baru yang kosong saat dinyalakan: semua container tampak hilang."""
+    """Without _disks/colima, Colima creates a new, empty data disk when it starts: all containers seem to be gone."""
 
     def refuse(self, target, target_is_directory=False):
         raise OSError(1, "Operation not permitted")

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Aksi yang lebih lama dari WriteTimeout server dulu selesai tanpa jawaban: sambungan ditutup dan UI melaporkan gagal.
+// An action that takes longer than the WriteTimeout of the server used to finish without an answer: the connection was closed and the UI reported a failure.
 func TestWriteJSONAnswersAfterServerWriteTimeout(t *testing.T) {
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		time.Sleep(300 * time.Millisecond)
@@ -19,7 +19,7 @@ func TestWriteJSONAnswersAfterServerWriteTimeout(t *testing.T) {
 	defer srv.Close()
 	r, err := http.Get(srv.URL)
 	if err != nil {
-		t.Fatalf("jawaban hilang: %v", err)
+		t.Fatalf("the answer is missing: %v", err)
 	}
 	defer r.Body.Close()
 	if b, _ := io.ReadAll(r.Body); r.StatusCode != 200 || string(b) != "{\"ok\":true}\n" {

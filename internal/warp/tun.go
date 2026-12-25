@@ -10,19 +10,19 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Cakupan "Semua aplikasi" (TUN). Panel tetap tanpa root: tindakannya hanya permintaan lewat `lab tun` ke layanan root yang dipasang pemilik sendiri.
-// Batas waktu percobaan dan pengembalian jaringan ditegakkan layanan itu, jadi tetap jalan walau panel ini mati.
+// "All apps" coverage (TUN). The panel stays without root: its actions are only requests through `lab tun` to a root service that the owner installed. That
+// service enforces the time limit of the trial and puts the network back, so this works even when the panel is down.
 
-// TunStatusFile ditulis layanan root dan hanya dibaca di sini. Variabel supaya tes tidak membaca berkas mesin ini.
+// TunStatusFile is written by the root service and only read here. A variable, so that tests do not read the file of this machine.
 var TunStatusFile = "/Library/MacPanelTun/box/status.json"
 
 func TunStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"tun", "status"}, 30*time.Second, "gagal membaca keadaan cakupan Semua aplikasi")
 }
 
-// TunSetup dan TunRemove memasang atau menghapus layanan root-nya. Password lewat stdin `lab`, dengan pembatas percobaan yang sama dengan firewall.
+// TunSetup and TunRemove install or remove its root service. The password goes through the stdin of `lab`, with the same attempt limiter as the firewall.
 func TunSetup(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	tunSudo(a, w, r, ss, "setup", 720*time.Second) // bisa mengunduh paket resmi mihomo, lalu menyalakan lagi yang tadinya menyala
+	tunSudo(a, w, r, ss, "setup", 720*time.Second) // may download the official mihomo package, then turns back on what was on before
 }
 
 func TunRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -41,7 +41,7 @@ func tunSudo(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	runSudo(a, w, r, ss, "tun_"+act, []string{"tun", act, "--password-stdin"}, in.Password, timeout)
 }
 
-// TunAction: trial dan keep butuh step-up. off tidak: mengembalikan jaringan tidak boleh tertahan oleh kolom password.
+// TunAction: trial and keep need step-up. off does not: putting the network back must not be held up by a password field.
 func TunAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	act := r.PathValue("action")
 	if act != "trial" && act != "keep" && act != "off" {
@@ -55,15 +55,15 @@ func TunAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if act != "off" && !a.RequireStepUp(w, ss) {
 		return
 	}
-	if act != "off" { // off tidak antre: pemulihan atau pembaruan yang berjalan berjam-jam tidak boleh menahan pengembalian jaringan
+	if act != "off" { // off does not queue: a restore or an update that runs for hours must not hold up putting the network back
 		a.Mu.Lock()
 		defer a.Mu.Unlock()
 	}
-	res := a.RunLabTimeout([]string{"tun", act}, "", 180*time.Second) // WARP berpindah mode dan Tailscale ditunggu tersambung lagi
+	res := a.RunLabTimeout([]string{"tun", act}, "", 180*time.Second) // WARP switches mode, and it waits until Tailscale is connected again
 	a.Record(w, ss, a.ClientIP(r), "tun_"+act, "-", res)
 }
 
-// TunFindings: mode yang sudah dikonfirmasi sedang menahan semua aplikasi, terjeda, atau gagal. Berkasnya kecil dan milik root.
+// TunFindings: the confirmed mode is holding all apps, is paused, or has failed. The file is small and owned by root.
 func TunFindings(now time.Time) []Finding {
 	b, err := os.ReadFile(TunStatusFile)
 	if err != nil || len(b) > 1<<14 {
@@ -85,7 +85,7 @@ func TunFindings(now time.Time) []Finding {
 	case "waiting":
 		return []Finding{{"tun-waiting", "warn", "Cakupan Semua aplikasi terjeda", "sejak " + t + "; koneksi tidak menjawab, jadi aplikasi keluar tanpa proxy", "tun.waiting", args}}
 	case "failed":
-		if !st.Kept { // percobaan yang gagal sudah terlihat di tab Proxy oleh yang mencobanya
+		if !st.Kept { // a failed trial is already visible on the Proxy tab to whoever tried it
 			return nil
 		}
 		return []Finding{{"tun-failed", "warn", "Cakupan Semua aplikasi berhenti", "sejak " + t + "; aplikasi keluar tanpa proxy", "tun.failed", args}}

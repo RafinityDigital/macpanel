@@ -10,20 +10,20 @@ import { useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
 import { blockOff, blockable, displayName, entryName, exRows, isDefaultEntry, localServices, statusInfo, summary, type ExItem, type ExRow, type ExView } from "./model";
 
-// Ikon: ShieldAlert bila ada layanan yang perlu perhatian, ShieldCheck bila tidak (bentuknya berbeda, jadi tidak hanya bergantung pada warna). ShieldBan = blokir.
+// Icons: ShieldAlert when a service needs attention, ShieldCheck when not (different shapes, so it does not depend on color alone). ShieldBan = block.
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
 interface Props {
   q: { data: ExView | null; error: string; loading: boolean; reload: () => Promise<void> };
-  /** Status firewall yang sedang berlaku; null selama belum terbaca. */
+  /** The firewall status in force; null until it has been read. */
   fw: FwStatus | null;
   fwReload: () => Promise<void>;
-  /** Login SSH hanya dengan kunci; null bila tidak diketahui. */
+  /** SSH login with a key only; null when unknown. */
   sshKeyOnly: boolean | null;
 }
 
-/** Layanan yang bisa dijangkau dari luar Mac ini, dengan tindakan di barisnya: blokir, atau tandai wajar. */
+/** Services that can be reached from outside this Mac, with the actions in their row: block, or mark as intended. */
 export default function ExposureCard({ q, fw, fwReload, sshKeyOnly }: Props) {
   const t = useT();
   const [ask, setAsk] = useState<ExItem | null>(null);
@@ -38,7 +38,7 @@ export default function ExposureCard({ q, fw, fwReload, sshKeyOnly }: Props) {
   const sum = v ? summary(v, rows) : null;
   const off = blockOff(fw);
 
-  // Tombol yang ditekan hilang bersama statusnya; fokus pindah ke hasilnya, bukan jatuh ke awal halaman.
+  // The button that was pressed disappears with its status; the focus moves to the result instead of falling back to the top of the page.
   useEffect(() => {
     if (note) noteRef.current?.focus();
   }, [note]);
@@ -184,7 +184,7 @@ export default function ExposureCard({ q, fw, fwReload, sshKeyOnly }: Props) {
   );
 }
 
-/** Nama, penjelasan, dan alamat satu baris. */
+/** Name, explanation, and address of one row. */
 function rowText(r: ExRow, sshKeyOnly: boolean | null, t: ReturnType<typeof useT>) {
   const { item, status } = r;
   const open = status === "allowed" || status === "flagged";

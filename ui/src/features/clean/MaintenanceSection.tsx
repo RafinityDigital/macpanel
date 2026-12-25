@@ -14,10 +14,10 @@ const KEY: Record<OptTask["id"], { name: string; why: string }> = {
   "op:ql-cache": { name: "system.cl.op.ql", why: "system.cl.op.qlWhy" },
 };
 
-/** Aplikasi yang berjalan tidak bisa diperiksa: belum diketahui ada yang perlu dikerjakan atau tidak, jadi jangan bilang "tidak ada". */
+/** Running apps could not be checked: it is not known whether there is anything to do, so do not say "nothing". */
 const blind = (x: OptTask) => x.id === "op:saved-state" && !x.procs_ok;
 
-/** Jadwal otomatis yatim + tugas pemeliharaan macOS. Semua opt-in; klien hanya mengirim id dari daftar tetap. */
+/** Orphaned scheduled jobs + macOS maintenance tasks. Everything is opt-in; the client sends only ids from a fixed list. */
 export function MaintenanceSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
   const q = useLoad(() => get<unknown>("/api/clean/optimize"), [tick]);

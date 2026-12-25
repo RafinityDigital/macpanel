@@ -27,8 +27,8 @@ type Job = JobRowInfo;
 
 const PAGE = 25;
 
-// Pintasan pencarian ke server (bukan memfilter baris yang sudah dimuat, yang akan menyesatkan pada daftar berhalaman).
-// Tanpa garis bawah: "_" adalah wildcard pada pencarian LIKE.
+// Shortcuts for the search on the server (not a filter on the rows already loaded, which would be misleading in a paged list).
+// No underscores: "_" is a wildcard in a LIKE search.
 const JOB_SHORTCUTS = [
   { id: "gagal", label: "ops.act.failed" },
   { id: "antre", label: "tray.queued" },
@@ -43,7 +43,7 @@ const AUDIT_SHORTCUTS = [
   { id: "token", label: "ops.act.token" },
 ];
 
-/** Pintasan mengirim kode server ("gagal", "clean"), jadi kolom cari hanya menampilkan yang diketik: di panel berbahasa Inggris "gagal" bukan kata pengguna. */
+/** Shortcuts send server codes ("gagal", "clean"), so the search field only shows what was typed: in an English panel "gagal" is not a word of the user. */
 function useShortcut(list: { q: string; setQ: (s: string) => void }) {
   const [pick, setPick] = useState("");
   const go = (id: string, q: string) => { setPick(id); list.setQ(q); };
@@ -61,7 +61,7 @@ function Tools({ id, label, hint, s, list }: { id: string; label: string; hint: 
   const { total, searching } = list;
   const shown = list.rows.length;
   const n = (v: number) => v.toLocaleString(localeTag());
-  const known = shown > 0 || (!list.loading && !list.error); // selama memuat (atau gagal) jumlahnya belum diketahui, jadi jangan sebut "Kosong"
+  const known = shown > 0 || (!list.loading && !list.error); // while loading (or after a failure) the count is not known yet, so do not say "Empty"
   return (
     <div className="list-tools">
       <div className="field list-search">
@@ -96,7 +96,7 @@ export default function Activity() {
   const jobs = useCursorList<Job>("/api/jobs", PAGE);
   const [open, setOpen] = useState<number | null>(null);
   const [del, setDel] = useState<Job | null>(null);
-  // Pesannya tampil di kartu yang tombolnya ditekan: tabel audit saja bisa beberapa layar panjangnya.
+  // The message appears in the card whose button was pressed: the audit table alone can be several screens long.
   const [msg, setMsg] = useState<{ at: "audit" | "jobs"; text: string } | null>(null);
   useExpire(msg, () => setMsg(null), OK_MS);
   useRefocus();
@@ -111,7 +111,7 @@ export default function Activity() {
   const said = (at: "audit" | "jobs") => <ActionNote note={msg?.at === at ? { tone: "ok", text: msg.text } : null} />;
   const anyActive = jobs.rows.some((j) => isActive(j.status));
   const reloadJobs = jobs.refresh;
-  // Selama ada proses yang antre/berjalan, muat ulang daftar tiap 3 detik supaya status dan durasi ikut bergerak.
+  // While a process is queued/running, reload the list every 3 seconds so that status and duration keep moving.
   useEffect(() => {
     if (!anyActive) return;
     const h = setInterval(() => void reloadJobs(), 3000);

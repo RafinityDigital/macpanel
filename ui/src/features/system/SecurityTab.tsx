@@ -9,17 +9,17 @@ import BlockedPortsCard, { PendingChange } from "../firewall/BlockedPortsCard";
 import type { FwStatus } from "../firewall/model";
 import { keyOnly, sshState, type SecInfo } from "./ssh";
 
-// Ikon: ShieldCheck = siapa yang boleh masuk lewat SSH.
+// Icon: ShieldCheck = who may log in through SSH.
 
 /**
- * Tab Firewall & port: apa yang terbuka, apa yang diblokir, lalu siapa yang bisa login lewat SSH.
- * Tiap data punya permintaannya sendiri: satu yang gagal tidak boleh menyembunyikan tombol Pertahankan.
- * Status firewall dan daftar port terbuka dipakai dua kartu, jadi dibaca sekali di sini.
+ * Firewall & ports tab: what is open, what is blocked, then who can log in through SSH.
+ * Each piece of data has its own request: one that fails must not hide the "Keep it" button.
+ * The firewall status and the list of open ports are used by two cards, so they are read once here.
  */
 export default function SecurityTab() {
   const [pollMs, setPollMs] = useState(30000);
   const fw = usePoll(() => get<FwStatus>("/api/firewall"), pollMs);
-  // Data berubah tiap 5 menit di server; 60 detik cukup untuk melihat hasil setelah mengubah tanda.
+  // The data changes every 5 minutes on the server; 60 seconds is enough to see the result after changing a mark.
   const ex = usePoll(() => get<ExView>("/api/exposure"), 60000);
   const sec = useLoad(() => get<SecInfo>("/api/sys/security"));
   const waiting = !!fw.data?.helper.pending;
@@ -36,7 +36,7 @@ export default function SecurityTab() {
   );
 }
 
-/** `on`: SSH sedang menyala; null bila belum diketahui. Saat mati, "Diizinkan" bukan celah, jadi tidak diberi nada bahaya. */
+/** `on`: SSH is running; null when not known yet. When it is off, "Allowed" is not a hole, so it does not get a danger tone. */
 function SshCard({ q, on }: { q: { data: SecInfo | null; error: string; loading: boolean; reload: () => Promise<void> }; on: boolean | null }) {
   const t = useT();
   const d = q.data;

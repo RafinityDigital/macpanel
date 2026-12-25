@@ -1,5 +1,5 @@
-"""PHP, ekstensi, php.ini, pool, dan runtime di kotak pasir (sitebox.py): modul php, ext, ini, phpdefault, dan runtime yang ASLI; brew, php, pecl, dan
-php-fpm tiruan. Peringatan startup PHP ditiru persis seperti PHP asli: ke stdout, kecuali display_errors=stderr."""
+"""PHP, extensions, `php.ini`, pool and runtime in the sandbox (sitebox.py): the REAL modules `php`, `ext`, `ini`, `phpdefault` and `runtime`; brew, php,
+pecl and php-fpm are fakes. PHP startup warnings are imitated exactly like the real PHP: to stdout, except with display_errors=stderr."""
 
 import fcntl
 import json
@@ -24,12 +24,12 @@ def fpm_up(box, v="8.4"):
     return (box.brew / f"var/run/php-fpm-dev-{v}.sock").exists()
 
 
-# ---------------------------------------------------------------- daftar
+# ---------------------------------------------------------------- list
 
 
 def test_a_broken_extension_does_not_hide_php_or_its_extensions(box):
-    """Satu ekstensi yang gagal dimuat (lazim sesudah `brew upgrade`) membuat PHP mencetak peringatan ke stdout. Dulu versi PHP itu hilang dari panel, dan
-    semua ekstensinya tampil belum terpasang, jadi tidak ada cara memperbaikinya dari panel."""
+    """One extension that fails to load (common after `brew upgrade`) makes PHP print a warning to stdout. That PHP version used to vanish from the panel, and
+    all its extensions showed as not installed, so there was no way to repair it from the panel."""
     box.ok("ext", "install", "8.4", "redis")
     box.flag("php-warning-8.4")
     line = next(ln for ln in box.ok("php", "list").splitlines() if ln.startswith("8.4 "))
@@ -37,10 +37,10 @@ def test_a_broken_extension_does_not_hide_php_or_its_extensions(box):
     r = box.run(["/bin/bash", box.ops / "scripts/lab", "ext", "list", "8.4"])
     out = json.loads(box.out[box.out.index("{") : box.out.rindex("}") + 1])
     assert r == 0 and next(e for e in out["managed"] if e["name"] == "redis")["installed"] is True
-    assert out["builtin"] == ["Core", "json"], "peringatan bukan nama modul"
+    assert out["builtin"] == ["Core", "json"], "a warning is not a module name"
 
 
-# ---------------------------------------------------------------- pasang dan hapus PHP
+# ---------------------------------------------------------------- installing and removing PHP
 
 
 def test_install_and_remove_php(box):
@@ -50,7 +50,7 @@ def test_install_and_remove_php(box):
     assert pool.exists() and fpm_up(box, "8.5")
     pool.write_text(pool.read_text().replace("pm.max_children = 8", "pm.max_children = 20"))
     box.ok("php", "install", "8.5")
-    assert "pm.max_children = 20" in pool.read_text(), "penyetelan pengguna tidak ditimpa"
+    assert "pm.max_children = 20" in pool.read_text(), "the user's tuning must not be overwritten"
     box.ok("php", "remove", "8.5")
     assert "8.5  terpasang=tidak" in box.ok("php", "list")
 
@@ -62,7 +62,7 @@ def plist(box, name, v, where="Library/LaunchAgents"):
 
 
 def test_php_in_use_is_not_removed(box):
-    """Dulu hanya situs nginx yang aktif yang diperiksa: menghapus PHP mematikan situs Apache, situs yang sedang dijeda, dan worker yang memakainya."""
+    """Only active nginx sites used to be checked: removing PHP killed Apache sites, paused sites and workers that used it."""
     box.ok("site", "add", "ap", box.project("ap"), "--php", "8.3", "--apache")
     box.ok("site", "add", "jeda", box.project("jeda"), "--php", "8.3")
     box.ok("site", "disable", "jeda")
@@ -81,7 +81,7 @@ def test_php_in_use_is_not_removed(box):
 
 
 def test_refused_uninstall_does_not_leave_php_stopped(box):
-    """brew menolak menghapus formula yang masih dibutuhkan (composer butuh php). Dulu FPM-nya sudah dihentikan sebelum itu."""
+    """brew refuses to remove a formula that is still needed (composer needs php). FPM used to be stopped before that."""
     box.flag("brew-uninstall-fail")
     out = box.bad("php", "remove", "8.3")
     assert "required by composer" in out and fpm_up(box, "8.3")
@@ -93,12 +93,12 @@ def test_removing_the_default_cli_version_moves_the_default(box):
     assert json.loads(box.ok("php", "status", "--json"))["default"] == "8.4" and "8.4" in out
 
 
-# ---------------------------------------------------------------- ekstensi
+# ---------------------------------------------------------------- extensions
 
 
 @pytest.mark.parametrize("act", ["install", "enable"])
 def test_extension_that_stops_fpm_is_switched_off_again(box, act):
-    """Ekstensi bisa termuat di CLI tetapi membuat FPM tidak mau start. Dulu ia dibiarkan aktif: semua situs di versi PHP itu mati (502)."""
+    """An extension can load in the CLI but keep FPM from starting. It used to be left enabled: all sites on that PHP version went down (502)."""
     if act == "enable":
         box.ok("ext", "install", "8.4", "redis")
         box.ok("ext", "disable", "8.4", "redis")
@@ -118,7 +118,7 @@ def test_extension_that_does_not_load_is_switched_off_again(box):
 def test_extension_cycle(box):
     ini = confd(box) / "ext-lab-xdebug.ini"
     box.ok("ext", "install", "8.4", "xdebug")
-    assert "zend_extension=xdebug.so" in ini.read_text() and "xdebug.so" not in (box.brew / "etc/php/8.4/php.ini").read_text(), "baris dari pecl dipindahkan"
+    assert "zend_extension=xdebug.so" in ini.read_text() and "xdebug.so" not in (box.brew / "etc/php/8.4/php.ini").read_text(), "line from pecl must be moved"
     box.ok("ext", "disable", "8.4", "xdebug")
     assert not ini.exists()
     box.bad("ext", "disable", "8.4", "xdebug")
@@ -126,10 +126,10 @@ def test_extension_cycle(box):
     box.ok("ext", "remove", "8.4", "xdebug")
     assert not ini.exists() and not (box.brew / "lib/php/8.4/xdebug.so").exists()
     assert "belum terpasang" in box.bad("ext", "enable", "8.4", "xdebug")
-    assert not list((box.brew / "etc/php/8.3").rglob("ext-lab-*")), "versi PHP lain tidak tersentuh"
+    assert not list((box.brew / "etc/php/8.3").rglob("ext-lab-*")), "other PHP versions must not be touched"
 
 
-# ---------------------------------------------------------------- php.ini dan pool
+# ---------------------------------------------------------------- `php.ini` and pool
 
 
 def test_ini_change_is_undone_when_fpm_refuses(box):
@@ -146,11 +146,11 @@ def test_ini_change_is_undone_when_fpm_refuses(box):
         box.bad("ini", "set", "8.4", bad)
 
 
-# ---------------------------------------------------------------- di-Stop tetap mati, dan satu kunci paket
+# ---------------------------------------------------------------- Stop stays off, and one package lock
 
 
 def test_settings_extensions_and_deploy_do_not_start_a_stopped_fpm(box):
-    """`brew services restart` menyalakan yang mati, jadi menyimpan pengaturan saja dulu cukup untuk membatalkan Stop."""
+    """`brew services restart` starts what is off, so just saving settings used to be enough to undo Stop."""
     box.ok("site", "add", "toko", box.project("toko"), "--php", "8.4")
     box.ok("php", "install", "8.4")
     box.fpm("8.4", up=False)
@@ -164,7 +164,7 @@ def test_settings_extensions_and_deploy_do_not_start_a_stopped_fpm(box):
     assert "tidak dimulai ulang" in box.ok("deploy", "run", "toko", "fpm_restart")
     assert not fpm_up(box)
     box.ok("php", "install", "8.4")
-    assert fpm_up(box), "memasang PHP memang menyalakannya"
+    assert fpm_up(box), "installing PHP does start it"
 
 
 @pytest.mark.parametrize(
@@ -183,7 +183,7 @@ def test_settings_extensions_and_deploy_do_not_start_a_stopped_fpm(box):
     ],
 )
 def test_php_commands_share_the_package_lock(box, cmd):
-    """`brew` yang berjalan dua sekaligus saling menunggu kunci lalu gagal di tengah, dan pembaruan paket memulai ulang FPM yang sama."""
+    """Two `brew` runs at once wait for each other's lock and then fail halfway, and a package update restarts the same FPM."""
     if cmd == "composer install":
         (box.brew / "bin/composer").unlink()
     lock = box.home / ".config/macminiops/update.lock"
@@ -204,7 +204,7 @@ def test_php_commands_share_the_package_lock(box, cmd):
 
 
 def test_runtime_used_by_a_project_is_not_removed(box):
-    """`php remove` memeriksa pemakainya; `runtime remove` tidak: aplikasi Python dan Next.js mati pada mulai ulang berikutnya."""
+    """`php remove` checks who uses it; `runtime remove` did not: Python and Next.js apps died at their next restart."""
     box.ok("appinstall", "python", "api")
     out = box.bad("runtime", "remove", "python", "24.1.0")
     assert "api" in out and not any(c.startswith("mise uninstall") for c in box.calls())

@@ -1,12 +1,12 @@
-"""Proxy koneksi aktif untuk proyek Docker Compose apa pun (juga yang tidak dipasang lewat panel).
+"""Proxy of the active connection for any Docker Compose project (also one that was not installed through the panel).
 
-Cara kerja: file compose asli TIDAK pernah diubah. Panel membuat satu file tambahan di `~/.config/macminiops/warp-compose/<proyek>.yaml`
-berisi variabel proxy untuk service yang sedang berjalan, lalu menjalankan `docker compose up -d <service>` dengan file asli + file tambahan.
-Mematikan = menghapus file tambahan lalu `up -d` lagi, sehingga pengaturan asli kembali dengan sendirinya.
+How it works: the original compose file is NEVER changed. The panel makes one extra file in `~/.config/macminiops/warp-compose/<project>.yaml` with the
+proxy variables for the services that are running, then runs `docker compose up -d <service>` with the original file + the extra file.
+Turning it off = deleting the extra file and running `up -d` again, so that the original settings come back by themselves.
 
-Batas yang harus dipahami: variabel proxy hanya dihormati aplikasi yang membacanya (sebagian aplikasi sengaja mengabaikannya),
-dan container dibuat ulang (data di dalam container yang tidak disimpan di volume ikut hilang).
-Proyek ditemukan dari label container (com.docker.compose.*), bukan dari daftar tetap. Tanpa shell dari string.
+Limits to understand: proxy variables are only honored by applications that read them (some applications ignore them on purpose), and the containers are
+created again (data inside a container that is not stored in a volume is lost).
+Projects are found by their container labels (com.docker.compose.*), not from a fixed list. No shell built from a string.
 """
 
 import json
@@ -36,12 +36,12 @@ def socks_url(port=PROXY_PORT):
 
 
 def is_ours(url):
-    """HTTP_PROXY buatan panel, juga bila koneksi aktif sudah berganti sejak proyek dinyalakan."""
+    """An HTTP_PROXY set by the panel, also when the active connection has changed since the project was turned on."""
     m = re.fullmatch(r"http://host\.docker\.internal:(\d{2,5})", url or "")
     return bool(m) and panel_port(int(m[1]))
 
 
-UP_SECS = 100  # panel menunggu 150 detik; sisanya untuk mengembalikan
+UP_SECS = 100  # the panel waits 150 seconds; the rest is for putting things back
 
 
 def _dk(args, timeout=30):
@@ -49,7 +49,7 @@ def _dk(args, timeout=30):
 
 
 def _up(args, services, timeout=UP_SECS):
-    """`compose up` untuk service itu saja; "" bila berhasil, selain itu sebabnya."""
+    """`compose up` for those services only; "" on success, otherwise the cause."""
     try:
         r = _dk([*args, "up", "-d", "--no-build", "--no-deps", *services], timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -58,7 +58,7 @@ def _up(args, services, timeout=UP_SECS):
 
 
 def safe_path(p):
-    """Jalur dari label Docker: absolut, ada, bukan symlink, tanpa karakter kendali, dan di dalam home (proyek milik pengguna)."""
+    """Path from a Docker label: absolute, exists, no symlink, no control characters, and inside the home folder (a project of the user)."""
     if not isinstance(p, str) or not p.startswith("/") or any(ord(c) < 32 for c in p) or ".." in p.split("/"):
         return None
     q = Path(p)
@@ -73,7 +73,7 @@ def safe_path(p):
 
 
 def inspect_all():
-    """Container (semua status) beserta label dan environment, dalam satu panggilan."""
+    """Containers (in any state) with their labels and environment, in one call."""
     ids = _dk(["ps", "-a", "-q", "--no-trunc"]).stdout.split()
     ids = [i for i in ids if re.fullmatch(r"[a-f0-9]{12,64}", i)]
     if not ids:
@@ -86,7 +86,7 @@ def inspect_all():
 
 
 def projects(items=None):
-    """Kelompokkan container per proyek compose dari labelnya. Container non-compose diabaikan."""
+    """Group the containers per compose project by their labels. Containers without compose are ignored."""
     out = {}
     for c in inspect_all() if items is None else items:
         cfg = c.get("Config") or {}
@@ -107,7 +107,7 @@ def running_services(p):
 
 
 def proxy_env_of(p):
-    """Nilai HTTP_PROXY yang dilihat service yang berjalan ('' bila tidak ada, 'beragam' bila berbeda-beda)."""
+    """The HTTP_PROXY value that the running services see ('' when there is none, 'beragam' when they differ)."""
     vals = {c["env"].get("HTTP_PROXY") or c["env"].get("http_proxy") or "" for s in running_services(p) for c in p["services"][s] if c["state"] == "running"}
     return vals.pop() if len(vals) == 1 else ("beragam" if vals else "")
 
@@ -119,7 +119,7 @@ def override_path(name):
 
 
 def build_override(services, port=PROXY_PORT):
-    """YAML tambahan. Hanya nilai buatan sendiri dan nama service yang sudah lolos SVC_RE yang masuk."""
+    """The extra YAML. Only values made here and service names that passed SVC_RE go into it."""
     for s in services:
         if not SVC_RE.fullmatch(s):
             raise WarpError("nama service tidak valid")
@@ -135,8 +135,8 @@ def build_override(services, port=PROXY_PORT):
 
 
 def orig_files(p):
-    """Berkas compose asli. Label config_files pada container yang pernah dibuat ulang oleh panel ikut memuat file tambahan kita;
-    itu harus disaring, kalau tidak mematikan proxy tidak pernah berlaku."""
+    """The original compose files. The label config_files of a container that the panel has created again also contains the extra file of the panel; that one
+    must be filtered out, otherwise turning off the proxy never takes effect."""
     return [f for f in p["files"].split(",") if f and Path(f).parent != OVERRIDE_DIR]
 
 
@@ -154,7 +154,7 @@ def compose_args(p, override=None):
 
 
 def reachable(items=None, port=PROXY_PORT):
-    """Apakah proxy lokal di Mac terjangkau dari jaringan container. None = tidak bisa diuji (tidak ada image yang punya bash/nc)."""
+    """Is the local proxy on the Mac reachable from the container network? None = cannot be tested (no image that has bash/nc)."""
     seen = []
     for c in (inspect_all() if items is None else items)[:6]:
         img = (c.get("Config") or {}).get("Image", "")
@@ -221,11 +221,11 @@ def set_project(name, on):
         args = compose_args(p, ov)
     else:
         if not ov.exists():
-            return "tidak ada yang perlu dikembalikan"  # bukan buatan panel: jangan disentuh
+            return "tidak ada yang perlu dikembalikan"  # not made by the panel: do not touch it
         args = compose_args(p)
     err = _up(args, run)
     if err:
-        if on:  # container lama bisa sudah dihentikan: nyalakan lagi dari berkas aslinya, dan jangan tinggalkan file tambahan yang tidak pernah berlaku
+        if on:  # the old containers may already be stopped: start them again from the original file, and do not leave an extra file that never took effect
             ov.unlink(missing_ok=True)
             again = _up(compose_args(p), run, 40)
             err += f". Pengaturan asli BELUM berjalan lagi: {again}" if again else ". Pengaturan asli dikembalikan"

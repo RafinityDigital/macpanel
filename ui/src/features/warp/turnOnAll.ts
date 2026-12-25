@@ -3,17 +3,17 @@ import { errText, get, post } from "../../api";
 import { hasStarted, isOff, moving } from "./moving";
 import type { TunStatus } from "./tunModel";
 
-/** Jeda antar pemeriksaan; objek supaya tes bisa menolkannya. */
+/** The pause between checks; an object so that tests can set it to zero. */
 export const pace = { ms: 4000, times: 3 };
 
-// Pemeriksaan tetap jalan walau pengguna pindah halaman di panel, jadi keadaannya disimpan di sini, bukan di komponen.
+// The check keeps running even when the user goes to another page of the panel, so its state is kept here, not in the component.
 let running: Promise<void> | null = null;
 let missed = "";
 let watchers = 0;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-/** Sedang menyalakan dan memeriksa, dari halaman mana pun dimulainya. */
+/** Turning on and checking right now, from whatever page it was started. */
 export const useTurningOn = () =>
   useSyncExternalStore(
     (f) => {
@@ -23,7 +23,7 @@ export const useTurningOn = () =>
     () => running !== null,
   );
 
-/** Dipasang kartu Status: ikut menunggu pemeriksaan yang masih berjalan, atau menyampaikan kegagalan yang terjadi saat halamannya ditinggalkan. */
+/** Attached by the Status card: joins the wait for a check that is still running, or reports a failure that happened while its page was not open. */
 export function watchTurnOn(onRunning: (p: Promise<void>) => void, onMissed: (text: string) => void): () => void {
   watchers++;
   if (running) onRunning(running);
@@ -34,7 +34,7 @@ export function watchTurnOn(onRunning: (p: Promise<void>) => void, onMissed: (te
   };
 }
 
-/** Nyalakan Semua aplikasi sampai tetap menyala. Panggilan kedua selama masih berjalan ikut menunggu yang pertama. */
+/** Turn on All apps until it stays on. A second call while the first is still running waits for that one. */
 export function turnOnAll(notAnswering: string): Promise<void> {
   if (running) return running;
   missed = "";
@@ -51,12 +51,11 @@ export function turnOnAll(notAnswering: string): Promise<void> {
   return running;
 }
 
-/** Layanan di Mac selalu mulai dengan percobaan yang mati sendiri; yang mengonfirmasinya adalah
- *  browser ini, sesudah beberapa kali berhasil membaca panel LEWAT jaringan yang baru. Bila panel tidak terjangkau lagi, tidak ada yang
- *  mengonfirmasi, dan jaringan kembali sendiri. */
+/** The service on the Mac always starts with a trial that turns itself off; this browser confirms it, after it has read the panel several times THROUGH the
+ *  new network. If the panel can no longer be reached, nobody confirms, and the network goes back on its own. */
 async function check(notAnswering: string) {
   await moving(() => post("/api/tun/trial", {}), hasStarted);
-  // Satu dua bacaan yang gagal wajar tepat sesudah jaringan berpindah; yang dihitung hanya yang berhasil.
+  // One or two failed reads are normal right after the network has moved; only the successful ones count.
   for (let seen = 0, tries = 0; seen < pace.times; tries++) {
     await new Promise((r) => setTimeout(r, pace.ms));
     let s: TunStatus;

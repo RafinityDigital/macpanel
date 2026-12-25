@@ -11,14 +11,14 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Situs dari `lab site add` belum memuat baris panel-model. Nilai formulirnya dibaca dari config yang berlaku, bukan ditebak: dulu situs WordPress tampil
-// sebagai "laravel" dan proxy sebagai 10 MB / 120 detik, jadi simpan pertama diam-diam mematikan wp-admin atau memangkas batas yang berlaku.
+// A site from `lab site add` has no panel-model line yet. Its form values are read from the config in effect, not guessed: a WordPress site used to show up as
+// "laravel" and a proxy as 10 MB / 120 seconds, so the first save silently broke wp-admin or cut the limits in effect.
 
 var confMB = regexp.MustCompile(`(?m)^\s*client_max_body_size\s+(\d+)[mM];`)
 
 var confTimeout = regexp.MustCompile(`(?m)^\s*(?:proxy|fastcgi)_read_timeout\s+(\d+)s?;`)
 
-// confNumber: angka pertama yang cocok di teks-teks config (yang paling khusus lebih dulu), dibatasi ke rentang yang diterima formulir.
+// confNumber: the first number that matches in the config texts (the most specific one first), limited to the range that the form accepts.
 func confNumber(re *regexp.Regexp, def, lo, hi int, texts ...string) int {
 	n := def
 	for _, t := range texts {
@@ -35,8 +35,8 @@ func readText(path string) string {
 	return string(b)
 }
 
-// legacyModel menurunkan model formulir dari config tanpa baris panel-model. exact salah bila config memuat sesuatu yang tidak bisa diwakili formulir
-// (location, rewrite, header, wildcard, ...): menyimpannya akan membuang isi itu, jadi butuh persetujuan seperti config yang diedit manual.
+// legacyModel derives the form model from a config without a panel-model line. exact is false when the config contains something the form cannot represent
+// (location, rewrite, header, wildcard, ...): saving would throw that content away, so it needs consent, like a config that was edited manually.
 func legacyModel(a *core.App, s SiteInfo, src string) (m Model, exact bool) {
 	m = Model{Mode: s.Mode, Target: s.Target, PHP: s.PHP, Rewrites: []Rewrite{}}
 	m.MaxBody = confNumber(confMB, 100, 1, 1024, src, readText(filepath.Join(a.NginxDir, "nginx.conf")))
@@ -72,7 +72,7 @@ func legacyModel(a *core.App, s SiteInfo, src string) (m Model, exact bool) {
 	return m, exact
 }
 
-// legacyDirective memeriksa satu direktif tingkat server; benar bila formulir bisa mewakilinya. Nilai yang ditemukan ditulis ke m.
+// legacyDirective checks one server-level directive; true when the form can represent it. The values it finds are written to m.
 func legacyDirective(a *core.App, s SiteInfo, m *Model, d *Dir) bool {
 	arg := strings.Join(d.Args, " ")
 	switch d.Name {
@@ -98,7 +98,7 @@ func legacyDirective(a *core.App, s SiteInfo, m *Model, d *Dir) bool {
 			case aliasValid(a, n) && len(m.Aliases) < 10:
 				m.Aliases = append(m.Aliases, n)
 			default:
-				ok = false // wildcard atau nama yang tidak diterima formulir
+				ok = false // a wildcard, or a name the form does not accept
 			}
 		}
 		return ok
@@ -142,7 +142,7 @@ func legacyLocation(a *core.App, m *Model, d *Dir, arg string) bool {
 			return false
 		}
 		if p := proxyPassOK.FindStringSubmatch(inner["proxy_pass"]); inner["proxy_pass"] != "" && (p == nil || p[2] != "") {
-			return false // proxy ke subjalur: formulir hanya mengenal port
+			return false // proxy to a subpath: the form only knows a port
 		}
 		return only("try_files", "include", "proxy_pass", "proxy_read_timeout")
 	case `~ ^/index\.php(/|$)`, `~ \.php$`:
@@ -150,7 +150,7 @@ func legacyLocation(a *core.App, m *Model, d *Dir, arg string) bool {
 			return inner["return"] == "404"
 		}
 		if arg == `~ \.php$` {
-			m.Preset = "wordpress" // semua berkas .php dijalankan, bukan hanya index.php
+			m.Preset = "wordpress" // every .php file is run, not only index.php
 		}
 		return only("try_files", "fastcgi_split_path_info", "fastcgi_pass", "include", "fastcgi_param SCRIPT_FILENAME", "fastcgi_param PATH_INFO", "fastcgi_param HTTPS", "fastcgi_read_timeout")
 	}

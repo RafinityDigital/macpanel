@@ -17,46 +17,46 @@ describe("i18n", () => {
       }
     });
   }
-  it("format mengganti placeholder dan membiarkan yang tak dikenal", () => {
+  it("format replaces placeholders and leaves unknown ones alone", () => {
     expect(format("{n} a {x}", { n: 3 })).toBe("3 a {x}");
   });
-  it("bahasa tak dikenal jatuh ke bahasa dasar", () => {
+  it("an unknown language falls back to the base language", () => {
     expect(translate("zz", "nav.apps")).toBe("Aplikasi");
     expect(translate("en", "nav.apps")).toBe("Apps");
   });
-  it("tiap bahasa punya nama asli untuk dropdown", () => {
+  it("each language has its native name for the dropdown", () => {
     for (const l of Object.values(LOCALES)) expect(l.native.length).toBeGreaterThan(1);
   });
-  it("jamak: en memakai bentuk .one untuk 1; id tidak membedakan", () => {
+  it("plurals: en uses the .one form for 1; id makes no difference", () => {
     expect(translate("en", "common.alerts", { n: 1 })).toBe("1 alert");
     expect(translate("en", "common.alerts", { n: 2 })).toBe("2 alerts");
     expect(translate("en", "fmt.day", { n: 1 })).toBe("1 day");
     expect(translate("id", "common.alerts", { n: 1 })).toBe("1 peringatan");
   });
-  it("en: angka diikuti kata benda jamak punya bentuk tunggal, supaya tidak tertulis '1 services'", () => {
-    // Nilainya tetap atau selalu lebih dari satu, atau dikirim sebagai teks.
+  it("en: a number followed by a plural noun has a singular form, so that it never reads '1 services'", () => {
+    // The value is fixed or always more than one, or is sent as text.
     const always = new Set(["ov.chip.sites", "jobsum.tun_trial", "manage.traffic.lines", "ops.hist.keepMin", "alert.net.internet.d", "alert.login.failures.d", "alert.login.locked.d", "audit.det.bytes", "settings.tok.full", "system.cl.ap.limit"]);
     const en = LOCALES.en.messages;
     const bad = Object.keys(en).filter((k) => !/^(err|lab|policy)\.|\.one$/.test(k) && !always.has(k) && !(`${k}.one` in en) && /\{n\} (?:[a-z-]+ ){0,2}?(?!others|this|its|has|was|does)[a-z]{3,}s\b/.test(en[k]));
     expect(bad).toEqual([]);
     expect(translate("en", "ov.todo", { n: 1 })).toBe("1 thing needs attention");
   });
-  it("kode bahasa aneh tidak membuat galat", () => {
+  it("an odd language code does not cause an error", () => {
     expect(translate("xx-yy", "common.alerts", { n: 3 })).toBe("3 peringatan");
   });
-  it("setiap t(\"kunci\") di kode ada di kamus dasar (id)", () => {
+  it("every t(\"key\") in the code is in the base dictionary (id)", () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? (n === "i18n" ? [] : walk(join(d, n))) : /\.tsx?$/.test(n) && !n.includes("test") ? [join(d, n)] : []));
     const missing: string[] = [];
     for (const f of walk("src")) for (const m of readFileSync(f, "utf8").matchAll(/(?<![\w.])t\("([a-z0-9][\w.-]*)"/g)) if (!(m[1] in base)) missing.push(`${f}: ${m[1]}`);
     expect(missing).toEqual([]);
   });
-  it("tidak ada locale yang ditanam di luar i18n (id-ID/en-US)", () => {
+  it("no locale is hard-coded outside i18n (id-ID/en-US)", () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? (n === "i18n" ? [] : walk(join(d, n))) : /\.tsx?$/.test(n) && !/\.test\./.test(n) ? [join(d, n)] : []));
     const bad: string[] = [];
     for (const f of walk("src")) for (const m of readFileSync(f, "utf8").matchAll(/["'](id-ID|en-US|en-GB)["']/g)) bad.push(`${f}: ${m[1]}`);
     expect(bad).toEqual([]);
   });
-  it("{tld} terisi akhiran global bila tidak diberikan, dan vars eksplisit menang", () => {
+  it("{tld} is filled with the global suffix when it is not given, and explicit vars win", () => {
     expect(format("situs .{tld} dan {n}", { n: 1 })).toBe("situs .lab dan 1");
     expect(format("a.{tld}")).toBe("a.lab");
     setTld("test");
@@ -70,7 +70,7 @@ describe("i18n", () => {
     }
     expect(currentTld()).toBe("lab");
   });
-  it("setTld menolak nilai tak sah dan semua teks .lab sudah memakai {tld}", () => {
+  it("setTld rejects invalid values, and every .lab text already uses {tld}", () => {
     setTld("lab");
     setTld("Bad Value");
     setTld("../x");

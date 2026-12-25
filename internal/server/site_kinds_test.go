@@ -12,7 +12,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Matriks situs di sisi panel: tiap jenis situs persis seperti yang ditulis addsite.sh. Contohnya dijaga sama oleh cli/tests/test_site_matrix.py.
+// The site matrix on the panel side: every kind of site exactly as addsite.sh writes it. cli/tests/test_site_matrix.py keeps the examples the same.
 
 type siteEnv interface {
 	Post(path, body string) (int, string)
@@ -24,7 +24,7 @@ type siteEnv interface {
 
 const goldenSites = "../../cli/tests/golden/sites/"
 
-// putSite memasang contoh config jenis kind sebagai situs `toko` di lingkungan uji.
+// putSite installs the example config of the given kind as the site `toko` in the test environment.
 func putSite(t *testing.T, o any, home, kind string) {
 	t.Helper()
 	a := testenv.AppOf(o)
@@ -72,8 +72,8 @@ func saveModel(o siteEnv, name string, m *sites.Model, replace bool) (int, strin
 	return o.Post("/api/sites/"+name+"/settings", string(b))
 }
 
-// Formulir harus menampilkan nilai yang BERLAKU, dan menyimpannya tanpa mengubah apa pun tidak boleh mengubah perilaku situs. Dulu WordPress tampil sebagai
-// "laravel" (simpan = wp-login.php dan wp-admin 404), proxy sebagai 10 MB dan 120 detik (yang berlaku 100 MB dan 300 detik).
+// The form must show the values IN EFFECT, and saving it without changing anything must not change how the site behaves. WordPress used to show as "laravel"
+// (save = 404 for wp-login.php and wp-admin), a proxy as 10 MB and 120 seconds (in effect: 100 MB and 300 seconds).
 func TestSavingUnchangedSettingsKeepsEveryKindWorking(t *testing.T) {
 	for kind, want := range map[string]struct {
 		mode, preset  string
@@ -91,31 +91,31 @@ func TestSavingUnchangedSettingsKeepsEveryKindWorking(t *testing.T) {
 			putSite(t, o, o.Home, kind)
 			s := siteSettings(t, o, "toko")
 			if s.Kind != "legacy" || s.Model == nil || s.Model.Mode != want.mode || s.Model.Preset != want.preset || s.Model.MaxBody != want.body || s.Model.ReadTimeout != want.timeout || !s.Model.ForceHTTPS {
-				t.Fatalf("formulir tidak menampilkan config yang berlaku: %s %+v", s.Kind, s.Model)
+				t.Fatalf("the form does not show the config in effect: %s %+v", s.Kind, s.Model)
 			}
 			if c, b := saveModel(o, "toko", s.Model, false); c != 200 {
-				t.Fatalf("simpan: %d %s", c, b)
+				t.Fatalf("save: %d %s", c, b)
 			}
 			conf := o.SiteConf("toko")
 			for _, x := range want.has {
 				if !strings.Contains(conf, x) {
-					t.Errorf("hilang setelah simpan: %q\n%s", x, conf)
+					t.Errorf("gone after saving: %q\n%s", x, conf)
 				}
 			}
 			for _, x := range want.hasNot {
 				if strings.Contains(conf, x) {
-					t.Errorf("tidak boleh ada: %q", x)
+					t.Errorf("must not be there: %q", x)
 				}
 			}
 			if s = siteSettings(t, o, "toko"); s.Kind != "template" {
-				t.Errorf("setelah disimpan harus dikenali sebagai buatan panel: %s", s.Kind)
+				t.Errorf("after saving it should be recognized as made by the panel: %s", s.Kind)
 			}
 		})
 	}
 }
 
-// Config yang memuat sesuatu di luar formulir tidak boleh ditimpa diam-diam: dulu situs dari `lab site add` yang diedit manual (atau berwildcard) tetap
-// dianggap polos, dan satu simpan membuang editannya.
+// A config that contains something outside the form must not be overwritten silently: a site from `lab site add` that was edited by hand (or has a wildcard)
+// used to count as plain, and one save threw the edits away.
 func TestHandEditedSitesNeedConsentBeforeTheFormOverwritesThem(t *testing.T) {
 	for name, edit := range map[string][2]string{
 		"location tambahan": {"    location / {", "    location /ws { proxy_pass http://127.0.0.1:3001; }\n    location / {"},
@@ -134,27 +134,27 @@ func TestHandEditedSitesNeedConsentBeforeTheFormOverwritesThem(t *testing.T) {
 			os.WriteFile(a.SiteFile("toko"), []byte(edited), 0o644)
 			s := siteSettings(t, o, "toko")
 			if s.Kind != "custom" || s.Model == nil {
-				t.Fatalf("harus dikenali sebagai diedit manual dengan nilai formulir terisi: %+v", s)
+				t.Fatalf("should be recognized as edited by hand, with the form values filled in: %+v", s)
 			}
 			if c, b := saveModel(o, "toko", s.Model, false); c != 409 || o.SiteConf("toko") != edited {
-				t.Fatalf("tanpa persetujuan: %d %s", c, b)
+				t.Fatalf("without consent: %d %s", c, b)
 			}
 			if c, b := saveModel(o, "toko", s.Model, true); c != 200 {
-				t.Fatalf("dengan persetujuan: %d %s", c, b)
+				t.Fatalf("with consent: %d %s", c, b)
 			}
 		})
 	}
-	// Domain tambahan yang bisa diwakili formulir ikut terbaca, bukan hilang.
+	// Extra domains that the form can represent are read as well, not lost.
 	o := testenv.NewSiteEnv(t)
 	putSite(t, o, o.Home, "php")
 	a := testenv.AppOf(o)
 	os.WriteFile(a.SiteFile("toko"), []byte(strings.ReplaceAll(o.SiteConf("toko"), "server_name toko.lab;", "server_name toko.lab www.lab;")), 0o644)
 	if s := siteSettings(t, o, "toko"); s.Kind != "legacy" || strings.Join(s.Model.Aliases, ",") != "www.lab" {
-		t.Errorf("domain tambahan: %+v", s)
+		t.Errorf("extra domains: %+v", s)
 	}
 }
 
-// Setelah config buatan panel diedit manual, formulir dulu hilang selamanya (model null) padahal server dan UI punya jalur "timpa".
+// Once a config made by the panel was edited by hand, the form used to be gone forever (model null) although the server and the UI have an "overwrite" path.
 func TestEditedPanelConfigCanReturnToTheForm(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	putSite(t, o, o.Home, "php")
@@ -167,24 +167,24 @@ func TestEditedPanelConfigCanReturnToTheForm(t *testing.T) {
 	os.WriteFile(a.SiteFile("toko"), []byte(strings.ReplaceAll(o.SiteConf("toko"), "php-fpm-dev-8.4", "php-fpm-dev-8.5")+"# manual\n"), 0o644)
 	s = siteSettings(t, o, "toko")
 	if s.Kind != "custom" || s.Model == nil || !s.Model.Gzip || s.Model.PHP != "8.5" {
-		t.Fatalf("nilai formulir harus dari config yang berlaku: %+v", s)
+		t.Fatalf("the form values should come from the config in effect: %+v", s)
 	}
 	if c, _ := saveModel(o, "toko", s.Model, false); c != 409 {
-		t.Fatalf("tanpa persetujuan harus 409: %d", c)
+		t.Fatalf("should give 409 without consent: %d", c)
 	}
 	if c, b := saveModel(o, "toko", s.Model, true); c != 200 || !strings.Contains(o.SiteConf("toko"), "php-fpm-dev-8.5.sock") {
 		t.Fatalf("%d %s", c, b)
 	}
 }
 
-// Situs proxy yang disimpan panel versi sebelumnya memuat aturan berkas tersembunyi; ia tetap "buatan panel", bukan "diedit manual".
+// A proxy site saved by an earlier panel version contains the rule for hidden files; it is still "made by the panel", not "edited manually".
 func TestProxyConfigFromEarlierPanelIsStillOurs(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	o.Post("/api/sites/api/settings", o.GoodModel("proxy"))
 	conf := o.SiteConf("api")
 	old := strings.Replace(conf, "    location / {", "    location ~ /\\.(?!well-known) { return 404; }\n    location / {", 1)
 	if old == conf {
-		t.Fatal("contoh tidak berubah")
+		t.Fatal("the example did not change")
 	}
 	os.WriteFile(testenv.AppOf(o).SiteFile("api"), []byte(old), 0o644)
 	if s := siteSettings(t, o, "api"); s.Kind != "template" {
@@ -192,7 +192,7 @@ func TestProxyConfigFromEarlierPanelIsStillOurs(t *testing.T) {
 	}
 }
 
-// Situs Apache: formulir tidak mewakilinya (dokumentasi: belum tersedia). Dulu formulirnya tampil sebagai "PHP" dan setiap simpan ditolak.
+// An Apache site: the form does not represent it (documentation: not available yet). The form used to show it as "PHP" and every save was rejected.
 func TestApacheSiteIsReadableButNotOfferedAForm(t *testing.T) {
 	for _, kind := range []string{"apache", "apache-php"} {
 		t.Run(kind, func(t *testing.T) {
@@ -209,17 +209,17 @@ func TestApacheSiteIsReadableButNotOfferedAForm(t *testing.T) {
 			}
 			active := row()
 			if !strings.Contains(active, `"mode":"apache"`) || !strings.Contains(active, "Developer/proj") || strings.Contains(active, `"php":"8.4"`) != (kind == "apache-php") {
-				t.Errorf("daftar: %s", active)
+				t.Errorf("list: %s", active)
 			}
 			os.WriteFile(filepath.Join(o.Home, "Developer/proj/.env"), []byte("A=1\n"), 0o600)
 			o.Stepup()
 			if c, b := o.GetJSON("/api/sites/toko/env"); c != 200 || !strings.Contains(b, `"A=1\n"`) {
-				t.Errorf(".env situs Apache: %d %s", c, b)
+				t.Errorf(".env of an Apache site: %d %s", c, b)
 			}
 			os.Rename(a.SiteFile("toko"), a.SiteFile("toko")+".disabled")
 			paused := strings.Split(row(), `"enabled"`)[0]
 			if paused != strings.Split(active, `"enabled"`)[0] {
-				t.Errorf("situs yang dijeda harus tampil sama:\n%s\n%s", active, paused)
+				t.Errorf("a paused site should show the same:\n%s\n%s", active, paused)
 			}
 		})
 	}
@@ -237,8 +237,8 @@ func TestSitesOnFuturePHPSeriesAreRecognised(t *testing.T) {
 	}
 }
 
-// Kata sandi dasar yang dinyalakan lewat editor config juga berlaku: dulu panel menampilkannya "mati" dan mengizinkan pengguna terakhirnya dihapus,
-// sehingga tidak ada lagi yang bisa masuk.
+// Basic auth turned on through the config editor is in effect too: the panel used to show it as "off" and allowed its last user to be deleted, so that nobody
+// could get in anymore.
 func TestBasicAuthFromTheConfigEditorIsRecognised(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	putSite(t, o, o.Home, "statis")
@@ -254,7 +254,7 @@ func TestBasicAuthFromTheConfigEditorIsRecognised(t *testing.T) {
 		}
 		if want {
 			if c, _ := o.Post("/api/sites/toko/auth/users/tim/remove", `{}`); c != 400 {
-				t.Errorf("pengguna terakhir terhapus selagi kata sandi menyala: %d", c)
+				t.Errorf("the last user was deleted while basic auth is on: %d", c)
 			}
 		}
 		putSite(t, o, o.Home, "statis")
@@ -270,7 +270,7 @@ func TestCertificateNoteNamesTheSuffixInUse(t *testing.T) {
 	}
 }
 
-// Situs `addsite.sh --wildcard` (multi-tenant) dulu tidak bisa diedit sama sekali: kebijakan menolak *.toko.lab yang ditulis perintah itu sendiri.
+// An `addsite.sh --wildcard` site (multi-tenant) used to be impossible to edit: the policy refused the *.toko.lab that this very command writes.
 func TestWildcardSiteCanBeEdited(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	o.Stepup()

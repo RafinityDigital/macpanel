@@ -16,7 +16,7 @@ func (s *Store) Setting(k, def string) string {
 	return v
 }
 
-// SetSetting: galatnya (disk penuh, panel.db tidak bisa ditulis) harus sampai ke pemakai. Pemanggil di latar belakang mengabaikannya dengan `_ =`.
+// SetSetting: its error (disk full, panel.db not writable) must reach the user. Callers in the background ignore it with `_ =`.
 func (s *Store) SetSetting(k, v string) error {
 	_, err := s.DB.Exec("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v)
 	return err

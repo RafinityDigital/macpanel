@@ -1,7 +1,7 @@
 import { t } from "../../i18n";
 
-// Ambang alert perangkat keras: tipe, validasi sisi klien (cermin server), dan perbandingan dengan bawaan.
-// Server tetap memvalidasi ulang; ini hanya agar galat muncul sebelum menyimpan.
+// Hardware alert thresholds: types, client-side validation (a mirror of the server) and the comparison with the defaults.
+// The server still validates again; this only makes errors appear before saving.
 
 export interface Thr {
   cpu_warn: number;
@@ -29,14 +29,14 @@ function pair(name: string, w: number, b: number, lo: number, hi: number): strin
   return "";
 }
 
-/** "" bila sah; selain itu pesan galat pertama. Rentang sama dengan server. */
+/** "" when valid; otherwise the first error message. Same ranges as the server. */
 export function thrError(v: Thr): string {
   const nan = THR_FIELDS.find((f) => !Number.isFinite(v[f.key]));
   if (nan) return t("system.thr.nan", { label: nan.label });
   return pair(t("system.thr.n.cpu"), v.cpu_warn, v.cpu_bad, 40, 120) || pair(t("system.thr.n.ssd"), v.ssd_warn, v.ssd_bad, 40, 110) || pair(t("system.thr.n.press"), v.press_warn, v.press_bad, 30, 100) || (v.swap_mb >= 256 && v.swap_mb <= 65536 ? "" : t("system.thr.swap"));
 }
 
-/** Teks kolom -> angka; kosong atau bukan angka menjadi NaN agar thrError menolaknya (bukan diam-diam 0). */
+/** Field text -> number; empty or not a number becomes NaN so that thrError rejects it (instead of a silent 0). */
 export function parseNum(s: string): number {
   const v = s.trim().replace(",", ".");
   return v === "" ? NaN : Number(v);
@@ -44,7 +44,7 @@ export function parseNum(s: string): number {
 
 export const isDefault = (t: Thr, d: Thr): boolean => (Object.keys(d) as (keyof Thr)[]).every((k) => t[k] === d[k]);
 
-/** Hanya field yang berubah dari nilai tersimpan, supaya server tidak menimpa field lain. */
+/** Only the fields that changed from the saved values, so that the server does not overwrite other fields. */
 export function changed(draft: Thr, saved: Thr): Partial<Thr> {
   const out: Partial<Thr> = {};
   for (const k of Object.keys(saved) as (keyof Thr)[]) if (draft[k] !== saved[k]) out[k] = draft[k];

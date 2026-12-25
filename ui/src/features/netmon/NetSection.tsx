@@ -6,13 +6,13 @@ import { Card, Chip, State } from "../../ui";
 import { dnsStatus, fmtMs, internetStatus, netFreshness, tailscaleStatus, uptimePct } from "./model";
 import { useNetmon } from "./useNetmon";
 
-// Ikon: Network (Tailscale dan jalur ke mesin) dan Globe (internet dan DNS), relevan dengan isinya.
-// Pertanyaan tiap grafik ada di judulnya. Persen ketersediaan dihitung dari sampel yang ada, bukan dari waktu.
+// Icons: Network (Tailscale and the path to the machine) and Globe (internet and DNS), matching the content.
+// The question of each chart is in its title. The availability percentage is calculated from the samples there are, not from time.
 
 export default function NetSection({ range }: { range: RangeKey }) {
   const t = useT();
   const nm = useNetmon(range);
-  // Data rentang lama tidak boleh tampil di bawah judul rentang yang baru dipilih.
+  // Data of the old range must not show under the title of the newly selected range.
   const d = nm.data?.range === range ? nm.data : null;
   const label = RANGES.find((r) => r.key === range)?.label ?? "";
   const now = Math.floor(Date.now() / 1000);

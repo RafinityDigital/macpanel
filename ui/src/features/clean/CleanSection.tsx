@@ -20,14 +20,14 @@ import { PurgeSection } from "./PurgeSection";
 import type { Analysis } from "./useAnalysis";
 import { ageLabel, canPick, estimate, group, isBusy, isStale, isUnread, jobSummary, scanAge, sizeLabel, skipList, sumBytes, tierBytes, unreadWhy, type RunResult, type Scan, type ScanRow } from "./model";
 
-// Ikon: Eraser = bersihkan, TriangleAlert = perlu keputusan pemilik, SlidersHorizontal = lain-lain, ScanSearch = analisis, Trash2 = hapus.
+// Icons: Eraser = clean, TriangleAlert = needs a decision, SlidersHorizontal = other, ScanSearch = analysis, Trash2 = delete.
 
 const shortId = (id: string) => id.replace(/^(bk|cx):/, "");
 
-/** Kartu tempat aksinya ditekan: hasilnya ditulis di sana, bukan di kartu lain yang sedang tidak terlihat. */
+/** The card where the action was pressed: the result is written there, not in another card that is out of sight. */
 type Where = "can" | "decide" | "other";
 
-/** Pembersihan disk internal: yang aman, yang perlu diputuskan, lalu sisanya. Analisisnya dijalankan dari satu tombol di kartu pemakaian. */
+/** Cleanup of the internal disk: what is safe, what needs a decision, then the rest. The analysis is started by one button in the usage card. */
 export default function CleanSection({ an }: { an: Analysis }) {
   const t = useT();
   const q = useLoad(() => get<{ scan: Scan | null }>("/api/clean"), [an.tick]);
@@ -35,7 +35,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const scan = q.data?.scan ?? null;
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [working, setWorking] = useState(false);
-  /** Tinjauan sedang diambil. Tombolnya tidak dimatikan: dialog mengembalikan fokus ke pemicunya, dan tombol mati tidak bisa memegang fokus. */
+  /** The review is being fetched. The button is not disabled: the dialog returns the focus to its trigger, and a disabled button cannot hold the focus. */
   const [opening, setOpening] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState<{ where: Where; tone: "ok" | "warn" | "bad"; text: string } | null>(null);
@@ -47,7 +47,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const [hk, setHk] = useState(0);
   const wl = useMemo(() => new Set(Array.isArray(wlq.data?.ids) ? wlq.data.ids : []), [wlq.data]);
   const wlBad = !!scan?.whitelist_error || !!wlq.error;
-  // Selama daftar perlindungan belum terbaca, belum diketahui apa yang tidak boleh dihapus: tombol hapus tetap terkunci.
+  // Until the protection list has been read, it is not known what must not be deleted: the delete buttons stay locked.
   const wlLock = wlBad || !wlq.data;
   const g = group(scan);
   const now = Math.floor(Date.now() / 1000);
@@ -59,8 +59,8 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const selBytes = estimate(scan, new Set(sel.filter((id) => safeIds.includes(id)))) + sumBytes(g.detected, sel);
   const needsAck = !!review && review.ids.some((id) => g.detected.find((r) => r.id === id)?.cls === "tinjau");
 
-  // Pilihan lama tidak dibawa ke hasil analisis baru. Dikosongkan saat render, bukan di useEffect: efek berjalan sesudah barisnya tampil,
-  // jadi centang yang ditekan tepat saat daftar muncul ikut terhapus.
+  // The old selection is not carried over to a new analysis result. It is cleared during render, not in useEffect: an effect runs after the rows appear, so a
+  // tick set right when the list shows up would be removed too.
   const at = scan?.at;
   const [pickedAt, setPickedAt] = useState(at);
   if (pickedAt !== at) {
@@ -126,9 +126,9 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const filled = g.safe.filter((r) => r.bytes > 0).sort((x, y) => y.bytes - x.bytes);
   const unread = g.safe.filter(isUnread);
   const empty = g.safe.filter((r) => r.bytes === 0 && r.complete);
-  // Folder backup yang kosong tetap bisa dihapus; cache 0 B (mis. Colima di Mac tanpa Docker) tidak menawarkan apa pun.
+  // An empty backup folder can still be deleted; a cache of 0 B (e.g. Colima on a Mac without Docker) offers nothing.
   const keepable = g.careful.filter((r) => r.items || r.bytes > 0 || !r.complete).sort((x, y) => y.bytes - x.bytes);
-  // Yang aplikasinya sedang berjalan tidak bisa dipilih, jadi tidak ikut dijanjikan.
+  // Entries whose app is running cannot be selected, so they are not promised.
   const waiting = g.safe.filter((r) => isBusy(r) && !wl.has(r.id)).reduce((a, r) => a + r.bytes, 0);
   const total = Math.max(0, tierBytes(scan, "safe", wl) - waiting);
   return (

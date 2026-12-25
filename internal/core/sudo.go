@@ -8,8 +8,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// RunSudo: bagian bersama semua aksi yang butuh password sudo (WARP, DNS terenkripsi, domain lokal):
-// validasi password, step-up, pembatas percobaan, dan password lewat stdin (tidak pernah lewat argumen atau lingkungan).
+// RunSudo: the shared part of all actions that need the sudo password (WARP, encrypted DNS, local domain): password validation, step-up, the attempt limiter,
+// and the password through stdin (never through arguments or the environment).
 func (a *App) RunSudo(w http.ResponseWriter, r *http.Request, ss *store.Session, audit string, args []string, password string, timeout time.Duration) {
 	if !ValidPassword(password) {
 		WriteError(w, 400, "password tidak valid")
@@ -31,7 +31,7 @@ func (a *App) RunSudo(w http.ResponseWriter, r *http.Request, ss *store.Session,
 		WriteError(w, 403, "password salah")
 		return
 	}
-	if res.Code == 0 { // hanya aksi yang berhasil membuktikan passwordnya benar; galat atau waktu habis bisa terjadi sebelum sudo memeriksanya
+	if res.Code == 0 { // only a successful action proves that the password is right; an error or a timeout can happen before sudo checks it
 		SudoPass.Reset(ss.User)
 	}
 	a.Record(w, ss, a.ClientIP(r), audit, "-", res)

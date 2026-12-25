@@ -1,5 +1,5 @@
-// Pindah tab di halaman yang sama lewat hash, tanpa menggulir ke atas dan tanpa memindahkan fokus (panah kiri/kanan di deret tab tetap jalan).
-let quiet = 0; // penghitung, bukan bendera: dua ketukan cepat menghasilkan dua peristiwa hashchange
+// Changes the tab on the same page through the hash, without scrolling to the top or moving the focus (left/right arrows in the tab row keep working).
+let quiet = 0; // a counter, not a flag: two quick taps produce two hashchange events
 
 export function goTab(hash: string) {
   if (location.hash === hash) return;
@@ -7,14 +7,14 @@ export function goTab(hash: string) {
   location.hash = hash;
 }
 
-/** Dibaca sekali per hashchange oleh App: true = perpindahan tab, bukan perpindahan halaman. */
+/** Read once per hashchange by App: true = a tab change, not a page change. */
 export function takeQuiet(): boolean {
   if (quiet === 0) return false;
   quiet--;
   return true;
 }
 
-// Bagian yang pindah tempat. Tautan lama (penanda, peringatan yang sudah terkirim) tetap sampai ke isinya.
+// Sections that have moved. Old links (bookmarks, alerts already sent) still reach their content.
 const MOVED: Record<string, string> = {
   "#/sistem/docker": "#/docker",
   "#/sistem/uninstall": "#/pengaturan/uninstall",
@@ -22,7 +22,7 @@ const MOVED: Record<string, string> = {
   "#/sistem/proxy/dns": "#/sistem/dns/terenkripsi",
 };
 
-/** Ganti alamat lama dengan yang baru tanpa menambah riwayat, jadi tombol Kembali tidak berputar di sini. */
+/** Replaces an old address with the new one without adding history, so the Back button does not go in circles here. */
 export function followMoved() {
   const to = MOVED[location.hash.replace(/\/$/, "")];
   if (to) history.replaceState(history.state, "", to);

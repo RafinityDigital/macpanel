@@ -1,39 +1,39 @@
-// Model murni (tanpa React) untuk cakupan "Semua aplikasi" (TUN). Diuji di tunModel.test.ts.
+// Pure model (no React) for the "All apps" coverage (TUN). Tested in tunModel.test.ts.
 
 export type TunState = "absent" | "off" | "starting" | "trial" | "on" | "held" | "waiting" | "failed" | "unknown";
 
-/** `lab tun status`. Saat belum terpasang hanya tiga isian pertama yang ada. */
+/** `lab tun status`. When it is not installed, only the first three fields are there. */
 export interface TunStatus {
   installed: boolean;
   state: TunState;
-  /** Lama percobaan dalam detik; ditegakkan layanan root, di sini hanya untuk ditampilkan. */
+  /** Length of the trial in seconds; enforced by the root service, here only for display. */
   trial: number;
-  /** Kode alasan (err.tun.<kode>), atau "stopped" / "timeout" yang bukan masalah. */
+  /** Reason code (err.tun.<code>), or "stopped" / "timeout", which are not problems. */
   reason?: string;
   strict?: boolean;
-  /** UDP ikut lewat koneksi. false = ditolak, karena koneksinya tidak terbukti membawanya. */
+  /** UDP goes through the connection too. false = refused, because the connection was not proven to carry it. */
   udp?: boolean;
-  /** Koneksi yang dipakai menjawab pada uji terakhir. */
+  /** The connection in use answered in the last test. */
   answers?: boolean;
   left?: number;
   changed?: string;
-  /** Yang gagal adalah mode yang sudah dipertahankan, bukan percobaan. */
+  /** What failed is the mode that had been kept, not a trial. */
   kept?: boolean;
-  /** Id koneksi yang dipakai. */
+  /** Id of the connection in use. */
   source?: string | null;
   outdated?: boolean;
   loaded?: boolean;
   folder?: string;
 }
 
-/** Lalu lintas semua aplikasi sedang lewat koneksi, atau ditahan. */
+/** The traffic of all apps goes through the connection now, or is held. */
 export const tunActive = (s?: TunStatus | null) => !!s && ["starting", "trial", "on", "held"].includes(s.state);
-/** Masih menyala dari sudut pengguna, termasuk yang terjeda atau tidak memberi kabar: sakelar harus bisa mematikannya. */
+/** Still on from the user's point of view, including paused or not reporting: the switch must be able to turn it off. */
 export const tunEngaged = (s?: TunStatus | null) => tunActive(s) || s?.state === "waiting" || s?.state === "unknown";
 export const needsSetup = (s: TunStatus) => !s.installed || !!s.outdated || s.loaded === false;
-/** Alasan yang perlu dibaca pengguna; dimatikan sendiri dan percobaan yang habis waktunya punya kalimat sendiri. */
+/** A reason the user needs to read; turned off by the user and a trial that ran out of time have sentences of their own. */
 export const problem = (s: TunStatus) => (s.reason && !["stopped", "timeout"].includes(s.reason) ? s.reason : "");
-/** Hasil percobaan terakhir masih perlu dilihat, jadi pilihannya tetap di "Semua aplikasi" walau sudah mati. */
+/** The result of the last trial still needs to be seen, so the choice stays on "All apps" even though it is off. */
 export const lastWord = (s?: TunStatus | null) => !!s && (s.state === "failed" || (s.state === "off" && !!s.reason && s.reason !== "stopped"));
 
 /** 161 -> "2:41". */

@@ -13,11 +13,11 @@ interface Resp {
   sessions: SessionRow[];
   tailnet_error: string | null;
   idle_minutes: number;
-  /** Tidak ada di server lama. */
+  /** Absent on an old server. */
   idle_choices?: number[];
 }
 
-/** Nama perangkat tailnet bila dikenal, selalu bersama IP-nya. */
+/** Name of the tailnet device when known, always together with its IP. */
 export function Where({ device, ip }: { device: string; ip: string }) {
   return (
     <span className="sec-where">
@@ -37,7 +37,7 @@ export default function SessionsCard() {
   const others = list.filter((s) => !s.current).length;
   const now = Math.floor(Date.now() / 1000);
   const idle = q.data?.idle_minutes ?? 30;
-  const max = idle >= 720; // sama dengan batas mutlak: menyebut keduanya hanya mengulang
+  const max = idle >= 720; // the same as the absolute limit: naming both would only repeat it
   const done = (m: string) => {
     setMsg({ tone: "ok", text: m });
     void q.reload();

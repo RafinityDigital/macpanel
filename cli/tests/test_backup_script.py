@@ -1,7 +1,7 @@
-"""backup.sh dijalankan sungguhan di HOME tiruan: kunci yang tertinggal, salinan ke disk eksternal yang terputus, dan isi arsip.
+"""backup.sh is really run, in a fake HOME: a lock that was left behind, an interrupted copy to an external disk, and the contents of the archives.
 
-Yang tiruan: `lab`, `mount`, `docker`, `rsync` (memakai rsync asli kecuali diminta putus), dan folder /Volumes (diganti folder uji di
-SALINAN skrip). Tidak ada database, disk, atau backup nyata yang disentuh.
+What is fake: `lab`, `mount`, `docker`, `rsync` (uses the real rsync unless told to break off), and the /Volumes folder (replaced by a test folder in a COPY
+of the script). No real database, disk, or backup is touched.
 """
 
 import json
@@ -36,7 +36,7 @@ class Box:
         src = SCRIPT.read_text()
         assert src.count("export PATH=/opt/homebrew/bin:$PATH") == 1
         src = src.replace("export PATH=/opt/homebrew/bin:$PATH", f"export PATH={self.bin}:/usr/bin:/bin:/usr/sbin:/sbin")
-        # /Volumes diganti folder uji, termasuk di pola sed (garis miring di-escape) dan di ${VAR#/Volumes/}
+        # /Volumes is replaced by the test folder, also in the sed pattern (slashes escaped) and in ${VAR#/Volumes/}
         esc = str(self.vols).replace("/", "\\/")
         self.script.write_text(src.replace("\\/Volumes\\/", esc + "\\/").replace("/Volumes/", f"{self.vols}/"))
 
@@ -50,7 +50,7 @@ class Box:
 
     def disk(self, name="Arsip"):
         d = self.vols / name
-        (d / "macmini-backup").mkdir(parents=True, exist_ok=True)  # dibuat saat lokasinya dipilih (backuploc.set_location)
+        (d / "macmini-backup").mkdir(parents=True, exist_ok=True)  # created when the location is chosen (backuploc.set_location)
         self.mounts(name)
         (self.cfg / "backup-dest.conf").write_text(f"BACKUP_DIR={d}\nOFFSITE_DIR=\nAGE_RECIPIENT=\n")
         return d / "macmini-backup"
@@ -79,7 +79,7 @@ def test_box_makes_a_real_backup(box):
 
 
 def test_a_lock_folder_without_a_pid_does_not_stop_backups_forever(box):
-    """Kunci dibuat (mkdir) sebelum pid-nya ditulis. Disk penuh atau listrik padam di antaranya meninggalkan folder tanpa pid."""
+    """The lock is created (mkdir) before its pid is written. A full disk or a power cut in between leaves a folder without a pid."""
     box.lock.mkdir(parents=True)
     old = time.time() - 3600
     os.utime(box.lock, (old, old))
@@ -88,7 +88,7 @@ def test_a_lock_folder_without_a_pid_does_not_stop_backups_forever(box):
 
 
 def test_a_recycled_pid_does_not_block_the_nightly_backup(box):
-    """pid di kunci basi dipakai proses lain (biasa terjadi setelah reboot): itu bukan backup yang sedang berjalan."""
+    """pid in a stale lock, used by another process (common after a reboot): that is not a running backup."""
     other = subprocess.Popen(["/bin/sleep", "60"])
     try:
         box.lock.mkdir(parents=True)
@@ -101,7 +101,7 @@ def test_a_recycled_pid_does_not_block_the_nightly_backup(box):
 
 
 def cut_copy(box, root):
-    """rsync menyalin sebagian lalu disknya hilang: skrip dimatikan, jadi tidak ada yang sempat membersihkan."""
+    """rsync copies a part and then the disk is gone: the script is killed, so nothing gets a chance to clean up."""
     box.stub("rsync", 'src="${@: -2:1}"; dst="${@: -1}"; cp "$src/SHA256SUMS" "$dst/"; kill -9 $PPID; exit 1')
     r = box.run(BACKUP_FORCE="1")
     assert r.returncode != 0
@@ -112,11 +112,11 @@ def cut_copy(box, root):
 def test_a_copy_cut_off_on_the_external_disk_is_not_listed_as_a_backup(box):
     root = box.disk()
     cut_copy(box, root)
-    assert box.names(root) == [], "salinan setengah jadi tampak sebagai backup"
+    assert box.names(root) == [], "a half-finished copy looks like a backup"
 
 
 def test_the_next_run_after_a_cut_off_copy_is_not_skipped(box):
-    """Disk dicolok lagi (BACKUP_ON_MOUNT): backup yang terputus harus diulang, bukan dianggap "backup terakhir"."""
+    """The disk is plugged in again (BACKUP_ON_MOUNT): an interrupted backup must be repeated, not taken for the "latest backup"."""
     root = box.disk()
     cut_copy(box, root)
     r = box.run(BACKUP_ON_MOUNT="1")
@@ -128,14 +128,14 @@ def test_the_next_run_after_a_cut_off_copy_is_not_skipped(box):
 
 @pytest.mark.parametrize(("env", "code"), [({"BACKUP_FORCE": "1"}, 6), ({"BACKUP_ON_MOUNT": "1"}, 0), ({}, 0)], ids=["manual", "disk-dicolok", "jadwal"])
 def test_another_disk_with_the_same_name_never_receives_the_backup(box, env, code):
-    """Lokasi backup diikat ke nama disk, dan nama seperti "Untitled" atau "NO NAME" dipakai banyak disk. Mencolok flashdisk orang lain bernama sama
-    dulu langsung menulis seluruh situs dan database ke sana."""
+    """The backup location is tied to the name of the disk, and names like "Untitled" or "NO NAME" are used by many disks. Plugging in someone else's flash
+    drive with the same name used to write all sites and databases to it right away."""
     box.disk("Untitled")
     other = box.vols / "Untitled"
-    (other / "macmini-backup").rmdir()  # disk lain: tidak pernah dipilih, jadi tidak punya folder backup
+    (other / "macmini-backup").rmdir()  # another disk: never chosen, so it has no backup folder
     (other / "foto.jpg").write_text("x")
     r = box.run(**env)
-    assert [p.name for p in other.iterdir()] == ["foto.jpg"], "backup ditulis ke disk yang tidak pernah dipilih"
+    assert [p.name for p in other.iterdir()] == ["foto.jpg"], "the backup was written to a disk that was never chosen"
     assert r.returncode == code and box.names() == []
     if "BACKUP_ON_MOUNT" not in env:
         assert "bukan disk yang dipilih" in r.stdout and box.last()["ok"] is False
@@ -167,8 +167,8 @@ def test_files_that_cannot_be_read_are_reported(box):
 
 @pytest.mark.parametrize("kind", ["berkas", "folder"])
 def test_one_locked_file_does_not_drop_the_sites_after_it(box, kind):
-    """bsdtar berhenti menelusuri di berkas pertama yang gagal dibuka. Dulu satu berkas terkunci (mis. dibuat lewat sudo, atau dari zip) membuang
-    semua situs sesudahnya dari arsip, setiap malam, dan backup tetap melapor "OK"."""
+    """bsdtar stops walking at the first file it cannot open. One locked file (e.g. created with sudo, or from a zip) used to drop every site after it from the
+    archive, every night, and the backup still reported "OK"."""
     sites = [box.mp / "wwwroot" / f"situs{i}" for i in range(6)]
     for s in sites:
         (s / "a").mkdir(parents=True)
@@ -188,7 +188,7 @@ def test_one_locked_file_does_not_drop_the_sites_after_it(box, kind):
 
 
 def test_a_file_that_disappears_during_the_backup_is_not_a_problem(box):
-    """Sesi dan cache situs yang hidup datang dan pergi selagi dibaca."""
+    """Sessions and caches of a live site come and go while they are being read."""
     www = box.mp / "wwwroot"
     for i in range(5):
         (www / f"s{i}").mkdir()
@@ -200,7 +200,7 @@ def test_a_file_that_disappears_during_the_backup_is_not_a_problem(box):
 
 
 def test_archives_restore_names_links_and_empty_folders(box, tmp_path):
-    """Daftar jalur menggantikan penelusuran tar: yang tidak biasa tetap harus ikut dan bisa diekstrak."""
+    """A list of paths replaces tar's own walk: unusual ones must still be included and extractable."""
     d = box.mp / "wwwroot/situs aneh"
     (d / "kosong").mkdir(parents=True)
     names = ["dua kata.txt", "[id].tsx", "$x.ts", "-awal.txt", "baris\nbaru.txt", "é.txt", "@at"]
@@ -261,7 +261,7 @@ def test_a_clean_backup_gives_no_warning(box):
 
     (box.mp / "wwwroot/a.txt").write_text("x")
     s = socket.socket(socket.AF_UNIX)
-    os.chdir(box.mp / "wwwroot")  # jalur soket maksimal 104 huruf
+    os.chdir(box.mp / "wwwroot")  # a socket path has at most 104 characters
     s.bind("app.sock")
     r = box.run(BACKUP_FORCE="1")
     s.close()
@@ -269,7 +269,7 @@ def test_a_clean_backup_gives_no_warning(box):
 
 
 def test_a_committed_dist_folder_is_backed_up(box):
-    """`dist` dan `.next` hanya boleh dilewati bila bisa dibangun lagi. Situs statis, template admin (public/dist), dan pustaka tersalin tidak punya sumbernya."""
+    """`dist` and `.next` may be skipped only when they can be rebuilt. Static sites, admin templates (public/dist), and copied libraries have no source."""
     www = box.mp / "wwwroot"
     for f in ("statis/dist/index.html", "toko/public/dist/app.css", "toko/public/plugins/x/dist/x.js", "vite/dist/a.js", "vite/node_modules/p/dist/p.js"):
         (www / f).parent.mkdir(parents=True, exist_ok=True)
@@ -280,7 +280,7 @@ def test_a_committed_dist_folder_is_backed_up(box):
     got = members(box)
     for f in ("statis/dist/index.html", "toko/public/dist/app.css", "toko/public/plugins/x/dist/x.js"):
         assert f"MacPanel/wwwroot/{f}" in got, f"{f} hilang dari backup"
-    assert "MacPanel/wwwroot/vite/dist/a.js" not in got and not any("node_modules" in m for m in got), "hasil build dan paket tetap dilewati"
+    assert "MacPanel/wwwroot/vite/dist/a.js" not in got and not any("node_modules" in m for m in got), "build output and packages must still be skipped"
 
 
 def test_env_example_is_backed_up(box):
@@ -293,17 +293,17 @@ def test_env_example_is_backed_up(box):
     assert r.returncode == 0, r.stdout + r.stderr
     got = members(box)
     assert "MacPanel/wwwroot/toko/.env" not in got and "MacPanel/wwwroot/toko/.env.production" not in got
-    assert "MacPanel/wwwroot/toko/.env.example" in got, ".env.example hilang: tidak di arsip biasa dan tidak di arsip rahasia"
+    assert "MacPanel/wwwroot/toko/.env.example" in got, ".env.example is missing: neither in the normal archive nor in the secrets archive"
 
 
 def test_deep_env_files_reach_the_encrypted_archive(box):
-    """Monorepo: apps/api/.env dikecualikan dari arsip biasa, jadi harus ada di arsip rahasia."""
+    """Monorepo: apps/api/.env is excluded from the normal archive, so it must be in the secrets archive."""
     deep = box.mp / "wwwroot/mono/apps/api"
     deep.mkdir(parents=True)
     (deep / ".env").write_text("RAHASIA=1")
     (box.mp / "wwwroot/mono/.env").write_text("RAHASIA=1")
     (box.cfg / "backup-dest.conf").write_text("BACKUP_DIR=\nOFFSITE_DIR=\nAGE_RECIPIENT=age1tiruan\n")
-    box.stub("age", "cat")  # tiruan: isi arsip dibiarkan terbaca supaya bisa diperiksa
+    box.stub("age", "cat")  # fake: the archive contents stay readable so that they can be checked
     r = box.run(BACKUP_FORCE="1")
     assert r.returncode == 0, r.stdout + r.stderr
     with tarfile.open(box.staging / box.names()[0] / "secrets.tar.gz.age", "r:gz") as tf:
@@ -312,7 +312,7 @@ def test_deep_env_files_reach_the_encrypted_archive(box):
 
 
 def test_a_damaged_archive_stops_the_backup(box):
-    """gzip -t menilai SETIAP arsip, bukan hanya yang kebetulan urutan terakhir."""
+    """gzip -t judges EVERY archive, not only the one that happens to come last."""
     (box.home / ".zshrc").write_text("x")
     box.stub("tar", '/usr/bin/tar "$@"; rc=$?; for a in "$@"; do case "$a" in */developer.tar.gz) head -c 40 "$a" > "$a.x"; mv "$a.x" "$a";; esac; done; exit $rc')
     r = box.run(BACKUP_FORCE="1")
@@ -324,7 +324,7 @@ ENGINES = {"pgsql": ("pg_dumpall", "PostgreSQL", "postgres-all.sql.gz"), "mysql"
 
 @pytest.fixture
 def dbs(box):
-    """Ketiga mesin terdaftar dan hidup; `lab restore manifest` tiruan mencatat --skipped seperti aslinya."""
+    """All three engines are registered and alive; the fake `lab restore manifest` records --skipped like the real one."""
     box.stub(
         "lab",
         f'case "$*" in "db active "*" bin") echo "{box.bin}/";; "db active "*" datadir") echo "{box.home}";; '
@@ -340,7 +340,7 @@ def dbs(box):
 @pytest.mark.parametrize("eng", list(ENGINES))
 @pytest.mark.parametrize("force", [{}, {"BACKUP_FORCE": "1"}])
 def test_a_database_that_is_off_does_not_cancel_the_backup(dbs, eng, force):
-    """Mesin yang di-Stop tetap mati, jadi backup malam tidak boleh berhenti karenanya: sisanya tersimpan, mesinnya disebut dan dicatat di manifest."""
+    """An engine stopped with Stop stays off, so the nightly backup must not stop for it: the rest is saved, the engine named and recorded in the manifest."""
     dbs.down(eng)
     _, label, dump = ENGINES[eng]
     r = dbs.run(**force)
@@ -348,11 +348,11 @@ def test_a_database_that_is_off_does_not_cancel_the_backup(dbs, eng, force):
     (name,) = dbs.names()
     out = dbs.staging / name
     have = {p.name for p in out.iterdir()}
-    assert dump not in have, "dump setengah jadi tampak seperti salinan yang bisa dipulihkan"
+    assert dump not in have, "a half-finished dump looks like a copy that can be restored"
     assert {d for e, (_, _, d) in ENGINES.items() if e != eng} < have and "developer.tar.gz" in have
     assert dump not in (out / "SHA256SUMS").read_text() and subprocess.run(["/usr/bin/shasum", "-c", "SHA256SUMS"], cwd=out, capture_output=True).returncode == 0
     assert json.loads((out / "manifest.json").read_text())["skipped"] == [eng]
-    assert dbs.last()["ok"] is True and dbs.last()["skipped"] == [eng], "penjadwal dan penyusul menganggap slot ini sudah dikerjakan"
+    assert dbs.last()["ok"] is True and dbs.last()["skipped"] == [eng], "the scheduler and the catch-up should treat this slot as done"
     assert f"PERINGATAN: {label} tidak bisa di-dump" in r.stdout and "Connection refused" in r.stderr
     assert r.stdout.strip().splitlines()[-1].startswith(f"SEBAGIAN BERHASIL. Backup ini tidak memuat {label}.")
     assert not dbs.lock.exists()
@@ -401,7 +401,7 @@ def test_a_partial_backup_reaches_the_external_disk_whole(dbs):
 
 
 def test_an_engine_that_cannot_be_checked_is_not_called_uninstalled(dbs):
-    """`lab` yang rusak menjawab kosong. Dulu itu dibaca "belum dipasang": backup tanpa satu database pun dan tetap "OK"."""
+    """A broken `lab` answers with nothing. That used to be read as "belum dipasang": a backup without a single database, and still "OK"."""
     dbs.stub("lab", "exit 1")
     for exe, _, _ in ENGINES.values():
         (dbs.bin / exe).unlink()
@@ -410,7 +410,7 @@ def test_an_engine_that_cannot_be_checked_is_not_called_uninstalled(dbs):
 
 
 def test_offsite_retention_keeps_the_last_copy_of_a_stopped_database(dbs):
-    """KEEP=2 di disk offsite: dua yang terbaru tidak memuat MariaDB, jadi satu-satunya salinan MariaDB di sana tidak ikut dipangkas."""
+    """KEEP=2 on the offsite disk: the two newest do not contain MariaDB, so the only MariaDB copy there is not pruned."""
     root = dbs.disk("Offsite")
     (dbs.cfg / "backup-dest.conf").write_text(f"BACKUP_DIR=\nOFFSITE_DIR={root.parent}\nAGE_RECIPIENT=\n")
     (dbs.cfg / "backup.conf").write_text("KEEP=2\n")
@@ -424,7 +424,7 @@ def test_offsite_retention_keeps_the_last_copy_of_a_stopped_database(dbs):
     assert dbs.names(root)[:-1] == ["20260101-020000", "20260102-020000", "20260103-020000"], "the oldest is the only one with the Docker app"
     (root / "20260103-020000/docker-shop-postgres-1.sql.gz").write_bytes(b"x")
     dbs.down()
-    time.sleep(1.1)  # nama backup = detik
+    time.sleep(1.1)  # a backup name only goes down to the second
     assert dbs.run(BACKUP_FORCE="1").returncode == 0
     assert len(dbs.names(root)) == 3 and dbs.names(root)[0] == "20260103-020000", "MariaDB has a newer copy, the Docker app does not"
 
@@ -443,7 +443,7 @@ def test_copy_on_the_external_disk_is_complete_and_private(box):
     (name,) = box.names(root)
     files = [root / name, *(root / name).iterdir()]
     assert {"developer.tar.gz", "SHA256SUMS", "manifest.json"} <= {f.name for f in files}
-    assert [f.name for f in files if f.stat().st_mode & 0o077] == [], "openrsync menyalin izin sumber dan mengabaikan umask"
+    assert [f.name for f in files if f.stat().st_mode & 0o077] == [], "openrsync copies the permissions of the source and ignores umask"
     assert box.last()["ok"] is True and box.last()["name"] == name and [p.name for p in root.iterdir()] == [name]
 
 
@@ -466,7 +466,7 @@ def test_an_offsite_copy_that_fails_does_not_look_like_a_backup(box):
     r = box.run(BACKUP_FORCE="1")
     assert r.returncode == 0 and "PERINGATAN OFFSITE" in r.stdout and box.names(root) == [] and len(box.names()) == 1
     (box.bin / "rsync").unlink()
-    (box.home / "MacPanel/backup/staging" / box.names()[0]).rename(box.home / "lama")  # cap waktu yang sama dalam satu detik
+    (box.home / "MacPanel/backup/staging" / box.names()[0]).rename(box.home / "lama")  # the same timestamp within one second
     r = box.run(BACKUP_FORCE="1")
     assert "OK offsite" in r.stdout and len(box.names(root)) == 1
 
@@ -474,14 +474,14 @@ def test_an_offsite_copy_that_fails_does_not_look_like_a_backup(box):
 def test_the_offsite_copy_never_goes_to_another_disk_with_the_same_name(box):
     root = box.disk("Untitled")
     (box.cfg / "backup-dest.conf").write_text(f"BACKUP_DIR=\nOFFSITE_DIR={root.parent}\nAGE_RECIPIENT=\n")
-    root.rmdir()  # disk lain: folder yang dibuat `lab backup dest set` tidak ada di sana
+    root.rmdir()  # another disk: the folder created by `lab backup dest set` is not there
     r = box.run(BACKUP_FORCE="1")
     assert "PERINGATAN OFFSITE" in r.stdout and "bernama sama" in r.stdout and list(root.parent.iterdir()) == []
     assert json.loads((box.cfg / "offsite-last.json").read_text())["ok"] is False and len(box.names()) == 1
 
 
 def test_build_output_is_recognised_in_folders_with_unusual_names(box):
-    """Daftar yang dilewati dibaca tar sebagai pola: tanda kurung siku di nama folder tidak boleh mengenai folder lain."""
+    """tar reads the skip list as patterns: square brackets in a folder name must not hit another folder."""
     www = box.mp / "wwwroot"
     for d, f in (("app[1]", "dist/a.js"), ("app1", "dist/penting.html"), ("dua kata", "dist/b.js")):
         (www / d / "dist").mkdir(parents=True)
@@ -505,7 +505,7 @@ def test_no_secret_env_reaches_the_plain_archive(box):
 
 
 def test_what_backup_writes_can_be_browsed_restored_and_extracted(box, monkeypatch, tmp_path, capsys):
-    """Arsip buatan backup.sh dibaca oleh kedua pembacanya: pemulihan situs dan penjelajah di panel. Situsnya Laravel dengan `storage:link` absolut."""
+    """Both readers read an archive made by backup.sh: site restore and the panel's archive browser. The site is Laravel with an absolute `storage:link`."""
     from labcli import backup as B
     from labcli import restorebox
 

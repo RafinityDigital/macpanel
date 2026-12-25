@@ -1,7 +1,7 @@
-"""Teks Inggris untuk `lab uninstall --lang en`. Kunci = teks Indonesia di uninstall.py, {x} = bagian yang berubah.
+"""English text for `lab uninstall --lang en`. Key = the Indonesian text in uninstall.py, {x} = the part that varies.
 
-Rencananya dibaca pengguna di Terminal tepat sebelum menghapus sesuatu, jadi harus dalam bahasa yang ia pakai di panel.
-Tes mencetak rencana lengkap ketiga tingkat dan gagal bila ada teks yang belum ada di sini.
+The user reads the plan in Terminal right before deleting something, so it has to be in the language they use in the panel. A test prints the full plan of all
+three levels and fails when a text is missing here.
 """
 
 import re
@@ -19,14 +19,14 @@ EN = {
     "L3 hapus": "L3 delete",
     "L3 akhir": "L3 final",
     "L4 tailscale": "L4 tailscale",
-    # tanda langkah
+    # step markers
     "[hapus] ": "[delete] ",
     "[simpan] ": "[save] ",
     "[Anda jalankan] ": "[you run] ",
     "[periksa] ": "[check] ",
     "[sudo] ": "[sudo] ",
     "[backup] ": "[backup] ",
-    # langkah
+    # steps
     "lepas mode semua aplikasi (TUN) lebih dulu, di Terminal: {cmd}": "remove all-apps mode (TUN) first, in Terminal: {cmd}",
     "pastikan tidak ada perubahan firewall yang masih menunggu konfirmasi": "make sure no firewall change is still waiting to be confirmed",
     "kembalikan WARP dari terowongan penuh ke mode Proxy": "return WARP from its full tunnel to Proxy mode",
@@ -68,7 +68,7 @@ EN = {
     "hapus ~/MacPanel (situs, backup lama, dokumentasi, kode panel)": "delete ~/MacPanel (sites, old backups, documentation, panel code)",
     "hapus tautan {n}": "delete link {n}",
     "hentikan tailscaled (layanan sistem; akses tailnet putus saat ini juga)": "stop tailscaled (system service; Tailscale access ends immediately)",
-    # yang tetap ada
+    # what stays
     "tidak ada": "none",
     "blokir port dari jaringan rumah (port diblokir: {ports}): daemon com.macminiops.pf-block, {files}": "port blocks from the home network (blocked ports: {ports}): daemon com.macminiops.pf-block, {files}",
     "blokir port dari jaringan rumah, termasuk RustDesk (port diblokir: {ports}): daemon com.macminiops.pf-block, {files}": "port blocks from the home network, including RustDesk (blocked ports: {ports}): daemon com.macminiops.pf-block, {files}",
@@ -92,13 +92,13 @@ EN = {
     "data database yang bukan dipasang MacPanel; tidak ikut backup, jadi tidak dihapus: {d}": "database data MacPanel did not install; it is not in the backup, so it is not deleted: {d}",
     "{n} berkas cadangan plist di {la} (tidak dijalankan)": "{n} backup plist files in {la} (not run)",
     "LaunchDaemon root yang TIDAK dilepas perintah ini, lepas dengan caranya sendiri: {d}": "Root LaunchDaemons this command does NOT remove; remove them their own way: {d}",
-    # tidak disentuh
+    # not touched
     "Tailscale dan /etc/resolver/ts.net": "Tailscale and /etc/resolver/ts.net",
     "aplikasi RustDesk": "the RustDesk app",
     "Hermes: ~/.hermes dan LaunchAgent com.macminiops.hermes-dashboard": "Hermes: ~/.hermes and LaunchAgent com.macminiops.hermes-dashboard",
     "Homebrew, mise, go, node, pnpm, composer, mkcert (biner), sqlite": "Homebrew, mise, go, node, pnpm, composer, mkcert (binary), sqlite",
     "file pribadi di luar daftar rencana": "personal files not listed in the plan",
-    # judul dan catatan rencana
+    # plan title and notes
     "Rencana uninstall tingkat {level}: {name}": "Uninstall plan, level {level}: {name}",
     "HANYA Tailscale dihapus (akses jarak jauh lewat tailnet berakhir)": "ONLY Tailscale is removed (remote access through Tailscale ends)",
     "panel dan integrasinya (situs tetap dilayani)": "the panel and its integrations (sites are still served)",
@@ -111,7 +111,7 @@ EN = {
     "Tetap ada setelah tingkat ini:": "Still there after this level:",
     "Tidak disentuh:": "Not touched:",
     "INI HANYA RENCANA. Tidak ada yang diubah. Tambahkan --apply untuk menjalankan.": "THIS IS ONLY A PLAN. Nothing was changed. Add --apply to run it.",
-    # menjalankan
+    # execution
     "(dilewati: kode {rc})": "(skipped: code {rc})",
     "(sudah tidak ada)": "(already gone)",
     "(sudah dilepas)": "(already removed)",
@@ -126,7 +126,7 @@ EN = {
     "nama mesin tidak cocok; dibatalkan.": "the machine name does not match; canceled.",
     "dibatalkan.": "canceled.",
     "sudo gagal; jalankan dari terminal Anda sendiri.": "sudo failed; run this from your own terminal.",
-    # galat
+    # errors
     "mode semua aplikasi (TUN) masih terpasang, dan melepas mihomo sekarang bisa memutus internet Mac ini. Jalankan dulu: {cmd}. Setelah {dir} hilang, ulangi perintah ini": "all-apps mode (TUN) is still installed, and removing mihomo now could cut this Mac off the internet. Run this first: {cmd}. Once {dir} is gone, run this command again",
     "menolak menghapus {p}": "refusing to delete {p}",
     "menolak menghapus {p}: folder rumah atau Homebrew ada di dalamnya": "refusing to delete {p}: your home folder or Homebrew is inside it",
@@ -168,15 +168,15 @@ def _compile(table):
         parts = re.split(r"\{(\w+)\}", src)
         rx = "".join(re.escape(p) if i % 2 == 0 else f"(?P<{p}>.+?)" for i, p in enumerate(parts))
         out.append((sum(len(p) for p in parts[::2]), re.compile(rx, re.S), dst))
-    return sorted(out, key=lambda x: -x[0])  # pola paling spesifik dulu
+    return sorted(out, key=lambda x: -x[0])  # most specific pattern first
 
 
 def translator(table):
-    """Penerjemah untuk satu tabel {teks Indonesia: teks Inggris}."""
+    """Translator for one table of {Indonesian text: English text}."""
     patterns = _compile(table)
 
     def translate(text):
-        """Teks Inggris, atau None bila teksnya tidak dikenal. Bagian yang berubah ikut diterjemahkan bila ia sendiri teks yang dikenal."""
+        """The English text, or None when the text is unknown. A part that varies is translated too when it is itself a known text."""
         if text in table and "{" not in text:
             return table[text]
         for _n, rx, dst in patterns:

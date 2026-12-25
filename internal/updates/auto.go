@@ -16,10 +16,10 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Pembaruan otomatis. Yang memeriksa dan memasang adalah LaunchAgent milik lab (`lab update auto`), bukan panel; panel mengubah
-// setelan, menampilkan keadaan, dan meneruskan hasil tiap jalan ke audit dan notifikasi (lihat overview/autoupdate.go).
+// Automatic updates. The LaunchAgent of lab (`lab update auto`) checks and installs, not the panel; the panel changes the settings, shows the state, and passes
+// the result of every run on to the audit log and the notifications (see overview/autoupdate.go).
 
-// AutoItem: satu paket di hasil jalan terakhir. Reason/Why adalah kode tetap yang diterjemahkan UI.
+// AutoItem: one package in the result of the last run. Reason/Why are fixed codes that the UI translates.
 type AutoItem struct {
 	Name   string   `json:"name"`
 	From   string   `json:"from"`
@@ -29,7 +29,7 @@ type AutoItem struct {
 	Names  []string `json:"names,omitempty"`
 }
 
-// AutoRun: hasil satu jalan.
+// AutoRun: the result of one run.
 type AutoRun struct {
 	ID        int64      `json:"id"`
 	At        int64      `json:"at"`
@@ -46,13 +46,13 @@ type AutoRun struct {
 	Push      bool       `json:"push"`
 }
 
-// AutoHold: pemasangan ditahan setelah kegagalan sampai pemilik melanjutkannya.
+// AutoHold: installs are on hold after a failure until the owner resumes them.
 type AutoHold struct {
 	At   int64  `json:"at"`
 	Name string `json:"name"`
 }
 
-// AutoStatus: keluaran `lab update auto status --json`, sudah disaring.
+// AutoStatus: the output of `lab update auto status --json`, already filtered.
 type AutoStatus struct {
 	Enabled    bool      `json:"enabled"`
 	Mode       string    `json:"mode"`
@@ -80,7 +80,7 @@ var (
 	autoStateOK = map[string]bool{"off": true, "on": true, "running": true, "waiting_network": true, "postponed": true, "catching_up": true, "broken": true}
 	autoResOK   = map[string]bool{"ok": true, "failed": true, "gave_up": true}
 	autoWhyOK   = map[string]bool{"": true, "hold": true, "backup": true, "crash": true, "interrupted": true, "network": true, "busy": true, "services": true, "failed": true, "partial": true, "timeout": true}
-	// autoReasonOK: kode alasan dari cli/labcli/autoupdate.py; yang asing tampil sebagai "unknown", tidak pernah sebagai aman.
+	// autoReasonOK: reason codes from cli/labcli/autoupdate.py; an unfamiliar one shows up as "unknown", never as safe.
 	autoReasonOK = map[string]bool{
 		"panel": true, "newver": true, "cask": true, "macos": true, "npm": true, "runtime": true, "unknown": true, "pinned": true, "database": true,
 		"network": true, "security": true, "service": true, "major": true, "library": true, "blocked": true, "needs": true, "source": true, "pulls": true,
@@ -89,7 +89,7 @@ var (
 	autoNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 @._+-]{0,59}$`)
 )
 
-// autoVerdict menyaring penilaian satu baris: hanya alat Homebrew biasa dengan alasan "safe" yang boleh tampil sebagai otomatis.
+// autoVerdict filters the verdict on one row: only plain Homebrew tools with the reason "safe" may show up as automatic.
 func autoVerdict(r UpdateRow) (bool, string, []string) {
 	ok := r.Auto && r.AutoReason == "safe" && r.Kind == "tool" && r.Source == "homebrew" && !r.Pinned && !r.Major
 	if ok {
@@ -154,7 +154,7 @@ func cleanHold(h *AutoHold) *AutoHold {
 	return h
 }
 
-// ParseAuto membaca keluaran `lab update auto status --json`. Setelan di luar daftar = galat, bukan tebakan.
+// ParseAuto reads the output of `lab update auto status --json`. A setting outside the list = an error, not a guess.
 func ParseAuto(out string) (AutoStatus, error) {
 	var s AutoStatus
 	if err := json.Unmarshal([]byte(out), &s); err != nil {
@@ -177,8 +177,8 @@ func ParseAuto(out string) (AutoStatus, error) {
 	return s, nil
 }
 
-// ReadAutoState membaca hasil jalan terakhir langsung dari berkas status lab (tanpa menjalankan proses; dipanggil tiap menit).
-// Berkas tidak ada = fitur belum pernah dipakai.
+// ReadAutoState reads the result of the last run directly from the state file of lab (without starting a process; called every minute). No file = the feature
+// was never used.
 func ReadAutoState(home string) (*AutoRun, *AutoHold) {
 	b, err := os.ReadFile(filepath.Join(home, ".config/macminiops/auto-update-state.json"))
 	if errors.Is(err, fs.ErrNotExist) || err != nil || len(b) > 1<<20 {
@@ -209,13 +209,13 @@ func autoReply(a *core.App, w http.ResponseWriter, args []string, timeout time.D
 	return true
 }
 
-// AutoGet: setelan dan keadaan pembaruan otomatis (hanya baca).
+// AutoGet: settings and state of the automatic updates (read-only).
 func AutoGet(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	autoReply(a, w, []string{"update", "auto", "status", "--json"}, a.Timeout)
 }
 
-// AutoSet: nyalakan, matikan, atau ubah mode dan jadwal. Semua nilai wajib dikirim dan divalidasi di sini, lalu diulang oleh lab.
-// Langsung dijalankan (bukan job): tidak menunggu antrean pembaruan yang bisa berjalan setengah jam.
+// AutoSet: turn on, turn off, or change the mode and the schedule. Every value must be sent and is validated here, then again by lab. Runs directly (not as a
+// job): it does not wait for the queue of updates, which can run for half an hour.
 func AutoSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Enabled *bool  `json:"enabled"`
@@ -244,7 +244,7 @@ func AutoSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Store.Audit(ss.User, "update_auto", detail+" -> "+map[bool]string{true: "ok", false: "gagal"}[ok], a.ClientIP(r), a.Now())
 }
 
-// AutoAck: pemilik sudah melihat kegagalan; pemasangan otomatis boleh lagi mulai jadwal berikutnya.
+// AutoAck: the owner has seen the failure; automatic installs are allowed again from the next scheduled run on.
 func AutoAck(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) || !a.RequireStepUp(w, ss) {
@@ -255,7 +255,7 @@ func AutoAck(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	}
 }
 
-// AuditDetail: ringkasan satu jalan untuk log audit.
+// AuditDetail: summary of one run for the audit log.
 func (r *AutoRun) AuditDetail() string {
 	d := "#" + strconv.FormatInt(r.ID, 10) + " dipasang " + strconv.Itoa(len(r.Installed)) + ", dilewati " + strconv.Itoa(len(r.Skipped))
 	for _, i := range r.Installed {

@@ -1,4 +1,4 @@
-"""Daftar layanan dibuka tiap kali halaman Aplikasi dimuat, jadi jumlah subproses `brew` menentukan lamanya."""
+"""The service list opens every time the Apps page loads, so the number of `brew` subprocesses decides how long that takes."""
 
 from labcli import services
 
@@ -31,8 +31,8 @@ def test_versions_dibaca_sekali_dan_brew_services_dilewati_bila_semua_hidup(monk
     monkeypatch.setattr(services, "launchd_loaded", lambda label: True)
     rows = services.snapshot()
     assert rows and all(r["state"] in ("running", "not_installed") for r in rows)
-    assert len(_brew(calls, "list", "--versions")) == 1, "brew list dipanggil lebih dari sekali (mariadb/docker memanggil ulang)"
-    assert _brew(calls, "services", "list") == [], "brew services dibaca padahal semua layanan merespons"
+    assert len(_brew(calls, "list", "--versions")) == 1, "brew list was called more than once (mariadb/docker calls it again)"
+    assert _brew(calls, "services", "list") == [], "brew services was read although all services respond"
 
 
 def test_a_locked_dnsmasq_is_shown_with_its_own_version_even_without_the_package(monkeypatch):

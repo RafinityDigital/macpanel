@@ -1,6 +1,6 @@
-"""Pemulihan yang mati di tengah (batas waktu job, listrik padam, Terminal ditutup) saat database baru separuh termuat, lalu dijalankan lagi.
+"""A restore that dies halfway (job timeout, power cut, Terminal closed) while a database is only half loaded, and is then run again.
 
-Servernya tiruan: database dan pengguna bertahan melewati "mati"-nya proses, seperti server sungguhan.
+The server is a fake: databases and users survive the "death" of the process, like on a real server.
 """
 
 import gzip
@@ -30,7 +30,7 @@ ENV = b"APP_KEY=k\nDB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATA
 
 
 class Killed(BaseException):
-    """SIGKILL: tidak ada pembersihan yang sempat jalan."""
+    """SIGKILL: no cleanup gets a chance to run."""
 
 
 class Server:
@@ -93,22 +93,22 @@ def interrupted(srv, at=2):
     with pytest.raises(Killed):
         R.apply_backup(args(srv.dir, sites="toko", dbs="mariadb:toko"))
     srv.dead, srv.kill_after = False, None
-    assert len(srv.dbs["toko"]) == at, "server tetap menyimpan database yang separuh termuat"
+    assert len(srv.dbs["toko"]) == at, "the server should still have the half-loaded database"
 
 
 def test_a_half_loaded_database_is_restored_again(srv):
-    """Dulu: "sudah ada di Mac ini", tidak bisa dipilih lagi. Situsnya bisa dipakai dengan database yang isinya hanya sebagian."""
+    """Before: "already exists on this Mac", and it could not be chosen again. The site could be used with a database that had only part of its data."""
     interrupted(srv)
     o = P.overlay(state(srv.dir))
-    assert o["databases"][0]["blocked"] == "", "sisa pemulihan sendiri tidak boleh dianggap database milik orang"
+    assert o["databases"][0]["blocked"] == "", "a leftover of the restore itself must not count as somebody else's database"
     assert R.apply_backup(args(srv.dir, sites="toko", dbs="mariadb:toko")) == 0
     assert len(srv.dbs["toko"]) == 3 and list(srv.users) == ["toko"] and state(srv.dir)["results"]["db:mariadb:toko"]["status"] == "ok"
-    assert srv.dumped == [("mariadb", "toko", 2)], "tidak ada database yang dihapus tanpa dump, walau isinya separuh"
+    assert srv.dumped == [("mariadb", "toko", 2)], "no database may be deleted without a dump, even when only half of its data is there"
     assert [p.name for p in srv.proj.iterdir()] == ["toko.mariadb.env"]
 
 
 def test_a_database_someone_made_in_the_meantime_is_not_touched(srv):
-    """Pengguna menghapus sisanya lalu membuat database sendiri dengan nama yang sama: kredensial resminya ada, jadi itu miliknya."""
+    """The user deletes the leftover and then creates their own database with the same name: its official credentials exist, so it belongs to the user."""
     interrupted(srv)
     srv.cleanup("mariadb", "toko", "toko")
     srv.dbs["toko"], srv.users["toko"] = [b"milik pengguna"], "x"
@@ -140,7 +140,7 @@ def test_an_ordinary_failure_leaves_no_mark(srv, monkeypatch):
 
 
 def test_a_failed_cleanup_keeps_the_mark_for_the_next_run(srv, monkeypatch):
-    """Server mati di tengah pemuatan: pembersihannya juga gagal. Jalan berikutnya harus tetap mengenali sisanya."""
+    """The server dies in the middle of loading: its cleanup fails too. The next run must still recognize the leftover."""
     real_load, real_clean = db.load_lines, db.cleanup
     monkeypatch.setattr(db, "load_lines", lambda eng, n, cred, lines: (srv.dbs[n].append(b"satu"), (1, "ERROR 2013: Lost connection"))[1])
     monkeypatch.setattr(db, "cleanup", lambda *a: "server tidak jalan")
@@ -151,7 +151,7 @@ def test_a_failed_cleanup_keeps_the_mark_for_the_next_run(srv, monkeypatch):
 
 
 def test_leftover_folders_of_any_backup_are_removed(srv, mac):  # noqa: F811
-    """Folder sementara dari pemulihan backup LAIN yang mati di tengah dulu tertinggal selamanya di wwwroot (bisa bergiga-giga)."""
+    """Temporary folders from the restore of ANOTHER backup that died halfway used to stay in wwwroot forever (they can be many gigabytes)."""
     old, mine = mac.www / ".pulih-0123456789abcdef-4242", mac.www / ".pulih-catatan"
     for d in (old, mine):
         (d / "x").mkdir(parents=True)
@@ -160,7 +160,7 @@ def test_leftover_folders_of_any_backup_are_removed(srv, mac):  # noqa: F811
 
 
 def test_a_closed_output_does_not_stop_the_restore(srv, monkeypatch):
-    """Panel dimuat ulang di tengah pemulihan: pipa keluarannya tertutup. Situs dan database berikutnya tetap harus dikerjakan."""
+    """The panel reloads in the middle of a restore: its output pipe is closed. The sites and databases that follow must still be done."""
     import builtins
 
     real = builtins.print

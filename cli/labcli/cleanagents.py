@@ -1,13 +1,13 @@
-"""lab clean agents: LaunchAgent milik pengguna yang program tujuannya sudah tidak ada ("yatim").
+"""lab clean agents: LaunchAgents of the user whose target program no longer exists ("orphaned").
 
-Prinsip (fail-closed: tidak yakin = bukan yatim):
-- Hanya ~/Library/LaunchAgents/*.plist milik pengguna. Tanpa sudo. LaunchDaemons dan folder sistem tidak disentuh.
-- Yatim hanya bila program tujuan berupa jalur ABSOLUT yang tidak ada di disk. Plist tanpa Program/ProgramArguments, jalur relatif,
-  program di disk eksternal yang sedang dilepas, atau plist tak terbaca = "unknown", tidak pernah ditawarkan.
-- Label com.macminiops.* (infrastruktur sendiri) dan com.apple.* dilindungi walau tampak yatim.
-- Klien hanya mengirim id (`la:<12 hex>`, hash label). Aksi memindai ulang dan mengecek ulang tepat sebelum bertindak.
-- `disable`: launchctl bootout lalu ganti nama menjadi .plist.disabled (launchd mengabaikannya; kembalikan nama untuk mengaktifkan lagi).
-  `trash`: bootout lalu pindah ke ~/.Trash (rename, tanpa hapus permanen).
+Principles (fail-closed: not sure = not orphaned):
+- Only the user's ~/Library/LaunchAgents/*.plist. No sudo. LaunchDaemons and system folders are not touched.
+- Orphaned only when the target program is an ABSOLUTE path that does not exist on the disk. A plist without Program/ProgramArguments, a relative path,
+  a program on an external disk that is unmounted now, or an unreadable plist = "unknown", never offered.
+- The labels com.macminiops.* (own infrastructure) and com.apple.* are protected even when they look orphaned.
+- The client only sends an id (`la:<12 hex>`, hash of the label). The action scans again and checks again right before it acts.
+- `disable`: launchctl bootout, then rename to .plist.disabled (launchd ignores it; rename it back to enable it again).
+  `trash`: bootout, then move to ~/.Trash (rename, no permanent deletion).
 """
 
 import hashlib
@@ -22,7 +22,7 @@ from labcli import clean
 from labcli.core import HOME
 
 PROTECTED_PREFIXES = ("com.macminiops.", "com.apple.")
-# Kode alasan-dilewati untuk jadwal yang bukan yatim (dijaga tes terhadap SKIP_CODES di UI).
+# Skip-reason codes for agents that are not orphaned (a test checks them against SKIP_CODES in the UI).
 AGENT_SKIP = {"unknown": "agent_unknown", "protected": "agent_protected"}
 ID_RE = re.compile(r"^la:[0-9a-f]{12}\Z")
 SUFFIX = ".disabled"
@@ -44,7 +44,7 @@ def _program(d):
 
 
 def _missing(prog):
-    """True bila programnya pasti tidak ada. Disk eksternal yang sedang dilepas dan folder yang tidak boleh dilihat = tidak pasti (None)."""
+    """True when the program certainly does not exist. An external disk that is unmounted now and a folder that may not be viewed = uncertain (None)."""
     try:
         os.lstat(prog)
         return False
@@ -73,7 +73,7 @@ def classify(path):
 
 
 def scan(home=None, now=None):
-    """Hanya membaca. Hasil: dict(at, rows, unreadable)."""
+    """Only reads. Result: dict(at, rows, unreadable)."""
     base = _dir(home)
     rows, unreadable = [], False
     try:
@@ -94,11 +94,11 @@ def _bootout(label, runner=None):
     try:
         run(["/bin/launchctl", "bootout", f"gui/{os.getuid()}/{label}"])
     except (OSError, subprocess.TimeoutExpired):
-        pass  # tidak termuat / tidak bisa dihentikan: berkasnya tetap ditangani
+        pass  # not loaded / cannot be stopped: its file is still handled
 
 
 def act(action, ids, apply, home=None, now=None, runner=None, history_path=None):
-    """action: disable | trash. Bentuk jawaban sama dengan `lab clean run`."""
+    """action: disable | trash. The answer has the same form as `lab clean run`."""
     if action not in ("disable", "trash"):
         raise clean.CleanError("aksi tidak dikenal")
     if not ids:

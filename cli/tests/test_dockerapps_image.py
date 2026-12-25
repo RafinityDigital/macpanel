@@ -1,4 +1,4 @@
-"""Katalog aplikasi Docker jenis `image` (compose bawaan, image jadi). Docker, nginx, dan jaringan diganti tiruan."""
+"""Docker app catalog, kind `image` (built-in compose, ready-made images). Docker, nginx, and the network are replaced by fakes."""
 
 import json
 import re
@@ -75,7 +75,7 @@ def a(**kw):
     return types.SimpleNamespace(**{"id": "mailpit", "ref": "v1.34.1", "delete_data": False, "yes": False, "accept_unverified": False, **kw})
 
 
-# ---- isi katalog bawaan: aturan yang harus berlaku untuk SEMUA aplikasi
+# ---- contents of the built-in catalog: rules that must hold for ALL apps
 
 
 def test_catalog_has_the_planned_apps():
@@ -105,16 +105,16 @@ def test_ports_and_sites_are_unique_across_the_catalog():
 def test_every_compose_template_obeys_the_security_policy_statically(i):
     m = da.builtin_manifests()[i]
     text = da.render_compose(m, m["tags"][0])
-    assert not re.search(r"\{(tag|port|tld|tz)\}", text), "semua penampung terisi"
+    assert not re.search(r"\{(tag|port|tld|tz)\}", text), "all placeholders must be filled in"
     assert "image:" in text and m["tags"][0] in text
     ports = re.findall(r"^\s*-\s*\"([^\"]+)\"\s*$", text, re.M)
     published = [p for p in ports if re.match(r"^[0-9a-fA-F.:]*\d+:\d+", p)]
-    assert published, "aplikasi tanpa port tidak bisa dibuka lewat situs"
+    assert published, "an app without a port cannot be opened through a site"
     assert all(p.startswith("127.0.0.1:") for p in published), f"port harus diikat ke 127.0.0.1: {published}"
     assert str(m["port"]) in " ".join(published)
     for bad in ("privileged", "docker.sock", "network_mode", "cap_add", "devices:", "pid:", "0.0.0.0", "unconfined"):
         assert bad not in text, bad
-    assert not re.search(r"^\s*-\s*(/|~|\.\.)[^:]*:", text, re.M), "tanpa bind mount di luar wwwroot"
+    assert not re.search(r"^\s*-\s*(/|~|\.\.)[^:]*:", text, re.M), "there must be no bind mount outside wwwroot"
     assert "restart: unless-stopped" in text
 
 
@@ -135,7 +135,7 @@ def test_unreadable_time_zone_falls_back_to_utc(tmp_path, monkeypatch):
 @pytest.mark.parametrize("i", IMAGE_IDS)
 def test_no_catalog_app_carries_a_fixed_time_zone(i):
     text = (da.MANIFESTS / f"{i}.compose.yml").read_text() + "\n".join(da.builtin_manifests()[i]["env"])
-    assert not re.search(r"(TZ|TIMEZONE)\s*[=:]\s*[\"']?[A-Z]", text), "pakai {tz}: jadwal di aplikasi itu ikut jam Mac penggunanya"
+    assert not re.search(r"(TZ|TIMEZONE)\s*[=:]\s*[\"']?[A-Z]", text), "use {tz}: schedules in that app follow the clock of the user's Mac"
 
 
 @pytest.mark.parametrize("i", IMAGE_IDS)
@@ -143,7 +143,7 @@ def test_secrets_are_random_and_never_hardcoded(i):
     m = da.builtin_manifests()[i]
     for ln in m["env"]:
         k = ln.split("=", 1)[0].upper() if "=" in ln else ""
-        is_id = "ACCESS_KEY" in k or k.endswith("_USER") or k.endswith("_EMAIL")  # pengenal akun, bukan rahasia
+        is_id = "ACCESS_KEY" in k or k.endswith("_USER") or k.endswith("_EMAIL")  # account identifiers, not secrets
         if not is_id and any(x in k for x in ("PASSWORD", "TOKEN", "KEY", "SECRET")):
             assert ln.split("=", 1)[1] == "{random}", f"{i}: {k} harus acak"
 
@@ -259,7 +259,7 @@ def test_verified_app_ignores_the_unverified_flag_requirement(w):
     assert da.status(da.manifest("mailpit"))["state"] == "running"
 
 
-# ---- status dan hapus
+# ---- status and removal
 
 
 def test_open_path_is_exposed_for_apps_whose_root_is_not_the_ui(w):
@@ -318,7 +318,7 @@ def test_inspect_summarises_what_will_run(w, monkeypatch):
 
 
 def test_policy_is_limited_to_the_app_folder(w, monkeypatch):
-    """Tanpa folder ini compose dari katalog boleh memasang seluruh wwwroot, yaitu kode dan .env semua situs."""
+    """Without this folder, a compose file from the catalog could mount all of wwwroot, that is the code and .env of every site."""
     seen = []
     monkeypatch.setattr(da.dkr, "policy_errors", lambda cfg, own=None: seen.append(own) or [])
     da.inspect_app(da.manifest("mailpit"))
@@ -338,7 +338,7 @@ def test_inspect_reports_policy_errors_and_env_names_not_values(w, monkeypatch):
 
 
 def test_install_can_be_repeated_after_a_failed_download(w):
-    """Pesannya "jalankan lagi, kemajuan tersimpan", tetapi folder tanpa penanda dulu dianggap milik orang lain dan ditolak selamanya."""
+    """The message is "run it again, the progress is kept", but a folder without a marker used to be taken for someone else's and refused forever."""
     w.up_fail = da.RETRIES
     with pytest.raises(SystemExit):
         da.install(a())

@@ -1,4 +1,5 @@
-// Penyimpanan riwayat panel: tipe, validasi masukan, dan pembacaan jawaban server. Batas sebenarnya dijaga server; ini hanya cermin untuk umpan balik cepat.
+// Storage of the panel's history: types, input validation and reading the server's response. The real limits are enforced by the server; this is only a mirror
+// for quick feedback.
 
 export interface HistTable {
   id: string;
@@ -19,13 +20,13 @@ export interface HistInfo {
   jobs_days: number;
 }
 
-/** Nama tabel yang punya terjemahan (dijaga tes terhadap internal/store/histstats.go). */
+/** Table names that have a translation (a test checks them against internal/store/histstats.go). */
 export const HIST_TABLES = ["audit", "jobs", "metrics", "netm", "netq", "hw"] as const;
 
 export const MIN_AUDIT_DAYS = 90;
 export const MIN_JOBS_DAYS = 7;
 
-/** Jawaban dengan bentuk salah dianggap tidak terbaca (null), jangan menebak. */
+/** A response with the wrong shape counts as unreadable (null), do not guess. */
 export function parseHistInfo(v: unknown): HistInfo | null {
   const d = v as HistInfo | null;
   if (!d || !Array.isArray(d.tables) || ![d.db_bytes, d.wal_bytes, d.max_days, d.audit_days, d.jobs_days].every(Number.isFinite)) return null;
@@ -33,7 +34,7 @@ export function parseHistInfo(v: unknown): HistInfo | null {
   return ok ? d : null;
 }
 
-/** Bilangan bulat positif di dalam batas; selain itu null. Tanpa spasi, desimal, atau notasi ilmiah. */
+/** A positive whole number within the limits; otherwise null. No spaces, decimals or scientific notation. */
 export function parseDays(raw: string, min: number, max: number): number | null {
   if (!/^\d{1,5}$/.test(raw)) return null;
   const n = Number(raw);

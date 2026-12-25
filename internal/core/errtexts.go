@@ -1,10 +1,9 @@
-// Kode dihasilkan sekali dari pesan aslinya; setelah itu dirawat dengan tangan. Kode adalah kontrak dengan UI
-// (kunci i18n): jangan diganti untuk pesan yang sama. Pesan baru: tambahkan baris, jalankan `make gen-api`, lalu
-// isi terjemahan en di ui/src/i18n/locales/parts/err.en.ts.
+// The codes were generated once from the original messages; since then they are maintained by hand. A code is a contract with the UI (i18n key): do not change
+// it for the same message. New message: add a line, run `make gen-api`, then fill in the en translation in ui/src/i18n/locales/parts/err.en.ts.
 
 package core
 
-// ErrTexts: katalog pesan galat yang bisa sampai ke klien (lihat ErrText).
+// ErrTexts: the catalog of error messages that can reach the client (see ErrText).
 var ErrTexts = []ErrText{
 	{"err.accounts.2fa_already_off_account", "2FA akun itu sudah mati"},
 	{"err.accounts.account_not_found", "akun tidak ada"},
@@ -220,7 +219,7 @@ var ErrTexts = []ErrText{
 	{"err.docker.invalid_image_reference", "referensi image tidak valid"},
 	{"err.docker.invalid_image_reference_eg", "referensi image tidak valid (mis. nginx:1.27 atau postgres:17)"},
 	{"err.docker.target_internal_external_disk", "tujuan harus internal atau disk eksternal di /Volumes"},
-	// Penolakan dari CLI lab (dockerloc.datadisk_problem): Nyalakan Docker tanpa disk data eksternal.
+	// Rejections from the lab CLI (dockerloc.datadisk_problem): Start Docker without the external data disk.
 	{"err.docker.data_disk_not_mounted", "disk eksternal '{disk}' yang menyimpan data Docker belum terpasang ({vol}). Docker tidak dinyalakan supaya Colima tidak berjalan tanpa disk datanya. Pasang disk itu dulu, lalu nyalakan Docker lagi"},
 	{"err.docker.data_folder_not_found", "folder data Docker tidak ditemukan: {path}. Docker tidak dinyalakan; periksa disk tempat data Docker (lab docker location status)"},
 	{"err.domain.invalid_domain_suffix_lowercase", "akhiran domain tidak sah (huruf kecil, angka, tanda hubung; maksimal tiga bagian)"},
@@ -384,7 +383,7 @@ var ErrTexts = []ErrText{
 	{"err.system.type_force_unmount_busy", "ketik paksa untuk melepas disk yang masih dipakai"},
 	{"err.system.force_only_unmount", "paksa hanya untuk melepas"},
 	{"err.system.invalid_disk_identifier", "pengenal disk tidak valid"},
-	// Penolakan dan catatan dari CLI lab (drives.py): sampai ke UI lewat cek pemakaian (block/warn), galat cek, dan keluaran job.
+	// Rejections and notes from the lab CLI (drives.py): they reach the UI through the in-use check (block/warn), errors of the check, and job output.
 	{"err.system.invalid_disk_identifier_eg", "pengenal disk tidak valid: {id} (contoh: disk5s1)"},
 	{"err.system.drive_system_volume", "{id} adalah volume sistem; panel tidak melepasnya"},
 	{"err.system.drive_not_external_volume", "{id} bukan volume di disk eksternal yang tercolok. Muat ulang daftar disk lalu coba lagi"},
@@ -564,7 +563,7 @@ var ErrTexts = []ErrText{
 	{"err.updates.invalid_newversion_target", "target versi baru tidak valid"},
 	{"err.updates.unknown_mise_tool", "tool mise tidak dikenal"},
 	{"err.updates.major_version_upgrades_only", "upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor"},
-	// Penolakan dari CLI lab (update.py formula_plan): sampai ke UI lewat galat rencana dan keluaran job.
+	// Rejections from the lab CLI (update.py formula_plan): they reach the UI through plan errors and job output.
 	{"err.updates.lib_pinned_unpin_first", "{name} di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya"},
 	{"err.updates.lib_blocked_by_pinned", "upgrade {name} merusak formula ter-pin tanpa versi pengganti: dipakai oleh {users} yang di-pin, belum ada versi yang dibangun ulang"},
 	{"err.updates.held_by_pin", "upgrade {name} ditahan: ikut menaikkan {libs}, yang dipakai {users} (di-pin). Tunggu Homebrew membangun ulang {users2}, lalu periksa lagi"},
@@ -603,7 +602,7 @@ var ErrTexts = []ErrText{
 	{"err.warp.webrtc_admin", "kebijakan administrator di Mac ini mengatur Firefox, jadi pengaturan dari akun biasa tidak dipakai"},
 	{"err.warp.webrtc_custom", "Firefox sudah punya kebijakan Preferences sendiri; ubah di sana supaya tidak tertimpa"},
 	{"err.warp.webrtc_write", "gagal menulis pengaturan Firefox"},
-	// Penolakan dari CLI lab (proxysrc.py).
+	// Rejections from the lab CLI (proxysrc.py).
 	{"err.vps.unsupported", "jenis koneksi ini tidak didukung lagi; koneksi ini hanya bisa dihapus"},
 	{"err.vps.name_rule", "nama harus 1-40 karakter, satu baris, dan bukan tautan atau password"},
 	{"err.vps.name_taken", "nama '{name}' sudah dipakai koneksi lain"},
@@ -648,7 +647,7 @@ var ErrTexts = []ErrText{
 	{"err.px.invalid_source_server", "sumber atau server tidak valid"},
 	{"err.px.invalid_paste", "tempelan akun kosong atau terlalu besar (maks 1 MB)"},
 	{"err.px.invalid_tls_choice", "pilihan sertifikat tidak valid"},
-	// Penolakan dari CLI lab untuk akun dan langganan (mihomo.py, proxyacct.py, subfetch.py). why_* dan skip_* juga dipakai langsung oleh kartu.
+	// Rejections from the lab CLI for accounts and subscriptions (mihomo.py, proxyacct.py, subfetch.py). The card also uses why_* and skip_* directly.
 	{"err.px.asks_insecure", "{n} dari {m} server meminta sertifikat TLS tidak diperiksa; pilih dulu: tetap diperiksa, atau izinkan tanpa pemeriksaan"},
 	{"err.px.not_connected", "koneksi belum tersambung: {reason}"},
 	{"err.px.none_usable", "tidak ada akun yang bisa dipakai: {reason}"},
@@ -704,19 +703,19 @@ var ErrTexts = []ErrText{
 	{"err.updates.outdated_unreadable", "brew outdated gagal, daftar pembaruan tidak terbaca (jaringan atau Homebrew); tidak ada yang diubah. Cek: brew doctor"},
 	{"err.updates.brew_unreadable", "Homebrew tidak terbaca, jadi tidak ada yang dihapus: {reason}"},
 	{"err.sites.stay_inside_root", "alamat harus tetap di dalam root (tanpa '..'; variabel hanya $uri atau $1-$9)"},
-	// Jaringan (warp.py): pembacaan atau perubahan networksetup yang gagal dilaporkan, bukan dianggap berhasil.
+	// Network (warp.py): a networksetup read or change that fails is reported, not treated as a success.
 	{"err.warp.services_unreadable", "daftar layanan jaringan macOS tidak terbaca; tidak ada yang diubah, coba lagi"},
 	{"err.warp.no_services", "tidak ada layanan jaringan yang aktif di macOS, jadi proxy sistem tidak bisa dinyalakan"},
 	{"err.warp.proxy_still_on", "proxy sistem masih menyala untuk {services}; coba lagi, atau matikan di Pengaturan Sistem > Jaringan"},
 	{"err.warp.dns_not_restored", "DNS untuk {services} tidak bisa dikembalikan, jadi DNS terenkripsi tetap berjalan di sana; coba lagi"},
 	{"err.warp.dnsmasq_refused", "dnsmasq tidak bisa dimulai ulang (belum berjalan sebagai layanan sistem?); semua diurungkan, DNS sistem tidak diubah"},
 	{"err.warp.dns_no_services", "layanan jaringan macOS yang aktif tidak ada atau tidak terbaca; tidak ada yang diubah di DNS sistem"},
-	// Menyiapkan ulang Semua aplikasi selagi menyala (tun.py).
+	// Setting up All apps again while it is on (tun.py).
 	{"err.tun.setup", "penyiapan ulangnya gagal"},
 	{"err.tun.setup_wait", "koneksi yang dipakai sedang tidak menjawab, jadi Semua aplikasi tidak bisa dinyalakan lagi sesudah disiapkan ulang; tunggu sampai pulih, atau matikan proxy dulu"},
 	{"err.tun.remote_lost", "Tailscale terputus sesudah disiapkan ulang, jadi akses jarak jauh akan hilang"},
 	{"err.tun.now_off", "Semua aplikasi sekarang MATI dan aplikasi di Mac ini keluar tanpa proxy; sebabnya: {reason}"},
-	// Pindah dari dan menghentikan koneksi yang sedang dipakai (proxysrc.py).
+	// Switching away from the connection in use, and stopping it (proxysrc.py).
 	{"err.px.switch_dead", "koneksi ini sedang tidak sampai ke internet, jadi koneksi lama tetap dipakai"},
 	{"err.px.stop_in_use", "koneksi ini sedang dipakai; matikan proxy atau pilih koneksi lain dulu, baru hentikan"},
 	{"err.core.busy", "aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai"},

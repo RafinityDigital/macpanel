@@ -52,7 +52,7 @@ export default function Account({ forced, onDone }: { forced?: boolean; onDone?:
 }
 
 
-/** Sesi aktif, riwayat login, dan perangkat tepercaya pindah ke halaman Keamanan; Profil hanya menautkan. */
+/** Active sessions, sign-in history, and trusted devices moved to the Security page; Profile only links there. */
 function SecurityLink() {
   const t = useT();
   return (

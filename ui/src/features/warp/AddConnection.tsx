@@ -19,7 +19,7 @@ interface Props {
 
 type Kind = AddForm["kind"] | "warp" | "proxy";
 
-/** Satu tempat untuk menambah koneksi jenis apa pun, termasuk memasang WARP bila belum ada. */
+/** One place to add a connection of any type, including installing WARP when it is not there yet. */
 export default function AddConnection({ w, e, reload, onClose }: Props) {
   const t = useT();
   const { busy, note, act } = useAct(reload);

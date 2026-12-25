@@ -1,4 +1,4 @@
-"""lab sys net: parser Tailscale, ukuran internet, DNS, dan snapshot gabungan."""
+"""lab sys net: Tailscale parser, internet measurement, DNS, and the combined snapshot."""
 
 import json
 import os
@@ -30,7 +30,7 @@ def test_parse_tailscale_states_and_health():
     d = dict(TS, BackendState="NeedsLogin", Self={"Online": False}, Health=["a" * 300, "b", "c", "d"])
     r = nc.parse_tailscale(json.dumps(d))
     assert r["state"] == "NeedsLogin" and r["self_online"] is False
-    assert len(r["health"]) == 3 and len(r["health"][0]) == 120  # dipotong: keluaran luar tidak dipercaya
+    assert len(r["health"]) == 3 and len(r["health"][0]) == 120  # cut: output from outside is not trusted
 
 
 def test_parse_tailscale_missing_pieces_do_not_crash():
@@ -57,7 +57,7 @@ def clock_of(*vals):
 
 @pytest.fixture
 def far(tmp_path):
-    """Server TLS tiruan di loopback. Seperti TUN, sambungan TCP-nya diterima seketika; yang jauh hanya jawabannya."""
+    """Fake TLS server on loopback. As with the TUN, its TCP connection is accepted at once; only the answer is far away."""
     subprocess.run(
         ["/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", tmp_path / "k", "-out", tmp_path / "c", "-days", "2", "-subj", "/CN=uji"], check=True, capture_output=True
     )
@@ -82,14 +82,14 @@ def far(tmp_path):
 
 
 def test_latency_is_what_it_takes_to_get_an_answer_back(far):
-    """Selagi Semua aplikasi menyala, sambungan TCP dijawab mihomo di Mac ini dalam 1 ms, jadi lamanya menyambung bukan latensi internet."""
+    """While All apps is on, mihomo on this Mac answers TCP connections within 1 ms, so the time to connect is not the internet latency."""
     r = nc.internet(targets=[far])
     assert r["ok"] and 200 <= r["ms"] < 1500
 
 
 @pytest.mark.parametrize("then", ["silent", "closes"])
 def test_a_connection_accepted_on_this_mac_is_not_internet(monkeypatch, then):
-    """Koneksi VPN yang mati: TUN tetap menerima sambungannya, tetapi tidak ada yang kembali."""
+    """A dead VPN connection: the TUN still accepts its connections, but nothing comes back."""
     monkeypatch.setattr(nc, "REPLY_S", 0.3, raising=False)
     with socket.create_server(("127.0.0.1", 0)) as srv:
         if then == "closes":
@@ -111,8 +111,8 @@ def test_nothing_listening_is_none_not_zero():
 
 
 def test_dns_that_never_answers_does_not_lose_the_whole_sample(tmp_path):
-    """Panel membuang sampel yang lebih lama dari 30 detik. Dulu DNS yang diam memakan semuanya, jadi yang muncul "Pemantauan konektivitas berhenti",
-    bukan DNS yang mati. Dijalankan sebagai proses sendiri: pencarian yang masih menggantung juga tidak boleh menahan prosesnya keluar."""
+    """The panel discards samples older than 30 seconds. Silent DNS used to eat all of that time, so what showed up was "Connectivity monitoring stopped"
+    and not dead DNS. Run as a separate process: a lookup that still hangs must not keep the process from exiting either."""
     code = (
         "import socket, time, sys\n"
         "socket.getaddrinfo = lambda *a, **k: time.sleep(20)\n"
@@ -135,16 +135,16 @@ def test_dns_that_never_answers_does_not_lose_the_whole_sample(tmp_path):
     [
         ("failed to connect to local Tailscale service; is Tailscale running?\n", "Stopped"),
         ("failed to connect to local tailscaled (no tailscaled process found): dial unix\n", "Stopped"),
-        ("flag provided but not defined: -json\n", None),  # tidak mampu mengukur bukan berarti mati
+        ("flag provided but not defined: -json\n", None),  # not being able to measure does not mean down
     ],
 )
 def test_a_dead_tailscale_daemon_is_an_outage_not_a_failed_measurement(monkeypatch, stderr, want):
-    """Akses jarak jauh sudah putus total, tetapi tidak ada peringatan: keadaan yang kosong dianggap "tidak terukur"."""
+    """Remote access was cut off completely, but there was no alert: an empty state was taken for "not measured"."""
     monkeypatch.setattr(nc.shutil, "which", lambda *a, **k: "/bin/tailscale")
     dead = lambda *a, **k: subprocess.CompletedProcess(a, 1, "", stderr)
     s = nc.net_snapshot("", ts=lambda: nc.tailscale_status(dead), inet=lambda: {"ok": True, "ms": 1, "tried": []}, dns=lambda n: {"name": n, "ok": True, "ms": 1})
     assert (s["tailscale"] and s["tailscale"]["state"]) == want and len(s["errors"]) == 1
-    assert nc.tailscale_status(dead)[0] is None  # kartu Tailscale tetap menawarkan "mulai layanan", bukan "tailscale up"
+    assert nc.tailscale_status(dead)[0] is None  # the Tailscale card still offers "Start the Tailscale service", not "tailscale up"
 
 
 def test_internet_ok_when_one_target_answers_and_uses_fastest():

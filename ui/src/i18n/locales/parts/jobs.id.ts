@@ -1,4 +1,4 @@
-// Judul, status, dan label ringkasan job. job.<aksi> = nama aksi Go (lihat jobLabel); .with dipakai bila detail terisi.
+// Titles, statuses, and summary labels of jobs. job.<action> = the Go action name (see jobLabel); .with is used when the detail is filled in.
 const jobs: Record<string, string> = {
   "job.status.antre": "Antre",
   "job.status.berjalan": "Berjalan",

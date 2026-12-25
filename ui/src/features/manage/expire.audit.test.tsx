@@ -23,7 +23,7 @@ import RedisBrowser from "../../pages/RedisBrowser";
 import { AuthUsers } from "../sites/AuthUsers";
 import { BAD_MS } from "../ui/useExpire";
 
-// Keluhan pemilik: galat satu aksi tetap menempel di halaman sampai dimuat ulang.
+// The error of one action used to stick to the page until it was reloaded.
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   gets = {};
@@ -36,12 +36,12 @@ afterEach(() => {
 
 const gone = async () => {
   expect(await screen.findByText("GALAT-AKSI")).toBeTruthy();
-  await act(async () => {}); // useExpire memasang jamnya di efek; tanpa ini waktunya bisa dimajukan sebelum jamnya ada
+  await act(async () => {}); // useExpire sets its timer in an effect; without this the time could be advanced before the timer exists
   await act(async () => { vi.advanceTimersByTime(BAD_MS + 100); });
   expect(screen.queryByText("GALAT-AKSI")).toBeNull();
 };
 
-it("Redis: galat melihat nilai hilang sendiri", async () => {
+it("Redis: the error from viewing a value disappears by itself", async () => {
   gets["/api/redis/info"] = { dbsize: 1, used_memory: "1.00M", maxmemory: "0B" };
   gets["/api/redis/scan"] = { keys: [{ key: "a", type: "string", ttl: -1 }], more: false };
   render(<RedisBrowser />);
@@ -49,7 +49,7 @@ it("Redis: galat melihat nilai hilang sendiri", async () => {
   await gone();
 });
 
-it("Deploy: galat menjalankan langkah hilang sendiri", async () => {
+it("Deploy: the error from running a step disappears by itself", async () => {
   gets["/api/sites/toko/deploy"] = { dir: "/srv/www/toko", php: "8.4", steps: [{ id: "composer", label: "composer install" }], git: null };
   gets["/api/sites/toko/hook"] = { configured: false };
   render(<Deploy name="toko" />);
@@ -61,7 +61,7 @@ it("Deploy: galat menjalankan langkah hilang sendiri", async () => {
   await gone();
 });
 
-it("Basic auth: galat menambah pengguna hilang sendiri", async () => {
+it("Basic auth: the error from adding a user disappears by itself", async () => {
   gets["/api/sites/toko/auth"] = { users: [] };
   render(<AuthUsers name="toko" enabled />);
   fireEvent.change(await screen.findByLabelText(t("login.user")), { target: { value: "penguji" } });

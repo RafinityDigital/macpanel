@@ -1,4 +1,4 @@
-// Model analisis disk dan memori: tipe, pengelompokan, perkiraan, dan ringkasan hasil job. Keputusan tingkat keamanan dibuat CLI; UI hanya menampilkan.
+// Model of the disk and memory analysis: types, grouping, estimates, and summaries of job results. The CLI decides the safety tier; the UI only shows it.
 import { fmtBytes } from "../../lib";
 import { t } from "../../i18n";
 import type { JobStatus } from "../../jobs";
@@ -18,15 +18,15 @@ export interface ScanRow {
   paths: string[];
   items?: string[];
   age_days?: number | null;
-  /** Hanya untuk tier "detected" (cache aplikasi yang ditemukan otomatis). */
+  /** Only for the tier "detected" (app caches found automatically). */
   cls?: DetectedClass;
   src?: "apple" | "app" | "lainnya";
   orphan?: boolean;
   running?: boolean;
   loc?: string;
-  /** Nama proses terkait yang sedang berjalan; baris ini dilewati panel sampai prosesnya ditutup. */
+  /** Names of related processes that are running; the panel skips this row until they are closed. */
   busy?: string[];
-  /** Foto saat analisis; UI memakai daftar perlindungan langsung (GET /api/clean/whitelist), bukan ini. */
+  /** A snapshot from the analysis; the UI uses the live protection list (GET /api/clean/whitelist), not this. */
   protected?: boolean;
 }
 
@@ -37,7 +37,7 @@ export interface Scan {
   careful_bytes: number;
   detected_bytes?: number;
   disk_free: number;
-  /** Terisi bila daftar perlindungan rusak/tidak terbaca: pembersihan dihentikan sampai diperbaiki. */
+  /** Set when the protection list is broken/unreadable: cleanup is stopped until it is repaired. */
   whitelist_error?: string;
 }
 
@@ -59,12 +59,12 @@ export interface RunResult {
 export interface Skip {
   id: string;
   reason: string;
-  /** Kode stabil dari CLI; teks Indonesia di `reason` hanya cadangan. */
+  /** Stable code from the CLI; the Indonesian text in `reason` is only a fallback. */
   code?: string;
   args?: Record<string, string>;
 }
 
-/** Kode alasan dilewati yang punya terjemahan (dijaga tes terhadap cli/labcli/clean.py). "refused" = teks CLI apa adanya. */
+/** Codes for skip reasons that have a translation (a test guards them against cli/labcli/clean.py). "refused" = the CLI text as it is. */
 export const SKIP_CODES = ["bad_folder", "bad_id", "busy", "changed", "docker_down", "gone", "locked", "need_careful", "need_review", "not_folder", "not_in_catalog", "nolock", "procs", "protected", "recent", "running", "served", "show_only", "too_close", "agent_unknown", "agent_protected", "app_unknown", "app_protected", "app_cask", "app_root", "app_procs", "app_running"] as const;
 
 export function skipReason(s: Skip): string {
@@ -74,10 +74,10 @@ export function skipReason(s: Skip): string {
 
 export const skipList = (skipped: Skip[]) => skipped.map((s) => `${entryNames([s.id])[0]} (${skipReason(s)})`).join("; ");
 
-/** Awalan id yang isinya sidik (hash), jadi tidak bisa dibaca: disebut jenis dan jumlahnya. */
+/** Prefixes of ids that hold a fingerprint (hash) and so cannot be read: their kind and number are given instead. */
 const HASHED = ["in", "ap", "pg", "la"] as const;
 
-/** Nama yang dibaca manusia untuk id entri. Riwayat dan daftar "dilewati" hanya membawa id, bukan labelnya. */
+/** Human-readable names for entry ids. The history and the "skipped" list carry only the ids, not the labels. */
 export function entryNames(ids: readonly string[]): string[] {
   const out: string[] = [];
   const count = new Map<string, number>();
@@ -94,7 +94,7 @@ export function entryNames(ids: readonly string[]): string[] {
   return out;
 }
 
-/** Jumlah byte satu tingkat tanpa baris yang dilindungi (daftar perlindungan langsung). */
+/** Bytes of one tier without the protected rows (live protection list). */
 export function tierBytes(scan: Scan | null, tier: Tier, wl: ReadonlySet<string>): number {
   return (scan?.rows ?? []).filter((r) => r.tier === tier && !wl.has(r.id)).reduce((a, r) => a + r.bytes, 0);
 }
@@ -113,7 +113,7 @@ export interface History {
   entries: HistoryEntry[];
 }
 
-/** Jawaban dengan bentuk salah dianggap tidak terbaca (null), jangan menebak. */
+/** An answer with a wrong shape counts as unreadable (null), do not guess. */
 export function parseHistory(v: unknown): History | null {
   const h = v as History | null;
   if (!h || !Array.isArray(h.entries) || !Number.isFinite(h.runs) || !Number.isFinite(h.total_freed)) return null;
@@ -123,14 +123,14 @@ export function parseHistory(v: unknown): History | null {
 export function group(scan: Scan | null): Record<Tier, ScanRow[]> {
   const out: Record<Tier, ScanRow[]> = { safe: [], careful: [], show: [], detected: [] };
   const rows = scan?.rows ?? [];
-  // CLI menjawab sama untuk Docker yang mati dan yang tidak dipasang. Docker yang dikelola panel berjalan lewat Colima; tanpa foldernya
-  // Docker memang tidak dipasang, jadi entrinya tidak berlaku dan jangan menyuruh menyalakannya.
+  // The CLI gives the same answer for a Docker that is off and one that is not installed. The Docker managed by the panel runs through Colima; without its
+  // folder Docker is really not installed, so the entries do not apply and must not tell anyone to start it.
   const noDocker = rows.some((r) => r.id === "colima-data" && r.complete && r.bytes === 0);
   for (const r of rows) if (!(noDocker && r.id.startsWith("docker-") && isUnread(r))) out[r.tier]?.push(r);
   return out;
 }
 
-/** Ukuran gabungan baris yang dipilih. Id yang tidak ada di analisis (kedaluwarsa) diabaikan. */
+/** Combined size of the selected rows. Ids that are not in the analysis (expired) are ignored. */
 export function estimate(scan: Scan | null, ids: Iterable<string>): number {
   const by = new Map((scan?.rows ?? []).map((r) => [r.id, r]));
   let n = 0;
@@ -149,9 +149,9 @@ export function scanAge(at: number, now: number): string {
   return t("fmt.ago", { span: t("fmt.day", { n: Math.round(s / 86400) }) });
 }
 
-/** Hasil analisis lebih dari 1 hari dianggap basi: ukuran bisa sudah berubah. */
+/** An analysis result older than 1 day counts as stale: sizes may have changed. */
 export const isStale = (at: number, now: number) => now - at > 86400;
-/** Hasil lama (> 6 jam): ditandai kecil; lewat sehari baru peringatan isStale. */
+/** An old result (> 6 hours): a small mark; only after a day comes the isStale warning. */
 export const isOld = (at: number, now: number) => now - at > 6 * 3600;
 
 export function ageLabel(days: number | null | undefined): string {
@@ -160,10 +160,10 @@ export function ageLabel(days: number | null | undefined): string {
   return t("fmt.ago", { span: t("fmt.day", { n: days }) });
 }
 
-/** Tidak terbaca sama sekali (mis. Docker mati, Tempat Sampah tanpa izin): ukurannya tidak diketahui, bukan 0. */
+/** Not readable at all (e.g. Docker is off, the Trash without permission): the size is unknown, not 0. */
 export const isUnread = (r: Pick<ScanRow, "bytes" | "complete">) => !r.complete && r.bytes === 0;
 
-/** Sebab entri yang tidak terbaca belum bisa dibersihkan, beserta langkahnya. */
+/** Why an unreadable entry cannot be cleaned yet, and what to do about it. */
 export const unreadWhy = (r: Pick<ScanRow, "id">): string => t(r.id.startsWith("docker-") ? "system.cl.unread.docker" : "system.cl.unread.why");
 
 export function sizeLabel(r: Pick<ScanRow, "bytes" | "complete">): string {
@@ -171,7 +171,7 @@ export function sizeLabel(r: Pick<ScanRow, "bytes" | "complete">): string {
   return r.complete ? fmtBytes(r.bytes) : `≥ ${t("system.cl.partial", { size: fmtBytes(r.bytes) })}`;
 }
 
-/** Keluaran job `lab clean run`: JSON di baris terakhir. Null bila tidak terbaca (jangan menebak). */
+/** Output of the `lab clean run` job: JSON on the last line. Null when it cannot be read (do not guess). */
 export function parseRun(output: string): RunResult | null {
   const lines = output.trim().split("\n").filter(Boolean);
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -179,7 +179,7 @@ export function parseRun(output: string): RunResult | null {
       const v = JSON.parse(lines[i]);
       if (v && Array.isArray(v.items) && Array.isArray(v.skipped)) return v as RunResult;
     } catch {
-      /* bukan JSON: coba baris sebelumnya */
+      /* not JSON: try the line before */
     }
   }
   return null;
@@ -192,7 +192,7 @@ export function runSummary(r: RunResult | null): { tone: "ok" | "warn" | "bad"; 
   if (done === 0 && r.skipped.length && !errs) {
     return { tone: "warn", text: t("system.cl.nothing", { n: r.skipped.length, reasons: r.skipped.map(skipReason).join("; ") }) };
   }
-  // Yang dipindah ke Tempat Sampah belum membebaskan ruang, dan jadwal otomatis tidak punya ukuran: keduanya tidak boleh ditulis "dibebaskan".
+  // What was moved to the Trash has not freed space yet, and scheduled jobs have no size: neither may be written as "freed".
   const kind = r.items[0]?.id.slice(0, 3);
   const trashed = kind === "in:" || kind === "ap:";
   const parts: string[] = [];
@@ -202,7 +202,7 @@ export function runSummary(r: RunResult | null): { tone: "ok" | "warn" | "bad"; 
   return { tone: errs || r.skipped.length ? "warn" : "ok", text: `${parts.join(", ")}.${trashed && done > 0 ? ` ${t("system.cl.trashedNote")}` : ""}` };
 }
 
-/** Hasil satu pekerjaan pembersihan. Pekerjaan yang gagal tidak mencetak hasil, dan itu tidak boleh terbaca "Selesai". */
+/** The result of one cleanup job. A failed job prints no result, and that must not read as "Done". */
 export function jobSummary(output: string, status: JobStatus): { tone: "ok" | "warn" | "bad"; text: string } {
   const r = parseRun(output);
   return !r && status !== "ok" ? { tone: "bad", text: t("system.cl.runFailed") } : runSummary(r);
@@ -229,11 +229,11 @@ export interface MemView {
   mem: { total_mb?: number; wired_mb?: number; active_mb?: number; inactive_mb?: number; compressed_mb?: number; free_mb?: number; swap_used_mb?: number; pressure_free_pct?: number };
   groups: MemGroup[];
   suggestions: MemSuggestion[];
-  /** Tidak ada pada CLI lama: kartu swap disembunyikan, bukan dikosongkan. */
+  /** Missing in an old CLI: the swap card is hidden, not emptied. */
   swap?: MemSwap;
 }
 
-// ---- swap dan pemegangnya (lab mem swap). Klasifikasi dibuat CLI; UI hanya menampilkan.
+// ---- swap and who holds it (lab mem swap). The CLI classifies; the UI only shows it.
 
 export type HolderKind = "service" | "app" | "system" | "daemon";
 
@@ -243,11 +243,11 @@ export interface SwapHolder {
   procs?: number;
   name: string;
   kind: HolderKind;
-  /** Diisi bila kind = service. */
+  /** Set when kind = service. */
   service?: string;
   label?: string;
   restart?: boolean;
-  /** Memori terkompresi ATAU swap milik proses (CMPRS dari top); macOS tidak memisahkan keduanya tanpa root. */
+  /** Compressed memory OR swap of the process (CMPRS from top); macOS does not separate the two without root. */
   cmprs_mb: number;
   mem_mb: number | null;
 }
@@ -262,26 +262,26 @@ export interface MemSwap {
   min_mb: number;
 }
 
-/** Sama dengan ambang peringatan di Go (hardware.SwapHoldMB / SwapHoldPressMax). */
+/** The same as the alert threshold in Go (hardware.SwapHoldMB / SwapHoldPressMax). */
 export const SWAP_HOLD_MB = 1024;
 export const SWAP_HOLD_FREE_PCT = 50;
 
-/** Swap tertinggal: banyak terpakai padahal RAM longgar. Tidak memperlambat; dibebaskan saat pemiliknya ditutup/dimulai ulang. */
+/** Leftover swap: much in use although there is plenty of RAM. It slows nothing down; it is freed when its owner is closed/restarted. */
 export function swapLeftover(s: MemSwap): boolean {
-  if (s.level && s.level !== "normal") return false; // macOS sendiri bilang memori tertekan: jangan bilang longgar
+  if (s.level && s.level !== "normal") return false; // macOS itself says that memory is under pressure: do not call it plenty
   return s.used_mb != null && s.free_pct != null && s.used_mb > SWAP_HOLD_MB && s.free_pct > SWAP_HOLD_FREE_PCT;
 }
 
 export const HOLDER_KINDS: readonly HolderKind[] = ["service", "app", "system", "daemon"];
 
-/** Bentuk jawaban yang tidak dikenal (versi lain) dibuang, bukan ditebak. */
+/** An answer with an unknown shape (another version) is dropped, not guessed at. */
 export function validSwap(v: unknown): MemSwap | null {
   const s = v as MemSwap | null;
   if (!s || typeof s !== "object" || !Array.isArray(s.holders)) return null;
   return { ...s, holders: s.holders.filter((h) => h && Number.isFinite(h.cmprs_mb) && typeof h.name === "string" && HOLDER_KINDS.includes(h.kind)) };
 }
 
-/** Efek mulai ulang per layanan, untuk isi dialog konfirmasi. */
+/** Effect of a restart per service, for the text of the confirmation dialog. */
 export function restartEffectKey(id: string): "system.swap.fx.docker" | "system.swap.fx.deps" | "system.swap.fx.brief" {
   if (id === "docker") return "system.swap.fx.docker";
   if (/^(mysql|mariadb|postgresql|redis|nginx|php-[0-9.]+)$/.test(id)) return "system.swap.fx.deps";
@@ -290,7 +290,7 @@ export function restartEffectKey(id: string): "system.swap.fx.docker" | "system.
 
 export type MemLevel = "ok" | "warn" | "bad";
 
-/** Satu penilaian untuk seluruh tab: tingkat tekanan dari macOS, atau (CLI lama) persentase bebas dengan ambang pedoman. Null = tidak terbaca. */
+/** One verdict for the whole tab: the pressure level from macOS, or (old CLI) the free percentage with guideline thresholds. Null = unreadable. */
 export function memLevel(d: Pick<MemView, "mem" | "swap">): MemLevel | null {
   const lv = d.swap?.level;
   if (lv) return lv === "normal" ? "ok" : lv === "warn" ? "warn" : "bad";
@@ -299,24 +299,24 @@ export function memLevel(d: Pick<MemView, "mem" | "swap">): MemLevel | null {
   return pct >= 40 ? "ok" : pct >= 20 ? "warn" : "bad";
 }
 
-/** Alasan saran dari kode CLI. CLI lama tidak mengirim kode: diturunkan dari id, supaya teks Indonesia tidak bocor ke mode Inggris. */
+/** Reason for a suggestion, from the CLI code. An old CLI sends no code: it is derived from the id, so Indonesian text does not leak into English mode. */
 export const suggestionText = (s: MemSuggestion): string => t((s.code ?? (s.id.startsWith("php-") ? "php_unused" : "optional")) === "php_unused" ? "system.mem.sg.php" : "system.mem.sg.opt");
 
-/** Nama kelompok proses dari CLI; hanya dua yang bukan nama produk. */
+/** Name of a process group from the CLI; only two are not product names. */
 export const groupName = (label: string): string => (label === "Peramban" ? t("system.mem.grp.browser") : label === "PHP (CLI/tes)" ? t("system.mem.grp.phpcli") : label);
 
-/** Bagian yang dipakai aplikasi (bukan cache): wired + active + compressed. inactive adalah cache yang bisa dilepas macOS kapan saja. */
+/** The part used by apps (not cache): wired + active + compressed. inactive is cache that macOS can release at any time. */
 export function appUsedMb(m: MemView["mem"]): number | null {
   if (m.wired_mb == null || m.active_mb == null || m.compressed_mb == null) return null;
   return m.wired_mb + m.active_mb + m.compressed_mb;
 }
 
-// ---- cache terdeteksi
+// ---- detected caches
 
-/** Ambang tampilan awal: yang lebih kecil disembunyikan (sakelar menampilkannya). Ukuran basis 1000 seperti macOS. */
+/** Threshold of the initial view: smaller ones are hidden (a switch shows them). Sizes in base 1000, like macOS. */
 export const SMALL_BYTES = 50 * 1000 * 1000;
 
-/** Kunci terjemahan untuk alasan sebuah baris terdeteksi. Diturunkan dari kelas, bukan dari teks server, supaya ikut bahasa UI. */
+/** Translation key for why a row was detected. Derived from the class, not from the server text, so that it follows the UI language. */
 export function whyKey(r: ScanRow): string {
   if (r.cls === "terkunci") {
     return r.src === "apple" ? "apple" : r.running ? "running" : "unreadable";
@@ -335,7 +335,7 @@ export const DETECTED_FACETS: { id: string; test: (r: ScanRow) => boolean }[] = 
   { id: "apple", test: (r) => r.src === "apple" },
 ];
 
-/** Id yang boleh dikirim dari hasil filter: tidak pernah memuat baris Terkunci. */
+/** Ids that may be sent from a filter result: never contains Locked rows. */
 export function pickableIds(rows: readonly ScanRow[]): string[] {
   return rows.filter(canPick).map((r) => r.id);
 }
@@ -365,7 +365,7 @@ export interface Installers {
   truncated: boolean;
 }
 
-/** Jawaban dengan bentuk salah dianggap tidak terbaca (null), jangan menebak. */
+/** An answer with a wrong shape counts as unreadable (null), do not guess. */
 export function parseInstallers(v: unknown): Installers | null {
   const d = v as Installers | null;
   if (!d || !Array.isArray(d.rows) || !Array.isArray(d.unreadable)) return null;
@@ -373,7 +373,7 @@ export function parseInstallers(v: unknown): Installers | null {
   return d;
 }
 
-/** Ambang "lama" untuk tombol pilih cepat. */
+/** The threshold for "old" in the quick select button. */
 export const OLD_DAYS = 30;
 
 export const olderThan = (rows: readonly Installer[], days: number) => rows.filter((r) => r.age_days >= days).map((r) => r.id);
@@ -401,14 +401,14 @@ export interface LargeScan {
   truncated: boolean;
 }
 
-/** Bentuk salah menghasilkan null. Pemanggil membedakan "belum pernah dipindai" (jawaban server `null`) dari "tidak terbaca" (bentuk salah). */
+/** A wrong shape gives null. The caller tells "never scanned" (the server answers `null`) from "unreadable" (wrong shape). */
 export function parseLarge(v: unknown): LargeScan | null {
   const d = v as LargeScan | null;
   if (!d || !Array.isArray(d.rows) || !Array.isArray(d.unreadable) || typeof d.complete !== "boolean" || ![d.at, d.total, d.dirs].every(Number.isFinite)) return null;
   return d.rows.every((r) => r && typeof r.path === "string" && Number.isFinite(r.bytes) && Number.isFinite(r.age_days)) ? d : null;
 }
 
-/** Filter rahasia server mengganti runtutan panjang dengan penanda ini; jalur yang memuatnya tidak boleh disalin. */
+/** The secret filter of the server replaces long sequences with this marker; a path that contains it must not be copied. */
 export const MASK = "[disamarkan]";
 export const isMasked = (path: string) => path.includes(MASK);
 
@@ -439,7 +439,7 @@ export interface PurgeScan {
 
 const PURGE_STATES: readonly string[] = ["ok", "served", "running", "procs", "nolock", "recent"];
 
-/** Bentuk salah menghasilkan null; pemanggil membedakan "belum pernah dicari" (null dari server) dari "tidak terbaca". */
+/** A wrong shape gives null; the caller tells "never searched" (null from the server) from "unreadable". */
 export function parsePurge(v: unknown): PurgeScan | null {
   const d = v as PurgeScan | null;
   if (!d || !Array.isArray(d.rows) || !Array.isArray(d.unreadable)) return null;
@@ -451,7 +451,7 @@ export function parsePurge(v: unknown): PurgeScan | null {
   return ok ? d : null;
 }
 
-/** Id baris yang boleh dihapus (hanya status ok). Satu-satunya pintu seleksi: baris lain tidak pernah masuk. */
+/** Ids of the rows that may be removed (status ok only). The only gate to the selection: other rows never get in. */
 export const purgeable = (rows: readonly PurgeRow[]): string[] => rows.filter((r) => r.state === "ok").map((r) => r.id);
 
 export const purgeBytes = (rows: readonly PurgeRow[], ids: readonly string[]): number => rows.filter((r) => r.state === "ok" && ids.includes(r.id)).reduce((a, r) => a + r.bytes, 0);
@@ -490,7 +490,7 @@ export interface OptView {
 const AGENT_STATES: readonly string[] = ["orphan", "unknown", "protected"];
 const OPT_IDS: readonly string[] = ["op:saved-state", "op:ql-cache"];
 
-/** Bentuk salah menghasilkan null (tidak terbaca), bukan tebakan. */
+/** A wrong shape gives null (unreadable), not a guess. */
 export function parseOptimize(v: unknown): OptView | null {
   const d = v as { agents?: AgentScan; optimize?: { tasks?: OptTask[] } } | null;
   const a = d?.agents;
@@ -501,12 +501,12 @@ export function parseOptimize(v: unknown): OptView | null {
   return rowsOk && tasksOk ? { agents: a, tasks: t } : null;
 }
 
-/** Hanya jadwal yatim yang boleh dinonaktifkan/dibuang. */
+/** Only orphaned schedules may be disabled/removed. */
 export const orphanIds = (rows: readonly AgentRow[]): string[] => rows.filter((r) => r.state === "orphan").map((r) => r.id);
-/** Tugas yang punya sesuatu untuk dikerjakan (saved-state: ada kandidat; ql-cache: selalu boleh bila ada cache). */
+/** Tasks that have something to do (saved-state: there are candidates; ql-cache: always allowed when there is a cache). */
 export const taskRunnable = (x: OptTask): boolean => x.count > 0;
 
-/** `cask`: dipasang lewat Homebrew, jadi hanya bisa dihapus di Sistem › Paket. */
+/** `cask`: installed with Homebrew, so it can only be removed in System › Packages. */
 export type AppState = "ok" | "root" | "protected" | "unknown" | "procs" | "running" | "cask";
 export const MAX_APP_PICK = 10;
 
@@ -540,7 +540,7 @@ export interface AppsScan {
 
 const APP_STATES: readonly string[] = ["ok", "root", "protected", "unknown", "procs", "running", "cask"];
 
-/** Bentuk salah menghasilkan null (tidak terbaca), bukan tebakan. */
+/** A wrong shape gives null (unreadable), not a guess. */
 export function parseApps(v: unknown): AppsScan | null {
   const d = v as AppsScan | null;
   if (!d || !Array.isArray(d.rows) || typeof d.procs_ok !== "boolean" || ![d.at, d.total].every(Number.isFinite)) return null;
@@ -560,8 +560,8 @@ export function parseApps(v: unknown): AppsScan | null {
   return ok ? d : null;
 }
 
-/** Id aplikasi yang boleh dipilih (hanya status ok). */
+/** Ids of the apps that may be selected (status ok only). */
 export const removableApps = (rows: readonly AppRow[]): string[] => rows.filter((r) => r.state === "ok").map((r) => r.id);
-/** Ruang yang dipindah ke Tempat Sampah: aplikasi + sisa yang aman, hanya untuk baris layak. */
+/** Space that moves to the Trash: the app + safe leftovers, only for eligible rows. */
 export const appBytes = (rows: readonly AppRow[], ids: readonly string[]): number => rows.filter((r) => r.state === "ok" && ids.includes(r.id)).reduce((a, r) => a + r.bytes + r.trash_bytes, 0);
 

@@ -1,4 +1,4 @@
-"""Sumber katalog tambahan dari Git: isinya dari pihak lain, jadi yang diuji adalah penolakan masukan buruk, bukan hanya jalur mulus."""
+"""Extra catalog sources from Git: their contents come from someone else, so the rejection of bad input is tested, not only the happy path."""
 
 import json
 import os
@@ -28,7 +28,7 @@ def make_repo(root, apps, compose=COMPOSE):
 
 
 class FakeGit:
-    """Meniru `git clone`: menyalin repo palsu ke tujuan dan membuat .git berisi hook."""
+    """Imitates `git clone`: copies a fake repo to the destination and creates a .git with a hook in it."""
 
     def __init__(self, repo, fail=False):
         self.repo, self.fail, self.calls = repo, fail, []
@@ -37,7 +37,7 @@ class FakeGit:
         self.calls.append(a)
         if self.fail:
             if a[0] == "clone":
-                os.makedirs(a[-1], exist_ok=True)  # git asli bisa meninggalkan klon setengah jadi
+                os.makedirs(a[-1], exist_ok=True)  # the real git can leave a half-finished clone behind
             return subprocess.CompletedProcess(a, 128, "", "boom")
         if a[0] == "clone":
             dest = a[-1]
@@ -161,7 +161,7 @@ def test_cannot_shadow_a_builtin_app():
     assert "bentrok" in C.validate_manifest(good("gitea"), "gitea", {"gitea"})
 
 
-# ---- klon: berkas yang dibaca
+# ---- clone: the files that are read
 
 
 def test_scan_accepts_good_and_reports_every_rejection(tmp_path):
@@ -181,7 +181,7 @@ def test_scan_rejects_symlinked_manifest_even_when_everything_else_is_valid(tmp_
     secret = tmp_path / "rahasia.json"
     secret.write_text(json.dumps(good("tautan", port=8955)))
     os.symlink(secret, root / "tautan.json")
-    (root / "tautan.compose.yml").write_text(COMPOSE)  # compose sah: hanya symlink yang boleh menolaknya
+    (root / "tautan.compose.yml").write_text(COMPOSE)  # valid compose: only the symlink may cause its rejection
     ok, bad = C.scan_clone("src")
     assert list(ok) == ["demo"] and [f for f, _ in bad] == ["tautan.json"]
 
@@ -190,7 +190,7 @@ def test_scan_rejects_oversized_manifest_even_when_fields_are_valid(tmp_path):
     root = C.CLONES / "src"
     make_repo(root, {"demo": good()})
     padded = good("besar", port=8956)
-    padded["catatan_bebas"] = "x" * 20000  # kunci tak dikenal: validasi isi tidak menolaknya, hanya batas ukuran
+    padded["catatan_bebas"] = "x" * 20000  # unknown key: the content validation does not reject it, only the size limit does
     (root / "besar.json").write_text(json.dumps(padded))
     (root / "besar.compose.yml").write_text(COMPOSE)
     (root / "gede.json").write_text(json.dumps(good("gede", port=8957)))
@@ -225,7 +225,7 @@ def test_scan_of_a_missing_or_symlinked_clone_is_empty(tmp_path):
     assert C.scan_clone("tautan") == ({}, [])
 
 
-# ---- tambah, sinkron, hapus
+# ---- add, sync, remove
 
 
 def test_add_clones_strips_git_dir_and_registers(tmp_path):
@@ -234,7 +234,7 @@ def test_add_clones_strips_git_dir_and_registers(tmp_path):
     git = FakeGit(repo)
     sid, ok, bad = C.add_source("https://github.com/user/katalog-saya", git=git)
     assert sid == "katalog-saya" and list(ok) == ["demo"] and bad == []
-    assert not (C.CLONES / sid / ".git").exists(), "hook dari repo luar tidak boleh tersisa"
+    assert not (C.CLONES / sid / ".git").exists(), "no hook from an outside repo may be left"
     clone = git.calls[0]
     assert "core.hooksPath=/dev/null" in clone and "--depth" in clone and "--no-tags" in clone
     assert oct(C.REG.stat().st_mode & 0o777) == "0o600" and oct(C.DIR.stat().st_mode & 0o777) == "0o700"
@@ -278,11 +278,11 @@ def test_sync_replaces_atomically_and_keeps_old_copy_on_failure(tmp_path):
     make_repo(repo, {"baru": good("baru", port=8902)})
     ok, _ = C.sync_source("uno", git=FakeGit(repo))
     assert set(ok) == {"demo", "baru"}
-    assert not (C.CLONES / "uno" / ".git").exists(), "hook dari repo luar tidak boleh tersisa setelah sinkron"
+    assert not (C.CLONES / "uno" / ".git").exists(), "no hook from an outside repo may be left after a sync"
     with pytest.raises(SystemExit):
         C.sync_source("uno", git=FakeGit(repo, fail=True))
-    assert (C.CLONES / "uno" / "demo.json").exists(), "gagal sinkron tidak boleh menghapus salinan lama"
-    assert not [p for p in C.CLONES.iterdir() if p.name.startswith(".")], "sisa sementara dibersihkan"
+    assert (C.CLONES / "uno" / "demo.json").exists(), "a failed sync must not delete the old copy"
+    assert not [p for p in C.CLONES.iterdir() if p.name.startswith(".")], "temporary leftovers should be cleaned up"
 
 
 def test_sync_and_remove_unknown_source_fail(tmp_path):
@@ -300,13 +300,13 @@ def test_remove_deletes_clone_and_registry_entry(tmp_path):
 
 
 def test_registry_with_hostile_ids_is_ignored(tmp_path):
-    C.CLONES.mkdir(parents=True)  # harus ada, kalau tidak "clones/../luar" tidak bisa di-resolve dan tes tidak menguji apa pun
-    make_repo(C.DIR / "luar", {"jahat": good("jahat", port=8960)})  # tujuan traversal nyata yang berisi manifest sah
+    C.CLONES.mkdir(parents=True)  # must exist, otherwise "clones/../luar" cannot be resolved and the test checks nothing at all
+    make_repo(C.DIR / "luar", {"jahat": good("jahat", port=8960)})  # a real traversal target that holds a valid manifest
     C.REG.write_text(json.dumps({"sources": [{"id": "../luar", "url": "x"}, {"id": "ok", "url": "https://github.com/a/b"}]}))
     assert C.external_manifests(set()) == {}
 
 
-# ---- integrasi dengan katalog bawaan
+# ---- integration with the built-in catalog
 
 
 def test_external_apps_appear_unverified_and_never_override_builtin(tmp_path):
@@ -315,7 +315,7 @@ def test_external_apps_appear_unverified_and_never_override_builtin(tmp_path):
     C.add_source("https://github.com/a/uno", sid="uno", git=FakeGit(repo))
     ms = da.manifests()
     assert ms["demo"]["verified"] is False and ms["demo"]["source"] == "uno"
-    assert ms["gitea"]["verified"] is True and ms["gitea"]["source"] == "builtin", "bawaan tidak bisa ditimpa"
+    assert ms["gitea"]["verified"] is True and ms["gitea"]["source"] == "builtin", "a built-in app must not be overridden"
     assert da.status(ms["demo"])["verified"] is False
 
 
@@ -336,7 +336,7 @@ def test_cli_source_commands_print_json(tmp_path, capsys):
     assert out["sources"][0]["id"] == "uno" and out["sources"][0]["apps"] == ["demo"]
 
 
-# ---- uji sehat HTTP
+# ---- HTTP health check
 
 
 class _Resp:

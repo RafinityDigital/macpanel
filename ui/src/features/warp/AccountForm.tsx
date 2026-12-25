@@ -7,11 +7,11 @@ import { suggestName } from "./serverModel";
 import type { Note } from "./useAct";
 import { PasteFields, usePaste } from "./usePaste";
 
-/** Tempel akun, URL langganan, atau YAML Clash; panel menyimpannya, menjalankannya, lalu mengujinya sekaligus. */
+/** Paste an account, a subscription URL or Clash YAML; the panel stores it, starts it and tests it in one go. */
 export default function AccountForm({ taken, onClose }: { taken: string[]; onClose: (n?: Note) => void }) {
   const t = useT();
   const p = usePaste();
-  const [typed, setTyped] = useState<string | null>(null); // null = belum disentuh, ikuti nama dari tempelan
+  const [typed, setTyped] = useState<string | null>(null); // null = not touched yet, follow the name from the pasted text
   const [step, setStep] = useState<"" | "add" | "start">("");
   const name = typed ?? suggestName(p.text);
   const submit = async () => {

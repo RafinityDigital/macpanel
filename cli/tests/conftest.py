@@ -10,7 +10,7 @@ import pytest
 
 CLI_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CLI_DIR))
-os.environ["COLUMNS"] = "100"  # lebar tetap supaya teks bantuan argparse deterministik
+os.environ["COLUMNS"] = "100"  # fixed width so that argparse's help text is deterministic
 
 LIVE = os.environ.get("MACPANEL_LIVE") == "1"
 MACOS = sys.platform == "darwin"
@@ -23,13 +23,13 @@ def pytest_configure(config):
 
 def pytest_collection_modifyitems(config, items):
     if not MACOS:
-        nomac = pytest.mark.skip(reason="butuh macOS: memakai alat atau folder yang tidak ada di sistem ini")
+        nomac = pytest.mark.skip(reason="needs macOS: uses tools or folders that do not exist on this system")
         for it in items:
             if "macos" in it.keywords:
                 it.add_marker(nomac)
     if LIVE:
         return
-    skip = pytest.mark.skip(reason="tes live: set MACPANEL_LIVE=1 untuk menjalankan")
+    skip = pytest.mark.skip(reason="live test: set MACPANEL_LIVE=1 to run it")
     for it in items:
         if "live" in it.keywords:
             it.add_marker(skip)
@@ -55,14 +55,14 @@ def _err_index():
         parts = re.split(r"\{\w+\}", msg)
         src = "([\\s\\S]*?)".join(re.escape(p) for p in parts)
         pats.append((sum(map(len, parts)), code, re.compile(f"^{src}$"), names))
-    pats.sort(key=lambda p: -p[0])  # pola paling spesifik dulu, sama dengan core.ErrCode dan UI
+    pats.sort(key=lambda p: -p[0])  # most specific pattern first, same as core.ErrCode and the UI
     return exact, pats
 
 
 @pytest.fixture
 def err_code():
-    """Kode katalog galat (internal/core/errtexts.go) untuk pesan lab, dicocokkan seperti core.ErrCode dan UI.
-    Pesan CLI yang terdaftar diterjemahkan UI; mengubah teksnya tanpa katalog membuat bahasa Inggris kembali Indonesia."""
+    """Code in the error catalog (internal/core/errtexts.go) for a lab message, matched like core.ErrCode and the UI. The UI translates registered CLI
+    messages; changing their text without the catalog turns the English UI back into Indonesian."""
     exact, pats = _err_index()
 
     def code(msg):
@@ -80,8 +80,8 @@ def err_code():
 
 @pytest.fixture(autouse=True)
 def _process_state():
-    """Kode `lab` boleh mengabaikan sinyal atau pindah folder sampai prosesnya selesai. Di sini satu proses dipakai ribuan tes: tanpa dikembalikan, semua proses
-    anak sesudahnya mewarisi SIGTERM yang diabaikan, sehingga tidak bisa dihentikan."""
+    """`lab` code may ignore signals or change folders until its process ends. Here one process runs thousands of tests: unless this is put back, every child
+    process after that inherits an ignored SIGTERM and cannot be stopped."""
     cwd, handlers = os.getcwd(), {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
     yield
     os.chdir(cwd)
@@ -91,28 +91,28 @@ def _process_state():
 
 @pytest.fixture(autouse=True)
 def _isolate_proxy_registry(tmp_path, monkeypatch):
-    """Tes tidak boleh membaca atau menulis registry sumber proxy milik mesin ini."""
+    """Tests must not read or write the proxy source registry of this machine."""
     from labcli import proxysrc, proxystat
 
     monkeypatch.setattr(proxystat, "STATE", tmp_path / "px-state")
-    monkeypatch.setattr(proxysrc, "HOME", tmp_path / "px-home")  # kunci khusus panel ada di HOME/.ssh: jangan pernah ~/.ssh yang asli
+    monkeypatch.setattr(proxysrc, "HOME", tmp_path / "px-home")  # the panel's own keys are in HOME/.ssh: never the real ~/.ssh
     monkeypatch.setattr(proxysrc, "LOGDIR", tmp_path / "px-logs")
     monkeypatch.setattr(proxysrc, "AGENTS", tmp_path / "px-agents")
     monkeypatch.setattr(proxysrc, "DIR", tmp_path / "px")
     monkeypatch.setattr(proxysrc, "REG", tmp_path / "px" / "sources.json")
     monkeypatch.setattr(proxysrc, "SECRETS", tmp_path / "px" / "secrets")
     real = proxysrc._run
-    # Tes tidak boleh menanyai atau mengubah launchd mesin ini; perintah lain tetap jalan.
+    # Tests must not query or change the launchd of this machine; other commands still run.
     monkeypatch.setattr(proxysrc, "_run", lambda argv, *a, **k: subprocess.CompletedProcess(argv, 1, "", "diblokir di tes") if argv[0] == "/bin/launchctl" else real(argv, *a, **k))
     from labcli import mihomo
 
-    # Tes tidak boleh menyentuh LaunchAgent mihomo milik mesin ini; tes integrasi menjalankan prosesnya sendiri.
+    # Tests must not touch the mihomo LaunchAgent of this machine; integration tests run their own process.
     monkeypatch.setattr(mihomo, "_lc", lambda *a: subprocess.CompletedProcess(a, 1, "", "diblokir di tes"))
 
 
 @pytest.fixture(autouse=True)
 def _isolate_system_proxy(tmp_path, monkeypatch):
-    """Menghapus koneksi bisa sampai ke sysproxy_off(): tes tidak boleh menyentuh networksetup, launchctl, atau catatan proxy sistem mesin ini."""
+    """Removing a connection can reach sysproxy_off(): tests must not touch networksetup, launchctl, or the system proxy record of this machine."""
     import subprocess
 
     from labcli import warp
@@ -120,14 +120,14 @@ def _isolate_system_proxy(tmp_path, monkeypatch):
     monkeypatch.setattr(warp, "STATE", tmp_path / "wp" / "state.json")
     monkeypatch.setattr(warp, "PLIST", tmp_path / "wp" / "guard.plist")
     monkeypatch.setattr(warp, "LOG", tmp_path / "wp" / "guard.log")
-    # Tanpa layanan jaringan sama sekali: pembacaannya berhasil (yang gagal kini galat), tetapi tidak ada yang bisa diubah.
+    # No network services at all: the reading succeeds (a failed one is an error now), but there is nothing to change.
     monkeypatch.setattr(warp, "_run", lambda argv, timeout=20: subprocess.CompletedProcess(argv, int("-listallnetworkservices" not in argv), "", "diblokir di tes"))
     monkeypatch.setattr(warp, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
 
 
 @pytest.fixture(autouse=True)
 def _isolate_panel_binary(tmp_path, monkeypatch):
-    """Tes tidak boleh bergantung pada ada tidaknya biner panel di mesin ini."""
+    """Tests must not depend on whether the panel binary exists on this machine."""
     from labcli import launchd
 
     monkeypatch.setattr(launchd, "panel_bin", lambda: tmp_path / "tidak-ada" / "panel")
@@ -135,7 +135,7 @@ def _isolate_panel_binary(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolate_tun(tmp_path, monkeypatch):
-    """Tes tidak boleh membaca keadaan atau menulis permintaan ke bagian root cakupan "Semua aplikasi" yang mungkin terpasang di mesin ini."""
+    """Tests must not read the state of, or write requests to, the root part of "All apps" coverage that may be installed on this machine."""
     from labcli import tun, warpfull
 
     monkeypatch.setattr(tun, "DIR", tmp_path / "Library" / "MacPanelTun")
@@ -158,7 +158,7 @@ def _isolate_dns_lock(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolate_catalog(tmp_path, monkeypatch):
-    """Tes tidak boleh membaca atau menulis sumber katalog Docker milik mesin ini."""
+    """Tests must not read or write the Docker catalog sources of this machine."""
     from labcli import catalogsrc
 
     monkeypatch.setattr(catalogsrc, "DIR", tmp_path / "cat")
@@ -168,7 +168,7 @@ def _isolate_catalog(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolate_clean_state(tmp_path, monkeypatch):
-    """Tes tidak boleh membaca atau menulis hasil analisis, daftar perlindungan, riwayat, hasil file besar, atau hasil Purge milik mesin ini."""
+    """Tests must not read or write the analysis results, protection list, history, large file results, or Purge results of this machine."""
     from labcli import clean
 
     monkeypatch.setattr(clean, "SCAN_FILE", tmp_path / "cl" / "scan.json")
@@ -183,7 +183,7 @@ def _isolate_clean_state(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolate_docker_datadisk(tmp_path, monkeypatch):
-    """Penjaga start Docker membaca symlink disk data Colima; tes tidak boleh bergantung pada disk eksternal mesin ini."""
+    """The Docker start guard reads the symlink of Colima's data disk; tests must not depend on the external disks of this machine."""
     from labcli import dockerloc
 
     monkeypatch.setattr(dockerloc, "LINK", tmp_path / "dk-disks" / "colima")
@@ -191,8 +191,8 @@ def _isolate_docker_datadisk(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_real_launchctl(request, monkeypatch):
-    """Di Linux /bin/launchctl tidak ada; di Mac dibuat terasa sama. Tanpa ini tes yang lupa menggantinya lulus di Mac
-    sambil menanyai, atau lebih buruk mengubah, layanan mesin ini, dan baru merah di CI."""
+    """Linux has no /bin/launchctl; this makes a Mac feel the same. Without it, a test that forgets to replace launchctl passes on a Mac while it queries, or
+    worse changes, the services of this machine, and only turns red in CI."""
     if request.node.get_closest_marker("macos") or request.node.get_closest_marker("live"):
         return
     real = subprocess.Popen
@@ -209,7 +209,7 @@ def _no_real_launchctl(request, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_launchd_wait(monkeypatch):
-    """Helper muat-ulang LaunchAgent menunggu/mengulang dengan jeda nyata; di tes jeda ditiadakan supaya tetap cepat."""
+    """The LaunchAgent reload helper waits/retries with real pauses; in tests the pauses are removed to stay fast."""
     from labcli import launchd
 
     monkeypatch.setattr(launchd, "_sleep", lambda s: None)
@@ -217,7 +217,7 @@ def _no_launchd_wait(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolate_backup_catchup(tmp_path, monkeypatch):
-    """Tes tidak boleh menulis catatan atau memasang LaunchAgent pengejar backup milik mesin ini."""
+    """Tests must not write the record or install the LaunchAgent of the backup catch-up on this machine."""
     from labcli import backupcatch
 
     monkeypatch.setattr(backupcatch, "STATE", tmp_path / "bc" / "catchup.json")
@@ -227,7 +227,7 @@ def _isolate_backup_catchup(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _isolate_auto_update(tmp_path, monkeypatch):
-    """Tes tidak boleh memegang kunci paket, membaca setelan, atau memasang LaunchAgent pembaruan otomatis milik mesin ini."""
+    """Tests must not hold the package lock, read the settings, or install the LaunchAgent of automatic updates on this machine."""
     from labcli import autoupdate, pkglock
 
     d = tmp_path / "au"

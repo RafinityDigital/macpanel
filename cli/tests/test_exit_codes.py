@@ -1,8 +1,7 @@
-"""Kode keluar lab: kegagalan harus terlihat oleh skrip dan panel. Handler hanya boleh mengembalikan None atau int.
+"""Exit codes of lab: a failure must be visible to scripts and to the panel. A handler may only return None or int.
 
-Penjaga statis (AST) di sini menelusuri SEMUA entri HANDLERS, termasuk yang berupa lambda, sampai ke fungsi yang dipanggilnya
-(`return f(a)`), dan menolak percabangan mati `if gagal: return X` yang langsung diikuti `return X` yang sama. Penjaga perilaku
-memastikan `main()` meneruskan nilai itu ke `sys.exit`.
+The static guard (AST) here follows EVERY entry of HANDLERS, lambdas included, down to the functions they call (`return f(a)`), and refuses dead branches
+`if failed: return X` that are directly followed by the same `return X`. The behavior guard makes sure that `main()` passes that value on to `sys.exit`.
 """
 
 import ast
@@ -19,7 +18,7 @@ PKG = os.path.join(HERE, "..", "labcli")
 
 
 def _index(tree):
-    """(def tingkat modul, {nama: (modul, nama)} dari `from labcli.x import y`, {alias: modul} dari `from labcli import x`, konstanta int)."""
+    """(module-level defs, {name: (module, name)} from `from labcli.x import y`, {alias: module} from `from labcli import x`, int constants)."""
     defs, names, mods, consts = {}, {}, {}, {}
     for n in tree.body:
         if isinstance(n, ast.FunctionDef):
@@ -45,7 +44,7 @@ def _is_int(v):
 
 
 def _own_returns(fn):
-    """Return milik fungsi ini saja (bukan milik fungsi/lambda di dalamnya)."""
+    """The returns of this function itself (not those of functions/lambdas inside it)."""
     out, stack = [], list(fn.body)
     while stack:
         n = stack.pop()
@@ -58,7 +57,7 @@ def _own_returns(fn):
 
 
 def _callee(idx, mod, func):
-    """(modul, nama) fungsi labcli di balik sebuah ekspresi pemanggil, atau None bila bukan fungsi labcli yang terlacak."""
+    """(module, name) of the labcli function behind a call expression, or None when it is not a labcli function that can be traced."""
     defs, names, mods, _ = idx[mod]
     if isinstance(func, ast.Name):
         if func.id in defs:
@@ -70,7 +69,7 @@ def _callee(idx, mod, func):
 
 
 def _local_modules(fn):
-    """Alias modul dari `from labcli import x [as y]` di dalam badan fungsi (impor malas)."""
+    """Module aliases from `from labcli import x [as y]` inside a function body (lazy imports)."""
     out = {}
     for n in ast.walk(fn):
         if isinstance(n, ast.ImportFrom) and n.module == "labcli":
@@ -81,7 +80,7 @@ def _local_modules(fn):
 
 
 def bad_returns(idx, mod, name, seen=None):
-    """Daftar `return` yang bukan None/int pada fungsi mod.name dan semua fungsi labcli yang hasilnya ia teruskan."""
+    """The `return`s that are not None/int in the function mod.name and in all labcli functions whose result it passes on."""
     seen = set() if seen is None else seen
     if (mod, name) in seen:
         return []
@@ -99,11 +98,11 @@ def bad_returns(idx, mod, name, seen=None):
         if isinstance(v, ast.Name):
             if v.id in consts:
                 return [] if _is_int(consts[v.id]) or consts[v.id] is None else [f"{mod}.{name}:{line}: return {v.id} (= {consts[v.id]!r})"]
-            if v.id in idx[mod][1]:  # konstanta yang diimpor dari modul labcli lain
+            if v.id in idx[mod][1]:  # a constant imported from another labcli module
                 m2, n2 = idx[mod][1][v.id]
                 c = idx.get(m2, ({}, {}, {}, {}))[3].get(n2, "?")
                 return [] if _is_int(c) else [f"{mod}.{name}:{line}: return {v.id} (= {c!r})"]
-            return []  # variabel lokal (mis. rc): tidak terlacak statis; main() mengabaikan yang bukan int
+            return []  # local variable (e.g. rc): cannot be traced statically; main() ignores what is not an int
         if isinstance(v, ast.Call):
             f = v.func
             if isinstance(f, ast.Subscript) and isinstance(f.value, ast.Dict):  # dispatch {"x": fn, ...}[kunci](a)
@@ -131,7 +130,7 @@ def bad_returns(idx, mod, name, seen=None):
 
 
 def handler_targets(idx):
-    """{kunci HANDLERS: [(modul, fungsi), ...]} untuk SEMUA entri; lambda diurai menjadi fungsi-fungsi yang dipanggilnya."""
+    """{HANDLERS key: [(module, function), ...]} for EVERY entry; a lambda is resolved to the functions it calls."""
     tree = ast.parse(open(os.path.join(PKG, "cli.py")).read())
     table = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "HANDLERS")
     defs, names, _, _ = idx["cli"]
@@ -142,14 +141,14 @@ def handler_targets(idx):
         else:
             args = {a.arg for a in v.args.args}
             ids = [n.id for n in ast.walk(v.body) if isinstance(n, ast.Name) and n.id not in args]
-            if not ids:  # `lambda a: a.f(a)`: fungsi dipasang lewat set_defaults(f=cmd_*) di reg_<kunci>
+            if not ids:  # `lambda a: a.f(a)`: the function is set through set_defaults(f=cmd_*) in reg_<key>
                 ids = sorted({n.id for n in ast.walk(defs[f"reg_{k.value}"]) if isinstance(n, ast.Name) and n.id in names and n.id.startswith("cmd_")})
         out[k.value] = [("cli", i) if i in defs else names[i] for i in ids if i in defs or i in names]
     return out
 
 
 def test_every_handler_is_traced():
-    """Tidak ada entri HANDLERS yang lolos dari analisis (dulu semua lambda dilewati diam-diam)."""
+    """No HANDLERS entry escapes the analysis (all lambdas used to be skipped silently)."""
     from labcli.cli import HANDLERS
 
     targets = handler_targets(load())
@@ -169,7 +168,7 @@ def test_handlers_return_none_or_int_only():
 
 
 def _dead_branches(tree):
-    """`if kondisi: return X` tanpa else yang langsung diikuti `return X` yang sama: kondisinya tidak mengubah apa pun."""
+    """`if condition: return X` without else, directly followed by the same `return X`: the condition changes nothing."""
 
     def norm(v):
         return "None" if v is None or (isinstance(v, ast.Constant) and v.value is None) else ast.dump(v)
@@ -188,7 +187,7 @@ def _dead_branches(tree):
 
 
 def test_no_dead_return_branches():
-    """Asal temuan: `lab clean run --apply` memeriksa item yang gagal lalu tetap `return None` (kode 0)."""
+    """Where this finding came from: `lab clean run --apply` checked for failed items and then still did `return None` (code 0)."""
     bad = []
     for f in sorted(glob.glob(os.path.join(PKG, "**", "*.py"), recursive=True)):
         bad += [f"{os.path.relpath(f, PKG)}:{ln}" for ln in _dead_branches(ast.parse(open(f).read()))]
@@ -196,7 +195,7 @@ def test_no_dead_return_branches():
 
 
 def test_guards_can_fail():
-    """Penjaga di atas harus benar-benar menangkap bentuk yang dijaga (bukan lulus karena tidak melihat apa-apa)."""
+    """The guard above must really catch the shape it guards against (and not pass because it sees nothing)."""
     old = "def f(a, res):\n    print(res)\n    if a.apply and any(i.get('error') for i in res['items']):\n        return None\n    return None\n"
     assert _dead_branches(ast.parse(old)) == [3]
     assert _dead_branches(ast.parse(old.replace("        return None", "        return 1"))) == []
@@ -230,7 +229,7 @@ def test_main_forwards_handler_result_to_exit(monkeypatch):
 
     assert run_with(None) == 0 and run_with(0) == 0
     assert run_with(1) == 1 and run_with(3) == 3 and run_with(4) == 4
-    assert run_with(True) == 0, "bool bukan kode keluar: handler harus mengembalikan int"
+    assert run_with(True) == 0, "bool is not an exit code: a handler must return int"
 
 
 def run(*a):
@@ -238,9 +237,9 @@ def run(*a):
 
 
 def test_failures_exit_nonzero():
-    r = run("firewall", "block", "22", "--dry-run")  # port 22 dilindungi
+    r = run("firewall", "block", "22", "--dry-run")  # port 22 is protected
     assert r.returncode == 1 and "dilindungi" in r.stderr
-    r = run("uninstall", "--level", "3")  # tanpa --backup-dir
+    r = run("uninstall", "--level", "3")  # without --backup-dir
     assert r.returncode == 1
 
 
@@ -248,6 +247,6 @@ def test_success_exits_zero():
     assert run("firewall", "status").returncode == 0
 
 
-@pytest.mark.macos  # rencana uninstall membaca Keychain lewat /usr/bin/security
+@pytest.mark.macos  # the uninstall plan reads the Keychain through /usr/bin/security
 def test_uninstall_plan_exits_zero():
     assert run("uninstall", "--level", "1").returncode == 0

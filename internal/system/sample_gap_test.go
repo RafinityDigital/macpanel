@@ -13,7 +13,7 @@ import (
 
 const vmOK = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nAnonymous pages:   100000.\nPages purgeable:   0.\nPages wired down:   50000.\nPages occupied by compressor:   0.\n"
 
-// `top` yang melewati batas waktu (justru saat Mac sibuk) dulu tampil sebagai "CPU 0%" di Ringkasan.
+// `top` running past its time limit (exactly when the Mac is busy) used to show up as "CPU 0%" in Overview.
 func TestAFailedReadNeverShowsAsZeroLoad(t *testing.T) {
 	st, err := store.OpenStore(filepath.Join(t.TempDir(), "p.db"))
 	if err != nil {
@@ -52,21 +52,21 @@ func TestAFailedReadNeverShowsAsZeroLoad(t *testing.T) {
 	good := now.Unix()
 	top = ""
 	if si := read(); si.CPU != 20 || si.Mem != first.Mem || si.SampleAt != good {
-		t.Fatalf("CPU tidak terbaca: nilai terakhir yang sah beserta waktunya, bukan nol: cpu=%v mem=%v at=%v", si.CPU, si.Mem, si.SampleAt)
+		t.Fatalf("CPU not readable: should be the last valid value with its time, not zero: cpu=%v mem=%v at=%v", si.CPU, si.Mem, si.SampleAt)
 	}
 	vm = ""
 	if si := read(); si.CPU != 20 || si.Mem != first.Mem || si.SampleAt != good {
-		t.Fatalf("keduanya gagal: %v %v %v", si.CPU, si.Mem, si.SampleAt)
+		t.Fatalf("both failed: %v %v %v", si.CPU, si.Mem, si.SampleAt)
 	}
 	for i := 0; i < 11; i++ {
 		read()
 	}
 	if si := read(); si.SampleAt != 0 {
-		t.Fatalf("lewat 5 menit tanpa nilai baru harus tampil tidak diketahui: %v", si.SampleAt)
+		t.Fatalf("after 5 minutes without a new value it should show as unknown: %v", si.SampleAt)
 	}
 	top, vm = "CPU usage: 1.0% user, 1.0% sys, 98.0% idle\n", vmOK
 	if si := read(); si.CPU != 2 || si.SampleAt != now.Unix() {
-		t.Fatalf("pulih: %v %v", si.CPU, si.SampleAt)
+		t.Fatalf("recovered: %v %v", si.CPU, si.SampleAt)
 	}
 }
 
@@ -88,6 +88,6 @@ func TestANeverReadValueIsUnknownNotZero(t *testing.T) {
 	SetCollector(a, c)
 	c.Sample(now)
 	if si := CachedSystemInfo(a); si.SampleAt != 0 {
-		t.Fatalf("memori belum pernah terbaca, jadi belum ada sampel lengkap: %+v", si.SampleAt)
+		t.Fatalf("memory was never read, so there should be no complete sample yet: %+v", si.SampleAt)
 	}
 }

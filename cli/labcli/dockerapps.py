@@ -1,8 +1,8 @@
-"""lab docker app: katalog aplikasi Docker berbasis manifest (pasang, hapus, pilih versi).
+"""lab docker app: catalog of Docker apps based on manifests (install, remove, choose a version).
 
-Manifest ada di labcli/dockerapps/*.json. Alur pasang: pilih versi (daftar tertutup dari git ls-remote) -> clone -> tambal -> .env
-(tidak pernah menimpa yang sudah ada) -> compose up (dengan kebijakan keamanan panel dan percobaan ulang) -> situs nginx -> uji.
-Hapus: container dan situs dihapus, data disimpan; --delete-data juga menghapus volume, image, dan folder.
+The manifests are in labcli/dockerapps/*.json. Installation: choose a version (closed list from git ls-remote) -> clone -> patch -> .env (never overwrites
+an existing one) -> compose up (with the security policy of the panel and retries) -> nginx site -> test.
+Removal: the containers and the site are deleted, the data is kept; --delete-data also deletes the volumes, images and folder.
 """
 
 import contextlib
@@ -38,7 +38,7 @@ def _valid_common(m, stem):
 
 
 def _sub_tld(v):
-    """Ganti {tld} di semua teks manifest bawaan dengan akhiran domain lokal yang berlaku."""
+    """Replace {tld} in all texts of a built-in manifest with the local domain suffix in effect."""
     if isinstance(v, str):
         return v.replace("{tld}", tld())
     if isinstance(v, list):
@@ -63,7 +63,7 @@ def builtin_manifests():
 
 
 def manifests():
-    """Katalog bawaan (terkurasi) + manifest dari sumber Git tambahan. Bawaan tidak bisa ditimpa sumber luar."""
+    """The built-in (curated) catalog + manifests from the extra Git sources. An outside source cannot overwrite a built-in one."""
     from labcli import catalogsrc
 
     out = builtin_manifests()
@@ -91,7 +91,7 @@ def git(*args, cwd=None, timeout=120):
     cmd = [GIT, *args]
     try:
         return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, timeout=timeout, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
-    except subprocess.TimeoutExpired:  # kegagalan biasa: pemanggil membersihkan klon separuh jadi
+    except subprocess.TimeoutExpired:  # an ordinary failure: the caller cleans up the half-finished clone
         return subprocess.CompletedProcess(cmd, 124, "", f"git tidak selesai dalam {timeout} detik")
 
 
@@ -106,7 +106,7 @@ def write_marker(d, **kw):
     tmp = d / (MARKER + ".tmp")
     try:
         tmp.write_text(json.dumps(dict(marker(d), **kw)))
-        os.replace(tmp, d / MARKER)  # disk penuh tidak boleh memotongnya: aplikasi yang berjalan tampil "belum terpasang" dan foldernya dianggap milik orang
+        os.replace(tmp, d / MARKER)  # a full disk must not truncate it: a running app would show as "not installed" and its folder as someone else's
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -122,9 +122,9 @@ def current_ref(d):
 
 
 def own_site(m):
-    """Situs bernama m['site']: True = meneruskan ke port aplikasi ini, False = milik proyek lain, None = tidak ada. Situs yang dijeda ikut dilihat."""
+    """Site named m['site']: True = forwards to the port of this app, False = belongs to another project, None = does not exist. Paused sites count too."""
     f = dkr.compose_file(www() / m["dir"])
-    ports = {str(m["port"]), *re.findall(r"127\.0\.0\.1:(\d+):", f.read_text(errors="replace") if f else "")}  # port di manifest bisa berganti versi
+    ports = {str(m["port"]), *re.findall(r"127\.0\.0\.1:(\d+):", f.read_text(errors="replace") if f else "")}  # the manifest port can change between versions
     for ext in (".conf", ".conf.disabled"):
         with contextlib.suppress(FileNotFoundError):
             text = (OPS / "nginx/sites" / f"{m['site']}{ext}").read_text(errors="replace")
@@ -142,7 +142,7 @@ def need_free_site(m):
 
 
 def containers(m):
-    """(total, berjalan) container proyek compose."""
+    """(total, running) containers of the compose project."""
     if not dkr.running():
         return 0, 0
     r = dkr.dk("ps", "-a", "--filter", f"label=com.docker.compose.project={m['dir']}", "--format", "{{.State}}")
@@ -160,7 +160,7 @@ def status(m):
     d = www() / m["dir"]
     mk = marker(d) if d.is_dir() else {}
     total, up = (0, 0)
-    if d.is_symlink():  # proyek pengguna yang kebetulan bernama sama: bukan milik katalog, dan tidak boleh menggagalkan seluruh daftarnya
+    if d.is_symlink():  # a project of the user that happens to have the same name: not part of the catalog, and it must not break the whole list
         has = False
     elif is_image(m):
         has = d.is_dir() and dkr.compose_file(d) is not None and mk.get("id") == m["id"]
@@ -174,7 +174,7 @@ def status(m):
         total, up = containers(m)
         state = "running" if up else "stopped"
         if mk.get("state") == "installing" and not total:
-            state = "removed"  # pemasangan gagal sebelum ada container: folder, .env, dan volumenya ada, jadi bisa dipasang lagi atau dihapus datanya
+            state = "removed"  # install failed before any container existed: folder, .env and volumes exist, so it can be installed again or its data deleted
     if state == "removed":
         total, up = (0, 0)
     return dict(
@@ -198,8 +198,8 @@ def status(m):
 
 
 def refs(m):
-    """Daftar versi yang boleh dipilih: tag sesuai pola (terbaru dulu) + cabang utama. Tertutup: tidak menerima ref bebas.
-    Aplikasi berjenis image: daftar tag tetap dari manifest (tanpa jaringan)."""
+    """List of the versions that may be chosen: tags that match the pattern (newest first) + the main branch. Closed: it does not accept free refs.
+    Apps of the kind image: a fixed list of tags from the manifest (no network)."""
     if is_image(m):
         return [dict(ref=t, kind="tag") for t in m["tags"]]
     r = git("ls-remote", "--tags", "--refs", m["repo"], timeout=90)
@@ -253,8 +253,8 @@ def compose_up(d, log=print):
     if errs:
         die("ditolak oleh kebijakan keamanan: " + "; ".join(errs))
     for i in range(1, RETRIES + 1):
-        # --build wajib: tanpa ini compose memakai ulang image lama walau kode sudah berganti versi, sehingga versi yang
-        # tercatat tidak sama dengan yang berjalan. Bila kode tidak berubah, lapisan cache membuatnya cepat.
+        # --build is required: without it compose reuses the old image although the code has changed version, so that the recorded version differs from the
+        # running one. When the code has not changed, the cached layers make it fast.
         if dkr.dk(*compose_base(d, f), "up", "-d", "--build", "--remove-orphans", stream=True) == 0:
             return
         log(f"percobaan {i}/{RETRIES} gagal (biasanya jaringan memutus unduhan); lapisan yang sudah jadi tersimpan")
@@ -263,7 +263,7 @@ def compose_up(d, log=print):
 
 
 def wait_http(port, tries=40):
-    """Sehat bila ada jawaban HTTP apa pun di bawah 500. Kode 4xx (mis. 401 atau 404 sebelum setup awal) berarti aplikasi hidup."""
+    """Healthy when there is any HTTP answer below 500. A 4xx code (e.g. 401, or 404 before the initial setup) means that the app is alive."""
     import urllib.error
     import urllib.request
 
@@ -289,8 +289,8 @@ def site_add(m):
 
 
 def site_remove(m):
-    # Situs yang dijeda hanya punya <nama>.conf.disabled; cek keduanya supaya hapus aplikasi tidak meninggalkannya
-    # (sisa itu dulu muncul ganda di daftar Website setelah aplikasi dipasang lagi). Situs orang lain dengan nama itu tidak disentuh.
+    # A paused site only has <name>.conf.disabled; check both so that removing the app does not leave it behind (that leftover used to show up twice in the
+    # Websites list after the app was installed again). A site of someone else with that name is not touched.
     if core_site_exists(m["site"]) and own_site(m):
         r = subprocess.run([str(OPS / "scripts/lab"), "site", "remove", m["site"]], text=True, capture_output=True, timeout=120)
         if r.returncode:
@@ -302,7 +302,7 @@ def free_gb(path):
 
 
 def mac_tz():
-    """Zona waktu Mac ini (mis. Europe/Berlin) dari tautan /etc/localtime; UTC bila tidak terbaca."""
+    """Time zone of this Mac (e.g. Europe/Berlin) from the link /etc/localtime; UTC when it is not readable."""
     m = re.search(r"/zoneinfo/([A-Za-z0-9_+/-]{1,64})\Z", os.path.realpath(LOCALTIME))
     return m.group(1) if m else "UTC"
 
@@ -340,8 +340,8 @@ def install_image(a, m, log=print):
     log(f"[1/4] menyiapkan {m['name']} {a.ref}")
     d.mkdir(exist_ok=True)
     if st != "removed":
-        write_marker(d, id=m["id"], ref=a.ref, state="installing")  # penanda milik kita: pemasangan yang gagal bisa diulang
-    (d / "docker-compose.yml").write_text(render_compose(m, a.ref))  # ditimpa: compose bawaan adalah sumber kebenaran (tanpa data di dalamnya)
+        write_marker(d, id=m["id"], ref=a.ref, state="installing")  # marker of the panel: a failed installation can be repeated
+    (d / "docker-compose.yml").write_text(render_compose(m, a.ref))  # overwritten: the built-in compose file is the source of truth (it holds no data)
     log("[2/4] menyiapkan .env" + (" (baru, rahasia acak)" if write_env(d, m) else " (yang ada dipakai, tidak diubah)"))
     log("[3/4] mengunduh image dan menyalakan container")
     compose_up_image(d, log)
@@ -369,7 +369,7 @@ def compose_up_image(d, log=print):
 
 
 def inspect_app(m):
-    """Ringkasan yang ditinjau pengguna sebelum memasang: image, port, volume, nama variabel .env. Dari compose yang SUDAH dirender."""
+    """The summary that the user reviews before installing: image, ports, volumes, names of the .env variables. From the compose file AFTER rendering."""
     import tempfile
 
     tag = m["tags"][0] if is_image(m) else ""
@@ -417,7 +417,7 @@ def install(a, log=print):
         die(f"versi '{a.ref}' tidak ada di daftar (tag atau {m['branch']})")
     d = app_dir(m)
     s = status(m)
-    # Folder tanpa satu pun container = build sebelumnya gagal; pasang ulang meneruskannya (lapisan tersimpan).
+    # A folder without a single container = the previous build failed; installing again continues it (the layers are cached).
     if s["state"] == "running" or (s["state"] == "stopped" and s["containers"] > 0):
         die(f"{m['name']} sudah terpasang; hapus dulu bila ingin memasang versi lain")
     if d.exists() and not (dkr.compose_file(d) and remote_ok(d, m)):
@@ -433,7 +433,7 @@ def install(a, log=print):
             shutil.rmtree(d, ignore_errors=True)
             die("clone gagal: " + (r.stderr or r.stdout).strip()[-200:])
     else:
-        git("-C", str(d), "checkout", "-q", "--", ".", timeout=60)  # buang tambalan lama; .env dan data (ter-ignore) tidak tersentuh
+        git("-C", str(d), "checkout", "-q", "--", ".", timeout=60)  # drop the old patches; .env and data (ignored by git) are not touched
         r = git("-C", str(d), "fetch", "--depth", "1", "origin", a.ref, timeout=600)
         if r.returncode:
             die("fetch gagal: " + (r.stderr or r.stdout).strip()[-200:])
@@ -470,7 +470,7 @@ def remove(a, log=print):
     if st["state"] == "not_installed":
         die(f"{m['name']} belum terpasang")
     if st["state"] != "removed" or a.delete_data:
-        # Juga saat containernya sudah dihapus: volume dan image hanya bisa dibuang lewat compose, dan compose-nya ada di folder yang akan dihapus.
+        # Also when the containers are gone: volumes and images can only be removed through compose, and the compose file is in the folder to be deleted.
         dkr.need_running()
         f = dkr.compose_file(d)
         refused = dkr.host_programs(dkr.compose_cfg(d, f))
@@ -478,7 +478,7 @@ def remove(a, log=print):
             die("ditolak oleh kebijakan keamanan: " + "; ".join(refused))
         log("menghentikan dan menghapus container" + (" beserta volume data" if a.delete_data else " (data disimpan)"))
         extra = (["-v", "--rmi", "all"] if is_image(m) else ["-v"]) if a.delete_data else []
-        if refused:  # pemasangannya ditolak, jadi tidak ada container; volume dari versi sebelumnya masih mungkin ada
+        if refused:  # the installation was refused, so there is no container; volumes of an earlier version may still exist
             if a.delete_data and not drop_volumes(d.name):
                 die("volume data gagal dihapus")
         elif dkr.dk(*compose_base(d, f), "down", *extra, stream=True) != 0:

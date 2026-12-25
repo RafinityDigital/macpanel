@@ -16,21 +16,21 @@ import { turnOff } from "./turnOff";
 import { turnOnAll, useTurningOn, watchTurnOn } from "./turnOnAll";
 import { useAct } from "./useAct";
 
-// Ikon: Laptop = lalu lintas Mac ini.
+// Icon: Laptop = the traffic of this Mac.
 
 export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; tunFailed?: boolean; want: Cover | null; setWant: (c: Cover | null) => void; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy: own, note, setNote, act } = useAct(reload);
   const turning = useTurningOn();
   const busy = own || (turning ? "trial" : "");
-  // Hasil cek hanya berlaku untuk cakupan saat diukur: selama Semua aplikasi menyala, jalur tanpa proxy memang tidak terukur.
+  // A check result only holds for the coverage it was measured with: while All apps is on, the path without a proxy cannot be measured.
   const [measured, setMeasured] = useState<{ ip: IpCheck; all: boolean } | null>(null);
   const v = proxyView(w, e, tun);
   const all = v.cover === "all";
   const outside = v.exit === "outside";
   const now = Date.now() / 1000;
   const ip = measured && measured.all === all && freshIp(measured.ip.at, now) ? measured.ip : null;
-  /** Pilihan di layar: yang baru ditekan, selain itu yang sedang berlaku. */
+  /** The choice on the screen: the one just pressed, otherwise the one in effect. */
   const sel: Cover = want ?? v.cover ?? (lastWord(tun) || outside ? "all" : "system");
   const blocked = sel === "all" && (!tun || needsSetup(tun) || warpBlocks(w, v));
   const noPort = sel === "system" && v.ready && !sysReady(v, w);
@@ -40,11 +40,11 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
   const back = recentOutage(sp, now);
   const foreign = foreignServices(w);
   const known = knownIp(v, ip);
-  // Hasil cek untuk koneksi yang sudah diganti tidak lagi berlaku.
+  // A check result for a connection that has been replaced no longer holds.
   const result = ip && ip.source === (v.chosen?.id ?? null) ? ip : null;
   const verdict = result && v.chosen && !all && !outside ? ipVerdict(result) : null;
 
-  /** Pesan lama dan pilihan yang sudah diterapkan tidak dibawa ke keadaan berikutnya. */
+  /** An old message and a choice that has been applied are not carried into the next state. */
   const run: typeof act = async (key, call, ok) => {
     const done = await act(key, call, ok);
     if (done) setWant(null);
@@ -61,7 +61,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
     : sel === "all" ? run("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))
     : run("sys", async () => {
         await post("/api/warp/sysproxy", { enabled: true });
-        if (lastWord(tun)) await post("/api/tun/off", {}).catch(() => undefined); // sudah memilih cara lain: pesan percobaan lama ikut ditutup
+        if (lastWord(tun)) await post("/api/tun/off", {}).catch(() => undefined); // another way was chosen: the message of the old trial is closed too
       }, t("warp.sys.turnedOn"));
   const reconnect = () => act("again", () => post(v.chosen?.kind === "warp" ? "/api/warp/connect" : `/api/egress/${v.chosen?.id}/start`, {}), t("proxy.held.sent"));
   const toProxyMode = () => run("mode", () => post("/api/warp/mode", { mode: "proxy" }), t("warp.modeSet", { mode: t("warp.modeName.proxy") }));
@@ -70,7 +70,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
     h?.scrollIntoView({ block: "start" });
     h?.focus({ preventScroll: true });
   };
-  // Kegagalan yang sama sudah tertulis di bawah pilihannya; satu kejadian, satu pesan.
+  // The same failure is already shown below the choice; one event, one message.
   const told = note?.tone === "bad" && sel === "all" && tun?.state === "failed" && note.text.toLowerCase().includes(t(`err.tun.${tun.reason}`).toLowerCase());
   const why = all && tun ? problem(tun) : "";
   const exitKey = v.exit === "held" && why && why !== "dead" ? "proxy.exit.allHeld" : v.exit === "via" || v.exit === "down" ? (all ? "proxy.exit.all" : "proxy.exit.via") : outside ? "proxy.exit.all" : `proxy.exit.${v.exit}`;

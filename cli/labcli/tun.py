@@ -1,12 +1,13 @@
-"""Cakupan "Semua aplikasi" (TUN): sisi TANPA root. Menyusun skrip pasang yang dijalankan pemilik dengan sudo, membaca keadaan, dan menulis permintaan.
+"""The "All apps" coverage (TUN): the side WITHOUT root. Builds the install script that the owner runs with sudo, reads the state, and writes requests.
 
-Modul ini dan panel tidak pernah menjadi root. Yang berjalan sebagai root hanya tunroot/tun.sh dan salinan mihomo yang sidik jarinya dipatok di PINS,
-keduanya di folder milik root. Satu-satunya jalan ke sana adalah berkas box/request: satu baris perintah tetap plus alamat IP server VPN
-(lihat parse_request di tun.sh). Akun, password, dan nama server tidak pernah dikirim: TUN hanya meneruskan ke port SOCKS koneksi di 127.0.0.1.
+This module and the panel never become root. Only tunroot/tun.sh and the copy of mihomo whose fingerprint is pinned in PINS run as root, both in a folder owned
+by root. The only way in is the file box/request: one fixed command line plus the IP addresses of the VPN servers (see parse_request in tun.sh). Accounts,
+passwords, and server names are never sent: the TUN only forwards to the SOCKS port of the connection on 127.0.0.1.
 
-UDP (link): 1 = ikut lewat koneksi, hanya bila terbukti membawanya; 0 = ditolak; 2 = WARP memakai terowongan penuhnya sendiri (warpfull).
+UDP (link): 1 = also goes through the connection, only when it is proven to carry UDP; 0 = refused; 2 = WARP uses its own full tunnel (warpfull).
 
-Batas waktu percobaan, pengembalian rute, dan penahanan mode ketat ditegakkan di sisi root, bukan di sini: semuanya tetap jalan walau panel mati.
+The time limit of a trial, the return of the routes, and the hold of strict mode are enforced on the root side, not here: all of that keeps working even when
+the panel is down.
 """
 
 import contextlib
@@ -35,7 +36,7 @@ TRIAL_S = 180
 MAX_EP = 32
 STALE_S = 30
 VERSION = "1.19.35"
-# macOS -> (SHA-256 paket Homebrew, SHA-256 bin/mihomo di dalamnya). Diperbarui bersama rilis MacPanel, sesudah aturannya diuji dengan versi itu.
+# macOS -> (SHA-256 of the Homebrew package, SHA-256 of bin/mihomo inside it). Updated with a MacPanel release, after the rules were tested with that version.
 PINS = {
     "27": ("69ea635a71b952d7d91787d234346012c02fc343993bc20109c64b799e3ac6d9", "e98f360d6862318c198f439a6680653cadb55feb30378e79064123cc791c1b65"),
     "26": ("fc7b4b6fad9e6687ffbefb46be97c2cd194fa8bacd0d5f8fdbc838291555be98", "3a1a23641d66e62cbbe07ed03ab81ecb5e2b5ab7d5e3ad34c24c8fbad20c4dad"),
@@ -43,13 +44,13 @@ PINS = {
 }
 FAKE_NET = ipaddress.ip_network("198.18.0.0/15")
 
-NOTE = warp.STATE_DIR / "tun-setup.json"  # penyiapan ulang selagi menyala: yang sedang berjalan, atau yang gagal menyalakannya lagi. Dibaca juga oleh internal/warp/outage.go
-SETUP_S = 900  # detik; penyiapan ulang yang lebih lama dari ini pasti sudah terputus
-LOOKS, LOOK_S = 3, 4  # sesudah disiapkan ulang, percobaannya dilihat sekian kali berjarak sekian detik sebelum dipertahankan
-MESSAGE_S = 600  # detik pesan hasil percobaan tampil di panel
+NOTE = warp.STATE_DIR / "tun-setup.json"  # a new setup while it is on: in progress, or failed to turn it on again. Also read by internal/warp/outage.go
+SETUP_S = 900  # seconds; a new setup that takes longer than this must have been interrupted
+LOOKS, LOOK_S = 3, 4  # after setting up again, the trial is looked at this many times, this many seconds apart, before it is kept
+MESSAGE_S = 600  # seconds that the message with the result of a trial is shown in the panel
 ACTIVE = ("starting", "trial", "on", "held")
 STATES = (*ACTIVE, "off", "waiting", "failed")
-# Alasan dari tun.sh dan dari preflight(). Panel menerjemahkannya lewat katalog galat (err.tun.<kode>).
+# Reasons from tun.sh and from preflight(). The panel translates them through the error catalog (err.tun.<code>).
 WHY_TEXT = {
     "absent": "cakupan Semua aplikasi belum disiapkan di Mac ini",
     "outdated": "bagian root-nya dari versi lama; jalankan lagi penyiapannya",
@@ -84,7 +85,7 @@ def fail(code):
     return P.SourceError(WHY_TEXT[code])
 
 
-# ------------------------------------------------------------------ skrip root
+# ------------------------------------------------------------------ root scripts
 
 
 def _part(name, over):
@@ -110,7 +111,7 @@ def _part(name, over):
 
 
 def daemon_plist(folder=None):
-    """Mulai saat boot, tetapi tun.sh langsung selesai bila belum pernah dikonfirmasi. Permintaan baru membangunkannya lewat WatchPaths."""
+    """Starts at boot, but tun.sh exits at once when the mode was never confirmed. A new request wakes it up through WatchPaths."""
     d = str(folder or DIR)
     return {
         "Label": LABEL,
@@ -126,7 +127,7 @@ def daemon_plist(folder=None):
 
 
 def script(kind, **over):
-    """Teks skrip untuk pemilik: "install" (memuat ketiga skrip root di dalamnya) atau "remove"."""
+    """The text of the script for the owner: "install" (it contains the three root scripts) or "remove"."""
     if kind == "remove":
         return _part("remove.sh", over) + "\n"
     body = _install(over)
@@ -145,11 +146,11 @@ def _digest(body):
 
 
 def revision():
-    """Penanda isi skrip pasang; berbeda dari yang terpasang berarti bagian root-nya perlu disiapkan ulang."""
+    """A marker of what the install script contains; when it differs from the installed one, the root part has to be set up again."""
     return _digest(_install({}))
 
 
-# ------------------------------------------------------------------ keadaan
+# ------------------------------------------------------------------ state
 
 
 def _read(name):
@@ -161,7 +162,7 @@ def _read(name):
 
 
 def raw_status():
-    """status.json dari sisi root, atau None bila tidak terpasang. Isi yang tidak dikenal tidak diteruskan."""
+    """status.json from the root side, or None when it is not installed. Unknown contents are not passed on."""
     try:
         d = json.loads(_read("box/status.json"))
     except ValueError:
@@ -175,7 +176,7 @@ def raw_status():
 
 
 def _expired(st):
-    """Pesan percobaan yang gagal atau habis waktunya hilang sendiri. Mode yang sudah dipertahankan lalu gagal, dan jaringan yang belum kembali, tidak."""
+    """The message of a failed or expired trial goes away by itself. A mode that was kept and failed later, and a network that is not back yet, do not."""
     told = st["state"] == "failed" or (st["state"] == "off" and st["reason"] not in ("", "stopped"))
     return told and not st["kept"] and not st["changed"] and time.time() - st["since"] > MESSAGE_S
 
@@ -185,7 +186,7 @@ def _silent(st):
 
 
 def _after_move(sleep=time.sleep):
-    """Keadaan sesudah perpindahan yang sedang berjalan selesai. Macet = galat, bukan dilewati diam-diam."""
+    """The state after the switch in progress is done. Stuck = an error, not silently skipped."""
     st = raw_status()
     for _ in range(100):
         if not st or st["state"] != "starting" or _silent(st):
@@ -202,27 +203,27 @@ def loaded():
 
 
 def active(st=None):
-    """Lalu lintas semua aplikasi sedang lewat TUN (atau ditahan olehnya)."""
+    """The traffic of all apps is going through the TUN (or is held by it)."""
     st = st or raw_status()
     return bool(st) and st["state"] in ACTIVE
 
 
 def carrying():
-    """Mode yang sudah dipertahankan: pindah koneksi ikut memindahkan semua aplikasi (sync)."""
+    """A mode that was kept: switching the connection moves all apps with it (sync)."""
     st = raw_status()
     return bool(st) and st["state"] in ("on", "held", "waiting")
 
 
 def in_the_way():
-    """Koneksi lama yang mati ikut menahan uji koneksi lain: pagar mode ketat berdiri tanpa inti, atau WARP mode penuh macet selagi memegang rutenya."""
+    """A dead old connection also blocks tests of others: the strict mode fence stands without a core, or WARP in full mode hangs and holds the routes."""
     st = raw_status()
     if not st or (st["link"] != 2 and st["state"] != "held"):
         return False
-    return P.outside() is False if st["state"] != "held" else st["link"] == 2 or st["reason"] not in ("", "dead")  # "dead" selain WARP: intinya masih jalan
+    return P.outside() is False if st["state"] != "held" else st["link"] == 2 or st["reason"] not in ("", "dead")  # "dead" other than WARP: core still running
 
 
 def uses(port):
-    """Koneksi di port ini sedang dipakai cakupan Semua aplikasi, atau sedang ditunggu pulih."""
+    """The All apps coverage is using the connection on this port, or is waiting for it to recover."""
     st = raw_status()
     return bool(st) and st["state"] in (*ACTIVE, "waiting") and st["port"] == port
 
@@ -251,11 +252,11 @@ def status():
     return {"installed": True, **st, "source": source_of(st["port"]), "outdated": _read("version").strip() != revision(), "loaded": loaded(), "trial": TRIAL_S, "folder": str(DIR)}
 
 
-# ------------------------------------------------------------------ permintaan
+# ------------------------------------------------------------------ requests
 
 
 def tailscale_hosts(run=None):
-    """Alamat perangkat dan relay yang sedang dipakai Tailscale. Koneksi terpilih bisa lewat Tailscale, jadi sambungannya tidak boleh pindah rute."""
+    """Addresses of the devices and relays that Tailscale is using. The selected connection can go through Tailscale, so its sockets must not change routes."""
     from labcli.netcheck import ENV
     from labcli.tailscale import find_cli
 
@@ -279,7 +280,7 @@ def tailscale_hosts(run=None):
 
 
 def endpoints(sid, reg):
-    """Alamat IP publik server VPN koneksi ini; yang sedang dipakai lebih dulu. Hanya untuk jalan langsung di luar TUN (cegah lingkaran)."""
+    """The public IP addresses of this connection's VPN servers; the one in use comes first. Only for the direct way around the TUN (prevents a loop)."""
     s = reg["sources"].get(sid) or {}
     hosts = []
     if s.get("kind") == "custom":
@@ -311,7 +312,7 @@ def request_text(act, port=0, strict=False, eps=(), nonce=None, now=None, link=0
 
 
 def _write(text):
-    """Isi berkas yang sudah disediakan root. Tidak pernah membuat berkas atau mengikuti symlink; foldernya harus milik root."""
+    """Fill the file that root has prepared. Never creates a file or follows a symlink; its folder must belong to root."""
     box = DIR / "box"
     try:
         if box.is_symlink() or box.stat().st_uid != ROOT_UID:
@@ -328,7 +329,7 @@ def _write(text):
 
 
 def send(act, port=0, strict=False, eps=(), wait=50, sleep=time.sleep, link=0, then=None):
-    """Kirim satu permintaan dan tunggu keadaan sesudahnya. `then` dijalankan sesudah permintaannya tertulis, sebelum menunggu. Tidak ada jawaban sama sekali dalam 15 detik = no_answer."""
+    """Send a request and wait for the state after it. `then` runs once the request is written, before the wait. No answer at all in 15 seconds = no_answer."""
     nonce = secrets.token_hex(8)
     _write(request_text(act, port, strict, eps, nonce, link=link))
     if then:
@@ -339,7 +340,7 @@ def send(act, port=0, strict=False, eps=(), wait=50, sleep=time.sleep, link=0, t
             return st
         if i == 30 and not (st and st["nonce"] == nonce):
             break
-        if act == "off" and nonce not in _read("box/request"):  # berkasnya hanya satu; permintaan lain yang datang bersamaan tidak boleh menelan perintah mati
+        if act == "off" and nonce not in _read("box/request"):  # there is only one file; another request at the same time must not swallow the off command
             _write(request_text("off", nonce=nonce))
         sleep(0.5)
     raise fail("no_answer")
@@ -357,7 +358,7 @@ def need_ready():
 
 
 def _looked_up():
-    """Alamat satu situs menurut DNS macOS; kosong bila DNS tidak menjawab."""
+    """The addresses of one site according to macOS DNS; empty when DNS does not answer."""
     try:
         return {a[4][0] for a in socket.getaddrinfo("www.gstatic.com", 443, socket.AF_INET, socket.SOCK_STREAM)}
     except OSError:
@@ -369,7 +370,7 @@ def _names_are_fake():
 
 
 def _startable(run=None, dead="dead"):
-    """(id, port) koneksi yang dipilih, sesudah dipastikan bisa membawa semua aplikasi. `dead` = alasan bila koneksinya tidak menjawab."""
+    """(id, port) of the selected connection, once it is certain that it can carry all apps. `dead` = the reason when the connection does not answer."""
     info = warp.warp_info(run)
     sid, port = warp.active_source(run)
     if sid is None:
@@ -389,7 +390,7 @@ def _startable(run=None, dead="dead"):
 
 
 def trial(run=None):
-    """Mulai percobaan. Pemeriksaan di sini hanya supaya alasannya jelas; sisi root memeriksa ulang yang menentukan."""
+    """Start a trial. The checks here only serve to give a clear reason; the root side repeats the ones that decide."""
     st = need_ready()
     if st["state"] in ACTIVE:
         return st
@@ -401,7 +402,7 @@ def trial(run=None):
 
 
 def _udp_link(sid, port):
-    """1 bila koneksinya terbukti membawa UDP, selain itu 0."""
+    """1 when the connection is proven to carry UDP, otherwise 0."""
     reg = P.load()
     if (reg["sources"].get(sid) or {}).get("kind") != "proxy":
         with contextlib.suppress(P.SourceError):
@@ -411,7 +412,7 @@ def _udp_link(sid, port):
         mihomo.apply(reg)
     if warpfull.carries_udp(port):
         return 1
-    # Terbukti 2026-12-24: berkasnya sudah mengizinkan UDP, tetapi mihomo yang berjalan masih memakai isi lama.
+    # Proven on 2026-12-24: the file already allowed UDP, but the running mihomo still used the old contents.
     with contextlib.suppress(P.SourceError):
         mihomo.reload()
     return int(warpfull.carries_udp(port))
@@ -424,14 +425,14 @@ def _tried(st):
 
 
 def _trial_warp(run=None):
-    """WARP memakai terowongan penuhnya sendiri. Apa pun yang gagal, WARP kembali ke mode Proxy."""
+    """WARP uses its own full tunnel. Whatever fails, WARP goes back to Proxy mode."""
     remote = warpfull.tailscale_online()
     try:
         warpfull.begin(run)
         st = _tried(send("trial", warp.PROXY_PORT, warp.is_strict(), endpoints("warp", P.load()), link=2, then=lambda: warpfull.up(run)))
         if remote and not warpfull.wait_tailscale():
             raise fail("tailscale_lost")
-        if warp._carries_sysproxy(run):  # port proxy WARP tidak ada lagi; semua aplikasi sudah lewat terowongannya
+        if warp._carries_sysproxy(run):  # the WARP proxy port is gone; all apps already go through its tunnel
             warp.sysproxy_off(run)
         return raw_status() or st
     except warp.WarpError:
@@ -446,18 +447,18 @@ def keep():
     if st["state"] not in ("on", "held"):
         raise fail("no_answer")
     _forget()
-    sync()  # koneksi atau mode ketat bisa saja diganti selama percobaan
+    sync()  # the connection or strict mode may have been changed during the trial
     return st
 
 
 def off(run=None):
-    """Aman dipanggil kapan saja, juga bila tidak terpasang atau sudah mati. Penyiapan ulang yang sedang berjalan tidak akan menyalakannya lagi."""
+    """Safe to call at any time, also when it is not installed or already off. A new setup that is in progress will not turn it on again."""
     _forget()
     return _halt(run)
 
 
 def _halt(run=None):
-    """WARP dikembalikan paling akhir, juga bila sisi root tidak menjawab."""
+    """WARP is put back last, also when the root side does not answer."""
     try:
         return _off()
     finally:
@@ -470,7 +471,7 @@ def _off():
         return st
     if st["state"] in ("off", "failed") and not loaded():
         return st
-    # Sudah mati tetapi masih membawa pesan (gagal, waktunya habis): permintaan ini yang membersihkannya, juga dari peringatan panel.
+    # Already off but still carrying a message (failed, time ran out): this request clears it, also from the alerts of the panel.
     st = send("off")
     if st["state"] != "off":
         raise fail("no_answer")
@@ -478,8 +479,8 @@ def _off():
 
 
 def sync(run=None, udp=False):
-    """Koneksi terpilih atau mode ketat berubah: sesuaikan yang sudah dikonfirmasi. Selama percobaan atau saat mati tidak ada yang dikirim.
-    udp=True: server di koneksi yang sama berganti, jadi kemampuan UDP-nya diperiksa lagi."""
+    """The selected connection or strict mode changed: adapt what was already confirmed. Nothing is sent during a trial or while it is off.
+    udp=True: the server within the same connection changed, so its UDP support is checked again."""
     st = _after_move()
     if not st or st["state"] not in ("on", "held", "waiting"):
         return False
@@ -501,15 +502,15 @@ def sync(run=None, udp=False):
     return True
 
 
-LATE_S = 30  # uji berkala sisi root yang dimulai lewat koneksi lama (sampai 12 detik), lalu satu putaran uji berikutnya (15 detik)
+LATE_S = 30  # a periodic test on the root side that began through the old connection (up to 12 seconds), then one more round of tests (15 seconds)
 
 
 def follow(sleep=time.sleep):
-    """sync() sesudah koneksi lain dipilih. Galat bila tidak sampai menyala di sana, supaya yang memanggil kembali ke koneksi lama."""
+    """sync() after another connection was selected. An error when it does not come on there, so that the caller goes back to the old connection."""
     if not sync():
         return False
     st = raw_status()
-    for _ in range(LATE_S * 2):  # mode ketat: hasil "mati" milik koneksi LAMA bisa baru dibaca sesudah pindah, dan hilang pada uji berikutnya
+    for _ in range(LATE_S * 2):  # strict mode: a "dead" result of the OLD connection may be read only after the switch, and is gone with the next test
         if not st or (st["state"], st["reason"]) != ("held", "dead"):
             break
         sleep(0.5)
@@ -519,10 +520,10 @@ def follow(sleep=time.sleep):
     return True
 
 
-# ------------------------------------------------------------------ menyiapkan ulang selagi menyala
+# ------------------------------------------------------------------ setting up again while it is on
 #
-# install.sh menghentikan yang lama dan selalu berakhir mati. Bila tadinya menyala, di sinilah ia dinyalakan lagi; bila tidak bisa, itu dikatakan
-# dengan tegas dan terus terlihat di panel. Jawaban perintahnya saja tidak cukup: browser di Mac ini terputus saat rutenya berpindah.
+# install.sh stops the old one and always ends up off. If it was on before, this is where it is turned on again; if that is not possible, this is said plainly
+# and stays visible in the panel. The reply of the command alone is not enough: the browser on this Mac loses its connection when the routes move.
 
 
 def _note():
@@ -538,7 +539,7 @@ def _forget():
 
 
 def setting_up():
-    """Sedang disiapkan ulang, dan proses yang akan menyalakannya lagi masih hidup."""
+    """It is being set up again, and the process that will turn it on again is still alive."""
     n = _note()
     if not isinstance(n.get("pid"), int) or time.time() - n["at"] > SETUP_S:
         return False
@@ -550,7 +551,7 @@ def setting_up():
 
 
 def shown():
-    """Keadaan untuk panel: status(), kecuali sisi root hanya bisa berkata "mati" padahal sedang disiapkan ulang atau gagal menyala lagi."""
+    """The state for the panel: status(), except when the root side can only say "off" while it is being set up again or failed to come back on."""
     st, n = status(), _note()
     if not n or st["state"] in (*ACTIVE, "waiting"):
         return st
@@ -562,13 +563,13 @@ def shown():
 
 
 def _was_on(act):
-    """Menyala dan sudah dipastikan, jadi harus menyala lagi sesudah disiapkan ulang. Selagi menyala, sisanya ditolak SEBELUM ada yang dihentikan:
-    menghapus, percobaan yang belum dipastikan, dan koneksi yang tidak akan bisa menyala lagi (mode ketat yang sedang menahan akan terbuka)."""
+    """On and confirmed, so it must be on again after a new setup. While it is on, everything else is refused BEFORE anything is stopped: removing it, a trial
+    that is not confirmed yet, and a connection that would not be able to come on again (strict mode, if it is holding traffic, would open)."""
     st = raw_status()
     if not st or st["state"] not in (*ACTIVE, "waiting"):
         return False
     kept = act == "setup" and st["state"] in ("on", "held", "waiting")
-    if _silent(st):  # yang macet justru harus bisa dipasang ulang
+    if _silent(st):  # one that is stuck is exactly the case where a new install must be possible
         return kept
     if not kept:
         raise fail("busy")
@@ -579,16 +580,16 @@ def _was_on(act):
 
 
 def _calm():
-    """Tepat sesudah dipasang, launchd menjalankan layanannya sekali tanpa permintaan (permintaan yang tiba saat itu bisa terlewat), dan DNS bisa diam
-    beberapa detik karena rutenya baru berpindah."""
+    """Right after the install, launchd runs the service once without a request (a request that arrives at that moment can be missed), and DNS can be silent
+    for a few seconds because the routes have just moved."""
     end = time.monotonic() + 40
     while time.monotonic() < end and ("pid = " in P._run(["/bin/launchctl", "print", f"system/{LABEL}"]).stdout or not _looked_up()):
         time.sleep(1)
 
 
 def _back_on(remote):
-    """Nyalakan lagi lewat jalan yang sama dengan tombolnya: percobaan, dilihat beberapa kali, lalu dipertahankan. Biasanya browser pengguna yang
-    melihatnya; di sini tidak ada, jadi Tailscale (`remote`) yang membuktikan akses jarak jauh masih ada. False bila pengguna mematikannya di tengah jalan."""
+    """Turn it on again the same way as the button: a trial, looked at a few times, then kept. Normally the user's browser does the looking; here there is
+    none, so Tailscale (`remote`) proves that remote access is still there. False when the user turns it off halfway."""
     try:
         _calm()
         if not _note():
@@ -611,14 +612,14 @@ def _back_on(remote):
 
 
 def _now_off(e):
-    with contextlib.suppress(warp.WarpError):  # percobaan yang tidak dipertahankan tetap mati sendiri
+    with contextlib.suppress(warp.WarpError):  # a trial that is not kept still ends by itself
         _halt()
     warp.save_state({"at": int(time.time()), "why": next((k for k, v in WHY_TEXT.items() if v == str(e)), "setup")}, NOTE)
     return P.SourceError(NOW_OFF.format(reason=e))
 
 
 def root_cmd(a, run=subprocess.run):
-    """Pasang atau hapus bagian root. Password hanya lewat stdin sudo."""
+    """Install or remove the root part. The password only goes through the stdin of sudo."""
     from labcli.firewall import EXIT_BAD_PASSWORD, check_sudo_password, read_password_stdin
 
     pw = None
@@ -637,7 +638,7 @@ def root_cmd(a, run=subprocess.run):
         st = raw_status()
         if on and not (st and st["state"] in (*ACTIVE, "waiting")):
             raise _now_off(e) from None
-        if on:  # gagal sebelum yang lama dihentikan
+        if on:  # fail before the old one is stopped
             _forget()
         raise
     on = on and _back_on(remote)
@@ -650,8 +651,8 @@ def root_cmd(a, run=subprocess.run):
 
 
 def _as_root(act, pw, run):
-    """Skripnya diberikan utuh lewat argumen bash, bukan lewat berkas: berkas di folder akun biasa bisa diganti program lain tepat sebelum dijalankan
-    root. Skripnya sendiri tidak mendapat stdin."""
+    """The script is passed in full as a bash argument, not as a file: another program could replace a file in a folder of an ordinary account right before
+    root runs it. The script itself gets no stdin."""
     text = "exec </dev/null\n" + script("install" if act == "setup" else "remove")
     sudo = ["sudo"] if pw is None else ["sudo", "-S", "-p", ""]
     r = run([*sudo, "/bin/bash", "-c", text], input=None if pw is None else pw + "\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

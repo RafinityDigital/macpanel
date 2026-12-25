@@ -17,7 +17,7 @@ export interface Geometry {
   ys: number[];
 }
 
-/** Ubah titik jadi path SVG. Domain y tetap [lo, hi]; x dari titik pertama ke terakhir. */
+/** Turns points into an SVG path. The y domain is fixed at [lo, hi]; x runs from the first point to the last. */
 export function geometry(pts: Pt[], w: number, h: number, lo: number, hi: number, pad = { l: 0, r: 0, t: 6, b: 6 }): Geometry {
   const t0 = pts[0][0];
   const t1 = pts[pts.length - 1][0];
@@ -43,7 +43,7 @@ export function summarize(pts: Pt[]): Summary | null {
   return { min: Math.min(...vs), max: Math.max(...vs), last: vs[vs.length - 1], n: vs.length };
 }
 
-/** Batas atas sumbu berbentuk 1, 2, 5 x 10^n supaya empat interval bernilai bulat. */
+/** Upper limit of an axis in the form 1, 2, 5 x 10^n, so that four intervals have round values. */
 export function niceCeil(v: number, floor = 1): number {
   const x = Math.max(v, floor);
   const p = Math.pow(10, Math.floor(Math.log10(x)));
@@ -52,7 +52,7 @@ export function niceCeil(v: number, floor = 1): number {
   return n * p;
 }
 
-/** Batas atas sumbu = 4 x langkah bulat (1, 2, atau 5 x 10^n) dalam satuan `unit`, supaya keempat interval berlabel bulat. */
+/** Upper limit of an axis = 4 x a round step (1, 2, or 5 x 10^n) in the unit `unit`, so that all four intervals have round labels. */
 export function niceTop(v: number, floor: number, unit = 1): number {
   const x = Math.max(v, floor) / unit;
   const raw = x / 4;
@@ -62,7 +62,7 @@ export function niceTop(v: number, floor: number, unit = 1): number {
   return 4 * step * unit;
 }
 
-/** Satuan byte terbesar (1000^k) yang masih <= v, untuk memilih langkah sumbu bandwidth. */
+/** The largest byte unit (1000^k) that is still <= v, to pick the step of the bandwidth axis. */
 export function byteUnit(v: number): number {
   let u = 1;
   while (u * 1000 <= v && u < 1000 ** 4) u *= 1000;
@@ -112,17 +112,17 @@ function fmtScaled(b: number | null | undefined, base: number): string {
   return `${num(v, i === 0 || v >= 100 ? 0 : v >= 10 ? 1 : 2).replace(new RegExp(`\\${decimalSep()}(\\d*?)0+$`), (_m, d: string) => (d ? `${decimalSep()}${d}` : ""))} ${u[i]}`;
 }
 
-/** Ukuran penyimpanan, jaringan, dan berkas: basis 1000 seperti Finder dan Pengaturan Sistem macOS. */
+/** Storage, network, and file sizes: base 1000 like Finder and System Settings in macOS. */
 export function fmtBytes(b: number | null | undefined): string {
   return fmtScaled(b, 1000);
 }
 
-/** Ukuran memori (RAM, RSS): basis 1024 dengan label GB/MB seperti Tentang Mac Ini dan Activity Monitor. */
+/** Memory sizes (RAM, RSS): base 1024 with GB/MB labels like About This Mac and Activity Monitor. */
 export function fmtMem(b: number | null | undefined): string {
   return fmtScaled(b, 1024);
 }
 
-/** Laju dalam byte per detik. */
+/** Rate in bytes per second. */
 export function fmtRate(bps: number | null | undefined): string {
   if (bps == null || !isFinite(bps)) return "n/a";
   return `${fmtBytes(bps)}/s`;
@@ -132,7 +132,7 @@ export function prefersReducedMotion(): boolean {
   return typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Angka naik dari 0 ke target. Langsung ke target bila gerak dikurangi; nilai akhir tidak bergantung pada rAF. */
+/** A number that counts up from 0 to the target. Straight to the target when motion is reduced; the final value does not depend on rAF. */
 export function useCountUp(target: number | null, ms = 500): number | null {
   const [v, setV] = useState<number | null>(() => (target == null || prefersReducedMotion() ? target : 0));
   const prev = useRef<number | null>(null);

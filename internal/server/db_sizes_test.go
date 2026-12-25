@@ -18,28 +18,28 @@ func TestDBSizesReturnsOnlyValidNamesAndKnownEngines(t *testing.T) {
 		Sizes map[string]map[string]int64 `json:"sizes"`
 	}
 	if err := json.Unmarshal([]byte(body), &r); err != nil {
-		t.Fatalf("bukan JSON: %v %s", err, body)
+		t.Fatalf("not JSON: %v %s", err, body)
 	}
 	if r.Sizes["mysql"]["untung_demo"] != 2048 || r.Sizes["pgsql"]["dev"] != 7000000 || r.Sizes["pgsql"]["proj"] != 123 {
-		t.Fatalf("ukuran sah harus lewat: %s", body)
+		t.Fatalf("a valid size should pass: %s", body)
 	}
 	if _, bad := r.Sizes["mysql"]["Bad Name"]; bad || strings.Contains(body, "Bad Name") {
-		t.Fatalf("nama tak sah tidak boleh diteruskan ke UI: %s", body)
+		t.Fatalf("an invalid name must not be passed on to the UI: %s", body)
 	}
 	if _, neg := r.Sizes["mysql"]["neg"]; neg {
-		t.Fatalf("ukuran negatif harus dibuang: %s", body)
+		t.Fatalf("a negative size should be dropped: %s", body)
 	}
 	if _, extra := r.Sizes["zzz"]; extra || strings.Contains(body, "zzz") {
-		t.Fatalf("mesin tak dikenal harus dibuang: %s", body)
+		t.Fatalf("an unknown engine should be dropped: %s", body)
 	}
 	if r.Sizes["mariadb"] == nil || !strings.Contains(body, `"mariadb":{}`) {
-		t.Fatalf("mesin kosong harus {} (bukan null): %s", body)
+		t.Fatalf("an empty engine should be {} (not null): %s", body)
 	}
 }
 
 func TestDBSizesNeedsLogin(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	if code, _ := o.As("", "", "GET", "/api/db/sizes", ""); code != 401 {
-		t.Fatalf("tanpa login harus 401, dapat %d", code)
+		t.Fatalf("should give 401 without login, got %d", code)
 	}
 }

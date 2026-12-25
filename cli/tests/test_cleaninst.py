@@ -82,7 +82,7 @@ def test_scan_missing_roots_is_empty_and_row_cap(home, tmp_path):
         put(home / f"Downloads/a{i}.dmg", i + 1)
     res = cleaninst.scan(home, NOW)
     assert len(res["rows"]) == cleaninst.MAX_ROWS and res["truncated"] is True
-    assert res["total"] == sum(r["bytes"] for r in res["rows"]), "total hanya dari baris yang ditampilkan"
+    assert res["total"] == sum(r["bytes"] for r in res["rows"]), "the total should come only from the rows that are shown"
     assert res["rows"][0]["bytes"] == cleaninst.MAX_ROWS + 5
 
 
@@ -194,7 +194,7 @@ def test_file_swapped_for_symlink_between_listing_and_move_is_refused(home, monk
     def scan_then_swap(h=None, n=None):
         out = real(h, n)
         f.unlink()
-        f.symlink_to(keep)  # tetap di dalam Downloads, jadi hanya cek symlink yang menangkapnya
+        f.symlink_to(keep)  # still inside Downloads, so only the symlink check catches it
         return out
 
     monkeypatch.setattr(cleaninst, "scan", scan_then_swap)

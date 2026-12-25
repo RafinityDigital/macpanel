@@ -9,7 +9,7 @@ const pySet = (name: string) => [...new RegExp(`${name} = \\{([^}]*)\\}`).exec(p
 const pyWords = (name: string) => new RegExp(`${name} = set\\(\\s*((?:"[^"]*"\\s*)+)\\.split\\(\\)`, "s").exec(py)![1].replace(/"\s*"/g, " ").replace(/"/g, "").trim().split(/\s+/);
 
 describe("domainModel", () => {
-  it("daftar dan aturan sama dengan server (cli/labcli/domain.py)", () => {
+  it("the lists and rules match the server (cli/labcli/domain.py)", () => {
     expect([...RECOMMENDED]).toEqual(pyTuple("RECOMMENDED"));
     expect([...RESERVED].sort()).toEqual(pySet("RESERVED").sort());
     expect([...COLLISION].sort()).toEqual(pySet("COLLISION").sort());
@@ -25,29 +25,29 @@ describe("domainModel", () => {
     expect([v.level, v.code]).toEqual([level, code]);
     expect(v.ok).toBe(level !== "bad");
   });
-  it("canReview: sah, beda dari sekarang, risiko disetujui", () => {
+  it("canReview: valid, different from the current one, risk accepted", () => {
     expect(canReview(validateTld("test"), "lab", false)).toBe(true);
     expect(canReview(validateTld("lab"), "lab", false)).toBe(false);
     expect(canReview(validateTld("dev"), "lab", true)).toBe(false);
     expect(canReview(validateTld("mycompany"), "lab", false)).toBe(false);
     expect(canReview(validateTld("mycompany"), "lab", true)).toBe(true);
   });
-  it("konfirmasi harus persis sama", () => {
+  it("the confirmation must be exactly the same", () => {
     expect(confirmMatches("test", "test")).toBe(true);
     for (const x of ["", " ", "tes", "TEST", " test", "test "]) expect(confirmMatches(x, "test")).toBe(false);
   });
-  it("parseResult mengambil JSON dari baris OK terakhir dan tahan keluaran rusak", () => {
+  it("parseResult takes the JSON from the last OK line and survives broken output", () => {
     const out = 'langkah\n  - cadangan: /x\nOK: {"old":"lab","new":"test","backup":"/b","manual":[{"code":"relogin","host":"panel.test"}],"warn_certs":[],"panel_restart":true}\n';
     expect(parseResult(out)?.new).toBe("test");
     expect(parseResult(out)?.manual[0].code).toBe("relogin");
     expect(parseResult("OK: {rusak")).toBeNull();
     expect(parseResult("tidak ada")).toBeNull();
   });
-  it("keptNames: daftar yang dipertahankan rollback, kosong bila tidak disebut atau rusak", () => {
+  it("keptNames: the list that the rollback kept, empty when it is missing or broken", () => {
     expect(keptNames('OK: {"restored": 3, "kept": ["a", "b"], "tld": "lab"}')).toEqual(["a", "b"]);
     for (const out of ['OK: {"restored": 3, "tld": "lab"}', "OK: {rusak", ""]) expect(keptNames(out)).toEqual([]);
   });
-  it("leavingHost: hanya bila alamat halaman ini yang akan dimatikan", () => {
+  it("leavingHost: only when the address of this page is the one to be switched off", () => {
     const d = { tld: "test", old: "lab" };
     expect(leavingHost("panel.lab", "finish", d)).toEqual({ host: "panel.lab", next: "panel.test" });
     expect(leavingHost("panel.test", "finish", d)).toBeNull();

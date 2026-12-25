@@ -11,8 +11,8 @@ import { useHw } from "./useHw";
 import { useNetmon } from "../netmon/useNetmon";
 import { fmtMs, internetStatus, tailscaleStatus } from "../netmon/model";
 
-// Ikon Thermometer: kartu ini tentang suhu dan kondisi komponen, jadi ikonnya relevan dengan isinya.
-// Satu fokus per layar: judul kartu berisi kesimpulan (normal / perlu dicek); baris di bawahnya rincian.
+// Thermometer icon: this card is about temperatures and the condition of components, so the icon matches its content.
+// One focus per screen: the card title holds the conclusion (normal / needs checking); the rows below it are the details.
 
 interface Row {
   key: string;
@@ -20,7 +20,7 @@ interface Row {
   value: string;
   hint?: string;
   st: Status;
-  /** Isi tambahan di ubin (mis. rincian daya); ubin tanpa status tidak menampilkan chip dan tidak ikut kesimpulan. */
+  /** Extra content in the tile (e.g. the power breakdown); a tile without a status shows no chip and does not count in the conclusion. */
   extra?: ReactNode;
   info?: boolean;
 }
@@ -36,7 +36,7 @@ export default function HealthCard() {
   const th = d?.thresholds;
   const s = d?.now;
   const fresh = freshness(d, now);
-  // Angka basi tidak boleh tampil sebagai kondisi sekarang
+  // Stale numbers must not show as the current condition
   const live = !!s && !d?.stale && s.source !== "none";
 
   const rows: Row[] =
@@ -50,7 +50,7 @@ export default function HealthCard() {
           { key: "fan", label: t("system.hw.h.fan"), value: live ? fanText(s!.fan) : t("fmt.na"), st: { tone: live && s!.fan ? "ok" : "mute", text: live && s!.fan ? t("system.hw.h.spinning") : t("system.hw.unreadable") } },
         ]
       : [];
-  // Sertifikat dan backup: bukan perangkat keras, tetapi menjawab pertanyaan yang sama ("apakah mesin ini sehat?")
+  // Certificates and backup: not hardware, but they answer the same question ("is this machine healthy?")
   const sslList = (sites.data?.sites ?? []).filter((x) => !x.system && x.enabled !== false && x.ssl_days != null).map((x) => x.ssl_days as number);
   const minSsl = sslList.length ? Math.min(...sslList) : null;
   const bk = backupStatus(sys.data?.backup, now);
@@ -58,8 +58,8 @@ export default function HealthCard() {
     rows.push({ key: "cert", label: t("system.hw.h.cert"), value: minSsl == null ? t("fmt.na") : t("fmt.day", { n: minSsl }), hint: minSsl == null ? t("system.hw.h.certNone") : t("system.hw.h.certHint"), st: certStatus(minSsl) });
     rows.push({ key: "backup", label: t("system.hw.h.backup"), value: sys.data.backup ? t("fmt.ago", { span: t("fmt.hour", { n: Math.max(0, Math.floor((now - sys.data.backup.at) / 3600)) }) }) : t("fmt.na"), hint: bk.text, st: bk.st });
   }
-  // Daya: angka keterangan, bukan kondisi baik/buruk (tidak ada ambang), jadi tanpa chip dan tidak ikut kesimpulan.
-  // Diletakkan setelah Kipas supaya kelompok perangkat keras tetap berurutan.
+  // Power: an informative number, not a good/bad condition (there is no threshold), so it has no chip and does not count in the conclusion.
+  // Placed after Fan so that the hardware group stays together.
   if (live && s!.power?.system != null) {
     const at = rows.findIndex((r) => r.key === "fan");
     const pw: Row = { key: "power", label: t("system.hw.h.powerLabel"), value: `${num(s!.power.system, 1)} W`, st: { tone: "ok", text: "" }, info: true, extra: powerParts(s!.power).length > 0 ? <PowerMini p={s!.power} /> : undefined, hint: powerParts(s!.power).length > 0 ? undefined : t("system.hw.h.powerHint") };

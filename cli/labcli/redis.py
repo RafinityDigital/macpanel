@@ -1,4 +1,4 @@
-"""lab redis: penelusur kunci Redis (argumen berupa list, tanpa shell)."""
+"""lab redis: the Redis key browser (arguments as a list, no shell)."""
 
 import contextlib
 import json
@@ -21,18 +21,18 @@ MARK_END = "# <<< macpanel requirepass <<<"
 BLOCK = re.compile(r"# >>> macpanel requirepass \([^)\n]*\) >>>\n.*?" + re.escape(MARK_END) + r"\n?", re.S)  # any wording: it used to be Indonesian
 
 
-KEY_OK = re.compile(r"^(?!-)[\x21-\x7e]{1,200}\Z")  # sama dengan redisKeyRE di internal/redis
+KEY_OK = re.compile(r"^(?!-)[\x21-\x7e]{1,200}\Z")  # the same as redisKeyRE in internal/redis
 
 
 PAT_OK = re.compile(r"^[A-Za-z0-9:_.*?\-]{1,100}\Z")
 
 
-MAX_KEYS = 200  # baris yang ditampilkan
-SCAN_SECS = 20  # batas memindai; panel menunggu 40 detik
+MAX_KEYS = 200  # rows shown
+SCAN_SECS = 20  # time limit of the scan; the panel waits 40 seconds
 
 
 def read_password(path=None):
-    """Kata sandi Redis dari berkas env (KEY=VALUE, 0600), atau None bila tidak ada."""
+    """The Redis password from the env file (KEY=VALUE, 0600), or None when there is none."""
     p = Path(path) if path else REDIS_ENV
     try:
         for line in p.read_text().splitlines():
@@ -62,7 +62,7 @@ def _fail(r):
 
 
 def _redis_cli(args, inp=None, timeout=10):
-    """Keluaran mentah (byte) redis-cli. -e: tanpa ini ia keluar 0 walau servernya menolak (MISCONF saat disk penuh, LOADING setelah start)."""
+    """The raw output (bytes) of redis-cli. -e: without it redis-cli exits 0 even when the server refuses (MISCONF on a full disk, LOADING after a start)."""
     try:
         r = subprocess.run([RCLI, "-h", "127.0.0.1", "-p", str(PORT), *args], input=inp, capture_output=True, timeout=timeout, env=_env())
     except FileNotFoundError:
@@ -75,7 +75,7 @@ def _redis_cli(args, inp=None, timeout=10):
 
 
 def _parse(raw):
-    """Jawaban --json. Isinya byte mentah, jadi yang bukan UTF-8 disimpan sebagai surrogate (bolak-balik tanpa kehilangan isi)."""
+    """The --json reply. It consists of raw bytes, so whatever is not UTF-8 is kept as surrogates (a round trip loses nothing)."""
     try:
         return json.loads(raw.decode("utf-8", "surrogateescape"))
     except ValueError:
@@ -83,7 +83,7 @@ def _parse(raw):
 
 
 def call(db, *args, timeout=10):
-    """Satu perintah; jawabannya str, int, list, atau None."""
+    """One command; the reply is a str, int, list, or None."""
     return _parse(_redis_cli(["-n", str(db), "-2", "--json", "-e", *args], timeout=timeout))
 
 
@@ -92,7 +92,7 @@ def _quote(b):
 
 
 def batch(db, cmds):
-    """Banyak perintah lewat SATU proses (stdin), satu jawaban per baris. Argumennya byte apa saja, juga nama kunci biner."""
+    """Many commands through ONE process (stdin), one reply per line. The arguments can be any bytes, also binary key names."""
     if not cmds:
         return []
     out = _redis_cli(["-n", str(db), "-2", "--json"], inp=b"\n".join(b" ".join(map(_quote, c)) for c in cmds) + b"\n", timeout=20)
@@ -107,17 +107,17 @@ def raw(s):
 
 
 def shown(s):
-    """Teks untuk ditampilkan: byte yang bukan UTF-8 menjadi \\xNN."""
+    """Text for display: bytes that are not UTF-8 become \\xNN."""
     return raw(str(s)).decode("utf-8", "backslashreplace")
 
 
 def info(db, section):
-    """INFO <section> sebagai kamus. redis-cli mencetaknya apa adanya, juga dengan --json."""
+    """INFO <section> as a dict. redis-cli prints it as is, also with --json."""
     lines = _redis_cli(["-n", str(db), "-2", "-e", "INFO", section]).decode("utf-8", "replace").splitlines()
     return dict(ln.split(":", 1) for ln in lines if ":" in ln and not ln.startswith("#"))
 
 
-# ---------------- kata sandi Redis ----------------
+# ---------------- Redis password ----------------
 
 
 def conf_block(pw):
@@ -125,8 +125,8 @@ def conf_block(pw):
 
 
 def patch_conf(text, pw):
-    """Kembalikan teks konfigurasi dengan blok requirepass kita dipasang (pw) atau dibuang (pw=None). Idempoten.
-    Menolak bila ada `requirepass` aktif yang bukan milik kita: itu pengaturan manual pemilik, tidak boleh ditimpa diam-diam."""
+    """Return the configuration text with MacPanel's requirepass block added (pw) or removed (pw=None). Idempotent.
+    Refuses when there is an active `requirepass` that MacPanel did not write: that was set by hand and must not be overwritten silently."""
     stripped = BLOCK.sub("", text)
     if re.search(r"(?m)^\s*requirepass\s+\S", stripped):
         raise ValueError("redis.conf sudah memuat requirepass yang diatur manual; hapus atau atur sendiri dulu")
@@ -140,7 +140,7 @@ def conf_managed(text):
 
 
 def ping(pw=None, timeout=3):
-    """'ok' bila PONG, 'noauth' bila Redis meminta kata sandi, 'down' bila tidak menjawab, 'wrong' bila sandi ditolak."""
+    """'ok' on PONG, 'noauth' when Redis asks for a password, 'down' when there is no answer, 'wrong' when the password is rejected."""
     env = dict(os.environ)
     env.pop("REDISCLI_AUTH", None)
     if pw:
@@ -192,7 +192,7 @@ def _backup(conf):
 
 
 def _put(path, text):
-    """Ganti isi konfigurasi lewat berkas sementara; izin dan tautannya tetap. Disk penuh tidak boleh memotong redis.conf: Redis tidak naik lagi."""
+    """Replace the configuration through a temporary file; permissions and link stay. A full disk must not truncate redis.conf: Redis would not start again."""
     p = path.resolve()
     tmp = p.with_name(p.name + ".tmp")
     try:
@@ -204,7 +204,7 @@ def _put(path, text):
 
 
 def _rollback(conf, text, envp, env_raw, pw, restart):
-    """Kembalikan konfigurasi dan berkas env, lalu nyalakan lagi. Mengembalikan kalimat untuk pesan galat."""
+    """Put the configuration and the env file back, then start Redis again. Returns a sentence for the error message."""
     if conf.read_text() != text:
         _put(conf, text)
     if env_raw is None:
@@ -237,8 +237,8 @@ def password_enable(conf=None, envp=None, restart=None):
     cur = read_password(envp)
     if conf_managed(old_text) and cur and ping(cur) == "ok" and ping(None) == "noauth":
         return "sudah aktif"
-    pw = secrets.token_urlsafe(24)  # hanya A-Za-z0-9_-: aman di redis.conf tanpa tanda kutip
-    new_text = patch_conf(old_text, pw)  # bisa ValueError bila ada requirepass manual: berhenti sebelum mengubah apa pun
+    pw = secrets.token_urlsafe(24)  # only A-Za-z0-9_-: safe in redis.conf without quotes
+    new_text = patch_conf(old_text, pw)  # can raise ValueError when there is a manual requirepass: stop before anything is changed
     bak = _backup(conf)
     old_env = envp.read_text() if envp.exists() else None
     try:
@@ -282,7 +282,7 @@ def password_cmd(a):
         return
     if not REDIS_CONF.exists():
         die("Redis belum terpasang di Mac ini: brew install redis")
-    if services.switched_off(services.BY_ID["redis"]):  # kata sandinya diuji pada Redis yang berjalan, dan yang di-Stop tidak dinyalakan dari sini
+    if services.switched_off(services.BY_ID["redis"]):  # the password is tested on a running Redis, and a stopped one (Stop) is not started from here
         die("Redis sedang dimatikan; nyalakan dulu: lab service start redis")
     try:
         msg = password_enable() if a.mode == "enable" else password_disable()
@@ -316,7 +316,7 @@ def scan(db, pat):
     keys, cur, end = {}, "0", time.monotonic() + SCAN_SECS
     while True:
         cur, got = call(db, "SCAN", cur, "MATCH", pat, "COUNT", "5000")
-        keys.update(dict.fromkeys(got))  # SCAN boleh menyebut kunci yang sama dua kali
+        keys.update(dict.fromkeys(got))  # SCAN may return the same key twice
         if cur == "0" or len(keys) > MAX_KEYS or time.monotonic() > end:
             break
     names = list(keys)[:MAX_KEYS]
@@ -326,7 +326,7 @@ def scan(db, pat):
 
 
 def head(val, size, limit):
-    """Awal sebuah nilai string. Potongannya tidak boleh jatuh di tengah satu huruf."""
+    """The beginning of a string value. The cut must not fall in the middle of a character."""
     b = raw(val)
     if size > limit:
         for n in range(4):
@@ -351,7 +351,7 @@ def show(db, key):
         size, got = call(db, "SCARD", key), call(db, "SRANDMEMBER", key, "100")
     elif kind == "zset":
         size, got = call(db, "ZCARD", key), call(db, "ZRANGE", key, "0", "99", "WITHSCORES")
-    elif kind == "hash":  # HSCAN, bukan HGETALL: hash bisa berisi jutaan isian
+    elif kind == "hash":  # HSCAN, not HGETALL: a hash can hold millions of fields
         size, got = call(db, "HLEN", key), call(db, "HSCAN", key, "0", "COUNT", "100")[1][:200]
     else:
         got = [f"(tipe {kind} tidak ditampilkan)"]

@@ -45,7 +45,7 @@ func sslDays(a *core.App, host string) *int {
 	return &d
 }
 
-// probeSite memeriksa situs lewat loopback saja (127.0.0.1:443 dengan SNI situs itu); tidak pernah ke alamat lain.
+// probeSite checks a site through loopback only (127.0.0.1:443 with the SNI of that site); never through another address.
 func probeSite(a *core.App, host string) (int, int) {
 	start := time.Now()
 	d := net.Dialer{Timeout: 2 * time.Second}
@@ -84,7 +84,7 @@ func ListSiteRows(a *core.App) []SiteRow {
 	dis, _ := filepath.Glob(filepath.Join(a.SitesDir, "*.conf.disabled"))
 	for _, f := range dis {
 		name := strings.TrimSuffix(filepath.Base(f), ".conf.disabled")
-		// Sisa .disabled di samping .conf yang aktif bukan situs kedua: nginx hanya memuat .conf.
+		// A leftover .disabled next to an active .conf is not a second site: nginx only loads .conf.
 		if !core.SiteRE.MatchString(name) || active[name] {
 			continue
 		}
@@ -154,7 +154,7 @@ type SiteInfo struct {
 	System bool   `json:"system"`
 }
 
-// apacheRootRE membaca DocumentRoot dari vhost Apache yang dibuat `lab apache` (satu-satunya penulisnya).
+// apacheRootRE reads DocumentRoot from the Apache vhost that `lab apache` creates (its only writer).
 var apacheRootRE = regexp.MustCompile(`(?m)^\s*DocumentRoot\s+"([^"]+)"`)
 
 var phpSockRE = regexp.MustCompile(`php-fpm-dev-([0-9]\.[0-9]{1,2})\.sock`)
@@ -170,10 +170,10 @@ func readApacheVhost(a *core.App, name string) ([]byte, error) {
 	return os.ReadFile(filepath.Join(a.ApacheDir, name+".conf"))
 }
 
-// apachePort: Apache hanya mendengarkan di sini (PORT di cli/labcli/apache.py). Vhost yang tertinggal di samping proxy ke port lain bukan situs Apache.
+// apachePort: Apache only listens here (PORT in cli/labcli/apache.py). A vhost left behind next to a proxy to another port is not an Apache site.
 const apachePort = "8080"
 
-// siteInfo membaca jenis, tujuan, dan versi PHP dari config nginx (dan vhost Apache-nya bila ada). Sama untuk situs aktif dan yang dijeda.
+// siteInfo reads the type, target and PHP version from the nginx config (and from its Apache vhost, if any). The same for active and paused sites.
 func siteInfo(a *core.App, name, txt string) SiteInfo {
 	s := SiteInfo{Name: name, Host: name + "." + a.TLD, Mode: "kustom", System: core.ProtectedSites[name]}
 	proxy := proxyRE.FindStringSubmatch(txt)
@@ -256,8 +256,8 @@ func SiteAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "site_add", in.Name, a.Mutate(args, ""))
 }
 
-// forget membuang yang tersimpan di panel untuk nama yang sudah tidak punya situs: webhook (secret dan langkahnya) dan pengguna kata sandi dasar.
-// Dipanggil setelah menghapus, dan sebelum membuat (situs lama bisa dihapus lewat terminal): situs baru bernama sama tidak boleh mewarisinya.
+// forget drops what the panel stores for a name that no longer has a site: the webhook (its secret and steps) and the basic password users. Called after a
+// delete, and before a create (the old site may have been removed in the terminal): a new site with the same name must not inherit it.
 func forget(a *core.App, name string) {
 	for _, f := range []string{a.SiteFile(name), a.SiteFile(name) + ".disabled"} {
 		if _, err := os.Stat(f); err == nil {

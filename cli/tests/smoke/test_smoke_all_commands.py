@@ -1,8 +1,8 @@
-"""Uji asap semua perintah lab: tiap subcommand (dari parser) dijalankan dengan argumen tiruan di kotak pasir.
+"""Smoke test of all lab commands: every subcommand (from the parser) is run with dummy arguments in a sandbox.
 
-Gagal bila ada crash Python (exception tak tertangani), bukan bila perintah menolak dengan pesan (die/argparse).
-Kotak pasir: sandbox-exec menolak tulis di luar folder sementara, jaringan, dan exec program lain; subprocess ditiru
-(run_one.py). HOME dan MACPANEL_HOME diarahkan ke folder sementara. Dilewati bila sandbox-exec tidak ada.
+Fails on a Python crash (unhandled exception), not when the command refuses with a message (die/argparse). The sandbox: sandbox-exec refuses writes outside the
+temporary folder, the network, and exec of other programs; subprocess is faked (run_one.py). HOME and MACPANEL_HOME point to a temporary folder. Skipped when
+sandbox-exec is missing.
 """
 
 import argparse
@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 RUN = HERE / "run_one.py"
 SANDBOX = shutil.which("sandbox-exec")
 
-# Nilai tiruan per nama argumen posisi (dest). Yang tidak dikenal: "smoketest".
+# Dummy value per positional argument name (dest). Unknown ones: "smoketest".
 DUMMY = {
     "version": "8.4",
     "ver": "8.4",
@@ -42,7 +42,7 @@ DUMMY = {
     "ttl": "60",
 }
 
-# Crash yang hanya muncul karena tiruan (keluaran subprocess kosong), bukan kondisi nyata. Wajib ada alasan.
+# Crashes that only appear because of the fakes (empty subprocess output), not in real conditions. A reason is required.
 KNOWN = {
     "appinstall laravel smoketest": "membaca JSON 'lab db creds' (subprocess tiruan mengembalikan teks kosong); rc!=0 sudah ditangani need()",
 }
@@ -67,7 +67,7 @@ def argv_for(prefix, p):
             continue
         v = list(a.choices)[0] if a.choices else DUMMY.get(a.dest, "smoketest")
         out += [str(v)] * (a.nargs if isinstance(a.nargs, int) else 1)
-    for a in p._actions:  # opsi wajib
+    for a in p._actions:  # required options
         if a.option_strings and a.required:
             out += [a.option_strings[-1], str(list(a.choices)[0] if a.choices else DUMMY.get(a.dest, "smoketest"))]
     return out
@@ -88,11 +88,11 @@ def profile(tmp):
 """
 
 
-@pytest.mark.skipif(not SANDBOX or sys.platform != "darwin", reason="butuh sandbox-exec (macOS)")
+@pytest.mark.skipif(not SANDBOX or sys.platform != "darwin", reason="needs sandbox-exec (macOS)")
 @pytest.mark.parametrize("seeded", [False, True], ids=["kosong", "terpasang"])
 @pytest.mark.parametrize("argv", CASES, ids=[" ".join(c) for c in CASES])
 def test_command_does_not_crash(tmp_path, argv, seeded):
-    """kosong = mesin baru tanpa konfigurasi; terpasang = berkas dasar ada (kredensial DB tiruan, TLD), supaya jalur lebih dalam ikut teruji."""
+    """`kosong` = a new machine without configuration; `terpasang` = the basic files exist (fake DB credentials, TLD), so that deeper paths are tested too."""
     tmp = os.path.realpath(tmp_path)
     home = Path(tmp) / "home"
     (home / "MacPanel/server/scripts").mkdir(parents=True)

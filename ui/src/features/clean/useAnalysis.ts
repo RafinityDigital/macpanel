@@ -12,19 +12,19 @@ const SCANS = [
 ] as const;
 
 export interface Analysis {
-  /** Naik tiap kali satu pemindaian selesai: bagian yang menampilkan hasilnya memuat ulang. */
+  /** Goes up each time a scan finishes: the section that shows its result reloads. */
   tick: number;
-  /** Naik sekali setelah semua pemindaian selesai: untuk bagian tanpa pemindaian sendiri (installer, pemeliharaan), yang dibaca langsung. */
+  /** Goes up once after all scans are done: for sections without a scan of their own (installers, maintenance), which are read directly. */
   round: number;
   busy: boolean;
   error: string;
-  /** Semua pemindaian disk internal sekaligus. */
+  /** All scans of the internal disk at once. */
   all: () => void;
-  /** Hanya cache: dipakai setelah pembersihan supaya ukurannya benar lagi. */
+  /** Caches only: used after a cleanup so that the sizes are right again. */
   caches: () => void;
 }
 
-/** Satu tombol "Analisis ulang" untuk semua bagian. Pemindaian yang gagal tidak menghentikan yang lain dan disebut namanya. */
+/** One "Analyze again" button for all sections. A scan that fails does not stop the others and is named. */
 export function useAnalysis(): Analysis {
   const [tick, setTick] = useState(0);
   const [round, setRound] = useState(0);

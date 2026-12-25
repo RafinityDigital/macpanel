@@ -1,5 +1,5 @@
-"""lab domain: validasi akhiran, penulisan ulang konfigurasi, dan migrasi (set/finish/rollback) pada pohon sandbox.
-Semua jalur sistem (nginx, mkcert, dnsmasq, resolver, plist) dialihkan ke folder sementara; perintah sistem dipalsukan."""
+"""lab domain: suffix validation, configuration rewriting, and migration (set/finish/rollback) on a sandbox tree.
+All system paths (nginx, mkcert, dnsmasq, resolver, plist) point to a temporary folder; system commands are faked."""
 
 import hashlib
 import json
@@ -116,7 +116,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "AGENTS", agents)
     for name, val in dict(ROOT=root, OPS=ops, CERTS=certs, DNSMASQ_CONF=dns, RESOLVER_DIR=resolver, PANEL_PLIST=plist).items():
         monkeypatch.setattr(D, name, val)
-    for tool in ("MKCERT", "NGINX"):  # hanya diperiksa keberadaannya; yang menjalankannya fake_sh di bawah
+    for tool in ("MKCERT", "NGINX"):  # only checked for existence; fake_sh below is what runs them
         exe = tmp_path / tool.lower()
         exe.touch()
         monkeypatch.setattr(D, tool, str(exe))
@@ -159,7 +159,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "detached_panel_restart", lambda delay=3: True)
     e.sans = {}
     monkeypatch.setattr(D, "cert_sans", lambda pem: e.sans.get(Path(pem).name, []))
-    # dnsmasq "dimulai ulang": akhiran di berkas konfigurasi mulai dijawab
+    # dnsmasq "restarted": the suffixes in the configuration file start to be answered
     real_restart = D.restart_dnsmasq
 
     def restart(runner):
@@ -229,7 +229,7 @@ def test_validate(raw, level, code):
     assert v["ok"] == (level != "bad")
 
 
-# ---------------------------------------------------------------- penulisan ulang
+# ---------------------------------------------------------------- rewriting
 
 
 def test_rewrite_server_name_keeps_old_after_new_and_dedupes():
@@ -263,7 +263,7 @@ def test_rewrite_certificate_paths_including_key_and_other_directives():
 def test_rewrite_does_not_touch_lookalikes(text):
     out = D.rewrite(text, "lab", "test")
     if text == "x.lab.":
-        assert out == "x.test."  # titik penutup kalimat tetap host
+        assert out == "x.test."  # with the period that ends a sentence it is still a host
     else:
         assert out == text
 
@@ -304,12 +304,12 @@ def test_inventory_reports_sites_envs_without_values(env):
     assert by["untung"]["kind"] == "managed" and by["untung"]["hosts"] == ["untung.lab", "demo.untung.lab"] and by["untung"]["cert"]
     assert by["panel"]["kind"] == "custom" and by["odd"]["cert_ours"] is False
     assert inv["other_confs"] == ["nginx/public/funnel.conf"] and inv["compose_apps"] == ["gitea"]
-    assert not any(h["key"] in ("MAIL_FROM_ADDRESS", "DB_PASSWORD") for h in inv["env_hits"]), "hanya kunci URL/HOST/DOMAIN/ORIGIN"
+    assert not any(h["key"] in ("MAIL_FROM_ADDRESS", "DB_PASSWORD") for h in inv["env_hits"]), "only URL/HOST/DOMAIN/ORIGIN keys"
     assert {(h["site"], h["key"]) for h in inv["env_hits"]} == {("app1", "APP_URL"), ("app2", "SESSION_DOMAIN")}
     assert SECRET not in json.dumps(inv) and "DB_PASSWORD" not in json.dumps(inv)
     assert inv["dns"]["ip"] == "100.64.0.1" and inv["dns"]["resolver"]["exists"]
     assert inv["panel_origins"] == ["https://panel.lab"]
-    assert inv["job_hits"] == ["job.nightly"], "hanya com.lab.* yang menyebut host lokal; CLI murni dan nama mirip diabaikan"
+    assert inv["job_hits"] == ["job.nightly"], "only com.lab.* jobs that mention a local host; pure CLI jobs and lookalike names are ignored"
 
 
 # ---------------------------------------------------------------- set
@@ -327,11 +327,11 @@ def test_set_success_serves_both_names_and_records_state(env):
     names = dict(env.mkcert_calls)
     assert set(names) == {"untung.test.pem", "panel.test.pem"}
     assert set(names["untung.test.pem"]) == {"untung.test", "demo.untung.test", "untung.lab", "demo.untung.lab"}
-    assert (env.certs / "untung.lab.pem").exists(), "sertifikat lama dibiarkan sampai finish"
+    assert (env.certs / "untung.lab.pem").exists(), "the old certificate must stay until finish"
     assert oct((env.certs / "untung.test-key.pem").stat().st_mode & 0o777) == "0o600"
     assert (env.ops / "nginx/public/funnel.conf").read_text() == "server { server_name funnel.test funnel.lab; }\n"
     assert "address=/lab/100.64.0.1" in env.dns.read_text() and "address=/test/100.64.0.1" in env.dns.read_text()
-    assert (env.ops / "dnsmasq.conf").read_text() == env.dns.read_text(), "tertulis lewat symlink ke berkas repo"
+    assert (env.ops / "dnsmasq.conf").read_text() == env.dns.read_text(), "should be written through the symlink to the file in the repo"
     assert D.panel_origins() == ["https://panel.test", "https://panel.lab"]
     assert (env.resolver / "lab").exists()
     descs = [c[0] for c in r.calls]
@@ -342,7 +342,7 @@ def test_set_success_serves_both_names_and_records_state(env):
     assert {m["code"] for m in out["manual"]} >= {"tailscale_dns", "env_urls", "restart_apps", "jobs_urls", "relogin"}
     assert [m["jobs"] for m in out["manual"] if m["code"] == "jobs_urls"] == [["job.nightly"]]
     assert env.reloads >= 1 and D.active_tlds() == ["test", "lab"]
-    # yang tidak boleh disentuh: .env aplikasi
+    # what must not be touched: the .env of an app
     assert (env.root / "wwwroot/app1/.env").read_text().startswith("APP_URL=https://app1.lab")
     assert (env.ops / "nginx/sites/odd.conf").read_text().count("odd.test") >= 1
 
@@ -375,7 +375,7 @@ def test_set_nginx_rejects_new_config_restores_everything_byte_for_byte(env, mon
     assert not (env.ops / "tld-old").exists() and (env.ops / "tld").read_text().strip() == "lab"
     assert not (env.certs / "untung.test.pem").exists() and not (env.resolver / "test").exists() or True
     assert "address=/test/" not in env.dns.read_text()
-    assert [c[0] for c in r.calls].count("mulai ulang dnsmasq") == 2, "dnsmasq dimulai ulang lagi untuk membuang akhiran baru"
+    assert [c[0] for c in r.calls].count("mulai ulang dnsmasq") == 2, "dnsmasq should be restarted once more to drop the new suffix"
     assert any(c[0] == "hapus resolver baru" for c in r.calls)
 
 
@@ -408,7 +408,7 @@ def test_set_refuses_unsafe_situations(env):
     env.nginx_ok = False
     with pytest.raises(D.DomainError, match="SEBELUM mengubah"):
         D.apply_set("test", FakeRunner())
-    assert not list((env.root / "backup").glob("domain-*")), "tidak ada cadangan bila gagal sebelum mulai"
+    assert not list((env.root / "backup").glob("domain-*")), "there should be no backup when it fails before it starts"
     env.nginx_ok = True
     out = D.apply_set("mycompany", FakeRunner(), confirm_warn=True)
     assert out["new"] == "mycompany"
@@ -434,7 +434,7 @@ def test_finish_removes_old_names_certs_dns_and_origin(env):
     assert "server_name untung.test demo.untung.test public-host.trycloudflare.com;" in u and "untung.lab" not in u
     assert "address=/lab/" not in env.dns.read_text() and "address=/test/" in env.dns.read_text()
     assert not (env.certs / "untung.lab.pem").exists() and not (env.certs / "untung.lab-key.pem").exists()
-    assert (env.certs / "untung.test.pem").read_text() == "cert:untung.test,demo.untung.test", "sertifikat dibuat ulang tanpa nama lama"
+    assert (env.certs / "untung.test.pem").read_text() == "cert:untung.test,demo.untung.test", "the certificate must be recreated without the old name"
     assert D.panel_origins() == ["https://panel.test"]
     assert [c[0] for c in r.calls] == ["mulai ulang dnsmasq", "hapus resolver lama"]
 
@@ -470,7 +470,7 @@ def test_rollback_restores_exact_bytes_and_removes_new_artifacts(env):
     out = D.apply_rollback(r)
     assert out["tld"] == "lab" and out["restored"] > 0
     after = {k: v for k, v in tree_hash(env).items() if "/backup/" not in k}
-    # resolver baru milik kita dihapus lewat sudo (dipalsukan: berkas uji dihapus manual di bawah)
+    # the new resolver that MacPanel made is removed through sudo (faked: the test file is removed by hand below)
     after.pop(str(env.resolver / "test"), None)
     assert after == before
     assert not (env.certs / "untung.test.pem").exists() and not (env.ops / "tld-old").exists()
@@ -529,16 +529,16 @@ def test_finish_cert_reissue_failure_is_not_fatal(env):
     out = D.apply_finish(FakeRunner())
     assert out["warn_certs"] == ["untung.test.pem"]
     assert not (env.ops / "tld-old").exists() and "untung.lab" not in (env.ops / "nginx/sites/untung.conf").read_text()
-    assert (env.certs / "untung.test.pem").read_text().startswith("cert:untung.test,demo.untung.test,untung.lab"), "sertifikat lama (memuat kedua nama) tetap dipakai"
+    assert (env.certs / "untung.test.pem").read_text().startswith("cert:untung.test,demo.untung.test,untung.lab"), "old certificate (both names) stays in use"
 
 
 def test_apache_vhost_answers_both_names_during_the_transition(env):
-    """nginx meneruskan Host apa adanya, jadi nama lama juga harus dikenal vhost (dulu: 403 dari vhost bawaan)."""
+    """nginx passes Host on as it is, so the vhost has to know the old name too (before: 403 from the default vhost)."""
     (env.ops / "apache/sites").mkdir(parents=True)
     (env.ops / "apache/sites/x.conf").write_text("<VirtualHost *:8080>\n  ServerName x.lab\n  ServerAlias *.x.lab\n</VirtualHost>\n")
     D.apply_set("test", FakeRunner())
     both = "<VirtualHost *:8080>\n  ServerName x.test\n  ServerAlias x.lab\n  ServerAlias *.x.test *.x.lab\n</VirtualHost>\n"
-    assert (env.ops / "apache/sites/x.conf").read_text() == both == D.rewrite(both, "lab", "test"), "ditulis ulang dua kali = sama"
+    assert (env.ops / "apache/sites/x.conf").read_text() == both == D.rewrite(both, "lab", "test"), "rewriting twice must give the same result"
     D.apply_finish(FakeRunner())
     assert (env.ops / "apache/sites/x.conf").read_text() == "<VirtualHost *:8080>\n  ServerName x.test\n  ServerAlias *.x.test\n</VirtualHost>\n"
 
@@ -588,7 +588,7 @@ def test_unreadable_cert_san_does_not_break_migration(env):
     assert D.wildcard_names("/nonexistent.pem", "lab", "test") == []
 
 
-# ---------------------------------------------------------------- pemulihan dari kegagalan di tengah jalan
+# ---------------------------------------------------------------- restoring after a failure halfway
 
 
 def boom(*a, **k):
@@ -597,8 +597,8 @@ def boom(*a, **k):
 
 @pytest.mark.parametrize("has_file", [True, False])
 def test_set_failure_at_the_last_step_leaves_no_half_migration(env, monkeypatch, has_file):
-    """tld dan tld-old ditulis sebelum --origin panel. Dulu tld-old tertinggal ("migrasi sebelumnya belum selesai") dan, di pemasangan lama tanpa
-    berkas tld, akhiran baru tetap berlaku padahal semua konfigurasi sudah kembali ke yang lama."""
+    """tld and tld-old are written before the panel's --origin. tld-old used to stay behind ("the previous migration is not finished") and, on an old
+    installation without a tld file, the new suffix stayed in effect although all configuration was already back to the old one."""
     if not has_file:
         D.tld_file().unlink()
     monkeypatch.setattr(D, "set_panel_origins", boom)
@@ -624,7 +624,7 @@ def test_rollback_skips_what_was_removed_during_the_transition(env):
     odd.unlink()
     D.apply_rollback(FakeRunner())
     assert D.current_tld() == "lab" and "untung.test" not in (env.ops / "nginx/sites/untung.conf").read_text()
-    assert not odd.exists(), "situs yang sudah Anda hapus tidak dihidupkan lagi"
+    assert not odd.exists(), "a site you removed must not be brought back"
 
 
 def test_rollback_can_be_repeated_after_nginx_refused(env):
@@ -643,10 +643,10 @@ def test_finish_checks_the_panel_before_touching_dns(env, monkeypatch):
     r = FakeRunner()
     with pytest.raises(D.DomainError, match="disengaja"):
         D.apply_finish(r)
-    assert r.calls == [], "dnsmasq dan /etc/resolver tidak boleh sudah berubah saat berkasnya dipulihkan"
+    assert r.calls == [], "dnsmasq and /etc/resolver must not have changed yet when the files are restored"
 
 
-# ---------------------------------------------------------------- suntingan selama masa transisi
+# ---------------------------------------------------------------- edits during the transition
 
 
 def site(env, name, text=None):
@@ -657,14 +657,14 @@ def site(env, name, text=None):
 
 
 def new_site(env, name, tld):
-    """Situs seperti yang dibuat `lab site add` selagi akhirannya `tld`."""
+    """A site as `lab site add` creates it while the suffix is `tld`."""
     for f in (f"{name}.{tld}.pem", f"{name}.{tld}-key.pem"):
         (env.certs / f).write_text(f"cert:{name}.{tld}")
     return site(env, name, SITE_PANEL.replace("{CERTS}", str(env.certs)).replace("panel.lab", f"{name}.{tld}").replace("9100", "3000"))
 
 
 def test_rollback_keeps_edits_made_during_the_transition(env):
-    """Dulu setiap berkas ditimpa cadangan: pengaturan situs, versi PHP, domain tambahan, compose, dan DNS yang diubah selama transisi hilang diam-diam."""
+    """A backup used to overwrite every file: site settings, PHP version, extra domains, compose and DNS changed during the transition were silently lost."""
     D.apply_set("test", FakeRunner())
     u = site(env, "untung")
     u.write_text(u.read_text().replace("root /srv/untung/public;", "root /srv/untung/public;\n    client_max_body_size 512m;").replace("untung.test demo", "untung.test toko.test demo"))
@@ -676,7 +676,7 @@ def test_rollback_keeps_edits_made_during_the_transition(env):
     t = u.read_text()
     assert "client_max_body_size 512m;" in t and ".test" not in t, t
     assert t.count("server_name untung.lab toko.lab demo.untung.lab public-host.trycloudflare.com;") == 2, t
-    assert (env.certs / "untung.lab.pem").read_text() == "cert:untung.lab,toko.lab,demo.untung.lab", "nama baru ikut di sertifikat"
+    assert (env.certs / "untung.lab.pem").read_text() == "cert:untung.lab,toko.lab,demo.untung.lab", "the new name should be in the certificate"
     assert compose.read_text() == "environment:\n  ROOT_URL: https://git.lab\n  NEW: '1'\n"
     assert env.dns.read_text() == DNSMASQ.replace("port=53\n", "port=53\nserver=127.0.0.1#5053\n")
     assert "/y</string>" in env.plist.read_text() and D.panel_origins() == ["https://panel.lab"]
@@ -684,7 +684,7 @@ def test_rollback_keeps_edits_made_during_the_transition(env):
 
 
 def test_rollback_brings_new_sites_along(env):
-    """Situs yang dibuat selama transisi dulu tertinggal di akhiran baru, yang tidak lagi dijawab DNS."""
+    """A site created during the transition used to be left on the new suffix, which DNS no longer answers."""
     D.apply_set("test", FakeRunner())
     p = new_site(env, "baru", "test")
     D.apply_rollback(FakeRunner())
@@ -707,7 +707,7 @@ def test_failed_rollback_leaves_the_transition_as_it_was(env):
 
 
 def test_paused_sites_follow_the_suffix(env):
-    """Situs yang dijeda (*.conf.disabled) dulu dilewati: sesudah `finish` sertifikatnya terhapus dan situsnya tidak pernah bisa diaktifkan lagi."""
+    """Paused sites (*.conf.disabled) used to be skipped: after `finish` their certificate was deleted and the site could never be enabled again."""
     p = new_site(env, "jeda", "lab")
     off = p.rename(p.with_name("jeda.conf.disabled"))
     first = off.read_text()
@@ -717,9 +717,9 @@ def test_paused_sites_follow_the_suffix(env):
     D.apply_rollback(FakeRunner())
     assert off.read_text() == first and not (env.certs / "jeda.test.pem").exists()
     D.apply_set("test", FakeRunner())
-    off.rename(p)  # diaktifkan selama transisi
+    off.rename(p)  # enabled during the transition
     D.apply_rollback(FakeRunner())
-    assert p.read_text() == first, "situs yang sama walau nama berkasnya berubah"
+    assert p.read_text() == first, "should be the same site although its file name changed"
     p.rename(off)
     D.apply_set("test", FakeRunner())
     D.apply_finish(FakeRunner())
@@ -727,7 +727,7 @@ def test_paused_sites_follow_the_suffix(env):
 
 
 def test_apache_serves_the_new_name_right_away_and_the_old_one_until_finish(env, monkeypatch):
-    """Dulu Apache tidak dimuat ulang (nama baru = 403 dari vhost bawaan), dan nama lama hilang dari vhost padahal nginx masih meneruskannya."""
+    """Before: Apache was not reloaded (new name = 403 from the default vhost), and the old name vanished from the vhost while nginx still passed it on."""
     graceful = []
     monkeypatch.setattr(D.apache, "graceful", lambda: graceful.append(1))
     d = env.ops / "apache/sites"
@@ -745,7 +745,7 @@ def test_apache_serves_the_new_name_right_away_and_the_old_one_until_finish(env,
 
 
 def test_extra_panel_origins_survive_a_suffix_change(env):
-    """install.sh menerima --origin tambahan (mis. nama Tailscale). Dulu `set` membuangnya, jadi panel menolak login dari alamat itu."""
+    """install.sh accepts an extra --origin (e.g. a Tailscale name). `set` used to drop it, so the panel refused logins from that address."""
     extra = "https://mesin.contoh.example"
     env.plist.write_text(env.plist.read_text().replace("https://panel.lab", f"https://panel.lab,{extra}"))
     D.apply_set("test", FakeRunner())
@@ -756,7 +756,7 @@ def test_extra_panel_origins_survive_a_suffix_change(env):
 
 @pytest.mark.parametrize("stop", [KeyboardInterrupt, SystemExit])
 def test_stopping_a_migration_halfway_undoes_it(env, monkeypatch, stop):
-    """Ctrl+C (KeyboardInterrupt) dan SIGTERM (SystemExit) bukan Exception: dulu konfigurasi tertinggal setengah berpindah tanpa penanda transisi."""
+    """Ctrl+C (KeyboardInterrupt) and SIGTERM (SystemExit) are not an Exception: the configuration used to be left half moved without a transition marker."""
     before = {k: v for k, v in tree_hash(env).items() if "/backup/" not in k}
 
     def interrupted(*a):

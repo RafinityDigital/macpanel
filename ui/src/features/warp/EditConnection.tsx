@@ -9,13 +9,13 @@ import { PasteFields, usePaste } from "./usePaste";
 
 interface Props {
   s: EgressSource;
-  /** Proxy sistem sedang menyala lewat koneksi ini. */
+  /** The system proxy is on through this connection. */
   carrying: boolean;
   onClose: () => void;
   onSaved: () => Promise<unknown>;
 }
 
-/** Ganti nama atau isi koneksi. Rahasia yang tersimpan tidak pernah dikirim ke browser, jadi kolomnya kosong dan kosong berarti tidak diubah. */
+/** Change the name or the contents of a connection. Stored secrets are never sent to the browser, so their fields are empty, and empty means unchanged. */
 export default function EditConnection({ s, carrying, onClose, onSaved }: Props) {
   const t = useT();
   const p = usePaste();

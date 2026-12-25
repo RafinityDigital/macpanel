@@ -1,5 +1,5 @@
-"""Cakupan "Semua aplikasi" (TUN). Skrip root dijalankan sungguhan oleh /bin/bash, tetapi sebagai akun biasa di folder sementara, dengan route,
-netstat, sudo, launchctl, dan inti mihomo palsu: tidak ada rute, DNS, atau layanan mesin ini yang disentuh."""
+"""The "All apps" coverage (TUN). The root scripts are really run by /bin/bash, but as a normal account in a temporary folder, with a fake route,
+netstat, sudo, launchctl and mihomo core: no route, DNS or service of this machine is touched."""
 
 import contextlib
 import hashlib
@@ -24,9 +24,9 @@ FAKES = {
     "chown": 'echo "$*" >>"$F/chown"',
     "sw_vers": "echo 27.3",
     "uname": "echo arm64",
-    # Seperti `pkill -KILL -U 0 -x macpanel-tun` di mesin nyata, tetapi hanya untuk inti tiruan milik tes ini.
+    # Like `pkill -KILL -U 0 -x macpanel-tun` on a real machine, but only for the fake core of this test.
     "pkill": '[ "$*" != "-KILL -U 0 -x macpanel-tun" ] || /usr/bin/pkill -KILL -f "^/bin/bash ${F%/f}/Library/MacPanelTun/macpanel-tun "; :',
-    "sudo": 'shift 3; exec "$@"',  # -n -u nobody <perintah>
+    "sudo": 'shift 3; exec "$@"',  # -n -u nobody <command>
     "stat": 'if [ "$2" = %u ]; then n=$(basename "$3"); [ -f "$F/owner-$n" ] && cat "$F/owner-$n" || echo 0; else /usr/bin/stat "$@"; fi',
     "pgrep": '[ "$*" = "-x dnscrypt-proxy" ] && [ -f "$F/doh" ] && echo 77',
     "ps": 'case "$*" in *"uid= -p 77"*) echo "  501" ;; *) exec /bin/ps "$@" ;; esac',
@@ -67,14 +67,14 @@ echo $$ >"$F/tun"
 trap 'rm -f "$F/tun"; exit 0' TERM
 while :; do sleep 0.1; done
 """
-WNET = "-inet -net 162.159.192.0/21 192.168.0.1"  # pintu masuk WARP
-SIX = "-reject -inet6 -net 2000::/3 ::1"  # aplikasi harus langsung tahu IPv6 tidak ada, supaya beralih ke IPv4
-PATIENCE = 4  # pengali batas tunggu: hanya menentukan kapan tes menyerah, bukan lamanya tes yang lulus. Mac yang sibuk butuh lebih dari 15 detik
+WNET = "-inet -net 162.159.192.0/21 192.168.0.1"  # the WARP entry point
+SIX = "-reject -inet6 -net 2000::/3 ::1"  # apps must know at once that there is no IPv6, so that they fall back to IPv4
+PATIENCE = 4  # multiplier for time limits: it only decides when a test gives up, not how long a passing test takes. A busy Mac needs more than 15 seconds
 FENCE = ["-reject -inet -net 0.0.0.0/1 127.0.0.1", "-reject -inet -net 128.0.0.0/1 127.0.0.1", "-reject -inet6 -net ::/1 ::1", "-reject -inet6 -net 8000::/1 ::1"]
 
 
 class Root:
-    """Sisi root dalam folder sementara."""
+    """The root side in a temporary folder."""
 
     def __init__(self, tmp):
         self.f, self.dir, self.bin = tmp / "f", tmp / "Library" / "MacPanelTun", tmp / "bin"
@@ -94,7 +94,7 @@ class Root:
             (self.f / k.replace("_", "-")).write_text(v + "\n" if v else "")
 
     def put(self):
-        """Isi folder seperti sesudah dipasang."""
+        """The folder contents as they are after installation."""
         for d in ("run", "box"):
             (self.dir / d).mkdir(parents=True)
         for n in ("tun", "stop", "remove"):
@@ -141,9 +141,9 @@ class Root:
         return int(f.read_text()) if f.exists() and f.read_text().strip() else 0
 
     def clean(self):
-        """Jaringan seperti semula dan tidak ada proses inti yang tertinggal."""
+        """The network is as it was and no core process is left behind."""
         pid = self.tun_pid()
-        if pid:  # mati, atau tinggal menunggu dipungut induknya yang macet
+        if pid:  # dead, or only waiting to be reaped by its stuck parent
             assert subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] in ("", "Z")
         assert self.routes() == []
         return True
@@ -153,15 +153,15 @@ class Root:
         return self
 
     def kill(self):
-        """Seperti launchd saat job mati: seluruh grup prosesnya dimatikan. Juga bila pengawasnya sudah mati lebih dulu: inti dan anak lain masih
-        hidup di grup yang sama (regresi 2026-12-24: tiap tes layanan beku meninggalkan satu proses inti tiruan)."""
+        """Like launchd when a job dies: its whole process group is killed. Also when the supervisor died earlier: the core and other children still live in
+        the same group (regression 2026-12-24: every test with a frozen service left one fake core process behind)."""
         for p in self.procs:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(p.pid, signal.SIGKILL)
             p.wait()
 
     def left(self, s=3):
-        """Proses yang masih memakai folder tes ini; "" bila bersih."""
+        """Processes that still use the folder of this test; "" when clean."""
         end = time.monotonic() + s * PATIENCE
         while True:
             out = subprocess.run(["pgrep", "-fl", str(self.dir.parent.parent)], capture_output=True, text=True).stdout.strip()
@@ -179,10 +179,10 @@ def root(tmp_path):
     r = Root(tmp_path)
     yield r
     r.kill()
-    assert r.left() == "", "tes meninggalkan proses"
+    assert r.left() == "", "the test left processes behind"
 
 
-# ---- percobaan
+# ---- the trial
 
 
 @pytest.mark.macos
@@ -197,14 +197,14 @@ def test_an_unconfirmed_trial_ends_by_itself_and_never_returns_at_boot(root):
     assert root.tun_pid() and 0 < root.status()["left"] <= 5
     root.wait("off", "timeout").ended()
     assert root.clean() and root.status()["changed"] == ""
-    root.start().ended()  # Mac dimulai ulang
+    root.start().ended()  # the Mac restarted
     assert root.clean() and root.status()["state"] == "off"
 
 
 @pytest.mark.macos
 def test_the_trial_ends_even_when_the_supervisor_hangs(root):
     root.put().trial(strict=True)
-    # Regresi 2026-12-23: tanpa rute khusus antarmuka, pagar ikut menolak Tailscale, VPN, dan inti sendiri.
+    # Regression 2026-12-23: without routes specific to an interface, the fence also rejected Tailscale, VPNs and the core itself.
     assert {*FENCE, SIX, WNET, "-inet -ifscope en1 default 192.168.0.1"} <= set(root.routes())
     root.proc.send_signal(signal.SIGSTOP)
     end = time.monotonic() + 15 * PATIENCE
@@ -218,7 +218,7 @@ def test_the_trial_ends_even_when_the_supervisor_hangs(root):
 def test_a_killed_supervisor_leaves_nothing_after_launchd_restarts_it(root):
     root.put().trial(strict=True)
     root.kill()
-    assert root.routes()  # pagar masih berdiri: lalu lintas ditahan, bukan bocor
+    assert root.routes()  # the fence still stands: traffic is held, not leaked
     root.start().ended()
     assert root.clean() and root.status()["reason"] == "interrupted"
 
@@ -256,7 +256,7 @@ def test_a_trial_that_cannot_work_changes_nothing(root, why, world):
 
 @pytest.mark.macos
 def test_connections_refused_right_after_the_routes_move_do_not_end_the_trial(root):
-    """Regresi 2026-12-23: dua uji pertama ditolak dalam 0,02 detik dan percobaan langsung dinyatakan gagal."""
+    """Regression 2026-12-23: the first two tests were refused within 0.02 seconds and the trial was declared failed at once."""
     root.put().set(late="3")
     root.trial()
     assert "gagal" not in (root.dir / "events.log").read_text()
@@ -310,7 +310,7 @@ def test_what_differs_afterwards_is_reported(root):
     assert root.status()["changed"] == "dns"
 
 
-# ---- sesudah dikonfirmasi
+# ---- after it is confirmed
 
 
 def kept(root, **kw):
@@ -348,7 +348,7 @@ def test_strict_mode_holds_when_the_connection_dies(root):
     kept(root, strict=True, eps=["203.0.113.9"])
     root.set(conn="000")
     root.wait("held", "dead")
-    time.sleep(3)  # jauh melewati batas 2 detik: tetap ditahan
+    time.sleep(3)  # far past the limit of 2 seconds: still held
     assert root.status()["state"] == "held" and root.tun_pid()
     assert set(FENCE) <= set(root.routes()) and "-inet -host 203.0.113.9 192.168.0.1" in root.routes() and "-inet -net 10.0.0.0/8 192.168.0.1" in root.routes()
     root.set(conn="204")
@@ -363,7 +363,7 @@ def test_strict_mode_holds_through_a_crash_with_no_gap(root):
     kept(root, strict=True)
     root.set(nostart="1")
     os.kill(root.tun_pid(), signal.SIGKILL)
-    assert {x for x in root.routes() if "-reject" in x} == {*FENCE, SIX}  # sudah berdiri sebelum pengawas sempat bereaksi
+    assert {x for x in root.routes() if "-reject" in x} == {*FENCE, SIX}  # already up before the supervisor had a chance to react
     root.wait("held", "crash")
     time.sleep(6)
     assert root.status()["state"] == "held" and {x for x in root.routes() if "-reject" in x} == {*FENCE, SIX}
@@ -376,7 +376,7 @@ def test_a_power_cut_does_not_leave_a_fence_that_exists_only_on_paper(root):
     kept(root, strict=True)
     os.kill(root.tun_pid(), signal.SIGKILL)
     root.kill()
-    root.set(routes="", nostart="1")  # rute hilang bersama reboot, catatannya tidak
+    root.set(routes="", nostart="1")  # the routes are gone with the reboot, their record is not
     (root.dir / "run" / "boot").write_text("boot-lama\n")
     root.start().wait("held", "tun_failed", s=30)
     assert root.routes()[:4] == FENCE
@@ -387,7 +387,7 @@ def test_after_boot_strict_mode_holds_before_anything_else(root):
     kept(root, strict=True)
     root.proc.send_signal(signal.SIGTERM)
     root.ended()
-    (root.f / "gw").unlink()  # jaringan belum siap
+    (root.f / "gw").unlink()  # the network is not ready yet
     root.start().wait("held", "no_network")
     assert root.routes() == FENCE
     root.set(gw="192.168.0.1")
@@ -398,7 +398,7 @@ def test_after_boot_strict_mode_holds_before_anything_else(root):
 def test_direct_paths_return_when_the_same_network_returns(root):
     kept(root, eps=["203.0.113.9"])
     (root.f / "gw").unlink()
-    root.set(routes="")  # macOS menghapus rute milik antarmuka yang putus
+    root.set(routes="")  # macOS removes the routes of an interface that goes away
     time.sleep(6)
     root.set(gw="192.168.0.1")
     end = time.monotonic() + 10 * PATIENCE
@@ -440,11 +440,11 @@ def test_direct_paths_follow_a_new_router(root):
     assert root.routes() == [SIX, WNET.replace("192.168.0.1", "10.1.1.1"), "-inet -host 203.0.113.9 10.1.1.1"]
 
 
-# ---- permintaan dari akun biasa
+# ---- requests from a normal account
 
 
 def parse(root, text):
-    """Hanya parse_request, dari skrip yang sama persis."""
+    """Only parse_request, from exactly the same script."""
     f = root.f / "req"
     f.write_bytes(text if isinstance(text, bytes) else text.encode())
     src = tun._part("tun.sh", root.over)
@@ -468,8 +468,8 @@ def test_a_valid_request_is_read_whole(root):
     "text",
     [
         "",
-        H,  # terpotong di tengah
-        H + "end",  # tanpa baris baru: juga terpotong
+        H,  # cut off in the middle
+        H + "end",  # without a newline: cut off too
         H + "end\nep 1.1.1.1\n",
         H.replace("40300", "22") + "end\n",
         H.replace("40300", "40399") + "end\n",
@@ -478,7 +478,7 @@ def test_a_valid_request_is_read_whole(root):
         H.replace("v2", "v1") + "end\n",
         H.replace(" 1 1\n", " 1 3\n") + "end\n",
         H.replace(" 1 1\n", " 1\n") + "end\n",
-        H.replace(" 1 1\n", " 1 2\n") + "end\n",  # terowongan WARP hanya untuk port WARP
+        H.replace(" 1 1\n", " 1 2\n") + "end\n",  # the WARP tunnel is only for the WARP port
         H.replace("trial", "set $(touch pwned)") + "end\n",
         H + "ep $(touch pwned)\nend\n",
         H + "ep 1.1.1.1;touch pwned\nend\n",
@@ -509,7 +509,7 @@ def test_old_and_replayed_requests_do_nothing(root):
     assert root.clean() and not (root.f / "tun").exists()
     root.trial()
     root.wait("off", "timeout").ended()
-    root.start().ended()  # permintaan yang sama masih ada di berkasnya
+    root.start().ended()  # the same request is still in its file
     assert root.clean() and root.status()["reason"] == "timeout"
 
 
@@ -525,7 +525,7 @@ def test_the_core_gets_only_the_port_and_excludes_what_must_stay_out(root):
     stop = rules.index("NETWORK,UDP,REJECT")
     for name in ("tailscaled", "mihomo", "tor", "gost", "CloudflareWARP", "mDNSResponder", "timed"):
         assert rules.index(f"PROCESS-NAME,{name},DIRECT") < stop
-    # Regresi 2026-12-24: DNS macOS keluar langsung dan dibelokkan operator jaringan.
+    # Regression 2026-12-24: macOS DNS went out directly and was redirected by the network operator.
     assert "dnsmasq" not in raw and "dnscrypt" not in raw
     assert rules.index("AND,((NETWORK,UDP),(DST-PORT,53)),dns-out") < rules.index("PROCESS-NAME,mDNSResponder,DIRECT")
     assert rules.index("PROCESS-NAME,tailscaled,DIRECT") < rules.index("AND,((NETWORK,UDP),(DST-PORT,53)),dns-out")
@@ -533,7 +533,7 @@ def test_the_core_gets_only_the_port_and_excludes_what_must_stay_out(root):
     assert not any(k in raw for k in ("external-controller", "listeners", "secret"))
 
 
-@pytest.mark.skipif(not os.access(mihomo.BIN, os.X_OK), reason="mihomo tidak terpasang")
+@pytest.mark.skipif(not os.access(mihomo.BIN, os.X_OK), reason="mihomo is not installed")
 def test_real_mihomo_accepts_the_configuration(root, tmp_path):
     root.put().trial()
     d = tmp_path / "mh"
@@ -542,7 +542,7 @@ def test_real_mihomo_accepts_the_configuration(root, tmp_path):
     assert r.returncode == 0, r.stdout[-300:]
 
 
-# ---- hentikan darurat, pasang, hapus
+# ---- emergency stop, install, remove
 
 
 def sh(root, path, **env):
@@ -643,9 +643,9 @@ def test_scripts_are_complete_and_change_their_revision_with_their_content(monke
 
 
 def test_root_scripts_never_reach_into_user_folders():
-    """Satu-satunya jalur milik akun biasa di skrip root adalah salinan mihomo yang sidik jarinya diperiksa saat memasang."""
+    """The only path in the root scripts that belongs to a normal account is the copy of mihomo whose fingerprint is checked during installation."""
     for n in ("tun", "stop", "remove"):
-        body = tun._part(f"{n}.sh", {"DIR": "/Library/MacPanelTun"})  # bukan tun.DIR: di tes itu folder sementara, yang bisa saja ada di bawah /Users
+        body = tun._part(f"{n}.sh", {"DIR": "/Library/MacPanelTun"})  # not tun.DIR: in tests that is a temporary folder, which can well be under /Users
         assert not re.search(r"/opt/homebrew|/Users/|\$HOME|~/|eval |source ", body), n
     assert tun.script("install").count("/opt/homebrew") == 1
 
@@ -653,14 +653,14 @@ def test_root_scripts_never_reach_into_user_folders():
 def test_shell_scripts_pass_shellcheck(tmp_path):
     exe = shutil.which("shellcheck")
     if not exe:
-        pytest.skip("shellcheck tidak terpasang")
+        pytest.skip("shellcheck is not installed")
     for n in ("tun", "stop", "remove"):
         f = tmp_path / f"{n}.sh"
         f.write_text(tun._part(f"{n}.sh", {}) + "\n")
         assert subprocess.run([exe, str(f)], capture_output=True, text=True).stdout == ""
 
 
-# ---- sisi lab (tanpa root)
+# ---- the lab side (without root)
 
 
 def write_status(state="off", reason="", port=40300, strict=False, nonce="", beat=None, **more):
@@ -725,26 +725,26 @@ def test_the_message_of_a_trial_goes_away_by_itself_but_a_kept_mode_that_failed_
 
 
 def test_off_clears_the_message_of_a_failed_or_expired_trial(lab, monkeypatch):
-    """Regresi 2026-12-23: pesan gagal dan peringatannya tidak bisa ditutup."""
+    """Regression 2026-12-23: the failure message and its warning could not be dismissed."""
     asked = lab({})
     for before in (("failed", "no_internet"), ("off", "timeout")):
         write_status(*before, port=40200, strict=False, nonce="0" * 16)
         assert tun.off()["reason"] == "stopped"
     assert len(asked) == 2
-    assert tun.off()["reason"] == "stopped" and len(asked) == 2, "tidak ada pesan lagi: tidak ada yang dikirim"
+    assert tun.off()["reason"] == "stopped" and len(asked) == 2, "no message left: nothing should be sent"
     write_status("failed", "crash", port=40200, strict=False, nonce="0" * 16)
     monkeypatch.setattr(tun, "loaded", lambda: False)
     assert tun.off()["state"] == "failed" and len(asked) == 2
 
 
 def test_turning_off_survives_another_request_written_over_it(lab):
-    """Berkas permintaannya hanya satu. Penyegaran langganan atau pindah koneksi yang menulis tepat sesudahnya dulu menelan perintah mati."""
+    """There is only one request file. A subscription refresh or a switch of connections that wrote right after it used to swallow the off command."""
     write_status("on")
     turns = []
 
     def root(_):
         turns.append(1)
-        if len(turns) == 1:  # proses lain, sebelum layanan root sempat membaca
+        if len(turns) == 1:  # another process, before the root service had a chance to read it
             tun._write(tun.request_text("set", 40300, nonce="f" * 16))
             return
         head = (tun.DIR / "box/request").read_text().split(" ")
@@ -842,7 +842,7 @@ def test_a_connection_in_use_by_all_apps_cannot_be_removed(lab, state, err_code)
 
 @pytest.mark.parametrize("state", ["on", "held", "trial", "waiting"])
 def test_a_connection_in_use_by_all_apps_cannot_be_stopped(lab, monkeypatch, state, err_code):
-    """Sama dengan menghapusnya: 45 detik tanpa internet, lalu semua aplikasi keluar tanpa proxy, padahal panel hanya berkata "dihentikan"."""
+    """The same as removing it: 45 seconds without internet, then all apps go out without a proxy, while the panel only says "stopped"."""
     stopped = []
     monkeypatch.setattr(P, "bootout", lambda sid, *a, **k: stopped.append(sid))
     write_status(state, port=40200)
@@ -857,7 +857,7 @@ def test_a_connection_in_use_by_all_apps_cannot_be_stopped(lab, monkeypatch, sta
 
 @pytest.fixture
 def moving(lab, monkeypatch):
-    """Cakupan yang menyala lewat port 40200. `bad` = {port: keadaan} yang dijawab sisi root bila diarahkan ke sana."""
+    """Coverage that is on through port 40200. `bad` = {port: state} that the root side answers when it is pointed there."""
     s = SimpleNamespace(bad={}, asked=[])
 
     def write(text):
@@ -874,7 +874,7 @@ def moving(lab, monkeypatch):
 
 @pytest.mark.parametrize("answer", [("waiting", "tun_failed"), ("held", "other_vpn"), ("waiting", "crash")])
 def test_a_switch_that_does_not_come_up_goes_back_to_the_connection_that_worked(moving, answer, err_code):
-    """Panduan: "Bila gagal, tetap ke koneksi lama". Dulu dijawab OK, dan tanpa mode ketat semua aplikasi keluar tanpa proxy."""
+    """The guide: "If that fails, it stays on the old one". It used to answer OK, and without strict mode all apps went out without a proxy."""
     moving.bad = {40010: answer}
     with pytest.raises(P.SourceError) as e:
         P.switch_to("tor")
@@ -885,7 +885,7 @@ def test_a_switch_that_does_not_come_up_goes_back_to_the_connection_that_worked(
 
 @pytest.mark.parametrize("state", ["on", "held", "waiting"])
 def test_all_apps_never_moves_to_a_connection_that_reaches_nothing(moving, monkeypatch, state, err_code):
-    """Penerus lokalnya menjawab, jadi dulu sisi root diarahkan ke sana; 45 detik kemudian semua aplikasi keluar tanpa proxy."""
+    """Its local forwarder answers, so the root side used to be pointed there; 45 seconds later all apps went out without a proxy."""
     write_status(state, port=40200)
     asked = []
     monkeypatch.setattr(P, "reaches", lambda port: asked.append(port), raising=False)
@@ -897,12 +897,12 @@ def test_all_apps_never_moves_to_a_connection_that_reaches_nothing(moving, monke
 
 def test_choosing_while_nothing_is_on_needs_no_internet(moving, monkeypatch):
     write_status("off", port=0)
-    monkeypatch.setattr(P, "reaches", lambda port: pytest.fail("tidak ada yang sedang lewat koneksi"), raising=False)
+    monkeypatch.setattr(P, "reaches", lambda port: pytest.fail("nothing is going through a connection"), raising=False)
     assert P.switch_to("tor") is False and P.active_id() == "tor" and moving.asked == []
 
 
 def test_a_switch_that_ended_all_apps_is_an_error(moving, err_code):
-    """Sisi root menyerah sama sekali (rute penahannya tidak bisa dipasang): tidak ada lagi yang bisa dikembalikan, tetapi jangan berkata OK."""
+    """The root side gives up completely (its holding routes cannot be installed): there is nothing left to go back to, but it must not say OK."""
     moving.bad = {40010: ("failed", "fence")}
     with pytest.raises(P.SourceError) as e:
         P.switch_to("tor")
@@ -922,7 +922,7 @@ def test_a_switch_the_root_side_never_answered_is_undone_there_too(moving, monke
     monkeypatch.setattr(tun, "send", send)
     with pytest.raises(P.SourceError):
         P.switch_to("tor")
-    assert P.active_id() == "a" and tun.status()["source"] == "a", "pilihan di panel dan jalur sebenarnya tidak boleh berbeda"
+    assert P.active_id() == "a" and tun.status()["source"] == "a", "the choice in the panel and the real path must not differ"
 
 
 def test_a_silent_root_side_is_not_reported_as_running(lab):
@@ -934,11 +934,11 @@ def test_a_silent_root_side_is_not_reported_as_running(lab):
 
 def test_requests_are_only_written_into_the_file_root_prepared(tmp_path, monkeypatch):
     with pytest.raises(P.SourceError):
-        tun._write("x")  # tidak terpasang: tidak membuat apa pun
+        tun._write("x")  # not installed: creates nothing
     assert not tun.DIR.exists()
     write_status()
     with pytest.raises(P.SourceError):
-        tun._write("x")  # foldernya bukan milik root
+        tun._write("x")  # the folder does not belong to root
     monkeypatch.setattr(tun, "ROOT_UID", os.getuid())
     tun._write("halo")
     assert (tun.DIR / "box" / "request").read_text() == "halo"
@@ -1031,7 +1031,7 @@ def test_udp_goes_through_only_when_the_connection_carries_it(root):
         root.wait("off", "timeout").ended()
 
 
-@pytest.mark.skipif(not os.access(mihomo.BIN, os.X_OK), reason="mihomo tidak terpasang")
+@pytest.mark.skipif(not os.access(mihomo.BIN, os.X_OK), reason="mihomo is not installed")
 def test_real_mihomo_accepts_the_configuration_with_udp(root, tmp_path):
     root.put().trial(link=1)
     d = tmp_path / "mh"
@@ -1040,7 +1040,7 @@ def test_real_mihomo_accepts_the_configuration_with_udp(root, tmp_path):
     assert r.returncode == 0, r.stdout[-300:]
 
 
-# ---- WARP memegang rutenya sendiri (link 2)
+# ---- WARP holds its own routes (link 2)
 
 
 def warp_kept(root, strict):
@@ -1056,10 +1056,10 @@ def test_warp_trial_waits_for_its_routes_and_runs_no_core(root):
     root.put().ask("trial", port=40000, link=2)
     root.start().wait("starting")
     time.sleep(1)
-    assert root.status()["state"] == "starting", "tanpa rute WARP belum menyala"
+    assert root.status()["state"] == "starting", "without its routes WARP is not on yet"
     root.set(warpif="utun6", inet="000")
     time.sleep(1.5)
-    assert root.status()["state"] == "starting", "rutenya ada tetapi belum meneruskan apa pun"
+    assert root.status()["state"] == "starting", "its routes exist but do not forward anything yet"
     root.set(inet="204")
     root.wait("trial")
     assert root.tun_pid() == 0 and SIX not in root.routes()
@@ -1074,7 +1074,7 @@ def test_strict_mode_holds_when_warp_drops_its_routes(root):
     (root.f / "warpif").unlink()
     root.wait("held", "dead")
     assert set(FENCE) <= set(root.routes())
-    root.set(warpif="utun9")  # tersambung lagi, boleh di antarmuka lain
+    root.set(warpif="utun9")  # connected again, possibly on another interface
     root.wait("on")
 
 
@@ -1084,7 +1084,7 @@ def test_without_strict_mode_a_dropped_warp_pauses_as_long_as_it_takes(root):
     (root.f / "warpif").unlink()
     root.wait("waiting", "dead")
     time.sleep(4)
-    assert root.status()["state"] == "waiting" and root.routes() == [], "tidak menyerah dan tidak meninggalkan rute"
+    assert root.status()["state"] == "waiting" and root.routes() == [], "must not give up and must not leave routes behind"
     root.set(warpif="utun6")
     root.wait("on")
 
@@ -1119,12 +1119,12 @@ def test_strict_mode_never_opens_a_gap_when_moving_between_warp_and_a_vpn(root):
     assert root.status()["link"] == 2
 
 
-# ---- sisi lab untuk WARP penuh
+# ---- the lab side for full WARP
 
 
 @pytest.fixture
 def full(lab, monkeypatch, tmp_path):
-    """WARP tiruan: mode dan pengecualiannya diingat, tidak ada warp-cli atau launchd yang dijalankan."""
+    """Fake WARP: its mode and exclusions are remembered, no warp-cli or launchd is run."""
     s = SimpleNamespace(mode="proxy", ips=set(), calls=[], online=True, asked=None, sys=[])
 
     def cli(args, timeout=20, run=None):
@@ -1199,7 +1199,7 @@ def test_exclusions_are_in_place_before_the_routes_move(full):
 
 @pytest.mark.parametrize("answer,online,why", [(("failed", "no_internet"), True, "no_internet"), (("trial", ""), False, "tailscale_lost")])
 def test_a_failed_warp_trial_gives_the_old_mode_back(full, monkeypatch, answer, online, why, err_code):
-    """Tailscale yang tadinya tersambung tidak boleh hilang: itu jalan masuk dari jauh."""
+    """A Tailscale that was connected must not disappear: it is the way in from outside."""
     asked = full.answer({"trial": answer})
     seen = iter([True])
     monkeypatch.setattr(warpfull, "tailscale_online", lambda: next(seen, online))
@@ -1228,7 +1228,7 @@ def test_moving_between_connections_moves_warp_with_it(full, monkeypatch):
     n = len(asked)
     assert tun.sync(udp=True) is False and len(asked) == n
     monkeypatch.setattr(warpfull, "carries_udp", lambda port, timeout=4: False)
-    assert tun.sync() is False, "tanpa pergantian server tidak diuji ulang"
+    assert tun.sync() is False, "must not be tested again without a change of server"
     assert tun.sync(udp=True) is True and asked[-1].split("\n")[0].endswith(" set 40200 0 0")
 
 
@@ -1238,13 +1238,13 @@ def test_the_guard_returns_warp_when_nobody_else_does(full):
     full.mode = "warp"
     write_status("on", port=40000, link=2, beat=now)
     assert warpfull.guard_once(now=now) == "ok"
-    write_status("on", port=40000, link=2, beat=now - 500)  # layanan root tidak memberi kabar
+    write_status("on", port=40000, link=2, beat=now - 500)  # the root service gives no sign of life
     assert warpfull.guard_once(now=now) == "waiting" and full.mode == "warp"
     assert warpfull.guard_once(now=now + 30) == "waiting"
     assert warpfull.guard_once(now=now + warpfull.GONE_S + 1) == "restored" and full.mode == "proxy"
     warpfull.save({"on": True, "at": now - 300, "listed_at": now})
     full.mode = "warp"
-    write_status("off", "timeout", port=40000, link=2, since=int(now))  # percobaan yang tidak dipertahankan
+    write_status("off", "timeout", port=40000, link=2, since=int(now))  # a trial that was not kept
     assert warpfull.guard_once(now=now) == "restored" and full.mode == "proxy"
     assert warpfull.guard_once(now=now) == "idle"
 
@@ -1252,7 +1252,7 @@ def test_the_guard_returns_warp_when_nobody_else_does(full):
 def test_the_guard_does_not_undo_a_start_that_has_not_reported_yet(full):
     now = time.time()
     warpfull.save({"on": True, "at": now, "listed_at": now})
-    write_status("off", "stopped", since=int(now) - 900)  # keadaan dari pemakaian sebelumnya
+    write_status("off", "stopped", since=int(now) - 900)  # state from an earlier use
     assert warpfull.guard_once(now=now + 1) == "waiting" and warpfull.is_on()
 
 
@@ -1267,11 +1267,11 @@ def test_the_guard_follows_new_tailscale_servers_and_keeps_the_owners_own_entrie
     assert warpfull.guard_once(now=now) == "refreshed" and full.ips == {"203.0.113.1", "203.0.113.2", "203.0.113.3", "198.51.100.7"}
     monkeypatch.setattr(warpfull, "servers", lambda nearby=True: [])
     warpfull.exclude()
-    assert "203.0.113.2" in full.ips, "daftar yang tidak terbaca tidak menghapus apa pun"
+    assert "203.0.113.2" in full.ips, "an unreadable list must not remove anything"
 
 
 def test_losing_the_network_never_shortens_the_exclusion_list(full, monkeypatch):
-    """Regresi 2026-12-24: Wi-Fi hilang, nama server pusat tidak terjawab, 60 alamat terhapus, dan Tailscale terputus lima menit."""
+    """Regression 2026-12-24: Wi-Fi dropped, the central server's name got no answer, 60 addresses were removed, and Tailscale was down for five minutes."""
     monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.1", "203.0.113.2"])
     warpfull.exclude()
     before = set(full.ips)
@@ -1292,7 +1292,7 @@ def test_only_public_tailscale_servers_are_excluded(monkeypatch):
     assert warpfull.servers() == []
 
 
-# ---- uji UDP
+# ---- UDP test
 
 
 @pytest.mark.parametrize("mood", ["echo", "silent", "refuse"])
@@ -1315,7 +1315,7 @@ def test_udp_support_is_measured_not_assumed(monkeypatch, mood):
             c.sendall(bytes([5, 7 if mood == "refuse" else 0, 0, 1, 0, 0, 0, 0]) + udp.getsockname()[1].to_bytes(2, "big"))
             if mood == "echo":
                 data, who = udp.recvfrom(2048)
-                assert data[:4] == b"\0\0\0\x01", "tujuan harus alamat IP, bukan nama"
+                assert data[:4] == b"\0\0\0\x01", "the target must be an IP address, not a name"
                 udp.sendto(data, who)
 
     threading.Thread(target=serve, daemon=True).start()
@@ -1342,7 +1342,7 @@ def test_a_running_vpn_from_an_older_release_is_reloaded_before_udp_is_measured(
 
 @pytest.mark.macos
 def test_paths_still_in_use_are_never_taken_away_when_moving(root):
-    """Regresi uji GitHub 2026-12-24: jalan WARP dicabut sekejap saat pindah koneksi, dan WARP butuh lebih dari 40 detik untuk pulih."""
+    """Regression 2026-12-24 (GitHub test): WARP's path was removed briefly during a connection switch, and WARP needed more than 40 seconds to recover."""
     root.put().trial(strict=True, eps=["203.0.113.9"])
     root.ask("confirm")
     root.wait("on")
@@ -1361,7 +1361,7 @@ def test_paths_still_in_use_are_never_taken_away_when_moving(root):
 
 @pytest.mark.parametrize("server", [True, False])
 def test_a_process_that_lags_behind_its_file_is_reloaded_once(lab, monkeypatch, server):
-    """Regresi uji nyata 2026-12-24: VLESS dan Trojan membawa UDP, tetapi mihomo tidak pernah memuat berkas yang mengizinkannya."""
+    """Regression 2026-12-24 (real test): VLESS and Trojan carry UDP, but mihomo never loaded the file that allows it."""
     lab({"trial": ("trial", "")})
     write_status()
     P.save({"active": "p", "sources": {"p": {"kind": "proxy", "port": 40301, "enabled": True}}})
@@ -1374,12 +1374,12 @@ def test_a_process_that_lags_behind_its_file_is_reloaded_once(lab, monkeypatch, 
     assert loads == [1] and tun.status()["udp"] is server
 
 
-# ---- perintah sistem yang menggantung
+# ---- system commands that hang
 
 
 @pytest.mark.macos
 def test_a_route_command_that_never_answers_does_not_stop_the_service(root):
-    """Regresi 2026-12-24: satu `route -n get` menggantung saat pindah ke WARP; status membeku dan semua permintaan berikutnya diabaikan."""
+    """Regression 2026-12-24: one `route -n get` hung while moving to WARP; the status froze and all later requests were ignored."""
     root.put().trial()
     root.ask("confirm")
     root.wait("on")
@@ -1412,8 +1412,8 @@ def test_a_frozen_service_is_killed_so_launchd_can_start_it_again(root):
     os.kill(root.proc.pid, signal.SIGSTOP)
     assert root.proc.wait(20) == -9
     assert "macet lebih dari 2 detik" in (root.dir / "events.log").read_text() and (root.dir / "run" / "kept").exists()
-    # Pengawasnya dimatikan paksa, jadi intinya tertinggal tanpa induk. launchd mematikan sisa grup proses job yang mati; itu sengaja tidak ditiru
-    # di sini, supaya terbukti layanan yang dinyalakan lagi membuang sendiri inti lama sebelum melanjutkan mode yang sudah dipertahankan.
+    # The supervisor is killed by force, so its core is left without a parent. launchd kills what remains of the process group of a dead job; that is not
+    # imitated here on purpose, to prove that a service that is started again discards the old core itself before it continues the mode that was already kept.
     assert root.alive(old)
     root.over["HANG"] = "60"
     (root.dir / "tun.sh").write_text(tun._part("tun.sh", root.over))
@@ -1441,12 +1441,12 @@ def test_a_stuck_service_can_be_set_up_again(lab, monkeypatch):
     assert tun.root_cmd(a, run=done) == 0 and runs == [1]
 
 
-# ---- menyiapkan ulang selagi menyala
+# ---- setting up again while on
 
 
 @pytest.fixture
 def setup(lab, monkeypatch):
-    """Sisi root tiruan untuk `lab tun setup`. Seperti install.sh, hasil pemasangannya selalu mati; `during` berjalan sesudah yang lama dihentikan."""
+    """Fake root side for `lab tun setup`. Like install.sh, what it installs is always off; `during` runs after the old one is stopped."""
     quiet = lambda: None  # noqa: E731
     s = SimpleNamespace(installs=0, fail="", stopped=True, trial=("trial", ""), asked=[], during=quiet, sent=quiet, nap=quiet, at={"port": 0, "strict": False, "link": 0})
 
@@ -1483,7 +1483,7 @@ def setup(lab, monkeypatch):
 @pytest.mark.parametrize("strict", [False, True])
 @pytest.mark.parametrize("stuck", [False, True])
 def test_setting_up_again_while_on_turns_the_same_connection_back_on(setup, monkeypatch, capsys, strict, stuck):
-    """Regresi 2026-12-24: menyiapkan ulang selagi menyala mematikan VPN tanpa berkata apa-apa, dan IP asli terlihat lagi."""
+    """Regression 2026-12-24: setting up again while on turned the VPN off without saying anything, and the real IP was visible again."""
     monkeypatch.setattr(warp, "is_strict", lambda *a: strict)
     setup.before(strict=strict, beat=time.time() - (500 if stuck else 0))
     assert setup.run() == 0 and setup.installs == 1
@@ -1496,7 +1496,7 @@ def test_setting_up_again_while_on_turns_the_same_connection_back_on(setup, monk
 
 @pytest.mark.parametrize("before", [None, ("off", ""), ("off", "stopped"), ("failed", "crash"), ("trial", ""), ("starting", "")])
 def test_setting_up_turns_nothing_on_that_was_not_on(setup, capsys, before):
-    """Pemasangan pertama, yang memang mati, dan percobaan macet yang belum pernah dipastikan: semuanya tetap berakhir mati."""
+    """A first installation, which is off anyway, and a stuck trial that was never confirmed: all of them still end up off."""
     if before:
         setup.before(*before, beat=time.time() - 500)
     assert setup.run() == 0 and setup.asked == [] and tun.status()["state"] == "off"
@@ -1505,7 +1505,7 @@ def test_setting_up_turns_nothing_on_that_was_not_on(setup, capsys, before):
 
 @pytest.mark.parametrize("why", ["held", "waiting", "answers", "dead", "warp_mode", "trial"])
 def test_setup_is_refused_when_what_is_on_could_not_come_back(setup, monkeypatch, why, err_code):
-    """Ditolak sebelum apa pun dihentikan: mode ketat yang sedang menahan akan terbuka, dan aplikasi keluar tanpa proxy."""
+    """Refused before anything is stopped: strict mode that is holding traffic would open, and apps would go out without a proxy."""
     setup.before(why if why in ("held", "waiting", "trial") else "on", answers=why != "answers")
     if why == "dead":
         monkeypatch.setattr(warp, "_port_serving", lambda sid, port, probe=False: False)
@@ -1520,7 +1520,7 @@ def test_setup_is_refused_when_what_is_on_could_not_come_back(setup, monkeypatch
 
 @pytest.mark.parametrize("then", ["off", "on"])
 def test_a_vpn_that_does_not_come_back_is_reported_until_it_is_dealt_with(setup, err_code, then):
-    """Browser di Mac yang sama terputus saat rutenya berpindah, jadi jawaban galatnya bisa tidak pernah sampai: keadaannya sendiri harus mengatakannya."""
+    """A browser on the same Mac is cut off when its routes move, so the error answer may never arrive: the state itself has to say it."""
     setup.before()
     setup.trial = ("failed", "no_internet")
     with pytest.raises(P.SourceError) as e:
@@ -1529,9 +1529,9 @@ def test_a_vpn_that_does_not_come_back_is_reported_until_it_is_dealt_with(setup,
     assert code == "err.tun.now_off" and err_code(args["reason"])[0] == "err.tun.no_internet"
     st = tun.shown()
     assert (st["state"], st["reason"], st["kept"]) == ("failed", "no_internet", True) and st["since"] > time.time() - 60
-    if then == "off":  # pesannya ditutup
+    if then == "off":  # its message is dismissed
         tun.off()
-    else:  # dinyalakan lagi sendiri
+    else:  # the user turns it on again
         setup.trial = ("trial", "")
         tun.trial(), tun.keep()
     assert tun.shown()["state"] == then and not tun.NOTE.exists()
@@ -1547,13 +1547,13 @@ def test_a_failed_setup_says_whether_the_vpn_is_still_on(setup, stopped, err_cod
     if stopped:
         assert (code, args) == ("err.tun.now_off", {"reason": "unduhan gagal"}) and (tun.shown()["state"], tun.shown()["reason"]) == ("failed", "setup")
     else:
-        assert str(e.value) == "unduhan gagal" and tun.shown()["state"] == "on", "yang lama tidak pernah dihentikan"
+        assert str(e.value) == "unduhan gagal" and tun.shown()["state"] == "on", "the old one must never have been stopped"
     assert "trial" not in setup.asked and tun.NOTE.exists() is stopped
 
 
 @pytest.mark.parametrize("when", ["during", "sent", "nap"])
 def test_turning_it_off_during_setup_wins(setup, capsys, when):
-    """Selagi dipasang, tepat sebelum permintaan percobaannya sampai (sisi root masih "mati", jadi tidak ada yang dikirim), atau selagi diperiksa."""
+    """While installing, right before its trial request arrives (the root side is still "off", so nothing is sent), or while it is being checked."""
     setup.before()
     setattr(setup, when, tun.off)
     assert setup.run() == 0 and "masih mati" in capsys.readouterr().out
@@ -1561,7 +1561,7 @@ def test_turning_it_off_during_setup_wins(setup, capsys, when):
 
 
 def test_the_trial_waits_for_launchd_and_dns_but_not_forever(monkeypatch):
-    """launchd menjalankan layanan yang baru dimuat sekali tanpa permintaan; permintaan yang tiba tepat saat ia selesai bisa terlewat."""
+    """launchd runs a newly loaded service once without a request; a request that arrives exactly when it finishes can be missed."""
     clock, runs, names = [0.0], iter(["\tpid = 77\n", "\tpid = 77\n"]), iter([set(), set()])
     monkeypatch.setattr(tun.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(tun.time, "sleep", lambda n: clock.__setitem__(0, clock[0] + n))
@@ -1583,8 +1583,8 @@ def test_a_connection_that_stops_answering_right_after_setup_is_not_kept(setup, 
 
 
 def test_a_setup_that_would_cut_remote_access_is_not_kept(setup, monkeypatch, err_code):
-    """Biasanya browser pengguna yang membuktikan panel masih terjangkau. Di sini tidak ada browser, jadi Tailscale yang diperiksa."""
-    monkeypatch.setattr(warpfull, "tailscale_online", lambda: True)  # sebelum disiapkan ulang
+    """Normally the user's browser proves that the panel can still be reached. There is no browser here, so Tailscale is checked."""
+    monkeypatch.setattr(warpfull, "tailscale_online", lambda: True)  # before setting up again
     monkeypatch.setattr(warpfull, "wait_tailscale", lambda: False)
     setup.before()
     with pytest.raises(P.SourceError) as e:
@@ -1600,7 +1600,7 @@ def test_other_pages_see_it_starting_while_it_is_set_up_again(setup):
 
 
 def test_a_setup_that_died_halfway_is_not_silent(setup):
-    """Panel dimulai ulang atau batas waktunya habis di tengah jalan: tidak ada lagi yang menyalakannya, jadi harus terlihat."""
+    """The panel restarted or its time limit ran out halfway: nothing is left to turn it on again, so that has to be visible."""
     p = subprocess.Popen(["/usr/bin/true"])
     p.wait()
     setup.before("off", "emergency")
@@ -1608,12 +1608,12 @@ def test_a_setup_that_died_halfway_is_not_silent(setup):
     tun.NOTE.write_text(json.dumps({"pid": p.pid, "at": int(time.time())}))
     assert (tun.shown()["state"], tun.shown()["reason"], tun.shown()["kept"]) == ("failed", "interrupted", True)
     setup.before()
-    assert tun.shown()["state"] == "on", "yang benar-benar menyala tidak ditimpa catatan lama"
+    assert tun.shown()["state"] == "on", "an old record must not overwrite what is really on"
 
 
 @pytest.mark.parametrize("comes_back", [True, False])
 def test_setting_up_again_takes_warp_along(full, setup, comes_back):
-    """WARP sebagai terowongan penuh: penjaganya tidak boleh mengembalikannya ke mode Proxy di tengah penyiapan ulang, hanya sesudah gagal."""
+    """WARP as a full tunnel: its guard must not put it back into Proxy mode in the middle of setting up again, only after a failure."""
     seen = []
     full.mode = "warp"
     warpfull.save({"on": True, "at": 1})
@@ -1632,7 +1632,7 @@ def test_setting_up_again_takes_warp_along(full, setup, comes_back):
 
 @pytest.mark.macos
 def test_the_real_scripts_bring_the_vpn_back_after_being_set_up_again(root, lab, monkeypatch, capsys):
-    """tun.sh dan install.sh yang asli, dengan launchd tiruan: menyala, dipasang ulang, lalu menyala lagi di port yang sama."""
+    """The real tun.sh and install.sh, with a fake launchd: on, installed again, then on again at the same port."""
     kept(root, port=40200)
     script, write = tun.script, tun._write
     Path(root.over["LOCAL"]).write_bytes(root.core)
@@ -1648,7 +1648,7 @@ def test_the_real_scripts_bring_the_vpn_back_after_being_set_up_again(root, lab,
         root.proc.send_signal(signal.SIGTERM)  # launchctl bootout
         root.proc.wait(20)
         r = subprocess.run(["/bin/bash", "-c", argv[-1]], env={"PATH": "/usr/bin:/bin", "SUDO_UID": "501"}, **kw)
-        assert root.status()["state"] == "off" and root.clean(), "install.sh selalu berakhir mati"
+        assert root.status()["state"] == "off" and root.clean(), "install.sh must always end up off"
         root.start().ended()  # RunAtLoad
         return r
 
@@ -1658,7 +1658,7 @@ def test_the_real_scripts_bring_the_vpn_back_after_being_set_up_again(root, lab,
 
 
 def test_switching_back_to_warp_does_not_touch_an_exclusion_list_that_is_already_good(full, monkeypatch):
-    """Regresi 2026-12-24: tiap alamat yang ditambah atau dihapus membuat WARP menyambung ulang, dan urutan relay terdekat selalu berubah."""
+    """Regression 2026-12-24: every address added or removed made WARP reconnect, and the order of the nearest relays changes all the time."""
     asked = []
     monkeypatch.setattr(warpfull, "servers", lambda nearby=True: asked.append(nearby) or (["203.0.113.1", "203.0.113.2"] if nearby else ["203.0.113.1"]))
     warpfull.exclude()
@@ -1668,7 +1668,7 @@ def test_switching_back_to_warp_does_not_touch_an_exclusion_list_that_is_already
 
 
 def test_rotating_control_addresses_do_not_change_the_list(full, monkeypatch):
-    """Regresi 2026-12-24: DNS memberi alamat server pusat bergantian, dan tiap alamat baru membuat WARP menyambung ulang."""
+    """Regression 2026-12-24: DNS gives the central server's addresses in turns, and every new address made WARP reconnect."""
     monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.1", *warpfull.CONTROL_NETS])
     warpfull.exclude()
     assert set(warpfull.CONTROL_NETS) <= full.ips
@@ -1692,7 +1692,7 @@ def test_the_list_is_not_changed_while_the_network_is_moving(full):
 
 @pytest.mark.macos
 def test_encrypted_dns_is_restarted_after_every_route_change(root):
-    """Terukur 2026-12-24: tanpa ini DNS terenkripsi diam 10-20 detik sesudah pindah koneksi."""
+    """Measured 2026-12-24: without this, encrypted DNS is silent for 10-20 seconds after a switch of connections."""
     root.set(doh="1")
     calls = lambda: (root.f / "launchctl").read_text().count("kickstart -k gui/501/com.macminiops.doh") if (root.f / "launchctl").exists() else 0  # noqa: E731
     root.put().trial()

@@ -1,4 +1,4 @@
-"""lab pkg: Homebrew yang gagal dibaca bukan "tidak terpasang", "tidak ada layanan berjalan", atau "tidak ada pustaka yang tidak terpakai"."""
+"""lab pkg: a Homebrew that could not be read is not "not installed", "no running services" or "no unused libraries"."""
 
 import json
 from types import SimpleNamespace
@@ -20,7 +20,7 @@ OUT = {"info": INFO, "leaves": "bat\n", "services": "Name Status User File\n", "
 
 @pytest.fixture
 def brew(monkeypatch, tmp_path):
-    """Homebrew tiruan; `broken` = anak perintah yang gagal (kode 1, tanpa keluaran)."""
+    """Fake Homebrew; `broken` = subcommands that fail (code 1, without output)."""
     st = SimpleNamespace(broken=set(), streams=[])
 
     def sh(cmd, **kw):
@@ -45,7 +45,7 @@ def args(name=None, **kw):
 @pytest.mark.parametrize("sub", ["info", "services", "leaves"])
 @pytest.mark.parametrize("kw", [{"yes": True}, {"dry_run": True, "json": True}])
 def test_remove_stops_when_homebrew_cannot_be_read(brew, capsys, sub, kw):
-    """`brew services list` yang gagal dulu berarti "tidak ada layanan berjalan", dan `brew info` yang gagal berarti "tidak terpasang"."""
+    """A failed `brew services list` used to mean "no running services", and a failed `brew info` used to mean "not installed"."""
     brew.broken = {sub}
     with pytest.raises(SystemExit) as e:
         pkg.remove(args("bat", **kw))
@@ -71,7 +71,7 @@ def test_a_readable_homebrew_still_works(brew, capsys):
 
 
 def test_brewfile_that_cannot_be_written_is_reported_after_the_uninstall(brew, monkeypatch, capsys):
-    """Paketnya sudah terhapus: jangan traceback, dan jangan menulis bahwa penghapusannya gagal."""
+    """The package is already removed: no traceback, and do not write that the removal failed."""
 
     def denied(*a, **k):
         raise PermissionError(13, "Permission denied")

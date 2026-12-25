@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("Ringkasan: situs mati terbaca di judul walau semua layanan berjalan, dan barisnya membuka situs itu", async () => {
+it("Overview: a site that is down shows in the heading even when all services are running, and its row opens that site", async () => {
   gets["/api/services"] = { services: [svc("nginx", "running")] };
   gets["/api/alerts"] = { alerts: [{ id: "site-toko", level: "bad", code: "site.down", args: { host: "toko.lab" }, title: "toko.lab mati", detail: "", link: "#/website" }], at: 1 };
   render(<Overview />);
@@ -42,13 +42,13 @@ it("Ringkasan: situs mati terbaca di judul walau semua layanan berjalan, dan bar
   expect(document.querySelector(".hero-todo a")!.getAttribute("href")).toBe("#/website/toko");
 });
 
-it("Ringkasan: tanpa layanan terpasang tidak mengaku semuanya berjalan", async () => {
+it("Overview: without installed services it does not claim that everything is running", async () => {
   gets["/api/services"] = { services: [svc("nginx", "not_installed")] };
   render(<Overview />);
   await waitFor(() => expect(title()).toBe(t("ov.nosvc")));
 });
 
-it("Aplikasi: layanan yang tidak bisa dipasang dari panel mengatakannya, bukan baris tanpa tombol", async () => {
+it("Apps: a service that cannot be installed from the panel says so, instead of a row without a button", async () => {
   gets["/api/services"] = { services: [svc("netdata", "not_installed"), svc("memcached", "not_installed", true)] };
   render(<Apps sub="" />);
   await waitFor(() => expect(document.getElementById("app-netdata")).toBeTruthy());
@@ -56,7 +56,7 @@ it("Aplikasi: layanan yang tidak bisa dipasang dari panel mengatakannya, bukan b
   expect(document.getElementById("app-memcached")!.textContent).not.toContain(t("apps.noInstall"));
 });
 
-it("Aplikasi: dialog hapus menyebut akibat yang khas bagi aplikasi itu", async () => {
+it("Apps: the remove dialog names the consequences specific to that app", async () => {
   gets["/api/services"] = { services: [svc("cloudflared", "running", true), svc("mailpit", "running", true)] };
   render(<Apps sub="" />);
   const remove = (id: string) => [...document.getElementById(`app-${id}`)!.querySelectorAll("button")].find((b) => b.textContent!.trim().startsWith(t("apps.remove")))!;
@@ -68,7 +68,7 @@ it("Aplikasi: dialog hapus menyebut akibat yang khas bagi aplikasi itu", async (
   expect((await screen.findByRole("dialog")).textContent).not.toContain(t("apps.rm.cloudflared"));
 });
 
-it("Database: hasil dump menempel di layar, bisa ditutup, dan fokus tidak jatuh ke <body>", async () => {
+it("Databases: the result of a dump sticks to the screen, can be closed, and the focus does not fall to <body>", async () => {
   gets["/api/services"] = { services: [svc("mysql", "running")] };
   gets["/api/db"] = { databases: { mariadb: [], mysql: ["toko"], pgsql: [] }, system: ["dev"] };
   gets["/api/db/sizes"] = { sizes: {} };
@@ -82,35 +82,35 @@ it("Database: hasil dump menempel di layar, bisa ditutup, dan fokus tidak jatuh 
   expect(document.activeElement!.id).toBe("main");
 });
 
-it("Redis: memori memakai satuan dan desimal panel", async () => {
+it("Redis: memory uses the units and decimals of the panel", async () => {
   gets["/api/redis/info"] = { dbsize: 3, used_memory: "4.10M", maxmemory: "0B" };
   gets["/api/redis/scan"] = { keys: [], more: false };
   render(<RedisBrowser />);
   expect(await screen.findByText(/4,1 MB/)).toBeTruthy();
 });
 
-it("Trafik: log yang masih kosong menampilkan penjelasan, bukan tiga judul tanpa isi", async () => {
+it("Traffic: a log that is still empty shows an explanation, not three headings without content", async () => {
   gets["/api/sites/toko/stats"] = { exists: true, requests: 0, bytes: 0, status: {}, days: [], paths: [], ips: [], note: "" };
   render(<Traffic name="toko" />);
   expect(await screen.findByText(t("dev.traffic.none"))).toBeTruthy();
   expect(screen.queryByText(t("dev.traffic.topPages"))).toBeNull();
 });
 
-it("Trafik: tanggal dari log nginx dan jumlah barisnya mengikuti bahasa UI", async () => {
+it("Traffic: the date from the nginx log and the number of lines follow the UI language", async () => {
   gets["/api/sites/toko/stats"] = { exists: true, requests: 5, bytes: 10, status: { "2xx": 5 }, days: [{ day: "24/Dec/2026", n: 5 }], paths: [], ips: [], note: "dari 200000 baris terakhir log" };
   render(<Traffic name="toko" />);
   expect(await screen.findByText("24 Des")).toBeTruthy();
   expect(document.body.textContent).toContain("200.000 ");
 });
 
-it("Ringkasan: peringatan disk dan backup punya tautan ke tempat membereskannya", async () => {
+it("Overview: the disk and backup alerts link to the place where they can be fixed", async () => {
   gets["/api/services"] = { services: [svc("nginx", "running")] };
   gets["/api/system"] = { ...(gets["/api/system"] as object), disk: 91, backup: { at: 1, local_only: true } };
   render(<Overview />);
   await waitFor(() => expect([...document.querySelectorAll(".callout a")].map((a) => a.getAttribute("href"))).toEqual(["#/sistem/disk", "#/backup"]));
 });
 
-it("Redis: dialog hapus menyebut kunci dan akibatnya", async () => {
+it("Redis: the delete dialog names the key and the consequences", async () => {
   gets["/api/redis/info"] = { dbsize: 1, used_memory: "1.00M", maxmemory: "0B" };
   gets["/api/redis/scan"] = { keys: [{ key: "sesi:abc", type: "hash", ttl: -1 }], more: false };
   render(<RedisBrowser />);
@@ -120,7 +120,7 @@ it("Redis: dialog hapus menyebut kunci dan akibatnya", async () => {
   expect(dialog.textContent).toContain(t("db.rd.delBody", { db: "0" }));
 });
 
-it("Webhook: langkah ditulis dengan namanya, bukan id internal", async () => {
+it("Webhook: steps are written with their name, not the internal id", async () => {
   gets["/api/sites/toko/hook"] = { configured: false };
   render(<Webhook name="toko" steps={[{ id: "git_pull", label: "Tarik perubahan terbaru" }]} />);
   await screen.findByText(t("ops.wh.enable"));

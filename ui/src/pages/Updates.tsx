@@ -21,12 +21,12 @@ interface Resp {
 }
 
 const JOB = "update_apply ";
-/** Sama dengan PANEL_UPDATE di cli/labcli/update.py. `make deploy` tidak cukup: ia membangun ulang kode yang sudah ada, tidak mengambil versi baru. */
+/** Same as PANEL_UPDATE in cli/labcli/update.py. `make deploy` is not enough: it rebuilds the code that is already there, it does not fetch a new version. */
 export const PANEL_UPDATE = "cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes";
-/** null = tidak memasang otomatis; "" = memasang; selain itu alasan pemasangan sedang berhenti. */
+/** null = does not install automatically; "" = installs; anything else is the reason installs have stopped. */
 type AutoMode = null | "" | "hold" | "backup";
 
-/** Target pembaruan yang sedang antre/berjalan (dari tab atau perangkat mana pun) -> statusnya. */
+/** Update targets that are queued/running (from any tab or device) -> their status. */
 function useRunning(onFinished: () => void): Map<string, string> {
   const jobs = useTrackedJobs();
   const running = new Map(jobs.filter((j) => isActive(j.status) && j.action?.startsWith(JOB)).map((j) => [j.action!.slice(JOB.length), j.status]));
@@ -45,10 +45,10 @@ function useRunning(onFinished: () => void): Map<string, string> {
 
 const PAGE_KEY: Record<string, string> = { runtime: "nav.runtimes", database: "nav.databases", aplikasi: "nav.apps", "sistem/terpasang": "ops.up.page.installed" };
 
-/** `sub` = nama paket dari alamat (#/pembaruan/gh, tautan dari Sistem > Paket): tab dan pencarian langsung ke paket itu. */
+/** `sub` = the package name from the address (#/pembaruan/gh, a link from System > Packages): tab and search go straight to that package. */
 export default function Updates({ sub = "" }: { sub?: string }) {
   const t = useT();
-  // Server menyimpan hasil cek 30 menit; tombol Cek sekarang dan selesai memperbarui meminta cek segar (?fresh=1).
+  // The server keeps a check result for 30 minutes; the Check again button and a finished update ask for a fresh check (?fresh=1).
   const fresh = useRef(false);
   const { data, error, loading, reload } = useLoad(() => {
     const f = fresh.current;
@@ -65,7 +65,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
   const items = useMemo(() => data?.updates ?? [], [data]);
   const auto = usePoll(() => get<AutoStatus>("/api/updates/auto"), 30_000);
   const autoOn: AutoMode = !auto.data?.enabled || auto.data.mode !== "install" ? null : auto.data.hold ? "hold" : auto.data.backup_ok ? "" : "backup";
-  // Daftar dimuat ulang tiap satu pembaruan selesai, juga yang dimulai dari tab lain atau oleh pembaruan otomatis.
+  // The list is reloaded whenever one update finishes, also one started from another tab or by the automatic update.
   const running = useRunning(recheck);
   const runId = auto.data?.last?.id ?? 0;
   const seenRun = useRef(runId);
@@ -76,7 +76,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
   }, [runId]);
   const goal = linkedUpdate(items, sub);
   const tab: Tab = picked ?? goal.tab;
-  // Hanya untuk tampilan pertama; setelah pengguna memilih tab sendiri, daftar tidak lagi disaring ke paket dari tautan.
+  // Only for the first view; once the user picks a tab, the list is no longer filtered to the package from the link.
   const q0 = picked === null ? goal.q : "";
   const counts = useMemo(() => tabCounts(items), [items]);
   const facets = [{ id: "all", label: t("ops.up.k.all"), count: counts.all }, ...TAB_KINDS.map((k) => ({ id: k, label: t(`ops.up.k.${k}`), count: counts[k] }))];
@@ -264,7 +264,7 @@ function UsedBy({ names }: { names?: string[] }) {
   );
 }
 
-/** Pemakai pustaka yang sendiri punya pembaruan (bukan pustaka): memperbarui mereka ikut menaikkan pustaka itu. */
+/** Users of a library that have an update themselves (and are not libraries): updating them raises that library too. */
 function upgradableUsers(u: U, items: readonly U[]): string[] {
   const outdated = new Set(items.filter((x) => x.kind !== "lib" && x.upgradable).map((x) => x.name));
   const users = u.used_by ?? [];
@@ -272,7 +272,7 @@ function upgradableUsers(u: U, items: readonly U[]): string[] {
 }
 
 type Held = Pick<U, "blocked_by" | "blocked_libs" | "needs">;
-/** Alasan pustaka ditahan pin atau menunggu paket lain, sama di tab Pustaka dan di rencana. */
+/** The reason a library is held by a pin or waits for another package, the same in the Libraries tab and in the plan. */
 function heldText(u: Held, t: ReturnType<typeof useT>): string {
   if (u.needs?.length) return t("ops.up.skip.needs", { names: u.needs.join(", ") });
   const names = (u.blocked_by ?? []).join(", ");
@@ -380,7 +380,7 @@ function Rows({ title, rows }: { title: string; rows: PlanRow[] }) {
   );
 }
 
-/** Rencana lengkap dari server sebelum konfirmasi: semua yang berubah, termasuk yang tidak diminta, dan apakah backup akan dibuat. */
+/** The complete plan from the server before confirming: everything that changes, including what was not asked for, and whether a backup will be made. */
 function PlanView({ target, plan, err, agreed, onAgree }: { target: string; plan: Plan | null; err: string; agreed: boolean; onAgree: (v: boolean) => void }) {
   const t = useT();
   if (err) return <p className="alert alert-warn">{t("ops.up.plan.err", { msg: err })}</p>;
@@ -442,7 +442,7 @@ function UpgradeDialog({ pick, items, onClose }: { pick: U | "libs"; items: U[];
       live = false;
     };
   }, [target, wantPlan]);
-  // Tidak ada konfirmasi buta: tombol baru hidup setelah rencananya tampil dan, tanpa backup, setelah disetujui dengan tegas.
+  // No blind confirmation: the button only becomes active once the plan is shown and, without a backup, once it has been explicitly approved.
   const gate = plan ? planGate(plan) : "no";
   const blocked = wantPlan && (gate === "no" || (gate === "agree" && !agreed));
   return (

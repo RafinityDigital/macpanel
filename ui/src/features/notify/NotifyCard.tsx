@@ -9,8 +9,8 @@ import { useNoteExpire } from "../ui/useExpire";
 import { focusIn } from "../ui/useStep";
 import { genTopic, lastText, serverError, topicError, type NotifyCfg } from "./model";
 
-// Ikon BellRing: kartu ini tentang pesan ke ponsel, jadi lonceng relevan dengan isinya.
-// Topik adalah rahasia: dikirim ke server sekali lalu tidak pernah dibaca balik; yang tampil hanya "sudah diisi".
+// BellRing icon: this card is about messages to the phone, so a bell matches the content.
+// The topic is a secret: it is sent to the server once and never read back; all that shows is "Already set".
 
 type Note = { tone: "ok" | "bad" | "warn"; text: string } | null;
 
@@ -42,7 +42,7 @@ export default function NotifyCard() {
     try {
       await post<NotifyCfg>("/api/notify", extra);
       if (typeof extra.topic === "string") setShown(extra.topic);
-      // Hanya isian yang ikut dikirim yang dikosongkan: menyalakan atau mematikan tidak membuang yang sedang diketik.
+      // Only the fields that were sent are cleared: turning it on or off does not discard what is being typed.
       if ("server" in extra) setServer(null);
       if ("topic" in extra) setTopic("");
       if ("min" in extra) setMin(null);
@@ -61,7 +61,7 @@ export default function NotifyCard() {
     if (server !== null) body.server = srv.trim();
     if (topic !== "") body.topic = topic;
     if (min !== null) body.min = min;
-    // Pengaturan pertama menyimpan bahasa yang ditawarkan, walau pilihannya tidak disentuh.
+    // The first setup saves the offered language, even when the choice was not touched.
     if (lang !== null || c?.lang === "") body.lang = msgLang;
     save(body, topic !== "" ? t("settings.notify.savedTopic") : t("settings.notify.saved"));
   };

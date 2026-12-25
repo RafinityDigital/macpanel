@@ -1,6 +1,5 @@
-# Audit tata letak panel: login ke instance uji bila perlu, buka tiap halaman di satu lebar layar,
-# jalankan layout-audit.js, dan tambahkan temuannya ke berkas JSON. Dijalankan lewat exec() di sesi
-# browser-harness yang menyediakan js(), cdp(), new_tab(), wait_for_load(). Lihat README.md.
+# Audit of the panel layout: sign in to a test instance when needed, open every page at one screen width, run layout-audit.js, and add its findings to a JSON
+# file. Runs through exec() in a browser-harness session that provides js(), cdp(), new_tab(), wait_for_load(). See README.md.
 import time, json, os, re, hmac, hashlib, struct, base64
 
 HERE = os.environ.get("LAYOUT_AUDIT_DIR", os.path.expanduser("~/MacPanel/server/panel/ui/scripts/layout-audit"))
@@ -44,7 +43,7 @@ def ensure_login(user):
 
 
 def emulate(w, h, touch=None):
-    """Lebar < 760 dianggap HP: layar sentuh (pointer coarse, tanpa hover) seperti iPhone Safari."""
+    """A width < 760 counts as a phone: a touch screen (pointer coarse, no hover) like Safari on an iPhone."""
     touch = w < 760 if touch is None else touch
     cdp("Emulation.setDeviceMetricsOverride", width=w, height=h, screenWidth=w, screenHeight=h, deviceScaleFactor=2 if touch else 1, mobile=touch)
     cdp("Emulation.setTouchEmulationEnabled", enabled=touch, maxTouchPoints=5)
@@ -53,7 +52,7 @@ def emulate(w, h, touch=None):
 
 
 def set_theme(theme):
-    """Klik tombol tema di bilah atas sampai data-theme sesuai (localStorage saja tidak mengganti tema)."""
+    """Click the theme button in the top bar until data-theme matches (localStorage alone does not change the theme)."""
     for _ in range(4):
         if js("document.documentElement.dataset.theme") == theme:
             return True
@@ -88,7 +87,7 @@ def audit_width(w, h, out_path, user="uitesta", pages=PAGES, theme=None, touch=N
 
 
 def summarize(path):
-    """Jumlah temuan per jenis (TUMPUK, LUBER, ...) untuk membandingkan JSON sebelum dan sesudah."""
+    """Number of findings per kind (TUMPUK, LUBER, ...), to compare the JSON from before and after."""
     from collections import Counter
     c = Counter(str(x).split(" ")[0] for v in json.load(open(path)).values() for x in v)
     return dict(sorted(c.items()))

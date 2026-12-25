@@ -19,7 +19,7 @@ func TestDiskImagesAndReleasedDisksAreNotVanishedDisks(t *testing.T) {
 	})
 	o.App.Store.SetSetting("vol_released", `{"/Volumes/Lepas":`+itoa(at+5)+`,"/Volumes/Putus":`+itoa(at-5)+`}`)
 	if got := overview.RecentVolumes(o.App); len(got) != 1 || got[0].Name != "Putus" {
-		t.Fatalf("hanya disk yang putus sendiri: %+v", got)
+		t.Fatalf("only the disk that dropped off by itself: %+v", got)
 	}
 }
 

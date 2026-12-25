@@ -56,34 +56,34 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("aturan pilihan", () => {
-  it("kunci dicari di teks yang ditempel, juga saat baris-barisnya tergabung", () => {
+describe("selection rules", () => {
+  it("the key is searched for in the pasted text, also when its lines are joined", () => {
     expect(extractKey(`# created: x# public key: age1abc${KEY}`)).toBe(KEY);
     expect(extractKey(` ${KEY}\n`)).toBe(KEY);
-    expect(extractKey("salah")).toBe("salah"); // ditolak server dengan alasannya
+    expect(extractKey("salah")).toBe("salah"); // the server refuses it with the reason
     expect(extractKey("  ")).toBe("");
   });
-  it("waktu dari nama folder", () => {
+  it("time from the folder name", () => {
     expect(backupTime("20261223-023000")).toBe(new Date(2026, 11, 23, 2, 30, 0).getTime() / 1000);
     expect(backupTime("lain")).toBe(0);
   });
-  it("yang terhalang atau selesai tidak ikut terpilih, juga setelah dimuat ulang", () => {
+  it("blocked or finished items are not selected, also after a reload", () => {
     const p = mk({ sites: [site(), site({ id: "a", blocked: "sudah ada" }), site({ id: "b", done: true })] });
     expect(initialChoice(p).sites).toEqual(["toko"]);
     expect(prune({ ...initialChoice(p), sites: ["toko", "a", "b"] }, p).sites).toEqual(["toko"]);
   });
-  it("database tanpa pasangan harus dijawab; 'tanpa situs' adalah jawaban", () => {
+  it("a database without a pair must be answered; 'without a site' is an answer", () => {
     const p = mk({ databases: [db({ how: "unknown", sites: [], hint: "toko" })] });
     const c = initialChoice(p);
     expect(unpaired(p, c)).toHaveLength(1);
     expect(unpaired(p, { ...c, pairs: { "mariadb:toko": "" } })).toHaveLength(0);
   });
-  it("alat yang kurang hanya menghalangi bila paket dan build dipilih", () => {
+  it("a missing tool only blocks when packages and build are selected", () => {
     const p = mk({ sites: [site({ needs: [{ what: "Composer", ok: false, must: false, fix: "", page: "php" }] })] });
     expect(missingTools(p, initialChoice(p))).toHaveLength(1);
     expect(missingTools(p, { ...initialChoice(p), build: false })).toHaveLength(0);
   });
-  it("hasil: yang gagal di atas, dan putusannya jujur", () => {
+  it("result: failures on top, and the verdict is honest", () => {
     const p = mk({ run: { at: 1, ended: 2, sites: ["toko"], dbs: ["mariadb:toko"], tasks: [] }, sites: [site({ result: { status: "ok" } })], databases: [db({ result: { status: "fail" } })] });
     expect(outcomes(p).map((o) => o.kind)).toEqual(["db", "site"]);
     expect(verdict(outcomes(p))).toBe("partial");
@@ -92,15 +92,15 @@ describe("aturan pilihan", () => {
   });
 });
 
-describe("halaman", () => {
-  it("disk backup belum terhubung: menyebut nama disknya dan langkahnya, dan yang tidak ikut tetap tampil", async () => {
+describe("page", () => {
+  it("backup disk not connected: names the disk and the steps, and what is not included still shows", async () => {
     list = mkList({ backups: [], active: { loc: "/Volumes/SSD - Ext", disk: "SSD - Ext", mounted: false } });
     render(<RestorePage />);
     await waitFor(() => expect(text()).toMatch(/SSD - Ext (belum terhubung|is not connected)/));
     btn(/Periksa lagi|Check again/);
     for (const w of [/Tailscale/, /DNS/, /2FA/, /sertifikat|certificate/, /Docker/]) expect(text()).toMatch(w);
   });
-  it("backup di disk yang dicabut atau tidak lengkap tampil dengan alasannya dan tidak bisa dipilih", async () => {
+  it("a backup on a disconnected disk or an incomplete one shows with its reason and cannot be selected", async () => {
     list = mkList({ backups: [row({ available: false }), row({ name: "20261222-023000", complete: false })] });
     render(<RestorePage />);
     await waitFor(() => expect(document.querySelectorAll("input[type=radio]")).toHaveLength(2));
@@ -109,7 +109,7 @@ describe("halaman", () => {
     expect(text()).toMatch(/terhenti sebelum selesai|stopped before it finished/);
     expect(screen.queryByRole("button", { name: /^(Periksa backup|Check backup)$/ })).toBeNull();
   });
-  it("backup sebagian bisa dipilih dan menyebut database yang tidak ada di dalamnya", async () => {
+  it("a partial backup can be selected and names the databases that are not in it", async () => {
     list = mkList({ backups: [row({ skipped: ["mariadb"] }), row({ name: "20261222-023000", skipped: [] })] });
     render(<RestorePage />);
     await waitFor(() => expect(document.querySelectorAll("input[type=radio]")).toHaveLength(2));
@@ -118,7 +118,7 @@ describe("halaman", () => {
     expect(part.closest("label")!.textContent).toMatch(/Tidak memuat MariaDB|Does not include MariaDB/);
     expect(whole.closest("label")!.textContent).not.toMatch(/Tidak memuat|Does not include/);
   });
-  it("backup rusak: alasannya tampil, isinya tidak", async () => {
+  it("damaged backup: the reason shows, the content does not", async () => {
     jobEnd = { status: "gagal", output: "Memeriksa 20261223-023000\nlab: backup rusak atau tidak lengkap: developer.tar.gz" };
     render(<RestorePage />);
     await waitFor(() => btn(/^(Periksa backup|Check backup)$/));
@@ -126,7 +126,7 @@ describe("halaman", () => {
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/^backup rusak atau tidak lengkap: developer.tar.gz$/));
     expect(screen.queryByRole("button", { name: /Lihat rencana|Show the plan/ })).toBeNull();
   });
-  it("rencana tampil sebelum setuju; kunci dikirim sekali lalu kolomnya kosong", async () => {
+  it("the plan shows before agreeing; the key is sent once and then its field is empty", async () => {
     render(<RestorePage />);
     await waitFor(() => btn(/^(Periksa backup|Check backup)$/));
     const key = document.querySelector<HTMLInputElement>("input[type=password]")!;
@@ -143,7 +143,7 @@ describe("halaman", () => {
     expect(posts[1]).toEqual({ u: "/api/restore/run", b: expect.objectContaining({ loc: "/Volumes/SSD - Ext", key: KEY, sites: ["toko"], dbs: ["mariadb:toko"], tasks: ["com.lab.job.kirim"], pairs: {}, build: true }) });
     await waitFor(() => expect(key.value).toBe(""));
   });
-  it("database yang tidak diketahui pasangannya: ditanya, tidak ditebak", async () => {
+  it("a database whose pair is unknown: asked, not guessed", async () => {
     plan = mk({ databases: [db({ how: "unknown", sites: [], hint: "toko" })] });
     await opened();
     expect(btn(/Lihat rencana|Show the plan/).disabled).toBe(true);
@@ -152,20 +152,20 @@ describe("halaman", () => {
     fireEvent.change(sel, { target: { value: "=toko" } });
     expect(btn(/Lihat rencana|Show the plan/).disabled).toBe(false);
   });
-  it("tanpa kunci dan backup lama: yang kurang dikatakan", async () => {
+  it("no key and an old backup: what is missing is stated", async () => {
     plan = mk({ unlocked: false, missing: ["Worker dan cron tidak ada di backup ini."], tasks: [], sites: [site({ envs: [] })] });
     await opened();
     expect(text()).toMatch(/Worker dan cron tidak ada di backup ini\./);
     expect(text()).toMatch(/Kunci backup belum dimasukkan|No backup key entered/);
     expect(text()).toMatch(/masukkan kunci backup|enter the backup key/);
   });
-  it("kunci yang cocok dikatakan, bukan hanya diam", async () => {
+  it("a matching key is confirmed, not passed over in silence", async () => {
     plan = mk();
     await opened();
     expect(text()).toMatch(/Kunci cocok|The key works/);
     expect(text()).not.toMatch(/Kunci backup belum dimasukkan|No backup key entered/);
   });
-  it("sebagian gagal: langkah, sebab, dan yang harus dilakukan tampil per situs", async () => {
+  it("partly failed: the step, the reason and what to do show per site", async () => {
     plan = mk({ run: { at: 1, ended: 2, sites: ["toko"], dbs: ["mariadb:toko"], tasks: [] }, databases: [db({ done: true, result: { status: "ok" } })], sites: [site({ result: { status: "fail", step: "build", error: "build gagal", fix: "Baca pesannya" } })] });
     await opened();
     expect(text()).toMatch(/1 berhasil, 1 gagal|1 succeeded, 1 failed/);
@@ -173,7 +173,7 @@ describe("halaman", () => {
     expect(text()).toMatch(/Baca pesannya/);
   });
 
-  it("pemulihan yang selesai selagi halaman ditinggal: hasilnya langsung tampil saat kembali, tetapi tidak selamanya", async () => {
+  it("a restore that finished while the page was left: its result shows right away on return, but not forever", async () => {
     const now = Math.floor(Date.now() / 1000);
     const run = { at: now - 900, ended: now - 60, sites: ["toko"], dbs: [], tasks: [] };
     plan = mk({ run, sites: [site({ done: true, result: { status: "ok" } })] });
@@ -188,7 +188,7 @@ describe("halaman", () => {
     expect(screen.queryByRole("heading", { name: /Hasil pemulihan|Restore result/ })).toBeNull();
   });
 
-  it("pemeriksaan yang ditinggal tetap terlihat berjalan, lalu isinya tampil tanpa memeriksa ulang", async () => {
+  it("a check that was left still shows as running, then its content shows without checking again", async () => {
     list = mkList({ backups: [row({ name: "20261224-023000" }), row()] });
     jobs = [{ id: 9, status: "berjalan", output: "", action: "restore_check 20261223-023000" }];
     render(<RestorePage />);
@@ -199,7 +199,7 @@ describe("halaman", () => {
     expect(posts).toHaveLength(0);
   });
 
-  it("pemeriksaan yang ditinggal lalu gagal: sebabnya tampil", async () => {
+  it("a check that was left and then failed: the reason shows", async () => {
     jobs = [{ id: 9, status: "berjalan", output: "", action: "restore_check 20261223-023000" }];
     render(<RestorePage />);
     await waitFor(() => btn(/^(Memeriksa…|Checking…)$/));

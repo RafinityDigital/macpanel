@@ -9,7 +9,7 @@ const FALLBACK: Record<Engine, string> = { mariadb: "MariaDB (port 3306)", mysql
 type Svcs = Pick<ServiceInfo, "id" | "label" | "port">[] | undefined;
 type States = Pick<ServiceInfo, "id" | "state">[] | undefined;
 
-/** Label mesin dari server (nama + versi aktif + port). Versi tidak lagi tertulis tetap di UI. */
+/** Engine labels from the server (name + active version + port). Versions are no longer hard-coded in the UI. */
 export const engineLabels = (svcs: Svcs): Record<Engine, string> => {
   const out = { ...FALLBACK };
   for (const en of ENGINES) {
@@ -19,17 +19,17 @@ export const engineLabels = (svcs: Svcs): Record<Engine, string> => {
   return out;
 };
 
-/** Alasan sebuah mesin tidak bisa dipakai sekarang. Kosong = bisa, atau statusnya belum terbaca (tidak menutup pilihan karena menebak). */
+/** Why an engine cannot be used now. Empty = it can, or its status has not been read yet (no option is closed because of a guess). */
 export function engineOff(svcs: States, en: Engine): "" | "stopped" | "not_installed" {
   const s = svcs?.find((x) => x.id === SVC_OF[en])?.state;
   return s === "stopped" || s === "not_installed" ? s : "";
 }
 
-/** Pilihan awal formulir: mesin pertama yang berjalan. Bila semuanya mati, yang sudah terpasang didahulukan karena tinggal dinyalakan. */
+/** The initial choice of the form: the first engine that is running. When all are off, an installed one goes first because it only has to be started. */
 export const usableEngine = (svcs: States, among: Engine[] = ENGINES): Engine =>
   among.find((en) => !engineOff(svcs, en)) ?? among.find((en) => engineOff(svcs, en) === "stopped") ?? among[0];
 
-/** Teks satu pilihan di <select>, dengan alasannya bila tidak bisa dipilih. */
+/** Text of one option in the <select>, with the reason when it cannot be chosen. */
 export function engineOption(svcs: ServiceInfo[] | undefined, en: Engine): string {
   const off = engineOff(svcs, en);
   return engineLabels(svcs)[en] + (off ? ` · ${t(`svc.state.${off}`)}` : "");

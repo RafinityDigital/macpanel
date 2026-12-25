@@ -1,6 +1,6 @@
-"""Disk yang tidak bisa dipercaya: diskutil gagal, disk lambat bangun, dicabut di tengah penelusuran, dan disk lain yang bernama sama.
+"""Disks that cannot be trusted: diskutil fails, a disk is slow to wake up, is pulled out in the middle of a scan, or is another disk with the same name.
 
-Aturannya: gagal membaca tidak boleh tampil sebagai "tidak ada disk" atau "kosong", dan ragu berarti jangan dilepas.
+The rule: a failed reading must not show up as "no disk" or "empty", and doubt means do not unmount.
 """
 
 import argparse
@@ -19,7 +19,7 @@ from test_backup_location_matrix import EXT, INT, world  # noqa: F401 - fixture
 from test_backup_retention import ext, names  # noqa: F401 - fixture
 from test_backup_schedule import running_backup
 
-# ---------------------------------------------------------------- galat baca bukan "kosong"
+# ---------------------------------------------------------------- a read error is not "empty"
 
 
 @pytest.mark.parametrize("answer", [subprocess.CompletedProcess([], 1, b"", b"boom"), subprocess.CompletedProcess([], 0, b"<?xml version", b"")])
@@ -43,7 +43,7 @@ MOUNTS = "/dev/disk3s5 on /System/Volumes/Data (apfs, local)\n/dev/disk5s1 on /V
 
 
 def test_a_disk_that_wakes_up_slowly_does_not_hide_the_others(monkeypatch):
-    """HDD yang tidur bisa membuat `diskutil info` melewati 15 detik. Dulu seluruh daftar disk gagal dengan traceback."""
+    """A sleeping HDD can make `diskutil info` take more than 15 seconds. The whole disk list used to fail with a traceback."""
     real = subprocess.run
 
     def run(argv, **kw):
@@ -63,11 +63,11 @@ def test_a_failing_mount_command_is_not_an_empty_list(monkeypatch, capsys):
     assert capsys.readouterr().out == ""
 
 
-# ---------------------------------------------------------------- melepas disk
+# ---------------------------------------------------------------- unmounting a disk
 
 
 def test_unknown_docker_state_counts_as_running(monkeypatch):
-    """Docker yang macet membuat pemeriksaannya melempar galat. Dulu dibaca "tidak berjalan", jadi disk datanya boleh dilepas paksa."""
+    """A stuck Docker makes its check raise an error. That used to be read as "not running", so its data disk could be unmounted by force."""
 
     def hang():
         raise subprocess.TimeoutExpired(["docker", "info"], 10)
@@ -77,7 +77,7 @@ def test_unknown_docker_state_counts_as_running(monkeypatch):
 
 
 def test_a_stale_lock_does_not_hold_the_disk_hostage(tmp_path):
-    """Kunci tertinggal setiap kali backup gagal, dan pid-nya dipakai ulang setelah reboot. Blokir "backup sedang berjalan" tidak bisa dipaksa."""
+    """A lock is left behind every time a backup fails, and its pid is reused after a reboot. The "backup is running" block cannot be forced."""
     (tmp_path / "pid").write_text(str(os.getpid()))
     assert D.backup_running(tmp_path) is False
     with running_backup() as pid:
@@ -85,11 +85,11 @@ def test_a_stale_lock_does_not_hold_the_disk_hostage(tmp_path):
         assert D.backup_running(tmp_path) is True
 
 
-# ---------------------------------------------------------------- menelusuri disk yang dicabut
+# ---------------------------------------------------------------- scanning a disk that is unplugged
 
 
 def test_a_disk_pulled_out_during_the_scan_is_not_complete(tmp_path, monkeypatch, capsys):
-    """Dulu hasilnya "lengkap" dengan angka seadanya, dan menimpa hasil lama yang benar."""
+    """The result used to be "complete" with whatever numbers there were, and it overwrote the correct old result."""
     root = tmp_path / "Ext"
     for d in ("a", "b", "c"):
         (root / d).mkdir(parents=True)
@@ -113,20 +113,20 @@ def test_a_disk_pulled_out_during_the_scan_is_not_complete(tmp_path, monkeypatch
     with pytest.raises(SystemExit):
         S.sys_vol(types.SimpleNamespace(vact="scan", mount=str(root)))
     assert "dicabut" in capsys.readouterr().err
-    assert S.load_all()[str(root)] == good, "hasil lama yang benar harus bertahan"
+    assert S.load_all()[str(root)] == good, "the correct old result must survive"
 
 
-# ---------------------------------------------------------------- disk lain bernama sama
+# ---------------------------------------------------------------- another disk with the same name
 
 
 def swap(w):
-    """Disk lokasi dicabut, lalu disk lain bernama sama dicolok: terpasang, tetapi tidak punya folder backup kita."""
+    """The disk of the location is unplugged, then another disk with the same name is plugged in: mounted, but without the panel's backup folder."""
     shutil.move(w.root, w.disk.parent / "asli")
     (w.disk / "foto.jpg").write_text("x")
 
 
 def test_another_disk_with_the_same_name_does_not_erase_the_catalog(ext):  # noqa: F811
-    """Katalog mengingat backup di disk yang dicabut. Dulu disk lain bernama sama dibaca "terpasang dan kosong", jadi semua barisnya hilang."""
+    """The catalog remembers backups on an unplugged disk. Another disk with the same name used to be read as "mounted and empty", so all its rows vanished."""
     swap(ext)
     rows = [r for r in L.listing() if r["loc"] == str(ext.disk)]
     assert sorted(r["name"] for r in rows) == EXT and not any(r["available"] for r in rows)
@@ -143,10 +143,10 @@ def test_backups_are_not_moved_to_another_disk_with_the_same_name(ext, capsys): 
 
 
 def test_choosing_the_new_disk_makes_it_the_location(ext, monkeypatch):  # noqa: F811
-    """Disk yang diformat ulang: panel hanya menawarkan lokasi yang tidak aktif, jadi jalannya lewat disk internal lalu kembali."""
+    """A reformatted disk: the panel only offers locations that are not active, so the way is through the internal disk and back."""
     swap(ext)
     monkeypatch.setattr(L, "sync_mount_agent", lambda on: None)
     L.set_location(L.INTERNAL)
-    assert {r["id"]: r for r in L.locations()}[str(ext.disk)]["mounted"] is True, "harus bisa dipilih"
+    assert {r["id"]: r for r in L.locations()}[str(ext.disk)]["mounted"] is True, "it must be selectable"
     assert L.set_location(str(ext.disk))["active"] == str(ext.disk)
     assert L.is_mounted(str(ext.disk)) and (ext.disk / L.SUBDIR).is_dir()

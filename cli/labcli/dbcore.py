@@ -1,4 +1,4 @@
-"""Bagian bersama perintah database: mesin, koneksi, berkas kredensial proyek."""
+"""Shared part of the database commands: engines, connections, credential files of the projects."""
 
 import os
 import re
@@ -22,7 +22,7 @@ MY = dbver.bindir("mysql")
 MA = dbver.bindir("mariadb")
 
 
-# Keluarga MySQL: dua mesin terpisah. MariaDB memakai port bawaan 3306; MySQL 3307 (lihat my.cnf.d/10-local.cnf).
+# MySQL family: two separate engines. MariaDB uses the default port 3306; MySQL 3307 (see my.cnf.d/10-local.cnf).
 ENG = {
     "mariadb": dict(bin=MA, cli="mariadb", dump="mariadb-dump", port=3306, key="MARIADB_ROOT_PASSWORD", label=dbver.label("mariadb")),
     "mysql": dict(bin=MY, cli="mysql", dump="mysqldump", port=3307, key="MYSQL_ROOT_PASSWORD", label=dbver.label("mysql")),
@@ -39,14 +39,14 @@ def is_my(e):
 PG = dbver.bindir("pgsql")
 
 
-DBNAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}\Z")  # \Z, bukan $: $ juga cocok sebelum baris baru di akhir
+DBNAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}\Z")  # \Z, not $: $ also matches before a newline at the end
 
 
 RESERVED = {"mysql", "sys", "information_schema", "performance_schema", "postgres", "template0", "template1", "root", "dev", "admin"}
 
 
 class NoEngine(SystemExit):
-    """Mesin database belum dipasang. Sama seperti die() (pesan ke stderr, kode keluar 1), tetapi bisa dibedakan: daftar semua mesin melewatinya."""
+    """The database engine is not installed. Same as die() (message to stderr, exit code 1), but it can be told apart: the list of all engines skips it."""
 
     def __init__(self, msg):
         print("lab:", msg, file=sys.stderr)
@@ -110,7 +110,7 @@ def user_exists(eng, u):
 
 
 def write_private(p, text):
-    """Tulis berkas rahasia (0600 sejak dibuat) lewat berkas sementara lalu ganti nama: disk penuh di tengah jalan tidak boleh memotong berkas lama."""
+    """Write a secret file (0600 from the start) through a temporary file and rename it: a disk that fills up halfway must not truncate the old file."""
     tmp = p.with_name(p.name + ".tmp")
     try:
         tmp.unlink(missing_ok=True)
@@ -125,8 +125,8 @@ ENV_KEY = re.compile(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 
 
 def write_env_file(path, kv, keep=0):
-    """Ganti atau tambah kunci di berkas .env (izin 0600); baris lain tidak disentuh.
-    keep > 0: isi lama disalin dulu ke <berkas>.bak.<waktu> (paling banyak `keep` salinan), sama seperti editor .env di panel."""
+    """Replace or add keys in a .env file (mode 0600); other lines are not touched.
+    keep > 0: the old content is first copied to <file>.bak.<time> (at most `keep` copies), like the .env editor of the panel."""
     p = Path(path).expanduser()
     p = p.resolve() if p.is_symlink() else p
     old = p.read_text(encoding="utf-8", errors="surrogateescape") if p.exists() else ""
@@ -155,7 +155,7 @@ def project_cred(n, eng):
 
 
 def db_user(n, eng):
-    """User pemilik database proyek. Biasanya bernama sama; database hasil pemulihan bisa memakai nama lain (restoredb.pick_user)."""
+    """The user that owns the project database. Usually it has the same name; a restored database can use another one (restoredb.pick_user)."""
     try:
         for ln in (PROJ / f"{n}.{eng}.env").read_text().splitlines():
             k, _, v = ln.partition("=")

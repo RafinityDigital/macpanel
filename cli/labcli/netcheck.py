@@ -1,12 +1,12 @@
-"""lab sys net: konektivitas (Tailscale, internet, DNS). Semua tanpa sudo, tanpa paket tambahan.
+"""lab sys net: connectivity (Tailscale, internet, DNS). All without sudo and without extra packages.
 
-Yang diukur dan yang tidak:
-- Tailscale: status dari `tailscale status --json` (BackendState, Self.Online, jumlah peer online).
-- Internet: satu putaran HTTP di dalam sambungan TLS ke 1.1.1.1:443 dan 8.8.8.8:443 (bukan ICMP ping; tidak butuh izin khusus dan
-  menembus firewall yang memblokir ping). Sambungan TCP saja tidak membuktikan apa pun: selagi Semua aplikasi menyala, mihomo di Mac ini
-  yang menerimanya dalam 1 ms, juga bila koneksinya mati. Latensi = yang tercepat; internet dianggap mati bila KEDUANYA gagal.
-- DNS: resolusi nama lokal (nama yang diberikan panel, memakai resolver sistem seperti browser) dan satu nama publik.
-Nilai yang gagal diukur dilaporkan null/false, tidak dikarang. Semuanya diukur bersamaan dengan satu batas waktu.
+What is measured and what is not:
+- Tailscale: the status from `tailscale status --json` (BackendState, Self.Online, number of online peers).
+- Internet: one HTTP round trip inside a TLS connection to 1.1.1.1:443 and 8.8.8.8:443 (not an ICMP ping; it needs no special permission and gets through
+  firewalls that block ping). A TCP connection alone proves nothing: while All apps is on, mihomo on this Mac accepts it within 1 ms, even when the connection
+  is dead. Latency = the fastest one; the internet counts as down when BOTH fail.
+- DNS: resolution of a local name (given by the panel, through the system resolver like a browser) and of one public name.
+Values that could not be measured are reported as null/false, not made up. Everything is measured at the same time, with a single time limit.
 """
 
 import json
@@ -24,12 +24,12 @@ INTERNET_TARGETS = (("1.1.1.1", 443), ("8.8.8.8", 443))
 PUBLIC_NAME = "example.com"
 TS_FALLBACK = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 TS_DEAD = "layanan Tailscale tidak berjalan"
-REPLY_S = 4  # per langkah: menyambung, jabat tangan, menunggu jawaban
-LIMIT_S = 12  # seluruhnya; panel berhenti menunggu sesudah 30 detik dan sampelnya hilang
+REPLY_S = 4  # per step: connecting, handshake, waiting for the reply
+LIMIT_S = 12  # in total; the panel stops waiting after 30 seconds and the sample is lost
 
 
 def parse_tailscale(text):
-    """Keluaran `tailscale status --json` -> ringkasan, atau None bila bukan JSON yang dikenal."""
+    """Output of `tailscale status --json` -> a summary, or None when it is not recognized JSON."""
     try:
         d = json.loads(text)
     except ValueError:
@@ -68,8 +68,8 @@ def tailscale_status(run=None):
 
 
 def reply_ms(host, port):
-    """Lama satu putaran sampai jawaban server itu kembali, dalam ms (1 desimal), atau None bila tidak ada yang kembali."""
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # hanya mengukur; tidak ada yang rahasia dikirim, jadi sertifikatnya tidak perlu diperiksa
+    """Time of one round trip until that server's reply is back, in ms (1 decimal), or None when nothing comes back."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)  # this only measures; nothing secret is sent, so the certificate does not need to be checked
     ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
     try:
         with socket.create_connection((host, port), timeout=REPLY_S) as raw, ctx.wrap_socket(raw) as s:
@@ -82,8 +82,8 @@ def reply_ms(host, port):
 
 
 def together(jobs, limit):
-    """Hasil tiap pekerjaan, dijalankan bersamaan. None untuk yang belum selesai pada batasnya: getaddrinfo tidak punya batas waktu sendiri,
-    dan utas daemon tidak menahan proses ini keluar."""
+    """The result of every job, run at the same time. None for a job that has not finished by the limit: getaddrinfo has no timeout of its own, and daemon
+    threads do not keep this process from exiting."""
     out, end = [None] * len(jobs), time.monotonic() + limit
 
     def one(i, job):
@@ -98,7 +98,7 @@ def together(jobs, limit):
 
 
 def internet(targets=INTERNET_TARGETS, probe=reply_ms):
-    got = together([lambda h=h, p=p: probe(h, p) for h, p in targets], LIMIT_S - 2)  # selesai lebih dulu: satu target yang menggantung tidak membuang yang lain
+    got = together([lambda h=h, p=p: probe(h, p) for h, p in targets], LIMIT_S - 2)  # ends earlier: one hanging target does not throw away the others
     tried = [{"host": t[0], "ms": ms} for t, ms in zip(targets, got, strict=True)]
     ok = [t["ms"] for t in tried if t["ms"] is not None]
     return {"ok": bool(ok), "ms": min(ok) if ok else None, "tried": tried}
@@ -119,7 +119,7 @@ def net_snapshot(local_name, ts=tailscale_status, inet=internet, dns=resolve, no
     names = [n for n in (local_name, PUBLIC_NAME) if n]
     tail, net, *found = together([ts, inet, *(lambda n=n: dns(n) for n in names)], LIMIT_S)
     d, err = tail or (None, "tailscale status timeout")
-    if err == TS_DEAD:  # hasil ukur, bukan gagal mengukur: akses jarak jauh putus
+    if err == TS_DEAD:  # a measurement, not a failure to measure: remote access is down
         d = {"state": "Stopped", "self_online": False, "peers": 0, "peers_online": 0, "health": []}
     found = [x or {"name": n, "ok": False, "ms": None} for n, x in zip(names, found, strict=True)]
     return {

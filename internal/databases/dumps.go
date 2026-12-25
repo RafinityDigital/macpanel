@@ -42,7 +42,7 @@ func DBDumps(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 			continue
 		}
 		fi, err := e.Info()
-		if err != nil || !fi.Mode().IsRegular() { // symlink atau non-berkas diabaikan
+		if err != nil || !fi.Mode().IsRegular() { // symlinks and anything that is not a file are ignored
 			continue
 		}
 		list = append(list, DumpFile{File: e.Name(), At: fi.ModTime().Unix(), Size: fi.Size()})
@@ -63,7 +63,7 @@ func DBRestore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	if !dumpRE(engine, name).MatchString(in.File) { // hanya nama tanpa path; cocok dengan database ini
+	if !dumpRE(engine, name).MatchString(in.File) { // only a name, without a path; it has to match this database
 		core.WriteError(w, 400, "berkas dump tidak valid untuk database ini")
 		return
 	}
@@ -75,13 +75,13 @@ func DBRestore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "db_restore", engine+"/"+name+" <- "+strconv.Quote(in.File), []string{"db", "restore", name, "--engine", engine, "--file", in.File}, "", core.CutoverLimit)) // dimatikan di tengah = database separuh termuat
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "db_restore", engine+"/"+name+" <- "+strconv.Quote(in.File), []string{"db", "restore", name, "--engine", engine, "--file", in.File}, "", core.CutoverLimit)) // killed midway = a half-loaded database
 }
 
 const MaxUpload = 256 << 20
 
-// hDBUpload menyimpan dump unggahan ke ~/MacPanel/backup/db sebagai <db>-<engine>-<waktu>.sql.gz (gzip bila belum).
-// Isi tidak dipercaya: `lab db restore` memindai dan menjalankannya sebagai user proyek, hanya ke database kosong.
+// hDBUpload saves an uploaded dump to ~/MacPanel/backup/db as <db>-<engine>-<time>.sql.gz (gzip when it is not compressed yet). The contents are not trusted:
+// `lab db restore` scans them and runs them as the project user, only into an empty database.
 func DBUpload(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	engine, name, ok := dbParams(w, r)
 	if !ok {

@@ -62,12 +62,12 @@ func TestDockerAwareAlertDoesNotHideRealProblems(t *testing.T) {
 		}
 	}
 	if siteAlert(ComputeAlerts(okSys, dockerSvc("stopped", true), dockerSite(502, "proxy", "8787", false), now, true, owners)) != nil {
-		t.Error("situs yang dijeda tidak boleh memunculkan peringatan")
+		t.Error("a paused site must not raise an alert")
 	}
 	if siteAlert(ComputeAlerts(okSys, dockerSvc("stopped", true), dockerSite(200, "proxy", "8787", true), now, true, owners)) != nil {
-		t.Error("situs yang sehat tidak boleh memunculkan peringatan")
+		t.Error("a healthy site must not raise an alert")
 	}
 	if siteAlert(ComputeAlerts(okSys, dockerSvc("stopped", true), dockerSite(0, "proxy", "8787", true), now, false, owners)) != nil {
-		t.Error("tanpa pemeriksaan (probed=false) HTTP 0 bukan kegagalan")
+		t.Error("without a check (probed=false) HTTP 0 is not a failure")
 	}
 }

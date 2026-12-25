@@ -1,4 +1,4 @@
-"""Worker dan cron: kasus batas yang dulu mengenai tugas LAIN, memakai program yang salah, atau membuat seluruh daftar tidak terbaca."""
+"""Workers and cron jobs: edge cases that used to hit ANOTHER task, use the wrong program, or make the whole list unreadable."""
 
 import plistlib
 
@@ -12,12 +12,12 @@ lab = twm.lab
 _cmd = twm._cmd
 
 
-# ---------------------------------------------------------------- sasaran: hanya yang dimaksud
+# ---------------------------------------------------------------- target: only the one that is meant
 
 
 @pytest.mark.parametrize("act", ["remove", "restart", "status", "logs"])
 def test_action_on_a_gone_name_never_reaches_a_numbered_neighbour(quiet, act):
-    """Tab kedua atau klik ulang: `api` sudah dihapus, permintaan yang sama datang lagi. `api-2` adalah worker lain yang dibuat terpisah."""
+    """A second tab or a repeated click: `api` is already removed and the same request comes again. `api-2` is another worker, created separately."""
     _cmd(quiet, "worker", "api")
     _cmd(quiet, "worker", "api-2")
     lab("worker", "remove", "api")
@@ -28,7 +28,7 @@ def test_action_on_a_gone_name_never_reaches_a_numbered_neighbour(quiet, act):
 
 def test_procs_group_is_recognised_by_its_mark_not_by_its_name(quiet):
     _cmd(quiet, "worker", "api", "--procs", "2")
-    _cmd(quiet, "worker", "api-7")  # nama kebetulan mirip
+    _cmd(quiet, "worker", "api-7")  # a name that happens to look alike
     lab("worker", "remove", "api")
     assert worker.names("worker") == ["api-7"]
 
@@ -56,12 +56,12 @@ def test_unmarked_neighbours_with_different_commands_are_not_a_group(quiet):
     assert worker.names("worker") == ["mail-1", "mail-2"]
 
 
-# ---------------------------------------------------------------- daftar
+# ---------------------------------------------------------------- list
 
 
 @pytest.mark.parametrize("n", [23, 24, 25, 40])
 def test_long_name_keeps_its_own_column(quiet, capsys, n):
-    """Kolom nama dulu persis 24 huruf: nama lebih panjang menempel ke statusnya, dan panel menampilkan nama yang tidak pernah ada."""
+    """The name column used to be exactly 24 characters: a longer name ran into its status, and the panel showed a name that never existed."""
     name = "a" * n
     _cmd(quiet, "worker", name)
     capsys.readouterr()
@@ -81,7 +81,7 @@ def test_one_broken_plist_does_not_hide_every_other_task(quiet, capsys):
     assert "api " in out and "rusak " in out and "rusak2" in out and "plist tidak terbaca" in out
     lab("worker", "remove", "rusak")
     lab("worker", "remove", "rusak2")
-    assert worker.names("worker") == ["api"] and worker.disabled_names("worker") == [], "yang rusak bisa dibersihkan"
+    assert worker.names("worker") == ["api"] and worker.disabled_names("worker") == [], "broken ones must be removable"
 
 
 @pytest.mark.parametrize("text,want", [("last exit code = 0", "0"), ("last exit code = 1", "1"), ("last exit code = 78: EX_CONFIG", "78"), ("last exit code = (never exited)", "-")])
@@ -90,12 +90,12 @@ def test_exit_code_is_a_number(monkeypatch, text, want):
     assert worker.info("job", "x")[2] == want
 
 
-# ---------------------------------------------------------------- versi PHP dan folder
+# ---------------------------------------------------------------- PHP version and folder
 
 
 @pytest.mark.parametrize("prog", ["php artisan queue:work", "composer run jobs", "/bin/echo x"])
 def test_php_version_that_is_not_installed_is_refused(quiet, prog, capsys):
-    """Dulu PATH jatuh ke php bawaan: worker yang diminta 8.2 diam-diam berjalan dengan versi lain."""
+    """PATH used to fall back to the default php: a worker that was asked to use 8.2 silently ran with another version."""
     twm._exe(quiet.tmp / "bin/composer")
     with pytest.raises(SystemExit):
         lab("worker", "add", "api", "--dir", quiet.dev / "app", "--php", "8.2", "--cmd", prog)
@@ -109,12 +109,12 @@ def test_installed_php_version_is_the_one_that_runs(quiet):
 
 
 def test_macpanel_folder_behind_a_symlink_is_accepted(quiet, monkeypatch, tmp_path):
-    """~/MacPanel yang dipindah ke disk lain lewat symlink: panel mengirim jalur aslinya, jadi akarnya juga harus dibandingkan sebagai jalur asli."""
+    """~/MacPanel moved to another disk through a symlink: the panel sends the real path, so the root has to be compared as a real path too."""
     link = tmp_path / "MacPanelLink"
     link.symlink_to(quiet.dev)
     monkeypatch.setattr(worker, "DEV_ROOT", link)
     lab("worker", "add", "api", "--dir", quiet.dev / "app", "--cmd", "/bin/echo x")
-    lab("job", "add", "api", "--cmd", "/bin/echo x", "--every", "5m")  # tanpa --dir = akar wwwroot
+    lab("job", "add", "api", "--cmd", "/bin/echo x", "--every", "5m")  # without --dir = the root of wwwroot
     p = plistlib.loads(worker.plist_path("worker", "api").read_bytes())
     worker.save_disabled("worker", "toko", dict(p, Label="com.lab.worker.toko"))
     lab("worker", "enable", "toko")
@@ -123,7 +123,7 @@ def test_macpanel_folder_behind_a_symlink_is_accepted(quiet, monkeypatch, tmp_pa
         lab("worker", "add", "luar", "--dir", tmp_path, "--cmd", "/bin/echo x")
 
 
-# ---------------------------------------------------------------- hapus yang belum tuntas
+# ---------------------------------------------------------------- a removal that did not finish
 
 
 def test_remove_reports_a_job_that_launchd_still_holds(quiet, monkeypatch, capsys):
@@ -140,7 +140,7 @@ def test_remove_reports_a_job_that_launchd_still_holds(quiet, monkeypatch, capsy
         lab("worker", "remove", "api")
     o = capsys.readouterr()
     assert e.value.code == 1 and "masih berjalan" in o.err and "Operation not permitted" in o.err and "dihapus: api" not in o.out
-    assert worker.names("worker") == ["api"], "tetap tampil supaya bisa dicoba lagi"
+    assert worker.names("worker") == ["api"], "must stay visible so that it can be tried again"
 
 
 def test_group_removal_continues_past_a_stuck_member_and_reports_it(quiet, monkeypatch, capsys):

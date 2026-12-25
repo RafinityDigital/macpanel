@@ -1,4 +1,4 @@
-"""Tes koneksi mihomo tanpa proses nyata: konfigurasi yang disusun, persetujuan, rahasia tidak bocor, langganan, hapus, dan penjaga proxy sistem."""
+"""mihomo connection tests without a real process: generated configuration, consent, secrets that do not leak, subscriptions, removal, system proxy guard."""
 
 import io
 import json
@@ -22,7 +22,7 @@ SECRETS = (PW, UUID, "TokenRahasia42", "sub.penyedia", "sg1.penyedia", "sg2.peny
 
 @pytest.fixture()
 def env(monkeypatch):
-    """mihomo tiruan: `box` mencatat konfigurasi yang dimuat dan panggilan kendali."""
+    """Fake mihomo: `box` records the loaded configurations and the control calls."""
     box = types.SimpleNamespace(up=False, loaded=[], calls=[], bad=None, ports=None, delays={}, answers=None, fail_load=False, fetched=[], body="", usage={}, ips={}, nudged=[])
 
     def test(cfg):
@@ -47,7 +47,7 @@ def env(monkeypatch):
         return {"pid": 1 if box.up else None, "ports": {x["port"] for x in cfg["listeners"]} if box.ports is None else box.ports, "proxies": px}
 
     def sweep(sid, only_current=False):
-        """box.answers: alamat server yang menjawab; None = tidak ada satu pun."""
+        """box.answers: addresses of the servers that answer; None = not a single one."""
         return {p["name"].split("|")[1]: 50 for p in box.loaded[-1]["proxies"] if p["name"].startswith(sid + "|") and p["server"] in (box.answers or ())}
 
     def fetch(url, allow_http=False):
@@ -94,7 +94,7 @@ def cli(monkeypatch, capsys, *argv, stdin=""):
     return rc, out.out + out.err
 
 
-# ---- konfigurasi
+# ---- configuration
 
 
 def test_config_is_ours_and_only_opens_loopback(env):
@@ -155,7 +155,7 @@ proxy-providers: {{p: {{type: http, url: "http://127.0.0.1", path: /etc/x}}}}
         assert word not in text
 
 
-# ---- persetujuan sertifikat dan http
+# ---- consent for certificates and http
 
 
 def test_skipping_certificates_needs_an_explicit_choice(env, err_code):
@@ -170,12 +170,12 @@ def test_skipping_certificates_needs_an_explicit_choice(env, err_code):
     M.add("yy", link, tls="insecure")
     M.start("yy")
     got = {p["server"]: p.get("skip-cert-verify") for p in env.loaded[-1]["proxies"] if p["name"].startswith("yy|")}
-    assert got == {"a.example": True, "sg1.penyedia.example": None}  # hanya yang memintanya
+    assert got == {"a.example": True, "sg1.penyedia.example": None}  # only the one that asks for it
 
 
 def test_a_refresh_can_never_turn_checking_off(env):
     env.body = TJ
-    M.add("xx", URL, tls="insecure")  # belum ada yang meminta, jadi tidak ada persetujuan yang tersimpan
+    M.add("xx", URL, tls="insecure")  # nothing asks for it yet, so no consent is stored
     assert rec()["tls"] == "verify"
     M.start("xx")
     env.body = TJ + "\ntrojan://pw@b.example:443?allowInsecure=1#B"
@@ -191,7 +191,7 @@ def test_http_subscription_needs_consent(env, monkeypatch):
     assert seen == [True] and rec()["http"] is True
 
 
-# ---- rahasia
+# ---- secrets
 
 
 def test_nothing_secret_leaves_the_private_files(env, monkeypatch, capsys):
@@ -257,7 +257,7 @@ def test_remove_is_refused_while_the_system_proxy_uses_it(env, monkeypatch):
     assert str(e.value) == P.CARRIES and M.secret_path("aa").exists()
 
 
-# ---- menjalankan
+# ---- running
 
 
 def test_refused_config_changes_nothing(env):
@@ -302,7 +302,7 @@ def test_starting_without_mihomo_names_the_package(env, monkeypatch):
     assert P.status()["sources"][0]["installed"] is False
 
 
-# ---- keadaan
+# ---- state
 
 
 def test_state_and_reasons(env):
@@ -311,7 +311,7 @@ def test_state_and_reasons(env):
     assert M.state("xx", rec())["running"] is False
     M.start("xx")
     st = M.state("xx", rec())
-    assert (st["up"], st["ms"], st["key"]) == (True, None, k["SG"])  # belum diuji bukan berarti gagal
+    assert (st["up"], st["ms"], st["key"]) == (True, None, k["SG"])  # not tested yet does not mean failed
     env.delays = {k["SG"]: 120}
     d = P.status()["sources"][0]
     assert d["alive"] and d["server"] == {"name": "SG", "type": "trojan", "host": "***.penyedia.example", "ms": 120, "at": 1797908400} and d["why"] == ""
@@ -324,7 +324,7 @@ def test_state_and_reasons(env):
 
 
 def test_a_failed_first_test_right_after_boot_is_still_connecting(env, monkeypatch):
-    """Regresi 2026-12-24: sesudah Mac dimulai ulang, server diuji 7 detik sebelum Tailscale siap dan tampil sebagai gagal hampir satu menit."""
+    """Regression 2026-12-24: after a Mac restart, the servers were tested 7 seconds before Tailscale was ready and showed as failed for almost a minute."""
     M.add("xx", TJ)
     M.start("xx")
     k = keys()["SG"]
@@ -332,19 +332,19 @@ def test_a_failed_first_test_right_after_boot_is_still_connecting(env, monkeypat
     age = [20]
     monkeypatch.setattr(M, "_age", lambda pid: age[0])
     monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 6)
-    M.proxystat.write("health", "xx", {"at": 1797900000, "why": "timeout"})  # catatan dari sebelum dimulai ulang
+    M.proxystat.write("health", "xx", {"at": 1797900000, "why": "timeout"})  # a record from before the restart
     env.nudged.clear()
     d = P.status()["sources"][0]
     assert (d["running"], d["alive"], d["why"]) == (True, False, "") and env.nudged == [("xx", k)]
     age[0] = M.WARMUP_S + 1
-    assert P.status()["sources"][0]["why"] == "timeout"  # yang memang mati tetap dilaporkan
+    assert P.status()["sources"][0]["why"] == "timeout"  # one that is really down is still reported
     age[0] = 20
     M.explain("xx", rec())
-    assert P.status()["sources"][0]["why"] != ""  # alasannya sudah dicari: tidak disembunyikan
+    assert P.status()["sources"][0]["why"] != ""  # its reason was already looked up: not hidden
 
 
 def test_an_old_failure_of_a_spare_server_is_tested_again(env, monkeypatch):
-    """Regresi 2026-12-24: server cadangan gagal diuji saat Mac baru menyala, lalu tetap tertulis tidak menjawab padahal sehat."""
+    """Regression 2026-12-24: a backup server failed its test right after the Mac started, and stayed marked as not answering although it was healthy."""
     M.add("xx", f"{TJ}\n{VL}")
     M.start("xx")
     k = keys()
@@ -366,7 +366,7 @@ def test_process_age_is_read_from_ps(monkeypatch):
 
 
 def test_an_old_failure_is_tested_again_instead_of_sticking(env, monkeypatch):
-    """Regresi 2026-12-23: uji sesaat sesudah restart gagal, lalu koneksi yang sehat tertulis gagal terus dan ditolak saat dipilih."""
+    """Regression 2026-12-23: the test right after a restart failed, and the healthy connection stayed marked as failed and was refused when chosen."""
     M.add("xx", TJ)
     M.start("xx")
     k = keys()["SG"]
@@ -374,11 +374,11 @@ def test_an_old_failure_is_tested_again_instead_of_sticking(env, monkeypatch):
     env.delays = {k: 0}
     monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 10)
     P.status()
-    assert env.nudged == [] and not M.serving("xx", rec())  # baru saja diuji: dipercaya
+    assert env.nudged == [] and not M.serving("xx", rec())  # tested just now: trusted
     monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 60)
     P.status()
     assert env.nudged == [("xx", k)]
-    assert not M.serving("xx", rec())  # diuji lagi, tetap gagal
+    assert not M.serving("xx", rec())  # tested again, still fails
     env.answers = ["sg1.penyedia.example"]
     assert M.serving("xx", rec())
     env.nudged.clear()
@@ -408,7 +408,7 @@ def test_classify(line, why):
     assert M.classify(line) == why
 
 
-# ---- memilih server
+# ---- choosing a server
 
 
 def test_pick_persists_and_touches_only_this_connection(env):
@@ -417,16 +417,16 @@ def test_pick_persists_and_touches_only_this_connection(env):
     n = len(env.loaded)
     k = keys()
     assert M.pick("xx", k["VL"]) == "VL" and rec()["pick"] == k["VL"]
-    assert ("PUT", "/proxies/g-xx", {"name": f"xx|{k['VL']}"}) in env.calls and len(env.loaded) == n  # tidak ada muat ulang penuh
+    assert ("PUT", "/proxies/g-xx", {"name": f"xx|{k['VL']}"}) in env.calls and len(env.loaded) == n  # no full reload
     g = next(g for g in json.loads(M.cfg_path().read_text())["proxy-groups"] if g["name"] == "g-xx")
-    assert g["proxies"][0] == f"xx|{k['VL']}"  # tetap terpilih sesudah mihomo dimulai ulang
+    assert g["proxies"][0] == f"xx|{k['VL']}"  # stays chosen after mihomo restarts
     assert M.pick("xx", "auto") == "auto" and rec()["pick"] == "auto"
     with pytest.raises(P.SourceError, match="muat ulang"):
         M.pick("xx", "tidak-ada")
 
 
 def test_pick_after_an_upgrade_loads_the_new_configuration(env):
-    """Regresi 2026-12-24: berkasnya ditulis tanpa dimuat, lalu apply() mengira tidak ada yang berubah dan UDP tidak pernah terbuka."""
+    """Regression 2026-12-24: the file was written without being loaded, then apply() thought nothing had changed and UDP never opened."""
     M.add("xx", f"{TJ}\n{VL}")
     M.start("xx")
     old = json.loads(M.cfg_path().read_text())
@@ -437,7 +437,7 @@ def test_pick_after_an_upgrade_loads_the_new_configuration(env):
     assert len(env.loaded) == n + 1 and json.loads(M.cfg_path().read_text())["listeners"][0]["udp"] is True
 
 
-# ---- langganan
+# ---- subscriptions
 
 
 def test_refresh_keeps_choice_by_identity_then_name(env):
@@ -448,7 +448,7 @@ def test_refresh_keeps_choice_by_identity_then_name(env):
     old = rec()["pick"]
     env.body = f"{VL}\ntrojan://sandi-baru@sg1.penyedia.example:443#SG"
     M.refresh("xx")
-    assert rec()["pick"] == old  # password berganti, identitasnya sama
+    assert rec()["pick"] == old  # the password changed, the identity is the same
     env.body = "trojan://pw@pindah.example:443#SG"
     M.refresh("xx")
     assert rec()["pick"] == keys()["SG"] != old
@@ -487,7 +487,7 @@ def test_private_addresses_only_for_pasted_accounts(env):
         M.add("yy", URL)
 
 
-# ---- pesan dan perintah
+# ---- messages and commands
 
 
 def test_every_refusal_has_a_translation(env, err_code):
@@ -524,7 +524,7 @@ def test_status_of_an_old_registry_is_unchanged(env, monkeypatch):
     assert d["active"] == "tor" and [s["id"] for s in d["sources"]] == ["tor"]
 
 
-# ---- proxy sistem dan penjaga
+# ---- system proxy and guard
 
 
 def test_guard_treats_dead_servers_like_a_dead_connection(env, monkeypatch, tmp_path):
@@ -556,14 +556,14 @@ def test_use_refuses_a_connection_whose_servers_do_not_answer(env):
 
 
 def test_moving_retests_a_connection_whose_last_success_is_old(env, monkeypatch, err_code):
-    """mihomo tidak menguji koneksi yang tidak dipakai. Server yang mati sejak uji terakhirnya dulu tetap tercatat menjawab, jadi pindah ke sana dijawab OK
-    dan semua aplikasi kehilangan internet."""
+    """mihomo does not test connections that are not in use. A server that died after its last test used to stay recorded as answering, so a move to it was
+    answered with OK and all apps lost their internet."""
     M.add("aa", TJ)
     M.add("bb", VL)
     M.start("aa")
     M.start("bb")
     P.save({**P.load(), "active": "aa"})
-    env.delays = {k: 80 for k in (*keys("aa").values(), *keys("bb").values())}  # sukses, 2 hari yang lalu
+    env.delays = {k: 80 for k in (*keys("aa").values(), *keys("bb").values())}  # success, 2 days ago
     moved = []
     monkeypatch.setattr(warp, "sysproxy_info", lambda run=None: {"enabled": True, "services": []})
     monkeypatch.setattr(warp, "sysproxy_on", lambda *a, **k: moved.append(P.active_id()))
@@ -584,7 +584,7 @@ def test_lock_is_released(env):
         assert os.path.exists(P.DIR / "mihomo.lock")
 
 
-# ---- nama saat menambah
+# ---- names when adding
 
 
 HASH = "21b8603d"
@@ -630,12 +630,12 @@ def test_hash_like_server_names_are_replaced(name, shown):
     assert A.server_name(srv, {"k": "Rumah"}) == "Rumah"
 
 
-# ---- mengubah koneksi
+# ---- changing a connection
 
 
 @pytest.fixture()
 def running(env):
-    """Koneksi `xx` (server SG) sedang berjalan dan dipilih."""
+    """The connection `xx` (server SG) is running and chosen."""
     M.add("xx", TJ, name="Akun saya")
     M.start("xx")
     P.save({**P.load(), "active": "xx"})
@@ -651,7 +651,7 @@ def test_replacing_keeps_id_port_and_choice(running):
     out = M.replace("xx", NEW)
     assert out[0] == "OK: pengaturan koneksi diganti" and names() == ["Baru"]
     assert rec()["port"] == port and rec()["label"] == "Akun saya" and rec()["enabled"] and P.active_id() == "xx"
-    for cfg in running.loaded[n:]:  # tidak pernah ada saat port yang dipakai proxy sistem hilang
+    for cfg in running.loaded[n:]:  # there is never a moment without the port that the system proxy uses
         assert port in {x["port"] for x in cfg["listeners"]}
     assert PW not in M.secret_path("xx").read_text() + M.cfg_path().read_text() and not M.secret_path(P.TRIAL).exists() and P.TRIAL not in M.cfg_path().read_text()
 
@@ -665,7 +665,7 @@ def test_a_replacement_that_does_not_answer_is_rolled_back(running, answers, err
     code, args = err_code(str(e.value))
     assert code == "err.vps.edit_kept" and err_code(args["reason"])[0] == "err.px.why_timeout" and "Sandi" not in str(e.value)
     assert (P.REG.read_text(), M.secret_path("xx").read_text(), M.cfg_path().read_text()) == before
-    assert json.loads(before[2]) == running.loaded[-1], "mihomo kembali memuat konfigurasi lama"
+    assert json.loads(before[2]) == running.loaded[-1], "mihomo should load the old configuration again"
     assert not any("Sandi-Pengganti" in f.read_text() for f in P.DIR.rglob("*") if f.is_file())
 
 
@@ -713,9 +713,9 @@ def test_adding_and_removing_servers(running, err_code):
     M.pick("xx", "SG")
     running.answers = set()
     with pytest.raises(P.SourceError, match="pengaturan lama tetap dipakai"):
-        M.server_remove("xx", "SG")  # yang sedang dipakai; sisanya tidak menjawab
+        M.server_remove("xx", "SG")  # the one in use; the others do not answer
     assert names() == ["SG", "VL"]
-    M.server_remove("xx", "VL")  # tidak dipakai: tidak perlu diuji
+    M.server_remove("xx", "VL")  # not in use: no test needed
     assert names() == ["SG"]
     with pytest.raises(P.SourceError) as e:
         M.server_remove("xx", "SG")
@@ -732,7 +732,7 @@ def test_removing_the_picked_server_returns_to_automatic(running):
 
 @pytest.mark.parametrize("change", ["replace", "add", "remove", "refresh"])
 def test_udp_is_measured_again_when_the_servers_behind_all_apps_change(running, monkeypatch, change):
-    """Server lain belum tentu membawa UDP. Tanpa diukur lagi, panel tetap berkata panggilan video ikut lewat koneksi, padahal hilang di jalan."""
+    """Another server may not carry UDP. If it is not measured again, the panel still says video calls use the connection, but they are lost on the way."""
     from labcli import tun
 
     asked = []
@@ -825,7 +825,7 @@ def test_an_interrupted_trial_leaves_no_secret_behind(env):
 
 
 def test_server_names_are_looked_up_outside_the_connection():
-    """Selama Semua aplikasi menyala DNS macOS lewat koneksi ini; tanpa DNS sendiri, server bernama domain tidak bisa disambung lagi sesudah putus."""
+    """While All apps is on, macOS DNS goes through this connection; without DNS of its own, a server named by domain cannot be reached again after a drop."""
     assert M._dns(["203.0.113.4", "2001:db8::1", "nas.local", "vps", "vps.ekor.ts.net"]) == {"enable": False}
     d = M._dns(["sg.penyedia.example", "vps.ekor.ts.net", "203.0.113.4", "2001:db8::1"])
     assert d["enable"] and d["nameserver"] == [*A.OWN_DNS, "system"] and d["nameserver-policy"] == {"vps.ekor.ts.net": ["system"]}

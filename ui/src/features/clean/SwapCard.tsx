@@ -8,8 +8,8 @@ import { OK_MS, useExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
 import { restartEffectKey, SWAP_HOLD_MB, swapLeftover, type MemSwap, type SwapHolder } from "./model";
 
-// Kartu swap di tab Memori. Tujuan: menjawab "siapa yang memegang swap, dan apa yang bisa saya lakukan".
-// Peringatan swap tertinggal (Go: hardware.SwapHoldLink) menautkan ke #/sistem/memori/swap; kartu menggulir ke dirinya.
+// The swap card in the Memory tab. Its goal: to answer "who holds the swap, and what can I do".
+// The leftover swap alert (Go: hardware.SwapHoldLink) links to #/sistem/memori/swap; the card scrolls to itself.
 
 export const SWAP_ANCHOR = "mem-swap";
 
@@ -35,8 +35,8 @@ export default function SwapCard({ swap, onChanged }: { swap: MemSwap; onChanged
   useExpire(note, () => setNote(""), OK_MS);
   const [open, setOpen] = useState(linked);
   useEffect(() => {
-    // Saat pertama tampil dan saat tautan peringatan diklik dari halaman ini juga (kartu tidak dipasang ulang).
-    // Pendengar Shell (scroll ke atas) terdaftar lebih dulu, jadi gulir ini menang.
+    // When it first appears, and when the alert link is clicked on this same page (the card is not mounted again).
+    // The listener of Shell (scroll to top) is registered earlier, so this scroll wins.
     const go = () => {
       if (!linked()) return;
       setOpen(true);
@@ -46,7 +46,7 @@ export default function SwapCard({ swap, onChanged }: { swap: MemSwap; onChanged
     addEventListener("hashchange", go);
     return () => removeEventListener("hashchange", go);
   }, []);
-  // Tekanan memori sudah dijawab kartu Memori; di sini hanya swap. Di bawah ambang peringatan tidak ada yang perlu dikerjakan: cukup satu baris.
+  // The Memory card already covers memory pressure; here it is only swap. Below the alert threshold there is nothing to do: one line is enough.
   const low = swap.used_mb != null && swap.used_mb <= SWAP_HOLD_MB;
   const usage = swap.total_mb ? t("system.swap.of", { used: mb(swap.used_mb), total: mb(swap.total_mb) }) : mb(swap.used_mb);
   const kindLabel = (h: SwapHolder) =>
@@ -123,7 +123,7 @@ export default function SwapCard({ swap, onChanged }: { swap: MemSwap; onChanged
           onConfirm={async () => {
             await post(`/api/services/${restart.service}/restart`, {});
             setNote(t("apps.restarted", { name: restart.label ?? restart.name }));
-            setTimeout(onChanged, 1500); // macOS butuh sesaat untuk menghitung ulang swap setelah proses lama keluar
+            setTimeout(onChanged, 1500); // macOS needs a moment to recount swap after the old process has exited
           }}
           onClose={() => setRestart(null)}
         />

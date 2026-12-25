@@ -109,7 +109,7 @@ def test_npm_items_allowlist_major_and_missing():
     assert rows["9router"]["upgradable"] and rows["9router"]["note"] == "restart" and rows["9router"]["target"] == "npm:9router"
     assert not rows["other"]["upgradable"] and rows["other"]["note"] == "manual"
     major = uc.npm_items("x", {"9router": {"current": "0.5.1", "latest": "0.6.0"}}, {"9router"})[0]
-    assert major["major"] and major["upgradable"] and major["note"] == "major", "mayor tetap ditandai, tetapi boleh dipilih dengan konfirmasi"
+    assert major["major"] and major["upgradable"] and major["note"] == "major", "a major update is still marked, but may be chosen with a confirmation"
     other = uc.npm_items("x", {"lain": {"current": "0.5.1", "latest": "0.6.0"}}, {"9router"})[0]
     assert not other["upgradable"]
 

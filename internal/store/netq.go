@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS netq(t INTEGER PRIMARY KEY, ts_state TEXT NOT NULL DE
   dnsp_ok INTEGER NOT NULL DEFAULT 0, dnsp_ms REAL);
 `
 
-// NetqPoint: satu sampel konektivitas. Self/DNSLocal: -1 = tidak diukur, 0 = gagal, 1 = baik. ms nil = gagal diukur.
+// NetqPoint: one connectivity sample. Self/DNSLocal: -1 = not measured, 0 = failed, 1 = good. ms nil = the measurement failed.
 type NetqPoint struct {
 	T                 int64
 	TSState           string
@@ -38,7 +38,7 @@ func (s *Store) AddNetq(t int64, p NetqPoint) {
 		t, Clean(p.TSState, 20), p.TSSelf, p.TSPeers, p.TSOnline, b2i(p.InetOK), nf(p.InetMS), p.DNSLocal, nf(p.DNSLocalMS), b2i(p.DNSPublicOK), nf(p.DNSPublicMS))
 }
 
-// NetqRecent mengembalikan n sampel terbaru, terbaru dulu.
+// NetqRecent returns the newest n samples, newest first.
 func (s *Store) NetqRecent(n int) []NetqPoint {
 	out := []NetqPoint{}
 	rows, err := s.DB.Query("SELECT t,ts_state,ts_self,ts_peers,ts_online,inet_ok,inet_ms,dnsl_ok,dnsl_ms,dnsp_ok,dnsp_ms FROM netq ORDER BY t DESC LIMIT ?", n)
@@ -68,7 +68,7 @@ func (s *Store) NetqRecent(n int) []NetqPoint {
 	return out
 }
 
-// NetqStats: ringkasan rentang waktu. Persen dihitung dari sampel yang ada, bukan dari waktu (panel yang mati tidak dihitung 'turun').
+// NetqStats: summary of a time range. The percentage is computed from the samples that exist, not from time (a panel that is off does not count as 'down').
 type NetqStats struct {
 	Series       map[string][][2]float64 `json:"series"`
 	Samples      int                     `json:"samples"`

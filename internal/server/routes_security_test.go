@@ -1,6 +1,6 @@
 package server_test
 
-// Pemeriksaan keamanan yang membaca tabel rute, jadi rute baru ikut teruji tanpa menambah tes.
+// Security checks that read the route table, so a new route is tested as well without adding a test.
 
 import (
 	"encoding/json"
@@ -29,7 +29,7 @@ var pathParamRE = regexp.MustCompile(`\{[a-z_]+\}`)
 
 func routePath(rt core.Route) string { return pathParamRE.ReplaceAllString(rt.Path, "x") }
 
-// Rute pengubah yang boleh dipakai akun hanya-baca: hanya menyangkut akunnya sendiri.
+// Mutating routes that a read-only account may use: they only concern its own account.
 var viewerMay = map[string]bool{
 	"/api/auth/logout": true, "/api/auth/stepup": true, "/api/me/password": true, "/api/me/2fa/setup": true, "/api/me/2fa/enable": true,
 	"/api/me/2fa/disable": true, "/api/me/devices/revoke": true, "/api/me/sessions/revoke": true, "/api/me/sessions/revoke-others": true,
@@ -46,11 +46,11 @@ func TestEveryMutatingRouteRejectsReadOnlyAccounts(t *testing.T) {
 			continue
 		}
 		if c, b := o.Post(routePath(rt), `{}`); c != 403 || !strings.Contains(b, "hanya-baca") {
-			t.Errorf("%s: akun hanya-baca mendapat %d %s", rt.Path, c, b)
+			t.Errorf("%s: a read-only account got %d %s", rt.Path, c, b)
 		}
 	}
 	if o.Calls() != before {
-		t.Fatalf("lab terpanggil oleh akun hanya-baca: %s", o.Calls()[len(before):])
+		t.Fatalf("lab was called by a read-only account: %s", o.Calls()[len(before):])
 	}
 }
 
@@ -71,13 +71,13 @@ func TestEveryMutatingRouteNeedsCSRFTokenAndSameOrigin(t *testing.T) {
 		if rt.Level != core.Public {
 			for _, csrf := range []string{"", "salah"} {
 				if w := o.Do("POST", p, `{}`, cookie, csrf, nil); w.Code != 403 {
-					t.Errorf("%s dengan token CSRF %q: %d", rt.Path, csrf, w.Code)
+					t.Errorf("%s with the CSRF token %q: %d", rt.Path, csrf, w.Code)
 				}
 			}
 		}
 		for _, h := range evil {
 			if w := o.Do("POST", p, `{}`, cookie, o.Csrf, h); w.Code != 403 {
-				t.Errorf("%s dari situs lain (%v): %d", rt.Path, h, w.Code)
+				t.Errorf("%s from another site (%v): %d", rt.Path, h, w.Code)
 			}
 		}
 	}
@@ -86,7 +86,7 @@ func TestEveryMutatingRouteNeedsCSRFTokenAndSameOrigin(t *testing.T) {
 	}
 }
 
-// Yang dijanjikan SECURITY.md dan panduan bab 11 sebagai "tidak pernah tersedia lewat token", juga untuk tingkat full.
+// What SECURITY.md and chapter 11 of the guide promise to be "never available through a token", also for the scope full.
 func neverViaToken(method, p string) bool {
 	for _, pre := range []string{"/api/auth/", "/api/me/", "/api/security/", "/api/accounts", "/api/dbroot/", "/api/notify"} {
 		if strings.HasPrefix(p, pre) {
@@ -124,10 +124,10 @@ func TestTokensStayWithinTheirScope(t *testing.T) {
 		}
 		if neverViaToken(rt.Method, rt.Path) {
 			if c, b := o.Bearer(rt.Method, p, `{}`, full); c != 403 && c != 401 {
-				t.Errorf("token full mencapai rute khusus sesi %s %s: %d %s", rt.Method, rt.Path, c, b)
+				t.Errorf("a full token reaches the session-only route %s %s: %d %s", rt.Method, rt.Path, c, b)
 			}
 			if rt.Level == core.Full && core.TokenAllowed(rt.Method, p) {
-				t.Errorf("%s %s harus tertutup untuk token", rt.Method, rt.Path)
+				t.Errorf("%s %s should be closed to tokens", rt.Method, rt.Path)
 			}
 		}
 	}
@@ -136,8 +136,8 @@ func TestTokensStayWithinTheirScope(t *testing.T) {
 	}
 }
 
-// GET /api/routes, docs/openapi.json, dan panduan bab 11 mengambil tingkat token dari core.TokenScope. Yang tertulis di sana harus sama dengan yang
-// dilakukan handler: agen menyusun rencana dari daftar itu, dan pemilik memilih tingkat token dari sana.
+// GET /api/routes, docs/openapi.json and chapter 11 of the guide take the token scope from core.TokenScope. What it says must match what the handlers do:
+// agents plan from that list, and the owner picks the scope of a token from it.
 func TestTokenScopeMatchesTheHandlers(t *testing.T) {
 	for _, rt := range server.Routes() {
 		scope, only := core.TokenScope(rt.Method, rt.Path)
@@ -145,17 +145,17 @@ func TestTokenScopeMatchesTheHandlers(t *testing.T) {
 			continue
 		}
 		if reaches(rt, "AdminOnly", "HumanOnly") {
-			t.Errorf("%s %s: handlernya menolak semua token; tutup di core.TokenAllowed", rt.Method, rt.Path)
+			t.Errorf("%s %s: its handler refuses every token; close it in core.TokenAllowed", rt.Method, rt.Path)
 		}
 		if asks := reachesStepUp(rt); rt.Method != "GET" && !asks && (scope != "operate" || only != nil) {
-			t.Errorf("%s tidak meminta kata sandi ulang; daftarkan di operateRoutes tanpa nama aksi", rt.Path)
+			t.Errorf("%s does not ask for the password again; list it in operateRoutes without an action name", rt.Path)
 		} else if asks && scope == "operate" && only == nil {
-			t.Errorf("%s meminta kata sandi ulang; keluarkan dari operateRoutes, atau sebut aksi yang tidak memintanya", rt.Path)
+			t.Errorf("%s asks for the password again; remove it from operateRoutes, or name the actions that do not ask for it", rt.Path)
 		}
 	}
 }
 
-// Rute yang hanya sebagian aksinya cukup dengan "operate", dibuktikan dengan permintaan sungguhan.
+// Routes where "operate" is enough for only some of the actions, proven with real requests.
 func TestOperateTokenRunsOnlyTheListedActions(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
@@ -174,15 +174,15 @@ func TestOperateTokenRunsOnlyTheListedActions(t *testing.T) {
 		_, only := core.TokenScope("POST", pat)
 		for _, act := range only {
 			if refused(c.base+act, `{}`) {
-				t.Errorf("%s%s seharusnya cukup dengan operate", c.base, act)
+				t.Errorf("%s%s should only need operate", c.base, act)
 			}
 		}
 		if len(only) == 0 || !refused(c.base+c.stop, `{"confirm":"web"}`) && !refused(c.base+c.stop, `{}`) {
-			t.Errorf("%s%s seharusnya butuh full", c.base, c.stop)
+			t.Errorf("%s%s should need full", c.base, c.stop)
 		}
 	}
 	if refused("/api/docker/power", `{"action":"start"}`) || !refused("/api/docker/power", `{"action":"stop"}`) {
-		t.Error("/api/docker/power: start cukup dengan operate, stop butuh full")
+		t.Error("/api/docker/power: start should only need operate, stop should need full")
 	}
 }
 
@@ -216,9 +216,8 @@ func TestReadTokenGetsOnlyTheNginxLogs(t *testing.T) {
 	}
 }
 
-// Rute pengubah tanpa verifikasi kata sandi ulang. Setiap rute POST lain harus sampai ke RequireStepUp (langsung atau lewat RunSudo).
-// Menambah baris di sini berarti menyatakan dengan sadar bahwa aksinya boleh dijalankan dari sesi yang ditinggal terbuka dan oleh token
-// tingkat operate.
+// Mutating routes without step-up verification. Every other POST route must get to RequireStepUp (directly or through RunSudo). Adding a line here is a
+// conscious statement that the action may be run from a session that was left open and by a token with the scope operate.
 var noStepUp = map[string]string{
 	"/api/auth/login": "masuk", "/api/auth/totp": "masuk", "/api/auth/logout": "keluar", "/api/auth/stepup": "verifikasi itu sendiri",
 	"/api/me/2fa/enable": "didahului setup yang meminta kata sandi", "/api/me/2fa/disable": "meminta kata sandi dan kode sekaligus",
@@ -248,19 +247,19 @@ func TestEveryMutatingRouteAsksForThePasswordAgainOrSaysWhyNot(t *testing.T) {
 		asks, why := reachesStepUp(rt), noStepUp[rt.Path]
 		switch {
 		case !asks && why == "":
-			t.Errorf("%s tidak meminta kata sandi ulang; panggil a.RequireStepUp, atau daftarkan di noStepUp beserta alasannya", rt.Path)
+			t.Errorf("%s does not ask for the password again; call a.RequireStepUp, or list it in noStepUp together with the reason", rt.Path)
 		case asks && why != "":
-			t.Errorf("%s sudah meminta kata sandi ulang; hapus dari noStepUp", rt.Path)
+			t.Errorf("%s already asks for the password again; remove it from noStepUp", rt.Path)
 		}
 	}
 	for p := range noStepUp {
 		if !seen[p] {
-			t.Errorf("noStepUp memuat rute yang tidak ada: %s", p)
+			t.Errorf("noStepUp contains a route that does not exist: %s", p)
 		}
 	}
 }
 
-// Permintaan sah untuk rute yang isiannya tidak tercakup nilai umum di fuzz_test.go: "<path nyata> <badan JSON>". {ID12} = 12 digit heksadesimal.
+// Valid requests for routes whose fields are not covered by the general values in fuzz_test.go: "<real path> <JSON body>". {ID12} = 12 hexadecimal digits.
 var stepUpSamples = map[string]string{
 	"/api/db/{engine}/upgrade":                      `/api/db/mysql/upgrade {"version":"9.5","mode":"rehearse","confirm":"mysql@9.5"}`,
 	"/api/sites/{name}/config":                      `/api/sites/api/config {"content":"server { listen 80; server_name api.lab; include {NGINX}/snippets/tailnet_only.conf; }","sha":"{SHA}"}`,
@@ -345,13 +344,13 @@ var stepUpSamples = map[string]string{
 	"/api/updates/auto":                             `/api/updates/auto {"enabled":true,"mode":"install","every":"daily","day":"sun","time":"03:00"}`,
 }
 
-// Butuh keadaan yang tidak ada di lingkungan tiruan ini; penjaganya diuji di berkas tes domainnya masing-masing.
+// These need a state that this fake environment does not have; their guard is tested in the test file of their own domain.
 var stepUpElsewhere = map[string]string{
 	"/api/me/2fa/setup": "2FA sudah aktif", "/api/sites/{name}/restore": "butuh versi tersimpan", "/api/db/{engine}/{name}/restore": "butuh berkas dump",
 	"/api/security/panel-access": "butuh daftar perangkat tailnet", "/api/egress/{id}/edit": "butuh tempelan akun",
 }
 
-// Dibuktikan dengan permintaan sungguhan: dengan isian sah tetapi tanpa verifikasi, tidak ada perintah yang berjalan.
+// Proven with real requests: with valid fields but without verification, no command runs.
 func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.App.Store.CreateAccount("budi", "x", []byte("x"), "viewer", 1)
@@ -369,15 +368,15 @@ func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 		}
 		before := o.Calls()
 		if c, b := o.Post(p, body); c != 403 || !strings.Contains(b, "kata sandi ulang") {
-			t.Errorf("%s %s\n    harus meminta kata sandi ulang, dapat %d %s", p, body, c, b)
+			t.Errorf("%s %s\n    should ask for the password again, got %d %s", p, body, c, b)
 		}
 		if n := o.Calls()[len(before):]; n != "" {
-			t.Errorf("%s memanggil lab sebelum verifikasi ulang: %s", rt.Path, n)
+			t.Errorf("%s called lab before the step-up verification: %s", rt.Path, n)
 		}
 	}
 }
 
-// Permintaan sah untuk rute tanpa verifikasi ulang yang isiannya juga tidak tercakup nilai umum di fuzz_test.go.
+// Valid requests for routes without step-up verification whose fields are also not covered by the general values in fuzz_test.go.
 var plainSamples = map[string]string{
 	"/api/sites":                   `/api/sites {"name":"baru","target":"3000"}`,
 	"/api/sites/new":               `/api/sites/new {"name":"baru","php":"8.4"}`,
@@ -392,19 +391,19 @@ var plainSamples = map[string]string{
 	"/api/packages/remove/preview": `/api/packages/remove/preview {"name":"wget"}`,
 }
 
-// Rute dengan contoh permintaan yang bekerja di dalam panel saja.
+// Routes with a sample request that work inside the panel only.
 var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|security/session-idle)(/|$)|/hook$`)
 
-// Isian yang memang teks bebas, dengan nilai "buruk" yang boleh lewat. Semuanya sampai sebagai satu argumen utuh, tidak pernah lewat shell; baris baru, NUL,
-// dan nilai yang bisa dibaca sebagai opsi tetap ditolak.
+// Fields that are free text by design, with the "bad" values that may pass. They all arrive as one whole argument, never through a shell; newlines, NUL and
+// values that can be read as an option are still refused.
 var freeText = map[string]string{
-	"/api/redis/get.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // nama kunci Redis
+	"/api/redis/get.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
 	"/api/redis/del.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
-	"/api/egress/sources.name":  "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // nama tampilan, dikirim sebagai --name=<nilai>
-	"/api/backups/extract.path": "zzabs zz space",                                                     // jalur di dalam arsip; garis miring di depan dibuang
+	"/api/egress/sources.name":  "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
+	"/api/backups/extract.path": "zzabs zz space",                                                     // path inside the archive; a leading slash is dropped
 }
 
-// jsonLeaf: satu teks di dalam dokumen JSON; with mengembalikan dokumen itu dengan teksnya diganti.
+// jsonLeaf: one text inside a JSON document; with returns that document with the text replaced.
 type jsonLeaf struct {
 	at   string
 	with func(string) string
@@ -440,8 +439,8 @@ func jsonLeaves(doc string) (out []jsonLeaf) {
 	return out
 }
 
-// fuzz_test.go menguji per kunci hanya rute yang permintaan umumnya mencapai lab. Di sini dasarnya adalah permintaan sah untuk rute itu sendiri, lalu satu
-// teks diganti nilai buruk: opsi (-x), jalur (../), baris baru, NUL, kutip, glob. Tidak satu pun boleh sampai ke argumen lab.
+// fuzz_test.go tests per key only the routes whose general request reaches lab. Here the base is a valid request for the route itself, and then one text is
+// replaced with a bad value: option (-x), path (../), newline, NUL, quote, glob. None of them may get into the arguments of lab.
 func TestHostileValuesNeverReachLabFromValidRequests(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
@@ -457,7 +456,7 @@ func TestHostileValuesNeverReachLabFromValidRequests(t *testing.T) {
 			c, b := o.Post(p, body)
 			o.App.BG.Wait()
 			if !strings.Contains(o.Calls()[before:], "CALL:") {
-				t.Errorf("%s: contoh permintaannya tidak lagi mencapai lab (%d %s)", route, c, strings.TrimSpace(b))
+				t.Errorf("%s: its sample request no longer reaches lab (%d %s)", route, c, strings.TrimSpace(b))
 				continue
 			}
 			reached++
@@ -474,16 +473,16 @@ func TestHostileValuesNeverReachLabFromValidRequests(t *testing.T) {
 						t.Errorf("%s %s=%s: %d", route, l.at, h.tag, w.Code)
 					}
 					if n := argvOnly(o.Calls()[before:]); strings.Contains(n, h.tag) {
-						t.Errorf("%s%s: nilai buruk %s sampai ke lab: %.200s", route, l.at, h.tag, n)
+						t.Errorf("%s%s: the bad value %s reached lab: %.200s", route, l.at, h.tag, n)
 					}
 				}
 			}
 		}
 	}
-	t.Logf("%d rute diuji dari permintaan sah yang mencapai lab", reached)
+	t.Logf("%d routes tested from a valid request that reaches lab", reached)
 }
 
-// reachesStepUp menelusuri handler (dan fungsi sepaket yang dipanggilnya) lewat go/ast.
+// reachesStepUp follows the handler (and the functions of the same package that it calls) through go/ast.
 func reachesStepUp(rt core.Route) bool { return reaches(rt, "RequireStepUp", "RunSudo") }
 
 func reaches(rt core.Route, names ...string) bool {
@@ -492,7 +491,7 @@ func reaches(rt core.Route, names ...string) bool {
 	if !ok {
 		return false
 	}
-	parts := strings.Split(rest, ".") // paket.Fungsi atau paket.Fungsi.func1 (handler yang dibuat fungsi lain)
+	parts := strings.Split(rest, ".") // package.Function or package.Function.func1 (a handler made by another function)
 	return callsAny(parts[0], parts[1], names, map[string]bool{})
 }
 

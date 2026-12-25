@@ -1,4 +1,4 @@
-// Pulihkan dari backup (#/backup/pulihkan).
+// Restore from a backup (#/backup/pulihkan).
 const restore: Record<string, string> = {
   "rst.title": "Pulihkan dari backup",
   "rst.desc": "Untuk pindah ke Mac baru. Situs, database, worker, dan cron dikembalikan dari backup. Yang sudah ada di Mac ini tidak ditimpa.",

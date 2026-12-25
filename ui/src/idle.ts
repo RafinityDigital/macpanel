@@ -1,18 +1,18 @@
-// Sentuhan terakhir pada panel (di tab mana pun) dan sisa waktu sesi.
+// The last touch of the panel (in any tab) and the time left in the session.
 //
-// Halaman menyegarkan datanya sendiri tiap beberapa detik, jadi server tidak bisa menghitung batasnya dari permintaan terakhir. Tiap permintaan menyebut
-// sudah berapa detik panel tidak disentuh (X-Idle), dan tiap jawaban menyebut batas yang berlaku sekarang (X-Idle-Limit) serta sisa sampai batas mutlak
-// 12 jam (X-Session-Left). Yang mengakhiri sesi tetap server; hitungan di sini hanya untuk memberi tahu sebelum itu terjadi.
+// Pages refresh their data on their own every few seconds, so the server cannot work out the limit from the last request. Every request says how many seconds
+// the panel has not been touched (X-Idle), and every response says the limit in effect now (X-Idle-Limit) and what remains until the absolute limit of 12 hours
+// (X-Session-Left). The server still ends the session; the count here only gives notice before that happens.
 
-/** Peringatan tampil selama menit terakhir. */
+/** The warning is shown during the last minute. */
 export const WARN_SEC = 60;
 const KEY = "panel-touched";
-const SHARE_MS = 1000; // pointermove datang puluhan kali per detik; tab lain cukup tahu sekali per detik
+const SHARE_MS = 1000; // pointermove fires dozens of times per second; for other tabs once per second is enough
 
 let mine = Date.now();
 let sharedAt = 0;
 let held = false;
-let limit = 0; // detik; 0 = belum masuk, atau server tidak menyebutnya
+let limit = 0; // seconds; 0 = not signed in yet, or the server did not say
 let ends = 0;
 
 function share() {
@@ -20,7 +20,7 @@ function share() {
   try {
     localStorage.setItem(KEY, String(mine));
   } catch {
-    /* penyimpanan terblokir: tab ini menghitung sendiri */
+    /* storage is blocked: this tab counts on its own */
   }
 }
 
@@ -34,7 +34,7 @@ if (typeof window !== "undefined") {
   for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) window.addEventListener(ev, touch, { capture: true, passive: true });
 }
 
-/** Sentuhan terakhir di tab mana pun. Nilai dari masa depan (jam komputer dimundurkan) diabaikan. */
+/** The last touch in any tab. A value from the future (the computer clock was set back) is ignored. */
 function lastTouch(): number {
   const now = Date.now();
   mine = Math.min(mine, now);
@@ -42,26 +42,26 @@ function lastTouch(): number {
   try {
     other = Number(localStorage.getItem(KEY)) || 0;
   } catch {
-    /* lihat share() */
+    /* see share() */
   }
   return other <= now ? Math.max(mine, other) : mine;
 }
 
 export const idleSeconds = (): number => Math.floor((Date.now() - lastTouch()) / 1000);
 
-/** Selama peringatan tampil, tetikus yang bergerak menuju tombolnya bukan jawaban: hanya tombol itu, atau pemakaian di tab lain, yang memperpanjang. */
+/** While the warning is shown, a mouse moving toward its button is not an answer: only that button, or use in another tab, extends the session. */
 export const holdTouch = (on: boolean) => {
   held = on;
 };
 
-/** Pemakai memilih tetap masuk. */
+/** The user chose to stay signed in. */
 export function stay() {
   held = false;
   mine = Date.now();
   share();
 }
 
-/** Dipanggil untuk tiap jawaban server. */
+/** Called for every server response. */
 export function noteSession(h: Headers | undefined) {
   const l = Number(h?.get("X-Idle-Limit"));
   const left = Number(h?.get("X-Session-Left"));
@@ -75,11 +75,11 @@ export function forgetSession() {
   held = false;
 }
 
-/** max = batas mutlak sejak masuk; tidak bisa diperpanjang. */
+/** max = the absolute limit since sign-in; cannot be extended. */
 export interface TimeLeft {
   sec: number;
   why: "idle" | "max";
-  /** Batas tanpa sentuhan yang berlaku, dalam detik. */
+  /** The idle limit in effect, in seconds. */
   limit: number;
 }
 
@@ -88,6 +88,6 @@ export function timeLeft(): TimeLeft | null {
   const now = Date.now();
   const idle = (lastTouch() - now) / 1000 + limit;
   const max = (ends - now) / 1000;
-  // Tetap masuk tidak ada gunanya bila batas mutlaknya menyusul dalam menit yang sama.
+  // Staying signed in is of no use when the absolute limit follows within the same minute.
   return { sec: Math.ceil(Math.min(idle, max)), why: max - idle > WARN_SEC ? "idle" : "max", limit };
 }

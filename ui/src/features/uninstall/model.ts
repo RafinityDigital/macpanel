@@ -1,7 +1,7 @@
 import { currentLang, t } from "../../i18n";
 
-// Mencopot panel: panel hanya menampilkan perintah; tidak menjalankan apa pun (butuh sudo dan menghapus dirinya sendiri).
-// Isinya mengikuti build_plan() dan kept() di cli/labcli/uninstall.py; daftar pastinya selalu dicetak langkah "Lihat rencana".
+// Uninstalling the panel: the panel only shows the commands and runs nothing (it needs sudo and deletes itself).
+// The content follows build_plan() and kept() in cli/labcli/uninstall.py; the exact list is always printed by the "Show the plan" step.
 export type LevelId = 1 | 2 | 3;
 export interface Level {
   id: LevelId;
@@ -26,10 +26,10 @@ const level = (id: LevelId, what: number, keeps: number, danger = false): Level 
 
 export const LEVELS: Level[] = [level(1, 4, 5), level(2, 5, 3), level(3, 4, 4, true)];
 
-/** Rencana dan pertanyaannya dicetak dalam bahasa panel; bahasa Indonesia adalah bawaan perintahnya. */
+/** The plan and its questions are printed in the panel's language; Indonesian is the default of the command. */
 export const uninstallLang = () => (currentLang() === "id" ? "" : " --lang en");
 
-/** Perintah: rencana dulu (aman, tanpa --apply), lalu menjalankan. */
+/** Commands: first the plan (safe, without --apply), then the run. */
 export function planCommand(id: LevelId, backupDir = "~/Backups-macpanel"): string {
   return `lab uninstall --level ${id}${id === 3 ? ` --backup-dir ${backupDir}` : ""}${uninstallLang()}`;
 }
