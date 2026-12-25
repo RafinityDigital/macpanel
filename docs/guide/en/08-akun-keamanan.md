@@ -134,7 +134,7 @@ Long actions (installing or removing a Docker app, installing PHP or a runtime, 
 - The panel only listens on loopback and is only exposed through nginx to the private network.
 - The panel does not run as root and does not use a shell for its commands; it only calls fixed `lab` commands with validated arguments. Shell tasks in Workers and cron are the exception: they contain your own script.
 - Features that need `sudo` ask for the Mac login password, use it once through stdin, and do not store it. After 5 wrong passwords within 10 minutes, attempts are refused for a while.
-- The only MacPanel parts that run as root are the ones you install yourself: the port-blocking helper and the service that proxies all apps. `dnsmasq` (for `.lab` DNS) and `tailscaled` from Homebrew also run as root, although your account can change their files. The limits are described in `SECURITY.md`.
+- The only MacPanel parts that run as root are the ones you install yourself: the port-blocking helper, the service that proxies all apps, and `dnsmasq` (for `.lab` DNS) once it is locked under **System > DNS**. `tailscaled` from Homebrew, and `dnsmasq` until it is locked, also run as root, although your account can change their files. The limits are described in `SECURITY.md`.
 - There is no web terminal or file manager.
 - Database passwords are never sent to the screen unless you request them through a verified action.
 

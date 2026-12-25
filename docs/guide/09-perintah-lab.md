@@ -33,7 +33,7 @@ lab uninstall --level 1 --apply              # jalankan
 ### Tingkat 2: juga aplikasinya
 Semua di tingkat 1, ditambah:
 
-- nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, dan logrotate dihentikan dan tidak menyala lagi saat login. Paket dan datanya tetap ada.
+- nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, dan logrotate dihentikan dan tidak menyala lagi saat login. Paket dan datanya tetap ada. Bila dnsmasq dikunci, `/Library/MacPanelDNS` ikut dihapus.
 - Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`.
 - Tautan `nginx.conf` ke `~/MacPanel` dilepas dan bawaan Homebrew dipulihkan.
 - Blokir port dilepas, jadi port yang tadinya diblokir terbuka lagi ke jaringan rumah.
@@ -169,7 +169,22 @@ lab domain finish            # matikan nama lama setelah semua perangkat berpind
 lab domain rollback          # batalkan migrasi yang belum selesai; yang diubah selama transisi dipertahankan
 ```
 
-Akhiran disimpan di `server/tld` (di bawah folder utama). Selama transisi nama lama ada di `server/tld-old`. Cadangan tiap langkah ada di `backup/domain-<waktu>-set|finish` (izin 0700). `set` mengubah nginx, sertifikat mkcert, `dnsmasq.conf`, `/etc/resolver/<akhiran>`, dan origin panel; kegagalan di tengah jalan memulihkan semuanya. `sudo` hanya untuk dnsmasq dan `/etc/resolver`; dari panel, kata sandi dikirim lewat stdin.
+Akhiran disimpan di `server/tld` (di bawah folder utama). Selama transisi nama lama ada di `server/tld-old`. Cadangan tiap langkah ada di `backup/domain-<waktu>-set|finish` (izin 0700). `set` mengubah nginx, sertifikat mkcert, konfigurasi dnsmasq, `/etc/resolver/<akhiran>`, dan origin panel; kegagalan di tengah jalan memulihkan semuanya. `sudo` hanya untuk dnsmasq dan `/etc/resolver`; dari panel, kata sandi dikirim lewat stdin.
+
+## Berkas dnsmasq (`lab dns`)
+
+```
+lab dns status               # JSON: terkunci atau belum, apa yang dijawab, perlu diperbarui atau tidak (hanya membaca)
+lab dns lock --dry-run       # tampilkan yang akan dijawab tanpa mengubah apa pun
+lab dns lock                 # kunci, atau perbarui bila sudah terkunci (butuh sudo)
+lab dns lock --tailnet       # jawab juga perangkat Tailscale; --local kembali ke Mac ini saja
+lab dns unlock               # kembali ke layanan dan berkas Homebrew (butuh sudo)
+lab dns script install       # cetak skrip yang dijalankan dengan sudo, tanpa menjalankannya
+```
+
+dnsmasq berjalan sebagai root. `lab dns lock` menyalin programnya dari Homebrew ke `/Library/MacPanelDNS`, menulis konfigurasinya sendiri dari akhiran, alamat, dan terusan yang sedang dipakai, lalu mengganti layanan Homebrew. Pada Mac baru ia juga menulis `/etc/resolver/<akhiran>`. Nama lokal, dan nama internet bila DNS terenkripsi menyala, tidak terjawab beberapa detik; bila jawabannya tidak kembali, semuanya dipulihkan. Bila konfigurasi Anda memuat pilihan yang tidak dikenal MacPanel, barisnya disebut dan tidak ada yang diubah.
+
+Sesudah terkunci, menyunting berkas di folder Homebrew atau menjalankan `brew upgrade dnsmasq` tidak mengubah yang berjalan: jalankan `lab dns lock` lagi untuk memperbarui salinannya. Lakukan juga setelah alamat Tailscale Mac ini berubah. `lab domain` dan `lab doh` menulis lewat skrip yang sama dan tetap meminta kata sandi satu kali.
 
 ## Worker dan cron
 

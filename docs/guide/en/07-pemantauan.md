@@ -124,7 +124,7 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 
 Docker has its own page, and how to uninstall MacPanel is at the bottom of Settings.
 
-Firewall changes are made through the helper installed once (see above). Repairing `.lab` DNS and changing macOS Sharing need `sudo` and are not done from this page; the panel only shows the commands.
+Firewall changes are made through the helper installed once (see above). Changing macOS Sharing needs `sudo` and is not done from this page; the panel only shows the commands.
 
 The page address follows the open tab (for example `#/sistem/dns`), so reload, the Back button and links to a tab work.
 
@@ -134,9 +134,18 @@ The first card, **.lab addresses**, checks two paths separately, because either 
 - **On this Mac**: the local resolver (port 5354) answers `.lab` names with `127.0.0.1`, so they work without internet or Tailscale. Without the local resolver, the tab checks the server macOS actually uses.
 - **On Tailscale devices**: phones and laptops get this Mac's Tailscale address from dnsmasq. The tab checks the dnsmasq answer and the Tailscale split DNS setting. Without Tailscale the row says "Not installed"; that is not a fault.
 
-Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal, this card does not change DNS. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `lab sys dns`.
+Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal. What the panel can do itself points to the **dnsmasq files** card below it. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `lab sys dns`.
 
-The second card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
+The second card, **dnsmasq files**, decides who can change dnsmasq, the program that answers `.lab` names. It runs as root, while the Homebrew folder it comes from can be changed by any program in your account.
+
+- **Lock the files** moves a copy of the program and its configuration to `/Library/MacPanelDNS`, a folder owned by root. The card first shows the names and the address that will be answered, then asks for your Mac login password once. `.lab` names, and internet names while encrypted DNS is on, go unanswered for a few seconds. After that the answers are tested, and if something is not answered everything is put back as it was.
+- **Needs an update** appears when the locked dnsmasq does not answer, when this Mac's Tailscale address changes, when Homebrew installs a newer dnsmasq, or when a panel release has a new script. Until a changed Tailscale address is updated, other devices can't open `.lab` sites, and dnsmasq can't start after the Mac restarts.
+- **Change who is answered** opens or closes dnsmasq for your Tailscale devices.
+- **Go back to the Homebrew way** uses the Homebrew service and files again.
+
+A configuration with an option MacPanel does not know is not locked: the line is named, and nothing is changed. The commands are in the `lab dns` section of the lab commands chapter.
+
+The third card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
 
 ### The Processes tab
 The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, port) and filtered to **Can be stopped**. Development processes show their project folder name and the ports they opened, so several `node` or `python` rows can be told apart. Only the folder name is shown, never the full path or the command arguments.

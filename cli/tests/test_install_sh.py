@@ -130,6 +130,7 @@ class Mac:
             "FAIL": fail,
             "MACPANEL_BREW_PREFIX": str(self.prefix),
             "MACPANEL_RESOLVER_DIR": str(self.tmp / "resolver"),
+            "MACPANEL_DNS_DIR": str(self.tmp / "MacPanelDNS"),
             "MACPANEL_RETRY_DELAY": "0",
             "MACPANEL_CHECK_WAIT": "0",
             "DEPLOY_WAIT": "0",
@@ -204,11 +205,21 @@ def test_first_run_on_an_empty_mac(mac):
 def test_printed_dns_commands_do_not_feed_text_to_sudo_as_a_password(mac):
     out = mac.ok()
     assert "sudo -S" not in out
-    assert "echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/lab" in out
+    assert "lab dns lock" in out and "brew services start dnsmasq" not in out, "the old step runs files of a normal account as root"
     (mac.tmp / "resolver").mkdir()
     (mac.tmp / "resolver/lab").write_text("nameserver 127.0.0.1\n")
     out = mac.ok()
     assert "sudo tee /etc/resolver" not in out and "lab sys dns" in out
+
+
+def test_a_missing_rule_is_only_mentioned_while_homebrew_dnsmasq_is_used(mac):
+    mac.ok()
+    conf = mac.prefix / "etc/dnsmasq.conf"
+    conf.unlink()
+    conf.write_text("listen-address=127.0.0.1\n")
+    assert "has no rule for .lab" in mac.ok()
+    (mac.tmp / "MacPanelDNS").mkdir()
+    assert "has no rule for .lab" not in mac.ok(), "a locked dnsmasq does not read that file"
 
 
 def test_a_lab_command_of_another_program_is_left_alone(mac):

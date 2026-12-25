@@ -147,6 +147,16 @@ def _isolate_tun(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_dns_lock(tmp_path, monkeypatch):
+    """dnsmasq on this machine may already be locked. Tests always start unlocked and never read the real /Library or Tailscale address."""
+    from labcli import dnslock
+
+    monkeypatch.setattr(dnslock, "DIR", tmp_path / "Library" / "MacPanelDNS")
+    monkeypatch.setattr(dnslock, "DAEMONS", tmp_path / "Library" / "LaunchDaemons")
+    monkeypatch.setattr(dnslock, "TS_EXES", ())
+
+
+@pytest.fixture(autouse=True)
 def _isolate_catalog(tmp_path, monkeypatch):
     """Tes tidak boleh membaca atau menulis sumber katalog Docker milik mesin ini."""
     from labcli import catalogsrc

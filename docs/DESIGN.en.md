@@ -63,7 +63,7 @@ Actions that change something are recorded in the job history and the audit trai
 
 The panel and `lab` run as a normal user. Root is used in two ways.
 
-**One-time `sudo` steps.** Some actions ask for the Mac login password: the local domain, encrypted DNS, installing and removing WARP, installing the firewall helper, and setting up and removing the All apps coverage. The password goes through stdin to one fixed `lab` command, is not stored, and is masked in the output. All of these features share one limit: 5 wrong passwords within 10 minutes.
+**One-time `sudo` steps.** Some actions ask for the Mac login password: the local domain, encrypted DNS, locking the dnsmasq files and going back, installing and removing WARP, installing the firewall helper, and setting up and removing the All apps coverage. The password goes through stdin to one fixed `lab` command, is not stored, and is masked in the output. All of these features share one limit: 5 wrong passwords within 10 minutes.
 
 **Small root services the owner installs.**
 
@@ -72,12 +72,13 @@ The panel and `lab` run as a normal user. Root is used in two ways.
 | Firewall helper (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Four operations over a Unix socket: status, set one port, confirm, and uninstall (opens every blocked port) | Only the account that installed it; port 22 cannot be blocked; important ports cannot be blocked entirely; a change can revert by itself |
 | pf rule loader (`com.macminiops.pf-block`) | Nothing; it reads a root-owned list of ports | Only loads block rules, at boot and when the list changes |
 | All apps (`com.macminiops.tun`, `/Library/MacPanelTun`) | One short request file: an action, a port number, and the IP addresses of the VPN server | The content must match a fixed pattern; `mihomo` runs from a root-owned copy pinned by its SHA-256 fingerprint; VPN accounts and passwords are never sent |
+| dnsmasq, once locked (`com.macminiops.dnsmasq`, `/Library/MacPanelDNS`) | Nothing; `lab` changes its configuration only through a root-owned script, after the Mac password | At most two suffixes, two addresses and two upstream servers, each matching a fixed pattern; options that run a program or write a file cannot be expressed; the program is a root-owned copy that only loads macOS libraries; a change that stops the answers is taken back |
 
 All apps mode always starts as a trial that ends by itself. The root service enforces the time limit, so the network comes back even if the panel or the browser is dead. Other programs in the same account can also send requests to the firewall helper and to this service, so neither protects against malware that already runs in that account.
 
 Encrypted DNS adds no root service of MacPanel's own: `dnscrypt-proxy` runs as a normal user behind dnsmasq. Cloudflare WARP brings its own system service.
 
-**`dnsmasq` and `tailscaled` from Homebrew** also run as root, through `sudo brew services`. The Homebrew folder and the dnsmasq configuration belong to the normal account, so any program in that account can change what root runs at the next start. Neither is a boundary against malware.
+**`tailscaled` from Homebrew, and `dnsmasq` until it is locked,** also run as root, through `sudo brew services`. The Homebrew folder and the dnsmasq configuration in it belong to the normal account, so any program in that account can change what root runs at the next start. Neither is a boundary against malware. dnsmasq keeps starting as root after locking, because port 53 on a single address needs it; it drops to `nobody` right after.
 
 ## 7. nginx configuration
 

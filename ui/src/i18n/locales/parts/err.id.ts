@@ -208,6 +208,8 @@ const err: Record<string, string> = {
   "err.domain.could_not_read_local": "gagal membaca status domain lokal",
   "err.domain.could_not_check_domain": "gagal memeriksa akhiran domain",
   "err.domain.confirmation_match_new_suffix": "konfirmasi harus sama dengan akhiran baru",
+  "err.domain.dnsmasq_unreadable": "gagal membaca keadaan dnsmasq",
+  "err.domain.unknown_choice": "pilihan tidak dikenal",
   "err.exposure.allow_list_full_max": "daftar izin penuh (maks {max})",
   "err.exposure.entry_look_like_processport": "entri harus berbentuk proses:port (mis. mailpit:8025), port 1-65535",
   "err.exposure.lab_sys_exposure_output": "hasil pemeriksaan port yang terbuka tidak terbaca",

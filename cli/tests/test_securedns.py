@@ -3,6 +3,7 @@ Dunia tiruan: tidak menyentuh jaringan, networksetup, launchctl, atau dnsmasq ny
 
 import base64
 import json
+import os
 import socket
 import struct
 import subprocess
@@ -200,7 +201,7 @@ def test_on_happy_path_changes_dns_once_after_chain_is_proven(env):
     steps = on(env)
     assert steps == ["paket", "dnscrypt-proxy", "doh menjawab", "dnsmasq", "rantai ok", "dns sistem"]
     assert env.dns == {"Wi-Fi": ["127.0.0.1"], "Ethernet": ["127.0.0.1"], "Thunderbolt Bridge": ["127.0.0.1"]}
-    assert env.sudo_calls == [["/bin/launchctl", "kickstart", "-k", D.DNSMASQ_LABEL]]  # satu-satunya langkah sudo
+    assert env.sudo_calls == [["/bin/launchctl", "kickstart", "-k", "system/sh.brew.dnsmasq"]]  # satu-satunya langkah sudo
     st = D.load_state()
     assert st["enabled"] and st["provider"] == "cloudflare"
     assert st["services"]["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"] and st["services"]["Ethernet"] == []
@@ -383,6 +384,73 @@ def test_off_with_password_also_removes_the_snippet_and_restarts_dnsmasq(env):
     env.sudo_calls.clear()
     D.doh_off(run=env.run, runner=Runner(env), sleep=lambda s: None)
     assert not D.SNIPPET.exists() and len(env.sudo_calls) == 1
+
+
+# ----------------------------------------------------------------- locked dnsmasq
+
+
+class LockedRunner(Runner):
+    """Fake apply.sh: writes its arguments to the locked configuration, or refuses like the real one."""
+
+    says = ""
+
+    def sudo(self, desc, argv, tolerate=False, capture=False):
+        self.w.sudo_calls.append(argv)
+        d = D.dnslock.DIR
+        assert argv[:3] == ["/bin/bash", str(d / "apply.sh"), "set"], argv
+        if self.says:
+            return subprocess.CompletedProcess(argv, 1, "", self.says)
+        servers = [a[7:] for a in argv if a.startswith("server=")]
+        (d / "dnsmasq.conf").write_text(f"address=/lab/{LAB_IP}\n" + "".join(f"server={s}\n" for s in servers))
+        if servers:
+            self.w.up.add((D.LISTEN_HOST, D.SYSTEM_PORT))
+        else:
+            self.w.up.discard((D.LISTEN_HOST, D.SYSTEM_PORT))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+
+@pytest.fixture
+def locked(env, monkeypatch):
+    d = D.dnslock.DIR
+    d.mkdir(parents=True)
+    for n in ("apply.sh", "remove.sh"):
+        (d / n).write_text("")
+    (d / "dnsmasq.conf").write_text(f"address=/lab/{LAB_IP}\n")
+    monkeypatch.setattr(D.dnslock, "ROOT_UID", os.getuid())
+    return env
+
+
+def test_locked_dnsmasq_gets_the_same_forwarders_without_touching_homebrew(locked):
+    on(locked, runner=LockedRunner(locked), provider="quad9")
+    assert [a for a in locked.sudo_calls[0] if a.startswith("server=")] == ["server=127.0.0.1#5053", "server=9.9.9.9#53"], "DoH first, then its fallback"
+    assert len(locked.sudo_calls) == 1 and not D.SNIPPET.exists() and D.load_state()["enabled"] and D.status(run=locked.run, probe=locked.probe)["snippet"] is True
+    assert [ln.split("=")[1] for ln in D.render_snippet("quad9").splitlines() if ln.startswith("server=")] == ["127.0.0.1#5053", "9.9.9.9"], "same as when not locked"
+    D.doh_off(run=locked.run, runner=LockedRunner(locked), sleep=lambda s: None)
+    assert D.dnslock.current().servers == () and D.LABEL not in locked.agents and D.status(run=locked.run, probe=locked.probe)["snippet"] is False
+
+
+def test_a_server_you_chose_yourself_comes_back_when_encrypted_dns_goes_off(locked):
+    (D.dnslock.DIR / "dnsmasq.conf").write_text(f"address=/lab/{LAB_IP}\nserver=192.0.2.1#53\n")
+    assert D.status(run=locked.run, probe=locked.probe)["snippet"] is False, "forwarding, but not to encrypted DNS"
+    on(locked, runner=LockedRunner(locked))
+    assert D.dnslock.current().servers == ("127.0.0.1#5053", "1.1.1.1#53")
+    D.doh_off(run=locked.run, sleep=lambda s: None)  # the panel turns it off without the password: the forwarding stays for now
+    assert D.dnslock.forwarding() and len(locked.sudo_calls) == 1
+    on(locked, runner=LockedRunner(locked))
+    D.doh_off(run=locked.run, runner=LockedRunner(locked), sleep=lambda s: None)
+    assert D.dnslock.current().servers == ("192.0.2.1#53",)
+    calls = len(locked.sudo_calls)
+    D.doh_off(run=locked.run, runner=LockedRunner(locked), sleep=lambda s: None)
+    assert len(locked.sudo_calls) == calls, "already off: the server you chose stays"
+
+
+def test_a_refused_change_of_the_locked_dnsmasq_says_why_and_leaves_the_system_dns(locked):
+    r = LockedRunner(locked)
+    r.says = "BATAL[address] 100.64.0.9\n"
+    before = dict(locked.dns)
+    with pytest.raises(D.DohError, match="alamat 100.64.0.9 tidak ada di Mac ini sekarang"):
+        on(locked, runner=r)
+    assert locked.dns == before and D.LABEL not in locked.agents and not D.load_state()["enabled"]
 
 
 def test_off_when_never_enabled_is_harmless(env):

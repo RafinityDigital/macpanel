@@ -48,6 +48,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - The panel lost track of actions that took longer than 5 minutes, and dumps over 100 MB could not be uploaded. The limit is now 256 MB.
 
 ### Security
+- dnsmasq, which answers `.lab` names, starts as root from files that any program in your account can change. **System > DNS** or `lab dns lock` now moves the program and its configuration to a folder only root can change, tests the answers, and puts everything back if they stop; `lab dns unlock` returns to the old way.
 - Updating Mailpit from the panel opened it to the home network. The panel now compares the listen addresses before and after an update, and restores or stops a service that opened up.
 - Wrong sign-in attempts sent at the same moment are all counted, and guesses from elsewhere no longer lock out your trusted devices.
 - API tokens and 2FA recovery codes are shown only once, and one click outside the dialog used to close it for good. The first click now warns you.

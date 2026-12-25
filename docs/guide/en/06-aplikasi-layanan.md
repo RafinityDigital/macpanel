@@ -7,7 +7,7 @@ nginx, PHP-FPM (each version), MariaDB, MySQL, PostgreSQL, Redis, and dnsmasq (D
 
 **Stop** means the service stays off, even after the Mac restarts, until you press **Start**. Saving settings and updating packages do not turn on a service you stopped. While a core service is off, the Alerts bell keeps listing it, even if you stopped it yourself. Docker has its own **Start automatically** switch.
 
-The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; control it with `sudo` in Terminal.
+The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; its settings are under **System > DNS**.
 
 ## Apps you install yourself
 The panel supports these three apps, but the MacPanel installer does not install them. Once present, Uptime Kuma and Netdata can be started and stopped from this page.

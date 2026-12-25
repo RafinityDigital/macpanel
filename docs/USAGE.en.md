@@ -428,7 +428,7 @@ nginx, PHP-FPM (each version), MariaDB, MySQL, PostgreSQL, Redis, and dnsmasq (D
 
 **Stop** means the service stays off, even after the Mac restarts, until you press **Start**. Saving settings and updating packages do not turn on a service you stopped. While a core service is off, the Alerts bell keeps listing it, even if you stopped it yourself. Docker has its own **Start automatically** switch.
 
-The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; control it with `sudo` in Terminal.
+The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; its settings are under **System > DNS**.
 
 ## Apps you install yourself
 The panel supports these three apps, but the MacPanel installer does not install them. Once present, Uptime Kuma and Netdata can be started and stopped from this page.
@@ -607,7 +607,7 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 
 Docker has its own page, and how to uninstall MacPanel is at the bottom of Settings.
 
-Firewall changes are made through the helper installed once (see above). Repairing `.lab` DNS and changing macOS Sharing need `sudo` and are not done from this page; the panel only shows the commands.
+Firewall changes are made through the helper installed once (see above). Changing macOS Sharing needs `sudo` and is not done from this page; the panel only shows the commands.
 
 The page address follows the open tab (for example `#/sistem/dns`), so reload, the Back button and links to a tab work.
 
@@ -617,9 +617,18 @@ The first card, **.lab addresses**, checks two paths separately, because either 
 - **On this Mac**: the local resolver (port 5354) answers `.lab` names with `127.0.0.1`, so they work without internet or Tailscale. Without the local resolver, the tab checks the server macOS actually uses.
 - **On Tailscale devices**: phones and laptops get this Mac's Tailscale address from dnsmasq. The tab checks the dnsmasq answer and the Tailscale split DNS setting. Without Tailscale the row says "Not installed"; that is not a fault.
 
-Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal, this card does not change DNS. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `lab sys dns`.
+Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal. What the panel can do itself points to the **dnsmasq files** card below it. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `lab sys dns`.
 
-The second card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
+The second card, **dnsmasq files**, decides who can change dnsmasq, the program that answers `.lab` names. It runs as root, while the Homebrew folder it comes from can be changed by any program in your account.
+
+- **Lock the files** moves a copy of the program and its configuration to `/Library/MacPanelDNS`, a folder owned by root. The card first shows the names and the address that will be answered, then asks for your Mac login password once. `.lab` names, and internet names while encrypted DNS is on, go unanswered for a few seconds. After that the answers are tested, and if something is not answered everything is put back as it was.
+- **Needs an update** appears when the locked dnsmasq does not answer, when this Mac's Tailscale address changes, when Homebrew installs a newer dnsmasq, or when a panel release has a new script. Until a changed Tailscale address is updated, other devices can't open `.lab` sites, and dnsmasq can't start after the Mac restarts.
+- **Change who is answered** opens or closes dnsmasq for your Tailscale devices.
+- **Go back to the Homebrew way** uses the Homebrew service and files again.
+
+A configuration with an option MacPanel does not know is not locked: the line is named, and nothing is changed. The commands are in the `lab dns` section of the lab commands chapter.
+
+The third card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
 
 ### The Processes tab
 The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, port) and filtered to **Can be stopped**. Development processes show their project folder name and the ports they opened, so several `node` or `python` rows can be told apart. Only the folder name is shown, never the full path or the command arguments.
@@ -869,7 +878,7 @@ Long actions (installing or removing a Docker app, installing PHP or a runtime, 
 - The panel only listens on loopback and is only exposed through nginx to the private network.
 - The panel does not run as root and does not use a shell for its commands; it only calls fixed `lab` commands with validated arguments. Shell tasks in Workers and cron are the exception: they contain your own script.
 - Features that need `sudo` ask for the Mac login password, use it once through stdin, and do not store it. After 5 wrong passwords within 10 minutes, attempts are refused for a while.
-- The only MacPanel parts that run as root are the ones you install yourself: the port-blocking helper and the service that proxies all apps. `dnsmasq` (for `.lab` DNS) and `tailscaled` from Homebrew also run as root, although your account can change their files. The limits are described in `SECURITY.md`.
+- The only MacPanel parts that run as root are the ones you install yourself: the port-blocking helper, the service that proxies all apps, and `dnsmasq` (for `.lab` DNS) once it is locked under **System > DNS**. `tailscaled` from Homebrew, and `dnsmasq` until it is locked, also run as root, although your account can change their files. The limits are described in `SECURITY.md`.
 - There is no web terminal or file manager.
 - Database passwords are never sent to the screen unless you request them through a verified action.
 
@@ -920,7 +929,7 @@ lab uninstall --level 1 --apply              # execute
 ### Level 2: the apps too
 Everything in level 1, plus:
 
-- nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, and logrotate are stopped and no longer start at login. Packages and data stay.
+- nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, and logrotate are stopped and no longer start at login. Packages and data stay. If dnsmasq is locked, `/Library/MacPanelDNS` is deleted too.
 - Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`.
 - The `nginx.conf` link to `~/MacPanel` is removed and the Homebrew default restored.
 - Port blocks are removed, so ports that were blocked are open to the home network again.
@@ -1056,7 +1065,22 @@ lab domain finish            # switch the old name off once every device has mov
 lab domain rollback          # cancel an unfinished migration; changes made during the transition are kept
 ```
 
-The suffix is stored in `server/tld` (under the main folder). During the transition the old one is in `server/tld-old`. Each step's backup is in `backup/domain-<time>-set|finish` (mode 0700). `set` changes nginx, mkcert certificates, `dnsmasq.conf`, `/etc/resolver/<suffix>` and the panel origin; a failure midway restores everything. `sudo` is only for dnsmasq and `/etc/resolver`; from the panel the password is sent over stdin.
+The suffix is stored in `server/tld` (under the main folder). During the transition the old one is in `server/tld-old`. Each step's backup is in `backup/domain-<time>-set|finish` (mode 0700). `set` changes nginx, mkcert certificates, the dnsmasq configuration, `/etc/resolver/<suffix>` and the panel origin; a failure midway restores everything. `sudo` is only for dnsmasq and `/etc/resolver`; from the panel the password is sent over stdin.
+
+## dnsmasq files (`lab dns`)
+
+```
+lab dns status               # JSON: locked or not, what is answered, whether it needs an update (read-only)
+lab dns lock --dry-run       # show what will be answered without changing anything
+lab dns lock                 # lock, or update when already locked (needs sudo)
+lab dns lock --tailnet       # also answer Tailscale devices; --local goes back to this Mac only
+lab dns unlock               # back to the Homebrew service and files (needs sudo)
+lab dns script install       # print the script that runs with sudo, without running it
+```
+
+dnsmasq runs as root. `lab dns lock` copies its program from Homebrew to `/Library/MacPanelDNS`, writes its own configuration from the suffix, address and forwarding in use now, then replaces the Homebrew service. On a new Mac it also writes `/etc/resolver/<suffix>`. Local names, and internet names while encrypted DNS is on, go unanswered for a few seconds; if the answers do not come back, everything is restored. If your configuration has an option MacPanel does not know, the line is named and nothing is changed.
+
+Once locked, editing files in the Homebrew folder or running `brew upgrade dnsmasq` does not change what runs: run `lab dns lock` again to update the copy. Do that too after this Mac's Tailscale address changes. `lab domain` and `lab doh` write through the same script and still ask for the password once.
 
 ## Workers and cron
 

@@ -152,8 +152,8 @@ describe("DNS terenkripsi di tab DNS", () => {
     render(<DnsTab />);
     await waitFor(() => expect(document.activeElement?.id).toBe("px-doh"));
     const h = screen.getAllByRole("heading", { level: 2 }).map((x) => x.textContent!.trim());
-    expect(h).toHaveLength(2);
-    expect(h[1]).toBe("DNS terenkripsi");
+    expect(h).toHaveLength(3);
+    expect(h[2]).toBe("DNS terenkripsi");
   });
 
   it("tab DNS yang dibuka biasa tidak memindahkan fokus", async () => {

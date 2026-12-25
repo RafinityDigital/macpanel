@@ -6,13 +6,14 @@ import { Card, Chip, State, useLoad } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 import EncryptedDnsCard from "../warp/EncryptedDns";
+import DnsLockCard, { toLockCard } from "./DnsLock";
 import { badSites, chip, headline, macVia, type DnsReport, type MacSide, type NetSide } from "./dns";
 
 // Ikon: Network = nama ke alamat di jaringan, ExternalLink = konsol Tailscale dibuka di tab baru.
 
 const TS_DNS = "https://login.tailscale.com/admin/dns";
 
-/** Tab DNS: apakah situs lokal terbuka di Mac ini dan di perangkat lain; bila tidak, sebabnya dan langkahnya (hanya membaca). Lalu DNS terenkripsi. */
+/** DNS tab: whether local sites open on this Mac and on other devices; if not, why and what to do. Then the files of the dnsmasq that answers, and encrypted DNS. */
 export default function DnsTab() {
   const t = useT();
   const q = useLoad(() => get<DnsReport>("/api/sys/dns"));
@@ -24,6 +25,7 @@ export default function DnsTab() {
           {d && <Report d={d} />}
         </State>
       </Card>
+      <DnsLockCard onChange={q.reload} />
       <EncryptedDnsCard />
     </>
   );
@@ -109,17 +111,23 @@ function Path({ label, s, note }: { label: string; s: MacSide | NetSide; note: R
   );
 }
 
-/** Langkah perbaikan, hanya saat ada yang rusak. Perintahnya dijalankan pemilik di Terminal, bukan oleh panel. */
+/** Repair steps, only while something is broken. What the panel can do itself points to its card; the owner runs the rest in Terminal. */
 function Fix({ title, s }: { title: string; s: MacSide | NetSide }) {
   const t = useT();
   if (s.steps.length === 0) return null;
+  const typed = s.steps.some((x) => x.cmd && x.code !== "lock");
   return (
     <section className="howto" aria-label={title}>
       <h3 className="h3">{title}</h3>
       <ol className="dns-steps">
         {s.steps.map((x, i) => (
           <li key={i}>
-            {x.cmd ? (
+            {x.code === "lock" ? (
+              <div className="stack-tight">
+                <p className="small">{t("system.dns.step.lock")}</p>
+                <div><button type="button" className="btn btn-sm" onClick={toLockCard}>{t("system.dns.toLock")}</button></div>
+              </div>
+            ) : x.cmd ? (
               <CommandRow label={t(`system.dns.step.${x.code}`)} cmd={x.cmd} />
             ) : (
               <div className="stack-tight">
@@ -135,7 +143,7 @@ function Fix({ title, s }: { title: string; s: MacSide | NetSide }) {
           </li>
         ))}
       </ol>
-      <p className="small muted">{t(s.steps.some((x) => x.cmd) ? "system.dns.after" : "system.dns.afterConsole")}</p>
+      {(typed || s.steps.some((x) => x.code === "route")) && <p className="small muted">{t(typed ? "system.dns.after" : "system.dns.afterConsole")}</p>}
     </section>
   );
 }

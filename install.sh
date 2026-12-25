@@ -239,7 +239,8 @@ if ERR="$(nginx -t 2>&1)"; then
   else "$BREWP/bin/brew" services start nginx || NEXT+=("Start nginx: brew services start nginx"); fi
 else printf '%s\n' "$ERR" | grep -E 'emerg|error' | head -3 || true; NEXT+=("nginx refuses its configuration (message above). Fix the file it names, then run install.sh again"); fi
 
-# DNS: berkasnya disiapkan tanpa sudo. Port 53 dan /etc/resolver butuh root, jadi itu dicetak.
+# DNS: the file is prepared without sudo. Port 53 and /etc/resolver need root: that is `lab dns lock`, printed as a next step. Once locked, this
+# file is no longer read, so there is nothing to ask for.
 DNSC="$BREWP/etc/dnsmasq.conf"
 if ! grep -qE '^[[:space:]]*[^#[:space:]]' "$DNSC" 2>/dev/null; then  # tidak ada, atau contoh bawaan yang semuanya komentar
   if [ ! -f "$OPS/dnsmasq.conf" ]; then
@@ -247,7 +248,7 @@ if ! grep -qE '^[[:space:]]*[^#[:space:]]' "$DNSC" 2>/dev/null; then  # tidak ad
   fi
   if [ -e "$DNSC" ] || [ -L "$DNSC" ]; then mv "$DNSC" "$DNSC.bak.$STAMP"; fi
   ln -s "$OPS/dnsmasq.conf" "$DNSC"; echo "  $DNSC -> $OPS/dnsmasq.conf"
-elif ! grep -q "^address=/$TLD/" "$DNSC"; then NEXT+=("Your dnsmasq.conf has no rule for .$TLD: echo 'address=/$TLD/127.0.0.1' >> $DNSC"); fi
+elif [ ! -e "${MACPANEL_DNS_DIR:-/Library/MacPanelDNS}" ] && ! grep -q "^address=/$TLD/" "$DNSC"; then NEXT+=("Your dnsmasq.conf has no rule for .$TLD: echo 'address=/$TLD/127.0.0.1' >> $DNSC"); fi
 
 if [ "$WITH" = recommended ]; then
   say "Usual stack: $(stack_text)"

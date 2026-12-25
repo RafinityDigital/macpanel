@@ -40,9 +40,7 @@ jobs:
         run: openssl rand -hex 16 | ~/MacPanel/server/panel/panel user add ci-admin --password-stdin > /dev/null
       - name: Langkah sudo yang dicetak pemasang benar-benar bekerja
         run: |
-          sudo brew services start dnsmasq
-          sudo mkdir -p /etc/resolver
-          echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/lab
+          lab dns lock
           sleep 3
           dscacheutil -q host -a name panel.lab | grep 127.0.0.1
       - name: Pemasangan kedua tidak mengubah konfigurasi

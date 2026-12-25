@@ -33,6 +33,7 @@ from labcli.dbusers import (
     cmd_users,
 )
 from labcli.deploy import deploy
+from labcli.dnslock import dns_cmd
 from labcli.docker import (
     cmd_compose,
     cmd_container,
@@ -402,6 +403,16 @@ def reg_dev(top):
     for q in (don, doff):
         q.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
     don.add_argument("--dry-run", dest="dry_run", action="store_true", help="tampilkan rencana tanpa mengubah apa pun")
+    dn = top.add_parser("dns", help="dnsmasq (nama *.lab): kunci program dan konfigurasinya di folder milik root, atau kembali ke cara Homebrew").add_subparsers(dest="act", required=True)
+    dn.add_parser("status", help="terkunci atau belum, apa yang dijawab, dan apakah perlu diperbarui (JSON)")
+    dn.add_parser("script", help="cetak skrip yang dijalankan dengan sudo; tidak menjalankan apa pun").add_argument("kind", choices=["install", "apply", "remove"])
+    dnl = dn.add_parser("lock", help="kunci, atau perbarui bila sudah terkunci (sudo); yang lama dikembalikan bila tidak menjawab")
+    reach = dnl.add_mutually_exclusive_group()
+    reach.add_argument("--tailnet", dest="reach", action="store_const", const="tailnet", help="jawab dengan alamat Tailscale Mac ini, juga untuk perangkat lain")
+    reach.add_argument("--local", dest="reach", action="store_const", const="local", help="jawab dengan 127.0.0.1, hanya untuk Mac ini")
+    dnl.add_argument("--dry-run", dest="dry_run", action="store_true", help="tampilkan rencana tanpa mengubah apa pun")
+    for q in (dnl, dn.add_parser("unlock", help="kembali ke layanan dnsmasq Homebrew (sudo)")):
+        q.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
     px = top.add_parser("egress", help="sumber proxy keluar: WARP, Tor, proxy kustom, akun Trojan/VLESS/VMess/SS/Hysteria2 atau langganan; pilih yang aktif").add_subparsers(dest="pact", required=True)
     px.add_parser("status", help="semua sumber dan mana yang aktif")
     pxa = px.add_parser("add", help="daftarkan sumber (belum dijalankan)")
@@ -797,6 +808,7 @@ HANDLERS = {
     "tun": tun_cmd,
     "webrtc": webrtc_cmd,
     "doh": doh_cmd,
+    "dns": dns_cmd,
     "proxy": proxy_cmd,
     "mem": mem_cmd,
     "uninstall": uninstall_cmd,

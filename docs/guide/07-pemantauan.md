@@ -124,7 +124,7 @@ Kartu **Terbuka ke jaringan rumah** di **Sistem > Firewall & port** (ringkasanny
 
 Docker ada di halamannya sendiri, dan cara menghapus MacPanel ada di bagian bawah Pengaturan.
 
-Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). Memperbaiki DNS `.lab` dan mengubah menu Berbagi macOS butuh `sudo` dan tidak dilakukan dari halaman ini; panel hanya menampilkan perintahnya.
+Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). Mengubah menu Berbagi macOS butuh `sudo` dan tidak dilakukan dari halaman ini; panel hanya menampilkan perintahnya.
 
 Alamat halaman mengikuti tab yang dibuka (misalnya `#/sistem/dns`), jadi muat ulang, tombol Kembali, dan tautan ke satu tab bekerja.
 
@@ -134,9 +134,18 @@ Kartu pertama, **Alamat .lab**, memeriksa dua jalur secara terpisah, karena kedu
 - **Di Mac ini**: nama `.lab` dijawab resolver lokal (port 5354) dengan `127.0.0.1`, jadi tetap jalan tanpa internet atau Tailscale. Tanpa resolver lokal, yang diperiksa adalah server yang memang dipakai macOS.
 - **Di perangkat Tailscale**: ponsel dan laptop mendapat alamat Tailscale Mac ini dari dnsmasq. Yang diperiksa adalah jawaban dnsmasq dan pengaturan split DNS Tailscale. Tanpa Tailscale barisnya bertuliskan "Tidak terpasang"; itu bukan kerusakan.
 
-Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal, kartu ini tidak mengubah DNS. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di ponsel Anda. Dari Terminal: `lab sys dns`.
+Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal. Yang bisa dikerjakan panel menunjuk ke kartu **Berkas dnsmasq** di bawahnya. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di ponsel Anda. Dari Terminal: `lab sys dns`.
 
-Kartu kedua, **DNS terenkripsi**, menyangkut nama situs di internet, bukan `.lab`: menyalakan atau mematikannya, memilih penyedia, melihat keadaannya, dan menguji apakah DNS Anda dicegat. Cara kerjanya ada di bagian DNS terenkripsi di bab Proxy.
+Kartu kedua, **Berkas dnsmasq**, menentukan siapa yang bisa mengubah dnsmasq, program yang menjawab nama `.lab`. Ia berjalan sebagai root, sedangkan folder Homebrew tempat asalnya bisa diubah program apa pun di akun Anda.
+
+- **Kunci berkasnya** memindahkan salinan program dan konfigurasinya ke `/Library/MacPanelDNS`, folder milik root. Kartu menampilkan dulu nama dan alamat yang akan dijawab, lalu meminta kata sandi login Mac satu kali. Nama `.lab`, dan nama internet bila DNS terenkripsi menyala, tidak terjawab beberapa detik. Sesudah itu jawabannya diuji, dan bila ada yang tidak terjawab semuanya dikembalikan seperti semula.
+- **Perlu diperbarui** muncul bila dnsmasq yang terkunci tidak menjawab, bila alamat Tailscale Mac ini berubah, bila Homebrew memasang dnsmasq yang lebih baru, atau bila rilis panel membawa skrip baru. Selama alamat Tailscale-nya belum diperbarui, perangkat lain tidak bisa membuka situs `.lab`, dan sesudah Mac dimulai ulang dnsmasq tidak bisa menyala.
+- **Ubah siapa yang dijawab** membuka atau menutup dnsmasq untuk perangkat Tailscale Anda.
+- **Kembali ke cara Homebrew** memakai lagi layanan dan berkas Homebrew.
+
+Konfigurasi yang memuat pilihan yang tidak dikenal MacPanel tidak dikunci: barisnya disebut, dan tidak ada yang diubah. Perintahnya ada di bagian `lab dns` di bab Perintah lab.
+
+Kartu ketiga, **DNS terenkripsi**, menyangkut nama situs di internet, bukan `.lab`: menyalakan atau mematikannya, memilih penyedia, melihat keadaannya, dan menguji apakah DNS Anda dicegat. Cara kerjanya ada di bagian DNS terenkripsi di bab Proxy.
 
 ### Tab Proses
 Daftar bisa diurutkan menurut **CPU** atau **Memori**, dicari (nama, PID, folder, port), dan disaring ke **Bisa dihentikan**. Proses pengembangan menampilkan nama folder proyek dan port yang dibukanya, supaya beberapa `node` atau `python` bisa dibedakan. Hanya nama foldernya yang tampil, tanpa jalur lengkap dan tanpa argumen perintah.

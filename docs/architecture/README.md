@@ -125,6 +125,7 @@ cli/labcli/
   regproxy.py        proxy registry npm lokal (`lab proxy`)
   undo.py shared_en.py   pembatalan pekerjaan setengah jadi; galat bersama dalam bahasa Inggris
   tunroot/           skrip root mode Semua aplikasi (disalin ke /Library/MacPanelTun)
+  dnslock.py dnsroot/   dnsmasq dari berkas milik root (`lab dns`) dan skrip root-nya (disalin ke /Library/MacPanelDNS)
   firewall.py exposure.py netcheck.py dnscheck.py tailscale.py hardware.py sysinfo.py services.py redis.py
 cli/tests/           pytest: golden bantuan, matriks layanan dan database, dokumen, smoke tiap perintah; tes live (MACPANEL_LIVE=1)
 cli/panelctl         klien API panel untuk skrip dan agen AI

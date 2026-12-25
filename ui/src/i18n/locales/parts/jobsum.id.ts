@@ -207,6 +207,8 @@ const jobsum: Record<string, string> = {
   "jobsum.tun_setup": "Semua aplikasi siap dan masih mati",
   "jobsum.tun_setup_on": "Semua aplikasi siap dan menyala lagi lewat {name}",
   "jobsum.tun_remove": "Semua aplikasi dihapus dari Mac ini",
+  "jobsum.dns_lock": "berkas dnsmasq terkunci (dnsmasq {v}). Kembali ke cara lama: lab dns unlock",
+  "jobsum.dns_unlock": "dnsmasq kembali memakai layanan dan berkas Homebrew",
   "jobsum.tun_changed": "rute atau DNS Mac berbeda dari sebelum dinyalakan; periksa jaringan Anda",
   "jobsum.px_not_up": "koneksi belum tersambung: {reason}",
   "jobsum.px_ip": "IP keluar {ip}",

@@ -17,19 +17,18 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import apache
+from labcli import apache, dnslock
 from labcli.core import HOME, OPS, ROOT, sh
 from labcli.undo import hold_signals, stoppable
 
 CERTS = Path(os.environ.get("MACPANEL_CERTS", "/opt/homebrew/etc/nginx/certs"))
-DNSMASQ_CONF = Path(os.environ.get("MACPANEL_DNSMASQ_CONF", "/opt/homebrew/etc/dnsmasq.conf"))
+DNSMASQ_CONF = dnslock.CONF  # the Homebrew way; while locked dnslock.conf_file() is the one in use
 RESOLVER_DIR = Path(os.environ.get("MACPANEL_RESOLVER_DIR", "/etc/resolver"))
 PANEL_PLIST = Path(os.environ.get("MACPANEL_PANEL_PLIST", str(HOME / "Library/LaunchAgents/com.macminiops.panel.plist")))
 PANEL_LABEL = "com.macminiops.panel"
 NGINX = "/opt/homebrew/bin/nginx"
 MKCERT = "/opt/homebrew/bin/mkcert"
 DNSMASQ_BIN = "/opt/homebrew/opt/dnsmasq/sbin/dnsmasq"
-DNSMASQ_LABEL = "system/sh.brew.dnsmasq"
 
 DEFAULT_TLD = "lab"
 RECOMMENDED = ("lab", "test", "internal", "home.arpa")
@@ -321,7 +320,7 @@ def job_hits(tlds, agents=None):
 
 def dnsmasq_state(tld):
     try:
-        lines = DNSMASQ_CONF.read_text(errors="replace").splitlines()
+        lines = (dnslock.conf_file() or DNSMASQ_CONF).read_text(errors="replace").splitlines()
     except OSError:
         return dict(conf=False, ip=None, tlds=[])
     addrs = []
@@ -414,8 +413,19 @@ def issue_cert(pem, key, names):
 
 
 def restart_dnsmasq(runner):
-    runner.sudo("mulai ulang dnsmasq", ["/bin/launchctl", "kickstart", "-k", DNSMASQ_LABEL])
+    runner.sudo("mulai ulang dnsmasq", ["/bin/launchctl", "kickstart", "-k", dnslock.service()])
     time.sleep(1.5)
+
+
+def dnsmasq_back(runner, tlds):
+    """After a failed step: dnsmasq answers as it did before. When not locked, restore_files has already put its file back."""
+    try:
+        if dnslock.locked():
+            dnslock.change(runner, tlds=tlds)
+        else:
+            restart_dnsmasq(runner)
+    except Exception:  # noqa: BLE001
+        runner.say("  ! dnsmasq tidak bisa dimulai ulang otomatis; jalankan: sudo launchctl kickstart -k " + dnslock.service())
 
 
 def resolves(tld, ip, probe="x-uji"):
@@ -586,10 +596,7 @@ def apply_set(new, runner, confirm_warn=False):
                 except OSError:
                     pass
         if dnsmasq_changed:
-            try:
-                restart_dnsmasq(runner)
-            except Exception:  # noqa: BLE001
-                runner.say("  ! dnsmasq tidak bisa dimulai ulang otomatis; jalankan: sudo launchctl kickstart -k " + DNSMASQ_LABEL)
+            dnsmasq_back(runner, (old,))
         if created_resolver:
             try:
                 runner.sudo("hapus resolver baru", ["/bin/rm", "-f", str(RESOLVER_DIR / new)], tolerate=True)
@@ -620,8 +627,10 @@ def apply_set(new, runner, confirm_warn=False):
                     made_certs.append((cp_new[0], cp_new[1]))
         runner.say(f"  - sertifikat baru: {len(made_certs)}")
         # 2. dnsmasq: tambahkan akhiran baru berdampingan dengan yang lama
-        conf = DNSMASQ_CONF.read_text()
-        if not re.search(rf"^\s*address=/{re.escape(new)}/", conf, re.M):
+        if dnslock.locked():
+            dnsmasq_changed = True
+            dnslock.change(runner, tlds=(new, old))
+        elif not re.search(rf"^\s*address=/{re.escape(new)}/", conf := DNSMASQ_CONF.read_text(), re.M):
             lines = conf.rstrip("\n").split("\n")
             idx = max(i for i, ln in enumerate(lines) if re.match(rf"^\s*address=/{re.escape(old)}/", ln))
             lines.insert(idx + 1, f"address=/{new}/{dns['ip']}")
@@ -714,12 +723,16 @@ def apply_finish(runner):
         nginx_reload()
         apache_reload()
         set_panel_origins([o for o in panel_origins() if not host_re(old).search(o)] or [f"https://panel.{new}"])  # bisa menolak: sebelum dnsmasq dan /etc/resolver, yang butuh sudo untuk dikembalikan
-        conf = DNSMASQ_CONF.read_text()
-        nc = "\n".join(ln for ln in conf.split("\n") if not re.match(rf"^\s*address=/{re.escape(old)}/", ln))
-        if nc != conf:
-            atomic_write(DNSMASQ_CONF.resolve() if DNSMASQ_CONF.is_symlink() else DNSMASQ_CONF, nc)
+        if dnslock.locked():
             dnsmasq_changed = True
-            restart_dnsmasq(runner)
+            dnslock.change(runner, tlds=(new,))
+        else:
+            conf = DNSMASQ_CONF.read_text()
+            nc = "\n".join(ln for ln in conf.split("\n") if not re.match(rf"^\s*address=/{re.escape(old)}/", ln))
+            if nc != conf:
+                atomic_write(DNSMASQ_CONF.resolve() if DNSMASQ_CONF.is_symlink() else DNSMASQ_CONF, nc)
+                dnsmasq_changed = True
+                restart_dnsmasq(runner)
         r = resolver_state(old)
         if r["exists"] and not r["managed_by_tailscale"]:
             runner.sudo("hapus resolver lama", ["/bin/rm", "-f", str(RESOLVER_DIR / old)], tolerate=True)
@@ -729,10 +742,7 @@ def apply_finish(runner):
         for err in restore_files(bdir, manifest):
             runner.say("  ! tidak bisa dipulihkan: " + err)
         if dnsmasq_changed:
-            try:
-                restart_dnsmasq(runner)
-            except Exception:  # noqa: BLE001
-                runner.say("  ! dnsmasq tidak bisa dimulai ulang otomatis; jalankan: sudo launchctl kickstart -k " + DNSMASQ_LABEL)
+            dnsmasq_back(runner, (new, old))
         nginx_reload()
         apache_reload()
         raise
@@ -814,16 +824,20 @@ def apply_rollback(runner, name=None):
             tld_file().unlink(missing_ok=True)  # dulu akhiran bawaan tanpa berkas
         if "plist" in first:
             set_panel_origins(panel_origins(first["plist"]))
-        before = first["dnsmasq"].read_text()
-        address = re.compile(rf"^[ \t]*address=/{re.escape(new)}/[^\n]*\n?", re.MULTILINE)
-        if not address.search(before):
-            now = address.sub("", DNSMASQ_CONF.read_text())
-            atomic_write(DNSMASQ_CONF.resolve(), before if now.rstrip("\n") == before.rstrip("\n") else now)
+        if not dnslock.locked():
+            before = first["dnsmasq"].read_text() if "dnsmasq" in first else ""  # missing = it was not in use yet during `set`
+            address = re.compile(rf"^[ \t]*address=/{re.escape(new)}/[^\n]*\n?", re.MULTILINE)
+            if not address.search(before):
+                now = address.sub("", DNSMASQ_CONF.read_text())
+                atomic_write(DNSMASQ_CONF.resolve(), before if now.rstrip("\n") == before.rstrip("\n") else now)
         if not nginx_reload():
             raise DomainError("nginx reload gagal")
         apache_reload()
         dns_touched = True
-        restart_dnsmasq(runner)
+        if dnslock.locked():
+            dnslock.change(runner, tlds=(old,))
+        else:
+            restart_dnsmasq(runner)
         old_file().unlink(missing_ok=True)
     except BaseException:
         hold_signals()
@@ -834,10 +848,7 @@ def apply_rollback(runner, name=None):
         nginx_reload()
         apache_reload()
         if dns_touched:
-            try:
-                restart_dnsmasq(runner)
-            except Exception:  # noqa: BLE001
-                runner.say("  ! dnsmasq tidak bisa dimulai ulang otomatis; jalankan: sudo launchctl kickstart -k " + DNSMASQ_LABEL)
+            dnsmasq_back(runner, (new, old))
         raise
     for q in stale:
         q.unlink(missing_ok=True)
@@ -851,7 +862,7 @@ def apply_rollback(runner, name=None):
 
 
 def run(a):
-    from labcli.firewall import EXIT_BAD_PASSWORD, Runner, check_sudo_password, read_password_stdin
+    from labcli.firewall import EXIT_BAD_PASSWORD, FirewallError, Runner, check_sudo_password, read_password_stdin
 
     try:
         if a.act == "status":
@@ -893,6 +904,6 @@ def run(a):
         finally:
             runner.cleanup()
         return 0
-    except DomainError as e:
+    except (DomainError, dnslock.LockError, FirewallError) as e:
         print("lab:", e, file=sys.stderr)
         return 1

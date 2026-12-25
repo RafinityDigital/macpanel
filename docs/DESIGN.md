@@ -65,7 +65,7 @@ Aksi yang mengubah keadaan tercatat di riwayat pekerjaan dan audit. Aksi panjang
 
 Panel dan `lab` berjalan sebagai pengguna biasa. Ada dua bentuk penggunaan root.
 
-**Langkah `sudo` sekali pakai.** Beberapa aksi meminta kata sandi login Mac: domain lokal, DNS terenkripsi, pasang dan hapus WARP, pasang pengelola firewall, serta menyiapkan dan menghapus cakupan Semua aplikasi. Kata sandi diteruskan lewat stdin ke satu perintah `lab` yang tetap, tidak disimpan, dan disamarkan dari keluaran. Semua fitur itu berbagi satu pembatas: 5 kata sandi salah dalam 10 menit.
+**Langkah `sudo` sekali pakai.** Beberapa aksi meminta kata sandi login Mac: domain lokal, DNS terenkripsi, mengunci berkas dnsmasq dan mengembalikannya, pasang dan hapus WARP, pasang pengelola firewall, serta menyiapkan dan menghapus cakupan Semua aplikasi. Kata sandi diteruskan lewat stdin ke satu perintah `lab` yang tetap, tidak disimpan, dan disamarkan dari keluaran. Semua fitur itu berbagi satu pembatas: 5 kata sandi salah dalam 10 menit.
 
 **Layanan root kecil yang dipasang pemilik.**
 
@@ -74,12 +74,13 @@ Panel dan `lab` berjalan sebagai pengguna biasa. Ada dua bentuk penggunaan root.
 | Pengelola firewall (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Empat operasi lewat socket Unix: status, atur satu port, konfirmasi, dan copot (membuka semua port yang diblokir) | Hanya akun yang memasangnya; port 22 tidak bisa diblokir; port penting tidak bisa diblokir total; perubahan bisa kembali sendiri |
 | Pemuat aturan pf (`com.macminiops.pf-block`) | Tidak ada; membaca daftar port milik root | Hanya memuat aturan blokir, saat boot dan saat daftarnya berubah |
 | Semua aplikasi (`com.macminiops.tun`, `/Library/MacPanelTun`) | Satu berkas permintaan pendek: aksi, nomor port, dan alamat IP server VPN | Isi harus cocok pola tetap; `mihomo` dijalankan dari salinan milik root dengan sidik jari SHA-256 yang dipatok; akun dan kata sandi VPN tidak pernah dikirim |
+| dnsmasq, sesudah dikunci (`com.macminiops.dnsmasq`, `/Library/MacPanelDNS`) | Tidak ada; `lab` mengubah konfigurasinya hanya lewat skrip milik root, sesudah kata sandi Mac | Paling banyak dua akhiran, dua alamat, dan dua server tujuan, masing-masing harus cocok pola tetap; pilihan yang menjalankan program atau menulis berkas tidak bisa dituliskan; programnya salinan milik root yang hanya memuat pustaka macOS; perubahan yang membuat jawabannya berhenti dibatalkan |
 
 Mode Semua aplikasi selalu mulai sebagai percobaan yang berakhir sendiri. Batas waktunya ditegakkan layanan root itu, sehingga jaringan kembali walau panel atau browser mati. Program lain di akun yang sama juga bisa mengirim permintaan ke pengelola firewall dan layanan ini, jadi keduanya bukan pelindung dari malware yang sudah berjalan di akun tersebut.
 
 DNS terenkripsi tidak menambah layanan root milik MacPanel: `dnscrypt-proxy` berjalan sebagai pengguna biasa di belakang dnsmasq. Cloudflare WARP membawa layanan sistemnya sendiri.
 
-**`dnsmasq` dan `tailscaled` dari Homebrew** juga berjalan sebagai root, lewat `sudo brew services`. Folder Homebrew dan konfigurasi dnsmasq milik akun biasa, jadi program apa pun di akun itu bisa mengubah apa yang dijalankan root pada start berikutnya. Keduanya bukan batas terhadap malware.
+**`tailscaled` dari Homebrew, dan `dnsmasq` selama belum dikunci,** juga berjalan sebagai root, lewat `sudo brew services`. Folder Homebrew dan konfigurasi dnsmasq di dalamnya milik akun biasa, jadi program apa pun di akun itu bisa mengubah apa yang dijalankan root pada start berikutnya. Keduanya bukan batas terhadap malware. Sesudah dikunci dnsmasq tetap dimulai sebagai root, karena port 53 di satu alamat membutuhkannya; tepat sesudahnya ia turun menjadi `nobody`.
 
 ## 7. Konfigurasi nginx
 

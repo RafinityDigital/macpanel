@@ -208,6 +208,8 @@ const err: Record<string, string> = {
   "err.domain.could_not_read_local": "could not read the local domain status",
   "err.domain.could_not_check_domain": "could not check the domain suffix",
   "err.domain.confirmation_match_new_suffix": "the confirmation must match the new suffix",
+  "err.domain.dnsmasq_unreadable": "could not read the dnsmasq state",
+  "err.domain.unknown_choice": "unknown choice",
   "err.exposure.allow_list_full_max": "the allow list is full (max {max})",
   "err.exposure.entry_look_like_processport": "entry must look like process:port (e.g. mailpit:8025), port 1-65535",
   "err.exposure.lab_sys_exposure_output": "the result of the open port check could not be read",

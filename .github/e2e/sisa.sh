@@ -9,7 +9,7 @@ sisa() { echo "tertinggal: $*"; kotor=1; }
 
 while read -r l; do sisa "LaunchAgent $l masih termuat"; done < <(launchctl list | awk '{print $3}' | grep -E '^com\.(macminiops|lab)\.')
 for f in "$HOME"/Library/LaunchAgents/com.{macminiops,lab}.*; do sisa "$f"; done
-for f in "$HOME/MacPanel" "$HOME/.config/macminiops" "$HOME/.cache/macpanel" "$B/bin/lab" "$B/bin/panelctl" /etc/resolver/lab /Library/MacPanelTun; do
+for f in "$HOME/MacPanel" "$HOME/.config/macminiops" "$HOME/.cache/macpanel" "$B/bin/lab" "$B/bin/panelctl" /etc/resolver/lab /Library/MacPanelTun /Library/MacPanelDNS /Library/LaunchDaemons/com.macminiops.dnsmasq.plist; do
   if [ -e "$f" ] || [ -L "$f" ]; then sisa "$f"; fi
 done
 if [ -L "$B/etc/nginx/nginx.conf" ]; then sisa "$B/etc/nginx/nginx.conf masih tautan ke folder panel"; fi

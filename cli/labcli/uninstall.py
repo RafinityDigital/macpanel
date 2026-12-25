@@ -88,7 +88,7 @@ PF_BLOCK_FILES = [
     "/var/log/macminiops-pf-block.log",
     "/var/log/macminiops-pf-rustdesk.log",
 ]
-KNOWN_DAEMONS = {"com.macminiops.fw-helper", "com.macminiops.pf-block", "com.macminiops.pf-rustdesk"}
+KNOWN_DAEMONS = {"com.macminiops.fw-helper", "com.macminiops.pf-block", "com.macminiops.pf-rustdesk", "com.macminiops.dnsmasq"}
 
 
 def _php_formulas(opt="/opt/homebrew/opt"):
@@ -208,6 +208,7 @@ class Env:
         undumped=(),
         strangers=(),
         own_tunnel=False,
+        dns_lock=None,
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -225,6 +226,7 @@ class Env:
         self.db_dirs, self.undumped = list(db_dirs), list(undumped)  # folder data database yang ada; di antaranya yang tidak pernah ikut backup
         self.strangers = list(strangers)  # isi ~/MacPanel yang bukan buatan panel
         self.own_tunnel = own_tunnel  # cloudflared juga dipakai tunnel buatan Anda sendiri
+        self.dns_lock = dns_lock  # locked dnsmasq: {"dir": its folder, "plain": apply.sh arguments without encrypted DNS, empty when it is off}
 
 
 def _json(path):
@@ -299,7 +301,7 @@ def panel_conf(mp):
 
 def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS), libexec=Path("/usr/local/libexec"), tun=TUN_DIR):
     """Komponen di luar daftar paket: helper firewall, blokir pf, jalur internet, tunnel, worker, resolver. Hanya membaca."""
-    from labcli import dbver
+    from labcli import dbver, dnslock
     from labcli.core import active_tlds
 
     la, cfg = home / "Library/LaunchAgents", home / ".config/macminiops"
@@ -324,6 +326,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
         "leftovers": sorted(p.name for p in la.glob("com.macminiops.*") if p.suffix != ".plist"),
         "colima_data": (home / ".colima").exists(),
         "tun": os.path.lexists(tun),
+        "dns_lock": dnslock.removal(doh.get("own", ())),
         "panel_site": panel_conf(mp).exists(),
     }
 
@@ -467,6 +470,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         P.append(step(1, "L1 panel", "rm", "hapus terusan DNS terenkripsi dari dnsmasq", path=str(env.brew / "etc/dnsmasq.d/macminiops-doh.conf"), missing_ok=True))
         if "dnsmasq" in env.services:
             P.append(step(1, "L1 panel", "sudo", "mulai ulang dnsmasq tanpa terusan itu", argv=["/bin/launchctl", "kickstart", "-k", "system/sh.brew.dnsmasq"], tolerate=True))
+    if env.dns_lock and env.dns_lock["plain"]:
+        P.append(step(1, "L1 panel", "sudo", "hapus terusan DNS terenkripsi dari dnsmasq", argv=["/bin/bash", f"{env.dns_lock['dir']}/apply.sh", "set", *env.dns_lock["plain"]], tolerate=True))
     # Hanya helper (pintu untuk MENGUBAH aturan). Yang menegakkan blokir adalah daemon pf-block; di tingkat 1 ia dan berkasnya tidak disentuh.
     if env.fw_helper:
         P.append(step(1, "L1 firewall", "sudo", "hentikan helper root firewall", argv=["/bin/launchctl", "bootout", "system/com.macminiops.fw-helper"], tolerate=True))
@@ -507,6 +512,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     for s in ROOT_SERVICES:
         if s in env.services:
             P.append(step(2, "L2 aplikasi", "sudo", f"hentikan dan lepas layanan root {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
+    if env.dns_lock:
+        P.append(step(2, "L2 aplikasi", "sudo", f"hentikan dan hapus dnsmasq terkunci di {env.dns_lock['dir']}", argv=["/bin/bash", f"{env.dns_lock['dir']}/remove.sh"], tolerate=True))
     for z in env.resolvers:
         P.append(step(2, "L2 aplikasi", "sudo", f"hapus /etc/resolver/{z} (nama *.{z} tidak lagi dijawab di Mac ini)", argv=["/bin/rm", "-f", f"/etc/resolver/{z}"]))
     if env.pf_block:
@@ -635,6 +642,7 @@ def kept(env, level, plan, with_docker=False):
     if level == 1:
         out += [f"layanan yang sedang berjalan: {', '.join(sorted(env.services))}"] if env.services else []
         out += [f"/etc/resolver/{z}" for z in env.resolvers]
+        out += [f"dnsmasq terkunci di {env.dns_lock['dir']}; tetap menjawab nama lokal"] if env.dns_lock else []
     removed = {s["argv"][-1] for s in plan if s["op"] == "exec" and s["argv"][1:2] == ["uninstall"]}
     left = [f for f in sorted(ours(env.formulas, [*FORMULAS, *DOCKER_FORMULAS])) if f not in removed]
     if left:

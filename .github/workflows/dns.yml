@@ -1,0 +1,49 @@
+# The only proof of lab dns lock/unlock with real root, launchd and port 53: a clean macOS runner. The tests in cli/tests/test_dnslock.py run the same
+# scripts without root. Started by hand only, because Mac runners are expensive for a private repo: gh workflow run dns
+name: dns
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dns-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dns:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    env:
+      PYTHONUNBUFFERED: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { persist-credentials: false }
+      - name: Install dnsmasq
+        run: brew install dnsmasq
+      - name: The old way, from the Homebrew folder
+        run: bash .github/e2e/dns.sh old_way
+      - name: A failed lock brings the old way back
+        run: bash .github/e2e/dns.sh failure
+      - name: Lock
+        run: bash .github/e2e/dns.sh lock
+      - name: Changing the Homebrew files does not change what root runs
+        run: bash .github/e2e/dns.sh homebrew_changes
+      - name: Change the suffix, turn forwarding on and off
+        run: bash .github/e2e/dns.sh changes
+      - name: The Tailscale address changes
+        run: bash .github/e2e/dns.sh moved
+      - name: Unlock
+        run: bash .github/e2e/dns.sh unlock
+      - name: Remove everything
+        run: bash .github/e2e/dns.sh remove
+      - name: State when something failed
+        if: failure()
+        run: |
+          ls -la /Library/MacPanelDNS /Library/LaunchDaemons || true
+          cat /Library/MacPanelDNS/dnsmasq.conf /opt/homebrew/etc/dnsmasq.conf || true
+          launchctl print system/com.macminiops.dnsmasq || true
+          launchctl print system/sh.brew.dnsmasq || true
+          sudo lsof -nP -i:53 || true

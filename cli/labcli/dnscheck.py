@@ -21,7 +21,9 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from labcli import dnslock
 from labcli.core import ENV, HOME, tld
+from labcli.dnslock import TAILNET, TS_EXES
 from labcli.domain import DNSMASQ_CONF, RESOLVER_DIR, local_names, site_files
 from labcli.securedns import build_query, parse_a
 
@@ -34,8 +36,6 @@ DNSMASQ_OPT = Path("/opt/homebrew/opt/dnsmasq")
 HOSTS = Path("/etc/hosts")
 AGENT = "com.macminiops.dns-local"  # resolver khusus Mac ini (opsional)
 AGENT_PLIST = HOME / "Library/LaunchAgents" / f"{AGENT}.plist"
-TS_EXES = ("/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
-TAILNET = ipaddress.ip_network("100.64.0.0/10")
 KEEP = ("address", "listen-address", "port", "server", "no-resolv", "domain-needed")
 
 
@@ -178,8 +178,29 @@ def record_step(zone, ip):
     return dict(code="edit", cmd=f"echo {shlex.quote(f'address=/{zone}/{ip}')} >> {shlex.quote(os.path.realpath(DNSMASQ_CONF))}")
 
 
+def by_lock():
+    """`lab dns lock` is the way: dnsmasq is locked already, or was never started on this Mac."""
+    return dnslock.locked() or not dnslock.old_installed()
+
+
 def restart_main():
-    return dict(code="restart", cmd="sudo brew services restart dnsmasq")
+    return dict(code="lock", cmd="lab dns lock") if by_lock() else dict(code="restart", cmd="sudo brew services restart dnsmasq")
+
+
+def lock_step(ip):
+    """Writes the address and restarts dnsmasq in one go; on a new Mac also the /etc/resolver file."""
+    return dict(code="lock", cmd="lab dns lock " + ("--local" if ip.startswith("127.") else "--tailnet"))
+
+
+def answer_steps(zone, ip, listen=None, new=False):
+    """dnsmasq must answer with this address. The Homebrew way: edit its file (or add one line), then restart it."""
+    if by_lock():
+        return [lock_step(ip)]
+    return [record_step(zone, ip) if new else edit_step(DNSMASQ_CONF, zone, ip, listen), restart_main()]
+
+
+def gone():
+    return not DNSMASQ_OPT.exists() and not dnslock.locked()
 
 
 def agent_conf():
@@ -203,9 +224,9 @@ def side(state, **kw):
     return dict(dict(state=state, ip=None, server=None, port=None, cause=None, steps=[]), **kw)
 
 
-def fresh_steps(zone, ip):
-    """dnsmasq belum terpasang: pasang, beri satu aturan, nyalakan."""
-    return [dict(code="install", cmd="brew install dnsmasq"), record_step(zone, ip), restart_main()]
+def fresh_steps(ip):
+    """dnsmasq is not installed yet: install it, then one command for the rule, the resolver and the service."""
+    return [dict(code="install", cmd="brew install dnsmasq"), lock_step(ip)]
 
 
 def resolver_step(zone, port):
@@ -228,21 +249,25 @@ def check_mac(zone, probe, resolver, mine, main_port=53, ask=ask, lookup=system_
     if server and ip is None:
         if agent:
             return side("down", **at, cause="local", steps=[restart_agent(run)])
-        if local and not DNSMASQ_OPT.exists():
-            return side("down", **at, cause="nodnsmasq", steps=fresh_steps(zone, want))
+        if local and gone():
+            return side("down", **at, cause="nodnsmasq", steps=fresh_steps(want))
         return side("down", **at, cause="local" if local else "remote", steps=[restart_main()] if local else [])
     seen = lookup(probe)
     if not server:
         if seen and is_here(seen, mine):
             return side("ok", ip=seen)
-        if not DNSMASQ_OPT.exists():
-            return side("wrong" if seen else "down", ip=seen or None, cause="nodnsmasq", steps=[*fresh_steps(zone, want), resolver_step(zone, 53)])
-        return side("wrong" if seen else "down", ip=seen or None, cause="elsewhere" if seen else "noresolver", steps=[resolver_step(zone, main_port)])
+        if gone():
+            return side("wrong" if seen else "down", ip=seen or None, cause="nodnsmasq", steps=fresh_steps(want))
+        steps = [resolver_step(zone, main_port) if dnslock.locked() or dnslock.old_installed() else lock_step(want)]
+        return side("wrong" if seen else "down", ip=seen or None, cause="elsewhere" if seen else "noresolver", steps=steps)
     if not ip:
-        return side("down", **at, cause="norecord", steps=[record_step(zone, want), restart_main()] if local and not agent else [])
+        return side("down", **at, cause="norecord", steps=answer_steps(zone, want, new=True) if local and not agent else [])
     if not is_here(ip, mine):
-        conf = agent_conf() if agent else DNSMASQ_CONF if local else None
-        steps = [edit_step(conf, zone, want), restart_agent(run) if agent else restart_main()] if conf else []
+        steps = []
+        if agent and (conf := agent_conf()):
+            steps = [edit_step(conf, zone, want), restart_agent(run)]
+        elif local and not agent:
+            steps = answer_steps(zone, want)
         return side("wrong", **at, ip=ip, cause="address", steps=steps)
     if seen == "":
         return side("down", **at, ip=ip, cause="cache", steps=[dict(code="flush", cmd="sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder")])
@@ -266,16 +291,12 @@ def check_tailnet(zone, probe, ts, lines, ask=ask):
         conf_ip, listen = wildcard(lines, zone), listens(lines)
         if not here:
             cause = "otherserver"
-        elif not DNSMASQ_OPT.exists():
-            cause, steps = "nodnsmasq", fresh_steps(zone, me)
+        elif gone():
+            cause, steps = "nodnsmasq", fresh_steps(me)
         else:
             stale, deaf = conf_ip not in (None, me), bool(listen) and me not in listen
             cause = "stale" if stale or deaf else "norecord" if conf_ip is None else "local"
-            if stale or deaf:
-                steps.append(edit_step(DNSMASQ_CONF, zone, me, f"127.0.0.1,{me}" if deaf else None))
-            elif conf_ip is None:
-                steps.append(record_step(zone, me))
-            steps.append(restart_main())
+            steps = [restart_main()] if cause == "local" else answer_steps(zone, me, f"127.0.0.1,{me}" if deaf else None, new=cause == "norecord")
     if route == [] or not here:
         cause = cause or "noroute"
         if route == [] or ip != me:
@@ -312,7 +333,8 @@ def dns_report():
     zone = tld()
     probe = f"panel.{zone}"
     resolver = read(RESOLVER_DIR / zone)
-    lines = dnsmasq_lines([DNSMASQ_CONF, *sorted(DNSMASQ_D.glob("*.conf"))])
+    own = dnslock.conf_file()
+    lines = dnsmasq_lines([own] if own else [DNSMASQ_CONF, *sorted(DNSMASQ_D.glob("*.conf"))])
     port = next((int(ln.partition("=")[2]) for ln in lines if re.fullmatch(r"port=\d+", ln)), 53)
     mine = own_ips()
     with ThreadPoolExecutor(2) as ex:
