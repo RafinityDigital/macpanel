@@ -968,6 +968,71 @@
         "x-token-scope": "full"
       }
     },
+    "/api/backups/secrets": {
+      "get": {
+        "operationId": "get_api_backups_secrets",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      },
+      "post": {
+        "operationId": "post_api_backups_secrets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "recipient": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/backups/secrets/install": {
+      "post": {
+        "operationId": "post_api_backups_secrets_install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
     "/api/clean": {
       "get": {
         "operationId": "get_api_clean",
@@ -2437,6 +2502,78 @@
         "x-level": "full",
         "x-token": true,
         "x-token-scope": "operate"
+      }
+    },
+    "/api/dns/lock": {
+      "get": {
+        "operationId": "get_api_dns_lock",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      },
+      "post": {
+        "operationId": "post_api_dns_lock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "reach": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/dns/unlock": {
+      "post": {
+        "operationId": "post_api_dns_unlock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker": {
@@ -6710,7 +6847,11 @@
         },
         "x-level": "full",
         "x-token": true,
-        "x-token-scope": "read"
+        "x-token-scope": "read",
+        "x-token-scope-actions": [
+          "access",
+          "error"
+        ]
       }
     },
     "/api/sites/{name}/public": {

@@ -13,6 +13,7 @@ export type GetPath =
   | "/api/backups/locations"
   | "/api/backups/ls"
   | "/api/backups/prune-preview"
+  | "/api/backups/secrets"
   | "/api/clean"
   | "/api/clean/apps"
   | "/api/clean/history"
@@ -31,6 +32,7 @@ export type GetPath =
   | `/api/dbcfg/${string}`
   | `/api/dbcfg/${string}/slow`
   | "/api/deploy/key"
+  | "/api/dns/lock"
   | "/api/docker"
   | "/api/docker/apps"
   | `/api/docker/apps/${string}/inspect`
@@ -145,6 +147,8 @@ export type PostPath =
   | "/api/backups/move"
   | "/api/backups/prune"
   | "/api/backups/run"
+  | "/api/backups/secrets"
+  | "/api/backups/secrets/install"
   | "/api/clean/agents/act"
   | "/api/clean/apps/remove"
   | "/api/clean/apps/scan"
@@ -176,6 +180,8 @@ export type PostPath =
   | "/api/deploy/host/accept"
   | "/api/deploy/host/check"
   | "/api/deploy/key"
+  | "/api/dns/lock"
+  | "/api/dns/unlock"
   | `/api/docker/apps/${string}/install`
   | `/api/docker/apps/${string}/remove`
   | "/api/docker/catalog/sources"
