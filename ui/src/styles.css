@@ -1214,7 +1214,7 @@ tr.row-off td { color: var(--muted); }
 /* Badge text = the surface color: white in the light theme (dark status colors), dark in the dark theme (light status colors). */
 .alert-badge.bad { background: var(--bad); color: var(--surface); }
 .alert-badge.warn { background: var(--warn); color: var(--surface); }
-.alert-pop { width: min(460px, calc(100vw - 24px)); }
+.alert-pop { width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 88px); overflow-y: auto; }
 .alert-row { position: relative; align-items: center; color: var(--text); text-decoration: none; padding-left: var(--s3); }
 .alert-bar { position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; }
 .alert-bar.bad { background: var(--bad); }
@@ -1222,7 +1222,9 @@ tr.row-off td { color: var(--muted); }
 .alert-link { flex: 1; color: inherit; text-decoration: none; }
 .alert-row.read .proc-name { font-weight: 500; color: var(--muted); }
 .alert-row.read .alert-bar { background: var(--line); }
-.alert-mark, .alert-done { flex: none; }
+.alert-mark { flex: none; }
+.alert-seen .fold-body { padding-block: 0; }
+.alert-seen .proc-list { max-height: min(30vh, 240px); }
 .alert-all { justify-self: start; }
 .alert-ask { flex-wrap: wrap; gap: var(--s2); }
 .alert-err { color: var(--bad); margin: 0; }

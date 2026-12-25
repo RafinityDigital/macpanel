@@ -24,12 +24,16 @@ const alertHref = (a: AlertItem) => {
 
 /**
  * What the user needs to do now: services that are down, then other alerts, the important ones first.
- * "Service down" alerts are skipped because the list of services is fresher (30 seconds) than the list of alerts (60 seconds).
+ * "Service down" alerts are skipped because the list of services is fresher (30 seconds) than the list of alerts (60 seconds). Alerts that the user marked as
+ * read are skipped too: that is what the mark is for.
  */
 export function todoOf(bad: { id: string; label: string }[], alerts: AlertItem[]): Todo[] {
   const rows: Todo[] = [
     ...bad.map((s): Todo => ({ id: `svc-${s.id}`, tone: "bad", href: `#/aplikasi/${s.id}`, name: s.label })),
-    ...alerts.filter((a) => a.code !== "svc.down").map((a): Todo => ({ id: a.id, tone: a.level === "bad" ? "bad" : "warn", href: alertHref(a), alert: a })),
+    ...alerts.filter((a) => !a.read && a.code !== "svc.down").map((a): Todo => ({ id: a.id, tone: a.level === "bad" ? "bad" : "warn", href: alertHref(a), alert: a })),
   ];
   return [...rows.filter((r) => r.tone === "bad"), ...rows.filter((r) => r.tone === "warn")];
 }
+
+/** Important alerts that were marked as read but are not solved: out of the list, yet the heading must not sound as if nothing is wrong. */
+export const readBad = (alerts: AlertItem[]) => alerts.filter((a) => a.read && a.level === "bad" && a.code !== "svc.down").length;

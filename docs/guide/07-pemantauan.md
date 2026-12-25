@@ -47,7 +47,8 @@ Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengu
 
 Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap peringatan hilang sendiri saat masalahnya selesai.
 
-- **Tandai dibaca** menghilangkan angkanya untuk akun Anda saja. Peringatannya tetap ada, dan tampil sebagai baru lagi bila memburuk atau terulang sesudah 10 menit.
+- **Tandai dibaca** menyingkirkan peringatan dari daftar dan dari Ringkasan, untuk akun Anda saja. Peringatannya pindah ke bagian **Sudah dibaca** di bawah daftar sampai masalahnya selesai, dan tampil sebagai baru lagi bila memburuk atau terulang sesudah 10 menit.
+- Masalah penting yang sudah dibaca tetap disebut dalam satu baris di Ringkasan sampai selesai. Layanan yang mati juga tetap tampil di sana.
 - **Riwayat** mencatat kapan peringatan muncul dan selesai selama 30 hari. Admin bisa **Kosongkan riwayat**; yang masih aktif tidak ikut terhapus.
 - Menutup disk image dan melepas disk dari panel tidak memicu peringatan.
 
@@ -60,7 +61,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Suhu | CPU atau GPU 85 °C (penting pada 95 °C), SSD 70 °C (penting pada 80 °C), atau macOS membatasi kecepatan CPU |
 | Layanan dan situs | Layanan mati, situs tidak menjawab atau menjawab error, situs menunggu Docker, atau sertifikat habis dalam kurang dari 14 hari |
 | Worker dan cron | Jalan terakhir sebuah cron gagal (untuk cron yang berjalan lebih dari sekali per jam: gagal dua kali berturut-turut), worker terus berhenti (terlihat di tiga dari enam menit terakhir), atau macOS tidak memuatnya. Yang dijeda tidak diperiksa |
-| Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), lokasinya tidak ditemukan, atau salinan offsite bermasalah |
+| Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, atau salinan offsite bermasalah |
 | Konektivitas | Tailscale berhenti atau tidak online selama 2 menit (penting), internet terputus 3 menit, internet lambat (rata-rata di atas 300 ms), atau nama `.lab` tidak terjawab 2 menit |
 | Login | Lima percobaan gagal dalam 15 menit, login yang diblokir (penting), atau login dari perangkat baru |
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |

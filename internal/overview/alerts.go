@@ -75,6 +75,29 @@ func WithDockerDeps(owners map[string]string) AlertOpt {
 	return func(c *alertCtx) { c.dockerOwners = owners }
 }
 
+// backupDiskSoon: how long before the next backup counts as late an unplugged backup disk is reported (seconds). Between two backups it is normal to keep
+// that disk somewhere else.
+const backupDiskSoon = 36 * 3600
+
+// missingBackupDisk: the alert about a backup disk that is not plugged in, or nil while no backup is near. Once the backup is late it is another alert (its own
+// ID), so that it shows as new also for somebody who has marked the first one as read.
+func missingBackupDisk(b *system.BackupInfo, now int64) *Alert {
+	if b == nil || !b.LocMissing {
+		return nil
+	}
+	age, late := now-b.At, backupStaleSeconds(b)
+	if age < late-backupDiskSoon {
+		return nil
+	}
+	if age <= late {
+		x := coded(Alert{ID: "backup-disk", Level: "warn", Title: "Lokasi backup tidak ditemukan", Detail: "Disk " + b.Loc + " tidak terpasang. Colok disk; backup berjalan otomatis bila sudah waktunya.", Link: "#/backup"}, "backup.loc", map[string]any{"disk": b.Loc})
+		return &x
+	}
+	days := age / 86400
+	x := coded(Alert{ID: "backup", Level: "warn", Title: "Backup terlambat, disk " + b.Loc + " tidak terpasang", Detail: fmt.Sprintf("Backup terakhir %d hari lalu. Colok disk itu supaya backup bisa berjalan.", days), Link: "#/backup"}, "backup.late", map[string]any{"disk": b.Loc, "n": days})
+	return &x
+}
+
 // ComputeAlerts is pure (no I/O) so that it is easy to test. All thresholds are here.
 func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []sites.SiteRow, now time.Time, probed bool, opts ...AlertOpt) []Alert {
 	var ctx alertCtx
@@ -120,6 +143,10 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 			out = append(out, coded(Alert{ID: "vol-" + v.Mount, Level: level, Title: "Disk " + v.Name + " hampir penuh", Detail: fmt.Sprintf("%.0f%% terpakai, sisa %.1f GB", used, float64(v.Free)/1e9), Link: "#/pantau"}, "vol.full", args))
 		}
 	}
+	var bkDisk *Alert
+	if si != nil && !si.BackupUnknown {
+		bkDisk = missingBackupDisk(si.Backup, now.Unix())
+	}
 	if si != nil && len(ctx.recentVols) > 0 {
 		mounted, listed := map[string]bool{}, false
 		for _, v := range si.Volumes {
@@ -131,6 +158,9 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 			age := now.Unix() - v.LastT
 			if !listed || mounted[v.Mount] || age < 0 || age > int64(VolGoneWindow/time.Second) {
 				continue
+			}
+			if bkDisk != nil && strings.HasPrefix("/Volumes/"+si.Backup.Loc+"/", v.Mount+"/") {
+				continue // the backup alert is about this same disk
 			}
 			at := time.Unix(v.LastT, 0).In(now.Location()).Format("15:04")
 			out = append(out, coded(Alert{ID: "vol-gone-" + v.Mount, Level: "warn", Title: "Disk " + v.Name + " tidak lagi terpasang", Detail: "Terakhir terlihat pukul " + at + ". Bila sengaja dicabut, abaikan; peringatan ini hilang sendiri dalam 1 jam.", Link: "#/pantau"}, "vol.gone", map[string]any{"name": v.Name, "time": at}))
@@ -172,7 +202,9 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 	if si != nil && !si.BackupUnknown { // backup info not read yet (slow disk): do not guess "no backups yet"
 		switch {
 		case si.Backup != nil && si.Backup.LocMissing:
-			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Lokasi backup tidak ditemukan", Detail: "Disk " + si.Backup.Loc + " tidak terpasang. Colok disk; backup berjalan otomatis bila sudah waktunya.", Link: "#/backup"}, "backup.loc", map[string]any{"disk": si.Backup.Loc}))
+			if bkDisk != nil {
+				out = append(out, *bkDisk)
+			}
 		case si.Backup == nil:
 			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Belum ada backup", Detail: "Jalankan backup pertama", Link: "#/backup"}, "backup.none", nil))
 		case now.Unix()-si.Backup.At > backupStaleSeconds(si.Backup):

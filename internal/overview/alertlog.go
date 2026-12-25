@@ -39,7 +39,7 @@ func viewAlerts(a *core.App, list []Alert, user int64) []alertView {
 	return out
 }
 
-// AlertsRead: POST /api/alerts/read {id}. An empty id = all active alerts. It is only a mark for this user; the alert itself stays.
+// AlertsRead: POST /api/alerts/read {id}. An empty id = all active alerts. It is a mark for this user: the UI takes the alert out of the bell and the Overview.
 func AlertsRead(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{ ID string }
 	if !core.DecodeJSON(w, r, &in) || !core.HumanOnly(w, ss) {

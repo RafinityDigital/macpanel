@@ -49,7 +49,7 @@ The installed MacPanel version is at the very bottom of the menu. Click it to op
 At the top of every page there are, from left to right:
 - **Search** (`Ctrl K` or `Cmd K`): jump to a page, site, service, database, task, or document.
 - **Reload** (circular arrow, shortcut **Shift+R**): fetches fresh data for every card on the current page without refreshing the browser. Old data stays visible until the new data arrives; the tooltip shows when it was last updated. It only re-reads: heavy actions such as measuring disk usage again or scans keep their own buttons.
-- **Alerts** (bell): badge with the number of unread alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. **History** shows the alerts of the last 30 days. With no alerts the list shows "All clear".
+- **Alerts** (bell): badge with the number of unread alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page, and the check button marks it as read. **History** shows the alerts of the last 30 days. With no alerts the list shows "All clear".
 - **Jobs**: everything the panel does in the background (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timed out** and their counts; click a row to see its details and output. Jobs keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter. macOS processes (CPU and memory) are under **System > Processes**.
 - **Theme**: light, dark, or follow the system. On very narrow screens this button moves into the profile menu.
 - **Profile**: language, **My profile** (name, avatar, password, 2FA), Settings, and sign out.
@@ -656,7 +656,8 @@ The **Connectivity** section in Monitor (and two rows in the Machine health card
 
 The **Alerts** bell in the top bar lists problems happening now; each alert goes away by itself once its problem is resolved.
 
-- **Mark as read** clears the number for your account only. The alert stays, and shows as new again if it gets worse or returns after 10 minutes.
+- **Mark as read** takes the alert out of the list and out of the Overview, for your account only. It moves to **Already read** below the list until the problem is solved, and shows as new again if it gets worse or returns after 10 minutes.
+- Important problems you have read are still mentioned in one line on the Overview until they are solved. Services that are down stay there as well.
 - **History** records when alerts appeared and were resolved, for 30 days. An admin can **Clear history**; active alerts are not deleted.
 - Closing a disk image or releasing a disk from the panel raises no alert.
 
@@ -669,7 +670,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
 | Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
-| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), its location is not found, or the offsite copy has a problem |
+| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, or the offsite copy has a problem |
 | Connectivity | Tailscale is stopped or offline for 2 minutes (important), the internet is down for 3 minutes, the internet is slow (average above 300 ms), or `.lab` names go unanswered for 2 minutes |
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |

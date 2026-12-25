@@ -3,7 +3,7 @@ import type { AlertItem } from "../../data";
 import { setLang } from "../../i18n";
 import { backupStatus, certStatus } from "../hardware/model";
 import { cert } from "../sites/types";
-import { todoOf } from "./hero";
+import { readBad, todoOf } from "./hero";
 
 const a = (id: string, level: "bad" | "warn", code: string, link: string): AlertItem => ({ id, level, code, link, title: id, detail: "" });
 
@@ -18,6 +18,13 @@ describe("todoOf: what needs checking in the hero", () => {
   });
   it("a stale alert about a service that is down does not show: the list of services is fresher", () => {
     expect(todoOf([], [a("svc-nginx", "bad", "svc.down", "#/aplikasi")])).toEqual([]);
+  });
+  it("what was marked as read leaves the hero; an important one that is not solved is still counted", () => {
+    const read = (x: AlertItem): AlertItem => ({ ...x, read: true });
+    const list = [read(a("vol-gone-/Volumes/x", "warn", "vol.gone", "#/pantau")), read(a("site-toko", "bad", "site.down", "#/website")), read(a("svc-nginx", "bad", "svc.down", "#/aplikasi")), a("mem", "warn", "mem.high", "#/pantau")];
+    expect(todoOf([], list).map((r) => r.id)).toEqual(["mem"]);
+    expect(readBad(list)).toBe(1);
+    expect(todoOf([{ id: "nginx", label: "nginx" }], list).map((r) => r.id)).toEqual(["svc-nginx", "mem"]);
   });
   it("a site that waits for Docker still points to Docker", () => {
     expect(todoOf([], [a("site-app", "warn", "site.docker", "#/docker")])[0].href).toBe("#/docker");

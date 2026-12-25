@@ -1,4 +1,4 @@
-import { heroOf, todoOf } from "../features/overview/hero";
+import { heroOf, readBad, todoOf } from "../features/overview/hero";
 import ExtraVolumes from "../features/volumes/ExtraVolumes";
 import { Activity, Boxes, ChevronRight, Cpu, Database, Download, Globe, HardDrive, MemoryStick, Monitor, Network, Server, Timer } from "lucide-react";
 import { get } from "../api";
@@ -68,6 +68,7 @@ export default function Overview() {
   const alerts = useAlerts();
   // The title answers "is my server healthy": services alone are not enough, a full disk or a site that is down must be readable here too.
   const todo = todoOf(bad, alerts.data?.alerts ?? []);
+  const hidden = readBad(alerts.data?.alerts ?? []);
   const none = heroKind === "none";
   const tone = unknown ? "warn" : todo.length ? todo[0].tone : none ? "warn" : "ok";
   const heroLoading = (svc.loading && !svc.data) || (sys.loading && !sys.data) || (alerts.loading && !alerts.data);
@@ -109,6 +110,7 @@ export default function Overview() {
           </ul>
         )}
         {todo.length > TODO_MAX && <p className="hero-more">{t("ov.todo.more", { n: todo.length - TODO_MAX })}</p>}
+        {hidden > 0 && <p className="hero-more">{t("ov.todo.read", { n: hidden })}</p>}
       </div>
       <dl className="hero-facts">
         <div>

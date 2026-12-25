@@ -2,6 +2,12 @@
 
 What changed for people who use the panel, newest version first.
 
+## Unreleased
+
+### Changed
+- **Mark as read** takes an alert out of the bell and out of the Overview, instead of only removing the number. It waits under **Already read** and comes back as new if it gets worse or happens again. Opening the page of an alert no longer marks it as read.
+- An unplugged backup disk is reported from one day before the next backup, not the moment you unplug it, and once more when the backup is late. Unplugging it no longer raises two alerts.
+
 ## 0.3.0 (25 December 2026)
 
 To upgrade from 0.2.0:

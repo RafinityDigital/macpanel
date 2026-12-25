@@ -124,7 +124,7 @@ func unreadSystem(si *system.SystemInfo, u *unread) {
 		u.id("mem")
 	}
 	if si.BackupUnknown {
-		u.id("backup", "backup-partial", "offsite")
+		u.id("backup", "backup-disk", "backup-partial", "offsite")
 	}
 	if !slices.ContainsFunc(si.Volumes, func(v system.Volume) bool { return v.Mount == system.DataMount }) {
 		u.prefix("vol-", "smart-")

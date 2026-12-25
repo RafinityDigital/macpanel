@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../../i18n";
 import { clearSharedPolls } from "../../sharedPoll";
 
@@ -21,6 +21,7 @@ vi.mock("../../api", () => ({
 import AlertMenu from "./AlertMenu";
 
 const bell = () => document.querySelector(".proc-btn") as HTMLElement;
+const panel = () => within(document.getElementById("alert-panel") as HTMLElement);
 beforeEach(() => {
   setLang("id");
   clearSharedPolls();
@@ -30,18 +31,36 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("mark as read lowers the number, the alert stays visible", async () => {
+it("mark as read takes the alert out of the list; it waits under Already read", async () => {
   render(<AlertMenu role="admin" />);
   await waitFor(() => expect(document.querySelector(".alert-badge")?.textContent).toBe("2"));
   fireEvent.click(bell());
   fireEvent.click(screen.getByRole("button", { name: "Tandai dibaca: Satu" }));
   await waitFor(() => expect(document.querySelector(".alert-badge")?.textContent).toBe("1"));
   expect(document.querySelector(".alert-badge")?.className).toContain("warn");
-  expect(screen.getByText("Satu")).toBeTruthy();
+  expect(panel().queryByText("Satu")).toBeNull();
+  expect(panel().getByText("Dua")).toBeTruthy();
+  expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual(["Semua 1", "Penting 0", "Perhatian 1"]);
+  const seen = document.querySelector(".alert-seen") as HTMLDetailsElement;
+  expect([seen.open, seen.querySelector("summary")?.textContent]).toEqual([false, "Sudah dibaca1"]);
+  expect(within(seen).getByText("Satu")).toBeTruthy();
+  expect(within(seen).queryByRole("button")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Tandai semua dibaca" }));
   await waitFor(() => expect(document.querySelector(".alert-badge")).toBeNull());
+  expect(panel().getByText("Tidak ada peringatan baru")).toBeTruthy();
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(within(document.querySelector(".alert-seen") as HTMLElement).getByText("Dua")).toBeTruthy();
   expect(posts.map((p) => p.body)).toEqual([{ id: "a" }, { id: "" }]);
   expect(bell().getAttribute("aria-label")).toBe("2 peringatan, semua sudah dibaca");
+});
+
+it("opening the page of an alert does not hide it", async () => {
+  render(<AlertMenu role="admin" />);
+  await waitFor(() => expect(document.querySelector(".alert-badge")?.textContent).toBe("2"));
+  fireEvent.click(bell());
+  fireEvent.click(panel().getByText("Satu"));
+  expect(document.getElementById("alert-panel")).toBeNull();
+  expect(posts).toEqual([]);
 });
 
 it("the history shows when an alert appeared and when it was resolved; clearing it needs a confirmation", async () => {
