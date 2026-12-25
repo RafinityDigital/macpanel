@@ -81,7 +81,7 @@ const ops: Record<string, string> = {
   "ops.bk.part.ssh": "public SSH keys",
   "ops.bk.part.secrets": "encrypted .env",
   "ops.bk.part.more": "and {n} more",
-  "ops.bk.twin": "The same backup is also on {disk}; only that copy can be deleted from the panel.",
+  "ops.bk.twin": "The same backup is also on {disk}.",
   "ops.bk.part.docker": "Docker databases ({n})",
   "ops.bks.st.same": "Same disk as the data",
   "ops.bks.st.ok": "Readable",

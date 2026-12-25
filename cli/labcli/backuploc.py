@@ -16,6 +16,7 @@ import plistlib
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from labcli import backupdest as bd
@@ -182,8 +183,12 @@ def incomplete(folder):
     return not want or not want <= have
 
 
+APP = re.compile(r"^docker:[a-z0-9][a-z0-9_-]{0,60}\Z")
+
+
 def _engines(names):
-    return [e for e in dbver.DUMPS if e in names]
+    """The entries of a `skipped` list this version knows: database engines, then Docker apps (docker:<project>)."""
+    return [e for e in dbver.DUMPS if e in names] + sorted(n for n in names if isinstance(n, str) and APP.match(n))
 
 
 def skipped(folder):
@@ -234,18 +239,45 @@ def listing():
     return [dict(i, available=is_mounted(i["loc"]), path=tilde(root_of(i["loc"]) / i["name"])) for i in refresh()["items"]]
 
 
-def find(name):
-    """(lokasi, folder) backup `name` di lokasi yang sedang terpasang; lokasi aktif lebih dulu."""
+def made_at(name):
+    """Unix time from the name of a backup, 0 when that date does not exist (a folder somebody made, not a backup)."""
+    try:
+        return time.mktime(time.strptime(name, "%Y%m%d-%H%M%S"))
+    except (ValueError, OverflowError):
+        return 0
+
+
+def copies(name):
+    """(location, folder) of every copy of this backup that can be read now: the active location first, then the internal disk, then other disks."""
     if not NAME_RE.match(name or ""):
         die("nama backup tidak valid")
-    act = active()
-    # internal selalu dicari (jangan bergantung pada katalog yang mungkin belum diperbarui), lalu lokasi lain yang pernah dikenal
-    for loc in dict.fromkeys([act, INTERNAL, *(i["loc"] for i in load_catalog()["items"])]):
+    # the internal disk is always searched: the catalog may not know it yet
+    for loc in dict.fromkeys([active(), INTERNAL, *(i["loc"] for i in load_catalog()["items"])]):
         if is_mounted(loc):
             p = root_of(loc) / name
             if p.is_dir() and not p.is_symlink():
-                return loc, p
-    return None
+                yield loc, p
+
+
+def find(name):
+    """(location, folder) for READING a backup: one copy is as good as the other. What deletes or moves uses one_copy."""
+    return next(copies(name), None)
+
+
+def one_copy(name, where=""):
+    """The copy that is going to be deleted or moved, or None. The same backup may be on two disks; without `where` that is refused, because a guess could take
+    the wrong one."""
+    hits = [h for h in copies(name) if not where or h[0] == where]
+    if len(hits) > 1:
+        die(f"backup {name} ada di {len(hits)} lokasi: {', '.join(loc for loc, _ in hits)}. Sebutkan lokasinya supaya tidak salah salinan")
+    return hits[0] if hits else None
+
+
+def per_name(names, where):
+    """A location for each name, from none at all, one for all of them, or one each in the same order."""
+    if len(where) not in (0, 1, len(names)):
+        die("beri satu lokasi untuk semua nama, atau satu untuk tiap nama dengan urutan yang sama")
+    return list(where) if len(where) == len(names) else (list(where) or [""]) * len(names)
 
 
 def available_names():
@@ -362,7 +394,7 @@ def _flush(src, copy):
                     os.fsync(f)
 
 
-def move(names):
+def move(names, where=()):
     """Salin backup dari lokasi lama ke lokasi aktif, verifikasi checksum, baru hapus sumbernya."""
     if not names or len(names) > MAX_MOVE:
         die(f"pilih 1-{MAX_MOVE} backup")
@@ -372,15 +404,13 @@ def move(names):
     dst_root = root_of(act)
     dst_root.mkdir(mode=0o700, parents=True, exist_ok=True)
     plan = []
-    for n in names:
-        hit = find(n)
+    for n, at in zip(names, per_name(names, where)):
+        if any(place == act for place, _ in copies(n)) or (dst_root / n).exists():
+            die(f"backup {n} sudah ada di lokasi aktif")
+        hit = one_copy(n, at)
         if not hit:
             die(f"backup {n} tidak ditemukan di lokasi yang terpasang")
-        loc, src = hit
-        if loc == act:
-            die(f"backup {n} sudah ada di lokasi aktif")
-        if (dst_root / n).exists():
-            die(f"backup {n} sudah ada di lokasi aktif")
+        src = hit[1]
         if incomplete(src):
             die(f"backup {n} tidak lengkap (salinan yang terputus); tidak dipindahkan")
         plan.append((n, src, sum(f.stat().st_size for f in src.iterdir() if f.is_file())))
@@ -445,6 +475,6 @@ def cmd(a):
         r = set_location(a.loc)
         print(f"OK: lokasi backup = {r['active']}." + (" Salinan offsite lama dimatikan (satu lokasi)." if r["cleared_offsite"] else ""))
     elif a.lact == "move":
-        move(a.names)
+        move(a.names, a.src or ())
     elif a.lact == "forget":
         print(f"OK: {forget(a.loc)} backup dilupakan dari katalog (isi disk tidak disentuh)")

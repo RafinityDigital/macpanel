@@ -50,6 +50,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Deleting a site can also delete its folder. The folder is kept in `backup/replaced` until you delete it for good.
 - New PHP workers and cron jobs use the PHP version of the site that owns their folder. Existing ones do not change.
 - The Docker button **Clean up unused** is now called **Clean build leftovers**. It does the same thing.
+- A backup without the database of a Docker app is marked **Partial** when that data may be newer than the last backup that has it, and that last backup is kept. Before, only the log said so.
 
 ### Fixed
 - Restoring a PostgreSQL dump emptied table rows that start with `GRANT`, `REVOKE` or `ALTER ... OWNER`, and MySQL and MariaDB rows lost text like `DEFINER=...`. If you restored a dump with 0.1.0 and it may contain such rows, restore it again.
@@ -61,6 +62,8 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - The panel lost track of actions that took longer than 5 minutes, and dumps over 100 MB could not be uploaded. The limit is now 256 MB.
 - For a site that serves its `dist` or `build` folder, the **Deploy** and **.env** tabs looked in that folder instead of in the project.
 - Stopping `lab site add` halfway could leave web server files behind for a site that does not exist.
+- When the same backup is on two disks, delete and move act on the copy you picked. Before, the panel locked one of the two rows, and in Terminal the wrong copy could go.
+- **Clean up** on the Backups page deletes exactly what the preview listed, or nothing when the list has changed since.
 
 ### Security
 - dnsmasq, which answers `.lab` names, starts as root from files that any program in your account can change. **System > DNS** or `lab dns lock` now moves the program and its configuration to a folder only root can change, tests the answers, and puts everything back if they stop; `lab dns unlock` returns to the old way.

@@ -265,6 +265,6 @@ def test_every_location_every_command(world, capsys, where, cmd):
 def test_matrix_covers_every_backup_subcommand():
     sub = next(a for a in _parser()._subparsers._group_actions[0].choices["backup"]._actions if a.dest == "act")
     covered = {"list", "loc", "prune", "delete", "ls", "extract", "extras", "config", "dest"}
-    assert set(sub.choices) - covered == {"run", "catchup"}, (
-        "subperintah backup baru: tambahkan ke matriks (run = backup.sh, di luar CLI Python; catchup menjalankan backup.sh, lihat test_backupcatch)"
+    assert set(sub.choices) - covered == {"run", "catchup", "docker-missing"}, (
+        "subperintah backup baru: tambahkan ke matriks (run = backup.sh, di luar CLI Python; catchup menjalankan backup.sh, lihat test_backupcatch; docker-missing: test_backup_docker)"
     )

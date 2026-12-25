@@ -324,6 +324,27 @@ func TestBackupCleanupEndpoints(t *testing.T) {
 	if code, _ := o.Post("/api/backups/delete", `{"names":["20261116-084328","20261116-102324"]}`); code != 200 || !strings.Contains(o.Calls(), "CALL:[backup][delete][20261116-084328][20261116-102324]") {
 		t.Fatalf("delete: %s", o.Calls())
 	}
+	const two = `{"names":["20261116-084328","20261116-084328"],"locs":["internal","/Volumes/SSD - Ext"]}`
+	if code, _ := o.Post("/api/backups/delete", two); code != 200 || !strings.Contains(o.Calls(), "[delete][20261116-084328][20261116-084328][--loc][internal][/Volumes/SSD - Ext]") {
+		t.Fatalf("the same backup on two disks: %s", o.Calls())
+	}
+	if code, _ := o.Post("/api/backups/prune", `{"keep":1,"days":0,"names":["20261116-084328"],"loc":"/Volumes/SSD - Ext"}`); code != 200 ||
+		!strings.Contains(o.Calls(), "[--days][0][--expect][20261116-084328][--loc][/Volumes/SSD - Ext]") {
+		t.Fatalf("clean up as previewed: %s", o.Calls())
+	}
+	before = o.Calls()
+	for _, c := range [][2]string{
+		{"delete", `{"names":["20261116-084328"],"locs":["/tmp"]}`}, {"delete", `{"names":["20261116-084328"],"locs":["internal","internal"]}`},
+		{"delete", `{"names":["20261116-084328","20261116-084328"],"locs":["internal","internal"]}`}, {"delete", `{"names":["20261116-084328"],"locs":["--force"]}`},
+		{"prune", `{"keep":1,"days":0,"names":["../x"]}`}, {"prune", `{"keep":1,"days":0,"names":[],"loc":"/Volumes/../etc"}`},
+	} {
+		if code, _ := o.Post("/api/backups/"+c[0], c[1]); code != 400 {
+			t.Errorf("%s %s: %d", c[0], c[1], code)
+		}
+	}
+	if o.Calls() != before {
+		t.Fatalf("lab was called with bad input: %s", o.Calls())
+	}
 	if code, _ := o.Post("/api/backups/extras", `{"kind":"restore","days":0}`); code != 200 || !strings.Contains(o.Calls(), "CALL:[backup][extras][restore][--days][0]") {
 		t.Fatalf("extras: %s", o.Calls())
 	}

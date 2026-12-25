@@ -164,9 +164,6 @@ for f in .zshrc .zprofile .gitconfig .gitignore_global .ssh/config .config/mise/
 ls "$HOME"/.ssh/*.pub >/dev/null 2>&1 && tar -czf "$OUT/ssh-public-keys.tar.gz" .ssh/*.pub .ssh/authorized_keys 2>/dev/null || true
 
 echo "      Daftar paket, konfigurasi (php.ini, my.cnf, LaunchAgent, worker, cron)"
-MANIFEST=(restore manifest); [ -n "$SKIPPED" ] && MANIFEST+=(--skipped "$SKIPPED")   # daftar backup, pemulihan, dan peringatan membacanya dari sana
-if "$LAB" "${MANIFEST[@]}" > "$OUT/manifest.json"; then chmod 600 "$OUT/manifest.json"
-else rm -f "$OUT/manifest.json"; echo "peringatan: manifest gagal dibuat; daftar paket TIDAK ada di backup ini"; fi
 CFGLIST=$(mktemp "${TMPDIR:-/tmp}/bk-config.XXXXXX")
 if "$LAB" restore files plain > "$CFGLIST" && [ -s "$CFGLIST" ]; then
   # -h: isi berkasnya, bukan tautannya (nginx.conf dan dnsmasq.conf bisa berupa symlink ke ~/MacPanel)
@@ -194,6 +191,13 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
 else
   echo "  Docker tidak berjalan: database aplikasi Docker TIDAK ikut backup ini"
 fi
+# A missing dump only matters when the data may be newer than the last backup that has it: Docker is often off on purpose.
+APPS=$("$LAB" backup docker-missing "$OUT") || { APPS=""; echo "peringatan: database aplikasi Docker tidak bisa diperiksa"; }
+for a in $APPS; do skip_db "docker:$a" "$a (Docker)" "docker-$a.none"; done
+
+MANIFEST=(restore manifest); [ -n "$SKIPPED" ] && MANIFEST+=(--skipped "$SKIPPED")   # daftar backup, pemulihan, dan peringatan membacanya dari sana
+if "$LAB" "${MANIFEST[@]}" > "$OUT/manifest.json"; then chmod 600 "$OUT/manifest.json"
+else rm -f "$OUT/manifest.json"; echo "peringatan: manifest gagal dibuat; daftar paket TIDAK ada di backup ini"; fi
 
 echo "[7/7] Rahasia terenkripsi (.env situs, data 9Router, db.env) dengan kunci publik age"
 if [ -n "$AGE_RECIPIENT" ] && command -v age >/dev/null 2>&1; then
@@ -279,8 +283,9 @@ if [ -n "$OFFSITE_DIR" ] && [ -z "$BACKUP_DIR" ]; then   # salinan offsite lama 
     SEEN=" "; NTH=0
     while read -r old; do
       NTH=$((NTH + 1)); ONLY=""
-      for f in postgres-all mysql-all mariadb-all; do
-        case "$SEEN" in *" $f "*) ;; *) if [ -f "$old/$f.sql.gz" ]; then SEEN="$SEEN$f "; ONLY=1; fi;; esac
+      for f in "$old"/{postgres,mysql,mariadb}-all.sql.gz "$old"/docker-*.sql.gz; do
+        [ -f "$f" ] || continue
+        case "$SEEN" in *" ${f##*/} "*) ;; *) SEEN="$SEEN${f##*/} "; ONLY=1 ;; esac
       done
       if [ "$NTH" -gt "$KEEP" ] && [ -z "$ONLY" ]; then rm -rf -- "$old"; fi
     done < <(ls -1d "$OFFSITE_DIR"/macmini-backup/20??????-?????? 2>/dev/null | sort -r)

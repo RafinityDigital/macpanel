@@ -25,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import backupdest, dbver, setup
+from labcli import backupdest, backuploc, dbver, setup
 from labcli import dbswitch as sw
 from labcli.core import BREW, HOME, LABBIN, MISE, OPS, PHPS, ROOT, SITES, formula, sh, tld
 from labcli.dbcore import CRED
@@ -185,7 +185,7 @@ def manifest(skipped=()):
         mise=mise_state(),
         php=php_state(),
         databases={e: dbver.active(e) for e in dbver.DEFAULTS if sw.ROOT_KEY[e] in keys},
-        skipped=[e for e in DUMPS if e in skipped],
+        skipped=backuploc._engines(skipped),
         services=[dict(id=s["id"], state=s["state"]) for s in snapshot() if s["installed"]],
         sites=site_state(),
         workers=sorted(p.stem for p in LAUNCH.glob("com.lab.*.plist")),

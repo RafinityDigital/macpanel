@@ -147,7 +147,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     fireEvent.change(input, { target: { value: input.placeholder } });
     fireEvent.click([...dlg.querySelectorAll("button")].find((x) => x.className.includes("btn-danger")) as HTMLButtonElement);
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0].b).toEqual({ names: ["20260103-020000"] });
+    expect(posts[0].b).toEqual({ names: ["20260103-020000"], locs: ["internal"] });
   });
 
   it("baris yang sudah di lokasi aktif tidak memunculkan tombol Pindahkan, hanya Hapus", async () => {

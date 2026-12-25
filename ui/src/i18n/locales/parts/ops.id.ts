@@ -81,7 +81,7 @@ const ops: Record<string, string> = {
   "ops.bk.part.ssh": "kunci publik SSH",
   "ops.bk.part.secrets": ".env terenkripsi",
   "ops.bk.part.more": "dan {n} lainnya",
-  "ops.bk.twin": "Salinan yang sama ada di {disk}; hanya salinan di sana yang bisa dihapus dari panel.",
+  "ops.bk.twin": "Salinan yang sama juga ada di {disk}.",
   "ops.bk.part.docker": "database Docker ({n})",
   "ops.bks.st.same": "Satu disk dengan datanya",
   "ops.bks.st.ok": "Bisa dibaca",

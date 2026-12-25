@@ -290,7 +290,7 @@ def test_delete_works_across_locations_but_protects_the_newest_and_refuses_unplu
     gone = sysx.add_disk("Dicabut", mounted=False)
     make_backup(gone / L.SUBDIR, "20251201-020000")
     L.save_catalog({"items": [{"loc": str(gone), "name": "20251201-020000", "at": 1, "size": 1, "files": []}]})
-    ns = lambda *n: types.SimpleNamespace(names=list(n))  # noqa: E731
+    ns = lambda *n: types.SimpleNamespace(names=list(n), loc=None)  # noqa: E731
     with pytest.raises(SystemExit):
         B.bk_delete(ns("20260105-020000"))  # terbaru
     with pytest.raises(SystemExit):

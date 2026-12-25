@@ -5,13 +5,12 @@ import { isActive, lastLineText, trackJob, useTrackedJobs } from "../jobs";
 import { fmtBytes } from "../lib";
 import { ListEmpty, ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
 import type { Facet } from "../features/list/paging";
-import { newestName } from "../features/list/paging";
 import { Alert, Card, Chip, ConfirmDialog, Field, PageHead, State, sentence, useLoad } from "../ui";
 import { CleanupCard, ExtrasCard } from "./BackupCleanup";
 import BackupStatus, { type BackupCfg } from "../features/backup/BackupStatus";
 import BrowseModal from "../features/backup/BrowseModal";
 import LocationCard, { useLocations } from "../features/backup/LocationCard";
-import { activeOf, backupHealth, canMove, INTERNAL, isWhole, locLabel, partsText, secretsMode, twinOf } from "../features/backup/model";
+import { activeOf, backupHealth, canMove, copyOf, INTERNAL, isWhole, keptRow, locLabel, partsText, secretsMode } from "../features/backup/model";
 import SecretsCard, { useSecrets } from "../features/backup/SecretsCard";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
@@ -83,17 +82,14 @@ export default function Backups({ sub = "" }: { sub?: string }) {
     }
   };
   const rows = q.data?.backups ?? [];
-  // Yang terbaru ditentukan dari waktu, bukan dari posisi baris: setelah dicari/dipaginasi posisi 0 di halaman bukan lagi yang terbaru.
-  // Hanya backup yang terbaca sekarang yang bisa dihapus/dipilih; yang dilindungi adalah backup UTUH terbaru di antara yang terbaca (aturan server):
-  // salinan yang terputus tidak boleh mengambil perlindungan itu, sebab ia tidak bisa dipulihkan.
-  const readable = rows.filter((r) => r.available);
-  const newest = newestName(readable.filter(isWhole)) || newestName(readable);
   const activeId = locs.data?.active ?? q.data?.active ?? INTERNAL;
   const diskName = (id: string) => locLabel(id, t("ops.bkl.internal"));
-  const twin = (r: Row) => twinOf(rows, r, activeId);
-  const sel = picked.filter((n) => n !== newest && rows.some((r) => r.name === n && r.available && !twin(r)));
-  const selRows = rows.filter((r) => sel.includes(r.name) && r.available && !twin(r));
-  const moveSel = selRows.filter((r) => canMove(r, activeId));
+  // A backup is its name AND its disk: the same one may be on two disks, and each copy is deleted or moved on its own.
+  const idOf = (r: Row) => `${r.loc}|${r.name}`;
+  const kept = keptRow(rows, activeId);
+  const selRows = rows.filter((r) => r.available && r !== kept && picked.includes(idOf(r)));
+  const moveSel = selRows.filter((r) => canMove(r, activeId, rows));
+  const copiesOf = (list: Row[]) => ({ names: list.map((r) => r.name), locs: list.map((r) => r.loc) });
   const lv = useListView(rows, (r) => `${r.name} ${r.files.join(" ")} ${partsText(r.files, t).full} ${fmtTime(r.at)}`, undefined, AGE_FACETS);
   return (
     <>
@@ -132,10 +128,10 @@ export default function Backups({ sub = "" }: { sub?: string }) {
       <Card
         title={t("ops.bk.list")}
         action={
-          sel.length > 0 ? (
+          selRows.length > 0 ? (
             <div className="row">
               {moveSel.length > 0 && <button className="btn" onClick={() => setMoveAsk(true)}>{t("ops.bkl.move", { n: moveSel.length })}</button>}
-              <button className="btn btn-danger-ghost" onClick={() => setDelAsk(true)}>{t("ops.bk.delSel", { n: sel.length })}</button>
+              <button className="btn btn-danger-ghost" onClick={() => setDelAsk(true)}>{t("ops.bk.delSel", { n: selRows.length })}</button>
             </div>
           ) : undefined
         }
@@ -165,15 +161,15 @@ export default function Backups({ sub = "" }: { sub?: string }) {
               </thead>
               <tbody>
                 {lv.view.rows.map((r) => {
-                  const dup = twin(r);
-                  const why = r.name === newest ? t("ops.bk.newestNoDel") : dup ? t("ops.bk.twin", { disk: diskName(dup.loc) }) : undefined;
+                  const dup = copyOf(rows, r);
+                  const why = r === kept ? t("ops.bk.newestNoDel") : undefined;
                   return (
-                  <tr key={`${r.loc}|${r.name}`} className={r.available ? undefined : "row-off"}>
+                  <tr key={idOf(r)} className={r.available ? undefined : "row-off"}>
                     <td>
                       <label className="rowhit" title={why}>
-                        <input type="checkbox" className="rowcheck" disabled={!!why || !r.available} checked={!why && sel.includes(r.name)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, r.name] : p.filter((x) => x !== r.name)))} aria-label={r.name === newest ? t("ops.bk.newestAria", { name: r.name }) : `${t("ops.bk.pick", { name: r.name })}${why ? ` (${why})` : ""}`} />
+                        <input type="checkbox" className="rowcheck" disabled={!!why || !r.available} checked={selRows.includes(r)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, idOf(r)] : p.filter((x) => x !== idOf(r))))} aria-label={r === kept ? t("ops.bk.newestAria", { name: r.name }) : `${t("ops.bk.pick", { name: r.name })}${dup ? ` (${diskName(r.loc)})` : ""}`} />
                         {/* Hanya tampil di susunan kartu (ponsel), tempat kotak centang tanpa kata tidak jelas milik apa. */}
-                        <span className="bk-pick" aria-hidden="true">{r.name === newest ? why : t("ops.col.select")}</span>
+                        <span className="bk-pick" aria-hidden="true">{why ?? t("ops.col.select")}</span>
                       </label>
                     </td>
                     <td data-label={t("ops.col.time")} className="nowrap">{fmtTime(r.at)}</td>
@@ -214,9 +210,9 @@ export default function Backups({ sub = "" }: { sub?: string }) {
       <ExtrasCard />
       {delAsk && (
         <ConfirmDialog
-          title={t("ops.bk.delN", { n: sel.length })}
+          title={t("ops.bk.delN", { n: selRows.length })}
           word={t("ops.del.word")}
-          verb={t("ops.bk.delN", { n: sel.length })}
+          verb={t("ops.bk.delN", { n: selRows.length })}
           body={
             <div className="stack">
               <p>{t("ops.bk.delBody")}</p>
@@ -224,7 +220,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
             </div>
           }
           onConfirm={async () => {
-            await post("/api/backups/delete", { names: sel });
+            await post("/api/backups/delete", copiesOf(selRows));
             setSel([]);
             setNote({ tone: "ok", text: t("ops.bk.deleted") });
             q.reload();
@@ -245,7 +241,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
             </div>
           }
           onConfirm={async () => {
-            const r = await post<{ job: number }>("/api/backups/move", { names: moveSel.map((x) => x.name) });
+            const r = await post<{ job: number }>("/api/backups/move", copiesOf(moveSel));
             setSel([]);
             trackJob(r.job, t("ops.bkl.moveJob"), (j) => {
               setNote(j.status === "ok" ? { tone: "ok", text: t("ops.bkl.moved") } : { tone: "bad", text: jobReason(j.output) || t("ops.bk.failed") });

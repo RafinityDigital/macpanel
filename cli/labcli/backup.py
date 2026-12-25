@@ -6,8 +6,10 @@ import re
 import shutil
 import sys
 import time
+from pathlib import Path
 
 from labcli import backupdest as bd
+from labcli import backupdocker as apps
 from labcli import backupidx as idx
 from labcli import backuploc as loc
 from labcli import dbver, launchd
@@ -103,12 +105,7 @@ def bk_names():
         return []
 
 
-def bk_time(name):
-    """Detik unix dari nama backup, 0 bila bukan tanggal yang ada (folder buatan orang, bukan backup)."""
-    try:
-        return time.mktime(time.strptime(name, "%Y%m%d-%H%M%S"))
-    except (ValueError, OverflowError):
-        return 0
+bk_time = loc.made_at
 
 
 def bk_age_days(name):
@@ -119,14 +116,15 @@ def dir_kb(p):
     return du_kb(p) or 0
 
 
-def bk_last_dump(names, folder):
-    """{nama backup: [mesin]}: backup utuh terbaru yang memuat dump tiap mesin (names terurut terbaru dulu). Selama mesinnya mati, backup yang lebih baru
-    tidak memuatnya, jadi yang ini satu-satunya salinan datanya dan tidak boleh hilang."""
+def bk_last_dump(whole):
+    """{backup name: [what]}: the newest backup that holds each database, for the engines and for Docker apps (docker:<project>). `whole` = [(name, folder)] of
+    complete backups, newest first. While a database is off newer backups do not include it, so this one is the only copy of its data and must not disappear."""
+    held = [(n, {e for e, f in dbver.DUMPS.items() if (p / f).is_file()} | {apps.PREFIX + a for a in apps.dumps(p)}) for n, p in whole]
     out = {}
-    for e, f in dbver.DUMPS.items():
-        n = next((n for n in names if folder(n) and (folder(n) / f).is_file() and not loc.incomplete(folder(n))), None)
+    for what in [*dbver.DUMPS, *sorted({w for _, have in held for w in have} - set(dbver.DUMPS))]:
+        n = next((n for n, have in held if what in have), None)
         if n:
-            out.setdefault(n, []).append(e)
+            out.setdefault(n, []).append(what)
     return out
 
 
@@ -134,9 +132,10 @@ def bk_plan(keep, days):
     """Daftar backup yang akan dihapus (terbaru -> lama). Backup UTUH yang terbaru dan backup terakhir yang memuat suatu mesin database tidak pernah
     dihapus, dan salinan yang terputus tidak ikut dihitung: kalau dihitung, ia menggeser backup yang utuh."""
     root, plan, good, names = loc.root_of(loc.active()), [], 0, bk_names()
-    only = bk_last_dump(names, lambda n: root / n)
+    whole = [(n, root / n) for n in names if not loc.incomplete(root / n)]
+    only = bk_last_dump(whole)
     for n in names:
-        if loc.incomplete(root / n):
+        if (n, root / n) not in whole:
             if good:  # sudah ada backup utuh yang lebih baru; sisa ini tidak berguna lagi
                 plan.append((n, "salinan yang terputus"))
             continue
@@ -150,11 +149,11 @@ def bk_plan(keep, days):
     return plan
 
 
-def bk_remove(name):
+def bk_remove(name, where=""):
     """Hapus satu backup. Mengembalikan "" atau alasan gagalnya, supaya satu folder yang macet tidak menahan sisanya."""
     if not BK_NAME.match(name or ""):
         die("nama backup tidak valid")
-    hit = loc.find(name)
+    hit = loc.one_copy(name, where)
     if not hit:
         die("backup tidak ada (disk lokasinya mungkin sedang tidak terpasang)")
     p = hit[1]
@@ -206,12 +205,15 @@ def bk_prune(a):
             die("umur 0-3650 hari")
         days = a.days
     plan = bk_plan(keep, days)
+    here = loc.active()
+    if a.expect is not None and ((a.loc and a.loc != here) or sorted(a.expect) != sorted(n for n, _ in plan)):
+        die("daftar backup berubah sejak pratinjau, jadi tidak ada yang dihapus. Buat pratinjaunya lagi")  # a new backup, another disk, other settings
     if a.dry_run:
-        print(json.dumps(dict(keep=keep, days=days, remove=[dict(name=n, reason=r, kb=dir_kb(loc.root_of(loc.active()) / n)) for n, r in plan], kept=len(bk_names()) - len(plan))))
+        print(json.dumps(dict(keep=keep, days=days, loc=here, remove=[dict(name=n, reason=r, kb=dir_kb(loc.root_of(loc.active()) / n)) for n, r in plan], kept=len(bk_names()) - len(plan))))
         return
     bad = []
     for n, r in plan:
-        err = bk_remove(n)
+        err = bk_remove(n, here)
         if err:
             bad.append(err)
         else:
@@ -232,37 +234,46 @@ def registered(eng):
     lagi, jadi orang boleh menghapus salinan terakhirnya; pembersihan otomatis tetap tidak."""
     from labcli import setup
 
+    if eng.startswith(apps.PREFIX):
+        return eng.removeprefix(apps.PREFIX) in apps.projects()
     return bool(setup.root_keys().get(setup.sw.ROOT_KEY[eng])) and (os.path.isdir(dbver.bindir(eng)) or setup.data_dir(eng, dbver.active(eng)).is_dir())
 
 
 def bk_delete(a):
-    names = loc.available_names()  # semua lokasi yang terpasang, bukan hanya yang aktif
-    if not names:
+    """Delete the chosen copies. What has to stay is judged by what would be LEFT, so a backup that is on two disks can lose one of them."""
+    have = sorted(((i["name"], i["loc"], loc.root_of(i["loc"]) / i["name"]) for i in loc.listing() if i["available"]), reverse=True)
+    if not have:
         die("tidak ada backup")
-    folder = lambda n: (loc.find(n) or (None, None))[1]
-    newest = next((n for n in names if folder(n) and not loc.incomplete(folder(n))), names[0])  # salinan yang terputus bukan backup yang bisa diandalkan
-    only = bk_last_dump(names, folder)
-    for n in a.names:
+    goal = []
+    for n, at in zip(a.names, loc.per_name(a.names, a.loc or ())):
         if not BK_NAME.match(n):
             die(f"nama backup tidak valid: {n!r}")
-        if n == newest:
-            die(f"{n} adalah backup terbaru; tidak bisa dihapus agar selalu ada satu backup")
-        if n not in names:
+        hit = loc.one_copy(n, at)
+        if not hit:
             die(f"backup {n} tidak ada atau disk lokasinya sedang tidak terpasang")
-        lone = [dbver.LABEL[e] for e in only.get(n, []) if registered(e)]
+        if (n, *hit) not in goal:
+            goal.append((n, *hit))
+    whole = [x for x in have if not loc.incomplete(x[2])]  # a copy that was cut off is not a backup to rely on
+    rest = [x for x in whole if x not in goal]
+    newest = (whole or have)[0][0]
+    was, then = (bk_last_dump([(n, p) for n, _, p in rows]) for rows in (whole, rest))
+    for n, _, _ in goal:
+        if n == newest and not any(m == n for m, _, _ in rest):
+            die(f"{n} adalah backup terbaru; tidak bisa dihapus agar selalu ada satu backup")
+        lone = [dbver.LABEL.get(w) or apps.label(w) for w in was.get(n, []) if w not in then.get(n, []) and registered(w)]
         if lone:
             die(f"{n} adalah backup terakhir yang memuat {', '.join(lone)}, jadi tidak dihapus. Nyalakan databasenya dan jalankan backup dulu; sesudah itu backup ini bisa dihapus")
     kb, bad = 0, []
-    for n in dict.fromkeys(a.names):
-        size = dir_kb(folder(n))
-        err = bk_remove(n)
+    for n, at, p in goal:
+        size = dir_kb(p)
+        err = bk_remove(n, at)
         if err:
             bad.append(err)
         else:
             kb += size
     if bad:
         die("; ".join(bad))
-    print(f"OK: {len(set(a.names))} backup dihapus, {kb // 1024} MB dibebaskan")
+    print(f"OK: {len(goal)} backup dihapus, {kb // 1024} MB dibebaskan")
 
 
 def bk_extras(a):
@@ -502,6 +513,9 @@ def backup(a):
         return bk_delete(a)
     if a.act == "extras":
         return bk_extras(a)
+    if a.act == "docker-missing":
+        print("\n".join(apps.missing(Path(a.folder))))
+        return
     if a.act == "run":
         sys.exit(stream([str(OPS / "scripts/backup.sh")], env={**ENV, "BACKUP_FORCE": "1"}))
     rows = loc.listing()

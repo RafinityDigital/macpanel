@@ -53,6 +53,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.s6": "[6/7] Docker app databases (postgres in containers; skipped when Docker is off)",
   "joblog.backup.dump_failed": "warning: the dump of {a} failed or is empty",
   "joblog.backup.docker_off": "Docker is not running: Docker app databases are NOT in this backup",
+  "joblog.backup.docker_unchecked": "warning: the databases of Docker apps could not be checked",
   "joblog.backup.s7": "[7/7] Secrets (site .env files, 9Router data, db.env) encrypted with the age public key",
   "joblog.backup.cred_list": "warning: the credential list is incomplete; only db.env is included",
   "joblog.backup.secrets_ok": "secrets.tar.gz.age OK ({n} files; only the holder of the age private key can open it)",

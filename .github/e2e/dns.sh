@@ -95,13 +95,13 @@ lock() {
 }
 
 homebrew_changes() { # the point of it all: whatever a normal account does to the Homebrew files, root keeps running the locked ones
-  local exe
-  exe=$(cd "$BREW/opt/dnsmasq/sbin" && pwd -P)/dnsmasq
-  cp -p "$exe" "$TMP/dnsmasq"
+  # `sudo brew services start` gives the program itself to root, but not the folder with the link that launchd used to follow
+  local link=$BREW/opt/dnsmasq
   cp "$BREW/etc/dnsmasq.conf" "$TMP/dnsmasq.conf"
-  rm -f "$exe"
-  printf '#!/bin/sh\nid -u > %s/ran\n' "$TMP" > "$exe"
-  chmod 755 "$exe"
+  mv "$link" "$TMP/link"
+  mkdir -p "$link/sbin"
+  printf '#!/bin/sh\nid -u > %s/ran\n' "$TMP" > "$link/sbin/dnsmasq"
+  chmod 755 "$link/sbin/dnsmasq"
   printf 'port=53\nlisten-address=127.0.0.1\naddress=/lab/203.0.113.66\n' > "$BREW/etc/dnsmasq.conf"
   sudo launchctl kickstart -k system/com.macminiops.dnsmasq
   answers 127.0.0.1 x.lab "$FIRST"
@@ -111,8 +111,8 @@ homebrew_changes() { # the point of it all: whatever a normal account does to th
   answers 127.0.0.1 x.lab "$FIRST"
   runs_from "$DIR"
   [ ! -e "$TMP/ran" ] || fail "the replaced program ran as user $(cat "$TMP/ran")"
-  rm -f "$exe"
-  cp -p "$TMP/dnsmasq" "$exe"
+  rm -rf "$link"
+  mv "$TMP/link" "$link"
   cp "$TMP/dnsmasq.conf" "$BREW/etc/dnsmasq.conf"
 }
 

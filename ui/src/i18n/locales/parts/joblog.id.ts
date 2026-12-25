@@ -54,6 +54,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.s6": "[6/7] Database aplikasi Docker (postgres dalam container; dilewati bila Docker mati)",
   "joblog.backup.dump_failed": "peringatan: dump {a} gagal atau kosong",
   "joblog.backup.docker_off": "Docker tidak berjalan: database aplikasi Docker TIDAK ikut backup ini",
+  "joblog.backup.docker_unchecked": "peringatan: database aplikasi Docker tidak bisa diperiksa",
   "joblog.backup.s7": "[7/7] Rahasia terenkripsi (.env situs, data 9Router, db.env) dengan kunci publik age",
   "joblog.backup.cred_list": "peringatan: daftar kredensial tidak lengkap; hanya db.env yang ikut",
   "joblog.backup.secrets_ok": "secrets.tar.gz.age OK ({n} berkas; hanya pemegang kunci privat age yang bisa membuka)",

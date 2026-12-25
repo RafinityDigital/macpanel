@@ -307,6 +307,7 @@ var stepUpSamples = map[string]string{
 	"/api/backups/secrets":                          `/api/backups/secrets {"recipient":""}`,
 	"/api/backups/location":                         `/api/backups/location {"loc":"internal"}`,
 	"/api/backups/move":                             `/api/backups/move {"names":["20260101-000000"]}`,
+	"/api/backups/prune":                            `/api/backups/prune {"keep":7,"days":0}`,
 	"/api/backups/location/forget":                  `/api/backups/location/forget {"loc":"/Volumes/Data/backup"}`,
 	"/api/restore/check":                            `/api/restore/check {"loc":"internal","name":"20260101-000000"}`,
 	"/api/restore/run":                              `/api/restore/run {"loc":"internal","name":"20260101-000000","sites":["demo"]}`,

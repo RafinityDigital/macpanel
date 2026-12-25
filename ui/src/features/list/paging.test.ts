@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendPage, emptyCursor, filterItems, newestName, norm, pageOf, pagePath, summary } from "./paging";
+import { appendPage, emptyCursor, filterItems, norm, pageOf, pagePath, summary } from "./paging";
 
 const nums = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -110,25 +110,6 @@ describe("pagePath", () => {
   it("cursor 0/negatif dan q kosong tidak dikirim", () => {
     expect(pagePath("/api/jobs", { limit: 10, cursor: 0, q: "  " })).toBe("/api/jobs?limit=10");
     expect(pagePath("/api/jobs", { limit: 10, cursor: -3 })).toBe("/api/jobs?limit=10");
-  });
-});
-
-describe("newestName", () => {
-  it("yang waktunya terbesar, tidak peduli urutan daftar", () => {
-    expect(newestName([{ name: "lama", at: 1 }, { name: "baru", at: 9 }, { name: "tengah", at: 5 }])).toBe("baru");
-    expect(newestName([{ name: "baru", at: 9 }, { name: "lama", at: 1 }])).toBe("baru");
-  });
-  it("seri: yang lebih dulu di daftar", () => expect(newestName([{ name: "a", at: 3 }, { name: "b", at: 3 }])).toBe("a"));
-  it("kosong: undefined, dan at=0 tetap dikenali", () => {
-    expect(newestName([])).toBeUndefined();
-    expect(newestName([{ name: "x", at: 0 }])).toBe("x");
-  });
-  it("tetap benar setelah difilter: yang terbaru dihitung dari daftar PENUH", () => {
-    const all = [{ name: "b3", at: 3 }, { name: "b2", at: 2 }, { name: "b1", at: 1 }];
-    const filtered = filterItems(all, "b2", (x) => x.name);
-    expect(newestName(all)).toBe("b3");
-    expect(filtered[0].name).toBe("b2"); // posisi 0 di hasil filter BUKAN yang terbaru
-    expect(filtered[0].name === newestName(all)).toBe(false);
   });
 });
 

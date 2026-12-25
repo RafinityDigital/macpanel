@@ -32,7 +32,12 @@ func BackupPrunePreview(a *core.App, w http.ResponseWriter, r *http.Request, _ *
 }
 
 func BackupPrune(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	var in struct{ Keep, Days int }
+	// Names and Loc come from the preview: with them nothing is deleted when the plan has changed since.
+	var in struct {
+		Keep, Days int
+		Names      []string
+		Loc        string
+	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -40,15 +45,51 @@ func BackupPrune(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 		core.WriteError(w, 400, "simpan 1-60 backup, umur 0-3650 hari")
 		return
 	}
+	if len(in.Names) > bkPlanMax || !validCopies(in.Names, nil) || in.Loc != "" && !bkLocOK(in.Loc) {
+		core.WriteError(w, 400, "parameter tidak valid")
+		return
+	}
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "backup_prune", "keep "+strconv.Itoa(in.Keep)+" days "+strconv.Itoa(in.Days),
-		a.Mutate([]string{"backup", "prune", "--keep", strconv.Itoa(in.Keep), "--days", strconv.Itoa(in.Days)}, ""))
+	args := []string{"backup", "prune", "--keep", strconv.Itoa(in.Keep), "--days", strconv.Itoa(in.Days)}
+	if in.Names != nil {
+		args = append(append(args, "--expect"), in.Names...)
+		if in.Loc != "" {
+			args = append(args, "--loc", in.Loc)
+		}
+	}
+	a.Record(w, ss, a.ClientIP(r), "backup_prune", "keep "+strconv.Itoa(in.Keep)+" days "+strconv.Itoa(in.Days), a.Mutate(args, ""))
+}
+
+// bkPlanMax: more backups than one location ever lists.
+const bkPlanMax = 200
+
+// validCopies: every name has the form of a backup, and nothing is named twice. The same backup may be on two disks, so locs says which copy is meant, one for
+// each name; without locs `lab` refuses a name that exists twice.
+func validCopies(names, locs []string) bool {
+	if len(locs) != 0 && len(locs) != len(names) {
+		return false
+	}
+	seen := map[string]bool{}
+	for i, n := range names {
+		id := n
+		if len(locs) != 0 {
+			if !bkLocOK(locs[i]) {
+				return false
+			}
+			id = locs[i] + "|" + n
+		}
+		if !bkNameRE.MatchString(n) || seen[id] {
+			return false
+		}
+		seen[id] = true
+	}
+	return true
 }
 
 func BackupDelete(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	var in struct{ Names []string }
+	var in struct{ Names, Locs []string }
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -56,18 +97,17 @@ func BackupDelete(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		core.WriteError(w, 400, "pilih 1-30 backup")
 		return
 	}
-	seen := map[string]bool{}
-	for _, n := range in.Names {
-		if !bkNameRE.MatchString(n) || seen[n] {
-			core.WriteError(w, 400, "nama backup tidak valid atau ganda")
-			return
-		}
-		seen[n] = true
+	if !validCopies(in.Names, in.Locs) {
+		core.WriteError(w, 400, "nama backup tidak valid atau ganda")
+		return
 	}
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
 	args := append([]string{"backup", "delete"}, in.Names...)
+	if len(in.Locs) > 0 {
+		args = append(append(args, "--loc"), in.Locs...)
+	}
 	a.Record(w, ss, a.ClientIP(r), "backup_delete", strconv.Itoa(len(in.Names))+" backup", a.Mutate(args, ""))
 }
 
@@ -348,7 +388,7 @@ func BackupLocationSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *
 
 // BackupMove: salin backup dari lokasi lama ke lokasi aktif, verifikasi checksum, baru hapus sumbernya (job; bisa lama).
 func BackupMove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	var in struct{ Names []string }
+	var in struct{ Names, Locs []string }
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -356,18 +396,17 @@ func BackupMove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		core.WriteError(w, 400, "pilih 1-10 backup")
 		return
 	}
-	seen := map[string]bool{}
-	for _, n := range in.Names {
-		if !bkNameRE.MatchString(n) || seen[n] {
-			core.WriteError(w, 400, "nama backup tidak valid")
-			return
-		}
-		seen[n] = true
+	if !validCopies(in.Names, in.Locs) {
+		core.WriteError(w, 400, "nama backup tidak valid")
+		return
 	}
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
 	args := append([]string{"backup", "loc", "move", "--names"}, in.Names...)
+	if len(in.Locs) > 0 {
+		args = append(append(args, "--from"), in.Locs...)
+	}
 	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "backup_move", strings.Join(in.Names, " "), args, "", copyLimit))
 }
 

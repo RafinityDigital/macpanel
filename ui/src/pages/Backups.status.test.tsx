@@ -13,6 +13,7 @@ let reads = 0;
 let offsite = true;
 let active = EXT;
 let down = false;
+const posts: [string, unknown][] = [];
 vi.mock("../api", () => ({
   get: async (u: string) => {
     if (u === "/api/backups") { reads++; if (down) throw new Error("putus"); return { backups, active, offsite }; }
@@ -23,7 +24,7 @@ vi.mock("../api", () => ({
     if (u.startsWith("/api/backups/prune-preview")) return { keep: 1, days: 0, kept: 1, remove: [{ name: "x", reason: "salinan yang terputus", kb: 10 }] };
     return {};
   },
-  post: async () => ({}),
+  post: async (u: string, b: unknown) => { posts.push([u, b]); return {}; },
   errText: (e: unknown) => String(e),
   getRole: () => "admin",
   fmtTime: (n: number) => `t${n}`,
@@ -76,19 +77,25 @@ describe("kartu Backup terakhir", () => {
     expect((await status()).textContent).toContain("Ikut, dalam arsip terenkripsi");
   });
 
-  it("salinan kembar: server menghapus menurut nama, jadi hanya salinan yang benar-benar akan dihapus yang bisa dicentang; dialognya menyebut backup dan disknya", async () => {
-    backups = [row("baru", 1), row("kembar", 5), row("kembar", 5, { loc: "internal" }), row("lama", 9, { loc: "internal" })];
+  it("the same backup on two disks: each copy can be picked, and the server is told which disk", async () => {
+    const [NEW, TWIN, OLD] = ["20260109-020000", "20260105-020000", "20260101-020000"];
+    backups = [row(NEW, 1), row(NEW, 1, { loc: "internal" }), row(TWIN, 5), row(TWIN, 5, { loc: "internal" }), row(OLD, 9, { loc: "internal" })];
     render(<Backups />);
     await status();
-    const boxes = screen.getAllByRole("checkbox", { name: /kembar/ }) as HTMLInputElement[];
-    expect(boxes.map((b) => b.disabled)).toEqual([false, true]);
-    expect(boxes[1].getAttribute("aria-label")).toContain("Salinan yang sama ada di Arsip");
-    fireEvent.click(boxes[0]);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Pilih backup lama" }));
-    expect((screen.getAllByRole("checkbox", { name: /kembar/ }) as HTMLInputElement[]).map((b) => b.checked)).toEqual([true, false]);
+    const boxes = (name: string) => screen.getAllByRole("checkbox", { name: new RegExp(name) }) as HTMLInputElement[];
+    expect(boxes(NEW).map((b) => b.disabled)).toEqual([true, false]); // one copy of the newest stays: the one at the active location
+    expect(boxes(TWIN).map((b) => b.disabled)).toEqual([false, false]);
+    expect(boxes(TWIN).map((b) => b.getAttribute("aria-label"))).toEqual([`Pilih backup ${TWIN} (Arsip)`, `Pilih backup ${TWIN} (Disk internal)`]);
+    fireEvent.click(boxes(TWIN)[1]);
+    fireEvent.click(boxes(OLD)[0]);
+    expect(boxes(TWIN).map((b) => b.checked)).toEqual([false, true]);
     fireEvent.click(screen.getByRole("button", { name: "Hapus 2 terpilih" }));
     const d = screen.getByRole("dialog");
-    expect(within(d).getAllByRole("listitem").map((l) => l.textContent)).toEqual([`t${backups[1].at} (Arsip)`, `t${backups[3].at} (Disk internal)`]);
+    expect(within(d).getAllByRole("listitem").map((l) => l.textContent)).toEqual([`t${backups[3].at} (Disk internal)`, `t${backups[4].at} (Disk internal)`]);
+    const word = within(d).getByRole("textbox") as HTMLInputElement;
+    fireEvent.change(word, { target: { value: word.placeholder } });
+    fireEvent.click(within(d).getByRole("button", { name: "Hapus 2 backup" }));
+    await waitFor(() => expect(posts).toEqual([["/api/backups/delete", { names: [TWIN, OLD], locs: ["internal", "internal"] }]]));
   });
 
   it("backup sebagian tidak disebut aman: yang tidak ikut disebut, dengan jalan memperbaikinya; backup lengkap tidak diberi keterangan", async () => {

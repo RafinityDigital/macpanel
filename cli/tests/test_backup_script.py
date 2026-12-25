@@ -370,6 +370,22 @@ def test_a_complete_backup_is_not_marked_partial(dbs):
     assert "skipped" not in json.loads((dbs.staging / dbs.names()[0] / "manifest.json").read_text())
 
 
+def test_a_docker_app_that_is_not_in_the_backup_is_named(dbs):
+    lab = dbs.bin / "lab"
+    lab.write_text(lab.read_text().replace('case "$*" in ', 'case "$*" in "backup docker-missing "*) echo shop;; ', 1))
+    r = dbs.run(BACKUP_FORCE="1")
+    assert r.returncode == 3 and "PERINGATAN: shop (Docker) tidak bisa di-dump" in r.stdout
+    assert r.stdout.strip().splitlines()[-1].startswith("SEBAGIAN BERHASIL. Backup ini tidak memuat shop (Docker).")
+    assert json.loads((dbs.staging / dbs.names()[0] / "manifest.json").read_text())["skipped"] == ["docker:shop"] == dbs.last()["skipped"]
+
+
+def test_docker_apps_that_cannot_be_checked_do_not_stop_the_backup(dbs):
+    lab = dbs.bin / "lab"
+    lab.write_text(lab.read_text().replace('case "$*" in ', 'case "$*" in "backup docker-missing "*) exit 1;; ', 1))
+    r = dbs.run(BACKUP_FORCE="1")
+    assert r.returncode == 0 and "database aplikasi Docker tidak bisa diperiksa" in r.stdout
+
+
 def test_failed_site_files_still_fail_the_whole_backup(dbs):
     dbs.down("mysql")
     dbs.stub("tar", 'case "$*" in *developer.tar.gz*) echo "tar: Write error" >&2; exit 1;; esac; exec /usr/bin/tar "$@"')
@@ -402,13 +418,15 @@ def test_offsite_retention_keeps_the_last_copy_of_a_stopped_database(dbs):
         (root / name).mkdir()
         for e in dumps:
             (root / name / ENGINES[e][2]).write_bytes(b"x")
+    (root / "20260101-020000/docker-shop-postgres-1.sql.gz").write_bytes(b"x")
     dbs.down("mariadb")
     assert dbs.run(BACKUP_FORCE="1").returncode == 3
-    assert dbs.names(root)[:-1] == ["20260102-020000", "20260103-020000"]
+    assert dbs.names(root)[:-1] == ["20260101-020000", "20260102-020000", "20260103-020000"], "the oldest is the only one with the Docker app"
+    (root / "20260103-020000/docker-shop-postgres-1.sql.gz").write_bytes(b"x")
     dbs.down()
     time.sleep(1.1)  # nama backup = detik
     assert dbs.run(BACKUP_FORCE="1").returncode == 0
-    assert len(dbs.names(root)) == 2 and "20260102-020000" not in dbs.names(root), "MariaDB sudah punya salinan yang lebih baru"
+    assert len(dbs.names(root)) == 3 and dbs.names(root)[0] == "20260103-020000", "MariaDB has a newer copy, the Docker app does not"
 
 
 def test_a_full_disk_is_named_as_the_cause(box):

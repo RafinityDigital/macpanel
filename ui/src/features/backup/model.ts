@@ -79,14 +79,21 @@ export function partsText(files: readonly string[], t: Tr): { short: string; ful
 }
 
 /**
- * Salinan bernama sama di disk lain yang akan dikenai server bila `r` dihapus atau dipindah. Server mencari backup menurut namanya saja: lokasi aktif dulu,
- * lalu disk internal, lalu disk lain (`find` di backuploc.py). Baris yang punya kembaran seperti itu tidak boleh dipilih: yang terhapus salinan yang lain.
+ * The row that stays: the newest complete backup that can be read now, or simply the newest one when none is complete. Names are timestamps, so they sort by age.
+ * With a copy on two disks the one in the active location stays, and the other one may go.
  */
-export function twinOf<R extends { name: string; loc: string; available: boolean }>(rows: readonly R[], r: R, activeId: string): R | undefined {
-  const rank = (loc: string) => (loc === activeId ? 0 : loc === INTERNAL ? 1 : 2);
-  const mine = rank(r.loc);
-  return rows.find((x) => x.available && x.name === r.name && x.loc !== r.loc && (rank(x.loc) < mine || (mine === 2 && rank(x.loc) === 2)));
+export function keptRow<R extends { name: string; loc: string; available: boolean; files: string[] }>(rows: readonly R[], activeId: string): R | undefined {
+  const here = rows.filter((r) => r.available);
+  const whole = here.filter(isWhole);
+  const pool = whole.length ? whole : here;
+  const newest = pool.reduce((a, r) => (r.name > a ? r.name : a), "");
+  const same = pool.filter((r) => r.name === newest);
+  return same.find((r) => r.loc === activeId) ?? same[0];
 }
+
+/** Another copy of the same backup that can be read now. */
+export const copyOf = <R extends { name: string; loc: string; available: boolean }>(rows: readonly R[], r: R): R | undefined =>
+  rows.find((x) => x.available && x.name === r.name && x.loc !== r.loc);
 
 export interface HealthRow {
   name: string;
@@ -140,8 +147,9 @@ export interface RowLoc {
   available: boolean;
 }
 
-/** Baris backup yang bisa dipindahkan ke lokasi aktif: terbaca sekarang dan belum di lokasi aktif. */
-export const canMove = (r: RowLoc, active: string): boolean => r.available && r.loc !== active;
+/** A backup that can be moved to the active location: readable now, and no copy of it there yet. */
+export const canMove = <R extends RowLoc & { name: string }>(r: R, active: string, rows: readonly R[]): boolean =>
+  r.available && r.loc !== active && !rows.some((x) => x.name === r.name && x.loc === active);
 
 /** Lokasi aktif dari daftar; null selama belum termuat. */
 export const activeOf = (d: LocsResponse | null | undefined): BackupLoc | null => d?.locations.find((l) => l.active) ?? null;

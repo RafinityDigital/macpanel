@@ -70,13 +70,6 @@ export function summary(v: { from: number; to: number; total: number }, allCount
   return searching ? t("list.rangeSearch", { base, all: allCount }) : base;
 }
 
-/** Nama item dengan `at` terbesar (yang terbaru). Seri: yang lebih dulu di daftar. Kosong: undefined. Dipakai agar aturan "yang terbaru tidak boleh dihapus" tidak bergantung pada posisi baris di halaman. */
-export function newestName(items: readonly { name: string; at: number }[]): string | undefined {
-  let best: { name: string; at: number } | undefined;
-  for (const it of items) if (!best || it.at > best.at) best = it;
-  return best?.name;
-}
-
 // ---- cursor dari server ----
 
 export interface CursorPage<T> {

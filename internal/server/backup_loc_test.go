@@ -81,6 +81,12 @@ func TestBackupMoveValidatesNamesAndRunsAsJob(t *testing.T) {
 	if !waitCall(t, o, "[backup][loc][move][--names][20260101-020000][20260102-020000]") {
 		t.Fatalf("argumen salah: %q", o.Calls())
 	}
+	if code, body := o.As(o.Cookie, o.Csrf, "POST", "/api/backups/move", `{"names":["20260103-020000"],"locs":["/Volumes/SSD - Ext"]}`); code != 202 {
+		t.Fatalf("move of one copy: %d %s", code, body)
+	}
+	if !waitCall(t, o, "[move][--names][20260103-020000][--from][/Volumes/SSD - Ext]") {
+		t.Fatalf("the location of the copy is missing: %q", o.Calls())
+	}
 }
 
 func TestBackupLocationForgetValidatesAndNeedsStepUp(t *testing.T) {

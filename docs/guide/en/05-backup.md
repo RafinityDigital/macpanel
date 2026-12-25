@@ -5,7 +5,7 @@ Every backup contains:
 
 - the files of all sites (`wwwroot`);
 - a dump of every MariaDB, MySQL, and PostgreSQL database. Engines that are not installed are skipped; an engine that is off is left out (see "Schedule and retention");
-- a database dump from the PostgreSQL containers of Docker apps (names ending in `-postgres-N`), if Docker is running. If Docker is off, this part is skipped and noted in the log;
+- a database dump from the PostgreSQL containers of Docker apps (names ending in `-postgres-N`), if Docker is running. If Docker is off and the data may have changed since the last backup that has it, the backup is marked **Partial** with the name of the app;
 - personal configuration files (dotfiles) and SSH public keys;
 - a copy of the panel database;
 - `manifest.json`: Homebrew packages, runtimes, PHP extensions, services, sites, and workers;
@@ -40,9 +40,10 @@ Backups are written to **one location** at a time. In the **Backup location** ca
 - **The disk name is not the marker.** The `macmini-backup` folder is created when you choose the disk, and backups are only written if that folder is there. Another disk that happens to have the same name is never written to. If the disk was reformatted, choose the location again (the internal disk first, then that disk).
 - **Disk unplugged**: its rows stay in the list labeled *Not found*, with Browse and select disabled. The overview shows a backup-location-not-found warning. If a scheduled backup is due while the disk is missing, it is **skipped with a warning** (not a silent failure) and runs by itself once the disk is plugged in, only if one is actually due. A manual `lab backup run` fails with a clear message.
 - **Changing the location** does not move old backups: they stay where they are and stay in the list with their location. Select backups and use **Move to the location in use** to bring them over: each backup is copied, its checksum is verified, and only then the original is deleted (failed verification = the original stays).
+- The same backup can be on two disks. Each copy has its own row, and is deleted or moved on its own.
 - Retention (count and age) only applies to the location in use. Backups at an old location are not pruned automatically; delete them by hand if needed.
 - Choosing a location **turns off the old offsite copy** (below): there is now one location.
-- From Terminal: `lab backup loc list` (JSON), `lab backup loc set --loc internal` or `--loc "/Volumes/<disk>"`, `lab backup loc move --names <date-time> ...`. For an old disk you no longer use, the **Remove from list** button (or `lab backup loc forget --loc "/Volumes/<disk>"`) drops it from the list without touching the disk; only for a disk that is unplugged and not the location in use.
+- From Terminal: `lab backup loc list` (JSON), `lab backup loc set --loc internal` or `--loc "/Volumes/<disk>"`, `lab backup loc move --names <date-time> ...`. When that backup is on two disks, say which copy you mean: `--from` to move it, `--loc` for `lab backup delete`. For an old disk you no longer use, the **Remove from list** button (or `lab backup loc forget --loc "/Volumes/<disk>"`) drops it from the list without touching the disk; only for a disk that is unplugged and not the location in use.
 
 ## Old offsite copy (external disk)
 This section applies if you have not chosen a location in the **Backup location** card. Choosing a location turns this offsite copy off. A copy on the same disk is not a real backup. Set a destination on an external disk:
@@ -56,13 +57,13 @@ This section applies if you have not chosen a location in the **Backup location*
 - A backup missed because the Mac was off is made up once, about five minutes after login.
 - **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of the missing engines. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
 - From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
-- Retention is by number of archives and by age. The newest archive is never deleted, and neither is the last archive that still has a given database engine. So while a database stays off, there can be more archives than the limit. As long as that engine is installed, that archive cannot be deleted by hand either until a newer backup has it.
+- Retention is by number of archives and by age. The newest archive is never deleted, and neither is the last archive that still has a given database engine or the database of a Docker app. So while a database stays off, there can be more archives than the limit. As long as that engine or app is installed, that archive cannot be deleted by hand either until a newer backup has it.
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
 
 ## The Backups page
 - The **Latest backup** card says when the last backup was made and on which disk, its schedule, and whether `.env` files and passwords are included. Its state is **Readable**, **Overdue**, **Partial**, **Disk not connected**, or **Same disk as the data**.
 - View the list of archives and their sizes.
-- **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. Only files matching the dump or extraction pattern are deleted.
+- **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. When the list has changed since the preview, nothing is deleted and you are asked to run the preview again. Only files matching the dump or extraction pattern are deleted.
 - **Restore from backup**: for moving to a new Mac. Brings back the sites, databases, workers and cron jobs you tick in one go; nothing that already exists is overwritten. A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups. The steps are in the chapter Reinstalling MacPanel.
 
 ### Browsing an archive

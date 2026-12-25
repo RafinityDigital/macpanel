@@ -30,7 +30,7 @@ def cut_off(root, name="20260301-020000"):
 
 
 def prune(keep, days=0, dry=False):
-    B.bk_prune(types.SimpleNamespace(keep=keep, days=days, dry_run=dry, auto=False))
+    B.bk_prune(types.SimpleNamespace(keep=keep, days=days, dry_run=dry, auto=False, expect=None, loc=""))
 
 
 def names(root):
@@ -56,9 +56,9 @@ def test_cut_off_copies_older_than_a_good_backup_are_cleaned(ext, name, capsys):
 def test_the_newest_good_backup_cannot_be_deleted_but_a_cut_off_copy_can(ext, capsys):
     bad = cut_off(ext.root)
     with pytest.raises(SystemExit):
-        B.bk_delete(types.SimpleNamespace(names=[EXT[-1]]))
+        B.bk_delete(types.SimpleNamespace(names=[EXT[-1]], loc=None))
     assert "terbaru" in capsys.readouterr().err
-    B.bk_delete(types.SimpleNamespace(names=[bad]))
+    B.bk_delete(types.SimpleNamespace(names=[bad], loc=None))
     assert names(ext.root) == EXT
 
 

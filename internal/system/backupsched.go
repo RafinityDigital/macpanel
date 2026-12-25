@@ -121,8 +121,15 @@ func databaseNames(ids []string) (out []string) {
 			out = append(out, e[1])
 		}
 	}
+	for _, id := range ids { // a Docker app: docker:<project>
+		if app, ok := strings.CutPrefix(id, "docker:"); ok && dockerProjectRE.MatchString(app) {
+			out = append(out, app+" (Docker)")
+		}
+	}
 	return out
 }
+
+var dockerProjectRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,60}$`)
 
 // manifestSkipped: mesin database yang tidak ikut satu backup. Backup lama tidak mencatatnya: isinya selalu lengkap.
 func manifestSkipped(dir string) []string {

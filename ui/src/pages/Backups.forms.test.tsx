@@ -45,7 +45,7 @@ const show = async () => {
 };
 
 describe("formulir di halaman Backup", () => {
-  beforeEach(() => { setLang("id"); posts.length = 0; tracked = []; jobCb = null; backups = [row("b1", 1), row("b2", 2), row("b3", 40)]; cfg = { ...cfg, keep: 7 }; });
+  beforeEach(() => { setLang("id"); posts.length = 0; tracked = []; jobCb = null; backups = [row("b9", 1), row("b2", 2), row("b3", 40)]; cfg = { ...cfg, keep: 7 }; });
   afterEach(() => { cleanup(); setLang("id"); });
 
   it("angka bisa dikosongkan lalu diisi ulang; nilai lama tidak muncul lagi di tengah mengetik", async () => {

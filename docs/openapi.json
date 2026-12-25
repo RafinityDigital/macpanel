@@ -613,6 +613,12 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "locs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "names": {
                     "items": {
                       "type": "string"
@@ -859,6 +865,12 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "locs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "names": {
                     "items": {
                       "type": "string"
@@ -896,6 +908,15 @@
                   },
                   "keep": {
                     "type": "integer"
+                  },
+                  "loc": {
+                    "type": "string"
+                  },
+                  "names": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "type": "object"

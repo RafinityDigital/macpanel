@@ -9,6 +9,7 @@ import { useT } from "../i18n";
 interface Plan {
   keep: number;
   days: number;
+  loc?: string;
   remove: { name: string; reason: string; kb: number }[];
   kept: number;
 }
@@ -81,7 +82,8 @@ export function CleanupCard({ tick = 0, disk, onChanged }: { tick?: number; disk
           verb={t("ops.bk.delN", { n: plan.remove.length })}
           body={<p>{t("ops.bc.confirmBody", { n: plan.remove.length, size: fmtBytes(total), disk })}</p>}
           onConfirm={async () => {
-            await post("/api/backups/prune", { keep: Number(k), days: Number(dd) });
+            // Exactly what the preview showed: the server refuses when a new backup or another disk has changed the list since.
+            await post("/api/backups/prune", { keep: Number(k), days: Number(dd), names: plan.remove.map((r) => r.name), loc: plan.loc });
             setPlan(null);
             setMsg({ tone: "ok", text: t("ops.bc.deleted") });
             onChanged();

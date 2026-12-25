@@ -47,11 +47,11 @@ def ext(world, monkeypatch):  # noqa: F811
 
 
 def prune(keep, days=0):
-    B.bk_prune(types.SimpleNamespace(keep=keep, days=days, dry_run=False, auto=False))
+    B.bk_prune(types.SimpleNamespace(keep=keep, days=days, dry_run=False, auto=False, expect=None, loc=""))
 
 
 def delete(*names):
-    B.bk_delete(types.SimpleNamespace(names=list(names)))
+    B.bk_delete(types.SimpleNamespace(names=list(names), loc=[L.active()]))
 
 
 def left(w):
