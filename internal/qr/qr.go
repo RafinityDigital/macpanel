@@ -51,7 +51,7 @@ func (c Code) Rows() []string {
 }
 
 // Terminal draws the code with half blocks, two rows of modules per line of text, margin included. Black on white is set explicitly: otherwise a dark
-// terminal theme inverts the colours, and some scanners refuse an inverted code.
+// terminal theme inverts the colors, and some scanners refuse an inverted code.
 func (c Code) Terminal() string {
 	black := func(x, y int) bool {
 		x, y = x-Quiet, y-Quiet
@@ -93,7 +93,7 @@ func (g *grid) set(x, y int, black bool) {
 	g.Code[y][x] = black
 }
 
-// ring draws concentric squares around (cx, cy): a module at distance d from the centre is black unless d is in white.
+// ring draws concentric squares around (cx, cy): a module at distance d from the center is black unless d is in white.
 func (g *grid) ring(cx, cy, radius int, white ...int) {
 	n := len(g.Code)
 	for y := max(cy-radius, 0); y <= min(cy+radius, n-1); y++ {

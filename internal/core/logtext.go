@@ -21,7 +21,7 @@ var logSecrets = []struct {
 
 var ansiRE = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
 
-// CleanLog prepares log text for the browser: terminal colours removed and secrets masked. Every log route uses it, since one viewer shows them all and can
+// CleanLog prepares log text for the browser: terminal colors removed and secrets masked. Every log route uses it, since one viewer shows them all and can
 // copy and download. It works per line, so an unclosed quote never swallows the lines after it.
 func CleanLog(text string) string {
 	lines := strings.Split(text, "\n")

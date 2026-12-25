@@ -21,7 +21,7 @@ func TestEveryLogRouteMasksSecrets(t *testing.T) {
 			continue
 		}
 		if strings.Contains(body, "HUSH") || strings.Contains(body, "[31m") {
-			t.Errorf("%s shows a secret or a terminal colour: %s", url, body)
+			t.Errorf("%s shows a secret or a terminal color: %s", url, body)
 		}
 		for _, keep := range []string{"sign-in failed", `\"ok\":false`, "budi@contoh.example", "127.0.0.1/toko"} {
 			if !strings.Contains(body, keep) {

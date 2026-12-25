@@ -72,7 +72,7 @@ func TestTheSmallestVersionThatFitsIsUsed(t *testing.T) {
 	}
 }
 
-// Read back from the text: half blocks, a white margin of 4 modules, and explicit colours so that a dark terminal does not invert them.
+// Read back from the text: half blocks, a white margin of 4 modules, and explicit colors so that a dark terminal does not invert them.
 func TestTerminalDrawsTheSameCodeWithItsMargin(t *testing.T) {
 	c, _ := Encode(filler(79))
 	n := len(c) + 8
@@ -84,7 +84,7 @@ func TestTerminalDrawsTheSameCodeWithItsMargin(t *testing.T) {
 		body, ok := strings.CutPrefix(ln, "\x1b[38;5;16;48;5;231m")
 		body, ok2 := strings.CutSuffix(body, "\x1b[0m")
 		if cells := []rune(body); !ok || !ok2 || len(cells) != n {
-			t.Fatalf("line %d: %d cells, colour opened %v and closed %v", i, len(cells), ok, ok2)
+			t.Fatalf("line %d: %d cells, color opened %v and closed %v", i, len(cells), ok, ok2)
 		}
 		for x, r := range []rune(body) {
 			for half, black := range []bool{strings.ContainsRune("▀█", r), strings.ContainsRune("▄█", r)} {
