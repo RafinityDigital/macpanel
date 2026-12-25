@@ -5,7 +5,7 @@ Menu **Aplikasi** memeriksa setiap layanan langsung ke port atau socketnya, buka
 ## Layanan inti
 nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log. MariaDB, MySQL, PostgreSQL, dan Redis yang belum ada punya tombol **Pasang** (lihat bab Database).
 
-**Hentikan** berarti tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan **Mulai**. Menyimpan pengaturan dan memperbarui paket tidak menyalakan layanan yang Anda hentikan. Selama layanan inti mati, lonceng Peringatan tetap menyebutnya, juga bila Anda sendiri yang menghentikannya. Docker punya sakelar **Nyala otomatis** sendiri.
+**Hentikan** berarti tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan **Mulai**. Menyimpan pengaturan dan memperbarui paket tidak menyalakan layanan yang Anda hentikan. Layanan yang Anda hentikan berstatus **Dimatikan** dan tidak memunculkan peringatan; layanan inti yang mati sendiri tetap diperingatkan, juga ke ponsel. Docker punya sakelar **Nyala otomatis** sendiri.
 
 Panel sendiri tidak dapat dihentikan dari panel, dan dnsmasq (berjalan sebagai root) hanya ditampilkan; pengaturannya ada di **Sistem > DNS**.
 

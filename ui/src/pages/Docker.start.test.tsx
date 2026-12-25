@@ -29,6 +29,7 @@ vi.mock("../jobs", () => ({ trackJob: () => {}, useTrackedJobs: () => [], isActi
 vi.mock("../features/docker/AppCatalog", () => ({ AppCatalog: () => null }));
 
 import Docker from "./Docker";
+import { setRole } from "../role";
 
 const btn = (re: RegExp) => screen.getAllByRole("button").find((b) => re.test(b.textContent ?? "")) as HTMLButtonElement;
 
@@ -58,7 +59,18 @@ describe("Docker page while Docker is off", () => {
 
 describe("Docker page while Docker is running", () => {
   beforeEach(() => { posts.length = 0; bodies.length = 0; postFail = null; release = null; running = true; });
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); setRole("admin"); });
+
+  it("a read-only account gets no Log button on containers, because the server keeps these logs for admins", async () => {
+    for (const [role, n] of [["admin", 1], ["viewer", 0]] as const) {
+      setRole(role);
+      render(<Docker />);
+      fireEvent.click(await screen.findByRole("tab", { name: /^Container/ }));
+      const row = (await screen.findAllByText("scopeweaver-1")).map((e) => e.closest("tr")).find(Boolean)!;
+      expect(Array.from(row.querySelectorAll("button")).filter((b) => /^\s*Log/.test(b.textContent ?? ""))).toHaveLength(n);
+      cleanup();
+    }
+  });
 
   it("Turn off asks for confirmation with the containers that will stop too, then sends the stop job", async () => {
     render(<Docker />);

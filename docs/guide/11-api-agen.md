@@ -14,7 +14,7 @@ Token tampil **sekali** dan hanya hash-nya yang disimpan. Berlaku 1 sampai 365 h
 
 | Tingkat | Boleh |
 |---|---|
-| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`) butuh `full`, karena bisa memuat data pengunjung |
+| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`), serta log worker, cron, dan container, butuh `full`, karena bisa memuat data pengunjung |
 | `operate` | Membaca, dan aksi yang tidak butuh verifikasi ulang: menambah situs dan database, mengubah pengaturan situs, mengaktifkan situs, membuat dump, memasang versi PHP atau runtime, menyalakan layanan atau container, memulai ulang worker |
 | `full` | Semua di atas, plus aksi yang butuh verifikasi ulang: deploy, hapus, jeda situs, hentikan atau mulai ulang layanan, ubah config, pasang aplikasi, jalankan backup, pasang pembaruan. Penghapusan wajib menyertakan `confirm` berisi nama target |
 

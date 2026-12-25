@@ -534,7 +534,7 @@ Menu **Aplikasi** memeriksa setiap layanan langsung ke port atau socketnya, buka
 ## Layanan inti
 nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log. MariaDB, MySQL, PostgreSQL, dan Redis yang belum ada punya tombol **Pasang** (lihat bab Database).
 
-**Hentikan** berarti tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan **Mulai**. Menyimpan pengaturan dan memperbarui paket tidak menyalakan layanan yang Anda hentikan. Selama layanan inti mati, lonceng Peringatan tetap menyebutnya, juga bila Anda sendiri yang menghentikannya. Docker punya sakelar **Nyala otomatis** sendiri.
+**Hentikan** berarti tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan **Mulai**. Menyimpan pengaturan dan memperbarui paket tidak menyalakan layanan yang Anda hentikan. Layanan yang Anda hentikan berstatus **Dimatikan** dan tidak memunculkan peringatan; layanan inti yang mati sendiri tetap diperingatkan, juga ke ponsel. Docker punya sakelar **Nyala otomatis** sendiri.
 
 Panel sendiri tidak dapat dihentikan dari panel, dan dnsmasq (berjalan sebagai root) hanya ditampilkan; pengaturannya ada di **Sistem > DNS**.
 
@@ -942,7 +942,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
-- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun dan tidak melihat kredensial. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
+- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):
@@ -1494,7 +1494,7 @@ Token tampil **sekali** dan hanya hash-nya yang disimpan. Berlaku 1 sampai 365 h
 
 | Tingkat | Boleh |
 |---|---|
-| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`) butuh `full`, karena bisa memuat data pengunjung |
+| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`), serta log worker, cron, dan container, butuh `full`, karena bisa memuat data pengunjung |
 | `operate` | Membaca, dan aksi yang tidak butuh verifikasi ulang: menambah situs dan database, mengubah pengaturan situs, mengaktifkan situs, membuat dump, memasang versi PHP atau runtime, menyalakan layanan atau container, memulai ulang worker |
 | `full` | Semua di atas, plus aksi yang butuh verifikasi ulang: deploy, hapus, jeda situs, hentikan atau mulai ulang layanan, ubah config, pasang aplikasi, jalankan backup, pasang pembaruan. Penghapusan wajib menyertakan `confirm` berisi nama target |
 

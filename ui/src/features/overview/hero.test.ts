@@ -13,7 +13,14 @@ describe("heroOf", () => {
     expect(h.kind).toBe("core");
     expect(h.running).toBe(1);
     expect(h.total).toBe(3);
-    expect(h.offOptional.map((x) => x.label)).toEqual(["Apache", "Docker"]);
+    expect(h.off.map((x) => x.label)).toEqual(["Apache", "Docker"]);
+  });
+  it("a core service that Stop turned off: no problem, but the heading does not say that the core services run", () => {
+    const h = heroOf([s("nginx"), s("MariaDB", { state: "stopped", off: true }), s("Apache", { optional: true, state: "stopped" })]);
+    expect(h.kind).toBe("chosen");
+    expect(h.bad).toEqual([]);
+    expect(h.off.map((x) => x.label)).toEqual(["MariaDB", "Apache"]);
+    expect(heroOf([s("MariaDB", { state: "stopped", off: true }), s("Redis", { state: "error" })]).kind).toBe("bad");
   });
   it("core service down: bad, even when optional ones are off too", () => {
     const h = heroOf([s("nginx", { state: "stopped" }), s("Apache", { optional: true, state: "stopped" })]);

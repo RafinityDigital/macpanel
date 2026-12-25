@@ -2866,7 +2866,7 @@
         },
         "x-level": "full",
         "x-token": true,
-        "x-token-scope": "read"
+        "x-token-scope": "full"
       }
     },
     "/api/docker/compose/{project}/{action}": {
@@ -2939,7 +2939,7 @@
         },
         "x-level": "full",
         "x-token": true,
-        "x-token-scope": "read"
+        "x-token-scope": "full"
       }
     },
     "/api/docker/containers/{id}/{action}": {
@@ -7739,7 +7739,7 @@
         },
         "x-level": "full",
         "x-token": true,
-        "x-token-scope": "read"
+        "x-token-scope": "full"
       }
     },
     "/api/tasks/{kind}/{name}/remove": {

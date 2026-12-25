@@ -534,7 +534,7 @@ The **Apps** menu checks each service directly against its port or socket, not f
 ## Core services
 nginx, PHP-FPM (each version), MariaDB, MySQL, PostgreSQL, Redis, and dnsmasq (DNS for `.lab` domains). Start, stop, restart, and view-log buttons are available. MariaDB, MySQL, PostgreSQL and Redis have an **Install** button when they are missing (see the Databases chapter).
 
-**Stop** means the service stays off, even after the Mac restarts, until you press **Start**. Saving settings and updating packages do not turn on a service you stopped. While a core service is off, the Alerts bell keeps listing it, even if you stopped it yourself. Docker has its own **Start automatically** switch.
+**Stop** means the service stays off, even after the Mac restarts, until you press **Start**. Saving settings and updating packages do not turn on a service you stopped. A service that you stopped shows as **Turned off** and raises no alert; a core service that goes down by itself still does, on your phone too. Docker has its own **Start automatically** switch.
 
 The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; its settings are under **System > DNS**.
 
@@ -942,7 +942,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
-- **Read-only** (`viewer` in Terminal): can only view; cannot change anything and cannot see credentials. A read-only account can still manage its own account: password, 2FA, and trusted devices.
+- **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. A read-only account can still manage its own account: password, 2FA, and trusted devices.
 
 ## Managing users
 The **Users** menu (admin only):
@@ -1494,7 +1494,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) need `full`, because they can hold visitor data |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) and the logs of workers, cron jobs and containers need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 

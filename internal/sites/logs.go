@@ -252,18 +252,6 @@ type logKind struct {
 	Outside bool `json:"outside,omitempty"`
 }
 
-// appLogRefusal: app and PHP logs can hold visitor data and pieces of queries, so they are for admins only, and through a token only for scope full.
-// "" means allowed.
-func appLogRefusal(ss *store.Session) string {
-	switch {
-	case ss == nil || ss.Role != "admin":
-		return "hanya admin"
-	case ss.Via == "token" && ss.Scope != "full":
-		return "aksi ini butuh token tingkat 'full'"
-	}
-	return ""
-}
-
 func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, false)
 	if !ok {
@@ -285,7 +273,7 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	switch kind {
 	case "access", "error":
 	case "app", "php":
-		if no := appLogRefusal(ss); no != "" {
+		if no := core.AppLogRefusal(ss); no != "" {
 			core.WriteError(w, 403, no)
 			return
 		}
@@ -297,7 +285,7 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	var info SiteInfo
 	var docroot, dir string
 	var app appLogs
-	if appLogRefusal(ss) == "" {
+	if core.AppLogRefusal(ss) == "" {
 		if b, err := os.ReadFile(a.SiteFile(name)); err == nil {
 			info = siteInfo(a, name, string(b))
 		}

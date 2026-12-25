@@ -5,7 +5,7 @@ The **Apps** menu checks each service directly against its port or socket, not f
 ## Core services
 nginx, PHP-FPM (each version), MariaDB, MySQL, PostgreSQL, Redis, and dnsmasq (DNS for `.lab` domains). Start, stop, restart, and view-log buttons are available. MariaDB, MySQL, PostgreSQL and Redis have an **Install** button when they are missing (see the Databases chapter).
 
-**Stop** means the service stays off, even after the Mac restarts, until you press **Start**. Saving settings and updating packages do not turn on a service you stopped. While a core service is off, the Alerts bell keeps listing it, even if you stopped it yourself. Docker has its own **Start automatically** switch.
+**Stop** means the service stays off, even after the Mac restarts, until you press **Start**. Saving settings and updating packages do not turn on a service you stopped. A service that you stopped shows as **Turned off** and raises no alert; a core service that goes down by itself still does, on your phone too. Docker has its own **Start automatically** switch.
 
 The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; its settings are under **System > DNS**.
 

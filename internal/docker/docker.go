@@ -33,7 +33,10 @@ func dockerLogN(r *http.Request) string {
 	return strconv.Itoa(n)
 }
 
-func DockerLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func DockerLogs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	if !core.AppLogOK(w, ss) {
+		return
+	}
 	id := r.PathValue("id")
 	if !dockerNameRE.MatchString(id) {
 		core.WriteError(w, 400, "nama container tidak valid")
@@ -147,7 +150,10 @@ func DockerComposeAction(a *core.App, w http.ResponseWriter, r *http.Request, ss
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "docker_compose_"+act, p, []string{"docker", "compose", act, p}, ""))
 }
 
-func DockerComposeLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func DockerComposeLogs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	if !core.AppLogOK(w, ss) {
+		return
+	}
 	p, ok := dockerProj(w, r)
 	if !ok {
 		return

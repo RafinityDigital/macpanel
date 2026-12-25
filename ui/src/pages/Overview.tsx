@@ -51,7 +51,7 @@ export default function Overview() {
   const counts = usePoll(loadCounts, 60000);
 
   const services = svc.data?.services ?? [];
-  const { kind: heroKind, bad, offOptional, running, total } = heroOf(services);
+  const { kind: heroKind, bad, off, running, total } = heroOf(services);
   const si = sys.data;
   const hasSample = !!si && si.sample_at > 0;
   const nets = si?.nets ?? [];
@@ -87,10 +87,10 @@ export default function Overview() {
       <div>
         <h1 className="hero-title">
           <Mark tone={tone} />
-          {unknown ? t("manage.ov.unknown") : todo.length ? t("ov.todo", { n: todo.length }) : none ? t("ov.nosvc") : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
+          {unknown ? t("manage.ov.unknown") : todo.length ? t("ov.todo", { n: todo.length }) : none ? t("ov.nosvc") : heroKind === "chosen" ? t("ov.chosenok") : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
         </h1>
         <p className="hero-sub">
-          {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : none ? t("ov.nosvc.d") : t("ov.running", { running, total, host: si?.host ?? t("common.thisMac") }) + (offOptional.length ? " " + t("ov.optOff", { names: offOptional.map((b) => b.label).join(", ") }) : "")}
+          {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : none ? t("ov.nosvc.d") : t("ov.running", { running, total, host: si?.host ?? t("common.thisMac") }) + (off.length ? " " + t(heroKind === "core" ? "ov.optOff" : "ov.off", { names: off.map((b) => b.label).join(", ") }) : "")}
         </p>
         {todo.length > 0 && (
           <ul className="hero-todo" aria-label={t("ov.todo.aria")}>

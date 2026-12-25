@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarClock, Cog, Play, Plus, RotateCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
+import { getRole } from "../role";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { LogDialog } from "../features/logs/LogView";
 import { splitLog } from "../features/logs/model";
@@ -95,6 +96,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
   const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${taskState(kind, x.status).label} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, facets);
   const [rm, setRm] = useState<string | null>(null);
   const [log, setLog] = useState<string | null>(null);
+  const admin = getRole() === "admin"; // only admins may read logs that an app writes; the server refuses the others
   const busy = useBusy();
 
   const act = (n: string, what: "restart" | "enable") =>
@@ -175,9 +177,11 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                           </button>
                         ) : (
                           <>
-                            <button className="btn" onClick={() => setLog(x.name)}>
-                              {t("apps.log")}<span className="sr"> {x.name}</span>
-                            </button>
+                            {admin && (
+                              <button className="btn" onClick={() => setLog(x.name)}>
+                                {t("apps.log")}<span className="sr"> {x.name}</span>
+                              </button>
+                            )}
                             {/* For cron, "restart" in launchd means running it right now, outside the schedule. */}
                             {kind === "job" ? (
                               <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "restart")} aria-label={t("dev.task.runNowAria", { name: x.name })} title={t("dev.task.runNow")}>

@@ -75,6 +75,8 @@ export interface ServiceInfo {
   desc: string;
   has_log: boolean;
   autostart?: boolean | null;
+  /** Stop turned it off, so it is not running on purpose. */
+  off?: boolean;
 }
 
 export const useSystem = () => useSharedPoll("system", () => get<SystemInfo>("/api/system"), 15000);
@@ -84,9 +86,9 @@ export const useServices = () => useSharedPoll("services", () => get<{ services:
 export const stateText: Record<ServiceInfo["state"], string> = { running: "svc.state.running", stopped: "svc.state.stopped", not_installed: "svc.state.not_installed", error: "svc.state.error" };
 export const stateTone = (s: ServiceInfo["state"]) => (s === "running" ? "ok" : s === "error" ? "bad" : s === "stopped" ? "warn" : "mute") as "ok" | "bad" | "warn" | "mute";
 
-/** An optional service that is stopped counts as turned off on purpose (not a problem): neutral tone, the text "Disabled". */
-export function serviceView(s: Pick<ServiceInfo, "state" | "optional">): { text: string; tone: "ok" | "bad" | "warn" | "mute" } {
-  if (s.optional && s.state === "stopped") return { text: t("svc.state.off"), tone: "mute" };
+/** A service that Stop turned off, or an optional one that is stopped, is off on purpose (not a problem): neutral tone, the text "Turned off". */
+export function serviceView(s: Pick<ServiceInfo, "state" | "optional" | "off">): { text: string; tone: "ok" | "bad" | "warn" | "mute" } {
+  if (s.state === "stopped" && (s.optional || s.off)) return { text: t("svc.state.off"), tone: "mute" };
   return { text: t(stateText[s.state] as Key), tone: stateTone(s.state) };
 }
 

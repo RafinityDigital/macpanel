@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../i18n";
+import { setRole } from "../role";
 
 type Row = { name: string; status: string; pid: string; exit: string; schedule: string; cmd: string };
 let rows: Record<string, Row[]>;
@@ -26,7 +27,7 @@ const rowOf = async (name: string) => (await screen.findByRole("rowheader", { na
 
 describe("Workers and cron page", () => {
   beforeEach(() => { setLang("id"); posts.length = 0; rows = { worker: [W, { ...W, name: "toko-sync", status: "jalan", pid: "9", exit: "-" }], job: [J, { ...J, name: "laporan", exit: "0" }, { ...J, name: "baru", exit: "-", schedule: "every 5m" }] }; });
-  afterEach(() => { cleanup(); setLang("id"); });
+  afterEach(() => { cleanup(); setLang("id"); setRole("admin"); });
 
   it("a dead worker is not called Scheduled: it says Stopped, with the exit code and where to look for the cause", async () => {
     render(<Tasks />);
@@ -112,5 +113,14 @@ describe("Workers and cron page", () => {
     fireEvent.change(within(dlg).getByLabelText("Pola"), { target: { value: "custom" } });
     fireEvent.change(within(dlg).getByLabelText("Ekspresi cron"), { target: { value: "*/5 * * * * cd /srv/www && php artisan schedule:run" } });
     expect(dlg.textContent).toContain("satu baris crontab utuh");
+  });
+
+  it("a read-only account gets no Log button, because the server keeps these logs for admins", async () => {
+    for (const [role, n] of [["admin", 1], ["viewer", 0]] as const) {
+      setRole(role);
+      render(<Tasks />);
+      expect(within(await rowOf("toko-queue")).queryAllByRole("button", { name: /^Log/ })).toHaveLength(n);
+      cleanup();
+    }
   });
 });

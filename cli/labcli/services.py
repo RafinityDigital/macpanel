@@ -276,6 +276,8 @@ def snapshot():
                 desc=c["desc"],
                 has_log=bool(c["log"]),
                 autostart=autostart_on(c) if installed else None,
+                # off = Stop turned it off (or it was never started): not a problem. A service that died, or that Stop cannot touch, is not off.
+                off=state == "stopped" and c["ctl"] and (bst.get(c["name"]) == "none" if c["kind"] == "brew" else switched_off(c)),
             )
         )
     return rows

@@ -59,12 +59,38 @@ var operateRoutes = map[string][]string{
 // readRoutes: reader routes where part of the content needs a "full" token. Listed is the part a "read" token may have (the kind value for site logs).
 var readRoutes = map[string][]string{"/api/sites/{name}/logs": {"access", "error"}}
 
+// fullReads: reader routes that need a "full" token as a whole. What a worker, a cron job or a container prints can hold visitor data, like the log of an app.
+var fullReads = map[string]bool{"/api/tasks/{kind}/{name}/logs": true, "/api/docker/containers/{id}/logs": true, "/api/docker/compose/{project}/logs": true}
+
+// AppLogRefusal: logs written by an app can hold visitor data and pieces of queries, so they are for admins only, and through a token only for scope full.
+// "" means allowed.
+func AppLogRefusal(ss *store.Session) string {
+	switch {
+	case ss == nil || ss.Role != "admin":
+		return "hanya admin"
+	case ss.Via == "token" && ss.Scope != "full":
+		return "aksi ini butuh token tingkat 'full'"
+	}
+	return ""
+}
+
+// AppLogOK answers 403 itself when this session may not read the log of an app.
+func AppLogOK(w http.ResponseWriter, ss *store.Session) bool {
+	why := AppLogRefusal(ss)
+	if why != "" {
+		WriteError(w, 403, why)
+	}
+	return why == ""
+}
+
 // TokenScope: the lowest token scope for this route pattern ("" = closed to tokens), and the action names when that scope is enough for only some of the
 // actions (the rest need "full").
 func TokenScope(method, path string) (string, []string) {
 	switch {
 	case !TokenAllowed(method, path):
 		return "", nil
+	case (method == "GET" || method == "HEAD") && fullReads[path]:
+		return "full", nil
 	case method == "GET" || method == "HEAD":
 		return "read", readRoutes[path]
 	}

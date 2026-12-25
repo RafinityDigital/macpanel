@@ -28,6 +28,8 @@ type ServiceInfo struct {
 	HasLog    bool   `json:"has_log"`
 	// Autostart is only set for Docker (Colima); it is null for other services.
 	Autostart *bool `json:"autostart"`
+	// Off: Stop turned it off, so it is not running on purpose.
+	Off bool `json:"off"`
 }
 
 var svcIDRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,18}[a-z0-9])?(\.[0-9]{1,2})?$`)

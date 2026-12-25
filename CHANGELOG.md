@@ -38,6 +38,8 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - **Start here** on the Overview lists what is left to do on a new Mac, with a button for each step, until everything is done or you close it. **Settings > Installation health** shows every part with the reason and the next step, and the guide has a quick start for your first Laravel site.
 
 ### Changed
+- A core service that you stopped yourself shows as **Turned off** and no longer raises an alert, also not on your phone. One that goes down by itself still does.
+- Read-only accounts and API tokens below `full` can no longer read the logs of workers, cron jobs and containers: like the logs of an app, they can hold visitor data.
 - There are seven styles instead of four, and Studio is the new default. A style you picked earlier stays.
 - The guide, messages from the server, job logs and phone alerts are available in English as well as Indonesian.
 - Memory, processes, packages, DNS and Tailscale have their own tabs on the System page. Uninstall moved to the bottom of Settings.

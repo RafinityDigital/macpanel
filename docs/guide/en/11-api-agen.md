@@ -14,7 +14,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) need `full`, because they can hold visitor data |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) and the logs of workers, cron jobs and containers need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 

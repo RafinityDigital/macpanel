@@ -52,6 +52,9 @@ func TestComputeAlerts(t *testing.T) {
 	}
 	down := []services.ServiceInfo{{ID: "redis", Label: "Redis", Installed: true, State: "stopped"}, {ID: "memcached", Installed: true, Optional: true, State: "stopped"}, {ID: "mailpit", Installed: false, Optional: true, State: "not_installed"}, {ID: "nginx2", Label: "nginx2", Installed: false, Optional: false, State: "not_installed"}}
 	a := overview.ComputeAlerts(ok, down, site, now, true)
+	if off := []services.ServiceInfo{{ID: "redis", Label: "Redis", Installed: true, State: "stopped", Off: true}}; has(overview.ComputeAlerts(ok, off, site, now, true), "svc-redis", "bad") {
+		t.Error("a service that was turned off with Stop is not a problem")
+	}
 	if !has(a, "svc-redis", "bad") || has(a, "svc-memcached", "bad") || has(a, "svc-mailpit", "bad") || has(a, "svc-nginx2", "bad") {
 		t.Errorf("only a required service that is down should trigger an alert: %+v", a)
 	}

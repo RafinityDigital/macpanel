@@ -337,7 +337,10 @@ func TaskRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	a.Record(w, ss, a.ClientIP(r), k+"_remove", n, a.Mutate([]string{k, "remove", n}, ""))
 }
 
-func TaskLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func TaskLogs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	if !core.AppLogOK(w, ss) {
+		return
+	}
 	k, n, ok := taskName(w, r)
 	if !ok {
 		return

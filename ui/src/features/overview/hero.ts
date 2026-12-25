@@ -1,16 +1,17 @@
 import type { AlertItem } from "../../data";
 
-export interface HeroSvc { installed: boolean; optional: boolean; state: string; label: string }
+export interface HeroSvc { installed: boolean; optional: boolean; off?: boolean; state: string; label: string }
 
-/** Health summary of the services for the Overview heading. "all" only when ALL installed services are running; optional services that are off on purpose give
- *  "core" (the heading and the count must not contradict each other). Without installed services ("none") nothing can be called running. */
+/** Health summary of the services for the Overview heading. "all" only when ALL installed services are running (the heading and the count must not contradict
+ *  each other). Off on purpose is no problem: "core" when only optional services are off, "chosen" when Stop turned off a core service as well. Without
+ *  installed services ("none") nothing can be called running. */
 export function heroOf<T extends HeroSvc>(services: T[]) {
   const installed = services.filter((s) => s.installed);
-  const bad = installed.filter((s) => !s.optional && s.state !== "running");
-  const offOptional = installed.filter((s) => s.optional && s.state !== "running");
-  const running = installed.filter((s) => s.state === "running").length;
-  const kind: "none" | "bad" | "core" | "all" = !installed.length ? "none" : bad.length ? "bad" : offOptional.length ? "core" : "all";
-  return { kind, bad, offOptional, running, total: installed.length };
+  const down = installed.filter((s) => s.state !== "running");
+  const bad = down.filter((s) => !s.optional && !s.off);
+  const off = down.filter((s) => s.optional || s.off);
+  const kind: "none" | "bad" | "chosen" | "core" | "all" = !installed.length ? "none" : bad.length ? "bad" : off.some((s) => !s.optional) ? "chosen" : off.length ? "core" : "all";
+  return { kind, bad, off, running: installed.length - down.length, total: installed.length };
 }
 
 export interface Todo { id: string; tone: "bad" | "warn"; href: string; name?: string; alert?: AlertItem }

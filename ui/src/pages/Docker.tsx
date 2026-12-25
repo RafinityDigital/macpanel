@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Play, RotateCw, Square, Trash2, Download, ScrollText, ArrowUp, ArrowDown, Container, FolderGit2, Layers } from "lucide-react";
 import { errText, get, post } from "../api";
+import { getRole } from "../role";
 import type { GetUrl } from "../api.gen";
 import { trackJob } from "../jobs";
 import { useServices } from "../data";
@@ -50,6 +51,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const [logOf, setLogOf] = useState<{ title: string; file: string; url: (n: number) => GetUrl } | null>(null);
+  const admin = getRole() === "admin"; // only admins may read logs that an app writes; the server refuses the others
   const [rm, setRm] = useState<{ kind: "ctr" | "img"; ref: string } | null>(null);
   const [pull, setPull] = useState(false);
   const st = ov.data?.status;
@@ -215,7 +217,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                                     <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "start")}><Play size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {c.name}</span></button>
                                   )}
                                   <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "restart")}><RotateCw size={16} aria-hidden="true" /> {t("apps.restart")}<span className="sr"> {c.name}</span></button>
-                                  <button className="btn btn-sm" onClick={() => setLogOf({ title: t("apps.logTitle", { name: c.name }), file: c.name, url: (n) => `/api/docker/containers/${encodeURIComponent(c.name)}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {c.name}</span></button>
+                                  {admin && <button className="btn btn-sm" onClick={() => setLogOf({ title: t("apps.logTitle", { name: c.name }), file: c.name, url: (n) => `/api/docker/containers/${encodeURIComponent(c.name)}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {c.name}</span></button>}
                                   <button className="btn btn-sm btn-danger-ghost" disabled={busy.has(c.name)} onClick={() => setRm({ kind: "ctr", ref: c.name })}><Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {c.name}</span></button>
                                 </div>
                               </td>
@@ -258,7 +260,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                                 <div className="row">
                                   <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "up")}><ArrowUp size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {p.name}</span></button>
                                   <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "down")}><ArrowDown size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {p.name}</span></button>
-                                  <button className="btn btn-sm" onClick={() => setLogOf({ title: t("dev.docker.projLog", { name: p.name }), file: p.name, url: (n) => `/api/docker/compose/${p.name}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {p.name}</span></button>
+                                  {admin && <button className="btn btn-sm" onClick={() => setLogOf({ title: t("dev.docker.projLog", { name: p.name }), file: p.name, url: (n) => `/api/docker/compose/${p.name}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {p.name}</span></button>}
                                 </div>
                               </td>
                             </tr>
