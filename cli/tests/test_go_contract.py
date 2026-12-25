@@ -40,6 +40,58 @@ def test_firewall_guards_the_same_ports():
     assert int(source(helper, r"\nconst Version = (\d+)")) == firewall.HELPER_VERSION
 
 
+def test_git_address_rules():
+    from labcli import gitrepo
+
+    go = "internal/sites/source.go"
+    host = source(go, r"const gitHost = `(.*?)`")
+    assert host == gitrepo.HOST and source("internal/deploy/source.go", r"var gitHostRE = regexp\.MustCompile\(`\^(.*?)\$`\)") == gitrepo.HOST
+    joined = lambda name: source(go, rf"var {name} = regexp\.MustCompile\(`\^(.*?)\$`\)").replace("` + gitHost + `", host)
+    assert joined("gitHTTPS") == gitrepo.HTTPS_RE.pattern and joined("gitSSH") == gitrepo.SSH_RE.pattern
+    assert joined("gitBranch") == gitrepo.BRANCH_RE.pattern
+    # The browser checks too, so a token in the address never leaves it. Its patterns also capture the path, hence the extra group.
+    ts = "ui/src/features/sites/source.ts"
+    assert source(ts, r'const HOST = "(.*?)";') == host
+    ui = lambda name: source(ts, rf"const {name} = new RegExp\(`\^(.*?)\$`\)").replace("${HOST}", host)
+    assert ui("HTTPS") == gitrepo.HTTPS_RE.pattern.replace("?/[", "?/([") + ")"
+    assert ui("SSH") == gitrepo.SSH_RE.pattern.replace("):[", "):([") + ")"
+    assert source(ts, r"const SECRET = /(.*?)/i;").replace(r"\/", "/") == source(go, r"var gitSecret = regexp\.MustCompile\(`\(\?i\)(.*?)`\)")
+
+
+def test_project_folder_rules():
+    from labcli import siteroots
+
+    listed = lambda name: tuple(re.findall(r'"([^"]+)"', source("internal/sites/env.go", rf"var {name} = \[\]string\{{(.*?)\}}")))
+    assert listed("webDirs") == siteroots.WEB_DIRS and listed("projectMarks") == siteroots.MARKS
+
+
+def test_replaced_folder_names():
+    from labcli import sitesrc
+
+    assert source("internal/sites/source.go", r"var replacedRE = regexp\.MustCompile\(`\^(.*?)\$`\)") == sitesrc.NAME.pattern.replace(r"(\d{8}-\d{6})", r"\d{8}-\d{6}")
+
+
+def test_deploy_steps_and_limit(tmp_path, monkeypatch):
+    """A step that `lab` offers but the panel does not know shows up on screen, then gets refused when it is run."""
+    from labcli import deploy
+
+    offered = set(re.findall(r'\(\s*"([a-z_]+)",\s*f?"', re.search(r"\ndef available\(.*?\n\n\n", (REPO / "cli/labcli/deploy.py").read_text(), re.S)[0]))
+    known = names_us("internal/deploy/deploy.go", r"var deploySteps = map\[string\]bool\{(.*?)\}")
+    assert offered == known and len(offered) > 15
+    limit = {
+        int(source("internal/deploy/deploy.go", r"const maxSteps = (\d+)")),
+        int(source("ui/src/pages/Webhook.tsx", r"export const MAX_STEPS = (\d+);")),
+        int(source("internal/deploy/deploy.go", r'"pilih 1-(\d+) langkah"')),
+        int(source("cli/labcli/deploy.py", r'die\("pilih 1-(\d+) langkah"\)')),
+        *(int(source(f"ui/src/i18n/locales/parts/manage.{x}.ts", r'"manage\.dp\.max": "\D*(\d+)')) for x in ("id", "en")),
+    }
+    assert limit == {deploy.MAX_STEPS}
+
+
+def names_us(path, pattern):
+    return set(re.findall(r'"([a-z_]+)"', source(path, pattern)))
+
+
 SITE = r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?"
 NEW = r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?"
 

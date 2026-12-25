@@ -12,7 +12,7 @@ Every backup contains:
 - `config.tar.gz`: php.ini, PHP pools, my.cnf, dnsmasq, and LaunchAgents. Configuration files that appear to hold secrets are left out and named in the manifest;
 - `SHA256SUMS`: a checklist for verifying integrity.
 
-Deliberately not included: SSH private keys, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
+Deliberately not included: SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
 
 ## Encrypted secrets (optional, strongly recommended)
 Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up in the **Secrets in backups** card (Backups page):

@@ -22,6 +22,24 @@ const joblog: Record<string, string> = {
   // addsite.sh
   "joblog.site.apache_off": "note: Apache is not running yet (start it from Apps, or: lab service start httpd)",
 
+  // site sources
+  "joblog.source.clone": "== clone the repository ==",
+  "joblog.source.clone_undone": "cancelled: the folder that was just cloned was cleaned up",
+  "joblog.source.new_undone": "cancelled: the folder that was just created was cleaned up",
+  "joblog.source.move_undone": "cancelled: the folder is still intact at {a}",
+  "joblog.source.submodule": "note: this repository's submodules were not fetched",
+  "joblog.source.lfs": "note: this repository's Git LFS files were not fetched, only their pointers",
+  "joblog.source.none_kept": "no folders are kept",
+
+  // Laravel setup
+  "joblog.larasetup.done": "== {a}: already done ==",
+  "joblog.larasetup.own": "== {a}: set up by you, left as is ==",
+  "joblog.larasetup.env": "-- .env created from {a}",
+  "joblog.larasetup.sqlite": "-- SQLite file created",
+  "joblog.larasetup.db_made": "-- database {a} ({b}) created and written to .env",
+  "joblog.larasetup.db_reused": "-- database {a} ({b}), still empty, is used and written to .env",
+  "joblog.larasetup.db_undone": "cancelled: the database that was just created was deleted again",
+
   // backup.sh
   "joblog.backup.engine_missing": "{a} is not installed; nothing to dump",
   "joblog.backup.s2": "[2/7] MySQL and MariaDB dump",
@@ -92,6 +110,9 @@ const joblog: Record<string, string> = {
   "joblog.deploy.no_git": "not a git repository",
   "joblog.deploy.step_failed": "-- {a}: failed (code {b})",
   "joblog.deploy.waiting": "waiting for another deploy of this site to finish…",
+  "joblog.deploy.pull_failed": "-- git_pull: failed",
+  "joblog.deploy.reason": "reason: {a}",
+  "joblog.deploy.no_workers": "this project has no workers",
 
   // Docker apps
   "joblog.docker.retry_layers": "attempt {a}/{b} failed (usually the network dropped the download); finished layers are kept",
@@ -268,6 +289,7 @@ const joblog: Record<string, string> = {
   "joblog.sys.still_running": "SIGTERM was sent to {a} ({b}) but the process has not stopped yet; try again later",
   "joblog.worker.never_on": "removed: {a} (was never turned on)",
   "joblog.worker.log_kept": "removed: {a} (log kept)",
+  "joblog.worker.site_php": "using PHP {a}, the same as site {b}",
 
   // updates
   "joblog.upd.npm": "plan: {a} -> npm install {b} (without scripts) -> {c} -> health check -> rollback on failure",

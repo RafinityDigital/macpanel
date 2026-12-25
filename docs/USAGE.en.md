@@ -91,14 +91,39 @@ The panel does not run as root. A few features ask for the Mac login password fo
 Every site is served by nginx and reachable at `https://<name>.lab` with a local certificate. Its files are in `wwwroot/<name>`.
 
 ## Adding a site
-Open the **Websites** menu, then **Add site**. Choose a type:
-- **PHP**: Laravel, WordPress, or plain PHP; choose the PHP version.
-- **Static**: HTML, CSS, JS.
-- **Proxy**: forwards to a local app (Node, Go, Python, container) on a given port.
+Open the **Websites** menu, then **Add site**. Choose where the code comes from:
+- **New folder**: the panel creates a folder in `wwwroot` with one sample page. Delete that page, then put your code there.
+- **Existing folder**: choose a folder in `wwwroot` that is not a site yet. The project type (Laravel, WordPress, PHP, static, or needs a build), the served folder, and the PHP version are recognised for you; you can change all of them.
+- **Git repository**: the panel clones the code, then creates the site. See the next section.
+- **App on a port**: gives an address and HTTPS to an app that already runs by itself (Node, Go, Python, container).
 
 Site names may contain only lowercase letters, digits, and hyphens. System names (for example `panel`, `db`) cannot be used.
 
 For sites that need `.htaccess`, tick **Serve with Apache** (Apache must already be installed and running in the Apps menu).
+
+## A site from a Git repository
+A public repository uses an address like `https://host/org/project`. A private one uses `git@host:org/project`. Addresses that contain a password or token are refused.
+
+A private repository needs two things before the first clone. The dialog walks you through both:
+
+1. **Deploy key.** Press **Create deploy key**, then paste the public key into the repository's settings: **Settings > Deploy keys** on GitHub, **Settings > Repository > Deploy keys** on GitLab. Read access is enough. GitHub refuses one key on two repositories; for the second one, press **Create a key just for this site**.
+2. **Server fingerprint.** Compare the one shown with the one the provider publishes, then press **Accept fingerprint**. For github.com and gitlab.com the panel has already compared it. If the server ever answers with another key, cloning and `git pull` stop until you accept the new one.
+
+- The panel uses its own key, not your Mac account's SSH key. The private half is kept in `~/.config/macminiops/deploy` and is never shown.
+- The clone runs in the background, and is stopped after 20 minutes or 2 GB. If it fails, the new folder is cleaned up and you can try again with the same name.
+- Submodules and Git LFS files are not fetched. Hooks in the repository are not run.
+- Code that runs as its own process (Express or Go, for example) is still cloned, but no site is created yet. Run it from **Workers and cron**, then add a site with **App on a port** as the source.
+- Cloned code runs as your Mac account. Only clone repositories you trust.
+
+Repositories you cloned yourself in Terminal keep using your Mac account's SSH key. The **Deploy key** card on the Deploy tab moves them to the panel's key, or back. The deploy key is not in the backup: after a reinstall, the card asks you to create a new key and paste it into the repository again.
+
+## Setting up a Laravel project
+A Laravel project that was just cloned or copied cannot be opened yet: it has no `.env`, database, or dependencies. The **Set up the Laravel project** card on the Deploy tab shows which steps are done, then runs the rest: `.env` from `.env.example`, a new database, `composer install`, `APP_KEY`, migrations, and `storage:link`.
+
+- An existing `.env` is not overwritten. An `APP_KEY` or database you already filled in is not replaced.
+- A database on another server, for example because the `.env` was copied from production, is not migrated automatically. If you do need it, run **php artisan migrate** under **Deploy steps**.
+- If a step fails, fix the cause and press the button again. Finished steps are not repeated.
+- If the pages use Vite, run install and build under **Deploy steps** afterwards.
 
 ## Quick install
 The **Quick install** button creates a complete Laravel or WordPress project: folder, new database, `.env` or `wp-config.php` file, and the site. You can choose MariaDB or MySQL. If it fails midway, everything newly created is cleaned up automatically.
@@ -113,7 +138,7 @@ The runtime version (Go, Python, Node) can be chosen; leaving it empty means the
 
 The **Deploy** tab recognizes these projects: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js installs and builds with pnpm or npm, and then **Restart the app (worker)** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
 
-For an existing project, use **Add site** with the Proxy type and create its worker yourself in **Workers and cron**.
+For an existing project, create its worker yourself in **Workers and cron**, then use **Add site** with **App on a port** as the source.
 
 ## Local domain (site suffix)
 
@@ -156,7 +181,7 @@ Click a site name to open its tabs:
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept) |
 | Traffic | Access log summary: requests, data sent, top pages and IPs |
-| Deploy | Pull code from git, composer, npm/pnpm, migrations; also the GitHub webhook |
+| Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
@@ -185,7 +210,9 @@ A configuration that fails `nginx -t` is not applied.
 
 ## Pausing and deleting
 - **Pause** disables the site without deleting its files. The page of a paused site has a **Resume** button and a **Delete site** card.
-- **Delete** removes the configuration, certificate, webhook, and basic auth users; the project folder is not deleted. You must retype the site name.
+- **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
+- The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
+- A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
 - Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.
 
@@ -208,6 +235,7 @@ With a webhook, every push to the branch you choose runs the deploy steps you ha
 - Every request's signature is checked. Invalid requests are answered with 404, then with 429 after 5 of them in 15 minutes. Valid requests are always accepted.
 - A push that arrives while a deploy is running is deployed once afterwards. A push that was not finished when the panel restarted is resumed, unless it is more than 24 hours old.
 - A push to a paused site is not deployed.
+- Laravel queue workers keep running the old code until they are told to restart. Include the `php artisan queue:restart` step; the panel ticks it for you when the project has a queue worker.
 
 # Databases
 
@@ -368,7 +396,7 @@ Every backup contains:
 - `config.tar.gz`: php.ini, PHP pools, my.cnf, dnsmasq, and LaunchAgents. Configuration files that appear to hold secrets are left out and named in the manifest;
 - `SHA256SUMS`: a checklist for verifying integrity.
 
-Deliberately not included: SSH private keys, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
+Deliberately not included: SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
 
 ## Encrypted secrets (optional, strongly recommended)
 Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up in the **Secrets in backups** card (Backups page):
@@ -984,8 +1012,13 @@ lab firewall confirm                # keep a change that is waiting for automati
 
 ## Websites
 ```
-lab site add <name> <folder|port> [--php 8.4] [--wordpress] [--apache]
-lab site list | remove <name>
+lab site add <name> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
+lab site new <name> [--php 8.4] [--apache]   # new folder with a sample page
+lab site clone <name> <url> [--branch main] [--php 8.4|none]   # from a git repository
+lab site folders                             # folders in wwwroot that are not a site yet (JSON)
+lab site list | remove <name> [--delete-folder [--permanent]]
+lab site replaced list                       # folders deleted together with their site
+lab site replaced restore|purge <id>         # bring back / delete for good
 lab site enable|disable <name>               # activate / pause
 lab site cert <name>                         # reissue the certificate
 lab siteclone <source> <target> [--with-db]
@@ -993,6 +1026,11 @@ lab appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
 lab deploy info <name>                       # deploy steps available for this site
 lab deploy run <name> <step,step>
+lab deploy key [--create] [--site <name>]    # public key to paste into a private repository
+lab deploy host <host> [--accept SHA256:...] # git server fingerprint: look, then accept
+lab deploy use-key <name> deploy|account     # the key git pull uses for this site
+lab laravel status <name>                    # setup steps that are done and not done (JSON)
+lab laravel setup <name> [--db mariadb|mysql|pgsql]
 ```
 
 ### Apache (optional, for `.htaccess`)
@@ -1108,6 +1146,8 @@ lab job add <name> --type url --url https://site.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
 lab worker|job enable <name>                                        # turn on one that is saved off (after a restore)
 ```
+
+Without `--php`, a new PHP task uses the PHP version of the site that owns its folder. Outside a site's folder it uses the Homebrew default. Existing tasks do not change.
 
 **Task types**
 
@@ -1460,7 +1500,7 @@ To stay safe, the file is checked before it is run. Only options the panel knows
 To open a container app over HTTPS, create a **Proxy** site to that port in the Websites menu.
 
 ## Images
-The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clear images without a name (build leftovers) with **Clean up unused**.
+The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clear images without a name (build leftovers) with **Clean build leftovers**.
 
 ## Docker data location
 
@@ -1534,7 +1574,7 @@ From Terminal: `lab docker app list|versions|inspect|install|remove|source`.
 - **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `lab service autostart docker on|off|status`.
 - **Docker is not running**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
 - **Compose rejected by policy**: the message names the service and the offending line; change the file according to the list above.
-- **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean up unused** only clears images without a name. Old build cache is cleared under **System > Disk space**.
+- **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean build leftovers** only clears images without a name. Old build cache is cleared under **System > Disk space**.
 
 # Proxy and Cloudflare WARP
 
@@ -1840,6 +1880,7 @@ This chapter covers three situations: a new Mac, the same Mac after `lab uninsta
 | Other Homebrew packages | | `lab restore packages` | from third-party taps | package list |
 | Sites | | **Restore from backup** in the panel | | files (without `node_modules`, `dist`, `.env`) |
 | Database passwords, `.env` | | restored together with your `age` key | keep the key safe | only if an `age` public key is set |
+| Git deploy key | | | create it again on the site's **Deploy** tab, then paste it into the repository | no |
 | VPN accounts in the Proxy tab | | | paste again, or open with the `age` key | only when an `age` public key is set |
 | Cloudflare WARP, All apps | | | from the Proxy tab, see "Proxy tab" below | no |
 | Workers and cron jobs | | **Restore from backup**, or `lab setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |

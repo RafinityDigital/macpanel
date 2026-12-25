@@ -25,7 +25,7 @@ To stay safe, the file is checked before it is run. Only options the panel knows
 To open a container app over HTTPS, create a **Proxy** site to that port in the Websites menu.
 
 ## Images
-The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clear images without a name (build leftovers) with **Clean up unused**.
+The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clear images without a name (build leftovers) with **Clean build leftovers**.
 
 ## Docker data location
 
@@ -99,4 +99,4 @@ From Terminal: `lab docker app list|versions|inspect|install|remove|source`.
 - **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `lab service autostart docker on|off|status`.
 - **Docker is not running**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
 - **Compose rejected by policy**: the message names the service and the offending line; change the file according to the list above.
-- **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean up unused** only clears images without a name. Old build cache is cleared under **System > Disk space**.
+- **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean build leftovers** only clears images without a name. Old build cache is cleared under **System > Disk space**.

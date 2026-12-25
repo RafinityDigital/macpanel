@@ -33,6 +33,7 @@ What is protected: the owner's macOS account, which means code, SSH keys, databa
 | Session theft and CSRF | `__Host-` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`; a CSRF token per session; an `Origin` check; CSP `default-src 'self'` |
 | Command injection | Fixed `lab` commands with list arguments, no shell; every parameter is validated; the process environment is cleaned |
 | A session left open | Dangerous actions ask for the password again (valid for 15 minutes); deletions also ask for the target name to be retyped |
+| A cloned repository reaches beyond its folder, or the owner's SSH key is used without asking | Only `https://` and `git@host:` addresses; private repositories use a key that belongs to the panel; the server's fingerprint is accepted once; hooks and submodules are off; a site whose files link outside the project is refused |
 | Secrets leaking through logs | Passwords only go through stdin or 0600 files; command output is filtered before it is stored |
 | Covering tracks | A hash-chained audit trail; `panel audit verify` checks it |
 | A leaked API token | Only its hash is stored, it expires, and there are three levels; sign-in, credentials, `.env`, and account management are never open to tokens |

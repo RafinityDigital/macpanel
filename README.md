@@ -22,9 +22,9 @@ The default Studio style in light and dark, with made-up demo data.
 ## Features
 
 **Sites and code**
-- **Websites:** add, pause, clone and remove sites (PHP, static, reverse proxy), PHP version per site, rewrite rules, extra domains, basic auth and IP limits, `.env` editor, local HTTPS (mkcert), logs and traffic. The nginx editor keeps versions and rolls back when `nginx -t` fails.
+- **Websites:** add sites from a new folder, an existing one, a Git repository or an app on a port; pause, clone and remove them; PHP version per site, rewrite rules, extra domains, basic auth and IP limits, `.env` editor, local HTTPS (mkcert), logs and traffic. The nginx editor keeps versions and rolls back when `nginx -t` fails.
 - **Quick install:** Laravel, WordPress, Go, Python and Next.js projects with their site, database or worker.
-- **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, plus a GitHub webhook receiver.
+- **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, first-time Laravel setup, a deploy key for private repositories, and a GitHub webhook receiver.
 - **Local domain:** `.lab` by default; the suffix can be changed for all sites, with rollback.
 - **Public access (optional):** open one site to the internet for a limited time through a Cloudflare Quick Tunnel. See [SECURITY.md](SECURITY.md).
 - **Apache (optional):** `.htaccess` support behind nginx, on loopback only.

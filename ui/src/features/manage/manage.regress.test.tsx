@@ -96,8 +96,8 @@ describe("Situs", () => {
     gets = { "/api/php": { php: [{ version: "8.4", installed: true }] }, "/api/php/default": { default: "8.4", installed: ["8.4"] } };
     onPost = (u) => { if (u === "/api/db") throw new Error("mati"); return {}; };
     render(<AddSite onClose={() => {}} onDone={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Aplikasi di port" }));
     type(document.querySelectorAll("input")[0], "toko-baru");
-    type(document.querySelectorAll("select")[0], "proxy");
     type(document.querySelectorAll("input")[1], "3000");
     const eng = [...document.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.value === "mariadb"))!;
     type(eng, "mariadb");

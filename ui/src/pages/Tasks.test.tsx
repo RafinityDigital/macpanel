@@ -87,7 +87,7 @@ describe("halaman Worker dan cron", () => {
     const dlg = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dlg).getByRole("option", { name: "8.2" })).toBeTruthy());
     expect(within(dlg).queryByRole("option", { name: "8.5" })).toBeNull();
-    expect(within(dlg).getByRole("option", { name: "Bawaan Homebrew (8.4)" })).toBeTruthy();
+    expect(within(dlg).getByRole("option", { name: "Otomatis (di luar folder situs: 8.4)" })).toBeTruthy();
   });
 
   it("form: Buat tidak pernah mati tanpa sebab; kolom yang belum diisi ditunjuk browser, dan tidak ada yang terkirim", async () => {

@@ -3,14 +3,39 @@
 Every site is served by nginx and reachable at `https://<name>.lab` with a local certificate. Its files are in `wwwroot/<name>`.
 
 ## Adding a site
-Open the **Websites** menu, then **Add site**. Choose a type:
-- **PHP**: Laravel, WordPress, or plain PHP; choose the PHP version.
-- **Static**: HTML, CSS, JS.
-- **Proxy**: forwards to a local app (Node, Go, Python, container) on a given port.
+Open the **Websites** menu, then **Add site**. Choose where the code comes from:
+- **New folder**: the panel creates a folder in `wwwroot` with one sample page. Delete that page, then put your code there.
+- **Existing folder**: choose a folder in `wwwroot` that is not a site yet. The project type (Laravel, WordPress, PHP, static, or needs a build), the served folder, and the PHP version are recognised for you; you can change all of them.
+- **Git repository**: the panel clones the code, then creates the site. See the next section.
+- **App on a port**: gives an address and HTTPS to an app that already runs by itself (Node, Go, Python, container).
 
 Site names may contain only lowercase letters, digits, and hyphens. System names (for example `panel`, `db`) cannot be used.
 
 For sites that need `.htaccess`, tick **Serve with Apache** (Apache must already be installed and running in the Apps menu).
+
+## A site from a Git repository
+A public repository uses an address like `https://host/org/project`. A private one uses `git@host:org/project`. Addresses that contain a password or token are refused.
+
+A private repository needs two things before the first clone. The dialog walks you through both:
+
+1. **Deploy key.** Press **Create deploy key**, then paste the public key into the repository's settings: **Settings > Deploy keys** on GitHub, **Settings > Repository > Deploy keys** on GitLab. Read access is enough. GitHub refuses one key on two repositories; for the second one, press **Create a key just for this site**.
+2. **Server fingerprint.** Compare the one shown with the one the provider publishes, then press **Accept fingerprint**. For github.com and gitlab.com the panel has already compared it. If the server ever answers with another key, cloning and `git pull` stop until you accept the new one.
+
+- The panel uses its own key, not your Mac account's SSH key. The private half is kept in `~/.config/macminiops/deploy` and is never shown.
+- The clone runs in the background, and is stopped after 20 minutes or 2 GB. If it fails, the new folder is cleaned up and you can try again with the same name.
+- Submodules and Git LFS files are not fetched. Hooks in the repository are not run.
+- Code that runs as its own process (Express or Go, for example) is still cloned, but no site is created yet. Run it from **Workers and cron**, then add a site with **App on a port** as the source.
+- Cloned code runs as your Mac account. Only clone repositories you trust.
+
+Repositories you cloned yourself in Terminal keep using your Mac account's SSH key. The **Deploy key** card on the Deploy tab moves them to the panel's key, or back. The deploy key is not in the backup: after a reinstall, the card asks you to create a new key and paste it into the repository again.
+
+## Setting up a Laravel project
+A Laravel project that was just cloned or copied cannot be opened yet: it has no `.env`, database, or dependencies. The **Set up the Laravel project** card on the Deploy tab shows which steps are done, then runs the rest: `.env` from `.env.example`, a new database, `composer install`, `APP_KEY`, migrations, and `storage:link`.
+
+- An existing `.env` is not overwritten. An `APP_KEY` or database you already filled in is not replaced.
+- A database on another server, for example because the `.env` was copied from production, is not migrated automatically. If you do need it, run **php artisan migrate** under **Deploy steps**.
+- If a step fails, fix the cause and press the button again. Finished steps are not repeated.
+- If the pages use Vite, run install and build under **Deploy steps** afterwards.
 
 ## Quick install
 The **Quick install** button creates a complete Laravel or WordPress project: folder, new database, `.env` or `wp-config.php` file, and the site. You can choose MariaDB or MySQL. If it fails midway, everything newly created is cleaned up automatically.
@@ -25,7 +50,7 @@ The runtime version (Go, Python, Node) can be chosen; leaving it empty means the
 
 The **Deploy** tab recognizes these projects: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js installs and builds with pnpm or npm, and then **Restart the app (worker)** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
 
-For an existing project, use **Add site** with the Proxy type and create its worker yourself in **Workers and cron**.
+For an existing project, create its worker yourself in **Workers and cron**, then use **Add site** with **App on a port** as the source.
 
 ## Local domain (site suffix)
 
@@ -68,7 +93,7 @@ Click a site name to open its tabs:
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept) |
 | Traffic | Access log summary: requests, data sent, top pages and IPs |
-| Deploy | Pull code from git, composer, npm/pnpm, migrations; also the GitHub webhook |
+| Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
@@ -97,7 +122,9 @@ A configuration that fails `nginx -t` is not applied.
 
 ## Pausing and deleting
 - **Pause** disables the site without deleting its files. The page of a paused site has a **Resume** button and a **Delete site** card.
-- **Delete** removes the configuration, certificate, webhook, and basic auth users; the project folder is not deleted. You must retype the site name.
+- **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
+- The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
+- A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
 - Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.
 
@@ -120,3 +147,4 @@ With a webhook, every push to the branch you choose runs the deploy steps you ha
 - Every request's signature is checked. Invalid requests are answered with 404, then with 429 after 5 of them in 15 minutes. Valid requests are always accepted.
 - A push that arrives while a deploy is running is deployed once afterwards. A push that was not finished when the panel restarted is resumed, unless it is more than 24 hours old.
 - A push to a paused site is not deployed.
+- Laravel queue workers keep running the old code until they are told to restart. Include the `php artisan queue:restart` step; the panel ticks it for you when the project has a queue worker.

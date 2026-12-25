@@ -45,7 +45,8 @@ func adminHands(path string) bool {
 // operateRoutes: rute pengubah yang jalan dengan token "operate" karena handlernya tidak meminta kata sandi ulang. Isinya nama aksi bila hanya
 // sebagian aksi di rute itu yang tidak memintanya. Dicocokkan dengan handler oleh TestTokenScopeMatchesTheHandlers.
 var operateRoutes = map[string][]string{
-	"/api/sites": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/{action}": {"enable"},
+	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/{action}": {"enable"},
+	"/api/deploy/key": nil, "/api/deploy/host/check": nil,
 	"/api/db": nil, "/api/db/{engine}/{name}/dump": nil, "/api/settings": nil,
 	"/api/php/default": nil, "/api/php/{version}/install": nil, "/api/runtime/{tool}/{version}/install": nil, "/api/runtime/{tool}/{version}/use": nil,
 	"/api/tasks/{kind}/{name}/restart": nil, "/api/services/{id}/{action}": {"start"},

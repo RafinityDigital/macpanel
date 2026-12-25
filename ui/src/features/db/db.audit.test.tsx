@@ -86,7 +86,7 @@ it("server yang belum terpasang tidak menawarkan ganti kata sandi, pengaturan, a
 });
 
 it("hasil deploy tampil tepat di bawah langkahnya, sebelum pengaturan webhook", async () => {
-  gets["/api/sites/toko/deploy"] = { dir: "/srv/www/toko", php: "8.4", steps: [{ id: "git_pull", label: "git pull" }], git: null };
+  gets["/api/sites/toko/deploy"] = { dir: "/srv/www/toko", php: "8.4", steps: [{ id: "git_pull", label: "git pull", on: true }], git: null };
   gets["/api/sites/toko/hook"] = { configured: false };
   render(<Deploy name="toko" />);
   const go = await screen.findByRole("button", { name: t("ops.dp.run", { n: 1 }) });

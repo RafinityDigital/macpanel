@@ -74,8 +74,13 @@ lab firewall confirm                # tahan perubahan yang menunggu pengembalian
 
 ## Website
 ```
-lab site add <nama> <folder|port> [--php 8.4] [--wordpress] [--apache]
-lab site list | remove <nama>
+lab site add <nama> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
+lab site new <nama> [--php 8.4] [--apache]   # folder baru berisi halaman contoh
+lab site clone <nama> <url> [--branch main] [--php 8.4|none]   # dari repositori git
+lab site folders                             # folder di wwwroot yang belum menjadi situs (JSON)
+lab site list | remove <nama> [--delete-folder [--permanent]]
+lab site replaced list                       # folder yang pernah dihapus bersama situsnya
+lab site replaced restore|purge <id>         # kembalikan / hapus permanen
 lab site enable|disable <nama>               # aktifkan / jeda
 lab site cert <nama>                         # terbitkan ulang sertifikat
 lab siteclone <asal> <tujuan> [--with-db]
@@ -83,6 +88,11 @@ lab appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
 lab deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
 lab deploy run <nama> <langkah,langkah>
+lab deploy key [--create] [--site <nama>]    # kunci publik untuk ditempel di repositori privat
+lab deploy host <host> [--accept SHA256:...] # sidik jari server git: lihat, lalu terima
+lab deploy use-key <nama> deploy|account     # kunci yang dipakai git pull situs ini
+lab laravel status <nama>                    # langkah penyiapan yang sudah dan belum (JSON)
+lab laravel setup <nama> [--db mariadb|mysql|pgsql]
 ```
 
 ### Apache (opsional, untuk `.htaccess`)
@@ -198,6 +208,8 @@ lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourl
 lab worker|job list | status | restart | remove | logs
 lab worker|job enable <nama>                                        # nyalakan yang tersimpan mati (hasil pemulihan)
 ```
+
+Tanpa `--php`, tugas PHP baru memakai versi PHP situs pemilik foldernya. Di luar folder situs dipakai PHP bawaan Homebrew. Tugas yang sudah ada tidak berubah.
 
 **Tipe tugas**
 

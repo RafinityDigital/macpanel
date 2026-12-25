@@ -293,6 +293,7 @@ var PartialActions = map[string]bool{
 	"update_apply": true, "restore_run": true, "pkg_autoremove": true, "pkg_remove": true,
 	"clean_run": true, "clean_installers": true, "clean_purge": true, "clean_agents": true, "clean_optimize": true, "clean_apps": true,
 	"backup_run": true, // ada mesin database yang tidak bisa di-dump; sisanya tersimpan
+	"site_git":   true, // the code is cloned, but nothing in it can be served as is
 }
 
 func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []string, stdin string) int64 {

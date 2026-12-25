@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -14,6 +15,29 @@ import (
 )
 
 const MaxEnv = 64 << 10
+
+// webDirs, projectMarks: served folders inside a project; "public" always is one, other names only when the folder above really is a project.
+// Same as WEB_DIRS and MARKS in cli/labcli/siteroots.py (checked by cli/tests/test_go_contract.py).
+var webDirs = []string{"public", "dist", "build", "out", "web", "public_html", "htdocs"}
+
+var projectMarks = []string{".git", "composer.json", "package.json"}
+
+// projectDir is the project folder of a served folder.
+func projectDir(a *core.App, root string) string {
+	base, up := filepath.Base(root), filepath.Dir(root)
+	if base == "public" {
+		return up
+	}
+	if www, err := filepath.EvalSymlinks(a.Wwwroot); err != nil || up == www || !slices.Contains(webDirs, base) {
+		return root
+	}
+	for _, m := range projectMarks {
+		if _, err := os.Stat(filepath.Join(up, m)); err == nil {
+			return up
+		}
+	}
+	return root
+}
 
 func envPath(a *core.App, name string) (string, error) {
 	st, err := readSite(a, name)
@@ -27,11 +51,8 @@ func envPath(a *core.App, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir := root
-	if filepath.Base(root) == "public" {
-		dir = filepath.Dir(root)
-	}
-	if dir, err = a.UnderDev(dir); err != nil {
+	dir, err := a.UnderDev(projectDir(a, root))
+	if err != nil {
 		return "", errors.New("folder proyek harus di bawah ~/MacPanel/wwwroot")
 	}
 	return filepath.Join(dir, ".env"), nil

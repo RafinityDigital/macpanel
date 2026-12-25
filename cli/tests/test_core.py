@@ -1,5 +1,7 @@
+import signal
 import subprocess
 import sys
+import time
 
 import pytest
 from labcli import core
@@ -35,6 +37,24 @@ def test_sh_without_check_returns_failure():
 
 def test_stream_returns_exit_code():
     assert core.stream([sys.executable, "-c", "import sys; sys.exit(5)"]) == 5
+
+
+def test_a_child_that_ignores_the_stop_signal_is_ended_after_a_while(monkeypatch):
+    monkeypatch.setattr(core, "CHILD_GRACE", 0.3)
+
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    old = signal.signal(signal.SIGALRM, stop)
+    signal.setitimer(signal.ITIMER_REAL, 0.5)
+    at = time.monotonic()
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            core.stream([sys.executable, "-c", "import time; time.sleep(30)"])
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
+    assert time.monotonic() - at < 10
 
 
 def test_env_has_no_surprises():

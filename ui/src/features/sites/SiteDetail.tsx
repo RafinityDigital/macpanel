@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
-import { get, post } from "../../api";
+import { get } from "../../api";
 import Deploy from "../../pages/Deploy";
-import { Card, ConfirmDialog, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
+import { Card, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
+import { RemoveSite } from "./RemoveSite";
 import { Model } from "./types";
 import { SettingsForm } from "./SettingsForm";
 import { Ssl } from "./Ssl";
@@ -31,9 +32,10 @@ export const tabs = () => [
   { id: "log", label: t("apps.log") },
 ];
 
-export function SiteDetail({ name, notice }: { name: string; notice?: ReactNode }) {
+/** `start`: the tab to open first, for a site that was just made and has a next step elsewhere. */
+export function SiteDetail({ name, notice, start = "umum" }: { name: string; notice?: ReactNode; start?: string }) {
   const t = useT();
-  const [tab, setTab] = useState("umum");
+  const [tab, setTab] = useState(start);
   const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean }>(`/api/sites/${name}/settings`), [name]);
   const [removing, setRemoving] = useState(false);
   const [cloning, setCloning] = useState(false);
@@ -134,19 +136,7 @@ export function SiteDetail({ name, notice }: { name: string; notice?: ReactNode 
           </div>
         </Modal>
       )}
-      {removing && (
-        <ConfirmDialog
-          title={t("dev.sd.rmHost", { host })}
-          word={name}
-          verb={t("dev.sd.rmSite")}
-          body={<p>{t("dev.sd.rmBody", { host })}</p>}
-          onConfirm={async () => {
-            await post(`/api/sites/${name}/remove`, { confirm: name });
-            location.hash = "#/website";
-          }}
-          onClose={() => setRemoving(false)}
-        />
-      )}
+      {removing && <RemoveSite name={name} host={host} onClose={() => setRemoving(false)} onGone={() => { location.hash = "#/website"; }} />}
     </>
   );
 }

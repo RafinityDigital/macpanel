@@ -93,11 +93,10 @@ describe("situs baru", () => {
     const view = render(<Sites sub="" />);
     fireEvent.click((await screen.findAllByRole("button", { name: t("dev.site.add") }))[0]);
     type(screen.getByLabelText(t("dev.col.name")), "toko-saya");
-    type(screen.getByLabelText(t("dev.site.folder")), "~/MacPanel/wwwroot/toko-saya/public");
     type(screen.getByLabelText(t("dev.site.dbOpt")), "mysql");
     fireEvent.submit(document.querySelector("[role=dialog] form")!);
     await waitFor(() => expect(location.hash).toBe("#/website/toko-saya"));
-    expect(posts.map((p) => [p.url, p.body.name])).toEqual([["/api/sites", "toko-saya"], ["/api/db", "toko_saya"]]);
+    expect(posts.map((p) => [p.url, p.body.name])).toEqual([["/api/sites/new", "toko-saya"], ["/api/db", "toko_saya"]]);
     view.rerender(<Sites sub="toko-saya" />);
     const note = document.querySelector(".page-note")!;
     expect(note.textContent).toContain("toko_saya");

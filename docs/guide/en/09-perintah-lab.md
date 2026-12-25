@@ -74,8 +74,13 @@ lab firewall confirm                # keep a change that is waiting for automati
 
 ## Websites
 ```
-lab site add <name> <folder|port> [--php 8.4] [--wordpress] [--apache]
-lab site list | remove <name>
+lab site add <name> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
+lab site new <name> [--php 8.4] [--apache]   # new folder with a sample page
+lab site clone <name> <url> [--branch main] [--php 8.4|none]   # from a git repository
+lab site folders                             # folders in wwwroot that are not a site yet (JSON)
+lab site list | remove <name> [--delete-folder [--permanent]]
+lab site replaced list                       # folders deleted together with their site
+lab site replaced restore|purge <id>         # bring back / delete for good
 lab site enable|disable <name>               # activate / pause
 lab site cert <name>                         # reissue the certificate
 lab siteclone <source> <target> [--with-db]
@@ -83,6 +88,11 @@ lab appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
 lab deploy info <name>                       # deploy steps available for this site
 lab deploy run <name> <step,step>
+lab deploy key [--create] [--site <name>]    # public key to paste into a private repository
+lab deploy host <host> [--accept SHA256:...] # git server fingerprint: look, then accept
+lab deploy use-key <name> deploy|account     # the key git pull uses for this site
+lab laravel status <name>                    # setup steps that are done and not done (JSON)
+lab laravel setup <name> [--db mariadb|mysql|pgsql]
 ```
 
 ### Apache (optional, for `.htaccess`)
@@ -198,6 +208,8 @@ lab job add <name> --type url --url https://site.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
 lab worker|job enable <name>                                        # turn on one that is saved off (after a restore)
 ```
+
+Without `--php`, a new PHP task uses the PHP version of the site that owns its folder. Outside a site's folder it uses the Homebrew default. Existing tasks do not change.
 
 **Task types**
 

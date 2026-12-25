@@ -51,7 +51,7 @@ export const ctrState = (s: string) => tr(`manage.dk.st.${s}`, s);
 
 /** Langkah deploy: label CLI memuat bagian yang berubah (pnpm/npm, versi PHP). Perintah mentah (composer install) tidak diterjemahkan. */
 export function stepLabel(s: { id: string; label: string }): string {
-  return tr(`manage.dp.${s.id}`, s.label, { pm: s.label.split(" ")[0], v: /FPM (\S+)/.exec(s.label)?.[1] ?? "" });
+  return tr(`manage.dp.${s.id}`, s.label, { pm: s.label.split(" ")[0], v: /FPM (\S+)/.exec(s.label)?.[1] ?? "", names: s.label.split(": ").slice(1).join(": ") });
 }
 
 /** Catatan riwayat config situs: "pengaturan", "editor config", "pulihkan versi N", dan bentuk "sebelum: ...". */

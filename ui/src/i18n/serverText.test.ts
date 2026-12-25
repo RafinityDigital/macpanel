@@ -298,6 +298,7 @@ describe("log audit", () => {
     docker_compose_: ["up", "down"],
     catalog_source_: ["sync", "remove"],
     site_: ["enable", "disable"],
+    folder_: ["restore", "purge"],
     install_: ["wordpress", "laravel", "nextjs", "python", "go"],
     drive_: ["mount", "unmount", "eject"],
     egress_: ["start", "stop", "remove", "use", "refresh"],

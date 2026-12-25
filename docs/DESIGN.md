@@ -35,6 +35,7 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 | Pencurian sesi dan CSRF | Cookie `__Host-` dengan `HttpOnly`, `Secure`, `SameSite=Strict`; token CSRF per sesi; pemeriksaan `Origin`; CSP `default-src 'self'` |
 | Injeksi perintah | Perintah `lab` tetap dengan argumen berupa list, tanpa shell; setiap parameter divalidasi; lingkungan proses dibersihkan |
 | Sesi yang ditinggal terbuka | Aksi berbahaya meminta kata sandi ulang (berlaku 15 menit); penghapusan juga meminta nama target diketik ulang |
+| Repositori yang diklon menjangkau di luar foldernya, atau kunci SSH pemilik dipakai tanpa ditanya | Hanya alamat `https://` dan `git@host:`; repositori privat memakai kunci milik panel; sidik jari server diterima sekali; hook dan submodule dimatikan; situs yang berkasnya menunjuk ke luar proyek ditolak |
 | Rahasia bocor lewat log | Kata sandi hanya lewat stdin atau berkas 0600; keluaran perintah disaring sebelum disimpan |
 | Menghapus jejak | Jejak audit berantai hash; `panel audit verify` memeriksanya |
 | Token API bocor | Hanya hash yang disimpan, ada masa berlaku dan tiga tingkat; login, kredensial, `.env`, dan pengelolaan akun tidak pernah terbuka untuk token |

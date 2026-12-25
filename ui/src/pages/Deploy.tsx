@@ -5,6 +5,8 @@ import { trackJob } from "../jobs";
 import { labOutput } from "../serverText";
 import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
 import { useJobActive } from "../features/manage/busy";
+import { DeployKey, type GitInfo } from "../features/deploy/DeployKey";
+import { LaravelSetup } from "../features/deploy/LaravelSetup";
 import { stepLabel } from "../features/manage/text";
 import Webhook, { MAX_STEPS } from "./Webhook";
 import { useT } from "../i18n";
@@ -13,11 +15,12 @@ import { useExpire } from "../features/ui/useExpire";
 interface Info {
   dir: string;
   php: string | null;
-  steps: { id: string; label: string }[];
-  git: { branch: string; commit: string; dirty: boolean; remote: boolean } | null;
+  laravel?: boolean;
+  /** `on`: ticked to begin with; `lab` decides, because it knows whether the project has a queue worker. */
+  steps: { id: string; label: string; on?: boolean }[];
+  git: GitInfo | null;
 }
 
-const DEFAULT_ON = new Set(["git_pull", "composer_install", "node_install", "node_build", "fpm_restart"]);
 const EXCLUSIVE: Record<string, string> = { composer_install: "composer_install_nodev", composer_install_nodev: "composer_install" };
 
 export default function Deploy({ name }: { name: string }) {
@@ -32,7 +35,7 @@ export default function Deploy({ name }: { name: string }) {
   const [err, setErr] = useState("");
   useExpire(err, () => setErr(""));
   const steps = q.data?.steps ?? [];
-  const chosen = sel ?? new Set(steps.filter((s) => DEFAULT_ON.has(s.id)).map((s) => s.id));
+  const chosen = sel ?? new Set(steps.filter((s) => s.on).map((s) => s.id));
   const toggle = (id: string) => {
     const n = new Set(chosen);
     if (n.has(id)) n.delete(id);
@@ -83,6 +86,7 @@ export default function Deploy({ name }: { name: string }) {
               )}
               <p className="small muted">{t("ops.dp.stepsNote")}</p>
             </Card>
+            {q.data.laravel && <LaravelSetup name={name} onChanged={() => void q.reload()} />}
             <Card title={t("ops.dp.steps")}>
               {steps.length === 0 ? (
                 <EmptyState kind="off" compact icon={Rocket} title={t("ops.dp.noSteps")} desc={t("empty.dp.d")} />
@@ -112,6 +116,7 @@ export default function Deploy({ name }: { name: string }) {
                 <pre className="logbox mono" tabIndex={0} aria-label={t("ops.dp.outputAria")}>{labOutput(out.text) || t("ops.dp.noOutput")}</pre>
               </Card>
             )}
+            {q.data.git?.ssh && <DeployKey name={name} git={q.data.git} onChanged={() => void q.reload()} />}
             <Webhook name={name} steps={steps} />
           </>
         )}

@@ -58,7 +58,7 @@ def test_install_and_remove_php(box):
 def plist(box, name, v, where="Library/LaunchAgents"):
     d = box.home / where
     d.mkdir(parents=True, exist_ok=True)
-    (d / name).write_bytes(plistlib.dumps({"Label": name[:-6], "ProgramArguments": ["php"], "EnvironmentVariables": {"PATH": f"/opt/homebrew/opt/php@{v}/bin:/usr/bin"}}))
+    (d / name).write_bytes(plistlib.dumps({"Label": name[:-6], "ProgramArguments": ["php"], "EnvironmentVariables": {"PATH": f"{box.brew}/opt/php@{v}/bin:/usr/bin"}}))
 
 
 def test_php_in_use_is_not_removed(box):

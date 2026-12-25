@@ -372,7 +372,7 @@ func TestWebhookManageAndSecretOnce(t *testing.T) {
 	}
 	for _, bad := range []string{
 		`{"enabled":true,"branch":"","steps":["git_pull"]}`, `{"enabled":true,"branch":"-x","steps":["git_pull"]}`, `{"enabled":true,"branch":"a..b","steps":["git_pull"]}`, `{"enabled":true,"branch":"a b","steps":["git_pull"]}`,
-		`{"enabled":true,"branch":"a;id","steps":["git_pull"]}`, `{"enabled":true,"branch":"main/","steps":["git_pull"]}`, `{"enabled":true,"branch":"a//b","steps":["git_pull"]}`, `{"enabled":true,"branch":"main","steps":["git_pull","composer_install","composer_install_nodev","composer_update","dump_autoload","node_install","node_build","artisan_migrate","artisan_optimize"]}`, `{"enabled":true,"branch":"x.lock","steps":["git_pull"]}`,
+		`{"enabled":true,"branch":"a;id","steps":["git_pull"]}`, `{"enabled":true,"branch":"main/","steps":["git_pull"]}`, `{"enabled":true,"branch":"a//b","steps":["git_pull"]}`, `{"enabled":true,"branch":"main","steps":["git_pull","composer_install","composer_install_nodev","composer_update","dump_autoload","node_install","node_build","artisan_migrate","artisan_storage_link","artisan_optimize_clear","artisan_optimize","artisan_queue_restart","fpm_restart"]}`, `{"enabled":true,"branch":"x.lock","steps":["git_pull"]}`,
 		`{"enabled":true,"branch":"main","steps":[]}`, `{"enabled":true,"branch":"main","steps":["rm -rf"]}`, `{"enabled":true,"branch":"main","steps":["git_pull","git_pull"]}`, `{"enabled":true,"branch":"main","steps":["git_pull"],"x":1}`,
 	} {
 		if c, r := o.Post("/api/sites/demo/hook", bad); c != 400 {
