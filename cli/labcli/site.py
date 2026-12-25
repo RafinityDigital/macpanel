@@ -47,19 +47,27 @@ def site_toggle(name, enable):
     print(f"OK: {name}.{tld()} {'diaktifkan' if enable else 'dijeda'}")
 
 
+def site_remove(name):
+    """Remove a site and the worker of its app project; the folder stays. Returns (exit code of addsite.sh, worker still running?)."""
+    if not re.fullmatch(SITE_NAME_PAT, name or ""):
+        die("nama situs tidak valid")
+    close_public(name)
+    app = (ROOT / "wwwroot" / name / ".macpanel.json").exists() and has_worker(name)  # Go/Python/Next.js project: stop its process too
+    if app:
+        r = sh([LABBIN, "worker", "remove", name])
+        if r.returncode:
+            print(f"PERINGATAN: worker {name} belum berhenti (lab worker remove {name}): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
+    rc = stream([str(OPS / "scripts/addsite.sh"), "--remove", name])
+    return rc, app and has_worker(name)
+
+
 def site(a):
     s = str(OPS / "scripts/addsite.sh")
     if a.act == "list":
         sys.exit(stream([s, "--list"]))
     if a.act == "remove":
-        if not re.fullmatch(SITE_NAME_PAT, a.name or ""):
-            die("nama situs tidak valid")
-        close_public(a.name)
-        if (ROOT / "wwwroot" / a.name / ".macpanel.json").exists() and has_worker(a.name):  # proyek Go/Python/Next.js: hentikan prosesnya juga
-            r = sh([LABBIN, "worker", "remove", a.name])
-            if r.returncode:
-                print(f"PERINGATAN: worker {a.name} belum berhenti (lab worker remove {a.name}): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
-        sys.exit(stream([s, "--remove", a.name]))
+        rc, _ = site_remove(a.name)
+        return rc
     if a.act in ("enable", "disable"):
         site_toggle(a.name, a.act == "enable")
         return
@@ -67,4 +75,5 @@ def site(a):
         cert(a.name, a.aliases)
         return
     cmd = [s, a.name, a.target] + (["--php", a.php] if a.php else []) + (["--wordpress"] if getattr(a, "wordpress", False) else []) + (["--apache"] if getattr(a, "apache", False) else [])
-    sys.exit(stream(cmd))
+    rc = stream(cmd)
+    return rc

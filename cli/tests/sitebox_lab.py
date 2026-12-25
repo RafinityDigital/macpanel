@@ -72,6 +72,9 @@ def fake_db(act, name, eng, file=""):
     """Database tiruan di $STUB/db/<mesin>/<nama> dengan aturan nama yang ASLI; isinya teks supaya terlihat apakah data ikut tersalin."""
     from labcli.dbcore import check_name, die
 
+    if act == "sizes":  # empty ones are absent, just like in information_schema
+        print(json.dumps({e: {p.name: p.stat().st_size for p in (STUB / "db" / e).glob("*") if p.stat().st_size} for e in ("mariadb", "mysql", "pgsql")}))
+        return
     check_name(name)
     d = STUB / "db" / eng / name
     if act == "create":
@@ -114,7 +117,7 @@ if args and args[0] in ("worker", "job", "db", "public", "service", "app", "sys"
         time.sleep(float((STUB / ("slow-" + key)).read_text() or 5))
     if args[0] == "db":
         opt = dict(zip(args[3::2], args[4::2], strict=False))
-        fake_db(args[1], args[2], opt["--engine"], opt.get("--file", ""))
+        fake_db(args[1], args[2] if len(args) > 2 else "", opt.get("--engine", ""), opt.get("--file", ""))
     if args[0] != "worker":
         sys.exit(0)
 
@@ -165,6 +168,16 @@ def fake_launchctl(*a):
 
 
 worker.lc = fake_launchctl
+worker.php_bin = lambda v: f"{BREW}/opt/php@{v}/bin"
+worker.BASE_PATH = [f"{BREW}/bin", "/usr/bin", "/bin"]
+
+from labcli import gitrepo  # noqa: E402
+
+# Repositories "on the internet" are the $STUB/repos folder: the REAL git, https addresses rewritten to it, and the fake ssh (sitebox.SSH) opening it directly.
+gitrepo.PROTOCOLS = "https:ssh:file"
+gitrepo.EXTRA = [f"url.file://{STUB}/repos/.insteadOf=https://git.contoh.example/"]
+if flag("git-limit"):
+    gitrepo.MAX_SECS, gitrepo.MAX_KB = map(int, (STUB / "git-limit").read_text().split())
 
 for mod in ("install", "deploy", "ext", "ini", "public", "domain"):
     m = sys.modules.get("labcli." + mod)

@@ -33,6 +33,7 @@ REASONS = {
     "dockerproxy.py": {"set_project"},
     "ext.py": {"ext_act"},
     "firewall.py": {"verify"},
+    "gitrepo.py": {"limited", "clone", "lacking"},
     "hardware.py": {"_macmon", "hw_snapshot"},
     "install.py": {"clone_env", "clone_wp"},
     "netcheck.py": {"tailscale_status"},

@@ -18,9 +18,10 @@ interface Hook {
 
 /** Sama dengan branchRE di internal/deploy/webhook.go. */
 const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
-export const MAX_STEPS = 8;
+/** Same as maxSteps in internal/deploy/deploy.go and MAX_STEPS in cli/labcli/deploy.py. */
+export const MAX_STEPS = 12;
 
-export default function Webhook({ name, steps }: { name: string; steps: { id: string; label: string }[] }) {
+export default function Webhook({ name, steps }: { name: string; steps: { id: string; label: string; on?: boolean }[] }) {
   const t = useT();
   const q = useLoad(() => get<Hook>(`/api/sites/${name}/hook`), [name]);
   const h = q.data;
@@ -35,7 +36,8 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
   const [rotate, setRotate] = useState(false);
   const [del, setDel] = useState(false);
   const br = branch ?? h?.branch ?? "main";
-  const chosen = sel ?? new Set(h?.steps ?? ["git_pull"]);
+  // A queue worker keeps running the old code until it is told to restart, so a project that has one starts with that step ticked too.
+  const chosen = sel ?? new Set(h?.steps ?? ["git_pull", ...steps.filter((s) => s.id === "artisan_queue_restart" && s.on).map((s) => s.id)]);
   // Hanya langkah yang benar-benar ada di proyek ini: git_pull bawaan tidak berlaku untuk folder tanpa git.
   const picked = steps.map((s) => s.id).filter((i) => chosen.has(i));
   const brOk = BRANCH.test(br);

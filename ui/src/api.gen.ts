@@ -30,6 +30,7 @@ export type GetPath =
   | `/api/db/${string}/${string}/users`
   | `/api/dbcfg/${string}`
   | `/api/dbcfg/${string}/slow`
+  | "/api/deploy/key"
   | "/api/docker"
   | "/api/docker/apps"
   | `/api/docker/apps/${string}/inspect`
@@ -81,11 +82,14 @@ export type GetPath =
   | "/api/settings"
   | "/api/settings/public"
   | "/api/sites"
+  | "/api/sites/folders"
   | `/api/sites/${string}/auth`
   | `/api/sites/${string}/config`
   | `/api/sites/${string}/deploy`
   | `/api/sites/${string}/env`
+  | `/api/sites/${string}/folder`
   | `/api/sites/${string}/hook`
+  | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/logs`
   | `/api/sites/${string}/public`
   | `/api/sites/${string}/settings`
@@ -166,6 +170,9 @@ export type PostPath =
   | `/api/db/${string}/${string}/upload`
   | `/api/dbcfg/${string}`
   | `/api/dbroot/${string}/passwd`
+  | "/api/deploy/host/accept"
+  | "/api/deploy/host/check"
+  | "/api/deploy/key"
   | `/api/docker/apps/${string}/install`
   | `/api/docker/apps/${string}/remove`
   | "/api/docker/catalog/sources"
@@ -238,14 +245,19 @@ export type PostPath =
   | `/api/services/${string}/${string}`
   | "/api/settings"
   | "/api/sites"
+  | "/api/sites/git"
+  | "/api/sites/new"
+  | "/api/sites/replaced"
   | `/api/sites/${string}/auth/users`
   | `/api/sites/${string}/auth/users/${string}/remove`
   | `/api/sites/${string}/clone`
   | `/api/sites/${string}/config`
   | `/api/sites/${string}/deploy`
+  | `/api/sites/${string}/deploy/key`
   | `/api/sites/${string}/env`
   | `/api/sites/${string}/hook`
   | `/api/sites/${string}/hook/remove`
+  | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/public/off`
   | `/api/sites/${string}/public/on`
   | `/api/sites/${string}/remove`

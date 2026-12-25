@@ -7,12 +7,13 @@ import { Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, useLoad } 
 import { Site, MODE_LABEL, cert, health } from "./types";
 import { SITE_FACETS } from "./facets";
 import { AddSite } from "./AddSite";
+import type { Done } from "./siteFields";
 import { useT } from "../../i18n";
 import { useBusy } from "../manage/busy";
 import { PageNote } from "../manage/PageNote";
 import { useNoteExpire } from "../ui/useExpire";
 
-export function SiteList({ onMade }: { onMade?: (name: string, db: string) => void } = {}) {
+export function SiteList({ onMade }: { onMade?: Done } = {}) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<{ sites: Site[] }>("/api/sites"));
   const [adding, setAdding] = useState(false);
@@ -128,7 +129,7 @@ export function SiteList({ onMade }: { onMade?: (name: string, db: string) => vo
         </State>
       </Card>
       {installing && <InstallModal onClose={() => setInstalling(false)} onDone={(n) => { setInstalling(false); location.hash = `#/website/${n}`; }} />}
-      {adding && <AddSite onInstall={() => { setAdding(false); setInstalling(true); }} onClose={() => setAdding(false)} onDone={(n, db = "") => { setAdding(false); onMade?.(n, db); location.hash = `#/website/${n}`; }} />}
+      {adding && <AddSite onInstall={() => { setAdding(false); setInstalling(true); }} onClose={() => setAdding(false)} onDone={(n, db = "", from) => { setAdding(false); onMade?.(n, db, from); location.hash = `#/website/${n}`; }} />}
       {pause && (
         <ConfirmDialog
           title={t("dev.sl.pauseTitle", { host: pause.host })}

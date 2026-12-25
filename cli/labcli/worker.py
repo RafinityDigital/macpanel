@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from labcli import cronspec, launchd
+from labcli import cronspec, launchd, siteroots
 from labcli.core import HOME, ROOT, UID, die, formula, tail_file
 from labcli.launchd import read_plist
 
@@ -220,6 +220,13 @@ def disabled_names(kind):
     return sorted(f.name[len(f"com.lab.{kind}.") : -6] for f in DISABLED.glob(f"com.lab.{kind}.*.plist"))
 
 
+def folders(kind, stored=True):
+    """[(name, working folder, command)] of every worker or cron job; stored=True includes the ones saved switched off."""
+    files = [(n, plist_path(kind, n)) for n in names(kind)] + ([(n, disabled_path(kind, n)) for n in disabled_names(kind)] if stored else [])
+    rows = [(n, read_plist(f)) for n, f in files]
+    return [(n, Path(p["WorkingDirectory"]).resolve(), " ".join(map(str, p.get("ProgramArguments", [])))) for n, p in rows if p.get("WorkingDirectory")]
+
+
 def save_disabled(kind, nm, p):
     """Simpan definisi tanpa menyalakannya. FileExistsError bila nama itu sudah tersimpan; tidak pernah menimpa."""
     DISABLED.mkdir(parents=True, exist_ok=True)
@@ -255,7 +262,19 @@ def info(kind, nm):
     return ("jalan" if r.returncode == 0 and g("state") == "running" else ("terjadwal" if r.returncode == 0 else "tidak dimuat")), g("pid"), g("last exit code"), g("runs")
 
 
+def adopt_php(a):
+    """A new PHP task without --php uses the version of the site that owns its folder: another version may refuse the same vendor/. Outside a site's folder it stays the CLI default."""
+    typ = getattr(a, "type", "cmd") or "cmd"
+    if a.php or typ not in ("cmd", "php", "shell") or (typ == "cmd" and (a.cmd or "").split()[:1] not in (["php"], ["composer"])):
+        return
+    s = siteroots.owner(Path(a.dir or DEV_ROOT).expanduser())
+    if s and s["php"]:
+        a.php = s["php"]
+        print(f"memakai PHP {a.php}, sama dengan situs {s['name']}")
+
+
 def cmd_add(kind, a):
+    adopt_php(a)
     if getattr(a, "script_stdin", False):
         a.script_text = sys.stdin.read(MAX_SCRIPT + 1)
     if kind == "worker" and a.procs > 1:

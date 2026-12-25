@@ -36,7 +36,7 @@ Aturan 1 sampai 3 dijaga otomatis oleh `internal/archtest` (gagal di `make check
 | `settings` | nama panel dan tema |
 | `sites` | situs nginx: daftar, tambah/hapus, konfigurasi dan templat, parser kebijakan nginx, basic-auth dan IP, domain tambahan, `.env`, log dan trafik, akses publik sementara, pasang cepat dan kloning |
 | `domain` | akhiran domain lokal: periksa, ganti, selesaikan, batalkan |
-| `deploy` | langkah deploy per situs dan penerima webhook GitHub (listener terpisah) |
+| `deploy` | langkah deploy per situs, kunci deploy, penyiapan Laravel, dan penerima webhook GitHub (listener terpisah) |
 | `databases` | MariaDB/MySQL/PostgreSQL: buat, hapus, dump, restore, unggah, konfigurasi, user dan hak, kata sandi root, pindah versi mesin |
 | `redis` | penelusur kunci Redis |
 | `backup` | jadwal dan lokasi backup, daftar, ekstrak, pembersihan, pulihkan dari backup |
@@ -113,8 +113,10 @@ cli/labcli/
   cli.py             SATU-SATUNYA tabel perintah: build_parser() dan HANDLERS
   db*.py             database, user dan hak, pengaturan server, pindah versi mesin
   site.py nginx.py apache.py public.py domain.py          situs, akses publik, akhiran domain
+  siteroots.py sitesrc.py detect.py                       folder dan PHP tiap situs, sumber situs (folder, Git), pengenalan jenis proyek
   php*.py ext.py ini.py composer.py runtime.py            PHP dan runtime
   deploy.py install.py projects.py laravel.py             deploy, pasang cepat, proyek aplikasi
+  gitrepo.py laravelsetup.py                              git dengan kunci deploy dan sidik jari server, penyiapan awal Laravel
   worker.py cronspec.py launchd.py autosched.py           tugas dan jadwal di launchd
   backup*.py restore*.py setup.py uninstall*.py           backup, pemulihan, pasang ulang, copot
   update*.py autoupdate.py pkg*.py                        pembaruan dan paket Homebrew

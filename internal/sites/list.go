@@ -211,8 +211,8 @@ func listSites(a *core.App) []SiteInfo {
 
 func SiteAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
-		Name, Target, PHP string
-		Apache            bool
+		Name, Target, PHP        string
+		Apache, WordPress, Build bool
 	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
@@ -222,17 +222,28 @@ func SiteAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		return
 	}
 	target, err := a.ValidTarget(in.Target)
+	if err != nil && in.Build { // a build folder that does not exist yet: lab makes it
+		if t, ok := buildTarget(a, in.Target); ok {
+			target, err = t, nil
+		}
+	}
 	if err != nil {
 		core.WriteError(w, 400, err.Error())
 		return
 	}
 	args := []string{"site", "add", in.Name, target}
+	if in.Build {
+		args = append(args, "--build")
+	}
 	if in.PHP != "" {
 		if !core.ValidPHP(in.PHP) || core.NumRE.MatchString(target) {
 			core.WriteError(w, 400, "versi PHP tidak valid, atau PHP butuh folder (bukan port)")
 			return
 		}
 		args = append(args, "--php", in.PHP)
+		if in.WordPress && !in.Apache { // run every .php file, not only index.php; Apache already does
+			args = append(args, "--wordpress")
+		}
 	}
 	if in.Apache {
 		if core.NumRE.MatchString(target) {
@@ -259,7 +270,10 @@ func forget(a *core.App, name string) {
 
 func SiteRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name := r.PathValue("name")
-	var in struct{ Confirm string }
+	var in struct {
+		Confirm           string
+		Folder, Permanent bool // delete the project folder too; Permanent when there is no room to keep it first
+	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
@@ -272,6 +286,14 @@ func SiteRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	if !a.RequireStepUp(w, ss) {
+		return
+	}
+	if in.Folder { // a large folder on another disk is copied first, which can take longer than the limit for quick actions
+		args := []string{"site", "remove", name, "--delete-folder"}
+		if in.Permanent {
+			args = append(args, "--permanent")
+		}
+		core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "site_remove_folder", name, args, "", func() { forget(a, name) }))
 		return
 	}
 	res := a.Mutate([]string{"site", "remove", name}, "")

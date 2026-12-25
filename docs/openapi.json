@@ -2290,6 +2290,116 @@
         "x-token": false
       }
     },
+    "/api/deploy/host/accept": {
+      "post": {
+        "operationId": "post_api_deploy_host_accept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "fingerprint": {
+                    "type": "string"
+                  },
+                  "host": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/deploy/host/check": {
+      "post": {
+        "operationId": "post_api_deploy_host_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "host": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "operate"
+      }
+    },
+    "/api/deploy/key": {
+      "get": {
+        "operationId": "get_api_deploy_key",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "site",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      },
+      "post": {
+        "operationId": "post_api_deploy_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "site": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "operate"
+      }
+    },
     "/api/docker": {
       "get": {
         "operationId": "get_api_docker",
@@ -5677,6 +5787,9 @@
                   "apache": {
                     "type": "boolean"
                   },
+                  "build": {
+                    "type": "boolean"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -5684,6 +5797,95 @@
                     "type": "string"
                   },
                   "target": {
+                    "type": "string"
+                  },
+                  "wordpress": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "operate"
+      }
+    },
+    "/api/sites/folders": {
+      "get": {
+        "operationId": "get_api_sites_folders",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
+    "/api/sites/git": {
+      "post": {
+        "operationId": "post_api_sites_git",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "php": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/sites/new": {
+      "post": {
+        "operationId": "post_api_sites_new",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "apache": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "php": {
                     "type": "string"
                   }
                 },
@@ -5701,6 +5903,41 @@
         "x-level": "full",
         "x-token": true,
         "x-token-scope": "operate"
+      }
+    },
+    "/api/sites/replaced": {
+      "post": {
+        "operationId": "post_api_sites_replaced",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/auth": {
@@ -5979,6 +6216,45 @@
         "x-token-scope": "full"
       }
     },
+    "/api/sites/{name}/deploy/key": {
+      "post": {
+        "operationId": "post_api_sites_name_deploy_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "use": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
     "/api/sites/{name}/env": {
       "get": {
         "operationId": "get_api_sites_name_env",
@@ -6035,6 +6311,29 @@
         },
         "x-level": "full",
         "x-token": false
+      }
+    },
+    "/api/sites/{name}/folder": {
+      "get": {
+        "operationId": "get_api_sites_name_folder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sites/{name}/hook": {
@@ -6128,6 +6427,66 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/sites/{name}/laravel": {
+      "get": {
+        "operationId": "get_api_sites_name_laravel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      },
+      "post": {
+        "operationId": "post_api_sites_name_laravel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "db": {
+                    "type": "string"
+                  }
+                },
                 "type": "object"
               }
             }
@@ -6302,6 +6661,12 @@
                 "properties": {
                   "confirm": {
                     "type": "string"
+                  },
+                  "folder": {
+                    "type": "boolean"
+                  },
+                  "permanent": {
+                    "type": "boolean"
                   }
                 },
                 "type": "object"

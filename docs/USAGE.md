@@ -91,14 +91,39 @@ Panel tidak berjalan sebagai root. Beberapa fitur meminta kata sandi login Mac u
 Setiap situs dilayani nginx dan dapat diakses di `https://<nama>.lab` dengan sertifikat lokal. Berkasnya ada di `wwwroot/<nama>`.
 
 ## Menambah situs
-Menu **Website** lalu **Tambah situs**. Pilih jenis:
-- **PHP**: Laravel, WordPress, atau PHP biasa; pilih versi PHP.
-- **Statis**: HTML, CSS, JS.
-- **Proxy**: meneruskan ke aplikasi lokal (Node, Go, Python, container) pada port tertentu.
+Menu **Website** lalu **Tambah situs**. Pilih dari mana kodenya datang:
+- **Folder baru**: panel membuat folder di `wwwroot` berisi satu halaman contoh. Hapus halaman itu, lalu taruh kode Anda di sana.
+- **Folder yang ada**: pilih folder di `wwwroot` yang belum menjadi situs. Jenis proyek (Laravel, WordPress, PHP, statis, atau perlu di-build), folder yang dilayani, dan versi PHP dikenali sendiri; semuanya bisa Anda ubah.
+- **Repositori Git**: panel mengklon kodenya lalu membuat situsnya. Lihat bagian berikutnya.
+- **Aplikasi di port**: memberi alamat dan HTTPS pada aplikasi yang sudah berjalan sendiri (Node, Go, Python, container).
 
 Nama situs hanya huruf kecil, angka, dan tanda hubung. Nama sistem (misalnya `panel`, `db`) tidak dapat dipakai.
 
 Untuk situs yang membutuhkan `.htaccess`, centang **Layani dengan Apache** (Apache harus sudah dipasang dan menyala di menu Aplikasi).
+
+## Situs dari repositori Git
+Repositori publik memakai alamat `https://host/org/proyek`. Repositori privat memakai `git@host:org/proyek`. Alamat yang memuat kata sandi atau token ditolak.
+
+Repositori privat butuh dua hal sebelum klon pertama. Dialognya memandu keduanya:
+
+1. **Kunci deploy.** Tekan **Buat kunci deploy**, lalu tempel kunci publiknya di pengaturan repositori: **Settings > Deploy keys** di GitHub, **Settings > Repository > Deploy keys** di GitLab. Cukup akses baca. GitHub menolak satu kunci di dua repositori; untuk repositori kedua tekan **Buat kunci khusus situs ini**.
+2. **Sidik jari server.** Cocokkan yang tampil dengan yang diumumkan penyedianya, lalu tekan **Terima sidik jari**. Untuk github.com dan gitlab.com panel sudah mencocokkannya. Bila suatu hari servernya memakai kunci lain, klon dan `git pull` berhenti sampai Anda menerima yang baru.
+
+- Panel memakai kuncinya sendiri, bukan kunci SSH akun Mac Anda. Kunci privatnya disimpan di `~/.config/macminiops/deploy` dan tidak pernah ditampilkan.
+- Klon berjalan di latar belakang, dan dihentikan bila lewat 20 menit atau 2 GB. Bila gagal, folder yang baru dibuat dibersihkan dan Anda bisa mencoba lagi dengan nama yang sama.
+- Submodule dan berkas Git LFS tidak ikut diambil. Hook di repositori tidak dijalankan.
+- Kode yang berjalan sebagai proses sendiri (misalnya Express atau Go) tetap diklon, tetapi situsnya belum dibuat. Jalankan lewat **Worker dan cron**, lalu tambah situs dengan sumber **Aplikasi di port**.
+- Kode yang diklon dijalankan sebagai akun Mac Anda. Klon hanya repositori yang Anda percaya.
+
+Repositori yang Anda klon sendiri lewat Terminal tetap memakai kunci SSH akun Mac Anda. Kartu **Kunci deploy** di tab Deploy memindahkannya ke kunci milik panel, atau mengembalikannya. Kunci deploy tidak ikut backup: sesudah pasang ulang, kartu itu meminta Anda membuat kunci baru dan menempelnya lagi di repositori.
+
+## Menyiapkan proyek Laravel
+Proyek Laravel yang baru diklon atau disalin belum bisa dibuka: belum ada `.env`, database, dan dependensinya. Kartu **Siapkan proyek Laravel** di tab Deploy menampilkan langkah yang sudah dan belum selesai, lalu mengerjakan sisanya: `.env` dari `.env.example`, database baru, `composer install`, `APP_KEY`, migrasi, dan `storage:link`.
+
+- `.env` yang sudah ada tidak ditimpa. `APP_KEY` dan database yang sudah Anda isi tidak diganti.
+- Database di server lain, misalnya karena `.env`-nya disalin dari produksi, tidak dimigrasi otomatis. Bila memang perlu, jalankan **php artisan migrate** di **Langkah deploy**.
+- Bila sebuah langkah gagal, perbaiki sebabnya lalu tekan lagi. Langkah yang sudah selesai tidak diulang.
+- Bila tampilannya memakai Vite, jalankan install dan build di **Langkah deploy** sesudahnya.
 
 ## Pasang cepat
 Tombol **Pasang cepat** membuat proyek Laravel atau WordPress lengkap: folder, database baru, berkas `.env` atau `wp-config.php`, dan situsnya. Anda dapat memilih MariaDB atau MySQL. Bila gagal di tengah, semua yang baru dibuat dibersihkan otomatis.
@@ -113,7 +138,7 @@ Versi runtime (Go, Python, Node) dapat dipilih; kosong berarti versi default dar
 
 Tab **Deploy** mengenali proyek ini: Go menjalankan `go build`, Python `pip install -r requirements.txt`, Next.js install dan build dengan pnpm atau npm, lalu **Mulai ulang aplikasi (worker)** menjalankan ulang workernya. Menghapus situs ikut menghentikan dan menghapus workernya. Log aplikasi ada di menu **Worker dan cron**.
 
-Untuk proyek yang sudah ada, gunakan **Tambah situs** jenis Proxy dan buat workernya sendiri di **Worker dan cron**.
+Untuk proyek yang sudah ada, buat workernya sendiri di **Worker dan cron**, lalu **Tambah situs** dengan sumber **Aplikasi di port**.
 
 ## Domain lokal (akhiran situs)
 
@@ -156,7 +181,7 @@ Klik nama situs untuk membuka tab:
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan) |
 | Trafik | Ringkasan log akses: permintaan, data terkirim, halaman dan IP teratas |
-| Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi; juga webhook GitHub |
+| Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga penyiapan Laravel, kunci deploy, dan webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik sementara (lihat di bawah) |
@@ -178,7 +203,9 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 
 ## Menjeda dan menghapus
 - **Jeda** menonaktifkan situs tanpa menghapus berkas. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
-- **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya; folder proyek tidak dihapus. Anda harus mengetik ulang nama situs.
+- **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya. Anda harus mengetik ulang nama situs.
+- Folder proyek dan databasenya tetap ada. Centang **Hapus juga foldernya** untuk ikut membuang foldernya: folder itu dipindah ke `backup/replaced`, dan bisa dikembalikan atau dihapus permanen di **Tambah situs > Folder yang ada**. Bila ruang disk tidak cukup untuk menyimpannya, dialognya menyebut bahwa folder itu langsung dihapus permanen.
+- Folder yang masih dipakai situs lain, worker, atau cron, dan folder di luar `wwwroot`, tidak bisa ikut dihapus.
 - Menjeda atau menghapus situs juga menutup akses publiknya.
 - Situs sistem tidak dapat dijeda atau dihapus.
 
@@ -201,6 +228,7 @@ Dengan webhook, setiap push ke branch pilihan Anda menjalankan langkah deploy ya
 - Tanda tangan setiap permintaan diperiksa. Yang tidak sah dijawab 404, lalu 429 setelah 5 kali dalam 15 menit. Yang sah selalu diterima.
 - Push yang datang saat deploy sedang berjalan dijalankan sekali sesudahnya. Push yang belum selesai saat panel dimulai ulang dilanjutkan, selama belum lewat 24 jam.
 - Push ke situs yang dijeda tidak dijalankan.
+- Worker antrean Laravel tetap menjalankan kode lama sampai diberi tahu. Sertakan langkah `php artisan queue:restart`; panel mencentangnya sendiri bila proyek ini punya worker antrean.
 
 # Database
 
@@ -361,7 +389,7 @@ Setiap backup berisi:
 - `config.tar.gz`: php.ini, pool PHP, my.cnf, dnsmasq, dan LaunchAgent. Berkas konfigurasi yang tampak memuat rahasia tidak ikut dan namanya disebut di manifest;
 - `SHA256SUMS`: daftar kontrol untuk memeriksa keutuhan.
 
-Yang sengaja tidak ikut: kunci privat SSH, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
+Yang sengaja tidak ikut: kunci privat SSH, kunci deploy Git, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
 
 ## Rahasia terenkripsi (opsional, sangat disarankan)
 Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya:
@@ -961,8 +989,13 @@ lab firewall confirm                # tahan perubahan yang menunggu pengembalian
 
 ## Website
 ```
-lab site add <nama> <folder|port> [--php 8.4] [--wordpress] [--apache]
-lab site list | remove <nama>
+lab site add <nama> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
+lab site new <nama> [--php 8.4] [--apache]   # folder baru berisi halaman contoh
+lab site clone <nama> <url> [--branch main] [--php 8.4|none]   # dari repositori git
+lab site folders                             # folder di wwwroot yang belum menjadi situs (JSON)
+lab site list | remove <nama> [--delete-folder [--permanent]]
+lab site replaced list                       # folder yang pernah dihapus bersama situsnya
+lab site replaced restore|purge <id>         # kembalikan / hapus permanen
 lab site enable|disable <nama>               # aktifkan / jeda
 lab site cert <nama>                         # terbitkan ulang sertifikat
 lab siteclone <asal> <tujuan> [--with-db]
@@ -970,6 +1003,11 @@ lab appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
 lab deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
 lab deploy run <nama> <langkah,langkah>
+lab deploy key [--create] [--site <nama>]    # kunci publik untuk ditempel di repositori privat
+lab deploy host <host> [--accept SHA256:...] # sidik jari server git: lihat, lalu terima
+lab deploy use-key <nama> deploy|account     # kunci yang dipakai git pull situs ini
+lab laravel status <nama>                    # langkah penyiapan yang sudah dan belum (JSON)
+lab laravel setup <nama> [--db mariadb|mysql|pgsql]
 ```
 
 ### Apache (opsional, untuk `.htaccess`)
@@ -1070,6 +1108,8 @@ lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourl
 lab worker|job list | status | restart | remove | logs
 lab worker|job enable <nama>                                        # nyalakan yang tersimpan mati (hasil pemulihan)
 ```
+
+Tanpa `--php`, tugas PHP baru memakai versi PHP situs pemilik foldernya. Di luar folder situs dipakai PHP bawaan Homebrew. Tugas yang sudah ada tidak berubah.
 
 **Tipe tugas**
 
@@ -1422,7 +1462,7 @@ Agar tetap aman, berkas diperiksa sebelum dijalankan. Hanya opsi yang dikenal pa
 Untuk membuka aplikasi container lewat HTTPS, buat situs **Proxy** ke port tersebut di menu Website.
 
 ## Image
-Tab **Image**: tarik image (nama huruf kecil, tag boleh huruf besar, mis. `nginx:1.27`), hapus image, dan buang image tanpa nama (sisa build) dengan **Bersihkan tak terpakai**.
+Tab **Image**: tarik image (nama huruf kecil, tag boleh huruf besar, mis. `nginx:1.27`), hapus image, dan buang image tanpa nama (sisa build) dengan **Bersihkan sisa build**.
 
 ## Lokasi data Docker
 
@@ -1496,7 +1536,7 @@ Dari Terminal: `lab docker app list|versions|inspect|install|remove|source`.
 - **Docker tidak hidup lagi setelah Mac dimulai ulang**: kartu **Nyala otomatis** di bagian atas halaman Docker mengatur apakah Docker (VM Colima, 4 GB RAM) naik sendiri setelah Anda login di Mac. Secara bawaan **nonaktif** agar RAM tidak terpakai tanpa perlu. Aktifkan bila Anda menjalankan container yang harus selalu hidup. Pengaturan ini tidak menyalakan atau mematikan Docker saat ini, dan meminta verifikasi ulang. Dari Terminal: `lab service autostart docker on|off|status`.
 - **Docker belum berjalan**: tekan **Nyalakan Docker** di halaman Docker (start pertama bisa beberapa menit); log ada di menu Aplikasi dan `~/Library/Logs/colima.log`.
 - **Compose ditolak kebijakan**: pesan menyebut layanan dan baris yang melanggar; ubah berkas sesuai daftar di atas.
-- **Disk VM penuh**: di tab Image, hapus image yang tidak Anda pakai lagi lewat **Hapus** di barisnya. **Bersihkan tak terpakai** hanya membuang image tanpa nama. Cache build lama dibersihkan di **Sistem > Ruang disk**.
+- **Disk VM penuh**: di tab Image, hapus image yang tidak Anda pakai lagi lewat **Hapus** di barisnya. **Bersihkan sisa build** hanya membuang image tanpa nama. Cache build lama dibersihkan di **Sistem > Ruang disk**.
 
 # Proxy dan Cloudflare WARP
 
@@ -1802,6 +1842,7 @@ Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan
 | Paket Homebrew lain | | `lab restore packages` | dari tap pihak ketiga | daftar paket |
 | Situs | | **Pulihkan dari backup** di panel | | berkas (tanpa `node_modules`, `dist`, `.env`) |
 | Kata sandi database, `.env` | | ikut dipulihkan dengan kunci `age` | simpan kuncinya | hanya bila kunci publik `age` diatur |
+| Kunci deploy Git | | | buat lagi di tab **Deploy** situsnya, lalu tempel di repositori | tidak |
 | Akun VPN di tab Proxy | | | tempel lagi, atau buka dengan kunci `age` | hanya bila kunci publik `age` diatur |
 | Cloudflare WARP, Semua aplikasi | | | dari tab Proxy, lihat "Tab Proxy" di bawah | tidak |
 | Worker dan cron | | **Pulihkan dari backup**, atau `lab setup workers` setelah uninstall tingkat 2 | nyalakan setelah diperiksa | definisi dan skrip |

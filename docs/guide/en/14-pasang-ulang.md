@@ -11,6 +11,7 @@ This chapter covers three situations: a new Mac, the same Mac after `lab uninsta
 | Other Homebrew packages | | `lab restore packages` | from third-party taps | package list |
 | Sites | | **Restore from backup** in the panel | | files (without `node_modules`, `dist`, `.env`) |
 | Database passwords, `.env` | | restored together with your `age` key | keep the key safe | only if an `age` public key is set |
+| Git deploy key | | | create it again on the site's **Deploy** tab, then paste it into the repository | no |
 | VPN accounts in the Proxy tab | | | paste again, or open with the `age` key | only when an `age` public key is set |
 | Cloudflare WARP, All apps | | | from the Proxy tab, see "Proxy tab" below | no |
 | Workers and cron jobs | | **Restore from backup**, or `lab setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |

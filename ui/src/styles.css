@@ -1510,6 +1510,12 @@ html { text-size-adjust: 100%; }
 .seg-kinds { display: grid; grid-template-columns: repeat(3, 1fr); }
 .seg-kinds .seg-btn { justify-content: center; text-align: center; padding-inline: 4px; }
 @media (min-width: 560px) { .seg-kinds { grid-template-columns: repeat(5, 1fr); } }
+/* Four site sources in Add site: 2 x 2 on a phone, one row from 560 px. */
+.seg-src { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 560px) { .seg-src { grid-template-columns: repeat(4, 1fr); } }
+.stack > .seg.seg-src { align-self: stretch; }
+/* Deploy key and server fingerprint inside a form: set apart from the fields around them. */
+.git-access { gap: var(--s4); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 /* Tautan di tengah kalimat: bidang sentuhnya 44 px tanpa merenggangkan barisnya. */
 @media (pointer: coarse) { .site-quick .linklike { min-height: 44px; margin-block: -12px; } }
 /* Empat tombol per database: 2 x 2 di ponsel, bukan 3 + "Hapus" sendirian di baris kedua. */

@@ -196,6 +196,7 @@ var noStepUp = map[string]string{
 	"/api/settings": "nama dan tema", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
 
 	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses",
+	"/api/sites/new": "menambah", "/api/deploy/key": "membuat kunci sekali; yang dijawab hanya kunci publiknya", "/api/deploy/host/check": "membaca",
 	"/api/db": "menambah", "/api/db/{engine}/{name}/dump": "menambah berkas backup",
 	"/api/sys/disk/recount": "membaca", "/api/sys/vol/scan": "membaca", "/api/domain/check": "membaca", "/api/doh/test": "membaca", "/api/warp/ip": "membaca",
 	"/api/firewall/confirm": "langkah pelindung setelah aturan yang sudah diverifikasi", "/api/warp/connect": "sakelar koneksi", "/api/warp/disconnect": "sakelar koneksi",
@@ -242,6 +243,11 @@ var stepUpSamples = map[string]string{
 	"/api/composer/{action}":                        `/api/composer/update {}`,
 	"/api/sites/{name}/deploy":                      `/api/sites/demo/deploy {"steps":["git_pull"]}`,
 	"/api/sites/{name}/hook":                        `/api/sites/demo/hook {"enabled":true,"branch":"main","steps":["git_pull"]}`,
+	"/api/sites/git":                                `/api/sites/git {"name":"baru","url":"https://git.contoh.example/tim/toko.git","branch":"main"}`,
+	"/api/sites/replaced":                           `/api/sites/replaced {"id":"toko-20260101-000000","action":"purge","confirm":"toko"}`,
+	"/api/sites/{name}/laravel":                     `/api/sites/demo/laravel {"db":"mariadb"}`,
+	"/api/sites/{name}/deploy/key":                  `/api/sites/demo/deploy/key {"use":"deploy"}`,
+	"/api/deploy/host/accept":                       `/api/deploy/host/accept {"host":"git.contoh.example","fingerprint":"SHA256:QUFBQSBiYXJpcyBjb250b2ggdW50dWsgdGVzIHNhamE"}`,
 	"/api/backups/delete":                           `/api/backups/delete {"names":["20260101-000000"]}`,
 	"/api/installer":                                `/api/installer {"kind":"go","name":"baru"}`,
 	"/api/redis/get":                                `/api/redis/get {"db":"0","key":"k"}`,
@@ -340,6 +346,9 @@ func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 // Permintaan sah untuk rute tanpa verifikasi ulang yang isiannya juga tidak tercakup nilai umum di fuzz_test.go.
 var plainSamples = map[string]string{
 	"/api/sites":                   `/api/sites {"name":"baru","target":"3000"}`,
+	"/api/sites/new":               `/api/sites/new {"name":"baru","php":"8.4"}`,
+	"/api/deploy/key":              `/api/deploy/key {"site":"demo"}`,
+	"/api/deploy/host/check":       `/api/deploy/host/check {"host":"git.contoh.example"}`,
 	"/api/db":                      `/api/db {"engine":"mysql","name":"baru"}`,
 	"/api/apps/{id}/install":       `/api/apps/mailpit/install {}`,
 	"/api/doh/test":                `/api/doh/test {"provider":"cloudflare"}`,

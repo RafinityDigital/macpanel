@@ -23,6 +23,24 @@ const joblog: Record<string, string> = {
   // addsite.sh
   "joblog.site.apache_off": "catatan: Apache belum jalan (nyalakan dari Aplikasi atau: lab service start httpd)",
 
+  // site sources
+  "joblog.source.clone": "== klon repositori ==",
+  "joblog.source.clone_undone": "dibatalkan: folder yang baru diklon dibersihkan",
+  "joblog.source.new_undone": "dibatalkan: folder yang baru dibuat dibersihkan",
+  "joblog.source.move_undone": "dibatalkan: foldernya masih utuh di {a}",
+  "joblog.source.submodule": "catatan: submodule repositori ini tidak ikut diambil",
+  "joblog.source.lfs": "catatan: berkas Git LFS repositori ini tidak ikut diambil, hanya penunjuknya",
+  "joblog.source.none_kept": "tidak ada folder yang disimpan",
+
+  // Laravel setup
+  "joblog.larasetup.done": "== {a}: sudah ==",
+  "joblog.larasetup.own": "== {a}: diatur sendiri, tidak diubah ==",
+  "joblog.larasetup.env": "-- .env dibuat dari {a}",
+  "joblog.larasetup.sqlite": "-- berkas SQLite dibuat",
+  "joblog.larasetup.db_made": "-- database {a} ({b}) dibuat dan ditulis ke .env",
+  "joblog.larasetup.db_reused": "-- database {a} ({b}) yang masih kosong dipakai dan ditulis ke .env",
+  "joblog.larasetup.db_undone": "dibatalkan: database yang baru dibuat dihapus lagi",
+
   // backup.sh
   "joblog.backup.engine_missing": "{a} belum dipasang; tidak ada yang di-dump",
   "joblog.backup.s2": "[2/7] MySQL dan MariaDB dump",
@@ -93,6 +111,9 @@ const joblog: Record<string, string> = {
   "joblog.deploy.no_git": "bukan repo git",
   "joblog.deploy.step_failed": "-- {a}: gagal (kode {b})",
   "joblog.deploy.waiting": "menunggu deploy lain untuk situs ini selesai…",
+  "joblog.deploy.pull_failed": "-- git_pull: gagal",
+  "joblog.deploy.reason": "sebab: {a}",
+  "joblog.deploy.no_workers": "proyek ini tidak punya worker",
 
   // aplikasi Docker
   "joblog.docker.retry_layers": "percobaan {a}/{b} gagal (biasanya jaringan memutus unduhan); lapisan yang sudah jadi tersimpan",
@@ -264,6 +285,7 @@ const joblog: Record<string, string> = {
   "joblog.sys.still_running": "SIGTERM terkirim ke {a} ({b}) tetapi proses belum berhenti; coba lagi nanti",
   "joblog.worker.never_on": "dihapus: {a} (belum pernah dinyalakan)",
   "joblog.worker.log_kept": "dihapus: {a} (log dipertahankan)",
+  "joblog.worker.site_php": "memakai PHP {a}, sama dengan situs {b}",
 
   // pembaruan
   "joblog.upd.npm": "rencana: {a} -> npm install {b} (tanpa skrip) -> {c} -> uji sehat -> rollback bila gagal",

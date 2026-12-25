@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 SANDBOX = "/usr/bin/sandbox-exec"
 
 HEAD = '#!/bin/bash\necho "$(basename "$0") $*" >> "$STUB/calls"\n'
+HOSTKEY = "QUFBQSBrdW5jaSBob3N0IHRpcnVhbiB1bnR1ayB0ZXM="  # not a real key; just valid base64
 NGINX = r"""if [ "$1" = -s ]; then [ ! -f "$STUB/reload-fail" ]; exit; fi
 [ -f "$STUB/nginx-t-fail" ] && { echo "nginx: [emerg] gagal sengaja" >&2; exit 1; }
 for f in "$MACPANEL_HOME"/server/nginx/sites/*.conf "$MACPANEL_HOME"/server/nginx/public/*.conf; do
@@ -29,6 +30,7 @@ for f in "$MACPANEL_HOME"/server/nginx/sites/*.conf "$MACPANEL_HOME"/server/ngin
 done
 echo "nginx: configuration file test is successful" >&2"""
 MKCERT = r"""[ -f "$STUB/mkcert-slow" ] && sleep 20
+[ -f "$STUB/mkcert-stubborn" ] && { trap '' INT TERM; sleep 1.5; }
 [ -f "$STUB/mkcert-fail" ] && { echo "ERROR: mkcert gagal sengaja" >&2; exit 1; }
 pem="$2"; key="$4"; shift 4
 echo "cert:$*" > "$pem"; echo key > "$key"
@@ -47,8 +49,12 @@ case "$*" in
     [ -f "$STUB/composer-fail" ] && { echo "curl error 28 (sengaja)" >&2; exit 1; }
     [ -f "$STUB/composer-noenv" ] && exit 0
     printf 'APP_URL=http://localhost\nDB_CONNECTION=sqlite\n# DB_HOST=127.0.0.1\n# DB_DATABASE=laravel\n' > "$d/.env"; echo '{}' > "$d/composer.json";;
+  "artisan migrate:status"*) [ -f vendor/migrated ] || { echo "Migration table not found." >&2; exit 1; }; echo "  0001_users ........ [1] Ran";;
   "artisan migrate"*) [ -f "$STUB/migrate-slow" ] && sleep 20
-    [ -f "$STUB/migrate-fail" ] && { echo "SQLSTATE[HY000] (sengaja)" >&2; exit 1; }; echo "migrated";;
+    [ -f "$STUB/migrate-fail" ] && { echo "SQLSTATE[HY000] (sengaja)" >&2; exit 1; }; [ -d vendor ] && touch vendor/migrated; echo "migrated";;
+  *"/composer install"*) [ -f "$STUB/composer-fail" ] && { echo "curl error 28 (sengaja)" >&2; exit 1; }; mkdir -p vendor; echo "<?php" > vendor/autoload.php;;
+  "artisan key:generate"*) sed -i '' 's/^APP_KEY=.*/APP_KEY=base64:kunci-tiruan/' .env; echo "Application key set successfully.";;
+  "artisan storage:link"*) ln -s ../storage/app/public public/storage; echo "link";;
   *"echo PHP_VERSION;"*) startup "$*"; printf '%s' "$v.99";;
   *"ini_get('extension_dir')"*) startup "$*"; printf '%s' "$so";;
   *-m) startup "$*"; printf '[PHP Modules]\nCore\njson\n'
@@ -101,12 +107,25 @@ $table_prefix = 'wp_';
 require_once ABSPATH . 'wp-settings.php';
 EOF
 /usr/bin/tar -czf "$out" -C "$d" wordpress"""
+# Fake SSH server: refuses when the deploy key is not in its arguments, then runs git-upload-pack on the $STUB/repos folder.
+SSH = r"""[ -f "$STUB/ssh-deny" ] && { echo "git@git.contoh.example: Permission denied (publickey)." >&2; exit 255; }
+[ -f "$STUB/ssh-changed" ] && { echo "Host key verification failed." >&2; exit 255; }
+[ -f "$STUB/ssh-slow" ] && sleep 30
+case "$*" in *"/.config/macminiops/deploy/"*) ;; *) echo "kunci lain dipakai" >&2; exit 255;; esac
+for last in "$@"; do :; done
+cd "$STUB/repos" && eval "/usr/bin/git upload-pack ${last#git-upload-pack }" """
+KEYSCAN = r"""[ -f "$STUB/keyscan-down" ] && exit 1
+for h in "$@"; do :; done
+echo "# $h:22 SSH-2.0-tiruan" >&2
+cat "$STUB/hostkey" 2>/dev/null | sed "s/^HOST/$h/" """
 STUBS = {
     "bin/nginx": NGINX,
+    "bin/ssh": SSH,
     "bin/mkcert": MKCERT,
     "bin/pgrep": '[ -f "$STUB/nginx-up" ]',
     "bin/brew": BREW,
     "bin/composer": "exit 0",
+    "bin/php": "exit 0",
     "bin/mise": MISE,
     "opt/httpd/bin/httpd": HTTPD,
 }
@@ -143,6 +162,8 @@ class Box:
             self.fpm(v)
         script(self.stub / "bin/pgrep", STUBS["bin/pgrep"])  # dipanggil Python dengan jalur mutlak /usr/bin/pgrep
         script(self.stub / "bin/curl", CURL)
+        script(self.stub / "bin/ssh-keyscan", KEYSCAN)
+        (self.stub / "hostkey").write_text(f"HOST ssh-ed25519 {HOSTKEY}\n")
         (self.stub / "nginx-up").touch()
         add = self.ops / "scripts/addsite.sh"
         add.write_text((REPO / "cli/addsite.sh").read_text().replace("/opt/homebrew", str(self.brew)))
@@ -249,6 +270,35 @@ class Box:
                 if p.is_file() and not p.is_symlink():
                     out[str(p.relative_to(self.tmp))] = p.read_bytes()
         return out
+
+    def repo(self, path, files, branch="main", links=()):
+        """A repository "on the internet": https://git.contoh.example/<path> and git@git.contoh.example:<path>. Returns its work tree for later commits."""
+        work, bare = self.stub / "kerja" / path, self.stub / "repos" / path
+        bare.parent.mkdir(parents=True, exist_ok=True)
+        work.mkdir(parents=True)
+        self.git(work, "init", "-q", "-b", branch)
+        for rel, target in links:
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
+            (work / rel).symlink_to(target)
+        self.git(self.stub, "init", "-q", "--bare", "-b", branch, bare)
+        self.git(work, "remote", "add", "origin", bare)
+        self.push(work, files)
+        return work
+
+    def push(self, work, files):
+        for rel, text in files.items():
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
+            (work / rel).write_text(text)
+        self.git(work, "add", "-A")
+        self.git(work, "commit", "-q", "-m", "ubah")
+        self.git(work, "push", "-q", "origin", "HEAD")
+
+    def git(self, cwd, *args):
+        who = ("-c", "user.name=Penguji", "-c", "user.email=penguji@contoh.example", "-c", "commit.gpgsign=false")
+        env = self.env() | {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "PATH": "/usr/bin:/bin"}
+        r = subprocess.run(["/usr/bin/git", *who, *map(str, args)], cwd=cwd, env=env, capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        return r.stdout.strip()
 
     def project(self, name, kind="php"):
         """Folder proyek di wwwroot: php (Laravel: public/index.php + artisan), static (index.html), atau wp (index.php di akar)."""

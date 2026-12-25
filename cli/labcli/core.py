@@ -125,9 +125,30 @@ APPS_DIR = ROOT / "wwwroot"
 LABBIN = str(OPS / "scripts/lab")
 
 
+CHILD_GRACE = 15  # seconds; shorter than StopGrace in internal/core/runner.go, after which the panel ends the whole group
+
+
+def run_child(cmd, inp=None, timeout=None, **kw):
+    """subprocess.run, except when we are told to stop (Ctrl+C, a job that ran out of time). The child got the same signal and may be undoing
+    its own work, so it gets time to finish. subprocess.run would SIGKILL it at once and leave half a site behind."""
+    with subprocess.Popen(cmd, **kw) as p:
+        try:
+            out, err = p.communicate(inp, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            raise
+        except BaseException:
+            try:
+                p.communicate(timeout=CHILD_GRACE)
+            except subprocess.TimeoutExpired:
+                p.kill()
+            raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
 def lab(*args, inp=None, timeout=900):
-    r = subprocess.run([LABBIN, *args], env=ENV, text=True, capture_output=True, input=inp, timeout=timeout)
-    return r
+    pipe = subprocess.PIPE
+    return run_child([LABBIN, *args], inp, timeout, env=ENV, text=True, stdin=None if inp is None else pipe, stdout=pipe, stderr=pipe)
 
 
 def need(r, what):
@@ -173,4 +194,4 @@ def sh(cmd, check=False, **kw):
 def stream(cmd, cwd=None, env=None, stdin=None):
     """Jalankan perintah dengan keluaran langsung ke terminal; mengembalikan kode keluar."""
     sys.stdout.flush()  # di job panel stdout berupa pipa: tanpa ini teks kita muncul SESUDAH keluaran perintahnya
-    return subprocess.run(cmd, env=env or ENV, cwd=cwd, stdin=stdin).returncode
+    return run_child(cmd, env=env or ENV, cwd=cwd, stdin=stdin).returncode

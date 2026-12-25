@@ -51,6 +51,8 @@ from labcli.firewall import firewall_cmd
 from labcli.ini import ini_get, ini_set
 from labcli.install import app_install, site_clone
 from labcli.laravel import run as laravel_run
+from labcli.laravelsetup import ENGINES as LARAVEL_ENGINES
+from labcli.laravelsetup import run as laravel_setup
 from labcli.nginx import nginx
 from labcli.php import php
 from labcli.phpdefault import php_default
@@ -65,7 +67,7 @@ from labcli.securedns import PROVIDERS as DOH_PROVIDERS
 from labcli.securedns import doh_cmd
 from labcli.services import app, service
 from labcli.setup import setup_cmd
-from labcli.site import site
+from labcli.sitesrc import run as site
 from labcli.sysinfo import sysx
 from labcli.tailscale import tailscale_cmd
 from labcli.tun import tun_cmd
@@ -144,8 +146,12 @@ def reg_db(top):
 
 
 def reg_laravel(top):
-    s = top.add_parser("laravel", help="proyek Laravel: deteksi dan saran cron scheduler / worker queue (hanya membaca)").add_subparsers(dest="act", required=True)
+    s = top.add_parser("laravel", help="proyek Laravel: deteksi, saran cron scheduler / worker queue, dan penyiapan awal").add_subparsers(dest="act", required=True)
     s.add_parser("detect", help="daftar proyek Laravel di nginx beserta saran (JSON)")
+    s.add_parser("status", help="langkah penyiapan yang sudah dan belum (JSON, hanya membaca)").add_argument("site")
+    q = s.add_parser("setup", help=".env, database, composer install, APP_KEY, migrasi, storage:link; yang sudah ada tidak diubah")
+    q.add_argument("site")
+    q.add_argument("--db", choices=LARAVEL_ENGINES, help="mesin database bila .env belum menunjuk ke database (bawaan: menurut DB_CONNECTION)")
 
 
 def reg_domain(top):
@@ -199,7 +205,26 @@ def reg_sys(top):
     p.add_argument("--php", choices=PHPS)
     p.add_argument("--wordpress", action="store_true")
     p.add_argument("--apache", action="store_true", help="layani lewat Apache (.htaccess) di belakang nginx")
-    s.add_parser("remove").add_argument("name")
+    p.add_argument("--build", action="store_true", help="folder hasil build yang belum ada dibuatkan, berisi halaman penunjuk")
+    q = s.add_parser("remove")
+    q.add_argument("name")
+    q.add_argument("--delete-folder", dest="delete_folder", action="store_true", help="pindahkan juga folder proyeknya ke backup/replaced (hanya di wwwroot, tidak dipakai yang lain)")
+    q.add_argument("--permanent", action="store_true", help="dengan --delete-folder: hapus langsung bila ruang untuk salinannya tidak cukup")
+    q = s.add_parser("new", help="situs baru dengan folder baru di wwwroot, berisi halaman contoh")
+    q.add_argument("name")
+    q.add_argument("--php", choices=PHPS, help="situs PHP (folder public/); tanpa ini situs statis")
+    q.add_argument("--apache", action="store_true")
+    q = s.add_parser("clone", help="situs baru dari repositori git: https://host/path atau git@host:path")
+    q.add_argument("name")
+    q.add_argument("url")
+    q.add_argument("--branch", default="", help="bawaan: cabang utama repositorinya")
+    q.add_argument("--php", choices=[*PHPS, "none"], help="bawaan: menurut composer.json dan PHP yang terpasang; none = situs statis")
+    s.add_parser("folders", help="folder di wwwroot yang belum menjadi situs, beserta jenis proyeknya (JSON)")
+    s.add_parser("folder", help="folder proyek sebuah situs dan boleh tidaknya dihapus (JSON)").add_argument("name")
+    r = s.add_parser("replaced", help="folder situs yang pernah dihapus dan masih tersimpan").add_subparsers(dest="ract", required=True)
+    r.add_parser("list")
+    for x, h in (("restore", "kembalikan ke wwwroot"), ("purge", "hapus permanen")):
+        r.add_parser(x, help=h).add_argument("id")
     q = s.add_parser("cert")
     q.add_argument("name")
     q.add_argument("aliases", nargs="*")
@@ -337,6 +362,17 @@ def reg_dev(top):
     q = d.add_parser("run")
     q.add_argument("site")
     q.add_argument("steps")
+    q = d.add_parser("key", help="kunci publik MacPanel untuk ditempel di repositori privat")
+    q.add_argument("--site", default="", help="kunci khusus situs ini (GitHub menolak satu kunci di dua repositori)")
+    q.add_argument("--create", action="store_true", help="buat bila belum ada; yang ada tidak pernah diganti")
+    q.add_argument("--json", action="store_true")
+    q = d.add_parser("host", help="sidik jari server git: lihat, lalu terima sekali")
+    q.add_argument("host")
+    q.add_argument("--accept", default="", metavar="SHA256:...", help="catat sidik jari yang sudah Anda cocokkan")
+    q.add_argument("--json", action="store_true")
+    q = d.add_parser("use-key", help="kunci yang dipakai git pull sebuah situs")
+    q.add_argument("site")
+    q.add_argument("key", choices=["deploy", "account"], help="deploy = kunci deploy MacPanel; account = kunci SSH akun Mac Anda")
     ins = top.add_parser("appinstall")
     ins.add_argument("kind", choices=["laravel", "wordpress", "go", "python", "nextjs"])
     ins.add_argument("--runtime")
@@ -769,7 +805,7 @@ HANDLERS = {
     "db": lambda a: a.f(a),
     "worker": lambda a: run("worker", a),
     "job": lambda a: run("job", a),
-    "laravel": laravel_run,
+    "laravel": lambda a: laravel_run(a) if a.act == "detect" else laravel_setup(a),
     "domain": domain_run,
     "site": site,
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),

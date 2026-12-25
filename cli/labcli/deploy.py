@@ -1,4 +1,4 @@
-"""lab deploy: langkah deploy per situs (git, composer, node, build, restart)."""
+"""lab deploy: deploy steps per site (git, composer, node, build, restart) and the deploy key for private repositories."""
 
 import contextlib
 import fcntl
@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import apache
+from labcli import apache, gitrepo, siteroots, worker
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -52,14 +52,14 @@ def served(name):
 
 
 def project(name):
-    """Folder proyek (satu tingkat di atas public/), harus di bawah ~/MacPanel/wwwroot. Versi PHP dari socket FPM."""
+    """Project folder (above public/ or the build output), which must be under ~/MacPanel/wwwroot. The PHP version comes from the FPM socket."""
     root, t, _ = served(name)
     if meta_of(APPS_DIR / name):
         return (APPS_DIR / name).resolve(), None  # proyek Go/Python/Next.js
     if root is None:
         die("situs ini tidak punya root (bukan situs PHP/statis)")
-    d = root.parent if root.name == "public" else root
     base = (ROOT / "wwwroot").resolve()
+    d = siteroots.project_dir(root, base)
     if base not in d.parents:
         die("folder proyek harus di bawah ~/MacPanel/wwwroot")
     if not d.is_dir():
@@ -83,6 +83,22 @@ def pkg_script(d, name):
         return False
 
 
+MAX_STEPS = 12  # same as maxSteps in internal/deploy/deploy.go and MAX_STEPS in ui/src/pages/Webhook.tsx
+
+# Ticked to begin with on the Deploy tab; queue:restart joins them when the project has a queue worker.
+DEFAULT_ON = {"git_pull", "composer_install", "node_install", "node_build", "fpm_restart"}
+QUEUE_RE = re.compile(r"\bartisan (?:queue:work|queue:listen|horizon)\b")
+
+
+def own_workers(d):
+    """[(name, command)] of active workers whose working folder is exactly this project folder, so "api" never matches "api-2"."""
+    return [(n, cmd) for n, wd, cmd in worker.folders("worker", stored=False) if wd == d]
+
+
+def queue_workers(d):
+    return [n for n, cmd in own_workers(d) if QUEUE_RE.search(cmd)]
+
+
 def available(d, v):
     s = []
     if (d / ".git").exists():
@@ -99,9 +115,16 @@ def available(d, v):
     if node_pm(d) and pkg_script(d, "build"):
         s.append(("node_build", f"{node_pm(d)} run build"))
     if (d / "artisan").exists() and v:
-        s += [("artisan_migrate", "php artisan migrate --force"), ("artisan_optimize", "php artisan optimize")]
+        s += [
+            ("artisan_migrate", "php artisan migrate --force"),
+            ("artisan_storage_link", "php artisan storage:link"),
+            ("artisan_optimize_clear", "php artisan optimize:clear"),
+            ("artisan_optimize", "php artisan optimize"),
+        ]
     if v:
         s.append(("fpm_restart", f"Mulai ulang FPM {v} (bersihkan opcache)"))
+    if (d / "artisan").exists() and v:
+        s.append(("artisan_queue_restart", "php artisan queue:restart"))  # after optimize:clear, which also wipes the restart signal from the cache
     m = meta_of(d)
     if m:
         if m["kind"] == "go":
@@ -109,33 +132,79 @@ def available(d, v):
         if m["kind"] == "python" and (d / "requirements.txt").exists():
             s.append(("pip_install", "pip install -r requirements.txt"))
         s.append(("app_restart", "Mulai ulang aplikasi (worker)"))
+    others = [n for n, _ in own_workers(d) if not (m and n == d.name)]
+    if others:
+        s.append(("workers_restart", f"Mulai ulang worker proyek ini: {', '.join(others)}"))
     return s
 
 
 def deploy_info(name):
     d, v = project(name)
-    info = dict(site=name, dir=str(d), php=v, steps=[dict(id=i, label=l) for i, l in available(d, v)], git=None)
+    on = DEFAULT_ON | ({"artisan_queue_restart"} if queue_workers(d) else set())
+    info = dict(site=name, dir=str(d), php=v, laravel=bool(v and (d / "artisan").is_file()), steps=[dict(id=i, label=l, on=i in on) for i, l in available(d, v)], git=None)
     if (d / ".git").exists():
-        g = lambda *x: sh(["/usr/bin/git", "-C", str(d), *x]).stdout.strip()
-        info["git"] = dict(branch=g("rev-parse", "--abbrev-ref", "HEAD"), commit=g("log", "-1", "--format=%h %s")[:120], dirty=bool(g("status", "--porcelain")), remote=bool(g("remote")))
+        g = lambda *x: sh([gitrepo.GIT, "-C", str(d), *x]).stdout.strip()
+        host, path, ssh = gitrepo.remote(d)
+        keyed = gitrepo.deploy_site(d)
+        info["git"] = dict(
+            branch=g("rev-parse", "--abbrev-ref", "HEAD"),
+            commit=g("log", "-1", "--format=%h %s")[:120],
+            dirty=bool(g("status", "--porcelain")),
+            remote=bool(g("remote")),
+            host=host,
+            path=path,
+            ssh=ssh,
+            deploy_key=bool(keyed),
+            key_lost=bool(keyed and ssh and gitrepo.lacking(host, keyed)),
+        )
     print(dump(info))
+
+
+def pull(d):
+    """git pull. Repositories cloned by the panel use the deploy key; ones set up by hand in Terminal keep using the owner's account key."""
+    if not (d / ".git").exists():
+        print("bukan repo git")
+        return False
+    site = gitrepo.deploy_site(d)
+    if site:
+        why = gitrepo.pull(d, site)
+        if why:
+            print(f"sebab: {why}", flush=True)
+        return not why
+    genv = dict(ENV, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes")
+    return stream([gitrepo.GIT, "-C", str(d), "pull", "--ff-only"], cwd=str(d), env=genv, stdin=subprocess.DEVNULL) == 0
+
+
+def restart_workers(d):
+    names = [n for n, _ in own_workers(d)]
+    if not names:
+        print("proyek ini tidak punya worker")
+    ok = bool(names)
+    for n in names:
+        r = sh([LABBIN, "worker", "restart", n])
+        print((r.stdout + r.stderr).strip(), flush=True)
+        ok = ok and r.returncode == 0
+    return ok
 
 
 def run_step(step, d, v, run=None):
     """run: pelaksana perintah. Bawaannya stream (dicari saat dipanggil, supaya tes bisa menggantinya); pemulihan memakai yang berbatas waktu."""
-    genv = dict(ENV, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes", COMPOSER_NO_INTERACTION="1", COMPOSER_ALLOW_SUPERUSER="0")
+    genv = dict(ENV, GIT_TERMINAL_PROMPT="0", COMPOSER_NO_INTERACTION="1", COMPOSER_ALLOW_SUPERUSER="0")
     phpx = php_binary(v) if v else "/opt/homebrew/bin/php"
     pm = node_pm(d)
     mt = meta_of(d)
     cmds = {
-        "git_pull": ["/usr/bin/git", "-C", str(d), "pull", "--ff-only"],
         "composer_install": [phpx, COMPOSER, "install", "--no-interaction", "--prefer-dist"],
         "composer_install_nodev": [phpx, COMPOSER, "install", "--no-interaction", "--prefer-dist", "--no-dev", "-o"],
         "composer_update": [phpx, COMPOSER, "update", "--no-interaction"],
         "dump_autoload": [phpx, COMPOSER, "dump-autoload", "-o", "--no-interaction"],
         "validate": [phpx, COMPOSER, "validate", "--no-interaction"],
+        "artisan_key": [phpx, "artisan", "key:generate", "--no-interaction"],
         "artisan_migrate": [phpx, "artisan", "migrate", "--force"],
+        "artisan_storage_link": [phpx, "artisan", "storage:link"],
+        "artisan_optimize_clear": [phpx, "artisan", "optimize:clear"],
         "artisan_optimize": [phpx, "artisan", "optimize"],
+        "artisan_queue_restart": [phpx, "artisan", "queue:restart"],
     }
     if pm == "pnpm":
         cmds["node_install"] = [MISE, "exec", "--", "pnpm", "install", "--frozen-lockfile"]
@@ -153,6 +222,12 @@ def run_step(step, d, v, run=None):
             args = {"pnpm": [["pnpm", "install", "--frozen-lockfile"], ["pnpm", "run", "build"]], "npm": [["npm", "ci"], ["npm", "run", "build"]]}[pm]
             cmds["node_install"], cmds["node_build"] = mise_x("nextjs", rv, *args[0]), mise_x("nextjs", rv, *args[1])
     print(f"== {step} ==", flush=True)
+    if step == "git_pull":
+        ok = pull(d)
+        print(f"-- git_pull: {'ok' if ok else 'gagal'}", flush=True)
+        return ok
+    if step == "workers_restart":
+        return restart_workers(d)
     if step == "app_restart":
         if not mt:
             print("bukan proyek aplikasi")
@@ -173,9 +248,9 @@ def run_step(step, d, v, run=None):
     if step not in cmds:
         print(f"langkah tidak tersedia untuk proyek ini: {step}")
         return False
-    if step in ("git_pull",) and not (d / ".git").exists():
-        print("bukan repo git")
-        return False
+    link = d / "public/storage"
+    if step == "artisan_storage_link" and link.is_symlink() and not link.exists():
+        link.unlink()  # broken (the project was moved): artisan thinks there is no link, then fails because the name is taken
     rc = (run or stream)(cmds[step], cwd=str(d), env=genv, stdin=subprocess.DEVNULL)
     print(f"-- {step}: {'ok' if rc == 0 else 'gagal (kode ' + str(rc) + ')'}", flush=True)
     return rc == 0
@@ -204,14 +279,68 @@ def only_one(name):
         yield
 
 
+def key_cmd(a):
+    """The public key to paste into the repository. The private key is never printed."""
+    site = a.site or None
+    if site and not re.fullmatch(LABEL, site):
+        die("nama situs tidak valid")
+    made = gitrepo.make_key(site) if a.create else False
+    pub = gitrepo.public_key(site)
+    if a.json:
+        print(dump(dict(exists=bool(pub), key=pub, own=bool(site and (gitrepo.DIR / f"site-{site}").exists()))))
+        return
+    if not pub:
+        die("kunci deploy belum dibuat: lab deploy key --create")
+    if made:
+        print("OK: kunci deploy dibuat. Tempel baris di bawah ini di pengaturan repositorinya (Deploy keys), cukup akses baca:")
+    print(pub)
+
+
+def host_cmd(a):
+    """Fingerprint of a git server: shown first, accepted once. After that, a server with another key is refused."""
+    host = gitrepo.check_host(a.host)
+    if a.accept:
+        gitrepo.accept(host, a.accept)
+        print(f"OK: sidik jari {host} dicatat")
+        return
+    i = gitrepo.host_info(host)
+    if a.json:
+        print(dump(i))
+        return
+    print(f"{host} {i['type']} {i['fingerprint']}".replace("  ", " "))
+    print({True: "sama dengan yang diumumkan penyedianya", False: "BERBEDA dari yang diumumkan penyedianya: jangan diterima", None: "cocokkan dengan yang diumumkan penyedianya"}[i["official"]])
+    if not i["known"]:
+        print(f"Menerimanya: lab deploy host {host} --accept {i['fingerprint']}")
+
+
+def use_key(a):
+    """Move a repository that was set up in Terminal to the deploy key, or back to the account key."""
+    d, _ = project(a.site)
+    if not (d / ".git").exists():
+        die("situs ini bukan repositori git")
+    if a.key == "account":
+        gitrepo.mark(d, "")
+        print("OK: git pull di situs ini kembali memakai kunci akun Mac Anda")
+        return
+    host, _, ssh = gitrepo.remote(d)
+    if not ssh:
+        die("alamat repositorinya bukan git@host:path, jadi tidak memakai kunci SSH")
+    if why := gitrepo.lacking(host, a.site):
+        die(why)
+    gitrepo.mark(d, a.site)
+    print("OK: git pull di situs ini sekarang memakai kunci deploy")
+
+
 def deploy(a):
+    if a.act in ("key", "host", "use-key"):
+        return {"key": key_cmd, "host": host_cmd, "use-key": use_key}[a.act](a)
     if a.act == "info":
         return deploy_info(a.site)
     d, v = project(a.site)
     ok_ids = {i for i, _ in available(d, v)}
     steps = [s for s in a.steps.split(",") if s]
-    if not steps or len(steps) > 8:
-        die("pilih 1-8 langkah")
+    if not steps or len(steps) > MAX_STEPS:
+        die("pilih 1-12 langkah")
     for s in steps:
         if s not in ok_ids:
             die(f"langkah '{s}' tidak tersedia untuk proyek ini (tersedia: {', '.join(sorted(ok_ids)) or '-'})")

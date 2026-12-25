@@ -38,6 +38,7 @@ var jobExpand = map[string][]string{
 	"service_autostart_": {"on", "off"},
 	"install_":           {"laravel", "wordpress", "go", "python", "nextjs"},
 	"site_":              {"enable", "disable"},
+	"folder_":            {"restore", "purge"},
 	"egress_":            {"start", "stop", "remove", "use", "test", "refresh"},
 	"egress_server_":     {"add", "rename", "remove"},
 	"warp_":              {"install", "uninstall"},

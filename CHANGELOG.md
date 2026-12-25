@@ -19,6 +19,8 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Backups can go to an external disk, and a backup counts only after its checksum is verified there. `.env` files and other secrets are included only when you provide an `age` public key, and are then encrypted.
 - **Change version** on the Databases page moves MariaDB, MySQL or PostgreSQL to a newer major version. It rehearses on a copy first, and the real switch goes back by itself when something does not match.
 - The Docker page has a catalog of apps such as Uptime Kuma, Gitea, n8n and Vaultwarden, and accepts extra catalogs from a Git repo. Docker data can move to an external disk.
+- **Add site** starts from where your code is: a new folder, a folder you already have (its type, served folder and PHP version are recognised), a Git repository, or an app on a port. Private repositories use a deploy key that belongs to the panel, not your own SSH key.
+- The **Deploy** tab sets up a Laravel project you just cloned: `.env`, database, `composer install`, `APP_KEY`, migrations and storage link. New deploy steps clear the Laravel cache, link storage, and restart queue workers.
 - The **Public** tab of a site opens it to the internet for a limited time through a Cloudflare Quick Tunnel.
 - **System > Firewall & ports** blocks ports from the panel. Before, it only printed the commands.
 - The **Security** page shows active sessions and sign-in history, and can limit which Tailscale devices may open the panel. The panel warns you a minute before it signs you out, and admins can set that time from 15 minutes to 12 hours.
@@ -38,6 +40,9 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - A push that arrives during a deploy is deployed afterwards instead of being dropped.
 - Uninstall covers everything the panel installs and shows the full list first. Databases that are not in the backup are left alone.
 - PHP 8.6 and later work. A PHP version or runtime that a site, worker or cron job still uses can no longer be removed.
+- Deleting a site can also delete its folder. The folder is kept in `backup/replaced` until you delete it for good.
+- New PHP workers and cron jobs use the PHP version of the site that owns their folder. Existing ones do not change.
+- The Docker button **Clean up unused** is now called **Clean build leftovers**. It does the same thing.
 
 ### Fixed
 - Restoring a PostgreSQL dump emptied table rows that start with `GRANT`, `REVOKE` or `ALTER ... OWNER`, and MySQL and MariaDB rows lost text like `DEFINER=...`. If you restored a dump with 0.1.0 and it may contain such rows, restore it again.
@@ -46,6 +51,8 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Overview said that all services were running while a site was down or the disk was almost full. A worker that had stopped was shown as scheduled, and a failed cron job only showed a number.
 - The boxes for extra domains and IP limits of a site only took one line when typing, a paused site could not be deleted from the panel, and the form for workers and cron jobs left out PHP 8.2.
 - The panel lost track of actions that took longer than 5 minutes, and dumps over 100 MB could not be uploaded. The limit is now 256 MB.
+- For a site that serves its `dist` or `build` folder, the **Deploy** and **.env** tabs looked in that folder instead of in the project.
+- Stopping `lab site add` halfway could leave web server files behind for a site that does not exist.
 
 ### Security
 - Updating Mailpit from the panel opened it to the home network. The panel now compares the listen addresses before and after an update, and restores or stops a service that opened up.
