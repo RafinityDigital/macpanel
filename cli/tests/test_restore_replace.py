@@ -23,6 +23,9 @@ NOW = b"DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATABASE=toko\n
 SITE, DATA = "site:toko", "db:mariadb:toko"
 
 
+pytestmark = pytest.mark.macos  # what a backup leaves out is copied with `cp -c`, an APFS clone
+
+
 class Here:
     """This Mac: a site `toko` that is in use, its database, one worker and one cron job, and a fake server and launchd."""
 

@@ -164,6 +164,7 @@ def test_an_edit_that_launchd_refuses_brings_the_old_one_back(quiet, monkeypatch
     assert quiet.loaded == {worker.label("worker", n) for n in before}
 
 
+@pytest.mark.macos  # turning a script on needs /bin/zsh
 def test_a_failed_edit_brings_the_old_script_back(quiet, monkeypatch):
     shell(quiet, text="echo lama")
     f = worker.SCRIPTS / "toko.sh"
@@ -232,6 +233,7 @@ def test_an_unknown_or_broken_task_is_named(quiet, capsys, act):
 # ---------------------------------------------------------------- pause
 
 
+@pytest.mark.macos  # turning a script on needs /bin/zsh
 def test_pause_and_turn_on_again(quiet, capsys):
     shell(quiet, "job", text="echo hai")
     before = plist("job", "toko")
