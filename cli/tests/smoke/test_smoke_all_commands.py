@@ -89,7 +89,7 @@ def profile(tmp):
 
 
 @pytest.mark.skipif(not SANDBOX or sys.platform != "darwin", reason="needs sandbox-exec (macOS)")
-@pytest.mark.parametrize("seeded", [False, True], ids=["kosong", "terpasang"])
+@pytest.mark.parametrize("seeded", [False, True], ids=["empty", "installed"])
 @pytest.mark.parametrize("argv", CASES, ids=[" ".join(c) for c in CASES])
 def test_command_does_not_crash(tmp_path, argv, seeded):
     """`kosong` = a new machine without configuration; `terpasang` = the basic files exist (fake DB credentials, TLD), so that deeper paths are tested too."""

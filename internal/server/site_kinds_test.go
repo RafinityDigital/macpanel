@@ -118,13 +118,13 @@ func TestSavingUnchangedSettingsKeepsEveryKindWorking(t *testing.T) {
 // used to count as plain, and one save threw the edits away.
 func TestHandEditedSitesNeedConsentBeforeTheFormOverwritesThem(t *testing.T) {
 	for name, edit := range map[string][2]string{
-		"location tambahan": {"    location / {", "    location /ws { proxy_pass http://127.0.0.1:3001; }\n    location / {"},
-		"header":            {"    location / {", "    add_header X-Frame-Options DENY;\n    location / {"},
-		"rewrite":           {"    location / {", "    rewrite ^/lama$ /baru permanent;\n    location / {"},
-		"kata sandi dasar":  {"    location / {", "    auth_basic \"Restricted\";\n    location / {"},
-		"wildcard":          {"server_name toko.lab;", "server_name toko.lab *.toko.lab;"},
-		"proxy subjalur":    {"proxy_pass http://127.0.0.1:3000;", "proxy_pass http://127.0.0.1:3000/app/;"},
-		"header di dalam /": {"proxy_pass http://127.0.0.1:3000;", "proxy_pass http://127.0.0.1:3000;\n        proxy_set_header X-A b;"},
+		"extra location":     {"    location / {", "    location /ws { proxy_pass http://127.0.0.1:3001; }\n    location / {"},
+		"header":             {"    location / {", "    add_header X-Frame-Options DENY;\n    location / {"},
+		"rewrite":            {"    location / {", "    rewrite ^/lama$ /baru permanent;\n    location / {"},
+		"basic auth":         {"    location / {", "    auth_basic \"Restricted\";\n    location / {"},
+		"wildcard":           {"server_name toko.lab;", "server_name toko.lab *.toko.lab;"},
+		"proxy to a subpath": {"proxy_pass http://127.0.0.1:3000;", "proxy_pass http://127.0.0.1:3000/app/;"},
+		"header inside /":    {"proxy_pass http://127.0.0.1:3000;", "proxy_pass http://127.0.0.1:3000;\n        proxy_set_header X-A b;"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := testenv.NewSiteEnv(t)

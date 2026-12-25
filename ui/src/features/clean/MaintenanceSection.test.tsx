@@ -115,7 +115,7 @@ describe("MaintenanceSection", () => {
   });
 
   for (const [act, btnIdx] of [["disable", 0], ["trash", 1]] as const) {
-    it(`jadwal ${act}: POST berisi aksi dan id yatim saja`, async () => {
+    it(`schedule ${act}: the POST holds only the action and the orphaned ids`, async () => {
       reply = view([ag(1), ag(2, "unknown"), ag(4)], [task("op:ql-cache", 0)]);
       render(<MaintenanceSection onDone={() => {}} />);
       await waitFor(() => expect(boxes(card(A)).length).toBe(2)); // the ones that are not orphaned are folded

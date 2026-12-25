@@ -510,6 +510,19 @@ def test_agent_exists_only_while_on(lc, capsys):
     assert json.loads(capsys.readouterr().out)["state"] == "off" and not au.agent_file().exists() and not lc.loaded
 
 
+def test_turning_it_off_is_saved_before_the_agent_goes(lc, monkeypatch):
+    """ "On" without an agent promises updates that never come. "Off" with an agent that is still there does nothing."""
+    au.auto_cmd(cmd("on"))
+
+    def cut_off():
+        raise OSError("cut off")
+
+    monkeypatch.setattr(au, "remove_agent", cut_off)
+    with pytest.raises(OSError, match="cut off"):
+        au.auto_cmd(cmd("off"))
+    assert sched.clean_config(au._read(au.CONF))["enabled"] is False
+
+
 def test_failed_agent_leaves_the_switch_off(lc, capsys, err_code):
     lc.fail = True
     with pytest.raises(SystemExit):

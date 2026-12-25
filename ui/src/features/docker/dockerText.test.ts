@@ -28,7 +28,7 @@ describe("Docker texts in two languages", () => {
     expect(msgs.length).toBeGreaterThanOrEqual(15);
     for (const m of msgs) {
       const k = matchServerText("err.", m)?.key ?? "";
-      expect(k, `pesan belum terdaftar: ${m}`).toMatch(/^err\./);
+      expect(k, `message is not registered: ${m}`).toMatch(/^err\./);
       for (const l of ["en", "id"] as const) expect(LOCALES[l].messages[k], `${l}: ${k}`).toBeTruthy();
     }
   });

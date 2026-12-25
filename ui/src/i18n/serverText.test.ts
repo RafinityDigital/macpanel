@@ -34,8 +34,8 @@ describe("server texts in the bilingual UI", () => {
         const msg = JSON.parse(`"${m[1]}"`) as string;
         n++;
         const hit = matchServerText("err.", msg);
-        expect(hit?.key, `belum terdaftar (tambahkan di internal/core/errtexts.go, lalu make gen-api): ${msg}`).toMatch(/^err\./);
-        expect(LOCALES.en.messages[hit!.key], `terjemahan en hilang: ${hit!.key}`).toBeTruthy();
+        expect(hit?.key, `not registered (add it to internal/core/errtexts.go, then make gen-api): ${msg}`).toMatch(/^err\./);
+        expect(LOCALES.en.messages[hit!.key], `missing en translation: ${hit!.key}`).toBeTruthy();
       }
     }
     expect(n).toBeGreaterThan(300);
@@ -322,7 +322,7 @@ describe("log audit", () => {
     for (const m of src.matchAll(new RegExp(`\\b(?:act|action|kind) :?= "(${CODE})"`, "g"))) seen.add(m[1]);
     for (const m of src.matchAll(/(?:\.Audit|\.Record|StartAsync(?:Then|Limit)?|[rR]unSudo)\([^\n]*?(?:"([a-z0-9_]+_)" ?\+|\+ ?"(_[a-z_]+)")/g)) {
       const part = m[1] ?? m[2];
-      expect(BUILT, `awalan aksi baru, tulis isinya di BUILT: ${part}`).toHaveProperty(part);
+      expect(BUILT, `new action prefix, write what it can hold in BUILT: ${part}`).toHaveProperty(part);
       for (const x of BUILT[part]) seen.add(m[1] ? part + x : x + part);
     }
     expect(seen.size).toBeGreaterThan(190);

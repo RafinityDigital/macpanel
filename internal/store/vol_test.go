@@ -21,7 +21,7 @@ func TestVolSeriesAveragesPerBucketAndReportsTheLastSample(t *testing.T) {
 		t.Fatalf("last sample: %+v", b)
 	}
 	if len(b.Points) != 2 || b.Points[0] != [2]float64{600, 20} || b.Points[1] != [2]float64{1200, 50} {
-		t.Fatalf("ember: %v", b.Points)
+		t.Fatalf("buckets: %v", b.Points)
 	}
 	if a := got[0]; len(a.Points) != 1 || a.Points[0][1] != 50 {
 		t.Fatalf("alfa: %+v", a)

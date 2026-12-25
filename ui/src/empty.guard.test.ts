@@ -31,7 +31,7 @@ describe("empty states use EmptyState", () => {
   it("no bare <p className=\"muted\"> with an empty-state text (none/empty/noMatch) and no plain .state box for an empty list", () => {
     const bad: string[] = [];
     for (const f of files) {
-      if (f.endsWith("features/search/Search.tsx")) continue; // being worked on separately; noted in the report
+      if (f.endsWith("features/search/Search.tsx")) continue; // a dialog: one line under its field, not the empty state of a page
       read(f).split("\n").forEach((l, i) => {
         if (/<(p|li|div)\s+className="[^"]*\bmuted\b[^"]*"[^>]*>\s*\{[^}]*/.test(l) && EMPTY_KEY.test(l) && !/noneSel|hintNone|noTtl|noFlag|noReply|noAge|noProgram|noStatus|noRemote|noGit|noClip|noOutput|noShim|noTrend|dnsNone|res\.none|swapNone|ov\.net\.none|net\.none|dns\.none|bk\.none|cert\.none|certNone|noData|nodata|vd\.none|fr\.none|sum\.none|emptyN|emptyWord|rs\.empty|seen\.none|noProxy|noAgeLimit|noBrewfile|noOrphans|noAnswer|noneYet|noResult|err\.empty|protNone|mode\.none|noDb|pwHint/.test(l))
           bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 120)}`);

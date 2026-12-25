@@ -48,7 +48,7 @@ describe("accent colors always have safe contrast", () => {
   const colors = [...ACCENTS.map((a) => a.hex), "#000000", "#ffffff", "#777777", "#808080", "#ff0000", "#00ff00", "#0000ff", "#fff200", ...Array.from({ length: 250 }, () => "#" + (rnd() & 0xffffff).toString(16).padStart(6, "0"))];
   for (const skin of SKINS) {
     for (const mode of ["light", "dark"] as Mode[]) {
-      it(`${skin.id}/${mode}: teks aksen >= 4,5 di semua latar dan teks di atas tombol aksen >= 4,5`, () => {
+      it(`${skin.id}/${mode}: accent text >= 4.5 on every background, and text on an accent button >= 4.5`, () => {
         const { bg, surface } = skin.preview[mode];
         for (const c of colors) {
           const t = accentTokens(c, bg, surface, mode === "dark");
@@ -74,14 +74,14 @@ describe("style tokens in skins.css", () => {
   for (const skin of SKINS) {
     for (const mode of ["light", "dark"] as Mode[]) {
       const t = () => skinTokens(skin.id, mode);
-      it(`${skin.id}/${mode}: pratinjau di skins.ts sama dengan CSS`, () => {
+      it(`${skin.id}/${mode}: the preview in skins.ts is the same as the CSS`, () => {
         const p = skin.preview[mode];
         expect(t().bg).toBe(p.bg);
         expect(t().surface).toBe(p.surface);
         expect(t().text).toBe(p.ink);
         expect(t().accent).toBe(p.accent);
       });
-      it(`${skin.id}/${mode}: kontras teks (AA 4,5)`, () => {
+      it(`${skin.id}/${mode}: text contrast (AA 4.5)`, () => {
         const k = t();
         const pairs: [string, string, string][] = [
           ["text", "bg", k.text + "|" + k.bg],
@@ -102,7 +102,7 @@ describe("style tokens in skins.css", () => {
         const bad = pairs.filter(([, , v]) => contrast(...(v.split("|") as [string, string])) < 4.5).map(([a, b, v]) => `${a} di ${b} ${contrast(...(v.split("|") as [string, string])).toFixed(2)}`);
         expect(bad).toEqual([]);
       });
-      it(`${skin.id}/${mode}: warna status bersama terbaca di latar gaya`, () => {
+      it(`${skin.id}/${mode}: the shared status colors are readable on the backgrounds of the style`, () => {
         const k = t();
         const b = baseTokens(mode);
         const bad: string[] = [];

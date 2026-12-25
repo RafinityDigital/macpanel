@@ -127,7 +127,7 @@ type netCounter struct {
 	IP     string
 }
 
-// parseNetstat reads `netstat -ibn`. Columns are counted from the RIGHT because the Address column is empty on utun*. Only non-loopback interfaces with IPv4
+// ParseNetstat reads `netstat -ibn`. Columns are counted from the RIGHT because the Address column is empty on utun*. Only non-loopback interfaces with IPv4
 // are reported (LAN and Tailscale), not dozens of sleeping interfaces.
 func ParseNetstat(out string) map[string]netCounter {
 	cnt := map[string]netCounter{}
@@ -172,7 +172,6 @@ type ProcInfo struct {
 	RSSMB float64 `json:"rss_mb"`
 }
 
-// parsePS reads `ps -Aco pid,pcpu,rss,comm -r` (comm only: process arguments can contain secrets and are not shown).
 // topBy takes the n processes with the largest value by key (stable order for equal values).
 func topBy(all []ProcInfo, n int, key func(ProcInfo) float64) []ProcInfo {
 	c := append([]ProcInfo(nil), all...)
@@ -183,6 +182,7 @@ func topBy(all []ProcInfo, n int, key func(ProcInfo) float64) []ProcInfo {
 	return c
 }
 
+// parsePS reads `ps -Aco pid,pcpu,rss,comm -r` (comm only: process arguments can contain secrets and are not shown).
 func parsePS(out string, n int) []ProcInfo {
 	res := []ProcInfo{}
 	for i, ln := range strings.Split(out, "\n") {
@@ -563,7 +563,7 @@ func backupInfoTimed(a *core.App, wait time.Duration) (*BackupInfo, bool) {
 	}
 }
 
-// cachedSystemInfo: the system summary with a cache of 8 seconds; used by hSystem and the alerts.
+// CachedSystemInfo: the system summary with a cache of 8 seconds; used by GET /api/system and the alerts.
 func CachedSystemInfo(a *core.App) SystemInfo {
 	st := core.Local[sysState](a, "system")
 	st.mu.Lock()

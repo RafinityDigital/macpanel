@@ -487,10 +487,10 @@ def configure(a):
     if new["enabled"] and (moved or not cur["enabled"]):
         st.update(sched.anchor(new, now), wait=None)
         _write(STATE, st)
-    if not new["enabled"]:
-        # The agent is removed first: the setting off with the agent alive is harmless (a silent tick), but the other way round is misleading.
-        remove_agent()
     _write(CONF, new)
+    if not new["enabled"]:
+        # Only now: "off" with a live agent is harmless (a silent tick), but "on" without one is misleading.
+        remove_agent()
     if new["enabled"] and (not cur["enabled"] or not agent_loaded()):
         err = install_agent()
         if err:

@@ -38,13 +38,13 @@ def dead_pid():
     return p.pid
 
 
-def test_tanpa_berkas_tidak_melakukan_apa_apa(d):
+def test_does_nothing_without_a_pid_file(d):
     data, kick = d
     r = run(data, kick)
     assert r.returncode == 0 and r.stdout == "" and not kick.exists()
 
 
-def test_pid_mati_dipindah_dan_start_ulang(d):
+def test_a_dead_pid_is_moved_away_and_the_server_is_started_again(d):
     data, kick = d
     (data / "postmaster.pid").write_text(f"{dead_pid()}\n{data}\n")
     r = run(data, kick)
@@ -54,7 +54,7 @@ def test_pid_mati_dipindah_dan_start_ulang(d):
     assert kick.read_text().strip() == "test.pg"
 
 
-def test_pid_dipakai_proses_lain_dianggap_basi(d):
+def test_a_pid_reused_by_another_process_counts_as_stale(d):
     data, kick = d
     other = spawn("bukan-db")
     try:
@@ -65,7 +65,7 @@ def test_pid_dipakai_proses_lain_dianggap_basi(d):
         other.kill()
 
 
-def test_pid_postgres_hidup_tidak_disentuh(d):
+def test_the_pid_of_a_live_postgres_is_left_alone(d):
     data, kick = d
     pg = spawn("postgres")
     try:
@@ -76,7 +76,7 @@ def test_pid_postgres_hidup_tidak_disentuh(d):
         pg.kill()
 
 
-def test_postgres_lain_untuk_data_dir_ini_tidak_disentuh(d):
+def test_another_postgres_on_this_data_dir_is_left_alone(d):
     data, kick = d
     pg = spawn("postgres", "-D", str(data))
     try:
@@ -87,14 +87,14 @@ def test_postgres_lain_untuk_data_dir_ini_tidak_disentuh(d):
         pg.kill()
 
 
-def test_isi_berkas_rusak_diabaikan(d):
+def test_a_corrupt_pid_file_is_ignored(d):
     data, kick = d
     (data / "postmaster.pid").write_text("bukan angka\n")
     run(data, kick)
     assert (data / "postmaster.pid").exists() and not kick.exists()
 
 
-def test_salinan_lama_dipangkas_jadi_lima(d):
+def test_old_copies_are_pruned_to_five(d):
     data, kick = d
     for i in range(8):
         f = data / f"postmaster.pid.stale.2020010{i}-000000"
@@ -105,7 +105,7 @@ def test_salinan_lama_dipangkas_jadi_lima(d):
     assert len(list(data.glob("postmaster.pid.stale.*"))) == 5
 
 
-def test_pid_postgres_dengan_path_panjang_tetap_dikenali(d):
+def test_a_postgres_with_a_long_path_is_still_recognized(d):
     """`ps` on Linux cuts lines at COLUMNS; a running postgres must not count as stale because of that."""
     data, kick = d
     pg = spawn("x" * 300, "postgres")

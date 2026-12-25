@@ -101,7 +101,7 @@ describe("DomainSection", () => {
     fireEvent.change(pw, { target: { value: "Rahasia-1" } });
     for (const x of ["", "tes", "TEST", " test"]) {
       fireEvent.change(typed, { target: { value: x } });
-      expect(apply().disabled, `konfirmasi ${JSON.stringify(x)}`).toBe(true);
+      expect(apply().disabled, `confirmation ${JSON.stringify(x)}`).toBe(true);
     }
     fireEvent.change(typed, { target: { value: "test" } });
     expect(apply().disabled).toBe(false);

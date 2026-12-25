@@ -70,7 +70,7 @@ export function sourceReady(s: EgressSource): boolean {
   return s.kind !== "tor" || (s.progress ?? 0) >= 100;
 }
 
-/** The state of the connection itself, regardless of whether it is chosen (see choice in proxyModel). */
+/** The state of the connection itself, regardless of whether it is chosen. */
 export function liveState(s: EgressSource): SourceState {
   if (s.installed === false) return "missing";
   if (s.kind === "tor" && s.running && !sourceReady(s)) return "starting";

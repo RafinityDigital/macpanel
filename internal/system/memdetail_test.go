@@ -54,7 +54,7 @@ func TestSwapAndPressure(t *testing.T) {
 	}
 	for in, want := range map[string]string{"1\n": "normal", "2": "warn", "4": "critical", "3": ""} {
 		if got := parsePressure(in); got != want {
-			t.Fatalf("%q -> %q, mau %q", in, got, want)
+			t.Fatalf("%q -> %q, want %q", in, got, want)
 		}
 	}
 }

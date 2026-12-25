@@ -1,151 +1,155 @@
-# Arsitektur kode
+# Code architecture
 
-Dokumen ini adalah peta untuk siapa pun yang mau menambah atau mengubah fitur. Keputusan di balik struktur ini ada di [ADR 0001](../adr/0001-struktur-repo.md).
+This is the map for anyone who wants to add or change a feature. The decision behind this structure is [ADR 0001](../adr/0001-repo-structure.md).
 
-## Lapisan dan aturan ketergantungan
+## Layers and dependency rules
 
 ```
-cmd/panel            titik masuk: serve, user, token, settings, init-key        (lapisan 6)
-cmd/genapi           generator OpenAPI, tipe path UI, kamus galat, pesan ponsel (lapisan 6)
-cmd/fwhelper         helper root firewall, proses terpisah dari panel            (lapisan 6)
-internal/testenv     utilitas tes (aplikasi uji + fake `lab`)                   (lapisan 6)
-internal/server      akar komposisi: tabel rute, NewApp, Handler                (lapisan 5)
-internal/overview    agregator: peringatan dari beberapa domain                 (lapisan 4)
-internal/<domain>    handler dan logika satu domain                              (lapisan 3)
-internal/core        App, middleware, sesi, runner `lab`, validator bersama      (lapisan 2)
-internal/store       SATU-SATUNYA tempat SQL (SQLite): skema, migrasi, query    (lapisan 1)
-internal/crypto      hash kata sandi, TOTP, enkripsi, token acak                (lapisan 0)
-internal/qr          kode QR untuk kunci 2FA                                    (lapisan 0)
-internal/version     nomor versi yang ditanam saat membangun                    (lapisan 0)
+cmd/panel            entry point: serve, user, token, settings, init-key              (layer 6)
+cmd/genapi           generates OpenAPI, UI path types, error texts, phone messages    (layer 6)
+cmd/fwhelper         the firewall root helper, a separate process from the panel      (layer 6)
+internal/testenv     test utilities (a test app and a fake `lab`)                     (layer 6)
+internal/server      composition root: route table, NewApp, Handler                   (layer 5)
+internal/overview    aggregator: alerts from several domains                          (layer 4)
+internal/<domain>    handlers and logic of one domain                                 (layer 3)
+internal/core        App, middleware, sessions, the `lab` runner, shared validators   (layer 2)
+internal/store       the ONLY place with SQL (SQLite): schema, migrations, queries    (layer 1)
+internal/crypto      password hashes, TOTP, encryption, random tokens                 (layer 0)
+internal/qr          QR codes for the 2FA key                                         (layer 0)
+internal/version     the version number that is built in                              (layer 0)
 ```
 
-Aturan 1 sampai 3 dijaga otomatis oleh `internal/archtest` (gagal di `make check` bila dilanggar); aturan 4 dijaga saat review:
+`internal/archtest` guards rules 1 to 3 (`make check` fails when one is broken); rule 4 is checked in review:
 
-1. Lapisan bawah tidak mengimpor lapisan atas.
-2. **Paket domain tidak saling mengimpor.** Kode yang dipakai dua domain dipindah ke `core`.
-3. SQL (`database/sql`, driver SQLite) hanya di `internal/store`.
-4. Semua perintah ke mesin lewat `core.App.RunLab` / `RunLabTimeout` / `Mutate` (argumen berupa list, tanpa shell). Tidak ada `exec.Command` di domain, kecuali pengumpul metrik (`internal/system/metrics.go`) yang hanya membaca. Langkah `sudo` lewat `core.App.RunSudo`.
+1. A lower layer does not import a higher one.
+2. **Domain packages do not import each other.** Code that two domains use moves to `core`.
+3. SQL (`database/sql`, the SQLite driver) lives only in `internal/store`.
+4. Every command to the machine goes through `core.App.RunLab` / `RunLabTimeout` / `Mutate` (arguments as a list, no shell). There is no `exec.Command` in a domain, except in the metrics collector (`internal/system/metrics.go`), which only reads. `sudo` steps go through `core.App.RunSudo`.
 
-## Paket
+## Packages
 
-| Paket | Isi |
+| Package | Contents |
 |---|---|
-| `core` | `App` (kontainer ketergantungan), `Route` + `Level` (Public/Pwd/Full/Any), middleware `Wrap` (sesi, CSRF, token API, step-up, viewer), `RunLab`, `Record` (audit + job), `StartAsync` (aksi latar belakang), validator bersama (nama situs, port terlarang, versi PHP), `Local[T]` (state milik domain) |
-| `store` | `Store` dan semua query: pengguna, sesi, percobaan login, audit berantai, job, token API, perangkat tepercaya, 2FA, pengaturan, webhook, versi konfigurasi nginx, metrik, retensi |
-| `crypto` | Argon2id, TOTP, recovery code, `Seal`/`Open` (AES-GCM) |
-| `qr` | satu-satunya pembuat kode QR: baris matriks untuk UI, setengah blok untuk Terminal |
-| `version` | versi, commit, dan waktu bangun; diisi `scripts/version.sh` lewat `-ldflags` |
-| `auth` | login, TOTP, logout, step-up, `/me`, profil, bahasa, sesi, riwayat dan peringatan login, perangkat tepercaya, 2FA, token API |
-| `accounts` | manajemen akun panel (admin) |
-| `settings` | nama panel dan tema |
-| `setup` | keadaan pemasangan (kartu "Mulai di sini", halaman Kesehatan pemasangan), rencana sebelum memasang, pasang Redis dan mise (mesin database: `databases/install.go`) |
-| `sites` | situs nginx: daftar, tambah/hapus, konfigurasi dan templat, parser kebijakan nginx, basic-auth dan IP, domain tambahan, `.env`, log dan trafik, akses publik sementara, pasang cepat dan kloning |
-| `domain` | akhiran domain lokal: periksa, ganti, selesaikan, batalkan |
-| `deploy` | langkah deploy per situs, kunci deploy, penyiapan Laravel, dan penerima webhook GitHub (listener terpisah) |
-| `databases` | MariaDB/MySQL/PostgreSQL: buat, hapus, dump, restore, unggah, konfigurasi, user dan hak, kata sandi root, pindah versi mesin |
-| `redis` | penelusur kunci Redis |
-| `backup` | jadwal dan lokasi backup, daftar, ekstrak, pembersihan, pulihkan dari backup |
-| `phpruntime` | versi PHP dan default CLI, ekstensi, ini pool FPM, Composer, runtime mise |
-| `updates` | rencana dan pembaruan paket, pembaruan otomatis, inventaris dan penghapusan paket Homebrew |
-| `tasks` | worker (launchd) dan cron job |
-| `jobs` | status job latar belakang |
-| `services` | layanan dan aplikasi (daftar, mulai/hentikan, pasang/hapus) |
-| `docker` | container, image, proyek Compose, katalog aplikasi, lokasi data, nyala dan mati |
-| `system` | pengumpul metrik, proses, disk internal dan eksternal, memori, keamanan, DNS, Tailscale, retensi riwayat, `healthz` |
-| `hardware` | suhu, kipas, daya, tekanan memori, SMART, perkiraan disk penuh, ambang peringatan |
-| `netmon` | pemantauan Tailscale, internet, dan DNS |
-| `diskclean` | pembersihan disk (`lab clean`) |
-| `exposure` | layanan yang terbuka ke jaringan rumah |
-| `firewall` | blokir port; berbicara dengan helper root lewat `lab firewall` |
-| `fwhelper` | inti helper root firewall, dipakai `cmd/fwhelper` |
-| `warp` | tab Proxy dan DNS terenkripsi: koneksi, WARP, mode ketat, Semua aplikasi, WebRTC, DoH |
-| `panelaccess` | daftar perangkat yang boleh membuka panel |
-| `overview` | peringatan dan notifikasi ponsel (ntfy) |
-| `docs` | dokumentasi di dalam panel |
-| `web` | berkas statis UI |
-| `apispec`, `archtest`, `testenv` | generator spesifikasi API, tes aturan lapisan, utilitas tes |
+| `core` | `App` (the dependency container), `Route` + `Level` (Public/Pwd/Full/Any), the `Wrap` middleware (session, CSRF, API token, step-up, viewer), `RunLab`, `Record` (audit + job), `StartAsync` (background actions), shared validators (site name, forbidden ports, PHP version), `Local[T]` (state that belongs to a domain) |
+| `store` | `Store` and all queries: users, sessions, sign-in attempts, the chained audit log, jobs, API tokens, trusted devices, 2FA, settings, webhooks, versions of the nginx config, metrics, retention |
+| `crypto` | Argon2id, TOTP, recovery codes, `Seal`/`Open` (AES-GCM) |
+| `qr` | the only place that makes QR codes: matrix rows for the UI, half blocks for the terminal |
+| `version` | version, commit, and build time; filled in by `scripts/version.sh` through `-ldflags` |
+| `auth` | sign-in, TOTP, sign-out, step-up, `/me`, profile, language, sessions, sign-in history and alerts, trusted devices, 2FA, API tokens |
+| `accounts` | managing the accounts of the panel (admins) |
+| `settings` | the name and the theme of the panel |
+| `setup` | the state of the installation (the "Start here" card, the Installation health page), the plan before an install, installing Redis and mise (database engines: `databases/install.go`) |
+| `sites` | nginx sites: list, add and remove, config and templates, the parser of the nginx policy, basic auth and IP rules, extra domains, `.env`, logs and traffic, temporary public access, quick install and cloning |
+| `domain` | the local domain suffix: check, change, finish, undo |
+| `deploy` | the deploy steps of a site, deploy keys, the Laravel setup, and the receiver of GitHub webhooks (a separate listener) |
+| `databases` | MariaDB/MySQL/PostgreSQL: create, drop, dump, restore, upload, settings, users and privileges, root passwords, switching the engine version |
+| `redis` | the Redis key browser |
+| `backup` | backup schedule and location, list, extract, cleanup, restore from a backup |
+| `phpruntime` | PHP versions and the CLI default, extensions, the ini of the FPM pool, Composer, mise runtimes |
+| `updates` | package update plan and updates, automatic updates, inventory and removal of Homebrew packages |
+| `tasks` | workers (launchd) and cron jobs |
+| `jobs` | the state of background jobs |
+| `services` | services and apps (list, start and stop, install and remove) |
+| `docker` | containers, images, Compose projects, the app catalog, the data location, turning Docker on and off |
+| `system` | the metrics collector, processes, internal and external disks, memory, security, DNS, Tailscale, history retention, `healthz` |
+| `hardware` | temperature, fan, power, memory pressure, SMART, the forecast of a full disk, alert thresholds |
+| `netmon` | monitoring of Tailscale, the internet, and DNS |
+| `diskclean` | disk cleanup (`lab clean`) |
+| `exposure` | services that are open to the home network |
+| `firewall` | blocking ports; talks to the root helper through `lab firewall` |
+| `fwhelper` | the core of the firewall root helper, used by `cmd/fwhelper` |
+| `warp` | the Proxy tab and encrypted DNS: connections, WARP, strict mode, All apps, WebRTC, DoH |
+| `panelaccess` | the list of devices that may open the panel |
+| `overview` | alerts and phone notifications (ntfy) |
+| `docs` | the documentation inside the panel |
+| `web` | static files of the UI |
+| `apispec`, `archtest`, `testenv` | the generator of the API spec, the tests of the layer rules, test utilities |
 
-## Pola yang dipakai
+## Patterns
 
-- **Handler**: `func Nama(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)`. Didaftarkan satu kali di `internal/server/server.go` (tabel `Routes`, satu-satunya daftar rute). Tes `TestEveryRoute` memastikan semua rute selain `Public` menolak permintaan tanpa sesi.
-- **Aksi mutasi**: `a.Mutate(args, stdin)` lalu `a.Record(...)` (audit). Aksi lama: `a.StartAsync(...)` (job, hasil dipantau UI).
-- **State milik domain**: jangan menambah field ke `core.App`. Pakai `core.Local[T](a, "kunci")` dengan struct privat di paket domain.
-- **Respons**: `core.WriteJSON`, `core.WriteError`. Input: `core.DecodeJSON` (batas ukuran, field asing ditolak).
-- **Nama**: handler diekspor tanpa awalan `h` (`auth.Login`). Struct JSON memakai tag, sehingga bentuk API tidak berubah saat nama Go berubah.
+- **Handler**: `func Name(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)`. Registered once in `internal/server/server.go` (the table `Routes`, the only list of routes). The test `TestEveryRoute` makes sure that every route except `Public` refuses a request without a session.
+- **Mutations**: `a.Mutate(args, stdin)`, then `a.Record(...)` (audit). Long actions: `a.StartAsync(...)` (a job, whose result the UI follows).
+- **State of a domain**: do not add fields to `core.App`. Use `core.Local[T](a, "key")` with a private struct in the domain package.
+- **Responses**: `core.WriteJSON`, `core.WriteError`. Input: `core.DecodeJSON` (size limit, unknown fields are refused).
+- **Names**: handlers are exported without the prefix `h` (`auth.Login`). JSON structs carry tags, so the shape of the API does not change when a Go name does.
 
-## Menambah fitur baru
+## Adding a feature
 
-1. Tentukan domainnya. Kalau belum ada, buat `internal/<domain>/` (lapisan 3; jangan mengimpor domain lain).
-2. Tulis handler di paket itu; validasi input di sana; kerjakan lewat `core`.
-3. Daftarkan rute di `internal/server/server.go` dengan `Level` yang tepat (aksi destruktif: `core.Full` + `RequireStepUp` + ketik ulang nama).
-4. Tabel atau kolom baru: tambahkan di `internal/store` (skema + migrasi, tanpa mengabaikan galat).
-5. Tes HTTP di `internal/server/<domain>_test.go` memakai `testenv` (fake `lab`); tes fungsi murni di paket domain itu sendiri.
-6. Perintah baru di CLI: lihat aturan CLI di bawah. UI: halaman di `ui/src/features/<domain>`.
-7. `make check` harus lulus. Perbarui CHANGELOG.
+1. Pick the domain. When there is none yet, create `internal/<domain>/` (layer 3; do not import another domain).
+2. Write the handler in that package, validate the input there, and do the work through `core`.
+3. Register the route in `internal/server/server.go` with the right `Level` (destructive actions: `core.Full` + `RequireStepUp` + typing the name again).
+4. A new table or column goes into `internal/store` (schema + migration, without ignoring errors).
+5. HTTP tests go into `internal/server/<domain>_test.go` and use `testenv` (the fake `lab`); tests of pure functions go into the domain package itself.
+6. A new CLI command: see the CLI rules below. UI: a page in `ui/src/features/<domain>`.
+7. `make check` has to pass. Update the CHANGELOG.
 
-## Pagination dan retensi
+## Pagination and retention
 
-Daftar yang tersimpan di database (audit, jobs) dipaginasi di server dengan cursor:
-
-```
-GET /api/audit?limit=25&cursor=<next>&q=<teks>
--> {"rows": [...], "next": <id atau 0>, "total": <jumlah yang cocok q>}
-```
-
-- `limit` 1-200 (bawaan 25); di luar itu ditolak 400, bukan diam-diam diganti. `cursor` adalah `next` dari halaman sebelumnya; 0 berarti tidak ada halaman lagi.
-- Cursor (bukan offset) dipakai karena baris baru terus masuk di depan; offset akan menggeser isi halaman saat dibaca.
-- `q` mencari tanpa membedakan huruf besar/kecil; `%`, `_`, `\` dan tanda kutip diperlakukan sebagai huruf biasa.
-- Implementasi generik: `store.paged` dan `core.PageParams`. Daftar baru memakai keduanya, tidak menulis ulang.
-- `/api/jobs` tetap menyertakan kunci lama `jobs` di samping `rows`.
-- Retensi (`internal/system/retention.go`): audit 365 hari (sisa minimal 1000 baris), jobs 90 hari (sisa minimal 200, job berjalan tidak disentuh). Pemangkasan audit menyimpan hash baris terakhir yang dibuang sebagai jangkar (`audit_anchor`) dalam transaksi yang sama; `VerifyAudit` mulai dari jangkar itu, jadi rantai tetap dapat diverifikasi.
-- Jebakan: koneksi SQLite hanya satu (`SetMaxOpenConns(1)`). Jangan memanggil `Setting()` atau query lain saat `rows` masih terbuka; itu deadlock.
-
-## API dan UI
-
-- **Satu sumber kebenaran untuk rute.** `internal/server.Routes()` adalah tabel rute. `cmd/genapi` (paket `internal/apispec`) menurunkan `docs/openapi.json` (OpenAPI 3.1) dan `ui/src/api.gen.ts` dari tabel itu, serta `err.id.ts` dari `internal/core/errtexts.go`. Arah sebaliknya: kalimat pesan ke ponsel (`internal/overview/notify_text_gen.go`) diturunkan dari kamus UI (`alert.*`, `push.*`), jadi mengubah kalimat peringatan di kamus juga butuh `make gen-api`. Jalankan `make gen-api` setelah mengubah rute atau pesan galat; `make check` menjalankan `api-check` dan gagal bila berkas di disk tidak sinkron.
-- **Cakupan yang jujur.** Yang dihasilkan: path, metode, parameter path dan query, isian JSON, tingkat akses (`x-level`), dan apakah token API boleh memanggil (`x-token`). Isian dan query dibaca `cmd/genapi/inputs.go` dari struct di handler, jadi tidak ada daftar kedua; isian mana yang wajib tidak ditandai. Skema respons TIDAK dihasilkan: handler menulis map dinamis. Tipe respons tetap ditulis di sisi UI (`get<T>`).
-- **Path diperiksa saat kompilasi.** `get()` dan `post()` di `ui/src/api.ts` hanya menerima `GetUrl`/`PostUrl`. Path yang salah ketik atau rute yang sudah dihapus di server membuat `tsc` gagal. Path yang dirakit dari variabel harus dideklarasikan `as const` agar tetap bertipe templat literal.
-- **Struktur UI.** `ui/src/features/<domain>/` memuat logika murni (`model.ts`, diuji unit), komponen, dan hook per domain. `pages/*.tsx` merakitnya menjadi halaman; sebagian halaman lama masih memuat komponennya sendiri. Kerangka dan menu ada di `App.tsx`, alamat halaman di `route.ts`, gaya di `skins.ts` dan `skins.css`, teks di `i18n/locales/`.
-- **Daftar.** `features/list/paging.ts` (murni): saring, potong halaman, gabung halaman cursor. `ListTools.tsx`: `useListView`, `ListSearch`, `Pager`, `PagedList` untuk data yang sudah dimuat penuh. `useCursorList.ts`: halaman cursor dari server dengan pencarian server dan penjaga respons basi. Aturan yang bergantung pada posisi baris (mis. "backup terbaru tidak boleh dihapus") harus memakai identitas (`newestName`), bukan indeks, karena posisi berubah saat difilter atau dipaginasi.
-- **Log.** `features/logs/LogView.tsx` adalah satu-satunya penampil log (saring, jumlah baris, ikuti, salin, unduh; isinya selalu teks). Log baru memakainya dengan memberi fungsi `load(n)`; `usage.test.tsx` menolak penampil kedua. Log yang berkasnya ada di folder proyek dibaca lewat `internal/sites/logs.go`: nama berkas dari daftar tetap, dibuka lewat `os.Root`, paling banyak 1 MB dari ujungnya.
-- **Tes UI.** `vitest` dengan `jsdom` dan Testing Library untuk komponen interaktif (`*.test.tsx` memakai `// @vitest-environment jsdom`); logika murni tetap di lingkungan node.
-
-## CLI `lab` (Python)
+Lists that are stored in the database (audit, jobs) are paginated on the server with a cursor:
 
 ```
-cli/lab              entri tipis (menaruh cli/ di sys.path lalu memanggil labcli.cli.main)
+GET /api/audit?limit=25&cursor=<next>&q=<text>
+-> {"rows": [...], "next": <id or 0>, "total": <how many match q>}
+```
+
+- `limit` is 1-200 (default 25); anything else is refused with 400, not silently replaced. `cursor` is the `next` of the previous page; 0 means that there are no more pages.
+- A cursor is used instead of an offset because new rows keep coming in at the front; an offset would shift the page while it is being read.
+- `q` searches case-insensitively; `%`, `_`, `\` and quotes are treated as plain characters.
+- The generic implementation is `store.paged` and `core.PageParams`. New lists use both and do not write their own.
+- `/api/jobs` still carries the old key `jobs` next to `rows`.
+- Retention (`internal/system/retention.go`): audit 365 days (at least 1000 rows stay), jobs 90 days (at least 200 stay, running jobs are not touched). Pruning the audit log stores the hash of the last removed row as an anchor (`audit_anchor`) in the same transaction; `VerifyAudit` starts from that anchor, so the chain can still be verified.
+- Pitfall: there is only one SQLite connection (`SetMaxOpenConns(1)`). Do not call `Setting()` or another query while `rows` is still open; that is a deadlock.
+
+## API and UI
+
+- **One source of truth for routes.** `internal/server.Routes()` is the route table. `cmd/genapi` (package `internal/apispec`) derives `docs/openapi.json` (OpenAPI 3.1) and `ui/src/api.gen.ts` from it, and `err.id.ts` from `internal/core/errtexts.go`. The other way round, the sentences of phone messages (`internal/overview/notify_text_gen.go`) come from the UI dictionary (`alert.*`, `push.*`), so changing an alert text there needs `make gen-api` too. Run `make gen-api` after changing a route or an error message; `make check` runs `api-check` and fails when the files on disk are out of sync.
+- **What is generated, honestly.** Paths, methods, path and query parameters, JSON fields, the access level (`x-level`), and whether an API token may call the route (`x-token`). Fields and query parameters are read by `cmd/genapi/inputs.go` from the structs in the handlers, so there is no second list; which fields are required is not marked. Response schemas are NOT generated, because handlers write dynamic maps. Response types are written on the UI side (`get<T>`).
+- **Paths are checked at compile time.** `get()` and `post()` in `ui/src/api.ts` only accept `GetUrl`/`PostUrl`. A path with a typo, or a route that no longer exists on the server, makes `tsc` fail. A path that is put together from variables has to be declared `as const` so that it keeps its template literal type.
+- **Structure of the UI.** `ui/src/features/<domain>/` holds pure logic (`model.ts`, unit tested), components, and hooks per domain. `pages/*.tsx` puts them together into pages; some older pages still hold their own components. The frame and the menu are in `App.tsx`, page addresses in `route.ts`, styles in `skins.ts` and `skins.css`, texts in `i18n/locales/`.
+- **Lists.** `features/list/paging.ts` (pure): filter, cut into pages, merge cursor pages. `ListTools.tsx`: `useListView`, `ListSearch`, `Pager`, `PagedList` for data that is loaded completely. `useCursorList.ts`: cursor pages from the server, with search on the server and a guard against stale answers. A rule that depends on the position of a row (such as "the newest backup may not be deleted") has to use an identity (`newestName`), not an index, because positions change when a list is filtered or paginated.
+- **Logs.** `features/logs/LogView.tsx` is the only log viewer (filter, number of lines, follow, copy, download; the contents are always text). A new log uses it by passing a function `load(n)`; `usage.test.tsx` refuses a second viewer. Logs whose file is in a project folder are read through `internal/sites/logs.go`: file names from a fixed list, opened through `os.Root`, at most 1 MB from the end.
+- **UI tests.** `vitest` with `jsdom` and Testing Library for interactive components (`*.test.tsx` starts with `// @vitest-environment jsdom`); pure logic stays in the node environment.
+
+## The `lab` CLI (Python)
+
+```
+cli/lab              thin entry point (puts cli/ on sys.path and calls labcli.cli.main)
 cli/labcli/
-  core.py            fondasi: jalur, lingkungan, die/sh/stream/lab, validator situs (tidak mengimpor domain)
-  cli.py             SATU-SATUNYA tabel perintah: build_parser() dan HANDLERS
-  db*.py             database, user dan hak, pengaturan server, pindah versi mesin
-  site.py nginx.py apache.py public.py domain.py          situs, akses publik, akhiran domain
-  siteroots.py sitesrc.py detect.py                       folder dan PHP tiap situs, sumber situs (folder, Git), pengenalan jenis proyek
-  php*.py ext.py ini.py composer.py runtime.py            PHP dan runtime
-  deploy.py install.py projects.py laravel.py             deploy, pasang cepat, proyek aplikasi
-  gitrepo.py laravelsetup.py                              git dengan kunci deploy dan sidik jari server, penyiapan awal Laravel
-  worker.py cronspec.py launchd.py autosched.py           tugas dan jadwal di launchd
-  backup*.py restore*.py setup.py preflight.py uninstall*.py   backup, pemulihan, pasang ulang, pemeriksaan sebelum memasang, copot
-  update*.py autoupdate.py pkg*.py                        pembaruan dan paket Homebrew
-  clean*.py memswap.py volumes.py volscan.py drives.py    disk dan memori
-  docker*.py catalogsrc.py dockerapps/                    Docker dan katalog aplikasi
-  warp.py warpfull.py mihomo.py proxy*.py appproxy.py tun.py webrtc.py securedns.py   proxy dan DNS terenkripsi
-  subfetch.py clashyaml.py   unduh dan baca langganan proxy dari sumber yang tidak dipercaya
-  regproxy.py        proxy registry npm lokal (`lab proxy`)
-  undo.py shared_en.py   pembatalan pekerjaan setengah jadi; galat bersama dalam bahasa Inggris
-  tunroot/           skrip root mode Semua aplikasi (disalin ke /Library/MacPanelTun)
-  dnslock.py dnsroot/   dnsmasq dari berkas milik root (`lab dns`) dan skrip root-nya (disalin ke /Library/MacPanelDNS)
+  core.py            foundation: paths, environment, die/sh/stream/lab, site validators (imports no domain)
+  cli.py             the ONLY table of commands: build_parser() and HANDLERS
+  db*.py             databases, users and privileges, server settings, switching the engine version
+  site.py nginx.py apache.py public.py domain.py          sites, public access, the local domain suffix
+  siteroots.py sitesrc.py detect.py                       folder and PHP of each site, where a site comes from (folder, Git), detecting the kind of project
+  php*.py ext.py ini.py composer.py runtime.py            PHP and runtimes
+  deploy.py install.py projects.py laravel.py             deploy, quick install, app projects
+  gitrepo.py laravelsetup.py                              git with deploy keys and server fingerprints, the first setup of Laravel
+  worker.py cronspec.py launchd.py autosched.py           tasks and schedules in launchd
+  backup*.py restore*.py setup.py preflight.py uninstall*.py   backup, restore, reinstall, checks before an install, uninstall
+  update*.py autoupdate.py pkg*.py                        updates and Homebrew packages
+  clean*.py memswap.py volumes.py volscan.py drives.py    disk and memory
+  docker*.py catalogsrc.py dockerapps/                    Docker and the app catalog
+  warp.py warpfull.py mihomo.py proxy*.py appproxy.py tun.py webrtc.py securedns.py   proxy and encrypted DNS
+  subfetch.py clashyaml.py   download and read proxy subscriptions from sources that are not trusted
+  regproxy.py        the local npm registry proxy (`lab proxy`)
+  undo.py shared_en.py   undoing work that was cut off halfway; shared errors in English
+  tunroot/           root scripts of the All apps mode (copied to /Library/MacPanelTun)
+  dnslock.py dnsroot/   dnsmasq from files that root owns (`lab dns`) and its root scripts (copied to /Library/MacPanelDNS)
   firewall.py exposure.py netcheck.py dnscheck.py tailscale.py hardware.py sysinfo.py services.py redis.py
-cli/tests/           pytest: golden bantuan, matriks layanan dan database, dokumen, smoke tiap perintah; tes live (MACPANEL_LIVE=1)
-cli/panelctl         klien API panel untuk skrip dan agen AI
-cli/*.sh             skrip yang dipanggil launchd (backup, logrotate, penjaga PostgreSQL) dan addsite
+cli/tests/           pytest: golden help pages, service and database matrices, documents, a smoke test of every command; live tests (MACPANEL_LIVE=1)
+cli/panelctl         client of the panel API for scripts and AI agents
+cli/*.sh             scripts that launchd calls (backup, logrotate, the PostgreSQL guard), and addsite
 ```
 
-Aturan CLI:
-1. `core` tidak mengimpor domain, dan tidak ada siklus impor di tingkat modul. Modul boleh memakai modul lain sekelompoknya (mis. `dbcore`, `phpenv`); yang dipakai dua kelompok dipindah ke modul di bawah keduanya. Delapan siklus lama tersembunyi di impor dalam fungsi: `cli/tests/test_import_graph.py` mencatatnya dan menolak yang baru.
-2. Perintah dijalankan dengan list argumen lewat `core.sh` / `core.stream` (tanpa shell). Rahasia hanya lewat stdin atau berkas 0600, tidak pernah argumen.
-3. Bentuk perintah adalah kontrak dengan panel (Go) dan agen AI. `cli/tests/test_help_golden.py` membandingkan seluruh pohon bantuan dengan snapshot; ubah snapshot (`python3 cli/tests/update_golden.py`) hanya untuk perubahan yang disengaja.
-4. Perintah baru: fungsi di modul domain, parser di fungsi `reg_*` pada `cli.py`, entri di `HANDLERS`, tes, lalu dokumentasi.
+CLI rules:
+1. `core` does not import a domain, and there are no import cycles at module level. A module may use other modules of its own group (such as `dbcore`, `phpenv`); what two groups use moves to a module below both. Eight old cycles are hidden in imports inside functions: `cli/tests/test_import_graph.py` lists them and refuses new ones.
+2. Commands run with a list of arguments through `core.sh` / `core.stream` (no shell). Secrets only go through stdin or a 0600 file, never through an argument.
+3. The shape of a command is a contract with the panel (Go) and with AI agents. `cli/tests/test_help_golden.py` compares the whole help tree with a snapshot; change the snapshot (`python3 cli/tests/update_golden.py`) only for a change that is intended.
+4. A new command needs a function in the domain module, a parser in a `reg_*` function in `cli.py`, an entry in `HANDLERS`, tests, and then documentation.
 
-## Nama internal yang sengaja tetap
+## Language
 
-`macminiops` adalah nama internal, bukan nama produk. Ia dipakai untuk label launchd `com.macminiops.*` (tugas buatan pengguna memakai `com.lab.worker.*` dan `com.lab.job.*`), folder `~/.config/macminiops`, `/etc/pf.macminiops.conf`, `/usr/local/libexec/macminiops-*`, dan log `macminiops-*.log`. Menggantinya berarti memigrasi agen, helper root, dan isi backup di setiap pemasangan, tanpa manfaat bagi pengguna. Agen dan berkas baru memakai awalan yang sama; jangan menambah nama lain.
+Code, comments, tests, and commit messages are in English. Messages of `lab` and errors of the panel are written in Indonesian in the source, and the UI translates them: English texts are in `ui/src/i18n/locales/`. The user guide and the design document exist in both languages; change both together.
+
+## Internal names that stay on purpose
+
+`macminiops` is an internal name, not the name of the product. It is used for the launchd labels `com.macminiops.*` (tasks made by the user have `com.lab.worker.*` and `com.lab.job.*`), the folder `~/.config/macminiops`, `/etc/pf.macminiops.conf`, `/usr/local/libexec/macminiops-*`, and the logs `macminiops-*.log`. Replacing it would mean migrating agents, root helpers, and the contents of backups in every installation, without any benefit for users. New agents and files use the same prefix; do not add another name.

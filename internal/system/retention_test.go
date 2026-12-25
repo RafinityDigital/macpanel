@@ -43,7 +43,7 @@ func TestRetentionDaysDefaultsAndClamp(t *testing.T) {
 		st.SetSetting(keyAuditDays, c.a)
 		st.SetSetting(keyJobsDays, c.j)
 		if a, j := retentionDays(st); a != c.wantA || j != c.wantJ {
-			t.Errorf("(%q,%q) -> %d,%d mau %d,%d", c.a, c.j, a, j, c.wantA, c.wantJ)
+			t.Errorf("(%q,%q) -> %d,%d want %d,%d", c.a, c.j, a, j, c.wantA, c.wantJ)
 		}
 	}
 }

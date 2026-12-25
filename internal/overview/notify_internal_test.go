@@ -19,7 +19,7 @@ func TestValidServer(t *testing.T) {
 	for in, want := range ok {
 		got, err := ValidServer(in, false)
 		if err != nil || got != want {
-			t.Errorf("%q: %q %v, mau %q", in, got, err, want)
+			t.Errorf("%q: %q %v, want %q", in, got, err, want)
 		}
 	}
 	bad := []string{

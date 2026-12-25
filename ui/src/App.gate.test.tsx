@@ -67,11 +67,11 @@ describe("App: when the sign-in form appears", () => {
   });
 
   for (const [name, bad, want] of [
-    ["jaringan putus", "putus", /Server tidak terjangkau/],
-    ["500 dari server", [500, { error: "galat" }], /Galat/],
-    ["502 HTML dari nginx", [502, "<html><body>502 Bad Gateway</body></html>"], /HTTP 502/],
+    ["network down", "putus", /Server tidak terjangkau/],
+    ["500 from the server", [500, { error: "galat" }], /Galat/],
+    ["502 HTML from nginx", [502, "<html><body>502 Bad Gateway</body></html>"], /HTTP 502/],
   ] as [string, Reply, RegExp][]) {
-    it(`${name}: bukan formulir masuk, melainkan coba lagi yang pulih sendiri`, async () => {
+    it(`${name}: no sign-in form, but a retry that recovers by itself`, async () => {
       routes["/api/me"] = bad;
       render(<App />);
       await flush();

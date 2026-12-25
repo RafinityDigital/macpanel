@@ -1,4 +1,4 @@
-// Cron schedule for the task form: the expression from the choices, validation, a description in Indonesian, and the next 3 run times.
+// Cron schedule for the task form: the expression from the choices, validation, a description in the language of the panel, and the next 3 run times.
 // The rules are deliberately the same as in cli/labcli/cronspec.py (which is authoritative); here they only give quick feedback before sending.
 import { t } from "../../i18n";
 

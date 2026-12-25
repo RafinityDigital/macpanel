@@ -204,8 +204,8 @@ GUARD = Path(__file__).resolve().parents[1] / "pg-stale-pid-guard.sh"
 
 @pytest.mark.parametrize(("recorded", "want"), [("18", "18"), (None, "17"), ("rusak", "17")])
 def test_the_pid_guard_follows_the_active_version(tmp_path, recorded, want):
-    """The guard agent stores the folder and the label when it is installed. After a version switch, the new version is no longer guarded: a stale
-    postmaster.pid after a power cut keeps PostgreSQL from starting until it is cleaned up by hand."""
+    """The guard agent stores the folder and the label when it is installed. After a version switch the new version used to be left unguarded: a stale
+    postmaster.pid after a power cut kept PostgreSQL from starting until it was cleaned up by hand."""
     for v in ("17", "18"):
         (tmp_path / f"var/postgresql@{v}").mkdir(parents=True)
         (tmp_path / f"var/postgresql@{v}/postmaster.pid").write_text(f"{2**22 + 5}\n")

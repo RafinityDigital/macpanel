@@ -1,4 +1,4 @@
-// Pure model (without React) for the firewall part of the System > Security menu. Tested in model.test.ts.
+// Pure model (without React) for the firewall part of System > "Firewall & ports". Tested in model.test.ts.
 
 export type FwMode = "tailnet" | "none";
 

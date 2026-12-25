@@ -29,7 +29,7 @@ def test_examples_are_allowed(repo):
 
 # Assembled from pieces so that this file itself is not flagged.
 @pytest.mark.parametrize("text", ["/Users/" + "Budi.S-1/x", "100." + "77.1.2", "mac.tail" + "0a1b2c.ts.net", "budi" + "@gmail.com"])
-@pytest.mark.parametrize("prefix", [b"", b"\x00\xff\x00"], ids=["teks", "biner"])
+@pytest.mark.parametrize("prefix", [b"", b"\x00\xff\x00"], ids=["text", "binary"])
 def test_personal_data_is_found_in_text_and_binary_files(repo, text, prefix):
     (repo / "data").write_bytes(prefix + text.encode() + b"\n")
     rc, out = run(repo)

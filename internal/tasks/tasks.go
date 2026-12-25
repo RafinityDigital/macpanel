@@ -60,7 +60,7 @@ var cmdBannedFlags = map[string]bool{
 	"-e": true, "--eval": true, "-p": true, "--print": true, "--require": true, "-c": true, "--interactive": true, // node, python
 }
 
-// validCmd checks the command of a worker/cron job. A worker runs project code like Supervisor does; what is blocked is arbitrary code through flags (-r, -e,
+// ValidCmd checks the command of a worker/cron job. A worker runs project code like Supervisor does; what is blocked is arbitrary code through flags (-r, -e,
 // -c), unknown programs, paths outside ~/MacPanel/wwwroot, and debug ports.
 func ValidCmd(a *core.App, cmd string) error {
 	if !cmdCharsRE.MatchString(cmd) {

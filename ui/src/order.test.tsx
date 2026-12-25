@@ -24,7 +24,7 @@ beforeEach(() => { calls = []; vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 for (const [name, C] of [["useLoad", Load], ["usePoll", Poll]] as const) {
-  describe(`${name}: jawaban yang tiba terbalik`, () => {
+  describe(`${name}: answers that arrive in the wrong order`, () => {
     it("a slow old response does not overwrite a newer one", async () => {
       render(<C k="a" />);
       await settle(() => void q.reload());

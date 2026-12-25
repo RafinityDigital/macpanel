@@ -30,11 +30,11 @@ func TestAlertsWarnWhileSystemProxyIsOffByGuard(t *testing.T) {
 		name, body string
 		want       bool
 	}{
-		{"mati", `{"services":{},"last_off":{"off_at":%d}}`, true},
-		{"sudah menyala lagi", `{"services":{},"last_off":{"off_at":%d,"on_at":%d}}`, false},
-		{"tanpa catatan", `{"services":{}}`, false},
-		{"rusak", `{"services":{},"last_off":{"off_at":"x"}}`, false},
-		{"bukan json", `tidak`, false},
+		{"off", `{"services":{},"last_off":{"off_at":%d}}`, true},
+		{"back on", `{"services":{},"last_off":{"off_at":%d,"on_at":%d}}`, false},
+		{"no record", `{"services":{}}`, false},
+		{"corrupt", `{"services":{},"last_off":{"off_at":"x"}}`, false},
+		{"not JSON", `tidak`, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

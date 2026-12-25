@@ -39,7 +39,7 @@ func TestNotifyRaisingTheMinimumDoesNotClaimRecovery(t *testing.T) {
 	tick(88)
 	tick(88)
 	if n.f.n() != 1 {
-		t.Fatalf("prasyarat: %d", n.f.n())
+		t.Fatalf("precondition: %d", n.f.n())
 	}
 	if c, b := post("/api/notify", `{"min":"bad"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)

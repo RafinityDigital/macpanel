@@ -15,7 +15,7 @@ afterEach(() => {
 describe("EmptyState", () => {
   const kinds: EmptyKind[] = ["ok", "start", "search", "off"];
   for (const kind of kinds) {
-    it(`${kind}: ikon tersembunyi dari pembaca layar, judul berupa teks (bukan heading), kelas jenis terpasang`, () => {
+    it(`${kind}: the icon is hidden from screen readers, the title is text (not a heading), and the class of the kind is set`, () => {
       const { container } = render(<EmptyState kind={kind} title="Judul" desc="Satu kalimat." />);
       const root = container.querySelector(".es") as HTMLElement;
       expect(root.classList.contains(`es-${kind}`)).toBe(true);

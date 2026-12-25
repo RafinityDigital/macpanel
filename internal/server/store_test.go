@@ -1326,7 +1326,7 @@ func TestRealSiteLifecycle(t *testing.T) {
 		if !ok {
 			cf, _ := os.ReadFile(home + "/MacPanel/server/nginx/sites/paneltest.conf")
 			el, _ := exec.Command("tail", "-n", "4", a.ErrLog).Output()
-			t.Logf("KONFIG:\n%s\nERROR LOG:\n%s", cf, el)
+			t.Logf("CONFIG:\n%s\nERROR LOG:\n%s", cf, el)
 			t.Fatalf("STEP FAILED: %s %v", n, extra)
 		}
 		t.Log("PASSED:", n)
@@ -1335,12 +1335,12 @@ func TestRealSiteLifecycle(t *testing.T) {
 	lanIP := strings.TrimSpace(string(lan))
 
 	c, b := o.Post("/api/sites", `{"name":"paneltest","target":"`+dir+`"}`)
-	step("buat situs lewat panel -> lab -> addsite", c == 200, c, b)
+	step("create a site through the panel -> lab -> addsite", c == 200, c, b)
 	g := o.Do("GET", "/api/sites/paneltest/settings", "", o.Cookie, "", nil).Body.String()
-	step("pengaturan terbaca sebagai legacy/statis", strings.Contains(g, `"kind":"legacy"`) && strings.Contains(g, `"mode":"statis"`), g)
+	step("the settings read as legacy/static", strings.Contains(g, `"kind":"legacy"`) && strings.Contains(g, `"mode":"statis"`), g)
 
 	c, b = o.Post("/api/sites/paneltest/settings", `{"mode":"statis","target":"`+dir+`","preset":"spa","max_body_mb":10,"read_timeout_s":60,"force_https":true,"gzip":true,"rewrites":[{"from":"^/old$","to":"/new","flag":"permanent"}]}`)
-	step("simpan pengaturan (SPA + rewrite) -> nginx -t -> reload NYATA", c == 200, c, b)
+	step("save the settings (SPA + rewrite) -> nginx -t -> a REAL reload", c == 200, c, b)
 	var code int
 	var body string
 	var waited time.Duration
@@ -1353,15 +1353,15 @@ func TestRealSiteLifecycle(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Logf("new config active after %v (graceful reload)", waited)
-	step("SPA fallback bekerja di nginx nyata", code == 200 && strings.Contains(body, "PANELTEST-INDEX"), code, body)
+	step("the SPA fallback works in the real nginx", code == 200 && strings.Contains(body, "PANELTEST-INDEX"), code, body)
 	var loc string
 	code, _, loc = testenv.RealGet(t, "127.0.0.1", "paneltest.lab", "/old")
-	step("rewrite permanent bekerja (301 -> /new)", code == 301 && strings.HasSuffix(loc, "/new"), code, loc)
+	step("the permanent rewrite works (301 -> /new)", code == 301 && strings.HasSuffix(loc, "/new"), code, loc)
 	code, body, _ = testenv.RealGet(t, "127.0.0.1", "paneltest.lab", "/.env")
-	step("dotfile /.env diblokir (404) dan isinya tidak bocor", code == 404 && !strings.Contains(body, "RAHASIA"), code)
+	step("the dotfile /.env is blocked (404) and does not leak", code == 404 && !strings.Contains(body, "RAHASIA"), code)
 	if lanIP != "" {
 		code, _, _ = testenv.RealGet(t, lanIP, "paneltest.lab", "/")
-		step("dari IP LAN tetap 403 (tailnet_only dipertahankan template)", code == 403, code)
+		step("from the LAN IP still 403 (the template keeps tailnet_only)", code == 403, code)
 	}
 
 	o.Stepup()
@@ -1371,20 +1371,20 @@ func TestRealSiteLifecycle(t *testing.T) {
 	read := func() string { b, _ := os.ReadFile(path); return string(b) }
 	before := read()
 	bad := strings.Replace(before, "    client_max_body_size 10m;", "    client_max_body_size 5x;", 1)
-	step("fixture edit rusak siap", bad != before)
+	step("the broken edit is ready", bad != before)
 	c, b = o.Post("/api/sites/paneltest/config", `{"sha":"`+crypto.Sha256hex(before)+`","content":`+testenv.JsonQuote(bad)+`}`)
-	step("edit yang lolos kebijakan tetapi ditolak nginx -t => 422 + rollback", c == 422 && strings.Contains(b, "config lama dipulihkan"), c, b)
-	step("file config IDENTIK byte-per-byte setelah rollback", read() == before)
+	step("an edit that passes the policy but not nginx -t => 422 + rollback", c == 422 && strings.Contains(b, "config lama dipulihkan"), c, b)
+	step("the config file is IDENTICAL byte for byte after the rollback", read() == before)
 	code, body, _ = testenv.RealGet(t, "127.0.0.1", "paneltest.lab", "/x")
-	step("situs tetap melayani setelah rollback (nginx tidak rusak)", code == 200 && strings.Contains(body, "PANELTEST-INDEX"), code)
+	step("the site still answers after the rollback (nginx is not broken)", code == 200 && strings.Contains(body, "PANELTEST-INDEX"), code)
 
 	evil := strings.Replace(before, "    client_max_body_size 10m;", "    location /boc { allow all; }", 1)
 	c, b = o.Post("/api/sites/paneltest/config", `{"sha":"`+crypto.Sha256hex(before)+`","content":`+testenv.JsonQuote(evil)+`}`)
-	step("edit 'allow all' ditolak kebijakan (400), nginx tidak disentuh", c == 400 && read() == before, c, b)
+	step("the policy refuses the edit 'allow all' (400), nginx is not touched", c == 400 && read() == before, c, b)
 
 	good := strings.Replace(before, "    client_max_body_size 10m;", "    client_max_body_size 20m;\n    add_header X-Panel-Test ok always;", 1)
 	c, b = o.Post("/api/sites/paneltest/config", `{"sha":"`+crypto.Sha256hex(before)+`","content":`+testenv.JsonQuote(good)+`}`)
-	step("edit config sah diterapkan (200)", c == 200 && read() == good, c, b)
+	step("a valid edit of the config is applied (200)", c == 200 && read() == good, c, b)
 
 	vs := a.Store.Versions("paneltest")
 	var firstID int64
@@ -1393,36 +1393,36 @@ func TestRealSiteLifecycle(t *testing.T) {
 			firstID = v.ID
 		}
 	}
-	step("versi sebelum edit tersimpan", firstID != 0, vs)
+	step("the version from before the edit is saved", firstID != 0, vs)
 	o.Advance(store.StepupTTL + time.Second)
 	o.Stepup()
 	c, b = o.Post("/api/sites/paneltest/restore", `{"id":`+testenv.Itoa(firstID)+`}`)
-	step("pulihkan versi lama (step-up) => file kembali", c == 200 && read() == before, c, b)
+	step("restore the old version (step-up) => the file is back", c == 200 && read() == before, c, b)
 
 	s := o.Do("GET", "/api/sites/paneltest/ssl", "", o.Cookie, "", nil).Body.String()
-	step("info SSL nyata (mkcert, masih berlaku)", strings.Contains(s, `"exists":true`) && strings.Contains(s, `"expired":false`), s)
+	step("real SSL information (mkcert, still valid)", strings.Contains(s, `"exists":true`) && strings.Contains(s, `"expired":false`), s)
 	o.Advance(store.StepupTTL + time.Second)
 	o.Stepup()
 	c, b = o.Post("/api/sites/paneltest/ssl/renew", `{}`)
-	step("perbarui sertifikat (lab -> mkcert -> reload)", c == 200, c, b)
+	step("renew the certificate (lab -> mkcert -> reload)", c == 200, c, b)
 	code, _, _ = testenv.RealGet(t, "127.0.0.1", "paneltest.lab", "/")
-	step("situs tetap 200 dengan sertifikat baru", code == 200, code)
+	step("the site still answers 200 with the new certificate", code == 200, code)
 
 	lg := o.Do("GET", "/api/sites/paneltest/logs?kind=access&n=50", "", o.Cookie, "", nil).Body.String()
-	step("log akses per situs berisi permintaan tadi", strings.Contains(lg, "/dalam/rute/spa"), lg)
+	step("the access log of the site holds the request from before", strings.Contains(lg, "/dalam/rute/spa"), lg)
 
 	o.Advance(store.StepupTTL + time.Second)
 	o.Stepup()
 	c, b = o.Post("/api/sites/paneltest/remove", `{"confirm":"paneltest"}`)
-	step("hapus situs lewat panel (step-up + konfirmasi) => lab", c == 200, c, b)
+	step("remove the site through the panel (step-up + confirmation) => lab", c == 200, c, b)
 	_, err := os.Stat(path)
-	step("file config terhapus", err != nil)
+	step("the config file is gone", err != nil)
 	for start := time.Now(); time.Since(start) < 5*time.Second; time.Sleep(50 * time.Millisecond) {
 		if code, _, _ = testenv.RealGet(t, "127.0.0.1", "paneltest.lab", "/"); code != 200 {
 			break
 		}
 	}
-	step("situs tidak lagi dilayani (setelah reload graceful)", code != 200, code)
+	step("the site is no longer served (after a graceful reload)", code != 200, code)
 }
 
 func TestNginxTestFailureRollsBackByteIdentical(t *testing.T) {
@@ -1659,17 +1659,17 @@ func TestDBUpgradeGuardsAndArgv(t *testing.T) {
 	o.Stepup()
 	before := o.Calls()
 	for name, tc := range map[string][2]string{
-		"mesin":                 {"oracle", good},
-		"versi kosong":          {"pgsql", `{"mode":"switch","confirm":"postgresql@"}`},
-		"versi injeksi":         {"pgsql", `{"version":"18;id","mode":"switch","confirm":"postgresql@18;id"}`},
-		"versi path":            {"pgsql", `{"version":"../18","mode":"switch","confirm":"postgresql@../18"}`},
-		"versi 3 bagian":        {"mysql", `{"version":"9.7.1","mode":"switch","confirm":"mysql@9.7.1"}`},
-		"mode":                  {"pgsql", `{"version":"18","mode":"hapus","confirm":"postgresql@18"}`},
-		"mode kosong":           {"pgsql", `{"version":"18","confirm":"postgresql@18"}`},
-		"tanpa konfirmasi":      {"pgsql", `{"version":"18","mode":"switch"}`},
-		"konfirmasi salah":      {"pgsql", `{"version":"18","mode":"switch","confirm":"postgresql@17"}`},
-		"konfirmasi mesin lain": {"pgsql", `{"version":"18","mode":"switch","confirm":"mysql@18"}`},
-		"kunci tak dikenal":     {"pgsql", `{"version":"18","mode":"switch","confirm":"postgresql@18","force":true}`},
+		"engine":                         {"oracle", good},
+		"empty version":                  {"pgsql", `{"mode":"switch","confirm":"postgresql@"}`},
+		"version with an injection":      {"pgsql", `{"version":"18;id","mode":"switch","confirm":"postgresql@18;id"}`},
+		"version with a path":            {"pgsql", `{"version":"../18","mode":"switch","confirm":"postgresql@../18"}`},
+		"version with 3 parts":           {"mysql", `{"version":"9.7.1","mode":"switch","confirm":"mysql@9.7.1"}`},
+		"mode":                           {"pgsql", `{"version":"18","mode":"hapus","confirm":"postgresql@18"}`},
+		"empty mode":                     {"pgsql", `{"version":"18","confirm":"postgresql@18"}`},
+		"no confirmation":                {"pgsql", `{"version":"18","mode":"switch"}`},
+		"wrong confirmation":             {"pgsql", `{"version":"18","mode":"switch","confirm":"postgresql@17"}`},
+		"confirmation of another engine": {"pgsql", `{"version":"18","mode":"switch","confirm":"mysql@18"}`},
+		"unknown key":                    {"pgsql", `{"version":"18","mode":"switch","confirm":"postgresql@18","force":true}`},
 	} {
 		if c, b := up(tc[0], tc[1]); c != 400 && c != 404 {
 			t.Errorf("%s should be rejected: %d %s", name, c, b)

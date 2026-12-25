@@ -45,7 +45,6 @@ const (
 	VolBadPct  = 95.0
 )
 
-// ComputeAlerts is pure (no I/O) so that it is easy to test. All thresholds are here.
 // AlertOpt adds optional context to ComputeAlerts without changing the existing callers.
 type AlertOpt func(*alertCtx)
 
@@ -75,6 +74,7 @@ func WithDockerDeps(owners map[string]string) AlertOpt {
 	return func(c *alertCtx) { c.dockerOwners = owners }
 }
 
+// ComputeAlerts is pure (no I/O) so that it is easy to test. All thresholds are here.
 func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []sites.SiteRow, now time.Time, probed bool, opts ...AlertOpt) []Alert {
 	var ctx alertCtx
 	for _, o := range opts {

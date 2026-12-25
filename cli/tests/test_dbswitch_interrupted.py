@@ -294,7 +294,7 @@ def test_finishing_needs_the_target_to_be_the_one_serving(world):
 POINTS = ["prepare", "freeze", "migrate", "stop_src", "config", "activate", "verify", "save_service", "save"]
 
 
-@pytest.mark.parametrize("reboot", [False, True], ids=["proses-mati", "reboot"])
+@pytest.mark.parametrize("reboot", [False, True], ids=["dead-process", "reboot"])
 @pytest.mark.parametrize("point", POINTS)
 def test_killed_at_every_step_then_recovered_then_retried(world, point, reboot):
     """After `lab db recover --yes`: the version recorded as active serves and can be written to, OR the recovery refuses and names the version that is

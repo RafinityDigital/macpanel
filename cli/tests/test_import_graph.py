@@ -1,4 +1,4 @@
-"""Boundaries between labcli modules (docs/architecture/README.md, "Aturan CLI" number 1), the counterpart of internal/archtest on the Go side.
+"""Boundaries between labcli modules (docs/architecture/README.md, "CLI rules" number 1), the counterpart of internal/archtest on the Go side.
 
 Imports inside functions count too: a cycle hidden that way is still a cycle, and its modules can no longer be read or moved on their own.
 KNOWN is the debt that already exists. That list may only shrink: break up a group, then delete or reduce its line.

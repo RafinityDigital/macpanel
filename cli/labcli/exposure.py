@@ -4,8 +4,8 @@ Sources and their limits (honestly):
 - `lsof` gives process names, but only for processes of this user. Services of root (e.g. SSH, Screen Sharing) are not visible. `netstat` on this macOS
   no longer lists listeners, so it is not used.
 - To close that gap, ports 1-1024 and a few important ports are tried over the LAN IP of this machine. A port that is reachable but that lsof does not
-  explain is reported as "process not visible", with a guess of the service name from its port number.
-- "Reachable from the LAN" means that a TCP connection to the LAN IP succeeds. That does NOT mean that access is safe: nginx answers but refuses (403)
+  explain is reported without a process name, with a guess of the service name from its port number.
+- "Reachable from the LAN" means that a TCP connection to the LAN IP succeeds. That does NOT mean that the service can be used: nginx answers but refuses (403)
   whatever does not come from the tailnet. The list of intended exceptions is on the side of the panel.
 No sudo.
 """

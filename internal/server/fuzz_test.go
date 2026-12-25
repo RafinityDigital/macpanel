@@ -110,7 +110,7 @@ func payload(kinds map[string]map[string]bool, val string, preferStr bool) strin
 	return sb.String()
 }
 
-// validVals: sensible values per key so that the base request passes validation and reaches lab; one key is then replaced with a bad value.
+// routeVals: sensible values per key so that the base request passes validation and reaches lab; one key is then replaced with a bad value.
 var routeVals = map[string]map[string]string{
 	"/api/installer":                               {"kind": `"laravel"`, "runtime": `"node"`},
 	"/api/docker/catalog/sources":                  {"url": `"https://github.com/user/katalog"`},

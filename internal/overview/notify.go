@@ -91,7 +91,6 @@ func forbiddenIP(ip net.IP) bool {
 	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() || ip.IsMulticast()
 }
 
-// ValidServer checks the URL of the ntfy server. The actual address is checked again when the connection is made.
 var (
 	suffixMu      sync.RWMutex
 	localSuffixes = []string{".local", ".lab", ".internal"}
@@ -122,6 +121,7 @@ func internalSuffix(h string) bool {
 	return false
 }
 
+// ValidServer checks the URL of the ntfy server. The actual address is checked again when the connection is made.
 func ValidServer(raw string, allowLocal bool) (string, error) {
 	raw = strings.TrimSpace(raw)
 	u, err := url.Parse(raw)

@@ -105,7 +105,7 @@ func TestFindingsTemperatureThresholds(t *testing.T) {
 	for _, c := range cases {
 		got := ids(Findings(Inputs{Th: DefaultThresholds(), Snap: snap(map[string]float64{"cpu": c.cpu}), Now: now}))["hw-temp-cpu"]
 		if got != c.want {
-			t.Errorf("cpu %v: %q, mau %q", c.cpu, got, c.want)
+			t.Errorf("cpu %v: %q, want %q", c.cpu, got, c.want)
 		}
 	}
 	got := ids(Findings(Inputs{Th: DefaultThresholds(), Snap: snap(map[string]float64{"ssd": 72, "gpu": 96}), Now: now}))
@@ -160,7 +160,7 @@ func TestFindingsSMART(t *testing.T) {
 	for smart, want := range map[string]string{"Verified": "", "Not Supported": "", "": "", "Failing": "bad", "About to fail": "bad"} {
 		got := ids(Findings(Inputs{Th: DefaultThresholds(), SSD: &SSD{Smart: smart}, Now: now}))["hw-smart"]
 		if got != want {
-			t.Errorf("smart %q: %q, mau %q", smart, got, want)
+			t.Errorf("smart %q: %q, want %q", smart, got, want)
 		}
 	}
 }

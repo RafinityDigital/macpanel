@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { get } from "../../api";
 
 /** There is no hardcoded list of versions: the real list comes from the server, so 8.6, 8.7 etc. appear by themselves. */
-export const PHP_FALLBACK: string[] = [];
 
 export const sortVersions = (vs: readonly string[]): string[] => [...new Set(vs)].sort((a, b) => a.split(".").map(Number).reduce((d, x, i) => d || x - Number(b.split(".")[i]), 0));
 
-/** List of PHP versions for the form options: those installed on the server (sorted by number); a static fallback until it is loaded. */
+/** List of PHP versions for the form options: those installed on the server (sorted by number); empty until it is loaded. */
 export function usePhpVersions(): string[] {
-  const [vs, setVs] = useState<string[]>(PHP_FALLBACK);
+  const [vs, setVs] = useState<string[]>([]);
   useEffect(() => {
     let off = false;
     get<{ php: { version: string; installed: boolean }[] }>("/api/php")

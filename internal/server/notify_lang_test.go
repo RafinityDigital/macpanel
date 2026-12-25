@@ -42,7 +42,7 @@ func TestNotifyRecoveryUsesTheLanguageInForceNow(t *testing.T) {
 	tick(97)
 	tick(97)
 	if m := n.f.last(); m.Title != "MacPanel: Suhu CPU tinggi" {
-		t.Fatalf("prasyarat: %+v", m)
+		t.Fatalf("precondition: %+v", m)
 	}
 	post("/api/notify", `{"lang":"en"}`)
 	tick(50)

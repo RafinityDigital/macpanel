@@ -23,7 +23,7 @@ beforeEach(() => { for (const k of Object.keys(REPLY)) delete REPLY[k]; });
 afterEach(() => { cleanup(); setLang("id"); });
 
 for (const lang of ["id", "en"] as const) {
-  it(`${lang}: situs yang dijeda atau tidak ada dikenali, tab dan tombol hapus tidak tampil`, async () => {
+  it(`${lang}: a paused or missing site is recognized, and the tabs and the delete button are not shown`, async () => {
     setLang(lang);
     REPLY["/api/sites/hantu/settings"] = body("situs tidak ada");
     render(<SiteDetail name="hantu" />);
@@ -32,7 +32,7 @@ for (const lang of ["id", "en"] as const) {
     expect(screen.queryByText(t("dev.sd.rmSite"))).toBeNull();
   });
 
-  it(`${lang}: situs proxy tanpa folder proyek menampilkan penjelasan, bukan galat`, async () => {
+  it(`${lang}: a proxy site without a project folder shows an explanation, not an error`, async () => {
     setLang(lang);
     REPLY["/api/sites/router/deploy"] = body("situs ini tidak punya root (bukan situs PHP/statis)", 502);
     render(<Deploy name="router" />);

@@ -24,14 +24,14 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 
 	// refusals: lab is not called, the answer is always the same 404
 	cases := []struct{ name, site, body, sig, ev, ip string }{
-		{"tanpa tanda tangan", "demo", push, "", "push", "9.9.9.1"},
-		{"tanda tangan salah", "demo", push, testenv.Sign("salah", push), "push", "9.9.9.2"},
-		{"tanda tangan untuk body lain", "demo", push, testenv.Sign(sec, push+" "), "push", "9.9.9.3"},
-		{"tanpa awalan sha256=", "demo", push, strings.TrimPrefix(good, "sha256="), "push", "9.9.9.4"},
+		{"no signature", "demo", push, "", "push", "9.9.9.1"},
+		{"wrong signature", "demo", push, testenv.Sign("salah", push), "push", "9.9.9.2"},
+		{"signature of another body", "demo", push, testenv.Sign(sec, push+" "), "push", "9.9.9.3"},
+		{"no sha256= prefix", "demo", push, strings.TrimPrefix(good, "sha256="), "push", "9.9.9.4"},
 		{"sha1", "demo", push, "sha1=" + strings.TrimPrefix(good, "sha256="), "push", "9.9.9.5"},
-		{"situs tidak ada", "nope", push, good, "push", "9.9.9.6"},
-		{"situs inti", "panel", push, good, "push", "9.9.9.7"},
-		{"nama aneh", "a;b", push, good, "push", "9.9.9.8"},
+		{"no such site", "nope", push, good, "push", "9.9.9.6"},
+		{"core site", "panel", push, good, "push", "9.9.9.7"},
+		{"odd name", "a;b", push, good, "push", "9.9.9.8"},
 	}
 	for _, c := range cases {
 		w := o.Hook(c.site, c.body, c.sig, c.ev, "x"+c.name, c.ip)

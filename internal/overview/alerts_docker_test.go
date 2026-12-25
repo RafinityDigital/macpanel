@@ -48,12 +48,12 @@ func TestDockerAwareAlertDoesNotHideRealProblems(t *testing.T) {
 		opts []AlertOpt
 		want string
 	}{
-		{"docker jalan tetapi situs 502 tetap kritis", dockerSvc("running", true), dockerSite(502, "proxy", "8787", true), []AlertOpt{owners}, "site.error"},
-		{"situs bukan milik compose tetap kritis saat docker mati", dockerSvc("stopped", true), dockerSite(502, "proxy", "9999", true), []AlertOpt{owners}, "site.error"},
-		{"tanpa opsi perilaku lama tetap", dockerSvc("stopped", true), dockerSite(502, "proxy", "8787", true), nil, "site.error"},
-		{"mode php dengan target sama bukan situs docker", dockerSvc("stopped", true), dockerSite(502, "php", "8787", true), []AlertOpt{owners}, "site.error"},
-		{"docker tidak terpasang", dockerSvc("stopped", false), dockerSite(502, "proxy", "8787", true), []AlertOpt{owners}, "site.error"},
-		{"tidak menjawab tanpa docker mati tetap kritis", dockerSvc("running", true), dockerSite(0, "proxy", "8787", true), []AlertOpt{owners}, "site.down"},
+		{"Docker runs but the site answers 502: still critical", dockerSvc("running", true), dockerSite(502, "proxy", "8787", true), []AlertOpt{owners}, "site.error"},
+		{"a site that no compose project owns: still critical while Docker is off", dockerSvc("stopped", true), dockerSite(502, "proxy", "9999", true), []AlertOpt{owners}, "site.error"},
+		{"without the option nothing changes", dockerSvc("stopped", true), dockerSite(502, "proxy", "8787", true), nil, "site.error"},
+		{"a PHP site with the same target is not a Docker site", dockerSvc("stopped", true), dockerSite(502, "php", "8787", true), []AlertOpt{owners}, "site.error"},
+		{"Docker is not installed", dockerSvc("stopped", false), dockerSite(502, "proxy", "8787", true), []AlertOpt{owners}, "site.error"},
+		{"no answer while Docker runs: still critical", dockerSvc("running", true), dockerSite(0, "proxy", "8787", true), []AlertOpt{owners}, "site.down"},
 	}
 	for _, c := range cases {
 		a := siteAlert(ComputeAlerts(okSys, c.svc, c.rows, now, true, c.opts...))

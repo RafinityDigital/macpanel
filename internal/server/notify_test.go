@@ -60,7 +60,7 @@ type nenv struct {
 	f *fakeNtfy
 }
 
-// setup builds the environment: a fake ntfy, notifications on (min=bad) and a CPU temperature that can be set.
+// setupNotify builds the environment: a fake ntfy, notifications on (min=bad) and a CPU temperature that can be set.
 func setupNotify(t *testing.T, min string) (*nenv, func(cpu float64) time.Time, func(string, string) (int, string), func() map[string]any, interface{}) {
 	t.Helper()
 	o := testenv.NewOpsEnv(t, "")

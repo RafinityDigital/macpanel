@@ -15,10 +15,38 @@ os.environ["COLUMNS"] = "100"  # fixed width so that argparse's help text is det
 LIVE = os.environ.get("MACPANEL_LIVE") == "1"
 MACOS = sys.platform == "darwin"
 
+# The paths in `lab` point at the real home folder, so one forgotten patch makes a test overwrite the services, settings, or sites of whoever runs it. This hook
+# sees every write of this process, also those inside libraries. Child processes are not covered: tests that start one give it its own HOME.
+_HOME = Path.home()
+_REAL = tuple(f"{p}/" for p in (_HOME / "Library/LaunchAgents", _HOME / ".config/macminiops", _HOME / ".ssh", _HOME / "MacPanel", "/opt/homebrew/etc", "/opt/homebrew/var"))
+_OWN = f"{CLI_DIR.parent}/"
+_WRITE = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+_CHANGES = {"os.remove": 1, "os.rmdir": 1, "os.mkdir": 1, "os.chmod": 1, "os.truncate": 1, "os.rename": 2, "os.link": 2, "os.symlink": 2, "sqlite3.connect": 1}
+_real_writes = []
+
+
+def _refuse_real_writes(event, args):
+    if event == "open":
+        paths = args[:1] if isinstance(args[2], int) and args[2] & _WRITE else ()
+    elif event in _CHANGES:
+        paths = args[: _CHANGES[event]]
+    else:
+        return
+    for p in paths:
+        if isinstance(p, (str, bytes, os.PathLike)):
+            full = os.path.abspath(os.fsdecode(p))
+            if full.startswith(_REAL) and not full.startswith(_OWN):
+                _real_writes.append(f"{event} {full}")
+                raise PermissionError(f"a test may not write to the real {full}: patch the path to tmp_path")
+
+
+if not LIVE:
+    sys.addaudithook(_refuse_real_writes)
+
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "live: menyentuh mesin nyata (database, docker); butuh MACPANEL_LIVE=1")
-    config.addinivalue_line("markers", "macos: menjalankan alat yang hanya ada di macOS (launchctl, pfctl, plutil, stat -f, sandbox-exec); dilewati di Linux")
+    config.addinivalue_line("markers", "live: touches the real machine (databases, Docker); needs MACPANEL_LIVE=1")
+    config.addinivalue_line("markers", "macos: runs tools that only exist on macOS (launchctl, pfctl, plutil, stat -f, sandbox-exec); skipped on Linux")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -79,6 +107,14 @@ def err_code():
 
 
 @pytest.fixture(autouse=True)
+def _no_real_writes():
+    """Fail the test even when the code under test swallows the error of the refused write."""
+    _real_writes.clear()
+    yield
+    assert not _real_writes, _real_writes
+
+
+@pytest.fixture(autouse=True)
 def _process_state():
     """`lab` code may ignore signals or change folders until its process ends. Here one process runs thousands of tests: unless this is put back, every child
     process after that inherits an ignored SIGTERM and cannot be stopped."""
@@ -103,11 +139,11 @@ def _isolate_proxy_registry(tmp_path, monkeypatch):
     monkeypatch.setattr(proxysrc, "SECRETS", tmp_path / "px" / "secrets")
     real = proxysrc._run
     # Tests must not query or change the launchd of this machine; other commands still run.
-    monkeypatch.setattr(proxysrc, "_run", lambda argv, *a, **k: subprocess.CompletedProcess(argv, 1, "", "diblokir di tes") if argv[0] == "/bin/launchctl" else real(argv, *a, **k))
+    monkeypatch.setattr(proxysrc, "_run", lambda argv, *a, **k: subprocess.CompletedProcess(argv, 1, "", "blocked in tests") if argv[0] == "/bin/launchctl" else real(argv, *a, **k))
     from labcli import mihomo
 
     # Tests must not touch the mihomo LaunchAgent of this machine; integration tests run their own process.
-    monkeypatch.setattr(mihomo, "_lc", lambda *a: subprocess.CompletedProcess(a, 1, "", "diblokir di tes"))
+    monkeypatch.setattr(mihomo, "_lc", lambda *a: subprocess.CompletedProcess(a, 1, "", "blocked in tests"))
 
 
 @pytest.fixture(autouse=True)
@@ -121,7 +157,7 @@ def _isolate_system_proxy(tmp_path, monkeypatch):
     monkeypatch.setattr(warp, "PLIST", tmp_path / "wp" / "guard.plist")
     monkeypatch.setattr(warp, "LOG", tmp_path / "wp" / "guard.log")
     # No network services at all: the reading succeeds (a failed one is an error now), but there is nothing to change.
-    monkeypatch.setattr(warp, "_run", lambda argv, timeout=20: subprocess.CompletedProcess(argv, int("-listallnetworkservices" not in argv), "", "diblokir di tes"))
+    monkeypatch.setattr(warp, "_run", lambda argv, timeout=20: subprocess.CompletedProcess(argv, int("-listallnetworkservices" not in argv), "", "blocked in tests"))
     monkeypatch.setattr(warp, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
 
 
@@ -238,4 +274,4 @@ def _isolate_auto_update(tmp_path, monkeypatch):
     monkeypatch.setattr(autoupdate, "LOG", d / "auto-update.log")
     monkeypatch.setattr(autoupdate, "PANEL_DB", d / "panel.db")
     monkeypatch.setattr(autoupdate, "SU_PLIST", d / "su.plist")
-    monkeypatch.setattr(autoupdate, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 1, "", "diblokir di tes"))
+    monkeypatch.setattr(autoupdate, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 1, "", "blocked in tests"))

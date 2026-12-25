@@ -1,7 +1,7 @@
 #!/bin/bash
 MP="${MACPANEL_HOME:-$HOME/MacPanel}"
 # Staging backup: ~/MacPanel/wwwroot + DB dumps + dotfiles -> ~/MacPanel/backup/staging/<timestamp>/
-# Not a real backup until it is copied to other media (external disk / cloud). See DEST below.
+# Not a real backup while it stays on the same disk: choose an external disk in the panel (Backup > Backup location), see DEST_CONF below.
 # Private SSH keys are left out ON PURPOSE. DB passwords are not printed to the log.
 set -euo pipefail
 export PATH=/opt/homebrew/bin:$PATH
@@ -293,10 +293,6 @@ if [ -n "$OFFSITE_DIR" ] && [ -z "$BACKUP_DIR" ]; then   # old offsite copy only
 elif [ -z "$BACKUP_DIR" ]; then
   echo "lokasi backup = disk internal; salinan hanya di disk ini (pilih disk eksternal di Backup > Lokasi backup)."
 fi
-
-# DEST (fill in later, do not keep credentials in the script):
-#   external disk  : rsync -a "$OUT/" /Volumes/<NAME>/macmini-backup/$TS/
-#   cloud (restic) : restic -r <repo> backup "$OUT"
 
 rm -rf "$LOCK"
 if [ -n "$SKIPPED" ]; then

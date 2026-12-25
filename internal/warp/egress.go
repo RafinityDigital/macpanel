@@ -31,7 +31,7 @@ const (
 	maxAddBody  = 2<<20 + 16<<10
 )
 
-// EgressActions are the actions per source that may be sent to lab.
+// egressActions are the actions per source that may be sent to lab.
 var egressActions = map[string]bool{"start": true, "stop": true, "remove": true, "use": true, "test": true, "delay": true, "refresh": true}
 
 func validPort(p int) bool { return p >= 1 && p <= 65535 }

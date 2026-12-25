@@ -257,7 +257,7 @@ _UNITS = {"b": 1, "kb": 1000, "mb": 1000**2, "gb": 1000**3, "tb": 1000**4}
 
 
 def parse_size(txt):
-    """'5.224GB' / '306.6MB' / '12,345 bytes' -> bytes (int). None when it is not recognized."""
+    """'5.224GB' / '306.6MB' -> bytes (int). None when it is not recognized (such as '12,345 bytes')."""
     m = re.search(r"([0-9][0-9.,]*)\s*([KMGT]?B)\b", txt or "", re.I)
     if not m:
         return None

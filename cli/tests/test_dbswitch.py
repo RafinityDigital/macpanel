@@ -28,10 +28,10 @@ def test_preflight_refuses_same_and_downgrade():
 
 
 def test_preflight_compares_versions_numerically_not_as_text():
-    # "9.7" > "8.4" and "10.11" < "11.8" are true only when compared as numbers
-    assert sw.preflight("mysql", "9.7", 50 * GB, GB, ok_exists) == []
-    assert any("menurunkan" in p for p in sw.preflight("mariadb", "10.11", 50 * GB, GB, ok_exists))
-    assert sw.vkey("10.11") < sw.vkey("11.8") and sw.vkey("9.7") > sw.vkey("8.4")
+    # As text "9.9" > "11.8" and "10.0" < "8.4", so both answers would be the other way round.
+    assert any("menurunkan" in p for p in sw.preflight("mariadb", "9.9", 50 * GB, GB, ok_exists))
+    assert not any("menurunkan" in p for p in sw.preflight("mysql", "10.0", 50 * GB, GB, ok_exists))
+    assert sw.vkey("9.9") < sw.vkey("11.8") and sw.vkey("10.0") > sw.vkey("8.4")
 
 
 def test_preflight_requires_target_formula_installed():

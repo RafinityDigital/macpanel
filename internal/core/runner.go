@@ -71,7 +71,7 @@ func Scrub(s string) string {
 	})
 }
 
-// runLab is the only way the panel touches the system: the `lab` binary (fixed path), argv as a list (no shell), a clean env, a timeout, an output limit, and
+// RunLab is the only way the panel touches the system: the `lab` binary (fixed path), argv as a list (no shell), a clean env, a timeout, an output limit, and
 // the whole process group is killed on a timeout.
 func (a *App) RunLab(args []string, stdin string) Result {
 	return a.RunLabTimeout(args, stdin, a.Timeout)
@@ -284,7 +284,6 @@ func StatusOf(res Result) string {
 	return "ok"
 }
 
-// StartAsync runs a long action (install, update) in the background; the client follows it through GET /api/jobs/{id}.
 // ExitPartial: the lab exit code for "partly succeeded" (e.g. some packages were upgraded, but others were left behind or broken). Only the actions in
 // PartialActions use this meaning; other actions stay "gagal" for any code other than 0.
 const ExitPartial = 3
@@ -296,6 +295,7 @@ var PartialActions = map[string]bool{
 	"site_git":   true, // the code is cloned, but nothing in it can be served as is
 }
 
+// StartAsync runs a long action (install, update) in the background; the client follows it through GET /api/jobs/{id}.
 func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []string, stdin string) int64 {
 	return a.StartAsyncThen(ss, ip, action, detail, args, stdin, nil)
 }

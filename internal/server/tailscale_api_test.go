@@ -34,7 +34,7 @@ func TestTailscaleDevicesFollowStatus(t *testing.T) {
 		fake   string
 		n      int
 		failed bool
-	}{"terbaca": {running + devices, 1, false}, "gagal": {running + broken, 0, true}, "tidak tersambung": {"", 0, false}} {
+	}{"read": {running + devices, 1, false}, "failed": {running + broken, 0, true}, "not connected": {"", 0, false}} {
 		t.Run(name, func(t *testing.T) {
 			// the earlier branch in `case` wins over the default answer of FakeSys
 			o := testenv.NewOpsEnv(t, strings.Replace(testenv.FakeSys, `"tailscale status")`, c.fake+`"tailscale status")`, 1))

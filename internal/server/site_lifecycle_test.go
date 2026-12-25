@@ -87,19 +87,19 @@ func TestWebhookResumeIsBounded(t *testing.T) {
 		later   time.Duration
 		want    int
 	}{
-		"webhook dimatikan": {func(o siteEnv, a *core.App) {
+		"webhook turned off": {func(o siteEnv, a *core.App) {
 			h := a.Store.GetHook("demo")
 			h.Enabled = false
 			a.Store.PutHook(h)
 		}, time.Minute, 0},
-		"webhook dihapus": {func(o siteEnv, a *core.App) { a.Store.DeleteHook("demo") }, time.Minute, 0},
-		"branch diganti": {func(o siteEnv, a *core.App) {
+		"webhook deleted": {func(o siteEnv, a *core.App) { a.Store.DeleteHook("demo") }, time.Minute, 0},
+		"branch changed": {func(o siteEnv, a *core.App) {
 			h := a.Store.GetHook("demo")
 			h.Branch = "rilis"
 			a.Store.PutHook(h)
 		}, time.Minute, 0},
-		"mati lebih dari sehari": {nil, 25 * time.Hour, 0},
-		"mati sebentar":          {nil, time.Hour, 1},
+		"off for more than a day": {nil, 25 * time.Hour, 0},
+		"off for a moment":        {nil, time.Hour, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			o := testenv.NewOpsEnv(t, "")

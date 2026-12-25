@@ -1,6 +1,6 @@
 # Design and threat model
 
-This document explains what MacPanel protects, from whom, and how. The code structure is in [architecture/README.md](architecture/README.md) (Indonesian), and the rules for reporting a vulnerability are in [SECURITY.md](../SECURITY.md). This is a translation of [DESIGN.md](DESIGN.md); change both together.
+This document explains what MacPanel protects, from whom, and how. The code structure is in [architecture/README.md](architecture/README.md), and the rules for reporting a vulnerability are in [SECURITY.md](../SECURITY.md). This is a translation of [DESIGN.md](DESIGN.md); change both together.
 
 ## 1. Goals and limits
 

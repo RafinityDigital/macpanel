@@ -47,7 +47,7 @@ func TestAFailedReadNeverShowsAsZeroLoad(t *testing.T) {
 	}
 	first := read()
 	if first.CPU != 20 || first.Mem < 10 || first.SampleAt != now.Unix() {
-		t.Fatalf("prasyarat: %+v", first)
+		t.Fatalf("precondition: %+v", first)
 	}
 	good := now.Unix()
 	top = ""

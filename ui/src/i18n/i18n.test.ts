@@ -9,7 +9,7 @@ const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().
 describe("i18n", () => {
   const base = LOCALES[DEFAULT_LANG].messages;
   for (const [code, l] of Object.entries(LOCALES)) {
-    it(`${code}: kunci dan placeholder sama dengan bahasa dasar, tanpa teks kosong`, () => {
+    it(`${code}: the same keys and placeholders as the base language, and no empty texts`, () => {
       expect(Object.keys(l.messages).sort()).toEqual(Object.keys(base).sort());
       for (const k of Object.keys(base)) {
         expect(l.messages[k].trim(), `${code}:${k}`).not.toBe("");

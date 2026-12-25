@@ -150,7 +150,7 @@ func TestReadTLDFallsBackAndValidates(t *testing.T) {
 	for in, want := range cases {
 		w("tld", in)
 		if got := core.ReadTLD(root); got != want {
-			t.Errorf("%q -> %q, mau %q", in, got, want)
+			t.Errorf("%q -> %q, want %q", in, got, want)
 		}
 	}
 	w("tld", "test")

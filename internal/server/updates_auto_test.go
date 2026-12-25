@@ -164,7 +164,7 @@ func TestFailedJobsCarryOneLineReason(t *testing.T) {
 		"\n \n":  "",
 	} {
 		if got := store.FailReason(out); got != want {
-			t.Errorf("%q -> %q, mau %q", out, got, want)
+			t.Errorf("%q -> %q, want %q", out, got, want)
 		}
 	}
 	o := testenv.NewP3Env(t)

@@ -67,7 +67,7 @@ func SortedKeys(m map[string]string) []string {
 	return out
 }
 
-// local returns the state of one domain in this App: created once per App and safe for concurrent use. Domains do not add fields to App; they keep their own
+// Local returns the state of one domain in this App: created once per App and safe for concurrent use. Domains do not add fields to App; they keep their own
 // state here.
 func Local[T any](a *App, key string) *T {
 	v, _ := a.ext.LoadOrStore(key, new(T))

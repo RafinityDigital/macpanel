@@ -132,7 +132,7 @@ func TestSearchTreatsWildcardsAndQuotesLiterally(t *testing.T) {
 	for q, want := range map[string]int{"50%": 1, "a_f": 1, "%": 1, "_": 1, "'": 1, "\\": 1, "' OR 1=1 --": 0, "x') OR ('1'='1": 0} {
 		pg, err := st.AuditPage(PageReq{Q: q})
 		if err != nil || pg.Total != want {
-			t.Errorf("q=%q: total=%d err=%v, mau %d", q, pg.Total, err, want)
+			t.Errorf("q=%q: total=%d err=%v, want %d", q, pg.Total, err, want)
 		}
 	}
 	if n, err := st.VerifyAudit(); err != nil || n != 5 {

@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// tokenAllowed: routes that may never be called with a token.
+// TokenAllowed: routes that may never be called with a token.
 func TokenAllowed(method, path string) bool {
 	switch {
 	case strings.HasPrefix(path, "/api/auth/"), strings.HasPrefix(path, "/api/me/"), strings.HasPrefix(path, "/api/security/"):

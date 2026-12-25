@@ -24,12 +24,12 @@ func TestAlertsWhenSettingUpAgainLeftAllAppsOff(t *testing.T) {
 		ago        time.Duration
 		want       bool
 	}{
-		{"gagal menyala lagi", `{"at":%d,"why":"no_internet"}`, time.Minute, true},
-		{"masih berjalan", `{"at":%d,"pid":4242}`, time.Minute, false},
-		{"terputus di tengah jalan", `{"at":%d,"pid":4242}`, 16 * time.Minute, true},
-		{"waktu di masa depan", `{"at":%d,"why":"dead"}`, -time.Hour, false},
-		{"tanpa waktu", `{"why":"dead"}`, 0, false},
-		{"bukan json", `rusak`, 0, false},
+		{"did not come back on", `{"at":%d,"why":"no_internet"}`, time.Minute, true},
+		{"still running", `{"at":%d,"pid":4242}`, time.Minute, false},
+		{"cut off halfway", `{"at":%d,"pid":4242}`, 16 * time.Minute, true},
+		{"time in the future", `{"at":%d,"why":"dead"}`, -time.Hour, false},
+		{"no time", `{"why":"dead"}`, 0, false},
+		{"not JSON", `rusak`, 0, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			o := testenv.NewOpsEnv(t, "")

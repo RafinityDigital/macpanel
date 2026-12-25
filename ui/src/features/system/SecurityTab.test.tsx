@@ -152,8 +152,8 @@ describe("tab Firewall & port", () => {
   });
 
   it.each([
-    ["helper belum terpasang", { installed: false, reachable: false, active: [] }, /aktif setelah helper firewall terpasang/],
-    ["pf mati", { pf_enabled: false }, /firewall paket macOS \(pf\) mati/],
+    ["the helper is not installed", { installed: false, reachable: false, active: [] }, /aktif setelah helper firewall terpasang/],
+    ["pf is off", { pf_enabled: false }, /firewall paket macOS \(pf\) mati/],
   ])("the Blokir button does not disappear when %s: it is disabled, with the reason", async (_n, h, why) => {
     data["/api/firewall"] = fw(h, []);
     render(<SecurityTab />);
@@ -204,9 +204,9 @@ describe("tab Firewall & port", () => {
   });
 
   it.each([
-    ["belum diperiksa", { now: null, items: [] }],
-    ["pemeriksaan sudah lama", { stale: true, items: [] }],
-    ["alamat tidak terbaca", { now: { at: 1, lan_ip: null, errors: [] }, items: [] }],
+    ["nothing was checked yet", { now: null, items: [] }],
+    ["the check is old", { stale: true, items: [] }],
+    ["the address cannot be read", { now: { at: 1, lan_ip: null, errors: [] }, items: [] }],
   ])("SSH is not reported as off when %s", async (_n, over) => {
     data["/api/sys/security"] = { firewall: true, ssh: { password_auth: opt("yes", true), root_login: opt("no"), kbd_interactive: opt("no"), unreadable: [] } };
     data["/api/exposure"] = { ...(data["/api/exposure"] as object), ...over };

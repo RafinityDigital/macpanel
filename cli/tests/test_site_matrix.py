@@ -355,7 +355,7 @@ def test_certificate_of_a_paused_site_can_be_renewed(box):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-@pytest.mark.parametrize("paused", [False, True], ids=["aktif", "dijeda"])
+@pytest.mark.parametrize("paused", [False, True], ids=["enabled", "paused"])
 def test_remove_leaves_no_config_certificate_or_vhost(box, kind, paused):
     before = box.tree(box.sites, box.certs, box.vhosts)
     box.ok("site", "add", *add_args(box, kind))

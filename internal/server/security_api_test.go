@@ -636,7 +636,7 @@ func TestPanelAccessEnableSwitchesIncludeAndRollsBack(t *testing.T) {
 func TestUAInfo(t *testing.T) {
 	for ua, want := range map[string]string{uaMac: "Safari · macOS", uaLinux: "Chrome · Linux", uaIPhone: "Safari · iOS", "curl/8": "", "Mozilla/5.0 (Windows NT 10.0) Chrome/130 Safari/537 Edg/130": "Edge · Windows"} {
 		if got := core.UADetail(ua); got != want {
-			t.Errorf("%q -> %q, mau %q", ua, got, want)
+			t.Errorf("%q -> %q, want %q", ua, got, want)
 		}
 	}
 	if b, o := core.ParseUADetail("password"); b != "" || o != "" {

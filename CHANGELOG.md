@@ -38,6 +38,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - **Start here** on the Overview lists what is left to do on a new Mac, with a button for each step, until everything is done or you close it. **Settings > Installation health** shows every part with the reason and the next step, and the guide has a quick start for your first Laravel site.
 
 ### Changed
+- The architecture document and the decision record are in English, like the code.
 - A core service that you stopped yourself shows as **Turned off** and no longer raises an alert, also not on your phone. One that goes down by itself still does.
 - Read-only accounts and API tokens below `full` can no longer read the logs of workers, cron jobs and containers: like the logs of an app, they can hold visitor data.
 - There are seven styles instead of four, and Studio is the new default. A style you picked earlier stays.
@@ -55,6 +56,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - A backup without the database of a Docker app is marked **Partial** when that data may be newer than the last backup that has it, and that last backup is kept. Before, only the log said so.
 
 ### Fixed
+- Turning automatic updates off is saved before their background job is removed, so an interruption cannot leave them "on" while nothing runs.
 - Settings: the circle for a color of your own shows a dropper, instead of a green dot that looked like a chosen color.
 - With a full disk, a background job (such as Cleanup) can be followed to its end. Before, it ran, but the panel showed an error and no result.
 - Confirmation dialogs tell a read-only account that the action would be refused, instead of asking it to type a name first.

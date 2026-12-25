@@ -80,7 +80,7 @@ func DBRestore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 
 const MaxUpload = 256 << 20
 
-// hDBUpload saves an uploaded dump to ~/MacPanel/backup/db as <db>-<engine>-<time>.sql.gz (gzip when it is not compressed yet). The contents are not trusted:
+// DBUpload saves an uploaded dump to ~/MacPanel/backup/db as <db>-<engine>-<time>.sql.gz (gzip when it is not compressed yet). The contents are not trusted:
 // `lab db restore` scans them and runs them as the project user, only into an empty database.
 func DBUpload(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	engine, name, ok := dbParams(w, r)

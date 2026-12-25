@@ -12,7 +12,7 @@ export interface SkinInfo {
   id: Skin;
   label: string;
   desc: string;
-  /** Sample colors for the preview on the choice card (per mode). Must match styles.css (guarded by a test). */
+  /** Sample colors for the preview on the choice card (per mode). Must match skins.css (guarded by a test). */
   preview: Record<Mode, { bg: string; surface: string; ink: string; accent: string }>;
 }
 

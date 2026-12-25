@@ -23,7 +23,7 @@ describe("auditLabel", () => {
     expect(seen.size).toBeGreaterThan(5);
     for (const lang of ["en", "id"] as const) {
       const msgs = LOCALES[lang].messages;
-      for (const c of seen) expect(msgs, `${lang}: kode audit tanpa label: ${c}`).toHaveProperty(`audit.act.${c}`);
+      for (const c of seen) expect(msgs, `${lang}: audit code without a label: ${c}`).toHaveProperty(`audit.act.${c}`);
     }
   });
 });

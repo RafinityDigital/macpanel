@@ -25,7 +25,7 @@ describe("docsModel", () => {
   it("icon: from the file name without its number; unknown -> doc", () => {
     const k = Object.fromEntries(["01-pengenalan", "02-website", "03-database", "04-php-runtime", "05-backup", "06-aplikasi-layanan", "07-pemantauan", "08-akun-keamanan", "09-perintah-lab", "10-pemecahan-masalah", "11-api-agen", "12-docker", "13-proxy-warp", "99-lain"].map((n) => [n, docIconKey(n)]));
     expect(k).toEqual({ "01-pengenalan": "intro", "02-website": "website", "03-database": "database", "04-php-runtime": "runtime", "05-backup": "backup", "06-aplikasi-layanan": "apps", "07-pemantauan": "monitor", "08-akun-keamanan": "security", "09-perintah-lab": "cli", "10-pemecahan-masalah": "help", "11-api-agen": "api", "12-docker": "docker", "13-proxy-warp": "network", "99-lain": "doc" });
-    expect(new Set(Object.values(k).slice(0, 13)).size).toBe(13); // every document has a different icon
+    expect(new Set(Object.values(k).slice(0, 13)).size).toBe(13); // each of these has its own icon
   });
   it("search: empty -> all; titles come first; the snippet contains the word; no result -> empty", () => {
     const docs = [D("01-a", "Umum", "isi ada kata docker satu kali"), D("02-b", "Docker", "x"), D("03-c", "Lain", "docker docker docker\n```\ndocker run\n```")];

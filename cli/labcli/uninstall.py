@@ -1,6 +1,6 @@
 """lab uninstall: remove MacPanel and (if asked) all the apps bundled with it. Run by the USER in a terminal, not from the panel.
 
-Three levels, each of which includes the previous one:
+Levels 1 to 3 each include the previous one; level 4 stands alone:
   1  the panel and its integrations (LaunchAgents of the panel, proxy, encrypted DNS, backup; firewall root helper; Keychain key; the panel site in nginx).
        Other sites are STILL served, also after a restart of nginx or the Mac: the nginx.conf link, snippets, certificates, resolver, dnsmasq, PHP-FPM,
        workers, cron, and logrotate are not removed.
@@ -10,13 +10,14 @@ Three levels, each of which includes the previous one:
        Packages and DATA stay.
   3  + a final backup outside ~/MacPanel that is VERIFIED (made while the databases are still running), then the bundled brew packages are removed, the data of
        the databases and sites is deleted, the mkcert CA is removed, and ~/MacPanel and ~/.config/macminiops are deleted.
+  4  only Tailscale: the Homebrew package and its system service. Remote access is gone at once, so this is never part of another level.
 
 Without --apply it only prints the plan (safe, changes nothing). Root steps use `sudo` per step (fixed arguments, absolute paths, no shell string); the
 password is typed in this terminal.
 
 The com.macminiops.* LaunchAgents are looked up on the machine, not in a fixed list: new components are removed too (those that are not known at level 2).
 
-Never touched: Tailscale (including /etc/resolver/ts.net), the RustDesk app, Hermes (~/.hermes and the LaunchAgent hermes-dashboard), Homebrew itself, the
+Never touched: Tailscale at levels 1 to 3 (including /etc/resolver/ts.net), the RustDesk app, Hermes (~/.hermes and the LaunchAgent hermes-dashboard), Homebrew itself, the
 toolchain (mise, go, node, the mkcert binary, sqlite, composer), and personal data outside the lists below.
 """
 

@@ -118,7 +118,7 @@ bridge0    1500  <Link#14>   02:00:00:00:00:00        0     0          0        
 awdl0      1500  <Link#17>   02:00:00:00:00:00       21     0      12303       24     0       3687     0
 `
 
-// fakeRun imitates system commands; it records the program name and refuses the ones that are not expected.
+// FakeRunner imitates system commands; it records the program name and refuses the ones that are not expected.
 func FakeRunner(t *testing.T, net *string, cpuFail *bool, calls *[]string) system.Runner {
 	return func(_ time.Duration, name string, args ...string) (string, error) {
 		*calls = append(*calls, name)
@@ -225,7 +225,7 @@ func (o *opsEnv) MkToken(scope string) (string, int64) {
 	o.t.Helper()
 	code, body := o.Post("/api/me/tokens", `{"name":"agen `+scope+`","scope":"`+scope+`","days":90}`)
 	if code != 200 {
-		o.t.Fatalf("buat token %s: %d %s", scope, code, body)
+		o.t.Fatalf("create token %s: %d %s", scope, code, body)
 	}
 	var r struct {
 		Token string
@@ -233,7 +233,7 @@ func (o *opsEnv) MkToken(scope string) (string, int64) {
 	}
 	json.Unmarshal([]byte(body), &r)
 	if !strings.HasPrefix(r.Token, store.TokenPrefix) {
-		o.t.Fatalf("format token salah: %q", r.Token)
+		o.t.Fatalf("wrong token format: %q", r.Token)
 	}
 	return r.Token, r.ID
 }
@@ -295,7 +295,7 @@ func (o *opsEnv) WaitJob(id int64) store.JobRow {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	o.t.Fatalf("job %d tidak selesai", id)
+	o.t.Fatalf("job %d did not finish", id)
 	return store.JobRow{}
 }
 
@@ -609,7 +609,7 @@ case "$1 $2" in
 *) echo "ok $1 $2";;
 esac`
 
-// siteEnv: opsEnv + temporary nginx/cert/log directories and sites that can be edited.
+// NewSiteEnv: opsEnv + temporary nginx/cert/log directories and sites that can be edited.
 func NewSiteEnv(t *testing.T) *opsEnv {
 	t.Helper()
 	o := NewOpsEnv(t, fakeNginx)

@@ -145,7 +145,7 @@ def my_priv_sql(p):
 
 
 def pg_apply(db, u, p):
-    """Reset the privileges of a PostgreSQL user on one database (as the superuser dev)."""
+    """Reset the privileges of a PostgreSQL user on one database (as the role dev)."""
     o = db_user(db, "pgsql")  # the owner of its tables
     sq = (
         f'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM "{u}"; REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM "{u}"; '
@@ -211,7 +211,7 @@ def cmd_user_add(a):
     else:
         if user_exists(eng, u):
             die("role dengan nama itu sudah ada di server (bukan buatan panel)")
-        r = pg_run(f'CREATE ROLE "{u}" LOGIN PASSWORD \'{pw}\'; GRANT "{u}" TO dev WITH SET TRUE;')  # dev is no superuser: needs membership to manage/drop it
+        r = pg_run(f'CREATE ROLE "{u}" LOGIN PASSWORD \'{pw}\'; GRANT "{u}" TO dev WITH SET TRUE;')  # where dev is no superuser, it needs membership to manage/drop it
         if not r.returncode:
             r = pg_apply(n, u, p)
     if r.returncode:

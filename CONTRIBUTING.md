@@ -6,6 +6,7 @@ Thanks for helping. MacPanel is a small, security-sensitive project: it controls
 - **No shell strings, no root in the panel.** The panel only calls fixed `lab` subcommands with validated list arguments. The one controlled exception is the Shell task type. A feature that needs `sudo` goes through `core.App.RunSudo` (password over stdin, never stored, shared attempt limit) and should need it once; otherwise print the command for the user to run. See `docs/DESIGN.en.md`, section 6.
 - **Every user-facing feature needs a terminal or API equivalent** (`lab ...` or `panelctl`).
 - **Never commit secrets or personal data** (`.env`, `*.pem`, `panel.db`, real hostnames or tailnet IPs). `scripts/check-secrets.sh` enforces this and runs in `make check`.
+- **Tests never touch the machine they run on.** The paths in `lab` point at the real home folder, so patch them to `tmp_path`. `cli/tests/conftest.py` refuses a write to the real LaunchAgents, settings, sites, or Homebrew folders.
 - **Docs are generic.** `docs/guide/` is the user guide: no author names, hostnames, IPs or history. The Indonesian and English chapters have the same file names and say the same things. The panel shows them with a small Markdown reader of its own: keep code out of bold text, and do not use `|` inside a table cell.
 
 ## Setup

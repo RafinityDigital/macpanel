@@ -133,7 +133,7 @@ describe("forecastText", () => {
     const go = readFileSync(join(__dirname, "../../../../internal/hardware/forecast.go"), "utf8");
     const reasons = [...go.matchAll(/f\.Reason = "([^"]+)"/g)].map((m) => m[1]);
     expect(reasons.length).toBeGreaterThanOrEqual(4);
-    for (const r of reasons) expect(Object.keys(FC_REASONS), `alasan tanpa terjemahan: ${r}`).toContain(r);
+    for (const r of reasons) expect(Object.keys(FC_REASONS), `reason without a translation: ${r}`).toContain(r);
   });
   it("stable", () => expect(forecastText(f({ pct_per_day: 0, reason: "stabil atau menurun" })).tone).toBe("ok"));
   it("states the days and the rate", () => {

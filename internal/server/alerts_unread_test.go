@@ -112,7 +112,7 @@ func TestStaleHardwareSampleKeepsTheLastAlert(t *testing.T) {
 	tick(97)
 	tick(97)
 	if n.f.n() != 1 {
-		t.Fatalf("prasyarat: %d", n.f.n())
+		t.Fatalf("precondition: %d", n.f.n())
 	}
 	for i := 0; i < 4; i++ { // no new sample: past the stale limit (2 minutes)
 		now := a.Now().Add(time.Duration(i+1) * time.Minute)
@@ -153,7 +153,7 @@ func TestRestartDoesNotForgetAConfirmedExposure(t *testing.T) {
 	in := exposure.Inputs{Snap: &snap, Counts: map[string]int{exposure.Key(snap.Listeners[0]): exposure.ConfirmSamples}, Now: o.Now()}
 	fs := exposure.Findings(in)
 	if len(fs) != 1 {
-		t.Fatalf("prasyarat: %+v", fs)
+		t.Fatalf("precondition: %+v", fs)
 	}
 	id := fs[0].ID
 	// The state the previous process left behind.

@@ -33,13 +33,13 @@ func TestExposedRequiresScopeNonSystemAndProvenReachability(t *testing.T) {
 		l    Listener
 		want bool
 	}{
-		{"wildcard terjangkau", lis("a", 1, "all", bp(true)), true},
-		{"alamat LAN terjangkau", lis("a", 1, "lan", bp(true)), true},
-		{"wildcard diblokir firewall", lis("a", 1, "all", bp(false)), false},
-		{"wildcard tidak diketahui", lis("a", 1, "all", nil), false},
+		{"wildcard, reachable", lis("a", 1, "all", bp(true)), true},
+		{"LAN address, reachable", lis("a", 1, "lan", bp(true)), true},
+		{"wildcard, blocked by the firewall", lis("a", 1, "all", bp(false)), false},
+		{"wildcard, unknown", lis("a", 1, "all", nil), false},
 		{"loopback", lis("a", 1, "loopback", bp(true)), false},
 		{"tailnet", lis("a", 1, "tailnet", bp(true)), false},
-		{"milik sistem", Listener{Proc: "rapportd", Port: 1, Scope: "all", System: true, LanReachable: bp(true)}, false},
+		{"owned by the system", Listener{Proc: "rapportd", Port: 1, Scope: "all", System: true, LanReachable: bp(true)}, false},
 	}
 	for _, c := range cases {
 		if got := Exposed(c.l); got != c.want {
