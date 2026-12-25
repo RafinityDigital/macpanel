@@ -570,6 +570,8 @@ const lab: Record<string, string> = {
   "lab.services.command_sent_but_running": "the {a} command was sent, but {b} is not running yet",
   "lab.services.command_sent_but_still_running": "the {a} command was sent, but {b} is still running",
   "lab.services.stopped_not_restarted": "{a} is stopped, so it was not restarted. Turn it on with Start, or: lab service start {b}",
+  "lab.services.port_taken": "port {a} is in use by {b} (PID {c}), so {d} was not started. Quit that program first, then try again",
+  "lab.services.port_taken_other_user": "port {a} is in use by a program of another user, so {b} was not started. To see its name: sudo lsof -nP -iTCP:{c} -sTCP:LISTEN",
   "lab.services.stop_does_not_hold": "{a} stopped, but it will start again after the Mac restarts ({b})",
   "lab.services.node_npm_mise_found_install": "node/npm (mise) not found; install Node with 'lab runtime' first",
   "lab.services.npm_install_9router_failed": "npm install 9router failed",

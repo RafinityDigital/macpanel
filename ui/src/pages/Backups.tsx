@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, DatabaseBackup } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
-import { isActive, lastLineText, trackJob, useTrackedJobs } from "../jobs";
+import { isActive, jobReason, lastLineText, trackJob, useTrackedJobs } from "../jobs";
 import { fmtBytes } from "../lib";
 import { ListEmpty, ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
 import type { Facet } from "../features/list/paging";
@@ -14,7 +14,7 @@ import { activeOf, backupHealth, canMove, copyOf, INTERNAL, isWhole, keptRow, lo
 import SecretsCard, { useSecrets } from "../features/backup/SecretsCard";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
-import { errMsg, failReason } from "../serverText";
+import { errMsg } from "../serverText";
 import { PartialNote } from "../features/backup/PartialNote";
 
 interface Row {
@@ -30,12 +30,6 @@ interface Row {
   /** Mesin database yang tidak ikut (backup sebagian); tidak ada = lengkap. */
   skipped?: string[];
 }
-
-/** Sebab job gagal: baris terakhir dari `lab`, bukan seluruh log (log lengkapnya ada di Aktivitas). */
-const jobReason = (out: string): string => {
-  const lab = out.split("\n").filter((l) => l.startsWith("lab: ")).pop();
-  return lab ? failReason(lab) : lastLineText(out);
-};
 
 const DAY = 86400;
 const age = (at: number) => Date.now() / 1000 - at;

@@ -93,7 +93,7 @@ def test_brew_service_sends_exactly_one_brew_services_command(fake, capsys, sid,
     if c["name"] in sv.CUSTOM_PLIST and action != "stop":
         want.append(f"--file={sv.LAUNCH / (c['name'] + '.plist')}")
     assert brew == [want]
-    assert not [x for x in fake.calls if x[0].endswith("launchctl")], "layanan brew tidak disentuh lewat launchctl langsung"
+    assert not [x for x in fake.calls if x[0].endswith("launchctl") and x[1] != "print"], "layanan brew tidak disentuh lewat launchctl langsung"
     assert "OK" in capsys.readouterr().out
 
 
@@ -132,7 +132,7 @@ def test_no_plain_brew_services_start_or_restart_outside_services_module():
 def test_launchd_service_start_stop_restart_commands(fake, capsys, sid):
     c = sv.BY_ID[sid]
     tgt, plist = f"gui/{sv.UID}/{c['name']}", str(sv.LAUNCH / f"{c['name']}.plist")
-    lc = lambda: [x[1:] for x in fake.calls if x[0].endswith("launchctl") and x[1] not in ("print-disabled", "enable", "disable")]  # noqa: E731
+    lc = lambda: [x[1:] for x in fake.calls if x[0].endswith("launchctl") and x[1] not in ("print", "print-disabled", "enable", "disable")]  # noqa: E731
 
     fake.loaded, fake.up = False, False
     act(sid, "start")
@@ -381,3 +381,55 @@ def test_failed_command_is_reported_with_its_message(fake, capsys, monkeypatch):
     with pytest.raises(SystemExit):
         act("redis", "restart")
     assert "is not installed" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- a port that belongs to somebody else
+
+
+def jobs(**pids):
+    """What `launchctl print gui/<uid>` looks like, with these jobs."""
+    rows = "".join(f"\t\t{pid:8}      - \t{label.replace('__', '.')}\n" for label, pid in pids.items())
+    return "gui/501 = {\n\ttype = login\n\tservices = {\n" + rows + "\t}\n\tunmanaged processes = {\n\t\t  4242      - \tsh.brew.redis\n\t}\n}\n"
+
+
+@pytest.fixture
+def held(fake, monkeypatch):
+    """The port of every service answers. `held.jobs` = the jobs launchd reports, `held.who` = what lsof says about the port."""
+    real, fake.jobs, fake.who = fake.sh, jobs(com__example=1), dict(name="DBngin", cmd="redis-server", pid=42, path="")
+    monkeypatch.setattr(sv, "sh", lambda cmd, **kw: _R(0, fake.jobs) if [str(x) for x in cmd] == ["/bin/launchctl", "print", f"gui/{sv.UID}"] else real(cmd, **kw))
+    monkeypatch.setattr(sv.preflight, "port_user", lambda port: fake.who)
+    fake.up = True
+    return fake
+
+
+@pytest.mark.parametrize("sid, action", [("redis", "start"), ("redis", "restart"), ("mariadb", "start"), ("mailpit", "start")])
+def test_a_port_held_by_another_program_is_named_and_nothing_is_started(held, capsys, sid, action):
+    with pytest.raises(SystemExit):
+        act(sid, action)
+    err = capsys.readouterr().err
+    assert "DBngin (PID 42)" in err and str(sv.BY_ID[sid]["port"]) in err and "OK" not in err
+    assert not [x for x in held.calls if x[-1].endswith(sv.BY_ID[sid]["name"]) and x[1:2] != ["print-disabled"]], "nothing may be started"
+
+
+def test_a_port_held_by_another_account_says_how_to_find_the_name(held, capsys):
+    held.who = dict(name="", cmd="", pid=None, path="")
+    with pytest.raises(SystemExit):
+        act("redis", "start")
+    assert "sudo lsof -nP -iTCP:6379" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("label", ["sh__brew__redis", "homebrew__mxcl__redis"])
+def test_starting_a_service_that_already_runs_is_still_fine(held, capsys, label):
+    held.jobs = jobs(**{label: 1013})
+    act("redis", "start")
+    assert "OK" in capsys.readouterr().out
+
+
+def test_the_list_only_calls_a_service_running_when_it_is_its_own_process(held, monkeypatch):
+    monkeypatch.setattr(sv, "brew_versions", lambda: {"redis": "8", "mailpit": "1"})
+    monkeypatch.setattr(sv, "brew_status", lambda: {})
+    held.jobs = jobs(sh__brew__mailpit=997, sh__brew__redis=0)
+    state = {r["id"]: r["state"] for r in sv.snapshot()}
+    assert state["mailpit"] == "running" and state["redis"] == "stopped"
+    held.jobs = ""  # launchd does not answer: no guess
+    assert {r["id"]: r["state"] for r in sv.snapshot()}["redis"] == "running"

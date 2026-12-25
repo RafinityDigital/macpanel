@@ -109,6 +109,12 @@ export function lastLineText(out: string): string {
   return s ? `${s.label}: ${s.text}` : labOutput(l);
 }
 
+/** Why a job failed, in one sentence: the last refusal of `lab`, otherwise the last line. The whole log of Composer or PECL runs to thousands of lines. */
+export function jobReason(out: string): string {
+  const lab = out.split("\n").filter((l) => l.startsWith("lab: ")).pop();
+  return (lab ? failReason(lab) : lastLineText(out)).trim();
+}
+
 export { failReason, jobStatusText };
 
 /** Satu baris terakhir yang berisi sesuatu, untuk menampilkan progres singkat. */

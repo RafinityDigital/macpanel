@@ -3,13 +3,14 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
 import time
 from pathlib import Path
 
-from labcli import dbver, dnslock, launchd, pkglock
+from labcli import dbver, dnslock, launchd, pkglock, preflight
 from labcli.core import BREW, HOME, OPS, ROOT, UID, die, formula, phps, sh, stream, tail_file, tld
 from labcli.site import SITES_DIR
 
@@ -184,6 +185,18 @@ def probe(c):
     return False
 
 
+def job_pids():
+    """{label: PID} of the jobs of this account, 0 = loaded without a process. One call for all of them; {} when launchd does not answer."""
+    out = sh(["/bin/launchctl", "print", f"gui/{UID}"]).stdout or ""
+    return {m[2]: int(m[1]) for m in re.finditer(r"(?m)^\t\t\s*(\d+)\s+\S+\s+(\S+)$", out.partition("services = {")[2].partition("\n\t}")[0])}
+
+
+def foreign(c, pids):
+    """True when the own job of this service has no process, so whoever answers on its port is another program. Unknown (no `pids`) counts as its own."""
+    labels = (c["name"], f"sh.brew.{c['name']}", f"homebrew.mxcl.{c['name']}")  # Homebrew has renamed its labels
+    return bool(pids and c["port"] and c["ctl"]) and not any(pids.get(x) for x in labels)
+
+
 def launchd_loaded(label):
     return sh(["/bin/launchctl", "print", f"gui/{UID}/{label}"]).returncode == 0
 
@@ -223,7 +236,7 @@ def autostart_on(c):
 
 def snapshot():
     # Satu panggilan `brew list` untuk semuanya; `brew services` (0,4 dtk) hanya dibaca bila ada layanan brew yang tidak merespons.
-    vers, rows, bst = brew_versions(), [], None
+    vers, rows, bst, pids = brew_versions(), [], None, job_pids()
     for c in CATALOG:
         if c["kind"] == "brew":
             installed, ver = c["name"] in vers, vers.get(c["name"], "")
@@ -242,7 +255,7 @@ def snapshot():
                     pass
         if not installed:
             state = "not_installed"
-        elif probe(c):
+        elif probe(c) and not foreign(c, pids):
             state = "running"
         elif c["kind"] == "brew" and (bst := bst if bst is not None else brew_status()).get(c["name"]) == "error":
             state = "error"
@@ -339,6 +352,11 @@ def service(a):
         dk_guard_plist()
     if a.act == "restart" and switched_off(c):  # mis. tab lama yang masih menampilkan tombolnya
         die(f"{c['label']} sedang dimatikan, jadi tidak dimulai ulang. Nyalakan dengan Mulai, atau: lab service start {c['id']}")
+    if a.act in ("start", "restart") and probe(c) and foreign(c, job_pids()):  # else the other program would pass for this service below
+        who = preflight.port_user(c["port"]) or dict(name="", pid=None)
+        if who["name"]:
+            die(f"port {c['port']} sedang dipakai {who['name']} (PID {who['pid']}), jadi {c['label']} tidak dinyalakan. Tutup program itu dulu, lalu coba lagi")
+        die(f"port {c['port']} sedang dipakai program milik pengguna lain, jadi {c['label']} tidak dinyalakan. Untuk melihat namanya: sudo lsof -nP -iTCP:{c['port']} -sTCP:LISTEN")
     was_auto = autostart_on(c) if manual else None
     tgt = f"gui/{UID}/{c['name']}"
     held = None  # hasil `launchctl disable` pada stop

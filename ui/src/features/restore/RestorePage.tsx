@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, DatabaseBackup, HardDrive, Usb } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { currentLang, useT } from "../../i18n";
-import { isActive, trackJob, useTrackedJobs } from "../../jobs";
+import { isActive, jobReason, trackJob, useTrackedJobs } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { failReason } from "../../serverText";
 import { Alert, Card, Chip, EmptyState, Field, Modal, PageHead, State, sentence, useLoad, type Tone } from "../../ui";
 import { INTERNAL } from "../backup/model";
 import { describe } from "../tasks/schedule";
@@ -22,9 +21,6 @@ const RECENT = 86400;
 const CHECK_JOB = "restore_check ";
 const PAGE = { php: "#/runtime", apps: "#/aplikasi" } as const;
 type T = ReturnType<typeof useT>;
-
-/** Alasan gagal dari keluaran job: baris terakhir dari `lab`, tanpa awalan. */
-const jobReason = (out: string): string => failReason(out.split("\n").filter((l) => l.startsWith("lab: ")).pop() ?? out.trim().split("\n").pop() ?? "");
 
 export default function RestorePage() {
   const t = useT();

@@ -20,7 +20,8 @@ vi.mock("../../api", () => ({
 const subs = new Set<() => void>();
 let jobs: { id: number; status: string; output: string; action: string }[] = [];
 const setJobs = (j: typeof jobs) => act(() => { jobs = j; subs.forEach((f) => f()); });
-vi.mock("../../jobs", () => ({
+vi.mock("../../jobs", async (orig) => ({
+  jobReason: (await orig<typeof import("../../jobs")>()).jobReason,
   trackJob: (_id: number, _l: string, done: (j: unknown) => void) => setTimeout(() => done(jobEnd), 0),
   isActive: (s: string) => s === "antre" || s === "berjalan",
   useTrackedJobs: () => useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb); }, () => jobs),

@@ -1,12 +1,11 @@
 import { localeTag, t } from "../../i18n";
-import { failReason, lastLineText } from "../../jobs";
+import { jobReason } from "../../jobs";
 import { sentence } from "../../ui";
 
 /** Pesan untuk job yang gagal: sebabnya satu kalimat (baris `lab:` terakhir, atau baris terakhir), lalu tempat log lengkapnya.
  *  Lognya bisa ratusan KB; bila ditulis utuh, pesan yang menempel di layar menutup seluruh halaman. */
 export function jobFail(out: string, fallback: string): string {
-  const lab = out.split("\n").filter((l) => l.startsWith("lab: ")).pop();
-  const why = sentence((lab ? failReason(lab) : lastLineText(out)).trim()) || fallback;
+  const why = sentence(jobReason(out)) || fallback;
   return `${/[.!?…]$/.test(why) ? why : `${why}.`} ${t("manage.job.fullLog")}`;
 }
 

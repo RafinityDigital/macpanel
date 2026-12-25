@@ -53,6 +53,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - A backup without the database of a Docker app is marked **Partial** when that data may be newer than the last backup that has it, and that last backup is kept. Before, only the log said so.
 
 ### Fixed
+- A service whose port is held by another program is no longer shown as running, and starting it says which program is in the way.
 - Restoring a PostgreSQL dump emptied table rows that start with `GRANT`, `REVOKE` or `ALTER ... OWNER`, and MySQL and MariaDB rows lost text like `DEFINER=...`. If you restored a dump with 0.1.0 and it may contain such rows, restore it again.
 - A backup that stopped halfway counted as the newest one, and backups failed on a Mac without all three database engines.
 - Updating PHP could leave every PHP site answering 502.

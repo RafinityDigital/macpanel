@@ -572,6 +572,8 @@ const lab: Record<string, string> = {
   "lab.services.command_sent_but_running": "perintah {a} dikirim, tetapi {b} belum berjalan",
   "lab.services.command_sent_but_still_running": "perintah {a} dikirim, tetapi {b} masih berjalan",
   "lab.services.stopped_not_restarted": "{a} sedang dimatikan, jadi tidak dimulai ulang. Nyalakan dengan Mulai, atau: lab service start {b}",
+  "lab.services.port_taken": "port {a} sedang dipakai {b} (PID {c}), jadi {d} tidak dinyalakan. Tutup program itu dulu, lalu coba lagi",
+  "lab.services.port_taken_other_user": "port {a} sedang dipakai program milik pengguna lain, jadi {b} tidak dinyalakan. Untuk melihat namanya: sudo lsof -nP -iTCP:{c} -sTCP:LISTEN",
   "lab.services.stop_does_not_hold": "{a} berhenti, tetapi akan menyala lagi setelah Mac dimulai ulang ({b})",
   "lab.services.node_npm_mise_found_install": "node/npm (mise) tidak ditemukan; pasang Node lewat 'lab runtime' dulu",
   "lab.services.npm_install_9router_failed": "npm install 9router gagal",
