@@ -39,7 +39,7 @@ describe("i18n", () => {
     const en = LOCALES.en.messages;
     const bad = Object.keys(en).filter((k) => !/^(err|lab|policy)\.|\.one$/.test(k) && !always.has(k) && !(`${k}.one` in en) && /\{n\} (?:[a-z-]+ ){0,2}?(?!others|this|its|has|was|does)[a-z]{3,}s\b/.test(en[k]));
     expect(bad).toEqual([]);
-    expect(translate("en", "ov.todo", { n: 1 })).toBe("1 thing needs attention");
+    expect(translate("en", "ov.todo", { n: 1 })).toBe("1 important problem");
   });
   it("an odd language code does not cause an error", () => {
     expect(translate("xx-yy", "common.alerts", { n: 3 })).toBe("3 peringatan");

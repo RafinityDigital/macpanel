@@ -159,13 +159,12 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .kpi .callout a, .sysinfo + .callout a { color: inherit; white-space: nowrap; }
 .hero .mark-ok { color: var(--hero-ok); } .hero .mark-warn { color: var(--hero-warn); } .hero .mark-bad { color: var(--hero-bad); }
 .hero > :first-child { flex: 1 1 380px; min-width: 0; }
-.hero-todo { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; max-width: 64ch; }
-.hero-todo a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 36px; padding: 6px 0; color: inherit; text-decoration: none; font-size: var(--t-s); border-top: 1px solid color-mix(in srgb, var(--on-hero) 18%, transparent); }
-.hero-todo a > span { overflow-wrap: anywhere; }
-.hero-det, .hero-more { opacity: .85; }
+.hero-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.hero-open { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--on-hero) 45%, transparent); }
+@media (hover: hover) and (pointer: fine) { .hero-open:hover { background: color-mix(in srgb, var(--on-hero) 14%, transparent); color: inherit; } }
+.hero-more { opacity: .85; }
 .hero-more { margin-top: var(--s2); font-size: var(--t-s); }
-@media (hover: hover) and (pointer: fine) { .hero-todo a:hover b { text-decoration: underline; } }
-@media (pointer: coarse) { .hero-todo a, .svc-list a { min-height: 44px; } .svc-list a { display: flex; align-items: center; } .svc-list li { padding-block: 0; } .kpi-foot a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; } }
+@media (pointer: coarse) { .svc-list a { min-height: 44px; } .svc-list a { display: flex; align-items: center; } .svc-list li { padding-block: 0; } .kpi-foot a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; } }
 .hero-sub { margin-top: var(--s1); opacity: .95; font-size: var(--t-s); max-width: 56ch; }
 .hero-facts { display: flex; gap: var(--s4); align-items: flex-start; flex-wrap: wrap; }
 .hero-facts dt { font-size: var(--t-xs); opacity: .9; font-weight: 600; }

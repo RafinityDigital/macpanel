@@ -17,6 +17,7 @@ vi.mock("../../api", async (orig) => ({
 
 import { setLang, t } from "../../i18n";
 import { clearSharedPolls } from "../../sharedPoll";
+import AlertMenu from "../alerts/AlertMenu";
 import Apps from "../../pages/Apps";
 import Databases from "../../pages/Databases";
 import Overview from "../../pages/Overview";
@@ -34,12 +35,26 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("Overview: a site that is down shows in the heading even when all services are running, and its row opens that site", async () => {
+it("Overview: a site that is down shows in the heading even when all services are running, and View opens the bell", async () => {
   gets["/api/services"] = { services: [svc("nginx", "running")] };
   gets["/api/alerts"] = { alerts: [{ id: "site-toko", level: "bad", code: "site.down", args: { host: "toko.lab" }, title: "toko.lab mati", detail: "", link: "#/website" }], at: 1 };
-  render(<Overview />);
+  render(<><AlertMenu /><Overview /></>);
   await waitFor(() => expect(title()).toBe(t("ov.todo", { n: 1 })));
-  expect(document.querySelector(".hero-todo a")!.getAttribute("href")).toBe("#/website/toko");
+  expect(document.querySelector(".hero")!.textContent).not.toContain("toko.lab");
+  fireEvent.click(screen.getByRole("button", { name: t("ov.todo.openAria") }));
+  expect(document.querySelector("#alert-panel a")!.getAttribute("href")).toBe("#/website/toko");
+  await waitFor(() => expect(document.activeElement?.className).toContain("alert-pop"));
+});
+
+it("Overview: small alerts stay in the bell, an important one that was read is one line", async () => {
+  gets["/api/services"] = { services: [svc("nginx", "running")] };
+  const x = { title: "Internet lambat", detail: "", link: "#/pantau" };
+  gets["/api/alerts"] = { alerts: [{ ...x, id: "net-slow", level: "warn" }, { ...x, id: "disk", level: "bad", title: "Disk hampir penuh", read: true }], at: 1 };
+  render(<Overview />);
+  await waitFor(() => expect(title()).toBe(t("ov.allok")));
+  await waitFor(() => expect(document.querySelector(".hero-more")!.textContent).toBe(t("ov.todo.read", { n: 1 })));
+  expect(document.querySelector(".hero")!.textContent).not.toContain("Internet lambat");
+  expect(screen.queryByRole("button", { name: t("ov.todo.openAria") })).toBeNull();
 });
 
 it("Overview: without installed services it does not claim that everything is running", async () => {

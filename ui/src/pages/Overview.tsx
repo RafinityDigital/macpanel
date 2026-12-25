@@ -1,12 +1,12 @@
-import { heroOf, readBad, todoOf } from "../features/overview/hero";
+import { openAlerts } from "../features/alerts/open";
+import { heroOf, importantOf, readBad } from "../features/overview/hero";
 import ExtraVolumes from "../features/volumes/ExtraVolumes";
-import { Activity, Boxes, ChevronRight, Cpu, Database, Download, Globe, HardDrive, MemoryStick, Monitor, Network, Server, Timer } from "lucide-react";
+import { Activity, Boxes, Cpu, Database, Download, Globe, HardDrive, MemoryStick, Monitor, Network, Server, Timer } from "lucide-react";
 import { get } from "../api";
 import { CountUp, LineChart, RangePicker, Ring, Sparkline, toneOf } from "../charts";
 import { serviceView, useAlerts, useMetrics, useServices, useSystem } from "../data";
 import { fmtAgo, fmtBytes, fmtMem, fmtRate, fmtUptime, type RangeKey } from "../lib";
 import { Card, Chip, Mark, State, usePoll } from "../ui";
-import { alertDetail, alertTitle } from "../serverText";
 import HealthCard from "../features/hardware/HealthCard";
 import MemBreakdown from "../features/overview/MemBreakdown";
 import { CpuDetail, MemTop, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
@@ -14,9 +14,6 @@ import StartCard from "../features/setup/StartCard";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { ScrollRow } from "../tabicons";
-
-/** The items written in the hero; the rest are in the Alerts menu. */
-const TODO_MAX = 4;
 
 /** null = not read yet. A real zero and a failed read must not look the same. */
 interface Counts {
@@ -66,11 +63,11 @@ export default function Overview() {
   // Without the list of services nothing can be declared "all running".
   const unknown = !svc.data;
   const alerts = useAlerts();
-  // The title answers "is my server healthy": services alone are not enough, a full disk or a site that is down must be readable here too.
-  const todo = todoOf(bad, alerts.data?.alerts ?? []);
+  // The title answers "is my server healthy": services alone are not enough, a full disk or a site that is down counts too. The list itself is in the bell.
+  const important = importantOf(bad, alerts.data?.alerts ?? []);
   const hidden = readBad(alerts.data?.alerts ?? []);
   const none = heroKind === "none";
-  const tone = unknown ? "warn" : todo.length ? todo[0].tone : none ? "warn" : "ok";
+  const tone = unknown ? "warn" : important ? "bad" : none ? "warn" : "ok";
   const heroLoading = (svc.loading && !svc.data) || (sys.loading && !sys.data) || (alerts.loading && !alerts.data);
   const hero = heroLoading ? (
     <section className="hero" aria-label={t("ov.hero.aria")} role="status" aria-busy="true">
@@ -86,30 +83,20 @@ export default function Overview() {
   ) : (
     <section className={`hero ${tone === "bad" ? "hero-bad" : ""}`} aria-label={t("ov.hero.aria")}>
       <div>
-        <h1 className="hero-title">
-          <Mark tone={tone} />
-          {unknown ? t("manage.ov.unknown") : todo.length ? t("ov.todo", { n: todo.length }) : none ? t("ov.nosvc") : heroKind === "chosen" ? t("ov.chosenok") : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
-        </h1>
+        <div className="hero-head">
+          <h1 className="hero-title">
+            <Mark tone={tone} />
+            {unknown ? t("manage.ov.unknown") : important ? t("ov.todo", { n: important }) : none ? t("ov.nosvc") : heroKind === "chosen" ? t("ov.chosenok") : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
+          </h1>
+          {important > 0 && (
+            <button type="button" className="btn btn-sm hero-open" aria-label={t("ov.todo.openAria")} onClick={openAlerts}>
+              {t("ov.todo.open")}
+            </button>
+          )}
+        </div>
         <p className="hero-sub">
           {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : none ? t("ov.nosvc.d") : t("ov.running", { running, total, host: si?.host ?? t("common.thisMac") }) + (off.length ? " " + t(heroKind === "core" ? "ov.optOff" : "ov.off", { names: off.map((b) => b.label).join(", ") }) : "")}
         </p>
-        {todo.length > 0 && (
-          <ul className="hero-todo" aria-label={t("ov.todo.aria")}>
-            {todo.slice(0, TODO_MAX).map((x) => {
-              const detail = x.alert ? alertDetail(x.alert) : t("ov.todo.start");
-              return (
-                <li key={x.id}>
-                  <a href={x.href}>
-                    <Mark tone={x.tone} />
-                    <span><b>{x.alert ? alertTitle(x.alert) : t("ov.todo.svc", { name: x.name ?? "" })}</b>{detail && <> <span className="hero-det">{detail}</span></>}</span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {todo.length > TODO_MAX && <p className="hero-more">{t("ov.todo.more", { n: todo.length - TODO_MAX })}</p>}
         {hidden > 0 && <p className="hero-more">{t("ov.todo.read", { n: hidden })}</p>}
       </div>
       <dl className="hero-facts">

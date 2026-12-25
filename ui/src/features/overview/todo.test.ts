@@ -3,32 +3,37 @@ import type { AlertItem } from "../../data";
 import { setLang } from "../../i18n";
 import { backupStatus, certStatus } from "../hardware/model";
 import { cert } from "../sites/types";
-import { readBad, todoOf } from "./hero";
+import { alertHref } from "../alerts/AlertMenu";
+import { importantOf, readBad } from "./hero";
 
 const a = (id: string, level: "bad" | "warn", code: string, link: string): AlertItem => ({ id, level, code, link, title: id, detail: "" });
 
 beforeEach(() => setLang("id"));
 afterEach(() => setLang("id"));
 
-describe("todoOf: what needs checking in the hero", () => {
-  it("important ones first, services that are down at the very top, and nothing counted twice", () => {
-    const rows = todoOf([{ id: "nginx", label: "nginx" }], [a("disk", "warn", "disk.warn", "#/pantau"), a("svc-nginx", "bad", "svc.down", "#/aplikasi"), a("site-toko", "bad", "site.down", "#/website")]);
-    expect(rows.map((r) => r.id)).toEqual(["svc-nginx", "site-toko", "disk"]);
-    expect(rows.map((r) => r.href)).toEqual(["#/aplikasi/nginx", "#/website/toko", "#/pantau"]);
+describe("the heading of the Overview", () => {
+  it("counts services that are down and important alerts, nothing twice and no small alerts", () => {
+    const list = [a("disk", "warn", "disk.warn", "#/pantau"), a("svc-nginx", "bad", "svc.down", "#/aplikasi"), a("site-toko", "bad", "site.down", "#/website")];
+    expect(importantOf([{ id: "nginx" }], list)).toBe(2);
+    expect(importantOf([], [list[0]])).toBe(0);
   });
-  it("a stale alert about a service that is down does not show: the list of services is fresher", () => {
-    expect(todoOf([], [a("svc-nginx", "bad", "svc.down", "#/aplikasi")])).toEqual([]);
+  it("a stale alert about a service that is down does not count: the list of services is fresher", () => {
+    expect(importantOf([], [a("svc-nginx", "bad", "svc.down", "#/aplikasi")])).toBe(0);
   });
-  it("what was marked as read leaves the hero; an important one that is not solved is still counted", () => {
+  it("what was marked as read leaves the heading, but is not forgotten; a service that is down still counts", () => {
     const read = (x: AlertItem): AlertItem => ({ ...x, read: true });
-    const list = [read(a("vol-gone-/Volumes/x", "warn", "vol.gone", "#/pantau")), read(a("site-toko", "bad", "site.down", "#/website")), read(a("svc-nginx", "bad", "svc.down", "#/aplikasi")), a("mem", "warn", "mem.high", "#/pantau")];
-    expect(todoOf([], list).map((r) => r.id)).toEqual(["mem"]);
-    expect(readBad(list)).toBe(1);
-    expect(todoOf([{ id: "nginx", label: "nginx" }], list).map((r) => r.id)).toEqual(["svc-nginx", "mem"]);
+    const list = [read(a("vol-gone-/Volumes/x", "warn", "vol.gone", "#/pantau")), read(a("site-toko", "bad", "site.down", "#/website")), read(a("svc-nginx", "bad", "svc.down", "#/aplikasi"))];
+    expect([importantOf([], list), readBad(list)]).toEqual([0, 1]);
+    expect(importantOf([{ id: "nginx" }], list)).toBe(1);
   });
-  it("a site that waits for Docker still points to Docker", () => {
-    expect(todoOf([], [a("site-app", "warn", "site.docker", "#/docker")])[0].href).toBe("#/docker");
-  });
+});
+
+it("an alert opens the site or the service it is about, or its own page", () => {
+  const href = (id: string, code: string, link: string) => alertHref(a(id, "bad", code, link));
+  expect(href("site-toko", "site.down", "#/website")).toBe("#/website/toko");
+  expect(href("site-app", "site.docker", "#/docker")).toBe("#/docker");
+  expect(href("svc-nginx", "svc.down", "#/aplikasi")).toBe("#/aplikasi/nginx");
+  expect(href("svc-unread", "svc.unread", "#/aplikasi")).toBe("#/aplikasi");
 });
 
 it("certificates: the site list and the health card use the same threshold", () => {

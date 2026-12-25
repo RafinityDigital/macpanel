@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, BellRing, Check } from "lucide-react";
 import { errText, post } from "../../api";
 import { useAlerts, type AlertItem } from "../../data";
@@ -8,6 +8,7 @@ import { Chip, EmptyState } from "../../ui";
 import { Fold } from "../ui/Fold";
 import { usePopover } from "../ui/usePopover";
 import AlertHistory from "./AlertHistory";
+import { OPEN_ALERTS } from "./open";
 
 export type AlertTab = "all" | "bad" | "warn";
 export const ALERT_TABS: AlertTab[] = ["all", "bad", "warn"];
@@ -27,6 +28,13 @@ export function filterAlerts(list: AlertItem[], tab: AlertTab): AlertItem[] {
         tab === "bad" ? a.level === "bad" : a.level !== "bad",
       );
 }
+
+/** An alert about one site or one service opens that one, not the whole list. */
+export const alertHref = (a: AlertItem) => {
+  if (a.code === "svc.down") return `#/aplikasi/${a.id.slice(4)}`;
+  const site = /^(?:site|ssl)-(.+)$/.exec(a.id)?.[1];
+  return site && a.link === "#/website" ? `#/website/${site}` : a.link;
+};
 
 /** Where alerts are sent besides the panel: ntfy, another channel, or the panel only. */
 export function notifyKey(
@@ -66,6 +74,19 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<AlertTab>("all");
   const { box, btn } = usePopover(open, () => setOpen(false));
+  const { reload } = q;
+  useEffect(() => {
+    const show = () => {
+      setOpen(true);
+      setTab("all");
+      setHist(false);
+      setErr("");
+      void reload(); // the page that asks may know about a problem before the last poll did
+      setTimeout(() => box.current?.querySelector<HTMLElement>("[data-pop]")?.focus());
+    };
+    window.addEventListener(OPEN_ALERTS, show);
+    return () => window.removeEventListener(OPEN_ALERTS, show);
+  }, [reload, box]);
 
   const counts = { all: n, bad: nBad, warn: n - nBad };
   const shown = filterAlerts(list, tab);
@@ -91,7 +112,7 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
         className={`alert-bar ${a.level === "bad" ? "bad" : "warn"}`}
         aria-hidden="true"
       />
-      <a className="proc-main alert-link" href={a.link} onClick={() => setOpen(false)}>
+      <a className="proc-main alert-link" href={alertHref(a)} onClick={() => setOpen(false)}>
         <span className="proc-name">{alertTitle(a)}</span>
         {alertDetail(a) && (
           <span className="small muted">{alertDetail(a)}</span>

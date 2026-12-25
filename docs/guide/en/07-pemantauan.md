@@ -1,7 +1,7 @@
 # Monitoring and system
 
 ## Overview and Monitor
-The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0). When a service is down or there are alerts, the Overview headline says how many things need attention; click an item to open its page.
+The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0). The Overview headline answers whether the server is healthy. When there is an important problem (a service or site is down, a disk is almost full) it says how many, and **View** opens the Alerts bell. Smaller alerts are only in the bell.
 
 - **CPU**: total usage, 1, 5, and 15 minute load averages with a state (Light below half the core count, Busy, or Full above the core count), and the three busiest processes right now. Process percentages are per core like Activity Monitor, so they can exceed 100%.
 - **Memory**: App Memory + Wired + Compressed, the same definition as macOS Activity Monitor (memory used by cache is not counted as used). Below the percentage a breakdown bar shows Apps, Wired (system), Compressed, and File cache (hatched, can be released at any time), plus Swap and Memory pressure (Normal, Getting heavy, Critical), and the three processes using the most memory (RSS: physical memory the process holds right now; it can differ slightly from the Memory column in Activity Monitor, and apps like Chrome show per process, not combined). Swap "Not in use" means macOS has not created any swap file yet, which is healthy. Values that cannot be read are hidden, never shown as 0.
@@ -48,7 +48,7 @@ The **Connectivity** section in Monitor (and two rows in the Machine health card
 The **Alerts** bell in the top bar lists problems happening now; each alert goes away by itself once its problem is resolved.
 
 - **Mark as read** takes the alert out of the list and out of the Overview, for your account only. It moves to **Already read** below the list until the problem is solved, and shows as new again if it gets worse or returns after 10 minutes.
-- Important problems you have read are still mentioned in one line on the Overview until they are solved. Services that are down stay there as well.
+- Important problems you have read are still mentioned in one line on the Overview until they are solved. Services that are down still count in the headline as well.
 - **History** records when alerts appeared and were resolved, for 30 days. An admin can **Clear history**; active alerts are not deleted.
 - Closing a disk image or releasing a disk from the panel raises no alert.
 

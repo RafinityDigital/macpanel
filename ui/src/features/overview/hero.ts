@@ -14,26 +14,11 @@ export function heroOf<T extends HeroSvc>(services: T[]) {
   return { kind, bad, off, running: installed.length - down.length, total: installed.length };
 }
 
-export interface Todo { id: string; tone: "bad" | "warn"; href: string; name?: string; alert?: AlertItem }
-
-/** A site alert opens that site, not the list of all sites. */
-const alertHref = (a: AlertItem) => {
-  const site = /^(?:site|ssl)-(.+)$/.exec(a.id)?.[1];
-  return site && a.link === "#/website" ? `#/website/${site}` : a.link;
-};
-
 /**
- * What the user needs to do now: services that are down, then other alerts, the important ones first.
- * "Service down" alerts are skipped because the list of services is fresher (30 seconds) than the list of alerts (60 seconds). Alerts that the user marked as
- * read are skipped too: that is what the mark is for.
+ * How many important problems the heading counts: services that are down plus unread important alerts. Smaller alerts are only in the bell.
+ * "Service down" alerts are skipped because the list of services is fresher (30 seconds) than the list of alerts (60 seconds).
  */
-export function todoOf(bad: { id: string; label: string }[], alerts: AlertItem[]): Todo[] {
-  const rows: Todo[] = [
-    ...bad.map((s): Todo => ({ id: `svc-${s.id}`, tone: "bad", href: `#/aplikasi/${s.id}`, name: s.label })),
-    ...alerts.filter((a) => !a.read && a.code !== "svc.down").map((a): Todo => ({ id: a.id, tone: a.level === "bad" ? "bad" : "warn", href: alertHref(a), alert: a })),
-  ];
-  return [...rows.filter((r) => r.tone === "bad"), ...rows.filter((r) => r.tone === "warn")];
-}
+export const importantOf = (bad: unknown[], alerts: AlertItem[]) => bad.length + alerts.filter((a) => !a.read && a.level === "bad" && a.code !== "svc.down").length;
 
-/** Important alerts that were marked as read but are not solved: out of the list, yet the heading must not sound as if nothing is wrong. */
+/** Important alerts that were marked as read but are not solved: not in the heading, yet the page must not look as if nothing is wrong. */
 export const readBad = (alerts: AlertItem[]) => alerts.filter((a) => a.read && a.level === "bad" && a.code !== "svc.down").length;
