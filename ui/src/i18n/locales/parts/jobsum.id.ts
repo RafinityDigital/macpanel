@@ -100,6 +100,7 @@ const jobsum: Record<string, string> = {
   "jobsum.php_default": "PHP CLI default = {v}",
   "jobsum.php_default_shims": "PHP CLI default = {v} (jalankan: lab php shims)",
   "jobsum.pkg_removed": "{name} dihapus (~{size} kembali)",
+  "jobsum.panel_started": "pembaruan MacPanel {from} -> {to} dimulai; kemajuannya ada di halaman Pembaruan",
   "jobsum.libs_removed": "{n} pustaka dihapus (~{size} kembali)",
   "jobsum.libs_removed.one": "{n} pustaka dihapus (~{size} kembali)",
   "jobsum.project_installed": "{kind} terpasang di {dest}, berjalan di 127.0.0.1:{port}. Buka https://{host}. Mulai ulang: lab worker restart {name}",

@@ -546,7 +546,7 @@ var ErrTexts = []ErrText{
 	{"err.tasks.workers_do_not_use", "worker tidak memakai jadwal"},
 	{"err.tasks.only_allowed_runstart_subcommand", "{program} hanya boleh dengan subperintah run/start"},
 	{"err.tasks.not_expanded_use_absolute", "~ tidak diperluas; pakai path absolut atau relatif"},
-	{"err.updates.macpanel_updated_terminal", "MacPanel diperbarui lewat Terminal: git pull --ff-only, lalu ./install.sh --yes"},
+	{"err.updates.other_job_running", "ada pekerjaan yang sedang berjalan; perbarui MacPanel setelah selesai"},
 	{"err.updates.open_preview_first", "buka pratinjau dulu"},
 	{"err.updates.could_not_read_installed", "gagal membaca paket terpasang"},
 	{"err.updates.could_not_read_unused", "gagal membaca pustaka tak terpakai"},

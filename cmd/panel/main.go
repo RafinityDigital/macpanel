@@ -26,6 +26,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 	"github.com/RafinityDigital/macpanel/internal/system"
 	"github.com/RafinityDigital/macpanel/internal/tasks"
+	"github.com/RafinityDigital/macpanel/internal/updates"
 	"github.com/RafinityDigital/macpanel/internal/version"
 )
 
@@ -175,6 +176,7 @@ func main() {
 		go netmon.Run(context.Background(), app)
 		go exposure.Run(context.Background(), app)
 		go tasks.RunWatch(context.Background(), app)
+		go updates.RunNews(context.Background(), app)
 		go overview.RunNotify(context.Background(), app)
 		go overview.RunAlertsWarmer(context.Background(), app)
 		srv := &http.Server{Addr: *addr, Handler: server.Handler(app), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 150 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}

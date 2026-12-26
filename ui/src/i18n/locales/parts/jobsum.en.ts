@@ -100,6 +100,7 @@ const jobsum: Record<string, string> = {
   "jobsum.php_default": "default PHP CLI = {v}",
   "jobsum.php_default_shims": "PHP CLI default = {v} (run: lab php shims)",
   "jobsum.pkg_removed": "{name} removed (~{size} freed)",
+  "jobsum.panel_started": "MacPanel update {from} -> {to} started; its progress is on the Updates page",
   "jobsum.libs_removed": "{n} libraries removed (~{size} freed)",
   "jobsum.libs_removed.one": "{n} library removed (~{size} freed)",
   "jobsum.project_installed": "{kind} installed in {dest}, running on 127.0.0.1:{port}. Open https://{host}. Restart: lab worker restart {name}",

@@ -8,6 +8,7 @@
 #   --db mariadb|mysql|pgsql|none   database for recommended (default: mariadb)
 #   --no-brew     skip `brew install`
 #   --no-system   skip everything that touches the system (certificates, LaunchAgents, nginx, symlinks into /opt/homebrew)
+#   --prebuilt DIR  use the panel that scripts/build.sh already built in DIR (the update from the panel does this)
 #   --tld NAME    local domain for a first install (default: lab). To change it later: lab domain set
 # Never uses sudo and never asks for passwords. Steps that need sudo are printed at the end for you to run yourself.
 # Ends with a check of every piece; exits 1 when the panel cannot be used.
@@ -18,10 +19,11 @@ usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { printf '\n==> %s\n' "$*"; }
 
-YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=""; WITH=""; PHPV="8.4,8.5"; DB=mariadb
+YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=""; WITH=""; PHPV="8.4,8.5"; DB=mariadb; PREBUILT=""
 while [ $# -gt 0 ]; do case "$1" in
   --yes|-y) YES=1;; --dry-run) DRY=1;; --no-brew) BREW=0;; --no-system) SYSTEM=0;;
   --tld) TLD="${2:?--tld needs a value}"; shift;;
+  --prebuilt) PREBUILT="${2:?--prebuilt needs a folder}"; shift;;
   --with) WITH="${2:?--with needs minimal or recommended}"; shift;;
   --php) PHPV="${2:?--php needs a value}"; shift;;
   --db) DB="${2:?--db needs a value}"; shift;;
@@ -31,6 +33,8 @@ case "$WITH" in ""|minimal|recommended) ;; *) echo "--with must be minimal or re
 case "$DB" in mariadb|mysql|pgsql|none) ;; *) echo "--db must be mariadb, mysql, pgsql or none"; exit 2;; esac
 [[ "$PHPV" =~ ^(none|[0-9]{1,2}\.[0-9]{1,2}(,[0-9]{1,2}\.[0-9]{1,2})*)$ ]] || { echo "--php must look like 8.4,8.5 or none"; exit 2; }
 [ -z "$TLD" ] || [[ "$TLD" =~ ^[a-z]{2,10}$ ]] || { echo "TLD must be 2-10 lowercase letters"; exit 2; }
+
+[ -z "$PREBUILT" ] || { [ -x "$PREBUILT/panel" ] && [ -x "$PREBUILT/fwhelper" ] && [ -f "$PREBUILT/ui/dist/index.html" ]; } || { echo "--prebuilt: $PREBUILT holds no finished build"; exit 2; }
 
 [ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set to an existing folder."
 MP="${MACPANEL_HOME:-$HOME/MacPanel}"
@@ -159,11 +163,17 @@ for f in "$SRC"/nginx/snippets/*.conf; do place "$f" "$NGINX/snippets/$(basename
 place "$SRC/nginx/nginx.conf" "$NGINX/nginx.conf"
 
 say "Building the panel"
-# Through mise as well when only node lives there: a pnpm from Homebrew cannot start without node in PATH.
-tool() { if command -v "$1" >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then "$@"; else mise exec -- "$@"; fi; }
 if [ -f "$AGENT" ]; then STILL="The panel you already have keeps running"; else STILL="The panel is not installed yet"; fi
-( cd "$PANEL/ui" && tool pnpm install --frozen-lockfile && tool pnpm run build ) || die "building the interface failed (see above). $STILL; fix the message above and run this again."
-( cd "$PANEL" && tool go build -ldflags "$(bash scripts/version.sh)" -o panel ./cmd/panel && tool go build -o fwhelper ./cmd/fwhelper ) || die "building the panel failed (see above). $STILL; fix the message above and run this again."
+if [ -n "$PREBUILT" ]; then
+  # Next to the old ones first, then renamed: a running program must not be written over, and a copy that is cut off leaves the old ones whole.
+  rm -rf "$PANEL/ui/dist.new"
+  { cp -R "$PREBUILT/ui/dist" "$PANEL/ui/dist.new" && cp -p "$PREBUILT/panel" "$PANEL/panel.new" && cp -p "$PREBUILT/fwhelper" "$PANEL/fwhelper.new"; } || die "copying the new panel failed (see above). $STILL."
+  rm -rf "$PANEL/ui/dist"; mv "$PANEL/ui/dist.new" "$PANEL/ui/dist"; mv -f "$PANEL/panel.new" "$PANEL/panel"; mv -f "$PANEL/fwhelper.new" "$PANEL/fwhelper"
+else
+  BUILDRC=0; bash "$PANEL/scripts/build.sh" || BUILDRC=$?
+  [ "$BUILDRC" != 10 ] || die "building the interface failed (see above). $STILL; fix the message above and run this again."
+  [ "$BUILDRC" = 0 ] || die "building the panel failed (see above). $STILL; fix the message above and run this again."
+fi
 ( cd "$PANEL" && bash scripts/sign.sh panel ) || true  # no local certificate: not signed, which is not a failure
 VERSION="$("$PANEL/panel" version)" || die "the new panel program does not start (see above). $STILL."
 echo "  $VERSION in $PANEL/panel"

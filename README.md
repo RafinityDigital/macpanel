@@ -88,7 +88,7 @@ The installer installs missing Homebrew packages, lays out `~/MacPanel/server`, 
 
 Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--no-brew`, `--no-system`, `--tld NAME`.
 
-To update later:
+To update later, press **Update MacPanel** on the Updates page. If a new version does not start, the old one is put back by itself. From 0.3.1 or older, or by hand:
 
 ```sh
 cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes

@@ -265,6 +265,11 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .state-bad { border: 1px solid var(--bad); } .state-title { font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .state-body { color: var(--muted); display: grid; gap: var(--s2); max-width: 70ch; font-size: var(--t-s); }
 .spin { animation: spin 1s linear infinite; }
+.self-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.self-steps li { display: flex; align-items: center; gap: var(--s2); color: var(--muted); }
+.self-steps li.now { color: var(--text); font-weight: 600; }
+.self-steps svg { flex: none; }
+.self-notes { margin: 0; padding-inline-start: 1.25em; display: grid; gap: var(--s1); }
 
 /* dialogs and tray */
 .scrim { position: fixed; inset: 0; z-index: 60; background: var(--scrim); display: grid; place-items: start center; padding: 10vh var(--s3) var(--s3); overflow-y: auto; }

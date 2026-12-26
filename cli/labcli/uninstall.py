@@ -139,7 +139,17 @@ DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
 DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "db/redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx", "log/httpd", "run/httpd"]
 MP_DIRS = ["wwwroot", "docs", "notes", "backup", "server"]  # made by the panel in ~/MacPanel, all in the final backup; server last: `lab` runs from there
 LOG_FILES = {
-    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-auto-update.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops-warp-full.log", "macminiops"],
+    1: [
+        "panel.log",
+        "regproxy.log",
+        "macminiops-backup.log",
+        "macminiops-auto-update.log",
+        "macminiops-self-update.log",
+        "macminiops-doh.log",
+        "macminiops-warp-guard.log",
+        "macminiops-warp-full.log",
+        "macminiops",
+    ],
     2: ["9router.log", "colima.log", "mariadb.log", "mysql.log", "uptime-kuma.log", "macminiops-logrotate.log", "macminiops-pg-guard.log"],
     3: ["lab"],
 }

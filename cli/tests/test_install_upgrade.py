@@ -52,3 +52,20 @@ def test_ports_held_by_macpanel_itself_do_not_stop_a_rerun(mac):
     mac.ok()
     script(mac.prefix / "bin/nc", "exit 0")
     assert "already in use" not in mac.ok()
+
+
+def test_a_panel_built_elsewhere_is_put_in_place_without_building(mac):
+    """What the update from the panel does: scripts/build.sh ran in another folder, and install.sh only swaps the result in."""
+    mac.ok()
+    new = mac.tmp / "new"
+    (new / "ui/dist").mkdir(parents=True)
+    (new / "ui/dist/index.html").write_text("prebuilt")
+    for n in ("panel", "fwhelper"):
+        script(new / n, 'case "$1" in version) echo "MacPanel v9.0.0";; "user") echo "ci admin";; init-key) exit 3;; esac')
+    (mac.stub / "calls").unlink()
+    out = mac.ok("--prebuilt", str(new))
+    assert "MacPanel v9.0.0 is running." in out and (mac.src / "ui/dist/index.html").read_text() == "prebuilt"
+    assert (mac.src / "panel").read_text() == (new / "panel").read_text() and not list(mac.src.glob("*.new"))
+    assert not [c for c in mac.calls() if c.startswith(("pnpm", "go "))], "nothing may be downloaded or built between stopping and starting"
+    (new / "fwhelper").unlink()
+    assert mac.run("--yes", "--prebuilt", str(new)) == 2 and "holds no finished build" in mac.out

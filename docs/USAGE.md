@@ -829,7 +829,7 @@ Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab d
 | Aplikasi | Layanan Homebrew (nginx, database, Redis, Mailpit, ...) dan aplikasi npm seperti 9Router | Per paket. Layanan dimulai ulang sebentar. Database di-pin; versi mayornya ditangani di halaman Database (tombol **Buka di Database**). Aplikasi npm: `package.json` dan data disimpan dulu, dikembalikan otomatis bila tidak sehat; versi mayor boleh dipilih dengan peringatan. |
 | Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, ...) | Per paket. Versi mayor boleh dipilih (**Upgrade (mayor)**) dengan peringatan dan tautan catatan rilis. |
 | Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, di-pin, atau dipakai oleh paket yang di-pin. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
-| MacPanel | Versi baru MacPanel sendiri | Hanya pemberitahuan. Perbarui dari Terminal: `git pull --ff-only` lalu `./install.sh --yes` di `~/MacPanel/server/panel`. Panel dimulai ulang, jadi tunggu dulu pekerjaan yang sedang berjalan. |
+| MacPanel | Versi baru MacPanel sendiri | Tombol **Perbarui MacPanel**. Lihat "Versi MacPanel" di bawah. |
 
 Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem > Paket**). Tab yang kosong tidak ditampilkan.
 
@@ -873,10 +873,21 @@ Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya
 ### Versi MacPanel
 Versi yang terpasang ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
 
-Halaman ini menulis bila MacPanel sudah versi terbaru. Bila ada yang baru di cabang yang Anda klona, tab **MacPanel** muncul. Panel tidak memperbarui dirinya sendiri; salin perintahnya dari baris itu dan jalankan di Terminal Mac ini. Yang perlu diketahui:
-- Situs, database, dan akun tetap seperti semula. Berkas nginx yang Anda ubah sendiri tidak ditimpa: versi barunya disimpan di sebelahnya dengan akhiran `.new`.
-- Bila pembangunannya gagal, misalnya karena internet putus, panel yang lama tetap berjalan. Perbaiki yang disebut pemasang, lalu jalankan `./install.sh --yes` lagi. Pembaruannya tetap tampil di tab ini sampai panel yang baru benar-benar berjalan.
-- Bila `git pull` menolak, ada kode yang Anda ubah sendiri di folder itu. `git status` menyebut berkasnya.
+Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng peringatan menyebutnya, dan tab **MacPanel** di halaman ini menampilkan tombol **Perbarui MacPanel** beserta tautan catatan rilisnya. Tidak ada yang dipasang sebelum Anda menekan tombol itu.
+
+Yang terjadi sesudahnya:
+
+1. Versi baru diunduh dan dibangun di folder terpisah, biasanya beberapa menit. Panel yang sekarang tetap bisa dipakai.
+2. Pekerjaan panel yang sedang berjalan ditunggu sampai selesai.
+3. Versi lama, konfigurasi nginx dari MacPanel, dan database panel disimpan di `~/.config/macminiops/self-update/previous`.
+4. Versi baru dipasang dan panel dimulai ulang sebentar. Halaman ini tersambung dan memuat ulang sendiri.
+5. Panel yang baru diperiksa. Bila tidak menjawab, versi lama dikembalikan otomatis dan halaman ini menyebut sebabnya.
+
+Situs, database, dan akun tidak ikut berhenti. Berkas nginx yang Anda ubah sendiri tidak ditimpa: versi barunya disimpan di sebelahnya dengan akhiran `.new`.
+
+Pembaruan ditolak sebelum mulai bila masih ada pekerjaan yang berjalan, ruang kosong kurang dari 3 GB, atau kode di `~/MacPanel/server/panel` pernah Anda ubah; pesannya menyebut berkasnya. Bila Mac mati di tengah jalan, tekan tombolnya lagi.
+
+Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
 
 # Akun dan keamanan
 
@@ -1343,6 +1354,7 @@ lab pkg remove <nama> [--cask] [--json]      # rencana hapus satu alat CLI atau 
 lab pkg remove <nama> [--cask] --yes         # jalankan: cek diulang, brew uninstall tanpa --force/--zap, lalu baris Brewfile dihapus (cadangan .bak-<waktu>)
 lab pkg autoremove [--json]                  # pratinjau pustaka tak terpakai (brew autoremove --dry-run) beserta ukuran
 lab pkg autoremove --yes --expect <kode>     # jalankan; ditolak bila daftar berubah atau berisi paket yang dipakai MacPanel
+lab update panel                             # versi MacPanel dan hasil pembaruan terakhir; memasang: lab update apply panel
 lab update apply newver:mise:<alat>@<seri>   # pasang seri baru berdampingan (node@28, python@3.15); default tidak berubah
 lab update apply newver:php:<seri>           # PHP seri baru (mis. 8.7): seri lama dilepas ke php@X.Y, semua FPM berdampingan
 lab update pin <formula> [--off]             # tahan formula Homebrew (mis. composer) agar tidak ikut naik versi mayor
@@ -2017,7 +2029,7 @@ cd ~/MacPanel/server/panel
 ```
 
 ## Memperbarui MacPanel
-Halaman **Pembaruan** memberi tahu bila ada versi baru. Pasang dari Terminal:
+Halaman **Pembaruan** memberi tahu bila ada versi baru dan memasangnya lewat tombol **Perbarui MacPanel**. Dari versi 0.3.1 ke bawah, atau bila panel tidak bisa dibuka, pasang dari Terminal:
 ```
 cd ~/MacPanel/server/panel
 git pull --ff-only

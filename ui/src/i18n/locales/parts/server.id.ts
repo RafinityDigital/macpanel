@@ -358,6 +358,8 @@ const server: Record<string, string> = {
   "alert.autoupdate.failed.d": "{name} gagal diperbarui. Pemasangan otomatis berhenti sampai Anda memeriksanya.",
   "alert.autoupdate.stopped.t": "Pembaruan otomatis terhenti",
   "alert.autoupdate.stopped.d": "Jalan terakhir tidak selesai. Pemasangan otomatis berhenti sampai Anda memeriksanya.",
+  "alert.panel.update.t": "MacPanel {version} tersedia",
+  "alert.panel.update.d": "Pasang dari halaman Pembaruan. Situs dan database tetap berjalan.",
   "audit.act.tun_trial": "Percobaan mode Semua aplikasi dimulai",
   "audit.act.tun_keep": "Mode Semua aplikasi dipertahankan",
   "audit.act.tun_off": "Mode Semua aplikasi dimatikan",

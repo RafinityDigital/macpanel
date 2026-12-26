@@ -309,6 +309,7 @@ lab pkg remove <name> [--cask] [--json]      # plan to remove one CLI tool or Ma
 lab pkg remove <name> [--cask] --yes         # run: checks repeated, brew uninstall without --force/--zap, then the Brewfile line is removed (backup .bak-<time>)
 lab pkg autoremove [--json]                  # preview unused libraries (brew autoremove --dry-run) with sizes
 lab pkg autoremove --yes --expect <code>     # run; refused when the list changed or contains a package MacPanel uses
+lab update panel                             # MacPanel version and the result of the last update; to install: lab update apply panel
 lab update apply newver:mise:<tool>@<series>   # install a new series side by side (node@28, python@3.15); default unchanged
 lab update apply newver:php:<series>           # new PHP series (e.g. 8.7): the old series is moved to php@X.Y, all FPMs side by side
 lab update pin <formula> [--off]             # hold a Homebrew formula (e.g. composer) so it does not jump to a new major version

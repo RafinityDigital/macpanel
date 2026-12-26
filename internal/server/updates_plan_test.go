@@ -31,7 +31,7 @@ func TestParseCheckFiltersNewFields(t *testing.T) {
 func TestUpdatesPlanEndpoint(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	before := o.Calls()
-	for _, tg := range []string{"", "x;y", "-rf", "panel", "npm:../x", "mise:ruby", "newver:php:8.1", "../x"} {
+	for _, tg := range []string{"", "x;y", "-rf", "npm:../x", "mise:ruby", "newver:php:8.1", "../x"} {
 		if c, _ := o.GetJSON("/api/updates/plan?target=" + tg); c != 400 {
 			t.Errorf("target %q should return 400 -> %d", tg, c)
 		}

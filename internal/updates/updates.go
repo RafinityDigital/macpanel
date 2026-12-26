@@ -189,6 +189,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 		core.WriteError(w, 502, "keluaran lab update check bukan JSON")
 		return
 	}
+	noteNews(a, c)
 	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "panel": c.Panel, "checked": a.Now().Unix()}
 	at := a.Now()
 	if len(c.Errors) > 0 { // some sources failed (the network dropped for a moment): do not show this for half an hour
@@ -201,9 +202,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 // validTarget checks an update target (same format as in lab). Returns the error message for the client, "" when valid.
 func validTarget(t string) string {
 	switch {
-	case t == "panel":
-		return "MacPanel diperbarui lewat Terminal: git pull --ff-only, lalu ./install.sh --yes"
-	case t == "lib:all":
+	case t == "panel", t == "lib:all":
 	case strings.HasPrefix(t, "newver:"):
 		if m := newverMise.FindStringSubmatch(t); m != nil {
 			if !core.RuntimeTools[m[1]] {
@@ -229,7 +228,7 @@ func validTarget(t string) string {
 // majorAllowed: allow_major only for npm apps (data rollback) and a single formula. lab limits it further to CLI tools and to dependency libraries that are
 // skipped only because of a major version (not pinned, not blocked by a pinned dependent).
 func majorAllowed(t string) bool {
-	return strings.HasPrefix(t, "npm:") || (formulaRE.MatchString(t) && !strings.Contains(t, ":"))
+	return strings.HasPrefix(t, "npm:") || (formulaRE.MatchString(t) && !strings.Contains(t, ":") && t != "panel")
 }
 
 type applyGuard struct{ mu sync.Mutex }
@@ -256,7 +255,7 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		core.WriteError(w, 400, "upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor")
 		return
 	}
-	if in.NoBackup && (strings.HasPrefix(t, "npm:") || strings.HasPrefix(t, "mise:") || strings.HasPrefix(t, "newver:mise:")) {
+	if in.NoBackup && (t == "panel" || strings.HasPrefix(t, "npm:") || strings.HasPrefix(t, "mise:") || strings.HasPrefix(t, "newver:mise:")) {
 		core.WriteError(w, 400, "persetujuan tanpa backup hanya untuk paket Homebrew")
 		return
 	}
@@ -282,6 +281,10 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, j := range a.Store.ActiveJobs() {
+		if t == "panel" { // the panel restarts, which would cut that job off
+			core.WriteError(w, 409, "ada pekerjaan yang sedang berjalan; perbarui MacPanel setelah selesai")
+			return
+		}
 		if j.Action == "update_apply "+t {
 			core.WriteError(w, 409, "pembaruan "+t+" sudah antre atau sedang berjalan")
 			return

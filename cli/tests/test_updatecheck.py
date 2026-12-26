@@ -118,7 +118,7 @@ def test_panel_item_only_when_behind():
     assert uc.panel_item("abc", "abc", 0) == []
     assert uc.panel_item("abc", "def", 0) == []
     r = uc.panel_item("abc", "def", 3)[0]
-    assert r["kind"] == "panel" and r["behind"] == 3 and not r["upgradable"] and r["note"] == "deploy"
+    assert r["kind"] == "panel" and r["behind"] == 3 and r["upgradable"] and r["note"] == "deploy"
 
 
 def test_summarize_counts_every_kind():

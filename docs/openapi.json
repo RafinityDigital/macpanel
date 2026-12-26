@@ -8348,6 +8348,19 @@
         "x-token-scope": "read"
       }
     },
+    "/api/updates/self": {
+      "get": {
+        "operationId": "get_api_updates_self",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
     "/api/warp": {
       "get": {
         "operationId": "get_api_warp",

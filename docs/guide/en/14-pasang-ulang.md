@@ -40,7 +40,7 @@ cd ~/MacPanel/server/panel
 ```
 
 ## Updating MacPanel
-The **Updates** page tells you when there is a new version. Install it from Terminal:
+The **Updates** page tells you when there is a new version and installs it with the **Update MacPanel** button. From version 0.3.1 or older, or when the panel cannot be opened, install it from Terminal:
 ```
 cd ~/MacPanel/server/panel
 git pull --ff-only

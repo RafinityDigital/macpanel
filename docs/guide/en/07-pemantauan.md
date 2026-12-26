@@ -220,7 +220,7 @@ The **Updates** menu shows everything that can be updated, split into tabs named
 | Apps | Homebrew services (nginx, databases, Redis, Mailpit, ...) and npm apps such as 9Router | Per package. Services restart briefly. Databases are pinned; their major versions are handled on the Databases page (**Open in Databases** button). npm apps: `package.json` and data are saved first and restored automatically if unhealthy; a major version can be chosen with a warning. |
 | Tools | Command-line programs you installed yourself (gh, composer, ...) | Per package. A major version can be chosen (**Upgrade (major)**) with a warning and a release notes link. |
 | Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, pinned, or used by a pinned package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
-| MacPanel | A new version of MacPanel itself | Notification only. Update from Terminal: `git pull --ff-only`, then `./install.sh --yes` in `~/MacPanel/server/panel`. The panel restarts, so let running jobs finish first. |
+| MacPanel | A new version of MacPanel itself | The **Update MacPanel** button. See "The MacPanel version" below. |
 
 The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarized in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System > Packages**). Empty tabs are not shown.
 
@@ -264,7 +264,18 @@ The time is approximate: the scheduler looks every five minutes. It is the user 
 ### The MacPanel version
 The installed version is at the very bottom of the side menu and in the **About MacPanel** card (Settings), with a copy button for bug reports. `v0.2.0` is exactly that release, `v0.2.0-3-g1ef14f4` is three commits later, and the ending `-dirty` means that the code in `~/MacPanel/server/panel` was changed before it was built. The sign-in page does not show the version.
 
-This page says so when MacPanel is up to date. When the branch you cloned has a new version, the **MacPanel** tab appears. The panel does not update itself; copy the command from that row and run it in Terminal on this Mac. Good to know:
-- Sites, databases, and accounts stay as they are. nginx files you changed yourself are not overwritten: the new version is saved next to them with the ending `.new`.
-- If the build fails, for example because the internet connection drops, the old panel keeps running. Fix what the installer names, then run `./install.sh --yes` again. The update stays listed in this tab until the new panel is really running.
-- If `git pull` refuses, you changed code in that folder yourself. `git status` names the files.
+The panel looks for a new version twice a day with `git fetch`. When there is one, the alert bell says so, and the **MacPanel** tab on this page shows the **Update MacPanel** button with a link to the release notes. Nothing is installed until you press that button.
+
+What happens next:
+
+1. The new version is downloaded and built in a separate folder, usually a few minutes. The current panel stays usable.
+2. Panel jobs that are running are allowed to finish.
+3. The old version, MacPanel's nginx configuration and the panel database are saved in `~/.config/macminiops/self-update/previous`.
+4. The new version is installed and the panel restarts briefly. This page reconnects and reloads by itself.
+5. The new panel is checked. If it does not answer, the old version is put back by itself and this page says why.
+
+Sites, databases and accounts do not stop. nginx files you changed yourself are not overwritten: the new version is saved next to them with the ending `.new`.
+
+The update is refused before it starts when a job is still running, when less than 3 GB is free, or when you changed the code in `~/MacPanel/server/panel`; the message names the files. If the Mac goes down halfway, press the button again.
+
+From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.

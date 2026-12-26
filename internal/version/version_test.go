@@ -81,7 +81,7 @@ func TestABuildWithoutAVersionSaysDev(t *testing.T) {
 
 // Both ways to build the panel must pass the version; one that forgets it gives users a panel that says "dev".
 func TestEveryBuildOfThePanelCarriesTheVersion(t *testing.T) {
-	for _, f := range []string{"../../Makefile", "../../install.sh"} {
+	for _, f := range []string{"../../Makefile", "../../scripts/build.sh"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

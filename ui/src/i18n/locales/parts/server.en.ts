@@ -358,6 +358,8 @@ const server: Record<string, string> = {
   "alert.autoupdate.failed.d": "{name} failed to update. Automatic installs stopped until you check it.",
   "alert.autoupdate.stopped.t": "Automatic update stopped",
   "alert.autoupdate.stopped.d": "The last run did not finish. Automatic installs stopped until you check it.",
+  "alert.panel.update.t": "MacPanel {version} is available",
+  "alert.panel.update.d": "Install it from the Updates page. Sites and databases keep running.",
   "audit.act.tun_trial": "All apps mode trial started",
   "audit.act.tun_keep": "All apps mode kept on",
   "audit.act.tun_off": "All apps mode turned off",

@@ -40,7 +40,7 @@ cd ~/MacPanel/server/panel
 ```
 
 ## Memperbarui MacPanel
-Halaman **Pembaruan** memberi tahu bila ada versi baru. Pasang dari Terminal:
+Halaman **Pembaruan** memberi tahu bila ada versi baru dan memasangnya lewat tombol **Perbarui MacPanel**. Dari versi 0.3.1 ke bawah, atau bila panel tidak bisa dibuka, pasang dari Terminal:
 ```
 cd ~/MacPanel/server/panel
 git pull --ff-only

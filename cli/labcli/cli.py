@@ -9,6 +9,7 @@ import json
 import sys
 from pathlib import Path
 
+from labcli import selfupdate
 from labcli.apache import apache
 from labcli.autoupdate import auto_cmd
 from labcli.backup import backup
@@ -317,6 +318,8 @@ def reg_sys(top):
     )
     q.add_argument("--no-backup", action="store_true", help="setuju berjalan tanpa backup bila disk backup tidak terpasang (ditolak bila menyentuh database)")
     q.add_argument("--dry-run", action="store_true")
+    q = u.add_parser("panel", help="versi MacPanel yang berjalan, yang terbaru, dan hasil pembaruan terakhir; memasang: lab update apply panel")
+    q.add_argument("--json", action="store_true")
     q = u.add_parser("auto", help="pembaruan otomatis terjadwal: hanya alat baris perintah yang aman; bawaan mati")
     q.add_argument(
         "auto",
@@ -864,7 +867,7 @@ HANDLERS = {
     "service": service,
     "app": app,
     "pkg": pkg_cmd,
-    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory, "auto": auto_cmd}.get(a.act, apply)(a),
+    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory, "auto": auto_cmd, "panel": selfupdate.show}.get(a.act, apply)(a),
     "ext": ext_cmd,
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),
     "composer": composer,

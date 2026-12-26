@@ -573,10 +573,12 @@ def npm_items(app, outdated, upgradable_apps):
     return out
 
 
-def panel_item(head, remote, behind):
+def panel_item(head, remote, behind, homepage=""):
     if not behind or head == remote:
         return []
-    return [dict(kind="panel", source="git", name="macpanel", **{"from": head, "to": remote}, pinned=False, major=False, upgradable=False, target="panel", note="deploy", behind=behind)]
+    return [
+        dict(kind="panel", source="git", name="macpanel", **{"from": head, "to": remote}, pinned=False, major=False, upgradable=True, target="panel", note="deploy", behind=behind, homepage=homepage)
+    ]
 
 
 def summarize(items):

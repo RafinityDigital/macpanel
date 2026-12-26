@@ -367,6 +367,7 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/tasks/{kind}/{name}/remove", Level: core.Full, H: tasks.TaskRemove},
 		{Method: "GET", Path: "/api/tasks/{kind}/{name}/logs", Level: core.Full, H: tasks.TaskLogs},
 		{Method: "GET", Path: "/api/updates", Level: core.Full, H: updates.UpdatesCheck},
+		{Method: "GET", Path: "/api/updates/self", Level: core.Full, H: updates.SelfGet},
 		{Method: "GET", Path: "/api/updates/plan", Level: core.Full, H: updates.UpdatesPlan},
 		{Method: "GET", Path: "/api/updates/inventory", Level: core.Full, H: updates.UpdatesInventory},
 		{Method: "POST", Path: "/api/updates/apply", Level: core.Full, H: updates.UpdatesApply},

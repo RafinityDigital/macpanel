@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import backupdest, backuploc, dbver, launchd, pkglock
+from labcli import backupdest, backuploc, dbver, launchd, pkglock, selfupdate
 from labcli import php as phpmod
 from labcli import pkg as pkgmod
 from labcli import services as svcmod
@@ -34,7 +34,7 @@ DATA_SKIP = ("runtime", "logs")
 # Exit code for "partly done": some targets were upgraded, but something was left behind or broken, or a service has a problem. The panel maps this code (only
 # for update_apply) to the job status "sebagian".
 EXIT_PARTIAL = 3
-# `make deploy` only builds the code that is already on disk; git pull is what fetches the new version.
+# The same by hand, for when the button does not work. `make deploy` only builds the code that is already on disk; git pull is what fetches the new version.
 PANEL_UPDATE = f"cd {OPS}/panel && git pull --ff-only && ./install.sh --yes"
 
 # brew only touches what was asked for and its dependencies. Without this, brew upgrades every outdated dependent on its own (php as a user of freetds) along
@@ -127,7 +127,7 @@ def collect(with_net=True, seen=None):
             if (OPS / "panel/.git").exists():
                 errors.append("panel")
         else:
-            items += uc.panel_item(*p)
+            items += uc.panel_item(*p, homepage=selfupdate.notes_url(p[1]))
             if seen is not None:
                 seen["panel"] = p[0]
     return items, sorted(pins), errors
@@ -170,7 +170,7 @@ def check(a):
         print(f"  {i['name']:18} {i['from']} -> {i['to']}  {'(MAYOR)' if i['major'] else ''}")
     pn = [i for i in items if i["kind"] == "panel"]
     if pn:
-        print(f"MacPanel: {pn[0]['behind']} commit baru ({pn[0]['from']} -> {pn[0]['to']}). Perbarui: {PANEL_UPDATE}")
+        print(f"MacPanel: {pn[0]['behind']} commit baru ({pn[0]['from']} -> {pn[0]['to']}). Perbarui: lab update apply panel")
     elif seen:
         print(f"MacPanel: terbaru ({seen['panel']})")
     else:
@@ -817,7 +817,7 @@ def _apply(a):
     if t.startswith("newver:"):
         return apply_newver(a, t)
     if t == "panel":
-        die(f"MacPanel diperbarui dari Terminal, bukan dari sini: {PANEL_UPDATE}")
+        return selfupdate.start()
     if t == "lib:all":
         return apply_libs(a)
     if t.startswith("npm:"):

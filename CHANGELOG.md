@@ -2,6 +2,17 @@
 
 What changed for people who use the panel, newest version first.
 
+## 0.4.0 (27 December 2026)
+
+This is the last update that needs Terminal:
+
+```sh
+cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
+```
+
+### New
+- **MacPanel updates itself.** The bell tells you about a new version, and **Update MacPanel** on the Updates page installs it, with its progress on screen. The new version is built in a separate folder first; the old one and the panel database are saved, and put back by themselves when the new one does not start. Sites and databases keep running. Nothing is installed until you press the button. In Terminal: `lab update apply panel`.
+
 ## 0.3.1 (25 December 2026)
 
 To upgrade from 0.2.0 or 0.3.0:

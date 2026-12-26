@@ -4,9 +4,9 @@ import { errText, fmtTime, get, post } from "../api";
 import { isActive, trackJob, useTrackedJobs } from "../jobs";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, sentence, useLoad, usePoll } from "../ui";
 import { useT } from "../i18n";
-import { CommandRow } from "../features/ui/CommandRow";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { TAB_KINDS, actionPage, bulkLibs, canPin, linkedUpdate, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
+import { SelfCard, SelfDialog, useSelfUpdate } from "../features/updates/SelfUpdate";
 import AutoCard from "../features/updates/AutoCard";
 import { rowNote, type AutoStatus } from "../features/updates/auto";
 import { abiChecked, needsPlan, pinnedSkipped, planGate, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
@@ -21,8 +21,6 @@ interface Resp {
 }
 
 const JOB = "update_apply ";
-/** Same as PANEL_UPDATE in cli/labcli/update.py. `make deploy` is not enough: it rebuilds the code that is already there, it does not fetch a new version. */
-export const PANEL_UPDATE = "cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes";
 /** null = does not install automatically; "" = installs; anything else is the reason installs have stopped. */
 type AutoMode = null | "" | "hold" | "backup";
 
@@ -74,6 +72,8 @@ export default function Updates({ sub = "" }: { sub?: string }) {
     seenRun.current = runId;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
+  const self = useSelfUpdate(recheck);
+  const updating = self.data?.run.state === "running";
   const goal = linkedUpdate(items, sub);
   const tab: Tab = picked ?? goal.tab;
   // Only for the first view; once the user picks a tab, the list is no longer filtered to the package from the link.
@@ -94,6 +94,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
         }
       />
       {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
+      <SelfCard data={self.data} offline={self.offline} />
       <AutoCard data={auto.data} error={auto.error} loading={auto.loading} reload={auto.reload} />
       <Card title={t("ops.up.available")}>
         {data?.panel && counts.panel === 0 && <p className="small">{t("ops.up.panelOk", { version: data.panel })}</p>}
@@ -115,7 +116,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
           {active === "lib" ? (
             <LibPanel items={items} running={running} auto={autoOn} q0={q0} onLibs={() => setPick("libs")} onPick={setPick} />
           ) : (
-            <UpdateList key={active} tab={active} items={items} running={running} auto={autoOn} q0={q0} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
+            <UpdateList key={active} tab={active} items={items} running={updating ? new Map([...running, ["panel", "berjalan"]]) : running} auto={autoOn} q0={q0} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
           )}
           {data && (
             <p className="small muted">
@@ -124,7 +125,8 @@ export default function Updates({ sub = "" }: { sub?: string }) {
           )}
         </State>
       </Card>
-      {pick && <UpgradeDialog pick={pick} items={items} onClose={() => setPick(null)} />}
+      {pick && pick !== "libs" && pick.kind === "panel" && <SelfDialog u={pick} onClose={() => setPick(null)} onStarted={self.reload} />}
+      {pick && (pick === "libs" || pick.kind !== "panel") && <UpgradeDialog pick={pick} items={items} onClose={() => setPick(null)} />}
       {pin && <PinDialog u={pin} onClose={() => setPin(null)} onDone={recheck} />}
     </>
   );
@@ -209,9 +211,8 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                     {u.major && <Chip tone="warn">{majorApp(u) ? t("ops.up.majorOk") : t("ops.up.major")}</Chip>}
                     {u.major && <Notes u={u} />}
                     {!u.major && !held && u.note && u.note !== "pinned" && u.note !== "bulk" && u.note !== "deploy" && <Tag>{t(`ops.up.n.${u.note}`)}</Tag>}
-                    {u.kind === "panel" && !!u.behind && <Tag>{t("ops.up.behind", { n: u.behind })}</Tag>}
+                    {u.kind === "panel" && <Notes u={u} />}
                   </div>
-                  {u.kind === "panel" && !u.upgradable && <CommandRow label={t("ops.up.panelHow")} cmd={PANEL_UPDATE} name={u.name} />}
                   {held && <p className="small">{held}</p>}
                   {note && <p className="small muted">{note}</p>}
                 </div>
@@ -223,11 +224,11 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                       <span className="sr"> {u.name}</span>
                     </button>
                   ) : held ? null : u.upgradable ? (
-                    <button className={u.kind === "newver" ? "btn btn-primary" : "btn"} onClick={() => onPick(u)}>
-                      {u.kind === "newver" ? t("ops.up.install") : majorApp(u) ? t("ops.up.upgradeMajor") : t("ops.up.upgrade")}
-                      <span className="sr"> {u.name}</span>
+                    <button className={u.kind === "newver" || u.kind === "panel" ? "btn btn-primary" : "btn"} onClick={() => onPick(u)}>
+                      {u.kind === "panel" ? t("ops.self.btn") : u.kind === "newver" ? t("ops.up.install") : majorApp(u) ? t("ops.up.upgradeMajor") : t("ops.up.upgrade")}
+                      {u.kind !== "panel" && <span className="sr"> {u.name}</span>}
                     </button>
-                  ) : u.kind === "panel" ? null : ap ? (
+                  ) : ap ? (
                     <a className="btn" href={`#/${ap}`}>
                       {t("ops.up.openPage", { page: t(PAGE_KEY[ap] ?? "nav.updates") })}
                       <span className="sr"> {u.name}</span>

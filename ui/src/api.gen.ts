@@ -117,6 +117,7 @@ export type GetPath =
   | "/api/updates/auto"
   | "/api/updates/inventory"
   | "/api/updates/plan"
+  | "/api/updates/self"
   | "/api/warp"
   | "/api/warp/apps"
   | "/api/webrtc"

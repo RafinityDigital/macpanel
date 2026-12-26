@@ -284,6 +284,7 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 		out = append(out, coded(Alert{ID: f.ID, Level: "bad", Title: f.Title, Detail: f.Detail, Link: f.Link}, f.Code, f.Args))
 	}
 	_, hold := updates.ReadAutoState(a.Home)
+	out = append(out, panelNews(updates.NewPanelVersion(a))...)
 	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))
 }
 

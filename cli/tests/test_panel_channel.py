@@ -153,16 +153,13 @@ def test_lab_version_prints_one_line_and_needs_no_command(capsys):
     assert e.value.code == 0 and re.fullmatch(r"MacPanel \S+\n", capsys.readouterr().out)
 
 
-def test_the_update_hint_fetches_the_new_code(monkeypatch, capsys):
-    """`make deploy` rebuilds the old commit: afterwards "3 commit baru" is still shown."""
+def test_the_update_hint_names_the_command(monkeypatch, capsys):
     item = {"kind": "panel", "source": "git", "name": "MacPanel", "from": "aaa", "to": "bbb", "behind": 3, "major": False}
     monkeypatch.setattr(update, "collect", lambda *a, **k: ([item], [], []))
     update.check(argparse.Namespace(json=False))
     out = capsys.readouterr().out
-    assert "3 commit baru (aaa -> bbb)" in out and "git pull --ff-only && ./install.sh --yes" in out and "make deploy" not in out
-    with pytest.raises(SystemExit):
-        update._apply(argparse.Namespace(target="panel"))
-    assert "git pull --ff-only" in capsys.readouterr().err
+    assert "3 commit baru (aaa -> bbb)" in out and "lab update apply panel" in out
+    assert update.PANEL_UPDATE.endswith("git pull --ff-only && ./install.sh --yes"), "the way by hand fetches the new code"
 
 
 def test_macpanel_is_up_to_date_only_after_a_comparison(mesin, monkeypatch, tmp_path, capsys):
