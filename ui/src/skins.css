@@ -6,9 +6,6 @@
 /* ---- shared base ---- */
 :root {
   --font-display: var(--font);
-  --bw: 1px;
-  --edge: var(--line);
-  --hard: transparent;
   --r-chip: 999px;
   --accent: var(--primary);
   --on-accent: #ffffff;
@@ -16,158 +13,6 @@
 }
 html[data-theme="dark"] { --on-accent: #06142b; --hover-mix: #ffffff; }
 .page-head h1, .hero-title, .login-card h1, .modal-head h2, .big { font-family: var(--font-display); }
-
-/* ================================================================
- * KERTAS TEKNIS: editorial. Reason: the data of this panel is tables and numbers; a serif font for big numbers and titles makes it read like a report, thin
- * lines replace shadowed boxes, one brick-orange accent for the things that need to be seen.
- * ================================================================ */
-html[data-skin="kertas"] {
-  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-  --r-card: 4px; --r-ctl: 4px; --r-s: 3px; --r-chip: 3px;
-}
-html[data-skin="kertas"][data-theme="light"] {
-  --bg: #f6f1e7; --surface: #fffaf0; --raised: #ece4d3; --text: #1c1a16; --muted: #5a5345;
-  --primary: #a73a0c; --accent: #c2410c; --on-accent: #ffffff; --tint: #fbeadf; --on-tint: #8f3209;
-  --hero: #fffaf0; --on-hero: #1c1a16; --line: #d6cbb4; --line-soft: #e8dfcb; --focus: #a73a0c; --series2: #0e7490;
-  --rule: #1c1a16; /* ledger lines: full ink on light paper */
-  --shadow: 0 8px 24px rgba(28, 26, 22, .14);
-}
-html[data-skin="kertas"][data-theme="dark"] {
-  --bg: #1b1813; --surface: #232018; --raised: #2d281f; --text: #efe7d6; --muted: #b3a98f;
-  --primary: #fdba74; --accent: #fb923c; --on-accent: #1a0f05; --tint: #3a2616; --on-tint: #fdba74;
-  --hero: #232018; --on-hero: #efe7d6; --line: #3b3527; --line-soft: #2f2a20; --focus: #fdba74; --series2: #22d3ee;
-  /* In dark mode a full-ink line (--text, almost white) becomes a glaring white border on the sidebar and the top bar. The line stays stronger than --line,
-     but it is toned down. */
-  --rule: #5c5340;
-  --shadow: 0 8px 24px rgba(0, 0, 0, .5);
-}
-html[data-skin="kertas"] .page-head h1 { font-size: 38px; font-weight: 700; letter-spacing: -.025em; }
-html[data-skin="kertas"] .hero { background: var(--hero); color: var(--on-hero); border: 1px solid var(--line); border-top: 2px solid var(--rule); }
-html[data-skin="kertas"] .hero-title { font-size: 46px; line-height: 1.04; letter-spacing: -.03em; font-weight: 700; }
-html[data-skin="kertas"] .hero-facts dd { font-family: var(--font-display); font-size: 28px; font-weight: 700; }
-html[data-skin="kertas"] .hero-facts > div { border-top: 1px solid var(--rule); padding-top: var(--s2); min-width: 110px; }
-html[data-skin="kertas"] .side { background: var(--bg); border-right: 1.5px solid var(--rule); }
-html[data-skin="kertas"] .brand-ic { background: none; border: 1.5px solid var(--rule); color: var(--text); }
-html[data-skin="kertas"] .side a.on { background: none; color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); border-radius: 0; }
-html[data-skin="kertas"] .top { border-bottom: 1.5px solid var(--rule); }
-html[data-skin="kertas"] .card-title, html[data-skin="kertas"] .modal-head h2 { font-family: var(--font-display); font-size: 19px; }
-html[data-skin="kertas"] .tbl thead th { font-family: var(--mono); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; border-bottom: 1.5px solid var(--rule); }
-html[data-skin="kertas"] .tab.on { border-bottom-color: var(--primary); }
-html[data-skin="kertas"] .big { font-weight: 700; letter-spacing: -.02em; }
-
-/* ================================================================
- * BENGKEL: bold. Reason: the ".lab" identity and a user who likes a look with a strong character; thick lines and hard shadows separate blocks without blur,
- * color is used as a code (blue = health, accent = action), not as decoration.
- * ================================================================ */
-html[data-skin="bengkel"] {
-  --font: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
-  --font-display: "Archivo", "Arial Black", "Helvetica Neue", sans-serif;
-  --bw: 2.5px; --r-card: 14px; --r-ctl: 8px; --r-s: 5px; --r-chip: 6px;
-  --side-line: color-mix(in srgb, var(--on-accent) 30%, transparent);
-}
-html[data-skin="bengkel"][data-theme="light"] {
-  --bg: #fffdf5; --surface: #ffffff; --raised: #f1efe4; --text: #111111; --muted: #4a4a3f;
-  --primary: #3f6212; --accent: #c6f432; --on-accent: #111111; --hover-mix: #ffffff; --tint: #ecfccb; --on-tint: #365314;
-  --hero: #9ad8ff; --on-hero: #111111; --line: #d9d7c8; --line-soft: #e8e6d8; --edge: #111111; --hard: #111111; --focus: #1d4ed8; --series2: #0369a1;
-  --shadow: 5px 5px 0 #111111;
-}
-html[data-skin="bengkel"][data-theme="dark"] {
-  --bg: #14140f; --surface: #1e1e17; --raised: #2a2a20; --text: #f5f3e6; --muted: #bdbaa6;
-  --primary: #d4f55a; --accent: #c6f432; --on-accent: #111111; --tint: #2b3410; --on-tint: #d4f55a;
-  --hero: #0e4a63; --on-hero: #ffffff; --line: #4a4a38; --line-soft: #33331f; --edge: #f5f3e6; --hard: #c6f432; --focus: #7dd3fc; --series2: #38bdf8;
-  --shadow: 5px 5px 0 #c6f432;
-}
-html[data-skin="bengkel"] .card, html[data-skin="bengkel"] .qa-item, html[data-skin="bengkel"] .modal, html[data-skin="bengkel"] .tray-item, html[data-skin="bengkel"] .hero {
-  border: var(--bw) solid var(--edge); box-shadow: 5px 5px 0 var(--hard);
-}
-html[data-skin="bengkel"] .hero { background: var(--hero); color: var(--on-hero); }
-html[data-skin="bengkel"] .hero-title { font-size: 42px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
-html[data-skin="bengkel"] .page-head h1 { font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
-html[data-skin="bengkel"] .card-title { font-weight: 800; font-size: 17px; }
-html[data-skin="bengkel"] .btn { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); font-weight: 700; }
-html[data-skin="bengkel"] :is(.top-search, .pmenu-btn) { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); } /* like other top bar buttons */
-@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--hard); } }
-html[data-skin="bengkel"] .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--hard); }
-html[data-skin="bengkel"] .btn-ghost, html[data-skin="bengkel"] .btn-danger-ghost { box-shadow: none; border-color: transparent; }
-@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .btn-ghost:hover:not(:disabled), html[data-skin="bengkel"] .btn-danger-ghost:hover:not(:disabled) { transform: none; box-shadow: none; } }
-html[data-skin="bengkel"] input, html[data-skin="bengkel"] select, html[data-skin="bengkel"] textarea { border: 2px solid var(--edge); }
-html[data-skin="bengkel"] .side { --focus: var(--on-accent); background: var(--accent); border-right: 3px solid var(--edge); }
-html[data-skin="bengkel"] .side .side-label, html[data-skin="bengkel"] .side a[href^="#/"], html[data-skin="bengkel"] .side-collapse, html[data-skin="bengkel"] .side :is(.brand, .btn-ghost) { color: var(--on-accent); }
-@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .side a[href^="#/"]:hover, html[data-skin="bengkel"] .side-collapse:hover { background: color-mix(in srgb, var(--on-accent) 12%, transparent); color: var(--on-accent); } }
-html[data-skin="bengkel"] .side a.on { background: var(--surface); color: var(--text); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--hard); }
-html[data-skin="bengkel"] .brand-ic { background: var(--on-accent); color: var(--accent); }
-html[data-skin="bengkel"] .top { border-bottom: 2.5px solid var(--edge); }
-html[data-skin="bengkel"] .chip { border: 2px solid currentColor; font-weight: 800; }
-html[data-skin="bengkel"] .tabs { border-bottom: 2.5px solid var(--edge); }
-html[data-skin="bengkel"] .chip { margin-inline-end: 4px; }
-html[data-skin="bengkel"] :is(.row, .app-tags, .docker-chips, .list-row, .svc-list li, .loc-head, .sec-name) > .chip { margin-inline-end: 0; } /* parent gap */
-html[data-skin="bengkel"] .tab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
-html[data-skin="bengkel"] .ftab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
-html[data-skin="bengkel"] :is(.tab.on, .ftab.on) { --focus: var(--on-accent); }
-html[data-skin="bengkel"] :is(.qa, .dpick) { margin: 0 -7px -5px -2px; padding: 2px 7px 7px 2px; } /* the row scrolls and clips: room for a 5 px hard shadow */
-html[data-skin="bengkel"] .seg { border: 2px solid var(--edge); }
-html[data-skin="bengkel"] .seg button.on, html[data-skin="bengkel"] .seg-btn.on { background: var(--accent); color: var(--on-accent); }
-html[data-skin="bengkel"] .tbl thead th { background: var(--raised); color: var(--text); border-bottom: 2px solid var(--edge); font-weight: 800; }
-@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .qa-item:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--hard); border-color: var(--edge); } }
-html[data-skin="bengkel"] .big { font-weight: 800; letter-spacing: -.03em; }
-html[data-skin="bengkel"] .state { border-width: 2px; }
-
-/* ================================================================
- * RUANG MESIN: instruments. Reason: this panel controls real hardware (a Mac mini); monospaced labels and glowing status lights make the state of services
- * readable at a glance. Only status marks (ok) glow, no other decoration.
- * ================================================================ */
-html[data-skin="mesin"] {
-  --font: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif;
-  --r-card: 14px; --r-ctl: 8px; --r-chip: 6px;
-}
-html[data-skin="mesin"][data-theme="light"] {
-  --bg: #efeae0; --surface: #faf7f0; --raised: #e5dfd0; --text: #25211a; --muted: #5c5545;
-  --primary: #9a4707; --accent: #b45309; --on-accent: #ffffff; --tint: #f7e8cf; --on-tint: #7c3a05;
-  --hero: #25211a; --on-hero: #f4efe2; --line: #d2c9b6; --line-soft: #e3dccb; --focus: #9a4707; --series2: #0e7490;
-  --ok: #0c6a45; /* the default green is 4.35:1 on this background; darkened to pass 4.5:1 */
-  --shadow: 0 8px 24px rgba(37, 33, 26, .16);
-}
-html[data-skin="mesin"][data-theme="dark"] {
-  --bg: #15130f; --surface: #1c1913; --raised: #26221a; --text: #ece6d8; --muted: #a79f8d;
-  --primary: #f2b13c; --accent: #f2b13c; --on-accent: #1a1405; --tint: #2a2210; --on-tint: #f2b13c;
-  --hero: #1c1913; --on-hero: #ece6d8; --line: #302b20; --line-soft: #26221a; --focus: #f2b13c; --series2: #22d3ee;
-  --shadow: 0 8px 24px rgba(0, 0, 0, .55);
-}
-html[data-skin="mesin"] .side { background: color-mix(in srgb, var(--bg) 80%, #000); }
-html[data-theme="light"][data-skin="mesin"] .side { background: var(--raised); }
-html[data-skin="mesin"] .side a.on { background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }
-html[data-skin="mesin"] .hero { background: radial-gradient(900px 260px at 12% -30%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%), var(--hero); color: var(--on-hero); border: 1px solid var(--line); }
-html[data-skin="mesin"] .hero-facts dd { font-family: var(--mono); font-size: 22px; }
-html[data-skin="mesin"] .card-title, html[data-skin="mesin"] .kpi-h, html[data-skin="mesin"] .side-label, html[data-skin="mesin"] .tbl thead th, html[data-skin="mesin"] .hero-facts dt { font-family: var(--mono); letter-spacing: .03em; }
-html[data-skin="mesin"] .mark-ok { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ok) 75%, transparent)); }
-html[data-skin="mesin"] .big { font-family: var(--mono); font-weight: 600; letter-spacing: -.02em; }
-html[data-skin="mesin"] .page-head h1 { font-weight: 600; letter-spacing: -.01em; }
-
-/* ================================================================
- * KACA DINGIN: modern. Reason: a friendly and tidy impression; frosted glass on only ONE element (the facts in the overview strip) as the focal point of the
- * screen, the other cards are solid so that tables stay sharp.
- * ================================================================ */
-html[data-skin="kaca"] { --r-card: 20px; --r-ctl: 12px; --r-chip: 999px; }
-html[data-skin="kaca"][data-theme="light"] {
-  --bg: #eef3f1; --surface: #ffffff; --raised: #e3ece9; --text: #10302c; --muted: #46635e;
-  --primary: #0f766e; --accent: #0f766e; --on-accent: #ffffff; --tint: #dcf5ec; --on-tint: #0b5f58;
-  --hero: #0b4f49; --on-hero: #ffffff; --line: #d3e1dd; --line-soft: #e5eeeb; --focus: #0f766e; --series2: #b45309;
-  --shadow: 0 8px 24px rgba(16, 48, 44, .14);
-}
-html[data-skin="kaca"][data-theme="dark"] {
-  --bg: #0c1a18; --surface: #132624; --raised: #1b3330; --text: #e3f2ef; --muted: #9bb8b3;
-  --primary: #5eead4; --accent: #2dd4bf; --on-accent: #04201d; --tint: #153a36; --on-tint: #5eead4;
-  --hero: #0b3b36; --on-hero: #ffffff; --line: #24403c; --line-soft: #1b322f; --focus: #5eead4; --series2: #fbbf24;
-  --shadow: 0 8px 24px rgba(0, 0, 0, .5);
-}
-html[data-skin="kaca"] .side { background: var(--raised); border-right-color: transparent; }
-html[data-skin="kaca"] .side a.on { background: var(--surface); color: var(--on-tint); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 14%, transparent); }
-html[data-skin="kaca"] .card, html[data-skin="kaca"] .qa-item { border-color: transparent; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 12%, transparent); }
-html[data-skin="kaca"] .hero { position: relative; overflow: hidden; background: var(--hero); color: var(--on-hero); border: 0; }
-html[data-skin="kaca"] .hero::before { content: ""; position: absolute; width: 360px; height: 360px; right: -80px; bottom: -200px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 66%); pointer-events: none; }
-html[data-skin="kaca"] .hero > * { position: relative; z-index: 1; }
-html[data-skin="kaca"] .hero-facts { background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .26); border-radius: 16px; padding: var(--s3) var(--s4); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-html[data-skin="kaca"] .page-head h1 { font-weight: 700; letter-spacing: -.02em; }
 
 /* ================================================================
  * STUDIO: a calm tool. Reason: this panel is a daily work tool that is opened again and again; the product language of Braun (Dieter Rams) fits: a warm gray
@@ -213,6 +58,60 @@ html[data-skin="studio"] .seg button.on { background: var(--surface); color: var
 html[data-skin="studio"] .btn-primary { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
 html[data-skin="studio"] .tbl thead th { font-weight: 600; color: var(--muted); }
 html[data-skin="studio"] .big { font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* ================================================================
+ * KONSOL: a neutral console. Reason: this panel is opened to scan lists, spot what is wrong, and act; pure gray surfaces and hairlines leave color to the
+ * things that mean something, status and the one blue action. The gray steps, the blue, and the flat outlined cards follow Kumo, the design system of the
+ * Cloudflare dashboard (MIT, see THIRD_PARTY_NOTICES.md). The text is one step smaller and rows are closer together, so more fits on a screen. The font is the
+ * one of the operating system: nothing to download, and it looks at home on a Mac.
+ * ================================================================ */
+html[data-skin="konsol"] {
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --r-card: 8px; --r-ctl: 8px; --r-s: 6px; --r-chip: 999px;
+  --t-xs: 12px; --t-m: 14px; --t-l: 16px; --t-xl: 20px; --t-2xl: 24px;
+  --lift: 0 1px 2px rgba(0, 0, 0, .06);
+}
+html[data-skin="konsol"][data-theme="light"] {
+  --bg: #fbfbfb; --surface: #ffffff; --raised: #f2f2f2; --text: #171717; --muted: #5f5f5f;
+  --primary: #193cb8; --accent: #056dff; --on-accent: #ffffff; --tint: #eaf2ff; --on-tint: #193cb8;
+  --hero: #ffffff; --on-hero: #171717; --line: #e2e2e2; --line-soft: #ebebeb; --focus: #056dff; --series2: #0e7490; --series3: #9333ea;
+  --ok: #006045; --ok-bg: #e6f8ee; --warn: #8a4b00; --warn-bg: #fff6dc; --bad: #c10007; --bad-bg: #fdecec;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+html[data-skin="konsol"][data-theme="dark"] {
+  --bg: #080808; --surface: #121212; --raised: #232323; --text: #f5f5f5; --muted: #a1a1a1;
+  --primary: #6bb0ff; --accent: #056dff; --on-accent: #ffffff; --hover-mix: #000000; --tint: #11233d; --on-tint: #8ec3ff;
+  --hero: #121212; --on-hero: #f5f5f5; --line: #2e2e2e; --line-soft: #222222; --focus: #6bb0ff; --series2: #2dd4bf; --series3: #c59bff;
+  --ok: #00d492; --ok-bg: #0c2a20; --warn: #ffb443; --warn-bg: #30220b; --bad: #ff7a7c; --bad-bg: #371719;
+  --shadow: 0 8px 24px rgba(0, 0, 0, .6);
+}
+html[data-skin="konsol"] .side { background: var(--bg); }
+html[data-skin="konsol"] .side a[href^="#/"], html[data-skin="konsol"] .side-collapse { color: var(--text); font-weight: 500; }
+html[data-skin="konsol"] .side a.side-ver { color: var(--muted); }
+html[data-skin="konsol"] .side a.on { background: var(--raised); color: var(--text); font-weight: 600; }
+html[data-skin="konsol"] .side a.on svg { color: var(--primary); }
+html[data-skin="konsol"] .brand-ic { background: var(--accent); color: var(--on-accent); }
+html[data-skin="konsol"] .hero { background: var(--hero); color: var(--on-hero); border: 1px solid var(--line); padding: var(--s4); }
+html[data-skin="konsol"] .hero-title { font-weight: 600; letter-spacing: -.015em; }
+html[data-skin="konsol"] .hero-facts dt { color: var(--muted); opacity: 1; font-weight: 500; }
+html[data-skin="konsol"] .hero-facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+html[data-skin="konsol"] :is(.page-head, .login-card) h1 { font-weight: 600; letter-spacing: -.015em; }
+html[data-skin="konsol"] :is(.card-title, .kpi-h) { font-weight: 600; }
+html[data-skin="konsol"] .kpi-h { color: var(--text); }
+html[data-skin="konsol"] :is(.card-title, .kpi-h) .icon { color: var(--muted); }
+html[data-skin="konsol"] .qa-ic { background: var(--raised); color: var(--text); } /* blue stays for actions and the current page */
+html[data-skin="konsol"] .btn { font-weight: 500; }
+html[data-skin="konsol"] .btn:not(.btn-ghost, .btn-danger-ghost, :disabled) { box-shadow: var(--lift); }
+html[data-skin="konsol"] :is(.tab, .ftab) { border-bottom-width: 2px; font-weight: 500; }
+html[data-skin="konsol"] :is(.tab.on, .ftab.on) { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+html[data-skin="konsol"] .seg { background: var(--raised); border-color: transparent; }
+html[data-skin="konsol"] .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--lift); }
+html[data-skin="konsol"] .chip { font-weight: 600; }
+html[data-skin="konsol"] .list-row { padding-block: 10px; }
+html[data-skin="konsol"] .tbl thead th { font-weight: 600; }
+html[data-skin="konsol"] .tbl :is(td, tbody th) { padding-block: 10px; }
+html[data-skin="konsol"][data-theme="light"] .ring-warn .ring-val { stroke: #c77700; } /* a thick ring needs 3:1, not the darker brown that text needs */
+html[data-skin="konsol"] .big { font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
 /* ================================================================
  * TERAKOTA: clay of the Indonesian archipelago. A palette of earthenware and sogan brown gives warmth without pasted-on motifs, and the font Plus Jakarta Sans (designed in Indonesia) is used as the main voice. The dark brown sidebar is the anchor; the
@@ -290,22 +189,3 @@ html[data-skin="laut"] .card-title { font-weight: 600; }
 html[data-skin="laut"] .tbl thead th, html[data-skin="laut"] .kpi-h, html[data-skin="laut"] .hero-facts dt { font-family: var(--mono); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
 html[data-skin="laut"] .tbl td.mono, html[data-skin="laut"] .mono { font-variant-numeric: tabular-nums; }
 html[data-skin="laut"] .tab.on { color: var(--text); border-bottom-color: var(--accent); }
-
-@media (max-width: 760px) {
-  html[data-skin="kertas"] .hero-title { font-size: 32px; }
-  html[data-skin="bengkel"] .hero-title, html[data-skin="bengkel"] .page-head h1 { font-size: 32px; }
-  html[data-skin="kertas"] .page-head h1 { font-size: 30px; }
-  html[data-skin="bengkel"] .card, html[data-skin="bengkel"] .qa-item, html[data-skin="bengkel"] .hero { box-shadow: 3px 3px 0 var(--hard); }
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-skin="bengkel"] .btn, html[data-skin="bengkel"] .qa-item { transition: none; transform: none !important; }
-}
-
-/* Bengkel: table headers have a background, so the left and right ends of a row get spacing (only at the ends, so that the table width does not balloon) */
-html[data-skin="bengkel"] .tbl thead th, html[data-skin="bengkel"] .tbl tbody th, html[data-skin="bengkel"] .tbl td { padding-right: 10px; }
-html[data-skin="bengkel"] .tbl tr > :first-child { padding-left: var(--s3); }
-html[data-skin="bengkel"] .tbl tr > :last-child { padding-right: var(--s3); }
-html[data-skin="bengkel"] .tbl thead th:has(> .sr), html[data-skin="bengkel"] .tbl td:has(> .rowhit) { padding-left: var(--s3); padding-right: var(--s2); }
-/* Fields inside a bordered box: only the box has a border. The list is guarded by skins.test.ts. */
-html[data-skin="bengkel"] :is(.docs-search, .search-box, .langsel-box) { border: 2px solid var(--edge); }
-html[data-skin="bengkel"] :is(.docs-search, .search-box, .langsel-box) :is(input, select) { border: 0; box-shadow: none; }

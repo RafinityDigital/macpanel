@@ -11,9 +11,6 @@ importers:
       '@fontsource/archivo':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/fraunces':
-        specifier: ^5.3.2
-        version: 5.3.2
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.2
         version: 5.3.2
@@ -92,9 +89,6 @@ packages:
 
   '@fontsource/archivo@5.3.1':
     resolution: {integrity: sha512-SLs+3vQMMo7NFsXwt+gP+ufJnpuCQHRetBGzPqMyIalxUIkb9s2R6KZXIv8SwON8ujPYT4qBAPh3SO8wKm0ffw==}
-
-  '@fontsource/fraunces@5.3.2':
-    resolution: {integrity: sha512-l14CWHpshd4LpLBQKL9EqVq7i7MD3ku3VZHjmSuH5UVaGSA6jl1zEWoNroEuRslzJHOcoP8CIz8zOru+5oWReQ==}
 
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
@@ -862,8 +856,6 @@ snapshots:
   '@exodus/bytes@1.16.0': {}
 
   '@fontsource/archivo@5.3.1': {}
-
-  '@fontsource/fraunces@5.3.2': {}
 
   '@fontsource/ibm-plex-mono@5.3.2': {}
 

@@ -129,9 +129,6 @@ describe("kelengkapan", () => {
     expect(baseCss).toMatch(/\.btn-primary \{[^}]*var\(--accent/);
     expect(baseCss).toMatch(/\.btn-primary \{[^}]*var\(--on-accent/);
   });
-  it("motion preferences are respected: bengkel turns off transitions with prefers-reduced-motion", () => {
-    expect(skinsCss).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*bengkel/);
-  });
 });
 
 describe("table rules in the styles", () => {
@@ -166,7 +163,7 @@ describe("Studio is the default style", () => {
         expect(firstPaint({ "panel-skin": s.id, "panel-theme": mode })).toMatchObject({ "data-skin": s.id, "data-theme": mode, color: s.preview[mode].bg });
   });
   it("theme.js: nothing chosen or a broken value = Studio, the mode follows the system", () => {
-    for (const v of [undefined, "", "<script>", "constructor"]) expect(firstPaint(v === undefined ? {} : { "panel-skin": v })["data-skin"]).toBe(DEFAULT_SKIN);
+    for (const v of [undefined, "", "<script>", "constructor", "kertas", "bengkel", "mesin", "kaca"]) expect(firstPaint(v === undefined ? {} : { "panel-skin": v })["data-skin"]).toBe(DEFAULT_SKIN);
     expect(firstPaint({}, true)).toMatchObject({ "data-theme": "dark", color: SKINS[0].preview.dark.bg });
   });
   it("the Studio fonts are in the main CSS (main.tsx), they do not arrive later through a dynamic import", () => {
@@ -223,7 +220,7 @@ describe("defects that used to recur in many styles", () => {
   });
   it("a sidebar with its own background sets the color of its focus ring and close button (the ring used to be 1.3-2.2:1, the close button 1.0:1)", () => {
     const bad: string[] = [];
-    for (const [id, bg] of [["bengkel", "accent"], ["terakota", "side"], ["laut", "side"]] as const) {
+    for (const [id, bg] of [["terakota", "side"], ["laut", "side"]] as const) {
       const rule = new RegExp(`html\\[data-skin="${id}"\\] \\.side \\{([^}]*)\\}`).exec(skinsCss)?.[1] ?? "";
       const focus = /--focus: var\(--([\w-]+)\)/.exec(rule)?.[1];
       for (const mode of ["light", "dark"] as Mode[]) {
@@ -243,10 +240,8 @@ describe("defects that used to recur in many styles", () => {
     expect(dim).toEqual([]);
     expect(baseCss).toMatch(/\.btn:disabled:not\(\.refresh-btn\) \{[^}]*color: var\(--muted\)/);
   });
-  it("a field inside a bordered box does not get a second border in styles that thicken input borders", () => {
-    const boxes = [...baseCss.matchAll(/^\.([\w-]+) (?:input|select) \{[^}]*border: 0/gm)].map((m) => m[1]);
-    expect(boxes.length).toBeGreaterThanOrEqual(3);
-    const inner = skinsCss.split("\n").find((l) => /:is\(input, select\) \{ border: 0/.test(l)) ?? "";
-    expect(boxes.filter((b) => !inner.includes("." + b))).toEqual([]);
+  it("no style gives fields a border of their own (it would double the border of a field inside a bordered box)", () => {
+    const rules = skinsCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g);
+    expect([...rules].filter(([, sel, body]) => /\b(input|select|textarea)\b/.test(sel) && /border/.test(body)).map(([, sel]) => sel.trim())).toEqual([]);
   });
 });

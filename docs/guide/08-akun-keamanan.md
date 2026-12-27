@@ -4,7 +4,7 @@
 Menu **Pengaturan** (grup Sistem) memuat:
 - **Nama panel**: tampil di halaman masuk, menu samping, dan judul tab. Hanya admin yang dapat mengganti.
 - **Tema**: Ikuti sistem, Terang, atau Gelap untuk perangkat yang dipakai (disimpan di browser). Admin juga dapat menetapkan tema bawaan untuk perangkat yang belum memilih.
-- **Gaya** (kartu Tampilan): tujuh tampilan siap pakai (Studio sebagai bawaan, Terakota, Laut Malam, Kertas Teknis, Bengkel, Ruang Mesin, dan Kaca Dingin), masing-masing dengan versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah. Perangkat yang sudah pernah memilih gaya tetap memakai pilihannya.
+- **Gaya** (kartu Tampilan): empat tampilan siap pakai (Studio sebagai bawaan, Konsol yang netral dan lebih rapat, Terakota, dan Laut Malam), masing-masing dengan versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah. Perangkat yang sudah pernah memilih gaya tetap memakai pilihannya.
 - **Warna aksen**: pilih dari delapan warna atau warna sendiri. Warna disesuaikan otomatis (lebih gelap atau lebih terang) agar teks tetap terbaca di gaya dan mode yang dipilih, jadi warna apa pun aman dipakai. Pilihan gaya, aksen, dan mode disimpan di browser perangkat itu saja.
 - **Logo panel dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
 - **Domain lokal**: akhiran alamat situs (lihat bab Website).

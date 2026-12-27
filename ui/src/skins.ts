@@ -5,7 +5,7 @@ import { t } from "./i18n";
 // The accent color chosen by the user is turned into tokens with SAFE CONTRAST: whatever the color, text on an accent button and accent text on the background
 // of the chosen style always reach 4.5:1 (WCAG AA). The color is made lighter/darker until it passes, not refused.
 
-export type Skin = "studio" | "kertas" | "bengkel" | "mesin" | "kaca" | "terakota" | "laut";
+export type Skin = "studio" | "konsol" | "terakota" | "laut";
 export type Mode = "light" | "dark";
 
 export interface SkinInfo {
@@ -32,47 +32,14 @@ export const SKINS: SkinInfo[] = [
     },
   },
   {
-    id: "kertas",
-    label: "Kertas Teknis",
+    id: "konsol",
+    label: "Konsol",
     get desc() {
-      return t("settings.skin.kertas");
+      return t("settings.skin.konsol");
     },
     preview: {
-      light: { bg: "#f6f1e7", surface: "#fffaf0", ink: "#1c1a16", accent: "#c2410c" },
-      dark: { bg: "#1b1813", surface: "#232018", ink: "#efe7d6", accent: "#fb923c" },
-    },
-  },
-  {
-    id: "bengkel",
-    label: "Bengkel",
-    get desc() {
-      return t("settings.skin.bengkel");
-    },
-    preview: {
-      light: { bg: "#fffdf5", surface: "#ffffff", ink: "#111111", accent: "#c6f432" },
-      dark: { bg: "#14140f", surface: "#1e1e17", ink: "#f5f3e6", accent: "#c6f432" },
-    },
-  },
-  {
-    id: "mesin",
-    label: "Ruang Mesin",
-    get desc() {
-      return t("settings.skin.mesin");
-    },
-    preview: {
-      light: { bg: "#efeae0", surface: "#faf7f0", ink: "#25211a", accent: "#b45309" },
-      dark: { bg: "#15130f", surface: "#1c1913", ink: "#ece6d8", accent: "#f2b13c" },
-    },
-  },
-  {
-    id: "kaca",
-    label: "Kaca Dingin",
-    get desc() {
-      return t("settings.skin.kaca");
-    },
-    preview: {
-      light: { bg: "#eef3f1", surface: "#ffffff", ink: "#10302c", accent: "#0f766e" },
-      dark: { bg: "#0c1a18", surface: "#132624", ink: "#e3f2ef", accent: "#2dd4bf" },
+      light: { bg: "#fbfbfb", surface: "#ffffff", ink: "#171717", accent: "#056dff" },
+      dark: { bg: "#080808", surface: "#121212", ink: "#f5f5f5", accent: "#056dff" },
     },
   },
   {
@@ -216,10 +183,7 @@ const PLEX = ['400 1em "IBM Plex Sans"', '600 1em "IBM Plex Sans"'];
 /** The fonts visible on the first screen of each style; preloaded so that text does not change its font after it is shown. */
 export const SKIN_FACES: Record<Skin, string[]> = {
   studio: ['400 1em "Archivo"', '600 1em "Archivo"'],
-  kertas: [...JAKARTA, '700 1em "Fraunces"'],
-  bengkel: ['400 1em "Archivo"', '600 1em "Archivo"', '800 1em "Archivo"'],
-  mesin: PLEX,
-  kaca: JAKARTA,
+  konsol: [], // the font of the operating system
   terakota: JAKARTA,
   laut: PLEX,
 };
@@ -228,11 +192,7 @@ export const SKIN_FACES: Record<Skin, string[]> = {
  *  Archivo 400/600 (Studio, the default style) and Plus Jakarta Sans are already in the main CSS (main.tsx), so they do not wait for a second CSS file. */
 export async function loadSkinFonts(skin: Skin): Promise<void> {
   try {
-    if (skin === "kertas") {
-      await Promise.all([import("@fontsource/fraunces/latin-600.css"), import("@fontsource/fraunces/latin-700.css")]);
-    } else if (skin === "bengkel") {
-      await import("@fontsource/archivo/latin-800.css");
-    } else if (skin === "mesin" || skin === "laut") {
+    if (skin === "laut") {
       await Promise.all([import("@fontsource/ibm-plex-sans/latin-400.css"), import("@fontsource/ibm-plex-sans/latin-600.css")]);
     }
     const fonts = typeof document === "undefined" ? undefined : document.fonts;

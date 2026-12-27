@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-// A <fieldset> without a border rule uses the browser's default frame, which follows none of the panel's seven styles.
+// A <fieldset> without a border rule uses the browser's default frame, which follows none of the panel's styles.
 const tsx = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? tsx(join(d, e.name)) : e.name.endsWith(".tsx") && !e.name.includes(".test.") ? [join(d, e.name)] : []));
 
 it("every <fieldset> has a class that sets its frame", () => {

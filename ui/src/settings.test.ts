@@ -42,11 +42,19 @@ describe("style and accent of the device", () => {
     expect(color()).toBe("#1a1a19");
   });
   it("setSkin stores the choice and sets data-skin", () => {
-    S.setSkin("bengkel");
-    expect(localStorage.getItem("panel-skin")).toBe("bengkel");
-    expect(el.getAttribute("data-skin")).toBe("bengkel");
-    S.setSkin("mesin");
-    expect(el.getAttribute("data-skin")).toBe("mesin");
+    S.setSkin("konsol");
+    expect(localStorage.getItem("panel-skin")).toBe("konsol");
+    expect(el.getAttribute("data-skin")).toBe("konsol");
+    S.setSkin("terakota");
+    expect(el.getAttribute("data-skin")).toBe("terakota");
+  });
+  it("a device that still has a style that was removed gets Studio", () => {
+    for (const gone of ["kertas", "bengkel", "mesin", "kaca"]) {
+      localStorage.setItem("panel-skin", gone);
+      S.applyAppearance();
+      expect(el.getAttribute("data-skin")).toBe("studio");
+      expect(S.hasDeviceSkin()).toBe(false);
+    }
   });
   it("accent: only #rrggbb, lower case; broken values are ignored; null brings back the default of the style", () => {
     S.setAccent("#C2410C");
@@ -59,7 +67,7 @@ describe("style and accent of the device", () => {
     expect(el.style.getPropertyValue("--accent")).toBe("");
   });
   it("an accent sets variables with safe contrast and recalculates them when the mode changes", () => {
-    S.setSkin("bengkel");
+    S.setSkin("konsol");
     S.setAccent("#c6f432");
     expect(el.style.getPropertyValue("--accent")).toBe("#c6f432");
     const lightPrimary = el.style.getPropertyValue("--primary");
