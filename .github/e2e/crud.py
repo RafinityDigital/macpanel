@@ -374,6 +374,7 @@ def operator(machine, session, password):
     p = Panel(machine)
     p.must("POST", "/api/auth/login", {"name": "helper", "password": first})
     p.refused(403, "GET", "/api/sites/stays/settings", None, "a new account has to change its password first")
+    p.must("POST", "/api/auth/stepup", {"password": first})
     p.must("POST", "/api/me/password", {"current": first, "new": second})
     p.must("POST", "/api/auth/login", {"name": "helper", "password": second})
     check([s["name"] for s in p.must("GET", "/api/sites")["sites"]] == ["stays"], "an operator sees only the sites they were given")
