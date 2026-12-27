@@ -7,6 +7,7 @@ import subprocess
 import sys
 import types
 import uuid
+from pathlib import Path
 
 import pytest
 from labcli import docker as dkr
@@ -37,6 +38,7 @@ def app(monkeypatch):
     if sys.platform != "darwin":  # GitHub: Docker of the system instead of Colima
         monkeypatch.setattr(dkr, "DOCKER", shutil.which("docker"))
         monkeypatch.setattr(dkr, "DOCKER_ENV", dict(os.environ))
+        monkeypatch.setattr(dkr, "SOCK", Path("/var/run/docker.sock"))
     da.www().mkdir(parents=True, exist_ok=True)
     # The folder must be one that the Docker VM can see.
     root = da.www() / f"mp-test-{uuid.uuid4().hex[:8]}"
