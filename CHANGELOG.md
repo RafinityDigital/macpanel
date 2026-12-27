@@ -2,7 +2,7 @@
 
 What changed for people who use the panel, newest version first.
 
-## 1.1.0 (not released yet)
+## 1.1.0 (27 December 2026)
 
 ### New
 - **Docker apps update from the Updates page.** New releases of installed catalog apps, such as ScopeWeaver, are listed there. The data is copied first, and the old version comes back with its data when the new one does not start.
