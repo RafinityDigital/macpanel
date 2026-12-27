@@ -95,8 +95,8 @@ export default function Apps({ sub = "" }: { sub?: string }) {
         {groups.map(({ g, items }) => (
           <Card key={g} title={t(`svc.group.${g}` as Key)}>
             <div className="tbl-wrap">
-              <table className="tbl tbl-fixed svc-table">
-                <colgroup><col style={{ width: "30%" }} /><col style={{ width: "128px" }} /><col style={{ width: "96px" }} /><col style={{ width: "64px" }} /><col /></colgroup>
+              <table className="tbl tbl-fixed svc-table svc-cols">
+                <colgroup><col /><col style={{ width: "156px" }} /><col style={{ width: "92px" }} /><col style={{ width: "68px" }} /><col style={{ width: "420px" }} /></colgroup>
                 <thead>
                   <tr>
                     <th scope="col">{t("apps.col.service")}</th>

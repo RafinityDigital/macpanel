@@ -155,6 +155,11 @@ describe("table rules in the styles", () => {
     expect(bad).toEqual([]);
     expect(baseCss).toMatch(/\.tbl \{ --cell-y: \d+px;/);
   });
+  it("the cards of the Apps page share fixed column widths (Version and Port used to start somewhere else in every card)", () => {
+    const apps = read("./pages/Apps.tsx");
+    expect(baseCss).toMatch(/\.svc-cols \{ table-layout: fixed; \}/);
+    expect(apps).toMatch(/<table className="[^"]*\bsvc-cols\b[^"]*">\s*<colgroup><col \/>(<col style=\{\{ width: "\d+px" \}\} \/>){4}<\/colgroup>/);
+  });
 });
 
 describe("Studio is the default style", () => {

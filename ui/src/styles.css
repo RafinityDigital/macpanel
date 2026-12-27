@@ -461,6 +461,8 @@ textarea.mono { width: 100%; }
 .tbl tbody th .row-link { white-space: nowrap; }
 @media (min-width: 900px) { .tbl-fixed { min-width: 0; } }
 
+/* Service list: one card per group, so fixed widths keep the columns of all cards on the same lines. */
+@media (min-width: 1280px) { .svc-cols { table-layout: fixed; } }
 /* Service list: below 1280px each row is stacked (name, then status/version/port, then buttons), so that no columns overlap. */
 @media (max-width: 1279px) {
   .svc-table { min-width: 0; table-layout: auto; }
@@ -1081,6 +1083,7 @@ tr.row-off td { color: var(--muted); }
 .scroll-wrap { position: relative; min-width: 0; }
 .scroll-arrow { display: none; position: absolute; top: 0; bottom: 1px; width: 32px; align-items: center; justify-content: center; padding: 0; border: 0; color: var(--muted); cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .scroll-arrow:hover { color: var(--text); } }
+.scroll-wrap:has(> .ftabs) .scroll-arrow { bottom: calc(var(--s3) + 1px); } /* the row carries its margin inside the wrapper */
 .scroll-wrap { --tabs-bg: var(--bg); }
 .card .scroll-wrap { --tabs-bg: var(--surface); }
 .scroll-prev { left: 0; background: linear-gradient(to right, var(--tabs-bg) 60%, transparent); }
