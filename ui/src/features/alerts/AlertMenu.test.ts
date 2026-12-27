@@ -33,6 +33,8 @@ describe("alert menu", () => {
       x: "ntfy.sh",
     });
     expect(notifyKey("panel", "x")).toEqual({ key: "panel" });
+    expect(notifyKey("telegram", "x")).toEqual({ key: "telegram" });
+    expect(notifyKey("both:ntfy.sh", "x")).toEqual({ key: "both", x: "ntfy.sh" });
     expect(notifyKey(undefined, "")).toEqual({ key: "panel" });
     expect(notifyKey("other", "dikirim ke email")).toEqual({
       key: "custom",

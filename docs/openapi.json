@@ -4797,6 +4797,70 @@
         "x-token": false
       }
     },
+    "/api/notify/telegram": {
+      "post": {
+        "operationId": "post_api_notify_telegram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "chat": {
+                    "type": "string"
+                  },
+                  "chat_name": {
+                    "type": "string"
+                  },
+                  "clear": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/notify/telegram/chats": {
+      "post": {
+        "operationId": "post_api_notify_telegram_chats",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/notify/telegram/test": {
+      "post": {
+        "operationId": "post_api_notify_telegram_test",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/notify/test": {
       "post": {
         "operationId": "post_api_notify_test",
@@ -8021,6 +8085,37 @@
         "x-level": "full",
         "x-token": true,
         "x-token-scope": "operate"
+      }
+    },
+    "/api/tasks/{kind}/{name}/runs": {
+      "get": {
+        "operationId": "get_api_tasks_kind_name_runs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/tun": {

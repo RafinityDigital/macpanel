@@ -29,7 +29,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd, pkglock, preflight, undo
+from labcli import backup, backupcatch, dbver, launchd, pkglock, preflight, undo, worker
 from labcli import dbswitch as sw
 from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROTECTED, ROOT, SITES, UID, phps, sh, stream, tld
 from labcli.core import formula as php_formula
@@ -279,6 +279,9 @@ def upgrade():
     if backup.BK_PLIST.exists():  # without a backup schedule there is nothing to catch up on
         ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
     refresh_panel_jobs()
+    done = worker.record_all()
+    if done:
+        print("  " + t(f"riwayat dicatat untuk cron: {', '.join(done)}", f"history is now kept for cron jobs: {', '.join(done)}"))
 
 
 def workers():

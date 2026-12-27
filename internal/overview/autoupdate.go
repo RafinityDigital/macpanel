@@ -106,7 +106,7 @@ func AutoUpdateTick(a *core.App, now time.Time) {
 // NotifyOnce sends the summary through the notification channel that is set up. True = done (sent, or notifications are off).
 func NotifyOnce(a *core.App, now time.Time, run *updates.AutoRun) bool {
 	c := loadConfig(a)
-	if !c.Enabled || c.Topic == "" {
+	if !c.on() {
 		return true
 	}
 	x := ns(a)
@@ -114,5 +114,5 @@ func NotifyOnce(a *core.App, now time.Time, run *updates.AutoRun) bool {
 		return false
 	}
 	title, body, level := AutoSummary(c.Lang, run)
-	return x.deliver(c, now, title, body, level) == nil
+	return x.broadcast(a, c, now, title, body, level) == nil
 }

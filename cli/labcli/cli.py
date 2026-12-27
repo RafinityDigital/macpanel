@@ -197,12 +197,19 @@ def reg_worker(top):
                 p.add_argument("--every")
                 p.add_argument("--at")
                 p.add_argument("--cron", help="5 kolom cron (menit jam tanggal bulan hari) atau @reboot/@hourly/@daily/@weekly/@monthly")
-        helps = {"enable": "nyalakan yang dijeda atau yang baru dipulihkan dari backup", "disable": "jeda: hentikan dan simpan mati sampai `enable`", "show": "isi tugas dalam JSON"}
-        for x in ("status", "restart", "remove", "logs", "enable", "disable", "show"):
+        helps = {
+            "enable": "nyalakan yang dijeda atau yang baru dipulihkan dari backup",
+            "disable": "jeda: hentikan dan simpan mati sampai `enable`",
+            "show": "isi tugas dalam JSON",
+            "runs": "riwayat: kapan jalan, berapa lama, dan hasilnya",
+        }
+        for x in ("status", "restart", "remove", "logs", "enable", "disable", "show", "runs"):
             q = s.add_parser(x, **({"help": helps[x]} if x in helps else {}))
             q.add_argument("name")
             if x == "logs":
                 q.add_argument("-n", type=int, default=40)
+            if x == "runs":
+                q.add_argument("--json", action="store_true")
 
 
 def reg_sys(top):

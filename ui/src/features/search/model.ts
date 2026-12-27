@@ -50,7 +50,7 @@ export const PAGES: Item[] = [
   page("p-backup", "#/backup", () => t("nav.backup"), () => t("dev.search.h.backup"), "cadangan restore jadwal harian schedule daily"),
   page("p-pembaruan", "#/pembaruan", () => t("nav.updates"), () => t("dev.search.h.pembaruan"), "update upgrade brew outdated updates"),
   page("p-aktivitas", "#/aktivitas", () => t("nav.activity"), () => t("dev.search.h.aktivitas"), "audit log riwayat history login pekerjaan job jobs activity"),
-  page("p-pengaturan", "#/pengaturan", () => t("nav.settings"), () => t("dev.search.h.pengaturan"), "tema gaya aksen warna logo favicon nama panel domain tld notifikasi ntfy token api settings theme notifications"),
+  page("p-pengaturan", "#/pengaturan", () => t("nav.settings"), () => t("dev.search.h.pengaturan"), "tema gaya aksen warna logo favicon nama panel domain tld notifikasi ntfy telegram bot token api settings theme notifications"),
   page("p-profil", "#/profil", () => t("profile.mine"), () => t("dev.search.h.profil"), "akun saya nama avatar kata sandi 2fa totp bahasa keluar account my profile password language two-step verification"),
   page("p-keamanan", "#/keamanan", () => t("nav.security"), () => t("dev.search.h.keamanan"), "sesi login riwayat perangkat tepercaya keluarkan izin allowlist nginx tailnet gagal blokir sessions login history trusted devices revoke access"),
   page("p-pengguna", "#/pengguna", () => t("nav.users"), () => t("dev.search.h.pengguna"), "user akun admin viewer users accounts roles", true),

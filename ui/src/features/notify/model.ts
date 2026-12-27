@@ -12,7 +12,29 @@ export interface NotifyCfg {
   topic_set: boolean;
   last: { at: number; ok: boolean; error?: string };
   default_server: string;
+  /** Absent on an old server. */
+  telegram?: TelegramCfg;
 }
+
+export interface TelegramCfg {
+  enabled: boolean;
+  token_set: boolean;
+  bot: string;
+  chat: string;
+  chat_name: string;
+  last: NotifyCfg["last"];
+}
+
+export interface TelegramChat {
+  id: string;
+  name: string;
+  type: string;
+}
+
+/** Same rule as on the server (internal/overview/telegram.go). */
+export const TG_TOKEN_RE = /^[0-9]{6,12}:[A-Za-z0-9_-]{30,50}$/;
+
+export const chatType = (type: string): string => t(type === "private" ? "settings.tg.t.private" : type === "channel" ? "settings.tg.t.channel" : "settings.tg.t.group");
 
 export const TOPIC_RE = /^[A-Za-z0-9_-]{16,64}$/;
 

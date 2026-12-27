@@ -4,7 +4,7 @@ import plistlib
 
 import pytest
 import test_worker_matrix as twm
-from labcli import worker
+from labcli import launchd, worker
 
 fake = twm.fake
 quiet = twm.quiet
@@ -35,7 +35,7 @@ def test_procs_group_is_recognised_by_its_mark_not_by_its_name(quiet):
 
 def _unmark(name):
     f = worker.plist_path("worker", name)
-    p = plistlib.loads(f.read_bytes())
+    p = launchd.unwrapped(plistlib.loads(f.read_bytes()))
     p.pop("LabGroup", None)
     f.write_bytes(plistlib.dumps(p))
 
@@ -104,7 +104,7 @@ def test_php_version_that_is_not_installed_is_refused(quiet, prog, capsys):
 
 def test_installed_php_version_is_the_one_that_runs(quiet):
     lab("worker", "add", "api", "--dir", quiet.dev / "app", "--php", "8.4", "--cmd", "php artisan queue:work")
-    p = plistlib.loads(worker.plist_path("worker", "api").read_bytes())
+    p = launchd.unwrapped(plistlib.loads(worker.plist_path("worker", "api").read_bytes()))
     assert p["ProgramArguments"][0] == str(quiet.tmp / "php8.4/bin/php")
 
 
@@ -115,7 +115,7 @@ def test_macpanel_folder_behind_a_symlink_is_accepted(quiet, monkeypatch, tmp_pa
     monkeypatch.setattr(worker, "DEV_ROOT", link)
     lab("worker", "add", "api", "--dir", quiet.dev / "app", "--cmd", "/bin/echo x")
     lab("job", "add", "api", "--cmd", "/bin/echo x", "--every", "5m")  # without --dir = the root of wwwroot
-    p = plistlib.loads(worker.plist_path("worker", "api").read_bytes())
+    p = launchd.unwrapped(plistlib.loads(worker.plist_path("worker", "api").read_bytes()))
     worker.save_disabled("worker", "toko", dict(p, Label="com.lab.worker.toko"))
     lab("worker", "enable", "toko")
     assert worker.names("worker") == ["api", "toko"]

@@ -18,6 +18,17 @@ RETRY_DELAY = 1.0
 _sleep = time.sleep  # replaced in tests (conftest)
 
 
+RUNNER = "taskrun.sh"  # cli/labcli/taskrun.sh, put in front of the command of a worker or cron job
+
+
+def unwrapped(d):
+    """The definition as it was asked for: without the script in front of the command that records each run."""
+    args = d.get("ProgramArguments")
+    if isinstance(args, list) and len(args) > 4 and args[0] == "/bin/bash" and str(args[1]).endswith("/" + RUNNER):
+        return {**d, "ProgramArguments": args[4:]}
+    return d
+
+
 def read_plist(path):
     """Contents of a plist as a dict; {} when it is missing or broken. plistlib raises many kinds of errors, and ExpatError (XML truncated by a power cut) is
     not a ValueError: one broken file must not stop the command or hide the other tasks."""
@@ -26,7 +37,7 @@ def read_plist(path):
             d = plistlib.load(fh)
     except Exception:
         return {}
-    return d if isinstance(d, dict) else {}
+    return unwrapped(d) if isinstance(d, dict) else {}
 
 
 def _pause(sleep, s):

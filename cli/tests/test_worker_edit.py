@@ -5,7 +5,7 @@ import plistlib
 
 import pytest
 import test_worker_matrix as twm
-from labcli import cli, worker
+from labcli import cli, launchd, worker
 
 fake = twm.fake
 quiet = twm.quiet
@@ -14,7 +14,7 @@ _cmd = twm._cmd
 
 
 def plist(kind, name, on=True):
-    return plistlib.loads((worker.plist_path if on else worker.disabled_path)(kind, name).read_bytes())
+    return launchd.unwrapped(plistlib.loads((worker.plist_path if on else worker.disabled_path)(kind, name).read_bytes()))
 
 
 def show(capsys, kind, name):
@@ -93,7 +93,7 @@ def test_a_schedule_the_cli_cannot_write_survives_an_edit(quiet):
     """StartInterval in seconds from a task made by hand or by an old version, without the LabSchedule note."""
     lab("job", "add", "malam", "--dir", quiet.dev / "app", "--cmd", "/bin/echo x", "--every", "5m")
     f = worker.plist_path("job", "malam")
-    p = plistlib.loads(f.read_bytes())
+    p = launchd.unwrapped(plistlib.loads(f.read_bytes()))
     del p["LabSchedule"]
     p["StartInterval"] = 90
     f.write_bytes(plistlib.dumps(p | {"SoftResourceLimits": {"NumberOfFiles": 4096}, "EnvironmentVariables": p["EnvironmentVariables"] | {"DSN": "mysql://u:p w@h"}}))

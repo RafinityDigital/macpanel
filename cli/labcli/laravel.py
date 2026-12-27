@@ -5,10 +5,10 @@ Only one value is read from .env (QUEUE_CONNECTION); the rest is never touched o
 """
 
 import json
-import plistlib
 import re
 from pathlib import Path
 
+from labcli import launchd
 from labcli.core import ROOT, SITES
 from labcli.worker import AGENTS, TASK_NAME_RE
 
@@ -106,9 +106,8 @@ def _tasks():
     out = []
     for kind in ("job", "worker"):
         for p in sorted(AGENTS.glob(f"com.lab.{kind}.*.plist")):
-            try:
-                d = plistlib.loads(p.read_bytes())
-            except Exception:  # plistlib raises ExpatError for truncated XML, and that is not a ValueError
+            d = launchd.read_plist(p)
+            if not d:
                 continue
             name = p.name[len(f"com.lab.{kind}.") : -len(".plist")]
             out.append((kind, name, str(d.get("WorkingDirectory", "")), " ".join(str(x) for x in d.get("ProgramArguments", []))))

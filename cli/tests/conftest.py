@@ -115,6 +115,17 @@ def _no_real_writes():
 
 
 @pytest.fixture(autouse=True)
+def _own_task_folders(tmp_path_factory, monkeypatch):
+    """Installing or upgrading a task also touches the script that records its runs, and `lab setup upgrade` looks at every cron job of this Mac."""
+    from labcli import taskhist, worker
+
+    d = tmp_path_factory.mktemp("tasks")
+    monkeypatch.setattr(taskhist, "RUNNER", d / "taskrun.sh")
+    monkeypatch.setattr(taskhist, "HISTORY", d / "history")
+    monkeypatch.setattr(worker, "AGENTS", d / "agents")
+
+
+@pytest.fixture(autouse=True)
 def _process_state():
     """`lab` code may ignore signals or change folders until its process ends. Here one process runs thousands of tests: unless this is put back, every child
     process after that inherits an ignored SIGTERM and cannot be stopped."""

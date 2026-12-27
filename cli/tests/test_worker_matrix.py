@@ -14,7 +14,7 @@ import types
 from pathlib import Path
 
 import pytest
-from labcli import cli, worker
+from labcli import cli, launchd, worker
 
 NAME = "tugas"
 
@@ -141,7 +141,7 @@ def test_every_task_kind_full_lifecycle(fake, capsys, kind, sid, sched, check, t
         lab(*argv, stdin=stdin)
         names = ["tugas-1", "tugas-2"] if sid == "keepalive-x2" else [NAME]
         for n in names:
-            p = plistlib.loads(worker.plist_path(kind, n).read_bytes())
+            p = launchd.unwrapped(plistlib.loads(worker.plist_path(kind, n).read_bytes()))
             assert check(p), f"{kind}/{sid}: jadwal salah di plist: {p}"
             assert p["LabType"] == typ and "_script_text" not in p
             path0 = p["EnvironmentVariables"]["PATH"].split(":")[0]

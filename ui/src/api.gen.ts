@@ -112,6 +112,7 @@ export type GetPath =
   | `/api/tasks/${string}`
   | `/api/tasks/${string}/${string}`
   | `/api/tasks/${string}/${string}/logs`
+  | `/api/tasks/${string}/${string}/runs`
   | "/api/tun"
   | "/api/updates"
   | "/api/updates/auto"
@@ -232,6 +233,9 @@ export type PostPath =
   | "/api/me/tokens"
   | "/api/me/tokens/revoke"
   | "/api/notify"
+  | "/api/notify/telegram"
+  | "/api/notify/telegram/chats"
+  | "/api/notify/telegram/test"
   | "/api/notify/test"
   | "/api/packages/autoremove"
   | "/api/packages/autoremove/preview"
@@ -371,6 +375,9 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/me/tokens/revoke",
   "GET /api/notify",
   "POST /api/notify",
+  "POST /api/notify/telegram",
+  "POST /api/notify/telegram/chats",
+  "POST /api/notify/telegram/test",
   "POST /api/notify/test",
   "POST /api/restore/check",
   "POST /api/restore/kept",

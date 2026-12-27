@@ -270,6 +270,17 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .self-steps li.now { color: var(--text); font-weight: 600; }
 .self-steps svg { flex: none; }
 .self-notes { margin: 0; padding-inline-start: 1.25em; display: grid; gap: var(--s1); }
+.runs-day { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.runs-day dt { color: var(--muted); font-size: var(--t-s); }
+.runs-day dd { margin: 0; font-weight: 600; }
+.runs-day dd.bad { color: var(--bad); }
+.runs { list-style: none; margin: 0; padding: 0; }
+.runs li { padding: var(--s2) 0; border-top: 1px solid var(--line-soft); display: grid; gap: var(--s2); }
+.runs-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(9em, auto); gap: var(--s3); align-items: center; }
+.runs-row > :last-child { justify-self: end; }
+.tg-chats { display: grid; }
+.tg-chats li { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line-soft); }
+.tg-chats .btn { flex: none; }
 
 /* dialogs and tray */
 .scrim { position: fixed; inset: 0; z-index: 60; background: var(--scrim); display: grid; place-items: start center; padding: 10vh var(--s3) var(--s3); overflow-y: auto; }

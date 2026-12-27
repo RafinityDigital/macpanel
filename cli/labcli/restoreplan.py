@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from labcli import dbver, restoredb, setup, siteroots, sitesrc, worker
+from labcli import dbver, launchd, restoredb, setup, siteroots, sitesrc, worker
 from labcli import restorebox as box
 from labcli.core import APPS_DIR, HOME, MISE, PROTECTED, ROOT, SITES, sh, tld
 from labcli.dbcore import CRED, DBNAME_RE, RESERVED, NoEngine, exists
@@ -173,6 +173,7 @@ def old_paths(m, raw):
 def parse_plist(hexed):
     try:
         d = plistlib.loads(bytes.fromhex(hexed))
+        d = launchd.unwrapped(d) if isinstance(d, dict) else d
         return d if isinstance(d, dict) and isinstance(d.get("ProgramArguments"), list) and d["ProgramArguments"] and all(isinstance(x, str) for x in d["ProgramArguments"]) else None
     except Exception:  # noqa: BLE001 - a plist from outside: whatever cannot be read is broken
         return None

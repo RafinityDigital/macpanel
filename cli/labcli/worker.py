@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import cronspec, launchd, siteroots, undo
+from labcli import cronspec, launchd, siteroots, taskhist, undo
 from labcli.core import HOME, PHPS, ROOT, UID, die, formula, tail_file
 from labcli.launchd import read_plist
 
@@ -195,7 +195,7 @@ def install(kind, nm, p):
         sf.write_text(text)
         os.chmod(sf, 0o700)
     with open(f, "wb") as fh:
-        plistlib.dump(p, fh)
+        plistlib.dump(taskhist.wrapped(kind, nm, p), fh)
     os.chmod(f, 0o644)
     lint = lint_plist(f)
     if lint:
@@ -431,6 +431,52 @@ def edit(kind, a):
     print(f"OK: {kind} '{base}' diubah")
 
 
+def recorded(kind, nm):
+    """True when the runs of this task are written down (taskrun.sh is in front of its command)."""
+    try:
+        d = plistlib.loads(plist_path(kind, nm).read_bytes())
+    except Exception:  # noqa: BLE001 - see read_plist
+        return False
+    return launchd.unwrapped(d) is not d
+
+
+def start_recording(kind, nm):
+    """Load the task again with taskrun.sh in front of its command. "" when done (or when there is nothing to do), otherwise why not; the old version is back then."""
+    f = plist_path(kind, nm)
+    p = read_plist(f)
+    if recorded(kind, nm) or not p.get("ProgramArguments") or taskhist.wrapped(kind, nm, p) is p:
+        return ""
+    old, domain = f.read_bytes(), f"gui/{UID}"
+
+    def put(data):
+        tmp = f.with_name(f".{f.name}.tmp")
+        tmp.write_bytes(data)
+        tmp.chmod(0o644)
+        tmp.replace(f)
+        return launchd.reload_job(lc, domain, label(kind, nm), f)
+
+    r = put(plistlib.dumps(taskhist.wrapped(kind, nm, p)))
+    if not r.returncode:
+        return ""
+    put(old)
+    return (r.stderr or r.stdout).strip()[:200] or "tanpa pesan"
+
+
+def record_all():
+    """`lab setup upgrade`: cron jobs from before the history existed. Reloading one does not run it, except a job that runs at login. That one, a job that is
+    running now, and workers (a reload restarts them) get their history at the next restart, edit or resume."""
+    done = []
+    for nm in names("job"):
+        if recorded("job", nm) or read_plist(plist_path("job", nm)).get("RunAtLoad") or info("job", nm)[0] != "terjadwal":
+            continue
+        why = start_recording("job", nm)
+        if why:
+            print(f"PERINGATAN: riwayat cron '{nm}' belum bisa dicatat: {why}")
+        elif recorded("job", nm):
+            done.append(nm)
+    return done
+
+
 def info(kind, nm):
     r = lc("print", f"gui/{UID}/{label(kind, nm)}")
     out = r.stdout
@@ -545,10 +591,17 @@ def run(kind, a):
             print(f"== {f}")
             if f.exists():
                 print(tail_file(f, min(a.n, 500)))
+    elif a.act == "runs":
+        on = names(kind)
+        known = [a.name] if a.name in disabled_names(kind) else targets(kind, a.name)
+        taskhist.show(kind, known, lambda n: n in on and info(kind, n)[0] == "jalan", lambda n: n in on and recorded(kind, n), a.json)
     elif a.act == "restart":
         bad = []
         for n in targets(kind, a.name):
-            if info(kind, n)[0] == "tidak dimuat":  # kickstart only knows loaded tasks, and the unloaded one is exactly the one to bring back
+            if not recorded(kind, n) and not start_recording(kind, n) and recorded(kind, n):
+                started = read_plist(plist_path(kind, n)).get("RunAtLoad")  # then loading it has already started it
+                r = lc("print" if started else "kickstart", f"gui/{UID}/{label(kind, n)}")
+            elif info(kind, n)[0] == "tidak dimuat":  # kickstart only knows loaded tasks, and the unloaded one is exactly the one to bring back
                 r = lc("bootstrap", f"gui/{UID}", str(plist_path(kind, n)))
             else:
                 r = lc("kickstart", "-k", f"gui/{UID}/{label(kind, n)}")
@@ -563,6 +616,7 @@ def run(kind, a):
         for n, p in saved.items():
             disabled_path(kind, n).unlink()
             _drop_script(p)
+            taskhist.forget(kind, n)
             print("dihapus:", n, "(sedang dimatikan)")
         if saved and not group(kind, a.name, names(kind)):
             return
@@ -572,6 +626,7 @@ def run(kind, a):
             if why:
                 bad.append(f"{n} masih berjalan, belum dihapus: {why}")
             else:
+                taskhist.forget(kind, n)
                 print("dihapus:", n, "(log dipertahankan)")
         if bad:
             die("; ".join(bad))

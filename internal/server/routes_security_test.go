@@ -231,6 +231,7 @@ var noStepUp = map[string]string{
 	"/api/firewall/confirm": "langkah pelindung setelah aturan yang sudah diverifikasi", "/api/warp/connect": "sakelar koneksi", "/api/warp/disconnect": "sakelar koneksi",
 	"/api/clean/scan": "membaca", "/api/clean/preview": "membaca", "/api/clean/apps/scan": "membaca", "/api/clean/purge/scan": "membaca", "/api/clean/large/scan": "membaca",
 	"/api/exposure/allow": "tanda", "/api/exposure/revoke": "tanda", "/api/hw/thresholds": "ambang peringatan", "/api/notify/test": "pesan uji",
+	"/api/notify/telegram/test": "pesan uji", "/api/notify/telegram/chats": "membaca",
 	"/api/php/default": "versi terpasang", "/api/php/{version}/install": "katalog tertutup",
 	"/api/runtime/{tool}/{version}/install": "katalog tertutup", "/api/runtime/{tool}/{version}/use": "versi terpasang",
 	"/api/tasks/{kind}/{name}/restart": "tugas yang sudah disetujui",

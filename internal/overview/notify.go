@@ -75,6 +75,8 @@ type notifyState struct {
 	fresh      bool // just turned on: start over as if turned on for the first time
 	sent       []time.Time
 	last       lastResult
+	tgLast     lastResult
+	tgBase     string // tests only: another address for the Telegram API
 }
 
 func ns(a *core.App) *notifyState { return core.Local[notifyState](a, "notify") }
@@ -84,6 +86,14 @@ func SetNotifyHTTP(a *core.App, c *http.Client, allowLocal bool) {
 	x := ns(a)
 	x.mu.Lock()
 	x.client, x.allowLocal = c, allowLocal
+	x.mu.Unlock()
+}
+
+// SetTelegramBase points the Telegram API at a test server (tests only).
+func SetTelegramBase(a *core.App, base string) {
+	x := ns(a)
+	x.mu.Lock()
+	x.tgBase = base
 	x.mu.Unlock()
 }
 
@@ -172,10 +182,16 @@ type config struct {
 	Min     string
 	Topic   string
 	Lang    string // message language; always one of those in pushTexts
+	Tg      telegram
 }
 
+func (c config) ntfy() bool { return c.Enabled && c.Topic != "" }
+
+// on: at least one channel is set up and switched on.
+func (c config) on() bool { return c.ntfy() || c.Tg.on() }
+
 func loadConfig(a *core.App) config {
-	c := config{Enabled: a.Store.Setting(kEnabled, "") == "1", Server: a.Store.Setting(kServer, DefaultServer), Min: a.Store.Setting(kMin, "bad"), Lang: a.Store.Setting(kLang, defaultLang)}
+	c := config{Enabled: a.Store.Setting(kEnabled, "") == "1", Server: a.Store.Setting(kServer, DefaultServer), Min: a.Store.Setting(kMin, "bad"), Lang: a.Store.Setting(kLang, defaultLang), Tg: loadTelegram(a)}
 	if pushTexts[c.Lang] == nil {
 		c.Lang = defaultLang
 	}
@@ -238,7 +254,36 @@ func (x *notifyState) record(now time.Time, err error, topic string) {
 	}
 }
 
-// deliver sends one message and records the result. Only what was sent counts against the hourly quota: a short internet outage must not hold alerts back for
+func (x *notifyState) count(now time.Time) {
+	x.mu.Lock()
+	x.sent = append(x.sent, now)
+	x.mu.Unlock()
+}
+
+// broadcast sends one message through every channel that is on. It succeeded when one of them took it: repeating it for the other would send it twice to the
+// first. The result of each channel is on its card.
+func (x *notifyState) broadcast(a *core.App, c config, now time.Time, title, body, level string) error {
+	var ntfy, tg error
+	if c.ntfy() {
+		ntfy = x.deliver(c, now, title, body, level)
+	}
+	if c.Tg.on() {
+		tg = x.tgSend(a, c.Tg, tgMark[level]+title, body)
+		x.recordTg(now, tg, c.Tg.Token)
+		if tg == nil && (!c.ntfy() || ntfy != nil) {
+			x.count(now)
+		}
+	}
+	if (c.ntfy() && ntfy == nil) || (c.Tg.on() && tg == nil) {
+		return nil
+	}
+	return errors.Join(ntfy, tg)
+}
+
+// tgMark: ntfy shows the level as an icon of its own, Telegram has only the text.
+var tgMark = map[string]string{"bad": "\U0001F6A8 ", "warn": "\u26A0\uFE0F ", "ok": "\u2705 "}
+
+// deliver sends one message to ntfy and records the result. Only what was sent counts against the hourly quota: a short internet outage must not hold alerts back for
 // up to an hour afterwards.
 func (x *notifyState) deliver(c config, now time.Time, title, body, level string) error {
 	x.mu.Lock()
@@ -316,7 +361,7 @@ func NotifyTick(a *core.App, now time.Time) {
 	x.run.Lock()
 	defer x.run.Unlock()
 	x.load(a)
-	if !c.Enabled || c.Topic == "" {
+	if !c.on() {
 		return
 	}
 	list, _ := CurrentAlerts(a)
@@ -359,7 +404,7 @@ func NotifyTick(a *core.App, now time.Time) {
 			continue
 		}
 		title, detail := alertText(c.Lang, al.Code, al.Args, al.Title, al.Detail)
-		if x.deliver(c, now, "MacPanel: "+title, detail, al.Level) != nil {
+		if x.broadcast(a, c, now, "MacPanel: "+title, detail, al.Level) != nil {
 			down = true
 			continue
 		}
@@ -375,7 +420,7 @@ func NotifyTick(a *core.App, now time.Time) {
 				continue // stays recorded as active and is tried again
 			}
 			title, _ := alertText(c.Lang, st.Code, st.Args, st.Title, "")
-			if x.deliver(c, now, mustText(c.Lang, "push.recovered.t", map[string]any{"title": title}), mustText(c.Lang, "push.recovered.d", nil), "ok") != nil {
+			if x.broadcast(a, c, now, mustText(c.Lang, "push.recovered.t", map[string]any{"title": title}), mustText(c.Lang, "push.recovered.d", nil), "ok") != nil {
 				down = true
 				continue
 			}
@@ -402,18 +447,28 @@ func RunNotify(ctx context.Context, a *core.App) {
 	}
 }
 
-// notifyCode: the translation key for NotifyHint ("panel" = no outgoing messages, "ntfy:<host>" = to the phone as well).
+// notifyCode: the translation key for NotifyHint ("panel" = no outgoing messages, "ntfy:<host>", "telegram", or "both:<host>").
 func notifyCode(a *core.App) string {
-	if c := loadConfig(a); c.Enabled && c.Topic != "" {
+	switch c := loadConfig(a); {
+	case c.ntfy() && c.Tg.on():
+		return "both:" + hostOf(c.Server)
+	case c.ntfy():
 		return "ntfy:" + hostOf(c.Server)
+	case c.Tg.on():
+		return "telegram"
 	}
 	return "panel"
 }
 
 // NotifyHint: the note on the Alerts card; it must be honest about whether messages go out.
 func NotifyHint(a *core.App) string {
-	if c := loadConfig(a); c.Enabled && c.Topic != "" {
+	switch c := loadConfig(a); {
+	case c.ntfy() && c.Tg.on():
+		return "juga dikirim lewat ntfy (" + hostOf(c.Server) + ") dan Telegram"
+	case c.ntfy():
 		return "juga dikirim ke ponsel lewat ntfy (" + hostOf(c.Server) + ")"
+	case c.Tg.on():
+		return "juga dikirim lewat Telegram"
 	}
 	return "hanya ditampilkan di panel; tidak ada pesan keluar"
 }
@@ -440,7 +495,7 @@ func NotifyGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if c.Topic == "" && a.Store.Setting(kLang, "") == "" {
 		lang = "" // never set: the card offers the language in use
 	}
-	core.WriteJSON(w, 200, map[string]any{"enabled": c.Enabled, "server": c.Server, "min": c.Min, "lang": lang, "topic_set": c.Topic != "", "last": last, "default_server": DefaultServer})
+	core.WriteJSON(w, 200, map[string]any{"enabled": c.Enabled, "server": c.Server, "min": c.Min, "lang": lang, "topic_set": c.Topic != "", "last": last, "default_server": DefaultServer, "telegram": telegramView(a)})
 }
 
 func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -524,7 +579,7 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		v := ""
 		if *in.Enabled {
 			v = "1"
-			if a.Store.Setting(kEnabled, "") != "1" { // the state from before it was off is stale: no old "recovered", no flood of existing alerts
+			if !loadConfig(a).on() { // the state from before it was off is stale: no old "recovered", no flood of existing alerts
 				set(kState, "")
 				x.mu.Lock()
 				x.fresh = true

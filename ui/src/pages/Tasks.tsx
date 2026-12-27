@@ -8,6 +8,7 @@ import { splitLog } from "../features/logs/model";
 import { useBusy } from "../features/manage/busy";
 import AddTask, { TypeIcon, type TaskDef } from "../features/tasks/AddTask";
 import { parseTaskCommand } from "../features/tasks/command";
+import { RunsDialog } from "../features/tasks/RunsDialog";
 import LaravelHints from "../features/tasks/LaravelHints";
 import { describe } from "../features/tasks/schedule";
 import { lastResult, taskState, type Kind } from "../features/tasks/state";
@@ -96,6 +97,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
   const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${taskState(kind, x.status).label} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, facets);
   const [rm, setRm] = useState<string | null>(null);
   const [log, setLog] = useState<string | null>(null);
+  const [runs, setRuns] = useState<string | null>(null);
   const [editing, setEditing] = useState<TaskDef | null>(null);
   const admin = getRole() === "admin"; // only admins may read the logs and the script of a task; the server refuses the others
   const busy = useBusy();
@@ -190,6 +192,9 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                         )}
                         {admin && (
                           <>
+                            <button className="btn" onClick={() => setRuns(x.name)}>
+                              {t("dev.runs.btn")}<span className="sr"> {x.name}</span>
+                            </button>
                             <button className="btn" onClick={() => setLog(x.name)}>
                               {t("apps.log")}<span className="sr"> {x.name}</span>
                             </button>
@@ -256,6 +261,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
           onClose={() => setRm(null)}
         />
       )}
+      {runs && <RunsDialog kind={kind} name={runs} onClose={() => setRuns(null)} />}
       {log && <LogDialog title={t("apps.logTitle", { name: log })} file={log} load={async (n) => splitLog((await get<{ log: string }>(`/api/tasks/${kind}/${log}/logs?n=${n}`)).log)} onClose={() => setLog(null)} />}
     </>
   );

@@ -40,7 +40,9 @@ export const alertHref = (a: AlertItem) => {
 export function notifyKey(
   code?: string,
   text?: string,
-): { key: "ntfy" | "custom" | "panel"; x?: string } {
+): { key: "ntfy" | "telegram" | "both" | "custom" | "panel"; x?: string } {
+  if (code === "telegram") return { key: "telegram" };
+  if (code?.startsWith("both:")) return { key: "both", x: code.slice(5) };
   if (code?.startsWith("ntfy:")) return { key: "ntfy", x: code.slice(5) };
   if (code === "panel" || !text) return { key: "panel" };
   return { key: "custom", x: text };
@@ -233,8 +235,9 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
           )}
           {!hist && q.data && (
             <p className="small muted proc-foot">
-              {nk.key === "ntfy"
-                ? t("ov.alert.footerNtfy", { host: nk.x ?? "" })
+              {nk.key === "ntfy" || nk.key === "both"
+                ? t(nk.key === "both" ? "ov.alert.footerBoth" : "ov.alert.footerNtfy", { host: nk.x ?? "" })
+                : nk.key === "telegram" ? t("ov.alert.footerTelegram")
                 : nk.key === "custom"
                   ? t("ov.alert.footerCustom", { x: nk.x ?? "" })
                   : t("ov.alert.footer")}{" "}
