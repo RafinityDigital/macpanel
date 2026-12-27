@@ -2,8 +2,10 @@
 
 import os
 import re
+import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import NoReturn
 
@@ -128,11 +130,39 @@ LABBIN = str(OPS / "scripts/lab")
 CHILD_GRACE = 15  # seconds; shorter than StopGrace in internal/core/runner.go, after which the panel ends the whole group
 
 
+class _HeldSignals:
+    """Keeps a signal that would raise in Python until release(), which puts the handlers back and then lets it raise."""
+
+    def __init__(self):
+        self.old, self.got = {}, []
+        if threading.current_thread() is not threading.main_thread():  # Python handles signals in the main thread only
+            return
+        for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            h = signal.getsignal(s)
+            if callable(h):  # SIG_DFL and SIG_IGN stay: nothing raises there, and the child inherits an ignored signal
+                self.old[s] = h
+                signal.signal(s, lambda num, frame: self.got.append((num, frame)))
+
+    def release(self):
+        old, self.old = self.old, {}
+        for s, h in old.items():
+            signal.signal(s, h)
+        for num, frame in self.got:
+            old[num](num, frame)
+
+
 def run_child(cmd, inp=None, timeout=None, **kw):
     """subprocess.run, except when we are told to stop (Ctrl+C, a job that ran out of time). The child got the same signal and may be undoing
     its own work, so it gets time to finish. subprocess.run would SIGKILL it at once and leave half a site behind."""
-    with subprocess.Popen(cmd, **kw) as p:
+    held = _HeldSignals()  # a stop while the child is being started would leave a child that nobody waits for
+    try:
+        p = subprocess.Popen(cmd, **kw)
+    except BaseException:
+        held.release()
+        raise
+    with p:
         try:
+            held.release()
             out, err = p.communicate(inp, timeout=timeout)
         except subprocess.TimeoutExpired:
             p.kill()

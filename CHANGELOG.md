@@ -17,6 +17,7 @@ What changed for people who use the panel, newest version first.
 - On the Apps page, the columns now start at the same place in every card, and the arrow that scrolls the tabs is in line with them.
 - On the WAF page, the two columns of the summary no longer touch.
 - In English, the descriptions of three PHP extensions were still in Indonesian.
+- Stopping an install at the exact moment it starts a new step could leave a half-made project folder. The cleanup now waits for that step.
 
 ## 1.1.1 (27 December 2026)
 
