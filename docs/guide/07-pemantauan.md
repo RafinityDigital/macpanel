@@ -87,6 +87,15 @@ Yang perlu diketahui:
 - **Tidak berisik**: sebuah peringatan harus terlihat dua menit berturut-turut sebelum dikirim, tidak dikirim ulang selama masih aktif (kecuali yang penting, diingatkan tiap 6 jam), dan paling banyak 12 pesan per jam.
 - Hanya admin lewat sesi manusia dengan verifikasi kata sandi ulang yang dapat mengubahnya. Token API tidak pernah boleh.
 
+### Telegram
+Kartu **Telegram** di Pengaturan mengirim peringatan yang sama lewat bot Telegram milik Anda, ke chat pribadi atau grup tim. Bisa dipakai bersama ntfy atau menggantikannya.
+
+1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu tempel token yang diberikan di kartu Telegram.
+2. Buka bot itu dan tekan **Start**, atau masukkan bot ke grup tim.
+3. Klik **Cari chat**, pilih tujuannya, kirim pesan uji, lalu **Aktifkan**.
+
+Token disimpan terenkripsi dan tidak ditampilkan lagi. Tingkat dan bahasa pesan mengikuti kartu Notifikasi ponsel. Pakai bot khusus untuk panel: bot yang sudah dipakai program lain tidak bisa mencari chat.
+
 ## Mengatur ambang peringatan
 
 Di **Pengaturan** ada kartu "Ambang peringatan suhu dan memori". Isinya batas "perhatian" dan "penting" untuk suhu CPU/GPU, suhu SSD, tekanan memori, serta batas swap. Angka bawaan hanyalah tebakan beralasan, jadi sebaiknya disesuaikan setelah Anda melihat grafik di Pantau beberapa hari: pasang batas sedikit di atas puncak normal mesin Anda supaya peringatan yang muncul berarti.

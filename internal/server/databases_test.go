@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/databases"
 	"github.com/RafinityDigital/macpanel/internal/sites"
 	"github.com/RafinityDigital/macpanel/internal/store"
@@ -17,7 +18,7 @@ import (
 )
 
 func TestMariaDBEngine(t *testing.T) {
-	got := databases.ParseDBList("MariaDB:\n  shop\nMySQL:\n  (kosong)\nPostgreSQL:\n  dev\n  blog\n")
+	got := core.ParseDBList("MariaDB:\n  shop\nMySQL:\n  (kosong)\nPostgreSQL:\n  dev\n  blog\n")
 	if len(got["mariadb"]) != 1 || got["mariadb"][0] != "shop" {
 		t.Fatalf("mariadb is wrong: %v", got)
 	}
@@ -191,11 +192,11 @@ func TestDBUploadTooBig(t *testing.T) {
 // The real `lab db list` format has the version number in the heading; the panel once showed an empty list because the parser knew only headings without it.
 func TestParseDBListAcceptsVersionedHeaders(t *testing.T) {
 	out := "MariaDB 11.8:\n  (kosong)\nMySQL 8.4:\n  untung_demo\n  untung_landlord\nPostgreSQL 17:\n  dev\n"
-	got := databases.ParseDBList(out)
+	got := core.ParseDBList(out)
 	if len(got["mysql"]) != 2 || got["mysql"][0] != "untung_demo" || len(got["mariadb"]) != 0 || len(got["pgsql"]) != 1 {
 		t.Fatalf("wrong list: %v", got)
 	}
-	if g := databases.ParseDBList("MySQL 9.1:\n  a\nMariaDB 12.0:\n  b\n"); len(g["mysql"]) != 1 || len(g["mariadb"]) != 1 {
+	if g := core.ParseDBList("MySQL 9.1:\n  a\nMariaDB 12.0:\n  b\n"); len(g["mysql"]) != 1 || len(g["mariadb"]) != 1 {
 		t.Fatalf("other versions should be recognized without hardcoding: %v", g)
 	}
 }
@@ -206,7 +207,7 @@ func TestParseDBListMatchesPythonGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := databases.ParseDBList(string(b))
+	got := core.ParseDBList(string(b))
 	if len(got["mariadb"]) != 0 || len(got["mysql"]) != 2 || got["mysql"][1] != "untung_landlord" || len(got["pgsql"]) != 2 || got["pgsql"][1] != "tokoku" {
 		t.Fatalf("the parser does not read the golden format: %v", got)
 	}

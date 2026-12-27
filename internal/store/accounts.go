@@ -18,12 +18,15 @@ type AccountRow struct {
 	// LastLogin: time of the last successful sign-in (0 = never). Sessions: number of full sessions still alive (not expired and not idle for too long).
 	LastLogin int64 `json:"last_login"`
 	Sessions  int   `json:"sessions"`
+	// Access: what an operator may manage; nil for the other roles.
+	Access *Access `json:"access,omitempty"`
 }
 
 func (s *Store) AccountRows(self string) []AccountRow {
 	out := []AccountRow{}
+	operators := map[int]int64{}
 	now := time.Now().Unix()
-	rows, err := s.DB.Query(`SELECT u.name,u.role,u.disabled,u.totp_on,u.must_change,u.created,u.display_name,u.avatar,
+	rows, err := s.DB.Query(`SELECT u.id,u.name,u.role,u.disabled,u.totp_on,u.must_change,u.created,u.display_name,u.avatar,
 	  (SELECT COALESCE(MAX(a.at),0) FROM audit a WHERE a.usr=u.name AND a.action IN ('login_ok','login_trusted','login_ok_no2fa')),
 	  (SELECT COUNT(*) FROM sessions x WHERE x.user_id=u.id AND x.stage='full' AND x.expires>? AND x.last_seen>?)
 	  FROM users u ORDER BY u.name`, now, now-int64(s.IdleTTL().Seconds()))
@@ -34,11 +37,20 @@ func (s *Store) AccountRows(self string) []AccountRow {
 	for rows.Next() {
 		var r AccountRow
 		var d, t, m int
-		if rows.Scan(&r.Name, &r.Role, &d, &t, &m, &r.Created, &r.Display, &r.Avatar, &r.LastLogin, &r.Sessions) != nil {
+		var id int64
+		if rows.Scan(&id, &r.Name, &r.Role, &d, &t, &m, &r.Created, &r.Display, &r.Avatar, &r.LastLogin, &r.Sessions) != nil {
 			continue
 		}
 		r.Disabled, r.TOTPOn, r.MustChange, r.Self = d == 1, t == 1, m == 1, r.Name == self
+		if r.Role == RoleOperator {
+			operators[len(out)] = id
+		}
 		out = append(out, r)
+	}
+	_ = rows.Close() // before the next query: a store in a test has one connection
+	for i, id := range operators {
+		ac := s.AccessOf(id)
+		out[i].Access = &ac
 	}
 	return out
 }
@@ -164,21 +176,8 @@ func (s *Store) UserRows() []UserRow {
 	return out
 }
 
-// SetRole changes the user's role and revokes their sessions so that the new role takes effect right away. Only "admin" or "viewer".
-func (s *Store) SetRole(name, role string) bool {
-	if role != "admin" && role != "viewer" {
-		return false
-	}
-	r, err := s.DB.Exec("UPDATE users SET role=? WHERE name=?", role, name)
-	if err != nil {
-		return false
-	}
-	if n, _ := r.RowsAffected(); n != 1 {
-		return false
-	}
-	_, _ = s.DB.Exec("DELETE FROM sessions WHERE user_id=(SELECT id FROM users WHERE name=?)", name)
-	return true
-}
+// SetRole changes the user's role and revokes their sessions so that the new role takes effect right away.
+func (s *Store) SetRole(name, role string) bool { return s.SetRoleAccess(name, role, Access{}) }
 
 func (s *Store) ListUsers() []string {
 	rows, err := s.DB.Query("SELECT name FROM users ORDER BY name")

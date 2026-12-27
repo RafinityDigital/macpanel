@@ -3,46 +3,15 @@ package databases
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// headerEngine recognizes the section headings of `lab db list`, with or without a version number ("MariaDB:", "MariaDB 11.8:", "PostgreSQL 17:"); versions are
-// deliberately not hardcoded.
-func headerEngine(t string) string {
-	name := strings.TrimSuffix(t, ":")
-	if i := strings.IndexByte(name, ' '); i > 0 {
-		name = name[:i]
-	}
-	switch name {
-	case "MariaDB":
-		return "mariadb"
-	case "MySQL":
-		return "mysql"
-	case "PostgreSQL":
-		return "pgsql"
-	}
-	return ""
-}
-
-func ParseDBList(out string) map[string][]string {
-	res := map[string][]string{"mariadb": {}, "mysql": {}, "pgsql": {}}
-	cur := ""
-	for _, ln := range strings.Split(out, "\n") {
-		switch t := strings.TrimSpace(ln); {
-		case strings.HasSuffix(t, ":") && headerEngine(t) != "":
-			cur = headerEngine(t)
-		case t != "" && t != "(kosong)" && cur != "" && core.DbRE.MatchString(t):
-			res[cur] = append(res[cur], t)
-		}
-	}
-	return res
-}
-
 // DBSizes reads the size (bytes) of every database from `lab db sizes`. A failed read does not break the page: the UI just does not show the sizes.
-func DBSizes(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func DBSizes(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	res := a.RunLab([]string{"db", "sizes"}, "")
 	if res.Code != 0 {
 		core.WriteError(w, 502, "gagal membaca ukuran database")
@@ -59,7 +28,7 @@ func DBSizes(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 			continue
 		}
 		for n, v := range m {
-			if core.DbRE.MatchString(n) && v >= 0 {
+			if core.DbRE.MatchString(n) && v >= 0 && core.SeesDB(ss, eng, n) {
 				out[eng][n] = v
 			}
 		}
@@ -67,17 +36,18 @@ func DBSizes(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	core.WriteJSON(w, 200, map[string]any{"sizes": out})
 }
 
-func DBList(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func DBList(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	res := a.RunLab([]string{"db", "list"}, "")
 	if res.Code != 0 {
 		core.WriteError(w, 502, "gagal membaca daftar database")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"databases": ParseDBList(res.Out), "system": []string{"dev"}})
+	dbs := core.ParseDBList(res.Out)
+	for eng, names := range dbs {
+		dbs[eng] = slices.DeleteFunc(names, func(n string) bool { return !core.SeesDB(ss, eng, n) })
+	}
+	core.WriteJSON(w, 200, map[string]any{"databases": dbs, "system": []string{"dev"}})
 }
-
-// systemDBs are the databases/accounts of the server itself; the panel must not drop or dump them (lab refuses too).
-var systemDBs = map[string]bool{"dev": true, "postgres": true, "template0": true, "template1": true, "mysql": true, "sys": true, "root": true, "admin": true, "information_schema": true, "performance_schema": true}
 
 func ValidEngine(e string) bool { return e == "mariadb" || e == "mysql" || e == "pgsql" }
 
@@ -87,7 +57,7 @@ func dbParams(w http.ResponseWriter, r *http.Request) (engine, name string, ok b
 		core.WriteError(w, 400, "engine atau nama tidak valid")
 		return "", "", false
 	}
-	if systemDBs[name] {
+	if core.SystemDBs[name] {
 		core.WriteError(w, 400, "database sistem tidak boleh diubah dari panel")
 		return "", "", false
 	}
@@ -149,5 +119,9 @@ func DBDrop(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 		return
 	}
 	// `lab db drop` asks for the name to be typed again on stdin; the confirmation by a person already happened above.
-	a.Record(w, ss, a.ClientIP(r), "db_drop", engine+"/"+name, mutateLong(a, []string{"db", "drop", name, "--engine", engine}, name+"\n"))
+	res := mutateLong(a, []string{"db", "drop", name, "--engine", engine}, name+"\n")
+	if res.Code == 0 {
+		a.Store.ForgetDBAccess(engine, name)
+	}
+	a.Record(w, ss, a.ClientIP(r), "db_drop", engine+"/"+name, res)
 }

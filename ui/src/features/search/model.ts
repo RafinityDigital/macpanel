@@ -1,4 +1,5 @@
 import { t } from "../../i18n";
+import { mayOpen } from "../../role";
 import { taskStatus } from "../manage/text";
 import { MODE_LABEL } from "../sites/types";
 // Global search: the index (pages, tabs, sites, services, databases, tasks, documents) and the ranking. Pure, without the DOM.
@@ -100,7 +101,7 @@ export interface Hit {
 /** Sorted by score; each group is limited so that one kind does not drown out the others. Without a keyword: only the main pages. */
 export function rank(items: Item[], query: string, role = "admin", perGroup = 6): Hit[] {
   const q = query.trim();
-  const visible = items.filter((i) => !i.admin || role === "admin");
+  const visible = items.filter((i) => (!i.admin || role === "admin") && mayOpen(i.hash.replace(/^#\//, "").split("/")[0], role));
   const pool = q ? visible : visible.filter((i) => i.group === "Halaman" && !i.id.includes("-", 2) && !/^p-(tugas|sistem|pengaturan)-/.test(i.id));
   const all = pool.map((item) => ({ item, score: score(item, q) })).filter((h) => h.score > 0);
   const real = all.filter((h) => h.score > TYPO);

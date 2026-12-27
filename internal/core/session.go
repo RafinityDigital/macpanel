@@ -67,7 +67,7 @@ var fullReads = map[string]bool{"/api/tasks/{kind}/{name}": true, "/api/tasks/{k
 // "" means allowed.
 func AppLogRefusal(ss *store.Session) string {
 	switch {
-	case ss == nil || ss.Role != "admin":
+	case ss == nil || ss.Role == store.RoleViewer: // an operator only gets here for a site of their own (operatorRoutes)
 		return "hanya admin"
 	case ss.Via == "token" && ss.Scope != "full":
 		return "aksi ini butuh token tingkat 'full'"
@@ -173,6 +173,10 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 		}
 		if ss != nil && ss.MustChange && ss.Via != "token" && ss.Stage == "full" && !mustChangeOK(r.URL.Path) {
 			WriteError(w, 403, "ganti kata sandi sementara dulu")
+			return
+		}
+		if ss != nil && ss.Role == store.RoleOperator && (ss.Via == "token" || (ss.Stage == "full" && !operatorMay(rt, r, ss))) { // an operator has no tokens
+			WriteError(w, 403, "tidak termasuk akses akun ini")
 			return
 		}
 		if ss != nil && ss.Via == "token" {

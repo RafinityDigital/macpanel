@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChartColumn } from "lucide-react";
 import { get } from "../../api";
+import { isOperator } from "../../role";
 import { fmtBytes, fmtClock } from "../../lib";
 import { localeTag, useT } from "../../i18n";
 import { Alert, Card, State, usePoll } from "../../ui";
@@ -17,7 +18,7 @@ export function Traffic({ name }: { name: string }) {
   const n = (x: number) => x.toLocaleString(localeTag());
   return (
     <Card title={t("dev.traffic.title")} action={<PeriodPicker value={days} onChange={setDays} />}>
-      {d && !d.on && <Alert tone="warn">{t("dev.traffic.off")} <a href="#/waf">{t("nav.waf")}</a></Alert>}
+      {d && !d.on && <Alert tone="warn">{t("dev.traffic.off")} {isOperator() ? t("nav.waf") : <a href="#/waf">{t("nav.waf")}</a>}</Alert>}
       <State loading={q.loading && !d} error={q.error} stale={!!d} empty={!!d && d.requests === 0 && d.blocked === 0} emptyState={{ kind: "start", compact: true, icon: ChartColumn, title: t(d?.first ? "dev.traffic.noneNow" : "dev.traffic.none"), desc: t("empty.traffic.d") }} onRetry={q.reload}>
         {d && (
           <div className="stack">
@@ -37,7 +38,7 @@ export function Traffic({ name }: { name: string }) {
               <Pages title={t("dev.traffic.failing")} rows={d.failing} value={(p) => n(p.e5)} none={t("dev.traffic.failingNone")} />
               <div><h3 className="h3">{t("dev.traffic.topIps")}</h3><ul className="list">{d.ips.map((x) => <li key={x.ip} className="list-row hit-row"><span className="mono">{x.ip || t("waf.others")}</span><span className="mono">{n(x.n)}</span></li>)}</ul></div>
             </div>
-            <p className="small muted">{t("dev.traffic.note")}{d.blocked > 0 && <> {t("dev.traffic.blocked", { n: d.blocked })} <a href="#/waf">{t("dev.traffic.openWaf")}</a></>}</p>
+            <p className="small muted">{t("dev.traffic.note")}{d.blocked > 0 && <> {t("dev.traffic.blocked", { n: d.blocked })} {!isOperator() && <a href="#/waf">{t("dev.traffic.openWaf")}</a>}</>}</p>
           </div>
         )}
       </State>

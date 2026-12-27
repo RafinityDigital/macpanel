@@ -89,11 +89,21 @@ lab appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
 lab deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
 lab deploy run <nama> <langkah,langkah>
+lab deploy history <nama>                    # deploy sebelumnya; <- berarti masih bisa dibatalkan
+lab deploy rollback <nama> <id>              # kode dan hasil build kembali ke sebelum deploy itu
+lab deploy restore-db <nama> <id>            # database kembali ke isi sebelum migrasinya
 lab deploy key [--create] [--site <nama>]    # kunci publik untuk ditempel di repositori privat
 lab deploy host <host> [--accept SHA256:...] # sidik jari server git: lihat, lalu terima
 lab deploy use-key <nama> deploy|account     # kunci yang dipakai git pull situs ini
 lab laravel status <nama>                    # langkah penyiapan yang sudah dan belum (JSON)
 lab laravel setup <nama> [--db mariadb|mysql|pgsql]
+```
+
+### WAF
+```
+lab waf status
+lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
+lab waf ip block|allow|remove <ip atau rentang> [--note "..."]
 ```
 
 ### Apache (opsional, untuk `.htaccess`)

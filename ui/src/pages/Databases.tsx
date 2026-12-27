@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
+import { isOperator } from "../role";
 import { trackJob } from "../jobs";
 import { dumpPath } from "../serverText";
 import { jobFail } from "../features/manage/text";
@@ -51,7 +52,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
   const [installing, setInstalling] = useState<Part | null>(null);
   const installAction = useInstallAction(setInstalling);
   const present = ENGINES.filter((en) => engineState(en) !== "not_installed");
-  const noEngine = !!data && !!svcs.data && present.length === 0;
+  const noEngine = !isOperator() && !!data && !!svcs.data && present.length === 0;
   // A freshly installed engine shows up right away: service states and the database list are read again as soon as its job ends.
   useAfterInstall(() => { void svcs.reload(); void reload(); });
 
@@ -71,7 +72,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
       <PageHead
         title={t("db.title")}
         desc={t("db.desc")}
-        action={noEngine ? undefined : (
+        action={noEngine || isOperator() ? undefined : (
           <button className="btn btn-primary" onClick={addFrom}>
             <Plus size={18} aria-hidden="true" />
             {t("db.create")}
@@ -79,7 +80,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         )}
       />
       <PageNote note={note} onClose={() => setNote(null)} />
-      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown)} emptyState={{ kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && (isOperator() || !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown))} emptyState={isOperator() ? { kind: "off", icon: Database, title: t("db.noneAssigned") } : { kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
         {noEngine ? <EnginePicker labels={ENGINE_LABEL} onPick={setInstalling} /> : (
         <>
         <FacetBar
@@ -91,7 +92,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
             ...(["mariadb", "mysql", "pgsql"] as Engine[]).map((en) => ({ id: en, label: ENGINE_LABEL[en].split(" (")[0], count: (data?.databases[en] ?? []).filter((n) => !isSys(n)).length })),
           ]}
         />
-        {(["mariadb", "mysql", "pgsql"] as Engine[]).filter((en) => eng === "all" || eng === en).map((en) => (
+        {(["mariadb", "mysql", "pgsql"] as Engine[]).filter((en) => (eng === "all" || eng === en) && !(isOperator() && !data?.databases[en].length)).map((en) => (
           <Card key={en} title={<span id={en} className="swap-anchor">{ENGINE_LABEL[en]}</span>}>
             {isDown(en) ? (
               <EmptyState
@@ -135,11 +136,11 @@ export default function Databases({ sub = "" }: { sub?: string }) {
                         {t("db.restore")}
                         <span className="sr"> {n}</span>
                       </button>
-                      <button className="btn btn-danger-ghost" onClick={() => setDropping({ engine: en, name: n })}>
+                      {!isOperator() && <button className="btn btn-danger-ghost" onClick={() => setDropping({ engine: en, name: n })}>
                         <Trash2 size={18} aria-hidden="true" />
                         {t("db.remove")}
                         <span className="sr"> {n}</span>
-                      </button>
+                      </button>}
                     </div>
                     )}
                   </li>
@@ -152,7 +153,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         </>
         )}
       </State>
-      {present.length > 0 && (
+      {present.length > 0 && !isOperator() && (
       <Card title={t("db.ver.cardTitle")}>
         <p className="small muted">{t("db.ver.cardHint")}</p>
         <ul className="list">
@@ -169,9 +170,9 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         </ul>
       </Card>
       )}
-      <RootPasswords />
-      <DbConfig />
-      {svcs.data?.services.find((s) => s.id === "redis")?.state === "not_installed" ? <MissingPart part="redis" heading="Redis" title={t("setup.redis.t")} desc={t("setup.redis.d")} onPick={setInstalling} /> : <RedisBrowser />}
+      {!isOperator() && <RootPasswords />}
+      {!isOperator() && <DbConfig />}
+      {isOperator() ? null : svcs.data?.services.find((s) => s.id === "redis")?.state === "not_installed" ? <MissingPart part="redis" heading="Redis" title={t("setup.redis.t")} desc={t("setup.redis.d")} onPick={setInstalling} /> : <RedisBrowser />}
       {installing && <InstallDialog part={installing} onClose={() => setInstalling(null)} onEnd={setNote} />}
       {access && <DbAccess engine={access.engine} name={access.name} onClose={() => setAccess(null)} />}
       {restoring && (

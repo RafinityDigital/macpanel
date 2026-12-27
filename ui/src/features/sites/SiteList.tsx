@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Globe, Pause, Play, Plus } from "lucide-react";
 import { InstallModal } from "../../pages/Installer";
 import { errText, get, post } from "../../api";
+import { isOperator } from "../../role";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, useLoad } from "../../ui";
 import { Site, MODE_LABEL, cert, health } from "./types";
@@ -44,7 +45,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
       <PageHead
         title={t("nav.websites")}
         desc={`${t("dev.sl.desc")} ${mine.length ? t("dev.sl.activeOf", { on: mine.filter((s) => s.enabled).length, n: mine.length }) : data ? t("dev.sl.noneOwn") : ""}`.trim()}
-        action={
+        action={isOperator() ? undefined :
           <>
             <button className="btn" onClick={() => setInstalling(true)}>{t("dev.sl.quick")}</button>
             <button className="btn btn-primary" onClick={() => setAdding(true)}>
@@ -61,11 +62,11 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
           error={error}
           stale={!!data}
           empty={!!data && sites.length === 0}
-          emptyState={{ kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
+          emptyState={isOperator() ? { kind: "off", icon: Globe, title: t("dev.sl.noneAssigned") } : { kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
           onRetry={reload}
         >
           {/* The panel's own site is always in the list, so "no sites yet" is counted from the sites of the user. */}
-          {data && mine.length === 0 && (
+          {data && mine.length === 0 && !isOperator() && (
             <EmptyState kind="start" icon={Globe} title={t("empty.site.t")} desc={t("empty.site.d")} action={{ label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) }} secondary={{ label: t("dev.sl.quick"), onClick: () => setInstalling(true) }} />
           )}
           {sites.length > 0 && (<>

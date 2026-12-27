@@ -89,11 +89,21 @@ lab appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
 lab deploy info <name>                       # deploy steps available for this site
 lab deploy run <name> <step,step>
+lab deploy history <name>                    # earlier deploys; <- means it can still be undone
+lab deploy rollback <name> <id>              # code and build output go back to before that deploy
+lab deploy restore-db <name> <id>            # the database goes back to its contents of before the migrations
 lab deploy key [--create] [--site <name>]    # public key to paste into a private repository
 lab deploy host <host> [--accept SHA256:...] # git server fingerprint: look, then accept
 lab deploy use-key <name> deploy|account     # the key git pull uses for this site
 lab laravel status <name>                    # setup steps that are done and not done (JSON)
 lab laravel setup <name> [--db mariadb|mysql|pgsql]
+```
+
+### WAF
+```
+lab waf status
+lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
+lab waf ip block|allow|remove <ip or range> [--note "..."]
 ```
 
 ### Apache (optional, for `.htaccess`)

@@ -8,6 +8,7 @@ import { ActionNote } from "../features/ui/ActionNote";
 import { OK_MS, useExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
 import { focusIn, useStep } from "../features/ui/useStep";
+import { AccessPicker, roleBody, sameAccess, type Access } from "../features/accounts/AccessPicker";
 import { useT } from "../i18n";
 
 interface Acc {
@@ -22,6 +23,7 @@ interface Acc {
   avatar: string;
   last_login?: number;
   sessions?: number;
+  access?: Access;
 }
 type Secret = { title: string; label: string; value: string; note?: string } | null;
 
@@ -78,8 +80,9 @@ function Accounts() {
                     {u.last_login ? t("settings.users.lastLogin", { time: fmtTime(u.last_login) }) : t("settings.users.neverLogin")}
                     {!!u.sessions && <> · {t("settings.users.sessions", { n: u.sessions })}</>}
                   </p>
+                  {u.access && <p className="small muted wrap-any">{[...u.access.sites, ...u.access.dbs].join(", ") || t("settings.users.op.nothing")}</p>}
                   <div className="row" style={{ flexWrap: "wrap" }}>
-                    <Tag>{u.role === "admin" ? t("role.admin") : t("role.viewer")}</Tag>
+                    <Tag>{t(u.role === "admin" ? "role.admin" : u.role === "operator" ? "role.operator" : "role.viewer")}</Tag>
                     <Chip tone={u.totp_on ? "ok" : "warn"}>{u.totp_on ? t("settings.users.2faOn") : t("settings.users.2faOff")}</Chip>
                     {u.disabled && <Chip tone="bad">{t("settings.disabled")}</Chip>}
                     {u.must_change && <Chip tone="warn">{t("settings.users.mustChange")}</Chip>}
@@ -131,6 +134,7 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
   const t = useT();
   const [name, setName] = useState("");
   const [role, setRole] = useState("viewer");
+  const [access, setAccess] = useState<Access>({ sites: [], dbs: [] });
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -144,7 +148,7 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
           setBusy(true);
           setErr("");
           try {
-            onDone(await post("/api/accounts", pw ? { name, role, password: pw } : { name, role }));
+            onDone(await post("/api/accounts", { name, ...roleBody(role, access), ...(pw ? { password: pw } : {}) }));
           } catch (x) {
             setErr(errText(x));
             setBusy(false);
@@ -154,21 +158,23 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
         <Field label={t("login.user")} hint={t("settings.users.nameHint")}>
           {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_\-]{2,31}" required data-autofocus spellCheck={false} />}
         </Field>
-        <Field label={t("settings.users.role")} hint={t("settings.users.roleHint")}>
+        <Field label={t("settings.users.role")} hint={t(role === "operator" ? "settings.users.op.hint" : role === "admin" ? "settings.users.adminHint" : "settings.users.roleHint")}>
           {(id, dd) => (
             <select id={id} aria-describedby={dd} value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="viewer">{t("role.viewer")}</option>
+              <option value="operator">{t("role.operator")}</option>
               <option value="admin">{t("settings.users.adminAll")}</option>
             </select>
           )}
         </Field>
+        {role === "operator" && <AccessPicker value={access} onChange={setAccess} />}
         <PasswordField value={pw} onChange={setPw} />
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-primary" disabled={busy || !name || (pw !== "" && pw.length < 12)}>
+          <button className="btn btn-primary" disabled={busy || !name || (role === "operator" && access.sites.length === 0) || (pw !== "" && pw.length < 12)}>
             {busy ? t("settings.creating") : t("settings.users.createAcc")}
           </button>
         </div>
@@ -180,6 +186,8 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
 function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; onChanged: (msg: string, secret?: Secret) => void }) {
   const t = useT();
   const [role, setRole] = useState(acc.role);
+  const [access, setAccess] = useState<Access>(acc.access ?? { sites: [], dbs: [] });
+  const same = role === acc.role && (role !== "operator" || sameAccess(access, acc.access ?? { sites: [], dbs: [] }));
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
@@ -204,14 +212,16 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
             <div className="row">
               <select id={id} aria-describedby={dd} value={role} onChange={(e) => setRole(e.target.value)}>
                 <option value="viewer">{t("role.viewer")}</option>
+                <option value="operator">{t("role.operator")}</option>
                 <option value="admin">{t("role.admin")}</option>
               </select>
-              <button className="btn" disabled={busy || role === acc.role} onClick={() => run(async () => { await post(`${base}/role`, { role }); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
+              <button className="btn" disabled={busy || same || (role === "operator" && access.sites.length === 0)} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
                 {t("settings.users.saveRole")}
               </button>
             </div>
           )}
         </Field>
+        {role === "operator" && <AccessPicker value={access} onChange={setAccess} />}
         <div className="stack">
           <button className="btn" disabled={busy} onClick={() => run(async () => { await post(`${base}/${acc.disabled ? "enable" : "disable"}`, {}); onChanged(t(acc.disabled ? "settings.users.nowEnabled" : "settings.users.nowDisabled", { name: acc.name })); })}>
             {acc.disabled ? t("settings.users.enableAcc") : t("settings.users.disableAcc")}

@@ -516,6 +516,8 @@ const dev: Record<string, string> = {
   "dev.ssl.renewing": "Renewing…",
   "dev.ssl.renew": "Reissue certificate",
   "dev.traffic.title": "Traffic statistics",
+  "dev.sl.noneAssigned": "No sites for this account yet. Ask an admin to pick them on the Users page.",
+  "db.noneAssigned": "No databases for this account yet.",
   "dev.traffic.none": "No access log for this site yet.",
   "dev.traffic.requests": "Requests",
   "dev.traffic.sent": "Data sent",

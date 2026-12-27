@@ -82,6 +82,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
+- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, deploy, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
 - **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
 
 ## Mengelola pengguna
@@ -107,6 +108,17 @@ panel user remove <nama>
 panel audit verify
 ```
 Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
+
+## WAF
+Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat IP, situs, dan waktunya. Aturannya mengenali pencarian berkas rahasia (`.env`, `.git`), SQL injection, penyisipan skrip, percobaan keluar dari folder situs, percobaan menjalankan perintah, dan alat pemindai.
+
+- **Catat saja** adalah bawaan untuk semua situs: tidak ada yang ditolak. Bila beberapa hari tidak ada permintaan wajar yang ikut tercatat, ubah situsnya ke **Blokir**.
+- **Batas per pengunjung** menolak (429) IP yang meminta lebih cepat dari pilihan Anda. **Batasi percobaan login** mengizinkan 10 kiriman per menit ke halaman login yang umum.
+- **Daftar IP** memblokir atau selalu mengizinkan satu alamat atau rentang, di semua situs. Alamat perangkat yang sedang Anda pakai dan Mac ini sendiri tidak bisa diblokir.
+- Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
+- Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar. Rincian disimpan 30 hari.
+
+Yang diperiksa hanya alamat halaman dan nama browser. Isi formulir tidak dibaca. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
 
 ## Log aktivitas
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.

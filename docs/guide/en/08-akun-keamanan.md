@@ -82,6 +82,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
+- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
 - **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. A read-only account can still manage its own account: password, 2FA, and trusted devices.
 
 ## Managing users
@@ -107,6 +108,17 @@ panel user remove <name>
 panel audit verify
 ```
 Adding an account shows a QR code, the key, and recovery codes only once. Change your own password in **My profile**.
+
+## WAF
+The **WAF** menu shows suspicious requests to your sites: the kind, the IP address, the site and the time. Its rules recognize looking for secret files (`.env`, `.git`), SQL injection, script injection, attempts to leave the site folder, attempts to run commands, and scanning tools.
+
+- **Log only** is the default for every site: nothing is refused. When no ordinary request shows up for a few days, change the site to **Block**.
+- **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
+- The **IP list** blocks or always allows an address or a range, on all sites. The address of the device you are using and this Mac itself cannot be blocked.
+- Through public access, the IP that is looked at is the visitor's real one.
+- The panel is left out, so that you cannot lock yourself out. Details are kept for 30 days.
+
+Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 
 ## Activity log
 The **Activity** menu records every action: who, what, when, and from which IP. Records are cryptographically linked so that silent changes or deletions can be detected.

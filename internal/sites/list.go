@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -120,8 +121,9 @@ func sortSiteRows(rows []SiteRow) {
 	}
 }
 
-func SitesRich(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.WriteJSON(w, 200, map[string]any{"sites": ListSiteRows(a)})
+func SitesRich(a *core.App, w http.ResponseWriter, _ *http.Request, ss *store.Session) {
+	rows := slices.DeleteFunc(ListSiteRows(a), func(s SiteRow) bool { return !core.SeesSite(ss, s.Name) })
+	core.WriteJSON(w, 200, map[string]any{"sites": rows})
 }
 
 func SiteToggle(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -266,6 +268,7 @@ func forget(a *core.App, name string) {
 	}
 	a.Store.DeleteHook(name)
 	a.Store.ForgetTraffic(name)
+	a.Store.ForgetSiteAccess(name)
 	_ = os.Remove(AuthFile(a, name))
 }
 

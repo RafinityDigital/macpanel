@@ -516,6 +516,8 @@ const dev: Record<string, string> = {
   "dev.ssl.renewing": "Memperbarui…",
   "dev.ssl.renew": "Terbitkan ulang sertifikat",
   "dev.traffic.title": "Statistik trafik",
+  "dev.sl.noneAssigned": "Belum ada situs untuk akun ini. Minta admin memilihkannya di menu Pengguna.",
+  "db.noneAssigned": "Belum ada database untuk akun ini.",
   "dev.traffic.none": "Belum ada log akses untuk situs ini.",
   "dev.traffic.requests": "Permintaan",
   "dev.traffic.sent": "Data terkirim",

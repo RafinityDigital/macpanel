@@ -92,5 +92,6 @@ const shell: Record<string, string> = {
   "nf.title": "Page not found",
   "nf.body": "There is no page at {path}. It may be a typo, or the link is out of date.",
   "nf.go": "Open Overview",
+  "nf.goSites": "Open Websites",
 };
 export default shell;

@@ -276,8 +276,113 @@ def tasks(api):
     api.must("POST", "/api/tasks/worker/work-2/remove", {"confirm": "work-2"})
     api.must("POST", "/api/tasks/job", {"name": "every-minute", "type": "shell", "dir": str(d), "script": "date >> cron.log", "every": "1m"})
     wait_for(lambda: lines(d / "cron.log") >= 1, "a cron job for every minute really runs", 150, 2)
+    runs = lambda n: api.must("GET", f"/api/tasks/job/{n}/runs")["tasks"][0]["runs"]  # noqa: E731
+    wait_for(lambda: any(r["state"] == "ok" for r in runs("every-minute")), "its history shows the run")
+    api.must("POST", "/api/tasks/job", {"name": "failing", "type": "shell", "dir": str(d), "script": "echo reason-of-failure; exit 3", "every": "1m"})
+    wait_for(lambda: any(r["state"] == "failed" and "reason-of-failure" in r["output"] for r in runs("failing")), "the history shows why a cron job failed", 150, 2)
+    api.must("POST", "/api/tasks/job/failing/remove", {"confirm": "failing"})
     api.must("POST", "/api/tasks/job/every-minute/remove", {"confirm": "every-minute"})
     api.refused(400, "POST", "/api/tasks/worker", {**ticking("outside"), "dir": "/etc"}, "a folder outside wwwroot is refused")
+
+
+def firewall(machine, api):
+    print("== Statistics and the WAF", flush=True)
+    seen = lambda: {(h["site"], h["rule"], h["verdict"]) for h in api.must("GET", "/api/waf?days=1")["recent"]}  # noqa: E731
+    check(api.must("GET", "/api/waf")["on"] is True, "the installation has set up the WAF")
+    before = api.must("GET", "/api/sites/stays/traffic?days=1")["requests"]
+    code = lambda path: machine.request("stays", "GET", path, headers={"User-Agent": "e2e"})[0]  # noqa: E731
+    check(code("/.env") != 403 or ("stays", "secret", "block") not in seen(), "a suspicious request is only logged at first")
+    wait_for(lambda: ("stays", "secret", "log") in seen(), "it is in the list of the WAF")
+    api.must("POST", "/api/sites/stays/waf", {"mode": "block"})
+    wait_for(lambda: code("/?q=1+union+select+2") == 403, "the same kind of request is refused in block mode")
+    check(NONCE in machine.page("stays"), "an ordinary visit still works")
+    check(("stays", "sqli", "block") in seen(), "the refused request is in the list")
+    check(api.must("GET", "/api/sites/stays/traffic?days=1")["requests"] > before, "the visits are counted")
+    api.refused(422, "POST", "/api/waf/ip", {"action": "block", "ip": "127.0.0.1"}, "this Mac itself cannot be blocked")
+    api.must("POST", "/api/waf/ip", {"action": "block", "ip": "203.0.113.0/24", "note": "e2e"})
+    check(api.must("GET", "/api/waf")["ips"][0]["ip"] == "203.0.113.0/24", "an address is on the list")
+    api.must("POST", "/api/waf/ip", {"action": "remove", "ip": "203.0.113.0/24"})
+
+
+# The few commands of Laravel's artisan that a deploy uses, on a real database.
+ARTISAN = """<?php
+$e = parse_ini_file(__DIR__ . '/.env', false, INI_SCANNER_RAW);
+if ($argv[1] === 'migrate:status') { echo "2026_x ... Pending\\n"; exit; }
+$p = new PDO("mysql:host=127.0.0.1;port={$e['DB_PORT']};dbname={$e['DB_DATABASE']}", $e['DB_USERNAME'], trim($e['DB_PASSWORD'], '"'));
+if ($argv[1] === 'seed') { $p->exec('CREATE TABLE before_deploy(x INT)'); $p->exec('INSERT INTO before_deploy VALUES (42)'); }
+if ($argv[1] === 'migrate') { $p->exec('DROP TABLE before_deploy'); $p->exec('CREATE TABLE after_deploy(x INT)'); }
+if ($argv[1] === 'tables') { echo implode(',', $p->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)); }
+"""
+
+
+def deploys(machine, api, php, eng):
+    print("== Deploy, and going back", flush=True)
+    up, d = WWW.parent / "e2e-upstream", WWW / "deployed"
+    git = lambda cwd, *x: subprocess.run(["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid", *x], cwd=cwd, check=True, capture_output=True)  # noqa: E731
+
+    def push(body):
+        (up / "public/index.php").write_text(f"<?php {body}")
+        git(up, "add", "-A")
+        git(up, "commit", "-q", "-m", body[:20])
+
+    (up / "public").mkdir(parents=True)
+    git(up, "init", "-q", "-b", "main")
+    (up / ".gitignore").write_text(".env\n")
+    (up / "artisan").write_text(ARTISAN)
+    push(f"echo 'one {NONCE}';")
+    git(WWW, "clone", "-q", str(up), str(d))
+    api.must("POST", "/api/sites", {"name": "deployed", "target": str(d / "public"), "php": php})
+    wait_for(lambda: f"one {NONCE}" in machine.page("deployed"), "the first version is served")
+    run = lambda *steps: api.must("POST", "/api/sites/deployed/deploy", {"steps": list(steps)})  # noqa: E731
+    history = lambda: api.must("GET", "/api/sites/deployed/deploy/history")["runs"]  # noqa: E731
+    push("http_response_code(500); echo 'broken';")
+    try:
+        run("git_pull", "fpm_restart")
+    except Failed as e:
+        check("HTTP 500" in str(e), "a deploy that breaks the site fails")
+    else:
+        raise Failed("a deploy that breaks the site was called a success")
+    wait_for(lambda: f"one {NONCE}" in machine.page("deployed"), "and the previous version is served again")
+    check(history()[0]["status"] == "undone", "the history says that it was put back")
+    push(f"echo 'three {NONCE}';")
+    tables = lambda: subprocess.run([f"/opt/homebrew/opt/php@{php}/bin/php", "artisan", "tables"], cwd=d, capture_output=True, text=True, check=True).stdout  # noqa: E731
+    if eng:
+        (d / ".env").write_text("APP_NAME=e2e\n")
+        api.must("POST", "/api/db", {"name": "deployed", "engine": eng, "env": str(d / ".env")})
+        subprocess.run([f"/opt/homebrew/opt/php@{php}/bin/php", "artisan", "seed"], cwd=d, check=True)
+        check(tables() == "before_deploy", "the project uses its database")
+    run("git_pull", *(["artisan_migrate"] if eng else []), "fpm_restart")
+    wait_for(lambda: f"three {NONCE}" in machine.page("deployed"), "a good deploy is served")
+    last = history()[0]
+    check(last["can"] and bool(last["db"]) == bool(eng), "it can be taken back, and the database was copied")
+    api.must("POST", "/api/sites/deployed/deploy/rollback", {"id": last["id"], "what": "code"})
+    wait_for(lambda: f"one {NONCE}" in machine.page("deployed"), "undoing a deploy serves the version of before")
+    if eng:
+        check(tables() == "after_deploy", "the database stays as it is")
+        api.must("POST", "/api/sites/deployed/deploy/rollback", {"id": last["id"], "what": "database"})
+        check(tables() == "before_deploy", "until its copy is restored as well")
+        api.must("POST", f"/api/db/{eng}/deployed/drop", {"confirm": "deployed"})
+    api.must("POST", "/api/sites/deployed/remove", {"confirm": "deployed"})
+    shutil.rmtree(up)
+
+
+def operator(machine, session, password):
+    print("== Operator", flush=True)
+    first, second = "e2e-first-" + NONCE, "e2e-second-" + NONCE
+    session.must("POST", "/api/auth/stepup", {"password": password})
+    session.must("POST", "/api/accounts", {"name": "helper", "role": "operator", "sites": ["stays"], "dbs": [], "password": first})
+    p = Panel(machine)
+    p.must("POST", "/api/auth/login", {"name": "helper", "password": first})
+    p.refused(403, "GET", "/api/sites/stays/settings", None, "a new account has to change its password first")
+    p.must("POST", "/api/me/password", {"current": first, "new": second})
+    p.must("POST", "/api/auth/login", {"name": "helper", "password": second})
+    check([s["name"] for s in p.must("GET", "/api/sites")["sites"]] == ["stays"], "an operator sees only the sites they were given")
+    p.must("GET", "/api/sites/stays/settings")
+    p.refused(403, "GET", "/api/sites/panel/settings", None, "not the panel")
+    p.refused(403, "GET", "/api/accounts", None, "not the accounts")
+    p.refused(403, "POST", "/api/tasks/job", {}, "and no cron jobs")
+    session.must("POST", "/api/accounts/helper/remove", {"confirm": "helper"})
+    check(p("GET", "/api/sites")[0] == 401, "a removed operator is signed out")
 
 
 def restore(machine, session, api, password, eng, key):
@@ -355,6 +460,10 @@ def main():
         install_parts(api, engines)
         databases(api, engines)
         tasks(api)
+        firewall(machine, api)
+        if a.php:
+            deploys(machine, api, a.php, "mariadb" if "mariadb" in engines else "")
+        operator(machine, session, password)
         restore(machine, session, api, password, engines[0] if engines else "", Path(a.age_key_file).read_text() if a.age_key_file else "")
         sign_out(machine, session, api, token_id)
     except Failed as e:

@@ -124,7 +124,7 @@ func main() {
 	origin := fs.String("origin", "", tr("origin yang diizinkan, dipisah koma; kosong = https://panel.<akhiran domain lokal>", "allowed origins, comma-separated; empty = https://panel.<local domain suffix>"))
 	uiDir := fs.String("ui", filepath.Join(rootDir(), "server/panel/ui/dist"), tr("folder hasil build UI", "folder of the built UI"))
 	stdin := fs.Bool("password-stdin", false, tr("baca password dari stdin (otomasi/tes)", "read the password from stdin (automation/tests)"))
-	role := fs.String("role", "admin", tr("peran user: admin atau viewer (hanya-baca)", "role of the user: admin or viewer (read-only)"))
+	role := fs.String("role", "admin", tr("peran user: admin atau viewer (hanya-baca); operator diatur di menu Pengguna", "role of the user: admin or viewer (read-only); an operator is set up on the Users page"))
 	tname := fs.String("name", "", tr("nama token (panel token create)", "name of the token (panel token create)"))
 	scope := fs.String("scope", "", tr("tingkat token: read|operate|full", "scope of the token: read|operate|full"))
 	days := fs.Int("days", 0, tr("masa berlaku token (hari, bawaan 90)", "how long the token is valid (days, default 90)"))
@@ -205,7 +205,7 @@ func main() {
 		if pos[1] != "admin" {
 			keepAnAdmin(st, pos[0])
 		}
-		if !st.SetRole(pos[0], pos[1]) {
+		if pos[1] == store.RoleOperator || !st.SetRole(pos[0], pos[1]) { // which sites is chosen in the panel
 			fatal(tr("user tidak ada atau peran tidak valid (admin|viewer)", "no such user, or the role is not valid (admin|viewer)"))
 		}
 		st.Audit("cli", "user_role", pos[0]+" -> "+pos[1], "local", time.Now())

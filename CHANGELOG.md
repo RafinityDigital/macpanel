@@ -2,6 +2,26 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.0.0 (27 December 2026)
+
+Update from the Updates page with **Update MacPanel**. From 0.3.1 or older, use Terminal once more:
+
+```sh
+cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
+```
+
+### New
+- **History of workers and cron jobs**: when each one ran, for how long, and the output of a run that failed.
+- **Statistics per site**: visits, visitors, response times, errors, and the slowest and failing pages, over 24 hours, 7 days or 30 days.
+- **A light WAF**: see scanners and attacks on your sites, block or allow IP addresses, and limit how fast a visitor or a sign-in form may be used. It only logs until you choose to block, per site.
+- **A failed deploy goes back by itself**, also when the site stops answering. The last five deploys can be undone from their history. The database is copied before new migrations and comes back only when you ask for it.
+- **Operators**: accounts that only manage the sites and databases you pick.
+- **Alerts through Telegram**, next to ntfy or instead of it.
+
+### Changed
+- The update adds two lines to the nginx settings for the statistics and the WAF, after a backup and a test. When nginx refuses them, everything stays as it was.
+- Cron jobs and workers that already exist are recorded from their next run.
+
 ## 0.4.0 (27 December 2026)
 
 This is the last update that needs Terminal:

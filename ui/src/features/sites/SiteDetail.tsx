@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get } from "../../api";
+import { isOperator } from "../../role";
 import Deploy from "../../pages/Deploy";
 import { Card, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
 import { RemoveSite } from "./RemoveSite";
@@ -74,7 +75,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
         action={
           <>
             <a className="btn" href="#/website">{t("dev.sd.allSites")}</a>
-            {own && !missing && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
+            {own && !missing && !isOperator() && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
             {!missing && (
               <a className="btn" href={`https://${host}`} target="_blank" rel="noopener noreferrer">
                 <ExternalLink size={18} aria-hidden="true" />
@@ -86,7 +87,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       />
       {notice}
       {cloning && <CloneModal src={name} onClose={() => setCloning(false)} onDone={(n) => { setCloning(false); location.hash = `#/website/${n}`; }} />}
-      {!missing && <Tabs tabs={system ? tabs().filter((x) => x.id !== "deploy" && x.id !== "publik") : tabs()} value={tab} onChange={go} label={t("dev.sd.sections")} />}
+      {!missing && <Tabs tabs={tabs().filter((x) => !(system && x.id === "deploy") && !((system || isOperator()) && x.id === "publik"))} value={tab} onChange={go} label={t("dev.sd.sections")} />}
       {!missing && (
         <TabPanel id={tab}>
           {tab === "umum" && <SiteSummary name={name} />}
@@ -121,10 +122,10 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       )}
       {missing && (
         <MissingSite name={name} host={host} onResumed={settings.reload}>
-          {removeCard}
+          {!isOperator() && removeCard}
         </MissingSite>
       )}
-      {own && !missing && tab === "umum" && removeCard}
+      {own && !missing && tab === "umum" && !isOperator() && removeCard}
       {leaving && (
         <Modal title={t("dev.sd.unsaved")} onClose={() => setLeaving(null)}>
           <div className="stack">

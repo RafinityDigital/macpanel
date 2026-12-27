@@ -25,6 +25,12 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "dbs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "name": {
                     "type": "string"
                   },
@@ -33,6 +39,12 @@
                   },
                   "role": {
                     "type": "string"
+                  },
+                  "sites": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "type": "object"
@@ -211,8 +223,20 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "dbs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
                   "role": {
                     "type": "string"
+                  },
+                  "sites": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "type": "object"

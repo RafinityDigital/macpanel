@@ -234,8 +234,8 @@ Klik nama situs untuk membuka tab:
 | Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan) |
-| Trafik | Ringkasan log akses: permintaan, data terkirim, halaman dan IP teratas |
-| Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga penyiapan Laravel, kunci deploy, dan webhook GitHub |
+| Trafik | Kunjungan 24 jam, 7 hari, atau 30 hari: permintaan, pengunjung, waktu jawab, galat, halaman terlambat dan yang gagal, IP teratas |
+| Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga riwayat dan pembatalan deploy, penyiapan Laravel, kunci deploy, dan webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik sementara (lihat di bawah) |
@@ -249,7 +249,7 @@ Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 - **Aplikasi** adalah berkas terbaru di `storage/logs` (Laravel) atau `wp-content/debug.log` (WordPress, bila `WP_DEBUG_LOG` menyala). Folder log yang berupa symlink ke luar folder proyek tidak dibuka.
 - **PHP** memuat error PHP milik situs itu dari log versi PHP yang dipakainya.
 
-Log aplikasi dan PHP hanya terbuka untuk admin, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Python, dan Next.js, lognya ada di **Worker dan cron**.
+Log aplikasi dan PHP hanya terbuka untuk admin dan operator situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Python, dan Next.js, lognya ada di **Worker dan cron**.
 
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 
@@ -278,6 +278,17 @@ Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu
 - Kata sandi dasar dan batas IP yang Anda simpan selagi situs terbuka langsung berlaku di alamat publiknya.
 - Mati otomatis saat waktu habis, atau tekan **Matikan sekarang**. Tidak menyala lagi setelah Mac dimulai ulang. Situs Apache belum didukung.
 - Jumlah situs yang bisa publik bersamaan tidak dibatasi (masing-masing satu proses `cloudflared`).
+
+## Deploy yang gagal kembali sendiri
+Sebelum mengubah apa pun, deploy mencatat commit yang sedang dipakai dan menyalin yang tidak disimpan git: `vendor`, `node_modules`, dan hasil build. Di disk APFS salinan ini langsung jadi dan hampir tidak memakan tempat.
+
+Bila satu langkah gagal, atau situs yang tadinya menjawab menjadi galat 5xx sesudah deploy, kode dan hasil build kembali ke versi sebelumnya lalu FPM dan workernya dimulai ulang. Ini berlaku juga untuk deploy lewat webhook.
+
+- **Riwayat deploy** di tab Deploy menampilkan 20 deploy terakhir. Lima yang terbaru bisa dibatalkan dengan **Batalkan deploy ini**; deploy sesudahnya ikut dibatalkan. Pembatalan itu sendiri bisa dibatalkan lagi.
+- **Database** disalin sebelum migrasi baru dijalankan, tetapi tidak pernah kembali sendiri, karena data yang masuk sesudahnya akan hilang. Pakai **Kembalikan database** bila memang perlu; isi yang sekarang disimpan dulu. Bila salinannya gagal dibuat, migrasi tidak dijalankan.
+- Database yang tidak dibuat lewat panel, atau yang ada di server lain, tidak disalin. Log deploy menyebutkannya.
+- Perubahan yang belum di-commit di folder proyek dipertahankan. Bila perubahan itu bentrok dengan versi lama, kode tidak dikembalikan dan riwayat menampilkan **Gagal, belum dikembalikan**.
+- Sesudah Anda membuat commit sendiri di folder situs, deploy lama tidak bisa dibatalkan dari panel, supaya commit itu tidak hilang.
 
 ## Webhook deploy (GitHub)
 Dengan webhook, setiap push ke branch pilihan Anda menjalankan langkah deploy yang sudah Anda tentukan.
@@ -696,6 +707,15 @@ Yang perlu diketahui:
 - **Tidak berisik**: sebuah peringatan harus terlihat dua menit berturut-turut sebelum dikirim, tidak dikirim ulang selama masih aktif (kecuali yang penting, diingatkan tiap 6 jam), dan paling banyak 12 pesan per jam.
 - Hanya admin lewat sesi manusia dengan verifikasi kata sandi ulang yang dapat mengubahnya. Token API tidak pernah boleh.
 
+### Telegram
+Kartu **Telegram** di Pengaturan mengirim peringatan yang sama lewat bot Telegram milik Anda, ke chat pribadi atau grup tim. Bisa dipakai bersama ntfy atau menggantikannya.
+
+1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu tempel token yang diberikan di kartu Telegram.
+2. Buka bot itu dan tekan **Start**, atau masukkan bot ke grup tim.
+3. Klik **Cari chat**, pilih tujuannya, kirim pesan uji, lalu **Aktifkan**.
+
+Token disimpan terenkripsi dan tidak ditampilkan lagi. Tingkat dan bahasa pesan mengikuti kartu Notifikasi ponsel. Pakai bot khusus untuk panel: bot yang sudah dipakai program lain tidak bisa mencari chat.
+
 ## Mengatur ambang peringatan
 
 Di **Pengaturan** ada kartu "Ambang peringatan suhu dan memori". Isinya batas "perhatian" dan "penting" untuk suhu CPU/GPU, suhu SSD, tekanan memori, serta batas swap. Angka bawaan hanyalah tebakan beralasan, jadi sebaiknya disesuaikan setelah Anda melihat grafik di Pantau beberapa hari: pasang batas sedikit di atas puncak normal mesin Anda supaya peringatan yang muncul berarti.
@@ -973,6 +993,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
+- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, deploy, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
 - **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
 
 ## Mengelola pengguna
@@ -998,6 +1019,17 @@ panel user remove <nama>
 panel audit verify
 ```
 Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
+
+## WAF
+Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat IP, situs, dan waktunya. Aturannya mengenali pencarian berkas rahasia (`.env`, `.git`), SQL injection, penyisipan skrip, percobaan keluar dari folder situs, percobaan menjalankan perintah, dan alat pemindai.
+
+- **Catat saja** adalah bawaan untuk semua situs: tidak ada yang ditolak. Bila beberapa hari tidak ada permintaan wajar yang ikut tercatat, ubah situsnya ke **Blokir**.
+- **Batas per pengunjung** menolak (429) IP yang meminta lebih cepat dari pilihan Anda. **Batasi percobaan login** mengizinkan 10 kiriman per menit ke halaman login yang umum.
+- **Daftar IP** memblokir atau selalu mengizinkan satu alamat atau rentang, di semua situs. Alamat perangkat yang sedang Anda pakai dan Mac ini sendiri tidak bisa diblokir.
+- Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
+- Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar. Rincian disimpan 30 hari.
+
+Yang diperiksa hanya alamat halaman dan nama browser. Isi formulir tidak dibaca. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
 
 ## Log aktivitas
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.
@@ -1134,11 +1166,21 @@ lab appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
 lab deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
 lab deploy run <nama> <langkah,langkah>
+lab deploy history <nama>                    # deploy sebelumnya; <- berarti masih bisa dibatalkan
+lab deploy rollback <nama> <id>              # kode dan hasil build kembali ke sebelum deploy itu
+lab deploy restore-db <nama> <id>            # database kembali ke isi sebelum migrasinya
 lab deploy key [--create] [--site <nama>]    # kunci publik untuk ditempel di repositori privat
 lab deploy host <host> [--accept SHA256:...] # sidik jari server git: lihat, lalu terima
 lab deploy use-key <nama> deploy|account     # kunci yang dipakai git pull situs ini
 lab laravel status <nama>                    # langkah penyiapan yang sudah dan belum (JSON)
 lab laravel setup <nama> [--db mariadb|mysql|pgsql]
+```
+
+### WAF
+```
+lab waf status
+lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
+lab waf ip block|allow|remove <ip atau rentang> [--note "..."]
 ```
 
 ### Apache (opsional, untuk `.htaccess`)

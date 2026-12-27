@@ -92,8 +92,8 @@ Click a site name to open its tabs:
 | Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept) |
-| Traffic | Access log summary: requests, data sent, top pages and IPs |
-| Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the Laravel setup, the deploy key, and the GitHub webhook |
+| Traffic | Visits over 24 hours, 7 days or 30 days: requests, visitors, response time, errors, the slowest and the failing pages, top IPs |
+| Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
@@ -107,7 +107,7 @@ The **Log** tab only offers the kinds that site has:
 - **App** is the newest file in `storage/logs` (Laravel), or `wp-content/debug.log` (WordPress, when `WP_DEBUG_LOG` is on). A log folder that is a symlink out of the project folder is not opened.
 - **PHP** holds that site's PHP errors from the log of the PHP version it uses.
 
-The app and PHP logs are for admins only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
+The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 
@@ -136,6 +136,17 @@ To test with people outside the private network, the **Public** tab opens a sing
 - Basic auth and IP limits you save while the site is open take effect on its public address right away.
 - It turns off automatically when the time runs out, or press **Turn off now**. It does not come back on after the Mac restarts. Apache sites are not supported yet.
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
+
+## A failed deploy goes back by itself
+Before it changes anything, a deploy notes the current commit and copies what git does not hold: `vendor`, `node_modules` and the build output. On an APFS disk these copies are instant and take almost no space.
+
+When a step fails, or a site that answered before gives a 5xx error after the deploy, the code and the build output go back to the previous version, and FPM and the workers are restarted. This also applies to deploys through the webhook.
+
+- **Deploy history** on the Deploy tab shows the last 20 deploys. The five newest can be taken back with **Undo this deploy**; later deploys are undone too. The undo itself can be undone.
+- The **database** is copied before new migrations run, but it never comes back by itself, because data stored since then would be lost. Use **Restore database** when you really need it; the current contents are saved first. When the copy cannot be made, the migrations do not run.
+- A database that was not created through the panel, or that is on another server, is not copied. The deploy log says so.
+- Uncommitted changes in the project folder are kept. When they clash with the old version, the code is not put back and the history shows **Failed, not put back**.
+- After you make a commit of your own in the site's folder, older deploys can no longer be undone from the panel, so that your commit is not lost.
 
 ## Deploy webhook (GitHub)
 With a webhook, every push to the branch you choose runs the deploy steps you have set.

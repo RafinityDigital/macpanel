@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "try/**"]
-    paths: [install.sh, scripts/build.sh, scripts/wait-jobs.sh, "cli/labcli/updater/**", cli/labcli/selfupdate.py, cli/labcli/setup.py, .github/e2e/selfupdate.sh, .github/workflows/selfupdate.yml]
+    paths: [install.sh, scripts/build.sh, scripts/wait-jobs.sh, "cli/labcli/updater/**", cli/labcli/selfupdate.py, cli/labcli/setup.py, cli/labcli/waf.py, cli/labcli/taskhist.py, "nginx/**", .github/e2e/selfupdate.sh, .github/workflows/selfupdate.yml]
 
 permissions:
   contents: read
@@ -36,3 +36,51 @@ jobs:
       - name: Logs when something failed
         if: failure()
         run: tail -150 ~/Library/Logs/macminiops-self-update.log ~/Library/Logs/panel.log || true
+
+  # What people will really do: press the button in the version that is out now, and get this one.
+  from-last-release:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: The last release, with a repository of its own to update from
+        run: |
+          echo "NEW=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          OLD=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)
+          echo "updating from $OLD"
+          git -c user.name=ci -c user.email=ci@example.invalid tag -a v99.0.0 -m v99.0.0
+          git switch -C stable "$OLD"
+          git init -q --bare "$RUNNER_TEMP/origin.git"
+          git remote set-url origin "$RUNNER_TEMP/origin.git"
+          git push -q -u origin stable "$OLD"
+      - name: Install the last release, with a site and a cron job
+        run: |
+          ./install.sh --yes
+          mkdir -p ~/MacPanel/wwwroot/hello && echo hello > ~/MacPanel/wwwroot/hello/index.html
+          lab site add hello ~/MacPanel/wwwroot/hello
+          echo 'date >> tick.log' | lab job add tick --type shell --script-stdin --dir ~/MacPanel/wwwroot/hello --every 1m
+      - name: Update to this version
+        run: |
+          git push -q origin "$NEW:refs/heads/stable" v99.0.0
+          lab update apply panel
+          S=~/.config/macminiops/self-update/state.json
+          for _ in $(seq 1 240); do [ "$(jq -r .state "$S")" = running ] || break; sleep 5; done
+          jq -c . "$S"
+          [ "$(jq -r .state "$S")" = ok ]
+          [ "$(curl -fsS http://127.0.0.1:9100/healthz | jq -r .version)" = v99.0.0 ]
+      - name: The site still opens, and the new parts work on what already existed
+        run: |
+          get() { curl -s -o /dev/null -w '%{http_code}' --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve hello.lab:443:127.0.0.1 "https://hello.lab$1"; }
+          [ "$(get /)" = 200 ]
+          lab waf status | grep '^WAF: on'
+          lab waf site hello --mode block
+          sleep 1
+          [ "$(get /.git/config)" = 403 ]
+          [ "$(get /)" = 200 ]
+          for _ in $(seq 1 30); do lab job runs tick --json | grep -q '"ok"' && exit 0; sleep 5; done
+          lab job runs tick --json; exit 1
+      - name: Logs when something failed
+        if: failure()
+        run: tail -150 ~/Library/Logs/macminiops-self-update.log ~/Library/Logs/panel.log /opt/homebrew/var/log/nginx/error.log || true

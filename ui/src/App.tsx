@@ -3,6 +3,7 @@ import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Downloa
 import { clearSharedPolls } from "./sharedPoll";
 import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
+import { homePage, isOperator, mayOpen } from "./role";
 import { Skeleton, Alert, Chip, Field, Modal, PageHead, sentence, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
 import { loadPublicSettings, setDevicePref, useAccent, usePanelName, usePanelVersion, useSkin, useThemePref } from "./settings";
@@ -318,12 +319,12 @@ const decode = (s: string) => { try { return decodeURIComponent(s); } catch { re
 function parseHash(): { page: string; sub: string } {
   followMoved();
   const [page, sub = ""] = location.hash.replace(/^#\/?/, "").split("/");
-  return { page: page === "" ? "ringkasan" : ALL.some((n) => n.id === page) ? page : "", sub: decode(sub) };
+  return { page: page === "" ? homePage() : ALL.some((n) => n.id === page) ? page : "", sub: decode(sub) };
 }
 
 function NotFound() {
   const t = useT();
-  return <PageHead title={t("nf.title")} desc={t("nf.body", { path: decode(location.hash) })} action={<a className="btn btn-primary" href="#/ringkasan">{t("nf.go")}</a>} />;
+  return <PageHead title={t("nf.title")} desc={t("nf.body", { path: decode(location.hash) })} action={<a className="btn btn-primary" href={`#/${homePage()}`}>{t(isOperator() ? "nf.goSites" : "nf.go")}</a>} />;
 }
 
 function Shell({ role, onLogout }: { user: string; role: string; onLogout: () => void }) {
@@ -377,6 +378,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   const ThemeIcon = theme.pref === "dark" ? Moon : theme.pref === "light" ? Sun : Monitor;
   const themeLabel = t(theme.pref === "dark" ? "theme.dark" : theme.pref === "light" ? "theme.light" : "theme.system");
   const page = (() => {
+    if (route.page && !mayOpen(route.page, role)) return <NotFound />;
     switch (route.page) {
       case "pantau": return <Monitoring />;
       case "website": return <Sites sub={route.sub} />;
@@ -419,11 +421,11 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        {GROUPS.map((g) => (
+        {GROUPS.filter((g) => g.items.some((n) => mayOpen(n.id, role))).map((g) => (
           <div key={g.tk} className="side-group">
             <p className="side-label">{t(g.tk)}</p>
             <ul>
-              {g.items.filter((n) => n.id !== "pengguna" || role === "admin").map((n) => (
+              {g.items.filter((n) => mayOpen(n.id, role)).map((n) => (
                 <li key={n.id}>
                   <a href={`#/${n.id}`} className={route.page === n.id ? "on" : ""} aria-current={route.page === n.id ? "page" : undefined} onClick={() => setSheet(false)}>
                     <n.icon size={20} aria-hidden="true" />
@@ -439,7 +441,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
             {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
             <span className="side-text">{t(collapsed ? "common.expand.short" : "common.collapse")}</span>
           </button>
-          {version && <a className="side-ver mono" href="#/pengaturan/tentang" title={version} aria-label={t("common.version", { v: version })} onClick={() => setSheet(false)}>{version}</a>}
+          {version && role !== "operator" && <a className="side-ver mono" href="#/pengaturan/tentang" title={version} aria-label={t("common.version", { v: version })} onClick={() => setSheet(false)}>{version}</a>}
         </div>
       </nav>
       <div className="col" inert={sheet}>
@@ -451,7 +453,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           <span className="top-info" />
           <div className="top-actions">
             <RefreshButton />
-            <AlertMenu role={role} />
+            {role !== "operator" && <AlertMenu role={role} />}
             <ProcessMenu />
             <button className="btn theme-btn" onClick={theme.next} aria-label={t("theme.aria", { name: themeLabel })} title={t("theme.aria", { name: themeLabel })}>
               <ThemeIcon size={18} aria-hidden="true" />
@@ -461,7 +463,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           </div>
         </header>
         <main id="main" className="main" tabIndex={-1}>
-          {role !== "admin" && <div className="viewer-note"><Alert tone="warn">{t("manage.viewer")}</Alert></div>}
+          {role !== "admin" && <div className="viewer-note"><Alert tone={role === "operator" ? "ok" : "warn"}>{t(role === "operator" ? "manage.operator" : "manage.viewer")}</Alert></div>}
           <ErrorBoundary resetKey={`${route.page}/${route.sub ?? ""}`}>{page}</ErrorBoundary>
         </main>
       </div>

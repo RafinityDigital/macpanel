@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Rocket } from "lucide-react";
 import { errText, get, post } from "../api";
+import { isOperator } from "../role";
 import { trackJob } from "../jobs";
 import { labOutput } from "../serverText";
 import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
@@ -122,7 +123,7 @@ export default function Deploy({ name }: { name: string }) {
                 <pre className="logbox mono" tabIndex={0} aria-label={t("ops.dp.outputAria")}>{labOutput(out.text) || t("ops.dp.noOutput")}</pre>
               </Card>
             )}
-            {q.data.git?.ssh && <DeployKey name={name} git={q.data.git} onChanged={() => void q.reload()} />}
+            {q.data.git?.ssh && !isOperator() && <DeployKey name={name} git={q.data.git} onChanged={() => void q.reload()} />}
             <DeployHistory name={name} version={version} busy={busy || jobActive(t("ops.dph.jobCode", { name })) || jobActive(t("ops.dph.jobDb", { name }))} onChanged={changed} />
             <Webhook name={name} steps={steps} />
           </>

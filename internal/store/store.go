@@ -60,6 +60,7 @@ type Session struct {
 	Via        string
 	Scope      string
 	TokenName  string
+	Access     Access // only filled for an operator
 }
 
 type User struct {
@@ -114,6 +115,9 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(metricsSchema); err != nil {
 		return nil, err
 	}
+	if _, err := db.Exec(operatorSchema); err != nil {
+		return nil, err
+	}
 	if _, err := db.Exec(trafficSchema); err != nil {
 		return nil, err
 	}
@@ -163,6 +167,9 @@ func (s *Store) GetSession(tok string, now time.Time, idle time.Duration) *Sessi
 		return nil
 	}
 	_, _ = s.DB.Exec("UPDATE sessions SET last_seen=MAX(last_seen,?) WHERE id=?", n-int64(idle.Seconds()), id)
+	if ss.Role == RoleOperator {
+		ss.Access = s.AccessOf(ss.UserID)
+	}
 	return ss
 }
 

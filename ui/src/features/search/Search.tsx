@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { BookOpen, Compass, Cog, Database, Globe, Loader2, Search as SearchIcon, Server, CornerDownLeft } from "lucide-react";
 import { get } from "../../api";
+import { isOperator } from "../../role";
 import { Modal } from "../../ui";
 import { currentLang, useLang, useT } from "../../i18n";
 import ErrorBoundary from "../../ErrorBoundary";
@@ -17,10 +18,10 @@ async function loadIndex(): Promise<{ items: Item[]; failed: number }> {
   if (cache && cache.failed === 0 && cache.lang === currentLang() && Date.now() - cache.at < TTL) return cache;
   const src = await Promise.allSettled([
     get<{ sites: Parameters<typeof fromSites>[0] }>("/api/sites").then((d) => fromSites(d.sites)),
-    get<{ services: Parameters<typeof fromServices>[0] }>("/api/services").then((d) => fromServices(d.services)),
+    isOperator() ? [] : get<{ services: Parameters<typeof fromServices>[0] }>("/api/services").then((d) => fromServices(d.services)),
     get<{ databases: Record<string, string[]> }>("/api/db").then((d) => fromDatabases(d.databases)),
-    get<{ tasks: Parameters<typeof fromTasks>[1] }>("/api/tasks/worker").then((d) => fromTasks("worker", d.tasks)),
-    get<{ tasks: Parameters<typeof fromTasks>[1] }>("/api/tasks/job").then((d) => fromTasks("job", d.tasks)),
+    isOperator() ? [] : get<{ tasks: Parameters<typeof fromTasks>[1] }>("/api/tasks/worker").then((d) => fromTasks("worker", d.tasks)),
+    isOperator() ? [] : get<{ tasks: Parameters<typeof fromTasks>[1] }>("/api/tasks/job").then((d) => fromTasks("job", d.tasks)),
     get<{ docs: Parameters<typeof fromDocs>[0] }>(`/api/docs?lang=${encodeURIComponent(currentLang())}`).then((d) => fromDocs(d.docs)),
   ]);
   const items = src.flatMap((r) => (r.status === "fulfilled" ? r.value : []));

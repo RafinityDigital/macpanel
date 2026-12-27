@@ -234,8 +234,8 @@ Click a site name to open its tabs:
 | Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept) |
-| Traffic | Access log summary: requests, data sent, top pages and IPs |
-| Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the Laravel setup, the deploy key, and the GitHub webhook |
+| Traffic | Visits over 24 hours, 7 days or 30 days: requests, visitors, response time, errors, the slowest and the failing pages, top IPs |
+| Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
@@ -249,7 +249,7 @@ The **Log** tab only offers the kinds that site has:
 - **App** is the newest file in `storage/logs` (Laravel), or `wp-content/debug.log` (WordPress, when `WP_DEBUG_LOG` is on). A log folder that is a symlink out of the project folder is not opened.
 - **PHP** holds that site's PHP errors from the log of the PHP version it uses.
 
-The app and PHP logs are for admins only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
+The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 
@@ -278,6 +278,17 @@ To test with people outside the private network, the **Public** tab opens a sing
 - Basic auth and IP limits you save while the site is open take effect on its public address right away.
 - It turns off automatically when the time runs out, or press **Turn off now**. It does not come back on after the Mac restarts. Apache sites are not supported yet.
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
+
+## A failed deploy goes back by itself
+Before it changes anything, a deploy notes the current commit and copies what git does not hold: `vendor`, `node_modules` and the build output. On an APFS disk these copies are instant and take almost no space.
+
+When a step fails, or a site that answered before gives a 5xx error after the deploy, the code and the build output go back to the previous version, and FPM and the workers are restarted. This also applies to deploys through the webhook.
+
+- **Deploy history** on the Deploy tab shows the last 20 deploys. The five newest can be taken back with **Undo this deploy**; later deploys are undone too. The undo itself can be undone.
+- The **database** is copied before new migrations run, but it never comes back by itself, because data stored since then would be lost. Use **Restore database** when you really need it; the current contents are saved first. When the copy cannot be made, the migrations do not run.
+- A database that was not created through the panel, or that is on another server, is not copied. The deploy log says so.
+- Uncommitted changes in the project folder are kept. When they clash with the old version, the code is not put back and the history shows **Failed, not put back**.
+- After you make a commit of your own in the site's folder, older deploys can no longer be undone from the panel, so that your commit is not lost.
 
 ## Deploy webhook (GitHub)
 With a webhook, every push to the branch you choose runs the deploy steps you have set.
@@ -696,6 +707,15 @@ Good to know:
 - **Not noisy**: an alert must be visible for two consecutive minutes before it is sent, is not resent while it is still active (except important ones, which are reminded every 6 hours), and at most 12 messages are sent per hour.
 - Only an admin through a human session with password re-verification can change it. An API token never can.
 
+### Telegram
+The **Telegram** card in Settings sends the same alerts through a Telegram bot of your own, to a private chat or to the group of your team. Use it next to ntfy or instead of it.
+
+1. In Telegram, open **@BotFather**, send `/newbot`, then paste the token you get into the Telegram card.
+2. Open the bot and press **Start**, or add the bot to the group of your team.
+3. Click **Find chats**, choose one, send a test message, then **Enable**.
+
+The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
+
 ## Setting alert thresholds
 
 In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
@@ -973,6 +993,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
+- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
 - **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. A read-only account can still manage its own account: password, 2FA, and trusted devices.
 
 ## Managing users
@@ -998,6 +1019,17 @@ panel user remove <name>
 panel audit verify
 ```
 Adding an account shows a QR code, the key, and recovery codes only once. Change your own password in **My profile**.
+
+## WAF
+The **WAF** menu shows suspicious requests to your sites: the kind, the IP address, the site and the time. Its rules recognize looking for secret files (`.env`, `.git`), SQL injection, script injection, attempts to leave the site folder, attempts to run commands, and scanning tools.
+
+- **Log only** is the default for every site: nothing is refused. When no ordinary request shows up for a few days, change the site to **Block**.
+- **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
+- The **IP list** blocks or always allows an address or a range, on all sites. The address of the device you are using and this Mac itself cannot be blocked.
+- Through public access, the IP that is looked at is the visitor's real one.
+- The panel is left out, so that you cannot lock yourself out. Details are kept for 30 days.
+
+Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 
 ## Activity log
 The **Activity** menu records every action: who, what, when, and from which IP. Records are cryptographically linked so that silent changes or deletions can be detected.
@@ -1134,11 +1166,21 @@ lab appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
 lab appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
 lab deploy info <name>                       # deploy steps available for this site
 lab deploy run <name> <step,step>
+lab deploy history <name>                    # earlier deploys; <- means it can still be undone
+lab deploy rollback <name> <id>              # code and build output go back to before that deploy
+lab deploy restore-db <name> <id>            # the database goes back to its contents of before the migrations
 lab deploy key [--create] [--site <name>]    # public key to paste into a private repository
 lab deploy host <host> [--accept SHA256:...] # git server fingerprint: look, then accept
 lab deploy use-key <name> deploy|account     # the key git pull uses for this site
 lab laravel status <name>                    # setup steps that are done and not done (JSON)
 lab laravel setup <name> [--db mariadb|mysql|pgsql]
+```
+
+### WAF
+```
+lab waf status
+lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
+lab waf ip block|allow|remove <ip or range> [--note "..."]
 ```
 
 ### Apache (optional, for `.htaccess`)

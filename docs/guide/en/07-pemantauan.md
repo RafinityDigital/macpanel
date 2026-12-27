@@ -87,6 +87,15 @@ Good to know:
 - **Not noisy**: an alert must be visible for two consecutive minutes before it is sent, is not resent while it is still active (except important ones, which are reminded every 6 hours), and at most 12 messages are sent per hour.
 - Only an admin through a human session with password re-verification can change it. An API token never can.
 
+### Telegram
+The **Telegram** card in Settings sends the same alerts through a Telegram bot of your own, to a private chat or to the group of your team. Use it next to ntfy or instead of it.
+
+1. In Telegram, open **@BotFather**, send `/newbot`, then paste the token you get into the Telegram card.
+2. Open the bot and press **Start**, or add the bot to the group of your team.
+3. Click **Find chats**, choose one, send a test message, then **Enable**.
+
+The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
+
 ## Setting alert thresholds
 
 In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.

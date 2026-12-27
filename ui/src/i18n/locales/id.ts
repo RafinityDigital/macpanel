@@ -30,6 +30,7 @@ const id: Record<string, string> = {
   "profile.settings": "Pengaturan",
   "role.admin": "Admin",
   "role.viewer": "Hanya-baca",
+  "role.operator": "Operator",
   "nav.overview.group": "Gambaran",
   "nav.manage.group": "Kelola",
   "nav.system.group": "Sistem",

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
@@ -22,14 +23,14 @@ func Jobs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session)
 	core.WriteJSON(w, 200, map[string]any{"jobs": pg.Rows, "rows": pg.Rows, "next": pg.Next, "total": pg.Total})
 }
 
-func Job(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func Job(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id < 1 {
 		core.WriteError(w, 400, "id tidak valid")
 		return
 	}
 	j := a.Store.GetJob(id)
-	if j == nil {
+	if j == nil || !core.SeesJob(ss, j.User) {
 		core.WriteError(w, 404, "pekerjaan tidak ada")
 		return
 	}
@@ -37,8 +38,8 @@ func Job(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 }
 
 // Active: the jobs that are queued or running, for the process tray and for picking up monitoring again after a page reload.
-func Active(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
-	rows := a.Store.ActiveJobs()
+func Active(a *core.App, w http.ResponseWriter, _ *http.Request, ss *store.Session) {
+	rows := slices.DeleteFunc(a.Store.ActiveJobs(), func(j store.JobRow) bool { return !core.SeesJob(ss, j.User) })
 	if rows == nil {
 		rows = []store.JobRow{}
 	}

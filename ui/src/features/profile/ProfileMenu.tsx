@@ -42,7 +42,7 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
             <Avatar name={me.user} display={me.display_name} avatar={me.avatar} size={40} />
             <div>
               <p className="pmenu-title">{shown}</p>
-              <p className="small muted mono">@{me.user} · {role === "admin" ? t("role.admin") : t("role.viewer")}</p>
+              <p className="small muted mono">@{me.user} · {t(role === "admin" ? "role.admin" : role === "operator" ? "role.operator" : "role.viewer")}</p>
             </div>
           </div>
           <div className="pmenu-lang"><LanguageSelect /></div>
@@ -53,7 +53,7 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
               <ThemeIcon size={18} aria-hidden="true" /> {t("settings.theme.device")}
               <span className="pmenu-theme-val">{themeLabel}</span>
             </button>
-            <a role="menuitem" className="pmenu-item" href="#/pengaturan" onClick={() => setOpen(false)}><Settings size={18} aria-hidden="true" /> {t("profile.settings")}</a>
+            {role !== "operator" && <a role="menuitem" className="pmenu-item" href="#/pengaturan" onClick={() => setOpen(false)}><Settings size={18} aria-hidden="true" /> {t("profile.settings")}</a>}
             <button role="menuitem" className="pmenu-item" onClick={() => { setOpen(false); onLogout(); }}><LogOut size={18} aria-hidden="true" /> {t("common.logout")}</button>
           </div>
         </div>

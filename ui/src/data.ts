@@ -2,6 +2,7 @@ import type { MemDetail } from "./features/overview/MemBreakdown";
 import type { VolHistory, Volume } from "./features/volumes/model";
 import { t, type Key } from "./i18n";
 import { get } from "./api";
+import { isOperator } from "./role";
 import { useSharedPoll } from "./sharedPoll";
 import type { Pt, RangeKey } from "./lib";
 
@@ -81,7 +82,8 @@ export interface ServiceInfo {
 
 export const useSystem = () => useSharedPoll("system", () => get<SystemInfo>("/api/system"), 15000);
 export const useMetrics = (range: RangeKey) => useSharedPoll(`metrics:${range}`, () => get<MetricsData>(`/api/metrics?range=${range}`), 30000);
-export const useServices = () => useSharedPoll("services", () => get<{ services: ServiceInfo[] }>("/api/services"), 30000);
+/** An operator may not read the state of the server; for them the list is empty, which the pages treat as unknown. */
+export const useServices = () => useSharedPoll("services", () => (isOperator() ? Promise.resolve({ services: [] as ServiceInfo[] }) : get<{ services: ServiceInfo[] }>("/api/services")), 30000);
 
 export const stateText: Record<ServiceInfo["state"], string> = { running: "svc.state.running", stopped: "svc.state.stopped", not_installed: "svc.state.not_installed", error: "svc.state.error" };
 export const stateTone = (s: ServiceInfo["state"]) => (s === "running" ? "ok" : s === "error" ? "bad" : s === "stopped" ? "warn" : "mute") as "ok" | "bad" | "warn" | "mute";

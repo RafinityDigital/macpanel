@@ -29,6 +29,7 @@ const en: Record<string, string> = {
   "profile.settings": "Settings",
   "role.admin": "Admin",
   "role.viewer": "Read-only",
+  "role.operator": "Operator",
   "nav.overview.group": "Overview",
   "nav.manage.group": "Manage",
   "nav.system.group": "System",
