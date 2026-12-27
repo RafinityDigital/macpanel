@@ -2,6 +2,11 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.1.1 (not released yet)
+
+### Changed
+- On the Updates page, **Pin** is now called **Lock version**. It sits next to the state of the package instead of next to the Upgrade button, and says when you do not need it.
+
 ## 1.1.0 (27 December 2026)
 
 ### New

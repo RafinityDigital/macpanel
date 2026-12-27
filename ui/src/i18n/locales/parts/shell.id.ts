@@ -85,7 +85,7 @@ const shell: Record<string, string> = {
   "job.ini_set": "Ubah pengaturan PHP {detail}",
   "job.site_clone": "Gandakan situs {detail}",
   "job.update_apply": "Terapkan pembaruan {detail}",
-  "job.update_pin": "Pin paket {detail}",
+  "job.update_pin": "Kunci versi {detail}",
   "forced.title": "{name}: ganti kata sandi sementara",
   "forced.body": "Akun ini memakai kata sandi sementara dari admin. Ganti sekarang untuk melanjutkan. Anda juga dapat menyalakan verifikasi dua langkah (2FA) di bawah.",
   "modal.close": "Tutup dialog",

@@ -465,7 +465,7 @@ const server: Record<string, string> = {
   "audit.act.site_config": "Site config saved",
   "audit.act.site_restore": "Site config restored",
   "audit.act.ssl_renew": "Certificate renewed",
-  "audit.act.update_pin": "Package pin changed",
+  "audit.act.update_pin": "Package version lock changed",
   "audit.act.warp_connect": "WARP connected",
   "audit.act.warp_disconnect": "WARP disconnected",
   "audit.act.warp_install": "WARP installed",

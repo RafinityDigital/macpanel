@@ -141,3 +141,13 @@ it("the button on the About card opens this page, with the card of MacPanel and 
   await screen.findByRole("button", { name: "Perbarui MacPanel" });
   expect(screen.getByText("php", { selector: ".up-name" })).toBeTruthy();
 });
+
+it("a locked package has one button for the update; unlocking is a link next to its state and says when it is not needed", async () => {
+  resp = { ...all, updates: [{ ...base, kind: "service", source: "homebrew", name: "mysql@8.4", from: "8.4.1", to: "8.4.2", target: "mysql@8.4", pinned: true, upgradable: true }] };
+  render(<Updates />);
+  const li = (await screen.findByText("mysql@8.4", { selector: ".up-name" })).closest("li") as HTMLElement;
+  expect(li.querySelectorAll(".up-act button")).toHaveLength(1);
+  expect(li.textContent).toContain("Versi dikunci");
+  fireEvent.click(li.querySelector(".linklike") as HTMLElement);
+  expect(document.querySelector(".modal")!.textContent).toContain("kuncinya tidak perlu dibuka: tekan Upgrade");
+});

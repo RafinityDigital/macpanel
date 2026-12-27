@@ -465,7 +465,7 @@ const server: Record<string, string> = {
   "audit.act.site_config": "Config situs disimpan",
   "audit.act.site_restore": "Config situs dipulihkan",
   "audit.act.ssl_renew": "Sertifikat diperbarui",
-  "audit.act.update_pin": "Pin paket diubah",
+  "audit.act.update_pin": "Kunci versi paket diubah",
   "audit.act.warp_connect": "WARP disambungkan",
   "audit.act.warp_disconnect": "WARP diputuskan",
   "audit.act.warp_install": "WARP dipasang",

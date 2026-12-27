@@ -189,7 +189,7 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
             const ap = actionPage(u);
             const job = running.get(upTarget(u));
             const held = u.blocked_libs?.length ? t("ops.up.heldWhy", { libs: u.blocked_libs.join(", "), users: (u.blocked_by ?? []).join(", ") }) : u.needs?.length ? t("ops.up.needsWhy", { names: u.needs.join(", ") }) : "";
-            const note = auto === null ? "" : rowNote(t, u, auto);
+            const note = auto === null || u.pinned ? "" : rowNote(t, u, auto);
             return (
               <li key={`${u.source}:${u.name}`} className="uprow">
                 <div className="up-main">
@@ -204,10 +204,12 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                     )}
                   </span>
                   <div className="row">
-                    {u.pinned && (
-                      <span title={t("ops.up.pinExplain")}>
-                        <Chip tone="warn">{t("ops.up.pin")}</Chip>
-                      </span>
+                    {u.pinned && <Chip tone="mute">{t("ops.up.pin")}</Chip>}
+                    {canPin(u) && !job && (
+                      <button type="button" className="linklike" onClick={() => onPin(u)}>
+                        {t(u.pinned ? "ops.up.unpinBtn" : "ops.up.pinBtn")}
+                        <span className="sr"> {u.name}</span>
+                      </button>
                     )}
                     {u.major && <Chip tone="warn">{majorApp(u) ? t("ops.up.majorOk") : t("ops.up.major")}</Chip>}
                     {u.major && <Notes u={u} />}
@@ -235,12 +237,6 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                     </a>
                   ) : (
                     <span className="small muted">{t("ops.up.manual")}</span>
-                  )}
-                  {canPin(u) && (
-                    <button className="btn btn-sm" onClick={() => onPin(u)} title={t("ops.up.pinExplain")}>
-                      {u.pinned ? t("ops.up.unpinBtn") : t("ops.up.pinBtn")}
-                      <span className="sr"> {u.name}</span>
-                    </button>
                   )}
                 </div>
               </li>

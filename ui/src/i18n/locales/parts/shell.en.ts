@@ -85,7 +85,7 @@ const shell: Record<string, string> = {
   "job.ini_set": "Change PHP setting {detail}",
   "job.site_clone": "Clone site {detail}",
   "job.update_apply": "Apply updates {detail}",
-  "job.update_pin": "Pin package {detail}",
+  "job.update_pin": "Version lock {detail}",
   "forced.title": "{name}: change your temporary password",
   "forced.body": "This account uses a temporary password set by an admin. Change it now to continue. You can also turn on two-step verification (2FA) below.",
   "modal.close": "Close dialog",

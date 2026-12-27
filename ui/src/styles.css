@@ -760,6 +760,8 @@ textarea.mono { width: 100%; }
 .up-act { display: flex; justify-content: flex-end; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .plan-list { list-style: none; margin: var(--s1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); overflow-wrap: anywhere; }
 .plan-list li { min-width: 0; }
+.uprow .linklike { font-size: var(--t-s); }
+@media (pointer: coarse) { .uprow .linklike { min-height: 44px; } }
 .uprow .row-link, .list-row .row-link { display: inline-flex; align-items: center; gap: 4px; }
 @media (max-width: 640px) { .uprow { grid-template-columns: minmax(0, 1fr); } .up-ver { max-width: none; } .up-act { grid-column: 1 / -1; } .up-act .btn { flex: 1 1 120px; } .up-act:empty { display: none; } }
 /* Medium widths: the version moves below the name, so that the name and its link are not squeezed between the version and the buttons. */
