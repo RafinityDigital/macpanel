@@ -61,6 +61,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uvx "ruff@$RUFF" check cli cli/lab cli/panelctl .github/e2e && uvx "ruff@$RUFF" format --check cli cli/lab cli/panelctl .github/e2e
       - run: uv run --with pytest --with pytest-xdist python -m pytest cli/tests -q -n auto
+      - name: Update a Docker app with a real Docker, and go back
+        if: runner.os == 'Linux'
+        run: MACPANEL_LIVE=1 uv run --with pytest python -m pytest cli/tests/test_dockerupdate_real.py -q
       - run: make sh-check
   hygiene:
     runs-on: ubuntu-latest

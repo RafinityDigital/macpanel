@@ -82,7 +82,7 @@ var (
 	autoWhyOK   = map[string]bool{"": true, "hold": true, "backup": true, "crash": true, "interrupted": true, "network": true, "busy": true, "services": true, "failed": true, "partial": true, "timeout": true}
 	// autoReasonOK: reason codes from cli/labcli/autoupdate.py; an unfamiliar one shows up as "unknown", never as safe.
 	autoReasonOK = map[string]bool{
-		"panel": true, "newver": true, "cask": true, "macos": true, "npm": true, "runtime": true, "unknown": true, "pinned": true, "database": true,
+		"panel": true, "newver": true, "cask": true, "macos": true, "npm": true, "docker": true, "runtime": true, "unknown": true, "pinned": true, "database": true,
 		"network": true, "security": true, "service": true, "major": true, "library": true, "blocked": true, "needs": true, "source": true, "pulls": true,
 		"shared": true, "notify": true, "hold": true, "backup": true, "busy": true, "changed": true, "stopped": true,
 	}

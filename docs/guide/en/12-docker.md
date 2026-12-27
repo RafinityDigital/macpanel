@@ -80,6 +80,16 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 - API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel. For ScopeWeaver, also fill in the model name (`SCOPEWEAVER_LLM_MODEL`). After filling them in, restart from the Compose projects tab.
 - Only install security apps such as ScopeWeaver to test your own systems or ones you have written permission for.
 
+### Updating apps
+
+The **Updates** page offers new releases of the installed catalog apps, on the Apps tab. For ScopeWeaver the version is read from its releases on GitHub; changes that are not released yet are not offered. For apps that use a ready-made image, the version follows the catalog, so a new one shows up after MacPanel itself is updated.
+
+1. The new version is built or downloaded first, while the old one keeps running.
+2. The app stops for a moment and its data is copied to `backup/docker-update` in the MacPanel folder. The last two copies of each app are kept.
+3. The new version starts and is tested. If it does not answer, the code, image and data of the old version come back as they were.
+
+`.env` is not changed. Changes you made yourself to the compose file or Dockerfile that came with the app are not carried over to the new version. If the Mac goes down during an update, run it again: the old version is put back first. The copy is on the same disk, so you still need ordinary backups. Apps from extra catalog sources are only shown, without a button, because you have to review their content first.
+
 ### Extra catalog sources
 
 You can add a Git repo containing other apps (the **Extra catalog sources** card below the list). Each app is two files: `<id>.json` (name, description, category, port, tag list, `.env` variables) and `<id>.compose.yml` (uses `{tag}` and `{port}`). Because the content comes from a third party, the rules are strict:

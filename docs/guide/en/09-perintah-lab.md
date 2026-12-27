@@ -310,7 +310,7 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
-lab update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
+lab update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, docker:<id>, lib:all; --allow-major for npm and Docker (data copied), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
 lab update auto status|preview [--json]      # automatic updates: state, or how each update is judged right now (read-only)
 lab update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time HH:MM]   # off by default; on installs the LaunchAgent, off removes it
 lab update auto ack                          # continue after a failure

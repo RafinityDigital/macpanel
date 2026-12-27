@@ -2,6 +2,11 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.1.0 (not released yet)
+
+### New
+- **Docker apps update from the Updates page.** New releases of installed catalog apps, such as ScopeWeaver, are listed there. The data is copied first, and the old version comes back with its data when the new one does not start.
+
 ## 1.0.0 (27 December 2026)
 
 Update from the Updates page with **Update MacPanel**. From 0.3.1 or older, use Terminal once more:

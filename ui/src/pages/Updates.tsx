@@ -41,7 +41,7 @@ function useRunning(onFinished: () => void): Map<string, string> {
   return running;
 }
 
-const PAGE_KEY: Record<string, string> = { runtime: "nav.runtimes", database: "nav.databases", aplikasi: "nav.apps", "sistem/terpasang": "ops.up.page.installed" };
+const PAGE_KEY: Record<string, string> = { runtime: "nav.runtimes", database: "nav.databases", aplikasi: "nav.apps", docker: "nav.docker", "sistem/terpasang": "ops.up.page.installed" };
 
 /** `sub` = the package name from the address (#/pembaruan/gh, a link from System > Packages): tab and search go straight to that package. */
 export default function Updates({ sub = "" }: { sub?: string }) {
@@ -460,12 +460,13 @@ function UpgradeDialog({ pick, items, onClose }: { pick: U | "libs"; items: U[];
             <p>{t(pick.source === "mise" ? "ops.up.nvBodyMise" : "ops.up.nvBodyPhp", { name: pick.name, to: pick.to })}</p>
           ) : (
             <>
-              <p>{t(pick.kind === "app" ? "ops.up.bodyApp" : "ops.up.body", { from: pick.from, to: pick.to })}</p>
+              <p>{t(pick.source === "docker" ? "ops.up.bodyDocker" : pick.kind === "app" ? "ops.up.bodyApp" : "ops.up.body", { from: pick.from, to: pick.to })}</p>
+              {pick.source === "docker" && <p>{t("ops.up.dockerTime")}</p>}
               {pick.pinned && <p className="alert alert-warn">{t("ops.up.pinned")}</p>}
               {pick.note === "restart" && <p className="alert alert-warn">{pick.source === "npm" ? t("ops.up.restartApp") : t("ops.up.restartService")}</p>}
               {majorApp(pick) && (
                 <p className="alert alert-warn">
-                  {t(pick.source === "npm" ? "ops.up.majorApp" : "ops.up.majorTool", { from: pick.from, to: pick.to })} <Notes u={pick} />
+                  {t(pick.source === "npm" || pick.source === "docker" ? "ops.up.majorApp" : "ops.up.majorTool", { from: pick.from, to: pick.to })} <Notes u={pick} />
                 </p>
               )}
               {majorLib(pick) && (

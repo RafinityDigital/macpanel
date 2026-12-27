@@ -83,8 +83,8 @@ def verdict(row, rows, graph, svc):
         return False, "newver", []
     if kind == "cask":
         return False, "cask", []
-    if src == "npm":
-        return False, "npm", []
+    if src in ("npm", "docker"):
+        return False, src, []
     if src != "homebrew" or not isinstance(n, str) or kind not in ("tool", "lib", "service", "runtime"):
         return False, "runtime" if src == "mise" else "unknown", []
     if row.get("pinned"):

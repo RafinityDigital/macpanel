@@ -1,4 +1,4 @@
-"""lab update: check for and apply updates (Homebrew, mise, npm apps, libraries; for MacPanel it only reports them)."""
+"""lab update: check for and apply updates (Homebrew, mise, npm apps, Docker apps, libraries; for MacPanel it only reports them)."""
 
 import json
 import re
@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import backupdest, backuploc, dbver, launchd, pkglock, selfupdate
+from labcli import backupdest, backuploc, dbver, dockerupdate, launchd, pkglock, selfupdate
 from labcli import php as phpmod
 from labcli import pkg as pkgmod
 from labcli import services as svcmod
@@ -122,6 +122,9 @@ def collect(with_net=True, seen=None):
                 errors.append(f"npm:{folder.name}")
             else:
                 items += uc.npm_items(folder.name, res, set(NPM_APPS))
+        rows, unread = dockerupdate.items()
+        items += rows
+        errors += unread
         p = uc.fetch_panel(OPS / "panel", f"http://127.0.0.1:{svcmod.BY_ID['panel']['port']}/healthz")
         if p is None:
             if (OPS / "panel/.git").exists():
@@ -167,6 +170,10 @@ def check(a):
     npm = [i for i in items if i["source"] == "npm"]
     head("npm", npm, "npm")
     for i in npm:
+        print(f"  {i['name']:18} {i['from']} -> {i['to']}  {'(MAYOR)' if i['major'] else ''}")
+    apps = [i for i in items if i["source"] == "docker"]
+    head("Docker", apps, "docker")
+    for i in apps:
         print(f"  {i['name']:18} {i['from']} -> {i['to']}  {'(MAYOR)' if i['major'] else ''}")
     pn = [i for i in items if i["kind"] == "panel"]
     if pn:
@@ -822,6 +829,11 @@ def _apply(a):
         return apply_libs(a)
     if t.startswith("npm:"):
         return apply_npm(a, t[4:])
+    if t.startswith("docker:"):
+        dockerupdate.apply(a, t[7:])
+        if not a.dry_run:
+            _log(t)
+        return
     if t.startswith("mise:"):
         tool = t[5:]
         if tool not in TOOLS:
@@ -930,7 +942,7 @@ def plan(a):
     packages (it only downloads bottle manifests into the cache)."""
     t = a.target
     try:
-        items, _ = collect_brew() if not t.startswith(("npm:", "mise:")) else ([], set())
+        items, _ = collect_brew() if not t.startswith(("npm:", "mise:", "docker:")) else ([], set())
     except BrewUnreadable:
         die(BREW_UNREADABLE)
     rows = {i["name"]: i for i in items}
@@ -951,7 +963,7 @@ def plan(a):
             die(f"PHP {t.rsplit(':', 1)[1]} bukan seri baru yang tersedia")
         p = newver_php_plan(items)
         names, co = ["php"], []
-    elif t.startswith(("npm:", "mise:", "newver:")) or t == "panel":
+    elif t.startswith(("npm:", "mise:", "docker:", "newver:")) or t == "panel":
         res["notes"].append("simple")
     else:
         if not re.fullmatch(r"[a-z0-9@._+-]+", t):

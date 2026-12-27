@@ -76,9 +76,20 @@ Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portai
 
 - **Pasang**: pilih versi dari daftar tertutup di manifest (versi dipin, bukan `latest`), lalu panel menyiapkan compose, `.env`, mengunduh image, menyalakan container, membuat situs nginx, dan menguji bahwa aplikasinya menjawab. Bila jaringan memutus unduhan, panel mengulang otomatis. Pemasangan berjalan di latar belakang: aman menutup atau memuat ulang halaman, dan kemajuannya terlihat di baki pekerjaan (pojok kanan bawah) serta di menu **Aktivitas** (lihat bagian Pekerjaan di latar belakang di bab Akun dan keamanan). Aplikasi berbasis kode sumber (mis. ScopeWeaver) mengambil rilis dari GitHub dan membangunnya; itu bisa 10 sampai 20 menit dan sekitar 3 GB.
 - **Hapus**: container dan situs dihapus, tetapi data, `.env`, dan volume **disimpan** supaya bisa dipasang lagi dengan cepat. Centang **Hapus juga semua data** (wajib mengetik ulang id aplikasi) untuk menghapus volume, image, dan folder secara permanen.
+- **Perbarui**: bila ada rilis baru, aplikasinya muncul di halaman **Pembaruan**, tab Aplikasi. Lihat bagian Memperbarui aplikasi di bawah.
 - Aplikasi yang sedang berhenti punya tombol **Jalankan**. Yang sudah dihapus tetapi datanya disimpan punya tombol **Hapus data**.
 - Kunci API (misalnya kunci 9Router) diisi sendiri di berkas `.env` aplikasi, tidak lewat panel. Untuk ScopeWeaver isi juga nama modelnya (`SCOPEWEAVER_LLM_MODEL`). Setelah diisi, jalankan ulang dari tab Proyek Compose.
 - Hanya pasang aplikasi keamanan seperti ScopeWeaver untuk menguji sistem milik sendiri atau yang Anda punya izin tertulis.
+
+### Memperbarui aplikasi
+
+Halaman **Pembaruan** menawarkan rilis baru untuk aplikasi katalog yang terpasang. Untuk ScopeWeaver, versinya dibaca dari rilis di GitHub; perubahan yang belum dirilis tidak ditawarkan. Untuk aplikasi berbasis image, versinya mengikuti katalog, jadi yang baru muncul sesudah MacPanel diperbarui.
+
+1. Versi baru dibangun atau diunduh dulu, selagi versi lama tetap berjalan.
+2. Aplikasi berhenti sebentar dan datanya disalin ke `backup/docker-update` di folder MacPanel. Dua salinan terakhir tiap aplikasi disimpan.
+3. Versi baru dinyalakan dan diuji. Bila tidak menjawab, kode, image, dan data versi lama kembali seperti semula.
+
+`.env` tidak diubah. Perubahan yang Anda buat sendiri di berkas compose atau Dockerfile bawaan aplikasi tidak terbawa ke versi baru. Bila Mac mati di tengah pembaruan, jalankan lagi: versi lama dikembalikan dulu. Salinan itu ada di disk yang sama, jadi backup biasa tetap perlu. Aplikasi dari sumber katalog tambahan hanya ditampilkan, tanpa tombol, karena isinya perlu Anda tinjau dulu.
 
 ### Sumber katalog tambahan
 

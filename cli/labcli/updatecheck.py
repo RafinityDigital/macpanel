@@ -3,7 +3,7 @@
 One flat list with a `kind`, so that the panel can split it into tabs:
   runtime : PHP, Python/Node/Go from Homebrew, and the mise tools (node, go, python, pnpm)
   service : services that Homebrew runs (nginx, PostgreSQL, MySQL, Redis, Apache, cloudflared, dnsmasq, ...)
-  app     : npm apps in server/apps/* (e.g. 9Router)
+  app     : npm apps in server/apps/* (e.g. 9Router) and apps from the Docker catalog
   tool    : CLI tools you installed yourself (gh, composer, ...)
   lib     : dependency libraries that Homebrew installed automatically (not installed directly)
   panel   : MacPanel itself (new commits on the cloned branch)

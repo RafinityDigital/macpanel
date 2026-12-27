@@ -81,10 +81,11 @@ def kicks(env):
     return [c for c in env.calls if "kickstart" in c]
 
 
-def test_panel_target_is_refused_not_executed(env):
-    with pytest.raises(SystemExit):
-        update.apply(args("panel"))
-    assert env.calls == []
+def test_panel_target_goes_to_the_self_update(env, monkeypatch):
+    started = []
+    monkeypatch.setattr(update.selfupdate, "start", lambda: started.append(1))
+    update.apply(args("panel"))
+    assert started == [1] and env.calls == []
 
 
 @pytest.mark.parametrize("name", ["lain", "../x", "x;id", "9router2", ""])

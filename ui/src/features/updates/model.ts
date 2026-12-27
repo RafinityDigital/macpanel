@@ -5,14 +5,14 @@ export type Tab = "all" | TabKind;
 
 export interface U {
   kind: Kind;
-  source: "homebrew" | "mise" | "npm" | "git";
+  source: "homebrew" | "mise" | "npm" | "git" | "docker";
   name: string;
   from: string;
   to: string;
   pinned: boolean;
   major: boolean;
   upgradable: boolean;
-  /** Value sent to /api/updates/apply (e.g. "nginx", "mise:pnpm", "npm:9router"). */
+  /** Value sent to /api/updates/apply (e.g. "nginx", "mise:pnpm", "npm:9router", "docker:gitea"). */
   target: string;
   note: string;
   behind?: number;
@@ -44,8 +44,8 @@ export const tabOf = (u: U): TabKind => (u.kind === "service" ? "app" : u.kind);
 
 export const upTarget = (u: U): string => u.target;
 
-/** Major versions that may be upgraded after a confirmation (allow_major): npm apps (data is backed up, rollback) and Homebrew CLI tools. */
-export const majorApp = (u: U): boolean => u.major && u.upgradable && (u.source === "npm" || (u.source === "homebrew" && u.kind === "tool"));
+/** Major versions that may be upgraded after a confirmation (allow_major): npm and Docker apps (data is backed up, rollback) and Homebrew CLI tools. */
+export const majorApp = (u: U): boolean => u.major && u.upgradable && (u.source === "npm" || u.source === "docker" || (u.source === "homebrew" && u.kind === "tool"));
 
 /** Content of a tab. "All" contains everything except libraries; libraries show as ONE summary row (see libSummary). */
 export function rowsFor(items: readonly U[], tab: Tab): U[] {
@@ -112,7 +112,7 @@ export function originPage(u: U): string | null {
     case "service":
       return /^(postgresql|mysql|mariadb|redis|valkey)(@|$)/.test(u.name) ? "database" : "aplikasi";
     case "app":
-      return "aplikasi";
+      return u.source === "docker" ? "docker" : "aplikasi";
     case "tool":
     case "lib":
       return "sistem/terpasang";

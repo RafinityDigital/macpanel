@@ -57,11 +57,12 @@ type Check struct {
 
 var (
 	kindOK     = map[string]bool{"runtime": true, "service": true, "app": true, "tool": true, "lib": true, "panel": true, "newver": true}
-	sourceOK   = map[string]bool{"homebrew": true, "mise": true, "npm": true, "git": true}
-	targetRE   = regexp.MustCompile(`^(newver:mise:[a-z]{1,20}@[0-9]+(\.[0-9]+){0,2}|newver:php:[0-9]\.[0-9]{1,2}|mise:[a-z]{1,20}|npm:[a-z0-9][a-z0-9._-]{0,59}|panel|[a-z0-9][a-z0-9@._+-]{0,59})$`)
+	sourceOK   = map[string]bool{"homebrew": true, "mise": true, "npm": true, "git": true, "docker": true}
+	targetRE   = regexp.MustCompile(`^(newver:mise:[a-z]{1,20}@[0-9]+(\.[0-9]+){0,2}|newver:php:[0-9]\.[0-9]{1,2}|mise:[a-z]{1,20}|npm:[a-z0-9][a-z0-9._-]{0,59}|docker:[a-z0-9][a-z0-9-]{0,29}|panel|[a-z0-9][a-z0-9@._+-]{0,59})$`)
 	newverMise = regexp.MustCompile(`^newver:mise:([a-z]{1,20})@[0-9]+(\.[0-9]+){0,2}$`)
 	newverPHP  = regexp.MustCompile(`^newver:php:([0-9]\.[0-9]{1,2})$`)
 	npmRE      = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,59}$`)
+	dockerRE   = regexp.MustCompile(`^docker:[a-z0-9][a-z0-9-]{0,29}$`) // same as ID_RE in cli/labcli/dockerapps.py
 	verRE      = regexp.MustCompile(`^[A-Za-z0-9._+~-]{1,40}$`)
 	// homeRE: only http(s) with a simple host and path; the UI shows it as a link, so other schemes (javascript:) are dropped.
 	homeRE  = regexp.MustCompile(`^https?://[A-Za-z0-9.-]{1,100}(/[A-Za-z0-9._~%/+:@!$&'()*,;=?#-]{0,200})?$`)
@@ -215,6 +216,10 @@ func validTarget(t string) string {
 		if !npmRE.MatchString(strings.TrimPrefix(t, "npm:")) {
 			return "nama aplikasi npm tidak valid"
 		}
+	case strings.HasPrefix(t, "docker:"):
+		if !dockerRE.MatchString(t) {
+			return "nama aplikasi Docker tidak valid"
+		}
 	case strings.HasPrefix(t, "mise:"):
 		if !core.RuntimeTools[strings.TrimPrefix(t, "mise:")] {
 			return "tool mise tidak dikenal"
@@ -225,10 +230,10 @@ func validTarget(t string) string {
 	return ""
 }
 
-// majorAllowed: allow_major only for npm apps (data rollback) and a single formula. lab limits it further to CLI tools and to dependency libraries that are
+// majorAllowed: allow_major only for npm and Docker apps (data rollback) and a single formula. lab limits it further to CLI tools and to dependency libraries that are
 // skipped only because of a major version (not pinned, not blocked by a pinned dependent).
 func majorAllowed(t string) bool {
-	return strings.HasPrefix(t, "npm:") || (formulaRE.MatchString(t) && !strings.Contains(t, ":") && t != "panel")
+	return strings.HasPrefix(t, "npm:") || strings.HasPrefix(t, "docker:") || (formulaRE.MatchString(t) && !strings.Contains(t, ":") && t != "panel")
 }
 
 type applyGuard struct{ mu sync.Mutex }
@@ -252,10 +257,10 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	if in.AllowMajor && !majorAllowed(t) {
-		core.WriteError(w, 400, "upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor")
+		core.WriteError(w, 400, "upgrade versi mayor hanya untuk aplikasi npm, aplikasi Docker, alat CLI, dan pustaka yang dilewati karena versi mayor")
 		return
 	}
-	if in.NoBackup && (t == "panel" || strings.HasPrefix(t, "npm:") || strings.HasPrefix(t, "mise:") || strings.HasPrefix(t, "newver:mise:")) {
+	if in.NoBackup && (t == "panel" || strings.HasPrefix(t, "npm:") || strings.HasPrefix(t, "docker:") || strings.HasPrefix(t, "mise:") || strings.HasPrefix(t, "newver:mise:")) {
 		core.WriteError(w, 400, "persetujuan tanpa backup hanya untuk paket Homebrew")
 		return
 	}

@@ -141,6 +141,13 @@ const joblog: Record<string, string> = {
   "joblog.docker.b3_kept": "[3/5] preparing .env (the existing one is used, unchanged)",
   "joblog.docker.b4": "[4/5] building and starting the container (10-20 minutes the first time)",
   "joblog.docker.b5": "[5/5] creating the nginx site and testing it",
+  "joblog.docker.cut": "the previous update was interrupted; putting the old version back first",
+  "joblog.docker.plan": "plan: prepare {a} {b} -> stop -> copy the data -> start -> test -> back to {c} when it fails",
+  "joblog.docker.aborted": "update of {a} cancelled",
+  "joblog.docker.u1": "[1/4] fetching {a}",
+  "joblog.docker.u2": "[2/4] building or downloading the new version; the old one keeps running",
+  "joblog.docker.u3": "[3/4] stopping the app and copying its data",
+  "joblog.docker.u4": "[4/4] starting the new version and testing it",
   "joblog.docker.removing": "stopping and removing the container (data kept)",
   "joblog.docker.removing_data": "stopping and removing the container and its data volumes",
 

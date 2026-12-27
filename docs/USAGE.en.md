@@ -846,7 +846,7 @@ The **Updates** menu shows everything that can be updated, split into tabs named
 |---|---|---|
 | New versions | A new runtime series (for example Node 28, PHP 8.7) | Installed side by side; old versions and the default stay as they are. |
 | Runtimes | PHP, Python, Node, Go, pnpm within the same series | Per package. Moving to a new series counts as major: **Open in Runtimes** button. |
-| Apps | Homebrew services (nginx, databases, Redis, Mailpit, ...) and npm apps such as 9Router | Per package. Services restart briefly. Databases are pinned; their major versions are handled on the Databases page (**Open in Databases** button). npm apps: `package.json` and data are saved first and restored automatically if unhealthy; a major version can be chosen with a warning. |
+| Apps | Homebrew services (nginx, databases, Redis, Mailpit, ...) npm apps such as 9Router, and apps from the Docker catalog | Per package. Services restart briefly. Databases are pinned; their major versions are handled on the Databases page (**Open in Databases** button). npm apps: `package.json` and data are saved first and restored automatically if unhealthy; a major version can be chosen with a warning. |
 | Tools | Command-line programs you installed yourself (gh, composer, ...) | Per package. A major version can be chosen (**Upgrade (major)**) with a warning and a release notes link. |
 | Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, pinned, or used by a pinned package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
 | MacPanel | A new version of MacPanel itself | The **Update MacPanel** button. See "The MacPanel version" below. |
@@ -1387,7 +1387,7 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
-lab update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
+lab update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, docker:<id>, lib:all; --allow-major for npm and Docker (data copied), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
 lab update auto status|preview [--json]      # automatic updates: state, or how each update is judged right now (read-only)
 lab update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time HH:MM]   # off by default; on installs the LaunchAgent, off removes it
 lab update auto ack                          # continue after a failure
@@ -1714,6 +1714,16 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 - An app that has stopped has a **Start** button. One that was removed with its data kept has a **Delete data** button.
 - API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel. For ScopeWeaver, also fill in the model name (`SCOPEWEAVER_LLM_MODEL`). After filling them in, restart from the Compose projects tab.
 - Only install security apps such as ScopeWeaver to test your own systems or ones you have written permission for.
+
+### Updating apps
+
+The **Updates** page offers new releases of the installed catalog apps, on the Apps tab. For ScopeWeaver the version is read from its releases on GitHub; changes that are not released yet are not offered. For apps that use a ready-made image, the version follows the catalog, so a new one shows up after MacPanel itself is updated.
+
+1. The new version is built or downloaded first, while the old one keeps running.
+2. The app stops for a moment and its data is copied to `backup/docker-update` in the MacPanel folder. The last two copies of each app are kept.
+3. The new version starts and is tested. If it does not answer, the code, image and data of the old version come back as they were.
+
+`.env` is not changed. Changes you made yourself to the compose file or Dockerfile that came with the app are not carried over to the new version. If the Mac goes down during an update, run it again: the old version is put back first. The copy is on the same disk, so you still need ordinary backups. Apps from extra catalog sources are only shown, without a button, because you have to review their content first.
 
 ### Extra catalog sources
 

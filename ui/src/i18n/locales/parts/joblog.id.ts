@@ -142,6 +142,13 @@ const joblog: Record<string, string> = {
   "joblog.docker.b3_kept": "[3/5] menyiapkan .env (yang ada dipakai, tidak diubah)",
   "joblog.docker.b4": "[4/5] membangun dan menyalakan container (bisa 10-20 menit pertama kali)",
   "joblog.docker.b5": "[5/5] membuat situs nginx dan menguji",
+  "joblog.docker.cut": "pembaruan sebelumnya terputus; mengembalikan versi lama dulu",
+  "joblog.docker.plan": "rencana: siapkan {a} {b} -> hentikan -> salin data -> nyalakan -> uji -> kembali ke {c} bila gagal",
+  "joblog.docker.aborted": "pembaruan {a} dibatalkan",
+  "joblog.docker.u1": "[1/4] mengambil {a}",
+  "joblog.docker.u2": "[2/4] membangun atau mengunduh versi baru; versi lama tetap berjalan",
+  "joblog.docker.u3": "[3/4] menghentikan aplikasi dan menyalin datanya",
+  "joblog.docker.u4": "[4/4] menyalakan versi baru dan menguji",
   "joblog.docker.removing": "menghentikan dan menghapus container (data disimpan)",
   "joblog.docker.removing_data": "menghentikan dan menghapus container beserta volume data",
 

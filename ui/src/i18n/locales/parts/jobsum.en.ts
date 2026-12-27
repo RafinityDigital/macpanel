@@ -57,6 +57,8 @@ const jobsum: Record<string, string> = {
   "jobsum.container_action": "container {action}",
   "jobsum.image_removed": "image removed",
   "jobsum.docker_app_installed": "{name} {ref} installed at https://{site}",
+  "jobsum.docker_app_updated": "{name} updated from {from} to {to}",
+  "jobsum.docker_app_not_back": "not fully put back: {what}. The copies are in {path}",
   "jobsum.docker_app_removed_all": "{name} removed together with its data, volumes, images and folder",
   "jobsum.docker_app_removed_kept": "{name} removed; data, .env, volumes and images were kept (installing again reuses them)",
   "jobsum.docker_moved_running": "Docker data is now on {where}; {n} containers running",

@@ -575,11 +575,12 @@ var ErrTexts = []ErrText{
 	{"err.updates.retype_target_name_confirm", "ketik ulang nama target untuk konfirmasi"},
 	{"err.updates.type_confirm", "ketik {word} untuk konfirmasi"},
 	{"err.updates.invalid_npm_app_name", "nama aplikasi npm tidak valid"},
+	{"err.updates.docker_name_invalid", "nama aplikasi Docker tidak valid"},
 	{"err.updates.invalid_formula_name", "nama formula tidak valid"},
 	{"err.updates.invalid_package_name", "nama paket tidak valid"},
 	{"err.updates.invalid_newversion_target", "target versi baru tidak valid"},
 	{"err.updates.unknown_mise_tool", "tool mise tidak dikenal"},
-	{"err.updates.major_version_upgrades_only", "upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor"},
+	{"err.updates.major_version_upgrades_only", "upgrade versi mayor hanya untuk aplikasi npm, aplikasi Docker, alat CLI, dan pustaka yang dilewati karena versi mayor"},
 	// Rejections from the lab CLI (update.py formula_plan): they reach the UI through plan errors and job output.
 	{"err.updates.lib_pinned_unpin_first", "{name} di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya"},
 	{"err.updates.lib_blocked_by_pinned", "upgrade {name} merusak formula ter-pin tanpa versi pengganti: dipakai oleh {users} yang di-pin, belum ada versi yang dibangun ulang"},

@@ -57,6 +57,8 @@ const jobsum: Record<string, string> = {
   "jobsum.container_action": "container {action}",
   "jobsum.image_removed": "image dihapus",
   "jobsum.docker_app_installed": "{name} {ref} terpasang di https://{site}",
+  "jobsum.docker_app_updated": "{name} diperbarui dari {from} ke {to}",
+  "jobsum.docker_app_not_back": "belum kembali sepenuhnya: {what}. Salinannya ada di {path}",
   "jobsum.docker_app_removed_all": "{name} dihapus beserta data, volume, image, dan folder",
   "jobsum.docker_app_removed_kept": "{name} dihapus; data, .env, volume, dan image disimpan (pasang lagi memakainya)",
   "jobsum.docker_moved_running": "data Docker sekarang di {where}; {n} container berjalan",
