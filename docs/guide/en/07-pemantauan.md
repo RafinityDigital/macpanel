@@ -197,7 +197,7 @@ Swap and who holds it are at the bottom. A small amount of swap is one line. Abo
 macOS can't be forced to empty swap: it is freed when the owning process quits or restarts. Leftover swap while RAM is free does not slow the Mac down. From Terminal: `lab mem swap`.
 
 ### The Packages tab
-The tab opens on packages that were **Installed directly**. Libraries and other packages that came along because something needs them are under **All**. Other filters: **Has update**, **Can be removed**, **Held** (pinned packages), then one per type. When a search only matches outside the active filter, a **Search all packages** button appears.
+The tab opens on packages that were **Installed directly**. Libraries and other packages that came along because something needs them are under **All**. Other filters: **Has update**, **Can be removed**, **Held** (packages whose version is locked), then one per type. When a search only matches outside the active filter, a **Search all packages** button appears.
 
 - **Update to ...** opens the Updates page on that package; the update itself is run there.
 - Mac apps (casks) are not updated by the panel. Their row only names the available version, and **Details** has a `brew upgrade --cask <name>` command to copy.
@@ -207,7 +207,7 @@ The tab opens on packages that were **Installed directly**. Libraries and other 
 #### Removing packages
 The **Action** column of each row shows one of three things:
 
-- **Remove**: only for CLI tools and Mac apps you installed yourself that no other package uses, that are not pinned, and whose service is not running.
+- **Remove**: only for CLI tools and Mac apps you installed yourself that no other package uses, whose version is not locked, and whose service is not running.
 - **Manage in Apps**: services listed on the Apps page; the button opens that service's row. Services are not removed from this tab.
 - **A lock with the reason**: for example *Used by MacPanel* (web server, databases, PHP, Docker, DNS, Tailscale, tunnel, tools MacPanel calls), *Held*, *Still used by other packages*, or *Library*.
 
@@ -226,25 +226,25 @@ The **Updates** menu shows everything that can be updated, split into tabs named
 |---|---|---|
 | New versions | A new runtime series (for example Node 28, PHP 8.7) | Installed side by side; old versions and the default stay as they are. |
 | Runtimes | PHP, Python, Node, Go, pnpm within the same series | Per package. Moving to a new series counts as major: **Open in Runtimes** button. |
-| Apps | Homebrew services (nginx, databases, Redis, Mailpit, ...), npm apps such as 9Router, and apps from the Docker catalog | Per package. Services restart briefly. Databases are pinned; their major versions are handled on the Databases page (**Open in Databases** button). npm apps: `package.json` and data are saved first and restored automatically if unhealthy; a major version can be chosen with a warning. |
+| Apps | Homebrew services (nginx, databases, Redis, Mailpit, ...), npm apps such as 9Router, and apps from the Docker catalog | Per package. Services restart briefly. The versions of databases are locked; their major versions are handled on the Databases page (**Open in Databases** button). npm apps: `package.json` and data are saved first and restored automatically if unhealthy; a major version can be chosen with a warning. |
 | Tools | Command-line programs you installed yourself (gh, composer, ...) | Per package. A major version can be chosen (**Upgrade (major)**) with a warning and a release notes link. |
-| Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, pinned, or used by a pinned package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
+| Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, version locked, or used by a locked package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
 
 The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarized in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System > Packages**). Empty tabs are not shown.
 
-**Version locked** (Homebrew calls it a *pin*) means a package is held at its version and is not updated along with other packages. MySQL and PostgreSQL are locked from the start. To update one, just press **Upgrade**: it is unlocked briefly and then locked again. **Unlock** is only needed when the package may be updated along from then on. When a library is used by a pinned package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of the pinned package rebuilt for the new library, both are upgraded together (the pin is removed briefly and always put back, also on failure); if not, that library is skipped.
+**Version locked** (Homebrew calls it a *pin*) means a package is held at its version and is not updated along with other packages. MySQL and PostgreSQL are locked from the start. To update one, just press **Upgrade**: it is unlocked briefly and then locked again. **Unlock** is only needed when the package may be updated along from then on. When a library is used by a locked package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of that package rebuilt for the new library, both are upgraded together (the lock is opened briefly and always put back, also after a failure); if not, that library is skipped.
 
 There is one exception: a small update that Homebrew's own records still call compatible. The panel downloads the new package without installing it and compares its library with the one in use: same file name, compatibility version not lower, every old function still there. If that is proven the library may move on; if not, it stays on hold. A change in how a function behaves cannot be seen this way.
 
-Other packages can be held too, for example PHP when it needs a newer version of a held library. Its row says what holds it and has no Upgrade button; wait until Homebrew rebuilds the pinned package.
+Other packages can be held too, for example PHP when it needs a newer version of a held library. Its row says what holds it and has no Upgrade button; wait until Homebrew rebuilds the locked package.
 
-Before you confirm, the dialog shows the **plan**: the requested packages, every other package that changes with them, pins removed temporarily, services that will restart, and what is skipped. Right before running, the plan is compared with `brew upgrade --dry-run`; if they differ, nothing is changed.
+Before you confirm, the dialog shows the **plan**: the requested packages, every other package that changes with them, version locks opened for the update, services that will restart, and what is skipped. Right before running, the plan is compared with `brew upgrade --dry-run`; if they differ, nothing is changed.
 
 A backup is made first. If the backup disk is not connected, the dialog says so and you have to tick a box to go on without a backup. An update that touches a database is refused without a backup that includes that database.
 
 After the update:
 
-- linkage of every package that uses an upgraded package is checked (`brew linkage --test`); broken ones are repaired automatically (pinned ones are only reported);
+- linkage of every package that uses an upgraded package is checked (`brew linkage --test`); broken ones are repaired automatically (locked ones are only reported);
 - old versions are cleaned up only once everything is healthy, so programs still using the old version do not break halfway;
 - running services that changed are restarted through the same path as the Apps page (loopback-only configs, for example Mailpit and Apache, are kept), and their listen addresses are compared with before the upgrade. If they widened (for example from 127.0.0.1 to all interfaces), the panel restores them; if they stay open, the service is stopped;
 - the job status is **Done**, **Partly done** (some packages moved but something stayed behind, broke, or needs a look), or **Failed** (nothing moved). This is judged from installed versions, not only from Homebrew's exit code.
@@ -258,7 +258,7 @@ Updates run in the background and their progress appears in the bottom right cor
 ### Automatic updates
 The **Automatic updates** card above the list is off by default. When on, this Mac checks for updates every week (Sunday 04:00 by default) or every day and installs the safe ones only. **Only notify me** checks without installing anything.
 
-Safe means a command-line tool from Homebrew's official catalog, a patch or minor step, and a plan that does not touch a service, runtime, database, network or container tool, security component, or a library one of those uses. Anything not recognized counts as not safe. These always wait for you: databases, PHP, Node, Go, Python and their managers, nginx, Apache, dnsmasq, Redis, Tailscale, Docker, mihomo, pinned packages, major versions, libraries on their own, Mac apps, npm apps, macOS and MacPanel. While the feature is on, every row in the list says whether it will be installed automatically and, if not, why.
+Safe means a command-line tool from Homebrew's official catalog, a patch or minor step, and a plan that does not touch a service, runtime, database, network or container tool, security component, or a library one of those uses. Anything not recognized counts as not safe. These always wait for you: databases, PHP, Node, Go, Python and their managers, nginx, Apache, dnsmasq, Redis, Tailscale, Docker, mihomo, packages whose version is locked, major versions, libraries on their own, Mac apps, npm apps, macOS and MacPanel. While the feature is on, every row in the list says whether it will be installed automatically and, if not, why.
 
 - **Backup.** Without a recent successful backup (36 hours for daily backups, longer to match your backup schedule) nothing is installed; you are only told.
 - **Failure.** If one tool fails, the rest is not continued and installs stop until you press **I checked it, continue**. Homebrew has no way back to the old version, so the panel does not promise one.

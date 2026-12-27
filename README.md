@@ -4,13 +4,13 @@
 
 Manage websites (nginx), multiple PHP versions and extensions, MariaDB/MySQL/PostgreSQL databases, Node/Go/Python runtimes, workers and cron (launchd), deploys, backups and monitoring from one browser UI, protected by password + TOTP and meant to be reachable only over a private network (e.g. Tailscale).
 
-> Status: early, used daily on one Mac mini (Apple Silicon). macOS only. See "Install" and "Known gaps", and [CHANGELOG.md](CHANGELOG.md).
+> Status: used daily on one Mac mini (Apple Silicon), without an external audit. macOS only. See "Install" and "Known gaps", and [CHANGELOG.md](CHANGELOG.md).
 
 Keywords: macOS server panel, Mac mini home server, nginx panel for Mac, aaPanel alternative for macOS, cPanel alternative macOS, Homebrew PHP-FPM manager, launchd GUI, self-hosted dev server panel.
 
 ## Screenshots
 
-The default Studio style in light and dark, with made-up demo data.
+Made-up demo data, in the default style Studio and in three of the other styles.
 
 | | |
 |---|---|
@@ -22,9 +22,11 @@ The default Studio style in light and dark, with made-up demo data.
 ## Features
 
 **Sites and code**
-- **Websites:** add sites from a new folder, an existing one, a Git repository or an app on a port; pause, clone and remove them; PHP version per site, rewrite rules, extra domains, basic auth and IP limits, `.env` editor, local HTTPS (mkcert), logs and traffic. The nginx editor keeps versions and rolls back when `nginx -t` fails.
+- **Websites:** add sites from a new folder, an existing one, a Git repository or an app on a port; pause, clone and remove them; PHP version per site, rewrite rules, extra domains, basic auth and IP limits, `.env` editor, local HTTPS (mkcert) and logs. The nginx editor keeps versions and rolls back when `nginx -t` fails.
 - **Quick install:** Laravel, WordPress, Go, Python and Next.js projects with their site, database or worker.
-- **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, first-time Laravel setup, a deploy key for private repositories, and a GitHub webhook receiver.
+- **Statistics per site:** visits, visitors, response times, errors, and the slowest and failing pages, over 24 hours, 7 days or 30 days.
+- **Light WAF:** recognizes scanners and common attacks, blocks or allows IP addresses, and limits how fast a visitor or a sign-in form may be used. It only logs until you switch a site to blocking.
+- **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, first-time Laravel setup, a deploy key for private repositories, and a GitHub webhook receiver. A failed deploy goes back by itself, and the last five can be undone.
 - **Local domain:** `.lab` by default; the suffix can be changed for all sites, with rollback.
 - **Public access (optional):** open one site to the internet for a limited time through a Cloudflare Quick Tunnel. See [SECURITY.md](SECURITY.md).
 - **Apache (optional):** `.htaccess` support behind nginx, on loopback only.
@@ -33,22 +35,22 @@ The default Studio style in light and dark, with made-up demo data.
 - **PHP:** 8.2 and newer side by side, PECL extensions with on/off switches, FPM pool settings, a default version for the terminal, Composer.
 - **Other runtimes:** Node, Go, Python and pnpm via mise.
 - **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL (5432): install, create, dump, restore, extra users with limited privileges, root passwords, and server settings for MariaDB and MySQL. Major version changes are rehearsed on a copy first and roll back on failure. Redis browser and settings.
-- **Workers and cron:** a supervisor and crontab replacement on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to 5-field cron. Edit and pause them, and get an alert when one fails.
-- **Docker (optional):** Colima with an app catalog, containers, images and Compose projects. A policy rejects privileged containers, host networking, `docker.sock` and ports outside `127.0.0.1`.
+- **Workers and cron:** a supervisor and crontab replacement on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to 5-field cron. Edit and pause them, see when each one ran and what a failed run printed, and get an alert when one fails.
+- **Docker (optional):** Colima with an app catalog, updates for catalog apps, containers, images and Compose projects. A policy rejects privileged containers, host networking, `docker.sock` and ports outside `127.0.0.1`.
 
 **The Mac itself**
 - **First steps:** a "Start here" card and an Installation health page list what is left to set up on this Mac, with the reason and the next step.
-- **Monitoring:** CPU, GPU, memory, disk, temperatures, fans, power, bandwidth and connectivity with 7 days of history. Alerts in the panel and, optionally, on your phone through ntfy.
+- **Monitoring:** CPU, GPU, memory, disk, temperatures, fans, power, bandwidth and connectivity with 7 days of history. Alerts in the panel and, optionally, on your phone through ntfy or Telegram.
 - **Network:** which services are open to the home network, port blocking, SSH login check, `.lab` DNS check, encrypted DNS, Tailscale status.
 - **Proxy:** send traffic through a Trojan/VLESS/VMess/Shadowsocks/Hysteria2 account or subscription, Tor, Cloudflare WARP or your own proxy, for apps that follow the macOS proxy or for all apps. Strict mode holds traffic when the connection dies.
 - **Backups:** schedule, retention, an internal or external disk, `age`-encrypted secrets, and restore of sites, databases, workers and cron jobs on a new Mac, or of one site on the same Mac.
-- **Updates:** Homebrew packages, runtimes and npm apps with a plan before anything changes. Automatic updates for safe command-line tools exist and are off by default.
+- **Updates:** MacPanel itself with one button, and Homebrew packages, runtimes, npm apps and Docker apps with a plan before anything changes. Automatic updates for safe command-line tools exist and are off by default.
 - **Housekeeping:** disk cleanup, memory and swap, external disks, Homebrew package removal, staged uninstall.
 
 **Access and automation**
-- **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log, admin and read-only roles.
+- **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log. Roles: admin, operator (only the sites and databases you pick) and read-only.
 - **Automation:** scoped API tokens (read / operate / full) and the `panelctl` CLI for scripts and AI agents.
-- **Interface:** Indonesian and English. Seven styles (Studio is the default), each light and dark, with your own accent color. Global search (Ctrl K), works down to 320 px, usable by keyboard.
+- **Interface:** Indonesian and English. Six styles, each light and dark, with your own accent color: Studio (the default), Konsol, Repo, Mainframe, Terakota and Laut Malam. Global search (Ctrl K), works down to 320 px, usable by keyboard.
 
 ## How it is built
 ```
@@ -104,7 +106,7 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
 - The panel is a LaunchAgent, so it starts when you log in to the Mac. With FileVault on, nothing runs after a restart until someone logs in.
 - Job logs are translated when the panel shows them; the original output and the help of `lab` and `panelctl` are in Indonesian.
-- Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email, Telegram or webhook.
+- Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email or webhook.
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
 - No file manager and no web terminal, by design. A few features ask for the Mac password for one `sudo` step; anything else that needs `sudo` is shown as a command for you to run.
 - Sites served by Apache have no settings form and cannot be opened to the public. Restoring them, and restoring onto another physical Mac, have not been tried.

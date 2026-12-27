@@ -802,7 +802,7 @@ def apply_pin(a):
     with pkglock.hold(f"pin {name}"):
         sh([BREW, "pin" if on else "unpin", name], check=True)
     _log(f"{'pin' if on else 'unpin'} {name}")
-    print(f"OK: {name} {'di-pin: tidak ikut brew upgrade' if on else 'tidak lagi di-pin'}")
+    print(f"OK: versi {name} dikunci: tidak ikut brew upgrade" if on else f"OK: kunci versi {name} dibuka")
 
 
 BREW_UNREADABLE = "brew outdated gagal, daftar pembaruan tidak terbaca (jaringan atau Homebrew); tidak ada yang diubah. Cek: brew doctor"
@@ -895,11 +895,11 @@ def formula_plan(t, items, allow_major=False, allow_pinned=False):
         if not allow_major or row.get("skip") != "major":
             die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'lab update apply lib:all'")
         if row["pinned"]:
-            die(f"{t} di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")
+            die(f"{t}: versinya dikunci. Buka kuncinya dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")
         if row.get("blocked_by"):
             # Fixed wording (registered in internal/core/errtexts.go) so that the UI can translate it.
             users = ", ".join(row["blocked_by"])
-            die(f"upgrade {t} merusak formula ter-pin tanpa versi pengganti: dipakai oleh {users} yang di-pin, belum ada versi yang dibangun ulang")
+            die(f"upgrade {t} merusak paket yang versinya dikunci: {users} memakainya, dan Homebrew belum membangun ulang versinya")
     elif row["major"]:
         if row["kind"] != "tool":
             page = {"runtime": "Runtime", "database": "Database", "aplikasi": "Aplikasi"}.get(row.get("action_page", ""), "terkait")
@@ -921,7 +921,7 @@ def die_if_blocked(t, p):
     if p["blocked"]:
         libs = ", ".join(b["name"] for b in p["blocked"])
         users = ", ".join(sorted({u for b in p["blocked"] for u in b["blocked_by"]}))
-        die(f"upgrade {t} ditahan: ikut menaikkan {libs}, yang dipakai {users} (di-pin). Tunggu Homebrew membangun ulang {users}, lalu periksa lagi")
+        die(f"upgrade {t} ditahan: ikut menaikkan {libs}, yang dipakai {users} (versi dikunci). Tunggu Homebrew membangun ulang {users}, lalu periksa lagi")
     if p["stuck"]:
         needs = ", ".join(sorted({x["needs"] for x in p["stuck"]}))
         die(f"upgrade {t} ditahan: perbarui {needs} dulu, karena memakai pustaka yang sama")

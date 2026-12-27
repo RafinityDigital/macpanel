@@ -99,15 +99,15 @@ describe("server texts in the bilingual UI", () => {
   it("refusals of the lab CLI (Docker, Updates, external disks) are registered; the prefix 'lab: ' is removed before matching", () => {
     const py = (f: string) => readFileSync(join(repo, "cli/labcli", f), "utf8");
     expect(py("dockerloc.py")).toContain("yang menyimpan data Docker belum terpasang ({vol}). ");
-    expect(py("update.py")).toContain("lepas pin dulu di halaman Pembaruan");
+    expect(py("update.py")).toContain("Buka kuncinya dulu di halaman Pembaruan");
     setLang("en");
     expect(errMsg(DOCKER_DISK)).toBe(
       "the external disk 'HDD - RA' that holds the Docker data is not mounted (/Volumes/HDD - RA). Docker was not started so Colima does not run without its data disk. Connect the disk first, then start Docker again",
     );
     expect(errMsg(`lab: ${DOCKER_DISK}`)).toMatch(/^the external disk 'HDD - RA'/);
     expect(errMsg("lab: folder data Docker tidak ditemukan: /x/colima. Docker tidak dinyalakan; periksa disk tempat data Docker (lab docker location status)")).toMatch(/^Docker data folder not found: \/x\/colima\. Docker was not started/);
-    expect(errMsg("fzf di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")).toBe("fzf is pinned: unpin it on the Updates page first if you really want to move to its major version");
-    expect(errMsg("upgrade fzf merusak formula ter-pin tanpa versi pengganti: dipakai oleh mysql@8.4 yang di-pin, belum ada versi yang dibangun ulang")).toMatch(/^upgrading fzf would break .* used by mysql@8\.4, which are pinned/);
+    expect(errMsg("fzf: versinya dikunci. Buka kuncinya dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")).toBe("the version of fzf is locked. Unlock it on the Updates page first if you really want to move to its major version");
+    expect(errMsg("upgrade fzf merusak paket yang versinya dikunci: mysql@8.4 memakainya, dan Homebrew belum membangun ulang versinya")).toMatch(/^upgrading fzf would break .* mysql@8\.4 uses it/);
     expect(errMsg("upgrade versi mayor hanya untuk aplikasi npm, aplikasi Docker, alat CLI, dan pustaka yang dilewati karena versi mayor")).toMatch(/libraries skipped for a major version/);
     // nested reasons: "tidak dilepas: <reason>" and "diskutil gagal (kode N). <advice>"
     expect(errMsg("tidak dilepas: disk masih dipakai oleh: Preview, Terminal. Tutup aplikasi itu (atau file yang terbuka di disk ini), lalu coba lagi")).toBe(
@@ -279,8 +279,8 @@ describe("job title, status, and summary", () => {
 
   it("the reason for an update held by a pin is shown in the UI language", () => {
     setLang("en");
-    expect(failReason("lab: upgrade php@8.2 ditahan: ikut menaikkan krb5, yang dipakai postgresql@17 (di-pin). Tunggu Homebrew membangun ulang postgresql@17, lalu periksa lagi")).toBe(
-      "upgrading php@8.2 is on hold: it would also raise krb5, which pinned postgresql@17 uses. Wait for Homebrew to rebuild postgresql@17, then check again",
+    expect(failReason("lab: upgrade php@8.2 ditahan: ikut menaikkan krb5, yang dipakai postgresql@17 (versi dikunci). Tunggu Homebrew membangun ulang postgresql@17, lalu periksa lagi")).toBe(
+      "upgrading php@8.2 is on hold: it would also raise krb5, which postgresql@17 (version locked) uses. Wait for Homebrew to rebuild postgresql@17, then check again",
     );
     expect(failReason("belum naik: krb5")).toBe("not upgraded: krb5");
   });

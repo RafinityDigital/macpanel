@@ -817,7 +817,7 @@ Swap dan pemegangnya ada di bagian bawah. Swap yang kecil hanya satu baris. Di a
 Swap di macOS tidak bisa dikosongkan paksa: isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang. Sisa swap saat RAM longgar tidak memperlambat Mac. Dari Terminal: `lab mem swap`.
 
 ### Tab Paket
-Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yang ikut terpasang karena dibutuhkan ada di **Semua**. Saringan lain: **Ada pembaruan**, **Bisa dihapus**, **Ditahan** (paket yang di-pin), lalu per jenis. Bila yang dicari hanya ada di luar saringan yang aktif, muncul tombol **Cari di semua paket**.
+Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yang ikut terpasang karena dibutuhkan ada di **Semua**. Saringan lain: **Ada pembaruan**, **Bisa dihapus**, **Ditahan** (paket yang versinya dikunci), lalu per jenis. Bila yang dicari hanya ada di luar saringan yang aktif, muncul tombol **Cari di semua paket**.
 
 - **Perbarui ke ...** membuka halaman Pembaruan langsung pada paket itu; pembaruannya sendiri dijalankan di sana.
 - Aplikasi Mac (cask) tidak diperbarui oleh panel. Barisnya hanya menyebut versi yang tersedia, dan **Rincian** memuat perintah `brew upgrade --cask <nama>` yang bisa disalin.
@@ -827,7 +827,7 @@ Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yan
 #### Menghapus paket
 Kolom **Aksi** di tiap baris berisi salah satu dari tiga hal:
 
-- **Hapus**: hanya untuk alat CLI dan aplikasi Mac yang Anda pasang sendiri, tidak dipakai paket lain, tidak di-pin, dan layanannya tidak berjalan.
+- **Hapus**: hanya untuk alat CLI dan aplikasi Mac yang Anda pasang sendiri, tidak dipakai paket lain, versinya tidak dikunci, dan layanannya tidak berjalan.
 - **Kelola di Aplikasi**: layanan yang ada di halaman Aplikasi; tombolnya membuka baris layanan itu. Layanan tidak dihapus dari tab ini.
 - **Gembok dengan alasan**: misalnya *Dipakai MacPanel* (web server, database, PHP, Docker, DNS, Tailscale, tunnel, alat yang dipanggil MacPanel), *Ditahan*, *Masih dipakai paket lain*, atau *Pustaka*.
 
@@ -846,25 +846,25 @@ Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab d
 |---|---|---|
 | Versi baru | Seri baru runtime (misalnya Node 28, PHP 8.7) | Dipasang berdampingan; versi lama dan versi default tidak berubah. |
 | Runtime | PHP, Python, Node, Go, pnpm dalam seri yang sama | Per paket. Berganti seri dianggap mayor: tombol **Buka di Runtime**. |
-| Aplikasi | Layanan Homebrew (nginx, database, Redis, Mailpit, ...), aplikasi npm seperti 9Router, dan aplikasi dari katalog Docker | Per paket. Layanan dimulai ulang sebentar. Database di-pin; versi mayornya ditangani di halaman Database (tombol **Buka di Database**). Aplikasi npm: `package.json` dan data disimpan dulu, dikembalikan otomatis bila tidak sehat; versi mayor boleh dipilih dengan peringatan. |
+| Aplikasi | Layanan Homebrew (nginx, database, Redis, Mailpit, ...), aplikasi npm seperti 9Router, dan aplikasi dari katalog Docker | Per paket. Layanan dimulai ulang sebentar. Versi database dikunci; versi mayornya ditangani di halaman Database (tombol **Buka di Database**). Aplikasi npm: `package.json` dan data disimpan dulu, dikembalikan otomatis bila tidak sehat; versi mayor boleh dipilih dengan peringatan. |
 | Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, ...) | Per paket. Versi mayor boleh dipilih (**Upgrade (mayor)**) dengan peringatan dan tautan catatan rilis. |
-| Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, di-pin, atau dipakai oleh paket yang di-pin. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
+| Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, versinya dikunci, atau dipakai oleh paket yang dikunci. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
 
 Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem > Paket**). Tab yang kosong tidak ditampilkan.
 
-**Versi dikunci** (di Homebrew disebut *pin*) berarti paket ditahan di versinya dan tidak ikut naik bersama paket lain. MySQL dan PostgreSQL dikunci sejak awal. Untuk memperbaruinya cukup tekan **Upgrade**: kuncinya dibuka sebentar lalu dipasang lagi. **Buka kunci** hanya perlu bila paket itu memang boleh ikut naik seterusnya. Bila sebuah pustaka dipakai paket yang di-pin, Homebrew tidak membangun ulang paket itu, sehingga paket bisa gagal jalan setelah pustakanya naik. Karena itu panel memeriksa lebih dulu: bila Homebrew sudah punya versi paket ter-pin yang dibangun ulang untuk pustaka baru, keduanya diperbarui bersama (pin dilepas sebentar lalu dipasang lagi, selalu, juga saat gagal); bila belum ada, pustaka itu dilewati.
+**Versi dikunci** (di Homebrew disebut *pin*) berarti paket ditahan di versinya dan tidak ikut naik bersama paket lain. MySQL dan PostgreSQL dikunci sejak awal. Untuk memperbaruinya cukup tekan **Upgrade**: kuncinya dibuka sebentar lalu dipasang lagi. **Buka kunci** hanya perlu bila paket itu memang boleh ikut naik seterusnya. Bila sebuah pustaka dipakai paket yang dikunci, Homebrew tidak membangun ulang paket itu, sehingga paket bisa gagal jalan setelah pustakanya naik. Karena itu panel memeriksa lebih dulu: bila Homebrew sudah punya versi paket itu yang dibangun ulang untuk pustaka baru, keduanya diperbarui bersama (kuncinya dibuka sebentar lalu selalu dipasang lagi, juga saat gagal); bila belum ada, pustaka itu dilewati.
 
 Ada satu pengecualian: pembaruan kecil yang menurut catatan Homebrew masih kompatibel. Panel mengunduh paket barunya tanpa memasangnya, lalu membandingkan pustakanya dengan yang dipakai sekarang: nama berkas sama, versi kompatibilitas tidak turun, dan semua fungsi lama masih ada. Bila terbukti, pustaka boleh naik; bila tidak, tetap ditahan. Perubahan perilaku di dalam fungsi tidak bisa dilihat dengan cara ini.
 
-Paket lain bisa ikut tertahan. Contohnya PHP yang membutuhkan versi baru pustaka yang ditahan. Barisnya menyebutkan apa yang menahannya dan tidak punya tombol Upgrade; tunggu sampai Homebrew membangun ulang paket yang di-pin itu.
+Paket lain bisa ikut tertahan. Contohnya PHP yang membutuhkan versi baru pustaka yang ditahan. Barisnya menyebutkan apa yang menahannya dan tidak punya tombol Upgrade; tunggu sampai Homebrew membangun ulang paket yang dikunci itu.
 
-Sebelum Anda mengonfirmasi, dialog menampilkan **rencana**: paket yang diminta, semua paket lain yang ikut berubah, pin yang dilepas sementara, layanan yang akan dimulai ulang, dan yang dilewati. Tepat sebelum berjalan, rencana itu dicocokkan dengan `brew upgrade --dry-run`; bila berbeda, tidak ada yang diubah.
+Sebelum Anda mengonfirmasi, dialog menampilkan **rencana**: paket yang diminta, semua paket lain yang ikut berubah, kunci versi yang dibuka sementara, layanan yang akan dimulai ulang, dan yang dilewati. Tepat sebelum berjalan, rencana itu dicocokkan dengan `brew upgrade --dry-run`; bila berbeda, tidak ada yang diubah.
 
 Backup dibuat lebih dulu. Bila disk backup tidak terpasang, dialog mengatakannya dan Anda harus mencentang persetujuan untuk melanjutkan tanpa backup. Pembaruan yang menyentuh database ditolak bila tidak ada backup yang memuat database itu.
 
 Setelah pembaruan:
 
-- linkage semua paket yang memakai paket yang naik diperiksa (`brew linkage --test`); yang rusak diperbaiki otomatis (paket yang di-pin hanya dilaporkan);
+- linkage semua paket yang memakai paket yang naik diperiksa (`brew linkage --test`); yang rusak diperbaiki otomatis (paket yang dikunci hanya dilaporkan);
 - versi lama dibersihkan hanya setelah semua sehat, jadi program yang masih memakai versi lama tidak rusak di tengah jalan;
 - layanan yang sedang berjalan dan ikut berubah dimulai ulang lewat jalur yang sama dengan halaman Aplikasi (konfigurasi dengan alamat loopback, misalnya Mailpit dan Apache, tetap dipakai), lalu alamat dengarnya dibandingkan dengan sebelum upgrade. Bila melebar (misalnya dari 127.0.0.1 ke semua antarmuka), panel memulihkannya; bila tetap terbuka, layanan dihentikan;
 - status pekerjaannya **Selesai**, **Sebagian berhasil** (sebagian paket naik, tetapi ada yang tertinggal, rusak, atau perlu dilihat), atau **Gagal** (tidak ada yang naik). Ini dinilai dari versi yang terpasang, bukan hanya dari kode keluar Homebrew.
@@ -878,7 +878,7 @@ Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah.
 ### Pembaruan otomatis
 Kartu **Pembaruan otomatis** di atas daftar mati secara bawaan. Saat menyala, Mac ini memeriksa pembaruan tiap minggu (bawaan Minggu 04:00) atau tiap hari, lalu memasang yang aman saja. Pilihan **Beri tahu saja** memeriksa tanpa memasang apa pun.
 
-Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik patch atau minor, dan rencananya tidak menyentuh layanan, runtime, database, alat jaringan atau container, komponen keamanan, atau pustaka yang dipakai salah satunya. Yang tidak dikenali dianggap tidak aman. Yang selalu menunggu Anda: database, PHP, Node, Go, Python dan pengelolanya, nginx, Apache, dnsmasq, Redis, Tailscale, Docker, mihomo, paket yang di-pin, versi mayor, pustaka tersendiri, aplikasi Mac, aplikasi npm, macOS, dan MacPanel. Selama fitur ini menyala, tiap baris di daftar menyebutkan apakah ia akan dipasang otomatis dan alasannya bila tidak.
+Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik patch atau minor, dan rencananya tidak menyentuh layanan, runtime, database, alat jaringan atau container, komponen keamanan, atau pustaka yang dipakai salah satunya. Yang tidak dikenali dianggap tidak aman. Yang selalu menunggu Anda: database, PHP, Node, Go, Python dan pengelolanya, nginx, Apache, dnsmasq, Redis, Tailscale, Docker, mihomo, paket yang versinya dikunci, versi mayor, pustaka tersendiri, aplikasi Mac, aplikasi npm, macOS, dan MacPanel. Selama fitur ini menyala, tiap baris di daftar menyebutkan apakah ia akan dipasang otomatis dan alasannya bila tidak.
 
 - **Backup.** Tanpa backup baru yang berhasil (36 jam untuk backup harian, lebih lama mengikuti jadwal backup Anda), tidak ada yang dipasang; Anda hanya diberi tahu.
 - **Kegagalan.** Bila satu alat gagal, sisanya tidak dilanjutkan dan pemasangan berhenti sampai Anda menekan **Sudah saya periksa, lanjutkan**. Homebrew tidak punya tombol kembali ke versi lama, jadi panel tidak menjanjikannya.

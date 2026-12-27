@@ -21,6 +21,7 @@ browser -> nginx panel.<tld> (TLS mkcert, hanya tailnet) -> panel (Go, 127.0.0.1
 - Panel adalah satu biner Go, dijalankan LaunchAgent `com.macminiops.panel` sebagai pengguna biasa. UI React disajikan sebagai berkas statis.
 - Database panel ada di `~/.config/macminiops/panel/panel.db`. Kunci untuk mengenkripsi rahasia TOTP ada di Keychain macOS.
 - Penerima webhook deploy adalah listener terpisah di loopback (port 9101).
+- WAF dan statistik per situs adalah pengaturan nginx di `~/MacPanel/server/nginx/guard/` yang dimuat untuk setiap situs. Panel membaca log nginx; pengunjung situs tidak pernah melewati panel.
 - Akhiran domain bawaan `.lab`, dapat diganti lewat `lab domain`.
 
 ## 3. Model ancaman
@@ -55,6 +56,7 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 - Penguncian dalam jendela 15 menit: 5 percobaan salah per akun dari satu alamat IP, 20 per akun dari semua alamat, dan 10 per alamat IP. Jatahnya diambil sebelum kata sandi diperiksa, jadi permintaan serentak ikut terhitung. Perangkat tepercaya, kode 2FA (5 per akun), dan sesi yang sudah masuk punya hitungan sendiri, supaya tebakan orang lain tidak mengunci pemiliknya. Mengganti kata sandi membuka kuncinya.
 - Perangkat tepercaya melewati TOTP selama 30 hari, maksimal 10 per akun. Kata sandi ulang untuk aksi berbahaya tetap diminta.
 - Peran `viewer` hanya bisa membaca dan mengelola akunnya sendiri.
+- Peran `operator` hanya menjangkau situs dan database yang dipilih admin. Rute yang terbuka untuknya ada di satu daftar (`internal/core/operator.go`); rute di luar daftar ditolak, jadi rute baru selalu mulai tertutup. Operator tidak punya token API dan hanya melihat pekerjaan yang ia mulai sendiri. Batas ini berlaku untuk panel, bukan untuk Mac-nya: deploy menjalankan kode proyek sebagai akun pemilik, jadi siapa pun yang bisa mengubah kode itu bisa membaca berkas lain di akun tersebut.
 
 ## 5. Menjalankan perintah
 
@@ -90,10 +92,14 @@ DNS terenkripsi tidak menambah layanan root milik MacPanel: `dnscrypt-proxy` ber
 - Batasnya: pemeriksa kebijakan adalah parser sendiri, jadi pada kasus langka tafsirnya bisa berbeda dari nginx. `nginx -t` hanya memeriksa sintaks.
 - Akses publik sementara memakai listener loopback terpisah per situs, selalu berbatas waktu, dan menolak situs sistem.
 
+- WAF bekerja dengan pola pada alamat halaman dan nama browser, daftar alamat IP, dan batas laju. WAF hanya mencatat sampai admin mengubah sebuah situs ke mode blokir. Situs panel sendiri tidak ikut, dan alamat perangkat yang sedang dipakai tidak bisa diblokir, supaya tidak ada yang mengunci dirinya sendiri.
+
 ## 8. Docker
 
 Compose diperiksa dengan daftar izin sebelum dijalankan: opsi yang tidak dikenal ditolak. Yang ditolak antara lain `privileged`, jaringan host, `cap_add`, `devices`, `provider`, berkas dan mount di luar `wwwroot`, `docker.sock`, dan port yang tidak diikat ke `127.0.0.1`. Aplikasi katalog hanya boleh memakai folder, volume, dan jaringannya sendiri. Hanya `wwwroot` yang dibagikan ke VM Colima. Aplikasi dari sumber katalog tambahan ditandai belum diverifikasi dan perlu persetujuan.
 
 ## 9. Backup dan rahasia
+
+Kunci TOTP, rahasia webhook, topik ntfy, dan token bot Telegram disimpan terenkripsi di database panel (AES-GCM, dengan kunci dari Keychain macOS). Isinya tidak pernah ditampilkan lagi sesudah disimpan.
 
 `.env`, kredensial database, dan koneksi proxy hanya masuk backup dalam arsip terenkripsi `age`. Tanpa kunci publik, bagian itu dilewati. Kunci privat SSH, kunci TOTP, dan CA sertifikat tidak ikut. Pemulihan tidak menimpa yang sudah ada, dan kunci privat yang ditempel di panel hanya dipakai selama pemulihan.

@@ -9,9 +9,11 @@ MacPanel can run privileged-looking actions on your Mac (restart services, edit 
 - A session ends after 30 minutes without use, and at most 12 hours after sign-in. An admin can set the first limit from 15 minutes to 12 hours.
 - No web terminal and no file manager. The panel calls a fixed set of `lab` subcommands with validated arguments (list args, no shell strings). The exception is the Shell task type in Workers and cron: it runs a script the admin writes, as that macOS account, after a password check.
 - Hash-chained audit log. TOTP key is stored in the macOS Keychain, not on disk.
-- Roles: `admin` and read-only `viewer`. Accounts are created from the local terminal (`panel user add`) or by an admin in the panel (temporary password, shown to nobody afterwards, forced change at first login). 2FA is per account.
+- Roles: `admin`, `operator` and read-only `viewer`. An operator reaches only the sites and databases an admin picked; a route is closed to operators until it is on the list in `internal/core/operator.go`, and they cannot have API tokens. The limit is about the panel, not about the Mac: a deploy runs project code as your macOS account, so give this role only to people you trust. Accounts are created from the local terminal (`panel user add`) or by an admin in the panel (temporary password, shown to nobody afterwards, forced change at first login). 2FA is per account.
 - Responses carry a strict CSP (`default-src 'self'`, no inline script, `img-src 'self' data:`); uploaded logos and avatars are raster images only (SVG is rejected because it can carry script).
 - Optional per-site public access (Cloudflare Quick Tunnel, `lab public`): each site gets its own loopback listener (a copy of its HTTPS block without the tailnet restriction, because tunnel traffic arrives from this machine), so a forged `Host` cannot reach another site. It always has a time limit, is confirmed explicitly in the panel (with step-up), refuses system sites and proxies to internal services, always blocks dotfiles, is logged in Activity, and never restarts after a reboot. Anyone who knows the random address can reach the site: use test data.
+- The WAF (`lab waf`) is a set of nginx rules that look at the address of a page and the name of the browser, never at what is sent in a form. It logs by default and blocks per site when you choose so. It stops scanners and careless attacks; it does not make an unsafe app safe. The panel itself is not covered, so that a rule cannot lock you out.
+- The keys of phone alerts (the ntfy topic and the token of the Telegram bot), webhook secrets and TOTP keys are stored encrypted, with a key from the macOS Keychain. Alerts name sites, disks and services, and Telegram and ntfy can read them.
 - Optional Apache listens on `127.0.0.1:8080` only, behind nginx; its generated config denies everything by default.
 
 ## What runs as root
@@ -39,7 +41,8 @@ These parts have not had a security review yet:
 ## Known limits
 - Anyone who already controls the macOS account running the panel can alter its database and audit log.
 - Installing packages, deploying, and restoring sites run project or third-party code as that account.
-- Early project: expect rough edges. Review `docs/DESIGN.en.md` before exposing it to a network you do not fully trust.
+- **Update MacPanel** downloads the branch your copy follows (`stable` after a normal install) from GitHub over HTTPS and builds it on your Mac. Only commits that passed the tests reach `stable`, but releases are not signed.
+- Review `docs/DESIGN.en.md` before exposing it to a network you do not fully trust.
 
 ## Supported versions
 Only the latest release receives fixes.

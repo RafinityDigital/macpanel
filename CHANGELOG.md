@@ -2,13 +2,20 @@
 
 What changed for people who use the panel, newest version first.
 
-## 1.2.0 (not released yet)
+## 1.2.0 (28 December 2026)
 
 ### New
 - Three styles in Settings, Appearance, each based on an open-source design system: **Konsol** (Kumo by Cloudflare), **Repo** (Primer by GitHub), and **Mainframe** (Carbon by IBM).
 
 ### Changed
 - The styles Kertas Teknis, Bengkel, Ruang Mesin, and Kaca Dingin are gone. A device that used one of them now shows Studio.
+- Messages about held updates say **version locked**, like the button on the Updates page, instead of Homebrew's word "pinned".
+
+### Fixed
+- With an accent color of your own, the line under the current tab could be almost invisible. It now follows the background in every style.
+- On small tablets, the tables of Docker apps and of Workers and cron no longer need sideways scrolling.
+- On the WAF page, the two columns of the summary no longer touch.
+- In English, the descriptions of three PHP extensions were still in Indonesian.
 
 ## 1.1.1 (27 December 2026)
 

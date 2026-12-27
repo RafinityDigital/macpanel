@@ -30,7 +30,7 @@ internal/version     the version number that is built in                        
 
 | Package | Contents |
 |---|---|
-| `core` | `App` (the dependency container), `Route` + `Level` (Public/Pwd/Full/Any), the `Wrap` middleware (session, CSRF, API token, step-up, viewer), `RunLab`, `Record` (audit + job), `StartAsync` (background actions), shared validators (site name, forbidden ports, PHP version), `Local[T]` (state that belongs to a domain) |
+| `core` | `App` (the dependency container), `Route` + `Level` (Public/Pwd/Full/Any), the `Wrap` middleware (session, CSRF, API token, step-up, viewer, operator), `RunLab`, `Record` (audit + job), `StartAsync` (background actions), shared validators (site name, forbidden ports, PHP version), `Local[T]` (state that belongs to a domain) |
 | `store` | `Store` and all queries: users, sessions, sign-in attempts, the chained audit log, jobs, API tokens, trusted devices, 2FA, settings, webhooks, versions of the nginx config, metrics, retention |
 | `crypto` | Argon2id, TOTP, recovery codes, `Seal`/`Open` (AES-GCM) |
 | `qr` | the only place that makes QR codes: matrix rows for the UI, half blocks for the terminal |
@@ -54,13 +54,14 @@ internal/version     the version number that is built in                        
 | `system` | the metrics collector, processes, internal and external disks, memory, security, DNS, Tailscale, history retention, `healthz` |
 | `hardware` | temperature, fan, power, memory pressure, SMART, the forecast of a full disk, alert thresholds |
 | `netmon` | monitoring of Tailscale, the internet, and DNS |
+| `traffic` | statistics per site and the WAF page: reads the request log of nginx, counts it per hour, and passes changes to `lab waf` |
 | `diskclean` | disk cleanup (`lab clean`) |
 | `exposure` | services that are open to the home network |
 | `firewall` | blocking ports; talks to the root helper through `lab firewall` |
 | `fwhelper` | the core of the firewall root helper, used by `cmd/fwhelper` |
 | `warp` | the Proxy tab and encrypted DNS: connections, WARP, strict mode, All apps, WebRTC, DoH |
 | `panelaccess` | the list of devices that may open the panel |
-| `overview` | alerts and phone notifications (ntfy) |
+| `overview` | alerts and phone notifications (ntfy, Telegram) |
 | `docs` | the documentation inside the panel |
 | `web` | static files of the UI |
 | `apispec`, `archtest`, `testenv` | the generator of the API spec, the tests of the layer rules, test utilities |
@@ -123,9 +124,12 @@ cli/labcli/
   php*.py ext.py ini.py composer.py runtime.py            PHP and runtimes
   deploy.py install.py projects.py laravel.py             deploy, quick install, app projects
   gitrepo.py laravelsetup.py                              git with deploy keys and server fingerprints, the first setup of Laravel
-  worker.py cronspec.py launchd.py autosched.py           tasks and schedules in launchd
+  deployrun.py deployhist.py                              running a deploy, its history, and going back
+  waf.py             the request log, the rules and the IP list for every site
+  worker.py cronspec.py launchd.py autosched.py taskhist.py   tasks and schedules in launchd, and the history of their runs
   backup*.py restore*.py setup.py preflight.py uninstall*.py   backup, restore, reinstall, checks before an install, uninstall
-  update*.py autoupdate.py pkg*.py                        updates and Homebrew packages
+  update*.py autoupdate.py pkg*.py dockerupdate.py        updates of Homebrew packages, runtimes, npm and Docker apps
+  selfupdate.py updater/                                  MacPanel updates itself; `updater/run.py` runs outside the panel
   clean*.py memswap.py volumes.py volscan.py drives.py    disk and memory
   docker*.py catalogsrc.py dockerapps/                    Docker and the app catalog
   warp.py warpfull.py mihomo.py proxy*.py appproxy.py tun.py webrtc.py securedns.py   proxy and encrypted DNS

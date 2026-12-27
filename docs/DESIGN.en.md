@@ -19,6 +19,7 @@ browser -> nginx panel.<tld> (mkcert TLS, tailnet only) -> panel (Go, 127.0.0.1:
 - The panel is a single Go binary, run by the LaunchAgent `com.macminiops.panel` as a normal user. The React UI is served as static files.
 - The panel database is `~/.config/macminiops/panel/panel.db`. The key that encrypts TOTP secrets is in the macOS Keychain.
 - The deploy webhook receiver is a separate listener on loopback (port 9101).
+- The WAF and the statistics per site are nginx settings in `~/MacPanel/server/nginx/guard/`, loaded for every site. The panel reads the log of nginx; no visitor passes through the panel.
 - The default domain suffix is `.lab`; it can be changed with `lab domain`.
 
 ## 3. Threat model
@@ -53,6 +54,7 @@ What is protected: the owner's macOS account, which means code, SSH keys, databa
 - Lockout within a 15-minute window: 5 wrong attempts per account from one IP address, 20 per account from all addresses, and 10 per IP address. The attempt is counted before the password is checked, so simultaneous requests are counted too. Trusted devices, 2FA codes (5 per account), and signed-in sessions have their own counts, so other people's guesses do not lock out the owner. Changing the password clears the lock.
 - A trusted device skips TOTP for 30 days, at most 10 per account. Dangerous actions still ask for the password again.
 - The `viewer` role can only read, and manage its own account.
+- The `operator` role reaches only the sites and databases an admin picked. The routes open to it are one list (`internal/core/operator.go`); a route that is not on it is refused, so a new route starts closed. An operator has no API tokens and sees only the jobs they started. This limits the panel, not the Mac: a deploy runs project code as the owner's account, so whoever can change that code can read other files of the account.
 
 ## 5. Running commands
 
@@ -88,10 +90,14 @@ Encrypted DNS adds no root service of MacPanel's own: `dnscrypt-proxy` runs as a
 - Its limit: the policy check has its own parser, so in rare cases it can read a file differently from nginx. `nginx -t` only checks syntax.
 - Temporary public access uses a separate loopback listener per site, always has a time limit, and refuses system sites.
 
+- The WAF works with patterns on the page address and the browser name, a list of IP addresses, and rate limits. It logs until an admin switches a site to blocking. The panel's own site is left out, and the address of the device in use cannot be blocked, so that nobody locks themselves out.
+
 ## 8. Docker
 
 A Compose file is checked against an allow list before it runs: unknown options are refused. Among those refused are `privileged`, host networking, `cap_add`, `devices`, `provider`, files and mounts outside `wwwroot`, `docker.sock`, and ports that are not bound to `127.0.0.1`. Catalog apps may only use their own folder, volumes, and networks. Only `wwwroot` is shared with the Colima VM. Apps from an extra catalog source are marked as unverified and need approval.
 
 ## 9. Backups and secrets
+
+TOTP keys, webhook secrets, the ntfy topic and the token of the Telegram bot are stored encrypted in the panel database (AES-GCM, with a key from the macOS Keychain). They are never shown again after they are saved.
 
 `.env` files, database credentials, and proxy connections only go into a backup inside an archive encrypted with `age`. Without a public key that part is skipped. SSH private keys, the TOTP key, and the certificate CA are not included. Restoring does not overwrite what already exists, and a private key pasted into the panel is only used during the restore.
