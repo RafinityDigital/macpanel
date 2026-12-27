@@ -193,6 +193,8 @@ const id: Record<string, string> = {
   "settings.scope.operate": "Operasi",
   "settings.scope.read": "Hanya-baca",
   "settings.skin.konsol": "Netral dan rapat, seperti konsol cloud. Abu-abu murni, garis tipis, satu biru untuk aksi. Acuannya Kumo dari Cloudflare.",
+  "settings.skin.repo": "Akrab bagi developer. Kotak dengan bilah judul, baris rapat, tombol utama hijau. Acuannya Primer dari GitHub.",
+  "settings.skin.mainframe": "Tegas untuk tabel dan angka. Sudut siku, lapisan abu-abu, huruf IBM Plex. Acuannya Carbon dari IBM.",
   "settings.skin.studio": "Perkakas yang tenang ala produk Braun. Badan abu hangat, tombol seperti kunci fisik, satu warna sinyal jingga.",
   "settings.skin.terakota": "Hangat seperti gerabah. Sidebar cokelat sogan, aksen terakota, huruf Plus Jakarta Sans karya desainer Indonesia.",
   "settings.skin.laut": "Ruang peta kapal. Tinta biru tua dan kuningan, angka bermono yang lurus per kolom.",

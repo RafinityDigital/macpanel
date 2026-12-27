@@ -4,6 +4,8 @@
   var SKINS = {
     studio: ["#e9e8e4", "#1a1a19"],
     konsol: ["#fbfbfb", "#080808"],
+    repo: ["#ffffff", "#0d1117"],
+    mainframe: ["#f4f4f4", "#161616"],
     terakota: ["#f3ebe1", "#19110d"],
     laut: ["#f1efe8", "#0a111c"]
   };

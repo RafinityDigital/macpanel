@@ -5,7 +5,7 @@ import { t } from "./i18n";
 // The accent color chosen by the user is turned into tokens with SAFE CONTRAST: whatever the color, text on an accent button and accent text on the background
 // of the chosen style always reach 4.5:1 (WCAG AA). The color is made lighter/darker until it passes, not refused.
 
-export type Skin = "studio" | "konsol" | "terakota" | "laut";
+export type Skin = "studio" | "konsol" | "repo" | "mainframe" | "terakota" | "laut";
 export type Mode = "light" | "dark";
 
 export interface SkinInfo {
@@ -40,6 +40,28 @@ export const SKINS: SkinInfo[] = [
     preview: {
       light: { bg: "#fbfbfb", surface: "#ffffff", ink: "#171717", accent: "#056dff" },
       dark: { bg: "#080808", surface: "#121212", ink: "#f5f5f5", accent: "#056dff" },
+    },
+  },
+  {
+    id: "repo",
+    label: "Repo",
+    get desc() {
+      return t("settings.skin.repo");
+    },
+    preview: {
+      light: { bg: "#ffffff", surface: "#ffffff", ink: "#1f2328", accent: "#1f883d" },
+      dark: { bg: "#0d1117", surface: "#0d1117", ink: "#f0f6fc", accent: "#238636" },
+    },
+  },
+  {
+    id: "mainframe",
+    label: "Mainframe",
+    get desc() {
+      return t("settings.skin.mainframe");
+    },
+    preview: {
+      light: { bg: "#f4f4f4", surface: "#ffffff", ink: "#161616", accent: "#0f62fe" },
+      dark: { bg: "#161616", surface: "#262626", ink: "#f4f4f4", accent: "#0f62fe" },
     },
   },
   {
@@ -184,6 +206,8 @@ const PLEX = ['400 1em "IBM Plex Sans"', '600 1em "IBM Plex Sans"'];
 export const SKIN_FACES: Record<Skin, string[]> = {
   studio: ['400 1em "Archivo"', '600 1em "Archivo"'],
   konsol: [], // the font of the operating system
+  repo: [],
+  mainframe: PLEX,
   terakota: JAKARTA,
   laut: PLEX,
 };
@@ -192,7 +216,7 @@ export const SKIN_FACES: Record<Skin, string[]> = {
  *  Archivo 400/600 (Studio, the default style) and Plus Jakarta Sans are already in the main CSS (main.tsx), so they do not wait for a second CSS file. */
 export async function loadSkinFonts(skin: Skin): Promise<void> {
   try {
-    if (skin === "laut") {
+    if (skin === "laut" || skin === "mainframe") {
       await Promise.all([import("@fontsource/ibm-plex-sans/latin-400.css"), import("@fontsource/ibm-plex-sans/latin-600.css")]);
     }
     const fonts = typeof document === "undefined" ? undefined : document.fonts;

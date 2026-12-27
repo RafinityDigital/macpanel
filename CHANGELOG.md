@@ -5,7 +5,7 @@ What changed for people who use the panel, newest version first.
 ## 1.2.0 (not released yet)
 
 ### New
-- **Konsol**, a neutral and more compact style in Settings, Appearance. It follows Kumo, the open-source design system of Cloudflare.
+- Three styles in Settings, Appearance, each based on an open-source design system: **Konsol** (Kumo by Cloudflare), **Repo** (Primer by GitHub), and **Mainframe** (Carbon by IBM).
 
 ### Changed
 - The styles Kertas Teknis, Bengkel, Ruang Mesin, and Kaca Dingin are gone. A device that used one of them now shows Studio.

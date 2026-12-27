@@ -193,6 +193,8 @@ const en: Record<string, string> = {
   "settings.scope.operate": "Operate",
   "settings.scope.read": "Read-only",
   "settings.skin.konsol": "Neutral and compact, like a cloud console. Pure grays, thin lines, one blue for actions. Based on Kumo by Cloudflare.",
+  "settings.skin.repo": "Familiar to developers. Boxes with a title bar, dense rows, a green main button. Based on Primer by GitHub.",
+  "settings.skin.mainframe": "Made for tables and numbers. Square corners, layers of gray, IBM Plex type. Based on Carbon by IBM.",
   "settings.skin.studio": "A calm tool in the spirit of Braun products. Warm gray body, keys that look physical, one signal orange.",
   "settings.skin.terakota": "Warm like earthenware. Dark sogan-brown sidebar, terracotta accent, Plus Jakarta Sans by Indonesian designers.",
   "settings.skin.laut": "A ship's chart room. Navy ink and brass, monospaced numbers that line up in columns.",
