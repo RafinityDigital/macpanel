@@ -95,7 +95,7 @@ describe("server texts in the bilingual UI", () => {
     expect(errMsg("lab: folder data Docker tidak ditemukan: /x/colima. Docker tidak dinyalakan; periksa disk tempat data Docker (lab docker location status)")).toMatch(/^Docker data folder not found: \/x\/colima\. Docker was not started/);
     expect(errMsg("fzf di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")).toBe("fzf is pinned: unpin it on the Updates page first if you really want to move to its major version");
     expect(errMsg("upgrade fzf merusak formula ter-pin tanpa versi pengganti: dipakai oleh mysql@8.4 yang di-pin, belum ada versi yang dibangun ulang")).toMatch(/^upgrading fzf would break .* used by mysql@8\.4, which are pinned/);
-    expect(errMsg("upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor")).toMatch(/libraries skipped for a major version/);
+    expect(errMsg("upgrade versi mayor hanya untuk aplikasi npm, aplikasi Docker, alat CLI, dan pustaka yang dilewati karena versi mayor")).toMatch(/libraries skipped for a major version/);
     // nested reasons: "tidak dilepas: <reason>" and "diskutil gagal (kode N). <advice>"
     expect(errMsg("tidak dilepas: disk masih dipakai oleh: Preview, Terminal. Tutup aplikasi itu (atau file yang terbuka di disk ini), lalu coba lagi")).toBe(
       "not unmounted: the disk is still in use by: Preview, Terminal. Close those apps (or the files open on this disk), then try again",

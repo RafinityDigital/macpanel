@@ -1,6 +1,6 @@
 export type Kind = "newver" | "runtime" | "service" | "app" | "tool" | "lib" | "panel";
 /** The tabs follow the terms of the sidebar: "app" = the Apps page (Homebrew services + npm apps combined). */
-export type TabKind = "newver" | "runtime" | "app" | "tool" | "lib" | "panel";
+export type TabKind = "newver" | "runtime" | "app" | "tool" | "lib";
 export type Tab = "all" | TabKind;
 
 export interface U {
@@ -37,10 +37,14 @@ export interface U {
   action_page?: "runtime" | "database" | "aplikasi";
 }
 
-/** Order of the tabs after "All". Libraries and MacPanel come last because they are touched least often. */
-export const TAB_KINDS: readonly TabKind[] = ["newver", "runtime", "app", "tool", "lib", "panel"];
+/** Order of the tabs after "All". Libraries come last because they are touched least often. */
+export const TAB_KINDS: readonly TabKind[] = ["newver", "runtime", "app", "tool", "lib"];
 
-export const tabOf = (u: U): TabKind => (u.kind === "service" ? "app" : u.kind);
+/** MacPanel itself is not a row in the list of packages: it has a card of its own at the top of the page. */
+export type Pkg = U & { kind: Exclude<Kind, "panel"> };
+export const isPkg = (u: U): u is Pkg => u.kind !== "panel";
+
+export const tabOf = (u: Pkg): TabKind => (u.kind === "service" ? "app" : u.kind);
 
 export const upTarget = (u: U): string => u.target;
 
@@ -48,15 +52,15 @@ export const upTarget = (u: U): string => u.target;
 export const majorApp = (u: U): boolean => u.major && u.upgradable && (u.source === "npm" || u.source === "docker" || (u.source === "homebrew" && u.kind === "tool"));
 
 /** Content of a tab. "All" contains everything except libraries; libraries show as ONE summary row (see libSummary). */
-export function rowsFor(items: readonly U[], tab: Tab): U[] {
+export function rowsFor(items: readonly Pkg[], tab: Tab): Pkg[] {
   if (tab !== "all") return items.filter((u) => tabOf(u) === tab);
-  // Sorted like the tabs (new versions, runtimes, apps, tools, MacPanel) so that what has the most impact shows first.
+  // Sorted like the tabs (new versions, runtimes, apps, tools) so that what has the most impact shows first.
   return items.filter((u) => u.kind !== "lib").sort((a, b) => TAB_KINDS.indexOf(tabOf(a)) - TAB_KINDS.indexOf(tabOf(b)));
 }
 
 /** Count per tab. "All" = the number of all items (including libraries), so it always equals the sum of the other tabs. */
-export function tabCounts(items: readonly U[]): Record<Tab, number> {
-  const c: Record<Tab, number> = { all: 0, newver: 0, runtime: 0, app: 0, tool: 0, lib: 0, panel: 0 };
+export function tabCounts(items: readonly Pkg[]): Record<Tab, number> {
+  const c: Record<Tab, number> = { all: 0, newver: 0, runtime: 0, app: 0, tool: 0, lib: 0 };
   for (const u of items) {
     c[tabOf(u)] += 1;
     c.all += 1;
@@ -85,9 +89,8 @@ export function bulkLibs(items: readonly U[]): LibPlan {
 /** Target of a #/pembaruan/<package> link: the tab and the query that show that package. Skipped libraries are not in the searchable list (the Skipped section
  *  is always shown in full), and a package without an update opens the normal list. */
 export function linkedUpdate(items: readonly U[], name: string): { tab: Tab; q: string } {
-  const u = name ? items.find((x) => (x.source === "homebrew" || x.kind === "panel") && x.name === name) : undefined;
+  const u = name ? items.find((x) => x.source === "homebrew" && x.name === name) : undefined;
   if (!u) return { tab: "all", q: "" };
-  if (u.kind === "panel") return { tab: "panel", q: "" };
   if (u.kind !== "lib") return { tab: "all", q: u.name };
   return { tab: "lib", q: bulkLibs(items).ok.includes(u) ? u.name : "" };
 }

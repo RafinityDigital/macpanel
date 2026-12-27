@@ -846,10 +846,9 @@ Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab d
 |---|---|---|
 | Versi baru | Seri baru runtime (misalnya Node 28, PHP 8.7) | Dipasang berdampingan; versi lama dan versi default tidak berubah. |
 | Runtime | PHP, Python, Node, Go, pnpm dalam seri yang sama | Per paket. Berganti seri dianggap mayor: tombol **Buka di Runtime**. |
-| Aplikasi | Layanan Homebrew (nginx, database, Redis, Mailpit, ...) aplikasi npm seperti 9Router, dan aplikasi dari katalog Docker | Per paket. Layanan dimulai ulang sebentar. Database di-pin; versi mayornya ditangani di halaman Database (tombol **Buka di Database**). Aplikasi npm: `package.json` dan data disimpan dulu, dikembalikan otomatis bila tidak sehat; versi mayor boleh dipilih dengan peringatan. |
+| Aplikasi | Layanan Homebrew (nginx, database, Redis, Mailpit, ...), aplikasi npm seperti 9Router, dan aplikasi dari katalog Docker | Per paket. Layanan dimulai ulang sebentar. Database di-pin; versi mayornya ditangani di halaman Database (tombol **Buka di Database**). Aplikasi npm: `package.json` dan data disimpan dulu, dikembalikan otomatis bila tidak sehat; versi mayor boleh dipilih dengan peringatan. |
 | Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, ...) | Per paket. Versi mayor boleh dipilih (**Upgrade (mayor)**) dengan peringatan dan tautan catatan rilis. |
 | Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, di-pin, atau dipakai oleh paket yang di-pin. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
-| MacPanel | Versi baru MacPanel sendiri | Tombol **Perbarui MacPanel**. Lihat "Versi MacPanel" di bawah. |
 
 Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem > Paket**). Tab yang kosong tidak ditampilkan.
 
@@ -893,7 +892,7 @@ Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya
 ### Versi MacPanel
 Versi yang terpasang ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
 
-Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng peringatan menyebutnya, dan tab **MacPanel** di halaman ini menampilkan tombol **Perbarui MacPanel** beserta tautan catatan rilisnya. Tidak ada yang dipasang sebelum Anda menekan tombol itu.
+Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng peringatan menyebutnya, dan kartu di bagian atas halaman ini menampilkan tombol **Perbarui MacPanel** beserta tautan catatan rilisnya. Tidak ada yang dipasang sebelum Anda menekan tombol itu.
 
 Yang terjadi sesudahnya:
 

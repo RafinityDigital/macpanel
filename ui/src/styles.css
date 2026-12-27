@@ -269,7 +269,15 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 .self-steps li { display: flex; align-items: center; gap: var(--s2); color: var(--muted); }
 .self-steps li.now { color: var(--text); font-weight: 600; }
 .self-steps svg { flex: none; }
-.self-notes { margin: 0; padding-inline-start: 1.25em; display: grid; gap: var(--s1); }
+.self-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.self-notes li { display: flex; gap: var(--s3); }
+.self-notes svg { flex: none; margin-top: 3px; color: var(--muted); }
+.self-ver { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.self-ver dt { color: var(--muted); font-size: var(--t-s); }
+.self-ver dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.self-ver svg { color: var(--muted); }
+.self-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s5); }
+.self-offer .row-link { display: inline-flex; align-items: center; gap: 4px; }
 .runs-day { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
 .runs-day dt { color: var(--muted); font-size: var(--t-s); }
 .runs-day dd { margin: 0; font-weight: 600; }

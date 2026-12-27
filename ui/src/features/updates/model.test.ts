@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, tabOf, upTarget, type U } from "./model";
+import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, tabOf, upTarget, type Pkg } from "./model";
 
-const u = (kind: U["kind"], name: string, extra: Partial<U> = {}): U => ({ kind, source: "homebrew", name, from: "1", to: "2", pinned: false, major: false, upgradable: true, target: name, note: "", ...extra });
+const u = (kind: Pkg["kind"], name: string, extra: Partial<Pkg> = {}): Pkg => ({ kind, source: "homebrew", name, from: "1", to: "2", pinned: false, major: false, upgradable: true, target: name, note: "", ...extra });
 
 const ITEMS = [
   u("runtime", "php@8.3"),
@@ -11,7 +11,6 @@ const ITEMS = [
   u("lib", "nss", { upgradable: false }),
   u("lib", "zstd", { upgradable: false }),
   u("lib", "libpq", { major: true, upgradable: false, skip: "major" }),
-  u("panel", "macpanel", { source: "git", target: "panel", upgradable: false, behind: 2 }),
 ];
 
 describe("tab pembaruan", () => {
@@ -21,14 +20,14 @@ describe("tab pembaruan", () => {
     expect(TAB_KINDS).not.toContain("service");
   });
   it("All contains no library rows (they are summed up in one row), the Libraries tab contains all of them", () => {
-    expect(rowsFor(ITEMS, "all").map((x) => x.name)).toEqual(["php@8.3", "nginx", "9router", "gh", "macpanel"]);
+    expect(rowsFor(ITEMS, "all").map((x) => x.name)).toEqual(["php@8.3", "nginx", "9router", "gh"]);
     expect(rowsFor(ITEMS, "lib").map((x) => x.name)).toEqual(["nss", "zstd", "libpq"]);
   });
   it("the count of All = the number of all items, including libraries, and = the sum of the other tabs", () => {
     const c = tabCounts(ITEMS);
-    expect(c).toEqual({ all: 8, newver: 0, runtime: 1, app: 2, tool: 1, lib: 3, panel: 1 });
+    expect(c).toEqual({ all: 7, newver: 0, runtime: 1, app: 2, tool: 1, lib: 3 });
     expect(TAB_KINDS.reduce((a, k) => a + c[k], 0)).toBe(c.all);
-    expect(tabCounts([])).toEqual({ all: 0, newver: 0, runtime: 0, app: 0, tool: 0, lib: 0, panel: 0 });
+    expect(tabCounts([])).toEqual({ all: 0, newver: 0, runtime: 0, app: 0, tool: 0, lib: 0 });
   });
   it("the target is sent exactly as the server gave it (not rebuilt in the UI)", () => {
     expect(upTarget(ITEMS[2]!)).toBe("npm:9router");
@@ -90,9 +89,8 @@ describe("origin and pin", () => {
     expect(originPage(u("app", "9router", { source: "npm" }))).toBe("aplikasi");
     expect(originPage(u("runtime", "php@8.3"))).toBe("runtime");
     expect(originPage(u("lib", "nss"))).toBe("sistem/terpasang");
-    expect(originPage(u("panel", "macpanel"))).toBe(null);
   });
-  it("pin only for single-version Homebrew packages, not for a new series, npm, the panel or a library", () => {
+  it("pin only for single-version Homebrew packages, not for a new series, npm or a library", () => {
     expect(canPin(u("tool", "composer"))).toBe(true);
     expect(canPin(u("service", "nginx"))).toBe(true);
     expect(canPin(u("lib", "nss"))).toBe(false);

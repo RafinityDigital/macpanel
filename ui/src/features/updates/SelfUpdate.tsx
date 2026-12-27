@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Circle, Loader2 } from "lucide-react";
+import { ArrowRight, Check, Circle, Clock, ExternalLink, Loader2, ShieldCheck, Undo2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { Alert, Card, Modal } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
-import type { U } from "./model";
+import { safeHref, type U } from "./model";
 import { STEPS, stepMarks, visible, type SelfStatus } from "./self";
 
 /** The same steps by hand, for when the button cannot do it. Same as PANEL_UPDATE in cli/labcli/update.py. */
@@ -53,33 +53,73 @@ export function useSelfUpdate(onEnd: () => void) {
   return { data, offline, reload: () => setRound((n) => n + 1) };
 }
 
-export function SelfCard({ data, offline }: { data: SelfStatus | null; offline: boolean }) {
+/** From -> to, the one fact of this update that has to be seen at once. */
+function Versions({ u }: { u: U }) {
   const t = useT();
-  if (!data || !visible(data)) return null;
+  return (
+    <dl className="self-ver">
+      <div><dt>{t("ops.self.from")}</dt><dd className="mono">{u.from}</dd></div>
+      <ArrowRight size={18} aria-hidden="true" />
+      <div><dt>{t("ops.self.to")}</dt><dd className="mono">{u.to}</dd></div>
+    </dl>
+  );
+}
+
+function News({ u }: { u: U }) {
+  const t = useT();
+  const href = safeHref(u.homepage);
+  return href && <a className="row-link" href={href} target="_blank" rel="noopener noreferrer">{t("ops.self.news")} <ExternalLink size={14} aria-hidden="true" /></a>;
+}
+
+/** Everything about MacPanel itself: a new version, the update that runs now, and how the last one ended. */
+export function SelfCard({ data, offline, up, onUpdate }: { data: SelfStatus | null; offline: boolean; up?: U; onUpdate: () => void }) {
+  const t = useT();
+  const shown = !!data && visible(data);
+  const offer = up && !(shown && data.run.state === "running") ? up : undefined;
+  if (!shown && !offer) return null;
+  return (
+    <Card title={shown && data.run.state === "running" ? t("ops.self.running", { to: data.run.to }) : offer ? t("ops.self.available", { to: offer.to }) : "MacPanel"}>
+      <div className="stack">
+        {shown && <Progress data={data} offline={offline} />}
+        {offer && (
+          <div className="self-offer">
+            <div className="stack-tight">
+              <span>{t("ops.self.current", { from: offer.from })}</span>
+              <News u={offer} />
+            </div>
+            <button className="btn btn-primary" onClick={onUpdate}>{t("ops.self.btn")}</button>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function Progress({ data, offline }: { data: SelfStatus; offline: boolean }) {
+  const t = useT();
   const r = data.run;
   const why = r.error && r.error !== "checks" ? t(`ops.self.e.${r.error}`) : "";
   const vars = { from: r.from, to: r.to, why };
   return (
-    <Card title={r.state === "running" ? t("ops.self.running", vars) : "MacPanel"}>
-      <div className="stack">
-        {r.state === "running" && r.step === "undo" && <Alert tone="warn">{t("ops.self.s.undo")}</Alert>}
-        {r.state === "running" && r.step !== "undo" && (
-          <ol className="self-steps" aria-live="polite">
-            {stepMarks(r.step).map((mark, i) => (
-              <li key={STEPS[i]} className={mark} aria-current={mark === "now" ? "step" : undefined}>
-                {mark === "done" ? <Check size={18} aria-hidden="true" /> : mark === "now" ? <Loader2 size={18} aria-hidden="true" className="spin" /> : <Circle size={18} aria-hidden="true" />}
-                <span>{t(`ops.self.s.${STEPS[i]}`)}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-        {r.state === "running" && <p className="small muted">{t(offline ? "ops.self.offline" : "ops.self.takes")}</p>}
-        {r.state === "ok" && <Alert tone={r.error === "checks" ? "warn" : "ok"}>{t(r.error === "checks" ? "ops.self.doneChecks" : "ops.self.done", vars)}</Alert>}
-        {(r.state === "failed" || r.state === "undone" || r.state === "cut") && <Alert tone="warn">{t(`ops.self.${r.state}`, vars)}</Alert>}
-        {r.state === "broken" && (
-          <>
-            <Alert>{t("ops.self.broken", vars)}</Alert>
-            <CommandRow label={t("ops.up.panelHow")} cmd={PANEL_UPDATE} name="MacPanel" />
+    <>
+      {r.state === "running" && r.step === "undo" && <Alert tone="warn">{t("ops.self.s.undo")}</Alert>}
+      {r.state === "running" && r.step !== "undo" && (
+        <ol className="self-steps" aria-live="polite">
+          {stepMarks(r.step).map((mark, i) => (
+            <li key={STEPS[i]} className={mark} aria-current={mark === "now" ? "step" : undefined}>
+              {mark === "done" ? <Check size={18} aria-hidden="true" /> : mark === "now" ? <Loader2 size={18} aria-hidden="true" className="spin" /> : <Circle size={18} aria-hidden="true" />}
+              <span>{t(`ops.self.s.${STEPS[i]}`)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {r.state === "running" && <p className="small muted">{t(offline ? "ops.self.offline" : "ops.self.takes")}</p>}
+      {r.state === "ok" && <Alert tone={r.error === "checks" ? "warn" : "ok"}>{t(r.error === "checks" ? "ops.self.doneChecks" : "ops.self.done", vars)}</Alert>}
+      {(r.state === "failed" || r.state === "undone" || r.state === "cut") && <Alert tone="warn">{t(`ops.self.${r.state}`, vars)}</Alert>}
+      {r.state === "broken" && (
+        <>
+          <Alert>{t("ops.self.broken", vars)}</Alert>
+          <CommandRow label={t("ops.up.panelHow")} cmd={PANEL_UPDATE} name="MacPanel" />
           </>
         )}
         {data.log && !(r.state === "ok" && !r.error) && (
@@ -87,8 +127,7 @@ export function SelfCard({ data, offline }: { data: SelfStatus | null; offline: 
             <pre className="logbox mono small" tabIndex={0}>{data.log}</pre>
           </Fold>
         )}
-      </div>
-    </Card>
+    </>
   );
 }
 
@@ -111,11 +150,12 @@ export function SelfDialog({ u, onClose, onStarted }: { u: U; onClose: () => voi
   return (
     <Modal title={t("ops.self.title")} onClose={onClose}>
       <div className="stack">
-        <p>{t("ops.self.body", { from: u.from, to: u.to })}</p>
+        <Versions u={u} />
+        <News u={u} />
         <ul className="self-notes">
-          <li>{t("ops.self.keeps")}</li>
-          <li>{t("ops.self.back")}</li>
-          <li>{t("ops.self.takes")}</li>
+          {([[ShieldCheck, "keeps"], [Undo2, "back"], [Clock, "takes"]] as const).map(([Icon, k]) => (
+            <li key={k}><Icon size={18} aria-hidden="true" /><span>{t(`ops.self.${k}`)}</span></li>
+          ))}
         </ul>
         {err && <Alert>{err}</Alert>}
         <div className="row-end">

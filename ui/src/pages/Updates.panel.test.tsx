@@ -45,7 +45,9 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); setLang(
 it("one button updates MacPanel, after saying what will happen", async () => {
   render(<Updates />);
   fireEvent.click(await screen.findByRole("button", { name: "Perbarui MacPanel" }));
-  expect(document.querySelector(".modal")!.textContent).toContain("v1.0.0 → v2.0.0");
+  expect(screen.getByRole("heading", { name: "MacPanel v2.0.0 tersedia" })).toBeTruthy();
+  expect([...document.querySelectorAll(".modal dd")].map((d) => d.textContent)).toEqual(["v1.0.0", "v2.0.0"]);
+  expect(screen.queryByText("macpanel")).toBeNull();
   expect(document.querySelector(".modal input")).toBeNull();
   expect(posts).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: "Perbarui sekarang" }));
@@ -66,7 +68,7 @@ it("shows the step, stays through the restart, and loads the new interface at th
   await act(() => vi.advanceTimersByTimeAsync(50));
   expect(document.querySelector('[aria-current="step"]')!.textContent).toBe("Memasang dan memulai ulang panel");
   expect(document.querySelectorAll(".self-steps .done")).toHaveLength(3);
-  expect((screen.getByRole("button", { name: /Sedang diperbarui/ }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Perbarui MacPanel" })).toBeNull();
   self = null;
   await act(() => vi.advanceTimersByTimeAsync(2100));
   expect(document.querySelector('[aria-current="step"]')).toBeTruthy();
@@ -132,11 +134,10 @@ it("says that MacPanel is up to date only when the server compared the versions"
   }
 });
 
-it("the button on the About card opens the MacPanel row, under the name that lab gives it", async () => {
+it("the button on the About card opens this page, with the card of MacPanel and the whole list", async () => {
   const name = /kind="panel", source="git", name="([a-z]+)"/.exec(readFileSync("../cli/labcli/updatecheck.py", "utf8"))?.[1];
   expect(/href="#\/pembaruan\/([a-z]+)"/.exec(readFileSync("src/features/about/AboutCard.tsx", "utf8"))?.[1]).toBe(name);
   render(<Updates sub={name} />);
   await screen.findByRole("button", { name: "Perbarui MacPanel" });
-  expect(screen.getByRole("button", { name: /^MacPanel ?1$/ }).getAttribute("aria-pressed")).toBe("true");
-  expect(screen.queryByText("php", { selector: ".up-name" })).toBeNull();
+  expect(screen.getByText("php", { selector: ".up-name" })).toBeTruthy();
 });
