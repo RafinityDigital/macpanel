@@ -298,7 +298,7 @@ def firewall(machine, api):
     check(NONCE in machine.page("stays"), "an ordinary visit still works")
     check(("stays", "sqli", "block") in seen(), "the refused request is in the list")
     check(api.must("GET", "/api/sites/stays/traffic?days=1")["requests"] > before, "the visits are counted")
-    api.refused(422, "POST", "/api/waf/ip", {"action": "block", "ip": "127.0.0.1"}, "this Mac itself cannot be blocked")
+    api.refused(400, "POST", "/api/waf/ip", {"action": "block", "ip": "127.0.0.1"}, "this Mac itself cannot be blocked")
     api.must("POST", "/api/waf/ip", {"action": "block", "ip": "203.0.113.0/24", "note": "e2e"})
     check(api.must("GET", "/api/waf")["ips"][0]["ip"] == "203.0.113.0/24", "an address is on the list")
     api.must("POST", "/api/waf/ip", {"action": "remove", "ip": "203.0.113.0/24"})
