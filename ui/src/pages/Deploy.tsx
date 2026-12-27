@@ -6,6 +6,7 @@ import { labOutput } from "../serverText";
 import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
 import { useJobActive } from "../features/manage/busy";
 import { DeployKey, type GitInfo } from "../features/deploy/DeployKey";
+import { DeployHistory } from "../features/deploy/DeployHistory";
 import { LaravelSetup } from "../features/deploy/LaravelSetup";
 import { stepLabel } from "../features/manage/text";
 import Webhook, { MAX_STEPS } from "./Webhook";
@@ -34,6 +35,11 @@ export default function Deploy({ name }: { name: string }) {
   const [out, setOut] = useState<{ ok: boolean; text: string } | null>(null);
   const [err, setErr] = useState("");
   useExpire(err, () => setErr(""));
+  const [version, setVersion] = useState(0);
+  const changed = () => {
+    setVersion((v) => v + 1);
+    void q.reload();
+  };
   const steps = q.data?.steps ?? [];
   const chosen = sel ?? new Set(steps.filter((s) => s.on).map((s) => s.id));
   const toggle = (id: string) => {
@@ -55,7 +61,7 @@ export default function Deploy({ name }: { name: string }) {
       trackJob(r.job, t("ops.dp.job", { name }), (j) => {
         setBusy(false);
         setOut({ ok: j.status === "ok", text: j.output });
-        q.reload();
+        changed();
       });
     } catch (x) {
       setBusy(false);
@@ -117,6 +123,7 @@ export default function Deploy({ name }: { name: string }) {
               </Card>
             )}
             {q.data.git?.ssh && <DeployKey name={name} git={q.data.git} onChanged={() => void q.reload()} />}
+            <DeployHistory name={name} version={version} busy={busy || jobActive(t("ops.dph.jobCode", { name })) || jobActive(t("ops.dph.jobDb", { name }))} onChanged={changed} />
             <Webhook name={name} steps={steps} />
           </>
         )}

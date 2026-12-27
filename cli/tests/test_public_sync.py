@@ -20,7 +20,7 @@ def box(tmp_path):
 def open_public(box, name="toko", port=8450):
     """The state after `lab public on`: the listener in nginx/public and the state, without a real tunnel."""
     text = (box.sites / f"{name}.conf").read_text()
-    (box.ops / f"nginx/public/public-{name}.conf").write_text(public.build_conf(name, port, text))
+    (box.ops / f"nginx/public/public-{name}.conf").write_text(public.build_conf(name, port, text).replace(public.GUARD_SERVER, f"include {box.ops}/nginx/guard/server[.]conf;"))
     d = box.home / ".config/macminiops/public"
     d.mkdir(parents=True, exist_ok=True)
     (d / f"{name}.json").write_text(json.dumps({"port": port, "ttl_min": 120, "started": 1, "expires": 9999999999, "url": "https://a-b.trycloudflare.com"}))

@@ -35,6 +35,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 	"github.com/RafinityDigital/macpanel/internal/system"
 	"github.com/RafinityDigital/macpanel/internal/tasks"
+	"github.com/RafinityDigital/macpanel/internal/traffic"
 	"github.com/RafinityDigital/macpanel/internal/updates"
 	"github.com/RafinityDigital/macpanel/internal/warp"
 	"github.com/RafinityDigital/macpanel/internal/web"
@@ -148,6 +149,8 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/composer/{action}", Level: core.Full, H: phpruntime.ComposerAct},
 		{Method: "GET", Path: "/api/sites/{name}/deploy", Level: core.Full, H: deploy.DeployInfoHandler},
 		{Method: "POST", Path: "/api/sites/{name}/deploy", Level: core.Full, H: deploy.DeployRun},
+		{Method: "GET", Path: "/api/sites/{name}/deploy/history", Level: core.Full, H: deploy.History},
+		{Method: "POST", Path: "/api/sites/{name}/deploy/rollback", Level: core.Full, H: deploy.Rollback},
 		{Method: "GET", Path: "/api/backups", Level: core.Full, H: backup.Backups},
 		{Method: "GET", Path: "/api/alerts", Level: core.Full, H: overview.Alerts},
 		{Method: "POST", Path: "/api/alerts/read", Level: core.Full, H: overview.AlertsRead},
@@ -218,6 +221,11 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/docker/compose/{project}/{action}", Level: core.Full, H: docker.DockerComposeAction},
 		{Method: "GET", Path: "/api/sys/dns", Level: core.Full, H: system.SysDNS},
 		{Method: "GET", Path: "/api/sites/{name}/stats", Level: core.Full, H: sites.SiteStats},
+		{Method: "GET", Path: "/api/sites/{name}/traffic", Level: core.Full, H: traffic.Site},
+		{Method: "POST", Path: "/api/sites/{name}/waf", Level: core.Full, H: traffic.WAFSite},
+		{Method: "GET", Path: "/api/waf", Level: core.Full, H: traffic.WAF},
+		{Method: "POST", Path: "/api/waf/install", Level: core.Full, H: traffic.WAFInstall},
+		{Method: "POST", Path: "/api/waf/ip", Level: core.Full, H: traffic.WAFIP},
 		{Method: "GET", Path: "/api/db/{engine}/{name}/users", Level: core.Full, H: databases.DBUsers},
 		{Method: "POST", Path: "/api/db/{engine}/{name}/passwd", Level: core.Full, H: databases.DBPasswd},
 		{Method: "POST", Path: "/api/db/{engine}/{name}/creds", Level: core.Full, H: databases.DBCreds},

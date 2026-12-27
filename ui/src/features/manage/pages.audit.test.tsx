@@ -104,18 +104,22 @@ it("Redis: memory uses the units and decimals of the panel", async () => {
   expect(await screen.findByText(/4,1 MB/)).toBeTruthy();
 });
 
-it("Traffic: a log that is still empty shows an explanation, not three headings without content", async () => {
-  gets["/api/sites/toko/stats"] = { exists: true, requests: 0, bytes: 0, status: {}, days: [], paths: [], ips: [], note: "" };
+const traffic = { on: true, days: 7, first: 1, requests: 5, visitors: 2, bytes: 10, e4: 0, e5: 1, avg_ms: 1200, blocked: 1, series: [{ t: 1798131600, req: 5, e5: 1 }], pages: [{ path: "/orders/*", n: 5, e5: 1, avg_ms: 20, max_ms: 40 }], slow: [], failing: [], ips: [{ ip: "", n: 1 }] };
+
+it("Traffic: a site without visits shows an explanation, not headings without content", async () => {
+  gets["/api/sites/toko/traffic"] = { ...traffic, first: 0, requests: 0, blocked: 0 };
   render(<Traffic name="toko" />);
   expect(await screen.findByText(t("dev.traffic.none"))).toBeTruthy();
   expect(screen.queryByText(t("dev.traffic.topPages"))).toBeNull();
 });
 
-it("Traffic: the date from the nginx log and the number of lines follow the UI language", async () => {
-  gets["/api/sites/toko/stats"] = { exists: true, requests: 5, bytes: 10, status: { "2xx": 5 }, days: [{ day: "24/Dec/2026", n: 5 }], paths: [], ips: [], note: "dari 200000 baris terakhir log" };
+it("Traffic: numbers and dates follow the UI language, and the refused requests lead to the WAF", async () => {
+  gets["/api/sites/toko/traffic"] = traffic;
   render(<Traffic name="toko" />);
-  expect(await screen.findByText("24 Des")).toBeTruthy();
-  expect(document.body.textContent).toContain("200.000 ");
+  expect(await screen.findByText(/^25 Des: permintaan 5, galat 5xx 1$/)).toBeTruthy();
+  expect(document.body.textContent).toContain("1.200 ms");
+  expect(screen.getByText(t("waf.others"))).toBeTruthy();
+  expect(screen.getByText(t("dev.traffic.openWaf")).getAttribute("href")).toBe("#/waf");
 });
 
 it("Overview: the disk and backup alerts link to the place where they can be fixed", async () => {

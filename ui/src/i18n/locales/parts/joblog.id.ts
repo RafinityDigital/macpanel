@@ -20,6 +20,17 @@ const joblog: Record<string, string> = {
   "joblog.fpm_step": "FPM {a}: {b}",
   "joblog.paused": "{a} (dijeda)",
 
+  // deploy
+  "joblog.deploy.db_foreign": "-- database di .env tidak dikelola MacPanel, jadi TIDAK disalin",
+  "joblog.deploy.db_copied": "-- database {a} disalin sebelum migrasi",
+  "joblog.deploy.db_nothing_new": "-- tidak ada migrasi baru, jadi database tidak disalin",
+  "joblog.deploy.back": "== kembali ke versi sebelumnya ==",
+  "joblog.deploy.back_done": "kode sudah kembali ke versi sebelum deploy ini",
+  "joblog.deploy.back_db": "catatan: migrasinya mungkin sudah mengubah database. Database tidak ikut dikembalikan; kalau perlu, pakai Kembalikan database di riwayat deploy",
+  "joblog.deploy.unhealthy": "situs menjawab HTTP {a} sesudah deploy, padahal sebelumnya {b}",
+  "joblog.deploy.db_left": "catatan: database tidak ikut dikembalikan",
+  "joblog.deploy.db_old": "isi database yang tadi disimpan di {a}",
+
   // addsite.sh
   "joblog.site.apache_off": "catatan: Apache belum jalan (nyalakan dari Aplikasi atau: lab service start httpd)",
 

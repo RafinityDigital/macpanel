@@ -155,7 +155,7 @@ class Updater:
             raise Fail("save") from e
 
     def nginx_files(self):
-        files = [self.nginx / "nginx.conf", self.nginx / "sites/panel.conf", *sorted((self.nginx / "snippets").glob("*.conf"))]
+        files = [self.nginx / "nginx.conf", self.nginx / "sites/panel.conf", *sorted((self.nginx / "snippets").glob("*.conf")), *sorted((self.nginx / "guard").glob("*.conf"))]
         return [f for f in files if f.is_file()]
 
     def switch(self):

@@ -724,6 +724,17 @@ const err: Record<string, string> = {
   "err.redis.timed_out": "Redis tidak menjawab dalam {n} detik",
   "err.redis.refused": "redis-cli gagal: {detail}",
   "err.redis.key_missing": "kunci tidak ada",
+  "err.traffic.days": "days: 1, 7, atau 30",
+  "err.traffic.unreadable": "gagal membaca statistik",
+  "err.traffic.waf_unreadable": "gagal membaca pengaturan WAF",
+  "err.traffic.mode": "mode WAF: log, block, atau off",
+  "err.traffic.rate": "batas laju: 0, 2, 5, 10, 20, atau 50 permintaan per detik",
+  "err.traffic.ip_action": "aksi IP: block, allow, atau remove",
+  "err.traffic.ip_invalid": "alamat IP tidak valid (contoh: 203.0.113.7 atau 203.0.113.0/24)",
+  "err.traffic.own_address": "itu alamat perangkat yang sedang Anda pakai",
+  "err.traffic.note_long": "catatan maksimal 80 karakter",
+  "err.deploy.history_unreadable": "gagal membaca riwayat deploy",
+  "err.deploy.run_invalid": "deploy yang dikembalikan tidak valid",
 };
 
 export default err;

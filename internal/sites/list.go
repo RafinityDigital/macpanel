@@ -265,6 +265,7 @@ func forget(a *core.App, name string) {
 		}
 	}
 	a.Store.DeleteHook(name)
+	a.Store.ForgetTraffic(name)
 	_ = os.Remove(AuthFile(a, name))
 }
 

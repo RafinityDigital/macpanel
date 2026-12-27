@@ -92,6 +92,6 @@ it("the deploy result is shown right below its steps, before the webhook setting
   const go = await screen.findByRole("button", { name: t("ops.dp.run", { n: 1 }) });
   await act(async () => { fireEvent.click(go); });
   await act(async () => { jobDone?.({ status: "gagal", output: "BARIS-GALAT" }); });
-  const titles = [...document.querySelectorAll("h2.card-title")].map((e) => e.textContent);
-  expect(titles).toEqual([t("ops.dp.project"), t("ops.dp.steps"), t("ops.dp.resultBad"), t("ops.wh.title")]);
+  const titles = [...document.querySelectorAll("h2.card-title")].map((e) => e.textContent?.trim());
+  expect(titles).toEqual([t("ops.dp.project"), t("ops.dp.steps"), t("ops.dp.resultBad"), t("ops.dph.title"), t("ops.wh.title")]);
 });

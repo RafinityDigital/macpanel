@@ -35,7 +35,7 @@ describe("i18n", () => {
   });
   it("en: a number followed by a plural noun has a singular form, so that it never reads '1 services'", () => {
     // The value is fixed or always more than one, or is sent as text.
-    const always = new Set(["ov.chip.sites", "jobsum.tun_trial", "manage.traffic.lines", "ops.hist.keepMin", "alert.net.internet.d", "alert.login.failures.d", "alert.login.locked.d", "audit.det.bytes", "settings.tok.full", "system.cl.ap.limit"]);
+    const always = new Set(["ov.chip.sites", "jobsum.tun_trial", "waf.rate.n", "ops.hist.keepMin", "alert.net.internet.d", "alert.login.failures.d", "alert.login.locked.d", "audit.det.bytes", "settings.tok.full", "system.cl.ap.limit"]);
     const en = LOCALES.en.messages;
     const bad = Object.keys(en).filter((k) => !/^(err|lab|policy)\.|\.one$/.test(k) && !always.has(k) && !(`${k}.one` in en) && /\{n\} (?:[a-z-]+ ){0,2}?(?!others|this|its|has|was|does)[a-z]{3,}s\b/.test(en[k]));
     expect(bad).toEqual([]);

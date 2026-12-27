@@ -87,7 +87,7 @@ def test_deploy_steps_and_limit(tmp_path, monkeypatch):
         int(source("internal/deploy/deploy.go", r"const maxSteps = (\d+)")),
         int(source("ui/src/pages/Webhook.tsx", r"export const MAX_STEPS = (\d+);")),
         int(source("internal/deploy/deploy.go", r'"pilih 1-(\d+) langkah"')),
-        int(source("cli/labcli/deploy.py", r'die\("pilih 1-(\d+) langkah"\)')),
+        int(source("cli/labcli/deployrun.py", r'die\("pilih 1-(\d+) langkah"\)')),
         *(int(source(f"ui/src/i18n/locales/parts/manage.{x}.ts", r'"manage\.dp\.max": "\D*(\d+)')) for x in ("id", "en")),
     }
     assert limit == {deploy.MAX_STEPS}

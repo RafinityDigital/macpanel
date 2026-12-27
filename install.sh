@@ -282,6 +282,7 @@ if ERR="$(nginx -t 2>&1)"; then
   if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload || NEXT+=("nginx is running but did not reload: brew services restart nginx")
   else "$BREWP/bin/brew" services start nginx || NEXT+=("Start nginx: brew services start nginx"); fi
 else printf '%s\n' "$ERR" | grep -E 'emerg|error' | head -3 || true; NEXT+=("nginx refuses its configuration (message above). Fix the file it names, then run install.sh again"); fi
+"$LAB" waf install >/dev/null 2>&1 || NEXT+=("Set up the site statistics and the WAF: lab waf install")
 
 # DNS: the file is prepared without sudo. Port 53 and /etc/resolver need root: that is `lab dns lock`, printed as a next step. Once locked, this
 # file is no longer read, so there is nothing to ask for.

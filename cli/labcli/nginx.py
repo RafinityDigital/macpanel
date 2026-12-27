@@ -8,21 +8,25 @@ from pathlib import Path
 
 from labcli.core import OPS, active_tlds, die, sh, tld
 
+NGINX = os.environ.get("MACPANEL_BREW_PREFIX", "/opt/homebrew") + "/bin/nginx"  # the variable is only for tests
 NGINX_CONF = OPS / "nginx/nginx.conf"
+GUARD = OPS / "nginx/guard"  # the files that `lab waf` writes
+# Loaded inside every site. The brackets make it a pattern: no error while the file does not exist.
+GUARD_SERVER = f"include {GUARD}/server[.]conf;"
 
 
 CERTS = Path("/opt/homebrew/etc/nginx/certs")
 
 
 def nginx_test():
-    return sh(["/opt/homebrew/bin/nginx", "-t", "-c", str(NGINX_CONF)])
+    return sh([NGINX, "-t", "-c", str(NGINX_CONF)])
 
 
 def reload_error():
     """Reload nginx; returns the reason on failure, empty on success. An nginx that is not running is not a failure: the config is read when it is started."""
     if sh(["/usr/bin/pgrep", "-f", "nginx: master"]).returncode:
         return ""
-    r = sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
+    r = sh([NGINX, "-s", "reload"])
     return ((r.stdout + r.stderr).strip()[-200:] or f"kode {r.returncode}") if r.returncode else ""
 
 
@@ -39,7 +43,7 @@ def nginx(a):
     if a.act == "test":
         print("OK: nginx -t lolos")
         return
-    r = sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
+    r = sh([NGINX, "-s", "reload"])
     if r.returncode:
         print((r.stdout + r.stderr).strip())
         sys.exit(1)

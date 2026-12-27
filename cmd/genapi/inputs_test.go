@@ -21,7 +21,7 @@ func TestInputsAreReadFromTheHandlers(t *testing.T) {
 	noBody := map[string]bool{ // handlers that really read no JSON body
 		"/api/accounts/{name}/2fa-off": true, "/api/accounts/{name}/disable": true, "/api/accounts/{name}/enable": true, "/api/alerts/history/clear": true,
 		"/api/auth/logout": true, "/api/db/{engine}/{name}/dump": true, "/api/db/{engine}/{name}/upload": true, "/api/egress/{id}/{action}": true,
-		"/api/me/2fa/setup": true, "/api/notify/test": true,
+		"/api/me/2fa/setup": true, "/api/notify/test": true, "/api/notify/telegram/test": true, "/api/notify/telegram/chats": true,
 	}
 	by := map[string]string{}
 	for _, o := range ops {

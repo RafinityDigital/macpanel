@@ -46,6 +46,7 @@ const en: Record<string, string> = {
   "nav.activity": "Activity",
   "nav.settings": "Settings",
   "nav.security": "Security",
+  "nav.waf": "WAF",
   "nav.users": "Users",
   "nav.docs": "Documentation",
   "svc.state.running": "Running",

@@ -34,7 +34,7 @@ from labcli.dbusers import (
     cmd_user_remove,
     cmd_users,
 )
-from labcli.deploy import deploy
+from labcli.deployrun import deploy_cmd
 from labcli.dnslock import dns_cmd
 from labcli.docker import (
     cmd_compose,
@@ -76,6 +76,7 @@ from labcli.tailscale import tailscale_cmd
 from labcli.tun import tun_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
+from labcli.waf import MODES, RATES, waf_cmd
 from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
@@ -287,6 +288,19 @@ def reg_sys(top):
     ng = top.add_parser("nginx").add_subparsers(dest="act", required=True)
     ng.add_parser("test")
     ng.add_parser("reload")
+    wf = top.add_parser("waf", help="penjaga situs: aturan permintaan, daftar IP, batas laju, dan sumber statistik").add_subparsers(dest="act", required=True)
+    wf.add_parser("status").add_argument("--json", action="store_true")
+    wf.add_parser("install", help="pasang atau perbarui (juga dilakukan oleh lab setup upgrade)")
+    q = wf.add_parser("site", help="atur satu situs")
+    q.add_argument("name")
+    q.add_argument("--mode", choices=MODES, help="log = catat saja, block = tolak, off = tidak dijaga")
+    q.add_argument("--rate", type=int, choices=[0, *RATES], help="permintaan per detik dan pengunjung; 0 = tanpa batas")
+    q.add_argument("--login", choices=["on", "off"], help="batasi percobaan login: 10 per menit dan pengunjung")
+    q = wf.add_parser("ip", help="blokir, selalu izinkan, atau keluarkan alamat dari daftar; berlaku di semua situs")
+    q.set_defaults(act="ip")
+    q.add_argument("what", choices=["block", "allow", "remove"])
+    q.add_argument("ip", help="203.0.113.7 atau 203.0.113.0/24")
+    q.add_argument("--note", default="")
     ph = top.add_parser("php").add_subparsers(dest="act", required=True)
     ph.add_parser("list")
     for x in ("install", "remove"):
@@ -380,6 +394,15 @@ def reg_dev(top):
     q = d.add_parser("run")
     q.add_argument("site")
     q.add_argument("steps")
+    q = d.add_parser("history", help="deploy sebelumnya; tanda <- berarti masih bisa dibatalkan")
+    q.add_argument("site")
+    q.add_argument("--json", action="store_true")
+    q = d.add_parser("rollback", help="kembalikan kode dan hasil build ke keadaan sebelum deploy ini (database tidak ikut)")
+    q.add_argument("site")
+    q.add_argument("id")
+    q = d.add_parser("restore-db", help="kembalikan database ke isi sebelum migrasi deploy ini; isi sekarang disimpan dulu")
+    q.add_argument("site")
+    q.add_argument("id")
     q = d.add_parser("key", help="kunci publik MacPanel untuk ditempel di repositori privat")
     q.add_argument("--site", default="", help="kunci khusus situs ini (GitHub menolak satu kunci di dua repositori)")
     q.add_argument("--create", action="store_true", help="buat bila belum ada; yang ada tidak pernah diganti")
@@ -869,6 +892,7 @@ HANDLERS = {
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),
     "runtime": runtime,
     "nginx": nginx,
+    "waf": waf_cmd,
     "apache": apache,
     "public": public,
     "service": service,
@@ -878,7 +902,7 @@ HANDLERS = {
     "ext": ext_cmd,
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),
     "composer": composer,
-    "deploy": deploy,
+    "deploy": deploy_cmd,
     "backup": backup,
     "dbcfg": dbcfg,
     "sys": sysx,

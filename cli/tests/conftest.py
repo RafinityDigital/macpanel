@@ -117,12 +117,16 @@ def _no_real_writes():
 @pytest.fixture(autouse=True)
 def _own_task_folders(tmp_path_factory, monkeypatch):
     """Installing or upgrading a task also touches the script that records its runs, and `lab setup upgrade` looks at every cron job of this Mac."""
-    from labcli import taskhist, worker
+    from labcli import nginx, taskhist, waf, worker
 
     d = tmp_path_factory.mktemp("tasks")
     monkeypatch.setattr(taskhist, "RUNNER", d / "taskrun.sh")
     monkeypatch.setattr(taskhist, "HISTORY", d / "history")
     monkeypatch.setattr(worker, "AGENTS", d / "agents")
+    monkeypatch.setattr(nginx, "NGINX_CONF", d / "nginx.conf")  # does not exist, so `lab waf install` has nothing to do
+    monkeypatch.setattr(waf, "NG", d)
+    monkeypatch.setattr(waf, "DIR", d / "guard")
+    monkeypatch.setattr(waf, "STATE", d / "guard/guard.json")
 
 
 @pytest.fixture(autouse=True)
@@ -265,9 +269,10 @@ def _no_launchd_wait(monkeypatch):
 @pytest.fixture(autouse=True)
 def _isolate_locks(tmp_path, monkeypatch):
     """A test that holds a real lock makes a real deploy or restore on this machine wait, or fail."""
-    from labcli import deploy, restoreplan
+    from labcli import deploy, deployhist, restoreplan
 
     monkeypatch.setattr(deploy, "LOCKS", tmp_path / "deploy-locks")
+    monkeypatch.setattr(deployhist, "DIR", tmp_path / "deploy-history")
     monkeypatch.setattr(restoreplan, "STATE", tmp_path / "restore-state")
 
 

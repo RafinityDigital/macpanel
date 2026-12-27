@@ -335,18 +335,4 @@ def use_key(a):
 def deploy(a):
     if a.act in ("key", "host", "use-key"):
         return {"key": key_cmd, "host": host_cmd, "use-key": use_key}[a.act](a)
-    if a.act == "info":
-        return deploy_info(a.site)
-    d, v = project(a.site)
-    ok_ids = {i for i, _ in available(d, v)}
-    steps = [s for s in a.steps.split(",") if s]
-    if not steps or len(steps) > MAX_STEPS:
-        die("pilih 1-12 langkah")
-    for s in steps:
-        if s not in ok_ids:
-            die(f"langkah '{s}' tidak tersedia untuk proyek ini (tersedia: {', '.join(sorted(ok_ids)) or '-'})")
-    with only_one(a.site):
-        for s in steps:
-            if not run_step(s, d, v):
-                die(f"berhenti di langkah '{s}'")
-    print("OK: deploy selesai")
+    return deploy_info(a.site)

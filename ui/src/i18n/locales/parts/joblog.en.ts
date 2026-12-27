@@ -19,6 +19,17 @@ const joblog: Record<string, string> = {
   "joblog.fpm_step": "FPM {a}: {b}",
   "joblog.paused": "{a} (paused)",
 
+  // deploy
+  "joblog.deploy.db_foreign": "-- the database in .env is not managed by MacPanel, so it was NOT copied",
+  "joblog.deploy.db_copied": "-- database {a} copied before the migrations",
+  "joblog.deploy.db_nothing_new": "-- no new migrations, so the database was not copied",
+  "joblog.deploy.back": "== back to the previous version ==",
+  "joblog.deploy.back_done": "the code is back at the version of before this deploy",
+  "joblog.deploy.back_db": "note: the migrations may have changed the database. It was not put back; if needed, use Restore database in the deploy history",
+  "joblog.deploy.unhealthy": "the site answers HTTP {a} after the deploy, while it was {b} before",
+  "joblog.deploy.db_left": "note: the database was not put back",
+  "joblog.deploy.db_old": "the previous database contents were saved in {a}",
+
   // addsite.sh
   "joblog.site.apache_off": "note: Apache is not running yet (start it from Apps, or: lab service start httpd)",
 

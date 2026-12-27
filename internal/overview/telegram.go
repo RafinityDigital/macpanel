@@ -55,11 +55,11 @@ func loadTelegram(a *core.App) telegram {
 
 // tgError: what Telegram answered. moved is the new id of a group that became a supergroup.
 type tgError struct {
-	msg   string
+	err   error
 	moved int64
 }
 
-func (e *tgError) Error() string { return e.msg }
+func (e *tgError) Error() string { return e.err.Error() }
 
 // tgCall calls one method of the bot API and decodes "result" into out.
 func (x *notifyState) tgCall(token, method string, in, out any) error {
@@ -112,7 +112,7 @@ func (x *notifyState) tgCall(token, method string, in, out any) error {
 	case r.Code == 403:
 		return errors.New("bot tidak boleh menulis ke chat ini; tekan Start di bot atau masukkan lagi ke grupnya")
 	}
-	return &tgError{msg: "Telegram menolak: " + scrub(r.Description, token), moved: r.Parameters.Moved}
+	return &tgError{err: fmt.Errorf("Telegram menolak: %s", scrub(r.Description, token)), moved: r.Parameters.Moved} //nolint:staticcheck // a name
 }
 
 func (x *notifyState) tgSend(a *core.App, t telegram, title, body string) error {

@@ -90,6 +90,7 @@ export type GetPath =
   | `/api/sites/${string}/auth`
   | `/api/sites/${string}/config`
   | `/api/sites/${string}/deploy`
+  | `/api/sites/${string}/deploy/history`
   | `/api/sites/${string}/env`
   | `/api/sites/${string}/folder`
   | `/api/sites/${string}/hook`
@@ -99,6 +100,7 @@ export type GetPath =
   | `/api/sites/${string}/settings`
   | `/api/sites/${string}/ssl`
   | `/api/sites/${string}/stats`
+  | `/api/sites/${string}/traffic`
   | "/api/sys/disk"
   | "/api/sys/dns"
   | "/api/sys/drive/check"
@@ -119,6 +121,7 @@ export type GetPath =
   | "/api/updates/inventory"
   | "/api/updates/plan"
   | "/api/updates/self"
+  | "/api/waf"
   | "/api/warp"
   | "/api/warp/apps"
   | "/api/webrtc"
@@ -272,6 +275,7 @@ export type PostPath =
   | `/api/sites/${string}/config`
   | `/api/sites/${string}/deploy`
   | `/api/sites/${string}/deploy/key`
+  | `/api/sites/${string}/deploy/rollback`
   | `/api/sites/${string}/env`
   | `/api/sites/${string}/hook`
   | `/api/sites/${string}/hook/remove`
@@ -282,6 +286,7 @@ export type PostPath =
   | `/api/sites/${string}/restore`
   | `/api/sites/${string}/settings`
   | `/api/sites/${string}/ssl/renew`
+  | `/api/sites/${string}/waf`
   | `/api/sites/${string}/${string}`
   | "/api/sys/disk/recount"
   | "/api/sys/drive"
@@ -300,6 +305,8 @@ export type PostPath =
   | "/api/updates/auto"
   | "/api/updates/auto/ack"
   | "/api/updates/pin"
+  | "/api/waf/install"
+  | "/api/waf/ip"
   | "/api/warp/apps"
   | "/api/warp/connect"
   | "/api/warp/disconnect"

@@ -11,6 +11,7 @@ SITE_LIMIT_KB=${SITE_LIMIT_KB:-20480}; SITE_KEEP_KB=${SITE_KEEP_KB:-8192}
 LOGS=(
   /opt/homebrew/var/log/nginx/access.log
   /opt/homebrew/var/log/nginx/panel-timing.log
+  /opt/homebrew/var/log/nginx/macpanel-sites.log
   /opt/homebrew/var/log/nginx/error.log
   /opt/homebrew/var/log/netdata/collector.log
   /opt/homebrew/var/log/netdata/daemon.log

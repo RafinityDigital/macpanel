@@ -3,6 +3,7 @@
 import re
 import sys
 
+from labcli import deployhist, waf
 from labcli.core import LABBIN, OPS, PROTECTED, ROOT, die, sh, stream, tld
 from labcli.nginx import LABEL, cert, nginx_test, reload_error
 from labcli.projects import has_worker
@@ -58,6 +59,9 @@ def site_remove(name):
         if r.returncode:
             print(f"PERINGATAN: worker {name} belum berhenti (lab worker remove {name}): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
     rc = stream([str(OPS / "scripts/addsite.sh"), "--remove", name])
+    if not rc:
+        waf.forget(name)
+        deployhist.forget(name)
     return rc, app and has_worker(name)
 
 

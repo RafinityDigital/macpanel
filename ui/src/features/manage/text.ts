@@ -1,4 +1,4 @@
-import { localeTag, t } from "../../i18n";
+import { t } from "../../i18n";
 import { jobReason } from "../../jobs";
 import { sentence } from "../../ui";
 
@@ -62,17 +62,3 @@ export function confNote(note: string): string {
   return m ? t("manage.conf.n.restore", { id: m[1] }) : note;
 }
 
-/** "dari N baris terakhir log" -> a sentence in the UI language. */
-export function trafficNote(note: string): string {
-  const m = /(\d+) baris terakhir/.exec(note);
-  return m ? t("manage.traffic.lines", { n: Number(m[1]).toLocaleString(localeTag()) }) : note;
-}
-
-const LOG_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** The day in the nginx log is always in English ("24/Dec/2026") -> "24 Des" or "Dec 24", depending on the UI language. */
-export function logDay(day: string): string {
-  const m = /^(\d{2})\/([A-Z][a-z]{2})\/(\d{4})$/.exec(day);
-  const mon = m ? LOG_MONTHS.indexOf(m[2]) : -1;
-  return m && mon >= 0 ? new Date(Number(m[3]), mon, Number(m[1])).toLocaleDateString(localeTag(), { day: "numeric", month: "short" }) : day;
-}

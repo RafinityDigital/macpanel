@@ -114,6 +114,9 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(metricsSchema); err != nil {
 		return nil, err
 	}
+	if _, err := db.Exec(trafficSchema); err != nil {
+		return nil, err
+	}
 	if _, err := db.Exec(volSchema); err != nil {
 		return nil, err
 	}
