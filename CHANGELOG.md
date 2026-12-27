@@ -14,6 +14,7 @@ What changed for people who use the panel, newest version first.
 ### Fixed
 - With an accent color of your own, the line under the current tab could be almost invisible. It now follows the background in every style.
 - On small tablets, the tables of Docker apps and of Workers and cron no longer need sideways scrolling.
+- On the Apps page, the columns now start at the same place in every card, and the arrow that scrolls the tabs is in line with them.
 - On the WAF page, the two columns of the summary no longer touch.
 - In English, the descriptions of three PHP extensions were still in Indonesian.
 
