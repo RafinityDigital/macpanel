@@ -193,9 +193,10 @@ describe("DomainSection", () => {
     typeCustom("test");
     fireEvent.click(cont());
     await waitFor(() => expect(screen.getByText("untung.test")).toBeTruthy());
-    expect(document.activeElement).toBe(document.querySelector(".dom-steps"));
+    // The focus moves in an effect, which can run a moment after the text is on the screen.
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector(".dom-steps")));
     fireEvent.click(cont());
-    expect(document.activeElement).toBe(screen.getAllByRole("textbox")[0]);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole("textbox")[0]));
   });
 
   it("Finish from the old address: warned beforehand, and afterward there is a link to the new address that does not disappear by itself", async () => {
