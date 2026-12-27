@@ -103,13 +103,13 @@ html[data-skin="konsol"] .qa-ic { background: var(--raised); color: var(--text);
 html[data-skin="konsol"] .btn { font-weight: 500; }
 html[data-skin="konsol"] .btn:not(.btn-ghost, .btn-danger-ghost, :disabled) { box-shadow: var(--lift); }
 html[data-skin="konsol"] :is(.tab, .ftab) { border-bottom-width: 2px; font-weight: 500; }
-html[data-skin="konsol"] :is(.tab.on, .ftab.on) { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+html[data-skin="konsol"] :is(.tab.on, .ftab.on) { color: var(--text); font-weight: 600; border-bottom-color: var(--primary); }
 html[data-skin="konsol"] .seg { background: var(--raised); border-color: transparent; }
 html[data-skin="konsol"] .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line), var(--lift); }
 html[data-skin="konsol"] .chip { font-weight: 600; }
 html[data-skin="konsol"] .list-row { padding-block: 10px; }
 html[data-skin="konsol"] .tbl thead th { font-weight: 600; }
-html[data-skin="konsol"] .tbl :is(td, tbody th) { padding-block: 10px; }
+html[data-skin="konsol"] .tbl { --cell-y: 10px; }
 html:is([data-skin="konsol"], [data-skin="repo"], [data-skin="mainframe"])[data-theme="light"] .ring-warn .ring-val { stroke: #b98200; } /* a thick ring needs 3:1, not the darker brown that text needs */
 html[data-skin="konsol"] .big { font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
@@ -152,7 +152,7 @@ html[data-skin="repo"] .hero-facts dt { color: var(--muted); opacity: 1; font-we
 html[data-skin="repo"] :is(.hero-facts dd, .big) { font-variant-numeric: tabular-nums; }
 html[data-skin="repo"] :is(.page-head, .login-card) h1 { font-weight: 600; letter-spacing: 0; }
 /* The title bar of a box */
-html[data-skin="repo"] .card > .card-head { margin: calc(var(--card-pad) * -1) calc(var(--card-pad) * -1) 0; padding: 10px var(--card-pad); min-height: 56px; background: var(--bar); border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; }
+html[data-skin="repo"] .card > :is(.card-head, .kpi-h) { margin: calc(var(--card-pad) * -1) calc(var(--card-pad) * -1) 0; padding: 10px var(--card-pad); min-height: 56px; background: var(--bar); border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; }
 html[data-skin="repo"] .card > .card-head:only-child { margin-bottom: calc(var(--card-pad) * -1); border-bottom: 0; border-radius: 5px; }
 html[data-skin="repo"] .kpi-h { color: var(--text); }
 html[data-skin="repo"] :is(.card-title, .kpi-h) .icon { color: var(--muted); }
@@ -167,7 +167,7 @@ html[data-skin="repo"] .seg button.on { background: var(--surface); color: var(-
 html[data-skin="repo"] .chip { font-weight: 500; }
 html[data-skin="repo"] .list-row { padding-block: 10px; }
 html[data-skin="repo"] .tbl thead th { font-weight: 600; }
-html[data-skin="repo"] .tbl :is(td, tbody th) { padding-block: 10px; }
+html[data-skin="repo"] .tbl { --cell-y: 10px; }
 
 /* ================================================================
  * MAINFRAME: enterprise. Reason: tables and numbers are the content of this panel, and Carbon, the design system of IBM, is built for exactly that: square
@@ -197,7 +197,7 @@ html[data-skin="mainframe"][data-theme="dark"] {
 }
 html[data-skin="mainframe"] .side a[href^="#/"], html[data-skin="mainframe"] .side-collapse { font-weight: 400; }
 /* Marker of the current page: a bar on the left edge, as in the side menu of Carbon (marks a state, not decoration) */
-html[data-skin="mainframe"] .side a.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+html[data-skin="mainframe"] .side a.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: inset 3px 0 0 var(--primary); }
 html[data-skin="mainframe"] .brand-ic { background: var(--accent); color: var(--on-accent); }
 html[data-skin="mainframe"] .hero { background: var(--hero); color: var(--on-hero); border: 0; }
 html[data-skin="mainframe"] :is(.hero-title, .hero-facts dd, .big) { font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -209,20 +209,15 @@ html[data-skin="mainframe"] .qa-ic { background: none; color: var(--text); }
 html[data-skin="mainframe"] .btn { font-weight: 400; }
 html[data-skin="mainframe"] .tabs { gap: 0; background: var(--raised); border-bottom: 0; }
 html[data-skin="mainframe"] .tab { border-bottom: 0; margin-bottom: 0; font-weight: 400; }
-html[data-skin="mainframe"] .tab.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 2px 0 var(--accent); }
+html[data-skin="mainframe"] .tab.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 2px 0 var(--primary); }
 html[data-skin="mainframe"] .card .tab.on { background: var(--bg); }
 html[data-skin="mainframe"] .ftab { border-bottom-width: 2px; font-weight: 400; }
-html[data-skin="mainframe"] .ftab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+html[data-skin="mainframe"] .ftab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--primary); }
 html[data-skin="mainframe"] .seg { padding: 0; gap: 0; }
 html[data-skin="mainframe"] .seg button { font-weight: 400; }
 html[data-skin="mainframe"] .seg button.on { background: var(--text); color: var(--surface); }
 html[data-skin="mainframe"] .chip { font-weight: 400; }
-/* A filled table header needs space at both ends of a row (only at the ends, so that the table does not get wider) */
 html[data-skin="mainframe"] .tbl thead th { background: var(--raised); color: var(--text); font-weight: 600; border-bottom: 0; }
-html[data-skin="mainframe"] .tbl :is(thead th, tbody th, td) { padding-right: 10px; }
-html[data-skin="mainframe"] .tbl tr > :first-child { padding-left: var(--s3); }
-html[data-skin="mainframe"] .tbl tr > :last-child { padding-right: var(--s3); }
-html[data-skin="mainframe"] .tbl thead th:has(> .sr), html[data-skin="mainframe"] .tbl td:has(> .rowhit) { padding-left: var(--s3); padding-right: var(--s2); }
 
 /* ================================================================
  * TERAKOTA: clay of the Indonesian archipelago. A palette of earthenware and sogan brown gives warmth without pasted-on motifs, and the font Plus Jakarta Sans (designed in Indonesia) is used as the main voice. The dark brown sidebar is the anchor; the
@@ -256,7 +251,7 @@ html[data-skin="terakota"] .hero-title { font-weight: 700; letter-spacing: -.03e
 html[data-skin="terakota"] .page-head h1 { font-weight: 700; letter-spacing: -.03em; }
 html[data-skin="terakota"] .card-title { font-weight: 700; }
 html[data-skin="terakota"] .card-title .icon { color: var(--primary); }
-html[data-skin="terakota"] .tab.on { color: var(--text); border-bottom-color: var(--accent); }
+html[data-skin="terakota"] .tab.on { color: var(--text); border-bottom-color: var(--primary); }
 html[data-skin="terakota"] .tbl thead th { color: var(--muted); font-weight: 700; border-bottom: 1px solid var(--line); }
 html[data-skin="terakota"] .big { font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
@@ -299,4 +294,4 @@ html[data-skin="laut"] .page-head h1 { font-weight: 600; letter-spacing: -.02em;
 html[data-skin="laut"] .card-title { font-weight: 600; }
 html[data-skin="laut"] .tbl thead th, html[data-skin="laut"] .kpi-h, html[data-skin="laut"] .hero-facts dt { font-family: var(--mono); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
 html[data-skin="laut"] .tbl td.mono, html[data-skin="laut"] .mono { font-variant-numeric: tabular-nums; }
-html[data-skin="laut"] .tab.on { color: var(--text); border-bottom-color: var(--accent); }
+html[data-skin="laut"] .tab.on { color: var(--text); border-bottom-color: var(--primary); }

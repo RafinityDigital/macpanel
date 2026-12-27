@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { alertDetail, auditDetail, auditUser, errFromBody, errMsg, failReason, matchServerText, summaryLine, svcDesc } from "../serverText";
+import { alertDetail, auditDetail, auditUser, errFromBody, errMsg, failReason, matchServerText, phpExtLabel, summaryLine, svcDesc } from "../serverText";
 import { errText, ApiError } from "../api";
 import { jobLabel, jobSummary, lastLineText } from "../jobs";
 import { LOCALES, setLang } from "./index";
@@ -26,6 +26,19 @@ const ID_WORDS = /\b(tidak|gagal|harus|sudah|belum|untuk|dengan|ketik|ulang|hany
 
 describe("server texts in the bilingual UI", () => {
   afterEach(() => setLang("id"));
+
+  it("labels of PHP extensions with a description are translated (the English panel used to show \"serialisasi cepat\")", () => {
+    const src = readFileSync(join(repo, "cli/labcli/ext.py"), "utf8");
+    const labels = [...src.matchAll(/^ {4}"(\w+)": dict\(\s*label="([^"]+)"/gm)].map((m) => ({ name: m[1], label: m[2] }));
+    expect(labels.length).toBeGreaterThanOrEqual(10);
+    for (const e of labels.filter((x) => x.label.includes("("))) {
+      expect(LOCALES.id.messages[`dev.php.ext.${e.name}`], e.name).toBe(e.label);
+      expect(LOCALES.en.messages[`dev.php.ext.${e.name}`], e.name).toBeTruthy();
+    }
+    setLang("en");
+    expect(phpExtLabel({ name: "igbinary", label: "igbinary (serialisasi cepat)" })).toBe("igbinary (fast serialization)");
+    expect(phpExtLabel({ name: "baru", label: "Baru" })).toBe("Baru");
+  });
 
   it("every literal WriteError message in internal/** is known to the err.* dictionary and has an en translation", () => {
     let n = 0;

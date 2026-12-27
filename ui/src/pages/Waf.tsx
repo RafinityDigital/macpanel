@@ -57,14 +57,14 @@ export default function WafPage() {
             <div className="stack-l">
               <Card title={t("waf.sum.title")} icon={ShieldCheck}>
                 <div className="stack">
-                  <dl className="kpis">
+                  <dl className="kpis waf-sum">
                     <div><dt>{t("waf.sum.stopped")}</dt><dd>{n(sum.stopped)}</dd></div>
                     <div><dt>{t("waf.sum.seen")}</dt><dd>{n(sum.seen)}</dd></div>
                   </dl>
                   {sum.stopped + sum.seen === 0 ? (
                     <EmptyState kind="ok" compact title={t("waf.none.t")} desc={t("waf.none.d")} />
                   ) : (
-                    <div className="grid2">
+                    <div className="grid2 waf-sum">
                       <Counts title={t("waf.byRule")} rows={d.by_rule} label={ruleLabel} />
                       <Counts title={t("waf.byIp")} rows={d.by_ip.slice(0, 8)} label={(x) => x || t("waf.others")} mono />
                     </div>

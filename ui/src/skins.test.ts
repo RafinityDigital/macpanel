@@ -59,6 +59,20 @@ describe("accent colors always have safe contrast", () => {
       });
     }
   }
+  it("the marker of the current tab or page uses --primary, which follows the background, not --accent, which is kept exactly as chosen (lime was 1.1:1 on white)", () => {
+    const bad = skinsCss.split("\n").filter((l) => /(\.f?tab|\.side a)\.on/.test(l) && /(border-bottom-color:|inset)[^;]*var\(--accent\)/.test(l));
+    expect(bad).toEqual([]);
+    const weak: string[] = [];
+    for (const s of SKINS)
+      for (const mode of ["light", "dark"] as Mode[]) {
+        const k = skinTokens(s.id, mode);
+        for (const c of [null, ...ACCENTS.map((a) => a.hex)]) {
+          const mark = c ? accentTokens(c, k.bg, k.surface, mode === "dark").primary : k.primary;
+          for (const back of [k.bg, k.surface, k.raised]) if (contrast(mark, back) < 3) weak.push(`${s.id}/${mode} ${c ?? "bawaan"} di ${back} ${contrast(mark, back).toFixed(2)}`);
+        }
+      }
+    expect(weak).toEqual([]);
+  });
   it("a color that is already safe is not changed", () => {
     expect(readableOn("#111111", ["#ffffff"], false)).toBe("#111111");
   });
@@ -135,6 +149,11 @@ describe("table rules in the styles", () => {
   it("th selectors must be limited to thead: a th in tbody is the cell with the row name, not a column title (the black line defect)", () => {
     const bad = skinsCss.split("\n").filter((l) => /\.tbl\s+th\b/.test(l) && !/\.tbl\s+thead\s+th\b/.test(l));
     expect(bad).toEqual([]);
+  });
+  it("a style changes the row height through --cell-y, not through the padding of cells: on phones the rows become cards without padding (values used to sit 10px below their label)", () => {
+    const bad = skinsCss.split("\n").filter((l) => /\.tbl\b/.test(l) && !/thead/.test(l) && /padding/.test(l));
+    expect(bad).toEqual([]);
+    expect(baseCss).toMatch(/\.tbl \{ --cell-y: \d+px;/);
   });
 });
 

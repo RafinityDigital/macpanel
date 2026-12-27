@@ -146,6 +146,7 @@ select:not([multiple]) {
 
 /* page header and hero */
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s3); flex-wrap: wrap; }
+.page-head > :first-child:not(:only-child) { flex: 1 1 320px; min-width: 0; } /* a wide font wraps the description, it does not push the buttons below the title */
 .page-head h1 { font-size: var(--t-2xl); line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
 .page-head p { margin-top: var(--s1); color: var(--muted); font-size: var(--t-s); max-width: 68ch; }
 .page-actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
@@ -233,18 +234,19 @@ html:is([data-skin="konsol"], [data-skin="repo"])[data-theme="light"] .hero { --
 .sysinfo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 .sysinfo dt { color: var(--muted); font-size: var(--t-xs); font-weight: 600; } .sysinfo dd { font-size: var(--t-m); font-weight: 700; overflow-wrap: anywhere; }
 .tbl-wrap { overflow-x: auto; max-width: none; position: relative; margin: -4px calc(var(--s4) * -1); padding: 4px var(--s4); } /* 4 px top/bottom: button focus rings in edge rows are not clipped */
-.tbl { width: 100%; border-collapse: collapse; font-size: var(--t-s); }
+.tbl { --cell-y: 12px; width: 100%; border-collapse: collapse; font-size: var(--t-s); } /* a style changes --cell-y, never the padding: tables stacked on phones have none */
 .tbl th { text-align: left; font-size: var(--t-xs); font-weight: 700; color: var(--muted); padding: 10px var(--s3) 10px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.tbl td { padding: 12px var(--s3) 12px 0; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+.tbl td { padding: var(--cell-y) var(--s3) var(--cell-y) 0; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
 .tbl tr:last-child td, .tbl tbody tr:last-child th { border-bottom: 0; }
-.tbl tbody th { text-align: left; font-size: var(--t-s); font-weight: 600; color: var(--text); padding: 12px var(--s3) 12px 0; border-bottom: 1px solid var(--line-soft); white-space: normal; vertical-align: middle; }
+.tbl tbody th { text-align: left; font-size: var(--t-s); font-weight: 600; color: var(--text); padding: var(--cell-y) var(--s3) var(--cell-y) 0; border-bottom: 1px solid var(--line-soft); white-space: normal; vertical-align: middle; }
 .tbl-fixed { table-layout: fixed; }
 .tbl-fixed td, .tbl-fixed th { overflow-wrap: anywhere; }
 .tbl th:last-child, .tbl td:last-child { padding-right: 0; }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); } }
 /* Stacked tables (rows become blocks aligned with the card content, without side padding): a row highlight would stick to the text, so it is turned off.
    Add new stacked tables here, with the same breakpoint as their stacking rule. */
-@media (hover: hover) and (pointer: fine) and (max-width: 760px) { :is(.app-table, .lv-table) tbody tr:hover, .lv-table tr:hover { background: none; } }
+@media (hover: hover) and (pointer: fine) and (max-width: 760px) { .app-table tbody tr:hover { background: none; } }
+@media (hover: hover) and (pointer: fine) { @container main (max-width: 740px) { .lv-table tbody tr:hover { background: none; } } }
 @media (hover: hover) and (pointer: fine) { @container main (max-width: 720px) { .tbl-stack tbody tr:hover { background: none; } } }
 @media (hover: hover) and (pointer: fine) and (max-width: 1279px) { .svc-table tbody tr:hover { background: none; } }
 .tbl .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -592,16 +594,17 @@ textarea.mono { width: 100%; }
 
 /* Tables in a narrow card (sidebar + <1280px): a slimmer action column; secondary columns (.col-low, e.g. Source) are hidden so that the table fits without
    being cut off; their content is on the detail page */
+@container main (max-width: 1040px) { .cell-trunc { max-width: 240px; } } /* just wide enough for all columns: a wide font needs this room */
 @media (max-width: 1279.98px) {
   .tbl td.cell-end { min-width: 150px; }
   .cell-trunc { max-width: 150px; }
   .tbl-fixed { min-width: 0; }
 }
-/* The width of .main, not of the window: a collapsed sidebar makes room for this column. */
-@media (min-width: 761px) { @container main (max-width: 983.98px) { .tbl .col-low { display: none; } } }
+/* The width of .main, not of the window: a collapsed sidebar makes room for this column. 753 px: below it .main is 720 px or less and the tables are stacked. */
+@media (min-width: 753px) { @container main (max-width: 983.98px) { .tbl .col-low { display: none; } } }
 /* The command of a task goes below its name while the command column is hidden, so that no width hides what is being run. */
 .task-cmd { display: none; margin-top: 2px; font-weight: 400; overflow-wrap: anywhere; }
-@media (min-width: 761px) { @container main (max-width: 983.98px) { .task-cmd { display: block; } } }
+@media (min-width: 753px) { @container main (max-width: 983.98px) { .task-cmd { display: block; } } }
 .sched-note { display: grid; gap: var(--s1); }
 .bks-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); }
 .bks-note p { flex: 1 1 280px; margin: 0; }
@@ -797,6 +800,7 @@ textarea.mono { width: 100%; }
 
 /* Docker app table: name + description + labels in one cell, secondary columns are hidden on narrow screens */
 .app-table th[scope=row] { font-weight: 600; min-width: 220px; }
+@container main (max-width: 520px) { .app-table th[scope=row] { min-width: 170px; } } /* a small tablet with the menu open */
 .app-name { display: inline-flex; align-items: center; gap: var(--s2); }
 .app-desc { display: block; font-weight: 400; margin-top: var(--s1); max-width: 62ch; }
 .app-tags { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
@@ -856,8 +860,8 @@ textarea.mono { width: 100%; }
 .lv-table td .btn-ghost { margin-left: -10px; }
 .lv-table th[scope=row] { min-width: 200px; white-space: nowrap; }
 .lv-table td { min-width: 220px; }
-@media (max-width: 760px) {
-  /* Narrow screens: one project = one stacked block, column labels through data-label (no sideways scrolling) */
+@container main (max-width: 740px) {
+  /* Narrow page (also a tablet with the menu open): one project = one stacked block, column labels through data-label (no sideways scrolling) */
   .lv-table { min-width: 0; margin-inline: 0; width: 100%; }
   .lv-table thead { display: none; }
   .lv-table, .lv-table tbody, .lv-table tr, .lv-table th, .lv-table td { display: block; min-width: 0; width: 100%; }
@@ -1643,6 +1647,7 @@ html { text-size-adjust: 100%; }
 .cols-bar { flex: 1; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line-soft); }
 .cols-bar > span { width: 100%; background: var(--primary); border-radius: 3px 3px 0 0; }
 .cols-x { height: 1.4em; font-size: var(--t-xs); color: var(--muted); white-space: nowrap; }
+.waf-sum { column-gap: var(--s5); } /* the numbers at the end of the left column must not touch the names of the right one */
 .waf-hit > :first-child { flex: 1 1 320px; } .waf-hit .btn { flex: none; }
 .waf-site > b { flex: 1 1 160px; }
 .waf-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); }

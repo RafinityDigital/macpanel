@@ -281,5 +281,8 @@ export const auditUser = (user: string) => (has(`audit.user.${user}`) ? t(`audit
 
 export interface AppText { id: string; desc: string; notes?: string }
 /** Apps of the built-in catalog: description and notes through the id; apps from other catalog sources use their original text. */
+/** The label of a PHP extension comes from the CLI in Indonesian ("igbinary (serialisasi cepat)"). */
+export const phpExtLabel = (e: { name: string; label: string }) => (has(`dev.php.ext.${e.name}`) ? t(`dev.php.ext.${e.name}`) : e.label);
+
 export const appDesc = (a: AppText) => (has(`docker.app.${a.id}.d`) ? t(`docker.app.${a.id}.d`) : a.desc);
 export const appNotes = (a: AppText) => (a.notes && has(`docker.app.${a.id}.n`) ? t(`docker.app.${a.id}.n`) : (a.notes ?? ""));

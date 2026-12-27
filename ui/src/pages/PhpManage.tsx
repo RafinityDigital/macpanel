@@ -9,6 +9,7 @@ import { splitLog } from "../features/logs/model";
 import { useJobActive } from "../features/manage/busy";
 import { cfgHint } from "../features/manage/text";
 import { t, useT } from "../i18n";
+import { phpExtLabel } from "../serverText";
 
 interface Ext {
   name: string;
@@ -90,7 +91,7 @@ function Extensions({ v }: { v: string }) {
       setErr(errText(x));
     }
   };
-  const managed = (q.data?.managed ?? []).filter((m) => m.name);
+  const managed = (q.data?.managed ?? []).filter((m) => m.name).map((m) => ({ ...m, label: phpExtLabel(m) }));
   const pending = Object.fromEntries(managed.map((m) => [m.name, !!sent[m.name] || (["install", "remove", "enable", "disable"] as const).some((a) => jobActive(t(`dev.php.extJob.${a}`, { label: m.label, v })))]));
   const builtin = q.data?.builtin ?? [];
   const q2 = term.trim().toLowerCase();
