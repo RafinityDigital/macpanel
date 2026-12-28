@@ -86,10 +86,11 @@
     const r = el.getBoundingClientRect();
     if ((r.right > VW + 1 || r.left < -1) && offN++ < 8) out.push(`OFF-SCREEN ${name(el)} (${Math.round(r.left)}..${Math.round(r.right)} of ${VW})`);
   }
-  // 6) stacked tables (.tbl-stack on a phone): the content of a row must line up with the content of the card (same left/right padding)
+  // 6) stacked tables (.tbl-stack on a phone): the content of a row must line up with the content of the card (same left/right padding). The text of an article
+  //    is narrower than its card on purpose, so there the article counts.
   for (const tr of document.querySelectorAll(".tbl-stack tbody tr")) {
     if (!vis(tr) || getComputedStyle(tr).display === "table-row") continue;
-    const card = tr.closest(".fold-body, .card, .modal-body");
+    const card = tr.closest(".fold-body, .docs-body, .card, .modal-body");
     if (!card) continue;
     const cr = card.getBoundingClientRect(), cs = getComputedStyle(card);
     const inL = cr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
@@ -121,7 +122,13 @@
     // touch targets < 44 px and inputs < 16 px (Safari zooms the page on focus)
     const small = [...root.querySelectorAll("button, .btn, [role=tab], select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden])")]
       .filter((e) => vis(e) && !e.closest(".sr,[aria-hidden=true]") && e.getBoundingClientRect().height < 43.5 && !e.classList.contains("switch") && !e.closest("label"));
-    for (const e of small.slice(0, 8)) out.push(`SMALL-TARGET ${name(e)} (${Math.round(e.getBoundingClientRect().height)}px)`);
+    // links that stand on their own; a link in the middle of a sentence is as tall as its line on purpose
+    const alone = [...document.querySelectorAll(".side a[href], header a[href], .main a[href], .proc-pop a[href]")].filter((e) => {
+      if (!vis(e) || e.closest(".sr,[aria-hidden=true]") || e.getBoundingClientRect().height >= 43.5) return false;
+      const around = (e.parentElement.innerText || "").trim().length - (e.innerText || "").trim().length;
+      return getComputedStyle(e).display !== "inline" || around <= 3;
+    });
+    for (const e of [...small.slice(0, 8), ...alone.slice(0, 8)]) out.push(`SMALL-TARGET ${name(e)} (${Math.round(e.getBoundingClientRect().height)}px)`);
     const zoom = [...document.querySelectorAll("input, select, textarea")].filter((e) => vis(e) && !/checkbox|radio|color|range|hidden/.test(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16);
     if (zoom.length) out.push(`INPUT-ZOOM ${zoom.length} fields < 16px, e.g. ${name(zoom[0])} (${getComputedStyle(zoom[0]).fontSize})`);
   }

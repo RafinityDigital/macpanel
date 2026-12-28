@@ -8,7 +8,12 @@ vi.hoisted(() => {
 });
 // This tests the shell, not the contents of the pages.
 vi.mock("./pages/Overview", () => ({ default: () => <h1>Ringkasan</h1> }));
-vi.mock("./pages/Sites", () => ({ default: ({ sub }: { sub: string }) => <h1>situs [{sub}]</h1> }));
+vi.mock("./pages/Sites", () => ({
+  default: ({ sub, tab }: { sub: string; tab?: string }) => {
+    if (tab === "rusak") throw new Error("tab ini gagal digambar");
+    return <h1>situs [{sub}]</h1>;
+  },
+}));
 
 import App from "./App";
 import { setLang } from "./i18n";
@@ -69,6 +74,15 @@ describe("Address", () => {
     expect(document.querySelector(".main")!.textContent).toContain("#/tidak-ada");
     expect(screen.getByRole("link", { name: "Buka Ringkasan" }).getAttribute("href")).toBe("#/ringkasan");
     expect(document.querySelector(".side [aria-current]")).toBeNull();
+  });
+  it("a tab that failed to draw does not keep the other tabs of the same site closed", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await open("#/website/toko/rusak");
+    expect(document.querySelector(".main [role=alert]")!.textContent).toContain("tab ini gagal digambar");
+    await goto("#/website/toko/log");
+    expect(document.querySelector(".main [role=alert]")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("situs [toko]");
+    log.mockRestore();
   });
   it("the document title follows the page", async () => {
     await open("");

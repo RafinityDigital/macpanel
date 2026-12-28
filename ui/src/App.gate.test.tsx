@@ -174,6 +174,22 @@ describe("Sign-in", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/Waktu untuk memasukkan kode sudah habis/);
   });
 
+  it("the cursor is in the code field after pressing Next, also with the mouse: the pressed button is gone by then", async () => {
+    routes["/api/me"] = OUT;
+    routes["/api/auth/login"] = [200, { need_totp: true, csrf: "x" }];
+    render(<App />);
+    await flush();
+    type("Nama pengguna", "tamu");
+    type("Kata sandi", "benar");
+    const next = screen.getByRole("button", { name: "Lanjut ke kode" });
+    next.focus();
+    fireEvent.click(next);
+    await flush();
+    expect(document.activeElement).toBe(screen.getByLabelText("Kode 6 digit atau kode recovery"));
+    fireEvent.click(screen.getByRole("button", { name: "Kembali" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Nama pengguna"));
+  });
+
   it("a wrong code stays in the code field", async () => {
     await toCode();
     routes["/api/auth/totp"] = [401, { error: "kode salah", code: "err.auth.wrong_code" }];

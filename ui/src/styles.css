@@ -527,6 +527,8 @@ textarea.mono { width: 100%; }
 
 /* Touch screens: 44px targets. Desktop with a mouse: 36px, so that tables do not get too tall. */
 @media (pointer: coarse) { :root { --ctl: 44px; } .btn-sm, .seg button, .tab, .btn-icon { min-height: 44px; } .btn-icon { min-width: 44px; } }
+/* Links and checkboxes that stand on their own: also on a tablet, which is wider than the 760 px of the phone rules. */
+@media (pointer: coarse) { .row-link, .proc-head > a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; } .rowhit { min-height: 44px; } .proc-head > a { margin-block: -12px; } .side a[href^="#/"], .side-collapse { min-height: 44px; } .side a.side-ver { display: flex; align-items: center; } .alert-link { min-height: 44px; align-content: center; } }
 /* Machine health: compact grid */
 .health-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s3); }
 .health-item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); min-width: 0; background: var(--surface); }
@@ -1679,12 +1681,17 @@ html { text-size-adjust: 100%; }
 .an-grid { column-gap: var(--s5); row-gap: var(--s5); align-items: start; }
 .an-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); } .an-kpis > div > p { margin: 0; }
 .an-tbl :is(th, td):not(:first-child) { text-align: right; } .an-kpis dd.bad, .an-tbl td.bad { color: var(--bad); }
-.an-req > :first-child { flex: 1 1 320px; min-width: 0; } .an-req > :last-child { flex: none; }
+.an-req > :first-child { flex: 1 1 320px; min-width: 0; } .an-req > :last-child { flex: 0 1 auto; } /* may shrink: on a 320 px screen the chips wrap, they do not leave the card */
 .an-bar, .an-clear-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
 .an-clear { padding-top: var(--s4); border-top: 1px solid var(--line-soft); }
 .an-clear-row { justify-content: flex-start; align-items: flex-end; } .an-clear-row > .field { flex: 1 1 260px; max-width: 420px; }
 .waf-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s2) var(--s3); max-height: 220px; overflow-y: auto; }
 .cols-x { height: 1.4em; font-size: var(--t-xs); color: var(--muted); white-space: nowrap; }
+/* Exactly seven columns, each with a date of 40 px, in columns of 34 px: every other date stays. Longer periods already leave dates out (Bars.tsx). */
+@container main (max-width: 340px) { .cols li:first-child:nth-last-child(7) ~ li:nth-child(even) .cols-x { visibility: hidden; } .cols li:nth-child(7):last-child .cols-x { align-self: flex-end; } }
+/* 90 days are always 13 weeks: the last column carries a date that is wider than the column, so it ends at the edge of the chart instead of outside the card. */
+@container main (max-width: 800px) { .cols li:nth-child(13):last-child .cols-x { align-self: flex-end; } }
+@container main (max-width: 460px) { .cols li:first-child:nth-last-child(13) ~ li:nth-child(11) .cols-x { visibility: hidden; } }
 .waf-sum { column-gap: var(--s5); } /* the numbers at the end of the left column must not touch the names of the right one */
 .waf-hit > :first-child { flex: 1 1 320px; } .waf-hit .btn { flex: none; }
 .waf-site > .row { flex: 1 1 160px; }

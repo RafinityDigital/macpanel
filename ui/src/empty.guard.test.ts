@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { LOCALES } from "./i18n";
 
 // Guard for empty states: every empty list uses EmptyState (kind + title + description + action), not a bare gray sentence.
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? (n === "i18n" ? [] : walk(join(d, n))) : n.endsWith(".tsx") && !n.includes(".test.") ? [join(d, n)] : []));
@@ -38,6 +39,17 @@ describe("empty states use EmptyState", () => {
         if (/<div className="state"><p className="muted">/.test(l)) bad.push(`${f}:${i + 1}: kotak .state polos`);
       });
     }
+    expect(bad).toEqual([]);
+  });
+
+  it("the description of an empty state does not repeat its title", () => {
+    const bad: string[] = [];
+    for (const f of files)
+      for (const m of read(f).matchAll(/title(?:=\{|: )t\("([^"]+)"\)\}?,? desc(?:=\{|: )t\("([^"]+)"\)/g))
+        for (const l of Object.values(LOCALES)) {
+          const [title, desc] = [l.messages[m[1]] ?? "", l.messages[m[2]] ?? ""];
+          if (title && desc.startsWith(title.replace(/\.$/, ""))) bad.push(`${f}: ${m[2]}`);
+        }
     expect(bad).toEqual([]);
   });
 
