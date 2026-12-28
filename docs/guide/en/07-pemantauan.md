@@ -43,7 +43,7 @@ The menu **Analytics** shows the visits to all sites at once; the tab **Traffic*
 - The **country** is only known for visitors through public access, because Cloudflare names it.
 - **Browser, system, device and bot** are read from the name that the browser sends, which can be faked.
 - The **comparison** with the period before uses the same hours, and appears only when that period was recorded.
-- A site whose WAF rules are **Off** is not recorded.
+- Every site is recorded, also one whose WAF rules are **Off**. Paused sites and MacPanel itself are not.
 
 ### How long logs are kept, and deleting them
 The card **Storage of the visit logs** at the bottom of the Analytics page sets how long records are kept:

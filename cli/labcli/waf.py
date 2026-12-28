@@ -8,7 +8,8 @@ every site is covered. The settings are in guard/guard.json.
 The same two files carry the pages that nginx shows itself (pages.py). The patterns look at the address and
 the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
 
-What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, also where the rules only watch."""
+What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, whatever the mode of a site is: the
+mode is about the rules only. What was decided for one site goes before what was decided for all of them."""
 
 import contextlib
 import fcntl
@@ -30,9 +31,10 @@ DIR = nginx.GUARD
 STATE = DIR / "guard.json"
 LOG = "/opt/homebrew/var/log/nginx/macpanel-sites.log"
 SITE_RE = re.compile(nginx.LABEL)
-MODES = ("log", "block", "off")
+MODES = ("log", "block", "off")  # of the rules; a site where nothing at all is looked at (the panel, a paused site) is "out" in the generated file
 RATES = (2, 5, 10, 20, 50)  # requests per second and visitor; nginx needs one zone for each
 MAX_IPS = 1000
+COPY_RE = re.compile(r"guard\.json\.rusak-[0-9-]+")  # a settings file that could not be read
 KINDS = ("ua", "path", "country")  # what can be blocked besides addresses
 MAX_BLOCKS = 200
 # The panel is never covered: a rule or a blocked address must not lock its owner out.
@@ -66,7 +68,9 @@ def load():
     for x in d.get("blocks") or []:
         with contextlib.suppress(ValueError, TypeError, AttributeError, KeyError):
             blocks.append(block(x["kind"], x["value"], x.get("act") == "only") | about(x))
-    return {"sites": clean, "ips": ips, "blocks": blocks, "pages": own_pages(d.get("pages"))}
+    told = str(d.get("damaged") or "")
+    bad = damaged() or (told if COPY_RE.fullmatch(told) and (DIR / told).exists() else "")
+    return {"sites": clean, "ips": settled(ips), "blocks": settled(blocks), "pages": own_pages(d.get("pages")), "damaged": bad}
 
 
 def own_pages(d):
@@ -115,6 +119,24 @@ def block(kind, value, only=False):
         raise ValueError("jenis blokir: ua, path, atau country")
     act = "only" if only and kind == "country" else "deny"
     return {"id": hashlib.sha256(f"{kind}|{act}|{v.lower()}".encode()).hexdigest()[:12], "kind": kind, "act": act, "value": v}
+
+
+def settled(entries):
+    """The list with one decision per site for the same address, browser, page or country: the last one. An entry for all sites and those for chosen sites stand
+    next to each other; the ones for chosen sites that say the same become one."""
+    out = {}
+    for new in entries:
+        key = (new.get("kind"), (new.get("value") or new["ip"]).lower())
+        chosen, rows = {*new["sites"]}, []
+        for x in out.pop(key, []):
+            if bool(x["sites"]) != bool(chosen):
+                rows.append(x)
+            elif x["sites"] and x["act"] == new["act"]:
+                new = new | {"sites": sorted({*x["sites"], *new["sites"]}), "note": new["note"] or x["note"]}
+            elif left := [n for n in x["sites"] if n not in chosen]:
+                rows.append(x | {"sites": left})
+        out[key] = [*rows, new]
+    return [x for rows in out.values() for x in rows]
 
 
 def site(state, name):
@@ -186,14 +208,17 @@ def block_maps(blocks):
         'map "$server_name|$http_cf_ipcountry" $mp_cc { default ""; "~\\.public\\.invalid\\|(?<mp_c2>[A-Z][A-Z0-9])$" $mp_c2; }',
         'map "$server_name|$mp_cc" $mp_bc {',
         '    default "";',
-        *(f'    "~{w}{x["value"]}$" country;' for x in of("country") for w in where(x)),
     ]
+    # nginx takes the first line that fits, so what was decided for a site itself is written before what holds for all of them.
+    refuse = lambda chosen: [f'    "~{w}{x["value"]}$" country;' for x in of("country") if bool(x["sites"]) == chosen for w in where(x)]
+    out += refuse(True)
     lists = {n: "|".join(sorted({x["value"] for x in rows})) for n, rows in scoped(of("country", "only")).items()}
     everywhere = lists.pop("", "")
     for n, own in sorted(lists.items()):  # a site with a list of its own goes by that one
         out.append(f'    "~^{names(n)}[^|]*\\|(?!(?:{own})$)." country;')
+    out += [f'    "~^{g}" "";' for g in groups(lists)]
+    out += refuse(False)
     if everywhere:
-        out += [f'    "~^{g}" "";' for g in groups(lists)]
         out.append(f'    "~^[^|]*\\|(?!(?:{everywhere})$)." country;')
     # $uri is the address as nginx resolves it: decoded, without // and /../. Files on a Mac are found in capitals too, and /index.php/admin is /admin for Laravel.
     page = lambda v: ".*".join(re.escape(decoded(p)) for p in v.split("*"))
@@ -225,7 +250,7 @@ def http_conf(state, paused=None):
         *block_maps(state["blocks"]),
         "map $server_name $mp_mode {",
         "    default log;",
-        *(f'    "~^{g}" off;' for g in groups([*UNTOUCHED, *paused])),  # someone who sees that a site is paused is no visit
+        *(f'    "~^{g}" out;' for g in groups([*UNTOUCHED, *paused])),  # someone who sees that a site is paused is no visit
         *(f'    "~^{g}" {m};' for m in ("block", "off") for g in groups(pick(lambda s, m=m: s["mode"] == m))),
         "}",
     ]
@@ -237,7 +262,7 @@ def http_conf(state, paused=None):
     out += [
         'map "$mp_mode|$mp_ip|$mp_b|$mp_r%d" $mp_verdict {' % (len(RULES) - 1),
         '    default "";',
-        r'    "~^off\|" "";',
+        r'    "~^out\|" "";',
         r'    "~\|allow\|" "";',
         r'    "~\|deny\|" ip;',
         r'    "~\|none\|(?<mp_kind>country|path|ua)\|" $mp_kind;',
@@ -251,7 +276,7 @@ def http_conf(state, paused=None):
         # Inertia sends the next page as JSON; its partial reloads are no new page.
         'map "$sent_http_content_type|$sent_http_x_inertia|$http_x_inertia_partial_component" $mp_html { default 0; "~*^text/html" 1; "~*\\|true\\|$" 1; }',
         # Port 80 only sends people on to https, the panel looks at every site twice a minute, and the owner looks at an error page: none of them is a visit.
-        'map "$mp_peek|$mp_mode|$server_port|$http_user_agent" $mp_log { default 1; "~^[^|]" 0; "~^\\|off\\|" 0; "~^\\|[a-z]+\\|80\\|" 0; "~\\|panel-probe$" 0; }',
+        'map "$mp_peek|$mp_mode|$server_port|$http_user_agent" $mp_log { default 1; "~^[^|]" 0; "~^\\|out\\|" 0; "~^\\|[a-z]+\\|80\\|" 0; "~\\|panel-probe$" 0; }',
         *pages.http_lines(names, groups, state.get("pages") or {}, list(paused)),
     ]
     real = r"\|(?!127\.0\.0\.1$|::1$).+$"  # what runs on this Mac is never slowed down
@@ -439,8 +464,7 @@ def apply(state, always=False):
                 kept[f].replace(f)
 
     now = time.strftime("%Y%m%d-%H%M%S")
-    if damaged():
-        STATE.with_name(f"guard.json.rusak-{now}").write_bytes(old[STATE])
+    keep_damaged()
     if main in new:
         main.with_name(f"nginx.conf.bak.{now}").write_bytes(old[main])
     for f in late:  # next to nginx.conf: everything in sites/ that ends in .conf is loaded
@@ -472,13 +496,31 @@ def apply(state, always=False):
 
 
 def damaged():
-    """guard.json is there, but it is no settings file: load() starts from nothing then, so apply() keeps a copy of it."""
-    try:
-        return not isinstance(json.loads(STATE.read_text()), dict)
-    except OSError:
-        return False
-    except ValueError:
-        return True
+    """guard.json is there, but it is no settings file: load() starts from nothing then. Returns the name for a copy of it, with the time of the file, or ""."""
+    with contextlib.suppress(OSError):
+        with contextlib.suppress(ValueError):
+            if isinstance(json.loads(STATE.read_text()), dict):
+                return ""
+        return time.strftime("guard.json.rusak-%Y%m%d-%H%M%S", time.localtime(STATE.stat().st_mtime))
+    return ""
+
+
+def keep_damaged():
+    """Under its own name only when it is whole: half a copy on a full disk would pass for one, and the next change replaces the original."""
+    if (name := damaged()) and not (DIR / name).exists():
+        part = DIR / f".{name}.{os.getpid()}"
+        try:
+            shutil.copy2(STATE, part)
+            part.replace(DIR / name)
+        finally:
+            part.unlink(missing_ok=True)
+
+
+def refilled(s):
+    """The owner fills the list again, so the warning about the damaged file has done its work. No copy yet means that this very change found the damage: status()
+    makes one when it shows the warning, and without that nobody would hear of it."""
+    if (DIR / s["damaged"]).exists():
+        s["damaged"] = ""
 
 
 def install(always=False):
@@ -537,22 +579,26 @@ def set_site(a):
 
 
 def entry(a):
-    return {"sites": sorted({known(n) for n in a.site or []}), "note": note(a.note), "at": int(time.time())}
+    """A site that is gone can still be named in the list, and has to come off it."""
+    return {"sites": sorted({n if a.what == "remove" else known(n) for n in a.site or []}), "note": note(a.note), "at": int(time.time())}
 
 
-def with_sites(new, old):
-    """The same entry for more sites: they add up. Replacing it would open the first site again without a word. A change between all sites and some is a choice."""
-    if old and old["act"] == new["act"] and old["sites"] and new["sites"]:
-        return new | {"sites": sorted({*old["sites"], *new["sites"]}), "note": new["note"] or old["note"]}
-    return new
-
-
-def without(old, sites):
-    """What is left of an entry: [] or a list with the entry for its other sites. None when it does not hold for these sites by name."""
-    if not old or (sites and not {*sites} & {*old["sites"]}):
-        return None
-    left = [n for n in old["sites"] if n not in sites] if sites else []
-    return [old | {"sites": left}] if left else []
+def without(entries, kind, value, sites):
+    """The list without this one: what holds for these sites by name, or without names the entry for all sites. Never another one in its place: that would open a
+    site that nobody asked about."""
+    found = [x for x in entries if (x.get("kind"), (x.get("value") or x["ip"]).lower()) == (kind, value.lower())]
+    hit = [x for x in found if ({*sites} & {*x["sites"]} if sites else not x["sites"])]
+    if found and not hit and not sites:
+        die(f"{value} hanya ada di daftar untuk situs tertentu; sebutkan situsnya: {', '.join(sorted({n for x in found for n in x['sites']}))}")
+    if not hit:
+        die(f"{value} tidak ada di daftar")
+    out = []
+    for x in entries:
+        if x not in hit:
+            out.append(x)
+        elif left := [n for n in x["sites"] if n not in sites]:
+            out.append(x | {"sites": left})
+    return out
 
 
 def set_ip(a):
@@ -565,17 +611,13 @@ def set_ip(a):
     new = {"ip": ip, "act": "allow" if a.what == "allow" else "deny", **entry(a)}
 
     def f(s):
-        rest, old = [x for x in s["ips"] if x["ip"] != ip], next((x for x in s["ips"] if x["ip"] == ip), None)
         if a.what == "remove":
-            left = without(old, new["sites"])
-            if left is None:
-                die(f"{ip} tidak ada di daftar")
-            rest += left
-        elif len(rest) >= MAX_IPS:
+            s["ips"] = without(s["ips"], None, ip, new["sites"])
+            return
+        s["ips"] = settled([*s["ips"], new])
+        if len(s["ips"]) > MAX_IPS:
             die(f"daftar IP penuh (maksimal {MAX_IPS})")
-        else:
-            rest.append(with_sites(new, old))
-        s["ips"] = rest
+        refilled(s)
 
     change(f)
     if a.what == "block":
@@ -594,19 +636,13 @@ def set_rule(a):
     new |= entry(a)
 
     def f(s):
-        # The same country cannot be refused and be one of those let in.
-        same = lambda x: (x["kind"], x["value"].lower()) == (new["kind"], new["value"].lower())
-        rest, old = [x for x in s["blocks"] if not same(x)], next(filter(same, s["blocks"]), None)
         if a.what == "remove":
-            left = without(old, new["sites"])
-            if left is None:
-                die(f"{new['value']} tidak ada di daftar")
-            rest += left
-        elif len(rest) >= MAX_BLOCKS:
+            s["blocks"] = without(s["blocks"], new["kind"], new["value"], new["sites"])
+            return
+        s["blocks"] = settled([*s["blocks"], new])
+        if len(s["blocks"]) > MAX_BLOCKS:
             die(f"daftar blokir penuh (maksimal {MAX_BLOCKS})")
-        else:
-            rest.append(with_sites(new, old))
-        s["blocks"] = rest
+        refilled(s)
 
     change(f)
     if a.what == "remove":
@@ -633,14 +669,19 @@ def forget(name):
 
 def status(as_json):
     s = load()
+    with contextlib.suppress(OSError):  # a full disk; the file itself is still there then
+        keep_damaged()
     have = sorted({p.name.split(".conf")[0] for p in site_files()})
     late = {p.name.split(".conf")[0] for p in uncovered()}
     on = (DIR / "server.conf").exists() and nginx.NGINX_CONF.exists() and INCLUDE_HTTP in nginx.NGINX_CONF.read_text()
     d = {"on": on, "log": LOG, "rates": list(RATES), "sites": [{"name": n, **site(s, n), "covered": n not in late} for n in have], "ips": s["ips"], "blocks": s["blocks"]}
+    d["damaged"] = s["damaged"] and str(DIR / s["damaged"])
     if as_json:
         print(json.dumps(d))
         return
     print("WAF: " + ("on" if on else "off (lab waf install)"))
+    if d["damaged"]:
+        print(f"Pengaturan lama rusak dan tidak terbaca. Isi lagi daftar blokirnya; salinan yang lama: {d['damaged']}")
     for x in d["sites"]:
         print(f"{x['name']:40} {x['mode']:6} {str(x['rate']) + '/dtk' if x['rate'] else '-':8} {'login' if x['login'] else '-':6}{'' if x['covered'] else ' belum dijaga: lab waf install'}".rstrip())
     for x in d["ips"]:

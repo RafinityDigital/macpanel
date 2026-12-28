@@ -321,8 +321,8 @@ def firewall(machine, session, api, password):
     check(k == 403 and "You cannot open this page" in body and "MacPanel" not in body, "a refused visitor gets a page with a number, and no word about the panel")
     row = api.must("GET", f"/api/waf/request?id={number}")["row"]
     check(row["ip"] == "203.0.113.9" and row["path"] == "/closed" and row["rule"] == "path", "the number leads to the reason")
-    for kind, value in (("path", "/closed"), ("ua", "e2e")):
-        api.must("POST", "/api/waf/rule", {"action": "remove", "kind": kind, "value": value})
+    for kind, value, where in (("path", "/closed", ["stays"]), ("ua", "e2e", [])):
+        api.must("POST", "/api/waf/rule", {"action": "remove", "kind": kind, "value": value, "sites": where})
     wait_for(lambda: code("/closed") != 403, "and is open again")
     api.must("POST", "/api/sites/stays/maintenance", {"on": True, "note": "Back at <10>"})
     wait_for(lambda: visit("/")[0] == 503 and "Back at &lt;10&gt;" in visit("/")[2], "visitors see the maintenance page with its text")

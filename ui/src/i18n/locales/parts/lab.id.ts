@@ -678,6 +678,7 @@ const lab: Record<string, string> = {
   "lab.waf.too_big": "rentang ini terlalu besar untuk diblokir",
   "lab.waf.own": "alamat Mac ini sendiri tidak bisa diblokir",
   "lab.waf.not_listed": "{a} tidak ada di daftar",
+  "lab.waf.only_sites": "{a} hanya ada di daftar untuk situs tertentu; sebutkan situsnya: {b}",
   "lab.waf.full": "daftar IP penuh (maksimal {a})",
   "lab.waf.no_sites": "nginx.conf tidak memuat nginx/sites/*.conf; tambahkan sendiri di atasnya: {a}",
   "lab.undo.nginx_back": "dibatalkan; pengaturan nginx dikembalikan",

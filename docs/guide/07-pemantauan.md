@@ -43,7 +43,7 @@ Menu **Analitik** menampilkan kunjungan ke semua situs sekaligus; tab **Trafik**
 - **Negara** hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
 - **Browser, sistem, perangkat, dan bot** dibaca dari nama yang dikirim browsernya, yang bisa dipalsukan.
 - **Perbandingan** dengan periode sebelumnya memakai jam yang sama, dan hanya muncul bila periode itu memang tercatat.
-- Situs yang aturan WAF-nya **Mati** tidak tercatat.
+- Semua situs tercatat, juga yang aturan WAF-nya **Mati**. Situs yang dijeda dan MacPanel sendiri tidak.
 
 ### Masa simpan dan hapus log
 Kartu **Penyimpanan log kunjungan** di bagian bawah halaman Analitik mengatur berapa lama catatan disimpan:

@@ -676,6 +676,7 @@ const lab: Record<string, string> = {
   "lab.waf.too_big": "this range is too large to block",
   "lab.waf.own": "this Mac's own address cannot be blocked",
   "lab.waf.not_listed": "{a} is not on the list",
+  "lab.waf.only_sites": "{a} is on the list for certain sites only; name them: {b}",
   "lab.waf.full": "the IP list is full ({a} at most)",
   "lab.waf.no_sites": "nginx.conf does not load nginx/sites/*.conf; add this above it yourself: {a}",
   "lab.undo.nginx_back": "canceled; the nginx settings were put back",

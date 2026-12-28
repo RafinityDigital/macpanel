@@ -2,6 +2,16 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.6.1 (unreleased)
+
+### Changed
+- WAF: **Off** now switches off the rules against attacks only. The block list still applies on such a site, and its visits are counted in Analytics. Until now both stopped as well. The limits per visitor and for sign-in stay off, as before.
+- WAF: one IP address, browser, page or country can have an entry for all sites and another one for chosen sites, for example blocked everywhere but allowed on one site. The entry for a site wins there. Each has its own row, and removing one leaves the other. In the terminal and the API, an entry for chosen sites is now removed by naming those sites.
+- WAF: the tab "Block" is now called "Block list", and the tab "Per site" says what Log only, Block and Off do.
+
+### Fixed
+- WAF: when the settings file is damaged, the WAF page says so and names the copy that was kept. Until now the list was empty without a word.
+
 ## 1.6.0 (28 December 2026)
 
 ### New

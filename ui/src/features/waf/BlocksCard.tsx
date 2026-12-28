@@ -17,18 +17,19 @@ const KINDS: Record<Kind, { label: Key; hint: Key; bad: Key; example: string }> 
 };
 const ALL = Object.keys(KINDS) as Kind[];
 
-/** What a request to the server looks like for one entry; addresses have a route of their own. */
-const send = (act: Act, e: Pick<Entry, "kind" | "act" | "value"> & { sites?: string[]; note?: string }, remove: boolean, ok: string) =>
+/** What a request to the server looks like for one entry; addresses have a route of their own. The sites say which one of two rows for the same thing is meant. */
+const send = (act: Act, e: Pick<Entry, "kind" | "act" | "value" | "sites"> & { note?: string }, remove: boolean, ok: string) =>
   e.kind === "ip"
-    ? act("/api/waf/ip", { action: remove ? "remove" : e.act === "allow" ? "allow" : "block", ip: e.value, ...(remove ? {} : { note: e.note, sites: e.sites }) }, ok, remove)
-    : act("/api/waf/rule", { action: remove ? "remove" : "add", kind: e.kind, value: e.value, ...(remove ? {} : { only: e.act === "only", note: e.note, sites: e.sites }) }, ok, remove);
+    ? act("/api/waf/ip", { action: remove ? "remove" : e.act === "allow" ? "allow" : "block", ip: e.value, sites: e.sites, ...(remove ? {} : { note: e.note }) }, ok, remove)
+    : act("/api/waf/rule", { action: remove ? "remove" : "add", kind: e.kind, value: e.value, sites: e.sites, ...(remove ? {} : { only: e.act === "only", note: e.note }) }, ok, remove);
 
 export function BlocksCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
   const t = useT();
   const rows = entries(d);
-  const off = d.sites.filter((s) => s.mode === "off").map((s) => s.name);
   const name = (e: Pick<Entry, "kind" | "value">) => (e.kind === "country" ? country(e.value) : e.value);
   const lv = useListView<Entry>(rows, (x) => `${x.value} ${name(x)} ${x.note} ${x.sites.join(" ")}`, 10, ALL.map((k) => ({ id: k, label: t(KINDS[k].label), test: (x) => x.kind === k })));
+  const where = (e: Entry) => (e.sites.length ? t("waf.where.only", { names: e.sites.join(", ") }) : e.but.length ? t("waf.where.but", { names: e.but.join(", ") }) : t("an.allSites"));
+  const which = (e: Entry) => (e.twin ? `${name(e)} (${where(e)})` : name(e));
   const met = (e: Entry) => {
     if (e.act !== "deny" || e.stopped === undefined) return "";
     if (e.stopped) return t("waf.ips.stopped", { n: count(e.stopped), time: fmtTime(e.last ?? 0) });
@@ -38,7 +39,6 @@ export function BlocksCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }
     <Card title={t("waf.bl.title")}>
       <div className="stack">
         <p className="small muted">{t("waf.bl.help")}</p>
-        {off.length > 0 && <p className="small wrap-any">{t("waf.bl.off", { names: off.join(", ") })} <a href="#/waf/situs">{t("waf.bl.offGo")}</a></p>}
         <AddForm d={d} busy={busy} act={act} />
         {rows.length === 0 ? <EmptyState kind="start" compact title={t("waf.bl.empty")} /> : (
           <>
@@ -52,10 +52,10 @@ export function BlocksCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }
             <li key={x.key} className="list-row waf-hit">
               <span className="stack-tight">
                 <span className="row"><span className={x.kind === "country" ? "wrap-any" : "mono wrap-any"}>{name(x)}</span><Chip tone={x.act === "deny" ? "bad" : "ok"}>{t(x.act === "deny" ? "waf.ips.denied" : x.act === "only" ? "waf.act.only" : "waf.ips.allowed")}</Chip></span>
-                <span className="small muted wrap-any">{[t(KINDS[x.kind].label), x.sites.length ? t("waf.where.only", { names: x.sites.join(", ") }) : t("an.allSites"), x.note, fmtTime(x.at)].filter(Boolean).join(" · ")}</span>
+                <span className="small muted wrap-any">{[t(KINDS[x.kind].label), where(x), x.note, fmtTime(x.at)].filter(Boolean).join(" · ")}</span>
                 {met(x) && <span className="small muted">{met(x)}</span>}
               </span>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void send(act, x, true, t("waf.removed", { ip: name(x) }))}>{t("waf.ips.remove")}<span className="sr"> {name(x)}</span></button>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void send(act, x, true, t("waf.removed", { ip: which(x) }))}>{t("waf.ips.remove")}<span className="sr"> {which(x)}</span></button>
             </li>
           ))}
         </ul>

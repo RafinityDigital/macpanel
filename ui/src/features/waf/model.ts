@@ -5,10 +5,10 @@ export interface WafSite { name: string; mode: Mode; rate: number; login: boolea
 export type Kind = "ip" | "ua" | "path" | "country";
 export interface WafIP { ip: string; act: "deny" | "allow"; note: string; at: number; sites?: string[]; stopped?: number; last?: number; seen?: boolean }
 export interface WafBlock { id: string; kind: Exclude<Kind, "ip">; act: "deny" | "only"; value: string; note: string; at: number; sites?: string[]; stopped?: number; last?: number }
-export interface Visitor { ip: string; sites: string[]; n: number; last: number; ua: string; act: "deny" | "allow" | ""; cc?: string }
+export interface Visitor { ip: string; sites: string[]; n: number; last: number; ua: string; act: "deny" | "allow" | "mixed" | ""; cc?: string }
 export interface Count { name: string; stopped: number; seen: number }
 export interface Hit { site: string; ip: string; rule: string; verdict: string; n: number; last: number; path: string; ua: string; cc?: string }
-export interface Waf { days: number; on: boolean; rates: number[]; sites: WafSite[]; ips: WafIP[]; by_rule: Count[]; by_site: Count[]; by_ip: Count[]; recent: Hit[]; visitors?: Visitor[]; blocks?: WafBlock[]; series?: { t: number; stopped: number; seen: number }[]; by_country?: Count[]; paths?: { name: string; n: number }[]; detail_days?: number }
+export interface Waf { days: number; on: boolean; rates: number[]; sites: WafSite[]; ips: WafIP[]; by_rule: Count[]; by_site: Count[]; by_ip: Count[]; recent: Hit[]; visitors?: Visitor[]; blocks?: WafBlock[]; series?: { t: number; stopped: number; seen: number }[]; by_country?: Count[]; paths?: { name: string; n: number }[]; detail_days?: number; damaged?: string }
 
 export const PERIODS = [1, 7, 30, 90, 365] as const;
 export type Period = (typeof PERIODS)[number];
@@ -25,9 +25,23 @@ export const ruleLabel = (rule: string): string => (Object.hasOwn(RULES, rule) ?
 export const listRule = (rule: string): boolean => (["ip", "ua", "path", "country"] satisfies Kind[] as string[]).includes(rule);
 
 /** One row of the block list, whatever it blocks. */
-export interface Entry { key: string; kind: Kind; act: "deny" | "allow" | "only"; value: string; note: string; at: number; sites: string[]; stopped?: number; last?: number; seen?: boolean }
-export const entries = (d: Pick<Waf, "ips" | "blocks">): Entry[] =>
-  [...d.ips.map((x) => ({ ...x, key: `ip ${x.ip}`, kind: "ip" as const, value: x.ip, sites: x.sites ?? [] })), ...(d.blocks ?? []).map((x) => ({ ...x, key: x.id, sites: x.sites ?? [] }))].sort((a, b) => b.at - a.at);
+interface Row { kind: Kind; act: "deny" | "allow" | "only"; value: string; note: string; at: number; sites: string[]; stopped?: number; last?: number; seen?: boolean }
+/** `twin`: the same thing has another row, for other sites. `but`: the sites where that one decides something else. */
+export interface Entry extends Row { key: string; twin: boolean; but: string[] }
+
+/** The newest first; the rows about the same thing stay together, the one for all sites on top. */
+export function entries(d: Pick<Waf, "ips" | "blocks">): Entry[] {
+  const groups = new Map<string, Row[]>();
+  for (const x of [...d.ips.map((i) => ({ ...i, kind: "ip" as const, value: i.ip })), ...(d.blocks ?? [])]) {
+    const what = `${x.kind} ${x.value.toLowerCase()}`;
+    groups.set(what, [...(groups.get(what) ?? []), { ...x, sites: x.sites ?? [] }]);
+  }
+  const newest = (rows: Row[]) => Math.max(...rows.map((x) => x.at));
+  return [...groups].sort(([, a], [, b]) => newest(b) - newest(a)).flatMap(([what, rows]) =>
+    rows.sort((a, b) => Number(a.sites.length > 0) - Number(b.sites.length > 0) || b.at - a.at).map((x) => ({
+      ...x, key: `${what} ${x.act} ${x.sites.length > 0}`, twin: rows.length > 1, but: x.sites.length ? [] : rows.filter((y) => y.act !== x.act).flatMap((y) => y.sites),
+    })));
+}
 
 /** An address or a range as a number; null when it is neither. */
 function bits(s: string): { v6: boolean; n: bigint; len: number } | null {
@@ -60,6 +74,11 @@ export function listed(ips: readonly WafIP[], ip: string, site: string): WafIP["
   }
   return act;
 }
+/** The sites that let this address in by an entry of their own, also after it is blocked for all of them. */
+export const openTo = (d: Pick<Waf, "ips" | "sites">, ip: string): string[] => {
+  const own = d.ips.filter((x) => x.sites?.length);
+  return d.sites.map((s) => s.name).filter((s) => listed(own, ip, s) === "allow");
+};
 /** Rough check for the form; the server decides. */
 export const looksLikeIP = (s: string) => /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:.]+)(?:\/\d{1,3})?$/i.test(s.trim());
 /** The /64 of an IPv6 address: a device changes its address inside it all the time. "" for IPv4. */

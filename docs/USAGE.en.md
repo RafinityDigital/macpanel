@@ -726,7 +726,7 @@ The menu **Analytics** shows the visits to all sites at once; the tab **Traffic*
 - The **country** is only known for visitors through public access, because Cloudflare names it.
 - **Browser, system, device and bot** are read from the name that the browser sends, which can be faked.
 - The **comparison** with the period before uses the same hours, and appears only when that period was recorded.
-- A site whose WAF rules are **Off** is not recorded.
+- Every site is recorded, also one whose WAF rules are **Off**. Paused sites and MacPanel itself are not.
 
 ### How long logs are kept, and deleting them
 The card **Storage of the visit logs** at the bottom of the Analytics page sets how long records are kept:
@@ -1142,17 +1142,25 @@ Adding an account shows a QR code, the key, and recovery codes only once. Change
 ## WAF
 The **WAF** menu shows suspicious requests to your sites: the kind, the IP address, the site and the time. Its rules recognize looking for secret files (`.env`, `.git`), SQL injection, script injection, attempts to leave the site folder, attempts to run commands, and scanning tools.
 
-- **Log only** is the default for every site: nothing is refused. When no ordinary request shows up for a few days, change the site to **Block**.
+On the **Per site** tab you choose what happens to the attacks that these rules recognize:
+
+- **Log only** (default): attacks are logged in the Summary, but not refused. When no ordinary request shows up for a few days, change it to **Block**.
+- **Block**: attacks are refused and logged.
+- **Off**: attacks are not looked for, and the limits per visitor and for sign-in do not apply. The block list still applies, and visits are still counted in Analytics.
+
+The rest of this menu:
+
 - **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
-- The **block list** (tab **Block**) takes effect at once, on all sites or only on the sites that you choose. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
-  - An **IP address** or a range. An address can also be **always allowed**: it is not checked by the rules and not limited. An entry for one site goes before one for all sites. This Mac itself cannot be blocked, and the address of the device you are using can only be blocked on chosen sites.
+- The **Block list** tab holds whom you refuse or allow yourself. It takes effect at once, whatever is chosen under **Per site**, on all sites or only on the sites that you choose. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
+  - An **IP address** or a range. An address can also be **always allowed**: it is not checked by the rules and not limited. One address can have two entries: one for all sites and one for chosen sites, for example blocked on all sites but allowed on `toko`. On that site the entry for chosen sites wins. Every entry has its own row, and **Remove** takes away that row only. This Mac itself cannot be blocked, and the address of the device you are using can only be blocked on chosen sites.
   - A **browser (user agent)**: a part of the name is enough, for example `AhrefsBot`. Good against bots, but the name is easy to fake.
   - A **page address**: `/admin` closes that page and everything below it, `/*.sql` closes all `.sql` files. An IP that is always allowed can still open them.
   - A **country**: block one, or choose **Only these may enter**. The country is only known for visitors through public access, because Cloudflare names it.
   - A MAC address cannot be used: it is never sent over the internet.
 - **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
-- For a visitor with an IPv6 address, the **Block** button offers its /64 range first, because a device often changes its address inside it. When you type an address on the **Block** tab yourself, only that address is blocked; write the range if you need it, for example `2001:db8:1:2::/64`. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
+- For a visitor with an IPv6 address, the **Block** button offers its /64 range first, because a device often changes its address inside it. When you type an address on the **Block list** tab yourself, only that address is blocked; write the range if you need it, for example `2001:db8:1:2::/64`. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
 - **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
+- **The old WAF settings were damaged** appears when the settings file cannot be read, for example after an editing mistake. A copy is kept at the address given there. Fill in the block list and the settings per site again; the message goes away once you add something to the list or press **Close**.
 - **Find a request number** (**Summary** tab): a visitor who is refused sees a number on the page. Enter it here to see the address, the page and the reason. A number can be found for as long as the raw log is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
 - The panel is left out, so that you cannot lock yourself out.
@@ -1317,6 +1325,7 @@ lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
 lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
 ```
+`--mode` is only about requests that look like an attack; the block list always applies. Without `--site` an entry holds for all sites, and `remove` takes away only the one for all sites. An entry with `--site` wins on that site and is removed with the same `--site`.
 
 ### Apache (optional, for `.htaccess`)
 
