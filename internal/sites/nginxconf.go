@@ -247,7 +247,7 @@ func (p *policy) server(s *Dir) error {
 		}
 	}
 	if !hasGuard {
-		return fmt.Errorf("baris %d: setiap blok server wajib 'include %s/snippets/tailnet_only.conf;' (pembatas tailnet)", s.Line, p.a.NginxDir)
+		return fmt.Errorf("baris %d: setiap blok server wajib 'include %s/snippets/tailnet_only.conf;' (pembatas Tailscale)", s.Line, p.a.NginxDir)
 	}
 	if !hasName || !hasListen {
 		return fmt.Errorf("baris %d: server wajib punya listen dan server_name", s.Line)
@@ -355,7 +355,7 @@ func (p *policy) one(d *Dir) error {
 		}
 	case "allow":
 		if len(d.Args) != 1 || !inTailnet(d.Args[0]) {
-			return bad(d, "hanya IP/CIDR di dalam tailnet atau loopback (aturan hanya boleh mempersempit)")
+			return bad(d, "hanya IP/CIDR di dalam Tailscale atau loopback (aturan hanya boleh mempersempit)")
 		}
 	case "deny":
 		if len(d.Args) != 1 || d.Args[0] != "all" {

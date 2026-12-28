@@ -49,7 +49,7 @@ export default function FolderModal({ root, onClose }: { root: string; onClose: 
                 {i === all.length - 1 ? (
                   <span className={`bk-here${c.path === "~" ? "" : " mono"}`} aria-current="page">{name(c)}</span>
                 ) : (
-                  <button type="button" className="linklike bk-crumb mono" onClick={() => setPath(c.path)}>{name(c)}</button>
+                  <button data-read type="button" className="linklike bk-crumb mono" onClick={() => setPath(c.path)}>{name(c)}</button>
                 )}
               </li>
             ))}
@@ -92,7 +92,7 @@ function Rows({ data, onOpen }: { data: Contents; onOpen: (name: string) => void
                   <tr key={r.name}>
                     <td className="bk-name">
                       {r.dir ? (
-                        <button type="button" className="linklike bk-open" onClick={() => onOpen(r.name)}>
+                        <button data-read type="button" className="linklike bk-open" onClick={() => onOpen(r.name)}>
                           <Icon size={18} aria-hidden="true" />
                           <span className="mono">{r.name}</span>
                           <span className="sr"> {t("ops.bkb.folder")}</span>

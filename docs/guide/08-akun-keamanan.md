@@ -56,21 +56,21 @@ Pada login lengkap, centang **Percayai perangkat ini**. Perangkat itu lalu cukup
 ## Halaman Keamanan
 Menu **Keamanan** (grup Sistem) memuat empat kartu. Profil hanya menautkan ke sini.
 
-**Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi, nama perangkat di tailnet bila dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini**; untuk mengakhirinya gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir, dan tercatat di Aktivitas.
+**Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi, nama perangkat di Tailscale Anda bila dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini**; untuk mengakhirinya gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir, dan tercatat di Aktivitas.
 
 Di bawah daftar, admin memilih **Keluar sendiri setelah**: 15 menit, 30 menit (bawaan), 1 jam, 4 jam, atau 12 jam. Pilihan ini berlaku untuk semua akun, langsung juga untuk sesi yang sedang berjalan, dan meminta kata sandi ulang.
 
-**Riwayat login.** Catatan 90 hari terakhir dari jejak audit: berhasil (kata sandi + 2FA, tanpa 2FA, atau perangkat tepercaya), kata sandi salah, kode 2FA salah, diblokir karena terlalu banyak percobaan, dan keluar. Saring menurut hasil; daftar dimuat per 25 catatan. Tiap baris menampilkan waktu, hasil, nama akun yang dicoba, IP beserta nama perangkat tailnet, dan browser. Admin melihat semua akun, termasuk nama akun yang dicoba tetapi tidak ada; akun hanya-baca melihat riwayatnya sendiri. Catatan lama (sebelum fitur ini) tidak punya data browser dan menampilkan `-`.
+**Riwayat login.** Catatan 90 hari terakhir dari jejak audit: berhasil (kata sandi + 2FA, tanpa 2FA, atau perangkat tepercaya), kata sandi salah, kode 2FA salah, diblokir karena terlalu banyak percobaan, dan keluar. Saring menurut hasil; daftar dimuat per 25 catatan. Tiap baris menampilkan waktu, hasil, nama akun yang dicoba, IP beserta nama perangkat Tailscale, dan browser. Admin melihat semua akun, termasuk nama akun yang dicoba tetapi tidak ada; akun hanya-baca melihat riwayatnya sendiri. Catatan lama (sebelum fitur ini) tidak punya data browser dan menampilkan `-`.
 
 **Perangkat tepercaya.** Sama seperti di atas: cabut satu atau semua.
 
-**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat tailnet yang dicentang; perangkat lain di tailnet mendapat 403 dari nginx. Mac ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
+**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat Tailscale yang dicentang; perangkat lain di Tailscale Anda mendapat 403 dari nginx. Mac ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
 - Perangkat yang sedang Anda pakai tidak bisa dicabut dari daftar (supaya tidak terkunci), dan daftar tidak boleh kosong.
 - Menyimpan meminta kata sandi ulang. Berkas lama disimpan sebagai cadangan bertanggal di folder nginx (10 terbaru), daftar baru ditulis atomik, lalu `nginx -t` dan reload dijalankan. Bila salah satunya gagal, berkas lama dipulihkan otomatis.
 - Perubahan tercatat di Aktivitas (`panel_access_set`, atau `panel_access_enable` saat pertama diaktifkan).
-- Bila panel masih memakai pembatas tailnet umum, kartu berstatus **Belum aktif**: semua perangkat tailnet tercentang, dan tombol **Aktifkan** mengganti pembatas di config panel dengan daftar ini (dengan penjagaan yang sama).
-- Bila daftar perangkat tailnet tidak terbaca, atau config panel tidak dikenali, kartu hanya menampilkan keadaan dan tidak mengubah apa pun.
-- Alamat di daftar yang bukan perangkat tailnet saat ini (mis. perangkat yang sudah dihapus dari tailnet) tampil terpisah dan bisa dipertahankan atau dibuang.
+- Bila panel masih memakai pembatas Tailscale umum, kartu berstatus **Belum aktif**: semua perangkat di Tailscale Anda tercentang, dan tombol **Aktifkan** mengganti pembatas di config panel dengan daftar ini (dengan penjagaan yang sama).
+- Bila daftar perangkat Tailscale tidak terbaca, atau config panel tidak dikenali, kartu hanya menampilkan keadaan dan tidak mengubah apa pun.
+- Alamat di daftar yang bukan perangkat di Tailscale Anda saat ini (mis. perangkat yang sudah dihapus dari Tailscale) tampil terpisah dan bisa dipertahankan atau dibuang.
 
 ### Peringatan login
 Peringatan muncul di tombol **Peringatan** pada bilah atas dan, bila notifikasi aktif, dikirim ke ponsel:
@@ -83,7 +83,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 ## Peran
 - **Admin**: semua aksi.
 - **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
-- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
+- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Tombol dan isian yang mengubah sesuatu tetap terlihat, tetapi tidak bisa ditekan; alasannya ada di spanduk atas halaman. Mencari, menyaring, membuka, menyalin, dan memuat ulang tetap bisa. Akun hanya-baca tetap dapat mengelola akunnya sendiri: profil, kata sandi, 2FA, sesi, dan perangkat tepercaya.
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):

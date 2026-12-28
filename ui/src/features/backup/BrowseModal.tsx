@@ -86,7 +86,7 @@ export default function BrowseModal({ name, extra = false, onClose }: { name: st
         )}
         <div className="seg" role="group" aria-label={t("ops.bk.section")}>
           {(["developer", ...(extra ? ["folders" as const] : []), "dotfiles"] as const).map((p) => (
-            <button key={p} type="button" className={`seg-btn ${part === p ? "on" : ""}`} aria-pressed={part === p} onClick={() => { setPart(p); go(""); }}>
+            <button data-read key={p} type="button" className={`seg-btn ${part === p ? "on" : ""}`} aria-pressed={part === p} onClick={() => { setPart(p); go(""); }}>
               {t(PART_LABEL[p])}
             </button>
           ))}
@@ -97,7 +97,7 @@ export default function BrowseModal({ name, extra = false, onClose }: { name: st
               {prefix === "" ? (
                 <span className="bk-here" aria-current="page"><FolderTree size={16} aria-hidden="true" />{t("ops.bkb.root")}</span>
               ) : (
-                <button type="button" className="linklike bk-crumb" onClick={() => go("")}><FolderTree size={16} aria-hidden="true" />{t("ops.bkb.root")}</button>
+                <button data-read type="button" className="linklike bk-crumb" onClick={() => go("")}><FolderTree size={16} aria-hidden="true" />{t("ops.bkb.root")}</button>
               )}
             </li>
             {crumbsOf(prefix).map((c, i, all) => (
@@ -106,7 +106,7 @@ export default function BrowseModal({ name, extra = false, onClose }: { name: st
                 {i === all.length - 1 ? (
                   <span className="bk-here mono" aria-current="page">{c.label}</span>
                 ) : (
-                  <button type="button" className="linklike bk-crumb mono" onClick={() => go(c.path)}>{c.label}</button>
+                  <button data-read type="button" className="linklike bk-crumb mono" onClick={() => go(c.path)}>{c.label}</button>
                 )}
               </li>
             ))}
@@ -167,7 +167,7 @@ function Listing({ data, prefix, running, onOpen, onExtract }: { data: LsRespons
                   <tr key={e.name}>
                     <td className="bk-name">
                       {e.dir && e.ok ? (
-                        <button type="button" className="linklike bk-open" onClick={() => onOpen(full)}>
+                        <button data-read type="button" className="linklike bk-open" onClick={() => onOpen(full)}>
                           <Icon size={18} aria-hidden="true" />
                           <span className="mono">{e.name}</span>
                           <span className="sr"> {t("ops.bkb.folder")}</span>

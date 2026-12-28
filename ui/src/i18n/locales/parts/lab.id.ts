@@ -626,7 +626,7 @@ const lab: Record<string, string> = {
   "lab.sysinfo.protected_development_process_stop_apps": "'{a}' dilindungi atau bukan proses pengembangan; hentikan lewat halaman Aplikasi atau terminal",
   "lab.tailscale.run_as_root_sudo_called": "jangan jalankan sebagai root; sudo dipanggil per langkah",
   "lab.tailscale.tailscale_installed_homebrew_install_first": "Tailscale tidak terpasang lewat Homebrew. Pasang dulu: lab tailscale install",
-  "lab.tailscale.ssh_session_goes_through_tailnet": "sesi SSH ini lewat tailnet; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
+  "lab.tailscale.ssh_session_goes_through_tailnet": "sesi SSH ini lewat Tailscale; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
   "lab.tailscale.managed_by_its_app": "Tailscale di Mac ini dari Tailscale.app; login, nyalakan, atau matikan lewat aplikasinya. Paket Homebrew tidak dipasang di sampingnya",
   "lab.update.used_pinned_which_no_rebuilt": "{a} ({b}dipakai oleh {c} yang di-pin, belum ada versi yang dibangun ulang)",
   "lab.update.npm_app_unknown_must_upgraded": "aplikasi npm {a} tidak dikenal atau tidak boleh di-upgrade dari sini",

@@ -262,7 +262,7 @@ export function dumpPath(out: string): string {
 /** One part of an audit detail; several parts are separated by "; " (automatic updates) or ", " (notification settings). */
 function auditPart(s: string): string {
   if (s.includes("; ")) return s.split("; ").map(auditPart).join("; ");
-  const m = matchServerText("audit.det.", s);
+  const m = matchServerText("audit.det.", s.replace("password salah", "kata sandi salah")); // records written before 1.6.1 keep the old word
   if (m && has(m.key)) return t(m.key, trArgs(m.args, 2));
   return s.includes(", ") ? s.split(", ").map(auditPart).join(", ") : s;
 }

@@ -74,7 +74,7 @@ function NewLogins() {
                 <span>{r.browser || r.os ? t("sec.new.row", { user: r.user, time: fmtTime(r.at), ua: uaText(r.browser, r.os) }) : t("sec.new.rowNoUa", { user: r.user, time: fmtTime(r.at) })}</span>
                 <Where device={r.device} ip={r.ip} />
               </span>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void ack(r.id)}>
+              <button data-own type="button" className="btn btn-sm" disabled={busy} onClick={() => void ack(r.id)}>
                 {t(r.user === me ? "sec.new.ack" : "sec.new.ackOther")}
                 <span className="sr"> {r.user} {r.ip}</span>
               </button>

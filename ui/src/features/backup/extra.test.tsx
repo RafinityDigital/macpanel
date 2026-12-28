@@ -18,6 +18,7 @@ vi.mock("../../jobs", async (orig) => ({ ...(await orig<typeof import("../../job
 import DrillCard, { madeAt } from "./DrillCard";
 import FoldersCard from "./FoldersCard";
 import ReposCard, { onlyHere } from "./ReposCard";
+import { AsViewer } from "../../readonly.testkit";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -63,16 +64,16 @@ it("restore test: runs, reads the result again, and the interval can be turned o
   await waitFor(() => expect(posts[1]).toEqual(["/api/restore/drill/every", { days: 0 }]));
 });
 
-it("restore test: without a readable backup it cannot be started, and a viewer sees no button", async () => {
+it("restore test: without a readable backup it cannot be started, and a viewer cannot press the button", async () => {
   replies = { "/api/restore/drill": { every: 0, last: null, running: false } };
   render(<DrillCard readable={false} />);
   expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Uji backup terbaru" })).disabled).toBe(true);
   expect(text()).toContain("Perlu disk backup yang terpasang.");
   cleanup();
   role = "viewer";
-  render(<DrillCard readable />);
-  await screen.findByLabelText("Uji otomatis setelah backup");
-  expect(screen.queryByRole("button")).toBeNull();
+  render(<AsViewer><DrillCard readable /></AsViewer>);
+  expect((await screen.findByLabelText<HTMLSelectElement>("Uji otomatis setelah backup")).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Uji backup terbaru" }).disabled).toBe(true);
 });
 
 it("extra folders: names the cost, marks what is gone, and removes", async () => {

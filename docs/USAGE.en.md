@@ -15,7 +15,7 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 - A new phone or laptop shows a certificate warning? See "Opening sites from an iPhone or iPad" in the Websites chapter.
 
 ## First steps
-While something is still open, the **Start here** card at the top of the **Overview** shows the next steps with a button for each. The Quick start chapter has a full example, from an empty panel to an open site. In order:
+While something is still open, the **Start here** card on the **Overview**, below the state of the server, shows the next steps with a button for each. The Quick start chapter has a full example, from an empty panel to an open site. In order:
 1. **PHP and a database.** If the installer ran without the recommended packages, install PHP in the **Runtimes** menu and a database engine in the **Databases** menu.
 2. **Your first site.** In the **Websites** menu, use **Add site** for a folder you already have, or **Quick install** for a new Laravel, WordPress, Go, Python, or Next.js project. Its address is `https://<name>.lab`.
 3. **A database.** In the **Databases** menu, press **Create database**. Its password can be written straight to the project's `.env`.
@@ -94,7 +94,7 @@ The panel does not run as root. A few features ask for the Mac login password fo
 
 From an empty panel to a Laravel site open in your browser. Every step is done in the panel, except DNS and certificates (step 3), which need Terminal on the Mac once.
 
-While something is still open, the **Start here** card at the top of the **Overview** lists the same steps, and its buttons take you to the right place. Steps that are done no longer show, so just work from the top.
+While something is still open, the **Start here** card on the **Overview**, below the state of the server, lists the same steps, and its buttons take you to the right place. Steps that are done no longer show, so just work from the top.
 
 ## 1. Install PHP and Composer
 1. Open **Runtimes**.
@@ -235,7 +235,7 @@ Click a site name to open its tabs:
 | Tab | Purpose |
 |---|---|
 | General | PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
-| Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
+| Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the Tailscale restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
 | Traffic | Visits from today up to 1 year: page views, visitors, sources, countries, browsers, bots, errors, the slowest and the failing pages, and the latest requests. All sites at once: menu **Analytics** |
@@ -742,7 +742,7 @@ A shorter time deletes what is older at once. **Delete logs** deletes the record
 ## Connectivity
 The **Connectivity** section in Monitor (and two rows in the Machine health card) measures once per minute and keeps the data for 7 days:
 
-- **Tailscale**: the status (Connected, Stopped, Login required), whether this Mac is online in the tailnet, and the number of other devices online. Stopped or offline means remote access to this Mac is cut off.
+- **Tailscale**: the status (Connected, Stopped, Login required), whether this Mac is online on Tailscale, and the number of other devices online. Stopped or offline means remote access to this Mac is cut off.
 - **Internet**: the round trip of one small HTTPS request to two public servers (`1.1.1.1` and `8.8.8.8`). The internet is considered down only if both fail.
 - **DNS**: whether a local name (the panel domain) and one public name can be resolved.
 - The availability percentage is calculated from the samples that exist, not from time: if the panel itself is down, that is not counted as the internet being down. A measurement that failed to run is never recorded as "down".
@@ -774,7 +774,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Public access | A site that is open without a time limit got a new address; shown for a day |
 | MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
-| Package holes | A project package that goes to the server has a critical hole |
+| Package security | A project package that goes to the server has a critical security hole |
 | Support dates | A version of PHP, a runtime or a database that is in use gets no more security fixes, or only for another 30 days |
 
 The temperature, memory pressure, and swap limits can be changed; see "Setting alert thresholds" below.
@@ -806,7 +806,7 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
 
 ### Weekly summary
-The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical security holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
 
 - It is off by default. Pick the day and the hour, then turn it on.
 - **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.
@@ -831,7 +831,7 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 - An alert appears when the same service is seen as open 2 times in a row (about 10 minutes), so that a service that has just come up does not immediately trigger an alarm. The alert is also sent to phone notifications if those are turned on. Ports that hold data (database, Redis, Memcached) are rated "important", the others "attention".
 - Built-in macOS services (AirPlay, Continuity, and the like) are marked "Part of macOS" and do not trigger alerts.
 - **SSH (port 22)** is listed too. No rule blocks it from the home network, and that is intentional; what protects it is login with a key. The **SSH login** card in the same tab shows whether passwords, root, and interactive codes are refused.
-- **Marked as intended**: services that are intentionally open (for example nginx, which answers but rejects devices outside the tailnet) are recorded by process name and port. **Mark as intended** adds one, **Remove mark** deletes it. This only changes the alert; it does not close the port; to close it, press **Block** on its row or bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
+- **Marked as intended**: services that are intentionally open (for example nginx, which answers but rejects devices outside your Tailscale) are recorded by process name and port. **Mark as intended** adds one, **Remove mark** deletes it. This only changes the alert; it does not close the port; to close it, press **Block** on its row or bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
 - **Limits to be aware of**: process names are only visible for services owned by this user. System-owned services (for example SSH and Screen Sharing) are found from connections to ports 1 through 1024 plus a few important ports, and their names are guessed from the port number. System-owned ports above 1024 are not found. This check sends short connections to those ports every 5 minutes, which may be recorded in the related services' logs.
 - From Terminal: `lab sys exposure` shows the raw result (JSON).
 - **Blocking a port from the home network**: press **Block** on the service's row and approve. The row changes to "Blocked" once the rule is in effect. For another port, or to block Tailscale devices too, use **Add rule** in the **Blocked ports** card. **Remove rule** opens it again.
@@ -937,7 +937,7 @@ Libraries are not removed one by one. The **Clean up unused libraries (N)** butt
 From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
-The **Updates** page has three tabs: **Available**, **Package holes**, and **Support dates**.
+The **Updates** page has three tabs: **Available**, **Package security**, and **Support dates**.
 
 The **Available** tab shows everything that can be updated, with filters named like the side menu:
 
@@ -974,14 +974,14 @@ From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only),
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
 
-### Package holes
-The **Package holes** tab compares the composer, npm and pnpm packages of every project with the security holes that have been published. Projects are found in the sites folder, `~/Developer`, and the extra folders of the backup, by their `composer.lock`, `package-lock.json` and `pnpm-lock.yaml`.
+### Package security
+The **Package security** tab compares the composer, npm and pnpm packages of every project with the security holes that have been published. Projects are found in the sites folder, `~/Developer`, and the extra folders of the backup, by their `composer.lock`, `package-lock.json` and `pnpm-lock.yaml`.
 
-- The most urgent project is on top. Open its row to see the packages, how serious the holes are, and the version that closes them. **Show the holes** lists the titles with a link to the original report.
+- The most urgent project is on top. Open its row to see the packages, how serious the security holes are, and the version that closes them. **Show the security holes** lists the titles with a link to the original report.
 - Packages that are only used while developing are listed separately, because they do not go to the server.
 - A matching version does not mean that your app can be attacked; that depends on which part of the package it uses. Read the report to be sure.
 - The panel does not update project packages. Run the command it shows in the project folder, test the app, then ship it as usual.
-- Critical holes in packages that go to the server appear in Alerts. For a project that stays as it is on purpose, choose **Stop reminding**.
+- Critical security holes in packages that go to the server appear in Alerts. For a project that stays as it is on purpose, choose **Stop reminding**.
 - The check runs every week and can be turned off. Package names and versions are sent to Packagist and the npm registry, from a copy of the lock file in a temporary folder. Code, `.env` and the scripts of the project are not touched, and a registry address set by the project is not contacted. Private packages of composer and npm are taken out first, so their names are not sent and they are not checked; with pnpm they cannot be told apart, so their names are included.
 - Without internet, the last result stays, with its date.
 
@@ -1086,21 +1086,21 @@ On a full login, tick **Trust this device**. That device then only needs a usern
 ## Security page
 The **Security** menu (System group) has four cards. Profile only links here.
 
-**Active sessions.** Every browser signed in to your account: browser and operating system, the tailnet device name when it is known, IP, sign-in time, and last activity. The session you are using is marked **This device**; to end it, use **Sign out** in the profile menu. **Sign out** ends one other session, **Sign out all except this one** ends all of them. Both ask for your password again if you have not confirmed it in the last 15 minutes, and are recorded in Activity.
+**Active sessions.** Every browser signed in to your account: browser and operating system, the Tailscale device name when it is known, IP, sign-in time, and last activity. The session you are using is marked **This device**; to end it, use **Sign out** in the profile menu. **Sign out** ends one other session, **Sign out all except this one** ends all of them. Both ask for your password again if you have not confirmed it in the last 15 minutes, and are recorded in Activity.
 
 Below the list, admins choose **Sign out automatically after**: 15 minutes, 30 minutes (default), 1 hour, 4 hours, or 12 hours. The choice applies to every account, right away to sessions that are already open, and asks for the password again.
 
-**Sign-in history.** Records from the last 90 days of the audit trail: succeeded (password + 2FA, without 2FA, or trusted device), wrong password, wrong 2FA code, blocked after too many attempts, and signed out. Filter by result; the list loads 25 records at a time. Each row shows the time, result, account name tried, IP with the tailnet device name, and browser. Admins see all accounts, including account names that were tried but do not exist; read-only accounts see only their own history. Older records (from before this feature) have no browser data and show `-`.
+**Sign-in history.** Records from the last 90 days of the audit trail: succeeded (password + 2FA, without 2FA, or trusted device), wrong password, wrong 2FA code, blocked after too many attempts, and signed out. Filter by result; the list loads 25 records at a time. Each row shows the time, result, account name tried, IP with the Tailscale device name, and browser. Admins see all accounts, including account names that were tried but do not exist; read-only accounts see only their own history. Older records (from before this feature) have no browser data and show `-`.
 
 **Trusted devices.** As above: revoke one or all.
 
-**Devices allowed to open the panel** (admin only). Limits the panel to the checked tailnet devices; other devices on the tailnet get 403 from nginx. This Mac and local access (127.0.0.1, ::1) are always allowed. Safeguards:
+**Devices allowed to open the panel** (admin only). Limits the panel to the checked Tailscale devices; other devices on your Tailscale get 403 from nginx. This Mac and local access (127.0.0.1, ::1) are always allowed. Safeguards:
 - The device you are using cannot be removed from the list (so you cannot lock yourself out), and the list cannot be empty.
 - Saving asks for your password again. The old file is kept as a dated backup in the nginx folder (latest 10), the new list is written atomically, then `nginx -t` and a reload run. If either fails, the old file is restored automatically.
 - Changes are recorded in Activity (`panel_access_set`, or `panel_access_enable` the first time it is turned on).
-- If the panel still uses the general tailnet restriction, the card shows **Not enabled**: every tailnet device is checked, and **Enable** replaces that restriction in the panel config with this list (with the same safeguards).
-- If the tailnet device list cannot be read, or the panel config is not recognized, the card only shows the state and changes nothing.
-- Addresses in the list that are not current tailnet devices (for example a device removed from the tailnet) are listed separately and can be kept or dropped.
+- If the panel still uses the general Tailscale restriction, the card shows **Not enabled**: every device on your Tailscale is checked, and **Enable** replaces that restriction in the panel config with this list (with the same safeguards).
+- If the Tailscale device list cannot be read, or the panel config is not recognized, the card only shows the state and changes nothing.
+- Addresses in the list that are not current devices on your Tailscale (for example a device removed from Tailscale) are listed separately and can be kept or dropped.
 
 ### Sign-in alerts
 Alerts appear under the **Alerts** button in the top bar and, when notifications are on, are sent to your phone:
@@ -1113,7 +1113,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 ## Roles
 - **Admin**: all actions.
 - **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
-- **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. A read-only account can still manage its own account: password, 2FA, and trusted devices.
+- **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. Buttons and fields that change something stay visible but cannot be used; the banner at the top of the page says why. Searching, filtering, opening, copying and reloading still work. A read-only account can still manage its own account: profile, password, 2FA, sessions, and trusted devices.
 
 ## Managing users
 The **Users** menu (admin only):
@@ -1269,7 +1269,7 @@ Everything in level 2, and then the bundled Homebrew packages, database data, th
 
 ```
 lab firewall block 8080 --dry-run   # see the steps, without changing anything
-lab firewall block 8080             # close (loopback and tailnet still allowed)
+lab firewall block 8080             # close (loopback and Tailscale still allowed)
 lab firewall block 8080 --allow none  # close, only loopback allowed
 lab firewall status                 # list blocked ports and which are active in the kernel
 lab firewall verify                 # proof that the rule is really active in the kernel
@@ -1283,7 +1283,7 @@ lab firewall confirm                # keep a change that is waiting for automati
 - **Removing the helper**: `lab firewall uninstall` (or **Remove helper and all rules** on the same card) removes the helper and all rules without `sudo`, so blocked ports are open again. Without the helper, `block` and `unblock` still work in Terminal and ask for `sudo` at each step.
 - **Helper limits**: it only changes the port list (block from LAN or block entirely), accepts no other commands, and only answers the user who installed it. The panel itself holds no root privileges.
 - **Safeguards**: port 22 (SSH) cannot be blocked. Important ports (53, 80, 443, 9100, 9101, 41641) may only be blocked from the LAN, not entirely. A full block through the panel is automatically reverted after 60 seconds unless confirmed, so you do not lock yourself out.
-- Rules are reloaded automatically at boot by a LaunchDaemon. At boot, the port is closed first and then **waits for Tailscale with no time limit**; as soon as Tailscale is ready, the tailnet allowance is applied automatically. Changes to the port list are loaded right away, without restarting the Mac.
+- Rules are reloaded automatically at boot by a LaunchDaemon. At boot, the port is closed first and then **waits for Tailscale with no time limit**; as soon as Tailscale is ready, the Tailscale allowance is applied automatically. Changes to the port list are loaded right away, without restarting the Mac.
 - The existing pf configuration is backed up (`.bak.<time>`) and the rule syntax is tested before replacing it.
 - Testing from this Mac through the LAN IP does not prove the port is closed (local connections go through loopback). Test from another device on the same network.
 
@@ -1329,7 +1329,7 @@ lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>]
 
 ### Apache (optional, for `.htaccess`)
 
-nginx remains the front door (HTTPS and tailnet restriction). Apache-type sites are served by Apache at `127.0.0.1:8080`, which cannot be reached from the network.
+nginx remains the front door (HTTPS and Tailscale restriction). Apache-type sites are served by Apache at `127.0.0.1:8080`, which cannot be reached from the network.
 
 ```
 lab app install httpd              # install Apache from Homebrew (not started yet)
@@ -1536,7 +1536,7 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup folders list|add|remove [folder]   # extra folders in every backup, e.g. ~/Documents/work
 lab repos list|scan|mute|unmute              # git repositories with commits or changes that were not sent (no network)
 lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
-lab audit list|scan|auto on|off              # published holes in the composer, npm and pnpm packages of projects; scan needs internet
+lab audit list|scan|auto on|off              # published security holes in the composer, npm and pnpm packages of projects; scan needs internet
 lab audit mute|unmute <project>              # stop or start reminding about one project
 lab support list                             # until when the installed versions get security fixes (no network)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
@@ -1641,14 +1641,14 @@ macOS uses free RAM as a file cache, so a high "used" figure does not necessaril
 
 From outside your home, the panel and SSH are reached through Tailscale, so Tailscale is treated separately from levels 1-3.
 
-- `lab tailscale status`: installed or not, system daemon, and tailnet status. Read-only.
-- `lab tailscale devices`: devices on the tailnet (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
-- `lab tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to the tailnet (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
-- `lab tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `lab tailscale down --apply`: leaves the tailnet without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through the tailnet unless `--allow-remote-cut` is given.
+- `lab tailscale status`: installed or not, system daemon, and Tailscale status. Read-only.
+- `lab tailscale devices`: devices on your Tailscale (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
+- `lab tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to Tailscale (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
+- `lab tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `lab tailscale down --apply`: leaves Tailscale without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through Tailscale unless `--allow-remote-cut` is given.
 - When Tailscale is installed as an app (Tailscale.app), the commands that change it are refused: sign-in, the connection, and starting automatically are set in that app.
 - `lab uninstall --level 4`: removes **only** Tailscale (stop the daemon, delete the package). The panel, sites, databases, backups, and `/etc/resolver` are unchanged. Without `--apply` it is only a plan.
 
-Level 4 safeguards: remote access ends afterwards, so the command refuses to run from an SSH session that came in through the tailnet (the session would drop midway) unless `--allow-remote-cut` is given, and asks you to retype the machine name. The device stays listed in the Tailscale admin console until you delete it there. The app version (not Homebrew) is removed through Finder.
+Level 4 safeguards: remote access ends afterwards, so the command refuses to run from an SSH session that came in through Tailscale (the session would drop midway) unless `--allow-remote-cut` is given, and asks you to retype the machine name. The device stays listed in the Tailscale admin console until you delete it there. The app version (not Homebrew) is removed through Finder.
 
 # Troubleshooting
 
@@ -1863,7 +1863,7 @@ The **Apps** tab is a catalog of ready-to-install Docker apps, similar to an app
 
 ScopeWeaver is in the catalog too. It is built from source, not from a ready-made image.
 
-The apps in the table use ready-made images. All apps have ports only on `127.0.0.1` and an `https://<name>.lab` site that is reachable only through the tailnet. Passwords and keys are generated randomly at install time and written to the app's `.env` (mode 600). App-specific notes (first login, extra ports) appear in the Install dialog and on the card once it is running.
+The apps in the table use ready-made images. All apps have ports only on `127.0.0.1` and an `https://<name>.lab` site that is reachable only through Tailscale. Passwords and keys are generated randomly at install time and written to the app's `.env` (mode 600). App-specific notes (first login, extra ports) appear in the Install dialog and on the card once it is running.
 
 Deliberately **not** included: apps that need Docker socket access (e.g. Portainer, Dozzle) because that is equivalent to root access; the panel's security policy rejects mounting `docker.sock`. The container list and logs are already in the Containers tab. MinIO is also absent because its official image has been discontinued by its maker; RustFS is used as the replacement.
 
@@ -1932,7 +1932,7 @@ Only one coverage applies. When **All apps** is on, it decides. Turning the **Pr
 
 ### macOS system proxy
 
-With the first coverage, the switch points apps that follow the macOS proxy settings (generally Chrome, Safari, and other Chromium browsers) at the chosen connection. **Off by default.** Local addresses, the home network, the tailnet, and `.lab` domains are excluded (bypassed) so the panel and local sites stay reachable. Your previous proxy settings (including an office proxy) are saved and restored exactly when you turn it off.
+With the first coverage, the switch points apps that follow the macOS proxy settings (generally Chrome, Safari, and other Chromium browsers) at the chosen connection. **Off by default.** Local addresses, the home network, Tailscale, and `.lab` domains are excluded (bypassed) so the panel and local sites stay reachable. Your previous proxy settings (including an office proxy) are saved and restored exactly when you turn it off.
 
 The switch is locked while no connection is chosen, or while the chosen connection is not connected.
 
@@ -2006,7 +2006,7 @@ The panel saves it, starts it and tests the servers. One paste becomes **one con
 
 **Certificates.** Server certificates are always checked. If an account asks for the opposite (`allowInsecure`, `skip-cert-verify`), the panel stops and asks first. For a server with a self-signed certificate, include its fingerprint (SHA-256, 64 hexadecimal digits): `fingerprint` in YAML, `pcs=` in Trojan/VLESS links, or `pinSHA256=` in Hysteria2 links. With a fingerprint, only that certificate is accepted.
 
-**Only the server list is taken from a subscription**, with known fields. Rules, DNS, TUN, scripts and other settings are ignored. Servers pointing at this Mac are refused; private network or tailnet addresses are only accepted from accounts you paste yourself. Subscriptions must use https unless you agree to http. The limits are 600 servers and 5 MB.
+**Only the server list is taken from a subscription**, with known fields. Rules, DNS, TUN, scripts and other settings are ignored. Servers pointing at this Mac are refused; private network or Tailscale addresses are only accepted from accounts you paste yourself. Subscriptions must use https unless you agree to http. The limits are 600 servers and 5 MB.
 
 **Secrets.** Accounts and subscription URLs are stored in files with permission 600, are not shown again, and do not appear in process arguments, logs or the activity record. The panel only shows the server name, type and masked address.
 
@@ -2056,7 +2056,7 @@ While the guard has the proxy off, a warning shows in the alert bell on every pa
 
 Off by default. While it is on, the guard does **not** turn off the system proxy when the connection dies. The system proxy keeps pointing at that connection, so apps that follow it lose internet instead of going out without a proxy.
 
-While it is holding traffic, Status says "Internet on hold" with three choices: **Reconnect**, **Choose another connection**, or **Turn the proxy off** (apps then go out without a proxy). The alert bell shows it too. Local addresses, the home network, the tailnet and `.lab` stay direct.
+While it is holding traffic, Status says "Internet on hold" with three choices: **Reconnect**, **Choose another connection**, or **Turn the proxy off** (apps then go out without a proxy). The alert bell shows it too. Local addresses, the home network, Tailscale and `.lab` stay direct.
 
 | Event | What happens |
 |---|---|
@@ -2153,7 +2153,7 @@ The **Encrypted DNS** card under **System > DNS** sets up a local chain: the mac
 - **Turning off:** one button, no password. The DNS of each network service is restored exactly as it was (including "automatic").
 - **Test for interception:** compares the resolver that outside sites see through ordinary DNS and through DoH. "Intercepted" means the resolvers differ and the ordinary one does not identify itself as the provider that was asked. If either path does not answer, the result is "cannot conclude", not a guess. While **All apps** is on there is nothing to test, because ordinary DNS is answered through the connection too.
 
-Limits to be aware of: the operator can still see that you are using encrypted DNS, only the names are unreadable; the DoH provider you choose can see the names you look up; and dnsmasq also forwards non-`.lab` names to DoH for devices that use it as DNS over the tailnet. Test sites may show the old resolver for a while because of caching.
+Limits to be aware of: the operator can still see that you are using encrypted DNS, only the names are unreadable; the DoH provider you choose can see the names you look up; and dnsmasq also forwards non-`.lab` names to DoH for devices that use it as DNS over Tailscale. Test sites may show the old resolver for a while because of caching.
 
 ## Docker apps (from Terminal)
 

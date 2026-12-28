@@ -17,6 +17,7 @@ vi.mock("../../api", () => ({
 import PackagesCard from "./PackagesCard";
 import SupportCard, { day, type SupportRow } from "./SupportCard";
 import { fixText, summary, worstFirst, type PkgProject, type PkgRow } from "./packages";
+import { AsViewer } from "../../readonly.testkit";
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -93,11 +94,10 @@ it("the first visit of an admin looks at once, a viewer never asks the package s
   cleanup();
   asked = [];
   role = "viewer";
-  render(<PackagesCard />);
+  render(<AsViewer><PackagesCard /></AsViewer>);
   await screen.findByText("Belum pernah diperiksa"); // not "there are no projects": nobody has looked
   expect(asked).toEqual(["/api/pkgs/audit"]);
-  expect(screen.queryAllByRole("button").length).toBe(0);
-  expect(screen.queryByRole("switch")).toBeNull();
+  await waitFor(() => expect([...screen.getAllByRole("button"), screen.getByRole("switch")].every((b) => (b as HTMLButtonElement).disabled)).toBe(true));
 });
 
 it("the weekly check can be turned off, and the page says what is sent", async () => {

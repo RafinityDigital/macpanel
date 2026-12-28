@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Minus, ShieldCheck, X } from "lucide-react";
-import { errText, fmtTime, get, getRole, post } from "../../api";
+import { errText, fmtTime, get, post } from "../../api";
 import { currentLang, localeTag, useT } from "../../i18n";
 import { isActive, trackJob, useTrackedJobs } from "../../jobs";
 import { fmtAgo } from "../../lib";
@@ -23,7 +23,6 @@ export const madeAt = (name: string): number => {
 export default function DrillCard({ readable }: { readable: boolean }) {
   const t = useT();
   const q = useLoad(() => get<DrillState>("/api/restore/drill"));
-  const viewer = getRole() === "viewer";
   const [sending, setSending] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
@@ -74,20 +73,18 @@ export default function DrillCard({ readable }: { readable: boolean }) {
           <div className="drill-foot">
             <Field label={t("ops.drill.every")}>
               {(id) => (
-                <select id={id} value={every} disabled={viewer || !q.data} onChange={(e) => void setEvery(Number(e.target.value))}>
+                <select id={id} value={every} disabled={!q.data} onChange={(e) => void setEvery(Number(e.target.value))}>
                   {[...new Set([...EVERY.slice(0, 3), ...(every ? [every] : [])])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{t("ops.drill.days", { n })}</option>)}
                   <option value={0}>{t("ops.drill.off")}</option>
                 </select>
               )}
             </Field>
-            {!viewer && (
-              <div className="drill-run">
-                {!readable && <span className="small muted">{t("ops.drill.needDisk")}</span>}
-                <button type="button" className="btn" disabled={busy || !readable} onClick={() => void run()}>
-                  <ShieldCheck size={18} aria-hidden="true" /> {t(busy ? "ops.drill.running" : "ops.drill.now")}
-                </button>
-              </div>
-            )}
+            <div className="drill-run">
+              {!readable && <span className="small muted">{t("ops.drill.needDisk")}</span>}
+              <button type="button" className="btn" disabled={busy || !readable} onClick={() => void run()}>
+                <ShieldCheck size={18} aria-hidden="true" /> {t(busy ? "ops.drill.running" : "ops.drill.now")}
+              </button>
+            </div>
           </div>
         </div>
       </State>

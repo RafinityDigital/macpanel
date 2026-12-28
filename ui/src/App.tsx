@@ -3,6 +3,7 @@ import { ChartColumn, Activity, BookOpen, Boxes, Container, Database, DatabaseBa
 import { clearSharedPolls } from "./sharedPoll";
 import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
+import { NOTE_ID, useReadOnlyLock } from "./readonly";
 import { homePage, isOperator, mayOpen } from "./role";
 import { Skeleton, Alert, Chip, Field, Modal, PageHead, sentence, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
@@ -282,7 +283,7 @@ function JobTray() {
                 </Chip>
                 <span className="tray-label" title={j.label}>{j.label}</span>
                 {isActive(j.status) && elapsedSec(j) > 0 && <span className="tray-time mono small muted">{fmtDur(elapsedSec(j))}</span>}
-                <button className="btn btn-ghost btn-icon btn-sm" onClick={() => dismissJob(j.id)} aria-label={t("tray.hide", { label: j.label })}>
+                <button data-read className="btn btn-ghost btn-icon btn-sm" onClick={() => dismissJob(j.id)} aria-label={t("tray.hide", { label: j.label })}>
                   <X size={16} aria-hidden="true" />
                 </button>
               </div>
@@ -330,6 +331,8 @@ function NotFound() {
 
 function Shell({ role, onLogout }: { user: string; role: string; onLogout: () => void }) {
   const t = useT();
+  const app = useRef<HTMLDivElement>(null);
+  useReadOnlyLock(app, role === "viewer", t("common.readOnly"));
   const panelName = usePanelName();
   const version = usePanelVersion();
   // The request made at page load can come before the login form, and its answer then has no version.
@@ -407,7 +410,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   usePageTitle(t(here ? here.tk : route.page === "profil" ? "profile.mine" : "nf.title"));
 
   return (
-    <div className={`app ${collapsed ? "is-collapsed" : ""} ${sheet ? "sheet-open" : ""}`}>
+    <div ref={app} className={`app ${collapsed ? "is-collapsed" : ""} ${sheet ? "sheet-open" : ""}`}>
       <a href="#main" className="skip" inert={sheet} onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
         {t("common.skip")}
       </a>
@@ -419,7 +422,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
             </span>
             <span className="brand-text">{panelName}</span>
           </span>
-          <button className="btn btn-ghost btn-icon sheet-close" onClick={() => setSheet(false)} aria-label={t("common.menu.close")}>
+          <button data-read className="btn btn-ghost btn-icon sheet-close" onClick={() => setSheet(false)} aria-label={t("common.menu.close")}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -439,7 +442,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           </div>
         ))}
         <div className="side-bottom">
-          <button className="side-collapse" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed} aria-label={collapsed ? t("common.expand") : t("common.collapse.aria")}>
+          <button data-read className="side-collapse" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed} aria-label={collapsed ? t("common.expand") : t("common.collapse.aria")}>
             {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
             <span className="side-text">{t(collapsed ? "common.expand.short" : "common.collapse")}</span>
           </button>
@@ -448,16 +451,16 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       </nav>
       <div className="col" inert={sheet}>
         <header className="top">
-          <button ref={menuBtn} className="btn btn-ghost btn-icon menu-btn" onClick={() => setSheet(true)} aria-label={t("common.menu.open")} aria-expanded={sheet}>
+          <button data-read ref={menuBtn} className="btn btn-ghost btn-icon menu-btn" onClick={() => setSheet(true)} aria-label={t("common.menu.open")} aria-expanded={sheet}>
             <Menu size={20} aria-hidden="true" />
           </button>
           <GlobalSearch role={role} />
           <span className="top-info" />
           <div className="top-actions">
             <RefreshButton />
-            {role !== "operator" && <AlertMenu role={role} />}
+            {role !== "operator" && <AlertMenu />}
             <ProcessMenu />
-            <button className="btn theme-btn" onClick={theme.next} aria-label={t("theme.aria", { name: themeLabel })} title={t("theme.aria", { name: themeLabel })}>
+            <button data-read className="btn theme-btn" onClick={theme.next} aria-label={t("theme.aria", { name: themeLabel })} title={t("theme.aria", { name: themeLabel })}>
               <ThemeIcon size={18} aria-hidden="true" />
               <span className="btn-text">{themeLabel}</span>
             </button>
@@ -465,11 +468,11 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           </div>
         </header>
         <main id="main" className="main" tabIndex={-1}>
-          {role !== "admin" && <div className="viewer-note"><Alert tone={role === "operator" ? "ok" : "warn"}>{t(role === "operator" ? "manage.operator" : "manage.viewer")}</Alert></div>}
+          {role !== "admin" && <div id={NOTE_ID} className="viewer-note"><Alert tone={role === "operator" ? "ok" : "warn"}>{t(role === "operator" ? "manage.operator" : "manage.viewer")}</Alert></div>}
           <ErrorBoundary resetKey={`${route.page}/${route.sub}/${route.tab}`}>{page}</ErrorBoundary>
         </main>
       </div>
-      <button className="scrim-side" aria-label={t("common.menu.close")} tabIndex={-1} onClick={() => setSheet(false)} />
+      <button data-read className="scrim-side" aria-label={t("common.menu.close")} tabIndex={-1} onClick={() => setSheet(false)} />
       <JobTray />
     </div>
   );
@@ -583,7 +586,7 @@ export default function App() {
     );
   return (
     <ErrorBoundary>
-      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell user={user} role={role} onLogout={logout} /> : <Login onDone={() => { tellOtherTabs(); setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} idleMin={idleMin} />}
+      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell key={role} user={user} role={role} onLogout={logout} /> : <Login onDone={() => { tellOtherTabs(); setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} idleMin={idleMin} />}
       {stepUp && <StepUpDialog resolve={stepUp} />}
       {/* Last, so that it is on top of any other dialog that is open. */}
       {user && <IdleWarning onLogout={logout} />}

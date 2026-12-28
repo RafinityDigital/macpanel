@@ -45,7 +45,7 @@ export default function RefreshButton() {
   const tip = at ? t("refresh.tipAt", { time: fmtTime(at) }) : t("refresh.tip");
   return (
     <>
-      <button
+      <button data-read
         className={`btn refresh-btn${busy ? " busy" : ""}`}
         onClick={() => void refreshAll()}
         aria-disabled={busy} /* not `disabled`: a button disabled while pressed drops the keyboard focus to <body>; refreshAll ignores duplicate calls */

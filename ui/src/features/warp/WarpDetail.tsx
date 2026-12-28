@@ -55,7 +55,7 @@ export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps,
       {w.mode === "proxy" && <div className="row">
         <span className="small">{t("warp.proxyAddr")}</span>
         <code className="mono">{w.proxy_url}</code>
-        <button type="button" className="btn btn-sm" onClick={() => void copy()}>
+        <button data-read type="button" className="btn btn-sm" onClick={() => void copy()}>
           {copied === "ok" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {t(copied === "ok" ? "cmd.copied" : "cmd.copy")}
         </button>

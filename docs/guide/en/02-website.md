@@ -91,7 +91,7 @@ Click a site name to open its tabs:
 | Tab | Purpose |
 |---|---|
 | General | PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
-| Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
+| Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the Tailscale restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
 | Traffic | Visits from today up to 1 year: page views, visitors, sources, countries, browsers, bots, errors, the slowest and the failing pages, and the latest requests. All sites at once: menu **Analytics** |

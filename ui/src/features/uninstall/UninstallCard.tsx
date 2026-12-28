@@ -21,7 +21,7 @@ export default function UninstallCard({ focus }: { focus: boolean }) {
             <legend className="h3">{t("system.un.pick")}</legend>
             {LEVELS.map((x) => (
               <label key={x.id} className="check check-block">
-                <input type="radio" name="uninstall-level" checked={x.id === id} onChange={() => setId(x.id)} />
+                <input data-read type="radio" name="uninstall-level" checked={x.id === id} onChange={() => setId(x.id)} />
                 <span>
                   <strong className="block">{x.title}</strong>
                   <span className="small muted">{x.hint}</span>

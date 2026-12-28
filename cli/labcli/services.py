@@ -91,7 +91,7 @@ CATALOG = [
         port=20128,
         optional=True,
         log=str(HOME / "Library/Logs/9router.log"),
-        desc=f"Router/proxy model AI lokal (127.0.0.1:20128, lewat 9router.{tld()} di tailnet). Password bawaan hanya bisa diganti dari Mac ini sendiri di http://127.0.0.1:20128",
+        desc=f"Router/proxy model AI lokal (127.0.0.1:20128, lewat 9router.{tld()} di Tailscale). Password bawaan hanya bisa diganti dari Mac ini sendiri di http://127.0.0.1:20128",
     ),
     S(
         "httpd",
@@ -546,7 +546,7 @@ def nr_install():
     d = HOME / ".9router"
     d.mkdir(exist_ok=True)
     d.chmod(0o700)
-    print(f"[3/4] situs https://9router.{tld()} (khusus tailnet)")
+    print(f"[3/4] situs https://9router.{tld()} (khusus Tailscale)")
     if not nr_site() and stream([str(OPS / "scripts/addsite.sh"), "9router", str(NR_PORT)]):
         die(f"pembuatan situs 9router.{tld()} gagal")
     print("[4/4] LaunchAgent (bind 127.0.0.1:20128)")

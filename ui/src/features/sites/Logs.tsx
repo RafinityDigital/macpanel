@@ -38,7 +38,7 @@ export function Logs({ name }: { name: string }) {
     <Card
       title={t("apps.log")}
       action={
-        <select className="logv-kind" aria-label={t("dev.log.kind")} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+        <select data-read className="logv-kind" aria-label={t("dev.log.kind")} value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
           {kinds.map((k) => <option key={k.id} value={k.id}>{label(k.id)}</option>)}
         </select>
       }

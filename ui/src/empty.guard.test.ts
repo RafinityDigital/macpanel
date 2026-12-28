@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { parseAst } from "vite";
 import { describe, expect, it } from "vitest";
 import { LOCALES } from "./i18n";
 
@@ -50,6 +51,42 @@ describe("empty states use EmptyState", () => {
           const [title, desc] = [l.messages[m[1]] ?? "", l.messages[m[2]] ?? ""];
           if (title && desc.startsWith(title.replace(/\.$/, ""))) bad.push(`${f}: ${m[2]}`);
         }
+    expect(bad).toEqual([]);
+  });
+
+  it("the title of an empty state is not a sentence: no full stop, in every language", () => {
+    const messages = Object.values(LOCALES).map((l) => l.messages);
+    const bad: string[] = [];
+    let n = 0;
+    const check = (where: string, title: string) => {
+      if (title === "{title}" || title === "title" || title.startsWith("emptyText")) return; // passed on: checked where it is written (MissingPart) or below
+      const named = [...title.matchAll(/"([\w.-]+)"/g)].map((m) => m[1]).filter((k) => messages.some((x) => k in x));
+      const built = [...title.matchAll(/`([\w.-]+\.)\$\{/g)].flatMap((m) => Object.keys(messages[0]).filter((k) => k.startsWith(m[1])));
+      if (named.length + built.length === 0) bad.push(`${where}: cannot tell which text ${title} is`);
+      for (const k of [...named, ...built, ...named.map((k) => `${k}.one`)]) for (const x of messages) if (x[k]?.endsWith(".")) bad.push(`${where}: ${k}: ${x[k]}`);
+      n++;
+    };
+    check("ui.tsx (State without emptyState)", `t("state.nodata")`);
+    for (const f of files) {
+      const s = read(f);
+      const walkAst = (x: any): void => {
+        if (Array.isArray(x)) return x.forEach(walkAst);
+        if (!x || typeof x !== "object") return;
+        const text = (y: any) => s.slice(y.start, y.end);
+        const where = () => `${f}:${s.slice(0, x.start).split("\n").length}`;
+        if (x.type === "JSXElement" && ["EmptyState", "MissingPart"].includes(x.openingElement.name.name)) {
+          const title = x.openingElement.attributes.find((a: any) => a.name?.name === "title");
+          if (title) check(where(), text(title.value));
+        }
+        if (x.type === "ObjectExpression") {
+          const prop = (k: string) => x.properties.find((p: any) => p.key?.name === k)?.value;
+          if (prop("kind") && prop("title") && /^"(ok|start|off|search)"$/.test(text(prop("kind")))) check(where(), text(prop("title")));
+        }
+        for (const k of Object.keys(x)) if (k !== "type") walkAst(x[k]);
+      };
+      walkAst(parseAst(s, { lang: "tsx" }).body);
+    }
+    expect(n).toBeGreaterThan(110);
     expect(bad).toEqual([]);
   });
 

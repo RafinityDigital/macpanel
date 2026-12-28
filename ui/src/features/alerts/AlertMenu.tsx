@@ -53,7 +53,7 @@ export function notifyKey(
  * the page it is about. The data comes from the shared poll of /api/alerts (60 seconds), so opening the menu adds no requests.
  * An alert that was marked as read leaves the list and the Overview. It waits under "Already read" until it is solved, gets worse or happens again.
  */
-export default function AlertMenu({ role = "" }: { role?: string }) {
+export default function AlertMenu() {
   const t = useT();
   const q = useAlerts();
   const all = sortAlerts(q.data?.alerts ?? []);
@@ -124,7 +124,7 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
         {a.level === "bad" ? t("ov.alert.bad") : t("ov.alert.warn")}
       </Chip>
       {!a.read && (
-        <button type="button" className="btn btn-sm alert-mark" aria-label={t("alerts.markOne", { name: alertTitle(a) })} title={t("alerts.mark")} onClick={() => void markRead(a.id)}>
+        <button data-own type="button" className="btn btn-sm alert-mark" aria-label={t("alerts.markOne", { name: alertTitle(a) })} title={t("alerts.mark")} onClick={() => void markRead(a.id)}>
           <Check size={16} aria-hidden="true" />
         </button>
       )}
@@ -133,7 +133,7 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
 
   return (
     <div className="proc" ref={box}>
-      <button
+      <button data-read
         ref={btn}
         type="button"
         className="btn proc-btn"
@@ -173,12 +173,12 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
         >
           <div className="proc-head">
             <p className="proc-title">{t(hist ? "alerts.hist.title" : "alerts.title")}</p>
-            <button type="button" className="btn btn-sm" onClick={() => setHist((h) => !h)}>
+            <button data-read type="button" className="btn btn-sm" onClick={() => setHist((h) => !h)}>
               {t(hist ? "alerts.hist.back" : "alerts.hist.open")}
             </button>
           </div>
           {err && <p className="small alert-err" role="alert">{err}</p>}
-          {hist && <AlertHistory admin={role === "admin"} />}
+          {hist && <AlertHistory />}
           {!hist && n > 0 && (
             <div
               className="ftabs proc-tabs"
@@ -223,7 +223,7 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
             {shown.map(row)}
           </div>}
           {!hist && n > 0 && (
-            <button type="button" className="btn btn-sm alert-all" onClick={() => void markRead("")}>
+            <button data-own type="button" className="btn btn-sm alert-all" onClick={() => void markRead("")}>
               <Check size={16} aria-hidden="true" />
               {t("alerts.markAll")}
             </button>

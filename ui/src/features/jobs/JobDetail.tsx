@@ -88,7 +88,7 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
             {log !== output && <p className="small muted">{t("job.log.translated", { copy: t("ops.job.copy") })}</p>}
             <div className="row">
               {j.output && (
-                <button type="button" className="btn btn-sm" onClick={() => void copy(j.output)}>
+                <button data-read type="button" className="btn btn-sm" onClick={() => void copy(j.output)}>
                   <Copy size={16} aria-hidden="true" /> {copied ? t("ops.job.copied") : t("ops.job.copy")}
                 </button>
               )}

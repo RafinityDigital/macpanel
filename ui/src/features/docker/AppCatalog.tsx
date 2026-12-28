@@ -114,13 +114,13 @@ function AppRow({ a, dockerRunning, busy, onInstall, onStart, onRemove }: { a: A
       <td className="cell-end">
         <div className="row">
           {installable(a, true) && (
-            <button className="btn btn-sm btn-primary" disabled={locked} onClick={onInstall}>
+            <button className="btn btn-sm" disabled={locked} onClick={onInstall}>
               <Download size={16} aria-hidden="true" /> {a.state === "removed" ? t("dev.docker.app.reinstall") : t("dev.docker.app.install")}
               <span className="sr"> {a.name}</span>
             </button>
           )}
           {a.state === "stopped" && (
-            <button className="btn btn-sm btn-primary" disabled={locked} onClick={onStart}>
+            <button className="btn btn-sm" disabled={locked} onClick={onStart}>
               <Play size={16} aria-hidden="true" /> {t("dev.docker.run")}
               <span className="sr"> {a.name}</span>
             </button>

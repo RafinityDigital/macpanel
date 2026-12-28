@@ -33,7 +33,7 @@ export function CommandRow({ cmd, label, name }: { cmd: string; label?: string; 
       {label && <p className="small">{label}</p>}
       <div className="howto-row">
         <code className="mono howto-cmd">{cmd}</code>
-        <button type="button" className="btn btn-sm" onClick={() => void copy(cmd)}>
+        <button data-read type="button" className="btn btn-sm" onClick={() => void copy(cmd)}>
           {state === "ok" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {t(state === "ok" ? "cmd.copied" : "cmd.copy")}
           <span className="sr"> {[name, label].filter(Boolean).join(": ") || cmd}</span>

@@ -376,8 +376,14 @@ describe("log audit", () => {
     expect(auditDetail("#12 docker_app_install x (gagal)")).toBe("#12 docker_app_install x (failed)");
     expect(auditDetail("30/7 -> 90/14 hari")).toBe("30/7 -> 90/14 days");
     expect(auditDetail("teks lain apa adanya")).toBe("teks lain apa adanya");
+    // records from before 1.6.1 stay in the database with the old word
+    for (const w of ["password", "kata sandi"]) {
+      expect(auditDetail(`${w} salah`)).toBe("wrong password");
+      expect(auditDetail(`diblokir sementara: terlalu banyak ${w} salah`)).toBe("temporarily blocked: too many wrong passwords");
+    }
     expect([auditUser("otomatis"), auditUser("budi")]).toEqual(["automatic", "budi"]);
     setLang("id");
     expect(auditDetail("lokal -> mulai")).toBe("lokal -> mulai");
+    expect(auditDetail("password salah")).toBe("kata sandi salah");
   });
 });

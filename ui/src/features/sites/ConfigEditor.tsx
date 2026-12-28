@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { confNote } from "../manage/text";
 import { History } from "lucide-react";
-import { errText, fmtTime, get, post } from "../../api";
+import { errText, fmtTime, get, getRole, post } from "../../api";
 import { Alert, Card, EmptyState, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
@@ -73,7 +73,7 @@ export function ConfigEditor({ name, system, onSaved, onDirty }: { name: string;
             {t("dev.conf.note1")} <span className="mono">include .../tailnet_only.conf</span>. {t("dev.conf.note2")} <span className="mono">nginx -t</span>{t("dev.conf.note3")}
           </p>
           <label className="sr" htmlFor="conf-text">{t("dev.conf.content")}</label>
-          <textarea id="conf-text" className="mono editor" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} readOnly={system} rows={22} />
+          <textarea data-read id="conf-text" className="mono editor" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} readOnly={system || getRole() === "viewer"} rows={22} />
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           {moved && (
             <>

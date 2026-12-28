@@ -103,6 +103,7 @@ button[aria-disabled="true"] { cursor: progress; } /* processing, but it keeps t
 /* Reload is disabled only while data is loading (its icon spins), so its look does not change. Specificity (0,3,0) beats the button colors of every style. */
 .btn:disabled:not(.refresh-btn) { background: var(--raised); border-color: var(--line); color: var(--muted); box-shadow: none; }
 .btn-ghost:disabled:not(.refresh-btn) { background: none; border-color: transparent; }
+button[data-locked] { transition: none; } /* read-only account (readonly.ts): grey from the first frame, not fading out of the button color */
 input:disabled, select:disabled, textarea:disabled { background: var(--raised); color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; cursor: not-allowed; }
 input, select, textarea { font: inherit; font-size: var(--t-s); color: var(--text); background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--r-ctl); min-height: var(--ctl); padding: 6px 12px; width: 100%; }
 :root :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--bad); } /* :root, to win over the field borders of the styles in skins.css */
@@ -1255,7 +1256,6 @@ tr.row-off td { color: var(--muted); }
 .card > .es-compact, .modal .es-compact { background: transparent; }
 /* Start here and Installation health: the text on the left, its action on the right. Terminal commands always go below the text, because they are long. */
 .setup-list { list-style: none; margin: 0; padding: 0; }
-.setup-card { margin-top: var(--s5); } .setup-card + .hero { margin-top: 0; }
 .setup-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s3); align-items: center; padding: 12px 0; border-top: 1px solid var(--line-soft); }
 .setup-row:first-child { border-top: 0; padding-top: 0; } .setup-row:last-child { padding-bottom: 0; }
 .setup-row p { margin: 0; overflow-wrap: anywhere; }
@@ -1647,6 +1647,7 @@ html { text-size-adjust: 100%; }
   .tray-all { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--s3); }
   .chip { white-space: normal; }
 }
+.chip.chip-short { white-space: nowrap; } /* "Not installed" in a narrow column must not become two lines */
 @media (max-width: 374.98px) { .row:not(.inv-acts) > .btn { white-space: normal; } }
 /* Phones: next to the avatar and button, the account text had only ~110 px left and its chips overflowed; the button moves below the text, aligned with it. */
 @media (max-width: 480px) {

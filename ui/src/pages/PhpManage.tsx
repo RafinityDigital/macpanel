@@ -109,7 +109,7 @@ function Extensions({ v }: { v: string }) {
         <input id="ext-q" type="search" placeholder={t("dev.php.searchExtPh")} value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" />
         <div className="seg" role="group" aria-label={t("dev.php.filterExt")}>
           {FILTERS.map((f) => (
-            <button key={f.id} type="button" className={`seg-btn ${filter === f.id ? "on" : ""}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+            <button data-read key={f.id} type="button" className={`seg-btn ${filter === f.id ? "on" : ""}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label}
             </button>
           ))}

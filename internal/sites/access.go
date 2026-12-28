@@ -377,7 +377,7 @@ func validateExtras(a *core.App, m *Model) error {
 	}
 	for _, ip := range m.AllowIPs {
 		if !inTailnet(ip) {
-			return fmt.Errorf("IP %q harus berada di dalam jaringan tailnet/loopback (100.64.0.0/10, fd7a:115c:a1e0::/48, 127.0.0.0/8); aturan ini hanya boleh mempersempit akses", ip)
+			return fmt.Errorf("IP %q harus berada di dalam jaringan Tailscale/loopback (100.64.0.0/10, fd7a:115c:a1e0::/48, 127.0.0.0/8); aturan ini hanya boleh mempersempit akses", ip)
 		}
 	}
 	return nil

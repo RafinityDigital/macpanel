@@ -116,7 +116,7 @@ function NewVersions({ sub }: { sub: string }) {
       <Card
         title={t("ops.up.available")}
         action={
-          <button className="btn" onClick={recheck} disabled={loading}>
+          <button data-read className="btn" onClick={recheck} disabled={loading}>
             <RefreshCw size={18} aria-hidden="true" className={loading ? "spin" : ""} />
             {loading ? t("ops.checking") : t("ops.up.recheck")}
           </button>
@@ -204,7 +204,7 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
               </div>
               <span />
               <div className="up-act">
-                <button className="btn" onClick={onOpenLibs}>
+                <button data-read className="btn" onClick={onOpenLibs}>
                   {t("ops.up.libsOpen")}
                 </button>
               </div>
@@ -252,7 +252,7 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                       <span className="sr"> {u.name}</span>
                     </button>
                   ) : held ? null : u.upgradable ? (
-                    <button className={u.kind === "newver" ? "btn btn-primary" : "btn"} onClick={() => onPick(u)}>
+                    <button className="btn" onClick={() => onPick(u)}>
                       {u.kind === "newver" ? t("ops.up.install") : majorApp(u) ? t("ops.up.upgradeMajor") : t("ops.up.upgrade")}
                       <span className="sr"> {u.name}</span>
                     </button>

@@ -191,14 +191,14 @@ export default function RestorePage() {
             {missingDisk && (
               <div className="rst-off">
                 <Alert tone="warn">{t("rst.off.t", { disk: missingDisk })}. {t("rst.off.d")}</Alert>
-                <button className="btn" onClick={() => void list.reload()}>{t("rst.recheck")}</button>
+                <button data-read className="btn" onClick={() => void list.reload()}>{t("rst.recheck")}</button>
               </div>
             )}
             <fieldset className="loc-list rst-rows" disabled={busy || checking}>
               <legend className="sr">{t("rst.pick")}</legend>
               {shown.map((r) => <BackupOption key={rowId(r)} r={r} on={!!row && rowId(r) === rowId(row)} ok={usable(r)} onPick={() => pick(r)} t={t} />)}
             </fieldset>
-            {rows.length > FIRST && !all && <div><button className="btn" onClick={() => setAll(true)}>{t("rst.showAll", { n: rows.length })}</button></div>}
+            {rows.length > FIRST && !all && <div><button data-read className="btn" onClick={() => setAll(true)}>{t("rst.showAll", { n: rows.length })}</button></div>}
             {row && usable(row) && (
               <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!busy && !checking) void check(); }}>
                 <Field label={t("rst.key")} hint={row.secrets ? t("rst.keyHint") : t("rst.keyOff")}>

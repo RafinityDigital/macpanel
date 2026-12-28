@@ -84,8 +84,8 @@ export default function ExposureCard({ q, fw, fwReload, sshKeyOnly }: Props) {
                       const { item, status } = r;
                       const s = statusInfo(status);
                       const { name, hint, binds } = rowText(r, sshKeyOnly, t);
-                      const mark = status === "flagged" && v.can_edit;
-                      const canStop = v.can_edit && blockable(r, fw);
+                      const mark = status === "flagged";
+                      const canStop = blockable(r, fw);
                       return (
                         <tr key={item.key}>
                           <th scope="row" className="ex-name">
@@ -118,7 +118,7 @@ export default function ExposureCard({ q, fw, fwReload, sshKeyOnly }: Props) {
                 </table>
               </div>
             )}
-            {v.can_edit && off && rows.some((r) => blockable(r, fw)) && <p id="ex-off" className="small muted">{t(off === "pf" ? "system.ex.pfOff" : "system.ex.needHelper")}</p>}
+            {off && rows.some((r) => blockable(r, fw)) && <p id="ex-off" className="small muted">{t(off === "pf" ? "system.ex.pfOff" : "system.ex.needHelper")}</p>}
             {local.length > 0 && (
               <Fold title={t("system.ex.localN", { n: local.length })}>
                 <p className="small mono ex-local">{local.join(", ")}</p>
@@ -136,12 +136,10 @@ export default function ExposureCard({ q, fw, fwReload, sshKeyOnly }: Props) {
                         {entryName(e)}
                         {isDefaultEntry(e, v.defaults) && <span className="muted small"> {t("system.ex.default")}</span>}
                       </span>
-                      {v.can_edit && (
-                        <button type="button" className="btn btn-sm" aria-disabled={busy === e} onClick={() => void revoke(e)}>
-                          {busy === e ? t("system.ex.revoking") : t("system.ex.revoke")}
-                          <span className="sr"> {entryName(e)}</span>
-                        </button>
-                      )}
+                      <button type="button" className="btn btn-sm" aria-disabled={busy === e} onClick={() => void revoke(e)}>
+                        {busy === e ? t("system.ex.revoking") : t("system.ex.revoke")}
+                        <span className="sr"> {entryName(e)}</span>
+                      </button>
                     </li>
                   ))}
                 </ul>

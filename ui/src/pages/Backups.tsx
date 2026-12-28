@@ -199,7 +199,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
                           </td>
                           <td className="cell-end">
                             {r.files.includes("developer.tar.gz") && (
-                              <button className="btn btn-sm" disabled={!r.available} title={r.available ? undefined : t("ops.bkl.rowOff")} onClick={() => setBrowse(r.name)}>
+                              <button data-read className="btn btn-sm" disabled={!r.available} title={r.available ? undefined : t("ops.bkl.rowOff")} onClick={() => setBrowse(r.name)}>
                                 {t("ops.bk.browse")}<span className="sr"> {t("ops.bk.ofBackup", { name: r.name })}</span>
                               </button>
                             )}

@@ -20,7 +20,7 @@ export default function CopyPath({ path, label }: { path: string; label: string 
   return (
     <span className="copy-path">
       <code className="mono small" title={path}>{path}</code>
-      <button type="button" className="btn btn-sm btn-icon" onClick={copy} aria-label={`${t("ops.bkb.copy")}: ${label}`} title={t("ops.bkb.copy")}>
+      <button data-read type="button" className="btn btn-sm btn-icon" onClick={copy} aria-label={`${t("ops.bkb.copy")}: ${label}`} title={t("ops.bkb.copy")}>
         {done ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
       </button>
       <span className="sr" role="status">{done ? t("ops.bkb.copied") : ""}</span>

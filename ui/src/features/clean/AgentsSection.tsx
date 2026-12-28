@@ -55,7 +55,7 @@ export function AgentsSection({
       </p>
       {hidden > 0 || showAll ? (
         <p className="small">
-          <button
+          <button data-read
             className="btn btn-sm btn-wrap"
             onClick={() => setShowAll((v) => !v)}
             aria-pressed={showAll}

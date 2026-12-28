@@ -19,7 +19,7 @@ export default function LanguageSelect({ signedIn = true, compact = false }: { s
       <label htmlFor={id} className={compact ? "sr" : "field-label"}>{t("lang.label")}</label>
       <span className="langsel-box">
         <Languages size={16} aria-hidden="true" className="icon" />
-        <select id={id} value={lang} onChange={(e) => change(e.target.value)} aria-label={t("lang.label")}>
+        <select data-own id={id} value={lang} onChange={(e) => change(e.target.value)} aria-label={t("lang.label")}>
           {Object.entries(LOCALES).map(([code, l]) => <option key={code} value={code} lang={code}>{l.native}</option>)}
         </select>
       </span>

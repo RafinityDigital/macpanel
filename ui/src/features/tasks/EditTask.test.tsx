@@ -27,6 +27,7 @@ vi.mock("../../api", () => ({
 }));
 
 import Tasks from "../../pages/Tasks";
+import { AsViewer } from "../../readonly.testkit";
 
 const base: TaskDef = { name: "malam", members: [{ name: "malam", on: true }], type: "php", dir: "/w/toko", cmd: "php artisan a", script: "", url: "", php: "8.4", env: [], schedule: "30 03 * * *" };
 const open = async (sub: string, name: string) => {
@@ -130,8 +131,8 @@ describe("editing a worker or cron job", () => {
 
   it("a read-only account cannot open the form: the server keeps the content of a task for admins", async () => {
     setRole("viewer");
-    render(<Tasks sub="job" />);
+    render(<AsViewer><Tasks sub="job" /></AsViewer>);
     await screen.findByRole("button", { name: "Jeda malam" });
-    expect(screen.queryByRole("button", { name: "Ubah malam" })).toBeNull();
+    for (const name of ["Jeda malam", "Ubah malam"]) expect(screen.getByRole<HTMLButtonElement>("button", { name }).disabled, name).toBe(true);
   });
 });

@@ -34,7 +34,7 @@ export default function Users() {
       <>
         <PageHead title={t("nav.users")} desc={t("settings.users.desc")} />
         <Card title={t("settings.users.list")}>
-          <EmptyState kind="off" compact icon={Lock} title={t("settings.users.adminOnly")} />
+          <EmptyState kind="off" compact icon={Lock} title={t("settings.users.adminOnly")} desc={t("settings.users.adminOnlyD")} />
         </Card>
       </>
     );

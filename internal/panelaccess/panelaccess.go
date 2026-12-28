@@ -262,14 +262,14 @@ func Apply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 	for _, x := range in.IPs {
 		x = strings.TrimSpace(x)
 		if !(core.IsTailnetIP(x) || core.IsTailnetNet(x)) {
-			core.WriteError(w, 400, "alamat ditolak (hanya IP atau rentang di dalam tailnet): "+store.Clean(x, 50))
+			core.WriteError(w, 400, "alamat ditolak (hanya IP atau rentang di dalam Tailscale): "+store.Clean(x, 50))
 			return
 		}
 		picked = append(picked, entry{IP: canon(x)})
 	}
 	tn := core.Tailnet(a)
 	if tn.Err != "" {
-		core.WriteError(w, 409, "daftar perangkat tailnet tidak terbaca, jadi perubahan ditunda: "+tn.Err)
+		core.WriteError(w, 409, "daftar perangkat Tailscale tidak terbaca, jadi perubahan ditunda: "+tn.Err)
 		return
 	}
 	self := []entry{}

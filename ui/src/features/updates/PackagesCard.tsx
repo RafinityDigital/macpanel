@@ -45,11 +45,9 @@ export default function PackagesCard() {
     <Card
       title={t("ops.vuln.title")}
       action={
-        admin && (
-          <button type="button" className="btn" disabled={q.loading} onClick={() => setFresh((n) => n + 1)}>
-            <RotateCw size={18} aria-hidden="true" className={q.loading ? "spin" : ""} /> {t("ops.vuln.again")}
-          </button>
-        )
+        <button type="button" className="btn" disabled={q.loading} onClick={() => setFresh((n) => n + 1)}>
+          <RotateCw size={18} aria-hidden="true" className={q.loading ? "spin" : ""} /> {t("ops.vuln.again")}
+        </button>
       }
     >
       <p className="small muted">{t("ops.vuln.intro")}</p>
@@ -68,13 +66,13 @@ export default function PackagesCard() {
               <p>{critical > 0 ? t("ops.vuln.sumBad", { n: critical }) : t("ops.vuln.sumOk")}</p>
               <div className="stack-tight">
                 {rows.map((p) => (
-                  <Project key={p.path} p={p} onMute={admin ? () => void change("/api/pkgs/audit/mute", { path: p.path, on: !p.muted }) : undefined} />
+                  <Project key={p.path} p={p} onMute={() => void change("/api/pkgs/audit/mute", { path: p.path, on: !p.muted })} />
                 ))}
               </div>
             </>
           )}
           {rows.length > 0 && clean.length > 0 && <p className="small muted wrap-any">{t("ops.vuln.clean", { names: clean.map((p) => p.path).join(", ") })}</p>}
-          {q.data && admin && (
+          {q.data && (
             <div className="set-row">
               <div>
                 <p id="pkg-auto">{t("ops.vuln.weekly")}</p>
@@ -92,13 +90,13 @@ export default function PackagesCard() {
   );
 }
 
-function Project({ p, onMute }: { p: PkgProject; onMute?: () => void }) {
+function Project({ p, onMute }: { p: PkgProject; onMute: () => void }) {
   const t = useT();
   const bad = criticalLive(p) > 0;
   return (
     <Fold title={p.path} meta={p.muted ? `${summary(p, t)}. ${t("ops.vuln.muted")}` : summary(p, t)}>
       {p.checks.filter((c) => c.rows.length > 0 || c.error || c.private).map((c) => <Tool key={c.tool} c={c} name={p.path} />)}
-      {onMute && (bad || p.muted) && (
+      {(bad || p.muted) && (
         <div className="row">
           <button type="button" className="btn" onClick={onMute}>
             {t(p.muted ? "ops.vuln.unmute" : "ops.vuln.mute")}<span className="sr"> {p.path}</span>
@@ -173,7 +171,7 @@ function Row({ r }: { r: PkgRow }) {
       </div>
       <span><Chip tone={TONE[r.severity]}>{t(severityKey(r.severity))}</Chip></span>
       <div className="up-act">
-        <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button data-read type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
           {t(open ? "ops.vuln.hide" : "ops.vuln.show")}<span className="sr"> {r.name}</span>
         </button>
       </div>

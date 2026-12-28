@@ -578,7 +578,9 @@ def tailscale_steps(env):
     P = []
     if TS_FORMULA in env.formulas:
         P.append(
-            step(4, "L4 tailscale", "sudo", "hentikan tailscaled (layanan sistem; akses tailnet putus saat ini juga)", argv=[str(env.brew / "bin/brew"), "services", "stop", TS_FORMULA], tolerate=True)
+            step(
+                4, "L4 tailscale", "sudo", "hentikan tailscaled (layanan sistem; akses Tailscale putus saat ini juga)", argv=[str(env.brew / "bin/brew"), "services", "stop", TS_FORMULA], tolerate=True
+            )
         )
         P.append(step(4, "L4 tailscale", "exec", "brew uninstall tailscale", argv=[str(env.brew / "bin/brew"), "uninstall", "--formula", TS_FORMULA]))
     return P
@@ -961,7 +963,7 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
 
 def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
     names = {
-        4: "HANYA Tailscale dihapus (akses jarak jauh lewat tailnet berakhir)",
+        4: "HANYA Tailscale dihapus (akses jarak jauh lewat Tailscale berakhir)",
         1: "panel dan integrasinya (situs tetap dilayani)",
         2: "panel + aplikasi bundel dihentikan (paket dan data tetap)",
         3: "SEMUA: paket, data, dan ~/MacPanel dihapus setelah backup terverifikasi",
@@ -1018,7 +1020,7 @@ def uninstall_cmd(a):
                 raise UninstallError("jangan jalankan sebagai root; sudo dipanggil per langkah")
             if a.apply and remote_over_tailnet() and not a.allow_remote_cut:
                 raise UninstallError(
-                    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar."
+                    "sesi SSH ini lewat Tailscale: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar."
                 )
             plan = build_plan(env, 4)
             if not plan:

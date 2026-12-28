@@ -38,7 +38,7 @@ export function NumberCard() {
   return (
     <Card title={t("waf.no.title")}>
       <div className="stack">
-        <form className="pub-time" onSubmit={(e) => void find(e)}>
+        <form data-read className="pub-time" onSubmit={(e) => void find(e)}>
           <Field label={t("waf.no.label")}>
             {(x) => <input id={x} className="mono" aria-describedby="waf-no-d" value={id} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="7f3a91c0" onChange={(e) => setId(e.target.value)} />}
           </Field>

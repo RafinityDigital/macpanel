@@ -19,7 +19,7 @@ export function DamagedNote({ path }: { path: string }) {
     <Alert tone="warn">
       <span className="waf-late">
         <span className="wrap-any">{t("waf.damaged", { path })}</span>
-        <button type="button" className="btn btn-sm" onClick={close}>{t("common.close")}</button>
+        <button data-own type="button" className="btn btn-sm" onClick={close}>{t("common.close")}</button>
       </span>
     </Alert>
   );

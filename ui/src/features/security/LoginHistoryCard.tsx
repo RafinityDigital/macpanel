@@ -107,7 +107,7 @@ export default function LoginHistoryCard() {
           </div>
           {q.next > 0 && (
             <div className="pager">
-              <button type="button" className="btn" disabled={q.more} onClick={() => void q.loadMore()}>
+              <button data-read type="button" className="btn" disabled={q.more} onClick={() => void q.loadMore()}>
                 {q.more ? t("state.loading") : t("sec.log.more")}
               </button>
             </div>

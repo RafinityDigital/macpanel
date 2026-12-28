@@ -22,7 +22,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; rese
         <h2 className="card-title">{t("err.title")}</h2>
         <p className="small muted">{t("err.body")}</p>
         <p className="mono small">{this.state.error.message}</p>
-        <div><button className="btn" onClick={() => location.reload()}>{t("err.reload")}</button></div>
+        <div><button data-read className="btn" onClick={() => location.reload()}>{t("err.reload")}</button></div>
       </div>
     );
   }

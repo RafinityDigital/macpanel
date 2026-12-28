@@ -37,6 +37,7 @@ import InstallDialog, { type Plan } from "./InstallDialog";
 import SetupHealth from "./SetupHealth";
 import StartCard from "./StartCard";
 import type { Check } from "./model";
+import { AsViewer } from "../../readonly.testkit";
 
 const CHECK = "/api/setup/check";
 const row = (id: string, level: Check["level"], ok: boolean, next = "", why = "sebabnya"): Check => ({ id, level, ok, what: `${id} butir`, next, why: ok ? "" : why });
@@ -180,13 +181,13 @@ describe("Installation health", () => {
     expect(screen.queryByRole("button", { name: t("setup.card.show") })).toBeNull();
   });
 
-  it("shows a read-only account the state without commands or buttons that would be refused", async () => {
+  it("shows a read-only account the state without commands; the button that changes something is locked", async () => {
     role = "viewer";
     gets[CHECK] = setup([row("php", "todo", false), row("dns", "todo", false, "sudo true")], { hidden: true });
-    render(<SetupHealth />);
+    render(<AsViewer><SetupHealth /></AsViewer>);
     expect(await screen.findByText("Dns butir")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([t("setup.again")]);
+    await waitFor(() => expect(screen.getAllByRole<HTMLButtonElement>("button").map((b) => [b.textContent, b.disabled])).toEqual([[t("setup.again"), false], [t("setup.card.show"), true]]));
   });
 
   it("a check that fails is an error, not an empty list", async () => {

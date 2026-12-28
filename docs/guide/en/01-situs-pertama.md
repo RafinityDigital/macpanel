@@ -2,7 +2,7 @@
 
 From an empty panel to a Laravel site open in your browser. Every step is done in the panel, except DNS and certificates (step 3), which need Terminal on the Mac once.
 
-While something is still open, the **Start here** card at the top of the **Overview** lists the same steps, and its buttons take you to the right place. Steps that are done no longer show, so just work from the top.
+While something is still open, the **Start here** card on the **Overview**, below the state of the server, lists the same steps, and its buttons take you to the right place. Steps that are done no longer show, so just work from the top.
 
 ## 1. Install PHP and Composer
 1. Open **Runtimes**.

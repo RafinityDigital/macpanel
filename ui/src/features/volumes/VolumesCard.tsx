@@ -140,7 +140,7 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
                         <p className="small muted">{t("drive.unknownFs")}</p>
                       ) : (
                         <div className="row vol-actions">
-                          <button className="btn btn-primary" aria-disabled={mounting !== null} onClick={() => mount(vol)} aria-label={t("drive.mountOf", { name: vol.name })}>
+                          <button className="btn" aria-disabled={mounting !== null} onClick={() => mount(vol)} aria-label={t("drive.mountOf", { name: vol.name })}>
                             {mounting === vol.id ? t("drive.mounting") : t("drive.mount")}
                           </button>
                         </div>

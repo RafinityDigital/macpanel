@@ -19,7 +19,7 @@ func (a *App) RunSudo(w http.ResponseWriter, r *http.Request, ss *store.Session,
 		return
 	}
 	if !SudoPass.Begin(ss.User, a.Now()) {
-		a.Store.Audit(ss.User, audit, "diblokir sementara: terlalu banyak password salah", a.ClientIP(r), a.Now())
+		a.Store.Audit(ss.User, audit, "diblokir sementara: terlalu banyak kata sandi salah", a.ClientIP(r), a.Now())
 		WriteError(w, 429, "terlalu banyak kata sandi salah; coba lagi dalam 10 menit")
 		return
 	}
@@ -27,7 +27,7 @@ func (a *App) RunSudo(w http.ResponseWriter, r *http.Request, ss *store.Session,
 	SudoPass.End(ss.User, a.Now(), res.Code == ExitBadPassword)
 	res.Out = strings.ReplaceAll(res.Out, password, "[disembunyikan]")
 	if res.Code == ExitBadPassword {
-		a.Store.Audit(ss.User, audit, "password salah", a.ClientIP(r), a.Now())
+		a.Store.Audit(ss.User, audit, "kata sandi salah", a.ClientIP(r), a.Now())
 		WriteError(w, 403, "kata sandi salah")
 		return
 	}

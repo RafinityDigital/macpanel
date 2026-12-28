@@ -19,6 +19,7 @@ vi.mock("../../api", () => ({
   fmtTime: (n: number) => `T${n}`,
 }));
 import AlertMenu from "./AlertMenu";
+import { AsViewer } from "../../readonly.testkit";
 
 const bell = () => document.querySelector(".proc-btn") as HTMLElement;
 const panel = () => within(document.getElementById("alert-panel") as HTMLElement);
@@ -32,7 +33,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 it("mark as read takes the alert out of the list; it waits under Already read", async () => {
-  render(<AlertMenu role="admin" />);
+  render(<AlertMenu />);
   await waitFor(() => expect(document.querySelector(".alert-badge")?.textContent).toBe("2"));
   fireEvent.click(bell());
   fireEvent.click(screen.getByRole("button", { name: "Tandai dibaca: Satu" }));
@@ -55,7 +56,7 @@ it("mark as read takes the alert out of the list; it waits under Already read", 
 });
 
 it("opening the page of an alert does not hide it", async () => {
-  render(<AlertMenu role="admin" />);
+  render(<AlertMenu />);
   await waitFor(() => expect(document.querySelector(".alert-badge")?.textContent).toBe("2"));
   fireEvent.click(bell());
   fireEvent.click(panel().getByText("Satu"));
@@ -64,7 +65,7 @@ it("opening the page of an alert does not hide it", async () => {
 });
 
 it("the history shows when an alert appeared and when it was resolved; clearing it needs a confirmation", async () => {
-  render(<AlertMenu role="admin" />);
+  render(<AlertMenu />);
   fireEvent.click(bell());
   fireEvent.click(screen.getByRole("button", { name: "Riwayat" }));
   await screen.findByText("T5 sampai T9");
@@ -74,10 +75,12 @@ it("the history shows when an alert appeared and when it was resolved; clearing 
   await screen.findByText("Belum ada riwayat");
 });
 
-it("a read-only account does not see the clear button", async () => {
-  render(<AlertMenu role="viewer" />);
+it("a read-only account sees the clear button but cannot press it, and may mark alerts as read", async () => {
+  render(<AsViewer><AlertMenu /></AsViewer>);
+  await waitFor(() => expect(document.querySelector(".alert-badge")?.textContent).toBe("2"));
   fireEvent.click(bell());
+  expect(screen.getAllByRole<HTMLButtonElement>("button", { name: /^Tandai/ }).every((b) => !b.disabled)).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Riwayat" }));
   await screen.findByText("Lama");
-  expect(screen.queryByRole("button", { name: "Kosongkan riwayat" })).toBeNull();
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Kosongkan riwayat" }).disabled).toBe(true));
 });

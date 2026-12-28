@@ -84,7 +84,7 @@ export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: 
         <div className="bks-note">
           <p className="small">{say}</p>
           {state === "off" && (
-            <button type="button" className="btn" onClick={onRecheck}>
+            <button data-read type="button" className="btn" onClick={onRecheck}>
               <RotateCw size={18} aria-hidden="true" /> {t("ops.bks.recheck")}
             </button>
           )}

@@ -2,15 +2,22 @@
 
 What changed for people who use the panel, newest version first.
 
-## 1.6.1 (unreleased)
+## 1.6.1 (28 December 2026)
 
 ### Changed
 - WAF: **Off** now switches off the rules against attacks only. The block list still applies on such a site, and its visits are counted in Analytics. Until now both stopped as well. The limits per visitor and for sign-in stay off, as before.
 - WAF: one IP address, browser, page or country can have an entry for all sites and another one for chosen sites, for example blocked everywhere but allowed on one site. The entry for a site wins there. Each has its own row, and removing one leaves the other. In the terminal and the API, an entry for chosen sites is now removed by naming those sites.
 - WAF: the tab "Block" is now called "Block list", and the tab "Per site" says what Log only, Block and Off do.
+- **Read-only accounts**: buttons and fields that change something are now visible but cannot be used, on every page. Before, some were hidden and others only failed after a click. Searching, filtering, opening, copying and the settings of the own account work as before.
+- Overview: the state of the server comes first, the "Start here" card is below it.
+- Docker apps, updates, disks and Laravel suggestions: the buttons in a list have the normal style. The main color is kept for the one main action of a card or a dialog.
+- Texts say "Tailscale" or "devices on your Tailscale" instead of "tailnet". Commands and file names have not changed.
+- English: the "Package holes" tab is now "Package security".
 
 ### Fixed
 - WAF: when the settings file is damaged, the WAF page says so and names the copy that was kept. Until now the list was empty without a word.
+- Tablets: short labels such as "Not installed" and "Failed (code 1)" no longer break into two lines.
+- Titles of empty lists no longer end with a full stop, and the activity log uses the same Indonesian word for "password" as the rest of the panel.
 
 ## 1.6.0 (28 December 2026)
 

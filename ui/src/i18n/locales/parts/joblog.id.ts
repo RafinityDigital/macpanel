@@ -302,7 +302,7 @@ const joblog: Record<string, string> = {
   "joblog.svc.router1": "[1/4] npm install 9router (tanpa skrip instalasi)",
   "joblog.svc.router1_there": "[1/4] npm install 9router (tanpa skrip instalasi): sudah ada",
   "joblog.svc.router2": "[2/4] folder data ~/.9router (izin 0700: berisi token akun AI)",
-  "joblog.svc.router3": "[3/4] situs https://{a} (khusus tailnet)",
+  "joblog.svc.router3": "[3/4] situs https://{a} (khusus Tailscale)",
   "joblog.svc.docker1": "[1/3] brew install (sudah ada)",
   "joblog.svc.docker2": "[2/3] plugin compose untuk docker CLI",
   "joblog.svc.docker3": "[3/3] LaunchAgent colima (VM 2 CPU / 4 GB, hanya wwwroot dibagikan)",

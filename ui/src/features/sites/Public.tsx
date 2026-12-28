@@ -127,7 +127,7 @@ export function PublicAccess({ name }: { name: string }) {
             )}
             <div className="row">
               {data.tunnel.url && (
-                <button type="button" className="btn" onClick={() => copy(data.tunnel!.url)}>
+                <button data-read type="button" className="btn" onClick={() => copy(data.tunnel!.url)}>
                   {copied ? t("pub.copied") : t("pub.copy")}
                 </button>
               )}

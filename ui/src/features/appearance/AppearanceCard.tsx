@@ -50,7 +50,7 @@ export default function AppearanceCard() {
           <ul className="skin-grid" role="group" aria-labelledby="skin-label">
             {SKINS.map((s) => (
               <li key={s.id}>
-                <button type="button" className={`skin-opt ${skin === s.id ? "on" : ""}`} aria-pressed={skin === s.id} onClick={() => setSkin(s.id)}>
+                <button data-own type="button" className={`skin-opt ${skin === s.id ? "on" : ""}`} aria-pressed={skin === s.id} onClick={() => setSkin(s.id)}>
                   <Swatch skin={s.id} mode={mode} />
                   <span className="skin-name">
                     {s.label}
@@ -63,7 +63,7 @@ export default function AppearanceCard() {
             ))}
           </ul>
           <div className="row">
-            <button type="button" className="btn btn-sm" disabled={!chose} onClick={() => setSkin(null)}>
+            <button data-own type="button" className="btn btn-sm" disabled={!chose} onClick={() => setSkin(null)}>
               <RotateCcw size={16} aria-hidden="true" /> {t("settings.look.skinReset", { name: SKINS.find((s) => s.id === DEFAULT_SKIN)!.label })}
             </button>
             {!chose && <span className="small muted">{t("settings.look.skinUnset", { name: SKINS.find((s) => s.id === DEFAULT_SKIN)!.label })}</span>}
@@ -74,14 +74,14 @@ export default function AppearanceCard() {
           <span className="field-label" id="accent-label">{t("settings.look.accent")}</span>
           <div className="accent-row" role="group" aria-labelledby="accent-label">
             {ACCENTS.map((a) => (
-              <button key={a.id} type="button" className={`accent-dot ${accent === a.hex ? "on" : ""}`} style={{ background: a.hex }} aria-label={a.label} aria-pressed={accent === a.hex} title={a.label} onClick={() => { setAccent(a.hex); setCustom(a.hex); }} />
+              <button data-own key={a.id} type="button" className={`accent-dot ${accent === a.hex ? "on" : ""}`} style={{ background: a.hex }} aria-label={a.label} aria-pressed={accent === a.hex} title={a.label} onClick={() => { setAccent(a.hex); setCustom(a.hex); }} />
             ))}
             <label className={`accent-dot accent-custom ${own ? "on" : ""}`} style={own ? { background: own } : undefined} title={t("settings.look.customAria")}>
               <span className="sr">{t("settings.look.customSr")}</span>
               {!own && <Pipette size={16} aria-hidden="true" />}
-              <input type="color" value={isHex(custom) ? custom : "#0f766e"} onChange={(e) => { setCustom(e.target.value); setAccent(e.target.value); }} aria-label={t("settings.look.customAria")} />
+              <input data-own type="color" value={isHex(custom) ? custom : "#0f766e"} onChange={(e) => { setCustom(e.target.value); setAccent(e.target.value); }} aria-label={t("settings.look.customAria")} />
             </label>
-            <button type="button" className="btn btn-sm" disabled={accent === null} onClick={() => setAccent(null)}>
+            <button data-own type="button" className="btn btn-sm" disabled={accent === null} onClick={() => setAccent(null)}>
               <RotateCcw size={16} aria-hidden="true" /> {t("settings.look.accentReset")}
             </button>
           </div>
@@ -94,14 +94,14 @@ export default function AppearanceCard() {
           <span className="field-label" id="logo-label">{t("settings.look.logo")}</span>
           <div className="logo-row" role="group" aria-labelledby="logo-label">
             {LOGOS.map(({ id, label, Icon }) => (
-              <button key={id} type="button" className={`logo-opt ${logo.kind === "icon" && logo.id === id ? "on" : ""}`} aria-label={label} title={label} aria-pressed={logo.kind === "icon" && logo.id === id} onClick={() => { setLogoErr(""); setLogo({ kind: "icon", id }); }}>
+              <button data-own key={id} type="button" className={`logo-opt ${logo.kind === "icon" && logo.id === id ? "on" : ""}`} aria-label={label} title={label} aria-pressed={logo.kind === "icon" && logo.id === id} onClick={() => { setLogoErr(""); setLogo({ kind: "icon", id }); }}>
                 <Icon size={20} aria-hidden="true" />
               </button>
             ))}
-            <button type="button" className={`logo-opt ${logo.kind === "img" ? "on" : ""}`} aria-label={t("settings.look.upload")} title={t("settings.look.upload")} aria-pressed={logo.kind === "img"} onClick={() => file.current?.click()}>
+            <button data-own type="button" className={`logo-opt ${logo.kind === "img" ? "on" : ""}`} aria-label={t("settings.look.upload")} title={t("settings.look.upload")} aria-pressed={logo.kind === "img"} onClick={() => file.current?.click()}>
               {logo.kind === "img" ? <img src={logo.src} width={28} height={28} alt="" /> : <ImageUp size={20} aria-hidden="true" />}
             </button>
-            <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr" tabIndex={-1} aria-hidden="true" onChange={async (e) => {
+            <input data-own ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr" tabIndex={-1} aria-hidden="true" onChange={async (e) => {
               const f = e.target.files?.[0]; e.target.value = "";
               if (!f) return;
               try { setLogoErr(""); setLogo(await fileToLogo(f)); } catch (x) { setLogoErr(x instanceof Error ? x.message : t("settings.look.imgFail")); }
@@ -115,7 +115,7 @@ export default function AppearanceCard() {
           <span className="field-label" id="mode-label">{t("settings.look.mode")}</span>
           <div className="seg" role="group" aria-labelledby="mode-label">
             {MODES.map((m) => (
-              <button key={m.id} type="button" className={`seg-btn ${pref === m.id ? "on" : ""}`} aria-pressed={pref === m.id} onClick={() => setDevicePref(m.id)}>
+              <button data-own key={m.id} type="button" className={`seg-btn ${pref === m.id ? "on" : ""}`} aria-pressed={pref === m.id} onClick={() => setDevicePref(m.id)}>
                 {t(m.key)}
               </button>
             ))}

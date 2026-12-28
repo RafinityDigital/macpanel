@@ -62,7 +62,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
           error={error}
           stale={!!data}
           empty={!!data && sites.length === 0}
-          emptyState={isOperator() ? { kind: "off", icon: Globe, title: t("dev.sl.noneAssigned") } : { kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
+          emptyState={isOperator() ? { kind: "off", icon: Globe, title: t("dev.sl.noneAssigned"), desc: t("dev.sl.noneAssignedD") } : { kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
           onRetry={reload}
         >
           {/* The panel's own site is always in the list, so "no sites yet" is counted from the sites of the user. */}

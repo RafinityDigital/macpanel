@@ -23,7 +23,7 @@ Only one coverage applies. When **All apps** is on, it decides. Turning the **Pr
 
 ### macOS system proxy
 
-With the first coverage, the switch points apps that follow the macOS proxy settings (generally Chrome, Safari, and other Chromium browsers) at the chosen connection. **Off by default.** Local addresses, the home network, the tailnet, and `.lab` domains are excluded (bypassed) so the panel and local sites stay reachable. Your previous proxy settings (including an office proxy) are saved and restored exactly when you turn it off.
+With the first coverage, the switch points apps that follow the macOS proxy settings (generally Chrome, Safari, and other Chromium browsers) at the chosen connection. **Off by default.** Local addresses, the home network, Tailscale, and `.lab` domains are excluded (bypassed) so the panel and local sites stay reachable. Your previous proxy settings (including an office proxy) are saved and restored exactly when you turn it off.
 
 The switch is locked while no connection is chosen, or while the chosen connection is not connected.
 
@@ -97,7 +97,7 @@ The panel saves it, starts it and tests the servers. One paste becomes **one con
 
 **Certificates.** Server certificates are always checked. If an account asks for the opposite (`allowInsecure`, `skip-cert-verify`), the panel stops and asks first. For a server with a self-signed certificate, include its fingerprint (SHA-256, 64 hexadecimal digits): `fingerprint` in YAML, `pcs=` in Trojan/VLESS links, or `pinSHA256=` in Hysteria2 links. With a fingerprint, only that certificate is accepted.
 
-**Only the server list is taken from a subscription**, with known fields. Rules, DNS, TUN, scripts and other settings are ignored. Servers pointing at this Mac are refused; private network or tailnet addresses are only accepted from accounts you paste yourself. Subscriptions must use https unless you agree to http. The limits are 600 servers and 5 MB.
+**Only the server list is taken from a subscription**, with known fields. Rules, DNS, TUN, scripts and other settings are ignored. Servers pointing at this Mac are refused; private network or Tailscale addresses are only accepted from accounts you paste yourself. Subscriptions must use https unless you agree to http. The limits are 600 servers and 5 MB.
 
 **Secrets.** Accounts and subscription URLs are stored in files with permission 600, are not shown again, and do not appear in process arguments, logs or the activity record. The panel only shows the server name, type and masked address.
 
@@ -147,7 +147,7 @@ While the guard has the proxy off, a warning shows in the alert bell on every pa
 
 Off by default. While it is on, the guard does **not** turn off the system proxy when the connection dies. The system proxy keeps pointing at that connection, so apps that follow it lose internet instead of going out without a proxy.
 
-While it is holding traffic, Status says "Internet on hold" with three choices: **Reconnect**, **Choose another connection**, or **Turn the proxy off** (apps then go out without a proxy). The alert bell shows it too. Local addresses, the home network, the tailnet and `.lab` stay direct.
+While it is holding traffic, Status says "Internet on hold" with three choices: **Reconnect**, **Choose another connection**, or **Turn the proxy off** (apps then go out without a proxy). The alert bell shows it too. Local addresses, the home network, Tailscale and `.lab` stay direct.
 
 | Event | What happens |
 |---|---|
@@ -244,7 +244,7 @@ The **Encrypted DNS** card under **System > DNS** sets up a local chain: the mac
 - **Turning off:** one button, no password. The DNS of each network service is restored exactly as it was (including "automatic").
 - **Test for interception:** compares the resolver that outside sites see through ordinary DNS and through DoH. "Intercepted" means the resolvers differ and the ordinary one does not identify itself as the provider that was asked. If either path does not answer, the result is "cannot conclude", not a guess. While **All apps** is on there is nothing to test, because ordinary DNS is answered through the connection too.
 
-Limits to be aware of: the operator can still see that you are using encrypted DNS, only the names are unreadable; the DoH provider you choose can see the names you look up; and dnsmasq also forwards non-`.lab` names to DoH for devices that use it as DNS over the tailnet. Test sites may show the old resolver for a while because of caching.
+Limits to be aware of: the operator can still see that you are using encrypted DNS, only the names are unreadable; the DoH provider you choose can see the names you look up; and dnsmasq also forwards non-`.lab` names to DoH for devices that use it as DNS over Tailscale. Test sites may show the old resolver for a while because of caching.
 
 ## Docker apps (from Terminal)
 

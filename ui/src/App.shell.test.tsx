@@ -7,7 +7,7 @@ vi.hoisted(() => {
   window.scrollTo = () => {};
 });
 // This tests the shell, not the contents of the pages.
-vi.mock("./pages/Overview", () => ({ default: () => <h1>Ringkasan</h1> }));
+vi.mock("./pages/Overview", () => ({ default: () => <><h1>Ringkasan</h1><button>Jalankan backup</button><button data-read>Salin</button></> }));
 vi.mock("./pages/Sites", () => ({
   default: ({ sub, tab }: { sub: string; tab?: string }) => {
     if (tab === "rusak") throw new Error("tab ini gagal digambar");
@@ -129,5 +129,26 @@ describe("Job tray", () => {
     expect(tray.textContent!.match(/dump database toko/gi)!.length).toBe(1);
     expect(tray.hasAttribute("aria-live")).toBe(false);
     expect([...document.querySelectorAll('[role="status"]')].some((e) => /Gagal/.test(e.textContent!))).toBe(true);
+  });
+});
+
+describe("Read-only account", () => {
+  const locked = () => [...document.querySelectorAll<HTMLButtonElement>("button:disabled")].map((b) => b.textContent);
+  it("a button of a page is locked with a reason, the shell itself keeps working", async () => {
+    routes["/api/me"] = { user: "tamu", role: "viewer", csrf: "x", lang: "id" };
+    await open("#/ringkasan");
+    expect(locked()).toEqual(["Jalankan backup"]);
+    const b = screen.getByRole("button", { name: "Jalankan backup" });
+    expect(b.title).toBe("Akun hanya-baca: minta admin untuk mengubah ini");
+    expect(document.getElementById(b.getAttribute("aria-describedby")!)!.textContent).toContain("Tombol yang mengubah server tidak bisa ditekan");
+  });
+  it("an admin and an operator are not touched", async () => {
+    await open("#/ringkasan");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Jalankan backup" }).disabled).toBe(false);
+    expect(document.querySelector("[data-locked]")).toBeNull();
+    cleanup();
+    routes["/api/me"] = { user: "op", role: "operator", csrf: "x", lang: "id" };
+    await open("#/dokumen");
+    expect(document.querySelector("[data-locked]")).toBeNull();
   });
 });

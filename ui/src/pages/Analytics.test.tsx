@@ -31,6 +31,7 @@ vi.mock("../api", async (orig) => ({
   post: async (path: string, body: unknown) => { posts.push([path, body]); return {}; },
 }));
 import Analytics from "./Analytics";
+import { AsViewer } from "../readonly.testkit";
 
 beforeEach(() => { setLang("id"); setRole("admin"); data = structuredClone(base); sites = ["blog", "toko"]; kept = {}; wait = null; gets.length = 0; posts.length = 0; });
 afterEach(() => { cleanup(); setLang("id"); setRole("admin"); });
@@ -115,11 +116,12 @@ it("deleting asks for the name of the site, or for a word when it is about all o
   await waitFor(() => expect(posts).toEqual([["/api/traffic/clear", { site: "toko" }]]));
 });
 
-it("a viewer sees the times but no buttons", async () => {
+it("a viewer sees the times but cannot press the buttons", async () => {
   setRole("viewer");
-  render(<Analytics />);
+  render(<AsViewer><Analytics /></AsViewer>);
   expect((await screen.findByLabelText<HTMLSelectElement>("Simpan log nginx selama")).disabled).toBe(true);
-  expect(screen.queryByRole("button", { name: "Hapus log" })).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Hapus log" }).disabled).toBe(true);
+  expect(screen.getAllByRole<HTMLButtonElement>("button", { name: /hari$/ }).every((b) => !b.disabled)).toBe(true); // the period only reads
 });
 
 it("small helpers", () => {

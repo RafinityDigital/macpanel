@@ -56,21 +56,21 @@ On a full login, tick **Trust this device**. That device then only needs a usern
 ## Security page
 The **Security** menu (System group) has four cards. Profile only links here.
 
-**Active sessions.** Every browser signed in to your account: browser and operating system, the tailnet device name when it is known, IP, sign-in time, and last activity. The session you are using is marked **This device**; to end it, use **Sign out** in the profile menu. **Sign out** ends one other session, **Sign out all except this one** ends all of them. Both ask for your password again if you have not confirmed it in the last 15 minutes, and are recorded in Activity.
+**Active sessions.** Every browser signed in to your account: browser and operating system, the Tailscale device name when it is known, IP, sign-in time, and last activity. The session you are using is marked **This device**; to end it, use **Sign out** in the profile menu. **Sign out** ends one other session, **Sign out all except this one** ends all of them. Both ask for your password again if you have not confirmed it in the last 15 minutes, and are recorded in Activity.
 
 Below the list, admins choose **Sign out automatically after**: 15 minutes, 30 minutes (default), 1 hour, 4 hours, or 12 hours. The choice applies to every account, right away to sessions that are already open, and asks for the password again.
 
-**Sign-in history.** Records from the last 90 days of the audit trail: succeeded (password + 2FA, without 2FA, or trusted device), wrong password, wrong 2FA code, blocked after too many attempts, and signed out. Filter by result; the list loads 25 records at a time. Each row shows the time, result, account name tried, IP with the tailnet device name, and browser. Admins see all accounts, including account names that were tried but do not exist; read-only accounts see only their own history. Older records (from before this feature) have no browser data and show `-`.
+**Sign-in history.** Records from the last 90 days of the audit trail: succeeded (password + 2FA, without 2FA, or trusted device), wrong password, wrong 2FA code, blocked after too many attempts, and signed out. Filter by result; the list loads 25 records at a time. Each row shows the time, result, account name tried, IP with the Tailscale device name, and browser. Admins see all accounts, including account names that were tried but do not exist; read-only accounts see only their own history. Older records (from before this feature) have no browser data and show `-`.
 
 **Trusted devices.** As above: revoke one or all.
 
-**Devices allowed to open the panel** (admin only). Limits the panel to the checked tailnet devices; other devices on the tailnet get 403 from nginx. This Mac and local access (127.0.0.1, ::1) are always allowed. Safeguards:
+**Devices allowed to open the panel** (admin only). Limits the panel to the checked Tailscale devices; other devices on your Tailscale get 403 from nginx. This Mac and local access (127.0.0.1, ::1) are always allowed. Safeguards:
 - The device you are using cannot be removed from the list (so you cannot lock yourself out), and the list cannot be empty.
 - Saving asks for your password again. The old file is kept as a dated backup in the nginx folder (latest 10), the new list is written atomically, then `nginx -t` and a reload run. If either fails, the old file is restored automatically.
 - Changes are recorded in Activity (`panel_access_set`, or `panel_access_enable` the first time it is turned on).
-- If the panel still uses the general tailnet restriction, the card shows **Not enabled**: every tailnet device is checked, and **Enable** replaces that restriction in the panel config with this list (with the same safeguards).
-- If the tailnet device list cannot be read, or the panel config is not recognized, the card only shows the state and changes nothing.
-- Addresses in the list that are not current tailnet devices (for example a device removed from the tailnet) are listed separately and can be kept or dropped.
+- If the panel still uses the general Tailscale restriction, the card shows **Not enabled**: every device on your Tailscale is checked, and **Enable** replaces that restriction in the panel config with this list (with the same safeguards).
+- If the Tailscale device list cannot be read, or the panel config is not recognized, the card only shows the state and changes nothing.
+- Addresses in the list that are not current devices on your Tailscale (for example a device removed from Tailscale) are listed separately and can be kept or dropped.
 
 ### Sign-in alerts
 Alerts appear under the **Alerts** button in the top bar and, when notifications are on, are sent to your phone:
@@ -83,7 +83,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 ## Roles
 - **Admin**: all actions.
 - **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
-- **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. A read-only account can still manage its own account: password, 2FA, and trusted devices.
+- **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. Buttons and fields that change something stay visible but cannot be used; the banner at the top of the page says why. Searching, filtering, opening, copying and reloading still work. A read-only account can still manage its own account: profile, password, 2FA, sessions, and trusted devices.
 
 ## Managing users
 The **Users** menu (admin only):
