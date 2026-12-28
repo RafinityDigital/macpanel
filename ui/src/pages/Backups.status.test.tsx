@@ -109,6 +109,15 @@ describe("Latest backup card", () => {
     expect(c.querySelector(".chip-ok")).toBeNull();
     expect(c.textContent).toContain("MariaDB, PostgreSQL. Tidak bisa disalin saat backup dibuat");
     expect(within(c).getByRole("link", { name: "Buka Aplikasi" }).getAttribute("href")).toBe("#/aplikasi");
+    expect(within(c).queryByRole("link", { name: "Buka Docker" })).toBeNull();
+    cleanup();
+    backups = [row("a", 0.5, { skipped: ["docker:toko"] })];
+    renderBackups();
+    const app = await status();
+    expect(app.textContent).toContain("toko (Docker). Tidak bisa disalin saat backup dibuat");
+    expect(app.textContent).not.toContain("docker:");
+    expect(within(app).getByRole("link", { name: "Buka Docker" }).getAttribute("href")).toBe("#/docker");
+    expect(within(app).queryByRole("link", { name: "Buka Aplikasi" })).toBeNull();
     cleanup();
     backups = [row("a", 0.5, { skipped: [] })];
     renderBackups();

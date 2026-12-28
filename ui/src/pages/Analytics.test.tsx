@@ -53,6 +53,18 @@ it("reads completely in English", async () => {
   expect(document.body.textContent).not.toMatch(/undefined|NaN|\b(?:an|waf|dev)\.[a-z]|Halaman|Pengunjung|situs|hari\b/);
 });
 
+it("on the day of an update it says why today has requests without browsers", async () => {
+  data = { ...data, days: 1, plain: 14100, by: { ...data.by, browser: [], system: [], device: [] } };
+  const view = render(<Analytics />);
+  await screen.findByText(/^14\.100 permintaan dalam rentang ini dicatat versi lama/);
+  expect(screen.getAllByText("Belum ada halaman yang dibuka dalam rentang ini.").length).toBe(3);
+  view.unmount();
+  data = { ...data, plain: 0 };
+  render(<Analytics />);
+  await screen.findByText("Kunjungan");
+  expect(document.body.textContent).not.toContain("versi lama");
+});
+
 it("nothing yet: it says what to do, and the storage can still be set", async () => {
   data = { ...data, requests: 0, blocked: 0, first: 0 };
   render(<Analytics />);

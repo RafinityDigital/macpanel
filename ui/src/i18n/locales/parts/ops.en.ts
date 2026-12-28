@@ -91,6 +91,7 @@ const ops: Record<string, string> = {
   "ops.bks.missing": "Databases left out",
   "ops.bks.missingWhy": "Could not be copied when the backup was made, usually because the service was stopped. Start it, then press Run now.",
   "ops.bks.missingGo": "Open Apps",
+  "ops.bks.missingDocker": "Open Docker",
   "ops.bks.st.none": "None yet",
   "ops.bks.when": "Made",
   "ops.bks.where": "Stored on",

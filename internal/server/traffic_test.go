@@ -54,6 +54,7 @@ func TestTrafficIsCountedOnceAcrossRotationAndHalfLines(t *testing.T) {
 	type site struct {
 		On                                     bool
 		Requests, Visitors, Bytes, E5, Blocked int64
+		Plain                                  int64
 		Avg                                    int64 `json:"avg_ms"`
 		Series                                 []struct{ Req int64 }
 		Pages, Failing                         []struct {
@@ -77,8 +78,15 @@ func TestTrafficIsCountedOnceAcrossRotationAndHalfLines(t *testing.T) {
 		t.Fatalf("pages with a number count as one: %+v", s.Pages)
 	}
 	write(os.O_TRUNC, logLine(now, "toko.lab", "198.51.100.1", "/baru", 200, "", "", "PASSED"))
-	if s = read(""); s.Requests != 4 || len(s.Series) != 7 {
+	if s = read(""); s.Requests != 4 || len(s.Series) != 7 || s.Plain != 0 {
 		t.Fatalf("a rotated log is read from its start: %+v", s)
+	}
+	// Counted by a version before the browsers and sources, on the day of the update: the page has to say so for "today" as well.
+	if _, err := a.Store.DB.Exec("UPDATE traffic SET req=req+7 WHERE site='toko'"); err != nil {
+		t.Fatal(err)
+	}
+	if s = read("?days=1"); s.Requests != 11 || s.Plain != 7 {
+		t.Fatalf("%+v", s)
 	}
 	o.SetLab("#!/bin/sh\necho '{\"on\":true,\"rates\":[2],\"sites\":[],\"ips\":[]}'\n")
 	code, body := o.GetJSON("/api/waf?days=7")

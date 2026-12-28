@@ -257,7 +257,7 @@ const jobsum: Record<string, string> = {
   "jobsum.tun_ready_on": "Semua aplikasi siap dan menyala lagi lewat {name}",
   "jobsum.up_tested_still_off": "{name} {from} -> {to} | menjawab saat diuji di :{port}, layanan tetap dimatikan seperti semula | cadangan {backup}",
   "jobsum.backup_db_skipped": "{name} tidak bisa di-dump, jadi tidak ikut backup ini. Backup terakhir yang memuatnya tidak akan dihapus",
-  "jobsum.backup_partial": "Backup ini tidak memuat {names}. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi",
+  "jobsum.backup_partial": "Backup ini tidak memuat {names}. Nyalakan dari halaman Aplikasi, atau Docker untuk yang bertanda (Docker), lalu jalankan backup lagi",
   "jobsum.backup_no_age": "program age belum terpasang, jadi rahasia tidak ikut backup ini. Pasang dari Backup > Rahasia di backup",
   "jobsum.db_settings_saved_off": "{settings} disimpan. {engine} sedang dimatikan, jadi baru berlaku saat dinyalakan",
   "jobsum.php_side_off": "PHP {versions} terpasang berdampingan; FPM-nya tetap mati seperti semula",

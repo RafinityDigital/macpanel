@@ -215,7 +215,7 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 	}
 	if si != nil && si.Backup != nil && len(si.Backup.Skipped) > 0 {
 		names := strings.Join(si.Backup.Skipped, ", ")
-		out = append(out, coded(Alert{ID: "backup-partial", Level: "warn", Title: "Backup terakhir hanya sebagian", Detail: "Tidak memuat " + names + ". Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi.", Link: "#/backup"}, "backup.partial", map[string]any{"names": names}))
+		out = append(out, coded(Alert{ID: "backup-partial", Level: "warn", Title: "Backup terakhir hanya sebagian", Detail: "Tidak memuat " + names + ". Nyalakan dari halaman Aplikasi, atau Docker untuk yang bertanda (Docker), lalu jalankan backup lagi.", Link: "#/backup"}, "backup.partial", map[string]any{"names": names}))
 	}
 	if si != nil && si.Backup != nil && si.Backup.Offsite != nil && si.Backup.Offsite.Configured && !si.Backup.Offsite.OK {
 		out = append(out, coded(Alert{ID: "offsite", Level: "warn", Title: "Salinan offsite bermasalah", Detail: si.Backup.Offsite.Error, Link: "#/backup"}, "backup.offsite", map[string]any{"err": si.Backup.Offsite.Error}))

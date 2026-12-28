@@ -1,9 +1,6 @@
 import { useT } from "../../i18n";
 import { Chip } from "../../ui";
-
-const ENGINE: Record<string, string> = { pgsql: "PostgreSQL", mysql: "MySQL", mariadb: "MariaDB" };
-/** An entry of `skipped`: a database engine, or a Docker app as docker:<project>. */
-const skippedName = (e: string) => (e.startsWith("docker:") ? `${e.slice(7)} (Docker)` : (ENGINE[e] ?? e));
+import { skippedName } from "./engines";
 
 /** A partial backup: names the databases left out because they could not be dumped (usually stopped). Not shown for a complete backup. */
 export function PartialNote({ skipped }: { skipped?: readonly string[] | null }) {

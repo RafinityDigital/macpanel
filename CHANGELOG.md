@@ -2,6 +2,12 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.6.1 (unreleased)
+
+### Fixed
+- The Backup page called a Docker app that was left out `docker:<name>` and sent you to the Apps page. It now shows its name and links to the Docker page, where it is started.
+- Analytics did not say why browsers, devices and sources were empty for today on the day of the update.
+
 ## 1.6.0 (28 December 2026)
 
 ### New

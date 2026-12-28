@@ -84,7 +84,7 @@ describe("Backups page with a single location", () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, "internal")] }, locs("internal"));
     fireEvent.click([...document.querySelectorAll("button")].find((b) => /Run now|Jalankan sekarang/.test(b.textContent ?? "")) as HTMLButtonElement);
     await waitFor(() => expect(jobCb).toBeTruthy());
-    jobCb!({ status: "sebagian", output: "[7/7] checksum\nSEBAGIAN BERHASIL. Backup ini tidak memuat MariaDB. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi\n" });
+    jobCb!({ status: "sebagian", output: "[7/7] checksum\nSEBAGIAN BERHASIL. Backup ini tidak memuat MariaDB. Nyalakan dari halaman Aplikasi, atau Docker untuk yang bertanda (Docker), lalu jalankan backup lagi\n" });
     await waitFor(() => expect(alertsText()).toMatch(/does not include MariaDB|tidak memuat MariaDB/));
     expect(alertsText()).not.toMatch(/Backup finished|Backup selesai|failed|gagal/i);
   });

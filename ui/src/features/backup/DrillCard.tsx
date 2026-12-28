@@ -7,11 +7,11 @@ import { fmtAgo } from "../../lib";
 import { errMsg } from "../../serverText";
 import { Alert, Card, Chip, Field, State, useLoad } from "../../ui";
 import { useNoteExpire } from "../ui/useExpire";
+import { ENGINE } from "./engines";
 
 export interface DrillPart { id: string; ok: boolean; n?: number; files?: number; tables?: number; rows?: number; error?: string; skip?: "key" | "read" | "engine" }
 export interface DrillState { every: number; last: { backup: string; at: number; secs: number; ok: boolean; parts: DrillPart[] } | null; halted?: { backup: string; at: number; why: string } | null; running: boolean }
 
-const ENGINE: Record<string, string> = { pgsql: "PostgreSQL", mysql: "MySQL", mariadb: "MariaDB" };
 const EVERY = [7, 14, 30, 0];
 /** The time in the name of a backup (20260102-023000), in seconds. */
 export const madeAt = (name: string): number => {

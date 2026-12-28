@@ -91,6 +91,7 @@ const ops: Record<string, string> = {
   "ops.bks.missing": "Database yang tidak ikut",
   "ops.bks.missingWhy": "Tidak bisa disalin saat backup dibuat, biasanya karena sedang dihentikan. Nyalakan, lalu tekan Jalankan sekarang.",
   "ops.bks.missingGo": "Buka Aplikasi",
+  "ops.bks.missingDocker": "Buka Docker",
   "ops.bks.st.none": "Belum ada",
   "ops.bks.when": "Dibuat",
   "ops.bks.where": "Disimpan di",

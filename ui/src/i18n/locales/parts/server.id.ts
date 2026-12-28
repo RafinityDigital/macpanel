@@ -54,7 +54,7 @@ const server: Record<string, string> = {
   "alert.backup.none.t": "Belum ada backup",
   "alert.backup.none.d": "Jalankan backup pertama",
   "alert.backup.partial.t": "Backup terakhir hanya sebagian",
-  "alert.backup.partial.d": "Tidak memuat {names}. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi.",
+  "alert.backup.partial.d": "Tidak memuat {names}. Nyalakan dari halaman Aplikasi, atau Docker untuk yang bertanda (Docker), lalu jalankan backup lagi.",
   "alert.backup.drill.t": "Backup tidak lolos uji pulih",
   "alert.backup.drill.d": "Backup {name}: {parts} tidak bisa dipulihkan. Jalankan backup baru, lalu uji lagi.",
   "alert.repos.waiting.t": "Commit belum dikirim ke server git",

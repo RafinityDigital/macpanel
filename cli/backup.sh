@@ -319,6 +319,6 @@ rm -rf "$LOCK"
 # Now and then a scheduled backup is also restored for real, in a temporary place. Its result has a place of its own in the panel and does not change this one.
 [ -n "${BACKUP_FORCE:-}" ] || "$LAB" restore drill --auto || true
 if [ -n "$SKIPPED" ]; then
-  echo "SEBAGIAN BERHASIL. Backup ini tidak memuat $NAMES. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi"
+  echo "SEBAGIAN BERHASIL. Backup ini tidak memuat $NAMES. Nyalakan dari halaman Aplikasi, atau Docker untuk yang bertanda (Docker), lalu jalankan backup lagi"
   exit 3
 fi

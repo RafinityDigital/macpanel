@@ -8,7 +8,7 @@ export interface SiteCount { site: string; req: number; views: number; visitors:
 export interface Request { t: number; site: string; ip: string; m: string; path: string; s: number; ms: number; cc: string; agent: string; bot: boolean; rule: string }
 export type By = "from" | "country" | "browser" | "system" | "device" | "who" | "bot" | "status";
 export interface Report {
-  on: boolean; days: number; first: number; since: number; detail_days: number;
+  on: boolean; days: number; first: number; since: number; plain?: number; detail_days: number;
   requests: number; views: number; visitors: number; bytes: number; e4: number; e5: number; avg_ms: number; blocked: number;
   before: { requests: number; requests_now: number; views: number; views_now: number } | null;
   series: { t: number; req: number; views: number; e5: number }[];

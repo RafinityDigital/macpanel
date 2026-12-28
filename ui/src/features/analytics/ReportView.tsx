@@ -7,13 +7,13 @@ import { Card, Chip } from "../../ui";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { Bars } from "./Bars";
 import { ShareList } from "./ShareList";
-import { change, country, dateOf, nameOf, num, type By, type PageCount, type Report, type Request, type SiteCount } from "./model";
+import { change, country, nameOf, num, type By, type PageCount, type Report, type Request, type SiteCount } from "./model";
 import { ruleLabel } from "../waf/model";
 
 /** The statistics of one site, or of all sites together when `d.sites` is filled. */
 export function ReportView({ d }: { d: Report }) {
   const t = useT();
-  const start = d.series[0]?.t ?? 0;
+  const plain = d.plain ?? 0;
   const by = (kind: By, title: string, none: string, note?: string, of?: number) => (
     <ShareList title={title} none={none} note={note} of={of} rows={d.by[kind].map((x) => ({ key: x.name, name: nameOf(kind, x.name), n: x.n }))} />
   );
@@ -35,7 +35,7 @@ export function ReportView({ d }: { d: Report }) {
           <Bars days={d.days} parts={[{ label: t("an.views"), tone: "main" }, { label: t("an.otherReq"), tone: "soft" }]} rows={d.series.map((x) => ({ t: x.t, n: [x.views, x.req - x.views] }))} />
           <p className="small muted">{t("an.note")}{d.blocked > 0 && <> {t("dev.traffic.blocked", { n: d.blocked === 1 ? 1 : num(d.blocked) })} {!isOperator() && <a href="#/waf">{t("dev.traffic.openWaf")}</a>}</>}</p>
           {d.days > d.detail_days && <p className="small muted">{t("an.detail", { n: d.detail_days })}</p>}
-          {(d.since === 0 || d.since > start) && <p className="small muted">{d.since === 0 ? t("an.sinceNow") : t("an.since", { date: dateOf(d.since) })}</p>}
+          {(d.since === 0 || plain > 0) && <p className="small muted">{d.since === 0 ? t("an.sinceNow") : t("an.plain", { n: plain === 1 ? 1 : num(plain) })}</p>}
         </div>
       </Card>
       {d.sites.length > 0 && <SitesTable rows={d.sites} />}
@@ -51,9 +51,9 @@ export function ReportView({ d }: { d: Report }) {
         <div className="grid2 an-grid">
           {by("from", t("an.from"), t("an.fromNone"), t("an.fromNote"))}
           {by("country", t("an.country"), t("an.countryNone"), t("an.countryNote"))}
-          {by("browser", t("an.browser"), none)}
-          {by("system", t("an.system"), none)}
-          {by("device", t("an.device"), none)}
+          {by("browser", t("an.browser"), t("an.viewNone"))}
+          {by("system", t("an.system"), t("an.viewNone"))}
+          {by("device", t("an.device"), t("an.viewNone"))}
           <ShareList title={t("dev.traffic.topIps")} none={none} of={d.requests} rows={d.ips.map((x) => ({ key: x.ip, name: x.ip || t("waf.others"), n: x.n, mono: true }))} />
           {by("who", t("an.botShare"), none, t("an.botNote"))}
           {by("bot", t("an.bots"), t("an.botsNone"))}

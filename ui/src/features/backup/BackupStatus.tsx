@@ -3,6 +3,7 @@ import { fmtTime } from "../../api";
 import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Card, Chip } from "../../ui";
+import { skippedName, startPages } from "./engines";
 import { backupHealth, INTERNAL, locLabel, SECRETS, SECRETS_URL, type HealthRow, type SecretsMode } from "./model";
 
 export interface BackupCfg {
@@ -17,7 +18,6 @@ export interface BackupCfg {
 const TONE = { ok: "ok", same: "warn", late: "warn", part: "warn", off: "warn", none: "bad" } as const;
 /** Why the latest backup has no secrets. The key may have been set after that backup was made, so "not set" is not always true. */
 const NO_SECRETS = { off: "ops.bks.secretsOff", noage: "ops.bks.secretsNoAge", broken: "ops.bks.secretsBroken", on: "ops.bks.secretsLater" } as const;
-const ENGINE: Record<string, string> = { pgsql: "PostgreSQL", mysql: "MySQL", mariadb: "MariaDB" };
 
 /**
  * The first answer of the Backup page: when the last complete backup was made, on which disk, whether it is mounted, and whether the schedule still runs.
@@ -28,6 +28,7 @@ export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: 
   const t = useT();
   const { last, readable, late } = backupHealth(rows, cfg);
   const skipped = last?.skipped ?? [];
+  const start = startPages(skipped);
   const state = !last ? "none" : !last.available ? "off" : late ? "late" : skipped.length ? "part" : last.loc === INTERNAL && !copied ? "same" : "ok";
   const place = (r: HealthRow) => locLabel(r.loc, t("ops.bkl.internalIn"));
   // The state "same" is already explained by the warning above this card, with what to do; "part" has its own row below.
@@ -51,7 +52,11 @@ export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: 
             {skipped.length > 0 && (
               <div>
                 <dt>{t("ops.bks.missing")}</dt>
-                <dd><strong>{skipped.map((e) => ENGINE[e] ?? e).join(", ")}</strong>. {t("ops.bks.missingWhy")} <a href="#/aplikasi">{t("ops.bks.missingGo")}</a></dd>
+                <dd>
+                  <strong>{skipped.map(skippedName).join(", ")}</strong>. {t("ops.bks.missingWhy")}
+                  {start.apps && <> <a href="#/aplikasi">{t("ops.bks.missingGo")}</a></>}
+                  {start.docker && <> <a href="#/docker">{t("ops.bks.missingDocker")}</a></>}
+                </dd>
               </div>
             )}
             <div>

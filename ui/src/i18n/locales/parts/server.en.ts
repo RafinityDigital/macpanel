@@ -54,7 +54,7 @@ const server: Record<string, string> = {
   "alert.backup.none.t": "No backup yet",
   "alert.backup.none.d": "Run your first backup",
   "alert.backup.partial.t": "The last backup is only partial",
-  "alert.backup.partial.d": "It does not include {names}. Start it from the Apps page, then run the backup again.",
+  "alert.backup.partial.d": "It does not include {names}. Start it from the Apps page, or the Docker page for one marked (Docker), then run the backup again.",
   "alert.backup.drill.t": "A backup failed its restore test",
   "alert.backup.drill.d": "Backup {name}: {parts} could not be restored. Run a new backup, then test again.",
   "alert.repos.waiting.t": "Commits not sent to the git server",

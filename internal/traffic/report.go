@@ -76,6 +76,7 @@ type report struct {
 	Days       int                  `json:"days"`
 	First      int64                `json:"first"`       // the first hour with a visit
 	Since      int64                `json:"since"`       // the first day with browsers, sources and countries: an older version did not count those
+	Plain      int64                `json:"plain"`       // requests of this period that such a version counted: a number without anything else
 	DetailDays int                  `json:"detail_days"` // pages and addresses are kept this long
 	Requests   int64                `json:"requests"`
 	Views      int64                `json:"views"`
@@ -223,6 +224,9 @@ func makeReport(a *core.App, site string, p period) (report, error) {
 	if d.Requests > 0 {
 		d.Avg = ms / d.Requests
 	}
+	var full int64 // every request has a status
+	q.one(&full, "SELECT COALESCE(SUM(n),0) FROM traffic_dim WHERE"+here+"day>=? AND kind='status'", site, site, p.since)
+	d.Plain = max(0, d.Requests-full)
 	if d.First > 0 && d.First <= back && cmp.Requests > 0 {
 		d.Before = &cmp
 	}
