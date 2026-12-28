@@ -94,7 +94,7 @@ it("the first visit of an admin looks at once, a viewer never asks the package s
   asked = [];
   role = "viewer";
   render(<PackagesCard />);
-  await screen.findByText("Belum ada proyek dengan berkas lock");
+  await screen.findByText("Belum pernah diperiksa"); // not "there are no projects": nobody has looked
   expect(asked).toEqual(["/api/pkgs/audit"]);
   expect(screen.queryAllByRole("button").length).toBe(0);
   expect(screen.queryByRole("switch")).toBeNull();

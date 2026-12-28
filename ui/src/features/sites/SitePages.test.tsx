@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { get } from "../../api";
 import { setLang } from "../../i18n";
+import { refreshAll } from "../../refresh";
 import { NumberCard } from "../waf/NumberCard";
 import Sites from "../../pages/Sites";
 import { SitePages } from "./SitePages";
@@ -10,6 +12,7 @@ const posts: [string, unknown][] = [];
 let pages = { maint: false, note: "", html: {} as Record<string, string>, public: false, max: 65536, note_max: 300 };
 let found: unknown = { row: null, days: 7 };
 let fail = "";
+let keeps = false; // the server remembers the text, as the real one does
 let settings: unknown = {};
 vi.mock("../../api", async (orig) => ({
   ...(await orig<object>()),
@@ -17,6 +20,7 @@ vi.mock("../../api", async (orig) => ({
   post: vi.fn(async (u: string, b: unknown) => {
     if (fail) throw new Error(fail);
     posts.push([u, b]);
+    if (keeps && u.endsWith("/maintenance")) pages = { ...pages, maint: (b as { on: boolean }).on, note: (b as { note: string }).note.trim() };
     return {};
   }),
 }));
@@ -25,6 +29,7 @@ beforeEach(() => {
   setLang("id");
   posts.length = 0;
   fail = "";
+  keeps = false;
   pages = { maint: false, note: "", html: {}, public: false, max: 65536, note_max: 300 };
 });
 afterEach(cleanup);
@@ -76,6 +81,9 @@ test("a page of one's own is saved, viewed as a visitor, and taken back", async 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   fireEvent.click(within(row).getByRole("button", { name: /Ganti\s*404/ }));
   fireEvent.click(screen.getByRole("button", { name: "Kembalikan bawaan" }));
+  const ask = await screen.findByRole("dialog", { name: "Hapus halaman 404 buatan Anda?" }); // there is no other copy of it
+  expect(posts.length).toBe(1);
+  fireEvent.click(within(ask).getByRole("button", { name: "Kembalikan bawaan" }));
   await waitFor(() => expect(posts[1]?.[1]).toEqual({ code: "404", html: "" }));
 });
 
@@ -123,4 +131,71 @@ test("a request number leads to the reason of a refusal", async () => {
   found = { days: 7, row: { t: 1798440000, site: "toko", ip: "203.0.113.7", m: "GET", path: "/.env", s: 403, cc: "", agent: "curl", rule: "secret" } };
   fireEvent.click(find);
   expect((await screen.findByRole("link", { name: "Atur WAF per situs" })).getAttribute("href")).toBe("#/waf/situs");
+});
+
+test("the result stays readable when the server gives the new text back, and the text is not asked to be saved again", async () => {
+  keeps = true;
+  show();
+  const box = () => screen.getByLabelText("Teks untuk pengunjung") as HTMLTextAreaElement;
+  await screen.findByText("Mati");
+  fireEvent.change(box(), { target: { value: " Kembali pukul 10.00 " } });
+  fireEvent.click(screen.getByRole("button", { name: "Nyalakan" }));
+  await screen.findByText("Menyala");
+  expect(screen.getByText("Mode perawatan menyala.")).toBeTruthy();
+  expect(box().value).toBe("Kembali pukul 10.00");
+  expect(screen.queryByRole("button", { name: "Simpan teks" })).toBeNull();
+});
+
+test("a reload does not replace a text that is still being written", async () => {
+  show();
+  fireEvent.change(await screen.findByLabelText("Teks untuk pengunjung"), { target: { value: "Sedang ditulis" } });
+  pages = { ...pages, note: "Dari perangkat lain" };
+  await act(async () => { await refreshAll(); });
+  expect((screen.getByLabelText("Teks untuk pengunjung") as HTMLTextAreaElement).value).toBe("Sedang ditulis");
+});
+
+test("HTML that is not saved yet is not thrown away by one press on Escape", async () => {
+  show();
+  const row = (await screen.findByText("404 Tidak ada")).closest("li")!;
+  const open = () => fireEvent.click(within(row).getByRole("button", { name: /Ganti\s*404/ }));
+  open();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull(); // nothing typed: closes at once
+  open();
+  fireEvent.change(screen.getByLabelText("HTML halaman"), { target: { value: "<p>panjang</p>" } });
+  fireEvent.keyDown(document, { key: "Escape" });
+  await screen.findByText("Perubahan belum disimpan");
+  fireEvent.click(screen.getByRole("button", { name: "Tetap di sini" }));
+  expect((screen.getByLabelText("HTML halaman") as HTMLTextAreaElement).value).toBe("<p>panjang</p>");
+  fireEvent.click(screen.getByRole("button", { name: "Batal" }));
+  fireEvent.click(screen.getByRole("button", { name: "Buang perubahan" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("another tab asks first while the text for visitors is not saved", async () => {
+  settings = { kind: "static", model: null, system: false };
+  render(<Sites sub="toko" tab="halaman" />);
+  fireEvent.change(await screen.findByLabelText("Teks untuk pengunjung"), { target: { value: "Belum disimpan" } });
+  fireEvent.click(screen.getByRole("tab", { name: "SSL" }));
+  await screen.findByRole("dialog", { name: "Perubahan belum disimpan" });
+});
+
+test("a number is found when it is pasted with the words around it, and an unknown browser is not a question mark", async () => {
+  found = { days: 7, row: { t: 1798440000, site: "toko", ip: "203.0.113.7", m: "GET", path: "/", s: 403, cc: "", agent: "? · Linux", rule: "ip" } };
+  render(<NumberCard />);
+  const box = screen.getByLabelText("Nomor permintaan") as HTMLInputElement;
+  expect(box.maxLength === -1 || box.maxLength > 40).toBe(true);
+  fireEvent.change(box, { target: { value: "Nomor permintaan: 7F3A91C0" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cari" }));
+  await screen.findByText("tidak dikenal · Linux");
+  expect(vi.mocked(get).mock.lastCall?.[0]).toBe("/api/waf/request?id=7f3a91c0");
+});
+
+test("a refusal that is not from the WAF says so and leads to the log of the site", async () => {
+  found = { days: 7, row: { t: 1798440000, site: "toko", ip: "203.0.113.7", m: "GET", path: "/", s: 502, cc: "", agent: "curl", rule: "" } };
+  render(<NumberCard />);
+  fireEvent.change(screen.getByLabelText("Nomor permintaan"), { target: { value: "7f3a91c0" } });
+  fireEvent.click(screen.getByRole("button", { name: "Cari" }));
+  await screen.findByText(/Bukan ditolak WAF/);
+  expect(screen.getByRole("link", { name: "Buka log situs" }).getAttribute("href")).toBe("#/website/toko/log");
 });

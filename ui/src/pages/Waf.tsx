@@ -2,7 +2,8 @@ import { useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { useT } from "../i18n";
-import { Alert, Card, Chip, EmptyState, PageHead, State, TabPanel, Tabs, usePoll } from "../ui";
+import { goTab } from "../route";
+import { Alert, Card, Chip, EmptyState, PageHead, Skeleton, State, TabPanel, Tabs, usePoll } from "../ui";
 import { Bars } from "../features/analytics/Bars";
 import { ShareList } from "../features/analytics/ShareList";
 import { country, num } from "../features/analytics/model";
@@ -10,6 +11,7 @@ import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../featur
 import { ActionNote } from "../features/ui/ActionNote";
 import { Fold } from "../features/ui/Fold";
 import { useNoteExpire } from "../features/ui/useExpire";
+import { useRefocus } from "../features/ui/useRefocus";
 import { BlockDialog } from "../features/waf/BlockDialog";
 import { BlocksCard, type Act } from "../features/waf/BlocksCard";
 import { NumberCard } from "../features/waf/NumberCard";
@@ -17,7 +19,7 @@ import { PeriodPicker } from "../features/waf/PeriodPicker";
 import { VisitorsCard } from "../features/waf/VisitorsCard";
 import { listed, ruleLabel, total, type Count, type Hit, type Mode, type Period, type Waf, type WafIP, type WafSite } from "../features/waf/model";
 
-type Note = { tone: "ok" | "bad"; text: string } | null;
+type Note = { tone: "ok" | "bad"; text: string; gone?: boolean } | null;
 const TABS = ["ringkas", "blokir", "situs"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -26,18 +28,21 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
   const [days, setDays] = useState<Period>(7);
   const q = usePoll(() => get<Waf>(`/api/waf?days=${days}`), 30000, [days]);
   const d = q.data;
+  // Not the numbers of the period before while the new ones are on their way.
+  const fresh = d?.days === days;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
+  useRefocus();
   const [block, setBlock] = useState<{ ip: string; sites: string[] } | null>(null);
   const tab: Tab = TABS.find((x) => x === sub) ?? "ringkas";
-  const act: Act = async (path, body, ok) => {
+  const act: Act = async (path, body, ok, gone) => {
     setBusy(true);
     setNote(null);
     try {
       await post(path, body);
       await q.reload();
-      setNote({ tone: "ok", text: ok });
+      setNote({ tone: "ok", text: ok, gone });
       return true;
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });
@@ -50,11 +55,11 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
   return (
     <>
       <PageHead title={t("nav.waf")} desc={t("waf.desc")} action={tab === "situs" ? undefined : <PeriodPicker value={days} onChange={setDays} />} />
-      <Tabs tabs={[{ id: "ringkas", label: t("waf.tab.sum") }, { id: "blokir", label: t("waf.tab.blocks") }, { id: "situs", label: t("waf.tab.sites") }]} value={tab} onChange={(id) => { location.hash = id === "ringkas" ? "#/waf" : `#/waf/${id}`; }} label={t("waf.tabs")} />
+      <Tabs tabs={[{ id: "ringkas", label: t("waf.tab.sum") }, { id: "blokir", label: t("waf.tab.blocks") }, { id: "situs", label: t("waf.tab.sites") }]} value={tab} onChange={(id) => goTab(id === "ringkas" ? "#/waf" : `#/waf/${id}`)} label={t("waf.tabs")} />
       <TabPanel id={tab}>
         <div className="stack-l">
-          <ActionNote note={note} />
-          <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload}>
+          <ActionNote note={note} focus={!!note?.gone} />
+          <State loading={q.loading && !d} error={q.error} stale={tab === "ringkas" ? fresh : !!d} onRetry={q.reload}>
             {d && !d.on && (
               <Card title={t("waf.off.title")} icon={ShieldAlert}>
                 <div className="stack">
@@ -73,7 +78,7 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
                     </span>
                   </Alert>
                 )}
-                {tab === "ringkas" && <Overview d={d} busy={busy} onBlock={setBlock} />}
+                {tab === "ringkas" && (fresh ? <Overview d={d} busy={busy} onBlock={setBlock} /> : <Skeleton />)}
                 {tab === "blokir" && (
                   <>
                     {d.visitors && <VisitorsCard rows={d.visitors} busy={busy} onBlock={(v) => setBlock({ ip: v.ip, sites: v.sites })} />}
@@ -107,7 +112,8 @@ function Overview({ d, busy, onBlock }: { d: Waf; busy: boolean; onBlock: (x: { 
   const t = useT();
   const sum = total(d.by_rule);
   const n = (c: Count) => c.stopped + c.seen;
-  const list = (rows: readonly Count[] | undefined, label: (name: string) => string, mono?: boolean) => (rows ?? []).slice(0, 8).map((r) => ({ key: r.name, name: label(r.name), n: n(r), mono }));
+  const list = (rows: readonly Count[] = [], label: (name: string) => string, mono?: boolean) => ({ of: rows.reduce((a, r) => a + n(r), 0), rows: rows.slice(0, 8).map((r) => ({ key: r.name, name: label(r.name), n: n(r), mono })) });
+  const paths = d.paths ?? [];
   const none = t("an.none");
   const all = sum.stopped + sum.seen;
   return (
@@ -122,11 +128,11 @@ function Overview({ d, busy, onBlock }: { d: Waf; busy: boolean; onBlock: (x: { 
             <>
               {d.series && <Bars days={d.days} parts={[{ label: t("waf.sum.stopped"), tone: "bad" }, { label: t("waf.sum.seen"), tone: "soft" }]} rows={d.series.map((x) => ({ t: x.t, n: [x.stopped, x.seen] }))} />}
               <div className="grid2 an-grid">
-                <ShareList title={t("waf.byRule")} rows={list(d.by_rule, ruleLabel)} none={none} />
-                <ShareList title={t("waf.bySite")} rows={list(d.by_site, (x) => x)} none={none} />
-                <ShareList title={t("waf.byIp")} rows={list(d.by_ip, (x) => x || t("waf.others"), true)} none={none} />
-                <ShareList title={t("waf.byPath")} rows={(d.paths ?? []).slice(0, 8).map((x) => ({ key: x.name, name: x.name || t("dev.traffic.otherPages"), n: x.n, mono: true }))} none={none} />
-                <ShareList title={t("waf.byCountry")} rows={list(d.by_country, (x) => country(x) || t("waf.noCountry"))} none={none} note={t("an.countryNote")} />
+                <ShareList title={t("waf.byRule")} {...list(d.by_rule, ruleLabel)} none={none} />
+                <ShareList title={t("waf.bySite")} {...list(d.by_site, (x) => x)} none={none} />
+                <ShareList title={t("waf.byIp")} {...list(d.by_ip, (x) => x || t("waf.others"), true)} none={none} />
+                <ShareList title={t("waf.byPath")} of={paths.reduce((a, x) => a + x.n, 0)} rows={paths.slice(0, 8).map((x) => ({ key: x.name, name: x.name || t("dev.traffic.otherPages"), n: x.n, mono: true }))} none={none} />
+                <ShareList title={t("waf.byCountry")} {...list(d.by_country, (x) => country(x) || t("waf.noCountry"))} none={none} note={t("an.countryNote")} />
               </div>
               {d.detail_days !== undefined && d.days > d.detail_days && <p className="small muted">{t("waf.detail", { n: d.detail_days })}</p>}
             </>
@@ -152,16 +158,19 @@ function Hits({ rows, ips, busy, onBlock }: { rows: Hit[]; ips: WafIP[]; busy: b
         <ListSearch lv={lv} label={t("waf.hits.search")} />
         {lv.view.rows.length === 0 && <ListEmpty lv={lv} compact />}
         <ul className="list">
-          {lv.view.rows.map((r) => (
+          {lv.view.rows.map((r) => {
+            const onList = listed(ips, r.ip, r.site);
+            return (
             <li key={`${r.site} ${r.ip} ${r.rule} ${r.verdict} ${r.last}`} className="list-row waf-hit">
               <span className="stack-tight">
-                <span className="row"><b>{ruleLabel(r.rule)}</b><Chip tone={r.verdict === "log" ? "warn" : "ok"}>{t(r.verdict === "log" ? "waf.v.log" : "waf.v.stopped")}</Chip></span>
+                <span className="row"><b>{ruleLabel(r.rule)}</b><Chip tone={r.verdict === "log" ? "warn" : "ok"}>{t(r.verdict === "log" ? "waf.v.log" : "waf.v.stopped")}</Chip>{onList && <Chip tone={onList === "deny" ? "bad" : "ok"}>{t(onList === "deny" ? "waf.hits.denied" : "waf.hits.allowed")}</Chip>}</span>
                 <span className="mono small wrap-any">{r.path}</span>
-                <span className="small muted wrap-any">{[t("waf.hits.meta", { site: r.site, ip: r.ip || t("waf.others"), n: r.n, time: fmtTime(r.last) }), r.cc && country(r.cc)].filter(Boolean).join(" · ")}</span>
+                <span className="small muted wrap-any">{[t("waf.hits.meta", { site: r.site, ip: r.ip || t("waf.others"), n: num(r.n), time: fmtTime(r.last) }), r.cc && country(r.cc)].filter(Boolean).join(" · ")}</span>
               </span>
-              {r.ip && !listed(ips, r.ip) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock({ ip: r.ip, sites: [r.site] })}>{t("waf.block")}<span className="sr"> {r.ip}</span></button>}
+              {r.ip && !onList && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock({ ip: r.ip, sites: [r.site] })}>{t("waf.block")}<span className="sr"> {r.ip}</span></button>}
             </li>
-          ))}
+            );
+          })}
         </ul>
         <Pager lv={lv} />
       </div>
@@ -183,7 +192,7 @@ function SitesCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
           {lv.view.rows.map((s) => (
             <li key={s.name} className="list-row waf-site">
               <span className="row"><b className="wrap-any">{s.name}</b>{s.covered === false && <Chip tone="warn">{t("waf.uncovered")}</Chip>}</span>
-              <span className="waf-set">
+              <span className="waf-set" role="group" aria-label={s.name}>
                 <label><span className="small muted">{t("waf.mode")}</span>
                   <select value={s.mode} disabled={busy} onChange={(e) => save(s, { mode: e.target.value as Mode })}>
                     <option value="log">{t("waf.mode.log")}</option><option value="block">{t("waf.mode.block")}</option><option value="off">{t("waf.mode.off")}</option>

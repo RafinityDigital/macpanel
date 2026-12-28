@@ -3,10 +3,11 @@ import { Card, Chip, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { MODE_LABEL, cert, health, healthHelp, type Site } from "./types";
 
-/** Summary of one site in the General tab: real status, type, PHP, source, certificate. Also for sites with a custom config, which have no form. */
-export function SiteSummary({ name }: { name: string }) {
+/** Summary of one site in the General tab: real status, type, PHP, source, certificate. Also for sites with a custom config, which have no form.
+ *  `saved` changes when the form below it was saved, so that it is read again. */
+export function SiteSummary({ name, saved = 0 }: { name: string; saved?: number }) {
   const t = useT();
-  const q = useLoad(() => get<{ sites: Site[] }>("/api/sites"), [name]);
+  const q = useLoad(() => get<{ sites: Site[] }>("/api/sites"), [name, saved]);
   const s = q.data?.sites.find((x) => x.name === name);
   if (!q.data)
     return (

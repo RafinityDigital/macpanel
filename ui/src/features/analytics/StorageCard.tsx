@@ -7,6 +7,7 @@ import { getRole } from "../../role";
 import { Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
 import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
+import { useRefocus } from "../ui/useRefocus";
 import { dateOf, num, type Storage } from "./model";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -17,25 +18,29 @@ export function StorageCard({ onChanged }: { onChanged: () => void }) {
   const q = useLoad(() => get<Storage>("/api/traffic/storage"));
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
-  const done = (text: string) => { setNote({ tone: "ok", text }); q.reload(); onChanged(); };
+  useRefocus();
+  const done = async (text: string) => { setNote({ tone: "ok", text }); onChanged(); await q.reload(); };
   return (
     <Card title={t("an.st.title")}>
       <div className="stack">
         <ActionNote note={note} />
         <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
-          {q.data && <Body key={`${q.data.keep} ${q.data.raw}`} d={q.data} onDone={done} onError={(e) => setNote({ tone: "bad", text: errText(e) })} />}
+          {q.data && <Body d={q.data} onDone={done} onError={(e) => setNote({ tone: "bad", text: errText(e) })} />}
         </State>
       </div>
     </Card>
   );
 }
 
-function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => void; onError: (e: unknown) => void }) {
+function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => Promise<void>; onError: (e: unknown) => void }) {
   const t = useT();
   const admin = getRole() === "admin";
-  const [keep, setKeep] = useState(d.keep);
-  const [raw, setRaw] = useState(d.raw);
-  const [site, setSite] = useState("");
+  const [newKeep, setKeep] = useState<number | null>(null); // null = not changed here
+  const [newRaw, setRaw] = useState<number | null>(null);
+  const keep = newKeep ?? d.keep;
+  const raw = newRaw ?? d.raw;
+  const [picked, setSite] = useState("");
+  const site = d.sites.includes(picked) ? picked : ""; // a site whose visits were just deleted is no longer in the list
   const [ask, setAsk] = useState<"keep" | "clear" | "">("");
   const [busy, setBusy] = useState(false);
   const less = keep < d.keep || raw < d.raw;
@@ -43,7 +48,7 @@ function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => vo
     setBusy(true);
     try {
       await post("/api/traffic/storage", { keep, raw });
-      onDone(t("an.st.saved"));
+      await onDone(t("an.st.saved"));
     } catch (e) {
       onError(e);
     } finally {
@@ -77,7 +82,7 @@ function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => vo
         </div>
       ) : <p className="small muted">{t("an.st.admin")}</p>}
       {ask === "keep" && (
-        <ConfirmDialog title={t("an.st.lessTitle")} body={<p>{t("an.st.lessBody", { keep: days(keep), raw: days(raw) })}</p>} word={t("an.st.word")} verb={t("an.st.lessVerb")} onClose={() => setAsk("")} onConfirm={async () => { await post("/api/traffic/storage", { keep, raw }); onDone(t("an.st.saved")); }} />
+        <ConfirmDialog title={t("an.st.lessTitle")} body={<p>{t("an.st.lessBody", { keep: days(keep), raw: days(raw) })}</p>} word={t("an.st.word")} verb={t("an.st.lessVerb")} onClose={() => setAsk("")} onConfirm={async () => { await post("/api/traffic/storage", { keep, raw }); await onDone(t("an.st.saved")); }} />
       )}
       {ask === "clear" && (
         <ConfirmDialog
@@ -86,7 +91,7 @@ function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => vo
           word={site || t("an.st.word")}
           verb={t("an.st.clearBtn")}
           onClose={() => setAsk("")}
-          onConfirm={async () => { await post("/api/traffic/clear", site ? { site } : { all: true }); onDone(t("an.st.cleared")); }}
+          onConfirm={async () => { await post("/api/traffic/clear", site ? { site } : { all: true }); await onDone(t("an.st.cleared")); }}
         />
       )}
     </div>

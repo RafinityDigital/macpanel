@@ -224,3 +224,52 @@ it(".env: Save is only enabled after a change, and Close turns into Discard chan
   expect(save.disabled).toBe(false);
   expect(screen.getByRole("button", { name: t("dev.sd.discard") })).toBeTruthy();
 });
+
+it("the address follows the tab, so that a reload or a copied link opens the same one", async () => {
+  gets = { ...php, "/api/sites": { sites: [site({})] }, "/api/sites/toko/settings": { kind: "template", model, system: false }, "/api/sites/toko/ssl": {} };
+  history.replaceState(null, "", "#/website/toko/trafik");
+  render(<Sites sub="toko" tab="umum" />);
+  const steps = history.length;
+  fireEvent.click(await screen.findByRole("tab", { name: "SSL" }));
+  expect(location.hash).toBe("#/website/toko/ssl");
+  expect(history.length).toBe(steps); // Back still leaves the site
+  fireEvent.click(screen.getByRole("tab", { name: "Umum" }));
+  expect(location.hash).toBe("#/website/toko");
+});
+
+it("two links on the traffic tab do not share a name while they lead to different pages", async () => {
+  gets = { ...php, "/api/sites/toko/settings": { kind: "template", model, system: false }, "/api/sites/toko/traffic": { on: true, days: 7, first: 0, requests: 0, blocked: 0 } };
+  render(<Sites sub="toko" tab="trafik" />);
+  expect((await screen.findByRole("link", { name: "Analitik semua situs" })).getAttribute("href")).toBe("#/analitik");
+  expect(screen.getByRole("link", { name: "Semua situs" }).getAttribute("href")).toBe("#/website");
+});
+
+it("a link to another tab of the site that is already open is followed, and unsaved input is asked about first", async () => {
+  gets = { ...php, "/api/sites": { sites: [site({})] }, "/api/sites/toko/settings": { kind: "template", model, system: false }, "/api/sites/toko/ssl": {}, "/api/sites/toko/pages": { maint: false, note: "", html: {}, public: false, max: 65536, note_max: 300 } };
+  history.replaceState(null, "", "#/website/toko");
+  render(<Sites sub="toko" />);
+  const link = async (to: string) => { history.replaceState(null, "", to); await act(async () => { dispatchEvent(new Event("hashchange")); }); };
+  const on = () => screen.getByRole("tab", { selected: true }).textContent;
+  fireEvent.click(await screen.findByRole("tab", { name: "SSL" }));
+  await link("#/website/toko/halaman");
+  expect(on()).toBe("Halaman");
+  fireEvent.change(await screen.findByLabelText("Teks untuk pengunjung"), { target: { value: "Belum disimpan" } });
+  await link("#/website/toko");
+  expect(on()).toBe("Halaman");
+  fireEvent.click(screen.getByRole("button", { name: "Tetap di sini" }));
+  expect(location.hash).toBe("#/website/toko/halaman");
+  await link("#/website/blog/ssl"); // another site: App opens it, this page keeps its hands off the address
+  expect(location.hash).toBe("#/website/blog/ssl");
+});
+
+it("the summary follows a change that was just saved below it", async () => {
+  let version = "8.4";
+  gets = { ...php, "/api/sites": () => ({ sites: [site({ php: version })] }), "/api/sites/toko/settings": { kind: "template", model, system: false } };
+  render(<Sites sub="toko" />);
+  const shown = () => screen.getByRole("heading", { name: t("dev.sd.summary") }).closest("section")!.textContent;
+  await waitFor(() => expect(shown()).toContain("8.4"));
+  type(await screen.findByLabelText(/^Batas unggah/), "128");
+  version = "8.3";
+  await act(async () => { fireEvent.submit(document.querySelector("form")!); });
+  await waitFor(() => expect(shown()).toContain("8.3"), { timeout: 2000 });
+});

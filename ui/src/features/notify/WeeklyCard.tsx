@@ -30,8 +30,8 @@ export default function WeeklyCard() {
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });
     } finally {
+      await q.reload(); // a change sends all three settings, so the next one waits until the stored ones are known
       setBusy(false);
-      void q.reload();
     }
   };
   const save = (change: Partial<Weekly>) => {
@@ -90,7 +90,7 @@ export default function WeeklyCard() {
                 <h3 id="week-p" className="h3">{t("settings.week.previewT")}</h3>
                 <div className="week-msg small">
                   <p><strong>{shown.title}</strong></p>
-                  {shown.body.split("\n").map((l) => <p key={l}>{l}</p>)}
+                  {shown.body.split("\n").map((l, i) => <p key={i}>{l}</p>)}
                 </div>
               </section>
             )}

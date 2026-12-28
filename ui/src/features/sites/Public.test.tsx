@@ -61,3 +61,13 @@ it("a tunnel of an older version says why its time cannot be changed", async () 
   await screen.findByText(/dibuka sebelum MacPanel diperbarui/);
   expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
 });
+
+it("starts with the time limit of the server, and counts one other site as one", async () => {
+  state = { ...info, ttl_default: 60, active_total: 1 };
+  render(<PublicAccess name="toko" />);
+  expect((await screen.findByLabelText<HTMLSelectElement>("Batas waktu")).value).toBe("60");
+  cleanup();
+  setLang("en");
+  render(<PublicAccess name="toko" />);
+  await screen.findByText("1 other site is public.");
+});

@@ -7,7 +7,7 @@ import { change, countries, nameOf, percent, type Report, type Storage } from ".
 
 const T = 1798131600;
 const base: Report = {
-  on: true, days: 7, first: T - 9e5, since: T - 86400, detail_days: 30, requests: 1200, views: 300, visitors: 12, bytes: 5e6, e4: 3, e5: 1, avg_ms: 80, blocked: 4,
+  on: true, days: 7, first: T - 9e5, since: T - 9e5, detail_days: 30, requests: 1200, views: 300, visitors: 12, bytes: 5e6, e4: 3, e5: 1, avg_ms: 80, blocked: 4,
   before: { requests: 600, requests_now: 1200, views: 400, views_now: 300 },
   series: [{ t: T - 86400, req: 200, views: 100, e5: 0 }, { t: T, req: 1000, views: 200, e5: 1 }],
   pages: [{ path: "/", n: 100, views: 90, e5: 0, avg_ms: 10, max_ms: 20 }], slow: [], failing: [], ips: [{ ip: "198.51.100.1", n: 900 }],
@@ -20,16 +20,19 @@ const base: Report = {
 };
 const store: Storage = { keep: 30, keep_choices: [7, 30, 90, 365], raw: 7, raw_choices: [7, 14, 30], numbers: 400, rows: 1234, raw_bytes: 9e6, oldest: T, sites: ["blog", "toko"] };
 let data: Report;
+let sites: string[];
+let kept: Partial<Storage>;
+let wait: Promise<void> | null = null; // a slow server
 const gets: string[] = [];
 const posts: [string, unknown][] = [];
 vi.mock("../api", async (orig) => ({
   ...(await orig<typeof import("../api")>()),
-  get: async (path: string) => { gets.push(path); return path.includes("storage") ? store : data; },
+  get: async (path: string) => { gets.push(path); if (path.includes("storage")) return { ...store, ...kept, sites }; const r = data; if (wait) await wait; return r; },
   post: async (path: string, body: unknown) => { posts.push([path, body]); return {}; },
 }));
 import Analytics from "./Analytics";
 
-beforeEach(() => { setLang("id"); setRole("admin"); data = structuredClone(base); gets.length = 0; posts.length = 0; });
+beforeEach(() => { setLang("id"); setRole("admin"); data = structuredClone(base); sites = ["blog", "toko"]; kept = {}; wait = null; gets.length = 0; posts.length = 0; });
 afterEach(() => { cleanup(); setLang("id"); setRole("admin"); });
 
 it("shows the numbers with their change, and names instead of codes", async () => {
@@ -48,6 +51,7 @@ it("reads completely in English", async () => {
   data.days = 90;
   data.since = 0;
   render(<Analytics />);
+  fireEvent.click(screen.getByRole("button", { name: "3 months" }));
   await screen.findByText("Page views, sources, countries and browsers are counted from the next visit on.");
   expect(document.body.textContent).toContain("are kept for 30 days only");
   expect(document.body.textContent).not.toMatch(/undefined|NaN|\b(?:an|waf|dev)\.[a-z]|Halaman|Pengunjung|situs|hari\b/);
@@ -56,11 +60,13 @@ it("reads completely in English", async () => {
 it("on the day of an update it says why today has requests without browsers", async () => {
   data = { ...data, days: 1, plain: 14100, by: { ...data.by, browser: [], system: [], device: [] } };
   const view = render(<Analytics />);
+  fireEvent.click(screen.getByRole("button", { name: "Hari ini" }));
   await screen.findByText(/^14\.100 permintaan dalam rentang ini dicatat versi lama/);
   expect(screen.getAllByText("Belum ada halaman yang dibuka dalam rentang ini.").length).toBe(3);
   view.unmount();
   data = { ...data, plain: 0 };
   render(<Analytics />);
+  fireEvent.click(screen.getByRole("button", { name: "Hari ini" }));
   await screen.findByText("Kunjungan");
   expect(document.body.textContent).not.toContain("versi lama");
 });
@@ -123,4 +129,66 @@ it("small helpers", () => {
   const c = countries();
   expect(new Set(c.map((x) => x.code)).size).toBe(c.length);
   expect(c.every((x) => x.name && (x.name !== x.code || x.code === "T1"))).toBe(true);
+});
+
+it("another period does not show the numbers of the old one below its button", async () => {
+  render(<Analytics />);
+  await screen.findByText("Kunjungan");
+  let go = () => {};
+  wait = new Promise((r) => { go = r; });
+  data = { ...data, days: 365, requests: 98765 };
+  fireEvent.click(screen.getByRole("button", { name: "1 tahun" }));
+  await waitFor(() => expect(screen.queryByText("Kunjungan")).toBeNull());
+  expect(screen.getByLabelText("Simpan log nginx selama")).toBeTruthy(); // the card below has nothing to do with the period
+  go();
+  await screen.findByText("98.765");
+});
+
+it("after a site was deleted from the log the choice is back at all sites", async () => {
+  render(<Analytics />);
+  const pick = () => screen.getByLabelText<HTMLSelectElement>("Hapus catatan kunjungan");
+  await screen.findByLabelText("Hapus catatan kunjungan");
+  fireEvent.change(pick(), { target: { value: "toko" } });
+  fireEvent.click(screen.getByRole("button", { name: "Hapus log" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "toko" } });
+  sites = ["blog"];
+  fireEvent.click(within(dialog).getByRole("button", { name: "Hapus log" }));
+  await waitFor(() => expect(pick().options.length).toBe(2));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Hapus log" }));
+  await screen.findByRole("dialog", { name: "Hapus catatan kunjungan semua situs?" });
+});
+
+it("saving the times keeps the fields, so that the keyboard focus has a place to go back to", async () => {
+  render(<Analytics />);
+  const raw = await screen.findByLabelText<HTMLSelectElement>("Simpan log nginx selama");
+  raw.focus();
+  fireEvent.change(raw, { target: { value: "30" } });
+  kept = { raw: 30 };
+  fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+  await screen.findByText("Masa simpan disimpan.");
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Simpan" }).disabled).toBe(true));
+  expect(raw.isConnected).toBe(true);
+  expect(raw.value).toBe("30");
+});
+
+it("without the recording it says how to start it, not that a visit is enough", async () => {
+  data = { ...data, on: false, requests: 0, blocked: 0, first: 0 };
+  const view = render(<Analytics />);
+  await screen.findByText("Kunjungan belum dicatat");
+  expect(screen.getByRole("link", { name: "Pasang di halaman WAF" }).getAttribute("href")).toBe("#/waf");
+  expect(document.body.textContent).not.toContain("tunggu paling lama setengah menit");
+  view.unmount();
+  setRole("viewer");
+  render(<Analytics />);
+  await screen.findByText("Minta admin memasangnya di halaman WAF.");
+  expect(screen.queryByRole("link", { name: "Pasang di halaman WAF" })).toBeNull();
+});
+
+it("page views are not compared with a time when an older version did not count them", async () => {
+  data = { ...data, since: T - 86400, before: { requests: 600, requests_now: 1200, views: 3, views_now: 300 } };
+  render(<Analytics />);
+  await screen.findByText("+100% dari periode sebelumnya"); // requests were always counted
+  expect(document.body.textContent).not.toContain("9.900%");
 });

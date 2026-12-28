@@ -41,13 +41,14 @@ function left(sec: number, t: ReturnType<typeof useT>) {
 export function PublicAccess({ name }: { name: string }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<PublicInfo>(`/api/sites/${name}/public`), [name]);
-  const [ttl, setTtl] = useState(120);
+  const [picked, setTtl] = useState<number | null>(null);
   const [next, setNext] = useState(""); // the new time limit of an open tunnel, "" = not chosen
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
   const [copied, setCopied] = useState(false);
+  const ttl = picked ?? data?.ttl_default ?? FOREVER;
   const active = !!data?.tunnel;
   useEffect(() => {
     if (!active) {
