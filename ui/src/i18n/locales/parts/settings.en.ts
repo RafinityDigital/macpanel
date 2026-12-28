@@ -297,5 +297,18 @@ const en: Record<string, string> = {
   "settings.users.tempOptNew": "New temporary password (optional)",
   "settings.users.tempPw": "Temporary password",
   "settings.users.you": " (you)",
+  "settings.week.title": "Weekly summary",
+  "settings.week.help": "One message a week about backups, sites, disk and updates, also when all is well. If it does not arrive, check on your Mac.",
+  "settings.week.needs": "Turn on ntfy or Telegram above first; the summary is sent through them.",
+  "settings.week.day": "Day",
+  "settings.week.hour": "Hour",
+  "settings.week.hourHint": "If the Mac is off at that time, the summary is sent once it is back on.",
+  "settings.week.sent": "Last sent {time}.",
+  "settings.week.on": "The weekly summary is on.",
+  "settings.week.off": "The weekly summary is off.",
+  "settings.week.preview": "Preview",
+  "settings.week.previewT": "The message if it were sent now",
+  "settings.week.send": "Send now",
+  "settings.week.sendOk": "Summary sent. Check your phone.",
 };
 export default en;

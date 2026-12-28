@@ -763,4 +763,9 @@ var ErrTexts = []ErrText{
 	{"err.deploy.queue_id", "id job tidak valid"},
 	{"err.deploy.repos_unreadable", "gagal memeriksa repo git"},
 	{"err.system.folder_unreadable", "gagal menghitung isi folder"},
+	{"err.updates.audit_unreadable", "gagal memeriksa celah paket"},
+	{"err.updates.support_unreadable", "gagal membaca masa dukungan"},
+	{"err.core.on_required", "on wajib diisi (true atau false)"},
+	{"err.overview.weekly_time", "isi hari (0-6) dan jam (0-23)"},
+	{"err.overview.weekly_no_channel", "nyalakan ntfy atau Telegram dulu"},
 }

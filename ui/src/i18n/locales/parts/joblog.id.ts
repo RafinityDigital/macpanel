@@ -285,7 +285,7 @@ const joblog: Record<string, string> = {
   "joblog.pkg.left": "Masih terpasang (kode brew {a}): {b}",
 
   // public access, encrypted DNS, WARP
-  "joblog.public.same_limit": "Batas waktunya tidak berubah; untuk menggantinya: lab public off {a}, lalu buka lagi.",
+  "joblog.public.same_limit": "Batas waktunya tidak berubah; untuk menggantinya: lab public ttl {a} MENIT",
   "joblog.public.closed": "akses publik {a} ditutup: {b}",
   "joblog.doh.installing": "Memasang dnscrypt-proxy lewat Homebrew (tanpa sudo):",
   "joblog.doh.plan": "Rencana: pasang dnscrypt-proxy bila belum ada, jalankan di {a} (DoH {b}), tulis terusan dnsmasq,",

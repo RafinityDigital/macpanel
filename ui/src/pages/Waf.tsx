@@ -2,12 +2,14 @@ import { useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { localeTag, useT } from "../i18n";
-import { Card, Chip, ConfirmDialog, EmptyState, Field, PageHead, State, usePoll } from "../ui";
+import { Alert, Card, Chip, EmptyState, Field, PageHead, State, usePoll } from "../ui";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { ActionNote } from "../features/ui/ActionNote";
 import { Fold } from "../features/ui/Fold";
 import { useNoteExpire } from "../features/ui/useExpire";
+import { BlockDialog } from "../features/waf/BlockDialog";
 import { PeriodPicker } from "../features/waf/PeriodPicker";
+import { VisitorsCard } from "../features/waf/VisitorsCard";
 import { listed, looksLikeIP, ruleLabel, total, type Count, type Hit, type Mode, type Period, type Waf, type WafIP, type WafSite } from "../features/waf/model";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -72,6 +74,7 @@ export default function WafPage() {
                 </div>
               </Card>
               {d.recent.length > 0 && <Hits rows={d.recent} ips={d.ips} busy={busy} onBlock={setBlock} />}
+              {d.visitors && <VisitorsCard rows={d.visitors} busy={busy} onBlock={setBlock} />}
               <SitesCard d={d} busy={busy} act={act} />
               <IPsCard ips={d.ips} busy={busy} act={act} />
               <Fold title={t("waf.how.title")}>
@@ -85,16 +88,7 @@ export default function WafPage() {
           )}
         </State>
       </div>
-      {block && (
-        <ConfirmDialog
-          title={t("waf.block.title", { ip: block })}
-          body={t("waf.block.body")}
-          word={block}
-          verb={t("waf.block")}
-          onClose={() => setBlock("")}
-          onConfirm={async () => { await act("/api/waf/ip", { action: "block", ip: block }, t("waf.blocked", { ip: block })); }}
-        />
-      )}
+      {block && <BlockDialog ip={block} onClose={() => setBlock("")} onBlock={(what) => act("/api/waf/ip", { action: "block", ip: what }, t("waf.blocked", { ip: what }))} />}
     </>
   );
 }
@@ -143,17 +137,26 @@ function Hits({ rows, ips, busy, onBlock }: { rows: Hit[]; ips: WafIP[]; busy: b
 function SitesCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
   const t = useT();
   const lv = useListView<WafSite>(d.sites, (s) => s.name, 10);
+  const late = d.sites.filter((s) => s.covered === false);
   const save = (s: WafSite, body: object) => void act(`/api/sites/${s.name}/waf`, body, t("waf.site.saved", { name: s.name }));
   return (
     <Card title={t("waf.sites.title")}>
       <div className="stack">
         <p className="small muted">{t("waf.sites.help")}</p>
+        {late.length > 0 && (
+          <Alert tone="warn">
+            <span className="waf-late">
+              <span>{t("waf.late", { names: late.map((s) => s.name).join(", ") })}</span>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act("/api/waf/install", {}, t("waf.lateDone"))}>{t("waf.lateFix")}</button>
+            </span>
+          </Alert>
+        )}
         {d.sites.length === 0 && <EmptyState kind="start" compact title={t("waf.sites.none")} />}
         <ListSearch lv={lv} />
         <ul className="list">
           {lv.view.rows.map((s) => (
             <li key={s.name} className="list-row waf-site">
-              <b className="wrap-any">{s.name}</b>
+              <span className="row"><b className="wrap-any">{s.name}</b>{s.covered === false && <Chip tone="warn">{t("waf.uncovered")}</Chip>}</span>
               <span className="waf-set">
                 <label><span className="small muted">{t("waf.mode")}</span>
                   <select value={s.mode} disabled={busy} onChange={(e) => save(s, { mode: e.target.value as Mode })}>
@@ -213,6 +216,7 @@ function IPsCard({ ips, busy, act }: { ips: WafIP[]; busy: boolean; act: Act }) 
               <span className="stack-tight">
                 <span className="row"><span className="mono wrap-any">{x.ip}</span><Chip tone={x.act === "deny" ? "bad" : "ok"}>{t(x.act === "deny" ? "waf.ips.denied" : "waf.ips.allowed")}</Chip></span>
                 <span className="small muted wrap-any">{x.note ? `${x.note} · ` : ""}{fmtTime(x.at)}</span>
+                {x.act === "deny" && x.seen !== undefined && <span className="small muted">{x.stopped ? t("waf.ips.stopped", { n: x.stopped, time: fmtTime(x.last ?? 0) }) : t(x.seen ? "waf.ips.quiet" : "waf.ips.never")}</span>}
               </span>
               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act("/api/waf/ip", { action: "remove", ip: x.ip }, t("waf.removed", { ip: x.ip }))}>{t("waf.ips.remove")}<span className="sr"> {x.ip}</span></button>
             </li>

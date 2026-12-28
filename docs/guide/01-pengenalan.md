@@ -29,9 +29,9 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 | Kelola | Worker dan cron | Proses latar dan tugas terjadwal |
 | Sistem | Sistem | Firewall dan port, proses, ruang disk, memori, paket Homebrew, DNS, Tailscale, proxy |
 | Sistem | Backup | Isi, jadwal, lokasi, uji pulih, daftar arsip, pembersihan, repo git yang belum terkirim, dan pulihkan dari backup (juga dari Mac lama) |
-| Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati) |
+| Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati); celah keamanan di paket proyek; masa dukungan versi yang terpasang |
 | Sistem | Aktivitas | Riwayat aksi |
-| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
+| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel dan ringkasan mingguan, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |

@@ -2,13 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, PackageCheck, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { isActive, trackJob, useTrackedJobs } from "../jobs";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, sentence, useLoad, usePoll } from "../ui";
-import { useT } from "../i18n";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, TabPanel, Tabs, Tag, sentence, useLoad, usePoll } from "../ui";
+import { t as tr, useT } from "../i18n";
+import { goTab } from "../route";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { TAB_KINDS, actionPage, bulkLibs, canPin, isPkg, linkedUpdate, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Pkg, type Tab, type U } from "../features/updates/model";
 import { SelfCard, SelfDialog, useSelfUpdate } from "../features/updates/SelfUpdate";
 import AutoCard from "../features/updates/AutoCard";
 import MacosCard, { type MacosNews } from "../features/updates/MacosCard";
+import PackagesCard from "../features/updates/PackagesCard";
+import SupportCard from "../features/updates/SupportCard";
 import { rowNote, type AutoStatus } from "../features/updates/auto";
 import { abiChecked, needsPlan, pinnedSkipped, planGate, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
@@ -46,8 +49,27 @@ function useRunning(onFinished: () => void): Map<string, string> {
 
 const PAGE_KEY: Record<string, string> = { runtime: "nav.runtimes", database: "nav.databases", aplikasi: "nav.apps", docker: "nav.docker", "sistem/terpasang": "ops.up.page.installed" };
 
-/** `sub` = the package name from the address (#/pembaruan/gh, a link from System > Packages): tab and search go straight to that package. */
+// Labels are read at render time (getter) so that they follow the active language.
+const TABS = [
+  { id: "versi", get label() { return tr("ops.up.tab.new"); } },
+  { id: "celah", get label() { return tr("ops.up.tab.vuln"); } },
+  { id: "dukungan", get label() { return tr("ops.up.tab.support"); } },
+];
+
+/** `sub` = a tab (#/pembaruan/celah), or the name of a package (#/pembaruan/gh, a link from System > Packages) in the first tab. */
 export default function Updates({ sub = "" }: { sub?: string }) {
+  const t = useT();
+  const tab = sub === "celah" || sub === "dukungan" ? sub : "versi";
+  return (
+    <>
+      <PageHead title={t("nav.updates")} desc={t("ops.up.desc")} />
+      <Tabs tabs={TABS} value={tab} onChange={(id) => goTab(id === "versi" ? "#/pembaruan" : `#/pembaruan/${id}`)} label={t("ops.up.tabs")} />
+      <TabPanel id={tab}>{tab === "celah" ? <PackagesCard /> : tab === "dukungan" ? <SupportCard /> : <NewVersions key={sub} sub={sub} />}</TabPanel>
+    </>
+  );
+}
+
+function NewVersions({ sub }: { sub: string }) {
   const t = useT();
   // The server keeps a check result for 30 minutes; the Check again button and a finished update ask for a fresh check (?fresh=1).
   const fresh = useRef(false);
@@ -87,21 +109,20 @@ export default function Updates({ sub = "" }: { sub?: string }) {
   const active: Tab = facets.some((f) => f.id === tab && (f.count > 0 || f.id === "all")) ? tab : "all";
   return (
     <>
-      <PageHead
-        title={t("nav.updates")}
-        desc={t("ops.up.desc")}
+      {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
+      <SelfCard data={self.data} offline={self.offline} up={newPanel} onUpdate={() => setAskPanel(true)} />
+      <MacosCard data={data?.macos} />
+      <AutoCard data={auto.data} error={auto.error} loading={auto.loading} reload={auto.reload} />
+      <Card
+        title={t("ops.up.available")}
         action={
           <button className="btn" onClick={recheck} disabled={loading}>
             <RefreshCw size={18} aria-hidden="true" className={loading ? "spin" : ""} />
             {loading ? t("ops.checking") : t("ops.up.recheck")}
           </button>
         }
-      />
-      {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
-      <SelfCard data={self.data} offline={self.offline} up={newPanel} onUpdate={() => setAskPanel(true)} />
-      <MacosCard data={data?.macos} />
-      <AutoCard data={auto.data} error={auto.error} loading={auto.loading} reload={auto.reload} />
-      <Card title={t("ops.up.available")}>
+      >
+        <p className="small muted">{t("ops.up.oneByOne")}</p>
         {data?.panel && !newPanel && <p className="small">{t("ops.up.panelOk", { version: data.panel })}</p>}
         {data?.macos && data.macos.updates.length === 0 && <p className="small">{t("ops.mac.ok", { version: data.macos.version })}</p>}
         <State

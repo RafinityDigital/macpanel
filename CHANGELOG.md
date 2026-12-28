@@ -2,6 +2,25 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.4.0 (28 December 2026)
+
+### New
+- **Package holes**: the Updates page compares the composer, npm and pnpm packages of your projects with published security holes, every week. It names the version that closes them, keeps packages for development apart, and raises an alert for critical holes that go to the server. Projects are only read, never changed.
+- **Support dates**: the Updates page says until when your versions of PHP, Node, Python, Go, the databases, Redis and Laravel get security fixes, and what uses them. An alert appears 30 days before a version in use reaches its end.
+- **Compare with the example**: the .env tab of a site lists settings that are in `.env.example` but missing or empty in `.env`, and settings that are written twice. Only names are shown, never values.
+- **Weekly summary**: one message a week to your phone about alerts, backups, sites, disk space and updates, also when all is well. Off by default; turn it on in Settings.
+
+- **Public access without a time limit**: a site can stay open to the internet until you turn it off. After a restart of the Mac it comes back by itself, and the panel tells you the new address.
+- **Change the time limit of public access** while the site is open. The address stays the same.
+
+- **Recent visitors on the WAF page**: the addresses that really opened your sites, with a button to block one or its range. Every blocked address says how many requests it refused, or that it was never seen.
+
+### Changed
+- The Updates page is divided into tabs: Available, Package holes, and Support dates.
+
+### Fixed
+- Sites with an access list of their own in nginx were not covered by the WAF: blocked addresses could open them and their visits were not counted. The update adds the missing line to those sites.
+
 ## 1.3.1 (28 December 2026)
 
 ### Fixed

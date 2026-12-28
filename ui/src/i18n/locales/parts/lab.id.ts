@@ -538,7 +538,7 @@ const lab: Record<string, string> = {
   "lab.public.proxy_internal_service_port_must": "proxy ke layanan internal (port {a}) tidak boleh dibuka ke publik",
   "lab.public.all_public_ports_use_max": "semua port publik terpakai (maks 50 situs)",
   "lab.public.cloudflare_tunnel_installed_lab_app": "Cloudflare Tunnel belum terpasang (lab app install cloudflared)",
-  "lab.public.time_limit_minutes": "batas waktu {a}-{b} menit",
+  "lab.public.time_limit_minutes": "batas waktu {a}-{b} menit, atau 0 untuk tanpa batas",
   "lab.public.nginx_rejected_public_listener": "nginx menolak listener publik: {a}",
   "lab.public.could_start_tunnel": "gagal memulai tunnel: {a}",
   "lab.public.tunnel_did_get_public_address": "tunnel tidak mendapat alamat publik (cek koneksi internet). {a}",
@@ -775,6 +775,15 @@ const lab: Record<string, string> = {
   "lab.drill.room": "ruang disk kurang untuk uji pulih: butuh {need} GB, tersedia {free} GB",
   "lab.drill.unplugged": "disk backup terlepas saat diuji",
   "lab.drill.full": "disk Mac penuh saat diuji",
+  "lab.audit.unread": "{name} tidak bisa memeriksa; periksa internet, lalu coba lagi",
+  "lab.audit.missing": "{name} belum terpasang",
+  "lab.audit.silent": "pemeriksaan {name} terlalu lama, jadi dihentikan",
+  "lab.audit.lock": "{name} tidak terbaca",
+  "lab.audit.big": "{name} terlalu besar",
+  "lab.audit.old_lock": "package-lock.json versi lama; jalankan npm install sekali untuk memperbaruinya",
+  "lab.audit.unknown": "proyek itu tidak ada di daftar. Periksa ulang dulu",
+  "lab.public.not_open": "situs ini tidak sedang terbuka ke publik",
+  "lab.public.old_tunnel": "tunnel ini dibuka oleh MacPanel versi lama, jadi waktunya tidak bisa diubah; matikan, lalu buka lagi",
 };
 
 export default lab;

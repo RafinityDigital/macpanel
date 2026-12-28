@@ -286,6 +286,7 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 		out = append(out, coded(Alert{ID: f.ID, Level: "bad", Title: f.Title, Detail: f.Detail, Link: f.Link}, f.Code, f.Args))
 	}
 	out = append(out, safeData(a)...)
+	out = append(out, oldParts(a)...)
 	_, hold := updates.ReadAutoState(a.Home)
 	out = append(out, panelNews(updates.NewPanelVersion(a))...)
 	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))
@@ -301,6 +302,26 @@ func safeData(a *core.App) []Alert {
 	if names, days := deploy.ReposWaiting(a); len(names) > 0 {
 		n, shown := len(names), strings.Join(names[:min(len(names), 3)], ", ")
 		out = append(out, coded(Alert{ID: "repos", Level: "warn", Title: "Commit belum dikirim ke server git", Detail: fmt.Sprintf("%s: yang tertua sudah %d hari hanya ada di Mac ini.", shown, days), Link: "#/backup/repo"}, "repos.waiting", map[string]any{"names": shown, "n": days, "repos": n}))
+	}
+	return out
+}
+
+// oldParts: software that gets no fixes, or that needs one.
+func oldParts(a *core.App) []Alert {
+	out := []Alert{}
+	out = append(out, publicAlerts(a)...)
+	if names, n := updates.CriticalPkgs(a); n > 0 {
+		shown := atMost(names, 3)
+		out = append(out, coded(Alert{ID: "pkgs", Level: "warn", Title: "Paket proyek punya celah kritis", Detail: fmt.Sprintf("%s: %d paket perlu diperbarui.", shown, n), Link: "#/pembaruan/celah"}, "pkgs.critical", map[string]any{"names": shown, "n": n}))
+	}
+	ended, soon, days := updates.SupportEnding(a)
+	if len(ended) > 0 {
+		shown := atMost(ended, 3)
+		out = append(out, coded(Alert{ID: "support", Level: "warn", Title: "Versi yang dipakai sudah habis dukungan", Detail: shown + " tidak lagi mendapat perbaikan keamanan.", Link: "#/pembaruan/dukungan"}, "support.ended", map[string]any{"names": shown}))
+	}
+	if len(soon) > 0 {
+		shown := atMost(soon, 3)
+		out = append(out, coded(Alert{ID: "support-soon", Level: "warn", Title: "Dukungan versi segera berakhir", Detail: fmt.Sprintf("%s: perbaikan keamanan berhenti dalam %d hari.", shown, days), Link: "#/pembaruan/dukungan"}, "support.soon", map[string]any{"names": shown, "n": days}))
 	}
 	return out
 }

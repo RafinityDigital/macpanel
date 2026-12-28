@@ -8,6 +8,7 @@ import AboutCard from "../features/about/AboutCard";
 import AppearanceCard from "../features/appearance/AppearanceCard";
 import NotifyCard from "../features/notify/NotifyCard";
 import TelegramCard from "../features/notify/TelegramCard";
+import WeeklyCard from "../features/notify/WeeklyCard";
 import DomainSection from "../features/domain/DomainSection";
 import ThresholdsCard from "../features/hardware/ThresholdsCard";
 import { ActionNote } from "../features/ui/ActionNote";
@@ -474,6 +475,7 @@ export default function Settings({ sub = "" }: { sub?: string }) {
       <AppearanceCard />
       <NotifyCard />
       <TelegramCard />
+      <WeeklyCard />
       <ThresholdsCard />
       <Card title={t("settings.me.title")} icon={CircleUserRound}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
       <SetupLink />

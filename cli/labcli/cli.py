@@ -61,6 +61,7 @@ from labcli.nginx import nginx
 from labcli.php import php
 from labcli.phpdefault import php_default
 from labcli.pkg import pkg_cmd
+from labcli.pkgaudit import cmd as audit_cmd
 from labcli.proxysrc import egress_cmd
 from labcli.public import public
 from labcli.redis import redis_cmd
@@ -73,6 +74,7 @@ from labcli.securedns import doh_cmd
 from labcli.services import app, service
 from labcli.setup import setup_cmd
 from labcli.sitesrc import run as site
+from labcli.support import cmd as support_cmd
 from labcli.sysinfo import sysx
 from labcli.tailscale import tailscale_cmd
 from labcli.tun import tun_cmd
@@ -170,6 +172,21 @@ def reg_repos(top):
     s.add_parser("scan", help="periksa lagi wwwroot, ~/Developer, dan folder tambahan di backup (JSON, tanpa jaringan)")
     for x, h in (("mute", "jangan ingatkan repo ini"), ("unmute", "ingatkan lagi")):
         s.add_parser(x, help=h).add_argument("path", help="seperti di daftar, mis. ~/Developer/proyek")
+
+
+def reg_audit(top):
+    s = top.add_parser("audit", help="celah keamanan yang sudah diketahui di paket composer, npm, dan pnpm proyek").add_subparsers(dest="act", required=True)
+    s.add_parser("list", help="hasil pemeriksaan terakhir (JSON, tanpa jaringan)")
+    q = s.add_parser("scan", help="periksa lagi; mengirim nama dan versi paket ke Packagist dan registry npm, tidak menjalankan atau mengubah proyek")
+    q.add_argument("--json", action="store_true", help="cetak hasilnya sebagai JSON")
+    s.add_parser("auto", help="pemeriksaan mingguan oleh panel").add_argument("state", choices=["on", "off"])
+    for x, h in (("mute", "jangan ingatkan proyek ini"), ("unmute", "ingatkan lagi")):
+        s.add_parser(x, help=h).add_argument("path", help="seperti di daftar, mis. ~/MacPanel/wwwroot/toko")
+
+
+def reg_support(top):
+    s = top.add_parser("support", help="sampai kapan versi PHP, runtime, database, dan Laravel di Mac ini mendapat perbaikan keamanan").add_subparsers(dest="act", required=True)
+    s.add_parser("list", help="semua versi yang terpasang, masa dukungannya, dan yang memakainya (JSON, tanpa jaringan)")
 
 
 def reg_domain(top):
@@ -285,10 +302,14 @@ def reg_sys(top):
     q.add_argument("dir")
     q.add_argument("--php", choices=PHPS)
     ax.add_parser("site-remove").add_argument("name")
-    pb = top.add_parser("public", help="buka satu situs ke publik sementara (Cloudflare Quick Tunnel)").add_subparsers(dest="act", required=True)
+    pb = top.add_parser("public", help="buka satu situs ke publik (Cloudflare Quick Tunnel)").add_subparsers(dest="act", required=True)
     q = pb.add_parser("on")
     q.add_argument("name")
-    q.add_argument("--ttl", default="120", help="batas waktu menit (5-1440, bawaan 120)")
+    q.add_argument("--ttl", default="120", help="batas waktu menit (5-1440, bawaan 120; 0 = tanpa batas)")
+    q = pb.add_parser("ttl", help="ubah batas waktu tanpa mengganti alamat")
+    q.add_argument("name")
+    q.add_argument("minutes", help="menit dari sekarang (5-1440; 0 = tanpa batas)")
+    pb.add_parser("resume", help="nyalakan lagi akses tanpa batas waktu setelah Mac dimulai ulang")
     q = pb.add_parser("off")
     q.add_argument("name", nargs="?")
     q.add_argument("--all", action="store_true")
@@ -298,7 +319,6 @@ def reg_sys(top):
     q = pb.add_parser("_run")
     q.add_argument("name")
     q.add_argument("port")
-    q.add_argument("ttl")
     ng = top.add_parser("nginx").add_subparsers(dest="act", required=True)
     ng.add_parser("test")
     ng.add_parser("reload")
@@ -864,6 +884,8 @@ def build_parser():
     reg_worker(top)
     reg_laravel(top)
     reg_repos(top)
+    reg_audit(top)
+    reg_support(top)
     reg_domain(top)
     reg_sys(top)
     reg_pkg(top)
@@ -917,6 +939,8 @@ HANDLERS = {
     "job": lambda a: run("job", a),
     "laravel": lambda a: laravel_run(a) if a.act == "detect" else laravel_queue(a) if a.act == "queue" else laravel_setup(a),
     "repos": repos_cmd,
+    "audit": audit_cmd,
+    "support": support_cmd,
     "domain": domain_run,
     "site": site,
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),

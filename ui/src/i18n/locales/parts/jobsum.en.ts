@@ -268,6 +268,15 @@ const jobsum: Record<string, string> = {
   "jobsum.queue_retried": "failed jobs queued again",
   "jobsum.repo_unmuted": "{path} is mentioned again",
   "jobsum.repo_muted": "{path} is not mentioned anymore",
+  "jobsum.audit_done": "projects checked: {n}, packages with holes: {m}",
+  "jobsum.audit_auto_on": "packages are checked every week",
+  "jobsum.audit_auto_off": "the weekly package check is off",
+  "jobsum.audit_unmuted": "holes in {path} are mentioned again",
+  "jobsum.audit_muted": "holes in {path} are not mentioned anymore",
+  "jobsum.public_forever": "{name} is open to the public without a time limit",
+  "jobsum.already_public_forever": "already public without a time limit: {url}",
+  "jobsum.public_back": "public access of {name} was turned on again",
+  "jobsum.public_not_back": "public access of {name} could not be turned on again yet: {why}",
 };
 
 export default jobsum;

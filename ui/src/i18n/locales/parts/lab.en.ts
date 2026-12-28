@@ -536,7 +536,7 @@ const lab: Record<string, string> = {
   "lab.public.proxy_internal_service_port_must": "a proxy to an internal service (port {a}) must not be opened to the public",
   "lab.public.all_public_ports_use_max": "all public ports are in use (max 50 sites)",
   "lab.public.cloudflare_tunnel_installed_lab_app": "Cloudflare Tunnel is not installed (lab app install cloudflared)",
-  "lab.public.time_limit_minutes": "the time limit is {a}-{b} minutes",
+  "lab.public.time_limit_minutes": "the time limit is {a}-{b} minutes, or 0 for none",
   "lab.public.nginx_rejected_public_listener": "nginx rejected the public listener: {a}",
   "lab.public.could_start_tunnel": "could not start the tunnel: {a}",
   "lab.public.tunnel_did_get_public_address": "the tunnel did not get a public address (check the internet connection). {a}",
@@ -773,6 +773,15 @@ const lab: Record<string, string> = {
   "lab.drill.room": "not enough disk space for the restore test: needs {need} GB, {free} GB free",
   "lab.drill.unplugged": "the backup disk was disconnected during the test",
   "lab.drill.full": "the disk of the Mac filled up during the test",
+  "lab.audit.unread": "{name} could not check; check the internet connection, then try again",
+  "lab.audit.missing": "{name} is not installed",
+  "lab.audit.silent": "the {name} check took too long and was stopped",
+  "lab.audit.lock": "{name} could not be read",
+  "lab.audit.big": "{name} is too large",
+  "lab.audit.old_lock": "package-lock.json has an old format; run npm install once to update it",
+  "lab.audit.unknown": "that project is not in the list. Check again first",
+  "lab.public.not_open": "this site is not open to the public",
+  "lab.public.old_tunnel": "this tunnel was opened by an older MacPanel, so its time cannot be changed; turn it off and open it again",
 };
 
 export default lab;

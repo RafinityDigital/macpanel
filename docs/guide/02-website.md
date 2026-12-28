@@ -93,7 +93,7 @@ Klik nama situs untuk membuka tab:
 | Umum | Versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
 | Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
-| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan) |
+| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
 | Trafik | Kunjungan 24 jam, 7 hari, atau 30 hari: permintaan, pengunjung, waktu jawab, galat, halaman terlambat dan yang gagal, IP teratas |
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga riwayat dan pembatalan deploy, penyiapan Laravel, kunci deploy, dan webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
@@ -138,13 +138,16 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 - Menjeda atau menghapus situs juga menutup akses publiknya.
 - Situs sistem tidak dapat dijeda atau dihapus.
 
-## Akses publik sementara (tab Publik)
+## Akses publik (tab Publik)
 Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu situs ke internet lewat Cloudflare Quick Tunnel (tanpa akun dan tanpa domain). Pasang dulu **Cloudflare Tunnel** dari halaman Aplikasi.
-- Centang konfirmasi, pilih batas waktu (30 menit sampai 24 jam), lalu **Buka ke publik**. Alamat acak `https://…trycloudflare.com` muncul; salin dan bagikan.
+- Centang konfirmasi, pilih batas waktu (30 menit sampai 24 jam, atau **Tanpa batas waktu**), lalu **Buka ke publik**. Alamat acak `https://…trycloudflare.com` muncul; salin dan bagikan.
+- Batas waktu bisa diubah selagi situs terbuka lewat **Ubah batas waktu**. Waktu baru dihitung dari sekarang dan alamatnya tidak berganti. Tunnel yang dibuka sebelum MacPanel 1.4.0 perlu dimatikan dan dibuka lagi sekali.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
-- Tidak ada login tambahan, alamat berubah setiap dinyalakan, dan tidak ada jaminan ketersediaan. Pakai data uji.
+- Tidak ada login tambahan: siapa pun yang tahu alamatnya bisa masuk. Pakai data uji, atau pastikan aplikasinya punya login sendiri.
+- Cloudflare menyediakan Quick Tunnel untuk uji coba: tanpa jaminan selalu hidup, paling banyak 200 permintaan bersamaan, dan tanpa Server-Sent Events (SSE).
 - Kata sandi dasar dan batas IP yang Anda simpan selagi situs terbuka langsung berlaku di alamat publiknya.
-- Mati otomatis saat waktu habis, atau tekan **Matikan sekarang**. Tidak menyala lagi setelah Mac dimulai ulang. Situs Apache belum didukung.
+- Dengan batas waktu, akses mati sendiri saat waktunya habis dan tidak menyala lagi setelah Mac dimulai ulang. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
+- **Tanpa batas waktu** tetap terbuka sampai Anda mematikannya. Bila tunnel terputus, atau Mac dimulai ulang dan Anda sudah login, akses menyala lagi sendiri. Alamatnya selalu baru, dan panel menampilkannya di Peringatan selama sehari serta mengirimnya ke ponsel bila ntfy atau Telegram aktif. Untuk alamat yang tidak berganti, pakai Tailscale Funnel atau Cloudflare Tunnel dengan domain sendiri.
 - Jumlah situs yang bisa publik bersamaan tidak dibatasi (masing-masing satu proses `cloudflared`).
 
 ## Deploy yang gagal kembali sendiri

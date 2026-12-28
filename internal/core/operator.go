@@ -21,7 +21,7 @@ var operatorRoutes = map[string]string{
 	"GET /api/sites/{name}/ssl": "site", "POST /api/sites/{name}/ssl/renew": "site", "GET /api/sites/{name}/logs": "site",
 	"GET /api/sites/{name}/stats": "site", "GET /api/sites/{name}/traffic": "site",
 	"GET /api/sites/{name}/auth": "site", "POST /api/sites/{name}/auth/users": "site", "POST /api/sites/{name}/auth/users/{user}/remove": "site",
-	"GET /api/sites/{name}/env": "site", "POST /api/sites/{name}/env": "site", "POST /api/sites/{name}/{action}": "site",
+	"GET /api/sites/{name}/env": "site", "GET /api/sites/{name}/env/keys": "site", "POST /api/sites/{name}/env": "site", "POST /api/sites/{name}/{action}": "site",
 	"GET /api/sites/{name}/deploy": "site", "POST /api/sites/{name}/deploy": "site", "GET /api/sites/{name}/deploy/history": "site",
 	"POST /api/sites/{name}/deploy/rollback": "site", "GET /api/sites/{name}/laravel": "site", "POST /api/sites/{name}/laravel": "site",
 	"GET /api/sites/{name}/hook": "site", "POST /api/sites/{name}/hook": "site", "POST /api/sites/{name}/hook/remove": "site",

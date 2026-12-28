@@ -122,6 +122,23 @@ func (s *Store) ReadAlerts(user int64, aid string) {
 	_, _ = s.DB.Exec("INSERT INTO alertread(user_id, log_id, level) SELECT ?, id, level FROM alertlog WHERE ended=0 AND (?='' OR aid=?) ON CONFLICT(user_id, log_id) DO UPDATE SET level=excluded.level", user, aid, aid)
 }
 
+// AlertNames: the rest of the ID of every event with this prefix that was active after since and got as bad as worst.
+func (s *Store) AlertNames(prefix, worst string, since int64) []string {
+	out := []string{}
+	rows, err := s.DB.Query("SELECT aid FROM alertlog WHERE substr(aid,1,?)=? AND worst=? AND (ended=0 OR ended>=?) ORDER BY id", len(prefix), prefix, worst, since)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var aid string
+		if rows.Scan(&aid) == nil {
+			out = append(out, aid[len(prefix):])
+		}
+	}
+	return out
+}
+
 // AlertHistory: newest event first. Always a slice (not nil).
 func (s *Store) AlertHistory() []AlertRow {
 	out := []AlertRow{}

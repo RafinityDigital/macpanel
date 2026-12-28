@@ -182,6 +182,11 @@ const jobs: Record<string, string> = {
   "job.tun_setup": "Siapkan Semua aplikasi",
   "job.tun_remove": "Hapus Semua aplikasi",
   "job.webrtc_firefox": "Tutup WebRTC di Firefox {detail}",
+  "job.pkgs_mute": "Jangan ingatkan celah paket {detail}",
+  "job.pkgs_unmute": "Ingatkan lagi celah paket {detail}",
+  "job.pkgs_auto_on": "Nyalakan pemeriksaan mingguan celah paket",
+  "job.pkgs_auto_off": "Matikan pemeriksaan mingguan celah paket",
+  "job.public_time": "Ubah batas waktu akses publik {detail}",
 };
 
 export default jobs;

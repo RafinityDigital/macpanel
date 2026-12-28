@@ -65,6 +65,59 @@ def test_install_adds_its_two_lines_once_and_leaves_the_sites_alone(ng):
     assert snapshot(ng.dir / "sites") == sites and len(list(ng.dir.glob("nginx.conf.bak.*"))) == 1
 
 
+OWN_LIST = """# server { listen 443; } only in a comment
+server {
+    listen 80; listen [::]:80;
+    server_name khusus.lab;
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl; listen [::]:443 ssl;
+    server_name khusus.lab;
+    include %s/snippets/devices.conf;
+    location / { proxy_pass http://127.0.0.1:8899; }
+}
+# end
+"""
+
+
+def covered(capsys):
+    capsys.readouterr()
+    waf.status(True)
+    return {s["name"]: s["covered"] for s in json.loads(capsys.readouterr().out)["sites"]}
+
+
+def test_a_site_with_its_own_access_list_is_covered_too(ng, capsys):
+    """It does not load tailnet_only.conf, so blocked addresses could open it and its visits were not counted."""
+    (ng.dir / "snippets/devices.conf").write_text("allow 127.0.0.1;\ndeny all;\n")
+    f, old = ng.dir / "sites/khusus.conf", OWN_LIST % ng.dir
+    f.write_text(old)
+    plain = "server { listen [::]:8443 ssl; location / { return 200; } }"
+    (ng.dir / "sites/polos.conf.disabled").write_text(plain)
+    before = snapshot(ng.dir / "sites")
+    assert covered(capsys) == {"blog": True, "khusus": False, "polos": False, "toko": True, "tua": True}
+    ng.bad = "[emerg] no"
+    assert waf.install() and snapshot(ng.dir / "sites") == before
+    ng.bad = ""
+    assert waf.install() == "" and waf.install() == ""
+    line = f"    {waf.NOTE_SERVER}\n    {waf.INCLUDE_SERVER}\n"
+    now = f.read_text()
+    assert now.count(waf.INCLUDE_SERVER) == 1 and now.replace(line, "") == old and now.index(waf.INCLUDE_SERVER) > now.index("return 301"), "one line, in the block that answers"
+    assert (ng.dir / "sites/polos.conf.disabled").read_text().count(waf.INCLUDE_SERVER) == 1
+    assert all(covered(capsys).values())
+    assert next(ng.dir.glob("khusus.conf.bak-*")).read_text() == old
+    assert "guard" not in (ng.dir / "sites/panel.conf").read_text()
+
+
+def test_a_public_copy_of_such_a_site_loads_the_guard_once(ng, monkeypatch):
+    from labcli import public
+
+    (ng.dir / "snippets/devices.conf").write_text("allow 127.0.0.1;\ndeny all;\n")
+    monkeypatch.setattr(public, "GUARD_SERVER", waf.INCLUDE_SERVER)
+    c = public.build_conf("khusus", 8450, waf.with_guard(OWN_LIST % ng.dir))
+    assert c.count(waf.INCLUDE_SERVER) == 1 and "devices.conf" not in c
+
+
 def test_an_older_file_becomes_exactly_the_one_of_this_release(ng):
     """Otherwise install.sh takes it for a file that its owner changed and never updates it again."""
     repo = Path(__file__).parents[2] / "nginx"
@@ -248,6 +301,17 @@ def test_rules_catch_attacks_and_leave_ordinary_addresses_alone(web, ng):
     n = len(web.lines())
     web.get("toko.lab", User_Agent="panel-probe")
     assert len(web.lines()) == n
+
+
+@real
+def test_a_blocked_address_cannot_open_a_site_with_its_own_access_list(web, ng):
+    f = ng.dir / "sites/blog.conf"
+    (ng.dir / "snippets/devices.conf").write_text("allow 127.0.0.1;\ndeny all;\n")
+    f.write_text(f.read_text().replace("tailnet_only.conf", "devices.conf"))
+    ip("block", "2001:db8:1:2::/64")
+    web.start()
+    assert web.get("blog.test", X_Forwarded_For="2001:db8:1:2::9") == 403 and web.get("blog.test", X_Forwarded_For="2001:db8:1:3::9") == 200
+    assert [(x["h"], x["v"]) for x in web.lines()] == [("blog.test", "ip"), ("blog.test", "")]
 
 
 @real

@@ -212,6 +212,19 @@ func scrub(msg, topic string) string {
 	return store.Clean(msg, 160)
 }
 
+// cleanBody: the text of a message without control characters; line breaks stay.
+func cleanBody(s string) string {
+	lines := strings.Split(s, "\n")
+	for i := range lines {
+		lines[i] = store.Clean(lines[i], 400)
+	}
+	out := strings.Join(lines, "\n")
+	if len(out) > 1200 {
+		out = strings.ToValidUTF8(out[:1200], "")
+	}
+	return out
+}
+
 func levelOK(min, lv string) bool { return lv == "bad" || (min == "warn" && lv == "warn") }
 
 // send sends one message. The error never contains the topic.
@@ -223,7 +236,7 @@ func send(cl *http.Client, allow bool, c config, title, body, level string) erro
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequest("POST", srv+"/"+url.PathEscape(c.Topic), strings.NewReader(store.Clean(body, 400)))
+	req, err := http.NewRequest("POST", srv+"/"+url.PathEscape(c.Topic), strings.NewReader(cleanBody(body)))
 	if err != nil {
 		return errors.New("permintaan tidak valid")
 	}
@@ -233,7 +246,7 @@ func send(cl *http.Client, allow bool, c config, title, body, level string) erro
 		prio = "high"
 	}
 	req.Header.Set("Priority", prio)
-	req.Header.Set("Tags", map[string]string{"bad": "rotating_light", "warn": "warning", "ok": "white_check_mark", "test": "bell"}[level])
+	req.Header.Set("Tags", map[string]string{"bad": "rotating_light", "warn": "warning", "ok": "white_check_mark", "test": "bell", "week": "calendar"}[level])
 	req.Header.Set("User-Agent", "macpanel")
 	resp, err := cl.Do(req)
 	if err != nil {
@@ -443,6 +456,7 @@ func RunNotify(ctx context.Context, a *core.App) {
 		case now := <-tk.C:
 			NotifyTick(a, now)
 			AutoUpdateTick(a, now)
+			WeeklyTick(a, a.Now())
 		}
 	}
 }

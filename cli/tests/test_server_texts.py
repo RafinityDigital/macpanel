@@ -67,6 +67,7 @@ TERMINAL_ONLY = {
     "taskhist.py": {"show"},
     "tailscale.py": {"tailscale_cmd", "_service_cmd", "plan_install", "plan_service"},
     "update.py": {"head", "check", "plan"},
+    "waf.py": {"status"},
     "worker.py": {"row"},
 }
 # List lines for the terminal in functions that also run jobs (lab php list, lab app list, lab worker list).

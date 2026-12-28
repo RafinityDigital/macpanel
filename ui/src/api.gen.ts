@@ -68,10 +68,12 @@ export type GetPath =
   | "/api/metrics"
   | "/api/netmon"
   | "/api/notify"
+  | "/api/notify/weekly"
   | "/api/php"
   | "/api/php/default"
   | `/api/php/${string}/ext`
   | `/api/php/${string}/ini`
+  | "/api/pkgs/audit"
   | "/api/redis/info"
   | "/api/redis/scan"
   | "/api/repos"
@@ -96,6 +98,7 @@ export type GetPath =
   | `/api/sites/${string}/deploy`
   | `/api/sites/${string}/deploy/history`
   | `/api/sites/${string}/env`
+  | `/api/sites/${string}/env/keys`
   | `/api/sites/${string}/folder`
   | `/api/sites/${string}/hook`
   | `/api/sites/${string}/laravel`
@@ -106,6 +109,7 @@ export type GetPath =
   | `/api/sites/${string}/ssl`
   | `/api/sites/${string}/stats`
   | `/api/sites/${string}/traffic`
+  | "/api/support"
   | "/api/sys/disk"
   | "/api/sys/dns"
   | "/api/sys/drive/check"
@@ -247,6 +251,8 @@ export type PostPath =
   | "/api/notify/telegram/chats"
   | "/api/notify/telegram/test"
   | "/api/notify/test"
+  | "/api/notify/weekly"
+  | "/api/notify/weekly/send"
   | "/api/packages/autoremove"
   | "/api/packages/autoremove/preview"
   | "/api/packages/remove"
@@ -256,6 +262,8 @@ export type PostPath =
   | `/api/php/${string}/ini`
   | `/api/php/${string}/install`
   | `/api/php/${string}/remove`
+  | "/api/pkgs/audit/auto"
+  | "/api/pkgs/audit/mute"
   | "/api/redis/del"
   | "/api/redis/get"
   | "/api/repos/mute"
@@ -292,6 +300,7 @@ export type PostPath =
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/public/off`
   | `/api/sites/${string}/public/on`
+  | `/api/sites/${string}/public/time`
   | `/api/sites/${string}/queue`
   | `/api/sites/${string}/remove`
   | `/api/sites/${string}/restore`
@@ -398,6 +407,11 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/notify/telegram/chats",
   "POST /api/notify/telegram/test",
   "POST /api/notify/test",
+  "GET /api/notify/weekly",
+  "POST /api/notify/weekly",
+  "POST /api/notify/weekly/send",
+  "POST /api/pkgs/audit/auto",
+  "POST /api/pkgs/audit/mute",
   "POST /api/repos/mute",
   "POST /api/restore/check",
   "POST /api/restore/drill",

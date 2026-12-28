@@ -284,7 +284,7 @@ const joblog: Record<string, string> = {
   "joblog.pkg.left": "Still installed (brew code {a}): {b}",
 
   // public access, encrypted DNS, WARP
-  "joblog.public.same_limit": "The time limit is unchanged; to change it: lab public off {a}, then open it again.",
+  "joblog.public.same_limit": "The time limit is unchanged; to change it: lab public ttl {a} MINUTES",
   "joblog.public.closed": "public access to {a} closed: {b}",
   "joblog.doh.installing": "Installing dnscrypt-proxy with Homebrew (without sudo):",
   "joblog.doh.plan": "Plan: install dnscrypt-proxy if missing, run it at {a} (DoH {b}), write the dnsmasq forwarder,",

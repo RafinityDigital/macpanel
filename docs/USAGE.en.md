@@ -35,9 +35,9 @@ While something is still open, the **Start here** card at the top of the **Overv
 | Manage | Workers and cron | Background processes and scheduled tasks |
 | System | System | Firewall and ports, processes, disk space, memory, Homebrew packages, DNS, Tailscale, proxy |
 | System | Backups | Contents, schedule, location, restore test, archive list, cleanup, git repositories with unsent commits, and restore from backup (also from an old Mac) |
-| System | Updates | New versions, runtimes, apps, tools, and libraries, with a plan before you confirm; automatic updates (off by default) |
+| System | Updates | New versions, runtimes, apps, tools, and libraries, with a plan before you confirm; automatic updates (off by default); security holes in project packages; support dates of installed versions |
 | System | Activity | Action history |
-| System | Settings | Panel name, local domain, appearance, phone notifications, alert thresholds, API tokens, installation health, how to uninstall MacPanel |
+| System | Settings | Panel name, local domain, appearance, phone notifications and the weekly summary, alert thresholds, API tokens, installation health, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
 | System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
@@ -235,7 +235,7 @@ Click a site name to open its tabs:
 | General | PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
 | Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
-| .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept) |
+| .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
 | Traffic | Visits over 24 hours, 7 days or 30 days: requests, visitors, response time, errors, the slowest and the failing pages, top IPs |
 | Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
@@ -280,13 +280,16 @@ A configuration that fails `nginx -t` is not applied.
 - Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.
 
-## Temporary public access (Public tab)
+## Public access (Public tab)
 To test with people outside the private network, the **Public** tab opens a single site to the internet through a Cloudflare Quick Tunnel (no account and no domain). Install **Cloudflare Tunnel** first from the Apps page.
-- Tick the confirmation, choose a time limit (30 minutes to 24 hours), then **Open to the public**. A random `https://…trycloudflare.com` address appears; copy and share it.
+- Tick the confirmation, choose a time limit (30 minutes to 24 hours, or **No time limit**), then **Open to the public**. A random `https://…trycloudflare.com` address appears; copy and share it.
+- The time limit can be changed while the site is open, with **Change the time limit**. The new time is counted from now and the address stays the same. A tunnel opened before MacPanel 1.4.0 has to be turned off and opened again once.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
-- There is no extra login, the address changes every time it is turned on, and there is no availability guarantee. Use test data.
+- There is no extra login: anyone who knows the address can get in. Use test data, or make sure the app has its own login.
+- Cloudflare offers Quick Tunnels for testing: no guarantee that they stay up, at most 200 requests at once, and no Server-Sent Events (SSE).
 - Basic auth and IP limits you save while the site is open take effect on its public address right away.
-- It turns off automatically when the time runs out, or press **Turn off now**. It does not come back on after the Mac restarts. Apache sites are not supported yet.
+- With a time limit, access closes by itself when the time runs out and does not come back after the Mac restarts. **Turn off now** closes it at any moment. Apache sites are not supported yet.
+- With **No time limit** it stays open until you turn it off. When the tunnel is lost, or the Mac restarts and you have logged in, access comes back by itself. The address is always a new one; the panel shows it in Alerts for a day and sends it to your phone when ntfy or Telegram is on. For an address that does not change, use Tailscale Funnel or a Cloudflare Tunnel with your own domain.
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
 
 ## A failed deploy goes back by itself
@@ -735,6 +738,8 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
 | Automatic updates | A tool failed to update, or the last run did not finish |
+| Package holes | A project package that goes to the server has a critical hole |
+| Support dates | A version of PHP, a runtime or a database that is in use gets no more security fixes, or only for another 30 days |
 
 The temperature, memory pressure, and swap limits can be changed; see "Setting alert thresholds" below.
 
@@ -763,6 +768,14 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 3. Click **Find chats**, choose one, send a test message, then **Enable**.
 
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
+
+### Weekly summary
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+
+- It is off by default. Pick the day and the hour, then turn it on.
+- **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.
+- If the Mac was off at that hour, the summary is sent once, after the Mac is back on.
+- What the panel cannot read is left out. The message holds only numbers and names of sites, folders or disks, with no file paths or passwords.
 
 ## Setting alert thresholds
 
@@ -888,9 +901,11 @@ Libraries are not removed one by one. The **Clean up unused libraries (N)** butt
 From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
-The **Updates** menu shows everything that can be updated, split into tabs named like the side menu:
+The **Updates** page has three tabs: **Available**, **Package holes**, and **Support dates**.
 
-| Tab | Contents | How to update |
+The **Available** tab shows everything that can be updated, with filters named like the side menu:
+
+| Filter | Contents | How to update |
 |---|---|---|
 | New versions | A new runtime series (for example Node 28, PHP 8.7) | Installed side by side; old versions and the default stay as they are. |
 | Runtimes | PHP, Python, Node, Go, pnpm within the same series | Per package. Moving to a new series counts as major: **Open in Runtimes** button. |
@@ -898,7 +913,7 @@ The **Updates** menu shows everything that can be updated, split into tabs named
 | Tools | Command-line programs you installed yourself (gh, composer, ...) | Per package. A major version can be chosen (**Upgrade (major)**) with a warning and a release notes link. |
 | Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, version locked, or used by a locked package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
 
-The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarized in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System > Packages**). Empty tabs are not shown.
+The number on the **All** filter is the total number of updates, libraries included. There, libraries are summarized in one row (how many are ready and how many are skipped) with a button to the Libraries filter. Every row links to its own page (Apps, Runtimes, Databases, or **System > Packages**). Empty filters are not shown.
 
 **Version locked** (Homebrew calls it a *pin*) means a package is held at its version and is not updated along with other packages. MySQL and PostgreSQL are locked from the start. To update one, just press **Upgrade**: it is unlocked briefly and then locked again. **Unlock** is only needed when the package may be updated along from then on. When a library is used by a locked package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of that package rebuilt for the new library, both are upgraded together (the lock is opened briefly and always put back, also after a failure); if not, that library is skipped.
 
@@ -922,6 +937,24 @@ Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and
 From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
+
+### Package holes
+The **Package holes** tab compares the composer, npm and pnpm packages of every project with the security holes that have been published. Projects are found in the sites folder, `~/Developer`, and the extra folders of the backup, by their `composer.lock`, `package-lock.json` and `pnpm-lock.yaml`.
+
+- The most urgent project is on top. Open its row to see the packages, how serious the holes are, and the version that closes them. **Show the holes** lists the titles with a link to the original report.
+- Packages that are only used while developing are listed separately, because they do not go to the server.
+- A matching version does not mean that your app can be attacked; that depends on which part of the package it uses. Read the report to be sure.
+- The panel does not update project packages. Run the command it shows in the project folder, test the app, then ship it as usual.
+- Critical holes in packages that go to the server appear in Alerts. For a project that stays as it is on purpose, choose **Stop reminding**.
+- The check runs every week and can be turned off. Package names and versions are sent to Packagist and the npm registry, from a copy of the lock file in a temporary folder. Code, `.env` and the scripts of the project are not touched, and a registry address set by the project is not contacted. Private packages of composer and npm are taken out first, so their names are not sent and they are not checked; with pnpm they cannot be told apart, so their names are included.
+- Without internet, the last result stays, with its date.
+
+From Terminal: `lab audit list` and `lab audit scan`.
+
+### Support dates
+The **Support dates** tab says until when the versions of PHP, Node, Python, Go, the databases, Redis and Laravel on this Mac get security fixes, and what uses them. An alert appears 30 days before a version in use reaches its end; Laravel is only shown on this tab.
+
+The dates come from [endoflife.date](https://endoflife.date) and are part of every MacPanel release, so nothing is downloaded. Versions that are not on that list are not shown.
 
 ### macOS updates
 When macOS has found a new version of itself, this page shows it at the very top. The panel only tells you and does not install it, because that needs the Mac password and a restart. Install it in **System Settings > General > Software Update**, preferably after a backup. macOS decides when it checks.
@@ -1075,7 +1108,10 @@ The **WAF** menu shows suspicious requests to your sites: the kind, the IP addre
 
 - **Log only** is the default for every site: nothing is refused. When no ordinary request shows up for a few days, change the site to **Block**.
 - **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
-- The **IP list** blocks or always allows an address or a range, on all sites. The address of the device you are using and this Mac itself cannot be blocked.
+- The **IP list** blocks or always allows an address or a range, on all sites. The address of the device you are using and this Mac itself cannot be blocked. Every address says how many requests it refused, or that it was never seen.
+- **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
+- An IPv6 address is blocked together with its /64 range, because a device often changes its address inside it. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
+- **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
 - The panel is left out, so that you cannot lock yourself out. Details are kept for 30 days.
 
@@ -1250,7 +1286,9 @@ The Apache config is generated by `lab` (do not edit it by hand; it will be over
 ## Temporary public access
 ```
 lab app install cloudflared        # install Cloudflare Tunnel (no process of its own)
-lab public on blog --ttl 120       # open the site to the public for 120 minutes (5-1440), prints a random address
+lab public on blog --ttl 120       # open the site to the public for 120 minutes (5-1440; 0 = no limit), prints a random address
+lab public ttl blog 480            # change its time limit, counted from now (0 = no limit); the address stays
+lab public resume                  # turn access without a limit on again after the Mac restarts (the panel does this itself)
 lab public status [--json]         # active tunnels and their remaining time
 lab public off blog                # close one site (or: lab public off --all)
 ```
@@ -1439,6 +1477,9 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup folders list|add|remove [folder]   # extra folders in every backup, e.g. ~/Documents/work
 lab repos list|scan|mute|unmute              # git repositories with commits or changes that were not sent (no network)
 lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
+lab audit list|scan|auto on|off              # published holes in the composer, npm and pnpm packages of projects; scan needs internet
+lab audit mute|unmute <project>              # stop or start reminding about one project
+lab support list                             # until when the installed versions get security fixes (no network)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
 lab update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, docker:<id>, lib:all; --allow-major for npm and Docker (data copied), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
@@ -1640,7 +1681,7 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
 - looking into folders on the Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, reminders and the schedule of the package check, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 

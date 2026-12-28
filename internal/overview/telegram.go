@@ -117,7 +117,7 @@ func (x *notifyState) tgCall(token, method string, in, out any) error {
 
 func (x *notifyState) tgSend(a *core.App, t telegram, title, body string) error {
 	text := store.Clean(title, 120)
-	if body = store.Clean(body, 400); body != "" {
+	if body = cleanBody(body); body != "" {
 		text += "\n" + body
 	}
 	msg := map[string]any{"chat_id": t.Chat, "text": text, "link_preview_options": map[string]any{"is_disabled": true}}

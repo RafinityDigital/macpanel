@@ -123,7 +123,9 @@ Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--a
 ## Akses publik sementara
 ```
 lab app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses sendiri)
-lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440), mencetak alamat acak
+lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
+lab public ttl blog 480            # ubah batas waktunya, dihitung dari sekarang (0 = tanpa batas); alamat tetap
+lab public resume                  # nyalakan lagi akses tanpa batas setelah Mac dimulai ulang (panel menjalankannya sendiri)
 lab public status [--json]         # tunnel aktif dan sisa waktunya
 lab public off blog                # tutup satu situs (atau: lab public off --all)
 ```
@@ -312,6 +314,9 @@ lab backup loc list|set|move|forget           # lokasi backup tunggal (internal 
 lab backup folders list|add|remove [folder]   # folder tambahan di setiap backup, mis. ~/Documents/kerja
 lab repos list|scan|mute|unmute              # repo git dengan commit atau perubahan yang belum terkirim (tanpa jaringan)
 lab backup dest status|set|clear|install-age  # tujuan offsite (--dir /Volumes/<disk>/...), kunci publik age (--age-recipient age1..., kosong = matikan), dan memasang age
+lab audit list|scan|auto on|off              # celah yang sudah diumumkan di paket composer, npm, dan pnpm proyek; scan butuh internet
+lab audit mute|unmute <proyek>               # berhenti atau mulai lagi mengingatkan satu proyek
+lab support list                             # sampai kapan versi yang terpasang mendapat perbaikan keamanan (tanpa jaringan)
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
 lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
 lab update apply <paket> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, docker:<id>, lib:all; --allow-major untuk npm dan Docker (data disalin), alat CLI, dan pustaka yang dilewati hanya karena mayor; kode keluar 3 = sebagian berhasil

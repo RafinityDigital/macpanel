@@ -19,12 +19,14 @@ def test_address_is_announced_when_all_log_lines_arrive_at_once(tmp_path, monkey
     monkeypatch.setattr(public, "CONF_DIR", tmp_path / "conf")
     seen = []
     t0 = time.time()
+    public.PUBLIC_DIR.mkdir()
+    public.write_state("situs", {"port": 8450, "started": int(t0), "expires": int(t0) + 60, "url": ""})  # 1 minute = 3 seconds
     monkeypatch.setattr(public, "time", types.SimpleNamespace(time=lambda: t0 + (time.time() - t0) * 20, sleep=time.sleep, strftime=time.strftime))
-    monkeypatch.setattr(public, "write_state", lambda name, st: seen.append(st["url"]))
+    monkeypatch.setattr(public, "write_state", lambda name, st: st["url"] and seen.append(st["url"]))
     old = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
     try:
         with pytest.raises(SystemExit):
-            public.run(types.SimpleNamespace(name="situs", port=8450, ttl=1))  # 1 minute = 3 seconds
+            public.run(types.SimpleNamespace(name="situs", port=8450))
     finally:
         signal.signal(signal.SIGTERM, old[0])
         signal.signal(signal.SIGINT, old[1])

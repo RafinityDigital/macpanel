@@ -3,7 +3,8 @@
 Two generated files in server/nginx/guard/:
   http.conf    maps, zones and the log format; loaded by nginx.conf in front of the sites
   server.conf  loaded inside every site through snippets/tailnet_only.conf (and by the copy of a site that `lab public` opens)
-No site configuration is changed, so sites that were edited by hand are covered too. The settings are in guard/guard.json. The patterns look at the address and
+Sites load it that way without a change. Only a site that has its own access list instead of that snippet, or none, gets one line in its configuration, so that
+every site is covered. The settings are in guard/guard.json. The patterns look at the address and
 the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe."""
 
 import contextlib
@@ -16,6 +17,7 @@ import time
 
 from labcli import nginx, undo
 from labcli.core import OPS, die
+from labcli.public import statements
 
 NG = OPS / "nginx"
 DIR = nginx.GUARD
@@ -165,6 +167,55 @@ NOTE_HTTP = "# Log format, maps and limits for all sites, written by `lab waf`. 
 NOTE_SERVER = "# The log for the statistics, blocked addresses and request rules (`lab waf`)."
 
 
+def guarded(body):
+    """Whether this server block loads the guard: itself, or through a file that it includes."""
+    for raw, name, _ in statements(body):
+        m = re.search(r"\binclude\s+([^\s;]+)\s*;", raw) if name == "include" else None
+        if not m:
+            continue
+        if INCLUDE_SERVER in raw or m[1] == str(NG / "snippets/tailnet_only.conf"):  # that one gets its line in apply()
+            return True
+        with contextlib.suppress(OSError):
+            if INCLUDE_SERVER in open(m[1]).read():
+                return True
+    return False
+
+
+def serves(body):
+    """A block that answers visitors. One on port 80 that only sends them on to https is no visit."""
+    found = list(statements(body))
+    ports = [m[1] for raw, n, _ in found if n == "listen" and (m := re.search(r"\blisten\s+(?:\S*:)?(\d+)[\s;]", raw))]
+    return bool(ports) and (any(p != "80" for p in ports) or all(n != "return" for _, n, _ in found))
+
+
+def with_guard(text):
+    """The configuration of a site with the guard in every block that lacks it; the same text when nothing is missing."""
+    out, end = "", 0
+    for raw, name, body in statements(text):
+        end += len(raw)
+        if name == "server" and body is not None and serves(body) and not guarded(body):
+            at = len(raw) - 1 - len(body)
+            raw = f"{raw[:at]}\n    {NOTE_SERVER}\n    {INCLUDE_SERVER}{raw[at:]}"
+        out += raw
+    return out + text[end:]
+
+
+def site_files():
+    """Every site except the panel, also the paused ones: they must be covered when they come back."""
+    return [p for p in sorted((NG / "sites").glob("*.conf*")) if p.name.endswith((".conf", ".conf.disabled")) and p.name.split(".conf")[0] not in UNTOUCHED]
+
+
+def uncovered():
+    """{file: what it should be} for the sites that the WAF does not see."""
+    out = {}
+    for p in site_files():
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            text = p.read_text()
+            if (new := with_guard(text)) != text:
+                out[p] = new
+    return out
+
+
 def write(path, text):
     tmp = path.with_name(f".{path.name}.tmp")
     tmp.write_text(text)
@@ -191,6 +242,8 @@ def apply(state):
         new[main] = text[: m.start()] + f"{m[1]}{NOTE_HTTP}\n{m[1]}{INCLUDE_HTTP}\n" + text[m.start() :]
     if snip.exists() and INCLUDE_SERVER not in (s := snip.read_text()):
         new[snip] = s.rstrip("\n") + f"\n{NOTE_SERVER}\n{INCLUDE_SERVER}\n"
+    late = uncovered()
+    new |= late
     old = {f: f.read_bytes() if f.exists() else None for f in new}
     if all(old[f] == t.encode() for f, t in new.items()):
         return ""
@@ -199,8 +252,11 @@ def apply(state):
         for f, b in old.items():
             f.unlink(missing_ok=True) if b is None else write(f, b.decode())
 
+    now = time.strftime("%Y%m%d-%H%M%S")
     if main in new:
-        main.with_name(f"nginx.conf.bak.{time.strftime('%Y%m%d-%H%M%S')}").write_bytes(old[main])
+        main.with_name(f"nginx.conf.bak.{now}").write_bytes(old[main])
+    for f in late:  # next to nginx.conf: everything in sites/ that ends in .conf is loaded
+        (NG / f"{f.name}.bak-{now}").write_bytes(old[f])
     with undo.on_failure(back, "dibatalkan; pengaturan nginx dikembalikan"):
         for f, t in new.items():
             write(f, t)
@@ -292,15 +348,16 @@ def forget(name):
 
 def status(as_json):
     s = load()
-    have = sorted({p.name.split(".conf")[0] for p in (NG / "sites").glob("*.conf*") if p.name.endswith((".conf", ".conf.disabled"))} - set(UNTOUCHED))
+    have = sorted({p.name.split(".conf")[0] for p in site_files()})
+    late = {p.name.split(".conf")[0] for p in uncovered()}
     on = (DIR / "server.conf").exists() and nginx.NGINX_CONF.exists() and INCLUDE_HTTP in nginx.NGINX_CONF.read_text()
-    d = {"on": on, "log": LOG, "rates": list(RATES), "sites": [{"name": n, **site(s, n)} for n in have], "ips": s["ips"]}
+    d = {"on": on, "log": LOG, "rates": list(RATES), "sites": [{"name": n, **site(s, n), "covered": n not in late} for n in have], "ips": s["ips"]}
     if as_json:
         print(json.dumps(d))
         return
     print("WAF: " + ("on" if on else "off (lab waf install)"))
     for x in d["sites"]:
-        print(f"{x['name']:40} {x['mode']:6} {str(x['rate']) + '/dtk' if x['rate'] else '-':8} {'login' if x['login'] else '-'}")
+        print(f"{x['name']:40} {x['mode']:6} {str(x['rate']) + '/dtk' if x['rate'] else '-':8} {'login' if x['login'] else '-':6}{'' if x['covered'] else ' belum dijaga: lab waf install'}".rstrip())
     for x in d["ips"]:
         print(f"{x['act']:6} {x['ip']}  {x['note']}".rstrip())
 

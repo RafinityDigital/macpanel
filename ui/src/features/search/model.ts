@@ -52,6 +52,8 @@ export const PAGES: Item[] = [
   page("p-backup-isi", "#/backup/isi", () => t("ops.bk.tab.contents"), () => t("nav.backup"), "folder tambahan lokasi rahasia age jadwal retensi extra folders location secrets schedule retention"),
   page("p-backup-repo", "#/backup/repo", () => t("ops.repo.title"), () => t("nav.backup"), "git github push unpushed commit repo repository belum terkirim"),
   page("p-pembaruan", "#/pembaruan", () => t("nav.updates"), () => t("dev.search.h.pembaruan"), "update upgrade brew outdated updates"),
+  page("p-pembaruan-celah", "#/pembaruan/celah", () => t("ops.up.tab.vuln"), () => t("nav.updates"), "cve kerentanan audit composer npm pnpm paket keamanan vulnerability packages security advisories"),
+  page("p-pembaruan-dukungan", "#/pembaruan/dukungan", () => t("ops.up.tab.support"), () => t("nav.updates"), "eol end of life habis dukungan versi php node laravel mysql postgres support version"),
   page("p-aktivitas", "#/aktivitas", () => t("nav.activity"), () => t("dev.search.h.aktivitas"), "audit log riwayat history login pekerjaan job jobs activity"),
   page("p-pengaturan", "#/pengaturan", () => t("nav.settings"), () => t("dev.search.h.pengaturan"), "tema gaya aksen warna logo favicon nama panel domain tld notifikasi ntfy telegram bot token api settings theme notifications"),
   page("p-profil", "#/profil", () => t("profile.mine"), () => t("dev.search.h.profil"), "akun saya nama avatar kata sandi 2fa totp bahasa keluar account my profile password language two-step verification"),

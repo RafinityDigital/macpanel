@@ -182,6 +182,11 @@ const jobs: Record<string, string> = {
   "job.tun_setup": "Set up All apps",
   "job.tun_remove": "Remove All apps",
   "job.webrtc_firefox": "Block WebRTC in Firefox {detail}",
+  "job.pkgs_mute": "Stop reminding about packages in {detail}",
+  "job.pkgs_unmute": "Remind about packages in {detail} again",
+  "job.pkgs_auto_on": "Turn on the weekly package check",
+  "job.pkgs_auto_off": "Turn off the weekly package check",
+  "job.public_time": "Change the time limit of public access {detail}",
 };
 
 export default jobs;

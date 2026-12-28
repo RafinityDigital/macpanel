@@ -35,9 +35,9 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 | Kelola | Worker dan cron | Proses latar dan tugas terjadwal |
 | Sistem | Sistem | Firewall dan port, proses, ruang disk, memori, paket Homebrew, DNS, Tailscale, proxy |
 | Sistem | Backup | Isi, jadwal, lokasi, uji pulih, daftar arsip, pembersihan, repo git yang belum terkirim, dan pulihkan dari backup (juga dari Mac lama) |
-| Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati) |
+| Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati); celah keamanan di paket proyek; masa dukungan versi yang terpasang |
 | Sistem | Aktivitas | Riwayat aksi |
-| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
+| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel dan ringkasan mingguan, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
@@ -235,7 +235,7 @@ Klik nama situs untuk membuka tab:
 | Umum | Versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
 | Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
-| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan) |
+| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
 | Trafik | Kunjungan 24 jam, 7 hari, atau 30 hari: permintaan, pengunjung, waktu jawab, galat, halaman terlambat dan yang gagal, IP teratas |
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga riwayat dan pembatalan deploy, penyiapan Laravel, kunci deploy, dan webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
@@ -280,13 +280,16 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 - Menjeda atau menghapus situs juga menutup akses publiknya.
 - Situs sistem tidak dapat dijeda atau dihapus.
 
-## Akses publik sementara (tab Publik)
+## Akses publik (tab Publik)
 Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu situs ke internet lewat Cloudflare Quick Tunnel (tanpa akun dan tanpa domain). Pasang dulu **Cloudflare Tunnel** dari halaman Aplikasi.
-- Centang konfirmasi, pilih batas waktu (30 menit sampai 24 jam), lalu **Buka ke publik**. Alamat acak `https://…trycloudflare.com` muncul; salin dan bagikan.
+- Centang konfirmasi, pilih batas waktu (30 menit sampai 24 jam, atau **Tanpa batas waktu**), lalu **Buka ke publik**. Alamat acak `https://…trycloudflare.com` muncul; salin dan bagikan.
+- Batas waktu bisa diubah selagi situs terbuka lewat **Ubah batas waktu**. Waktu baru dihitung dari sekarang dan alamatnya tidak berganti. Tunnel yang dibuka sebelum MacPanel 1.4.0 perlu dimatikan dan dibuka lagi sekali.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
-- Tidak ada login tambahan, alamat berubah setiap dinyalakan, dan tidak ada jaminan ketersediaan. Pakai data uji.
+- Tidak ada login tambahan: siapa pun yang tahu alamatnya bisa masuk. Pakai data uji, atau pastikan aplikasinya punya login sendiri.
+- Cloudflare menyediakan Quick Tunnel untuk uji coba: tanpa jaminan selalu hidup, paling banyak 200 permintaan bersamaan, dan tanpa Server-Sent Events (SSE).
 - Kata sandi dasar dan batas IP yang Anda simpan selagi situs terbuka langsung berlaku di alamat publiknya.
-- Mati otomatis saat waktu habis, atau tekan **Matikan sekarang**. Tidak menyala lagi setelah Mac dimulai ulang. Situs Apache belum didukung.
+- Dengan batas waktu, akses mati sendiri saat waktunya habis dan tidak menyala lagi setelah Mac dimulai ulang. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
+- **Tanpa batas waktu** tetap terbuka sampai Anda mematikannya. Bila tunnel terputus, atau Mac dimulai ulang dan Anda sudah login, akses menyala lagi sendiri. Alamatnya selalu baru, dan panel menampilkannya di Peringatan selama sehari serta mengirimnya ke ponsel bila ntfy atau Telegram aktif. Untuk alamat yang tidak berganti, pakai Tailscale Funnel atau Cloudflare Tunnel dengan domain sendiri.
 - Jumlah situs yang bisa publik bersamaan tidak dibatasi (masing-masing satu proses `cloudflared`).
 
 ## Deploy yang gagal kembali sendiri
@@ -735,6 +738,8 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |
+| Celah paket | Paket proyek yang ikut ke server punya celah kritis |
+| Masa dukungan | Versi PHP, runtime, atau database yang dipakai tidak lagi mendapat perbaikan keamanan, atau tinggal 30 hari |
 
 Batas suhu, tekanan memori, dan swap bisa diubah; lihat "Mengatur ambang peringatan" di bawah.
 
@@ -763,6 +768,14 @@ Kartu **Telegram** di Pengaturan mengirim peringatan yang sama lewat bot Telegra
 3. Klik **Cari chat**, pilih tujuannya, kirim pesan uji, lalu **Aktifkan**.
 
 Token disimpan terenkripsi dan tidak ditampilkan lagi. Tingkat dan bahasa pesan mengikuti kartu Notifikasi ponsel. Pakai bot khusus untuk panel: bot yang sudah dipakai program lain tidak bisa mencari chat.
+
+### Ringkasan mingguan
+Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
+
+- Bawaannya mati. Pilih hari dan jamnya, lalu nyalakan.
+- **Lihat contoh** menampilkan isi pesan saat ini tanpa mengirimnya. **Kirim sekarang** mengirimnya di luar jadwal.
+- Bila Mac mati pada jam itu, ringkasan dikirim sekali setelah Mac menyala lagi.
+- Yang tidak bisa dibaca panel tidak disebutkan. Isinya hanya angka dan nama situs, folder, atau disk, tanpa jalur berkas dan kata sandi.
 
 ## Mengatur ambang peringatan
 
@@ -888,9 +901,11 @@ Pustaka tidak dihapus satu per satu. Tombol **Bersihkan pustaka tak terpakai (N)
 Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
-Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab dengan nama yang sama dengan menu samping:
+Halaman **Pembaruan** punya tiga tab: **Tersedia**, **Celah paket**, dan **Masa dukungan**.
 
-| Tab | Isi | Cara memperbarui |
+Tab **Tersedia** menampilkan semua yang bisa diperbarui, dengan saringan bernama sama dengan menu samping:
+
+| Saringan | Isi | Cara memperbarui |
 |---|---|---|
 | Versi baru | Seri baru runtime (misalnya Node 28, PHP 8.7) | Dipasang berdampingan; versi lama dan versi default tidak berubah. |
 | Runtime | PHP, Python, Node, Go, pnpm dalam seri yang sama | Per paket. Berganti seri dianggap mayor: tombol **Buka di Runtime**. |
@@ -898,7 +913,7 @@ Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab d
 | Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, ...) | Per paket. Versi mayor boleh dipilih (**Upgrade (mayor)**) dengan peringatan dan tautan catatan rilis. |
 | Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, versinya dikunci, atau dipakai oleh paket yang dikunci. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
 
-Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem > Paket**). Tab yang kosong tidak ditampilkan.
+Angka di saringan **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di sana pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke saringan Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem > Paket**). Saringan yang kosong tidak ditampilkan.
 
 **Versi dikunci** (di Homebrew disebut *pin*) berarti paket ditahan di versinya dan tidak ikut naik bersama paket lain. MySQL dan PostgreSQL dikunci sejak awal. Untuk memperbaruinya cukup tekan **Upgrade**: kuncinya dibuka sebentar lalu dipasang lagi. **Buka kunci** hanya perlu bila paket itu memang boleh ikut naik seterusnya. Bila sebuah pustaka dipakai paket yang dikunci, Homebrew tidak membangun ulang paket itu, sehingga paket bisa gagal jalan setelah pustakanya naik. Karena itu panel memeriksa lebih dulu: bila Homebrew sudah punya versi paket itu yang dibangun ulang untuk pustaka baru, keduanya diperbarui bersama (kuncinya dibuka sebentar lalu selalu dipasang lagi, juga saat gagal); bila belum ada, pustaka itu dilewati.
 
@@ -922,6 +937,24 @@ Konfigurasi yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf
 Dari Terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
 Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang kata sandi. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
+
+### Celah paket
+Tab **Celah paket** mencocokkan paket composer, npm, dan pnpm di setiap proyek dengan daftar celah keamanan yang sudah diumumkan. Proyek dicari di folder situs, `~/Developer`, dan folder tambahan di backup, lewat berkas `composer.lock`, `package-lock.json`, dan `pnpm-lock.yaml`.
+
+- Proyek yang paling mendesak ada di atas. Buka barisnya untuk melihat paketnya, tingkat celahnya, dan versi yang menutupnya. **Lihat celahnya** menampilkan judul dan tautan ke laporan aslinya.
+- Paket yang hanya dipakai saat mengembangkan dipisah, karena tidak ikut ke server.
+- Versi yang cocok belum berarti aplikasi Anda bisa diserang; itu bergantung pada bagian paket yang dipakai. Baca laporannya untuk memastikan.
+- Panel tidak memperbarui paket proyek. Jalankan perintah yang ditampilkan di folder proyek, uji aplikasinya, lalu kirim seperti biasa.
+- Celah kritis di paket yang ikut ke server muncul di Peringatan. Untuk proyek yang memang dibiarkan, pilih **Jangan ingatkan**.
+- Pemeriksaan berjalan tiap minggu dan bisa dimatikan. Yang dikirim ke Packagist dan registry npm adalah nama dan versi paket, dari salinan berkas lock di folder sementara. Kode, `.env`, dan skrip proyek tidak disentuh, dan alamat registry milik proyek tidak dihubungi. Paket privat di composer dan npm disaring lebih dulu, jadi namanya tidak terkirim dan tidak diperiksa; di pnpm paket privat tidak bisa dibedakan, jadi namanya ikut.
+- Tanpa internet, hasil terakhir tetap tampil dengan tanggalnya.
+
+Dari Terminal: `lab audit list` dan `lab audit scan`.
+
+### Masa dukungan
+Tab **Masa dukungan** menyebut sampai kapan versi PHP, Node, Python, Go, database, Redis, dan Laravel yang ada di Mac ini mendapat perbaikan keamanan, dan apa yang memakainya. Peringatan muncul 30 hari sebelum versi yang dipakai berakhir; Laravel hanya ditampilkan di tab ini.
+
+Tanggalnya berasal dari [endoflife.date](https://endoflife.date) dan ikut dalam setiap rilis MacPanel, jadi tidak ada yang diunduh. Versi yang tidak ada di daftar itu tidak ditampilkan.
 
 ### Pembaruan macOS
 Bila macOS menemukan versi baru untuk dirinya sendiri, halaman ini menampilkannya di paling atas. Panel hanya memberi tahu dan tidak memasangnya, karena pemasangan butuh kata sandi Mac dan mulai ulang. Pasang lewat **Pengaturan Sistem > Umum > Pembaruan Perangkat Lunak**, sebaiknya setelah backup. Jam pengecekannya mengikuti jadwal macOS.
@@ -1075,7 +1108,10 @@ Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat
 
 - **Catat saja** adalah bawaan untuk semua situs: tidak ada yang ditolak. Bila beberapa hari tidak ada permintaan wajar yang ikut tercatat, ubah situsnya ke **Blokir**.
 - **Batas per pengunjung** menolak (429) IP yang meminta lebih cepat dari pilihan Anda. **Batasi percobaan login** mengizinkan 10 kiriman per menit ke halaman login yang umum.
-- **Daftar IP** memblokir atau selalu mengizinkan satu alamat atau rentang, di semua situs. Alamat perangkat yang sedang Anda pakai dan Mac ini sendiri tidak bisa diblokir.
+- **Daftar IP** memblokir atau selalu mengizinkan satu alamat atau rentang, di semua situs. Alamat perangkat yang sedang Anda pakai dan Mac ini sendiri tidak bisa diblokir. Tiap alamat menyebut berapa permintaan yang ditolaknya, atau bahwa alamat itu belum pernah terlihat.
+- **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
+- Alamat IPv6 diblokir bersama rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
+- Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar. Rincian disimpan 30 hari.
 
@@ -1250,7 +1286,9 @@ Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--a
 ## Akses publik sementara
 ```
 lab app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses sendiri)
-lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440), mencetak alamat acak
+lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
+lab public ttl blog 480            # ubah batas waktunya, dihitung dari sekarang (0 = tanpa batas); alamat tetap
+lab public resume                  # nyalakan lagi akses tanpa batas setelah Mac dimulai ulang (panel menjalankannya sendiri)
 lab public status [--json]         # tunnel aktif dan sisa waktunya
 lab public off blog                # tutup satu situs (atau: lab public off --all)
 ```
@@ -1439,6 +1477,9 @@ lab backup loc list|set|move|forget           # lokasi backup tunggal (internal 
 lab backup folders list|add|remove [folder]   # folder tambahan di setiap backup, mis. ~/Documents/kerja
 lab repos list|scan|mute|unmute              # repo git dengan commit atau perubahan yang belum terkirim (tanpa jaringan)
 lab backup dest status|set|clear|install-age  # tujuan offsite (--dir /Volumes/<disk>/...), kunci publik age (--age-recipient age1..., kosong = matikan), dan memasang age
+lab audit list|scan|auto on|off              # celah yang sudah diumumkan di paket composer, npm, dan pnpm proyek; scan butuh internet
+lab audit mute|unmute <proyek>               # berhenti atau mulai lagi mengingatkan satu proyek
+lab support list                             # sampai kapan versi yang terpasang mendapat perbaikan keamanan (tanpa jaringan)
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
 lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
 lab update apply <paket> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, docker:<id>, lib:all; --allow-major untuk npm dan Docker (data disalin), alat CLI, dan pustaka yang dilewati hanya karena mayor; kode keluar 3 = sebagian berhasil
@@ -1640,7 +1681,7 @@ Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat to
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
 - melihat isi folder di Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
-- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dan uji pulih backup, pengingat repo git, melepas atau memindai disk eksternal, lokasi data Docker, serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
+- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dan uji pulih backup, pengingat repo git, pengingat dan jadwal pemeriksaan celah paket, melepas atau memindai disk eksternal, lokasi data Docker, serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
 
 Fitur yang butuh kata sandi login Mac (mis. domain lokal, WARP, DNS terenkripsi) tetap memintanya di badan permintaan. Jangan berikan kata sandi itu ke skrip atau agen.
 

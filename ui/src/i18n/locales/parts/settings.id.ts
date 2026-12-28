@@ -297,5 +297,18 @@ const id: Record<string, string> = {
   "settings.users.tempOptNew": "Kata sandi sementara baru (opsional)",
   "settings.users.tempPw": "Kata sandi sementara",
   "settings.users.you": " (Anda)",
+  "settings.week.title": "Ringkasan mingguan",
+  "settings.week.help": "Satu pesan tiap minggu tentang backup, situs, disk, dan pembaruan, juga saat semuanya baik. Bila pesan ini tidak datang, periksa Mac Anda.",
+  "settings.week.needs": "Nyalakan ntfy atau Telegram di atas dulu; ringkasan dikirim lewat keduanya.",
+  "settings.week.day": "Hari",
+  "settings.week.hour": "Jam",
+  "settings.week.hourHint": "Bila Mac mati pada jam itu, ringkasan dikirim setelah Mac menyala lagi.",
+  "settings.week.sent": "Terakhir dikirim {time}.",
+  "settings.week.on": "Ringkasan mingguan aktif.",
+  "settings.week.off": "Ringkasan mingguan dimatikan.",
+  "settings.week.preview": "Lihat contoh",
+  "settings.week.previewT": "Isi pesan bila dikirim sekarang",
+  "settings.week.send": "Kirim sekarang",
+  "settings.week.sendOk": "Ringkasan terkirim. Periksa ponsel Anda.",
 };
 export default id;

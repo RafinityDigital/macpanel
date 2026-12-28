@@ -112,7 +112,7 @@ CATALOG = [
         "cloudflared",
         proc="cloudflared",
         optional=True,
-        desc="Membuka satu situs ke internet sementara (tanpa akun/domain). Tidak punya proses sendiri: nyalakan per situs di tab Publik. Berhenti = semua tunnel dimatikan",
+        desc="Membuka satu situs ke internet (tanpa akun/domain). Tidak punya proses sendiri: nyalakan per situs di tab Publik. Berhenti = semua tunnel dimatikan",
     ),
     S("mailpit", "Mailpit", "Alat pengembangan", "brew", "mailpit", port=8025, optional=True, desc="Penangkap email dev: SMTP 1025, UI 127.0.0.1:8025"),
     S(

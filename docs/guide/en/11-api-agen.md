@@ -24,7 +24,7 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
 - looking into folders on the Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, reminders and the schedule of the package check, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 

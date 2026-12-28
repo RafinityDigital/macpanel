@@ -20,7 +20,7 @@ const manage: Record<string, string> = {
   "manage.conf.n.restore": "Versi {id} dipulihkan",
   "manage.conf.n.before": "Sebelum: {what}",
   "manage.ssl.note": "Sertifikat lokal (mkcert) untuk domain .{tld}. Let's Encrypt tidak berlaku untuk .{tld}.",
-  "manage.pub.off.d": "Fitur ini memakai Cloudflare Tunnel untuk membuka satu situs ke internet sementara. Pasang dulu dari halaman Aplikasi.",
+  "manage.pub.off.d": "Fitur ini memakai Cloudflare Tunnel untuk membuka satu situs ke internet. Pasang dulu dari halaman Aplikasi.",
   "manage.copyFail": "Clipboard tidak tersedia di koneksi ini; salin manual.",
   "manage.dp.git_pull": "Tarik perubahan terbaru (git pull --ff-only)",
   "manage.dp.node_install": "{pm} install (sesuai lockfile)",

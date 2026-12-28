@@ -196,11 +196,15 @@ func WAF(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 			return nil
 		}, "SELECT site,ip,rule,verdict,n,last,path,ua FROM waf_hit WHERE t>=? ORDER BY last DESC LIMIT 200", since)
 	}
+	ipRules := listRules(cfg["ips"])
+	if err == nil {
+		err = describeIPs(a, cfg["ips"], since)
+	}
 	if err != nil {
 		core.WriteError(w, 500, "gagal membaca statistik")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"days": n, "on": cfg["on"], "rates": cfg["rates"], "sites": cfg["sites"], "ips": cfg["ips"], "by_rule": rules, "by_site": sites, "by_ip": ips, "recent": recent})
+	core.WriteJSON(w, 200, map[string]any{"visitors": recentVisitors(a, ipRules), "days": n, "on": cfg["on"], "rates": cfg["rates"], "sites": cfg["sites"], "ips": cfg["ips"], "by_rule": rules, "by_site": sites, "by_ip": ips, "recent": recent})
 }
 
 // WAFInstall sets it up where the upgrade could not (for example an nginx.conf of one's own that has been adjusted since).

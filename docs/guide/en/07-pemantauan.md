@@ -68,6 +68,8 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
 | Automatic updates | A tool failed to update, or the last run did not finish |
+| Package holes | A project package that goes to the server has a critical hole |
+| Support dates | A version of PHP, a runtime or a database that is in use gets no more security fixes, or only for another 30 days |
 
 The temperature, memory pressure, and swap limits can be changed; see "Setting alert thresholds" below.
 
@@ -96,6 +98,14 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 3. Click **Find chats**, choose one, send a test message, then **Enable**.
 
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
+
+### Weekly summary
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+
+- It is off by default. Pick the day and the hour, then turn it on.
+- **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.
+- If the Mac was off at that hour, the summary is sent once, after the Mac is back on.
+- What the panel cannot read is left out. The message holds only numbers and names of sites, folders or disks, with no file paths or passwords.
 
 ## Setting alert thresholds
 
@@ -221,9 +231,11 @@ Libraries are not removed one by one. The **Clean up unused libraries (N)** butt
 From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
-The **Updates** menu shows everything that can be updated, split into tabs named like the side menu:
+The **Updates** page has three tabs: **Available**, **Package holes**, and **Support dates**.
 
-| Tab | Contents | How to update |
+The **Available** tab shows everything that can be updated, with filters named like the side menu:
+
+| Filter | Contents | How to update |
 |---|---|---|
 | New versions | A new runtime series (for example Node 28, PHP 8.7) | Installed side by side; old versions and the default stay as they are. |
 | Runtimes | PHP, Python, Node, Go, pnpm within the same series | Per package. Moving to a new series counts as major: **Open in Runtimes** button. |
@@ -231,7 +243,7 @@ The **Updates** menu shows everything that can be updated, split into tabs named
 | Tools | Command-line programs you installed yourself (gh, composer, ...) | Per package. A major version can be chosen (**Upgrade (major)**) with a warning and a release notes link. |
 | Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, version locked, or used by a locked package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
 
-The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarized in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System > Packages**). Empty tabs are not shown.
+The number on the **All** filter is the total number of updates, libraries included. There, libraries are summarized in one row (how many are ready and how many are skipped) with a button to the Libraries filter. Every row links to its own page (Apps, Runtimes, Databases, or **System > Packages**). Empty filters are not shown.
 
 **Version locked** (Homebrew calls it a *pin*) means a package is held at its version and is not updated along with other packages. MySQL and PostgreSQL are locked from the start. To update one, just press **Upgrade**: it is unlocked briefly and then locked again. **Unlock** is only needed when the package may be updated along from then on. When a library is used by a locked package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of that package rebuilt for the new library, both are upgraded together (the lock is opened briefly and always put back, also after a failure); if not, that library is skipped.
 
@@ -255,6 +267,24 @@ Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and
 From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
+
+### Package holes
+The **Package holes** tab compares the composer, npm and pnpm packages of every project with the security holes that have been published. Projects are found in the sites folder, `~/Developer`, and the extra folders of the backup, by their `composer.lock`, `package-lock.json` and `pnpm-lock.yaml`.
+
+- The most urgent project is on top. Open its row to see the packages, how serious the holes are, and the version that closes them. **Show the holes** lists the titles with a link to the original report.
+- Packages that are only used while developing are listed separately, because they do not go to the server.
+- A matching version does not mean that your app can be attacked; that depends on which part of the package it uses. Read the report to be sure.
+- The panel does not update project packages. Run the command it shows in the project folder, test the app, then ship it as usual.
+- Critical holes in packages that go to the server appear in Alerts. For a project that stays as it is on purpose, choose **Stop reminding**.
+- The check runs every week and can be turned off. Package names and versions are sent to Packagist and the npm registry, from a copy of the lock file in a temporary folder. Code, `.env` and the scripts of the project are not touched, and a registry address set by the project is not contacted. Private packages of composer and npm are taken out first, so their names are not sent and they are not checked; with pnpm they cannot be told apart, so their names are included.
+- Without internet, the last result stays, with its date.
+
+From Terminal: `lab audit list` and `lab audit scan`.
+
+### Support dates
+The **Support dates** tab says until when the versions of PHP, Node, Python, Go, the databases, Redis and Laravel on this Mac get security fixes, and what uses them. An alert appears 30 days before a version in use reaches its end; Laravel is only shown on this tab.
+
+The dates come from [endoflife.date](https://endoflife.date) and are part of every MacPanel release, so nothing is downloaded. Versions that are not on that list are not shown.
 
 ### macOS updates
 When macOS has found a new version of itself, this page shows it at the very top. The panel only tells you and does not install it, because that needs the Mac password and a restart. Install it in **System Settings > General > Software Update**, preferably after a backup. macOS decides when it checks.

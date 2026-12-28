@@ -1671,9 +1671,24 @@ html { text-size-adjust: 100%; }
 .cols-x { height: 1.4em; font-size: var(--t-xs); color: var(--muted); white-space: nowrap; }
 .waf-sum { column-gap: var(--s5); } /* the numbers at the end of the left column must not touch the names of the right one */
 .waf-hit > :first-child { flex: 1 1 320px; } .waf-hit .btn { flex: none; }
-.waf-site > b { flex: 1 1 160px; }
+.waf-site > .row { flex: 1 1 160px; }
+.waf-late { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.waf-what { border: 0; margin: 0; padding: 0; min-width: 0; }
+.waf-what legend { padding: 0; }
 .waf-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); }
 .waf-set label:not(.check) { display: grid; gap: var(--s1); }
 @media (max-width: 760px) { .waf-set { width: 100%; } .waf-set label { flex: 1 1 100%; } }
 .access-list { display: grid; gap: var(--s2); max-height: 220px; overflow-y: auto; padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); }
 .access-list legend { padding: 0 var(--s1); font-weight: 600; }
+
+/* A setting with its explanation on the left and its switch on the right. */
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.set-row > div { min-width: 0; }
+.set-row > .switch { flex: none; }
+/* Published holes of one package, names of settings, the weekly message. */
+.pkg-holes { margin: 0; padding-inline-start: var(--s4); display: grid; gap: var(--s1); overflow-wrap: anywhere; }
+.env-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.env-names .fs-tag { overflow-wrap: anywhere; }
+.week-when { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: var(--s3); }
+.week-msg { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s3); overflow-wrap: anywhere; }
+.pub-time { display: grid; grid-template-columns: minmax(0, 260px) auto; justify-content: start; align-items: end; gap: var(--s2); }

@@ -3,6 +3,7 @@ import { errText, get, post } from "../../api";
 import { Alert, Card, OUTSIDE_ROOT, OutsideNotice } from "../../ui";
 import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
+import EnvKeysCard from "./EnvKeysCard";
 
 const MAX = 65536;
 
@@ -14,6 +15,7 @@ export function EnvEditor({ name, onDirty }: { name: string; onDirty?: (d: boole
   const [path, setPath] = useState("");
   const [exists, setExists] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saves, setSaves] = useState(0);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
   const [outside, setOutside] = useState(false);
@@ -51,6 +53,7 @@ export function EnvEditor({ name, onDirty }: { name: string; onDirty?: (d: boole
       await post(`/api/sites/${name}/env`, { content });
       setExists(true);
       setSaved(content);
+      setSaves((n) => n + 1);
       setMsg({ tone: "ok", text: t("dev.env.saved") });
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
@@ -59,27 +62,30 @@ export function EnvEditor({ name, onDirty }: { name: string; onDirty?: (d: boole
     }
   };
   return (
-    <Card title={t("dev.env.title")}>
-      <p className="small muted">{t("dev.env.note")}</p>
-      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      {outside ? (
-        <OutsideNotice />
-      ) : state !== "open" ? (
-        <div>
-          <button className="btn" onClick={open} disabled={state === "loading"}>{state === "loading" ? t("dev.env.opening") : t("dev.env.open")}</button>
-        </div>
-      ) : (
-        <div className="stack">
-          <p className="small mono">{path}{exists ? "" : t("dev.env.willCreate")}</p>
-          <label className="sr" htmlFor="env-text">{t("dev.env.content")}</label>
-          <textarea id="env-text" className="mono env-text" rows={16} placeholder={"APP_ENV=production\nAPP_DEBUG=false"} value={content} onChange={(e) => setContent(e.target.value)} spellCheck={false} autoComplete="off" />
-          {tooBig && <Alert tone="warn">{t("dev.env.tooBig")}</Alert>}
-          <div className="row-end">
-            <button className="btn" onClick={() => { setState("closed"); setContent(""); setSaved(""); }}>{dirty ? t("dev.sd.discard") : t("common.close")}</button>
-            <button className="btn btn-primary" onClick={save} disabled={busy || tooBig || !dirty}>{busy ? t("dev.php.saving") : t("common.save")}</button>
+    <>
+      <Card title={t("dev.env.title")}>
+        <p className="small muted">{t("dev.env.note")}</p>
+        {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+        {outside ? (
+          <OutsideNotice />
+        ) : state !== "open" ? (
+          <div>
+            <button className="btn" onClick={open} disabled={state === "loading"}>{state === "loading" ? t("dev.env.opening") : t("dev.env.open")}</button>
           </div>
-        </div>
-      )}
-    </Card>
+        ) : (
+          <div className="stack">
+            <p className="small mono">{path}{exists ? "" : t("dev.env.willCreate")}</p>
+            <label className="sr" htmlFor="env-text">{t("dev.env.content")}</label>
+            <textarea id="env-text" className="mono env-text" rows={16} placeholder={"APP_ENV=production\nAPP_DEBUG=false"} value={content} onChange={(e) => setContent(e.target.value)} spellCheck={false} autoComplete="off" />
+            {tooBig && <Alert tone="warn">{t("dev.env.tooBig")}</Alert>}
+            <div className="row-end">
+              <button className="btn" onClick={() => { setState("closed"); setContent(""); setSaved(""); }}>{dirty ? t("dev.sd.discard") : t("common.close")}</button>
+              <button className="btn btn-primary" onClick={save} disabled={busy || tooBig || !dirty}>{busy ? t("dev.php.saving") : t("common.save")}</button>
+            </div>
+          </div>
+        )}
+      </Card>
+      {!outside && <EnvKeysCard name={name} saved={saves} />}
+    </>
   );
 }

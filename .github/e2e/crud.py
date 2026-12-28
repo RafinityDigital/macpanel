@@ -288,7 +288,8 @@ def tasks(api):
 def firewall(machine, api):
     print("== Statistics and the WAF", flush=True)
     seen = lambda: {(h["site"], h["rule"], h["verdict"]) for h in api.must("GET", "/api/waf?days=1")["recent"]}  # noqa: E731
-    check(api.must("GET", "/api/waf")["on"] is True, "the installation has set up the WAF")
+    waf = api.must("GET", "/api/waf")
+    check(waf["on"] is True and all(s["covered"] for s in waf["sites"]), "the installation has set up the WAF, and it covers every site")
     before = api.must("GET", "/api/sites/stays/traffic?days=1")["requests"]
     code = lambda path: machine.request("stays", "GET", path, headers={"User-Agent": "e2e"})[0]  # noqa: E731
     check(code("/.env") != 403 or ("stays", "secret", "block") not in seen(), "a suspicious request is only logged at first")
@@ -384,6 +385,74 @@ def operator(machine, session, password):
     p.refused(403, "POST", "/api/tasks/job", {}, "and no cron jobs")
     session.must("POST", "/api/accounts/helper/remove", {"confirm": "helper"})
     check(p("GET", "/api/sites")[0] == 401, "a removed operator is signed out")
+
+
+def care(session, api, password, php):
+    """Holes in packages, support dates, names in .env, and the weekly summary. lodash 4.17.15 has published holes that 4.17.21 closes."""
+    print("== Packages, support dates, .env and the weekly summary", flush=True)
+    d = Path(folder("care", "index.html", f"care {NONCE}"))
+    url = "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"
+    lock = {"name": "care", "lockfileVersion": 3, "packages": {"": {"dependencies": {"lodash": "4.17.15"}}, "node_modules/lodash": {"version": "4.17.15", "resolved": url}}}
+    (d / "package-lock.json").write_text(json.dumps(lock))
+    (d / ".env.example").write_text("APP_NAME=\nMAIL_HOST=x\n")
+    (d / ".env").write_text(f"APP_NAME={NONCE}\n")
+    api.must("POST", "/api/sites", {"name": "care", "target": str(d)})
+    keys = session.must("GET", "/api/sites/care/env/keys")
+    check(keys["missing"] == ["MAIL_HOST"] and NONCE not in json.dumps(keys), "a missing setting is named, and no value is shown")
+    found = next(p for p in session.must("GET", "/api/pkgs/audit?fresh=1")["projects"] if p["path"].endswith("/care"))
+    npm = found["checks"][0]
+    if "belum terpasang" in npm["error"]:
+        print("  --  npm is not installed here, so its packages were not checked", flush=True)
+    else:
+        check(not npm["error"] and [r["name"] for r in npm["rows"]] == ["lodash"], f"the holes in an old package are found ({npm['error'] or npm['rows'][0]['n']})")
+    session.must("POST", "/api/pkgs/audit/mute", {"path": found["path"], "on": True})
+    check(next(p for p in session.must("GET", "/api/pkgs/audit")["projects"] if p["path"] == found["path"])["muted"], "its reminder can be turned off")
+    rows = session.must("GET", "/api/support")["rows"]
+    check(not php or any(r["kind"] == "php" and r["cycle"] == php and r["eol"] for r in rows), "the support dates know the installed PHP")
+    session.must("POST", "/api/auth/stepup", {"password": password})
+    week = session.must("GET", "/api/notify/weekly?preview=1")
+    check(not week["on"] and week["body"].count("\n") >= 2 and "push." not in week["body"], "the weekly summary can be read before it is turned on")
+    session.refused(400, "POST", "/api/notify/weekly/send", {}, "and is not sent without a channel")
+    session.must("POST", "/api/sites/care/remove", {"confirm": "care"})
+    shutil.rmtree(d)
+
+
+def public(session, api, password):
+    """A real Cloudflare tunnel: its time limit changes without a new address, and without a limit it comes back after a restart of the Mac."""
+    print("== Public access", flush=True)
+    if not session.machine.ctx:  # --mock
+        return
+    subprocess.run(["brew", "install", "-q", "cloudflared"], check=True)
+    d = folder("shown", "index.html", f"shown {NONCE}")
+    api.must("POST", "/api/sites", {"name": "shown", "target": d})
+    session.must("POST", "/api/auth/stepup", {"password": password})
+    code, r = session("POST", "/api/sites/shown/public/on", {"ttl_min": 60, "ack": True})
+    if "tidak mendapat alamat publik" in json.dumps(r, ensure_ascii=False):
+        print("  --  Cloudflare gave no address, so the tunnel was not tested", flush=True)
+    else:
+        check(code == 200 and r.get("status", "ok") == "ok", f"the site is open ({code} {str(r)[-300:] if code != 200 else ''})")
+        now = lambda: session.must("GET", "/api/sites/shown/public")["tunnel"]
+        first = now()
+        check(first["url"] and first["adjustable"] and not first["forever"], "it has an address and a time limit")
+        state = Path.home() / ".config/macminiops/public/shown.json"
+        port = json.loads(state.read_text())["port"]
+        page = subprocess.run(["curl", "-fsS", f"http://127.0.0.1:{port}/"], capture_output=True, text=True).stdout
+        check(NONCE in page, "its listener shows the site")
+        session.must("POST", "/api/sites/shown/public/time", {"ttl_min": 480})
+        check(now()["url"] == first["url"] and now()["seconds_left"] > 7 * 3600, "more time, same address")
+        session.must("POST", "/api/sites/shown/public/time", {"forever": True})
+        check(now()["url"] == first["url"] and now()["forever"], "no time limit, same address")
+        # What a restart of the Mac does: the job gets a signal and is gone, the files stay.
+        subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/com.macminiops.public.shown"], check=False)
+        wait_for(lambda: not now()["active"], "the tunnel is gone, the site is still on the list")
+        state.write_text(json.dumps({**json.loads(state.read_text()), "started": int(time.time()) - 3600}))
+        subprocess.run(["lab", "public", "resume"], check=True)
+        wait_for(lambda: now()["url"] not in ("", first["url"]), "it is back with a new address", 120)
+        session.must("POST", "/api/sites/shown/public/off")
+        check(now() is None and not state.exists(), "closed for good")
+    session.must("POST", "/api/sites/shown/remove", {"confirm": "shown"})
+    shutil.rmtree(d)
+    subprocess.run(["brew", "uninstall", "-q", "cloudflared"], check=True)
 
 
 def extra_folder(session, api, password):
@@ -505,6 +574,8 @@ def main():
         if a.php:
             deploys(machine, api, a.php, "mariadb" if "mariadb" in engines else "")
         operator(machine, session, password)
+        care(session, api, password, a.php)
+        public(session, api, password)
         restore(machine, session, api, password, engines[0] if engines else "", Path(a.age_key_file).read_text() if a.age_key_file else "")
         sign_out(machine, session, api, token_id)
     except Failed as e:

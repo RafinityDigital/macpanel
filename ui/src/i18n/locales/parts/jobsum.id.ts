@@ -268,6 +268,15 @@ const jobsum: Record<string, string> = {
   "jobsum.queue_retried": "job gagal dimasukkan lagi ke antrean",
   "jobsum.repo_unmuted": "{path} diingatkan lagi",
   "jobsum.repo_muted": "{path} tidak diingatkan lagi",
+  "jobsum.audit_done": "proyek diperiksa: {n}, paket yang punya celah: {m}",
+  "jobsum.audit_auto_on": "celah paket diperiksa tiap minggu",
+  "jobsum.audit_auto_off": "pemeriksaan mingguan celah paket dimatikan",
+  "jobsum.audit_unmuted": "celah di {path} diingatkan lagi",
+  "jobsum.audit_muted": "celah di {path} tidak diingatkan lagi",
+  "jobsum.public_forever": "{name} terbuka ke publik tanpa batas waktu",
+  "jobsum.already_public_forever": "sudah publik tanpa batas waktu: {url}",
+  "jobsum.public_back": "akses publik {name} dinyalakan lagi",
+  "jobsum.public_not_back": "akses publik {name} belum bisa dinyalakan lagi: {why}",
 };
 
 export default jobsum;

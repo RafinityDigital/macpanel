@@ -4961,6 +4961,71 @@
         "x-token": false
       }
     },
+    "/api/notify/weekly": {
+      "get": {
+        "operationId": "get_api_notify_weekly",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "preview",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      },
+      "post": {
+        "operationId": "post_api_notify_weekly",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "day": {
+                    "type": "integer"
+                  },
+                  "hour": {
+                    "type": "integer"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/notify/weekly/send": {
+      "post": {
+        "operationId": "post_api_notify_weekly_send",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/packages/autoremove": {
       "post": {
         "operationId": "post_api_packages_autoremove",
@@ -5347,6 +5412,87 @@
         "x-level": "full",
         "x-token": true,
         "x-token-scope": "full"
+      }
+    },
+    "/api/pkgs/audit": {
+      "get": {
+        "operationId": "get_api_pkgs_audit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fresh",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
+    "/api/pkgs/audit/auto": {
+      "post": {
+        "operationId": "post_api_pkgs_audit_auto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/pkgs/audit/mute": {
+      "post": {
+        "operationId": "post_api_pkgs_audit_mute",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
       }
     },
     "/api/redis/del": {
@@ -7024,6 +7170,29 @@
         "x-token": false
       }
     },
+    "/api/sites/{name}/env/keys": {
+      "get": {
+        "operationId": "get_api_sites_name_env_keys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
     "/api/sites/{name}/folder": {
       "get": {
         "operationId": "get_api_sites_name_folder",
@@ -7333,6 +7502,51 @@
                 "additionalProperties": false,
                 "properties": {
                   "ack": {
+                    "type": "boolean"
+                  },
+                  "forever": {
+                    "type": "boolean"
+                  },
+                  "ttl_min": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/sites/{name}/public/time": {
+      "post": {
+        "operationId": "post_api_sites_name_public_time",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "forever": {
                     "type": "boolean"
                   },
                   "ttl_min": {
@@ -7825,6 +8039,19 @@
         "x-token-scope-actions": [
           "enable"
         ]
+      }
+    },
+    "/api/support": {
+      "get": {
+        "operationId": "get_api_support",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/disk": {

@@ -28,7 +28,7 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 - **Light WAF:** recognizes scanners and common attacks, blocks or allows IP addresses, and limits how fast a visitor or a sign-in form may be used. It only logs until you switch a site to blocking.
 - **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, first-time Laravel setup, a deploy key for private repositories, and a GitHub webhook receiver. A failed deploy goes back by itself, and the last five can be undone.
 - **Local domain:** `.lab` by default; the suffix can be changed for all sites, with rollback.
-- **Public access (optional):** open one site to the internet for a limited time through a Cloudflare Quick Tunnel. See [SECURITY.md](SECURITY.md).
+- **Public access (optional):** open one site to the internet through a Cloudflare Quick Tunnel, for a limited time or until you close it. See [SECURITY.md](SECURITY.md).
 - **Apache (optional):** `.htaccess` support behind nginx, on loopback only.
 
 **Runtimes and data**
@@ -40,11 +40,12 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 
 **The Mac itself**
 - **First steps:** a "Start here" card and an Installation health page list what is left to set up on this Mac, with the reason and the next step.
-- **Monitoring:** CPU, GPU, memory, disk, temperatures, fans, power, bandwidth and connectivity with 7 days of history. Alerts in the panel and, optionally, on your phone through ntfy or Telegram.
+- **Monitoring:** CPU, GPU, memory, disk, temperatures, fans, power, bandwidth and connectivity with 7 days of history. Alerts in the panel and, optionally, on your phone through ntfy or Telegram, with a weekly summary.
 - **Network:** which services are open to the home network, port blocking, SSH login check, `.lab` DNS check, encrypted DNS, Tailscale status.
 - **Proxy:** send traffic through a Trojan/VLESS/VMess/Shadowsocks/Hysteria2 account or subscription, Tor, Cloudflare WARP or your own proxy, for apps that follow the macOS proxy or for all apps. Strict mode holds traffic when the connection dies.
 - **Backups:** schedule, retention, an internal or external disk, extra folders of your own, `age`-encrypted secrets, and restore of sites, databases, workers and cron jobs on a new Mac, or of one site on the same Mac. A backup is restored into a temporary place every week to prove that it works, and git commits that were never pushed are listed.
 - **Updates:** MacPanel itself with one button, and Homebrew packages, runtimes, npm apps and Docker apps with a plan before anything changes. Automatic updates for safe command-line tools exist and are off by default.
+- **Security of your projects:** known holes in composer, npm and pnpm packages with the version that closes them, how long your PHP, Node, database and Laravel versions are supported, and settings that are in `.env.example` but missing from `.env`.
 - **Housekeeping:** disk cleanup, what is inside a large folder and when it was last used, memory and swap, external disks, Homebrew package removal, staged uninstall.
 
 **Access and automation**

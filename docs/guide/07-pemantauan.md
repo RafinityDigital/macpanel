@@ -68,6 +68,8 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |
+| Celah paket | Paket proyek yang ikut ke server punya celah kritis |
+| Masa dukungan | Versi PHP, runtime, atau database yang dipakai tidak lagi mendapat perbaikan keamanan, atau tinggal 30 hari |
 
 Batas suhu, tekanan memori, dan swap bisa diubah; lihat "Mengatur ambang peringatan" di bawah.
 
@@ -96,6 +98,14 @@ Kartu **Telegram** di Pengaturan mengirim peringatan yang sama lewat bot Telegra
 3. Klik **Cari chat**, pilih tujuannya, kirim pesan uji, lalu **Aktifkan**.
 
 Token disimpan terenkripsi dan tidak ditampilkan lagi. Tingkat dan bahasa pesan mengikuti kartu Notifikasi ponsel. Pakai bot khusus untuk panel: bot yang sudah dipakai program lain tidak bisa mencari chat.
+
+### Ringkasan mingguan
+Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
+
+- Bawaannya mati. Pilih hari dan jamnya, lalu nyalakan.
+- **Lihat contoh** menampilkan isi pesan saat ini tanpa mengirimnya. **Kirim sekarang** mengirimnya di luar jadwal.
+- Bila Mac mati pada jam itu, ringkasan dikirim sekali setelah Mac menyala lagi.
+- Yang tidak bisa dibaca panel tidak disebutkan. Isinya hanya angka dan nama situs, folder, atau disk, tanpa jalur berkas dan kata sandi.
 
 ## Mengatur ambang peringatan
 
@@ -221,9 +231,11 @@ Pustaka tidak dihapus satu per satu. Tombol **Bersihkan pustaka tak terpakai (N)
 Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
-Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab dengan nama yang sama dengan menu samping:
+Halaman **Pembaruan** punya tiga tab: **Tersedia**, **Celah paket**, dan **Masa dukungan**.
 
-| Tab | Isi | Cara memperbarui |
+Tab **Tersedia** menampilkan semua yang bisa diperbarui, dengan saringan bernama sama dengan menu samping:
+
+| Saringan | Isi | Cara memperbarui |
 |---|---|---|
 | Versi baru | Seri baru runtime (misalnya Node 28, PHP 8.7) | Dipasang berdampingan; versi lama dan versi default tidak berubah. |
 | Runtime | PHP, Python, Node, Go, pnpm dalam seri yang sama | Per paket. Berganti seri dianggap mayor: tombol **Buka di Runtime**. |
@@ -231,7 +243,7 @@ Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab d
 | Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, ...) | Per paket. Versi mayor boleh dipilih (**Upgrade (mayor)**) dengan peringatan dan tautan catatan rilis. |
 | Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, versinya dikunci, atau dipakai oleh paket yang dikunci. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
 
-Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem > Paket**). Tab yang kosong tidak ditampilkan.
+Angka di saringan **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di sana pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke saringan Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem > Paket**). Saringan yang kosong tidak ditampilkan.
 
 **Versi dikunci** (di Homebrew disebut *pin*) berarti paket ditahan di versinya dan tidak ikut naik bersama paket lain. MySQL dan PostgreSQL dikunci sejak awal. Untuk memperbaruinya cukup tekan **Upgrade**: kuncinya dibuka sebentar lalu dipasang lagi. **Buka kunci** hanya perlu bila paket itu memang boleh ikut naik seterusnya. Bila sebuah pustaka dipakai paket yang dikunci, Homebrew tidak membangun ulang paket itu, sehingga paket bisa gagal jalan setelah pustakanya naik. Karena itu panel memeriksa lebih dulu: bila Homebrew sudah punya versi paket itu yang dibangun ulang untuk pustaka baru, keduanya diperbarui bersama (kuncinya dibuka sebentar lalu selalu dipasang lagi, juga saat gagal); bila belum ada, pustaka itu dilewati.
 
@@ -255,6 +267,24 @@ Konfigurasi yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf
 Dari Terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
 Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang kata sandi. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
+
+### Celah paket
+Tab **Celah paket** mencocokkan paket composer, npm, dan pnpm di setiap proyek dengan daftar celah keamanan yang sudah diumumkan. Proyek dicari di folder situs, `~/Developer`, dan folder tambahan di backup, lewat berkas `composer.lock`, `package-lock.json`, dan `pnpm-lock.yaml`.
+
+- Proyek yang paling mendesak ada di atas. Buka barisnya untuk melihat paketnya, tingkat celahnya, dan versi yang menutupnya. **Lihat celahnya** menampilkan judul dan tautan ke laporan aslinya.
+- Paket yang hanya dipakai saat mengembangkan dipisah, karena tidak ikut ke server.
+- Versi yang cocok belum berarti aplikasi Anda bisa diserang; itu bergantung pada bagian paket yang dipakai. Baca laporannya untuk memastikan.
+- Panel tidak memperbarui paket proyek. Jalankan perintah yang ditampilkan di folder proyek, uji aplikasinya, lalu kirim seperti biasa.
+- Celah kritis di paket yang ikut ke server muncul di Peringatan. Untuk proyek yang memang dibiarkan, pilih **Jangan ingatkan**.
+- Pemeriksaan berjalan tiap minggu dan bisa dimatikan. Yang dikirim ke Packagist dan registry npm adalah nama dan versi paket, dari salinan berkas lock di folder sementara. Kode, `.env`, dan skrip proyek tidak disentuh, dan alamat registry milik proyek tidak dihubungi. Paket privat di composer dan npm disaring lebih dulu, jadi namanya tidak terkirim dan tidak diperiksa; di pnpm paket privat tidak bisa dibedakan, jadi namanya ikut.
+- Tanpa internet, hasil terakhir tetap tampil dengan tanggalnya.
+
+Dari Terminal: `lab audit list` dan `lab audit scan`.
+
+### Masa dukungan
+Tab **Masa dukungan** menyebut sampai kapan versi PHP, Node, Python, Go, database, Redis, dan Laravel yang ada di Mac ini mendapat perbaikan keamanan, dan apa yang memakainya. Peringatan muncul 30 hari sebelum versi yang dipakai berakhir; Laravel hanya ditampilkan di tab ini.
+
+Tanggalnya berasal dari [endoflife.date](https://endoflife.date) dan ikut dalam setiap rilis MacPanel, jadi tidak ada yang diunduh. Versi yang tidak ada di daftar itu tidak ditampilkan.
 
 ### Pembaruan macOS
 Bila macOS menemukan versi baru untuk dirinya sendiri, halaman ini menampilkannya di paling atas. Panel hanya memberi tahu dan tidak memasangnya, karena pemasangan butuh kata sandi Mac dan mulai ulang. Pasang lewat **Pengaturan Sistem > Umum > Pembaruan Perangkat Lunak**, sebaiknya setelah backup. Jam pengecekannya mengikuti jadwal macOS.

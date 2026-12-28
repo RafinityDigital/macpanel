@@ -19,7 +19,7 @@ const manage: Record<string, string> = {
   "manage.conf.n.restore": "Version {id} restored",
   "manage.conf.n.before": "Before: {what}",
   "manage.ssl.note": "Local certificate (mkcert) for the .{tld} domain. Let's Encrypt does not apply to .{tld}.",
-  "manage.pub.off.d": "This uses Cloudflare Tunnel to open one site to the internet temporarily. Install it from the Apps page first.",
+  "manage.pub.off.d": "This uses Cloudflare Tunnel to open one site to the internet. Install it from the Apps page first.",
   "manage.copyFail": "The clipboard is not available on this connection; copy it manually.",
   "manage.dp.git_pull": "Pull the latest changes (git pull --ff-only)",
   "manage.dp.node_install": "{pm} install (from the lockfile)",

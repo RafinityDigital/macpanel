@@ -173,6 +173,22 @@ var formulaRE = regexp.MustCompile(`^[a-z0-9][a-z0-9@._+-]{0,59}$`)
 const CheckTTL = 30 * time.Minute
 
 // failedCheckTTL: a result with some sources that could not be read is only reused for a short time.
+// Waiting: how many updates can be installed now. False = that could not be read.
+func Waiting(a *core.App) (int, bool) {
+	res := a.RunLabTimeout([]string{"update", "check", "--json"}, "", a.Timeout)
+	c, err := ParseCheck(res.Out)
+	if res.Code != 0 || err != nil {
+		return 0, false
+	}
+	n := 0
+	for _, x := range c.Items {
+		if x.Upgradable && !x.Pinned {
+			n++
+		}
+	}
+	return n, true
+}
+
 const failedCheckTTL = 2 * time.Minute
 
 type checkCache struct {

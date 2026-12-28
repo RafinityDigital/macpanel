@@ -112,5 +112,13 @@ const m: Record<string, string> = {
   "empty.repo.ok.t": "Semua commit sudah terkirim",
   "empty.q.t": "Tidak ada job gagal",
   "empty.q.err.t": "Tidak ada error di log aplikasi",
+  "empty.vuln.t": "Belum ada proyek dengan berkas lock",
+  "empty.vuln.d": "Proyek dengan composer.lock, package-lock.json, atau pnpm-lock.yaml di folder situs dan ~/Developer akan muncul di sini.",
+  "empty.vuln.ok.t": "Tidak ada celah yang diketahui",
+  "empty.envkeys.t": "Proyek ini tidak punya contoh .env",
+  "empty.envkeys.d": "Simpan .env.example berisi nama pengaturan tanpa nilainya, dan yang kurang akan terlihat di sini.",
+  "empty.envkeys.ok.t": ".env sudah lengkap",
+  "empty.vis.t": "Belum ada pengunjung dalam 24 jam terakhir",
+  "empty.vis.d": "Buka salah satu situs Anda, lalu muat ulang halaman ini.",
 };
 export default m;

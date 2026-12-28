@@ -121,6 +121,19 @@ func DrillEvery(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	a.Record(w, ss, a.ClientIP(r), "restore_drill_every", n, a.Mutate([]string{"restore", "drill", "--every", n}, ""))
 }
 
+// DrillState: ok | bad = how the last restore test ended, "" = there was none yet.
+func DrillState(a *core.App) string {
+	var st struct{ Last *struct{ OK bool } }
+	b, err := os.ReadFile(filepath.Join(a.Home, ".config/macminiops/restore-drill.json"))
+	if err != nil || json.Unmarshal(b, &st) != nil || st.Last == nil {
+		return ""
+	}
+	if st.Last.OK {
+		return "ok"
+	}
+	return "bad"
+}
+
 // DrillFailed: the backup whose last restore test failed and the parts that did not come back, or "" when the last test was fine or there is none.
 func DrillFailed(a *core.App) (string, []string) {
 	var st struct {

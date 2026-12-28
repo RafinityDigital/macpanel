@@ -93,7 +93,7 @@ Click a site name to open its tabs:
 | General | PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
 | Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
-| .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept) |
+| .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
 | Traffic | Visits over 24 hours, 7 days or 30 days: requests, visitors, response time, errors, the slowest and the failing pages, top IPs |
 | Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
@@ -138,13 +138,16 @@ A configuration that fails `nginx -t` is not applied.
 - Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.
 
-## Temporary public access (Public tab)
+## Public access (Public tab)
 To test with people outside the private network, the **Public** tab opens a single site to the internet through a Cloudflare Quick Tunnel (no account and no domain). Install **Cloudflare Tunnel** first from the Apps page.
-- Tick the confirmation, choose a time limit (30 minutes to 24 hours), then **Open to the public**. A random `https://…trycloudflare.com` address appears; copy and share it.
+- Tick the confirmation, choose a time limit (30 minutes to 24 hours, or **No time limit**), then **Open to the public**. A random `https://…trycloudflare.com` address appears; copy and share it.
+- The time limit can be changed while the site is open, with **Change the time limit**. The new time is counted from now and the address stays the same. A tunnel opened before MacPanel 1.4.0 has to be turned off and opened again once.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
-- There is no extra login, the address changes every time it is turned on, and there is no availability guarantee. Use test data.
+- There is no extra login: anyone who knows the address can get in. Use test data, or make sure the app has its own login.
+- Cloudflare offers Quick Tunnels for testing: no guarantee that they stay up, at most 200 requests at once, and no Server-Sent Events (SSE).
 - Basic auth and IP limits you save while the site is open take effect on its public address right away.
-- It turns off automatically when the time runs out, or press **Turn off now**. It does not come back on after the Mac restarts. Apache sites are not supported yet.
+- With a time limit, access closes by itself when the time runs out and does not come back after the Mac restarts. **Turn off now** closes it at any moment. Apache sites are not supported yet.
+- With **No time limit** it stays open until you turn it off. When the tunnel is lost, or the Mac restarts and you have logged in, access comes back by itself. The address is always a new one; the panel shows it in Alerts for a day and sends it to your phone when ntfy or Telegram is on. For an address that does not change, use Tailscale Funnel or a Cloudflare Tunnel with your own domain.
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
 
 ## A failed deploy goes back by itself

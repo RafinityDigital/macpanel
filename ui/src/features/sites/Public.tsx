@@ -5,16 +5,32 @@ import { Alert, Card, Chip, EmptyState, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { useNoteExpire } from "../ui/useExpire";
 
-type Tunnel = { site: string; url: string; expires: number; seconds_left: number };
+type Tunnel = { site: string; active: boolean; url: string; expires: number; seconds_left: number; forever?: boolean; adjustable?: boolean };
 type PublicInfo = { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number };
 
 const TTLS = [30, 60, 120, 240, 480, 1440];
+const FOREVER = 0;
+
+/** The time limit as the server wants it. */
+const timeBody = (ttl: number) => (ttl === FOREVER ? { forever: true } : { ttl_min: ttl });
 
 function dur(m: number, t: ReturnType<typeof useT>) {
   if (m < 60) {
     return t("pub.min", { n: m });
   }
   return m % 60 === 0 ? t("pub.h", { h: m / 60 }) : t("pub.hm", { h: Math.floor(m / 60), m: m % 60 });
+}
+
+function Times({ info }: { info: PublicInfo }) {
+  const t = useT();
+  return (
+    <>
+      {TTLS.filter((m) => m >= info.ttl_min && m <= info.ttl_max).map((m) => (
+        <option key={m} value={m}>{dur(m, t)}</option>
+      ))}
+      <option value={FOREVER}>{t("pub.forever")}</option>
+    </>
+  );
 }
 
 function left(sec: number, t: ReturnType<typeof useT>) {
@@ -26,6 +42,7 @@ export function PublicAccess({ name }: { name: string }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<PublicInfo>(`/api/sites/${name}/public`), [name]);
   const [ttl, setTtl] = useState(120);
+  const [next, setNext] = useState(""); // the new time limit of an open tunnel, "" = not chosen
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -46,6 +63,7 @@ export function PublicAccess({ name }: { name: string }) {
       await post(`/api/sites/${name}/public/${path}`, body);
       setMsg({ tone: "ok", text: ok });
       setAck(false);
+      setNext("");
       reload();
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
@@ -83,10 +101,29 @@ export function PublicAccess({ name }: { name: string }) {
                 <dt>{t("pub.remaining")}</dt>
                 <dd className="row">
                   <Chip tone="warn">{t("pub.public")}</Chip>
-                  <span>{left(data.tunnel.seconds_left, t)}</span>
+                  <span>{data.tunnel.forever ? t("pub.forever") : left(data.tunnel.seconds_left, t)}</span>
                 </dd>
               </div>
             </dl>
+            {!data.tunnel.url && <p className="small muted">{t("pub.connecting")}</p>}
+            {data.tunnel.adjustable ? (
+              <>
+                <div className="pub-time">
+                  <Field label={t("pub.change")}>
+                    {(id) => (
+                      <select id={id} aria-describedby="pub-change-d" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)}>
+                        <option value="" disabled>{t("pub.pick")}</option>
+                        <Times info={data} />
+                      </select>
+                    )}
+                  </Field>
+                  <button type="button" className="btn" disabled={busy || next === ""} onClick={() => act("time", timeBody(Number(next)), t("pub.changed"))}>{t("pub.apply")}</button>
+                </div>
+                <p id="pub-change-d" className="small muted">{t(next === String(FOREVER) ? "pub.foreverHint" : "pub.changeHint")}</p>
+              </>
+            ) : (
+              data.tunnel.active && data.tunnel.url && <p className="small muted">{t("pub.old")}</p>
+            )}
             <div className="row">
               {data.tunnel.url && (
                 <button type="button" className="btn" onClick={() => copy(data.tunnel!.url)}>
@@ -107,12 +144,10 @@ export function PublicAccess({ name }: { name: string }) {
               <li>{t("pub.pt2")}</li>
               <li>{t("pub.pt3")}</li>
             </ul>
-            <Field label={t("pub.ttl")} hint={t("pub.ttlHint")}>
+            <Field label={t("pub.ttl")} hint={t(ttl === FOREVER ? "pub.foreverHint" : "pub.ttlHint")}>
               {(id, dd) => (
                 <select id={id} aria-describedby={dd} value={ttl} onChange={(e) => setTtl(Number(e.target.value))}>
-                  {TTLS.filter((m) => m >= data.ttl_min && m <= data.ttl_max).map((m) => (
-                    <option key={m} value={m}>{dur(m, t)}</option>
-                  ))}
+                  <Times info={data} />
                 </select>
               )}
             </Field>
@@ -121,7 +156,7 @@ export function PublicAccess({ name }: { name: string }) {
               {t("pub.ack")}
             </label>
             <div>
-              <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ttl_min: ttl, ack: true }, t("pub.opened"))}>
+              <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true }, t("pub.opened"))}>
                 {busy ? t("pub.starting") : t("pub.open")}
               </button>
             </div>
