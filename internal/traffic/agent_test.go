@@ -1,8 +1,16 @@
 package traffic
 
 import (
+	"compress/gzip"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func TestParseAgent(t *testing.T) {
@@ -36,6 +44,9 @@ func TestEveryMomentHasItsColumn(t *testing.T) {
 		if got := [2]string{first.Format("02 Jan 15:04"), last.Format("02 Jan 15:04")}; got != want || p.starts[0] != p.since {
 			t.Errorf("%d: %v", n, got)
 		}
+		if p.n < 365 && now.Unix()-p.since > p.since-p.back {
+			t.Errorf("%d: the period before it is shorter, so the comparison always says that there are more visits", n)
+		}
 		for i, s := range p.starts {
 			if p.column(s) != i || p.column(s+3599) != i || i > 0 && p.column(s-1) != i-1 {
 				t.Errorf("%d: column %d", n, i)
@@ -44,5 +55,146 @@ func TestEveryMomentHasItsColumn(t *testing.T) {
 	}
 	if got := len(newPeriod(90, now).starts); got != 13 {
 		t.Error(got)
+	}
+}
+
+func logged(t *testing.T) (*core.App, func(name, site, path string)) {
+	t.Helper()
+	s, err := store.OpenStore(filepath.Join(t.TempDir(), "panel.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.DB.Close() })
+	now := time.Now()
+	a := &core.App{Store: s, LogDir: filepath.Join(t.TempDir(), "sites"), Now: func() time.Time { return now }}
+	return a, func(name, site, path string) {
+		t.Helper()
+		f, err := os.OpenFile(name, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err := fmt.Fprintf(f, `{"t":%d.5,"h":"%s.lab","ip":"203.0.113.5","m":"GET","u":"%s","s":200,"b":1,"d":0.1,"a":"Mozilla/5.0","p":1}`+"\n", now.Unix(), site, path); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func requests(t *testing.T, a *core.App, site string) (n int64) {
+	t.Helper()
+	if err := a.Store.DB.QueryRow("SELECT COALESCE(SUM(req),0) FROM traffic WHERE site=?", site).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// The log goes on while it is cut. What nginx wrote after the last count was taken for counted, so those visits were in no statistic.
+func TestVisitsDuringTheCutAreCounted(t *testing.T) {
+	a, visit := logged(t)
+	f := LogFile(a)
+	visit(f, "blog", "/satu")
+	visit(f, "toko", "/satu")
+	if err := Collect(a); err != nil {
+		t.Fatal(err)
+	}
+	visit(f, "blog", "/dua")
+	visit(f, "toko", "/dua")
+	visit(f, "toko", "/tiga")
+	if err := rewrite(a, f, func(l []byte) bool { return siteOf(l) != "blog" }); err != nil {
+		t.Fatal(err)
+	}
+	visit(f, "toko", "/empat")
+	for range 2 {
+		if err := Collect(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := requests(t, a, "toko"); n != 4 {
+		t.Errorf("%d visits, want 4", n)
+	}
+	b, err := os.ReadFile(f)
+	if err != nil || strings.Count(string(b), "\n") != 4 || strings.Contains(string(b), "blog") {
+		t.Errorf("%v %s", err, b)
+	}
+}
+
+// The last seconds of a removed site were still in the log: it came back in the list of sites, and a new site with its name showed the requests of the old one.
+func TestARemovedSiteDoesNotComeBack(t *testing.T) {
+	a, visit := logged(t)
+	f, now := LogFile(a), a.Now()
+	visit(f, "toko", "/satu")
+	_ = Collect(a)
+	visit(f, "toko", "/dua")
+	visit(f, "toko-2", "/dua")
+	if err := a.Store.RemoveTraffic("toko", now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	_ = Collect(a)
+	if x, y := requests(t, a, "toko"), requests(t, a, "toko-2"); x != 0 || y != 1 {
+		t.Errorf("toko %d, toko-2 %d", x, y)
+	}
+	if got := recentRequests(a, "toko"); len(got) != 0 {
+		t.Errorf("%+v", got)
+	}
+	now = now.Add(time.Minute)
+	a.Now = func() time.Time { return now }
+	if err := os.WriteFile(f, []byte(strings.ReplaceAll(`{"t":T.5,"h":"toko.lab","ip":"203.0.113.5","m":"GET","u":"/baru","s":200,"b":1,"d":0.1,"a":"","p":1}`+"\n", "T", fmt.Sprint(now.Unix()))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = Collect(a)
+	if n := requests(t, a, "toko"); n != 1 || len(recentRequests(a, "toko")) != 1 {
+		t.Errorf("the new site with the same name: %d", n)
+	}
+	if err := a.Store.RemoveTraffic("blog", now.AddDate(0, 0, 40).Unix()); err != nil || len(a.Store.TrafficGone()) != 1 {
+		t.Errorf("%v %v", err, a.Store.TrafficGone())
+	}
+}
+
+// At night a large log is emptied. The list of recent visitors, from which addresses are blocked, was empty in the morning.
+func TestRecentRequestsReachIntoTheRotatedCopy(t *testing.T) {
+	a, visit := logged(t)
+	f := LogFile(a)
+	pack := func(name string, paths ...string) {
+		t.Helper()
+		_ = os.Remove(f)
+		for _, p := range paths {
+			visit(f, "toko", p)
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, err := os.Create(f + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		z := gzip.NewWriter(h)
+		_, _ = z.Write(b)
+		if z.Close() != nil || h.Close() != nil {
+			t.Fatal("not written")
+		}
+		_ = os.Remove(f)
+	}
+	pack(".20260101-031000.gz", "/lama")
+	pack(".20260102-031000.gz", "/satu", "/dua")
+	visit(f, "toko", "/tiga")
+	got := ""
+	for _, r := range recentRequests(a, "") {
+		got += r.Path
+	}
+	if got != "/tiga/dua/satu" {
+		t.Error(got)
+	}
+	if v := recentVisitors(a, nil); len(v) != 1 || v[0].N != 3 {
+		t.Errorf("%+v", v)
+	}
+	if b := lastCopy(a, 150); strings.Count(string(b), "\n") != 1 || !strings.HasPrefix(string(b), "{") {
+		t.Errorf("only whole lines: %s", b)
+	}
+	if err := os.WriteFile(f+".20260103-031000.gz", []byte("rusak"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(recentRequests(a, "")); n != 1 {
+		t.Errorf("a damaged copy is left out: %d", n)
 	}
 }

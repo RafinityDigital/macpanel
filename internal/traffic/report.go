@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -109,6 +110,7 @@ type before struct {
 type period struct {
 	n      int
 	since  int64
+	back   int64 // the start of the period before it, which is as long
 	starts []int64
 }
 
@@ -130,17 +132,17 @@ func days(w http.ResponseWriter, r *http.Request, now time.Time) (period, bool) 
 
 func newPeriod(n int, now time.Time) period {
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	at, next := today, func(t time.Time) time.Time { return t.Add(time.Hour) }
+	at, next, back := today, func(t time.Time) time.Time { return t.Add(time.Hour) }, -n
 	switch n {
 	case 1:
 	case 90:
-		at, next = today.AddDate(0, 0, 1-13*7), func(t time.Time) time.Time { return t.AddDate(0, 0, 7) }
+		at, next, back = today.AddDate(0, 0, 1-13*7), func(t time.Time) time.Time { return t.AddDate(0, 0, 7) }, -13*7
 	case 365:
 		at, next = time.Date(now.Year(), now.Month()-11, 1, 0, 0, 0, 0, now.Location()), func(t time.Time) time.Time { return t.AddDate(0, 1, 0) }
 	default:
 		at, next = today.AddDate(0, 0, 1-n), func(t time.Time) time.Time { return t.AddDate(0, 0, 1) }
 	}
-	p := period{n: n, since: at.Unix()}
+	p := period{n: n, since: at.Unix(), back: at.AddDate(0, 0, back).Unix()}
 	for ; !at.After(now); at = next(at) {
 		p.starts = append(p.starts, at.Unix())
 	}
@@ -187,7 +189,6 @@ func makeReport(a *core.App, site string, p period) (report, error) {
 	q.one(&d.Since, "SELECT COALESCE(MIN(day),0) FROM traffic_dim WHERE ?='' OR site=?", site, site)
 	var ms int64
 	hour := now.Unix() - now.Unix()%3600
-	back := time.Unix(p.since, 0).In(now.Location()).AddDate(0, 0, -p.n).Unix()
 	cmp := before{}
 	bySite := map[string]*siteRow{}
 	at := func(name string) *siteRow {
@@ -204,7 +205,7 @@ func makeReport(a *core.App, site string, p period) (report, error) {
 			return err
 		}
 		if t < p.since {
-			if t < hour-(p.since-back) {
+			if t < hour-(p.since-p.back) {
 				cmp.Requests, cmp.Views = cmp.Requests+v.Req, cmp.Views+v.Views
 			}
 			return nil
@@ -220,14 +221,14 @@ func makeReport(a *core.App, site string, p period) (report, error) {
 		s := at(name)
 		s.Req, s.Views, s.Bytes, s.E5 = s.Req+v.Req, s.Views+v.Views, s.Bytes+v.Bytes, s.E5+v.E5
 		return nil
-	}, "SELECT site,t,req,views,e4,e5,bytes,ms FROM traffic WHERE"+here+"t>=?", site, site, back)
+	}, "SELECT site,t,req,views,e4,e5,bytes,ms FROM traffic WHERE"+here+"t>=?", site, site, p.back)
 	if d.Requests > 0 {
 		d.Avg = ms / d.Requests
 	}
 	var full int64 // every request has a status
 	q.one(&full, "SELECT COALESCE(SUM(n),0) FROM traffic_dim WHERE"+here+"day>=? AND kind='status'", site, site, p.since)
 	d.Plain = max(0, d.Requests-full)
-	if d.First > 0 && d.First <= back && cmp.Requests > 0 {
+	if d.First > 0 && d.First <= p.back && cmp.Requests > 0 {
 		d.Before = &cmp
 	}
 	pages := func(to *[]pageRow, having, order string) {
@@ -319,7 +320,40 @@ func answer(a *core.App, w http.ResponseWriter, r *http.Request, site string) {
 	core.WriteJSON(w, 200, d)
 }
 
-// tail gives the lines at the end of the log, the oldest first.
+// lastCopy: the last n bytes of the newest rotated copy. A very large one is left alone: it would be unpacked again for every look at a page.
+func lastCopy(a *core.App, n int) []byte {
+	list, _ := filepath.Glob(LogFile(a) + ".*.gz")
+	if len(list) == 0 {
+		return nil
+	}
+	h, err := os.Open(slices.Max(list)) // the names end in the time of the rotation
+	if err != nil {
+		return nil
+	}
+	defer h.Close()
+	fi, err := h.Stat()
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxCopy {
+		return nil
+	}
+	z, err := gzip.NewReader(h)
+	if err != nil {
+		return nil
+	}
+	piece, out, cut := make([]byte, 1<<20), []byte{}, false
+	for err == nil {
+		var k int
+		k, err = z.Read(piece)
+		if out = append(out, piece[:k]...); len(out) > n {
+			out, cut = slices.Clone(out[len(out)-n:]), true
+		}
+	}
+	if cut {
+		_, out, _ = bytes.Cut(out, []byte{'\n'})
+	}
+	return out
+}
+
+// tail gives the lines at the end of the log, the oldest first. The log is emptied at night when it is large, so what is missing comes from the copy.
 func tail(a *core.App, f func(l *line, site string)) {
 	h, err := os.Open(LogFile(a))
 	if err != nil {
@@ -337,9 +371,12 @@ func tail(a *core.App, f func(l *line, site string)) {
 	}
 	if at > 0 { // the first line is only a part of one
 		_, raw, _ = bytes.Cut(raw, []byte{'\n'})
+	} else if rest := tailBytes - len(raw); rest > 0 {
+		raw = append(lastCopy(a, rest), raw...)
 	}
+	gone := a.Store.TrafficGone()
 	for s := range bytes.SplitSeq(raw, []byte{'\n'}) {
-		if l, site, ok := parseLine(s); ok {
+		if l, site, ok := parseLine(s); ok && int64(l.T) > gone[site] {
 			f(l, site)
 		}
 	}

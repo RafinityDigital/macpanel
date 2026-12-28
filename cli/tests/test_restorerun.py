@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from labcli import backuploc, dbver, deploy, restoredb, worker
+from labcli import backuploc, dbver, deploy, restoredb, waf, worker
 from labcli import restoreplan as P
 from labcli import restorerun as R
 from labcli.setup import SetupError
@@ -432,6 +432,30 @@ def test_output_for_the_panel_survives_its_secret_masking():
     """core.Scrub masks 'password: x' up to the next space, including the closing quote of the JSON."""
     text = json.dumps(R.tame({"a": ["(using password: YES)", "token=abc"], "b": {"c": "aman"}}))
     assert "password:" not in text and "token=" not in text and json.loads(text)["b"]["c"] == "aman"
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_the_error_pages_of_a_backup_from_before_1_6_are_put_first(mac, monkeypatch, enabled):
+    """The panel refuses `error_page` behind the access list since 1.6. A site from an older backup lost its own settings, and one with a password was not
+    registered at all."""
+    nginx, seen, pages = mac.root / "server/nginx", [], []
+    monkeypatch.setattr(waf, "NG", nginx)
+    monkeypatch.setattr(waf, "refresh", lambda: pages.append(1) or "")
+    monkeypatch.setattr(R, "nginx_test", lambda: subprocess.CompletedProcess([], 0, "", ""))
+    monkeypatch.setattr(R, "sh", lambda argv, **k: subprocess.CompletedProcess(argv, 0, "", ""))
+    monkeypatch.setattr(R.domain, "CERTS", mac.tmp)
+    for x in ("", "-key"):
+        (mac.tmp / f"toko.lab{x}.pem").write_text("")
+    monkeypatch.setattr(R.Restore, "policy_ok", lambda self, s, text: seen.append(text) or "")
+    monkeypatch.setattr(R.Restore, "conf_text", lambda self, s, text: text)
+    monkeypatch.setattr(R.Restore, "own_conf", lambda self, s, f: None)
+    r = R.Restore.__new__(R.Restore)
+    include, own = f"\n    include {nginx}/snippets/tailnet_only.conf;", "\n    error_page 404 /404.html;"
+    name = "toko.conf" if enabled else "toko.conf.disabled"
+    r.raw = {"confs": {name: f"server {{\n    listen 443 ssl;{include}{own}\n}}\n"}, "auth": {}}
+    assert r.restore_conf(dict(name="toko", enabled=enabled, auth=False)) == ""
+    now = f"server {{{own}\n    listen 443 ssl;{include}\n}}\n"
+    assert seen == [now] and (nginx / "sites" / name).read_text() == now and len(pages) == (not enabled)
 
 
 def test_the_saved_state_is_private_and_every_engine_has_a_label(mac, tmp_path):

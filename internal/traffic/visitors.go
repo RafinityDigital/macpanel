@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
@@ -17,6 +18,7 @@ import (
 
 const (
 	tailBytes   = 2 << 20
+	maxCopy     = 4 << 20 // bytes, packed
 	maxVisitors = 100
 	maxRecent   = 100
 )
@@ -176,7 +178,11 @@ func describe(q *reader, cfg map[string]any, since int64) {
 		case kind == "country":
 			sum(x, kind, func(h hit) bool { return h.cc == value })
 		case kind == "path":
-			re, err := regexp.Compile("(?i)^(?:/index\\.php)?" + strings.ReplaceAll(regexp.QuoteMeta(value), "\\*", ".*") + "(?:/|$)")
+			parts := strings.Split(value, "*")
+			for i, p := range parts {
+				parts[i] = regexp.QuoteMeta(decoded(p))
+			}
+			re, err := regexp.Compile("(?is)^(?:/index\\.php)?" + strings.Join(parts, ".*") + "(?:/|$)")
 			if err == nil {
 				sum(x, kind, func(h hit) bool { return re.MatchString(plain(h.path)) })
 			}
@@ -188,10 +194,15 @@ func describe(q *reader, cfg map[string]any, since int64) {
 func plain(s string) string {
 	_, u, _ := strings.Cut(s, " ")
 	u, _, _ = strings.Cut(u, "?")
-	if d, err := url.PathUnescape(u); err == nil {
-		u = d
+	return path.Clean("/" + decoded(u))
+}
+
+// decoded: /a%20b, as a browser shows and copies it, is /a b for nginx. The same in cli/labcli/waf.py.
+func decoded(u string) string {
+	if d, err := url.PathUnescape(u); err == nil && utf8.ValidString(d) {
+		return d
 	}
-	return path.Clean("/" + u)
+	return u
 }
 
 func entries(v any) []map[string]any {

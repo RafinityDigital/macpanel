@@ -127,7 +127,7 @@ def env(tmp_path, monkeypatch):
     e.mkcert_calls = []
     e.reloads = 0
     e.pages = []  # the suffix at the time that the pages of paused sites were written again
-    monkeypatch.setattr(D.waf, "install", lambda: e.pages.append(D.active_tlds()[0]) or "")
+    monkeypatch.setattr(D.waf, "refresh", lambda: e.pages.append(D.active_tlds()[0]) or "")
     e.restarts = 0
     e.restarts_ok_after_new = True
 

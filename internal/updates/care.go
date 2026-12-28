@@ -170,6 +170,7 @@ func readCare(a *core.App, name string, v any) bool {
 type auditState struct {
 	At       int64
 	Auto     *bool
+	Again    bool // a project could not be checked for a reason that passes, such as no internet
 	Projects []PkgProject
 	Muted    []string
 }
@@ -212,6 +213,9 @@ func auditDue(st auditState, now time.Time) bool {
 	age := now.Sub(time.Unix(st.At, 0))
 	if st.At == 0 || age >= pkgEvery {
 		return true
+	}
+	if !st.Again {
+		return false
 	}
 	oldest := int64(math.MaxInt64)
 	for _, p := range st.Projects {

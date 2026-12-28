@@ -1,5 +1,6 @@
 """The pages that nginx shows itself (labcli/pages.py) and `lab pages`, for the most part in a real nginx: what a visitor, the owner and an attacker get."""
 
+import base64
 import io
 import json
 import shutil
@@ -13,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 from labcli import nginx, pages, sitepages, waf
+from labcli import site as sites
 
 NGINX = shutil.which("nginx") or shutil.which("/opt/homebrew/bin/nginx")
 real = pytest.mark.skipif(not NGINX, reason="needs nginx")
@@ -128,6 +130,39 @@ def test_every_error_of_nginx_has_a_page_and_those_of_the_app_stay(web):
     r = web.get("toko.lab", "/app")
     assert (r.code, r.text) == (404, "MILIK APLIKASI")
     assert web.get("toko.lab").text == "DEPAN"
+
+
+@real
+def test_the_browser_still_asks_for_the_password_of_a_site(web, tmp_path):
+    """Without WWW-Authenticate next to our page for 401 no browser would show its password dialog."""
+    (tmp_path / "users").write_text("rani:{PLAIN}rahasia\n")
+    f = web.dir / "sites/toko.conf"
+    f.write_text(f.read_text().replace("    location /mati", f'    auth_basic "Restricted";\n    auth_basic_user_file {tmp_path}/users;\n    location /mati', 1))
+    web.start()
+    for method, accept in (("GET", HTML), ("HEAD", HTML), ("POST", HTML), ("GET", "application/json")):
+        r = web.get("toko.lab", "/", method=method, accept=accept)
+        assert (r.code, r.h.get_all("WWW-Authenticate")) == (401, ['Basic realm="Restricted"']), (method, accept)
+        assert ("Situs ini dikunci" in r.text) == (method != "HEAD" and accept == HTML)
+    key = {"Authorization": "Basic " + base64.b64encode(b"rani:rahasia").decode()}
+    assert web.get("toko.lab", "/", **key).text == "DEPAN"
+    r = web.get("toko.lab", "/zz", **key)
+    assert r.code == 404 and "WWW-Authenticate" not in r.h
+
+
+@real
+@pytest.mark.parametrize("version", ["", "nginx version: nginx/1.28.0\n"], ids=["installed", "older"])
+def test_the_headers_of_the_site_are_also_on_our_pages(web, monkeypatch, version):
+    """nginx drops the add_header lines of the server where a location has one of its own: a browser app on another address saw a CORS error instead of 502."""
+    if version:
+        monkeypatch.setattr(nginx, "sh", lambda _: SimpleNamespace(stdout="", stderr=version, returncode=0))
+    f = web.dir / "sites/toko.conf"
+    f.write_text(f.read_text().replace("    location /mati", "    add_header Access-Control-Allow-Origin * always;\n    add_header X-Biasa ya;\n    location /mati", 1))
+    web.start()
+    for path, code in (("/mati", 502), ("/zz", 404), ("/", 200)):
+        r = web.get("toko.lab", path)
+        assert (r.code, r.h["Access-Control-Allow-Origin"], r.h["X-Biasa"]) == (code, None if version and code != 200 else "*", "ya" if code == 200 else None)
+        assert r.h["Cache-Control"] == (None if code == 200 else "no-store")
+    assert web.get("blog.lab", "/mati").h["Access-Control-Allow-Origin"] is None
 
 
 @real
@@ -303,6 +338,48 @@ def test_a_choice_is_kept_and_forgotten_with_the_site(ng, monkeypatch, capsys):
     assert waf.load()["pages"] == {} and "maint" not in [ln.split('"')[3] for ln in (ng / "guard/http.conf").read_text().splitlines() if "toko" in ln]
 
 
+@pytest.fixture
+def toggle(ng, monkeypatch):
+    for k, v in {"SITES_DIR": ng / "sites", "nginx_test": lambda: nginx.nginx_test(), "reload_error": lambda: "", "close_public": lambda _: None, "tld": lambda: "lab"}.items():
+        monkeypatch.setattr(sites, k, v)
+    return sites.site_toggle
+
+
+@pytest.mark.parametrize("line", ["include sites/*.conf;", "include {d}/sites/toko.conf;"])
+def test_a_site_can_be_paused_with_an_nginx_conf_of_ones_own(ng, toggle, line):
+    """There the guard cannot be put in, so there is no page for a paused site. Pausing was refused altogether, with "reload gagal"."""
+    main = f"http {{\n    {line.format(d=ng)}\n}}\n"
+    (ng / "nginx.conf").write_text(main)
+    toggle("toko", False)
+    assert (ng / "sites/toko.conf.disabled").exists()
+    toggle("toko", True)
+    assert (ng / "sites/toko.conf").exists() and (ng / "nginx.conf").read_text() == main and not (ng / "guard").exists()
+
+
+def test_a_site_whose_page_cannot_be_put_up_is_not_paused(ng, toggle, monkeypatch, capsys):
+    assert waf.install() == ""
+    monkeypatch.setattr(waf, "install", lambda: "[emerg] no")
+    with pytest.raises(SystemExit):
+        toggle("toko", False)
+    assert (ng / "sites/toko.conf").exists() and "dikembalikan" in capsys.readouterr().err
+
+
+def test_a_new_site_does_not_inherit_the_settings_of_an_old_one(ng, monkeypatch):
+    """`addsite.sh --remove` in the terminal, or a removal while another configuration was broken, leaves them: the new site started in maintenance mode."""
+    monkeypatch.setattr(sites, "SITES_DIR", ng / "sites")
+    monkeypatch.setattr(sites, "stream", lambda _: 0)
+    waf.install()
+    for n in ("toko", "blog"):
+        maintenance(n, "on")
+    waf.set_ip(SimpleNamespace(what="block", ip=STRANGER, note="", site=["toko"]))
+    (ng / "sites/toko.conf").unlink()
+    add = lambda n: sites.site(SimpleNamespace(act="add", name=n, target="3000", php=None))
+    add("toko")
+    add("blog")  # is there: addsite.sh refuses it
+    s = waf.load()
+    assert list(s["pages"]) == ["blog"] and s["ips"] == []
+
+
 @real
 def test_a_site_that_is_only_for_the_devices_of_the_owner_loads_the_guard_once(web):
     """The site got a line of its own while the device list did not bring the guard. With both, nginx refused the whole configuration and the update undid itself."""
@@ -321,6 +398,17 @@ def test_a_site_that_is_only_for_the_devices_of_the_owner_loads_the_guard_once(w
     assert web.get("toko.lab", ip="100.64.0.8").code == 403 and web.lines()[-1]["h"] == "toko.lab"
     old = f.read_text()
     assert waf.install() == "" and f.read_text() == old
+
+
+@real
+@pytest.mark.parametrize("path", ['"{d}/snippets/tailnet_only.conf"', "snippets/tailnet_only.conf", "'snippets/tailnet_*.conf'"], ids=["quotes", "relative", "pattern"])
+def test_an_access_list_that_is_included_another_way_brings_the_guard_once(web, path):
+    """The site got a second guard, nginx refused the whole configuration, and no site had statistics or a WAF."""
+    f = web.dir / "sites/toko.conf"
+    f.write_text(f.read_text().replace(f"include {web.dir}/snippets/tailnet_only.conf;", f"# include x;\n    include {path.format(d=web.dir)};\n    error_page 404 /hilang.html;"))
+    web.start()
+    assert waf.INCLUDE_SERVER not in f.read_text() and web.get("toko.lab", "/zz").text == "MILIK SITUS"
+    assert web.lines()[-1]["h"] == "toko.lab"
 
 
 def test_a_list_of_devices_for_the_panel_gets_the_pages_too(ng):

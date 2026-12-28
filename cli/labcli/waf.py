@@ -17,11 +17,13 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import time
+from urllib.parse import unquote
 
 from labcli import nginx, pages, undo
 from labcli.core import OPS, die
-from labcli.public import access_list_include, statements
+from labcli.public import access_list_include, included, statements
 
 NG = OPS / "nginx"
 DIR = nginx.GUARD
@@ -147,6 +149,12 @@ def names(*sites):
     return f"(?:{'|'.join(sorted(map(re.escape, sites)))})\\."
 
 
+def groups(sites):
+    """names() for many sites, in parts: nginx reads at most 4096 bytes as one parameter."""
+    every = sorted(sites)
+    return [names(*every[i : i + 40]) for i in range(0, len(every), 40)]
+
+
 def scoped(entries):
     """{site: its own entries}; the ones for all sites are under ""."""
     out = {}
@@ -172,28 +180,34 @@ def ip_maps(ips):
 def block_maps(blocks):
     """$mp_b: country, path, ua, or nothing."""
     of = lambda kind, act="deny": [x for x in blocks if x["kind"] == kind and x["act"] == act]
-    where = lambda x: rf"^{names(*x['sites'])}[^|]*\|" if x["sites"] else r"^[^|]*\|"
+    where = lambda x: [rf"^{g}[^|]*\|" for g in groups(x["sites"])] or [r"^[^|]*\|"]
     out = [
         # Cloudflare names the country and replaces what a visitor claims. Only the listener of `lab public` is behind Cloudflare for certain.
         'map "$server_name|$http_cf_ipcountry" $mp_cc { default ""; "~\\.public\\.invalid\\|(?<mp_c2>[A-Z][A-Z0-9])$" $mp_c2; }',
         'map "$server_name|$mp_cc" $mp_bc {',
         '    default "";',
-        *(f'    "~{where(x)}{x["value"]}$" country;' for x in of("country")),
+        *(f'    "~{w}{x["value"]}$" country;' for x in of("country") for w in where(x)),
     ]
     lists = {n: "|".join(sorted({x["value"] for x in rows})) for n, rows in scoped(of("country", "only")).items()}
     everywhere = lists.pop("", "")
     for n, own in sorted(lists.items()):  # a site with a list of its own goes by that one
         out.append(f'    "~^{names(n)}[^|]*\\|(?!(?:{own})$)." country;')
     if everywhere:
-        others = f"(?!{names(*lists)})" if lists else ""
-        out.append(f'    "~^{others}[^|]*\\|(?!(?:{everywhere})$)." country;')
+        out += [f'    "~^{g}" "";' for g in groups(lists)]
+        out.append(f'    "~^[^|]*\\|(?!(?:{everywhere})$)." country;')
     # $uri is the address as nginx resolves it: decoded, without // and /../. Files on a Mac are found in capitals too, and /index.php/admin is /admin for Laravel.
-    page = lambda v: ".*".join(map(re.escape, v.split("*")))
+    page = lambda v: ".*".join(re.escape(decoded(p)) for p in v.split("*"))
     out += ["}", 'map "$server_name|$uri" $mp_bp {', "    default $mp_bc;"]
-    out += [f'    "~*(?s){quoted(where(x))}(?:/index\\.php)?{quoted(page(x["value"]))}(?:/|$)" path;' for x in of("path")]
+    out += [f'    "~*(?s){quoted(w)}(?:/index\\.php)?{quoted(page(x["value"]))}(?:/|$)" path;' for x in of("path") for w in where(x)]
     out += ["}", 'map "$server_name|$http_user_agent" $mp_b {', "    default $mp_bp;"]
-    out += [f'    "~*{quoted(where(x))}.*{quoted(re.escape(x["value"]))}" ua;' for x in of("ua")]
+    out += [f'    "~*{quoted(w)}.*{quoted(re.escape(x["value"]))}" ua;' for x in of("ua") for w in where(x)]
     return [*out, "}"]
+
+
+def decoded(page):
+    """/a%20b, as a browser shows and copies it, is /a b for nginx. The same in plain() of internal/traffic/visitors.go."""
+    s = unquote(page)
+    return s if s.isprintable() and "\ufffd" not in s else page
 
 
 def http_conf(state, paused=None):
@@ -211,8 +225,8 @@ def http_conf(state, paused=None):
         *block_maps(state["blocks"]),
         "map $server_name $mp_mode {",
         "    default log;",
-        f'    "~^{names(*UNTOUCHED, *paused)}" off;',  # someone who sees that a site is paused is no visit
-        *(f'    "~^{names(*n)}" {m};' for m in ("block", "off") if (n := pick(lambda s, m=m: s["mode"] == m))),
+        *(f'    "~^{g}" off;' for g in groups([*UNTOUCHED, *paused])),  # someone who sees that a site is paused is no visit
+        *(f'    "~^{g}" {m};' for m in ("block", "off") for g in groups(pick(lambda s, m=m: s["mode"] == m))),
         "}",
     ]
     # A map looks at one thing, so the rules are a chain: each one falls back on the answer of the rule before it, and the last one holds the result.
@@ -238,16 +252,14 @@ def http_conf(state, paused=None):
         'map "$sent_http_content_type|$sent_http_x_inertia|$http_x_inertia_partial_component" $mp_html { default 0; "~*^text/html" 1; "~*\\|true\\|$" 1; }',
         # Port 80 only sends people on to https, the panel looks at every site twice a minute, and the owner looks at an error page: none of them is a visit.
         'map "$mp_peek|$mp_mode|$server_port|$http_user_agent" $mp_log { default 1; "~^[^|]" 0; "~^\\|off\\|" 0; "~^\\|[a-z]+\\|80\\|" 0; "~\\|panel-probe$" 0; }',
-        *pages.http_lines(names, state.get("pages") or {}, list(paused)),
+        *pages.http_lines(names, groups, state.get("pages") or {}, list(paused)),
     ]
     real = r"\|(?!127\.0\.0\.1$|::1$).+$"  # what runs on this Mac is never slowed down
     for r in RATES:
-        n = pick(lambda s, r=r: s["rate"] == r and s["mode"] != "off")
-        on = [f'    "~^(?:none){real[:2]}{names(*n)}[^|]*{real}" "$server_name $mp_client";'] if n else []
+        on = [f'    "~^none\\|{g}[^|]*{real}" "$server_name $mp_client";' for g in groups(pick(lambda s, r=r: s["rate"] == r and s["mode"] != "off"))]
         out += [f'map "$mp_ip|$server_name|$mp_client" $mp_k{r} {{', '    default "";', *on, "}", f"limit_req_zone $mp_k{r} zone=mp_{r}:2m rate={r}r/s;"]
-    n = pick(lambda s: s["login"] and s["mode"] != "off")
     out += ['map "$request_method|$request_uri" $mp_login {', "    default 0;", f'    "~*{quoted(LOGIN)}" 1;', "}"]
-    on = [f'    "~^1\\|none\\|{names(*n)}[^|]*{real}" "$server_name $mp_client";'] if n else []
+    on = [f'    "~^1\\|none\\|{g}[^|]*{real}" "$server_name $mp_client";' for g in groups(pick(lambda s: s["login"] and s["mode"] != "off"))]
     out += ['map "$mp_login|$mp_ip|$server_name|$mp_client" $mp_kl {', '    default "";', *on, "}", "limit_req_zone $mp_kl zone=mp_login:2m rate=10r/m;"]
     fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html,"i":"$mp_rid"}'
     out += ["log_format macpanel escape=json '" + fields % (len(RULES) - 1) + "';", *pages.paused_servers(paused.values()), ""]
@@ -268,7 +280,7 @@ def server_conf():
             "limit_req_status 429;",
             *(f"limit_req zone=mp_{r} burst={r * 4} nodelay;" for r in RATES),
             "limit_req zone=mp_login burst=5 nodelay;",
-            *pages.server_lines(),
+            *pages.server_lines(nginx.version()),
             "",
         ]
     )
@@ -286,15 +298,18 @@ LISTS = ("snippets/tailnet_only.conf", "snippets/panel_devices.conf")  # the acc
 
 def guarded(body):
     """Whether this server block loads the guard: itself, or through a file that it includes."""
+    lists = [os.path.realpath(NG / x) for x in LISTS]
     for raw, name, _ in statements(body):
-        m = re.search(r"\binclude\s+([^\s;]+)\s*;", raw) if name == "include" else None
-        if not m:
+        if name != "include":
             continue
-        if INCLUDE_SERVER in raw or m[1] in [str(NG / x) for x in LISTS]:
+        if INCLUDE_SERVER in raw:
             return True
-        with contextlib.suppress(OSError):
-            if INCLUDE_SERVER in open(m[1]).read():
+        for path in included(raw, NG):
+            if path in lists:
                 return True
+            with contextlib.suppress(OSError, UnicodeDecodeError):
+                if INCLUDE_SERVER in open(path).read():
+                    return True
     return False
 
 
@@ -356,7 +371,7 @@ def paused_sites():
                     access = [
                         " ".join(re.sub(r"#.*", "", raw).split())
                         for raw, n, _ in found
-                        if n in ("allow", "deny") or (n == "include" and INCLUDE_SERVER not in raw and (access_list_include(raw) or guarded(raw)))
+                        if n in ("allow", "deny") or (n == "include" and INCLUDE_SERVER not in raw and (access_list_include(raw, NG) or guarded(raw)))
                     ]
                     if not guarded("\n".join(access)):
                         access.append(INCLUDE_SERVER)
@@ -379,12 +394,6 @@ def uncovered(fix=with_guard):
             if (new := fix(text)) != text:
                 out[p] = new
     return out
-
-
-def write(path, text):
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_text(text)
-    tmp.replace(path)
 
 
 @contextlib.contextmanager
@@ -414,25 +423,61 @@ def apply(state):
     if all(old[f] == t.encode() for f, t in new.items()):
         return ""
 
+    # Nothing is replaced before everything is written, and going back only renames: a full disk can stop this halfway, and has no room to write the old text.
+    staged, kept = ({f: f.with_name(f".{f.name}.{x}") for f in new} for x in ("tmp", "lama"))
+
+    def tidy():
+        for f in (*staged.values(), *kept.values()):
+            f.unlink(missing_ok=True)
+
     def back():
         for f, b in old.items():
-            f.unlink(missing_ok=True) if b is None else write(f, b.decode())
+            if b is None:
+                f.unlink(missing_ok=True)
+            elif kept[f].exists():
+                kept[f].replace(f)
 
     now = time.strftime("%Y%m%d-%H%M%S")
+    if damaged():
+        STATE.with_name(f"guard.json.rusak-{now}").write_bytes(old[STATE])
     if main in new:
         main.with_name(f"nginx.conf.bak.{now}").write_bytes(old[main])
     for f in late:  # next to nginx.conf: everything in sites/ that ends in .conf is loaded
         (NG / f"{f.name}.bak-{now}").write_bytes(old[f])
-    with undo.on_failure(back, "dibatalkan; pengaturan nginx dikembalikan"):
-        for f, t in new.items():
-            write(f, t)
-        r = nginx.nginx_test()
-        why = (r.stdout + r.stderr).strip()[-300:] if r.returncode else nginx.reload_error()
-    if why:
-        back()
-        if not r.returncode:
-            nginx.reload_error()
+    tidy()
+    try:
+        with undo.on_failure(back, "dibatalkan; pengaturan nginx dikembalikan"):
+            for f, t in new.items():
+                with staged[f].open("w") as w:
+                    w.write(t)
+                    w.flush()
+                    os.fsync(w.fileno())  # a power cut must not leave an empty file under the real name
+            for f in new:
+                if old[f] is not None:
+                    try:
+                        os.link(f, kept[f])
+                    except OSError:  # a disk without hard links
+                        shutil.copy2(f, kept[f])
+                staged[f].replace(f)
+            r = nginx.nginx_test()
+            why = (r.stdout + r.stderr).strip()[-300:] if r.returncode else nginx.reload_error()
+        if why:
+            back()
+            if not r.returncode:
+                nginx.reload_error()
+    finally:
+        tidy()
     return why
+
+
+def damaged():
+    """guard.json is there, but it is no settings file: load() starts from nothing then, so apply() keeps a copy of it."""
+    try:
+        return not isinstance(json.loads(STATE.read_text()), dict)
+    except OSError:
+        return False
+    except ValueError:
+        return True
 
 
 def install():
@@ -444,6 +489,14 @@ def install():
             return apply(load())
         except OSError as e:
             return "" if (e.filename or "").endswith("/nginx") else str(e)
+
+
+def refresh():
+    """After a site was paused or switched on: its page. An nginx.conf of one's own that does not load the guard has no pages, and that is no reason to refuse."""
+    try:
+        return install() if INCLUDE_HTTP in nginx.NGINX_CONF.read_text() else ""
+    except OSError:
+        return ""
 
 
 def change(f):
@@ -492,6 +545,14 @@ def with_sites(new, old):
     return new
 
 
+def without(old, sites):
+    """What is left of an entry: [] or a list with the entry for its other sites. None when it does not hold for these sites by name."""
+    if not old or (sites and not {*sites} & {*old["sites"]}):
+        return None
+    left = [n for n in old["sites"] if n not in sites] if sites else []
+    return [old | {"sites": left}] if left else []
+
+
 def set_ip(a):
     try:
         ip = address(a.ip)
@@ -502,14 +563,16 @@ def set_ip(a):
     new = {"ip": ip, "act": "allow" if a.what == "allow" else "deny", **entry(a)}
 
     def f(s):
-        rest = [x for x in s["ips"] if x["ip"] != ip]
+        rest, old = [x for x in s["ips"] if x["ip"] != ip], next((x for x in s["ips"] if x["ip"] == ip), None)
         if a.what == "remove":
-            if len(rest) == len(s["ips"]):
+            left = without(old, new["sites"])
+            if left is None:
                 die(f"{ip} tidak ada di daftar")
+            rest += left
         elif len(rest) >= MAX_IPS:
             die(f"daftar IP penuh (maksimal {MAX_IPS})")
         else:
-            rest.append(with_sites(new, next((x for x in s["ips"] if x["ip"] == ip), None)))
+            rest.append(with_sites(new, old))
         s["ips"] = rest
 
     change(f)
@@ -531,14 +594,16 @@ def set_rule(a):
     def f(s):
         # The same country cannot be refused and be one of those let in.
         same = lambda x: (x["kind"], x["value"].lower()) == (new["kind"], new["value"].lower())
-        rest = [x for x in s["blocks"] if not same(x)]
+        rest, old = [x for x in s["blocks"] if not same(x)], next(filter(same, s["blocks"]), None)
         if a.what == "remove":
-            if len(rest) == len(s["blocks"]):
+            left = without(old, new["sites"])
+            if left is None:
                 die(f"{new['value']} tidak ada di daftar")
+            rest += left
         elif len(rest) >= MAX_BLOCKS:
             die(f"daftar blokir penuh (maksimal {MAX_BLOCKS})")
         else:
-            rest.append(with_sites(new, next(filter(same, s["blocks"]), None)))
+            rest.append(with_sites(new, old))
         s["blocks"] = rest
 
     change(f)

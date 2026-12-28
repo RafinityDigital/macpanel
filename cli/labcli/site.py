@@ -40,7 +40,7 @@ def site_toggle(name, enable):
     if t.returncode:
         dst.rename(src)
         die("nginx -t gagal, dikembalikan: " + (t.stdout + t.stderr).strip()[-300:])
-    why = reload_error() or waf.install()  # that one puts up the page of a paused site, or takes it away
+    why = reload_error() or waf.refresh()  # that one puts up the page of a paused site, or takes it away
     if why:
         dst.rename(src)
         reload_error()
@@ -79,5 +79,7 @@ def site(a):
         cert(a.name, a.aliases)
         return
     cmd = [s, a.name, a.target] + (["--php", a.php] if a.php else []) + (["--wordpress"] if getattr(a, "wordpress", False) else []) + (["--apache"] if getattr(a, "apache", False) else [])
+    if re.fullmatch(SITE_NAME_PAT, a.name or "") and not any((SITES_DIR / f"{a.name}.conf{x}").exists() for x in ("", ".disabled")):
+        waf.forget(a.name)  # `addsite.sh --remove`, or a removal that nginx did not load, leaves the maintenance mode and the blocks of an old site
     rc = stream(cmd)
     return rc

@@ -8,6 +8,8 @@ set -u
 export PATH=/opt/homebrew/bin:$PATH
 LIMIT_KB=${LIMIT_KB:-5120}; KEEP=${KEEP:-5}
 SITE_LIMIT_KB=${SITE_LIMIT_KB:-20480}; SITE_KEEP_KB=${SITE_KEEP_KB:-8192}
+# How many days the visits of the sites are kept is a setting of the panel (at most 30), and the panel deletes what is older. Five copies are five busy days.
+SITE_KEEP=${SITE_KEEP:-31}
 LOGS=(
   /opt/homebrew/var/log/nginx/access.log
   /opt/homebrew/var/log/nginx/panel-timing.log
@@ -37,9 +39,9 @@ for g in "$HOME"/Library/Logs/macminiops-*.log "$HOME"/Library/Logs/macminiops/p
 done
 ts=$(date +%Y%m%d-%H%M%S); rotated=0
 
-# rotate <file> <limit in KB> <KB of the tail that stay in place>
+# rotate <file> <limit in KB> <KB of the tail that stay in place> <copies>
 rotate() {
-  local f="$1" limit="$2" tail_kb="$3" kb size keep snap ok=0
+  local f="$1" limit="$2" tail_kb="$3" copies="$4" kb size keep snap ok=0
   [ -f "$f" ] || return 0
   kb=$(( $(stat -f %z "$f") / 1024 ))
   [ "$kb" -gt "$limit" ] || return 0
@@ -57,10 +59,12 @@ rotate() {
   if [ "$ok" = 0 ]; then rm -f "$f.$ts.gz"; echo "GAGAL dirotasi: $f" >&2; return 0; fi   # disk full: the half-made archive is dropped, the log is left alone
   echo "rotated $f (${kb} KB)"; rotated=$((rotated+1))
   # shellcheck disable=SC2012 # this script chose the archive names itself
-  ls -1t "$f".*.gz 2>/dev/null | tail -n +$((KEEP+1)) | while IFS= read -r old; do rm -f "$old"; done
+  ls -1t "$f".*.gz 2>/dev/null | tail -n +$((copies+1)) | while IFS= read -r old; do rm -f "$old"; done
 }
 
-for f in "${LOGS[@]}"; do rotate "$f" "$LIMIT_KB" 0; done
-for f in /opt/homebrew/var/log/nginx/sites/*.log; do rotate "$f" "$SITE_LIMIT_KB" "$SITE_KEEP_KB"; done
+for f in "${LOGS[@]}"; do
+  case "$f" in */macpanel-sites.log) rotate "$f" "$LIMIT_KB" 0 "$SITE_KEEP" ;; *) rotate "$f" "$LIMIT_KB" 0 "$KEEP" ;; esac
+done
+for f in /opt/homebrew/var/log/nginx/sites/*.log; do rotate "$f" "$SITE_LIMIT_KB" "$SITE_KEEP_KB" "$SITE_KEEP"; done
 if [ "$rotated" -gt 0 ] && pgrep -f 'nginx: master' >/dev/null; then nginx -s reopen 2>/dev/null; fi
 echo "$(date '+%F %T') logrotate selesai: $rotated file dirotasi"

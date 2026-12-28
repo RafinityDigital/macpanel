@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 )
 
@@ -180,6 +181,37 @@ func (s *Store) ForgetTraffic(site string) error {
 		}
 	}
 	return tx.Commit()
+}
+
+const (
+	keyGone  = "traffic_gone" // JSON: site -> unix time of its removal
+	keepGone = 31 * 24 * 3600 // seconds; no line of the log is older
+)
+
+// TrafficGone: when a site with this name was removed last. What the log says about it up to then is about that site, not about a new one with the same name.
+func (s *Store) TrafficGone() map[string]int64 {
+	m := map[string]int64{}
+	_ = json.Unmarshal([]byte(s.Setting(keyGone, "{}")), &m)
+	return m
+}
+
+// RemoveTraffic is for a site that is gone: ForgetTraffic, and the lines that are still in the log do not count anymore.
+func (s *Store) RemoveTraffic(site string, now int64) error {
+	m := s.TrafficGone()
+	for k, at := range m {
+		if at < now-keepGone {
+			delete(m, k)
+		}
+	}
+	m[site] = now
+	b, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if err := s.SetSetting(keyGone, string(b)); err != nil {
+		return err
+	}
+	return s.ForgetTraffic(site)
 }
 
 // Rows runs a read query and calls f for every row.

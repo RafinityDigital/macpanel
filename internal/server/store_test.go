@@ -1486,6 +1486,33 @@ func TestRestoreVersion(t *testing.T) {
 	}
 }
 
+// Since 1.6 `error_page` has to be in front of the access list. A version from before that has it behind, and could not be restored anymore.
+func TestRestoreAVersionWithItsOwnErrorPageFromBefore16(t *testing.T) {
+	o := testenv.NewSiteEnv(t)
+	if err := os.WriteFile(filepath.Join(o.Home, "sites", "toko.conf"), []byte(o.Base()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o.Stepup()
+	guard := "include " + o.App.NginxDir + "/snippets/tailnet_only.conf;"
+	restore := func(conf string) (int, string) {
+		t.Helper()
+		o.App.Store.AddVersion("toko", "admin", conf, "lama", o.Now())
+		return o.Post("/api/sites/toko/restore", `{"id":`+testenv.Itoa(o.App.Store.Versions("toko")[0].ID)+`}`)
+	}
+	server := func(mid string) string {
+		return "server {\n    listen 443 ssl;\n    server_name toko.lab;\n    " + guard + "\n    ssl_certificate " + o.App.CertDir + "/toko.lab.pem;\n    ssl_certificate_key " + o.App.CertDir + "/toko.lab-key.pem;\n" + mid +
+			"    location / {\n        error_page 405 /a.html;\n        proxy_pass http://127.0.0.1:3000;\n    }\n}\n"
+	}
+	code, b := restore("# mine\n" + server("    error_page 404 /404.html;  # own\n    gzip on;\n    error_page 500 502 /5xx.html;\n") + server(""))
+	want := strings.Replace("# mine\n"+server("    gzip on;\n")+server(""), "    "+guard, "    error_page 404 /404.html;  # own\n    error_page 500 502 /5xx.html;\n    "+guard, 1)
+	if got := o.SiteConf("toko"); code != 200 || got != want {
+		t.Fatalf("%d %s\n%s", code, b, got)
+	}
+	if code, b = restore(server("    gzip on; error_page 404 /404.html;\n")); code != 400 || !strings.Contains(b, "tailnet_only.conf") {
+		t.Fatalf("what is not a line of its own is left alone, and refused: %d %s", code, b)
+	}
+}
+
 func TestVersionsPrunedTo20AndDeduped(t *testing.T) {
 	o := testenv.NewSiteEnv(t)
 	for i := 0; i < 30; i++ {

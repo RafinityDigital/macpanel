@@ -12,6 +12,7 @@ Safe by design:
 
 import contextlib
 import fcntl
+import glob
 import http.client
 import io
 import json
@@ -197,16 +198,20 @@ DROP = {"listen", "server_name", "http2", "allow", "deny", "server_tokens", "set
 SERVES_FILES = re.compile(r"^\s*(root|alias|fastcgi_pass)\s", re.M)
 
 
-def access_list_include(raw):
+def included(raw, base=None):
+    """The files that an `include` loads. It can be a pattern, stand between quotes, or be relative: nginx then starts at the folder of nginx.conf."""
+    m = re.search(r"""\binclude\s+("[^"]+"|'[^']+'|[^\s;]+)\s*;""", re.sub(r"(?m)^\s*#.*$", "", raw))
+    path = os.path.join(base or NGINX_CONF.parent, m[1].strip("\"'")) if m else ""
+    return [os.path.realpath(p) for p in glob.glob(path) or [path]] if path else []
+
+
+def access_list_include(raw, base=None):
     """True when the include is a list of addresses and nothing else (tailnet_only.conf, panel_devices.conf, a list of your own). It restricts by the address
     of the visitor, so behind a tunnel it would refuse everyone. A snippet that holds anything more, such as `location /admin { deny all; }`, is protection of
     the site itself and stays."""
-    m = re.search(r"\binclude\s+([^\s;]+)\s*;", raw)
-    if not m:
-        return False
     try:
         # `lab waf` puts its line at the end of the lists of the panel; build_conf writes that one itself.
-        found = [(n, block) for raw, n, block in statements(Path(m.group(1)).read_text(errors="replace")) if not (n == "include" and GUARD_SERVER in raw)]
+        found = [(n, block) for f in included(raw, base) for raw, n, block in statements(Path(f).read_text(errors="replace")) if not (n == "include" and GUARD_SERVER in raw)]
     except OSError:
         return False
     return any(n == "deny" for n, _ in found) and all(n in ("allow", "deny") and block is None for n, block in found)
@@ -409,9 +414,11 @@ def resume(_):
         if new is None:
             continue
         CONF_DIR.mkdir(parents=True, exist_ok=True)
+        old = conf_path(name).read_text() if conf_path(name).exists() else None
         conf_path(name).write_text(new)
         err = reload_nginx()
-        if err:  # perhaps another site: try again next time
+        if err:  # perhaps another site: try again next time. When it is this listener, nginx must not refuse every other change as well
+            conf_path(name).unlink() if old is None else conf_path(name).write_text(old)
             print(f"PERINGATAN: akses publik {name} belum bisa dinyalakan lagi: {err}")
             continue
         stop_job(name)

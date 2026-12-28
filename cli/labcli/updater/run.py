@@ -201,6 +201,9 @@ class Updater:
                 changed = True
         if changed and self.sh("nginx", "-t") == 0:
             self.sh("nginx", "-s", "reload")
+        # The newer version may have moved the line that guards a site from its own configuration into an access list that is the old one again: `lab` of the old
+        # version puts it back. The sites themselves are not in the copy, because somebody can have changed one in the meantime.
+        self.sh(self.root / "server/scripts/lab", "waf", "install")
         self.sh("/bin/bash", self.repo / "scripts/guide.sh", "install")
         self.restart()
         if self.answers(self.job["from"]):

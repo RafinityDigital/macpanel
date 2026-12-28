@@ -255,6 +255,38 @@ func (p *policy) server(s *Dir) error {
 	return p.block(s.Block, true)
 }
 
+var errorPageLine = regexp.MustCompile(`^\s*error_page\s[^;{}#]*;\s*(?:#.*)?$`)
+
+// errorPagesFirst puts the `error_page` lines of a site in front of its access list, where they have to be since 1.6: a version that was saved before has them
+// behind it. Only lines that hold nothing else; CheckConf judges the result. The same as own_first in cli/labcli/waf.py.
+func errorPagesFirst(a *core.App, src string) string {
+	top, err := parseNginx(src)
+	if err != nil {
+		return src
+	}
+	lines, before, moved := strings.SplitAfter(src, "\n"), map[int]string{}, map[int]bool{}
+	for _, s := range top {
+		guard := 0
+		for _, d := range s.Block {
+			switch {
+			case guard == 0 && d.Name == "include" && len(d.Args) == 1 && d.Args[0] == a.NginxDir+"/snippets/tailnet_only.conf":
+				guard = d.Line
+			case guard > 0 && d.Name == "error_page" && d.Line > guard && !moved[d.Line] && errorPageLine.MatchString(strings.TrimRight(lines[d.Line-1], "\r\n")):
+				before[guard] += lines[d.Line-1]
+				moved[d.Line] = true
+			}
+		}
+	}
+	var out strings.Builder
+	for i, ln := range lines {
+		out.WriteString(before[i+1])
+		if !moved[i+1] {
+			out.WriteString(ln)
+		}
+	}
+	return out.String()
+}
+
 func (p *policy) block(ds []*Dir, inServer bool) error {
 	// A block with allow/deny must end with 'deny all'; otherwise a location block can open access from outside the tailnet.
 	var lastACL *Dir

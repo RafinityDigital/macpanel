@@ -218,6 +218,19 @@ def test_without_internet_the_last_result_stays(box, monkeypatch):
     assert stat.S_IMODE(A.STATE.stat().st_mode) == 0o600
 
 
+@pytest.mark.parametrize(("out", "err", "again"), [("", "no route", True), ("", "npm: command not found", False), (json.dumps({"advisories": []}), "", False)], ids=["internet", "no-composer", "fine"])
+def test_only_a_check_that_can_work_later_is_tried_again(box, monkeypatch, capsys, out, err, again):
+    """A project that can never be checked had every project on this Mac asked about every six hours instead of every week."""
+    project(box, "shop", composer_lock=LOCK)
+    answer(monkeypatch, out, 1, err)
+    assert A.scan()["again"] is again
+    A.cmd(SimpleNamespace(act="auto", state="on"))
+    assert json.loads(A.STATE.read_text())["again"] is again
+    capsys.readouterr()
+    A.cmd(SimpleNamespace(act="list"))
+    assert "again" not in json.loads(capsys.readouterr().out)
+
+
 def test_reminders_and_the_weekly_check_survive_a_new_check(box, monkeypatch, capsys):
     project(box, "shop", composer_lock=LOCK)
     answer(monkeypatch, json.dumps({"advisories": []}))

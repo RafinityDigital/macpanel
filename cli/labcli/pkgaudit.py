@@ -304,7 +304,7 @@ def look(d, locks):
 def load():
     st = backupdest.read_json(STATE)
     pick = lambda k, kind: [x for x in st[k] if isinstance(x, kind)] if isinstance(st.get(k), list) else []
-    return {"at": int(st.get("at") or 0), "projects": pick("projects", dict), "muted": pick("muted", str), "auto": st.get("auto") is not False}
+    return {"at": int(st.get("at") or 0), "projects": pick("projects", dict), "muted": pick("muted", str), "auto": st.get("auto") is not False, "again": st.get("again") is True}
 
 
 def save(st):
@@ -313,6 +313,12 @@ def save(st):
     tmp.write_text(json.dumps(st, indent=1))
     os.chmod(tmp, 0o600)
     os.replace(tmp, STATE)
+
+
+def passing(error):
+    """Can this be gone in a few hours? Then the panel tries again before the week is over (auditDue in internal/updates/care.go). A lock file of an old npm or
+    a missing program stays: asking about every project four times a day does not help."""
+    return error.endswith(("periksa internet, lalu coba lagi", "terlalu lama, jadi dihentikan"))
 
 
 def scan():
@@ -328,7 +334,7 @@ def scan():
                     c = {**before, "error": c["error"]}
                 checks.append({"at": 0 if c["error"] else now, **c})
             out.append({"path": path, "checks": checks})
-    st = {**load(), "at": now, "projects": out}
+    st = {**load(), "at": now, "projects": out, "again": any(passing(c["error"]) for p in out for c in p["checks"])}
     save(st)
     return st
 

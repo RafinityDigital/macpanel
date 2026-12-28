@@ -18,7 +18,7 @@ import subprocess
 import time
 from urllib.parse import quote
 
-from labcli import deploy, domain, restoredb, setup, worker
+from labcli import deploy, domain, restoredb, setup, waf, worker
 from labcli import restorebox as box
 from labcli import restoreover as ro
 from labcli import restoreplan as plan
@@ -516,7 +516,7 @@ class Restore:
 
     def restore_conf(self, s):
         """Install the stored configuration. Returns the reason when it cannot be used; nothing is left behind on failure."""
-        text = self.conf_text(s, self.raw["confs"][s["name"] + (".conf" if s["enabled"] else ".conf.disabled")] or "")
+        text = waf.own_first(self.conf_text(s, self.raw["confs"][s["name"] + (".conf" if s["enabled"] else ".conf.disabled")] or ""))  # a backup from before 1.6
         why = self.policy_ok(s, text)
         if why:
             return why
@@ -549,6 +549,8 @@ class Restore:
         self.own_conf(s, f)
         if s["enabled"]:
             sh([str(plan.setup.PREFIX / "bin/nginx"), "-s", "reload"])
+        else:
+            waf.refresh()  # the page of a paused site
         return ""
 
     def own_conf(self, s, f):
@@ -596,6 +598,7 @@ class Restore:
         if not s["enabled"]:
             f = f.rename(f"{f}.disabled")
             sh([str(plan.setup.PREFIX / "bin/nginx"), "-s", "reload"])
+            waf.refresh()
         self.own_conf(s, f)
         return "ok", [t(f"memakai konfigurasi standar, bukan yang tersimpan: {why}", f"uses a standard configuration, not the saved one: {why}")]
 

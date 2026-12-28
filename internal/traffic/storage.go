@@ -136,6 +136,8 @@ func rewrite(a *core.App, path string, keep func([]byte) bool) error {
 		src, dst = z, gz
 	}
 	r, kept, dropped := bufio.NewReaderSize(src, 1<<20), 0, 0
+	read, _ := strconv.ParseInt(a.Store.Setting(posKey, "0"), 10, 64)
+	var at, counted int64 // of what stays, collect has read the first `counted` bytes
 	pass := func() error {
 		for {
 			l, err := r.ReadBytes('\n')
@@ -145,9 +147,13 @@ func rewrite(a *core.App, path string, keep func([]byte) bool) error {
 						return err
 					}
 					kept++
+					if at < read {
+						counted += int64(len(l))
+					}
 				} else {
 					dropped++
 				}
+				at += int64(len(l))
 			}
 			if errors.Is(err, io.EOF) {
 				return nil
@@ -180,17 +186,39 @@ func rewrite(a *core.App, path string, keep func([]byte) bool) error {
 	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, tmp); err != nil {
+	if path != LogFile(a) {
+		return copyLines(out, tmp)
+	}
+	if err := copyLines(out, io.LimitReader(tmp, counted)); err != nil {
 		return err
 	}
-	if path != LogFile(a) {
-		return nil
-	}
-	fi, err := out.Stat() // every line that is left was counted before
+	fi, err := out.Stat()
 	if err != nil {
 		return err
 	}
-	return a.Store.SetSetting(posKey, strconv.FormatInt(fi.Size(), 10))
+	// What came after collect is still to be counted.
+	return errors.Join(copyLines(out, tmp), a.Store.SetSetting(posKey, strconv.FormatInt(fi.Size(), 10)))
+}
+
+// copyLines writes whole lines in large pieces: nginx appends to the same file, and one of its lines must not end up inside another.
+func copyLines(dst io.Writer, src io.Reader) error {
+	r, buf := bufio.NewReaderSize(src, 1<<20), make([]byte, 0, chunk)
+	for {
+		l, err := r.ReadBytes('\n')
+		buf = append(buf, l...)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		if len(buf) >= chunk || err != nil {
+			if _, werr := dst.Write(buf); werr != nil {
+				return werr
+			}
+			buf = buf[:0]
+		}
+		if err != nil {
+			return nil
+		}
+	}
 }
 
 // forget deletes the visits of a site from the numbers and from the log files; "" = of all sites.

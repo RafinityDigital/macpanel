@@ -128,7 +128,8 @@ class Conf:
         def flush():
             nonlocal out, piece
             if piece:
-                self.lines.append(f'geo $mp_t{self.n} {{ default "{esc(piece)}"; }}')
+                # `ranges`: without it nginx prepares a table of addresses for every piece, 80 MB for the pages of 20 sites.
+                self.lines.append(f'geo $mp_t{self.n} {{ ranges; default "{esc(piece)}"; }}')
                 out += f"${{mp_t{self.n}}}"
                 self.n += 1
                 piece = ""
@@ -187,8 +188,8 @@ def own_page(c, text):
     return "".join(PLACE.get(x) or c.text(x) for x in re.split("(" + "|".join(map(re.escape, PLACE)) + ")", text) if x)
 
 
-def http_lines(names, sites, paused):
-    """Maps for all pages. names(*sites) gives the pattern for $server_name; sites: {name: {"maint": bool, "note": str, "html": {code: text}}}; paused: names."""
+def http_lines(names, groups, sites, paused):
+    """Maps for all pages. names(*sites) gives the pattern for $server_name, groups(sites) a list of them for many sites; sites: {name: {"maint": bool, "note": str, "html": {code: text}}}; paused: names."""
     c = Conf()
     c.lines.append("# The pages that nginx shows itself.")
     c.map("$http_accept_language", "mp_lang", "en", [(r"~*^(?:id|ms|jv|su)\b", "id")])
@@ -215,7 +216,7 @@ def http_lines(names, sites, paused):
     c.map("$mp_peek|$mp_near|$server_name|", "mp_aud", "", [(rf"~^\|own\|{inside}$", "own"), (rf"~^\|lan\|{inside}$", "lan")])
 
     down = [n for n, s in sites.items() if s.get("maint")]
-    pick = lambda which, value: [(rf"~^[^|]*\|{names(*which)}", value)] if which else []
+    pick = lambda which, value: [(rf"~^[^|]*\|{g}", value) for g in groups(which)]
     c.map("$mp_peek|$server_name", "mp_down", "", [(r"~^maint\|", "maint"), *pick(paused, "paused"), *pick(down, "maint"), (r"~\|panel\.", "panel")])
     # nginx goes through the server block again when `error_page` names a page of the site itself. $status is 000 only before that, and without `volatile` the
     # first answer would be kept: the page of the site would be refused as well. The WAF has no such exception on purpose: `error_page 403 /index.php` would
@@ -263,13 +264,15 @@ def http_lines(names, sites, paused):
     return c.lines
 
 
-def server_lines():
-    """Inside every server block. `return` runs before the access list, so the page also reaches a visitor who is refused."""
+def server_lines(version=()):
+    """Inside every server block. `return` runs before the access list, so the page also reaches a visitor who is refused. version: of nginx."""
+    # The headers that the site itself adds, such as those for CORS, would be missing on these pages. An older nginx does not know the word and would refuse it.
+    merge = " add_header_inherit merge;" if version >= (1, 29, 3) else ""
     out = ["if ($mp_maint) { return 503; }", *(f'if ($mp_look = "{c}") {{ return {c}; }}' for c in OWN_CODES)]
     out += [f"error_page {c} @mp{c};" for c in CODES]
     for c in CODES:
         retry = " add_header Retry-After $mp_retry always;" if c == 503 else ""
-        out.append(f"location @mp{c} {{ default_type text/html; charset utf-8; add_header Cache-Control no-store always;{retry} return {c} $mp_out{c}; }}")
+        out.append(f"location @mp{c} {{ default_type text/html; charset utf-8;{merge} add_header Cache-Control no-store always;{retry} return {c} $mp_out{c}; }}")
     return out
 
 

@@ -41,9 +41,8 @@ func WAF(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 	if !ok {
 		return
 	}
-	res := a.RunLab([]string{"waf", "status", "--json"}, "")
 	var cfg map[string]any
-	if res.Code != 0 || !core.ParseLabJSON(res.Out, &cfg) {
+	if _, ok := a.LabData([]string{"waf", "status", "--json"}, a.Timeout, &cfg); !ok {
 		core.WriteError(w, 502, "gagal membaca pengaturan WAF")
 		return
 	}
@@ -157,7 +156,10 @@ func WAFSite(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "waf_site", name, a.Mutate(args, ""))
 }
 
-const maxSites = 200 // names in one request
+const (
+	maxSites = 200 // names in one request
+	maxBody  = 2 * core.MaxBodySize
+)
 
 // siteFlags checks where an entry holds; no names = everywhere.
 func siteFlags(w http.ResponseWriter, sites []string) ([]string, bool) {
@@ -177,7 +179,7 @@ func WAFIP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		Action, IP, Note string
 		Sites            []string
 	}
-	if !core.DecodeJSON(w, r, &in) {
+	if !core.DecodeJSONLimit(w, r, &in, maxBody) {
 		return
 	}
 	if in.Action != "block" && in.Action != "allow" && in.Action != "remove" {
@@ -225,7 +227,7 @@ func WAFRule(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		Only                      bool
 		Sites                     []string
 	}
-	if !core.DecodeJSON(w, r, &in) {
+	if !core.DecodeJSONLimit(w, r, &in, maxBody) {
 		return
 	}
 	if in.Action != "add" && in.Action != "remove" || in.Kind != "ua" && in.Kind != "path" && in.Kind != "country" {

@@ -396,7 +396,7 @@ def inventory(new=None):
 
 def renew_pages(runner):
     """The pages of paused sites carry their names and certificates (labcli/pages.py). Not worth undoing a finished change of the suffix for."""
-    why = waf.install()
+    why = waf.refresh()
     if why:
         runner.say(f"  ! halaman situs yang dijeda belum ikut berubah: {why}")
 

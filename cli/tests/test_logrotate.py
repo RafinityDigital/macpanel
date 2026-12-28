@@ -103,6 +103,21 @@ def test_only_the_newest_copies_are_kept(tmp_path):
 
 
 @pytest.mark.macos
+def test_the_visits_are_kept_as_long_as_the_panel_was_told(tmp_path):
+    """The panel offers 14 and 30 days and looks up a request number that far back, but a busy site had only its last five days left."""
+    d = tmp_path / "brew/var/log/nginx"
+    (d / "sites").mkdir(parents=True)
+    for f in (d / "macpanel-sites.log", d / "sites/toko.log"):
+        for i in range(33):
+            g = f.with_name(f"{f.name}.202601{i:02}-031000.gz")
+            g.write_bytes(b"x")
+            os.utime(g, (1000 + i, 1000 + i))
+        f.write_text(lines(1000))
+    rotate(tmp_path, SITE_LIMIT_KB="64", SITE_KEEP_KB="10")
+    assert [len(list(d.glob(x))) for x in ("macpanel-sites.log.*.gz", "sites/toko.log.*.gz")] == [31, 31]
+
+
+@pytest.mark.macos
 def test_agent_logs_are_rotated_but_the_tor_progress_log_is_kept(tmp_path):
     logs = tmp_path / "Library/Logs"
     (logs / "macminiops").mkdir(parents=True)

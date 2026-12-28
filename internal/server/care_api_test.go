@@ -92,6 +92,7 @@ func TestTheWeeklyPackageCheck(t *testing.T) {
 	failed := func(age time.Duration) string {
 		return fmt.Sprintf(`,"projects":[{"path":"a","checks":[{"tool":"npm","at":%d,"error":"x"}]}]`, o.Now().Add(-age).Unix())
 	}
+	passes := `,"again":true`
 	day := 24 * time.Hour
 	for _, c := range []struct {
 		name string
@@ -103,9 +104,11 @@ func TestTheWeeklyPackageCheck(t *testing.T) {
 		{"checked yesterday", day, "", 0},
 		{"a week ago", 7 * day, "", 1},
 		{"turned off", 30 * day, `,"auto":false`, 0},
-		{"no internet, tried an hour ago", time.Hour, failed(8 * day), 0},
-		{"no internet, tried this morning", 7 * time.Hour, failed(8 * day), 1},
-		{"failed today, but there is a fresh result", 7 * time.Hour, failed(2 * day), 0},
+		{"no internet, tried an hour ago", time.Hour, failed(8*day) + passes, 0},
+		{"no internet, tried this morning", 7 * time.Hour, failed(8*day) + passes, 1},
+		{"a lock file that cannot be read, tried this morning", 7 * time.Hour, failed(8 * day), 0},
+		{"the same after a week", 7 * day, failed(14 * day), 1},
+		{"failed today, but there is a fresh result", 7 * time.Hour, failed(2*day) + passes, 0},
 	} {
 		if c.more == "none" {
 			os.Remove(filepath.Join(o.App.Home, ".config/macminiops/pkg-audit.json"))

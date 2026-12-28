@@ -209,6 +209,16 @@ def test_device_allowlist_with_the_guard_is_still_only_a_list(tmp_path):
     assert f"include {snip};" in public.build_conf("site", 8450, PHP.replace("/srv/www/snippets/tailnet_only.conf", str(snip))), "it brings more than the guard"
 
 
+@pytest.mark.parametrize("path", ['"{d}/snippets/panel_devices.conf"', "snippets/panel_devices.conf", "'snippets/panel_*.conf'"], ids=["quotes", "relative", "pattern"])
+def test_an_access_list_that_is_included_another_way_is_dropped_too(tmp_path, monkeypatch, path):
+    """The public copy kept the list with its guard: nginx got the guard twice and refused, so the site could not be opened."""
+    monkeypatch.setattr(public, "NGINX_CONF", tmp_path / "nginx.conf")
+    (tmp_path / "snippets").mkdir()
+    (tmp_path / "snippets/panel_devices.conf").write_text(f"allow 127.0.0.1;\ndeny all;\n{public.GUARD_SERVER}\n")
+    c = public.build_conf("site", 8450, PHP.replace("/srv/www/snippets/tailnet_only.conf", path.format(d=tmp_path)))
+    assert "snippets" not in c and c.count(public.GUARD_SERVER) == 1
+
+
 def test_protection_of_the_site_in_a_snippet_is_kept(tmp_path):
     """Only a pure list of addresses is left out. A snippet that also closes a part of the site must stay, or that part would be open to the internet."""
     for text in ("location /admin { deny all; }\n", "allow 127.0.0.1;\ndeny all;\nlocation /admin { deny all; }\n", "allow 127.0.0.1;\ndeny all;\nauth_basic x;\n", "# deny all;\n"):
@@ -355,6 +365,15 @@ def test_a_problem_with_another_site_does_not_close_it_for_good(box, capsys):
     box.nginx = "boom"
     lab("resume")
     assert box.started == [] and public.forever(public.read_state("site")) and "boom" in capsys.readouterr().out
+    listener = public.conf_path("site")
+    before = listener.read_text()
+    (box.sites / "site.conf").write_text(PHP.replace("/srv/www/site/public;", "/srv/www/lain;"))
+    lab("resume")
+    assert listener.read_text() == before, "a listener that nginx refuses does not stay"
+    listener.unlink()
+    lab("resume")
+    assert not listener.exists()
+    (box.sites / "site.conf").write_text(PHP)
     box.nginx = ""
     lab("resume")
     assert box.started == [("site", 8450)]

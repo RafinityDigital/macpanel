@@ -100,14 +100,14 @@ func dayOf(t time.Time) int64 {
 }
 
 // add counts one line. What nginx refused is not a visit: it counts as a hit only.
-func add(b *store.TrafficBatch, raw []byte, now time.Time) {
+func add(b *store.TrafficBatch, raw []byte, now time.Time, gone map[string]int64) {
 	var l line
 	if json.Unmarshal(raw, &l) != nil {
 		return
 	}
 	site, _, _ := strings.Cut(l.Host, ".")
 	sec := int64(l.T)
-	if !core.SiteRE.MatchString(site) || sec > now.Unix()+3600 || sec < now.Add(-maxAge).Unix() {
+	if !core.SiteRE.MatchString(site) || sec > now.Unix()+3600 || sec < now.Add(-maxAge).Unix() || sec <= gone[site] {
 		return
 	}
 	at := time.Unix(sec, 0).In(now.Location())
@@ -215,7 +215,7 @@ func collect(a *core.App) error {
 		pos = 0
 	}
 	pos = max(pos, fi.Size()-maxBehind)
-	buf := make([]byte, chunk)
+	buf, gone := make([]byte, chunk), a.Store.TrafficGone()
 	for {
 		n, err := f.ReadAt(buf, pos)
 		if err != nil && err != io.EOF {
@@ -231,7 +231,7 @@ func collect(a *core.App) error {
 		b, now := newBatch(), a.Now()
 		for l := range bytes.SplitSeq(buf[:end], []byte{'\n'}) {
 			if len(l) > 0 {
-				add(&b, l, now)
+				add(&b, l, now, gone)
 			}
 		}
 		pos += int64(end)

@@ -146,6 +146,47 @@ def test_when_nginx_refuses_everything_is_as_before(ng, capsys):
     assert snapshot(ng.dir) == old and "pengaturan lama dikembalikan" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("fails_at", range(1, 6))
+def test_a_full_disk_leaves_everything_as_it_was(ng, monkeypatch, fails_at):
+    """Going back wrote the old text again, for which a full disk has no room either: http.conf stayed new, next to an old server.conf."""
+    (ng.dir / "snippets/devices.conf").write_text("allow 127.0.0.1;\ndeny all;\n")
+    (ng.dir / "sites/khusus.conf").write_text(OWN_LIST % ng.dir)
+    site("toko", mode="block")
+    (ng.dir / "sites/khusus.conf").write_text(OWN_LIST % ng.dir)
+    (ng.guard / "server.conf").write_text("# older\n")
+    bak = lambda: {k: v for k, v in snapshot(ng.dir).items() if ".bak-" not in k}
+    old, n, real_open = bak(), 0, Path.open
+
+    def full(self, mode="r", *a, **k):
+        nonlocal n
+        if "w" in mode and self.name.endswith(".tmp"):
+            n += 1
+            if n >= fails_at:
+                raise OSError(28, "No space left on device")
+        return real_open(self, mode, *a, **k)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "open", full)
+        if fails_at < 5:  # four files change
+            with pytest.raises(SystemExit):
+                ip("block", "203.0.113.7")
+            assert bak() == old
+            return
+        ip("block", "203.0.113.7")
+    assert not [f for f in ng.dir.rglob(".*") if f.name != ".lock"], "nothing is left behind"
+
+
+def test_a_damaged_settings_file_is_kept(ng):
+    """One wrong comma from an editor, and the next change wrote an empty list over all blocks."""
+    ip("block", "203.0.113.7")
+    broken = waf.STATE.read_text()[:-3]
+    waf.STATE.write_text(broken)
+    ip("block", "203.0.113.8")
+    assert [f.read_text() for f in ng.guard.glob("guard.json.rusak-*")] == [broken]
+    ip("block", "203.0.113.9")
+    assert len(list(ng.guard.glob("guard.json.rusak-*"))) == 1
+
+
 def test_an_nginx_conf_without_the_sites_is_named(ng):
     (ng.dir / "nginx.conf").write_text("http {}\n")
     old = snapshot(ng.dir)
@@ -170,6 +211,24 @@ def test_a_choice_changes_only_itself(ng, capsys):
     assert len(waf.load()["ips"]) == 2
     waf.forget("toko")
     assert "toko" not in waf.load()["sites"]
+
+
+def test_an_entry_can_be_taken_away_for_one_site(ng):
+    """`remove --site toko` opened every other site of the entry as well."""
+    ip("block", "203.0.113.7", "scan", at=["toko", "blog"])
+    rule("path", "/admin", at=["toko", "blog"])
+    ip("remove", "203.0.113.7", at=["toko"])
+    rule("path", "/admin", at=["toko"], what="remove")
+    s = waf.load()
+    assert [(x["sites"], x["note"]) for x in s["ips"]] == [(["blog"], "scan")] and [x["sites"] for x in s["blocks"]] == [["blog"]]
+    ip("block", "198.51.100.4")
+    for f in (lambda: ip("remove", "203.0.113.7", at=["toko"]), lambda: ip("remove", "198.51.100.4", at=["toko"]), lambda: rule("path", "/admin", at=["toko"], what="remove")):
+        with pytest.raises(SystemExit):
+            f()
+    ip("remove", "203.0.113.7", at=["blog"])
+    rule("path", "/admin", what="remove")
+    s = waf.load()
+    assert [x["ip"] for x in s["ips"]] == ["198.51.100.4"] and s["blocks"] == []
 
 
 @pytest.mark.parametrize(
@@ -364,6 +423,28 @@ def test_every_size_of_settings_is_accepted(web, ng):
 
 
 @real
+def test_two_hundred_sites_with_long_names(web, ng):
+    """nginx reads at most 4096 bytes as one parameter; above some hundred names it refused every change ("too long parameter")."""
+    every = [f"situs-dengan-nama-panjang-sekali-{i:03}" for i in range(200)]
+    for n in every:
+        (ng.dir / f"sites/{n}.conf").write_text("")
+    s = waf.load()
+    s["sites"] = {n: {"mode": "block", "rate": 5, "login": True} for n in [*every, "toko"]}
+    s["pages"] = {n: {"maint": True, "note": "", "html": {}} for n in every}
+    s["blocks"] = [
+        waf.block(k, v, o) | {"sites": w, "note": "", "at": 0}
+        for k, v, o, w in (("path", "/tutup", False, [*every, "toko"]), ("ua", "buruk", False, [*every, "toko"]), ("country", "ID", True, [*every, "toko"]), ("country", "SG", True, []))
+    ]
+    waf.DIR.mkdir(exist_ok=True)
+    assert waf.apply(s) == ""
+    web.start()
+    assert [web.get("toko.lab", "/tutup"), web.get("toko.lab", "/.env"), web.get("toko.lab", User_Agent="Buruk/1"), web.get("toko.lab")] == [403, 403, 403, 200]
+    assert [web.get("blog.test", "/tutup"), web.get("blog.test", User_Agent="Buruk/1")] == [200, 200]
+    from_ = lambda c: web.get("toko.public.invalid", CF_Connecting_IP="198.51.100.2", CF_IPCountry=c)
+    assert [from_("ID"), from_("SG"), from_("")] == [200, 403, 200], "a site with a list of its own does not go by the one for all sites"
+
+
+@real
 def test_an_address_is_blocked_on_the_chosen_sites_only(web, ng):
     ip("block", "203.0.113.0/24", at=["toko"])
     ip("block", "198.51.100.0/24")
@@ -384,7 +465,10 @@ def test_browsers_and_pages_are_blocked_also_when_written_another_way(web, ng, t
     rule("ua", "a.b(c)", at=["toko"])
     rule("path", "/admin/", at=["toko"])
     rule("path", "/*.sql")
+    rule("path", "/data%20lama/%C3%A9")  # as a browser copies it from its address bar
+    rule("path", "/buruk%0a%")
     web.start()
+    assert [web.get("blog.test", p) for p in ("/data%20lama/%C3%A9", "/data%20lama/%c3%a9/x", "/data%2520lama/%C3%A9")] == [403, 403, 200]
     ua = lambda x, h="toko.lab": web.get(h, User_Agent=x)
     assert [ua("Mozilla/5.0 (compatible; ahrefsbot/7.0)"), ua("x AhrefsBot", "blog.test"), ua("Mozilla/5.0")] == [403, 403, 200]
     assert [ua("z a.b(c) z"), ua("z aXb(c) z"), ua("z a.b(c) z", "blog.test")] == [403, 200, 200], "the text is taken as it is, not as a pattern"

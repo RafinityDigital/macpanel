@@ -22,6 +22,12 @@ def nginx_test():
     return sh([NGINX, "-t", "-c", str(NGINX_CONF)])
 
 
+def version():
+    """(1, 31, 11); () when it cannot be read."""
+    m = re.search(r"nginx/(\d+)\.(\d+)\.(\d+)", sh([NGINX, "-v"]).stderr)
+    return tuple(map(int, m.groups())) if m else ()
+
+
 def reload_error():
     """Reload nginx; returns the reason on failure, empty on success. An nginx that is not running is not a failure: the config is read when it is started."""
     if sh(["/usr/bin/pgrep", "-f", "nginx: master"]).returncode:

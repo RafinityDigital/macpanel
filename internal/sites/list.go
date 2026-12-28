@@ -270,7 +270,7 @@ func forget(a *core.App, name string) {
 		}
 	}
 	a.Store.DeleteHook(name)
-	_ = a.Store.ForgetTraffic(name)
+	_ = a.Store.RemoveTraffic(name, a.Now().Unix())
 	a.Store.ForgetSiteAccess(name)
 	_ = os.Remove(AuthFile(a, name))
 }
