@@ -1,5 +1,6 @@
 """lab update: check for and apply updates (Homebrew, mise, npm apps, Docker apps, libraries; for MacPanel it only reports them)."""
 
+import contextlib
 import json
 import re
 import shutil
@@ -188,18 +189,28 @@ def check(a):
     print("Catatan: PostgreSQL/MySQL di-pin. Update patch: lab update apply <formula> --allow-pinned. Rencana lengkap: lab update plan <target>.")
 
 
+def newest_whole(loc):
+    """The time of the newest complete backup at this location, for records from before backup-good.json. 0 = none, or the disk cannot be read."""
+    root = ROOT / "backup/staging" if loc == backuploc.INTERNAL else Path(loc) / "macmini-backup"
+    with contextlib.suppress(OSError, ValueError):
+        whole = [d.name for d in root.iterdir() if re.fullmatch(r"20\d{6}-\d{6}", d.name) and (d / "SHA256SUMS").is_file()]
+        return int(time.mktime(time.strptime(max(whole), "%Y%m%d-%H%M%S"))) if whole else 0
+    return 0
+
+
 def backup_state():
     """Can a backup be made right now, and when was the last successful one? Read-only.
     {ok, loc, last, skipped}: ok=False when the backup location (an external disk) is not mounted; last = unix seconds of the last successful backup
     (partial ones count too), 0 = unknown; skipped = the database engines that are missing from that backup."""
     loc = backuploc.active()
     ok = loc == backuploc.INTERNAL or (backuploc.is_mounted(loc) and Path(loc).is_dir())
-    d = backupdest.read_json(HOME / ".config/macminiops/backup-last.json")
-    at, lost = d.get("at"), d.get("skipped")
+    done = [d for f in ("backup-last", "backup-good") if (d := backupdest.read_json(HOME / f".config/macminiops/{f}.json")).get("ok") is True and type(d.get("at")) is int]
+    d = max(done, key=lambda d: d["at"], default={"at": newest_whole(loc)})
+    lost = d.get("skipped")
     return dict(
         ok=bool(ok),
         loc="" if loc == backuploc.INTERNAL else backuploc.display_name(loc),
-        last=at if d.get("ok") is True and type(at) is int else 0,
+        last=d["at"],
         skipped=[e for e in dbver.DUMPS if e in lost] if isinstance(lost, list) else [],
     )
 

@@ -4,7 +4,8 @@ Two generated files in server/nginx/guard/:
   http.conf    maps, zones and the log format; loaded by nginx.conf in front of the sites
   server.conf  loaded inside every site through snippets/tailnet_only.conf (and by the copy of a site that `lab public` opens)
 Sites load it that way without a change. Only a site that has its own access list instead of that snippet, or none, gets one line in its configuration, so that
-every site is covered. The settings are in guard/guard.json. The patterns look at the address and
+every site is covered. The settings are in guard/guard.json.
+The same two files carry the pages that nginx shows itself (pages.py). The patterns look at the address and
 the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
 
 What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, also where the rules only watch."""
@@ -18,9 +19,9 @@ import os
 import re
 import time
 
-from labcli import nginx, undo
+from labcli import nginx, pages, undo
 from labcli.core import OPS, die
-from labcli.public import statements
+from labcli.public import access_list_include, statements
 
 NG = OPS / "nginx"
 DIR = nginx.GUARD
@@ -63,7 +64,22 @@ def load():
     for x in d.get("blocks") or []:
         with contextlib.suppress(ValueError, TypeError, AttributeError, KeyError):
             blocks.append(block(x["kind"], x["value"], x.get("act") == "only") | about(x))
-    return {"sites": clean, "ips": ips, "blocks": blocks}
+    return {"sites": clean, "ips": ips, "blocks": blocks, "pages": own_pages(d.get("pages"))}
+
+
+def own_pages(d):
+    """{site: {"maint", "note", "html"}}: the maintenance switch and the owner's own pages."""
+    out = {}
+    for k, v in (d if isinstance(d, dict) else {}).items():
+        if not SITE_RE.fullmatch(k) or not isinstance(v, dict):
+            continue
+        html = {}
+        for code, text in (v.get("html") if isinstance(v.get("html"), dict) else {}).items():
+            with contextlib.suppress(ValueError):
+                if code in pages.OWN_CODES:
+                    html[code] = pages.own_html(text)
+        out[k] = {"maint": v.get("maint") is True, "note": pages.notice(v.get("note")), "html": html}
+    return out
 
 
 def about(x):
@@ -180,7 +196,9 @@ def block_maps(blocks):
     return [*out, "}"]
 
 
-def http_conf(state):
+def http_conf(state, paused=None):
+    """paused: {site: (names, access lines, certificate, key)}."""
+    paused = paused or {}
     pick = lambda f: [n for n, s in state["sites"].items() if f(s) and n not in UNTOUCHED]
     out = [
         "# Written by `lab waf`; changes made here are lost. Settings: guard.json.",
@@ -193,7 +211,7 @@ def http_conf(state):
         *block_maps(state["blocks"]),
         "map $server_name $mp_mode {",
         "    default log;",
-        f'    "~^{names(*UNTOUCHED)}" off;',
+        f'    "~^{names(*UNTOUCHED, *paused)}" off;',  # someone who sees that a site is paused is no visit
         *(f'    "~^{names(*n)}" {m};' for m in ("block", "off") if (n := pick(lambda s, m=m: s["mode"] == m))),
         "}",
     ]
@@ -218,8 +236,9 @@ def http_conf(state):
         'map "$host|$mp_from" $mp_ref { default $mp_from; "~*^([^|]+)\\|\\1$" ""; }',
         # Inertia sends the next page as JSON; its partial reloads are no new page.
         'map "$sent_http_content_type|$sent_http_x_inertia|$http_x_inertia_partial_component" $mp_html { default 0; "~*^text/html" 1; "~*\\|true\\|$" 1; }',
-        # Port 80 only sends people on to https, and the panel looks at every site twice a minute: neither is a visit.
-        'map "$mp_mode|$server_port|$http_user_agent" $mp_log { default 1; "~^off\\|" 0; "~^[a-z]+\\|80\\|" 0; "~\\|panel-probe$" 0; }',
+        # Port 80 only sends people on to https, the panel looks at every site twice a minute, and the owner looks at an error page: none of them is a visit.
+        'map "$mp_peek|$mp_mode|$server_port|$http_user_agent" $mp_log { default 1; "~^[^|]" 0; "~^\\|off\\|" 0; "~^\\|[a-z]+\\|80\\|" 0; "~\\|panel-probe$" 0; }',
+        *pages.http_lines(names, state.get("pages") or {}, list(paused)),
     ]
     real = r"\|(?!127\.0\.0\.1$|::1$).+$"  # what runs on this Mac is never slowed down
     for r in RATES:
@@ -230,8 +249,8 @@ def http_conf(state):
     out += ['map "$request_method|$request_uri" $mp_login {', "    default 0;", f'    "~*{quoted(LOGIN)}" 1;', "}"]
     on = [f'    "~^1\\|none\\|{names(*n)}[^|]*{real}" "$server_name $mp_client";'] if n else []
     out += ['map "$mp_login|$mp_ip|$server_name|$mp_client" $mp_kl {', '    default "";', *on, "}", "limit_req_zone $mp_kl zone=mp_login:2m rate=10r/m;"]
-    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html}'
-    out += ["log_format macpanel escape=json '" + fields % (len(RULES) - 1) + "';", ""]
+    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html,"i":"$mp_rid"}'
+    out += ["log_format macpanel escape=json '" + fields % (len(RULES) - 1) + "';", *pages.paused_servers(paused.values()), ""]
     return "\n".join(out)
 
 
@@ -249,6 +268,7 @@ def server_conf():
             "limit_req_status 429;",
             *(f"limit_req zone=mp_{r} burst={r * 4} nodelay;" for r in RATES),
             "limit_req zone=mp_login burst=5 nodelay;",
+            *pages.server_lines(),
             "",
         ]
     )
@@ -261,13 +281,16 @@ NOTE_HTTP = "# Log format, maps and limits for all sites, written by `lab waf`. 
 NOTE_SERVER = "# The log for the statistics, blocked addresses and request rules (`lab waf`)."
 
 
+LISTS = ("snippets/tailnet_only.conf", "snippets/panel_devices.conf")  # the access lists of the panel; apply() puts the guard in them
+
+
 def guarded(body):
     """Whether this server block loads the guard: itself, or through a file that it includes."""
     for raw, name, _ in statements(body):
         m = re.search(r"\binclude\s+([^\s;]+)\s*;", raw) if name == "include" else None
         if not m:
             continue
-        if INCLUDE_SERVER in raw or m[1] == str(NG / "snippets/tailnet_only.conf"):  # that one gets its line in apply()
+        if INCLUDE_SERVER in raw or m[1] in [str(NG / x) for x in LISTS]:
             return True
         with contextlib.suppress(OSError):
             if INCLUDE_SERVER in open(m[1]).read():
@@ -283,15 +306,63 @@ def serves(body):
 
 
 def with_guard(text):
-    """The configuration of a site with the guard in every block that lacks it; the same text when nothing is missing."""
+    """The configuration of a site with the guard once in every block; the same text when nothing has to change. nginx refuses a block that loads it twice:
+    that happens to a site that got a line of its own while its access list did not bring the guard yet."""
     out, end = "", 0
     for raw, name, body in statements(text):
         end += len(raw)
-        if name == "server" and body is not None and serves(body) and not guarded(body):
-            at = len(raw) - 1 - len(body)
-            raw = f"{raw[:at]}\n    {NOTE_SERVER}\n    {INCLUDE_SERVER}{raw[at:]}"
+        if name == "server" and body is not None:
+            at, rest = len(raw) - 1 - len(body), "".join(r for r, n, _ in statements(body) if not (n == "include" and INCLUDE_SERVER in r))
+            if serves(body) and not guarded(body):
+                raw = f"{raw[:at]}\n    {NOTE_SERVER}\n    {INCLUDE_SERVER}{raw[at:]}"
+            elif INCLUDE_SERVER in body and guarded(rest):
+                raw = raw[:at] + re.sub(rf"[ \t]*(?:{re.escape(NOTE_SERVER)}|{re.escape(INCLUDE_SERVER)})[ \t]*\n?", "", body) + "}"
         out += raw
     return out + text[end:]
+
+
+def own_first(text):
+    """An `error_page` of the site itself goes in front of the guard: nginx uses the first one for a code, and the site's own page has to win."""
+    out, end = "", 0
+    for raw, name, body in statements(text):
+        end += len(raw)
+        if name == "server" and body is not None:
+            parts, seen, late = [r for r, _, _ in statements(body)], False, []
+            for r, n, _ in statements(body):
+                if n == "error_page" and seen:
+                    late.append(r)
+                seen = seen or (n == "include" and guarded(r))
+            if late:
+                at = len(raw) - 1 - len(body)
+                raw = raw[:at] + "".join(late) + "".join(r for r in parts if r not in late) + body[sum(map(len, parts)) :] + "}"
+        out += raw
+    return out + text[end:]
+
+
+def paused_sites():
+    """{site: (names, access lines, certificate, key)} for the sites whose configuration nginx does not read."""
+    out = {}
+    for p in site_files():
+        name = p.name.split(".conf")[0]
+        if not p.name.endswith(".disabled") or p.with_name(f"{name}.conf").exists():
+            continue
+        with contextlib.suppress(OSError, UnicodeDecodeError):
+            for _, kind, body in statements(p.read_text()):
+                found = list(statements(body)) if kind == "server" and body is not None else []
+                one = lambda d, found=found: next((m[1] for raw, n, _ in found if n == d and (m := re.search(rf"\b{d}\s+(/[^\s;$\"']+)\s*;", raw))), "")
+                hosts = [h for raw, n, _ in found if n == "server_name" for h in re.sub(r"#.*", "", raw).split("server_name", 1)[1].rstrip("; \n").split()]
+                pem, key = one("ssl_certificate"), one("ssl_certificate_key")
+                if pem and key and hosts and all(re.fullmatch(r"[a-zA-Z0-9.*-]+", h) for h in hosts):
+                    access = [
+                        " ".join(re.sub(r"#.*", "", raw).split())
+                        for raw, n, _ in found
+                        if n in ("allow", "deny") or (n == "include" and INCLUDE_SERVER not in raw and (access_list_include(raw) or guarded(raw)))
+                    ]
+                    if not guarded("\n".join(access)):
+                        access.append(INCLUDE_SERVER)
+                    out[name] = (" ".join(hosts), access, pem, key)
+                    break
+    return out
 
 
 def site_files():
@@ -299,13 +370,13 @@ def site_files():
     return [p for p in sorted((NG / "sites").glob("*.conf*")) if p.name.endswith((".conf", ".conf.disabled")) and p.name.split(".conf")[0] not in UNTOUCHED]
 
 
-def uncovered():
+def uncovered(fix=with_guard):
     """{file: what it should be} for the sites that the WAF does not see."""
     out = {}
     for p in site_files():
         with contextlib.suppress(OSError, UnicodeDecodeError):
             text = p.read_text()
-            if (new := with_guard(text)) != text:
+            if (new := fix(text)) != text:
                 out[p] = new
     return out
 
@@ -326,17 +397,18 @@ def locked():
 
 def apply(state):
     """Write everything, let nginx check it, and load it. "" when done; otherwise the reason, and every file is what it was before."""
-    main, snip = nginx.NGINX_CONF, NG / "snippets/tailnet_only.conf"
+    main = nginx.NGINX_CONF
     text = main.read_text()
-    new = {DIR / "http.conf": http_conf(state), DIR / "server.conf": server_conf(), STATE: json.dumps(state, indent=1)}
+    new = {DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), STATE: json.dumps(state, indent=1)}
     if INCLUDE_HTTP not in text:
         m = re.search(r"^([ \t]*)include\s+\S*/nginx/sites/\*\.conf;", text, re.M)
         if not m:
             return f"nginx.conf tidak memuat nginx/sites/*.conf; tambahkan sendiri di atasnya: {INCLUDE_HTTP}"
         new[main] = text[: m.start()] + f"{m[1]}{NOTE_HTTP}\n{m[1]}{INCLUDE_HTTP}\n" + text[m.start() :]
-    if snip.exists() and INCLUDE_SERVER not in (s := snip.read_text()):
-        new[snip] = s.rstrip("\n") + f"\n{NOTE_SERVER}\n{INCLUDE_SERVER}\n"
-    late = uncovered()
+    for snip in (NG / x for x in LISTS):
+        if snip.exists() and INCLUDE_SERVER not in (s := snip.read_text()):
+            new[snip] = s.rstrip("\n") + f"\n{NOTE_SERVER}\n{INCLUDE_SERVER}\n"
+    late = uncovered(lambda text: own_first(with_guard(text)))
     new |= late
     old = {f: f.read_bytes() if f.exists() else None for f in new}
     if all(old[f] == t.encode() for f, t in new.items()):
@@ -480,15 +552,16 @@ def set_rule(a):
 
 def forget(name):
     """The site is gone: a new site with this name starts clean. An entry for this site alone goes with it; it must not become one for all sites."""
-    s = load()
-    if name in s["sites"] or any(name in x["sites"] for x in s["ips"] + s["blocks"]):
-        with locked():
-            s = load()
-            s["sites"].pop(name, None)
-            for k in ("ips", "blocks"):
-                left = [(x, [n for n in x["sites"] if n != name]) for x in s[k]]
-                s[k] = [x | {"sites": n} for x, n in left if n or not x["sites"]]
-            apply(s)
+    if not (DIR / "http.conf").exists():
+        return
+    with locked():
+        s = load()
+        s["sites"].pop(name, None)
+        s["pages"].pop(name, None)
+        for k in ("ips", "blocks"):
+            left = [(x, [n for n in x["sites"] if n != name]) for x in s[k]]
+            s[k] = [x | {"sites": n} for x, n in left if n or not x["sites"]]
+        apply(s)  # also takes away the page of a site that was paused
 
 
 def status(as_json):

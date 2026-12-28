@@ -555,6 +555,7 @@ func TestPanelAccessStatusAndGuards(t *testing.T) {
 			t.Errorf("snippet without %q:\n%s", want, got)
 		}
 	}
+	// `lab waf` had not put the guard in this list yet, and another site with this list may have a line of its own: nginx refuses two.
 	if strings.Contains(got, "100.100.1.1") || !strings.HasSuffix(got, "deny all;\n") {
 		t.Errorf("snippet:\n%s", got)
 	}
@@ -564,6 +565,16 @@ func TestPanelAccessStatusAndGuards(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(baks[len(baks)-1]); string(b) != before {
 		t.Fatal("wrong backup content")
+	}
+	// Once it is there it stays, and it does not count as a rule that the owner added.
+	guard := "# The log for the statistics, blocked addresses and request rules (`lab waf`).\ninclude " + s.app.NginxDir + "/guard/server[.]conf;\n"
+	if err := os.WriteFile(filepath.Join(s.app.NginxDir, "snippets/panel_devices.conf"), []byte(got+guard), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if now := s.pa(t, ck); now.Custom != 0 {
+		t.Errorf("custom: %+v", now)
+	} else if w := post(`{"ips":["100.64.0.20","100.64.0.30","fd7a:115c:a1e0::1e"],"sha":"` + now.SHA + `"}`); w.Code != 200 || s.snippet() != got+guard {
+		t.Errorf("%d\n%s", w.Code, s.snippet())
 	}
 	if !hasAudit(s.actions(), "panel_access_set|3 perangkat: laptop, phone, phone") {
 		t.Fatalf("audit: %v", s.actions())

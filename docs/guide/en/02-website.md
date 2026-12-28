@@ -99,6 +99,7 @@ Click a site name to open its tabs:
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
+| Pages | Maintenance mode and error pages of your own (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
 | Queue | Failed jobs and the latest errors (Laravel sites only, admins only; see below) |
 | Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
@@ -131,12 +132,22 @@ A configuration that fails `nginx -t` is not applied.
 - Go, Python, and Next.js projects cannot be cloned yet.
 
 ## Pausing and deleting
-- **Pause** disables the site without deleting its files. The page of a paused site has a **Resume** button and a **Delete site** card.
+- **Pause** disables the site without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
 - The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
 - A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
 - Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.
+
+## Error pages and maintenance mode (Pages tab)
+When nginx itself refuses or fails, visitors see a page that explains what happened: the address does not exist (404), access is closed (403), the file is too large (413), too many requests (429), or the app does not answer (502, 504). It is in the language of the visitor's browser, Indonesian or English, and follows the light or dark mode of the device. Error pages of the app itself, such as the 404 of Laravel, are not replaced.
+
+- On devices on your Tailscale the page also names the cause and has a link to the panel. Visitors from the internet never see that part.
+- Every page has a **request number**. When a visitor mentions it, look it up under **WAF > Summary > Find a request number** to see which page they opened and why it was refused.
+- **Maintenance mode** shows visitors a page that says **This site is under maintenance**, with your text. Devices on your Tailscale, also those of colleagues, still open the site as usual. So this mode only makes a difference on a site that is open to the public.
+- **Error pages**: press **Replace** to use HTML of your own for 403, 404, 502 or 503. Its styles and pictures have to be inside that HTML, at most 64 KB. `{site}`, `{code}` and `{request}` are filled in automatically. The 502 page is also used for 504, and the 503 page also for maintenance mode.
+- **View** opens the page the way a visitor sees it, without changing the site.
+- An `error_page` that you write yourself on the configuration tab still wins. Write it before the `include` of `tailnet_only.conf`.
 
 ## Public access (Public tab)
 To test with people outside the private network, the **Public** tab opens a single site to the internet through a Cloudflare Quick Tunnel (no account and no domain). Install **Cloudflare Tunnel** first from the Apps page.

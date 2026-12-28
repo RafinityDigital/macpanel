@@ -13,6 +13,9 @@ DEST_CONF="$HOME/.config/macminiops/backup-dest.conf"
 BACKUP_DIR=""
 if [ -f "$DEST_CONF" ]; then BACKUP_DIR=$(sed -n 's/^BACKUP_DIR=\(\/Volumes\/.*\)$/\1/p' "$DEST_CONF" | head -1); fi
 LASTJSON="$HOME/.config/macminiops/backup-last.json"
+# A failed run must not hide that there is a good backup: automatic updates go by the last one that worked.
+GOODJSON="$HOME/.config/macminiops/backup-good.json"
+keep_good() { if grep -q '^{"ok":true' "$LASTJSON" 2>/dev/null; then cp -p "$LASTJSON" "$GOODJSON"; fi; }
 if [ -n "$BACKUP_DIR" ]; then
   ROOTDIR="$BACKUP_DIR/macmini-backup"
   VOLX="/Volumes/$(echo "${BACKUP_DIR#/Volumes/}" | cut -d/ -f1)"
@@ -24,6 +27,7 @@ if [ -n "$BACKUP_DIR" ]; then
   if [ -n "$WHY" ]; then
     # triggered because another disk was plugged in: stay silent. Schedule/manual: record it and report it.
     [ -n "${BACKUP_ON_MOUNT:-}" ] && exit 0
+    keep_good
     printf '{"ok":false,"loc":"%s","at":%s,"error":"lokasi tidak ditemukan"}\n' "$BACKUP_DIR" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"
     if [ "$WHY" = lepas ]; then echo "PERINGATAN: lokasi backup $BACKUP_DIR tidak ditemukan (disk dicabut?). Backup dilewati; berjalan otomatis saat disk dicolok."
     else echo "PERINGATAN: lokasi backup $BACKUP_DIR bukan disk yang dipilih: folder macmini-backup tidak ada di sana. Backup dilewati. Bila disk ini memang untuk backup, pilih lagi di Backup > Lokasi backup."; fi
@@ -36,6 +40,7 @@ else
 fi
 # The folder exists but its contents are refused: a macOS permission. The script used to stop here without a message.
 if [ -d "$ROOTDIR" ] && ! ls "$ROOTDIR" >/dev/null 2>&1; then
+  keep_good
   printf '{"ok":false,"loc":"%s","at":%s,"error":"macOS menolak akses ke lokasi backup"}\n' "$BACKUP_DIR" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"
   echo "GAGAL: macOS menolak akses ke $ROOTDIR. Jalankan backup dari panel, atau perbaiki jadwalnya: lab setup upgrade"
   exit 4
@@ -270,6 +275,7 @@ copy_out() {
 # External location: copy to the disk, verify the checksums. Failure = a loud warning (the work folder is kept for 3 days to try again).
 if [ -n "$BACKUP_DIR" ]; then
   if ! copy_out "$ROOTDIR"; then
+    keep_good
     printf '{"ok":false,"loc":"%s","at":%s,"error":"%s"}\n' "$BACKUP_DIR" "$(date +%s)" "$COPYERR" > "$LASTJSON"; chmod 600 "$LASTJSON"
     echo "PERINGATAN LOKASI BACKUP: $COPYERR (salinan kerja: $OUT)"; rm -rf "$LOCK"; exit 4
   fi

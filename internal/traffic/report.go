@@ -1,12 +1,15 @@
 package traffic
 
 import (
+	"bufio"
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/netip"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -332,20 +335,90 @@ func tail(a *core.App, f func(l *line, site string)) {
 		_, raw, _ = bytes.Cut(raw, []byte{'\n'})
 	}
 	for s := range bytes.SplitSeq(raw, []byte{'\n'}) {
-		var l line
-		if json.Unmarshal(s, &l) != nil {
+		if l, site, ok := parseLine(s); ok {
+			f(l, site)
+		}
+	}
+}
+
+func parseLine(s []byte) (*line, string, bool) {
+	var l line
+	if json.Unmarshal(s, &l) != nil {
+		return nil, "", false
+	}
+	site, _, _ := strings.Cut(l.Host, ".")
+	ip, err := netip.ParseAddr(l.IP)
+	if err != nil || !core.SiteRE.MatchString(site) {
+		return nil, "", false
+	}
+	l.IP = ip.Unmap().String()
+	if !ccRE.MatchString(l.C) {
+		l.C = ""
+	}
+	return &l, site, true
+}
+
+func rowOf(l *line, site string) requestRow {
+	u, _, _ := strings.Cut(l.U, "?")
+	who := parseAgent(l.A)
+	x := requestRow{T: int64(l.T), Site: site, IP: l.IP, Method: clip(l.M, 10), Path: clip(core.CleanLog(u), 200), Status: l.S, MS: int64(l.D * 1000), Country: l.C, Agent: who.Browser + " · " + who.System}
+	if who.Bot != "" {
+		x.Agent, x.Bot = who.Bot, true
+	}
+	if l.stopped() && ruleRE.MatchString(l.R) {
+		x.Rule = l.R
+	}
+	return x
+}
+
+var numberRE = regexp.MustCompile(`^[0-9a-f]{8}$`)
+
+// FindRequest looks up the number that a visitor read on an error page, in the log and in its rotated copies, newest first.
+func FindRequest(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+	id := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("id")))
+	if !numberRE.MatchString(id) {
+		core.WriteError(w, 400, "nomor permintaan: 8 huruf dan angka, seperti di halaman galat")
+		return
+	}
+	out := map[string]any{"row": nil, "days": rawDays(a.Store)}
+	for _, f := range rawFiles(a, "") {
+		if f != LogFile(a) && !strings.HasPrefix(f, LogFile(a)+".") {
 			continue
 		}
-		site, _, _ := strings.Cut(l.Host, ".")
-		ip, err := netip.ParseAddr(l.IP)
-		if err != nil || !core.SiteRE.MatchString(site) {
-			continue
+		if x := findIn(f, id); x != nil {
+			out["row"] = x
+			break
 		}
-		l.IP = ip.Unmap().String()
-		if !ccRE.MatchString(l.C) {
-			l.C = ""
+	}
+	core.WriteJSON(w, 200, out)
+}
+
+func findIn(path, id string) *requestRow {
+	h, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer h.Close()
+	var src io.Reader = h
+	if strings.HasSuffix(path, ".gz") {
+		z, err := gzip.NewReader(h)
+		if err != nil {
+			return nil
 		}
-		f(&l, site)
+		src = z
+	}
+	want, in := []byte(`"i":"`+id+`"`), bufio.NewReaderSize(src, 1<<20)
+	for {
+		s, err := in.ReadBytes('\n')
+		if bytes.Contains(s, want) { // the address of a page can hold the same text, so the field itself decides
+			if l, site, ok := parseLine(s); ok && l.I == id {
+				x := rowOf(l, site)
+				return &x
+			}
+		}
+		if err != nil {
+			return nil
+		}
 	}
 }
 
@@ -355,16 +428,7 @@ func recentRequests(a *core.App, only string) []requestRow {
 		if only != "" && site != only {
 			return
 		}
-		u, _, _ := strings.Cut(l.U, "?")
-		who := parseAgent(l.A)
-		x := requestRow{T: int64(l.T), Site: site, IP: l.IP, Method: clip(l.M, 10), Path: clip(core.CleanLog(u), 200), Status: l.S, MS: int64(l.D * 1000), Country: l.C, Agent: who.Browser + " · " + who.System}
-		if who.Bot != "" {
-			x.Agent, x.Bot = who.Bot, true
-		}
-		if l.stopped() && ruleRE.MatchString(l.R) {
-			x.Rule = l.R
-		}
-		out = append(out, x)
+		out = append(out, rowOf(l, site))
 	})
 	slices.Reverse(out)
 	return out[:min(len(out), maxRecent)]

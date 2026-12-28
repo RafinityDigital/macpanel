@@ -95,7 +95,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
                         <a className="row-link mono" href={`#/website/${s.name}`}>{s.host}</a>
                         {s.system && <> <Tag>{t("nav.system")}</Tag></>}
                       </th>
-                      <td data-label={t("apps.col.status")}><Chip tone={h.tone}>{h.text}</Chip></td>
+                      <td data-label={t("apps.col.status")}><span className="row"><Chip tone={h.tone}>{h.text}</Chip>{s.enabled && s.maint && <Chip tone="warn">{t("dev.site.maint")}</Chip>}</span></td>
                       <td data-label={t("dev.sl.col.kind")}>{MODE_LABEL[s.mode] ?? s.mode}</td>
                       <td className="mono" data-label="PHP">{s.php ?? "-"}</td>
                       <td data-label={t("dev.sl.col.cert")}>

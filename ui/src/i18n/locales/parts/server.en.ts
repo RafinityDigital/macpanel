@@ -568,5 +568,7 @@ const server: Record<string, string> = {
   "audit.act.waf_rule": "Block list changed",
   "audit.act.traffic_keep": "Time to keep visits changed",
   "audit.act.traffic_clear": "Visit records deleted",
+  "audit.act.site_maintenance": "Maintenance mode changed",
+  "audit.act.site_page": "Error page of a site changed",
 };
 export default server;

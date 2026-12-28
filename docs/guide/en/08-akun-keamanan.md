@@ -123,6 +123,7 @@ The **WAF** menu shows suspicious requests to your sites: the kind, the IP addre
 - **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
 - An IPv6 address is blocked together with its /64 range, because a device often changes its address inside it. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
 - **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
+- **Find a request number** (**Summary** tab): a visitor who is refused sees a number on the page. Enter it here to see the address, the page and the reason. A number can be found for as long as the raw log is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
 - The panel is left out, so that you cannot lock yourself out.
 - The **Summary** tab has a chart of what was stopped and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.

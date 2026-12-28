@@ -568,5 +568,7 @@ const server: Record<string, string> = {
   "audit.act.waf_rule": "Daftar blokir diubah",
   "audit.act.traffic_keep": "Masa simpan kunjungan diubah",
   "audit.act.traffic_clear": "Catatan kunjungan dihapus",
+  "audit.act.site_maintenance": "Mode perawatan diubah",
+  "audit.act.site_page": "Halaman galat situs diubah",
 };
 export default server;

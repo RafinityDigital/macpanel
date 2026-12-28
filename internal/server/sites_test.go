@@ -183,16 +183,20 @@ func TestPolicyRejects(t *testing.T) {
 		t.Fatalf("the base should be valid: %v", err)
 	}
 	snip := o.App.NginxDir + "/snippets/tailnet_only.conf"
+	if err := sites.CheckConf(o.App, "toko", strings.ReplaceAll(o.Base(), "include "+snip+";", "error_page 404 /x.html; include "+snip+";")); err != nil {
+		t.Errorf("an own error page before the snippet: %v", err)
+	}
 	cases := map[string]func(string) string{
 		"tanpa pembatas tailnet":  func(s string) string { return strings.ReplaceAll(s, "include "+snip+";", "") },
 		"tailnet hanya di 1 blok": func(s string) string { return strings.Replace(s, "include "+snip+";", "", 1) },
 		"allow all di location": func(s string) string {
 			return strings.Replace(s, "try_files $uri =404;", "allow all; try_files $uri =404;", 1)
 		},
-		"deny":                func(s string) string { return strings.Replace(s, "try_files $uri =404;", "deny 1.2.3.4;", 1) },
-		"satisfy any":         func(s string) string { return strings.Replace(s, "try_files $uri =404;", "satisfy any;", 1) },
-		"include /etc/passwd": func(s string) string { return strings.Replace(s, "root ", "include /etc/passwd; root ", 1) },
-		"include glob":        func(s string) string { return strings.Replace(s, "root ", "include /etc/nginx/*.conf; root ", 1) },
+		"deny":                         func(s string) string { return strings.Replace(s, "try_files $uri =404;", "deny 1.2.3.4;", 1) },
+		"satisfy any":                  func(s string) string { return strings.Replace(s, "try_files $uri =404;", "satisfy any;", 1) },
+		"include /etc/passwd":          func(s string) string { return strings.Replace(s, "root ", "include /etc/passwd; root ", 1) },
+		"error_page after the snippet": func(s string) string { return strings.Replace(s, "root ", "error_page 404 /x.html; root ", 1) },
+		"include glob":                 func(s string) string { return strings.Replace(s, "root ", "include /etc/nginx/*.conf; root ", 1) },
 		"include snippet lain": func(s string) string {
 			return strings.Replace(s, "root ", "include "+o.App.NginxDir+"/snippets/lain.conf; root ", 1)
 		},

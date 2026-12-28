@@ -17,6 +17,7 @@ import { QueueTab } from "./QueueTab";
 import { AuthUsers } from "./AuthUsers";
 import { EnvEditor } from "./EnvEditor";
 import { Traffic } from "./Traffic";
+import { SitePages } from "./SitePages";
 import { MissingSite } from "./MissingSite";
 import { t, useT, currentTld } from "../../i18n";
 
@@ -30,6 +31,7 @@ export const tabs = () => [
   { id: "rewrite", label: "Rewrite" },
   { id: "ssl", label: "SSL" },
   { id: "publik", label: t("pub.tab") },
+  { id: "halaman", label: t("sp.tab") },
   { id: "config", label: t("dev.conf.title") },
   { id: "antrean", label: t("dev.sd.tab.queue") },
   { id: "log", label: t("apps.log") },
@@ -38,7 +40,7 @@ export const tabs = () => [
 /** `start`: the tab to open first, for a site that was just made and has a next step elsewhere. */
 export function SiteDetail({ name, notice, start = "umum" }: { name: string; notice?: ReactNode; start?: string }) {
   const t = useT();
-  const [tab, setTab] = useState(start);
+  const [wanted, setTab] = useState(start);
   const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; laravel?: boolean }>(`/api/sites/${name}/settings`), [name]);
   const [removing, setRemoving] = useState(false);
   const [cloning, setCloning] = useState(false);
@@ -47,6 +49,9 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   const missing = settings.error === t("err.common.site_not_found"); // the server error is already in the UI language here
   // Until its settings are read it is unknown whether this is a system site, so the clone and delete buttons wait.
   const own = !system && (!!settings.data || !!settings.error);
+  const shown = tabs().filter(({ id }) =>
+    id === "publik" ? !system && !isOperator() : id === "deploy" || id === "halaman" ? !system : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
+  const tab = shown.some((x) => x.id === wanted) ? wanted : "umum"; // an address can name a tab that this site or this account does not have
   // Unsaved input is lost when the tab is left, so it asks first.
   const dirty = useRef(false);
   const onDirty = useCallback((d: boolean) => {
@@ -89,7 +94,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       />
       {notice}
       {cloning && <CloneModal src={name} onClose={() => setCloning(false)} onDone={(n) => { setCloning(false); location.hash = `#/website/${n}`; }} />}
-      {!missing && <Tabs tabs={tabs().filter((x) => !(system && x.id === "deploy") && !((system || isOperator()) && x.id === "publik") && !(x.id === "antrean" && !(settings.data?.laravel && getRole() === "admin")))} value={tab} onChange={go} label={t("dev.sd.sections")} />}
+      {!missing && <Tabs tabs={shown} value={tab} onChange={go} label={t("dev.sd.sections")} />}
       {!missing && (
         <TabPanel id={tab}>
           {tab === "umum" && <SiteSummary name={name} />}
@@ -115,6 +120,8 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
             <Ssl name={name} />
           ) : tab === "publik" ? (
             <PublicAccess name={name} />
+          ) : tab === "halaman" ? (
+            <SitePages name={name} host={host} />
           ) : tab === "antrean" ? (
             <QueueTab name={name} />
           ) : tab === "config" ? (

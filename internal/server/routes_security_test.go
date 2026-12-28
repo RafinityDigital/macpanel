@@ -347,6 +347,8 @@ var stepUpSamples = map[string]string{
 	"/api/traffic/storage":                          `/api/traffic/storage {"keep":7,"raw":7}`,
 	"/api/traffic/clear":                            `/api/traffic/clear {"site":"demo"}`,
 	"/api/sites/{name}/waf":                         `/api/sites/demo/waf {"mode":"block"}`,
+	"/api/sites/{name}/pages":                       `/api/sites/demo/pages {"code":"404","html":"<p>x</p>"}`,
+	"/api/sites/{name}/maintenance":                 `/api/sites/demo/maintenance {"on":true,"note":"x"}`,
 	"/api/notify":                                   `/api/notify {"min":"bad"}`,
 	"/api/security/session-idle":                    `/api/security/session-idle {"minutes":60}`,
 	"/api/runtime/{tool}/{version}/remove":          `/api/runtime/node/24/remove {"confirm":"node@24"}`,

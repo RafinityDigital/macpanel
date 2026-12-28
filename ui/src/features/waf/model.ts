@@ -21,6 +21,9 @@ const RULES: Record<string, Key> = {
 /** A rule of a newer server is shown by its id. */
 export const ruleLabel = (rule: string): string => (Object.hasOwn(RULES, rule) ? t(RULES[rule]) : rule);
 
+/** Refused because of the block list, not because of a rule or a limit that is set per site. */
+export const listRule = (rule: string): boolean => (["ip", "ua", "path", "country"] satisfies Kind[] as string[]).includes(rule);
+
 /** One row of the block list, whatever it blocks. */
 export interface Entry { key: string; kind: Kind; act: "deny" | "allow" | "only"; value: string; note: string; at: number; sites: string[]; stopped?: number; last?: number; seen?: boolean }
 export const entries = (d: Pick<Waf, "ips" | "blocks">): Entry[] =>

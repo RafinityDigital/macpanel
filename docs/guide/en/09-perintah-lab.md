@@ -101,6 +101,10 @@ lab laravel setup <name> [--db mariadb|mysql|pgsql]
 
 ### WAF
 ```
+lab pages status [<site>]
+lab pages maintenance <site> on|off [--note "Back at 10:00"]
+lab pages set <site> 403|404|502|503 < page.html   # an error page of your own
+lab pages show|reset <site> 404               # print it / back to the built-in page
 lab waf status
 lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]

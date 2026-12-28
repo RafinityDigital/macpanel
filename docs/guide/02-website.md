@@ -99,6 +99,7 @@ Klik nama situs untuk membuka tab:
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik sementara (lihat di bawah) |
+| Halaman | Mode perawatan dan halaman galat buatan sendiri (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
 | Antrean | Job gagal dan error terakhir (hanya situs Laravel, hanya admin; lihat di bawah) |
 | Log | Log akses dan error nginx, log aplikasinya, dan error PHP (lihat di bawah) |
@@ -131,12 +132,22 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 - Proyek Go, Python, dan Next.js belum bisa dikloning.
 
 ## Menjeda dan menghapus
-- **Jeda** menonaktifkan situs tanpa menghapus berkas. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
+- **Jeda** menonaktifkan situs tanpa menghapus berkas. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
 - **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya. Anda harus mengetik ulang nama situs.
 - Folder proyek dan databasenya tetap ada. Centang **Hapus juga foldernya** untuk ikut membuang foldernya: folder itu dipindah ke `backup/replaced`, dan bisa dikembalikan atau dihapus permanen di **Tambah situs > Folder yang ada**. Bila ruang disk tidak cukup untuk menyimpannya, dialognya menyebut bahwa folder itu langsung dihapus permanen.
 - Folder yang masih dipakai situs lain, worker, atau cron, dan folder di luar `wwwroot`, tidak bisa ikut dihapus.
 - Menjeda atau menghapus situs juga menutup akses publiknya.
 - Situs sistem tidak dapat dijeda atau dihapus.
+
+## Halaman galat dan mode perawatan (tab Halaman)
+Bila nginx sendiri yang menolak atau gagal, pengunjung melihat halaman yang menjelaskan apa yang terjadi: alamat tidak ada (404), akses ditutup (403), berkas terlalu besar (413), terlalu banyak permintaan (429), atau aplikasi tidak menjawab (502, 504). Bahasanya mengikuti browser pengunjung, Indonesia atau Inggris, dan warnanya mengikuti mode terang atau gelap perangkatnya. Halaman galat dari aplikasi sendiri, misalnya 404 Laravel, tidak diganti.
+
+- Dari perangkat di Tailscale Anda, halaman itu juga menyebut sebabnya dan memuat tautan ke panel. Pengunjung dari internet tidak pernah melihat bagian ini.
+- **Nomor permintaan** ada di tiap halaman. Bila seorang pengunjung menyebutkannya, cari di **WAF > Ringkasan > Cari nomor permintaan** untuk tahu halaman mana yang ia buka dan mengapa ditolak.
+- **Mode perawatan** menampilkan halaman **Situs ini sedang diperbaiki** dengan teks Anda kepada pengunjung. Perangkat di Tailscale Anda, termasuk milik rekan, tetap membuka situsnya seperti biasa. Karena itu mode ini hanya terasa pada situs yang dibuka ke publik.
+- **Halaman galat**: tekan **Ganti** untuk memakai HTML buatan sendiri untuk 403, 404, 502, atau 503. Gaya dan gambarnya harus ada di dalam HTML itu, maksimal 64 KB. `{site}`, `{code}`, dan `{request}` diisi otomatis. Halaman 502 juga dipakai untuk 504, dan 503 juga untuk mode perawatan.
+- **Lihat** membuka halamannya seperti yang dilihat pengunjung, tanpa mengubah situsnya.
+- `error_page` yang Anda tulis sendiri di tab konfigurasi tetap menang. Tulis sebelum `include` berkas `tailnet_only.conf`.
 
 ## Akses publik (tab Publik)
 Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu situs ke internet lewat Cloudflare Quick Tunnel (tanpa akun dan tanpa domain). Pasang dulu **Cloudflare Tunnel** dari halaman Aplikasi.

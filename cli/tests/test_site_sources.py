@@ -44,7 +44,7 @@ def test_new_folder_site_is_live_with_a_removable_sample_page(box):
     out = box.ok("site", "new", "toko")
     assert "https://toko.lab" in out and f"root {box.www}/toko;" in conf(box, "toko")
     page = (box.www / "toko/index.html").read_text()
-    assert "hapus <code>index.html</code>" in page and "delete <code>index.html</code>" in page
+    assert "Hapus berkas contoh ini" in page and "Delete this sample file" in page and "<dd>index.html</dd>" in page and "/toko</dd>" in page
     box.ok("site", "new", "api", "--php", "8.3")
     assert f"root {box.www}/api/public;" in conf(box, "api") and "php-fpm-dev-8.3.sock" in conf(box, "api")
     assert "public/index.php" in (box.www / "api/public/index.php").read_text()

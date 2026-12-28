@@ -317,10 +317,10 @@ const ALL = [...GROUPS.flatMap((g) => g.items), { id: "profil" } as { id: string
 const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
 /** An unknown page = an empty `page` (NotFound), not silently the Overview. */
-function parseHash(): { page: string; sub: string } {
+function parseHash(): { page: string; sub: string; tab: string } {
   followMoved();
-  const [page, sub = ""] = location.hash.replace(/^#\/?/, "").split("/");
-  return { page: page === "" ? homePage() : ALL.some((n) => n.id === page) ? page : "", sub: decode(sub) };
+  const [page, sub = "", tab = ""] = location.hash.replace(/^#\/?/, "").split("/");
+  return { page: page === "" ? homePage() : ALL.some((n) => n.id === page) ? page : "", sub: decode(sub), tab };
 }
 
 function NotFound() {
@@ -383,7 +383,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
     switch (route.page) {
       case "pantau": return <Monitoring />;
       case "analitik": return <Analytics />;
-      case "website": return <Sites sub={route.sub} />;
+      case "website": return <Sites sub={route.sub} tab={route.tab} />;
       case "aplikasi": return <Apps sub={route.sub} />;
       case "database": return <Databases sub={route.sub} />;
       case "runtime": return <Runtimes sub={route.sub} />;

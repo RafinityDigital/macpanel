@@ -764,6 +764,12 @@ const err: Record<string, string> = {
   "err.px.stop_in_use": "this connection is in use; turn the proxy off or choose another connection first, then stop it",
   "err.px.switch_dead": "this connection does not reach the internet right now, so the previous connection is still in use",
   "err.core.busy": "another long action is still running, so nothing was changed; try again when it finishes",
+  "err.traffic.number": "request number: 8 letters and digits, as on the error page",
+  "err.sites.page_note": "the maintenance text can have at most 300 plain characters",
+  "err.sites.page_code": "page: 403, 404, 502 or 503",
+  "err.sites.page_large": "the page is too large (at most 64 KB); put pictures at another address",
+  "err.sites.page_not_html": "this is not HTML",
+  "err.sites.error_page_first": "write it before the include of tailnet_only.conf, so that your own page is used",
 };
 
 export default err;

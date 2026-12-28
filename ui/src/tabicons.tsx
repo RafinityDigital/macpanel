@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
-import { Ban, Bot, User, ShieldAlert, CalendarCheck, Feather, Activity, AppWindow, Archive, ArrowRightLeft, Boxes, Box, Calendar, Circle, CircleStop, Clock, Cog, Container, Cpu, Database, DatabaseBackup, Eraser, FileCode, FileText, GitBranch, Globe, HardDrive, KeyRound, Layers, LayoutGrid, Lock, LogIn, LogOut, MemoryStick, Network, Package, Pause, Play, Power, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal, Store, Trash2, TriangleAlert, Wrench, Zap, Terminal, Route, Settings, Gauge, Rocket, Waypoints, CalendarClock, Radio, Code, ListChecks, ListTodo, Film, PackageCheck, Hourglass, CircleCheck, type LucideIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { Ban, Bot, User, ShieldAlert, CalendarCheck, Feather, Activity, AppWindow, Archive, ArrowRightLeft, Boxes, Box, Calendar, Circle, CircleStop, Clock, Cog, Container, Cpu, Database, DatabaseBackup, Eraser, FileCode, FileText, GitBranch, Globe, HardDrive, KeyRound, Layers, LayoutGrid, Lock, LogIn, LogOut, MemoryStick, Network, Package, PanelTop, Pause, Play, Power, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal, Store, Trash2, TriangleAlert, Wrench, Zap, Terminal, Route, Settings, Gauge, Rocket, Waypoints, CalendarClock, Radio, Code, ListChecks, ListTodo, Film, PackageCheck, Hourglass, CircleCheck, type LucideIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
 // Decorative icons for tabs and filters, mapped from the id so that a new tab gets one automatically, without changing every list. Each icon was chosen because
 // it fits the content (aria-hidden: the text label is still there). Unknown id: a neutral dot, not a random icon.
@@ -14,7 +14,7 @@ const MAP: Record<string, LucideIcon> = {
   login: LogIn, fail: TriangleAlert, backup: DatabaseBackup, clean: Eraser, token: KeyRound, gagal: TriangleAlert, berjalan: RefreshCw, timeout: Clock,
   ok: CircleCheck, locked: Lock, logout: LogOut,
   // page tabs
-  umum: Settings, domain: Globe, akses: Lock, env: KeyRound, trafik: Gauge, deploy: Rocket, rewrite: Route, ssl: ShieldCheck, publik: Radio, config: FileCode, log: ScrollText, antrean: ListTodo,
+  umum: Settings, domain: Globe, akses: Lock, env: KeyRound, trafik: Gauge, deploy: Rocket, rewrite: Route, ssl: ShieldCheck, publik: Radio, halaman: PanelTop, config: FileCode, log: ScrollText, antrean: ListTodo,
   ext: Package, ini: SlidersHorizontal, fpm: Terminal,
   apps: Store, container: Box, compose: Layers, image: Package,
   worker: Cog, job: CalendarClock,

@@ -123,6 +123,7 @@ Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat
 - **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
 - Alamat IPv6 diblokir bersama rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
 - Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
+- **Cari nomor permintaan** (tab **Ringkasan**): pengunjung yang ditolak melihat nomor di halamannya. Masukkan di sini untuk tahu alamat, halaman, dan sebab penolakannya. Nomor bisa dicari selama log mentahnya masih disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
 - Tab **Ringkasan** memuat grafik yang ditolak dan yang dicatat, menurut jenis, situs, IP, negara, dan halaman yang paling sering dicoba. Lamanya disimpan diatur di **Analitik**.

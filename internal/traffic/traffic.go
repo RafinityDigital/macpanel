@@ -46,6 +46,7 @@ type line struct {
 	F    string  `json:"f"` // the site that the visitor came from
 	C    string  `json:"c"` // the country, when Cloudflare named it
 	P    int     `json:"p"` // 1 = a page was sent
+	I    string  `json:"i"` // the number that an error page shows
 }
 
 // stopped: what the WAF refused, and by which rule. The owner's own lists are their own rule.

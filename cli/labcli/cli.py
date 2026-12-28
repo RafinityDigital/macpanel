@@ -58,6 +58,7 @@ from labcli.laravelqueue import run as laravel_queue
 from labcli.laravelsetup import ENGINES as LARAVEL_ENGINES
 from labcli.laravelsetup import run as laravel_setup
 from labcli.nginx import nginx
+from labcli.pages import OWN_CODES
 from labcli.php import php
 from labcli.phpdefault import php_default
 from labcli.pkg import pkg_cmd
@@ -73,6 +74,7 @@ from labcli.securedns import PROVIDERS as DOH_PROVIDERS
 from labcli.securedns import doh_cmd
 from labcli.services import app, service
 from labcli.setup import setup_cmd
+from labcli.sitepages import pages_cmd
 from labcli.sitesrc import run as site
 from labcli.support import cmd as support_cmd
 from labcli.sysinfo import sysx
@@ -343,6 +345,19 @@ def reg_sys(top):
     for p in (q, r):
         p.add_argument("--site", action="append", help="hanya untuk situs ini, boleh diulang; tanpa ini berlaku di semua situs")
         p.add_argument("--note", default="")
+    pg = top.add_parser("pages", help="halaman yang ditampilkan nginx: mode perawatan dan halaman sendiri per situs").add_subparsers(dest="act", required=True)
+    q = pg.add_parser("status")
+    q.add_argument("site", nargs="?", default="")
+    q.add_argument("--json", action="store_true")
+    q = pg.add_parser("maintenance", help="pengunjung melihat halaman perawatan; perangkat di Tailscale tetap membuka situsnya")
+    q.add_argument("site")
+    q.add_argument("state", choices=["on", "off"])
+    q.add_argument("--note", help="teks untuk pengunjung; kosong = teks bawaan")
+    q.add_argument("--note-stdin", action="store_true", help="teks dibaca dari stdin")
+    for x, h in (("set", "pakai HTML dari stdin"), ("show", "tampilkan HTML yang dipakai"), ("reset", "kembali ke halaman bawaan")):
+        q = pg.add_parser(x, help=h)
+        q.add_argument("site")
+        q.add_argument("code", choices=OWN_CODES, help="502 juga dipakai untuk 504, dan 503 untuk mode perawatan")
     ph = top.add_parser("php").add_subparsers(dest="act", required=True)
     ph.add_parser("list")
     for x in ("install", "remove"):
@@ -955,6 +970,7 @@ HANDLERS = {
     "runtime": runtime,
     "nginx": nginx,
     "waf": waf_cmd,
+    "pages": pages_cmd,
     "apache": apache,
     "public": public,
     "service": service,

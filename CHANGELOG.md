@@ -2,6 +2,24 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.6.0 (28 December 2026)
+
+### New
+- **Clear error pages**: when nginx refuses a visitor or an app does not answer, a readable page explains it instead of a bare "403 Forbidden", in Indonesian or English, light or dark. On your own devices it also names the cause and links to the panel. Error pages of your apps are not replaced.
+- **Request number**: every error page shows one. Look it up on the WAF page to see why a visitor was refused.
+- **Maintenance mode** per site: visitors see "under maintenance" with your own text, while your own devices still open the site.
+- **Error pages of your own** for 403, 404, 502 and 503, per site.
+- **Paused sites** show a page that says so, instead of a connection error in the browser.
+
+### Changed
+- The sample page of a new site has the same look.
+- While MacPanel restarts, its address shows a page that reloads by itself.
+- An `error_page` in the configuration of a site has to be written before the `include` of `tailnet_only.conf`. Existing sites are put in this order by the update.
+
+### Fixed
+- One backup that failed made automatic updates report that there was no recent backup, although an earlier one was fine.
+- Links from Analytics to a site opened its General tab instead of its Traffic tab.
+
 ## 1.5.0 (28 December 2026)
 
 ### New

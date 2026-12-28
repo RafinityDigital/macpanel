@@ -233,6 +233,9 @@ func CheckConf(a *core.App, name, src string) error {
 func (p *policy) server(s *Dir) error {
 	hasGuard, hasName, hasListen := false, false, false
 	for _, d := range s.Block {
+		if d.Name == "error_page" && hasGuard { // nginx uses the first one for a code, and the snippet brings the pages of the panel
+			return bad(d, "tulis sebelum include tailnet_only.conf, supaya halaman Anda yang dipakai")
+		}
 		if d.Name == "include" && len(d.Args) == 1 && d.Args[0] == p.a.NginxDir+"/snippets/tailnet_only.conf" && !d.Open {
 			hasGuard = true
 		}

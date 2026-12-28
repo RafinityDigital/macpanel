@@ -188,6 +188,8 @@ const jobs: Record<string, string> = {
   "job.pkgs_auto_off": "Matikan pemeriksaan mingguan celah paket",
   "job.public_time": "Ubah batas waktu akses publik {detail}",
   "job.waf_rule": "Ubah daftar blokir: {detail}",
+  "job.site_maintenance": "Mode perawatan: {detail}",
+  "job.site_page": "Halaman galat: {detail}",
 };
 
 export default jobs;

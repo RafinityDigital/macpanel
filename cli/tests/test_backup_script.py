@@ -141,6 +141,16 @@ def test_another_disk_with_the_same_name_never_receives_the_backup(box, env, cod
         assert "bukan disk yang dipilih" in r.stdout and box.last()["ok"] is False
 
 
+def test_a_failed_run_does_not_hide_the_last_good_backup(box):
+    box.disk()
+    assert box.run(BACKUP_FORCE="1").returncode == 0
+    good = box.last()
+    box.mounts()  # unplugged
+    for _ in range(2):  # the second failure must not replace the good record by the first one
+        assert box.run(BACKUP_FORCE="1").returncode == 6 and box.last()["ok"] is False
+        assert json.loads((box.cfg / "backup-good.json").read_text()) == good
+
+
 def members(box):
     with tarfile.open(box.staging / box.names()[0] / "developer.tar.gz") as tf:
         return {m.name for m in tf.getmembers()}

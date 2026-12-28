@@ -27,6 +27,7 @@ type SiteRow struct {
 	MS      int   `json:"ms"`
 	SSLDays *int  `json:"ssl_days"`
 	Created int64 `json:"created"`
+	Maint   bool  `json:"maint"` // visitors get the maintenance page
 }
 
 func sslDays(a *core.App, host string) *int {
@@ -92,9 +93,11 @@ func ListSiteRows(a *core.App) []SiteRow {
 		b, _ := os.ReadFile(f)
 		rows = append(rows, SiteRow{SiteInfo: siteInfo(a, name, string(b)), Enabled: false})
 	}
+	pages := readPages(a)
 	var wg sync.WaitGroup
 	for i := range rows {
 		i := i
+		rows[i].Maint = pages[rows[i].Name].Maint
 		if fi, err := os.Stat(a.SiteFile(rows[i].Name)); err == nil {
 			rows[i].Created = fi.ModTime().Unix()
 		}

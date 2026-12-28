@@ -12,6 +12,7 @@ import { Fold } from "../features/ui/Fold";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { BlockDialog } from "../features/waf/BlockDialog";
 import { BlocksCard, type Act } from "../features/waf/BlocksCard";
+import { NumberCard } from "../features/waf/NumberCard";
 import { PeriodPicker } from "../features/waf/PeriodPicker";
 import { VisitorsCard } from "../features/waf/VisitorsCard";
 import { listed, ruleLabel, total, type Count, type Hit, type Mode, type Period, type Waf, type WafIP, type WafSite } from "../features/waf/model";
@@ -132,6 +133,7 @@ function Overview({ d, busy, onBlock }: { d: Waf; busy: boolean; onBlock: (x: { 
           )}
         </div>
       </Card>
+      <NumberCard />
       {d.recent.length > 0 && <Hits rows={d.recent} ips={d.ips} busy={busy} onBlock={onBlock} />}
     </>
   );

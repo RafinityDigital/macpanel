@@ -46,6 +46,7 @@ class Updater:
         self.log = open(self.job["log"], "a", buffering=1)  # noqa: SIM115 - open until the process ends
         self.state = {"state": "running", "step": "build", "from": self.job["from"], "to": self.job["to"], "error": "", "started": int(time.time()), "ended": 0, "pid": os.getpid()}
         self.lock_fd = -1
+        self.done = threading.Event()
         self.touched = False  # from here on the old version has to be put back when something fails
 
     # ---- small tools
@@ -66,8 +67,7 @@ class Updater:
 
     def beat(self):
         """The panel tells an update that was cut off (the Mac restarted) from a slow one by the age of the file."""
-        while True:
-            time.sleep(BEAT_S)
+        while not self.done.wait(BEAT_S):
             with contextlib.suppress(OSError):
                 os.utime(self.box / "state.json")
 

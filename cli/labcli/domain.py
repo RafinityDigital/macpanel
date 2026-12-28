@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import apache, dnslock
+from labcli import apache, dnslock, waf
 from labcli.core import HOME, OPS, ROOT, sh
 from labcli.undo import hold_signals, stoppable
 
@@ -394,6 +394,13 @@ def inventory(new=None):
 # ----------------------------------------------------------------------------- steps
 
 
+def renew_pages(runner):
+    """The pages of paused sites carry their names and certificates (labcli/pages.py). Not worth undoing a finished change of the suffix for."""
+    why = waf.install()
+    if why:
+        runner.say(f"  ! halaman situs yang dijeda belum ikut berubah: {why}")
+
+
 def nginx_test():
     r = sh([NGINX, "-t", "-c", str(OPS / "nginx/nginx.conf")])
     return r.returncode == 0, ((r.stdout or "") + (r.stderr or "")).strip()[-400:]
@@ -678,6 +685,7 @@ def apply_set(new, runner, confirm_warn=False):
         hold_signals()
         undo()
         raise
+    renew_pages(runner)
     restarted = detached_panel_restart()
     return dict(old=old, new=new, backup=str(bdir), manual=manual_steps(new, dns["ip"], inv), warn_certs=warn_certs, panel_restart=restarted)
 
@@ -756,6 +764,7 @@ def apply_finish(runner):
     for p in list(CERTS.glob("*.pem")):
         if p.name.endswith(f".{old}.pem") or p.name.endswith(f".{old}-key.pem"):
             p.unlink(missing_ok=True)
+    renew_pages(runner)
     nginx_reload()
     refresh_proxy_bypass()
     return dict(old=old, new=new, backup=str(bdir), warn_certs=warn, panel_restart=detached_panel_restart())
@@ -854,6 +863,7 @@ def apply_rollback(runner, name=None):
         q.unlink(missing_ok=True)
     if manifest.get("created_resolver"):
         runner.sudo("hapus resolver baru", ["/bin/rm", "-f", str(RESOLVER_DIR / new)], tolerate=True)
+    renew_pages(runner)
     refresh_proxy_bypass()
     return dict(restored=len(texts), kept=kept, tld=current_tld(), panel_restart=detached_panel_restart())
 

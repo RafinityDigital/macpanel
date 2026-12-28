@@ -791,6 +791,8 @@ const lab: Record<string, string> = {
   "lab.waf.bad_country": "kode negara dua huruf, misalnya ID",
   "lab.waf.bad_kind": "jenis blokir: ua, path, atau country",
   "lab.waf.blocks_full": "daftar blokir penuh (maksimal {a})",
+  "lab.pages.large": "halaman terlalu besar (maksimal {n} KB); taruh gambar di alamat lain",
+  "lab.pages.places": "penanda dipakai terlalu sering (maksimal {n})",
 };
 
 export default lab;

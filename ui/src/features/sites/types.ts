@@ -12,6 +12,7 @@ export interface Site {
   http: number;
   ms: number;
   ssl_days: number | null;
+  maint?: boolean;
 }
 export interface Rewrite {
   from: string;

@@ -278,6 +278,10 @@ const jobsum: Record<string, string> = {
   "jobsum.public_back": "akses publik {name} dinyalakan lagi",
   "jobsum.public_not_back": "akses publik {name} belum bisa dinyalakan lagi: {why}",
   "jobsum.waf_only": "hanya negara yang dipilih yang boleh masuk, termasuk {name}",
+  "jobsum.maint_on": "mode perawatan {name} dinyalakan",
+  "jobsum.maint_off": "mode perawatan {name} dimatikan",
+  "jobsum.page_own": "halaman {code} milik {name} dipakai",
+  "jobsum.page_builtin": "halaman {code} milik {name} kembali ke bawaan",
 };
 
 export default jobsum;

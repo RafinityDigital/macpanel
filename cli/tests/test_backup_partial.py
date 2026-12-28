@@ -249,6 +249,33 @@ def test_backup_state_reads_what_the_script_wrote(monkeypatch, tmp_path, text, w
     assert (st["last"], st["skipped"]) == want
 
 
+def test_the_last_good_backup_counts_after_a_failed_one(monkeypatch, tmp_path):
+    """One night without the disk made automatic updates say that there was no recent backup."""
+    import os
+    import time
+
+    monkeypatch.setattr(update, "HOME", tmp_path)
+    cfg, disk = tmp_path / ".config/macminiops", tmp_path / "disk"
+    cfg.mkdir(parents=True)
+    monkeypatch.setattr(update.backuploc, "active", lambda: str(disk))
+    last = lambda: update.backup_state()["last"]
+    (cfg / "backup-last.json").write_text('{"ok":false,"at":900,"error":"lokasi tidak ditemukan"}')
+    assert last() == 0, "no disk and no record"
+    for name, whole in (("20261227-184005", True), ("20261228-010101", False), ("bukan-backup", True)):
+        d = disk / "macmini-backup" / name
+        d.mkdir(parents=True)
+        if whole:
+            (d / "SHA256SUMS").touch()
+    assert time.strftime("%Y%m%d-%H%M%S", time.localtime(last())) == "20261227-184005", "a record from before backup-good.json: the disk itself knows"
+    (cfg / "backup-good.json").write_text('{"ok":true,"at":800,"skipped":["mariadb"]}')
+    assert (last(), update.backup_state()["skipped"]) == (800, ["mariadb"])
+    (cfg / "backup-last.json").write_text('{"ok":true,"at":1000}')
+    assert (last(), update.backup_state()["skipped"]) == (1000, [])
+    (cfg / "backup-last.json").write_text('{"ok":true,"at":"1000"}')
+    os.remove(cfg / "backup-good.json")
+    assert time.strftime("%Y", time.localtime(last())) == "2026", "a damaged record is no record"
+
+
 @pytest.mark.parametrize("rc,why", [(3, "mysql-all.sql.gz"), (1, "lab backup gagal")])
 def test_uninstall_names_the_database_a_partial_backup_lacks(tmp_path, monkeypatch, rc, why):
     """`lab backup run` exits 3: the backup exists, so what stops the uninstall is the data without a copy, by name."""

@@ -9,7 +9,7 @@ import shutil
 import time
 from pathlib import Path
 
-from labcli import core, detect, gitrepo, siteroots, worker
+from labcli import core, detect, gitrepo, pages, siteroots, worker
 from labcli.core import APPS_DIR, ENV, PHPS, PROTECTED, ROOT, die, du_kb, lab, need, sh, site_exists, tld
 from labcli.deploy import only_one
 from labcli.install import pick_php
@@ -28,40 +28,24 @@ NOT_READY = 3  # same as core.ExitPartial in the panel: the folder is there, the
 
 # ---------------------------------------------------------------- sample page
 
-PAGE = """<!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>{name}</title>
-<style>
-body {{ font: 16px/1.6 -apple-system, system-ui, sans-serif; max-width: 40rem; margin: 15vh auto; padding: 0 1.25rem; color: #1d1d1f; background: #fff }}
-code {{ background: #f0f0f2; padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere }}
-@media (prefers-color-scheme: dark) {{ body {{ color: #f0f0f2; background: #1d1d1f }} code {{ background: #333336 }} }}
-</style>
-</head>
-<body>
-<h1>{name}</h1>
-<p>{id}</p>
-<p lang="en">{en}</p>
-</body>
-</html>
-"""
-
 
 def page(name, folder, file, building=False):
+    """In the style of the pages that nginx shows itself (pages.py); the visitor's language is not known here, so both are on it."""
     n, d, f = html.escape(name), html.escape(folder), html.escape(file)
     if building:
-        return PAGE.format(
-            name=n,
-            id=f"Kodenya sudah ada, tetapi belum di-build. Jalankan langkah install dan build di tab Deploy; hasilnya menggantikan halaman ini di <code>{d}</code>.",
-            en=f"The code is here but has not been built yet. Run the install and build steps on the Deploy tab; the result replaces this page in <code>{d}</code>.",
+        text = (
+            "Kodenya sudah ada, tetapi belum di-build. Jalankan langkah install dan build di tab Deploy; hasilnya menggantikan halaman ini.",
+            "The code is here but has not been built yet. Run the install and build steps on the Deploy tab; the result replaces this page.",
         )
-    return PAGE.format(
-        name=n,
-        id=f"Situs ini sudah aktif. Ini halaman contoh: hapus <code>{f}</code>, lalu taruh kode Anda di <code>{d}</code>.",
-        en=f"This site is live. This is a sample page: delete <code>{f}</code> and put your code in <code>{d}</code>.",
+    else:
+        text = (
+            "Situs ini sudah aktif. Hapus berkas contoh ini, lalu taruh kode Anda di foldernya.",
+            "This site is live. Delete this sample file and put your code in the folder.",
+        )
+    return (
+        f'<!doctype html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n'
+        f'<title>{n}</title>\n{pages.STYLE}\n</head>\n<body>\n<main>\n<h1>{n}</h1>\n<p>{text[0]}</p>\n<p lang="en">{text[1]}</p>\n</main>\n'
+        f"<footer><dl>\n<div><dt>Folder</dt><dd>{d}</dd></div>\n<div><dt>File</dt><dd>{f}</dd></div>\n</dl></footer>\n</body>\n</html>\n"
     )
 
 

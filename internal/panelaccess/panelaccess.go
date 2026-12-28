@@ -34,6 +34,13 @@ func snippetPath(a *core.App) string { return filepath.Join(a.NginxDir, "snippet
 func tailnetInclude(a *core.App) string {
 	return "include " + filepath.Join(a.NginxDir, "snippets", "tailnet_only.conf") + ";"
 }
+
+// guardLines: word for word what `lab waf` puts at the end of a list of its own (NOTE_SERVER in cli/labcli/waf.py). The brackets make it a pattern: no error
+// while the file does not exist.
+func guardLines(a *core.App) string {
+	return "# The log for the statistics, blocked addresses and request rules (`lab waf`).\ninclude " + filepath.Join(a.NginxDir, "guard") + "/server[.]conf;\n"
+}
+
 func devicesInclude(a *core.App) string { return "include " + snippetPath(a) + ";" }
 
 // The mode according to panel.conf: "devices" (uses the device list), "tailnet" (every tailnet device; not active yet) or "unknown" (the file is missing or has
@@ -63,10 +70,7 @@ func parseSnippet(s string) (entries []entry, custom int) {
 	for _, ln := range strings.Split(s, "\n") {
 		body, comment, _ := strings.Cut(ln, "#")
 		body = strings.TrimSpace(body)
-		if body == "" {
-			continue
-		}
-		if body == "deny all;" {
+		if body == "" || body == "deny all;" || strings.HasPrefix(body, "include ") && strings.HasSuffix(body, "/guard/server[.]conf;") {
 			continue
 		}
 		f := strings.Fields(strings.TrimSuffix(body, ";"))
@@ -205,7 +209,8 @@ func Status(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 }
 
 // Render produces the content of the snippet: loopback, the Mac mini itself, then the chosen devices (with their name as a comment).
-func Render(self []entry, picked []entry) string {
+// Render writes the list. guard: the line with the pages that nginx shows itself, so that a device that is not listed gets one as well.
+func Render(self []entry, picked []entry, guard string) string {
 	var b strings.Builder
 	b.WriteString("# Devices allowed to open the panel. Written by the panel (Security > Devices allowed to open the panel).\n")
 	b.WriteString("# The first rule that matches wins; anything not listed is refused. The previous version is kept in the nginx folder.\n")
@@ -226,7 +231,7 @@ func Render(self []entry, picked []entry) string {
 			}
 		}
 	}
-	b.WriteString("deny all;\n")
+	b.WriteString("deny all;\n" + guard)
 	return b.String()
 }
 
@@ -320,7 +325,11 @@ func Apply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		core.WriteError(w, 409, "daftar berubah sejak halaman dibuka; muat ulang lalu coba lagi")
 		return
 	}
-	content := Render(self, picked)
+	guard := guardLines(a)
+	if existed && !strings.Contains(old, guard) { // `lab waf` has not put it there yet; a site with this list may still have a line of its own, and nginx refuses two
+		guard = ""
+	}
+	content := Render(self, picked, guard)
 	var newConf string
 	if mode == "tailnet" {
 		newConf = strings.ReplaceAll(conf, tailnetInclude(a), devicesInclude(a))

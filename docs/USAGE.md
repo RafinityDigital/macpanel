@@ -241,6 +241,7 @@ Klik nama situs untuk membuka tab:
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik sementara (lihat di bawah) |
+| Halaman | Mode perawatan dan halaman galat buatan sendiri (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
 | Antrean | Job gagal dan error terakhir (hanya situs Laravel, hanya admin; lihat di bawah) |
 | Log | Log akses dan error nginx, log aplikasinya, dan error PHP (lihat di bawah) |
@@ -273,12 +274,22 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 - Proyek Go, Python, dan Next.js belum bisa dikloning.
 
 ## Menjeda dan menghapus
-- **Jeda** menonaktifkan situs tanpa menghapus berkas. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
+- **Jeda** menonaktifkan situs tanpa menghapus berkas. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
 - **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya. Anda harus mengetik ulang nama situs.
 - Folder proyek dan databasenya tetap ada. Centang **Hapus juga foldernya** untuk ikut membuang foldernya: folder itu dipindah ke `backup/replaced`, dan bisa dikembalikan atau dihapus permanen di **Tambah situs > Folder yang ada**. Bila ruang disk tidak cukup untuk menyimpannya, dialognya menyebut bahwa folder itu langsung dihapus permanen.
 - Folder yang masih dipakai situs lain, worker, atau cron, dan folder di luar `wwwroot`, tidak bisa ikut dihapus.
 - Menjeda atau menghapus situs juga menutup akses publiknya.
 - Situs sistem tidak dapat dijeda atau dihapus.
+
+## Halaman galat dan mode perawatan (tab Halaman)
+Bila nginx sendiri yang menolak atau gagal, pengunjung melihat halaman yang menjelaskan apa yang terjadi: alamat tidak ada (404), akses ditutup (403), berkas terlalu besar (413), terlalu banyak permintaan (429), atau aplikasi tidak menjawab (502, 504). Bahasanya mengikuti browser pengunjung, Indonesia atau Inggris, dan warnanya mengikuti mode terang atau gelap perangkatnya. Halaman galat dari aplikasi sendiri, misalnya 404 Laravel, tidak diganti.
+
+- Dari perangkat di Tailscale Anda, halaman itu juga menyebut sebabnya dan memuat tautan ke panel. Pengunjung dari internet tidak pernah melihat bagian ini.
+- **Nomor permintaan** ada di tiap halaman. Bila seorang pengunjung menyebutkannya, cari di **WAF > Ringkasan > Cari nomor permintaan** untuk tahu halaman mana yang ia buka dan mengapa ditolak.
+- **Mode perawatan** menampilkan halaman **Situs ini sedang diperbaiki** dengan teks Anda kepada pengunjung. Perangkat di Tailscale Anda, termasuk milik rekan, tetap membuka situsnya seperti biasa. Karena itu mode ini hanya terasa pada situs yang dibuka ke publik.
+- **Halaman galat**: tekan **Ganti** untuk memakai HTML buatan sendiri untuk 403, 404, 502, atau 503. Gaya dan gambarnya harus ada di dalam HTML itu, maksimal 64 KB. `{site}`, `{code}`, dan `{request}` diisi otomatis. Halaman 502 juga dipakai untuk 504, dan 503 juga untuk mode perawatan.
+- **Lihat** membuka halamannya seperti yang dilihat pengunjung, tanpa mengubah situsnya.
+- `error_page` yang Anda tulis sendiri di tab konfigurasi tetap menang. Tulis sebelum `include` berkas `tailnet_only.conf`.
 
 ## Akses publik (tab Publik)
 Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu situs ke internet lewat Cloudflare Quick Tunnel (tanpa akun dan tanpa domain). Pasang dulu **Cloudflare Tunnel** dari halaman Aplikasi.
@@ -1138,6 +1149,7 @@ Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat
 - **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
 - Alamat IPv6 diblokir bersama rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
 - Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
+- **Cari nomor permintaan** (tab **Ringkasan**): pengunjung yang ditolak melihat nomor di halamannya. Masukkan di sini untuk tahu alamat, halaman, dan sebab penolakannya. Nomor bisa dicari selama log mentahnya masih disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
 - Tab **Ringkasan** memuat grafik yang ditolak dan yang dicatat, menurut jenis, situs, IP, negara, dan halaman yang paling sering dicoba. Lamanya disimpan diatur di **Analitik**.
@@ -1291,6 +1303,10 @@ lab laravel setup <nama> [--db mariadb|mysql|pgsql]
 
 ### WAF
 ```
+lab pages status [<situs>]
+lab pages maintenance <situs> on|off [--note "Kembali pukul 10.00"]
+lab pages set <situs> 403|404|502|503 < halaman.html   # halaman galat buatan sendiri
+lab pages show|reset <situs> 404              # tampilkan / kembali ke bawaan
 lab waf status
 lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]

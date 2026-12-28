@@ -64,6 +64,7 @@ TERMINAL_ONLY = {
     "public.py": {"status"},
     "regproxy.py": {"proxy_serve"},
     "selfupdate.py": {"show"},
+    "sitepages.py": {"status", "show"},
     "taskhist.py": {"show"},
     "tailscale.py": {"tailscale_cmd", "_service_cmd", "plan_install", "plan_service"},
     "update.py": {"head", "check", "plan"},

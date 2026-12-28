@@ -103,6 +103,7 @@ export type GetPath =
   | `/api/sites/${string}/hook`
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/logs`
+  | `/api/sites/${string}/pages`
   | `/api/sites/${string}/public`
   | `/api/sites/${string}/queue`
   | `/api/sites/${string}/settings`
@@ -134,6 +135,7 @@ export type GetPath =
   | "/api/updates/plan"
   | "/api/updates/self"
   | "/api/waf"
+  | "/api/waf/request"
   | "/api/warp"
   | "/api/warp/apps"
   | "/api/webrtc"
@@ -300,6 +302,8 @@ export type PostPath =
   | `/api/sites/${string}/hook`
   | `/api/sites/${string}/hook/remove`
   | `/api/sites/${string}/laravel`
+  | `/api/sites/${string}/maintenance`
+  | `/api/sites/${string}/pages`
   | `/api/sites/${string}/public/off`
   | `/api/sites/${string}/public/on`
   | `/api/sites/${string}/public/time`

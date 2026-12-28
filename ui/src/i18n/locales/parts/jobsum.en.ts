@@ -278,6 +278,10 @@ const jobsum: Record<string, string> = {
   "jobsum.public_back": "public access of {name} was turned on again",
   "jobsum.public_not_back": "public access of {name} could not be turned on again yet: {why}",
   "jobsum.waf_only": "only the chosen countries may enter, {name} included",
+  "jobsum.maint_on": "maintenance mode of {name} turned on",
+  "jobsum.maint_off": "maintenance mode of {name} turned off",
+  "jobsum.page_own": "the own {code} page of {name} is in use",
+  "jobsum.page_builtin": "{name} uses the built-in {code} page again",
 };
 
 export default jobsum;

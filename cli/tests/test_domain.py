@@ -126,6 +126,8 @@ def env(tmp_path, monkeypatch):
     e.fail_mkcert_on = None
     e.mkcert_calls = []
     e.reloads = 0
+    e.pages = []  # the suffix at the time that the pages of paused sites were written again
+    monkeypatch.setattr(D.waf, "install", lambda: e.pages.append(D.active_tlds()[0]) or "")
     e.restarts = 0
     e.restarts_ok_after_new = True
 
@@ -341,7 +343,7 @@ def test_set_success_serves_both_names_and_records_state(env):
     assert out["warn_certs"] == ["odd"]
     assert {m["code"] for m in out["manual"]} >= {"tailscale_dns", "env_urls", "restart_apps", "jobs_urls", "relogin"}
     assert [m["jobs"] for m in out["manual"] if m["code"] == "jobs_urls"] == [["job.nightly"]]
-    assert env.reloads >= 1 and D.active_tlds() == ["test", "lab"]
+    assert env.reloads >= 1 and D.active_tlds() == ["test", "lab"] and env.pages == ["test"]
     # what must not be touched: the .env of an app
     assert (env.root / "wwwroot/app1/.env").read_text().startswith("APP_URL=https://app1.lab")
     assert (env.ops / "nginx/sites/odd.conf").read_text().count("odd.test") >= 1

@@ -187,6 +187,8 @@ def sites(machine, api, php):
         wait_for(lambda n=n: f"{n} {NONCE}" in machine.page(n), f"the static site {n} opens over HTTPS")
     api.must("POST", "/api/sites/shop/disable")
     wait_for(lambda: not machine.page("shop"), "a paused site is not served")
+    k, _, body = machine.request("shop", "GET", "/", headers={"Accept": "text/html", "Accept-Language": "en"})
+    check(k == 503 and "This site is paused" in body, "it shows a page that says so")
     check(NONCE in machine.page("shop-2"), "pausing shop leaves shop-2 alone")
     check(listed()["shop"]["enabled"] is False, "the list shows shop as paused")
     api.must("POST", "/api/sites/shop/enable")
@@ -312,9 +314,24 @@ def firewall(machine, session, api, password):
     wait_for(lambda: code("/") == 403, "a blocked browser is refused")
     waf = api.must("GET", "/api/waf?days=1")
     check(all(b["stopped"] > 0 for b in waf["blocks"]) and waf["series"][-1]["stopped"] > 0, "every entry says what it refused, and the chart has it")
+    # A visitor of a public site: the tunnel is on this Mac and names the real address.
+    visit = lambda path: machine.request("stays", "GET", path, headers={"Accept": "text/html", "Accept-Language": "en", "X-Forwarded-For": "203.0.113.9"})  # noqa: E731
+    k, _, body = visit("/closed")
+    number = body.split("Request number</dt><dd>")[1][:8]
+    check(k == 403 and "You cannot open this page" in body and "MacPanel" not in body, "a refused visitor gets a page with a number, and no word about the panel")
+    row = api.must("GET", f"/api/waf/request?id={number}")["row"]
+    check(row["ip"] == "203.0.113.9" and row["path"] == "/closed" and row["rule"] == "path", "the number leads to the reason")
     for kind, value in (("path", "/closed"), ("ua", "e2e")):
         api.must("POST", "/api/waf/rule", {"action": "remove", "kind": kind, "value": value})
     wait_for(lambda: code("/closed") != 403, "and is open again")
+    api.must("POST", "/api/sites/stays/maintenance", {"on": True, "note": "Back at <10>"})
+    wait_for(lambda: visit("/")[0] == 503 and "Back at &lt;10&gt;" in visit("/")[2], "visitors see the maintenance page with its text")
+    check(NONCE in machine.page("stays"), "the owner still opens the site")
+    api.must("POST", "/api/sites/stays/pages", {"code": "404", "html": "<h1>gone: {site} $host</h1>"})
+    api.must("POST", "/api/sites/stays/maintenance", {"on": False, "note": ""})
+    wait_for(lambda: visit("/nothing-here")[2] == f"<h1>gone: stays.{machine.tld} $host</h1>", "a page of the owner is used as it is")
+    api.must("POST", "/api/sites/stays/pages", {"code": "404", "html": ""})
+    wait_for(lambda: "This page does not exist" in visit("/nothing-here")[2], "and the built-in one is back")
     api.refused(403, "POST", "/api/traffic/clear", {"site": "stays"}, "a token cannot delete visits")
     session.must("POST", "/api/auth/stepup", {"password": password})
     session.must("POST", "/api/traffic/storage", {"keep": 90, "raw": 14})

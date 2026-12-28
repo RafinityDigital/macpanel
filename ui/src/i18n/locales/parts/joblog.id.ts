@@ -348,6 +348,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.folders_unread": "peringatan: daftar folder tambahan tidak terbaca, jadi folder itu TIDAK ikut backup ini",
   "joblog.backup.folder_gone": "peringatan: folder tambahan ~/{a} tidak ditemukan, jadi TIDAK ikut backup ini",
   "joblog.backup.folders": "Folder tambahan: {a}",
+  "joblog.domain.pages": "! halaman situs yang dijeda belum ikut berubah: {why}",
 };
 
 export default joblog;

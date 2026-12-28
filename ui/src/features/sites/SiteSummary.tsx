@@ -21,7 +21,7 @@ export function SiteSummary({ name }: { name: string }) {
   return (
     <Card title={t("dev.sd.summary")}>
       <dl className="kv">
-        <div><dt>{t("apps.col.status")}</dt><dd><Chip tone={h.tone}>{h.text}</Chip></dd></div>
+        <div><dt>{t("apps.col.status")}</dt><dd className="row"><Chip tone={h.tone}>{h.text}</Chip>{s.enabled && s.maint && <Chip tone="warn">{t("dev.site.maint")}</Chip>}</dd></div>
         <div><dt>{t("dev.sl.col.kind")}</dt><dd>{MODE_LABEL[s.mode] ?? s.mode}</dd></div>
         {s.php && <div><dt>PHP</dt><dd className="mono">{s.php}</dd></div>}
         <div><dt>{t(s.mode === "proxy" ? "dev.sd.sum.upstream" : "dev.sd.sum.folder")}</dt><dd className="mono wrap-any">{source}</dd></div>

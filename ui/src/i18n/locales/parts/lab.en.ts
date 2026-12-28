@@ -789,6 +789,8 @@ const lab: Record<string, string> = {
   "lab.waf.bad_country": "a country code of two letters, for example ID",
   "lab.waf.bad_kind": "kind of block: ua, path or country",
   "lab.waf.blocks_full": "the block list is full ({a} at most)",
+  "lab.pages.large": "the page is too large (at most {n} KB); put pictures at another address",
+  "lab.pages.places": "the automatic fields are used too often (at most {n} times)",
 };
 
 export default lab;

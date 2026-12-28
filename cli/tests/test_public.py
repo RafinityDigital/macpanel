@@ -156,6 +156,12 @@ def test_protection_survives_any_formatting():
     assert c.rstrip().endswith("}") and c.count("location") == 4
 
 
+def test_an_error_page_of_the_site_goes_before_the_guard():
+    """nginx uses the first `error_page` for a code, and the guard brings the pages of the panel."""
+    c = public.build_conf("toko", 8450, ONE_LINERS.replace("location / {", "error_page 404 /hilang.html;\n    location / {", 1))
+    assert c.count("error_page 404 /hilang.html;") == 1 and c.index("error_page") < c.index(public.GUARD_SERVER) and c.count(public.GUARD_SERVER) == 1
+
+
 def test_site_with_two_https_blocks_is_refused_whatever_the_comments_say():
     with pytest.raises(SystemExit):
         public.build_conf("toko", 8450, ONE_LINERS + ONE_LINERS)
@@ -191,6 +197,16 @@ def test_device_allowlist_snippet_is_dropped(tmp_path):
     snip.write_text("allow 127.0.0.1;\nallow 100.64.0.1;\ndeny all;\n")
     c = public.build_conf("site", 8450, PHP.replace("/srv/www/snippets/tailnet_only.conf", str(snip)))
     assert "panel_devices" not in c and "100.64.0.1" not in c
+
+
+def test_device_allowlist_with_the_guard_is_still_only_a_list(tmp_path):
+    """`lab waf` adds its line to the lists of the panel. The public copy of such a site refused every visitor, and nginx got the guard twice."""
+    snip = tmp_path / "panel_devices.conf"
+    snip.write_text(f"allow 127.0.0.1;\ndeny all;\n# The log\n{public.GUARD_SERVER}\n")
+    c = public.build_conf("site", 8450, PHP.replace("/srv/www/snippets/tailnet_only.conf", str(snip)))
+    assert "panel_devices" not in c and c.count(public.GUARD_SERVER) == 1
+    snip.write_text(f"allow 127.0.0.1;\ndeny all;\n{public.GUARD_SERVER}\ninclude /srv/www/auth.conf;\n")
+    assert f"include {snip};" in public.build_conf("site", 8450, PHP.replace("/srv/www/snippets/tailnet_only.conf", str(snip))), "it brings more than the guard"
 
 
 def test_protection_of_the_site_in_a_snippet_is_kept(tmp_path):

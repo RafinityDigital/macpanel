@@ -347,6 +347,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.folders_unread": "warning: the list of extra folders could not be read, so those folders are NOT in this backup",
   "joblog.backup.folder_gone": "warning: extra folder ~/{a} was not found, so it is NOT in this backup",
   "joblog.backup.folders": "Extra folders: {a}",
+  "joblog.domain.pages": "! the pages of paused sites have not changed along: {why}",
 };
 
 export default joblog;
