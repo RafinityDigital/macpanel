@@ -2,6 +2,11 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.3.1 (28 December 2026)
+
+### Fixed
+- A site that is restricted to your own devices answered every visitor with "403" when it was opened to the internet through a tunnel. Such a list of addresses is now left out there, as was already done for the tailnet list. Rules that close a part of the site stay in force.
+
 ## 1.3.0 (28 December 2026)
 
 ### New

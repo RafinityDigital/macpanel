@@ -183,6 +183,15 @@ def test_device_allowlist_snippet_is_dropped(tmp_path):
     assert "panel_devices" not in c and "100.64.0.1" not in c
 
 
+def test_protection_of_the_site_in_a_snippet_is_kept(tmp_path):
+    """Only a pure list of addresses is left out. A snippet that also closes a part of the site must stay, or that part would be open to the internet."""
+    for text in ("location /admin { deny all; }\n", "allow 127.0.0.1;\ndeny all;\nlocation /admin { deny all; }\n", "allow 127.0.0.1;\ndeny all;\nauth_basic x;\n", "# deny all;\n"):
+        snip = tmp_path / "own.conf"
+        snip.write_text(text)
+        t = PHP.replace("    root /srv/www/site/public;\n", f"    include {snip};\n    root /srv/www/site/public;\n")
+        assert f"include {snip};" in public.build_conf("site", 8450, t), text
+
+
 def test_plain_include_without_allowlist_is_kept(tmp_path):
     snip = tmp_path / "proxy.conf"
     snip.write_text("proxy_set_header X-Real-IP $remote_addr;\n")

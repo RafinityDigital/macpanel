@@ -151,17 +151,17 @@ SERVES_FILES = re.compile(r"^\s*(root|alias|fastcgi_pass)\s", re.M)
 
 
 def access_list_include(raw):
-    """True when the include points at a snippet that holds a server-level allow/deny list (tailnet_only.conf, panel_devices.conf,
-    or a custom device list). Those restrict by the visitor's address; behind a tunnel the site must not copy them, or every
-    real visitor is refused."""
-    m = re.search(r"include\s+(\S+);", raw)
+    """True when the include is a list of addresses and nothing else (tailnet_only.conf, panel_devices.conf, a list of your own). It restricts by the address
+    of the visitor, so behind a tunnel it would refuse everyone. A snippet that holds anything more, such as `location /admin { deny all; }`, is protection of
+    the site itself and stays."""
+    m = re.search(r"\binclude\s+([^\s;]+)\s*;", raw)
     if not m:
         return False
     try:
-        text = Path(m.group(1)).read_text(errors="replace")
+        found = [(n, block) for _, n, block in statements(Path(m.group(1)).read_text(errors="replace"))]
     except OSError:
         return False
-    return bool(re.search(r"^\s*deny\s+all\s*;", text, re.M))
+    return any(n == "deny" for n, _ in found) and all(n in ("allow", "deny") and block is None for n, block in found)
 
 
 def dropped(raw, name):
