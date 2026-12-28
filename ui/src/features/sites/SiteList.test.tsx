@@ -20,6 +20,7 @@ it("English: the Type column is translated and the words shown can be searched",
   expect(document.querySelector("tbody .row-link")!.textContent).toBe("a.lab");
 });
 
-it("does not claim that sites are only reachable from the tailnet: each can be opened to the internet", () => {
-  for (const l of ["id", "en"]) expect(translate(l, "dev.sl.desc", { tld: "lab" })).not.toMatch(/hanya|only/i);
+it("says that sites are only for the devices on Tailscale, and that some can be open to the internet", () => {
+  expect(translate("id", "dev.sl.desc", { tld: "lab" })).toMatch(/hanya .*Tailscale.*kecuali.*publik/);
+  expect(translate("en", "dev.sl.desc", { tld: "lab" })).toMatch(/only .*Tailscale.*except.*public/);
 });

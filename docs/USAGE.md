@@ -288,7 +288,7 @@ Bila nginx sendiri yang menolak atau gagal, pengunjung melihat halaman yang menj
 
 - Dari perangkat di Tailscale Anda, halaman itu juga menyebut sebabnya dan memuat tautan ke panel. Pengunjung dari internet tidak pernah melihat bagian ini.
 - **Nomor permintaan** ada di tiap halaman. Bila seorang pengunjung menyebutkannya, cari di **WAF > Ringkasan > Cari nomor permintaan** untuk tahu halaman mana yang ia buka dan mengapa ditolak.
-- **Mode perawatan** menampilkan halaman **Situs ini sedang diperbaiki** dengan teks Anda kepada pengunjung. Perangkat di Tailscale Anda, termasuk milik rekan, tetap membuka situsnya seperti biasa. Karena itu mode ini hanya terasa pada situs yang dibuka ke publik.
+- **Mode perawatan** menampilkan halaman **Situs ini sedang dalam perawatan** dengan teks Anda kepada pengunjung. Perangkat di Tailscale Anda, termasuk milik rekan, tetap membuka situsnya seperti biasa. Karena itu mode ini hanya terasa pada situs yang dibuka ke publik.
 - **Halaman galat**: tekan **Ganti** untuk memakai HTML buatan sendiri untuk 403, 404, 502, atau 503. Gaya dan gambarnya harus ada di dalam HTML itu, maksimal 64 KB. `{site}`, `{code}`, dan `{request}` diisi otomatis. Halaman 502 juga dipakai untuk 504, dan 503 juga untuk mode perawatan.
 - **Lihat** membuka halamannya seperti yang dilihat pengunjung, tanpa mengubah situsnya.
 - `error_page` yang Anda tulis sendiri di tab konfigurasi tetap menang. Tulis sebelum `include` berkas `tailnet_only.conf`.

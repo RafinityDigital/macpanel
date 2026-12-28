@@ -84,7 +84,6 @@ const err: Record<string, string> = {
   "err.common.n_1500": "n must be 1-500",
   "err.common.invalid_name": "invalid name",
   "err.common.invalid_value": "invalid value for {key}",
-  "err.common.wrong_password": "wrong password",
   "err.common.invalid_password": "invalid password",
   "err.common.unsupported_setting": "unsupported setting: {key}",
   "err.common.invalid_request": "invalid request",

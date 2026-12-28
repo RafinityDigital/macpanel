@@ -246,7 +246,7 @@ func InstallersTrash(a *core.App, w http.ResponseWriter, r *http.Request, ss *st
 
 // Large: GET /api/clean/large. The result of the last search for large files (null when there has never been one). Read-only.
 func Large(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
-	raw, ok := pass(w, a.RunLab([]string{"clean", "large", "last"}, ""), "tidak bisa membaca daftar file besar")
+	raw, ok := pass(w, a.RunLab([]string{"clean", "large", "last"}, ""), "tidak bisa membaca daftar berkas besar")
 	if !ok {
 		return
 	}

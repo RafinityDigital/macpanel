@@ -482,7 +482,7 @@ func TestAPITokenScopes(t *testing.T) {
 	if c, _ := o.Bearer("GET", "/api/sites", "", rd); c != 200 {
 		t.Fatalf("GET with a read token should return 200, got %d", c)
 	}
-	if c, b := o.Bearer("POST", "/api/settings", `{"name":"Dilarang"}`, rd); c != 403 || !strings.Contains(b, "baca-saja") {
+	if c, b := o.Bearer("POST", "/api/settings", `{"name":"Dilarang"}`, rd); c != 403 || !strings.Contains(b, "hanya-baca") {
 		t.Fatalf("a read token must not write: %d %s", c, b)
 	}
 	// operate: may change settings, may not run step-up actions

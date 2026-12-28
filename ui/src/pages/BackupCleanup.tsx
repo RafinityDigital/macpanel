@@ -123,7 +123,7 @@ export function ExtrasCard() {
 function Row({ kind, title, info, onDone }: { kind: "db" | "restore"; title: string; info: { count: number; kb: number }; onDone: () => void }) {
   const t = useT();
   const [days, setDays] = useState("30");
-  const [pv, setPv] = useState<{ count: number; kb: number } | null>(null);
+  const [pv, setPv] = useState<{ count: number; kb: number; days: string } | null>(null); // days: what was counted; the field can change while the answer is on its way
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,7 +132,7 @@ function Row({ kind, title, info, onDone }: { kind: "db" | "restore"; title: str
     setMsg(null);
     setBusy(true);
     try {
-      setPv(await get(`/api/backups/extras-preview?kind=${kind}&days=${encodeURIComponent(days)}`));
+      setPv({ ...(await get<{ count: number; kb: number }>(`/api/backups/extras-preview?kind=${kind}&days=${encodeURIComponent(days)}`)), days });
     } catch (x) {
       setPv(null);
       setMsg({ tone: "bad", text: errText(x) });
@@ -147,10 +147,10 @@ function Row({ kind, title, info, onDone }: { kind: "db" | "restore"; title: str
         <div className="row-form">
           <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.all")}>{(id, h) => <input id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={days} onChange={(e) => { setDays(e.target.value); setPv(null); }} />}</Field>
           <button className="btn" onClick={check} disabled={busy || days === ""}>{t(busy ? "ops.bc.calculating" : "ops.bc.count")}</button>
-          {pv && pv.count > 0 && <button className="btn btn-danger-ghost" onClick={() => setConfirm(true)}>{t("ops.bc.delItems", { n: pv.count, size: fmtBytes(pv.kb * 1024) })}</button>}
+          {pv && pv.days === days && pv.count > 0 && <button className="btn btn-danger-ghost" onClick={() => setConfirm(true)}>{t("ops.bc.delItems", { n: pv.count, size: fmtBytes(pv.kb * 1024) })}</button>}
         </div>
       )}
-      {pv && pv.count === 0 && <EmptyState kind="ok" compact title={t("empty.bc.t")} />}
+      {pv && pv.days === days && pv.count === 0 && <EmptyState kind="ok" compact title={t("empty.bc.t")} />}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       {confirm && pv && (
         <ConfirmDialog
@@ -159,7 +159,7 @@ function Row({ kind, title, info, onDone }: { kind: "db" | "restore"; title: str
           verb={t("ops.bc.delItemsVerb", { n: pv.count })}
           body={<p>{t("ops.bc.delItemsBody", { n: pv.count, size: fmtBytes(pv.kb * 1024) })}</p>}
           onConfirm={async () => {
-            await post("/api/backups/extras", { kind, days: Number(days) });
+            await post("/api/backups/extras", { kind, days: Number(pv.days) });
             setPv(null);
             setMsg({ tone: "ok", text: t("ops.deleted") });
             onDone();

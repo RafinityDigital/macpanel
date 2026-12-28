@@ -404,8 +404,9 @@ def locked():
         yield
 
 
-def apply(state):
-    """Write everything, let nginx check it, and load it. "" when done; otherwise the reason, and every file is what it was before."""
+def apply(state, always=False):
+    """Write everything, let nginx check it, and load it. "" when done; otherwise the reason, and every file is what it was before. always: load it as well
+    when nothing here changed, for a caller that changed something else."""
     main = nginx.NGINX_CONF
     text = main.read_text()
     new = {DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), STATE: json.dumps(state, indent=1)}
@@ -421,7 +422,7 @@ def apply(state):
     new |= late
     old = {f: f.read_bytes() if f.exists() else None for f in new}
     if all(old[f] == t.encode() for f, t in new.items()):
-        return ""
+        return nginx.reload_error() if always else ""
 
     # Nothing is replaced before everything is written, and going back only renames: a full disk can stop this halfway, and has no room to write the old text.
     staged, kept = ({f: f.with_name(f".{f.name}.{x}") for f in new} for x in ("tmp", "lama"))
@@ -480,23 +481,24 @@ def damaged():
         return True
 
 
-def install():
+def install(always=False):
     """`lab setup upgrade` and a first install: switch the log on, with the rules only watching. Without nginx there is nothing to do."""
     if not nginx.NGINX_CONF.exists():
         return ""
     with locked():
         try:
-            return apply(load())
+            return apply(load(), always)
         except OSError as e:
             return "" if (e.filename or "").endswith("/nginx") else str(e)
 
 
 def refresh():
-    """After a site was paused or switched on: its page. An nginx.conf of one's own that does not load the guard has no pages, and that is no reason to refuse."""
+    """After a site was paused or switched on: loads that change and the page of the site in one step, so that nobody meets the moment in between, when neither
+    is there. None when nginx.conf does not load the guard: such a configuration of one's own has no pages, and the caller reloads nginx itself."""
     try:
-        return install() if INCLUDE_HTTP in nginx.NGINX_CONF.read_text() else ""
+        return install(always=True) if INCLUDE_HTTP in nginx.NGINX_CONF.read_text() else None
     except OSError:
-        return ""
+        return None
 
 
 def change(f):

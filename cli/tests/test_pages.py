@@ -243,7 +243,7 @@ def test_maintenance_is_for_visitors_and_not_for_the_owner(web):
     web.start()
     for who in (dict(host="toko.public.invalid", ip=STRANGER), dict(host="toko.public.invalid", ip=OWNER), dict(host="toko.lab", ip=LAN)):
         r = web.get(**who)
-        assert r.code == 503 and "Situs ini sedang diperbaiki" in r.text and r.h["Retry-After"] == "600", who
+        assert r.code == 503 and "Situs ini sedang dalam perawatan" in r.text and r.h["Retry-After"] == "600", who
         assert "Kembali pukul 10.00 &lt;b&gt;&quot;ya&quot;&lt;/b&gt; $host \\n\nbaris dua" in r.text
     assert web.get("toko.public.invalid", "/login", ip=STRANGER, method="POST", data=b"a").code == 503
     assert web.get("toko.lab").text == "DEPAN" and web.get("blog.lab", ip=STRANGER).code == 403
@@ -263,7 +263,7 @@ def test_a_maintenance_page_of_the_site_itself_is_used(web):
 def test_the_owner_can_look_at_a_page_as_a_visitor(web):
     maintenance("blog", "off", "Nanti malam")
     web.start()
-    for c, title in (("403", "Anda tidak bisa"), ("404", "tidak ada"), ("502", "tidak menjawab"), ("503", "tidak tersedia"), ("maint", "sedang diperbaiki")):
+    for c, title in (("403", "Anda tidak bisa"), ("404", "tidak ada"), ("502", "tidak menjawab"), ("503", "tidak tersedia"), ("maint", "dalam perawatan")):
         r = web.get("toko.lab", pages.PEEK + c)
         assert r.code == (503 if c == "maint" else int(c)) and title in r.text and NOTE not in r.text
     assert "Nanti malam" in web.get("blog.lab", pages.PEEK + "maint").text and web.get("blog.lab", pages.PEEK + "404").text == "MILIK SITUS"
@@ -307,7 +307,7 @@ def test_a_paused_site_says_so_and_a_lost_certificate_harms_no_other_site(web, t
 
     assert web.get("toko.lab").text == "DEPAN"
     r = ask("tidur.lab", OWNER)
-    assert " 503 " in r.splitlines()[0] and "Situs ini sedang dijeda" in r and "Nyalakan lagi dari MacPanel" in r and "/#/website/tidur" in r
+    assert " 503 " in r.splitlines()[0] and "Situs ini sedang dijeda" in r and "Aktifkan lagi dari MacPanel" in r and "/#/website/tidur" in r
     r = ask("tidur.lab", STRANGER)
     assert " 403 " in r.splitlines()[0] and "dijeda" not in r, "a paused site tells an outsider nothing"
     with pytest.raises((ssl.SSLError, ConnectionError)):
@@ -358,10 +358,35 @@ def test_a_site_can_be_paused_with_an_nginx_conf_of_ones_own(ng, toggle, line):
 
 def test_a_site_whose_page_cannot_be_put_up_is_not_paused(ng, toggle, monkeypatch, capsys):
     assert waf.install() == ""
-    monkeypatch.setattr(waf, "install", lambda: "[emerg] no")
+    monkeypatch.setattr(waf, "install", lambda **_: "[emerg] no")
     with pytest.raises(SystemExit):
         toggle("toko", False)
     assert (ng / "sites/toko.conf").exists() and "dikembalikan" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("case", ["with a page", "without a certificate", "an nginx.conf of one's own"])
+def test_pausing_a_site_loads_nginx_once_with_everything_in_place(ng, toggle, monkeypatch, case):
+    """It was loaded without the site first and with its page after that. A visitor in between got a refused connection instead of the page."""
+    f = ng / "sites/toko.conf"
+    if case == "with a page":
+        f.write_text("server {\n    server_name toko.lab;\n    ssl_certificate /a.pem;\n    ssl_certificate_key /a-key.pem;\n}\n")
+    if case == "an nginx.conf of one's own":
+        (ng / "nginx.conf").write_text("http {\n    include sites/*.conf;\n}\n")
+    else:
+        assert waf.install() == ""
+    http, loads = ng / "guard/http.conf", []
+
+    def load():
+        loads.append((f.exists(), http.exists() and "/a.pem" in http.read_text()))
+        return ""
+
+    monkeypatch.setattr(nginx, "reload_error", load)
+    monkeypatch.setattr(sites, "reload_error", load)
+    toggle("toko", False)
+    assert loads == [(False, case == "with a page")]
+    loads.clear()
+    toggle("toko", True)
+    assert loads == [(True, False)]
 
 
 def test_a_new_site_does_not_inherit_the_settings_of_an_old_one(ng, monkeypatch):

@@ -188,8 +188,19 @@ const jobs: Record<string, string> = {
   "job.pkgs_auto_off": "Turn off the weekly package check",
   "job.public_time": "Change the time limit of public access {detail}",
   "job.waf_rule": "Change the block list: {detail}",
+  "job.waf_rule.add": "Block {detail}",
+  "job.waf_rule.remove": "Take {detail} off the block list",
+  "job.waf_ip.block": "Block IP {detail}",
+  "job.waf_ip.allow": "Always allow IP {detail}",
+  "job.waf_ip.remove": "Take IP {detail} off the list",
   "job.site_maintenance": "Maintenance mode: {detail}",
+  "job.site_maintenance.on": "Turn on maintenance mode {detail}",
+  "job.site_maintenance.off": "Turn off maintenance mode {detail}",
   "job.site_page": "Error page: {detail}",
+  "job.site_page.set": "Save error page {detail}",
+  "job.site_page.reset": "Restore the default error page {detail}",
+  "job.ttl": "for {time}",
+  "job.ttl.none": "without a time limit",
 };
 
 export default jobs;

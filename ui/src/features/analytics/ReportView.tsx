@@ -103,7 +103,7 @@ function SitesTable({ rows }: { rows: readonly SiteCount[] }) {
               <tbody>
                 {lv.view.rows.map((s) => (
                   <tr key={s.site}>
-                    <th scope="row"><a className="wrap-any" href={`#/website/${s.site}/trafik`}>{s.site}</a></th>
+                    <th scope="row"><a className="row-link wrap-any" href={`#/website/${s.site}/trafik`}>{s.site}</a></th>
                     <td className="mono" data-label={t("an.views")}>{num(s.views)}</td>
                     <td className="mono" data-label={t("an.visitors")}>{num(s.visitors)}</td>
                     <td className="mono" data-label={t("dev.traffic.requests")}>{num(s.req)}</td>

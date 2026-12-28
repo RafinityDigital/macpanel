@@ -188,7 +188,7 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 			}
 			if r.Method != "GET" && r.Method != "HEAD" {
 				if ss.Scope == "read" {
-					WriteError(w, 403, "token baca-saja")
+					WriteError(w, 403, "token hanya-baca")
 					return
 				}
 				if ss.Role == "viewer" {

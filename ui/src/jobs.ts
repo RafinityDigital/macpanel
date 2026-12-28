@@ -80,13 +80,16 @@ export function fmtDur(sec: number): string {
 }
 
 /** Turns a raw action name ("docker_app_install phpmyadmin") into a sentence if it has a translation; otherwise it is shown as it is.
- *  The same action with a different meaning when it has a detail (docker_start without a detail = Docker, with a detail = container) uses the .with key. */
+ *  The same action with a different meaning when it has a detail (docker_start without a detail = Docker, with a detail = container) uses the .with key.
+ *  A detail that begins with what was done ("site_maintenance on shop") has a key for each of those words: job.site_maintenance.on. */
 export function jobLabel(action: string): string {
-  const sp = action.indexOf(" ");
-  const act = sp < 0 ? action : action.slice(0, sp);
-  const detail = sp < 0 ? "" : action.slice(sp + 1);
-  const withKey = `job.${act}.with`;
-  const key = detail && t(withKey) !== withKey ? withKey : `job.${act}`;
+  const [act, ...rest] = action.split(" ");
+  const has = (key: string) => t(key) !== key;
+  const done = rest.length > 1 && has(`job.${act}.${rest[0]}`) ? `.${rest.shift()}` : "";
+  const time = /^ttl=(\d+)m?$/.exec(rest[rest.length - 1] ?? "")?.[1];
+  if (time) rest[rest.length - 1] = time === "0" ? t("job.ttl.none") : t("job.ttl", { time: fmtDur(Number(time) * 60) });
+  const detail = rest.join(" ");
+  const key = !done && detail && has(`job.${act}.with`) ? `job.${act}.with` : `job.${act}${done}`;
   const s = t(key, { detail });
   return s === key ? action : s.trim();
 }

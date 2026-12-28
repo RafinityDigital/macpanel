@@ -40,7 +40,9 @@ def site_toggle(name, enable):
     if t.returncode:
         dst.rename(src)
         die("nginx -t gagal, dikembalikan: " + (t.stdout + t.stderr).strip()[-300:])
-    why = reload_error() or waf.refresh()  # that one puts up the page of a paused site, or takes it away
+    why = waf.refresh()  # puts up the page of a paused site, or takes it away
+    if why is None:
+        why = reload_error()
     if why:
         dst.rename(src)
         reload_error()

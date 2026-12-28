@@ -20,7 +20,7 @@ func (a *App) RunSudo(w http.ResponseWriter, r *http.Request, ss *store.Session,
 	}
 	if !SudoPass.Begin(ss.User, a.Now()) {
 		a.Store.Audit(ss.User, audit, "diblokir sementara: terlalu banyak password salah", a.ClientIP(r), a.Now())
-		WriteError(w, 429, "terlalu banyak password salah; coba lagi dalam 10 menit")
+		WriteError(w, 429, "terlalu banyak kata sandi salah; coba lagi dalam 10 menit")
 		return
 	}
 	res := a.RunLabTimeout(args, password+"\n", timeout)
@@ -28,7 +28,7 @@ func (a *App) RunSudo(w http.ResponseWriter, r *http.Request, ss *store.Session,
 	res.Out = strings.ReplaceAll(res.Out, password, "[disembunyikan]")
 	if res.Code == ExitBadPassword {
 		a.Store.Audit(ss.User, audit, "password salah", a.ClientIP(r), a.Now())
-		WriteError(w, 403, "password salah")
+		WriteError(w, 403, "kata sandi salah")
 		return
 	}
 	if res.Code == 0 { // only a successful action proves that the password is right; an error or a timeout can happen before sudo checks it

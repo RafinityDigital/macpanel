@@ -30,6 +30,18 @@ describe("format", () => {
     expect(jobLabel("aksi_baru_tak_dikenal x")).toBe("aksi_baru_tak_dikenal x");
     expect(jobLabel("backup_run")).not.toMatch(/\{detail\}/);
   });
+  it("jobLabel: what was done and the time limit are words, not codes", async () => {
+    const { jobLabel } = await load();
+    for (const [action, text] of [
+      ["site_maintenance on toko", "Turn on maintenance mode toko"],
+      ["site_page reset 404 toko", "Restore the default error page 404 toko"],
+      ["waf_ip allow 203.0.113.7", "Always allow IP 203.0.113.7"],
+      ["waf_rule remove /admin", "Take /admin off the block list"],
+      ["public_on toko ttl=0", "Make site public toko without a time limit"],
+      ["public_time toko ttl=90m", "Change the time limit of public access toko for 1h 30m"],
+      ["site_add on", "Add site on"], // a site can have such a name
+    ]) expect(jobLabel(action)).toBe(text);
+  });
   it("isActive", async () => {
     const { isActive } = await load();
     expect([isActive("antre"), isActive("berjalan"), isActive("ok"), isActive("terputus")]).toEqual([true, true, false, false]);

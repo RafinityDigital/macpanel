@@ -56,7 +56,7 @@ SAY = {
     "403": (
         "Anda tidak bisa membuka halaman ini",
         "You cannot open this page",
-        "Aksesnya ditutup. Kalau ini keliru, hubungi pemilik situs dan sebutkan nomor permintaannya.",
+        "Aksesnya ditutup. Bila ini keliru, hubungi pemilik situs dan sebutkan nomor permintaannya.",
         "Access to it is closed. If this is a mistake, contact the owner of the site and mention the request number.",
         None,
     ),
@@ -67,7 +67,7 @@ SAY = {
     "502": ("Situs ini sedang tidak menjawab", "This site is not answering", *LATER, AGAIN),
     "503": ("Situs ini sedang tidak tersedia", "This site is not available", *LATER, AGAIN),
     "504": ("Situs ini terlalu lama menjawab", "This site takes too long to answer", *LATER, AGAIN),
-    "maint": ("Situs ini sedang diperbaiki", "This site is under maintenance", "Silakan kembali beberapa saat lagi.", "Please come back in a while.", AGAIN),
+    "maint": ("Situs ini sedang dalam perawatan", "This site is under maintenance", "Silakan kembali beberapa saat lagi.", "Please come back in a while.", AGAIN),
     "paused": ("Situs ini sedang dijeda", "This site is paused", "Pemiliknya mematikan situs ini untuk sementara.", "The owner has switched this site off for now.", None),
     "panel": ("MacPanel sedang dimulai ulang", "MacPanel is restarting", "Halaman ini memuat ulang sendiri.", "This page reloads by itself.", AGAIN),
 }
@@ -92,7 +92,7 @@ OWNER = {
         *OPEN,
     ),
     "504": ("Nginx berjalan, tetapi aplikasi di belakangnya tidak selesai menjawab.", "nginx is running, but the app behind it did not finish its answer.", SITE, *OPEN),
-    "paused": ("Nyalakan lagi dari MacPanel.", "Switch it on again in MacPanel.", SITE, *OPEN),
+    "paused": ("Aktifkan lagi dari MacPanel.", "Resume it in MacPanel.", SITE, *OPEN),
 }
 OWNER["panel"] = (
     "Perangkat ini tidak ada di daftar perangkat yang boleh membuka MacPanel. Tambahkan dari perangkat yang sudah terdaftar.",
@@ -103,8 +103,8 @@ OWNER["panel"] = (
 )
 OWNER_ONLY = ("Hanya terlihat dari perangkat Tailscale Anda.", "Only your Tailscale devices see this.")
 LAN = (
-    "Perangkat Anda satu jaringan dengan server ini, tetapi situs ini hanya menerima perangkat di Tailscale. Nyalakan Tailscale, lalu muat ulang.",
-    "Your device is on the same network as this server, but this site only accepts devices on Tailscale. Turn Tailscale on, then reload.",
+    "Situs ini hanya bisa dibuka lewat Tailscale. Nyalakan Tailscale di perangkat ini, lalu muat ulang.",
+    "This site can only be opened through Tailscale. Turn on Tailscale on this device, then reload.",
 )
 FACTS = (("Situs", "Site", "$mp_host"), ("Kode", "Code", "$status"), ("Nomor permintaan", "Request number", "$mp_rid"), ("Waktu", "Time", "$mp_when"))
 PLACE = {"{site}": "$mp_host", "{code}": "$status", "{request}": "$mp_rid"}  # what an owner can use in a page of their own

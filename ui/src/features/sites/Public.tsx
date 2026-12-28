@@ -95,7 +95,7 @@ export function PublicAccess({ name }: { name: string }) {
               <div>
                 <dt>{t("pub.address")}</dt>
                 <dd className="mono">
-                  {data.tunnel.url ? <a href={data.tunnel.url} target="_blank" rel="noopener noreferrer">{data.tunnel.url}</a> : t("pub.waiting")}
+                  {data.tunnel.url ? <a className="row-link wrap-any" href={data.tunnel.url} target="_blank" rel="noopener noreferrer">{data.tunnel.url}</a> : t("pub.waiting")}
                 </dd>
               </div>
               <div>

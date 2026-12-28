@@ -188,8 +188,19 @@ const jobs: Record<string, string> = {
   "job.pkgs_auto_off": "Matikan pemeriksaan mingguan celah paket",
   "job.public_time": "Ubah batas waktu akses publik {detail}",
   "job.waf_rule": "Ubah daftar blokir: {detail}",
+  "job.waf_rule.add": "Blokir {detail}",
+  "job.waf_rule.remove": "Keluarkan {detail} dari daftar blokir",
+  "job.waf_ip.block": "Blokir IP {detail}",
+  "job.waf_ip.allow": "Selalu izinkan IP {detail}",
+  "job.waf_ip.remove": "Keluarkan IP {detail} dari daftar",
   "job.site_maintenance": "Mode perawatan: {detail}",
+  "job.site_maintenance.on": "Nyalakan mode perawatan {detail}",
+  "job.site_maintenance.off": "Matikan mode perawatan {detail}",
   "job.site_page": "Halaman galat: {detail}",
+  "job.site_page.set": "Simpan halaman galat {detail}",
+  "job.site_page.reset": "Kembalikan halaman galat bawaan {detail}",
+  "job.ttl": "selama {time}",
+  "job.ttl.none": "tanpa batas waktu",
 };
 
 export default jobs;

@@ -1081,7 +1081,7 @@ const dev: Record<string, string> = {
   "sp.maint": "Mode perawatan",
   "sp.on": "Menyala",
   "sp.off": "Mati",
-  "sp.maintHelp": "Pengunjung melihat halaman \"sedang diperbaiki\". Perangkat di Tailscale Anda tetap membuka situsnya seperti biasa, jadi Anda bisa terus bekerja.",
+  "sp.maintHelp": "Pengunjung melihat halaman \"sedang dalam perawatan\". Perangkat di Tailscale Anda tetap membuka situsnya seperti biasa, jadi Anda bisa terus bekerja.",
   "sp.notPublic": "Situs ini belum dibuka ke publik, jadi saat ini belum ada pengunjung yang akan melihatnya.",
   "sp.note": "Teks untuk pengunjung",
   "sp.noteHint": "Boleh kosong, maksimal {n} karakter.",
