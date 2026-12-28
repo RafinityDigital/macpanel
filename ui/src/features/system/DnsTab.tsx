@@ -125,7 +125,7 @@ function Fix({ title, s }: { title: string; s: MacSide | NetSide }) {
             {x.code === "lock" ? (
               <div className="stack-tight">
                 <p className="small">{t("system.dns.step.lock")}</p>
-                <div><button type="button" className="btn btn-sm" onClick={toLockCard}>{t("system.dns.toLock")}</button></div>
+                <div><button data-read type="button" className="btn btn-sm" onClick={toLockCard}>{t("system.dns.toLock")}</button></div>
               </div>
             ) : x.cmd ? (
               <CommandRow label={t(`system.dns.step.${x.code}`)} cmd={x.cmd} />

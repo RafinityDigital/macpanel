@@ -89,7 +89,7 @@ export default function Overview() {
             {unknown ? t("manage.ov.unknown") : important ? t("ov.todo", { n: important }) : none ? t("ov.nosvc") : heroKind === "chosen" ? t("ov.chosenok") : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
           </h1>
           {important > 0 && (
-            <button type="button" className="btn btn-sm hero-open" aria-label={t("ov.todo.openAria")} onClick={openAlerts}>
+            <button data-read type="button" className="btn btn-sm hero-open" aria-label={t("ov.todo.openAria")} onClick={openAlerts}>
               {t("ov.todo.open")}
             </button>
           )}
@@ -127,8 +127,8 @@ export default function Overview() {
 
   return (
     <>
-      <StartCard />
       {hero}
+      <StartCard />
       <nav aria-label={t("ov.quick")}>
         <ScrollRow className="qa" role="list" activeKey="" prevLabel={t("ov.quick.prev")} nextLabel={t("ov.quick.next")}>
           {tiles.map((tile) => (

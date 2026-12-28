@@ -59,7 +59,7 @@ A shorter time deletes what is older at once. **Delete logs** deletes the record
 ## Connectivity
 The **Connectivity** section in Monitor (and two rows in the Machine health card) measures once per minute and keeps the data for 7 days:
 
-- **Tailscale**: the status (Connected, Stopped, Login required), whether this Mac is online in the tailnet, and the number of other devices online. Stopped or offline means remote access to this Mac is cut off.
+- **Tailscale**: the status (Connected, Stopped, Login required), whether this Mac is online on Tailscale, and the number of other devices online. Stopped or offline means remote access to this Mac is cut off.
 - **Internet**: the round trip of one small HTTPS request to two public servers (`1.1.1.1` and `8.8.8.8`). The internet is considered down only if both fail.
 - **DNS**: whether a local name (the panel domain) and one public name can be resolved.
 - The availability percentage is calculated from the samples that exist, not from time: if the panel itself is down, that is not counted as the internet being down. A measurement that failed to run is never recorded as "down".
@@ -91,7 +91,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Public access | A site that is open without a time limit got a new address; shown for a day |
 | MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
-| Package holes | A project package that goes to the server has a critical hole |
+| Package security | A project package that goes to the server has a critical security hole |
 | Support dates | A version of PHP, a runtime or a database that is in use gets no more security fixes, or only for another 30 days |
 
 The temperature, memory pressure, and swap limits can be changed; see "Setting alert thresholds" below.
@@ -123,7 +123,7 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
 
 ### Weekly summary
-The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical security holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
 
 - It is off by default. Pick the day and the hour, then turn it on.
 - **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.
@@ -148,7 +148,7 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 - An alert appears when the same service is seen as open 2 times in a row (about 10 minutes), so that a service that has just come up does not immediately trigger an alarm. The alert is also sent to phone notifications if those are turned on. Ports that hold data (database, Redis, Memcached) are rated "important", the others "attention".
 - Built-in macOS services (AirPlay, Continuity, and the like) are marked "Part of macOS" and do not trigger alerts.
 - **SSH (port 22)** is listed too. No rule blocks it from the home network, and that is intentional; what protects it is login with a key. The **SSH login** card in the same tab shows whether passwords, root, and interactive codes are refused.
-- **Marked as intended**: services that are intentionally open (for example nginx, which answers but rejects devices outside the tailnet) are recorded by process name and port. **Mark as intended** adds one, **Remove mark** deletes it. This only changes the alert; it does not close the port; to close it, press **Block** on its row or bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
+- **Marked as intended**: services that are intentionally open (for example nginx, which answers but rejects devices outside your Tailscale) are recorded by process name and port. **Mark as intended** adds one, **Remove mark** deletes it. This only changes the alert; it does not close the port; to close it, press **Block** on its row or bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
 - **Limits to be aware of**: process names are only visible for services owned by this user. System-owned services (for example SSH and Screen Sharing) are found from connections to ports 1 through 1024 plus a few important ports, and their names are guessed from the port number. System-owned ports above 1024 are not found. This check sends short connections to those ports every 5 minutes, which may be recorded in the related services' logs.
 - From Terminal: `lab sys exposure` shows the raw result (JSON).
 - **Blocking a port from the home network**: press **Block** on the service's row and approve. The row changes to "Blocked" once the rule is in effect. For another port, or to block Tailscale devices too, use **Add rule** in the **Blocked ports** card. **Remove rule** opens it again.
@@ -254,7 +254,7 @@ Libraries are not removed one by one. The **Clean up unused libraries (N)** butt
 From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
-The **Updates** page has three tabs: **Available**, **Package holes**, and **Support dates**.
+The **Updates** page has three tabs: **Available**, **Package security**, and **Support dates**.
 
 The **Available** tab shows everything that can be updated, with filters named like the side menu:
 
@@ -291,14 +291,14 @@ From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only),
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
 
-### Package holes
-The **Package holes** tab compares the composer, npm and pnpm packages of every project with the security holes that have been published. Projects are found in the sites folder, `~/Developer`, and the extra folders of the backup, by their `composer.lock`, `package-lock.json` and `pnpm-lock.yaml`.
+### Package security
+The **Package security** tab compares the composer, npm and pnpm packages of every project with the security holes that have been published. Projects are found in the sites folder, `~/Developer`, and the extra folders of the backup, by their `composer.lock`, `package-lock.json` and `pnpm-lock.yaml`.
 
-- The most urgent project is on top. Open its row to see the packages, how serious the holes are, and the version that closes them. **Show the holes** lists the titles with a link to the original report.
+- The most urgent project is on top. Open its row to see the packages, how serious the security holes are, and the version that closes them. **Show the security holes** lists the titles with a link to the original report.
 - Packages that are only used while developing are listed separately, because they do not go to the server.
 - A matching version does not mean that your app can be attacked; that depends on which part of the package it uses. Read the report to be sure.
 - The panel does not update project packages. Run the command it shows in the project folder, test the app, then ship it as usual.
-- Critical holes in packages that go to the server appear in Alerts. For a project that stays as it is on purpose, choose **Stop reminding**.
+- Critical security holes in packages that go to the server appear in Alerts. For a project that stays as it is on purpose, choose **Stop reminding**.
 - The check runs every week and can be turned off. Package names and versions are sent to Packagist and the npm registry, from a copy of the lock file in a temporary folder. Code, `.env` and the scripts of the project are not touched, and a registry address set by the project is not contacted. Private packages of composer and npm are taken out first, so their names are not sent and they are not checked; with pnpm they cannot be told apart, so their names are included.
 - Without internet, the last result stays, with its date.
 

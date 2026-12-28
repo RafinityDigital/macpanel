@@ -324,7 +324,7 @@ func Findings(in Inputs) []Finding {
 			ID:     "exposure-" + strings.NewReplacer(":", "-", "?", "x").Replace(k),
 			Level:  level,
 			Title:  fmt.Sprintf("%s terbuka ke jaringan rumah (port %d)", name, l.Port),
-			Detail: "Menerima sambungan di alamat jaringan rumah, dan tidak ada aturan yang memblokirnya. Layanan lokal sebaiknya hanya di 127.0.0.1 atau tailnet. Bila memang disengaja, tandai wajar di Sistem, Firewall & port.",
+			Detail: "Menerima sambungan di alamat jaringan rumah, dan tidak ada aturan yang memblokirnya. Layanan lokal sebaiknya hanya di 127.0.0.1 atau Tailscale. Bila memang disengaja, tandai wajar di Sistem, Firewall & port.",
 
 			Code: code,
 			Args: args,

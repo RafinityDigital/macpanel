@@ -145,7 +145,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
             <p>{all ? (why && why !== "dead" ? t("proxy.all.heldOther", { reason: t(`err.tun.${why}`) }) : t("proxy.all.held", { name })) : v.chosen ? t("proxy.held", { name }) : t("proxy.heldNoChoice")}{!all && sp.held && ` ${t("proxy.heldSince", { time: fmtTime(sp.held.at) })}`}</p>
             <div className="row">
               {v.chosen && (!why || why === "dead") && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void reconnect()}>{busy === "again" ? t("common.processing") : t("proxy.held.again")}</button>}
-              <button type="button" className="btn btn-sm" onClick={toConnections}>{t("proxy.held.other")}</button>
+              <button data-read type="button" className="btn btn-sm" onClick={toConnections}>{t("proxy.held.other")}</button>
               <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void toggle()}>{t("proxy.held.off")}</button>
             </div>
             <p className="small">{t("proxy.held.offHint")}</p>

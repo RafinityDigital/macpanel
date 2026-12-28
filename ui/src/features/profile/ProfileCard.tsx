@@ -51,7 +51,7 @@ export default function ProfileCard() {
         </div>
         <div className="grid2">
           <Field label={t("settings.pc.display")} hint={t("settings.pc.displayHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} placeholder={me.user} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />}
+            {(id, d) => <input data-own id={id} aria-describedby={d} placeholder={me.user} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
           <div className="field">
             <LanguageSelect />
@@ -61,18 +61,18 @@ export default function ProfileCard() {
         <div className="stack">
           <span className="field-label" id="av-label">Avatar</span>
           <div className="logo-row" role="group" aria-labelledby="av-label">
-            <button type="button" className={`logo-opt ${avatar === "" ? "on" : ""}`} aria-pressed={avatar === ""} aria-label={t("settings.pc.initial")} title={t("settings.pc.initial")} onClick={() => setAvatar("")}>
+            <button data-own type="button" className={`logo-opt ${avatar === "" ? "on" : ""}`} aria-pressed={avatar === ""} aria-label={t("settings.pc.initial")} title={t("settings.pc.initial")} onClick={() => setAvatar("")}>
               <Avatar name={me.user} display={name} size={28} />
             </button>
             {AVATARS.map(({ id, Icon }) => (
-              <button key={id} type="button" className={`logo-opt ${avatar === `icon:${id}` ? "on" : ""}`} aria-pressed={avatar === `icon:${id}`} aria-label={t(`manage.av.${id}`)} title={t(`manage.av.${id}`)} onClick={() => setAvatar(`icon:${id}`)}>
+              <button data-own key={id} type="button" className={`logo-opt ${avatar === `icon:${id}` ? "on" : ""}`} aria-pressed={avatar === `icon:${id}`} aria-label={t(`manage.av.${id}`)} title={t(`manage.av.${id}`)} onClick={() => setAvatar(`icon:${id}`)}>
                 <Icon size={20} aria-hidden="true" />
               </button>
             ))}
-            <button type="button" className={`logo-opt ${avatar.startsWith("data:") ? "on" : ""}`} aria-pressed={avatar.startsWith("data:")} aria-label={t("settings.pc.upload")} title={t("settings.pc.upload")} onClick={() => file.current?.click()}>
+            <button data-own type="button" className={`logo-opt ${avatar.startsWith("data:") ? "on" : ""}`} aria-pressed={avatar.startsWith("data:")} aria-label={t("settings.pc.upload")} title={t("settings.pc.upload")} onClick={() => file.current?.click()}>
               {avatar.startsWith("data:") ? <Check size={20} aria-hidden="true" /> : <ImageUp size={20} aria-hidden="true" />}
             </button>
-            <input ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr" tabIndex={-1} aria-hidden="true" onChange={async (e) => {
+            <input data-own ref={file} type="file" accept="image/png,image/jpeg,image/webp" className="sr" tabIndex={-1} aria-hidden="true" onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
               if (!f) return;
@@ -89,7 +89,7 @@ export default function ProfileCard() {
         </div>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <div className="row-end">
-          <button className="btn btn-primary" disabled={busy || !dirty}>{busy ? t("settings.saving") : t("settings.pc.save")}</button>
+          <button data-own className="btn btn-primary" disabled={busy || !dirty}>{busy ? t("settings.saving") : t("settings.pc.save")}</button>
         </div>
       </form>
     </Card>

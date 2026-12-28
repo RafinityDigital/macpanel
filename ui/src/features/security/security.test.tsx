@@ -18,6 +18,7 @@ vi.mock("../../api", () => ({
 }));
 import SessionsCard from "./SessionsCard";
 import PanelAccessCard from "./PanelAccessCard";
+import { AsViewer } from "../../readonly.testkit";
 
 afterEach(() => {
   cleanup();
@@ -85,12 +86,12 @@ describe("time before the panel signs out by itself", () => {
     await waitFor(() => expect(document.body.textContent).toMatch(/berakhir sendiri 12 jam sejak masuk/));
     expect(document.body.textContent).not.toMatch(/tidak disentuh atau/);
   });
-  it("a read-only account and a server without choices: no control, the time is still stated", async () => {
+  it("a read-only account cannot change it; a server without choices has no control; the time is still stated", async () => {
     role = "viewer";
     data = sessions(60);
-    render(<SessionsCard />);
+    render(<AsViewer><SessionsCard /></AsViewer>);
     await waitFor(() => expect(document.body.textContent).toMatch(/setelah 1 jam tidak disentuh/));
-    expect(pick()).toBeNull();
+    expect((pick() as HTMLSelectElement).disabled).toBe(true);
     cleanup();
     role = "admin";
     data = sessions(30, {});

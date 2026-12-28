@@ -36,7 +36,7 @@ export default function TrustedDevicesCard() {
   };
   const list = q.data?.devices ?? [];
   return (
-    <Card title={t("settings.dev.title")} action={list.length > 1 ? <button type="button" className="btn" disabled={busy} onClick={() => void revoke({ all: true })}>{t("settings.dev.revokeAll")}</button> : undefined}>
+    <Card title={t("settings.dev.title")} action={list.length > 1 ? <button data-own type="button" className="btn" disabled={busy} onClick={() => void revoke({ all: true })}>{t("settings.dev.revokeAll")}</button> : undefined}>
       <div className="stack">
         <p className="small muted">{t("settings.dev.help", { days: q.data?.days ?? 30 })}</p>
         {err && <Alert tone="bad">{err}</Alert>}
@@ -51,7 +51,7 @@ export default function TrustedDevicesCard() {
                   </span>
                   <span className="small muted">{t("settings.dev.times", { used: fmtTime(d.last_used), until: fmtTime(d.expires) })}</span>
                 </span>
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void revoke({ id: d.id })}>
+                <button data-own type="button" className="btn btn-sm" disabled={busy} onClick={() => void revoke({ id: d.id })}>
                   {t("settings.revoke")}
                   <span className="sr"> {deviceLabel(d.label)}</span>
                 </button>

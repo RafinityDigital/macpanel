@@ -75,18 +75,15 @@ export default function ThresholdsCard() {
                 </Field>
               ))}
               {err && dirty && <Alert tone="bad">{err}</Alert>}
-              {r.can_edit ? (
-                <div className="row-end">
-                  <button type="button" className="btn btn-ghost" disabled={busy || isDefault(r.thresholds, r.defaults)} onClick={() => run({ reset: true }, t("system.thr.resetDone"))}>
-                    {t("system.thr.reset")}
-                  </button>
-                  <button className="btn btn-primary" disabled={busy || !dirty || !!err}>
-                    {busy ? t("system.thr.saving") : t("system.thr.save")}
-                  </button>
-                </div>
-              ) : (
-                <p className="small muted">{t("system.thr.adminOnly")}</p>
-              )}
+              <div className="row-end">
+                <button type="button" className="btn btn-ghost" disabled={!r.can_edit || busy || isDefault(r.thresholds, r.defaults)} onClick={() => run({ reset: true }, t("system.thr.resetDone"))}>
+                  {t("system.thr.reset")}
+                </button>
+                <button className="btn btn-primary" disabled={!r.can_edit || busy || !dirty || !!err}>
+                  {busy ? t("system.thr.saving") : t("system.thr.save")}
+                </button>
+              </div>
+              {!r.can_edit && <p className="small muted">{t("system.thr.adminOnly")}</p>}
             </form>
           </div>
         )}

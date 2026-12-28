@@ -137,7 +137,7 @@ export default function ExtScanCard({
       {err && <Alert>{err}</Alert>}
 
       {!scan ? (
-        <EmptyState kind="start" compact icon={FolderSearch} title={t("vol.scan.none")} desc={t("vol.scan.ro")} action={{ label: busy ? t("vol.scan.busy") : t("vol.scan.start"), onClick: run, disabled: busy }} />
+        <EmptyState kind="start" compact icon={FolderSearch} title={t("vol.scan.none")} desc={`${t("vol.scan.noneD")} ${t("vol.scan.ro")}`} action={{ label: busy ? t("vol.scan.busy") : t("vol.scan.start"), onClick: run, disabled: busy }} />
       ) : (
         <div className="stack">
           {!scan.complete && <Alert tone="warn">{t("vol.scan.partial")}</Alert>}
@@ -229,7 +229,7 @@ export default function ExtScanCard({
                         <span className="lfile-size mono">
                           {fmtBytes(r.bytes)}
                         </span>
-                        <button
+                        <button data-read
                           type="button"
                           className="btn btn-icon"
                           onClick={() => void copy(r.path)}

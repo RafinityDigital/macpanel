@@ -126,7 +126,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
                         {busy.has(`${en}/${n}`) ? t("db.dumping") : "Dump"}
                         <span className="sr"> {n}</span>
                       </button>
-                      <button className="btn" onClick={() => setAccess({ engine: en, name: n })}>
+                      <button data-read className="btn" onClick={() => setAccess({ engine: en, name: n })}>
                         <KeyRound size={18} aria-hidden="true" />
                         {t("db.access")}
                         <span className="sr"> {n}</span>

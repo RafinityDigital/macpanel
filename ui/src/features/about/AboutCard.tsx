@@ -29,7 +29,7 @@ export default function AboutCard({ focus }: { focus: boolean }) {
               <div className="kv-row">
                 <dt>{t("settings.about.version")}</dt>
                 <dd className="mono">{version}</dd>
-                <button type="button" className="btn btn-sm" onClick={() => void copy(`MacPanel ${version}${commit && ` (commit ${commit})`}`)}>
+                <button data-read type="button" className="btn btn-sm" onClick={() => void copy(`MacPanel ${version}${commit && ` (commit ${commit})`}`)}>
                   {state === "ok" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
                   {t(state === "ok" ? "cmd.copied" : "cmd.copy")}
                   <span className="sr"> {t("settings.about.version")}</span>

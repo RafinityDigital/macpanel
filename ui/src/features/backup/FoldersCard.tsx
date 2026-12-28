@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, Folder, FolderPlus, FolderTree } from "lucide-react";
-import { errText, get, getRole, post } from "../../api";
+import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
 import { errMsg } from "../../serverText";
@@ -16,7 +16,6 @@ interface Level { path: string; folders: { name: string; path: string; why: stri
 export default function FoldersCard({ keep }: { keep: number }) {
   const t = useT();
   const q = useLoad(() => get<{ folders: Extra[]; max: number }>("/api/backups/folders"));
-  const viewer = getRole() === "viewer";
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -36,7 +35,7 @@ export default function FoldersCard({ keep }: { keep: number }) {
       setBusy("");
     }
   };
-  const add = !viewer && rows.length > 0 && (
+  const add = rows.length > 0 && (
     <button type="button" className="btn" disabled={rows.length >= (q.data?.max ?? 0)} onClick={() => setAdding(true)}>
       <FolderPlus size={18} aria-hidden="true" /> {t("ops.bkf.add")}
     </button>
@@ -48,7 +47,7 @@ export default function FoldersCard({ keep }: { keep: number }) {
           <p className="small muted">{t("ops.bkf.intro")}</p>
           {note && <Alert tone={note.tone}>{note.text}</Alert>}
           {rows.length === 0 ? (
-            <EmptyState kind="start" compact icon={Folder} title={t("empty.bkf.t")} desc={t("empty.bkf.d")} action={viewer ? null : { label: t("ops.bkf.add"), icon: FolderPlus, onClick: () => setAdding(true) }} />
+            <EmptyState kind="start" compact icon={Folder} title={t("empty.bkf.t")} desc={t("empty.bkf.d")} action={{ label: t("ops.bkf.add"), icon: FolderPlus, onClick: () => setAdding(true) }} />
           ) : (
             <>
               <ul className="uplist">
@@ -60,11 +59,9 @@ export default function FoldersCard({ keep }: { keep: number }) {
                     </div>
                     <span className="up-ver">{r.state === "ok" ? (r.at ? fmtBytes(r.kb * 1024) : "") : <Chip tone="warn">{t("ops.bkf.out")}</Chip>}</span>
                     <div className="up-act">
-                      {!viewer && (
-                        <button type="button" className="btn" disabled={busy !== ""} onClick={() => void remove(r.path)}>
-                          {t("ops.bkf.remove")}<span className="sr"> {r.path}</span>
-                        </button>
-                      )}
+                      <button type="button" className="btn" disabled={busy !== ""} onClick={() => void remove(r.path)}>
+                        {t("ops.bkf.remove")}<span className="sr"> {r.path}</span>
+                      </button>
                     </div>
                   </li>
                 ))}

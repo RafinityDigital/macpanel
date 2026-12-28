@@ -493,7 +493,7 @@ def reg_dev(top):
     fw = top.add_parser("firewall", help="blokir/izinkan port lewat pf; helper root terpasang sekali (install), sesudahnya tanpa sudo")
     fw.add_argument("mode", choices=["status", "block", "unblock", "verify", "install", "confirm", "uninstall"])
     fw.add_argument("port", nargs="?", type=int, help="nomor port (block/unblock)")
-    fw.add_argument("--allow", choices=["tailnet", "none"], default="tailnet", help="block: tailnet tetap boleh (bawaan) atau hanya loopback")
+    fw.add_argument("--allow", choices=["tailnet", "none"], default="tailnet", help="block: Tailscale tetap boleh (bawaan) atau hanya loopback")
     fw.add_argument("--dry-run", action="store_true", help="tampilkan langkah tanpa menjalankan sudo")
     fw.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="install: baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
     fw.add_argument("--revert-after", dest="revert_after", type=int, default=0, help="block/unblock via helper: kembalikan otomatis setelah N detik kecuali `lab firewall confirm` (0-600)")
@@ -503,7 +503,7 @@ def reg_dev(top):
     un.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya mencetak rencana")
     un.add_argument("--yes", action="store_true", help="lewati pertanyaan tingkat 1-2 (tidak berlaku untuk tingkat 3)")
     un.add_argument("--with-docker-tools", action="store_true", help="tingkat 3: hapus juga colima, docker, docker-compose, lima")
-    un.add_argument("--allow-remote-cut", action="store_true", help="tingkat 4: izinkan walau sesi SSH ini lewat tailnet (sesi akan putus)")
+    un.add_argument("--allow-remote-cut", action="store_true", help="tingkat 4: izinkan walau sesi SSH ini lewat Tailscale (sesi akan putus)")
     un.add_argument("--confirm-host", default="", help="tingkat 3 non-interaktif: nama mesin")
     un.add_argument("--lang", choices=["id", "en"], default="id", help="bahasa rencana dan pesannya")
     wp = top.add_parser("warp", help="Cloudflare WARP (status, hidup/mati, mode aman), plus proxy sistem macOS dan uji IP untuk koneksi aktif").add_subparsers(dest="act", required=True)
@@ -608,19 +608,19 @@ def reg_dev(top):
     tn.add_parser("off", help="matikan dan kembalikan jaringan seperti semula")
     tn.add_parser("guard", help="satu putaran penjaga WARP (dipanggil otomatis selama WARP membawa semua aplikasi)")
     ts = top.add_parser("tailscale", help="status dan pemasangan Tailscale (tanpa --apply hanya rencana)").add_subparsers(dest="tact", required=True)
-    ts.add_parser("status", help="terpasang, daemon, dan status tailnet")
-    ts.add_parser("devices", help="perangkat di tailnet (nama, OS, IP, online) sebagai JSON; hanya baca")
+    ts.add_parser("status", help="terpasang, daemon, dan status Tailscale")
+    ts.add_parser("devices", help="perangkat di Tailscale Anda (nama, OS, IP, online) sebagai JSON; hanya baca")
     ti = ts.add_parser("install", help="rencana pemasangan (Homebrew + daemon sistem)")
     ti.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya rencana")
     for act, hlp in (
         ("start", "jalankan daemon (sudo)"),
         ("stop", "hentikan daemon (sudo; memutus akses jarak jauh)"),
         ("restart", "mulai ulang daemon (sudo)"),
-        ("down", "putuskan sambungan tailnet, daemon tetap hidup"),
+        ("down", "putuskan sambungan Tailscale, daemon tetap hidup"),
     ):
         sp = ts.add_parser(act, help=hlp)
         sp.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya rencana")
-        sp.add_argument("--allow-remote-cut", action="store_true", help="izinkan walau sesi SSH ini lewat tailnet (sesi akan putus)")
+        sp.add_argument("--allow-remote-cut", action="store_true", help="izinkan walau sesi SSH ini lewat Tailscale (sesi akan putus)")
     cl = top.add_parser("clean", help="analisis disk dan pembersihan aman (tanpa --apply hanya pratinjau)").add_subparsers(dest="cact", required=True)
     cl.add_parser("scan", help="ukur katalog lokasi dan simpan hasilnya")
     cl.add_parser("last", help="tampilkan hasil analisis terakhir")

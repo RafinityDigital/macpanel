@@ -2,6 +2,19 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.6.1 (unreleased)
+
+### Changed
+- **Read-only accounts**: buttons and fields that change something are now visible but cannot be used, on every page. Before, some were hidden and others only failed after a click. Searching, filtering, opening, copying and the settings of the own account work as before.
+- Overview: the state of the server comes first, the "Start here" card is below it.
+- Docker apps, updates, disks and Laravel suggestions: the buttons in a list have the normal style. The main color is kept for the one main action of a card or a dialog.
+- Texts say "Tailscale" or "devices on your Tailscale" instead of "tailnet". Commands and file names have not changed.
+- English: the "Package holes" tab is now "Package security".
+
+### Fixed
+- Tablets: short labels such as "Not installed" and "Failed (code 1)" no longer break into two lines.
+- Titles of empty lists no longer end with a full stop, and the activity log uses the same Indonesian word for "password" as the rest of the panel.
+
 ## 1.6.0 (28 December 2026)
 
 ### New

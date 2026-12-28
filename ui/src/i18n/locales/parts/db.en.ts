@@ -149,7 +149,7 @@ const db: Record<string, string> = {
   "db.ver.installed": "Installed",
   "db.ver.available": "Available",
   "db.ver.older": "Older (unsupported)",
-  "db.ver.none": "There is no version newer than the active one.",
+  "db.ver.none": "There is no version newer than the active one",
   "db.ver.installedHint": "Versions that are already installed need no download.",
   "db.ver.warn": "While switching, apps can only read while data is copied and verified (a write pause). Do not turn off the Mac or close MacPanel until it finishes.",
   "db.ver.safety": "Data of the old version is not deleted. On any mismatch or error the old version is started again automatically.",

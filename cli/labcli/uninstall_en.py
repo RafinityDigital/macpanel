@@ -67,7 +67,7 @@ EN = {
     "hapus pengaturan dan kredensial ~/.config/macminiops": "delete settings and credentials in ~/.config/macminiops",
     "hapus ~/MacPanel (situs, backup lama, dokumentasi, kode panel)": "delete ~/MacPanel (sites, old backups, documentation, panel code)",
     "hapus tautan {n}": "delete link {n}",
-    "hentikan tailscaled (layanan sistem; akses tailnet putus saat ini juga)": "stop tailscaled (system service; Tailscale access ends immediately)",
+    "hentikan tailscaled (layanan sistem; akses Tailscale putus saat ini juga)": "stop tailscaled (system service; Tailscale access ends immediately)",
     # what stays
     "tidak ada": "none",
     "blokir port dari jaringan rumah (port diblokir: {ports}): daemon com.macminiops.pf-block, {files}": "port blocks from the home network (blocked ports: {ports}): daemon com.macminiops.pf-block, {files}",
@@ -100,7 +100,7 @@ EN = {
     "file pribadi di luar daftar rencana": "personal files not listed in the plan",
     # plan title and notes
     "Rencana uninstall tingkat {level}: {name}": "Uninstall plan, level {level}: {name}",
-    "HANYA Tailscale dihapus (akses jarak jauh lewat tailnet berakhir)": "ONLY Tailscale is removed (remote access through Tailscale ends)",
+    "HANYA Tailscale dihapus (akses jarak jauh lewat Tailscale berakhir)": "ONLY Tailscale is removed (remote access through Tailscale ends)",
     "panel dan integrasinya (situs tetap dilayani)": "the panel and its integrations (sites are still served)",
     "panel + aplikasi bundel dihentikan (paket dan data tetap)": "the panel, and bundled apps are stopped (packages and data stay)",
     "SEMUA: paket, data, dan ~/MacPanel dihapus setelah backup terverifikasi": "EVERYTHING: packages, data, and ~/MacPanel are deleted after a verified backup",
@@ -155,7 +155,7 @@ EN = {
     "lab backup gagal": "lab backup failed",
     "op tidak dikenal: {op}": "unknown op: {op}",
     "jangan jalankan sebagai root; sudo dipanggil per langkah": "do not run this as root; sudo is called per step",
-    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac itself, or add --allow-remote-cut if you accept that.",
+    "sesi SSH ini lewat Tailscale: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac itself, or add --allow-remote-cut if you accept that.",
     "Tailscale tidak terpasang lewat Homebrew; tidak ada yang dilepas (versi aplikasi: hapus lewat Finder)": "Tailscale is not installed through Homebrew; nothing to remove (app version: delete it in Finder)",
     "{mp} tidak ada; tidak ada yang bisa dilepas": "{mp} does not exist; there is nothing to remove",
     "{mp} tidak tampak seperti instalasi MacPanel (tanpa folder server/); dibatalkan": "{mp} does not look like a MacPanel installation (no server/ folder); canceled",

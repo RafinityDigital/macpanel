@@ -50,12 +50,12 @@ export function CleanupCard({ disk, onChanged }: { disk: string; onChanged: () =
       <State loading={cfg.loading && !cfg.data} error={cfg.error} stale={!!cfg.data} onRetry={cfg.reload}>
         <p className="small muted">{t("ops.bc.desc", { disk })}</p>
         <div className="grid2">
-          <Field label={t("ops.bk.keep")} hint="1-60">{(id, h) => <input id={id} aria-describedby={h} type="number" min={1} max={60} placeholder="10" required value={k} onChange={(e) => { setKeep(e.target.value); setPlan(null); }} />}</Field>
-          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.noAgeLimit")}>{(id, h) => <input id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={dd} onChange={(e) => { setDays(e.target.value); setPlan(null); }} />}</Field>
+          <Field label={t("ops.bk.keep")} hint="1-60">{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={1} max={60} placeholder="10" required value={k} onChange={(e) => { setKeep(e.target.value); setPlan(null); }} />}</Field>
+          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.noAgeLimit")}>{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={dd} onChange={(e) => { setDays(e.target.value); setPlan(null); }} />}</Field>
         </div>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <div className="row-end">
-          <button className="btn" onClick={preview} disabled={busy || !valid}>{busy ? t("ops.bc.calculating") : t("ops.bc.preview")}</button>
+          <button data-read className="btn" onClick={preview} disabled={busy || !valid}>{busy ? t("ops.bc.calculating") : t("ops.bc.preview")}</button>
         </div>
         {plan && (
           plan.remove.length === 0 ? (
@@ -145,8 +145,8 @@ function Row({ kind, title, info, onDone }: { kind: "db" | "restore"; title: str
       <div className="list-row"><div><p>{title}</p><p className="small muted">{t("ops.items", { n: info.count })}</p></div><span className="mono">{fmtBytes(info.kb * 1024)}</span></div>
       {info.count > 0 && (
         <div className="row-form">
-          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.all")}>{(id, h) => <input id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={days} onChange={(e) => { setDays(e.target.value); setPv(null); }} />}</Field>
-          <button className="btn" onClick={check} disabled={busy || days === ""}>{t(busy ? "ops.bc.calculating" : "ops.bc.count")}</button>
+          <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.all")}>{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={days} onChange={(e) => { setDays(e.target.value); setPv(null); }} />}</Field>
+          <button data-read className="btn" onClick={check} disabled={busy || days === ""}>{t(busy ? "ops.bc.calculating" : "ops.bc.count")}</button>
           {pv && pv.days === days && pv.count > 0 && <button className="btn btn-danger-ghost" onClick={() => setConfirm(true)}>{t("ops.bc.delItems", { n: pv.count, size: fmtBytes(pv.kb * 1024) })}</button>}
         </div>
       )}

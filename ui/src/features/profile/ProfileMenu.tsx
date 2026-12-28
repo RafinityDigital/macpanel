@@ -31,7 +31,7 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
   };
   return (
     <div className="pmenu" ref={box}>
-      <button ref={btn} className="pmenu-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={t("profile.menu.aria", { name: shown })}>
+      <button data-read ref={btn} className="pmenu-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={t("profile.menu.aria", { name: shown })}>
         <Avatar name={me.user} display={me.display_name} avatar={me.avatar} size={32} />
         <span className="pmenu-name">{shown}</span>
         <ChevronDown size={16} aria-hidden="true" className="pmenu-chev" />
@@ -49,12 +49,12 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
           {/* role="menu" wraps only its items: the language choice above them is not a menuitem, and its arrow keys belong to the <select>. */}
           <div role="menu" aria-label={t("profile.menu")} onKeyDown={arrows}>
             <a role="menuitem" className="pmenu-item" href="#/profil" onClick={() => setOpen(false)}><UserRound size={18} aria-hidden="true" /> {t("profile.mine")}</a>
-            <button role="menuitem" className="pmenu-item pmenu-theme" onClick={nextTheme} aria-label={t("theme.aria", { name: themeLabel })}>
+            <button data-read role="menuitem" className="pmenu-item pmenu-theme" onClick={nextTheme} aria-label={t("theme.aria", { name: themeLabel })}>
               <ThemeIcon size={18} aria-hidden="true" /> {t("settings.theme.device")}
               <span className="pmenu-theme-val">{themeLabel}</span>
             </button>
             {role !== "operator" && <a role="menuitem" className="pmenu-item" href="#/pengaturan" onClick={() => setOpen(false)}><Settings size={18} aria-hidden="true" /> {t("profile.settings")}</a>}
-            <button role="menuitem" className="pmenu-item" onClick={() => { setOpen(false); onLogout(); }}><LogOut size={18} aria-hidden="true" /> {t("common.logout")}</button>
+            <button data-own role="menuitem" className="pmenu-item" onClick={() => { setOpen(false); onLogout(); }}><LogOut size={18} aria-hidden="true" /> {t("common.logout")}</button>
           </div>
         </div>
       )}

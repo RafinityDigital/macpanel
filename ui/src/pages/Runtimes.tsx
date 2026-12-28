@@ -143,7 +143,7 @@ export default function Runtimes({ sub = "" }: { sub?: string }) {
                           {t("dev.rt.fpmStart")}<span className="sr"> {p.version}</span>
                         </button>
                       )}
-                      <button className="btn" onClick={() => setManage(p.version)}>
+                      <button data-read className="btn" onClick={() => setManage(p.version)}>
                         <Settings2 size={18} aria-hidden="true" />
                         {t("dev.rt.manage")}<span className="sr"> PHP {p.version}</span>
                       </button>

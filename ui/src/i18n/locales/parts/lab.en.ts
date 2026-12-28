@@ -624,7 +624,7 @@ const lab: Record<string, string> = {
   "lab.sysinfo.protected_development_process_stop_apps": "'{a}' is protected or not a development process; stop it from the Apps page or the terminal",
   "lab.tailscale.run_as_root_sudo_called": "do not run this as root; sudo is called step by step",
   "lab.tailscale.tailscale_installed_homebrew_install_first": "Tailscale is not installed with Homebrew. Install it first: lab tailscale install",
-  "lab.tailscale.ssh_session_goes_through_tailnet": "this SSH session goes through the tailnet; this command ends it and you cannot sign in remotely again. Run it at the Mac itself, or add --allow-remote-cut if you accept that.",
+  "lab.tailscale.ssh_session_goes_through_tailnet": "this SSH session goes through Tailscale; this command ends it and you cannot sign in remotely again. Run it at the Mac itself, or add --allow-remote-cut if you accept that.",
   "lab.tailscale.managed_by_its_app": "Tailscale on this Mac comes from Tailscale.app; sign in, turn it on or turn it off in the app. The Homebrew package is not installed next to it",
   "lab.update.used_pinned_which_no_rebuilt": "{a} ({b}used by pinned {c}, which has no rebuilt version yet)",
   "lab.update.npm_app_unknown_must_upgraded": "npm app {a} is unknown or must not be upgraded from here",

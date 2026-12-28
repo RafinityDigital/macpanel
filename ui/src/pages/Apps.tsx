@@ -141,7 +141,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
                           {s.installed && !s.ctl && <span className="small muted">{t("apps.external")}</span>}
                           {!s.installed && !s.optional && (s.id in PART_OF_SVC ? <InstallButton svc={s.id} label={s.label} onPick={setPart} /> : <span className="small muted">{t("apps.noInstall")}</span>)}
                           {s.installed && s.has_log && (
-                            <button className="btn btn-sm" onClick={() => setLog(s)}>
+                            <button data-read className="btn btn-sm" onClick={() => setLog(s)}>
                               <ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {s.label}</span>
                             </button>
                           )}

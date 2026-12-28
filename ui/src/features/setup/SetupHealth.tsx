@@ -71,7 +71,7 @@ export default function SetupHealth() {
         title={t("setup.health.title")}
         desc={t("setup.health.desc")}
         action={
-          <button type="button" className="btn" disabled={busy} onClick={() => void act(() => get(`/api/setup/check?fresh=1&lang=${currentLang()}`))}>
+          <button data-read type="button" className="btn" disabled={busy} onClick={() => void act(() => get(`/api/setup/check?fresh=1&lang=${currentLang()}`))}>
             <RefreshCw size={18} aria-hidden="true" />
             {busy ? t("setup.checking") : t("setup.again")}
           </button>
@@ -90,7 +90,7 @@ export default function SetupHealth() {
                 <ul className="setup-list">{g.rows.map((c) => <Row key={c.id} c={c} admin={admin} />)}</ul>
               </Card>
             ))}
-            {admin && q.data.hidden && steps(all).length > 0 && (
+            {q.data.hidden && steps(all).length > 0 && (
               <p className="small muted">
                 {t("setup.card.hidden")}{" "}
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act(() => post("/api/setup/card", { hidden: false }))}>{t("setup.card.show")}</button>

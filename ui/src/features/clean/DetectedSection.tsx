@@ -35,7 +35,7 @@ export function DetectedList({ rows, wl, picked, busy, toggle, pick, onProtect }
       <ListSearch lv={lv} label={t("system.cl.det.search")} hint={t("system.cl.det.searchHint")} minItems={9} />
       {small.length > 0 && (
         <label className="check">
-          <input type="checkbox" checked={showSmall} onChange={(e) => setShowSmall(e.target.checked)} />
+          <input data-read type="checkbox" checked={showSmall} onChange={(e) => setShowSmall(e.target.checked)} />
           {t("system.cl.det.showSmall", { n: small.length, size: fmtBytes(small.reduce((a, r) => a + r.bytes, 0)) })}
         </label>
       )}

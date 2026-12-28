@@ -91,7 +91,7 @@ function Form({ engine }: { engine: string }) {
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
         <div className="row-end">
           {isMy && (
-            <button type="button" className="btn" onClick={openSlow}>
+            <button data-read type="button" className="btn" onClick={openSlow}>
               {t("db.cfg.slowBtn")}
             </button>
           )}

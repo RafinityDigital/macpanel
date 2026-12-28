@@ -15,7 +15,7 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 - Ponsel atau laptop baru menampilkan peringatan sertifikat? Lihat "Membuka situs dari iPhone atau iPad" di bab Website.
 
 ## Langkah pertama
-Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menampilkan langkah berikutnya beserta tombolnya. Contoh lengkap dari panel kosong sampai situs terbuka ada di bab Mulai cepat. Urutannya:
+Selama ada yang belum beres, kartu **Mulai di sini** di **Ringkasan**, di bawah status server, menampilkan langkah berikutnya beserta tombolnya. Contoh lengkap dari panel kosong sampai situs terbuka ada di bab Mulai cepat. Urutannya:
 1. **PHP dan database.** Bila pemasang dijalankan tanpa paket yang disarankan, pasang PHP di menu **Runtime** dan mesin database di menu **Database**.
 2. **Situs pertama.** Di menu **Website**, pakai **Tambah situs** untuk folder yang sudah ada, atau **Pasang cepat** untuk proyek Laravel, WordPress, Go, Python, atau Next.js baru. Alamatnya `https://<nama>.lab`.
 3. **Database.** Di menu **Database**, tekan **Buat database**. Kata sandinya bisa ditulis langsung ke `.env` proyek.
@@ -94,7 +94,7 @@ Panel tidak berjalan sebagai root. Beberapa fitur meminta kata sandi login Mac u
 
 Dari panel yang masih kosong sampai situs Laravel terbuka di browser. Semua langkah dikerjakan dari panel, kecuali DNS dan sertifikat (langkah 3) yang memakai Terminal Mac satu kali.
 
-Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menampilkan langkah yang sama, dan tombolnya membawa Anda ke tempatnya. Langkah yang sudah beres tidak tampil lagi, jadi ikuti saja dari yang paling atas.
+Selama ada yang belum beres, kartu **Mulai di sini** di **Ringkasan**, di bawah status server, menampilkan langkah yang sama, dan tombolnya membawa Anda ke tempatnya. Langkah yang sudah beres tidak tampil lagi, jadi ikuti saja dari yang paling atas.
 
 ## 1. Pasang PHP dan Composer
 1. Buka **Runtime**.
@@ -235,7 +235,7 @@ Klik nama situs untuk membuka tab:
 | Tab | Fungsi |
 |---|---|
 | Umum | Versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
-| Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
+| Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas Tailscale tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
 | Trafik | Kunjungan hari ini sampai 1 tahun: halaman dibuka, pengunjung, asal, negara, browser, bot, galat, halaman terlambat dan yang gagal, dan permintaan terbaru. Semua situs sekaligus: menu **Analitik** |
@@ -742,7 +742,7 @@ Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** mengh
 ## Konektivitas
 Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengukur satu kali per menit, disimpan 7 hari:
 
-- **Tailscale**: status (Tersambung, Berhenti, Perlu login), apakah Mac ini online di tailnet, dan jumlah perangkat lain yang online. Berhenti atau tidak online berarti akses jarak jauh ke Mac ini terputus.
+- **Tailscale**: status (Tersambung, Berhenti, Perlu login), apakah Mac ini online di Tailscale, dan jumlah perangkat lain yang online. Berhenti atau tidak online berarti akses jarak jauh ke Mac ini terputus.
 - **Internet**: waktu bolak-balik satu permintaan HTTPS kecil ke dua server publik (`1.1.1.1` dan `8.8.8.8`). Internet dianggap terputus hanya bila keduanya gagal.
 - **DNS**: apakah nama lokal (domain panel) dan satu nama publik dijawab.
 - Persen ketersediaan dihitung dari sampel yang ada, bukan dari waktu: bila panel sendiri mati, itu tidak dihitung sebagai internet turun. Pengukuran yang gagal dijalankan tidak pernah ditulis sebagai "mati".
@@ -831,7 +831,7 @@ Kartu **Terbuka ke jaringan rumah** di **Sistem > Firewall & port** (ringkasanny
 - Peringatan muncul bila layanan yang sama terlihat terbuka 2 kali berturut-turut (sekitar 10 menit), supaya layanan yang baru naik tidak langsung memicu alarm. Peringatan ikut dikirim ke notifikasi ponsel bila itu dinyalakan. Port yang menyimpan data (database, Redis, Memcached) dinilai "penting", yang lain "perhatian".
 - Layanan bawaan macOS (AirPlay, Continuity, dan sejenisnya) ditandai "Bagian macOS" dan tidak memicu peringatan.
 - **SSH (port 22)** ikut tercantum. Tidak ada aturan yang memblokirnya dari jaringan rumah, dan itu disengaja; yang menjaga adalah login dengan kunci. Kartu **Login SSH** di tab yang sama menunjukkan apakah kata sandi, root, dan kode interaktif ditolak.
-- **Yang ditandai wajar**: layanan yang memang sengaja terbuka (misalnya nginx, yang menjawab tetapi menolak perangkat di luar tailnet) dicatat menurut nama proses dan portnya. Tombol **Tandai wajar** menambahkan, **Cabut tanda** menghapus. Ini hanya mengubah peringatan, tidak menutup port; untuk menutup, tekan **Blokir** di barisnya atau ikat layanannya ke 127.0.0.1. Hanya admin yang dapat mengubah, dan setiap perubahan tercatat di Aktivitas.
+- **Yang ditandai wajar**: layanan yang memang sengaja terbuka (misalnya nginx, yang menjawab tetapi menolak perangkat di luar Tailscale Anda) dicatat menurut nama proses dan portnya. Tombol **Tandai wajar** menambahkan, **Cabut tanda** menghapus. Ini hanya mengubah peringatan, tidak menutup port; untuk menutup, tekan **Blokir** di barisnya atau ikat layanannya ke 127.0.0.1. Hanya admin yang dapat mengubah, dan setiap perubahan tercatat di Aktivitas.
 - **Batas yang perlu diketahui**: nama proses hanya terlihat untuk layanan milik pengguna ini. Layanan milik sistem (misalnya SSH dan Screen Sharing) ditemukan dari sambungan ke port 1 sampai 1024 serta beberapa port penting, dan namanya ditebak dari nomor port. Port di atas 1024 milik sistem tidak ditemukan. Pemeriksaan ini mengirim sambungan singkat ke port-port itu setiap 5 menit, yang dapat tercatat di log layanan terkait.
 - Dari Terminal: `lab sys exposure` menampilkan hasil mentah (JSON).
 - **Memblokir port dari jaringan rumah**: tekan **Blokir** di baris layanannya, lalu setujui. Barisnya berubah menjadi "Diblokir" setelah aturannya berlaku. Untuk port lain, atau untuk memblokir perangkat Tailscale juga, pakai **Tambah aturan** di kartu **Port yang diblokir**. **Hapus aturan** membukanya lagi.
@@ -1086,21 +1086,21 @@ Pada login lengkap, centang **Percayai perangkat ini**. Perangkat itu lalu cukup
 ## Halaman Keamanan
 Menu **Keamanan** (grup Sistem) memuat empat kartu. Profil hanya menautkan ke sini.
 
-**Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi, nama perangkat di tailnet bila dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini**; untuk mengakhirinya gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir, dan tercatat di Aktivitas.
+**Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi, nama perangkat di Tailscale Anda bila dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini**; untuk mengakhirinya gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir, dan tercatat di Aktivitas.
 
 Di bawah daftar, admin memilih **Keluar sendiri setelah**: 15 menit, 30 menit (bawaan), 1 jam, 4 jam, atau 12 jam. Pilihan ini berlaku untuk semua akun, langsung juga untuk sesi yang sedang berjalan, dan meminta kata sandi ulang.
 
-**Riwayat login.** Catatan 90 hari terakhir dari jejak audit: berhasil (kata sandi + 2FA, tanpa 2FA, atau perangkat tepercaya), kata sandi salah, kode 2FA salah, diblokir karena terlalu banyak percobaan, dan keluar. Saring menurut hasil; daftar dimuat per 25 catatan. Tiap baris menampilkan waktu, hasil, nama akun yang dicoba, IP beserta nama perangkat tailnet, dan browser. Admin melihat semua akun, termasuk nama akun yang dicoba tetapi tidak ada; akun hanya-baca melihat riwayatnya sendiri. Catatan lama (sebelum fitur ini) tidak punya data browser dan menampilkan `-`.
+**Riwayat login.** Catatan 90 hari terakhir dari jejak audit: berhasil (kata sandi + 2FA, tanpa 2FA, atau perangkat tepercaya), kata sandi salah, kode 2FA salah, diblokir karena terlalu banyak percobaan, dan keluar. Saring menurut hasil; daftar dimuat per 25 catatan. Tiap baris menampilkan waktu, hasil, nama akun yang dicoba, IP beserta nama perangkat Tailscale, dan browser. Admin melihat semua akun, termasuk nama akun yang dicoba tetapi tidak ada; akun hanya-baca melihat riwayatnya sendiri. Catatan lama (sebelum fitur ini) tidak punya data browser dan menampilkan `-`.
 
 **Perangkat tepercaya.** Sama seperti di atas: cabut satu atau semua.
 
-**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat tailnet yang dicentang; perangkat lain di tailnet mendapat 403 dari nginx. Mac ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
+**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat Tailscale yang dicentang; perangkat lain di Tailscale Anda mendapat 403 dari nginx. Mac ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
 - Perangkat yang sedang Anda pakai tidak bisa dicabut dari daftar (supaya tidak terkunci), dan daftar tidak boleh kosong.
 - Menyimpan meminta kata sandi ulang. Berkas lama disimpan sebagai cadangan bertanggal di folder nginx (10 terbaru), daftar baru ditulis atomik, lalu `nginx -t` dan reload dijalankan. Bila salah satunya gagal, berkas lama dipulihkan otomatis.
 - Perubahan tercatat di Aktivitas (`panel_access_set`, atau `panel_access_enable` saat pertama diaktifkan).
-- Bila panel masih memakai pembatas tailnet umum, kartu berstatus **Belum aktif**: semua perangkat tailnet tercentang, dan tombol **Aktifkan** mengganti pembatas di config panel dengan daftar ini (dengan penjagaan yang sama).
-- Bila daftar perangkat tailnet tidak terbaca, atau config panel tidak dikenali, kartu hanya menampilkan keadaan dan tidak mengubah apa pun.
-- Alamat di daftar yang bukan perangkat tailnet saat ini (mis. perangkat yang sudah dihapus dari tailnet) tampil terpisah dan bisa dipertahankan atau dibuang.
+- Bila panel masih memakai pembatas Tailscale umum, kartu berstatus **Belum aktif**: semua perangkat di Tailscale Anda tercentang, dan tombol **Aktifkan** mengganti pembatas di config panel dengan daftar ini (dengan penjagaan yang sama).
+- Bila daftar perangkat Tailscale tidak terbaca, atau config panel tidak dikenali, kartu hanya menampilkan keadaan dan tidak mengubah apa pun.
+- Alamat di daftar yang bukan perangkat di Tailscale Anda saat ini (mis. perangkat yang sudah dihapus dari Tailscale) tampil terpisah dan bisa dipertahankan atau dibuang.
 
 ### Peringatan login
 Peringatan muncul di tombol **Peringatan** pada bilah atas dan, bila notifikasi aktif, dikirim ke ponsel:
@@ -1113,7 +1113,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 ## Peran
 - **Admin**: semua aksi.
 - **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
-- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
+- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Tombol dan isian yang mengubah sesuatu tetap terlihat, tetapi tidak bisa ditekan; alasannya ada di spanduk atas halaman. Mencari, menyaring, membuka, menyalin, dan memuat ulang tetap bisa. Akun hanya-baca tetap dapat mengelola akunnya sendiri: profil, kata sandi, 2FA, sesi, dan perangkat tepercaya.
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):
@@ -1261,7 +1261,7 @@ Semua di tingkat 2, lalu paket Homebrew bundel, data database, CA mkcert, `~/.co
 
 ```
 lab firewall block 8080 --dry-run   # lihat langkahnya, tanpa mengubah apa pun
-lab firewall block 8080             # tutup (loopback dan tailnet tetap boleh)
+lab firewall block 8080             # tutup (loopback dan Tailscale tetap boleh)
 lab firewall block 8080 --allow none  # tutup, hanya loopback yang boleh
 lab firewall status                 # daftar port yang diblokir dan mana yang aktif di kernel
 lab firewall verify                 # bukti aturan benar-benar aktif di kernel
@@ -1275,7 +1275,7 @@ lab firewall confirm                # tahan perubahan yang menunggu pengembalian
 - **Mencopot helper**: `lab firewall uninstall` (atau **Hapus helper dan semua aturan** di kartu yang sama) menghapus helper dan semua aturan tanpa `sudo`, jadi port yang diblokir terbuka lagi. Tanpa helper, `block` dan `unblock` tetap bisa dipakai di Terminal dan meminta `sudo` di tiap langkah.
 - **Batas helper**: hanya mengubah daftar port (blokir dari LAN atau blokir total), tidak menerima perintah lain, dan hanya menjawab pengguna yang memasangnya. Panel sendiri tidak memegang hak root.
 - **Perlindungan**: port 22 (SSH) tidak bisa diblokir. Port penting (53, 80, 443, 9100, 9101, 41641) hanya boleh diblokir dari LAN, bukan total. Blokir total lewat panel otomatis dibatalkan setelah 60 detik kecuali dikonfirmasi, supaya Anda tidak terkunci.
-- Aturan dimuat ulang otomatis saat boot oleh LaunchDaemon. Saat boot, port ditutup lebih dulu lalu **menunggu Tailscale tanpa batas waktu**; begitu Tailscale siap, izin tailnet dipasang otomatis. Perubahan daftar port langsung dimuat tanpa memulai ulang Mac.
+- Aturan dimuat ulang otomatis saat boot oleh LaunchDaemon. Saat boot, port ditutup lebih dulu lalu **menunggu Tailscale tanpa batas waktu**; begitu Tailscale siap, izin Tailscale dipasang otomatis. Perubahan daftar port langsung dimuat tanpa memulai ulang Mac.
 - Konfigurasi pf yang ada dicadangkan (`.bak.<waktu>`) dan sintaks aturan diuji sebelum diganti.
 - Menguji dari Mac ini lewat IP LAN tidak membuktikan port tertutup (sambungan lokal lewat loopback). Ujilah dari perangkat lain di jaringan yang sama.
 
@@ -1320,7 +1320,7 @@ lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [
 
 ### Apache (opsional, untuk `.htaccess`)
 
-nginx tetap menjadi pintu depan (HTTPS dan pembatasan tailnet). Situs bertipe Apache dilayani Apache di `127.0.0.1:8080`, yang tidak bisa dijangkau dari jaringan.
+nginx tetap menjadi pintu depan (HTTPS dan pembatasan Tailscale). Situs bertipe Apache dilayani Apache di `127.0.0.1:8080`, yang tidak bisa dijangkau dari jaringan.
 
 ```
 lab app install httpd              # pasang Apache dari Homebrew (belum menyala)
@@ -1632,14 +1632,14 @@ macOS memakai RAM kosong sebagai cache berkas, jadi angka "terpakai" yang tinggi
 
 Dari luar rumah, panel dan SSH dijangkau lewat Tailscale, jadi Tailscale diperlakukan terpisah dari tingkat 1-3.
 
-- `lab tailscale status`: terpasang atau tidak, daemon sistem, dan status tailnet. Hanya membaca.
-- `lab tailscale devices`: perangkat di tailnet (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.
-- `lab tailscale install`: rencana pemasangan (paket Homebrew + daemon sistem yang hidup sejak boot). Tambahkan `--apply` untuk menjalankan. Langkah `sudo` dipanggil per langkah dengan perintah tetap. Login ke tailnet (`tailscale up`) membuka browser dan **harus Anda lakukan sendiri**; tidak pernah dijalankan otomatis.
-- `lab tailscale start|stop|restart --apply`: menjalankan, menghentikan, atau memulai ulang daemon (layanan sistem, butuh sudo). `lab tailscale down --apply`: keluar dari tailnet tanpa menghentikan daemon. Tanpa `--apply` hanya rencana. `stop` dan `down` memutus akses jarak jauh, jadi menolak berjalan dari sesi SSH yang lewat tailnet kecuali dengan `--allow-remote-cut`.
+- `lab tailscale status`: terpasang atau tidak, daemon sistem, dan status Tailscale. Hanya membaca.
+- `lab tailscale devices`: perangkat di Tailscale Anda (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.
+- `lab tailscale install`: rencana pemasangan (paket Homebrew + daemon sistem yang hidup sejak boot). Tambahkan `--apply` untuk menjalankan. Langkah `sudo` dipanggil per langkah dengan perintah tetap. Login ke Tailscale (`tailscale up`) membuka browser dan **harus Anda lakukan sendiri**; tidak pernah dijalankan otomatis.
+- `lab tailscale start|stop|restart --apply`: menjalankan, menghentikan, atau memulai ulang daemon (layanan sistem, butuh sudo). `lab tailscale down --apply`: keluar dari Tailscale tanpa menghentikan daemon. Tanpa `--apply` hanya rencana. `stop` dan `down` memutus akses jarak jauh, jadi menolak berjalan dari sesi SSH yang lewat Tailscale kecuali dengan `--allow-remote-cut`.
 - Bila Tailscale dipasang sebagai aplikasi (Tailscale.app), perintah yang mengubahnya ditolak: login, sambungan, dan nyala otomatisnya diatur di aplikasi itu.
 - `lab uninstall --level 4`: melepas **hanya** Tailscale (hentikan daemon, hapus paket). Panel, situs, database, backup, dan `/etc/resolver` tidak diubah. Tanpa `--apply` hanya rencana.
 
-Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak berjalan dari sesi SSH yang masuk lewat tailnet (sesi akan putus di tengah jalan) kecuali `--allow-remote-cut`, dan meminta Anda mengetik ulang nama mesin. Perangkat tetap tercatat di admin console Tailscale sampai Anda menghapusnya di sana. Versi aplikasi (bukan Homebrew) dilepas lewat Finder.
+Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak berjalan dari sesi SSH yang masuk lewat Tailscale (sesi akan putus di tengah jalan) kecuali `--allow-remote-cut`, dan meminta Anda mengetik ulang nama mesin. Perangkat tetap tercatat di admin console Tailscale sampai Anda menghapusnya di sana. Versi aplikasi (bukan Homebrew) dilepas lewat Finder.
 
 # Pemecahan masalah
 
@@ -1854,7 +1854,7 @@ Tab **Aplikasi** adalah katalog aplikasi Docker siap pasang, mirip toko aplikasi
 
 ScopeWeaver juga ada di katalog. Ia dibangun dari kode sumber, bukan image jadi.
 
-Aplikasi di tabel memakai image jadi. Port semua aplikasi hanya di `127.0.0.1`, dan situsnya `https://<nama>.lab` hanya terbuka lewat tailnet. Kata sandi dan kunci dibuat acak saat pemasangan dan ditulis ke `.env` aplikasi (mode 600). Catatan khusus tiap aplikasi (login pertama, port tambahan) tampil di dialog Pasang dan di kartu setelah berjalan.
+Aplikasi di tabel memakai image jadi. Port semua aplikasi hanya di `127.0.0.1`, dan situsnya `https://<nama>.lab` hanya terbuka lewat Tailscale. Kata sandi dan kunci dibuat acak saat pemasangan dan ditulis ke `.env` aplikasi (mode 600). Catatan khusus tiap aplikasi (login pertama, port tambahan) tampil di dialog Pasang dan di kartu setelah berjalan.
 
 Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portainer, Dozzle) karena setara akses root; kebijakan keamanan panel menolak mount `docker.sock`. Daftar dan log container sudah ada di tab Container. MinIO juga tidak ada karena image resminya sudah dihentikan pembuatnya; RustFS dipakai sebagai penggantinya.
 
@@ -1923,7 +1923,7 @@ Hanya satu cakupan yang berlaku. Bila **Semua aplikasi** menyala, ia yang menent
 
 ### Proxy sistem macOS
 
-Pada cakupan pertama, sakelar mengarahkan aplikasi yang mengikuti pengaturan proxy macOS (umumnya Chrome, Safari, dan browser Chromium lain) ke koneksi yang dipilih. **Bawaan mati.** Alamat lokal, jaringan rumah, tailnet, dan domain `.lab` dikecualikan (bypass) supaya panel dan situs lokal tetap terbuka. Pengaturan proxy lama (termasuk proxy kantor) disimpan dan dikembalikan persis saat dimatikan.
+Pada cakupan pertama, sakelar mengarahkan aplikasi yang mengikuti pengaturan proxy macOS (umumnya Chrome, Safari, dan browser Chromium lain) ke koneksi yang dipilih. **Bawaan mati.** Alamat lokal, jaringan rumah, Tailscale, dan domain `.lab` dikecualikan (bypass) supaya panel dan situs lokal tetap terbuka. Pengaturan proxy lama (termasuk proxy kantor) disimpan dan dikembalikan persis saat dimatikan.
 
 Sakelar terkunci selama belum ada koneksi yang dipilih, atau koneksi yang dipilih belum tersambung.
 
@@ -1997,7 +1997,7 @@ Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi
 
 **Sertifikat.** Sertifikat server selalu diperiksa. Bila akun meminta sebaliknya (`allowInsecure`, `skip-cert-verify`), panel berhenti dan bertanya dulu. Untuk server bersertifikat sendiri, sertakan sidik jarinya (SHA-256, 64 angka heksadesimal): `fingerprint` di YAML, atau `pcs=` di tautan Trojan/VLESS dan `pinSHA256=` di tautan Hysteria2. Dengan sidik jari, hanya sertifikat itu yang diterima.
 
-**Yang diambil dari langganan hanya daftar servernya**, dengan isian yang dikenal. Aturan, DNS, TUN, skrip, dan pengaturan lain diabaikan. Server yang menunjuk ke Mac ini ditolak; alamat jaringan pribadi atau tailnet hanya diterima dari akun yang Anda tempel sendiri. Langganan harus https, kecuali Anda menyetujui http. Batasnya 600 server dan 5 MB.
+**Yang diambil dari langganan hanya daftar servernya**, dengan isian yang dikenal. Aturan, DNS, TUN, skrip, dan pengaturan lain diabaikan. Server yang menunjuk ke Mac ini ditolak; alamat jaringan pribadi atau Tailscale hanya diterima dari akun yang Anda tempel sendiri. Langganan harus https, kecuali Anda menyetujui http. Batasnya 600 server dan 5 MB.
 
 **Rahasia.** Akun dan URL langganan disimpan di berkas izin 600, tidak ditampilkan lagi, dan tidak masuk argumen proses, log, atau catatan aktivitas. Panel hanya menampilkan nama server, jenis, dan alamat tersamar.
 
@@ -2047,7 +2047,7 @@ Selama proxy dimatikan penjaga, peringatan muncul di lonceng semua halaman, kecu
 
 Bawaannya mati. Selama menyala, penjaga **tidak** mematikan proxy sistem saat koneksinya mati. Proxy sistem tetap menunjuk ke koneksi itu, jadi aplikasi yang mengikutinya kehilangan internet, bukan keluar tanpa proxy.
 
-Saat menahan, Status menulis "Internet ditahan" dengan tiga pilihan: **Sambungkan lagi**, **Pilih koneksi lain**, atau **Matikan proxy** (aplikasi lalu keluar tanpa proxy). Peringatannya juga muncul di lonceng. Alamat lokal, jaringan rumah, tailnet, dan `.lab` tetap langsung.
+Saat menahan, Status menulis "Internet ditahan" dengan tiga pilihan: **Sambungkan lagi**, **Pilih koneksi lain**, atau **Matikan proxy** (aplikasi lalu keluar tanpa proxy). Peringatannya juga muncul di lonceng. Alamat lokal, jaringan rumah, Tailscale, dan `.lab` tetap langsung.
 
 | Kejadian | Yang terjadi |
 |---|---|
@@ -2144,7 +2144,7 @@ Kartu **DNS terenkripsi** di **Sistem > DNS** memasang rantai lokal: resolver ma
 - **Mematikan:** satu tombol, tanpa kata sandi. DNS tiap layanan jaringan dikembalikan persis seperti semula (termasuk "otomatis").
 - **Uji pencegatan:** membandingkan resolver yang terlihat situs luar lewat DNS biasa dan lewat DoH. "Dicegat" berarti resolvernya berbeda dan tidak memperkenalkan diri sebagai penyedia yang dituju. Bila salah satu jalur tidak menjawab, hasilnya "belum bisa disimpulkan", bukan tebakan. Selama **Semua aplikasi** menyala tidak ada yang perlu diuji, karena DNS biasa pun dijawab lewat koneksi.
 
-Batas yang perlu diketahui: operator tetap bisa melihat bahwa Anda memakai DNS terenkripsi, hanya namanya yang tidak terbaca; penyedia DoH yang Anda pilih bisa melihat nama yang dicari; dan dnsmasq juga meneruskan nama non-`.lab` ke DoH bagi perangkat yang memakainya sebagai DNS lewat tailnet. Situs uji bisa menampilkan resolver lama beberapa saat karena cache.
+Batas yang perlu diketahui: operator tetap bisa melihat bahwa Anda memakai DNS terenkripsi, hanya namanya yang tidak terbaca; penyedia DoH yang Anda pilih bisa melihat nama yang dicari; dan dnsmasq juga meneruskan nama non-`.lab` ke DoH bagi perangkat yang memakainya sebagai DNS lewat Tailscale. Situs uji bisa menampilkan resolver lama beberapa saat karena cache.
 
 ## Aplikasi Docker (lewat Terminal)
 

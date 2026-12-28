@@ -86,7 +86,7 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		return
 	}
 	if !in.Ack {
-		core.WriteError(w, 400, "centang konfirmasi: situs ini akan terjangkau dari internet lewat alamat acak, tanpa batas tailnet")
+		core.WriteError(w, 400, "centang konfirmasi: situs ini akan terjangkau dari internet lewat alamat acak, bukan hanya dari Tailscale")
 		return
 	}
 	if in.TTL == 0 && !in.Forever {

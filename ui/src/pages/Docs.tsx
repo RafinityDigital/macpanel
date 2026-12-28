@@ -52,7 +52,7 @@ function CodeBlock({ code }: { code: string }) {
     <>
       <div className="docs-code">
         <pre className="mono docs-pre"><code>{code}</code></pre>
-        <button type="button" className="btn btn-sm docs-copy" onClick={() => void copy(code)}>
+        <button data-read type="button" className="btn btn-sm docs-copy" onClick={() => void copy(code)}>
           {state === "ok" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           <span>{t(state === "ok" ? "ops.dc.copied" : "ops.dc.copy")}</span>
         </button>
@@ -222,7 +222,7 @@ export default function Docs({ sub }: { sub: string }) {
     <ul className={cls}>
       {heads.map((h) => (
         <li key={h.id} className={h.level === 3 ? "sub" : ""}>
-          <button type="button" aria-current={active === h.id ? "location" : undefined} onClick={() => jump(h.id)}>{h.text}</button>
+          <button data-read type="button" aria-current={active === h.id ? "location" : undefined} onClick={() => jump(h.id)}>{h.text}</button>
         </li>
       ))}
     </ul>

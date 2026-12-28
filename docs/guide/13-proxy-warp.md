@@ -23,7 +23,7 @@ Hanya satu cakupan yang berlaku. Bila **Semua aplikasi** menyala, ia yang menent
 
 ### Proxy sistem macOS
 
-Pada cakupan pertama, sakelar mengarahkan aplikasi yang mengikuti pengaturan proxy macOS (umumnya Chrome, Safari, dan browser Chromium lain) ke koneksi yang dipilih. **Bawaan mati.** Alamat lokal, jaringan rumah, tailnet, dan domain `.lab` dikecualikan (bypass) supaya panel dan situs lokal tetap terbuka. Pengaturan proxy lama (termasuk proxy kantor) disimpan dan dikembalikan persis saat dimatikan.
+Pada cakupan pertama, sakelar mengarahkan aplikasi yang mengikuti pengaturan proxy macOS (umumnya Chrome, Safari, dan browser Chromium lain) ke koneksi yang dipilih. **Bawaan mati.** Alamat lokal, jaringan rumah, Tailscale, dan domain `.lab` dikecualikan (bypass) supaya panel dan situs lokal tetap terbuka. Pengaturan proxy lama (termasuk proxy kantor) disimpan dan dikembalikan persis saat dimatikan.
 
 Sakelar terkunci selama belum ada koneksi yang dipilih, atau koneksi yang dipilih belum tersambung.
 
@@ -97,7 +97,7 @@ Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi
 
 **Sertifikat.** Sertifikat server selalu diperiksa. Bila akun meminta sebaliknya (`allowInsecure`, `skip-cert-verify`), panel berhenti dan bertanya dulu. Untuk server bersertifikat sendiri, sertakan sidik jarinya (SHA-256, 64 angka heksadesimal): `fingerprint` di YAML, atau `pcs=` di tautan Trojan/VLESS dan `pinSHA256=` di tautan Hysteria2. Dengan sidik jari, hanya sertifikat itu yang diterima.
 
-**Yang diambil dari langganan hanya daftar servernya**, dengan isian yang dikenal. Aturan, DNS, TUN, skrip, dan pengaturan lain diabaikan. Server yang menunjuk ke Mac ini ditolak; alamat jaringan pribadi atau tailnet hanya diterima dari akun yang Anda tempel sendiri. Langganan harus https, kecuali Anda menyetujui http. Batasnya 600 server dan 5 MB.
+**Yang diambil dari langganan hanya daftar servernya**, dengan isian yang dikenal. Aturan, DNS, TUN, skrip, dan pengaturan lain diabaikan. Server yang menunjuk ke Mac ini ditolak; alamat jaringan pribadi atau Tailscale hanya diterima dari akun yang Anda tempel sendiri. Langganan harus https, kecuali Anda menyetujui http. Batasnya 600 server dan 5 MB.
 
 **Rahasia.** Akun dan URL langganan disimpan di berkas izin 600, tidak ditampilkan lagi, dan tidak masuk argumen proses, log, atau catatan aktivitas. Panel hanya menampilkan nama server, jenis, dan alamat tersamar.
 
@@ -147,7 +147,7 @@ Selama proxy dimatikan penjaga, peringatan muncul di lonceng semua halaman, kecu
 
 Bawaannya mati. Selama menyala, penjaga **tidak** mematikan proxy sistem saat koneksinya mati. Proxy sistem tetap menunjuk ke koneksi itu, jadi aplikasi yang mengikutinya kehilangan internet, bukan keluar tanpa proxy.
 
-Saat menahan, Status menulis "Internet ditahan" dengan tiga pilihan: **Sambungkan lagi**, **Pilih koneksi lain**, atau **Matikan proxy** (aplikasi lalu keluar tanpa proxy). Peringatannya juga muncul di lonceng. Alamat lokal, jaringan rumah, tailnet, dan `.lab` tetap langsung.
+Saat menahan, Status menulis "Internet ditahan" dengan tiga pilihan: **Sambungkan lagi**, **Pilih koneksi lain**, atau **Matikan proxy** (aplikasi lalu keluar tanpa proxy). Peringatannya juga muncul di lonceng. Alamat lokal, jaringan rumah, Tailscale, dan `.lab` tetap langsung.
 
 | Kejadian | Yang terjadi |
 |---|---|
@@ -244,7 +244,7 @@ Kartu **DNS terenkripsi** di **Sistem > DNS** memasang rantai lokal: resolver ma
 - **Mematikan:** satu tombol, tanpa kata sandi. DNS tiap layanan jaringan dikembalikan persis seperti semula (termasuk "otomatis").
 - **Uji pencegatan:** membandingkan resolver yang terlihat situs luar lewat DNS biasa dan lewat DoH. "Dicegat" berarti resolvernya berbeda dan tidak memperkenalkan diri sebagai penyedia yang dituju. Bila salah satu jalur tidak menjawab, hasilnya "belum bisa disimpulkan", bukan tebakan. Selama **Semua aplikasi** menyala tidak ada yang perlu diuji, karena DNS biasa pun dijawab lewat koneksi.
 
-Batas yang perlu diketahui: operator tetap bisa melihat bahwa Anda memakai DNS terenkripsi, hanya namanya yang tidak terbaca; penyedia DoH yang Anda pilih bisa melihat nama yang dicari; dan dnsmasq juga meneruskan nama non-`.lab` ke DoH bagi perangkat yang memakainya sebagai DNS lewat tailnet. Situs uji bisa menampilkan resolver lama beberapa saat karena cache.
+Batas yang perlu diketahui: operator tetap bisa melihat bahwa Anda memakai DNS terenkripsi, hanya namanya yang tidak terbaca; penyedia DoH yang Anda pilih bisa melihat nama yang dicari; dan dnsmasq juga meneruskan nama non-`.lab` ke DoH bagi perangkat yang memakainya sebagai DNS lewat Tailscale. Situs uji bisa menampilkan resolver lama beberapa saat karena cache.
 
 ## Aplikasi Docker (lewat Terminal)
 

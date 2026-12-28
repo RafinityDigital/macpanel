@@ -132,7 +132,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
               </button>
             )}
             {!old && (
-              <button type="button" id={`px-t-${s.id}`} className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={shown ? box : undefined} aria-label={t("proxy.detailAria", { name })} onClick={() => setOpen((o) => ({ ...o, [s.id]: !shown }))}>
+              <button data-read type="button" id={`px-t-${s.id}`} className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={shown ? box : undefined} aria-label={t("proxy.detailAria", { name })} onClick={() => setOpen((o) => ({ ...o, [s.id]: !shown }))}>
                 {t("proxy.detail")}
                 <ChevronDown size={16} aria-hidden="true" />
               </button>

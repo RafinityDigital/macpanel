@@ -60,7 +60,7 @@ export default function InventorySection() {
       title={t("system.inv.title")}
       icon={Package}
       action={
-        <button type="button" className="btn" onClick={() => !q.loading && recheck()} aria-disabled={q.loading}>
+        <button data-read type="button" className="btn" onClick={() => !q.loading && recheck()} aria-disabled={q.loading}>
           <RefreshCw size={16} aria-hidden="true" className={q.loading ? "spin" : ""} /> {q.loading ? t("ops.checking") : t("ops.up.recheck")}
         </button>
       }
@@ -179,7 +179,7 @@ export default function InventorySection() {
                             </span>
                           )}
                           {more && (
-                            <button type="button" className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={shown ? box : undefined} aria-label={t("proxy.detailAria", { name: r.name })} onClick={() => setOpen(shown ? "" : key)}>
+                            <button data-read type="button" className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={shown ? box : undefined} aria-label={t("proxy.detailAria", { name: r.name })} onClick={() => setOpen(shown ? "" : key)}>
                               {t("proxy.detail")}
                               <ChevronDown size={16} aria-hidden="true" />
                             </button>

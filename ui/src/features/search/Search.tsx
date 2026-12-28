@@ -51,7 +51,7 @@ export default function GlobalSearch({ role }: { role: string }) {
   const key = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
   return (
     <>
-      <button className="top-search" onClick={() => setOpen(true)} aria-label={t("common.search.aria", { key })} aria-haspopup="dialog">
+      <button data-read className="top-search" onClick={() => setOpen(true)} aria-label={t("common.search.aria", { key })} aria-haspopup="dialog">
         <SearchIcon size={18} aria-hidden="true" />
         <span className="top-search-text">{t("common.search.short")}</span>
         <kbd className="kbd" aria-hidden="true">{key}</kbd>

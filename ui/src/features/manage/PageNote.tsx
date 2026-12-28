@@ -15,7 +15,7 @@ export function PageNote({ note, onClose }: { note: { tone: "ok" | "bad" | "warn
   return (
     <div className="page-note">
       <Alert tone={note.tone}>{note.text}{note.link && <> <a href={note.link.href}>{note.link.text}</a>.</>}</Alert>
-      <button type="button" className="btn btn-ghost btn-icon" aria-label={t("common.close")} onClick={close}>
+      <button data-read type="button" className="btn btn-ghost btn-icon" aria-label={t("common.close")} onClick={close}>
         <X size={16} aria-hidden="true" />
       </button>
     </div>

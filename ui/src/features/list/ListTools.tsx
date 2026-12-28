@@ -60,7 +60,7 @@ export function FacetBar({ facets, value, onChange, label, counts = true }: { fa
   return (
     <ScrollRow className="ftabs" role="group" aria-label={label} activeKey={value} prevLabel={t("common.scrollPrev")} nextLabel={t("common.scrollNext")}>
       {shown.map((f) => (
-        <button key={f.id} type="button" className={`ftab ${value === f.id ? "on" : ""}`} aria-pressed={value === f.id} onClick={() => onChange(f.id)}>
+        <button data-read key={f.id} type="button" className={`ftab ${value === f.id ? "on" : ""}`} aria-pressed={value === f.id} onClick={() => onChange(f.id)}>
           <TabIcon id={f.id} />
           {f.label}{counts && <> <span className="ftab-n">{f.count}</span></>}
         </button>
@@ -120,13 +120,13 @@ export function Pager<T>({ lv }: { lv: ListView<T> }) {
   };
   return (
     <nav className="pager" aria-label={t("list.nav")}>
-      <button type="button" ref={prev} className="btn btn-sm" disabled={page <= 1} onClick={() => go(page - 1, next)}>
+      <button data-read type="button" ref={prev} className="btn btn-sm" disabled={page <= 1} onClick={() => go(page - 1, next)}>
         <ChevronLeft size={16} aria-hidden="true" /> {t("list.prev")}
       </button>
       <span className="small muted" aria-current="page">
         {t("list.pages", { page, pages })}
       </span>
-      <button type="button" ref={next} className="btn btn-sm" disabled={page >= pages} onClick={() => go(page + 1, prev)}>
+      <button data-read type="button" ref={next} className="btn btn-sm" disabled={page >= pages} onClick={() => go(page + 1, prev)}>
         {t("list.next")} <ChevronRight size={16} aria-hidden="true" />
       </button>
     </nav>

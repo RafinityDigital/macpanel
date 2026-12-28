@@ -149,7 +149,7 @@ const db: Record<string, string> = {
   "db.ver.installed": "Terpasang",
   "db.ver.available": "Tersedia",
   "db.ver.older": "Lebih lama (tidak didukung)",
-  "db.ver.none": "Tidak ada versi yang lebih baru dari yang aktif.",
+  "db.ver.none": "Tidak ada versi yang lebih baru dari yang aktif",
   "db.ver.installedHint": "Versi yang sudah terpasang tidak perlu diunduh lagi.",
   "db.ver.warn": "Saat mengganti, aplikasi hanya bisa membaca selama data disalin dan diverifikasi (jeda tulis). Jangan matikan Mac atau tutup MacPanel sampai selesai.",
   "db.ver.safety": "Data versi lama tidak dihapus. Bila ada selisih atau galat di mana pun, versi lama dinyalakan lagi otomatis.",

@@ -301,7 +301,7 @@ const joblog: Record<string, string> = {
   "joblog.svc.router1": "[1/4] npm install 9router (without install scripts)",
   "joblog.svc.router1_there": "[1/4] npm install 9router (without install scripts): already there",
   "joblog.svc.router2": "[2/4] data folder ~/.9router (mode 0700: contains AI account tokens)",
-  "joblog.svc.router3": "[3/4] site https://{a} (tailnet only)",
+  "joblog.svc.router3": "[3/4] site https://{a} (Tailscale only)",
   "joblog.svc.docker1": "[1/3] brew install (already there)",
   "joblog.svc.docker2": "[2/3] compose plugin for the docker CLI",
   "joblog.svc.docker3": "[3/3] LaunchAgent colima (VM 2 CPU / 4 GB, only wwwroot is shared)",

@@ -55,7 +55,7 @@ Everything in level 2, and then the bundled Homebrew packages, database data, th
 
 ```
 lab firewall block 8080 --dry-run   # see the steps, without changing anything
-lab firewall block 8080             # close (loopback and tailnet still allowed)
+lab firewall block 8080             # close (loopback and Tailscale still allowed)
 lab firewall block 8080 --allow none  # close, only loopback allowed
 lab firewall status                 # list blocked ports and which are active in the kernel
 lab firewall verify                 # proof that the rule is really active in the kernel
@@ -69,7 +69,7 @@ lab firewall confirm                # keep a change that is waiting for automati
 - **Removing the helper**: `lab firewall uninstall` (or **Remove helper and all rules** on the same card) removes the helper and all rules without `sudo`, so blocked ports are open again. Without the helper, `block` and `unblock` still work in Terminal and ask for `sudo` at each step.
 - **Helper limits**: it only changes the port list (block from LAN or block entirely), accepts no other commands, and only answers the user who installed it. The panel itself holds no root privileges.
 - **Safeguards**: port 22 (SSH) cannot be blocked. Important ports (53, 80, 443, 9100, 9101, 41641) may only be blocked from the LAN, not entirely. A full block through the panel is automatically reverted after 60 seconds unless confirmed, so you do not lock yourself out.
-- Rules are reloaded automatically at boot by a LaunchDaemon. At boot, the port is closed first and then **waits for Tailscale with no time limit**; as soon as Tailscale is ready, the tailnet allowance is applied automatically. Changes to the port list are loaded right away, without restarting the Mac.
+- Rules are reloaded automatically at boot by a LaunchDaemon. At boot, the port is closed first and then **waits for Tailscale with no time limit**; as soon as Tailscale is ready, the Tailscale allowance is applied automatically. Changes to the port list are loaded right away, without restarting the Mac.
 - The existing pf configuration is backed up (`.bak.<time>`) and the rule syntax is tested before replacing it.
 - Testing from this Mac through the LAN IP does not prove the port is closed (local connections go through loopback). Test from another device on the same network.
 
@@ -114,7 +114,7 @@ lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>]
 
 ### Apache (optional, for `.htaccess`)
 
-nginx remains the front door (HTTPS and tailnet restriction). Apache-type sites are served by Apache at `127.0.0.1:8080`, which cannot be reached from the network.
+nginx remains the front door (HTTPS and Tailscale restriction). Apache-type sites are served by Apache at `127.0.0.1:8080`, which cannot be reached from the network.
 
 ```
 lab app install httpd              # install Apache from Homebrew (not started yet)
@@ -321,7 +321,7 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup folders list|add|remove [folder]   # extra folders in every backup, e.g. ~/Documents/work
 lab repos list|scan|mute|unmute              # git repositories with commits or changes that were not sent (no network)
 lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
-lab audit list|scan|auto on|off              # published holes in the composer, npm and pnpm packages of projects; scan needs internet
+lab audit list|scan|auto on|off              # published security holes in the composer, npm and pnpm packages of projects; scan needs internet
 lab audit mute|unmute <project>              # stop or start reminding about one project
 lab support list                             # until when the installed versions get security fixes (no network)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
@@ -426,11 +426,11 @@ macOS uses free RAM as a file cache, so a high "used" figure does not necessaril
 
 From outside your home, the panel and SSH are reached through Tailscale, so Tailscale is treated separately from levels 1-3.
 
-- `lab tailscale status`: installed or not, system daemon, and tailnet status. Read-only.
-- `lab tailscale devices`: devices on the tailnet (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
-- `lab tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to the tailnet (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
-- `lab tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `lab tailscale down --apply`: leaves the tailnet without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through the tailnet unless `--allow-remote-cut` is given.
+- `lab tailscale status`: installed or not, system daemon, and Tailscale status. Read-only.
+- `lab tailscale devices`: devices on your Tailscale (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
+- `lab tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to Tailscale (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
+- `lab tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `lab tailscale down --apply`: leaves Tailscale without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through Tailscale unless `--allow-remote-cut` is given.
 - When Tailscale is installed as an app (Tailscale.app), the commands that change it are refused: sign-in, the connection, and starting automatically are set in that app.
 - `lab uninstall --level 4`: removes **only** Tailscale (stop the daemon, delete the package). The panel, sites, databases, backups, and `/etc/resolver` are unchanged. Without `--apply` it is only a plan.
 
-Level 4 safeguards: remote access ends afterwards, so the command refuses to run from an SSH session that came in through the tailnet (the session would drop midway) unless `--allow-remote-cut` is given, and asks you to retype the machine name. The device stays listed in the Tailscale admin console until you delete it there. The app version (not Homebrew) is removed through Finder.
+Level 4 safeguards: remote access ends afterwards, so the command refuses to run from an SSH session that came in through Tailscale (the session would drop midway) unless `--allow-remote-cut` is given, and asks you to retype the machine name. The device stays listed in the Tailscale admin console until you delete it there. The app version (not Homebrew) is removed through Finder.

@@ -82,8 +82,8 @@ export function ScrollRow({ activeKey, className, children, prevLabel, nextLabel
   return (
     <div className="scroll-wrap">
       <div {...rest} className={className} ref={setRef}>{children}</div>
-      <button type="button" className="scroll-arrow scroll-prev" tabIndex={-1} aria-label={prevLabel} onClick={() => go(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
-      <button type="button" className="scroll-arrow scroll-next" tabIndex={-1} aria-label={nextLabel} onClick={() => go(1)}><ChevronRight size={18} aria-hidden="true" /></button>
+      <button data-read type="button" className="scroll-arrow scroll-prev" tabIndex={-1} aria-label={prevLabel} onClick={() => go(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+      <button data-read type="button" className="scroll-arrow scroll-next" tabIndex={-1} aria-label={nextLabel} onClick={() => go(1)}><ChevronRight size={18} aria-hidden="true" /></button>
     </div>
   );
 }

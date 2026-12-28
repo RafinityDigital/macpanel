@@ -82,7 +82,7 @@ export function LargeFilesSection({ tick = 0 }: { tick?: number }) {
                       {isMasked(r.path) ? (
                         <p className="small muted csize-note">{t("system.cl.large.masked")}</p>
                       ) : (
-                        <button className="btn btn-sm" onClick={() => void copy(r.path)} aria-label={t("system.cl.large.copyOf", { name: baseName(r.path) })}>
+                        <button data-read className="btn btn-sm" onClick={() => void copy(r.path)} aria-label={t("system.cl.large.copyOf", { name: baseName(r.path) })}>
                           <Copy aria-hidden="true" size={14} /> {t("system.cl.large.copy")}
                         </button>
                       )}

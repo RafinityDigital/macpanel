@@ -8,7 +8,7 @@ import { Chip, EmptyState } from "../../ui";
 interface AlertEvent { id: number; level: "bad" | "warn"; alert: AlertItem; at: number; ended: number }
 
 /** Events of the last 30 days: when they appeared and when they were resolved. Clearing removes only the resolved ones. */
-export default function AlertHistory({ admin }: { admin: boolean }) {
+export default function AlertHistory() {
   const t = useT();
   const [rows, setRows] = useState<AlertEvent[] | null>(null);
   const [err, setErr] = useState("");
@@ -60,7 +60,7 @@ export default function AlertHistory({ admin }: { admin: boolean }) {
           <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => void clear()}>{t("alerts.hist.clearGo")}</button>
         </div>
       ) : (
-        ended > 0 && admin && <button type="button" className="btn btn-sm alert-all" onClick={() => setAsk(true)}>{t("alerts.hist.clear")}</button>
+        ended > 0 && <button type="button" className="btn btn-sm alert-all" onClick={() => setAsk(true)}>{t("alerts.hist.clear")}</button>
       )}
       <p className="small muted proc-foot">{t("alerts.hist.foot")}</p>
     </>

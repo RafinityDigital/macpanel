@@ -44,7 +44,7 @@ def plan_install(env):
 
 
 NEXT = [
-    "Login ke tailnet (membuka browser; hanya Anda yang bisa): tailscale up",
+    "Login ke Tailscale (membuka browser; hanya Anda yang bisa): tailscale up",
     "Pastikan wildcard DNS *.<akhiran domain lokal> mengarah ke IP Tailscale baru: lab sys dns (IP berubah bila perangkat baru dibuat)",
     "Cek: lab tailscale status",
 ]
@@ -84,8 +84,8 @@ def plan_service(env, act):
     if not env.formula:
         return []
     if act == "down":
-        return [step(0, "ts", "exec", "putuskan sambungan tailnet (daemon tetap hidup; sambung lagi dengan: tailscale up)", argv=[str(env.brew / "bin/tailscale"), "down"])]
-    words = {"start": "jalankan tailscaled", "stop": "hentikan tailscaled (akses tailnet putus saat ini juga)", "restart": "mulai ulang tailscaled (tailnet putus beberapa detik)"}
+        return [step(0, "ts", "exec", "putuskan sambungan Tailscale (daemon tetap hidup; sambung lagi dengan: tailscale up)", argv=[str(env.brew / "bin/tailscale"), "down"])]
+    words = {"start": "jalankan tailscaled", "stop": "hentikan tailscaled (akses Tailscale putus saat ini juga)", "restart": "mulai ulang tailscaled (Tailscale putus beberapa detik)"}
     return [step(0, "ts", "sudo", words[act], argv=[brew, "services", act, TS_FORMULA])]
 
 
@@ -195,7 +195,7 @@ def _service_cmd(a, env):
     cuts = a.tact in ("stop", "down")
     print(f"Rencana: {plan[0]['desc']}")
     if cuts:
-        print("PERINGATAN: ini memutus akses jarak jauh ke panel dan SSH lewat tailnet sampai dinyalakan lagi dari layar Mac ini.")
+        print("PERINGATAN: ini memutus akses jarak jauh ke panel dan SSH lewat Tailscale sampai dinyalakan lagi dari layar Mac ini.")
     if not a.apply:
         print("\nINI HANYA RENCANA. Tambahkan --apply untuk menjalankan.")
         return 0
@@ -204,7 +204,7 @@ def _service_cmd(a, env):
         return 1
     if cuts and remote_over_tailnet() and not a.allow_remote_cut:
         print(
-            "lab: sesi SSH ini lewat tailnet; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
+            "lab: sesi SSH ini lewat Tailscale; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
             file=sys.stderr,
         )
         return 1

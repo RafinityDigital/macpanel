@@ -52,12 +52,12 @@ describe("Log tab on the site page", () => {
     render(<Logs name="toko" />);
     expect(await screen.findByText("Belum ada log akses")).toBeTruthy();
     pick("error");
-    expect(await screen.findByText("Tidak ada error nginx untuk situs ini.")).toBeTruthy();
+    expect(await screen.findByText("Tidak ada error nginx untuk situs ini")).toBeTruthy();
     expect(screen.getByText(/jenis log Aplikasi atau PHP/)).toBeTruthy();
     pick("app");
     expect(await screen.findByText("Log aplikasi masih kosong")).toBeTruthy();
     pick("php");
-    expect(await screen.findByText("Tidak ada error PHP untuk situs ini.")).toBeTruthy();
+    expect(await screen.findByText("Tidak ada error PHP untuk situs ini")).toBeTruthy();
     cleanup();
     reply = () => ({ lines: [], kinds: [{ id: "access" }, { id: "error" }, { id: "app", outside: true }] });
     render(<Logs name="toko" />);

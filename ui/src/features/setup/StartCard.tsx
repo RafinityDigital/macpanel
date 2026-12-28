@@ -10,7 +10,7 @@ const SHOWN = 4;
 export const HEALTH = "#/pengaturan/pemasangan";
 
 /**
- * "Start here", above the Overview while something is still open. Closed once = closed for every account and device, because what is left belongs to this Mac.
+ * "Start here", below the state of the server on the Overview while something is still open. Closed once = closed for every account and device, because what is left belongs to this Mac.
  * Read-only accounts do not see it: there is nothing they can do there.
  */
 export default function StartCard() {

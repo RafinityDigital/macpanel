@@ -75,7 +75,7 @@ export function LogView({ load, label, file, empty, follow = false }: Props) {
         </div>
         <div className="field">
           <label htmlFor={`${id}n`}>{t("logv.lines")}</label>
-          <select id={`${id}n`} value={n} onChange={(e) => setN(Number(e.target.value))}>
+          <select data-read id={`${id}n`} value={n} onChange={(e) => setN(Number(e.target.value))}>
             {SIZES.map((x) => <option key={x} value={x}>{t("logv.last", { n: x })}</option>)}
           </select>
         </div>
@@ -91,17 +91,17 @@ export function LogView({ load, label, file, empty, follow = false }: Props) {
       {data?.file && <p className="small muted logv-file">{t("logv.file")} <span className="mono">{data.file}</span></p>}
       <div className="logv-bar">
         <label className="check">
-          <input type="checkbox" checked={live} onChange={(e) => toggle(e.target.checked)} />
+          <input data-read type="checkbox" checked={live} onChange={(e) => toggle(e.target.checked)} />
           {t("logv.follow", { s: FOLLOW_MS / 1000 })}
         </label>
         <div className="row">
-          <button type="button" className="btn" onClick={() => void reload()} disabled={loading && !live}>
+          <button data-read type="button" className="btn" onClick={() => void reload()} disabled={loading && !live}>
             <RefreshCw size={18} aria-hidden="true" /> {t("common.reload")}
           </button>
-          <button type="button" className="btn" onClick={() => void copy(text)} disabled={!text}>
+          <button data-read type="button" className="btn" onClick={() => void copy(text)} disabled={!text}>
             {copied === "ok" ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />} {t(copied === "ok" ? "cmd.copied" : "cmd.copy")}
           </button>
-          <button type="button" className="btn" onClick={() => saveText(fileName(file), shown)} disabled={!text}>
+          <button data-read type="button" className="btn" onClick={() => saveText(fileName(file), shown)} disabled={!text}>
             <Download size={18} aria-hidden="true" /> {t("logv.save")}
           </button>
         </div>
@@ -118,7 +118,7 @@ export function LogDialog({ title, onClose, ...view }: Omit<Props, "label"> & { 
     <Modal title={title} onClose={onClose} wide>
       <LogView {...view} label={title} />
       <div className="row-end log-actions">
-        <button type="button" className="btn" onClick={onClose}>{t("common.close")}</button>
+        <button data-read type="button" className="btn" onClick={onClose}>{t("common.close")}</button>
       </div>
     </Modal>
   );

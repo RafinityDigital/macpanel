@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { GitBranch, RotateCw } from "lucide-react";
-import { errText, fmtTime, get, getRole, post } from "../../api";
+import { errText, fmtTime, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, EmptyState, State, useLoad } from "../../ui";
 import { Pager, useListView } from "../list/ListTools";
@@ -50,7 +50,7 @@ export default function ReposCard() {
     <Card
       title={t("ops.repo.title")}
       action={
-        <button type="button" className="btn" disabled={q.loading} onClick={() => setFresh((n) => n + 1)}>
+        <button data-read type="button" className="btn" disabled={q.loading} onClick={() => setFresh((n) => n + 1)}>
           <RotateCw size={18} aria-hidden="true" className={q.loading ? "spin" : ""} /> {t("ops.repo.again")}
         </button>
       }
@@ -78,7 +78,7 @@ export default function ReposCard() {
                     </div>
                     <span>{r.muted ? <Chip tone="mute">{t("ops.repo.muted")}</Chip> : !r.remote ? <Chip tone="warn">{t("ops.repo.local")}</Chip> : null}</span>
                     <div className="up-act">
-                      {getRole() === "admin" && r.remote && r.commits > 0 && (
+                      {r.remote && r.commits > 0 && (
                         <button type="button" className="btn" onClick={() => void mute(r)}>
                           {t(r.muted ? "ops.repo.unmute" : "ops.repo.mute")}<span className="sr"> {r.path}</span>
                         </button>

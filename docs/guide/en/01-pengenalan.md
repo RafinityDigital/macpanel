@@ -9,7 +9,7 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 - A new phone or laptop shows a certificate warning? See "Opening sites from an iPhone or iPad" in the Websites chapter.
 
 ## First steps
-While something is still open, the **Start here** card at the top of the **Overview** shows the next steps with a button for each. The Quick start chapter has a full example, from an empty panel to an open site. In order:
+While something is still open, the **Start here** card on the **Overview**, below the state of the server, shows the next steps with a button for each. The Quick start chapter has a full example, from an empty panel to an open site. In order:
 1. **PHP and a database.** If the installer ran without the recommended packages, install PHP in the **Runtimes** menu and a database engine in the **Databases** menu.
 2. **Your first site.** In the **Websites** menu, use **Add site** for a folder you already have, or **Quick install** for a new Laravel, WordPress, Go, Python, or Next.js project. Its address is `https://<name>.lab`.
 3. **A database.** In the **Databases** menu, press **Create database**. Its password can be written straight to the project's `.env`.

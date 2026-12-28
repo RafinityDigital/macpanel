@@ -2,7 +2,7 @@
 
 Dari panel yang masih kosong sampai situs Laravel terbuka di browser. Semua langkah dikerjakan dari panel, kecuali DNS dan sertifikat (langkah 3) yang memakai Terminal Mac satu kali.
 
-Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menampilkan langkah yang sama, dan tombolnya membawa Anda ke tempatnya. Langkah yang sudah beres tidak tampil lagi, jadi ikuti saja dari yang paling atas.
+Selama ada yang belum beres, kartu **Mulai di sini** di **Ringkasan**, di bawah status server, menampilkan langkah yang sama, dan tombolnya membawa Anda ke tempatnya. Langkah yang sudah beres tidak tampil lagi, jadi ikuti saja dari yang paling atas.
 
 ## 1. Pasang PHP dan Composer
 1. Buka **Runtime**.

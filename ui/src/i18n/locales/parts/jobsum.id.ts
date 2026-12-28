@@ -167,7 +167,7 @@ const jobsum: Record<string, string> = {
   "jobsum.state_already_active": "sudah aktif",
   "jobsum.state_nothing_to_restore": "tidak ada yang perlu dikembalikan",
   "jobsum.proc_killed": "{name} ({pid}) dihentikan (SIGTERM)",
-  "jobsum.ts_cut": "ini memutus akses jarak jauh ke panel dan SSH lewat tailnet sampai dinyalakan lagi dari layar Mac ini.",
+  "jobsum.ts_cut": "ini memutus akses jarak jauh ke panel dan SSH lewat Tailscale sampai dinyalakan lagi dari layar Mac ini.",
   "jobsum.step_failed_rest": "{i}: {err}. Berhenti; langkah berikutnya tidak dijalankan.",
   "jobsum.step_failed": "{i}: {err}. Berhenti.",
   "jobsum.major_rollback": "versi mayor. Rollback memulihkan paket dan data bila tidak sehat, tetapi masalah yang tidak terlihat dari uji sehat tetap mungkin.",

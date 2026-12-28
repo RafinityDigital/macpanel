@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LogOut, MonitorSmartphone } from "lucide-react";
-import { errText, fmtTime, get, getRole, post } from "../../api";
+import { errText, fmtTime, get, post } from "../../api";
+import { isOperator } from "../../role";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
@@ -45,7 +46,7 @@ export default function SessionsCard() {
   return (
     <Card
       title={t("sec.sess.title")}
-      action={others > 0 ? <button type="button" className="btn" onClick={() => setAsk("others")}><LogOut size={16} aria-hidden="true" /> {t("sec.sess.others")}</button> : undefined}
+      action={others > 0 ? <button data-own type="button" className="btn" onClick={() => setAsk("others")}><LogOut size={16} aria-hidden="true" /> {t("sec.sess.others")}</button> : undefined}
     >
       <div className="stack">
         <p className="small muted">{t(max ? "sec.sess.helpMax" : "sec.sess.help", { idle: idleSpan(idle) })}</p>
@@ -80,7 +81,7 @@ export default function SessionsCard() {
                       {s.current ? (
                         <span className="small muted">{t("sec.sess.useLogout")}</span>
                       ) : (
-                        <button type="button" className="btn btn-sm" onClick={() => setAsk(s)}>
+                        <button data-own type="button" className="btn btn-sm" onClick={() => setAsk(s)}>
                           {t("sec.sess.revoke")}
                           <span className="sr"> {uaText(s.browser, s.os)} {s.ip}</span>
                         </button>
@@ -92,7 +93,7 @@ export default function SessionsCard() {
             </table>
           </div>
         </State>
-        {q.data?.idle_choices && getRole() === "admin" && <IdleSetting minutes={idle} choices={q.data.idle_choices} onSaved={q.reload} />}
+        {q.data?.idle_choices && !isOperator() && <IdleSetting minutes={idle} choices={q.data.idle_choices} onSaved={q.reload} />}
       </div>
       {ask && (
         <RevokeDialog
@@ -139,8 +140,8 @@ function RevokeDialog({ target, count, onClose, onDone }: { target: SessionRow |
         <p className="small muted">{t("sec.stepupNote")}</p>
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button type="button" className="btn btn-danger" disabled={busy} onClick={go}>
+          <button data-own type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button data-own type="button" className="btn btn-danger" disabled={busy} onClick={go}>
             {busy ? t("common.processing") : all ? t("sec.sess.others") : t("sec.sess.revoke")}
           </button>
         </div>

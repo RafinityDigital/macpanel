@@ -137,7 +137,7 @@ function Manage({ p }: { p: Phase }) {
           <Fold title={t("system.ts.cut")}>
             <Alert tone="warn">{t("system.ts.cutWarn")}</Alert>
             <label className="check check-block">
-              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+              <input data-read type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
               <span>{t("system.ts.ack")}</span>
             </label>
             {ack && a.cut.map((x) => <Commands key={x.id} a={x} />)}

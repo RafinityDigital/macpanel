@@ -31,7 +31,7 @@ export default function LaravelHints({ onChanged }: { onChanged: () => void }) {
         <Chip tone={TONE[state] ?? "mute"}>{t(`dev.lv.state.${state}`)}</Chip>
         <span className="small muted lv-why">{reason}</span>
         {!existing && part.name && (
-          <button type="button" className={`btn btn-sm${state === "recommended" ? " btn-primary" : state === "check" ? "" : " btn-ghost"}`} onClick={() => setPick({ make, p })}>
+          <button type="button" className={`btn btn-sm${state === "recommended" || state === "check" ? "" : " btn-ghost"}`} onClick={() => setPick({ make, p })}>
             {make === "scheduler" ? <CalendarClock size={16} aria-hidden="true" /> : <Cog size={16} aria-hidden="true" />}{" "}
             {state === "recommended" || state === "check" ? t(`dev.lv.make.${make}`) : t(`dev.lv.makeAnyway.${make}`)}
             <span className="sr"> {p.site}</span>

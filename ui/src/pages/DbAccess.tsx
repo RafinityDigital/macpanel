@@ -61,7 +61,7 @@ export default function DbAccess({ engine, name, onClose }: { engine: string; na
               <div key={k} className="kv-row">
                 <dt className="mono small">{k}</dt>
                 <dd className="mono">{k === "DB_PASSWORD" && !show ? "••••••••••••" : v}</dd>
-                <button className="btn btn-ghost btn-icon" onClick={() => copy(v, k)} aria-label={t("db.copy", { label: k })}>
+                <button data-read className="btn btn-ghost btn-icon" onClick={() => copy(v, k)} aria-label={t("db.copy", { label: k })}>
                   <Copy size={16} aria-hidden="true" />
                 </button>
               </div>
@@ -70,7 +70,7 @@ export default function DbAccess({ engine, name, onClose }: { engine: string; na
         ) : null}
         <div className="row-end">
           {creds && (
-            <button className="btn" onClick={() => setShow((s) => !s)}>
+            <button data-read className="btn" onClick={() => setShow((s) => !s)}>
               <Eye size={18} aria-hidden="true" />
               {show ? t("db.ac.hide") : t("db.ac.show")}
             </button>

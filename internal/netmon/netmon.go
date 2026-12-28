@@ -247,7 +247,7 @@ func Findings(in Inputs) []Finding {
 	if lastN(r, TSDownSamples, func(p store.NetqPoint) bool { return p.TSState != "" && p.TSState != "Running" }) {
 		out = append(out, Finding{"net-tailscale", "bad", "Tailscale tidak berjalan", "status: " + r[0].TSState + ". Akses jarak jauh ke mesin ini terputus.", "net.tailscale.down", map[string]any{"state": r[0].TSState}})
 	} else if lastN(r, TSDownSamples, func(p store.NetqPoint) bool { return p.TSState == "Running" && p.TSSelf == 0 }) {
-		out = append(out, Finding{"net-tailscale", "bad", "Tailscale terputus dari jaringan", "berjalan tetapi mesin ini tidak online di tailnet", "net.tailscale.offline", nil})
+		out = append(out, Finding{"net-tailscale", "bad", "Tailscale terputus dari jaringan", "berjalan tetapi mesin ini tidak online di Tailscale", "net.tailscale.offline", nil})
 	}
 	if lastN(r, InetDownSamples, func(p store.NetqPoint) bool { return !p.InetOK }) {
 		out = append(out, Finding{"net-internet", "warn", "Internet tidak terjangkau", fmt.Sprintf("gagal %d pengukuran berturut-turut", InetDownSamples), "net.internet", map[string]any{"n": InetDownSamples}})

@@ -80,19 +80,17 @@ function PanelCard() {
             <Field label={t("settings.name.label")} hint={canEdit ? t("settings.name.hint.edit") : t("settings.name.hint.ro")}>
               {(id, dd) => <input id={id} aria-describedby={dd} placeholder="MacPanel" value={shown} maxLength={40} disabled={!canEdit} onChange={(e) => setDraft(e.target.value)} required />}
             </Field>
-            {canEdit && (
-              <div className="row-end">
-                <button className="btn btn-primary" disabled={busy || draft === null || draft.trim() === "" || draft === name}>
-                  {busy ? t("settings.saving") : t("settings.name.save")}
-                </button>
-              </div>
-            )}
+            <div className="row-end">
+              <button className="btn btn-primary" disabled={!canEdit || busy || draft === null || draft.trim() === "" || draft === name}>
+                {busy ? t("settings.saving") : t("settings.name.save")}
+              </button>
+            </div>
           </form>
           <div className="stack">
             <span className="field-label">{t("settings.theme.device")}</span>
             <div className="seg" role="group" aria-label={t("settings.theme.device")}>
               {THEMES.map((th) => (
-                <button key={th.id} type="button" className={`seg-btn ${pref === th.id ? "on" : ""}`} aria-pressed={pref === th.id} onClick={() => setDevicePref(th.id)}>
+                <button data-own key={th.id} type="button" className={`seg-btn ${pref === th.id ? "on" : ""}`} aria-pressed={pref === th.id} onClick={() => setDevicePref(th.id)}>
                   {t(th.key)}
                 </button>
               ))}
@@ -100,25 +98,23 @@ function PanelCard() {
             <p className="small muted">
               {t("settings.theme.local")}{" "}
               {hasDevicePref() && (
-                <button type="button" className="btn btn-ghost" onClick={() => setDevicePref(null)}>
+                <button data-own type="button" className="btn btn-ghost" onClick={() => setDevicePref(null)}>
                   {t("settings.theme.reset")}
                 </button>
               )}
             </p>
           </div>
-          {canEdit && (
-            <Field label={t("settings.theme.default")} hint={t("settings.theme.defaultHint")}>
-              {(id, dd) => (
-                <select id={id} aria-describedby={dd} value={serverTheme} disabled={busy} onChange={(e) => save({ theme: e.target.value }, t("settings.theme.defaultSaved"))}>
-                  {THEMES.map((th) => (
-                    <option key={th.id} value={th.id}>
-                      {t(th.key)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          )}
+          <Field label={t("settings.theme.default")} hint={t("settings.theme.defaultHint")}>
+            {(id, dd) => (
+              <select id={id} aria-describedby={dd} value={serverTheme} disabled={!canEdit || busy} onChange={(e) => save({ theme: e.target.value }, t("settings.theme.defaultSaved"))}>
+                {THEMES.map((th) => (
+                  <option key={th.id} value={th.id}>
+                    {t(th.key)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
       </State>
     </Card>
@@ -163,7 +159,7 @@ export function TwoFactor() {
               <p className="small muted">{t("settings.2fa.onText", { left: q.data?.recovery_left ?? "" })}</p>
               {(q.data?.recovery_left ?? LOW_CODES + 1) <= LOW_CODES && <Alert tone="warn">{t("settings.2fa.low", { n: q.data!.recovery_left })}</Alert>}
               <div className="row-end">
-                <button className="btn btn-danger-ghost" onClick={() => setOff(true)}>
+                <button data-own className="btn btn-danger-ghost" onClick={() => setOff(true)}>
                   {t("settings.2fa.disable")}
                 </button>
               </div>
@@ -172,7 +168,7 @@ export function TwoFactor() {
             <>
               <Alert tone="warn">{t("settings.2fa.offWarn")}</Alert>
               <div className="row-end">
-                <button className="btn btn-primary" disabled={busy} onClick={start}>
+                <button data-own className="btn btn-primary" disabled={busy} onClick={start}>
                   {busy ? t("settings.preparing") : t("settings.2fa.enable")}
                 </button>
               </div>
@@ -215,22 +211,22 @@ function EnableDialog({ setup, onClose, onDone }: { setup: Setup2FA; onClose: ()
             <p className="small muted">{t(setup.qr ? "settings.2fa.keyHelp" : "settings.2fa.setupHelp")}</p>
             <div className="row">
               <code className="mono" style={{ wordBreak: "break-all" }}>{setup.secret}</code>
-              <button type="button" className="btn" onClick={() => copy(setup.secret, setNote, t("settings.copy.key"))}>
+              <button data-own type="button" className="btn" onClick={() => copy(setup.secret, setNote, t("settings.copy.key"))}>
                 {t("settings.copy")}<span className="sr"> {t("settings.copy.key")}</span>
               </button>
             </div>
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
             <Field label={t("settings.2fa.code")} hint={t("settings.2fa.codeHint")}>
-              {(id, dd) => <input id={id} aria-describedby={dd} data-autofocus inputMode="numeric" autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}
+              {(id, dd) => <input data-own id={id} aria-describedby={dd} data-autofocus inputMode="numeric" autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}
             </Field>
           </div>
         </div>
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>
+          <button data-own type="button" className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-primary" disabled={busy || code.trim().length < 6}>
+          <button data-own className="btn btn-primary" disabled={busy || code.trim().length < 6}>
             {busy ? t("login.checking") : t("settings.activate")}
           </button>
         </div>
@@ -257,10 +253,10 @@ function CodesDialog({ codes, onClose }: { codes: string[]; onClose: () => void 
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
         {once.warn && <Alert>{t("settings.once.unsaved")}</Alert>}
         <div className="row-end">
-          <button className="btn" data-autofocus onClick={async () => { if (await copy(codes.join("\n"), setNote, t("settings.codes.name"))) once.onCopied(); }}>
+          <button data-own className="btn" data-autofocus onClick={async () => { if (await copy(codes.join("\n"), setNote, t("settings.codes.name"))) once.onCopied(); }}>
             {t("settings.copyAll")}
           </button>
-          <button className="btn btn-primary" onClick={onClose}>
+          <button data-own className="btn btn-primary" onClick={onClose}>
             {t("settings.savedIt")}
           </button>
         </div>
@@ -291,14 +287,14 @@ function DisableDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
     <Modal title={t("settings.2fa.disable")} onClose={onClose}>
       <form className="stack" onSubmit={submit} autoComplete="off">
         <p className="small muted">{t("settings.2fa.disableHelp")}</p>
-        <Field label={t("login.pw")}>{(id) => <input id={id} type="password" data-autofocus autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
-        <Field label={t("settings.2fa.codeOrRecovery")}>{(id) => <input id={id} autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}</Field>
+        <Field label={t("login.pw")}>{(id) => <input data-own id={id} type="password" data-autofocus autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
+        <Field label={t("settings.2fa.codeOrRecovery")}>{(id) => <input data-own id={id} autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}</Field>
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>
+          <button data-own type="button" className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-danger" disabled={busy || !pw || code.trim().length < 6}>
+          <button data-own className="btn btn-danger" disabled={busy || !pw || code.trim().length < 6}>
             {busy ? t("login.checking") : t("settings.2fa.disable")}
           </button>
         </div>

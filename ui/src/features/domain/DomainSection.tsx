@@ -18,7 +18,7 @@ function CopyValue({ value, label }: { value: string; label: string }) {
   return (
     <span className="dom-copy">
       <code className="mono">{value}</code>
-      <button
+      <button data-read
         type="button"
         className="btn btn-sm btn-ghost"
         aria-label={t("settings.dom.copyAria", { what: label })}

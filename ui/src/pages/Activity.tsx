@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ListChecks, ScrollText, Search, Trash2 } from "lucide-react";
-import { fmtTime, getRole } from "../api";
+import { fmtTime } from "../api";
 import { failReason, isActive, jobLabel, type JobRowInfo } from "../jobs";
 import { JobDetail, StatusChip, durationOf } from "../features/jobs/JobDetail";
 import { FacetBar } from "../features/list/ListTools";
@@ -83,7 +83,7 @@ function More({ hasMore, busy, onMore, what }: { hasMore: boolean; busy: boolean
   if (!hasMore) return null;
   return (
     <div className="pager">
-      <button type="button" className="btn" disabled={busy} onClick={onMore}>
+      <button data-read type="button" className="btn" disabled={busy} onClick={onMore}>
         {busy ? t("state.loading") : t(what)}
       </button>
     </div>
@@ -102,7 +102,6 @@ export default function Activity() {
   useRefocus();
   const auditPick = useShortcut(audit);
   const jobPick = useShortcut(jobs);
-  const admin = getRole() === "admin";
   const done = (at: "audit" | "jobs") => (text: string) => {
     setMsg({ at, text });
     void jobs.reload();
@@ -157,9 +156,9 @@ export default function Activity() {
           </div>
           <More hasMore={audit.hasMore} busy={audit.loadingMore} onMore={audit.more} what="ops.act.moreRec" />
         </State>
-        {admin && <AuditPrune nowSec={Math.floor(Date.now() / 1000)} onDone={done("audit")} />}
+        <AuditPrune nowSec={Math.floor(Date.now() / 1000)} onDone={done("audit")} />
       </Card>
-      <Card title={t("ops.act.jobs")} action={admin ? <JobsCleanup onDone={done("jobs")} /> : undefined}>
+      <Card title={t("ops.act.jobs")} action={<JobsCleanup onDone={done("jobs")} />}>
         {said("jobs")}
         <Shortcuts items={JOB_SHORTCUTS} s={jobPick} label={t("ops.act.jobShortcuts")} />
         <Tools id="jobs-q" label={t("ops.act.jobSearch")} hint={t("ops.act.jobHint")} s={jobPick} list={jobs} />
@@ -191,11 +190,11 @@ export default function Activity() {
                     <td data-label={t("ops.job.duration")} className="mono col-low">{durationOf(j)}</td>
                     <td className="cell-end">
                       <div className="job-acts">
-                        <button type="button" className="btn btn-sm" onClick={() => setOpen(j.id)}>
+                        <button data-read type="button" className="btn btn-sm" onClick={() => setOpen(j.id)}>
                           <ScrollText size={16} aria-hidden="true" /> {t("ops.job.view")}
                           <span className="sr"> {jobLabel(j.action)}</span>
                         </button>
-                        {admin && !isActive(j.status) && (
+                        {!isActive(j.status) && (
                           <button type="button" className="btn btn-sm btn-icon" onClick={() => setDel(j)} aria-label={t("ops.del.oneAria", { name: jobLabel(j.action) })} title={t("ops.del.verb")}>
                             <Trash2 size={16} aria-hidden="true" />
                           </button>

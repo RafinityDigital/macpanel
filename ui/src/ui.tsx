@@ -1,6 +1,6 @@
 import { useT } from "./i18n";
 import { ScrollRow, TabIcon } from "./tabicons";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Children, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Info, LoaderCircle, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { errText } from "./api";
 import { getRole } from "./role";
@@ -106,7 +106,7 @@ function LoadError({ error, onRetry, stale }: { error: string; onRetry?: () => v
         <p className="small muted pre">{sentence(error)}{stale ? `\n${t("state.staleBody")}` : ""}</p>
       </div>
       {onRetry && (
-        <button className="btn state-act" onClick={onRetry}>
+        <button data-read className="btn state-act" onClick={onRetry}>
           <RotateCw className="icon" size={16} aria-hidden="true" />
           {t("state.retry")}
         </button>
@@ -153,9 +153,14 @@ export function Tag({ children }: { children: ReactNode }) {
   return <span className="fs-tag">{children}</span>;
 }
 
+/** Up to this many characters a chip stays on one line, also where a longer one may wrap (touch screens, narrow tables). */
+const CHIP_SHORT = 20;
+
 export function Chip({ tone = "mute", children, busy }: { tone?: Tone; children: ReactNode; busy?: boolean }) {
+  const parts = Children.toArray(children);
+  const short = parts.every((x) => typeof x === "string" || typeof x === "number") && parts.join("").length <= CHIP_SHORT;
   return (
-    <span className={`chip chip-${tone}`}>
+    <span className={`chip chip-${tone}${short ? " chip-short" : ""}`}>
       {busy ? <LoaderCircle className="icon spin" size={12} aria-hidden="true" /> : <Mark tone={tone} />}
       {children}
     </span>
@@ -317,7 +322,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       <div ref={ref} className={`modal ${wide ? "modal-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={tid} tabIndex={-1}>
         <header className="modal-head">
           <h2 id={tid}>{title}</h2>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label={t("modal.close")}>
+          <button data-read className="btn btn-ghost btn-icon" onClick={onClose} aria-label={t("modal.close")}>
             <X size={18} aria-hidden="true" />
           </button>
         </header>
@@ -363,7 +368,7 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
           </p>
         )}
         <div className="row-end">
-          <button className="btn" onClick={onClose}>
+          <button data-read className="btn" onClick={onClose}>
             {readOnly ? t("common.close") : t("common.cancel")}
           </button>
           {!readOnly && (

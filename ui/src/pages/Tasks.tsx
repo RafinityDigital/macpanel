@@ -99,7 +99,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
   const [log, setLog] = useState<string | null>(null);
   const [runs, setRuns] = useState<string | null>(null);
   const [editing, setEditing] = useState<TaskDef | null>(null);
-  const admin = getRole() === "admin"; // only admins may read the logs and the script of a task; the server refuses the others
+  const admin = getRole() === "admin"; // only admins may read the logs of a task; the server refuses the others
   const busy = useBusy();
 
   const openEdit = (n: string) =>
@@ -198,11 +198,11 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                             <button className="btn" onClick={() => setLog(x.name)}>
                               {t("apps.log")}<span className="sr"> {x.name}</span>
                             </button>
-                            <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void openEdit(x.name)} aria-label={t("dev.task.editAria", { name: x.name })} title={t("dev.task.edit")}>
-                              <Pencil size={18} aria-hidden="true" />
-                            </button>
                           </>
                         )}
+                        <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void openEdit(x.name)} aria-label={t("dev.task.editAria", { name: x.name })} title={t("dev.task.edit")}>
+                          <Pencil size={18} aria-hidden="true" />
+                        </button>
                         {x.status !== OFF && (
                           <>
                             {/* For cron, "restart" in launchd means running it right now, outside the schedule. */}

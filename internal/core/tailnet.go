@@ -89,14 +89,14 @@ func ForgetTailnet(a *App) {
 func readTailnet(a *App) TailnetSnap {
 	res := a.RunLabTimeout([]string{"tailscale", "devices"}, "", 15*time.Second)
 	if res.Code != 0 {
-		return TailnetSnap{Err: "daftar perangkat tailnet tidak terbaca"}
+		return TailnetSnap{Err: "daftar perangkat Tailscale tidak terbaca"}
 	}
 	var in struct {
 		Devices []TailDevice `json:"devices"`
 		Error   *string      `json:"error"`
 	}
 	if err := json.Unmarshal([]byte(res.Out), &in); err != nil {
-		return TailnetSnap{Err: "keluaran daftar perangkat tailnet tidak dikenal"}
+		return TailnetSnap{Err: "keluaran daftar perangkat Tailscale tidak dikenal"}
 	}
 	if in.Error != nil && *in.Error != "" {
 		return TailnetSnap{Err: store.Clean(*in.Error, 120)}

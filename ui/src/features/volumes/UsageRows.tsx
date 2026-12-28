@@ -29,7 +29,7 @@ export default function UsageRows({
           <li key={r.name} className="urow">
             <span className={share ? "urow-name mono" : "urow-name"}>
               {onOpen && r.path ? (
-                <button type="button" className="linklike urow-open" onClick={() => onOpen(r.path!)}>
+                <button data-read type="button" className="linklike urow-open" onClick={() => onOpen(r.path!)}>
                   {r.name}<span className="sr"> {t("system.fold.look")}</span>
                 </button>
               ) : r.name}

@@ -82,7 +82,7 @@ export default function ProcessMenu() {
 
   return (
     <div className="proc" ref={box}>
-      <button
+      <button data-read
         ref={btn}
         type="button"
         className={`btn proc-btn${nActive ? " busy" : ""}`}
@@ -135,7 +135,7 @@ export default function ProcessMenu() {
               const live = tracked.find((x) => x.id === j.id);
               const line = isActive(j.status) && live ? lastLineText(live.output) : "";
               return (
-                <button key={j.id} type="button" className="proc-row" onClick={() => { setOpen(false); setDetail(j.id); }}>
+                <button data-read key={j.id} type="button" className="proc-row" onClick={() => { setOpen(false); setDetail(j.id); }}>
                   <span className="proc-main">
                     <span className="proc-name">{jobLabel(j.action)}</span>
                     <span className="small muted proc-meta">

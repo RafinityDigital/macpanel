@@ -321,3 +321,23 @@ func TestBadTokensNeitherLockGoodOnesNorFloodTheAudit(t *testing.T) {
 		t.Fatalf("a valid token was locked out too: %d", c)
 	}
 }
+
+// The activity log uses the same word as the rest of the panel. The UI translates the old word too, for records that are already in the database.
+func TestSudoRefusalsAreLoggedInPlainWords(t *testing.T) {
+	resetSudoLimiter()
+	defer resetSudoLimiter()
+	o := testenv.NewOpsEnv(t, "exit 3")
+	o.Stepup()
+	for range core.SudoPass.Max + 1 {
+		o.Post("/api/doh/on", `{"password":"salah","provider":"cloudflare"}`)
+	}
+	log := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String()
+	for _, want := range []string{"kata sandi salah", "diblokir sementara: terlalu banyak kata sandi salah"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("not in the activity log: %q", want)
+		}
+	}
+	if strings.Contains(log, "password salah") {
+		t.Error("the activity log still says \"password salah\"")
+	}
+}
