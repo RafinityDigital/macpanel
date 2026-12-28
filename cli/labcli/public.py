@@ -150,8 +150,22 @@ DROP = {"listen", "server_name", "http2", "allow", "deny", "server_tokens", "set
 SERVES_FILES = re.compile(r"^\s*(root|alias|fastcgi_pass)\s", re.M)
 
 
+def access_list_include(raw):
+    """True when the include points at a snippet that holds a server-level allow/deny list (tailnet_only.conf, panel_devices.conf,
+    or a custom device list). Those restrict by the visitor's address; behind a tunnel the site must not copy them, or every
+    real visitor is refused."""
+    m = re.search(r"include\s+(\S+);", raw)
+    if not m:
+        return False
+    try:
+        text = Path(m.group(1)).read_text(errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r"^\s*deny\s+all\s*;", text, re.M))
+
+
 def dropped(raw, name):
-    return name in DROP or name.startswith("ssl_") or (name == "include" and "tailnet_only.conf" in raw)
+    return name in DROP or name.startswith("ssl_") or (name == "include" and ("tailnet_only.conf" in raw or access_list_include(raw)))
 
 
 def build_conf(name, port, text):

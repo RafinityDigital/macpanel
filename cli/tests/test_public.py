@@ -172,3 +172,19 @@ def test_public_address_of_a_dev_server_serves_its_dependencies():
     rule = hidden_rule(conf(app))
     assert not re.search(rule, "/node_modules/.vite/deps/vue.js")
     assert all(re.search(rule, p) for p in ("/.env", "/.env.local", "/x/.git/config", "/.htpasswd", "/.ssh/id_ed25519"))
+
+
+def test_device_allowlist_snippet_is_dropped(tmp_path):
+    """panel_devices.conf (or any snippet holding `deny all`) must not be copied into the public listener: with
+    real_ip from CF-Connecting-IP every real visitor would be refused with 403."""
+    snip = tmp_path / "panel_devices.conf"
+    snip.write_text("allow 127.0.0.1;\nallow 100.64.0.1;\ndeny all;\n")
+    c = public.build_conf("site", 8450, PHP.replace("/srv/www/snippets/tailnet_only.conf", str(snip)))
+    assert "panel_devices" not in c and "100.64.0.1" not in c
+
+
+def test_plain_include_without_allowlist_is_kept(tmp_path):
+    snip = tmp_path / "proxy.conf"
+    snip.write_text("proxy_set_header X-Real-IP $remote_addr;\n")
+    t = PHP.replace("    root /srv/www/site/public;\n", f"    include {snip};\n    root /srv/www/site/public;\n")
+    assert f"include {snip};" in public.build_conf("site", 8450, t)
