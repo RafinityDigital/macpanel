@@ -114,10 +114,12 @@ const m: Record<string, string> = {
   "empty.q.err.t": "No errors in the app log",
   "empty.vuln.t": "No project with a lock file yet",
   "empty.vuln.d": "Projects with composer.lock, package-lock.json or pnpm-lock.yaml in the sites folder and ~/Developer appear here.",
+  "empty.vuln.never.t": "Not checked yet",
+  "empty.vuln.never.d": "Ask an admin to open this page once; the result then appears here.",
   "empty.vuln.ok.t": "No known holes",
   "empty.envkeys.t": "This project has no example .env",
   "empty.envkeys.d": "Keep an .env.example with the names of the settings but no values, and what is missing shows up here.",
-  "empty.envkeys.ok.t": ".env is complete",
+  "empty.envkeys.ok.t": "Every name in the example is in .env",
   "empty.vis.t": "No visitors in the last 24 hours",
   "empty.vis.d": "Open one of your sites, then reload this page.",
 };

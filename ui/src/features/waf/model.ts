@@ -29,7 +29,37 @@ export interface Entry { key: string; kind: Kind; act: "deny" | "allow" | "only"
 export const entries = (d: Pick<Waf, "ips" | "blocks">): Entry[] =>
   [...d.ips.map((x) => ({ ...x, key: `ip ${x.ip}`, kind: "ip" as const, value: x.ip, sites: x.sites ?? [] })), ...(d.blocks ?? []).map((x) => ({ ...x, key: x.id, sites: x.sites ?? [] }))].sort((a, b) => b.at - a.at);
 
-export const listed = (ips: readonly WafIP[], ip: string) => ips.find((x) => x.ip === ip);
+/** An address or a range as a number; null when it is neither. */
+function bits(s: string): { v6: boolean; n: bigint; len: number } | null {
+  const [ip, len] = s.split("/");
+  const v6 = ip.includes(":");
+  const [head, tail] = ip.split("::");
+  const part = (x?: string) => (x ? x.split(v6 ? ":" : ".") : []);
+  const a = part(head);
+  const b = part(tail);
+  const all = ip.includes("::") ? [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  const [count, size] = v6 ? [8, 16] : [4, 8];
+  if (all.length !== count || !all.every((x) => (v6 ? /^[0-9a-f]{1,4}$/i : /^\d{1,3}$/).test(x))) return null;
+  return { v6, n: all.reduce((r, x) => (r << BigInt(size)) | BigInt(parseInt(x, v6 ? 16 : 10)), 0n), len: len === undefined ? count * size : Number(len) };
+}
+
+/** What the list says about an address on one site, decided like nginx (verdict in internal/traffic/visitors.go): an entry for the site goes before one for all
+ *  sites, then the narrowest range that holds the address. "" = not on the list. */
+export function listed(ips: readonly WafIP[], ip: string, site: string): WafIP["act"] | "" {
+  const at = bits(ip);
+  let best = -1;
+  let act: WafIP["act"] | "" = "";
+  if (!at) return act;
+  for (const x of ips) {
+    const net = bits(x.ip);
+    const own = !!x.sites?.includes(site);
+    if (!net || net.v6 !== at.v6 || (!own && x.sites?.length)) continue;
+    const rest = BigInt((net.v6 ? 128 : 32) - net.len);
+    const rank = net.len + (own ? 1000 : 0);
+    if (rank > best && net.n >> rest === at.n >> rest) [best, act] = [rank, x.act];
+  }
+  return act;
+}
 /** Rough check for the form; the server decides. */
 export const looksLikeIP = (s: string) => /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:.]+)(?:\/\d{1,3})?$/i.test(s.trim());
 /** The /64 of an IPv6 address: a device changes its address inside it all the time. "" for IPv4. */

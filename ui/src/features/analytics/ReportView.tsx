@@ -7,13 +7,15 @@ import { Card, Chip } from "../../ui";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { Bars } from "./Bars";
 import { ShareList } from "./ShareList";
-import { change, country, nameOf, num, type By, type PageCount, type Report, type Request, type SiteCount } from "./model";
+import { agentName, change, count, country, nameOf, num, type By, type PageCount, type Report, type Request, type SiteCount } from "./model";
 import { ruleLabel } from "../waf/model";
 
 /** The statistics of one site, or of all sites together when `d.sites` is filled. */
 export function ReportView({ d }: { d: Report }) {
   const t = useT();
   const plain = d.plain ?? 0;
+  // An older version did not count page views, so a period before that has next to none of them and every change would look enormous.
+  const viewsBefore = d.since > 0 && d.since <= (d.series[0]?.t ?? 0) - d.days * 86400;
   const by = (kind: By, title: string, none: string, note?: string, of?: number) => (
     <ShareList title={title} none={none} note={note} of={of} rows={d.by[kind].map((x) => ({ key: x.name, name: nameOf(kind, x.name), n: x.n }))} />
   );
@@ -23,7 +25,7 @@ export function ReportView({ d }: { d: Report }) {
       <Card title={t("an.visits")}>
         <div className="stack">
           <dl className="kpis an-kpis">
-            <Kpi label={t("an.views")} value={num(d.views)}><Change now={d.before?.views_now} was={d.before?.views} days={d.days} /></Kpi>
+            <Kpi label={t("an.views")} value={num(d.views)}><Change now={d.before?.views_now} was={viewsBefore ? d.before?.views : undefined} days={d.days} /></Kpi>
             <Kpi label={t("dev.traffic.visitors")} value={num(d.visitors)} />
             <Kpi label={t("dev.traffic.requests")} value={num(d.requests)}><Change now={d.before?.requests_now} was={d.before?.requests} days={d.days} /></Kpi>
             <Kpi label={t("dev.traffic.sent")} value={fmtBytes(d.bytes)} />
@@ -33,9 +35,9 @@ export function ReportView({ d }: { d: Report }) {
           </dl>
           <h3 className="h3">{t(d.days === 1 ? "an.per.hour" : d.days === 90 ? "an.per.week" : d.days === 365 ? "an.per.month" : "an.per.day")}</h3>
           <Bars days={d.days} parts={[{ label: t("an.views"), tone: "main" }, { label: t("an.otherReq"), tone: "soft" }]} rows={d.series.map((x) => ({ t: x.t, n: [x.views, x.req - x.views] }))} />
-          <p className="small muted">{t("an.note")}{d.blocked > 0 && <> {t("dev.traffic.blocked", { n: d.blocked === 1 ? 1 : num(d.blocked) })} {!isOperator() && <a href="#/waf">{t("dev.traffic.openWaf")}</a>}</>}</p>
+          <p className="small muted">{t("an.note")}{d.blocked > 0 && <> {t("dev.traffic.blocked", { n: count(d.blocked) })} {!isOperator() && <a href="#/waf">{t("dev.traffic.openWaf")}</a>}</>}</p>
           {d.days > d.detail_days && <p className="small muted">{t("an.detail", { n: d.detail_days })}</p>}
-          {(d.since === 0 || plain > 0) && <p className="small muted">{d.since === 0 ? t("an.sinceNow") : t("an.plain", { n: plain === 1 ? 1 : num(plain) })}</p>}
+          {(d.since === 0 || plain > 0) && <p className="small muted">{d.since === 0 ? t("an.sinceNow") : t("an.plain", { n: count(plain) })}</p>}
         </div>
       </Card>
       {d.sites.length > 0 && <SitesTable rows={d.sites} />}
@@ -140,7 +142,7 @@ function Recent({ rows, all }: { rows: readonly Request[]; all: boolean }) {
             <li key={`${r.t} ${r.ip} ${r.path} ${i}`} className="list-row an-req">
               <span className="stack-tight">
                 <span className="mono small wrap-any">{r.m} {r.path}</span>
-                <span className="small muted wrap-any">{[all ? r.site : "", r.ip, r.cc && country(r.cc), r.agent.split(" · ").map((x) => (x === "?" ? t("an.unknown") : x)).join(" · "), fmtTime(r.t)].filter(Boolean).join(" · ")}</span>
+                <span className="small muted wrap-any">{[all ? r.site : "", r.ip, r.cc && country(r.cc), agentName(r.agent), fmtTime(r.t)].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="row">
                 {r.rule && <Chip tone="bad">{ruleLabel(r.rule)}</Chip>}

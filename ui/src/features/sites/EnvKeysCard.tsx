@@ -1,6 +1,7 @@
 import { Check, Copy, FileQuestion } from "lucide-react";
 import { get } from "../../api";
 import { useT } from "../../i18n";
+import { getRole } from "../../role";
 import { Alert, Card, EmptyState, State, Tag, useLoad } from "../../ui";
 import { useCopy } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
@@ -10,7 +11,11 @@ import { Fold } from "../ui/Fold";
 export interface EnvKeys { sample: string; exists: boolean; missing: string[]; empty: string[]; extra: string[]; twice: string[] }
 
 /** Which settings the project expects and .env does not have. The server sends names only. `saved` changes when .env was saved, so that it is read again. */
-export default function EnvKeysCard({ name, saved }: { name: string; saved: number }) {
+export default function EnvKeysCard(p: { name: string; saved: number }) {
+  return getRole() === "viewer" ? null : <Compared {...p} />; // refused by the server, like .env itself; the card above says so
+}
+
+function Compared({ name, saved }: { name: string; saved: number }) {
   const t = useT();
   const q = useLoad(() => get<EnvKeys>(`/api/sites/${name}/env/keys`), [name, saved]);
   const copy = useCopy();

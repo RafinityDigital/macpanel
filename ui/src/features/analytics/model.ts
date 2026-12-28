@@ -19,6 +19,8 @@ export interface Storage { keep: number; keep_choices: number[]; raw: number; ra
 
 export const dateOf = (at: number): string => new Date(at * 1000).toLocaleDateString(localeTag(), { dateStyle: "medium" });
 export const num = (x: number): string => x.toLocaleString(localeTag());
+/** A number for a sentence: 1 stays a number, because that picks the singular form of the text. */
+export const count = (x: number): string | number => (x === 1 ? 1 : num(x));
 
 /** The label below a column: an hour, a day, the first day of a week, or a month. */
 export function columnLabel(at: number, days: number): string {
@@ -45,6 +47,9 @@ export function nameOf(kind: By, name: string): string {
   if (kind === "who") return t(name === "bot" ? "an.who.bot" : "an.who.human");
   return name;
 }
+
+/** Browser and system of one request; the server sends "?" for what it did not recognize. */
+export const agentName = (agent: string): string => agent.split(" · ").map((x) => (x === "?" ? t("an.unknown") : x)).join(" · ");
 
 // ISO 3166-1; the names come from the browser, in the language of the panel. T1 is how Cloudflare calls Tor.
 const CODES =

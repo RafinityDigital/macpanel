@@ -57,7 +57,9 @@ export default function PackagesCard() {
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           {err && <Alert>{err}</Alert>}
-          {all.length === 0 ? (
+          {!q.data?.at ? (
+            <EmptyState kind="off" compact icon={FileSearch} title={t("empty.vuln.never.t")} desc={t("empty.vuln.never.d")} />
+          ) : all.length === 0 ? (
             <EmptyState kind="start" compact icon={FileSearch} title={t("empty.vuln.t")} desc={t("empty.vuln.d")} />
           ) : rows.length === 0 ? (
             <EmptyState kind="ok" compact title={t("empty.vuln.ok.t")} />

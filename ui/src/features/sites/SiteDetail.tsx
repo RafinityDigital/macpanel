@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get } from "../../api";
@@ -19,6 +19,7 @@ import { EnvEditor } from "./EnvEditor";
 import { Traffic } from "./Traffic";
 import { SitePages } from "./SitePages";
 import { MissingSite } from "./MissingSite";
+import { useRefocus } from "../ui/useRefocus";
 import { t, useT, currentTld } from "../../i18n";
 
 export const tabs = () => [
@@ -40,8 +41,10 @@ export const tabs = () => [
 /** `start`: the tab to open first, for a site that was just made and has a next step elsewhere. */
 export function SiteDetail({ name, notice, start = "umum" }: { name: string; notice?: ReactNode; start?: string }) {
   const t = useT();
+  useRefocus();
   const [wanted, setTab] = useState(start);
   const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; laravel?: boolean }>(`/api/sites/${name}/settings`), [name]);
+  const [saves, setSaves] = useState(0);
   const [removing, setRemoving] = useState(false);
   const [cloning, setCloning] = useState(false);
   const host = `${name}.${currentTld()}`;
@@ -58,11 +61,31 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
     dirty.current = d;
   }, []);
   const [leaving, setLeaving] = useState<string | null>(null);
+  const open = (id: string) => {
+    setTab(id);
+    // The address follows, for a reload or a copied link. Replaced, not added: Back leaves the site, and never drops unsaved input on the way.
+    history.replaceState(history.state, "", `#/website/${name}${id === "umum" ? "" : `/${id}`}`);
+  };
   const go = (id: string) => {
     if (id === tab) return;
     if (dirty.current) setLeaving(id);
-    else setTab(id);
+    else open(id);
   };
+  const stay = () => {
+    setLeaving(null);
+    open(tab);
+  };
+  // A link to another tab of this same site (search, an alert): App still holds the address the page was opened with and may see no difference.
+  const follow = useRef(go);
+  follow.current = go;
+  useEffect(() => {
+    const on = () => {
+      const [page, site, id] = location.hash.replace(/^#\/?/, "").split("/");
+      if (page === "website" && site === name) follow.current(id || "umum");
+    };
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, [name]);
   const removeCard = (
     <Card title={t("dev.sd.rmSite")} className="danger-zone">
       <p className="muted small">{t("dev.sd.rmNote")}</p>
@@ -97,13 +120,13 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       {!missing && <Tabs tabs={shown} value={tab} onChange={go} label={t("dev.sd.sections")} />}
       {!missing && (
         <TabPanel id={tab}>
-          {tab === "umum" && <SiteSummary name={name} />}
+          {tab === "umum" && <SiteSummary name={name} saved={saves} />}
           {tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
             <State loading={settings.loading && !settings.data} error={settings.error} stale={!!settings.data} onRetry={settings.reload}>
               {settings.data &&
                 (settings.data.model ? (
                   <>
-                    <SettingsForm key={tab} name={name} kind={settings.data.kind} initial={settings.data.model} system={system} section={tab} onSaved={settings.reload} onDirty={onDirty} />
+                    <SettingsForm key={tab} name={name} kind={settings.data.kind} initial={settings.data.model} system={system} section={tab} onSaved={() => { setSaves((n) => n + 1); void settings.reload(); }} onDirty={onDirty} />
                     {tab === "akses" && !system && <AuthUsers name={name} enabled={!!settings.data.model.auth} />}
                   </>
                 ) : (
@@ -121,7 +144,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
           ) : tab === "publik" ? (
             <PublicAccess name={name} />
           ) : tab === "halaman" ? (
-            <SitePages name={name} host={host} />
+            <SitePages name={name} host={host} onDirty={onDirty} />
           ) : tab === "antrean" ? (
             <QueueTab name={name} />
           ) : tab === "config" ? (
@@ -138,12 +161,12 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       )}
       {own && !missing && tab === "umum" && !isOperator() && removeCard}
       {leaving && (
-        <Modal title={t("dev.sd.unsaved")} onClose={() => setLeaving(null)}>
+        <Modal title={t("dev.sd.unsaved")} onClose={stay}>
           <div className="stack">
             <p>{t("dev.sd.unsavedBody")}</p>
             <div className="row-end">
-              <button className="btn" data-autofocus onClick={() => setLeaving(null)}>{t("dev.sd.stay")}</button>
-              <button className="btn btn-danger" onClick={() => { dirty.current = false; setTab(leaving); setLeaving(null); }}>{t("dev.sd.discard")}</button>
+              <button className="btn" data-autofocus onClick={stay}>{t("dev.sd.stay")}</button>
+              <button className="btn btn-danger" onClick={() => { dirty.current = false; open(leaving); setLeaving(null); }}>{t("dev.sd.discard")}</button>
             </div>
           </div>
         </Modal>

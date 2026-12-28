@@ -2,40 +2,43 @@ import { useMemo, useState } from "react";
 import { fmtTime, type post } from "../../api";
 import { useT, type Key } from "../../i18n";
 import { Card, Chip, EmptyState, Field } from "../../ui";
-import { countries, country } from "../analytics/model";
+import { count, countries, country } from "../analytics/model";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { entries, looksLikeIP, type Entry, type Kind, type Waf } from "./model";
 
-export type Act = (path: Parameters<typeof post>[0], body: object, ok: string) => Promise<boolean>;
+/** `gone`: the pressed button disappears with its row, so the focus moves to the result. */
+export type Act = (path: Parameters<typeof post>[0], body: object, ok: string, gone?: boolean) => Promise<boolean>;
 
-const KINDS: Record<Kind, { label: Key; hint: Key; example: string }> = {
-  ip: { label: "waf.k.ip", hint: "waf.ips.hint", example: "203.0.113.7" },
-  ua: { label: "waf.k.ua", hint: "waf.k.uaHint", example: "AhrefsBot" },
-  path: { label: "waf.k.path", hint: "waf.k.pathHint", example: "/admin" },
-  country: { label: "waf.k.country", hint: "waf.k.countryHint", example: "" },
+const KINDS: Record<Kind, { label: Key; hint: Key; bad: Key; example: string }> = {
+  ip: { label: "waf.k.ip", hint: "waf.ips.hint", bad: "waf.ips.bad", example: "203.0.113.7" },
+  ua: { label: "waf.k.ua", hint: "waf.k.uaHint", bad: "waf.k.uaBad", example: "AhrefsBot" },
+  path: { label: "waf.k.path", hint: "waf.k.pathHint", bad: "waf.k.pathBad", example: "/admin" },
+  country: { label: "waf.k.country", hint: "waf.k.countryHint", bad: "waf.k.countryHint", example: "" },
 };
 const ALL = Object.keys(KINDS) as Kind[];
 
 /** What a request to the server looks like for one entry; addresses have a route of their own. */
 const send = (act: Act, e: Pick<Entry, "kind" | "act" | "value"> & { sites?: string[]; note?: string }, remove: boolean, ok: string) =>
   e.kind === "ip"
-    ? act("/api/waf/ip", { action: remove ? "remove" : e.act === "allow" ? "allow" : "block", ip: e.value, ...(remove ? {} : { note: e.note, sites: e.sites }) }, ok)
-    : act("/api/waf/rule", { action: remove ? "remove" : "add", kind: e.kind, value: e.value, ...(remove ? {} : { only: e.act === "only", note: e.note, sites: e.sites }) }, ok);
+    ? act("/api/waf/ip", { action: remove ? "remove" : e.act === "allow" ? "allow" : "block", ip: e.value, ...(remove ? {} : { note: e.note, sites: e.sites }) }, ok, remove)
+    : act("/api/waf/rule", { action: remove ? "remove" : "add", kind: e.kind, value: e.value, ...(remove ? {} : { only: e.act === "only", note: e.note, sites: e.sites }) }, ok, remove);
 
 export function BlocksCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
   const t = useT();
   const rows = entries(d);
+  const off = d.sites.filter((s) => s.mode === "off").map((s) => s.name);
   const name = (e: Pick<Entry, "kind" | "value">) => (e.kind === "country" ? country(e.value) : e.value);
   const lv = useListView<Entry>(rows, (x) => `${x.value} ${name(x)} ${x.note} ${x.sites.join(" ")}`, 10, ALL.map((k) => ({ id: k, label: t(KINDS[k].label), test: (x) => x.kind === k })));
   const met = (e: Entry) => {
     if (e.act !== "deny" || e.stopped === undefined) return "";
-    if (e.stopped) return t("waf.ips.stopped", { n: e.stopped, time: fmtTime(e.last ?? 0) });
+    if (e.stopped) return t("waf.ips.stopped", { n: count(e.stopped), time: fmtTime(e.last ?? 0) });
     return t(e.kind === "ip" && e.seen === false ? "waf.ips.never" : "waf.ips.quiet");
   };
   return (
     <Card title={t("waf.bl.title")}>
       <div className="stack">
         <p className="small muted">{t("waf.bl.help")}</p>
+        {off.length > 0 && <p className="small wrap-any">{t("waf.bl.off", { names: off.join(", ") })} <a href="#/waf/situs">{t("waf.bl.offGo")}</a></p>}
         <AddForm d={d} busy={busy} act={act} />
         {rows.length === 0 ? <EmptyState kind="start" compact title={t("waf.bl.empty")} /> : (
           <>
@@ -86,7 +89,7 @@ function AddForm({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
     >
       <div className="grid2">
         <Field label={t("waf.k")}>{(id) => <select id={id} value={kind} onChange={(e) => pick(e.target.value as Kind)}>{ALL.map((x) => <option key={x} value={x}>{t(KINDS[x].label)}</option>)}</select>}</Field>
-        <Field label={t(kind === "ip" ? "waf.ips.ip" : k.label)} hint={t(wrong && kind === "ip" ? "waf.ips.bad" : k.hint)}>
+        <Field label={t(kind === "ip" ? "waf.ips.ip" : k.label)} hint={t(wrong ? k.bad : k.hint)}>
           {(id, dd) => kind === "country"
             ? <select id={id} aria-describedby={dd} value={value} onChange={(e) => setValue(e.target.value)}><option value="">{t("waf.k.choose")}</option>{all.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
             : <input id={id} className="mono" aria-describedby={dd} aria-invalid={wrong} value={value} maxLength={200} onChange={(e) => setValue(e.target.value)} placeholder={k.example} autoComplete="off" autoCapitalize="off" spellCheck={false} />}
