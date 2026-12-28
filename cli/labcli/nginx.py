@@ -23,8 +23,11 @@ def nginx_test():
 
 
 def version():
-    """(1, 31, 11); () when it cannot be read."""
-    m = re.search(r"nginx/(\d+)\.(\d+)\.(\d+)", sh([NGINX, "-v"]).stderr)
+    """(1, 31, 11); () when it cannot be read, also because nginx is not installed (yet)."""
+    try:
+        m = re.search(r"nginx/(\d+)\.(\d+)\.(\d+)", sh([NGINX, "-v"]).stderr)
+    except OSError:
+        return ()
     return tuple(map(int, m.groups())) if m else ()
 
 

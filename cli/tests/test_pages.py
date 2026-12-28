@@ -81,6 +81,7 @@ def web(tmp_path, monkeypatch, ng):
         f"    include {ng}/sites/*.conf;\n}}\n"
     )
     monkeypatch.setattr(pages, "LISTEN", f"listen 127.0.0.1:{tls} ssl;")
+    monkeypatch.setattr(nginx, "NGINX", NGINX)  # the one that runs here; on Linux it is not the one of Homebrew, and older
     monkeypatch.setattr(nginx, "nginx_test", lambda: subprocess.run([NGINX, "-t", "-c", str(ng / "nginx.conf")], capture_output=True, text=True))
     p = None
 
@@ -157,12 +158,20 @@ def test_the_headers_of_the_site_are_also_on_our_pages(web, monkeypatch, version
         monkeypatch.setattr(nginx, "sh", lambda _: SimpleNamespace(stdout="", stderr=version, returncode=0))
     f = web.dir / "sites/toko.conf"
     f.write_text(f.read_text().replace("    location /mati", "    add_header Access-Control-Allow-Origin * always;\n    add_header X-Biasa ya;\n    location /mati", 1))
+    kept = nginx.version() >= (1, 29, 3)
     web.start()
     for path, code in (("/mati", 502), ("/zz", 404), ("/", 200)):
         r = web.get("toko.lab", path)
-        assert (r.code, r.h["Access-Control-Allow-Origin"], r.h["X-Biasa"]) == (code, None if version and code != 200 else "*", "ya" if code == 200 else None)
+        assert (r.code, r.h["Access-Control-Allow-Origin"], r.h["X-Biasa"]) == (code, "*" if kept or code == 200 else None, "ya" if code == 200 else None)
         assert r.h["Cache-Control"] == (None if code == 200 else "no-store")
     assert web.get("blog.lab", "/mati").h["Access-Control-Allow-Origin"] is None
+
+
+def test_the_pages_are_written_also_while_nginx_is_not_installed(ng, monkeypatch):
+    """Asking nginx for its version stopped everything after it without a word: no log, no block list, no page."""
+    monkeypatch.setattr(nginx, "NGINX", "/tidak/ada/nginx")
+    assert nginx.version() == () and waf.install() == ""
+    assert "@mp404" in (ng / "guard/server.conf").read_text() and "add_header_inherit" not in (ng / "guard/server.conf").read_text()
 
 
 @real

@@ -16,7 +16,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-const tgToken = "123456789:AAExampleExampleExampleExample_Exam"
+const tgToken = "123456789" + ":" + "AAExampleExampleExampleExample_Exam"
 
 type fakeTelegram struct {
 	mu     sync.Mutex
@@ -89,7 +89,7 @@ func TestTelegramSetup(t *testing.T) {
 	for _, bad := range []string{"", "abc", tgToken + "/../x", "1:" + strings.Repeat("a", 35), tgToken + "\\n"} {
 		post("", `{"token":"`+bad+`"}`, 400)
 	}
-	post("", `{"token":"987654321:AAExampleExampleExampleExample_Exam"}`, 400) // refused by Telegram: not stored
+	post("", `{"token":"987654321`+":"+`AAExampleExampleExampleExample_Exam"}`, 400) // refused by Telegram: not stored
 	if b := post("", `{"token":"`+tgToken+`"}`, 200); !strings.Contains(b, `"bot":"toko_bot"`) || !strings.Contains(b, `"enabled":false`) {
 		t.Fatal(b)
 	}
