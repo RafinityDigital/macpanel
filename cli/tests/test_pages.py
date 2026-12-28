@@ -297,6 +297,8 @@ def test_a_paused_site_says_so_and_a_lost_certificate_harms_no_other_site(web, t
     (web.dir / "sites/rusak.conf.disabled").write_text(conf.format(n="rusak", d=web.dir, p="/tidak/ada.pem", k="/tidak/ada-key.pem"))
     (web.dir / "sites/aneh.conf.disabled").write_text("server { listen 443 ssl; server_name a;b; ssl_certificate $x; }")
     assert sorted(waf.paused_sites()) == ["rusak", "tidur"]
+    waf.set_site(SimpleNamespace(name="tidur", mode="off", rate=None, login=None))
+    waf.set_ip(SimpleNamespace(what="block", ip="100.64.0.10", note="", site=None))
     web.start()
 
     def ask(name, ip):
@@ -308,6 +310,7 @@ def test_a_paused_site_says_so_and_a_lost_certificate_harms_no_other_site(web, t
     assert web.get("toko.lab").text == "DEPAN"
     r = ask("tidur.lab", OWNER)
     assert " 503 " in r.splitlines()[0] and "Situs ini sedang dijeda" in r and "Aktifkan lagi dari MacPanel" in r and "/#/website/tidur" in r
+    assert " 503 " in ask("tidur.lab", "100.64.0.10").splitlines()[0] and web.get("toko.lab", ip="100.64.0.10").code == 403, "nothing is refused by the WAF while a site is paused"
     r = ask("tidur.lab", STRANGER)
     assert " 403 " in r.splitlines()[0] and "dijeda" not in r, "a paused site tells an outsider nothing"
     with pytest.raises((ssl.SSLError, ConnectionError)):

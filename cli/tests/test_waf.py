@@ -1,6 +1,7 @@
 """lab waf: the settings, the generated nginx files, and what a real nginx makes of them (skipped where nginx is not installed)."""
 
 import json
+import os
 import re
 import shutil
 import socket
@@ -187,6 +188,52 @@ def test_a_damaged_settings_file_is_kept(ng):
     assert len(list(ng.guard.glob("guard.json.rusak-*"))) == 1
 
 
+def told(capsys):
+    capsys.readouterr()
+    waf.status(True)
+    return json.loads(capsys.readouterr().out)["damaged"]
+
+
+def test_a_damaged_settings_file_is_reported_until_the_list_is_filled_again(ng, capsys):
+    ip("block", "203.0.113.7")
+    assert told(capsys) == ""
+    http = (ng.guard / "http.conf").read_text()
+    waf.STATE.write_text(broken := waf.STATE.read_text()[:-3])
+    copy = told(capsys)
+    assert Path(copy).read_text() == broken and Path(copy).parent == ng.guard and told(capsys) == copy
+    assert waf.STATE.read_text() == broken and (ng.guard / "http.conf").read_text() == http, "looking changes nothing: nginx goes on with the old list"
+    assert waf.install() == ""
+    site("toko", mode="block")
+    assert told(capsys) == copy, "an update or another setting is not the list"
+    ip("block", "203.0.113.8")
+    assert told(capsys) == "" and [x["ip"] for x in waf.load()["ips"]] == ["203.0.113.8"] and Path(copy).exists()
+    waf.STATE.write_text("")
+    os.utime(waf.STATE, (1798131600, 1798131600))
+    rule("ua", "AhrefsBot")
+    second = told(capsys)
+    assert second and Path(second).read_text() == "", "found by the very change that starts the new list: nobody has seen it yet"
+    rule("path", "/admin")
+    assert told(capsys) == "" and len(waf.load()["blocks"]) == 2
+
+
+def test_half_a_copy_never_passes_for_the_copy(ng, monkeypatch, capsys):
+    ip("block", "203.0.113.7")
+    waf.STATE.write_text(broken := waf.STATE.read_text()[:-3])
+
+    def full(a, b, **_):
+        Path(b).write_text("{")
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as m:
+        m.setattr(shutil, "copy2", full)
+        assert told(capsys), "the page still opens and says so"
+        with pytest.raises(OSError):
+            ip("block", "203.0.113.8")
+    assert waf.STATE.read_text() == broken and [f.name for f in ng.guard.glob("*rusak*")] == []
+    ip("block", "203.0.113.8")
+    assert [f.read_text() for f in ng.guard.glob("guard.json.rusak-*")] == [broken]
+
+
 def test_an_nginx_conf_without_the_sites_is_named(ng):
     (ng.dir / "nginx.conf").write_text("http {}\n")
     old = snapshot(ng.dir)
@@ -226,9 +273,90 @@ def test_an_entry_can_be_taken_away_for_one_site(ng):
         with pytest.raises(SystemExit):
             f()
     ip("remove", "203.0.113.7", at=["blog"])
-    rule("path", "/admin", what="remove")
+    rule("path", "/admin", at=["blog"], what="remove")
     s = waf.load()
     assert [x["ip"] for x in s["ips"]] == ["198.51.100.4"] and s["blocks"] == []
+
+
+def test_one_address_has_a_decision_for_all_sites_and_another_one_for_a_site(ng, capsys):
+    """Allowing a blocked address on one site took the block away from all the others."""
+    now = lambda: sorted((x["act"], x["sites"], x["note"]) for x in waf.load()["ips"])
+    ip("block", "203.0.113.7", "pemindai")
+    ip("allow", "203.0.113.7", "kantor", at=["toko"])
+    assert now() == [("allow", ["toko"], "kantor"), ("deny", [], "pemindai")]
+    ip("allow", "203.0.113.7", at=["blog"])
+    ip("block", "203.0.113.7", "uji", at=["toko"])
+    assert now() == [("allow", ["blog"], "kantor"), ("deny", [], "pemindai"), ("deny", ["toko"], "uji")], "toko has left the older entry, blog has not"
+    ip("remove", "203.0.113.7")
+    assert now() == [("allow", ["blog"], "kantor"), ("deny", ["toko"], "uji")], "the other entries stay as they are"
+    old = waf.STATE.read_text()
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        ip("remove", "203.0.113.7")
+    assert "sebutkan situsnya: blog, toko" in capsys.readouterr().err and waf.STATE.read_text() == old, "no other entry goes in place of the one that is not there"
+    ip("remove", "203.0.113.7", at=["toko"])
+    assert now() == [("allow", ["blog"], "kantor")]
+    ip("allow", "203.0.113.7")
+    ip("block", "203.0.113.7", "lagi")
+    assert now() == [("allow", ["blog"], "kantor"), ("deny", [], "lagi")], "for all sites there is one decision as well: the last"
+
+
+def test_an_entry_for_a_site_that_is_gone_can_be_removed(ng):
+    """The button in the panel names the sites of its row; "situs 'toko' tidak ada" would leave the row there for good."""
+    ip("block", "203.0.113.7", at=["toko"])
+    rule("path", "/admin", at=["toko", "blog"])
+    (ng.dir / "sites/toko.conf").unlink()
+    ip("remove", "203.0.113.7", at=["toko"])
+    rule("path", "/admin", at=["blog", "toko"], what="remove")
+    assert waf.load()["ips"] == waf.load()["blocks"] == []
+
+
+def test_the_lists_stay_within_their_size(ng, capsys):
+    ip("block", "203.0.113.7")
+    s = waf.load()
+    s["ips"] += [{"ip": f"198.51.{i // 250}.{i % 250}", "act": "deny", "note": "", "at": 0, "sites": []} for i in range(waf.MAX_IPS - 1)]
+    s["blocks"] = [waf.block("path", f"/x{i}") | {"sites": [], "note": "", "at": 0} for i in range(waf.MAX_BLOCKS)]
+    assert waf.apply(s) == ""
+    ip("allow", "203.0.113.7")
+    for f in (lambda: ip("block", "203.0.113.7", at=["toko"]), lambda: ip("block", "203.0.113.8"), lambda: rule("path", "/x1", at=["toko"]), lambda: rule("path", "/baru")):
+        with pytest.raises(SystemExit):
+            f()
+    assert (len(waf.load()["ips"]), len(waf.load()["blocks"])) == (1000, 200)
+
+
+def by_an_older_version(pages):
+    """Word for word what `lab waf` of 1.5.0 and 1.6.0 wrote for the same commands."""
+    at = {"note": "", "at": 1798131600}
+    d = {
+        "sites": {"toko": {"mode": "block", "rate": 5, "login": True}, "blog": {"mode": "off", "rate": 0, "login": False}},
+        "ips": [
+            {"ip": "203.0.113.7", "act": "deny", "sites": [], "note": "pemindai", "at": 1798131600},
+            {"ip": "198.51.100.0/24", "act": "deny", "sites": ["blog", "toko"], **at},
+            {"ip": "198.51.100.4", "act": "allow", "sites": ["toko"], **at},
+            {"ip": "2001:db8:1:2::/64", "act": "deny", "sites": [], **at},
+        ],
+        "blocks": [
+            {"id": "19a17abac5c3", "kind": "ua", "act": "deny", "value": "AhrefsBot", "sites": [], **at},
+            {"id": "89fe08bf4b69", "kind": "path", "act": "deny", "value": "/admin", "sites": ["toko"], **at},
+            {"id": "c95d5bbc7c76", "kind": "country", "act": "deny", "value": "RU", "sites": [], **at},
+            {"id": "5fcae9df43d3", "kind": "country", "act": "only", "value": "ID", "sites": ["blog"], **at},
+            {"id": "d43af3b725a9", "kind": "country", "act": "only", "value": "SG", "sites": [], **at},
+        ],
+    }
+    return d | ({"pages": {"toko": {"maint": True, "note": "nanti", "html": {"404": "<p>x</p>"}}}} if pages else {})
+
+
+@pytest.mark.parametrize("pages", [False, True], ids=["1.5", "1.6"])
+def test_the_settings_of_an_older_version_lose_nothing(ng, pages):
+    old = by_an_older_version(pages)
+    waf.DIR.mkdir()
+    waf.STATE.write_text(json.dumps(old, indent=1))
+    assert waf.install() == ""
+    new = json.loads(waf.STATE.read_text())
+    assert {k: new[k] for k in old} == old and new["damaged"] == "", "the update itself changes no entry"
+    ip("allow", "203.0.113.7", at=["toko"])
+    assert waf.load()["ips"][:3] == [x for x in old["ips"] if x["ip"] != "203.0.113.7"] and len(waf.load()["ips"]) == 5
+    assert waf.load()["blocks"] == old["blocks"]
 
 
 @pytest.mark.parametrize(
@@ -490,8 +618,80 @@ def test_a_blocked_page_stays_open_for_an_allowed_address(web, ng):
     site("blog", mode="off")
     web.start()
     assert [web.get("toko.lab", "/admin", X_Forwarded_For=x) for x in ("203.0.113.9", "203.0.113.8")] == [200, 403]
-    assert web.get("blog.test", "/admin") == 200, "a site that is not guarded"
+    assert web.get("blog.test", "/admin") == 403, "the mode is about the rules, not about the list"
     assert web.get("panel.lab", "/admin") == 200
+
+
+@real
+def test_a_site_with_its_rules_off_keeps_the_block_list_and_the_log(web, ng):
+    """Off took everything away: a blocked address could open the site, and its visits were missing in the statistics."""
+    (ng.dir / "sites/tunnel2.conf").write_text((ng.dir / "sites/tunnel.conf").read_text().replace("toko.public", "blog.public"))
+    site("blog", mode="block", rate=2, login="on")
+    site("blog", mode="off")
+    ip("block", "203.0.113.7")
+    ip("block", "203.0.113.8", at=["blog"])
+    ip("allow", "203.0.113.9")
+    rule("ua", "AhrefsBot")
+    rule("path", "/admin")
+    rule("country", "ID", only=True)
+    web.start()
+    get = lambda path="/", x="198.51.100.1", **k: web.get("blog.test", path, X_Forwarded_For=x, **k)
+    last = lambda: [web.lines()[-1][k] for k in ("h", "ip", "s", "v")]
+    for want, path, x, k in (("ip", "/", "203.0.113.7", {}), ("ip", "/", "203.0.113.8", {}), ("ua", "/", "198.51.100.1", {"User_Agent": "AhrefsBot/7"}), ("path", "/admin/x", "198.51.100.1", {})):
+        assert get(path, x, **k) == 403 and last() == ["blog.test", x, 403, want]
+    cc = lambda c: web.get("blog.public.invalid", CF_Connecting_IP="198.51.100.2", CF_IPCountry=c)
+    assert [cc("ID"), cc("RU")] == [200, 403] and last() == ["blog.public.invalid", "198.51.100.2", 403, "country"]
+    for p in ("/?id=1+UNION+SELECT+1", "/?q=%3Cscript%3Ealert(1)", "/?f=../../etc/passwd", "/?c=;wget+http://x"):
+        assert get(p) == 200 and last() == ["blog.test", "198.51.100.1", 200, ""], "the rules are off, and it is a visit like any other"
+    assert get(User_Agent="sqlmap/1.7") == 200
+    assert [get() for _ in range(20)] == [200] * 20 and [get("/login", method="POST") for _ in range(12)] == [200] * 12, "no limits either"
+    n = len(web.lines())
+    assert [web.get("panel.lab", p, X_Forwarded_For="203.0.113.7", User_Agent="AhrefsBot") for p in ("/", "/admin", "/.env")] == [200] * 3
+    assert len(web.lines()) == n, "the panel is neither blocked nor logged"
+
+
+@real
+def test_the_decision_for_a_site_wins_there(web, ng):
+    """The same table is in internal/traffic/visitors_test.go and in Waf.test.tsx."""
+    ip("block", "203.0.113.7")
+    ip("allow", "203.0.113.7", at=["toko"])
+    ip("allow", "198.51.100.7")
+    ip("block", "198.51.100.0/24", at=["toko"])
+    site("toko", mode="block")
+    web.start()
+    get = lambda h, x, path="/": web.get(h, path, X_Forwarded_For=x)
+    got = [get(h, x) for x in ("203.0.113.7", "198.51.100.7", "198.51.100.8") for h in ("toko.lab", "blog.test")]
+    assert got == [200, 403, 403, 200, 403, 200], "also where the one for all sites names the address more closely"
+    assert get("toko.lab", "203.0.113.7", "/?id=1+UNION+SELECT+1") == 200, "allowed: not looked at"
+    assert "duplicate network" not in nginx.nginx_test().stderr
+
+
+@real
+def test_the_country_of_a_site_goes_before_the_one_for_all_sites(web, ng):
+    (ng.dir / "sites/tunnel2.conf").write_text((ng.dir / "sites/tunnel.conf").read_text().replace("toko.public", "blog.public"))
+    rule("country", "RU")
+    rule("country", "CN")
+    rule("country", "RU", at=["toko"], only=True)
+    rule("country", "ID", at=["toko"], only=True)
+    rule("country", "SG", at=["blog"])
+    web.start()
+    cc = lambda h: [web.get(f"{h}.public.invalid", CF_Connecting_IP="198.51.100.2", CF_IPCountry=c) for c in ("RU", "ID", "CN", "SG", "US", "")]
+    assert cc("toko") == [200, 200, 403, 403, 403, 200] and cc("blog") == [403, 200, 403, 403, 200, 200]
+    assert sorted((x["value"], x["act"], x["sites"]) for x in waf.load()["blocks"]) == [
+        ("CN", "deny", []), ("ID", "only", ["toko"]), ("RU", "deny", []), ("RU", "only", ["toko"]), ("SG", "deny", ["blog"]),
+    ]  # fmt: skip
+
+
+@real
+@pytest.mark.parametrize("pages", [False, True], ids=["1.5", "1.6"])
+def test_nginx_does_the_same_with_the_settings_of_an_older_version(web, ng, pages):
+    waf.DIR.mkdir(exist_ok=True)
+    waf.STATE.write_text(json.dumps(by_an_older_version(pages)))
+    web.start()
+    get = lambda h, x, path="/", **k: web.get(h, path, X_Forwarded_For=x, **k)
+    got = [get(h, x) for h in ("toko.lab", "blog.test") for x in ("203.0.113.7", "198.51.100.9", "198.51.100.4", "2001:db8:1:2::5")]
+    assert got == [403, 403, 503 if pages else 200, 403, 403, 403, 403, 403], "toko lets one of them in, to its maintenance page"
+    assert get("blog.test", "192.0.2.1", User_Agent="AhrefsBot") == 403 and get("blog.test", "192.0.2.1", "/admin") == 200
 
 
 @real
@@ -547,12 +747,13 @@ def test_what_cannot_be_blocked(ng, kind, value):
     assert not (ng.guard / "guard.json").exists()
 
 
-def test_the_block_list_has_every_value_once(ng, capsys):
+def test_the_block_list_has_every_value_once_for_all_sites_and_once_for_chosen_ones(ng, capsys):
     rule("country", "ID")
     rule("country", "id", only=True)
     rule("ua", "AhrefsBot", at=["toko"])
     rule("ua", "ahrefsbot")
-    assert [(x["value"], x["act"], x["sites"]) for x in waf.load()["blocks"]] == [("ID", "only", []), ("ahrefsbot", "deny", [])]
+    rule("ua", "AHREFSBOT")
+    assert [(x["value"], x["act"], x["sites"]) for x in waf.load()["blocks"]] == [("ID", "only", []), ("AhrefsBot", "deny", ["toko"]), ("AHREFSBOT", "deny", [])]
     for bad in (["tidak-ada"], ["panel"], ["../x"]):
         with pytest.raises(SystemExit):
             rule("ua", "xyz", at=bad)
@@ -561,7 +762,7 @@ def test_the_block_list_has_every_value_once(ng, capsys):
     rule("ua", "AHREFSBOT", what="remove")
     with pytest.raises(SystemExit):
         rule("ua", "AHREFSBOT", what="remove")
-    assert [x["value"] for x in waf.load()["blocks"]] == ["ID"]
+    assert [(x["value"], x["sites"]) for x in waf.load()["blocks"]] == [("ID", []), ("AhrefsBot", ["toko"])]
 
 
 def test_blocking_the_same_for_another_site_keeps_the_first_one(ng, capsys):
@@ -572,6 +773,6 @@ def test_blocking_the_same_for_another_site_keeps_the_first_one(ng, capsys):
     s = waf.load()
     assert [(x["sites"], x["note"]) for x in s["ips"]] == [(["blog", "toko"], "pemindai")] and [x["sites"] for x in s["blocks"]] == [["blog", "toko"]]
     ip("block", "203.0.113.7")
-    assert [x["sites"] for x in waf.load()["ips"]] == [[]], "for all sites"
+    assert [x["sites"] for x in waf.load()["ips"]] == [["blog", "toko"], []], "for all sites, next to the ones that were chosen"
     ip("allow", "203.0.113.7", at=["toko"])
-    assert [(x["act"], x["sites"]) for x in waf.load()["ips"]] == [("allow", ["toko"])], "another decision takes the place of the old one"
+    assert [(x["act"], x["sites"]) for x in waf.load()["ips"]] == [("deny", ["blog"]), ("deny", []), ("allow", ["toko"])], "for toko it takes the place of the old one, and only there"

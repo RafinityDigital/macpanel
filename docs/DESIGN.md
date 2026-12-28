@@ -92,7 +92,7 @@ DNS terenkripsi tidak menambah layanan root milik MacPanel: `dnscrypt-proxy` ber
 - Batasnya: pemeriksa kebijakan adalah parser sendiri, jadi pada kasus langka tafsirnya bisa berbeda dari nginx. `nginx -t` hanya memeriksa sintaks.
 - Akses publik sementara memakai listener loopback terpisah per situs, selalu berbatas waktu, dan menolak situs sistem.
 
-- WAF bekerja dengan pola pada alamat halaman dan nama browser, daftar alamat IP, dan batas laju. WAF hanya mencatat sampai admin mengubah sebuah situs ke mode blokir. Situs panel sendiri tidak ikut, dan alamat perangkat yang sedang dipakai tidak bisa diblokir, supaya tidak ada yang mengunci dirinya sendiri.
+- WAF bekerja dengan pola pada alamat halaman dan nama browser, daftar alamat IP, dan batas laju. WAF hanya mencatat sampai admin mengubah sebuah situs ke mode blokir; daftar blokir berlaku di mode apa pun. Situs panel sendiri tidak ikut, dan alamat perangkat yang sedang dipakai tidak bisa diblokir, supaya tidak ada yang mengunci dirinya sendiri.
 
 ## 8. Docker
 

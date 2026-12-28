@@ -4,7 +4,7 @@ import { Modal } from "../../ui";
 import { net64 } from "./model";
 
 /** Blocking can be undone in the list, so nothing has to be typed. For IPv6 the range is offered first: one address alone is changed within hours. */
-export function BlockDialog({ ip, sites, onBlock, onClose }: { ip: string; sites: readonly string[]; onBlock: (what: string, sites: readonly string[]) => Promise<boolean>; onClose: () => void }) {
+export function BlockDialog({ ip, sites, kept, onBlock, onClose }: { ip: string; sites: readonly string[]; /** sites that let it in by an entry of their own */ kept: readonly string[]; onBlock: (what: string, sites: readonly string[]) => Promise<boolean>; onClose: () => void }) {
   const t = useT();
   const range = net64(ip);
   const [what, setWhat] = useState(range || ip);
@@ -14,7 +14,7 @@ export function BlockDialog({ ip, sites, onBlock, onClose }: { ip: string; sites
   return (
     <Modal title={t("waf.block.title", { ip })} onClose={onClose}>
       <div className="stack">
-        <p>{t(only ? "waf.block.bodySites" : "waf.block.body", { names })}</p>
+        <p>{t(only ? "waf.block.bodySites" : kept.length ? "waf.block.bodyBut" : "waf.block.body", { names: only ? names : kept.join(", ") })}</p>
         {range && (
           <fieldset className="stack-tight waf-what">
             <legend className="small muted">{t("waf.block.v6")}</legend>

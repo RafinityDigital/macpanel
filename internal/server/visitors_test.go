@@ -69,6 +69,39 @@ func TestWAFShowsTheRealVisitorsAndWhatABlockDoes(t *testing.T) {
 	}
 }
 
+// With its rules off a site is still logged and still goes by the block list; what looks like an attack is a visit there.
+func TestASiteWithItsRulesOffIsCountedAndADamagedListIsReported(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	f, now := traffic.LogFile(o.App), o.App.Now()
+	for _, x := range []string{filepath.Dir(f), filepath.Join(o.Home, "sites")} {
+		if err := os.MkdirAll(x, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(o.Home, "sites/toko.conf"), []byte("server {}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	log := logLine(now, "toko.lab", "198.51.100.1", "/?id=1+union+select+1", 200, "sqli", "", "") + logLine(now, "toko.lab", "203.0.113.7", "/", 403, "", "ip", "")
+	if err := os.WriteFile(f, []byte(log), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const file = "/x/guard/guard.json.rusak-20261228-210000"
+	o.SetLab("#!/bin/sh\necho '" + `{"on":true,"rates":[2],"sites":[{"name":"toko","mode":"off"}],"ips":[{"ip":"203.0.113.7","act":"deny","sites":[]}],"blocks":[],"damaged":"` + file + `"}` + "'\n")
+	var w struct {
+		Damaged  string
+		Recent   []struct{ IP, Rule string }
+		Visitors []struct{ IP, Act string }
+	}
+	code, body := o.GetJSON("/api/waf?days=1")
+	if code != 200 || json.Unmarshal([]byte(body), &w) != nil || w.Damaged != file || fmt.Sprint(w.Recent) != "[{203.0.113.7 ip}]" || fmt.Sprint(w.Visitors) != "[{198.51.100.1 } {203.0.113.7 deny}]" {
+		t.Errorf("%d %s", code, body)
+	}
+	var s struct{ Requests, Blocked int64 }
+	if code, body = o.GetJSON("/api/sites/toko/traffic?days=1"); code != 200 || json.Unmarshal([]byte(body), &s) != nil || s.Requests != 1 || s.Blocked != 1 {
+		t.Errorf("%d %s", code, body)
+	}
+}
+
 // What the owner typed goes through the panel unchanged: masking the raw output ate the quote behind a note such as "token: x", and then the whole page was
 // gone, with the entry that could not be removed on it.
 func TestTheBlockListIsShownAsItWasTyped(t *testing.T) {

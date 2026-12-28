@@ -14,14 +14,16 @@ import { useNoteExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
 import { BlockDialog } from "../features/waf/BlockDialog";
 import { BlocksCard, type Act } from "../features/waf/BlocksCard";
+import { DamagedNote } from "../features/waf/DamagedNote";
 import { NumberCard } from "../features/waf/NumberCard";
 import { PeriodPicker } from "../features/waf/PeriodPicker";
 import { VisitorsCard } from "../features/waf/VisitorsCard";
-import { listed, ruleLabel, total, type Count, type Hit, type Mode, type Period, type Waf, type WafIP, type WafSite } from "../features/waf/model";
+import { listed, openTo, ruleLabel, total, type Count, type Hit, type Mode, type Period, type Waf, type WafIP, type WafSite } from "../features/waf/model";
 
 type Note = { tone: "ok" | "bad"; text: string; gone?: boolean } | null;
 const TABS = ["ringkas", "blokir", "situs"] as const;
 type Tab = (typeof TABS)[number];
+const MODES = [["waf.mode.log", "waf.mode.logD"], ["waf.mode.block", "waf.mode.blockD"], ["waf.mode.off", "waf.mode.offD"]] as const;
 
 export default function WafPage({ sub = "" }: { sub?: string }) {
   const t = useT();
@@ -70,6 +72,7 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
             )}
             {d?.on && (
               <div className="stack-l">
+                {d.damaged && <DamagedNote path={d.damaged} />}
                 {late.length > 0 && (
                   <Alert tone="warn">
                     <span className="waf-late">
@@ -103,7 +106,7 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
           </State>
         </div>
       </TabPanel>
-      {block && <BlockDialog ip={block.ip} sites={block.sites} onClose={() => setBlock(null)} onBlock={(what, sites) => act("/api/waf/ip", { action: "block", ip: what, sites }, t("waf.blocked", { ip: what }))} />}
+      {block && d && <BlockDialog ip={block.ip} sites={block.sites} kept={openTo(d, block.ip)} onClose={() => setBlock(null)} onBlock={(what, sites) => act("/api/waf/ip", { action: "block", ip: what, sites }, t("waf.blocked", { ip: what }))} />}
     </>
   );
 }
@@ -186,6 +189,11 @@ function SitesCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
     <Card title={t("waf.sites.title")}>
       <div className="stack">
         <p className="small muted">{t("waf.sites.help")}</p>
+        <dl className="kv small">
+          {MODES.map(([mode, what]) => <div key={mode}><dt>{t(mode)}</dt><dd>{t(what)}</dd></div>)}
+        </dl>
+        <p className="small muted">{t("waf.sites.start")}</p>
+        <p className="small muted">{t("waf.sites.list")} <a href="#/waf/blokir">{t("waf.no.open")}</a></p>
         {d.sites.length === 0 && <EmptyState kind="start" compact title={t("waf.sites.none")} />}
         <ListSearch lv={lv} />
         <ul className="list">

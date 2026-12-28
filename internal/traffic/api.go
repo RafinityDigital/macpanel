@@ -92,7 +92,7 @@ func WAF(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 		paths = append(paths, x)
 		return nil
 	}, "SELECT name,SUM(n) AS c FROM traffic_dim WHERE day>=? AND kind=? GROUP BY name ORDER BY c DESC, name LIMIT 10", p.since, store.DimAttack)
-	out := map[string]any{"days": p.n, "detail_days": KeepDays(a.Store), "on": cfg["on"], "rates": cfg["rates"], "sites": cfg["sites"], "ips": cfg["ips"], "blocks": cfg["blocks"],
+	out := map[string]any{"days": p.n, "detail_days": KeepDays(a.Store), "on": cfg["on"], "rates": cfg["rates"], "sites": cfg["sites"], "ips": cfg["ips"], "blocks": cfg["blocks"], "damaged": cfg["damaged"],
 		"series": series, "by_rule": group("waf_num", "rule", 20), "by_site": group("waf_num", "site", 200), "by_ip": group("waf_hit", "ip", 20), "by_country": group("waf_hit", "cc", 20),
 		"paths": paths, "recent": recent, "visitors": recentVisitors(a, listRules(cfg["ips"]))}
 	describe(q, cfg, p.since)

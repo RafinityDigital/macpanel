@@ -29,7 +29,7 @@ type visitor struct {
 	N     int64    `json:"n"`
 	Last  int64    `json:"last"`
 	UA    string   `json:"ua"`
-	Act   string   `json:"act"` // what the IP list says about it on the sites that it opened: deny, allow, or ""
+	Act   string   `json:"act"` // what the IP list says about it on the sites that it opened: deny, allow, mixed, or ""
 
 	Country string `json:"cc"`
 }
@@ -56,8 +56,9 @@ func listRules(ips any) []rule {
 	return out
 }
 
-// verdict decides like nginx: an entry for the site goes before one for all sites, and then the narrowest range that holds the address. With several sites it
-// says deny or allow only when that is so on all of them.
+// verdict decides like nginx: an entry for the site goes before one for all sites, and then the narrowest range that holds the address. The mode of a site
+// makes no difference: it is about the rules, not about the list. With several sites it says deny or allow only when that is so on all of them, mixed when each
+// of them has a decision but not the same one, and nothing when one of them has none: there it can still be blocked.
 func verdict(rules []rule, s string, sites []string) string {
 	ip, err := netip.ParseAddr(s)
 	if err != nil {
@@ -79,10 +80,14 @@ func verdict(rules []rule, s string, sites []string) string {
 				best, act = rank, map[bool]string{true: "deny", false: "allow"}[r.deny]
 			}
 		}
-		if i > 0 && act != all {
+		switch {
+		case act == "":
 			return ""
+		case i == 0:
+			all = act
+		case act != all:
+			all = "mixed"
 		}
-		all = act
 	}
 	return all
 }

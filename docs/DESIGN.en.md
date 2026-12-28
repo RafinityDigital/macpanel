@@ -90,7 +90,7 @@ Encrypted DNS adds no root service of MacPanel's own: `dnscrypt-proxy` runs as a
 - Its limit: the policy check has its own parser, so in rare cases it can read a file differently from nginx. `nginx -t` only checks syntax.
 - Temporary public access uses a separate loopback listener per site, always has a time limit, and refuses system sites.
 
-- The WAF works with patterns on the page address and the browser name, a list of IP addresses, and rate limits. It logs until an admin switches a site to blocking. The panel's own site is left out, and the address of the device in use cannot be blocked, so that nobody locks themselves out.
+- The WAF works with patterns on the page address and the browser name, a list of IP addresses, and rate limits. It logs until an admin switches a site to blocking; the block list applies in every mode. The panel's own site is left out, and the address of the device in use cannot be blocked, so that nobody locks themselves out.
 
 ## 8. Docker
 

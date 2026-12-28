@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../i18n";
-import { net64, type Waf } from "../features/waf/model";
+import { listed, net64, type Waf } from "../features/waf/model";
 import { takeQuiet } from "../route";
 
 const base: Waf = {
@@ -73,12 +73,14 @@ it("a visitor is blocked from the list with the address that the site really see
     { ip: "100.64.0.9", sites: ["blog"], n: 2, last: 1798131500, ua: "", act: "" },
     { ip: "203.0.113.5", sites: ["blog"], n: 2, last: 1798131400, ua: "", act: "deny" },
     { ip: "127.0.0.1", sites: ["blog"], n: 1, last: 1798131300, ua: "", act: "" },
+    { ip: "203.0.113.7", sites: ["blog", "toko"], n: 1, last: 1798131200, ua: "", act: "mixed" }, // refused on one, let in on the other: nothing left to decide
   ];
   data.recent = [];
   render(<WafPage sub="blokir" />);
   const b = await screen.findAllByRole("button", { name: /^Blokir ?\d/ });
   expect(b.map((x) => x.textContent)).toEqual(["Blokir 2001:db8:39f4:137d::1f1:1fb", "Blokir 100.64.0.9"]);
   expect(document.body.textContent).toContain("Lewat Tailscale");
+  expect(document.body.textContent).toContain("203.0.113.7Berbeda per situs");
   fireEvent.click(b[0]);
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getAllByRole<HTMLInputElement>("radio").map((x) => x.checked)).toEqual([true, false, true, false]);
@@ -135,7 +137,7 @@ it("a page is closed on the chosen sites only, and an entry says where it holds"
   const out = () => screen.getByRole<HTMLButtonElement>("button", { name: /^Keluarkan ?Indonesia/ });
   await waitFor(() => expect(out().disabled).toBe(false));
   fireEvent.click(out());
-  await waitFor(() => expect(posts[1]).toEqual(["/api/waf/rule", { action: "remove", kind: "country", value: "ID" }]));
+  await waitFor(() => expect(posts[1]).toEqual(["/api/waf/rule", { action: "remove", kind: "country", value: "ID", sites: [] }]));
 });
 
 it("a country is chosen by its name", async () => {
@@ -209,21 +211,16 @@ it("says what is wrong with a page or a browser name that cannot be added", asyn
   expect(document.body.textContent).toContain("Tulis paling sedikit 3 huruf");
 });
 
-it("the block list names the sites where it does not hold, and writes numbers like the rest of the page", async () => {
+it("the block list holds on a site whose rules are off too, and writes numbers like the rest of the page", async () => {
   data.sites = [{ name: "toko", mode: "log", rate: 0, login: false }, { name: "blog", mode: "off", rate: 0, login: false }];
   data.ips = [{ ip: "203.0.113.5", act: "deny", note: "", at: 1, stopped: 1284, last: 1798131600, seen: true }];
   data.visitors = [{ ip: "198.51.100.9", sites: ["toko"], n: 1284, last: 1798131600, ua: "", act: "" }];
   const view = render(<WafPage sub="blokir" />);
-  await screen.findByText(/Daftar ini tidak berlaku di blog, karena aturannya Mati\./);
-  expect(screen.getByRole("link", { name: "Atur per situs" }).getAttribute("href")).toBe("#/waf/situs");
+  await screen.findByText(/Berlaku langsung, juga di situs yang aturannya Catat saja atau Mati\./);
+  expect(document.body.textContent).not.toContain("tidak berlaku");
   expect(document.body.textContent).toContain("Menolak 1.284 permintaan");
   view.unmount();
-  data.sites[1].mode = "log";
   data.recent[0].n = 1284;
-  const again = render(<WafPage sub="blokir" />);
-  await screen.findByText("Daftar blokir");
-  expect(document.body.textContent).not.toContain("tidak berlaku di");
-  again.unmount();
   render(<WafPage />);
   await screen.findByText(/198\.51\.100\.7 · 1\.284×/);
 });
@@ -250,4 +247,92 @@ it("the parts of a long list are parts of the whole, not of the eight names that
   render(<WafPage />);
   const row = (await screen.findByText("s0")).closest("li")!;
   expect(row.textContent).toContain("10%");
+});
+
+it.each([
+  ["id", ["Catat saja", "Blokir", "Mati"], "Daftar blokir", /selalu berlaku, apa pun pilihannya/, "Buka daftar blokir"],
+  ["en", ["Log only", "Block", "Off"], "Block list", /always applies, whatever is chosen/, "Open the block list"],
+] as const)("says what each mode does with an attack, and that the list is something else (%s)", async (lang, modes, tab, always, open) => {
+  setLang(lang);
+  render(<WafPage sub="situs" />);
+  await screen.findByText(always);
+  expect(screen.getAllByRole("term").map((x) => x.textContent)).toEqual(modes);
+  for (const x of screen.getAllByRole("definition")) expect(x.textContent).toMatch(/^[^.]{10,100}\.$/); // one short sentence
+  expect(screen.getByRole("tab", { name: tab })).toBeTruthy(); // not the name of a mode
+  expect(screen.getByRole("link", { name: open }).getAttribute("href")).toBe("#/waf/blokir");
+});
+
+it("one address with two decisions has two rows, and the button takes away the row it is in", async () => {
+  data.sites = [{ name: "toko", mode: "log", rate: 0, login: false }, { name: "blog", mode: "log", rate: 0, login: false }];
+  data.ips = [
+    { ip: "203.0.113.7", act: "allow", note: "", at: 5, sites: ["toko"] },
+    { ip: "198.51.100.4", act: "deny", note: "", at: 4 },
+    { ip: "203.0.113.7", act: "deny", note: "pemindai", at: 3, sites: [] },
+  ];
+  data.blocks = [{ id: "a1", kind: "ua", act: "deny", value: "AhrefsBot", note: "", at: 2, sites: [] }, { id: "a1", kind: "ua", act: "deny", value: "ahrefsbot", note: "", at: 1, sites: ["blog"] }];
+  render(<WafPage sub="blokir" />);
+  const out = await screen.findAllByRole("button", { name: /^Keluarkan/ });
+  expect(out.map((x) => x.closest("li")!.textContent!.replace(/Keluarkan.*/, "").replace(/ · \d+ [^·]*$/, ""))).toEqual([
+    "203.0.113.7DiblokirAlamat IP · Semua situs kecuali toko · pemindai", "203.0.113.7DiizinkanAlamat IP · Hanya toko", "198.51.100.4DiblokirAlamat IP · Semua situs",
+    "AhrefsBotDiblokirBrowser (user agent) · Semua situs", "ahrefsbotDiblokirBrowser (user agent) · Hanya blog",
+  ]);
+  expect(out.map((x) => x.textContent)).toEqual([
+    "Keluarkan 203.0.113.7 (Semua situs kecuali toko)", "Keluarkan 203.0.113.7 (Hanya toko)", "Keluarkan 198.51.100.4", "Keluarkan AhrefsBot (Semua situs)", "Keluarkan ahrefsbot (Hanya blog)",
+  ]);
+  const press = async (i: number, body: object) => {
+    const b = screen.getAllByRole<HTMLButtonElement>("button", { name: /^Keluarkan/ })[i];
+    fireEvent.click(b);
+    await waitFor(() => expect(posts.at(-1)?.[1]).toEqual(body));
+    await waitFor(() => expect(b.disabled).toBe(false));
+  };
+  await press(0, { action: "remove", ip: "203.0.113.7", sites: [] });
+  await press(1, { action: "remove", ip: "203.0.113.7", sites: ["toko"] });
+  await screen.findByText("203.0.113.7 (Hanya toko) dikeluarkan dari daftar.");
+  await press(4, { action: "remove", kind: "ua", value: "ahrefsbot", sites: ["blog"] });
+});
+
+it("the decision for a site wins there", () => {
+  // The same table is in internal/traffic/visitors_test.go and in cli/tests/test_waf.py, where a real nginx answers.
+  const ips: Waf["ips"] = [
+    { ip: "203.0.113.7", act: "deny", note: "", at: 1, sites: [] }, { ip: "203.0.113.7", act: "allow", note: "", at: 1, sites: ["toko"] },
+    { ip: "198.51.100.0/24", act: "deny", note: "", at: 1, sites: ["toko"] }, { ip: "198.51.100.7", act: "allow", note: "", at: 1, sites: [] },
+  ];
+  expect(["203.0.113.7", "198.51.100.7", "198.51.100.8"].map((x) => [listed(ips, x, "toko"), listed(ips, x, "blog")])).toEqual([["allow", "deny"], ["deny", "allow"], ["deny", ""]]);
+});
+
+it("before an address is blocked everywhere, the sites that go on letting it in are named", async () => {
+  data.sites = [{ name: "toko", mode: "log", rate: 0, login: false }, { name: "blog", mode: "log", rate: 0, login: false }];
+  data.ips = [{ ip: "198.51.100.0/24", act: "allow", note: "", at: 1, sites: ["blog"] }];
+  render(<WafPage />);
+  fireEvent.click((await screen.findAllByRole("button", { name: /^Blokir ?198/ }))[0]);
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("tidak bisa membuka situs mana pun di Mac ini, kecuali blog, karena");
+  fireEvent.click(within(dialog).getByRole("radio", { name: "Hanya toko" }));
+  expect(dialog.textContent).not.toContain("kecuali blog");
+});
+
+it.each([
+  ["id", /Pengaturan WAF yang lama rusak.*Salinannya disimpan di \/x\/guard\.json\.rusak-1\. Daftar blokir .*perlu diisi lagi\./, "Tutup"],
+  ["en", /The old WAF settings were damaged.*A copy is kept at \/x\/guard\.json\.rusak-1\. Fill in the block list .*again\./, "Close"],
+] as const)("damaged settings are reported on every tab until that is closed, and again the next time (%s)", async (lang, text, close) => {
+  localStorage.removeItem("panel-waf-damaged");
+  setLang(lang);
+  data.damaged = "/x/guard.json.rusak-1";
+  const first = render(<WafPage sub="situs" />);
+  await screen.findByText(text);
+  first.unmount();
+  const second = render(<WafPage />);
+  await screen.findByText(text);
+  fireEvent.click(screen.getByRole("button", { name: close }));
+  expect(screen.queryByText(text)).toBeNull();
+  expect(document.activeElement?.getAttribute("role")).toBe("tab"); // not at the start of the page
+  second.unmount();
+  const third = render(<WafPage sub="blokir" />);
+  await screen.findByRole("tab", { selected: true });
+  expect(screen.queryByRole("button", { name: close })).toBeNull();
+  third.unmount();
+  data.damaged = "/x/guard.json.rusak-2";
+  render(<WafPage />);
+  await screen.findByRole("button", { name: close });
+  localStorage.removeItem("panel-waf-damaged");
 });

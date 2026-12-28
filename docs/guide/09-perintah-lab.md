@@ -111,6 +111,7 @@ lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
 ```
+`--mode` hanya mengatur permintaan yang mirip serangan; daftar blokir selalu berlaku. Tanpa `--site`, sebuah keputusan berlaku di semua situs, dan `remove` hanya mengeluarkan yang untuk semua situs. Keputusan dengan `--site` menang di situs itu dan dikeluarkan dengan `--site` yang sama.
 
 ### Apache (opsional, untuk `.htaccess`)
 

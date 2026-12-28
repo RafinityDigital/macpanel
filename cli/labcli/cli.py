@@ -329,7 +329,7 @@ def reg_sys(top):
     wf.add_parser("install", help="pasang atau perbarui (juga dilakukan oleh lab setup upgrade)")
     q = wf.add_parser("site", help="atur satu situs")
     q.add_argument("name")
-    q.add_argument("--mode", choices=MODES, help="log = catat saja, block = tolak, off = tidak dijaga")
+    q.add_argument("--mode", choices=MODES, help="untuk permintaan yang mirip serangan: log = catat saja, block = tolak, off = tidak diperiksa; daftar blokir selalu berlaku")
     q.add_argument("--rate", type=int, choices=[0, *RATES], help="permintaan per detik untuk tiap pengunjung; 0 = tanpa batas")
     q.add_argument("--login", choices=["on", "off"], help="batasi percobaan login: 10 per menit untuk tiap pengunjung")
     q = wf.add_parser("ip", help="blokir, selalu izinkan, atau keluarkan alamat dari daftar")
@@ -343,7 +343,7 @@ def reg_sys(top):
     r.add_argument("--value", required=True, help="AhrefsBot, /admin, /*.sql, atau ID")
     r.add_argument("--only", action="store_true", help="negara: hanya yang ada di daftar ini yang boleh masuk")
     for p in (q, r):
-        p.add_argument("--site", action="append", help="hanya untuk situs ini, boleh diulang; tanpa ini berlaku di semua situs")
+        p.add_argument("--site", action="append", help="hanya untuk situs ini, boleh diulang; tanpa ini berlaku di semua situs. Yang untuk satu situs menang atas yang untuk semua situs")
         p.add_argument("--note", default="")
     pg = top.add_parser("pages", help="halaman yang ditampilkan nginx: mode perawatan dan halaman sendiri per situs").add_subparsers(dest="act", required=True)
     q = pg.add_parser("status")

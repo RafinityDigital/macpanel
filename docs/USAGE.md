@@ -726,7 +726,7 @@ Menu **Analitik** menampilkan kunjungan ke semua situs sekaligus; tab **Trafik**
 - **Negara** hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
 - **Browser, sistem, perangkat, dan bot** dibaca dari nama yang dikirim browsernya, yang bisa dipalsukan.
 - **Perbandingan** dengan periode sebelumnya memakai jam yang sama, dan hanya muncul bila periode itu memang tercatat.
-- Situs yang aturan WAF-nya **Mati** tidak tercatat.
+- Semua situs tercatat, juga yang aturan WAF-nya **Mati**. Situs yang dijeda dan MacPanel sendiri tidak.
 
 ### Masa simpan dan hapus log
 Kartu **Penyimpanan log kunjungan** di bagian bawah halaman Analitik mengatur berapa lama catatan disimpan:
@@ -1142,17 +1142,25 @@ Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti
 ## WAF
 Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat IP, situs, dan waktunya. Aturannya mengenali pencarian berkas rahasia (`.env`, `.git`), SQL injection, penyisipan skrip, percobaan keluar dari folder situs, percobaan menjalankan perintah, dan alat pemindai.
 
-- **Catat saja** adalah bawaan untuk semua situs: tidak ada yang ditolak. Bila beberapa hari tidak ada permintaan wajar yang ikut tercatat, ubah situsnya ke **Blokir**.
+Di tab **Per situs**, pilih apa yang terjadi dengan serangan yang dikenali aturan itu:
+
+- **Catat saja** (bawaan): serangan dicatat di Ringkasan, tetapi tidak ditolak. Bila beberapa hari tidak ada permintaan wajar yang ikut tercatat, ubah ke **Blokir**.
+- **Blokir**: serangan ditolak dan dicatat.
+- **Mati**: serangan tidak diperiksa, dan batas per pengunjung serta batas login tidak berlaku. Daftar blokir tetap berlaku, dan kunjungannya tetap masuk Analitik.
+
+Yang lain di menu ini:
+
 - **Batas per pengunjung** menolak (429) IP yang meminta lebih cepat dari pilihan Anda. **Batasi percobaan login** mengizinkan 10 kiriman per menit ke halaman login yang umum.
-- **Daftar blokir** (tab **Blokir**) berlaku langsung, di semua situs atau hanya di situs yang Anda pilih. Memblokir hal yang sama untuk situs lain menambahkan situsnya ke baris yang sudah ada. Tiap baris menyebut berapa permintaan yang ditolaknya. Yang bisa diblokir:
-  - **Alamat IP** atau rentang. Alamat bisa juga **selalu diizinkan**: tidak diperiksa aturan dan tidak dibatasi. Aturan untuk satu situs menang atas aturan semua situs. Mac ini sendiri tidak bisa diblokir, dan alamat perangkat yang sedang Anda pakai hanya bisa diblokir di situs yang dipilih.
+- Tab **Daftar blokir** berisi siapa yang Anda tolak atau izinkan sendiri. Daftar ini berlaku langsung, apa pun pilihan di **Per situs**, di semua situs atau hanya di situs yang Anda pilih. Memblokir hal yang sama untuk situs lain menambahkan situsnya ke baris yang sudah ada. Tiap baris menyebut berapa permintaan yang ditolaknya. Yang bisa diblokir:
+  - **Alamat IP** atau rentang. Alamat bisa juga **selalu diizinkan**: tidak diperiksa aturan dan tidak dibatasi. Satu alamat bisa punya dua keputusan: satu untuk semua situs dan satu untuk situs tertentu, misalnya diblokir di semua situs tetapi diizinkan di `toko`. Di situs itu, keputusan untuk situs tertentu yang menang. Tiap keputusan punya baris sendiri, dan **Keluarkan** hanya menghapus baris itu. Mac ini sendiri tidak bisa diblokir, dan alamat perangkat yang sedang Anda pakai hanya bisa diblokir di situs yang dipilih.
   - **Browser (user agent)**: cukup sebagian namanya, misalnya `AhrefsBot`. Cocok untuk bot, tetapi nama ini mudah dipalsukan.
   - **Alamat halaman**: `/admin` menutup halaman itu dan semua di bawahnya, `/*.sql` menutup semua berkas `.sql`. IP yang selalu diizinkan tetap bisa membukanya.
   - **Negara**: blokir satu negara, atau pilih **Hanya ini yang boleh masuk**. Negara hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
   - MAC address tidak bisa dipakai: alamat itu tidak pernah dikirim lewat internet.
 - **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
-- Untuk pengunjung dengan alamat IPv6, tombol **Blokir** menawarkan rentang /64-nya lebih dulu, karena satu perangkat sering berganti alamat di dalamnya. Bila Anda mengetik sendiri alamatnya di tab **Blokir**, hanya alamat itu yang diblokir; tulis rentangnya bila perlu, misalnya `2001:db8:1:2::/64`. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
+- Untuk pengunjung dengan alamat IPv6, tombol **Blokir** menawarkan rentang /64-nya lebih dulu, karena satu perangkat sering berganti alamat di dalamnya. Bila Anda mengetik sendiri alamatnya di tab **Daftar blokir**, hanya alamat itu yang diblokir; tulis rentangnya bila perlu, misalnya `2001:db8:1:2::/64`. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
 - Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
+- **Pengaturan WAF yang lama rusak** muncul bila berkas pengaturannya tidak bisa dibaca, misalnya karena salah sunting. Salinannya disimpan di alamat yang disebut di situ. Isi lagi daftar blokir dan pengaturan per situs; peringatannya hilang setelah Anda menambah isi daftar atau menekan **Tutup**.
 - **Cari nomor permintaan** (tab **Ringkasan**): pengunjung yang ditolak melihat nomor di halamannya. Masukkan di sini untuk tahu alamat, halaman, dan sebab penolakannya. Nomor bisa dicari selama log mentahnya masih disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
@@ -1317,6 +1325,7 @@ lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
 ```
+`--mode` hanya mengatur permintaan yang mirip serangan; daftar blokir selalu berlaku. Tanpa `--site`, sebuah keputusan berlaku di semua situs, dan `remove` hanya mengeluarkan yang untuk semua situs. Keputusan dengan `--site` menang di situs itu dan dikeluarkan dengan `--site` yang sama.
 
 ### Apache (opsional, untuk `.htaccess`)
 

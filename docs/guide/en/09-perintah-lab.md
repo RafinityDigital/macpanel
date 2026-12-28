@@ -111,6 +111,7 @@ lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
 lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
 ```
+`--mode` is only about requests that look like an attack; the block list always applies. Without `--site` an entry holds for all sites, and `remove` takes away only the one for all sites. An entry with `--site` wins on that site and is removed with the same `--site`.
 
 ### Apache (optional, for `.htaccess`)
 

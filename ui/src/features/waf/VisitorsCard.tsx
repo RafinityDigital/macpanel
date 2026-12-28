@@ -8,6 +8,8 @@ import { isTailnet, isThisMac, type Visitor } from "./model";
 
 // Icon: Users = who came by.
 
+const ACTS = { deny: { tone: "bad", text: "waf.ips.denied" }, allow: { tone: "ok", text: "waf.ips.allowed" }, mixed: { tone: "mute", text: "waf.vis.mixed" } } as const;
+
 /** The addresses that really opened a site in the last 24 hours, so that nobody has to guess which one to block. */
 export function VisitorsCard({ rows, busy, onBlock }: { rows: Visitor[]; busy: boolean; onBlock: (v: Visitor) => void }) {
   const t = useT();
@@ -25,7 +27,7 @@ export function VisitorsCard({ rows, busy, onBlock }: { rows: Visitor[]; busy: b
               <span className="stack-tight">
                 <span className="row">
                   <span className="mono wrap-any">{v.ip}</span>
-                  {v.act && <Chip tone={v.act === "deny" ? "bad" : "ok"}>{t(v.act === "deny" ? "waf.ips.denied" : "waf.ips.allowed")}</Chip>}
+                  {v.act && <Chip tone={ACTS[v.act].tone}>{t(ACTS[v.act].text)}</Chip>}
                   {from(v.ip) && <Chip tone="mute">{from(v.ip)}</Chip>}
                 </span>
                 <span className="small muted wrap-any">{t("waf.vis.meta", { sites: v.sites.join(", "), n: v.n.toLocaleString(localeTag()), time: fmtTime(v.last) })}</span>
