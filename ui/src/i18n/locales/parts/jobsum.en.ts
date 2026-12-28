@@ -277,6 +277,7 @@ const jobsum: Record<string, string> = {
   "jobsum.already_public_forever": "already public without a time limit: {url}",
   "jobsum.public_back": "public access of {name} was turned on again",
   "jobsum.public_not_back": "public access of {name} could not be turned on again yet: {why}",
+  "jobsum.waf_only": "only the chosen countries may enter, {name} included",
 };
 
 export default jobsum;

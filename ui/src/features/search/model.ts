@@ -26,6 +26,7 @@ const page = (id: string, hash: string, label: () => string, hint: () => string,
 // Label and hint follow the language when they are read (getters). The keywords contain Indonesian and English terms so the search works in both languages.
 export const PAGES: Item[] = [
   page("p-ringkasan", "#/ringkasan", () => t("nav.overview"), () => t("dev.search.h.ringkasan"), "beranda home dashboard status overview summary"),
+  page("p-analitik", "#/analitik", () => t("nav.analytics"), () => t("an.search.h"), "statistik trafik traffic statistics visitors pengunjung kunjungan halaman pages negara country referer bot hapus log simpan retensi retention delete"),
   page("p-pantau", "#/pantau", () => t("nav.monitor"), () => t("dev.search.h.pantau"), "monitoring grafik cpu ram suhu jaringan monitor charts memory temperature network"),
   page("p-website", "#/website", () => t("nav.websites"), () => t("dev.search.h.website"), "situs domain nginx ssl proxy vhost website sites domain certificate"),
   page("p-aplikasi", "#/aplikasi", () => t("nav.apps"), () => t("dev.search.h.aplikasi"), "layanan service nginx redis php-fpm mysql start stop restart apps services"),
@@ -59,6 +60,8 @@ export const PAGES: Item[] = [
   page("p-profil", "#/profil", () => t("profile.mine"), () => t("dev.search.h.profil"), "akun saya nama avatar kata sandi 2fa totp bahasa keluar account my profile password language two-step verification"),
   page("p-keamanan", "#/keamanan", () => t("nav.security"), () => t("dev.search.h.keamanan"), "sesi login riwayat perangkat tepercaya keluarkan izin allowlist nginx tailnet gagal blokir sessions login history trusted devices revoke access"),
   page("p-waf", "#/waf", () => t("nav.waf"), () => t("dev.search.h.waf"), "firewall serangan attack blokir ip block bot scanner brute force sql injection xss batas laju rate limit statistik"),
+  page("p-waf-blokir", "#/waf/blokir", () => t("waf.tab.blocks"), () => t("nav.waf"), "blokir ip user agent browser negara country halaman path block list allowlist geo"),
+  page("p-waf-situs", "#/waf/situs", () => t("waf.sites.title"), () => t("nav.waf"), "aturan mode laju rate limit login per situs site rules"),
   page("p-pengguna", "#/pengguna", () => t("nav.users"), () => t("dev.search.h.pengguna"), "user akun admin viewer users accounts roles", true),
   page("p-dokumen", "#/dokumen", () => t("nav.docs"), () => t("dev.search.h.dokumen"), "docs bantuan panduan help documentation"),
 ];

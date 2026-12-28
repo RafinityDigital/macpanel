@@ -104,7 +104,7 @@ it("Redis: memory uses the units and decimals of the panel", async () => {
   expect(await screen.findByText(/4,1 MB/)).toBeTruthy();
 });
 
-const traffic = { on: true, days: 7, first: 1, requests: 5, visitors: 2, bytes: 10, e4: 0, e5: 1, avg_ms: 1200, blocked: 1, series: [{ t: new Date(2026, 11, 25).getTime() / 1000, req: 5, e5: 1 }], pages: [{ path: "/orders/*", n: 5, e5: 1, avg_ms: 20, max_ms: 40 }], slow: [], failing: [], ips: [{ ip: "", n: 1 }] };
+const traffic = { on: true, days: 7, first: 1, since: 1, detail_days: 30, views: 2, before: null, sites: [], recent: [], by: { from: [], country: [], browser: [], system: [], device: [], who: [], bot: [], status: [] }, requests: 5, visitors: 2, bytes: 10, e4: 0, e5: 1, avg_ms: 1200, blocked: 1, series: [{ t: new Date(2026, 11, 25).getTime() / 1000, req: 5, views: 2, e5: 1 }], pages: [{ path: "/orders/*", n: 5, views: 2, e5: 1, avg_ms: 20, max_ms: 40 }], slow: [], failing: [], ips: [{ ip: "", n: 1 }] };
 
 it("Traffic: a site without visits shows an explanation, not headings without content", async () => {
   gets["/api/sites/toko/traffic"] = { ...traffic, first: 0, requests: 0, blocked: 0 };
@@ -116,7 +116,7 @@ it("Traffic: a site without visits shows an explanation, not headings without co
 it("Traffic: numbers and dates follow the UI language, and the refused requests lead to the WAF", async () => {
   gets["/api/sites/toko/traffic"] = traffic;
   render(<Traffic name="toko" />);
-  expect(await screen.findByText(/^25 Des: permintaan 5, galat 5xx 1$/)).toBeTruthy();
+  expect(await screen.findByText(/^25 Des: Halaman dibuka 2, Permintaan lain 3$/)).toBeTruthy();
   expect(document.body.textContent).toContain("1.200 ms");
   expect(screen.getByText(t("waf.others"))).toBeTruthy();
   expect(screen.getByText(t("dev.traffic.openWaf")).getAttribute("href")).toBe("#/waf");

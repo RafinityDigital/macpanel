@@ -38,6 +38,7 @@ func TestWAFShowsTheRealVisitorsAndWhatABlockDoes(t *testing.T) {
 			IP, Act, UA string
 			Sites       []string
 			N, Last     int64
+			CC          string
 		}
 		IPs []struct {
 			IP            string
@@ -49,7 +50,7 @@ func TestWAFShowsTheRealVisitorsAndWhatABlockDoes(t *testing.T) {
 	if code != 200 || json.Unmarshal([]byte(body), &d) != nil || strings.Contains(body, "RAHASIA123") {
 		t.Fatalf("%d %s", code, body)
 	}
-	if got := fmt.Sprint(d.Visitors); got != fmt.Sprintf("[{203.0.113.5 deny Mozilla/5.0 [toko] 2 %d} {%s allow Mozilla/5.0 [blog toko] 2 %d}]", now.Unix(), v6, now.Add(-2*time.Minute).Unix()) {
+	if got := fmt.Sprint(d.Visitors); got != fmt.Sprintf("[{203.0.113.5 deny Mozilla/5.0 [toko] 2 %d } {%s allow Mozilla/5.0 [blog toko] 2 %d }]", now.Unix(), v6, now.Add(-2*time.Minute).Unix()) {
 		t.Errorf("visitors: %s", got)
 	}
 	if got := fmt.Sprint(d.IPs); got != fmt.Sprintf("[{203.0.113.0/24 2 %d true} {203.0.113.9 0 0 false} {104.28.213.128 0 0 false} {2001:db8::/32 0 0 true} {rusak 0 0 false}]", now.Unix()) {

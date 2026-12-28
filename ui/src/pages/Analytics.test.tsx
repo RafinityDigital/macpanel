@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setLang } from "../i18n";
+import { setRole } from "../role";
+import { change, countries, nameOf, percent, type Report, type Storage } from "../features/analytics/model";
+
+const T = 1798131600;
+const base: Report = {
+  on: true, days: 7, first: T - 9e5, since: T - 86400, detail_days: 30, requests: 1200, views: 300, visitors: 12, bytes: 5e6, e4: 3, e5: 1, avg_ms: 80, blocked: 4,
+  before: { requests: 600, requests_now: 1200, views: 400, views_now: 300 },
+  series: [{ t: T - 86400, req: 200, views: 100, e5: 0 }, { t: T, req: 1000, views: 200, e5: 1 }],
+  pages: [{ path: "/", n: 100, views: 90, e5: 0, avg_ms: 10, max_ms: 20 }], slow: [], failing: [], ips: [{ ip: "198.51.100.1", n: 900 }],
+  by: { from: [{ name: "google.com", n: 3 }], country: [{ name: "ID", n: 9 }, { name: "T1", n: 1 }], browser: [{ name: "Chrome", n: 5 }, { name: "?", n: 1 }], system: [], device: [{ name: "phone", n: 2 }], who: [{ name: "human", n: 9 }, { name: "bot", n: 1 }], bot: [{ name: "?", n: 1 }], status: [{ name: "200", n: 1100 }] },
+  sites: [{ site: "toko", req: 1200, views: 300, visitors: 12, bytes: 5e6, e5: 1, blocked: 4 }],
+  recent: [
+    { t: T, site: "toko", ip: "198.51.100.1", m: "GET", path: "/a", s: 200, ms: 5, cc: "ID", agent: "Chrome · Linux", bot: false, rule: "" },
+    { t: T, site: "toko", ip: "198.51.100.2", m: "GET", path: "/.env", s: 403, ms: 0, cc: "", agent: "curl", bot: true, rule: "secret" },
+  ],
+};
+const store: Storage = { keep: 30, keep_choices: [7, 30, 90, 365], raw: 7, raw_choices: [7, 14, 30], numbers: 400, rows: 1234, raw_bytes: 9e6, oldest: T, sites: ["blog", "toko"] };
+let data: Report;
+const gets: string[] = [];
+const posts: [string, unknown][] = [];
+vi.mock("../api", async (orig) => ({
+  ...(await orig<typeof import("../api")>()),
+  get: async (path: string) => { gets.push(path); return path.includes("storage") ? store : data; },
+  post: async (path: string, body: unknown) => { posts.push([path, body]); return {}; },
+}));
+import Analytics from "./Analytics";
+
+beforeEach(() => { setLang("id"); setRole("admin"); data = structuredClone(base); gets.length = 0; posts.length = 0; });
+afterEach(() => { cleanup(); setLang("id"); setRole("admin"); });
+
+it("shows the numbers with their change, and names instead of codes", async () => {
+  render(<Analytics />);
+  await screen.findByText("+100% dari periode sebelumnya");
+  const text = document.body.textContent ?? "";
+  for (const x of ["-25% dari periode sebelumnya", "Indonesia", "Tor", "Ponsel", "program lain", "tidak dikenal", "google.com", "4 permintaan ditolak"]) expect(text).toContain(x);
+  expect(text).not.toMatch(/undefined|NaN|\ban\./);
+  expect(screen.getByRole("link", { name: "toko" }).getAttribute("href")).toBe("#/website/toko/trafik");
+  fireEvent.click(screen.getByRole("button", { name: "1 tahun" }));
+  await waitFor(() => expect(gets).toContain("/api/traffic?days=365"));
+});
+
+it("reads completely in English", async () => {
+  setLang("en");
+  data.days = 90;
+  data.since = 0;
+  render(<Analytics />);
+  await screen.findByText("Page views, sources, countries and browsers are counted from the next visit on.");
+  expect(document.body.textContent).toContain("are kept for 30 days only");
+  expect(document.body.textContent).not.toMatch(/undefined|NaN|\b(?:an|waf|dev)\.[a-z]|Halaman|Pengunjung|situs|hari\b/);
+});
+
+it("nothing yet: it says what to do, and the storage can still be set", async () => {
+  data = { ...data, requests: 0, blocked: 0, first: 0 };
+  render(<Analytics />);
+  await screen.findByText("Belum ada kunjungan yang tercatat");
+  await screen.findByLabelText("Simpan log nginx selama");
+});
+
+it("the latest requests are filtered by what they are", async () => {
+  render(<Analytics />);
+  await screen.findByText("GET /a");
+  fireEvent.click(screen.getByRole("button", { name: /^Ditolak/ }));
+  expect(document.body.textContent).toContain("/.env");
+  expect(document.body.textContent).not.toContain("GET /a");
+});
+
+it("keeping longer is saved at once, keeping shorter asks first", async () => {
+  render(<Analytics />);
+  const keep = () => screen.findByLabelText("Simpan alamat IP dan halaman selama");
+  const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Simpan" });
+  fireEvent.change(await keep(), { target: { value: "90" } });
+  fireEvent.click(save());
+  await waitFor(() => expect(posts).toEqual([["/api/traffic/storage", { keep: 90, raw: 7 }]]));
+  await waitFor(() => expect(save().disabled).toBe(false));
+  fireEvent.change(await keep(), { target: { value: "7" } });
+  fireEvent.click(save());
+  const dialog = await screen.findByRole("dialog");
+  expect(posts.length).toBe(1);
+  expect(dialog.textContent).toContain("7 hari");
+});
+
+it("deleting asks for the name of the site, or for a word when it is about all of them", async () => {
+  render(<Analytics />);
+  fireEvent.change(await screen.findByLabelText("Hapus catatan kunjungan"), { target: { value: "toko" } });
+  fireEvent.click(screen.getByRole("button", { name: "Hapus log" }));
+  const dialog = await screen.findByRole("dialog");
+  const go = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Hapus log" });
+  const box = within(dialog).getByRole("textbox");
+  fireEvent.change(box, { target: { value: "blog" } });
+  expect(go.disabled).toBe(true);
+  fireEvent.change(box, { target: { value: "toko" } });
+  fireEvent.click(go);
+  await waitFor(() => expect(posts).toEqual([["/api/traffic/clear", { site: "toko" }]]));
+});
+
+it("a viewer sees the times but no buttons", async () => {
+  setRole("viewer");
+  render(<Analytics />);
+  expect((await screen.findByLabelText<HTMLSelectElement>("Simpan log nginx selama")).disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Hapus log" })).toBeNull();
+});
+
+it("small helpers", () => {
+  expect([change(150, 100), change(0, 100), change(5, 0)]).toEqual([50, -100, null]);
+  expect([percent(0), percent(0.4), percent(99.6)]).toEqual(["0%", "<1%", "100%"]);
+  expect([nameOf("from", ""), nameOf("country", "XX"), nameOf("browser", "Chrome")]).toEqual(["lainnya", "tidak dikenal", "Chrome"]);
+  const c = countries();
+  expect(new Set(c.map((x) => x.code)).size).toBe(c.length);
+  expect(c.every((x) => x.name && (x.name !== x.code || x.code === "T1"))).toBe(true);
+});

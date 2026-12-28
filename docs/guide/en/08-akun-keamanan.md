@@ -114,12 +114,18 @@ The **WAF** menu shows suspicious requests to your sites: the kind, the IP addre
 
 - **Log only** is the default for every site: nothing is refused. When no ordinary request shows up for a few days, change the site to **Block**.
 - **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
-- The **IP list** blocks or always allows an address or a range, on all sites. The address of the device you are using and this Mac itself cannot be blocked. Every address says how many requests it refused, or that it was never seen.
+- The **block list** (tab **Block**) takes effect at once, on all sites or only on the sites that you choose. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
+  - An **IP address** or a range. An address can also be **always allowed**: it is not checked by the rules and not limited. An entry for one site goes before one for all sites. This Mac itself cannot be blocked, and the address of the device you are using can only be blocked on chosen sites.
+  - A **browser (user agent)**: a part of the name is enough, for example `AhrefsBot`. Good against bots, but the name is easy to fake.
+  - A **page address**: `/admin` closes that page and everything below it, `/*.sql` closes all `.sql` files. An IP that is always allowed can still open them.
+  - A **country**: block one, or choose **Only these may enter**. The country is only known for visitors through public access, because Cloudflare names it.
+  - A MAC address cannot be used: it is never sent over the internet.
 - **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
 - An IPv6 address is blocked together with its /64 range, because a device often changes its address inside it. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
 - **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
-- The panel is left out, so that you cannot lock yourself out. Details are kept for 30 days.
+- The panel is left out, so that you cannot lock yourself out.
+- The **Summary** tab has a chart of what was stopped and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
 
 Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 

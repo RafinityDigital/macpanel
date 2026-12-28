@@ -73,10 +73,3 @@ export function cert(days: number): { tone: Tone; text: string } {
   return { tone: days < CERT_WARN_DAYS ? "warn" : "ok", text: t("fmt.day", { n: days }) };
 }
 
-
-/** path "" = the pages that no longer fitted in the list of that day. */
-export interface TrafficPage { path: string; n: number; e5: number; avg_ms: number; max_ms: number }
-export interface SiteTraffic {
-  on: boolean; days: number; first: number; requests: number; visitors: number; bytes: number; e4: number; e5: number; avg_ms: number; blocked: number;
-  series: { t: number; req: number; e5: number }[]; pages: TrafficPage[]; slow: TrafficPage[]; failing: TrafficPage[]; ips: { ip: string; n: number }[];
-}

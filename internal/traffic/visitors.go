@@ -1,11 +1,10 @@
 package traffic
 
 import (
-	"bytes"
-	"encoding/json"
-	"io"
 	"net/netip"
-	"os"
+	"net/url"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 const (
 	tailBytes   = 2 << 20
 	maxVisitors = 100
+	maxRecent   = 100
 )
 
 type visitor struct {
@@ -27,89 +27,85 @@ type visitor struct {
 	N     int64    `json:"n"`
 	Last  int64    `json:"last"`
 	UA    string   `json:"ua"`
-	Act   string   `json:"act"` // what the IP list says about it: deny, allow, or ""
+	Act   string   `json:"act"` // what the IP list says about it on the sites that it opened: deny, allow, or ""
+
+	Country string `json:"cc"`
 }
 
 type rule struct {
-	net  netip.Prefix
-	deny bool
+	net   netip.Prefix
+	deny  bool
+	sites []string
 }
 
 // listRules reads the IP list as `lab waf status` gives it.
 func listRules(ips any) []rule {
-	list, _ := ips.([]any)
 	out := []rule{}
-	for _, x := range list {
-		m, _ := x.(map[string]any)
+	for _, m := range entries(ips) {
 		s, _ := m["ip"].(string)
 		p, err := netip.ParsePrefix(s)
 		if ip, e := netip.ParseAddr(s); e == nil {
 			p, err = netip.PrefixFrom(ip, ip.BitLen()), nil
 		}
 		if err == nil {
-			out = append(out, rule{p, m["act"] != "allow"})
+			out = append(out, rule{p, m["act"] != "allow", names(m["sites"])})
 		}
 	}
 	return out
 }
 
-// verdict: like nginx, the narrowest range that holds the address decides.
-func verdict(rules []rule, s string) string {
+// verdict decides like nginx: an entry for the site goes before one for all sites, and then the narrowest range that holds the address. With several sites it
+// says deny or allow only when that is so on all of them.
+func verdict(rules []rule, s string, sites []string) string {
 	ip, err := netip.ParseAddr(s)
-	best, act := -1, ""
-	for _, r := range rules {
-		if err == nil && r.net.Bits() > best && r.net.Contains(ip.Unmap()) {
-			best, act = r.net.Bits(), map[bool]string{true: "deny", false: "allow"}[r.deny]
-		}
+	if err != nil {
+		return ""
 	}
-	return act
+	all := ""
+	for i, site := range sites {
+		best, act := -1, ""
+		for _, r := range rules {
+			own := slices.Contains(r.sites, site)
+			if !own && len(r.sites) > 0 || !r.net.Contains(ip.Unmap()) {
+				continue
+			}
+			rank := r.net.Bits()
+			if own {
+				rank += 1000
+			}
+			if rank > best {
+				best, act = rank, map[bool]string{true: "deny", false: "allow"}[r.deny]
+			}
+		}
+		if i > 0 && act != all {
+			return ""
+		}
+		all = act
+	}
+	return all
 }
 
 func recentVisitors(a *core.App, rules []rule) []visitor {
-	out := []visitor{}
-	f, err := os.Open(LogFile(a))
-	if err != nil {
-		return out
-	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return out
-	}
-	at := max(0, fi.Size()-tailBytes)
-	raw, err := io.ReadAll(io.NewSectionReader(f, at, tailBytes))
-	if err != nil {
-		return out
-	}
-	if at > 0 { // the first line is only a part of one
-		_, raw, _ = bytes.Cut(raw, []byte{'\n'})
-	}
 	since, by := a.Now().Add(-24*time.Hour).Unix(), map[string]*visitor{}
-	for l := range bytes.SplitSeq(raw, []byte{'\n'}) {
-		var x line
-		if json.Unmarshal(l, &x) != nil || int64(x.T) < since {
-			continue
+	tail(a, func(l *line, site string) {
+		if int64(l.T) < since {
+			return
 		}
-		site, _, _ := strings.Cut(x.Host, ".")
-		ip, err := netip.ParseAddr(x.IP)
-		if err != nil || !core.SiteRE.MatchString(site) {
-			continue
-		}
-		s := ip.Unmap().String()
-		v := by[s]
+		v := by[l.IP]
 		if v == nil {
-			v = &visitor{IP: s}
-			by[s] = v
+			v = &visitor{IP: l.IP}
+			by[l.IP] = v
 		}
 		v.N++
-		v.Last, v.UA = int64(x.T), clip(x.A, 160)
+		v.Last, v.UA, v.Country = int64(l.T), clip(l.A, 160), l.C
 		if !slices.Contains(v.Sites, site) {
 			v.Sites = append(v.Sites, site)
 		}
-	}
+	})
+	out := []visitor{}
 	for _, v := range by {
 		slices.Sort(v.Sites)
-		v.Act = verdict(rules, v.IP)
+		v.Act = verdict(rules, v.IP, v.Sites)
 		out = append(out, *v)
 	}
 	slices.SortFunc(out, func(x, y visitor) int {
@@ -121,50 +117,101 @@ func recentVisitors(a *core.App, rules []rule) []visitor {
 	return out[:min(len(out), maxVisitors)]
 }
 
-// describeIPs adds to every entry of the IP list whether it ever met a visitor: a blocked address that nobody uses looks the same as one that works.
-func describeIPs(a *core.App, cfg any, since int64) error {
-	list, _ := cfg.([]any)
-	if len(list) == 0 {
-		return nil
+// describe adds to every entry of the lists what it refused, and to an address whether it was ever seen: a blocked address that nobody uses looks the same as
+// one that works.
+func describe(q *reader, cfg map[string]any, since int64) {
+	type hit struct {
+		site, ip, rule, path, ua, cc string
+		n, last                      int64
 	}
-	type met struct{ n, last int64 }
-	stopped, seen := map[string]met{}, []string{}
-	err := a.Store.Rows(func(scan func(...any) error) error {
-		var ip string
-		var m met
-		if err := scan(&ip, &m.n, &m.last); err != nil {
+	hits, seen := []hit{}, map[string][]string{}
+	q.rows(func(scan func(...any) error) error {
+		var h hit
+		if err := scan(&h.site, &h.ip, &h.rule, &h.path, &h.ua, &h.cc, &h.n, &h.last); err != nil {
 			return err
 		}
-		stopped[ip] = m
+		hits = append(hits, h)
 		return nil
-	}, "SELECT ip,SUM(n),MAX(last) FROM waf_hit WHERE rule='ip' AND ip<>'' AND t>=? GROUP BY ip", since)
-	if err == nil {
-		err = a.Store.Rows(func(scan func(...any) error) error {
-			var ip string
-			if err := scan(&ip); err != nil {
-				return err
+	}, "SELECT site,ip,rule,path,ua,cc,n,last FROM waf_hit WHERE rule IN ('ip','ua','path','country') AND t>=?", since)
+	q.rows(func(scan func(...any) error) error {
+		var site, ip string
+		if err := scan(&site, &ip); err != nil {
+			return err
+		}
+		seen[ip] = append(seen[ip], site)
+		return nil
+	}, "SELECT DISTINCT site,ip FROM traffic_ip WHERE ip<>''")
+	sum := func(m map[string]any, rule string, match func(hit) bool) int64 {
+		var n, last int64
+		sites := names(m["sites"])
+		for _, h := range hits {
+			if h.rule == rule && (len(sites) == 0 || slices.Contains(sites, h.site)) && match(h) {
+				n, last = n+h.n, max(last, h.last)
 			}
-			seen = append(seen, ip)
-			return nil
-		}, "SELECT DISTINCT ip FROM traffic_ip WHERE ip<>''")
+		}
+		m["stopped"], m["last"] = n, last
+		return n
 	}
-	for _, x := range list {
-		m, _ := x.(map[string]any)
+	for _, x := range entries(cfg["ips"]) {
 		r := listRules([]any{x})
-		if m == nil || len(r) == 0 {
+		if len(r) == 0 {
 			continue
 		}
 		in := func(s string) bool {
 			ip, err := netip.ParseAddr(s)
 			return err == nil && r[0].net.Contains(ip.Unmap())
 		}
-		var sum met
-		for ip, v := range stopped {
-			if in(ip) {
-				sum.n, sum.last = sum.n+v.n, max(sum.last, v.last)
+		met := sum(x, "ip", func(h hit) bool { return in(h.ip) }) > 0
+		for ip, at := range seen {
+			met = met || in(ip) && (len(r[0].sites) == 0 || slices.ContainsFunc(at, func(s string) bool { return slices.Contains(r[0].sites, s) }))
+		}
+		x["seen"] = met
+	}
+	for _, x := range entries(cfg["blocks"]) {
+		value, _ := x["value"].(string)
+		switch kind, _ := x["kind"].(string); {
+		case x["act"] == "only": // what it refused belongs to the whole list, not to one country
+		case kind == "ua":
+			sum(x, kind, func(h hit) bool { return strings.Contains(strings.ToLower(h.ua), strings.ToLower(value)) })
+		case kind == "country":
+			sum(x, kind, func(h hit) bool { return h.cc == value })
+		case kind == "path":
+			re, err := regexp.Compile("(?i)^(?:/index\\.php)?" + strings.ReplaceAll(regexp.QuoteMeta(value), "\\*", ".*") + "(?:/|$)")
+			if err == nil {
+				sum(x, kind, func(h hit) bool { return re.MatchString(plain(h.path)) })
 			}
 		}
-		m["stopped"], m["last"], m["seen"] = sum.n, sum.last, sum.n > 0 || slices.ContainsFunc(seen, in)
 	}
-	return err
+}
+
+// plain: the page of a stored hit ("GET /%61dmin?x=1") the way nginx compared it.
+func plain(s string) string {
+	_, u, _ := strings.Cut(s, " ")
+	u, _, _ = strings.Cut(u, "?")
+	if d, err := url.PathUnescape(u); err == nil {
+		u = d
+	}
+	return path.Clean("/" + u)
+}
+
+func entries(v any) []map[string]any {
+	list, _ := v.([]any)
+	out := []map[string]any{}
+	for _, x := range list {
+		if m, ok := x.(map[string]any); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func names(v any) []string {
+	list, _ := v.([]any)
+	out := []string{}
+	for _, x := range list {
+		if s, ok := x.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }

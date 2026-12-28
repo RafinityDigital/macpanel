@@ -343,6 +343,9 @@ var stepUpSamples = map[string]string{
 	"/api/clean/whitelist":                          `/api/clean/whitelist {"id":"nginx","protect":false}`,
 	"/api/sites/{name}/deploy/rollback":             `/api/sites/demo/deploy/rollback {"id":"20260101-000000","what":"code"}`,
 	"/api/waf/ip":                                   `/api/waf/ip {"action":"block","ip":"203.0.113.7"}`,
+	"/api/waf/rule":                                 `/api/waf/rule {"action":"add","kind":"path","value":"/admin"}`,
+	"/api/traffic/storage":                          `/api/traffic/storage {"keep":7,"raw":7}`,
+	"/api/traffic/clear":                            `/api/traffic/clear {"site":"demo"}`,
 	"/api/sites/{name}/waf":                         `/api/sites/demo/waf {"mode":"block"}`,
 	"/api/notify":                                   `/api/notify {"min":"bad"}`,
 	"/api/security/session-idle":                    `/api/security/session-idle {"minutes":60}`,
@@ -403,7 +406,7 @@ var plainSamples = map[string]string{
 }
 
 // Routes with a sample request that work inside the panel only.
-var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|security/session-idle)(/|$)|/hook$`)
+var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|traffic|security/session-idle)(/|$)|/hook$`)
 
 // Fields that are free text by design, with the "bad" values that may pass. They all arrive as one whole argument, never through a shell; newlines, NUL and
 // values that can be read as an option are still refused.
@@ -411,6 +414,7 @@ var freeText = map[string]string{
 	"/api/redis/get.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
 	"/api/redis/del.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
 	"/api/egress/sources.name":  "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
+	"/api/waf/rule.value":       "zzabs",                                                              // the address of a page, sent as --value=<value>
 	"/api/backups/folders.path": "zz space",                                                           // folder names have spaces
 	"/api/backups/extract.path": "zzabs zz space",                                                     // path inside the archive; a leading slash is dropped
 }

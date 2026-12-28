@@ -5,10 +5,13 @@ Two generated files in server/nginx/guard/:
   server.conf  loaded inside every site through snippets/tailnet_only.conf (and by the copy of a site that `lab public` opens)
 Sites load it that way without a change. Only a site that has its own access list instead of that snippet, or none, gets one line in its configuration, so that
 every site is covered. The settings are in guard/guard.json. The patterns look at the address and
-the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe."""
+the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
+
+What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, also where the rules only watch."""
 
 import contextlib
 import fcntl
+import hashlib
 import ipaddress
 import json
 import os
@@ -27,6 +30,8 @@ SITE_RE = re.compile(nginx.LABEL)
 MODES = ("log", "block", "off")
 RATES = (2, 5, 10, 20, 50)  # requests per second and visitor; nginx needs one zone for each
 MAX_IPS = 1000
+KINDS = ("ua", "path", "country")  # what can be blocked besides addresses
+MAX_BLOCKS = 200
 # The panel is never covered: a rule or a blocked address must not lock its owner out.
 UNTOUCHED = ("panel",)
 
@@ -51,11 +56,47 @@ def load():
     d = d if isinstance(d, dict) else {}
     sites = {k: v for k, v in (d.get("sites") or {}).items() if SITE_RE.fullmatch(k) and isinstance(v, dict)}
     clean = {k: {"mode": v.get("mode") if v.get("mode") in MODES else "log", "rate": v.get("rate") if v.get("rate") in RATES else 0, "login": v.get("login") is True} for k, v in sites.items()}
-    ips = []
+    ips, blocks = [], []
     for x in d.get("ips") or []:
         with contextlib.suppress(ValueError, TypeError, AttributeError, KeyError):
-            ips.append({"ip": address(x["ip"]), "act": "allow" if x.get("act") == "allow" else "deny", "note": note(x.get("note")), "at": int(x.get("at") or 0)})
-    return {"sites": clean, "ips": ips}
+            ips.append({"ip": address(x["ip"]), "act": "allow" if x.get("act") == "allow" else "deny", **about(x)})
+    for x in d.get("blocks") or []:
+        with contextlib.suppress(ValueError, TypeError, AttributeError, KeyError):
+            blocks.append(block(x["kind"], x["value"], x.get("act") == "only") | about(x))
+    return {"sites": clean, "ips": ips, "blocks": blocks}
+
+
+def about(x):
+    """Where an entry holds (no names = all sites), its note and its date. ValueError when none of its sites has a usable name: it must not turn into one for all."""
+    sites = x.get("sites") or []
+    names_ = sorted({n for n in sites if isinstance(n, str) and SITE_RE.fullmatch(n)})
+    if sites and not names_:
+        raise ValueError(sites)
+    return {"sites": names_, "note": note(x.get("note")), "at": int(x.get("at") or 0)}
+
+
+def block(kind, value, only=False):
+    """One entry of the block list, written one way. ValueError with the reason when it cannot be used."""
+    v = str(value or "").strip()
+    if not v.isprintable():
+        raise ValueError("isinya memuat karakter yang tidak bisa dipakai")
+    if kind == "ua":
+        if not re.fullmatch(r"[ -~]{3,120}", v):
+            raise ValueError("nama browser: 3-120 karakter biasa, misalnya AhrefsBot")
+    elif kind == "path":
+        if not re.fullmatch(r"/[^?#]{0,199}", v):
+            raise ValueError("alamat halaman diawali / dan tanpa tanda tanya, misalnya /admin atau /*.sql")
+        v = re.sub(r"/{2,}", "/", v).rstrip("/")
+        if not v.strip("*/"):
+            raise ValueError("itu akan menutup seluruh situs")
+    elif kind == "country":
+        v = v.upper()
+        if not re.fullmatch(r"[A-Z]{2}|T1", v):
+            raise ValueError("kode negara dua huruf, misalnya ID")
+    else:
+        raise ValueError("jenis blokir: ua, path, atau country")
+    act = "only" if only and kind == "country" else "deny"
+    return {"id": hashlib.sha256(f"{kind}|{act}|{v.lower()}".encode()).hexdigest()[:12], "kind": kind, "act": act, "value": v}
 
 
 def site(state, name):
@@ -90,6 +131,55 @@ def names(*sites):
     return f"(?:{'|'.join(sorted(map(re.escape, sites)))})\\."
 
 
+def scoped(entries):
+    """{site: its own entries}; the ones for all sites are under ""."""
+    out = {}
+    for x in entries:
+        for n in x["sites"] or [""]:
+            if n not in UNTOUCHED:
+                out.setdefault(n, []).append(x)
+    return out
+
+
+def ip_maps(ips):
+    """$mp_ip: deny, allow or none. What was set for the site itself goes before the list for all sites; inside a list the narrowest range decides."""
+    lists = scoped(ips)
+    geo = lambda var, rows: [f"geo $mp_client {var} {{", "    default none;", *(f"    {x['ip']} {x['act']};" for x in rows), "}"]
+    out = geo("$mp_ipall", lists.pop("", []))
+    own = sorted(lists)
+    for i, n in enumerate(own):
+        out += geo(f"$mp_ip{i}", lists[n])
+    out += ["map $server_name $mp_ipown {", "    default none;", *(f'    "~^{names(n)}" $mp_ip{i};' for i, n in enumerate(own)), "}"]
+    return [*out, "map $mp_ipown $mp_ip { default $mp_ipown; none $mp_ipall; }"]
+
+
+def block_maps(blocks):
+    """$mp_b: country, path, ua, or nothing."""
+    of = lambda kind, act="deny": [x for x in blocks if x["kind"] == kind and x["act"] == act]
+    where = lambda x: rf"^{names(*x['sites'])}[^|]*\|" if x["sites"] else r"^[^|]*\|"
+    out = [
+        # Cloudflare names the country and replaces what a visitor claims. Only the listener of `lab public` is behind Cloudflare for certain.
+        'map "$server_name|$http_cf_ipcountry" $mp_cc { default ""; "~\\.public\\.invalid\\|(?<mp_c2>[A-Z][A-Z0-9])$" $mp_c2; }',
+        'map "$server_name|$mp_cc" $mp_bc {',
+        '    default "";',
+        *(f'    "~{where(x)}{x["value"]}$" country;' for x in of("country")),
+    ]
+    lists = {n: "|".join(sorted({x["value"] for x in rows})) for n, rows in scoped(of("country", "only")).items()}
+    everywhere = lists.pop("", "")
+    for n, own in sorted(lists.items()):  # a site with a list of its own goes by that one
+        out.append(f'    "~^{names(n)}[^|]*\\|(?!(?:{own})$)." country;')
+    if everywhere:
+        others = f"(?!{names(*lists)})" if lists else ""
+        out.append(f'    "~^{others}[^|]*\\|(?!(?:{everywhere})$)." country;')
+    # $uri is the address as nginx resolves it: decoded, without // and /../. Files on a Mac are found in capitals too, and /index.php/admin is /admin for Laravel.
+    page = lambda v: ".*".join(map(re.escape, v.split("*")))
+    out += ["}", 'map "$server_name|$uri" $mp_bp {', "    default $mp_bc;"]
+    out += [f'    "~*(?s){quoted(where(x))}(?:/index\\.php)?{quoted(page(x["value"]))}(?:/|$)" path;' for x in of("path")]
+    out += ["}", 'map "$server_name|$http_user_agent" $mp_b {', "    default $mp_bp;"]
+    out += [f'    "~*{quoted(where(x))}.*{quoted(re.escape(x["value"]))}" ua;' for x in of("ua")]
+    return [*out, "}"]
+
+
 def http_conf(state):
     pick = lambda f: [n for n, s in state["sites"].items() if f(s) and n not in UNTOUCHED]
     out = [
@@ -99,10 +189,8 @@ def http_conf(state):
         "    default $remote_addr;",
         r'    "~^(?:127\.0\.0\.1|::1)\|(?:.*[,\s])?(?<mp_last>[0-9a-fA-F.:]+)$" $mp_last;',
         "}",
-        "geo $mp_client $mp_ip {",
-        "    default none;",
-        *(f"    {x['ip']} {x['act']};" for x in state["ips"]),
-        "}",
+        *ip_maps(state["ips"]),
+        *block_maps(state["blocks"]),
         "map $server_name $mp_mode {",
         "    default log;",
         f'    "~^{names(*UNTOUCHED)}" off;',
@@ -115,15 +203,21 @@ def http_conf(state):
         out += [f"map {var} $mp_r{i} {{", f"    default {before};", f'    "~*{quoted(rx)}" {rid};', "}"]
         before = f"$mp_r{i}"
     out += [
-        'map "$mp_mode|$mp_ip|$mp_r%d" $mp_verdict {' % (len(RULES) - 1),
+        'map "$mp_mode|$mp_ip|$mp_b|$mp_r%d" $mp_verdict {' % (len(RULES) - 1),
         '    default "";',
         r'    "~^off\|" "";',
         r'    "~\|allow\|" "";',
         r'    "~\|deny\|" ip;',
-        r'    "~^block\|none\|." block;',
-        r'    "~^log\|none\|." log;',
+        r'    "~\|none\|(?<mp_kind>country|path|ua)\|" $mp_kind;',
+        r'    "~^block\|none\|\|." block;',
+        r'    "~^log\|none\|\|." log;',
         "}",
-        'map $mp_verdict $mp_stop { default ""; ip 1; block 1; }',
+        'map $mp_verdict $mp_stop { default 1; "" ""; log ""; }',
+        # For the statistics: the site that a visitor came from, without the page there, and whether a page was sent (not a picture or a script).
+        'map $http_referer $mp_from { default ""; "~*^https?://(?<mp_rh>[a-z0-9.-]{1,100})(?:[:/?#]|$)" $mp_rh; }',
+        'map "$host|$mp_from" $mp_ref { default $mp_from; "~*^([^|]+)\\|\\1$" ""; }',
+        # Inertia sends the next page as JSON; its partial reloads are no new page.
+        'map "$sent_http_content_type|$sent_http_x_inertia|$http_x_inertia_partial_component" $mp_html { default 0; "~*^text/html" 1; "~*\\|true\\|$" 1; }',
         # Port 80 only sends people on to https, and the panel looks at every site twice a minute: neither is a visit.
         'map "$mp_mode|$server_port|$http_user_agent" $mp_log { default 1; "~^off\\|" 0; "~^[a-z]+\\|80\\|" 0; "~\\|panel-probe$" 0; }',
     ]
@@ -136,7 +230,7 @@ def http_conf(state):
     out += ['map "$request_method|$request_uri" $mp_login {', "    default 0;", f'    "~*{quoted(LOGIN)}" 1;', "}"]
     on = [f'    "~^1\\|none\\|{names(*n)}[^|]*{real}" "$server_name $mp_client";'] if n else []
     out += ['map "$mp_login|$mp_ip|$server_name|$mp_client" $mp_kl {', '    default "";', *on, "}", "limit_req_zone $mp_kl zone=mp_login:2m rate=10r/m;"]
-    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status"}'
+    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html}'
     out += ["log_format macpanel escape=json '" + fields % (len(RULES) - 1) + "';", ""]
     return "\n".join(out)
 
@@ -289,11 +383,17 @@ def change(f):
         die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
 
 
-def set_site(a):
-    if not SITE_RE.fullmatch(a.name or "") or not any((NG / f"sites/{a.name}.conf{x}").exists() for x in ("", ".disabled")):
-        die(f"situs '{a.name}' tidak ada")
-    if a.name in UNTOUCHED:
+def known(name):
+    """A site that the WAF covers, or an end with the reason."""
+    if not SITE_RE.fullmatch(name or "") or not any((NG / f"sites/{name}.conf{x}").exists() for x in ("", ".disabled")):
+        die(f"situs '{name}' tidak ada")
+    if name in UNTOUCHED:
         die("panel tidak dijaga WAF, supaya Anda tidak terkunci di luar")
+    return name
+
+
+def set_site(a):
+    known(a.name)
 
     def f(s):
         v = dict(site(s, a.name))
@@ -309,6 +409,17 @@ def set_site(a):
     print(f"OK: WAF situs '{a.name}' diatur")
 
 
+def entry(a):
+    return {"sites": sorted({known(n) for n in a.site or []}), "note": note(a.note), "at": int(time.time())}
+
+
+def with_sites(new, old):
+    """The same entry for more sites: they add up. Replacing it would open the first site again without a word. A change between all sites and some is a choice."""
+    if old and old["act"] == new["act"] and old["sites"] and new["sites"]:
+        return new | {"sites": sorted({*old["sites"], *new["sites"]}), "note": new["note"] or old["note"]}
+    return new
+
+
 def set_ip(a):
     try:
         ip = address(a.ip)
@@ -316,6 +427,7 @@ def set_ip(a):
         die("alamat IP tidak valid (contoh: 203.0.113.7 atau 203.0.113.0/24)")
     if a.what == "block" and (why := refused(ip)):
         die(why)
+    new = {"ip": ip, "act": "allow" if a.what == "allow" else "deny", **entry(a)}
 
     def f(s):
         rest = [x for x in s["ips"] if x["ip"] != ip]
@@ -325,7 +437,7 @@ def set_ip(a):
         elif len(rest) >= MAX_IPS:
             die(f"daftar IP penuh (maksimal {MAX_IPS})")
         else:
-            rest.append({"ip": ip, "act": "allow" if a.what == "allow" else "deny", "note": note(a.note), "at": int(time.time())})
+            rest.append(with_sites(new, next((x for x in s["ips"] if x["ip"] == ip), None)))
         s["ips"] = rest
 
     change(f)
@@ -337,12 +449,45 @@ def set_ip(a):
         print(f"OK: {ip} dikeluarkan dari daftar")
 
 
+def set_rule(a):
+    try:
+        new = block(a.kind, a.value, a.only)
+    except ValueError as e:
+        die(str(e))
+    new |= entry(a)
+
+    def f(s):
+        # The same country cannot be refused and be one of those let in.
+        same = lambda x: (x["kind"], x["value"].lower()) == (new["kind"], new["value"].lower())
+        rest = [x for x in s["blocks"] if not same(x)]
+        if a.what == "remove":
+            if len(rest) == len(s["blocks"]):
+                die(f"{new['value']} tidak ada di daftar")
+        elif len(rest) >= MAX_BLOCKS:
+            die(f"daftar blokir penuh (maksimal {MAX_BLOCKS})")
+        else:
+            rest.append(with_sites(new, next(filter(same, s["blocks"]), None)))
+        s["blocks"] = rest
+
+    change(f)
+    if a.what == "remove":
+        print(f"OK: {new['value']} dikeluarkan dari daftar")
+    elif new["act"] == "only":
+        print(f"OK: hanya negara yang dipilih yang boleh masuk, termasuk {new['value']}")
+    else:
+        print(f"OK: {new['value']} diblokir")
+
+
 def forget(name):
-    """The site is gone: a new site with this name starts clean."""
-    if name in load()["sites"]:
+    """The site is gone: a new site with this name starts clean. An entry for this site alone goes with it; it must not become one for all sites."""
+    s = load()
+    if name in s["sites"] or any(name in x["sites"] for x in s["ips"] + s["blocks"]):
         with locked():
             s = load()
             s["sites"].pop(name, None)
+            for k in ("ips", "blocks"):
+                left = [(x, [n for n in x["sites"] if n != name]) for x in s[k]]
+                s[k] = [x | {"sites": n} for x, n in left if n or not x["sites"]]
             apply(s)
 
 
@@ -351,7 +496,7 @@ def status(as_json):
     have = sorted({p.name.split(".conf")[0] for p in site_files()})
     late = {p.name.split(".conf")[0] for p in uncovered()}
     on = (DIR / "server.conf").exists() and nginx.NGINX_CONF.exists() and INCLUDE_HTTP in nginx.NGINX_CONF.read_text()
-    d = {"on": on, "log": LOG, "rates": list(RATES), "sites": [{"name": n, **site(s, n), "covered": n not in late} for n in have], "ips": s["ips"]}
+    d = {"on": on, "log": LOG, "rates": list(RATES), "sites": [{"name": n, **site(s, n), "covered": n not in late} for n in have], "ips": s["ips"], "blocks": s["blocks"]}
     if as_json:
         print(json.dumps(d))
         return
@@ -359,7 +504,9 @@ def status(as_json):
     for x in d["sites"]:
         print(f"{x['name']:40} {x['mode']:6} {str(x['rate']) + '/dtk' if x['rate'] else '-':8} {'login' if x['login'] else '-':6}{'' if x['covered'] else ' belum dijaga: lab waf install'}".rstrip())
     for x in d["ips"]:
-        print(f"{x['act']:6} {x['ip']}  {x['note']}".rstrip())
+        print(f"{x['act']:6} {x['ip']}  {','.join(x['sites'])}  {x['note']}".rstrip())
+    for x in d["blocks"]:
+        print(f"{x['act']:6} {x['kind']}={x['value']}  {','.join(x['sites'])}  {x['note']}".rstrip())
 
 
 def waf_cmd(a):
@@ -371,7 +518,7 @@ def waf_cmd(a):
             die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
         print("OK: WAF terpasang")
         return None
-    return set_site(a) if a.act == "site" else set_ip(a)
+    return {"site": set_site, "ip": set_ip, "rule": set_rule}[a.act](a)
 
 
 if os.environ.get("MACPANEL_NGINX_LOG"):  # tests with a real nginx in a sandbox

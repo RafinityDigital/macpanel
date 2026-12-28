@@ -70,7 +70,7 @@ func TestTrafficIsCountedOnceAcrossRotationAndHalfLines(t *testing.T) {
 		return s
 	}
 	s := read("?days=1")
-	if !s.On || s.Requests != 3 || s.Visitors != 3 || s.Bytes != 3000 || s.E5 != 1 || s.Blocked != 2 || s.Avg != 500 || len(s.Series) != 24 || s.Series[23].Req+s.Series[22].Req != 3 {
+	if last := len(s.Series) - 1; !s.On || s.Requests != 3 || s.Visitors != 3 || s.Bytes != 3000 || s.E5 != 1 || s.Blocked != 2 || s.Avg != 500 || last != now.Hour() || s.Series[last].Req != 3 {
 		t.Fatalf("%+v", s)
 	}
 	if s.Pages[0].Path != "/orders/*" || s.Pages[0].N != 2 || len(s.Failing) != 1 {
@@ -95,7 +95,10 @@ func TestWAFChangesAreCheckedBeforeTheyReachTheCommand(t *testing.T) {
 	o.Stepup()
 	for _, c := range [][2]string{
 		{"/api/waf/ip", `{"action":"block","ip":"203.0.113.7; deny all"}`}, {"/api/waf/ip", `{"action":"block","ip":"--help"}`}, {"/api/waf/ip", `{"action":"drop","ip":"203.0.113.7"}`},
-		{"/api/waf/ip", `{"action":"block","ip":"100.64.0.0/10"}`},
+		{"/api/waf/ip", `{"action":"block","ip":"100.64.0.0/10"}`}, {"/api/waf/ip", `{"action":"block","ip":"203.0.113.7","sites":["--mode"]}`}, {"/api/waf/ip", `{"action":"block","ip":"203.0.113.7","sites":["panel"]}`},
+		{"/api/waf/rule", `{"action":"add","kind":"mac","value":"x"}`}, {"/api/waf/rule", `{"action":"x","kind":"ua","value":"abc"}`}, {"/api/waf/rule", `{"action":"add","kind":"ua","value":" "}`},
+		{"/api/waf/rule", `{"action":"add","kind":"ua","value":"a\nb"}`}, {"/api/waf/rule", `{"action":"add","kind":"path","value":"/a","sites":["../x"]}`},
+		{"/api/waf/rule", `{"action":"add","kind":"path","value":"admin"}`}, {"/api/waf/rule", `{"action":"add","kind":"path","value":"/a?b"}`}, {"/api/waf/rule", `{"action":"add","kind":"country","value":"IDN"}`}, {"/api/waf/rule", `{"action":"add","kind":"ua","value":"é-bot"}`},
 		{"/api/sites/demo/waf", `{"mode":"x"}`}, {"/api/sites/demo/waf", `{"rate":3}`}, {"/api/sites/demo/waf", `{}`},
 	} {
 		if code, b := o.Post(c[0], c[1]); code != 400 {
@@ -107,7 +110,11 @@ func TestWAFChangesAreCheckedBeforeTheyReachTheCommand(t *testing.T) {
 	}
 	o.Post("/api/waf/ip", `{"action":"block","ip":"203.0.113.0/24","note":"--x"}`)
 	o.Post("/api/sites/demo/waf", `{"mode":"block","rate":0,"login":true}`)
-	for _, want := range []string{"[waf][ip][block][203.0.113.0/24][--note=--x]", "[waf][site][demo][--mode][block][--rate][0][--login][on]"} {
+	o.Post("/api/waf/ip", `{"action":"block","ip":"100.64.0.0/10","sites":["demo","api"]}`)
+	o.Post("/api/waf/rule", `{"action":"add","kind":"ua","value":"--only","note":"--x"}`)
+	o.Post("/api/waf/rule", `{"action":"add","kind":"country","value":"ID","only":true,"sites":["demo"]}`)
+	for _, want := range []string{"[waf][ip][block][100.64.0.0/10][--site][demo][--site][api]", "[waf][rule][add][ua][--value=--only][--note=--x]",
+		"[waf][rule][add][country][--value=ID][--site][demo][--only]", "[waf][ip][block][203.0.113.0/24][--note=--x]", "[waf][site][demo][--mode][block][--rate][0][--login][on]"} {
 		if !strings.Contains(o.Calls(), want) {
 			t.Errorf("%s missing in %s", want, o.Calls())
 		}

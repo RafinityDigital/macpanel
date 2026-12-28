@@ -94,7 +94,7 @@ Klik nama situs untuk membuka tab:
 | Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
-| Trafik | Kunjungan 24 jam, 7 hari, atau 30 hari: permintaan, pengunjung, waktu jawab, galat, halaman terlambat dan yang gagal, IP teratas |
+| Trafik | Kunjungan hari ini sampai 1 tahun: halaman dibuka, pengunjung, asal, negara, browser, bot, galat, halaman terlambat dan yang gagal, dan permintaan terbaru. Semua situs sekaligus: menu **Analitik** |
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga riwayat dan pembatalan deploy, penyiapan Laravel, kunci deploy, dan webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |

@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -21,13 +22,12 @@ import (
 )
 
 const (
-	posKey      = "traffic_pos"
-	every       = 30 * time.Second
-	chunk       = 4 << 20
-	maxBehind   = 64 << 20 // after a long time off, older lines are skipped
-	keepDetails = 30 * 24 * time.Hour
-	keepNumbers = 400 * 24 * time.Hour
-	maxPath     = 120
+	posKey    = "traffic_pos"
+	every     = 30 * time.Second
+	chunk     = 4 << 20
+	maxBehind = 64 << 20            // after a long time off, older lines are skipped
+	maxAge    = 31 * 24 * time.Hour // older lines are not counted
+	maxPath   = 120
 )
 
 type line struct {
@@ -43,12 +43,36 @@ type line struct {
 	R    string  `json:"r"`
 	V    string  `json:"v"`
 	L    string  `json:"l"`
+	F    string  `json:"f"` // the site that the visitor came from
+	C    string  `json:"c"` // the country, when Cloudflare named it
+	P    int     `json:"p"` // 1 = a page was sent
+}
+
+// stopped: what the WAF refused, and by which rule. The owner's own lists are their own rule.
+func (l *line) stopped() bool {
+	switch {
+	case l.L == "REJECTED":
+		l.R, l.V = "rate", "limit"
+	case l.V == "ip", l.V == "ua", l.V == "path", l.V == "country":
+		l.R = l.V
+	default:
+		return l.V == "block"
+	}
+	return true
+}
+
+// view: a page that a person looked at. A page that did not change since the last visit is sent without a type.
+func (l *line) view() bool {
+	u, _, _ := strings.Cut(l.U, "?")
+	return l.M == "GET" && (l.S == 200 && l.P == 1 || l.S == 304 && (strings.HasSuffix(u, "/") || strings.HasSuffix(u, ".html")))
 }
 
 func LogFile(a *core.App) string { return filepath.Join(filepath.Dir(a.LogDir), "macpanel-sites.log") }
 
 var (
 	ruleRE = regexp.MustCompile(`^[a-z]{1,16}$`)
+	fromRE = regexp.MustCompile(`^[a-z0-9.-]{1,100}$`)
+	ccRE   = regexp.MustCompile(`^(?:[A-Z]{2}|T1)$`)
 	idRE   = regexp.MustCompile(`/(?:[0-9]+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}|[0-9a-fA-F]{24,64})(/|$)`)
 )
 
@@ -82,7 +106,7 @@ func add(b *store.TrafficBatch, raw []byte, now time.Time) {
 	}
 	site, _, _ := strings.Cut(l.Host, ".")
 	sec := int64(l.T)
-	if !core.SiteRE.MatchString(site) || sec > now.Unix()+3600 || sec < now.Add(-keepDetails).Unix() {
+	if !core.SiteRE.MatchString(site) || sec > now.Unix()+3600 || sec < now.Add(-maxAge).Unix() {
 		return
 	}
 	at := time.Unix(sec, 0).In(now.Location())
@@ -92,12 +116,15 @@ func add(b *store.TrafficBatch, raw []byte, now time.Time) {
 		return
 	}
 	l.IP = ip.String()
-	limited := l.L == "REJECTED"
-	if limited {
-		l.R, l.V = "rate", "limit"
-	} else if l.V == "ip" {
-		l.R = "ip"
+	if !ccRE.MatchString(l.C) {
+		l.C = ""
 	}
+	dim := func(kind, name string) {
+		if name != "" {
+			b.Dims[store.DimKey{SiteTime: day, Kind: kind, Name: name}]++
+		}
+	}
+	stopped := l.stopped()
 	if l.V != "" && ruleRE.MatchString(l.R) && ruleRE.MatchString(l.V) {
 		k := store.HitKey{SiteTime: hour, IP: l.IP, Rule: l.R, Verdict: l.V}
 		h := b.Hits[k]
@@ -106,9 +133,10 @@ func add(b *store.TrafficBatch, raw []byte, now time.Time) {
 			b.Hits[k] = h
 		}
 		h.N++
-		h.Last, h.Path, h.UA = sec, clip(l.M+" "+core.CleanLog(l.U), 300), clip(l.A, 160)
+		h.Last, h.Path, h.UA, h.CC = sec, clip(l.M+" "+core.CleanLog(l.U), 300), clip(l.A, 160), l.C
+		dim(store.DimAttack, page(l.U))
 	}
-	if limited || l.V == "ip" || l.V == "block" {
+	if stopped {
 		return
 	}
 	ms := int64(l.D * 1000)
@@ -121,6 +149,25 @@ func add(b *store.TrafficBatch, raw []byte, now time.Time) {
 	if p == nil {
 		p = &store.PageHits{}
 		b.Pages[store.SiteName{SiteTime: day, Name: page(l.U)}] = p
+	}
+	who := parseAgent(l.A)
+	if who.Bot != "" {
+		dim("who", "bot")
+		dim("bot", who.Bot)
+	} else {
+		dim("who", "human")
+	}
+	dim("status", strconv.Itoa(l.S))
+	if l.view() {
+		v.Views++
+		p.Views++
+		dim("browser", who.Browser)
+		dim("system", who.System)
+		dim("device", who.Device)
+		dim("country", l.C)
+		if from := strings.TrimPrefix(strings.ToLower(l.F), "www."); fromRE.MatchString(from) {
+			dim("from", from)
+		}
 	}
 	v.Req++
 	v.Bytes += l.B
@@ -139,11 +186,20 @@ func add(b *store.TrafficBatch, raw []byte, now time.Time) {
 }
 
 func newBatch() store.TrafficBatch {
-	return store.TrafficBatch{Hours: map[store.SiteTime]*store.Visits{}, IPs: map[store.SiteName]int64{}, Pages: map[store.SiteName]*store.PageHits{}, Hits: map[store.HitKey]*store.Hit{}}
+	return store.TrafficBatch{Hours: map[store.SiteTime]*store.Visits{}, IPs: map[store.SiteName]int64{}, Pages: map[store.SiteName]*store.PageHits{}, Hits: map[store.HitKey]*store.Hit{}, Dims: map[store.DimKey]int64{}}
 }
 
 // Collect reads what was added to the log since the last time. A log that became smaller was rotated and is read from its start.
 func Collect(a *core.App) error {
+	reading.Lock()
+	defer reading.Unlock()
+	return collect(a)
+}
+
+// reading: two requests at the same moment must not count the same lines twice, and nobody counts while the file is rewritten.
+var reading sync.Mutex
+
+func collect(a *core.App) error {
 	f, err := os.Open(LogFile(a))
 	if err != nil {
 		return err
@@ -189,9 +245,9 @@ func Run(ctx context.Context, a *core.App) {
 	defer tk.Stop()
 	var pruned time.Time
 	for {
-		_ = Collect(a) // no log yet: `lab waf install` was not run, and the page says so
-		if now := a.Now(); now.Sub(pruned) > 6*time.Hour {
-			a.Store.PruneTraffic(now.Add(-keepDetails).Unix(), now.Add(-keepNumbers).Unix())
+		_ = Collect(a)                                                        // no log yet: `lab waf install` was not run, and the page says so
+		if now := a.Now(); now.Sub(pruned) > 6*time.Hour && now.Hour() != 3 { // at three the logs are rotated
+			Tidy(a)
 			pruned = now
 		}
 		select {

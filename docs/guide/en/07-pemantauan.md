@@ -35,6 +35,27 @@ The **Extra disks** card in Monitor lists every extra disk the system can read (
 - **Alerts.** An extra disk is flagged at 90% full (important at 95%). A disk that disappears is flagged for 1 hour and then clears itself, because the panel cannot tell a disk you unplugged on purpose from one that dropped out. A SMART "failing" status on any disk is an important alert.
 - **Temperature and health of USB disks.** Most USB disks do not pass SMART to macOS, so their temperature and health cannot be read. The panel says so plainly ("this disk does not report") and does not guess.
 
+## Analytics
+The menu **Analytics** shows the visits to all sites at once; the tab **Traffic** of a site shows the same for that site. The period is today, 7 days, 30 days, 3 months or 1 year. Everything is counted from the nginx log on this Mac: no script is added to your sites and nothing is sent to another service.
+
+- **Page views** are pages that were really shown. **Other requests** are pictures, scripts, app data and bots.
+- **Visitors** are counted by distinct IP. Several people on one network can count as one, and one person who changes networks can count as two.
+- The **country** is only known for visitors through public access, because Cloudflare names it.
+- **Browser, system, device and bot** are read from the name that the browser sends, which can be faked.
+- The **comparison** with the period before uses the same hours, and appears only when that period was recorded.
+- A site whose WAF rules are **Off** is not recorded.
+
+### How long logs are kept, and deleting them
+The card **Storage of the visit logs** at the bottom of the Analytics page sets how long records are kept:
+
+| Record | Default | Choices |
+|---|---|---|
+| IP addresses, pages and WAF events | 30 days | 7, 30, 90 or 365 days |
+| nginx access logs, which hold the full address of every request | 7 days | 7, 14 or 30 days |
+| Numbers without IPs and pages, for the long-term charts | 13 months | fixed |
+
+A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
+
 ## Connectivity
 The **Connectivity** section in Monitor (and two rows in the Machine health card) measures once per minute and keeps the data for 7 days:
 

@@ -782,6 +782,13 @@ const lab: Record<string, string> = {
   "lab.audit.unknown": "that project is not in the list. Check again first",
   "lab.public.not_open": "this site is not open to the public",
   "lab.public.old_tunnel": "this tunnel was opened by an older MacPanel, so its time cannot be changed; turn it off and open it again",
+  "lab.waf.bad_chars": "it has characters that cannot be used",
+  "lab.waf.bad_ua": "browser name: 3-120 plain characters, for example AhrefsBot",
+  "lab.waf.bad_path": "a page address starts with / and has no question mark, for example /admin or /*.sql",
+  "lab.waf.whole_site": "that would close the whole site",
+  "lab.waf.bad_country": "a country code of two letters, for example ID",
+  "lab.waf.bad_kind": "kind of block: ua, path or country",
+  "lab.waf.blocks_full": "the block list is full ({a} at most)",
 };
 
 export default lab;

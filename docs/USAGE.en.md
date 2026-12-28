@@ -236,7 +236,7 @@ Click a site name to open its tabs:
 | Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
-| Traffic | Visits over 24 hours, 7 days or 30 days: requests, visitors, response time, errors, the slowest and the failing pages, top IPs |
+| Traffic | Visits from today up to 1 year: page views, visitors, sources, countries, browsers, bots, errors, the slowest and the failing pages, and the latest requests. All sites at once: menu **Analytics** |
 | Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
@@ -705,6 +705,27 @@ The **Extra disks** card in Monitor lists every extra disk the system can read (
 - **Alerts.** An extra disk is flagged at 90% full (important at 95%). A disk that disappears is flagged for 1 hour and then clears itself, because the panel cannot tell a disk you unplugged on purpose from one that dropped out. A SMART "failing" status on any disk is an important alert.
 - **Temperature and health of USB disks.** Most USB disks do not pass SMART to macOS, so their temperature and health cannot be read. The panel says so plainly ("this disk does not report") and does not guess.
 
+## Analytics
+The menu **Analytics** shows the visits to all sites at once; the tab **Traffic** of a site shows the same for that site. The period is today, 7 days, 30 days, 3 months or 1 year. Everything is counted from the nginx log on this Mac: no script is added to your sites and nothing is sent to another service.
+
+- **Page views** are pages that were really shown. **Other requests** are pictures, scripts, app data and bots.
+- **Visitors** are counted by distinct IP. Several people on one network can count as one, and one person who changes networks can count as two.
+- The **country** is only known for visitors through public access, because Cloudflare names it.
+- **Browser, system, device and bot** are read from the name that the browser sends, which can be faked.
+- The **comparison** with the period before uses the same hours, and appears only when that period was recorded.
+- A site whose WAF rules are **Off** is not recorded.
+
+### How long logs are kept, and deleting them
+The card **Storage of the visit logs** at the bottom of the Analytics page sets how long records are kept:
+
+| Record | Default | Choices |
+|---|---|---|
+| IP addresses, pages and WAF events | 30 days | 7, 30, 90 or 365 days |
+| nginx access logs, which hold the full address of every request | 7 days | 7, 14 or 30 days |
+| Numbers without IPs and pages, for the long-term charts | 13 months | fixed |
+
+A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
+
 ## Connectivity
 The **Connectivity** section in Monitor (and two rows in the Machine health card) measures once per minute and keeps the data for 7 days:
 
@@ -1108,12 +1129,18 @@ The **WAF** menu shows suspicious requests to your sites: the kind, the IP addre
 
 - **Log only** is the default for every site: nothing is refused. When no ordinary request shows up for a few days, change the site to **Block**.
 - **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
-- The **IP list** blocks or always allows an address or a range, on all sites. The address of the device you are using and this Mac itself cannot be blocked. Every address says how many requests it refused, or that it was never seen.
+- The **block list** (tab **Block**) takes effect at once, on all sites or only on the sites that you choose. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
+  - An **IP address** or a range. An address can also be **always allowed**: it is not checked by the rules and not limited. An entry for one site goes before one for all sites. This Mac itself cannot be blocked, and the address of the device you are using can only be blocked on chosen sites.
+  - A **browser (user agent)**: a part of the name is enough, for example `AhrefsBot`. Good against bots, but the name is easy to fake.
+  - A **page address**: `/admin` closes that page and everything below it, `/*.sql` closes all `.sql` files. An IP that is always allowed can still open them.
+  - A **country**: block one, or choose **Only these may enter**. The country is only known for visitors through public access, because Cloudflare names it.
+  - A MAC address cannot be used: it is never sent over the internet.
 - **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
 - An IPv6 address is blocked together with its /64 range, because a device often changes its address inside it. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
 - **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
-- The panel is left out, so that you cannot lock yourself out. Details are kept for 30 days.
+- The panel is left out, so that you cannot lock yourself out.
+- The **Summary** tab has a chart of what was stopped and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
 
 Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 
@@ -1266,7 +1293,8 @@ lab laravel setup <name> [--db mariadb|mysql|pgsql]
 ```
 lab waf status
 lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
-lab waf ip block|allow|remove <ip or range> [--note "..."]
+lab waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
+lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
 ```
 
 ### Apache (optional, for `.htaccess`)

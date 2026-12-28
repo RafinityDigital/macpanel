@@ -35,6 +35,27 @@ Kartu **Disk tambahan** di Pantau mencantumkan setiap disk tambahan yang terbaca
 - **Peringatan.** Disk tambahan diperingatkan saat terisi 90% (penting pada 95%). Disk yang menghilang diperingatkan selama 1 jam lalu hilang sendiri, karena panel tidak bisa membedakan disk yang sengaja dicabut dari disk yang putus. Status SMART "rusak" pada disk mana pun menjadi peringatan penting.
 - **Suhu dan kesehatan disk USB.** Kebanyakan disk USB tidak meneruskan SMART ke macOS, jadi suhu dan kesehatannya tidak bisa dibaca. Panel menuliskannya apa adanya ("tidak dilaporkan disk ini") dan tidak menebak.
 
+## Analitik
+Menu **Analitik** menampilkan kunjungan ke semua situs sekaligus; tab **Trafik** di tiap situs menampilkan hal yang sama untuk satu situs. Rentangnya hari ini, 7 hari, 30 hari, 3 bulan, atau 1 tahun. Semuanya dihitung dari log nginx di Mac ini: tidak ada skrip yang dipasang di situs Anda dan tidak ada yang dikirim ke layanan luar.
+
+- **Halaman dibuka** adalah halaman yang benar-benar tampil. **Permintaan lain** adalah gambar, skrip, data aplikasi, dan bot.
+- **Pengunjung** dihitung dari IP yang berbeda. Beberapa orang di satu jaringan bisa terhitung satu, dan satu orang yang berganti jaringan bisa terhitung dua.
+- **Negara** hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
+- **Browser, sistem, perangkat, dan bot** dibaca dari nama yang dikirim browsernya, yang bisa dipalsukan.
+- **Perbandingan** dengan periode sebelumnya memakai jam yang sama, dan hanya muncul bila periode itu memang tercatat.
+- Situs yang aturan WAF-nya **Mati** tidak tercatat.
+
+### Masa simpan dan hapus log
+Kartu **Penyimpanan log kunjungan** di bagian bawah halaman Analitik mengatur berapa lama catatan disimpan:
+
+| Catatan | Bawaan | Pilihan |
+|---|---|---|
+| Alamat IP, halaman, dan kejadian WAF | 30 hari | 7, 30, 90, atau 365 hari |
+| Log akses nginx, yang memuat alamat lengkap setiap permintaan | 7 hari | 7, 14, atau 30 hari |
+| Angka tanpa IP dan halaman, untuk grafik jangka panjang | 13 bulan | tetap |
+
+Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian WAF, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
+
 ## Konektivitas
 Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengukur satu kali per menit, disimpan 7 hari:
 

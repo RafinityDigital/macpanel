@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, KeyRound, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldAlert, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
+import { ChartColumn, Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, KeyRound, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldAlert, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { clearSharedPolls } from "./sharedPoll";
 import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
@@ -30,6 +30,7 @@ import { dismissJob, elapsedSec, fmtDur, isActive, jobStatusText, jobSummary, la
 import { labOutput } from "./serverText";
 import { JobSummary } from "./features/jobs/JobDetail";
 import Overview from "./pages/Overview";
+import Analytics from "./pages/Analytics";
 import Monitoring from "./pages/Monitoring";
 import Sites from "./pages/Sites";
 import Apps from "./pages/Apps";
@@ -306,7 +307,7 @@ interface NavItem {
   icon: LucideIcon;
 }
 const GROUPS: { tk: Key; items: NavItem[] }[] = [
-  { tk: "nav.overview.group", items: [{ id: "ringkasan", tk: "nav.overview", icon: LayoutDashboard }, { id: "pantau", tk: "nav.monitor", icon: Activity }] },
+  { tk: "nav.overview.group", items: [{ id: "ringkasan", tk: "nav.overview", icon: LayoutDashboard }, { id: "pantau", tk: "nav.monitor", icon: Activity }, { id: "analitik", tk: "nav.analytics", icon: ChartColumn }] },
   { tk: "nav.manage.group", items: [{ id: "website", tk: "nav.websites", icon: Globe }, { id: "aplikasi", tk: "nav.apps", icon: Server }, { id: "database", tk: "nav.databases", icon: Database }, { id: "runtime", tk: "nav.runtimes", icon: Boxes }, { id: "docker", tk: "nav.docker", icon: Container }, { id: "tugas", tk: "nav.tasks", icon: Timer }] },
   { tk: "nav.system.group", items: [{ id: "sistem", tk: "nav.system", icon: ShieldCheck }, { id: "backup", tk: "nav.backup", icon: DatabaseBackup }, { id: "pembaruan", tk: "nav.updates", icon: Download }, { id: "aktivitas", tk: "nav.activity", icon: History }, { id: "pengaturan", tk: "nav.settings", icon: SettingsIcon }, { id: "keamanan", tk: "nav.security", icon: KeyRound }, { id: "waf", tk: "nav.waf", icon: ShieldAlert }, { id: "pengguna", tk: "nav.users", icon: UsersIcon }, { id: "dokumen", tk: "nav.docs", icon: BookOpen }] },
 ];
@@ -381,6 +382,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
     if (route.page && !mayOpen(route.page, role)) return <NotFound />;
     switch (route.page) {
       case "pantau": return <Monitoring />;
+      case "analitik": return <Analytics />;
       case "website": return <Sites sub={route.sub} />;
       case "aplikasi": return <Apps sub={route.sub} />;
       case "database": return <Databases sub={route.sub} />;
@@ -393,7 +395,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "aktivitas": return <ActivityPage />;
       case "pengaturan": return <Settings sub={route.sub} />;
       case "keamanan": return <Security />;
-      case "waf": return <WafPage />;
+      case "waf": return <WafPage sub={route.sub} />;
       case "pengguna": return <Users />;
       case "profil": return <Profile />;
       case "dokumen": return <Docs sub={route.sub} />;

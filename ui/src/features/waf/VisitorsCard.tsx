@@ -3,14 +3,15 @@ import { fmtTime } from "../../api";
 import { localeTag, useT } from "../../i18n";
 import { Card, Chip, EmptyState } from "../../ui";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
+import { country } from "../analytics/model";
 import { isTailnet, isThisMac, type Visitor } from "./model";
 
 // Icon: Users = who came by.
 
 /** The addresses that really opened a site in the last 24 hours, so that nobody has to guess which one to block. */
-export function VisitorsCard({ rows, busy, onBlock }: { rows: Visitor[]; busy: boolean; onBlock: (ip: string) => void }) {
+export function VisitorsCard({ rows, busy, onBlock }: { rows: Visitor[]; busy: boolean; onBlock: (v: Visitor) => void }) {
   const t = useT();
-  const lv = useListView<Visitor>(rows, (v) => `${v.ip} ${v.sites.join(" ")} ${v.ua}`, 5);
+  const lv = useListView<Visitor>(rows, (v) => `${v.ip} ${v.sites.join(" ")} ${v.ua} ${country(v.cc ?? "")}`, 5);
   const from = (ip: string) => (isThisMac(ip) ? t("waf.vis.mac") : isTailnet(ip) ? t("waf.vis.tailnet") : "");
   return (
     <Card title={t("waf.vis.title")}>
@@ -28,9 +29,9 @@ export function VisitorsCard({ rows, busy, onBlock }: { rows: Visitor[]; busy: b
                   {from(v.ip) && <Chip tone="mute">{from(v.ip)}</Chip>}
                 </span>
                 <span className="small muted wrap-any">{t("waf.vis.meta", { sites: v.sites.join(", "), n: v.n.toLocaleString(localeTag()), time: fmtTime(v.last) })}</span>
-                {v.ua && <span className="small muted wrap-any">{v.ua}</span>}
+                {(v.ua || v.cc) && <span className="small muted wrap-any">{[v.cc && country(v.cc), v.ua].filter(Boolean).join(" · ")}</span>}
               </span>
-              {!v.act && !isThisMac(v.ip) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock(v.ip)}>{t("waf.block")}<span className="sr"> {v.ip}</span></button>}
+              {!v.act && !isThisMac(v.ip) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock(v)}>{t("waf.block")}<span className="sr"> {v.ip}</span></button>}
             </li>
           ))}
         </ul>

@@ -565,5 +565,8 @@ const server: Record<string, string> = {
   "audit.act.public_time": "Time limit of public access changed",
   "alert.public.moved.t": "The public address of {name} changed",
   "alert.public.moved.d": "The new address is {url}. Share it again with the people who use it.",
+  "audit.act.waf_rule": "Block list changed",
+  "audit.act.traffic_keep": "Time to keep visits changed",
+  "audit.act.traffic_clear": "Visit records deleted",
 };
 export default server;

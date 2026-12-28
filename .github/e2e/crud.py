@@ -285,7 +285,7 @@ def tasks(api):
     api.refused(400, "POST", "/api/tasks/worker", {**ticking("outside"), "dir": "/etc"}, "a folder outside wwwroot is refused")
 
 
-def firewall(machine, api):
+def firewall(machine, session, api, password):
     print("== Statistics and the WAF", flush=True)
     seen = lambda: {(h["site"], h["rule"], h["verdict"]) for h in api.must("GET", "/api/waf?days=1")["recent"]}  # noqa: E731
     waf = api.must("GET", "/api/waf")
@@ -303,6 +303,26 @@ def firewall(machine, api):
     api.must("POST", "/api/waf/ip", {"action": "block", "ip": "203.0.113.0/24", "note": "e2e"})
     check(api.must("GET", "/api/waf")["ips"][0]["ip"] == "203.0.113.0/24", "an address is on the list")
     api.must("POST", "/api/waf/ip", {"action": "remove", "ip": "203.0.113.0/24"})
+    d = api.must("GET", "/api/traffic?days=1")
+    check(d["views"] > 0 and any(s["site"] == "stays" and s["views"] > 0 for s in d["sites"]), "the page views of all sites are counted")
+    check(any(r["path"] == "/.env" for r in d["recent"]) and not any("?" in r["path"] for r in d["recent"]), "the latest requests are listed, without what follows a question mark")
+    api.must("POST", "/api/waf/rule", {"action": "add", "kind": "path", "value": "/closed", "sites": ["stays"]})
+    wait_for(lambda: code("/CLOSED/x") == 403, "a closed page is refused, whatever its capitals")
+    api.must("POST", "/api/waf/rule", {"action": "add", "kind": "ua", "value": "E2E"})
+    wait_for(lambda: code("/") == 403, "a blocked browser is refused")
+    waf = api.must("GET", "/api/waf?days=1")
+    check(all(b["stopped"] > 0 for b in waf["blocks"]) and waf["series"][-1]["stopped"] > 0, "every entry says what it refused, and the chart has it")
+    for kind, value in (("path", "/closed"), ("ua", "e2e")):
+        api.must("POST", "/api/waf/rule", {"action": "remove", "kind": kind, "value": value})
+    wait_for(lambda: code("/closed") != 403, "and is open again")
+    api.refused(403, "POST", "/api/traffic/clear", {"site": "stays"}, "a token cannot delete visits")
+    session.must("POST", "/api/auth/stepup", {"password": password})
+    session.must("POST", "/api/traffic/storage", {"keep": 90, "raw": 14})
+    check(session.must("GET", "/api/traffic/storage")["keep"] == 90, "the logs are kept longer")
+    session.must("POST", "/api/traffic/clear", {"site": "stays"})
+    check(api.must("GET", "/api/sites/stays/traffic?days=1")["requests"] == 0, "the visits of one site are deleted")
+    check(NONCE in machine.page("stays"), "and the site still answers")
+    wait_for(lambda: api.must("GET", "/api/sites/stays/traffic?days=1")["requests"] > 0, "new visits are counted from the start")
 
 
 # The few commands of Laravel's artisan that a deploy uses, on a real database.
@@ -570,7 +590,7 @@ def main():
         install_parts(api, engines)
         databases(api, engines)
         tasks(api)
-        firewall(machine, api)
+        firewall(machine, session, api, password)
         if a.php:
             deploys(machine, api, a.php, "mariadb" if "mariadb" in engines else "")
         operator(machine, session, password)

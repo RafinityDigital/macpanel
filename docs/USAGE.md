@@ -236,7 +236,7 @@ Klik nama situs untuk membuka tab:
 | Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
-| Trafik | Kunjungan 24 jam, 7 hari, atau 30 hari: permintaan, pengunjung, waktu jawab, galat, halaman terlambat dan yang gagal, IP teratas |
+| Trafik | Kunjungan hari ini sampai 1 tahun: halaman dibuka, pengunjung, asal, negara, browser, bot, galat, halaman terlambat dan yang gagal, dan permintaan terbaru. Semua situs sekaligus: menu **Analitik** |
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga riwayat dan pembatalan deploy, penyiapan Laravel, kunci deploy, dan webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
@@ -705,6 +705,27 @@ Kartu **Disk tambahan** di Pantau mencantumkan setiap disk tambahan yang terbaca
 - **Peringatan.** Disk tambahan diperingatkan saat terisi 90% (penting pada 95%). Disk yang menghilang diperingatkan selama 1 jam lalu hilang sendiri, karena panel tidak bisa membedakan disk yang sengaja dicabut dari disk yang putus. Status SMART "rusak" pada disk mana pun menjadi peringatan penting.
 - **Suhu dan kesehatan disk USB.** Kebanyakan disk USB tidak meneruskan SMART ke macOS, jadi suhu dan kesehatannya tidak bisa dibaca. Panel menuliskannya apa adanya ("tidak dilaporkan disk ini") dan tidak menebak.
 
+## Analitik
+Menu **Analitik** menampilkan kunjungan ke semua situs sekaligus; tab **Trafik** di tiap situs menampilkan hal yang sama untuk satu situs. Rentangnya hari ini, 7 hari, 30 hari, 3 bulan, atau 1 tahun. Semuanya dihitung dari log nginx di Mac ini: tidak ada skrip yang dipasang di situs Anda dan tidak ada yang dikirim ke layanan luar.
+
+- **Halaman dibuka** adalah halaman yang benar-benar tampil. **Permintaan lain** adalah gambar, skrip, data aplikasi, dan bot.
+- **Pengunjung** dihitung dari IP yang berbeda. Beberapa orang di satu jaringan bisa terhitung satu, dan satu orang yang berganti jaringan bisa terhitung dua.
+- **Negara** hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
+- **Browser, sistem, perangkat, dan bot** dibaca dari nama yang dikirim browsernya, yang bisa dipalsukan.
+- **Perbandingan** dengan periode sebelumnya memakai jam yang sama, dan hanya muncul bila periode itu memang tercatat.
+- Situs yang aturan WAF-nya **Mati** tidak tercatat.
+
+### Masa simpan dan hapus log
+Kartu **Penyimpanan log kunjungan** di bagian bawah halaman Analitik mengatur berapa lama catatan disimpan:
+
+| Catatan | Bawaan | Pilihan |
+|---|---|---|
+| Alamat IP, halaman, dan kejadian WAF | 30 hari | 7, 30, 90, atau 365 hari |
+| Log akses nginx, yang memuat alamat lengkap setiap permintaan | 7 hari | 7, 14, atau 30 hari |
+| Angka tanpa IP dan halaman, untuk grafik jangka panjang | 13 bulan | tetap |
+
+Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian WAF, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
+
 ## Konektivitas
 Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengukur satu kali per menit, disimpan 7 hari:
 
@@ -1108,12 +1129,18 @@ Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat
 
 - **Catat saja** adalah bawaan untuk semua situs: tidak ada yang ditolak. Bila beberapa hari tidak ada permintaan wajar yang ikut tercatat, ubah situsnya ke **Blokir**.
 - **Batas per pengunjung** menolak (429) IP yang meminta lebih cepat dari pilihan Anda. **Batasi percobaan login** mengizinkan 10 kiriman per menit ke halaman login yang umum.
-- **Daftar IP** memblokir atau selalu mengizinkan satu alamat atau rentang, di semua situs. Alamat perangkat yang sedang Anda pakai dan Mac ini sendiri tidak bisa diblokir. Tiap alamat menyebut berapa permintaan yang ditolaknya, atau bahwa alamat itu belum pernah terlihat.
+- **Daftar blokir** (tab **Blokir**) berlaku langsung, di semua situs atau hanya di situs yang Anda pilih. Memblokir hal yang sama untuk situs lain menambahkan situsnya ke baris yang sudah ada. Tiap baris menyebut berapa permintaan yang ditolaknya. Yang bisa diblokir:
+  - **Alamat IP** atau rentang. Alamat bisa juga **selalu diizinkan**: tidak diperiksa aturan dan tidak dibatasi. Aturan untuk satu situs menang atas aturan semua situs. Mac ini sendiri tidak bisa diblokir, dan alamat perangkat yang sedang Anda pakai hanya bisa diblokir di situs yang dipilih.
+  - **Browser (user agent)**: cukup sebagian namanya, misalnya `AhrefsBot`. Cocok untuk bot, tetapi nama ini mudah dipalsukan.
+  - **Alamat halaman**: `/admin` menutup halaman itu dan semua di bawahnya, `/*.sql` menutup semua berkas `.sql`. IP yang selalu diizinkan tetap bisa membukanya.
+  - **Negara**: blokir satu negara, atau pilih **Hanya ini yang boleh masuk**. Negara hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
+  - MAC address tidak bisa dipakai: alamat itu tidak pernah dikirim lewat internet.
 - **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
 - Alamat IPv6 diblokir bersama rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
 - Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
-- Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar. Rincian disimpan 30 hari.
+- Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
+- Tab **Ringkasan** memuat grafik yang ditolak dan yang dicatat, menurut jenis, situs, IP, negara, dan halaman yang paling sering dicoba. Lamanya disimpan diatur di **Analitik**.
 
 Yang diperiksa hanya alamat halaman dan nama browser. Isi formulir tidak dibaca. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
 
@@ -1266,7 +1293,8 @@ lab laravel setup <nama> [--db mariadb|mysql|pgsql]
 ```
 lab waf status
 lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
-lab waf ip block|allow|remove <ip atau rentang> [--note "..."]
+lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
+lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
 ```
 
 ### Apache (opsional, untuk `.htaccess`)

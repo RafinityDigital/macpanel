@@ -125,6 +125,8 @@ export type GetPath =
   | `/api/tasks/${string}/${string}`
   | `/api/tasks/${string}/${string}/logs`
   | `/api/tasks/${string}/${string}/runs`
+  | "/api/traffic"
+  | "/api/traffic/storage"
   | "/api/tun"
   | "/api/updates"
   | "/api/updates/auto"
@@ -318,6 +320,8 @@ export type PostPath =
   | `/api/tasks/${string}/${string}/enable`
   | `/api/tasks/${string}/${string}/remove`
   | `/api/tasks/${string}/${string}/restart`
+  | "/api/traffic/clear"
+  | "/api/traffic/storage"
   | "/api/tun/remove"
   | "/api/tun/setup"
   | `/api/tun/${string}`
@@ -327,6 +331,7 @@ export type PostPath =
   | "/api/updates/pin"
   | "/api/waf/install"
   | "/api/waf/ip"
+  | "/api/waf/rule"
   | "/api/warp/apps"
   | "/api/warp/connect"
   | "/api/warp/disconnect"
@@ -429,4 +434,6 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/sys/drive",
   "GET /api/sys/folder",
   "POST /api/sys/vol/scan",
+  "POST /api/traffic/clear",
+  "POST /api/traffic/storage",
 ];

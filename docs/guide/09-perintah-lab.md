@@ -103,7 +103,8 @@ lab laravel setup <nama> [--db mariadb|mysql|pgsql]
 ```
 lab waf status
 lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
-lab waf ip block|allow|remove <ip atau rentang> [--note "..."]
+lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
+lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
 ```
 
 ### Apache (opsional, untuk `.htaccess`)

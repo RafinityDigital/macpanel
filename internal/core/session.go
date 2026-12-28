@@ -36,7 +36,7 @@ func TokenAllowed(method, path string) bool {
 // adminHands: mutating routes whose handler serves only an admin in the browser (AdminOnly or HumanOnly): history, the audit trail, reminders, and disks. They are
 // listed here so that they are not advertised to a token that is certain to be rejected.
 func adminHands(path string) bool {
-	for _, p := range []string{"/api/jobs/", "/api/alerts/", "/api/history/", "/api/audit/", "/api/docker/location/", "/api/repos/", "/api/pkgs/"} {
+	for _, p := range []string{"/api/jobs/", "/api/alerts/", "/api/history/", "/api/audit/", "/api/docker/location/", "/api/repos/", "/api/pkgs/", "/api/traffic/"} {
 		if strings.HasPrefix(path, p) {
 			return true
 		}

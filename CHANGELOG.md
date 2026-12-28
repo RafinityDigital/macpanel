@@ -2,6 +2,23 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.5.0 (28 December 2026)
+
+### New
+- **Analytics**: page views, visitors, sources, countries, browsers, devices, bots, errors and the latest requests, for all sites on one page and for each site in its Traffic tab, from today up to 1 year. Counted from the nginx log on your Mac, without a script in your sites.
+- **WAF summary**: a chart of what was stopped and what was logged, by kind, site, IP, country and the pages tried most often.
+- **Block more than addresses**: by browser name (user agent), page address or country, besides IPs. For countries you can also choose the only ones that may enter.
+- **Block on chosen sites**: every entry holds for all sites or only for the ones you choose.
+- **How long visit logs are kept** can be set, and the logs of one site or of all sites can be deleted, on the Analytics page.
+
+### Changed
+- The WAF page is divided into tabs: Summary, Block, and Per site.
+- The period "24 hours" is now "Today", counted from midnight.
+- nginx access logs are kept for 7 days by default; before, they were only cut by size. Lines that are older are deleted after the update. Choose 14 or 30 days on the Analytics page if you need them longer.
+
+### Fixed
+- Visits could be counted twice when two pages of the panel asked for them at the same moment.
+
 ## 1.4.0 (28 December 2026)
 
 ### New

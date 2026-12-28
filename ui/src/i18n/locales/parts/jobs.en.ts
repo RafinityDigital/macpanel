@@ -187,6 +187,7 @@ const jobs: Record<string, string> = {
   "job.pkgs_auto_on": "Turn on the weekly package check",
   "job.pkgs_auto_off": "Turn off the weekly package check",
   "job.public_time": "Change the time limit of public access {detail}",
+  "job.waf_rule": "Change the block list: {detail}",
 };
 
 export default jobs;

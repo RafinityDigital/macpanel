@@ -784,6 +784,13 @@ const lab: Record<string, string> = {
   "lab.audit.unknown": "proyek itu tidak ada di daftar. Periksa ulang dulu",
   "lab.public.not_open": "situs ini tidak sedang terbuka ke publik",
   "lab.public.old_tunnel": "tunnel ini dibuka oleh MacPanel versi lama, jadi waktunya tidak bisa diubah; matikan, lalu buka lagi",
+  "lab.waf.bad_chars": "isinya memuat karakter yang tidak bisa dipakai",
+  "lab.waf.bad_ua": "nama browser: 3-120 karakter biasa, misalnya AhrefsBot",
+  "lab.waf.bad_path": "alamat halaman diawali / dan tanpa tanda tanya, misalnya /admin atau /*.sql",
+  "lab.waf.whole_site": "itu akan menutup seluruh situs",
+  "lab.waf.bad_country": "kode negara dua huruf, misalnya ID",
+  "lab.waf.bad_kind": "jenis blokir: ua, path, atau country",
+  "lab.waf.blocks_full": "daftar blokir penuh (maksimal {a})",
 };
 
 export default lab;

@@ -35,6 +35,7 @@ const en: Record<string, string> = {
   "nav.system.group": "System",
   "nav.overview": "Overview",
   "nav.monitor": "Monitor",
+  "nav.analytics": "Analytics",
   "nav.websites": "Websites",
   "nav.apps": "Apps",
   "nav.databases": "Databases",

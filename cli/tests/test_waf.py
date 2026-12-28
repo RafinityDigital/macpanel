@@ -48,8 +48,12 @@ def site(name, mode=None, rate=None, login=None):
     waf.set_site(SimpleNamespace(name=name, mode=mode, rate=rate, login=login))
 
 
-def ip(act, addr, note=""):
-    waf.set_ip(SimpleNamespace(what=act, ip=addr, note=note))
+def ip(act, addr, note="", at=None):
+    waf.set_ip(SimpleNamespace(what=act, ip=addr, note=note, site=at))
+
+
+def rule(kind, value, at=None, only=False, what="add"):
+    waf.set_rule(SimpleNamespace(what=what, kind=kind, value=value, only=only, note="", site=at))
 
 
 def snapshot(d):
@@ -352,6 +356,138 @@ def test_every_size_of_settings_is_accepted(web, ng):
         (ng.dir / f"sites/situs-dengan-nama-panjang-{i}.conf").write_text("")
     s = waf.load()
     s["sites"] = {f"situs-dengan-nama-panjang-{i}": {"mode": waf.MODES[i % 3], "rate": waf.RATES[i % 5], "login": True} for i in range(60)}
-    s["ips"] = [{"ip": f"203.0.{i // 250}.{i % 250}", "act": "deny", "note": "", "at": 0} for i in range(waf.MAX_IPS)]
+    s["ips"] = [{"ip": f"203.0.{i // 250}.{i % 250}", "act": "deny", "note": "", "at": 0, "sites": [f"situs-dengan-nama-panjang-{i % 60}"] if i % 2 else []} for i in range(waf.MAX_IPS)]
+    all_of = [f"situs-dengan-nama-panjang-{i}" for i in range(60)]
+    s["blocks"] = [waf.block(k, v) | {"sites": all_of if i % 2 else [], "note": "", "at": 0} for i in range(waf.MAX_BLOCKS // 2) for k, v in (("path", f"/{'x' * 180}{i}"), ("ua", f'"\\{{$x}};{i}'))]
     waf.DIR.mkdir(exist_ok=True)
     assert waf.apply(s) == ""
+
+
+@real
+def test_an_address_is_blocked_on_the_chosen_sites_only(web, ng):
+    ip("block", "203.0.113.0/24", at=["toko"])
+    ip("block", "198.51.100.0/24")
+    ip("allow", "198.51.100.7", at=["blog"])
+    web.start()
+    got = {(h, x): web.get(h, X_Forwarded_For=x) for h in ("toko.lab", "blog.test", "sub.blog.test") for x in ("203.0.113.5", "198.51.100.5", "198.51.100.7")}
+    assert got == {
+        ("toko.lab", "203.0.113.5"): 403, ("blog.test", "203.0.113.5"): 200, ("sub.blog.test", "203.0.113.5"): 200,
+        ("toko.lab", "198.51.100.5"): 403, ("blog.test", "198.51.100.5"): 403, ("sub.blog.test", "198.51.100.5"): 403,
+        ("toko.lab", "198.51.100.7"): 403, ("blog.test", "198.51.100.7"): 200, ("sub.blog.test", "198.51.100.7"): 200,
+    }  # fmt: skip
+    assert web.get("toko.public.invalid", CF_Connecting_IP="203.0.113.5") == 403, "the public address of the site is the same site"
+
+
+@real
+def test_browsers_and_pages_are_blocked_also_when_written_another_way(web, ng, tmp_path):
+    rule("ua", "AhrefsBot")
+    rule("ua", "a.b(c)", at=["toko"])
+    rule("path", "/admin/", at=["toko"])
+    rule("path", "/*.sql")
+    web.start()
+    ua = lambda x, h="toko.lab": web.get(h, User_Agent=x)
+    assert [ua("Mozilla/5.0 (compatible; ahrefsbot/7.0)"), ua("x AhrefsBot", "blog.test"), ua("Mozilla/5.0")] == [403, 403, 200]
+    assert [ua("z a.b(c) z"), ua("z aXb(c) z"), ua("z a.b(c) z", "blog.test")] == [403, 200, 200], "the text is taken as it is, not as a pattern"
+    for p in ("/admin", "/admin/", "/admin/users?x=1", "/ADMIN", "//admin", "/x/../admin", "/%61dmin", "/./admin", "/index.php/admin/x"):
+        assert web.get("toko.lab", p) == 403, p
+        assert web.lines()[-1]["v"] == "path"
+        assert web.get("blog.test", p) == 200, p
+    for p in ("/administrator", "/x/admin", "/adminer", "/?u=/admin", "/sql", "/a.sqlx"):
+        assert web.get("toko.lab", p) == 200, p
+    assert [web.get("blog.test", p) for p in ("/dump.sql", "/a/b/DUMP.SQL?x", "/dump.sql/x", "/a%0ab.sql")] == [403] * 4
+    ip("allow", "203.0.113.9")
+    assert "path" in (ng.guard / "http.conf").read_text()
+
+
+@real
+def test_a_blocked_page_stays_open_for_an_allowed_address(web, ng):
+    rule("path", "/admin")
+    ip("allow", "203.0.113.9")
+    site("blog", mode="off")
+    web.start()
+    assert [web.get("toko.lab", "/admin", X_Forwarded_For=x) for x in ("203.0.113.9", "203.0.113.8")] == [200, 403]
+    assert web.get("blog.test", "/admin") == 200, "a site that is not guarded"
+    assert web.get("panel.lab", "/admin") == 200
+
+
+@real
+def test_countries_count_only_where_cloudflare_names_them(web, ng):
+    (ng.dir / "sites/tunnel2.conf").write_text((ng.dir / "sites/tunnel.conf").read_text().replace("toko.public", "blog.public"))
+    rule("country", "ru")
+    rule("country", "ID", only=True)
+    rule("country", "SG", only=True)
+    rule("country", "us", at=["blog"], only=True)
+    web.start()
+    cc = lambda c, h="toko.public.invalid": web.get(h, CF_Connecting_IP="198.51.100.2", CF_IPCountry=c)
+    assert [cc(x) for x in ("ID", "SG", "US", "RU", "T1", "XX")] == [200, 200, 403, 403, 403, 403]
+    assert web.lines()[0]["c"] == "ID" and web.lines()[2]["v"] == "country"
+    assert [cc(x, "blog.public.invalid") for x in ("US", "ID", "RU")] == [200, 403, 403], "a site with a list of its own goes by that one"
+    assert web.get("toko.lab", CF_IPCountry="RU") == 200 and web.lines()[-1]["c"] == "", "elsewhere anyone can claim a country"
+    assert web.get("toko.public.invalid", CF_Connecting_IP="198.51.100.2") == 200, "unknown: not refused"
+
+
+@real
+def test_the_log_has_what_the_statistics_need_and_no_page_of_another_site(web, ng, tmp_path):
+    (tmp_path / "www/a.png").write_text("")
+    main = ng.dir / "nginx.conf"
+    main.write_text(main.read_text().replace("access_log off;", "access_log off; types { text/html html; image/png png; }"))
+    web.start()
+    for r in ("https://www.google.com/search?q=rahasia", "http://Teman.example:8080", "javascript:1", 'https://a.example"x/', "http://TOKO.lab/lain"):
+        web.get("toko.lab", "/index.html", Referer=r)
+    web.get("toko.lab", "/a.png")
+    got = web.lines()
+    assert [x["f"] for x in got] == ["www.google.com", "Teman.example", "", "", "", ""] and "rahasia" not in json.dumps(got)
+    assert [x["p"] for x in got] == [1, 1, 1, 1, 1, 0], "a page, not a picture"
+
+
+def test_entries_for_a_site_go_with_the_site(ng, capsys):
+    ip("block", "203.0.113.7", at=["toko"])
+    ip("block", "203.0.113.8", at=["toko", "blog"])
+    rule("path", "/admin", at=["toko"])
+    rule("ua", "AhrefsBot")
+    waf.forget("toko")
+    s = waf.load()
+    assert [(x["ip"], x["sites"]) for x in s["ips"]] == [("203.0.113.8", ["blog"])] and [x["value"] for x in s["blocks"]] == ["AhrefsBot"], "never turned into one for all sites"
+    d = json.loads(waf.STATE.read_text())
+    d["ips"] = [{"ip": "203.0.113.9", "act": "deny", "sites": ["../x"]}, {"ip": "203.0.113.10", "act": "deny"}]
+    d["blocks"] = [{"kind": "ua", "value": "a\nb"}, {"kind": "x", "value": "y"}, {"kind": "path", "value": "/"}, {"kind": "country", "value": "id", "sites": [7]}, "?"]
+    waf.STATE.write_text(json.dumps(d))
+    s = waf.load()
+    assert [x["ip"] for x in s["ips"]] == ["203.0.113.10"] and s["blocks"] == [], "a damaged file blocks less, not more"
+
+
+@pytest.mark.parametrize("kind,value", [("ua", "ab"), ("ua", "x\ny z"), ("ua", "é" * 5), ("path", "admin"), ("path", "/"), ("path", "//"), ("path", "/*"), ("path", "/*/*"), ("path", "/a?b=1"), ("path", "/a\tb"), ("country", "IDN"), ("country", "1D"), ("country", "")])  # fmt: skip
+def test_what_cannot_be_blocked(ng, kind, value):
+    with pytest.raises(SystemExit):
+        rule(kind, value)
+    assert not (ng.guard / "guard.json").exists()
+
+
+def test_the_block_list_has_every_value_once(ng, capsys):
+    rule("country", "ID")
+    rule("country", "id", only=True)
+    rule("ua", "AhrefsBot", at=["toko"])
+    rule("ua", "ahrefsbot")
+    assert [(x["value"], x["act"], x["sites"]) for x in waf.load()["blocks"]] == [("ID", "only", []), ("ahrefsbot", "deny", [])]
+    for bad in (["tidak-ada"], ["panel"], ["../x"]):
+        with pytest.raises(SystemExit):
+            rule("ua", "xyz", at=bad)
+        with pytest.raises(SystemExit):
+            ip("block", "203.0.113.7", at=bad)
+    rule("ua", "AHREFSBOT", what="remove")
+    with pytest.raises(SystemExit):
+        rule("ua", "AHREFSBOT", what="remove")
+    assert [x["value"] for x in waf.load()["blocks"]] == ["ID"]
+
+
+def test_blocking_the_same_for_another_site_keeps_the_first_one(ng, capsys):
+    ip("block", "203.0.113.7", note="pemindai", at=["toko"])
+    ip("block", "203.0.113.7", at=["blog"])
+    rule("path", "/admin", at=["toko"])
+    rule("path", "/Admin", at=["blog"])
+    s = waf.load()
+    assert [(x["sites"], x["note"]) for x in s["ips"]] == [(["blog", "toko"], "pemindai")] and [x["sites"] for x in s["blocks"]] == [["blog", "toko"]]
+    ip("block", "203.0.113.7")
+    assert [x["sites"] for x in waf.load()["ips"]] == [[]], "for all sites"
+    ip("allow", "203.0.113.7", at=["toko"])
+    assert [(x["act"], x["sites"]) for x in waf.load()["ips"]] == [("allow", ["toko"])], "another decision takes the place of the old one"

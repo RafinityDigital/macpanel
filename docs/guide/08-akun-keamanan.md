@@ -114,12 +114,18 @@ Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat
 
 - **Catat saja** adalah bawaan untuk semua situs: tidak ada yang ditolak. Bila beberapa hari tidak ada permintaan wajar yang ikut tercatat, ubah situsnya ke **Blokir**.
 - **Batas per pengunjung** menolak (429) IP yang meminta lebih cepat dari pilihan Anda. **Batasi percobaan login** mengizinkan 10 kiriman per menit ke halaman login yang umum.
-- **Daftar IP** memblokir atau selalu mengizinkan satu alamat atau rentang, di semua situs. Alamat perangkat yang sedang Anda pakai dan Mac ini sendiri tidak bisa diblokir. Tiap alamat menyebut berapa permintaan yang ditolaknya, atau bahwa alamat itu belum pernah terlihat.
+- **Daftar blokir** (tab **Blokir**) berlaku langsung, di semua situs atau hanya di situs yang Anda pilih. Memblokir hal yang sama untuk situs lain menambahkan situsnya ke baris yang sudah ada. Tiap baris menyebut berapa permintaan yang ditolaknya. Yang bisa diblokir:
+  - **Alamat IP** atau rentang. Alamat bisa juga **selalu diizinkan**: tidak diperiksa aturan dan tidak dibatasi. Aturan untuk satu situs menang atas aturan semua situs. Mac ini sendiri tidak bisa diblokir, dan alamat perangkat yang sedang Anda pakai hanya bisa diblokir di situs yang dipilih.
+  - **Browser (user agent)**: cukup sebagian namanya, misalnya `AhrefsBot`. Cocok untuk bot, tetapi nama ini mudah dipalsukan.
+  - **Alamat halaman**: `/admin` menutup halaman itu dan semua di bawahnya, `/*.sql` menutup semua berkas `.sql`. IP yang selalu diizinkan tetap bisa membukanya.
+  - **Negara**: blokir satu negara, atau pilih **Hanya ini yang boleh masuk**. Negara hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
+  - MAC address tidak bisa dipakai: alamat itu tidak pernah dikirim lewat internet.
 - **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
 - Alamat IPv6 diblokir bersama rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
 - Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
-- Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar. Rincian disimpan 30 hari.
+- Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
+- Tab **Ringkasan** memuat grafik yang ditolak dan yang dicatat, menurut jenis, situs, IP, negara, dan halaman yang paling sering dicoba. Lamanya disimpan diatur di **Analitik**.
 
 Yang diperiksa hanya alamat halaman dan nama browser. Isi formulir tidak dibaca. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
 

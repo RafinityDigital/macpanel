@@ -565,5 +565,8 @@ const server: Record<string, string> = {
   "audit.act.public_time": "Batas waktu akses publik diubah",
   "alert.public.moved.t": "Alamat publik {name} berganti",
   "alert.public.moved.d": "Alamat barunya {url}. Bagikan lagi ke yang memakainya.",
+  "audit.act.waf_rule": "Daftar blokir diubah",
+  "audit.act.traffic_keep": "Masa simpan kunjungan diubah",
+  "audit.act.traffic_clear": "Catatan kunjungan dihapus",
 };
 export default server;

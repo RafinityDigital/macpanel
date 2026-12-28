@@ -80,7 +80,7 @@ from labcli.tailscale import tailscale_cmd
 from labcli.tun import tun_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
-from labcli.waf import MODES, RATES, waf_cmd
+from labcli.waf import KINDS, MODES, RATES, waf_cmd
 from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
@@ -330,11 +330,19 @@ def reg_sys(top):
     q.add_argument("--mode", choices=MODES, help="log = catat saja, block = tolak, off = tidak dijaga")
     q.add_argument("--rate", type=int, choices=[0, *RATES], help="permintaan per detik dan pengunjung; 0 = tanpa batas")
     q.add_argument("--login", choices=["on", "off"], help="batasi percobaan login: 10 per menit dan pengunjung")
-    q = wf.add_parser("ip", help="blokir, selalu izinkan, atau keluarkan alamat dari daftar; berlaku di semua situs")
+    q = wf.add_parser("ip", help="blokir, selalu izinkan, atau keluarkan alamat dari daftar")
     q.set_defaults(act="ip")
     q.add_argument("what", choices=["block", "allow", "remove"])
     q.add_argument("ip", help="203.0.113.7 atau 203.0.113.0/24")
-    q.add_argument("--note", default="")
+    r = wf.add_parser("rule", help="blokir menurut nama browser, alamat halaman, atau negara")
+    r.set_defaults(act="rule")
+    r.add_argument("what", choices=["add", "remove"])
+    r.add_argument("kind", choices=KINDS, help="ua = nama browser, path = alamat halaman, country = negara (hanya pengunjung lewat Cloudflare)")
+    r.add_argument("--value", required=True, help="AhrefsBot, /admin, /*.sql, atau ID")
+    r.add_argument("--only", action="store_true", help="negara: hanya yang ada di daftar ini yang boleh masuk")
+    for p in (q, r):
+        p.add_argument("--site", action="append", help="hanya untuk situs ini, boleh diulang; tanpa ini berlaku di semua situs")
+        p.add_argument("--note", default="")
     ph = top.add_parser("php").add_subparsers(dest="act", required=True)
     ph.add_parser("list")
     for x in ("install", "remove"):

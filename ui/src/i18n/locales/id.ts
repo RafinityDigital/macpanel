@@ -36,6 +36,7 @@ const id: Record<string, string> = {
   "nav.system.group": "Sistem",
   "nav.overview": "Ringkasan",
   "nav.monitor": "Pantau",
+  "nav.analytics": "Analitik",
   "nav.websites": "Website",
   "nav.apps": "Aplikasi",
   "nav.databases": "Database",
