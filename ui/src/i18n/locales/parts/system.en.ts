@@ -871,7 +871,7 @@ const system: Record<string, string> = {
   "system.hw.ssd.spaceVal": "{free} free of {total}",
   "system.hw.ssd.wear": "Wear",
   "system.hw.ssd.wearNote": "Wear percentage is not available without sudo, so it is not shown.",
-  "system.hw.ssd.none": "SSD info has not been read yet. The panel reads it at start and then every 10 minutes.",
+  "system.hw.ssd.none": "The panel reads it at start and then every 10 minutes.",
   "system.hw.fc": "Estimated full:",
   "system.hw.h.title": "Machine health",
   "system.hw.h.chart": "Temperature charts",

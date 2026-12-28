@@ -160,7 +160,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
         <h1>{step === "pwd" ? t("login.title") : t("login.title2")}</h1>
         {step === "pwd" && notice && !err && <Alert tone="warn">{t(`login.notice.${notice}`, { span: idleSpan(idleMin) })}</Alert>}
         {step === "pwd" ? (
-          <form onSubmit={submitPwd} className="stack">
+          <form key="pwd" onSubmit={submitPwd} className="stack">
             <Field label={t("login.user")}>{(id) => <input id={id} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
             <Field label={t("login.pw")}>{(id) => <input id={id} type="password" autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
             {err && <Alert>{err}</Alert>}
@@ -169,7 +169,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
             </button>
           </form>
         ) : (
-          <form onSubmit={submitCode} className="stack">
+          <form key="totp" onSubmit={submitCode} className="stack">{/* own keys: without them React reuses the password field, and autoFocus only works on a new one */}
             <p className="muted small">{t("login.code.hint")}</p>
             <Field label={t("login.code")}>{(id) => <input id={id} autoFocus autoComplete="one-time-code" className="mono code-input" placeholder={t("login.code.ph")} value={code} onChange={(e) => setCode(e.target.value)} required spellCheck={false} />}</Field>
             <label className="check"><input type="checkbox" checked={trust} onChange={(e) => setTrust(e.target.checked)} />{t("login.trust")}</label>
@@ -466,7 +466,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
         </header>
         <main id="main" className="main" tabIndex={-1}>
           {role !== "admin" && <div className="viewer-note"><Alert tone={role === "operator" ? "ok" : "warn"}>{t(role === "operator" ? "manage.operator" : "manage.viewer")}</Alert></div>}
-          <ErrorBoundary resetKey={`${route.page}/${route.sub ?? ""}`}>{page}</ErrorBoundary>
+          <ErrorBoundary resetKey={`${route.page}/${route.sub}/${route.tab}`}>{page}</ErrorBoundary>
         </main>
       </div>
       <button className="scrim-side" aria-label={t("common.menu.close")} tabIndex={-1} onClick={() => setSheet(false)} />

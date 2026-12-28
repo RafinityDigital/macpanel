@@ -871,7 +871,7 @@ const system: Record<string, string> = {
   "system.hw.ssd.spaceVal": "{free} bebas dari {total}",
   "system.hw.ssd.wear": "Keausan",
   "system.hw.ssd.wearNote": "Persen keausan tidak tersedia tanpa sudo, jadi tidak ditampilkan.",
-  "system.hw.ssd.none": "Info SSD belum terbaca. Panel membacanya saat start lalu tiap 10 menit.",
+  "system.hw.ssd.none": "Panel membacanya saat start lalu tiap 10 menit.",
   "system.hw.fc": "Perkiraan penuh:",
   "system.hw.h.title": "Kesehatan mesin",
   "system.hw.h.chart": "Grafik suhu",

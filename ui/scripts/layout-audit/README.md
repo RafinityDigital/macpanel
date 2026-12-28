@@ -9,7 +9,7 @@ Opens every page of the panel at several screen widths and reports:
 - `OFF-SCREEN`: an element in the top bar or the page outside the screen, such as a cut-off avatar, and not in an area that scrolls.
 - `INSET`: a stacked table row (`.tbl-stack` on a phone) whose content does not line up with the content of the card.
 - `LABEL-MONO`: a `data-label` label that takes over the mono font of its cell.
-- On touch screens only (`hover: none`): `STICKY-HOVER` (a `:hover` rule without `@media (hover: hover)`, which stays on after a tap on iOS), `SMALL-TARGET` (a control below 44 px) and `INPUT-ZOOM` (a field below 16 px, where Safari zooms the page on focus).
+- On touch screens only (`hover: none`): `STICKY-HOVER` (a `:hover` rule without `@media (hover: hover)`, which stays on after a tap on iOS), `SMALL-TARGET` (a control, or a link that stands on its own, below 44 px) and `INPUT-ZOOM` (a field below 16 px, where Safari zooms the page on focus).
 
 Run it before and after a change to the CSS, and compare the results.
 
@@ -33,11 +33,16 @@ Run it before and after a change to the CSS, and compare the results.
 
    Do two or three widths per call. The CDP connection sometimes drops, and results that are already in the JSON file are skipped the next time.
 
+`src/layoutaudit.guard.test.ts` compares `PAGES` with the routes of the panel: a page or tab that is missing there fails the tests.
+
+A tablet is a touch screen that is wider than the 760 px of the phone rules: call `emulate(820, 1180, touch=True)` before running the detector.
+
 The automatic sign-in uses the `studio` style. To check another one, change the value of `panel-skin` in `ensure_login`.
 
 ## Findings that are fine
 
 - Long paths, chips and texts that wrap onto several lines on a phone.
+- `OVERFLOW` on a column (`li`) of a chart at 320 to 340 px: every other date is hidden there, and the date that is left uses that room.
 - Not reported, because they are on purpose: name cells of tables (`tbody th`) that hold a name and a description, the `::before` touch area of a switch, and `.tbl-wrap` that reaches the edge of the card.
 
-Environment variables: `LAYOUT_AUDIT_BASE` (default `http://127.0.0.1:9102/`), `LAYOUT_AUDIT_TEST_DIR` (default `/tmp/p-test`) and `LAYOUT_AUDIT_DIR` (the folder of this script; set it when the repo is not in `~/MacPanel/server/panel`).
+Environment variables: `LAYOUT_AUDIT_BASE` (default `http://127.0.0.1:9102/`), `LAYOUT_AUDIT_TEST_DIR` (default `/tmp/p-test`), `LAYOUT_AUDIT_SITE` (the site whose tabs are opened, default `toko`) and `LAYOUT_AUDIT_DIR` (the folder of this script; set it when the repo is not in `~/MacPanel/server/panel`).

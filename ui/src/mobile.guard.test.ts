@@ -98,6 +98,24 @@ describe("phone layout", () => {
     for (const need of ["input", "select", "textarea", "input.mono", ".search-box input", ".langsel-box select"]) expect(sels, need).toContain(need);
   });
 
+  it("links and checkboxes that stand on their own are 44 px on every touch screen, also on a tablet wider than 760 px", () => {
+    const coarse = rules(css.styles).filter((r) => r.at.length === 1 && /^@media \(pointer:\s*coarse\)$/.test(r.at[0]) && /min-height:\s*44px/.test(r.body));
+    const sels = coarse.flatMap((r) => r.sel.split(",").map((x) => x.trim()));
+    for (const need of [".row-link", ".rowhit", ".proc-head > a", '.side a[href^="#/"]', ".side-collapse", ".alert-link"]) expect(sels, need).toContain(need);
+  });
+
+  it("statistics at 320 px: the chips of a request stay inside the card, and the dates under the columns do not run into each other", () => {
+    const all = rules(css.styles);
+    expect(all.find((r) => r.sel === ".an-req > :last-child")?.body).not.toMatch(/flex:\s*none/);
+    const narrow = all.filter((r) => r.at.some((a) => /^@container main \(max-width:\s*340px\)/.test(a)));
+    const hide = narrow.filter((r) => /\.cols-x$/.test(r.sel) && /visibility:\s*hidden/.test(r.body)).map((r) => r.sel);
+    // only a chart of exactly seven columns: with 30 or 90 days the dates that are left would be half gone
+    expect(hide).toEqual([".cols li:first-child:nth-last-child(7) ~ li:nth-child(even) .cols-x"]);
+    // 90 days = 13 weeks (internal/traffic/report.go): the last date stays inside the card
+    expect(all.find((r) => r.sel === ".cols li:nth-child(13):last-child .cols-x")?.body).toMatch(/align-self:\s*flex-end/);
+    expect(all.find((r) => r.sel === ".cols li:first-child:nth-last-child(13) ~ li:nth-child(11) .cols-x")?.body).toMatch(/visibility:\s*hidden/);
+  });
+
   it("the iOS safe area and the dialog height follow the screen", () => {
     expect(src("../index.html")).toMatch(/viewport-fit=cover/);
     expect(css.styles).toMatch(/env\(safe-area-inset-top/);

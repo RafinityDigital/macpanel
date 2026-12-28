@@ -83,6 +83,13 @@ describe("Runtimes page", () => {
     await waitFor(() => expect(posts).toEqual([{ u: "/api/php/default", b: { version: "8.2" } }]));
   });
 
+  it("every Install version button names its runtime: four of them used to sound the same to a screen reader", async () => {
+    render(<Runtimes />);
+    const names = (await screen.findAllByRole("button", { name: /^Pasang versi/ })).map((b) => b.textContent!.trim());
+    expect(names.length).toBeGreaterThan(1);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("a mise version that will be cleaned up on its own: the reason and how to keep it", async () => {
     runtimes = [{ tool: "node", version: "22.21.1", default: false, pruned: true }, { tool: "node", version: "24.12.0", default: true, pruned: false }];
     render(<Runtimes />);

@@ -247,7 +247,7 @@ export default function Runtimes({ sub = "" }: { sub?: string }) {
               <input id={`v-${tl.id}`} className="mono" placeholder={t("dev.rt.verPh", { sample: tl.sample })} value={ver[tl.id] ?? ""} onChange={(e) => setVer((p) => ({ ...p, [tl.id]: e.target.value }))} pattern="(latest|lts|[0-9]+(\.[0-9]+){0,2})" title={t("dev.rt.verTitle", { sample: tl.sample })} required />
               <button className="btn" disabled={busy.has(tl.id) || jobActive(t("dev.rt.installTool", { tool: tl.id, v: (ver[tl.id] ?? "").trim() }))}>
                 <Download size={18} aria-hidden="true" />
-                {t("dev.rt.installVer")}
+                {t("dev.rt.installVer")}<span className="sr"> {tl.label}</span>
               </button>
             </form>
           </Card>
