@@ -346,7 +346,7 @@ def test_a_problem_with_another_site_does_not_close_it_for_good(box, capsys):
 
 # The real process of `lab public _run`, with a cloudflared made of a few lines of Python. HOW: what it does after connecting.
 FLARED = """
-import http.server, json, os, sys, threading, time
+import http.server, json, os, socketserver, sys, threading, time
 runs = open(sys.argv[0] + ".runs", "a"); runs.write("x"); runs.close()
 n = len(open(sys.argv[0] + ".runs").read())
 class H(http.server.BaseHTTPRequestHandler):
@@ -355,9 +355,9 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(503 if gone else 200); self.end_headers()
         self.wfile.write(json.dumps({"readyConnections": 0 if gone else 4}).encode())
     def log_message(self, *a): pass
-s = http.server.HTTPServer(("127.0.0.1", 0), H)
+s = socketserver.TCPServer(("127.0.0.1", 0), H)  # HTTPServer asks the DNS for the name of this machine first, which takes half a minute on a Mac of GitHub
 threading.Thread(target=s.serve_forever, daemon=True).start()
-print(f"INF Starting metrics server on 127.0.0.1:{s.server_port}/metrics", flush=True)
+print(f"INF Starting metrics server on 127.0.0.1:{s.server_address[1]}/metrics", flush=True)
 print(f"INF |  https://run-{n}.trycloudflare.com  |", flush=True)
 print("INF Registered tunnel connection connIndex=0", flush=True)
 if HOW == "dies" and n == 1: sys.exit(1)
