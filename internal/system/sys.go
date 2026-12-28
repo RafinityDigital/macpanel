@@ -3,7 +3,9 @@ package system
 import (
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
@@ -28,6 +30,31 @@ func SysDiskRecount(a *core.App, w http.ResponseWriter, r *http.Request, ss *sto
 	}
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "disk_recount", "", []string{"sys", "disk"}, ""))
 }
+
+// SysFolder: GET /api/sys/folder?path=. What takes up the space inside one folder, one level at a time. Admins only: it shows names from the home folder. lab
+// decides which folders may be seen.
+func SysFolder(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	if !core.AdminOnly(w, ss) {
+		return
+	}
+	path := r.URL.Query().Get("path")
+	if !folderRE.MatchString(path) {
+		core.WriteError(w, 400, "nama folder tidak valid")
+		return
+	}
+	var out map[string]any
+	if why, ok := a.LabData([]string{"sys", "folder", path}, 100*time.Second, &out); !ok { // names are shown as they are: the next request needs the exact path
+		msg := strings.TrimSpace(strings.TrimPrefix(why, "lab:"))
+		if msg == "" || len(msg) > 300 {
+			msg = "gagal menghitung isi folder"
+		}
+		core.WriteError(w, 502, msg)
+		return
+	}
+	core.WriteJSON(w, 200, out)
+}
+
+var folderRE = regexp.MustCompile(`^(~|~?/[^\x00-\x1f\x7f]{1,900})$`)
 
 // SysVolumes: all mounted disks/volumes (internal, external, network).
 func SysVolumes(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

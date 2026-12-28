@@ -3,7 +3,7 @@ import { fmtTime } from "../../api";
 import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Card, Chip } from "../../ui";
-import { backupHealth, INTERNAL, locLabel, SECRETS, SECRETS_ID, SECRETS_URL, type HealthRow, type SecretsMode } from "./model";
+import { backupHealth, INTERNAL, locLabel, SECRETS, SECRETS_URL, type HealthRow, type SecretsMode } from "./model";
 
 export interface BackupCfg {
   time: string;
@@ -61,7 +61,7 @@ export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: 
                   <>
                     {t(secrets ? NO_SECRETS[secrets] : "ops.bks.secretsNot")}{" "}
                     {/* The address may already be this one (link pressed twice); the browser then does not move, so scroll here too. */}
-                    {secrets !== "on" && <a href={SECRETS_URL} onClick={() => document.getElementById(SECRETS_ID)?.scrollIntoView?.({ block: "start" })}>{t(secrets === "off" ? "ops.bks.secretsHow" : "ops.bks.secretsGo")}</a>}
+                    {secrets !== "on" && <a href={SECRETS_URL}>{t(secrets === "off" ? "ops.bks.secretsHow" : "ops.bks.secretsGo")}</a>}
                   </>
                 )}
               </dd>

@@ -104,8 +104,9 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 ### Yang masih manual
 - Paket Homebrew lain: `lab restore plan <folder>` membandingkan, `lab restore packages <folder> --yes` memasang versi terbarunya. Aplikasi Mac hanya ikut dengan `--casks`.
 - php.ini, my.cnf, dan LaunchAgent lain ada di `config.tar.gz`. Bongkar ke folder terpisah, bandingkan, lalu salin yang Anda perlukan: `mkdir ~/lama && tar -xzf config.tar.gz -C ~/lama`.
+- Folder tambahan ada di `folders.tar.gz`. Ambil lewat **Jelajahi** di halaman Backup, atau `tar -xzf folders.tar.gz -C ~/lama`.
 - Koneksi proxy ada di arsip rahasia. Volume Docker tidak ada di backup.
 - Backup yang dibuat MacPanel versi lama tidak memuat worker, cron, dan daftar paket. Halaman pemulihan menyebut apa yang kurang; sisanya tetap bisa dipulihkan.
 
 ## Uji backup sebelum dibutuhkan
-Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan ke Mac lain dan pemulihan situs yang dilayani Apache belum pernah diuji pada mesin sungguhan. Simpan Mac lama dan backupnya sampai semua situs dan database selesai Anda periksa.
+**Uji pulih** (bab Backup) memulihkan backup ke tempat sementara secara berkala. Jalankan juga **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan ke Mac lain dan pemulihan situs yang dilayani Apache belum pernah diuji pada mesin sungguhan. Simpan Mac lama dan backupnya sampai semua situs dan database selesai Anda periksa.

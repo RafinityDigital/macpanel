@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 
+from labcli import diskfolder
 from labcli.core import ENV, HOME, ROOT, die, du_kb, sh
 
 DEV_COMM = {"node", "php", "python", "python3", "go", "npm", "pnpm", "bun", "deno", "ruby", "vite", "esbuild", "tsx", "next-server", "composer", "java", "cargo"}
@@ -230,21 +231,28 @@ def sys_kill(pid):
     print(f"SIGTERM terkirim ke {row['name']} ({pid}) tetapi proses belum berhenti; coba lagi nanti")
 
 
-def sys_disk():
-    items = []
+def disk_places():
+    """[(label, folder)] of the usage list."""
     base = ROOT / "wwwroot"
-    for p in sorted(base.iterdir()) if base.exists() else []:
-        if p.is_dir() and not p.is_symlink():
-            items.append((f"wwwroot/{p.name}", p))
-    for lab, p in (
+    out = [(f"wwwroot/{p.name}", p) for p in (sorted(base.iterdir()) if base.exists() else []) if p.is_dir() and not p.is_symlink()]
+    more = (
         ("backup", ROOT / "backup"),
         ("Homebrew (Cellar)", Path("/opt/homebrew/Cellar")),
         ("mise (runtime)", HOME / ".local/share/mise"),
         (".hermes", HOME / ".hermes"),
         (".colima (Docker)", HOME / ".colima"),
-    ):
-        if p.exists():
-            items.append((lab, p))
+    )
+    return out + [(lab, p) for lab, p in more if p.exists()]
+
+
+def with_paths(rows):
+    """The rows with their folder, so that the panel can open it. Not stored: an older result gets it too."""
+    where = {lab: diskfolder.tilde(p) for lab, p in disk_places()}
+    return [dict(r, path=where.get(r["name"], "")) for r in rows]
+
+
+def sys_disk():
+    items = disk_places()
     from concurrent.futures import ThreadPoolExecutor
 
     # one du per folder, in parallel: total time = the slowest folder (usually ~/.hermes with hundreds of thousands of files), not their sum
@@ -256,7 +264,7 @@ def sys_disk():
     st = shutil.disk_usage("/System/Volumes/Data")
     out = dict(rows=rows, total=st.total, free=st.free, at=int(time.time()))
     save_disk_cache(out)
-    print(json.dumps(out))
+    print(json.dumps(dict(out, rows=with_paths(rows))))
 
 
 DISK_CACHE = HOME / ".config/macminiops/sys-disk.json"
@@ -290,7 +298,7 @@ def sys_disk_cached():
     d = load_disk_cache()
     if d is None:
         return sys_disk()
-    print(json.dumps(d))
+    print(json.dumps(dict(d, rows=with_paths(d["rows"]))))
 
 
 SSHD_CONFIG = Path("/etc/ssh/sshd_config")
@@ -446,6 +454,8 @@ def sysx(a):
         return sys_procs(getattr(a, "all", False))
     if a.act == "kill":
         return sys_kill(a.pid)
+    if a.act == "folder":
+        return diskfolder.run(a.path)
     if a.act == "disk":
         return sys_disk_cached() if getattr(a, "cached", False) else sys_disk()
     if a.act == "security":

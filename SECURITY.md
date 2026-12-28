@@ -40,7 +40,7 @@ These parts have not had a security review yet:
 
 ## Known limits
 - Anyone who already controls the macOS account running the panel can alter its database and audit log.
-- Installing packages, deploying, and restoring sites run project or third-party code as that account.
+- Installing packages, deploying, restoring sites, and opening the **Queue** tab of a Laravel site run project or third-party code as that account.
 - **Update MacPanel** downloads the branch your copy follows (`stable` after a normal install) from GitHub over HTTPS and builds it on your Mac. Only commits that passed the tests reach `stable`, but releases are not signed.
 - Review `docs/DESIGN.en.md` before exposing it to a network you do not fully trust.
 
@@ -59,5 +59,5 @@ There is no telemetry. Once a minute the panel sends one small HTTPS request (`H
 ## API tokens (agents and automation)
 - `Authorization: Bearer mpt_...`, three scopes: `read` (GET only), `operate` (writes without re-verification), `full` (also step-up actions; deletions still require the typed target name). Viewer accounts are capped at `read`.
 - Only the SHA-256 of a token is stored; shown once at creation; 1-365 days; max 10 per account; revocable; last use (time, IP) recorded; every write is audited as `api_call` with the token name. Failed attempts per IP are rate-limited.
-- Never reachable with a token: `/api/auth/*`, `/api/me/*` (password, 2FA, sessions, devices, tokens), `/api/security/*`, `/api/accounts*`, `/api/dbroot/*`, `/api/notify*`, `*/creds`, `*/env`. Changing database users, alert thresholds and exposure marks, disk cleanup, restoring a backup, external disks, the Docker data location, and history (jobs, alerts, audit, retention) are closed as well. The generated list is `TOKEN_BLOCKED` in `ui/src/api.gen.ts`. Creating a token needs the password (step-up) from a human session.
+- Never reachable with a token: `/api/auth/*`, `/api/me/*` (password, 2FA, sessions, devices, tokens), `/api/security/*`, `/api/accounts*`, `/api/dbroot/*`, `/api/notify*`, `/api/sys/folder`, `/api/backups/folders/browse`, `*/creds`, `*/env`. Changing database users, alert thresholds and exposure marks, disk cleanup, restoring or testing a backup, git repository reminders, external disks, the Docker data location, and history (jobs, alerts, audit, retention) are closed as well. The generated list is `TOKEN_BLOCKED` in `ui/src/api.gen.ts`. Creating a token needs the password (step-up) from a human session.
 - 2FA can be switched off per account (password + current code; revokes other sessions and trusted devices). Treat that as a deliberate reduction in security.

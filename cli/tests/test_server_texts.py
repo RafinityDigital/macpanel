@@ -17,7 +17,7 @@ LAB = ROOT / "cli/labcli"
 PARTS = ROOT / "ui/src/i18n/locales/parts"
 
 # Modules that translate their own output through --lang (t(id, en) or uninstall_en.py).
-OWN_LANG = {"uninstall.py", "uninstall_en.py", "setup.py", "restore.py", "restorebox.py", "restoredb.py", "restoreplan.py", "restorerun.py"}
+OWN_LANG = {"uninstall.py", "uninstall_en.py", "setup.py", "restore.py", "restorebox.py", "restoredb.py", "restoredrill.py", "restoreplan.py", "restorerun.py"}
 # Errors that are caught inside their own module and never shown.
 INTERNAL = {("regproxy.py", "OSError"), ("securedns.py", "ValueError"), ("clashyaml.py", "YamlError")}
 NOT_TEXT = {"SystemExit", "KeyError", "StopIteration", "NotImplementedError"}
@@ -26,6 +26,7 @@ REASONS = {
     "appproxy.py": {"app_set"},
     "backup.py": {"extras_remove", "bk_plan"},
     "backupdest.py": {"offsite_state"},
+    "backupfolders.py": {"problem"},
     "dbrecover.py": {"diagnose", "drift", "recover"},
     "dbswitch.py": {"preflight", "diff"},
     "dbusers.py": {"cmd_root_passwd"},

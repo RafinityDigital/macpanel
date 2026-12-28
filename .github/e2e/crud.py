@@ -386,6 +386,44 @@ def operator(machine, session, password):
     check(p("GET", "/api/sites")[0] == 401, "a removed operator is signed out")
 
 
+def extra_folder(session, api, password):
+    """A folder outside MacPanel with a repository that was never sent anywhere."""
+    d = Path.home() / "e2e work"
+    d.mkdir()
+    (d / "note.txt").write_text(NONCE)
+    git = ["git", "-C", str(d), "-c", "user.name=e2e", "-c", "user.email=e2e@example.com"]
+    for c in (["init", "-q"], ["add", "."], ["commit", "-q", "-m", "one"]):
+        subprocess.run([*git, *c], check=True)
+    session.must("POST", "/api/auth/stepup", {"password": password})
+    session.must("POST", "/api/backups/folders", {"path": d.name, "action": "add"})
+    check([f["path"] for f in api.must("GET", "/api/backups/folders")["folders"]] == [d.name], "the extra folder is in the list")
+    api.refused(400, "POST", "/api/backups/folders", {"path": "../x", "action": "add"}, "a path that leads out of the home folder is refused")
+    shown = {f["name"]: f["why"] for f in session.must("GET", "/api/backups/folders/browse")["folders"]}
+    check(shown.get(d.name) and "Library" not in shown, "the picker shows why it cannot be added twice, and hides Library")
+    repo = {r["path"]: r for r in api.must("GET", "/api/repos?fresh=1")["repos"]}.get(f"~/{d.name}")
+    check(repo and repo["commits"] == 1 and not repo["remote"], "its commit is reported as existing only on this Mac")
+    rows = {r["name"]: r for r in session.must("GET", "/api/sys/folder?path=~")["rows"]}
+    check(rows.get(d.name, {}).get("files", 0) > 1, "the space in the home folder is listed")
+    return d
+
+
+def drill(session, api, made, extra, eng):
+    """The restore test on a real backup: it proves the backup and leaves nothing behind."""
+    check("folders.tar.gz" in made["files"], "the extra folder has its own archive")
+    found = api.must("GET", f"/api/backups/ls?name={made['name']}&part=folders&prefix=")
+    check([e["name"] for e in found["entries"]] == [extra.name], "the extra folder can be browsed in the backup")
+    session.must("POST", "/api/restore/drill", {"name": made["name"]})
+    last = api.must("GET", "/api/restore/drill")["last"]
+    parts = {p["id"]: p for p in last["parts"]}
+    check(last["ok"] and last["backup"] == made["name"], "the restore test passed")
+    check({"files", "sites", "folders", "config", "panel"} <= set(parts), "every part of the backup was tested")
+    if eng:
+        check(parts[eng]["n"] >= 1 and not parts[eng].get("skip"), f"the {eng} dump was loaded into a server of its own")
+    check(not list((WWW.parent / "backup/.work").glob("drill-*")), "no work files are left")
+    session.must("POST", "/api/backups/folders", {"path": extra.name, "action": "remove"})
+    shutil.rmtree(extra)
+
+
 def restore(machine, session, api, password, eng, key):
     print("== Back up, delete, then restore from the panel", flush=True)
     d = Path(folder("restored", "index.html", f"restored {NONCE}"))
@@ -395,10 +433,12 @@ def restore(machine, session, api, password, eng, key):
     if eng:
         api.must("POST", "/api/db", {"name": "restored", "engine": eng, "env": str(d / ".env")})
     env = (d / ".env").read_text()
+    extra = extra_folder(session, api, password)
     old = {b["name"] for b in api.must("GET", "/api/backups")["backups"]}
     api.must("POST", "/api/backups/run")
     new = [b for b in api.must("GET", "/api/backups")["backups"] if b["name"] not in old]
     check(len(new) == 1 and new[0]["size"] > 0, "the new backup is in the list and is not empty")
+    drill(session, api, new[0], extra, eng)
     api.must("POST", "/api/tasks/job/restored/remove", {"confirm": "restored"})
     api.must("POST", "/api/sites/restored/remove", {"confirm": "restored"})
     if eng:

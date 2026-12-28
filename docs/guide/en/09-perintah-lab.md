@@ -245,6 +245,7 @@ The time zone follows the Mac. The `lab job list` output separates schedule and 
 **Suggestions for Laravel projects**
 
 ```
+lab laravel queue show|retry|forget <site> [id ...]    # failed jobs and latest errors (JSON) | queue again | drop from the list; no id = all
 lab laravel detect      # JSON: Laravel projects in nginx and scheduler/worker suggestions (read-only)
 ```
 
@@ -297,6 +298,7 @@ lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine 
 lab restore list | check | show [backup]     # backups on every disk | verify and read the contents | contents and results (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # restore the selection; without --yes only a plan
 lab restore apply [backup] --sites shop --dbs mariadb:shop --replace shop,mariadb:shop --yes      # replace what is here; the current version is kept first
+lab restore drill [backup] [--every N]       # restore test in a temporary place; --every: days between automatic tests, 0 = off
 lab restore undo | forget <id>               # swap back with a kept version | delete it (the id is in `lab restore list`)
 ```
 Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
@@ -307,6 +309,8 @@ lab backup run | list | prune | delete | ls | extract
 lab backup config get|set                    # schedule and retention
 lab backup extras info|db|restore [--days N] [--dry-run]   # old dumps and extracted files: their size, or delete those older than N days
 lab backup loc list|set|move|forget           # single backup location (internal or /Volumes/<disk>), move old backups
+lab backup folders list|add|remove [folder]   # extra folders in every backup, e.g. ~/Documents/work
+lab repos list|scan|mute|unmute              # git repositories with commits or changes that were not sent (no network)
 lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
@@ -329,6 +333,7 @@ Commands that install, update, or remove packages share one lock, including `lab
 
 ## System
 ```
+lab sys folder [folder]                      # what is in one folder: size of each part and when it was last used (JSON)
 lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name name]
 ```
 

@@ -5,15 +5,19 @@ import { isActive, jobReason, lastLineText, trackJob, useTrackedJobs } from "../
 import { fmtBytes } from "../lib";
 import { ListEmpty, ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
 import type { Facet } from "../features/list/paging";
-import { Alert, Card, Chip, ConfirmDialog, Field, PageHead, State, sentence, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, Field, PageHead, State, TabPanel, Tabs, sentence, useLoad } from "../ui";
 import { CleanupCard, ExtrasCard } from "./BackupCleanup";
 import BackupStatus, { type BackupCfg } from "../features/backup/BackupStatus";
 import BrowseModal from "../features/backup/BrowseModal";
 import LocationCard, { useLocations } from "../features/backup/LocationCard";
 import { activeOf, backupHealth, canMove, copyOf, INTERNAL, isWhole, keptRow, locLabel, partsText, secretsMode } from "../features/backup/model";
 import SecretsCard, { useSecrets } from "../features/backup/SecretsCard";
+import DrillCard from "../features/backup/DrillCard";
+import FoldersCard from "../features/backup/FoldersCard";
+import ReposCard from "../features/backup/ReposCard";
 import { useNoteExpire } from "../features/ui/useExpire";
-import { useT } from "../i18n";
+import { t as tr, useT } from "../i18n";
+import { goTab } from "../route";
 import { errMsg } from "../serverText";
 import { PartialNote } from "../features/backup/PartialNote";
 
@@ -39,9 +43,19 @@ const AGE_FACETS: Facet<{ at: number }>[] = [
   { id: "lama", label: "ops.bk.age.old", test: (r) => age(r.at) > 30 * DAY },
 ];
 
-/** `sub` = "rahasia" opens the page at the Secrets in backups card. */
+// Labels are read at render time (getter) so that they follow the active language.
+const TABS = [
+  { id: "status", get label() { return tr("ops.bk.tab.status"); } },
+  { id: "isi", get label() { return tr("ops.bk.tab.contents"); } },
+  { id: "bersihkan", get label() { return tr("ops.bk.tab.clean"); } },
+  { id: "repo", get label() { return tr("ops.bk.tab.repos"); } },
+];
+/** The tab in the address. "rahasia" is a card on the tab with the contents, and links to it lead there. */
+const tabOf = (sub: string) => (sub === "rahasia" ? "isi" : (TABS.find((x) => x.id === sub) ?? TABS[0]).id);
+
 export default function Backups({ sub = "" }: { sub?: string }) {
   const t = useT();
+  const tab = tabOf(sub);
   const q = useLoad(() => get<{ backups: Row[]; active: string; offsite: boolean; offsite_info?: { configured?: boolean; error?: string; dir?: string } }>("/api/backups"));
   const locs = useLocations();
   const secrets = useSecrets();
@@ -56,7 +70,6 @@ export default function Backups({ sub = "" }: { sub?: string }) {
   const [delAsk, setDelAsk] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "warn" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
-  const [cfgTick, setCfgTick] = useState(0);
   const cfg = useLoad(() => get<BackupCfg>("/api/backups/config"));
   const run = async () => {
     if (busy) return;
@@ -110,98 +123,123 @@ export default function Backups({ sub = "" }: { sub?: string }) {
         </Alert>
       )}
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      {q.data ? (
-        <BackupStatus rows={rows} cfg={cfg.data} copied={!!q.data.offsite} secrets={secrets.data && secretsMode(secrets.data)} onRecheck={() => { void q.reload(); void locs.reload(); }} />
-      ) : (
-        // A failed read must be visible here too: a missing card is easily taken for "no problem with the backups".
-        <Card title={t("ops.bks.title")}><State loading={q.loading} error={q.error} onRetry={q.reload}>{null}</State></Card>
-      )}
-      <LocationCard q={locs} legacyOffsite={q.data?.offsite_info?.configured ? (q.data.offsite_info.dir ?? "") : ""} onChanged={() => { setSel([]); q.reload(); }} />
-      <SecretsCard q={secrets} last={backupHealth(rows, cfg.data).last} focus={sub === "rahasia"} running={busy} onRun={() => void run()} />
-      <Schedule q={cfg} onSaved={() => setCfgTick((n) => n + 1)} />
-      <Card
-        title={t("ops.bk.list")}
-        action={
-          selRows.length > 0 ? (
-            <div className="row">
-              {moveSel.length > 0 && <button className="btn" onClick={() => setMoveAsk(true)}>{t("ops.bkl.move", { n: moveSel.length })}</button>}
-              <button className="btn btn-danger-ghost" onClick={() => setDelAsk(true)}>{t("ops.bk.delSel", { n: selRows.length })}</button>
-            </div>
-          ) : undefined
-        }
-      >
-        <State
-          loading={q.loading && !q.data}
-          error={q.error}
-          stale={!!q.data}
-          empty={!!q.data && rows.length === 0}
-          emptyState={{ kind: "start", icon: Archive, title: t("empty.bk.t"), desc: t("empty.bk.d"), action: { label: busy ? t("ops.running") : t("empty.bk.a"), icon: DatabaseBackup, onClick: run, disabled: busy } }}
-          onRetry={q.reload}
-        >
-          <FilterTabs lv={{ ...lv, facets: lv.facets.map((f) => ({ ...f, label: f.id === "all" ? t("list.all") : t(f.label) })) }} label={t("ops.bk.filter")} />
-          <ListSearch lv={lv} label={t("ops.bk.search")} hint={t("ops.bk.searchHint")} />
-          {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
-          <div className="tbl-wrap">
-            <table className="tbl tbl-stack bk-table">
-              <thead>
-                <tr>
-                  <th scope="col"><span className="sr">{t("ops.col.select")}</span></th>
-                  <th scope="col">{t("ops.col.time")}</th>
-                  <th scope="col">{t("ops.col.size")}</th>
-                  <th scope="col">{t("ops.bkl.col")}</th>
-                  <th scope="col">{t("ops.col.contents")}</th>
-                  <th scope="col"><span className="sr">{t("ops.col.actions")}</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {lv.view.rows.map((r) => {
-                  const dup = copyOf(rows, r);
-                  const why = r === kept ? t("ops.bk.newestNoDel") : undefined;
-                  return (
-                  <tr key={idOf(r)} className={r.available ? undefined : "row-off"}>
-                    <td>
-                      <label className="rowhit" title={why}>
-                        <input type="checkbox" className="rowcheck" disabled={!!why || !r.available} checked={selRows.includes(r)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, idOf(r)] : p.filter((x) => x !== idOf(r))))} aria-label={r === kept ? t("ops.bk.newestAria", { name: r.name }) : `${t("ops.bk.pick", { name: r.name })}${dup ? ` (${diskName(r.loc)})` : ""}`} />
-                        {/* Only shown in the card layout (phones), where it is not clear what a checkbox without words belongs to. */}
-                        <span className="bk-pick" aria-hidden="true">{why ?? t("ops.col.select")}</span>
-                      </label>
-                    </td>
-                    <td data-label={t("ops.col.time")} className="nowrap">{fmtTime(r.at)}</td>
-                    <td data-label={t("ops.col.size")} className="nowrap">{fmtBytes(r.size)}</td>
-                    <td data-label={t("ops.bkl.col")} className="small">
-                      <span className="loc-cell">
-                        <strong>{diskName(r.loc)}</strong>
-                        {!r.available && <Chip tone="mute">{t("ops.bkl.notFound")}</Chip>}
-                        {!isWhole(r) && <Chip tone="warn">{t("ops.bks.partial")}</Chip>}
-                      </span>
-                      {!isWhole(r) && <span className="small muted block">{t("ops.bks.partialNote")}</span>}
-                      {dup && <span className="small muted block">{t("ops.bk.twin", { disk: diskName(dup.loc) })}</span>}
-                      {r.path && <span className="mono small muted row-path" title={r.path}>{r.path}</span>}
-                      <PartialNote skipped={r.skipped} />
-                    </td>
-                    <td data-label={t("ops.col.contents")} className="small" title={partsText(r.files, t).full}>
-                      {sentence(partsText(r.files, t).short)}
-                    </td>
-                    <td className="cell-end">
-                      {r.files.includes("developer.tar.gz") && (
-                        <button className="btn btn-sm" disabled={!r.available} title={r.available ? undefined : t("ops.bkl.rowOff")} onClick={() => setBrowse(r.name)}>
-                          {t("ops.bk.browse")}<span className="sr"> {t("ops.bk.ofBackup", { name: r.name })}</span>
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          )}
-          <Pager lv={lv} />
-        </State>
-      </Card>
-      {/* key: a preview holds for one location. Delete makes the server recalculate at the active location, so no old list may remain once it changes. */}
-      <CleanupCard key={activeId} tick={cfgTick} disk={locLabel(activeId, t("ops.bkl.internalIn"))} onChanged={() => { setSel([]); q.reload(); void locs.reload(); }} />
-      <ExtrasCard />
+      <Tabs tabs={TABS} value={tab} onChange={(id) => goTab(id === "status" ? "#/backup" : `#/backup/${id}`)} label={t("ops.bk.tabs")} />
+      <TabPanel id={tab}>
+        {tab === "status" && (
+          <>
+            {q.data ? (
+              <BackupStatus rows={rows} cfg={cfg.data} copied={!!q.data.offsite} secrets={secrets.data && secretsMode(secrets.data)} onRecheck={() => { void q.reload(); void locs.reload(); }} />
+            ) : (
+              // A failed read must be visible here too: a missing card is easily taken for "no problem with the backups".
+              <Card title={t("ops.bks.title")}><State loading={q.loading} error={q.error} onRetry={q.reload}>{null}</State></Card>
+            )}
+            {q.data && <DrillCard readable={rows.some((r) => r.available)} />}
+            <Card
+              title={t("ops.bk.list")}
+              action={
+                selRows.length > 0 ? (
+                  <div className="row">
+                    {moveSel.length > 0 && <button className="btn" onClick={() => setMoveAsk(true)}>{t("ops.bkl.move", { n: moveSel.length })}</button>}
+                    <button className="btn btn-danger-ghost" onClick={() => setDelAsk(true)}>{t("ops.bk.delSel", { n: selRows.length })}</button>
+                  </div>
+                ) : undefined
+              }
+            >
+              <State
+                loading={q.loading && !q.data}
+                error={q.error}
+                stale={!!q.data}
+                empty={!!q.data && rows.length === 0}
+                emptyState={{ kind: "start", icon: Archive, title: t("empty.bk.t"), desc: t("empty.bk.d"), action: { label: busy ? t("ops.running") : t("empty.bk.a"), icon: DatabaseBackup, onClick: run, disabled: busy } }}
+                onRetry={q.reload}
+              >
+                <FilterTabs lv={{ ...lv, facets: lv.facets.map((f) => ({ ...f, label: f.id === "all" ? t("list.all") : t(f.label) })) }} label={t("ops.bk.filter")} />
+                <ListSearch lv={lv} label={t("ops.bk.search")} hint={t("ops.bk.searchHint")} />
+                {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
+                <div className="tbl-wrap">
+                  <table className="tbl tbl-stack bk-table">
+                    <thead>
+                      <tr>
+                        <th scope="col"><span className="sr">{t("ops.col.select")}</span></th>
+                        <th scope="col">{t("ops.col.time")}</th>
+                        <th scope="col">{t("ops.col.size")}</th>
+                        <th scope="col">{t("ops.bkl.col")}</th>
+                        <th scope="col">{t("ops.col.contents")}</th>
+                        <th scope="col"><span className="sr">{t("ops.col.actions")}</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lv.view.rows.map((r) => {
+                        const dup = copyOf(rows, r);
+                        const why = r === kept ? t("ops.bk.newestNoDel") : undefined;
+                        return (
+                        <tr key={idOf(r)} className={r.available ? undefined : "row-off"}>
+                          <td>
+                            <label className="rowhit" title={why}>
+                              <input type="checkbox" className="rowcheck" disabled={!!why || !r.available} checked={selRows.includes(r)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, idOf(r)] : p.filter((x) => x !== idOf(r))))} aria-label={r === kept ? t("ops.bk.newestAria", { name: r.name }) : `${t("ops.bk.pick", { name: r.name })}${dup ? ` (${diskName(r.loc)})` : ""}`} />
+                              {/* Only shown in the card layout (phones), where it is not clear what a checkbox without words belongs to. */}
+                              <span className="bk-pick" aria-hidden="true">{why ?? t("ops.col.select")}</span>
+                            </label>
+                          </td>
+                          <td data-label={t("ops.col.time")} className="nowrap">{fmtTime(r.at)}</td>
+                          <td data-label={t("ops.col.size")} className="nowrap">{fmtBytes(r.size)}</td>
+                          <td data-label={t("ops.bkl.col")} className="small">
+                            <span className="loc-cell">
+                              <strong>{diskName(r.loc)}</strong>
+                              {!r.available && <Chip tone="mute">{t("ops.bkl.notFound")}</Chip>}
+                              {!isWhole(r) && <Chip tone="warn">{t("ops.bks.partial")}</Chip>}
+                            </span>
+                            {!isWhole(r) && <span className="small muted block">{t("ops.bks.partialNote")}</span>}
+                            {dup && <span className="small muted block">{t("ops.bk.twin", { disk: diskName(dup.loc) })}</span>}
+                            {r.path && <span className="mono small muted row-path" title={r.path}>{r.path}</span>}
+                            <PartialNote skipped={r.skipped} />
+                          </td>
+                          <td data-label={t("ops.col.contents")} className="small" title={partsText(r.files, t).full}>
+                            {sentence(partsText(r.files, t).short)}
+                          </td>
+                          <td className="cell-end">
+                            {r.files.includes("developer.tar.gz") && (
+                              <button className="btn btn-sm" disabled={!r.available} title={r.available ? undefined : t("ops.bkl.rowOff")} onClick={() => setBrowse(r.name)}>
+                                {t("ops.bk.browse")}<span className="sr"> {t("ops.bk.ofBackup", { name: r.name })}</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                )}
+                <Pager lv={lv} />
+              </State>
+            </Card>
+            <Card title={t("ops.bk.restore")}>
+              <div className="rst-off">
+                <p className="small">{t("ops.bk.restoreNew")}</p>
+                <a className="btn" href="#/backup/pulihkan">{t("rst.open")}</a>
+              </div>
+              <p className="small">{t("ops.bk.restoreA")} <span className="mono">~/MacPanel/backup/restore/</span>{t("ops.bk.restoreB")}</p>
+            </Card>
+          </>
+        )}
+        {tab === "isi" && (
+          <>
+            <LocationCard q={locs} legacyOffsite={q.data?.offsite_info?.configured ? (q.data.offsite_info.dir ?? "") : ""} onChanged={() => { setSel([]); q.reload(); }} />
+            <FoldersCard keep={cfg.data?.keep ?? 7} />
+            <SecretsCard q={secrets} last={backupHealth(rows, cfg.data).last} focus={sub === "rahasia"} running={busy} onRun={() => void run()} />
+            <Schedule q={cfg} />
+          </>
+        )}
+        {tab === "bersihkan" && (
+          <>
+            {/* key: a preview holds for one location. Delete makes the server recalculate at the active location, so no old list may remain once it changes. */}
+            <CleanupCard key={activeId} disk={locLabel(activeId, t("ops.bkl.internalIn"))} onChanged={() => { setSel([]); q.reload(); void locs.reload(); }} />
+            <ExtrasCard />
+          </>
+        )}
+        {tab === "repo" && <ReposCard />}
+      </TabPanel>
       {delAsk && (
         <ConfirmDialog
           title={t("ops.bk.delN", { n: selRows.length })}
@@ -246,14 +284,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
           onClose={() => setMoveAsk(false)}
         />
       )}
-      {browse && <BrowseModal name={browse} onClose={() => setBrowse(null)} />}
-      <Card title={t("ops.bk.restore")}>
-        <div className="rst-off">
-          <p className="small">{t("ops.bk.restoreNew")}</p>
-          <a className="btn" href="#/backup/pulihkan">{t("rst.open")}</a>
-        </div>
-        <p className="small">{t("ops.bk.restoreA")} <span className="mono">~/MacPanel/backup/restore/</span>{t("ops.bk.restoreB")}</p>
-      </Card>
+      {browse && <BrowseModal name={browse} extra={rows.some((r) => r.name === browse && r.files.includes("folders.tar.gz"))} onClose={() => setBrowse(null)} />}
     </>
   );
 }
@@ -270,7 +301,7 @@ function SelList({ rows, name }: { rows: Row[]; name: (r: Row) => string }) {
   );
 }
 
-function Schedule({ q, onSaved }: { q: ReturnType<typeof useLoad<BackupCfg>>; onSaved: () => void }) {
+function Schedule({ q }: { q: ReturnType<typeof useLoad<BackupCfg>> }) {
   const t = useT();
   const [time, setTime] = useState<string | null>(null);
   const [keep, setKeep] = useState<string | null>(null);
@@ -302,7 +333,6 @@ function Schedule({ q, onSaved }: { q: ReturnType<typeof useLoad<BackupCfg>>; on
       setDays(null);
       setExtra(null);
       await q.reload();
-      onSaved();
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
     } finally {

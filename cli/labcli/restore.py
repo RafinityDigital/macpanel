@@ -11,15 +11,12 @@ The manifest comes from outside this machine: every name is matched against a st
 Secret contents are never read to the screen; only the names of their files are mentioned.
 """
 
-import gzip
 import hashlib
 import json
-import os
 import platform
 import plistlib
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import time
@@ -30,6 +27,7 @@ from labcli import dbswitch as sw
 from labcli.core import BREW, HOME, LABBIN, MISE, OPS, PHPS, ROOT, SITES, formula, sh, tld
 from labcli.dbcore import CRED
 from labcli.restorebox import VERSION, find_backup, last_with, read_manifest, skipped_text
+from labcli.restoredb import load_dump
 from labcli.runtime import TOOLS, VER_RE
 from labcli.setup import SetupError, reason, t
 
@@ -400,35 +398,6 @@ def packages(a):
 # ---------------------------------------------------------------- loading a dump
 
 
-def load_dump(inst, path):
-    """Stream a dump into an empty engine. The root password of THIS machine is set again at the end: an --all-databases dump brings the root account of the
-    old machine."""
-    env = dict(os.environ, **sw.LOCALE, **(sw.pg_env(inst) if inst.eng == "pgsql" else sw.my_env(inst)))
-    if inst.eng == "pgsql":
-        argv, tail = [inst.bin + "psql", "-h127.0.0.1", f"-p{inst.port}", "-Udev", "-d", "postgres", "-X", "-q"], b""
-    else:
-        argv = [inst.bin + ("mariadb" if inst.eng == "mariadb" else "mysql"), "-h127.0.0.1", f"-P{inst.port}", "-uroot"]
-        tail = f"\nFLUSH PRIVILEGES;\nALTER USER 'root'@'127.0.0.1' IDENTIFIED BY '{inst.rootpw}';\nALTER USER 'root'@'localhost' IDENTIFIED BY '{inst.rootpw}';\nFLUSH PRIVILEGES;\n".encode()
-    import tempfile
-
-    with tempfile.TemporaryFile() as err:
-        p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err, env=env)
-        try:
-            with gzip.open(path, "rb") as f:
-                shutil.copyfileobj(f, p.stdin, 1 << 20)
-            p.stdin.write(tail)
-            p.stdin.close()
-        except BrokenPipeError:
-            pass  # the client stopped because of an SQL error; its message is read below
-        rc = p.wait()
-        err.seek(0)
-        text = err.read().decode("utf-8", "replace")
-    # pg_dumpall always contains CREATE ROLE dev, which already exists on the new machine
-    bad = [ln for ln in text.splitlines() if "ERROR" in ln and 'role "dev" already exists' not in ln]
-    if rc or bad:
-        raise SetupError((bad or text.strip().splitlines() or [f"rc={rc}"])[0].replace(inst.rootpw, "***")[:300])
-
-
 def restore_db(a, inst=None):
     folder, eng = find_backup(a.backup), a.engine
     name = DUMPS[eng]
@@ -480,6 +449,10 @@ def restore_cmd(a):
             from labcli import restorerun as rr
 
             return {"list": rr.list_backups, "check": rr.check_backup, "show": rr.show, "apply": rr.apply_backup}[a.act](a)
+        if a.act == "drill":
+            from labcli import restoredrill
+
+            return restoredrill.cmd(a)
         if a.act in ("undo", "forget"):
             from labcli import restoreover as ro
 

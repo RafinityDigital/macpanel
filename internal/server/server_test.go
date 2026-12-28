@@ -2017,6 +2017,11 @@ func TestStaticServesKnownFilesWithHeaders(t *testing.T) {
 	if testenv.Get(a, "/theme.js").Code != 200 {
 		t.Fatal("theme.js")
 	}
+	for p, ct := range map[string]string{"/manifest.webmanifest": "application/manifest+json", "/icon-180.png": "image/png"} { // Add to Home Screen reads these without a login
+		if r := testenv.Get(a, p); r.Code != 200 || r.Header().Get("Content-Type") != ct {
+			t.Fatalf("%s: %d %v", p, r.Code, r.Header())
+		}
+	}
 }
 
 func TestStaticRejectsEverythingElse(t *testing.T) {

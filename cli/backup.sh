@@ -151,10 +151,24 @@ ITEMS=$(mktemp "${TMPDIR:-/tmp}/bk-items.XXXXXX"); FINDERR=$(mktemp "${TMPDIR:-/
 # public/dist of an admin template, a copied library. .env holds secrets and goes only into the encrypted archive (step 7); .env.example is not a secret and can
 # only be saved here.
 # shellcheck disable=SC2016
-( cd "$HOME" && find "${SRC[@]}" \( -name node_modules -o -name .venv -o -name __pycache__ -o -name .env -o -name '.env.*' ! -name .env.example -o -path "$MPREL/backup" \) -prune \
+items() { ( cd "$HOME" && find "$@" \( -name node_modules -o -name .venv -o -name __pycache__ -o -name .env -o -name '.env.*' ! -name .env.example -o -path "$MPREL/backup" \) -prune \
   -o -type d \( -name dist -o -name .next \) -exec sh -c 'grep -qE "\"build\"[[:space:]]*:" "$(dirname "$1")/package.json" 2>/dev/null' _ {} \; -prune \
-  -o ! -type s -print0 2>"$FINDERR" || true ) > "$ITEMS"
+  -o ! -type s -print0 2>"$FINDERR" || true ) > "$ITEMS"; }
+items "${SRC[@]}"
 pack "$OUT/developer.tar.gz" "$ITEMS" "$FINDERR" || exit 1
+
+# Folders chosen in Backup > Extra folders, by the same rules, in an archive of their own. One that is gone does not stop the backup, but it is said out loud.
+FOLDERS=(); LIST=$("$LAB" backup folders paths) || { LIST=""; UNREAD=$((UNREAD + 1)); echo "peringatan: daftar folder tambahan tidak terbaca, jadi folder itu TIDAK ikut backup ini"; }
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  if [ -d "$HOME/$f" ] && [ ! -L "$HOME/$f" ]; then FOLDERS+=("$f")
+  else UNREAD=$((UNREAD + 1)); echo "peringatan: folder tambahan ~/$f tidak ditemukan, jadi TIDAK ikut backup ini"; fi
+done <<<"$LIST"
+if [ ${#FOLDERS[@]} -gt 0 ]; then
+  echo "      Folder tambahan: ${#FOLDERS[@]}"
+  items "${FOLDERS[@]}"
+  pack "$OUT/folders.tar.gz" "$ITEMS" "$FINDERR" || exit 1
+fi
 
 echo "[4/7] Dotfiles"
 cd "$HOME"
@@ -204,7 +218,7 @@ if [ -n "$AGE_RECIPIENT" ] && command -v age >/dev/null 2>&1; then
   # db.env, redis.env, project credentials, proxy connections
   SECRET_FILES=$("$LAB" restore files secret) || { echo "peringatan: daftar kredensial tidak lengkap; hanya db.env yang ikut"; SECRET_FILES=".config/macminiops/db.env"; }
   ( cd "$HOME"
-    find "$MPREL/wwwroot" \( -name node_modules -o -name vendor -o -name .git -o -name .venv \) -prune -o -type f \( -name '.env' -o -name '.env.*' \) ! -name '*.example' ! -name '*.bak*' -print0
+    find "$MPREL/wwwroot" ${FOLDERS[@]+"${FOLDERS[@]}"} \( -name node_modules -o -name vendor -o -name .git -o -name .venv \) -prune -o -type f \( -name '.env' -o -name '.env.*' \) ! -name '*.example' ! -name '*.bak*' -print0
     printf '%s\n' "$SECRET_FILES" | while read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done
     [ -d .9router ] && find .9router -type f ! -path '.9router/logs/*' ! -path '.9router/runtime/*' ! -path '.9router/backups/*' -print0
   ) > "$ITEMS" 2>/dev/null || true
@@ -267,6 +281,7 @@ printf '{"ok":true,"loc":"%s","name":"%s","at":%s,"unread":%s,"skipped":[%s]}\n'
 # Retention in the active location
 "$MP/server/scripts/lab" backup prune --auto || echo "peringatan: pembersihan otomatis gagal"
 "$MP/server/scripts/lab" backup list >/dev/null 2>&1 || true   # refresh the catalog
+[ ${#FOLDERS[@]} -eq 0 ] || "$LAB" backup folders measure >/dev/null 2>&1 || true
 
 # Offsite: copy to the external disk, then verify the checksums. Failure = a loud warning, not silence.
 LAST="$HOME/.config/macminiops/offsite-last.json"
@@ -295,6 +310,8 @@ elif [ -z "$BACKUP_DIR" ]; then
 fi
 
 rm -rf "$LOCK"
+# Now and then a scheduled backup is also restored for real, in a temporary place. Its result has a place of its own in the panel and does not change this one.
+[ -n "${BACKUP_FORCE:-}" ] || "$LAB" restore drill --auto || true
 if [ -n "$SKIPPED" ]; then
   echo "SEBAGIAN BERHASIL. Backup ini tidak memuat $NAMES. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi"
   exit 3

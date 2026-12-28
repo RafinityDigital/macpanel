@@ -14,10 +14,10 @@ interface Plan {
   kept: number;
 }
 
-/** `tick` rises when the schedule is saved: the initial numbers follow the new one. `disk`: active location; `lab backup prune` only touches backups there. */
-export function CleanupCard({ tick = 0, disk, onChanged }: { tick?: number; disk: string; onChanged: () => void }) {
+/** `disk`: active location; `lab backup prune` only touches backups there. */
+export function CleanupCard({ disk, onChanged }: { disk: string; onChanged: () => void }) {
   const t = useT();
-  const cfg = useLoad(() => get<{ keep: number; days: number }>("/api/backups/config"), [tick]);
+  const cfg = useLoad(() => get<{ keep: number; days: number }>("/api/backups/config"));
   const [keep, setKeep] = useState<string | null>(null);
   const [days, setDays] = useState<string | null>(null);
   const k = keep ?? String(cfg.data?.keep ?? 7);

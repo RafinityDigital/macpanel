@@ -345,6 +345,9 @@ const joblog: Record<string, string> = {
   "joblog.upd.plan_unpin_with": "rencana: backup -> unpin -> upgrade {a} (bersama {b}) -> cek linkage -> restart layanan yang berubah",
   "joblog.upd.plan_pin": "rencana: backup -> unpin -> upgrade {a} -> pin lagi -> cek linkage -> restart layanan yang berubah",
   "joblog.upd.plan_pin_with": "rencana: backup -> unpin -> upgrade {a} (bersama {b}) -> pin lagi -> cek linkage -> restart layanan yang berubah",
+  "joblog.backup.folders_unread": "peringatan: daftar folder tambahan tidak terbaca, jadi folder itu TIDAK ikut backup ini",
+  "joblog.backup.folder_gone": "peringatan: folder tambahan ~/{a} tidak ditemukan, jadi TIDAK ikut backup ini",
+  "joblog.backup.folders": "Folder tambahan: {a}",
 };
 
 export default joblog;

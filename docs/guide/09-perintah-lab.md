@@ -245,6 +245,7 @@ Zona waktu mengikuti Mac. Daftar `lab job list` memisahkan jadwal dan perintah d
 **Saran untuk proyek Laravel**
 
 ```
+lab laravel queue show|retry|forget <situs> [id ...]   # job gagal dan error terakhir (JSON) | antrekan lagi | hapus dari daftar; tanpa id = semua
 lab laravel detect      # JSON: proyek Laravel di nginx dan saran scheduler/worker (hanya membaca)
 ```
 
@@ -297,6 +298,7 @@ lab restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang ma
 lab restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
 lab restore apply [backup] --sites toko --dbs mariadb:toko --replace toko,mariadb:toko --yes      # ganti yang sudah ada; versi sekarang disimpan dulu
+lab restore drill [backup] [--every N]       # uji pulih ke tempat sementara; --every: jarak uji otomatis dalam hari, 0 = mati
 lab restore undo | forget <id>               # tukar kembali dengan versi yang disimpan | hapus versi itu (id dari `lab restore list`)
 ```
 Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di bab Pasang ulang.
@@ -307,6 +309,8 @@ lab backup run | list | prune | delete | ls | extract
 lab backup config get|set                    # jadwal dan retensi
 lab backup extras info|db|restore [--days N] [--dry-run]   # dump dan hasil ekstrak lama: ukurannya, atau hapus yang lebih tua dari N hari
 lab backup loc list|set|move|forget           # lokasi backup tunggal (internal atau /Volumes/<disk>), pindahkan backup lama
+lab backup folders list|add|remove [folder]   # folder tambahan di setiap backup, mis. ~/Documents/kerja
+lab repos list|scan|mute|unmute              # repo git dengan commit atau perubahan yang belum terkirim (tanpa jaringan)
 lab backup dest status|set|clear|install-age  # tujuan offsite (--dir /Volumes/<disk>/...), kunci publik age (--age-recipient age1..., kosong = matikan), dan memasang age
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
 lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
@@ -329,6 +333,7 @@ Perintah yang memasang, memperbarui, atau menghapus paket memakai satu kunci ber
 
 ## Sistem
 ```
+lab sys folder [folder]                      # isi satu folder: ukuran tiap bagian dan kapan terakhir dipakai (JSON)
 lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
 ```
 

@@ -49,6 +49,8 @@ export const PAGES: Item[] = [
   page("p-pengaturan-uninstall", "#/pengaturan/uninstall", () => t("dev.search.l.uninstall"), () => t("dev.search.h.uninstall"), "hapus lepas copot remove uninstall panel"),
   page("p-pengaturan-tentang", "#/pengaturan/tentang", () => t("settings.about.title"), () => t("dev.search.h.about"), "nomor versi version number commit rilis release changelog catatan perubahan lisensi license about"),
   page("p-backup", "#/backup", () => t("nav.backup"), () => t("dev.search.h.backup"), "cadangan restore jadwal harian schedule daily"),
+  page("p-backup-isi", "#/backup/isi", () => t("ops.bk.tab.contents"), () => t("nav.backup"), "folder tambahan lokasi rahasia age jadwal retensi extra folders location secrets schedule retention"),
+  page("p-backup-repo", "#/backup/repo", () => t("ops.repo.title"), () => t("nav.backup"), "git github push unpushed commit repo repository belum terkirim"),
   page("p-pembaruan", "#/pembaruan", () => t("nav.updates"), () => t("dev.search.h.pembaruan"), "update upgrade brew outdated updates"),
   page("p-aktivitas", "#/aktivitas", () => t("nav.activity"), () => t("dev.search.h.aktivitas"), "audit log riwayat history login pekerjaan job jobs activity"),
   page("p-pengaturan", "#/pengaturan", () => t("nav.settings"), () => t("dev.search.h.pengaturan"), "tema gaya aksen warna logo favicon nama panel domain tld notifikasi ntfy telegram bot token api settings theme notifications"),

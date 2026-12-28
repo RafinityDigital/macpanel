@@ -223,6 +223,7 @@ var noStepUp = map[string]string{
 	"/api/me/2fa/enable": "didahului setup yang meminta kata sandi", "/api/me/2fa/disable": "meminta kata sandi dan kode sekaligus",
 	"/api/me/tokens/revoke": "mengurangi akses", "/api/me/devices/revoke": "mengurangi akses", "/api/me/lang": "tampilan", "/api/me/profile": "tampilan",
 	"/api/settings": "nama dan tema", "/api/setup/card": "tampilan", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
+	"/api/repos/mute": "pengingat saja",
 
 	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses",
 	"/api/sites/new": "menambah", "/api/deploy/key": "membuat kunci sekali; yang dijawab hanya kunci publiknya", "/api/deploy/host/check": "membaca",
@@ -305,6 +306,9 @@ var stepUpSamples = map[string]string{
 	"/api/db/{engine}/{name}/dbusers":               `/api/db/mysql/proj/dbusers {"user":"alice","privs":"ro","password":""}`,
 	"/api/db/{engine}/{name}/dbusers/{user}/remove": `/api/db/mysql/proj/dbusers/alice/remove {"confirm":"alice"}`,
 	"/api/backups/secrets":                          `/api/backups/secrets {"recipient":""}`,
+	"/api/backups/folders":                          `/api/backups/folders {"path":"Documents/kerja","action":"add"}`,
+	"/api/restore/drill":                            `/api/restore/drill {"name":"20260101-000000"}`,
+	"/api/sites/{name}/queue":                       `/api/sites/demo/queue {"action":"retry","ids":["12"]}`,
 	"/api/backups/location":                         `/api/backups/location {"loc":"internal"}`,
 	"/api/backups/move":                             `/api/backups/move {"names":["20260101-000000"]}`,
 	"/api/backups/prune":                            `/api/backups/prune {"keep":7,"days":0}`,
@@ -406,6 +410,7 @@ var freeText = map[string]string{
 	"/api/redis/get.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
 	"/api/redis/del.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
 	"/api/egress/sources.name":  "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
+	"/api/backups/folders.path": "zz space",                                                           // folder names have spaces
 	"/api/backups/extract.path": "zzabs zz space",                                                     // path inside the archive; a leading slash is dropped
 }
 

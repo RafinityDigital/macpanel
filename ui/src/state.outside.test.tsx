@@ -17,5 +17,6 @@ describe("State: folder outside wwwroot", () => {
   it("error messages are shown as sentences", () => {
     expect(sentence("gagal membaca daftar disk")).toBe("Gagal membaca daftar disk");
     expect(sentence("")).toBe("");
+    expect(sentence("macOS menolak akses")).toBe("macOS menolak akses");
   });
 });

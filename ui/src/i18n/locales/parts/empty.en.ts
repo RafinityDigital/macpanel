@@ -103,5 +103,14 @@ const m: Record<string, string> = {
   "empty.connections.d": "Add a proxy account or subscription, Tor, Cloudflare WARP, or a proxy address of your own to change your exit IP.",
   "empty.bc.t": "Nothing to delete",
   "empty.dp.d": "Add composer.json, package.json or a git repo to the project folder for deploy steps to appear.",
+  "empty.bkf.t": "No extra folders yet",
+  "empty.bkf.d": "Files outside MacPanel and ~/Developer are not in these backups yet.",
+  "empty.bkf.none.t": "No folders inside",
+  "empty.bkf.none.d": "Go back with the path above, then choose this folder from its list.",
+  "empty.repo.t": "No git repositories yet",
+  "empty.repo.d": "Repositories in the site folders, ~/Developer and the extra backup folders will show up here.",
+  "empty.repo.ok.t": "All commits have been sent",
+  "empty.q.t": "No failed jobs",
+  "empty.q.err.t": "No errors in the app log",
 };
 export default m;

@@ -262,6 +262,12 @@ const jobsum: Record<string, string> = {
   "jobsum.db_settings_saved_off": "{settings} saved. {engine} is turned off, so this takes effect when it starts",
   "jobsum.php_side_off": "PHP {versions} installed side by side; FPM stays off as before",
   "jobsum.backup_location_other_disk": "the backup location {loc} is not the disk that was chosen: there is no macmini-backup folder on it. The backup was skipped. If this disk is meant for backups, choose it again under Backups > Backup location.",
+  "jobsum.folder_added": "~/{path} is included from the next backup on",
+  "jobsum.folder_removed": "~/{path} is no longer included. Older backups that hold it are not changed",
+  "jobsum.queue_forgotten": "failed jobs removed from the list",
+  "jobsum.queue_retried": "failed jobs queued again",
+  "jobsum.repo_unmuted": "{path} is mentioned again",
+  "jobsum.repo_muted": "{path} is not mentioned anymore",
 };
 
 export default jobsum;

@@ -27,14 +27,16 @@ func TokenAllowed(method, path string) bool {
 		return false
 	case method != "GET" && method != "HEAD" && adminHands(path):
 		return false
+	case path == "/api/sys/folder", path == "/api/backups/folders/browse": // names from the home folder
+		return false
 	}
 	return true
 }
 
-// adminHands: mutating routes whose handler serves only an admin in the browser (AdminOnly or HumanOnly): history, the audit trail, and disks. They are listed
-// here so that they are not advertised to a token that is certain to be rejected.
+// adminHands: mutating routes whose handler serves only an admin in the browser (AdminOnly or HumanOnly): history, the audit trail, reminders, and disks. They are
+// listed here so that they are not advertised to a token that is certain to be rejected.
 func adminHands(path string) bool {
-	for _, p := range []string{"/api/jobs/", "/api/alerts/", "/api/history/", "/api/audit/", "/api/docker/location/"} {
+	for _, p := range []string{"/api/jobs/", "/api/alerts/", "/api/history/", "/api/audit/", "/api/docker/location/", "/api/repos/"} {
 		if strings.HasPrefix(path, p) {
 			return true
 		}
@@ -61,7 +63,7 @@ var readRoutes = map[string][]string{"/api/sites/{name}/logs": {"access", "error
 
 // fullReads: reader routes that need a "full" token as a whole. What a worker, a cron job or a container prints can hold visitor data, like the log of an app,
 // and the script of a task can hold a password.
-var fullReads = map[string]bool{"/api/tasks/{kind}/{name}": true, "/api/tasks/{kind}/{name}/logs": true, "/api/tasks/{kind}/{name}/runs": true, "/api/docker/containers/{id}/logs": true, "/api/docker/compose/{project}/logs": true}
+var fullReads = map[string]bool{"/api/tasks/{kind}/{name}": true, "/api/tasks/{kind}/{name}/logs": true, "/api/tasks/{kind}/{name}/runs": true, "/api/sites/{name}/queue": true, "/api/docker/containers/{id}/logs": true, "/api/docker/compose/{project}/logs": true}
 
 // AppLogRefusal: logs written by an app can hold visitor data and pieces of queries, so they are for admins only, and through a token only for scope full.
 // "" means allowed.

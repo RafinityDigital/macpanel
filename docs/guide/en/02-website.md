@@ -84,6 +84,8 @@ Site certificates are issued by a local CA (mkcert) on the Mac, so other devices
 
 Never share `rootCA-key.pem` from the same folder. Anyone who has it can create fake certificates that all your devices trust. Install the certificate only on devices you own.
 
+To open the panel like an app, open `https://panel.lab` in Safari, press **Share**, then **Add to Home Screen**. Sign in once more there if it asks.
+
 ## Per-site settings
 Click a site name to open its tabs:
 | Tab | Purpose |
@@ -98,6 +100,7 @@ Click a site name to open its tabs:
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
+| Queue | Failed jobs and the latest errors (Laravel sites only, admins only; see below) |
 | Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
 System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
@@ -108,6 +111,13 @@ The **Log** tab only offers the kinds that site has:
 - **PHP** holds that site's PHP errors from the log of the PHP version it uses.
 
 The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
+
+The **Queue** tab is there for Laravel sites:
+- **Failed jobs** lists the name of each job, the reason, and when it failed, without opening its data. **Try again** puts it back into the queue, **Delete** drops it from the list. Jobs that send email or payments may send them twice, so read the reason first.
+- Above the list it says how many jobs are waiting and which worker runs them. Without a worker no job runs; create one in **Workers and cron**.
+- With `QUEUE_CONNECTION=sync` there is no queue: jobs run right away while the page loads.
+- **Latest errors in the app log** lists the same error once and counts it, from the newest file in `storage/logs`.
+- From Terminal: `lab laravel queue show|retry|forget <site> [id]`.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 

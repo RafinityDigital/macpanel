@@ -7,6 +7,7 @@ Every backup contains:
 - a dump of every MariaDB, MySQL, and PostgreSQL database. Engines that are not installed are skipped; an engine that is off is left out (see "Schedule and retention");
 - a database dump from the PostgreSQL containers of Docker apps (names ending in `-postgres-N`), if Docker is running. If Docker is off and the data may have changed since the last backup that has it, the backup is marked **Partial** with the name of the app;
 - personal configuration files (dotfiles) and SSH public keys;
+- the extra folders you chose yourself (`folders.tar.gz`, see below);
 - a copy of the panel database;
 - `manifest.json`: Homebrew packages, runtimes, PHP extensions, services, sites, and workers;
 - `config.tar.gz`: php.ini, PHP pools, my.cnf, dnsmasq, and LaunchAgents. Configuration files that appear to hold secrets are left out and named in the manifest;
@@ -14,8 +15,29 @@ Every backup contains:
 
 Deliberately not included: SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
 
+## Extra folders
+MacPanel and `~/Developer` are always included. For another folder, for example `~/Documents/work`, open the **Contents and schedule** tab, the **Extra folders** card, and press **Add folder**. It is included from the next backup on.
+
+- At most 20 folders, all inside your home folder. System folders, hidden folders and `Library` are refused because they can hold keys and passwords.
+- The same rules as for sites: `node_modules` and build output are skipped, and `.env` files only go into the encrypted archive with the secrets.
+- Every backup copies the whole folder again. The card says how large that is per backup, and at most how much for all backups that are kept.
+- For `Documents`, `Desktop` and `Downloads`, macOS asks once on the screen of the Mac whether the panel may read them.
+- A folder that was moved or renamed is marked **Not included**. The backup still runs and names it in the log.
+- To take it back: **Browse** on its row in the list of backups, then choose **Extra folders**.
+- From Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/work`, `lab backup folders remove ~/Documents/work`.
+
+## Automatic restore test
+A matching checksum only means that the files did not change. The **Restore test** card on the **Status** tab proves more: a backup is restored for real into a temporary place on this Mac, its contents are counted, and all of it is thrown away.
+
+- Every site is unpacked and its files are counted. Every dump is loaded into a new, separate database server, and its databases and tables are compared with what the dump holds. The panel database is opened and checked. Sites and databases in use are not touched.
+- It runs by itself after a scheduled backup, every 7 days. You can change that to 14 or 30 days, or turn it off. **Test the latest backup** runs it now.
+- What cannot be proven is said as it is: the archive with secrets needs your own `age` key, and dumps of Docker apps are only checked for damage.
+- When a part fails, an important alert appears. The next backup is then tested right away.
+- It needs temporary free space as large as the contents of the backup. When there is not enough, or the backup disk is disconnected halfway, the test stops and the card says why. That does not count as a failed backup.
+- From Terminal: `lab restore drill`, and `lab restore drill --every 14` for the interval (0 = off).
+
 ## Encrypted secrets (optional, strongly recommended)
-Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up in the **Secrets in backups** card (Backups page):
+Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up on the Backups page, **Contents and schedule** tab, **Secrets in backups** card:
 
 1. On another computer (not this Mac), install `age`, then run `age-keygen -o backup-key.txt`. Keep the contents of that file in a password manager or another safe place outside this Mac. That is the private key: do not send its contents to anyone, including in chat.
 2. Copy the `Public key: age1...` line (the public key is safe to share), paste it into the card, and press **Save key**. A private key pasted by mistake is refused in the browser and never sent. A public key with missing or changed letters is refused too.
@@ -32,7 +54,7 @@ Once it is on:
 Without a public key, this step is skipped with a clear message in the log; no secrets are stored in plain text.
 
 ## Backup location (one location, selectable)
-Backups are written to **one location** at a time. In the **Backup location** card (Backups page) you choose between the internal disk and any external disk that is plugged in. The list is read from the system (not a fixed list) with each disk's format and free space, so a new disk shows up by itself.
+Backups are written to **one location** at a time. In the **Contents and schedule** tab, **Backup location** card, you choose between the internal disk and any external disk that is plugged in. The list is read from the system (not a fixed list) with each disk's format and free space, so a new disk shows up by itself.
 
 - **The internal disk is not a real backup**: if the Mac fails or is lost, the backups go with it. The panel warns you when you pick it. Choose an external disk when you have one.
 - **exFAT, FAT, and NTFS have no file permissions.** Backups contain database dumps, so anyone who plugs that disk into another computer can read them. The panel warns about these formats. APFS (preferably encrypted) is safer.
@@ -53,7 +75,7 @@ This section applies if you have not chosen a location in the **Backup location*
 - The panel only declares the offsite copy safe if the latest copy passed verification, is less than 14 days old, and is still on the disk. If the disk is not plugged in or the copy fails, a **warning** appears in the panel; it never fails silently.
 
 ## Schedule and retention
-- Automatic backups are run by launchd. On the **Backups** page you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
+- Automatic backups are run by launchd. In the **Contents and schedule** tab you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
 - A backup missed because the Mac was off is made up once, about five minutes after login.
 - **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of the missing engines. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
 - From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
@@ -61,10 +83,25 @@ This section applies if you have not chosen a location in the **Backup location*
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
 
 ## The Backups page
+| Tab | Contents |
+|---|---|
+| Status | The latest backup, the restore test, and the list of backups |
+| Contents and schedule | Location, extra folders, secrets, schedule, and retention |
+| Clean up | Delete old backups, dumps, and extracted files |
+| Git repositories | Commits that were not sent to a server |
+
 - The **Latest backup** card says when the last backup was made and on which disk, its schedule, and whether `.env` files and passwords are included. Its state is **Readable**, **Overdue**, **Partial**, **Disk not connected**, or **Same disk as the data**.
 - View the list of archives and their sizes.
 - **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. When the list has changed since the preview, nothing is deleted and you are asked to run the preview again. Only files matching the dump or extraction pattern are deleted.
 - **Restore from backup**: for taking one site back (see below) or moving to a new Mac (the steps are in the chapter Reinstalling MacPanel). A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups.
+
+### Git repositories: commits not sent
+The **Git repositories** tab lists projects with commits, changes or stashes that exist only on this Mac. The panel looks in the site folders, `~/Developer` and the extra backup folders, a few times a day. It only reads git data on this Mac: it does not contact a server and sends nothing.
+
+- Commits that wait longer than 7 days show up in **Alerts**. For a repository you leave alone on purpose, press **Do not remind**.
+- **Only on this Mac** means the repository has no server address yet.
+- Sending them stays up to you, with `git push` or from your editor.
+- From Terminal: `lab repos scan`.
 
 ### Taking one site or database back
 For a site that broke or data that was deleted, on the same Mac:
@@ -92,4 +129,4 @@ The **Kept versions** card on the same page puts the previous version back with 
 - `._name` files (macOS metadata) are hidden from the list, but are still included when their parent folder is extracted.
 
 ## Important
-When the backup location is the internal disk, backups are stored on the same disk as the data. That protects against accidental deletion, but **not** against disk failure or loss of the device. Choose an external disk in the **Backup location** card, and test your backups regularly (**Restore from backup**, the **Check backup** button).
+When the backup location is the internal disk, backups are stored on the same disk as the data. That protects against accidental deletion, but **not** against disk failure or loss of the device. Choose an external disk in the **Backup location** card, and leave the **Restore test** on. Restoring onto another Mac is still something to try yourself.

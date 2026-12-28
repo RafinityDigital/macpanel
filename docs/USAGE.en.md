@@ -34,7 +34,7 @@ While something is still open, the **Start here** card at the top of the **Overv
 | Manage | Docker | Ready-to-install apps, containers, Compose projects, and images (optional, installed from Apps) |
 | Manage | Workers and cron | Background processes and scheduled tasks |
 | System | System | Firewall and ports, processes, disk space, memory, Homebrew packages, DNS, Tailscale, proxy |
-| System | Backups | Schedule, location, archive list, cleanup, and restore from backup (also from an old Mac) |
+| System | Backups | Contents, schedule, location, restore test, archive list, cleanup, git repositories with unsent commits, and restore from backup (also from an old Mac) |
 | System | Updates | New versions, runtimes, apps, tools, and libraries, with a plan before you confirm; automatic updates (off by default) |
 | System | Activity | Action history |
 | System | Settings | Panel name, local domain, appearance, phone notifications, alert thresholds, API tokens, installation health, how to uninstall MacPanel |
@@ -226,6 +226,8 @@ Site certificates are issued by a local CA (mkcert) on the Mac, so other devices
 
 Never share `rootCA-key.pem` from the same folder. Anyone who has it can create fake certificates that all your devices trust. Install the certificate only on devices you own.
 
+To open the panel like an app, open `https://panel.lab` in Safari, press **Share**, then **Add to Home Screen**. Sign in once more there if it asks.
+
 ## Per-site settings
 Click a site name to open its tabs:
 | Tab | Purpose |
@@ -240,6 +242,7 @@ Click a site name to open its tabs:
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
+| Queue | Failed jobs and the latest errors (Laravel sites only, admins only; see below) |
 | Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
 System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
@@ -250,6 +253,13 @@ The **Log** tab only offers the kinds that site has:
 - **PHP** holds that site's PHP errors from the log of the PHP version it uses.
 
 The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
+
+The **Queue** tab is there for Laravel sites:
+- **Failed jobs** lists the name of each job, the reason, and when it failed, without opening its data. **Try again** puts it back into the queue, **Delete** drops it from the list. Jobs that send email or payments may send them twice, so read the reason first.
+- Above the list it says how many jobs are waiting and which worker runs them. Without a worker no job runs; create one in **Workers and cron**.
+- With `QUEUE_CONNECTION=sync` there is no queue: jobs run right away while the page loads.
+- **Latest errors in the app log** lists the same error once and counts it, from the newest file in `storage/logs`.
+- From Terminal: `lab laravel queue show|retry|forget <site> [id]`.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 
@@ -469,6 +479,7 @@ Every backup contains:
 - a dump of every MariaDB, MySQL, and PostgreSQL database. Engines that are not installed are skipped; an engine that is off is left out (see "Schedule and retention");
 - a database dump from the PostgreSQL containers of Docker apps (names ending in `-postgres-N`), if Docker is running. If Docker is off and the data may have changed since the last backup that has it, the backup is marked **Partial** with the name of the app;
 - personal configuration files (dotfiles) and SSH public keys;
+- the extra folders you chose yourself (`folders.tar.gz`, see below);
 - a copy of the panel database;
 - `manifest.json`: Homebrew packages, runtimes, PHP extensions, services, sites, and workers;
 - `config.tar.gz`: php.ini, PHP pools, my.cnf, dnsmasq, and LaunchAgents. Configuration files that appear to hold secrets are left out and named in the manifest;
@@ -476,8 +487,29 @@ Every backup contains:
 
 Deliberately not included: SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
 
+## Extra folders
+MacPanel and `~/Developer` are always included. For another folder, for example `~/Documents/work`, open the **Contents and schedule** tab, the **Extra folders** card, and press **Add folder**. It is included from the next backup on.
+
+- At most 20 folders, all inside your home folder. System folders, hidden folders and `Library` are refused because they can hold keys and passwords.
+- The same rules as for sites: `node_modules` and build output are skipped, and `.env` files only go into the encrypted archive with the secrets.
+- Every backup copies the whole folder again. The card says how large that is per backup, and at most how much for all backups that are kept.
+- For `Documents`, `Desktop` and `Downloads`, macOS asks once on the screen of the Mac whether the panel may read them.
+- A folder that was moved or renamed is marked **Not included**. The backup still runs and names it in the log.
+- To take it back: **Browse** on its row in the list of backups, then choose **Extra folders**.
+- From Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/work`, `lab backup folders remove ~/Documents/work`.
+
+## Automatic restore test
+A matching checksum only means that the files did not change. The **Restore test** card on the **Status** tab proves more: a backup is restored for real into a temporary place on this Mac, its contents are counted, and all of it is thrown away.
+
+- Every site is unpacked and its files are counted. Every dump is loaded into a new, separate database server, and its databases and tables are compared with what the dump holds. The panel database is opened and checked. Sites and databases in use are not touched.
+- It runs by itself after a scheduled backup, every 7 days. You can change that to 14 or 30 days, or turn it off. **Test the latest backup** runs it now.
+- What cannot be proven is said as it is: the archive with secrets needs your own `age` key, and dumps of Docker apps are only checked for damage.
+- When a part fails, an important alert appears. The next backup is then tested right away.
+- It needs temporary free space as large as the contents of the backup. When there is not enough, or the backup disk is disconnected halfway, the test stops and the card says why. That does not count as a failed backup.
+- From Terminal: `lab restore drill`, and `lab restore drill --every 14` for the interval (0 = off).
+
 ## Encrypted secrets (optional, strongly recommended)
-Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up in the **Secrets in backups** card (Backups page):
+Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up on the Backups page, **Contents and schedule** tab, **Secrets in backups** card:
 
 1. On another computer (not this Mac), install `age`, then run `age-keygen -o backup-key.txt`. Keep the contents of that file in a password manager or another safe place outside this Mac. That is the private key: do not send its contents to anyone, including in chat.
 2. Copy the `Public key: age1...` line (the public key is safe to share), paste it into the card, and press **Save key**. A private key pasted by mistake is refused in the browser and never sent. A public key with missing or changed letters is refused too.
@@ -494,7 +526,7 @@ Once it is on:
 Without a public key, this step is skipped with a clear message in the log; no secrets are stored in plain text.
 
 ## Backup location (one location, selectable)
-Backups are written to **one location** at a time. In the **Backup location** card (Backups page) you choose between the internal disk and any external disk that is plugged in. The list is read from the system (not a fixed list) with each disk's format and free space, so a new disk shows up by itself.
+Backups are written to **one location** at a time. In the **Contents and schedule** tab, **Backup location** card, you choose between the internal disk and any external disk that is plugged in. The list is read from the system (not a fixed list) with each disk's format and free space, so a new disk shows up by itself.
 
 - **The internal disk is not a real backup**: if the Mac fails or is lost, the backups go with it. The panel warns you when you pick it. Choose an external disk when you have one.
 - **exFAT, FAT, and NTFS have no file permissions.** Backups contain database dumps, so anyone who plugs that disk into another computer can read them. The panel warns about these formats. APFS (preferably encrypted) is safer.
@@ -515,7 +547,7 @@ This section applies if you have not chosen a location in the **Backup location*
 - The panel only declares the offsite copy safe if the latest copy passed verification, is less than 14 days old, and is still on the disk. If the disk is not plugged in or the copy fails, a **warning** appears in the panel; it never fails silently.
 
 ## Schedule and retention
-- Automatic backups are run by launchd. On the **Backups** page you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
+- Automatic backups are run by launchd. In the **Contents and schedule** tab you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
 - A backup missed because the Mac was off is made up once, about five minutes after login.
 - **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of the missing engines. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
 - From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
@@ -523,10 +555,25 @@ This section applies if you have not chosen a location in the **Backup location*
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
 
 ## The Backups page
+| Tab | Contents |
+|---|---|
+| Status | The latest backup, the restore test, and the list of backups |
+| Contents and schedule | Location, extra folders, secrets, schedule, and retention |
+| Clean up | Delete old backups, dumps, and extracted files |
+| Git repositories | Commits that were not sent to a server |
+
 - The **Latest backup** card says when the last backup was made and on which disk, its schedule, and whether `.env` files and passwords are included. Its state is **Readable**, **Overdue**, **Partial**, **Disk not connected**, or **Same disk as the data**.
 - View the list of archives and their sizes.
 - **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. When the list has changed since the preview, nothing is deleted and you are asked to run the preview again. Only files matching the dump or extraction pattern are deleted.
 - **Restore from backup**: for taking one site back (see below) or moving to a new Mac (the steps are in the chapter Reinstalling MacPanel). A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups.
+
+### Git repositories: commits not sent
+The **Git repositories** tab lists projects with commits, changes or stashes that exist only on this Mac. The panel looks in the site folders, `~/Developer` and the extra backup folders, a few times a day. It only reads git data on this Mac: it does not contact a server and sends nothing.
+
+- Commits that wait longer than 7 days show up in **Alerts**. For a repository you leave alone on purpose, press **Do not remind**.
+- **Only on this Mac** means the repository has no server address yet.
+- Sending them stays up to you, with `git push` or from your editor.
+- From Terminal: `lab repos scan`.
 
 ### Taking one site or database back
 For a site that broke or data that was deleted, on the same Mac:
@@ -554,7 +601,7 @@ The **Kept versions** card on the same page puts the previous version back with 
 - `._name` files (macOS metadata) are hidden from the list, but are still included when their parent folder is extracted.
 
 ## Important
-When the backup location is the internal disk, backups are stored on the same disk as the data. That protects against accidental deletion, but **not** against disk failure or loss of the device. Choose an external disk in the **Backup location** card, and test your backups regularly (**Restore from backup**, the **Check backup** button).
+When the backup location is the internal disk, backups are stored on the same disk as the data. That protects against accidental deletion, but **not** against disk failure or loss of the device. Choose an external disk in the **Backup location** card, and leave the **Restore test** on. Restoring onto another Mac is still something to try yourself.
 
 # Apps and services
 
@@ -681,7 +728,8 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
 | Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
-| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, or the offsite copy has a problem |
+| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, the offsite copy has a problem, or a backup failed its restore test (important) |
+| Git repositories | Commits have been on this Mac only for more than 7 days |
 | Connectivity | Tailscale is stopped or offline for 2 minutes (important), the internet is down for 3 minutes, the internet is slow (average above 300 ms), or `.lab` names go unanswered for 2 minutes |
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
@@ -787,7 +835,7 @@ The **Stop** button (SIGTERM, after retyping the process name) is only there for
 At the top of this tab you choose *All disks*, *Internal*, or one of the external disks that are mounted now:
 
 - **All disks**: usage of every disk (internal, external, network), whether it is an SSD or HDD, and its almost-full status. **View contents**, or **View contents and clean up** for the internal disk, opens that disk. Disks that were analyzed before but are not mounted now are named. macOS system volumes are hidden. From Terminal: `lab sys volumes`.
-- **Internal**: folder usage on the Mac and cleanup.
+- **Internal**: folder usage on the Mac and cleanup. Click a folder name to see what is in it: the size of each part, when it last changed, and for apps when they were last opened. **Look in the home folder** starts at `~`. This page only counts, deletes nothing, and is for admins only. A `≥` means that macOS refused part of it or time ran out. From Terminal: `lab sys folder <folder>`.
 - **An external disk**: a **Folders** tab (usage of each top-level folder and its share of used space) and a **Large files** tab (200 MB and up, searchable, the path can be copied). The contents are analyzed in the background with **Analyze now** (3 minutes at most) and the result is saved. The panel only reads; if time runs out the result is marked incomplete. Network disks and disk images are not scanned. From Terminal: `lab sys vol scan /Volumes/<name>` and `lab sys vol last`.
 
 #### Cleaning up the internal disk
@@ -874,6 +922,9 @@ Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and
 From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
+
+### macOS updates
+When macOS has found a new version of itself, this page shows it at the very top. The panel only tells you and does not install it, because that needs the Mac password and a restart. Install it in **System Settings > General > Software Update**, preferably after a backup. macOS decides when it checks.
 
 ### Automatic updates
 The **Automatic updates** card above the list is off by default. When on, this Mac checks for updates every week (Sunday 04:00 by default) or every day and installs the safe ones only. **Only notify me** checks without installing anything.
@@ -1321,6 +1372,7 @@ The time zone follows the Mac. The `lab job list` output separates schedule and 
 **Suggestions for Laravel projects**
 
 ```
+lab laravel queue show|retry|forget <site> [id ...]    # failed jobs and latest errors (JSON) | queue again | drop from the list; no id = all
 lab laravel detect      # JSON: Laravel projects in nginx and scheduler/worker suggestions (read-only)
 ```
 
@@ -1373,6 +1425,7 @@ lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine 
 lab restore list | check | show [backup]     # backups on every disk | verify and read the contents | contents and results (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # restore the selection; without --yes only a plan
 lab restore apply [backup] --sites shop --dbs mariadb:shop --replace shop,mariadb:shop --yes      # replace what is here; the current version is kept first
+lab restore drill [backup] [--every N]       # restore test in a temporary place; --every: days between automatic tests, 0 = off
 lab restore undo | forget <id>               # swap back with a kept version | delete it (the id is in `lab restore list`)
 ```
 Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
@@ -1383,6 +1436,8 @@ lab backup run | list | prune | delete | ls | extract
 lab backup config get|set                    # schedule and retention
 lab backup extras info|db|restore [--days N] [--dry-run]   # old dumps and extracted files: their size, or delete those older than N days
 lab backup loc list|set|move|forget           # single backup location (internal or /Volumes/<disk>), move old backups
+lab backup folders list|add|remove [folder]   # extra folders in every backup, e.g. ~/Documents/work
+lab repos list|scan|mute|unmute              # git repositories with commits or changes that were not sent (no network)
 lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
@@ -1405,6 +1460,7 @@ Commands that install, update, or remove packages share one lock, including `lab
 
 ## System
 ```
+lab sys folder [folder]                      # what is in one folder: size of each part and when it was last used (JSON)
 lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name name]
 ```
 
@@ -1574,7 +1630,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) and the logs of workers, cron jobs and containers need `full`, because they can hold visitor data |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) the logs of workers, cron jobs and containers, and the Laravel queue need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 
@@ -1583,7 +1639,8 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - sign-in history and the devices allowed to open the panel (`/api/security`), and managing panel accounts (`/api/accounts`);
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restore from backup, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
+- looking into folders on the Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 
@@ -2144,8 +2201,9 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 ### Still manual
 - Other Homebrew packages: `lab restore plan <folder>` compares, `lab restore packages <folder> --yes` installs their current versions. Mac apps are included only with `--casks`.
 - php.ini, my.cnf and other LaunchAgents are in `config.tar.gz`. Unpack it into a separate folder, compare, then copy what you need: `mkdir ~/old && tar -xzf config.tar.gz -C ~/old`.
+- Extra folders are in `folders.tar.gz`. Get them with **Browse** on the Backups page, or `tar -xzf folders.tar.gz -C ~/old`.
 - Proxy connections are in the encrypted archive. Docker volumes are not in the backup.
 - Backups made by an older MacPanel have no workers, cron jobs or package list. The restore page says what is missing; the rest can still be restored.
 
 ## Test your backup before you need it
-Run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it. Restoring onto another Mac and restoring sites served by Apache have not been tested on a real machine yet. Keep the old Mac and its backup until you have checked every site and database.
+The **Restore test** (chapter Backups) restores a backup into a temporary place at regular intervals. Also run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it. Restoring onto another Mac and restoring sites served by Apache have not been tested on a real machine yet. Keep the old Mac and its backup until you have checked every site and database.

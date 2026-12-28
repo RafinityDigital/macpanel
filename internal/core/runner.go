@@ -57,9 +57,13 @@ type Result struct {
 	TimedOut bool
 }
 
+// urlPassRE: the password in an address such as mysql://user:password@host.
+var urlPassRE = regexp.MustCompile(`(://[^\s:/@"\\]*:)[^\s@/"\\]+@`)
+
 var scrubRE = regexp.MustCompile(`(?i)((?:pass(?:word)?|token|secret|key)\s*[=:]\s*)\S+|(Bearer\s+)\S+|[A-Za-z0-9_\-]{40,}`)
 
 func Scrub(s string) string {
+	s = urlPassRE.ReplaceAllString(s, "${1}[disamarkan]@")
 	return scrubRE.ReplaceAllStringFunc(s, func(m string) string {
 		if i := strings.IndexAny(m, "=:"); i >= 0 {
 			return m[:i+1] + " [disamarkan]"
@@ -101,6 +105,43 @@ func (a *App) LabPlain(args []string, timeout time.Duration) ([]byte, error) {
 	cmd := a.labCmd(ctx, args, "")
 	cmd.WaitDelay = time.Second
 	return cmd.Output()
+}
+
+// LabData runs a lab command that answers with JSON and decodes it into v. The JSON is decoded before anything is masked: masking the raw text can swallow a
+// closing quote (`"DB_PASSWORD=x"`), and then the whole answer is lost. The caller masks (Scrub) every text that comes from an app or a log. When it fails, the
+// reason that lab gave is returned, masked.
+func (a *App) LabData(args []string, timeout time.Duration, v any) (reason string, ok bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := a.labCmd(ctx, args, "")
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
+	cmd.WaitDelay = StopGrace
+	out, err := cmd.Output()
+	if err == nil && ParseLabJSON(string(out), v) {
+		return "", true
+	}
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return Scrub(string(ee.Stderr)), false
+	}
+	return "", false
+}
+
+// scrubValues masks every text inside decoded JSON.
+func scrubValues(v any) any {
+	switch x := v.(type) {
+	case string:
+		return Scrub(x)
+	case []any:
+		for i := range x {
+			x[i] = scrubValues(x[i])
+		}
+	case map[string]any:
+		for k := range x {
+			x[k] = scrubValues(x[k])
+		}
+	}
+	return v
 }
 
 // runLab: onTick (optional) is called every 2 seconds with the output so far (already scrubbed) while the command runs.
@@ -390,11 +431,10 @@ func (a *App) LabSecret(w http.ResponseWriter, args []string, pw string) (map[st
 }
 
 func LabJSON(a *App, w http.ResponseWriter, args []string, timeout time.Duration, msg string) {
-	res := a.RunLabTimeout(args, "", timeout)
 	var raw map[string]any
-	if res.Code != 0 || !ParseLabJSON(res.Out, &raw) {
+	if _, ok := a.LabData(args, timeout, &raw); !ok {
 		WriteError(w, 502, msg)
 		return
 	}
-	WriteJSON(w, 200, raw)
+	WriteJSON(w, 200, scrubValues(raw))
 }

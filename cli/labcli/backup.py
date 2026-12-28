@@ -10,9 +10,9 @@ from pathlib import Path
 
 from labcli import backupdest as bd
 from labcli import backupdocker as apps
+from labcli import backupfolders, dbver, launchd
 from labcli import backupidx as idx
 from labcli import backuploc as loc
-from labcli import dbver, launchd
 from labcli.core import ENV, HOME, OPS, ROOT, die, du_kb, sh, stream
 
 STAGING = loc.INTERNAL_ROOT  # internal location; the active location can be an external disk (see backuploc)
@@ -33,7 +33,7 @@ RESTORE_DIR = ROOT / "backup/restore"
 BK_NAME = re.compile(r"^\d{8}-\d{6}\Z")
 
 
-PARTS = {"developer": "developer.tar.gz", "dotfiles": "dotfiles.tar.gz", "config": "config.tar.gz"}
+PARTS = {"developer": "developer.tar.gz", "folders": "folders.tar.gz", "dotfiles": "dotfiles.tar.gz", "config": "config.tar.gz"}
 
 
 def bk_archive(name, part):
@@ -60,7 +60,7 @@ BK_RETIRED = ROOT / "backup/retired"
 DUMP_RE = re.compile(r"^[a-z0-9_-]+-(mariadb|mysql|pgsql)-\d{8}-\d{6}\.sql\.gz\Z")
 
 
-EXTRACT_RE = re.compile(r"^\d{8}-\d{6}-(developer|dotfiles|config)-\d{6}\Z")
+EXTRACT_RE = re.compile(r"^\d{8}-\d{6}-(developer|folders|dotfiles|config)-\d{6}\Z")
 
 
 def bk_read_sched():
@@ -513,6 +513,8 @@ def backup(a):
         return bk_delete(a)
     if a.act == "extras":
         return bk_extras(a)
+    if a.act == "folders":
+        return backupfolders.cmd(a)
     if a.act == "docker-missing":
         print("\n".join(apps.missing(Path(a.folder))))
         return

@@ -2,6 +2,26 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.3.0 (28 December 2026)
+
+### New
+- **Restore test**: every week, a backup is restored for real into a temporary place on the Mac, its files, databases and tables are counted, and the copy is thrown away. The Backups page says when that last worked, and an alert appears when it does not.
+- **Extra folders in backups**: choose other folders in your home folder, such as documents, to go into every backup.
+- **Commits not sent**: the Backups page lists git repositories with commits, changes or stashes that exist only on this Mac, and an alert appears after a week.
+- **What is in a folder**: click a folder in System, Disk space to see the size of each part and when it was last used.
+- **Failed Laravel jobs**: Laravel sites have a Queue tab with the failed jobs, the reason, buttons to try them again, and the latest errors from the log of the app.
+- **macOS updates** are shown on the Updates page. The panel only tells you; you install them in System Settings.
+- The panel has its own icon and opens like an app when you add it to the Home Screen of an iPhone.
+
+### Changed
+- The Backups page is divided into tabs: Status, Contents and schedule, Clean up, and Git repositories.
+
+### Fixed
+- Restoring all PostgreSQL databases onto a new Mac stopped halfway when the `dev` account of the old Mac was no superuser. MySQL did the same when the old Mac had only one of the two root accounts.
+- Passwords inside an address, such as `mysql://user:password@host`, are now masked in logs and job output.
+- The list of processes could fail to load when a command line ended in something that looked like a password or token.
+- Messages that start with a name such as macOS no longer get a capital letter in front ("MacOS").
+
 ## 1.2.0 (28 December 2026)
 
 ### New

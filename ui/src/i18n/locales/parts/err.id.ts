@@ -740,6 +740,16 @@ const err: Record<string, string> = {
   "err.traffic.note_long": "catatan maksimal 80 karakter",
   "err.deploy.history_unreadable": "gagal membaca riwayat deploy",
   "err.deploy.run_invalid": "deploy yang dikembalikan tidak valid",
+  "err.backup.folders_unreadable": "gagal membaca folder tambahan",
+  "err.backup.folder_name": "nama folder tidak valid",
+  "err.backup.folder_action": "aksi folder: add atau remove",
+  "err.backup.drill_unreadable": "gagal membaca hasil uji pulih",
+  "err.backup.drill_every": "jarak uji 0-90 hari (0 = mati)",
+  "err.deploy.queue_unreadable": "gagal membaca antrean",
+  "err.deploy.queue_action": "aksi antrean: retry atau forget",
+  "err.deploy.queue_id": "id job tidak valid",
+  "err.deploy.repos_unreadable": "gagal memeriksa repo git",
+  "err.system.folder_unreadable": "gagal menghitung isi folder",
 };
 
 export default err;

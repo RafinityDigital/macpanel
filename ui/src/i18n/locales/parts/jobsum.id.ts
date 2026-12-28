@@ -262,6 +262,12 @@ const jobsum: Record<string, string> = {
   "jobsum.db_settings_saved_off": "{settings} disimpan. {engine} sedang dimatikan, jadi baru berlaku saat dinyalakan",
   "jobsum.php_side_off": "PHP {versions} terpasang berdampingan; FPM-nya tetap mati seperti semula",
   "jobsum.backup_location_other_disk": "lokasi backup {loc} bukan disk yang dipilih: folder macmini-backup tidak ada di sana. Backup dilewati. Bila disk ini memang untuk backup, pilih lagi di Backup > Lokasi backup.",
+  "jobsum.folder_added": "~/{path} ikut mulai backup berikutnya",
+  "jobsum.folder_removed": "~/{path} tidak ikut lagi. Backup lama yang memuatnya tidak diubah",
+  "jobsum.queue_forgotten": "job gagal dihapus dari daftar",
+  "jobsum.queue_retried": "job gagal dimasukkan lagi ke antrean",
+  "jobsum.repo_unmuted": "{path} diingatkan lagi",
+  "jobsum.repo_muted": "{path} tidak diingatkan lagi",
 };
 
 export default jobsum;

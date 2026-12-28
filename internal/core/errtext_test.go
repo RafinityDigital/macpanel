@@ -37,6 +37,8 @@ var errPassthrough = map[string]string{
 	"deploy/deploy.go:DeployInfoHandler": "pesan lab deploy info apa adanya, atau literal cadangan",
 	"deploy/source.go:labMsg":            "pesan lab deploy host dan lab laravel status apa adanya; pemanggilnya punya literal cadangan",
 	"backup/restore.go:RestoreShow":      "alasan dari lab restore show, sudah dalam bahasa UI lewat --lang",
+	"backup/extra.go:labSays":            "alasan dari lab backup folders (sudah disamarkan) apa adanya, atau literal cadangan",
+	"system/sys.go:SysFolder":            "alasan dari lab sys folder (sudah disamarkan) apa adanya, atau literal cadangan",
 	"system/drives.go:labMessage":        "alasan penolakan dari lab sys drive check (sudah disamarkan) apa adanya",
 }
 

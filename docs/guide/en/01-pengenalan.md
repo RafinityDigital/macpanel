@@ -28,7 +28,7 @@ While something is still open, the **Start here** card at the top of the **Overv
 | Manage | Docker | Ready-to-install apps, containers, Compose projects, and images (optional, installed from Apps) |
 | Manage | Workers and cron | Background processes and scheduled tasks |
 | System | System | Firewall and ports, processes, disk space, memory, Homebrew packages, DNS, Tailscale, proxy |
-| System | Backups | Schedule, location, archive list, cleanup, and restore from backup (also from an old Mac) |
+| System | Backups | Contents, schedule, location, restore test, archive list, cleanup, git repositories with unsent commits, and restore from backup (also from an old Mac) |
 | System | Updates | New versions, runtimes, apps, tools, and libraries, with a plan before you confirm; automatic updates (off by default) |
 | System | Activity | Action history |
 | System | Settings | Panel name, local domain, appearance, phone notifications, alert thresholds, API tokens, installation health, how to uninstall MacPanel |

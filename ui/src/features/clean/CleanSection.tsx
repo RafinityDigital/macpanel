@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Eraser, Lock, ScanSearch, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
-import { errText, get, post } from "../../api";
+import { errText, get, getRole, post } from "../../api";
 import { cleanCost, cleanLabel, cleanWhy } from "../../serverText";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
@@ -8,6 +8,7 @@ import { trackJob, type JobStatus } from "../../jobs";
 import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import { useExpire, useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
+import FolderModal from "../volumes/FolderModal";
 import UsageRows from "../volumes/UsageRows";
 import { AppsSection } from "./AppsSection";
 import { CleanHistory } from "./CleanHistory";
@@ -35,6 +36,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const scan = q.data?.scan ?? null;
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [working, setWorking] = useState(false);
+  const [folder, setFolder] = useState<string | null>(null);
   /** The review is being fetched. The button is not disabled: the dialog returns the focus to its trigger, and a disabled button cannot hold the focus. */
   const [opening, setOpening] = useState(false);
   const [err, setErr] = useState("");
@@ -248,11 +250,12 @@ export default function CleanSection({ an }: { an: Analysis }) {
         <MaintenanceSection tick={an.round} onDone={afterRun("other")} />
         <Fold title={t("system.cl.show")} meta={fmtBytes(g.show.reduce((a, r) => a + r.bytes, 0))}>
           <p className="small muted">{t("system.cl.showHint")}</p>
-          <UsageRows rows={g.show.filter((r) => r.bytes > 0 || !r.complete).map((r) => ({ name: cleanLabel(r), bytes: r.bytes, size: isUnread(r) ? t("system.cl.unread") : r.complete ? undefined : `≥ ${fmtBytes(r.bytes)}` }))} used={0} label={t("system.cl.show")} />
+          <UsageRows rows={g.show.filter((r) => r.bytes > 0 || !r.complete).map((r) => ({ name: cleanLabel(r), bytes: r.bytes, path: r.paths.length === 1 ? r.paths[0] : undefined, size: isUnread(r) ? t("system.cl.unread") : r.complete ? undefined : `≥ ${fmtBytes(r.bytes)}` }))} used={0} label={t("system.cl.show")} onOpen={getRole() === "admin" ? setFolder : undefined} />
           <p className="small muted">{t("system.cl.fda")}</p>
         </Fold>
         <CleanHistory tick={hk} />
       </Card>
+      {folder && <FolderModal root={folder} onClose={() => setFolder(null)} />}
 
       {review && (
         <ConfirmDialog

@@ -179,6 +179,7 @@ func main() {
 		go tasks.RunWatch(context.Background(), app)
 		go traffic.Run(context.Background(), app)
 		go updates.RunNews(context.Background(), app)
+		go deploy.RunRepos(context.Background(), app)
 		go overview.RunNotify(context.Background(), app)
 		go overview.RunAlertsWarmer(context.Background(), app)
 		srv := &http.Server{Addr: *addr, Handler: server.Handler(app), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 150 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}

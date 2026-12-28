@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/auth"
+	"github.com/RafinityDigital/macpanel/internal/backup"
 	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/deploy"
 	"github.com/RafinityDigital/macpanel/internal/exposure"
 	"github.com/RafinityDigital/macpanel/internal/hardware"
 	"github.com/RafinityDigital/macpanel/internal/netmon"
@@ -283,9 +285,24 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	for _, f := range found {
 		out = append(out, coded(Alert{ID: f.ID, Level: "bad", Title: f.Title, Detail: f.Detail, Link: f.Link}, f.Code, f.Args))
 	}
+	out = append(out, safeData(a)...)
 	_, hold := updates.ReadAutoState(a.Home)
 	out = append(out, panelNews(updates.NewPanelVersion(a))...)
 	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))
+}
+
+// safeData: work that could be lost. A backup that did not pass its restore test, and commits that have been on this Mac only for more than a week.
+func safeData(a *core.App) []Alert {
+	out := []Alert{}
+	if name, bad := backup.DrillFailed(a); name != "" {
+		parts := strings.Join(bad, ", ")
+		out = append(out, coded(Alert{ID: "backup-drill", Level: "bad", Title: "Backup tidak lolos uji pulih", Detail: "Backup " + name + ": " + parts + " tidak bisa dipulihkan. Jalankan backup baru, lalu uji lagi.", Link: "#/backup"}, "backup.drill", map[string]any{"name": name, "parts": parts}))
+	}
+	if names, days := deploy.ReposWaiting(a); len(names) > 0 {
+		n, shown := len(names), strings.Join(names[:min(len(names), 3)], ", ")
+		out = append(out, coded(Alert{ID: "repos", Level: "warn", Title: "Commit belum dikirim ke server git", Detail: fmt.Sprintf("%s: yang tertua sudah %d hari hanya ada di Mac ini.", shown, days), Link: "#/backup/repo"}, "repos.waiting", map[string]any{"names": shown, "n": days, "repos": n}))
+	}
+	return out
 }
 
 // CurrentAlerts returns the active alerts (computed again at most once per AlertsTTL) and when they were computed. The handler of /api/alerts and the

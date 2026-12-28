@@ -2,7 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get } from "../../api";
-import { isOperator } from "../../role";
+import { getRole, isOperator } from "../../role";
 import Deploy from "../../pages/Deploy";
 import { Card, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
 import { RemoveSite } from "./RemoveSite";
@@ -13,6 +13,7 @@ import { SiteSummary } from "./SiteSummary";
 import { PublicAccess } from "./Public";
 import { ConfigEditor } from "./ConfigEditor";
 import { Logs } from "./Logs";
+import { QueueTab } from "./QueueTab";
 import { AuthUsers } from "./AuthUsers";
 import { EnvEditor } from "./EnvEditor";
 import { Traffic } from "./Traffic";
@@ -30,6 +31,7 @@ export const tabs = () => [
   { id: "ssl", label: "SSL" },
   { id: "publik", label: t("pub.tab") },
   { id: "config", label: t("dev.conf.title") },
+  { id: "antrean", label: t("dev.sd.tab.queue") },
   { id: "log", label: t("apps.log") },
 ];
 
@@ -37,7 +39,7 @@ export const tabs = () => [
 export function SiteDetail({ name, notice, start = "umum" }: { name: string; notice?: ReactNode; start?: string }) {
   const t = useT();
   const [tab, setTab] = useState(start);
-  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean }>(`/api/sites/${name}/settings`), [name]);
+  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; laravel?: boolean }>(`/api/sites/${name}/settings`), [name]);
   const [removing, setRemoving] = useState(false);
   const [cloning, setCloning] = useState(false);
   const host = `${name}.${currentTld()}`;
@@ -87,7 +89,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       />
       {notice}
       {cloning && <CloneModal src={name} onClose={() => setCloning(false)} onDone={(n) => { setCloning(false); location.hash = `#/website/${n}`; }} />}
-      {!missing && <Tabs tabs={tabs().filter((x) => !(system && x.id === "deploy") && !((system || isOperator()) && x.id === "publik"))} value={tab} onChange={go} label={t("dev.sd.sections")} />}
+      {!missing && <Tabs tabs={tabs().filter((x) => !(system && x.id === "deploy") && !((system || isOperator()) && x.id === "publik") && !(x.id === "antrean" && !(settings.data?.laravel && getRole() === "admin")))} value={tab} onChange={go} label={t("dev.sd.sections")} />}
       {!missing && (
         <TabPanel id={tab}>
           {tab === "umum" && <SiteSummary name={name} />}
@@ -113,6 +115,8 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
             <Ssl name={name} />
           ) : tab === "publik" ? (
             <PublicAccess name={name} />
+          ) : tab === "antrean" ? (
+            <QueueTab name={name} />
           ) : tab === "config" ? (
             <ConfigEditor name={name} system={system} onSaved={settings.reload} onDirty={onDirty} />
           ) : (

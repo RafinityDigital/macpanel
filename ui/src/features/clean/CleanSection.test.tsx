@@ -34,6 +34,7 @@ vi.mock("../../api", () => ({
     }
     return { job: 7, preview: { dry_run: true, items: [], skipped: [], bytes: 0 } };
   },
+  getRole: () => "admin",
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => String(n),
 }));

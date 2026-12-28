@@ -14,7 +14,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) and the logs of workers, cron jobs and containers need `full`, because they can hold visitor data |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) the logs of workers, cron jobs and containers, and the Laravel queue need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 
@@ -23,7 +23,8 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - sign-in history and the devices allowed to open the panel (`/api/security`), and managing panel accounts (`/api/accounts`);
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restore from backup, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
+- looking into folders on the Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 

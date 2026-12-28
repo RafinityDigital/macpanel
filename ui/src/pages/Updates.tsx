@@ -8,6 +8,7 @@ import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features
 import { TAB_KINDS, actionPage, bulkLibs, canPin, isPkg, linkedUpdate, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Pkg, type Tab, type U } from "../features/updates/model";
 import { SelfCard, SelfDialog, useSelfUpdate } from "../features/updates/SelfUpdate";
 import AutoCard from "../features/updates/AutoCard";
+import MacosCard, { type MacosNews } from "../features/updates/MacosCard";
 import { rowNote, type AutoStatus } from "../features/updates/auto";
 import { abiChecked, needsPlan, pinnedSkipped, planGate, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
@@ -17,6 +18,8 @@ interface Resp {
   errors: string[];
   /** MacPanel version that was compared with the latest one. "" or missing = not compared, so nothing may be said about it. */
   panel?: string;
+  /** null or missing = macOS has not said anything, so nothing may be said about it either. */
+  macos?: MacosNews | null;
   checked: number;
 }
 
@@ -96,9 +99,11 @@ export default function Updates({ sub = "" }: { sub?: string }) {
       />
       {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
       <SelfCard data={self.data} offline={self.offline} up={newPanel} onUpdate={() => setAskPanel(true)} />
+      <MacosCard data={data?.macos} />
       <AutoCard data={auto.data} error={auto.error} loading={auto.loading} reload={auto.reload} />
       <Card title={t("ops.up.available")}>
         {data?.panel && !newPanel && <p className="small">{t("ops.up.panelOk", { version: data.panel })}</p>}
+        {data?.macos && data.macos.updates.length === 0 && <p className="small">{t("ops.mac.ok", { version: data.macos.version })}</p>}
         <State
           loading={loading && !data}
           error={error}

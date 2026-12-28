@@ -54,6 +54,7 @@ from labcli.firewall import firewall_cmd
 from labcli.ini import ini_get, ini_set
 from labcli.install import app_install, site_clone
 from labcli.laravel import run as laravel_run
+from labcli.laravelqueue import run as laravel_queue
 from labcli.laravelsetup import ENGINES as LARAVEL_ENGINES
 from labcli.laravelsetup import run as laravel_setup
 from labcli.nginx import nginx
@@ -64,6 +65,7 @@ from labcli.proxysrc import egress_cmd
 from labcli.public import public
 from labcli.redis import redis_cmd
 from labcli.regproxy import proxy_cmd
+from labcli.repos import cmd as repos_cmd
 from labcli.restore import restore_cmd
 from labcli.runtime import runtime
 from labcli.securedns import PROVIDERS as DOH_PROVIDERS
@@ -155,7 +157,19 @@ def reg_laravel(top):
     s.add_parser("status", help="langkah penyiapan yang sudah dan belum (JSON, hanya membaca)").add_argument("site")
     q = s.add_parser("setup", help=".env, database, composer install, APP_KEY, migrasi, storage:link; yang sudah ada tidak diubah")
     q.add_argument("site")
+    qu = s.add_parser("queue", help="job gagal dan error terakhir satu situs Laravel")
+    qu.add_argument("qact", choices=["show", "retry", "forget"], help="show (JSON, hanya membaca), retry: antrekan lagi, forget: hapus dari daftar")
+    qu.add_argument("site")
+    qu.add_argument("ids", nargs="*", help="id job dari show; kosong = semua")
     q.add_argument("--db", choices=LARAVEL_ENGINES, help="mesin database bila .env belum menunjuk ke database (bawaan: menurut DB_CONNECTION)")
+
+
+def reg_repos(top):
+    s = top.add_parser("repos", help="repo git yang punya commit atau perubahan yang belum terkirim").add_subparsers(dest="act", required=True)
+    s.add_parser("list", help="hasil pemeriksaan terakhir (JSON)")
+    s.add_parser("scan", help="periksa lagi wwwroot, ~/Developer, dan folder tambahan di backup (JSON, tanpa jaringan)")
+    for x, h in (("mute", "jangan ingatkan repo ini"), ("unmute", "ingatkan lagi")):
+        s.add_parser(x, help=h).add_argument("path", help="seperti di daftar, mis. ~/Developer/proyek")
 
 
 def reg_domain(top):
@@ -618,6 +632,9 @@ def reg_dev(top):
     sy.add_parser("disk", help="pemakaian per folder di disk internal (du); hasil disimpan").add_argument(
         "--cached", action="store_true", help="tampilkan hasil tersimpan (seketika); hitung hanya bila belum ada"
     )
+    sy.add_parser("folder", help="isi satu folder: ukuran tiap bagian dan kapan terakhir dipakai (JSON, hanya membaca)").add_argument(
+        "path", nargs="?", default="~", help="mis. ~/Library/Application Support"
+    )
     from labcli.drives import drive_id
 
     dr = sy.add_parser("drive", help="disk eksternal yang tercolok: daftar, pasang, lepas, keluarkan (diskutil, tanpa sudo)").add_subparsers(dest="dact", required=True)
@@ -677,6 +694,11 @@ def reg_dev(top):
     q = b.add_parser("delete")
     q.add_argument("names", nargs="+")
     q.add_argument("--loc", nargs="+", default=None, help="lokasi salinannya; satu untuk semua nama, atau satu per nama dengan urutan yang sama")
+    q = b.add_parser("folders", help="folder tambahan di folder rumah yang ikut setiap backup, mis. Documents/kerja")
+    q.add_argument(
+        "fact", choices=["list", "add", "remove", "browse", "paths", "measure"], metavar="AKSI", help="list, add, remove, atau browse (isi satu folder); paths dan measure dipakai backup.sh"
+    )
+    q.add_argument("path", nargs="?", default="", help="folder, relatif terhadap folder rumah")
     b.add_parser("docker-missing", help="dipakai backup.sh: aplikasi Docker yang databasenya belum ada di backup mana pun").add_argument("folder")
     q = b.add_parser("extras")
     q.add_argument("act2", choices=["info", "db", "restore"])
@@ -790,6 +812,12 @@ def reg_setup(top):
     q.add_argument("--yes", action="store_true")
     lang(q)
     r.add_parser("list", help="backup di semua disk yang terpasang (JSON, hanya membaca)")
+    q = r.add_parser("drill", help="uji pulih: pulihkan satu backup ke tempat sementara, cocokkan isinya, lalu buang; yang sedang dipakai tidak disentuh")
+    q.add_argument("backup", nargs="?", help="nama backup atau foldernya; bawaan: yang terbaru")
+    q.add_argument("--auto", action="store_true", help="dipakai backup.sh: hanya bila sudah waktunya")
+    q.add_argument("--every", type=int, help="atur jarak uji otomatis dalam hari, 0 = mati")
+    q.add_argument("--json", action="store_true", help="hasil terakhir dan jaraknya")
+    lang(q)
     for nm, hp in (
         ("check", "periksa keutuhan backup dan baca isinya: situs, database, worker, cron"),
         ("show", "isi backup yang sudah diperiksa, keadaannya di Mac ini, dan hasil pemulihan (JSON)"),
@@ -835,6 +863,7 @@ def build_parser():
     reg_db(top)
     reg_worker(top)
     reg_laravel(top)
+    reg_repos(top)
     reg_domain(top)
     reg_sys(top)
     reg_pkg(top)
@@ -886,7 +915,8 @@ HANDLERS = {
     "db": lambda a: a.f(a),
     "worker": lambda a: run("worker", a),
     "job": lambda a: run("job", a),
-    "laravel": lambda a: laravel_run(a) if a.act == "detect" else laravel_setup(a),
+    "laravel": lambda a: laravel_run(a) if a.act == "detect" else laravel_queue(a) if a.act == "queue" else laravel_setup(a),
+    "repos": repos_cmd,
     "domain": domain_run,
     "site": site,
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),

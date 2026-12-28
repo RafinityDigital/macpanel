@@ -84,6 +84,8 @@ Sertifikat situs dibuat oleh CA lokal (mkcert) di Mac, jadi perangkat lain menam
 
 Jangan pernah membagikan `rootCA-key.pem` dari folder yang sama. Siapa pun yang memegangnya bisa membuat sertifikat palsu yang dipercaya semua perangkat Anda. Pasang hanya di perangkat milik Anda.
 
+Agar panel terbuka seperti aplikasi, buka `https://panel.lab` di Safari, tekan **Bagikan**, lalu **Tambah ke Layar Utama**. Bila diminta, masuk sekali lagi di sana.
+
 ## Pengaturan per situs
 Klik nama situs untuk membuka tab:
 | Tab | Fungsi |
@@ -98,6 +100,7 @@ Klik nama situs untuk membuka tab:
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik sementara (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
+| Antrean | Job gagal dan error terakhir (hanya situs Laravel, hanya admin; lihat di bawah) |
 | Log | Log akses dan error nginx, log aplikasinya, dan error PHP (lihat di bawah) |
 
 Situs sistem tidak punya tab Deploy dan Publik. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
@@ -108,6 +111,13 @@ Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 - **PHP** memuat error PHP milik situs itu dari log versi PHP yang dipakainya.
 
 Log aplikasi dan PHP hanya terbuka untuk admin dan operator situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Python, dan Next.js, lognya ada di **Worker dan cron**.
+
+Tab **Antrean** muncul untuk situs Laravel:
+- **Job gagal** menampilkan nama job, alasannya, dan kapan gagal, tanpa membuka isi datanya. **Coba lagi** memasukkannya kembali ke antrean, **Hapus** membuangnya dari daftar. Job yang mengirim email atau pembayaran bisa mengirimnya dua kali, jadi baca alasannya dulu.
+- Di atasnya tertulis berapa job yang menunggu dan worker mana yang mengerjakannya. Tanpa worker, job tidak akan berjalan; buat di **Worker dan cron**.
+- Dengan `QUEUE_CONNECTION=sync` tidak ada antrean: job berjalan langsung saat halaman dibuka.
+- **Error terakhir di log aplikasi** menggabungkan error yang sama dan menghitungnya, dari berkas terbaru di `storage/logs`.
+- Dari Terminal: `lab laravel queue show|retry|forget <situs> [id]`.
 
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 

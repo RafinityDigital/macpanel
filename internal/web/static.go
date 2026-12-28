@@ -14,11 +14,14 @@ import (
 // Only known files are served: no folder listing, no traversal, no dotfiles.
 var assetRE = regexp.MustCompile(`^/assets/[A-Za-z0-9][A-Za-z0-9._-]{0,120}$`)
 
-var staticTop = map[string]bool{"/index.html": true, "/favicon.svg": true, "/theme.js": true}
+var staticTop = map[string]bool{
+	"/index.html": true, "/favicon.svg": true, "/theme.js": true,
+	"/manifest.webmanifest": true, "/icon-180.png": true, "/icon-192.png": true, "/icon-512.png": true, // the panel on the home screen of a phone
+}
 
 var extType = map[string]string{
 	".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
-	".woff2": "font/woff2", ".woff": "font/woff", ".html": "text/html; charset=utf-8",
+	".woff2": "font/woff2", ".woff": "font/woff", ".html": "text/html; charset=utf-8", ".png": "image/png", ".webmanifest": "application/manifest+json",
 }
 
 func ServeStatic(a *core.App, w http.ResponseWriter, r *http.Request) {

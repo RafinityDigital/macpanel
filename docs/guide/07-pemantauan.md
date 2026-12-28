@@ -61,7 +61,8 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Suhu | CPU atau GPU 85 °C (penting pada 95 °C), SSD 70 °C (penting pada 80 °C), atau macOS membatasi kecepatan CPU |
 | Layanan dan situs | Layanan mati, situs tidak menjawab atau menjawab error, situs menunggu Docker, atau sertifikat habis dalam kurang dari 14 hari |
 | Worker dan cron | Jalan terakhir sebuah cron gagal (untuk cron yang berjalan lebih dari sekali per jam: gagal dua kali berturut-turut), worker terus berhenti (terlihat di tiga dari enam menit terakhir), atau macOS tidak memuatnya. Yang dijeda tidak diperiksa |
-| Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, atau salinan offsite bermasalah |
+| Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, salinan offsite bermasalah, atau backup tidak lolos uji pulih (penting) |
+| Repo git | Ada commit yang lebih dari 7 hari hanya ada di Mac ini |
 | Konektivitas | Tailscale berhenti atau tidak online selama 2 menit (penting), internet terputus 3 menit, internet lambat (rata-rata di atas 300 ms), atau nama `.lab` tidak terjawab 2 menit |
 | Login | Lima percobaan gagal dalam 15 menit, login yang diblokir (penting), atau login dari perangkat baru |
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
@@ -167,7 +168,7 @@ Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada 
 Di atas tab ini ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal yang sedang terpasang:
 
 - **Semua disk**: pemakaian tiap disk (internal, eksternal, jaringan), jenis SSD atau HDD, dan status hampir penuh. **Lihat isi**, atau **Lihat isi dan bersihkan** untuk disk internal, membuka disk itu. Disk yang pernah dianalisis tetapi sedang tidak terpasang disebut namanya. Volume sistem macOS disembunyikan. Dari Terminal: `lab sys volumes`.
-- **Internal**: pemakaian folder di Mac dan pembersihan.
+- **Internal**: pemakaian folder di Mac dan pembersihan. Klik nama folder untuk melihat isinya: ukuran tiap bagian, kapan terakhir berubah, dan untuk aplikasi kapan terakhir dibuka. **Lihat folder rumah** mulai dari `~`. Halaman ini hanya menghitung, tidak menghapus, dan hanya untuk admin. Tanda `≥` berarti macOS menolak sebagian isinya atau waktunya habis. Dari Terminal: `lab sys folder <folder>`.
 - **Disk eksternal**: tab **Folder** (pemakaian tiap folder di akar disk dan porsinya dari total terpakai) dan tab **File besar** (200 MB ke atas, bisa dicari, jalurnya bisa disalin). Isi disk dianalisis di latar lewat **Analisis sekarang** (paling lama 3 menit) dan hasilnya disimpan. Panel hanya membaca; bila waktunya habis, hasilnya ditandai belum lengkap. Disk jaringan dan disk image tidak ditelusuri. Dari Terminal: `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`.
 
 #### Membersihkan disk internal
@@ -254,6 +255,9 @@ Konfigurasi yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf
 Dari Terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
 Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang kata sandi. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
+
+### Pembaruan macOS
+Bila macOS menemukan versi baru untuk dirinya sendiri, halaman ini menampilkannya di paling atas. Panel hanya memberi tahu dan tidak memasangnya, karena pemasangan butuh kata sandi Mac dan mulai ulang. Pasang lewat **Pengaturan Sistem > Umum > Pembaruan Perangkat Lunak**, sebaiknya setelah backup. Jam pengecekannya mengikuti jadwal macOS.
 
 ### Pembaruan otomatis
 Kartu **Pembaruan otomatis** di atas daftar mati secara bawaan. Saat menyala, Mac ini memeriksa pembaruan tiap minggu (bawaan Minggu 04:00) atau tiap hari, lalu memasang yang aman saja. Pilihan **Beri tahu saja** memeriksa tanpa memasang apa pun.

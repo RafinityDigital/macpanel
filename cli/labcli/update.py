@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import backupdest, backuploc, dbver, dockerupdate, launchd, pkglock, selfupdate
+from labcli import backupdest, backuploc, dbver, dockerupdate, launchd, macosupdate, pkglock, selfupdate
 from labcli import php as phpmod
 from labcli import pkg as pkgmod
 from labcli import services as svcmod
@@ -144,7 +144,7 @@ def check(a):
 
         g = brew_graph()
         autoupdate.annotate(items, g, autoupdate.service_names(g))
-        print(json.dumps(dict(checked=int(time.time()), pins=pins, items=items, errors=errors, panel=seen.get("panel", ""), counts=uc.summarize(items))))
+        print(json.dumps(dict(checked=int(time.time()), pins=pins, items=items, errors=errors, panel=seen.get("panel", ""), macos=macosupdate.read(), counts=uc.summarize(items))))
         return
 
     def head(title, rows, key):

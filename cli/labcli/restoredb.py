@@ -5,12 +5,16 @@ A name that already exists is always refused. System users and GRANTs from the d
 """
 
 import gzip
+import os
 import re
 import secrets
+import subprocess
+import tempfile
 import zlib
 from types import SimpleNamespace
 
 from labcli import db, dbver
+from labcli import dbswitch as sw
 from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, db_user, exists, is_my, my_run, pg_run, write_env_file
 from labcli.dbswitch import SYS_MY
 from labcli.setup import SetupError, reason, t
@@ -226,3 +230,56 @@ def replace_one(eng, name, lines, want, keep=lambda dump: None):
             raise SetupError(f"{reason(e) or type(e).__name__}; {bad}") from e
         raise
     return dict(dump=old, tables=got)
+
+
+# ---------------------------------------------------------------- the dump of a whole engine
+
+
+OWN_ROLE = re.compile(rb"^(CREATE|ALTER) ROLE dev\b")
+
+
+def dump_parts(eng, f):
+    """The dump of a whole engine without the lines about the account that loads it. A dump from a Mac where `dev` is no superuser would take that right away
+    halfway, and everything after it would be refused."""
+    if eng == "pgsql":
+        for ln in f:  # the roles come first; from the first \\connect on it is data, which is passed on as it is
+            if not OWN_ROLE.match(ln):
+                yield ln
+            if ln.startswith(b"\\connect"):
+                break
+    yield from iter(lambda: f.read(1 << 20), b"")
+
+
+def root_again(pw):
+    """The root accounts of this machine, after the dump replaced the whole table of accounts. The old machine may not have had both of them."""
+    who = ("'root'@'127.0.0.1'", "'root'@'localhost'")
+    each = "".join(f"CREATE USER IF NOT EXISTS {u} IDENTIFIED BY '{pw}';\nGRANT ALL ON *.* TO {u} WITH GRANT OPTION;\nALTER USER {u} IDENTIFIED BY '{pw}';\n" for u in who)
+    return f"\nFLUSH PRIVILEGES;\n{each}FLUSH PRIVILEGES;\n"
+
+
+def load_dump(inst, path):
+    """Stream a dump into an empty engine. The root password of THIS machine is set again at the end: an --all-databases dump brings the root account of the
+    old machine."""
+    env = dict(os.environ, **sw.LOCALE, **(sw.pg_env(inst) if inst.eng == "pgsql" else sw.my_env(inst)))
+    if inst.eng == "pgsql":
+        argv, tail = [inst.bin + "psql", "-h127.0.0.1", f"-p{inst.port}", "-Udev", "-d", "postgres", "-X", "-q"], b""
+    else:
+        argv = [inst.bin + ("mariadb" if inst.eng == "mariadb" else "mysql"), "-h127.0.0.1", f"-P{inst.port}", "-uroot"]
+        tail = root_again(inst.rootpw).encode()
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err, env=env)
+        try:
+            with gzip.open(path, "rb") as f:
+                for part in dump_parts(inst.eng, f):
+                    p.stdin.write(part)
+            p.stdin.write(tail)
+            p.stdin.close()
+        except BrokenPipeError:
+            pass  # the client stopped because of an SQL error; its message is read below
+        rc = p.wait()
+        err.seek(0)
+        text = err.read().decode("utf-8", "replace")
+    # the superuser that Homebrew made on the old Mac has the name of its owner, and the same one may exist here
+    bad = [ln for ln in text.splitlines() if "ERROR" in ln and not re.search(r'role "[^"]+" already exists', ln)]
+    if rc or bad:
+        raise SetupError((bad or text.strip().splitlines() or [f"rc={rc}"])[0].replace(inst.rootpw, "***")[:300])

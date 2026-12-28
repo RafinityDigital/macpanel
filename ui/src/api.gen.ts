@@ -10,6 +10,8 @@ export type GetPath =
   | "/api/backups/config"
   | "/api/backups/extras"
   | "/api/backups/extras-preview"
+  | "/api/backups/folders"
+  | "/api/backups/folders/browse"
   | "/api/backups/locations"
   | "/api/backups/ls"
   | "/api/backups/prune-preview"
@@ -72,7 +74,9 @@ export type GetPath =
   | `/api/php/${string}/ini`
   | "/api/redis/info"
   | "/api/redis/scan"
+  | "/api/repos"
   | "/api/restore/backups"
+  | "/api/restore/drill"
   | "/api/restore/plan"
   | "/api/routes"
   | "/api/runtime"
@@ -97,6 +101,7 @@ export type GetPath =
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/logs`
   | `/api/sites/${string}/public`
+  | `/api/sites/${string}/queue`
   | `/api/sites/${string}/settings`
   | `/api/sites/${string}/ssl`
   | `/api/sites/${string}/stats`
@@ -105,6 +110,7 @@ export type GetPath =
   | "/api/sys/dns"
   | "/api/sys/drive/check"
   | "/api/sys/drives"
+  | "/api/sys/folder"
   | "/api/sys/procs"
   | "/api/sys/security"
   | "/api/sys/vol"
@@ -148,6 +154,7 @@ export type PostPath =
   | "/api/backups/delete"
   | "/api/backups/extract"
   | "/api/backups/extras"
+  | "/api/backups/folders"
   | "/api/backups/location"
   | "/api/backups/location/forget"
   | "/api/backups/move"
@@ -251,7 +258,10 @@ export type PostPath =
   | `/api/php/${string}/remove`
   | "/api/redis/del"
   | "/api/redis/get"
+  | "/api/repos/mute"
   | "/api/restore/check"
+  | "/api/restore/drill"
+  | "/api/restore/drill/every"
   | "/api/restore/kept"
   | "/api/restore/run"
   | `/api/runtime/${string}/${string}/install`
@@ -282,6 +292,7 @@ export type PostPath =
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/public/off`
   | `/api/sites/${string}/public/on`
+  | `/api/sites/${string}/queue`
   | `/api/sites/${string}/remove`
   | `/api/sites/${string}/restore`
   | `/api/sites/${string}/settings`
@@ -339,6 +350,7 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/auth/logout",
   "POST /api/auth/stepup",
   "POST /api/auth/totp",
+  "GET /api/backups/folders/browse",
   "POST /api/clean/agents/act",
   "POST /api/clean/apps/remove",
   "POST /api/clean/apps/scan",
@@ -386,7 +398,10 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/notify/telegram/chats",
   "POST /api/notify/telegram/test",
   "POST /api/notify/test",
+  "POST /api/repos/mute",
   "POST /api/restore/check",
+  "POST /api/restore/drill",
+  "POST /api/restore/drill/every",
   "POST /api/restore/kept",
   "POST /api/restore/run",
   "GET /api/security/logins",
@@ -398,5 +413,6 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "GET /api/sites/{name}/env",
   "POST /api/sites/{name}/env",
   "POST /api/sys/drive",
+  "GET /api/sys/folder",
   "POST /api/sys/vol/scan",
 ];

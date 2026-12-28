@@ -344,6 +344,9 @@ const joblog: Record<string, string> = {
   "joblog.upd.plan_unpin_with": "plan: backup -> unpin -> upgrade {a} (together with {b}) -> linkage check -> restart the services that changed",
   "joblog.upd.plan_pin": "plan: backup -> unpin -> upgrade {a} -> pin again -> linkage check -> restart the services that changed",
   "joblog.upd.plan_pin_with": "plan: backup -> unpin -> upgrade {a} (together with {b}) -> pin again -> linkage check -> restart the services that changed",
+  "joblog.backup.folders_unread": "warning: the list of extra folders could not be read, so those folders are NOT in this backup",
+  "joblog.backup.folder_gone": "warning: extra folder ~/{a} was not found, so it is NOT in this backup",
+  "joblog.backup.folders": "Extra folders: {a}",
 };
 
 export default joblog;

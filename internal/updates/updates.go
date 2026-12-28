@@ -53,6 +53,38 @@ type Check struct {
 	Pins   []string
 	Errors []string
 	Panel  string // MacPanel version that was compared with the latest one, "" when that was not possible
+	MacOS  *MacOS // nil when macOS has not said anything yet
+}
+
+// MacOS: the updates that macOS itself found. The panel only shows them; installing is done in System Settings.
+type MacOS struct {
+	Version string        `json:"version"`
+	Updates []MacOSUpdate `json:"updates"`
+	Checked int64         `json:"checked"`
+}
+
+// MacOSUpdate: one of them, for example macOS 27.3.1 or the Command Line Tools.
+type MacOSUpdate struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+var (
+	macNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 .()+-]{0,59}$`)
+	macVerRE  = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){0,3}$`)
+)
+
+func cleanMacOS(m *MacOS) *MacOS {
+	if m == nil || !macVerRE.MatchString(m.Version) {
+		return nil
+	}
+	out := &MacOS{Version: m.Version, Updates: []MacOSUpdate{}, Checked: max(m.Checked, 0)}
+	for _, u := range m.Updates {
+		if macNameRE.MatchString(u.Name) && macVerRE.MatchString(u.Version) && len(out.Updates) < maxList {
+			out.Updates = append(out.Updates, u)
+		}
+	}
+	return out
 }
 
 var (
@@ -90,6 +122,7 @@ func ParseCheck(out string) (Check, error) {
 		Pins   []string    `json:"pins"`
 		Errors []string    `json:"errors"`
 		Panel  string      `json:"panel"`
+		MacOS  *MacOS      `json:"macos"`
 	}
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
 		return Check{}, err
@@ -129,6 +162,7 @@ func ParseCheck(out string) (Check, error) {
 	if verRE.MatchString(raw.Panel) {
 		c.Panel = raw.Panel
 	}
+	c.MacOS = cleanMacOS(raw.MacOS)
 	return c, nil
 }
 
@@ -191,7 +225,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 		return
 	}
 	noteNews(a, c)
-	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "panel": c.Panel, "checked": a.Now().Unix()}
+	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "panel": c.Panel, "macos": c.MacOS, "checked": a.Now().Unix()}
 	at := a.Now()
 	if len(c.Errors) > 0 { // some sources failed (the network dropped for a moment): do not show this for half an hour
 		at = at.Add(failedCheckTTL - CheckTTL)

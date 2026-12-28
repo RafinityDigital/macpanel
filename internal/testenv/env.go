@@ -667,6 +667,8 @@ func NewUIEnv(t *testing.T) (*core.App, string) {
 	os.MkdirAll(filepath.Join(dir, "assets"), 0o755)
 	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><title>x</title>"), 0o644)
 	os.WriteFile(filepath.Join(dir, "theme.js"), []byte("1"), 0o644)
+	os.WriteFile(filepath.Join(dir, "manifest.webmanifest"), []byte("{}"), 0o644)
+	os.WriteFile(filepath.Join(dir, "icon-180.png"), []byte("png"), 0o644)
 	os.WriteFile(filepath.Join(dir, "assets", "app-abc123.js"), []byte("console.log(1)"), 0o644)
 	os.WriteFile(filepath.Join(dir, "assets", "f.woff2"), []byte("wOF2"), 0o644)
 	os.WriteFile(filepath.Join(dir, ".env"), []byte("RAHASIA"), 0o644)

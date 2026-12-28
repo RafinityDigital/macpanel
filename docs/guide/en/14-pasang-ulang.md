@@ -104,8 +104,9 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 ### Still manual
 - Other Homebrew packages: `lab restore plan <folder>` compares, `lab restore packages <folder> --yes` installs their current versions. Mac apps are included only with `--casks`.
 - php.ini, my.cnf and other LaunchAgents are in `config.tar.gz`. Unpack it into a separate folder, compare, then copy what you need: `mkdir ~/old && tar -xzf config.tar.gz -C ~/old`.
+- Extra folders are in `folders.tar.gz`. Get them with **Browse** on the Backups page, or `tar -xzf folders.tar.gz -C ~/old`.
 - Proxy connections are in the encrypted archive. Docker volumes are not in the backup.
 - Backups made by an older MacPanel have no workers, cron jobs or package list. The restore page says what is missing; the rest can still be restored.
 
 ## Test your backup before you need it
-Run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it. Restoring onto another Mac and restoring sites served by Apache have not been tested on a real machine yet. Keep the old Mac and its backup until you have checked every site and database.
+The **Restore test** (chapter Backups) restores a backup into a temporary place at regular intervals. Also run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it. Restoring onto another Mac and restoring sites served by Apache have not been tested on a real machine yet. Keep the old Mac and its backup until you have checked every site and database.

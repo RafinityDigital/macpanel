@@ -51,6 +51,7 @@ const MAIN: Record<string, string> = {
   "mysql-all.sql.gz": "MySQL",
   "mariadb-all.sql.gz": "MariaDB",
   "developer.tar.gz": "ops.bk.part.sites",
+  "folders.tar.gz": "ops.bk.part.folders",
   [SECRETS]: "ops.bk.part.secrets",
 };
 const MORE: Record<string, string> = {

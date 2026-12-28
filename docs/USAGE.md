@@ -34,7 +34,7 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 | Kelola | Docker | Aplikasi siap pasang, container, proyek Compose, dan image (opsional, dipasang dari Aplikasi) |
 | Kelola | Worker dan cron | Proses latar dan tugas terjadwal |
 | Sistem | Sistem | Firewall dan port, proses, ruang disk, memori, paket Homebrew, DNS, Tailscale, proxy |
-| Sistem | Backup | Jadwal, lokasi, daftar arsip, pembersihan, dan pulihkan dari backup (juga dari Mac lama) |
+| Sistem | Backup | Isi, jadwal, lokasi, uji pulih, daftar arsip, pembersihan, repo git yang belum terkirim, dan pulihkan dari backup (juga dari Mac lama) |
 | Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati) |
 | Sistem | Aktivitas | Riwayat aksi |
 | Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
@@ -226,6 +226,8 @@ Sertifikat situs dibuat oleh CA lokal (mkcert) di Mac, jadi perangkat lain menam
 
 Jangan pernah membagikan `rootCA-key.pem` dari folder yang sama. Siapa pun yang memegangnya bisa membuat sertifikat palsu yang dipercaya semua perangkat Anda. Pasang hanya di perangkat milik Anda.
 
+Agar panel terbuka seperti aplikasi, buka `https://panel.lab` di Safari, tekan **Bagikan**, lalu **Tambah ke Layar Utama**. Bila diminta, masuk sekali lagi di sana.
+
 ## Pengaturan per situs
 Klik nama situs untuk membuka tab:
 | Tab | Fungsi |
@@ -240,6 +242,7 @@ Klik nama situs untuk membuka tab:
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik sementara (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
+| Antrean | Job gagal dan error terakhir (hanya situs Laravel, hanya admin; lihat di bawah) |
 | Log | Log akses dan error nginx, log aplikasinya, dan error PHP (lihat di bawah) |
 
 Situs sistem tidak punya tab Deploy dan Publik. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
@@ -250,6 +253,13 @@ Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 - **PHP** memuat error PHP milik situs itu dari log versi PHP yang dipakainya.
 
 Log aplikasi dan PHP hanya terbuka untuk admin dan operator situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Python, dan Next.js, lognya ada di **Worker dan cron**.
+
+Tab **Antrean** muncul untuk situs Laravel:
+- **Job gagal** menampilkan nama job, alasannya, dan kapan gagal, tanpa membuka isi datanya. **Coba lagi** memasukkannya kembali ke antrean, **Hapus** membuangnya dari daftar. Job yang mengirim email atau pembayaran bisa mengirimnya dua kali, jadi baca alasannya dulu.
+- Di atasnya tertulis berapa job yang menunggu dan worker mana yang mengerjakannya. Tanpa worker, job tidak akan berjalan; buat di **Worker dan cron**.
+- Dengan `QUEUE_CONNECTION=sync` tidak ada antrean: job berjalan langsung saat halaman dibuka.
+- **Error terakhir di log aplikasi** menggabungkan error yang sama dan menghitungnya, dari berkas terbaru di `storage/logs`.
+- Dari Terminal: `lab laravel queue show|retry|forget <situs> [id]`.
 
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 
@@ -469,6 +479,7 @@ Setiap backup berisi:
 - dump seluruh database MariaDB, MySQL, dan PostgreSQL. Mesin yang belum dipasang dilewati; mesin yang sedang mati tidak ikut (lihat "Jadwal dan retensi");
 - dump database dari container PostgreSQL aplikasi Docker (nama berakhiran `-postgres-N`), bila Docker sedang berjalan. Bila Docker mati padahal datanya mungkin berubah sejak backup terakhir yang memuatnya, backup ditandai **Sebagian** dengan nama aplikasinya;
 - berkas konfigurasi pribadi (dotfiles) dan kunci publik SSH;
+- folder tambahan yang Anda pilih sendiri (`folders.tar.gz`, lihat di bawah);
 - salinan database panel;
 - `manifest.json`: daftar paket Homebrew, runtime, ekstensi PHP, layanan, situs, dan worker;
 - `config.tar.gz`: php.ini, pool PHP, my.cnf, dnsmasq, dan LaunchAgent. Berkas konfigurasi yang tampak memuat rahasia tidak ikut dan namanya disebut di manifest;
@@ -476,8 +487,29 @@ Setiap backup berisi:
 
 Yang sengaja tidak ikut: kunci privat SSH, kunci deploy Git, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
 
+## Folder tambahan
+MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents/kerja`, buka tab **Isi dan jadwal**, kartu **Folder tambahan**, lalu **Tambah folder**. Folder itu ikut mulai backup berikutnya.
+
+- Paling banyak 20 folder, semuanya di dalam folder rumah. Folder sistem, folder tersembunyi, dan `Library` ditolak karena bisa memuat kunci dan kata sandi.
+- Aturannya sama dengan situs: `node_modules` dan hasil build dilewati, sedangkan `.env` hanya masuk ke arsip rahasia yang terenkripsi.
+- Tiap backup menyalin seluruh isinya lagi. Kartu itu menyebut ukuran per backup dan paling banyak berapa untuk semua backup yang disimpan.
+- Untuk `Documents`, `Desktop`, dan `Downloads`, macOS bertanya sekali di layar Mac apakah panel boleh membacanya.
+- Folder yang dipindah atau diganti namanya ditandai **Tidak ikut**. Backup tetap berjalan dan menyebutnya di log.
+- Mengambilnya kembali: **Jelajahi** pada barisnya di daftar backup, lalu pilih **Folder tambahan**.
+- Dari Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/kerja`, `lab backup folders remove ~/Documents/kerja`.
+
+## Uji pulih otomatis
+Checksum yang cocok hanya berarti berkasnya tidak berubah. Kartu **Uji pulih** di tab **Status** membuktikan lebih dari itu: backup dipulihkan sungguhan ke tempat sementara di Mac ini, isinya dihitung, lalu semuanya dibuang.
+
+- Tiap situs dibongkar dan berkasnya dihitung. Tiap dump dimuat ke server database baru yang terpisah, lalu database dan tabelnya dicocokkan dengan isi dump. Database panel dibuka dan diperiksa. Situs dan database yang sedang dipakai tidak disentuh.
+- Berjalan sendiri setelah backup terjadwal, tiap 7 hari. Jaraknya bisa diganti menjadi 14 atau 30 hari, atau dimatikan. **Uji backup terbaru** menjalankannya sekarang.
+- Yang tidak bisa dibuktikan disebut apa adanya: arsip rahasia butuh kunci `age` milik Anda, dan dump aplikasi Docker hanya diperiksa keutuhannya.
+- Bila ada bagian yang gagal, muncul peringatan penting. Backup berikutnya langsung diuji lagi.
+- Butuh ruang kosong sementara sebesar isi backup. Bila kurang, atau disk backup terlepas di tengah jalan, uji berhenti dan alasannya tampil di kartu. Itu tidak dihitung sebagai backup yang gagal.
+- Dari Terminal: `lab restore drill`, dan `lab restore drill --every 14` untuk jaraknya (0 = mati).
+
 ## Rahasia terenkripsi (opsional, sangat disarankan)
-Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya. Atur di kartu **Rahasia di backup** (halaman Backup):
+Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya. Atur di halaman Backup, tab **Isi dan jadwal**, kartu **Rahasia di backup**:
 
 1. Di komputer lain (bukan Mac ini), pasang `age`, lalu jalankan `age-keygen -o kunci-backup.txt`. Simpan isi berkas itu di pengelola kata sandi atau tempat aman lain di luar Mac ini. Itu kunci privatnya: jangan kirim isinya ke siapa pun, termasuk ke chat.
 2. Salin baris `Public key: age1...` (kunci publik aman dibagikan), tempel di kartu itu, lalu tekan **Simpan kunci**. Kunci privat yang salah tempel ditolak di browser dan tidak pernah dikirim. Kunci publik yang hurufnya hilang atau berubah juga ditolak.
@@ -494,7 +526,7 @@ Setelah aktif:
 Tanpa kunci publik, langkah ini dilewati dengan pesan jelas di log; tidak ada rahasia yang disimpan dalam teks biasa.
 
 ## Lokasi backup (satu lokasi, bisa dipilih)
-Backup ditulis ke **satu lokasi** dalam satu waktu. Di kartu **Lokasi backup** (halaman Backup) Anda memilih antara disk internal dan disk eksternal apa pun yang sedang terpasang. Daftar diambil dari sistem (bukan daftar tetap), lengkap dengan format dan sisa ruangnya, jadi disk baru muncul sendiri.
+Backup ditulis ke **satu lokasi** dalam satu waktu. Di tab **Isi dan jadwal**, kartu **Lokasi backup**, Anda memilih antara disk internal dan disk eksternal apa pun yang sedang terpasang. Daftar diambil dari sistem (bukan daftar tetap), lengkap dengan format dan sisa ruangnya, jadi disk baru muncul sendiri.
 
 - **Disk internal bukan backup sungguhan**: bila Mac rusak atau hilang, backup ikut hilang. Panel memberi peringatan saat Anda memilihnya. Pilih disk eksternal bila ada.
 - **Format exFAT, FAT, dan NTFS tidak punya izin berkas.** Backup berisi dump database, jadi siapa pun yang mencolok disk itu ke komputer lain bisa membacanya. Panel memperingatkan format ini. APFS (sebaiknya terenkripsi) lebih aman.
@@ -515,7 +547,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Panel baru menyatakan offsite aman bila salinan terakhir lolos verifikasi, berumur kurang dari 14 hari, dan masih ada di disk. Bila disk belum dicolok atau penyalinan gagal, muncul **peringatan** di panel, bukan diam-diam.
 
 ## Jadwal dan retensi
-- Backup otomatis dijalankan oleh launchd. Di halaman **Backup** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
+- Backup otomatis dijalankan oleh launchd. Di tab **Isi dan jadwal** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
 - Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login.
 - **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama mesin yang tidak ikut. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
 - Dari Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
@@ -523,10 +555,25 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
 
 ## Halaman Backup
+| Tab | Isi |
+|---|---|
+| Status | Backup terakhir, uji pulih, dan daftar backup |
+| Isi dan jadwal | Lokasi, folder tambahan, rahasia, jadwal, dan retensi |
+| Bersihkan | Hapus backup lama, dump, dan hasil ekstrak |
+| Repo git | Commit yang belum terkirim ke server |
+
 - Kartu **Backup terakhir** menyebut kapan dan di disk mana backup terakhir dibuat, jadwalnya, dan apakah `.env` dan kata sandi ikut. Keadaannya **Bisa dibaca**, **Terlambat**, **Sebagian**, **Disk tidak terpasang**, atau **Satu disk dengan datanya**.
 - Lihat daftar arsip dan ukurannya.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Bila daftarnya berubah sejak pratinjau, tidak ada yang dihapus dan pratinjaunya diminta ulang. Hanya berkas berpola dump atau ekstrak yang dihapus.
 - **Pulihkan dari backup**: untuk mengembalikan satu situs (lihat di bawah) atau pindah ke Mac baru (langkahnya ada di bab Pasang ulang). Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda.
+
+### Repo git: commit yang belum terkirim
+Tab **Repo git** menampilkan proyek yang punya commit, perubahan, atau stash yang hanya ada di Mac ini. Panel memeriksa folder situs, `~/Developer`, dan folder tambahan di backup, beberapa kali sehari. Ia hanya membaca data git di Mac ini: tidak menghubungi server dan tidak mengirim apa pun.
+
+- Commit yang menunggu lebih dari 7 hari muncul di **Peringatan**. Untuk repo yang memang dibiarkan, tekan **Jangan ingatkan**.
+- **Hanya di Mac ini** berarti repo itu belum punya alamat server.
+- Mengirimnya tetap Anda lakukan sendiri, dengan `git push` atau dari editor.
+- Dari Terminal: `lab repos scan`.
 
 ### Mengembalikan satu situs atau database
 Untuk situs yang rusak atau data yang terhapus, di Mac yang sama:
@@ -554,7 +601,7 @@ Kartu **Versi yang disimpan** di halaman yang sama memasang kembali versi sebelu
 - Berkas `._nama` (metadata macOS) disembunyikan dari daftar, tetapi tetap ikut saat folder induknya diekstrak.
 
 ## Penting
-Bila lokasi backup adalah disk internal, backup disimpan di disk yang sama dengan data. Itu melindungi dari salah hapus, tetapi **bukan** dari kerusakan disk atau kehilangan perangkat. Pilih disk eksternal di kartu **Lokasi backup**, dan uji pemulihan secara berkala (**Pulihkan dari backup**, tombol **Periksa backup**).
+Bila lokasi backup adalah disk internal, backup disimpan di disk yang sama dengan data. Itu melindungi dari salah hapus, tetapi **bukan** dari kerusakan disk atau kehilangan perangkat. Pilih disk eksternal di kartu **Lokasi backup**, dan biarkan **Uji pulih** menyala. Pemulihan ke Mac lain tetap perlu Anda coba sendiri.
 
 # Aplikasi dan layanan
 
@@ -681,7 +728,8 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Suhu | CPU atau GPU 85 °C (penting pada 95 °C), SSD 70 °C (penting pada 80 °C), atau macOS membatasi kecepatan CPU |
 | Layanan dan situs | Layanan mati, situs tidak menjawab atau menjawab error, situs menunggu Docker, atau sertifikat habis dalam kurang dari 14 hari |
 | Worker dan cron | Jalan terakhir sebuah cron gagal (untuk cron yang berjalan lebih dari sekali per jam: gagal dua kali berturut-turut), worker terus berhenti (terlihat di tiga dari enam menit terakhir), atau macOS tidak memuatnya. Yang dijeda tidak diperiksa |
-| Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, atau salinan offsite bermasalah |
+| Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, salinan offsite bermasalah, atau backup tidak lolos uji pulih (penting) |
+| Repo git | Ada commit yang lebih dari 7 hari hanya ada di Mac ini |
 | Konektivitas | Tailscale berhenti atau tidak online selama 2 menit (penting), internet terputus 3 menit, internet lambat (rata-rata di atas 300 ms), atau nama `.lab` tidak terjawab 2 menit |
 | Login | Lima percobaan gagal dalam 15 menit, login yang diblokir (penting), atau login dari perangkat baru |
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
@@ -787,7 +835,7 @@ Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada 
 Di atas tab ini ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal yang sedang terpasang:
 
 - **Semua disk**: pemakaian tiap disk (internal, eksternal, jaringan), jenis SSD atau HDD, dan status hampir penuh. **Lihat isi**, atau **Lihat isi dan bersihkan** untuk disk internal, membuka disk itu. Disk yang pernah dianalisis tetapi sedang tidak terpasang disebut namanya. Volume sistem macOS disembunyikan. Dari Terminal: `lab sys volumes`.
-- **Internal**: pemakaian folder di Mac dan pembersihan.
+- **Internal**: pemakaian folder di Mac dan pembersihan. Klik nama folder untuk melihat isinya: ukuran tiap bagian, kapan terakhir berubah, dan untuk aplikasi kapan terakhir dibuka. **Lihat folder rumah** mulai dari `~`. Halaman ini hanya menghitung, tidak menghapus, dan hanya untuk admin. Tanda `≥` berarti macOS menolak sebagian isinya atau waktunya habis. Dari Terminal: `lab sys folder <folder>`.
 - **Disk eksternal**: tab **Folder** (pemakaian tiap folder di akar disk dan porsinya dari total terpakai) dan tab **File besar** (200 MB ke atas, bisa dicari, jalurnya bisa disalin). Isi disk dianalisis di latar lewat **Analisis sekarang** (paling lama 3 menit) dan hasilnya disimpan. Panel hanya membaca; bila waktunya habis, hasilnya ditandai belum lengkap. Disk jaringan dan disk image tidak ditelusuri. Dari Terminal: `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`.
 
 #### Membersihkan disk internal
@@ -874,6 +922,9 @@ Konfigurasi yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf
 Dari Terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
 Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang kata sandi. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
+
+### Pembaruan macOS
+Bila macOS menemukan versi baru untuk dirinya sendiri, halaman ini menampilkannya di paling atas. Panel hanya memberi tahu dan tidak memasangnya, karena pemasangan butuh kata sandi Mac dan mulai ulang. Pasang lewat **Pengaturan Sistem > Umum > Pembaruan Perangkat Lunak**, sebaiknya setelah backup. Jam pengecekannya mengikuti jadwal macOS.
 
 ### Pembaruan otomatis
 Kartu **Pembaruan otomatis** di atas daftar mati secara bawaan. Saat menyala, Mac ini memeriksa pembaruan tiap minggu (bawaan Minggu 04:00) atau tiap hari, lalu memasang yang aman saja. Pilihan **Beri tahu saja** memeriksa tanpa memasang apa pun.
@@ -1321,6 +1372,7 @@ Zona waktu mengikuti Mac. Daftar `lab job list` memisahkan jadwal dan perintah d
 **Saran untuk proyek Laravel**
 
 ```
+lab laravel queue show|retry|forget <situs> [id ...]   # job gagal dan error terakhir (JSON) | antrekan lagi | hapus dari daftar; tanpa id = semua
 lab laravel detect      # JSON: proyek Laravel di nginx dan saran scheduler/worker (hanya membaca)
 ```
 
@@ -1373,6 +1425,7 @@ lab restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang ma
 lab restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
 lab restore apply [backup] --sites toko --dbs mariadb:toko --replace toko,mariadb:toko --yes      # ganti yang sudah ada; versi sekarang disimpan dulu
+lab restore drill [backup] [--every N]       # uji pulih ke tempat sementara; --every: jarak uji otomatis dalam hari, 0 = mati
 lab restore undo | forget <id>               # tukar kembali dengan versi yang disimpan | hapus versi itu (id dari `lab restore list`)
 ```
 Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di bab Pasang ulang.
@@ -1383,6 +1436,8 @@ lab backup run | list | prune | delete | ls | extract
 lab backup config get|set                    # jadwal dan retensi
 lab backup extras info|db|restore [--days N] [--dry-run]   # dump dan hasil ekstrak lama: ukurannya, atau hapus yang lebih tua dari N hari
 lab backup loc list|set|move|forget           # lokasi backup tunggal (internal atau /Volumes/<disk>), pindahkan backup lama
+lab backup folders list|add|remove [folder]   # folder tambahan di setiap backup, mis. ~/Documents/kerja
+lab repos list|scan|mute|unmute              # repo git dengan commit atau perubahan yang belum terkirim (tanpa jaringan)
 lab backup dest status|set|clear|install-age  # tujuan offsite (--dir /Volumes/<disk>/...), kunci publik age (--age-recipient age1..., kosong = matikan), dan memasang age
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
 lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
@@ -1405,6 +1460,7 @@ Perintah yang memasang, memperbarui, atau menghapus paket memakai satu kunci ber
 
 ## Sistem
 ```
+lab sys folder [folder]                      # isi satu folder: ukuran tiap bagian dan kapan terakhir dipakai (JSON)
 lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
 ```
 
@@ -1574,7 +1630,7 @@ Token tampil **sekali** dan hanya hash-nya yang disimpan. Berlaku 1 sampai 365 h
 
 | Tingkat | Boleh |
 |---|---|
-| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`), serta log worker, cron, dan container, butuh `full`, karena bisa memuat data pengunjung |
+| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`), log worker, cron, dan container, serta antrean Laravel, butuh `full`, karena bisa memuat data pengunjung |
 | `operate` | Membaca, dan aksi yang tidak butuh verifikasi ulang: menambah situs dan database, mengubah pengaturan situs, mengaktifkan situs, membuat dump, memasang versi PHP atau runtime, menyalakan layanan atau container, memulai ulang worker |
 | `full` | Semua di atas, plus aksi yang butuh verifikasi ulang: deploy, hapus, jeda situs, hentikan atau mulai ulang layanan, ubah config, pasang aplikasi, jalankan backup, pasang pembaruan. Penghapusan wajib menyertakan `confirm` berisi nama target |
 
@@ -1583,7 +1639,8 @@ Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat to
 - riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta pengelolaan akun panel (`/api/accounts`);
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
-- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dari backup, melepas atau memindai disk eksternal, lokasi data Docker, serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
+- melihat isi folder di Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
+- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dan uji pulih backup, pengingat repo git, melepas atau memindai disk eksternal, lokasi data Docker, serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
 
 Fitur yang butuh kata sandi login Mac (mis. domain lokal, WARP, DNS terenkripsi) tetap memintanya di badan permintaan. Jangan berikan kata sandi itu ke skrip atau agen.
 
@@ -2145,8 +2202,9 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 ### Yang masih manual
 - Paket Homebrew lain: `lab restore plan <folder>` membandingkan, `lab restore packages <folder> --yes` memasang versi terbarunya. Aplikasi Mac hanya ikut dengan `--casks`.
 - php.ini, my.cnf, dan LaunchAgent lain ada di `config.tar.gz`. Bongkar ke folder terpisah, bandingkan, lalu salin yang Anda perlukan: `mkdir ~/lama && tar -xzf config.tar.gz -C ~/lama`.
+- Folder tambahan ada di `folders.tar.gz`. Ambil lewat **Jelajahi** di halaman Backup, atau `tar -xzf folders.tar.gz -C ~/lama`.
 - Koneksi proxy ada di arsip rahasia. Volume Docker tidak ada di backup.
 - Backup yang dibuat MacPanel versi lama tidak memuat worker, cron, dan daftar paket. Halaman pemulihan menyebut apa yang kurang; sisanya tetap bisa dipulihkan.
 
 ## Uji backup sebelum dibutuhkan
-Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan ke Mac lain dan pemulihan situs yang dilayani Apache belum pernah diuji pada mesin sungguhan. Simpan Mac lama dan backupnya sampai semua situs dan database selesai Anda periksa.
+**Uji pulih** (bab Backup) memulihkan backup ke tempat sementara secara berkala. Jalankan juga **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan ke Mac lain dan pemulihan situs yang dilayani Apache belum pernah diuji pada mesin sungguhan. Simpan Mac lama dan backupnya sampai semua situs dan database selesai Anda periksa.

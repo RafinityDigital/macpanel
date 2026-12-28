@@ -5,6 +5,7 @@ import (
 	"encoding/pem"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
@@ -22,7 +23,22 @@ func SettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 		core.WriteError(w, 404, err.Error())
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name]})
+	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name], "laravel": isLaravel(a, name)})
+}
+
+// isLaravel: the project folder of this PHP site has artisan, so the page can offer its queue.
+func isLaravel(a *core.App, name string) bool {
+	b, err := os.ReadFile(a.SiteFile(name))
+	if err != nil {
+		return false
+	}
+	info := siteInfo(a, name, string(b))
+	_, dir := siteDirs(a, name, info)
+	if dir == "" || !core.ValidPHP(info.PHP) {
+		return false
+	}
+	st, err := os.Lstat(filepath.Join(dir, "artisan"))
+	return err == nil && st.Mode().IsRegular()
 }
 
 func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

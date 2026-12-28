@@ -90,8 +90,8 @@ export function OutsideNotice() {
   );
 }
 
-/** Server error messages are often all lower case ("could not read ..."); show them as a sentence. */
-export const sentence = (m: string) => (m ? m.charAt(0).toUpperCase() + m.slice(1) : m);
+/** Server error messages are often all lower case ("could not read ..."); show them as a sentence. A name such as macOS or phpMyAdmin keeps its first letter. */
+export const sentence = (m: string) => (/^[a-z]+[A-Z]/.test(m) ? m : m.charAt(0).toUpperCase() + m.slice(1));
 
 /** Load error: one line with a retry button. `stale`: the last data is still shown below it. */
 function LoadError({ error, onRetry, stale }: { error: string; onRetry?: () => void; stale?: boolean }) {

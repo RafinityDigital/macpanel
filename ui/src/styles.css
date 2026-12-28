@@ -608,6 +608,20 @@ textarea.mono { width: 100%; }
 .task-cmd { display: none; margin-top: 2px; font-weight: 400; overflow-wrap: anywhere; }
 @media (min-width: 753px) { @container main (max-width: 983.98px) { .task-cmd { display: block; } } }
 .sched-note { display: grid; gap: var(--s1); }
+/* A folder with one button: they stay on one line, also on a phone. */
+.pick-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.pick-row:first-child { border-top: 0; }
+@media (max-width: 640px) { .uprow > span:empty, .bks-note p:empty { display: none; } }
+.drill-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.drill-parts li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--s2); align-items: start; overflow-wrap: anywhere; }
+.drill-parts svg { margin-top: 2px; }
+.drill-parts .drill-ok svg { color: var(--ok); }
+.drill-parts .drill-bad svg { color: var(--bad); }
+.drill-parts .drill-skip svg { color: var(--muted); }
+.drill-foot { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s3); }
+.drill-run { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.q-why { overflow-wrap: anywhere; }
+.uprow.q-err { grid-template-columns: minmax(0, 1fr) auto; }
 .bks-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); }
 .bks-note p { flex: 1 1 280px; margin: 0; }
 /* Secrets in backups card. */
@@ -1076,6 +1090,9 @@ tr.row-off td { color: var(--muted); }
 .loc-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
 .loc-now code { overflow-wrap: anywhere; }
 @media (pointer: coarse) { .bk-crumb, .bk-here, .bk-open, .bk-flat { min-height: 44px; } }
+/* On a phone the date column is gone, so the date stands under the name. */
+.fold-when { display: none; }
+@media (max-width: 560px) { .fold-when { display: block; padding-left: 26px; } }
 @media (max-width: 560px) { .bk-tbl .col-mod { display: none; } .bk-where > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .bk-browse .tbl-wrap { margin: 0; padding: 0; }
 
@@ -1286,6 +1303,8 @@ tr.row-off td { color: var(--muted); }
 .urow:first-child { border-top: 0; }
 /* Names wrap and are not cut off: two folders that start the same must still be distinguishable on a phone. */
 .urow-name { overflow-wrap: anywhere; }
+.urow-open { text-align: left; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .urow-open { min-height: 44px; } }
 .urow-track { height: 8px; border-radius: 999px; background: var(--raised); overflow: hidden; }
 .urow-fill { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
 .urow-size { text-align: right; font-variant-numeric: tabular-nums; }

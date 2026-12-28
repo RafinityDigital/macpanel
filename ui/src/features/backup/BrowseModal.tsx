@@ -10,7 +10,8 @@ import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import CopyPath from "./CopyPath";
 import { crumbsOf, joinPath, parseExtract, type LsArchive, type LsEntry, type LsResponse } from "./model";
 
-type Part = "developer" | "dotfiles";
+type Part = "developer" | "folders" | "dotfiles";
+const PART_LABEL: Record<Part, string> = { developer: "ops.bk.devFolder", folders: "ops.bkf.title", dotfiles: "ops.bk.dotfiles" };
 
 /**
  * The contents of an archive are read folder by folder. A result is always tied to the (backup, part, folder) that was requested: while a new folder loads,
@@ -34,7 +35,8 @@ function useListing(name: string, part: Part, prefix: string) {
   return { data: cur?.data ?? null, error: cur?.error ?? "", loading: cur === null, reload: () => { setRes(null); setTick((n) => n + 1); } };
 }
 
-export default function BrowseModal({ name, onClose }: { name: string; onClose: () => void }) {
+/** `extra`: this backup holds extra folders. */
+export default function BrowseModal({ name, extra = false, onClose }: { name: string; extra?: boolean; onClose: () => void }) {
   const t = useT();
   const [part, setPart] = useState<Part>("developer");
   const [prefix, setPrefix] = useState("");
@@ -83,9 +85,9 @@ export default function BrowseModal({ name, onClose }: { name: string; onClose: 
           </dl>
         )}
         <div className="seg" role="group" aria-label={t("ops.bk.section")}>
-          {(["developer", "dotfiles"] as const).map((p) => (
+          {(["developer", ...(extra ? ["folders" as const] : []), "dotfiles"] as const).map((p) => (
             <button key={p} type="button" className={`seg-btn ${part === p ? "on" : ""}`} aria-pressed={part === p} onClick={() => { setPart(p); go(""); }}>
-              {p === "developer" ? t("ops.bk.devFolder") : t("ops.bk.dotfiles")}
+              {t(PART_LABEL[p])}
             </button>
           ))}
         </div>

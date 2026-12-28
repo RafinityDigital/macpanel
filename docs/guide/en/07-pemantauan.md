@@ -61,7 +61,8 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
 | Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
-| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, or the offsite copy has a problem |
+| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, the offsite copy has a problem, or a backup failed its restore test (important) |
+| Git repositories | Commits have been on this Mac only for more than 7 days |
 | Connectivity | Tailscale is stopped or offline for 2 minutes (important), the internet is down for 3 minutes, the internet is slow (average above 300 ms), or `.lab` names go unanswered for 2 minutes |
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
@@ -167,7 +168,7 @@ The **Stop** button (SIGTERM, after retyping the process name) is only there for
 At the top of this tab you choose *All disks*, *Internal*, or one of the external disks that are mounted now:
 
 - **All disks**: usage of every disk (internal, external, network), whether it is an SSD or HDD, and its almost-full status. **View contents**, or **View contents and clean up** for the internal disk, opens that disk. Disks that were analyzed before but are not mounted now are named. macOS system volumes are hidden. From Terminal: `lab sys volumes`.
-- **Internal**: folder usage on the Mac and cleanup.
+- **Internal**: folder usage on the Mac and cleanup. Click a folder name to see what is in it: the size of each part, when it last changed, and for apps when they were last opened. **Look in the home folder** starts at `~`. This page only counts, deletes nothing, and is for admins only. A `≥` means that macOS refused part of it or time ran out. From Terminal: `lab sys folder <folder>`.
 - **An external disk**: a **Folders** tab (usage of each top-level folder and its share of used space) and a **Large files** tab (200 MB and up, searchable, the path can be copied). The contents are analyzed in the background with **Analyze now** (3 minutes at most) and the result is saved. The panel only reads; if time runs out the result is marked incomplete. Network disks and disk images are not scanned. From Terminal: `lab sys vol scan /Volumes/<name>` and `lab sys vol last`.
 
 #### Cleaning up the internal disk
@@ -254,6 +255,9 @@ Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and
 From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
+
+### macOS updates
+When macOS has found a new version of itself, this page shows it at the very top. The panel only tells you and does not install it, because that needs the Mac password and a restart. Install it in **System Settings > General > Software Update**, preferably after a backup. macOS decides when it checks.
 
 ### Automatic updates
 The **Automatic updates** card above the list is off by default. When on, this Mac checks for updates every week (Sunday 04:00 by default) or every day and installs the safe ones only. **Only notify me** checks without installing anything.

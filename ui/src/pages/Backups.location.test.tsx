@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 
 type R = { name: string; at: number; size: number; files: string[]; loc: string; available: boolean };
 const D = 86400;
@@ -23,6 +23,9 @@ vi.mock("../api", () => ({
     if (u === "/api/backups") return list;
     if (u === "/api/backups/locations") return locsReply;
     if (u === "/api/backups/config") return { time: "02:30", keep: 4, days: 0, extra_days: 0, enabled: true, every_days: 7 };
+    if (u === "/api/backups/folders") return { folders: [], max: 20 };
+    if (u === "/api/restore/drill") return { every: 7, last: null, running: false };
+    if (u === "/api/repos") return { at: 1, repos: [], roots: [] };
     if (u === "/api/backups/secrets") return { key: "", ok: false, installed: true };
     if (u === "/api/backups/extras") return { db: { count: 0, kb: 0, oldest: 0 }, restore: { count: 0, kb: 0, oldest: 0 }, retired: { kb: 0, note: "" } };
     return {};
@@ -37,7 +40,7 @@ vi.mock("../api", () => ({
 }));
 vi.mock("../jobs", async (orig) => ({ ...(await orig<typeof import("../jobs")>()), trackJob: (_i: number, _l: string, cb: (j: { status: string; output: string }) => void) => { jobCb = cb; } }));
 
-import Backups from "./Backups";
+import { renderBackups } from "./backups.testkit";
 
 const table = () => document.querySelector("table.tbl") as HTMLTableElement;
 const rows = () => [...table().querySelectorAll("tbody tr")] as HTMLTableRowElement[];
@@ -45,9 +48,9 @@ const box = (r: HTMLTableRowElement) => r.querySelector("input[type=checkbox]") 
 const load = async (l: typeof list, lr: ReturnType<typeof locs>) => {
   list = l;
   locsReply = lr;
-  render(<Backups />);
+  renderBackups();
   await waitFor(() => expect(document.querySelector("table.tbl tbody tr")).toBeTruthy());
-  await waitFor(() => expect(document.querySelectorAll("input[type=radio]").length).toBe(2));
+  await act(async () => {}); // the locations have been read as well
 };
 const alertsText = () => [...document.querySelectorAll(".alert")].map((a) => a.textContent).join(" | ");
 

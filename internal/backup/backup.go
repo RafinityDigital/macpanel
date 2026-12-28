@@ -246,7 +246,7 @@ func bkPathOK(p string) bool {
 	return true
 }
 
-func bkPart(p string) bool { return p == "developer" || p == "dotfiles" }
+func bkPart(p string) bool { return p == "developer" || p == "folders" || p == "dotfiles" }
 
 func BackupCfgGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	res := a.RunLab([]string{"backup", "config", "get"}, "")

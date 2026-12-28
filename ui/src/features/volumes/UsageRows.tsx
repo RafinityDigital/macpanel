@@ -1,4 +1,5 @@
 import { fmtBytes } from "../../lib";
+import { useT } from "../../i18n";
 
 /**
  * The same size list for folders on the internal disk, external disks, folders that are only displayed, and memory users.
@@ -9,11 +10,15 @@ export default function UsageRows({
   rows,
   used,
   label,
+  onOpen,
 }: {
-  rows: { name: string; bytes: number; size?: string }[];
+  /** `path`: the folder behind the row; with `onOpen` its name becomes a button that shows what is in it. */
+  rows: { name: string; bytes: number; size?: string; path?: string }[];
   used: number;
   label: string;
+  onOpen?: (path: string) => void;
 }) {
+  const t = useT();
   const max = Math.max(1, ...rows.map((r) => r.bytes));
   const share = used > 0;
   return (
@@ -23,7 +28,11 @@ export default function UsageRows({
         return (
           <li key={r.name} className="urow">
             <span className={share ? "urow-name mono" : "urow-name"}>
-              {r.name}
+              {onOpen && r.path ? (
+                <button type="button" className="linklike urow-open" onClick={() => onOpen(r.path!)}>
+                  {r.name}<span className="sr"> {t("system.fold.look")}</span>
+                </button>
+              ) : r.name}
             </span>
             <span className="urow-track" aria-hidden="true">
               <span

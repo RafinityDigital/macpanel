@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../i18n";
 
 const now = Math.floor(Date.now() / 1000);
@@ -15,6 +15,9 @@ vi.mock("../api", () => ({
     if (u === "/api/backups") return { backups, active: "internal", offsite: true };
     if (u === "/api/backups/locations") return { active: "internal", locations: [] };
     if (u === "/api/backups/config") return cfg;
+    if (u === "/api/backups/folders") return { folders: [], max: 20 };
+    if (u === "/api/restore/drill") return { every: 7, last: null, running: false };
+    if (u === "/api/repos") return { at: 1, repos: [], roots: [] };
     if (u === "/api/backups/secrets") return { key: "", ok: false, installed: true };
     if (u === "/api/backups/extras") return { db: { count: 0, kb: 0, oldest: 0 }, restore: { count: 0, kb: 0, oldest: 0 }, retired: { kb: 0, note: "" } };
     if (u.startsWith("/api/backups/prune-preview")) return { keep: 1, days: 0, kept: 1, remove: [{ name: "b2", reason: "melebihi 1 backup terakhir", kb: 10 }, { name: "b3", reason: "lebih tua dari 30 hari", kb: 10 }] };
@@ -35,13 +38,21 @@ vi.mock("../jobs", async (orig) => ({
   useTrackedJobs: () => tracked,
 }));
 
-import Backups from "./Backups";
+import { openTab, renderBackups } from "./backups.testkit";
 
 const card = (h: RegExp) => screen.getByRole("heading", { name: h }).closest("section") as HTMLElement;
 const show = async () => {
-  render(<Backups />);
+  renderBackups();
   await waitFor(() => expect(document.querySelector("table.tbl tbody tr")).toBeTruthy());
+};
+const schedule = async () => {
+  await openTab("isi");
   await within(card(/^Jadwal|^Schedule/)).findByRole("checkbox");
+  return document.querySelector<HTMLInputElement>("input[type=number][max='60']")!;
+};
+const cleanup60 = async () => {
+  await openTab("bersihkan");
+  return waitFor(() => { const i = document.querySelector<HTMLInputElement>("input[type=number][max='60']"); expect(i).toBeTruthy(); return i!; });
 };
 
 describe("forms on the Backups page", () => {
@@ -50,9 +61,8 @@ describe("forms on the Backups page", () => {
 
   it("a number can be cleared and filled in again; the old value does not come back while typing", async () => {
     await show();
-    const keeps = [...document.querySelectorAll<HTMLInputElement>("input[type=number][max='60']")];
-    expect(keeps).toHaveLength(2);
-    for (const k of keeps) {
+    for (const open of [schedule, cleanup60]) {
+      const k = await open();
       fireEvent.change(k, { target: { value: "" } });
       expect(k.value).toBe("");
       fireEvent.change(k, { target: { value: "12" } });
@@ -62,10 +72,11 @@ describe("forms on the Backups page", () => {
 
   it("a saved schedule is used by the Clean up old backups card right away", async () => {
     await show();
-    const [sched, clean] = [...document.querySelectorAll<HTMLInputElement>("input[type=number][max='60']")];
+    const sched = await schedule();
     fireEvent.change(sched, { target: { value: "3" } });
     fireEvent.submit(sched.closest("form")!);
     await waitFor(() => expect(posts.map((p) => p.u)).toEqual(["/api/backups/config"]));
+    const clean = await cleanup60();
     await waitFor(() => expect(clean.value).toBe("3"));
   });
 
@@ -98,7 +109,8 @@ describe("forms on the Backups page", () => {
   it("English: the preview reasons and the confirmation word are translated too", async () => {
     setLang("en");
     await show();
-    fireEvent.click(screen.getByRole("button", { name: /Preview/ }));
+    await openTab("bersihkan");
+    fireEvent.click(await screen.findByRole("button", { name: /Preview/ }));
     await screen.findByText("beyond the 1 most recent");
     expect(screen.getByText("older than 30 days")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Delete 2/ }));

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../../i18n";
 import type { SecretsState } from "./SecretsCard";
 
@@ -22,6 +22,9 @@ let tracked: { status: string; action: string; label: string }[];
 vi.mock("../../api", () => ({
   get: async (u: string) => {
     if (u === "/api/backups") return { backups, active: "/Volumes/Arsip", offsite: true };
+    if (u === "/api/backups/folders") return { folders: [], max: 20 };
+    if (u === "/api/restore/drill") return { every: 7, last: null, running: false };
+    if (u === "/api/repos") return { at: 1, repos: [], roots: [] };
     if (u === "/api/backups/secrets") { if (secrets instanceof Error) throw secrets; return secrets; }
     if (u === "/api/backups/locations") return { active: "/Volumes/Arsip", locations: [] };
     if (u === "/api/backups/config") return { time: "03:00", keep: 7, days: 0, extra_days: 0, enabled: true, every_days: 1 };
@@ -35,12 +38,18 @@ vi.mock("../../api", () => ({
 }));
 vi.mock("../../jobs", async (orig) => ({ ...(await orig<typeof import("../../jobs")>()), trackJob: (_: number, __: string, cb: typeof done) => { done = cb; }, useTrackedJobs: () => tracked }));
 
-import Backups from "../../pages/Backups";
+import { openTab, renderBackups, Routed } from "../../pages/backups.testkit";
 
 const ON: SecretsState = { key: "age1ql3z7hjy54pw…mcac8p", ok: true, installed: true };
 const card = () => screen.getByRole("heading", { name: "Rahasia di backup" }).closest("section") as HTMLElement;
-const last = () => screen.getByRole("heading", { name: "Backup terakhir" }).closest("section") as HTMLElement;
-const open = async (sub = "") => { render(<Backups sub={sub} />); await waitFor(() => { expect(card().querySelector(".chip")).not.toBeNull(); expect(last().querySelector("dl")).not.toBeNull(); }); return card(); };
+/** The Latest backup card, on the Status tab. */
+const last = async () => {
+  await openTab("status");
+  const c = () => screen.getByRole("heading", { name: "Backup terakhir" }).closest("section") as HTMLElement;
+  await waitFor(() => expect(c().querySelector("dl")).not.toBeNull());
+  return c();
+};
+const open = async (sub = "isi") => { renderBackups(sub); await waitFor(() => expect(card().querySelector(".chip")).not.toBeNull()); return card(); };
 const field = () => within(card()).getByLabelText(/^Kunci publik/) as HTMLTextAreaElement;
 const paste = (v: string) => fireEvent.change(field(), { target: { value: v } });
 const btn = (name: string | RegExp, el: HTMLElement = card()) => within(el).getByRole("button", { name }) as HTMLButtonElement;
@@ -64,8 +73,8 @@ describe("Secrets in backups card", () => {
     expect(c.textContent).toContain(".env");
     expect(c.textContent).toContain("age-keygen -o kunci-backup.txt");
     expect(c.textContent).toMatch(/komputer lain/i);
-    expect(last().textContent).toContain("Tidak ikut, karena kunci enkripsinya belum diatur");
-    expect(within(last()).getByRole("link", { name: "Cara mengaturnya" }).getAttribute("href")).toBe("#/backup/rahasia");
+    expect((await last()).textContent).toContain("Tidak ikut, karena kunci enkripsinya belum diatur");
+    expect(within(await last()).getByRole("link", { name: "Cara mengaturnya" }).getAttribute("href")).toBe("#/backup/rahasia");
   });
 
   it("a pasted private key is never sent, does not stay on the page, and the reason is given", async () => {
@@ -112,15 +121,16 @@ describe("Secrets in backups card", () => {
     secrets = ON;
     await open();
     expect(card().textContent).toMatch(/tetap tanpa \.env/);
-    expect(last().textContent).not.toContain("belum diatur");
+    expect((await last()).textContent).not.toContain("belum diatur");
     onPost = () => ({ job: 7 });
+    await openTab("isi");
     fireEvent.click(btn("Jalankan backup sekarang"));
     await waitFor(() => expect(posts).toEqual([["/api/backups/run", {}]]));
     expect(btn("Berjalan…").disabled).toBe(true);
     backups = [row("b", ["secrets.tar.gz.age"]), row("a")];
     await act(async () => done!({ status: "ok", output: "" }));
     await waitFor(() => expect(within(card()).queryByRole("button", { name: /backup sekarang|Berjalan/ })).toBeNull());
-    expect(last().textContent).toContain("Ikut, dalam arsip terenkripsi");
+    expect((await last()).textContent).toContain("Ikut, dalam arsip terenkripsi");
   });
 
   it("changing the key: old backups still need the old key, then a backup with the new key is offered", async () => {
@@ -166,7 +176,8 @@ describe("Secrets in backups card", () => {
     secrets = { ...ON, installed: false };
     await open();
     expect(card().querySelector(".chip-ok")).toBeNull();
-    expect(last().textContent).toContain("program age belum terpasang");
+    expect((await last()).textContent).toContain("program age belum terpasang");
+    await openTab("isi");
     expect(within(card()).queryByRole("button", { name: /backup sekarang/ })).toBeNull(); // a backup now would not include the secrets either
     onPost = () => ({ job: 3 });
     fireEvent.click(btn("Pasang age"));
@@ -185,11 +196,11 @@ describe("Secrets in backups card", () => {
   it("an install started before this page was opened: cannot be started twice, and its end shows up here", async () => {
     secrets = { ...ON, installed: false };
     tracked = [{ status: "berjalan", action: "backup_secrets_tool age", label: "x" }];
-    const view = render(<Backups />);
+    const view = renderBackups("isi");
     await waitFor(() => expect(btn("Memasang…").disabled).toBe(true));
     secrets = ON;
     tracked = [{ ...tracked[0], status: "ok" }];
-    view.rerender(<Backups sub="" />);
+    view.rerender(<Routed />);
     await waitFor(() => expect(within(card()).getByText("Aktif")).toBeTruthy());
   });
 
@@ -198,12 +209,12 @@ describe("Secrets in backups card", () => {
     Element.prototype.scrollIntoView = function (this: Element) { seen.push(this.id); };
     await open();
     expect(seen).toEqual([]);
-    fireEvent.click(within(last()).getByRole("link", { name: "Cara mengaturnya" }));
-    expect(seen).toEqual(["bk-rahasia"]);
-    cleanup();
-    await open("rahasia");
-    expect(new Set(seen)).toEqual(new Set(["bk-rahasia"]));
-    expect(seen.length).toBeGreaterThan(1);
+    for (const times of [1, 2]) {
+      fireEvent.click(within(await last()).getByRole("link", { name: "Cara mengaturnya" }));
+      await waitFor(() => expect(card().querySelector(".chip")).not.toBeNull());
+      expect(new Set(seen)).toEqual(new Set(["bk-rahasia"]));
+      expect(seen.length).toBeGreaterThanOrEqual(times);
+    }
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
@@ -212,16 +223,15 @@ describe("Secrets in backups card", () => {
     await open();
     expect(within(card()).getByText("Kunci rusak").className).toContain("chip-bad");
     expect(field()).toBeTruthy();
-    expect(last().textContent).toContain("rusak");
+    expect((await last()).textContent).toContain("rusak");
   });
 
   it("the state could not be read: says so instead of 'not set up'", async () => {
     secrets = new Error("PUTUS");
-    render(<Backups />);
+    renderBackups("isi");
     await waitFor(() => expect(card().textContent).toContain("PUTUS"));
-    await waitFor(() => expect(last().querySelector("dl")).not.toBeNull());
     expect(card().textContent).not.toContain("Belum diatur");
-    expect(last().textContent).not.toContain("belum diatur");
+    expect((await last()).textContent).not.toContain("belum diatur");
   });
 
   it("a read-only account sees the state but cannot change it", async () => {
@@ -240,7 +250,7 @@ describe("Secrets in backups card", () => {
     setLang("en");
     for (const s of [{ key: "", ok: false, installed: true }, ON, { ...ON, installed: false }, { ...ON, ok: false }]) {
       secrets = s;
-      render(<Backups />);
+      renderBackups("isi");
       const c = (await screen.findByRole("heading", { name: "Secrets in backups" })).closest("section")!;
       await waitFor(() => expect(c.querySelector(".chip")).not.toBeNull());
       expect(c.textContent).not.toMatch(/ops\.|kunci|cadangan/);

@@ -35,7 +35,7 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 - **PHP:** 8.2 and newer side by side, PECL extensions with on/off switches, FPM pool settings, a default version for the terminal, Composer.
 - **Other runtimes:** Node, Go, Python and pnpm via mise.
 - **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL (5432): install, create, dump, restore, extra users with limited privileges, root passwords, and server settings for MariaDB and MySQL. Major version changes are rehearsed on a copy first and roll back on failure. Redis browser and settings.
-- **Workers and cron:** a supervisor and crontab replacement on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to 5-field cron. Edit and pause them, see when each one ran and what a failed run printed, and get an alert when one fails.
+- **Workers and cron:** a supervisor and crontab replacement on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to 5-field cron. Edit and pause them, see when each one ran and what a failed run printed, and get an alert when one fails. For Laravel sites, failed queue jobs can be read and tried again.
 - **Docker (optional):** Colima with an app catalog, updates for catalog apps, containers, images and Compose projects. A policy rejects privileged containers, host networking, `docker.sock` and ports outside `127.0.0.1`.
 
 **The Mac itself**
@@ -43,9 +43,9 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 - **Monitoring:** CPU, GPU, memory, disk, temperatures, fans, power, bandwidth and connectivity with 7 days of history. Alerts in the panel and, optionally, on your phone through ntfy or Telegram.
 - **Network:** which services are open to the home network, port blocking, SSH login check, `.lab` DNS check, encrypted DNS, Tailscale status.
 - **Proxy:** send traffic through a Trojan/VLESS/VMess/Shadowsocks/Hysteria2 account or subscription, Tor, Cloudflare WARP or your own proxy, for apps that follow the macOS proxy or for all apps. Strict mode holds traffic when the connection dies.
-- **Backups:** schedule, retention, an internal or external disk, `age`-encrypted secrets, and restore of sites, databases, workers and cron jobs on a new Mac, or of one site on the same Mac.
+- **Backups:** schedule, retention, an internal or external disk, extra folders of your own, `age`-encrypted secrets, and restore of sites, databases, workers and cron jobs on a new Mac, or of one site on the same Mac. A backup is restored into a temporary place every week to prove that it works, and git commits that were never pushed are listed.
 - **Updates:** MacPanel itself with one button, and Homebrew packages, runtimes, npm apps and Docker apps with a plan before anything changes. Automatic updates for safe command-line tools exist and are off by default.
-- **Housekeeping:** disk cleanup, memory and swap, external disks, Homebrew package removal, staged uninstall.
+- **Housekeeping:** disk cleanup, what is inside a large folder and when it was last used, memory and swap, external disks, Homebrew package removal, staged uninstall.
 
 **Access and automation**
 - **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log. Roles: admin, operator (only the sites and databases you pick) and read-only.

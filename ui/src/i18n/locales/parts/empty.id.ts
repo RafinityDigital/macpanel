@@ -103,5 +103,14 @@ const m: Record<string, string> = {
   "empty.connections.d": "Tambahkan akun atau langganan proxy, Tor, Cloudflare WARP, atau alamat proxy sendiri untuk mengganti IP keluar.",
   "empty.bc.t": "Tidak ada yang perlu dihapus",
   "empty.dp.d": "Tambahkan composer.json, package.json, atau repo git di folder proyek agar langkah deploy muncul.",
+  "empty.bkf.t": "Belum ada folder tambahan",
+  "empty.bkf.d": "Berkas di luar MacPanel dan ~/Developer belum punya salinan dari backup ini.",
+  "empty.bkf.none.t": "Tidak ada folder di dalamnya",
+  "empty.bkf.none.d": "Kembali lewat jalur di atas, lalu pilih folder ini dari daftarnya.",
+  "empty.repo.t": "Belum ada repo git",
+  "empty.repo.d": "Repo di folder situs, ~/Developer, dan folder tambahan di backup akan muncul di sini.",
+  "empty.repo.ok.t": "Semua commit sudah terkirim",
+  "empty.q.t": "Tidak ada job gagal",
+  "empty.q.err.t": "Tidak ada error di log aplikasi",
 };
 export default m;

@@ -7,6 +7,7 @@ Setiap backup berisi:
 - dump seluruh database MariaDB, MySQL, dan PostgreSQL. Mesin yang belum dipasang dilewati; mesin yang sedang mati tidak ikut (lihat "Jadwal dan retensi");
 - dump database dari container PostgreSQL aplikasi Docker (nama berakhiran `-postgres-N`), bila Docker sedang berjalan. Bila Docker mati padahal datanya mungkin berubah sejak backup terakhir yang memuatnya, backup ditandai **Sebagian** dengan nama aplikasinya;
 - berkas konfigurasi pribadi (dotfiles) dan kunci publik SSH;
+- folder tambahan yang Anda pilih sendiri (`folders.tar.gz`, lihat di bawah);
 - salinan database panel;
 - `manifest.json`: daftar paket Homebrew, runtime, ekstensi PHP, layanan, situs, dan worker;
 - `config.tar.gz`: php.ini, pool PHP, my.cnf, dnsmasq, dan LaunchAgent. Berkas konfigurasi yang tampak memuat rahasia tidak ikut dan namanya disebut di manifest;
@@ -14,8 +15,29 @@ Setiap backup berisi:
 
 Yang sengaja tidak ikut: kunci privat SSH, kunci deploy Git, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
 
+## Folder tambahan
+MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents/kerja`, buka tab **Isi dan jadwal**, kartu **Folder tambahan**, lalu **Tambah folder**. Folder itu ikut mulai backup berikutnya.
+
+- Paling banyak 20 folder, semuanya di dalam folder rumah. Folder sistem, folder tersembunyi, dan `Library` ditolak karena bisa memuat kunci dan kata sandi.
+- Aturannya sama dengan situs: `node_modules` dan hasil build dilewati, sedangkan `.env` hanya masuk ke arsip rahasia yang terenkripsi.
+- Tiap backup menyalin seluruh isinya lagi. Kartu itu menyebut ukuran per backup dan paling banyak berapa untuk semua backup yang disimpan.
+- Untuk `Documents`, `Desktop`, dan `Downloads`, macOS bertanya sekali di layar Mac apakah panel boleh membacanya.
+- Folder yang dipindah atau diganti namanya ditandai **Tidak ikut**. Backup tetap berjalan dan menyebutnya di log.
+- Mengambilnya kembali: **Jelajahi** pada barisnya di daftar backup, lalu pilih **Folder tambahan**.
+- Dari Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/kerja`, `lab backup folders remove ~/Documents/kerja`.
+
+## Uji pulih otomatis
+Checksum yang cocok hanya berarti berkasnya tidak berubah. Kartu **Uji pulih** di tab **Status** membuktikan lebih dari itu: backup dipulihkan sungguhan ke tempat sementara di Mac ini, isinya dihitung, lalu semuanya dibuang.
+
+- Tiap situs dibongkar dan berkasnya dihitung. Tiap dump dimuat ke server database baru yang terpisah, lalu database dan tabelnya dicocokkan dengan isi dump. Database panel dibuka dan diperiksa. Situs dan database yang sedang dipakai tidak disentuh.
+- Berjalan sendiri setelah backup terjadwal, tiap 7 hari. Jaraknya bisa diganti menjadi 14 atau 30 hari, atau dimatikan. **Uji backup terbaru** menjalankannya sekarang.
+- Yang tidak bisa dibuktikan disebut apa adanya: arsip rahasia butuh kunci `age` milik Anda, dan dump aplikasi Docker hanya diperiksa keutuhannya.
+- Bila ada bagian yang gagal, muncul peringatan penting. Backup berikutnya langsung diuji lagi.
+- Butuh ruang kosong sementara sebesar isi backup. Bila kurang, atau disk backup terlepas di tengah jalan, uji berhenti dan alasannya tampil di kartu. Itu tidak dihitung sebagai backup yang gagal.
+- Dari Terminal: `lab restore drill`, dan `lab restore drill --every 14` untuk jaraknya (0 = mati).
+
 ## Rahasia terenkripsi (opsional, sangat disarankan)
-Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya. Atur di kartu **Rahasia di backup** (halaman Backup):
+Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya. Atur di halaman Backup, tab **Isi dan jadwal**, kartu **Rahasia di backup**:
 
 1. Di komputer lain (bukan Mac ini), pasang `age`, lalu jalankan `age-keygen -o kunci-backup.txt`. Simpan isi berkas itu di pengelola kata sandi atau tempat aman lain di luar Mac ini. Itu kunci privatnya: jangan kirim isinya ke siapa pun, termasuk ke chat.
 2. Salin baris `Public key: age1...` (kunci publik aman dibagikan), tempel di kartu itu, lalu tekan **Simpan kunci**. Kunci privat yang salah tempel ditolak di browser dan tidak pernah dikirim. Kunci publik yang hurufnya hilang atau berubah juga ditolak.
@@ -32,7 +54,7 @@ Setelah aktif:
 Tanpa kunci publik, langkah ini dilewati dengan pesan jelas di log; tidak ada rahasia yang disimpan dalam teks biasa.
 
 ## Lokasi backup (satu lokasi, bisa dipilih)
-Backup ditulis ke **satu lokasi** dalam satu waktu. Di kartu **Lokasi backup** (halaman Backup) Anda memilih antara disk internal dan disk eksternal apa pun yang sedang terpasang. Daftar diambil dari sistem (bukan daftar tetap), lengkap dengan format dan sisa ruangnya, jadi disk baru muncul sendiri.
+Backup ditulis ke **satu lokasi** dalam satu waktu. Di tab **Isi dan jadwal**, kartu **Lokasi backup**, Anda memilih antara disk internal dan disk eksternal apa pun yang sedang terpasang. Daftar diambil dari sistem (bukan daftar tetap), lengkap dengan format dan sisa ruangnya, jadi disk baru muncul sendiri.
 
 - **Disk internal bukan backup sungguhan**: bila Mac rusak atau hilang, backup ikut hilang. Panel memberi peringatan saat Anda memilihnya. Pilih disk eksternal bila ada.
 - **Format exFAT, FAT, dan NTFS tidak punya izin berkas.** Backup berisi dump database, jadi siapa pun yang mencolok disk itu ke komputer lain bisa membacanya. Panel memperingatkan format ini. APFS (sebaiknya terenkripsi) lebih aman.
@@ -53,7 +75,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Panel baru menyatakan offsite aman bila salinan terakhir lolos verifikasi, berumur kurang dari 14 hari, dan masih ada di disk. Bila disk belum dicolok atau penyalinan gagal, muncul **peringatan** di panel, bukan diam-diam.
 
 ## Jadwal dan retensi
-- Backup otomatis dijalankan oleh launchd. Di halaman **Backup** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
+- Backup otomatis dijalankan oleh launchd. Di tab **Isi dan jadwal** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
 - Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login.
 - **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama mesin yang tidak ikut. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
 - Dari Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
@@ -61,10 +83,25 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
 
 ## Halaman Backup
+| Tab | Isi |
+|---|---|
+| Status | Backup terakhir, uji pulih, dan daftar backup |
+| Isi dan jadwal | Lokasi, folder tambahan, rahasia, jadwal, dan retensi |
+| Bersihkan | Hapus backup lama, dump, dan hasil ekstrak |
+| Repo git | Commit yang belum terkirim ke server |
+
 - Kartu **Backup terakhir** menyebut kapan dan di disk mana backup terakhir dibuat, jadwalnya, dan apakah `.env` dan kata sandi ikut. Keadaannya **Bisa dibaca**, **Terlambat**, **Sebagian**, **Disk tidak terpasang**, atau **Satu disk dengan datanya**.
 - Lihat daftar arsip dan ukurannya.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Bila daftarnya berubah sejak pratinjau, tidak ada yang dihapus dan pratinjaunya diminta ulang. Hanya berkas berpola dump atau ekstrak yang dihapus.
 - **Pulihkan dari backup**: untuk mengembalikan satu situs (lihat di bawah) atau pindah ke Mac baru (langkahnya ada di bab Pasang ulang). Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda.
+
+### Repo git: commit yang belum terkirim
+Tab **Repo git** menampilkan proyek yang punya commit, perubahan, atau stash yang hanya ada di Mac ini. Panel memeriksa folder situs, `~/Developer`, dan folder tambahan di backup, beberapa kali sehari. Ia hanya membaca data git di Mac ini: tidak menghubungi server dan tidak mengirim apa pun.
+
+- Commit yang menunggu lebih dari 7 hari muncul di **Peringatan**. Untuk repo yang memang dibiarkan, tekan **Jangan ingatkan**.
+- **Hanya di Mac ini** berarti repo itu belum punya alamat server.
+- Mengirimnya tetap Anda lakukan sendiri, dengan `git push` atau dari editor.
+- Dari Terminal: `lab repos scan`.
 
 ### Mengembalikan satu situs atau database
 Untuk situs yang rusak atau data yang terhapus, di Mac yang sama:
@@ -92,4 +129,4 @@ Kartu **Versi yang disimpan** di halaman yang sama memasang kembali versi sebelu
 - Berkas `._nama` (metadata macOS) disembunyikan dari daftar, tetapi tetap ikut saat folder induknya diekstrak.
 
 ## Penting
-Bila lokasi backup adalah disk internal, backup disimpan di disk yang sama dengan data. Itu melindungi dari salah hapus, tetapi **bukan** dari kerusakan disk atau kehilangan perangkat. Pilih disk eksternal di kartu **Lokasi backup**, dan uji pemulihan secara berkala (**Pulihkan dari backup**, tombol **Periksa backup**).
+Bila lokasi backup adalah disk internal, backup disimpan di disk yang sama dengan data. Itu melindungi dari salah hapus, tetapi **bukan** dari kerusakan disk atau kehilangan perangkat. Pilih disk eksternal di kartu **Lokasi backup**, dan biarkan **Uji pulih** menyala. Pemulihan ke Mac lain tetap perlu Anda coba sendiri.

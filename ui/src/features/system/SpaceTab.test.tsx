@@ -15,6 +15,7 @@ vi.mock("../../api", () => ({
     return {};
   },
   post: async () => ({ job: 1 }),
+  getRole: () => "admin",
   errText: (e: unknown) => String(e),
 }));
 vi.mock("../../jobs", () => ({ trackJob: () => {} }));
