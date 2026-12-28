@@ -21,6 +21,7 @@ While something is still open, the **Start here** card at the top of the **Overv
 |---|---|---|
 | Overview | Overview | Overall status: CPU, memory, disk, network, services |
 | Overview | Monitor | 1-hour, 24-hour, and 7-day charts, temperatures and fans, memory pressure, SSD health, top processes, bandwidth |
+| Overview | Analytics | Visits to all sites: page views, visitors, sources, countries, browsers, and bots; how long visit logs are kept |
 | Manage | Websites | Add, pause, delete, and configure sites |
 | Manage | Apps | Services and optional apps |
 | Manage | Databases | MariaDB, MySQL, PostgreSQL, Redis |
@@ -33,6 +34,7 @@ While something is still open, the **Start here** card at the top of the **Overv
 | System | Activity | Action history |
 | System | Settings | Panel name, local domain, appearance, phone notifications and the weekly summary, alert thresholds, API tokens, installation health, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
+| System | WAF | Suspicious requests, the block list, and the rules per site |
 | System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
 

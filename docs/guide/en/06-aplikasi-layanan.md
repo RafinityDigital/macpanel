@@ -25,7 +25,7 @@ The **Install** button installs the app. Those with a web page are opened throug
 | Memcached | In-memory cache |
 | 9Router | AI model router and proxy |
 | Apache | Web server for sites that need `.htaccess` (see below) |
-| Cloudflare Tunnel | Temporary public access per site (see below) |
+| Cloudflare Tunnel | Public access per site (see below) |
 | Docker (Colima) | Containers and the app catalog (see the Docker chapter) |
 
 9Router note: the dashboard uses a default password set by its author. 9Router refuses remote logins until that password is changed, so change it first from the machine itself at `http://127.0.0.1:20128` (from another computer: `ssh -L 20128:127.0.0.1:20128 <machine>`, then open `http://localhost:20128`). Account data is stored in `~/.9router` and is included in backups only when you have set an `age` key (see the Backups chapter).

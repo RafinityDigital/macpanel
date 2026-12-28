@@ -25,7 +25,7 @@ Tombol **Pasang** memasang aplikasinya. Yang punya halaman web dibuka lewat ngin
 | Memcached | Cache memori |
 | 9Router | Router dan proxy model AI |
 | Apache | Web server untuk situs yang butuh `.htaccess` (lihat di bawah) |
-| Cloudflare Tunnel | Akses publik sementara per situs (lihat di bawah) |
+| Cloudflare Tunnel | Akses publik per situs (lihat di bawah) |
 | Docker (Colima) | Container dan katalog aplikasi (lihat bab Docker) |
 
 Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router menolak login jarak jauh sampai kata sandi itu diganti, jadi ganti terlebih dulu dari mesin itu sendiri di `http://127.0.0.1:20128` (dari komputer lain: `ssh -L 20128:127.0.0.1:20128 <mesin>`, lalu buka `http://localhost:20128`). Data akun disimpan di `~/.9router` dan hanya ikut backup bila Anda memasang kunci `age` (lihat bab Backup).

@@ -4,7 +4,7 @@ const push: Record<string, string> = {
   "push.recovered.t": "MacPanel pulih: {title}",
   "push.recovered.d": "Peringatan ini sudah tidak aktif.",
   "push.test.t": "MacPanel: uji notifikasi",
-  "push.test.d": "Jika pesan ini sampai di ponsel, notifikasi berfungsi.",
+  "push.test.d": "Bila pesan ini sampai di ponsel, notifikasi berfungsi.",
   "push.auto.failed.t": "MacPanel: pembaruan otomatis gagal",
   "push.auto.done.t": "MacPanel: {n} alat diperbarui",
   "push.auto.done.t.one": "MacPanel: {n} alat diperbarui",

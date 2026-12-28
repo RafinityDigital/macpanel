@@ -24,9 +24,9 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 **Sites and code**
 - **Websites:** add sites from a new folder, an existing one, a Git repository or an app on a port; pause, clone and remove them; PHP version per site, rewrite rules, extra domains, basic auth and IP limits, `.env` editor, local HTTPS (mkcert) and logs. The nginx editor keeps versions and rolls back when `nginx -t` fails.
 - **Quick install:** Laravel, WordPress, Go, Python and Next.js projects with their site, database or worker.
-- **Statistics per site:** visits, visitors, response times, errors, and the slowest and failing pages, over 24 hours, 7 days or 30 days.
-- **Website analytics:** page views, visitors, sources, countries, browsers and bots for all sites and for each site, counted from the nginx log on your Mac. No script in your sites, no outside service. You choose how long logs are kept and can delete them.
+- **Website analytics:** page views, visitors, sources, countries, browsers, bots, response times, errors, and the slowest and failing pages, for all sites and for each site, from today up to 1 year. Counted from the nginx log on your Mac. No script in your sites, no outside service. You choose how long logs are kept and can delete them.
 - **Light WAF:** recognizes scanners and common attacks, blocks by IP address, browser name, page or country on all sites or on chosen ones, and limits how fast a visitor or a sign-in form may be used. Its rules only log until you switch a site to blocking.
+- **Error pages and maintenance mode:** when nginx refuses a visitor or an app does not answer, a readable page says so, in Indonesian or English, with a request number that you can look up. Per site you can use HTML of your own, or show visitors a maintenance page while your own devices still open the site.
 - **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, first-time Laravel setup, a deploy key for private repositories, and a GitHub webhook receiver. A failed deploy goes back by itself, and the last five can be undone.
 - **Local domain:** `.lab` by default; the suffix can be changed for all sites, with rollback.
 - **Public access (optional):** open one site to the internet through a Cloudflare Quick Tunnel, for a limited time or until you close it. See [SECURITY.md](SECURITY.md).

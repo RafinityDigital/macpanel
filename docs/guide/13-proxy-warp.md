@@ -207,7 +207,7 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 - **IPv6** ke internet ditolak, dan aplikasi beralih ke IPv4. Pengecualian: Cloudflare WARP membawa IPv6 sendiri.
 - **Cloudflare WARP** berpindah ke terowongan penuh selama Semua aplikasi menyala, karena proxy lokalnya hanya membawa TCP. Server Tailscale dikecualikan lebih dulu, dan bila Tailscale tetap terputus, penyalaannya dibatalkan. Koneksi antar perangkat Tailscale bisa lewat relay, jadi layar jarak jauh bisa terasa lebih lambat. Modenya kembali ke Proxy saat dimatikan. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
 - **DNS** milik macOS ikut lewat koneksi, jadi operator jaringan tidak bisa membaca atau membelokkannya. Nyalakan **DNS terenkripsi** di tab DNS: DNS otomatis dari router tetap ditanyakan ke router, di luar koneksi. Selama Cloudflare WARP yang dipakai, WARP sendiri yang menangani DNS (lewat Cloudflare) dan penyedia pilihan Anda dipakai lagi sesudahnya. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), mode ini menolak menyala dengan alasan itu.
-- **Mode WARP.** Bila yang dipilih koneksi lain dan aplikasi WARP terpasang, WARP harus dalam mode Proxy. Kalau tidak, mode ini menolak menyala, karena keduanya berebut rute.
+- **Mode WARP.** Bila yang dipilih koneksi lain dan aplikasi WARP terpasang, WARP harus dalam mode Proxy. Bila tidak, mode ini menolak menyala, karena keduanya berebut rute.
 - **Container Docker** keluar lewat proses di Mac, jadi seharusnya ikut. Buktikan dengan memeriksa IP dari dalam container.
 - **Cek IP** tidak bisa mengukur IP tanpa proxy selama mode ini menyala.
 

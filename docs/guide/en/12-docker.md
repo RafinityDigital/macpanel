@@ -76,13 +76,14 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 
 - **Install**: choose a version from the closed list in the manifest (versions are pinned, not `latest`), then the panel prepares the compose file and `.env`, downloads the image, starts the container, creates the nginx site, and tests that the app responds. If the network interrupts a download, the panel retries automatically. Installation runs in the background: it is safe to close or reload the page, and progress is visible in the job tray (bottom right corner) and in the **Activity** menu (see the Background jobs section in the Account and security chapter). Source-based apps (e.g. ScopeWeaver) fetch a release from GitHub and build it; that can take 10 to 20 minutes and about 3 GB.
 - **Remove**: the container and site are deleted, but the data, `.env`, and volumes are **kept** so it can be installed again quickly. Tick **Also delete all data** (you must retype the app id) to delete the volumes, image, and folder permanently.
+- **Update**: when there is a new release, the app appears on the **Updates** page, under the **Apps** filter. See Updating apps below.
 - An app that has stopped has a **Start** button. One that was removed with its data kept has a **Delete data** button.
 - API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel. For ScopeWeaver, also fill in the model name (`SCOPEWEAVER_LLM_MODEL`). After filling them in, restart from the Compose projects tab.
 - Only install security apps such as ScopeWeaver to test your own systems or ones you have written permission for.
 
 ### Updating apps
 
-The **Updates** page offers new releases of the installed catalog apps, on the Apps tab. For ScopeWeaver the version is read from its releases on GitHub; changes that are not released yet are not offered. For apps that use a ready-made image, the version follows the catalog, so a new one shows up after MacPanel itself is updated.
+The **Updates** page offers new releases of the installed catalog apps, under the **Apps** filter. For ScopeWeaver the version is read from its releases on GitHub; changes that are not released yet are not offered. For apps that use a ready-made image, the version follows the catalog, so a new one shows up after MacPanel itself is updated.
 
 1. The new version is built or downloaded first, while the old one keeps running.
 2. The app stops for a moment and its data is copied to `backup/docker-update` in the MacPanel folder. The last two copies of each app are kept.

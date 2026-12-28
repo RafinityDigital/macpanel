@@ -27,6 +27,7 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 |---|---|---|
 | Gambaran | Ringkasan | Status keseluruhan: CPU, memori, disk, jaringan, layanan |
 | Gambaran | Pantau | Grafik 1 jam, 24 jam, 7 hari, suhu dan kipas, tekanan memori, kesehatan SSD, proses teratas, bandwidth |
+| Gambaran | Analitik | Kunjungan ke semua situs: halaman dibuka, pengunjung, asal, negara, browser, dan bot; masa simpan log kunjungan |
 | Kelola | Website | Tambah, jeda, hapus, dan atur situs |
 | Kelola | Aplikasi | Layanan dan aplikasi opsional |
 | Kelola | Database | MariaDB, MySQL, PostgreSQL, Redis |
@@ -39,6 +40,7 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 | Sistem | Aktivitas | Riwayat aksi |
 | Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel dan ringkasan mingguan, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
+| Sistem | WAF | Permintaan mencurigakan, daftar blokir, dan aturan per situs |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
 
@@ -240,13 +242,13 @@ Klik nama situs untuk membuka tab:
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga riwayat dan pembatalan deploy, penyiapan Laravel, kunci deploy, dan webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
-| Publik | Akses publik sementara (lihat di bawah) |
+| Publik | Akses publik lewat internet, dengan atau tanpa batas waktu (lihat di bawah) |
 | Halaman | Mode perawatan dan halaman galat buatan sendiri (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
 | Antrean | Job gagal dan error terakhir (hanya situs Laravel, hanya admin; lihat di bawah) |
 | Log | Log akses dan error nginx, log aplikasinya, dan error PHP (lihat di bawah) |
 
-Situs sistem tidak punya tab Deploy dan Publik. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
+Situs sistem tidak punya tab Deploy, Publik, dan Halaman. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
 
 Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 - **Akses nginx** dan **Error nginx** ada di semua situs.
@@ -274,7 +276,7 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 - Proyek Go, Python, dan Next.js belum bisa dikloning.
 
 ## Menjeda dan menghapus
-- **Jeda** menonaktifkan situs tanpa menghapus berkas. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
+- **Jeda** mematikan situs untuk sementara tanpa menghapus berkasnya. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
 - **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya. Anda harus mengetik ulang nama situs.
 - Folder proyek dan databasenya tetap ada. Centang **Hapus juga foldernya** untuk ikut membuang foldernya: folder itu dipindah ke `backup/replaced`, dan bisa dikembalikan atau dihapus permanen di **Tambah situs > Folder yang ada**. Bila ruang disk tidak cukup untuk menyimpannya, dialognya menyebut bahwa folder itu langsung dihapus permanen.
 - Folder yang masih dipakai situs lain, worker, atau cron, dan folder di luar `wwwroot`, tidak bisa ikut dihapus.
@@ -390,8 +392,8 @@ Driver `mysql` dipakai untuk MariaDB maupun MySQL.
 - **Hapus**: menghapus database dan penggunanya; dump terakhir dibuat dulu. Anda harus mengetik ulang nama.
 
 ## User database tambahan
-Di dialog **Akses**, bagian *User database*, Anda dapat membuat user lain selain user proyek, misalnya untuk laporan baca-saja atau aplikasi kedua.
-- **Hak** per database: *Baca-saja* (SELECT), *Baca-tulis* (SELECT, INSERT, UPDATE, DELETE), atau *Penuh* (termasuk mengubah struktur). Tidak ada hak global.
+Di dialog **Akses**, bagian *User database*, Anda dapat membuat user lain selain user proyek, misalnya untuk laporan hanya-baca atau aplikasi kedua.
+- **Hak** per database: *Hanya-baca* (SELECT), *Baca-tulis* (SELECT, INSERT, UPDATE, DELETE), atau *Penuh* (termasuk mengubah struktur). Tidak ada hak global.
 - **Host** hanya `127.0.0.1` dan `localhost`; tidak ada user yang dapat terhubung dari mesin lain.
 - Kata sandi **acak** (tampil sekali) atau **pilihan sendiri** (12-100 karakter dari huruf, angka, dan `. _ + = : , @ % ^ -`).
 - Ganti kata sandi, ubah hak, dan hapus butuh verifikasi ulang; hapus juga meminta mengetik nama user. Hanya user yang dibuat dari panel yang dapat diubah atau dihapus di sini; akun lain tidak disentuh.
@@ -563,7 +565,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 ## Jadwal dan retensi
 - Backup otomatis dijalankan oleh launchd. Di tab **Isi dan jadwal** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
 - Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login.
-- **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama mesin yang tidak ikut. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
+- **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama yang tidak ikut. Nyalakan yang disebut di sana: mesin database di **Aplikasi**, aplikasi Docker di **Docker**. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
 - Dari Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
 - Retensi menurut jumlah arsip dan umurnya. Arsip terbaru tidak pernah dihapus, begitu juga arsip terakhir yang masih memuat sebuah mesin database atau database aplikasi Docker. Jadi selama sebuah database dibiarkan mati, jumlah arsip bisa melebihi batasnya. Selama mesin atau aplikasi itu masih terpasang, arsip tersebut juga tidak bisa dihapus manual sampai ada backup baru yang memuatnya.
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
@@ -597,7 +599,7 @@ Untuk situs yang rusak atau data yang terhapus, di Mac yang sama:
 3. Tekan **Lihat rencana**, baca, lalu **Pulihkan**.
 
 - **Versi yang sekarang selalu disimpan dulu.** Folder situsnya dipindah ke `backup/replaced/`, databasenya di-dump ke `backup/db/`. Bila gagal di tengah jalan, semuanya dipasang lagi.
-- **Yang tetap seperti sekarang**: file `.env`, alamat dan pengaturan situs, versi PHP, serta pengguna dan kata sandi database.
+- **Yang tetap seperti sekarang**: berkas `.env`, alamat dan pengaturan situs, versi PHP, serta pengguna dan kata sandi database.
 - **Yang tidak ikut**: berkas dan data yang masuk sesudah backup itu dibuat. Semuanya masih ada di versi yang disimpan.
 - `node_modules` dan hasil build tidak ada di backup. Keduanya dibuat lagi, atau diambil dari versi sekarang bila langkah paket dan build dimatikan.
 - Worker dan cron situs itu dijeda selama proses, lalu dinyalakan lagi.
@@ -644,7 +646,7 @@ Tombol **Pasang** memasang aplikasinya. Yang punya halaman web dibuka lewat ngin
 | Memcached | Cache memori |
 | 9Router | Router dan proxy model AI |
 | Apache | Web server untuk situs yang butuh `.htaccess` (lihat di bawah) |
-| Cloudflare Tunnel | Akses publik sementara per situs (lihat di bawah) |
+| Cloudflare Tunnel | Akses publik per situs (lihat di bawah) |
 | Docker (Colima) | Container dan katalog aplikasi (lihat bab Docker) |
 
 Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router menolak login jarak jauh sampai kata sandi itu diganti, jadi ganti terlebih dulu dari mesin itu sendiri di `http://127.0.0.1:20128` (dari komputer lain: `ssh -L 20128:127.0.0.1:20128 <mesin>`, lalu buka `http://localhost:20128`). Data akun disimpan di `~/.9router` dan hanya ikut backup bila Anda memasang kunci `age` (lihat bab Backup).
@@ -769,6 +771,8 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Login | Lima percobaan gagal dalam 15 menit, login yang diblokir (penting), atau login dari perangkat baru |
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
+| Akses publik | Situs yang terbuka tanpa batas waktu mendapat alamat baru; tampil selama sehari |
+| MacPanel | Ada versi baru MacPanel |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |
 | Celah paket | Paket proyek yang ikut ke server punya celah kritis |
 | Masa dukungan | Versi PHP, runtime, atau database yang dipakai tidak lagi mendapat perbaikan keamanan, atau tinggal 30 hari |
@@ -802,7 +806,7 @@ Kartu **Telegram** di Pengaturan mengirim peringatan yang sama lewat bot Telegra
 Token disimpan terenkripsi dan tidak ditampilkan lagi. Tingkat dan bahasa pesan mengikuti kartu Notifikasi ponsel. Pakai bot khusus untuk panel: bot yang sudah dipakai program lain tidak bisa mencari chat.
 
 ### Ringkasan mingguan
-Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
+Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, situs yang terbuka ke internet tanpa batas waktu, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
 
 - Bawaannya mati. Pilih hari dan jamnya, lalu nyalakan.
 - **Lihat contoh** menampilkan isi pesan saat ini tanpa mengirimnya. **Kirim sekarang** mengirimnya di luar jadwal.
@@ -1108,7 +1112,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
-- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, deploy, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
+- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
 - **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
 
 ## Mengelola pengguna
@@ -1147,7 +1151,7 @@ Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat
   - **Negara**: blokir satu negara, atau pilih **Hanya ini yang boleh masuk**. Negara hanya diketahui untuk pengunjung lewat akses publik, karena Cloudflare yang menyebutkannya.
   - MAC address tidak bisa dipakai: alamat itu tidak pernah dikirim lewat internet.
 - **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
-- Alamat IPv6 diblokir bersama rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
+- Untuk pengunjung dengan alamat IPv6, tombol **Blokir** menawarkan rentang /64-nya lebih dulu, karena satu perangkat sering berganti alamat di dalamnya. Bila Anda mengetik sendiri alamatnya di tab **Blokir**, hanya alamat itu yang diblokir; tulis rentangnya bila perlu, misalnya `2001:db8:1:2::/64`. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
 - Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
 - **Cari nomor permintaan** (tab **Ringkasan**): pengunjung yang ditolak melihat nomor di halamannya. Masukkan di sini untuk tahu alamat, halaman, dan sebab penolakannya. Nomor bisa dicari selama log mentahnya masih disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
@@ -1301,13 +1305,14 @@ lab laravel status <nama>                    # langkah penyiapan yang sudah dan 
 lab laravel setup <nama> [--db mariadb|mysql|pgsql]
 ```
 
-### WAF
+### WAF, halaman galat, dan mode perawatan
 ```
 lab pages status [<situs>]
-lab pages maintenance <situs> on|off [--note "Kembali pukul 10.00"]
+lab pages maintenance <situs> on|off [--note "Kembali pukul 10:00"]
 lab pages set <situs> 403|404|502|503 < halaman.html   # halaman galat buatan sendiri
 lab pages show|reset <situs> 404              # tampilkan / kembali ke bawaan
-lab waf status
+lab waf status [--json]                       # aturan tiap situs dan daftar blokir
+lab waf install                               # pasang, atau perbarui setelah ada situs yang belum dijaga
 lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
@@ -1327,7 +1332,7 @@ lab apache config                  # bangkitkan ulang config dan uji sintaks
 
 Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: **Website > Tambah situs**, centang **Layani dengan Apache**.
 
-## Akses publik sementara
+## Akses publik
 ```
 lab app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses sendiri)
 lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
@@ -1426,6 +1431,7 @@ lab worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip
 lab job add <nama> ... <salah satu jadwal>
 lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
+lab worker|job runs <nama> [--json]                                 # riwayat: kapan jalan, berapa lama, dan hasilnya
 lab worker|job disable | enable <nama>                              # jeda (tetap mati sesudah Mac dimulai ulang) | nyalakan lagi, juga hasil pemulihan
 lab worker|job edit <nama> [pilihan yang sama dengan add]           # hanya yang disebut yang berubah; versi lama kembali bila yang baru gagal
 lab worker|job show <nama>                                          # isi tugas (JSON); dari variabel lingkungan hanya namanya
@@ -1642,7 +1648,7 @@ Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak 
 2. Pastikan DNS untuk domain `.lab` mengarah ke Mac ini (Split DNS). Cek dengan `dig panel.lab`.
 3. Peringatan sertifikat: pasang dan percayai CA lokal (mkcert) di perangkat Anda. Langkah untuk iPhone dan iPad ada di bab Website.
 4. Respons **403** berarti Anda mengakses dari luar jaringan privat, atau perangkat Anda tidak ada di daftar **Perangkat yang boleh membuka panel** (halaman Keamanan).
-5. Respons **502** berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah. Bila panel masih bisa dibuka, daftar yang sama ada di **Pengaturan**, kartu **Kesehatan pemasangan**, lengkap dengan sebab dan langkah berikutnya.
+5. Halaman **MacPanel sedang dimulai ulang** yang tidak hilang setelah beberapa menit (kode **502**) berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah. Bila panel masih bisa dibuka, daftar yang sama ada di **Pengaturan**, kartu **Kesehatan pemasangan**, lengkap dengan sebab dan langkah berikutnya.
 
 ## Panel tidak berjalan
 Cara termudah: jalankan lagi `./install.sh --yes` dari `~/MacPanel/server/panel`. Pemasang membangun ulang panel, menjalankannya, lalu memeriksa tiap bagian. Data dan pengaturan Anda tidak disentuh.
@@ -1654,7 +1660,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.pli
 ```
 Bila perintah kedua menjawab `Input/output error`, panel yang lama belum selesai berhenti; tunggu beberapa detik lalu ulangi. Jangan memakai `launchctl kickstart -k`, karena ia mematikan prosesnya secara paksa. Log panel ada di `~/Library/Logs/panel.log`.
 
-## Situs menampilkan 502, 500, atau 403
+## Situs menampilkan 403, 500, 502, atau 503
+Halaman galat dari nginx menyebut kodenya di bagian bawah. Dari perangkat di Tailscale Anda, sebabnya ikut tertulis di sana beserta tautan ke panel.
+
 **502** berarti nginx tidak mendapat jawaban dari yang ada di belakangnya:
 - **Situs PHP**: PHP-FPM versi itu tidak berjalan atau versinya tidak terpasang. Periksa menu **Aplikasi** dan **Runtime**.
 - **Situs Proxy**: tidak ada aplikasi yang menjawab di port itu. Proyek Go, Python, dan Next.js dari Pasang cepat dijalankan lewat **Worker dan cron**; container lewat halaman **Docker**.
@@ -1662,7 +1670,9 @@ Bila perintah kedua menjawab `Input/output error`, panel yang lama belum selesai
 
 **500** berarti aplikasinya sendiri gagal. Sebabnya ada di tab **Log** situs: pilih **Aplikasi** (Laravel: `storage/logs/laravel.log`) atau **PHP**. Untuk Go, Python, dan Next.js, buka log workernya di **Worker dan cron**.
 
-**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, atau batas IP di tab **Akses** menolak Anda.
+**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, batas IP di tab **Akses** menolak Anda, atau WAF memblokir permintaannya. Untuk tahu yang mana, cari nomor permintaan di halaman itu lewat **WAF > Ringkasan**.
+
+**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**.
 
 ## Situs rusak atau datanya terhapus
 Kembalikan dari backup: **Backup**, **Pulihkan dari backup**, lalu centang hanya situs dan database itu. Versi yang sekarang disimpan dulu, jadi langkah ini bisa dibatalkan. Lihat "Mengembalikan satu situs atau database" di bab Backup.
@@ -1725,7 +1735,7 @@ Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat to
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
 - melihat isi folder di Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
-- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dan uji pulih backup, pengingat repo git, pengingat dan jadwal pemeriksaan celah paket, melepas atau memindai disk eksternal, lokasi data Docker, serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
+- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dan uji pulih backup, pengingat repo git, pengingat dan jadwal pemeriksaan celah paket, melepas atau memindai disk eksternal, lokasi data Docker, log kunjungan situs (menghapus dan masa simpannya), serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
 
 Fitur yang butuh kata sandi login Mac (mis. domain lokal, WARP, DNS terenkripsi) tetap memintanya di badan permintaan. Jangan berikan kata sandi itu ke skrip atau agen.
 
@@ -1852,14 +1862,14 @@ Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portai
 
 - **Pasang**: pilih versi dari daftar tertutup di manifest (versi dipin, bukan `latest`), lalu panel menyiapkan compose, `.env`, mengunduh image, menyalakan container, membuat situs nginx, dan menguji bahwa aplikasinya menjawab. Bila jaringan memutus unduhan, panel mengulang otomatis. Pemasangan berjalan di latar belakang: aman menutup atau memuat ulang halaman, dan kemajuannya terlihat di baki pekerjaan (pojok kanan bawah) serta di menu **Aktivitas** (lihat bagian Pekerjaan di latar belakang di bab Akun dan keamanan). Aplikasi berbasis kode sumber (mis. ScopeWeaver) mengambil rilis dari GitHub dan membangunnya; itu bisa 10 sampai 20 menit dan sekitar 3 GB.
 - **Hapus**: container dan situs dihapus, tetapi data, `.env`, dan volume **disimpan** supaya bisa dipasang lagi dengan cepat. Centang **Hapus juga semua data** (wajib mengetik ulang id aplikasi) untuk menghapus volume, image, dan folder secara permanen.
-- **Perbarui**: bila ada rilis baru, aplikasinya muncul di halaman **Pembaruan**, tab Aplikasi. Lihat bagian Memperbarui aplikasi di bawah.
+- **Perbarui**: bila ada rilis baru, aplikasinya muncul di halaman **Pembaruan**, saringan **Aplikasi**. Lihat bagian Memperbarui aplikasi di bawah.
 - Aplikasi yang sedang berhenti punya tombol **Jalankan**. Yang sudah dihapus tetapi datanya disimpan punya tombol **Hapus data**.
 - Kunci API (misalnya kunci 9Router) diisi sendiri di berkas `.env` aplikasi, tidak lewat panel. Untuk ScopeWeaver isi juga nama modelnya (`SCOPEWEAVER_LLM_MODEL`). Setelah diisi, jalankan ulang dari tab Proyek Compose.
 - Hanya pasang aplikasi keamanan seperti ScopeWeaver untuk menguji sistem milik sendiri atau yang Anda punya izin tertulis.
 
 ### Memperbarui aplikasi
 
-Halaman **Pembaruan** menawarkan rilis baru untuk aplikasi katalog yang terpasang. Untuk ScopeWeaver, versinya dibaca dari rilis di GitHub; perubahan yang belum dirilis tidak ditawarkan. Untuk aplikasi berbasis image, versinya mengikuti katalog, jadi yang baru muncul sesudah MacPanel diperbarui.
+Halaman **Pembaruan** menawarkan rilis baru untuk aplikasi katalog yang terpasang, di saringan **Aplikasi**. Untuk ScopeWeaver, versinya dibaca dari rilis di GitHub; perubahan yang belum dirilis tidak ditawarkan. Untuk aplikasi berbasis image, versinya mengikuti katalog, jadi yang baru muncul sesudah MacPanel diperbarui.
 
 1. Versi baru dibangun atau diunduh dulu, selagi versi lama tetap berjalan.
 2. Aplikasi berhenti sebentar dan datanya disalin ke `backup/docker-update` di folder MacPanel. Dua salinan terakhir tiap aplikasi disimpan.
@@ -2097,7 +2107,7 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 - **IPv6** ke internet ditolak, dan aplikasi beralih ke IPv4. Pengecualian: Cloudflare WARP membawa IPv6 sendiri.
 - **Cloudflare WARP** berpindah ke terowongan penuh selama Semua aplikasi menyala, karena proxy lokalnya hanya membawa TCP. Server Tailscale dikecualikan lebih dulu, dan bila Tailscale tetap terputus, penyalaannya dibatalkan. Koneksi antar perangkat Tailscale bisa lewat relay, jadi layar jarak jauh bisa terasa lebih lambat. Modenya kembali ke Proxy saat dimatikan. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
 - **DNS** milik macOS ikut lewat koneksi, jadi operator jaringan tidak bisa membaca atau membelokkannya. Nyalakan **DNS terenkripsi** di tab DNS: DNS otomatis dari router tetap ditanyakan ke router, di luar koneksi. Selama Cloudflare WARP yang dipakai, WARP sendiri yang menangani DNS (lewat Cloudflare) dan penyedia pilihan Anda dipakai lagi sesudahnya. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), mode ini menolak menyala dengan alasan itu.
-- **Mode WARP.** Bila yang dipilih koneksi lain dan aplikasi WARP terpasang, WARP harus dalam mode Proxy. Kalau tidak, mode ini menolak menyala, karena keduanya berebut rute.
+- **Mode WARP.** Bila yang dipilih koneksi lain dan aplikasi WARP terpasang, WARP harus dalam mode Proxy. Bila tidak, mode ini menolak menyala, karena keduanya berebut rute.
 - **Container Docker** keluar lewat proses di Mac, jadi seharusnya ikut. Buktikan dengan memeriksa IP dari dalam container.
 - **Cek IP** tidak bisa mengukur IP tanpa proxy selama mode ini menyala.
 
@@ -2256,7 +2266,7 @@ Pengecualian server Tailscale, uji UDP, dan pengembalian WARP ke mode Proxy diur
 
 ## Mac baru dengan backup lama
 Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: panel, mesin database, dan versi PHP yang dipakai situs lama.
-1. Ingin akun dan riwayat panel yang lama? Sebelum memasang, buat folder `~/.config/macminiops/panel` dan salin `panel.db` dari backup ke sana. Kalau tidak, lewati; akun baru dibuat di akhir pemasangan.
+1. Ingin akun dan riwayat panel yang lama? Sebelum memasang, buat folder `~/.config/macminiops/panel` dan salin `panel.db` dari backup ke sana. Bila tidak, lewati; akun baru dibuat di akhir pemasangan.
 2. Pasang seperti Mac baru, dengan tumpukan umum: `./install.sh --yes --with recommended`. Bila `panel.db` lama dipakai, buat kunci 2FA baru: `~/MacPanel/server/panel/panel user 2fa on <nama>`.
 3. Colokkan disk backup dan pasang `age` untuk membuka `.env`: `brew install age`. Siapkan kunci privat `age` yang Anda simpan di luar Mac lama.
 4. Buka **Backup**, lalu **Pulihkan dari backup**. Pilih backupnya, tempel kunci, tekan **Periksa backup**. Panel memeriksa keutuhan setiap berkas dulu; backup yang rusak atau tidak lengkap ditolak dengan alasannya.

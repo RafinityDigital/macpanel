@@ -99,13 +99,14 @@ lab laravel status <nama>                    # langkah penyiapan yang sudah dan 
 lab laravel setup <nama> [--db mariadb|mysql|pgsql]
 ```
 
-### WAF
+### WAF, halaman galat, dan mode perawatan
 ```
 lab pages status [<situs>]
-lab pages maintenance <situs> on|off [--note "Kembali pukul 10.00"]
+lab pages maintenance <situs> on|off [--note "Kembali pukul 10:00"]
 lab pages set <situs> 403|404|502|503 < halaman.html   # halaman galat buatan sendiri
 lab pages show|reset <situs> 404              # tampilkan / kembali ke bawaan
-lab waf status
+lab waf status [--json]                       # aturan tiap situs dan daftar blokir
+lab waf install                               # pasang, atau perbarui setelah ada situs yang belum dijaga
 lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
@@ -125,7 +126,7 @@ lab apache config                  # bangkitkan ulang config dan uji sintaks
 
 Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: **Website > Tambah situs**, centang **Layani dengan Apache**.
 
-## Akses publik sementara
+## Akses publik
 ```
 lab app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses sendiri)
 lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
@@ -224,6 +225,7 @@ lab worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip
 lab job add <nama> ... <salah satu jadwal>
 lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
+lab worker|job runs <nama> [--json]                                 # riwayat: kapan jalan, berapa lama, dan hasilnya
 lab worker|job disable | enable <nama>                              # jeda (tetap mati sesudah Mac dimulai ulang) | nyalakan lagi, juga hasil pemulihan
 lab worker|job edit <nama> [pilihan yang sama dengan add]           # hanya yang disebut yang berubah; versi lama kembali bila yang baru gagal
 lab worker|job show <nama>                                          # isi tugas (JSON); dari variabel lingkungan hanya namanya

@@ -21,6 +21,7 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 |---|---|---|
 | Gambaran | Ringkasan | Status keseluruhan: CPU, memori, disk, jaringan, layanan |
 | Gambaran | Pantau | Grafik 1 jam, 24 jam, 7 hari, suhu dan kipas, tekanan memori, kesehatan SSD, proses teratas, bandwidth |
+| Gambaran | Analitik | Kunjungan ke semua situs: halaman dibuka, pengunjung, asal, negara, browser, dan bot; masa simpan log kunjungan |
 | Kelola | Website | Tambah, jeda, hapus, dan atur situs |
 | Kelola | Aplikasi | Layanan dan aplikasi opsional |
 | Kelola | Database | MariaDB, MySQL, PostgreSQL, Redis |
@@ -33,6 +34,7 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 | Sistem | Aktivitas | Riwayat aksi |
 | Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel dan ringkasan mingguan, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
+| Sistem | WAF | Permintaan mencurigakan, daftar blokir, dan aturan per situs |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
 

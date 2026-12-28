@@ -374,6 +374,7 @@ describe("log audit", () => {
     expect(auditDetail("#7 dipasang 2, dilewati 1; jq 1.7 -> 1.8; fd 9 -> 10; gagal: git -> failed")).toBe("#7 installed 2, skipped 1; jq 1.7 -> 1.8; fd 9 -> 10; failed: git -> failed");
     expect(auditDetail("audit 90->30 hari, job 30->7 hari, dipangkas sekarang: audit 12, job 3")).toBe("audit 90->30 days, jobs 30->7 days, pruned now: audit 12, jobs 3");
     expect(auditDetail("#12 docker_app_install x (gagal)")).toBe("#12 docker_app_install x (failed)");
+    expect(auditDetail("30/7 -> 90/14 hari")).toBe("30/7 -> 90/14 days");
     expect(auditDetail("teks lain apa adanya")).toBe("teks lain apa adanya");
     expect([auditUser("otomatis"), auditUser("budi")]).toEqual(["automatic", "budi"]);
     setLang("id");

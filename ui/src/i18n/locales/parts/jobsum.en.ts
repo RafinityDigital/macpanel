@@ -7,7 +7,7 @@ const jobsum: Record<string, string> = {
   "jobsum.git_cloned_laravel": "{name} was cloned to {dir}. Next: Set up the Laravel project on the Deploy tab, then open https://{host}",
   "jobsum.git_cloned_deps": "{name} was cloned to {dir}. Next: install the dependencies and build on the Deploy tab, then open https://{host}",
   "jobsum.code_kept_app": "The code is in {dir}, but there is no site yet: this app runs as its own process. Run it as a Worker, then add a site with App on a port as the source",
-  "jobsum.code_kept_unknown": "The code is in {dir}, but there is no site yet: no index.php or index.html was recognised. Add a site with Existing folder as the source",
+  "jobsum.code_kept_unknown": "The code is in {dir}, but there is no site yet: no index.php or index.html was recognized. Add a site with Existing folder as the source",
   "jobsum.folder_kept": "folder {dir} was moved to {to}. To bring it back: Add site with Existing folder as the source, or lab site replaced restore {id}",
   "jobsum.folder_purged": "folder {dir} was deleted for good",
   "jobsum.folder_back": "the folder is back at {dir}. Add a site with Existing folder as the source to open it again",
@@ -280,7 +280,7 @@ const jobsum: Record<string, string> = {
   "jobsum.waf_only": "only the chosen countries may enter, {name} included",
   "jobsum.maint_on": "maintenance mode of {name} turned on",
   "jobsum.maint_off": "maintenance mode of {name} turned off",
-  "jobsum.page_own": "the own {code} page of {name} is in use",
+  "jobsum.page_own": "{name} uses its own {code} page",
   "jobsum.page_builtin": "{name} uses the built-in {code} page again",
 };
 

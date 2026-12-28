@@ -82,7 +82,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
-- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
+- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
 - **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. A read-only account can still manage its own account: password, 2FA, and trusted devices.
 
 ## Managing users
@@ -121,12 +121,12 @@ The **WAF** menu shows suspicious requests to your sites: the kind, the IP addre
   - A **country**: block one, or choose **Only these may enter**. The country is only known for visitors through public access, because Cloudflare names it.
   - A MAC address cannot be used: it is never sent over the internet.
 - **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
-- An IPv6 address is blocked together with its /64 range, because a device often changes its address inside it. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
+- For a visitor with an IPv6 address, the **Block** button offers its /64 range first, because a device often changes its address inside it. When you type an address on the **Block** tab yourself, only that address is blocked; write the range if you need it, for example `2001:db8:1:2::/64`. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
 - **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
 - **Find a request number** (**Summary** tab): a visitor who is refused sees a number on the page. Enter it here to see the address, the page and the reason. A number can be found for as long as the raw log is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
 - The panel is left out, so that you cannot lock yourself out.
-- The **Summary** tab has a chart of what was stopped and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
+- The **Summary** tab has a chart of what was refused and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
 
 Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 

@@ -7,6 +7,8 @@ What changed for people who use the panel, newest version first.
 ### Fixed
 - The Backup page called a Docker app that was left out `docker:<name>` and sent you to the Apps page. It now shows its name and links to the Docker page, where it is started.
 - Analytics did not say why browsers, devices and sources were empty for today on the day of the update.
+- Some texts named a page or a button that does not exist, such as "Tasks" for Workers and cron, "Open Backup" for Backups, and "Log out" for Sign out. Pausing a site was called "Disable site" in the list of jobs.
+- The guide left Analytics and WAF out of the menu map, and did not explain how to find the cause of a 403 or 503 page.
 
 ## 1.6.0 (28 December 2026)
 
@@ -30,7 +32,7 @@ What changed for people who use the panel, newest version first.
 
 ### New
 - **Analytics**: page views, visitors, sources, countries, browsers, devices, bots, errors and the latest requests, for all sites on one page and for each site in its Traffic tab, from today up to 1 year. Counted from the nginx log on your Mac, without a script in your sites.
-- **WAF summary**: a chart of what was stopped and what was logged, by kind, site, IP, country and the pages tried most often.
+- **WAF summary**: a chart of what was refused and what was logged, by kind, site, IP, country and the pages tried most often.
 - **Block more than addresses**: by browser name (user agent), page address or country, besides IPs. For countries you can also choose the only ones that may enter.
 - **Block on chosen sites**: every entry holds for all sites or only for the ones you choose.
 - **How long visit logs are kept** can be set, and the logs of one site or of all sites can be deleted, on the Analytics page.
@@ -50,10 +52,8 @@ What changed for people who use the panel, newest version first.
 - **Support dates**: the Updates page says until when your versions of PHP, Node, Python, Go, the databases, Redis and Laravel get security fixes, and what uses them. An alert appears 30 days before a version in use reaches its end.
 - **Compare with the example**: the .env tab of a site lists settings that are in `.env.example` but missing or empty in `.env`, and settings that are written twice. Only names are shown, never values.
 - **Weekly summary**: one message a week to your phone about alerts, backups, sites, disk space and updates, also when all is well. Off by default; turn it on in Settings.
-
 - **Public access without a time limit**: a site can stay open to the internet until you turn it off. After a restart of the Mac it comes back by itself, and the panel tells you the new address.
 - **Change the time limit of public access** while the site is open. The address stays the same.
-
 - **Recent visitors on the WAF page**: the addresses that really opened your sites, with a button to block one or its range. Every blocked address says how many requests it refused, or that it was never seen.
 
 ### Changed

@@ -98,13 +98,13 @@ Click a site name to open its tabs:
 | Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
-| Public | Temporary public access (see below) |
+| Public | Public access over the internet, with or without a time limit (see below) |
 | Pages | Maintenance mode and error pages of your own (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
 | Queue | Failed jobs and the latest errors (Laravel sites only, admins only; see below) |
 | Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
-System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
+System sites have no Deploy, Public, and Pages tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
 
 The **Log** tab only offers the kinds that site has:
 - **nginx access** and **nginx errors** are there for every site.
@@ -132,7 +132,7 @@ A configuration that fails `nginx -t` is not applied.
 - Go, Python, and Next.js projects cannot be cloned yet.
 
 ## Pausing and deleting
-- **Pause** disables the site without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card.
+- **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
 - The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
 - A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
