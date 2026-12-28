@@ -2,14 +2,6 @@
 
 What changed for people who use the panel, newest version first.
 
-## 1.6.1 (unreleased)
-
-### Fixed
-- The Backup page called a Docker app that was left out `docker:<name>` and sent you to the Apps page. It now shows its name and links to the Docker page, where it is started.
-- Analytics did not say why browsers, devices and sources were empty for today on the day of the update.
-- Some texts named a page or a button that does not exist, such as "Tasks" for Workers and cron, "Open Backup" for Backups, and "Log out" for Sign out. Pausing a site was called "Disable site" in the list of jobs.
-- The guide left Analytics and WAF out of the menu map, and did not explain how to find the cause of a 403 or 503 page.
-
 ## 1.6.0 (28 December 2026)
 
 ### New
@@ -25,6 +17,19 @@ What changed for people who use the panel, newest version first.
 - An `error_page` in the configuration of a site has to be written before the `include` of `tailnet_only.conf`. Existing sites are put in this order by the update.
 
 ### Fixed
+- Backup: the age in "Delete older than" could be changed while the old copies were being counted. The question then named the first number, and more was deleted than it said.
+- WAF: a note such as "token: leaked" on a block made the WAF page fail to load. Taking an address off the list for one site opened it on every other site too. A block on a page address with a space or another special character never worked.
+- WAF: a settings file that cannot be read is kept as a copy instead of being replaced without a word, and a full disk no longer leaves half of a change behind.
+- A site whose access list is included in an unusual way kept the WAF and the statistics from being set up on every site.
+- Analytics: a deleted site came back in the numbers, and a new site with the same name showed the visits of the old one. Visits that arrived while the log was being shortened were not counted. "Page views" rose by thousands of percent after the update to 1.5.
+- Analytics: visit logs were cut to five files, also when 14 or 30 days were chosen.
+- Analytics did not say why browsers, devices and sources were empty for today on the day of the update.
+- One project that could not be checked for package holes made the panel check all projects every 6 hours.
+- The Backup page called a Docker app that was left out `docker:<name>` and sent you to the Apps page. It now shows its name and links to the Docker page, where it is started.
+- Sign-in: the cursor is in the code field after the password.
+- Phones and tablets: links and checkboxes that were too small to tap, and dates and numbers that ran into each other or out of their card at 320 px.
+- Some texts named a page or a button that does not exist, such as "Tasks" for Workers and cron, "Open Backup" for Backups, and "Log out" for Sign out. Pausing a site was called "Disable site" in the list of jobs.
+- The guide left Analytics and WAF out of the menu map, and did not explain how to find the cause of a 403 or 503 page.
 - One backup that failed made automatic updates report that there was no recent backup, although an earlier one was fine.
 - Links from Analytics to a site opened its General tab instead of its Traffic tab.
 

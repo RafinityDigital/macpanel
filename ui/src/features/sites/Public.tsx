@@ -48,7 +48,7 @@ export function PublicAccess({ name }: { name: string }) {
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
   const [copied, setCopied] = useState(false);
-  const ttl = picked ?? data?.ttl_default ?? FOREVER;
+  const ttl = picked ?? (data?.ttl_default || 120); // never "no limit" unless somebody picks it
   const active = !!data?.tunnel;
   useEffect(() => {
     if (!active) {
