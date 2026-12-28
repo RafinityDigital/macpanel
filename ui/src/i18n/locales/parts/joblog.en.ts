@@ -35,9 +35,9 @@ const joblog: Record<string, string> = {
 
   // site sources
   "joblog.source.clone": "== clone the repository ==",
-  "joblog.source.clone_undone": "cancelled: the folder that was just cloned was cleaned up",
-  "joblog.source.new_undone": "cancelled: the folder that was just created was cleaned up",
-  "joblog.source.move_undone": "cancelled: the folder is still intact at {a}",
+  "joblog.source.clone_undone": "canceled: the folder that was just cloned was cleaned up",
+  "joblog.source.new_undone": "canceled: the folder that was just created was cleaned up",
+  "joblog.source.move_undone": "canceled: the folder is still intact at {a}",
   "joblog.source.submodule": "note: this repository's submodules were not fetched",
   "joblog.source.lfs": "note: this repository's Git LFS files were not fetched, only their pointers",
   "joblog.source.none_kept": "no folders are kept",
@@ -49,7 +49,7 @@ const joblog: Record<string, string> = {
   "joblog.larasetup.sqlite": "-- SQLite file created",
   "joblog.larasetup.db_made": "-- database {a} ({b}) created and written to .env",
   "joblog.larasetup.db_reused": "-- database {a} ({b}), still empty, is used and written to .env",
-  "joblog.larasetup.db_undone": "cancelled: the database that was just created was deleted again",
+  "joblog.larasetup.db_undone": "canceled: the database that was just created was deleted again",
 
   // backup.sh
   "joblog.backup.engine_missing": "{a} is not installed; nothing to dump",
@@ -143,7 +143,7 @@ const joblog: Record<string, string> = {
   "joblog.docker.b5": "[5/5] creating the nginx site and testing it",
   "joblog.docker.cut": "the previous update was interrupted; putting the old version back first",
   "joblog.docker.plan": "plan: prepare {a} {b} -> stop -> copy the data -> start -> test -> back to {c} when it fails",
-  "joblog.docker.aborted": "update of {a} cancelled",
+  "joblog.docker.aborted": "update of {a} canceled",
   "joblog.docker.u1": "[1/4] fetching {a}",
   "joblog.docker.u2": "[2/4] building or downloading the new version; the old one keeps running",
   "joblog.docker.u3": "[3/4] stopping the app and copying its data",
@@ -232,7 +232,7 @@ const joblog: Record<string, string> = {
   "joblog.new.register": "== register the site ==",
   "joblog.new.laravel": "== composer create-project laravel/laravel (can take a few minutes) ==",
   "joblog.new.wordpress": "== download WordPress from wordpress.org ==",
-  "joblog.new.undone": "cancelled: the new folder and database were removed",
+  "joblog.new.undone": "canceled: the new folder and database were removed",
   "joblog.clone.db": "== new database for the clone ==",
   "joblog.clone.db_empty": "note: the source database is not a lab project database; only an empty database was created",
   "joblog.clone.files": "== copy files (without .git, node_modules, logs) ==",
@@ -240,13 +240,13 @@ const joblog: Record<string, string> = {
   "joblog.clone.auth": "basic password",
   "joblog.clone.ip": "IP limit",
   "joblog.clone.auth_ip": "basic password and IP limit",
-  "joblog.clone.undone": "cancelled: the new copy and database were removed",
+  "joblog.clone.undone": "canceled: the new copy and database were removed",
   "joblog.project.prepare": "== prepare the {a} project ({b}) ==",
   "joblog.project.next": "== create-next-app (needs internet, a few minutes) ==",
   "joblog.project.npm": "== pnpm failed; trying npm install (attempt {a}/3) ==",
   "joblog.project.worker": "== run as a worker (launchd) ==",
   "joblog.project.answers": "the app answers HTTP {a} at {b}",
-  "joblog.project.undone": "cancelled: the new folder, worker, and site were removed",
+  "joblog.project.undone": "canceled: the new folder, worker, and site were removed",
 
   // PHP
   "joblog.php.default_moved": "The default PHP CLI moved to {a}",
@@ -347,7 +347,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.folders_unread": "warning: the list of extra folders could not be read, so those folders are NOT in this backup",
   "joblog.backup.folder_gone": "warning: extra folder ~/{a} was not found, so it is NOT in this backup",
   "joblog.backup.folders": "Extra folders: {a}",
-  "joblog.domain.pages": "! the pages of paused sites have not changed along: {why}",
+  "joblog.domain.pages": "! the pages of paused sites were not updated: {why}",
 };
 
 export default joblog;

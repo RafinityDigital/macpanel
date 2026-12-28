@@ -5,7 +5,7 @@
 2. Make sure DNS for the `.lab` domain points to this Mac (Split DNS). Check with `dig panel.lab`.
 3. Certificate warning: install and trust the local CA (mkcert) on your device. The steps for iPhone and iPad are in the Websites chapter.
 4. A **403** response means you are accessing from outside the private network, or your device is not in the list **Devices allowed to open the panel** (Security page).
-5. A **502** response means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
+5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
 
 ## The panel is not running
 The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer rebuilds the panel, starts it, and then checks every piece. Your data and settings are not touched.
@@ -17,7 +17,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.pli
 ```
 If the second command answers `Input/output error`, the old panel has not finished stopping; wait a few seconds and repeat it. Do not use `launchctl kickstart -k`, because it force-kills the process. The panel log is at `~/Library/Logs/panel.log`.
 
-## A site shows 502, 500, or 403
+## A site shows 403, 500, 502, or 503
+The error page of nginx names the code at the bottom. On a device on your Tailscale it also names the cause and has a link to the panel.
+
 **502** means nginx gets no answer from what is behind it:
 - **PHP site**: PHP-FPM for that version is not running, or the version is not installed. Check the **Apps** and **Runtimes** menus.
 - **Proxy site**: no app answers on that port. Go, Python, and Next.js projects from Quick install are run from **Workers and cron**; containers from the **Docker** page.
@@ -25,7 +27,9 @@ If the second command answers `Input/output error`, the old panel has not finish
 
 **500** means the app itself failed. The cause is in the site's **Log** tab: choose **App** (Laravel: `storage/logs/laravel.log`) or **PHP**. For Go, Python and Next.js, open the worker's log under **Workers and cron**.
 
-**403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, or an IP limit in the **Access** tab refuses you.
+**403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, an IP limit in the **Access** tab refuses you, or the WAF blocks the request. To find out which, look up the request number on that page under **WAF > Summary**.
+
+**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu.
 
 ## A site is broken or its data was deleted
 Take it back from a backup: **Backups**, **Restore from backup**, then tick only that site and its database. The current version is kept first, so you can undo this. See "Taking one site or database back" in the chapter Backups.

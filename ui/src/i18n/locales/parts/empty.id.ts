@@ -85,7 +85,7 @@ const m: Record<string, string> = {
   "empty.det.small.a": "Tampilkan {n} yang kecil",
   "empty.det.small.a.one": "Tampilkan {n} yang kecil",
   "empty.clean.t": "Belum ada analisis",
-  "empty.clean.d": "Panel mengukur cache dan file sementara yang aman dihapus, lalu Anda memilih yang dibersihkan.",
+  "empty.clean.d": "Panel mengukur cache dan berkas sementara yang aman dihapus, lalu Anda memilih yang dibersihkan.",
   "empty.careful.t": "Tidak ada cache besar atau backup sekali pakai",
   "empty.cleanhist.d": "Hasil setiap pembersihan dicatat di sini.",
   "empty.catalog.d": "Katalog bawaan tidak terbaca. Muat ulang halaman; bila tetap kosong, periksa koneksi internet.",

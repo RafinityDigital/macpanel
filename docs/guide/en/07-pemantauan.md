@@ -88,6 +88,8 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
+| Public access | A site that is open without a time limit got a new address; shown for a day |
+| MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
 | Package holes | A project package that goes to the server has a critical hole |
 | Support dates | A version of PHP, a runtime or a database that is in use gets no more security fixes, or only for another 30 days |
@@ -121,7 +123,7 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
 
 ### Weekly summary
-The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
 
 - It is off by default. Pick the day and the hour, then turn it on.
 - **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.

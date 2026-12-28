@@ -5,7 +5,7 @@
 2. Pastikan DNS untuk domain `.lab` mengarah ke Mac ini (Split DNS). Cek dengan `dig panel.lab`.
 3. Peringatan sertifikat: pasang dan percayai CA lokal (mkcert) di perangkat Anda. Langkah untuk iPhone dan iPad ada di bab Website.
 4. Respons **403** berarti Anda mengakses dari luar jaringan privat, atau perangkat Anda tidak ada di daftar **Perangkat yang boleh membuka panel** (halaman Keamanan).
-5. Respons **502** berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah. Bila panel masih bisa dibuka, daftar yang sama ada di **Pengaturan**, kartu **Kesehatan pemasangan**, lengkap dengan sebab dan langkah berikutnya.
+5. Halaman **MacPanel sedang dimulai ulang** yang tidak hilang setelah beberapa menit (kode **502**) berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah. Bila panel masih bisa dibuka, daftar yang sama ada di **Pengaturan**, kartu **Kesehatan pemasangan**, lengkap dengan sebab dan langkah berikutnya.
 
 ## Panel tidak berjalan
 Cara termudah: jalankan lagi `./install.sh --yes` dari `~/MacPanel/server/panel`. Pemasang membangun ulang panel, menjalankannya, lalu memeriksa tiap bagian. Data dan pengaturan Anda tidak disentuh.
@@ -17,7 +17,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.pli
 ```
 Bila perintah kedua menjawab `Input/output error`, panel yang lama belum selesai berhenti; tunggu beberapa detik lalu ulangi. Jangan memakai `launchctl kickstart -k`, karena ia mematikan prosesnya secara paksa. Log panel ada di `~/Library/Logs/panel.log`.
 
-## Situs menampilkan 502, 500, atau 403
+## Situs menampilkan 403, 500, 502, atau 503
+Halaman galat dari nginx menyebut kodenya di bagian bawah. Dari perangkat di Tailscale Anda, sebabnya ikut tertulis di sana beserta tautan ke panel.
+
 **502** berarti nginx tidak mendapat jawaban dari yang ada di belakangnya:
 - **Situs PHP**: PHP-FPM versi itu tidak berjalan atau versinya tidak terpasang. Periksa menu **Aplikasi** dan **Runtime**.
 - **Situs Proxy**: tidak ada aplikasi yang menjawab di port itu. Proyek Go, Python, dan Next.js dari Pasang cepat dijalankan lewat **Worker dan cron**; container lewat halaman **Docker**.
@@ -25,7 +27,9 @@ Bila perintah kedua menjawab `Input/output error`, panel yang lama belum selesai
 
 **500** berarti aplikasinya sendiri gagal. Sebabnya ada di tab **Log** situs: pilih **Aplikasi** (Laravel: `storage/logs/laravel.log`) atau **PHP**. Untuk Go, Python, dan Next.js, buka log workernya di **Worker dan cron**.
 
-**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, atau batas IP di tab **Akses** menolak Anda.
+**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, batas IP di tab **Akses** menolak Anda, atau WAF memblokir permintaannya. Untuk tahu yang mana, cari nomor permintaan di halaman itu lewat **WAF > Ringkasan**.
+
+**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**.
 
 ## Situs rusak atau datanya terhapus
 Kembalikan dari backup: **Backup**, **Pulihkan dari backup**, lalu centang hanya situs dan database itu. Versi yang sekarang disimpan dulu, jadi langkah ini bisa dibatalkan. Lihat "Mengembalikan satu situs atau database" di bab Backup.

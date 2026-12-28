@@ -113,7 +113,7 @@ const restore: Record<string, string> = {
   "rst.fix": "Yang perlu dilakukan: {fix}",
   "rst.here": "Sudah ada di Mac ini",
   "rst.swapAsk": "Yang sudah ada di Mac ini tidak tercentang. Centang untuk menggantinya dengan isi backup ini.",
-  "rst.swapSite": "Berkas yang sekarang disimpan dulu, lalu diganti dengan isi backup. File .env, alamat, dan pengaturan situs tetap yang sekarang.",
+  "rst.swapSite": "Berkas yang sekarang disimpan dulu, lalu diganti dengan isi backup. Berkas .env, alamat, dan pengaturan situs tetap yang sekarang.",
   "rst.swapDb": "Isi yang sekarang di-dump dulu, lalu diganti dengan isi backup. Nama pengguna dan kata sandinya tetap.",
   "rst.onlyFiles": "Hanya berkasnya yang diganti. Database situs ini tetap berisi data sekarang; centang juga databasenya bila ingin keduanya kembali ke waktu yang sama.",
   "rst.rv.keep": "Simpan versi yang sekarang, supaya bisa dikembalikan",

@@ -118,7 +118,7 @@ const jobs: Record<string, string> = {
   "job.folder_purge": "Hapus permanen folder {detail}",
   "job.laravel_setup": "Siapkan proyek Laravel {detail}",
   "job.site_enable": "Aktifkan situs {detail}",
-  "job.site_disable": "Nonaktifkan situs {detail}",
+  "job.site_disable": "Jeda situs {detail}",
   "job.site_settings": "Ubah pengaturan situs {detail}",
   "job.waf_site": "Ubah WAF situs {detail}",
   "job.deploy_rollback": "Batalkan deploy {detail}",

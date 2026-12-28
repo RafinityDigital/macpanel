@@ -339,7 +339,7 @@ var pushTexts = map[string]map[string]string{
 		"push.auto.waiting.t":                     "MacPanel: ada pembaruan",
 		"push.recovered.d":                        "Peringatan ini sudah tidak aktif.",
 		"push.recovered.t":                        "MacPanel pulih: {title}",
-		"push.test.d":                             "Jika pesan ini sampai di ponsel, notifikasi berfungsi.",
+		"push.test.d":                             "Bila pesan ini sampai di ponsel, notifikasi berfungsi.",
 		"push.test.t":                             "MacPanel: uji notifikasi",
 		"push.week.alerts":                        "Peringatan: {bad} penting, {warn} perlu perhatian.",
 		"push.week.backup":                        "Backup terakhir {n} hari lalu.",

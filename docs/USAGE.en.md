@@ -27,6 +27,7 @@ While something is still open, the **Start here** card at the top of the **Overv
 |---|---|---|
 | Overview | Overview | Overall status: CPU, memory, disk, network, services |
 | Overview | Monitor | 1-hour, 24-hour, and 7-day charts, temperatures and fans, memory pressure, SSD health, top processes, bandwidth |
+| Overview | Analytics | Visits to all sites: page views, visitors, sources, countries, browsers, and bots; how long visit logs are kept |
 | Manage | Websites | Add, pause, delete, and configure sites |
 | Manage | Apps | Services and optional apps |
 | Manage | Databases | MariaDB, MySQL, PostgreSQL, Redis |
@@ -39,6 +40,7 @@ While something is still open, the **Start here** card at the top of the **Overv
 | System | Activity | Action history |
 | System | Settings | Panel name, local domain, appearance, phone notifications and the weekly summary, alert thresholds, API tokens, installation health, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
+| System | WAF | Suspicious requests, the block list, and the rules per site |
 | System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
 
@@ -240,13 +242,13 @@ Click a site name to open its tabs:
 | Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
-| Public | Temporary public access (see below) |
+| Public | Public access over the internet, with or without a time limit (see below) |
 | Pages | Maintenance mode and error pages of your own (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
 | Queue | Failed jobs and the latest errors (Laravel sites only, admins only; see below) |
 | Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
-System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
+System sites have no Deploy, Public, and Pages tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
 
 The **Log** tab only offers the kinds that site has:
 - **nginx access** and **nginx errors** are there for every site.
@@ -274,7 +276,7 @@ A configuration that fails `nginx -t` is not applied.
 - Go, Python, and Next.js projects cannot be cloned yet.
 
 ## Pausing and deleting
-- **Pause** disables the site without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card.
+- **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
 - The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
 - A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
@@ -563,7 +565,7 @@ This section applies if you have not chosen a location in the **Backup location*
 ## Schedule and retention
 - Automatic backups are run by launchd. In the **Contents and schedule** tab you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
 - A backup missed because the Mac was off is made up once, about five minutes after login.
-- **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of the missing engines. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
+- **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of what is missing. Start what is named there: a database engine in **Apps**, a Docker app in **Docker**. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
 - From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
 - Retention is by number of archives and by age. The newest archive is never deleted, and neither is the last archive that still has a given database engine or the database of a Docker app. So while a database stays off, there can be more archives than the limit. As long as that engine or app is installed, that archive cannot be deleted by hand either until a newer backup has it.
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
@@ -644,7 +646,7 @@ The **Install** button installs the app. Those with a web page are opened throug
 | Memcached | In-memory cache |
 | 9Router | AI model router and proxy |
 | Apache | Web server for sites that need `.htaccess` (see below) |
-| Cloudflare Tunnel | Temporary public access per site (see below) |
+| Cloudflare Tunnel | Public access per site (see below) |
 | Docker (Colima) | Containers and the app catalog (see the Docker chapter) |
 
 9Router note: the dashboard uses a default password set by its author. 9Router refuses remote logins until that password is changed, so change it first from the machine itself at `http://127.0.0.1:20128` (from another computer: `ssh -L 20128:127.0.0.1:20128 <machine>`, then open `http://localhost:20128`). Account data is stored in `~/.9router` and is included in backups only when you have set an `age` key (see the Backups chapter).
@@ -769,6 +771,8 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
+| Public access | A site that is open without a time limit got a new address; shown for a day |
+| MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
 | Package holes | A project package that goes to the server has a critical hole |
 | Support dates | A version of PHP, a runtime or a database that is in use gets no more security fixes, or only for another 30 days |
@@ -802,7 +806,7 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
 
 ### Weekly summary
-The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
 
 - It is off by default. Pick the day and the hour, then turn it on.
 - **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.
@@ -1108,7 +1112,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
-- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
+- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
 - **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. A read-only account can still manage its own account: password, 2FA, and trusted devices.
 
 ## Managing users
@@ -1147,12 +1151,12 @@ The **WAF** menu shows suspicious requests to your sites: the kind, the IP addre
   - A **country**: block one, or choose **Only these may enter**. The country is only known for visitors through public access, because Cloudflare names it.
   - A MAC address cannot be used: it is never sent over the internet.
 - **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
-- An IPv6 address is blocked together with its /64 range, because a device often changes its address inside it. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
+- For a visitor with an IPv6 address, the **Block** button offers its /64 range first, because a device often changes its address inside it. When you type an address on the **Block** tab yourself, only that address is blocked; write the range if you need it, for example `2001:db8:1:2::/64`. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
 - **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
 - **Find a request number** (**Summary** tab): a visitor who is refused sees a number on the page. Enter it here to see the address, the page and the reason. A number can be found for as long as the raw log is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
 - The panel is left out, so that you cannot lock yourself out.
-- The **Summary** tab has a chart of what was stopped and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
+- The **Summary** tab has a chart of what was refused and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
 
 Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 
@@ -1301,13 +1305,14 @@ lab laravel status <name>                    # setup steps that are done and not
 lab laravel setup <name> [--db mariadb|mysql|pgsql]
 ```
 
-### WAF
+### WAF, error pages, and maintenance mode
 ```
 lab pages status [<site>]
 lab pages maintenance <site> on|off [--note "Back at 10:00"]
 lab pages set <site> 403|404|502|503 < page.html   # an error page of your own
 lab pages show|reset <site> 404               # print it / back to the built-in page
-lab waf status
+lab waf status [--json]                       # the rules of each site and the block list
+lab waf install                               # set up, or renew when a site is not covered yet
 lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 lab waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
 lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
@@ -1327,7 +1332,7 @@ lab apache config                  # regenerate config and test syntax
 
 The Apache config is generated by `lab` (do not edit it by hand; it will be overwritten). `--apache` cannot be combined with `--wordpress` or a proxy port. In the panel: **Websites > Add site**, tick **Serve with Apache**.
 
-## Temporary public access
+## Public access
 ```
 lab app install cloudflared        # install Cloudflare Tunnel (no process of its own)
 lab public on blog --ttl 120       # open the site to the public for 120 minutes (5-1440; 0 = no limit), prints a random address
@@ -1426,6 +1431,7 @@ lab worker add <name> --type shell --dir <folder> --script-stdin     # script bo
 lab job add <name> ... <one schedule>
 lab job add <name> --type url --url https://site.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
+lab worker|job runs <name> [--json]                                 # history: when it ran, how long, and the result
 lab worker|job disable | enable <name>                              # pause (stays off after the Mac restarts) | turn on again, also after a restore
 lab worker|job edit <name> [the same options as add]                # only what you name changes; the old version comes back if the new one fails
 lab worker|job show <name>                                          # what the task has (JSON); of the environment only the names
@@ -1642,7 +1648,7 @@ Level 4 safeguards: remote access ends afterwards, so the command refuses to run
 2. Make sure DNS for the `.lab` domain points to this Mac (Split DNS). Check with `dig panel.lab`.
 3. Certificate warning: install and trust the local CA (mkcert) on your device. The steps for iPhone and iPad are in the Websites chapter.
 4. A **403** response means you are accessing from outside the private network, or your device is not in the list **Devices allowed to open the panel** (Security page).
-5. A **502** response means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
+5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
 
 ## The panel is not running
 The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer rebuilds the panel, starts it, and then checks every piece. Your data and settings are not touched.
@@ -1654,7 +1660,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.pli
 ```
 If the second command answers `Input/output error`, the old panel has not finished stopping; wait a few seconds and repeat it. Do not use `launchctl kickstart -k`, because it force-kills the process. The panel log is at `~/Library/Logs/panel.log`.
 
-## A site shows 502, 500, or 403
+## A site shows 403, 500, 502, or 503
+The error page of nginx names the code at the bottom. On a device on your Tailscale it also names the cause and has a link to the panel.
+
 **502** means nginx gets no answer from what is behind it:
 - **PHP site**: PHP-FPM for that version is not running, or the version is not installed. Check the **Apps** and **Runtimes** menus.
 - **Proxy site**: no app answers on that port. Go, Python, and Next.js projects from Quick install are run from **Workers and cron**; containers from the **Docker** page.
@@ -1662,7 +1670,9 @@ If the second command answers `Input/output error`, the old panel has not finish
 
 **500** means the app itself failed. The cause is in the site's **Log** tab: choose **App** (Laravel: `storage/logs/laravel.log`) or **PHP**. For Go, Python and Next.js, open the worker's log under **Workers and cron**.
 
-**403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, or an IP limit in the **Access** tab refuses you.
+**403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, an IP limit in the **Access** tab refuses you, or the WAF blocks the request. To find out which, look up the request number on that page under **WAF > Summary**.
+
+**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu.
 
 ## A site is broken or its data was deleted
 Take it back from a backup: **Backups**, **Restore from backup**, then tick only that site and its database. The current version is kept first, so you can undo this. See "Taking one site or database back" in the chapter Backups.
@@ -1715,7 +1725,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) the logs of workers, cron jobs and containers, and the Laravel queue need `full`, because they can hold visitor data |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`), the logs of workers, cron jobs and containers, and the Laravel queue need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 
@@ -1725,7 +1735,7 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
 - looking into folders on the Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, reminders and the schedule of the package check, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, reminders and the schedule of the package check, ejecting or scanning an external disk, the Docker data location, the visit logs of sites (deleting them, and how long they are kept), and history (jobs, alerts, the audit log, and how long they are kept).
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 
@@ -1852,13 +1862,14 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 
 - **Install**: choose a version from the closed list in the manifest (versions are pinned, not `latest`), then the panel prepares the compose file and `.env`, downloads the image, starts the container, creates the nginx site, and tests that the app responds. If the network interrupts a download, the panel retries automatically. Installation runs in the background: it is safe to close or reload the page, and progress is visible in the job tray (bottom right corner) and in the **Activity** menu (see the Background jobs section in the Account and security chapter). Source-based apps (e.g. ScopeWeaver) fetch a release from GitHub and build it; that can take 10 to 20 minutes and about 3 GB.
 - **Remove**: the container and site are deleted, but the data, `.env`, and volumes are **kept** so it can be installed again quickly. Tick **Also delete all data** (you must retype the app id) to delete the volumes, image, and folder permanently.
+- **Update**: when there is a new release, the app appears on the **Updates** page, under the **Apps** filter. See Updating apps below.
 - An app that has stopped has a **Start** button. One that was removed with its data kept has a **Delete data** button.
 - API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel. For ScopeWeaver, also fill in the model name (`SCOPEWEAVER_LLM_MODEL`). After filling them in, restart from the Compose projects tab.
 - Only install security apps such as ScopeWeaver to test your own systems or ones you have written permission for.
 
 ### Updating apps
 
-The **Updates** page offers new releases of the installed catalog apps, on the Apps tab. For ScopeWeaver the version is read from its releases on GitHub; changes that are not released yet are not offered. For apps that use a ready-made image, the version follows the catalog, so a new one shows up after MacPanel itself is updated.
+The **Updates** page offers new releases of the installed catalog apps, under the **Apps** filter. For ScopeWeaver the version is read from its releases on GitHub; changes that are not released yet are not offered. For apps that use a ready-made image, the version follows the catalog, so a new one shows up after MacPanel itself is updated.
 
 1. The new version is built or downloaded first, while the old one keeps running.
 2. The app stops for a moment and its data is copied to `backup/docker-update` in the MacPanel folder. The last two copies of each app are kept.
