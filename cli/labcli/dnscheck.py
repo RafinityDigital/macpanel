@@ -1,4 +1,4 @@
-"""lab sys dns: checks whether the local site names are answered, on this Mac and on the tailnet devices. Only reads, no sudo.
+"""macpanel sys dns: checks whether the local site names are answered, on this Mac and on the tailnet devices. Only reads, no sudo.
 
 Two different paths, checked separately and at the same time:
 - This Mac: the file /etc/resolver/<suffix> points to a DNS server (here 127.0.0.1:5354, on other installations it can be 127.0.0.1:53 or the server
@@ -179,17 +179,17 @@ def record_step(zone, ip):
 
 
 def by_lock():
-    """`lab dns lock` is the way: dnsmasq is locked already, or was never started on this Mac."""
+    """`macpanel dns lock` is the way: dnsmasq is locked already, or was never started on this Mac."""
     return dnslock.locked() or not dnslock.old_installed()
 
 
 def restart_main():
-    return dict(code="lock", cmd="lab dns lock") if by_lock() else dict(code="restart", cmd="sudo brew services restart dnsmasq")
+    return dict(code="lock", cmd="macpanel dns lock") if by_lock() else dict(code="restart", cmd="sudo brew services restart dnsmasq")
 
 
 def lock_step(ip):
     """Writes the address and restarts dnsmasq in one go; on a new Mac also the /etc/resolver file."""
-    return dict(code="lock", cmd="lab dns lock " + ("--local" if ip.startswith("127.") else "--tailnet"))
+    return dict(code="lock", cmd="macpanel dns lock " + ("--local" if ip.startswith("127.") else "--tailnet"))
 
 
 def answer_steps(zone, ip, listen=None, new=False):

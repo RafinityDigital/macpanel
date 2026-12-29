@@ -1,4 +1,4 @@
-"""lab backup folders: folders in the home folder that go into every backup next to MacPanel and Developer, such as documents.
+"""macpanel backup folders: folders in the home folder that go into every backup next to MacPanel and Developer, such as documents.
 
 They get an archive of their own (folders.tar.gz): the restore refuses anything in developer.tar.gz that is not MacPanel or Developer, and that rule stays.
 The list holds paths relative to HOME. What may be on it is decided here, for the panel too."""

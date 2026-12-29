@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// "All apps" coverage (TUN). The panel stays without root: its actions are only requests through `lab tun` to a root service that the owner installed. That
+// "All apps" coverage (TUN). The panel stays without root: its actions are only requests through `macpanel tun` to a root service that the owner installed. That
 // service enforces the time limit of the trial and puts the network back, so this works even when the panel is down.
 
 // TunStatusFile is written by the root service and only read here. A variable, so that tests do not read the file of this machine.

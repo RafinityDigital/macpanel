@@ -41,7 +41,7 @@ def die(msg, code=1, extra=None):
 
 
 def default_url():
-    """The panel address follows this Mac's domain suffix (server/tld, written by `lab domain set`). On other computers the file is missing: use PANEL_URL."""
+    """The panel address follows this Mac's domain suffix (server/tld, written by `macpanel domain set`). On other computers the file is missing: use PANEL_URL."""
     try:
         tld = (Path(os.environ.get("MACPANEL_HOME") or Path.home() / "MacPanel") / "server/tld").read_text().strip().lower()
     except OSError:

@@ -4,7 +4,7 @@ This document explains what MacPanel protects, from whom, and how. The code stru
 
 ## 1. Goals and limits
 
-**Goal:** a web interface on top of the `lab` command, so that a Mac used as a development server can be managed the way aaPanel or cPanel manages a server.
+**Goal:** a web interface on top of the `macpanel` command, so that a Mac used as a development server can be managed the way aaPanel or cPanel manages a server.
 
 **Deliberately missing:** a file manager, a web terminal, FTP, a mail server, and access to the panel from the public internet.
 
@@ -13,14 +13,14 @@ This document explains what MacPanel protects, from whom, and how. The code stru
 ```
 browser -> nginx panel.<tld> (mkcert TLS, tailnet only) -> panel (Go, 127.0.0.1:9100)
                                                               |- SQLite: accounts, sessions, audit, jobs, metrics
-                                                              '- lab (Python): brew, nginx, launchd, mise, databases, docker
+                                                              '- macpanel (Python): brew, nginx, launchd, mise, databases, docker
 ```
 
 - The panel is a single Go binary, run by the LaunchAgent `com.macminiops.panel` as a normal user. The React UI is served as static files.
 - The panel database is `~/.config/macminiops/panel/panel.db`. The key that encrypts TOTP secrets is in the macOS Keychain.
 - The deploy webhook receiver is a separate listener on loopback (port 9101).
 - The WAF and the statistics per site are nginx settings in `~/MacPanel/server/nginx/guard/`, loaded for every site. The panel reads the log of nginx; no visitor passes through the panel.
-- The default domain suffix is `.lab`; it can be changed with `lab domain`.
+- The default domain suffix is `.lab`; it can be changed with `macpanel domain`.
 
 ## 3. Threat model
 
@@ -32,7 +32,7 @@ What is protected: the owner's macOS account, which means code, SSH keys, databa
 | Guessing a password | argon2id, lockout on the server, TOTP (can be turned off per account), alerts for failed sign-ins and for sign-ins from a new device |
 | Bypassing sign-in | Every route has an access level in one table; tests make sure that every route that is not public refuses a request without a session |
 | Session theft and CSRF | `__Host-` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`; a CSRF token per session; an `Origin` check; CSP `default-src 'self'` |
-| Command injection | Fixed `lab` commands with list arguments, no shell; every parameter is validated; the process environment is cleaned |
+| Command injection | Fixed `macpanel` commands with list arguments, no shell; every parameter is validated; the process environment is cleaned |
 | A session left open | Dangerous actions ask for the password again (valid for 15 minutes); deletions also ask for the target name to be retyped |
 | A cloned repository reaches beyond its folder, or the owner's SSH key is used without asking | Only `https://` and `git@host:` addresses; private repositories use a key that belongs to the panel; the server's fingerprint is accepted once; hooks and submodules are off; a site whose files link outside the project is refused |
 | Secrets leaking through logs | Passwords only go through stdin or 0600 files; command output is filtered before it is stored |
@@ -58,15 +58,15 @@ What is protected: the owner's macOS account, which means code, SSH keys, databa
 
 ## 5. Running commands
 
-Handlers run `lab` through `internal/core/runner.go`: a fixed binary, list arguments, a cleaned environment, a time limit that stops the whole process group, and output limited to 256 KB. The only domain package that calls programs directly is the metrics collector in `internal/system`, without any user input.
+Handlers run `macpanel` through `internal/core/runner.go`: a fixed binary, list arguments, a cleaned environment, a time limit that stops the whole process group, and output limited to 256 KB. The only domain package that calls programs directly is the metrics collector in `internal/system`, without any user input.
 
 Actions that change something are recorded in the job history and the audit trail. Long actions run in the background, one at a time; one that is cut off because the panel restarts is marked as interrupted.
 
 ## 6. What uses root
 
-The panel and `lab` run as a normal user. Root is used in two ways.
+The panel and `macpanel` run as a normal user. Root is used in two ways.
 
-**One-time `sudo` steps.** Some actions ask for the Mac login password: the local domain, encrypted DNS, locking the dnsmasq files and going back, installing and removing WARP, installing the firewall helper, and setting up and removing the All apps coverage. The password goes through stdin to one fixed `lab` command, is not stored, and is masked in the output. All of these features share one limit: 5 wrong passwords within 10 minutes.
+**One-time `sudo` steps.** Some actions ask for the Mac login password: the local domain, encrypted DNS, locking the dnsmasq files and going back, installing and removing WARP, installing the firewall helper, and setting up and removing the All apps coverage. The password goes through stdin to one fixed `macpanel` command, is not stored, and is masked in the output. All of these features share one limit: 5 wrong passwords within 10 minutes.
 
 **Small root services the owner installs.**
 
@@ -75,7 +75,7 @@ The panel and `lab` run as a normal user. Root is used in two ways.
 | Firewall helper (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Four operations over a Unix socket: status, set one port, confirm, and uninstall (opens every blocked port) | Only the account that installed it; port 22 cannot be blocked; important ports cannot be blocked entirely; a change can revert by itself |
 | pf rule loader (`com.macminiops.pf-block`) | Nothing; it reads a root-owned list of ports | Only loads block rules, at boot and when the list changes |
 | All apps (`com.macminiops.tun`, `/Library/MacPanelTun`) | One short request file: an action, a port number, and the IP addresses of the VPN server | The content must match a fixed pattern; `mihomo` runs from a root-owned copy pinned by its SHA-256 fingerprint; VPN accounts and passwords are never sent |
-| dnsmasq, once locked (`com.macminiops.dnsmasq`, `/Library/MacPanelDNS`) | Nothing; `lab` changes its configuration only through a root-owned script, after the Mac password | At most two suffixes, two addresses and two upstream servers, each matching a fixed pattern; options that run a program or write a file cannot be expressed; the program is a root-owned copy that only loads macOS libraries; a change that stops the answers is taken back |
+| dnsmasq, once locked (`com.macminiops.dnsmasq`, `/Library/MacPanelDNS`) | Nothing; `macpanel` changes its configuration only through a root-owned script, after the Mac password | At most two suffixes, two addresses and two upstream servers, each matching a fixed pattern; options that run a program or write a file cannot be expressed; the program is a root-owned copy that only loads macOS libraries; a change that stops the answers is taken back |
 
 All apps mode always starts as a trial that ends by itself. The root service enforces the time limit, so the network comes back even if the panel or the browser is dead. Other programs in the same account can also send requests to the firewall helper and to this service, so neither protects against malware that already runs in that account.
 

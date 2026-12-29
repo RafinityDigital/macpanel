@@ -46,7 +46,7 @@ export interface DomainStatus {
 export type Manual = { code: "tailscale_dns" | "env_urls" | "restart_apps" | "jobs_urls" | "relogin"; tld?: string; ip?: string; n?: number; apps?: string[]; jobs?: string[]; host?: string };
 export interface SetResult { old: string; new: string; backup: string; manual: Manual[]; warn_certs: string[]; panel_restart: boolean }
 
-/** The output of `lab domain set|finish|rollback` ends with one line `OK: {json}`; take its JSON. */
+/** The output of `macpanel domain set|finish|rollback` ends with one line `OK: {json}`; take its JSON. */
 function okLine<T>(out: string): T | null {
   for (const ln of out.split("\n").reverse()) {
     const i = ln.indexOf("OK: {");

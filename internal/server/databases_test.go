@@ -189,7 +189,7 @@ func TestDBUploadTooBig(t *testing.T) {
 	}
 }
 
-// The real `lab db list` format has the version number in the heading; the panel once showed an empty list because the parser knew only headings without it.
+// The real `macpanel db list` format has the version number in the heading; the panel once showed an empty list because the parser knew only headings without it.
 func TestParseDBListAcceptsVersionedHeaders(t *testing.T) {
 	out := "MariaDB 11.8:\n  (kosong)\nMySQL 8.4:\n  untung_demo\n  untung_landlord\nPostgreSQL 17:\n  dev\n"
 	got := core.ParseDBList(out)
@@ -201,7 +201,7 @@ func TestParseDBListAcceptsVersionedHeaders(t *testing.T) {
 	}
 }
 
-// cli/tests/test_db_list_contract.py pins the same golden file: the output format of `lab db list` and the Go parser must not drift apart.
+// cli/tests/test_db_list_contract.py pins the same golden file: the output format of `macpanel db list` and the Go parser must not drift apart.
 func TestParseDBListMatchesPythonGolden(t *testing.T) {
 	b, err := os.ReadFile("../../cli/tests/golden/db_list.txt")
 	if err != nil {

@@ -1,4 +1,4 @@
-"""lab deploy run | history | rollback | restore-db.
+"""macpanel deploy run | history | rollback | restore-db.
 
 A deploy that fails is taken back: the code goes to the commit of before, and vendor, node_modules and the build output come back from a copy. A database is
 copied before its migrations run, but only comes back when somebody asks for it, because that also throws away what was stored since.

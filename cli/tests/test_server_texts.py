@@ -1,7 +1,7 @@
 """Guard for the translation of CLI texts that reach the panel's screen.
 
 The UI translates Indonesian texts from `lab` by matching them against its dictionary (ui/src/serverText.ts): err.*, policy.* and lab.* for the reason of a
-failure ("lab: <message>") and reasons in JSON, jobsum.* for the summary lines of a job (`OK:`, `GAGAL:`, `PERINGATAN:`, ...). A new message that is not
+failure ("macpanel: <message>") and reasons in JSON, jobsum.* for the summary lines of a job (`OK:`, `GAGAL:`, `PERINGATAN:`, ...). A new message that is not
 registered shows up in Indonesian in the English UI, so this test stays red until the message is added to
 ui/src/i18n/locales/parts/lab.id.ts + lab.en.ts (or jobsum.id.ts + jobsum.en.ts for summary lines). Parts that vary are written as {name}.
 """
@@ -74,7 +74,7 @@ TERMINAL_ONLY = {
     "waf.py": {"status"},
     "worker.py": {"row"},
 }
-# List lines for the terminal in functions that also run jobs (lab php list, lab app list, lab worker list).
+# List lines for the terminal in functions that also run jobs (macpanel php list, macpanel app list, macpanel worker list).
 LISTING = re.compile(r"fpm_socket=|JADWAL/CMD|\{\}(?:terpasang|belum)\{\}")
 ID_WORDS = re.compile(
     r"\b(tidak|gagal|harus|sudah|belum|untuk|dengan|hanya|tanpa|atau|lewat|dulu|situs|berkas|pengguna|layanan|dihapus|terpasang|sedang|masih|yang"
@@ -160,8 +160,8 @@ def shapes(n, names):
         return shapes(n.func.value, names)
     if isinstance(n, ast.Call) and call_name(n.func) == "both":  # (id, en): the panel gets the Indonesian one
         return shapes(n.args[0], names)
-    if isinstance(n, ast.Name) and n.id == "PROG":  # the panel calls the old name
-        return ["lab"]
+    if isinstance(n, ast.Name) and n.id == "PROG":  # the panel calls it by this name
+        return ["macpanel"]
     if isinstance(n, ast.Name):
         return [names[n.id]] if n.id in names else None
     if isinstance(n, ast.Attribute):
@@ -174,7 +174,7 @@ def call_name(f):
 
 
 class Texts(ast.NodeVisitor):
-    """rows: (line, kind, text). kind: refuse (lab: ...), reason (a reason inside another text), sum (summary line)."""
+    """rows: (line, kind, text). kind: refuse (macpanel: ...), reason (a reason inside another text), sum (summary line)."""
 
     def __init__(self, file, tree, names):
         self.file, self.names, self.fn, self.rows, self.docs = file, names, "-", [], set()
@@ -205,7 +205,7 @@ class Texts(ast.NodeVisitor):
             self.add(node.lineno, "refuse", shapes(node.args[0], self.names))
         elif name in ("print", "say") and node.args:
             texts = [t.strip() for t in self.joined(node.args)]
-            self.add(node.lineno, "refuse", [t.removeprefix("lab:").strip() for t in texts if t.startswith("lab:")])
+            self.add(node.lineno, "refuse", [t.removeprefix("macpanel:").strip() for t in texts if t.startswith("macpanel:")])
             self.add(node.lineno, "sum", [t for t in texts if t.startswith(SUMMARY)])
         elif name in ("append", "add") and self.fn in REASONS.get(self.file, ()):
             for a in node.args:
@@ -223,7 +223,7 @@ class Texts(ast.NodeVisitor):
             return []
         args = args[1:] if name == "step" else args
         texts = [x.strip() for t in self.joined(args) for x in t.split("\n")] if args else []
-        return [t for t in texts if not t.startswith((*SUMMARY, "lab:")) and not LISTING.search(t)]
+        return [t for t in texts if not t.startswith((*SUMMARY, "macpanel:")) and not LISTING.search(t)]
 
     def visit_Raise(self, node):
         c = node.exc

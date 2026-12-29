@@ -22,7 +22,7 @@ import pytest
 from labcli.core import ROOT
 
 pytestmark = pytest.mark.live
-LAB = str(ROOT / "server/scripts/lab")
+LAB = str(ROOT / "server/scripts/macpanel")
 SITES = ROOT / "server/nginx/sites"
 CERTS = Path("/opt/homebrew/etc/nginx/certs")
 BREW = "/opt/homebrew/bin"

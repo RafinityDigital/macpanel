@@ -1,4 +1,4 @@
-"""lab sys drive: external disks that are plugged in (mounted or not), mounting and unmounting them. No sudo.
+"""macpanel sys drive: external disks that are plugged in (mounted or not), mounting and unmounting them. No sudo.
 
 The list of disks is not hard-coded: it is read from `diskutil list -plist external physical` and enriched with `diskutil info -plist <id>`.
 APFS disks: the physical partition (e.g. disk4s3) is only a "physical store"; its volumes are in a synthesized container (disk5 -> disk5s1), so what is

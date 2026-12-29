@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// The domain of the owner at Cloudflare, for public addresses that stay. `lab public domain` holds the logic; both the pages of a site and its webhook show
+// The domain of the owner at Cloudflare, for public addresses that stay. `macpanel public domain` holds the logic; both the pages of a site and its webhook show
 // parts of it, so reading and filtering are here.
 
 var (
@@ -35,7 +35,7 @@ type PublicHost struct {
 	Ready bool   `json:"ready"`
 }
 
-// PublicDomain is the answer of `lab public domain status --json`.
+// PublicDomain is the answer of `macpanel public domain status --json`.
 type PublicDomain struct {
 	Installed   bool     `json:"installed"`
 	Domain      string   `json:"domain"`

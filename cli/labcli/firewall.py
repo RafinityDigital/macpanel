@@ -1,4 +1,4 @@
-"""lab firewall: close ports to the home network (LAN) with pf, without the panel holding root rights.
+"""macpanel firewall: close ports to the home network (LAN) with pf, without the panel holding root rights.
 
 Security model: the USER runs this command in a terminal; sudo is called per step with fixed arguments (no shell built from a string).
 What runs as root is only the loader owned by root in /usr/local/libexec (copied with `install`, not from a user folder), with the port list file owned
@@ -87,7 +87,7 @@ def parse_ports(text):
 
 
 def render_ports(ports):
-    head = "# Managed by `lab firewall`. Format: port mode (tailnet = still open to the tailnet, none = loopback only).\n"
+    head = "# Managed by `macpanel firewall`. Format: port mode (tailnet = still open to the tailnet, none = loopback only).\n"
     return head + "".join(f"{p} {ports[p]}\n" for p in sorted(ports))
 
 
@@ -103,7 +103,7 @@ def render_anchor(ports, tsif):
 
 
 LOADER_TEMPLATE = """#!/bin/sh
-# Made by `lab firewall`. Owned by root; do not edit, run `lab firewall install` again.
+# Made by `macpanel firewall`. Owned by root; do not edit, run `macpanel firewall install` again.
 #   no argument : the daemon at boot. Blocks FIRST (tailnet not allowed yet), then waits for Tailscale WITHOUT A LIMIT and
 #                 loads the rules again when the Tailscale interface or the list of ports changes.
 #   --once      : applies the rules once, as things are now, and exits (used by the helper after it changed the list of ports).
@@ -257,7 +257,7 @@ def helper_call(req, sock=HELPER_SOCK, timeout=8):
     import socket
 
     if not os.path.exists(sock):
-        raise HelperUnavailable("helper firewall belum terpasang (jalankan sekali: lab firewall install)")
+        raise HelperUnavailable("helper firewall belum terpasang (jalankan sekali: macpanel firewall install)")
     c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     c.settimeout(timeout)
     try:
@@ -307,7 +307,7 @@ def status():
         "loader": os.path.exists(LOADER),
         "daemon_plist": os.path.exists(PLIST),
         "port_tertulis_diblokir": guarded_listing(),
-        "aktif": "lihat helper.active (dibuktikan helper root); tanpa helper: lab firewall verify (sudo)",
+        "aktif": "lihat helper.active (dibuktikan helper root); tanpa helper: macpanel firewall verify (sudo)",
     }
 
 
@@ -390,7 +390,7 @@ def install_plan(ports, run, base_conf_text=None, migrate_rustdesk=False):
 def render_helper_conf(uid):
     if not (isinstance(uid, int) and not isinstance(uid, bool) and uid >= 1):
         raise FirewallError("uid tidak valid")
-    return f"# Made by `lab firewall install`. Only this user may give the firewall helper commands.\nuid={uid}\n"
+    return f"# Made by `macpanel firewall install`. Only this user may give the firewall helper commands.\nuid={uid}\n"
 
 
 def render_helper_plist():
@@ -415,7 +415,7 @@ def strip_rustdesk(conf_text):
 
 def install_helper_plan(ports, run, helper_src, uid, migrate_rustdesk=False):
     """Install EVERYTHING once (needs sudo, the password is typed in the terminal): the new loader, the port list, the boot daemon, the root helper.
-    After this, blocking/allowing a port from the panel or with `lab firewall block` no longer needs sudo."""
+    After this, blocking/allowing a port from the panel or with `macpanel firewall block` no longer needs sudo."""
     if not os.path.isfile(helper_src):
         raise FirewallError(f"biner helper tidak ada: {helper_src} (jalankan: make build)")
     ports = dict(ports)
@@ -464,7 +464,7 @@ def helper_set(port, mode, revert=0, call=None):
         req["revert_after"] = revert
     r = call(req)
     if r.get("version") != HELPER_VERSION:
-        raise FirewallError("versi helper berbeda dari lab; jalankan ulang: lab firewall install")
+        raise FirewallError("versi helper berbeda dari MacPanel; jalankan ulang: macpanel firewall install")
     if not r.get("ok"):
         raise FirewallError(r.get("error") or "helper menolak permintaan")
     return r
@@ -535,7 +535,7 @@ def cmd_install(a, run):
         print("PERINGATAN: helper belum menjawab:", info["error"], "(lihat /var/log/macminiops-fw-helper.log)", file=sys.stderr)
         return 1
     missing = [p for p in sorted(ports) if p not in info["active"]]
-    print(f"OK: helper terpasang (versi {info['version']}). Mulai sekarang blokir/izinkan port dari panel atau `lab firewall block` TANPA sudo.")
+    print(f"OK: helper terpasang (versi {info['version']}). Mulai sekarang blokir/izinkan port dari panel atau `macpanel firewall block` TANPA sudo.")
     print("Port aktif di kernel:", ", ".join(map(str, info["active"])) or "(belum ada)")
     if missing:
         print("PERINGATAN: tertulis tetapi belum aktif:", ", ".join(map(str, missing)), file=sys.stderr)
@@ -594,7 +594,7 @@ def firewall_cmd(a):
         if a.mode == "block":
             check_port_args(port, a.allow)
         elif port not in ports:
-            raise FirewallError(f"port {port} tidak ada di daftar blokir (lab firewall status)")
+            raise FirewallError(f"port {port} tidak ada di daftar blokir (macpanel firewall status)")
         if not run.dry:
             try:  # main path: the root helper (no sudo, no password)
                 r = helper_set(port, mode, getattr(a, "revert_after", 0) or 0)
@@ -612,10 +612,10 @@ def firewall_cmd(a):
                 else:
                     print(f"OK: port {port} dibuka kembali. Tidak ada aturan aktif untuk port ini di kernel.")
                 if r.get("pending"):
-                    print(f"PERHATIAN: dikembalikan otomatis kecuali dikonfirmasi: lab firewall confirm (batas {max(int(r['pending']['until'] - time.time()), 0)} detik).")
+                    print(f"PERHATIAN: dikembalikan otomatis kecuali dikonfirmasi: macpanel firewall confirm (batas {max(int(r['pending']['until'] - time.time()), 0)} detik).")
                 print("Belum terbukti dari luar: uji dari perangkat lain di Wi-Fi yang sama.")
                 return None
-            print("(helper belum terpasang: memakai sudo di terminal ini; pasang sekali dengan `lab firewall install` agar tanpa sudo)")
+            print("(helper belum terpasang: memakai sudo di terminal ini; pasang sekali dengan `macpanel firewall install` agar tanpa sudo)")
         if a.mode == "block":
             if ports.get(port) == a.allow:
                 print(f"port {port} sudah diblokir (mode {a.allow}); memasang ulang agar pasti termuat")

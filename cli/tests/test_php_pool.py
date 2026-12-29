@@ -1,4 +1,4 @@
-"""write_pool: `lab php install` must not overwrite the user's tuning in a dev pool that already exists."""
+"""write_pool: `macpanel php install` must not overwrite the user's tuning in a dev pool that already exists."""
 
 from labcli import php
 

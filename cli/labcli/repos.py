@@ -1,4 +1,4 @@
-"""lab repos: which git repositories on this Mac hold work that exists nowhere else.
+"""macpanel repos: which git repositories on this Mac hold work that exists nowhere else.
 
 Looks at wwwroot, ~/Developer and the extra backup folders. Only reads, never contacts the server: a commit that is on no remote-tracking branch has not been
 sent from here, and that is known without a network. The panel shows the stored result and warns about commits that have waited for a week."""

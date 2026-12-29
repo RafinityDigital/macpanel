@@ -143,7 +143,7 @@ def test_restart_never_starts_what_was_stopped(mac, sid, capsys):
     capsys.readouterr()
     with pytest.raises(SystemExit):
         act(sid, "restart")
-    assert not mac.runs(sid) and f"lab service start {sid}" in capsys.readouterr().err
+    assert not mac.runs(sid) and f"macpanel service start {sid}" in capsys.readouterr().err
 
 
 def test_a_service_that_died_on_its_own_can_still_be_restarted(mac):
@@ -264,7 +264,7 @@ def test_installing_a_database_starts_it_even_after_a_stop(mac, monkeypatch, tmp
 
 @pytest.mark.parametrize("named,starts", [(None, False), ("mariadb", True)])
 def test_recover_leaves_a_stopped_database_alone_unless_it_is_named(mac, monkeypatch, capsys, named, starts):
-    """`lab db recover --yes` checks all three engines. One that was stopped with Stop is not a leftover of a version switch, so it is not started."""
+    """`macpanel db recover --yes` checks all three engines. One that was stopped with Stop is not a leftover of a version switch, so it is not started."""
     act("mariadb", "stop")
 
     class P(dbrecover.Probes):
@@ -286,4 +286,4 @@ def test_recover_leaves_a_stopped_database_alone_unless_it_is_named(mac, monkeyp
     with pytest.raises(SystemExit) as e:
         dbrecover.cmd_recover(argparse.Namespace(engine=named, yes=True))
     assert e.value.code == 0 and started == (["mariadb"] if starts else [])
-    assert starts or "lab service start mariadb" in capsys.readouterr().out
+    assert starts or "macpanel service start mariadb" in capsys.readouterr().out

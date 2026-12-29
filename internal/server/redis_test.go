@@ -19,7 +19,7 @@ func TestRedisErrorsKeepTheirCause(t *testing.T) {
 		"get":  func() (int, string) { return o.Post("/api/redis/get", `{"db":"0","key":"a"}`) },
 	}
 	for name, do := range ask {
-		lab(`echo "lab: Redis meminta kata sandi tetapi redis.env salah" >&2; exit 1`)
+		lab(`echo "macpanel: Redis meminta kata sandi tetapi redis.env salah" >&2; exit 1`)
 		if code, b := do(); code != 422 || !strings.Contains(b, "Redis meminta kata sandi") {
 			t.Errorf("%s: the cause is lost: %d %s", name, code, b)
 		}

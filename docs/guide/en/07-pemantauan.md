@@ -151,10 +151,10 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 - **SSH (port 22)** is listed too. No rule blocks it from the home network, and that is intentional; what protects it is login with a key. The **SSH login** card in the same tab shows whether passwords, root, and interactive codes are refused.
 - **Marked as intended**: services that are intentionally open (for example nginx, which answers but rejects devices outside your Tailscale) are recorded by process name and port. **Mark as intended** adds one, **Remove mark** deletes it. This only changes the alert; it does not close the port; to close it, press **Block** on its row or bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
 - **Limits to be aware of**: process names are only visible for services owned by this user. System-owned services (for example SSH and Screen Sharing) are found from connections to ports 1 through 1024 plus a few important ports, and their names are guessed from the port number. System-owned ports above 1024 are not found. This check sends short connections to those ports every 5 minutes, which may be recorded in the related services' logs.
-- From Terminal: `lab sys exposure` shows the raw result (JSON).
+- From Terminal: `macpanel sys exposure` shows the raw result (JSON).
 - **Blocking a port from the home network**: press **Block** on the service's row and approve. The row changes to "Blocked" once the rule is in effect. For another port, or to block Tailscale devices too, use **Add rule** in the **Blocked ports** card. **Remove rule** opens it again.
-- **Firewall helper**: the panel does not hold root privileges, so it uses a small helper that is installed once. Install it from that card with the Mac login password (used once, not stored or recorded) or with `lab firewall install` in Terminal. While the helper is missing or the packet filter (pf) is off, **Block** is disabled and the reason is written under the table. **Remove helper and all rules** removes it without the Mac password.
-- **Rule status**: "In effect" means the helper read the rule from the running firewall; "Not in effect" means the rule is written but the port is open (run `lab firewall install` to put it back); "Not verified" means the helper isn't answering. The final proof is still to test from another device on the same Wi-Fi.
+- **Firewall helper**: the panel does not hold root privileges, so it uses a small helper that is installed once. Install it from that card with the Mac login password (used once, not stored or recorded) or with `macpanel firewall install` in Terminal. While the helper is missing or the packet filter (pf) is off, **Block** is disabled and the reason is written under the table. **Remove helper and all rules** removes it without the Mac password.
+- **Rule status**: "In effect" means the helper read the rule from the running firewall; "Not in effect" means the rule is written but the port is open (run `macpanel firewall install` to put it back); "Not verified" means the helper isn't answering. The final proof is still to test from another device on the same Wi-Fi.
 
 ## System page
 | Tab | Contents |
@@ -180,7 +180,7 @@ The first card, **.lab addresses**, checks two paths separately, because either 
 - **On this Mac**: the local resolver (port 5354) answers `.lab` names with `127.0.0.1`, so they work without internet or Tailscale. Without the local resolver, the tab checks the server macOS actually uses.
 - **On Tailscale devices**: phones and laptops get this Mac's Tailscale address from dnsmasq. The tab checks the dnsmasq answer and the Tailscale split DNS setting. Without Tailscale the row says "Not installed"; that is not a fault.
 
-Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal. What the panel can do itself points to the **dnsmasq files** card below it. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `lab sys dns`.
+Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal. What the panel can do itself points to the **dnsmasq files** card below it. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `macpanel sys dns`.
 
 The second card, **dnsmasq files**, decides who can change dnsmasq, the program that answers `.lab` names. It runs as root, while the Homebrew folder it comes from can be changed by any program in your account.
 
@@ -189,21 +189,21 @@ The second card, **dnsmasq files**, decides who can change dnsmasq, the program 
 - **Change who is answered** opens or closes dnsmasq for your Tailscale devices.
 - **Go back to the Homebrew way** uses the Homebrew service and files again.
 
-A configuration with an option MacPanel does not know is not locked: the line is named, and nothing is changed. The commands are in the `lab dns` section of the lab commands chapter.
+A configuration with an option MacPanel does not know is not locked: the line is named, and nothing is changed. The commands are in the `macpanel dns` section of the macpanel commands chapter.
 
 The third card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
 
 ### The Processes tab
 The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, port) and filtered to **Can be stopped**. Development processes show their project folder name and the ports they opened, so several `node` or `python` rows can be told apart. Only the folder name is shown, never the full path or the command arguments.
 
-The **Stop** button (SIGTERM, after retyping the process name) is only there for your own development processes such as node, php and python. Processes kept alive by launchd, children of panel or Homebrew services, and programs inside another app's bundle can't be stopped here; all of these conditions are checked again right before the signal is sent. From Terminal: `lab sys procs` (top 40) or `lab sys procs --all`.
+The **Stop** button (SIGTERM, after retyping the process name) is only there for your own development processes such as node, php and python. Processes kept alive by launchd, children of panel or Homebrew services, and programs inside another app's bundle can't be stopped here; all of these conditions are checked again right before the signal is sent. From Terminal: `macpanel sys procs` (top 40) or `macpanel sys procs --all`.
 
 ### The Disk space tab
 At the top of this tab you choose *All disks*, *Internal*, or one of the external disks that are mounted now:
 
-- **All disks**: usage of every disk (internal, external, network), whether it is an SSD or HDD, and its almost-full status. **View contents**, or **View contents and clean up** for the internal disk, opens that disk. Disks that were analyzed before but are not mounted now are named. macOS system volumes are hidden. From Terminal: `lab sys volumes`.
-- **Internal**: folder usage on the Mac and cleanup. Click a folder name to see what is in it: the size of each part, when it last changed, and for apps when they were last opened. **Look in the home folder** starts at `~`. This page only counts, deletes nothing, and is for admins only. A `≥` means that macOS refused part of it or time ran out. From Terminal: `lab sys folder <folder>`.
-- **An external disk**: a **Folders** tab (usage of each top-level folder and its share of used space) and a **Large files** tab (200 MB and up, searchable, the path can be copied). The contents are analyzed in the background with **Analyze now** (3 minutes at most) and the result is saved. The panel only reads; if time runs out the result is marked incomplete. Network disks and disk images are not scanned. From Terminal: `lab sys vol scan /Volumes/<name>` and `lab sys vol last`.
+- **All disks**: usage of every disk (internal, external, network), whether it is an SSD or HDD, and its almost-full status. **View contents**, or **View contents and clean up** for the internal disk, opens that disk. Disks that were analyzed before but are not mounted now are named. macOS system volumes are hidden. From Terminal: `macpanel sys volumes`.
+- **Internal**: folder usage on the Mac and cleanup. Click a folder name to see what is in it: the size of each part, when it last changed, and for apps when they were last opened. **Look in the home folder** starts at `~`. This page only counts, deletes nothing, and is for admins only. A `≥` means that macOS refused part of it or time ran out. From Terminal: `macpanel sys folder <folder>`.
+- **An external disk**: a **Folders** tab (usage of each top-level folder and its share of used space) and a **Large files** tab (200 MB and up, searchable, the path can be copied). The contents are analyzed in the background with **Analyze now** (3 minutes at most) and the result is saved. The panel only reads; if time runs out the result is marked incomplete. Network disks and disk images are not scanned. From Terminal: `macpanel sys vol scan /Volumes/<name>` and `macpanel sys vol last`.
 
 #### Cleaning up the internal disk
 **Analyze again** scans everything at once.
@@ -218,7 +218,7 @@ At the top of this tab you choose *All disks*, *Internal*, or one of the externa
 - **If the disk is in use**: the panel refuses to release a disk that holds the data of a running Docker (Colima) or that a backup is being written to; neither can be forced. If apps still have files open on it, their names are shown; you can still release the disk by ticking *Unmount even though it is in use* and typing `force`. Only this user's processes are checked, so macOS may still refuse when a system process (for example Spotlight) is using the disk; try again a moment later.
 - **Eject a disk image**: a `.dmg` that is still mounted after installing an app has an **Eject** button. The volume disappears from Finder, but the `.dmg` file is not deleted. If an app from that disk image is still open, its name is shown; close it first. Disk images that the system or an app mounts outside `/Volumes` get no button.
 
-Unmounting and ejecting require password re-verification, run as a background job, and are recorded in Activity. From Terminal: `lab sys drive list|check|mount|unmount|eject`.
+Unmounting and ejecting require password re-verification, run as a background job, and are recorded in Activity. From Terminal: `macpanel sys drive list|check|mount|unmount|eject`.
 
 ### The Memory tab
 This tab says in one sentence whether there is enough memory (using macOS memory pressure), then lists the biggest users and the services you can stop.
@@ -229,7 +229,7 @@ Swap and who holds it are at the bottom. A small amount of swap is one line. Abo
 - **Your own apps** get advice to close them if unused, without a button.
 - **macOS processes** (such as WindowServer, Finder, kernel_task) are marked "Part of macOS, leave it". Root background processes outside macOS (such as a VPN) are marked "System background process, leave it".
 
-macOS can't be forced to empty swap: it is freed when the owning process quits or restarts. Leftover swap while RAM is free does not slow the Mac down. From Terminal: `lab mem swap`.
+macOS can't be forced to empty swap: it is freed when the owning process quits or restarts. Leftover swap while RAM is free does not slow the Mac down. From Terminal: `macpanel mem swap`.
 
 ### The Packages tab
 The tab opens on packages that were **Installed directly**. Libraries and other packages that came along because something needs them are under **All**. Other filters: **Has update**, **Can be removed**, **Held** (packages whose version is locked), then one per type. When a search only matches outside the active filter, a **Search all packages** button appears.
@@ -237,7 +237,7 @@ The tab opens on packages that were **Installed directly**. Libraries and other 
 - **Update to ...** opens the Updates page on that package; the update itself is run there.
 - Mac apps (casks) are not updated by the panel. Their row only names the available version, and **Details** has a `brew upgrade --cask <name>` command to copy.
 - **Details** also has the website, every package that uses it, and what *Held* means.
-- The list is kept for 30 minutes. **Check again** reads Homebrew again, for example after installing something from a terminal; **Reload** in the top bar only fetches the kept result. From Terminal: `lab update inventory`.
+- The list is kept for 30 minutes. **Check again** reads Homebrew again, for example after installing something from a terminal; **Reload** in the top bar only fetches the kept result. From Terminal: `macpanel update inventory`.
 
 #### Removing packages
 The **Action** column of each row shows one of three things:
@@ -252,7 +252,7 @@ Before removing, the panel shows a preview: the package removed, about how much 
 
 Libraries are not removed one by one. The **Clean up unused libraries (N)** button is always there and becomes active when some libraries are no longer used. It shows the list and sizes, then runs `brew autoremove` after confirmation (type `autoremove`). If the list contains a package MacPanel uses, the cleanup is refused. If installed packages use those libraries, they are checked with `brew linkage --test` afterwards.
 
-From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
+From Terminal: `macpanel pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `macpanel pkg autoremove` works the same way.
 
 ## Updates
 The **Updates** page has four tabs: **Available**, **Package security**, **Support dates**, and **MacPanel version**.
@@ -294,7 +294,7 @@ After the update:
 
 Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and the Netdata config in `/opt/homebrew/etc` stay yours (Homebrew writes `.default` examples). The default PHP-FPM `www.conf` that Homebrew restores is disabled automatically; Apache uses its own config outside the Homebrew folder.
 
-From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
+From Terminal: `macpanel update check`, `macpanel update plan <target>` (plan, read-only), `macpanel update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
 
@@ -309,7 +309,7 @@ The **Package security** tab compares the composer, npm and pnpm packages of eve
 - The check runs every week and can be turned off. Package names and versions are sent to Packagist and the npm registry, from a copy of the lock file in a temporary folder. Code, `.env` and the scripts of the project are not touched, and a registry address set by the project is not contacted. Private packages of composer and npm are taken out first, so their names are not sent and they are not checked; with pnpm they cannot be told apart, so their names are included.
 - Without internet, the last result stays, with its date.
 
-From Terminal: `lab audit list` and `lab audit scan`.
+From Terminal: `macpanel audit list` and `macpanel audit scan`.
 
 ### Support dates
 The **Support dates** tab says until when the versions of PHP, Node, Python, Go, the databases, Redis and Laravel on this Mac get security fixes, and what uses them. An alert appears 30 days before a version in use reaches its end; Laravel is only shown on this tab.
@@ -331,7 +331,7 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 - **No internet.** It tries again every 15 minutes for about 12 hours of awake time, then waits for the next scheduled run.
 - **Notifications.** One summary per run through phone notifications if you turned them on, whatever alert level is chosen there. The same updates are not reported twice.
 
-The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.
+The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `macpanel update auto status`, and `macpanel update auto preview` to see how each update is judged right now without changing anything.
 
 ### The MacPanel version
 The **MacPanel version** tab shows the current version, when it was installed on this Mac, and whether there is a newer one.
@@ -361,4 +361,4 @@ The update is refused before it starts when a job is still running, when less th
 
 When the page says that the finished build could not be downloaded, try again in a few minutes: right after a release it can still be on its way. A package that does not pass its checks is never used, and is not replaced by building; the reason is in the update log. A copy that follows the branch `main` always builds.
 
-From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. `lab update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+From Terminal: `macpanel update panel` shows the version and the result of the last update, `macpanel update apply panel` starts one. `macpanel update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.

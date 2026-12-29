@@ -1,4 +1,4 @@
-"""lab backup folders: what may be added, what is refused, and that a damaged list is never overwritten."""
+"""macpanel backup folders: what may be added, what is refused, and that a damaged list is never overwritten."""
 
 import json
 import subprocess

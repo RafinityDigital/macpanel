@@ -151,7 +151,7 @@ const server: Record<string, string> = {
   "clean.cat.colima-cache.w": "Image OS untuk VM Docker; dipakai Colima untuk membuat ulang disk boot VM yang sudah ada.",
   "clean.cat.colima-cache.c": "Bila disk boot VM perlu dibuat ulang, Colima tidak mengunduh ulang sendiri dan gagal start sampai image diunduh manual.",
   "clean.cat.panel-cache.l": "Cache proxy npm panel",
-  "clean.cat.panel-cache.w": "Tarball yang disimpan proxy resume (lab proxy).",
+  "clean.cat.panel-cache.w": "Tarball yang disimpan proxy resume (macpanel proxy).",
   "clean.cat.panel-cache.c": "Unduhan berikutnya mengulang dari registry.",
   "clean.cat.chrome-cache.l": "Cache Google Chrome",
   "clean.cat.chrome-cache.w": "Cache halaman dan profil browser.",

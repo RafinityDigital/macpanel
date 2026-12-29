@@ -18,7 +18,7 @@ publish() { # $1 = version, after the files in $NEXT were changed
   git -C "$NEXT" push -q origin stable "$1"
 }
 update() { # $1 = expected state, $2 = expected error, $3 = version that must be running afterwards
-  lab update apply panel
+  macpanel update apply panel
   for _ in $(seq 1 240); do
     [ "$(jq -r .state "$STATE")" = running ] || break
     sleep 5

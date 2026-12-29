@@ -11,7 +11,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// A site from `lab site add` has no panel-model line yet. Its form values are read from the config in effect, not guessed: a WordPress site used to show up as
+// A site from `macpanel site add` has no panel-model line yet. Its form values are read from the config in effect, not guessed: a WordPress site used to show up as
 // "laravel" and a proxy as 10 MB / 120 seconds, so the first save silently broke wp-admin or cut the limits in effect.
 
 var confMB = regexp.MustCompile(`(?m)^\s*client_max_body_size\s+(\d+)[mM];`)

@@ -555,7 +555,7 @@ func TestPanelAccessStatusAndGuards(t *testing.T) {
 			t.Errorf("snippet without %q:\n%s", want, got)
 		}
 	}
-	// `lab waf` had not put the guard in this list yet, and another site with this list may have a line of its own: nginx refuses two.
+	// `macpanel waf` had not put the guard in this list yet, and another site with this list may have a line of its own: nginx refuses two.
 	if strings.Contains(got, "100.100.1.1") || !strings.HasSuffix(got, "deny all;\n") {
 		t.Errorf("snippet:\n%s", got)
 	}

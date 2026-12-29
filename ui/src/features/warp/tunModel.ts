@@ -2,7 +2,7 @@
 
 export type TunState = "absent" | "off" | "starting" | "trial" | "on" | "held" | "waiting" | "failed" | "unknown";
 
-/** `lab tun status`. When it is not installed, only the first three fields are there. */
+/** `macpanel tun status`. When it is not installed, only the first three fields are there. */
 export interface TunStatus {
   installed: boolean;
   state: TunState;
@@ -40,4 +40,4 @@ export const lastWord = (s?: TunStatus | null) => !!s && (s.state === "failed" |
 export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.floor(s)) % 60).padStart(2, "0")}`;
 
 export const SCRIPT = "~/macpanel-tun.sh";
-export const SETUP = [`lab tun script install > ${SCRIPT}`, `less ${SCRIPT}`, `sudo /bin/bash ${SCRIPT}`] as const;
+export const SETUP = [`macpanel tun script install > ${SCRIPT}`, `less ${SCRIPT}`, `sudo /bin/bash ${SCRIPT}`] as const;

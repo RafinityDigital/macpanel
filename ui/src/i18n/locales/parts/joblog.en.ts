@@ -32,7 +32,7 @@ const joblog: Record<string, string> = {
   "joblog.deploy.db_old": "the previous database contents were saved in {a}",
 
   // addsite.sh
-  "joblog.site.apache_off": "note: Apache is not running yet (start it from Apps, or: lab service start httpd)",
+  "joblog.site.apache_off": "note: Apache is not running yet (start it from Apps, or: macpanel service start httpd)",
 
   // site sources
   "joblog.source.clone": "== clone the repository ==",
@@ -194,11 +194,11 @@ const joblog: Record<string, string> = {
   "joblog.fw.rustdesk_on": "RustDesk 21118: rule loaded",
   "joblog.fw.rustdesk_off": "RustDesk 21118: rule NOT found",
   "joblog.fw.no_helper": "(the helper is not installed or not responding: using sudo)",
-  "joblog.fw.no_helper_yet": "(the helper is not installed: using sudo in this terminal; install it once with `lab firewall install` to avoid sudo)",
+  "joblog.fw.no_helper_yet": "(the helper is not installed: using sudo in this terminal; install it once with `macpanel firewall install` to avoid sudo)",
   "joblog.fw.remove_steps": "Removal steps:",
   "joblog.fw.active_none": "Active ports in the kernel: (none yet)",
   "joblog.fw.active": "Active ports in the kernel: {a}",
-  "joblog.fw.pending": "NOTE: this is undone automatically unless confirmed: lab firewall confirm (limit {a} seconds).",
+  "joblog.fw.pending": "NOTE: this is undone automatically unless confirmed: macpanel firewall confirm (limit {a} seconds).",
   "joblog.fw.test_outside": "Not proven from outside yet: test from another device on the same Wi-Fi.",
   "joblog.fw.test_outside_scan": "Not proven from outside yet: test from another device on the same Wi-Fi (e.g. a port scanner on a phone).",
   "joblog.fw.already": "port {a} is already blocked (mode {b}); installing the rule again to make sure it is loaded",
@@ -235,7 +235,7 @@ const joblog: Record<string, string> = {
   "joblog.new.wordpress": "== download WordPress from wordpress.org ==",
   "joblog.new.undone": "canceled: the new folder and database were removed",
   "joblog.clone.db": "== new database for the clone ==",
-  "joblog.clone.db_empty": "note: the source database is not a lab project database; only an empty database was created",
+  "joblog.clone.db_empty": "note: the source database is not a MacPanel project database; only an empty database was created",
   "joblog.clone.files": "== copy files (without .git, node_modules, logs) ==",
   "joblog.clone.access": "note: the {a} of the source site is NOT copied; set it up again in the Access tab of {b}",
   "joblog.clone.auth": "basic password",
@@ -266,14 +266,14 @@ const joblog: Record<string, string> = {
   "joblog.pkg.command_cask": "command: {a}  (without --force, without --zap)",
   "joblog.pkg.space": "space freed: ~{a}",
   "joblog.pkg.data_kept": "the app's data and preferences are NOT deleted",
-  "joblog.pkg.orphans": "libraries no longer needed ({a}, not removed; clean up with lab pkg autoremove): {b}",
+  "joblog.pkg.orphans": "libraries no longer needed ({a}, not removed; clean up with macpanel pkg autoremove): {b}",
   "joblog.pkg.no_orphans": "libraries no longer needed: none",
   "joblog.pkg.brewfile_will": "Brewfile: lines removed after the uninstall succeeds (backup .bak-<time>): {a}",
   "joblog.pkg.brewfile_none": "Brewfile: not listed",
   "joblog.pkg.brewfile_done": "Brewfile: {n} lines removed ({b}); backup {c}",
   "joblog.pkg.brewfile_done.one": "Brewfile: {n} line removed ({b}); backup {c}",
   "joblog.pkg.brewfile_failed": "The Brewfile could not be changed ({a}); delete the {b} line in {c} yourself so it is not installed again",
-  "joblog.pkg.orphans_left": "Libraries no longer needed: {a}. Clean up: lab pkg autoremove",
+  "joblog.pkg.orphans_left": "Libraries no longer needed: {a}. Clean up: macpanel pkg autoremove",
   "joblog.pkg.none_unused": "There are no unused libraries.",
   "joblog.pkg.unused": "Unused libraries ({a}, ~{b}):",
   "joblog.pkg.blocked": "Cannot run: some of these packages are used by MacPanel. Mark them as installed on request first: {a}",
@@ -285,7 +285,7 @@ const joblog: Record<string, string> = {
   "joblog.pkg.left": "Still installed (brew code {a}): {b}",
 
   // public access, encrypted DNS, WARP
-  "joblog.public.same_limit": "The time limit is unchanged; to change it: lab public ttl {a} MINUTES",
+  "joblog.public.same_limit": "The time limit is unchanged; to change it: macpanel public ttl {a} MINUTES",
   "joblog.public.closed": "public access to {a} closed: {b}",
   "joblog.public.fixed_paused": "the permanent address of {a} is closed while the site is paused",
   "joblog.public.lost": "these addresses were closed because their DNS records could not be moved to the new tunnel: {a}",

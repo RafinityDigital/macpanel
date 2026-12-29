@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { setLang } from "../i18n";
 import { setRole } from "../role";
 
-type Row = { name: string; status: string; pid: string; exit: string; schedule: string; cmd: string };
+type Row = { name: string; status: string; pid: string; exit: string; schedule: string; cmd: string; old_name?: number[] };
 let rows: Record<string, Row[]>;
 const posts: string[] = [];
 vi.mock("../api", () => ({
@@ -113,6 +113,25 @@ describe("Workers and cron page", () => {
     fireEvent.change(within(dlg).getByLabelText("Pola"), { target: { value: "custom" } });
     fireEvent.change(within(dlg).getByLabelText("Ekspresi cron"), { target: { value: "*/5 * * * * cd /srv/www && php artisan schedule:run" } });
     expect(dlg.textContent).toContain("satu baris crontab utuh");
+  });
+
+  it("a task that still calls lab is named with its lines, in both languages; the others give no notice", async () => {
+    rows.job = [{ ...J, old_name: [3, 7] }, { ...J, name: "cadang", cmd: "/opt/homebrew/bin/lab backup run", old_name: [0] }, { ...J, name: "laporan" }];
+    render(<Tasks sub="job" />);
+    const note = (await screen.findByText(/nama lama perintah macpanel/)).textContent!;
+    expect(note).toContain("bersih (baris 3, 7)");
+    expect(note).toContain("macpanel job edit cadang --cmd");
+    expect(note).not.toContain("laporan");
+    cleanup();
+    setLang("en");
+    rows.job = [{ ...J, old_name: [3] }];
+    render(<Tasks sub="job" />);
+    expect((await screen.findByText(/the old name of the macpanel command/)).textContent).toContain("bersih (line 3)");
+    cleanup();
+    rows.job = [J];
+    render(<Tasks sub="job" />);
+    await rowOf("bersih");
+    expect(screen.queryByText(/old name of the macpanel command/)).toBeNull();
   });
 
   it("a read-only account gets no Log button, because the server keeps these logs for admins", async () => {

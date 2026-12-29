@@ -1,4 +1,4 @@
-"""Moving the Docker data (`lab docker location move`) when it is interrupted: sudden death at every step, signals, and closed output.
+"""Moving the Docker data (`macpanel docker location move`) when it is interrupted: sudden death at every step, signals, and closed output.
 
 Without `_disks/colima`, Colima creates a new, EMPTY data disk when it starts, and its LaunchAgent can start it by itself after a reboot. So the rule is:
 whenever this command dies, that link must exist and point to intact data.

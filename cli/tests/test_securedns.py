@@ -1,4 +1,4 @@
-"""Tests of `lab doh`: DNS packets, stamps, the order of installing with undo, back exactly as before, the guard, detection of interception.
+"""Tests of `macpanel doh`: DNS packets, stamps, the order of installing with undo, back exactly as before, the guard, detection of interception.
 A fake world: does not touch the network, networksetup, launchctl or a real dnsmasq."""
 
 import base64

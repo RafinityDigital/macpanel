@@ -9,6 +9,7 @@ Standard library only; it imports no other labcli module."""
 
 import os
 import plistlib
+import re
 import time
 
 BOOTSTRAP_TRIES = 4
@@ -38,6 +39,12 @@ def read_plist(path):
     except Exception:
         return {}
     return unwrapped(d) if isinstance(d, dict) else {}
+
+
+def field(out, key):
+    """One value from `launchctl print`: "running", "0", "78" (it writes "78: EX_CONFIG"); "-" when it is not there, or for a job that never ended."""
+    m = re.search(rf"^\s*{key} = ([^\n(]\S*|\(never exited\))", out or "", re.M)
+    return "-" if not m or m[1] == "(never exited)" else m[1].rstrip(":")
 
 
 def _pause(sleep, s):

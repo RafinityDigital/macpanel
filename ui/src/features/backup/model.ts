@@ -1,4 +1,4 @@
-/** The single backup location: types from `lab backup loc list` and the rules for choosing/moving. The disks come from the system, no name is hard-coded. */
+/** The single backup location: types from `macpanel backup loc list` and the rules for choosing/moving. The disks come from the system, no name is hard-coded. */
 
 export const INTERNAL = "internal";
 
@@ -126,7 +126,7 @@ export function backupHealth<R extends HealthRow>(rows: readonly R[], cfg: { ena
   return { last, readable: whole.find((r) => r.available) ?? null, late: !!cfg?.enabled && !!turn && now - turn.at > (cfg.every_days + 1) * 86400 };
 }
 
-/** Why a backup is on the delete list (text from `lab backup prune --dry-run`) -> i18n key; null = unknown text, shown as it is. */
+/** Why a backup is on the delete list (text from `macpanel backup prune --dry-run`) -> i18n key; null = unknown text, shown as it is. */
 export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.update" | "ops.bc.r.days" | "ops.bc.r.partial"; n: number } | null {
   if (raw === "salinan yang terputus") return { key: "ops.bc.r.partial", n: 0 };
   const keep = /^melebihi (\d+) backup terakhir$/.exec(raw);
@@ -209,7 +209,7 @@ export function crumbsOf(prefix: string): { label: string; path: string }[] {
   return parts.map((label, i) => ({ label, path: parts.slice(0, i + 1).join("/") }));
 }
 
-/** Target folder and number of entries from the output of `lab backup extract` ("OK: 12 entri diekstrak ke /jalur (berkas asli ...)"). */
+/** Target folder and number of entries from the output of `macpanel backup extract` ("OK: 12 entri diekstrak ke /jalur (berkas asli ...)"). */
 export function parseExtract(out: string): { n: number; path: string } | null {
   const m = /OK:\s+(\d+)\s+entri diekstrak ke\s+(.+?)\s+\(berkas asli/.exec(out);
   return m ? { n: Number(m[1]), path: m[2] } : null;

@@ -1,11 +1,11 @@
-"""lab waf: request log, statistics source, IP list, request rules and rate limits for every site, in plain nginx.
+"""macpanel waf: request log, statistics source, IP list, request rules and rate limits for every site, in plain nginx.
 
 Two generated files in server/nginx/guard/:
   http.conf    maps, zones and the log format; loaded by nginx.conf in front of the sites
-  server.conf  loaded inside every site through snippets/tailnet_only.conf (and by the copy of a site that `lab public` opens)
+  server.conf  loaded inside every site through snippets/tailnet_only.conf (and by the copy of a site that `macpanel public` opens)
 Sites load it that way without a change. Only a site that has its own access list instead of that snippet, or none, gets one line in its configuration, so that
 every site is covered. The settings are in guard/guard.json.
-The same two files carry the pages that nginx shows itself (pages.py), and guard.json also keeps what `lab public https` was set to. The patterns look at the address and
+The same two files carry the pages that nginx shows itself (pages.py), and guard.json also keeps what `macpanel public https` was set to. The patterns look at the address and
 the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
 
 What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, whatever the mode of a site is: the
@@ -252,7 +252,7 @@ def block_maps(blocks):
     of = lambda kind, act="deny": [x for x in blocks if x["kind"] == kind and x["act"] == act]
     where = lambda x: [rf"^{g}[^|]*\|" for g in groups(x["sites"])] or [r"^[^|]*\|"]
     out = [
-        # Cloudflare names the country and replaces what a visitor claims. Only the listener of `lab public` is behind Cloudflare for certain.
+        # Cloudflare names the country and replaces what a visitor claims. Only the listener of `macpanel public` is behind Cloudflare for certain.
         'map "$server_name|$http_cf_ipcountry" $mp_cc { default ""; "~\\.public\\.invalid\\|(?<mp_c2>[A-Z][A-Z0-9])$" $mp_c2; }',
         'map "$server_name|$mp_cc" $mp_bc {',
         '    default "";',
@@ -288,7 +288,7 @@ def http_conf(state, paused=None):
     paused = paused or {}
     pick = lambda f: [n for n, s in state["sites"].items() if f(s) and n not in UNTOUCHED]
     out = [
-        "# Written by `lab waf`; changes made here are lost. Settings: guard.json.",
+        "# Written by `macpanel waf`; changes made here are lost. Settings: guard.json.",
         # Behind a tunnel or Tailscale Funnel everyone seems to come from this Mac; the last address in X-Forwarded-For was added by the tunnel itself.
         'map "$remote_addr|$http_x_forwarded_for" $mp_client {',
         "    default $remote_addr;",
@@ -347,7 +347,7 @@ def quoted(rx):
 def server_conf():
     return "\n".join(
         [
-            "# Written by `lab waf`; changes made here are lost.",
+            "# Written by `macpanel waf`; changes made here are lost.",
             f"access_log {LOG} macpanel if=$mp_log;",
             "if ($mp_stop) { return 403; }",
             "limit_req_status 429;",
@@ -570,7 +570,7 @@ def refilled(s):
 
 
 def install(always=False):
-    """`lab setup upgrade` and a first install: switch the log on, with the rules only watching. Without nginx there is nothing to do."""
+    """`macpanel setup upgrade` and a first install: switch the log on, with the rules only watching. Without nginx there is nothing to do."""
     if not nginx.NGINX_CONF.exists():
         return ""
     with locked():
@@ -700,7 +700,7 @@ def set_rule(a):
 
 
 def public_https(a):
-    """`lab public https`: whether visitors over http are sent to https at the public address. Kept with the settings here, so that it outlives the address and goes
+    """`macpanel public https`: whether visitors over http are sent to https at the public address. Kept with the settings here, so that it outlives the address and goes
     with the site."""
     name, on = a.name, a.value == "on"
     if name in public.DENY:
@@ -771,11 +771,13 @@ def status(as_json):
     if as_json:
         print(json.dumps(d))
         return
-    print("WAF: " + ("on" if on else "off (lab waf install)"))
+    print("WAF: " + ("on" if on else "off (macpanel waf install)"))
     if d["damaged"]:
         print(f"Pengaturan lama rusak, sebagian atau semuanya tidak terbaca. Periksa daftar blokir dan pengaturan per situs; salinan yang lama: {d['damaged']}")
     for x in d["sites"]:
-        print(f"{x['name']:40} {x['mode']:6} {str(x['rate']) + '/dtk' if x['rate'] else '-':8} {'login' if x['login'] else '-':6}{'' if x['covered'] else ' belum dijaga: lab waf install'}".rstrip())
+        print(
+            f"{x['name']:40} {x['mode']:6} {str(x['rate']) + '/dtk' if x['rate'] else '-':8} {'login' if x['login'] else '-':6}{'' if x['covered'] else ' belum dijaga: macpanel waf install'}".rstrip()
+        )
     for x in d["ips"]:
         print(f"{x['act']:6} {x['ip']}  {','.join(x['sites'])}  {x['note']}".rstrip())
     for x in d["blocks"]:

@@ -26,7 +26,7 @@ export interface AutoRun {
   errors: string[];
 }
 
-/** GET /api/updates/auto (lab update auto status --json). */
+/** GET /api/updates/auto (macpanel update auto status --json). */
 export interface AutoStatus {
   enabled: boolean;
   mode: "install" | "notify";

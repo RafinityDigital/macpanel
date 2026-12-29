@@ -34,7 +34,7 @@ export interface TsInfo {
 
 export type Phase = "missing" | "running" | "stopped" | "login" | "unknown";
 
-/** Tailscale from Tailscale.app, not the Homebrew package: `lab tailscale` refuses to manage it, so its commands must not be suggested. */
+/** Tailscale from Tailscale.app, not the Homebrew package: `macpanel tailscale` refuses to manage it, so its commands must not be suggested. */
 export const viaApp = (i: TsInfo): boolean => !i.formula && (i.app ?? !!i.tailnet);
 
 export function phase(i: TsInfo): Phase {
@@ -77,19 +77,19 @@ const act = (id: ActionId, run: string, danger: boolean, plan?: string): Action 
 });
 
 export const ACTIONS: Record<ActionId, Action> = {
-  install: act("install", "lab tailscale install --apply", false, "lab tailscale install"),
+  install: act("install", "macpanel tailscale install --apply", false, "macpanel tailscale install"),
   login: act("login", "tailscale up", false),
-  start: act("start", "lab tailscale start --apply", false, "lab tailscale start"),
-  restart: act("restart", "lab tailscale restart --apply", false, "lab tailscale restart"),
-  down: act("down", "lab tailscale down --apply", true, "lab tailscale down"),
-  stop: act("stop", "lab tailscale stop --apply", true, "lab tailscale stop"),
+  start: act("start", "macpanel tailscale start --apply", false, "macpanel tailscale start"),
+  restart: act("restart", "macpanel tailscale restart --apply", false, "macpanel tailscale restart"),
+  down: act("down", "macpanel tailscale down --apply", true, "macpanel tailscale down"),
+  stop: act("stop", "macpanel tailscale stop --apply", true, "macpanel tailscale stop"),
   uninstall: {
     id: "uninstall",
     danger: true,
     get title() { return t("system.ts.a.uninstall"); },
     get why() { return t("system.ts.a.uninstall.why"); },
-    get plan() { return `lab uninstall --level 4${uninstallLang()}`; },
-    get run() { return `lab uninstall --level 4${uninstallLang()} --apply`; },
+    get plan() { return `macpanel uninstall --level 4${uninstallLang()}`; },
+    get run() { return `macpanel uninstall --level 4${uninstallLang()} --apply`; },
   },
 };
 

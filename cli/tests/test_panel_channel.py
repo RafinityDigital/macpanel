@@ -158,7 +158,7 @@ def test_the_update_hint_names_the_command(monkeypatch, capsys):
     monkeypatch.setattr(update, "collect", lambda *a, **k: ([item], [], []))
     update.check(argparse.Namespace(json=False))
     out = capsys.readouterr().out
-    assert "3 commit baru (aaa -> bbb)" in out and "lab update apply panel" in out
+    assert "3 commit baru (aaa -> bbb)" in out and "macpanel update apply panel" in out
     assert update.PANEL_UPDATE.endswith("git pull --ff-only && ./install.sh --yes"), "the way by hand fetches the new code"
 
 

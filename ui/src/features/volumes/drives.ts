@@ -1,6 +1,6 @@
 import { get } from "../../api";
 
-/** One volume on a physical external disk, from `lab sys drive list`. `id` is used to mount/unmount; `disk` = its physical disk (to eject). */
+/** One volume on a physical external disk, from `macpanel sys drive list`. `id` is used to mount/unmount; `disk` = its physical disk (to eject). */
 export interface DriveVol {
   id: string;
   disk: string;
@@ -29,7 +29,7 @@ export type DrivesData = { disks: Drive[]; images?: Drive[] };
 export type DrivesLoad = { data: DrivesData | null; loading: boolean; error: string; reload: () => void };
 export const loadDrives = () => get<DrivesData>("/api/sys/drives");
 
-/** Result of `lab sys drive check`: block cannot be forced (Docker/backup running); busy = processes with open files (can be forced). */
+/** Result of `macpanel sys drive check`: block cannot be forced (Docker/backup running); busy = processes with open files (can be forced). */
 export interface DriveCheck {
   ok: boolean;
   block: string[];

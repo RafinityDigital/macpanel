@@ -10,8 +10,8 @@ import { isEngine, pending, placeOf, steps, titleOf, useAfterInstall, useSetup, 
 
 // ClipboardCheck icon: the installation checklist. RefreshCw: check again.
 
-/** Commands that ask for the Mac password. mkcert and `lab dns lock` call sudo themselves, so the word is not in the command. */
-const ASKS_PASSWORD = /\bsudo\b|^mkcert -install$|^lab dns lock$/;
+/** Commands that ask for the Mac password. mkcert and `macpanel dns lock` call sudo themselves, so the word is not in the command. */
+const ASKS_PASSWORD = /\bsudo\b|^mkcert -install$|^macpanel dns lock$/;
 
 function Row({ c, admin }: { c: Check; admin: boolean }) {
   const t = useT();
@@ -36,7 +36,7 @@ function Row({ c, admin }: { c: Check; admin: boolean }) {
   );
 }
 
-/** #/pengaturan/pemasangan: every item of `lab setup check` with its reason and next step. */
+/** #/pengaturan/pemasangan: every item of `macpanel setup check` with its reason and next step. */
 export default function SetupHealth() {
   const t = useT();
   const q = useSetup();

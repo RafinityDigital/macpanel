@@ -1,4 +1,4 @@
-"""lab runtime: the versions of Node, Go, Python, pnpm through mise."""
+"""macpanel runtime: the versions of Node, Go, Python, pnpm through mise."""
 
 import os
 import re
@@ -30,7 +30,7 @@ def users(tool, version):
 
 def runtime(a):
     if not Path(MISE).exists():
-        die("mise belum terpasang; pasang di halaman Runtime, atau jalankan lab setup mise", NO_MISE)
+        die("mise belum terpasang; pasang di halaman Runtime, atau jalankan macpanel setup mise", NO_MISE)
     if a.act == "list":
         sys.exit(stream([MISE, "ls"]))
     if a.tool not in TOOLS:

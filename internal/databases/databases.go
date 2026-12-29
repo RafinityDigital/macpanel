@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// DBSizes reads the size (bytes) of every database from `lab db sizes`. A failed read does not break the page: the UI just does not show the sizes.
+// DBSizes reads the size (bytes) of every database from `macpanel db sizes`. A failed read does not break the page: the UI just does not show the sizes.
 func DBSizes(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	res := a.RunLab([]string{"db", "sizes"}, "")
 	if res.Code != 0 {
@@ -118,7 +118,7 @@ func DBDrop(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	// `lab db drop` asks for the name to be typed again on stdin; the confirmation by a person already happened above.
+	// `macpanel db drop` asks for the name to be typed again on stdin; the confirmation by a person already happened above.
 	res := mutateLong(a, []string{"db", "drop", name, "--engine", engine}, name+"\n")
 	if res.Code == 0 {
 		a.Store.ForgetDBAccess(engine, name)

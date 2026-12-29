@@ -1,6 +1,6 @@
-"""Exit code of `lab clean ... --apply`: an item that fails must not end in code 0 (scripts and the panel read it).
+"""Exit code of `macpanel clean ... --apply`: an item that fails must not end in code 0 (scripts and the panel read it).
 
-Partly done = 3 (same as `lab update apply` and `lab pkg`), everything failed = 1, preview and full success = 0 (None). The JSON output is still printed so
+Partly done = 3 (same as `macpanel update apply` and `macpanel pkg`), everything failed = 1, preview and full success = 0 (None). The JSON output is still printed so
 that the panel can show the details.
 """
 
@@ -85,7 +85,7 @@ FINE = dict(dry_run=False, items=[dict(id="y", label="y", tier="safe", bytes=5, 
     ],
 )
 def test_every_apply_subcommand_reports_failed_items(monkeypatch, capsys, mod, fn, args):
-    """All `lab clean` subcommands have the same result shape (items/skipped); an item failure must reach the exit code."""
+    """All `macpanel clean` subcommands have the same result shape (items/skipped); an item failure must reach the exit code."""
     for res, want in ((FAILED, 1), (MIXED, 3), (FINE, None)):
         monkeypatch.setattr(mod, fn, lambda *a, _r=res, **k: _r)
         assert clean.clean_cmd(ns(**args)) == want, (mod.__name__, res)

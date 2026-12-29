@@ -1,4 +1,4 @@
-"""File system errors and size readings during `lab clean`: they must become an item error / an uncertain size, not a traceback or a 0 that looks certain."""
+"""File system errors and size readings during `macpanel clean`: they must become an item error / an uncertain size, not a traceback or a 0 that looks certain."""
 
 import json
 import os
@@ -57,7 +57,7 @@ class _Cp:
 
 @pytest.mark.parametrize("reclaim", ['"?"', '""', "null", '"banyak"'])
 def test_unparsable_build_cache_size_is_uncertain_not_a_crash(env, monkeypatch, reclaim):
-    """`docker system df` with a number that is not recognized: it used to give bytes=None, and the whole `lab clean scan` crashed while sorting."""
+    """`docker system df` with a number that is not recognized: it used to give bytes=None, and the whole `macpanel clean scan` crashed while sorting."""
     h, r, cat = env
     monkeypatch.setattr(clean, "present", lambda e: True)  # also on a Mac without Docker
     monkeypatch.setattr(clean, "docker_ready", lambda: True)

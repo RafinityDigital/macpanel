@@ -159,7 +159,7 @@ jobs:
         run: openssl rand -hex 16 | ~/MacPanel/server/panel/panel user add ci-admin --password-stdin > /dev/null
       - name: The sudo step that the installer prints really works
         run: |
-          lab dns lock
+          macpanel dns lock
           sleep 3
           dscacheutil -q host -a name panel.lab | grep 127.0.0.1
       - name: A second installation does not change the configuration
@@ -171,44 +171,44 @@ jobs:
       - name: The usual stack runs
         if: env.PROFILE == 'recommended'
         run: |
-          lab db create citest --engine mariadb
-          lab service list
-          lab setup db pgsql
+          macpanel db create citest --engine mariadb
+          macpanel service list
+          macpanel setup db pgsql
       - name: Backup and restore plan
         run: |
-          lab backup run
-          lab restore plan --lang en
+          macpanel backup run
+          macpanel restore plan --lang en
           test -s "$(ls -d ~/MacPanel/backup/staging/20* | tail -1)/manifest.json"
       - name: Back up, remove everything, then restore
         run: |
           brew install age
           age-keygen -o "$RUNNER_TEMP/age-key" 2> /dev/null
-          lab backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/age-key")"
+          macpanel backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/age-key")"
           W=~/MacPanel/wwwroot/cishop
           mkdir -p "$W" && echo 'restored whole' > "$W/index.html"
-          lab site add cishop "$W"
-          echo 'date >> notes' | lab job add cishop --type shell --dir "$W" --every 5m --script-stdin
+          macpanel site add cishop "$W"
+          echo 'date >> notes' | macpanel job add cishop --type shell --dir "$W" --every 5m --script-stdin
           DBS=()
           if [ "$PROFILE" = recommended ]; then
-            lab db create cishop --engine mariadb --env "$W/.env"
+            macpanel db create cishop --engine mariadb --env "$W/.env"
             DBS=(--dbs mariadb:cishop)
           else
             echo 'NOTE=test' > "$W/.env"
           fi
           sleep 1  # the backup name contains the seconds: it must differ from the backup of the previous step
-          lab backup run
+          macpanel backup run
           B="$(ls -d ~/MacPanel/backup/staging/20* | tail -1)"
-          lab job remove cishop
-          lab site remove cishop
+          macpanel job remove cishop
+          macpanel site remove cishop
           rm -rf "$W"
-          [ ${#DBS[@]} = 0 ] || echo cishop | lab db drop cishop --engine mariadb
-          lab restore apply "$B" --sites cishop --tasks com.lab.job.cishop ${DBS[@]+"${DBS[@]}"} --key-stdin --yes < "$RUNNER_TEMP/age-key"
+          [ ${#DBS[@]} = 0 ] || echo cishop | macpanel db drop cishop --engine mariadb
+          macpanel restore apply "$B" --sites cishop --tasks com.lab.job.cishop ${DBS[@]+"${DBS[@]}"} --key-stdin --yes < "$RUNNER_TEMP/age-key"
           curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve cishop.lab:443:127.0.0.1 https://cishop.lab/ | grep 'restored whole'
           test -s "$W/.env"
-          lab job list | grep -E '^cishop +nonaktif'
+          macpanel job list | grep -E '^cishop +nonaktif'
           ! launchctl print "gui/$(id -u)/com.lab.job.cishop" > /dev/null 2>&1
       - name: Logs when something failed
         if: failure()
         run: |
-          lab setup check --lang en || true
+          macpanel setup check --lang en || true
           tail -50 ~/Library/Logs/panel.log /opt/homebrew/var/log/nginx/error.log || true

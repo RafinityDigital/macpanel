@@ -1,4 +1,4 @@
-"""lab clean large: list of large files in the home folder. READ-ONLY; nothing is deleted or moved.
+"""macpanel clean large: list of large files in the home folder. READ-ONLY; nothing is deleted or moved.
 
 Principles:
 - Size = the blocks that are really in use (st_blocks*512), not the apparent size, so that sparse files (e.g. VM disks) do not mislead.

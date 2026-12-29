@@ -1,4 +1,4 @@
-"""lab pages: maintenance mode of a site and its own pages for 403, 404, 502 and 503. The pages themselves are in pages.py, the settings are kept by waf.py."""
+"""macpanel pages: maintenance mode of a site and its own pages for 403, 404, 502 and 503. The pages themselves are in pages.py, the settings are kept by waf.py."""
 
 import json
 import sys

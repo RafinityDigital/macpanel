@@ -200,7 +200,7 @@ def test_device_allowlist_snippet_is_dropped(tmp_path):
 
 
 def test_device_allowlist_with_the_guard_is_still_only_a_list(tmp_path):
-    """`lab waf` adds its line to the lists of the panel. The public copy of such a site refused every visitor, and nginx got the guard twice."""
+    """`macpanel waf` adds its line to the lists of the panel. The public copy of such a site refused every visitor, and nginx got the guard twice."""
     snip = tmp_path / "panel_devices.conf"
     snip.write_text(f"allow 127.0.0.1;\ndeny all;\n# The log\n{public.GUARD_SERVER}\n")
     c = public.build_conf("site", 8450, PHP.replace("/srv/www/snippets/tailnet_only.conf", str(snip)))
@@ -240,7 +240,7 @@ def test_plain_include_without_allowlist_is_kept(tmp_path):
 
 @pytest.fixture
 def box(tmp_path, monkeypatch):
-    """`lab public` on folders of its own, with a launchd and an nginx that only take notes."""
+    """`macpanel public` on folders of its own, with a launchd and an nginx that only take notes."""
     sites, conf, state = tmp_path / "sites", tmp_path / "public", tmp_path / "state"
     sites.mkdir()
     (sites / "site.conf").write_text(PHP)
@@ -379,7 +379,7 @@ def test_a_problem_with_another_site_does_not_close_it_for_good(box, capsys):
     assert box.started == [("site", 8450)]
 
 
-# The real process of `lab public _run`, with a cloudflared made of a few lines of Python. HOW: what it does after connecting.
+# The real process of `macpanel public _run`, with a cloudflared made of a few lines of Python. HOW: what it does after connecting.
 FLARED = """
 import http.server, json, os, socketserver, sys, threading, time
 runs = open(sys.argv[0] + ".runs", "a"); runs.write("x"); runs.close()

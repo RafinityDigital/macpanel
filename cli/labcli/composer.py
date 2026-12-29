@@ -1,4 +1,4 @@
-"""lab composer: show the status of Composer, install it, and run it."""
+"""macpanel composer: show the status of Composer, install it, and run it."""
 
 import json
 import re
@@ -35,7 +35,7 @@ def composer(a):
         if Path(COMPOSER).exists():
             print("Composer sudah terpasang")
             return
-        with pkglock.hold("composer install"):  # the same lock as automatic updates, `lab update apply` and `lab pkg`
+        with pkglock.hold("composer install"):  # the same lock as automatic updates, `macpanel update apply` and `macpanel pkg`
             sys.exit(stream([BREW, "install", "composer"]))
     if a.act == "update":
         with pkglock.hold("composer update"):

@@ -187,7 +187,7 @@ def _dead_branches(tree):
 
 
 def test_no_dead_return_branches():
-    """Where this finding came from: `lab clean run --apply` checked for failed items and then still did `return None` (code 0)."""
+    """Where this finding came from: `macpanel clean run --apply` checked for failed items and then still did `return None` (code 0)."""
     bad = []
     for f in sorted(glob.glob(os.path.join(PKG, "**", "*.py"), recursive=True)):
         bad += [f"{os.path.relpath(f, PKG)}:{ln}" for ln in _dead_branches(ast.parse(open(f).read()))]

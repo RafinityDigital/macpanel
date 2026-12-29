@@ -1,4 +1,4 @@
-"""`lab public domain|fixed|hook` against a Cloudflare on loopback (pubbox.py). The commands, the login job, and the tunnel job are the real ones."""
+"""`macpanel public domain|fixed|hook` against a Cloudflare on loopback (pubbox.py). The commands, the login job, and the tunnel job are the real ones."""
 
 import fcntl
 import json
@@ -16,7 +16,7 @@ from pubbox import OTHER_ZONE, SECRET, TOKEN, ZONE, Box, cert
 
 LINK = "https://dash.cloudflare.com/argotunnel?"
 HERE = Path(__file__).parent
-# `lab public ...` in a process of its own, with the folders of the box in its first argument
+# `macpanel public ...` in a process of its own, with the folders of the box in its first argument
 COMMAND = f"""
 import sys
 sys.path[:0] = {[str(HERE), str(HERE.parent)]!r}
@@ -591,14 +591,14 @@ def test_the_https_switch_stays_as_it_was_through_every_way_of_opening(one, caps
     assert one.lab(capsys, "fixed", "toko", "--host", "belanja")[0] == 0 and not forced()
     assert one.lab(capsys, "https", "toko", "on")[0] == 0 and forced()
     monkeypatch.setattr(one.D, "WAIT_S", 0.2)
-    with (one.D.DIR.parent / "domain.lock").open("w") as f2:  # another `lab public` is at work
+    with (one.D.DIR.parent / "domain.lock").open("w") as f2:  # another `macpanel public` is at work
         fcntl.flock(f2, fcntl.LOCK_EX)
         rc, out = one.lab(capsys, "https", "toko", "off")
     assert rc == 1 and "perintah lain sedang mengubah alamat tetap" in out and forced() and one.P.plain_sites() == set()
 
 
 def test_pausing_a_site_in_the_panel_pauses_its_address_too(one, capsys, monkeypatch):
-    """`lab site disable` and `enable`; `remove` closes for good."""
+    """`macpanel site disable` and `enable`; `remove` closes for good."""
     from labcli import site
 
     ok = lambda: subprocess.CompletedProcess((), 0, "", "")
@@ -625,7 +625,7 @@ def test_pausing_a_site_in_the_panel_pauses_its_address_too(one, capsys, monkeyp
 
 
 def test_a_reload_of_nginx_follows_the_site(one, capsys):
-    """`lab nginx reload` calls sync(): new protection applies, a paused site waits, a site that may not be public or is gone is closed with its record."""
+    """`macpanel nginx reload` calls sync(): new protection applies, a paused site waits, a site that may not be public or is gone is closed with its record."""
     f = one.root / "sites/toko.conf"
     f.write_text(f.read_text().replace("location / {", 'auth_basic "x"; location / {'))
     one.P.sync()

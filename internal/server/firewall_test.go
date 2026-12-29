@@ -46,7 +46,7 @@ func TestFirewallStatusPassesHelperProofAndProtectedLists(t *testing.T) {
 		InstallCmd    string               `json:"install_cmd"`
 		ProtectedNone []int                `json:"protected_none"`
 	}
-	if err := json.Unmarshal([]byte(b), &r); err != nil || !r.Helper.Reachable || len(r.Helper.Active) != 1 || len(r.Ports) != 1 || r.InstallCmd != "lab firewall install" || len(r.ProtectedNone) == 0 {
+	if err := json.Unmarshal([]byte(b), &r); err != nil || !r.Helper.Reachable || len(r.Helper.Active) != 1 || len(r.Ports) != 1 || r.InstallCmd != "macpanel firewall install" || len(r.ProtectedNone) == 0 {
 		t.Fatalf("incomplete status: %s (%v)", b, err)
 	}
 }
@@ -196,7 +196,7 @@ func TestFuzzHelperArgvOnlyStripsStdinPart(t *testing.T) {
 	}
 }
 
-// Overview and Monitor read /api/system: the disk list must equal its source (`lab sys volumes`), including external disks.
+// Overview and Monitor read /api/system: the disk list must equal its source (`macpanel sys volumes`), including external disks.
 func TestSystemInfoCarriesAllMountedVolumes(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	c, b := o.GetJSON("/api/system")

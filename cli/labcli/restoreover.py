@@ -1,9 +1,9 @@
-"""lab restore apply --replace, undo, forget: put the version from a backup in place of a site or database that is on this Mac, and back again.
+"""macpanel restore apply --replace, undo, forget: put the version from a backup in place of a site or database that is on this Mac, and back again.
 
 The rules kept here:
   - The version that is here now is always kept: its folder moves to backup/replaced, its database is dumped to backup/db. A record says what belongs together,
     and it is written before anything changes, so a run that dies halfway can still be taken back.
-  - A failure before the site is complete puts everything back. After that, `lab restore undo` swaps the two versions, as often as needed.
+  - A failure before the site is complete puts everything back. After that, `macpanel restore undo` swaps the two versions, as often as needed.
   - Workers and cron jobs of the site are paused while its files and data change. Only those that were on are turned on again.
 """
 
@@ -250,7 +250,7 @@ class Over:
         (_dir() / f"{self.rec['id']}.json").unlink(missing_ok=True)
 
 
-# ---------------------------------------------------------------- lab restore undo | forget
+# ---------------------------------------------------------------- macpanel restore undo | forget
 
 
 def settle(live, box):

@@ -1,7 +1,7 @@
 """Git for sites: address rules, MacPanel's own deploy key, server fingerprints, and clones with a time and size limit.
 
 A repository cloned by the panel never uses the Mac owner's SSH key, SSH agent, stored passwords, or ~/.gitconfig: only the key in
-~/.config/macminiops/deploy. Older repositories set up by hand in Terminal keep using the account key until they are moved (`lab deploy use-key`).
+~/.config/macminiops/deploy. Older repositories set up by hand in Terminal keep using the account key until they are moved (`macpanel deploy use-key`).
 """
 
 import base64
@@ -316,9 +316,9 @@ def lacking(host, site):
     """What this Mac still needs before it can open a private repository on `host`, "" when nothing.
     Both are gone after a reinstall: neither the key nor the accepted fingerprints are in the backup."""
     if not public_key(site):
-        return "kunci deploy belum dibuat. Buat dulu (lab deploy key --create), lalu tempel di pengaturan repositorinya"
+        return "kunci deploy belum dibuat. Buat dulu (macpanel deploy key --create), lalu tempel di pengaturan repositorinya"
     if not known(host):
-        return f"sidik jari server {host} belum diterima. Lihat dan cocokkan dulu: lab deploy host {host}"
+        return f"sidik jari server {host} belum diterima. Lihat dan cocokkan dulu: macpanel deploy host {host}"
     return ""
 
 

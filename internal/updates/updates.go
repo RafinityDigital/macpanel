@@ -48,7 +48,7 @@ type UpdateRow struct {
 	Changed bool `json:"changed,omitempty"`
 }
 
-// Check: the result of `lab update check --json`, already filtered.
+// Check: the result of `macpanel update check --json`, already filtered.
 type Check struct {
 	Items  []UpdateRow
 	Pins   []string
@@ -115,7 +115,7 @@ func names(in []string) []string {
 	return out
 }
 
-// ParseCheck reads the output of `lab update check --json`. Rows in an unknown format are dropped, not trusted: the panel passes Target to `lab update apply`,
+// ParseCheck reads the output of `macpanel update check --json`. Rows in an unknown format are dropped, not trusted: the panel passes Target to `macpanel update apply`,
 // so only a valid format may get through.
 func ParseCheck(out string) (Check, error) {
 	var raw struct {
@@ -176,7 +176,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 	case ok:
 		core.WriteJSON(w, 200, body)
 	case notJSON:
-		core.WriteError(w, 502, "keluaran lab update check bukan JSON")
+		core.WriteError(w, 502, "keluaran macpanel update check bukan JSON")
 	default:
 		core.WriteError(w, 502, "gagal memeriksa pembaruan")
 	}
@@ -310,7 +310,7 @@ type PlanBackup struct {
 	Last int64  `json:"last"`
 }
 
-// Plan: the result of `lab update plan <target> --json`, already filtered.
+// Plan: the result of `macpanel update plan <target> --json`, already filtered.
 type Plan struct {
 	Target     string    `json:"target"`
 	Requested  []PlanRow `json:"requested"`
@@ -336,7 +336,7 @@ func planRows(in []PlanRow) []PlanRow {
 	return out
 }
 
-// ParsePlan reads the output of `lab update plan --json`. Names and versions in an unknown format are dropped.
+// ParsePlan reads the output of `macpanel update plan --json`. Names and versions in an unknown format are dropped.
 func ParsePlan(out string) (Plan, error) {
 	var raw Plan
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
@@ -379,7 +379,7 @@ func UpdatesPlan(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 	}
 	p, err := ParsePlan(res.Out)
 	if err != nil {
-		core.WriteError(w, 502, "keluaran lab update plan bukan JSON")
+		core.WriteError(w, 502, "keluaran macpanel update plan bukan JSON")
 		return
 	}
 	p.Target = t
@@ -401,7 +401,7 @@ type InvRow struct {
 	Latest    string   `json:"latest"`
 	Desc      string   `json:"desc"`
 	Homepage  string   `json:"homepage,omitempty"`
-	// Action fields (lab pkg): Removable = the Remove button; Block = why it is locked; ProtectedReason = used by MacPanel (padlock); AppID = catalog id of the
+	// Action fields (macpanel pkg): Removable = the Remove button; Block = why it is locked; ProtectedReason = used by MacPanel (padlock); AppID = catalog id of the
 	// Apps page (Manage link). Lab repeats every check when it runs.
 	Removable       bool   `json:"removable"`
 	Block           string `json:"block,omitempty"`
@@ -411,7 +411,7 @@ type InvRow struct {
 
 var invKindOK = map[string]bool{"app": true, "runtime": true, "tool": true, "lib": true}
 
-// ParseInventory reads the output of `lab update inventory --json`; rows with an invalid name/version/kind are dropped.
+// ParseInventory reads the output of `macpanel update inventory --json`; rows with an invalid name/version/kind are dropped.
 func ParseInventory(out string) ([]InvRow, error) {
 	var raw struct {
 		Items []InvRow `json:"items"`
@@ -464,7 +464,7 @@ func UpdatesInventory(a *core.App, w http.ResponseWriter, r *http.Request, _ *st
 	case ok:
 		core.WriteJSON(w, 200, body)
 	case notJSON:
-		core.WriteError(w, 502, "keluaran lab update inventory bukan JSON")
+		core.WriteError(w, 502, "keluaran macpanel update inventory bukan JSON")
 	default:
 		core.WriteError(w, 502, "gagal membaca paket terpasang")
 	}

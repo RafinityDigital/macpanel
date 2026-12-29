@@ -16,7 +16,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Automatic updates. The LaunchAgent of lab (`lab update auto`) checks and installs, not the panel; the panel changes the settings, shows the state, and passes
+// Automatic updates. The LaunchAgent of lab (`macpanel update auto`) checks and installs, not the panel; the panel changes the settings, shows the state, and passes
 // the result of every run on to the audit log and the notifications (see overview/autoupdate.go).
 
 // AutoItem: one package in the result of the last run. Reason/Why are fixed codes that the UI translates.
@@ -52,7 +52,7 @@ type AutoHold struct {
 	Name string `json:"name"`
 }
 
-// AutoStatus: the output of `lab update auto status --json`, already filtered.
+// AutoStatus: the output of `macpanel update auto status --json`, already filtered.
 type AutoStatus struct {
 	Enabled    bool      `json:"enabled"`
 	Mode       string    `json:"mode"`
@@ -154,7 +154,7 @@ func cleanHold(h *AutoHold) *AutoHold {
 	return h
 }
 
-// ParseAuto reads the output of `lab update auto status --json`. A setting outside the list = an error, not a guess.
+// ParseAuto reads the output of `macpanel update auto status --json`. A setting outside the list = an error, not a guess.
 func ParseAuto(out string) (AutoStatus, error) {
 	var s AutoStatus
 	if err := json.Unmarshal([]byte(out), &s); err != nil {

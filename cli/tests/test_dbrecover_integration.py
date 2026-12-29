@@ -1,4 +1,4 @@
-"""Integration test of `lab db recover` with the REAL BINARIES on temporary instances (live services are not touched).
+"""Integration test of `macpanel db recover` with the REAL BINARIES on temporary instances (live services are not touched).
 
 Scenarios: a version switch stopped (a) after freezing writes, (b) when the source service was already stopped, (c) because the process was killed.
 Run: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbrecover_integration.py

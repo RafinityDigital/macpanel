@@ -1,4 +1,4 @@
-"""lab restore apply: restores sites, databases, workers, and cron from one backup, per item and resumable.
+"""macpanel restore apply: restores sites, databases, workers, and cron from one backup, per item and resumable.
 
 The rules kept here:
   - Existing sites, folders, and databases are only touched when they are named in --replace, and then restoreover.py keeps them first. New folders and
@@ -354,7 +354,7 @@ class Restore:
         self.note("db", d["id"], status="run", step="db", error="", fix="", notes=[])
         try:
             if not plan.engine_up(d["engine"]):
-                raise Fail(t(f"{d['label']} belum terpasang atau belum berjalan", f"{d['label']} is not installed or not running"), f"lab setup db {d['engine']}")
+                raise Fail(t(f"{d['label']} belum terpasang atau belum berjalan", f"{d['label']} is not installed or not running"), f"macpanel setup db {d['engine']}")
             r = restoredb.restore_one(self.folder / box.DUMPS[d["engine"]], d["engine"], d["name"], self.cred(d["engine"], d["name"], s))
         except (SetupError, OSError, SystemExit) as e:
             msg = reason(e) if not isinstance(e, SystemExit) else t("mesin database menolak perintah", "the database engine refused the command")
@@ -570,7 +570,7 @@ class Restore:
         r = nginx_test()
         if r.returncode:
             raise Fail(
-                t("konfigurasi nginx di Mac ini sudah rusak sebelum situs ini ditambahkan", "the nginx configuration on this Mac was already broken before this site was added"), "lab nginx test"
+                t("konfigurasi nginx di Mac ini sudah rusak sebelum situs ini ditambahkan", "the nginx configuration on this Mac was already broken before this site was added"), "macpanel nginx test"
             )
         target = APPS_DIR / s["folder"] / s["root"] if s["kind"] != "proxy" else None
         if target and not target.is_dir():

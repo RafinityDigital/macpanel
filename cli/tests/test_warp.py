@@ -1,4 +1,4 @@
-"""Tests for `lab warp`: parsing, safe modes, system proxy (saved, then put back exactly), guard, IP check. Fake system: no real WARP or network is touched."""
+"""Tests for `macpanel warp`: parsing, safe modes, system proxy (saved, then put back exactly), guard, IP check. Fake system: no real WARP or network is touched."""
 
 import inspect
 import re
@@ -851,7 +851,7 @@ def test_switching_active_source_repoints_system_proxy_and_still_restores_the_or
     assert f.svc["Wi-Fi"]["port"] == 40000
     monkeypatch.setattr(W, "proxy_alive", lambda host="127.0.0.1", port=40000, timeout=2.0: True)
     P.save({"active": "tor", "sources": {"tor": {"kind": "tor", "port": 40010}}})
-    W.sysproxy_on(run=f, state_path=st)  # called again by `lab egress use`
+    W.sysproxy_on(run=f, state_path=st)  # called again by `macpanel egress use`
     assert f.svc["Wi-Fi"]["port"] == 40010 and f.svc["Ethernet"]["port"] == 40010
     W.sysproxy_off(run=f, state_path=st)
     assert f.svc["Wi-Fi"] == {"on": True, "server": "proxy.kantor", "port": 8080, "bypass": ["*.kantor"]}, "the user's proxy must return after a source switch"

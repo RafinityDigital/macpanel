@@ -43,7 +43,7 @@ def free():
 
 @pytest.fixture
 def box(tmp_path, monkeypatch):
-    """`lab public` and `lab waf` on folders of their own, with one site. The nginx of b.start() is the real one; without it nginx always agrees unless b.bad is set."""
+    """`macpanel public` and `macpanel waf` on folders of their own, with one site. The nginx of b.start() is the real one; without it nginx always agrees unless b.bad is set."""
     d = tmp_path / "nginx"
     for x in ("sites", "snippets", "public", "www"):
         (d / x).mkdir(parents=True)

@@ -84,7 +84,7 @@ def test_noauth_error_has_actionable_message(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(R.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout=b"", stderr=b"NOAUTH Authentication required."))
     with pytest.raises(SystemExit):
         R.call(0, "DBSIZE")
-    assert "lab redis password status" in capsys.readouterr().err
+    assert "macpanel redis password status" in capsys.readouterr().err
 
 
 def test_write_env_is_0600_and_atomic(tmp_path):
@@ -153,7 +153,7 @@ def test_enable_requires_password_then_disable_restores(sb):
     assert R.ping(None) == "noauth", "must be refused without a password"
     assert R.ping("salah-besar") == "wrong"
     assert R.ping(pw) == "ok"
-    assert R.call(0, "DBSIZE") == 0, "lab redis must work automatically through the env file"
+    assert R.call(0, "DBSIZE") == 0, "macpanel redis must work automatically through the env file"
     baks = list(sb.conf.parent.glob("redis.conf.bak.*"))
     assert len(baks) == 1 and oct(baks[0].stat().st_mode & 0o777) == "0o600"
     assert "requirepass" not in baks[0].read_text(), "the backup should be the configuration from before the change"
@@ -218,7 +218,7 @@ def test_disable_when_never_enabled_is_harmless(sb):
 
 
 def test_a_block_with_the_indonesian_marker_is_still_ours():
-    old = "port 6379\n# >>> macpanel requirepass (dikelola: lab redis password) >>>\nrequirepass abc123\n# <<< macpanel requirepass <<<\n"
+    old = "port 6379\n# >>> macpanel requirepass (dikelola: macpanel redis password) >>>\nrequirepass abc123\n# <<< macpanel requirepass <<<\n"
     assert R.conf_managed(old) and R.patch_conf(old, None) == "port 6379\n"
     new = R.patch_conf(old, "xyz789")
     assert "requirepass xyz789\n" in new and "abc123" not in new and new.count("macpanel requirepass") == 2

@@ -19,7 +19,7 @@ const (
 	SwapHoldLink     = "#/sistem/memori/swap"
 )
 
-// SwapHolder: the biggest holder of compressed/swap memory according to `lab mem swap`.
+// SwapHolder: the biggest holder of compressed/swap memory according to `macpanel mem swap`.
 type SwapHolder struct {
 	Name  string  `json:"name"`
 	Label string  `json:"label"`
@@ -63,7 +63,7 @@ func (x *state) needHolder(now time.Time) bool {
 	return !x.holdSince.IsZero() && now.Sub(x.holdSince) >= SwapHoldFor && (x.holderAt.IsZero() || now.Sub(x.holderAt) >= swapHolderTTL)
 }
 
-// SetHolderFetch replaces the source of the swap holder (tests). Nil goes back to `lab mem swap`.
+// SetHolderFetch replaces the source of the swap holder (tests). Nil goes back to `macpanel mem swap`.
 func SetHolderFetch(a *core.App, f func() (SwapHolder, error)) {
 	x := st(a)
 	x.mu.Lock()
@@ -74,13 +74,13 @@ func SetHolderFetch(a *core.App, f func() (SwapHolder, error)) {
 func holderLab(a *core.App) (SwapHolder, error) {
 	res := a.RunLabTimeout([]string{"mem", "swap"}, "", 20*time.Second)
 	if res.Code != 0 || res.TimedOut {
-		return SwapHolder{}, errors.New("lab mem swap gagal")
+		return SwapHolder{}, errors.New("macpanel mem swap gagal")
 	}
 	var out struct {
 		Holders []SwapHolder `json:"holders"`
 	}
 	if err := json.Unmarshal([]byte(res.Out), &out); err != nil {
-		return SwapHolder{}, errors.New("keluaran lab mem swap bukan JSON")
+		return SwapHolder{}, errors.New("keluaran macpanel mem swap bukan JSON")
 	}
 	if len(out.Holders) == 0 {
 		return SwapHolder{}, errors.New("tidak ada pemegang swap")

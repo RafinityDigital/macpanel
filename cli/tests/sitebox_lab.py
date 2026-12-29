@@ -1,8 +1,8 @@
-"""`lab` for the site sandbox (see sitebox.py): the REAL site modules (site, nginx, apache, deploy, composer, install, projects, php) run with every
+"""`macpanel` for the site sandbox (see sitebox.py): the REAL site modules (site, nginx, apache, deploy, composer, install, projects, php) run with every
 /opt/homebrew path redirected to the fake prefix. Commands that touch launchd, databases, or the network are not run: they are recorded in $STUB/calls and
 answered from files in $STUB.
 
-Run as $MACPANEL_HOME/server/scripts/lab by sitebox.Box.lab() and by addsite.sh inside the sandbox.
+Run as $MACPANEL_HOME/server/scripts/macpanel by sitebox.Box.lab() and by addsite.sh inside the sandbox.
 """
 
 import json
@@ -65,7 +65,7 @@ class Popen(_popen):
 subprocess.run, subprocess.Popen = run, Popen
 
 args = sys.argv[1:]
-note("lab " + " ".join(args))
+note("macpanel " + " ".join(args))
 
 
 def fake_db(act, name, eng, file=""):
@@ -107,7 +107,7 @@ def fake_db(act, name, eng, file=""):
 if args and args[0] in ("worker", "job", "db", "public", "service", "app", "sys", "backup", "docker", "redis") and not (args[0] == "public" and flag("public-real")):
     key = "-".join(args[:2])
     if flag("fail-" + key):
-        print("lab: " + ((STUB / ("fail-" + key)).read_text().strip() or "gagal sengaja"), file=sys.stderr)
+        print("macpanel: " + ((STUB / ("fail-" + key)).read_text().strip() or "gagal sengaja"), file=sys.stderr)
         sys.exit(1)
     if flag("out-" + key):
         sys.stdout.write((STUB / ("out-" + key)).read_text())
@@ -184,5 +184,5 @@ for mod in ("install", "deploy", "ext", "ini", "public", "domain"):
     if m is not None and hasattr(m, "time"):
         m.time.sleep = lambda s: None
 
-sys.argv = ["lab", *args]
+sys.argv = ["macpanel", *args]
 cli.main()

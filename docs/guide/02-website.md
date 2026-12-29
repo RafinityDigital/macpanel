@@ -64,7 +64,7 @@ Untuk menggantinya, tekan **Ganti akhiran** dan ikuti tiga langkah:
 
 Yang terjadi: konfigurasi lama dicadangkan, sertifikat dibuat ulang, nginx dan dnsmasq ditulis ulang, lalu panel dimulai ulang sebentar. Selama **masa transisi** nama lama dan baru dilayani berdampingan sehingga perangkat yang belum siap tidak terkunci. Bila sesuatu gagal di tengah jalan, semua berkas dikembalikan otomatis.
 
-Setelah masuk ke panel di alamat baru dan semua perangkat memakai akhiran baru, tekan **Selesaikan** untuk mematikan nama lama. Selama transisi belum selesai, **Batalkan** mengembalikan nama lama; bila panel tidak bisa dibuka, jalankan `lab domain rollback` di Terminal Mac. Pengaturan yang Anda ubah dan situs yang Anda buat selama transisi dipertahankan.
+Setelah masuk ke panel di alamat baru dan semua perangkat memakai akhiran baru, tekan **Selesaikan** untuk mematikan nama lama. Selama transisi belum selesai, **Batalkan** mengembalikan nama lama; bila panel tidak bisa dibuka, jalankan `macpanel domain rollback` di Terminal Mac. Pengaturan yang Anda ubah dan situs yang Anda buat selama transisi dipertahankan.
 
 Yang tidak diubah otomatis, dan akan dilaporkan di akhir:
 
@@ -118,7 +118,7 @@ Tab **Antrean** muncul untuk situs Laravel:
 - Di atasnya tertulis berapa job yang menunggu dan worker mana yang mengerjakannya. Tanpa worker, job tidak akan berjalan; buat di **Worker dan cron**.
 - Dengan `QUEUE_CONNECTION=sync` tidak ada antrean: job berjalan langsung saat halaman dibuka.
 - **Error terakhir di log aplikasi** menggabungkan error yang sama dan menghitungnya, dari berkas terbaru di `storage/logs`.
-- Dari Terminal: `lab laravel queue show|retry|forget <situs> [id]`.
+- Dari Terminal: `macpanel laravel queue show|retry|forget <situs> [id]`.
 
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 

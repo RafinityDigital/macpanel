@@ -72,8 +72,16 @@ function index(prefixes: readonly string[]): Index {
 /** "disk X tidak terpasang" is not "{name} terpasang" with the name "disk X tidak": a pattern that cuts the sentence right after these words is skipped. */
 const CUT = /(?:^|\s)(?:tidak|belum|bukan|sudah|sedang)$/i;
 
-/** Matches raw server text to a key with one of the prefixes ("err.", "jobsum.", ...). null if unknown. least = minimum length of the fixed part. */
+/** Matches raw server text to a key with one of the prefixes ("err.", "jobsum.", ...). null if unknown. least = minimum length of the fixed part.
+ *  The output of jobs from before 1.10.0 is still in the history, with the old name `lab` in front of the commands it suggests. */
 export function matchServerText(prefix: string | readonly string[], text: string, least = 0): { key: string; args: Record<string, string> } | null {
+  const hit = match(prefix, text, least);
+  if (hit) return hit;
+  const now = text.replace(/(^|[\s("'`])lab (?=[a-z])/g, "$1macpanel ");
+  return now === text ? null : match(prefix, now, least);
+}
+
+function match(prefix: string | readonly string[], text: string, least: number): { key: string; args: Record<string, string> } | null {
   const idx = index(typeof prefix === "string" ? [prefix] : prefix);
   const k = text.length >= least ? idx.exact.get(text) : undefined;
   if (k) return { key: k, args: {} };
@@ -125,11 +133,12 @@ function trArgs(args: Record<string, string | number> | undefined, depth: number
   return out;
 }
 
-/** Prefix of an error line from die() in the lab CLI. */
-const LAB = "lab: ";
+/** The name in front of an error line of the CLI. It was lab before 1.10.0, and the jobs of that time are still in the history. */
+const NAME = /^(?:macpanel|lab): /;
+export const cutName = (line: string) => line.replace(NAME, "");
 
 function errMsgAt(msg: string, depth: number): string {
-  const m = matchErr(msg) ?? (msg.startsWith(LAB) ? matchErr(msg.slice(LAB.length)) : null) ?? (depth > 0 ? matchServerText(NESTED, msg) : null);
+  const m = matchErr(msg) ?? (NAME.test(msg) ? matchErr(cutName(msg)) : null) ?? (depth > 0 ? matchServerText(NESTED, msg) : null);
   if (m && has(m.key)) return t(m.key, trArgs(m.args, depth));
   if (depth > 0 && msg.includes("; ")) return msg.split("; ").map((x) => errMsgAt(x, depth)).join("; ");
   // A message of several lines: the first line is from lab, the rest is tool output as it is.
@@ -138,17 +147,17 @@ function errMsgAt(msg: string, depth: number): string {
 }
 
 /** A server error message (raw Indonesian text) in the UI language; unknown messages (lab/OS output) are shown as they are.
- *  Registered refusals of the lab CLI ("lab: <message>") are translated too, without the prefix "lab: ". */
+ *  Registered refusals of the lab CLI ("macpanel: <message>") are translated too, without that name. */
 export const errMsg = (msg: string) => errMsgAt(msg, 0);
 
-/** A registered line "lab: <message>" (or a refusal of addsite.sh, which has no prefix) -> its translation; otherwise null (the line is shown as it is). */
+/** A registered line "macpanel: <message>" (or a refusal of addsite.sh, which has no prefix) -> its translation; otherwise null (the line is shown as it is). */
 export function labErrLine(line: string): string | null {
   const raw = line.trim();
-  const m = raw.startsWith(LAB) ? matchErr(raw.slice(LAB.length)) : matchServerText("lab.addsite.", raw);
+  const m = NAME.test(raw) ? matchErr(cutName(raw)) : matchServerText("lab.addsite.", raw);
   return m && has(m.key) ? t(m.key, trArgs(m.args, 0)) : null;
 }
 
-/** A known lab refusal line -> its translation. In the base language the line stays as it was, including the prefix "lab: ". */
+/** A known lab refusal line -> its translation. In the base language the line stays as it was, including the name in front. */
 function refusal(line: string): string {
   const tr = labErrLine(line);
   return tr === null || line.trim().endsWith(tr) ? line : tr;
@@ -239,17 +248,17 @@ export function summaryLine(line: string): SumLine | null {
     const body = raw.slice(p.length).trim();
     return { kind: kind as SumKind, label: t(`job.sum.${kind}`), text: sumText(body) ?? body, raw };
   }
-  // A registered lab refusal ("lab: <message>") also becomes a Failed summary line.
+  // A registered lab refusal ("macpanel: <message>") also becomes a Failed summary line.
   const lab = labErrLine(raw);
   return lab === null ? null : { kind: "fail", label: t("job.sum.fail"), text: lab, raw };
 }
 
 /** One-line reason of a failed job (from the job list) in the UI language: a known lab refusal, GAGAL line, problem item, or log line; otherwise as it is. */
 export function failReason(raw: string): string {
-  return summaryLine(raw)?.text ?? sumText(raw) ?? (raw.startsWith(LAB) ? raw.slice(LAB.length) : labOutput(raw));
+  return summaryLine(raw)?.text ?? sumText(raw) ?? (NAME.test(raw) ? cutName(raw) : labOutput(raw));
 }
 
-/** The file path from the output of `lab db dump` ("OK: <path> (<n> byte)"); "" if the line is not there. */
+/** The file path from the output of `macpanel db dump` ("OK: <path> (<n> byte)"); "" if the line is not there. */
 export function dumpPath(out: string): string {
   for (const l of out.split("\n")) {
     const m = l.startsWith("OK: ") ? matchServerText("jobsum.db_dumped", l.slice(4).trim()) : null;

@@ -171,7 +171,7 @@ export function sizeLabel(r: Pick<ScanRow, "bytes" | "complete">): string {
   return r.complete ? fmtBytes(r.bytes) : `≥ ${t("system.cl.partial", { size: fmtBytes(r.bytes) })}`;
 }
 
-/** Output of the `lab clean run` job: JSON on the last line. Null when it cannot be read (do not guess). */
+/** Output of the `macpanel clean run` job: JSON on the last line. Null when it cannot be read (do not guess). */
 export function parseRun(output: string): RunResult | null {
   const lines = output.trim().split("\n").filter(Boolean);
   for (let i = lines.length - 1; i >= 0; i--) {
@@ -233,7 +233,7 @@ export interface MemView {
   swap?: MemSwap;
 }
 
-// ---- swap and who holds it (lab mem swap). The CLI classifies; the UI only shows it.
+// ---- swap and who holds it (macpanel mem swap). The CLI classifies; the UI only shows it.
 
 export type HolderKind = "service" | "app" | "system" | "daemon";
 

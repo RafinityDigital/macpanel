@@ -11,7 +11,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// One stuck disk makes `lab sys volumes` fail all the time. The old list stays visible, but it is not a new measurement, and that must not happen silently.
+// One stuck disk makes `macpanel sys volumes` fail all the time. The old list stays visible, but it is not a new measurement, and that must not happen silently.
 func TestADiskListThatCannotBeReadIsNotANewMeasurementAndIsReported(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in
 "sys volumes") [ -f "$(dirname "$0")/macet" ] && exit 1; printf '{"volumes":[{"name":"M","mount":"/System/Volumes/Data","total":10,"used":1},{"name":"U","mount":"/Volumes/U","kind":"external","total":10,"used":1}]}';;

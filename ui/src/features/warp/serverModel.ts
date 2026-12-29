@@ -1,5 +1,5 @@
 // Pure model (no React) for proxy accounts and subscriptions. Tested in serverModel.test.ts.
-import { matchServerText } from "../../serverText";
+import { cutName, matchServerText } from "../../serverText";
 
 export interface ProxyServer {
   key: string;
@@ -44,7 +44,7 @@ export function asksInsecure(e: unknown): { n: string; m: string } | null {
   const out = (e as { data?: { output?: unknown } } | null)?.data?.output;
   if (typeof out !== "string") return null;
   for (const line of out.split("\n")) {
-    const hit = matchServerText("err.", line.trim().replace(/^lab: /, ""));
+    const hit = matchServerText("err.", cutName(line.trim()));
     if (hit?.key === "err.px.asks_insecure") return { n: hit.args.n, m: hit.args.m };
   }
   return null;

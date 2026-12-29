@@ -1,4 +1,4 @@
-"""lab sys: proses, disk, keamanan, statistik, DNS."""
+"""macpanel sys: proses, disk, keamanan, statistik, DNS."""
 
 import json
 import os
@@ -344,7 +344,7 @@ def ssh_login(config=None):
 
 
 def sys_security():
-    """The macOS application firewall and the SSH sign-in methods. The list of ports is in `lab sys exposure`, its only source."""
+    """The macOS application firewall and the SSH sign-in methods. The list of ports is in `macpanel sys exposure`, its only source."""
     fw = sh(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"]).stdout
     m = re.search(r"\b(enabled|disabled)\b", fw, re.IGNORECASE)
     print(json.dumps(dict(firewall=(m[1].lower() == "enabled") if m else None, ssh=ssh_login())))

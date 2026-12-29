@@ -40,7 +40,7 @@ var optionalApp = map[string]bool{"memcached": true, "mailpit": true, "9router":
 
 var SvcStates = map[string]bool{"running": true, "stopped": true, "not_installed": true, "error": true}
 
-// svcCache: one read of `lab service list` is shared by /api/services and /api/alerts. Without it every page starts two lab processes (about 1 s each). One
+// svcCache: one read of `macpanel service list` is shared by /api/services and /api/alerts. Without it every page starts two lab processes (about 1 s each). One
 // guard for all callers (single-flight); stale after svcTTL or as soon as a mutating action finishes (MutGen changes).
 type svcCache struct {
 	mu   sync.Mutex

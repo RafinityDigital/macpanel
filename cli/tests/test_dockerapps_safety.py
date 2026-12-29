@@ -77,7 +77,7 @@ def w(tmp_path, monkeypatch):
     monkeypatch.setattr(da, "git", git)
 
     def run(cmd, **kw):
-        """`lab site add|remove`: a proxy site to the port of the app."""
+        """`macpanel site add|remove`: a proxy site to the port of the app."""
         act, name = cmd[2], cmd[3]
         w.lab.append((act, name))
         f = w.sites / f"{name}.conf"

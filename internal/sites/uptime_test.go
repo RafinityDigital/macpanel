@@ -130,7 +130,7 @@ func at(hour, minute int) int64 { return time.Date(2026, 12, 29, hour, minute, 0
 func TestACheckIsARequestToNginx(t *testing.T) {
 	w := newWorld(t, "toko", "blog", "mati")
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if r.UserAgent() != "panel-probe" { // the name that `lab waf` leaves out of the statistics
+		if r.UserAgent() != "panel-probe" { // the name that `macpanel waf` leaves out of the statistics
 			t.Errorf("checked as %q", r.UserAgent())
 		}
 		switch r.Host {

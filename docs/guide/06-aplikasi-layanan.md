@@ -33,7 +33,7 @@ Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router me
 ### Apache untuk situs yang butuh .htaccess
 Pasang **Apache** dari tab Web server, lalu nyalakan. Apache hanya mendengarkan di `127.0.0.1:8080` dan tidak bisa dijangkau dari jaringan; nginx tetap memegang HTTPS dan pembatasan jaringan privat. Setelah menyala, centang **Layani dengan Apache** saat menambah situs PHP atau statis (**Website > Tambah situs**). Situs itu muncul dengan jenis Apache dan tab filternya sendiri.
 
-Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar isi folder dimatikan). Pengaturan lanjutan per situs (aturan rewrite, alias) dari panel belum tersedia untuk jenis ini, dan WordPress tetap dilayani nginx. Perintah di Terminal: `lab app install httpd`, `lab service start httpd`, `lab site add <nama> <folder> --apache`.
+Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar isi folder dimatikan). Pengaturan lanjutan per situs (aturan rewrite, alias) dari panel belum tersedia untuk jenis ini, dan WordPress tetap dilayani nginx. Perintah di Terminal: `macpanel app install httpd`, `macpanel service start httpd`, `macpanel site add <nama> <folder> --apache`.
 
 ## Cloudflare Tunnel (opsional)
 `cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Setelah dipasang belum ada yang terbuka: akses publik dinyalakan per situs di tab **Publik**, dengan alamat sementara atau alamat tetap di domain Anda sendiri (lihat bab Website). Status "Berjalan" berarti ada tunnel aktif. **Hentikan** menutup semua akses publik sekaligus, termasuk alamat tetap dan webhook GitHub, jadi sesudahnya tiap situs perlu dibuka lagi. Menghapus aplikasi juga menutup semuanya.
@@ -69,16 +69,16 @@ Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna apli
 Bila jaringan sering memutus unduhan besar (tanda: instalasi npm/pnpm gagal dengan `ECONNRESET`, misalnya saat memasang proyek Next.js), nyalakan proxy lokal yang melanjutkan unduhan dari titik putus:
 
 ```
-lab proxy enable     # nyalakan (LaunchAgent, hanya 127.0.0.1:4873)
-lab proxy status     # keadaan dan isi cache
-lab proxy disable    # matikan; cache dipertahankan
-lab proxy purge      # hapus cache
+macpanel proxy enable     # nyalakan (LaunchAgent, hanya 127.0.0.1:4873)
+macpanel proxy status     # keadaan dan isi cache
+macpanel proxy disable    # matikan; cache dipertahankan
+macpanel proxy purge      # hapus cache
 ```
 
-- Hanya dipakai oleh instalasi proyek dari panel/`lab` (Next.js dan sejenisnya) saat proxy aktif dan sehat; bila proxy mati, instalasi langsung ke registry seperti biasa.
+- Hanya dipakai oleh instalasi proyek dari panel/`macpanel` (Next.js dan sejenisnya) saat proxy aktif dan sehat; bila proxy mati, instalasi langsung ke registry seperti biasa.
 - Bukan proxy umum: hanya GET, hanya alamat paket npm, hanya ke registry npm resmi. Berkas diperiksa terhadap integritas SHA-512 dari registry sebelum dianggap lengkap.
 - Unduhan yang terputus tetap berlanjut di latar; percobaan berikutnya langsung memakai hasilnya. Cache disimpan di `~/.cache/macpanel/regproxy` (berkas lama dipangkas otomatis).
-- Proyek di luar `lab` (menjalankan `npm install` sendiri) memakainya dengan `npm_config_registry=http://127.0.0.1:4873/`.
+- Proyek di luar `macpanel` (menjalankan `npm install` sendiri) memakainya dengan `npm_config_registry=http://127.0.0.1:4873/`.
 
 ## Domain `.lab`
 dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat Mac ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai Mac ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS). Langkah untuk iPhone dan iPad ada di bab Website; pemeriksaan DNS ada di **Sistem > DNS**.

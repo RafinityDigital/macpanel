@@ -240,7 +240,7 @@ def test_clean_entry_guards_standalone(env, tmp_path):
 
 
 def test_mem_top_reads_service_list_as_json(monkeypatch, tmp_path):
-    """Regression: `lab service list` without --json is not JSON, so the saving suggestions were silently empty."""
+    """Regression: `macpanel service list` without --json is not JSON, so the saving suggestions were silently empty."""
     import json as _json
     import subprocess as sp
 

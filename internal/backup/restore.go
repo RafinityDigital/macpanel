@@ -79,7 +79,7 @@ func RestoreShow(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 	res := a.RunLabTimeout(args, "", 60*time.Second)
 	var raw map[string]any
 	if res.Code != 0 || !core.ParseLabJSON(res.Out, &raw) {
-		if msg := strings.TrimPrefix(strings.TrimSpace(res.Out), "lab: "); res.Code == 1 && msg != "" && !strings.Contains(msg, "\n") && len(msg) < 400 {
+		if msg, _ := core.CutName(res.Out); res.Code == 1 && msg != "" && !strings.Contains(msg, "\n") && len(msg) < 400 {
 			core.WriteError(w, 422, msg)
 			return
 		}
@@ -125,7 +125,7 @@ func pickList(w http.ResponseWriter, items []string, re *regexp.Regexp) (string,
 }
 
 // RestoreRun restores the selected items. What is already on this Mac is only replaced when it is also named in replace, and lab keeps the current version
-// first; `lab restore apply` checks everything again.
+// first; `macpanel restore apply` checks everything again.
 func RestoreRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		restoreRef

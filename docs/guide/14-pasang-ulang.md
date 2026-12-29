@@ -1,35 +1,35 @@
 # Pasang ulang MacPanel
 
-Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan Mac baru dengan backup lama. Pemasangan **tidak** sepenuhnya otomatis: panelnya ya, isi dan rahasianya tidak. Tabel berikut menyebut batasnya.
+Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `macpanel uninstall`, dan Mac baru dengan backup lama. Pemasangan **tidak** sepenuhnya otomatis: panelnya ya, isi dan rahasianya tidak. Tabel berikut menyebut batasnya.
 
-MacPanel hanya berjalan di Mac dengan Apple Silicon (M1 atau lebih baru). Siapkan ponsel dengan aplikasi autentikator: pemasang menawarkan membuat akun admin (kata sandi minimal 12 karakter), lalu menampilkan kode QR 2FA dan 10 recovery code satu kali. Pertanyaan keduanya menawarkan PHP, database, Redis, dan runtime. Bila Anda menjawab `N`, panelnya tetap jalan, tetapi situs PHP dan database baru bisa dibuat setelah Anda menjalankan `lab setup stack`.
+MacPanel hanya berjalan di Mac dengan Apple Silicon (M1 atau lebih baru). Siapkan ponsel dengan aplikasi autentikator: pemasang menawarkan membuat akun admin (kata sandi minimal 12 karakter), lalu menampilkan kode QR 2FA dan 10 recovery code satu kali. Pertanyaan keduanya menawarkan PHP, database, Redis, dan runtime. Bila Anda menjawab `N`, panelnya tetap jalan, tetapi situs PHP dan database baru bisa dibuat setelah Anda menjalankan `macpanel setup stack`.
 
 | Bagian | Dipasang `install.sh` | Dengan satu perintah | Anda sendiri | Ada di backup |
 |---|---|---|---|---|
-| Panel, nginx, sertifikat, `lab` | ya | | | kode dan conf nginx |
-| Jadwal backup, rotasi log | ya | `lab setup agents` | | jadwal |
-| PHP, Redis, Composer, Node, Python, Go | hanya dengan `--with recommended` | `lab setup stack` | | daftar paket, php.ini, pool |
-| MariaDB, MySQL, PostgreSQL | satu, dengan `--with recommended` | `lab setup db <mesin>` | | dump semua database |
-| Paket Homebrew lain | | `lab restore packages` | dari tap pihak ketiga | daftar paket |
+| Panel, nginx, sertifikat, `macpanel` | ya | | | kode dan conf nginx |
+| Jadwal backup, rotasi log | ya | `macpanel setup agents` | | jadwal |
+| PHP, Redis, Composer, Node, Python, Go | hanya dengan `--with recommended` | `macpanel setup stack` | | daftar paket, php.ini, pool |
+| MariaDB, MySQL, PostgreSQL | satu, dengan `--with recommended` | `macpanel setup db <mesin>` | | dump semua database |
+| Paket Homebrew lain | | `macpanel restore packages` | dari tap pihak ketiga | daftar paket |
 | Situs | | **Pulihkan dari backup** di panel | | berkas (tanpa `node_modules`, `dist`, `.env`) |
 | Kata sandi database, `.env` | | ikut dipulihkan dengan kunci `age` | simpan kuncinya | hanya bila kunci publik `age` diatur |
 | Kunci deploy Git | | | buat lagi di tab **Deploy** situsnya, lalu tempel di repositori | tidak |
 | Akun VPN di tab Proxy | | | tempel lagi, atau buka dengan kunci `age` | hanya bila kunci publik `age` diatur |
 | Cloudflare WARP, Semua aplikasi | | | dari tab Proxy, lihat "Tab Proxy" di bawah | tidak |
-| Worker dan cron | | **Pulihkan dari backup**, atau `lab setup workers` setelah uninstall tingkat 2 | nyalakan setelah diperiksa | definisi dan skrip |
+| Worker dan cron | | **Pulihkan dari backup**, atau `macpanel setup workers` setelah uninstall tingkat 2 | nyalakan setelah diperiksa | definisi dan skrip |
 | Akun panel | | | buat baru, atau 2FA baru | `panel.db`, tanpa kunci 2FA |
 | DNS `.lab`, kepercayaan sertifikat | berkasnya disiapkan | | perintah `sudo` yang dicetak | |
-| Tailscale | | `lab tailscale install` | login | tidak |
-| Docker | | `lab app install docker` | | dump PostgreSQL saja, **bukan volume** |
+| Tailscale | | `macpanel tailscale install` | login | tidak |
+| Docker | | `macpanel app install docker` | | dump PostgreSQL saja, **bukan volume** |
 | Adminer, Uptime Kuma, resolver DNS lokal di port 5354 | | | pasang manual | berkas dan LaunchAgent |
 
 ## Mac baru
 1. Buka Terminal dan tempel baris di bawah daftar ini. Baris itu memeriksa Mac, mengunduh MacPanel ke `~/MacPanel/server/panel`, lalu menjalankan pemasangnya. Panelnya sendiri diunduh siap pakai dari halaman rilis, jadi Go, Node, dan pnpm tidak diperlukan.
-2. Bila Homebrew belum ada, Anda ditanya apakah ingin memasangnya. Jawab `y`: pemasang resminya meminta kata sandi Mac sendiri dan sekaligus memasang Command Line Tools. Sesudah itu jalankan perintah "Next steps" yang dicetaknya supaya `brew` dan `lab` dikenal di Terminal.
+2. Bila Homebrew belum ada, Anda ditanya apakah ingin memasangnya. Jawab `y`: pemasang resminya meminta kata sandi Mac sendiri dan sekaligus memasang Command Line Tools. Sesudah itu jalankan perintah "Next steps" yang dicetaknya supaya `brew` dan `macpanel` dikenal di Terminal.
 3. Pemasang menampilkan rencananya. Tidak ada yang dipasang sebelum Anda menjawab `y`.
 4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Tanpa pertanyaan: tambahkan ` -- --yes --with recommended --php 8.4 --db pgsql` di akhir baris. Homebrew tetap ditanyakan.
 5. Pemasang berbahasa Inggris dan diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
-6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
+6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `macpanel setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
 
 Baris untuk langkah 1:
 ```
@@ -64,10 +64,10 @@ Situs, database, akun, dan berkas konfigurasi yang Anda ubah tidak disentuh. Pan
 
 **Tingkat 2** (aplikasi dihentikan): sama seperti di atas, lalu nyalakan yang Anda perlukan. Datanya masih ada dan dipakai lagi, tidak dibuat ulang.
 ```
-lab setup db mariadb            # begitu juga mysql, pgsql
-lab service start php-8.4       # begitu juga redis, mailpit
-lab app install docker          # hanya memasang lagi LaunchAgent-nya
-lab setup workers               # worker dan cron yang disimpan saat uninstall
+macpanel setup db mariadb            # begitu juga mysql, pgsql
+macpanel service start php-8.4       # begitu juga redis, mailpit
+macpanel app install docker          # hanya memasang lagi LaunchAgent-nya
+macpanel setup workers               # worker dan cron yang disimpan saat uninstall
 ```
 Blokir port dilepas di tingkat ini: pasang lagi di **Sistem > Firewall & port**. Uptime Kuma tanpa Docker dan Adminer tidak punya pemasang di panel; LaunchAgent Uptime Kuma ada di `config.tar.gz` pada backup.
 
@@ -91,7 +91,7 @@ Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: pa
 5. Centang situs, database, worker, dan cron yang diinginkan. Yang belum bisa dipilih menyebut sebabnya, misalnya PHP 8.2 belum terpasang, dengan tautan ke halaman pemasangannya. Bila backup tidak mencatat sebuah database milik situs mana, panel bertanya.
 6. Tekan **Lihat rencana**, baca, lalu **Pulihkan**. Hasilnya tampil per situs: berhasil, perlu tindakan, atau gagal di langkah mana dan apa yang harus dilakukan. Satu situs yang gagal tidak menghentikan yang lain. Menjalankannya lagi melewati yang sudah selesai.
 7. Buka tiap situs dan periksa. Setelah itu nyalakan worker dan cron satu per satu di **Worker dan cron**, tombol **Nyalakan**. Semuanya dipulihkan dalam keadaan mati supaya antrean dan email tidak langsung berjalan.
-8. Tailscale: `lab tailscale install --apply`, `tailscale up`, lalu buka **Sistem > DNS**. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
+8. Tailscale: `macpanel tailscale install --apply`, `tailscale up`, lalu buka **Sistem > DNS**. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
 9. Percayai sertifikat baru di setiap perangkat; CA lama sengaja tidak ada di backup.
 10. Terakhir, pilih lokasi backup. Backup Mac lama di folder yang sama ikut dihitung dalam retensi, jadi pindahkan dulu bila ingin disimpan.
 
@@ -106,14 +106,14 @@ Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: pa
 
 ### Dari Terminal
 ```
-lab restore list                             # backup di semua disk yang terpasang
-lab restore check <folder> --key-stdin < kunci-age.txt
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin < kunci-age.txt         # rencana saja
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < kunci-age.txt
+macpanel restore list                             # backup di semua disk yang terpasang
+macpanel restore check <folder> --key-stdin < kunci-age.txt
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin < kunci-age.txt         # rencana saja
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < kunci-age.txt
 ```
 
 ### Yang masih manual
-- Paket Homebrew lain: `lab restore plan <folder>` membandingkan, `lab restore packages <folder> --yes` memasang versi terbarunya. Aplikasi Mac hanya ikut dengan `--casks`.
+- Paket Homebrew lain: `macpanel restore plan <folder>` membandingkan, `macpanel restore packages <folder> --yes` memasang versi terbarunya. Aplikasi Mac hanya ikut dengan `--casks`.
 - php.ini, my.cnf, dan LaunchAgent lain ada di `config.tar.gz`. Bongkar ke folder terpisah, bandingkan, lalu salin yang Anda perlukan: `mkdir ~/lama && tar -xzf config.tar.gz -C ~/lama`.
 - Folder tambahan ada di `folders.tar.gz`. Ambil lewat **Jelajahi** di halaman Backup, atau `tar -xzf folders.tar.gz -C ~/lama`.
 - Koneksi proxy ada di arsip rahasia. Volume Docker tidak ada di backup.

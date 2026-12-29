@@ -52,7 +52,7 @@ const fakeFirewall = `case "$1 $2" in
 "firewall block") echo "OK: port diblokir";;
 "firewall unblock") echo "OK: port dibuka";;
 "firewall confirm") echo "OK: dikonfirmasi";;
-"firewall install") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK terpasang, pw=$line";;
+"firewall install") if [ "$line" = "salah" ]; then echo "macpanel: password sudo salah" >&2; exit 3; fi; echo "OK terpasang, pw=$line";;
 "firewall uninstall") echo "OK: dihapus";;
 *) echo "ok $1 $2";;
 esac`
@@ -63,22 +63,22 @@ const fakeWarp = `case "$1 $2" in
 "egress test") printf '{"id":"%s","via":"185.22…1.5","direct":"109.12….156","different":true}' "$3";;
 "egress servers"|"egress delay") printf '{"id":"%s","pick":"auto","now":"0123456789ab","running":true,"servers":[{"key":"0123456789ab","name":"SG 01","type":"trojan","host":"***.example.com","ms":42,"ok":true,"insecure":"","plain":false,"blocked":false}]}' "$3";;
 "tun status") printf '{"installed":true,"state":"off","reason":"","port":0,"strict":false,"answers":true,"left":0,"since":0,"changed":"","source":null,"outdated":false,"loaded":true,"trial":180,"folder":"/Library/MacPanelTun"}';;
-"tun setup"|"tun remove") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
+"tun setup"|"tun remove") if [ "$line" = "salah" ]; then echo "macpanel: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
 "tun trial"|"tun keep"|"tun off") echo "OK: $2";;
 "webrtc status") printf '{"browsers":[{"id":"chrome","name":"Google Chrome","can_set":false,"on":null,"why":""}]}';;
 "egress edit"|"egress server") echo "OK $2 $3 pw=$line";;
 "egress add"|"egress start"|"egress stop"|"egress remove"|"egress use"|"egress pick"|"egress refresh"|"egress install-tool") echo "OK $2 $3 pw=$line";;
 "warp app") case "$3" in status) printf '{"apps":[{"id":"scopeweaver","name":"ScopeWeaver","state":"running","supported":true,"available":true,"reason":"","uses_warp":false,"other":false,"value":"","login":false,"reachable":true}]}';; *) echo "OK: $3 $4";; esac;;
 "warp ip") printf '{"source":"warp","direct":{"ip":"109.123.*.*","colo":"SIN","warp":"off","error":""},"proxy":{"ip":"104.28.*.*","colo":"SIN","warp":"on","error":""},"hidden":true,"at":1700000000}';;
-"firewall install") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK terpasang";;
-"warp install"|"warp uninstall") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
+"firewall install") if [ "$line" = "salah" ]; then echo "macpanel: password sudo salah" >&2; exit 3; fi; echo "OK terpasang";;
+"warp install"|"warp uninstall") if [ "$line" = "salah" ]; then echo "macpanel: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
 "doh status") printf '{"installed":true,"enabled":false,"provider":"","providers":["cloudflare","quad9","google"],"agent":false,"guard":false,"snippet":false,"upstream_ok":false,"system_ok":false,"services":[{"name":"Wi-Fi","dns":[],"ours":false}]}';;
 "docker overview") printf '{"status":{"installed":true,"running":true},"containers":[{"name":"sw-app-1","state":"running","project":"sw","status":"Up"},{"name":"sw-db-1","state":"running","project":"sw","status":"Up"},{"name":"old-1","state":"exited","project":"old","status":"Exited"}],"images":[],"projects":[]}';;
 "domain status") printf '{"tld":"lab","old":null,"sites":[{"name":"untung","kind":"managed","hosts":["untung.lab"],"wildcard":false,"cert":true,"cert_ours":true,"system":false}],"other_confs":[],"compose_apps":[],"env_hits":[],"dns":{"conf":true,"ip":"100.64.0.1","tlds":["lab"],"resolver":{"exists":true,"managed_by_tailscale":false}},"panel_origins":["https://panel.lab"],"recommended":["lab","test","internal","home.arpa"]}';;
 "domain check") printf '{"tld":"lab","check":{"tld":"%s","ok":true,"level":"ok","code":"recommended"}}' "$3";;
-"domain set"|"domain finish"|"domain rollback") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK: {\"pw\":\"$line\"}";;
+"domain set"|"domain finish"|"domain rollback") if [ "$line" = "salah" ]; then echo "macpanel: password sudo salah" >&2; exit 3; fi; echo "OK: {\"pw\":\"$line\"}";;
 "doh test") printf '{"provider":"cloudflare","plain":"182.0.*.*","doh":"104.22.*.*","system":"","intercepted":true,"system_uses_doh":false}';;
-"doh on"|"doh off") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
+"doh on"|"doh off") if [ "$line" = "salah" ]; then echo "macpanel: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
 "warp connect") echo "OK: WARP tersambung";;
 "warp disconnect") echo "OK: WARP diputus";;
 "warp mode") echo "OK: mode";;
@@ -268,11 +268,11 @@ case "$1 $2" in
 "job list") printf 'NAMA                    STATUS        PID     EXIT  JADWAL/CMD\ntick                    terjadwal     -       0     tiap 60s  /opt/homebrew/bin/php tick.php\nharian                  terjadwal     -       -     harian 03:15  /opt/homebrew/bin/php x.php\n';;
 "php install") [ -f "$D/fail" ] && { echo "boom"; exit 2; }; [ -f "$D/slow" ] && sleep 30; printf 'START\n' >> "$D/order.log"; sleep 0.3; printf 'END\n' >> "$D/order.log"; echo "ok php install";;
 "worker logs"|"job logs") echo "baris log token=RAHASIA123";;
-"update plan") [ "$3" = "zz-refused" ] && { echo "lab: zz-refused di-pin; tambahkan --allow-pinned" >&2; exit 1; }; printf '{"target":"x","requested":[{"name":"protobuf","from":"36.2","to":"37.0"},{"name":"a;b","from":"1","to":"2"}],"dependents":[{"name":"netdata","from":"2.13.0","to":"2.13.0_1"}],"pinned":[{"name":"mysql@8.4","from":"8.4.13.1","to":"8.4.13.1_1"}],"restart":["mysql@8.4","netdata","$(id)"],"skipped":[{"name":"cryptography","reason":"major","blocked_by":[],"used_by":["mycli"]},{"name":"x","reason":"evil"}],"notes":["pinned-skipped:mysql@8.4","<script>"]}\n';;
+"update plan") [ "$3" = "zz-refused" ] && { echo "macpanel: zz-refused di-pin; tambahkan --allow-pinned" >&2; exit 1; }; printf '{"target":"x","requested":[{"name":"protobuf","from":"36.2","to":"37.0"},{"name":"a;b","from":"1","to":"2"}],"dependents":[{"name":"netdata","from":"2.13.0","to":"2.13.0_1"}],"pinned":[{"name":"mysql@8.4","from":"8.4.13.1","to":"8.4.13.1_1"}],"restart":["mysql@8.4","netdata","$(id)"],"skipped":[{"name":"cryptography","reason":"major","blocked_by":[],"used_by":["mycli"]},{"name":"x","reason":"evil"}],"notes":["pinned-skipped:mysql@8.4","<script>"]}\n';;
 "update inventory") printf '{"checked":1,"items":[{"name":"protobuf","version":"37.0","kind":"lib","service":false,"cask":false,"pinned":false,"on_request":false,"used_by":["mysql@8.4","netdata","bad name"],"used_by_count":2,"outdated":false,"latest":"","desc":"Protocol buffers","homepage":"https://protobuf.dev/"},{"name":"mailpit","version":"1.35.0","kind":"app","service":true,"cask":false,"pinned":false,"on_request":true,"used_by":[],"used_by_count":0,"outdated":true,"latest":"1.35.1","desc":"SMTP","homepage":"javascript:alert(1)"},{"name":"x;y","version":"1","kind":"tool"},{"name":"ok","version":"1","kind":"hacker"},{"name":"bat","version":"0.27","kind":"tool","on_request":true,"used_by":[],"removable":true,"block":""},{"name":"bruno","version":"4","kind":"app","cask":true,"removable":true},{"name":"git","version":"2","kind":"tool","removable":true,"protected_reason":"deploy"},{"name":"jq","version":"1","kind":"tool","removable":true,"block":"weird"},{"name":"nginx","version":"1","kind":"app","service":true,"removable":true,"block":"protected","protected_reason":"catalog","app_id":"nginx"},{"name":"gost","version":"3","kind":"app","service":true,"removable":true,"app_id":"../x"}],"autoremove":["oniguruma","a;b","someone/tap/libx"]}\n';;
-"pkg remove") case "$*" in *--dry-run*) [ "$3" = "zz-refused" ] && { echo "lab: boom" >&2; exit 1; }; printf '{"name":"evil","cask":true,"kind":"tool","version":"0.27.0","eligible":true,"block":"","protected_reason":"","used_by":["a b","fd"],"size_kb":6472,"orphans":[{"name":"oniguruma","size_kb":10},{"name":"x;rm","size_kb":1},{"name":"someone/tap/libx","size_kb":-5}],"brewfile":["brew \\"bat\\"","brew \\"bat\\"; rm -rf /","\\u001b[31mcask \\"x\\""],"keeps_data":false,"command":"brew uninstall --force --zap bat; id","other_kind":false}\n';; *) echo "ok pkg remove";; esac;;
+"pkg remove") case "$*" in *--dry-run*) [ "$3" = "zz-refused" ] && { echo "macpanel: boom" >&2; exit 1; }; printf '{"name":"evil","cask":true,"kind":"tool","version":"0.27.0","eligible":true,"block":"","protected_reason":"","used_by":["a b","fd"],"size_kb":6472,"orphans":[{"name":"oniguruma","size_kb":10},{"name":"x;rm","size_kb":1},{"name":"someone/tap/libx","size_kb":-5}],"brewfile":["brew \\"bat\\"","brew \\"bat\\"; rm -rf /","\\u001b[31mcask \\"x\\""],"keeps_data":false,"command":"brew uninstall --force --zap bat; id","other_kind":false}\n';; *) echo "ok pkg remove";; esac;;
 "pkg autoremove") case "$*" in *--dry-run*) printf '{"items":[{"name":"oniguruma","size_kb":10},{"name":"libyaml","size_kb":5,"protected_reason":"ext"},{"name":"a;b","size_kb":1},{"name":"zz","size_kb":1,"protected_reason":"hacker"}],"total_kb":999999,"blocked":[],"affected":["bat","$(id)"],"expect":"abcdef012345","ok":true}\n';; *) echo "ok autoremove";; esac;;
-"update auto") [ -f "$D/fail" ] && { echo "lab: pembaruan otomatis sedang berjalan; ubah setelah selesai" >&2; exit 1; }; printf '%s\n' '{"enabled":true,"mode":"install","every":"weekly","day":"sun","time":"04:00","now":1,"state":"on","next":9,"waiting":[],"backup_ok":true,"log":"~/x.log"}';;
+"update auto") [ -f "$D/fail" ] && { echo "macpanel: pembaruan otomatis sedang berjalan; ubah setelah selesai" >&2; exit 1; }; printf '%s\n' '{"enabled":true,"mode":"install","every":"weekly","day":"sun","time":"04:00","now":1,"state":"on","next":9,"waiting":[],"backup_ok":true,"log":"~/x.log"}';;
 "update apply") [ "$3" = "zz-partial" ] && { echo "SEBAGIAN BERHASIL"; exit 3; }; [ "$3" = "zz-slow" ] && sleep 2; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; echo "ok $1 $2";;
 *) [ -f "$D/slow" ] && sleep 30; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; [ -f "$D/exit3" ] && { echo "tiga"; exit 3; }; echo "ok $1 $2";;
 esac`
@@ -366,7 +366,7 @@ const fakeDB8 = `case "$1 $2" in
 "db users") printf '{"users":[{"user":"tokoku","host":"127.0.0.1"}],"cred":true,"rotated":1}';;
 "db creds") printf '{"DB_HOST":"127.0.0.1","DB_PASSWORD":"s3cr3t-pw","DB_USERNAME":"tokoku"}';;
 "backup config") case "$3" in get) printf '{"time":"02:30","keep":7}';; *) echo "OK set";; esac;;
-"backup ls") if [ "$3" = "20250101-000000" ]; then echo "lab: arsip tidak ada (disk lokasinya mungkin sedang tidak terpasang)" >&2; exit 1; fi; if [ "$3" = "20250102-000000" ]; then printf '{"prefix":"","entries":null,"truncated":false,"missing":true,"archive":{}}'; exit 0; fi; printf '{"prefix":"","entries":[{"name":"Developer","dir":true,"size":30,"mtime":5,"ok":true}],"truncated":false,"missing":false,"archive":{"name":"20261117-023004","part":"developer","file":"developer.tar.gz","path":"~/MacPanel/backup/staging/20261117-023004/developer.tar.gz","loc":"internal","disk":"","size":10,"at":1,"files":3,"bytes":30}}';;
+"backup ls") if [ "$3" = "20250101-000000" ]; then echo "macpanel: arsip tidak ada (disk lokasinya mungkin sedang tidak terpasang)" >&2; exit 1; fi; if [ "$3" = "20250102-000000" ]; then printf '{"prefix":"","entries":null,"truncated":false,"missing":true,"archive":{}}'; exit 0; fi; printf '{"prefix":"","entries":[{"name":"Developer","dir":true,"size":30,"mtime":5,"ok":true}],"truncated":false,"missing":false,"archive":{"name":"20261117-023004","part":"developer","file":"developer.tar.gz","path":"~/MacPanel/backup/staging/20261117-023004/developer.tar.gz","loc":"internal","disk":"","size":10,"at":1,"files":3,"bytes":30}}';;
 *) echo "ok $1 $2";;
 esac`
 

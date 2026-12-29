@@ -104,7 +104,7 @@ func TestReasonsInsideMessagesAreTranslated(t *testing.T) {
 		"disk tujuan tidak terpasang atau salinan hilang": "not mounted",
 		"disk /Volumes/Cadangan tidak terpasang":          "/Volumes/Cadangan",
 		"verifikasi checksum di lokasi gagal":             "checksum",
-		"folder macmini-backup tidak ada di /Volumes/A, jadi ini mungkin disk lain yang bernama sama. Bila disk ini benar: lab backup dest set --dir": "macmini-backup",
+		"folder macmini-backup tidak ada di /Volumes/A, jadi ini mungkin disk lain yang bernama sama. Bila disk ini benar: macpanel backup dest set --dir": "macmini-backup",
 	} {
 		_, got := alertText("en", "backup.offsite", map[string]any{"err": in}, "", "")
 		if !strings.Contains(got, want) || strings.Contains(got, "tidak") || strings.Contains(got, "gagal") || strings.Contains(got, "lalu") {

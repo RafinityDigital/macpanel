@@ -81,7 +81,7 @@ Semua berada di bawah satu folder akar (bawaan `~/MacPanel`, dapat diganti denga
 | Folder | Isi |
 |---|---|
 | `wwwroot/<situs>` | Berkas setiap situs |
-| `server/` | Konfigurasi nginx, panel, skrip `lab`, aplikasi pendukung |
+| `server/` | Konfigurasi nginx, panel, skrip `macpanel`, aplikasi pendukung |
 | `backup/` | Dump database dan arsip backup |
 | `docs/` | Dokumentasi yang tampil di menu ini |
 
@@ -208,7 +208,7 @@ Untuk menggantinya, tekan **Ganti akhiran** dan ikuti tiga langkah:
 
 Yang terjadi: konfigurasi lama dicadangkan, sertifikat dibuat ulang, nginx dan dnsmasq ditulis ulang, lalu panel dimulai ulang sebentar. Selama **masa transisi** nama lama dan baru dilayani berdampingan sehingga perangkat yang belum siap tidak terkunci. Bila sesuatu gagal di tengah jalan, semua berkas dikembalikan otomatis.
 
-Setelah masuk ke panel di alamat baru dan semua perangkat memakai akhiran baru, tekan **Selesaikan** untuk mematikan nama lama. Selama transisi belum selesai, **Batalkan** mengembalikan nama lama; bila panel tidak bisa dibuka, jalankan `lab domain rollback` di Terminal Mac. Pengaturan yang Anda ubah dan situs yang Anda buat selama transisi dipertahankan.
+Setelah masuk ke panel di alamat baru dan semua perangkat memakai akhiran baru, tekan **Selesaikan** untuk mematikan nama lama. Selama transisi belum selesai, **Batalkan** mengembalikan nama lama; bila panel tidak bisa dibuka, jalankan `macpanel domain rollback` di Terminal Mac. Pengaturan yang Anda ubah dan situs yang Anda buat selama transisi dipertahankan.
 
 Yang tidak diubah otomatis, dan akan dilaporkan di akhir:
 
@@ -262,7 +262,7 @@ Tab **Antrean** muncul untuk situs Laravel:
 - Di atasnya tertulis berapa job yang menunggu dan worker mana yang mengerjakannya. Tanpa worker, job tidak akan berjalan; buat di **Worker dan cron**.
 - Dengan `QUEUE_CONNECTION=sync` tidak ada antrean: job berjalan langsung saat halaman dibuka.
 - **Error terakhir di log aplikasi** menggabungkan error yang sama dan menghitungnya, dari berkas terbaru di `storage/logs`.
-- Dari Terminal: `lab laravel queue show|retry|forget <situs> [id]`.
+- Dari Terminal: `macpanel laravel queue show|retry|forget <situs> [id]`.
 
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 
@@ -406,7 +406,7 @@ Dialognya menyebut besar unduhan (dibaca dari Homebrew), ruang disk, port, dan a
 
 Pemasangan berjalan di latar belakang dan mesinnya tampil begitu selesai. Kata sandi root dibuat acak. Data yang sudah ada tidak ditimpa. Bila berhenti di tengah, pesannya menyebut langkah terakhir; tekan **Pasang** lagi untuk melanjutkan.
 
-Dari Terminal: `lab setup db mariadb` (juga `mysql`, `pgsql`) dan `lab setup redis`.
+Dari Terminal: `macpanel setup db mariadb` (juga `mysql`, `pgsql`) dan `macpanel setup redis`.
 
 ## Menyambung dari aplikasi
 
@@ -429,9 +429,9 @@ Perlu diketahui:
 - Tombol ini selalu aktif, tetapi tetap meminta verifikasi ulang dan mengetik nama formula tujuan. **Buat backup dulu** (halaman Backup), sebaiknya ke disk eksternal.
 - Setelah pindah, MySQL berjalan lewat launchd (`com.macminiops.mysql`), bukan `brew services` lagi.
 
-Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `lab db recover` di Terminal. Tanpa `--yes` ia hanya mendiagnosis (kunci basi, penulisan masih terkunci, layanan mati, konfigurasi yang menunjuk versi baru, folder sisa). Dengan `--yes` ia memulihkan versi lama tanpa menghapus apa pun. Bila konfigurasi sudah menunjuk versi baru dan layanan **sedang menjawab**, ia sengaja tidak mengubah apa-apa dan meminta keputusan Anda, karena mengembalikan otomatis bisa menghilangkan data yang sudah ditulis di versi baru.
+Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `macpanel db recover` di Terminal. Tanpa `--yes` ia hanya mendiagnosis (kunci basi, penulisan masih terkunci, layanan mati, konfigurasi yang menunjuk versi baru, folder sisa). Dengan `--yes` ia memulihkan versi lama tanpa menghapus apa pun. Bila konfigurasi sudah menunjuk versi baru dan layanan **sedang menjawab**, ia sengaja tidak mengubah apa-apa dan meminta keputusan Anda, karena mengembalikan otomatis bisa menghilangkan data yang sudah ditulis di versi baru.
 
-Perintah terminalnya ada di bab Perintah lab (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
+Perintah terminalnya ada di bab Perintah macpanel (`macpanel db versions`, `macpanel db upgrade`, `macpanel db rehearse`, `macpanel db switch`).
 
 ## Membuat database
 Menu **Database** lalu **Buat database**. Panel membuat database dan satu pengguna dengan nama sama, serta kata sandi acak. Kata sandi disimpan di berkas kredensial proyek dan hanya bisa dilihat lewat tombol **Akses** setelah verifikasi ulang; opsional ditulis ke kunci `DB_*` di `.env` proyek.
@@ -485,13 +485,13 @@ Penelusur Redis di halaman Database memungkinkan mencari dan melihat kunci, sert
 Redis hanya mendengar di loopback, tetapi proses lain di mesin yang sama tetap bisa memakainya bila tanpa kata sandi. Untuk mewajibkan kata sandi, jalankan di Terminal:
 
 ```
-lab redis password status     # keadaan sekarang (tidak menampilkan kata sandi)
-lab redis password enable     # buat kata sandi acak, pasang di redis.conf, mulai ulang Redis
-lab redis password disable    # kembalikan seperti semula
+macpanel redis password status     # keadaan sekarang (tidak menampilkan kata sandi)
+macpanel redis password enable     # buat kata sandi acak, pasang di redis.conf, mulai ulang Redis
+macpanel redis password disable    # kembalikan seperti semula
 ```
 
 - Kata sandi disimpan di `~/.config/macminiops/redis.env` (izin 0600). Lihat dan salin sendiri dari berkas itu untuk aplikasi atau klien seperti DBeaver; jangan dikirim ke chat.
-- `lab redis` dan penelusur di panel memakainya otomatis; kata sandi tidak pernah muncul di argumen proses.
+- `macpanel redis` dan penelusur di panel memakainya otomatis; kata sandi tidak pernah muncul di argumen proses.
 - Aplikasi Anda yang memakai Redis harus diberi kata sandi itu (di Laravel: `REDIS_PASSWORD` pada `.env`). Aplikasi yang tidak memakai Redis (cache `array`, antrean `sync`, sesi `file`) tidak terpengaruh.
 - `enable` membuat cadangan `redis.conf` bertimestamp dan memverifikasi bahwa koneksi tanpa kata sandi ditolak; bila gagal, konfigurasi dikembalikan otomatis. Redis harus sedang berjalan, juga untuk `disable`. Bila `redis.conf` sudah memuat `requirepass` yang Anda atur sendiri, perintah berhenti tanpa mengubah apa pun.
 
@@ -507,7 +507,7 @@ Beberapa versi PHP (8.2 dan yang lebih baru) dapat dipasang berdampingan. Setiap
 - **Web**: ditentukan per situs (soket FPM di konfigurasinya). Ringkasannya tampil di kartu **Versi PHP default**.
 - **Terminal (CLI)**: perintah `php` memilih versi lewat shim, dengan urutan: berkas `.php-version` di folder itu atau di atasnya, lalu situs MacPanel yang foldernya mencakup folder itu (jadi sama dengan web), lalu **default global** yang diatur di kartu tadi.
 - Beberapa versi tetap terpasang berdampingan; hanya perintah `php` yang memilih satu. Perintah dengan nomor, misalnya `php8.4`, selalu memakai versi itu.
-- Aktifkan sekali di Terminal: `lab php shims` (menambah satu blok PATH ke `~/.zshrc` dengan cadangan; batalkan dengan `lab php shims --remove`). Lalu buka terminal baru. Cek dengan `lab php which`.
+- Aktifkan sekali di Terminal: `macpanel php shims` (menambah satu blok PATH ke `~/.zshrc` dengan cadangan; batalkan dengan `macpanel php shims --remove`). Lalu buka terminal baru. Cek dengan `macpanel php which`.
 - Hanya terminal interaktif zsh yang memakai shim. Worker dan cron memakai versi yang Anda pilih di formulirnya; pilih versi yang sama dengan situsnya. Tanpa pilihan, yang dipakai `php` bawaan Homebrew, sama seperti skrip non-interaktif.
 
 ### Mengatur satu versi PHP
@@ -523,7 +523,7 @@ Batas untuk terminal (mis. `memory_limit` bagi test suite besar) diatur dengan b
 ## Runtime
 Node, pnpm, Go, dan Python dikelola oleh `mise`. Menu ini memperlihatkan versi yang terpasang dan memungkinkan memasang versi lain atau mengubah versi default. Versi yang dipakai sebuah proyek tidak bisa dihapus. Pemasangan berjalan di latar belakang; progresnya tampil di pojok kanan bawah.
 
-Bila `mise` belum ada, halaman ini menampilkan satu kartu dengan tombol **Pasang mise** (dari Terminal: `lab setup mise`). Sesudah terpasang, kartu tiap runtime muncul di tempatnya.
+Bila `mise` belum ada, halaman ini menampilkan satu kartu dengan tombol **Pasang mise** (dari Terminal: `macpanel setup mise`). Sesudah terpasang, kartu tiap runtime muncul di tempatnya.
 
 ## Worker dan cron
 Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di atas launchd.
@@ -572,7 +572,7 @@ MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents
 - Untuk `Documents`, `Desktop`, dan `Downloads`, macOS bertanya sekali di layar Mac apakah panel boleh membacanya.
 - Folder yang dipindah atau diganti namanya ditandai **Tidak ikut**. Backup tetap berjalan dan menyebutnya di log.
 - Mengambilnya kembali: **Jelajahi** pada barisnya di daftar backup, lalu pilih **Folder tambahan**.
-- Dari Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/kerja`, `lab backup folders remove ~/Documents/kerja`.
+- Dari Terminal: `macpanel backup folders list`, `macpanel backup folders add ~/Documents/kerja`, `macpanel backup folders remove ~/Documents/kerja`.
 
 ## Uji pulih otomatis
 Checksum yang cocok hanya berarti berkasnya tidak berubah. Kartu **Uji pulih** di tab **Status** membuktikan lebih dari itu: backup dipulihkan sungguhan ke tempat sementara di Mac ini, isinya dihitung, lalu semuanya dibuang.
@@ -582,7 +582,7 @@ Checksum yang cocok hanya berarti berkasnya tidak berubah. Kartu **Uji pulih** d
 - Yang tidak bisa dibuktikan disebut apa adanya: arsip rahasia butuh kunci `age` milik Anda, dan dump aplikasi Docker hanya diperiksa keutuhannya.
 - Bila ada bagian yang gagal, muncul peringatan penting. Backup berikutnya langsung diuji lagi.
 - Butuh ruang kosong sementara sebesar isi backup. Bila kurang, atau disk backup terlepas di tengah jalan, uji berhenti dan alasannya tampil di kartu. Itu tidak dihitung sebagai backup yang gagal.
-- Dari Terminal: `lab restore drill`, dan `lab restore drill --every 14` untuk jaraknya (0 = mati).
+- Dari Terminal: `macpanel restore drill`, dan `macpanel restore drill --every 14` untuk jaraknya (0 = mati).
 
 ## Rahasia terenkripsi (opsional, sangat disarankan)
 Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya. Atur di halaman Backup, tab **Isi dan jadwal**, kartu **Rahasia di backup**:
@@ -597,7 +597,7 @@ Setelah aktif:
 - **Matikan**: backup berikutnya tidak memuat rahasia. Backup yang sudah ada tidak berubah.
 - **Memulihkan**: halaman **Pulihkan dari backup** menerima kunci privatnya. Dari Terminal: `age -d -i kunci-backup.txt secrets.tar.gz.age | tar -xzf - -C ~`.
 - Opsional: simpan juga salinan kunci privat di Keychain Mac agar pemulihan cepat, lalu baca lewat `security find-generic-password -s nama-layanan -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. Salinan di Keychain tidak menggantikan salinan offline: bila Mac rusak, Keychain ikut hilang.
-- Dari Terminal: `lab backup dest set --age-recipient age1...` (teks kosong mematikannya) dan `lab backup dest install-age`.
+- Dari Terminal: `macpanel backup dest set --age-recipient age1...` (teks kosong mematikannya) dan `macpanel backup dest install-age`.
 
 Tanpa kunci publik, langkah ini dilewati dengan pesan jelas di log; tidak ada rahasia yang disimpan dalam teks biasa.
 
@@ -608,25 +608,25 @@ Backup ditulis ke **satu lokasi** dalam satu waktu. Di tab **Isi dan jadwal**, k
 - **Format exFAT, FAT, dan NTFS tidak punya izin berkas.** Backup berisi dump database, jadi siapa pun yang mencolok disk itu ke komputer lain bisa membacanya. Panel memperingatkan format ini. APFS (sebaiknya terenkripsi) lebih aman.
 - Disk eksternal menyimpan backup di folder `macmini-backup/<tanggal-jam>/`. Panel menyusun backup di disk internal, menyalinnya ke disk, **memverifikasi checksum**, baru menganggapnya selesai.
 - **Nama disk bukan penanda.** Folder `macmini-backup` dibuat saat Anda memilih disk itu, dan backup hanya ditulis bila folder itu ada. Disk lain yang kebetulan bernama sama tidak akan ditulisi. Bila disknya baru diformat ulang, pilih lokasinya lagi (disk internal dulu, lalu disk itu).
-- **Disk dicabut**: barisnya tetap ada di daftar dengan label *Tidak ditemukan*, dan tombol Jelajahi/pilih dinonaktifkan. Ringkasan menampilkan peringatan lokasi tidak ditemukan. Saat jadwal tiba dan disk tidak ada, backup **dilewati dengan peringatan** (bukan gagal diam-diam) dan berjalan sendiri begitu disk dicolok, hanya bila memang sudah waktunya. `lab backup run` manual gagal dengan pesan jelas.
+- **Disk dicabut**: barisnya tetap ada di daftar dengan label *Tidak ditemukan*, dan tombol Jelajahi/pilih dinonaktifkan. Ringkasan menampilkan peringatan lokasi tidak ditemukan. Saat jadwal tiba dan disk tidak ada, backup **dilewati dengan peringatan** (bukan gagal diam-diam) dan berjalan sendiri begitu disk dicolok, hanya bila memang sudah waktunya. `macpanel backup run` manual gagal dengan pesan jelas.
 - **Mengganti lokasi** tidak memindahkan backup lama: backup lama tetap di tempatnya dan tetap tampil di daftar dengan lokasinya. Pilih backup lalu **Pindahkan ke lokasi yang dipakai** untuk membawanya: tiap backup disalin, checksum diverifikasi, baru aslinya dihapus (gagal verifikasi = aslinya tetap).
 - Backup yang sama bisa ada di dua disk. Tiap salinan punya barisnya sendiri, lalu dihapus atau dipindah sendiri-sendiri.
 - Retensi (jumlah dan umur) hanya berlaku di lokasi yang dipakai. Backup di lokasi lama tidak dipangkas otomatis; hapus manual bila perlu.
 - Memilih lokasi **mematikan salinan offsite lama** (di bawah): modelnya kini satu lokasi.
-- Dari Terminal: `lab backup loc list` (JSON), `lab backup loc set --loc internal` atau `--loc "/Volumes/<disk>"`, `lab backup loc move --names <tanggal-jam> ...`. Bila backup itu ada di dua disk, sebutkan salinan yang dimaksud: `--from` untuk memindah, `--loc` untuk `lab backup delete`. Disk lama yang tidak dipakai lagi: tombol **Hapus dari daftar** (atau `lab backup loc forget --loc "/Volumes/<disk>"`) menghapusnya dari daftar tanpa menyentuh isi disk; hanya untuk disk yang tidak terpasang dan bukan lokasi aktif.
+- Dari Terminal: `macpanel backup loc list` (JSON), `macpanel backup loc set --loc internal` atau `--loc "/Volumes/<disk>"`, `macpanel backup loc move --names <tanggal-jam> ...`. Bila backup itu ada di dua disk, sebutkan salinan yang dimaksud: `--from` untuk memindah, `--loc` untuk `macpanel backup delete`. Disk lama yang tidak dipakai lagi: tombol **Hapus dari daftar** (atau `macpanel backup loc forget --loc "/Volumes/<disk>"`) menghapusnya dari daftar tanpa menyentuh isi disk; hanya untuk disk yang tidak terpasang dan bukan lokasi aktif.
 
 ## Salinan offsite lama (disk eksternal)
 Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Memilih lokasi mematikan salinan offsite ini. Salinan di disk yang sama bukan backup sungguhan. Atur tujuan di disk eksternal:
 
-- `lab backup dest set --dir "/Volumes/<nama disk>/<folder>"` (folder harus sudah ada dan bisa ditulis).
-- Setiap backup lalu disalin ke `macmini-backup/<tanggal-jam>/` di disk itu, **diverifikasi dengan checksum**, dan jumlahnya mengikuti retensi lokal. `lab backup dest status` menampilkan hasil terakhir.
+- `macpanel backup dest set --dir "/Volumes/<nama disk>/<folder>"` (folder harus sudah ada dan bisa ditulis).
+- Setiap backup lalu disalin ke `macmini-backup/<tanggal-jam>/` di disk itu, **diverifikasi dengan checksum**, dan jumlahnya mengikuti retensi lokal. `macpanel backup dest status` menampilkan hasil terakhir.
 - Panel baru menyatakan offsite aman bila salinan terakhir lolos verifikasi, berumur kurang dari 14 hari, dan masih ada di disk. Bila disk belum dicolok atau penyalinan gagal, muncul **peringatan** di panel, bukan diam-diam.
 
 ## Jadwal dan retensi
 - Backup otomatis dijalankan oleh launchd. Di tab **Isi dan jadwal** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
 - Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login.
 - **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama yang tidak ikut. Nyalakan yang disebut di sana: mesin database di **Aplikasi**, aplikasi Docker di **Docker**. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
-- Dari Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
+- Dari Terminal: `macpanel backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `macpanel backup run` selalu menjalankan backup walau jadwal mati.
 - Retensi menurut jumlah arsip dan umurnya. Arsip terbaru tidak pernah dihapus, begitu juga arsip terakhir yang masih memuat sebuah mesin database atau database aplikasi Docker. Jadi selama sebuah database dibiarkan mati, jumlah arsip bisa melebihi batasnya. Selama mesin atau aplikasi itu masih terpasang, arsip tersebut juga tidak bisa dihapus manual sampai ada backup baru yang memuatnya.
 - **Backup sebelum pembaruan.** Memasang pembaruan membuat backup lebih dulu. Di daftar, backup itu berlabel **Sebelum pembaruan**. Jumlahnya dihitung sendiri: dua yang terbaru disimpan, jadi backup terjadwal dan backup manual tidak tergeser. Batas umur tetap berlaku. Backup ini juga tidak menggantikan backup terjadwal: jadwal tetap berjalan pada waktunya.
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam. Bila hanya ada backup sebelum pembaruan yang baru, peringatannya "Backup terjadwal terlambat".
@@ -650,7 +650,7 @@ Tab **Repo git** menampilkan proyek yang punya commit, perubahan, atau stash yan
 - Commit yang menunggu lebih dari 7 hari muncul di **Peringatan**. Untuk repo yang memang dibiarkan, tekan **Jangan ingatkan**.
 - **Hanya di Mac ini** berarti repo itu belum punya alamat server.
 - Mengirimnya tetap Anda lakukan sendiri, dengan `git push` atau dari editor.
-- Dari Terminal: `lab repos scan`.
+- Dari Terminal: `macpanel repos scan`.
 
 ### Mengembalikan satu situs atau database
 Untuk situs yang rusak atau data yang terhapus, di Mac yang sama:
@@ -715,7 +715,7 @@ Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router me
 ### Apache untuk situs yang butuh .htaccess
 Pasang **Apache** dari tab Web server, lalu nyalakan. Apache hanya mendengarkan di `127.0.0.1:8080` dan tidak bisa dijangkau dari jaringan; nginx tetap memegang HTTPS dan pembatasan jaringan privat. Setelah menyala, centang **Layani dengan Apache** saat menambah situs PHP atau statis (**Website > Tambah situs**). Situs itu muncul dengan jenis Apache dan tab filternya sendiri.
 
-Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar isi folder dimatikan). Pengaturan lanjutan per situs (aturan rewrite, alias) dari panel belum tersedia untuk jenis ini, dan WordPress tetap dilayani nginx. Perintah di Terminal: `lab app install httpd`, `lab service start httpd`, `lab site add <nama> <folder> --apache`.
+Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar isi folder dimatikan). Pengaturan lanjutan per situs (aturan rewrite, alias) dari panel belum tersedia untuk jenis ini, dan WordPress tetap dilayani nginx. Perintah di Terminal: `macpanel app install httpd`, `macpanel service start httpd`, `macpanel site add <nama> <folder> --apache`.
 
 ## Cloudflare Tunnel (opsional)
 `cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Setelah dipasang belum ada yang terbuka: akses publik dinyalakan per situs di tab **Publik**, dengan alamat sementara atau alamat tetap di domain Anda sendiri (lihat bab Website). Status "Berjalan" berarti ada tunnel aktif. **Hentikan** menutup semua akses publik sekaligus, termasuk alamat tetap dan webhook GitHub, jadi sesudahnya tiap situs perlu dibuka lagi. Menghapus aplikasi juga menutup semuanya.
@@ -751,16 +751,16 @@ Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna apli
 Bila jaringan sering memutus unduhan besar (tanda: instalasi npm/pnpm gagal dengan `ECONNRESET`, misalnya saat memasang proyek Next.js), nyalakan proxy lokal yang melanjutkan unduhan dari titik putus:
 
 ```
-lab proxy enable     # nyalakan (LaunchAgent, hanya 127.0.0.1:4873)
-lab proxy status     # keadaan dan isi cache
-lab proxy disable    # matikan; cache dipertahankan
-lab proxy purge      # hapus cache
+macpanel proxy enable     # nyalakan (LaunchAgent, hanya 127.0.0.1:4873)
+macpanel proxy status     # keadaan dan isi cache
+macpanel proxy disable    # matikan; cache dipertahankan
+macpanel proxy purge      # hapus cache
 ```
 
-- Hanya dipakai oleh instalasi proyek dari panel/`lab` (Next.js dan sejenisnya) saat proxy aktif dan sehat; bila proxy mati, instalasi langsung ke registry seperti biasa.
+- Hanya dipakai oleh instalasi proyek dari panel/`macpanel` (Next.js dan sejenisnya) saat proxy aktif dan sehat; bila proxy mati, instalasi langsung ke registry seperti biasa.
 - Bukan proxy umum: hanya GET, hanya alamat paket npm, hanya ke registry npm resmi. Berkas diperiksa terhadap integritas SHA-512 dari registry sebelum dianggap lengkap.
 - Unduhan yang terputus tetap berlanjut di latar; percobaan berikutnya langsung memakai hasilnya. Cache disimpan di `~/.cache/macpanel/regproxy` (berkas lama dipangkas otomatis).
-- Proyek di luar `lab` (menjalankan `npm install` sendiri) memakainya dengan `npm_config_registry=http://127.0.0.1:4873/`.
+- Proyek di luar `macpanel` (menjalankan `npm install` sendiri) memakainya dengan `npm_config_registry=http://127.0.0.1:4873/`.
 
 ## Domain `.lab`
 dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat Mac ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai Mac ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS). Langkah untuk iPhone dan iPad ada di bab Website; pemeriksaan DNS ada di **Sistem > DNS**.
@@ -918,10 +918,10 @@ Kartu **Terbuka ke jaringan rumah** di **Sistem > Firewall & port** (ringkasanny
 - **SSH (port 22)** ikut tercantum. Tidak ada aturan yang memblokirnya dari jaringan rumah, dan itu disengaja; yang menjaga adalah login dengan kunci. Kartu **Login SSH** di tab yang sama menunjukkan apakah kata sandi, root, dan kode interaktif ditolak.
 - **Yang ditandai wajar**: layanan yang memang sengaja terbuka (misalnya nginx, yang menjawab tetapi menolak perangkat di luar Tailscale Anda) dicatat menurut nama proses dan portnya. Tombol **Tandai wajar** menambahkan, **Cabut tanda** menghapus. Ini hanya mengubah peringatan, tidak menutup port; untuk menutup, tekan **Blokir** di barisnya atau ikat layanannya ke 127.0.0.1. Hanya admin yang dapat mengubah, dan setiap perubahan tercatat di Aktivitas.
 - **Batas yang perlu diketahui**: nama proses hanya terlihat untuk layanan milik pengguna ini. Layanan milik sistem (misalnya SSH dan Screen Sharing) ditemukan dari sambungan ke port 1 sampai 1024 serta beberapa port penting, dan namanya ditebak dari nomor port. Port di atas 1024 milik sistem tidak ditemukan. Pemeriksaan ini mengirim sambungan singkat ke port-port itu setiap 5 menit, yang dapat tercatat di log layanan terkait.
-- Dari Terminal: `lab sys exposure` menampilkan hasil mentah (JSON).
+- Dari Terminal: `macpanel sys exposure` menampilkan hasil mentah (JSON).
 - **Memblokir port dari jaringan rumah**: tekan **Blokir** di baris layanannya, lalu setujui. Barisnya berubah menjadi "Diblokir" setelah aturannya berlaku. Untuk port lain, atau untuk memblokir perangkat Tailscale juga, pakai **Tambah aturan** di kartu **Port yang diblokir**. **Hapus aturan** membukanya lagi.
-- **Helper firewall**: panel tidak memegang hak root, jadi ia memakai helper kecil yang dipasang sekali. Pasang dari kartu itu dengan kata sandi login Mac (dipakai sekali, tidak disimpan atau dicatat) atau lewat `lab firewall install` di Terminal. Selama helper belum terpasang atau firewall paket (pf) mati, tombol **Blokir** tidak aktif dan sebabnya tertulis di bawah tabel. **Hapus helper dan semua aturan** melepasnya tanpa kata sandi Mac.
-- **Status aturan**: "Berlaku" berarti helper membaca aturan itu dari firewall yang sedang berjalan; "Tidak berlaku" berarti aturannya tertulis tetapi portnya terbuka (jalankan `lab firewall install` untuk memasangnya lagi); "Belum terbukti" berarti helper tidak menjawab. Bukti akhir tetap uji dari perangkat lain di Wi-Fi yang sama.
+- **Helper firewall**: panel tidak memegang hak root, jadi ia memakai helper kecil yang dipasang sekali. Pasang dari kartu itu dengan kata sandi login Mac (dipakai sekali, tidak disimpan atau dicatat) atau lewat `macpanel firewall install` di Terminal. Selama helper belum terpasang atau firewall paket (pf) mati, tombol **Blokir** tidak aktif dan sebabnya tertulis di bawah tabel. **Hapus helper dan semua aturan** melepasnya tanpa kata sandi Mac.
+- **Status aturan**: "Berlaku" berarti helper membaca aturan itu dari firewall yang sedang berjalan; "Tidak berlaku" berarti aturannya tertulis tetapi portnya terbuka (jalankan `macpanel firewall install` untuk memasangnya lagi); "Belum terbukti" berarti helper tidak menjawab. Bukti akhir tetap uji dari perangkat lain di Wi-Fi yang sama.
 
 ## Halaman Sistem
 | Tab | Isi |
@@ -947,7 +947,7 @@ Kartu pertama, **Alamat .lab**, memeriksa dua jalur secara terpisah, karena kedu
 - **Di Mac ini**: nama `.lab` dijawab resolver lokal (port 5354) dengan `127.0.0.1`, jadi tetap jalan tanpa internet atau Tailscale. Tanpa resolver lokal, yang diperiksa adalah server yang memang dipakai macOS.
 - **Di perangkat Tailscale**: ponsel dan laptop mendapat alamat Tailscale Mac ini dari dnsmasq. Yang diperiksa adalah jawaban dnsmasq dan pengaturan split DNS Tailscale. Tanpa Tailscale barisnya bertuliskan "Tidak terpasang"; itu bukan kerusakan.
 
-Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal. Yang bisa dikerjakan panel menunjuk ke kartu **Berkas dnsmasq** di bawahnya. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di ponsel Anda. Dari Terminal: `lab sys dns`.
+Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal. Yang bisa dikerjakan panel menunjuk ke kartu **Berkas dnsmasq** di bawahnya. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di ponsel Anda. Dari Terminal: `macpanel sys dns`.
 
 Kartu kedua, **Berkas dnsmasq**, menentukan siapa yang bisa mengubah dnsmasq, program yang menjawab nama `.lab`. Ia berjalan sebagai root, sedangkan folder Homebrew tempat asalnya bisa diubah program apa pun di akun Anda.
 
@@ -956,21 +956,21 @@ Kartu kedua, **Berkas dnsmasq**, menentukan siapa yang bisa mengubah dnsmasq, pr
 - **Ubah siapa yang dijawab** membuka atau menutup dnsmasq untuk perangkat Tailscale Anda.
 - **Kembali ke cara Homebrew** memakai lagi layanan dan berkas Homebrew.
 
-Konfigurasi yang memuat pilihan yang tidak dikenal MacPanel tidak dikunci: barisnya disebut, dan tidak ada yang diubah. Perintahnya ada di bagian `lab dns` di bab Perintah lab.
+Konfigurasi yang memuat pilihan yang tidak dikenal MacPanel tidak dikunci: barisnya disebut, dan tidak ada yang diubah. Perintahnya ada di bagian `macpanel dns` di bab Perintah macpanel.
 
 Kartu ketiga, **DNS terenkripsi**, menyangkut nama situs di internet, bukan `.lab`: menyalakan atau mematikannya, memilih penyedia, melihat keadaannya, dan menguji apakah DNS Anda dicegat. Cara kerjanya ada di bagian DNS terenkripsi di bab Proxy.
 
 ### Tab Proses
 Daftar bisa diurutkan menurut **CPU** atau **Memori**, dicari (nama, PID, folder, port), dan disaring ke **Bisa dihentikan**. Proses pengembangan menampilkan nama folder proyek dan port yang dibukanya, supaya beberapa `node` atau `python` bisa dibedakan. Hanya nama foldernya yang tampil, tanpa jalur lengkap dan tanpa argumen perintah.
 
-Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada proses pengembangan milik Anda seperti node, php, dan python. Proses yang dijaga launchd, turunan layanan panel atau Homebrew, dan program di dalam paket aplikasi lain tidak bisa dihentikan dari sini; semua syarat itu diperiksa ulang tepat sebelum sinyal dikirim. Dari Terminal: `lab sys procs` (40 teratas) atau `lab sys procs --all`.
+Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada proses pengembangan milik Anda seperti node, php, dan python. Proses yang dijaga launchd, turunan layanan panel atau Homebrew, dan program di dalam paket aplikasi lain tidak bisa dihentikan dari sini; semua syarat itu diperiksa ulang tepat sebelum sinyal dikirim. Dari Terminal: `macpanel sys procs` (40 teratas) atau `macpanel sys procs --all`.
 
 ### Tab Ruang disk
 Di atas tab ini ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal yang sedang terpasang:
 
-- **Semua disk**: pemakaian tiap disk (internal, eksternal, jaringan), jenis SSD atau HDD, dan status hampir penuh. **Lihat isi**, atau **Lihat isi dan bersihkan** untuk disk internal, membuka disk itu. Disk yang pernah dianalisis tetapi sedang tidak terpasang disebut namanya. Volume sistem macOS disembunyikan. Dari Terminal: `lab sys volumes`.
-- **Internal**: pemakaian folder di Mac dan pembersihan. Klik nama folder untuk melihat isinya: ukuran tiap bagian, kapan terakhir berubah, dan untuk aplikasi kapan terakhir dibuka. **Lihat folder rumah** mulai dari `~`. Halaman ini hanya menghitung, tidak menghapus, dan hanya untuk admin. Tanda `≥` berarti macOS menolak sebagian isinya atau waktunya habis. Dari Terminal: `lab sys folder <folder>`.
-- **Disk eksternal**: tab **Folder** (pemakaian tiap folder di akar disk dan porsinya dari total terpakai) dan tab **File besar** (200 MB ke atas, bisa dicari, jalurnya bisa disalin). Isi disk dianalisis di latar lewat **Analisis sekarang** (paling lama 3 menit) dan hasilnya disimpan. Panel hanya membaca; bila waktunya habis, hasilnya ditandai belum lengkap. Disk jaringan dan disk image tidak ditelusuri. Dari Terminal: `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`.
+- **Semua disk**: pemakaian tiap disk (internal, eksternal, jaringan), jenis SSD atau HDD, dan status hampir penuh. **Lihat isi**, atau **Lihat isi dan bersihkan** untuk disk internal, membuka disk itu. Disk yang pernah dianalisis tetapi sedang tidak terpasang disebut namanya. Volume sistem macOS disembunyikan. Dari Terminal: `macpanel sys volumes`.
+- **Internal**: pemakaian folder di Mac dan pembersihan. Klik nama folder untuk melihat isinya: ukuran tiap bagian, kapan terakhir berubah, dan untuk aplikasi kapan terakhir dibuka. **Lihat folder rumah** mulai dari `~`. Halaman ini hanya menghitung, tidak menghapus, dan hanya untuk admin. Tanda `≥` berarti macOS menolak sebagian isinya atau waktunya habis. Dari Terminal: `macpanel sys folder <folder>`.
+- **Disk eksternal**: tab **Folder** (pemakaian tiap folder di akar disk dan porsinya dari total terpakai) dan tab **File besar** (200 MB ke atas, bisa dicari, jalurnya bisa disalin). Isi disk dianalisis di latar lewat **Analisis sekarang** (paling lama 3 menit) dan hasilnya disimpan. Panel hanya membaca; bila waktunya habis, hasilnya ditandai belum lengkap. Disk jaringan dan disk image tidak ditelusuri. Dari Terminal: `macpanel sys vol scan /Volumes/<nama>` dan `macpanel sys vol last`.
 
 #### Membersihkan disk internal
 **Analisis ulang** memindai semuanya sekaligus.
@@ -985,7 +985,7 @@ Di atas tab ini ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal ya
 - **Bila disk masih dipakai**: panel menolak melepas disk yang berisi data Docker (Colima) yang sedang berjalan atau yang sedang ditulisi backup; keduanya tidak bisa dipaksa. Bila aplikasi masih membuka berkas di disk itu, namanya ditampilkan; melepas tetap bisa dengan mencentang *Tetap lepas walau masih dipakai* dan mengetik `paksa`. Yang diperiksa hanya proses milik pengguna ini, jadi macOS masih bisa menolak bila proses sistem (misalnya Spotlight) memakai disk; coba lagi sebentar kemudian.
 - **Keluarkan disk image**: berkas `.dmg` yang masih terpasang setelah memasang aplikasi punya tombol **Keluarkan**. Volumenya hilang dari Finder, sedangkan berkas `.dmg`-nya tidak dihapus. Bila aplikasi dari disk image itu masih terbuka, namanya ditampilkan; tutup dulu. Disk image yang dipasang sistem atau aplikasi di luar `/Volumes` tidak diberi tombol.
 
-Melepas dan mengeluarkan perlu verifikasi ulang kata sandi, berjalan sebagai pekerjaan di latar, dan tercatat di Aktivitas. Dari Terminal: `lab sys drive list|check|mount|unmount|eject`.
+Melepas dan mengeluarkan perlu verifikasi ulang kata sandi, berjalan sebagai pekerjaan di latar, dan tercatat di Aktivitas. Dari Terminal: `macpanel sys drive list|check|mount|unmount|eject`.
 
 ### Tab Memori
 Tab ini menjawab cukup atau tidak dalam satu kalimat (menurut tekanan memori macOS), lalu menampilkan pemakai terbesar dan layanan yang bisa dihentikan.
@@ -996,7 +996,7 @@ Swap dan pemegangnya ada di bagian bawah. Swap yang kecil hanya satu baris. Di a
 - **Aplikasi** milik Anda diberi saran untuk menutupnya bila tidak dipakai, tanpa tombol.
 - **Proses macOS** (misalnya WindowServer, Finder, kernel_task) ditandai "Milik macOS, biarkan". Proses latar milik root di luar macOS (misalnya VPN) ditandai "Proses latar sistem, biarkan".
 
-Swap di macOS tidak bisa dikosongkan paksa: isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang. Sisa swap saat RAM longgar tidak memperlambat Mac. Dari Terminal: `lab mem swap`.
+Swap di macOS tidak bisa dikosongkan paksa: isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang. Sisa swap saat RAM longgar tidak memperlambat Mac. Dari Terminal: `macpanel mem swap`.
 
 ### Tab Paket
 Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yang ikut terpasang karena dibutuhkan ada di **Semua**. Saringan lain: **Ada pembaruan**, **Bisa dihapus**, **Ditahan** (paket yang versinya dikunci), lalu per jenis. Bila yang dicari hanya ada di luar saringan yang aktif, muncul tombol **Cari di semua paket**.
@@ -1004,7 +1004,7 @@ Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yan
 - **Perbarui ke ...** membuka halaman Pembaruan langsung pada paket itu; pembaruannya sendiri dijalankan di sana.
 - Aplikasi Mac (cask) tidak diperbarui oleh panel. Barisnya hanya menyebut versi yang tersedia, dan **Rincian** memuat perintah `brew upgrade --cask <nama>` yang bisa disalin.
 - **Rincian** juga memuat situs resmi, semua paket yang memakainya, dan arti *Ditahan*.
-- Daftar disimpan 30 menit. **Periksa lagi** membaca ulang Homebrew, misalnya setelah memasang sesuatu dari terminal; **Muat ulang** di bilah atas hanya mengambil hasil yang tersimpan. Dari Terminal: `lab update inventory`.
+- Daftar disimpan 30 menit. **Periksa lagi** membaca ulang Homebrew, misalnya setelah memasang sesuatu dari terminal; **Muat ulang** di bilah atas hanya mengambil hasil yang tersimpan. Dari Terminal: `macpanel update inventory`.
 
 #### Menghapus paket
 Kolom **Aksi** di tiap baris berisi salah satu dari tiga hal:
@@ -1019,7 +1019,7 @@ Sebelum menghapus, panel menampilkan pratinjau: paket yang dihapus, perkiraan ru
 
 Pustaka tidak dihapus satu per satu. Tombol **Bersihkan pustaka tak terpakai (N)** selalu ada dan aktif bila ada pustaka yang tidak dipakai lagi. Tombol ini menampilkan daftar dan ukurannya, lalu menjalankan `brew autoremove` setelah konfirmasi (ketik `autoremove`). Bila daftar berisi paket yang dipakai MacPanel, pembersihan ditolak. Bila ada paket terpasang yang memakai pustaka itu, paket tersebut diperiksa dengan `brew linkage --test` sesudahnya.
 
-Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
+Dari Terminal: `macpanel pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `macpanel pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
 Halaman **Pembaruan** punya empat tab: **Tersedia**, **Celah paket**, **Masa dukungan**, dan **Versi MacPanel**.
@@ -1061,7 +1061,7 @@ Setelah pembaruan:
 
 Konfigurasi yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf`, dan konfigurasi Netdata di `/opt/homebrew/etc` tetap milik Anda (Homebrew menulis contoh `.default`). `www.conf` bawaan PHP-FPM yang dikembalikan Homebrew dinonaktifkan otomatis; Apache memakai konfigurasi sendiri di luar folder Homebrew.
 
-Dari Terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
+Dari Terminal: `macpanel update check`, `macpanel update plan <target>` (rencana, hanya baca), `macpanel update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
 Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang kata sandi. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
 
@@ -1076,7 +1076,7 @@ Tab **Celah paket** mencocokkan paket composer, npm, dan pnpm di setiap proyek d
 - Pemeriksaan berjalan tiap minggu dan bisa dimatikan. Yang dikirim ke Packagist dan registry npm adalah nama dan versi paket, dari salinan berkas lock di folder sementara. Kode, `.env`, dan skrip proyek tidak disentuh, dan alamat registry milik proyek tidak dihubungi. Paket privat di composer dan npm disaring lebih dulu, jadi namanya tidak terkirim dan tidak diperiksa; di pnpm paket privat tidak bisa dibedakan, jadi namanya ikut.
 - Tanpa internet, hasil terakhir tetap tampil dengan tanggalnya.
 
-Dari Terminal: `lab audit list` dan `lab audit scan`.
+Dari Terminal: `macpanel audit list` dan `macpanel audit scan`.
 
 ### Masa dukungan
 Tab **Masa dukungan** menyebut sampai kapan versi PHP, Node, Python, Go, database, Redis, dan Laravel yang ada di Mac ini mendapat perbaikan keamanan, dan apa yang memakainya. Peringatan muncul 30 hari sebelum versi yang dipakai berakhir; Laravel hanya ditampilkan di tab ini.
@@ -1098,7 +1098,7 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 - **Tanpa internet.** Dicoba lagi tiap 15 menit selama sekitar 12 jam Mac menyala, lalu menunggu jadwal berikutnya.
 - **Pemberitahuan.** Satu ringkasan per jalan lewat notifikasi ponsel bila Anda menyalakannya, apa pun tingkat peringatan yang dipilih di sana. Pembaruan yang sama tidak diberitahukan dua kali.
 
-Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `lab update auto status`, dan `lab update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
+Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `macpanel update auto status`, dan `macpanel update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
 
 ### Versi MacPanel
 Tab **Versi MacPanel** menampilkan versi sekarang, kapan versi itu dipasang di Mac ini, dan apakah ada yang lebih baru.
@@ -1128,7 +1128,7 @@ Pembaruan ditolak sebelum mulai bila masih ada pekerjaan yang berjalan, ruang ko
 
 Bila halaman ini menyebut versi siap pakainya belum bisa diunduh, coba lagi beberapa menit kemudian: tepat sesudah rilis, berkasnya bisa saja belum sampai. Paket yang tidak lolos pemeriksaan tidak pernah dipakai dan tidak diganti dengan merakit sendiri; sebabnya ada di log pembaruan. Salinan yang mengikuti cabang `main` selalu dirakit.
 
-Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. `lab update panel --notes` mencetak catatan versi terbaru yang sudah diambil (JSON), tanpa internet. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+Dari Terminal: `macpanel update panel` menampilkan versinya dan hasil pembaruan terakhir, `macpanel update apply panel` memulainya. `macpanel update panel --notes` mencetak catatan versi terbaru yang sudah diambil (JSON), tanpa internet. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
 
 # Akun dan keamanan
 
@@ -1296,7 +1296,7 @@ Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, back
 
 ## Model keamanan singkat
 - Panel hanya mendengarkan loopback dan hanya terbuka lewat nginx untuk jaringan privat.
-- Panel tidak berjalan sebagai root dan tidak memakai shell untuk perintahnya; ia hanya memanggil perintah `lab` yang tetap dengan argumen yang divalidasi. Tugas bertipe Shell di Worker dan cron adalah pengecualian: isinya skrip Anda sendiri.
+- Panel tidak berjalan sebagai root dan tidak memakai shell untuk perintahnya; ia hanya memanggil perintah `macpanel` yang tetap dengan argumen yang divalidasi. Tugas bertipe Shell di Worker dan cron adalah pengecualian: isinya skrip Anda sendiri.
 - Fitur yang butuh `sudo` meminta kata sandi login Mac, memakainya sekali lewat stdin, dan tidak menyimpannya. Setelah 5 kata sandi salah dalam 10 menit, percobaan ditolak sementara.
 - Bagian MacPanel yang berjalan sebagai root hanya yang Anda pasang sendiri: pengelola blokir port, layanan proxy untuk semua aplikasi, dan `dnsmasq` (untuk DNS `.lab`) yang sudah dikunci di **Sistem > DNS**. `tailscaled` dari Homebrew, dan `dnsmasq` selama belum dikunci, juga berjalan sebagai root, padahal berkasnya bisa diubah akun Anda. Batasnya ditulis di `SECURITY.md`.
 - Tidak ada terminal web maupun pengelola berkas.
@@ -1314,13 +1314,13 @@ Urutan penentuan: pilihan akun, lalu bahasa browser, lalu Indonesia. Antarmuka, 
 
 Cara menambah bahasa ada di `CONTRIBUTING.md` pada repo MacPanel.
 
-# Perintah lab
+# Perintah macpanel
 
-`lab` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid, dan aman diulang.
+`macpanel` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid, dan aman diulang.
 
-## Perintah `macpanel`
+`lab` adalah nama lama dari perintah yang sama. Nama itu masih bekerja, dan dihapus di versi 1.13.0. Pakai `macpanel` di skrip Anda. Worker dan cron yang masih memanggil `lab` disebut di halaman **Worker dan cron**, lengkap dengan barisnya; isinya tidak pernah diubah sendiri. Bila `lab` di Mac Anda milik program lain, MacPanel tidak menyentuhnya.
 
-`macpanel` dan `lab` adalah program yang sama. `macpanel` adalah nama resminya; `lab` nama lamanya, yang masih bekerja dan akan dihapus nanti. Semua contoh `lab` di panduan ini juga berjalan dengan `macpanel`.
+## Perintah pendek
 
 ```
 macpanel                     # versi, panel hidup atau tidak, masalah yang ada, dan alamatnya
@@ -1341,27 +1341,27 @@ macpanel help
 ## Berlaku untuk semua perintah
 
 - Daftar lengkap perintah dan opsinya: `macpanel --help` dan `macpanel <perintah> --help`.
-- Versi: `lab --version` menyebut versi kode di `~/MacPanel/server/panel`, dan `~/MacPanel/server/panel/panel version` versi program panelnya. Keduanya berbeda bila kode baru sudah diambil tetapi belum dipasang.
+- Versi: `macpanel --version` menyebut versi kode di `~/MacPanel/server/panel`, dan `~/MacPanel/server/panel/panel version` versi program panelnya. Keduanya berbeda bila kode baru sudah diambil tetapi belum dipasang.
 - Kode keluar: 0 berhasil, 1 gagal, 2 argumen salah, 3 sebagian berhasil (misalnya hanya sebagian paket yang diperbarui, atau ada database yang tidak ikut backup). Kode lain juga berarti gagal, dan pesannya menyebut sebabnya.
-- Yang dibahas di bab lain: `lab proxy` di bab Aplikasi dan layanan; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, dan `lab doh` di bab Proxy dan Cloudflare WARP.
-- Sebagian perintah di `--help` dipanggil LaunchAgent atau perintah lain dan tidak untuk dipakai langsung, misalnya `guard`, `tick`, `serve`, dan `lab apache site-add`.
+- Yang dibahas di bab lain: `macpanel proxy` di bab Aplikasi dan layanan; `macpanel warp`, `macpanel egress`, `macpanel tun`, `macpanel webrtc`, dan `macpanel doh` di bab Proxy dan Cloudflare WARP.
+- Sebagian perintah di `--help` dipanggil LaunchAgent atau perintah lain dan tidak untuk dipakai langsung, misalnya `guard`, `tick`, `serve`, dan `macpanel apache site-add`.
 
 ## Uninstall
 
-`lab uninstall` melepas MacPanel dan, bila diminta, aplikasi bundelnya. Tanpa `--apply` hanya mencetak rencana dan tidak mengubah apa pun, jadi selalu lihat rencananya dulu.
+`macpanel uninstall` melepas MacPanel dan, bila diminta, aplikasi bundelnya. Tanpa `--apply` hanya mencetak rencana dan tidak mengubah apa pun, jadi selalu lihat rencananya dulu.
 
 ```
-lab uninstall --level 1                      # rencana: panel saja
-lab uninstall --level 2                      # rencana: + aplikasi dihentikan (paket dan data tetap)
-lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # rencana: semuanya
-lab uninstall --level 1 --apply              # jalankan
+macpanel uninstall --level 1                      # rencana: panel saja
+macpanel uninstall --level 2                      # rencana: + aplikasi dihentikan (paket dan data tetap)
+macpanel uninstall --level 3 --backup-dir ~/Backups-macpanel   # rencana: semuanya
+macpanel uninstall --level 1 --apply              # jalankan
 ```
 
 - Rencana mencetak persis apa yang dilepas, lalu daftar "Tetap ada setelah tingkat ini". Tambahkan `--lang en` untuk mencetak rencana, pertanyaan, dan galatnya dalam bahasa Inggris; panel menambahkannya sendiri bila bahasanya Inggris.
 - Jalankan sebagai pengguna biasa; `sudo` dipanggil per langkah dan meminta kata sandi Anda. Panel hanya menampilkan perintahnya (bagian bawah Pengaturan) dan tidak menjalankannya.
 - Pelepasan ditolak selama ada perubahan firewall yang menunggu dipertahankan.
 - Bila mode semua aplikasi (TUN) terpasang, langkah pertama di tingkat 1 sampai 3 Anda jalankan sendiri: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. Selama `/Library/MacPanelTun` masih ada, tidak ada yang dilepas, supaya Mac tidak kehilangan internet.
-- Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), Homebrew sendiri, dan toolchain (mise, go, node, composer).
+- Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `macpanel tailscale` di bawah), Homebrew sendiri, dan toolchain (mise, go, node, composer).
 
 ### Tingkat 1: panel saja
 - **Dilepas**: LaunchAgent panel, aplikasi menu bar, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, serta cache dan log panel.
@@ -1389,22 +1389,22 @@ Semua di tingkat 2, lalu paket Homebrew bundel, data database, CA mkcert, `~/.co
 
 ## Menutup port dari jaringan rumah
 
-`lab firewall` memakai firewall bawaan macOS (pf) untuk menolak sambungan masuk ke satu port dari perangkat lain di LAN. Layanannya tetap berjalan; yang ditutup hanya jalur masuknya.
+`macpanel firewall` memakai firewall bawaan macOS (pf) untuk menolak sambungan masuk ke satu port dari perangkat lain di LAN. Layanannya tetap berjalan; yang ditutup hanya jalur masuknya.
 
 ```
-lab firewall block 8080 --dry-run   # lihat langkahnya, tanpa mengubah apa pun
-lab firewall block 8080             # tutup (loopback dan Tailscale tetap boleh)
-lab firewall block 8080 --allow none  # tutup, hanya loopback yang boleh
-lab firewall status                 # daftar port yang diblokir dan mana yang aktif di kernel
-lab firewall verify                 # bukti aturan benar-benar aktif di kernel
-lab firewall unblock 8080           # buka kembali
-lab firewall install                # pasang helper SEKALI (sudo); sesudahnya tanpa sudo
-lab firewall block 3000 --allow none --revert-after 60   # batalkan otomatis dalam 60 detik kecuali dikonfirmasi
-lab firewall confirm                # tahan perubahan yang menunggu pengembalian otomatis
+macpanel firewall block 8080 --dry-run   # lihat langkahnya, tanpa mengubah apa pun
+macpanel firewall block 8080             # tutup (loopback dan Tailscale tetap boleh)
+macpanel firewall block 8080 --allow none  # tutup, hanya loopback yang boleh
+macpanel firewall status                 # daftar port yang diblokir dan mana yang aktif di kernel
+macpanel firewall verify                 # bukti aturan benar-benar aktif di kernel
+macpanel firewall unblock 8080           # buka kembali
+macpanel firewall install                # pasang helper SEKALI (sudo); sesudahnya tanpa sudo
+macpanel firewall block 3000 --allow none --revert-after 60   # batalkan otomatis dalam 60 detik kecuali dikonfirmasi
+macpanel firewall confirm                # tahan perubahan yang menunggu pengembalian otomatis
 ```
 
-- **Pemasangan sekali**: `lab firewall install` meminta kata sandi `sudo` satu kali di Terminal Anda, lalu memasang helper kecil milik root. Sesudah itu `block`, `unblock`, dan tombol di panel tidak lagi butuh `sudo`. Dari panel, isi kata sandi login Mac di kartu firewall: panel meneruskannya lewat stdin ke perintah yang sama (hanya perintah itu), tanpa menyimpan atau mencatatnya; percobaan salah dibatasi 5 kali per 10 menit. Bila kartu itu menyebut versi helpernya lebih lama dari panel, pasang ulang dengan cara yang sama; aturan yang ada tetap dipakai.
-- **Mencopot helper**: `lab firewall uninstall` (atau **Hapus helper dan semua aturan** di kartu yang sama) menghapus helper dan semua aturan tanpa `sudo`, jadi port yang diblokir terbuka lagi. Tanpa helper, `block` dan `unblock` tetap bisa dipakai di Terminal dan meminta `sudo` di tiap langkah.
+- **Pemasangan sekali**: `macpanel firewall install` meminta kata sandi `sudo` satu kali di Terminal Anda, lalu memasang helper kecil milik root. Sesudah itu `block`, `unblock`, dan tombol di panel tidak lagi butuh `sudo`. Dari panel, isi kata sandi login Mac di kartu firewall: panel meneruskannya lewat stdin ke perintah yang sama (hanya perintah itu), tanpa menyimpan atau mencatatnya; percobaan salah dibatasi 5 kali per 10 menit. Bila kartu itu menyebut versi helpernya lebih lama dari panel, pasang ulang dengan cara yang sama; aturan yang ada tetap dipakai.
+- **Mencopot helper**: `macpanel firewall uninstall` (atau **Hapus helper dan semua aturan** di kartu yang sama) menghapus helper dan semua aturan tanpa `sudo`, jadi port yang diblokir terbuka lagi. Tanpa helper, `block` dan `unblock` tetap bisa dipakai di Terminal dan meminta `sudo` di tiap langkah.
 - **Batas helper**: hanya mengubah daftar port (blokir dari LAN atau blokir total), tidak menerima perintah lain, dan hanya menjawab pengguna yang memasangnya. Panel sendiri tidak memegang hak root.
 - **Perlindungan**: port 22 (SSH) tidak bisa diblokir. Port penting (53, 80, 443, 9100, 9101, 41641) hanya boleh diblokir dari LAN, bukan total. Blokir total lewat panel otomatis dibatalkan setelah 60 detik kecuali dikonfirmasi, supaya Anda tidak terkunci.
 - Aturan dimuat ulang otomatis saat boot oleh LaunchDaemon. Saat boot, port ditutup lebih dulu lalu **menunggu Tailscale tanpa batas waktu**; begitu Tailscale siap, izin Tailscale dipasang otomatis. Perubahan daftar port langsung dimuat tanpa memulai ulang Mac.
@@ -1413,41 +1413,41 @@ lab firewall confirm                # tahan perubahan yang menunggu pengembalian
 
 ## Website
 ```
-lab site add <nama> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
-lab site new <nama> [--php 8.4] [--apache]   # folder baru berisi halaman contoh
-lab site clone <nama> <url> [--branch main] [--php 8.4|none]   # dari repositori git
-lab site folders                             # folder di wwwroot yang belum menjadi situs (JSON)
-lab site list | remove <nama> [--delete-folder [--permanent]]
-lab site replaced list                       # folder yang pernah dihapus bersama situsnya
-lab site replaced restore|purge <id>         # kembalikan / hapus permanen
-lab site enable|disable <nama>               # aktifkan / jeda
-lab site cert <nama>                         # terbitkan ulang sertifikat
-lab siteclone <asal> <tujuan> [--with-db]
-lab appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
-lab appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
-lab deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
-lab deploy run <nama> <langkah,langkah>
-lab deploy history <nama>                    # deploy sebelumnya; <- berarti masih bisa dibatalkan
-lab deploy rollback <nama> <id>              # kode dan hasil build kembali ke sebelum deploy itu
-lab deploy restore-db <nama> <id>            # database kembali ke isi sebelum migrasinya
-lab deploy key [--create] [--site <nama>]    # kunci publik untuk ditempel di repositori privat
-lab deploy host <host> [--accept SHA256:...] # sidik jari server git: lihat, lalu terima
-lab deploy use-key <nama> deploy|account     # kunci yang dipakai git pull situs ini
-lab laravel status <nama>                    # langkah penyiapan yang sudah dan belum (JSON)
-lab laravel setup <nama> [--db mariadb|mysql|pgsql]
+macpanel site add <nama> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
+macpanel site new <nama> [--php 8.4] [--apache]   # folder baru berisi halaman contoh
+macpanel site clone <nama> <url> [--branch main] [--php 8.4|none]   # dari repositori git
+macpanel site folders                             # folder di wwwroot yang belum menjadi situs (JSON)
+macpanel site list | remove <nama> [--delete-folder [--permanent]]
+macpanel site replaced list                       # folder yang pernah dihapus bersama situsnya
+macpanel site replaced restore|purge <id>         # kembalikan / hapus permanen
+macpanel site enable|disable <nama>               # aktifkan / jeda
+macpanel site cert <nama>                         # terbitkan ulang sertifikat
+macpanel siteclone <asal> <tujuan> [--with-db]
+macpanel appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
+macpanel appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
+macpanel deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
+macpanel deploy run <nama> <langkah,langkah>
+macpanel deploy history <nama>                    # deploy sebelumnya; <- berarti masih bisa dibatalkan
+macpanel deploy rollback <nama> <id>              # kode dan hasil build kembali ke sebelum deploy itu
+macpanel deploy restore-db <nama> <id>            # database kembali ke isi sebelum migrasinya
+macpanel deploy key [--create] [--site <nama>]    # kunci publik untuk ditempel di repositori privat
+macpanel deploy host <host> [--accept SHA256:...] # sidik jari server git: lihat, lalu terima
+macpanel deploy use-key <nama> deploy|account     # kunci yang dipakai git pull situs ini
+macpanel laravel status <nama>                    # langkah penyiapan yang sudah dan belum (JSON)
+macpanel laravel setup <nama> [--db mariadb|mysql|pgsql]
 ```
 
 ### WAF, halaman galat, dan mode perawatan
 ```
-lab pages status [<situs>]
-lab pages maintenance <situs> on|off [--note "Kembali pukul 10:00"]
-lab pages set <situs> 403|404|502|503 < halaman.html   # halaman galat buatan sendiri
-lab pages show|reset <situs> 404              # tampilkan / kembali ke bawaan
-lab waf status [--json]                       # aturan tiap situs dan daftar blokir
-lab waf install                               # pasang, atau perbarui setelah ada situs yang belum dijaga
-lab waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
-lab waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
-lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
+macpanel pages status [<situs>]
+macpanel pages maintenance <situs> on|off [--note "Kembali pukul 10:00"]
+macpanel pages set <situs> 403|404|502|503 < halaman.html   # halaman galat buatan sendiri
+macpanel pages show|reset <situs> 404              # tampilkan / kembali ke bawaan
+macpanel waf status [--json]                       # aturan tiap situs dan daftar blokir
+macpanel waf install                               # pasang, atau perbarui setelah ada situs yang belum dijaga
+macpanel waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
+macpanel waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
+macpanel waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
 ```
 `--mode` hanya mengatur permintaan yang mirip serangan; daftar blokir selalu berlaku. Tanpa `--site`, sebuah keputusan berlaku di semua situs, dan `remove` hanya mengeluarkan yang untuk semua situs. Keputusan dengan `--site` menang di situs itu dan dikeluarkan dengan `--site` yang sama.
 
@@ -1456,119 +1456,119 @@ lab waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [
 nginx tetap menjadi pintu depan (HTTPS dan pembatasan Tailscale). Situs bertipe Apache dilayani Apache di `127.0.0.1:8080`, yang tidak bisa dijangkau dari jaringan.
 
 ```
-lab app install httpd              # pasang Apache dari Homebrew (belum menyala)
-lab service start httpd            # nyalakan (stop | restart juga ada)
-lab site add blog ~/MacPanel/wwwroot/blog --apache [--php 8.4]
-lab apache sites                   # daftar vhost Apache
-lab apache config                  # bangkitkan ulang config dan uji sintaks
+macpanel app install httpd              # pasang Apache dari Homebrew (belum menyala)
+macpanel service start httpd            # nyalakan (stop | restart juga ada)
+macpanel site add blog ~/MacPanel/wwwroot/blog --apache [--php 8.4]
+macpanel apache sites                   # daftar vhost Apache
+macpanel apache config                  # bangkitkan ulang config dan uji sintaks
 ```
 
-Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: **Website > Tambah situs**, centang **Layani dengan Apache**.
+Config Apache dibangkitkan oleh `macpanel` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: **Website > Tambah situs**, centang **Layani dengan Apache**.
 
 ## Akses publik
 ```
-lab app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses sendiri)
-lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
-lab public ttl blog 480            # ubah batas waktunya, dihitung dari sekarang (0 = tanpa batas); alamat tetap
-lab public resume                  # nyalakan lagi akses tanpa batas setelah Mac dimulai ulang (panel menjalankannya sendiri)
-lab public https blog on           # pengunjung http dialihkan ke https (bawaan); off = http juga diizinkan
-lab public status [--json]         # tunnel aktif dan sisa waktunya
-lab public off blog                # tutup satu situs (atau: lab public off --all)
+macpanel app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses sendiri)
+macpanel public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
+macpanel public ttl blog 480            # ubah batas waktunya, dihitung dari sekarang (0 = tanpa batas); alamat tetap
+macpanel public resume                  # nyalakan lagi akses tanpa batas setelah Mac dimulai ulang (panel menjalankannya sendiri)
+macpanel public https blog on           # pengunjung http dialihkan ke https (bawaan); off = http juga diizinkan
+macpanel public status [--json]         # tunnel aktif dan sisa waktunya
+macpanel public off blog                # tutup satu situs (atau: macpanel public off --all)
 ```
 Listener loopback per situs dibuat di `nginx/public/public-NAMA.conf` (di luar `sites/`, jadi tidak tampil sebagai situs; `nginx.conf` ditambah satu baris include dengan cadangan) dan dihapus otomatis saat tunnel berhenti. Situs sistem, proxy ke layanan internal, dan situs Apache ditolak.
 
 ## Database
 ```
-lab db list
-lab db sizes                                  # ukuran tiap database per mesin (JSON, byte)
-lab db create <nama> [--engine mariadb|mysql|pgsql]
-lab db dump <nama> [--engine ...]
-lab db restore <nama> [--engine ...] [--file <dump>]   # hanya ke database yang kosong
-lab db drop <nama> [--engine ...]
-lab db creds <nama> [--engine ...]            # kredensial user proyek (mencetak kata sandinya)
-lab db passwd <nama> [--engine ...] [--password-stdin]   # ganti kata sandi user proyek
-lab db user list <db> [--engine ...]
-lab db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-stdin]
-lab db user passwd|remove <db> <user> [--engine ...]
-lab db user privs <db> <user> --privs ro|rw|all [--engine ...]
-lab db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
-lab dbcfg get|set|slow mariadb|mysql|redis ...
-lab redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
-lab redis password status|enable|disable
+macpanel db list
+macpanel db sizes                                  # ukuran tiap database per mesin (JSON, byte)
+macpanel db create <nama> [--engine mariadb|mysql|pgsql]
+macpanel db dump <nama> [--engine ...]
+macpanel db restore <nama> [--engine ...] [--file <dump>]   # hanya ke database yang kosong
+macpanel db drop <nama> [--engine ...]
+macpanel db creds <nama> [--engine ...]            # kredensial user proyek (mencetak kata sandinya)
+macpanel db passwd <nama> [--engine ...] [--password-stdin]   # ganti kata sandi user proyek
+macpanel db user list <db> [--engine ...]
+macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-stdin]
+macpanel db user passwd|remove <db> <user> [--engine ...]
+macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
+macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
+macpanel dbcfg get|set|slow mariadb|mysql|redis ...
+macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
+macpanel redis password status|enable|disable
 ```
 Kata sandi pilihan sendiri dibaca dari stdin (`--password-stdin`), tidak pernah lewat argumen. Tanpa itu, kata sandi acak dibuat dan dicetak sekali. Bawaan `--engine` adalah `mariadb`. Port: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
 ### Pindah versi mesin
 ```
-lab db active [<mesin>] [bin|formula|version]   # versi aktif tiap mesin database
-lab db versions <mesin>                       # versi tersedia dan terpasang (JSON)
-lab db install <mesin> <versi>                # pasang formula tujuan saja, tanpa mengganti apa pun
-lab db rehearse <mesin> <versi> [--json]      # latihan pada salinan data; data asli hanya dibaca
-lab db upgrade <mesin> <versi> [--rehearse-only] [--yes]   # alur yang dipakai panel: pasang, latih, lalu ganti
-lab db switch <mesin> <versi> [--dry-run] [--yes]   # hentikan penulisan, salin, verifikasi, tukar layanan; gagal = kembali otomatis
-lab db recover [<mesin>] [--yes]              # diagnosis, atau pemulihan (--yes) bila pindah versi terhenti di tengah jalan
+macpanel db active [<mesin>] [bin|formula|version]   # versi aktif tiap mesin database
+macpanel db versions <mesin>                       # versi tersedia dan terpasang (JSON)
+macpanel db install <mesin> <versi>                # pasang formula tujuan saja, tanpa mengganti apa pun
+macpanel db rehearse <mesin> <versi> [--json]      # latihan pada salinan data; data asli hanya dibaca
+macpanel db upgrade <mesin> <versi> [--rehearse-only] [--yes]   # alur yang dipakai panel: pasang, latih, lalu ganti
+macpanel db switch <mesin> <versi> [--dry-run] [--yes]   # hentikan penulisan, salin, verifikasi, tukar layanan; gagal = kembali otomatis
+macpanel db recover [<mesin>] [--yes]              # diagnosis, atau pemulihan (--yes) bila pindah versi terhenti di tengah jalan
 ```
 
 ## Versi PHP CLI
 ```
-lab php shims                       # pasang pemilih versi php (blok PATH di ~/.zshrc, dengan cadangan)
-lab php default [8.3]               # tampilkan atau atur default global CLI
-lab php which [folder]              # versi yang terpakai di folder dan alasannya
-lab php status [--json]             # default, shim, dan versi web per situs
+macpanel php shims                       # pasang pemilih versi php (blok PATH di ~/.zshrc, dengan cadangan)
+macpanel php default [8.3]               # tampilkan atau atur default global CLI
+macpanel php which [folder]              # versi yang terpakai di folder dan alasannya
+macpanel php status [--json]             # default, shim, dan versi web per situs
 ```
 
 ## Runtime (PHP, Node, Go, Python)
 ```
-lab php list | install <ver> | remove <ver>
-lab ext list <ver> | install|remove|enable|disable <ver> <nama>
-lab ini get <ver> | set <ver> kunci=nilai
-lab composer status | install | update | run <situs> <langkah>
-lab runtime list | install | use | remove <alat> <versi>
+macpanel php list | install <ver> | remove <ver>
+macpanel ext list <ver> | install|remove|enable|disable <ver> <nama>
+macpanel ini get <ver> | set <ver> kunci=nilai
+macpanel composer status | install | update | run <situs> <langkah>
+macpanel runtime list | install | use | remove <alat> <versi>
 ```
 
-## Domain lokal (`lab domain`)
+## Domain lokal (`macpanel domain`)
 
 ```
-lab domain status            # JSON: akhiran sekarang, situs, DNS, resolver, rujukan .env (hanya membaca)
-lab domain check test        # JSON: penilaian akhiran dan rencana nama baru (hanya membaca)
-lab domain set test --dry-run  # tampilkan rencana tanpa mengubah apa pun
-lab domain set test          # ganti akhiran; nama lama tetap dilayani berdampingan (butuh sudo)
-lab domain set mycompany --accept-risk   # akhiran di luar daftar saran, risiko disetujui
-lab domain finish            # matikan nama lama setelah semua perangkat berpindah
-lab domain rollback          # batalkan migrasi yang belum selesai; yang diubah selama transisi dipertahankan
+macpanel domain status            # JSON: akhiran sekarang, situs, DNS, resolver, rujukan .env (hanya membaca)
+macpanel domain check test        # JSON: penilaian akhiran dan rencana nama baru (hanya membaca)
+macpanel domain set test --dry-run  # tampilkan rencana tanpa mengubah apa pun
+macpanel domain set test          # ganti akhiran; nama lama tetap dilayani berdampingan (butuh sudo)
+macpanel domain set mycompany --accept-risk   # akhiran di luar daftar saran, risiko disetujui
+macpanel domain finish            # matikan nama lama setelah semua perangkat berpindah
+macpanel domain rollback          # batalkan migrasi yang belum selesai; yang diubah selama transisi dipertahankan
 ```
 
 Akhiran disimpan di `server/tld` (di bawah folder utama). Selama transisi nama lama ada di `server/tld-old`. Cadangan tiap langkah ada di `backup/domain-<waktu>-set|finish` (izin 0700). `set` mengubah nginx, sertifikat mkcert, konfigurasi dnsmasq, `/etc/resolver/<akhiran>`, dan origin panel; kegagalan di tengah jalan memulihkan semuanya. `sudo` hanya untuk dnsmasq dan `/etc/resolver`; dari panel, kata sandi dikirim lewat stdin.
 
-## Berkas dnsmasq (`lab dns`)
+## Berkas dnsmasq (`macpanel dns`)
 
 ```
-lab dns status               # JSON: terkunci atau belum, apa yang dijawab, perlu diperbarui atau tidak (hanya membaca)
-lab dns lock --dry-run       # tampilkan yang akan dijawab tanpa mengubah apa pun
-lab dns lock                 # kunci, atau perbarui bila sudah terkunci (butuh sudo)
-lab dns lock --tailnet       # jawab juga perangkat Tailscale; --local kembali ke Mac ini saja
-lab dns unlock               # kembali ke layanan dan berkas Homebrew (butuh sudo)
-lab dns script install       # cetak skrip yang dijalankan dengan sudo, tanpa menjalankannya
+macpanel dns status               # JSON: terkunci atau belum, apa yang dijawab, perlu diperbarui atau tidak (hanya membaca)
+macpanel dns lock --dry-run       # tampilkan yang akan dijawab tanpa mengubah apa pun
+macpanel dns lock                 # kunci, atau perbarui bila sudah terkunci (butuh sudo)
+macpanel dns lock --tailnet       # jawab juga perangkat Tailscale; --local kembali ke Mac ini saja
+macpanel dns unlock               # kembali ke layanan dan berkas Homebrew (butuh sudo)
+macpanel dns script install       # cetak skrip yang dijalankan dengan sudo, tanpa menjalankannya
 ```
 
-dnsmasq berjalan sebagai root. `lab dns lock` menyalin programnya dari Homebrew ke `/Library/MacPanelDNS`, menulis konfigurasinya sendiri dari akhiran, alamat, dan terusan yang sedang dipakai, lalu mengganti layanan Homebrew. Pada Mac baru ia juga menulis `/etc/resolver/<akhiran>`. Nama lokal, dan nama internet bila DNS terenkripsi menyala, tidak terjawab beberapa detik; bila jawabannya tidak kembali, semuanya dipulihkan. Bila konfigurasi Anda memuat pilihan yang tidak dikenal MacPanel, barisnya disebut dan tidak ada yang diubah.
+dnsmasq berjalan sebagai root. `macpanel dns lock` menyalin programnya dari Homebrew ke `/Library/MacPanelDNS`, menulis konfigurasinya sendiri dari akhiran, alamat, dan terusan yang sedang dipakai, lalu mengganti layanan Homebrew. Pada Mac baru ia juga menulis `/etc/resolver/<akhiran>`. Nama lokal, dan nama internet bila DNS terenkripsi menyala, tidak terjawab beberapa detik; bila jawabannya tidak kembali, semuanya dipulihkan. Bila konfigurasi Anda memuat pilihan yang tidak dikenal MacPanel, barisnya disebut dan tidak ada yang diubah.
 
-Sesudah terkunci, menyunting berkas di folder Homebrew atau menjalankan `brew upgrade dnsmasq` tidak mengubah yang berjalan: jalankan `lab dns lock` lagi untuk memperbarui salinannya. Lakukan juga setelah alamat Tailscale Mac ini berubah. `lab domain` dan `lab doh` menulis lewat skrip yang sama dan tetap meminta kata sandi satu kali.
+Sesudah terkunci, menyunting berkas di folder Homebrew atau menjalankan `brew upgrade dnsmasq` tidak mengubah yang berjalan: jalankan `macpanel dns lock` lagi untuk memperbarui salinannya. Lakukan juga setelah alamat Tailscale Mac ini berubah. `macpanel domain` dan `macpanel doh` menulis lewat skrip yang sama dan tetap meminta kata sandi satu kali.
 
 ## Worker dan cron
 
 Pengganti Supervisor dan crontab, dijalankan launchd (berjalan setelah Anda login di Mac).
 
 ```
-lab worker add <nama> --type php|node|python|cmd --dir <folder> --cmd "<perintah>" [--php 8.4] [--procs 2] [--env KUNCI=nilai]
-lab worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip dibaca dari stdin
-lab job add <nama> ... <salah satu jadwal>
-lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
-lab worker|job list | status | restart | remove | logs
-lab worker|job runs <nama> [--json]                                 # riwayat: kapan jalan, berapa lama, dan hasilnya
-lab worker|job disable | enable <nama>                              # jeda (tetap mati sesudah Mac dimulai ulang) | nyalakan lagi, juga hasil pemulihan
-lab worker|job edit <nama> [pilihan yang sama dengan add]           # hanya yang disebut yang berubah; versi lama kembali bila yang baru gagal
-lab worker|job show <nama>                                          # isi tugas (JSON); dari variabel lingkungan hanya namanya
+macpanel worker add <nama> --type php|node|python|cmd --dir <folder> --cmd "<perintah>" [--php 8.4] [--procs 2] [--env KUNCI=nilai]
+macpanel worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip dibaca dari stdin
+macpanel job add <nama> ... <salah satu jadwal>
+macpanel job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
+macpanel worker|job list | status | restart | remove | logs
+macpanel worker|job runs <nama> [--json]                                 # riwayat: kapan jalan, berapa lama, dan hasilnya
+macpanel worker|job disable | enable <nama>                              # jeda (tetap mati sesudah Mac dimulai ulang) | nyalakan lagi, juga hasil pemulihan
+macpanel worker|job edit <nama> [pilihan yang sama dengan add]           # hanya yang disebut yang berubah; versi lama kembali bila yang baru gagal
+macpanel worker|job show <nama>                                          # isi tugas (JSON); dari variabel lingkungan hanya namanya
 ```
 
 Tanpa `--php`, tugas PHP baru memakai versi PHP situs pemilik foldernya. Di luar folder situs dipakai PHP bawaan Homebrew. Tugas yang sudah ada tidak berubah.
@@ -1589,13 +1589,13 @@ Dua batas yang sengaja ditolak, bukan diterjemahkan diam-diam, karena launchd be
 - Tanggal **dan** hari-dalam-minggu tidak boleh sama-sama dibatasi (cron memakai OR, launchd memakai AND).
 - Ekspresi yang menghasilkan lebih dari 500 entri jadwal ditolak; kurangi menit atau jamnya.
 
-Zona waktu mengikuti Mac. Daftar `lab job list` memisahkan jadwal dan perintah dengan tab.
+Zona waktu mengikuti Mac. Daftar `macpanel job list` memisahkan jadwal dan perintah dengan tab.
 
 **Saran untuk proyek Laravel**
 
 ```
-lab laravel queue show|retry|forget <situs> [id ...]   # job gagal dan error terakhir (JSON) | antrekan lagi | hapus dari daftar; tanpa id = semua
-lab laravel detect      # JSON: proyek Laravel di nginx dan saran scheduler/worker (hanya membaca)
+macpanel laravel queue show|retry|forget <situs> [id ...]   # job gagal dan error terakhir (JSON) | antrekan lagi | hapus dari daftar; tanpa id = semua
+macpanel laravel detect      # JSON: proyek Laravel di nginx dan saran scheduler/worker (hanya membaca)
 ```
 
 Di menu **Worker dan cron**, kartu **Proyek Laravel** memakai hasil perintah ini. Proyek dikenali dari situs nginx yang `root`-nya folder `public/` di bawah `~/MacPanel/wwwroot` dan punya `artisan`. Saran dibuat dari isi proyek, bukan tebakan:
@@ -1605,93 +1605,93 @@ Di menu **Worker dan cron**, kartu **Proyek Laravel** memakai hasil perintah ini
 | Scheduler (cron `php artisan schedule:run` tiap menit) | Kode punya tugas terjadwal (`$schedule->command(...)` di `app/Console/Kernel.php` atau `Schedule::command(...)` di `routes/console.php`; baris yang dikomentari tidak dihitung) dan belum ada cron job-nya | Tidak ada tugas terjadwal |
 | Worker queue (`php artisan queue:work`, atau `horizon` bila `laravel/horizon` terpasang) | `QUEUE_CONNECTION` bukan `sync`/`null` **dan** ada kode yang mengirim job (`ShouldQueue`, `dispatch`) | `QUEUE_CONNECTION=sync` (job jalan langsung di request), atau tidak ada kode yang mengirim job |
 
-Bila kode mengirim job tetapi `.env` tidak punya `QUEUE_CONNECTION`, statusnya **Periksa**. Dari `.env` hanya nilai `QUEUE_CONNECTION` yang dibaca. Tombol **Buat scheduler** / **Buat worker** membuka dialog yang menampilkan nama, folder, perintah, dan jadwal sebelum dibuat (memakai `lab job add` / `lab worker add` yang sama); **Buat manual** tersedia juga untuk yang tidak disarankan. Tidak ada yang dibuat otomatis.
+Bila kode mengirim job tetapi `.env` tidak punya `QUEUE_CONNECTION`, statusnya **Periksa**. Dari `.env` hanya nilai `QUEUE_CONNECTION` yang dibaca. Tombol **Buat scheduler** / **Buat worker** membuka dialog yang menampilkan nama, folder, perintah, dan jadwal sebelum dibuat (memakai `macpanel job add` / `macpanel worker add` yang sama); **Buat manual** tersedia juga untuk yang tidak disarankan. Tidak ada yang dibuat otomatis.
 
 ## Docker
 ```
-lab docker status|overview|stats
-lab docker container start|stop|restart|remove|logs <nama>
-lab docker image pull|remove <ref> | prune
-lab docker compose list | up|down|ps|logs <proyek>
-lab docker app list                           # katalog aplikasi dan statusnya (JSON)
-lab docker app versions <id>                  # versi yang bisa dipilih
-lab docker app inspect <id>                   # tinjau image, port, volume, nama variabel .env sebelum memasang
-lab docker app install <id> --ref <versi> [--accept-unverified]   # bendera wajib untuk aplikasi dari sumber luar
-lab docker app remove <id> [--delete-data --yes]   # data disimpan kecuali --delete-data
-lab docker app source list|add <url>|sync <id>|remove <id>   # sumber katalog tambahan dari repo Git
-lab docker location status|move <internal|/Volumes/nama>|forget-backup   # lokasi data Docker; lokasi lama jadi cadangan
-lab service autostart docker on|off|status    # naik sendiri saat login; tidak menyalakan atau mematikan sekarang
+macpanel docker status|overview|stats
+macpanel docker container start|stop|restart|remove|logs <nama>
+macpanel docker image pull|remove <ref> | prune
+macpanel docker compose list | up|down|ps|logs <proyek>
+macpanel docker app list                           # katalog aplikasi dan statusnya (JSON)
+macpanel docker app versions <id>                  # versi yang bisa dipilih
+macpanel docker app inspect <id>                   # tinjau image, port, volume, nama variabel .env sebelum memasang
+macpanel docker app install <id> --ref <versi> [--accept-unverified]   # bendera wajib untuk aplikasi dari sumber luar
+macpanel docker app remove <id> [--delete-data --yes]   # data disimpan kecuali --delete-data
+macpanel docker app source list|add <url>|sync <id>|remove <id>   # sumber katalog tambahan dari repo Git
+macpanel docker location status|move <internal|/Volumes/nama>|forget-backup   # lokasi data Docker; lokasi lama jadi cadangan
+macpanel service autostart docker on|off|status    # naik sendiri saat login; tidak menyalakan atau mematikan sekarang
 ```
 
 ## Layanan dan aplikasi
 ```
-lab service list
-lab service start|stop|restart|logs <nama>   # stop: tetap mati juga setelah Mac dimulai ulang; restart tidak menyalakan yang di-stop
-lab app list                                 # aplikasi opsional dan statusnya
-lab app install|remove <nama>
-lab nginx test | reload
+macpanel service list
+macpanel service start|stop|restart|logs <nama>   # stop: tetap mati juga setelah Mac dimulai ulang; restart tidak menyalakan yang di-stop
+macpanel app list                                 # aplikasi opsional dan statusnya
+macpanel app install|remove <nama>
+macpanel nginx test | reload
 ```
 
 ## Pasang ulang dan pulihkan
 ```
-lab setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
-lab setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
-lab setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dijalankan sendiri oleh ./install.sh
-lab setup plan mariadb|mysql|pgsql|redis|mise [--json]   # sebelum memasang: besar unduhan, ruang, port, dan yang menghalangi; hanya membaca
-lab setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa, dan mengulang yang gagal melanjutkannya
-lab setup redis | mise                       # pasang Redis dan jalankan di loopback | pasang mise (versi Node, Go, Python, pnpm)
-lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtime; tanpa --yes hanya rencana
-lab restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)
-lab restore packages [backup] [--casks] [--yes]      # pasang paket dari manifest
-lab restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang masih kosong
-lab restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
-lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
-lab restore apply [backup] --sites toko --dbs mariadb:toko --replace toko,mariadb:toko --yes      # ganti yang sudah ada; versi sekarang disimpan dulu
-lab restore drill [backup] [--every N]       # uji pulih ke tempat sementara; --every: jarak uji otomatis dalam hari, 0 = mati
-lab restore undo | forget <id>               # tukar kembali dengan versi yang disimpan | hapus versi itu (id dari `lab restore list`)
+macpanel setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
+macpanel setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
+macpanel setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dijalankan sendiri oleh ./install.sh
+macpanel setup plan mariadb|mysql|pgsql|redis|mise [--json]   # sebelum memasang: besar unduhan, ruang, port, dan yang menghalangi; hanya membaca
+macpanel setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa, dan mengulang yang gagal melanjutkannya
+macpanel setup redis | mise                       # pasang Redis dan jalankan di loopback | pasang mise (versi Node, Go, Python, pnpm)
+macpanel setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtime; tanpa --yes hanya rencana
+macpanel restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)
+macpanel restore packages [backup] [--casks] [--yes]      # pasang paket dari manifest
+macpanel restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang masih kosong
+macpanel restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
+macpanel restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
+macpanel restore apply [backup] --sites toko --dbs mariadb:toko --replace toko,mariadb:toko --yes      # ganti yang sudah ada; versi sekarang disimpan dulu
+macpanel restore drill [backup] [--every N]       # uji pulih ke tempat sementara; --every: jarak uji otomatis dalam hari, 0 = mati
+macpanel restore undo | forget <id>               # tukar kembali dengan versi yang disimpan | hapus versi itu (id dari `macpanel restore list`)
 ```
 Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di bab Pasang ulang.
 
 ## Backup dan pembaruan
 ```
-lab backup run | list | prune | delete | ls | extract
-lab backup config get|set                    # jadwal dan retensi
-lab backup extras info|db|restore [--days N] [--dry-run]   # dump dan hasil ekstrak lama: ukurannya, atau hapus yang lebih tua dari N hari
-lab backup loc list|set|move|forget           # lokasi backup tunggal (internal atau /Volumes/<disk>), pindahkan backup lama
-lab backup folders list|add|remove [folder]   # folder tambahan di setiap backup, mis. ~/Documents/kerja
-lab repos list|scan|mute|unmute              # repo git dengan commit atau perubahan yang belum terkirim (tanpa jaringan)
-lab backup dest status|set|clear|install-age  # tujuan offsite (--dir /Volumes/<disk>/...), kunci publik age (--age-recipient age1..., kosong = matikan), dan memasang age
-lab audit list|scan|auto on|off              # celah yang sudah diumumkan di paket composer, npm, dan pnpm proyek; scan butuh internet
-lab audit mute|unmute <proyek>               # berhenti atau mulai lagi mengingatkan satu proyek
-lab support list                             # sampai kapan versi yang terpasang mendapat perbaikan keamanan (tanpa jaringan)
-lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
-lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
-lab update apply <paket> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, docker:<id>, lib:all; --allow-major untuk npm dan Docker (data disalin), alat CLI, dan pustaka yang dilewati hanya karena mayor; kode keluar 3 = sebagian berhasil
-lab update auto status|preview [--json]      # pembaruan otomatis: keadaan, atau penilaian aman/tidak tiap pembaruan sekarang (hanya baca)
-lab update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time JJ:MM]   # bawaan mati; on memasang LaunchAgent, off menghapusnya
-lab update auto ack                          # lanjutkan setelah kegagalan
-lab update inventory [--json]                # semua paket Homebrew terpasang: jenis, pin, dipakai oleh, usang, boleh dihapus/alasan terkunci (hanya baca)
-lab pkg remove <nama> [--cask] [--json]      # rencana hapus satu alat CLI atau aplikasi Mac: ukuran, pustaka yatim, baris Brewfile (hanya baca)
-lab pkg remove <nama> [--cask] --yes         # jalankan: cek diulang, brew uninstall tanpa --force/--zap, lalu baris Brewfile dihapus (cadangan .bak-<waktu>)
-lab pkg autoremove [--json]                  # pratinjau pustaka tak terpakai (brew autoremove --dry-run) beserta ukuran
-lab pkg autoremove --yes --expect <kode>     # jalankan; ditolak bila daftar berubah atau berisi paket yang dipakai MacPanel
-lab update panel                             # versi MacPanel dan hasil pembaruan terakhir; memasang: lab update apply panel
-lab update apply newver:mise:<alat>@<seri>   # pasang seri baru berdampingan (node@28, python@3.15); default tidak berubah
-lab update apply newver:php:<seri>           # PHP seri baru (mis. 8.7): seri lama dilepas ke php@X.Y, semua FPM berdampingan
-lab update pin <formula> [--off]             # tahan formula Homebrew (mis. composer) agar tidak ikut naik versi mayor
-lab php rotate [--dry-run]                   # lepas seri PHP lama dari formula php ke php@X.Y (berdampingan)
+macpanel backup run | list | prune | delete | ls | extract
+macpanel backup config get|set                    # jadwal dan retensi
+macpanel backup extras info|db|restore [--days N] [--dry-run]   # dump dan hasil ekstrak lama: ukurannya, atau hapus yang lebih tua dari N hari
+macpanel backup loc list|set|move|forget           # lokasi backup tunggal (internal atau /Volumes/<disk>), pindahkan backup lama
+macpanel backup folders list|add|remove [folder]   # folder tambahan di setiap backup, mis. ~/Documents/kerja
+macpanel repos list|scan|mute|unmute              # repo git dengan commit atau perubahan yang belum terkirim (tanpa jaringan)
+macpanel backup dest status|set|clear|install-age  # tujuan offsite (--dir /Volumes/<disk>/...), kunci publik age (--age-recipient age1..., kosong = matikan), dan memasang age
+macpanel audit list|scan|auto on|off              # celah yang sudah diumumkan di paket composer, npm, dan pnpm proyek; scan butuh internet
+macpanel audit mute|unmute <proyek>               # berhenti atau mulai lagi mengingatkan satu proyek
+macpanel support list                             # sampai kapan versi yang terpasang mendapat perbaikan keamanan (tanpa jaringan)
+macpanel update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
+macpanel update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
+macpanel update apply <paket> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, docker:<id>, lib:all; --allow-major untuk npm dan Docker (data disalin), alat CLI, dan pustaka yang dilewati hanya karena mayor; kode keluar 3 = sebagian berhasil
+macpanel update auto status|preview [--json]      # pembaruan otomatis: keadaan, atau penilaian aman/tidak tiap pembaruan sekarang (hanya baca)
+macpanel update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time JJ:MM]   # bawaan mati; on memasang LaunchAgent, off menghapusnya
+macpanel update auto ack                          # lanjutkan setelah kegagalan
+macpanel update inventory [--json]                # semua paket Homebrew terpasang: jenis, pin, dipakai oleh, usang, boleh dihapus/alasan terkunci (hanya baca)
+macpanel pkg remove <nama> [--cask] [--json]      # rencana hapus satu alat CLI atau aplikasi Mac: ukuran, pustaka yatim, baris Brewfile (hanya baca)
+macpanel pkg remove <nama> [--cask] --yes         # jalankan: cek diulang, brew uninstall tanpa --force/--zap, lalu baris Brewfile dihapus (cadangan .bak-<waktu>)
+macpanel pkg autoremove [--json]                  # pratinjau pustaka tak terpakai (brew autoremove --dry-run) beserta ukuran
+macpanel pkg autoremove --yes --expect <kode>     # jalankan; ditolak bila daftar berubah atau berisi paket yang dipakai MacPanel
+macpanel update panel                             # versi MacPanel dan hasil pembaruan terakhir; memasang: macpanel update apply panel
+macpanel update apply newver:mise:<alat>@<seri>   # pasang seri baru berdampingan (node@28, python@3.15); default tidak berubah
+macpanel update apply newver:php:<seri>           # PHP seri baru (mis. 8.7): seri lama dilepas ke php@X.Y, semua FPM berdampingan
+macpanel update pin <formula> [--off]             # tahan formula Homebrew (mis. composer) agar tidak ikut naik versi mayor
+macpanel php rotate [--dry-run]                   # lepas seri PHP lama dari formula php ke php@X.Y (berdampingan)
 ```
-Perintah yang memasang, memperbarui, atau menghapus paket memakai satu kunci bersama, termasuk `lab ext` dan penggantian versi database. Selama salah satunya berjalan, yang lain ditolak dengan pesan; ulangi setelah selesai.
+Perintah yang memasang, memperbarui, atau menghapus paket memakai satu kunci bersama, termasuk `macpanel ext` dan penggantian versi database. Selama salah satunya berjalan, yang lain ditolak dengan pesan; ulangi setelah selesai.
 
 ## Sistem
 ```
-lab sys folder [folder]                      # isi satu folder: ukuran tiap bagian dan kapan terakhir dipakai (JSON)
-lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
+macpanel sys folder [folder]                      # isi satu folder: ukuran tiap bagian dan kapan terakhir dipakai (JSON)
+macpanel sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
 ```
 
-## Ruang disk dan memori (`lab clean`, `lab mem`)
+## Ruang disk dan memori (`macpanel clean`, `macpanel mem`)
 
-Tersedia juga di panel: **Sistem > Ruang disk** dan **Sistem > Memori**. Semua perintah `lab clean` yang menghapus atau memindahkan mengikuti aturan yang sama:
+Tersedia juga di panel: **Sistem > Ruang disk** dan **Sistem > Memori**. Semua perintah `macpanel clean` yang menghapus atau memindahkan mengikuti aturan yang sama:
 
 - Tanpa `--apply` hanya pratinjau. Tidak ada yang memakai `sudo`.
 - Yang diterima hanya **id** dari `scan`, bukan jalur. Sasarannya dicek ulang tepat sebelum dihapus atau dipindahkan. Symlink hanya dihapus tautannya, bukan targetnya.
@@ -1700,11 +1700,11 @@ Tersedia juga di panel: **Sistem > Ruang disk** dan **Sistem > Memori**. Semua p
 - Di panel, menghapus meminta verifikasi ulang kata sandi (sebagian juga kata konfirmasi) dan tercatat di Aktivitas. Token API tidak bisa memicu penghapusan.
 
 ### Cache
-- `lab clean scan`: mengukur lokasi yang dikenal, ditambah subfolder langsung `~/Library/Caches` dan `~/.cache` yang ditemukan otomatis, lalu menyimpan hasilnya. Hanya membaca. Ukuran yang tidak terbaca ditandai "sebagian", tidak ditebak.
-- `lab clean last`: menampilkan hasil analisis terakhir.
-- `lab clean run <id> [<id> ...] [--apply]`: membersihkan entri. Tingkat Hati-hati juga butuh `--confirm-careful`, dan cache kelas Tinjau butuh `--confirm-review`. Kelas Terkunci (cache sistem Apple, aplikasinya sedang berjalan, tidak terbaca penuh) tidak pernah dihapus.
-- `lab clean whitelist list|add <id>|remove <id>`: daftar **perlindungan**. Entri yang dilindungi tidak pernah dibersihkan, walau disebut langsung di `lab clean run`. Di panel: tombol **Lindungi** di tiap baris. Bila berkas daftarnya (`~/.config/macminiops/clean-whitelist.json`) rusak, pembersihan berhenti; perbaiki atau hapus berkas itu.
-- `lab clean history [--limit N]`: 200 pembersihan terakhir beserta total ruang yang dibebaskan. Yang disimpan hanya id, ukuran, dan alasan dilewati, bukan jalur berkas. Di panel: kartu **Riwayat pembersihan**.
+- `macpanel clean scan`: mengukur lokasi yang dikenal, ditambah subfolder langsung `~/Library/Caches` dan `~/.cache` yang ditemukan otomatis, lalu menyimpan hasilnya. Hanya membaca. Ukuran yang tidak terbaca ditandai "sebagian", tidak ditebak.
+- `macpanel clean last`: menampilkan hasil analisis terakhir.
+- `macpanel clean run <id> [<id> ...] [--apply]`: membersihkan entri. Tingkat Hati-hati juga butuh `--confirm-careful`, dan cache kelas Tinjau butuh `--confirm-review`. Kelas Terkunci (cache sistem Apple, aplikasinya sedang berjalan, tidak terbaca penuh) tidak pernah dihapus.
+- `macpanel clean whitelist list|add <id>|remove <id>`: daftar **perlindungan**. Entri yang dilindungi tidak pernah dibersihkan, walau disebut langsung di `macpanel clean run`. Di panel: tombol **Lindungi** di tiap baris. Bila berkas daftarnya (`~/.config/macminiops/clean-whitelist.json`) rusak, pembersihan berhenti; perbaiki atau hapus berkas itu.
+- `macpanel clean history [--limit N]`: 200 pembersihan terakhir beserta total ruang yang dibebaskan. Yang disimpan hanya id, ukuran, dan alasan dilewati, bukan jalur berkas. Di panel: kartu **Riwayat pembersihan**.
 
 | Tingkat | Isi | Perlakuan |
 |---|---|---|
@@ -1715,24 +1715,24 @@ Tersedia juga di panel: **Sistem > Ruang disk** dan **Sistem > Memori**. Semua p
 Entri Docker hanya bisa diukur dan dibersihkan selagi Docker menyala.
 
 ### Installer lama
-`lab clean installers scan` dan `lab clean installers trash <id> [<id> ...] [--apply]`: installer (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) di `~/Downloads` dan `~/Desktop` (satu tingkat subfolder). Berkas tersembunyi dan yang diubah kurang dari 10 menit lalu tidak ikut. Di panel: kartu **Installer lama**.
+`macpanel clean installers scan` dan `macpanel clean installers trash <id> [<id> ...] [--apply]`: installer (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) di `~/Downloads` dan `~/Desktop` (satu tingkat subfolder). Berkas tersembunyi dan yang diubah kurang dari 10 menit lalu tidak ikut. Di panel: kartu **Installer lama**.
 
 ### Aplikasi
-`lab clean apps scan|last` dan `lab clean apps remove <id> [<id> ...] [--apply]`: aplikasi milik Anda di `/Applications` dan `~/Applications`, paling banyak 10 sekaligus. Di panel: kartu **Aplikasi**.
+`macpanel clean apps scan|last` dan `macpanel clean apps remove <id> [<id> ...] [--apply]`: aplikasi milik Anda di `/Applications` dan `~/Applications`, paling banyak 10 sekaligus. Di panel: kartu **Aplikasi**.
 
 - **Ikut dipindahkan**: sisa aplikasi itu di `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages`, dan `Library/WebKit`.
 - **Dipertahankan** dan hanya dilaporkan: `Application Support`, `Preferences`, `Containers`, dan LaunchAgent berlabel sama.
 - **Tidak bisa dipilih**: yang butuh admin (misalnya dari App Store), dipasang lewat Homebrew (hapus di **Sistem > Paket**, supaya catatan Homebrew ikut terhapus), dilindungi (`com.apple.*` serta aplikasi akses jarak jauh dan jaringan, misalnya Tailscale dan Cloudflare), sedang berjalan, atau tidak bisa diperiksa.
 
 ### Jadwal yang programnya hilang
-`lab clean agents scan` dan `lab clean agents disable|trash <id> [<id> ...] [--apply]`: LaunchAgent di `~/Library/LaunchAgents` yang programnya sudah tidak ada, sehingga gagal setiap kali waktunya tiba. Di panel: kartu **Jadwal otomatis (LaunchAgent)**.
+`macpanel clean agents scan` dan `macpanel clean agents disable|trash <id> [<id> ...] [--apply]`: LaunchAgent di `~/Library/LaunchAgents` yang programnya sudah tidak ada, sehingga gagal setiap kali waktunya tiba. Di panel: kartu **Jadwal otomatis (LaunchAgent)**.
 
 - `disable` menghentikan jadwalnya dan mengganti nama berkasnya menjadi `.plist.disabled`. Untuk mengaktifkannya lagi, kembalikan namanya lalu login ulang.
 - `trash` menghentikannya lalu memindahkan berkasnya ke Tempat Sampah.
 - Label `com.macminiops.*` dan `com.apple.*` dilindungi. Jadwal yang programnya tidak bisa dipastikan tidak pernah disentuh.
 
 ### Dependensi proyek
-`lab clean purge scan|last` dan `lab clean purge run <id> [<id> ...] [--apply]` menghapus `node_modules` dan `vendor` milik proyek yang tidak aktif. Keduanya bisa dipasang ulang dari lockfile (`npm install`, `composer install`). Penghapusannya **permanen**, tetapi berkas proyek dan lockfile tidak disentuh. Di panel: kartu **Dependensi proyek**.
+`macpanel clean purge scan|last` dan `macpanel clean purge run <id> [<id> ...] [--apply]` menghapus `node_modules` dan `vendor` milik proyek yang tidak aktif. Keduanya bisa dipasang ulang dari lockfile (`npm install`, `composer install`). Penghapusannya **permanen**, tetapi berkas proyek dan lockfile tidak disentuh. Di panel: kartu **Dependensi proyek**.
 
 Pencarian dimulai dari folder rumah (kedalaman 6, paling lama 60 detik). `~/Library`, folder tersembunyi, `~/MacPanel`, symlink, dan disk lain dilewati. Sebuah folder hanya bisa dihapus bila semua syarat ini terpenuhi:
 
@@ -1742,7 +1742,7 @@ Pencarian dimulai dari folder rumah (kedalaman 6, paling lama 60 detik). `~/Libr
 - **tidak aktif 30 hari**: tidak ada perubahan pada folder proyek, isi tingkat atasnya, lockfile, atau `.git`. Perubahan di dalam `node_modules` dan `vendor` tidak dihitung.
 
 ### Pemeliharaan
-`lab clean optimize scan` dan `lab clean optimize run <id> [<id> ...] [--apply]` menjalankan dua tugas. Di panel: kartu **Pemeliharaan**.
+`macpanel clean optimize scan` dan `macpanel clean optimize run <id> [<id> ...] [--apply]` menjalankan dua tugas. Di panel: kartu **Pemeliharaan**.
 
 - `op:saved-state`: menghapus folder `*.savedState` di `~/Library/Saved Application State` yang tidak berubah 30 hari atau lebih.
 - `op:ql-cache`: mengosongkan cache thumbnail Quick Look. Ukuran yang dilaporkan adalah selisih nyata sebelum dan sesudah, termasuk 0.
@@ -1750,28 +1750,28 @@ Pencarian dimulai dari folder rumah (kedalaman 6, paling lama 60 detik). `~/Libr
 Tugas yang butuh `sudo` atau memutus jaringan (flush DNS atau routing, reindex Spotlight, font cache) sengaja tidak ada.
 
 ### File besar dan disk eksternal
-- `lab clean large scan` dan `lab clean large last`: 50 berkas terbesar (200 MB ke atas) di folder rumah, paling lama 60 detik. Hanya membaca. Ukurannya adalah ruang yang benar-benar terpakai di disk. `~/Library`, Tempat Sampah, symlink, dan disk lain dilewati. Bila waktunya habis, hasilnya ditandai tidak lengkap. Di panel: kartu **File besar**. Nama yang memuat hash panjang (misalnya di `.git/objects/pack`) disamarkan di sana dan tidak punya tombol salin; cari berkas itu di Finder berdasarkan ukurannya.
-- `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`: pemakaian tiap folder di akar satu disk eksternal yang terpasang dan berkas 200 MB ke atas, paling lama 180 detik. Hanya membaca.
-- `lab sys drive list`: disk eksternal yang tercolok beserta volumenya, terpasang atau belum, dan disk image yang terpasang di `/Volumes` (JSON).
-- `lab sys drive check <id> [--eject]`: apakah volume (atau seluruh disk fisiknya) aman dilepas: Docker yang berjalan, backup yang berjalan, berkas yang terbuka (JSON).
-- `lab sys drive mount <id>`, `lab sys drive unmount <id> [--force]`, `lab sys drive eject <id> [--force]`: pasang, lepas (disk tetap tercolok), atau keluarkan disk fisiknya. `<id>` adalah pengenal volume seperti `disk5s1`; disk internal ditolak. `--dry-run` hanya menampilkan perintahnya. `--force` hanya melewati berkas yang masih terbuka, tidak pernah Docker atau backup yang berjalan.
+- `macpanel clean large scan` dan `macpanel clean large last`: 50 berkas terbesar (200 MB ke atas) di folder rumah, paling lama 60 detik. Hanya membaca. Ukurannya adalah ruang yang benar-benar terpakai di disk. `~/Library`, Tempat Sampah, symlink, dan disk lain dilewati. Bila waktunya habis, hasilnya ditandai tidak lengkap. Di panel: kartu **File besar**. Nama yang memuat hash panjang (misalnya di `.git/objects/pack`) disamarkan di sana dan tidak punya tombol salin; cari berkas itu di Finder berdasarkan ukurannya.
+- `macpanel sys vol scan /Volumes/<nama>` dan `macpanel sys vol last`: pemakaian tiap folder di akar satu disk eksternal yang terpasang dan berkas 200 MB ke atas, paling lama 180 detik. Hanya membaca.
+- `macpanel sys drive list`: disk eksternal yang tercolok beserta volumenya, terpasang atau belum, dan disk image yang terpasang di `/Volumes` (JSON).
+- `macpanel sys drive check <id> [--eject]`: apakah volume (atau seluruh disk fisiknya) aman dilepas: Docker yang berjalan, backup yang berjalan, berkas yang terbuka (JSON).
+- `macpanel sys drive mount <id>`, `macpanel sys drive unmount <id> [--force]`, `macpanel sys drive eject <id> [--force]`: pasang, lepas (disk tetap tercolok), atau keluarkan disk fisiknya. `<id>` adalah pengenal volume seperti `disk5s1`; disk internal ditolak. `--dry-run` hanya menampilkan perintahnya. `--force` hanya melewati berkas yang masih terbuka, tidak pernah Docker atau backup yang berjalan.
 
 ### Memori
-- `lab mem top`: ringkasan memori, pemakai terbesar per layanan, dan saran penghematan. Sarannya hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx.
-- `lab mem swap`: swap terpakai dan total, RAM bebas, tekanan memori menurut macOS, dan sampai 8 proses yang memegang memori terkompresi atau swap terbesar beserta jenisnya. Hanya membaca (JSON).
+- `macpanel mem top`: ringkasan memori, pemakai terbesar per layanan, dan saran penghematan. Sarannya hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx.
+- `macpanel mem swap`: swap terpakai dan total, RAM bebas, tekanan memori menurut macOS, dan sampai 8 proses yang memegang memori terkompresi atau swap terbesar beserta jenisnya. Hanya membaca (JSON).
 
 macOS memakai RAM kosong sebagai cache berkas, jadi angka "terpakai" yang tinggi belum berarti masalah. Lihat **tekanan memori** dan swap.
 
-## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
+## Tailscale (`macpanel tailscale`, `macpanel uninstall --level 4`)
 
 Dari luar rumah, panel dan SSH dijangkau lewat Tailscale, jadi Tailscale diperlakukan terpisah dari tingkat 1-3.
 
-- `lab tailscale status`: terpasang atau tidak, daemon sistem, dan status Tailscale. Hanya membaca.
-- `lab tailscale devices`: perangkat di Tailscale Anda (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.
-- `lab tailscale install`: rencana pemasangan (paket Homebrew + daemon sistem yang hidup sejak boot). Tambahkan `--apply` untuk menjalankan. Langkah `sudo` dipanggil per langkah dengan perintah tetap. Login ke Tailscale (`tailscale up`) membuka browser dan **harus Anda lakukan sendiri**; tidak pernah dijalankan otomatis.
-- `lab tailscale start|stop|restart --apply`: menjalankan, menghentikan, atau memulai ulang daemon (layanan sistem, butuh sudo). `lab tailscale down --apply`: keluar dari Tailscale tanpa menghentikan daemon. Tanpa `--apply` hanya rencana. `stop` dan `down` memutus akses jarak jauh, jadi menolak berjalan dari sesi SSH yang lewat Tailscale kecuali dengan `--allow-remote-cut`.
+- `macpanel tailscale status`: terpasang atau tidak, daemon sistem, dan status Tailscale. Hanya membaca.
+- `macpanel tailscale devices`: perangkat di Tailscale Anda (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.
+- `macpanel tailscale install`: rencana pemasangan (paket Homebrew + daemon sistem yang hidup sejak boot). Tambahkan `--apply` untuk menjalankan. Langkah `sudo` dipanggil per langkah dengan perintah tetap. Login ke Tailscale (`tailscale up`) membuka browser dan **harus Anda lakukan sendiri**; tidak pernah dijalankan otomatis.
+- `macpanel tailscale start|stop|restart --apply`: menjalankan, menghentikan, atau memulai ulang daemon (layanan sistem, butuh sudo). `macpanel tailscale down --apply`: keluar dari Tailscale tanpa menghentikan daemon. Tanpa `--apply` hanya rencana. `stop` dan `down` memutus akses jarak jauh, jadi menolak berjalan dari sesi SSH yang lewat Tailscale kecuali dengan `--allow-remote-cut`.
 - Bila Tailscale dipasang sebagai aplikasi (Tailscale.app), perintah yang mengubahnya ditolak: login, sambungan, dan nyala otomatisnya diatur di aplikasi itu.
-- `lab uninstall --level 4`: melepas **hanya** Tailscale (hentikan daemon, hapus paket). Panel, situs, database, backup, dan `/etc/resolver` tidak diubah. Tanpa `--apply` hanya rencana.
+- `macpanel uninstall --level 4`: melepas **hanya** Tailscale (hentikan daemon, hapus paket). Panel, situs, database, backup, dan `/etc/resolver` tidak diubah. Tanpa `--apply` hanya rencana.
 
 Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak berjalan dari sesi SSH yang masuk lewat Tailscale (sesi akan putus di tengah jalan) kecuali `--allow-remote-cut`, dan meminta Anda mengetik ulang nama mesin. Perangkat tetap tercatat di admin console Tailscale sampai Anda menghapusnya di sana. Versi aplikasi (bukan Homebrew) dilepas lewat Finder.
 
@@ -1782,7 +1782,7 @@ Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak 
 2. Pastikan DNS untuk domain `.lab` mengarah ke Mac ini (Split DNS). Cek dengan `dig panel.lab`.
 3. Peringatan sertifikat: pasang dan percayai CA lokal (mkcert) di perangkat Anda. Langkah untuk iPhone dan iPad ada di bab Website.
 4. Respons **403** berarti Anda mengakses dari luar jaringan privat, atau perangkat Anda tidak ada di daftar **Perangkat yang boleh membuka panel** (halaman Keamanan).
-5. Halaman **MacPanel sedang dimulai ulang** yang tidak hilang setelah beberapa menit (kode **502**) berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah. Bila panel masih bisa dibuka, daftar yang sama ada di **Pengaturan**, kartu **Kesehatan pemasangan**, lengkap dengan sebab dan langkah berikutnya.
+5. Halaman **MacPanel sedang dimulai ulang** yang tidak hilang setelah beberapa menit (kode **502**) berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `macpanel setup check`; ia menyebut bagian yang bermasalah. Bila panel masih bisa dibuka, daftar yang sama ada di **Pengaturan**, kartu **Kesehatan pemasangan**, lengkap dengan sebab dan langkah berikutnya.
 
 ## Panel tidak berjalan
 Cara termudah: jalankan lagi `./install.sh --yes` dari `~/MacPanel/server/panel`. Pemasang mengunduh lagi panelnya (atau merakitnya, bila kode Anda tidak tepat sebuah rilis), menjalankannya, lalu memeriksa tiap bagian. Data dan pengaturan Anda tidak disentuh.
@@ -1847,7 +1847,7 @@ Panel, situs, dan database baru berjalan setelah Anda login di layar Mac, bukan 
 
 1. Pakai perangkat di jaringan rumah yang sama. Bila Anda di luar, masuk dulu ke perangkat rumah lain yang bisa Anda jangkau. Alamat dan nama Tailscale Mac ini belum bisa dipakai.
 2. Jalankan `ssh <akun>@<IP rumah Mac>`, lalu isi kata sandi akun Mac. Pada tahap ini hanya kata sandi yang diterima, walau SSH di Mac Anda biasanya hanya menerima kunci.
-3. Sambungannya terputus sebentar karena disknya sedang dibuka. Sesudah itu SSH berjalan seperti biasa, juga Tailscale yang dipasang dengan `lab tailscale install`.
+3. Sambungannya terputus sebentar karena disknya sedang dibuka. Sesudah itu SSH berjalan seperti biasa, juga Tailscale yang dipasang dengan `macpanel tailscale install`.
 4. Sambungkan **Berbagi Layar** ke Mac itu, lalu login di layarnya. Baru sekarang panel, situs, dan database berjalan.
 
 Siapkan dan coba sekali saat Anda masih di dekat Mac:
@@ -1860,7 +1860,7 @@ Penjelasan Apple ada di `man apple_ssh_and_filevault` dan [Managing FileVault in
 
 **FileVault aktif, macOS sebelum 26.** Disknya hanya bisa dibuka di layar Mac. Jangan memulai ulang Mac saat Anda jauh darinya.
 
-**Tanpa FileVault.** SSH dan Tailscale yang dipasang dengan `lab tailscale install` berjalan sejak Mac menyala. Panel tetap menunggu login di layar, yang bisa dilakukan lewat **Berbagi Layar**.
+**Tanpa FileVault.** SSH dan Tailscale yang dipasang dengan `macpanel tailscale install` berjalan sejak Mac menyala. Panel tetap menunggu login di layar, yang bisa dilakukan lewat **Berbagi Layar**.
 
 ## Agen atau skrip mendapat 401/403 dari API
 Periksa token di `panelctl whoami`. 401: token salah, kedaluwarsa, atau dicabut (buat baru di Pengaturan). 403 "butuh token tingkat 'full'": aksi tersebut membutuhkan token `full`. 403 "tidak tersedia lewat token API": rute itu sengaja tertutup untuk token.
@@ -2020,8 +2020,8 @@ Kartu **Lokasi data Docker** menunjukkan di disk mana image, container, dan volu
 - Tujuan yang bisa dipilih dibaca dari disk yang terpasang sekarang. Disk dengan format selain APFS (misalnya exFAT), disk yang hanya bisa dibaca, atau yang ruangnya kurang tetap tampil, tetapi tidak bisa dipilih, beserta alasannya.
 - **Pindahkan** (ketik `pindah`) berjalan di latar: Docker dihentikan, data disalin dan dibandingkan per byte, Docker dialihkan ke lokasi baru, lalu dinyalakan lagi dan container yang tadi berjalan dicek. Bila Docker gagal menyala, panel kembali ke lokasi lama.
 - Lokasi lama **tidak dihapus**; ia muncul sebagai cadangan. Hapus lewat **Hapus cadangan** (ketik `hapus`) setelah Docker terbukti normal. Selama cadangan ada, pemindahan berikutnya ditolak.
-- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Bila disk itu belum terpasang, **Nyalakan Docker** (dan `lab service start|restart docker`) menolak dengan pesan yang menyebut nama disknya; nyala otomatis saat login menunggu dan mencoba lagi tiap 30 detik sampai disk terpasang. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings > Privacy & Security > Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
-- Dari Terminal: `lab docker location status|move <internal|/Volumes/nama>|forget-backup`.
+- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Bila disk itu belum terpasang, **Nyalakan Docker** (dan `macpanel service start|restart docker`) menolak dengan pesan yang menyebut nama disknya; nyala otomatis saat login menunggu dan mencoba lagi tiap 30 detik sampai disk terpasang. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings > Privacy & Security > Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
+- Dari Terminal: `macpanel docker location status|move <internal|/Volumes/nama>|forget-backup`.
 
 ## Menghentikan Docker
 
@@ -2089,11 +2089,11 @@ Anda bisa menambah repo Git berisi aplikasi lain (kartu **Sumber katalog tambaha
 
 Percayai hanya repo yang Anda kenal atau sudah Anda baca isinya. Image yang dipanggil manifest tetap berasal dari registry publik.
 
-Dari Terminal: `lab docker app list|versions|inspect|install|remove|source`.
+Dari Terminal: `macpanel docker app list|versions|inspect|install|remove|source`.
 
 ## Pemecahan masalah
 
-- **Docker tidak hidup lagi setelah Mac dimulai ulang**: kartu **Nyala otomatis** di bagian atas halaman Docker mengatur apakah Docker (VM Colima, 4 GB RAM) naik sendiri setelah Anda login di Mac. Secara bawaan **nonaktif** agar RAM tidak terpakai tanpa perlu. Aktifkan bila Anda menjalankan container yang harus selalu hidup. Pengaturan ini tidak menyalakan atau mematikan Docker saat ini, dan meminta verifikasi ulang. Dari Terminal: `lab service autostart docker on|off|status`.
+- **Docker tidak hidup lagi setelah Mac dimulai ulang**: kartu **Nyala otomatis** di bagian atas halaman Docker mengatur apakah Docker (VM Colima, 4 GB RAM) naik sendiri setelah Anda login di Mac. Secara bawaan **nonaktif** agar RAM tidak terpakai tanpa perlu. Aktifkan bila Anda menjalankan container yang harus selalu hidup. Pengaturan ini tidak menyalakan atau mematikan Docker saat ini, dan meminta verifikasi ulang. Dari Terminal: `macpanel service autostart docker on|off|status`.
 - **Docker belum berjalan**: tekan **Nyalakan Docker** di halaman Docker (start pertama bisa beberapa menit); log ada di menu Aplikasi dan `~/Library/Logs/colima.log`.
 - **Compose ditolak kebijakan**: pesan menyebut layanan dan baris yang melanggar; ubah berkas sesuai daftar di atas.
 - **Disk VM penuh**: di tab Image, hapus image yang tidak Anda pakai lagi lewat **Hapus** di barisnya. **Bersihkan sisa build** hanya membuang image tanpa nama. Cache build lama dibersihkan di **Sistem > Ruang disk**.
@@ -2219,17 +2219,17 @@ WARP punya dua cara kerja. Mode **terowongan penuh** mengambil alih rute dan DNS
 | Proxy | TCP saja, aplikasi yang mengikuti proxy | **Terapkan mode** |
 | Hanya DNS (DoH, DoT) | Pertanyaan DNS saja, IP tidak disembunyikan | **Terapkan mode** |
 
-`lab warp mode` hanya menerima `proxy`, `doh`, dan `dot`; mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) **ditolak** di sana. Bila mode Penuh dinyalakan langsung dari aplikasi WARP, kartu Status menulis bahwa semua aplikasi lewat WARP, sakelar **Proxy** tetap mati, dan Mode ketat tidak menjaganya. Satu-satunya yang memakai terowongan penuh adalah cakupan **Semua aplikasi**, yang mengecualikan server Tailscale lebih dulu dan mengembalikan modenya sendiri.
+`macpanel warp mode` hanya menerima `proxy`, `doh`, dan `dot`; mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) **ditolak** di sana. Bila mode Penuh dinyalakan langsung dari aplikasi WARP, kartu Status menulis bahwa semua aplikasi lewat WARP, sakelar **Proxy** tetap mati, dan Mode ketat tidak menjaganya. Satu-satunya yang memakai terowongan penuh adalah cakupan **Semua aplikasi**, yang mengecualikan server Tailscale lebih dulu dan mengembalikan modenya sendiri.
 
 ### Pasang dan hapus WARP
 
 Bila WARP belum terpasang, pilih **Tambah koneksi**, jenis **Cloudflare WARP**. Panel mengunduh paket resmi Cloudflare lewat Homebrew (checksum diperiksa), memeriksa bahwa tanda tangannya dari Cloudflare, memasangnya dengan installer macOS, mendaftar, dan mengatur mode **Proxy**. WARP sengaja **belum disambungkan**: instalasi baru bawaannya terowongan penuh yang memutus Tailscale, jadi mode Proxy dipasang lebih dulu dan menyambung adalah langkah terpisah.
 
 - Pemasangan butuh kata sandi login Mac **sekali**. Panel meneruskannya lewat stdin ke satu perintah tetap, tidak menyimpan atau mencatatnya, menyamarkannya dari keluaran, dan membatasi percobaan salah (5 kali per 10 menit, bersama dengan helper firewall).
-- Memasang WARP mendaftarkan Mac ini ke Cloudflare, dan berarti Anda menerima ketentuan layanannya (`https://www.cloudflare.com/application/terms/`). Ini berlaku juga untuk `lab warp install`.
+- Memasang WARP mendaftarkan Mac ini ke Cloudflare, dan berarti Anda menerima ketentuan layanannya (`https://www.cloudflare.com/application/terms/`). Ini berlaku juga untuk `macpanel warp install`.
 - macOS bisa meminta persetujuan ekstensi jaringan di Pengaturan Sistem. Itu harus Anda setujui sendiri di layar; panel tidak bisa melakukannya.
 - **Hapus** (ketik ulang `warp`) memutus WARP, menghapus registrasi, lalu mencopot aplikasi lewat penghapus resmi Cloudflare. Ditolak selama proxy sistem menyala lewat WARP. Pendaftaran baru dibuat bila dipasang lagi.
-- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan **Selesaikan pemasangan** di **Rincian** baris Cloudflare WARP, atau `lab warp install` di Terminal. Paketnya tidak diunduh ulang.
+- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan **Selesaikan pemasangan** di **Rincian** baris Cloudflare WARP, atau `macpanel warp install` di Terminal. Paketnya tidak diunduh ulang.
 
 ## Penjaga otomatis
 
@@ -2313,7 +2313,7 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 
 ### Yang berjalan sebagai root
 
-Panel dan `lab` tidak pernah memegang root. Yang berjalan sebagai root hanya skrip di `/Library/MacPanelTun` dan salinan `mihomo` di folder yang sama, semuanya milik root dan tidak bisa ditulis akun Anda. Salinan itu diterima hanya bila sidik jari SHA-256-nya cocok dengan yang tertulis di skrip. `brew upgrade` tidak mengubahnya; bila rilis MacPanel membawa versi baru, panel meminta penyiapan ulang.
+Panel dan `macpanel` tidak pernah memegang root. Yang berjalan sebagai root hanya skrip di `/Library/MacPanelTun` dan salinan `mihomo` di folder yang sama, semuanya milik root dan tidak bisa ditulis akun Anda. Salinan itu diterima hanya bila sidik jari SHA-256-nya cocok dengan yang tertulis di skrip. `brew upgrade` tidak mengubahnya; bila rilis MacPanel membawa versi baru, panel meminta penyiapan ulang.
 
 Akun Anda hanya bisa mengirim permintaan pendek (coba, pertahankan, ganti, matikan) berisi nomor port dan alamat IP server VPN. Akun, kata sandi, dan nama server tidak dikirim. Program lain yang berjalan di akun Anda juga bisa mengirim permintaan itu, jadi mode ini melindungi dari salah jalur, bukan dari malware di Mac.
 
@@ -2348,81 +2348,81 @@ Batas yang perlu diketahui: operator tetap bisa melihat bahwa Anda memakai DNS t
 
 ## Aplikasi Docker (lewat Terminal)
 
-Container Docker tidak mengikuti proxy sistem. Tab Proxy tidak punya kartu untuk ini; bila sebuah aplikasi masih diarahkan ke proxy dari panel, tab menampilkan pemberitahuan dengan tombol untuk mematikannya. Selebihnya lewat `lab warp app status | on | off`, yang memakai koneksi yang dipilih.
+Container Docker tidak mengikuti proxy sistem. Tab Proxy tidak punya kartu untuk ini; bila sebuah aplikasi masih diarahkan ke proxy dari panel, tab menampilkan pemberitahuan dengan tombol untuk mematikannya. Selebihnya lewat `macpanel warp app status | on | off`, yang memakai koneksi yang dipilih.
 
-- **Aplikasi katalog yang mendukung proxy** (saat ini ScopeWeaver): `lab` menulis alamat `socks5://host.docker.internal:<port>` ke pengaturan aplikasi lalu memulai ulang container-nya. Proxy yang Anda pasang sendiri disimpan dan dikembalikan persis saat dimatikan.
-- **Proyek Docker Compose lain:** berkas compose Anda **tidak diubah**. `lab` membuat berkas tambahan di `~/.config/macminiops/warp-compose/<proyek>.yaml` berisi variabel proxy dan membuat ulang service yang berjalan. Data di volume aman; data yang hanya ada di dalam container hilang. Mematikan menghapus berkas itu dan membuat ulang service dengan berkas asli. Proyek di luar folder rumah Anda, atau berupa symlink, ditolak.
-- Menyalakan hanya bisa bila koneksi yang dipilih melayani dan **terjangkau dari dalam container**; `lab` mengujinya dulu.
+- **Aplikasi katalog yang mendukung proxy** (saat ini ScopeWeaver): `macpanel` menulis alamat `socks5://host.docker.internal:<port>` ke pengaturan aplikasi lalu memulai ulang container-nya. Proxy yang Anda pasang sendiri disimpan dan dikembalikan persis saat dimatikan.
+- **Proyek Docker Compose lain:** berkas compose Anda **tidak diubah**. `macpanel` membuat berkas tambahan di `~/.config/macminiops/warp-compose/<proyek>.yaml` berisi variabel proxy dan membuat ulang service yang berjalan. Data di volume aman; data yang hanya ada di dalam container hilang. Mematikan menghapus berkas itu dan membuat ulang service dengan berkas asli. Proyek di luar folder rumah Anda, atau berupa symlink, ditolak.
+- Menyalakan hanya bisa bila koneksi yang dipilih melayani dan **terjangkau dari dalam container**; `macpanel` mengujinya dulu.
 - Setelah berganti koneksi, aplikasi yang sudah menyala masih memakai koneksi lama; matikan lalu nyalakan lagi.
 - Yang terbukti hanya pengaturannya terpasang dan proxy terjangkau. Sebagian aplikasi mengabaikan variabel proxy.
 
 ## Dari terminal
 
 ```
-lab warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipilih
-lab warp strict on | off | status       # mode ketat
-lab tun status                          # cakupan Semua aplikasi
-lab tun setup | remove                  # siapkan atau hapus (kata sandi login Mac)
-lab tun script install | remove         # cetak skripnya saja, untuk dibaca lalu dijalankan dengan sudo
-lab tun trial                           # nyalakan 3 menit; mati sendiri bila tidak dipertahankan
-lab tun keep | off                      # pertahankan, atau matikan
-lab webrtc status                       # browser terpasang dan yang bisa diatur
-lab webrtc on | off firefox
-lab warp ip                             # IP tanpa proxy vs lewat koneksi yang dipilih (disamarkan)
-lab egress status                       # semua koneksi; active: null = tidak ada yang dipilih
-lab egress add tor | custom ...         # daftarkan koneksi (belum dijalankan)
-lab egress add proxy --name <nama> < akun.yaml                 # akun, URL langganan, atau YAML Clash dari stdin
+macpanel warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipilih
+macpanel warp strict on | off | status       # mode ketat
+macpanel tun status                          # cakupan Semua aplikasi
+macpanel tun setup | remove                  # siapkan atau hapus (kata sandi login Mac)
+macpanel tun script install | remove         # cetak skripnya saja, untuk dibaca lalu dijalankan dengan sudo
+macpanel tun trial                           # nyalakan 3 menit; mati sendiri bila tidak dipertahankan
+macpanel tun keep | off                      # pertahankan, atau matikan
+macpanel webrtc status                       # browser terpasang dan yang bisa diatur
+macpanel webrtc on | off firefox
+macpanel warp ip                             # IP tanpa proxy vs lewat koneksi yang dipilih (disamarkan)
+macpanel egress status                       # semua koneksi; active: null = tidak ada yang dipilih
+macpanel egress add tor | custom ...         # daftarkan koneksi (belum dijalankan)
+macpanel egress add proxy --name <nama> < akun.yaml                 # akun, URL langganan, atau YAML Clash dari stdin
     [--tls ask|verify|insecure] [--allow-http]               # bawaan ask: berhenti bila akun minta sertifikat tidak diperiksa
-lab egress start | stop | remove | use | test <koneksi>
-lab egress servers | delay | refresh <koneksi>               # daftar server, uji jeda semua, perbarui langganan
-lab egress edit <koneksi> --name=<nama>                      # ganti nama tampil
-lab egress edit <koneksi> --config-stdin < akun.yaml         # ganti isi: diuji dulu, yang lama tetap bila gagal
-lab egress server add <koneksi> < akun.txt                   # tambah server ke akun yang ditempel
-lab egress server rename <koneksi> <server> <nama>
-lab egress server remove <koneksi> <server>
-lab egress pick <koneksi> <kunci|nama server|auto>
-lab egress install-tool tor | custom | proxy   # pasang tor, gost, atau mihomo lewat Homebrew
-lab warp status                         # status gabungan (JSON)
-lab warp connect | disconnect
-lab warp mode proxy                     # proxy | doh | dot; mode terowongan penuh ditolak
-lab warp install | uninstall [--password-stdin] [--dry-run]
-lab warp app status                     # aplikasi Docker yang mendukung proxy
-lab warp app on | off <aplikasi|proyek-compose>
-lab doh status | on | off | test
+macpanel egress start | stop | remove | use | test <koneksi>
+macpanel egress servers | delay | refresh <koneksi>               # daftar server, uji jeda semua, perbarui langganan
+macpanel egress edit <koneksi> --name=<nama>                      # ganti nama tampil
+macpanel egress edit <koneksi> --config-stdin < akun.yaml         # ganti isi: diuji dulu, yang lama tetap bila gagal
+macpanel egress server add <koneksi> < akun.txt                   # tambah server ke akun yang ditempel
+macpanel egress server rename <koneksi> <server> <nama>
+macpanel egress server remove <koneksi> <server>
+macpanel egress pick <koneksi> <kunci|nama server|auto>
+macpanel egress install-tool tor | custom | proxy   # pasang tor, gost, atau mihomo lewat Homebrew
+macpanel warp status                         # status gabungan (JSON)
+macpanel warp connect | disconnect
+macpanel warp mode proxy                     # proxy | doh | dot; mode terowongan penuh ditolak
+macpanel warp install | uninstall [--password-stdin] [--dry-run]
+macpanel warp app status                     # aplikasi Docker yang mendukung proxy
+macpanel warp app on | off <aplikasi|proyek-compose>
+macpanel doh status | on | off | test
 ```
 
 # Pasang ulang MacPanel
 
-Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan Mac baru dengan backup lama. Pemasangan **tidak** sepenuhnya otomatis: panelnya ya, isi dan rahasianya tidak. Tabel berikut menyebut batasnya.
+Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `macpanel uninstall`, dan Mac baru dengan backup lama. Pemasangan **tidak** sepenuhnya otomatis: panelnya ya, isi dan rahasianya tidak. Tabel berikut menyebut batasnya.
 
-MacPanel hanya berjalan di Mac dengan Apple Silicon (M1 atau lebih baru). Siapkan ponsel dengan aplikasi autentikator: pemasang menawarkan membuat akun admin (kata sandi minimal 12 karakter), lalu menampilkan kode QR 2FA dan 10 recovery code satu kali. Pertanyaan keduanya menawarkan PHP, database, Redis, dan runtime. Bila Anda menjawab `N`, panelnya tetap jalan, tetapi situs PHP dan database baru bisa dibuat setelah Anda menjalankan `lab setup stack`.
+MacPanel hanya berjalan di Mac dengan Apple Silicon (M1 atau lebih baru). Siapkan ponsel dengan aplikasi autentikator: pemasang menawarkan membuat akun admin (kata sandi minimal 12 karakter), lalu menampilkan kode QR 2FA dan 10 recovery code satu kali. Pertanyaan keduanya menawarkan PHP, database, Redis, dan runtime. Bila Anda menjawab `N`, panelnya tetap jalan, tetapi situs PHP dan database baru bisa dibuat setelah Anda menjalankan `macpanel setup stack`.
 
 | Bagian | Dipasang `install.sh` | Dengan satu perintah | Anda sendiri | Ada di backup |
 |---|---|---|---|---|
-| Panel, nginx, sertifikat, `lab` | ya | | | kode dan conf nginx |
-| Jadwal backup, rotasi log | ya | `lab setup agents` | | jadwal |
-| PHP, Redis, Composer, Node, Python, Go | hanya dengan `--with recommended` | `lab setup stack` | | daftar paket, php.ini, pool |
-| MariaDB, MySQL, PostgreSQL | satu, dengan `--with recommended` | `lab setup db <mesin>` | | dump semua database |
-| Paket Homebrew lain | | `lab restore packages` | dari tap pihak ketiga | daftar paket |
+| Panel, nginx, sertifikat, `macpanel` | ya | | | kode dan conf nginx |
+| Jadwal backup, rotasi log | ya | `macpanel setup agents` | | jadwal |
+| PHP, Redis, Composer, Node, Python, Go | hanya dengan `--with recommended` | `macpanel setup stack` | | daftar paket, php.ini, pool |
+| MariaDB, MySQL, PostgreSQL | satu, dengan `--with recommended` | `macpanel setup db <mesin>` | | dump semua database |
+| Paket Homebrew lain | | `macpanel restore packages` | dari tap pihak ketiga | daftar paket |
 | Situs | | **Pulihkan dari backup** di panel | | berkas (tanpa `node_modules`, `dist`, `.env`) |
 | Kata sandi database, `.env` | | ikut dipulihkan dengan kunci `age` | simpan kuncinya | hanya bila kunci publik `age` diatur |
 | Kunci deploy Git | | | buat lagi di tab **Deploy** situsnya, lalu tempel di repositori | tidak |
 | Akun VPN di tab Proxy | | | tempel lagi, atau buka dengan kunci `age` | hanya bila kunci publik `age` diatur |
 | Cloudflare WARP, Semua aplikasi | | | dari tab Proxy, lihat "Tab Proxy" di bawah | tidak |
-| Worker dan cron | | **Pulihkan dari backup**, atau `lab setup workers` setelah uninstall tingkat 2 | nyalakan setelah diperiksa | definisi dan skrip |
+| Worker dan cron | | **Pulihkan dari backup**, atau `macpanel setup workers` setelah uninstall tingkat 2 | nyalakan setelah diperiksa | definisi dan skrip |
 | Akun panel | | | buat baru, atau 2FA baru | `panel.db`, tanpa kunci 2FA |
 | DNS `.lab`, kepercayaan sertifikat | berkasnya disiapkan | | perintah `sudo` yang dicetak | |
-| Tailscale | | `lab tailscale install` | login | tidak |
-| Docker | | `lab app install docker` | | dump PostgreSQL saja, **bukan volume** |
+| Tailscale | | `macpanel tailscale install` | login | tidak |
+| Docker | | `macpanel app install docker` | | dump PostgreSQL saja, **bukan volume** |
 | Adminer, Uptime Kuma, resolver DNS lokal di port 5354 | | | pasang manual | berkas dan LaunchAgent |
 
 ## Mac baru
 1. Buka Terminal dan tempel baris di bawah daftar ini. Baris itu memeriksa Mac, mengunduh MacPanel ke `~/MacPanel/server/panel`, lalu menjalankan pemasangnya. Panelnya sendiri diunduh siap pakai dari halaman rilis, jadi Go, Node, dan pnpm tidak diperlukan.
-2. Bila Homebrew belum ada, Anda ditanya apakah ingin memasangnya. Jawab `y`: pemasang resminya meminta kata sandi Mac sendiri dan sekaligus memasang Command Line Tools. Sesudah itu jalankan perintah "Next steps" yang dicetaknya supaya `brew` dan `lab` dikenal di Terminal.
+2. Bila Homebrew belum ada, Anda ditanya apakah ingin memasangnya. Jawab `y`: pemasang resminya meminta kata sandi Mac sendiri dan sekaligus memasang Command Line Tools. Sesudah itu jalankan perintah "Next steps" yang dicetaknya supaya `brew` dan `macpanel` dikenal di Terminal.
 3. Pemasang menampilkan rencananya. Tidak ada yang dipasang sebelum Anda menjawab `y`.
 4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Tanpa pertanyaan: tambahkan ` -- --yes --with recommended --php 8.4 --db pgsql` di akhir baris. Homebrew tetap ditanyakan.
 5. Pemasang berbahasa Inggris dan diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
-6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
+6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `macpanel setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
 
 Baris untuk langkah 1:
 ```
@@ -2457,10 +2457,10 @@ Situs, database, akun, dan berkas konfigurasi yang Anda ubah tidak disentuh. Pan
 
 **Tingkat 2** (aplikasi dihentikan): sama seperti di atas, lalu nyalakan yang Anda perlukan. Datanya masih ada dan dipakai lagi, tidak dibuat ulang.
 ```
-lab setup db mariadb            # begitu juga mysql, pgsql
-lab service start php-8.4       # begitu juga redis, mailpit
-lab app install docker          # hanya memasang lagi LaunchAgent-nya
-lab setup workers               # worker dan cron yang disimpan saat uninstall
+macpanel setup db mariadb            # begitu juga mysql, pgsql
+macpanel service start php-8.4       # begitu juga redis, mailpit
+macpanel app install docker          # hanya memasang lagi LaunchAgent-nya
+macpanel setup workers               # worker dan cron yang disimpan saat uninstall
 ```
 Blokir port dilepas di tingkat ini: pasang lagi di **Sistem > Firewall & port**. Uptime Kuma tanpa Docker dan Adminer tidak punya pemasang di panel; LaunchAgent Uptime Kuma ada di `config.tar.gz` pada backup.
 
@@ -2484,7 +2484,7 @@ Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: pa
 5. Centang situs, database, worker, dan cron yang diinginkan. Yang belum bisa dipilih menyebut sebabnya, misalnya PHP 8.2 belum terpasang, dengan tautan ke halaman pemasangannya. Bila backup tidak mencatat sebuah database milik situs mana, panel bertanya.
 6. Tekan **Lihat rencana**, baca, lalu **Pulihkan**. Hasilnya tampil per situs: berhasil, perlu tindakan, atau gagal di langkah mana dan apa yang harus dilakukan. Satu situs yang gagal tidak menghentikan yang lain. Menjalankannya lagi melewati yang sudah selesai.
 7. Buka tiap situs dan periksa. Setelah itu nyalakan worker dan cron satu per satu di **Worker dan cron**, tombol **Nyalakan**. Semuanya dipulihkan dalam keadaan mati supaya antrean dan email tidak langsung berjalan.
-8. Tailscale: `lab tailscale install --apply`, `tailscale up`, lalu buka **Sistem > DNS**. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
+8. Tailscale: `macpanel tailscale install --apply`, `tailscale up`, lalu buka **Sistem > DNS**. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
 9. Percayai sertifikat baru di setiap perangkat; CA lama sengaja tidak ada di backup.
 10. Terakhir, pilih lokasi backup. Backup Mac lama di folder yang sama ikut dihitung dalam retensi, jadi pindahkan dulu bila ingin disimpan.
 
@@ -2499,14 +2499,14 @@ Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: pa
 
 ### Dari Terminal
 ```
-lab restore list                             # backup di semua disk yang terpasang
-lab restore check <folder> --key-stdin < kunci-age.txt
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin < kunci-age.txt         # rencana saja
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < kunci-age.txt
+macpanel restore list                             # backup di semua disk yang terpasang
+macpanel restore check <folder> --key-stdin < kunci-age.txt
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin < kunci-age.txt         # rencana saja
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < kunci-age.txt
 ```
 
 ### Yang masih manual
-- Paket Homebrew lain: `lab restore plan <folder>` membandingkan, `lab restore packages <folder> --yes` memasang versi terbarunya. Aplikasi Mac hanya ikut dengan `--casks`.
+- Paket Homebrew lain: `macpanel restore plan <folder>` membandingkan, `macpanel restore packages <folder> --yes` memasang versi terbarunya. Aplikasi Mac hanya ikut dengan `--casks`.
 - php.ini, my.cnf, dan LaunchAgent lain ada di `config.tar.gz`. Bongkar ke folder terpisah, bandingkan, lalu salin yang Anda perlukan: `mkdir ~/lama && tar -xzf config.tar.gz -C ~/lama`.
 - Folder tambahan ada di `folders.tar.gz`. Ambil lewat **Jelajahi** di halaman Backup, atau `tar -xzf folders.tar.gz -C ~/lama`.
 - Koneksi proxy ada di arsip rahasia. Volume Docker tidak ada di backup.

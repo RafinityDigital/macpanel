@@ -1,4 +1,4 @@
-"""lab restore: the archive counts as untrusted. Every security rule has a test that tries to break it."""
+"""macpanel restore: the archive counts as untrusted. Every security rule has a test that tries to break it."""
 
 import hashlib
 import io

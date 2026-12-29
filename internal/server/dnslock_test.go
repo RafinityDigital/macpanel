@@ -9,7 +9,7 @@ import (
 
 const fakeDNS = `case "$1 $2" in
 "dns status") printf '{"state":"open","version":"","brew":"2.93","tailnet":"100.64.0.9","update":[],"plan":{"tlds":["lab"],"answer":"100.64.0.9","listen":["127.0.0.1","100.64.0.9"],"servers":[]},"old_address":"","problem":""}';;
-"dns lock"|"dns unlock") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK: $2, pw=$line";;
+"dns lock"|"dns unlock") if [ "$line" = "salah" ]; then echo "macpanel: password sudo salah" >&2; exit 3; fi; echo "OK: $2, pw=$line";;
 *) echo "ok $1 $2";;
 esac`
 

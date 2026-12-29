@@ -1,4 +1,4 @@
-// Package netmon: the connectivity of the machine (Tailscale, internet, DNS). The data comes from `lab sys net`, is validated again here, kept for 7 days and
+// Package netmon: the connectivity of the machine (Tailscale, internet, DNS). The data comes from `macpanel sys net`, is validated again here, kept for 7 days and
 // turned into alerts. An alert appears only after several failed samples in a row: one lost packet must not cause panic, but a 3 minute outage must show.
 package netmon
 
@@ -49,7 +49,7 @@ type DNS struct {
 	MS   *float64 `json:"ms"`
 }
 
-// Snapshot mirrors the output of `lab sys net`.
+// Snapshot mirrors the output of `macpanel sys net`.
 type Snapshot struct {
 	At        int64      `json:"at"`
 	Tailscale *Tailscale `json:"tailscale"`
@@ -143,10 +143,10 @@ func fetchLab(a *core.App) (Snapshot, error) {
 	var s Snapshot
 	res := a.RunLabTimeout([]string{"sys", "net", "--dns-name", "panel." + a.TLD}, "", 30*time.Second)
 	if res.Code != 0 || res.TimedOut {
-		return s, errors.New("lab sys net gagal")
+		return s, errors.New("macpanel sys net gagal")
 	}
 	if err := json.Unmarshal([]byte(res.Out), &s); err != nil {
-		return s, errors.New("keluaran lab sys net bukan JSON")
+		return s, errors.New("keluaran macpanel sys net bukan JSON")
 	}
 	return s, nil
 }

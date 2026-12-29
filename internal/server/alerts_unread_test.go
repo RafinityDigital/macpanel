@@ -15,7 +15,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// Redis is down; while the file `rusak` exists, `lab service list` itself fails.
+// Redis is down; while the file `rusak` exists, `macpanel service list` itself fails.
 const redisDown = `case "$1 $2" in "service list") [ -f "$(dirname "$0")/rusak" ] && exit 1; [ -f "$(dirname "$0")/hidup" ] && s=running || s=stopped; printf '[{"id":"redis","label":"Redis","state":"%s","installed":true,"ctl":true,"optional":false}]' $s;; *) echo ok;; esac`
 
 // alertIDs: the active alerts after time moved forward by d.

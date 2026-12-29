@@ -1,4 +1,4 @@
-"""Updates of the apps from the Docker catalog (`lab update apply docker:<id>`).
+"""Updates of the apps from the Docker catalog (`macpanel update apply docker:<id>`).
 
 The new version is built or downloaded while the old one keeps running. Only then the containers stop, their data is copied, and the new version starts. When it
 does not answer, code, image and data go back to how they were. A journal in the marker of the app lets the next run finish that after a power cut.
@@ -49,7 +49,7 @@ def installed(m):
 
 
 def items():
-    """(rows for `lab update check`, apps whose versions could not be read)."""
+    """(rows for `macpanel update check`, apps whose versions could not be read)."""
     rows, errors = [], []
     for m in da.manifests().values():
         mk = installed(m)

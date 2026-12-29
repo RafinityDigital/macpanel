@@ -31,7 +31,7 @@ export const uninstallLang = () => (currentLang() === "id" ? "" : " --lang en");
 
 /** Commands: first the plan (safe, without --apply), then the run. */
 export function planCommand(id: LevelId, backupDir = "~/Backups-macpanel"): string {
-  return `lab uninstall --level ${id}${id === 3 ? ` --backup-dir ${backupDir}` : ""}${uninstallLang()}`;
+  return `macpanel uninstall --level ${id}${id === 3 ? ` --backup-dir ${backupDir}` : ""}${uninstallLang()}`;
 }
 
 export function applyCommand(id: LevelId, backupDir = "~/Backups-macpanel"): string {

@@ -175,11 +175,11 @@ func Backups(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	res := a.RunLab([]string{"backup", "list"}, "")
 	var l struct {
 		Backups []BackupRow `json:"backups"`
-		// Locations/Active: the locations (internal + readable disks + those used before) and the active one, passed on from `lab backup list`.
+		// Locations/Active: the locations (internal + readable disks + those used before) and the active one, passed on from `macpanel backup list`.
 		Locations []map[string]any `json:"locations"`
 		Active    string           `json:"active"`
 		Offsite   bool             `json:"offsite"`
-		// OffsiteInfo is passed on unchanged from `lab backup list` (configured, ok, error, ...).
+		// OffsiteInfo is passed on unchanged from `macpanel backup list` (configured, ok, error, ...).
 		OffsiteInfo map[string]any `json:"offsite_info,omitempty"`
 	}
 	if res.Code != 0 || !core.ParseLabJSON(res.Out, &l) {
@@ -212,7 +212,7 @@ func BackupRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 
 var bkNameRE = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}$`)
 
-// bkLocRE: a backup location = "internal" or a folder below /Volumes/<disk> (at most 4 levels). `lab backup loc set` validates it again.
+// bkLocRE: a backup location = "internal" or a folder below /Volumes/<disk> (at most 4 levels). `macpanel backup loc set` validates it again.
 var bkLocRE = regexp.MustCompile(`^(internal|/Volumes/[A-Za-z0-9._@+ -]{1,80}(/[A-Za-z0-9._@+ -]{1,80}){0,3})$`)
 
 func bkLocOK(p string) bool {
@@ -231,7 +231,7 @@ const bkMoveMax = 10
 
 var bkTimeRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
-// bkPathRE: a path inside the archive. `lab backup extract` matches it LITERALLY (tarfile, not a glob), so parentheses, square brackets, and % (e.g. "(main)",
+// bkPathRE: a path inside the archive. `macpanel backup extract` matches it LITERALLY (tarfile, not a glob), so parentheses, square brackets, and % (e.g. "(main)",
 // "[id]") are safe. Still rejected: control characters, shell and glob metacharacters (; $ ` | < > \ " * ?). A leading "-" is rejected so that it is not read
 // as an option.
 var bkPathRE = regexp.MustCompile("^[^\\x00-\\x1f\\x7f;$`|<>\\\\\"*?]{1,300}$")
@@ -415,7 +415,7 @@ func BackupMove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 }
 
 // BackupLocationForget: forgets a location whose disk is no longer used (removes it from the catalog; the content of the disk is not touched). Only for an
-// external disk that is not mounted and is not the active location; `lab backup loc forget` checks all of this again.
+// external disk that is not mounted and is not the active location; `macpanel backup loc forget` checks all of this again.
 func BackupLocationForget(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{ Loc string }
 	if !core.DecodeJSON(w, r, &in) {

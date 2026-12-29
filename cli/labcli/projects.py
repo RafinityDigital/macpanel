@@ -129,7 +129,7 @@ def mise_x(kind, rv, *cmd):
 
 
 def proxy_env(env):
-    """A copy of env with the registry pointed at the resuming proxy when that is enabled and healthy (lab proxy enable)."""
+    """A copy of env with the registry pointed at the resuming proxy when that is enabled and healthy (macpanel proxy enable)."""
     from labcli.regproxy import env_overrides
 
     return {**(env or {}), **env_overrides()}
@@ -170,7 +170,7 @@ def new_name(n, what="nama", pat=r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", hint="")
 
 
 def has_worker(n):
-    """The worker with exactly this name. `lab worker status api` also matches "api-2" (the --procs group), but that one can belong to another project."""
+    """The worker with exactly this name. `macpanel worker status api` also matches "api-2" (the --procs group), but that one can belong to another project."""
     return worker.plist_path("worker", n).exists() or worker.disabled_path("worker", n).exists()
 
 
@@ -277,8 +277,8 @@ def app_project(a):
         need(lab(*wargs), "worker")
         code = wait_http(port)
         if code is None:
-            die(f"aplikasi tidak menjawab di 127.0.0.1:{port}; lihat log: lab worker logs {n}")
+            die(f"aplikasi tidak menjawab di 127.0.0.1:{port}; lihat log: macpanel worker logs {n}")
         print(f"aplikasi menjawab HTTP {code} di 127.0.0.1:{port}", flush=True)
         print("== daftarkan situs ==", flush=True)
         need(lab("site", "add", n, str(port)), "tambah situs")
-    print(f"OK: {kind} terpasang di {dest}, berjalan di 127.0.0.1:{port}. Buka https://{n}.{tld()}. Mulai ulang: lab worker restart {n}")
+    print(f"OK: {kind} terpasang di {dest}, berjalan di 127.0.0.1:{port}. Buka https://{n}.{tld()}. Mulai ulang: macpanel worker restart {n}")

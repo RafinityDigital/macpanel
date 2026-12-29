@@ -16,7 +16,7 @@ if [ -f "$DEST_CONF" ]; then BACKUP_DIR=$(sed -n 's/^BACKUP_DIR=\(\/Volumes\/.*\
 LASTJSON="$HOME/.config/macminiops/backup-last.json"
 # A failed run must not hide that there is a good backup: automatic updates go by the last one that worked.
 GOODJSON="$HOME/.config/macminiops/backup-good.json"
-# `lab update apply` asks for a backup with BACKUP_PURPOSE=update. It has its mark in its own manifest, takes no turn of the schedule, and has a retention of
+# `macpanel update apply` asks for a backup with BACKUP_PURPOSE=update. It has its mark in its own manifest, takes no turn of the schedule, and has a retention of
 # its own, so that a few updates in a row do not push out the ordinary backups.
 PURPOSE=""
 [ -n "${BACKUP_FORCE:-}" ] && [ "${BACKUP_PURPOSE:-}" = update ] && PURPOSE=update
@@ -48,11 +48,11 @@ fi
 if [ -d "$ROOTDIR" ] && ! ls "$ROOTDIR" >/dev/null 2>&1; then
   keep_good
   printf '{"ok":false,"loc":"%s","at":%s,"error":"macOS menolak akses ke lokasi backup"}\n' "$BACKUP_DIR" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"
-  echo "GAGAL: macOS menolak akses ke $ROOTDIR. Jalankan backup dari panel, atau perbaiki jadwalnya: lab setup upgrade"
+  echo "GAGAL: macOS menolak akses ke $ROOTDIR. Jalankan backup dari panel, atau perbaiki jadwalnya: macpanel setup upgrade"
   exit 4
 fi
 if [ -f "$CONF" ]; then K=$(sed -n 's/^KEEP=\([0-9]\{1,3\}\)$/\1/p' "$CONF" | head -1); [ -n "$K" ] && [ "$K" -ge 1 ] && KEEP=$K; fi
-# Automatic schedule (not a manual `lab backup run`, which sends BACKUP_FORCE=1): respect ENABLED and EVERY_DAYS
+# Automatic schedule (not a manual `macpanel backup run`, which sends BACKUP_FORCE=1): respect ENABLED and EVERY_DAYS
 if [ -z "${BACKUP_FORCE:-}" ]; then
   EN=""; EV=""
   if [ -f "$CONF" ]; then
@@ -86,14 +86,14 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   while [ -z "${BACKUP_FORCE:-}" ] && [ -f "$LOCK/update" ] && lock_live; do sleep 5; done
   if lock_live; then
     echo "backup lain sedang berjalan; dilewati"
-    [ -n "${BACKUP_FORCE:-}" ] && exit 5   # asked for by a person or `lab uninstall`: there is no new backup, so this is not a success
+    [ -n "${BACKUP_FORCE:-}" ] && exit 5   # asked for by a person or `macpanel uninstall`: there is no new backup, so this is not a success
     exit 0
   fi
   rm -rf "$LOCK"; mkdir "$LOCK"
 fi
 echo $$ > "$LOCK/pid"
 if [ -n "$PURPOSE" ]; then : > "$LOCK/update"
-else date +%s > "$HOME/.config/macminiops/backup-attempt" 2>/dev/null || true; fi   # read by `lab backup catchup`: this slot has been tried
+else date +%s > "$HOME/.config/macminiops/backup-attempt" 2>/dev/null || true; fi   # read by `macpanel backup catchup`: this slot has been tried
 # No `trap EXIT`: bash returns status 0 from the trap when the script dies because `.` db.env failed (a failure looks like a success). A lock left behind by a
 # failure is cleaned up by the next run (its PID is dead).
 
@@ -103,17 +103,17 @@ OUT="$MP/backup/.work/$TS"
 find "$MP/backup/.work" -maxdepth 1 -mindepth 1 -type d -mtime +3 -exec rm -rf {} + 2>/dev/null || true
 mkdir -p "$OUT"; chmod 700 "$MP/backup" "$OUT"; [ -d "$MP/backup/staging" ] && chmod 700 "$MP/backup/staging"; [ -d "$MP/backup/.work" ] && chmod 700 "$MP/backup/.work"
 
-# Offsite destination + age public key (lab backup dest set ...). A file separate from backup.conf.
+# Offsite destination + age public key (macpanel backup dest set ...). A file separate from backup.conf.
 OFFSITE_DIR=""; AGE_RECIPIENT=""
 if [ -f "$DEST_CONF" ]; then
   OFFSITE_DIR=$(sed -n 's/^OFFSITE_DIR=\(\/Volumes\/.*\)$/\1/p' "$DEST_CONF" | head -1)
   AGE_RECIPIENT=$(sed -n 's/^AGE_RECIPIENT=\(age1[0-9a-z]*\)$/\1/p' "$DEST_CONF" | head -1)
 fi
 
-LAB="$(cd "$(dirname "$0")" && pwd)/lab"
+LAB="$(cd "$(dirname "$0")" && pwd)/macpanel"; [ -e "$LAB" ] || LAB="${LAB%/*}/lab"   # this script can be newer than that link, for a moment during an update from 1.9.x
 lab_bin() { "$LAB" db active "$1" bin; }
 # db.env from an old backup can name an engine that has not been reinstalled on this Mac yet. It is skipped only when the program AND its data are missing;
-# otherwise it must be tried, also when `lab` cannot answer: "unknown" is not "not installed".
+# otherwise it must be tried, also when `macpanel` cannot answer: "unknown" is not "not installed".
 have_db() {
   [ -n "$1" ] || return 1
   local bin data
@@ -296,8 +296,8 @@ fi
 printf '{"ok":true,"loc":"%s","name":"%s","started":%s,"at":%s,"unread":%s,"skipped":[%s],"purpose":"%s"}\n' "${BACKUP_DIR:-internal}" "$TS" "$T0" "$(date +%s)" "$UNREAD" "$SKIPJSON" "$PURPOSE" > "$LASTJSON"; chmod 600 "$LASTJSON"
 
 # Retention in the active location
-"$MP/server/scripts/lab" backup prune --auto || echo "peringatan: pembersihan otomatis gagal"
-"$MP/server/scripts/lab" backup list >/dev/null 2>&1 || true   # refresh the catalog
+"$LAB" backup prune --auto || echo "peringatan: pembersihan otomatis gagal"
+"$LAB" backup list >/dev/null 2>&1 || true   # refresh the catalog
 [ ${#FOLDERS[@]} -eq 0 ] || "$LAB" backup folders measure >/dev/null 2>&1 || true
 
 # Offsite: copy to the external disk, then verify the checksums. Failure = a loud warning, not silence.
@@ -306,7 +306,7 @@ if [ -n "$OFFSITE_DIR" ] && [ -z "$BACKUP_DIR" ]; then   # old offsite copy only
   VOL="/Volumes/$(echo "${OFFSITE_DIR#/Volumes/}" | cut -d/ -f1)"
   fail_off() { printf '{"ok":false,"dir":"%s","at":%s,"error":"%s"}\n' "$OFFSITE_DIR" "$(date +%s)" "$1" > "$LAST"; echo "PERINGATAN OFFSITE: $1"; }
   if ! grep -qF " on $VOL (" <<<"$(mount)"; then fail_off "disk $VOL tidak terpasang"
-  elif [ ! -d "$OFFSITE_DIR/macmini-backup" ]; then fail_off "folder macmini-backup tidak ada di $OFFSITE_DIR, jadi ini mungkin disk lain yang bernama sama. Bila disk ini benar: lab backup dest set --dir"
+  elif [ ! -d "$OFFSITE_DIR/macmini-backup" ]; then fail_off "folder macmini-backup tidak ada di $OFFSITE_DIR, jadi ini mungkin disk lain yang bernama sama. Bila disk ini benar: macpanel backup dest set --dir"
   elif ! copy_out "$OFFSITE_DIR/macmini-backup"; then fail_off "$COPYERR"
   else
     printf '{"ok":true,"name":"%s","dir":"%s","at":%s}\n' "$TS" "$OFFSITE_DIR" "$(date +%s)" > "$LAST"; chmod 600 "$LAST"

@@ -1,4 +1,4 @@
-"""`lab setup upgrade`: the nginx timeout of the panel site is replaced once, can be repeated, and is undone when nginx refuses."""
+"""`macpanel setup upgrade`: the nginx timeout of the panel site is replaced once, can be repeated, and is undone when nginx refuses."""
 
 import plistlib
 import subprocess
@@ -119,7 +119,7 @@ def test_a_rejected_panel_snippet_is_restored(released):
 
 @pytest.fixture
 def agents(site, tmp_path, monkeypatch):
-    """Four schedules as an old version installed them, and a fake panel binary."""
+    """Four schedules as they were installed while there was no panel binary: three by an old version, one by 1.10.0. And a fake binary."""
     import plistlib
 
     from labcli import autoupdate, backup, backupcatch, backuploc
@@ -132,7 +132,7 @@ def agents(site, tmp_path, monkeypatch):
         "backup": ("com.macminiops.backup", ["/bin/bash", f"{site.ops}/scripts/backup.sh"], (backup, "BK_PLIST")),
         "backup-mount": ("com.macminiops.backup-mount", ["/bin/bash", f"{site.ops}/scripts/backup.sh"], (backuploc, "MOUNT_PLIST")),
         "backup-catchup": ("com.macminiops.backup-catchup", [f"{site.ops}/scripts/lab", "backup", "catchup"], (backupcatch, "PLIST")),
-        "auto-update": ("com.macminiops.auto-update", ["/usr/bin/python3", f"{site.ops}/scripts/lab", "update", "auto", "tick"], None),
+        "auto-update": ("com.macminiops.auto-update", ["/usr/bin/python3", f"{site.ops}/scripts/macpanel", "update", "auto", "tick"], None),
     }
     files = {}
     for job, (label, args, target) in old.items():

@@ -33,8 +33,8 @@ var fakeDomain = `D=$(dirname "$0")
 case "$1 $2 $3" in
 "public domain status") cat "$D/domain.json";;
 "public status --json") cat "$D/public.json";;
-"public domain login") [ -f "$D/fail" ] && { echo "lab: gagal, buka ` + cfLogin + ` lagi" >&2; exit 1; }; echo "Buka tautan ini: ` + cfLogin + `";;
-*) [ -f "$D/fail" ] && { echo "lab: contoh.com belum memakai nameserver Cloudflare" >&2; exit 1; }; echo "OK: $*";;
+"public domain login") [ -f "$D/fail" ] && { echo "macpanel: gagal, buka ` + cfLogin + ` lagi" >&2; exit 1; }; echo "Buka tautan ini: ` + cfLogin + `";;
+*) [ -f "$D/fail" ] && { echo "macpanel: contoh.com belum memakai nameserver Cloudflare" >&2; exit 1; }; echo "OK: $*";;
 esac`
 
 type domainEnv interface {

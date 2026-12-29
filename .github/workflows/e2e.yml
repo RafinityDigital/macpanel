@@ -41,9 +41,9 @@ jobs:
       - name: Install from scratch
         run: ./install.sh --yes --build --with recommended --php "$PHP" --db "${DB%%,*}"
       - name: The other database engines
-        run: for e in ${DB//,/ }; do lab setup db "$e" --lang en; done
+        run: for e in ${DB//,/ }; do macpanel setup db "$e" --lang en; done
       - name: Local DNS (the sudo step that the installer prints)
-        run: lab dns lock
+        run: macpanel dns lock
       - name: Admin account with 2FA, and the backup key
         run: |
           umask 077
@@ -51,14 +51,14 @@ jobs:
           ~/MacPanel/server/panel/panel user add ci-admin --password-stdin < "$RUNNER_TEMP/password" > "$RUNNER_TEMP/account"
           brew install age
           age-keygen -o "$RUNNER_TEMP/age-key" 2> /dev/null
-          lab backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/age-key")"
+          macpanel backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/age-key")"
       - name: CRUD through the panel API
         run: python3 .github/e2e/crud.py --account-file "$RUNNER_TEMP/account" --password-file "$RUNNER_TEMP/password" --age-key-file "$RUNNER_TEMP/age-key" --db "$DB" --php "$PHP"
       - name: The audit chain is intact after all of that
         run: ~/MacPanel/server/panel/panel audit verify
       - name: Remove only the panel (level 1), sites and workers keep running
         run: |
-          lab uninstall --level 1 --apply --yes --lang en
+          macpanel uninstall --level 1 --apply --yes --lang en
           if curl -fsS -m 5 http://127.0.0.1:9100/healthz; then echo 'the panel still answers'; exit 1; fi  # set -e ignores a `!` in the middle of a script
           curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve stays.lab:443:127.0.0.1 https://stays.lab/ | grep '^stays '
           a=$(wc -l < ~/MacPanel/wwwroot/tasks/stays.log); sleep 5
@@ -71,7 +71,7 @@ jobs:
       - name: Remove everything (level 3) with a final backup
         timeout-minutes: 15
         run: |
-          lab uninstall --level 3 --apply --lang en --backup-dir "$RUNNER_TEMP/final" --confirm-host "$(hostname -s)"
+          macpanel uninstall --level 3 --apply --lang en --backup-dir "$RUNNER_TEMP/final" --confirm-host "$(hostname -s)"
           cd "$RUNNER_TEMP"/final/macpanel-final-*
           test -s MANIFEST.json
           tar -tzf wwwroot.tar.gz | grep 'stays/index.html'
@@ -81,5 +81,5 @@ jobs:
       - name: Logs when something failed
         if: failure()
         run: |
-          lab setup check --lang en || true
+          macpanel setup check --lang en || true
           tail -50 ~/Library/Logs/panel.log /opt/homebrew/var/log/nginx/error.log || true

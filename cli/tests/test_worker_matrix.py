@@ -1,8 +1,8 @@
-"""Matrix of lab worker / lab job: every kind of schedule x type of program x PHP/non-PHP, run through the real CLI dispatch.
+"""Matrix of macpanel worker / macpanel job: every kind of schedule x type of program x PHP/non-PHP, run through the real CLI dispatch.
 
 Goal: the same as test_service_matrix.py. The branches per kind (worker KeepAlive vs job; --every/--at/--cron boot/interval/calendar; shell script vs command
 vs URL; with/without --php) must not crash in any combination. The full flow per combination: add -> list -> status -> logs -> restart -> remove. launchctl and
-plutil are fakes (subprocess of the worker module is replaced); all folders (LaunchAgents, logs, scripts, wwwroot) are in tmp_path. Note: `lab worker` has no
+plutil are fakes (subprocess of the worker module is replaced); all folders (LaunchAgents, logs, scripts, wwwroot) are in tmp_path. Note: `macpanel worker` has no
 start/stop; restart uses `launchctl kickstart -k` and remove uses `bootout`.
 """
 

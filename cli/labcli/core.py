@@ -1,5 +1,6 @@
 """Shared foundation: paths, environment, die/sh/stream/lab, site validators. Does not import domain modules."""
 
+import contextlib
 import functools
 import os
 import re
@@ -125,7 +126,16 @@ def du_kb(path, timeout=40):
 APPS_DIR = ROOT / "wwwroot"
 
 
-LABBIN = str(OPS / "scripts/lab")
+LABBIN = str(OPS / "scripts/macpanel")
+OLDBIN = str(OPS / "scripts/lab")  # the name before 1.10.0. The file stays: older versions call it while they update themselves, and so do tasks of the user
+
+
+def link_command():
+    """The code can be newer than the links next to it: for a moment during an update from 1.9.x, and after a `git pull` without install.sh. What is started
+    from here would then not find its own command."""
+    if not os.path.lexists(LABBIN) and os.path.exists(OLDBIN):
+        with contextlib.suppress(OSError):  # somebody else made it just now, or the folder cannot be written
+            os.symlink(os.readlink(OLDBIN) if os.path.islink(OLDBIN) else "lab", LABBIN)
 
 
 CHILD_GRACE = 15  # seconds; shorter than StopGrace in internal/core/runner.go, after which the panel ends the whole group
@@ -208,7 +218,7 @@ def tail_file(path, n, limit=1 << 20):
 
 
 def called(argv0):
-    """The name for help and error texts. `lab` is the old name of the same program; the panel and its schedules call it and look for "lab: " in its output."""
+    """The name for help and error texts: `lab` when somebody still calls it by that name. The panel knows both in front of a refusal (internal/core/cliname.go)."""
     return "lab" if os.path.basename(argv0) == "lab" else "macpanel"
 
 

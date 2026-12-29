@@ -1,6 +1,6 @@
-"""lab laravel detect: Laravel projects served by nginx, plus suggestions for the scheduler cron and the queue worker.
+"""macpanel laravel detect: Laravel projects served by nginx, plus suggestions for the scheduler cron and the queue worker.
 
-Read-only. It creates nothing; use the existing `lab job add` / `lab worker add` for that.
+Read-only. It creates nothing; use the existing `macpanel job add` / `macpanel worker add` for that.
 Only one value is read from .env (QUEUE_CONNECTION); the rest is never touched or printed.
 """
 
@@ -166,7 +166,7 @@ def projects():
             )
         )
     for r in res:
-        # the task name must pass the rules of lab worker/job; otherwise it is empty (the UI does not offer to create it)
+        # the task name must pass the rules of macpanel worker/job; otherwise it is empty (the UI does not offer to create it)
         for part in (r["schedule"], r["queue"]):
             if not TASK_NAME_RE.match(part["name"]):
                 part["name"] = ""

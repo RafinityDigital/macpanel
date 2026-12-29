@@ -19,7 +19,7 @@ func TestRunJobRunsOnlyKnownJobsAndKeepsTheExitCode(t *testing.T) {
 	}
 	out := filepath.Join(root, "out")
 	put("backup.sh", "echo \"${BACKUP_ON_MOUNT:-jadwal}\" >> '"+out+"'\nexit 4\n")
-	put("lab", "echo \"$*\" >> '"+out+"'\n")
+	put("macpanel", "echo \"$*\" >> '"+out+"'\n")
 	if got := runJob(root, "backup"); got != 4 {
 		t.Fatalf("the exit code of backup.sh should be passed on, got %d", got)
 	}

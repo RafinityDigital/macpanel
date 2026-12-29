@@ -133,3 +133,18 @@ def test_agent_logs_are_rotated_but_the_tor_progress_log_is_kept(tmp_path):
     for f in big:
         assert f.stat().st_size == 0 and len(list(f.parent.glob(f.name + ".*.gz"))) == 1, f.name
     assert tor.stat().st_size == 3 * 1024 * 1024
+
+
+@pytest.mark.macos
+def test_an_archive_is_only_for_the_owner(tmp_path):
+    """A slow query log holds values from the databases, and /opt/homebrew/var/mariadb can be opened by every account of the Mac."""
+    d = tmp_path / "brew/var/mariadb"
+    d.mkdir(parents=True)
+    log, before = d / "macpanel-slow.log", d / "macpanel-slow.log.20260101-000000.gz"
+    log.write_text(lines(1000))
+    before.write_bytes(b"x")
+    before.chmod(0o644)
+    rotate(tmp_path)
+    archives = list(d.glob("*.gz"))
+    assert len(archives) == 2 and log.stat().st_size == 0
+    assert [oct(f.stat().st_mode & 0o777) for f in archives] == ["0o600", "0o600"]

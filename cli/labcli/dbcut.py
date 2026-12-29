@@ -127,7 +127,7 @@ def _switch(drv, target, workdir, log, settle):
                         errs.append(f"{name}: {e2}")
         if errs:
             log("PERHATIAN pemulihan tidak sempurna: " + "; ".join(errs))
-        raise sw.SwitchError(why + (" | pemulihan: " + "; ".join(errs) + f". Jalankan: lab db recover {eng} --yes" if errs else " | sumber dipulihkan")) from e
+        raise sw.SwitchError(why + (" | pemulihan: " + "; ".join(errs) + f". Jalankan: macpanel db recover {eng} --yes" if errs else " | sumber dipulihkan")) from e
 
 
 def freeze_inst(s):

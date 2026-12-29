@@ -1,4 +1,4 @@
-"""Database matrix by engine: MariaDB (3306), MySQL 8.4 (3307), PostgreSQL (5432) x all `lab db` commands, through the real CLI dispatch.
+"""Database matrix by engine: MariaDB (3306), MySQL 8.4 (3307), PostgreSQL (5432) x all `macpanel db` commands, through the real CLI dispatch.
 
 Purpose: the is_my()/pgsql branches in db.py, dbcore.py, dbusers.py must not crash or mix up the port/binary/password on any engine. The database servers are
 faked at the subprocess level (mariadb/mysql/psql/dump are never run): the fake checks that every command uses the port of its engine and the right password,

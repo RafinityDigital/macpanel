@@ -46,7 +46,7 @@ func FoldersBrowse(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 
 // labSays: the reason that lab gave, or the fallback when there is none that can be shown.
 func labSays(out, fallback string) string {
-	msg := strings.TrimSpace(strings.TrimPrefix(core.Scrub(out), "lab:"))
+	msg, _ := core.CutName(core.Scrub(out))
 	if msg == "" || len(msg) > 300 {
 		return fallback
 	}

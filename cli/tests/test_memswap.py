@@ -1,4 +1,4 @@
-"""lab mem swap: parsing of top/ps/launchctl and classification of what holds swap, with a fake runner (no real processes)."""
+"""macpanel mem swap: parsing of top/ps/launchctl and classification of what holds swap, with a fake runner (no real processes)."""
 
 import json
 

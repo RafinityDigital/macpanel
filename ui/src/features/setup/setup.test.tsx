@@ -80,7 +80,7 @@ describe("Start here card", () => {
   });
 
   it("leaves out engines that are down, because the headline below already names them", async () => {
-    gets[CHECK] = setup([row("redis", "todo", false, "lab service start redis"), row("site", "todo", false)]);
+    gets[CHECK] = setup([row("redis", "todo", false, "macpanel service start redis"), row("site", "todo", false)]);
     render(<StartCard />);
     expect(await screen.findAllByRole("listitem")).toHaveLength(1);
     expect(document.body.textContent).toContain(t("setup.card.desc", { n: 1 }));
@@ -130,8 +130,8 @@ describe("Installation health", () => {
       row("nginx_conf", "must", false, "nginx -t", "[emerg] baris 3"),
       row("ca", "todo", false, "mkcert -install"),
       row("dns", "todo", false, "sudo mkdir -p /etc/resolver"),
-      row("mise", "todo", false, "lab setup mise"),
-      row("redis", "opt", false, "lab setup redis", "opsional"),
+      row("mise", "todo", false, "macpanel setup mise"),
+      row("redis", "opt", false, "macpanel setup redis", "opsional"),
       row("php", "todo", true),
     ]);
     render(<SetupHealth />);
@@ -167,7 +167,7 @@ describe("Installation health", () => {
     expect(posts).toEqual([{ url: "/api/setup/card", body: { hidden: false } }]);
   });
 
-  it.each(["sudo mkdir -p /etc/resolver", "mkcert -install", "lab dns lock"])("warns that the Mac password will be asked for: %s", async (cmd) => {
+  it.each(["sudo mkdir -p /etc/resolver", "mkcert -install", "macpanel dns lock"])("warns that the Mac password will be asked for: %s", async (cmd) => {
     gets[CHECK] = setup([row("dns", "todo", false, cmd)]);
     render(<SetupHealth />);
     expect(await screen.findByText(t("setup.cmd.sudo"))).toBeTruthy();
@@ -175,7 +175,7 @@ describe("Installation health", () => {
   });
 
   it("does not offer to show the card again when it would be empty", async () => {
-    gets[CHECK] = setup([row("mysql", "todo", false, "lab service start mysql")], { hidden: true });
+    gets[CHECK] = setup([row("mysql", "todo", false, "macpanel service start mysql")], { hidden: true });
     render(<SetupHealth />);
     expect(await screen.findByText("Mysql butir")).toBeTruthy();
     expect(screen.queryByRole("button", { name: t("setup.card.show") })).toBeNull();

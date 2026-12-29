@@ -1,6 +1,6 @@
 """Lists and limits that are written twice, in the panel (Go, UI) and in lab (Python, bash), must be the same. The panel refuses first and lab refuses again,
 so a difference of one name or one number means an action that looks accepted and then fails, or one that only one of the two doors lets through.
-History: site names of 31-40 characters were accepted by the panel but refused by `lab deploy` and `lab public`.
+History: site names of 31-40 characters were accepted by the panel but refused by `macpanel deploy` and `macpanel public`.
 """
 
 import re

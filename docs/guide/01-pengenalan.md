@@ -75,7 +75,7 @@ Semua berada di bawah satu folder akar (bawaan `~/MacPanel`, dapat diganti denga
 | Folder | Isi |
 |---|---|
 | `wwwroot/<situs>` | Berkas setiap situs |
-| `server/` | Konfigurasi nginx, panel, skrip `lab`, aplikasi pendukung |
+| `server/` | Konfigurasi nginx, panel, skrip `macpanel`, aplikasi pendukung |
 | `backup/` | Dump database dan arsip backup |
 | `docs/` | Dokumentasi yang tampil di menu ini |
 

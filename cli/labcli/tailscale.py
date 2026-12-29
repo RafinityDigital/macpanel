@@ -1,7 +1,7 @@
-"""lab tailscale: status and installation of Tailscale (Homebrew formula + system daemon).
+"""macpanel tailscale: status and installation of Tailscale (Homebrew formula + system daemon).
 
 The panel and your SSH are reached through the tailnet, so the installation only prepares the package and the daemon. The login (tailscale up) opens a browser
-and is something you do yourself; it is never run from here. Without --apply only a plan. Removal: lab uninstall --level 4.
+and is something you do yourself; it is never run from here. Without --apply only a plan. Removal: macpanel uninstall --level 4.
 """
 
 import json
@@ -46,8 +46,8 @@ def plan_install(env):
 
 NEXT = [
     "Login ke Tailscale (membuka browser; hanya Anda yang bisa): tailscale up",
-    "Pastikan wildcard DNS *.<akhiran domain lokal> mengarah ke IP Tailscale baru: lab sys dns (IP berubah bila perangkat baru dibuat)",
-    "Cek: lab tailscale status",
+    "Pastikan wildcard DNS *.<akhiran domain lokal> mengarah ke IP Tailscale baru: macpanel sys dns (IP berubah bila perangkat baru dibuat)",
+    "Cek: macpanel tailscale status",
 ]
 
 
@@ -131,7 +131,7 @@ def find_cli():
 
 
 def devices(run=None):
-    """`lab tailscale devices`: the list of tailnet devices for the panel (the device name next to a session IP and in the allow list of the panel)."""
+    """`macpanel tailscale devices`: the list of tailnet devices for the panel (the device name next to a session IP and in the allow list of the panel)."""
     import subprocess
 
     from labcli.netcheck import ENV
@@ -191,7 +191,7 @@ def _service_cmd(a, env):
 
     plan = plan_service(env, a.tact)
     if not plan:
-        print(f"{PROG}: " + (IN_APP if env.app else "Tailscale tidak terpasang lewat Homebrew. Pasang dulu: lab tailscale install"), file=sys.stderr)
+        print(f"{PROG}: " + (IN_APP if env.app else "Tailscale tidak terpasang lewat Homebrew. Pasang dulu: macpanel tailscale install"), file=sys.stderr)
         return 1
     cuts = a.tact in ("stop", "down")
     print(f"Rencana: {plan[0]['desc']}")

@@ -1,4 +1,4 @@
-"""Driver for the REAL services of `lab db switch`: brew services (PostgreSQL, old MySQL) and launchd (MariaDB, new MySQL).
+"""Driver for the REAL services of `macpanel db switch`: brew services (PostgreSQL, old MySQL) and launchd (MariaDB, new MySQL).
 
 HONEST WARNING: the orchestration (dbcut.switch), freeze, migration and rollback were tested with real binaries in a sandbox. This module touches the
 `brew services` and `launchctl` of live services; the order of the commands and the editing of files were tested with fakes and with copies of the
@@ -155,7 +155,7 @@ class LiveDriver(dbcut.Driver):
             raise sw.SwitchError(f"{self.dst_formula} belum terpasang")
         self._prepare_files()
         if Path(self.dst_datadir).exists():
-            raise sw.SwitchError(f"{self.dst_datadir} sudah ada dan bukan cluster kosong; tidak ditimpa. Sisa percobaan yang terputus dibereskan oleh: lab db recover {self.eng} --yes")
+            raise sw.SwitchError(f"{self.dst_datadir} sudah ada dan bukan cluster kosong; tidak ditimpa. Sisa percobaan yang terputus dibereskan oleh: macpanel db recover {self.eng} --yes")
         d = sw.new_temp(self.eng, self.dst_ver, rootpw=self._src.rootpw)  # same root password as the source
         d.datadir = self.dst_datadir
         self.dst = d
@@ -392,7 +392,7 @@ def finish(eng, target):
 
 
 def cmd_switch(a):
-    """lab db switch <engine> <version> [--dry-run] --yes : switch the major version with frozen writes and automatic rollback."""
+    """macpanel db switch <engine> <version> [--dry-run] --yes : switch the major version with frozen writes and automatic rollback."""
     import sys
 
     from labcli.core import ROOT
@@ -414,7 +414,7 @@ def cmd_switch(a):
     if a.dry_run or not a.yes:
         print("(dry-run: tidak ada yang diubah)" if a.dry_run else "Tambahkan --yes untuk menjalankan.")
         sys.exit(0 if a.dry_run else 2)
-    with pkglock.hold(f"db switch {eng}"):  # `lab update` or an automatic update could restart the server that is being copied
+    with pkglock.hold(f"db switch {eng}"):  # `macpanel update` or an automatic update could restart the server that is being copied
         try:
             lock = take_lock()
         except sw.SwitchError as e:

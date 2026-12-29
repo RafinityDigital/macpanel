@@ -1,4 +1,4 @@
-"""Redis key browser (`lab redis info|scan|get|del`): binary values, odd key names, large databases, and a server that refuses.
+"""Redis key browser (`macpanel redis info|scan|get|del`): binary values, odd key names, large databases, and a server that refuses.
 
 `Cli` imitates redis-cli at the subprocess level; its behavior was recorded from redis-cli 8.12: without -e, a refusal by the server exits with code 0 and
 goes to stdout; --raw separates elements with newlines without quoting; --json gives one JSON value with raw bytes. The tests marked live confirm this with

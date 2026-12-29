@@ -1,4 +1,4 @@
-// Package diskclean: disk analysis, cleanup based on a catalog, and a memory summary. All work goes through `lab clean` and `lab mem`. The panel never sends
+// Package diskclean: disk analysis, cleanup based on a catalog, and a memory summary. All work goes through `macpanel clean` and `macpanel mem`. The panel never sends
 // paths: only ids of catalog entries, whose format is validated here and which the CLI checks again.
 package diskclean
 

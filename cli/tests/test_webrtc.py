@@ -1,4 +1,4 @@
-"""Tests for `lab webrtc`: only Firefox has a switch, old values are put back exactly. `defaults` is always a fake; the real preference files are untouched."""
+"""Tests for `macpanel webrtc`: only Firefox has a switch, old values are put back exactly. `defaults` is always a fake; the real preference files are untouched."""
 
 import plistlib
 import types

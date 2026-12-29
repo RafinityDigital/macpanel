@@ -1786,7 +1786,7 @@ func TestRealDBCycle(t *testing.T) {
 	}
 	o := testenv.NewOpsEnv(t, "x")
 	home, _ := os.UserHomeDir()
-	o.App.LabBin, o.App.Home, o.App.SitesDir = "/opt/homebrew/bin/lab", home, home+"/MacPanel/server/nginx/sites"
+	o.App.LabBin, o.App.Home, o.App.SitesDir = "/opt/homebrew/bin/macpanel", home, home+"/MacPanel/server/nginx/sites"
 	o.App.Timeout = 60e9
 	defer o.Post("/api/db/mysql/paneltest/drop", `{"confirm":"paneltest"}`) // safety net in case the test fails halfway
 	c, b := o.Post("/api/db", `{"name":"paneltest","engine":"mysql"}`)

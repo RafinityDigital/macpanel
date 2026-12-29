@@ -1,4 +1,4 @@
-"""lab audit: known security holes in the composer, npm and pnpm packages of the projects on this Mac.
+"""macpanel audit: known security holes in the composer, npm and pnpm packages of the projects on this Mac.
 
 Only the lock file is used, as a copy in an empty temporary folder: nothing of the project runs, nothing in it is written, and an address in its own composer.json
 or .npmrc is never contacted. What leaves this Mac is the names and versions of public packages, to Packagist and the npm registry, the same as with every install.

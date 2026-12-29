@@ -188,7 +188,7 @@ func (s *Store) JobsPage(p PageReq) (Page[JobRow], error) {
 }
 
 var (
-	reasonLab  = regexp.MustCompile(`^(lab: |GAGAL)`)
+	reasonLab  = regexp.MustCompile(`^(macpanel: |lab: |GAGAL)`) // lab: jobs from before 1.10.0
 	reasonNext = regexp.MustCompile(`^(PERINGATAN KERAS:|MASALAH:|Error:|error:|fatal:|mise ERROR)`)
 	ansiRE     = regexp.MustCompile("\x1b\\[[0-9;]*m")
 )

@@ -83,7 +83,7 @@ def test_a_running_job_is_waited_for(box, status):
 
 
 def test_a_job_started_while_the_release_is_applied_is_waited_for(box):
-    """`lab setup upgrade` can run for several minutes: a job that starts in the meantime must not be cut off either."""
+    """`macpanel setup upgrade` can run for several minutes: a job that starts in the meantime must not be cut off either."""
     tmp, db = box
     (tmp / "repo/cli/lab").write_text("#!/bin/bash\n/usr/bin/sqlite3 \"$HOME/.config/macminiops/panel/panel.db\" \"INSERT INTO jobs(action,status) VALUES('backup_run ','berjalan')\"\n")
     rc, out, log = deploy(tmp, SELESAI="1")

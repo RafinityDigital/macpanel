@@ -1,4 +1,4 @@
-/** Plan from GET /api/updates/plan (lab update plan --json). */
+/** Plan from GET /api/updates/plan (macpanel update plan --json). */
 export interface PlanRow {
   name: string;
   from: string;

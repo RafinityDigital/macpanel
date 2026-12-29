@@ -16,7 +16,7 @@ Dialognya menyebut besar unduhan (dibaca dari Homebrew), ruang disk, port, dan a
 
 Pemasangan berjalan di latar belakang dan mesinnya tampil begitu selesai. Kata sandi root dibuat acak. Data yang sudah ada tidak ditimpa. Bila berhenti di tengah, pesannya menyebut langkah terakhir; tekan **Pasang** lagi untuk melanjutkan.
 
-Dari Terminal: `lab setup db mariadb` (juga `mysql`, `pgsql`) dan `lab setup redis`.
+Dari Terminal: `macpanel setup db mariadb` (juga `mysql`, `pgsql`) dan `macpanel setup redis`.
 
 ## Menyambung dari aplikasi
 
@@ -39,9 +39,9 @@ Perlu diketahui:
 - Tombol ini selalu aktif, tetapi tetap meminta verifikasi ulang dan mengetik nama formula tujuan. **Buat backup dulu** (halaman Backup), sebaiknya ke disk eksternal.
 - Setelah pindah, MySQL berjalan lewat launchd (`com.macminiops.mysql`), bukan `brew services` lagi.
 
-Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `lab db recover` di Terminal. Tanpa `--yes` ia hanya mendiagnosis (kunci basi, penulisan masih terkunci, layanan mati, konfigurasi yang menunjuk versi baru, folder sisa). Dengan `--yes` ia memulihkan versi lama tanpa menghapus apa pun. Bila konfigurasi sudah menunjuk versi baru dan layanan **sedang menjawab**, ia sengaja tidak mengubah apa-apa dan meminta keputusan Anda, karena mengembalikan otomatis bisa menghilangkan data yang sudah ditulis di versi baru.
+Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `macpanel db recover` di Terminal. Tanpa `--yes` ia hanya mendiagnosis (kunci basi, penulisan masih terkunci, layanan mati, konfigurasi yang menunjuk versi baru, folder sisa). Dengan `--yes` ia memulihkan versi lama tanpa menghapus apa pun. Bila konfigurasi sudah menunjuk versi baru dan layanan **sedang menjawab**, ia sengaja tidak mengubah apa-apa dan meminta keputusan Anda, karena mengembalikan otomatis bisa menghilangkan data yang sudah ditulis di versi baru.
 
-Perintah terminalnya ada di bab Perintah lab (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
+Perintah terminalnya ada di bab Perintah macpanel (`macpanel db versions`, `macpanel db upgrade`, `macpanel db rehearse`, `macpanel db switch`).
 
 ## Membuat database
 Menu **Database** lalu **Buat database**. Panel membuat database dan satu pengguna dengan nama sama, serta kata sandi acak. Kata sandi disimpan di berkas kredensial proyek dan hanya bisa dilihat lewat tombol **Akses** setelah verifikasi ulang; opsional ditulis ke kunci `DB_*` di `.env` proyek.
@@ -95,13 +95,13 @@ Penelusur Redis di halaman Database memungkinkan mencari dan melihat kunci, sert
 Redis hanya mendengar di loopback, tetapi proses lain di mesin yang sama tetap bisa memakainya bila tanpa kata sandi. Untuk mewajibkan kata sandi, jalankan di Terminal:
 
 ```
-lab redis password status     # keadaan sekarang (tidak menampilkan kata sandi)
-lab redis password enable     # buat kata sandi acak, pasang di redis.conf, mulai ulang Redis
-lab redis password disable    # kembalikan seperti semula
+macpanel redis password status     # keadaan sekarang (tidak menampilkan kata sandi)
+macpanel redis password enable     # buat kata sandi acak, pasang di redis.conf, mulai ulang Redis
+macpanel redis password disable    # kembalikan seperti semula
 ```
 
 - Kata sandi disimpan di `~/.config/macminiops/redis.env` (izin 0600). Lihat dan salin sendiri dari berkas itu untuk aplikasi atau klien seperti DBeaver; jangan dikirim ke chat.
-- `lab redis` dan penelusur di panel memakainya otomatis; kata sandi tidak pernah muncul di argumen proses.
+- `macpanel redis` dan penelusur di panel memakainya otomatis; kata sandi tidak pernah muncul di argumen proses.
 - Aplikasi Anda yang memakai Redis harus diberi kata sandi itu (di Laravel: `REDIS_PASSWORD` pada `.env`). Aplikasi yang tidak memakai Redis (cache `array`, antrean `sync`, sesi `file`) tidak terpengaruh.
 - `enable` membuat cadangan `redis.conf` bertimestamp dan memverifikasi bahwa koneksi tanpa kata sandi ditolak; bila gagal, konfigurasi dikembalikan otomatis. Redis harus sedang berjalan, juga untuk `disable`. Bila `redis.conf` sudah memuat `requirepass` yang Anda atur sendiri, perintah berhenti tanpa mengubah apa pun.
 

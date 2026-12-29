@@ -16,7 +16,7 @@ var rsKey = "AGE-SECRET-KEY-1" + strings.Repeat("Q", 58)
 
 const fakeRestore = `case "$1 $2" in
 "restore list") printf '{"backups":[],"active":{"loc":"/Volumes/SSD - Ext","disk":"SSD - Ext","mounted":false},"running":false,"last":null}';;
-"restore show") if [ "$5" = "/Volumes/Lepas" ]; then echo "lab: disk Lepas tidak terpasang. Colokkan disknya, lalu coba lagi" >&2; exit 1; fi; printf '{"id":"x","sites":[]}';;
+"restore show") if [ "$5" = "/Volumes/Lepas" ]; then echo "macpanel: disk Lepas tidak terpasang. Colokkan disknya, lalu coba lagi" >&2; exit 1; fi; printf '{"id":"x","sites":[]}';;
 "restore apply") echo "Selesai: 1 berhasil, 1 gagal."; echo "kunci $line"; exit 3;;
 *) echo "ok $1 $2";;
 esac`

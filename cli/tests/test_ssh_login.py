@@ -1,4 +1,4 @@
-"""lab sys security: the ways to sign in over SSH are read in the order sshd uses. Only temporary files; the config of this machine is not touched."""
+"""macpanel sys security: the ways to sign in over SSH are read in the order sshd uses. Only temporary files; the config of this machine is not touched."""
 
 import json
 from types import SimpleNamespace

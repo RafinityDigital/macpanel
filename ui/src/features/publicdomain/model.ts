@@ -1,4 +1,4 @@
-import { matchServerText } from "../../serverText";
+import { cutName, matchServerText } from "../../serverText";
 
 /** GET /api/public/domain: the domain of the owner at Cloudflare and what is open on it. */
 export interface PublicDomain {
@@ -45,16 +45,16 @@ const outputOf = (r: unknown): string[] => {
   return typeof out === "string" ? out.split("\n").map((l) => l.trim()) : [];
 };
 
-/** `lab public domain set` refused a domain because it is not at Cloudflare: its nameservers now. null = refused for another reason. */
+/** `macpanel public domain set` refused a domain because it is not at Cloudflare: its nameservers now. null = refused for another reason. */
 export function otherNameservers(e: unknown): string[] | null {
   for (const line of outputOf((e as { data?: unknown } | null)?.data)) {
-    const m = matchServerText("lab.public.", line.replace(/^lab: /, ""));
+    const m = matchServerText("lab.public.", cutName(line));
     if (m?.key === "lab.public.not_at_cloudflare") return m.args.names.split(", ").filter(Boolean);
   }
   return null;
 }
 
-/** What `lab public domain remove` could not delete at Cloudflare. Only its answer tells: afterwards nothing is left that could remember it. */
+/** What `macpanel public domain remove` could not delete at Cloudflare. Only its answer tells: afterwards nothing is left that could remember it. */
 export const leftBehind = (r: unknown): string[] =>
   outputOf(r).flatMap((line) => {
     const m = matchServerText("jobsum.", line.replace(/^PERINGATAN: /, ""));

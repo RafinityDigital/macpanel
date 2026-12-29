@@ -18,7 +18,7 @@ def box(tmp_path):
 
 
 def open_public(box, name="toko", port=8450):
-    """The state after `lab public on`: the listener in nginx/public and the state, without a real tunnel."""
+    """The state after `macpanel public on`: the listener in nginx/public and the state, without a real tunnel."""
     text = (box.sites / f"{name}.conf").read_text()
     (box.ops / f"nginx/public/public-{name}.conf").write_text(public.build_conf(name, port, text).replace(public.GUARD_SERVER, f"include {box.ops}/nginx/guard/server[.]conf;"))
     d = box.home / ".config/macminiops/public"
@@ -72,7 +72,7 @@ def test_listener_of_a_vanished_site_is_closed_on_reload(box):
 
 
 def test_long_site_names_work_like_everywhere_else(box):
-    """A site name may have up to 40 characters; `lab public` and `lab deploy` used to stop at 30 with "invalid site name"."""
+    """A site name may have up to 40 characters; `macpanel public` and `macpanel deploy` used to stop at 30 with "invalid site name"."""
     n = "a" * 39 + "b"
     box.ok("site", "add", n, "3000")
     pub = open_public(box, n)

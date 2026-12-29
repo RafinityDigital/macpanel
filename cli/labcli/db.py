@@ -1,4 +1,4 @@
-"""lab db: create, drop, dump, restore and list databases (MariaDB, MySQL, PostgreSQL)."""
+"""macpanel db: create, drop, dump, restore and list databases (MariaDB, MySQL, PostgreSQL)."""
 
 import contextlib
 import gzip
@@ -507,7 +507,7 @@ def cmd_restore(a):
     n, eng = a.name, a.engine
     check_name(n)
     if not exists(eng, n):
-        die(f"database '{n}' belum ada; buat dulu: lab db create {n} --engine {eng}")
+        die(f"database '{n}' belum ada; buat dulu: macpanel db create {n} --engine {eng}")
     if a.file:
         f = Path(a.file)
         f = (BK / f.name) if f.parent in (Path("."), BK) else f

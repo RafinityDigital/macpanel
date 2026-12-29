@@ -2,7 +2,7 @@
 
 The file ~/.config/macminiops/db-versions.json stores {"mariadb": "11.8", "mysql": "8.4", "pgsql": "17"}. When it is missing, the default values are used
 (those that were running when this feature was made). All code that needs a formula name, a bin folder or a label reads it from here, so that
-`lab db switch` only has to change one value.
+`macpanel db switch` only has to change one value.
 """
 
 import json
@@ -57,12 +57,12 @@ def save(eng, ver, path=None):
 
 
 SERVICE_DEFAULT = {"mariadb": "launchd", "mysql": "brew", "pgsql": "brew"}
-SERVICE_ID = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}  # id in services.CATALOG (`lab service start <id>`)
+SERVICE_ID = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}  # id in services.CATALOG (`macpanel service start <id>`)
 LAUNCHD_LABEL = {"mariadb": "com.macminiops.mariadb", "mysql": "com.macminiops.mysql"}
 
 
 def service_kind(eng, path=None):
-    """How the service is run: 'brew' (brew services) or 'launchd' (plist com.macminiops.*). MySQL moves to launchd after `lab db switch`, because brew
+    """How the service is run: 'brew' (brew services) or 'launchd' (plist com.macminiops.*). MySQL moves to launchd after `macpanel db switch`, because brew
     services forces the datadir to stay var/mysql."""
     p = Path(path) if path else conf_path()
     try:
@@ -107,7 +107,7 @@ def label(eng, ver=None):
 
 def datadir(eng, ver=None):
     """Data folder of that version. PostgreSQL always has one per version. MySQL and MariaDB: the fixed default folder of Homebrew, or a folder that ends in
-    the version after `lab db switch`."""
+    the version after `macpanel db switch`."""
     v = ver or active(eng)
     if eng == "pgsql":
         return f"{VAR}/{FORMULA[eng]}@{v}"

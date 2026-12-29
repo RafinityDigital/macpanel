@@ -1,10 +1,10 @@
-"""lab domain: the local domain suffix (TLD) that applies everywhere, and its migration.
+"""macpanel domain: the local domain suffix (TLD) that applies everywhere, and its migration.
 
 Source of truth: the file `<root>/server/tld`. During a migration the old suffix is in `<root>/server/tld-old` and both names are served side by side
 (server_name has the new + the old name, the certificate contains both, dnsmasq answers both), so that a device that does not know the new suffix yet is
 not locked out. `finish` turns off the old name; `rollback` restores the backup.
 
-Only dnsmasq (restart) and /etc/resolver need sudo; the password goes through stdin by the same Runner as `lab doh`.
+Only dnsmasq (restart) and /etc/resolver need sudo; the password goes through stdin by the same Runner as `macpanel doh`.
 Never changed automatically: the .env files of your applications (only reported) and the Tailscale DNS (admin console).
 """
 
@@ -566,7 +566,7 @@ def plan_set(new):
     if new == old:
         raise DomainError("akhiran baru sama dengan yang sekarang")
     if transition_old():
-        raise DomainError(f"migrasi sebelumnya belum selesai (akhiran lama .{transition_old()} masih berdampingan): jalankan lab domain finish atau rollback")
+        raise DomainError(f"migrasi sebelumnya belum selesai (akhiran lama .{transition_old()} masih berdampingan): jalankan macpanel domain finish atau rollback")
     return old, new, v
 
 
@@ -803,7 +803,7 @@ def apply_rollback(runner, name=None):
     """Undo a migration that is not finished. Edits made during the transition are kept (see rollback_plan); a failure halfway = the transition state goes back
     to what it was before this command, so it can be repeated."""
     if not transition_old():
-        raise DomainError("tidak ada migrasi yang bisa dibatalkan: akhiran lama sudah dimatikan (finish). Untuk kembali, jalankan lab domain set <akhiran lama>")
+        raise DomainError("tidak ada migrasi yang bisa dibatalkan: akhiran lama sudah dimatikan (finish). Untuk kembali, jalankan macpanel domain set <akhiran lama>")
     bdir = (ROOT / "backup" / name) if name else latest_backup()
     if not bdir or not (bdir / "manifest.json").exists():
         raise DomainError("tidak ada cadangan migrasi domain")

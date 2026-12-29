@@ -9,7 +9,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Outage: the guard turned the system proxy off and it is not on again yet, or (Held) strict mode is holding its traffic. Read from the state file `lab warp`
+// Outage: the guard turned the system proxy off and it is not on again yet, or (Held) strict mode is holding its traffic. Read from the state file `macpanel warp`
 // writes (cheap, no process is started), so that the alert shows up on every page and not only on the Proxy tab.
 type Outage struct {
 	OffAt time.Time
@@ -31,7 +31,7 @@ func statePath(a *core.App) string {
 // tunSetupMax mirrors SETUP_S in tun.py: a repeated setup that takes longer than this was cut off, so nothing is left that would turn it on again.
 const tunSetupMax = 15 * time.Minute
 
-// tunLostAt reads the note of `lab tun setup` (NOTE in tun.py). The root side itself only knows "off", which is not an outage.
+// tunLostAt reads the note of `macpanel tun setup` (NOTE in tun.py). The root side itself only knows "off", which is not an outage.
 func tunLostAt(a *core.App) time.Time {
 	b, err := os.ReadFile(filepath.Join(a.Home, ".config", "macminiops", "tun-setup.json"))
 	if err != nil || len(b) > 1<<12 {

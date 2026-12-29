@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "try/**"]
-    paths: [install.sh, scripts/build.sh, scripts/package.sh, scripts/fetch-package.sh, scripts/wait-jobs.sh, "cli/labcli/updater/**", cli/labcli/selfupdate.py, cli/labcli/setup.py, cli/labcli/waf.py, cli/labcli/taskhist.py, "nginx/**", .github/e2e/selfupdate.sh, .github/workflows/selfupdate.yml]
+    paths: [install.sh, scripts/build.sh, scripts/package.sh, scripts/fetch-package.sh, scripts/wait-jobs.sh, "cli/labcli/updater/**", cli/labcli/selfupdate.py, cli/labcli/setup.py, cli/labcli/oldname.py, cli/labcli/waf.py, cli/labcli/taskhist.py, "nginx/**", .github/e2e/selfupdate.sh, .github/workflows/selfupdate.yml]
 
 permissions:
   contents: read
@@ -55,32 +55,44 @@ jobs:
           git init -q --bare "$RUNNER_TEMP/origin.git"
           git remote set-url origin "$RUNNER_TEMP/origin.git"
           git push -q -u origin stable "$OLD"
-      - name: Install the last release, with a site and a cron job
+      - name: Install the last release, with a site, a cron job and a service of its own
         run: |
           ./install.sh --yes
           mkdir -p ~/MacPanel/wwwroot/hello && echo hello > ~/MacPanel/wwwroot/hello/index.html
-          lab site add hello ~/MacPanel/wwwroot/hello
-          echo 'date >> tick.log' | lab job add tick --type shell --script-stdin --dir ~/MacPanel/wwwroot/hello --every 1m
+          CMD=$(command -v macpanel || command -v lab)  # releases before 1.10.0 only have lab
+          echo "CMD=$CMD" >> "$GITHUB_ENV"
+          "$CMD" site add hello ~/MacPanel/wwwroot/hello
+          echo 'date >> tick.log' | "$CMD" job add tick --type shell --script-stdin --dir ~/MacPanel/wwwroot/hello --every 1m
+          "$CMD" proxy enable
       - name: Update to this version
         run: |
           git push -q origin "$NEW:refs/heads/stable" v99.0.0
-          lab update apply panel
+          "$CMD" update apply panel
           S=~/.config/macminiops/self-update/state.json
           for _ in $(seq 1 240); do [ "$(jq -r .state "$S")" = running ] || break; sleep 5; done
           jq -c . "$S"
           [ "$(jq -r .state "$S")" = ok ]
           [ "$(curl -fsS http://127.0.0.1:9100/healthz | jq -r .version)" = v99.0.0 ]
+      - name: The service runs under the new name, and the old name is still there for the version before
+        run: |
+          A=com.macminiops.regproxy
+          plutil -extract ProgramArguments.1 raw ~/Library/LaunchAgents/$A.plist | grep '/server/scripts/macpanel$'
+          launchctl print "gui/$(id -u)/$A" | grep '/server/scripts/macpanel$'
+          [ "$(curl -fsS http://127.0.0.1:4873/_health)" = ok ]
+          [ -x ~/MacPanel/server/scripts/lab ]
+          macpanel setup upgrade > "$RUNNER_TEMP/again"
+          if grep 'now started as macpanel\|kini dijalankan' "$RUNNER_TEMP/again"; then exit 1; fi
       - name: The site still opens, and the new parts work on what already existed
         run: |
           get() { curl -s -o /dev/null -w '%{http_code}' --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve hello.lab:443:127.0.0.1 "https://hello.lab$1"; }
           [ "$(get /)" = 200 ]
-          lab waf status | grep '^WAF: on'
-          lab waf site hello --mode block
+          macpanel waf status | grep '^WAF: on'
+          macpanel waf site hello --mode block
           sleep 1
           [ "$(get /.git/config)" = 403 ]
           [ "$(get /)" = 200 ]
-          for _ in $(seq 1 30); do lab job runs tick --json | grep -q '"ok"' && exit 0; sleep 5; done
-          lab job runs tick --json; exit 1
+          for _ in $(seq 1 30); do macpanel job runs tick --json | grep -q '"ok"' && exit 0; sleep 5; done
+          macpanel job runs tick --json; exit 1
       - name: Logs when something failed
         if: failure()
         run: tail -150 ~/Library/Logs/macminiops-self-update.log ~/Library/Logs/panel.log /opt/homebrew/var/log/nginx/error.log || true

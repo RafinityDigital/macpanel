@@ -1,4 +1,4 @@
-"""Output contract of `lab db list`: the Go test reads the same golden file (internal/server/databases_test.go).
+"""Output contract of `macpanel db list`: the Go test reads the same golden file (internal/server/databases_test.go).
 
 The panel once showed an empty database list because the section heading had changed (to 'MariaDB 11.8:') while the Go parser still matched 'MariaDB:'. Python
 must print exactly the golden format, and Go must be able to parse the golden file: both sides are locked.

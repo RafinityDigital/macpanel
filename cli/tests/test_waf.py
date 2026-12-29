@@ -1,4 +1,4 @@
-"""lab waf: the settings, the generated nginx files, and what a real nginx makes of them (skipped where nginx is not installed)."""
+"""macpanel waf: the settings, the generated nginx files, and what a real nginx makes of them (skipped where nginx is not installed)."""
 
 import json
 import os
@@ -260,7 +260,7 @@ SPOTS = list(places(settings()))
 
 @pytest.mark.parametrize("path", SPOTS, ids=lambda p: ".".join(map(str, p)) or "the file")
 def test_a_value_of_the_wrong_kind_costs_only_itself(ng, capsys, path):
-    """`"ips": 5` stopped `lab waf status` with a TypeError, and with that the whole page."""
+    """`"ips": 5` stopped `macpanel waf status` with a TypeError, and with that the whole page."""
     waf.DIR.mkdir()
     good = settings()
     old = good
@@ -445,7 +445,7 @@ def test_the_lists_stay_within_their_size(ng, capsys):
 
 
 def by_an_older_version(pages):
-    """Word for word what `lab waf` of 1.5.0 and 1.6.0 wrote for the same commands."""
+    """Word for word what `macpanel waf` of 1.5.0 and 1.6.0 wrote for the same commands."""
     at = {"note": "", "at": 1798131600}
     d = {
         "sites": {"toko": {"mode": "block", "rate": 5, "login": True}, "blog": {"mode": "off", "rate": 0, "login": False}},

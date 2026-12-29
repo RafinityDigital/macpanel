@@ -90,7 +90,7 @@ export function PhpVersions({ q }: { q: ReturnType<typeof useLoad<PhpDefault>> }
             </div>
             {!data.shims_ready || !data.shell_ready ? (
               <div className="alert alert-warn" role="status">
-                <CommandRow label={t("phpv.noShim")} cmd="lab php shims" />
+                <CommandRow label={t("phpv.noShim")} cmd="macpanel php shims" />
               </div>
             ) : (
               <p className="small muted">{t("phpv.order")}</p>

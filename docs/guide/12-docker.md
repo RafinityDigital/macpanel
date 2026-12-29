@@ -34,8 +34,8 @@ Kartu **Lokasi data Docker** menunjukkan di disk mana image, container, dan volu
 - Tujuan yang bisa dipilih dibaca dari disk yang terpasang sekarang. Disk dengan format selain APFS (misalnya exFAT), disk yang hanya bisa dibaca, atau yang ruangnya kurang tetap tampil, tetapi tidak bisa dipilih, beserta alasannya.
 - **Pindahkan** (ketik `pindah`) berjalan di latar: Docker dihentikan, data disalin dan dibandingkan per byte, Docker dialihkan ke lokasi baru, lalu dinyalakan lagi dan container yang tadi berjalan dicek. Bila Docker gagal menyala, panel kembali ke lokasi lama.
 - Lokasi lama **tidak dihapus**; ia muncul sebagai cadangan. Hapus lewat **Hapus cadangan** (ketik `hapus`) setelah Docker terbukti normal. Selama cadangan ada, pemindahan berikutnya ditolak.
-- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Bila disk itu belum terpasang, **Nyalakan Docker** (dan `lab service start|restart docker`) menolak dengan pesan yang menyebut nama disknya; nyala otomatis saat login menunggu dan mencoba lagi tiap 30 detik sampai disk terpasang. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings > Privacy & Security > Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
-- Dari Terminal: `lab docker location status|move <internal|/Volumes/nama>|forget-backup`.
+- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Bila disk itu belum terpasang, **Nyalakan Docker** (dan `macpanel service start|restart docker`) menolak dengan pesan yang menyebut nama disknya; nyala otomatis saat login menunggu dan mencoba lagi tiap 30 detik sampai disk terpasang. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings > Privacy & Security > Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
+- Dari Terminal: `macpanel docker location status|move <internal|/Volumes/nama>|forget-backup`.
 
 ## Menghentikan Docker
 
@@ -103,11 +103,11 @@ Anda bisa menambah repo Git berisi aplikasi lain (kartu **Sumber katalog tambaha
 
 Percayai hanya repo yang Anda kenal atau sudah Anda baca isinya. Image yang dipanggil manifest tetap berasal dari registry publik.
 
-Dari Terminal: `lab docker app list|versions|inspect|install|remove|source`.
+Dari Terminal: `macpanel docker app list|versions|inspect|install|remove|source`.
 
 ## Pemecahan masalah
 
-- **Docker tidak hidup lagi setelah Mac dimulai ulang**: kartu **Nyala otomatis** di bagian atas halaman Docker mengatur apakah Docker (VM Colima, 4 GB RAM) naik sendiri setelah Anda login di Mac. Secara bawaan **nonaktif** agar RAM tidak terpakai tanpa perlu. Aktifkan bila Anda menjalankan container yang harus selalu hidup. Pengaturan ini tidak menyalakan atau mematikan Docker saat ini, dan meminta verifikasi ulang. Dari Terminal: `lab service autostart docker on|off|status`.
+- **Docker tidak hidup lagi setelah Mac dimulai ulang**: kartu **Nyala otomatis** di bagian atas halaman Docker mengatur apakah Docker (VM Colima, 4 GB RAM) naik sendiri setelah Anda login di Mac. Secara bawaan **nonaktif** agar RAM tidak terpakai tanpa perlu. Aktifkan bila Anda menjalankan container yang harus selalu hidup. Pengaturan ini tidak menyalakan atau mematikan Docker saat ini, dan meminta verifikasi ulang. Dari Terminal: `macpanel service autostart docker on|off|status`.
 - **Docker belum berjalan**: tekan **Nyalakan Docker** di halaman Docker (start pertama bisa beberapa menit); log ada di menu Aplikasi dan `~/Library/Logs/colima.log`.
 - **Compose ditolak kebijakan**: pesan menyebut layanan dan baris yang melanggar; ubah berkas sesuai daftar di atas.
 - **Disk VM penuh**: di tab Image, hapus image yang tidak Anda pakai lagi lewat **Hapus** di barisnya. **Bersihkan sisa build** hanya membuang image tanpa nama. Cache build lama dibersihkan di **Sistem > Ruang disk**.

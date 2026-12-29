@@ -69,7 +69,7 @@ func DeployInfoHandler(a *core.App, w http.ResponseWriter, r *http.Request, _ *s
 	res := a.RunLab([]string{"deploy", "info", name}, "")
 	var d DeployInfo
 	if res.Code != 0 || !core.ParseLabJSON(res.Out, &d) {
-		msg := strings.TrimSpace(strings.TrimPrefix(core.Scrub(res.Out), "lab:"))
+		msg, _ := core.CutName(core.Scrub(res.Out))
 		if len(msg) > 160 || msg == "" {
 			msg = "gagal membaca informasi deploy"
 		}

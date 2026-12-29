@@ -1,4 +1,4 @@
-// Package firewall: rules to block/allow ports (pf) from the panel. The panel has NO root rights and does not run sudo: all changes go through `lab firewall`,
+// Package firewall: rules to block/allow ports (pf) from the panel. The panel has NO root rights and does not run sudo: all changes go through `macpanel firewall`,
 // which talks to a small root helper (cmd/fwhelper) over a Unix socket.
 package firewall
 
@@ -18,7 +18,7 @@ var (
 	ProtectedNone = []int{53, 80, 443, 9100, 9101, 41641}
 )
 
-const InstallCmd = "lab firewall install"
+const InstallCmd = "macpanel firewall install"
 
 type pending struct {
 	Until int64 `json:"until"`
@@ -128,7 +128,7 @@ func Confirm(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 // ResetLimiter clears the count of wrong passwords (used by tests).
 func ResetLimiter() { core.SudoPass.ResetAll() }
 
-// Install installs the root helper. The sudo password is sent over stdin to `lab firewall install --password-stdin`, never through arguments/env, is not
+// Install installs the root helper. The sudo password is sent over stdin to `macpanel firewall install --password-stdin`, never through arguments/env, is not
 // stored, and is removed from the output before it is recorded. Only one fixed command; no free execution.
 func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {

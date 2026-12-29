@@ -1,6 +1,6 @@
-"""lab update auto: check for updates on a schedule and (when chosen) install only the safe ones.
+"""macpanel update auto: check for updates on a schedule and (when chosen) install only the safe ones.
 
-Off by default. When it is on, the LaunchAgent com.macminiops.auto-update runs `lab update auto tick` every TICK seconds; autosched works out
+Off by default. When it is on, the LaunchAgent com.macminiops.auto-update runs `macpanel update auto tick` every TICK seconds; autosched works out
 the schedule and the catching up of missed slots. No root and no sudo.
 
 Safe = a patch/minor update of a command line tool from homebrew/core whose plan (updatecheck.full_plan, matched against the dry run) does not
@@ -21,7 +21,7 @@ from pathlib import Path
 from labcli import autosched as sched
 from labcli import backup, launchd, pkglock, update
 from labcli import updatecheck as uc
-from labcli.core import BREW, ENV, HOME, ROOT, UID, die, sh
+from labcli.core import BREW, ENV, HOME, LABBIN, ROOT, UID, die, sh
 
 LABEL = "com.macminiops.auto-update"
 TICK = 300
@@ -166,7 +166,7 @@ def _launchctl(*a):
 def agent_plist():
     return {
         "Label": LABEL,
-        "ProgramArguments": launchd.via_panel("auto-update", [sys.executable, str(ROOT / "server/scripts/lab"), "update", "auto", "tick"]),
+        "ProgramArguments": launchd.via_panel("auto-update", [sys.executable, LABBIN, "update", "auto", "tick"]),
         "RunAtLoad": True,
         "StartInterval": TICK,
         "ProcessType": "Background",
@@ -500,7 +500,7 @@ def configure(a):
 
 def print_human(d):
     if d["state"] == "off":
-        print("Pembaruan otomatis: mati. Nyalakan: lab update auto on")
+        print("Pembaruan otomatis: mati. Nyalakan: macpanel update auto on")
     else:
         when = "tiap hari" if d["every"] == "daily" else f"tiap {d['day']}"
         print(f"Pembaruan otomatis: {d['state']} | {when} {d['time']} | mode {d['mode']}")
@@ -508,7 +508,7 @@ def print_human(d):
         if d["missed"]:
             print("  jadwal terlewat yang akan dikejar:", time.strftime("%F %H:%M", time.localtime(d["missed"])))
     if d["hold"]:
-        print("  DITAHAN setelah kegagalan: pemasangan berhenti sampai Anda menjalankan `lab update auto ack`")
+        print("  DITAHAN setelah kegagalan: pemasangan berhenti sampai Anda menjalankan `macpanel update auto ack`")
     last = d["last"]
     if last:
         print(f"  terakhir: {time.strftime('%F %H:%M', time.localtime(last['at']))} {last['result']} {last['why']}")

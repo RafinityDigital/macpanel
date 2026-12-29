@@ -1,4 +1,4 @@
-"""lab docker location: on which disk the Docker data (the data disk of the Colima VM) is stored, and moving it.
+"""macpanel docker location: on which disk the Docker data (the data disk of the Colima VM) is stored, and moving it.
 
 Only the folder of the Colima data disk is moved (`~/.colima/_lima/_disks/colima`, with the `datadisk`: images, containers, volumes).
 The boot disk of the VM and the Colima configuration stay on the internal disk. Homebrew programs and native databases are never moved.
@@ -11,13 +11,13 @@ Order of `move` (every step is checked, nothing is deleted):
      the old location is NOT deleted, it is recorded as a backup in ~/.config/macminiops/docker-location.json;
   5. start Docker again when it was running before and make sure that the containers that were running run again.
      When Docker does not start, the switch is undone (back to the old location) and Docker is started from there.
-The backup is only deleted by `lab docker location forget-backup` (the panel asks for confirmation).
+The backup is only deleted by `macpanel docker location forget-backup` (the panel asks for confirmation).
 
 `_disks/colima` must not be missing for a single moment: without it Colima creates a new, EMPTY data disk, and its LaunchAgent may start it by itself.
 The plan is recorded (`pending`) before the copy, so a command that dies halfway is tidied up by the next move.
 
 ExFAT/FAT is not accepted: the VM disk needs sparse files and POSIX permissions. The external disk must also be mounted before Docker is started
-(guarded by `datadisk_problem` in `lab service start` and by the wrapper of the LaunchAgent), and macOS asks for the "Removable Volumes" permission for
+(guarded by `datadisk_problem` in `macpanel service start` and by the wrapper of the LaunchAgent), and macOS asks for the "Removable Volumes" permission for
 colima the first time it reads the disk.
 """
 
@@ -116,7 +116,7 @@ def datadisk_problem(link=None, ismount=None):
                 "Docker tidak dinyalakan supaya Colima tidak berjalan tanpa disk datanya. Pasang disk itu dulu, lalu nyalakan Docker lagi"
             )
     if not target.is_dir():
-        return f"folder data Docker tidak ditemukan: {target}. Docker tidak dinyalakan; periksa disk tempat data Docker (lab docker location status)"
+        return f"folder data Docker tidak ditemukan: {target}. Docker tidak dinyalakan; periksa disk tempat data Docker (macpanel docker location status)"
     return ""
 
 
@@ -353,7 +353,7 @@ def _move(a):
         why = {"current": "itu lokasi sekarang", "fs": "disk VM butuh APFS", "readonly": "disk hanya bisa dibaca", "space": "ruang kosong tidak cukup"}
         die(f"tidak bisa pindah ke {c['name']}: {why.get(c['reason'], c['reason'])}")
     if backup_info(_settle(cur), cur):
-        die("masih ada cadangan dari pemindahan sebelumnya; hapus atau simpan di tempat lain dulu (lab docker location forget-backup)")
+        die("masih ada cadangan dari pemindahan sebelumnya; hapus atau simpan di tempat lain dulu (macpanel docker location forget-backup)")
 
     final = DISKS / "colima.new" if a.target == "internal" else Path(a.target) / EXT_SUBDIR
     if os.path.lexists(final):

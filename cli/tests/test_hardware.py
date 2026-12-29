@@ -1,4 +1,4 @@
-"""lab sys hw / ssd: parsers and data source logic (macmon first, Netdata as the fallback)."""
+"""macpanel sys hw / ssd: parsers and data source logic (macmon first, Netdata as the fallback)."""
 
 import json
 import plistlib

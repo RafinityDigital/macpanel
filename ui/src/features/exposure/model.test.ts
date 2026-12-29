@@ -9,7 +9,7 @@ const fw = (ports: number[], helper: Partial<FwStatus["helper"]> = {}): FwStatus
   rustdesk_legacy: false,
   ports: ports.map((port) => ({ port, mode: "tailnet" as const })),
   port_tertulis_diblokir: ports,
-  install_cmd: "lab firewall install",
+  install_cmd: "macpanel firewall install",
   protected_any: [22],
   protected_none: [443],
   max_revert: 600,

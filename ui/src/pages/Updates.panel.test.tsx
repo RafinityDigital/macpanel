@@ -134,7 +134,7 @@ it.each(["", "checks"])("after an update (%s) the way to what is new stays until
   expect(await screen.findByRole("button", { name: "Tutup" })).toBeTruthy();
 });
 
-it("the command is the same as the one `lab update check` prints", () => {
+it("the command is the same as the one `macpanel update check` prints", () => {
   const cli = /PANEL_UPDATE = f"cd \{OPS\}\/panel && ([^"]+)"/.exec(readFileSync("../cli/labcli/update.py", "utf8"))?.[1];
   expect(cli).toBeTruthy();
   expect(PANEL_UPDATE).toBe(`cd ~/MacPanel/server/panel && ${cli}`);

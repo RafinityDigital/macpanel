@@ -1,4 +1,4 @@
-"""One lock for everything that changes packages: `lab update apply|pin`, `lab pkg`, and automatic updates.
+"""One lock for everything that changes packages: `macpanel update apply|pin`, `macpanel pkg`, and automatic updates.
 
 It uses flock, so the lock releases itself when its process dies or the Mac goes down suddenly; there is no stale lock to clean up."""
 

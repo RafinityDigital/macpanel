@@ -58,7 +58,7 @@ WHY_TEXT = {
     "unloaded": "bagian root-nya tidak berjalan sesudah dihentikan darurat; jalankan lagi penyiapannya atau mulai ulang Mac",
     "no_answer": "bagian root-nya tidak menjawab; tidak ada yang berubah",
     "warp_mode": "Cloudflare WARP tidak dalam mode Proxy, jadi keduanya akan berebut rute; ganti dulu mode WARP ke Proxy",
-    "fake_ip": "DNS di jaringan ini menjawab dengan alamat pengganti (198.18.x.x) yang hanya dikenal router; nyalakan DNS terenkripsi dulu (tab DNS, atau `lab doh on`)",
+    "fake_ip": "DNS di jaringan ini menjawab dengan alamat pengganti (198.18.x.x) yang hanya dikenal router; nyalakan DNS terenkripsi dulu (tab DNS, atau `macpanel doh on`)",
     "health": "koneksi yang dipilih tidak bisa keluar ke internet",
     "no_network": "tidak ada rute internet di Mac ini",
     "other_vpn": "VPN lain sedang memegang rute internet Mac ini; matikan dulu",
@@ -683,7 +683,7 @@ def tun_cmd(a):
             if sys.stdout.isatty():
                 print(r)
         elif a.act == "trial":
-            print(f"OK: percobaan berjalan; mati sendiri dalam {trial()['left'] or TRIAL_S} detik bila tidak dipertahankan (lab tun keep)")
+            print(f"OK: percobaan berjalan; mati sendiri dalam {trial()['left'] or TRIAL_S} detik bila tidak dipertahankan (macpanel tun keep)")
         elif a.act == "keep":
             keep()
             print("OK: semua aplikasi keluar lewat koneksi yang dipilih, juga sesudah Mac dimulai ulang")

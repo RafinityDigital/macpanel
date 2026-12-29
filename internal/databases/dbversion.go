@@ -39,7 +39,7 @@ type dbVersions struct {
 	Note     string         `json:"note"`
 }
 
-// ParseDBVersions reads the output of `lab db versions` and drops everything with an invalid format (values from lab are limited again on the panel side).
+// ParseDBVersions reads the output of `macpanel db versions` and drops everything with an invalid format (values from lab are limited again on the panel side).
 func ParseDBVersions(engine, out string) (dbVersions, bool) {
 	var in dbVersions
 	if json.Unmarshal([]byte(out), &in) != nil || in.Engine != engine || !dbVerRE.MatchString(in.Active) {

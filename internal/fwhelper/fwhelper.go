@@ -142,7 +142,7 @@ func RenderPorts(m map[int]string) string {
 	}
 	sort.Ints(keys)
 	var b strings.Builder
-	b.WriteString("# Managed by `lab firewall` and the firewall helper. Format: port mode (tailnet = still open to the tailnet, none = loopback only).\n")
+	b.WriteString("# Managed by `macpanel firewall` and the firewall helper. Format: port mode (tailnet = still open to the tailnet, none = loopback only).\n")
 	for _, p := range keys {
 		fmt.Fprintf(&b, "%d %s\n", p, m[p])
 	}

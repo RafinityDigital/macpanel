@@ -253,7 +253,7 @@ type SiteInfo struct {
 	System bool   `json:"system"`
 }
 
-// apacheRootRE reads DocumentRoot from the Apache vhost that `lab apache` creates (its only writer).
+// apacheRootRE reads DocumentRoot from the Apache vhost that `macpanel apache` creates (its only writer).
 var apacheRootRE = regexp.MustCompile(`(?m)^\s*DocumentRoot\s+"([^"]+)"`)
 
 var phpSockRE = regexp.MustCompile(`php-fpm-dev-([0-9]\.[0-9]{1,2})\.sock`)

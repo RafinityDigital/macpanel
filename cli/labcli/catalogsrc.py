@@ -4,7 +4,7 @@ A repository holds `<id>.json` + `<id>.compose.yml` per app (same format as the 
 party, so it is strictly limited: no kind `git` (build + code patches), no overwriting of built-in apps, folder and site are forced to be the same as
 the id, ports in the unprivileged range, limited names for .env variables, and the compose file still goes through the security policy of the panel
 (ports only on 127.0.0.1, no privileged, no docker.sock) at installation. The apps are marked as unverified; installing one needs explicit consent
-after its content was reviewed (`lab docker app inspect`).
+after its content was reviewed (`macpanel docker app inspect`).
 """
 
 import json

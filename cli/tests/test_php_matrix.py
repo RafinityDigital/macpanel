@@ -34,7 +34,7 @@ def test_a_broken_extension_does_not_hide_php_or_its_extensions(box):
     box.flag("php-warning-8.4")
     line = next(ln for ln in box.ok("php", "list").splitlines() if ln.startswith("8.4 "))
     assert "versi=8.4.99" in line and line.endswith("fpm_socket=ada"), line
-    r = box.run(["/bin/bash", box.ops / "scripts/lab", "ext", "list", "8.4"])
+    r = box.run(["/bin/bash", box.ops / "scripts/macpanel", "ext", "list", "8.4"])
     out = json.loads(box.out[box.out.index("{") : box.out.rindex("}") + 1])
     assert r == 0 and next(e for e in out["managed"] if e["name"] == "redis")["installed"] is True
     assert out["builtin"] == ["Core", "json"], "a warning is not a module name"

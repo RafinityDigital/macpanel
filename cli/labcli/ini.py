@@ -1,4 +1,4 @@
-"""lab ini: settings of `php.ini` and the FPM pool."""
+"""macpanel ini: settings of `php.ini` and the FPM pool."""
 
 import json
 import re
@@ -97,7 +97,7 @@ def ini_set(a):
         pairs[k] = val
     p = pool_file(v)
     if not p.exists():
-        die(f"{p} tidak ada; jalankan `lab php install {v}`")
+        die(f"{p} tidak ada; jalankan `macpanel php install {v}`")
     old = p.read_text()
     bak = f"{p}.bak.{time.strftime('%Y%m%d-%H%M%S')}"
     new = old if old.endswith("\n") else old + "\n"

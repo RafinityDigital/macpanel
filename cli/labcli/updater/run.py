@@ -1,4 +1,4 @@
-"""Replaces MacPanel with a newer version. Started by `lab update apply panel` (cli/labcli/selfupdate.py) as a launchd job of its own, because the panel, and
+"""Replaces MacPanel with a newer version. Started by `macpanel update apply panel` (cli/labcli/selfupdate.py) as a launchd job of its own, because the panel, and
 every job it started, is stopped halfway.
 
 `lab` copies this file next to the state first: the checkout it comes from changes while it runs. So: standard library only, nothing from labcli.
@@ -227,7 +227,7 @@ class Updater:
             self.sh("nginx", "-s", "reload")
         # The newer version may have moved the line that guards a site from its own configuration into an access list that is the old one again: `lab` of the old
         # version puts it back. The sites themselves are not in the copy, because somebody can have changed one in the meantime.
-        self.sh(self.root / "server/scripts/lab", "waf", "install")
+        self.sh(self.root / "server/scripts/macpanel", "waf", "install")
         self.sh("/bin/bash", self.repo / "scripts/guide.sh", "install")
         self.restart()
         if self.answers(self.job["from"]):

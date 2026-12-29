@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { get } from "./api";
 import { t } from "./i18n";
-import { failReason, jobStatusText, labOutput, summaryLine, type SumLine } from "./serverText";
+import { cutName, failReason, jobStatusText, labOutput, summaryLine, type SumLine } from "./serverText";
 
 export type JobStatus = "antre" | "berjalan" | "ok" | "gagal" | "timeout" | "terputus" | "sebagian";
 
@@ -114,7 +114,7 @@ export function lastLineText(out: string): string {
 
 /** Why a job failed, in one sentence: the last refusal of `lab`, otherwise the last line. The whole log of Composer or PECL runs to thousands of lines. */
 export function jobReason(out: string): string {
-  const lab = out.split("\n").filter((l) => l.startsWith("lab: ")).pop();
+  const lab = out.split("\n").filter((l) => cutName(l) !== l).pop();
   return (lab ? failReason(lab) : lastLineText(out)).trim();
 }
 

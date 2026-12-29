@@ -12,7 +12,7 @@ export interface LogData {
 export const SIZES = [100, 500];
 export const FOLLOW_MS = 3000;
 
-/** Output of `lab ... logs`: the first line "== <file>" names the file, also while it is still empty. */
+/** Output of `macpanel ... logs`: the first line "== <file>" names the file, also while it is still empty. */
 export function splitLog(out: string): LogData {
   const m = /^== (.+)(?:\n|$)/.exec(out);
   const body = (m ? out.slice(m[0].length) : out).trimEnd();

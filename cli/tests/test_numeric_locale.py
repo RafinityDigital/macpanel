@@ -1,4 +1,4 @@
-"""A German, French or Brazilian terminal: ps and sysctl write "0,3". `lab sys procs` used to stop with a traceback, and swap showed as empty."""
+"""A German, French or Brazilian terminal: ps and sysctl write "0,3". `macpanel sys procs` used to stop with a traceback, and swap showed as empty."""
 
 import json
 import os

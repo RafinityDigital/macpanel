@@ -29,7 +29,7 @@ interface IniKey {
 
 /** The current value, always with its default: that is what to type to put it back. */
 export const iniNow = (k: Pick<IniKey, "key" | "value" | "default">) => {
-  // `lab ini get` reads it through the PHP CLI, which forces max_execution_time to 0 (no limit). Sites run through FPM: its default is 30.
+  // `macpanel ini get` reads it through the PHP CLI, which forces max_execution_time to 0 (no limit). Sites run through FPM: its default is 30.
   const def = k.key === "max_execution_time" && k.default === "0" ? "30" : k.default;
   if (!k.value) return `${t("dev.php.default")}${def ? ` (${def})` : ""}`;
   return def && def !== k.value ? t("dev.php.iniNow", { v: k.value, d: def }) : k.value;

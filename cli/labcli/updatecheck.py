@@ -1,4 +1,4 @@
-"""Classification and detection of updates for `lab update check --json`.
+"""Classification and detection of updates for `macpanel update check --json`.
 
 One flat list with a `kind`, so that the panel can split it into tabs:
   runtime : PHP, Python/Node/Go from Homebrew, and the mise tools (node, go, python, pnpm)

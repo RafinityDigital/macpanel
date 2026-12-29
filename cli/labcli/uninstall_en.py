@@ -1,4 +1,4 @@
-"""English text for `lab uninstall --lang en`. Key = the Indonesian text in uninstall.py, {x} = the part that varies.
+"""English text for `macpanel uninstall --lang en`. Key = the Indonesian text in uninstall.py, {x} = the part that varies.
 
 The user reads the plan in Terminal right before deleting something, so it has to be in the language they use in the panel. A test prints the full plan of all
 three levels and fails when a text is missing here.
@@ -80,7 +80,7 @@ EN = {
     "server.tar.gz di folder backup akhir (server/saved-agents)": "server.tar.gz in the final backup folder (server/saved-agents)",
     "definisi worker dan cron: {where}; skripnya di server/tasks": "worker and cron definitions: {where}; their scripts are in server/tasks",
     "LaunchAgent: {a}": "LaunchAgents: {a}",
-    "{mp}: situs, backup, catatan, dan kode panel; perintah `lab` tetap bisa dipakai": "{mp}: sites, backups, notes, and panel code; the `lab` command still works",
+    "{mp}: situs, backup, catatan, dan kode panel; perintah `macpanel` tetap bisa dipakai": "{mp}: sites, backups, notes, and panel code; the `macpanel` command still works",
     "{cfg}: pengaturan dan kredensial": "{cfg}: settings and credentials",
     "data database di {v}": "database data in {v}",
     "situs, tetap dilayani juga setelah nginx atau Mac dimulai ulang: tautan {link}, {conf}, {certs}": "sites, still served after nginx or the Mac restarts: the link {link}, {conf}, {certs}",
@@ -107,7 +107,7 @@ EN = {
     "panel dan integrasinya (situs tetap dilayani)": "the panel and its integrations (sites are still served)",
     "panel + aplikasi bundel dihentikan (paket dan data tetap)": "the panel, and bundled apps are stopped (packages and data stay)",
     "SEMUA: paket, data, dan ~/MacPanel dihapus setelah backup terverifikasi": "EVERYTHING: packages, data, and ~/MacPanel are deleted after a verified backup",
-    "Perhatian: aplikasi Docker yang diarahkan ke proxy panel kehilangan internet. Matikan proxy-nya dulu (tab Proxy, atau `lab warp app off <aplikasi>`).": "Note: Docker apps that use a panel proxy lose internet access. Turn their proxy off first (Proxy tab, or `lab warp app off <app>`).",
+    "Perhatian: aplikasi Docker yang diarahkan ke proxy panel kehilangan internet. Matikan proxy-nya dulu (tab Proxy, atau `macpanel warp app off <aplikasi>`).": "Note: Docker apps that use a panel proxy lose internet access. Turn their proxy off first (Proxy tab, or `macpanel warp app off <app>`).",
     "Opsional, TIDAK ikut dihapus: {opt}. Tambahkan --with-docker-tools bila memang ingin menghapusnya.": "Optional, NOT deleted: {opt}. Add --with-docker-tools if you want to delete them.",
     "Tidak disentuh: panel, situs, database, backup, dan /etc/resolver/*.": "Not touched: the panel, sites, databases, backups, and /etc/resolver/*.",
     "Status node di Tailscale (/var/lib/tailscale) tetap; hapus perangkat ini di admin console Tailscale bila tidak dipakai lagi.": "The Tailscale node state (/var/lib/tailscale) stays; remove this device in the Tailscale admin console if you no longer use it.",
@@ -138,7 +138,7 @@ EN = {
     "tingkat 3 wajib --backup-dir (lokasi di luar ~/MacPanel)": "level 3 requires --backup-dir (a location outside ~/MacPanel)",
     "--backup-dir tidak boleh berada di dalam folder yang ikut dihapus (~/MacPanel, ~/.config/macminiops, data database)": "--backup-dir must not be inside a folder that gets deleted (~/MacPanel, ~/.config/macminiops, database data)",
     "ruang kosong di {d} kurang: perlu ±{a} GB, ada {b} GB": "not enough free space in {d}: about {a} GB needed, {b} GB available",
-    "backup baru (dump database) tidak ditemukan setelah `lab backup`; tidak ada yang dihapus": "no new backup (database dump) was found after `lab backup`; nothing was deleted",
+    "backup baru (dump database) tidak ditemukan setelah `macpanel backup`; tidak ada yang dihapus": "no new backup (database dump) was found after `macpanel backup`; nothing was deleted",
     "data ini tidak ada salinannya di backup, jadi tidak ada yang dihapus: {d}": "this data has no copy in the backup, so nothing was deleted: {d}",
     "nginx menolak konfigurasinya (pesan di atas), jadi situs tidak akan jalan lagi setelah nginx dimulai ulang. Situs panel dikembalikan; perbaiki berkas yang disebut, lalu ulangi": "nginx rejects its configuration (message above), so sites would not come back after nginx restarts. The panel site was put back; fix the file it names, then try again",
     "manifest backup tidak terbaca: {e}": "the backup manifest could not be read: {e}",
@@ -154,8 +154,8 @@ EN = {
     "menolak memindahkan {p}": "refusing to move {p}",
     "salinan {f} tidak sama dengan aslinya": "the copy of {f} does not match the original",
     "kode keluar {rc}": "exit code {rc}",
-    "ada perubahan firewall yang menunggu konfirmasi; pertahankan (lab firewall confirm) atau tunggu dibatalkan otomatis, lalu ulangi": "a firewall change is waiting to be confirmed; keep it (lab firewall confirm) or wait until it is undone automatically, then try again",
-    "lab backup gagal": "lab backup failed",
+    "ada perubahan firewall yang menunggu konfirmasi; pertahankan (macpanel firewall confirm) atau tunggu dibatalkan otomatis, lalu ulangi": "a firewall change is waiting to be confirmed; keep it (macpanel firewall confirm) or wait until it is undone automatically, then try again",
+    "macpanel backup gagal": "macpanel backup failed",
     "op tidak dikenal: {op}": "unknown op: {op}",
     "jangan jalankan sebagai root; sudo dipanggil per langkah": "do not run this as root; sudo is called per step",
     "sesi SSH ini lewat Tailscale: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac itself, or add --allow-remote-cut if you accept that.",

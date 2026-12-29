@@ -151,10 +151,10 @@ Kartu **Terbuka ke jaringan rumah** di **Sistem > Firewall & port** (ringkasanny
 - **SSH (port 22)** ikut tercantum. Tidak ada aturan yang memblokirnya dari jaringan rumah, dan itu disengaja; yang menjaga adalah login dengan kunci. Kartu **Login SSH** di tab yang sama menunjukkan apakah kata sandi, root, dan kode interaktif ditolak.
 - **Yang ditandai wajar**: layanan yang memang sengaja terbuka (misalnya nginx, yang menjawab tetapi menolak perangkat di luar Tailscale Anda) dicatat menurut nama proses dan portnya. Tombol **Tandai wajar** menambahkan, **Cabut tanda** menghapus. Ini hanya mengubah peringatan, tidak menutup port; untuk menutup, tekan **Blokir** di barisnya atau ikat layanannya ke 127.0.0.1. Hanya admin yang dapat mengubah, dan setiap perubahan tercatat di Aktivitas.
 - **Batas yang perlu diketahui**: nama proses hanya terlihat untuk layanan milik pengguna ini. Layanan milik sistem (misalnya SSH dan Screen Sharing) ditemukan dari sambungan ke port 1 sampai 1024 serta beberapa port penting, dan namanya ditebak dari nomor port. Port di atas 1024 milik sistem tidak ditemukan. Pemeriksaan ini mengirim sambungan singkat ke port-port itu setiap 5 menit, yang dapat tercatat di log layanan terkait.
-- Dari Terminal: `lab sys exposure` menampilkan hasil mentah (JSON).
+- Dari Terminal: `macpanel sys exposure` menampilkan hasil mentah (JSON).
 - **Memblokir port dari jaringan rumah**: tekan **Blokir** di baris layanannya, lalu setujui. Barisnya berubah menjadi "Diblokir" setelah aturannya berlaku. Untuk port lain, atau untuk memblokir perangkat Tailscale juga, pakai **Tambah aturan** di kartu **Port yang diblokir**. **Hapus aturan** membukanya lagi.
-- **Helper firewall**: panel tidak memegang hak root, jadi ia memakai helper kecil yang dipasang sekali. Pasang dari kartu itu dengan kata sandi login Mac (dipakai sekali, tidak disimpan atau dicatat) atau lewat `lab firewall install` di Terminal. Selama helper belum terpasang atau firewall paket (pf) mati, tombol **Blokir** tidak aktif dan sebabnya tertulis di bawah tabel. **Hapus helper dan semua aturan** melepasnya tanpa kata sandi Mac.
-- **Status aturan**: "Berlaku" berarti helper membaca aturan itu dari firewall yang sedang berjalan; "Tidak berlaku" berarti aturannya tertulis tetapi portnya terbuka (jalankan `lab firewall install` untuk memasangnya lagi); "Belum terbukti" berarti helper tidak menjawab. Bukti akhir tetap uji dari perangkat lain di Wi-Fi yang sama.
+- **Helper firewall**: panel tidak memegang hak root, jadi ia memakai helper kecil yang dipasang sekali. Pasang dari kartu itu dengan kata sandi login Mac (dipakai sekali, tidak disimpan atau dicatat) atau lewat `macpanel firewall install` di Terminal. Selama helper belum terpasang atau firewall paket (pf) mati, tombol **Blokir** tidak aktif dan sebabnya tertulis di bawah tabel. **Hapus helper dan semua aturan** melepasnya tanpa kata sandi Mac.
+- **Status aturan**: "Berlaku" berarti helper membaca aturan itu dari firewall yang sedang berjalan; "Tidak berlaku" berarti aturannya tertulis tetapi portnya terbuka (jalankan `macpanel firewall install` untuk memasangnya lagi); "Belum terbukti" berarti helper tidak menjawab. Bukti akhir tetap uji dari perangkat lain di Wi-Fi yang sama.
 
 ## Halaman Sistem
 | Tab | Isi |
@@ -180,7 +180,7 @@ Kartu pertama, **Alamat .lab**, memeriksa dua jalur secara terpisah, karena kedu
 - **Di Mac ini**: nama `.lab` dijawab resolver lokal (port 5354) dengan `127.0.0.1`, jadi tetap jalan tanpa internet atau Tailscale. Tanpa resolver lokal, yang diperiksa adalah server yang memang dipakai macOS.
 - **Di perangkat Tailscale**: ponsel dan laptop mendapat alamat Tailscale Mac ini dari dnsmasq. Yang diperiksa adalah jawaban dnsmasq dan pengaturan split DNS Tailscale. Tanpa Tailscale barisnya bertuliskan "Tidak terpasang"; itu bukan kerusakan.
 
-Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal. Yang bisa dikerjakan panel menunjuk ke kartu **Berkas dnsmasq** di bawahnya. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di ponsel Anda. Dari Terminal: `lab sys dns`.
+Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal. Yang bisa dikerjakan panel menunjuk ke kartu **Berkas dnsmasq** di bawahnya. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di ponsel Anda. Dari Terminal: `macpanel sys dns`.
 
 Kartu kedua, **Berkas dnsmasq**, menentukan siapa yang bisa mengubah dnsmasq, program yang menjawab nama `.lab`. Ia berjalan sebagai root, sedangkan folder Homebrew tempat asalnya bisa diubah program apa pun di akun Anda.
 
@@ -189,21 +189,21 @@ Kartu kedua, **Berkas dnsmasq**, menentukan siapa yang bisa mengubah dnsmasq, pr
 - **Ubah siapa yang dijawab** membuka atau menutup dnsmasq untuk perangkat Tailscale Anda.
 - **Kembali ke cara Homebrew** memakai lagi layanan dan berkas Homebrew.
 
-Konfigurasi yang memuat pilihan yang tidak dikenal MacPanel tidak dikunci: barisnya disebut, dan tidak ada yang diubah. Perintahnya ada di bagian `lab dns` di bab Perintah lab.
+Konfigurasi yang memuat pilihan yang tidak dikenal MacPanel tidak dikunci: barisnya disebut, dan tidak ada yang diubah. Perintahnya ada di bagian `macpanel dns` di bab Perintah macpanel.
 
 Kartu ketiga, **DNS terenkripsi**, menyangkut nama situs di internet, bukan `.lab`: menyalakan atau mematikannya, memilih penyedia, melihat keadaannya, dan menguji apakah DNS Anda dicegat. Cara kerjanya ada di bagian DNS terenkripsi di bab Proxy.
 
 ### Tab Proses
 Daftar bisa diurutkan menurut **CPU** atau **Memori**, dicari (nama, PID, folder, port), dan disaring ke **Bisa dihentikan**. Proses pengembangan menampilkan nama folder proyek dan port yang dibukanya, supaya beberapa `node` atau `python` bisa dibedakan. Hanya nama foldernya yang tampil, tanpa jalur lengkap dan tanpa argumen perintah.
 
-Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada proses pengembangan milik Anda seperti node, php, dan python. Proses yang dijaga launchd, turunan layanan panel atau Homebrew, dan program di dalam paket aplikasi lain tidak bisa dihentikan dari sini; semua syarat itu diperiksa ulang tepat sebelum sinyal dikirim. Dari Terminal: `lab sys procs` (40 teratas) atau `lab sys procs --all`.
+Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada proses pengembangan milik Anda seperti node, php, dan python. Proses yang dijaga launchd, turunan layanan panel atau Homebrew, dan program di dalam paket aplikasi lain tidak bisa dihentikan dari sini; semua syarat itu diperiksa ulang tepat sebelum sinyal dikirim. Dari Terminal: `macpanel sys procs` (40 teratas) atau `macpanel sys procs --all`.
 
 ### Tab Ruang disk
 Di atas tab ini ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal yang sedang terpasang:
 
-- **Semua disk**: pemakaian tiap disk (internal, eksternal, jaringan), jenis SSD atau HDD, dan status hampir penuh. **Lihat isi**, atau **Lihat isi dan bersihkan** untuk disk internal, membuka disk itu. Disk yang pernah dianalisis tetapi sedang tidak terpasang disebut namanya. Volume sistem macOS disembunyikan. Dari Terminal: `lab sys volumes`.
-- **Internal**: pemakaian folder di Mac dan pembersihan. Klik nama folder untuk melihat isinya: ukuran tiap bagian, kapan terakhir berubah, dan untuk aplikasi kapan terakhir dibuka. **Lihat folder rumah** mulai dari `~`. Halaman ini hanya menghitung, tidak menghapus, dan hanya untuk admin. Tanda `≥` berarti macOS menolak sebagian isinya atau waktunya habis. Dari Terminal: `lab sys folder <folder>`.
-- **Disk eksternal**: tab **Folder** (pemakaian tiap folder di akar disk dan porsinya dari total terpakai) dan tab **File besar** (200 MB ke atas, bisa dicari, jalurnya bisa disalin). Isi disk dianalisis di latar lewat **Analisis sekarang** (paling lama 3 menit) dan hasilnya disimpan. Panel hanya membaca; bila waktunya habis, hasilnya ditandai belum lengkap. Disk jaringan dan disk image tidak ditelusuri. Dari Terminal: `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`.
+- **Semua disk**: pemakaian tiap disk (internal, eksternal, jaringan), jenis SSD atau HDD, dan status hampir penuh. **Lihat isi**, atau **Lihat isi dan bersihkan** untuk disk internal, membuka disk itu. Disk yang pernah dianalisis tetapi sedang tidak terpasang disebut namanya. Volume sistem macOS disembunyikan. Dari Terminal: `macpanel sys volumes`.
+- **Internal**: pemakaian folder di Mac dan pembersihan. Klik nama folder untuk melihat isinya: ukuran tiap bagian, kapan terakhir berubah, dan untuk aplikasi kapan terakhir dibuka. **Lihat folder rumah** mulai dari `~`. Halaman ini hanya menghitung, tidak menghapus, dan hanya untuk admin. Tanda `≥` berarti macOS menolak sebagian isinya atau waktunya habis. Dari Terminal: `macpanel sys folder <folder>`.
+- **Disk eksternal**: tab **Folder** (pemakaian tiap folder di akar disk dan porsinya dari total terpakai) dan tab **File besar** (200 MB ke atas, bisa dicari, jalurnya bisa disalin). Isi disk dianalisis di latar lewat **Analisis sekarang** (paling lama 3 menit) dan hasilnya disimpan. Panel hanya membaca; bila waktunya habis, hasilnya ditandai belum lengkap. Disk jaringan dan disk image tidak ditelusuri. Dari Terminal: `macpanel sys vol scan /Volumes/<nama>` dan `macpanel sys vol last`.
 
 #### Membersihkan disk internal
 **Analisis ulang** memindai semuanya sekaligus.
@@ -218,7 +218,7 @@ Di atas tab ini ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal ya
 - **Bila disk masih dipakai**: panel menolak melepas disk yang berisi data Docker (Colima) yang sedang berjalan atau yang sedang ditulisi backup; keduanya tidak bisa dipaksa. Bila aplikasi masih membuka berkas di disk itu, namanya ditampilkan; melepas tetap bisa dengan mencentang *Tetap lepas walau masih dipakai* dan mengetik `paksa`. Yang diperiksa hanya proses milik pengguna ini, jadi macOS masih bisa menolak bila proses sistem (misalnya Spotlight) memakai disk; coba lagi sebentar kemudian.
 - **Keluarkan disk image**: berkas `.dmg` yang masih terpasang setelah memasang aplikasi punya tombol **Keluarkan**. Volumenya hilang dari Finder, sedangkan berkas `.dmg`-nya tidak dihapus. Bila aplikasi dari disk image itu masih terbuka, namanya ditampilkan; tutup dulu. Disk image yang dipasang sistem atau aplikasi di luar `/Volumes` tidak diberi tombol.
 
-Melepas dan mengeluarkan perlu verifikasi ulang kata sandi, berjalan sebagai pekerjaan di latar, dan tercatat di Aktivitas. Dari Terminal: `lab sys drive list|check|mount|unmount|eject`.
+Melepas dan mengeluarkan perlu verifikasi ulang kata sandi, berjalan sebagai pekerjaan di latar, dan tercatat di Aktivitas. Dari Terminal: `macpanel sys drive list|check|mount|unmount|eject`.
 
 ### Tab Memori
 Tab ini menjawab cukup atau tidak dalam satu kalimat (menurut tekanan memori macOS), lalu menampilkan pemakai terbesar dan layanan yang bisa dihentikan.
@@ -229,7 +229,7 @@ Swap dan pemegangnya ada di bagian bawah. Swap yang kecil hanya satu baris. Di a
 - **Aplikasi** milik Anda diberi saran untuk menutupnya bila tidak dipakai, tanpa tombol.
 - **Proses macOS** (misalnya WindowServer, Finder, kernel_task) ditandai "Milik macOS, biarkan". Proses latar milik root di luar macOS (misalnya VPN) ditandai "Proses latar sistem, biarkan".
 
-Swap di macOS tidak bisa dikosongkan paksa: isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang. Sisa swap saat RAM longgar tidak memperlambat Mac. Dari Terminal: `lab mem swap`.
+Swap di macOS tidak bisa dikosongkan paksa: isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang. Sisa swap saat RAM longgar tidak memperlambat Mac. Dari Terminal: `macpanel mem swap`.
 
 ### Tab Paket
 Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yang ikut terpasang karena dibutuhkan ada di **Semua**. Saringan lain: **Ada pembaruan**, **Bisa dihapus**, **Ditahan** (paket yang versinya dikunci), lalu per jenis. Bila yang dicari hanya ada di luar saringan yang aktif, muncul tombol **Cari di semua paket**.
@@ -237,7 +237,7 @@ Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yan
 - **Perbarui ke ...** membuka halaman Pembaruan langsung pada paket itu; pembaruannya sendiri dijalankan di sana.
 - Aplikasi Mac (cask) tidak diperbarui oleh panel. Barisnya hanya menyebut versi yang tersedia, dan **Rincian** memuat perintah `brew upgrade --cask <nama>` yang bisa disalin.
 - **Rincian** juga memuat situs resmi, semua paket yang memakainya, dan arti *Ditahan*.
-- Daftar disimpan 30 menit. **Periksa lagi** membaca ulang Homebrew, misalnya setelah memasang sesuatu dari terminal; **Muat ulang** di bilah atas hanya mengambil hasil yang tersimpan. Dari Terminal: `lab update inventory`.
+- Daftar disimpan 30 menit. **Periksa lagi** membaca ulang Homebrew, misalnya setelah memasang sesuatu dari terminal; **Muat ulang** di bilah atas hanya mengambil hasil yang tersimpan. Dari Terminal: `macpanel update inventory`.
 
 #### Menghapus paket
 Kolom **Aksi** di tiap baris berisi salah satu dari tiga hal:
@@ -252,7 +252,7 @@ Sebelum menghapus, panel menampilkan pratinjau: paket yang dihapus, perkiraan ru
 
 Pustaka tidak dihapus satu per satu. Tombol **Bersihkan pustaka tak terpakai (N)** selalu ada dan aktif bila ada pustaka yang tidak dipakai lagi. Tombol ini menampilkan daftar dan ukurannya, lalu menjalankan `brew autoremove` setelah konfirmasi (ketik `autoremove`). Bila daftar berisi paket yang dipakai MacPanel, pembersihan ditolak. Bila ada paket terpasang yang memakai pustaka itu, paket tersebut diperiksa dengan `brew linkage --test` sesudahnya.
 
-Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
+Dari Terminal: `macpanel pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `macpanel pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
 Halaman **Pembaruan** punya empat tab: **Tersedia**, **Celah paket**, **Masa dukungan**, dan **Versi MacPanel**.
@@ -294,7 +294,7 @@ Setelah pembaruan:
 
 Konfigurasi yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf`, dan konfigurasi Netdata di `/opt/homebrew/etc` tetap milik Anda (Homebrew menulis contoh `.default`). `www.conf` bawaan PHP-FPM yang dikembalikan Homebrew dinonaktifkan otomatis; Apache memakai konfigurasi sendiri di luar folder Homebrew.
 
-Dari Terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
+Dari Terminal: `macpanel update check`, `macpanel update plan <target>` (rencana, hanya baca), `macpanel update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
 Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang kata sandi. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
 
@@ -309,7 +309,7 @@ Tab **Celah paket** mencocokkan paket composer, npm, dan pnpm di setiap proyek d
 - Pemeriksaan berjalan tiap minggu dan bisa dimatikan. Yang dikirim ke Packagist dan registry npm adalah nama dan versi paket, dari salinan berkas lock di folder sementara. Kode, `.env`, dan skrip proyek tidak disentuh, dan alamat registry milik proyek tidak dihubungi. Paket privat di composer dan npm disaring lebih dulu, jadi namanya tidak terkirim dan tidak diperiksa; di pnpm paket privat tidak bisa dibedakan, jadi namanya ikut.
 - Tanpa internet, hasil terakhir tetap tampil dengan tanggalnya.
 
-Dari Terminal: `lab audit list` dan `lab audit scan`.
+Dari Terminal: `macpanel audit list` dan `macpanel audit scan`.
 
 ### Masa dukungan
 Tab **Masa dukungan** menyebut sampai kapan versi PHP, Node, Python, Go, database, Redis, dan Laravel yang ada di Mac ini mendapat perbaikan keamanan, dan apa yang memakainya. Peringatan muncul 30 hari sebelum versi yang dipakai berakhir; Laravel hanya ditampilkan di tab ini.
@@ -331,7 +331,7 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 - **Tanpa internet.** Dicoba lagi tiap 15 menit selama sekitar 12 jam Mac menyala, lalu menunggu jadwal berikutnya.
 - **Pemberitahuan.** Satu ringkasan per jalan lewat notifikasi ponsel bila Anda menyalakannya, apa pun tingkat peringatan yang dipilih di sana. Pembaruan yang sama tidak diberitahukan dua kali.
 
-Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `lab update auto status`, dan `lab update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
+Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `macpanel update auto status`, dan `macpanel update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
 
 ### Versi MacPanel
 Tab **Versi MacPanel** menampilkan versi sekarang, kapan versi itu dipasang di Mac ini, dan apakah ada yang lebih baru.
@@ -361,4 +361,4 @@ Pembaruan ditolak sebelum mulai bila masih ada pekerjaan yang berjalan, ruang ko
 
 Bila halaman ini menyebut versi siap pakainya belum bisa diunduh, coba lagi beberapa menit kemudian: tepat sesudah rilis, berkasnya bisa saja belum sampai. Paket yang tidak lolos pemeriksaan tidak pernah dipakai dan tidak diganti dengan merakit sendiri; sebabnya ada di log pembaruan. Salinan yang mengikuti cabang `main` selalu dirakit.
 
-Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. `lab update panel --notes` mencetak catatan versi terbaru yang sudah diambil (JSON), tanpa internet. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+Dari Terminal: `macpanel update panel` menampilkan versinya dan hasil pembaruan terakhir, `macpanel update apply panel` memulainya. `macpanel update panel --notes` mencetak catatan versi terbaru yang sudah diambil (JSON), tanpa internet. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.

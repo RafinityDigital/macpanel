@@ -16,7 +16,7 @@ The dialog names the download size (read from Homebrew), the disk space, the por
 
 The installation runs in the background and the engine shows as soon as it finishes. The root password is random. Existing data is not overwritten. If it stops midway, the message names the last step; press **Install** again to continue.
 
-From Terminal: `lab setup db mariadb` (also `mysql`, `pgsql`) and `lab setup redis`.
+From Terminal: `macpanel setup db mariadb` (also `mysql`, `pgsql`) and `macpanel setup redis`.
 
 ## Connecting from your app
 
@@ -39,9 +39,9 @@ Good to know:
 - The button is always available, but it still asks for re-verification and for you to type the target formula name. **Make a backup first** (Backups page), preferably to an external disk.
 - After the move, MySQL runs through launchd (`com.macminiops.mysql`), no longer through `brew services`.
 
-If MacPanel or the Mac stops in the middle of a version change, run `lab db recover` in Terminal. Without `--yes` it only diagnoses (stale lock, writes still frozen, service down, configuration pointing to the new version, leftover folders). With `--yes` it restores the old version without deleting anything. If the configuration already points to the new version and the service is **responding**, it deliberately changes nothing and asks for your decision, because automatically rolling back could lose writes made on the new version.
+If MacPanel or the Mac stops in the middle of a version change, run `macpanel db recover` in Terminal. Without `--yes` it only diagnoses (stale lock, writes still frozen, service down, configuration pointing to the new version, leftover folders). With `--yes` it restores the old version without deleting anything. If the configuration already points to the new version and the service is **responding**, it deliberately changes nothing and asks for your decision, because automatically rolling back could lose writes made on the new version.
 
-The terminal commands are in the lab commands chapter (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
+The terminal commands are in the macpanel commands chapter (`macpanel db versions`, `macpanel db upgrade`, `macpanel db rehearse`, `macpanel db switch`).
 
 ## Creating a database
 Go to the **Databases** menu, then **Create database**. The panel creates a database and a user with the same name, along with a random password. The password is stored in the project's credentials file and can only be viewed with the **Access** button after re-verification; optionally it is written to the `DB_*` keys in the project's `.env`.
@@ -95,13 +95,13 @@ The Redis browser on the Databases page lets you search and view keys, and delet
 Redis only listens on loopback, but other processes on the same machine can still use it if there is no password. To require a password, run this in Terminal:
 
 ```
-lab redis password status     # current state (does not show the password)
-lab redis password enable     # create a random password, set it in redis.conf, restart Redis
-lab redis password disable    # restore the original state
+macpanel redis password status     # current state (does not show the password)
+macpanel redis password enable     # create a random password, set it in redis.conf, restart Redis
+macpanel redis password disable    # restore the original state
 ```
 
 - The password is stored in `~/.config/macminiops/redis.env` (permissions 0600). View and copy it yourself from that file for apps or clients such as DBeaver; do not send it in chat.
-- `lab redis` and the browser in the panel use it automatically; the password never appears in process arguments.
+- `macpanel redis` and the browser in the panel use it automatically; the password never appears in process arguments.
 - Your apps that use Redis must be given that password (in Laravel: `REDIS_PASSWORD` in `.env`). Apps that do not use Redis (`array` cache, `sync` queue, `file` session) are not affected.
 - `enable` makes a timestamped backup of `redis.conf` and verifies that a connection without a password is rejected; if that fails, the configuration is restored automatically. Redis must be running, also for `disable`. If `redis.conf` already contains a `requirepass` that you set yourself, the command stops without changing anything.
 

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
@@ -44,7 +43,7 @@ func SysFolder(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	}
 	var out map[string]any
 	if why, ok := a.LabData([]string{"sys", "folder", path}, 100*time.Second, &out); !ok { // names are shown as they are: the next request needs the exact path
-		msg := strings.TrimSpace(strings.TrimPrefix(why, "lab:"))
+		msg, _ := core.CutName(why)
 		if msg == "" || len(msg) > 300 {
 			msg = "gagal menghitung isi folder"
 		}
@@ -100,12 +99,12 @@ func SysKill(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "proc_kill", pid, a.Mutate([]string{"sys", "kill", pid}, ""))
 }
 
-// SysDNS: GET /api/sys/dns. Every check in `lab sys dns` is limited to 1 to 2 seconds, so the limit here is only a safety net.
+// SysDNS: GET /api/sys/dns. Every check in `macpanel sys dns` is limited to 1 to 2 seconds, so the limit here is only a safety net.
 func SysDNS(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"sys", "dns"}, 15*time.Second, "gagal membaca DNS")
 }
 
-// Health says that the panel is up. Only a request made directly on this Mac gets the version (`lab update check` compares it with the latest release);
+// Health says that the panel is up. Only a request made directly on this Mac gets the version (`macpanel update check` compares it with the latest release);
 // a visitor who comes through nginx may not be signed in.
 func Health(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	m := map[string]string{"status": "ok"}

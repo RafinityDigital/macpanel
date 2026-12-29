@@ -1,4 +1,4 @@
-"""lab dns lock/unlock: dnsmasq from files owned by root.
+"""macpanel dns lock/unlock: dnsmasq from files owned by root.
 
 dnsmasq and dig are the REAL ones, without root, on a high port of 127.0.0.1, from a fake /Library and a fake Homebrew in a temporary folder. Faked:
 launchctl (runs the plist as an ordinary process), sudo, id, stat, chown, ifconfig, the application firewall, and tailscale. NOT proven here: port
@@ -718,7 +718,7 @@ def test_the_root_scripts_never_read_a_folder_of_the_account(mac, monkeypatch):
         assert not re.search(r"@[A-Z_]+@|/opt/homebrew|/Users/|\$HOME|~/|eval |source ", body), n
     text = D.script("install")
     assert not re.search(r"@[A-Z_]+@", text) and f'echo "{D.revision()}" >"$STAGE/version"' in text
-    # Only the program is read from Homebrew (copied, then checked); the rest is the plist of the old way, for `lab dns unlock`.
+    # Only the program is read from Homebrew (copied, then checked); the rest is the plist of the old way, for `macpanel dns unlock`.
     code = re.sub(r"<<'END_PLIST'.*?\nEND_PLIST\n", "", text, flags=re.S)
     assert re.findall(r".*/opt/homebrew.*", code) == ['SRC="/opt/homebrew/opt/dnsmasq/sbin/dnsmasq"']
 
@@ -808,7 +808,7 @@ def test_what_changed_while_locked_is_kept_when_unlocking(mac, monkeypatch, caps
     assert mac.lab("unlock") == 0, capsys.readouterr().err
     assert mac.jobs() == {D.OLD_LABELS[0]} and mac.ask("x.test") == "127.0.0.1" and mac.ask("example.com") == "192.0.2.9"
     assert [p.read_text() for p in mac.conf.parent.glob("dnsmasq.conf.bak-*")] == [was], "your old file is kept"
-    assert (mac.conf_d / "macminiops-doh.conf").exists() == encrypted, "`lab doh off` deletes that file, so a server you chose yourself must not be in it"
+    assert (mac.conf_d / "macminiops-doh.conf").exists() == encrypted, "`macpanel doh off` deletes that file, so a server you chose yourself must not be in it"
     assert mac.lab("lock") == 0 and D.current() == D.Conf(("test", "lab"), "127.0.0.1", "", (up,))
 
 

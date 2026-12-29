@@ -122,7 +122,11 @@ func DBCfgSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "dbcfg_set", e, args, ""))
 }
 
-func SlowLog(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+// SlowLog: the log holds whole queries with their values, so it is as closed as the log of an app.
+func SlowLog(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	if !core.AppLogOK(w, ss) {
+		return
+	}
 	slowEng := r.PathValue("engine")
 	if slowEng != "mariadb" && slowEng != "mysql" {
 		core.WriteError(w, 400, "slow log hanya untuk mariadb atau mysql")

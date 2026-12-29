@@ -392,16 +392,16 @@ def needs(s):
     out, v = [], s["php"]
     if v:
         have = php_home(v).exists()
-        out.append(need(f"PHP {v}", have and sock_ok(v), True, f"lab php install {v}" if not have else f"brew services start php@{v}", "php"))
+        out.append(need(f"PHP {v}", have and sock_ok(v), True, f"macpanel php install {v}" if not have else f"brew services start php@{v}", "php"))
     if s["kind"] == "apache":
-        out.append(need("Apache", Path(HTTPD).exists(), True, "lab app install httpd", "apps"))
+        out.append(need("Apache", Path(HTTPD).exists(), True, "macpanel app install httpd", "apps"))
     st = set(s["steps"])
     if "composer" in st:
-        out.append(need("Composer", Path(COMPOSER).exists(), False, "lab composer install", "php"))
+        out.append(need("Composer", Path(COMPOSER).exists(), False, "macpanel composer install", "php"))
     for tool, when in (("node", {"npm", "pnpm"}), ("pnpm", {"pnpm"}), ("python", {"pip"}), ("go", {"go"})):
         if st & when:
             ok = Path(MISE).exists() and sh([MISE, "where", tool]).returncode == 0
-            out.append(need({"node": "Node.js", "pnpm": "pnpm", "python": "Python", "go": "Go"}[tool], ok, False, f"lab runtime use {tool} " + ("lts" if tool == "node" else "latest"), "php"))
+            out.append(need({"node": "Node.js", "pnpm": "pnpm", "python": "Python", "go": "Go"}[tool], ok, False, f"macpanel runtime use {tool} " + ("lts" if tool == "node" else "latest"), "php"))
     if "uv" in st:
         out.append(need("uv", Path(UV).exists(), False, "brew install uv", "php"))
     return out

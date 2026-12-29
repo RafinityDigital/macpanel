@@ -172,7 +172,7 @@ def test_site_add_passes_php_choice_to_addsite(env, capsys, v, flags):
 
 @pytest.mark.parametrize("v", OPTS, ids=IDS)
 def test_apache_vhost_uses_fpm_socket_of_chosen_version(env, capsys, v):
-    """addsite.sh --apache calls `lab apache site-add ... --php V`; every known series (8.6 included) must be accepted."""
+    """addsite.sh --apache calls `macpanel apache site-add ... --php V`; every known series (8.6 included) must be accepted."""
     lab_ok(env, capsys, "apache", "site-add", "app", "app.lab", env.proj / "public", *(["--php", v] if v else []))
     text = (env.ops / "apache/sites/app.conf").read_text()
     if v:

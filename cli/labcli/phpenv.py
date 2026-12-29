@@ -50,7 +50,7 @@ def sock_ok(v):
 
 
 def fpm_off(v):
-    """FPM of this version is off because of Stop; it did not die. Settings, extensions, and deploys do not start it; only Start or `lab php install` does."""
+    """FPM of this version is off because of Stop; it did not die. Settings, extensions, and deploys do not start it; only Start or `macpanel php install` does."""
     from labcli import services
 
     return services.brew_status().get(formula(v)) == "none"

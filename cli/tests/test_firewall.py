@@ -1,4 +1,4 @@
-"""lab firewall: rules, the loader (really run, with a fake pfctl), order of the sudo steps, without touching the system."""
+"""macpanel firewall: rules, the loader (really run, with a fake pfctl), order of the sudo steps, without touching the system."""
 
 import io
 import os
@@ -308,7 +308,7 @@ def test_strip_rustdesk_only_removes_rustdesk_lines():
 
 
 def test_helper_conf_and_plist_render():
-    assert F.render_helper_conf(501) == "# Made by `lab firewall install`. Only this user may give the firewall helper commands.\nuid=501\n"
+    assert F.render_helper_conf(501) == "# Made by `macpanel firewall install`. Only this user may give the firewall helper commands.\nuid=501\n"
     for bad in (0, -1, "501", None, True):
         with pytest.raises(F.FirewallError):
             F.render_helper_conf(bad)
@@ -437,7 +437,7 @@ def test_block_falls_back_to_sudo_flow_when_helper_missing(monkeypatch, capsys):
     monkeypatch.setattr(F, "install_plan", lambda ports, run, **k: steps.append(dict(ports)))
     monkeypatch.setattr(F, "verify", lambda ports, run, **k: [])
     assert F.firewall_cmd(NS()) is None
-    assert steps == [{88: "tailnet"}] and "lab firewall install" in capsys.readouterr().out
+    assert steps == [{88: "tailnet"}] and "macpanel firewall install" in capsys.readouterr().out
 
 
 def test_confirm_via_helper(monkeypatch, capsys):

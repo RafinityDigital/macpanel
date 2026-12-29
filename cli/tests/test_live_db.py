@@ -15,7 +15,7 @@ import pytest
 from labcli.core import ROOT
 
 pytestmark = pytest.mark.live
-LAB = str(ROOT / "server/scripts/lab")
+LAB = str(ROOT / "server/scripts/macpanel")
 CRED = os.path.expanduser("~/.config/macminiops/projects")
 CLI = {
     "mariadb": (["/opt/homebrew/opt/mariadb@11.8/bin/mariadb", "-h127.0.0.1", "-P3306", "-N", "-B"], "MYSQL_PWD"),

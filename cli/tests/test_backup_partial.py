@@ -169,7 +169,7 @@ def test_the_restore_plan_explains_the_missing_database(tmp_path, empty, monkeyp
     d = partial(tmp_path)
     restore.print_plan(restore.plan(d))
     out = capsys.readouterr().out
-    assert want in out and "20260101-023000" in out and "lab restore db mariadb" not in out and "lab restore db mysql" in out
+    assert want in out and "20260101-023000" in out and "macpanel restore db mariadb" not in out and "macpanel restore db mysql" in out
 
 
 def test_the_restore_page_explains_it_too(tmp_path):
@@ -276,9 +276,9 @@ def test_the_last_good_backup_counts_after_a_failed_one(monkeypatch, tmp_path):
     assert time.strftime("%Y", time.localtime(last())) == "2026", "a damaged record is no record"
 
 
-@pytest.mark.parametrize("rc,why", [(3, "mysql-all.sql.gz"), (1, "lab backup gagal")])
+@pytest.mark.parametrize("rc,why", [(3, "mysql-all.sql.gz"), (1, "macpanel backup gagal")])
 def test_uninstall_names_the_database_a_partial_backup_lacks(tmp_path, monkeypatch, rc, why):
-    """`lab backup run` exits 3: the backup exists, so what stops the uninstall is the data without a copy, by name."""
+    """`macpanel backup run` exits 3: the backup exists, so what stops the uninstall is the data without a copy, by name."""
     import io
     import time
 

@@ -1,4 +1,4 @@
-"""lab restore drill: prove that a backup can be restored, by doing it in a temporary place and throwing the result away.
+"""macpanel restore drill: prove that a backup can be restored, by doing it in a temporary place and throwing the result away.
 
 A matching checksum only says that the files did not change. Here every site is unpacked and counted, every dump is loaded into a fresh database server on a
 random port (127.0.0.1, its own data folder), and the panel database is opened. Nothing on this Mac that is in use is touched. What cannot be proven without the

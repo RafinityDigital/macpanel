@@ -1,4 +1,4 @@
-/** Output of `lab dns status`: where dnsmasq runs from and what it answers. Codes only; the sentences are in i18n (system.dnslock.*). */
+/** Output of `macpanel dns status`: where dnsmasq runs from and what it answers. Codes only; the sentences are in i18n (system.dnslock.*). */
 export interface DnsLock {
   state: "locked" | "open" | "absent";
   version: string;

@@ -119,17 +119,17 @@ WARP has two ways of working. **Full tunnel** mode takes over the routes and DNS
 | Proxy | TCP only, apps that follow the proxy | **Apply mode** |
 | DNS only (DoH, DoT) | DNS queries only, your IP is not hidden | **Apply mode** |
 
-`lab warp mode` only accepts `proxy`, `doh`, and `dot`; full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) are **refused** there. If Full mode is turned on directly from the WARP app, the Status card says that all apps go through WARP, the **Proxy** switch stays off, and Strict mode does not guard it. Only the **All apps** coverage uses the full tunnel: it excludes the Tailscale servers first and restores the mode by itself.
+`macpanel warp mode` only accepts `proxy`, `doh`, and `dot`; full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) are **refused** there. If Full mode is turned on directly from the WARP app, the Status card says that all apps go through WARP, the **Proxy** switch stays off, and Strict mode does not guard it. Only the **All apps** coverage uses the full tunnel: it excludes the Tailscale servers first and restores the mode by itself.
 
 ### Installing and removing WARP
 
 If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. The panel downloads Cloudflare's official package through Homebrew (checksum verified), checks that its signature is from Cloudflare, installs it with the macOS installer, registers, and sets **Proxy** mode. WARP is deliberately **not connected** yet: a fresh install defaults to full tunnel, which cuts Tailscale, so Proxy mode is set first and connecting is a separate step.
 
 - Installation needs your Mac login password **once**. The panel passes it through stdin to one fixed command, does not store or log it, masks it from output, and limits wrong attempts (5 per 10 minutes, shared with the firewall helper).
-- Installing WARP registers this Mac with Cloudflare and means you accept its terms of service (`https://www.cloudflare.com/application/terms/`). The same goes for `lab warp install`.
+- Installing WARP registers this Mac with Cloudflare and means you accept its terms of service (`https://www.cloudflare.com/application/terms/`). The same goes for `macpanel warp install`.
 - macOS may ask for approval of a network extension in System Settings. You must approve that yourself on screen; the panel cannot do it.
 - **Remove** (retype `warp`) disconnects WARP, deletes the registration, then uninstalls the app through Cloudflare's official uninstaller. It is refused while the system proxy is going through WARP. A new registration is created if it is installed again.
-- An installation that stopped halfway, for example because the registration failed, is resumed with **Finish installing** under **Details** on the Cloudflare WARP row, or `lab warp install` in Terminal. The package is not downloaded again.
+- An installation that stopped halfway, for example because the registration failed, is resumed with **Finish installing** under **Details** on the Cloudflare WARP row, or `macpanel warp install` in Terminal. The package is not downloaded again.
 
 ## Automatic guard
 
@@ -213,7 +213,7 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 
 ### What runs as root
 
-The panel and `lab` never hold root. Only the scripts in `/Library/MacPanelTun` and the copy of `mihomo` in the same folder run as root, all owned by root and not writable by your account. The copy is accepted only if its SHA-256 fingerprint matches the one written in the script. `brew upgrade` does not change it; when a MacPanel release brings a new version, the panel asks you to set up again.
+The panel and `macpanel` never hold root. Only the scripts in `/Library/MacPanelTun` and the copy of `mihomo` in the same folder run as root, all owned by root and not writable by your account. The copy is accepted only if its SHA-256 fingerprint matches the one written in the script. `brew upgrade` does not change it; when a MacPanel release brings a new version, the panel asks you to set up again.
 
 Your account can only send short requests (try, keep, change, turn off) with a port number and the IP addresses of the VPN server. Accounts, passwords and server names are not sent. Other programs running in your account can send those requests too, so this mode protects against traffic taking the wrong path, not against malware on the Mac.
 
@@ -248,45 +248,45 @@ Limits to be aware of: the operator can still see that you are using encrypted D
 
 ## Docker apps (from Terminal)
 
-Docker containers do not follow the system proxy. The Proxy tab has no card for this; if an app is still routed through the panel's proxy, the tab shows a notice with a button to turn that off. Everything else is done with `lab warp app status | on | off`, which uses the chosen connection.
+Docker containers do not follow the system proxy. The Proxy tab has no card for this; if an app is still routed through the panel's proxy, the tab shows a notice with a button to turn that off. Everything else is done with `macpanel warp app status | on | off`, which uses the chosen connection.
 
-- **Catalog apps that support a proxy** (currently ScopeWeaver): `lab` writes the address `socks5://host.docker.internal:<port>` into the app's settings and restarts its container. A proxy you set yourself is saved and restored exactly when you turn this off.
-- **Other Docker Compose projects:** your compose file is **not modified**. `lab` creates an extra file at `~/.config/macminiops/warp-compose/<project>.yaml` with the proxy variables and recreates the running services. Data in volumes is safe; data that exists only inside the container is lost. Turning it off deletes that file and recreates the services from the original file. Projects outside your home folder, or behind a symlink, are rejected.
-- Turning it on only works if the chosen connection is serving and **reachable from inside the container**; `lab` tests this first.
+- **Catalog apps that support a proxy** (currently ScopeWeaver): `macpanel` writes the address `socks5://host.docker.internal:<port>` into the app's settings and restarts its container. A proxy you set yourself is saved and restored exactly when you turn this off.
+- **Other Docker Compose projects:** your compose file is **not modified**. `macpanel` creates an extra file at `~/.config/macminiops/warp-compose/<project>.yaml` with the proxy variables and recreates the running services. Data in volumes is safe; data that exists only inside the container is lost. Turning it off deletes that file and recreates the services from the original file. Projects outside your home folder, or behind a symlink, are rejected.
+- Turning it on only works if the chosen connection is serving and **reachable from inside the container**; `macpanel` tests this first.
 - After you choose another connection, apps that are already on keep using the old one; turn them off and on again.
 - All that is proven is that the setting is in place and the proxy is reachable. Some apps ignore proxy variables.
 
 ## From the terminal
 
 ```
-lab warp sysproxy on | off | status     # system proxy through the chosen connection
-lab warp strict on | off | status       # strict mode
-lab tun status                          # All apps coverage
-lab tun setup | remove                  # set up or remove (Mac login password)
-lab tun script install | remove         # only print the script, to read and then run with sudo
-lab tun trial                           # turn on for 3 minutes; turns itself off unless kept
-lab tun keep | off                      # keep it on, or turn it off
-lab webrtc status                       # installed browsers and what can be set
-lab webrtc on | off firefox
-lab warp ip                             # direct IP vs through the chosen connection (masked)
-lab egress status                       # all connections; active: null = none chosen
-lab egress add tor | custom ...         # register a connection (not started yet)
-lab egress add proxy --name <name> < account.yaml              # accounts, subscription URL or Clash YAML from stdin
+macpanel warp sysproxy on | off | status     # system proxy through the chosen connection
+macpanel warp strict on | off | status       # strict mode
+macpanel tun status                          # All apps coverage
+macpanel tun setup | remove                  # set up or remove (Mac login password)
+macpanel tun script install | remove         # only print the script, to read and then run with sudo
+macpanel tun trial                           # turn on for 3 minutes; turns itself off unless kept
+macpanel tun keep | off                      # keep it on, or turn it off
+macpanel webrtc status                       # installed browsers and what can be set
+macpanel webrtc on | off firefox
+macpanel warp ip                             # direct IP vs through the chosen connection (masked)
+macpanel egress status                       # all connections; active: null = none chosen
+macpanel egress add tor | custom ...         # register a connection (not started yet)
+macpanel egress add proxy --name <name> < account.yaml              # accounts, subscription URL or Clash YAML from stdin
     [--tls ask|verify|insecure] [--allow-http]               # default ask: stop if an account wants its certificate unchecked
-lab egress start | stop | remove | use | test <connection>
-lab egress servers | delay | refresh <connection>            # list servers, test all delays, update the subscription
-lab egress edit <connection> --name=<name>                   # change the display name
-lab egress edit <connection> --config-stdin < account.yaml   # replace settings: tested first, old ones stay on failure
-lab egress server add <connection> < account.txt             # add a server to a pasted account
-lab egress server rename <connection> <server> <name>
-lab egress server remove <connection> <server>
-lab egress pick <connection> <key|server name|auto>
-lab egress install-tool tor | custom | proxy   # install tor, gost or mihomo through Homebrew
-lab warp status                         # combined status (JSON)
-lab warp connect | disconnect
-lab warp mode proxy                     # proxy | doh | dot; full tunnel modes are refused
-lab warp install | uninstall [--password-stdin] [--dry-run]
-lab warp app status                     # Docker apps that support a proxy
-lab warp app on | off <app|compose-project>
-lab doh status | on | off | test
+macpanel egress start | stop | remove | use | test <connection>
+macpanel egress servers | delay | refresh <connection>            # list servers, test all delays, update the subscription
+macpanel egress edit <connection> --name=<name>                   # change the display name
+macpanel egress edit <connection> --config-stdin < account.yaml   # replace settings: tested first, old ones stay on failure
+macpanel egress server add <connection> < account.txt             # add a server to a pasted account
+macpanel egress server rename <connection> <server> <name>
+macpanel egress server remove <connection> <server>
+macpanel egress pick <connection> <key|server name|auto>
+macpanel egress install-tool tor | custom | proxy   # install tor, gost or mihomo through Homebrew
+macpanel warp status                         # combined status (JSON)
+macpanel warp connect | disconnect
+macpanel warp mode proxy                     # proxy | doh | dot; full tunnel modes are refused
+macpanel warp install | uninstall [--password-stdin] [--dry-run]
+macpanel warp app status                     # Docker apps that support a proxy
+macpanel warp app on | off <app|compose-project>
+macpanel doh status | on | off | test
 ```

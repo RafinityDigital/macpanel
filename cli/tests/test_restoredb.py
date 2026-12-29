@@ -125,7 +125,7 @@ def test_reserved_users_are_not_reused():
 
 
 def test_plain_restore_keeps_rows_that_look_like_grants(tmp_path):
-    """`lab db restore` used to blank data rows that start with GRANT."""
+    """`macpanel db restore` used to blank data rows that start with GRANT."""
     one = PG.split(b"\\connect toko\n")[1].split(b"\\connect lain\nCREATE")[0]
     assert b"GRANT ini isi baris, bukan perintah\n" in b"".join(db.clean_lines(put(tmp_path, one), "pgsql"))
 
@@ -329,7 +329,7 @@ def run_sql(eng, i, sql, db="postgres"):
 def seed_rich(eng, a, monkeypatch):
     kind = "pgsql" if eng == "pgsql" else "my"
     run_sql(eng, a, RICH[kind])
-    if eng == "pgsql":  # extra users exactly like the ones `lab db user add` makes
+    if eng == "pgsql":  # extra users exactly like the ones `macpanel db user add` makes
         run_sql(eng, a, "CREATE ROLE pembaca LOGIN; CREATE ROLE penulis LOGIN;")
         monkeypatch.setattr(dbusers, "pg_run", lambda sql, args=(), db="postgres", binary="psql": sw.pg_cli(a, sql, db=db))
         for u, p in (("pembaca", "ro"), ("penulis", "rw")):
@@ -340,7 +340,7 @@ def seed_rich(eng, a, monkeypatch):
 @REAL_DB
 @pytest.mark.parametrize("engine", list(dbver.DEFAULTS), indirect=True)
 def test_ordinary_content_survives_a_restore_of_the_whole_backup(tmp_path, engine, monkeypatch):
-    """A nightly backup, then `lab restore` on a new Mac: its extra users do not exist yet, and its content has things that look like client commands."""
+    """A nightly backup, then `macpanel restore` on a new Mac: its extra users do not exist yet, and its content has things that look like client commands."""
     eng, a, b = engine
     before = seed_rich(eng, a, monkeypatch)
     if eng == "pgsql":

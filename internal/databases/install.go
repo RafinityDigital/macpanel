@@ -10,7 +10,7 @@ import (
 // engineName is the name people read in the history and the job list.
 var engineName = map[string]string{"mariadb": "MariaDB", "mysql": "MySQL", "pgsql": "PostgreSQL"}
 
-// DBInstall: POST /api/db/{engine}/install. Installs a missing engine, creates its root password, and runs it on loopback (`lab setup db`).
+// DBInstall: POST /api/db/{engine}/install. Installs a missing engine, creates its root password, and runs it on loopback (`macpanel setup db`).
 // Existing data is never overwritten; running it again after a failure continues from there.
 func DBInstall(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	engine := r.PathValue("engine")

@@ -133,7 +133,7 @@ func TestFirewallInstallSharesTheParallelSudoLimit(t *testing.T) {
 func TestSudoFailuresSurviveAnUnrelatedError(t *testing.T) {
 	resetSudoLimiter()
 	defer resetSudoLimiter()
-	o := testenv.NewOpsEnv(t, `case "$line" in salah) exit 3;; esac; echo "lab: galat lain" >&2; exit 1`)
+	o := testenv.NewOpsEnv(t, `case "$line" in salah) exit 3;; esac; echo "macpanel: galat lain" >&2; exit 1`)
 	o.Stepup()
 	for i := 0; i < core.SudoPass.Max-1; i++ {
 		o.Post("/api/doh/on", `{"password":"salah","provider":"cloudflare"}`)

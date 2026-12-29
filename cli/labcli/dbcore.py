@@ -57,7 +57,7 @@ def load_root():
     env = {}
     f = CRED / "db.env"
     if not f.exists():
-        raise NoEngine(f"kredensial root database belum ada ({f}); pasang mesinnya di halaman Database, atau jalankan lab setup db mariadb|mysql|pgsql")
+        raise NoEngine(f"kredensial root database belum ada ({f}); pasang mesinnya di halaman Database, atau jalankan macpanel setup db mariadb|mysql|pgsql")
     for ln in f.read_text().splitlines():
         if "=" in ln and not ln.startswith("#"):
             k, v = ln.split("=", 1)
@@ -143,7 +143,7 @@ def write_env_file(path, kv, keep=0):
 def project_cred(n, eng):
     p = PROJ / f"{n}.{eng}.env"
     if not p.exists():
-        die(f"kredensial proyek {n} ({eng}) tidak ada; database harus dibuat dengan `lab db create`")
+        die(f"kredensial proyek {n} ({eng}) tidak ada; database harus dibuat dengan `macpanel db create`")
     kv = {}
     for ln in p.read_text().splitlines():
         if "=" in ln and not ln.startswith("#"):

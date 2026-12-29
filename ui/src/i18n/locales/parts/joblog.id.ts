@@ -33,7 +33,7 @@ const joblog: Record<string, string> = {
   "joblog.deploy.db_old": "isi database yang tadi disimpan di {a}",
 
   // addsite.sh
-  "joblog.site.apache_off": "catatan: Apache belum jalan (nyalakan dari Aplikasi atau: lab service start httpd)",
+  "joblog.site.apache_off": "catatan: Apache belum jalan (nyalakan dari Aplikasi atau: macpanel service start httpd)",
 
   // site sources
   "joblog.source.clone": "== klon repositori ==",
@@ -195,11 +195,11 @@ const joblog: Record<string, string> = {
   "joblog.fw.rustdesk_on": "RustDesk 21118: aturan termuat",
   "joblog.fw.rustdesk_off": "RustDesk 21118: aturan TIDAK ditemukan",
   "joblog.fw.no_helper": "(helper tidak terpasang/tidak menjawab: memakai sudo)",
-  "joblog.fw.no_helper_yet": "(helper belum terpasang: memakai sudo di terminal ini; pasang sekali dengan `lab firewall install` agar tanpa sudo)",
+  "joblog.fw.no_helper_yet": "(helper belum terpasang: memakai sudo di terminal ini; pasang sekali dengan `macpanel firewall install` agar tanpa sudo)",
   "joblog.fw.remove_steps": "Langkah penghapusan:",
   "joblog.fw.active_none": "Port aktif di kernel: (belum ada)",
   "joblog.fw.active": "Port aktif di kernel: {a}",
-  "joblog.fw.pending": "PERHATIAN: dikembalikan otomatis kecuali dikonfirmasi: lab firewall confirm (batas {a} detik).",
+  "joblog.fw.pending": "PERHATIAN: dikembalikan otomatis kecuali dikonfirmasi: macpanel firewall confirm (batas {a} detik).",
   "joblog.fw.test_outside": "Belum terbukti dari luar: uji dari perangkat lain di Wi-Fi yang sama.",
   "joblog.fw.test_outside_scan": "Belum terbukti dari luar: uji dari perangkat lain di Wi-Fi yang sama (mis. pemindai port di HP).",
   "joblog.fw.already": "port {a} sudah diblokir (mode {b}); memasang ulang agar pasti termuat",
@@ -236,7 +236,7 @@ const joblog: Record<string, string> = {
   "joblog.new.wordpress": "== unduh WordPress dari wordpress.org ==",
   "joblog.new.undone": "dibatalkan: folder dan database yang baru dibuat dibersihkan",
   "joblog.clone.db": "== database baru untuk kloning ==",
-  "joblog.clone.db_empty": "catatan: database sumber bukan database proyek lab; hanya database kosong dibuat",
+  "joblog.clone.db_empty": "catatan: database sumber bukan database proyek MacPanel; hanya database kosong dibuat",
   "joblog.clone.files": "== salin berkas (tanpa .git, node_modules, log) ==",
   "joblog.clone.access": "catatan: {a} situs sumber TIDAK ikut disalin; atur lagi di tab Akses situs {b}",
   "joblog.clone.auth": "kata sandi dasar",
@@ -267,14 +267,14 @@ const joblog: Record<string, string> = {
   "joblog.pkg.command_cask": "perintah: {a}  (tanpa --force, tanpa --zap)",
   "joblog.pkg.space": "ruang kembali: ~{a}",
   "joblog.pkg.data_kept": "data dan preferensi aplikasi TIDAK dihapus",
-  "joblog.pkg.orphans": "pustaka yang jadi yatim ({a}, tidak ikut dihapus; bersihkan dengan lab pkg autoremove): {b}",
+  "joblog.pkg.orphans": "pustaka yang jadi yatim ({a}, tidak ikut dihapus; bersihkan dengan macpanel pkg autoremove): {b}",
   "joblog.pkg.no_orphans": "pustaka yang jadi yatim: tidak ada",
   "joblog.pkg.brewfile_will": "Brewfile: baris dihapus setelah uninstall berhasil (cadangan .bak-<waktu>): {a}",
   "joblog.pkg.brewfile_none": "Brewfile: tidak tercatat",
   "joblog.pkg.brewfile_done": "Brewfile: {n} baris dihapus ({b}); cadangan {c}",
   "joblog.pkg.brewfile_done.one": "Brewfile: {n} baris dihapus ({b}); cadangan {c}",
   "joblog.pkg.brewfile_failed": "Brewfile tidak bisa diubah ({a}); hapus sendiri baris {b} di {c} supaya tidak terpasang lagi",
-  "joblog.pkg.orphans_left": "Pustaka yatim yang tersisa: {a}. Bersihkan: lab pkg autoremove",
+  "joblog.pkg.orphans_left": "Pustaka yatim yang tersisa: {a}. Bersihkan: macpanel pkg autoremove",
   "joblog.pkg.none_unused": "Tidak ada pustaka yang tidak terpakai.",
   "joblog.pkg.unused": "Pustaka tak terpakai ({a}, ~{b}):",
   "joblog.pkg.blocked": "Tidak bisa dijalankan: ada paket yang dipakai MacPanel. Tandai sebagai dipasang sendiri dulu: {a}",
@@ -286,7 +286,7 @@ const joblog: Record<string, string> = {
   "joblog.pkg.left": "Masih terpasang (kode brew {a}): {b}",
 
   // public access, encrypted DNS, WARP
-  "joblog.public.same_limit": "Batas waktunya tidak berubah; untuk menggantinya: lab public ttl {a} MENIT",
+  "joblog.public.same_limit": "Batas waktunya tidak berubah; untuk menggantinya: macpanel public ttl {a} MENIT",
   "joblog.public.closed": "akses publik {a} ditutup: {b}",
   "joblog.public.fixed_paused": "alamat tetap {a} ditutup selama situsnya dijeda",
   "joblog.public.lost": "alamat ini ditutup karena catatan DNS-nya tidak bisa dipindahkan ke tunnel baru: {a}",

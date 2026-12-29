@@ -1,6 +1,6 @@
 import type { Tone } from "../../ui";
 
-/** Output of `lab sys dns`. Codes only; the sentences are in i18n (system.dns.*). */
+/** Output of `macpanel sys dns`. Codes only; the sentences are in i18n (system.dns.*). */
 export type MacCause = "local" | "remote" | "nodnsmasq" | "noresolver" | "elsewhere" | "norecord" | "address" | "cache" | "hosts";
 export type NetCause = "absent" | "stopped" | "local" | "stale" | "norecord" | "nodnsmasq" | "otherserver" | "noroute";
 export interface DnsStep {

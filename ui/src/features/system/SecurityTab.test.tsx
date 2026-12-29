@@ -24,7 +24,7 @@ import SecurityTab from "./SecurityTab";
 
 const item = (o: Record<string, unknown>) => ({ key: "x:1", proc: "x", pid: 1, port: 1, bind: "*", scope: "all", system: false, lan_reachable: true, service: "", hidden: false, status: "flagged", ...o });
 const helper = (o: Record<string, unknown> = {}) => ({ installed: true, reachable: true, version: 1, outdated: false, pf_enabled: true, active: [21118], pending: null, error: "", ...o });
-const fw = (h: Record<string, unknown> = {}, ports = [{ port: 21118, mode: "tailnet" }]) => ({ helper: helper(h), rustdesk_legacy: false, ports, port_tertulis_diblokir: ports.map((p) => p.port), install_cmd: "lab firewall install", protected_any: [22], protected_none: [443], max_revert: 600 });
+const fw = (h: Record<string, unknown> = {}, ports = [{ port: 21118, mode: "tailnet" }]) => ({ helper: helper(h), rustdesk_legacy: false, ports, port_tertulis_diblokir: ports.map((p) => p.port), install_cmd: "macpanel firewall install", protected_any: [22], protected_none: [443], max_revert: 600 });
 const opt = (value: string, is_default = false) => ({ value, is_default });
 
 const card = (title: string) => screen.getByRole("heading", { level: 2, name: title }).closest<HTMLElement>("section")!;
@@ -148,7 +148,7 @@ describe("tab Firewall & port", () => {
     data["/api/firewall"] = fw({ active: [] }, [{ port: 21118, mode: "tailnet" }]);
     render(<SecurityTab />);
     await screen.findByText(/^Aturan bertanda Tidak berlaku/);
-    expect(within(card("Port yang diblokir")).getByText("lab firewall install", { selector: "code" })).toBeTruthy(); // copyable, not in mid-sentence
+    expect(within(card("Port yang diblokir")).getByText("macpanel firewall install", { selector: "code" })).toBeTruthy(); // copyable, not in mid-sentence
   });
 
   it.each([

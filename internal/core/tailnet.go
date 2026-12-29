@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Devices in the tailnet, from `lab tailscale devices`. Used to give names to the IPs of sessions/logins and for the list of devices that may open the panel.
+// Devices in the tailnet, from `macpanel tailscale devices`. Used to give names to the IPs of sessions/logins and for the list of devices that may open the panel.
 // Read-only; the result is kept for a short time so that pages and alerts do not run lab on every request.
 
 type TailDevice struct {

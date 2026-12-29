@@ -101,7 +101,7 @@ def test_write_timeout_is_not_shorter_than_the_panel_proxy(ctl):
     [("test\n", "https://panel.test"), ("home.arpa", "https://panel.home.arpa"), (None, "https://panel.lab"), ("x/../y", "https://panel.lab"), ("", "https://panel.lab")],
 )
 def test_default_url_follows_the_domain_suffix(ctl, monkeypatch, tmp_path, isi, url):
-    """After `lab domain set test` is done, panel.lab is no longer served; panelctl on the same Mac has to move along."""
+    """After `macpanel domain set test` is done, panel.lab is no longer served; panelctl on the same Mac has to move along."""
     monkeypatch.setenv("MACPANEL_HOME", str(tmp_path))
     if isi is not None:
         (tmp_path / "server").mkdir()

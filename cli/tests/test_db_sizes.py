@@ -1,4 +1,4 @@
-"""lab db sizes: database sizes per engine (bytes), robust against a dead engine and odd output."""
+"""macpanel db sizes: database sizes per engine (bytes), robust against a dead engine and odd output."""
 
 import json
 import subprocess

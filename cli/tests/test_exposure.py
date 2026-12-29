@@ -1,4 +1,4 @@
-"""lab sys exposure: lsof parsing, classification of bind addresses, and merging (pure, no network)."""
+"""macpanel sys exposure: lsof parsing, classification of bind addresses, and merging (pure, no network)."""
 
 import pytest
 from labcli import exposure as E

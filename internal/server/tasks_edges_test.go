@@ -24,7 +24,7 @@ func TestTaskCommandOfOnlySpacesIsRefusedNotAPanic(t *testing.T) {
 	}
 }
 
-// What the panel shows must be the same as what `lab worker list` prints, also for long names and a broken plist.
+// What the panel shows must be the same as what `macpanel worker list` prints, also for long names and a broken plist.
 func TestTaskListReadsTheRowsLabPrints(t *testing.T) {
 	long := strings.Repeat("a", 39) // core.Scrub masks exactly 40 letters as a token
 	o := testenv.NewOpsEnv(t, `cat <<'X'

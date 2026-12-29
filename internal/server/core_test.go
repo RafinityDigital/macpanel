@@ -20,12 +20,12 @@ func TestProbeOnlyLoopbackAddr(t *testing.T) {
 	}
 }
 
-// /opt/homebrew/bin/lab may belong to another program (Homebrew has a formula `lab` for GitLab); the panel must not run it.
-func TestPanelRunsTheLabOfItsOwnFolder(t *testing.T) {
+// /opt/homebrew/bin/macpanel may belong to another program; the panel must not run it.
+func TestPanelRunsTheProgramOfItsOwnFolder(t *testing.T) {
 	t.Setenv("MACPANEL_HOME", "/srv/panel-lain")
 	a := server.NewApp(testenv.NewEnv(t).App.Store, testenv.TestKey, core.Config{})
-	if a.LabBin != "/srv/panel-lain/server/scripts/lab" {
-		t.Fatalf("whose lab does the panel call? %s", a.LabBin)
+	if a.LabBin != "/srv/panel-lain/server/scripts/macpanel" {
+		t.Fatalf("whose program does the panel call? %s", a.LabBin)
 	}
 }
 

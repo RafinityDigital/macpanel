@@ -1,4 +1,4 @@
-/** Restore from a backup: types from `lab restore list|show` and the selection rules. No guessing: an unknown database pair must be chosen by the user. */
+/** Restore from a backup: types from `macpanel restore list|show` and the selection rules. No guessing: an unknown database pair must be chosen by the user. */
 
 export interface BackupRow {
   loc: string;

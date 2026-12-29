@@ -5,6 +5,7 @@
 # Keep the newest KEEP copies. Nginx: send 'nginx -s reopen' after the rotation.
 # The Traffic page (last 8 MB) and the Log page read the tail of the access log of each site: its limit is higher, and the last SITE_KEEP_KB stay in place.
 set -u
+umask 077   # an archive is as private as its log: a slow query log holds values from the databases, and the folder of MariaDB is open to other accounts
 export PATH=/opt/homebrew/bin:$PATH
 LIMIT_KB=${LIMIT_KB:-5120}; KEEP=${KEEP:-5}
 SITE_LIMIT_KB=${SITE_LIMIT_KB:-20480}; SITE_KEEP_KB=${SITE_KEEP_KB:-8192}
@@ -62,6 +63,8 @@ rotate() {
   ls -1t "$f".*.gz 2>/dev/null | tail -n +$((copies+1)) | while IFS= read -r old; do rm -f "$old"; done
 }
 
+# Archives made before the umask above.
+chmod go-rwx /opt/homebrew/var/mariadb*/*slow.log.*.gz /opt/homebrew/var/mysql*/*slow.log.*.gz 2>/dev/null
 for f in "${LOGS[@]}"; do
   case "$f" in */macpanel-sites.log) rotate "$f" "$LIMIT_KB" 0 "$SITE_KEEP" ;; *) rotate "$f" "$LIMIT_KB" 0 "$KEEP" ;; esac
 done

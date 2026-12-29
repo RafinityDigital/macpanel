@@ -17,7 +17,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/version"
 )
 
-// MacPanel updates itself. `lab update apply panel` starts a launchd job of its own (cli/labcli/updater/run.py), because this process is replaced halfway. What
+// MacPanel updates itself. `macpanel update apply panel` starts a launchd job of its own (cli/labcli/updater/run.py), because this process is replaced halfway. What
 // that job writes down is read here directly, so that the page has an answer before, during and after the restart.
 
 // SelfRun: the last update of MacPanel. State "" = never. Step and Error are codes that the UI translates.

@@ -1,4 +1,4 @@
-"""lab support: until when the versions on this Mac get security fixes, and what uses them.
+"""macpanel support: until when the versions on this Mac get security fixes, and what uses them.
 
 The dates come from eol.json, which is made by scripts/eol.py for every release, so nothing is asked over the network. A version that is not in the table is left
 out instead of guessed."""

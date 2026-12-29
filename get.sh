@@ -29,7 +29,7 @@ check_mac() {
   [[ "$ROOT" =~ ^/[A-Za-z0-9._/@+-]+$ ]] || die "the work folder must be an absolute path without spaces or special characters: $ROOT"
 }
 
-# The folder that the panel of this user runs from, whatever MACPANEL_HOME says now. Its LaunchAgent is gone after 'lab uninstall'.
+# The folder that the panel of this user runs from, whatever MACPANEL_HOME says now. Its LaunchAgent is gone after 'macpanel uninstall'.
 installed_in() {
   local at
   at="$(/usr/libexec/PlistBuddy -c 'Print :WorkingDirectory' "$HOME/Library/LaunchAgents/com.macminiops.panel.plist" 2>/dev/null)" || return 1
@@ -47,7 +47,7 @@ get_homebrew() {
   script="$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || die "the Homebrew installer could not be downloaded. Check the internet connection, then run this again."
   /bin/bash -c "$script" < "$TTY" || die "Homebrew was not installed (see above). Run this again when that is solved."
   [ -x "$BREW/bin/brew" ] || die "Homebrew is still not in $BREW. Install it from https://brew.sh, then run this again."
-  echo "To use 'brew' and 'lab' in Terminal later, run the commands that Homebrew printed under \"Next steps\"."
+  echo "To use 'brew' and 'macpanel' in Terminal later, run the commands that Homebrew printed under \"Next steps\"."
 }
 
 # A clone that was cut off: no commit yet, or files of the release are missing.

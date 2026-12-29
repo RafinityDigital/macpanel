@@ -151,7 +151,7 @@ func ownVisit(line []byte) (string, bool) {
 	return string(line), !bytes.HasSuffix(line, []byte(`"panel-probe"`))
 }
 
-// errorOf picks the errors of one site, at its own address and at its public one (`lab public` names that listener <site>.public.invalid).
+// errorOf picks the errors of one site, at its own address and at its public one (`macpanel public` names that listener <site>.public.invalid).
 func errorOf(a *core.App, name string) func([]byte) (string, bool) {
 	at := regexp.MustCompile(`server: ` + regexp.QuoteMeta(name) + `\.(?:` + regexp.QuoteMeta(a.TLD) + `|public\.invalid)(?:,|$)`)
 	return func(line []byte) (string, bool) { return string(line), at.Match(line) }

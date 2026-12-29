@@ -1,5 +1,5 @@
 """Backup matrix by location: internal (the default), a mounted external APFS/exFAT disk, an external location whose disk is NOT mounted, and a location folder
-that cannot be read / is slow (os.scandir raises PermissionError / InterruptedError), x the `lab backup` commands.
+that cannot be read / is slow (os.scandir raises PermissionError / InterruptedError), x the `macpanel backup` commands.
 
 Purpose: the per-location branches in backup.py / backuploc.py must not crash. An unplugged or broken disk must become a message or an "unavailable" row, not a
 traceback. Everything runs through the real CLI dispatch. /Volumes, mount, diskutil, launchctl, du, and shasum are faked; all folders are in tmp_path.

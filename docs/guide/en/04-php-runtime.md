@@ -7,7 +7,7 @@ Several PHP versions (8.2 and newer) can be installed side by side. Each site ch
 - **Web**: set per site (the FPM socket in its configuration). A summary appears on the **Default PHP version** card.
 - **Terminal (CLI)**: the `php` command picks a version through a shim, in this order: a `.php-version` file in that folder or above it, then the MacPanel site whose folder contains that folder (so it matches the web), then the **global default** set on that card.
 - Several versions stay installed side by side; only the `php` command picks one. Commands with a number, such as `php8.4`, always use that version.
-- Enable it once in Terminal: `lab php shims` (adds one PATH block to `~/.zshrc` with a backup; undo with `lab php shims --remove`). Then open a new terminal. Check with `lab php which`.
+- Enable it once in Terminal: `macpanel php shims` (adds one PATH block to `~/.zshrc` with a backup; undo with `macpanel php shims --remove`). Then open a new terminal. Check with `macpanel php which`.
 - Only interactive zsh terminals use the shim. Workers and cron jobs use the version you choose in their form; choose the same version as the site. Without a choice they use Homebrew's default `php`, as non-interactive scripts do.
 
 ### Managing one PHP version
@@ -23,7 +23,7 @@ Terminal limits (e.g. `memory_limit` for a large test suite) are set with an `.i
 ## Runtimes
 Node, pnpm, Go, and Python are managed by `mise`. This menu shows the installed versions and lets you install other versions or change the default. A version used by a project cannot be removed. Installation runs in the background; progress appears in the bottom-right corner.
 
-If `mise` is missing, this page shows one card with an **Install mise** button (from Terminal: `lab setup mise`). Once it is installed, a card for each runtime takes its place.
+If `mise` is missing, this page shows one card with an **Install mise** button (from Terminal: `macpanel setup mise`). Once it is installed, a card for each runtime takes its place.
 
 ## Workers and cron
 The **Workers and cron** menu replaces Supervisor and crontab, and runs on top of launchd.

@@ -5,7 +5,7 @@ import { isActive, useTrackedJobs, type TrackedJob } from "../../jobs";
 import { useSharedPoll } from "../../sharedPoll";
 import { sentence } from "../../ui";
 
-/** One item of `lab setup check`. `what` and `why` are already in the UI language; `next` = a Terminal command. */
+/** One item of `macpanel setup check`. `what` and `why` are already in the UI language; `next` = a Terminal command. */
 export interface Check {
   id: string;
   /** must = the panel does not work without it, todo = to be done, opt = only if you use it. */

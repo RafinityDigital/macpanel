@@ -2,7 +2,7 @@ import { t } from "../../i18n";
 import { jobReason } from "../../jobs";
 import { sentence } from "../../ui";
 
-/** Message for a failed job: the reason in one sentence (the last `lab:` line, or else the last line), then where the full log is.
+/** Message for a failed job: the reason in one sentence (the last line with `macpanel:` in front, or else the last line), then where the full log is.
  *  The log can be hundreds of KB; written out in full, the message that sticks to the screen would cover the whole page. */
 export function jobFail(out: string, fallback: string): string {
   const why = sentence(jobReason(out)) || fallback;
@@ -42,7 +42,7 @@ const HINT: Record<string, string> = {
 };
 export const cfgHint = (key: string, fallback: string) => (Object.hasOwn(HINT, key) ? t(`manage.hint.${HINT[key]}`) : fallback);
 
-/** Worker/cron status from `lab worker|job list`. */
+/** Worker/cron status from `macpanel worker|job list`. */
 export const taskStatus = (s: string) => tr(`manage.task.st.${s.replace(/\s+/g, "-")}`, s);
 
 /** Container status from Docker (running, exited, ...). */

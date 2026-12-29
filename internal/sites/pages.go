@@ -15,7 +15,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// The pages that nginx shows for a site: maintenance mode, and HTML of the owner for 403, 404, 502 and 503. `lab pages` writes them (cli/labcli/sitepages.py);
+// The pages that nginx shows for a site: maintenance mode, and HTML of the owner for 403, 404, 502 and 503. `macpanel pages` writes them (cli/labcli/sitepages.py);
 // reading its settings file here saves a process for every site in the list.
 
 const (
@@ -31,7 +31,7 @@ type sitePages struct {
 	HTML  map[string]string `json:"html"`
 }
 
-// guardFile reads the file of `lab waf` like lab does: a value of the wrong kind is left out, and everything next to it stays.
+// guardFile reads the file of `macpanel waf` like lab does: a value of the wrong kind is left out, and everything next to it stays.
 func guardFile[T any](a *core.App) (T, bool) {
 	var l core.Lenient[T]
 	b, err := os.ReadFile(filepath.Join(a.NginxDir, "guard", "guard.json"))

@@ -1,4 +1,4 @@
-"""Documents must not point to things that do not exist: relative links in every .md, and `lab ...` commands in the guide (id and en)."""
+"""Documents must not point to things that do not exist: relative links in every .md, and `macpanel ...` commands in the guide (id and en)."""
 
 import argparse
 import re
@@ -60,30 +60,30 @@ def walk(p, words):
 
 def commands(text):
     for block in re.findall(r"^```\w*\n(.*?)^```", text, flags=re.S | re.M):
-        yield from (ln for ln in block.splitlines() if ln.startswith("lab "))
-    yield from (c for c in re.findall(r"`([^`\n]+)`", re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)) if c.startswith("lab "))
+        yield from (ln for ln in block.splitlines() if ln.startswith("macpanel "))
+    yield from (c for c in re.findall(r"`([^`\n]+)`", re.sub(r"^```.*?^```", "", text, flags=re.S | re.M)) if c.startswith("macpanel "))
 
 
 def problem(line, root):
     first, *rest = re.split(r"\s\|\s", re.split(r"\s#|\s<\s", line)[0].replace("[", " ").replace("]", " "))
     parent, leaf, err = walk(root, first.split()[1:])
-    for part in map(str.split, rest):  # "lab site list | remove <nama>": after | comes a sibling of the last subcommand, or another choice for its argument
+    for part in map(str.split, rest):  # "macpanel site list | remove <nama>": after | comes a sibling of the last subcommand, or another choice for its argument
         if not err and part and part[0] not in (choices(leaf) or ()):
             err = walk(parent, part)[2]
     return err
 
 
 @pytest.mark.parametrize("doc", GUIDE, ids=rel)
-def test_lab_commands_exist(doc):
+def test_commands_exist(doc):
     root = build_parser()
     assert [f"{c}  <- {e}" for c in commands(doc.read_text()) if (e := problem(c, root))] == []
 
 
 def test_checker_catches_mistakes():
     root = build_parser()
-    for ok in ("lab site list | remove <nama>", "lab worker|job enable <nama>", "lab db dump toko [--engine mysql]", "lab db", "lab warp strict on | off"):
+    for ok in ("macpanel site list | remove <nama>", "macpanel worker|job enable <nama>", "macpanel db dump toko [--engine mysql]", "macpanel db", "macpanel warp strict on | off"):
         assert problem(ok, root) is None, ok
-    for bad in ("lab site hapus x", "lab site list | buang x", "lab db dump toko --mesin x", "lab egress vps", "lab warp strict nyala"):
+    for bad in ("macpanel site hapus x", "macpanel site list | buang x", "macpanel db dump toko --mesin x", "macpanel egress vps", "macpanel warp strict nyala"):
         assert problem(bad, root), bad
 
 
@@ -91,15 +91,15 @@ MESSAGES = sorted((ROOT / "ui/src/i18n/locales/parts").glob("*.??.ts"))
 
 
 @pytest.mark.parametrize("part", MESSAGES, ids=rel)
-def test_lab_commands_in_messages_exist(part):
-    """Error messages and job summaries tell the user to run `lab ...`; a command that does not exist makes the next step a dead end."""
+def test_commands_in_messages_exist(part):
+    """Error messages and job summaries tell the user to run `macpanel ...`; a command that does not exist makes the next step a dead end."""
     root = build_parser()
-    found = re.findall(r"(?:[(`]|: )(lab [a-z][^)`.,;\"]*)", part.read_text())
+    found = re.findall(r"(?:[(`]|: )(macpanel [a-z][^)`.,;\"]*)", part.read_text())
     assert [f"{c}  <- {e}" for c in found if (e := walk(root, c.split()[1:])[2])] == []
 
 
 def test_messages_are_really_scanned():
-    assert sum(len(re.findall(r"(?:[(`]|: )lab [a-z]", p.read_text())) for p in MESSAGES) > 40
+    assert sum(len(re.findall(r"(?:[(`]|: )macpanel [a-z]", p.read_text())) for p in MESSAGES) > 40
 
 
 def panel_trouble(text):

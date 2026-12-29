@@ -1,4 +1,4 @@
-"""lab sys folder: what takes up the space inside one folder, one level at a time, and when it was last used or changed. Only reads.
+"""macpanel sys folder: what takes up the space inside one folder, one level at a time, and when it was last used or changed. Only reads.
 
 Answers "why is Application Support so big?" from the panel. Every item at this level is walked once; sizes are the blocks on disk, a file with several names
 counts once, links are not followed and other disks are not entered. A time limit keeps a huge folder from hanging the page: the result then says it is a

@@ -34,12 +34,12 @@ var errSkipDirs = map[string]bool{"apispec": true, "crypto": true, "testenv": tr
 // it without a translation.
 var errPassthrough = map[string]string{
 	"core/runner.go:LabSecret":           "keluaran lab (sudah disamarkan) apa adanya",
-	"deploy/deploy.go:DeployInfoHandler": "pesan lab deploy info apa adanya, atau literal cadangan",
-	"deploy/source.go:labMsg":            "pesan lab deploy host dan lab laravel status apa adanya; pemanggilnya punya literal cadangan",
-	"backup/restore.go:RestoreShow":      "alasan dari lab restore show, sudah dalam bahasa UI lewat --lang",
-	"backup/extra.go:labSays":            "alasan dari lab backup folders (sudah disamarkan) apa adanya, atau literal cadangan",
-	"system/sys.go:SysFolder":            "alasan dari lab sys folder (sudah disamarkan) apa adanya, atau literal cadangan",
-	"system/drives.go:labMessage":        "alasan penolakan dari lab sys drive check (sudah disamarkan) apa adanya",
+	"deploy/deploy.go:DeployInfoHandler": "pesan macpanel deploy info apa adanya, atau literal cadangan",
+	"deploy/source.go:labMsg":            "pesan macpanel deploy host dan macpanel laravel status apa adanya; pemanggilnya punya literal cadangan",
+	"backup/restore.go:RestoreShow":      "alasan dari macpanel restore show, sudah dalam bahasa UI lewat --lang",
+	"backup/extra.go:labSays":            "alasan dari macpanel backup folders (sudah disamarkan) apa adanya, atau literal cadangan",
+	"system/sys.go:SysFolder":            "alasan dari macpanel sys folder (sudah disamarkan) apa adanya, atau literal cadangan",
+	"system/drives.go:labMessage":        "alasan penolakan dari macpanel sys drive check (sudah disamarkan) apa adanya",
 }
 
 type errSite struct{ file, fn string }
@@ -258,6 +258,9 @@ func (s *errScan) results(c *ast.CallExpr, idx int, dir, file string, depth int)
 	}
 	if _, ok := errSinks[name]; ok {
 		return true
+	}
+	if name == "CutName" || name == "LastRefusal" {
+		return false // the words of lab itself: the function that asks for them has to be in errPassthrough
 	}
 	fd := s.funcs[dir][name]
 	fdir := dir

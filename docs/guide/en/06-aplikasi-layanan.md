@@ -33,7 +33,7 @@ The **Install** button installs the app. Those with a web page are opened throug
 ### Apache for sites that need .htaccess
 Install **Apache** from the Web server tab, then start it. Apache listens only on `127.0.0.1:8080` and cannot be reached from the network; nginx still handles HTTPS and the private-network restriction. Once it is running, tick **Serve with Apache** when adding a PHP or static site (**Websites > Add site**). That site appears with the Apache type and its own filter tab.
 
-Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory listing is disabled). Advanced per-site settings (rewrite rules, aliases) are not yet available from the panel for this type, and WordPress is still served by nginx. Terminal commands: `lab app install httpd`, `lab service start httpd`, `lab site add <name> <folder> --apache`.
+Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory listing is disabled). Advanced per-site settings (rewrite rules, aliases) are not yet available from the panel for this type, and WordPress is still served by nginx. Terminal commands: `macpanel app install httpd`, `macpanel service start httpd`, `macpanel site add <name> <folder> --apache`.
 
 ## Cloudflare Tunnel (optional)
 `cloudflared` is installed from Homebrew through the Apps page. Nothing is open after that: public access is turned on per site in the **Public** tab, with a temporary address or a permanent address on your own domain (see the Websites chapter). The "Running" status means at least one tunnel is active. **Stop** closes all public access at once, including permanent addresses and the GitHub webhook, so each site has to be opened again afterwards. Removing the app also closes everything.
@@ -69,16 +69,16 @@ Removal requires re-verification and typing the app name. The app's user data is
 If your network often interrupts large downloads (symptom: npm/pnpm installs fail with `ECONNRESET`, for example when installing a Next.js project), turn on the local proxy that resumes downloads from the point of interruption:
 
 ```
-lab proxy enable     # turn on (LaunchAgent, 127.0.0.1:4873 only)
-lab proxy status     # state and cache contents
-lab proxy disable    # turn off; cache is kept
-lab proxy purge      # delete the cache
+macpanel proxy enable     # turn on (LaunchAgent, 127.0.0.1:4873 only)
+macpanel proxy status     # state and cache contents
+macpanel proxy disable    # turn off; cache is kept
+macpanel proxy purge      # delete the cache
 ```
 
-- It is used only by project installs started from the panel/`lab` (Next.js and similar) while the proxy is active and healthy; if the proxy is off, installs go straight to the registry as usual.
+- It is used only by project installs started from the panel/`macpanel` (Next.js and similar) while the proxy is active and healthy; if the proxy is off, installs go straight to the registry as usual.
 - It is not a general-purpose proxy: GET only, npm package paths only, official npm registry only. Files are checked against the registry's SHA-512 integrity value before they are considered complete.
 - An interrupted download keeps going in the background; the next attempt uses the result immediately. The cache is stored in `~/.cache/macpanel/regproxy` (old files are pruned automatically).
-- Projects outside `lab` (where you run `npm install` yourself) can use it with `npm_config_registry=http://127.0.0.1:4873/`.
+- Projects outside `macpanel` (where you run `npm install` yourself) can use it with `npm_config_registry=http://127.0.0.1:4873/`.
 
 ## The `.lab` domain
 dnsmasq answers every `*.lab` name with this Mac's private-network address, and nginx serves HTTPS using a local certificate (mkcert). Client devices need to trust that local CA and use this Mac as DNS for `.lab` domains (in Tailscale: Split DNS). The steps for iPhone and iPad are in the Websites chapter; the DNS check is under **System > DNS**.

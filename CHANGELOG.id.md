@@ -14,12 +14,15 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 - Di Terminal: `macpanel app install menubar` dan `macpanel app remove menubar`.
 
 ### Berubah
-- `macpanel` sekarang menjadi nama perintah yang sebelumnya bernama `lab`. Semua perintah berjalan dengan kedua nama, misalnya `macpanel site list`. `lab` akan dihapus di versi mendatang, dan pemberitahuannya tampil saat Anda mengetiknya.
+- `macpanel` sekarang menjadi nama perintah yang sebelumnya bernama `lab`. Semua perintah berjalan dengan kedua nama, misalnya `macpanel site list`. `lab` dihapus di versi 1.13.0, dan pemberitahuannya tampil saat Anda mengetiknya.
 - Teks bantuan dan pesan galat menyebut nama perintah yang Anda ketik.
 - `lab` tanpa kata di belakangnya menampilkan keadaan panel, bukan galat.
-- `lab uninstall` menghapus aplikasi menu bar bersama panelnya.
+- `macpanel uninstall` menghapus aplikasi menu bar bersama panelnya.
+- Panel, pesannya, panduan, dan layanan di latar belakang memakai nama baru. Pembaruan memindahkan layanannya satu per satu. Layanan yang tidak jalan dengan nama baru kembali ke pengaturan lamanya dan tetap berjalan, dan yang Anda matikan tetap mati.
+- **Worker yang masih memanggil `lab`.** Halaman Worker dan cron menyebut worker dan cron Anda yang memakai nama lama, lengkap dengan barisnya. MacPanel tidak pernah mengubahnya sendiri.
 
 ### Keamanan
+- Log query lambat MariaDB dan MySQL kini hanya untuk admin dan token `full`. Sebelumnya akun hanya-baca dan token `read` juga bisa membukanya, padahal isinya query lengkap beserta nilainya. Arsip lognya hanya bisa dibaca akun macOS Anda.
 - Ikon itu membaca datanya dari soket yang hanya bisa dibuka oleh akun macOS Anda. Soketnya hanya bisa dibaca, dan tidak memuat kata sandi, token, atau isi `.env`. `SECURITY.md` menyebut apa saja isinya.
 - Aplikasi menu bar ikut di dalam paket rilis. Versi dan tanda tangannya diperiksa sebelum dipakai, dan aplikasi lain bernama MacPanel di folder Applications Anda tidak pernah ditimpa.
 

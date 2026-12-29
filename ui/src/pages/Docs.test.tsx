@@ -14,7 +14,7 @@ describe("Docs", () => {
     payload = {
       lang: "id",
       docs: [
-        D("01-pengenalan", "Pengenalan", "# Pengenalan\nIsi awal.\n## Cara mengakses\nBuka panel.\n```\nlab status\n```\n## Peta menu\nDaftar.\n"),
+        D("01-pengenalan", "Pengenalan", "# Pengenalan\nIsi awal.\n## Cara mengakses\nBuka panel.\n```\nmacpanel status\n```\n## Peta menu\nDaftar.\n"),
         D("02-website", "Website", "# Website\nTambah situs docker.\n## Tambah\nx\n### Detail\ny\n"),
         D("03-database", "Database", "# Database\nIsi database.\n"),
       ],
@@ -51,7 +51,7 @@ describe("Docs", () => {
   });
 
   it("nested lists stay nested, and a step after a code block continues the numbering", async () => {
-    payload.docs = [D("01-pengenalan", "Pengenalan", "# Pengenalan\n- Gaya:\n  - Studio\n    lanjutan\n  - Terakota\n- Logo\n  baris kedua\n\n1. Satu\n2. Dua\n```\nlab status\n```\n3. Tiga\n   - rincian\n4. Empat\n")];
+    payload.docs = [D("01-pengenalan", "Pengenalan", "# Pengenalan\n- Gaya:\n  - Studio\n    lanjutan\n  - Terakota\n- Logo\n  baris kedua\n\n1. Satu\n2. Dua\n```\nmacpanel status\n```\n3. Tiga\n   - rincian\n4. Empat\n")];
     render(<Docs sub="01-pengenalan" />);
     await wait();
     const [ul, ...rest] = [...document.querySelectorAll<HTMLElement>(".docs-body > .docs-list")];
@@ -80,7 +80,7 @@ describe("Docs", () => {
     const before = btn.textContent;
     fireEvent.click(btn);
     await waitFor(() => expect(btn.textContent).not.toBe(before));
-    expect(write).toHaveBeenCalledWith("lab status");
+    expect(write).toHaveBeenCalledWith("macpanel status");
     write.mockRejectedValueOnce(new Error("diblokir"));
     fireEvent.click(btn);
     await waitFor(() => expect(document.querySelector(".docs-body [role=status]")).toBeTruthy());

@@ -8,7 +8,7 @@ import (
 )
 
 const fakeTasks = `case "$1 $2" in
-"worker show"|"job show") [ "$3" = "gone" ] && { echo "lab: worker 'gone' tidak ada" >&2; exit 1; }
+"worker show"|"job show") [ "$3" = "gone" ] && { echo "macpanel: worker 'gone' tidak ada" >&2; exit 1; }
 printf '%s' '{"name":"queue","members":[{"name":"queue-1","on":true}],"type":"shell","dir":"/x","cmd":"","script":"export DB_PASSWORD=rahasia123\\nphp artisan token:clean --token=abc","url":"","php":"8.4","env":["PORT"],"procs":1}';;
 *) echo "OK: fine"; cat >/dev/null;;
 esac`

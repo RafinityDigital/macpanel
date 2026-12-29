@@ -1,4 +1,4 @@
-"""lab setup: new databases, agents, saved workers, and the checks. All paths are fake; there is no real brew, launchctl or server."""
+"""macpanel setup: new databases, agents, saved workers, and the checks. All paths are fake; there is no real brew, launchctl or server."""
 
 import os
 import plistlib
@@ -112,7 +112,7 @@ def test_port_taken_by_another_program_is_refused_before_any_change(box, monkeyp
 
 def test_a_database_that_never_answers_is_an_error(box):
     box.up = False
-    with pytest.raises(S.SetupError, match="lab service logs mariadb"):
+    with pytest.raises(S.SetupError, match="macpanel service logs mariadb"):
         S.setup_db("mariadb", tries=2, sleep=lambda s: None)
 
 
@@ -228,7 +228,7 @@ def test_real_server_starts_from_the_new_data_with_our_configuration(tmp_path, m
 @pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="real database binaries; set MACPANEL_DB_INTEGRATION=1")
 @pytest.mark.parametrize("eng", list(dbver.DEFAULTS))
 def test_real_engine_is_set_up_from_nothing_then_continued_with_its_own_data(tmp_path, monkeypatch, capsys, eng):
-    """The whole `lab setup db` with real binaries, in temporary folders and on a free port. Only brew and launchctl are left out: serve() stands in for them."""
+    """The whole `macpanel setup db` with real binaries, in temporary folders and on a free port. Only brew and launchctl are left out: serve() stands in for them."""
     port, run, servers = sw.free_port(), sw.new_temp(eng, "1"), []
     for n, p in {"PREFIX": ".", "LAUNCH": "LaunchAgents", "LOGS": "Logs", "CRED": "cred"}.items():
         monkeypatch.setattr(S, n, tmp_path / p)

@@ -1,4 +1,4 @@
-"""lab backup catchup: run ONE scheduled backup that was missed because the Mac was turned off.
+"""macpanel backup catchup: run ONE scheduled backup that was missed because the Mac was turned off.
 
 launchd catches up on StartCalendarInterval after sleep, but not after the Mac was off. The LaunchAgent com.macminiops.backup-catchup runs once
 at every login: it waits until the services are ready, asks "is there a slot that has passed and was not done?", and then runs backup.sh under the

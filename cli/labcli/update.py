@@ -1,4 +1,4 @@
-"""lab update: check for and apply updates (Homebrew, mise, npm apps, Docker apps, libraries; for MacPanel it only reports them)."""
+"""macpanel update: check for and apply updates (Homebrew, mise, npm apps, Docker apps, libraries; for MacPanel it only reports them)."""
 
 import contextlib
 import json
@@ -179,7 +179,7 @@ def check(a):
         print(f"  {i['name']:18} {i['from']} -> {i['to']}  {'(MAYOR)' if i['major'] else ''}")
     pn = [i for i in items if i["kind"] == "panel"]
     if pn:
-        print(f"MacPanel: {pn[0]['behind']} commit baru ({pn[0]['from']} -> {pn[0]['to']}). Perbarui: lab update apply panel")
+        print(f"MacPanel: {pn[0]['behind']} commit baru ({pn[0]['from']} -> {pn[0]['to']}). Perbarui: macpanel update apply panel")
     elif seen:
         print(f"MacPanel: terbaru ({seen['panel']})")
     else:
@@ -187,7 +187,7 @@ def check(a):
     if errors:
         print("Gagal diperiksa:", ", ".join(errors))
     print("Pin aktif:", ", ".join(pins) or "-")
-    print("Catatan: PostgreSQL/MySQL di-pin. Update patch: lab update apply <formula> --allow-pinned. Rencana lengkap: lab update plan <target>.")
+    print("Catatan: PostgreSQL/MySQL di-pin. Update patch: macpanel update apply <formula> --allow-pinned. Rencana lengkap: macpanel update plan <target>.")
 
 
 def newest_whole(loc):
@@ -644,7 +644,7 @@ def restart_checked(name, before):
     wide = uc.bind_widened(before, listeners(name))
     if not wide:
         return True, f"{name}: restart, berjalan" + (f" ({', '.join(sorted(before))})" if before else "")
-    print(f"PERINGATAN KERAS: {name} kini mendengar di {', '.join(wide)} (sebelumnya hanya {', '.join(sorted(before))}). Memulihkan lewat lab ...")
+    print(f"PERINGATAN KERAS: {name} kini mendengar di {', '.join(wide)} (sebelumnya hanya {', '.join(sorted(before))}). Memulihkan lewat MacPanel ...")
     svcmod.restart_brew(name)
     time.sleep(5)
     wide = uc.bind_widened(before, listeners(name))
@@ -793,7 +793,7 @@ def apply_newver(a, t):
         rc = stream([MISE, "install", f"{tool}@{ns}"])
         if rc:
             die(f"mise install {tool}@{ns} gagal; versi yang ada tidak berubah")
-        print(f"OK: {tool} {ns} terpasang berdampingan. Default tidak diubah (lab runtime use {tool} {ns} untuk memakainya).")
+        print(f"OK: {tool} {ns} terpasang berdampingan. Default tidak diubah (macpanel runtime use {tool} {ns} untuk memakainya).")
         return
     if src == "php":
         items, _ = collect_brew()
@@ -827,7 +827,7 @@ def mise_hint(text):
     """Advice for known mise failures. Verification of a release signature usually fails because the project changed its signing identity (e.g. pnpm moved to
     GitHub releases signed by dotcom.releases.github.com) and an old mise does not know it yet. The fix is to update mise, NOT to turn verification off."""
     if MISE_ATTEST.search(text or ""):
-        return "SARAN: verifikasi tanda tangan rilis ditolak oleh mise versi ini. Perbarui mise dulu (Pembaruan > Alat > mise, atau: lab update apply mise), lalu ulangi. Jangan mematikan verifikasi."
+        return "SARAN: verifikasi tanda tangan rilis ditolak oleh mise versi ini. Perbarui mise dulu (Pembaruan > Alat > mise, atau: macpanel update apply mise), lalu ulangi. Jangan mematikan verifikasi."
     return ""
 
 
@@ -861,7 +861,7 @@ BREW_UNREADABLE = "brew outdated gagal, daftar pembaruan tidak terbaca (jaringan
 
 
 def apply(a):
-    """One package job at a time: shares the lock with automatic updates and `lab pkg`."""
+    """One package job at a time: shares the lock with automatic updates and `macpanel pkg`."""
     try:
         if a.dry_run:
             return _apply(a)
@@ -891,7 +891,7 @@ def _apply(a):
         if tool not in TOOLS:
             die("tool mise tidak dikenal")
         if not Path(MISE).exists():
-            die("mise belum terpasang; pasang di halaman Runtime, atau jalankan lab setup mise")
+            die("mise belum terpasang; pasang di halaman Runtime, atau jalankan macpanel setup mise")
         if a.dry_run:
             print("dry-run:", MISE, "upgrade", tool)
             return
@@ -905,7 +905,7 @@ def _apply(a):
     items, _ = collect_brew()
     hit = by_formula(items).get(t)
     if hit and hit["kind"] == "newver":
-        die(f"{t} punya seri baru {hit['to']}: pasang lewat 'lab update apply {hit['target']}'")
+        die(f"{t} punya seri baru {hit['to']}: pasang lewat 'macpanel update apply {hit['target']}'")
     if not hit and t in brew_versions():
         return up_to_date(t)
     p = formula_plan(t, items, getattr(a, "allow_major", False), a.allow_pinned)
@@ -945,7 +945,7 @@ def formula_plan(t, items, allow_major=False, allow_pinned=False):
         # A library may be upgraded on its own only when it was skipped SOLELY because of a major version, was confirmed with --allow-major, is not pinned, and
         # is not blocked by a pinned dependent. Otherwise it still goes through lib:all.
         if not allow_major or row.get("skip") != "major":
-            die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'lab update apply lib:all'")
+            die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'macpanel update apply lib:all'")
         if row["pinned"]:
             die(f"{t}: versinya dikunci. Buka kuncinya dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")
         if row.get("blocked_by"):
@@ -990,7 +990,7 @@ def die_if_unproven(t, p):
 
 
 def plan(a):
-    """`lab update plan <target> [--json]`: everything that will change, before confirmation. Only reads; `brew upgrade --dry-run` does not change installed
+    """`macpanel update plan <target> [--json]`: everything that will change, before confirmation. Only reads; `brew upgrade --dry-run` does not change installed
     packages (it only downloads bottle manifests into the cache)."""
     t = a.target
     try:
@@ -1060,14 +1060,14 @@ def plan(a):
 
 
 def inventory(a):
-    """`lab update inventory [--json]`: every installed Homebrew package (formulas + casks), read-only."""
+    """`macpanel update inventory [--json]`: every installed Homebrew package (formulas + casks), read-only."""
     info = uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout)
     leaves = uc.short_names(sh([BREW, "leaves"]).stdout)
     sl = sh([BREW, "services", "list"]).stdout
     svc = pkgmod.services_names(sl)
     pins = uc.short_names(sh([BREW, "list", "--pinned"]).stdout)
     items = uc.inventory_items(info, svc, leaves, pins, brew_versions())
-    # Action column of the Packages tab: may be removed, the reason it is locked, and the link to the Apps page (lab pkg works this out again when it runs).
+    # Action column of the Packages tab: may be removed, the reason it is locked, and the link to the Apps page (macpanel pkg works this out again when it runs).
     pkgmod.annotate(items, info, started=pkgmod.services_started(sl), svc_names=svc, leaves=leaves, pins=pins)
     r = sh([BREW, "autoremove", "--dry-run"])
     orphans = pkgmod.parse_autoremove((r.stdout or "") + "\n" + (r.stderr or ""))[:200]

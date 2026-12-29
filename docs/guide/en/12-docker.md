@@ -34,8 +34,8 @@ The **Docker data location** card shows which disk holds images, containers, and
 - Targets come from the disks mounted now. Disks that are not APFS (for example exFAT), read only, or short on space are listed but cannot be chosen, with the reason.
 - **Move** (type `move`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
 - The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `delete`) once Docker works. While a backup exists, the next move is refused.
-- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `lab service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings > Privacy & Security > Files & Folders). Without it Docker stalls while reading the disk, with no error message.
-- From Terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
+- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `macpanel service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings > Privacy & Security > Files & Folders). Without it Docker stalls while reading the disk, with no error message.
+- From Terminal: `macpanel docker location status|move <internal|/Volumes/name>|forget-backup`.
 
 ## Stopping Docker
 
@@ -103,11 +103,11 @@ You can add a Git repo containing other apps (the **Extra catalog sources** card
 
 Trust only repos you know or have read. Images referenced by a manifest still come from public registries.
 
-From Terminal: `lab docker app list|versions|inspect|install|remove|source`.
+From Terminal: `macpanel docker app list|versions|inspect|install|remove|source`.
 
 ## Troubleshooting
 
-- **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `lab service autostart docker on|off|status`.
+- **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `macpanel service autostart docker on|off|status`.
 - **Docker is not running**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
 - **Compose rejected by policy**: the message names the service and the offending line; change the file according to the list above.
 - **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean build leftovers** only clears images without a name. Old build cache is cleared under **System > Disk space**.

@@ -10,7 +10,7 @@ import { installJob, installPath, PARTS, type Part } from "./model";
 
 // RefreshCw icon: check again after clearing what is in the way.
 
-/** GET /api/setup/plan/{part}: `lab setup plan`. Bytes are null when Homebrew cannot tell. */
+/** GET /api/setup/plan/{part}: `macpanel setup plan`. Bytes are null when Homebrew cannot tell. */
 export interface Plan {
   label: string;
   ready: boolean;

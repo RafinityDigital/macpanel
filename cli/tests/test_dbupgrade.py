@@ -126,7 +126,7 @@ def _cmd(name):
 
 @pytest.mark.parametrize("name", ["install", "upgrade", "switch", "recover"])
 def test_a_package_update_in_progress_blocks_every_version_change(flow, monkeypatch, tmp_path, capsys, name):
-    """`lab update` or automatic updates restart the database server. In the middle of copying, that means an incomplete copy."""
+    """`macpanel update` or automatic updates restart the database server. In the middle of copying, that means an incomplete copy."""
     monkeypatch.setattr("labcli.core.ROOT", tmp_path)
     monkeypatch.setattr(sw, "data_bytes", lambda d: 0)
     monkeypatch.setattr(dbcutdrv, "finish", lambda *a: False)

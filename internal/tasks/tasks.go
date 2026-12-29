@@ -21,12 +21,30 @@ type TaskRow struct {
 	Exit     string `json:"exit"`
 	Schedule string `json:"schedule"`
 	Cmd      string `json:"cmd"`
+	OldName  []int  `json:"old_name,omitempty"` // the lines of its script that still call `lab`, the old name of macpanel; [0] = its command does
+}
+
+// oldName comes after the command of such a task (row in cli/labcli/worker.py): "perintahnya" or "baris 3, 7".
+const oldName = "\tmasih memanggil lab: "
+
+func oldLines(s string) []int {
+	if s == "perintahnya" {
+		return []int{0}
+	}
+	var out []int
+	for _, n := range strings.Split(strings.TrimPrefix(s, "baris "), ", ") {
+		if i, err := strconv.Atoi(n); err == nil {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 func ParseTasks(out string) []TaskRow {
 	res := []TaskRow{}
 	for _, l := range strings.Split(out, "\n") {
 		head, cmd, _ := strings.Cut(l, "\t") // schedule and command are separated by a tab; the old format without a tab can still be read
+		cmd, old, _ := strings.Cut(cmd, oldName)
 		f := strings.Fields(head)
 		if len(f) < 4 || f[0] == "NAMA" {
 			continue
@@ -38,7 +56,7 @@ func ParseTasks(out string) []TaskRow {
 		if len(rest) < 2 {
 			continue
 		}
-		res = append(res, TaskRow{Name: name, Status: status, PID: rest[0], Exit: rest[1], Schedule: strings.Join(rest[2:], " "), Cmd: strings.TrimSpace(cmd)})
+		res = append(res, TaskRow{Name: name, Status: status, PID: rest[0], Exit: rest[1], Schedule: strings.Join(rest[2:], " "), Cmd: strings.TrimSpace(cmd), OldName: oldLines(old)})
 	}
 	return res
 }

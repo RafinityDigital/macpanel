@@ -31,10 +31,10 @@ mark = lambda purpose: json.dumps({"manifest": 1, "skipped": [], **({"purpose": 
 
 @pytest.fixture
 def box(tmp_path):
-    """`lab restore manifest` is fake (the real one looks at this whole Mac); listing and cleaning up are done by the real `lab`, in the fake HOME."""
+    """`macpanel restore manifest` is fake (the real one looks at this whole Mac); listing and cleaning up are done by the real `lab`, in the fake HOME."""
     b = Box(tmp_path)
     b.stub(
-        "lab",
+        "macpanel",
         f'case "$*" in "restore manifest"*) case "$*" in *"--purpose update"*) W=\', "purpose": "update"\';; esac; echo "{{\\"skipped\\": []${{W:-}}}}";; '
         f'"backup prune"*|"backup list"*) exec "{sys.executable}" "{CLI}/lab" "$@";; *) :;; esac',
     )
@@ -42,7 +42,7 @@ def box(tmp_path):
     b.purposes = lambda root=None: {n: json.loads(((root or b.staging) / n / "manifest.json").read_text()).get("purpose", "") for n in b.names(root)}
 
     def update_run(*databases):
-        """What `lab update apply` does before it touches a package."""
+        """What `macpanel update apply` does before it touches a package."""
         time.sleep(1.1)  # a backup name only goes down to the second
         env = {"HOME": str(b.home), "MACPANEL_HOME": str(b.mp), "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": str(b.home), "PYTHONPATH": str(CLI), "PYTHONDONTWRITEBYTECODE": "1"}
         return subprocess.run([sys.executable, "-c", f"from labcli import update; update._backup_or_die({databases!r})"], env=env, capture_output=True, text=True, timeout=120)
@@ -124,7 +124,7 @@ def test_plugging_in_the_disk_makes_the_daily_backup_also_after_an_update(box):
 
 @pytest.mark.macos
 def test_the_turn_of_the_schedule_is_not_used_up_by_an_update(box):
-    """`lab backup catchup` reads backup-attempt: the slot from before the login must still be caught up after an update."""
+    """`macpanel backup catchup` reads backup-attempt: the slot from before the login must still be caught up after an update."""
     assert box.run(BACKUP_FORCE="1", BACKUP_PURPOSE="update").returncode == 0
     assert not (box.cfg / "backup-attempt").exists()
 

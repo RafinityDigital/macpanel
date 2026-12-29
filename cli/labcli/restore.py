@@ -1,10 +1,10 @@
-"""lab restore: the list of what is on the machine (manifest) in every backup, and the plan to restore it on a new Mac.
+"""macpanel restore: the list of what is on the machine (manifest) in every backup, and the plan to restore it on a new Mac.
 
-  lab restore manifest              print the manifest of this machine (JSON); called by backup.sh
-  lab restore files plain|secret    list the configuration files for backup.sh, relative to / or HOME
-  lab restore plan [BACKUP]         compare a backup with this Mac; read-only
-  lab restore packages [BACKUP]     install the packages from the manifest; without --yes only a plan
-  lab restore db ENGINE [BACKUP]    load a dump into a database engine that is still EMPTY; without --yes only a plan
+  macpanel restore manifest              print the manifest of this machine (JSON); called by backup.sh
+  macpanel restore files plain|secret    list the configuration files for backup.sh, relative to / or HOME
+  macpanel restore plan [BACKUP]         compare a backup with this Mac; read-only
+  macpanel restore packages [BACKUP]     install the packages from the manifest; without --yes only a plan
+  macpanel restore db ENGINE [BACKUP]    load a dump into a database engine that is still EMPTY; without --yes only a plan
 
 BACKUP: a name (timestamp), or a folder: one backup, the macmini-backup folder, or the final backup of a level 3 uninstall.
 The manifest comes from outside this machine: every name is matched against a strict pattern before it becomes a command argument.
@@ -226,7 +226,7 @@ def package_steps(m, casks=False):
     S = [(f["name"], [BREW, "install", f["name"]]) for f in m["formulae"] if core_tap(f) and f["name"] not in installed and not DB_FORMULA.match(f["name"]) and not PHP_FORMULA.match(f["name"])]
     php_here = {p["version"]: set(p["extensions"]) for p in php_state()}
     for p in m["php"]:
-        if p["version"] not in PHPS:  # a series newer than the base list exists only in the `php` formula; once installed, `lab php` knows it
+        if p["version"] not in PHPS:  # a series newer than the base list exists only in the `php` formula; once installed, `macpanel php` knows it
             S.append(("php", [BREW, "install", "php"]))
         if p["version"] not in php_here:
             S.append((f"PHP {p['version']}", [LABBIN, "php", "install", p["version"]]))
@@ -294,7 +294,13 @@ def print_plan(p):
     size = lambda n: f"{n / 1e6:.1f} MB"
     print(f"Backup: {p['backup']}")
     if not p["manifest"]:
-        print("  " + t("Backup lama tanpa manifest: daftar paket tidak tersedia. Pasang lewat `lab setup stack`.", "Older backup without a manifest: no package list. Install with `lab setup stack`."))
+        print(
+            "  "
+            + t(
+                "Backup lama tanpa manifest: daftar paket tidak tersedia. Pasang lewat `macpanel setup stack`.",
+                "Older backup without a manifest: no package list. Install with `macpanel setup stack`.",
+            )
+        )
     print("\n" + t("1. Rahasia (kerjakan paling dulu)", "1. Secrets (do this first)"))
     if p["secrets"]:
         print(f"   age -d -i <{t('kunci-privat', 'private-key')}> {q}/secrets.tar.gz.age | tar -xzf - -k -C ~")
@@ -316,7 +322,7 @@ def print_plan(p):
     print("\n" + t("2. Paket", "2. Packages"))
     if p["packages"]:
         print("   " + t("belum ada di Mac ini: ", "missing on this Mac: ") + ", ".join(p["packages"]))
-        print(f"   lab restore packages {q} --yes")
+        print(f"   macpanel restore packages {q} --yes")
     elif p["manifest"]:
         print("   " + t("semua sudah ada", "all present"))
     if p["casks"]:
@@ -330,8 +336,8 @@ def print_plan(p):
         now = t("sudah berjalan di sini", "already running here") if d["here"] else t("belum ada di sini", "not here yet")
         print(f"   {dbver.LABEL[d['engine']]} {d['version'] or ''} ({size(d['size'])}, {now})")
         if not d["here"]:
-            print(f"     lab setup db {d['engine']}")
-        print(f"     lab restore db {d['engine']} {q} --yes")
+            print(f"     macpanel setup db {d['engine']}")
+        print(f"     macpanel restore db {d['engine']} {q} --yes")
     for x in p["skipped"]:
         print("   " + skipped_text(x["engine"], x["last"]))
     if not p["databases"] and not p["skipped"]:
@@ -341,8 +347,8 @@ def print_plan(p):
         print(
             "   "
             + t(
-                f"Folder rumah berbeda ({p['home']}): daftarkan situs dengan `lab site add`, jangan menyalin conf nginx lama.",
-                f"Different home folder ({p['home']}): register sites with `lab site add`; do not copy the old nginx files.",
+                f"Folder rumah berbeda ({p['home']}): daftarkan situs dengan `macpanel site add`, jangan menyalin conf nginx lama.",
+                f"Different home folder ({p['home']}): register sites with `macpanel site add`; do not copy the old nginx files.",
             )
         )
     for s in p["sites"]:
@@ -358,7 +364,7 @@ def print_plan(p):
                 "Panel account: the 2FA key is in the old Mac's Keychain and not in the backup. After restoring panel.db: panel user 2fa on <name>",
             )
         )
-    print("   - " + t("Tailscale: tailscale up, lalu sesuaikan DNS (IP baru): lab sys dns", "Tailscale: tailscale up, then update DNS (new IP): lab sys dns"))
+    print("   - " + t("Tailscale: tailscale up, lalu sesuaikan DNS (IP baru): macpanel sys dns", "Tailscale: tailscale up, then update DNS (new IP): macpanel sys dns"))
     print("   - " + t("Sertifikat: CA mkcert baru, percayai lagi di tiap perangkat", "Certificates: a new mkcert CA, trust it again on every device"))
     for w in p["workers"]:
         print(f"   - worker/cron {w}: config.tar.gz, Library/LaunchAgents")
@@ -376,7 +382,7 @@ def print_plan(p):
 def packages(a):
     m = read_manifest(find_backup(a.backup))
     if not m:
-        raise SetupError(t("backup ini belum punya manifest; pakai `lab setup stack`", "this backup has no manifest; use `lab setup stack`"))
+        raise SetupError(t("backup ini belum punya manifest; pakai `macpanel setup stack`", "this backup has no manifest; use `macpanel setup stack`"))
     steps = package_steps(m, a.casks)
     if not steps:
         print(t("Semua paket dari backup sudah ada.", "Every package from the backup is already here."))
@@ -393,7 +399,7 @@ def packages(a):
     if bad:
         print(t("Gagal: ", "Failed: ") + ", ".join(bad))
         return 1
-    print(t("OK. Database dan situs belum disentuh; lihat: lab restore plan", "OK. Databases and sites were not touched; see: lab restore plan"))
+    print(t("OK. Database dan situs belum disentuh; lihat: macpanel restore plan", "OK. Databases and sites were not touched; see: macpanel restore plan"))
     return 0
 
 
@@ -411,7 +417,7 @@ def restore_db(a, inst=None):
     try:
         dbs = sw.user_dbs(i)
     except sw.SwitchError as e:
-        raise SetupError(t(f"{dbver.LABEL[eng]} tidak menjawab; jalankan dulu: lab setup db {eng}", f"{dbver.LABEL[eng]} does not answer; first run: lab setup db {eng}")) from e
+        raise SetupError(t(f"{dbver.LABEL[eng]} tidak menjawab; jalankan dulu: macpanel setup db {eng}", f"{dbver.LABEL[eng]} does not answer; first run: macpanel setup db {eng}")) from e
     if dbs:
         raise SetupError(
             t(
@@ -428,8 +434,8 @@ def restore_db(a, inst=None):
     if eng == "pgsql":
         print(
             t(
-                "Kata sandi role PostgreSQL tidak ikut dump. Per proyek: lab db passwd <nama> --engine pgsql, lalu perbarui .env-nya.",
-                "PostgreSQL role passwords are not in the dump. Per project: lab db passwd <name> --engine pgsql, then update its .env.",
+                "Kata sandi role PostgreSQL tidak ikut dump. Per proyek: macpanel db passwd <nama> --engine pgsql, lalu perbarui .env-nya.",
+                "PostgreSQL role passwords are not in the dump. Per project: macpanel db passwd <name> --engine pgsql, then update its .env.",
             )
         )
     return 0

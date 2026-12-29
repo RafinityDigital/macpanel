@@ -1,4 +1,4 @@
-"""The domain of the owner at Cloudflare: login, the one tunnel, and the DNS records that point to it. `lab public` builds the fixed addresses on top of this.
+"""The domain of the owner at Cloudflare: login, the one tunnel, and the DNS records that point to it. `macpanel public` builds the fixed addresses on top of this.
 
 - Everything is in DIR (0700, files 0600). cloudflared gets DIR as its HOME, so ~/.cloudflared, where a tunnel of the owner may live, is never read or written.
 - cert.pem holds an API token and tunnel.json the secret of the tunnel. Neither may reach stdout, a log, an argument, or an error message.
@@ -231,13 +231,13 @@ def need_ready():
     st = load()
     state, why = condition(st)
     if state == "none":
-        raise Problem("belum ada domain. Isi dulu: lab public domain set DOMAIN")
+        raise Problem("belum ada domain. Isi dulu: macpanel public domain set DOMAIN")
     if state == "login":
-        raise Problem("domain belum terhubung ke Cloudflare. Login dulu: lab public domain login")
+        raise Problem("domain belum terhubung ke Cloudflare. Login dulu: macpanel public domain login")
     if state == "broken":
         raise Problem(why)
     if not Path(CLOUDFLARED).exists():
-        raise Problem("Cloudflare Tunnel belum terpasang (lab app install cloudflared)")
+        raise Problem("Cloudflare Tunnel belum terpasang (macpanel app install cloudflared)")
     return st
 
 
@@ -325,7 +325,7 @@ def flared(*args, secs=60):
     except subprocess.TimeoutExpired:
         raise Problem(OFFLINE) from None
     except OSError:
-        raise Problem("Cloudflare Tunnel belum terpasang (lab app install cloudflared)") from None
+        raise Problem("Cloudflare Tunnel belum terpasang (macpanel app install cloudflared)") from None
     return r.returncode, r.stdout + r.stderr
 
 
@@ -411,7 +411,7 @@ def set_domain(text, used):
     d = valid(text)
     st = load()
     if st["domain"] and st["domain"] != d and (st["tunnel"] or used or st["names"] or read_cert()):
-        raise Problem(f"domain {st['domain']} masih dipakai. Putuskan dulu: lab public domain remove --yes")
+        raise Problem(f"domain {st['domain']} masih dipakai. Putuskan dulu: macpanel public domain remove --yes")
     state, ns = nameservers.look_up(d)
     if state == "unregistered":
         raise Problem(f"{d} belum terdaftar. Beli atau daftarkan dulu domainnya")
@@ -451,7 +451,7 @@ def stop(label):
 
 
 def job(label, act, log, **keys):
-    """The definition of a job that runs `lab public <act>`. Without ProcessType=Background: macOS would run every fixed address on the efficiency cores."""
+    """The definition of a job that runs `macpanel public <act>`. Without ProcessType=Background: macOS would run every fixed address on the efficiency cores."""
     out = str(DIR / log)
     return plistlib.dumps({"Label": label, "ProgramArguments": [LABBIN, "public", act], "RunAtLoad": True, "StandardOutPath": out, "StandardErrorPath": out, **keys})
 
@@ -482,9 +482,9 @@ def start_login():
         st = load()
         state, why = condition(st)
         if state == "none" or st["damaged"]:
-            raise Problem(why or "belum ada domain. Isi dulu: lab public domain set DOMAIN")
+            raise Problem(why or "belum ada domain. Isi dulu: macpanel public domain set DOMAIN")
         if not Path(CLOUDFLARED).exists():
-            raise Problem("Cloudflare Tunnel belum terpasang (lab app install cloudflared)")
+            raise Problem("Cloudflare Tunnel belum terpasang (macpanel app install cloudflared)")
         if state == "ready":
             return ""
         end = (get("login.json") or {}).get("expires")

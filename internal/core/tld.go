@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// DefaultTLD is the default suffix of the local domain. The source of truth is the file <root>/server/tld (written by `lab domain set`).
+// DefaultTLD is the default suffix of the local domain. The source of truth is the file <root>/server/tld (written by `macpanel domain set`).
 const DefaultTLD = "lab"
 
 // TLDRe: one to three lowercase labels (e.g. lab, test, home.arpa). The same as TLD_RE in cli/labcli/domain.py.

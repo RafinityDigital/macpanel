@@ -1,4 +1,4 @@
-"""lab backup dest: target of the offsite copy (external disk) and the public key that encrypts the secrets.
+"""macpanel backup dest: target of the offsite copy (external disk) and the public key that encrypts the secrets.
 
 Stored in a file separate from backup.conf (which `backup config` rewrites completely):
   OFFSITE_DIR=/Volumes/<disk>[/sub]   a copy of every backup is synced to this place and then verified by checksum
@@ -185,6 +185,6 @@ def cmd_dest(a):
     if a.dir is None and a.age_recipient is None:
         die("beri --dir dan/atau --age-recipient")
     write_dest(cfg)
-    print("OK: tersimpan. Berlaku pada backup berikutnya (lab backup run).")
+    print("OK: tersimpan. Berlaku pada backup berikutnya (macpanel backup run).")
     if not cfg["AGE_RECIPIENT"]:
         print("catatan: tanpa --age-recipient, arsip rahasia (.env, 9Router) tidak dibuat.")

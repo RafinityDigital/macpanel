@@ -1,4 +1,4 @@
-"""lab support: until when the installed versions get fixes."""
+"""macpanel support: until when the installed versions get fixes."""
 
 import datetime
 import json

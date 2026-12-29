@@ -1,4 +1,4 @@
-"""lab repos: what counts as not sent, checked with real git repositories that only know each other."""
+"""macpanel repos: what counts as not sent, checked with real git repositories that only know each other."""
 
 import json
 import os

@@ -1,4 +1,4 @@
-"""lab mem swap: a summary of swap and the processes that hold the most compressed/swapped memory (no sudo).
+"""macpanel mem swap: a summary of swap and the processes that hold the most compressed/swapped memory (no sudo).
 
 macOS gives no per-process swap numbers without root. The CMPRS column of `top` is process memory that is compressed OR already moved to swap, so the UI calls
 it "compressed/swap", not "swap". Swap cannot be emptied by force; its contents are freed when the process that owns them is closed or restarted.
@@ -190,7 +190,7 @@ def holders(run=None, catalog=None):
 
 
 def swap_report(run=None, catalog=None):
-    """The contents of `lab mem swap` (and of the \"swap\" key in `lab mem top`)."""
+    """The contents of `macpanel mem swap` (and of the \"swap\" key in `macpanel mem top`)."""
     run = run or _run
     used, total = swap_usage(run(["/usr/sbin/sysctl", "-n", "vm.swapusage"]))
     lvl = PRESSURE_LEVELS.get(run(["/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"]).strip())

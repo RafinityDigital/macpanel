@@ -3,7 +3,7 @@ package updates
 import "testing"
 
 // allow_major may be requested for npm apps and a single formula (a CLI tool or a library that is skipped because of a major version, e.g. fzf 0.75 -> 0.76).
-// lab update apply refuses a library that is pinned/blocked or not a major skip.
+// macpanel update apply refuses a library that is pinned/blocked or not a major skip.
 func TestMajorAllowedScope(t *testing.T) {
 	for _, tg := range []string{"npm:9router", "ripgrep", "fzf", "openssl@3", "python-cryptography"} {
 		if !majorAllowed(tg) {

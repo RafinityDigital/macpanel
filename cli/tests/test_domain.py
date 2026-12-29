@@ -1,4 +1,4 @@
-"""lab domain: suffix validation, configuration rewriting, and migration (set/finish/rollback) on a sandbox tree.
+"""macpanel domain: suffix validation, configuration rewriting, and migration (set/finish/rollback) on a sandbox tree.
 All system paths (nginx, mkcert, dnsmasq, resolver, plist) point to a temporary folder; system commands are faked."""
 
 import hashlib
@@ -659,7 +659,7 @@ def site(env, name, text=None):
 
 
 def new_site(env, name, tld):
-    """A site as `lab site add` creates it while the suffix is `tld`."""
+    """A site as `macpanel site add` creates it while the suffix is `tld`."""
     for f in (f"{name}.{tld}.pem", f"{name}.{tld}-key.pem"):
         (env.certs / f).write_text(f"cert:{name}.{tld}")
     return site(env, name, SITE_PANEL.replace("{CERTS}", str(env.certs)).replace("panel.lab", f"{name}.{tld}").replace("9100", "3000"))
@@ -863,7 +863,7 @@ def test_a_refused_sudo_step_is_a_message_not_a_traceback(env, monkeypatch, caps
 
 
 def test_rollback_after_unlocking_on_a_mac_that_never_had_a_homebrew_configuration(locked):
-    """`set` ran while locked and without dnsmasq.conf, then `lab dns unlock` wrote one: the backup made by `set` does not contain it."""
+    """`set` ran while locked and without dnsmasq.conf, then `macpanel dns unlock` wrote one: the backup made by `set` does not contain it."""
     conf = locked.dns.resolve()
     conf.unlink()
     D.apply_set("test", LockedRunner())

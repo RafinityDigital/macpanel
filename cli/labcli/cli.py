@@ -15,7 +15,7 @@ from labcli.autoupdate import auto_cmd
 from labcli.backup import backup
 from labcli.clean import clean_cmd, mem_cmd
 from labcli.composer import composer
-from labcli.core import PHPS, PROG, both
+from labcli.core import PHPS, PROG, both, link_command
 from labcli.db import cmd_active, cmd_create, cmd_drop, cmd_dump, cmd_list, cmd_restore, cmd_sizes
 from labcli.dbcfg import dbcfg
 from labcli.dbcore import ENGINES
@@ -343,7 +343,7 @@ def reg_sys(top):
     ng.add_parser("reload")
     wf = top.add_parser("waf", help="penjaga situs: aturan permintaan, daftar IP, batas laju, dan sumber statistik").add_subparsers(dest="act", required=True)
     wf.add_parser("status").add_argument("--json", action="store_true")
-    wf.add_parser("install", help="pasang atau perbarui (juga dilakukan oleh lab setup upgrade)")
+    wf.add_parser("install", help="pasang atau perbarui (juga dilakukan oleh macpanel setup upgrade)")
     q = wf.add_parser("site", help="atur satu situs")
     q.add_argument("name")
     q.add_argument("--mode", choices=MODES, help="untuk permintaan yang mirip serangan: log = catat saja, block = tolak, off = tidak diperiksa; daftar blokir selalu berlaku")
@@ -416,7 +416,7 @@ def reg_sys(top):
     )
     q.add_argument("--no-backup", action="store_true", help="setuju berjalan tanpa backup bila disk backup tidak terpasang (ditolak bila menyentuh database)")
     q.add_argument("--dry-run", action="store_true")
-    q = u.add_parser("panel", help="versi MacPanel yang berjalan, yang terbaru, dan hasil pembaruan terakhir; memasang: lab update apply panel")
+    q = u.add_parser("panel", help="versi MacPanel yang berjalan, yang terbaru, dan hasil pembaruan terakhir; memasang: macpanel update apply panel")
     q.add_argument("--json", action="store_true")
     q.add_argument("--notes", action="store_true", help="catatan versi terbaru yang sudah diambil, sebagai JSON; hanya membaca, tanpa jaringan")
     q = u.add_parser("auto", help="pembaruan otomatis terjadwal: hanya alat baris perintah yang aman; bawaan mati")
@@ -517,7 +517,7 @@ def reg_dev(top):
     fw.add_argument("--allow", choices=["tailnet", "none"], default="tailnet", help="block: Tailscale tetap boleh (bawaan) atau hanya loopback")
     fw.add_argument("--dry-run", action="store_true", help="tampilkan langkah tanpa menjalankan sudo")
     fw.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="install: baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
-    fw.add_argument("--revert-after", dest="revert_after", type=int, default=0, help="block/unblock via helper: kembalikan otomatis setelah N detik kecuali `lab firewall confirm` (0-600)")
+    fw.add_argument("--revert-after", dest="revert_after", type=int, default=0, help="block/unblock via helper: kembalikan otomatis setelah N detik kecuali `macpanel firewall confirm` (0-600)")
     un = top.add_parser("uninstall", help="lepas MacPanel dan aplikasi bundelnya (tanpa --apply hanya rencana)")
     un.add_argument("--level", type=int, choices=[1, 2, 3, 4], default=1, help="1 panel; 2 + aplikasi dihentikan; 3 + paket, data, dan ~/MacPanel dihapus; 4 HANYA Tailscale (berdiri sendiri)")
     un.add_argument("--backup-dir", default="", help="tingkat 3: folder backup akhir di LUAR ~/MacPanel")
@@ -584,7 +584,7 @@ def reg_dev(top):
     for nm, hp in (("rename", "ganti nama tampil server"), ("remove", "hapus server (bukan langganan)")):
         q = pxv.add_parser(nm, help=hp)
         q.add_argument("id")
-        q.add_argument("server", help="kunci dari `lab egress servers`, atau nama persis")
+        q.add_argument("server", help="kunci dari `macpanel egress servers`, atau nama persis")
         if nm == "rename":
             q.add_argument("name", help="nama baru (kosong: nama dari akunnya)")
     for q in (pxa, pxe, pxn):
@@ -611,7 +611,7 @@ def reg_dev(top):
         pxs.add_argument("id")
     pxk = px.add_parser("pick", help="proxy: pilih server, atau auto = yang tercepat")
     pxk.add_argument("id")
-    pxk.add_argument("server", help="kunci dari `lab egress servers`, nama persis, atau auto")
+    pxk.add_argument("server", help="kunci dari `macpanel egress servers`, nama persis, atau auto")
     pxi = px.add_parser("install-tool", help="pasang tor, gost, atau mihomo (Homebrew, tanpa sudo)")
     pxi.add_argument("kind", choices=["tor", "custom", "proxy"])
     wr = top.add_parser("webrtc", help="WebRTC di browser: status, dan matikan di Firefox (satu-satunya yang bisa diatur tanpa root)").add_subparsers(dest="act", required=True)
@@ -646,7 +646,7 @@ def reg_dev(top):
     cl.add_parser("scan", help="ukur katalog lokasi dan simpan hasilnya")
     cl.add_parser("last", help="tampilkan hasil analisis terakhir")
     q = cl.add_parser("run", help="bersihkan entri katalog (pratinjau bila tanpa --apply)")
-    q.add_argument("ids", nargs="+", help="id entri dari lab clean scan")
+    q.add_argument("ids", nargs="+", help="id entri dari macpanel clean scan")
     q.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya pratinjau")
     q.add_argument("--confirm-careful", action="store_true", help="wajib untuk entri tingkat Hati-hati")
     q.add_argument("--confirm-review", action="store_true", help="wajib untuk cache terdeteksi kelas Tinjau")
@@ -663,24 +663,24 @@ def reg_dev(top):
     ap_.add_parser("scan", help="daftar aplikasi, status, dan sisa datanya; simpan hasilnya (JSON)")
     ap_.add_parser("last", help="tampilkan hasil terakhir (JSON, null bila belum ada)")
     ar = ap_.add_parser("remove", help="pindahkan aplikasi terpilih ke Tempat Sampah (pratinjau bila tanpa --apply)")
-    ar.add_argument("ids", nargs="+", help="id dari lab clean apps scan")
+    ar.add_argument("ids", nargs="+", help="id dari macpanel clean apps scan")
     ar.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya pratinjau")
     ag = cl.add_parser("agents", help="LaunchAgent yatim (program tujuan hilang): lihat, nonaktifkan, atau pindahkan ke Tempat Sampah").add_subparsers(dest="gact", required=True)
     ag.add_parser("scan", help="daftar jadwal yang bukan ok (yatim/tak pasti/dilindungi), hanya membaca (JSON)")
     for nm, hp in (("disable", "nonaktifkan: bootout + ganti nama .disabled (bisa dikembalikan)"), ("trash", "bootout + pindah ke Tempat Sampah")):
         ap = ag.add_parser(nm, help=hp + " (pratinjau bila tanpa --apply)")
-        ap.add_argument("ids", nargs="+", help="id dari lab clean agents scan")
+        ap.add_argument("ids", nargs="+", help="id dari macpanel clean agents scan")
         ap.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya pratinjau")
     pg = cl.add_parser("purge", help="hapus node_modules/vendor proyek tidak aktif (bisa dipasang ulang dari lockfile)").add_subparsers(dest="pact", required=True)
     pg.add_parser("scan", help="cari node_modules/vendor dan nilai kelayakannya (maks 60 detik), simpan hasilnya (JSON)")
     pg.add_parser("last", help="tampilkan hasil pencarian terakhir (JSON, null bila belum ada)")
     pr = pg.add_parser("run", help="hapus folder terpilih (pratinjau bila tanpa --apply)")
-    pr.add_argument("ids", nargs="+", help="id dari lab clean purge scan")
+    pr.add_argument("ids", nargs="+", help="id dari macpanel clean purge scan")
     pr.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya pratinjau")
     ins = cl.add_parser("installers", help="cari installer lama (.dmg/.pkg/.iso) di Downloads/Desktop dan pindahkan ke Tempat Sampah").add_subparsers(dest="iact", required=True)
     ins.add_parser("scan", help="daftar installer (hanya membaca, JSON)")
     it = ins.add_parser("trash", help="pindahkan installer ke Tempat Sampah (pratinjau bila tanpa --apply)")
-    it.add_argument("ids", nargs="+", help="id dari lab clean installers scan")
+    it.add_argument("ids", nargs="+", help="id dari macpanel clean installers scan")
     it.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya pratinjau")
     wl = cl.add_parser("whitelist", help="daftar entri yang dilindungi dari pembersihan").add_subparsers(dest="wact", required=True)
     wl.add_parser("list", help="tampilkan daftar perlindungan (JSON)")
@@ -890,7 +890,7 @@ def reg_setup(top):
     ):
         q = r.add_parser(nm, help=hp)
         q.add_argument("backup", nargs="?", help="nama backup atau foldernya; bawaan: yang terbaru")
-        q.add_argument("--loc", default="", help="lokasi backup dari `lab restore list`")
+        q.add_argument("--loc", default="", help="lokasi backup dari `macpanel restore list`")
         if nm != "show":
             q.add_argument("--key-stdin", dest="key_stdin", action="store_true", help="baca kunci privat age dari stdin (jangan lewat argumen); tidak disimpan")
         if nm == "apply":
@@ -904,7 +904,7 @@ def reg_setup(top):
         lang(q)
     for nm, hp in (("undo", "tukar kembali dengan versi yang disimpan `apply --replace`; bisa diulang"), ("forget", "hapus versi yang disimpan; dump database tetap di backup/db")):
         q = r.add_parser(nm, help=hp)
-        q.add_argument("id", help="dari `lab restore list` (kept)")
+        q.add_argument("id", help="dari `macpanel restore list` (kept)")
         lang(q)
 
 
@@ -1050,6 +1050,7 @@ HANDLERS = {
 
 
 def main():
+    link_command()
     if PROG == "lab":
         panelcmd.old_name_note()
     a = build_parser().parse_args(sys.argv[1:] or ["status"])

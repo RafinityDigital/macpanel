@@ -12,10 +12,10 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// `lab setup check` exits 1 when a required part is failing; the list must still reach the screen.
+// `macpanel setup check` exits 1 when a required part is failing; the list must still reach the screen.
 const fakeSetup = `case "$1 $2" in
-"setup check") printf '{"ok":false,"checks":[{"id":"https","level":"must","ok":false,"what":"%s","next":"lab nginx test","why":"mati"},{"id":"php","level":"todo","ok":true,"what":"PHP","next":"","why":""},{"id":"x","level":"aneh","ok":true}]}' "$5"; exit 1;;
-"setup plan") if [ "$3" = mise ]; then echo "lab: rusak" >&2; exit 1; fi; printf '{"target":"%s","download":1600000,"blocks":[]}' "$3";;
+"setup check") printf '{"ok":false,"checks":[{"id":"https","level":"must","ok":false,"what":"%s","next":"macpanel nginx test","why":"mati"},{"id":"php","level":"todo","ok":true,"what":"PHP","next":"","why":""},{"id":"x","level":"aneh","ok":true}]}' "$5"; exit 1;;
+"setup plan") if [ "$3" = mise ]; then echo "macpanel: rusak" >&2; exit 1; fi; printf '{"target":"%s","download":1600000,"blocks":[]}' "$3";;
 "runtime list") exec sh "$HOME/runtime.sh";;
 *) echo "OK: $1 $2";;
 esac`
@@ -244,7 +244,7 @@ func TestOnlyKnownPartsReachLab(t *testing.T) {
 }
 
 func TestRuntimesWithoutMiseOfferTheInstallInsteadOfAnError(t *testing.T) {
-	o := testenv.NewOpsEnv(t, `if [ "$1 $2" = "runtime list" ]; then echo "lab: mise belum terpasang; pasang di halaman Runtime, atau jalankan lab setup mise" >&2; exit 4; fi`)
+	o := testenv.NewOpsEnv(t, `if [ "$1 $2" = "runtime list" ]; then echo "macpanel: mise belum terpasang; pasang di halaman Runtime, atau jalankan macpanel setup mise" >&2; exit 4; fi`)
 	if c, b := o.GetJSON("/api/runtime"); c != 200 || !strings.Contains(b, `"missing":true`) || !strings.Contains(b, `"runtimes":[]`) {
 		t.Fatalf("%d %s", c, b)
 	}
@@ -252,7 +252,7 @@ func TestRuntimesWithoutMiseOfferTheInstallInsteadOfAnError(t *testing.T) {
 	if _, b := o.GetJSON("/api/runtime"); !strings.Contains(b, `"missing":false`) || !strings.Contains(b, "24.1.0") {
 		t.Fatal(b)
 	}
-	for out, want := range map[string]string{`echo "lab: folder terkunci" >&2; exit 1`: "folder terkunci", `echo "Traceback" >&2; echo x; exit 1`: "gagal membaca daftar runtime"} {
+	for out, want := range map[string]string{`echo "macpanel: folder terkunci" >&2; exit 1`: "folder terkunci", `echo "Traceback" >&2; echo x; exit 1`: "gagal membaca daftar runtime"} {
 		if c, b := testenv.NewOpsEnv(t, out).GetJSON("/api/runtime"); c != 502 || !strings.Contains(b, want) {
 			t.Errorf("%s: %d %s", out, c, b)
 		}

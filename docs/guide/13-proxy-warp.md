@@ -119,17 +119,17 @@ WARP punya dua cara kerja. Mode **terowongan penuh** mengambil alih rute dan DNS
 | Proxy | TCP saja, aplikasi yang mengikuti proxy | **Terapkan mode** |
 | Hanya DNS (DoH, DoT) | Pertanyaan DNS saja, IP tidak disembunyikan | **Terapkan mode** |
 
-`lab warp mode` hanya menerima `proxy`, `doh`, dan `dot`; mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) **ditolak** di sana. Bila mode Penuh dinyalakan langsung dari aplikasi WARP, kartu Status menulis bahwa semua aplikasi lewat WARP, sakelar **Proxy** tetap mati, dan Mode ketat tidak menjaganya. Satu-satunya yang memakai terowongan penuh adalah cakupan **Semua aplikasi**, yang mengecualikan server Tailscale lebih dulu dan mengembalikan modenya sendiri.
+`macpanel warp mode` hanya menerima `proxy`, `doh`, dan `dot`; mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) **ditolak** di sana. Bila mode Penuh dinyalakan langsung dari aplikasi WARP, kartu Status menulis bahwa semua aplikasi lewat WARP, sakelar **Proxy** tetap mati, dan Mode ketat tidak menjaganya. Satu-satunya yang memakai terowongan penuh adalah cakupan **Semua aplikasi**, yang mengecualikan server Tailscale lebih dulu dan mengembalikan modenya sendiri.
 
 ### Pasang dan hapus WARP
 
 Bila WARP belum terpasang, pilih **Tambah koneksi**, jenis **Cloudflare WARP**. Panel mengunduh paket resmi Cloudflare lewat Homebrew (checksum diperiksa), memeriksa bahwa tanda tangannya dari Cloudflare, memasangnya dengan installer macOS, mendaftar, dan mengatur mode **Proxy**. WARP sengaja **belum disambungkan**: instalasi baru bawaannya terowongan penuh yang memutus Tailscale, jadi mode Proxy dipasang lebih dulu dan menyambung adalah langkah terpisah.
 
 - Pemasangan butuh kata sandi login Mac **sekali**. Panel meneruskannya lewat stdin ke satu perintah tetap, tidak menyimpan atau mencatatnya, menyamarkannya dari keluaran, dan membatasi percobaan salah (5 kali per 10 menit, bersama dengan helper firewall).
-- Memasang WARP mendaftarkan Mac ini ke Cloudflare, dan berarti Anda menerima ketentuan layanannya (`https://www.cloudflare.com/application/terms/`). Ini berlaku juga untuk `lab warp install`.
+- Memasang WARP mendaftarkan Mac ini ke Cloudflare, dan berarti Anda menerima ketentuan layanannya (`https://www.cloudflare.com/application/terms/`). Ini berlaku juga untuk `macpanel warp install`.
 - macOS bisa meminta persetujuan ekstensi jaringan di Pengaturan Sistem. Itu harus Anda setujui sendiri di layar; panel tidak bisa melakukannya.
 - **Hapus** (ketik ulang `warp`) memutus WARP, menghapus registrasi, lalu mencopot aplikasi lewat penghapus resmi Cloudflare. Ditolak selama proxy sistem menyala lewat WARP. Pendaftaran baru dibuat bila dipasang lagi.
-- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan **Selesaikan pemasangan** di **Rincian** baris Cloudflare WARP, atau `lab warp install` di Terminal. Paketnya tidak diunduh ulang.
+- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan **Selesaikan pemasangan** di **Rincian** baris Cloudflare WARP, atau `macpanel warp install` di Terminal. Paketnya tidak diunduh ulang.
 
 ## Penjaga otomatis
 
@@ -213,7 +213,7 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 
 ### Yang berjalan sebagai root
 
-Panel dan `lab` tidak pernah memegang root. Yang berjalan sebagai root hanya skrip di `/Library/MacPanelTun` dan salinan `mihomo` di folder yang sama, semuanya milik root dan tidak bisa ditulis akun Anda. Salinan itu diterima hanya bila sidik jari SHA-256-nya cocok dengan yang tertulis di skrip. `brew upgrade` tidak mengubahnya; bila rilis MacPanel membawa versi baru, panel meminta penyiapan ulang.
+Panel dan `macpanel` tidak pernah memegang root. Yang berjalan sebagai root hanya skrip di `/Library/MacPanelTun` dan salinan `mihomo` di folder yang sama, semuanya milik root dan tidak bisa ditulis akun Anda. Salinan itu diterima hanya bila sidik jari SHA-256-nya cocok dengan yang tertulis di skrip. `brew upgrade` tidak mengubahnya; bila rilis MacPanel membawa versi baru, panel meminta penyiapan ulang.
 
 Akun Anda hanya bisa mengirim permintaan pendek (coba, pertahankan, ganti, matikan) berisi nomor port dan alamat IP server VPN. Akun, kata sandi, dan nama server tidak dikirim. Program lain yang berjalan di akun Anda juga bisa mengirim permintaan itu, jadi mode ini melindungi dari salah jalur, bukan dari malware di Mac.
 
@@ -248,45 +248,45 @@ Batas yang perlu diketahui: operator tetap bisa melihat bahwa Anda memakai DNS t
 
 ## Aplikasi Docker (lewat Terminal)
 
-Container Docker tidak mengikuti proxy sistem. Tab Proxy tidak punya kartu untuk ini; bila sebuah aplikasi masih diarahkan ke proxy dari panel, tab menampilkan pemberitahuan dengan tombol untuk mematikannya. Selebihnya lewat `lab warp app status | on | off`, yang memakai koneksi yang dipilih.
+Container Docker tidak mengikuti proxy sistem. Tab Proxy tidak punya kartu untuk ini; bila sebuah aplikasi masih diarahkan ke proxy dari panel, tab menampilkan pemberitahuan dengan tombol untuk mematikannya. Selebihnya lewat `macpanel warp app status | on | off`, yang memakai koneksi yang dipilih.
 
-- **Aplikasi katalog yang mendukung proxy** (saat ini ScopeWeaver): `lab` menulis alamat `socks5://host.docker.internal:<port>` ke pengaturan aplikasi lalu memulai ulang container-nya. Proxy yang Anda pasang sendiri disimpan dan dikembalikan persis saat dimatikan.
-- **Proyek Docker Compose lain:** berkas compose Anda **tidak diubah**. `lab` membuat berkas tambahan di `~/.config/macminiops/warp-compose/<proyek>.yaml` berisi variabel proxy dan membuat ulang service yang berjalan. Data di volume aman; data yang hanya ada di dalam container hilang. Mematikan menghapus berkas itu dan membuat ulang service dengan berkas asli. Proyek di luar folder rumah Anda, atau berupa symlink, ditolak.
-- Menyalakan hanya bisa bila koneksi yang dipilih melayani dan **terjangkau dari dalam container**; `lab` mengujinya dulu.
+- **Aplikasi katalog yang mendukung proxy** (saat ini ScopeWeaver): `macpanel` menulis alamat `socks5://host.docker.internal:<port>` ke pengaturan aplikasi lalu memulai ulang container-nya. Proxy yang Anda pasang sendiri disimpan dan dikembalikan persis saat dimatikan.
+- **Proyek Docker Compose lain:** berkas compose Anda **tidak diubah**. `macpanel` membuat berkas tambahan di `~/.config/macminiops/warp-compose/<proyek>.yaml` berisi variabel proxy dan membuat ulang service yang berjalan. Data di volume aman; data yang hanya ada di dalam container hilang. Mematikan menghapus berkas itu dan membuat ulang service dengan berkas asli. Proyek di luar folder rumah Anda, atau berupa symlink, ditolak.
+- Menyalakan hanya bisa bila koneksi yang dipilih melayani dan **terjangkau dari dalam container**; `macpanel` mengujinya dulu.
 - Setelah berganti koneksi, aplikasi yang sudah menyala masih memakai koneksi lama; matikan lalu nyalakan lagi.
 - Yang terbukti hanya pengaturannya terpasang dan proxy terjangkau. Sebagian aplikasi mengabaikan variabel proxy.
 
 ## Dari terminal
 
 ```
-lab warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipilih
-lab warp strict on | off | status       # mode ketat
-lab tun status                          # cakupan Semua aplikasi
-lab tun setup | remove                  # siapkan atau hapus (kata sandi login Mac)
-lab tun script install | remove         # cetak skripnya saja, untuk dibaca lalu dijalankan dengan sudo
-lab tun trial                           # nyalakan 3 menit; mati sendiri bila tidak dipertahankan
-lab tun keep | off                      # pertahankan, atau matikan
-lab webrtc status                       # browser terpasang dan yang bisa diatur
-lab webrtc on | off firefox
-lab warp ip                             # IP tanpa proxy vs lewat koneksi yang dipilih (disamarkan)
-lab egress status                       # semua koneksi; active: null = tidak ada yang dipilih
-lab egress add tor | custom ...         # daftarkan koneksi (belum dijalankan)
-lab egress add proxy --name <nama> < akun.yaml                 # akun, URL langganan, atau YAML Clash dari stdin
+macpanel warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipilih
+macpanel warp strict on | off | status       # mode ketat
+macpanel tun status                          # cakupan Semua aplikasi
+macpanel tun setup | remove                  # siapkan atau hapus (kata sandi login Mac)
+macpanel tun script install | remove         # cetak skripnya saja, untuk dibaca lalu dijalankan dengan sudo
+macpanel tun trial                           # nyalakan 3 menit; mati sendiri bila tidak dipertahankan
+macpanel tun keep | off                      # pertahankan, atau matikan
+macpanel webrtc status                       # browser terpasang dan yang bisa diatur
+macpanel webrtc on | off firefox
+macpanel warp ip                             # IP tanpa proxy vs lewat koneksi yang dipilih (disamarkan)
+macpanel egress status                       # semua koneksi; active: null = tidak ada yang dipilih
+macpanel egress add tor | custom ...         # daftarkan koneksi (belum dijalankan)
+macpanel egress add proxy --name <nama> < akun.yaml                 # akun, URL langganan, atau YAML Clash dari stdin
     [--tls ask|verify|insecure] [--allow-http]               # bawaan ask: berhenti bila akun minta sertifikat tidak diperiksa
-lab egress start | stop | remove | use | test <koneksi>
-lab egress servers | delay | refresh <koneksi>               # daftar server, uji jeda semua, perbarui langganan
-lab egress edit <koneksi> --name=<nama>                      # ganti nama tampil
-lab egress edit <koneksi> --config-stdin < akun.yaml         # ganti isi: diuji dulu, yang lama tetap bila gagal
-lab egress server add <koneksi> < akun.txt                   # tambah server ke akun yang ditempel
-lab egress server rename <koneksi> <server> <nama>
-lab egress server remove <koneksi> <server>
-lab egress pick <koneksi> <kunci|nama server|auto>
-lab egress install-tool tor | custom | proxy   # pasang tor, gost, atau mihomo lewat Homebrew
-lab warp status                         # status gabungan (JSON)
-lab warp connect | disconnect
-lab warp mode proxy                     # proxy | doh | dot; mode terowongan penuh ditolak
-lab warp install | uninstall [--password-stdin] [--dry-run]
-lab warp app status                     # aplikasi Docker yang mendukung proxy
-lab warp app on | off <aplikasi|proyek-compose>
-lab doh status | on | off | test
+macpanel egress start | stop | remove | use | test <koneksi>
+macpanel egress servers | delay | refresh <koneksi>               # daftar server, uji jeda semua, perbarui langganan
+macpanel egress edit <koneksi> --name=<nama>                      # ganti nama tampil
+macpanel egress edit <koneksi> --config-stdin < akun.yaml         # ganti isi: diuji dulu, yang lama tetap bila gagal
+macpanel egress server add <koneksi> < akun.txt                   # tambah server ke akun yang ditempel
+macpanel egress server rename <koneksi> <server> <nama>
+macpanel egress server remove <koneksi> <server>
+macpanel egress pick <koneksi> <kunci|nama server|auto>
+macpanel egress install-tool tor | custom | proxy   # pasang tor, gost, atau mihomo lewat Homebrew
+macpanel warp status                         # status gabungan (JSON)
+macpanel warp connect | disconnect
+macpanel warp mode proxy                     # proxy | doh | dot; mode terowongan penuh ditolak
+macpanel warp install | uninstall [--password-stdin] [--dry-run]
+macpanel warp app status                     # aplikasi Docker yang mendukung proxy
+macpanel warp app on | off <aplikasi|proyek-compose>
+macpanel doh status | on | off | test
 ```

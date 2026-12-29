@@ -1,4 +1,4 @@
-"""lab php: install and remove PHP versions with their FPM pools."""
+"""macpanel php: install and remove PHP versions with their FPM pools."""
 
 import os
 import pwd
@@ -9,7 +9,7 @@ from labcli import phpdefault, phpenv, pkglock, worker
 from labcli.core import BREW, OPS, PHP_MIN, PHPS, die, formula, latest_php_series, sh, stream
 from labcli.phpenv import php_prefix
 
-POOL = """; Dev pool of PHP {v}. Managed by `lab php`. Unix socket 0600, no TCP.
+POOL = """; Dev pool of PHP {v}. Managed by `macpanel php`. Unix socket 0600, no TCP.
 [dev]
 user = {user}
 group = staff
@@ -137,7 +137,7 @@ def version_of_formula(name):
 
 
 def write_pool(path, v):
-    """Write the dev pool if it is missing. When it exists and is valid (the right socket), LEAVE it: the file holds the user's tuning (lab ini set / panel),
+    """Write the dev pool if it is missing. When it exists and is valid (the right socket), LEAVE it: the file holds the user's tuning (macpanel ini set / panel),
     which must not be lost when `php install` is run again. When it exists but is invalid, save a timestamped backup and rewrite it from the template."""
     want = f"listen = /opt/homebrew/var/run/php-fpm-dev-{v}.sock"
     if path.exists():
@@ -196,7 +196,7 @@ def install(v, f):
     prepare_fpm(v)
     if not phpenv.restart_fpm(v):  # the socket file alone is not enough: it can be a leftover of a process that has died
         die(f"PHP {v} terpasang, tetapi FPM-nya tidak menjawab; periksa log: /opt/homebrew/var/log/php-fpm-dev-{v}.log")
-    print(f"OK: PHP {v} terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php {v}")
+    print(f"OK: PHP {v} terpasang, FPM socket aktif. Pakai: macpanel site add <nama> <folder> --php {v}")
 
 
 def php(a):
@@ -206,7 +206,7 @@ def php(a):
             ver = phpenv.php_out(v, "-r", "echo PHP_VERSION;") if ok else "-"
             print(f"{v}  terpasang={'ya' if ok else 'tidak':5} versi={ver or '?':8} fpm_socket={'ada' if phpenv.sock(v).exists() else '-'}")
         return
-    # The same lock as automatic updates, `lab update apply`, and `lab pkg`. Held here, not in rotate(): `lab update` calls that while holding this lock.
+    # The same lock as automatic updates, `macpanel update apply`, and `macpanel pkg`. Held here, not in rotate(): `macpanel update` calls that while holding this lock.
     if a.act == "rotate":
         if a.dry_run:
             return rotate(a)

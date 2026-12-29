@@ -2,7 +2,7 @@
 
 This module does NOT interrupt anything on a live instance. It works on two `Inst` (source and target) that the caller chooses:
   - rehearsal (rehearse) and tests: both are temporary instances on random ports with a temporary datadir;
-  - `lab db switch`: source = the live instance (only read), target = a new instance on a temporary port.
+  - `macpanel db switch`: source = the live instance (only read), target = a new instance on a temporary port.
 Secrets (passwords) only go through environment variables or 0600 files and are never printed.
 """
 
@@ -518,7 +518,7 @@ def preflight(eng, target, free_bytes=None, data_bytes_=None, exists=None):
 
 
 def cmd_rehearse(a):
-    """lab db rehearse <engine> <version>: full rehearsal on the live data (only read). The dumps are deleted afterwards."""
+    """macpanel db rehearse <engine> <version>: full rehearsal on the live data (only read). The dumps are deleted afterwards."""
     import sys
 
     from labcli.core import ROOT
@@ -647,7 +647,7 @@ def cmd_install(a):
 
 
 def cmd_upgrade(a):
-    """lab db upgrade <engine> <version> [--rehearse-only] --yes: install -> rehearse -> (switch). One guided flow for the panel."""
+    """macpanel db upgrade <engine> <version> [--rehearse-only] --yes: install -> rehearse -> (switch). One guided flow for the panel."""
     import sys
 
     from labcli import dbcutdrv
@@ -665,7 +665,7 @@ def cmd_upgrade(a):
     if not a.yes:
         print(f"Rencana: pasang {dbver.formula(eng, target)} bila perlu, latihan pada data live (hanya membaca), {'berhenti di situ' if a.rehearse_only else 'lalu ganti versi'}. Tambahkan --yes.")
         sys.exit(2)
-    with pkglock.hold(f"db upgrade {eng}"):  # `lab update` or an automatic update could restart the server that is being copied
+    with pkglock.hold(f"db upgrade {eng}"):  # `macpanel update` or an automatic update could restart the server that is being copied
         try:
             lock = dbcutdrv.take_lock()
         except SwitchError as e:

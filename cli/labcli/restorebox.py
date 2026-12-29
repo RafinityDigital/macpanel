@@ -1,4 +1,4 @@
-"""Read a backup safely for `lab restore`: finding it, its manifest, integrity, archive contents, encrypted secrets, and extracting one site folder.
+"""Read a backup safely for `macpanel restore`: finding it, its manifest, integrity, archive contents, encrypted secrets, and extracting one site folder.
 
 The archive is treated as untrusted. The rules are in this one place:
   - every file that is read must be listed in SHA256SUMS and match it;
@@ -58,8 +58,8 @@ def find_backup(arg):
         if not names:
             raise SetupError(
                 t(
-                    "belum ada backup di Mac ini. Sebut foldernya, mis. lab restore plan /Volumes/<disk>/macmini-backup",
-                    "no backup found on this Mac. Name its folder, e.g. lab restore plan /Volumes/<disk>/macmini-backup",
+                    "belum ada backup di Mac ini. Sebut foldernya, mis. macpanel restore plan /Volumes/<disk>/macmini-backup",
+                    "no backup found on this Mac. Name its folder, e.g. macpanel restore plan /Volumes/<disk>/macmini-backup",
                 )
             )
         arg = names[0]

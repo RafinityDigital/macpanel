@@ -1,4 +1,4 @@
-"""A real move to a new Mac, in a sandbox: the real backup.sh, age, MariaDB, nginx, php-fpm and mkcert, then `lab restore apply`.
+"""A real move to a new Mac, in a sandbox: the real backup.sh, age, MariaDB, nginx, php-fpm and mkcert, then `macpanel restore apply`.
 
 The "old Mac" and the "new Mac" are two different home folders with different domain suffixes. sandbox-exec refuses writes outside the test folder and
 refuses the real launchctl, security, brew and sudo. Ports and the Homebrew prefix are changed in a COPY of the scripts, so this machine's services are not

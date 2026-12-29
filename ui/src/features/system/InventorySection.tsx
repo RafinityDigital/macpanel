@@ -17,7 +17,7 @@ import { AutoremoveDialog, RemovePackageDialog } from "./PackageDialogs";
 const EMPTY: InvRow[] = [];
 
 /** System > Packages tab: all Homebrew packages (formulas + casks). Removes tools/Mac apps and cleans up orphaned libraries.
- *  CLI equivalents: lab update inventory, lab pkg remove, lab pkg autoremove. */
+ *  CLI equivalents: macpanel update inventory, macpanel pkg remove, macpanel pkg autoremove. */
 export default function InventorySection() {
   const t = useT();
   // The Check again button reads Homebrew again; Reload in the top bar only fetches the stored result (30 minutes).

@@ -1,4 +1,4 @@
-// Package hardware: temperature, fan, power, memory pressure, and SSD health. The data comes from `lab sys hw` / `lab sys ssd` (macmon first, Netdata as the
+// Package hardware: temperature, fan, power, memory pressure, and SSD health. The data comes from `macpanel sys hw` / `macpanel sys ssd` (macmon first, Netdata as the
 // fallback). This package validates everything again (do not trust the output of an outside process), keeps a history of 7 days, and derives the alerts.
 package hardware
 
@@ -65,7 +65,7 @@ type Thermal struct {
 	Throttled  bool `json:"throttled"`
 }
 
-// Snapshot mirrors the output of `lab sys hw`.
+// Snapshot mirrors the output of `macpanel sys hw`.
 type Snapshot struct {
 	At      int64              `json:"at"`
 	Source  string             `json:"source"` // macmon | netdata | none
@@ -208,10 +208,10 @@ func fetchLab(a *core.App) (Snapshot, error) {
 	res := a.RunLabTimeout([]string{"sys", "hw"}, "", 25*time.Second)
 	var s Snapshot
 	if res.Code != 0 || res.TimedOut {
-		return s, errors.New("lab sys hw gagal")
+		return s, errors.New("macpanel sys hw gagal")
 	}
 	if err := json.Unmarshal([]byte(res.Out), &s); err != nil {
-		return s, errors.New("keluaran lab sys hw bukan JSON")
+		return s, errors.New("keluaran macpanel sys hw bukan JSON")
 	}
 	return s, nil
 }
@@ -220,10 +220,10 @@ func ssdLab(a *core.App) (SSD, error) {
 	res := a.RunLabTimeout([]string{"sys", "ssd"}, "", 25*time.Second)
 	var s SSD
 	if res.Code != 0 || res.TimedOut {
-		return s, errors.New("lab sys ssd gagal")
+		return s, errors.New("macpanel sys ssd gagal")
 	}
 	if err := json.Unmarshal([]byte(res.Out), &s); err != nil {
-		return s, errors.New("keluaran lab sys ssd bukan JSON")
+		return s, errors.New("keluaran macpanel sys ssd bukan JSON")
 	}
 	return s, nil
 }

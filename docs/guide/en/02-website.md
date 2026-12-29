@@ -64,7 +64,7 @@ To change it, press **Change suffix** and follow three steps:
 
 What happens: the old configuration is backed up, certificates are reissued, nginx and dnsmasq are rewritten, and the panel restarts briefly. During the **transition** the old and new names are served side by side so devices that are not ready are not locked out. If anything fails midway, every file is restored automatically.
 
-Once you are signed in at the new address and every device uses the new suffix, press **Finish** to switch the old name off. While the transition is unfinished, **Roll back** brings the old name back; if the panel does not open, run `lab domain rollback` in Terminal on the Mac. Settings you changed and sites you created during the transition are kept.
+Once you are signed in at the new address and every device uses the new suffix, press **Finish** to switch the old name off. While the transition is unfinished, **Roll back** brings the old name back; if the panel does not open, run `macpanel domain rollback` in Terminal on the Mac. Settings you changed and sites you created during the transition are kept.
 
 Not changed automatically, and reported at the end:
 
@@ -118,7 +118,7 @@ The **Queue** tab is there for Laravel sites:
 - Above the list it says how many jobs are waiting and which worker runs them. Without a worker no job runs; create one in **Workers and cron**.
 - With `QUEUE_CONNECTION=sync` there is no queue: jobs run right away while the page loads.
 - **Latest errors in the app log** lists the same error once and counts it, from the newest file in `storage/logs`.
-- From Terminal: `lab laravel queue show|retry|forget <site> [id]`.
+- From Terminal: `macpanel laravel queue show|retry|forget <site> [id]`.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 

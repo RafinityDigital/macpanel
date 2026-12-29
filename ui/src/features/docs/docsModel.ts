@@ -54,7 +54,7 @@ const ICONS: Array<[RegExp, string]> = [
   [/aplikasi|layanan/, "apps"],
   [/pemantauan|monitor/, "monitor"],
   [/keamanan|akun/, "security"],
-  [/perintah|lab|cli/, "cli"],
+  [/perintah|macpanel|cli/, "cli"],
   [/pemecahan|masalah|trouble/, "help"],
   [/api|agen/, "api"],
   [/docker/, "docker"],

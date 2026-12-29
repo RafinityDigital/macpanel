@@ -1,4 +1,4 @@
-"""lab sys hw / ssd: temperatures, fans, power, memory pressure and SSD health (all without sudo).
+"""macpanel sys hw / ssd: temperatures, fans, power, memory pressure and SSD health (all without sudo).
 
 The main source is macmon (Apple Silicon, IOReport/SMC). Netdata (local API) is the fallback when macmon is missing or fails, and it adds the sensors that
 macmon does not have (memory, ambient). The SSD temperature is read directly from SMART through smartctl (smartmontools, no sudo); Netdata is only its

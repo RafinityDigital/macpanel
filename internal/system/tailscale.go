@@ -9,7 +9,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Tailnet: summary of `lab tailscale status`. Read-only; changes (start/stop/uninstall) need sudo and are made by the owner in the terminal, so there is no
+// Tailnet: summary of `macpanel tailscale status`. Read-only; changes (start/stop/uninstall) need sudo and are made by the owner in the terminal, so there is no
 // write endpoint (the panel does not hold root).
 type Tailnet struct {
 	State       string   `json:"state"`
@@ -29,7 +29,7 @@ type TailscaleInfo struct {
 	DaemonPlist bool     `json:"daemon_plist"`
 	Tailnet     *Tailnet `json:"tailnet"`
 	Error       *string  `json:"error"`
-	// From `lab tailscale devices` (cached for a short time); DevicesFailed tells "could not be read" apart from "none".
+	// From `macpanel tailscale devices` (cached for a short time); DevicesFailed tells "could not be read" apart from "none".
 	Devices       []core.TailDevice `json:"devices"`
 	DevicesFailed bool              `json:"devices_failed"`
 }

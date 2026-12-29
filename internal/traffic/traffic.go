@@ -1,5 +1,5 @@
 // Package traffic turns the request log of the sites into statistics and into the list of what the WAF saw. The log is written by nginx in the format that
-// `lab waf` sets up (cli/labcli/waf.py), one JSON object per line, for every site.
+// `macpanel waf` sets up (cli/labcli/waf.py), one JSON object per line, for every site.
 package traffic
 
 import (
@@ -245,7 +245,7 @@ func Run(ctx context.Context, a *core.App) {
 	defer tk.Stop()
 	var pruned time.Time
 	for {
-		_ = Collect(a)                                                        // no log yet: `lab waf install` was not run, and the page says so
+		_ = Collect(a)                                                        // no log yet: `macpanel waf install` was not run, and the page says so
 		if now := a.Now(); now.Sub(pruned) > 6*time.Hour && now.Hour() != 3 { // at three the logs are rotated
 			Tidy(a)
 			pruned = now

@@ -65,7 +65,7 @@ var readRoutes = map[string][]string{"/api/sites/{name}/logs": {"access", "error
 
 // fullReads: reader routes that need a "full" token as a whole. What a worker, a cron job or a container prints can hold visitor data, like the log of an app,
 // and the script of a task can hold a password.
-var fullReads = map[string]bool{"/api/tasks/{kind}/{name}": true, "/api/tasks/{kind}/{name}/logs": true, "/api/tasks/{kind}/{name}/runs": true, "/api/sites/{name}/queue": true, "/api/docker/containers/{id}/logs": true, "/api/docker/compose/{project}/logs": true}
+var fullReads = map[string]bool{"/api/tasks/{kind}/{name}": true, "/api/tasks/{kind}/{name}/logs": true, "/api/tasks/{kind}/{name}/runs": true, "/api/sites/{name}/queue": true, "/api/docker/containers/{id}/logs": true, "/api/docker/compose/{project}/logs": true, "/api/dbcfg/{engine}/slow": true}
 
 // AppLogRefusal: logs written by an app can hold visitor data and pieces of queries, so they are for admins only, and through a token only for scope full.
 // "" means allowed.

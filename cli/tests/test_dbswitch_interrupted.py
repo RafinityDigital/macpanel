@@ -1,4 +1,4 @@
-"""An interrupted major version switch: closed output, signals, and a process that dies at every step, then `lab db recover` and another attempt.
+"""An interrupted major version switch: closed output, signals, and a process that dies at every step, then `macpanel db recover` and another attempt.
 
 The fake machine (`World`) models the real one: brew services, launchd reading the plist when it is loaded, the live port, data folders, the write freeze
 (kept in a file on PostgreSQL, gone after a restart on MySQL/MariaDB), a temporary server left behind, and a reboot. No database binary is run.
@@ -297,7 +297,7 @@ POINTS = ["prepare", "freeze", "migrate", "stop_src", "config", "activate", "ver
 @pytest.mark.parametrize("reboot", [False, True], ids=["dead-process", "reboot"])
 @pytest.mark.parametrize("point", POINTS)
 def test_killed_at_every_step_then_recovered_then_retried(world, point, reboot):
-    """After `lab db recover --yes`: the version recorded as active serves and can be written to, OR the recovery refuses and names the version that is
+    """After `macpanel db recover --yes`: the version recorded as active serves and can be written to, OR the recovery refuses and names the version that is
     serving. Never "recovered" while another version is the one serving. Another attempt must not be blocked by leftovers of the first one."""
     if point == "config" and world.eng == "pgsql" or point == "save_service" and world.eng != "mysql":
         pytest.skip("this step does not exist for this engine")

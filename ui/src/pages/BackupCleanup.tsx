@@ -14,7 +14,7 @@ interface Plan {
   kept: number;
 }
 
-/** `disk`: active location; `lab backup prune` only touches backups there. */
+/** `disk`: active location; `macpanel backup prune` only touches backups there. */
 export function CleanupCard({ disk, onChanged }: { disk: string; onChanged: () => void }) {
   const t = useT();
   const cfg = useLoad(() => get<{ keep: number; days: number }>("/api/backups/config"));

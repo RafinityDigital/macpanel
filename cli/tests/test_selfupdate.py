@@ -204,7 +204,7 @@ def test_a_version_that_does_not_start_is_replaced_by_the_old_one(mac):
 
 def test_after_going_back_the_old_version_guards_every_site_again(mac):
     """Only the access lists were put back: a site whose own line the newer version had taken away was left without its blocks."""
-    lab = mac.root / "server/scripts/lab"
+    lab = mac.root / "server/scripts/macpanel"
     write(lab, '#!/bin/bash\necho "$* $(cat "$REPO/number") $(cat "$MACPANEL_HOME/server/nginx/snippets/a.conf")" >> "$BOX/lab"\n')
     mac.release("v2.0.0", die_early="x")
     assert mac.update()["state"] == "undone"

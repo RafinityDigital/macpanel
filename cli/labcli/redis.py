@@ -1,4 +1,4 @@
-"""lab redis: the Redis key browser (arguments as a list, no shell)."""
+"""macpanel redis: the Redis key browser (arguments as a list, no shell)."""
 
 import contextlib
 import json
@@ -16,7 +16,7 @@ RCLI = "/opt/homebrew/bin/redis-cli"
 PORT = 6379
 REDIS_CONF = Path("/opt/homebrew/etc/redis.conf")
 REDIS_ENV = Path.home() / ".config/macminiops/redis.env"
-MARK_BEGIN = "# >>> macpanel requirepass (managed by: lab redis password) >>>"
+MARK_BEGIN = "# >>> macpanel requirepass (managed by: macpanel redis password) >>>"
 MARK_END = "# <<< macpanel requirepass <<<"
 BLOCK = re.compile(r"# >>> macpanel requirepass \([^)\n]*\) >>>\n.*?" + re.escape(MARK_END) + r"\n?", re.S)  # any wording: it used to be Indonesian
 
@@ -57,7 +57,7 @@ def _env(pw=None):
 def _fail(r):
     msg = (r.stderr or r.stdout).decode("utf-8", "replace").strip()
     if "NOAUTH" in msg or "WRONGPASS" in msg:
-        die("Redis meminta kata sandi tetapi ~/.config/macminiops/redis.env tidak ada atau salah. Periksa: lab redis password status")
+        die("Redis meminta kata sandi tetapi ~/.config/macminiops/redis.env tidak ada atau salah. Periksa: macpanel redis password status")
     die(f"redis-cli gagal: {msg[-200:]}")
 
 
@@ -215,7 +215,7 @@ def _rollback(conf, text, envp, env_raw, pw, restart):
         restart()
     if wait_for("ok", pw, 15):
         return "konfigurasi dikembalikan"
-    return "konfigurasi dikembalikan, tetapi Redis BELUM menjawab (periksa: lab service list)"
+    return "konfigurasi dikembalikan, tetapi Redis BELUM menjawab (periksa: macpanel service list)"
 
 
 def password_status(conf=None, envp=None):
@@ -259,7 +259,7 @@ def password_disable(conf=None, envp=None, restart=None):
     conf, envp, restart = Path(conf or REDIS_CONF), Path(envp or REDIS_ENV), restart or restart_redis
     old_text = conf.read_text()
     if not conf_managed(old_text):
-        return "tidak aktif (tidak ada blok yang dikelola lab)"
+        return "tidak aktif (tidak ada blok yang dikelola MacPanel)"
     pw = read_password(envp)
     bak = _backup(conf)
     old_env = envp.read_text() if envp.exists() else None
@@ -283,7 +283,7 @@ def password_cmd(a):
     if not REDIS_CONF.exists():
         die("Redis belum terpasang di Mac ini: brew install redis")
     if services.switched_off(services.BY_ID["redis"]):  # the password is tested on a running Redis, and a stopped one (Stop) is not started from here
-        die("Redis sedang dimatikan; nyalakan dulu: lab service start redis")
+        die("Redis sedang dimatikan; nyalakan dulu: macpanel service start redis")
     try:
         msg = password_enable() if a.mode == "enable" else password_disable()
     except (ValueError, OSError) as e:

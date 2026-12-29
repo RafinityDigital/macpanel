@@ -10,7 +10,7 @@ import (
 // fake lab: disk list, usage check (disk9s9 is refused the way the CLI refuses a volume that is not an external disk), actions = ok.
 const fakeDrive = `case "$1 $2 $3" in
 "sys drive list") printf '{"disks":[{"id":"disk6","name":"HDD","size":500,"bus":"USB","ejectable":true,"volumes":[{"id":"disk6s1","disk":"disk6","name":"HDD - RA","size":500,"fs":"ExFAT","mounted":false,"mount":"","locked":false,"mountable":true}]}]}';;
-"sys drive check") if [ "$4" = disk9s9 ]; then echo "lab: disk9s9 bukan volume di disk eksternal yang tercolok" >&2; exit 1; fi
+"sys drive check") if [ "$4" = disk9s9 ]; then echo "macpanel: disk9s9 bukan volume di disk eksternal yang tercolok" >&2; exit 1; fi
   printf '{"id":"%s","disk":"disk4","ok":false,"block":[],"busy":[{"pid":10,"name":"Preview"}],"warn":[],"force_ok":true}' "$4";;
 *) echo "ok $1 $2 $3";;
 esac`

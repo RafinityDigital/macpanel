@@ -1,4 +1,4 @@
-"""lab site: add, remove, enable, and disable nginx sites, and their certificates."""
+"""macpanel site: add, remove, enable, and disable nginx sites, and their certificates."""
 
 import re
 import sys
@@ -15,10 +15,10 @@ SITES_DIR = OPS / "nginx/sites"
 
 
 def close_public(name, *how):
-    """A `lab public` listener is a copy of a site's server block: without this, a removed or paused site stays open to the internet until its time limit."""
+    """A `macpanel public` listener is a copy of a site's server block: without this, a removed or paused site stays open to the internet until its time limit."""
     r = sh([LABBIN, "public", "off", name, *how])
     if r.returncode:
-        print(f"PERINGATAN: akses publik {name} tidak bisa dipastikan tertutup (lab public status): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
+        print(f"PERINGATAN: akses publik {name} tidak bisa dipastikan tertutup (macpanel public status): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
 
 
 def site_toggle(name, enable):
@@ -51,7 +51,7 @@ def site_toggle(name, enable):
     if enable and public.waiting(name):
         r = sh([LABBIN, "public", "resume"])
         if r.returncode or public.waiting(name):
-            print(f"PERINGATAN: alamat tetap {name} belum terbuka lagi (lab public resume): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
+            print(f"PERINGATAN: alamat tetap {name} belum terbuka lagi (macpanel public resume): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
 
 
 def site_remove(name):
@@ -63,7 +63,7 @@ def site_remove(name):
     if app:
         r = sh([LABBIN, "worker", "remove", name])
         if r.returncode:
-            print(f"PERINGATAN: worker {name} belum berhenti (lab worker remove {name}): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
+            print(f"PERINGATAN: worker {name} belum berhenti (macpanel worker remove {name}): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
     rc = stream([str(OPS / "scripts/addsite.sh"), "--remove", name])
     if not rc:
         waf.forget(name)

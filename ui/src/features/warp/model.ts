@@ -97,7 +97,7 @@ export const PHASE_TONE: Record<Phase, "ok" | "warn" | "bad" | "mute" | "info"> 
   full: "ok",
 };
 
-/** A row of `lab warp app status`. `uses_warp` = uses the proxy of the panel, through any connection (the old name is kept). */
+/** A row of `macpanel warp app status`. `uses_warp` = uses the proxy of the panel, through any connection (the old name is kept). */
 export interface AppProxy {
   id: string;
   name: string;

@@ -117,14 +117,14 @@ def _no_real_writes():
 
 @pytest.fixture(autouse=True)
 def _own_task_folders(tmp_path_factory, monkeypatch):
-    """Installing or upgrading a task also touches the script that records its runs, and `lab setup upgrade` looks at every cron job of this Mac."""
+    """Installing or upgrading a task also touches the script that records its runs, and `macpanel setup upgrade` looks at every cron job of this Mac."""
     from labcli import nginx, taskhist, waf, worker
 
     d = tmp_path_factory.mktemp("tasks")
     monkeypatch.setattr(taskhist, "RUNNER", d / "taskrun.sh")
     monkeypatch.setattr(taskhist, "HISTORY", d / "history")
     monkeypatch.setattr(worker, "AGENTS", d / "agents")
-    monkeypatch.setattr(nginx, "NGINX_CONF", d / "nginx.conf")  # does not exist, so `lab waf install` has nothing to do
+    monkeypatch.setattr(nginx, "NGINX_CONF", d / "nginx.conf")  # does not exist, so `macpanel waf install` has nothing to do
     monkeypatch.setattr(waf, "NG", d)
     monkeypatch.setattr(waf, "DIR", d / "guard")
     monkeypatch.setattr(waf, "STATE", d / "guard/guard.json")
@@ -182,13 +182,25 @@ def _isolate_public_domain(tmp_path, monkeypatch):
     """Tests must not read or change the domain, the login, the tunnel, or the open sites of whoever runs them."""
     from labcli import public, publicdomain, publictunnel
 
-    monkeypatch.setattr(public, "PUBLIC_DIR", tmp_path / "pubdom")  # `lab setup upgrade` and `lab nginx reload` look at every open site
+    monkeypatch.setattr(public, "PUBLIC_DIR", tmp_path / "pubdom")  # `macpanel setup upgrade` and `macpanel nginx reload` look at every open site
     monkeypatch.setattr(public, "CONF_DIR", tmp_path / "pubdom" / "nginx/public")
     monkeypatch.setattr(public, "SETTINGS", tmp_path / "pubdom" / "guard.json")
     monkeypatch.setattr(publicdomain, "DIR", tmp_path / "pubdom" / "domain")
     monkeypatch.setattr(publicdomain, "API", "http://127.0.0.1:9/no-api-in-tests")
     monkeypatch.setattr(publicdomain, "CLOUDFLARED", str(tmp_path / "no-cloudflared"))
     monkeypatch.setattr(publictunnel, "AGENTS", tmp_path / "pubdom" / "agents")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_old_name(tmp_path, monkeypatch):
+    """Every command makes the link of the new name when it is missing, and `macpanel setup upgrade` moves the LaunchAgents to it: never those of this machine."""
+    from labcli import core, oldname, phpdefault
+
+    monkeypatch.setattr(phpdefault, "SHIM_DIR", tmp_path / "no-shims")
+    for mod in (core, oldname):
+        monkeypatch.setattr(mod, "LABBIN", str(tmp_path / "no-scripts/macpanel"))
+        monkeypatch.setattr(mod, "OLDBIN", str(tmp_path / "no-scripts/lab"))
+    monkeypatch.setattr(oldname, "LINK", str(tmp_path / "no-scripts/bin/lab"))
 
 
 @pytest.fixture(autouse=True)

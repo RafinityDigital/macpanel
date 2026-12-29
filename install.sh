@@ -12,7 +12,7 @@
 #   --no-system   skip everything that touches the system (certificates, LaunchAgents, nginx, symlinks into /opt/homebrew)
 #   --no-menubar  a new installation: without the MacPanel icon in the menu bar. It can be added later on the Apps page
 #   --prebuilt DIR  use the panel that scripts/build.sh already built in DIR (the update from the panel does this)
-#   --tld NAME    local domain for a first install (default: lab). To change it later: lab domain set
+#   --tld NAME    local domain for a first install (default: lab). To change it later: macpanel domain set
 # Never uses sudo and never asks for passwords. Steps that need sudo are printed at the end for you to run yourself.
 # Ends with a check of every piece; exits 1 when the panel cannot be used.
 # Environment: MACPANEL_HOME (default ~/MacPanel). MACPANEL_BREW_PREFIX is for the tests only.
@@ -65,7 +65,7 @@ THEIRS="$(command -v macpanel || true)"  # in the PATH of the user, which is rep
 export PATH="$BREWP/bin:$BREWP/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 if [ "$SRC" != "$PANEL" ] && [ -e "$PANEL" ] && [ ! -L "$PANEL" ]; then die "$PANEL already exists and is not a symlink. Run the installer from there, or move that folder away."; fi
 OLDTLD=""; if [ -f "$OPS/tld" ]; then OLDTLD="$(tr -d '[:space:]' < "$OPS/tld")"; fi
-if [ -n "$OLDTLD" ] && [ -n "$TLD" ] && [ "$TLD" != "$OLDTLD" ]; then die "this installation already uses .$OLDTLD. Change it with 'lab domain set $TLD', not with --tld."; fi
+if [ -n "$OLDTLD" ] && [ -n "$TLD" ] && [ "$TLD" != "$OLDTLD" ]; then die "this installation already uses .$OLDTLD. Change it with 'macpanel domain set $TLD', not with --tld."; fi
 TLD="${OLDTLD:-${TLD:-lab}}"
 
 # `nginx -t` passes even when another program holds the port, so this is checked here, before anything is installed.
@@ -93,7 +93,7 @@ have_tool() { command -v "$1" >/dev/null 2>&1 || { command -v mise >/dev/null 2>
 MISSING=()
 for f in "${NEED[@]}"; do "$BREWP/bin/brew" list --versions "$f" >/dev/null 2>&1 || MISSING+=("$f"); done
 if [ "$BUILD" = 1 ]; then for f in $(bash "$SRC/scripts/build.sh" --missing); do MISSING+=("$f"); done; fi
-[ -x "$BREWP/bin/python3" ] || MISSING+=(python3)  # the `lab` CLI; Python 3.9 from the Command Line Tools is too old
+[ -x "$BREWP/bin/python3" ] || MISSING+=(python3)  # the `macpanel` CLI; Python 3.9 from the Command Line Tools is too old
 
 # A Node that is too old would only stop the build, after the packages are installed and the folders made. The requirement is read from the locked Vite version.
 NODE_NEEDS="$(sed -n "/^  vite@/,/engines:/s/.*{node: '*\([^'}]*\)'*}.*/\1/p" "$SRC/ui/pnpm-lock.yaml" 2>/dev/null | sed -n 1p || true)"
@@ -116,7 +116,7 @@ if [ "$BUILD" = 1 ] && have_tool node; then
 fi
 
 # The menu bar app: by itself only on a Mac that gets MacPanel for the first time. Whoever has MacPanel already is asked once by the panel, and an app that is
-# there is updated by `lab setup upgrade`. OFFERED: it was installed, removed or declined here before.
+# there is updated by `macpanel setup upgrade`. OFFERED: it was installed, removed or declined here before.
 OFFERED="$HOME/.config/macminiops/menubar-offered"
 if [ -f "$AGENT" ] || [ -f "$OFFERED" ] || [ "$SYSTEM" = 0 ]; then ICON=""
 elif [ "$MENUBAR" = 1 ]; then ICON="MacPanel.app in ~/Applications, opens at login (without it: --no-menubar)"
@@ -145,7 +145,7 @@ if [ "$YES" != 1 ]; then
   [[ "$a" =~ ^[Yy]$ ]] || { echo "Cancelled. (Without a terminal, use --yes.)"; exit 1; }
   if [ -z "$WITH" ] && [ "$SYSTEM" = 1 ] && [ "$BREW" = 1 ]; then
     echo; echo "The panel works without the usual stack, but until you install it you cannot create PHP sites or databases."
-    echo "With N you can still add it later: lab setup stack"
+    echo "With N you can still add it later: macpanel setup stack"
     a=""; read -r -p "Also install the usual stack ($(stack_text))? [y/N] " a || true
     [[ "$a" =~ ^[Yy]$ ]] && WITH=recommended
   fi
@@ -229,10 +229,10 @@ if [ "$SYSTEM" != 1 ]; then
   exit 0
 fi
 
-LAB="$OPS/scripts/lab"
+LAB="$OPS/scripts/macpanel"
 say "System integration"
 for c in macpanel lab panelctl; do
-  # A link that belongs to another program (Homebrew has a `lab` formula for GitLab) is not taken over; the panel itself calls $OPS/scripts/lab.
+  # A link that belongs to another program (Homebrew has a `lab` formula for GitLab) is not taken over; the panel itself calls $OPS/scripts/macpanel.
   l="$BREWP/bin/$c"; to="$(readlink "$l" 2>/dev/null || true)"
   if [ "$c" = macpanel ] && [ -n "$THEIRS" ] && [ "$THEIRS" != "$l" ] && [[ "$(readlink "$THEIRS" 2>/dev/null || true)" != */server/scripts/macpanel ]]; then l="$THEIRS"; to=""; fi  # elsewhere in PATH: a link in Homebrew could hide it
   if [ -e "$l" ] && [[ "$to" != */server/scripts/"$c" ]]; then echo "  $l belongs to another program; kept"; NEXT+=("$l belongs to another program, so typing '$c' runs that one. MacPanel's own: $OPS/scripts/$c")
@@ -265,7 +265,7 @@ else echo "  $K"; NEXT+=("Create the key: $PANEL/panel init-key --lang en   (ove
 say "Panel LaunchAgent"
 xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 ORIGIN="https://panel.$TLD"
-if [ -f "$AGENT" ]; then  # during a domain suffix change `lab domain` writes two origins; do not drop the old one
+if [ -f "$AGENT" ]; then  # during a domain suffix change `macpanel domain` writes two origins; do not drop the old one
   OLD="$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments' "$AGENT" 2>/dev/null | sed -n '/--origin/{n;s/^ *//;p;}' || true)"
   case ",$OLD," in *",$ORIGIN,"*) ORIGIN="$OLD";; esac
 fi
@@ -282,7 +282,7 @@ cat > "$AGENT.new" <<EOF
   <key>WorkingDirectory</key><string>$(xml "$PANEL")</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$BREWP/bin:/usr/bin:/bin</string><key>HOME</key><string>$(xml "$HOME")</string>$ROOTENV</dict>
   <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>30</integer>
-  <!-- No ProcessType=Background: with it, every lab command that the panel starts takes about 3.5 times as long. -->
+  <!-- No ProcessType=Background: with it, every macpanel command that the panel starts takes about 3.5 times as long. -->
   <key>StandardOutPath</key><string>$(xml "$LOGS")/panel.log</string><key>StandardErrorPath</key><string>$(xml "$LOGS")/panel.log</string>
 </dict></plist>
 EOF
@@ -303,7 +303,7 @@ else
 fi
 
 say "Backup schedule and log rotation"
-"$LAB" setup agents --lang en || NEXT+=("Install the backup schedule: lab setup agents")
+"$LAB" setup agents --lang en || NEXT+=("Install the backup schedule: macpanel setup agents")
 
 if [ -n "$ICON" ]; then
   say "Menu bar icon"
@@ -318,8 +318,8 @@ site_text() {
     -e 's/^(.*) sudah dipakai sebagai domain tambahan situs (.*); lepaskan dulu di sana$/\1 is already an extra domain of the site \2; remove it there first/'
 }
 say "https://panel.$TLD in nginx"
-"$LAB" setup certs --lang en || NEXT+=("Create the missing site certificates: lab setup certs")
-if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"; "$LAB" setup upgrade --lang en || NEXT+=("Apply the changes outside the panel binary: lab setup upgrade")
+"$LAB" setup certs --lang en || NEXT+=("Create the missing site certificates: macpanel setup certs")
+if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"; "$LAB" setup upgrade --lang en || NEXT+=("Apply the changes outside the panel binary: macpanel setup upgrade")
 elif OUT="$("$OPS/scripts/addsite.sh" panel 9100 2>&1)"; then echo "  site created"
 else printf '%s\n' "$OUT" | site_text; NEXT+=("The panel site was not created (reason above). Then run: $OPS/scripts/addsite.sh panel 9100"); fi
 # The files of this release can clash with what you changed yourself (e.g. client_max_body_size in panel.conf). The running nginx is not affected, but it would
@@ -335,9 +335,9 @@ if ERR="$(nginx -t 2>&1)"; then
   if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload || NEXT+=("nginx is running but did not reload: brew services restart nginx")
   else "$BREWP/bin/brew" services start nginx || NEXT+=("Start nginx: brew services start nginx"); fi
 else printf '%s\n' "$ERR" | grep -E 'emerg|error' | head -3 || true; NEXT+=("nginx refuses its configuration (message above). Fix the file it names, then run install.sh again"); fi
-"$LAB" waf install >/dev/null 2>&1 || NEXT+=("Set up the site statistics and the WAF: lab waf install")
+"$LAB" waf install >/dev/null 2>&1 || NEXT+=("Set up the site statistics and the WAF: macpanel waf install")
 
-# DNS: the file is prepared without sudo. Port 53 and /etc/resolver need root: that is `lab dns lock`, printed as a next step. Once locked, this
+# DNS: the file is prepared without sudo. Port 53 and /etc/resolver need root: that is `macpanel dns lock`, printed as a next step. Once locked, this
 # file is no longer read, so there is nothing to ask for.
 DNSC="$BREWP/etc/dnsmasq.conf"
 if ! grep -qE '^[[:space:]]*[^#[:space:]]' "$DNSC" 2>/dev/null; then  # missing, or the default example that is all comments
@@ -350,7 +350,7 @@ elif [ ! -e "${MACPANEL_DNS_DIR:-/Library/MacPanelDNS}" ] && ! grep -q "^address
 
 if [ "$WITH" = recommended ]; then
   say "Usual stack: $(stack_text)"
-  "$LAB" setup stack --php "$PHPV" --db "$DB" --yes --lang en || NEXT+=("Part of the stack failed (see above). Run again: lab setup stack --php $PHPV --db $DB --yes")
+  "$LAB" setup stack --php "$PHPV" --db "$DB" --yes --lang en || NEXT+=("Part of the stack failed (see above). Run again: macpanel setup stack --php $PHPV --db $DB --yes")
 fi
 
 # Guided finish: the password is typed by you into the panel's own prompt; this script never sees it. The panel explains a rejected password and
@@ -377,10 +377,10 @@ RC=0; "$LAB" setup check --wait "${MACPANEL_CHECK_WAIT:-40}" --lang en || RC=1
 
 # Only what is left to do. Running this again is how the panel is updated, so what is already installed is not offered again.
 any_of() { local p; for p in "$@"; do if [ -e "$p" ]; then return 0; fi; done; return 1; }
-[ "$MP" = "$HOME/MacPanel" ] || grep -qs MACPANEL_HOME "$HOME/.zprofile" "$HOME/.zshrc" "$HOME/.zshenv" || NEXT+=("You use a custom folder. Add to ~/.zprofile so 'lab' finds it: export MACPANEL_HOME='$MP'")
-[ "$WITH" = recommended ] || any_of "$BREWP"/opt/php* "$BREWP"/opt/mariadb* "$BREWP"/opt/mysql* "$BREWP"/opt/postgresql* || NEXT+=("Optional, PHP + database + Redis + runtimes: lab setup stack   (shows the list first)")
-if [ -d "$MP/server/saved-agents" ]; then NEXT+=("Workers and cron jobs saved by 'lab uninstall' can be put back: lab setup workers"); fi
-[ -n "$HADUSERS" ] || NEXT+=("Restoring from a backup? lab restore plan /Volumes/<disk>/macmini-backup")
+[ "$MP" = "$HOME/MacPanel" ] || grep -qs MACPANEL_HOME "$HOME/.zprofile" "$HOME/.zshrc" "$HOME/.zshenv" || NEXT+=("You use a custom folder. Add to ~/.zprofile so 'macpanel' finds it: export MACPANEL_HOME='$MP'")
+[ "$WITH" = recommended ] || any_of "$BREWP"/opt/php* "$BREWP"/opt/mariadb* "$BREWP"/opt/mysql* "$BREWP"/opt/postgresql* || NEXT+=("Optional, PHP + database + Redis + runtimes: macpanel setup stack   (shows the list first)")
+if [ -d "$MP/server/saved-agents" ]; then NEXT+=("Workers and cron jobs saved by 'macpanel uninstall' can be put back: macpanel setup workers"); fi
+[ -n "$HADUSERS" ] || NEXT+=("Restoring from a backup? macpanel restore plan /Volumes/<disk>/macmini-backup")
 if [ ${#NEXT[@]} -gt 0 ]; then
   say "Steps left for you (besides the TODO lines above)"
   i=1; for n in "${NEXT[@]}"; do echo "  $i. $n"; i=$((i+1)); done

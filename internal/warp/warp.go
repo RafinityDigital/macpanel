@@ -77,7 +77,7 @@ func IPCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	core.LabJSON(a, w, []string{"warp", "ip"}, 45*time.Second, "gagal memeriksa IP keluar")
 }
 
-// sudoAction runs `lab warp <act> --password-stdin`. The sudo password is sent through stdin, never through arguments or env, is not stored, and is masked in
+// sudoAction runs `macpanel warp <act> --password-stdin`. The sudo password is sent through stdin, never through arguments or env, is not stored, and is masked in
 // the output before it is recorded. Wrong attempts are limited (a limiter shared with the firewall helper).
 func sudoAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session, act string, timeout time.Duration) {
 	var in struct {

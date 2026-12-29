@@ -53,7 +53,7 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
         <Alert tone="warn">
           <div className="stack">
             <span>{t("system.ts.noBoot")}</span>
-            <CommandRow cmd="lab tailscale install --apply" />
+            <CommandRow cmd="macpanel tailscale install --apply" />
           </div>
         </Alert>
       )}

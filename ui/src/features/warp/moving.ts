@@ -48,7 +48,7 @@ export const isUsing = (id: string, was: boolean) => async () => (await get<Egre
 export const hasPick = (id: string, server: string, was: boolean) => async () => (await get<EgressStatus>("/api/egress")).sources.some((s) => s.id === id && s.pick === server) && (await settled(was));
 export const isStrict = (on: boolean, was: boolean) => async () => !!(await get<WarpStatus>("/api/warp")).sysproxy.strict === on && (await settled(was));
 export const isOff = async () => !tunEngaged(await tun());
-/** Setting up again has finished, whatever the result: while it runs, `lab tun status` answers "starting". */
+/** Setting up again has finished, whatever the result: while it runs, `macpanel tun status` answers "starting". */
 export const isSetUp = async () => {
   const s = await tun();
   if (s.state === "unknown") throw new Silent();

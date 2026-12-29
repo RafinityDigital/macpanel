@@ -1,4 +1,4 @@
-"""lab restore apply --replace, undo, forget: the version on this Mac is always kept, a failure puts it back, and a run that dies halfway can be taken back.
+"""macpanel restore apply --replace, undo, forget: the version on this Mac is always kept, a failure puts it back, and a run that dies halfway can be taken back.
 
 The database server is a fake here; test_restoredb.py and test_restore_e2e.py do the same with real servers.
 """
@@ -449,7 +449,7 @@ def test_only_a_known_kept_version_is_accepted(here, rid):
 
 
 def test_kept_versions_are_not_offered_as_deleted_folders(here):
-    """`lab site replaced` lists folders of deleted sites: putting one of these back there would only say that the folder already exists."""
+    """`macpanel site replaced` lists folders of deleted sites: putting one of these back there would only say that the folder already exists."""
     assert run(here) == 0 and sitesrc.replaced_list() == []
 
 

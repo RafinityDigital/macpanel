@@ -96,6 +96,17 @@ describe("server texts in the bilingual UI", () => {
   const DOCKER_DISK =
     "disk eksternal 'HDD - RA' yang menyimpan data Docker belum terpasang (/Volumes/HDD - RA). Docker tidak dinyalakan supaya Colima tidak berjalan tanpa disk datanya. Pasang disk itu dulu, lalu nyalakan Docker lagi";
 
+  it("an error reads the same with the name macpanel in front as in the jobs from before 1.10.0, which say lab; their suggestions too", () => {
+    setLang("en");
+    const said = "kunci deploy belum dibuat: macpanel deploy key --create";
+    for (const name of ["macpanel", "lab"]) {
+      expect(errMsg(`${name}: ${DOCKER_DISK}`)).toMatch(/^the external disk 'HDD - RA'/);
+      expect(errMsg(`${name}: ${said.replace("macpanel", name)}`)).toBe("there is no deploy key yet: macpanel deploy key --create");
+      expect(failReason(`${name}: sesuatu yang belum dikenal`)).toBe("sesuatu yang belum dikenal");
+    }
+    expect(errMsg("gitlab: x")).toBe("gitlab: x");
+  });
+
   it("refusals of the lab CLI (Docker, Updates, external disks) are registered; the prefix 'lab: ' is removed before matching", () => {
     const py = (f: string) => readFileSync(join(repo, "cli/labcli", f), "utf8");
     expect(py("dockerloc.py")).toContain("yang menyimpan data Docker belum terpasang ({vol}). ");
@@ -105,7 +116,7 @@ describe("server texts in the bilingual UI", () => {
       "the external disk 'HDD - RA' that holds the Docker data is not mounted (/Volumes/HDD - RA). Docker was not started so Colima does not run without its data disk. Connect the disk first, then start Docker again",
     );
     expect(errMsg(`lab: ${DOCKER_DISK}`)).toMatch(/^the external disk 'HDD - RA'/);
-    expect(errMsg("lab: folder data Docker tidak ditemukan: /x/colima. Docker tidak dinyalakan; periksa disk tempat data Docker (lab docker location status)")).toMatch(/^Docker data folder not found: \/x\/colima\. Docker was not started/);
+    expect(errMsg("lab: folder data Docker tidak ditemukan: /x/colima. Docker tidak dinyalakan; periksa disk tempat data Docker (macpanel docker location status)")).toMatch(/^Docker data folder not found: \/x\/colima\. Docker was not started/);
     expect(errMsg("fzf: versinya dikunci. Buka kuncinya dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")).toBe("the version of fzf is locked. Unlock it on the Updates page first if you really want to move to its major version");
     expect(errMsg("upgrade fzf merusak paket yang versinya dikunci: mysql@8.4 memakainya, dan Homebrew belum membangun ulang versinya")).toMatch(/^upgrading fzf would break .* mysql@8\.4 uses it/);
     expect(errMsg("upgrade versi mayor hanya untuk aplikasi npm, aplikasi Docker, alat CLI, dan pustaka yang dilewati karena versi mayor")).toMatch(/libraries skipped for a major version/);
@@ -262,19 +273,19 @@ describe("job title, status, and summary", () => {
 
   it("lab summary lines are recognized and translated; other log lines are not changed", () => {
     setLang("en");
-    const out = "==> Downloading php\nmengunduh paket...\nOK: PHP 8.4 terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php 8.4\nPERINGATAN KERAS: pin redis GAGAL dipasang lagi. Jalankan: brew pin redis";
+    const out = "==> Downloading php\nmengunduh paket...\nOK: PHP 8.4 terpasang, FPM socket aktif. Pakai: macpanel site add <nama> <folder> --php 8.4\nPERINGATAN KERAS: pin redis GAGAL dipasang lagi. Jalankan: brew pin redis";
     const s = jobSummary(out);
     expect(s.map((x) => x.kind)).toEqual(["ok", "strong"]);
     expect(s[0].label).toBe("Done");
-    expect(s[0].text).toBe("PHP 8.4 installed, FPM socket active. Use: lab site add <name> <folder> --php 8.4");
+    expect(s[0].text).toBe("PHP 8.4 installed, FPM socket active. Use: macpanel site add <name> <folder> --php 8.4");
     expect(s[1].text).toBe("pin redis could NOT be set again. Run: brew pin redis");
     expect(summaryLine("GAGAL: sesuatu yang belum dikenal")).toMatchObject({ kind: "fail", label: "Failed", text: "sesuatu yang belum dikenal" });
     expect(summaryLine("GAGAL pada langkah 2: boom. Berhenti.")).toMatchObject({ kind: "failStep", text: "2: boom. Stopped." });
     expect(summaryLine("mengunduh paket...")).toBeNull();
-    expect(lastLineText("x\nSARAN: verifikasi tanda tangan rilis ditolak oleh mise versi ini. Perbarui mise dulu (Pembaruan > Alat > mise, atau: lab update apply mise), lalu ulangi. Jangan mematikan verifikasi.")).toMatch(/^Tip: this mise version/);
+    expect(lastLineText("x\nSARAN: verifikasi tanda tangan rilis ditolak oleh mise versi ini. Perbarui mise dulu (Pembaruan > Alat > mise, atau: macpanel update apply mise), lalu ulangi. Jangan mematikan verifikasi.")).toMatch(/^Tip: this mise version/);
     expect(lastLineText("==> Pouring x")).toBe("==> Pouring x");
     setLang("id");
-    expect(jobSummary(out)[0].text).toBe("PHP 8.4 terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php 8.4");
+    expect(jobSummary(out)[0].text).toBe("PHP 8.4 terpasang, FPM socket aktif. Pakai: macpanel site add <nama> <folder> --php 8.4");
   });
 
   it("the reason for an update held by a pin is shown in the UI language", () => {

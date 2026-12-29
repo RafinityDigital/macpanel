@@ -1,4 +1,4 @@
-"""lab restore drill: when it runs, what it records, and that a dump is loaded without the lines that would lock the loader out."""
+"""macpanel restore drill: when it runs, what it records, and that a dump is loaded without the lines that would lock the loader out."""
 
 import gzip
 import io

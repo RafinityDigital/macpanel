@@ -1,4 +1,4 @@
-"""Restored workers and cron jobs: stored switched off outside LaunchAgents, and turned on only by `lab worker|job enable`."""
+"""Restored workers and cron jobs: stored switched off outside LaunchAgents, and turned on only by `macpanel worker|job enable`."""
 
 import plistlib
 import subprocess

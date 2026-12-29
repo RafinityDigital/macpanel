@@ -233,7 +233,7 @@ func TestAppsProbeCanBeSkipped(t *testing.T) {
 }
 
 func TestEgressRemoveRefusalReachesTheUser(t *testing.T) {
-	o := testenv.NewOpsEnv(t, `echo "lab: proxy sistem masih menyala lewat koneksi ini; matikan proxy sistem dulu, baru hapus koneksinya" >&2; exit 2`)
+	o := testenv.NewOpsEnv(t, `echo "macpanel: proxy sistem masih menyala lewat koneksi ini; matikan proxy sistem dulu, baru hapus koneksinya" >&2; exit 2`)
 	o.Stepup()
 	if c, b := o.Post("/api/egress/tor/remove", `{}`); c == 200 || !strings.Contains(b, "matikan proxy sistem dulu") {
 		t.Fatalf("the reason for the refusal should reach the user: %d %s", c, b)
@@ -408,7 +408,7 @@ func TestEgressInstallToolOnlyTorAndCustom(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------- Encrypted DNS (lab doh)
+// ---------------------------------------------------------------- Encrypted DNS (macpanel doh)
 
 func TestDohProvidersMatchLab(t *testing.T) {
 	if !reflect.DeepEqual(warp.DohProviders, []string{"cloudflare", "quad9", "google"}) {

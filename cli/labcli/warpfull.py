@@ -4,7 +4,7 @@ WARP's local proxy carries only TCP. Its full tunnel carries UDP as well, but it
 lost (proven 2026-12-04). With those servers excluded from WARP, the two run side by side (proven 2026-12-24).
 
 This module only runs as a normal account, through warp-cli. The strict mode fence and the trial time limit still belong to the root side (tunroot/tun.sh,
-link 2). What puts WARP back into Proxy mode when the panel, the browser, or `lab` dies halfway is the guard (LaunchAgent, `lab tun guard`).
+link 2). What puts WARP back into Proxy mode when the panel, the browser, or `macpanel` dies halfway is the guard (LaunchAgent, `macpanel tun guard`).
 """
 
 import contextlib
@@ -19,7 +19,7 @@ import sys
 import time
 
 from labcli import launchd, warp
-from labcli.core import ENV, HOME, ROOT
+from labcli.core import ENV, HOME, LABBIN
 
 REC = warp.STATE_DIR / "warp-full.json"
 LABEL = "com.macminiops.warp-full"
@@ -203,7 +203,7 @@ def wait_tailscale(tries=20, sleep=time.sleep):
 def guard_plist():
     return {
         "Label": LABEL,
-        "ProgramArguments": [sys.executable, str(ROOT / "server/scripts/lab"), "tun", "guard"],
+        "ProgramArguments": [sys.executable, LABBIN, "tun", "guard"],
         "RunAtLoad": True,
         "StartInterval": EVERY,
         "EnvironmentVariables": {"PATH": ENV["PATH"], "HOME": str(HOME)},

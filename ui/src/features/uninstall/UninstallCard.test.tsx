@@ -57,16 +57,16 @@ describe("uninstalling MacPanel", () => {
   });
   it("in English the command asks for English output too", () => {
     setLang("en");
-    expect(planCommand(1)).toBe("lab uninstall --level 1 --lang en");
-    expect(applyCommand(3)).toBe("lab uninstall --level 3 --backup-dir ~/Backups-macpanel --lang en --apply");
-    expect(ACTIONS.uninstall.plan).toBe("lab uninstall --level 4 --lang en");
+    expect(planCommand(1)).toBe("macpanel uninstall --level 1 --lang en");
+    expect(applyCommand(3)).toBe("macpanel uninstall --level 3 --backup-dir ~/Backups-macpanel --lang en --apply");
+    expect(ACTIONS.uninstall.plan).toBe("macpanel uninstall --level 4 --lang en");
     setLang("id");
-    expect(ACTIONS.uninstall.run).toBe("lab uninstall --level 4 --apply");
+    expect(ACTIONS.uninstall.run).toBe("macpanel uninstall --level 4 --apply");
   });
   it("one choice open at a time: the commands and the lists follow the choice", () => {
     render(<UninstallCard focus={false} />);
     const cmds = () => [...document.querySelectorAll("code")].map((c) => c.textContent);
-    expect(cmds()).toEqual(["lab uninstall --level 1", "lab uninstall --level 1 --apply"]);
+    expect(cmds()).toEqual(["macpanel uninstall --level 1", "macpanel uninstall --level 1 --apply"]);
     expect(screen.queryByRole("status", { name: /nama mesin/ })).toBeNull();
     fireEvent.click(screen.getAllByRole("radio")[2]);
     expect(cmds()).toEqual([planCommand(3), applyCommand(3)]);

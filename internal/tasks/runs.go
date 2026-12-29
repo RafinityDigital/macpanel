@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Run: one time that a worker or cron job ran, as `lab worker|job runs --json` reports it (cli/labcli/taskhist.py).
+// Run: one time that a worker or cron job ran, as `macpanel worker|job runs --json` reports it (cli/labcli/taskhist.py).
 type Run struct {
 	Start  int64  `json:"start"`
 	End    *int64 `json:"end"`

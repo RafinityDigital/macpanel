@@ -1,4 +1,4 @@
-"""lab backup loc: ONE backup location that can be chosen (the internal disk or a readable external disk), the backup catalog, and moving backups.
+"""macpanel backup loc: ONE backup location that can be chosen (the internal disk or a readable external disk), the backup catalog, and moving backups.
 
 Model:
   - The active location is stored as BACKUP_DIR in backup-dest.conf (empty = internal disk, ~/MacPanel/backup/staging).

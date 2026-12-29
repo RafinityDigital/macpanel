@@ -1,4 +1,4 @@
-"""lab db recover: recover from the state that a version switch leaves behind when it stops halfway (the panel/Mac stopped, the process was killed).
+"""macpanel db recover: recover from the state that a version switch leaves behind when it stops halfway (the panel/Mac stopped, the process was killed).
 
 What can be left behind: a stale lock, frozen writes, a stopped source service, a configuration (plist/my.cnf) that already points to the new version
 although the active version has not changed, and leftover folders. Without --yes it only diagnoses. The recovery never deletes data: leftover folders
@@ -105,7 +105,7 @@ def recover(p, log=print, settle=0):
         # version can lose writes made since the activation, so this is a manual decision.
         raise sw.SwitchError(
             next(t for c, t in found if c == "drift")
-            + ". Layanan sedang menjawab, dan tulis di sana bisa hilang bila dikembalikan otomatis. Tidak ada yang diubah. Tetap memakai versi yang melayani sekarang: jalankan lagi perintah pindah versi ke versi itu (lab db switch <mesin> <versi> --yes), yang tersisa hanya mencatatnya. Kembali ke versi lama: pulihkan konfigurasi dari .bak-* secara manual."
+            + ". Layanan sedang menjawab, dan tulis di sana bisa hilang bila dikembalikan otomatis. Tidak ada yang diubah. Tetap memakai versi yang melayani sekarang: jalankan lagi perintah pindah versi ke versi itu (macpanel db switch <mesin> <versi> --yes), yang tersisa hanya mencatatnya. Kembali ke versi lama: pulihkan konfigurasi dari .bak-* secara manual."
         )
     if "drift" in codes:
         p.restore_drift()
@@ -172,7 +172,7 @@ class LiveProbes(Probes):
             return False
 
     def switched_off(self):
-        """Turned off with Stop, not left off by a version switch. `lab db recover` without an engine name does not start it."""
+        """Turned off with Stop, not left off by a version switch. `macpanel db recover` without an engine name does not start it."""
         from labcli import services
 
         return services.switched_off(services.BY_ID[dbver.SERVICE_ID[self.eng]])
@@ -344,7 +344,7 @@ class SandboxProbes(Probes):
 
 
 def cmd_recover(a):
-    """lab db recover [engine] [--yes]: diagnosis (without --yes) or recovery of what a stopped version switch left behind."""
+    """macpanel db recover [engine] [--yes]: diagnosis (without --yes) or recovery of what a stopped version switch left behind."""
     import sys
 
     engines = [a.engine] if a.engine else ["pgsql", "mariadb", "mysql"]
@@ -361,7 +361,7 @@ def cmd_recover(a):
         if not a.engine and [c for c, _ in issues] == ["down"] and p.switched_off():  # no lock or configuration left behind: not from a version switch
             found = [f for f in found if f[0] == "leftover"]
             issues = []
-            print(f"{dbver.label(eng)}: dimatikan, dibiarkan mati. Menyalakannya: lab service start {dbver.SERVICE_ID[eng]}")
+            print(f"{dbver.label(eng)}: dimatikan, dibiarkan mati. Menyalakannya: macpanel service start {dbver.SERVICE_ID[eng]}")
         elif not found:
             print(f"{dbver.label(eng)}: sehat")
             continue

@@ -1,4 +1,4 @@
-"""lab db user / root-passwd: extra database users, privileges and the root password."""
+"""macpanel db user / root-passwd: extra database users, privileges and the root password."""
 
 import json
 import os

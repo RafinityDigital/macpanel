@@ -9,7 +9,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Public addresses that stay, on the domain of the owner at Cloudflare (`lab public domain`). For an admin in the browser only: no operator and no API token.
+// Public addresses that stay, on the domain of the owner at Cloudflare (`macpanel public domain`). For an admin in the browser only: no operator and no API token.
 // These steps wait for Cloudflare, so they get more time than a local action.
 const (
 	domainRead   = 30 * time.Second

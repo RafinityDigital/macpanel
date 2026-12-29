@@ -227,7 +227,7 @@ def test_an_installed_macpanel_is_left_alone(mac, where):
 
 
 def test_code_that_was_never_installed_is_brought_up_to_date(mac):
-    """The installer stopped last week, or 'lab uninstall' took only the panel away."""
+    """The installer stopped last week, or 'macpanel uninstall' took only the panel away."""
     assert mac.run("--yes", INSTALLRC="1") == 1
     (mac.src / "number").write_text("2\n")
     git(mac.src, "commit", "-qam", "two")

@@ -1,4 +1,4 @@
-"""lab clean optimize: macOS maintenance tasks at user level. All opt-in, with a preview, without sudo, without touching the network.
+"""macpanel clean optimize: macOS maintenance tasks at user level. All opt-in, with a preview, without sudo, without touching the network.
 
 Tasks (fixed ids, from the catalog in the code, not from input):
 - op:saved-state  delete `*.savedState` folders in ~/Library/Saved Application State that were not changed for >= 30 days. Skipped when the app
@@ -97,9 +97,9 @@ def scan(home=None, now=None, names_fn=running_names, ql_dir=None):
 
 
 def run(ids, apply, home=None, now=None, names_fn=running_names, ql_dir=None, runner=None, history_path=None):
-    """The answer has the same form as `lab clean run`. A preview when apply=False."""
+    """The answer has the same form as `macpanel clean run`. A preview when apply=False."""
     if not ids:
-        raise clean.CleanError("sebutkan id tugas (lihat: lab clean optimize scan)")
+        raise clean.CleanError("sebutkan id tugas (lihat: macpanel clean optimize scan)")
     items, skipped = [], []
     seen = set()
     for i in ids:

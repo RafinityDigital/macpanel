@@ -1,4 +1,4 @@
-"""lab restore check|show|apply: the plan and its engine, without macOS tools and without real services (also runs on Linux)."""
+"""macpanel restore check|show|apply: the plan and its engine, without macOS tools and without real services (also runs on Linux)."""
 
 import json
 import os
@@ -175,9 +175,9 @@ def test_too_little_disk_space_is_refused_before_writing(mac, tmp_path, monkeypa
 
 
 def test_a_missing_tool_is_refused_unless_the_build_step_is_off(mac, tmp_path, monkeypatch):
-    monkeypatch.setattr(P, "needs", lambda s: [P.need("Composer", False, False, "lab composer install", "php")])
+    monkeypatch.setattr(P, "needs", lambda s: [P.need("Composer", False, False, "macpanel composer install", "php")])
     d = backup(tmp_path, [*site_files(), entry("MacPanel/wwwroot/toko/composer.json", b"{}"), entry("MacPanel/wwwroot/toko/composer.lock", b"{}")])
-    with pytest.raises(SetupError, match="lab composer install"):
+    with pytest.raises(SetupError, match="macpanel composer install"):
         R.apply_backup(args(d, sites="toko"))
     monkeypatch.setattr(deploy, "run_step", lambda *a, **k: pytest.fail("project code must not be run"))
     assert R.apply_backup(args(d, sites="toko", no_build=True)) == 0

@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // jobArgv: the closed list of scheduled jobs that a LaunchAgent runs through the panel binary. nil = unknown.
@@ -18,9 +20,9 @@ func jobArgv(root, name string) []string {
 	case "backup", "backup-mount":
 		return []string{"/bin/bash", filepath.Join(scripts, "backup.sh")}
 	case "backup-catchup":
-		return []string{filepath.Join(scripts, "lab"), "backup", "catchup"}
+		return []string{core.CLI(root), "backup", "catchup"}
 	case "auto-update":
-		return []string{filepath.Join(scripts, "lab"), "update", "auto", "tick"}
+		return []string{core.CLI(root), "update", "auto", "tick"}
 	}
 	return nil
 }

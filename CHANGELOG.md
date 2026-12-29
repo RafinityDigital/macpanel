@@ -14,12 +14,15 @@ What changed for people who use the panel, newest version first.
 - In Terminal: `macpanel app install menubar` and `macpanel app remove menubar`.
 
 ### Changed
-- `macpanel` is now the name of the command that was called `lab`. Every command works under both names, such as `macpanel site list`. `lab` will be removed in a later version, and says so when you type it.
+- `macpanel` is now the name of the command that was called `lab`. Every command works under both names, such as `macpanel site list`. `lab` goes away in version 1.13.0, and says so when you type it.
 - Help texts and errors name the command you typed.
 - `lab` without anything after it shows the status instead of an error.
-- `lab uninstall` removes the menu bar app together with the panel.
+- `macpanel uninstall` removes the menu bar app together with the panel.
+- The panel, its messages, the guide and the services in the background use the new name. The update moves the services one by one. One that does not start under the new name goes back to its old settings and keeps running, and what you turned off stays off.
+- **Workers that still call `lab`.** The Workers and cron page names your workers and cron jobs that use the old name, with the line. MacPanel never changes them for you.
 
 ### Security
+- The slow query log of MariaDB and MySQL is now only for admins and tokens with the scope `full`. Read-only accounts and `read` tokens could open it too, although it holds whole queries with their values. Only your macOS account can read the archives of that log.
 - The icon reads its data from a socket that only your macOS account can open. It only reads, and it holds no password, token or `.env` content. `SECURITY.md` says what is in it.
 - The menu bar app is part of the package of a release. Its version and signature are checked before it is used, and another app named MacPanel in your Applications folder is never replaced.
 

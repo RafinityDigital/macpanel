@@ -1,4 +1,4 @@
-"""lab clean / lab mem: disk analysis, safe cleanup based on a catalog, and a memory summary.
+"""macpanel clean / macpanel mem: disk analysis, safe cleanup based on a catalog, and a memory summary.
 
 Safety principles:
 - ONLY entries of the catalog below are deleted (paths are declared in the code, not taken from input). There are no free paths.
@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 from labcli import cleandetect
-from labcli.core import HOME, PROG, ROOT, die, sh
+from labcli.core import HOME, LABBIN, PROG, ROOT, die, sh
 
 SCAN_FILE = HOME / ".config/macminiops/clean-scan.json"
 WHITELIST_FILE = HOME / ".config/macminiops/clean-whitelist.json"
@@ -48,7 +48,7 @@ def skip(id_, reason, code, **args):
 
 def db_data_dirs(var="/opt/homebrew/var"):
     """Data folders of the databases (mysql, mariadb, and ALL postgresql@X). Read from the disk, not from hard-coded versions, so that the data of an old
-    version that is still kept after `lab db switch` stays protected and visible."""
+    version that is still kept after `macpanel db switch` stays protected and visible."""
     v = Path(var)
     return [v / "mysql", v / "mariadb", *sorted(v.glob("postgresql@*"))]
 
@@ -80,7 +80,7 @@ def catalog(home=None, root=None):
             "Bila disk boot VM perlu dibuat ulang, Colima tidak mengunduh ulang sendiri dan gagal start sampai image diunduh manual.",
             ["limactl", "colima"],
         ),
-        E("panel-cache", "Cache proxy npm panel", "safe", [h / ".cache/macpanel"], "Tarball yang disimpan proxy resume (lab proxy).", "Unduhan berikutnya mengulang dari registry.", []),
+        E("panel-cache", "Cache proxy npm panel", "safe", [h / ".cache/macpanel"], "Tarball yang disimpan proxy resume (macpanel proxy).", "Unduhan berikutnya mengulang dari registry.", []),
         E(
             "chrome-cache",
             "Cache Google Chrome",
@@ -622,7 +622,7 @@ def run(ids, apply, confirm_careful, cat=None, confirm_review=False, wl_path=Non
     apps = comms = None
     items, skipped, total = [], [], 0
     if not ids:
-        raise CleanError("sebutkan id entri (lihat: lab clean scan)")
+        raise CleanError("sebutkan id entri (lihat: macpanel clean scan)")
     wl = set(load_whitelist(wl_path))  # fail-closed: a damaged file stops the cleanup
     for i in ids:
         if i in wl:
@@ -804,7 +804,7 @@ def mem_top():
     ps = subprocess.run(["/bin/ps", "-Ao", "rss=,pid=,command="], capture_output=True, text=True).stdout
     groups = group_procs(parse_ps(ps))
     try:
-        r = subprocess.run([str(ROOT / "server/scripts/lab"), "service", "list", "--json"], capture_output=True, text=True, timeout=30)
+        r = subprocess.run([LABBIN, "service", "list", "--json"], capture_output=True, text=True, timeout=30)
         services = json.loads(r.stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         services = []

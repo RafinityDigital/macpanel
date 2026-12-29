@@ -28,8 +28,8 @@ class Box:
         self.lock = self.mp / "backup/.lock"
         for d in (self.cfg, self.vols, self.bin, self.staging, self.mp / "wwwroot", self.mp / "server/scripts"):
             d.mkdir(parents=True)
-        self.stub("lab", 'case "$*" in "restore manifest") echo "{}";; "restore files secret") cat "$HOME/secret-list" 2>/dev/null || true;; "restore files plain") :;; *) :;; esac')
-        (self.mp / "server/scripts/lab").symlink_to(self.bin / "lab")
+        self.stub("macpanel", 'case "$*" in "restore manifest") echo "{}";; "restore files secret") cat "$HOME/secret-list" 2>/dev/null || true;; "restore files plain") :;; *) :;; esac')
+        (self.mp / "server/scripts/macpanel").symlink_to(self.bin / "macpanel")
         self.stub("docker", "exit 1")
         self.mounts()
         self.script = self.bin / "backup.sh"
@@ -334,9 +334,9 @@ ENGINES = {"pgsql": ("pg_dumpall", "PostgreSQL", "postgres-all.sql.gz"), "mysql"
 
 @pytest.fixture
 def dbs(box):
-    """All three engines are registered and alive; the fake `lab restore manifest` records --skipped like the real one."""
+    """All three engines are registered and alive; the fake `macpanel restore manifest` records --skipped like the real one."""
     box.stub(
-        "lab",
+        "macpanel",
         f'case "$*" in "db active "*" bin") echo "{box.bin}/";; "db active "*" datadir") echo "{box.home}";; '
         '"restore manifest --skipped "*) printf \'{"skipped":["%s"]}\' "${4//,/\\",\\"}";; "restore manifest") echo "{}";; *) :;; esac',
     )
@@ -381,8 +381,8 @@ def test_a_complete_backup_is_not_marked_partial(dbs):
 
 
 def test_a_docker_app_that_is_not_in_the_backup_is_named(dbs):
-    lab = dbs.bin / "lab"
-    lab.write_text(lab.read_text().replace('case "$*" in ', 'case "$*" in "backup docker-missing "*) echo shop;; ', 1))
+    cli = dbs.bin / "macpanel"
+    cli.write_text(cli.read_text().replace('case "$*" in ', 'case "$*" in "backup docker-missing "*) echo shop;; ', 1))
     r = dbs.run(BACKUP_FORCE="1")
     assert r.returncode == 3 and "PERINGATAN: shop (Docker) tidak bisa di-dump" in r.stdout
     assert r.stdout.strip().splitlines()[-1].startswith("SEBAGIAN BERHASIL. Backup ini tidak memuat shop (Docker).")
@@ -390,8 +390,8 @@ def test_a_docker_app_that_is_not_in_the_backup_is_named(dbs):
 
 
 def test_docker_apps_that_cannot_be_checked_do_not_stop_the_backup(dbs):
-    lab = dbs.bin / "lab"
-    lab.write_text(lab.read_text().replace('case "$*" in ', 'case "$*" in "backup docker-missing "*) exit 1;; ', 1))
+    cli = dbs.bin / "macpanel"
+    cli.write_text(cli.read_text().replace('case "$*" in ', 'case "$*" in "backup docker-missing "*) exit 1;; ', 1))
     r = dbs.run(BACKUP_FORCE="1")
     assert r.returncode == 0 and "database aplikasi Docker tidak bisa diperiksa" in r.stdout
 
@@ -411,8 +411,8 @@ def test_a_partial_backup_reaches_the_external_disk_whole(dbs):
 
 
 def test_an_engine_that_cannot_be_checked_is_not_called_uninstalled(dbs):
-    """A broken `lab` answers with nothing. That used to be read as "belum dipasang": a backup without a single database, and still "OK"."""
-    dbs.stub("lab", "exit 1")
+    """A broken `macpanel` answers with nothing. That used to be read as "belum dipasang": a backup without a single database, and still "OK"."""
+    dbs.stub("macpanel", "exit 1")
     for exe, _, _ in ENGINES.values():
         (dbs.bin / exe).unlink()
     r = dbs.run(BACKUP_FORCE="1")
@@ -484,7 +484,7 @@ def test_an_offsite_copy_that_fails_does_not_look_like_a_backup(box):
 def test_the_offsite_copy_never_goes_to_another_disk_with_the_same_name(box):
     root = box.disk("Untitled")
     (box.cfg / "backup-dest.conf").write_text(f"BACKUP_DIR=\nOFFSITE_DIR={root.parent}\nAGE_RECIPIENT=\n")
-    root.rmdir()  # another disk: the folder created by `lab backup dest set` is not there
+    root.rmdir()  # another disk: the folder created by `macpanel backup dest set` is not there
     r = box.run(BACKUP_FORCE="1")
     assert "PERINGATAN OFFSITE" in r.stdout and "bernama sama" in r.stdout and list(root.parent.iterdir()) == []
     assert json.loads((box.cfg / "offsite-last.json").read_text())["ok"] is False and len(box.names()) == 1

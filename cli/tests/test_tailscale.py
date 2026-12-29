@@ -154,7 +154,7 @@ def test_the_tailscale_app_is_not_doubled_with_the_homebrew_package(tmp_path, mo
     for act in ("start", "stop", "restart", "down"):
         assert T.tailscale_cmd(_args(act, apply=True)) == 1
         err = capsys.readouterr().err
-        assert "Tailscale.app" in err and "lab tailscale install" not in err
+        assert "Tailscale.app" in err and "macpanel tailscale install" not in err
 
 
 def test_stop_and_down_refuse_from_tailnet_ssh_but_start_restart_do_not(tmp_path, monkeypatch):

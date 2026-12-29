@@ -158,7 +158,7 @@ func TestPushToPausedSiteIsAcknowledgedWithoutAJob(t *testing.T) {
 	o.App.BG.Wait()
 }
 
-// The steps that `lab deploy info` offers must be accepted by the panel. go_build, pip_install and app_restart used to be rejected with "unknown step": deploys
+// The steps that `macpanel deploy info` offers must be accepted by the panel. go_build, pip_install and app_restart used to be rejected with "unknown step": deploys
 // of Go, Python and Next.js projects from the panel (manual or webhook) could never apply new code.
 func TestEveryStepTheCLIOffersIsAccepted(t *testing.T) {
 	src, err := os.ReadFile("../../cli/labcli/deploy.py")
@@ -204,7 +204,7 @@ func TestRemovingASiteForgetsItsWebhook(t *testing.T) {
 	}
 	conf := o.App.SiteFile("demo")
 	b, _ := os.ReadFile(conf)
-	os.Remove(conf) // what `lab site remove` does
+	os.Remove(conf) // what `macpanel site remove` does
 	if c, b := o.Post("/api/sites/demo/remove", `{"confirm":"demo"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}

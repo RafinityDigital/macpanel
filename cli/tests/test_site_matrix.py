@@ -1,5 +1,5 @@
 """End-to-end matrix of sites: every action (add, list, pause, enable, certificate, remove) on every kind of site (reverse proxy, static, PHP/Laravel,
-WordPress, Apache, Apache + PHP) through the real `lab site`: site.py, nginx.py, apache.py and addsite.sh really run in the sandbox (see sitebox.py).
+WordPress, Apache, Apache + PHP) through the real `macpanel site`: site.py, nginx.py, apache.py and addsite.sh really run in the sandbox (see sitebox.py).
 nginx, mkcert, httpd and pgrep are fakes.
 
 What is guarded: the exit code, nothing left behind after a failure or a removal (config, certificate, vhost), rollback when `nginx -t` or a reload fails,
@@ -24,7 +24,7 @@ def box(tmp_path):
 
 
 def add_args(box, kind, name="toko"):
-    """The arguments of `lab site add` for one kind of site."""
+    """The arguments of `macpanel site add` for one kind of site."""
     if kind == "proxy":
         return [name, "3000"]
     d = box.project(name, "php" if kind == "php" else "wp")
@@ -215,7 +215,7 @@ def test_longest_valid_name_works_everywhere(box):
 
 
 def test_remove_cannot_escape_the_sites_folder(box):
-    """`lab site remove ../../x` used to delete <nginx>/sites/../../x.conf: the name was not checked before rm."""
+    """`macpanel site remove ../../x` used to delete <nginx>/sites/../../x.conf: the name was not checked before rm."""
     victim = box.ops / "korban.conf"
     victim.write_text("jangan dihapus")
     box.bad("site", "remove", "../korban")
@@ -370,7 +370,7 @@ def test_remove_leaves_no_config_certificate_or_vhost(box, kind, paused):
 
 
 def test_remove_unknown_site_is_an_error_not_a_silent_success(box):
-    """`lab site remove <typo>` used to print "dihapus" and exit with 0."""
+    """`macpanel site remove <typo>` used to print "dihapus" and exit with 0."""
     out = box.bad("site", "remove", "hantu")
     assert "tidak ada" in out and "dihapus" not in out
 
@@ -405,8 +405,8 @@ def test_remove_or_pause_closes_public_access_first(box, act):
     box.calls(clear=True)
     box.ok("site", act, "toko")
     calls = box.calls()
-    assert "lab public off toko" in calls
-    assert calls.index("lab public off toko") < min(i for i, c in enumerate(calls) if c.startswith("nginx")), "public access closes before the site is touched"
+    assert "macpanel public off toko" in calls
+    assert calls.index("macpanel public off toko") < min(i for i, c in enumerate(calls) if c.startswith("nginx")), "public access closes before the site is touched"
 
 
 # ---------------------------------------------------------------- name prefixes

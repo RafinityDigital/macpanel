@@ -53,13 +53,13 @@ describe("tab DNS", () => {
   });
 
   it("what the panel can repair leads to its card, not to Terminal", async () => {
-    await show({ mac: { ...MAC, state: "down", ip: null, cause: "norecord", steps: [{ code: "lock", cmd: "lab dns lock --local" }] } });
+    await show({ mac: { ...MAC, state: "down", ip: null, cause: "norecord", steps: [{ code: "lock", cmd: "macpanel dns lock --local" }] } });
     const fix = within(screen.getByRole("region", { name: "Perbaiki di Mac ini" }));
     expect(fix.getByText("Atur dan jalankan dnsmasq")).toBeTruthy();
     expect(fix.getByRole("button", { name: "Buka kartu Berkas dnsmasq" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/lab dns lock|di Terminal|di konsol/);
     cleanup();
-    await show({ mac: { ...MAC, state: "down", ip: null, cause: "nodnsmasq", steps: [{ code: "install", cmd: "brew install dnsmasq" }, { code: "lock", cmd: "lab dns lock --local" }] } });
+    await show({ mac: { ...MAC, state: "down", ip: null, cause: "nodnsmasq", steps: [{ code: "install", cmd: "brew install dnsmasq" }, { code: "lock", cmd: "macpanel dns lock --local" }] } });
     expect(screen.getByText("brew install dnsmasq")).toBeTruthy();
     expect(document.body.textContent).toMatch(/Jalankan perintahnya di Terminal/);
   });

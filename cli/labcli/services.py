@@ -1,4 +1,4 @@
-"""lab service / app: launchd services, the catalog of optional apps, the installers for 9Router and Docker."""
+"""macpanel service / app: launchd services, the catalog of optional apps, the installers for 9Router and Docker."""
 
 import argparse
 import json
@@ -285,7 +285,7 @@ def snapshot():
 
 
 def set_autostart(c, value):
-    """lab service autostart docker on|off|status: only changes whether the VM comes up by itself at login; it does not start or stop the VM."""
+    """macpanel service autostart docker on|off|status: only changes whether the VM comes up by itself at login; it does not start or stop the VM."""
     if c["id"] != "docker":
         die(f"autostart hanya tersedia untuk Docker (Colima), bukan '{c['id']}'")
     if not (LAUNCH / f"{c['name']}.plist").exists():
@@ -335,7 +335,7 @@ def service(a):
         from labcli import public
 
         if a.act == "start":
-            print("OK: Cloudflare Tunnel siap. Tidak ada proses sendiri; nyalakan akses publik per situs (lab public on SITUS atau tab Publik).")
+            print("OK: Cloudflare Tunnel siap. Tidak ada proses sendiri; nyalakan akses publik per situs (macpanel public on SITUS atau tab Publik).")
             return
         public.off(argparse.Namespace(all=True, name=None))
         return
@@ -354,7 +354,7 @@ def service(a):
             die(err)
         dk_guard_plist()
     if a.act == "restart" and switched_off(c):  # e.g. an old tab that still shows the button
-        die(f"{c['label']} sedang dimatikan, jadi tidak dimulai ulang. Nyalakan dengan Mulai, atau: lab service start {c['id']}")
+        die(f"{c['label']} sedang dimatikan, jadi tidak dimulai ulang. Nyalakan dengan Mulai, atau: macpanel service start {c['id']}")
     if a.act in ("start", "restart") and probe(c) and foreign(c, job_pids()):  # else the other program would pass for this service below
         who = preflight.port_user(c["port"]) or dict(name="", pid=None)
         if who["name"]:
@@ -535,7 +535,7 @@ def nr_install():
         print("sudah terpasang: 9Router")
         return
     if not NR_NODE.exists() or not NR_NPM.exists():
-        die("node/npm (mise) tidak ditemukan; pasang Node lewat 'lab runtime' dulu")
+        die("node/npm (mise) tidak ditemukan; pasang Node lewat 'macpanel runtime' dulu")
     NR_DIR.mkdir(parents=True, exist_ok=True)
     print("[1/4] npm install 9router (tanpa skrip instalasi)" + (": sudah ada" if cli.exists() else ""))
     if not cli.exists() and stream([str(NR_NPM), "install", "--prefix", str(NR_DIR), "9router", "--ignore-scripts", "--no-audit", "--no-fund"]):
@@ -566,7 +566,7 @@ def nr_remove():
     if NR_DIR.exists() and NR_DIR.resolve() == (ROOT / "server/apps/9router").resolve() and not NR_DIR.is_symlink():
         shutil.rmtree(NR_DIR)
     if bad:
-        die(f"9Router dihapus, tetapi situs 9router.{tld()} gagal dihapus dari nginx (pesannya di atas); periksa: lab nginx test")
+        die(f"9Router dihapus, tetapi situs 9router.{tld()} gagal dihapus dari nginx (pesannya di atas); periksa: macpanel nginx test")
     print("OK: 9Router dihapus. Data akun di ~/.9router TIDAK dihapus (hapus sendiri bila tidak dipakai lagi).")
 
 
@@ -770,7 +770,7 @@ def app(a):
     if c["id"] == "9router":
         nr_install() if a.act == "install" else nr_remove()
         return
-    with pkglock.hold(f"app {a.act} {c['id']}"):  # the same lock as automatic updates, `lab update apply`, and `lab pkg`
+    with pkglock.hold(f"app {a.act} {c['id']}"):  # the same lock as automatic updates, `macpanel update apply`, and `macpanel pkg`
         if c["id"] == "docker":
             return dk_install() if a.act == "install" else dk_remove()
         return brew_app(a, c)

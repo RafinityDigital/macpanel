@@ -14,6 +14,7 @@ B="${MACPANEL_BREW_PREFIX:-/opt/homebrew}"   # only the tests change it
 export PATH="$B/bin:$PATH"
 W="$MP/server"; N="$W/nginx"; C="$B/etc/nginx/certs"
 TLD=$(tr -d '[:space:]' < "$W/tld")
+LAB="$W/scripts/macpanel"; [ -e "$LAB" ] || LAB="$W/scripts/lab"   # this script can be newer than that link, for a moment during an update from 1.9.x
 
 stop() { echo "$1"; exit 1; }
 
@@ -55,10 +56,10 @@ case "${1:-}" in
     done
     [ "$FOUND" = 1 ] || stop "situs '$2' tidak ada"
     rm -f "$N/sites/$2.conf" "$N/sites/$2.conf.disabled" "$C/$2.$TLD.pem" "$C/$2.$TLD-key.pem"
-    "$W/scripts/lab" apache site-remove "$2" >/dev/null 2>&1 || true
+    "$LAB" apache site-remove "$2" >/dev/null 2>&1 || true
     echo "dihapus: $2.$TLD"
     nginx_ok || stop "nginx BELUM dimuat ulang karena config lain tidak valid: $WHY"
-    reload || stop "nginx BELUM dimuat ulang (reload gagal); ulangi: lab nginx reload"
+    reload || stop "nginx BELUM dimuat ulang (reload gagal); ulangi: macpanel nginx reload"
     echo "$NOTE"; exit 0;;
 esac
 
@@ -93,7 +94,7 @@ undo() {
   trap - EXIT
   if [ "$DONE" = 0 ]; then
     rm -f "$F" "$C/$HOST.pem" "$C/$HOST-key.pem"
-    if [ "$AP" = 1 ]; then "$W/scripts/lab" apache site-remove "$NAME" >/dev/null 2>&1 || true; fi
+    if [ "$AP" = 1 ]; then "$LAB" apache site-remove "$NAME" >/dev/null 2>&1 || true; fi
   fi
   exit "$code"
 }
@@ -103,11 +104,11 @@ trap 'exit 143' TERM HUP PIPE; trap 'exit 130' INT
 if [ "$AP" = 1 ]; then
   [[ ! "$TARGET" =~ ^[0-9]+$ ]] || { echo "--apache butuh direktori, bukan port"; exit 1; }
   [ "$WP" = 0 ] || { echo "--apache tidak digabung dengan --wordpress (WordPress memakai nginx)"; exit 1; }
-  [ -x /opt/homebrew/opt/httpd/bin/httpd ] || { echo "Apache belum terpasang (lab app install httpd)"; exit 1; }
+  [ -x /opt/homebrew/opt/httpd/bin/httpd ] || { echo "Apache belum terpasang (macpanel app install httpd)"; exit 1; }
   DIR=$(folder "$TARGET") || stop "$DIR"
-  "$W/scripts/lab" apache site-add "$NAME" "$HOST" "$DIR" ${PHPV:+--php "$PHPV"} || { echo "vhost Apache gagal"; exit 1; }
+  "$LAB" apache site-add "$NAME" "$HOST" "$DIR" ${PHPV:+--php "$PHPV"} || { echo "vhost Apache gagal"; exit 1; }
   LOC=$(printf 'client_max_body_size 64m;\n    location ~ /\\.(?!well-known) { return 404; }\n    location / {\n        include %s/snippets/proxy.conf;\n        proxy_pass http://127.0.0.1:8080;\n    }' "$N")
-  pgrep -f 'httpd -f' >/dev/null || echo "catatan: Apache belum jalan (nyalakan dari Aplikasi atau: lab service start httpd)"
+  pgrep -f 'httpd -f' >/dev/null || echo "catatan: Apache belum jalan (nyalakan dari Aplikasi atau: macpanel service start httpd)"
 elif [ -n "$PHPV" ]; then
   [[ ! "$TARGET" =~ ^[0-9]+$ ]] || { echo "--php butuh direktori, bukan port"; exit 1; }
   DIR=$(folder "$TARGET") || stop "$DIR"

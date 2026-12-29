@@ -1,4 +1,4 @@
-"""lab nginx: test, reload, and local certificates (mkcert)."""
+"""macpanel nginx: test, reload, and local certificates (mkcert)."""
 
 import os
 import re
@@ -10,7 +10,7 @@ from labcli.core import OPS, active_tlds, die, sh, tld
 
 NGINX = os.environ.get("MACPANEL_BREW_PREFIX", "/opt/homebrew") + "/bin/nginx"  # the variable is only for tests
 NGINX_CONF = OPS / "nginx/nginx.conf"
-GUARD = OPS / "nginx/guard"  # the files that `lab waf` writes
+GUARD = OPS / "nginx/guard"  # the files that `macpanel waf` writes
 # Loaded inside every site. The brackets make it a pattern: no error while the file does not exist.
 GUARD_SERVER = f"include {GUARD}/server[.]conf;"
 

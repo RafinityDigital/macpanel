@@ -1,4 +1,4 @@
-"""lab pkg: remove one Homebrew package (a CLI tool or a Mac app) safely, and clean up orphaned libraries.
+"""macpanel pkg: remove one Homebrew package (a CLI tool or a Mac app) safely, and clean up orphaned libraries.
 
 Principles:
 - Without --yes only a plan (what is removed, how much space comes back, which libraries become orphans, the Brewfile lines).
@@ -6,7 +6,7 @@ Principles:
 - Only CLI tools (kind tool) and Mac apps (cask) that were installed on request, are not used by another package, are not pinned, have no running service, and
   are not used by MacPanel (protected_formulas).
 - `brew uninstall` WITHOUT --force and WITHOUT --zap (the data and preferences of an app stay); a pin is refused, not released.
-- HOMEBREW_NO_AUTOREMOVE=1 during the uninstall: orphaned libraries are not silently removed along with it; `lab pkg autoremove` cleans them up, with a preview
+- HOMEBREW_NO_AUTOREMOVE=1 during the uninstall: orphaned libraries are not silently removed along with it; `macpanel pkg autoremove` cleans them up, with a preview
   of its own, and refuses when a package that MacPanel uses is among them.
 """
 
@@ -130,7 +130,7 @@ def ext_brew():
 
 
 def bundle_formulas():
-    """The packages that come with MacPanel (the ones `lab uninstall` removes), e.g. macmon for the Machine health card."""
+    """The packages that come with MacPanel (the ones `macpanel uninstall` removes), e.g. macmon for the Machine health card."""
     from labcli import uninstall
 
     return set(uninstall.FORMULAS) | set(uninstall.DOCKER_FORMULAS)
@@ -159,7 +159,7 @@ def protected_formulas(dirs=None, prefix=PREFIX, catalog=None, exts=None, names=
 
     Reasons (codes for the UI): catalog (a service on the Apps page), database, runtime (php*, mise), core (nginx, DNS, certificates, Tailscale), docker,
     tunnel (cloudflared), deploy (git, gh when the code calls it), tools (uv), ext (build requirements of the PHP extensions), bundle (packages that come
-    with MacPanel according to `lab uninstall`), code (the MacPanel code refers to it through /opt/homebrew/bin|opt/<name>; the owner of a bin symlink
+    with MacPanel according to `macpanel uninstall`), code (the MacPanel code refers to it through /opt/homebrew/bin|opt/<name>; the owner of a bin symlink
     counts too, e.g. warp-cli -> cask).
     names = the installed packages: the patterns for databases (mysql*, mariadb*, postgresql*) and php* apply to all of them."""
     catalog = catalog_names() if catalog is None else catalog
@@ -451,8 +451,8 @@ BLOCK_TEXT = {
     "protected": "dipakai MacPanel",
     "runtime": "runtime; kelola di halaman Runtime/PHP",
     "service": "layanan; kelola di halaman Aplikasi",
-    "lib": "pustaka; bersihkan lewat lab pkg autoremove",
-    "pinned": "di-pin (lepas pin dulu dengan sadar: lab update pin <nama> --off)",
+    "lib": "pustaka; bersihkan lewat macpanel pkg autoremove",
+    "pinned": "di-pin (lepas pin dulu dengan sadar: macpanel update pin <nama> --off)",
     "used": "masih dipakai paket lain",
     "auto": "dipasang otomatis sebagai dependensi",
     "running": "layanannya sedang berjalan",
@@ -496,7 +496,7 @@ def print_plan(res):
         print("  data dan preferensi aplikasi TIDAK dihapus")
     if res["orphans"]:
         print(
-            f"  pustaka yang jadi yatim ({len(res['orphans'])}, tidak ikut dihapus; bersihkan dengan lab pkg autoremove): "
+            f"  pustaka yang jadi yatim ({len(res['orphans'])}, tidak ikut dihapus; bersihkan dengan macpanel pkg autoremove): "
             + ", ".join(f"{o['name']} ~{human_kb(o['size_kb'])}" for o in res["orphans"])
         )
     else:
@@ -523,7 +523,7 @@ def remove(a):
         else:
             print_plan(res)
             if res["eligible"]:
-                print(f"Jalankan: lab pkg remove {name}{' --cask' if cask else ''} --yes")
+                print(f"Jalankan: macpanel pkg remove {name}{' --cask' if cask else ''} --yes")
         return 0
     if not res["eligible"]:
         die(f"{name} tidak dihapus: {why(res)}")
@@ -542,7 +542,7 @@ def remove(a):
         print(f"Brewfile tidak bisa diubah ({e.strerror}); hapus sendiri baris {name} di {brewfile_path()} supaya tidak terpasang lagi")
         rc = 3
     if res["orphans"]:
-        print(f"Pustaka yatim yang tersisa: {', '.join(o['name'] for o in res['orphans'])}. Bersihkan: lab pkg autoremove")
+        print(f"Pustaka yatim yang tersisa: {', '.join(o['name'] for o in res['orphans'])}. Bersihkan: macpanel pkg autoremove")
     return rc
 
 
@@ -583,7 +583,7 @@ def autoremove(a):
         if res["blocked"]:
             print("Tidak bisa dijalankan: ada paket yang dipakai MacPanel. Tandai sebagai dipasang sendiri dulu: " + "; ".join(f"brew tab --installed-on-request {short(b)}" for b in res["blocked"]))
         else:
-            print(f"Jalankan: lab pkg autoremove --yes --expect {res['expect']}")
+            print(f"Jalankan: macpanel pkg autoremove --yes --expect {res['expect']}")
         return 0
     exp = getattr(a, "expect", None)
     if exp is not None and not re.fullmatch(r"[0-9a-f]{12}", exp):

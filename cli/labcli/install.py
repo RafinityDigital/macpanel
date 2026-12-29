@@ -1,4 +1,4 @@
-"""lab appinstall / siteclone: one-click installer (Laravel, WordPress) and cloning of sites."""
+"""macpanel appinstall / siteclone: one-click installer (Laravel, WordPress) and cloning of sites."""
 
 import json
 import os
@@ -71,7 +71,7 @@ def dump_path(out):
 
 
 def rollback(dest, dbs):
-    """Delete what was just created. The dump that `lab db drop` always writes is removed too: the database was only made a moment ago."""
+    """Delete what was just created. The dump that `macpanel db drop` always writes is removed too: the database was only made a moment ago."""
     n = dest.name
     if site_exists(n):
         lab("site", "remove", n)
@@ -239,7 +239,7 @@ def clone_db(srcdb, eng, dst, with_db, made):
         if DBNAME_RE.fullmatch(srcdb) and lab("db", "users", srcdb, "--engine", eng).returncode == 0:
             copy_db(srcdb, new, eng)
         else:
-            print("catatan: database sumber bukan database proyek lab; hanya database kosong dibuat")
+            print("catatan: database sumber bukan database proyek MacPanel; hanya database kosong dibuat")
     return {"DB_DATABASE": new, "DB_USERNAME": cred["DB_USERNAME"], "DB_PASSWORD": cred["DB_PASSWORD"], "DB_HOST": "127.0.0.1", "DB_PORT": str(cred.get("DB_PORT") or DBPORT.get(eng, 5432))}
 
 

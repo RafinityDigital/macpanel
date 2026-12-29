@@ -114,7 +114,7 @@ func TestSavingUnchangedSettingsKeepsEveryKindWorking(t *testing.T) {
 	}
 }
 
-// A config that contains something outside the form must not be overwritten silently: a site from `lab site add` that was edited by hand (or has a wildcard)
+// A config that contains something outside the form must not be overwritten silently: a site from `macpanel site add` that was edited by hand (or has a wildcard)
 // used to count as plain, and one save threw the edits away.
 func TestHandEditedSitesNeedConsentBeforeTheFormOverwritesThem(t *testing.T) {
 	for name, edit := range map[string][2]string{

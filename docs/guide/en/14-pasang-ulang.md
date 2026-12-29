@@ -1,35 +1,35 @@
 # Reinstalling MacPanel
 
-This chapter covers three situations: a new Mac, the same Mac after `lab uninstall`, and a new Mac with an old backup. Reinstalling is **not** fully automatic: the panel is, its contents and secrets are not. The table shows where the line is.
+This chapter covers three situations: a new Mac, the same Mac after `macpanel uninstall`, and a new Mac with an old backup. Reinstalling is **not** fully automatic: the panel is, its contents and secrets are not. The table shows where the line is.
 
-MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with an authenticator app ready: the installer offers to create the admin account (password of at least 12 characters), then shows a QR code for 2FA and 10 recovery codes once. Its second question offers PHP, a database, Redis and the runtimes. If you answer `N`, the panel works, but you cannot create PHP sites and databases until you run `lab setup stack`.
+MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with an authenticator app ready: the installer offers to create the admin account (password of at least 12 characters), then shows a QR code for 2FA and 10 recovery codes once. Its second question offers PHP, a database, Redis and the runtimes. If you answer `N`, the panel works, but you cannot create PHP sites and databases until you run `macpanel setup stack`.
 
 | Part | Installed by `install.sh` | With one command | By you | In the backup |
 |---|---|---|---|---|
-| Panel, nginx, certificates, `lab` | yes | | | code and nginx files |
-| Backup schedule, log rotation | yes | `lab setup agents` | | schedule |
-| PHP, Redis, Composer, Node, Python, Go | only with `--with recommended` | `lab setup stack` | | package list, php.ini, pools |
-| MariaDB, MySQL, PostgreSQL | one, with `--with recommended` | `lab setup db <engine>` | | dumps of every database |
-| Other Homebrew packages | | `lab restore packages` | from third-party taps | package list |
+| Panel, nginx, certificates, `macpanel` | yes | | | code and nginx files |
+| Backup schedule, log rotation | yes | `macpanel setup agents` | | schedule |
+| PHP, Redis, Composer, Node, Python, Go | only with `--with recommended` | `macpanel setup stack` | | package list, php.ini, pools |
+| MariaDB, MySQL, PostgreSQL | one, with `--with recommended` | `macpanel setup db <engine>` | | dumps of every database |
+| Other Homebrew packages | | `macpanel restore packages` | from third-party taps | package list |
 | Sites | | **Restore from backup** in the panel | | files (without `node_modules`, `dist`, `.env`) |
 | Database passwords, `.env` | | restored together with your `age` key | keep the key safe | only if an `age` public key is set |
 | Git deploy key | | | create it again on the site's **Deploy** tab, then paste it into the repository | no |
 | VPN accounts in the Proxy tab | | | paste again, or open with the `age` key | only when an `age` public key is set |
 | Cloudflare WARP, All apps | | | from the Proxy tab, see "Proxy tab" below | no |
-| Workers and cron jobs | | **Restore from backup**, or `lab setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |
+| Workers and cron jobs | | **Restore from backup**, or `macpanel setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |
 | Panel accounts | | | create new, or new 2FA | `panel.db`, without the 2FA key |
 | `.lab` DNS, certificate trust | files are prepared | | the printed `sudo` commands | |
-| Tailscale | | `lab tailscale install` | log in | no |
-| Docker | | `lab app install docker` | | PostgreSQL dumps only, **not volumes** |
+| Tailscale | | `macpanel tailscale install` | log in | no |
+| Docker | | `macpanel app install docker` | | PostgreSQL dumps only, **not volumes** |
 | Adminer, Uptime Kuma, the local DNS resolver on port 5354 | | | install by hand | files and LaunchAgents |
 
 ## New Mac
 1. Open Terminal and paste the line below this list. It checks the Mac, downloads MacPanel to `~/MacPanel/server/panel`, and starts the installer. The panel itself comes finished from the release page, so Go, Node and pnpm are not needed.
-2. If Homebrew is missing, you are asked whether to install it. Answer `y`: its official installer asks for your Mac password itself and also installs the Command Line Tools. Then run the "Next steps" commands it prints, so that Terminal finds `brew` and `lab`.
+2. If Homebrew is missing, you are asked whether to install it. Answer `y`: its official installer asks for your Mac password itself and also installs the Command Line Tools. Then run the "Next steps" commands it prints, so that Terminal finds `brew` and `macpanel`.
 3. The installer shows its plan. Nothing is installed before you answer `y`.
 4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: add ` -- --yes --with recommended --php 8.4 --db pgsql` to the end of the line. Homebrew is still asked about.
 5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
-6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `lab setup check --lang en`.
+6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `macpanel setup check --lang en`.
 
 The line for step 1:
 ```
@@ -64,10 +64,10 @@ Sites, databases, accounts and configuration files you changed are left alone. T
 
 **Level 2** (apps stopped): the same, then start what you need. The data is still there and is reused, not recreated.
 ```
-lab setup db mariadb            # likewise mysql, pgsql
-lab service start php-8.4       # likewise redis, mailpit
-lab app install docker          # only puts its LaunchAgent back
-lab setup workers               # workers and cron jobs saved by the uninstall
+macpanel setup db mariadb            # likewise mysql, pgsql
+macpanel service start php-8.4       # likewise redis, mailpit
+macpanel app install docker          # only puts its LaunchAgent back
+macpanel setup workers               # workers and cron jobs saved by the uninstall
 ```
 This level removes port blocks: add them again under **System > Firewall & ports**. Uptime Kuma without Docker and Adminer have no installer in the panel; the Uptime Kuma LaunchAgent is in `config.tar.gz` in the backup.
 
@@ -91,7 +91,7 @@ The panel brings back sites, databases, workers and cron jobs. You prepare the p
 5. Tick the sites, databases, workers and cron jobs you want. Items that cannot be selected yet say why, for example PHP 8.2 is not installed, with a link to the page that installs it. If the backup does not record which site a database belongs to, the panel asks.
 6. Press **Show the plan**, read it, then **Restore**. Results are shown per site: succeeded, needs action, or failed at which step and what to do. One failing site does not stop the others. Running it again skips what is finished.
 7. Open each site and check it. Then turn on workers and cron jobs one by one under **Workers and cron**, with **Turn on**. They are all restored turned off, so queues and emails do not start by themselves.
-8. Tailscale: `lab tailscale install --apply`, `tailscale up`, then open **System > DNS**. The IP is new, so DNS for your other devices has to be updated.
+8. Tailscale: `macpanel tailscale install --apply`, `tailscale up`, then open **System > DNS**. The IP is new, so DNS for your other devices has to be updated.
 9. Trust the new certificates on every device; the old CA is deliberately not in the backup.
 10. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
 
@@ -106,14 +106,14 @@ The panel brings back sites, databases, workers and cron jobs. You prepare the p
 
 ### From the Terminal
 ```
-lab restore list                             # backups on every connected disk
-lab restore check <folder> --key-stdin < age-key.txt
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin < age-key.txt         # plan only
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < age-key.txt
+macpanel restore list                             # backups on every connected disk
+macpanel restore check <folder> --key-stdin < age-key.txt
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin < age-key.txt         # plan only
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < age-key.txt
 ```
 
 ### Still manual
-- Other Homebrew packages: `lab restore plan <folder>` compares, `lab restore packages <folder> --yes` installs their current versions. Mac apps are included only with `--casks`.
+- Other Homebrew packages: `macpanel restore plan <folder>` compares, `macpanel restore packages <folder> --yes` installs their current versions. Mac apps are included only with `--casks`.
 - php.ini, my.cnf and other LaunchAgents are in `config.tar.gz`. Unpack it into a separate folder, compare, then copy what you need: `mkdir ~/old && tar -xzf config.tar.gz -C ~/old`.
 - Extra folders are in `folders.tar.gz`. Get them with **Browse** on the Backups page, or `tar -xzf folders.tar.gz -C ~/old`.
 - Proxy connections are in the encrypted archive. Docker volumes are not in the backup.

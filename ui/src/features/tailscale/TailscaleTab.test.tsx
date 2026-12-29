@@ -45,7 +45,7 @@ describe("tab Tailscale", () => {
     info = { ...info, formula: false, app: true, tailnet: null, error: "tidak menjawab" };
     render(<TailscaleTab />);
     expect(await screen.findByText(/Buka aplikasinya di Mac ini/)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/belum terpasang|lab tailscale install/);
+    expect(document.body.textContent).not.toMatch(/belum terpasang|macpanel tailscale install/);
   });
 
   it("Homebrew package: the commands are still there", async () => {

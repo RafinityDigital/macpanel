@@ -1106,7 +1106,7 @@ def describe(sid, s, snap):
 
 
 def action(a):
-    """The `lab egress servers|pick|delay|refresh|server` commands."""
+    """The `macpanel egress servers|pick|delay|refresh|server` commands."""
     if a.pact == "servers":
         print(json.dumps(servers(a.id), ensure_ascii=False))
     elif a.pact == "delay":

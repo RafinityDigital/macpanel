@@ -222,11 +222,11 @@ def test_first_run_on_an_empty_mac(mac):
 def test_printed_dns_commands_do_not_feed_text_to_sudo_as_a_password(mac):
     out = mac.ok()
     assert "sudo -S" not in out
-    assert "lab dns lock" in out and "brew services start dnsmasq" not in out, "the old step runs files of a normal account as root"
+    assert "macpanel dns lock" in out and "brew services start dnsmasq" not in out, "the old step runs files of a normal account as root"
     (mac.tmp / "resolver").mkdir()
     (mac.tmp / "resolver/lab").write_text("nameserver 127.0.0.1\n")
     out = mac.ok()
-    assert "sudo tee /etc/resolver" not in out and "lab sys dns" in out
+    assert "sudo tee /etc/resolver" not in out and "macpanel sys dns" in out
 
 
 def test_a_missing_rule_is_only_mentioned_while_homebrew_dnsmasq_is_used(mac):
@@ -313,11 +313,11 @@ def test_another_app_with_that_name_is_kept_by_the_installer(mac):
 
 
 def test_links_of_a_moved_panel_folder_are_renewed(mac):
-    for n in ("lab", "panelctl"):
+    for n in ("lab", "macpanel", "panelctl"):
         (mac.prefix / "bin" / n).symlink_to(mac.tmp / "lama/server/scripts" / n)
     mac.ok()
-    for n in ("lab", "panelctl"):
-        assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / n
+    for n in ("lab", "macpanel", "panelctl"):
+        assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / {"macpanel": "lab"}.get(n, n)
 
 
 def test_second_run_changes_nothing(mac):
@@ -362,7 +362,7 @@ def test_second_run_keeps_your_changes(mac):
     mac.agent("backup").write_bytes(plistlib.dumps(bk))
     p = plistlib.loads(mac.agent("panel").read_bytes())
     i = p["ProgramArguments"].index("--origin") + 1
-    p["ProgramArguments"][i] = "https://panel.test,https://panel.lab"  # written by `lab domain` while two suffixes exist side by side
+    p["ProgramArguments"][i] = "https://panel.test,https://panel.lab"  # written by `macpanel domain` while two suffixes exist side by side
     mac.agent("panel").write_bytes(plistlib.dumps(p))
     out = mac.ok()
     assert "proxy_buffering off;" in snip.read_text() and "kept your" in out
@@ -502,11 +502,11 @@ def test_the_sentences_translated_for_the_panel_site_still_exist():
 def test_running_again_to_update_lists_only_what_is_left(mac):
     """Running the installer again is how the panel is updated: the summary does not repeat the steps of a first install."""
     first = mac.ok()
-    assert "lab restore plan" in first and "lab setup stack" in first
+    assert "macpanel restore plan" in first and "macpanel setup stack" in first
     (mac.stub / "users").write_text("pemilik              admin\n")
     (mac.prefix / "opt/php@8.4").mkdir()
     out = mac.ok()
-    assert "Steps left for you" not in out and "lab restore plan" not in out and "lab setup stack" not in out
+    assert "Steps left for you" not in out and "macpanel restore plan" not in out and "macpanel setup stack" not in out
     assert out.rstrip().endswith("MacPanel v0.0.0-stub (commit abc1234) is running.\nOpen https://panel.lab")
     assert mac.run("--yes", fail="go") == 1 and "The panel you already have keeps running" in mac.out and "not installed yet" not in mac.out
 
@@ -598,27 +598,27 @@ def test_domain_choice(mac):
     assert (mac.root / "server/tld").read_text() == "test\n" and (mac.root / "server/nginx/sites/panel.conf").exists()
     mac.ok()
     assert (mac.root / "server/tld").read_text() == "test\n"
-    assert mac.run("--yes", "--tld", "lab") == 1 and "lab domain set lab" in mac.out
+    assert mac.run("--yes", "--tld", "lab") == 1 and "macpanel domain set lab" in mac.out
 
 
 def test_recommended_failure_does_not_hide_a_working_panel(mac):
     """The sandbox refuses the real Homebrew, so the stack fails: the panel is still reported as running and the command to try again is named."""
     out = mac.ok("--with", "recommended", "--php", "none", "--db", "none")
-    assert "Run again: lab setup stack --php none --db none --yes" in out
+    assert "Run again: macpanel setup stack --php none --db none --yes" in out
 
 
 def test_interactive_question_offers_the_stack_and_says_what_no_means(mac):
     assert mac.run(stdin="y\nn\n") == 0, mac.out
-    assert "Usual stack:" not in mac.out and "lab setup stack" in mac.out
+    assert "Usual stack:" not in mac.out and "macpanel setup stack" in mac.out
     asked = mac.out.split("Also install the usual stack")[0]
-    assert "you cannot create PHP sites or databases" in asked and "With N you can still add it later: lab setup stack" in asked
+    assert "you cannot create PHP sites or databases" in asked and "With N you can still add it later: macpanel setup stack" in asked
 
 
-def test_every_lab_command_the_installer_prints_exists():
+def test_every_command_the_installer_prints_exists():
     from labcli.cli import build_parser
 
     text = (REPO / "install.sh").read_text()
-    cmds = set(re.findall(r"(?:\"\$LAB\"|\blab) ((?:setup|restore|domain) [a-z]+)", text))
+    cmds = set(re.findall(r"(?:\"\$LAB\"|\bmacpanel) ((?:setup|restore|domain) [a-z]+)", text))
     assert {"setup agents", "setup check", "setup stack", "restore plan"} <= cmds
     extra = {"setup stack": [], "setup check": [], "restore plan": [], "domain set": ["test"]}
     for c in cmds:

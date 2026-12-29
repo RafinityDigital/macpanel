@@ -507,7 +507,7 @@ describe("proxy coverage: one switch, one choice", () => {
     allApps();
     expect(sw().disabled).toBe(true);
     const steps = within(statusCard()).getByRole("heading", { name: "Siapkan sekali" }).parentElement!.querySelectorAll("ol > li");
-    expect([...steps].map((x) => x.querySelector("code")?.textContent)).toEqual(["lab tun script install > ~/macpanel-tun.sh", "less ~/macpanel-tun.sh", "sudo /bin/bash ~/macpanel-tun.sh", undefined]);
+    expect([...steps].map((x) => x.querySelector("code")?.textContent)).toEqual(["macpanel tun script install > ~/macpanel-tun.sh", "less ~/macpanel-tun.sh", "sudo /bin/bash ~/macpanel-tun.sh", undefined]);
     expect(within(statusCard()).queryByRole("button", { name: /Nyalakan untuk semua/ })).toBeNull();
     expect(posts).toEqual([]);
   });

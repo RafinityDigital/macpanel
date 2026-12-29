@@ -1,4 +1,4 @@
-"""lab pkg: a Homebrew that could not be read is not "not installed", "no running services" or "no unused libraries"."""
+"""macpanel pkg: a Homebrew that could not be read is not "not installed", "no running services" or "no unused libraries"."""
 
 import json
 from types import SimpleNamespace

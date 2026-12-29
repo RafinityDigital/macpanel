@@ -15,7 +15,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Public access per site (Cloudflare Quick Tunnel through `lab public`; publicdomain.go has the addresses that stay). All core security logic is in lab (a
+// Public access per site (Cloudflare Quick Tunnel through `macpanel public`; publicdomain.go has the addresses that stay). All core security logic is in lab (a
 // loopback listener per site, the deny list, the time limit); the panel side adds the confirmation, the step-up and the Activity record.
 
 var publicURLRE = regexp.MustCompile(`^https://[a-z0-9-]+\.trycloudflare\.com$`)

@@ -1,4 +1,4 @@
-"""lab uninstall: plan, path safeguards, verified backup, order, and execution on a fake HOME (does not touch the machine)."""
+"""macpanel uninstall: plan, path safeguards, verified backup, order, and execution on a fake HOME (does not touch the machine)."""
 
 import io
 import json
@@ -316,7 +316,7 @@ def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
             assert translate(s["desc"]) and translate(s["phase"]), s["desc"]
         for k in U.kept(env, level, plan):
             assert translate(k), k
-        text = show(env, level, plan).replace("lab warp app off", "")
+        text = show(env, level, plan).replace("macpanel warp app off", "")
         assert not ID_WORDS.search(text), ID_WORDS.search(text)
     assert all(translate(u) for u in U.UNTOUCHED)
 
@@ -754,7 +754,7 @@ def test_backup_lab_failure_aborts(tmp_path):
     env = make_env(tmp_path)
 
     def boom():
-        raise U.UninstallError("lab backup gagal")
+        raise U.UninstallError("macpanel backup gagal")
 
     with open(tmp_path / "log.txt", "w") as f:
         assert U.execute(env, U.build_plan(env, 3, str(tmp_path / "out")), Rec(), f, lab_backup=boom) == 1

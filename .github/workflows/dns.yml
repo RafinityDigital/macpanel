@@ -1,4 +1,4 @@
-# The only proof of lab dns lock/unlock with real root, launchd and port 53: a clean macOS runner. The tests in cli/tests/test_dnslock.py run the same
+# The only proof of macpanel dns lock/unlock with real root, launchd and port 53: a clean macOS runner. The tests in cli/tests/test_dnslock.py run the same
 # scripts without root. Started by hand only, because Mac runners are expensive for a private repo: gh workflow run dns
 name: dns
 on:

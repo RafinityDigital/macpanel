@@ -1,4 +1,4 @@
-"""lab sys procs / kill: what may be stopped, and that kill checks again by itself. No real process is touched."""
+"""macpanel sys procs / kill: what may be stopped, and that kill checks again by itself. No real process is touched."""
 
 import json
 import os

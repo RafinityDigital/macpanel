@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Remove Homebrew packages (System > Packages tab) and clean up orphaned libraries. The panel only validates the format and passes it on to `lab pkg`; lab
+// Remove Homebrew packages (System > Packages tab) and clean up orphaned libraries. The panel only validates the format and passes it on to `macpanel pkg`; lab
 // repeats every eligibility check (used by MacPanel, pinned, used by another package, running service) when it runs.
 
 // AutoremoveWord: the word the user types to confirm the cleanup of libraries.
@@ -27,7 +27,7 @@ var (
 	protectOK  = map[string]bool{"": true, "catalog": true, "database": true, "runtime": true, "core": true, "docker": true, "tunnel": true, "deploy": true, "tools": true, "ext": true, "bundle": true, "code": true, "git": true}
 )
 
-// ValidPackage: a formula/cask name that may be passed on to lab (same as NAME_RE in lab pkg). "" when valid.
+// ValidPackage: a formula/cask name that may be passed on to lab (same as NAME_RE in macpanel pkg). "" when valid.
 func ValidPackage(name string) string {
 	if !formulaRE.MatchString(name) {
 		return "nama paket tidak valid"
@@ -61,7 +61,7 @@ type OrphanRow struct {
 	Brewfile        bool   `json:"brewfile,omitempty"`
 }
 
-// RemovePlan: the result of `lab pkg remove <name> --dry-run --json`, already filtered.
+// RemovePlan: the result of `macpanel pkg remove <name> --dry-run --json`, already filtered.
 type RemovePlan struct {
 	Name            string      `json:"name"`
 	Cask            bool        `json:"cask"`
@@ -132,7 +132,7 @@ func ParseRemovePlan(out, name string, cask bool) (RemovePlan, error) {
 	return p, nil
 }
 
-// AutoremovePlan: the result of `lab pkg autoremove --dry-run --json`, already filtered.
+// AutoremovePlan: the result of `macpanel pkg autoremove --dry-run --json`, already filtered.
 type AutoremovePlan struct {
 	Items    []OrphanRow `json:"items"`
 	TotalKB  int64       `json:"total_kb"`
@@ -170,10 +170,7 @@ func jsonPart(out string) string {
 }
 
 func labError(res core.Result, fallback string) string {
-	msg := strings.TrimSpace(core.Scrub(res.Out))
-	if i := strings.LastIndex(msg, "lab: "); i >= 0 {
-		msg = msg[i+5:]
-	}
+	msg := core.LastRefusal(core.Scrub(res.Out))
 	if len(msg) > 300 || msg == "" {
 		msg = fallback
 	}
@@ -210,7 +207,7 @@ func PackageRemovePreview(a *core.App, w http.ResponseWriter, r *http.Request, _
 	}
 	p, err := ParseRemovePlan(jsonPart(res.Out), in.Name, in.Cask)
 	if err != nil {
-		core.WriteError(w, 502, "keluaran lab pkg remove bukan JSON")
+		core.WriteError(w, 502, "keluaran macpanel pkg remove bukan JSON")
 		return
 	}
 	core.WriteJSON(w, 200, p)
@@ -258,7 +255,7 @@ func PackageAutoremovePreview(a *core.App, w http.ResponseWriter, r *http.Reques
 	}
 	p, err := ParseAutoremovePlan(jsonPart(res.Out))
 	if err != nil {
-		core.WriteError(w, 502, "keluaran lab pkg autoremove bukan JSON")
+		core.WriteError(w, 502, "keluaran macpanel pkg autoremove bukan JSON")
 		return
 	}
 	core.WriteJSON(w, 200, p)

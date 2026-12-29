@@ -1,10 +1,10 @@
-"""lab sys vol: usage per folder and large files on an EXTERNAL disk. READ-ONLY.
+"""macpanel sys vol: usage per folder and large files on an EXTERNAL disk. READ-ONLY.
 
-The internal disk has its own tools (lab sys disk for chosen folders, lab clean large for large files in the home folder). For an external disk, one scan
+The internal disk has its own tools (macpanel sys disk for chosen folders, macpanel clean large for large files in the home folder). For an external disk, one scan
 produces both at once, because USB disks (exFAT HDDs above all) are slow and scanning them twice wastes time.
 
 Principles:
-- Only volumes that are really mounted and of kind external according to `lab sys volumes` may be scanned. A path from outside is matched against that list,
+- Only volumes that are really mounted and of kind external according to `macpanel sys volumes` may be scanned. A path from outside is matched against that list,
   not trusted as it is.
 - Size = used blocks (st_blocks*512). Symlinks are not followed; folders on another device are not entered.
 - macOS system folders at the root of the disk (.Spotlight-V100, .fseventsd, .Trashes, ...) and AppleDouble files (._*) are skipped.

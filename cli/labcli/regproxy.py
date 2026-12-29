@@ -1,4 +1,4 @@
-"""lab proxy: a local npm registry proxy that RESUMES interrupted downloads.
+"""macpanel proxy: a local npm registry proxy that RESUMES interrupted downloads.
 
 The problem it solves: the network often cuts off large downloads (e.g. the 43.7 MB `next` tarball stopped at ~25 MB with ECONNRESET). pnpm and npm start over
 from the beginning and do not resume, so installs fail again and again. `curl -C -` was proven to resume, and the result matches the registry's SHA-512
@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from labcli import launchd
-from labcli.core import ENV, ROOT, die
+from labcli.core import ENV, LABBIN, die
 
 PORT = 4873
 ALLOWED_UPSTREAMS = ("https://registry.npmjs.org", "https://registry.yarnpkg.com")
@@ -100,7 +100,7 @@ class Download:
         opener = opener or urllib.request.build_opener()
         for attempt in range(1, max_attempts + 1):
             self.attempts = attempt
-            self.dest.parent.mkdir(parents=True, exist_ok=True)  # on every attempt: `lab proxy purge` can delete it in the middle of a download
+            self.dest.parent.mkdir(parents=True, exist_ok=True)  # on every attempt: `macpanel proxy purge` can delete it in the middle of a download
             have = self.part.stat().st_size if self.part.exists() else 0
             headers = {"User-Agent": "macpanel-regproxy", "Accept-Encoding": "identity"}
             if have:
@@ -163,7 +163,7 @@ class Download:
             if self.total is not None and have == self.total:
                 try:
                     return self._finish()
-                except FileNotFoundError:  # `lab proxy purge` between the last byte and the rename: download it again, or the clients wait forever
+                except FileNotFoundError:  # `macpanel proxy purge` between the last byte and the rename: download it again, or the clients wait forever
                     self._set(have=0, gen=self.gen + 1)
                     continue
             if self.total is not None and have > self.total:
@@ -476,7 +476,7 @@ def cache_stats(cache=CACHE_DIR):
 def _plist():
     return {
         "Label": LABEL,
-        "ProgramArguments": [sys.executable, str(ROOT / "server/scripts/lab"), "proxy", "serve"],
+        "ProgramArguments": [sys.executable, LABBIN, "proxy", "serve"],
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 15,
@@ -517,7 +517,7 @@ def proxy_disable():
     CONFIG.write_text(json.dumps({"enabled": False, "upstream": cfg["upstream"]}))
     for _ in range(20):
         if not healthy(timeout=0.5):
-            return "nonaktif (cache dipertahankan; hapus dengan: lab proxy purge)"
+            return "nonaktif (cache dipertahankan; hapus dengan: macpanel proxy purge)"
         time.sleep(0.3)
     die("proxy masih menjawab setelah dimatikan")
 

@@ -5,7 +5,7 @@
 2. Make sure DNS for the `.lab` domain points to this Mac (Split DNS). Check with `dig panel.lab`.
 3. Certificate warning: install and trust the local CA (mkcert) on your device. The steps for iPhone and iPad are in the Websites chapter.
 4. A **403** response means you are accessing from outside the private network, or your device is not in the list **Devices allowed to open the panel** (Security page).
-5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
+5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `macpanel setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
 
 ## The panel is not running
 The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer downloads the panel again (or builds it, when your code is not exactly a release), starts it, and then checks every piece. Your data and settings are not touched.
@@ -70,7 +70,7 @@ The panel, sites, and databases start only after you log in at the Mac's screen,
 
 1. Use a device on the same home network. If you are away, first sign in to another device at home that you can reach. The Tailscale address and name of this Mac do not work yet.
 2. Run `ssh <account>@<home IP of the Mac>` and enter the password of the Mac account. At this stage only the password is accepted, even if SSH on your Mac normally accepts keys only.
-3. The connection drops briefly because the disk is being unlocked. After that SSH works as usual, and so does Tailscale installed with `lab tailscale install`.
+3. The connection drops briefly because the disk is being unlocked. After that SSH works as usual, and so does Tailscale installed with `macpanel tailscale install`.
 4. Connect to the Mac with **Screen Sharing** and log in at its screen. Only now do the panel, sites, and databases start.
 
 Prepare this and try it once while you are still near the Mac:
@@ -83,7 +83,7 @@ Apple explains this in `man apple_ssh_and_filevault` and [Managing FileVault in 
 
 **FileVault on, macOS before 26.** The disk can only be unlocked at the Mac's screen. Do not restart the Mac while you are away from it.
 
-**Without FileVault.** SSH and Tailscale installed with `lab tailscale install` run as soon as the Mac starts. The panel keeps waiting for the login at the screen, which you can do through **Screen Sharing**.
+**Without FileVault.** SSH and Tailscale installed with `macpanel tailscale install` run as soon as the Mac starts. The panel keeps waiting for the login at the screen, which you can do through **Screen Sharing**.
 
 ## An agent or script gets 401/403 from the API
 Check the token with `panelctl whoami`. 401: the token is wrong, expired, or revoked (create a new one in Settings). 403 "this action needs a 'full' level token": the action requires a `full` token. 403 "not available through an API token": that route is intentionally closed to tokens.

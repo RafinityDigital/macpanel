@@ -325,7 +325,7 @@ def delete_folder(name, d, keep):
         return
     out = shelf(name)
     move(d, out)
-    print(f"OK: folder {short(d)} dipindah ke {short(out)}. Mengembalikannya: Tambah situs dengan sumber Folder yang ada, atau lab site replaced restore {out.name}")
+    print(f"OK: folder {short(d)} dipindah ke {short(out)}. Mengembalikannya: Tambah situs dengan sumber Folder yang ada, atau macpanel site replaced restore {out.name}")
 
 
 # ---------------------------------------------------------------- folders deleted earlier
@@ -382,7 +382,7 @@ def remove_with_folder(name, permanent):
 
 
 def add_built(a):
-    """`lab site add --build`: makes a build folder that does not exist yet, and removes it again when the site cannot be created."""
+    """`macpanel site add --build`: makes a build folder that does not exist yet, and removes it again when the site cannot be created."""
     made = build_root(a.name, a.target)
     rc = site(a)
     if rc and made:
@@ -391,7 +391,7 @@ def add_built(a):
 
 
 def run(a):
-    """Entry point of `lab site`: sources and folders are handled here, the rest by site.py."""
+    """Entry point of `macpanel site`: sources and folders are handled here, the rest by site.py."""
     if a.act == "remove" and a.delete_folder:
         return remove_with_folder(a.name, a.permanent)
     if a.act == "add" and a.build:

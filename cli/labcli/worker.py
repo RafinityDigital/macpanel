@@ -1,4 +1,4 @@
-"""lab worker / job: background processes and cron through launchd."""
+"""macpanel worker / job: background processes and cron through launchd."""
 
 import json
 import os
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import cronspec, launchd, siteroots, taskhist, undo
+from labcli import cronspec, launchd, oldname, siteroots, taskhist, undo
 from labcli.core import HOME, PHPS, ROOT, UID, die, formula, tail_file
 from labcli.launchd import read_plist
 
@@ -188,7 +188,7 @@ def lint_plist(f):
 def install(kind, nm, p):
     f = plist_path(kind, nm)
     if f.exists():
-        die(f"'{nm}' sudah ada (lab {kind} remove {nm})")
+        die(f"'{nm}' sudah ada (macpanel {kind} remove {nm})")
     AGENTS.mkdir(parents=True, exist_ok=True)
     text = p.pop("_script_text", None)
     if text is not None:
@@ -281,7 +281,7 @@ def whole(kind, nm, on=True):
 
 
 def unreadable(kind, nm):
-    die(f"plist '{nm}' tidak terbaca; hapus lalu buat ulang (lab {kind} remove {nm})")
+    die(f"plist '{nm}' tidak terbaca; hapus lalu buat ulang (macpanel {kind} remove {nm})")
 
 
 def disable(kind, n):
@@ -469,7 +469,7 @@ def start_recording(kind, nm):
 
 
 def record_all():
-    """`lab setup upgrade`: cron jobs from before the history existed. Reloading one does not run it, except a job that runs at login. That one, a job that is
+    """`macpanel setup upgrade`: cron jobs from before the history existed. Reloading one does not run it, except a job that runs at login. That one, a job that is
     running now, and workers (a reload restarts them) get their history at the next restart, edit or resume."""
     done = []
     for nm in names("job"):
@@ -485,8 +485,7 @@ def record_all():
 
 def info(kind, nm):
     r = lc("print", f"gui/{UID}/{label(kind, nm)}")
-    out = r.stdout
-    g = lambda k: (re.search(rf"\b{k} = ([^\n(]\S*|\(never exited\))", out) or [None, "-"])[1].replace("(never exited)", "-").rstrip(":")  # "78: EX_CONFIG"
+    g = lambda k: launchd.field(r.stdout, k)
     return ("jalan" if r.returncode == 0 and g("state") == "running" else ("terjadwal" if r.returncode == 0 else "tidak dimuat")), g("pid"), g("last exit code"), g("runs")
 
 
@@ -556,6 +555,12 @@ def targets(kind, n):
     return t
 
 
+def old_name(kind):
+    """{name: lines} of the tasks that still call `lab` (oldname.in_task), also the ones that are switched off."""
+    have = {n: read_plist(plist_path(kind, n)) for n in names(kind)} | {n: read_plist(disabled_path(kind, n)) for n in disabled_names(kind)}
+    return {n: at for n, p in have.items() if (at := oldname.in_task(p))}
+
+
 LIST = "{:24} {:14}{:8}{:6}"  # a space after the name: a name of 24-40 letters must not run into its status (the panel reads by column)
 
 
@@ -567,7 +572,9 @@ def row(n, p, state, pid, ex):
     shown = p.get("LabScript") and f"[shell] {Path(p['LabScript']).name}" or " ".join(shlex.quote(x) for x in p["ProgramArguments"][:4])
     if p.get("LabType") == "url":
         shown = "[url] " + p["ProgramArguments"][-1]
-    print(LIST.format(n, state, pid, ex) + f"{sch}\t{shown}")
+    at = oldname.in_task(p)
+    note = f"\tmasih memanggil lab: {'perintahnya' if at == [0] else 'baris ' + ', '.join(map(str, at))}" if at else ""  # read by ParseTasks in internal/tasks
+    print(LIST.format(n, state, pid, ex) + f"{sch}\t{shown}{note}")
 
 
 def run(kind, a):
@@ -649,7 +656,7 @@ def often(p):
 
 
 def health():
-    """`lab sys tasks`: what the panel needs to notice a worker that keeps stopping and a cron job that failed. Switched-off tasks are left out."""
+    """`macpanel sys tasks`: what the panel needs to notice a worker that keeps stopping and a cron job that failed. Switched-off tasks are left out."""
     out = []
     for kind in ("worker", "job"):
         for n in names(kind):

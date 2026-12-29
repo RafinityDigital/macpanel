@@ -1,4 +1,4 @@
-"""lab deploy: deploy steps per site (git, composer, node, build, restart) and the deploy key for private repositories."""
+"""macpanel deploy: deploy steps per site (git, composer, node, build, restart) and the deploy key for private repositories."""
 
 import contextlib
 import fcntl
@@ -192,7 +192,7 @@ def explain_missing(cmd):
     if cmd[0] != MISE:
         return
     if not Path(MISE).exists():
-        print("mise belum terpasang; pasang di halaman Runtime, atau jalankan lab setup mise")
+        print("mise belum terpasang; pasang di halaman Runtime, atau jalankan macpanel setup mise")
         return
     at = cmd.index("--") + 1
     if sh([*cmd[:at], "/usr/bin/which", cmd[at]]).returncode:
@@ -308,7 +308,7 @@ def key_cmd(a):
         print(dump(dict(exists=bool(pub), key=pub, own=bool(site and (gitrepo.DIR / f"site-{site}").exists()))))
         return
     if not pub:
-        die("kunci deploy belum dibuat: lab deploy key --create")
+        die("kunci deploy belum dibuat: macpanel deploy key --create")
     if made:
         print("OK: kunci deploy dibuat. Tempel baris di bawah ini di pengaturan repositorinya (Deploy keys), cukup akses baca:")
     print(pub)
@@ -328,7 +328,7 @@ def host_cmd(a):
     print(f"{host} {i['type']} {i['fingerprint']}".replace("  ", " "))
     print({True: "sama dengan yang diumumkan penyedianya", False: "BERBEDA dari yang diumumkan penyedianya: jangan diterima", None: "cocokkan dengan yang diumumkan penyedianya"}[i["official"]])
     if not i["known"]:
-        print(f"Menerimanya: lab deploy host {host} --accept {i['fingerprint']}")
+        print(f"Menerimanya: macpanel deploy host {host} --accept {i['fingerprint']}")
 
 
 def use_key(a):

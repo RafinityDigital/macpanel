@@ -1,4 +1,4 @@
-"""Smoke test of all lab commands: every subcommand (from the parser) is run with dummy arguments in a sandbox.
+"""Smoke test of all commands: every subcommand (from the parser) is run with dummy arguments in a sandbox.
 
 Fails on a Python crash (unhandled exception), not when the command refuses with a message (die/argparse). The sandbox: sandbox-exec refuses writes outside the
 temporary folder, the network, and exec of other programs; subprocess is faked (run_one.py). HOME and MACPANEL_HOME point to a temporary folder. Skipped when
@@ -44,7 +44,7 @@ DUMMY = {
 
 # Crashes that only appear because of the fakes (empty subprocess output), not in real conditions. A reason is required.
 KNOWN = {
-    "appinstall laravel smoketest": "reads the JSON of 'lab db creds', and the fake subprocess answers with empty text; need() handles a failing command",
+    "appinstall laravel smoketest": "reads the JSON of 'macpanel db creds', and the fake subprocess answers with empty text; need() handles a failing command",
     "php install 8.4": "the fake brew installs nothing, so the FPM folder that Homebrew creates is missing on a Mac without this PHP",
 }
 
@@ -119,5 +119,5 @@ def test_command_does_not_crash(tmp_path, argv, seeded):
     key = " ".join(argv)
     if key in KNOWN and r.returncode == 99:
         pytest.xfail(KNOWN[key])
-    assert r.returncode != 99, f"lab {key} crash:\n{r.stderr[-2500:]}"
-    assert r.returncode == 0, f"lab {' '.join(argv)}: rc={r.returncode}\n{r.stderr[-1500:]}"
+    assert r.returncode != 99, f"macpanel {key} crash:\n{r.stderr[-2500:]}"
+    assert r.returncode == 0, f"macpanel {' '.join(argv)}: rc={r.returncode}\n{r.stderr[-1500:]}"

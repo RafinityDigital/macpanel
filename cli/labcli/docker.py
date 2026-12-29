@@ -1,4 +1,4 @@
-"""lab docker: containers, images and Compose projects (Colima) with the security policy for Compose."""
+"""macpanel docker: containers, images and Compose projects (Colima) with the security policy for Compose."""
 
 import json
 import os
@@ -76,7 +76,7 @@ def running():
     return ping() == "up"
 
 
-STUCK = "Docker tidak menjawab. Hentikan lalu nyalakan lagi dari halaman Aplikasi (lab service restart docker)"
+STUCK = "Docker tidak menjawab. Hentikan lalu nyalakan lagi dari halaman Aplikasi (macpanel service restart docker)"
 
 
 def need_running():

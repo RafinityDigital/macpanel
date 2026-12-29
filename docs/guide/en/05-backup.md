@@ -24,7 +24,7 @@ MacPanel and `~/Developer` are always included. For another folder, for example 
 - For `Documents`, `Desktop` and `Downloads`, macOS asks once on the screen of the Mac whether the panel may read them.
 - A folder that was moved or renamed is marked **Not included**. The backup still runs and names it in the log.
 - To take it back: **Browse** on its row in the list of backups, then choose **Extra folders**.
-- From Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/work`, `lab backup folders remove ~/Documents/work`.
+- From Terminal: `macpanel backup folders list`, `macpanel backup folders add ~/Documents/work`, `macpanel backup folders remove ~/Documents/work`.
 
 ## Automatic restore test
 A matching checksum only means that the files did not change. The **Restore test** card on the **Status** tab proves more: a backup is restored for real into a temporary place on this Mac, its contents are counted, and all of it is thrown away.
@@ -34,7 +34,7 @@ A matching checksum only means that the files did not change. The **Restore test
 - What cannot be proven is said as it is: the archive with secrets needs your own `age` key, and dumps of Docker apps are only checked for damage.
 - When a part fails, an important alert appears. The next backup is then tested right away.
 - It needs temporary free space as large as the contents of the backup. When there is not enough, or the backup disk is disconnected halfway, the test stops and the card says why. That does not count as a failed backup.
-- From Terminal: `lab restore drill`, and `lab restore drill --every 14` for the interval (0 = off).
+- From Terminal: `macpanel restore drill`, and `macpanel restore drill --every 14` for the interval (0 = off).
 
 ## Encrypted secrets (optional, strongly recommended)
 Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up on the Backups page, **Contents and schedule** tab, **Secrets in backups** card:
@@ -49,7 +49,7 @@ Once it is on:
 - **Turn off**: the next backup has no secrets. The backups you already have do not change.
 - **Restoring**: the **Restore from backup** page takes the private key. From Terminal: `age -d -i backup-key.txt secrets.tar.gz.age | tar -xzf - -C ~`.
 - Optional: also keep a copy of the private key in the Mac Keychain for quick restores, then read it with `security find-generic-password -s service-name -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. The Keychain copy does not replace the offline copy: if the Mac dies, the Keychain goes with it.
-- From Terminal: `lab backup dest set --age-recipient age1...` (an empty string turns it off) and `lab backup dest install-age`.
+- From Terminal: `macpanel backup dest set --age-recipient age1...` (an empty string turns it off) and `macpanel backup dest install-age`.
 
 Without a public key, this step is skipped with a clear message in the log; no secrets are stored in plain text.
 
@@ -60,25 +60,25 @@ Backups are written to **one location** at a time. In the **Contents and schedul
 - **exFAT, FAT, and NTFS have no file permissions.** Backups contain database dumps, so anyone who plugs that disk into another computer can read them. The panel warns about these formats. APFS (preferably encrypted) is safer.
 - An external disk keeps backups in `macmini-backup/<date-time>/`. The panel assembles a backup on the internal disk, copies it to the disk, **verifies the checksum**, and only then counts it as done.
 - **The disk name is not the marker.** The `macmini-backup` folder is created when you choose the disk, and backups are only written if that folder is there. Another disk that happens to have the same name is never written to. If the disk was reformatted, choose the location again (the internal disk first, then that disk).
-- **Disk unplugged**: its rows stay in the list labeled *Not found*, with Browse and select disabled. The overview shows a backup-location-not-found warning. If a scheduled backup is due while the disk is missing, it is **skipped with a warning** (not a silent failure) and runs by itself once the disk is plugged in, only if one is actually due. A manual `lab backup run` fails with a clear message.
+- **Disk unplugged**: its rows stay in the list labeled *Not found*, with Browse and select disabled. The overview shows a backup-location-not-found warning. If a scheduled backup is due while the disk is missing, it is **skipped with a warning** (not a silent failure) and runs by itself once the disk is plugged in, only if one is actually due. A manual `macpanel backup run` fails with a clear message.
 - **Changing the location** does not move old backups: they stay where they are and stay in the list with their location. Select backups and use **Move to the location in use** to bring them over: each backup is copied, its checksum is verified, and only then the original is deleted (failed verification = the original stays).
 - The same backup can be on two disks. Each copy has its own row, and is deleted or moved on its own.
 - Retention (count and age) only applies to the location in use. Backups at an old location are not pruned automatically; delete them by hand if needed.
 - Choosing a location **turns off the old offsite copy** (below): there is now one location.
-- From Terminal: `lab backup loc list` (JSON), `lab backup loc set --loc internal` or `--loc "/Volumes/<disk>"`, `lab backup loc move --names <date-time> ...`. When that backup is on two disks, say which copy you mean: `--from` to move it, `--loc` for `lab backup delete`. For an old disk you no longer use, the **Remove from list** button (or `lab backup loc forget --loc "/Volumes/<disk>"`) drops it from the list without touching the disk; only for a disk that is unplugged and not the location in use.
+- From Terminal: `macpanel backup loc list` (JSON), `macpanel backup loc set --loc internal` or `--loc "/Volumes/<disk>"`, `macpanel backup loc move --names <date-time> ...`. When that backup is on two disks, say which copy you mean: `--from` to move it, `--loc` for `macpanel backup delete`. For an old disk you no longer use, the **Remove from list** button (or `macpanel backup loc forget --loc "/Volumes/<disk>"`) drops it from the list without touching the disk; only for a disk that is unplugged and not the location in use.
 
 ## Old offsite copy (external disk)
 This section applies if you have not chosen a location in the **Backup location** card. Choosing a location turns this offsite copy off. A copy on the same disk is not a real backup. Set a destination on an external disk:
 
-- `lab backup dest set --dir "/Volumes/<disk name>/<folder>"` (the folder must already exist and be writable).
-- Each backup is then copied to `macmini-backup/<date-time>/` on that disk, **verified with a checksum**, and the number of copies follows the local retention. `lab backup dest status` shows the latest result.
+- `macpanel backup dest set --dir "/Volumes/<disk name>/<folder>"` (the folder must already exist and be writable).
+- Each backup is then copied to `macmini-backup/<date-time>/` on that disk, **verified with a checksum**, and the number of copies follows the local retention. `macpanel backup dest status` shows the latest result.
 - The panel only declares the offsite copy safe if the latest copy passed verification, is less than 14 days old, and is still on the disk. If the disk is not plugged in or the copy fails, a **warning** appears in the panel; it never fails silently.
 
 ## Schedule and retention
 - Automatic backups are run by launchd. In the **Contents and schedule** tab you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
 - A backup missed because the Mac was off is made up once, about five minutes after login.
 - **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of what is missing. Start what is named there: a database engine in **Apps**, a Docker app in **Docker**. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
-- From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
+- From Terminal: `macpanel backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `macpanel backup run` always runs a backup even if the schedule is off.
 - Retention is by number of archives and by age. The newest archive is never deleted, and neither is the last archive that still has a given database engine or the database of a Docker app. So while a database stays off, there can be more archives than the limit. As long as that engine or app is installed, that archive cannot be deleted by hand either until a newer backup has it.
 - **Backups before an update.** Installing an update makes a backup first. In the list it is labeled **Before an update**. These are counted separately: the latest two are kept, so they do not push out scheduled and manual backups. The age limit still applies. They do not replace a scheduled backup either: the schedule runs at its usual time.
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours. When the only recent backup is one made before an update, the warning is "The scheduled backup is late".
@@ -102,7 +102,7 @@ The **Git repositories** tab lists projects with commits, changes or stashes tha
 - Commits that wait longer than 7 days show up in **Alerts**. For a repository you leave alone on purpose, press **Do not remind**.
 - **Only on this Mac** means the repository has no server address yet.
 - Sending them stays up to you, with `git push` or from your editor.
-- From Terminal: `lab repos scan`.
+- From Terminal: `macpanel repos scan`.
 
 ### Taking one site or database back
 For a site that broke or data that was deleted, on the same Mac:

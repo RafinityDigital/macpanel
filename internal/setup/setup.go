@@ -1,5 +1,5 @@
 // Package setup reports the state of the MacPanel installation (the "Start here" card and the "Installation health" page) and installs Redis and mise.
-// All of it calls `lab setup`; database engines are installed through internal/databases with the same command.
+// All of it calls `macpanel setup`; database engines are installed through internal/databases with the same command.
 package setup
 
 import (
@@ -49,7 +49,7 @@ func hidden(a *core.App) bool { return a.Store.Setting(hiddenKey, "") == "1" }
 
 var idRE = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 
-// check runs `lab setup check`. Exit code 1 with valid JSON means a required part is failing, not that the check itself failed.
+// check runs `macpanel setup check`. Exit code 1 with valid JSON means a required part is failing, not that the check itself failed.
 func check(a *core.App, l string) ([]row, bool) {
 	res := a.RunLab([]string{"setup", "check", "--json", "--lang", l}, "")
 	var in struct {
@@ -129,7 +129,7 @@ func Card(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	core.WriteJSON(w, 200, map[string]any{"hidden": in.Hidden})
 }
 
-// parts: what `lab setup` can install. The ones with a name (used in the log and the history) are installed here; database engines in internal/databases.
+// parts: what `macpanel setup` can install. The ones with a name (used in the log and the history) are installed here; database engines in internal/databases.
 var parts = map[string]string{"mariadb": "", "mysql": "", "pgsql": "", "redis": "Redis", "mise": "mise"}
 
 // planWait: three read-only brew commands, each limited to 30 seconds by lab.

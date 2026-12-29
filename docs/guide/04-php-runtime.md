@@ -7,7 +7,7 @@ Beberapa versi PHP (8.2 dan yang lebih baru) dapat dipasang berdampingan. Setiap
 - **Web**: ditentukan per situs (soket FPM di konfigurasinya). Ringkasannya tampil di kartu **Versi PHP default**.
 - **Terminal (CLI)**: perintah `php` memilih versi lewat shim, dengan urutan: berkas `.php-version` di folder itu atau di atasnya, lalu situs MacPanel yang foldernya mencakup folder itu (jadi sama dengan web), lalu **default global** yang diatur di kartu tadi.
 - Beberapa versi tetap terpasang berdampingan; hanya perintah `php` yang memilih satu. Perintah dengan nomor, misalnya `php8.4`, selalu memakai versi itu.
-- Aktifkan sekali di Terminal: `lab php shims` (menambah satu blok PATH ke `~/.zshrc` dengan cadangan; batalkan dengan `lab php shims --remove`). Lalu buka terminal baru. Cek dengan `lab php which`.
+- Aktifkan sekali di Terminal: `macpanel php shims` (menambah satu blok PATH ke `~/.zshrc` dengan cadangan; batalkan dengan `macpanel php shims --remove`). Lalu buka terminal baru. Cek dengan `macpanel php which`.
 - Hanya terminal interaktif zsh yang memakai shim. Worker dan cron memakai versi yang Anda pilih di formulirnya; pilih versi yang sama dengan situsnya. Tanpa pilihan, yang dipakai `php` bawaan Homebrew, sama seperti skrip non-interaktif.
 
 ### Mengatur satu versi PHP
@@ -23,7 +23,7 @@ Batas untuk terminal (mis. `memory_limit` bagi test suite besar) diatur dengan b
 ## Runtime
 Node, pnpm, Go, dan Python dikelola oleh `mise`. Menu ini memperlihatkan versi yang terpasang dan memungkinkan memasang versi lain atau mengubah versi default. Versi yang dipakai sebuah proyek tidak bisa dihapus. Pemasangan berjalan di latar belakang; progresnya tampil di pojok kanan bawah.
 
-Bila `mise` belum ada, halaman ini menampilkan satu kartu dengan tombol **Pasang mise** (dari Terminal: `lab setup mise`). Sesudah terpasang, kartu tiap runtime muncul di tempatnya.
+Bila `mise` belum ada, halaman ini menampilkan satu kartu dengan tombol **Pasang mise** (dari Terminal: `macpanel setup mise`). Sesudah terpasang, kartu tiap runtime muncul di tempatnya.
 
 ## Worker dan cron
 Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di atas launchd.

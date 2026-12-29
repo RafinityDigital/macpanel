@@ -1,4 +1,4 @@
-"""lab restore: manifest, plan, packages, and loading dumps. Fake backup in a temporary folder; no package is installed."""
+"""macpanel restore: manifest, plan, packages, and loading dumps. Fake backup in a temporary folder; no package is installed."""
 
 import gzip
 import hashlib
@@ -104,7 +104,7 @@ def test_plan_names_what_is_automatic_and_what_is_not(tmp_path, empty, capsys):
     R.print_plan(R.plan(d))
     out = capsys.readouterr().out
     assert "TIDAK ADA di backup ini" in out, "without the age archive the secrets are missing: this must be said"
-    assert "orang/tap/alat" in out and "lab setup db mysql" in out and "lab restore db mysql" in out
+    assert "orang/tap/alat" in out and "macpanel setup db mysql" in out and "macpanel restore db mysql" in out
     assert "toko" in out and "../x" not in out and "Folder rumah berbeda" in out
     assert "redis.conf" in out and "Docker mati saat backup" in out and "com.lab.worker.toko" in out
     assert sorted(p.name for p in d.iterdir()) == before
@@ -120,7 +120,7 @@ def test_plan_in_english_has_no_indonesian(tmp_path, empty, capsys, monkeypatch)
 def test_old_backup_without_manifest_still_gets_a_plan(tmp_path, empty, capsys):
     p = R.plan(make(tmp_path, manifest=None, postgres__all_gz=b"x"))
     R.print_plan(p)
-    assert not p["manifest"] and p["databases"][0]["engine"] == "pgsql" and "lab setup stack" in capsys.readouterr().out
+    assert not p["manifest"] and p["databases"][0]["engine"] == "pgsql" and "macpanel setup stack" in capsys.readouterr().out
 
 
 def test_backup_can_be_named_by_any_of_its_folders(tmp_path):
@@ -253,14 +253,14 @@ def run_backup(tmp_path, db_env=None, manifest_ok=True, engine=True):
     src = (CLI / "backup.sh").read_text().replace("export PATH=/opt/homebrew/bin:$PATH", f"export PATH={bin_}:/usr/bin:/bin:/usr/sbin")
     (bin_ / "backup.sh").write_text(src)
     man = "echo '{\"manifest\":1}'" if manifest_ok else "exit 1"
-    (bin_ / "lab").write_text(
+    (bin_ / "macpanel").write_text(
         f'#!/bin/bash\ncase "$*" in "restore manifest") {man};; "restore files plain") echo "{str(home / "atur.ini")[1:]}";; "db active"*) echo "{bin_ if engine else tmp_path / "tidak-ada"}/";; esac\n'
     )
     (bin_ / "docker").write_text("#!/bin/bash\nexit 1\n")
     (bin_ / "pg_dumpall").write_text("#!/bin/bash\necho gagal >&2; exit 1\n")
     scripts = home / "MacPanel/server/scripts"
     scripts.mkdir(parents=True)
-    (scripts / "lab").symlink_to(bin_ / "lab")
+    (scripts / "macpanel").symlink_to(bin_ / "macpanel")
     for f in bin_.iterdir():
         f.chmod(0o755)
     env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "BACKUP_FORCE": "1", "TMPDIR": str(tmp_path)}

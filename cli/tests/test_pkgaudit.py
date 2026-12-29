@@ -1,4 +1,4 @@
-"""lab audit: known holes in project packages. No test asks a real package server."""
+"""macpanel audit: known holes in project packages. No test asks a real package server."""
 
 import json
 import os

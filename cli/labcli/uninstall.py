@@ -1,4 +1,4 @@
-"""lab uninstall: remove MacPanel and (if asked) all the apps bundled with it. Run by the USER in a terminal, not from the panel.
+"""macpanel uninstall: remove MacPanel and (if asked) all the apps bundled with it. Run by the USER in a terminal, not from the panel.
 
 Levels 1 to 3 each include the previous one; level 4 stands alone:
   1  the panel and its integrations (LaunchAgents of the panel, proxy, encrypted DNS, backup; firewall root helper; Keychain key; the panel site in nginx).
@@ -109,9 +109,9 @@ def _php_formulas(opt="/opt/homebrew/opt"):
 
 USER_SERVICES = ["nginx", "httpd", "php", *_php_formulas(), "mysql@8.4", "mariadb@11.8", "postgresql@17", "redis", "mailpit", "netdata", "memcached"]
 ROOT_SERVICES = ["dnsmasq"]
-# Packages with a version in their name: `lab db switch` and new PHP series install names that are not in the fixed lists.
+# Packages with a version in their name: `macpanel db switch` and new PHP series install names that are not in the fixed lists.
 VERSIONED = re.compile(r"(php|mysql|mariadb|postgresql)(@[\d.]+)?")
-# Database data folders in var/: the Homebrew defaults, the ones of `lab db switch` (mysql-9.4), and leftovers of an install or a version switch (.fresh-,
+# Database data folders in var/: the Homebrew defaults, the ones of `macpanel db switch` (mysql-9.4), and leftovers of an install or a version switch (.fresh-,
 # .failed-, .setup-).
 DB_DIR = re.compile(r"(mysql|mariadb|postgresql)(?:@\d+|-[\d.]+)?(?:\.(?:fresh|failed|setup)-\d{8}-\d{6})?")
 # engine -> (key of the root password in db.env, dump file in the backup). Without that password cli/backup.sh skips the engine.
@@ -270,7 +270,7 @@ def blocked_ports(path="/etc/macminiops-pf.ports"):
 
 
 def our_resolvers(tlds, folder="/etc/resolver"):
-    """The resolver files of a local suffix that MacPanel made: marked `macminiops`, or exactly the one line that `lab domain` writes."""
+    """The resolver files of a local suffix that MacPanel made: marked `macminiops`, or exactly the one line that `macpanel domain` writes."""
     out = []
     for z in tlds:
         try:
@@ -300,7 +300,7 @@ def engine_of(folder):
 
 
 def undumped_dirs(var, folders, db_env, pg):
-    """Folders with data that never goes into `lab backup`: those of an engine without its root password in db.env, and other PostgreSQL clusters.
+    """Folders with data that never goes into `macpanel backup`: those of an engine without its root password in db.env, and other PostgreSQL clusters.
     Homebrew gives every PostgreSQL version its own folder: a postgresql@14 next to the version that the panel manages (`pg`) is yours, and the dump
     `postgres-all.sql.gz` does not contain it."""
     try:
@@ -312,7 +312,7 @@ def undumped_dirs(var, folders, db_env, pg):
 
 
 def own_tunnel(home, daemons):
-    """Cloudflare tunnels that you made yourself (e.g. for SSH from elsewhere). `lab public` never writes to these places."""
+    """Cloudflare tunnels that you made yourself (e.g. for SSH from elsewhere). `macpanel public` never writes to these places."""
     la, cf = home / "Library/LaunchAgents", home / ".cloudflared"
     jobs = [daemons / "com.cloudflare.cloudflared.plist", la / "com.cloudflare.cloudflared.plist", la / "sh.brew.cloudflared.plist", daemons / "sh.brew.cloudflared.plist"]
     return any(p.exists() for p in jobs) or any(next(cf.glob(x), None) for x in ("*.json", "*.yml", "*.yaml", "cert.pem"))
@@ -471,7 +471,7 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
                 P.append(step(lvl, phase, "rm", f"hapus {lab}.plist", path=str(la / f"{lab}.plist")))
 
     def lab(lvl, phase, desc, *args, tolerate=False):
-        P.append(step(lvl, phase, "exec", desc, argv=[str(env.mp / "server/scripts/lab"), *args], tolerate=tolerate))
+        P.append(step(lvl, phase, "exec", desc, argv=[str(env.mp / "server/scripts/macpanel"), *args], tolerate=tolerate))
 
     # level 1: the internet path is put back and CHECKED before a single agent is removed
     if env.tun:
@@ -669,7 +669,7 @@ def kept(env, level, plan, with_docker=False):
     if agents:
         out.append("LaunchAgent: " + ", ".join(agents))
     if level < 3:
-        out.append(f"{env.mp}: situs, backup, catatan, dan kode panel; perintah `lab` tetap bisa dipakai")
+        out.append(f"{env.mp}: situs, backup, catatan, dan kode panel; perintah `macpanel` tetap bisa dipakai")
         out.append(f"{env.home / '.config/macminiops'}: pengaturan dan kredensial")
         out.append(f"data database di {env.brew / 'var'}")
     if level == 1 and env.nginx_link:
@@ -738,7 +738,7 @@ def _tar(src, out, skip=("node_modules",)):
 
 
 def new_backup(env, since):
-    """The folder that `lab backup run` has just made, according to its own record (backup-last.json). The location can be on another disk, and the working
+    """The folder that `macpanel backup run` has just made, according to its own record (backup-last.json). The location can be on another disk, and the working
     folder in ~/MacPanel/backup always changes, so the age of the files there proves nothing."""
     d = _json(env.home / ".config/macminiops/backup-last.json")
     name, loc, at = d.get("name"), d.get("loc"), d.get("at")
@@ -746,7 +746,7 @@ def new_backup(env, since):
         p = (env.mp / "backup/staging" if loc == "internal" else Path(str(loc)) / "macmini-backup") / str(name)
         if p.is_dir():
             return p
-    raise UninstallError("backup baru (dump database) tidak ditemukan setelah `lab backup`; tidak ada yang dihapus")
+    raise UninstallError("backup baru (dump database) tidak ditemukan setelah `macpanel backup`; tidak ada yang dihapus")
 
 
 def missing_dumps(env, backup):
@@ -946,7 +946,7 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
                     shutil.rmtree(p)
             elif op == "check_fw":
                 if runner.fw_pending():
-                    raise UninstallError("ada perubahan firewall yang menunggu konfirmasi; pertahankan (lab firewall confirm) atau tunggu dibatalkan otomatis, lalu ulangi")
+                    raise UninstallError("ada perubahan firewall yang menunggu konfirmasi; pertahankan (macpanel firewall confirm) atau tunggu dibatalkan otomatis, lalu ulangi")
             elif op in ("check_tun", "check_net") and runner.tun_present():
                 raise UninstallError(tun_blocker())  # check_net too: the TUN may have been installed after the plan was made
             elif op == "check_tun":
@@ -967,7 +967,7 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
                     shutil.copy2(d, t)
             elif op == "backup":
                 # 3 = partial: a database engine was left out. missing_dumps in make_backup decides whether its data is still here, and names it.
-                lb = lab_backup or (lambda: runner.run([str(env.mp / "server/scripts/lab"), "backup", "run"]) in (0, 3) or (_ for _ in ()).throw(UninstallError("lab backup gagal")))
+                lb = lab_backup or (lambda: runner.run([str(env.mp / "server/scripts/macpanel"), "backup", "run"]) in (0, 3) or (_ for _ in ()).throw(UninstallError("macpanel backup gagal")))
                 outdir = make_backup(env, s["dest"], lb)
                 print("      " + T(f"backup terverifikasi: {outdir}"), file=out)
             else:
@@ -1011,7 +1011,7 @@ def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
             desc = desc.removeprefix("hapus ").removeprefix("delete ")
         print(f"  {i:>2}. {T(tag) if tag else ''}{desc}{where}", file=out)
     if env is not None and env.net and level != 4:
-        print("\n" + T("Perhatian: aplikasi Docker yang diarahkan ke proxy panel kehilangan internet. Matikan proxy-nya dulu (tab Proxy, atau `lab warp app off <aplikasi>`)."), file=out)
+        print("\n" + T("Perhatian: aplikasi Docker yang diarahkan ke proxy panel kehilangan internet. Matikan proxy-nya dulu (tab Proxy, atau `macpanel warp app off <aplikasi>`)."), file=out)
     if level == 3 and not with_docker and env is not None:
         opt = [f for f in DOCKER_FORMULAS if f in env.formulas]
         if opt:

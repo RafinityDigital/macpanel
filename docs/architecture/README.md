@@ -8,12 +8,12 @@ This is the map for anyone who wants to add or change a feature. The decision be
 cmd/panel            entry point: serve, user, token, settings, init-key              (layer 6)
 cmd/genapi           generates OpenAPI, UI path types, error texts, phone messages    (layer 6)
 cmd/fwhelper         the firewall root helper, a separate process from the panel      (layer 6)
-internal/testenv     test utilities (a test app and a fake `lab`)                     (layer 6)
+internal/testenv     test utilities (a test app and a fake CLI)                       (layer 6)
 internal/server      composition root: route table, NewApp, Handler                   (layer 5)
 internal/overview    aggregator: alerts from several domains                          (layer 4)
 internal/menubar     aggregator: the read-only socket of the menu bar app             (layer 4)
 internal/<domain>    handlers and logic of one domain                                 (layer 3)
-internal/core        App, middleware, sessions, the `lab` runner, shared validators   (layer 2)
+internal/core        App, middleware, sessions, the CLI runner, shared validators       (layer 2)
 internal/store       the ONLY place with SQL (SQLite): schema, migrations, queries    (layer 1)
 internal/crypto      password hashes, TOTP, encryption, random tokens                 (layer 0)
 internal/qr          QR codes for the 2FA key                                         (layer 0)
@@ -55,10 +55,10 @@ internal/version     the version number that is built in                        
 | `system` | the metrics collector, processes, internal and external disks, memory, security, DNS, Tailscale, history retention, `healthz` |
 | `hardware` | temperature, fan, power, memory pressure, SMART, the forecast of a full disk, alert thresholds |
 | `netmon` | monitoring of Tailscale, the internet, and DNS |
-| `traffic` | statistics per site and the WAF page: reads the request log of nginx, counts it per hour, and passes changes to `lab waf` |
-| `diskclean` | disk cleanup (`lab clean`) |
+| `traffic` | statistics per site and the WAF page: reads the request log of nginx, counts it per hour, and passes changes to `macpanel waf` |
+| `diskclean` | disk cleanup (`macpanel clean`) |
 | `exposure` | services that are open to the home network |
-| `firewall` | blocking ports; talks to the root helper through `lab firewall` |
+| `firewall` | blocking ports; talks to the root helper through `macpanel firewall` |
 | `fwhelper` | the core of the firewall root helper, used by `cmd/fwhelper` |
 | `warp` | the Proxy tab and encrypted DNS: connections, WARP, strict mode, All apps, WebRTC, DoH |
 | `panelaccess` | the list of devices that may open the panel |
@@ -81,7 +81,7 @@ internal/version     the version number that is built in                        
 2. Write the handler in that package, validate the input there, and do the work through `core`.
 3. Register the route in `internal/server/server.go` with the right `Level` (destructive actions: `core.Full` + `RequireStepUp` + typing the name again).
 4. A new table or column goes into `internal/store` (schema + migration, without ignoring errors).
-5. HTTP tests go into `internal/server/<domain>_test.go` and use `testenv` (the fake `lab`); tests of pure functions go into the domain package itself.
+5. HTTP tests go into `internal/server/<domain>_test.go` and use `testenv` (the fake `macpanel`); tests of pure functions go into the domain package itself.
 6. A new CLI command: see the CLI rules below. UI: a page in `ui/src/features/<domain>`.
 7. `make check` has to pass. Update the CHANGELOG.
 
@@ -120,7 +120,7 @@ The data comes from `internal/menubar`, which only reads caches that the panel f
 
 ## The `macpanel` CLI (Python)
 
-`macpanel` and its old name `lab` are links to the same file, `cli/lab`. The name in help and errors follows the name that was called. The panel and the schedules call `lab` and look for the prefix `lab: `, and versions before 1.10.0 call `server/scripts/lab` while they update themselves, so that file has to stay. The rest of this chapter says `lab`.
+`macpanel` and its old name `lab` are links to the same file, `cli/lab`. The name in help and errors follows the name that was called. The panel, the schedules and the scripts call `server/scripts/macpanel`. `server/scripts/lab` has to stay: versions before 1.10.0 call it while they update themselves, and tasks of the user can. The panel knows both names in front of an error (`internal/core/cliname.go`, `cutName` in `ui/src/serverText.ts`), because the jobs in the history are older. `cli/labcli/oldname.py` moves the LaunchAgents of an older installation to the new name, and finds the tasks that still use the old one.
 
 ```
 cli/lab              thin entry point (puts cli/ on sys.path and calls labcli.cli.main)
@@ -145,10 +145,10 @@ cli/labcli/
   docker*.py catalogsrc.py dockerapps/                    Docker and the app catalog
   warp.py warpfull.py mihomo.py proxy*.py appproxy.py tun.py webrtc.py securedns.py   proxy and encrypted DNS
   subfetch.py clashyaml.py   download and read proxy subscriptions from sources that are not trusted
-  regproxy.py        the local npm registry proxy (`lab proxy`)
+  regproxy.py        the local npm registry proxy (`macpanel proxy`)
   undo.py shared_en.py   undoing work that was cut off halfway; shared errors in English
   tunroot/           root scripts of the All apps mode (copied to /Library/MacPanelTun)
-  dnslock.py dnsroot/   dnsmasq from files that root owns (`lab dns`) and its root scripts (copied to /Library/MacPanelDNS)
+  dnslock.py dnsroot/   dnsmasq from files that root owns (`macpanel dns`) and its root scripts (copied to /Library/MacPanelDNS)
   firewall.py exposure.py netcheck.py dnscheck.py tailscale.py hardware.py sysinfo.py services.py redis.py
 cli/tests/           pytest: golden help pages, service and database matrices, documents, a smoke test of every command; live tests (MACPANEL_LIVE=1)
 cli/panelctl         client of the panel API for scripts and AI agents
@@ -164,7 +164,7 @@ CLI rules:
 
 ## Language
 
-Code, comments, tests, and commit messages are in English. Messages of `lab` and errors of the panel are written in Indonesian in the source, and the UI translates them: English texts are in `ui/src/i18n/locales/`. The user guide and the design document exist in both languages; change both together.
+Code, comments, tests, and commit messages are in English. Messages of `macpanel` and errors of the panel are written in Indonesian in the source, and the UI translates them: English texts are in `ui/src/i18n/locales/`. The user guide and the design document exist in both languages; change both together.
 
 ## Internal names that stay on purpose
 

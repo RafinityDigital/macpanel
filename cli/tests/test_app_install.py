@@ -1,4 +1,4 @@
-"""`lab app install|remove`: an installation that fails halfway must be repeatable, a removal that fails must not end in "OK", and the messages must match what
+"""`macpanel app install|remove`: an installation that fails halfway must be repeatable, a removal that fails must not end in "OK", and the messages must match what
 was really removed. Every command is faked; no real package, VM, or LaunchAgent is touched."""
 
 import argparse
@@ -122,7 +122,7 @@ def test_unknown_app_is_refused(mesin):
 
 @pytest.mark.parametrize("act,sid", [("install", "memcached"), ("remove", "memcached"), ("install", "docker"), ("remove", "docker")])
 def test_package_changes_share_one_lock_with_updates(mesin, act, sid, capsys):
-    """Automatic updates and `lab update apply` hold the same lock; a brew that runs at the same time would upset their plans."""
+    """Automatic updates and `macpanel update apply` hold the same lock; a brew that runs at the same time would upset their plans."""
     mesin.terpasang.update({"colima": "1.0"} if act == "remove" else {})
     if act == "remove":
         mesin.terpasang["memcached"] = "1.0"

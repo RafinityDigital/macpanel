@@ -1,4 +1,4 @@
-"""Failure reasons from the shared modules in English, for commands that accept --lang en (`lab setup`, `lab restore`).
+"""Failure reasons from the shared modules in English, for commands that accept --lang en (`macpanel setup`, `macpanel restore`).
 
 dbswitch, dbcore, db, and domain are also used by commands without --lang, so their errors are written in Indonesian (in the panel the UI dictionary translates
 them, with the same sentences). Key = the Indonesian text, {x} = the part that changes.
@@ -15,7 +15,7 @@ EN = {
     "db.env tidak terbaca": "db.env could not be read",
     "format versi tidak valid": "invalid version format",
     "brew install {a} gagal; tidak ada yang diubah": "brew install {a} failed; nothing was changed",
-    "kredensial root database belum ada ({a}); pasang mesinnya di halaman Database, atau jalankan lab setup db mariadb|mysql|pgsql": "the database root credentials are missing ({a}); install an engine on the Databases page, or run lab setup db mariadb|mysql|pgsql",
+    "kredensial root database belum ada ({a}); pasang mesinnya di halaman Database, atau jalankan macpanel setup db mariadb|mysql|pgsql": "the database root credentials are missing ({a}); install an engine on the Databases page, or run macpanel setup db mariadb|mysql|pgsql",
     "kata sandi root PostgreSQL tidak ada di db.env": "the PostgreSQL root password is not in db.env",
     "baris {a} memuat perintah klien MySQL yang tidak diizinkan (shell/berkas)": "line {a} contains a MySQL client command that is not allowed (shell or file)",
     "baris {a} memuat meta-perintah psql yang tidak diizinkan (mis. shell atau copy berkas)": "line {a} contains a psql meta-command that is not allowed (e.g. shell or file copy)",

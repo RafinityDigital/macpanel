@@ -1478,7 +1478,7 @@ def test_a_stuck_service_can_be_set_up_again(lab, monkeypatch):
 
 @pytest.fixture
 def setup(lab, monkeypatch):
-    """Fake root side for `lab tun setup`. Like install.sh, what it installs is always off; `during` runs after the old one is stopped."""
+    """Fake root side for `macpanel tun setup`. Like install.sh, what it installs is always off; `during` runs after the old one is stopped."""
     quiet = lambda: None  # noqa: E731
     s = SimpleNamespace(installs=0, fail="", stopped=True, trial=("trial", ""), asked=[], during=quiet, sent=quiet, nap=quiet, at={"port": 0, "strict": False, "link": 0})
 

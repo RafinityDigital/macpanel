@@ -168,7 +168,7 @@ class Box:
         add = self.ops / "scripts/addsite.sh"
         add.write_text((REPO / "cli/addsite.sh").read_text().replace("/opt/homebrew", str(self.brew)))
         add.chmod(0o755)
-        lab = self.ops / "scripts/lab"
+        lab = self.ops / "scripts/macpanel"
         lab.write_text(f'#!/bin/bash\nexec "{sys.executable}" "{Path(__file__).with_name("sitebox_lab.py")}" "$@"\n')
         lab.chmod(0o755)
         self.out = ""
@@ -219,10 +219,10 @@ class Box:
         return r.returncode
 
     def start(self, *args):
-        """Run `lab ...` without waiting, in its own process group as the panel does. For testing a process that is stopped halfway."""
+        """Run `macpanel ...` without waiting, in its own process group as the panel does. For testing a process that is stopped halfway."""
         # a pytest that runs in the background passes on an ignored SIGINT; the panel (launchd) does not
         default_int = ["/usr/bin/perl", "-e", "$SIG{INT} = 'DEFAULT'; exec @ARGV or die $!"]
-        argv = [*default_int, SANDBOX, "-p", self.profile(), "/bin/bash", self.ops / "scripts/lab", *args]
+        argv = [*default_int, SANDBOX, "-p", self.profile(), "/bin/bash", self.ops / "scripts/macpanel", *args]
         return subprocess.Popen(list(map(str, argv)), env=self.env(), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=self.tmp, start_new_session=True)
 
     def wait_call(self, prefix, timeout=20):
@@ -235,17 +235,17 @@ class Box:
         raise AssertionError(f"{prefix} tidak pernah dipanggil: {self.calls()}")
 
     def lab(self, *args, **kw):
-        """Run `lab ...`; returns the exit code (output in self.out)."""
-        return self.run(["/bin/bash", self.ops / "scripts/lab", *args], **kw)
+        """Run `macpanel ...`; returns the exit code (output in self.out)."""
+        return self.run(["/bin/bash", self.ops / "scripts/macpanel", *args], **kw)
 
     def ok(self, *args, **kw):
         rc = self.lab(*args, **kw)
-        assert rc == 0, f"lab {' '.join(map(str, args))} -> {rc}\n{self.out}"
+        assert rc == 0, f"macpanel {' '.join(map(str, args))} -> {rc}\n{self.out}"
         return self.out
 
     def bad(self, *args, **kw):
         rc = self.lab(*args, **kw)
-        assert rc != 0, f"lab {' '.join(map(str, args))} seharusnya gagal\n{self.out}"
+        assert rc != 0, f"macpanel {' '.join(map(str, args))} seharusnya gagal\n{self.out}"
         return self.out
 
     def flag(self, name, on=True, text=""):

@@ -11,7 +11,7 @@ import (
 	"syscall"
 )
 
-// OffsiteInfo: the state of the offsite copy (external disk). Same source of truth as `lab backup dest status`: the last sync record from backup.sh
+// OffsiteInfo: the state of the offsite copy (external disk). Same source of truth as `macpanel backup dest status`: the last sync record from backup.sh
 // (offsite-last.json) + the destination in backup-dest.conf.
 type OffsiteInfo struct {
 	Configured bool   `json:"configured"`

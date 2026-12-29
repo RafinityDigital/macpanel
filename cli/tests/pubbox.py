@@ -1,4 +1,4 @@
-"""A Cloudflare on loopback for the tests of `lab public domain|fixed|hook`: its API, a cloudflared of a few lines, and a launchd that starts real processes.
+"""A Cloudflare on loopback for the tests of `macpanel public domain|fixed|hook`: its API, a cloudflared of a few lines, and a launchd that starts real processes.
 
 Nothing here reaches the internet, launchd, nginx, or the home folder. The texts of cloudflared are those of its source (cmd/cloudflared/tunnel, cfapi).
 Every made-up secret is put together from repeated words while the test runs, so that no scanner takes it for a real one.
@@ -329,7 +329,7 @@ class Box:
         os.replace(tmp, f)
 
     def lab(self, capsys, *argv):
-        """Run `lab public ...`; returns (exit code, output)."""
+        """Run `macpanel public ...`; returns (exit code, output)."""
         from labcli import cli
 
         rc = 0

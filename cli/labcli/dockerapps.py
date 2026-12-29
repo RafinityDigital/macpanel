@@ -1,4 +1,4 @@
-"""lab docker app: catalog of Docker apps based on manifests (install, remove, choose a version).
+"""macpanel docker app: catalog of Docker apps based on manifests (install, remove, choose a version).
 
 The manifests are in labcli/dockerapps/*.json. Installation: choose a version (closed list from git ls-remote) -> clone -> patch -> .env (never overwrites
 an existing one) -> compose up (with the security policy of the panel and retries) -> nginx site -> test.
@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 from labcli import docker as dkr
-from labcli.core import OPS, ROOT, die, tld
+from labcli.core import LABBIN, OPS, ROOT, die, tld
 from labcli.core import site_exists as core_site_exists
 
 MANIFESTS = Path(__file__).parent / "dockerapps"
@@ -283,7 +283,7 @@ def wait_http(port, tries=40):
 
 def site_add(m):
     if own_site(m) is None:
-        r = subprocess.run([str(OPS / "scripts/lab"), "site", "add", m["site"], str(m["port"])], text=True, capture_output=True, timeout=120)
+        r = subprocess.run([LABBIN, "site", "add", m["site"], str(m["port"])], text=True, capture_output=True, timeout=120)
         if r.returncode:
             die("situs nginx gagal dibuat: " + (r.stderr or r.stdout).strip()[-200:])
 
@@ -292,7 +292,7 @@ def site_remove(m):
     # A paused site only has <name>.conf.disabled; check both so that removing the app does not leave it behind (that leftover used to show up twice in the
     # Websites list after the app was installed again). A site of someone else with that name is not touched.
     if core_site_exists(m["site"]) and own_site(m):
-        r = subprocess.run([str(OPS / "scripts/lab"), "site", "remove", m["site"]], text=True, capture_output=True, timeout=120)
+        r = subprocess.run([LABBIN, "site", "remove", m["site"]], text=True, capture_output=True, timeout=120)
         if r.returncode:
             die("situs nginx gagal dihapus: " + (r.stderr or r.stdout).strip()[-200:])
 

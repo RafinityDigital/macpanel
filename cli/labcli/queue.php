@@ -1,5 +1,5 @@
 <?php
-// Read by `lab laravel queue`: the failed jobs and the waiting ones of the project in the current folder, as one line of JSON. Uses the project's own classes, so
+// Read by `macpanel laravel queue`: the failed jobs and the waiting ones of the project in the current folder, as one line of JSON. Uses the project's own classes, so
 // it works with every place where Laravel can keep failed jobs. Only reads. No payload and no data of a job: only its class name and the first line of the error.
 error_reporting(0);
 ini_set('display_errors', '0');

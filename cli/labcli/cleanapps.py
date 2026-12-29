@@ -1,4 +1,4 @@
-"""lab clean apps: move the user's macOS apps to the Trash together with the leftovers that are safe to remove, without sudo.
+"""macpanel clean apps: move the user's macOS apps to the Trash together with the leftovers that are safe to remove, without sudo.
 
 Principles (fail-closed: not sure = not offered):
 - Only top-level `*.app` in /Applications and ~/Applications. The bundle id is read from Info.plist; a damaged plist = "unknown", locked.
@@ -208,9 +208,9 @@ def _unique(trash, name):
 
 
 def remove(ids, apply, home=None, now=None, dirs=None, procs_fn=running_apps, du_fn=_du, uid=None, history_path=None, apps_path=None):
-    """The answer has the same form as `lab clean run`. A preview when apply=False."""
+    """The answer has the same form as `macpanel clean run`. A preview when apply=False."""
     if not ids:
-        raise clean.CleanError("sebutkan id aplikasi (lihat: lab clean apps scan)")
+        raise clean.CleanError("sebutkan id aplikasi (lihat: macpanel clean apps scan)")
     home = Path(home or HOME)
     uid = os.getuid() if uid is None else uid
     fresh = {r["id"]: r for r in scan(home, now, dirs, procs_fn, du_fn, uid)["rows"]}

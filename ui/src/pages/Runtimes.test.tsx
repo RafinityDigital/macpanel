@@ -68,7 +68,7 @@ describe("Runtimes page", () => {
     render(<Runtimes />);
     expect(await screen.findByText("Belum ada PHP yang terpasang")).toBeTruthy();
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(document.body.textContent).not.toContain("lab php shims");
+    expect(document.body.textContent).not.toContain("macpanel php shims");
   });
 
   it("default PHP: a disabled button names the reason, and choosing another version really sends it", async () => {

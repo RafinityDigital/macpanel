@@ -118,10 +118,10 @@ it("text from the notes stays text: only bold and code are marks", async () => {
 });
 
 it("a long history has pages and a search in what the notes say", async () => {
-  page = { ...latest, history: Array.from({ length: 23 }, (_, i) => entry(`1.${23 - i}.0`, i ? "" : "now", { sections: [{ kind: "fixed", title: "Diperbaiki", items: [i === 20 ? "Kucing `lab waf`" : "lain"] }] })) };
+  page = { ...latest, history: Array.from({ length: 23 }, (_, i) => entry(`1.${23 - i}.0`, i ? "" : "now", { sections: [{ kind: "fixed", title: "Diperbaiki", items: [i === 20 ? "Kucing `macpanel waf`" : "lain"] }] })) };
   await open();
   expect(folds()).toHaveLength(10);
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kucing lab waf" } });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kucing macpanel waf" } });
   expect(folds()).toEqual(["> 1.3.0 | 29 Des 2026"]);
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz" } });
   expect(folds()).toEqual([]);

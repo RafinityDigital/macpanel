@@ -1,4 +1,4 @@
-"""`lab docker container|image|status`: output that is not UTF-8, a stuck Docker, and valid image names. The `docker` program is replaced by a script."""
+"""`macpanel docker container|image|status`: output that is not UTF-8, a stuck Docker, and valid image names. The `docker` program is replaced by a script."""
 
 import json
 import os

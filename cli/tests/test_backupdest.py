@@ -1,4 +1,4 @@
-"""lab backup dest: validation of the offsite destination/age key, and the REAL offsite status (not just a marker file)."""
+"""macpanel backup dest: validation of the offsite destination/age key, and the REAL offsite status (not just a marker file)."""
 
 import json
 import os
@@ -131,7 +131,7 @@ def test_a_failed_install_can_be_repeated(brew, capsys):
 
 
 def test_install_waits_for_other_package_work(brew):
-    with bd.pkglock.hold("lab update apply"), pytest.raises(SystemExit):
+    with bd.pkglock.hold("macpanel update apply"), pytest.raises(SystemExit):
         bd.cmd_dest(A("install-age"))
     assert brew.calls == []
 

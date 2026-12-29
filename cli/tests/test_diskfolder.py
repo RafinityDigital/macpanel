@@ -1,4 +1,4 @@
-"""lab sys folder: only folders below the allowed ones, sizes counted once, and nothing changed."""
+"""macpanel sys folder: only folders below the allowed ones, sizes counted once, and nothing changed."""
 
 import os
 

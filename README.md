@@ -18,7 +18,7 @@ macpanel restart    # restart the panel; your sites keep running
 macpanel help       # and the rest: macpanel site list, macpanel db create, macpanel backup run, ...
 ```
 
-`lab` is the old name of the same command. It still works, and will be removed later.
+`lab` is the old name of the same command. It still works, and goes away in 1.13.0.
 
 ## Screenshots
 
@@ -72,7 +72,7 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 browser -> nginx (TLS, private-network only) -> panel (Go, 127.0.0.1:9100)
                                                    |
                                                    v   fixed subcommands, validated args, no shell
-                                                  lab  (cli/: Python wrappers around brew, nginx, launchd, mise, databases, docker)
+                                             macpanel  (cli/: Python wrappers around brew, nginx, launchd, mise, databases, docker)
 ```
 
 | Path | Contents |
@@ -130,7 +130,7 @@ cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
 
 Sites, databases, accounts and configuration files you changed stay as they are. The panel restarts at the end.
 
-Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (**Backups > Restore from backup** in the panel, or `lab restore`).
+Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (**Backups > Restore from backup** in the panel, or `macpanel restore`).
 
 Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow runs it on a clean macOS runner whenever the installer changes. Both profiles have passed there, and so has making a backup, deleting a site with its database and cron job, and restoring them. `get.sh`, the package and its checks have tests of their own (`test_get_sh.py`, `test_fetch_package.py`), with a server on the same machine.
 
@@ -138,7 +138,7 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
 - The panel is a LaunchAgent, so the panel, sites and databases start when you log in at the Mac's screen, not at boot. With FileVault on, the disk has to be unlocked first: at the screen, or on macOS 26 and later also over SSH from the home network. The steps are in the guide, under "The Mac is unreachable after a restart".
 - The menu bar app is signed ad hoc, not notarized by Apple. Its icon is only on the screen of the Mac where MacPanel is installed.
-- Job logs are translated when the panel shows them; the original output and the help of `lab` and `panelctl` are in Indonesian.
+- Job logs are translated when the panel shows them; the original output and the help of `macpanel` and `panelctl` are in Indonesian.
 - Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email or webhook.
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
 - No file manager and no web terminal, by design. A few features ask for the Mac password for one `sudo` step; anything else that needs `sudo` is shown as a command for you to run.

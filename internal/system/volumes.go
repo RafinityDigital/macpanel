@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
-// Volume: one mounted disk/volume, in the same form as the output of `lab sys volumes` (one source for the Mounted disks card, Overview and Monitor, so that
+// Volume: one mounted disk/volume, in the same form as the output of `macpanel sys volumes` (one source for the Mounted disks card, Overview and Monitor, so that
 // their numbers always match).
 type Volume struct {
 	Name      string `json:"name"`

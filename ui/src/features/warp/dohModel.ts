@@ -1,4 +1,4 @@
-// Pure model of the encrypted DNS card: the types of the `lab doh` response and the display decisions, without React so that it can be tested directly.
+// Pure model of the encrypted DNS card: the types of the `macpanel doh` response and the display decisions, without React so that it can be tested directly.
 
 export type DohService = { name: string; dns: string[]; ours: boolean };
 

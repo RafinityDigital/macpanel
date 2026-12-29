@@ -6,7 +6,7 @@ Dokumen ini menjelaskan apa yang dilindungi MacPanel, dari siapa, dan dengan car
 
 ## 1. Tujuan dan batas
 
-**Tujuan:** antarmuka web di atas perintah `lab`, supaya Mac yang dipakai sebagai server pengembangan bisa dikelola seperti dengan aaPanel atau cPanel.
+**Tujuan:** antarmuka web di atas perintah `macpanel`, supaya Mac yang dipakai sebagai server pengembangan bisa dikelola seperti dengan aaPanel atau cPanel.
 
 **Sengaja tidak ada:** pengelola berkas, terminal web, FTP, server email, dan akses panel dari internet publik.
 
@@ -15,14 +15,14 @@ Dokumen ini menjelaskan apa yang dilindungi MacPanel, dari siapa, dan dengan car
 ```
 browser -> nginx panel.<tld> (TLS mkcert, hanya tailnet) -> panel (Go, 127.0.0.1:9100)
                                                               |- SQLite: akun, sesi, audit, job, metrik
-                                                              '- lab (Python): brew, nginx, launchd, mise, database, docker
+                                                              '- macpanel (Python): brew, nginx, launchd, mise, database, docker
 ```
 
 - Panel adalah satu biner Go, dijalankan LaunchAgent `com.macminiops.panel` sebagai pengguna biasa. UI React disajikan sebagai berkas statis.
 - Database panel ada di `~/.config/macminiops/panel/panel.db`. Kunci untuk mengenkripsi rahasia TOTP ada di Keychain macOS.
 - Penerima webhook deploy adalah listener terpisah di loopback (port 9101).
 - WAF dan statistik per situs adalah pengaturan nginx di `~/MacPanel/server/nginx/guard/` yang dimuat untuk setiap situs. Panel membaca log nginx; pengunjung situs tidak pernah melewati panel.
-- Akhiran domain bawaan `.lab`, dapat diganti lewat `lab domain`.
+- Akhiran domain bawaan `.lab`, dapat diganti lewat `macpanel domain`.
 
 ## 3. Model ancaman
 
@@ -34,7 +34,7 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 | Menebak kata sandi | argon2id, penguncian di server, TOTP (bisa dimatikan per akun), peringatan login gagal dan login dari perangkat baru |
 | Melewati login | Tiap rute punya tingkat akses di satu tabel; tes memastikan rute selain yang publik menolak permintaan tanpa sesi |
 | Pencurian sesi dan CSRF | Cookie `__Host-` dengan `HttpOnly`, `Secure`, `SameSite=Strict`; token CSRF per sesi; pemeriksaan `Origin`; CSP `default-src 'self'` |
-| Injeksi perintah | Perintah `lab` tetap dengan argumen berupa list, tanpa shell; setiap parameter divalidasi; lingkungan proses dibersihkan |
+| Injeksi perintah | Perintah `macpanel` tetap dengan argumen berupa list, tanpa shell; setiap parameter divalidasi; lingkungan proses dibersihkan |
 | Sesi yang ditinggal terbuka | Aksi berbahaya meminta kata sandi ulang (berlaku 15 menit); penghapusan juga meminta nama target diketik ulang |
 | Repositori yang diklon menjangkau di luar foldernya, atau kunci SSH pemilik dipakai tanpa ditanya | Hanya alamat `https://` dan `git@host:`; repositori privat memakai kunci milik panel; sidik jari server diterima sekali; hook dan submodule dimatikan; situs yang berkasnya menunjuk ke luar proyek ditolak |
 | Rahasia bocor lewat log | Kata sandi hanya lewat stdin atau berkas 0600; keluaran perintah disaring sebelum disimpan |
@@ -60,15 +60,15 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 
 ## 5. Menjalankan perintah
 
-Handler menjalankan `lab` lewat `internal/core/runner.go`: biner tetap, argumen berupa list, lingkungan dibersihkan, batas waktu dengan penghentian seluruh grup proses, dan keluaran dibatasi 256 KB. Satu-satunya paket domain yang memanggil program langsung adalah pengumpul metrik di `internal/system`, tanpa masukan dari pengguna.
+Handler menjalankan `macpanel` lewat `internal/core/runner.go`: biner tetap, argumen berupa list, lingkungan dibersihkan, batas waktu dengan penghentian seluruh grup proses, dan keluaran dibatasi 256 KB. Satu-satunya paket domain yang memanggil program langsung adalah pengumpul metrik di `internal/system`, tanpa masukan dari pengguna.
 
 Aksi yang mengubah keadaan tercatat di riwayat pekerjaan dan audit. Aksi panjang berjalan di latar belakang satu per satu; yang terpotong karena panel dimulai ulang ditandai terputus.
 
 ## 6. Yang memakai root
 
-Panel dan `lab` berjalan sebagai pengguna biasa. Ada dua bentuk penggunaan root.
+Panel dan `macpanel` berjalan sebagai pengguna biasa. Ada dua bentuk penggunaan root.
 
-**Langkah `sudo` sekali pakai.** Beberapa aksi meminta kata sandi login Mac: domain lokal, DNS terenkripsi, mengunci berkas dnsmasq dan mengembalikannya, pasang dan hapus WARP, pasang pengelola firewall, serta menyiapkan dan menghapus cakupan Semua aplikasi. Kata sandi diteruskan lewat stdin ke satu perintah `lab` yang tetap, tidak disimpan, dan disamarkan dari keluaran. Semua fitur itu berbagi satu pembatas: 5 kata sandi salah dalam 10 menit.
+**Langkah `sudo` sekali pakai.** Beberapa aksi meminta kata sandi login Mac: domain lokal, DNS terenkripsi, mengunci berkas dnsmasq dan mengembalikannya, pasang dan hapus WARP, pasang pengelola firewall, serta menyiapkan dan menghapus cakupan Semua aplikasi. Kata sandi diteruskan lewat stdin ke satu perintah `macpanel` yang tetap, tidak disimpan, dan disamarkan dari keluaran. Semua fitur itu berbagi satu pembatas: 5 kata sandi salah dalam 10 menit.
 
 **Layanan root kecil yang dipasang pemilik.**
 
@@ -77,7 +77,7 @@ Panel dan `lab` berjalan sebagai pengguna biasa. Ada dua bentuk penggunaan root.
 | Pengelola firewall (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Empat operasi lewat socket Unix: status, atur satu port, konfirmasi, dan copot (membuka semua port yang diblokir) | Hanya akun yang memasangnya; port 22 tidak bisa diblokir; port penting tidak bisa diblokir total; perubahan bisa kembali sendiri |
 | Pemuat aturan pf (`com.macminiops.pf-block`) | Tidak ada; membaca daftar port milik root | Hanya memuat aturan blokir, saat boot dan saat daftarnya berubah |
 | Semua aplikasi (`com.macminiops.tun`, `/Library/MacPanelTun`) | Satu berkas permintaan pendek: aksi, nomor port, dan alamat IP server VPN | Isi harus cocok pola tetap; `mihomo` dijalankan dari salinan milik root dengan sidik jari SHA-256 yang dipatok; akun dan kata sandi VPN tidak pernah dikirim |
-| dnsmasq, sesudah dikunci (`com.macminiops.dnsmasq`, `/Library/MacPanelDNS`) | Tidak ada; `lab` mengubah konfigurasinya hanya lewat skrip milik root, sesudah kata sandi Mac | Paling banyak dua akhiran, dua alamat, dan dua server tujuan, masing-masing harus cocok pola tetap; pilihan yang menjalankan program atau menulis berkas tidak bisa dituliskan; programnya salinan milik root yang hanya memuat pustaka macOS; perubahan yang membuat jawabannya berhenti dibatalkan |
+| dnsmasq, sesudah dikunci (`com.macminiops.dnsmasq`, `/Library/MacPanelDNS`) | Tidak ada; `macpanel` mengubah konfigurasinya hanya lewat skrip milik root, sesudah kata sandi Mac | Paling banyak dua akhiran, dua alamat, dan dua server tujuan, masing-masing harus cocok pola tetap; pilihan yang menjalankan program atau menulis berkas tidak bisa dituliskan; programnya salinan milik root yang hanya memuat pustaka macOS; perubahan yang membuat jawabannya berhenti dibatalkan |
 
 Mode Semua aplikasi selalu mulai sebagai percobaan yang berakhir sendiri. Batas waktunya ditegakkan layanan root itu, sehingga jaringan kembali walau panel atau browser mati. Program lain di akun yang sama juga bisa mengirim permintaan ke pengelola firewall dan layanan ini, jadi keduanya bukan pelindung dari malware yang sudah berjalan di akun tersebut.
 

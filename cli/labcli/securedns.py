@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 from labcli import dnslock, launchd
-from labcli.core import ENV, HOME, PROG, ROOT, tld
+from labcli.core import ENV, HOME, LABBIN, PROG, tld
 
 
 class DohError(Exception):
@@ -200,7 +200,7 @@ def render_snippet(provider="cloudflare"):
     """The local DoH first (strict-order); when it does not answer, fall back to the plain DNS of the same provider. Without this fallback, a reboot before
     login (the dnscrypt-proxy agent is not running yet) takes the system DNS down and Tailscale can fail to connect, while remote access depends on it."""
     return (
-        "# managed by lab doh: names other than .lab go to the local dnscrypt-proxy (DoH)\n"
+        "# managed by macpanel doh: names other than .lab go to the local dnscrypt-proxy (DoH)\n"
         "strict-order\n"
         f"server={LISTEN_HOST}#{UPSTREAM_PORT}\n"
         "# fallback without encryption, only used when the local DoH does not answer (for example after a restart, before logging in)\n"
@@ -300,7 +300,7 @@ def agent_plist():
 def guard_plist():
     return {
         "Label": GUARD_LABEL,
-        "ProgramArguments": [sys.executable, str(ROOT / "server/scripts/lab"), "doh", "guard"],
+        "ProgramArguments": [sys.executable, LABBIN, "doh", "guard"],
         "RunAtLoad": True,
         "StartInterval": GUARD_INTERVAL,
         "EnvironmentVariables": {"PATH": ENV["PATH"], "HOME": str(HOME)},

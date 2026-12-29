@@ -11,7 +11,7 @@ TMP=${RUNNER_TEMP:?}
 FIRST=100.64.0.5   # stand-ins for the Tailscale address before and after it changes
 SECOND=100.64.0.6
 
-lab() { python3 cli/lab "$@"; }
+macpanel() { python3 cli/lab "$@"; }
 fail() { echo "FAILED: $*" >&2; exit 1; }
 answers() { # server, name, expected address; dnsmasq may need a moment after a restart
   local got=""
@@ -44,11 +44,11 @@ address() { # give this Mac an address and let a stand-in for tailscale report i
 }
 status() {
   local out
-  out=$(lab dns status)
+  out=$(macpanel dns status)
   echo "$out"
-  jq -e "$1" <<< "$out" > /dev/null || fail "lab dns status: $1"
+  jq -e "$1" <<< "$out" > /dev/null || fail "macpanel dns status: $1"
 }
-change() { # the same call lab domain and lab doh make
+change() { # the same call macpanel domain and macpanel doh make
   (cd cli && python3 -c 'import json, sys
 from labcli import dnslock, firewall
 dnslock.change(firewall.Runner(), **json.loads(sys.argv[1]))' "$1")
@@ -70,7 +70,7 @@ s.bind((sys.argv[1], 53))
 open(sys.argv[2], "w").write(str(os.getpid()))
 time.sleep(600)' "$FIRST" "$TMP/holder" &
   for _ in {1..20}; do [ ! -s "$TMP/holder" ] || break; sleep 0.5; done
-  if lab dns lock --tailnet 2> "$TMP/why"; then fail "locking worked although the port was taken"; fi
+  if macpanel dns lock --tailnet 2> "$TMP/why"; then fail "locking worked although the port was taken"; fi
   cat "$TMP/why"
   grep -q 'semuanya dikembalikan seperti semula' "$TMP/why"
   sudo kill "$(cat "$TMP/holder")"
@@ -81,7 +81,7 @@ time.sleep(600)' "$FIRST" "$TMP/holder" &
 }
 
 lock() {
-  lab dns lock --tailnet
+  macpanel dns lock --tailnet
   answers 127.0.0.1 x.lab "$FIRST"
   answers "$FIRST" x.lab "$FIRST"
   runs_from "$DIR"
@@ -138,21 +138,21 @@ moved() { # the Tailscale address changes: dnsmasq cannot start any more, the pa
   sudo launchctl kickstart -k system/com.macminiops.dnsmasq || true
   sleep 2
   status '.update == ["address", "silent"]'
-  lab dns lock
+  macpanel dns lock
   answers "$SECOND" x.lab "$SECOND"
   status '.update == []'
 }
 
 unlock() {
-  lab dns unlock
+  macpanel dns unlock
   nothing_left
   runs_from "$BREW"
   answers "$SECOND" x.lab "$SECOND"
   status '.state == "open" and .problem == ""'
 }
 
-remove() { # what lab uninstall runs
-  lab dns lock
+remove() { # what macpanel uninstall runs
+  macpanel dns lock
   sudo /bin/bash "$DIR/remove.sh"
   nothing_left
   [ -z "$(old_plist)" ] || fail "the Homebrew service came back"

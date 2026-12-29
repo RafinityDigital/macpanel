@@ -71,7 +71,7 @@ func TestBothOutagesAreShown(t *testing.T) {
 	}
 }
 
-// The sentence from `lab tun setup` must be known to the catalog, so that the UI can translate it together with its cause.
+// The sentence from `macpanel tun setup` must be known to the catalog, so that the UI can translate it together with its cause.
 func TestSetupResultsAreInTheCatalog(t *testing.T) {
 	code, args := core.ErrCode("Semua aplikasi sekarang MATI dan aplikasi di Mac ini keluar tanpa proxy; sebabnya: koneksi yang dipilih tidak menjawab")
 	if code != "err.tun.now_off" {

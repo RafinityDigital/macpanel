@@ -1,4 +1,4 @@
-// Package exposure: services that listen outside loopback and can be reached from the home network. The data comes from `lab sys exposure` (lsof + TCP
+// Package exposure: services that listen outside loopback and can be reached from the home network. The data comes from `macpanel sys exposure` (lsof + TCP
 // connections to the LAN IP) and is validated again here. A finding appears only when the same service is seen open in several samples in a row: a service that
 // has just come up must not cause panic right away, but one that has been open for hours must show (the case of Mailpit, which was open to the LAN unnoticed).
 //

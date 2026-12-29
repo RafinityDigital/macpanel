@@ -1,4 +1,4 @@
-"""lab sys net: connectivity (Tailscale, internet, DNS). All without sudo and without extra packages.
+"""macpanel sys net: connectivity (Tailscale, internet, DNS). All without sudo and without extra packages.
 
 What is measured and what is not:
 - Tailscale: the status from `tailscale status --json` (BackendState, Self.Online, number of online peers).

@@ -1,5 +1,5 @@
 name: Bug
-description: Something in the panel, `lab`, `panelctl` or the installer does not work
+description: Something in the panel, `macpanel`, `panelctl` or the installer does not work
 labels: [bug]
 body:
   - type: markdown
@@ -34,7 +34,7 @@ body:
     id: check
     attributes:
       label: Check
-      description: "Output of: lab setup check --lang en"
+      description: "Output of: macpanel setup check --lang en"
       render: text
   - type: textarea
     id: log

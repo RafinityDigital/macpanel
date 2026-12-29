@@ -1,4 +1,4 @@
-/** Satu paket Homebrew terpasang (GET /api/updates/inventory = lab update inventory --json). */
+/** Satu paket Homebrew terpasang (GET /api/updates/inventory = macpanel update inventory --json). */
 export type InvKind = "app" | "runtime" | "tool" | "lib";
 
 export interface InvRow {
@@ -15,14 +15,14 @@ export interface InvRow {
   latest: string;
   desc: string;
   homepage?: string;
-  /** Action column (lab pkg): may be removed, reason for the lock, used by MacPanel, catalog id of the Apps page. */
+  /** Action column (macpanel pkg): may be removed, reason for the lock, used by MacPanel, catalog id of the Apps page. */
   removable?: boolean;
   block?: string;
   protected_reason?: string;
   app_id?: string;
 }
 
-/** Preview from POST /api/packages/remove/preview (= lab pkg remove <name> --dry-run --json). */
+/** Preview from POST /api/packages/remove/preview (= macpanel pkg remove <name> --dry-run --json). */
 export interface RemovePlan {
   name: string;
   cask: boolean;
@@ -40,7 +40,7 @@ export interface RemovePlan {
   other_kind: boolean;
 }
 
-/** Pratinjau POST /api/packages/autoremove/preview (= lab pkg autoremove --dry-run --json). */
+/** Pratinjau POST /api/packages/autoremove/preview (= macpanel pkg autoremove --dry-run --json). */
 export interface AutoremovePlan {
   items: { name: string; size_kb: number; protected_reason?: string }[];
   total_kb: number;

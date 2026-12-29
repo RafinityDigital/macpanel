@@ -1,4 +1,4 @@
-"""lab uninstall: database data is never deleted without a copy in the final backup, and engine versions other than the default are removed too."""
+"""macpanel uninstall: database data is never deleted without a copy in the final backup, and engine versions other than the default are removed too."""
 
 import io
 import json
@@ -14,7 +14,7 @@ DUMPS = {"mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz", "postgres
 
 
 def lab_backup(env, root=None, dumps=("mysql", "mariadb", "postgresql"), **last):
-    """Fake `lab backup run`: a dated folder in the active location, and the record backup-last.json like cli/backup.sh."""
+    """Fake `macpanel backup run`: a dated folder in the active location, and the record backup-last.json like cli/backup.sh."""
 
     def run():
         ts = time.strftime("%Y%m%d-%H%M%S")
@@ -86,7 +86,7 @@ def extra(env, tmp_path):
 
 
 def test_a_database_macpanel_never_managed_is_left_alone(tmp_path):
-    """The user's own MySQL, installed before MacPanel: its password is not in db.env, so `lab backup` skips it."""
+    """The user's own MySQL, installed before MacPanel: its password is not in db.env, so `macpanel backup` skips it."""
     env = tu.make_env(tmp_path)
     (env.brew / "var/postgresql@17/PG_VERSION").write_text("17")
     (env.home / ".config/macminiops/db.env").write_text("# komentar\nPOSTGRES_PASSWORD='x'\nMYSQL_ROOT_PASSWORD=\n")
@@ -119,7 +119,7 @@ def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
     assert str(env.brew / "var/postgresql@14") in tu.show(env, 3, plan).split("Tetap ada")[1]
     rc, out = level3(env, tmp_path, lab_backup(env))
     assert rc == 0 and (env.brew / "var/postgresql@14/PG_VERSION").read_text() == "14", out
-    # after `lab db switch pgsql 18`, cluster 18 belongs to the panel and is part of the dump
+    # after `macpanel db switch pgsql 18`, cluster 18 belongs to the panel and is part of the dump
     (env.brew / "var/postgresql@18").mkdir()
     (env.brew / "var/postgresql@18/PG_VERSION").write_text("18")
     (env.home / ".config/macminiops").mkdir(parents=True, exist_ok=True)
@@ -129,11 +129,11 @@ def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
 
 
 def test_cloudflared_stays_while_your_own_tunnel_uses_it(tmp_path):
-    """`cloudflared service install` for SSH from outside uses the same package as `lab public`. Removing it cuts off that access after a reboot."""
+    """`cloudflared service install` for SSH from outside uses the same package as `macpanel public`. Removing it cuts off that access after a reboot."""
     env = tu.make_env(tmp_path)
     env.formulas.add("cloudflared")
     gone = lambda: any(s["op"] == "exec" and s["argv"][-1] == "cloudflared" for s in U.build_plan(env, 3, str(tmp_path / "o")))
-    assert not extra(env, tmp_path)["own_tunnel"] and gone(), "used only by lab public: should be removed too"
+    assert not extra(env, tmp_path)["own_tunnel"] and gone(), "used only by macpanel public: should be removed too"
     (env.home / ".cloudflared").mkdir()
     (env.home / ".cloudflared/config.yml").write_text("tunnel: rumah\n")
     env.own_tunnel = extra(env, tmp_path)["own_tunnel"]
@@ -166,7 +166,7 @@ def test_the_domain_for_fixed_addresses_is_disconnected_before_the_panel_goes(tm
 
 
 def test_other_database_versions_and_apache_are_stopped_and_removed_too(tmp_path):
-    """`lab db switch` and a new PHP series change the names of packages, services and data folders."""
+    """`macpanel db switch` and a new PHP series change the names of packages, services and data folders."""
     env = tu.make_env(tmp_path)
     new = ["mysql@9.4", "postgresql@18", "mariadb@12.1", "php@8.6", "httpd"]
     for d in ("mysql-9.4", "mariadb-12.1", "mariadb", "postgresql@18", "postgresql@18.fresh-20260101-000000", "mysql-notes", "db/redis"):

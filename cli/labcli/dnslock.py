@@ -1,8 +1,8 @@
-"""lab dns: dnsmasq from files owned by root (SEC-8). The side WITHOUT root.
+"""macpanel dns: dnsmasq from files owned by root (SEC-8). The side WITHOUT root.
 
 `sudo brew services start dnsmasq` runs a program and a configuration from the Homebrew folder as root, while a normal account can change both.
-`lab dns lock` moves them to /Library/MacPanelDNS: the program is a copy, the configuration is written by dnsroot/apply.sh from arguments that are
-checked there, and every change needs the Mac password. `lab dns unlock` brings the Homebrew service back.
+`macpanel dns lock` moves them to /Library/MacPanelDNS: the program is a copy, the configuration is written by dnsroot/apply.sh from arguments that are
+checked there, and every change needs the Mac password. `macpanel dns unlock` brings the Homebrew service back.
 
 Neither this module nor the panel ever becomes root. Other modules (domain, securedns, dnscheck, uninstall) ask locked() and request change();
 that is why this module imports none of them.
@@ -31,7 +31,7 @@ OPT = Path("/opt/homebrew/opt/dnsmasq")
 CONF = Path(os.environ.get("MACPANEL_DNSMASQ_CONF", "/opt/homebrew/etc/dnsmasq.conf"))
 CONF_D = Path("/opt/homebrew/etc/dnsmasq.d")
 DOH_CONF = CONF_D / "macminiops-doh.conf"  # encrypted DNS forwarding while not locked
-DOH_PORT = 5053  # dnscrypt-proxy, started by `lab doh on`
+DOH_PORT = 5053  # dnscrypt-proxy, started by `macpanel doh on`
 RESOLVERS = Path(os.environ.get("MACPANEL_RESOLVER_DIR", "/etc/resolver"))
 FIREWALL = "/usr/libexec/ApplicationFirewall/socketfilterfw"
 TS_EXES = ("/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
@@ -53,14 +53,14 @@ WHY_TEXT = {
     "library": "dnsmasq ini memakai pustaka di luar macOS ({a}), jadi tidak bisa dikunci; pasang ulang dengan: brew reinstall dnsmasq",
     "write": "tidak bisa menulis {a}",
     "args": "nilai untuk dnsmasq tidak diterima: {a}",
-    "address": "alamat {a} tidak ada di Mac ini sekarang. Bila Tailscale mati, nyalakan dulu; bila alamatnya berubah, perbarui di Sistem > DNS (lab dns lock)",
+    "address": "alamat {a} tidak ada di Mac ini sekarang. Bila Tailscale mati, nyalakan dulu; bila alamatnya berubah, perbarui di Sistem > DNS (macpanel dns lock)",
     "refused": "dnsmasq menolak konfigurasi itu; yang berjalan tidak berubah",
     "offline": "nama internet tidak terjawab lewat dnsmasq sekarang, jadi hasilnya tidak bisa diuji; tidak ada yang berubah. Ulangi saat internet tersambung",
     "launchd": "macOS menolak menjalankan dnsmasq yang baru; semuanya dikembalikan seperti semula",
     "silent": "sesudah diganti, dnsmasq tidak menjawab {a}; semuanya dikembalikan seperti semula",
     "stopped": "dihentikan di tengah jalan; semuanya dikembalikan seperti semula",
-    "stuck": "dnsmasq tidak menjawab dan tidak bisa dikembalikan otomatis; mulai ulang Mac, atau periksa dengan: lab sys dns",
-    "gone": "berkas untuk kembali ke cara lama tidak ada: {a}; jalankan lab dns lock dulu",
+    "stuck": "dnsmasq tidak menjawab dan tidak bisa dikembalikan otomatis; mulai ulang Mac, atau periksa dengan: macpanel sys dns",
+    "gone": "berkas untuk kembali ke cara lama tidak ada: {a}; jalankan macpanel dns lock dulu",
     "old_silent": "layanan dnsmasq dari Homebrew tidak menjawab {a}; tetap memakai yang terkunci",
     "left": "masih ada sisa di {a}; jalankan perintah ini sekali lagi",
     "other": "langkah root gagal: {a}",
@@ -101,7 +101,7 @@ class Conf:
 
 
 def encrypted(conf):
-    """Internet names go to encrypted DNS (`lab doh`), not to a server you chose yourself."""
+    """Internet names go to encrypted DNS (`macpanel doh`), not to a server you chose yourself."""
     return f"{LOOPBACK}#{DOH_PORT}" in conf.servers
 
 
@@ -249,7 +249,7 @@ def silent(conf):
 
 
 def planned(reach=None, now=None):
-    """What `lab dns lock` will write: from the locked files, or from the Homebrew ones. The suffixes are always the ones MacPanel serves now."""
+    """What `macpanel dns lock` will write: from the locked files, or from the Homebrew ones. The suffixes are always the ones MacPanel serves now."""
     was = current() if locked() else parse(old_texts(), active_tlds())
     return fitted(replace(was, tlds=tuple(active_tlds())), tailnet_ip() if now is None else now, reach)
 
@@ -260,7 +260,7 @@ def brew_version():
 
 
 def status():
-    """state: locked, open (the Homebrew service), absent (not started yet). update: why `lab dns lock` should be run again."""
+    """state: locked, open (the Homebrew service), absent (not started yet). update: why `macpanel dns lock` should be run again."""
     now = tailnet_ip()
     out = {"state": "locked" if locked() else "open" if old_installed() else "absent", "version": version(), "brew": brew_version(), "tailnet": now}
     out |= {"update": [], "plan": None, "old_address": "", "problem": ""}
@@ -353,7 +353,7 @@ def script(kind, **over):
 
 
 def revision():
-    """Marks the content of the root scripts; different from the installed one means `lab dns lock` should be run again."""
+    """Marks the content of the root scripts; different from the installed one means `macpanel dns lock` should be run again."""
     return hashlib.sha256(_install({}).encode()).hexdigest()[:12]
 
 
@@ -426,14 +426,14 @@ def _write_old(conf):
     if (kept := was[target]) is not None:
         target.with_name(f"{target.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}").write_bytes(kept)
     forward = ["strict-order", *(f"server={s}" for s in conf.servers)] if conf.servers else []
-    doh = encrypted(conf)  # in its own file, which `lab doh off` deletes; a server you chose yourself belongs in the main one
+    doh = encrypted(conf)  # in its own file, which `macpanel doh off` deletes; a server you chose yourself belongs in the main one
     lines = [f"port={PORT}", f"listen-address={LOOPBACK}{',' + conf.listen if conf.listen else ''}", "bind-interfaces", "no-resolv", "no-hosts", "domain-needed"]
     lines += [*(f"address=/{t}/{conf.answer}" for t in conf.tlds), *([] if doh else forward)]
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join(["# Local DNS, written by lab dns unlock", *lines]) + "\n")
+    target.write_text("\n".join(["# Local DNS, written by macpanel dns unlock", *lines]) + "\n")
     if doh:
         DOH_CONF.parent.mkdir(parents=True, exist_ok=True)
-        DOH_CONF.write_text("\n".join(["# managed by lab doh", *forward]) + "\n")
+        DOH_CONF.write_text("\n".join(["# managed by macpanel doh", *forward]) + "\n")
     else:
         DOH_CONF.unlink(missing_ok=True)
 
@@ -465,7 +465,7 @@ def unlock(runner):
 
 
 def removal(own=()):
-    """For `lab uninstall`: where the folder is, and the apply.sh arguments without encrypted DNS (own = the servers used before it).
+    """For `macpanel uninstall`: where the folder is, and the apply.sh arguments without encrypted DNS (own = the servers used before it).
     None = not locked."""
     if not locked():
         return None
@@ -515,7 +515,7 @@ def dns_cmd(a):
                 raise fail("sudo")
             if a.act == "lock":
                 lock(runner, a.reach)
-                print(f"OK: berkas dnsmasq terkunci (dnsmasq {version()}). Kembali ke cara lama: lab dns unlock")
+                print(f"OK: berkas dnsmasq terkunci (dnsmasq {version()}). Kembali ke cara lama: macpanel dns unlock")
             else:
                 unlock(runner)
                 print("OK: dnsmasq kembali memakai layanan dan berkas Homebrew")

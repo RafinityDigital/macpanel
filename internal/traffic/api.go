@@ -213,7 +213,7 @@ func WAFIP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 	a.Record(w, ss, a.ClientIP(r), "waf_ip", in.Action+" "+in.IP, a.Mutate(args, ""))
 }
 
-// What a value of each kind looks like. `lab waf` applies the same rules again.
+// What a value of each kind looks like. `macpanel waf` applies the same rules again.
 var (
 	uaRE      = regexp.MustCompile(`^[ -~]{3,120}$`)
 	pathRE    = regexp.MustCompile(`^/[^?#]{1,199}$`)

@@ -1,4 +1,4 @@
-"""The `lab public _run` process with a fake cloudflared (shell script). No network, launchd or nginx."""
+"""The `macpanel public _run` process with a fake cloudflared (shell script). No network, launchd or nginx."""
 
 import signal
 import time
@@ -10,7 +10,7 @@ from labcli import public
 
 def test_address_is_announced_when_all_log_lines_arrive_at_once(tmp_path, monkeypatch):
     """cloudflared prints the address and "Registered" close together and then goes silent. readline pulls everything into Python's buffer and returns one
-    line; select then waits for new output that never comes, so `lab public on` gave up although the tunnel was connected."""
+    line; select then waits for new output that never comes, so `macpanel public on` gave up although the tunnel was connected."""
     fake = tmp_path / "cloudflared"
     fake.write_text("#!/bin/sh\nprintf 'INF Requesting new quick Tunnel\\nINF |  https://contoh-uji.trycloudflare.com  |\\nINF Registered tunnel connection connIndex=0\\n'\nexec /bin/sleep 30\n")
     fake.chmod(0o755)

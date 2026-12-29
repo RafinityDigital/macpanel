@@ -1,4 +1,4 @@
-"""lab pkg: safe removal of Homebrew packages (eligibility, protected list from the code, Brewfile, brew argv) and autoremove."""
+"""macpanel pkg: safe removal of Homebrew packages (eligibility, protected list from the code, Brewfile, brew argv) and autoremove."""
 
 import os
 import re

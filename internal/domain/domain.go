@@ -1,4 +1,4 @@
-// Package domain: the global setting for the local domain suffix (.lab, .test, ...). The logic is in `lab domain`; only input validation, step-up, and the
+// Package domain: the global setting for the local domain suffix (.lab, .test, ...). The logic is in `macpanel domain`; only input validation, step-up, and the
 // actions that need the sudo password (dnsmasq and /etc/resolver) are here.
 package domain
 

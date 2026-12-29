@@ -237,7 +237,7 @@ func TestDeployKeyAnswersThePublicKeyIntact(t *testing.T) {
 	}
 }
 
-// DeployInfo is a typed copy of what `lab deploy info` prints: a field that is missing there never reaches the Deploy tab, and nothing else complains.
+// DeployInfo is a typed copy of what `macpanel deploy info` prints: a field that is missing there never reaches the Deploy tab, and nothing else complains.
 func TestDeployInfoPassesOnEveryField(t *testing.T) {
 	info := `{"site":"demo","dir":"/srv/www/demo","php":"8.4","laravel":true,"steps":[{"id":"git_pull","label":"git pull","on":true}],` +
 		`"git":{"branch":"main","commit":"a1b2c3d x","dirty":true,"remote":true,"host":"git.contoh.example","path":"tim/toko.git","ssh":true,"deploy_key":true,"key_lost":true}}`
@@ -252,8 +252,8 @@ func TestDeployInfoPassesOnEveryField(t *testing.T) {
 // The reason from `lab` (server not answering, not a Laravel project) must reach the screen, not "failed to read".
 func TestLabReasonsReachTheScreen(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in
-"deploy host") echo "lab: server SSH di git.contoh.example tidak menjawab; periksa alamatnya dan sambungan internet" >&2; exit 1;;
-"laravel status") echo "lab: situs ini bukan proyek Laravel yang dilayani PHP" >&2; exit 1;; esac`)
+"deploy host") echo "macpanel: server SSH di git.contoh.example tidak menjawab; periksa alamatnya dan sambungan internet" >&2; exit 1;;
+"laravel status") echo "macpanel: situs ini bukan proyek Laravel yang dilayani PHP" >&2; exit 1;; esac`)
 	if c, b := o.Post("/api/deploy/host/check", `{"host":"git.contoh.example"}`); c != 502 || !strings.Contains(b, "tidak menjawab") {
 		t.Errorf("%d %s", c, b)
 	}

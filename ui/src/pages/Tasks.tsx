@@ -16,7 +16,7 @@ import { useNoteExpire } from "../features/ui/useExpire";
 import { Alert, Card, Chip, ConfirmDialog, PageHead, State, TabPanel, Tabs, usePoll } from "../ui";
 import { useT } from "../i18n";
 
-/** Status from `lab worker|job list` for tasks that are stored switched off: paused, or restored from a backup and not turned on yet. */
+/** Status from `macpanel worker|job list` for tasks that are stored switched off: paused, or restored from a backup and not turned on yet. */
 const OFF = "nonaktif";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -28,6 +28,8 @@ interface Task {
   exit: string;
   schedule: string;
   cmd?: string;
+  /** Lines of its script that still call `lab`, the old name of macpanel; [0] = its command does. */
+  old_name?: number[];
 }
 
 export default function Tasks({ sub = "" }: { sub?: string }) {
@@ -124,8 +126,10 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
         setNote({ tone: "bad", text: errText(x) });
       }
     });
+  const old = tasks.filter((x) => x.old_name?.length).map((x) => t(x.old_name![0] ? "dev.task.old.lines" : "dev.task.old.cmd", { name: x.name, kind, lines: x.old_name!.join(", "), n: x.old_name!.length }));
   return (
     <>
+      {old.length > 0 && <Alert tone="warn">{t("dev.task.old", { list: old.join("; ") })}</Alert>}
       <Card>
         <State
           loading={loading && !data}

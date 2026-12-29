@@ -1,4 +1,4 @@
-"""lab laravel detect: detection of Laravel projects and suggestions for the scheduler cron / queue worker, hermetic (temporary folder)."""
+"""macpanel laravel detect: detection of Laravel projects and suggestions for the scheduler cron / queue worker, hermetic (temporary folder)."""
 
 import json
 import plistlib

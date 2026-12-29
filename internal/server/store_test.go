@@ -1307,7 +1307,7 @@ func TestRealSiteLifecycle(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "x")
 	home, _ := os.UserHomeDir()
 	a := o.App
-	a.LabBin, a.Home, a.SitesDir = "/opt/homebrew/bin/lab", home, home+"/MacPanel/server/nginx/sites"
+	a.LabBin, a.Home, a.SitesDir = "/opt/homebrew/bin/macpanel", home, home+"/MacPanel/server/nginx/sites"
 	a.NginxDir, a.CertDir, a.LogDir, a.ErrLog = home+"/MacPanel/server/nginx", "/opt/homebrew/etc/nginx/certs", "/opt/homebrew/var/log/nginx/sites", "/opt/homebrew/var/log/nginx/error.log"
 	a.Timeout = 90 * time.Second
 	dir := home + "/MacPanel/wwwroot/.paneltest/public"
@@ -1315,7 +1315,7 @@ func TestRealSiteLifecycle(t *testing.T) {
 	os.WriteFile(dir+"/index.html", []byte("PANELTEST-INDEX"), 0o644)
 	os.WriteFile(dir+"/.env", []byte("RAHASIA"), 0o644)
 	cleanup := func() {
-		exec.Command("/opt/homebrew/bin/lab", "site", "remove", "paneltest").Run()
+		exec.Command("/opt/homebrew/bin/macpanel", "site", "remove", "paneltest").Run()
 		os.RemoveAll(home + "/MacPanel/wwwroot/.paneltest")
 		os.Remove(a.LogDir + "/paneltest.log")
 	}

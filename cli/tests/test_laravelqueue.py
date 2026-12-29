@@ -1,4 +1,4 @@
-"""lab laravel queue: the same error once, only the log of the project itself, and only ids that can be a job."""
+"""macpanel laravel queue: the same error once, only the log of the project itself, and only ids that can be a job."""
 
 import json
 from types import SimpleNamespace

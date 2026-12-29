@@ -1,4 +1,4 @@
-"""lab worker / job: creating the launchd plist and validating it (without touching the real launchd)."""
+"""macpanel worker / job: creating the launchd plist and validating it (without touching the real launchd)."""
 
 from types import SimpleNamespace
 

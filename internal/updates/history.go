@@ -120,7 +120,7 @@ func versionsInLog(home string, now time.Time) []store.PanelVersion {
 
 // ---- the notes of a newer version
 
-// upstream: what `lab update panel --notes` says about the release branch, as the last check fetched it.
+// upstream: what `macpanel update panel --notes` says about the release branch, as the last check fetched it.
 type upstream struct {
 	OK      bool              `json:"ok"`
 	Version string            `json:"version"`

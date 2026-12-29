@@ -1,4 +1,4 @@
-"""lab sys net: Tailscale parser, internet measurement, DNS, and the combined snapshot."""
+"""macpanel sys net: Tailscale parser, internet measurement, DNS, and the combined snapshot."""
 
 import json
 import os

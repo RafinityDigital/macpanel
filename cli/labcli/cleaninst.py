@@ -1,4 +1,4 @@
-"""lab clean installers: find old installers (.dmg/.pkg/.mpkg/.iso/.xip) in Downloads and Desktop, then move them to the Trash.
+"""macpanel clean installers: find old installers (.dmg/.pkg/.mpkg/.iso/.xip) in Downloads and Desktop, then move them to the Trash.
 
 Safety principles:
 - Only two folders (Downloads, Desktop), depth 2 (direct files or one subfolder). Symlinks, hidden files and recently changed files are never included
@@ -87,10 +87,10 @@ def _unique(trash, name):
 
 
 def trash(ids, apply, home=None, now=None, history_path=None):
-    """A preview when apply=False. Returns the same form as `lab clean run`."""
+    """A preview when apply=False. Returns the same form as `macpanel clean run`."""
     home = Path(home or HOME)
     if not ids:
-        raise clean.CleanError("sebutkan id installer (lihat: lab clean installers scan)")
+        raise clean.CleanError("sebutkan id installer (lihat: macpanel clean installers scan)")
     fresh = {r["id"]: r for r in scan(home, now)["rows"]}
     items, skipped, total = [], [], 0
     dest_dir = home / ".Trash"

@@ -1,4 +1,4 @@
-"""lab clean agents: LaunchAgents of the user whose target program no longer exists ("orphaned").
+"""macpanel clean agents: LaunchAgents of the user whose target program no longer exists ("orphaned").
 
 Principles (fail-closed: not sure = not orphaned):
 - Only the user's ~/Library/LaunchAgents/*.plist. No sudo. LaunchDaemons and system folders are not touched.
@@ -98,11 +98,11 @@ def _bootout(label, runner=None):
 
 
 def act(action, ids, apply, home=None, now=None, runner=None, history_path=None):
-    """action: disable | trash. The answer has the same form as `lab clean run`."""
+    """action: disable | trash. The answer has the same form as `macpanel clean run`."""
     if action not in ("disable", "trash"):
         raise clean.CleanError("aksi tidak dikenal")
     if not ids:
-        raise clean.CleanError("sebutkan id (lihat: lab clean agents scan)")
+        raise clean.CleanError("sebutkan id (lihat: macpanel clean agents scan)")
     home = Path(home or HOME)
     base = _dir(home)
     fresh = {r["id"]: r for r in scan(home, now)["rows"]}

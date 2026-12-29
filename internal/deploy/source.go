@@ -18,7 +18,7 @@ var fingerprintRE = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
 
 // labMsg is the message from `lab`, which already names the cause and the next step; "" when it is empty or too long to show.
 func labMsg(out string) string {
-	msg := strings.TrimSpace(strings.TrimPrefix(core.Scrub(out), "lab:"))
+	msg, _ := core.CutName(core.Scrub(out))
 	if len(msg) > 300 {
 		return ""
 	}

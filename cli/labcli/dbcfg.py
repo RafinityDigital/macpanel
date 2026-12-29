@@ -1,4 +1,4 @@
-"""lab dbcfg: server settings of MariaDB/MySQL/Redis (in files of the panel, not in the original my.cnf)."""
+"""macpanel dbcfg: server settings of MariaDB/MySQL/Redis (in files of the panel, not in the original my.cnf)."""
 
 import json
 import os
@@ -99,7 +99,7 @@ def switched_off(eng):
 
 
 def restart_db(eng, svc):
-    """Restart a service according to its kind (MariaDB, and MySQL after `lab db switch` = launchd; the others = brew services)."""
+    """Restart a service according to its kind (MariaDB, and MySQL after `macpanel db switch` = launchd; the others = brew services)."""
     if eng == "mariadb":
         return restart_launchd(MARIADB_LABEL)
     if eng == "mysql" and dbver.service_kind("mysql") == "launchd":
@@ -111,7 +111,7 @@ def my_live(eng, k):
     root = {}
     f = HOME / ".config/macminiops/db.env"
     if not f.exists():
-        die(f"kredensial root database belum ada ({f}); pasang mesinnya di halaman Database, atau jalankan lab setup db mariadb|mysql|pgsql")
+        die(f"kredensial root database belum ada ({f}); pasang mesinnya di halaman Database, atau jalankan macpanel setup db mariadb|mysql|pgsql")
     for ln in f.read_text().splitlines():
         if "=" in ln and not ln.startswith("#"):
             a, b = ln.split("=", 1)
@@ -213,14 +213,14 @@ def dbcfg(a):
 
     if eng in DBPORT:
         slow = MARIADB_SLOW if eng == "mariadb" else MYSQL_SLOW
-        body = "# Managed by MacPanel (`lab dbcfg`). Do not edit.\n[mysqld]\n" + "".join(f"{k} = {v}\n" for k, v in cur.items())
+        body = "# Managed by MacPanel (`macpanel dbcfg`). Do not edit.\n[mysqld]\n" + "".join(f"{k} = {v}\n" for k, v in cur.items())
         if cur.get("slow_query_log") == "1":
             body += f"slow_query_log_file = {slow}\n"
         svc, port = ("mariadb", 3306) if eng == "mariadb" else (dbver.formula("mysql"), 3307)
         # my.cnf of MariaDB is only read through --defaults-file; make sure that its include folder is loaded
         main, line = (MARIADB_DIR / "my.cnf", f"!includedir {MARIADB_DIR}/my.cnf.d") if eng == "mariadb" else (None, "")
     else:
-        body = "# Managed by MacPanel (`lab dbcfg`). Do not edit.\n"
+        body = "# Managed by MacPanel (`macpanel dbcfg`). Do not edit.\n"
         for k, v in cur.items():
             if k == "save":
                 body += 'save ""\n' if v == "off" else "save 3600 1 300 100 60 10000\n"
@@ -249,5 +249,5 @@ def dbcfg(a):
     again = _restart(eng, svc)
     msg = f"{eng} tidak naik dengan pengaturan baru; dikembalikan" + (f" ({err})" if err else "")
     if again or not _answers(port):
-        msg += f". PERHATIAN: layanannya masih mati{f' ({again})' if again else ''}. Lihat lognya: lab service logs {eng}, lalu lab service start {eng}"
+        msg += f". PERHATIAN: layanannya masih mati{f' ({again})' if again else ''}. Lihat lognya: macpanel service logs {eng}, lalu macpanel service start {eng}"
     die(msg)

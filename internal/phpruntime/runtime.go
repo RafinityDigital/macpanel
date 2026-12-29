@@ -30,12 +30,12 @@ func ParseRuntime(out string) []RuntimeInfo {
 
 var versionRE = regexp.MustCompile(`^(latest|lts|[0-9]+(\.[0-9]+){0,2})$`)
 
-// noMise is the exit code of `lab runtime` when mise is not installed (NO_MISE in cli/labcli/runtime.py).
+// noMise is the exit code of `macpanel runtime` when mise is not installed (NO_MISE in cli/labcli/runtime.py).
 const noMise = 4
 
 // labError passes on a one-line reason from `lab`; any other output (a traceback, for example) becomes the general message.
 func labError(res core.Result, fallback string) string {
-	why, ok := strings.CutPrefix(strings.TrimSpace(res.Out), "lab: ")
+	why, ok := core.CutName(res.Out)
 	if !ok || strings.Contains(why, "\n") || len(why) > 400 {
 		return fallback
 	}

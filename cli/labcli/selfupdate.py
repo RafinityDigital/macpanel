@@ -1,4 +1,4 @@
-"""`lab update apply panel`: MacPanel updates itself. This part checks whether it can, then hands over to updater/run.py, which runs outside the panel."""
+"""`macpanel update apply panel`: MacPanel updates itself. This part checks whether it can, then hands over to updater/run.py, which runs outside the panel."""
 
 import json
 import os
@@ -115,7 +115,7 @@ def show(a):
     if not n["ok"]:
         print("MacPanel: tidak bisa diperiksa (dipasang tanpa git, atau tidak ada internet)")
     elif n["behind"]:
-        print(f"MacPanel {n['version']} -> {n['latest']}. Pasang: lab update apply panel")
+        print(f"MacPanel {n['version']} -> {n['latest']}. Pasang: macpanel update apply panel")
     else:
         print(f"MacPanel {n['version']}: terbaru")
     s = state()

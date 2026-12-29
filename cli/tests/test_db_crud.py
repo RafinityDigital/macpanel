@@ -198,7 +198,7 @@ ROOT = {"mariadb": "MARIADB_ROOT_PASSWORD", "mysql": "MYSQL_ROOT_PASSWORD", "pgs
 ACCOUNTS = {
     "mariadb-lab": ("mariadb", [("root", "localhost"), ("root", "127.0.0.1")]),
     "mariadb-brew": ("mariadb", [("root", "localhost")]),
-    "mysql-lab": ("mysql", [("root", "localhost"), ("root", "127.0.0.1")]),  # `lab setup db mysql` and `lab db switch` create both
+    "mysql-lab": ("mysql", [("root", "localhost"), ("root", "127.0.0.1")]),  # `macpanel setup db mysql` and `macpanel db switch` create both
     "mysql-brew": ("mysql", [("root", "localhost")]),
     "pgsql": ("pgsql", [("dev", "")]),
 }
@@ -320,7 +320,7 @@ def dumper(box, monkeypatch, body):
 
 
 def test_a_dump_that_is_cut_off_is_not_listed(box, monkeypatch, capsys):
-    """A truncated .sql.gz file used to have its valid name already, so it showed up as the newest dump and `lab db restore` picked it."""
+    """A truncated .sql.gz file used to have its valid name already, so it showed up as the newest dump and `macpanel db restore` picked it."""
     import gzip
 
     dumper(box, monkeypatch, "echo 'CREATE TABLE a (id int);'; echo 'INSERT INTO a VALUES (1);'")

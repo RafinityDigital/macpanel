@@ -1,4 +1,4 @@
-"""lab setup plan, db, redis, and mise: what is known before the download, what a failure halfway leaves, and the second attempt. Fake brew, lsof, and launchctl."""
+"""macpanel setup plan, db, redis, and mise: what is known before the download, what a failure halfway leaves, and the second attempt. Fake brew, lsof, and launchctl."""
 
 import fcntl
 import json
@@ -206,7 +206,7 @@ def test_our_own_server_still_starting_is_not_another_program(box, capsys):
     box.up = False
     assert box.run("db", engine="mariadb") == 1
     err = capsys.readouterr().err
-    assert "lab service logs mariadb" in err and "sedang dipakai" not in err and box.inits == 0
+    assert "macpanel service logs mariadb" in err and "sedang dipakai" not in err and box.inits == 0
 
 
 def test_running_it_twice_changes_nothing(box, capsys):
@@ -223,7 +223,7 @@ def test_redis_that_never_answers_points_to_its_log(box, capsys):
     box.up = False
     assert box.run("redis", "en") == 1
     err = capsys.readouterr().err
-    assert "step 2 of 2" in err and "lab service logs redis" in err
+    assert "step 2 of 2" in err and "macpanel service logs redis" in err
 
 
 def test_a_failed_brew_is_tried_again_then_reported(box, capsys):
@@ -429,7 +429,7 @@ def test_a_minimal_install_lists_what_is_missing_in_the_order_to_do_it(bare):
 def test_every_next_step_can_be_pasted_into_the_terminal(bare, monkeypatch, lang):
     monkeypatch.setattr(S, "LANG", lang)
     first = {r[0]: r[4].split()[0] for r in S.checks() if r[4]}
-    assert first["https"] == "brew" and set(first.values()) <= {"lab", "brew", "cd", "launchctl", "mkcert", "nginx", "sudo", "tail", str(S.OPS / "panel/panel")}, first
+    assert first["https"] == "brew" and set(first.values()) <= {"macpanel", "brew", "cd", "launchctl", "mkcert", "nginx", "sudo", "tail", str(S.OPS / "panel/panel")}, first
 
 
 def test_installed_parts_are_ticked_off(bare):
@@ -450,7 +450,7 @@ def test_a_stopped_database_is_fine_when_you_stopped_it_and_a_task_when_it_died(
     bare.add(dbver.formula("mysql"))
     (bare.tmp / "home/cred/db.env").write_text("MYSQL_ROOT_PASSWORD=rahasia-123\n")
     dead = bare.rows()["mysql"]
-    assert dead[1:3] == ("todo", False) and dead[4] == "lab service start mysql" and dead[5] == "terpasang, tetapi tidak menjawab"
+    assert dead[1:3] == ("todo", False) and dead[4] == "macpanel service start mysql" and dead[5] == "terpasang, tetapi tidak menjawab"
     bare.off.add("mysql")
     off = bare.rows()["mysql"]
     assert off[2] and off[5] == "terpasang, sedang dimatikan"
@@ -464,14 +464,14 @@ def test_every_check_speaks_the_chosen_language(bare, monkeypatch):
 
 
 def test_check_prints_reasons_and_leaves_optional_parts_out_of_the_todo_line(monkeypatch, capsys):
-    rows = [("panel", "must", True, "panel", "", ""), ("redis", "opt", False, "Redis", "lab setup redis", "opsional")]
+    rows = [("panel", "must", True, "panel", "", ""), ("redis", "opt", False, "Redis", "macpanel setup redis", "opsional")]
     monkeypatch.setattr(S, "checks", lambda w: rows)
     monkeypatch.setattr(S, "LANG", "id")
     assert S.check(types.SimpleNamespace(wait=0, json=False)) == 0
     out = capsys.readouterr().out
-    assert "  -     Redis (opsional)\n        -> lab setup redis" in out and "Baris ANDA" not in out
+    assert "  -     Redis (opsional)\n        -> macpanel setup redis" in out and "Baris ANDA" not in out
     S.check(types.SimpleNamespace(wait=0, json=True))
-    assert json.loads(capsys.readouterr().out)["checks"][1] == dict(id="redis", level="opt", ok=False, what="Redis", next="lab setup redis", why="opsional")
+    assert json.loads(capsys.readouterr().out)["checks"][1] == dict(id="redis", level="opt", ok=False, what="Redis", next="macpanel setup redis", why="opsional")
 
 
 def test_without_any_engine_the_error_names_the_page_that_installs_one(tmp_path, monkeypatch, capsys):
@@ -479,8 +479,8 @@ def test_without_any_engine_the_error_names_the_page_that_installs_one(tmp_path,
     with pytest.raises(dbcore.NoEngine):
         dbcore.load_root()
     said = capsys.readouterr().err.removeprefix("macpanel: ").strip()
-    assert said.endswith("pasang mesinnya di halaman Database, atau jalankan lab setup db mariadb|mysql|pgsql")
-    assert translate(said).endswith("install an engine on the Databases page, or run lab setup db mariadb|mysql|pgsql")
+    assert said.endswith("pasang mesinnya di halaman Database, atau jalankan macpanel setup db mariadb|mysql|pgsql")
+    assert translate(said).endswith("install an engine on the Databases page, or run macpanel setup db mariadb|mysql|pgsql")
 
 
 def test_only_known_parts_are_accepted():

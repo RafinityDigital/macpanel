@@ -6,7 +6,7 @@
 # Variables for tests: PGDATA, PG_LABEL, KICK (a command that replaces launchctl kickstart).
 PGDATA="${PGDATA:-/opt/homebrew/var/postgresql@17}"
 PG_LABEL="${PG_LABEL:-sh.brew.postgresql@17}"
-# The active version can change (`lab db switch`) after this agent was installed: follow the record, not the value from the installation.
+# The active version can change (`macpanel db switch`) after this agent was installed: follow the record, not the value from the installation.
 VER="$(sed -n 's/.*"pgsql": *"\([0-9]\{1,2\}\)".*/\1/p' "${MACPANEL_DB_VERSIONS:-$HOME/.config/macminiops/db-versions.json}" 2>/dev/null | head -n1)"
 case "$VER:$PGDATA:$PG_LABEL" in [0-9]*:*@[0-9]*:*@[0-9]*) PGDATA="${PGDATA%@*}@$VER"; PG_LABEL="${PG_LABEL%@*}@$VER";; esac
 F="$PGDATA/postmaster.pid"

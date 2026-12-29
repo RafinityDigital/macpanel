@@ -40,7 +40,7 @@ type rule struct {
 	sites []string
 }
 
-// listRules reads the IP list as `lab waf status` gives it.
+// listRules reads the IP list as `macpanel waf status` gives it.
 func listRules(ips any) []rule {
 	out := []rule{}
 	for _, m := range entries(ips) {

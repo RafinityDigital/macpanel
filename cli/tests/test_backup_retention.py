@@ -210,7 +210,7 @@ def test_a_damaged_schedule_file_can_be_saved_again(config, capsys):
 
 def test_a_truncated_plist_never_breaks_backup_commands(config, monkeypatch, tmp_path, capsys):
     """A truncated XML plist raises ExpatError, not ValueError. A single damaged plist in LaunchAgents used to make the whole configuration archive disappear
-    from the backup without a message, and `lab backup config get` (the Backup page) failed with a traceback."""
+    from the backup without a message, and `macpanel backup config get` (the Backup page) failed with a traceback."""
     from labcli import backupcatch, restore
 
     B.BK_PLIST.write_bytes(b"<?xml version")

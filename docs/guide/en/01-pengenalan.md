@@ -75,7 +75,7 @@ Everything lives under one root folder (default `~/MacPanel`, which can be chang
 | Folder | Contents |
 |---|---|
 | `wwwroot/<site>` | Files of each site |
-| `server/` | nginx configuration, the panel, the `lab` script, supporting apps |
+| `server/` | nginx configuration, the panel, the `macpanel` script, supporting apps |
 | `backup/` | Database dumps and backup archives |
 | `docs/` | The documentation shown in this menu |
 

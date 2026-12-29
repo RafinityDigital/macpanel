@@ -23,7 +23,7 @@ func SetWebrtc(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	setOnOff(a, w, r, ss, "webrtc_firefox", []string{"webrtc"}, []string{"firefox"})
 }
 
-// setOnOff runs `lab <pre> on|off <post>` from the body {"enabled": bool}, with step-up.
+// setOnOff runs `macpanel <pre> on|off <post>` from the body {"enabled": bool}, with step-up.
 func setOnOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session, audit string, pre, post []string) {
 	var in struct {
 		Enabled bool `json:"enabled"`

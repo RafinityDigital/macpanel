@@ -35,7 +35,7 @@ func tailnetInclude(a *core.App) string {
 	return "include " + filepath.Join(a.NginxDir, "snippets", "tailnet_only.conf") + ";"
 }
 
-// guardLines: word for word what `lab waf` puts at the end of a list of its own (NOTE_SERVER in cli/labcli/waf.py). The brackets make it a pattern: no error
+// guardLines: word for word what `macpanel waf` puts at the end of a list of its own (NOTE_SERVER in cli/labcli/waf.py). The brackets make it a pattern: no error
 // while the file does not exist.
 func guardLines(a *core.App) string {
 	return "# The log for the statistics, blocked addresses and request rules (`lab waf`).\ninclude " + filepath.Join(a.NginxDir, "guard") + "/server[.]conf;\n"
@@ -327,7 +327,7 @@ func Apply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		return
 	}
 	guard := guardLines(a)
-	if existed && !strings.Contains(old, guard) { // `lab waf` has not put it there yet; a site with this list may still have a line of its own, and nginx refuses two
+	if existed && !strings.Contains(old, guard) { // `macpanel waf` has not put it there yet; a site with this list may still have a line of its own, and nginx refuses two
 		guard = ""
 	}
 	content := Render(self, picked, guard)

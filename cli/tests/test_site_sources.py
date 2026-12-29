@@ -1,4 +1,4 @@
-"""Sites from a new folder, an existing folder and a git repository, and deleting the folder: the REAL `lab site ...` and `lab deploy key|host|use-key`
+"""Sites from a new folder, an existing folder and a git repository, and deleting the folder: the REAL `macpanel site ...` and `macpanel deploy key|host|use-key`
 in a sandbox (sitebox.py), with the real git against local repositories. git.contoh.example is rewritten to that folder; nothing touches the network."""
 
 import contextlib

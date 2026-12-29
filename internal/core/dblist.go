@@ -2,7 +2,7 @@ package core
 
 import "strings"
 
-// headerEngine recognizes the section headings of `lab db list`, with or without a version number ("MariaDB:", "MariaDB 11.8:", "PostgreSQL 17:"); versions are
+// headerEngine recognizes the section headings of `macpanel db list`, with or without a version number ("MariaDB:", "MariaDB 11.8:", "PostgreSQL 17:"); versions are
 // deliberately not hardcoded.
 func headerEngine(t string) string {
 	name := strings.TrimSuffix(t, ":")

@@ -13,7 +13,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Outgoing proxy sources (WARP, Tor, custom proxy, account or subscription through mihomo). Every action goes through `lab egress` (no sudo, no shell from a
+// Outgoing proxy sources (WARP, Tor, custom proxy, account or subscription through mihomo). Every action goes through `macpanel egress` (no sudo, no shell from a
 // string). The validation patterns are the same as in cli/labcli/proxysrc.py on purpose; both check (two layers).
 var (
 	SourceIDRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,19}$`)
@@ -22,7 +22,7 @@ var (
 	serverRE   = regexp.MustCompile(`^(?:auto|[0-9a-f]{12})$`)
 )
 
-// EgressKinds is kept the same as the choices of `lab egress add` by a test.
+// EgressKinds is kept the same as the choices of `macpanel egress add` by a test.
 var EgressKinds = []string{"tor", "custom", "proxy"}
 
 // Limit for pasted accounts: same as MAX_PASTE in cli/labcli/mihomo.py. The JSON body may be larger because newlines and quotes are escaped.
@@ -72,7 +72,7 @@ func tlsArgs(v string) ([]string, bool) {
 	return nil, false
 }
 
-// buildAddArgs validates the input and builds the arguments of `lab egress add`. Returns an error message when it is invalid.
+// buildAddArgs validates the input and builds the arguments of `macpanel egress add`. Returns an error message when it is invalid.
 func buildAddArgs(in addIn) ([]string, string) {
 	if in.ID != "" && !SourceIDRE.MatchString(in.ID) {
 		return nil, "id sumber tidak valid"

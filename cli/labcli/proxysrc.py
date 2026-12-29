@@ -482,7 +482,7 @@ def _serve_again(sid, port, run, sleep):
 def start_source(sid, run=None):
     reg = load()
     if sid == "warp":
-        raise SourceError("WARP dijalankan lewat `lab warp connect`")
+        raise SourceError("WARP dijalankan lewat `macpanel warp connect`")
     s = need(sid, reg)
     run = run or _run
     if s["kind"] == "proxy":
@@ -512,7 +512,7 @@ def start_source(sid, run=None):
 
 def stop_source(sid, run=None):
     if sid == "warp":
-        raise SourceError("WARP diputus lewat `lab warp disconnect`")
+        raise SourceError("WARP diputus lewat `macpanel warp disconnect`")
     reg = load()
     s = reg["sources"].get(sid)
     if not s:
@@ -832,7 +832,7 @@ def _login_stdin(a):
 
 
 def edit_cmd(a):
-    """`lab egress edit`: the name, and on request the configuration. The configuration goes first: if it is refused, the name does not change either."""
+    """`macpanel egress edit`: the name, and on request the configuration. The configuration goes first: if it is refused, the name does not change either."""
     s = need(a.id, load())
     if a.name is not None and a.name.strip():
         check_label(a.name, load(), a.id)

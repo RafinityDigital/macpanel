@@ -255,7 +255,7 @@ def test_foreign_tarball_hosts_are_left_alone():
 
 
 def test_purged_cache_is_downloaded_again(stack, tmp_path):
-    """`lab proxy purge` while the proxy runs (it always runs when enabled). A package downloaded before was then waited for forever: npm hung."""
+    """`macpanel proxy purge` while the proxy runs (it always runs when enabled). A package downloaded before was then waited for forever: npm hung."""
     up, _, base = stack(cuts=0)
     assert fetch(f"{base}/pk/-/pk-1.0.0.tgz") == BODY
     end = time.monotonic() + 10  # the client has every byte slightly before the proxy checks and renames the file

@@ -1,4 +1,4 @@
-"""`lab dbcfg set`: a valid value must be saved, and a failed one must really be rolled back. Redis and MariaDB are fakes: they read the configuration files
+"""`macpanel dbcfg set`: a valid value must be saved, and a failed one must really be rolled back. Redis and MariaDB are fakes: they read the configuration files
 that the code writes, refuse to start when such a file is damaged or its `include` is missing, and answer CONFIG GET like the real ones."""
 
 import json

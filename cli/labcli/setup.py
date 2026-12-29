@@ -1,21 +1,22 @@
-"""lab setup: complete an installation from scratch. Called by install.sh and safe to repeat.
+"""macpanel setup: complete an installation from scratch. Called by install.sh and safe to repeat.
 
-  lab setup check            check every part that the panel needs; exits 1 when the panel cannot be used
-  lab setup agents           backup and log rotation schedules (an old install.sh never installed them)
-  lab setup upgrade          release changes outside the panel binary: nginx timeout of the panel site, schedules through the panel, missed backup catch-up,
-                             the menu bar app where it is installed
-  lab setup certs            recreate site certificates whose files are missing (e.g. sites from a backup)
-  lab setup workers          put back the workers and cron that `lab uninstall --level 2` saved
-  lab setup plan PART        before installing one part: download size, disk space, port, and what is in the way; read-only
-  lab setup db ENGINE        install one database, create its root password, run it on loopback
-  lab setup redis            install Redis and run it on loopback
-  lab setup mise             install mise, the version manager for Node, Go, Python and pnpm
-  lab setup stack            PHP, database, Redis, Composer, Node/Python/Go; without --yes only a plan
+  macpanel setup check            check every part that the panel needs; exits 1 when the panel cannot be used
+  macpanel setup agents           backup and log rotation schedules (an old install.sh never installed them)
+  macpanel setup upgrade          release changes outside the panel binary: nginx timeout of the panel site, schedules through the panel, missed backup catch-up,
+                                  the menu bar app where it is installed
+  macpanel setup certs            recreate site certificates whose files are missing (e.g. sites from a backup)
+  macpanel setup workers          put back the workers and cron that `macpanel uninstall --level 2` saved
+  macpanel setup plan PART        before installing one part: download size, disk space, port, and what is in the way; read-only
+  macpanel setup db ENGINE        install one database, create its root password, run it on loopback
+  macpanel setup redis            install Redis and run it on loopback
+  macpanel setup mise             install mise, the version manager for Node, Go, Python and pnpm
+  macpanel setup stack            PHP, database, Redis, Composer, Node/Python/Go; without --yes only a plan
 
 Existing data is never overwritten. Does not use sudo; the steps that need sudo are only printed.
 MACPANEL_BREW_PREFIX is only for tests: it replaces /opt/homebrew and puts the fake commands in <prefix>/bin first.
 """
 
+import contextlib
 import json
 import os
 import plistlib
@@ -30,9 +31,9 @@ import time
 from collections import deque
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd, menubar, pkglock, preflight, public, undo, waf, worker
+from labcli import backup, backupcatch, dbver, launchd, menubar, oldname, phpdefault, pkglock, preflight, public, undo, waf, worker
 from labcli import dbswitch as sw
-from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROG, PROTECTED, ROOT, SITES, UID, phps, sh, stream, tld
+from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROG, PROTECTED, ROOT, SITES, UID, link_command, phps, sh, stream, tld
 from labcli.core import formula as php_formula
 from labcli.dbcore import CRED, write_env_file
 from labcli.preflight import port_open
@@ -42,7 +43,7 @@ FAKE = os.environ.get("MACPANEL_BREW_PREFIX")
 PREFIX = Path(FAKE or "/opt/homebrew")
 LAUNCH = HOME / "Library/LaunchAgents"
 LOGS = HOME / "Library/Logs"
-SAVED = OPS / "saved-agents"  # written by `lab uninstall --level 2`
+SAVED = OPS / "saved-agents"  # written by `macpanel uninstall --level 2`
 PANEL_LABEL = "com.macminiops.panel"
 LOGROTATE_LABEL = "com.macminiops.logrotate"
 PG_GUARD_LABEL = "com.macminiops.pg-guard"
@@ -221,7 +222,7 @@ def jobs_via_panel():
         pl = launchd.read_plist(path)
         old = pl.get("ProgramArguments") or []
         new = launchd.via_panel(job, old)
-        if new == old or not any(str(x).endswith(("/backup.sh", "/lab")) for x in old):
+        if new == old or not any(str(x).endswith(("/backup.sh", "/lab", "/macpanel")) for x in old):
             continue
         shutil.copy2(path, f"{path}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
         pl["ProgramArguments"] = new
@@ -263,7 +264,10 @@ def refresh_panel_jobs():
         if running:
             print(
                 "  "
-                + t(f"{label}: sedang berjalan, jadi tidak dimuat ulang. Sesudah selesai: lab setup upgrade", f"{label}: still running, so it was not reloaded. Once it finishes: lab setup upgrade")
+                + t(
+                    f"{label}: sedang berjalan, jadi tidak dimuat ulang. Sesudah selesai: macpanel setup upgrade",
+                    f"{label}: still running, so it was not reloaded. Once it finishes: macpanel setup upgrade",
+                )
             )
             continue
         r = launchd.reload_job(lc, f"gui/{UID}", label, path)
@@ -273,13 +277,46 @@ def refresh_panel_jobs():
         raise SetupError("launchctl " + "; ".join(failed))
 
 
+def shell_link():
+    """`macpanel` next to our own `lab`, for who updates with `make deploy`; install.sh makes both. A command of somebody else by that name is not hidden."""
+    old, new = PREFIX / "bin/lab", PREFIX / "bin/macpanel"
+    if oldname.is_ours(old) and os.path.exists(LABBIN) and os.path.samefile(LABBIN, old) and not os.path.lexists(new) and not shutil.which("macpanel"):
+        new.symlink_to(LABBIN)
+        print(f"  {new} -> {LABBIN}")
+
+
+def new_name():
+    """`lab` became `macpanel` in 1.10.0. What still starts under the old name keeps working, so nothing here stops the upgrade."""
+    with contextlib.suppress(OSError):  # the panel and the schedules use their own path
+        shell_link()
+    with contextlib.suppress(OSError):  # the old ones work the same
+        phpdefault.refresh_shims()
+    done, failed = oldname.Agents(lc, disabled, t).all(LAUNCH)
+    if done:
+        print("  " + t(f"kini dijalankan dengan nama macpanel: {', '.join(done)}", f"now started as macpanel: {', '.join(done)}"))
+    for label, why in failed:
+        print(
+            "PERINGATAN: "
+            + t(
+                f"{label} masih memakai nama lama dan tetap berjalan seperti sebelumnya (ulangi: macpanel setup upgrade): {reason(why)}",
+                f"{label} still uses the old name and keeps running as before (try again: macpanel setup upgrade): {reason(why)}",
+            )
+        )
+    for kind in ("worker", "job"):
+        for name, at in worker.old_name(kind).items():
+            where = t("perintahnya", "its command") if at == [0] else t("baris ", "line ") + ", ".join(map(str, at))
+            print("  " + t(f"{kind} '{name}' masih memanggil lab ({where}); ganti dengan macpanel", f"{kind} '{name}' still calls lab ({where}); change it to macpanel"))
+
+
 def upgrade():
     """Release changes that do not come with `go build`. Called by scripts/deploy.sh and install.sh; running it again changes nothing."""
+    link_command()
     panel_site()
     jobs_via_panel()
     if backup.BK_PLIST.exists():  # without a backup schedule there is nothing to catch up on
         ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
     refresh_panel_jobs()
+    new_name()
     why = menubar.refresh()
     if why:
         print(
@@ -291,7 +328,10 @@ def upgrade():
         print("PERINGATAN: " + t(f"statistik dan WAF situs belum bisa dipasang: {why}", f"site statistics and WAF could not be set up: {why}"))
     why = public.renew()
     if why:
-        print("PERINGATAN: " + t(f"alamat publik yang terbuka belum diperbarui (ulangi: lab nginx reload): {why}", f"the open public addresses were not updated (try again: lab nginx reload): {why}"))
+        print(
+            "PERINGATAN: "
+            + t(f"alamat publik yang terbuka belum diperbarui (ulangi: macpanel nginx reload): {why}", f"the open public addresses were not updated (try again: macpanel nginx reload): {why}")
+        )
     done = worker.record_all()
     if done:
         print("  " + t(f"riwayat dicatat untuk cron: {', '.join(done)}", f"history is now kept for cron jobs: {', '.join(done)}"))
@@ -392,7 +432,7 @@ def root_keys():
 
 
 def data_dir(eng, ver):
-    """The data folder that this version uses. After `lab db switch`, MySQL and MariaDB use a folder with a version suffix."""
+    """The data folder that this version uses. After `macpanel db switch`, MySQL and MariaDB use a folder with a version suffix."""
     switched = Path(f"{dbver.VAR}/{dbver.FORMULA[eng]}-{ver}")
     return switched if eng != "pgsql" and switched.exists() else Path(dbver.datadir(eng, ver))
 
@@ -530,8 +570,8 @@ def setup_db(eng, tries=60, sleep=time.sleep):
         sleep(1)
     raise SetupError(
         t(
-            f"{name} tidak menjawab di port {port}; lihat lognya: lab service logs {'postgresql' if eng == 'pgsql' else eng}",
-            f"{name} does not answer on port {port}; read its log: lab service logs {'postgresql' if eng == 'pgsql' else eng}",
+            f"{name} tidak menjawab di port {port}; lihat lognya: macpanel service logs {'postgresql' if eng == 'pgsql' else eng}",
+            f"{name} does not answer on port {port}; read its log: macpanel service logs {'postgresql' if eng == 'pgsql' else eng}",
         )
     )
 
@@ -672,7 +712,9 @@ def setup_redis(tries=30, sleep=time.sleep):
             print(t(f"OK: Redis berjalan di 127.0.0.1:{REDIS_PORT}", f"OK: Redis is running on 127.0.0.1:{REDIS_PORT}"))
             return
         sleep(1)
-    raise SetupError(t(f"Redis tidak menjawab di port {REDIS_PORT}; lihat lognya: lab service logs redis", f"Redis does not answer on port {REDIS_PORT}; read its log: lab service logs redis"))
+    raise SetupError(
+        t(f"Redis tidak menjawab di port {REDIS_PORT}; lihat lognya: macpanel service logs redis", f"Redis does not answer on port {REDIS_PORT}; read its log: macpanel service logs redis")
+    )
 
 
 def setup_mise(sleep=time.sleep):
@@ -818,16 +860,16 @@ def engine_rows(add):
     names = [e for e in dbver.DEFAULTS if set_up(e)]
     absent = t("opsional: hanya bila aplikasi Anda memakainya", "optional: only if your apps use it")
     rested = t("terpasang, sedang dimatikan", "installed, turned off")
-    add("database", "todo", names, t("mesin database", "a database engine"), f"lab setup db {next(iter(dbver.DEFAULTS))}")
-    engines = [(e, dbver.label(e), dbver.SERVICE_ID[e], e in names, lambda e=e: answers(e), f"lab setup db {e}") for e in dbver.DEFAULTS]
-    for id_, label, svc, here, up, setup_it in (*engines, ("redis", "Redis", "redis", have("redis"), redis_answers, "lab setup redis")):
+    add("database", "todo", names, t("mesin database", "a database engine"), f"macpanel setup db {next(iter(dbver.DEFAULTS))}")
+    engines = [(e, dbver.label(e), dbver.SERVICE_ID[e], e in names, lambda e=e: answers(e), f"macpanel setup db {e}") for e in dbver.DEFAULTS]
+    for id_, label, svc, here, up, setup_it in (*engines, ("redis", "Redis", "redis", have("redis"), redis_answers, "macpanel setup redis")):
         if not here:
             add(id_, "opt", False, label, setup_it, absent)
         elif up():
             add(id_, "todo", True, label)
         else:
             off = services.switched_off(services.BY_ID[svc])
-            add(id_, "todo", off, label, f"lab service start {svc}", rested if off else "")
+            add(id_, "todo", off, label, f"macpanel service start {svc}", rested if off else "")
 
 
 def own_sites():
@@ -899,24 +941,30 @@ def checks(wait=0, sleep=time.sleep):
     ca = caroot()
     trust = ["--cacert", str(ca)] if ca and ca.exists() else []
     code = http_code("--noproxy", "*", *trust, "--resolve", f"{host}:443:127.0.0.1", f"https://{host}/healthz")
-    add("https", "must", code == "200", f"https://{host} " + t("lewat nginx", "through nginx"), "brew services restart nginx; lab nginx test")
+    add("https", "must", code == "200", f"https://{host} " + t("lewat nginx", "through nginx"), "brew services restart nginx; macpanel nginx test")
     add("admin", "todo", users(), t("akun admin", "admin account"), f"{panel} user add <{t('nama', 'name')}>{lang}")
     trusted = ca and ca.exists() and sh([tool("security", "/usr/bin/security"), "verify-cert", "-c", str(ca)]).returncode == 0
-    add("php", "todo", any(have(php_formula(v, str(PREFIX / "opt"))) for v in phps(str(PREFIX / "opt"))), "PHP", f"lab php install {PHP_BASE[-1]}")
-    add("composer", "todo", (PREFIX / "bin/composer").exists(), "Composer", "lab composer install")
+    add("php", "todo", any(have(php_formula(v, str(PREFIX / "opt"))) for v in phps(str(PREFIX / "opt"))), "PHP", f"macpanel php install {PHP_BASE[-1]}")
+    add("composer", "todo", (PREFIX / "bin/composer").exists(), "Composer", "macpanel composer install")
     engine_rows(add)
     add("ca", "todo", trusted, t("sertifikat lokal di Mac ini", "local certificates on this Mac"), "mkcert -install")
     ip = dnscheck.system_lookup(host)
     add("dns", "todo", ip and (ip.startswith("127.") or ip in dnscheck.own_ips()), t(f"DNS untuk .{zone} di Mac ini", f"DNS for .{zone} on this Mac"), dns_command(zone))
-    add("site", "todo", own_sites(), t("situs pertama", "your first site"), f"lab site add <{t('nama', 'name')}> <folder>")
-    add("mise", "todo", (PREFIX / "bin/mise").exists(), t("mise (versi Node, Go, Python, pnpm)", "mise (Node, Go, Python, pnpm versions)"), "lab setup mise")
+    add("site", "todo", own_sites(), t("situs pertama", "your first site"), f"macpanel site add <{t('nama', 'name')}> <folder>")
+    add("mise", "todo", (PREFIX / "bin/mise").exists(), t("mise (versi Node, Go, Python, pnpm)", "mise (Node, Go, Python, pnpm versions)"), "macpanel setup mise")
     for label, what in ((backup.BK_LABEL, t("jadwal backup", "backup schedule")), (LOGROTATE_LABEL, t("rotasi log", "log rotation"))):
-        add(label.rsplit(".", 1)[1], "todo", (LAUNCH / f"{label}.plist").exists() and (disabled(label) or lc("print", f"gui/{UID}/{label}").returncode == 0), what, "lab setup agents")
+        add(label.rsplit(".", 1)[1], "todo", (LAUNCH / f"{label}.plist").exists() and (disabled(label) or lc("print", f"gui/{UID}/{label}").returncode == 0), what, "macpanel setup agents")
     dest = backupdest.read_dest()
-    add("backup_disk", "todo", dest["BACKUP_DIR"] or dest["OFFSITE_DIR"], t("backup ke disk lain", "backup to another disk"), 'lab backup loc set --loc "/Volumes/<disk>"')
-    add("backup_secrets", "todo", dest["AGE_RECIPIENT"], t("rahasia di dalam backup, terenkripsi", "secrets in the backup, encrypted"), "lab backup dest set --age-recipient age1...")
+    add("backup_disk", "todo", dest["BACKUP_DIR"] or dest["OFFSITE_DIR"], t("backup ke disk lain", "backup to another disk"), 'macpanel backup loc set --loc "/Volumes/<disk>"')
+    add("backup_secrets", "todo", dest["AGE_RECIPIENT"], t("rahasia di dalam backup, terenkripsi", "secrets in the backup, encrypted"), "macpanel backup dest set --age-recipient age1...")
     state = dnscheck.tailscale(zone)[0]
-    add("tailscale", "todo", state == "running", t("Tailscale (akses dari perangkat lain)", "Tailscale (access from other devices)"), "tailscale up" if state == "stopped" else "lab tailscale install")
+    add(
+        "tailscale",
+        "todo",
+        state == "running",
+        t("Tailscale (akses dari perangkat lain)", "Tailscale (access from other devices)"),
+        "tailscale up" if state == "stopped" else "macpanel tailscale install",
+    )
     return out
 
 
@@ -924,8 +972,8 @@ def dns_command(zone):
     from labcli.domain import RESOLVER_DIR
 
     if (RESOLVER_DIR / zone).exists():
-        return "lab sys dns"  # the resolver exists but does not answer: that command gives the diagnosis
-    return "lab dns lock"  # one password: the service on port 53 and /etc/resolver
+        return "macpanel sys dns"  # the resolver exists but does not answer: that command gives the diagnosis
+    return "macpanel dns lock"  # one password: the service on port 53 and /etc/resolver
 
 
 def check(a):
@@ -955,7 +1003,7 @@ def setup_cmd(a):
         if a.act not in parts:
             {"agents": agents, "certs": certs, "workers": workers, "upgrade": upgrade}[a.act]()
             return 0
-        # One lock with `lab update`, `lab pkg`, and automatic updates. Being asked to stop (the panel's time limit) raises SystemExit, so the temporary server
+        # One lock with `macpanel update`, `macpanel pkg`, and automatic updates. Being asked to stop (the panel's time limit) raises SystemExit, so the temporary server
         # and folder are cleaned up before leaving.
         with pkglock.try_hold(f"setup {a.act} {getattr(a, 'engine', '')}".strip()) as got, undo.stoppable():
             if not got:

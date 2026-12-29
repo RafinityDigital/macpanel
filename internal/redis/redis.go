@@ -37,7 +37,7 @@ func redisAdmin(w http.ResponseWriter, ss *store.Session) bool {
 // labError: a one-line refusal from `lab` (password does not match, Redis still loading data, not installed) as it is, because each needs a different action.
 // Other output (e.g. a traceback) is replaced by a general message.
 func labError(res core.Result, fallback string) string {
-	why, ok := strings.CutPrefix(strings.TrimSpace(res.Out), "lab: ")
+	why, ok := core.CutName(res.Out)
 	if !ok || res.Code != 1 || strings.Contains(why, "\n") || len(why) > 400 {
 		return fallback
 	}

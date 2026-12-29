@@ -1,4 +1,4 @@
-"""lab clean purge: delete node_modules / vendor of projects that are NOT active (they can be installed again from the lockfile).
+"""macpanel clean purge: delete node_modules / vendor of projects that are NOT active (they can be installed again from the lockfile).
 
 Safety principles (fail-closed: not sure = not offered):
 - Candidates are only folders named exactly `node_modules` (the parent has a package.json) or `vendor` (the parent has a composer.json), and the parent
@@ -206,10 +206,10 @@ def _rmtree(p):
 
 
 def purge(ids, apply, home=None, now=None, history_path=None, purge_path=None, **scan_kw):
-    """A preview when apply=False. The answer has the same form as `lab clean run`."""
+    """A preview when apply=False. The answer has the same form as `macpanel clean run`."""
     home = Path(os.path.realpath(home or HOME))
     if not ids:
-        raise clean.CleanError("sebutkan id (lihat: lab clean purge scan)")
+        raise clean.CleanError("sebutkan id (lihat: macpanel clean purge scan)")
     result, paths = _scan(home, now, **scan_kw)
     fresh = {r["id"]: r for r in result["rows"]}
     items, skipped, total = [], [], 0

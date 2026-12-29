@@ -24,7 +24,7 @@ const (
 	lostFrom   = 2 // samples in a row in which launchd does not know the task (it is reloaded in between when it is edited)
 )
 
-// Health: one task as `lab sys tasks` reports it.
+// Health: one task as `macpanel sys tasks` reports it.
 type Health struct {
 	Kind  string `json:"kind"`
 	Name  string `json:"name"`

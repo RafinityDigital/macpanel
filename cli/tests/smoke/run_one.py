@@ -1,4 +1,4 @@
-"""Run one lab command in the sandbox with a fake system. Called by test_smoke_all_commands.py.
+"""Run one macpanel command in the sandbox with a fake system. Called by test_smoke_all_commands.py.
 
 Every subprocess is replaced by a fake (rc=0, empty output), the network is blocked, and sleep is sped up. A second layer (sandbox-exec, set up by the caller)
 refuses writes outside the temporary folder and exec of other programs, so even a command that gets past the fakes cannot change the real system.
@@ -83,7 +83,7 @@ sys.stdin = open(os.devnull)  # input() prompt -> EOF, no waiting
 
 from labcli import cli  # noqa: E402
 
-sys.argv = ["lab", *sys.argv[1:]]
+sys.argv = ["macpanel", *sys.argv[1:]]
 try:
     cli.main()
 except SystemExit:

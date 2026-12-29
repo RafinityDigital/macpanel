@@ -1,4 +1,4 @@
-// The "Start here" card, Installation health, and the install dialog for databases, Redis, and mise. Item names and reasons come from `lab setup check`.
+// The "Start here" card, Installation health, and the install dialog for databases, Redis, and mise. Item names and reasons come from `macpanel setup check`.
 const setup: Record<string, string> = {
   "job.db_install": "Pasang {detail}",
   "job.setup_install": "Pasang {detail}",

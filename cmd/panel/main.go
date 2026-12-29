@@ -276,7 +276,7 @@ func main() {
 			fatal(tr("perintah tidak dikenal", "unknown command"))
 		}
 	case cmd == "check-conf":
-		// Used by `lab restore apply`: the site configuration from a backup is subject to the same rules as the configuration editor of the panel.
+		// Used by `macpanel restore apply`: the site configuration from a backup is subject to the same rules as the configuration editor of the panel.
 		if len(pos) != 1 || !core.SiteRE.MatchString(pos[0]) {
 			fatal(tr("pakai: panel check-conf <nama situs> < berkas.conf", "usage: panel check-conf <site name> < file.conf"))
 		}

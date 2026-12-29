@@ -1,4 +1,4 @@
-"""lab laravel queue: the failed jobs of a Laravel site, and its last errors grouped, so that they can be read and tried again without Terminal.
+"""macpanel laravel queue: the failed jobs of a Laravel site, and its last errors grouped, so that they can be read and tried again without Terminal.
 
 The project itself says which jobs failed (queue.php): they may be in its database, in another one, or somewhere else. Messages of an app can hold data of its
 visitors, so the panel shows this to admins only."""

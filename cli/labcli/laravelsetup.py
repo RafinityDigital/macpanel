@@ -1,4 +1,4 @@
-"""lab laravel status|setup: take a freshly cloned or copied Laravel project to the point where it opens.
+"""macpanel laravel status|setup: take a freshly cloned or copied Laravel project to the point where it opens.
 
 Every step looks before it acts, so running it again does no harm: an existing .env is not overwritten, a filled-in APP_KEY is not replaced, and
 DB_* values the owner filled in are left alone.

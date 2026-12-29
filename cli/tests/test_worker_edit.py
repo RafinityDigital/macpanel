@@ -1,4 +1,4 @@
-"""lab worker|job edit, disable, show, and `lab sys tasks`: an edit changes only what was asked, a failed one leaves everything as it was."""
+"""macpanel worker|job edit, disable, show, and `macpanel sys tasks`: an edit changes only what was asked, a failed one leaves everything as it was."""
 
 import json
 import plistlib

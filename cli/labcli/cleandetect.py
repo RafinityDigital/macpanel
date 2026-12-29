@@ -1,4 +1,4 @@
-"""Dynamic detection of app caches for `lab clean`: direct subfolders of ~/Library/Caches and ~/.cache.
+"""Dynamic detection of app caches for `macpanel clean`: direct subfolders of ~/Library/Caches and ~/.cache.
 
 Safety principles (stricter than the fixed catalog, because the content is unknown):
 - Only DIRECT SUBFOLDERS of those two roots, no symlinks, with a name that passes a strict pattern. No paths from input.

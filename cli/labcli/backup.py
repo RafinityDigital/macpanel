@@ -1,4 +1,4 @@
-"""lab backup: scheduled backup, list, extract, cleanup."""
+"""macpanel backup: scheduled backup, list, extract, cleanup."""
 
 import json
 import os
@@ -303,7 +303,7 @@ def bk_extras(a):
 
 
 def bk_default_plist():
-    """Daily schedule at 02:30. Installed by `lab setup agents`; it used to be made by hand, so a new installation had no automatic backup."""
+    """Daily schedule at 02:30. Installed by `macpanel setup agents`; it used to be made by hand, so a new installation had no automatic backup."""
     env = {"HOME": str(HOME), "PATH": ENV["PATH"]}
     if ROOT != HOME / "MacPanel":
         env["MACPANEL_HOME"] = str(ROOT)
@@ -376,7 +376,7 @@ def bk_config(a):
     if not en:
         # disable survives a reboot; the plist stays, so it can be turned on again
         sh(["/bin/launchctl", "disable", f"gui/{uid}/{BK_LABEL}"])
-        print("OK: backup otomatis DIMATIKAN. Backup manual (lab backup run) tetap bisa dijalankan.")
+        print("OK: backup otomatis DIMATIKAN. Backup manual (macpanel backup run) tetap bisa dijalankan.")
         return
     sh(["/bin/launchctl", "enable", f"gui/{uid}/{BK_LABEL}"])
     lc = lambda *a: sh(["/bin/launchctl", *a])

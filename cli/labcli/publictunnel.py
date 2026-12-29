@@ -135,7 +135,7 @@ def apply(routes, closing=False):
     new, old = render(D.load()["tunnel"], routes), text()
     if not Path(D.CLOUDFLARED).exists():
         if not closing:
-            return "Cloudflare Tunnel belum terpasang (lab app install cloudflared)"
+            return "Cloudflare Tunnel belum terpasang (macpanel app install cloudflared)"
         stop()  # a process can still run after its program was removed
         D.put("config.yml", new)
         return ""
@@ -173,7 +173,7 @@ def state():
     return {"running": True, "connected": None if n is None else n > 0, "sha": str(now.get("sha") or "")}
 
 
-# ---------------------------------------------------------------- the process (`lab public _tunnel`, run by launchd)
+# ---------------------------------------------------------------- the process (`macpanel public _tunnel`, run by launchd)
 
 
 class Child:

@@ -24,7 +24,7 @@ MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents
 - Untuk `Documents`, `Desktop`, dan `Downloads`, macOS bertanya sekali di layar Mac apakah panel boleh membacanya.
 - Folder yang dipindah atau diganti namanya ditandai **Tidak ikut**. Backup tetap berjalan dan menyebutnya di log.
 - Mengambilnya kembali: **Jelajahi** pada barisnya di daftar backup, lalu pilih **Folder tambahan**.
-- Dari Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/kerja`, `lab backup folders remove ~/Documents/kerja`.
+- Dari Terminal: `macpanel backup folders list`, `macpanel backup folders add ~/Documents/kerja`, `macpanel backup folders remove ~/Documents/kerja`.
 
 ## Uji pulih otomatis
 Checksum yang cocok hanya berarti berkasnya tidak berubah. Kartu **Uji pulih** di tab **Status** membuktikan lebih dari itu: backup dipulihkan sungguhan ke tempat sementara di Mac ini, isinya dihitung, lalu semuanya dibuang.
@@ -34,7 +34,7 @@ Checksum yang cocok hanya berarti berkasnya tidak berubah. Kartu **Uji pulih** d
 - Yang tidak bisa dibuktikan disebut apa adanya: arsip rahasia butuh kunci `age` milik Anda, dan dump aplikasi Docker hanya diperiksa keutuhannya.
 - Bila ada bagian yang gagal, muncul peringatan penting. Backup berikutnya langsung diuji lagi.
 - Butuh ruang kosong sementara sebesar isi backup. Bila kurang, atau disk backup terlepas di tengah jalan, uji berhenti dan alasannya tampil di kartu. Itu tidak dihitung sebagai backup yang gagal.
-- Dari Terminal: `lab restore drill`, dan `lab restore drill --every 14` untuk jaraknya (0 = mati).
+- Dari Terminal: `macpanel restore drill`, dan `macpanel restore drill --every 14` untuk jaraknya (0 = mati).
 
 ## Rahasia terenkripsi (opsional, sangat disarankan)
 Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya. Atur di halaman Backup, tab **Isi dan jadwal**, kartu **Rahasia di backup**:
@@ -49,7 +49,7 @@ Setelah aktif:
 - **Matikan**: backup berikutnya tidak memuat rahasia. Backup yang sudah ada tidak berubah.
 - **Memulihkan**: halaman **Pulihkan dari backup** menerima kunci privatnya. Dari Terminal: `age -d -i kunci-backup.txt secrets.tar.gz.age | tar -xzf - -C ~`.
 - Opsional: simpan juga salinan kunci privat di Keychain Mac agar pemulihan cepat, lalu baca lewat `security find-generic-password -s nama-layanan -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. Salinan di Keychain tidak menggantikan salinan offline: bila Mac rusak, Keychain ikut hilang.
-- Dari Terminal: `lab backup dest set --age-recipient age1...` (teks kosong mematikannya) dan `lab backup dest install-age`.
+- Dari Terminal: `macpanel backup dest set --age-recipient age1...` (teks kosong mematikannya) dan `macpanel backup dest install-age`.
 
 Tanpa kunci publik, langkah ini dilewati dengan pesan jelas di log; tidak ada rahasia yang disimpan dalam teks biasa.
 
@@ -60,25 +60,25 @@ Backup ditulis ke **satu lokasi** dalam satu waktu. Di tab **Isi dan jadwal**, k
 - **Format exFAT, FAT, dan NTFS tidak punya izin berkas.** Backup berisi dump database, jadi siapa pun yang mencolok disk itu ke komputer lain bisa membacanya. Panel memperingatkan format ini. APFS (sebaiknya terenkripsi) lebih aman.
 - Disk eksternal menyimpan backup di folder `macmini-backup/<tanggal-jam>/`. Panel menyusun backup di disk internal, menyalinnya ke disk, **memverifikasi checksum**, baru menganggapnya selesai.
 - **Nama disk bukan penanda.** Folder `macmini-backup` dibuat saat Anda memilih disk itu, dan backup hanya ditulis bila folder itu ada. Disk lain yang kebetulan bernama sama tidak akan ditulisi. Bila disknya baru diformat ulang, pilih lokasinya lagi (disk internal dulu, lalu disk itu).
-- **Disk dicabut**: barisnya tetap ada di daftar dengan label *Tidak ditemukan*, dan tombol Jelajahi/pilih dinonaktifkan. Ringkasan menampilkan peringatan lokasi tidak ditemukan. Saat jadwal tiba dan disk tidak ada, backup **dilewati dengan peringatan** (bukan gagal diam-diam) dan berjalan sendiri begitu disk dicolok, hanya bila memang sudah waktunya. `lab backup run` manual gagal dengan pesan jelas.
+- **Disk dicabut**: barisnya tetap ada di daftar dengan label *Tidak ditemukan*, dan tombol Jelajahi/pilih dinonaktifkan. Ringkasan menampilkan peringatan lokasi tidak ditemukan. Saat jadwal tiba dan disk tidak ada, backup **dilewati dengan peringatan** (bukan gagal diam-diam) dan berjalan sendiri begitu disk dicolok, hanya bila memang sudah waktunya. `macpanel backup run` manual gagal dengan pesan jelas.
 - **Mengganti lokasi** tidak memindahkan backup lama: backup lama tetap di tempatnya dan tetap tampil di daftar dengan lokasinya. Pilih backup lalu **Pindahkan ke lokasi yang dipakai** untuk membawanya: tiap backup disalin, checksum diverifikasi, baru aslinya dihapus (gagal verifikasi = aslinya tetap).
 - Backup yang sama bisa ada di dua disk. Tiap salinan punya barisnya sendiri, lalu dihapus atau dipindah sendiri-sendiri.
 - Retensi (jumlah dan umur) hanya berlaku di lokasi yang dipakai. Backup di lokasi lama tidak dipangkas otomatis; hapus manual bila perlu.
 - Memilih lokasi **mematikan salinan offsite lama** (di bawah): modelnya kini satu lokasi.
-- Dari Terminal: `lab backup loc list` (JSON), `lab backup loc set --loc internal` atau `--loc "/Volumes/<disk>"`, `lab backup loc move --names <tanggal-jam> ...`. Bila backup itu ada di dua disk, sebutkan salinan yang dimaksud: `--from` untuk memindah, `--loc` untuk `lab backup delete`. Disk lama yang tidak dipakai lagi: tombol **Hapus dari daftar** (atau `lab backup loc forget --loc "/Volumes/<disk>"`) menghapusnya dari daftar tanpa menyentuh isi disk; hanya untuk disk yang tidak terpasang dan bukan lokasi aktif.
+- Dari Terminal: `macpanel backup loc list` (JSON), `macpanel backup loc set --loc internal` atau `--loc "/Volumes/<disk>"`, `macpanel backup loc move --names <tanggal-jam> ...`. Bila backup itu ada di dua disk, sebutkan salinan yang dimaksud: `--from` untuk memindah, `--loc` untuk `macpanel backup delete`. Disk lama yang tidak dipakai lagi: tombol **Hapus dari daftar** (atau `macpanel backup loc forget --loc "/Volumes/<disk>"`) menghapusnya dari daftar tanpa menyentuh isi disk; hanya untuk disk yang tidak terpasang dan bukan lokasi aktif.
 
 ## Salinan offsite lama (disk eksternal)
 Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Memilih lokasi mematikan salinan offsite ini. Salinan di disk yang sama bukan backup sungguhan. Atur tujuan di disk eksternal:
 
-- `lab backup dest set --dir "/Volumes/<nama disk>/<folder>"` (folder harus sudah ada dan bisa ditulis).
-- Setiap backup lalu disalin ke `macmini-backup/<tanggal-jam>/` di disk itu, **diverifikasi dengan checksum**, dan jumlahnya mengikuti retensi lokal. `lab backup dest status` menampilkan hasil terakhir.
+- `macpanel backup dest set --dir "/Volumes/<nama disk>/<folder>"` (folder harus sudah ada dan bisa ditulis).
+- Setiap backup lalu disalin ke `macmini-backup/<tanggal-jam>/` di disk itu, **diverifikasi dengan checksum**, dan jumlahnya mengikuti retensi lokal. `macpanel backup dest status` menampilkan hasil terakhir.
 - Panel baru menyatakan offsite aman bila salinan terakhir lolos verifikasi, berumur kurang dari 14 hari, dan masih ada di disk. Bila disk belum dicolok atau penyalinan gagal, muncul **peringatan** di panel, bukan diam-diam.
 
 ## Jadwal dan retensi
 - Backup otomatis dijalankan oleh launchd. Di tab **Isi dan jadwal** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
 - Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login.
 - **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama yang tidak ikut. Nyalakan yang disebut di sana: mesin database di **Aplikasi**, aplikasi Docker di **Docker**. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
-- Dari Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
+- Dari Terminal: `macpanel backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `macpanel backup run` selalu menjalankan backup walau jadwal mati.
 - Retensi menurut jumlah arsip dan umurnya. Arsip terbaru tidak pernah dihapus, begitu juga arsip terakhir yang masih memuat sebuah mesin database atau database aplikasi Docker. Jadi selama sebuah database dibiarkan mati, jumlah arsip bisa melebihi batasnya. Selama mesin atau aplikasi itu masih terpasang, arsip tersebut juga tidak bisa dihapus manual sampai ada backup baru yang memuatnya.
 - **Backup sebelum pembaruan.** Memasang pembaruan membuat backup lebih dulu. Di daftar, backup itu berlabel **Sebelum pembaruan**. Jumlahnya dihitung sendiri: dua yang terbaru disimpan, jadi backup terjadwal dan backup manual tidak tergeser. Batas umur tetap berlaku. Backup ini juga tidak menggantikan backup terjadwal: jadwal tetap berjalan pada waktunya.
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam. Bila hanya ada backup sebelum pembaruan yang baru, peringatannya "Backup terjadwal terlambat".
@@ -102,7 +102,7 @@ Tab **Repo git** menampilkan proyek yang punya commit, perubahan, atau stash yan
 - Commit yang menunggu lebih dari 7 hari muncul di **Peringatan**. Untuk repo yang memang dibiarkan, tekan **Jangan ingatkan**.
 - **Hanya di Mac ini** berarti repo itu belum punya alamat server.
 - Mengirimnya tetap Anda lakukan sendiri, dengan `git push` atau dari editor.
-- Dari Terminal: `lab repos scan`.
+- Dari Terminal: `macpanel repos scan`.
 
 ### Mengembalikan satu situs atau database
 Untuk situs yang rusak atau data yang terhapus, di Mac yang sama:

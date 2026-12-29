@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from labcli import launchd
-from labcli.core import ENV, HOME, PROG, ROOT, active_tlds
+from labcli.core import ENV, HOME, LABBIN, PROG, active_tlds
 
 APP = "/Applications/Cloudflare WARP.app"
 CLI_CANDIDATES = ("/usr/local/bin/warp-cli", "/opt/homebrew/bin/warp-cli", APP + "/Contents/Resources/warp-cli")
@@ -38,7 +38,7 @@ MACOS_BYPASS = ("*.local", "169.254/16")  # macOS defaults
 
 def bypass_list():
     """Addresses that must not go through the system proxy: local, LAN, tailnet, and the .lab domain. Without this, Chrome/Safari cannot open panel.lab. Read
-    when used: the local domain suffix can change in the middle of a command (`lab domain set`)."""
+    when used: the local domain suffix can change in the middle of a command (`macpanel domain set`)."""
     return (*MACOS_BYPASS, *(f"*.{t}" for t in active_tlds()), "localhost", "127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "*.ts.net")
 
 
@@ -320,7 +320,7 @@ def warp_connect(run=None):
     if not info["registered"]:
         raise WarpError("WARP belum terdaftar (buka aplikasi WARP sekali untuk mendaftar)")
     if not info["mode_safe"]:
-        raise WarpError(f"mode saat ini '{info['mode_raw'] or info['mode']}' tidak aman: {UNSAFE_REASON}. Jalankan: lab warp mode proxy")
+        raise WarpError(f"mode saat ini '{info['mode_raw'] or info['mode']}' tidak aman: {UNSAFE_REASON}. Jalankan: macpanel warp mode proxy")
     if _full_is_ours():  # the mode may have been changed in the WARP app while All apps was on
         from labcli import warpfull
 
@@ -577,7 +577,7 @@ def sysproxy_on(run=None, state_path=None, wait=True, from_guard=False):
     if sid == "warp":
         info = warp_info(run)
         if info["state"] != "connected":
-            raise WarpError("WARP belum tersambung; sambungkan dulu (lab warp connect)")
+            raise WarpError("WARP belum tersambung; sambungkan dulu (macpanel warp connect)")
         if info["mode"] != "proxy":
             raise WarpError(f"proxy sistem hanya untuk mode 'proxy' (sekarang '{info['mode']}')")
         if not info["proxy_alive"]:
@@ -669,7 +669,7 @@ def sysproxy_off(run=None, state_path=None, only=None, keep_guard=False):
 def guard_plist():
     return {
         "Label": LABEL,
-        "ProgramArguments": [sys.executable, str(ROOT / "server/scripts/lab"), "warp", "guard"],
+        "ProgramArguments": [sys.executable, LABBIN, "warp", "guard"],
         "RunAtLoad": True,
         "StartInterval": GUARD_INTERVAL,
         "EnvironmentVariables": {"PATH": ENV["PATH"], "HOME": str(HOME)},
@@ -1067,7 +1067,7 @@ def _install_cmd(a):
         if runner.dry:
             print("DRY-RUN: tidak ada yang dijalankan atau diubah.")
         elif a.act == "install":
-            print("OK: WARP terpasang dan terdaftar, mode proxy. Belum tersambung. Langkah berikutnya: sambungkan dari panel atau `lab warp connect`;")
+            print("OK: WARP terpasang dan terdaftar, mode proxy. Belum tersambung. Langkah berikutnya: sambungkan dari panel atau `macpanel warp connect`;")
             print("    bila macOS meminta persetujuan (Pengaturan Sistem > Umum > Item Login & Ekstensi), setujui di layar Mac ini. Langkah:", ", ".join(steps))
         else:
             print("OK: WARP dicopot. Langkah:", ", ".join(steps))

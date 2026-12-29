@@ -44,10 +44,10 @@ func SysDriveCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store
 	core.WriteJSON(w, 200, raw)
 }
 
-// labMessage: the last error line from lab (without the "lab: " prefix), masked and limited in length.
+// labMessage: the last error line from lab (without its name in front), masked and limited in length.
 func labMessage(out, fallback string) string {
 	lines := strings.Split(strings.TrimSpace(core.Scrub(out)), "\n")
-	msg := strings.TrimPrefix(strings.TrimSpace(lines[len(lines)-1]), "lab: ")
+	msg, _ := core.CutName(lines[len(lines)-1])
 	if msg == "" {
 		return fallback
 	}

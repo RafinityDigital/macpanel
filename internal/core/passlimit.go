@@ -87,5 +87,5 @@ func ValidPassword(p string) bool {
 	return p != "" && len(p) <= 256 && !strings.ContainsAny(p, "\n\r\x00")
 }
 
-// ExitBadPassword: the exit code of `lab ... --password-stdin` when the sudo password is wrong.
+// ExitBadPassword: the exit code of `macpanel ... --password-stdin` when the sudo password is wrong.
 const ExitBadPassword = 3

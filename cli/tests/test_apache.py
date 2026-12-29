@@ -49,7 +49,7 @@ def test_without_apache_nothing_is_written(tmp_path, monkeypatch, capsys, act):
     monkeypatch.setattr(apache, "write_conf", lambda: pytest.fail("the configuration of a program that is not there was written"))
     with pytest.raises(SystemExit) as e:
         apache.apache(SimpleNamespace(act=act, name="shop", host="shop.lab", dir="/srv/shop", php=None))
-    assert e.value.code and "lab app install httpd" in f"{e.value.code}{capsys.readouterr().err}"
+    assert e.value.code and "macpanel app install httpd" in f"{e.value.code}{capsys.readouterr().err}"
 
 
 def test_site_add_rolls_back_when_config_invalid(tmp_path, monkeypatch):

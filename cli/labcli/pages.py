@@ -1,6 +1,6 @@
 """The pages that nginx shows itself: refused, not found, the app does not answer, maintenance, a paused site.
 
-This module only writes nginx code; `lab waf` puts it in guard/ together with its own rules, tests it, and loads it. Why the pages are text inside the
+This module only writes nginx code; `macpanel waf` puts it in guard/ together with its own rules, tests it, and loads it. Why the pages are text inside the
 configuration and not files: nginx refuses to send a file as the answer to a form (405), and an address that is blocked could not load a second file.
 
 What an app answers itself, such as the 404 page of Laravel, is never replaced: these pages are for errors that nginx makes."""
@@ -210,7 +210,7 @@ def http_lines(names, groups, sites, paused):
         ("fe80::/10", "lan"),
     ]
     c.lines += ["geo $mp_client $mp_near {", '    default "";', *(f"    {net} {who};" for net, who in near), "}"]
-    # The listener of `lab public` is for visitors: nobody is an owner there, whatever address a request claims to have.
+    # The listener of `macpanel public` is for visitors: nobody is an owner there, whatever address a request claims to have.
     inside = r"(?![^|]*\.public\.invalid\|)[^|]*\|"
     c.map("$mp_near|$server_name|$uri", "mp_peek", "", [(rf"~^own\|{inside}{re.escape(PEEK)}(?<mp_pk>{'|'.join(OWN_CODES)}|maint)$", "$mp_pk")])
     c.map("$mp_peek|$mp_near|$server_name|", "mp_aud", "", [(rf"~^\|own\|{inside}$", "own"), (rf"~^\|lan\|{inside}$", "lan")])

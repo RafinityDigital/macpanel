@@ -81,7 +81,7 @@ Everything lives under one root folder (default `~/MacPanel`, which can be chang
 | Folder | Contents |
 |---|---|
 | `wwwroot/<site>` | Files of each site |
-| `server/` | nginx configuration, the panel, the `lab` script, supporting apps |
+| `server/` | nginx configuration, the panel, the `macpanel` script, supporting apps |
 | `backup/` | Database dumps and backup archives |
 | `docs/` | The documentation shown in this menu |
 
@@ -208,7 +208,7 @@ To change it, press **Change suffix** and follow three steps:
 
 What happens: the old configuration is backed up, certificates are reissued, nginx and dnsmasq are rewritten, and the panel restarts briefly. During the **transition** the old and new names are served side by side so devices that are not ready are not locked out. If anything fails midway, every file is restored automatically.
 
-Once you are signed in at the new address and every device uses the new suffix, press **Finish** to switch the old name off. While the transition is unfinished, **Roll back** brings the old name back; if the panel does not open, run `lab domain rollback` in Terminal on the Mac. Settings you changed and sites you created during the transition are kept.
+Once you are signed in at the new address and every device uses the new suffix, press **Finish** to switch the old name off. While the transition is unfinished, **Roll back** brings the old name back; if the panel does not open, run `macpanel domain rollback` in Terminal on the Mac. Settings you changed and sites you created during the transition are kept.
 
 Not changed automatically, and reported at the end:
 
@@ -262,7 +262,7 @@ The **Queue** tab is there for Laravel sites:
 - Above the list it says how many jobs are waiting and which worker runs them. Without a worker no job runs; create one in **Workers and cron**.
 - With `QUEUE_CONNECTION=sync` there is no queue: jobs run right away while the page loads.
 - **Latest errors in the app log** lists the same error once and counts it, from the newest file in `storage/logs`.
-- From Terminal: `lab laravel queue show|retry|forget <site> [id]`.
+- From Terminal: `macpanel laravel queue show|retry|forget <site> [id]`.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 
@@ -406,7 +406,7 @@ The dialog names the download size (read from Homebrew), the disk space, the por
 
 The installation runs in the background and the engine shows as soon as it finishes. The root password is random. Existing data is not overwritten. If it stops midway, the message names the last step; press **Install** again to continue.
 
-From Terminal: `lab setup db mariadb` (also `mysql`, `pgsql`) and `lab setup redis`.
+From Terminal: `macpanel setup db mariadb` (also `mysql`, `pgsql`) and `macpanel setup redis`.
 
 ## Connecting from your app
 
@@ -429,9 +429,9 @@ Good to know:
 - The button is always available, but it still asks for re-verification and for you to type the target formula name. **Make a backup first** (Backups page), preferably to an external disk.
 - After the move, MySQL runs through launchd (`com.macminiops.mysql`), no longer through `brew services`.
 
-If MacPanel or the Mac stops in the middle of a version change, run `lab db recover` in Terminal. Without `--yes` it only diagnoses (stale lock, writes still frozen, service down, configuration pointing to the new version, leftover folders). With `--yes` it restores the old version without deleting anything. If the configuration already points to the new version and the service is **responding**, it deliberately changes nothing and asks for your decision, because automatically rolling back could lose writes made on the new version.
+If MacPanel or the Mac stops in the middle of a version change, run `macpanel db recover` in Terminal. Without `--yes` it only diagnoses (stale lock, writes still frozen, service down, configuration pointing to the new version, leftover folders). With `--yes` it restores the old version without deleting anything. If the configuration already points to the new version and the service is **responding**, it deliberately changes nothing and asks for your decision, because automatically rolling back could lose writes made on the new version.
 
-The terminal commands are in the lab commands chapter (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
+The terminal commands are in the macpanel commands chapter (`macpanel db versions`, `macpanel db upgrade`, `macpanel db rehearse`, `macpanel db switch`).
 
 ## Creating a database
 Go to the **Databases** menu, then **Create database**. The panel creates a database and a user with the same name, along with a random password. The password is stored in the project's credentials file and can only be viewed with the **Access** button after re-verification; optionally it is written to the `DB_*` keys in the project's `.env`.
@@ -485,13 +485,13 @@ The Redis browser on the Databases page lets you search and view keys, and delet
 Redis only listens on loopback, but other processes on the same machine can still use it if there is no password. To require a password, run this in Terminal:
 
 ```
-lab redis password status     # current state (does not show the password)
-lab redis password enable     # create a random password, set it in redis.conf, restart Redis
-lab redis password disable    # restore the original state
+macpanel redis password status     # current state (does not show the password)
+macpanel redis password enable     # create a random password, set it in redis.conf, restart Redis
+macpanel redis password disable    # restore the original state
 ```
 
 - The password is stored in `~/.config/macminiops/redis.env` (permissions 0600). View and copy it yourself from that file for apps or clients such as DBeaver; do not send it in chat.
-- `lab redis` and the browser in the panel use it automatically; the password never appears in process arguments.
+- `macpanel redis` and the browser in the panel use it automatically; the password never appears in process arguments.
 - Your apps that use Redis must be given that password (in Laravel: `REDIS_PASSWORD` in `.env`). Apps that do not use Redis (`array` cache, `sync` queue, `file` session) are not affected.
 - `enable` makes a timestamped backup of `redis.conf` and verifies that a connection without a password is rejected; if that fails, the configuration is restored automatically. Redis must be running, also for `disable`. If `redis.conf` already contains a `requirepass` that you set yourself, the command stops without changing anything.
 
@@ -507,7 +507,7 @@ Several PHP versions (8.2 and newer) can be installed side by side. Each site ch
 - **Web**: set per site (the FPM socket in its configuration). A summary appears on the **Default PHP version** card.
 - **Terminal (CLI)**: the `php` command picks a version through a shim, in this order: a `.php-version` file in that folder or above it, then the MacPanel site whose folder contains that folder (so it matches the web), then the **global default** set on that card.
 - Several versions stay installed side by side; only the `php` command picks one. Commands with a number, such as `php8.4`, always use that version.
-- Enable it once in Terminal: `lab php shims` (adds one PATH block to `~/.zshrc` with a backup; undo with `lab php shims --remove`). Then open a new terminal. Check with `lab php which`.
+- Enable it once in Terminal: `macpanel php shims` (adds one PATH block to `~/.zshrc` with a backup; undo with `macpanel php shims --remove`). Then open a new terminal. Check with `macpanel php which`.
 - Only interactive zsh terminals use the shim. Workers and cron jobs use the version you choose in their form; choose the same version as the site. Without a choice they use Homebrew's default `php`, as non-interactive scripts do.
 
 ### Managing one PHP version
@@ -523,7 +523,7 @@ Terminal limits (e.g. `memory_limit` for a large test suite) are set with an `.i
 ## Runtimes
 Node, pnpm, Go, and Python are managed by `mise`. This menu shows the installed versions and lets you install other versions or change the default. A version used by a project cannot be removed. Installation runs in the background; progress appears in the bottom-right corner.
 
-If `mise` is missing, this page shows one card with an **Install mise** button (from Terminal: `lab setup mise`). Once it is installed, a card for each runtime takes its place.
+If `mise` is missing, this page shows one card with an **Install mise** button (from Terminal: `macpanel setup mise`). Once it is installed, a card for each runtime takes its place.
 
 ## Workers and cron
 The **Workers and cron** menu replaces Supervisor and crontab, and runs on top of launchd.
@@ -572,7 +572,7 @@ MacPanel and `~/Developer` are always included. For another folder, for example 
 - For `Documents`, `Desktop` and `Downloads`, macOS asks once on the screen of the Mac whether the panel may read them.
 - A folder that was moved or renamed is marked **Not included**. The backup still runs and names it in the log.
 - To take it back: **Browse** on its row in the list of backups, then choose **Extra folders**.
-- From Terminal: `lab backup folders list`, `lab backup folders add ~/Documents/work`, `lab backup folders remove ~/Documents/work`.
+- From Terminal: `macpanel backup folders list`, `macpanel backup folders add ~/Documents/work`, `macpanel backup folders remove ~/Documents/work`.
 
 ## Automatic restore test
 A matching checksum only means that the files did not change. The **Restore test** card on the **Status** tab proves more: a backup is restored for real into a temporary place on this Mac, its contents are counted, and all of it is thrown away.
@@ -582,7 +582,7 @@ A matching checksum only means that the files did not change. The **Restore test
 - What cannot be proven is said as it is: the archive with secrets needs your own `age` key, and dumps of Docker apps are only checked for damage.
 - When a part fails, an important alert appears. The next backup is then tested right away.
 - It needs temporary free space as large as the contents of the backup. When there is not enough, or the backup disk is disconnected halfway, the test stops and the card says why. That does not count as a failed backup.
-- From Terminal: `lab restore drill`, and `lab restore drill --every 14` for the interval (0 = off).
+- From Terminal: `macpanel restore drill`, and `macpanel restore drill --every 14` for the interval (0 = off).
 
 ## Encrypted secrets (optional, strongly recommended)
 Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up on the Backups page, **Contents and schedule** tab, **Secrets in backups** card:
@@ -597,7 +597,7 @@ Once it is on:
 - **Turn off**: the next backup has no secrets. The backups you already have do not change.
 - **Restoring**: the **Restore from backup** page takes the private key. From Terminal: `age -d -i backup-key.txt secrets.tar.gz.age | tar -xzf - -C ~`.
 - Optional: also keep a copy of the private key in the Mac Keychain for quick restores, then read it with `security find-generic-password -s service-name -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. The Keychain copy does not replace the offline copy: if the Mac dies, the Keychain goes with it.
-- From Terminal: `lab backup dest set --age-recipient age1...` (an empty string turns it off) and `lab backup dest install-age`.
+- From Terminal: `macpanel backup dest set --age-recipient age1...` (an empty string turns it off) and `macpanel backup dest install-age`.
 
 Without a public key, this step is skipped with a clear message in the log; no secrets are stored in plain text.
 
@@ -608,25 +608,25 @@ Backups are written to **one location** at a time. In the **Contents and schedul
 - **exFAT, FAT, and NTFS have no file permissions.** Backups contain database dumps, so anyone who plugs that disk into another computer can read them. The panel warns about these formats. APFS (preferably encrypted) is safer.
 - An external disk keeps backups in `macmini-backup/<date-time>/`. The panel assembles a backup on the internal disk, copies it to the disk, **verifies the checksum**, and only then counts it as done.
 - **The disk name is not the marker.** The `macmini-backup` folder is created when you choose the disk, and backups are only written if that folder is there. Another disk that happens to have the same name is never written to. If the disk was reformatted, choose the location again (the internal disk first, then that disk).
-- **Disk unplugged**: its rows stay in the list labeled *Not found*, with Browse and select disabled. The overview shows a backup-location-not-found warning. If a scheduled backup is due while the disk is missing, it is **skipped with a warning** (not a silent failure) and runs by itself once the disk is plugged in, only if one is actually due. A manual `lab backup run` fails with a clear message.
+- **Disk unplugged**: its rows stay in the list labeled *Not found*, with Browse and select disabled. The overview shows a backup-location-not-found warning. If a scheduled backup is due while the disk is missing, it is **skipped with a warning** (not a silent failure) and runs by itself once the disk is plugged in, only if one is actually due. A manual `macpanel backup run` fails with a clear message.
 - **Changing the location** does not move old backups: they stay where they are and stay in the list with their location. Select backups and use **Move to the location in use** to bring them over: each backup is copied, its checksum is verified, and only then the original is deleted (failed verification = the original stays).
 - The same backup can be on two disks. Each copy has its own row, and is deleted or moved on its own.
 - Retention (count and age) only applies to the location in use. Backups at an old location are not pruned automatically; delete them by hand if needed.
 - Choosing a location **turns off the old offsite copy** (below): there is now one location.
-- From Terminal: `lab backup loc list` (JSON), `lab backup loc set --loc internal` or `--loc "/Volumes/<disk>"`, `lab backup loc move --names <date-time> ...`. When that backup is on two disks, say which copy you mean: `--from` to move it, `--loc` for `lab backup delete`. For an old disk you no longer use, the **Remove from list** button (or `lab backup loc forget --loc "/Volumes/<disk>"`) drops it from the list without touching the disk; only for a disk that is unplugged and not the location in use.
+- From Terminal: `macpanel backup loc list` (JSON), `macpanel backup loc set --loc internal` or `--loc "/Volumes/<disk>"`, `macpanel backup loc move --names <date-time> ...`. When that backup is on two disks, say which copy you mean: `--from` to move it, `--loc` for `macpanel backup delete`. For an old disk you no longer use, the **Remove from list** button (or `macpanel backup loc forget --loc "/Volumes/<disk>"`) drops it from the list without touching the disk; only for a disk that is unplugged and not the location in use.
 
 ## Old offsite copy (external disk)
 This section applies if you have not chosen a location in the **Backup location** card. Choosing a location turns this offsite copy off. A copy on the same disk is not a real backup. Set a destination on an external disk:
 
-- `lab backup dest set --dir "/Volumes/<disk name>/<folder>"` (the folder must already exist and be writable).
-- Each backup is then copied to `macmini-backup/<date-time>/` on that disk, **verified with a checksum**, and the number of copies follows the local retention. `lab backup dest status` shows the latest result.
+- `macpanel backup dest set --dir "/Volumes/<disk name>/<folder>"` (the folder must already exist and be writable).
+- Each backup is then copied to `macmini-backup/<date-time>/` on that disk, **verified with a checksum**, and the number of copies follows the local retention. `macpanel backup dest status` shows the latest result.
 - The panel only declares the offsite copy safe if the latest copy passed verification, is less than 14 days old, and is still on the disk. If the disk is not plugged in or the copy fails, a **warning** appears in the panel; it never fails silently.
 
 ## Schedule and retention
 - Automatic backups are run by launchd. In the **Contents and schedule** tab you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
 - A backup missed because the Mac was off is made up once, about five minutes after login.
 - **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of what is missing. Start what is named there: a database engine in **Apps**, a Docker app in **Docker**. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
-- From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
+- From Terminal: `macpanel backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `macpanel backup run` always runs a backup even if the schedule is off.
 - Retention is by number of archives and by age. The newest archive is never deleted, and neither is the last archive that still has a given database engine or the database of a Docker app. So while a database stays off, there can be more archives than the limit. As long as that engine or app is installed, that archive cannot be deleted by hand either until a newer backup has it.
 - **Backups before an update.** Installing an update makes a backup first. In the list it is labeled **Before an update**. These are counted separately: the latest two are kept, so they do not push out scheduled and manual backups. The age limit still applies. They do not replace a scheduled backup either: the schedule runs at its usual time.
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours. When the only recent backup is one made before an update, the warning is "The scheduled backup is late".
@@ -650,7 +650,7 @@ The **Git repositories** tab lists projects with commits, changes or stashes tha
 - Commits that wait longer than 7 days show up in **Alerts**. For a repository you leave alone on purpose, press **Do not remind**.
 - **Only on this Mac** means the repository has no server address yet.
 - Sending them stays up to you, with `git push` or from your editor.
-- From Terminal: `lab repos scan`.
+- From Terminal: `macpanel repos scan`.
 
 ### Taking one site or database back
 For a site that broke or data that was deleted, on the same Mac:
@@ -715,7 +715,7 @@ The **Install** button installs the app. Those with a web page are opened throug
 ### Apache for sites that need .htaccess
 Install **Apache** from the Web server tab, then start it. Apache listens only on `127.0.0.1:8080` and cannot be reached from the network; nginx still handles HTTPS and the private-network restriction. Once it is running, tick **Serve with Apache** when adding a PHP or static site (**Websites > Add site**). That site appears with the Apache type and its own filter tab.
 
-Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory listing is disabled). Advanced per-site settings (rewrite rules, aliases) are not yet available from the panel for this type, and WordPress is still served by nginx. Terminal commands: `lab app install httpd`, `lab service start httpd`, `lab site add <name> <folder> --apache`.
+Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory listing is disabled). Advanced per-site settings (rewrite rules, aliases) are not yet available from the panel for this type, and WordPress is still served by nginx. Terminal commands: `macpanel app install httpd`, `macpanel service start httpd`, `macpanel site add <name> <folder> --apache`.
 
 ## Cloudflare Tunnel (optional)
 `cloudflared` is installed from Homebrew through the Apps page. Nothing is open after that: public access is turned on per site in the **Public** tab, with a temporary address or a permanent address on your own domain (see the Websites chapter). The "Running" status means at least one tunnel is active. **Stop** closes all public access at once, including permanent addresses and the GitHub webhook, so each site has to be opened again afterwards. Removing the app also closes everything.
@@ -751,16 +751,16 @@ Removal requires re-verification and typing the app name. The app's user data is
 If your network often interrupts large downloads (symptom: npm/pnpm installs fail with `ECONNRESET`, for example when installing a Next.js project), turn on the local proxy that resumes downloads from the point of interruption:
 
 ```
-lab proxy enable     # turn on (LaunchAgent, 127.0.0.1:4873 only)
-lab proxy status     # state and cache contents
-lab proxy disable    # turn off; cache is kept
-lab proxy purge      # delete the cache
+macpanel proxy enable     # turn on (LaunchAgent, 127.0.0.1:4873 only)
+macpanel proxy status     # state and cache contents
+macpanel proxy disable    # turn off; cache is kept
+macpanel proxy purge      # delete the cache
 ```
 
-- It is used only by project installs started from the panel/`lab` (Next.js and similar) while the proxy is active and healthy; if the proxy is off, installs go straight to the registry as usual.
+- It is used only by project installs started from the panel/`macpanel` (Next.js and similar) while the proxy is active and healthy; if the proxy is off, installs go straight to the registry as usual.
 - It is not a general-purpose proxy: GET only, npm package paths only, official npm registry only. Files are checked against the registry's SHA-512 integrity value before they are considered complete.
 - An interrupted download keeps going in the background; the next attempt uses the result immediately. The cache is stored in `~/.cache/macpanel/regproxy` (old files are pruned automatically).
-- Projects outside `lab` (where you run `npm install` yourself) can use it with `npm_config_registry=http://127.0.0.1:4873/`.
+- Projects outside `macpanel` (where you run `npm install` yourself) can use it with `npm_config_registry=http://127.0.0.1:4873/`.
 
 ## The `.lab` domain
 dnsmasq answers every `*.lab` name with this Mac's private-network address, and nginx serves HTTPS using a local certificate (mkcert). Client devices need to trust that local CA and use this Mac as DNS for `.lab` domains (in Tailscale: Split DNS). The steps for iPhone and iPad are in the Websites chapter; the DNS check is under **System > DNS**.
@@ -918,10 +918,10 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 - **SSH (port 22)** is listed too. No rule blocks it from the home network, and that is intentional; what protects it is login with a key. The **SSH login** card in the same tab shows whether passwords, root, and interactive codes are refused.
 - **Marked as intended**: services that are intentionally open (for example nginx, which answers but rejects devices outside your Tailscale) are recorded by process name and port. **Mark as intended** adds one, **Remove mark** deletes it. This only changes the alert; it does not close the port; to close it, press **Block** on its row or bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
 - **Limits to be aware of**: process names are only visible for services owned by this user. System-owned services (for example SSH and Screen Sharing) are found from connections to ports 1 through 1024 plus a few important ports, and their names are guessed from the port number. System-owned ports above 1024 are not found. This check sends short connections to those ports every 5 minutes, which may be recorded in the related services' logs.
-- From Terminal: `lab sys exposure` shows the raw result (JSON).
+- From Terminal: `macpanel sys exposure` shows the raw result (JSON).
 - **Blocking a port from the home network**: press **Block** on the service's row and approve. The row changes to "Blocked" once the rule is in effect. For another port, or to block Tailscale devices too, use **Add rule** in the **Blocked ports** card. **Remove rule** opens it again.
-- **Firewall helper**: the panel does not hold root privileges, so it uses a small helper that is installed once. Install it from that card with the Mac login password (used once, not stored or recorded) or with `lab firewall install` in Terminal. While the helper is missing or the packet filter (pf) is off, **Block** is disabled and the reason is written under the table. **Remove helper and all rules** removes it without the Mac password.
-- **Rule status**: "In effect" means the helper read the rule from the running firewall; "Not in effect" means the rule is written but the port is open (run `lab firewall install` to put it back); "Not verified" means the helper isn't answering. The final proof is still to test from another device on the same Wi-Fi.
+- **Firewall helper**: the panel does not hold root privileges, so it uses a small helper that is installed once. Install it from that card with the Mac login password (used once, not stored or recorded) or with `macpanel firewall install` in Terminal. While the helper is missing or the packet filter (pf) is off, **Block** is disabled and the reason is written under the table. **Remove helper and all rules** removes it without the Mac password.
+- **Rule status**: "In effect" means the helper read the rule from the running firewall; "Not in effect" means the rule is written but the port is open (run `macpanel firewall install` to put it back); "Not verified" means the helper isn't answering. The final proof is still to test from another device on the same Wi-Fi.
 
 ## System page
 | Tab | Contents |
@@ -947,7 +947,7 @@ The first card, **.lab addresses**, checks two paths separately, because either 
 - **On this Mac**: the local resolver (port 5354) answers `.lab` names with `127.0.0.1`, so they work without internet or Tailscale. Without the local resolver, the tab checks the server macOS actually uses.
 - **On Tailscale devices**: phones and laptops get this Mac's Tailscale address from dnsmasq. The tab checks the dnsmasq answer and the Tailscale split DNS setting. Without Tailscale the row says "Not installed"; that is not a fault.
 
-Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal. What the panel can do itself points to the **dnsmasq files** card below it. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `lab sys dns`.
+Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal. What the panel can do itself points to the **dnsmasq files** card below it. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From Terminal: `macpanel sys dns`.
 
 The second card, **dnsmasq files**, decides who can change dnsmasq, the program that answers `.lab` names. It runs as root, while the Homebrew folder it comes from can be changed by any program in your account.
 
@@ -956,21 +956,21 @@ The second card, **dnsmasq files**, decides who can change dnsmasq, the program 
 - **Change who is answered** opens or closes dnsmasq for your Tailscale devices.
 - **Go back to the Homebrew way** uses the Homebrew service and files again.
 
-A configuration with an option MacPanel does not know is not locked: the line is named, and nothing is changed. The commands are in the `lab dns` section of the lab commands chapter.
+A configuration with an option MacPanel does not know is not locked: the line is named, and nothing is changed. The commands are in the `macpanel dns` section of the macpanel commands chapter.
 
 The third card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
 
 ### The Processes tab
 The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, port) and filtered to **Can be stopped**. Development processes show their project folder name and the ports they opened, so several `node` or `python` rows can be told apart. Only the folder name is shown, never the full path or the command arguments.
 
-The **Stop** button (SIGTERM, after retyping the process name) is only there for your own development processes such as node, php and python. Processes kept alive by launchd, children of panel or Homebrew services, and programs inside another app's bundle can't be stopped here; all of these conditions are checked again right before the signal is sent. From Terminal: `lab sys procs` (top 40) or `lab sys procs --all`.
+The **Stop** button (SIGTERM, after retyping the process name) is only there for your own development processes such as node, php and python. Processes kept alive by launchd, children of panel or Homebrew services, and programs inside another app's bundle can't be stopped here; all of these conditions are checked again right before the signal is sent. From Terminal: `macpanel sys procs` (top 40) or `macpanel sys procs --all`.
 
 ### The Disk space tab
 At the top of this tab you choose *All disks*, *Internal*, or one of the external disks that are mounted now:
 
-- **All disks**: usage of every disk (internal, external, network), whether it is an SSD or HDD, and its almost-full status. **View contents**, or **View contents and clean up** for the internal disk, opens that disk. Disks that were analyzed before but are not mounted now are named. macOS system volumes are hidden. From Terminal: `lab sys volumes`.
-- **Internal**: folder usage on the Mac and cleanup. Click a folder name to see what is in it: the size of each part, when it last changed, and for apps when they were last opened. **Look in the home folder** starts at `~`. This page only counts, deletes nothing, and is for admins only. A `≥` means that macOS refused part of it or time ran out. From Terminal: `lab sys folder <folder>`.
-- **An external disk**: a **Folders** tab (usage of each top-level folder and its share of used space) and a **Large files** tab (200 MB and up, searchable, the path can be copied). The contents are analyzed in the background with **Analyze now** (3 minutes at most) and the result is saved. The panel only reads; if time runs out the result is marked incomplete. Network disks and disk images are not scanned. From Terminal: `lab sys vol scan /Volumes/<name>` and `lab sys vol last`.
+- **All disks**: usage of every disk (internal, external, network), whether it is an SSD or HDD, and its almost-full status. **View contents**, or **View contents and clean up** for the internal disk, opens that disk. Disks that were analyzed before but are not mounted now are named. macOS system volumes are hidden. From Terminal: `macpanel sys volumes`.
+- **Internal**: folder usage on the Mac and cleanup. Click a folder name to see what is in it: the size of each part, when it last changed, and for apps when they were last opened. **Look in the home folder** starts at `~`. This page only counts, deletes nothing, and is for admins only. A `≥` means that macOS refused part of it or time ran out. From Terminal: `macpanel sys folder <folder>`.
+- **An external disk**: a **Folders** tab (usage of each top-level folder and its share of used space) and a **Large files** tab (200 MB and up, searchable, the path can be copied). The contents are analyzed in the background with **Analyze now** (3 minutes at most) and the result is saved. The panel only reads; if time runs out the result is marked incomplete. Network disks and disk images are not scanned. From Terminal: `macpanel sys vol scan /Volumes/<name>` and `macpanel sys vol last`.
 
 #### Cleaning up the internal disk
 **Analyze again** scans everything at once.
@@ -985,7 +985,7 @@ At the top of this tab you choose *All disks*, *Internal*, or one of the externa
 - **If the disk is in use**: the panel refuses to release a disk that holds the data of a running Docker (Colima) or that a backup is being written to; neither can be forced. If apps still have files open on it, their names are shown; you can still release the disk by ticking *Unmount even though it is in use* and typing `force`. Only this user's processes are checked, so macOS may still refuse when a system process (for example Spotlight) is using the disk; try again a moment later.
 - **Eject a disk image**: a `.dmg` that is still mounted after installing an app has an **Eject** button. The volume disappears from Finder, but the `.dmg` file is not deleted. If an app from that disk image is still open, its name is shown; close it first. Disk images that the system or an app mounts outside `/Volumes` get no button.
 
-Unmounting and ejecting require password re-verification, run as a background job, and are recorded in Activity. From Terminal: `lab sys drive list|check|mount|unmount|eject`.
+Unmounting and ejecting require password re-verification, run as a background job, and are recorded in Activity. From Terminal: `macpanel sys drive list|check|mount|unmount|eject`.
 
 ### The Memory tab
 This tab says in one sentence whether there is enough memory (using macOS memory pressure), then lists the biggest users and the services you can stop.
@@ -996,7 +996,7 @@ Swap and who holds it are at the bottom. A small amount of swap is one line. Abo
 - **Your own apps** get advice to close them if unused, without a button.
 - **macOS processes** (such as WindowServer, Finder, kernel_task) are marked "Part of macOS, leave it". Root background processes outside macOS (such as a VPN) are marked "System background process, leave it".
 
-macOS can't be forced to empty swap: it is freed when the owning process quits or restarts. Leftover swap while RAM is free does not slow the Mac down. From Terminal: `lab mem swap`.
+macOS can't be forced to empty swap: it is freed when the owning process quits or restarts. Leftover swap while RAM is free does not slow the Mac down. From Terminal: `macpanel mem swap`.
 
 ### The Packages tab
 The tab opens on packages that were **Installed directly**. Libraries and other packages that came along because something needs them are under **All**. Other filters: **Has update**, **Can be removed**, **Held** (packages whose version is locked), then one per type. When a search only matches outside the active filter, a **Search all packages** button appears.
@@ -1004,7 +1004,7 @@ The tab opens on packages that were **Installed directly**. Libraries and other 
 - **Update to ...** opens the Updates page on that package; the update itself is run there.
 - Mac apps (casks) are not updated by the panel. Their row only names the available version, and **Details** has a `brew upgrade --cask <name>` command to copy.
 - **Details** also has the website, every package that uses it, and what *Held* means.
-- The list is kept for 30 minutes. **Check again** reads Homebrew again, for example after installing something from a terminal; **Reload** in the top bar only fetches the kept result. From Terminal: `lab update inventory`.
+- The list is kept for 30 minutes. **Check again** reads Homebrew again, for example after installing something from a terminal; **Reload** in the top bar only fetches the kept result. From Terminal: `macpanel update inventory`.
 
 #### Removing packages
 The **Action** column of each row shows one of three things:
@@ -1019,7 +1019,7 @@ Before removing, the panel shows a preview: the package removed, about how much 
 
 Libraries are not removed one by one. The **Clean up unused libraries (N)** button is always there and becomes active when some libraries are no longer used. It shows the list and sizes, then runs `brew autoremove` after confirmation (type `autoremove`). If the list contains a package MacPanel uses, the cleanup is refused. If installed packages use those libraries, they are checked with `brew linkage --test` afterwards.
 
-From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
+From Terminal: `macpanel pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `macpanel pkg autoremove` works the same way.
 
 ## Updates
 The **Updates** page has four tabs: **Available**, **Package security**, **Support dates**, and **MacPanel version**.
@@ -1061,7 +1061,7 @@ After the update:
 
 Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and the Netdata config in `/opt/homebrew/etc` stay yours (Homebrew writes `.default` examples). The default PHP-FPM `www.conf` that Homebrew restores is disabled automatically; Apache uses its own config outside the Homebrew folder.
 
-From Terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
+From Terminal: `macpanel update check`, `macpanel update plan <target>` (plan, read-only), `macpanel update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
 
@@ -1076,7 +1076,7 @@ The **Package security** tab compares the composer, npm and pnpm packages of eve
 - The check runs every week and can be turned off. Package names and versions are sent to Packagist and the npm registry, from a copy of the lock file in a temporary folder. Code, `.env` and the scripts of the project are not touched, and a registry address set by the project is not contacted. Private packages of composer and npm are taken out first, so their names are not sent and they are not checked; with pnpm they cannot be told apart, so their names are included.
 - Without internet, the last result stays, with its date.
 
-From Terminal: `lab audit list` and `lab audit scan`.
+From Terminal: `macpanel audit list` and `macpanel audit scan`.
 
 ### Support dates
 The **Support dates** tab says until when the versions of PHP, Node, Python, Go, the databases, Redis and Laravel on this Mac get security fixes, and what uses them. An alert appears 30 days before a version in use reaches its end; Laravel is only shown on this tab.
@@ -1098,7 +1098,7 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 - **No internet.** It tries again every 15 minutes for about 12 hours of awake time, then waits for the next scheduled run.
 - **Notifications.** One summary per run through phone notifications if you turned them on, whatever alert level is chosen there. The same updates are not reported twice.
 
-The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.
+The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `macpanel update auto status`, and `macpanel update auto preview` to see how each update is judged right now without changing anything.
 
 ### The MacPanel version
 The **MacPanel version** tab shows the current version, when it was installed on this Mac, and whether there is a newer one.
@@ -1128,7 +1128,7 @@ The update is refused before it starts when a job is still running, when less th
 
 When the page says that the finished build could not be downloaded, try again in a few minutes: right after a release it can still be on its way. A package that does not pass its checks is never used, and is not replaced by building; the reason is in the update log. A copy that follows the branch `main` always builds.
 
-From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. `lab update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+From Terminal: `macpanel update panel` shows the version and the result of the last update, `macpanel update apply panel` starts one. `macpanel update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
 
 # Account and security
 
@@ -1296,7 +1296,7 @@ Long actions (installing or removing a Docker app, installing PHP or a runtime, 
 
 ## Security model in brief
 - The panel only listens on loopback and is only exposed through nginx to the private network.
-- The panel does not run as root and does not use a shell for its commands; it only calls fixed `lab` commands with validated arguments. Shell tasks in Workers and cron are the exception: they contain your own script.
+- The panel does not run as root and does not use a shell for its commands; it only calls fixed `macpanel` commands with validated arguments. Shell tasks in Workers and cron are the exception: they contain your own script.
 - Features that need `sudo` ask for the Mac login password, use it once through stdin, and do not store it. After 5 wrong passwords within 10 minutes, attempts are refused for a while.
 - The only MacPanel parts that run as root are the ones you install yourself: the port-blocking helper, the service that proxies all apps, and `dnsmasq` (for `.lab` DNS) once it is locked under **System > DNS**. `tailscaled` from Homebrew, and `dnsmasq` until it is locked, also run as root, although your account can change their files. The limits are described in `SECURITY.md`.
 - There is no web terminal or file manager.
@@ -1314,13 +1314,13 @@ The order of resolution: the account's choice, then the browser language, then I
 
 How to add a language is described in `CONTRIBUTING.md` in the MacPanel repository.
 
-# lab commands
+# macpanel commands
 
-`lab` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
+`macpanel` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
 
-## The `macpanel` command
+`lab` is the old name of the same command. It still works, and goes away in version 1.13.0. Use `macpanel` in your scripts. Workers and cron jobs that still call `lab` are named on the **Workers and cron** page, with the line; they are never changed for you. When `lab` on your Mac belongs to another program, MacPanel does not touch it.
 
-`macpanel` and `lab` are the same program. `macpanel` is its official name; `lab` is the old one, which still works and will be removed later. Every `lab` example in this guide also works with `macpanel`.
+## Short commands
 
 ```
 macpanel                     # version, whether the panel runs, the problems there are, and its address
@@ -1341,27 +1341,27 @@ macpanel help
 ## For all commands
 
 - The full list of commands and options: `macpanel --help` and `macpanel <command> --help`.
-- Version: `lab --version` names the version of the code in `~/MacPanel/server/panel`, and `~/MacPanel/server/panel/panel version` that of the panel program. They differ when new code was fetched but not installed yet.
+- Version: `macpanel --version` names the version of the code in `~/MacPanel/server/panel`, and `~/MacPanel/server/panel/panel version` that of the panel program. They differ when new code was fetched but not installed yet.
 - Exit codes: 0 success, 1 failure, 2 invalid arguments, 3 partial success (for example when only some packages were updated, or a database is missing from the backup). Any other code also means failure, and the message says why.
-- Covered in other chapters: `lab proxy` in Apps and services; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, and `lab doh` in Proxy and Cloudflare WARP.
-- Some commands in `--help` are called by LaunchAgents or by other commands and are not meant to be used directly, for example `guard`, `tick`, `serve`, and `lab apache site-add`.
+- Covered in other chapters: `macpanel proxy` in Apps and services; `macpanel warp`, `macpanel egress`, `macpanel tun`, `macpanel webrtc`, and `macpanel doh` in Proxy and Cloudflare WARP.
+- Some commands in `--help` are called by LaunchAgents or by other commands and are not meant to be used directly, for example `guard`, `tick`, `serve`, and `macpanel apache site-add`.
 
 ## Uninstall
 
-`lab uninstall` removes MacPanel and, if requested, its bundled apps. Without `--apply` it only prints a plan and changes nothing, so always review the plan first.
+`macpanel uninstall` removes MacPanel and, if requested, its bundled apps. Without `--apply` it only prints a plan and changes nothing, so always review the plan first.
 
 ```
-lab uninstall --level 1                      # plan: panel only
-lab uninstall --level 2                      # plan: + apps stopped (packages and data stay)
-lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # plan: everything
-lab uninstall --level 1 --apply              # execute
+macpanel uninstall --level 1                      # plan: panel only
+macpanel uninstall --level 2                      # plan: + apps stopped (packages and data stay)
+macpanel uninstall --level 3 --backup-dir ~/Backups-macpanel   # plan: everything
+macpanel uninstall --level 1 --apply              # execute
 ```
 
 - The plan prints exactly what is removed, followed by the list "Still there after this level". Add `--lang en` to print the plan, questions, and errors in English; the panel adds it for you when it is set to English.
 - Run as a regular user; `sudo` is called per step and asks for your password. The panel only displays the command (bottom of Settings) and does not run it.
 - Uninstalling is refused while a firewall change is waiting to be kept.
 - If all-apps mode (TUN) is installed, you run the first step of levels 1 to 3 yourself: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. While `/Library/MacPanelTun` exists nothing is removed, so the Mac can't lose its internet connection.
-- Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), Homebrew itself, and toolchains (mise, go, node, composer).
+- Levels 1 to 3 never touch Tailscale (see level 4 and `macpanel tailscale` below), Homebrew itself, and toolchains (mise, go, node, composer).
 
 ### Level 1: the panel only
 - **Removed**: the panel LaunchAgent, the menu bar app, the `panel.lab` site in nginx, the npm proxy, the daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs.
@@ -1389,22 +1389,22 @@ Everything in level 2, and then the bundled Homebrew packages, database data, th
 
 ## Closing a port to the home network
 
-`lab firewall` uses the built-in macOS firewall (pf) to reject incoming connections to a single port from other devices on the LAN. The service keeps running; only the inbound path is closed.
+`macpanel firewall` uses the built-in macOS firewall (pf) to reject incoming connections to a single port from other devices on the LAN. The service keeps running; only the inbound path is closed.
 
 ```
-lab firewall block 8080 --dry-run   # see the steps, without changing anything
-lab firewall block 8080             # close (loopback and Tailscale still allowed)
-lab firewall block 8080 --allow none  # close, only loopback allowed
-lab firewall status                 # list blocked ports and which are active in the kernel
-lab firewall verify                 # proof that the rule is really active in the kernel
-lab firewall unblock 8080           # reopen
-lab firewall install                # install the helper ONCE (sudo); afterwards no sudo
-lab firewall block 3000 --allow none --revert-after 60   # automatically revert in 60 seconds unless confirmed
-lab firewall confirm                # keep a change that is waiting for automatic revert
+macpanel firewall block 8080 --dry-run   # see the steps, without changing anything
+macpanel firewall block 8080             # close (loopback and Tailscale still allowed)
+macpanel firewall block 8080 --allow none  # close, only loopback allowed
+macpanel firewall status                 # list blocked ports and which are active in the kernel
+macpanel firewall verify                 # proof that the rule is really active in the kernel
+macpanel firewall unblock 8080           # reopen
+macpanel firewall install                # install the helper ONCE (sudo); afterwards no sudo
+macpanel firewall block 3000 --allow none --revert-after 60   # automatically revert in 60 seconds unless confirmed
+macpanel firewall confirm                # keep a change that is waiting for automatic revert
 ```
 
-- **One-time installation**: `lab firewall install` asks for the `sudo` password once in Terminal, then installs a small root-owned helper. From then on `block`, `unblock`, and the panel buttons no longer need `sudo`. From the panel, enter the Mac login password in the firewall card: the panel passes it via stdin to the same command (only that command), without storing or logging it; wrong attempts are limited to 5 per 10 minutes. If that card says the helper is older than the panel, reinstall it the same way; your rules are kept.
-- **Removing the helper**: `lab firewall uninstall` (or **Remove helper and all rules** on the same card) removes the helper and all rules without `sudo`, so blocked ports are open again. Without the helper, `block` and `unblock` still work in Terminal and ask for `sudo` at each step.
+- **One-time installation**: `macpanel firewall install` asks for the `sudo` password once in Terminal, then installs a small root-owned helper. From then on `block`, `unblock`, and the panel buttons no longer need `sudo`. From the panel, enter the Mac login password in the firewall card: the panel passes it via stdin to the same command (only that command), without storing or logging it; wrong attempts are limited to 5 per 10 minutes. If that card says the helper is older than the panel, reinstall it the same way; your rules are kept.
+- **Removing the helper**: `macpanel firewall uninstall` (or **Remove helper and all rules** on the same card) removes the helper and all rules without `sudo`, so blocked ports are open again. Without the helper, `block` and `unblock` still work in Terminal and ask for `sudo` at each step.
 - **Helper limits**: it only changes the port list (block from LAN or block entirely), accepts no other commands, and only answers the user who installed it. The panel itself holds no root privileges.
 - **Safeguards**: port 22 (SSH) cannot be blocked. Important ports (53, 80, 443, 9100, 9101, 41641) may only be blocked from the LAN, not entirely. A full block through the panel is automatically reverted after 60 seconds unless confirmed, so you do not lock yourself out.
 - Rules are reloaded automatically at boot by a LaunchDaemon. At boot, the port is closed first and then **waits for Tailscale with no time limit**; as soon as Tailscale is ready, the Tailscale allowance is applied automatically. Changes to the port list are loaded right away, without restarting the Mac.
@@ -1413,41 +1413,41 @@ lab firewall confirm                # keep a change that is waiting for automati
 
 ## Websites
 ```
-lab site add <name> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
-lab site new <name> [--php 8.4] [--apache]   # new folder with a sample page
-lab site clone <name> <url> [--branch main] [--php 8.4|none]   # from a git repository
-lab site folders                             # folders in wwwroot that are not a site yet (JSON)
-lab site list | remove <name> [--delete-folder [--permanent]]
-lab site replaced list                       # folders deleted together with their site
-lab site replaced restore|purge <id>         # bring back / delete for good
-lab site enable|disable <name>               # activate / pause
-lab site cert <name>                         # reissue the certificate
-lab siteclone <source> <target> [--with-db]
-lab appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
-lab appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
-lab deploy info <name>                       # deploy steps available for this site
-lab deploy run <name> <step,step>
-lab deploy history <name>                    # earlier deploys; <- means it can still be undone
-lab deploy rollback <name> <id>              # code and build output go back to before that deploy
-lab deploy restore-db <name> <id>            # the database goes back to its contents of before the migrations
-lab deploy key [--create] [--site <name>]    # public key to paste into a private repository
-lab deploy host <host> [--accept SHA256:...] # git server fingerprint: look, then accept
-lab deploy use-key <name> deploy|account     # the key git pull uses for this site
-lab laravel status <name>                    # setup steps that are done and not done (JSON)
-lab laravel setup <name> [--db mariadb|mysql|pgsql]
+macpanel site add <name> <folder|port> [--php 8.4] [--wordpress] [--apache] [--build]
+macpanel site new <name> [--php 8.4] [--apache]   # new folder with a sample page
+macpanel site clone <name> <url> [--branch main] [--php 8.4|none]   # from a git repository
+macpanel site folders                             # folders in wwwroot that are not a site yet (JSON)
+macpanel site list | remove <name> [--delete-folder [--permanent]]
+macpanel site replaced list                       # folders deleted together with their site
+macpanel site replaced restore|purge <id>         # bring back / delete for good
+macpanel site enable|disable <name>               # activate / pause
+macpanel site cert <name>                         # reissue the certificate
+macpanel siteclone <source> <target> [--with-db]
+macpanel appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
+macpanel appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
+macpanel deploy info <name>                       # deploy steps available for this site
+macpanel deploy run <name> <step,step>
+macpanel deploy history <name>                    # earlier deploys; <- means it can still be undone
+macpanel deploy rollback <name> <id>              # code and build output go back to before that deploy
+macpanel deploy restore-db <name> <id>            # the database goes back to its contents of before the migrations
+macpanel deploy key [--create] [--site <name>]    # public key to paste into a private repository
+macpanel deploy host <host> [--accept SHA256:...] # git server fingerprint: look, then accept
+macpanel deploy use-key <name> deploy|account     # the key git pull uses for this site
+macpanel laravel status <name>                    # setup steps that are done and not done (JSON)
+macpanel laravel setup <name> [--db mariadb|mysql|pgsql]
 ```
 
 ### WAF, error pages, and maintenance mode
 ```
-lab pages status [<site>]
-lab pages maintenance <site> on|off [--note "Back at 10:00"]
-lab pages set <site> 403|404|502|503 < page.html   # an error page of your own
-lab pages show|reset <site> 404               # print it / back to the built-in page
-lab waf status [--json]                       # the rules of each site and the block list
-lab waf install                               # set up, or renew when a site is not covered yet
-lab waf site <name> --mode log|block|off [--rate 10] [--login on|off]
-lab waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
-lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
+macpanel pages status [<site>]
+macpanel pages maintenance <site> on|off [--note "Back at 10:00"]
+macpanel pages set <site> 403|404|502|503 < page.html   # an error page of your own
+macpanel pages show|reset <site> 404               # print it / back to the built-in page
+macpanel waf status [--json]                       # the rules of each site and the block list
+macpanel waf install                               # set up, or renew when a site is not covered yet
+macpanel waf site <name> --mode log|block|off [--rate 10] [--login on|off]
+macpanel waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
+macpanel waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
 ```
 `--mode` is only about requests that look like an attack; the block list always applies. Without `--site` an entry holds for all sites, and `remove` takes away only the one for all sites. An entry with `--site` wins on that site and is removed with the same `--site`.
 
@@ -1456,119 +1456,119 @@ lab waf rule add|remove ua|path|country --value <value> [--only] [--site <name>]
 nginx remains the front door (HTTPS and Tailscale restriction). Apache-type sites are served by Apache at `127.0.0.1:8080`, which cannot be reached from the network.
 
 ```
-lab app install httpd              # install Apache from Homebrew (not started yet)
-lab service start httpd            # start (stop | restart also exist)
-lab site add blog ~/MacPanel/wwwroot/blog --apache [--php 8.4]
-lab apache sites                   # list Apache vhosts
-lab apache config                  # regenerate config and test syntax
+macpanel app install httpd              # install Apache from Homebrew (not started yet)
+macpanel service start httpd            # start (stop | restart also exist)
+macpanel site add blog ~/MacPanel/wwwroot/blog --apache [--php 8.4]
+macpanel apache sites                   # list Apache vhosts
+macpanel apache config                  # regenerate config and test syntax
 ```
 
-The Apache config is generated by `lab` (do not edit it by hand; it will be overwritten). `--apache` cannot be combined with `--wordpress` or a proxy port. In the panel: **Websites > Add site**, tick **Serve with Apache**.
+The Apache config is generated by `macpanel` (do not edit it by hand; it will be overwritten). `--apache` cannot be combined with `--wordpress` or a proxy port. In the panel: **Websites > Add site**, tick **Serve with Apache**.
 
 ## Public access
 ```
-lab app install cloudflared        # install Cloudflare Tunnel (no process of its own)
-lab public on blog --ttl 120       # open the site to the public for 120 minutes (5-1440; 0 = no limit), prints a random address
-lab public ttl blog 480            # change its time limit, counted from now (0 = no limit); the address stays
-lab public resume                  # turn access without a limit on again after the Mac restarts (the panel does this itself)
-lab public https blog on           # visitors over http are sent to https (default); off = http is allowed too
-lab public status [--json]         # active tunnels and their remaining time
-lab public off blog                # close one site (or: lab public off --all)
+macpanel app install cloudflared        # install Cloudflare Tunnel (no process of its own)
+macpanel public on blog --ttl 120       # open the site to the public for 120 minutes (5-1440; 0 = no limit), prints a random address
+macpanel public ttl blog 480            # change its time limit, counted from now (0 = no limit); the address stays
+macpanel public resume                  # turn access without a limit on again after the Mac restarts (the panel does this itself)
+macpanel public https blog on           # visitors over http are sent to https (default); off = http is allowed too
+macpanel public status [--json]         # active tunnels and their remaining time
+macpanel public off blog                # close one site (or: macpanel public off --all)
 ```
 A per-site loopback listener is created at `nginx/public/public-NAME.conf` (outside `sites/`, so it does not show up as a site; `nginx.conf` gets one added include line, with a backup) and is removed automatically when the tunnel stops. System sites, proxies to internal services, and Apache sites are rejected.
 
 ## Databases
 ```
-lab db list
-lab db sizes                                  # size of each database per engine (JSON, bytes)
-lab db create <name> [--engine mariadb|mysql|pgsql]
-lab db dump <name> [--engine ...]
-lab db restore <name> [--engine ...] [--file <dump>]   # only into an empty database
-lab db drop <name> [--engine ...]
-lab db creds <name> [--engine ...]            # project user credentials (prints the password)
-lab db passwd <name> [--engine ...] [--password-stdin]   # change the project user's password
-lab db user list <db> [--engine ...]
-lab db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-stdin]
-lab db user passwd|remove <db> <user> [--engine ...]
-lab db user privs <db> <user> --privs ro|rw|all [--engine ...]
-lab db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
-lab dbcfg get|set|slow mariadb|mysql|redis ...
-lab redis info | scan [pattern] | get <key> | del <key> [--db N]
-lab redis password status|enable|disable
+macpanel db list
+macpanel db sizes                                  # size of each database per engine (JSON, bytes)
+macpanel db create <name> [--engine mariadb|mysql|pgsql]
+macpanel db dump <name> [--engine ...]
+macpanel db restore <name> [--engine ...] [--file <dump>]   # only into an empty database
+macpanel db drop <name> [--engine ...]
+macpanel db creds <name> [--engine ...]            # project user credentials (prints the password)
+macpanel db passwd <name> [--engine ...] [--password-stdin]   # change the project user's password
+macpanel db user list <db> [--engine ...]
+macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-stdin]
+macpanel db user passwd|remove <db> <user> [--engine ...]
+macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
+macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
+macpanel dbcfg get|set|slow mariadb|mysql|redis ...
+macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]
+macpanel redis password status|enable|disable
 ```
 A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
 ### Switching engine versions
 ```
-lab db active [<engine>] [bin|formula|version]   # active version of each database engine
-lab db versions <engine>                      # available and installed versions (JSON)
-lab db install <engine> <version>             # install the target formula only, without replacing anything
-lab db rehearse <engine> <version> [--json]   # rehearsal on a copy of the data; the original is only read
-lab db upgrade <engine> <version> [--rehearse-only] [--yes]   # the flow the panel uses: install, rehearse, then switch
-lab db switch <engine> <version> [--dry-run] [--yes]   # freeze writes, copy, verify, swap the service; failure = automatic rollback
-lab db recover [<engine>] [--yes]             # diagnosis, or recovery (--yes) when a version switch stopped midway
+macpanel db active [<engine>] [bin|formula|version]   # active version of each database engine
+macpanel db versions <engine>                      # available and installed versions (JSON)
+macpanel db install <engine> <version>             # install the target formula only, without replacing anything
+macpanel db rehearse <engine> <version> [--json]   # rehearsal on a copy of the data; the original is only read
+macpanel db upgrade <engine> <version> [--rehearse-only] [--yes]   # the flow the panel uses: install, rehearse, then switch
+macpanel db switch <engine> <version> [--dry-run] [--yes]   # freeze writes, copy, verify, swap the service; failure = automatic rollback
+macpanel db recover [<engine>] [--yes]             # diagnosis, or recovery (--yes) when a version switch stopped midway
 ```
 
 ## CLI PHP versions
 ```
-lab php shims                       # install the php version picker (PATH block in ~/.zshrc, with backup)
-lab php default [8.3]               # show or set the global CLI default
-lab php which [folder]              # the version used in a folder and why
-lab php status [--json]             # default, shim, and per-site web versions
+macpanel php shims                       # install the php version picker (PATH block in ~/.zshrc, with backup)
+macpanel php default [8.3]               # show or set the global CLI default
+macpanel php which [folder]              # the version used in a folder and why
+macpanel php status [--json]             # default, shim, and per-site web versions
 ```
 
 ## Runtimes (PHP, Node, Go, Python)
 ```
-lab php list | install <ver> | remove <ver>
-lab ext list <ver> | install|remove|enable|disable <ver> <name>
-lab ini get <ver> | set <ver> key=value
-lab composer status | install | update | run <site> <step>
-lab runtime list | install | use | remove <tool> <version>
+macpanel php list | install <ver> | remove <ver>
+macpanel ext list <ver> | install|remove|enable|disable <ver> <name>
+macpanel ini get <ver> | set <ver> key=value
+macpanel composer status | install | update | run <site> <step>
+macpanel runtime list | install | use | remove <tool> <version>
 ```
 
-## Local domain (`lab domain`)
+## Local domain (`macpanel domain`)
 
 ```
-lab domain status            # JSON: current suffix, sites, DNS, resolver, .env references (read-only)
-lab domain check test        # JSON: suffix rating and the plan of new names (read-only)
-lab domain set test --dry-run  # show the plan without changing anything
-lab domain set test          # change the suffix; the old name stays served alongside (needs sudo)
-lab domain set mycompany --accept-risk   # a suffix outside the suggested list, risk accepted
-lab domain finish            # switch the old name off once every device has moved
-lab domain rollback          # cancel an unfinished migration; changes made during the transition are kept
+macpanel domain status            # JSON: current suffix, sites, DNS, resolver, .env references (read-only)
+macpanel domain check test        # JSON: suffix rating and the plan of new names (read-only)
+macpanel domain set test --dry-run  # show the plan without changing anything
+macpanel domain set test          # change the suffix; the old name stays served alongside (needs sudo)
+macpanel domain set mycompany --accept-risk   # a suffix outside the suggested list, risk accepted
+macpanel domain finish            # switch the old name off once every device has moved
+macpanel domain rollback          # cancel an unfinished migration; changes made during the transition are kept
 ```
 
 The suffix is stored in `server/tld` (under the main folder). During the transition the old one is in `server/tld-old`. Each step's backup is in `backup/domain-<time>-set|finish` (mode 0700). `set` changes nginx, mkcert certificates, the dnsmasq configuration, `/etc/resolver/<suffix>` and the panel origin; a failure midway restores everything. `sudo` is only for dnsmasq and `/etc/resolver`; from the panel the password is sent over stdin.
 
-## dnsmasq files (`lab dns`)
+## dnsmasq files (`macpanel dns`)
 
 ```
-lab dns status               # JSON: locked or not, what is answered, whether it needs an update (read-only)
-lab dns lock --dry-run       # show what will be answered without changing anything
-lab dns lock                 # lock, or update when already locked (needs sudo)
-lab dns lock --tailnet       # also answer Tailscale devices; --local goes back to this Mac only
-lab dns unlock               # back to the Homebrew service and files (needs sudo)
-lab dns script install       # print the script that runs with sudo, without running it
+macpanel dns status               # JSON: locked or not, what is answered, whether it needs an update (read-only)
+macpanel dns lock --dry-run       # show what will be answered without changing anything
+macpanel dns lock                 # lock, or update when already locked (needs sudo)
+macpanel dns lock --tailnet       # also answer Tailscale devices; --local goes back to this Mac only
+macpanel dns unlock               # back to the Homebrew service and files (needs sudo)
+macpanel dns script install       # print the script that runs with sudo, without running it
 ```
 
-dnsmasq runs as root. `lab dns lock` copies its program from Homebrew to `/Library/MacPanelDNS`, writes its own configuration from the suffix, address and forwarding in use now, then replaces the Homebrew service. On a new Mac it also writes `/etc/resolver/<suffix>`. Local names, and internet names while encrypted DNS is on, go unanswered for a few seconds; if the answers do not come back, everything is restored. If your configuration has an option MacPanel does not know, the line is named and nothing is changed.
+dnsmasq runs as root. `macpanel dns lock` copies its program from Homebrew to `/Library/MacPanelDNS`, writes its own configuration from the suffix, address and forwarding in use now, then replaces the Homebrew service. On a new Mac it also writes `/etc/resolver/<suffix>`. Local names, and internet names while encrypted DNS is on, go unanswered for a few seconds; if the answers do not come back, everything is restored. If your configuration has an option MacPanel does not know, the line is named and nothing is changed.
 
-Once locked, editing files in the Homebrew folder or running `brew upgrade dnsmasq` does not change what runs: run `lab dns lock` again to update the copy. Do that too after this Mac's Tailscale address changes. `lab domain` and `lab doh` write through the same script and still ask for the password once.
+Once locked, editing files in the Homebrew folder or running `brew upgrade dnsmasq` does not change what runs: run `macpanel dns lock` again to update the copy. Do that too after this Mac's Tailscale address changes. `macpanel domain` and `macpanel doh` write through the same script and still ask for the password once.
 
 ## Workers and cron
 
 A replacement for Supervisor and crontab, run by launchd (runs after you log in on the Mac).
 
 ```
-lab worker add <name> --type php|node|python|cmd --dir <folder> --cmd "<command>" [--php 8.4] [--procs 2] [--env KEY=value]
-lab worker add <name> --type shell --dir <folder> --script-stdin     # script body is read from stdin
-lab job add <name> ... <one schedule>
-lab job add <name> --type url --url https://site.lab/schedule/run --cron @hourly
-lab worker|job list | status | restart | remove | logs
-lab worker|job runs <name> [--json]                                 # history: when it ran, how long, and the result
-lab worker|job disable | enable <name>                              # pause (stays off after the Mac restarts) | turn on again, also after a restore
-lab worker|job edit <name> [the same options as add]                # only what you name changes; the old version comes back if the new one fails
-lab worker|job show <name>                                          # what the task has (JSON); of the environment only the names
+macpanel worker add <name> --type php|node|python|cmd --dir <folder> --cmd "<command>" [--php 8.4] [--procs 2] [--env KEY=value]
+macpanel worker add <name> --type shell --dir <folder> --script-stdin     # script body is read from stdin
+macpanel job add <name> ... <one schedule>
+macpanel job add <name> --type url --url https://site.lab/schedule/run --cron @hourly
+macpanel worker|job list | status | restart | remove | logs
+macpanel worker|job runs <name> [--json]                                 # history: when it ran, how long, and the result
+macpanel worker|job disable | enable <name>                              # pause (stays off after the Mac restarts) | turn on again, also after a restore
+macpanel worker|job edit <name> [the same options as add]                # only what you name changes; the old version comes back if the new one fails
+macpanel worker|job show <name>                                          # what the task has (JSON); of the environment only the names
 ```
 
 Without `--php`, a new PHP task uses the PHP version of the site that owns its folder. Outside a site's folder it uses the Homebrew default. Existing tasks do not change.
@@ -1589,13 +1589,13 @@ Two limits are deliberately rejected, not silently translated, because launchd d
 - Day-of-month **and** day-of-week must not both be restricted (cron uses OR, launchd uses AND).
 - Expressions that expand to more than 500 schedule entries are rejected; make the minutes or hours less frequent.
 
-The time zone follows the Mac. The `lab job list` output separates schedule and command with a tab.
+The time zone follows the Mac. The `macpanel job list` output separates schedule and command with a tab.
 
 **Suggestions for Laravel projects**
 
 ```
-lab laravel queue show|retry|forget <site> [id ...]    # failed jobs and latest errors (JSON) | queue again | drop from the list; no id = all
-lab laravel detect      # JSON: Laravel projects in nginx and scheduler/worker suggestions (read-only)
+macpanel laravel queue show|retry|forget <site> [id ...]    # failed jobs and latest errors (JSON) | queue again | drop from the list; no id = all
+macpanel laravel detect      # JSON: Laravel projects in nginx and scheduler/worker suggestions (read-only)
 ```
 
 In the **Workers and cron** menu, the **Laravel projects** card uses the output of this command. A project is recognized from an nginx site whose `root` is a `public/` folder under `~/MacPanel/wwwroot` and which has `artisan`. Suggestions are built from the project's contents, not guesses:
@@ -1605,93 +1605,93 @@ In the **Workers and cron** menu, the **Laravel projects** card uses the output 
 | Scheduler (cron `php artisan schedule:run` every minute) | The code has scheduled tasks (`$schedule->command(...)` in `app/Console/Kernel.php` or `Schedule::command(...)` in `routes/console.php`; commented-out lines are not counted) and no cron job exists yet | There are no scheduled tasks |
 | Queue worker (`php artisan queue:work`, or `horizon` if `laravel/horizon` is installed) | `QUEUE_CONNECTION` is not `sync`/`null` **and** some code dispatches jobs (`ShouldQueue`, `dispatch`) | `QUEUE_CONNECTION=sync` (jobs run immediately in the request), or no code dispatches jobs |
 
-If the code dispatches jobs but `.env` has no `QUEUE_CONNECTION`, the status is **Check**. Only the `QUEUE_CONNECTION` value is read from `.env`. The **Create scheduler** / **Create worker** buttons open a dialog showing the name, folder, command, and schedule before creating (using the same `lab job add` / `lab worker add`); **Create manually** is also available for items that are not suggested. Nothing is created automatically.
+If the code dispatches jobs but `.env` has no `QUEUE_CONNECTION`, the status is **Check**. Only the `QUEUE_CONNECTION` value is read from `.env`. The **Create scheduler** / **Create worker** buttons open a dialog showing the name, folder, command, and schedule before creating (using the same `macpanel job add` / `macpanel worker add`); **Create manually** is also available for items that are not suggested. Nothing is created automatically.
 
 ## Docker
 ```
-lab docker status|overview|stats
-lab docker container start|stop|restart|remove|logs <name>
-lab docker image pull|remove <ref> | prune
-lab docker compose list | up|down|ps|logs <project>
-lab docker app list                           # app catalog and its status (JSON)
-lab docker app versions <id>                  # selectable versions
-lab docker app inspect <id>                   # review image, ports, volumes, .env variable names before installing
-lab docker app install <id> --ref <version> [--accept-unverified]   # the flag is required for apps from outside sources
-lab docker app remove <id> [--delete-data --yes]   # data is kept unless --delete-data
-lab docker app source list|add <url>|sync <id>|remove <id>   # additional catalog sources from a Git repo
-lab docker location status|move <internal|/Volumes/name>|forget-backup   # Docker data location; the old one is kept as a backup
-lab service autostart docker on|off|status    # starts by itself at login; does not start or stop it now
+macpanel docker status|overview|stats
+macpanel docker container start|stop|restart|remove|logs <name>
+macpanel docker image pull|remove <ref> | prune
+macpanel docker compose list | up|down|ps|logs <project>
+macpanel docker app list                           # app catalog and its status (JSON)
+macpanel docker app versions <id>                  # selectable versions
+macpanel docker app inspect <id>                   # review image, ports, volumes, .env variable names before installing
+macpanel docker app install <id> --ref <version> [--accept-unverified]   # the flag is required for apps from outside sources
+macpanel docker app remove <id> [--delete-data --yes]   # data is kept unless --delete-data
+macpanel docker app source list|add <url>|sync <id>|remove <id>   # additional catalog sources from a Git repo
+macpanel docker location status|move <internal|/Volumes/name>|forget-backup   # Docker data location; the old one is kept as a backup
+macpanel service autostart docker on|off|status    # starts by itself at login; does not start or stop it now
 ```
 
 ## Services and apps
 ```
-lab service list
-lab service start|stop|restart|logs <name>   # stop: stays off, also after the Mac restarts; restart does not turn on a stopped service
-lab app list                                 # optional apps and their status
-lab app install|remove <name>
-lab nginx test | reload
+macpanel service list
+macpanel service start|stop|restart|logs <name>   # stop: stays off, also after the Mac restarts; restart does not turn on a stopped service
+macpanel app list                                 # optional apps and their status
+macpanel app install|remove <name>
+macpanel nginx test | reload
 ```
 
 ## Reinstall and restore
 ```
-lab setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
-lab setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
-lab setup upgrade                            # apply release changes outside the panel (nginx, schedules); safe to repeat, ./install.sh runs it for you
-lab setup plan mariadb|mysql|pgsql|redis|mise [--json]   # before installing: download size, disk space, port, and what is in the way; read-only
-lab setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten, and running it again continues
-lab setup redis | mise                       # install Redis and run it on loopback | install mise (Node, Go, Python, pnpm versions)
-lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtimes; without --yes only a plan
-lab restore plan [backup] [--json]           # compare a backup with this Mac (read-only)
-lab restore packages [backup] [--casks] [--yes]      # install packages from the manifest
-lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
-lab restore list | check | show [backup]     # backups on every disk | verify and read the contents | contents and results (JSON)
-lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # restore the selection; without --yes only a plan
-lab restore apply [backup] --sites shop --dbs mariadb:shop --replace shop,mariadb:shop --yes      # replace what is here; the current version is kept first
-lab restore drill [backup] [--every N]       # restore test in a temporary place; --every: days between automatic tests, 0 = off
-lab restore undo | forget <id>               # swap back with a kept version | delete it (the id is in `lab restore list`)
+macpanel setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
+macpanel setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
+macpanel setup upgrade                            # apply release changes outside the panel (nginx, schedules); safe to repeat, ./install.sh runs it for you
+macpanel setup plan mariadb|mysql|pgsql|redis|mise [--json]   # before installing: download size, disk space, port, and what is in the way; read-only
+macpanel setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten, and running it again continues
+macpanel setup redis | mise                       # install Redis and run it on loopback | install mise (Node, Go, Python, pnpm versions)
+macpanel setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtimes; without --yes only a plan
+macpanel restore plan [backup] [--json]           # compare a backup with this Mac (read-only)
+macpanel restore packages [backup] [--casks] [--yes]      # install packages from the manifest
+macpanel restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
+macpanel restore list | check | show [backup]     # backups on every disk | verify and read the contents | contents and results (JSON)
+macpanel restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # restore the selection; without --yes only a plan
+macpanel restore apply [backup] --sites shop --dbs mariadb:shop --replace shop,mariadb:shop --yes      # replace what is here; the current version is kept first
+macpanel restore drill [backup] [--every N]       # restore test in a temporary place; --every: days between automatic tests, 0 = off
+macpanel restore undo | forget <id>               # swap back with a kept version | delete it (the id is in `macpanel restore list`)
 ```
 Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
 
 ## Backups and updates
 ```
-lab backup run | list | prune | delete | ls | extract
-lab backup config get|set                    # schedule and retention
-lab backup extras info|db|restore [--days N] [--dry-run]   # old dumps and extracted files: their size, or delete those older than N days
-lab backup loc list|set|move|forget           # single backup location (internal or /Volumes/<disk>), move old backups
-lab backup folders list|add|remove [folder]   # extra folders in every backup, e.g. ~/Documents/work
-lab repos list|scan|mute|unmute              # git repositories with commits or changes that were not sent (no network)
-lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
-lab audit list|scan|auto on|off              # published security holes in the composer, npm and pnpm packages of projects; scan needs internet
-lab audit mute|unmute <project>              # stop or start reminding about one project
-lab support list                             # until when the installed versions get security fixes (no network)
-lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
-lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
-lab update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, docker:<id>, lib:all; --allow-major for npm and Docker (data copied), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
-lab update auto status|preview [--json]      # automatic updates: state, or how each update is judged right now (read-only)
-lab update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time HH:MM]   # off by default; on installs the LaunchAgent, off removes it
-lab update auto ack                          # continue after a failure
-lab update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated, removable/lock reason (read-only)
-lab pkg remove <name> [--cask] [--json]      # plan to remove one CLI tool or Mac app: size, orphaned libraries, Brewfile line (read-only)
-lab pkg remove <name> [--cask] --yes         # run: checks repeated, brew uninstall without --force/--zap, then the Brewfile line is removed (backup .bak-<time>)
-lab pkg autoremove [--json]                  # preview unused libraries (brew autoremove --dry-run) with sizes
-lab pkg autoremove --yes --expect <code>     # run; refused when the list changed or contains a package MacPanel uses
-lab update panel                             # MacPanel version and the result of the last update; to install: lab update apply panel
-lab update apply newver:mise:<tool>@<series>   # install a new series side by side (node@28, python@3.15); default unchanged
-lab update apply newver:php:<series>           # new PHP series (e.g. 8.7): the old series is moved to php@X.Y, all FPMs side by side
-lab update pin <formula> [--off]             # hold a Homebrew formula (e.g. composer) so it does not jump to a new major version
-lab php rotate [--dry-run]                   # move the old PHP series from the php formula to php@X.Y (side by side)
+macpanel backup run | list | prune | delete | ls | extract
+macpanel backup config get|set                    # schedule and retention
+macpanel backup extras info|db|restore [--days N] [--dry-run]   # old dumps and extracted files: their size, or delete those older than N days
+macpanel backup loc list|set|move|forget           # single backup location (internal or /Volumes/<disk>), move old backups
+macpanel backup folders list|add|remove [folder]   # extra folders in every backup, e.g. ~/Documents/work
+macpanel repos list|scan|mute|unmute              # git repositories with commits or changes that were not sent (no network)
+macpanel backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
+macpanel audit list|scan|auto on|off              # published security holes in the composer, npm and pnpm packages of projects; scan needs internet
+macpanel audit mute|unmute <project>              # stop or start reminding about one project
+macpanel support list                             # until when the installed versions get security fixes (no network)
+macpanel update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
+macpanel update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
+macpanel update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, docker:<id>, lib:all; --allow-major for npm and Docker (data copied), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
+macpanel update auto status|preview [--json]      # automatic updates: state, or how each update is judged right now (read-only)
+macpanel update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time HH:MM]   # off by default; on installs the LaunchAgent, off removes it
+macpanel update auto ack                          # continue after a failure
+macpanel update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated, removable/lock reason (read-only)
+macpanel pkg remove <name> [--cask] [--json]      # plan to remove one CLI tool or Mac app: size, orphaned libraries, Brewfile line (read-only)
+macpanel pkg remove <name> [--cask] --yes         # run: checks repeated, brew uninstall without --force/--zap, then the Brewfile line is removed (backup .bak-<time>)
+macpanel pkg autoremove [--json]                  # preview unused libraries (brew autoremove --dry-run) with sizes
+macpanel pkg autoremove --yes --expect <code>     # run; refused when the list changed or contains a package MacPanel uses
+macpanel update panel                             # MacPanel version and the result of the last update; to install: macpanel update apply panel
+macpanel update apply newver:mise:<tool>@<series>   # install a new series side by side (node@28, python@3.15); default unchanged
+macpanel update apply newver:php:<series>           # new PHP series (e.g. 8.7): the old series is moved to php@X.Y, all FPMs side by side
+macpanel update pin <formula> [--off]             # hold a Homebrew formula (e.g. composer) so it does not jump to a new major version
+macpanel php rotate [--dry-run]                   # move the old PHP series from the php formula to php@X.Y (side by side)
 ```
-Commands that install, update, or remove packages share one lock, including `lab ext` and database version changes. While one of them runs, the others are refused with a message; repeat them once it finishes.
+Commands that install, update, or remove packages share one lock, including `macpanel ext` and database version changes. While one of them runs, the others are refused with a message; repeat them once it finishes.
 
 ## System
 ```
-lab sys folder [folder]                      # what is in one folder: size of each part and when it was last used (JSON)
-lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name name]
+macpanel sys folder [folder]                      # what is in one folder: size of each part and when it was last used (JSON)
+macpanel sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name name]
 ```
 
-## Disk space and memory (`lab clean`, `lab mem`)
+## Disk space and memory (`macpanel clean`, `macpanel mem`)
 
-Also available in the panel: **System > Disk space** and **System > Memory**. Every `lab clean` command that deletes or moves something follows the same rules:
+Also available in the panel: **System > Disk space** and **System > Memory**. Every `macpanel clean` command that deletes or moves something follows the same rules:
 
 - Without `--apply` it is only a preview. None of them use `sudo`.
 - Only **ids** from `scan` are accepted, never paths. The target is checked again right before it is deleted or moved. A symlink only loses the link, never its target.
@@ -1700,11 +1700,11 @@ Also available in the panel: **System > Disk space** and **System > Memory**. Ev
 - In the panel, deleting asks for your password again (some actions also for a confirmation word) and is logged in Activity. An API token cannot trigger deletion.
 
 ### Caches
-- `lab clean scan`: measures the known locations, plus the direct subfolders of `~/Library/Caches` and `~/.cache` that are discovered automatically, then saves the result. Read-only. Sizes that cannot be read are marked "partial", not guessed.
-- `lab clean last`: shows the most recent analysis result.
-- `lab clean run <id> [<id> ...] [--apply]`: cleans entries. The Careful level also needs `--confirm-careful`, and caches of the Review class need `--confirm-review`. The Locked class (Apple system caches, apps that are running, not fully readable) is never deleted.
-- `lab clean whitelist list|add <id>|remove <id>`: the **protection** list. A protected entry is never cleaned, even if named directly in `lab clean run`. In the panel: the **Protect** button on every row. If the list file (`~/.config/macminiops/clean-whitelist.json`) is damaged, cleanup stops; fix or delete that file.
-- `lab clean history [--limit N]`: the last 200 cleanups with the total space freed. Only ids, sizes and skip reasons are stored, never file paths. In the panel: the **Cleanup history** card.
+- `macpanel clean scan`: measures the known locations, plus the direct subfolders of `~/Library/Caches` and `~/.cache` that are discovered automatically, then saves the result. Read-only. Sizes that cannot be read are marked "partial", not guessed.
+- `macpanel clean last`: shows the most recent analysis result.
+- `macpanel clean run <id> [<id> ...] [--apply]`: cleans entries. The Careful level also needs `--confirm-careful`, and caches of the Review class need `--confirm-review`. The Locked class (Apple system caches, apps that are running, not fully readable) is never deleted.
+- `macpanel clean whitelist list|add <id>|remove <id>`: the **protection** list. A protected entry is never cleaned, even if named directly in `macpanel clean run`. In the panel: the **Protect** button on every row. If the list file (`~/.config/macminiops/clean-whitelist.json`) is damaged, cleanup stops; fix or delete that file.
+- `macpanel clean history [--limit N]`: the last 200 cleanups with the total space freed. Only ids, sizes and skip reasons are stored, never file paths. In the panel: the **Cleanup history** card.
 
 | Level | Contents | Handling |
 |---|---|---|
@@ -1715,24 +1715,24 @@ Also available in the panel: **System > Disk space** and **System > Memory**. Ev
 Docker entries can only be measured and cleaned while Docker is running.
 
 ### Old installers
-`lab clean installers scan` and `lab clean installers trash <id> [<id> ...] [--apply]`: installers (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) in `~/Downloads` and `~/Desktop` (one subfolder level). Hidden files and files modified less than 10 minutes ago are left out. In the panel: the **Old installers** card.
+`macpanel clean installers scan` and `macpanel clean installers trash <id> [<id> ...] [--apply]`: installers (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) in `~/Downloads` and `~/Desktop` (one subfolder level). Hidden files and files modified less than 10 minutes ago are left out. In the panel: the **Old installers** card.
 
 ### Applications
-`lab clean apps scan|last` and `lab clean apps remove <id> [<id> ...] [--apply]`: your own apps in `/Applications` and `~/Applications`, at most 10 at a time. In the panel: the **Applications** card.
+`macpanel clean apps scan|last` and `macpanel clean apps remove <id> [<id> ...] [--apply]`: your own apps in `/Applications` and `~/Applications`, at most 10 at a time. In the panel: the **Applications** card.
 
 - **Moved with the app**: its leftovers in `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages`, and `Library/WebKit`.
 - **Kept** and only reported: `Application Support`, `Preferences`, `Containers`, and a LaunchAgent with the same label.
 - **Not selectable**: apps that need admin (for example from the App Store), were installed with Homebrew (remove them in **System > Packages**, so the Homebrew record goes too), are protected (`com.apple.*` and remote access and network apps, for example Tailscale and Cloudflare), are running, or cannot be checked.
 
 ### Schedules whose program is gone
-`lab clean agents scan` and `lab clean agents disable|trash <id> [<id> ...] [--apply]`: LaunchAgents in `~/Library/LaunchAgents` whose program no longer exists, so they fail every time they are due. In the panel: the **Scheduled jobs (LaunchAgents)** card.
+`macpanel clean agents scan` and `macpanel clean agents disable|trash <id> [<id> ...] [--apply]`: LaunchAgents in `~/Library/LaunchAgents` whose program no longer exists, so they fail every time they are due. In the panel: the **Scheduled jobs (LaunchAgents)** card.
 
 - `disable` stops the schedule and renames its file to `.plist.disabled`. To enable it again, rename it back and log in again.
 - `trash` stops it and then moves its file to the Trash.
 - Labels `com.macminiops.*` and `com.apple.*` are protected. A schedule whose program cannot be determined is never touched.
 
 ### Project dependencies
-`lab clean purge scan|last` and `lab clean purge run <id> [<id> ...] [--apply]` delete the `node_modules` and `vendor` folders of inactive projects. Both can be installed again from the lockfile (`npm install`, `composer install`). Deletion is **permanent**, but project files and the lockfile are not touched. In the panel: the **Project dependencies** card.
+`macpanel clean purge scan|last` and `macpanel clean purge run <id> [<id> ...] [--apply]` delete the `node_modules` and `vendor` folders of inactive projects. Both can be installed again from the lockfile (`npm install`, `composer install`). Deletion is **permanent**, but project files and the lockfile are not touched. In the panel: the **Project dependencies** card.
 
 The search starts from the home folder (depth 6, at most 60 seconds). `~/Library`, hidden folders, `~/MacPanel`, symlinks, and other disks are skipped. A folder can only be deleted when all of these hold:
 
@@ -1742,7 +1742,7 @@ The search starts from the home folder (depth 6, at most 60 seconds). `~/Library
 - it is **inactive for 30 days**: no change to the project folder, its top-level entries, the lockfile, or `.git`. Changes inside `node_modules` and `vendor` do not count.
 
 ### Maintenance
-`lab clean optimize scan` and `lab clean optimize run <id> [<id> ...] [--apply]` run two tasks. In the panel: the **Maintenance** card.
+`macpanel clean optimize scan` and `macpanel clean optimize run <id> [<id> ...] [--apply]` run two tasks. In the panel: the **Maintenance** card.
 
 - `op:saved-state`: deletes `*.savedState` folders in `~/Library/Saved Application State` that have not changed for 30 days or more.
 - `op:ql-cache`: empties the Quick Look thumbnail cache. The reported size is the real difference before and after, including 0.
@@ -1750,28 +1750,28 @@ The search starts from the home folder (depth 6, at most 60 seconds). `~/Library
 Tasks that need `sudo` or cut the network (flushing DNS or routes, Spotlight reindex, font cache) are intentionally absent.
 
 ### Large files and external disks
-- `lab clean large scan` and `lab clean large last`: the 50 largest files (200 MB and up) in the home folder, at most 60 seconds. Read-only. Sizes are the space really used on disk. `~/Library`, the Trash, symlinks, and other disks are skipped. If time runs out the result is marked incomplete. In the panel: the **Large files** card. Names that contain a long hash (for example in `.git/objects/pack`) are masked there and have no copy button; find those files in Finder by size.
-- `lab sys vol scan /Volumes/<name>` and `lab sys vol last`: usage of each top-level folder of one mounted external disk, and files of 200 MB and up, at most 180 seconds. Read-only.
-- `lab sys drive list`: external disks that are plugged in with their volumes, mounted or not, and disk images mounted in `/Volumes` (JSON).
-- `lab sys drive check <id> [--eject]`: whether the volume (or its whole physical disk) is safe to release: running Docker, running backup, open files (JSON).
-- `lab sys drive mount <id>`, `lab sys drive unmount <id> [--force]`, `lab sys drive eject <id> [--force]`: mount, unmount (the disk stays connected), or eject its physical disk. `<id>` is a volume identifier such as `disk5s1`; internal disks are refused. `--dry-run` only prints the commands. `--force` only skips open files, never a running Docker or backup.
+- `macpanel clean large scan` and `macpanel clean large last`: the 50 largest files (200 MB and up) in the home folder, at most 60 seconds. Read-only. Sizes are the space really used on disk. `~/Library`, the Trash, symlinks, and other disks are skipped. If time runs out the result is marked incomplete. In the panel: the **Large files** card. Names that contain a long hash (for example in `.git/objects/pack`) are masked there and have no copy button; find those files in Finder by size.
+- `macpanel sys vol scan /Volumes/<name>` and `macpanel sys vol last`: usage of each top-level folder of one mounted external disk, and files of 200 MB and up, at most 180 seconds. Read-only.
+- `macpanel sys drive list`: external disks that are plugged in with their volumes, mounted or not, and disk images mounted in `/Volumes` (JSON).
+- `macpanel sys drive check <id> [--eject]`: whether the volume (or its whole physical disk) is safe to release: running Docker, running backup, open files (JSON).
+- `macpanel sys drive mount <id>`, `macpanel sys drive unmount <id> [--force]`, `macpanel sys drive eject <id> [--force]`: mount, unmount (the disk stays connected), or eject its physical disk. `<id>` is a volume identifier such as `disk5s1`; internal disks are refused. `--dry-run` only prints the commands. `--force` only skips open files, never a running Docker or backup.
 
 ### Memory
-- `lab mem top`: a memory summary, the biggest consumers per service, and saving suggestions. The suggestions only mention running optional services and PHP-FPM versions not used by nginx.
-- `lab mem swap`: swap used and total, free RAM, memory pressure as macOS reports it, and up to 8 processes holding the most compressed or swap memory with their type. Read-only (JSON).
+- `macpanel mem top`: a memory summary, the biggest consumers per service, and saving suggestions. The suggestions only mention running optional services and PHP-FPM versions not used by nginx.
+- `macpanel mem swap`: swap used and total, free RAM, memory pressure as macOS reports it, and up to 8 processes holding the most compressed or swap memory with their type. Read-only (JSON).
 
 macOS uses free RAM as a file cache, so a high "used" figure does not necessarily mean a problem. Look at **memory pressure** and swap.
 
-## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
+## Tailscale (`macpanel tailscale`, `macpanel uninstall --level 4`)
 
 From outside your home, the panel and SSH are reached through Tailscale, so Tailscale is treated separately from levels 1-3.
 
-- `lab tailscale status`: installed or not, system daemon, and Tailscale status. Read-only.
-- `lab tailscale devices`: devices on your Tailscale (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
-- `lab tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to Tailscale (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
-- `lab tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `lab tailscale down --apply`: leaves Tailscale without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through Tailscale unless `--allow-remote-cut` is given.
+- `macpanel tailscale status`: installed or not, system daemon, and Tailscale status. Read-only.
+- `macpanel tailscale devices`: devices on your Tailscale (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
+- `macpanel tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to Tailscale (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
+- `macpanel tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `macpanel tailscale down --apply`: leaves Tailscale without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through Tailscale unless `--allow-remote-cut` is given.
 - When Tailscale is installed as an app (Tailscale.app), the commands that change it are refused: sign-in, the connection, and starting automatically are set in that app.
-- `lab uninstall --level 4`: removes **only** Tailscale (stop the daemon, delete the package). The panel, sites, databases, backups, and `/etc/resolver` are unchanged. Without `--apply` it is only a plan.
+- `macpanel uninstall --level 4`: removes **only** Tailscale (stop the daemon, delete the package). The panel, sites, databases, backups, and `/etc/resolver` are unchanged. Without `--apply` it is only a plan.
 
 Level 4 safeguards: remote access ends afterwards, so the command refuses to run from an SSH session that came in through Tailscale (the session would drop midway) unless `--allow-remote-cut` is given, and asks you to retype the machine name. The device stays listed in the Tailscale admin console until you delete it there. The app version (not Homebrew) is removed through Finder.
 
@@ -1782,7 +1782,7 @@ Level 4 safeguards: remote access ends afterwards, so the command refuses to run
 2. Make sure DNS for the `.lab` domain points to this Mac (Split DNS). Check with `dig panel.lab`.
 3. Certificate warning: install and trust the local CA (mkcert) on your device. The steps for iPhone and iPad are in the Websites chapter.
 4. A **403** response means you are accessing from outside the private network, or your device is not in the list **Devices allowed to open the panel** (Security page).
-5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
+5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `macpanel setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
 
 ## The panel is not running
 The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer downloads the panel again (or builds it, when your code is not exactly a release), starts it, and then checks every piece. Your data and settings are not touched.
@@ -1847,7 +1847,7 @@ The panel, sites, and databases start only after you log in at the Mac's screen,
 
 1. Use a device on the same home network. If you are away, first sign in to another device at home that you can reach. The Tailscale address and name of this Mac do not work yet.
 2. Run `ssh <account>@<home IP of the Mac>` and enter the password of the Mac account. At this stage only the password is accepted, even if SSH on your Mac normally accepts keys only.
-3. The connection drops briefly because the disk is being unlocked. After that SSH works as usual, and so does Tailscale installed with `lab tailscale install`.
+3. The connection drops briefly because the disk is being unlocked. After that SSH works as usual, and so does Tailscale installed with `macpanel tailscale install`.
 4. Connect to the Mac with **Screen Sharing** and log in at its screen. Only now do the panel, sites, and databases start.
 
 Prepare this and try it once while you are still near the Mac:
@@ -1860,7 +1860,7 @@ Apple explains this in `man apple_ssh_and_filevault` and [Managing FileVault in 
 
 **FileVault on, macOS before 26.** The disk can only be unlocked at the Mac's screen. Do not restart the Mac while you are away from it.
 
-**Without FileVault.** SSH and Tailscale installed with `lab tailscale install` run as soon as the Mac starts. The panel keeps waiting for the login at the screen, which you can do through **Screen Sharing**.
+**Without FileVault.** SSH and Tailscale installed with `macpanel tailscale install` run as soon as the Mac starts. The panel keeps waiting for the login at the screen, which you can do through **Screen Sharing**.
 
 ## An agent or script gets 401/403 from the API
 Check the token with `panelctl whoami`. 401: the token is wrong, expired, or revoked (create a new one in Settings). 403 "this action needs a 'full' level token": the action requires a `full` token. 403 "not available through an API token": that route is intentionally closed to tokens.
@@ -2020,8 +2020,8 @@ The **Docker data location** card shows which disk holds images, containers, and
 - Targets come from the disks mounted now. Disks that are not APFS (for example exFAT), read only, or short on space are listed but cannot be chosen, with the reason.
 - **Move** (type `move`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
 - The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `delete`) once Docker works. While a backup exists, the next move is refused.
-- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `lab service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings > Privacy & Security > Files & Folders). Without it Docker stalls while reading the disk, with no error message.
-- From Terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
+- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `macpanel service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings > Privacy & Security > Files & Folders). Without it Docker stalls while reading the disk, with no error message.
+- From Terminal: `macpanel docker location status|move <internal|/Volumes/name>|forget-backup`.
 
 ## Stopping Docker
 
@@ -2089,11 +2089,11 @@ You can add a Git repo containing other apps (the **Extra catalog sources** card
 
 Trust only repos you know or have read. Images referenced by a manifest still come from public registries.
 
-From Terminal: `lab docker app list|versions|inspect|install|remove|source`.
+From Terminal: `macpanel docker app list|versions|inspect|install|remove|source`.
 
 ## Troubleshooting
 
-- **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `lab service autostart docker on|off|status`.
+- **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `macpanel service autostart docker on|off|status`.
 - **Docker is not running**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
 - **Compose rejected by policy**: the message names the service and the offending line; change the file according to the list above.
 - **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean build leftovers** only clears images without a name. Old build cache is cleared under **System > Disk space**.
@@ -2219,17 +2219,17 @@ WARP has two ways of working. **Full tunnel** mode takes over the routes and DNS
 | Proxy | TCP only, apps that follow the proxy | **Apply mode** |
 | DNS only (DoH, DoT) | DNS queries only, your IP is not hidden | **Apply mode** |
 
-`lab warp mode` only accepts `proxy`, `doh`, and `dot`; full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) are **refused** there. If Full mode is turned on directly from the WARP app, the Status card says that all apps go through WARP, the **Proxy** switch stays off, and Strict mode does not guard it. Only the **All apps** coverage uses the full tunnel: it excludes the Tailscale servers first and restores the mode by itself.
+`macpanel warp mode` only accepts `proxy`, `doh`, and `dot`; full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) are **refused** there. If Full mode is turned on directly from the WARP app, the Status card says that all apps go through WARP, the **Proxy** switch stays off, and Strict mode does not guard it. Only the **All apps** coverage uses the full tunnel: it excludes the Tailscale servers first and restores the mode by itself.
 
 ### Installing and removing WARP
 
 If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. The panel downloads Cloudflare's official package through Homebrew (checksum verified), checks that its signature is from Cloudflare, installs it with the macOS installer, registers, and sets **Proxy** mode. WARP is deliberately **not connected** yet: a fresh install defaults to full tunnel, which cuts Tailscale, so Proxy mode is set first and connecting is a separate step.
 
 - Installation needs your Mac login password **once**. The panel passes it through stdin to one fixed command, does not store or log it, masks it from output, and limits wrong attempts (5 per 10 minutes, shared with the firewall helper).
-- Installing WARP registers this Mac with Cloudflare and means you accept its terms of service (`https://www.cloudflare.com/application/terms/`). The same goes for `lab warp install`.
+- Installing WARP registers this Mac with Cloudflare and means you accept its terms of service (`https://www.cloudflare.com/application/terms/`). The same goes for `macpanel warp install`.
 - macOS may ask for approval of a network extension in System Settings. You must approve that yourself on screen; the panel cannot do it.
 - **Remove** (retype `warp`) disconnects WARP, deletes the registration, then uninstalls the app through Cloudflare's official uninstaller. It is refused while the system proxy is going through WARP. A new registration is created if it is installed again.
-- An installation that stopped halfway, for example because the registration failed, is resumed with **Finish installing** under **Details** on the Cloudflare WARP row, or `lab warp install` in Terminal. The package is not downloaded again.
+- An installation that stopped halfway, for example because the registration failed, is resumed with **Finish installing** under **Details** on the Cloudflare WARP row, or `macpanel warp install` in Terminal. The package is not downloaded again.
 
 ## Automatic guard
 
@@ -2313,7 +2313,7 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 
 ### What runs as root
 
-The panel and `lab` never hold root. Only the scripts in `/Library/MacPanelTun` and the copy of `mihomo` in the same folder run as root, all owned by root and not writable by your account. The copy is accepted only if its SHA-256 fingerprint matches the one written in the script. `brew upgrade` does not change it; when a MacPanel release brings a new version, the panel asks you to set up again.
+The panel and `macpanel` never hold root. Only the scripts in `/Library/MacPanelTun` and the copy of `mihomo` in the same folder run as root, all owned by root and not writable by your account. The copy is accepted only if its SHA-256 fingerprint matches the one written in the script. `brew upgrade` does not change it; when a MacPanel release brings a new version, the panel asks you to set up again.
 
 Your account can only send short requests (try, keep, change, turn off) with a port number and the IP addresses of the VPN server. Accounts, passwords and server names are not sent. Other programs running in your account can send those requests too, so this mode protects against traffic taking the wrong path, not against malware on the Mac.
 
@@ -2348,81 +2348,81 @@ Limits to be aware of: the operator can still see that you are using encrypted D
 
 ## Docker apps (from Terminal)
 
-Docker containers do not follow the system proxy. The Proxy tab has no card for this; if an app is still routed through the panel's proxy, the tab shows a notice with a button to turn that off. Everything else is done with `lab warp app status | on | off`, which uses the chosen connection.
+Docker containers do not follow the system proxy. The Proxy tab has no card for this; if an app is still routed through the panel's proxy, the tab shows a notice with a button to turn that off. Everything else is done with `macpanel warp app status | on | off`, which uses the chosen connection.
 
-- **Catalog apps that support a proxy** (currently ScopeWeaver): `lab` writes the address `socks5://host.docker.internal:<port>` into the app's settings and restarts its container. A proxy you set yourself is saved and restored exactly when you turn this off.
-- **Other Docker Compose projects:** your compose file is **not modified**. `lab` creates an extra file at `~/.config/macminiops/warp-compose/<project>.yaml` with the proxy variables and recreates the running services. Data in volumes is safe; data that exists only inside the container is lost. Turning it off deletes that file and recreates the services from the original file. Projects outside your home folder, or behind a symlink, are rejected.
-- Turning it on only works if the chosen connection is serving and **reachable from inside the container**; `lab` tests this first.
+- **Catalog apps that support a proxy** (currently ScopeWeaver): `macpanel` writes the address `socks5://host.docker.internal:<port>` into the app's settings and restarts its container. A proxy you set yourself is saved and restored exactly when you turn this off.
+- **Other Docker Compose projects:** your compose file is **not modified**. `macpanel` creates an extra file at `~/.config/macminiops/warp-compose/<project>.yaml` with the proxy variables and recreates the running services. Data in volumes is safe; data that exists only inside the container is lost. Turning it off deletes that file and recreates the services from the original file. Projects outside your home folder, or behind a symlink, are rejected.
+- Turning it on only works if the chosen connection is serving and **reachable from inside the container**; `macpanel` tests this first.
 - After you choose another connection, apps that are already on keep using the old one; turn them off and on again.
 - All that is proven is that the setting is in place and the proxy is reachable. Some apps ignore proxy variables.
 
 ## From the terminal
 
 ```
-lab warp sysproxy on | off | status     # system proxy through the chosen connection
-lab warp strict on | off | status       # strict mode
-lab tun status                          # All apps coverage
-lab tun setup | remove                  # set up or remove (Mac login password)
-lab tun script install | remove         # only print the script, to read and then run with sudo
-lab tun trial                           # turn on for 3 minutes; turns itself off unless kept
-lab tun keep | off                      # keep it on, or turn it off
-lab webrtc status                       # installed browsers and what can be set
-lab webrtc on | off firefox
-lab warp ip                             # direct IP vs through the chosen connection (masked)
-lab egress status                       # all connections; active: null = none chosen
-lab egress add tor | custom ...         # register a connection (not started yet)
-lab egress add proxy --name <name> < account.yaml              # accounts, subscription URL or Clash YAML from stdin
+macpanel warp sysproxy on | off | status     # system proxy through the chosen connection
+macpanel warp strict on | off | status       # strict mode
+macpanel tun status                          # All apps coverage
+macpanel tun setup | remove                  # set up or remove (Mac login password)
+macpanel tun script install | remove         # only print the script, to read and then run with sudo
+macpanel tun trial                           # turn on for 3 minutes; turns itself off unless kept
+macpanel tun keep | off                      # keep it on, or turn it off
+macpanel webrtc status                       # installed browsers and what can be set
+macpanel webrtc on | off firefox
+macpanel warp ip                             # direct IP vs through the chosen connection (masked)
+macpanel egress status                       # all connections; active: null = none chosen
+macpanel egress add tor | custom ...         # register a connection (not started yet)
+macpanel egress add proxy --name <name> < account.yaml              # accounts, subscription URL or Clash YAML from stdin
     [--tls ask|verify|insecure] [--allow-http]               # default ask: stop if an account wants its certificate unchecked
-lab egress start | stop | remove | use | test <connection>
-lab egress servers | delay | refresh <connection>            # list servers, test all delays, update the subscription
-lab egress edit <connection> --name=<name>                   # change the display name
-lab egress edit <connection> --config-stdin < account.yaml   # replace settings: tested first, old ones stay on failure
-lab egress server add <connection> < account.txt             # add a server to a pasted account
-lab egress server rename <connection> <server> <name>
-lab egress server remove <connection> <server>
-lab egress pick <connection> <key|server name|auto>
-lab egress install-tool tor | custom | proxy   # install tor, gost or mihomo through Homebrew
-lab warp status                         # combined status (JSON)
-lab warp connect | disconnect
-lab warp mode proxy                     # proxy | doh | dot; full tunnel modes are refused
-lab warp install | uninstall [--password-stdin] [--dry-run]
-lab warp app status                     # Docker apps that support a proxy
-lab warp app on | off <app|compose-project>
-lab doh status | on | off | test
+macpanel egress start | stop | remove | use | test <connection>
+macpanel egress servers | delay | refresh <connection>            # list servers, test all delays, update the subscription
+macpanel egress edit <connection> --name=<name>                   # change the display name
+macpanel egress edit <connection> --config-stdin < account.yaml   # replace settings: tested first, old ones stay on failure
+macpanel egress server add <connection> < account.txt             # add a server to a pasted account
+macpanel egress server rename <connection> <server> <name>
+macpanel egress server remove <connection> <server>
+macpanel egress pick <connection> <key|server name|auto>
+macpanel egress install-tool tor | custom | proxy   # install tor, gost or mihomo through Homebrew
+macpanel warp status                         # combined status (JSON)
+macpanel warp connect | disconnect
+macpanel warp mode proxy                     # proxy | doh | dot; full tunnel modes are refused
+macpanel warp install | uninstall [--password-stdin] [--dry-run]
+macpanel warp app status                     # Docker apps that support a proxy
+macpanel warp app on | off <app|compose-project>
+macpanel doh status | on | off | test
 ```
 
 # Reinstalling MacPanel
 
-This chapter covers three situations: a new Mac, the same Mac after `lab uninstall`, and a new Mac with an old backup. Reinstalling is **not** fully automatic: the panel is, its contents and secrets are not. The table shows where the line is.
+This chapter covers three situations: a new Mac, the same Mac after `macpanel uninstall`, and a new Mac with an old backup. Reinstalling is **not** fully automatic: the panel is, its contents and secrets are not. The table shows where the line is.
 
-MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with an authenticator app ready: the installer offers to create the admin account (password of at least 12 characters), then shows a QR code for 2FA and 10 recovery codes once. Its second question offers PHP, a database, Redis and the runtimes. If you answer `N`, the panel works, but you cannot create PHP sites and databases until you run `lab setup stack`.
+MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with an authenticator app ready: the installer offers to create the admin account (password of at least 12 characters), then shows a QR code for 2FA and 10 recovery codes once. Its second question offers PHP, a database, Redis and the runtimes. If you answer `N`, the panel works, but you cannot create PHP sites and databases until you run `macpanel setup stack`.
 
 | Part | Installed by `install.sh` | With one command | By you | In the backup |
 |---|---|---|---|---|
-| Panel, nginx, certificates, `lab` | yes | | | code and nginx files |
-| Backup schedule, log rotation | yes | `lab setup agents` | | schedule |
-| PHP, Redis, Composer, Node, Python, Go | only with `--with recommended` | `lab setup stack` | | package list, php.ini, pools |
-| MariaDB, MySQL, PostgreSQL | one, with `--with recommended` | `lab setup db <engine>` | | dumps of every database |
-| Other Homebrew packages | | `lab restore packages` | from third-party taps | package list |
+| Panel, nginx, certificates, `macpanel` | yes | | | code and nginx files |
+| Backup schedule, log rotation | yes | `macpanel setup agents` | | schedule |
+| PHP, Redis, Composer, Node, Python, Go | only with `--with recommended` | `macpanel setup stack` | | package list, php.ini, pools |
+| MariaDB, MySQL, PostgreSQL | one, with `--with recommended` | `macpanel setup db <engine>` | | dumps of every database |
+| Other Homebrew packages | | `macpanel restore packages` | from third-party taps | package list |
 | Sites | | **Restore from backup** in the panel | | files (without `node_modules`, `dist`, `.env`) |
 | Database passwords, `.env` | | restored together with your `age` key | keep the key safe | only if an `age` public key is set |
 | Git deploy key | | | create it again on the site's **Deploy** tab, then paste it into the repository | no |
 | VPN accounts in the Proxy tab | | | paste again, or open with the `age` key | only when an `age` public key is set |
 | Cloudflare WARP, All apps | | | from the Proxy tab, see "Proxy tab" below | no |
-| Workers and cron jobs | | **Restore from backup**, or `lab setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |
+| Workers and cron jobs | | **Restore from backup**, or `macpanel setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |
 | Panel accounts | | | create new, or new 2FA | `panel.db`, without the 2FA key |
 | `.lab` DNS, certificate trust | files are prepared | | the printed `sudo` commands | |
-| Tailscale | | `lab tailscale install` | log in | no |
-| Docker | | `lab app install docker` | | PostgreSQL dumps only, **not volumes** |
+| Tailscale | | `macpanel tailscale install` | log in | no |
+| Docker | | `macpanel app install docker` | | PostgreSQL dumps only, **not volumes** |
 | Adminer, Uptime Kuma, the local DNS resolver on port 5354 | | | install by hand | files and LaunchAgents |
 
 ## New Mac
 1. Open Terminal and paste the line below this list. It checks the Mac, downloads MacPanel to `~/MacPanel/server/panel`, and starts the installer. The panel itself comes finished from the release page, so Go, Node and pnpm are not needed.
-2. If Homebrew is missing, you are asked whether to install it. Answer `y`: its official installer asks for your Mac password itself and also installs the Command Line Tools. Then run the "Next steps" commands it prints, so that Terminal finds `brew` and `lab`.
+2. If Homebrew is missing, you are asked whether to install it. Answer `y`: its official installer asks for your Mac password itself and also installs the Command Line Tools. Then run the "Next steps" commands it prints, so that Terminal finds `brew` and `macpanel`.
 3. The installer shows its plan. Nothing is installed before you answer `y`.
 4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: add ` -- --yes --with recommended --php 8.4 --db pgsql` to the end of the line. Homebrew is still asked about.
 5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
-6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `lab setup check --lang en`.
+6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `macpanel setup check --lang en`.
 
 The line for step 1:
 ```
@@ -2457,10 +2457,10 @@ Sites, databases, accounts and configuration files you changed are left alone. T
 
 **Level 2** (apps stopped): the same, then start what you need. The data is still there and is reused, not recreated.
 ```
-lab setup db mariadb            # likewise mysql, pgsql
-lab service start php-8.4       # likewise redis, mailpit
-lab app install docker          # only puts its LaunchAgent back
-lab setup workers               # workers and cron jobs saved by the uninstall
+macpanel setup db mariadb            # likewise mysql, pgsql
+macpanel service start php-8.4       # likewise redis, mailpit
+macpanel app install docker          # only puts its LaunchAgent back
+macpanel setup workers               # workers and cron jobs saved by the uninstall
 ```
 This level removes port blocks: add them again under **System > Firewall & ports**. Uptime Kuma without Docker and Adminer have no installer in the panel; the Uptime Kuma LaunchAgent is in `config.tar.gz` in the backup.
 
@@ -2484,7 +2484,7 @@ The panel brings back sites, databases, workers and cron jobs. You prepare the p
 5. Tick the sites, databases, workers and cron jobs you want. Items that cannot be selected yet say why, for example PHP 8.2 is not installed, with a link to the page that installs it. If the backup does not record which site a database belongs to, the panel asks.
 6. Press **Show the plan**, read it, then **Restore**. Results are shown per site: succeeded, needs action, or failed at which step and what to do. One failing site does not stop the others. Running it again skips what is finished.
 7. Open each site and check it. Then turn on workers and cron jobs one by one under **Workers and cron**, with **Turn on**. They are all restored turned off, so queues and emails do not start by themselves.
-8. Tailscale: `lab tailscale install --apply`, `tailscale up`, then open **System > DNS**. The IP is new, so DNS for your other devices has to be updated.
+8. Tailscale: `macpanel tailscale install --apply`, `tailscale up`, then open **System > DNS**. The IP is new, so DNS for your other devices has to be updated.
 9. Trust the new certificates on every device; the old CA is deliberately not in the backup.
 10. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
 
@@ -2499,14 +2499,14 @@ The panel brings back sites, databases, workers and cron jobs. You prepare the p
 
 ### From the Terminal
 ```
-lab restore list                             # backups on every connected disk
-lab restore check <folder> --key-stdin < age-key.txt
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin < age-key.txt         # plan only
-lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < age-key.txt
+macpanel restore list                             # backups on every connected disk
+macpanel restore check <folder> --key-stdin < age-key.txt
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin < age-key.txt         # plan only
+macpanel restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < age-key.txt
 ```
 
 ### Still manual
-- Other Homebrew packages: `lab restore plan <folder>` compares, `lab restore packages <folder> --yes` installs their current versions. Mac apps are included only with `--casks`.
+- Other Homebrew packages: `macpanel restore plan <folder>` compares, `macpanel restore packages <folder> --yes` installs their current versions. Mac apps are included only with `--casks`.
 - php.ini, my.cnf and other LaunchAgents are in `config.tar.gz`. Unpack it into a separate folder, compare, then copy what you need: `mkdir ~/old && tar -xzf config.tar.gz -C ~/old`.
 - Extra folders are in `folders.tar.gz`. Get them with **Browse** on the Backups page, or `tar -xzf folders.tar.gz -C ~/old`.
 - Proxy connections are in the encrypted archive. Docker volumes are not in the backup.

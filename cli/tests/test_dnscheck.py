@@ -1,4 +1,4 @@
-"""lab sys dns: two paths (this Mac and the tailnet), causes, repair steps, and time limits when DNS is down. A fake DNS server runs on loopback; no real
+"""macpanel sys dns: two paths (this Mac and the tailnet), causes, repair steps, and time limits when DNS is down. A fake DNS server runs on loopback; no real
 resolver, dnsmasq, or Tailscale is touched."""
 
 import json
@@ -87,9 +87,9 @@ def test_mac_dnsmasq_not_installed(monkeypatch, tmp_path):
     s = mac("nameserver 127.0.0.1\n", {})
     assert (s["cause"], codes(s)) == ("nodnsmasq", ["install", "lock"])
     s = mac(None, seen="")
-    assert (s["cause"], codes(s)) == ("nodnsmasq", ["install", "lock"]), "lab dns lock writes /etc/resolver too"
+    assert (s["cause"], codes(s)) == ("nodnsmasq", ["install", "lock"]), "macpanel dns lock writes /etc/resolver too"
     s = net(("running", ME, []), ip=None)
-    assert codes(s) == ["install", "lock", "route"] and s["steps"][1]["cmd"] == "lab dns lock --tailnet"
+    assert codes(s) == ["install", "lock", "route"] and s["steps"][1]["cmd"] == "macpanel dns lock --tailnet"
 
 
 @pytest.fixture
@@ -106,12 +106,12 @@ def locked(tmp_path, monkeypatch):
 def test_locked_dnsmasq_is_fixed_with_its_own_command(locked):
     """Editing the Homebrew file no longer changes anything, so the old steps would mislead."""
     s = net(("running", ME, None), ip=None, lines=[f"listen-address=127.0.0.1,{OLD}", f"address=/lab/{OLD}"])
-    assert (s["cause"], s["steps"]) == ("stale", [dict(code="lock", cmd="lab dns lock --tailnet")])
-    assert net(ip="", lines=[])["steps"] == [dict(code="lock", cmd="lab dns lock --tailnet")]
+    assert (s["cause"], s["steps"]) == ("stale", [dict(code="lock", cmd="macpanel dns lock --tailnet")])
+    assert net(ip="", lines=[])["steps"] == [dict(code="lock", cmd="macpanel dns lock --tailnet")]
     s = net(ip=None)
-    assert (s["cause"], s["steps"]) == ("local", [dict(code="lock", cmd="lab dns lock")])
+    assert (s["cause"], s["steps"]) == ("local", [dict(code="lock", cmd="macpanel dns lock")])
     s = D.check_mac("lab", "panel.lab", "nameserver 127.0.0.1\n", {"127.0.0.1"}, ask=answers({("127.0.0.1", 53): OLD}), lookup=lambda n: "")
-    assert (s["cause"], s["steps"]) == ("address", [dict(code="lock", cmd="lab dns lock --local")])
+    assert (s["cause"], s["steps"]) == ("address", [dict(code="lock", cmd="macpanel dns lock --local")])
     s = mac("nameserver 127.0.0.1\n", {("127.0.0.1", 53): ""})
     assert (s["cause"], codes(s)) == ("norecord", ["lock"])
 
@@ -119,11 +119,11 @@ def test_locked_dnsmasq_is_fixed_with_its_own_command(locked):
 def test_a_dnsmasq_that_was_never_started_is_not_sent_the_old_way(monkeypatch):
     """After install.sh dnsmasq is installed but not running; one command writes the rule and /etc/resolver, and starts it."""
     monkeypatch.setattr(D.dnslock, "old_installed", lambda: False)
-    wide = [dict(code="lock", cmd="lab dns lock --tailnet")]
+    wide = [dict(code="lock", cmd="macpanel dns lock --tailnet")]
     s = mac(None, seen="")
     assert (s["cause"], s["steps"]) == ("noresolver", wide)
     monkeypatch.setattr(D, "AGENT_PLIST", D.DNSMASQ_OPT / "missing")
-    assert mac("nameserver 127.0.0.1\n", {})["steps"] == [dict(code="lock", cmd="lab dns lock")]
+    assert mac("nameserver 127.0.0.1\n", {})["steps"] == [dict(code="lock", cmd="macpanel dns lock")]
     assert net(ip="", lines=[])["steps"] == wide
 
 

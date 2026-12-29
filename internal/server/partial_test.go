@@ -7,7 +7,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// `lab clean ... --apply`, `lab pkg autoremove`, `lab update apply`, `lab restore apply` and `lab backup run` exit with code 3 when some items failed. Shown as
+// `macpanel clean ... --apply`, `macpanel pkg autoremove`, `macpanel update apply`, `macpanel restore apply` and `macpanel backup run` exit with code 3 when some items failed. Shown as
 // "failed", this makes people think that nothing changed and repeat an action that was already partly done.
 func TestPartialExitCodeIsShownAsPartial(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "exit 3")

@@ -1,4 +1,4 @@
-"""lab sys exposure: services that listen outside loopback and can really be reached from the home network.
+"""macpanel sys exposure: services that listen outside loopback and can really be reached from the home network.
 
 Sources and their limits (honestly):
 - `lsof` gives process names, but only for processes of this user. Services of root (e.g. SSH, Screen Sharing) are not visible. `netstat` on this macOS

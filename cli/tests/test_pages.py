@@ -1,4 +1,4 @@
-"""The pages that nginx shows itself (labcli/pages.py) and `lab pages`, for the most part in a real nginx: what a visitor, the owner and an attacker get."""
+"""The pages that nginx shows itself (labcli/pages.py) and `macpanel pages`, for the most part in a real nginx: what a visitor, the owner and an attacker get."""
 
 import base64
 import io
@@ -261,7 +261,7 @@ def test_maintenance_is_for_visitors_and_not_for_the_owner(web):
 
 @real
 def test_a_maintenance_page_of_the_site_itself_is_used(web):
-    f = web.dir / "sites/tunnel.conf"  # what `lab public` makes: no access list, and the pages of the site before the guard
+    f = web.dir / "sites/tunnel.conf"  # what `macpanel public` makes: no access list, and the pages of the site before the guard
     f.write_text(f.read_text().replace("    include", "    error_page 503 /hilang.html;\n    include"))
     maintenance("toko", "on")
     web.start()

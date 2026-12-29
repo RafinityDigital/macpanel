@@ -11,7 +11,7 @@ const (
 	agePub   = "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p" // the example in the age README
 	fakeDest = `case "$1 $2 $3" in
 "backup dest status") printf '{"configured":false,"secrets":true,"age":{"key":"age1ql3z7hjy54pw…mcac8p","ok":true,"installed":false}}';;
-"backup dest set") echo "OK: tersimpan. Berlaku pada backup berikutnya (lab backup run).";;
+"backup dest set") echo "OK: tersimpan. Berlaku pada backup berikutnya (macpanel backup run).";;
 "backup dest install-age") echo "OK: age terpasang";;
 *) echo "ok $1 $2";;
 esac`
