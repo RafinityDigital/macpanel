@@ -159,8 +159,9 @@ def docker_state():
     return dict(running=r.returncode == 0, volumes=r.stdout.split() if r.returncode == 0 else [])
 
 
-def manifest(skipped=()):
-    """skipped: registered engines missing from this backup. The backup list, restore, and warnings read it here instead of guessing from file names."""
+def manifest(skipped=(), purpose=""):
+    """skipped: registered engines missing from this backup. The backup list, restore, and warnings read it here instead of guessing from file names.
+    purpose: "update" for a backup that is made for an update; it is kept apart from the ordinary ones (backup.bk_plan)."""
     from labcli.services import snapshot
 
     kept, secret = plain_files()
@@ -187,6 +188,7 @@ def manifest(skipped=()):
         config=[tilde(p) for p in kept],
         config_skipped=[tilde(p) for p in secret],
         secrets_encrypted=bool(backupdest.read_dest()["AGE_RECIPIENT"]),
+        **({"purpose": purpose} if purpose else {}),
     )
 
 
@@ -437,7 +439,7 @@ def restore_cmd(a):
     setup.LANG = getattr(a, "lang", "id")
     try:
         if a.act == "manifest":
-            print(json.dumps(manifest([x for x in a.skipped.split(",") if x]), indent=1))
+            print(json.dumps(manifest([x for x in a.skipped.split(",") if x], a.purpose), indent=1))
             return 0
         if a.act == "files":
             return cmd_files(a)

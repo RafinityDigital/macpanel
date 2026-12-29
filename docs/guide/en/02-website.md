@@ -143,7 +143,7 @@ A configuration that fails `nginx -t` is not applied.
 When nginx itself refuses or fails, visitors see a page that explains what happened: the address does not exist (404), access is closed (403), the file is too large (413), too many requests (429), or the app does not answer (502, 504). It is in the language of the visitor's browser, Indonesian or English, and follows the light or dark mode of the device. Error pages of the app itself, such as the 404 of Laravel, are not replaced.
 
 - On devices on your Tailscale the page also names the cause and has a link to the panel. Visitors from the internet never see that part.
-- Every page has a **request number**. When a visitor mentions it, look it up under **WAF > Summary > Find a request number** to see which page they opened and why it was refused.
+- Every page has a **request number**, except the page of a paused site: visits to it are not recorded. When a visitor mentions it, look it up under **WAF > Summary > Find a request number** to see which page they opened and why it was refused.
 - **Maintenance mode** shows visitors a page that says **This site is under maintenance**, with your text. Devices on your Tailscale, also those of colleagues, still open the site as usual. So this mode only makes a difference on a site that is open to the public.
 - **Error pages**: press **Replace** to use HTML of your own for 403, 404, 502 or 503. Its styles and pictures have to be inside that HTML, at most 64 KB. `{site}`, `{code}` and `{request}` are filled in automatically. The 502 page is also used for 504, and the 503 page also for maintenance mode.
 - **View** opens the page the way a visitor sees it, without changing the site.

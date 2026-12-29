@@ -195,6 +195,13 @@ describe("backupStatus", () => {
     expect(backupStatus(b(36), now).st.tone).toBe("ok");
     expect(backupStatus(b(37), now).st).toEqual({ tone: "warn", text: "Sudah lama" });
   });
+  it("a backup for an update does not hide that the schedule is late (same as the server)", () => {
+    const both = (last: number, regular: number, auto = true) => backupStatus({ ...b(last), auto, every_days: 1, regular_at: now - regular * 3600 }, now);
+    expect(both(1, 37)).toEqual({ st: { tone: "warn", text: "Sudah lama" }, text: "Backup terjadwal terlambat. Yang terakhir dibuat untuk pembaruan." });
+    expect(both(1, 36).st.tone).toBe("ok");
+    expect(both(1, 99, false).st.tone).toBe("ok");
+    expect(both(40, 99).text).toBe("Backup terakhir 40 jam lalu.");
+  });
   it("age units", () => {
     expect(backupStatus(b(0), now).text).toContain("kurang dari 1 jam");
     expect(backupStatus(b(30), now).text).toContain("30 jam lalu");

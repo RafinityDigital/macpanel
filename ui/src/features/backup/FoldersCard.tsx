@@ -7,7 +7,7 @@ import { errMsg } from "../../serverText";
 import { Alert, Card, Chip, EmptyState, Modal, State, sentence, useLoad } from "../../ui";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { useNoteExpire } from "../ui/useExpire";
-import { crumbsOf } from "./model";
+import { crumbsOf, KEEP_UPDATES } from "./model";
 
 interface Extra { path: string; kb: number; at: number; state: "ok" | "missing" | "link" | "denied" }
 interface Level { path: string; folders: { name: string; path: string; why: string }[]; more: number }
@@ -66,7 +66,7 @@ export default function FoldersCard({ keep }: { keep: number }) {
                   </li>
                 ))}
               </ul>
-              {total > 0 && <p className="small muted">{t("ops.bkf.cost", { one: fmtBytes(total), keep, all: fmtBytes(total * keep) })}</p>}
+              {total > 0 && <p className="small muted">{t("ops.bkf.cost", { one: fmtBytes(total), keep, up: KEEP_UPDATES, all: fmtBytes(total * (keep + KEEP_UPDATES)) })}</p>}
             </>
           )}
         </div>

@@ -36,21 +36,21 @@ func TestBackupLocationFromConf(t *testing.T) {
 
 func TestCatalogNewestOnlyCountsThatLocation(t *testing.T) {
 	h := t.TempDir()
-	if _, _, n, _ := catalogNewest(h, "/Volumes/X"); n != 0 {
-		t.Fatal("without a catalog: should be zero")
+	if catalogNewest(h, "/Volumes/X") != nil {
+		t.Fatal("without a catalog: should be nil")
 	}
 	writeCfg(t, h, "backup-catalog.json", `{"items":[
 	 {"loc":"/Volumes/X","name":"20260101-020000","at":100,"skipped":["pgsql"]},
-	 {"loc":"/Volumes/X","name":"20260105-020000","at":500,"skipped":["mariadb","mysql","aneh"]},
+	 {"loc":"/Volumes/X","name":"20260105-020000","at":500,"skipped":["mariadb","mysql","aneh"],"purpose":"update"},
 	 {"loc":"internal","name":"20260110-020000","at":900},
 	 {"loc":"/Volumes/Y","name":"20260111-020000","at":950}]}`)
-	at, name, n, skipped := catalogNewest(h, "/Volumes/X")
-	if n != 2 || name != "20260105-020000" || at != 500 || strings.Join(skipped, ",") != "MySQL,MariaDB" {
-		t.Fatalf("got %d %s %d %v", at, name, n, skipped)
+	b := catalogNewest(h, "/Volumes/X")
+	if b == nil || b.Count != 2 || b.Name != "20260105-020000" || b.At != 500 || strings.Join(b.Skipped, ",") != "MySQL,MariaDB" || b.RegularAt != 100 {
+		t.Fatalf("got %+v", b)
 	}
 	writeCfg(t, h, "backup-catalog.json", "{rusak")
-	if _, _, n, _ := catalogNewest(h, "/Volumes/X"); n != 0 {
-		t.Fatal("damaged catalog: should be zero, not a panic")
+	if catalogNewest(h, "/Volumes/X") != nil {
+		t.Fatal("damaged catalog: should be nil, not a panic")
 	}
 }
 
@@ -75,6 +75,36 @@ func TestBackupInfoReadsTheMissingDatabasesFromTheNewestManifest(t *testing.T) {
 		if b := backupInfo(a); b == nil || b.Name != name || strings.Join(b.Skipped, ",") != c.want {
 			t.Errorf("%s: %+v, should be %q", c.manifest, b, c.want)
 		}
+	}
+}
+
+// A backup that was made for an update is the last backup, but the schedule goes by the last ordinary one. Backups from before the mark are ordinary.
+func TestBackupInfoKnowsTheLastOrdinaryBackup(t *testing.T) {
+	h, root := t.TempDir(), t.TempDir()
+	a, dir := newApp(t, h, root), filepath.Join(root, "backup/staging")
+	add := func(name, manifest string, at int64) {
+		mkBackup(t, dir, name)
+		if err := os.WriteFile(filepath.Join(dir, name, "manifest.json"), []byte(manifest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(filepath.Join(dir, name), time.Unix(at, 0), time.Unix(at, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const update = `{"manifest":1,"skipped":[],"purpose":"update"}`
+	add("20260102-020000", update, 200)
+	if b := backupInfo(a); b.At != 200 || b.RegularAt != 0 || b.TurnAt() != 200 {
+		t.Fatalf("only one for an update: it is all there is: %+v", b)
+	}
+	add("20260101-020000", `{"manifest":1,"skipped":[]}`, 100)
+	add("20260103-020000", update, 300)
+	b := backupInfo(a)
+	if b.At != 300 || b.Name != "20260103-020000" || b.Count != 3 || b.RegularAt != 100 || b.TurnAt() != 100 {
+		t.Fatalf("%+v", b)
+	}
+	writeCfg(t, h, "backup.conf", "ENABLED=0\n")
+	if b := backupInfo(a); b.TurnAt() != 300 {
+		t.Fatalf("without a schedule there is no turn, so any backup counts: %+v", b)
 	}
 }
 

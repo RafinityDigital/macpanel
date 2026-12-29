@@ -4,7 +4,7 @@ import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Card, Chip } from "../../ui";
 import { skippedName, startPages } from "./engines";
-import { backupHealth, INTERNAL, locLabel, SECRETS, SECRETS_URL, type HealthRow, type SecretsMode } from "./model";
+import { backupHealth, INTERNAL, isForUpdate, locLabel, SECRETS, SECRETS_URL, type HealthRow, type SecretsMode } from "./model";
 
 export interface BackupCfg {
   time: string;
@@ -32,7 +32,7 @@ export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: 
   const state = !last ? "none" : !last.available ? "off" : late ? "late" : skipped.length ? "part" : last.loc === INTERNAL && !copied ? "same" : "ok";
   const place = (r: HealthRow) => locLabel(r.loc, t("ops.bkl.internalIn"));
   // The state "same" is already explained by the warning above this card, with what to do; "part" has its own row below.
-  const say = { ok: "", same: "", part: "", none: t("ops.bks.none"), late: t("ops.bks.lateNote"), off: readable ? t("ops.bks.readable", { at: fmtTime(readable.at), loc: place(readable) }) : t("ops.bks.noneReadable") }[state];
+  const say = { ok: "", same: "", part: "", none: t("ops.bks.none"), late: t(last && isForUpdate(last) ? "ops.bks.lateUpdate" : "ops.bks.lateNote"), off: readable ? t("ops.bks.readable", { at: fmtTime(readable.at), loc: place(readable) }) : t("ops.bks.noneReadable") }[state];
   return (
     <Card title={t("ops.bks.title")} action={<Chip tone={TONE[state]}>{t(`ops.bks.st.${state}`)}</Chip>}>
       <dl className="kv pub-kv">

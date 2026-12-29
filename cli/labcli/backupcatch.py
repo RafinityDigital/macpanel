@@ -72,7 +72,7 @@ def missed(now):
         anchor(now)
         return 0
     slot = sched.latest(dict(sched.DEFAULT, every="daily", time=hhmm), now)[1]
-    last = update.backup_state()["last"]
+    last = update.last_ordinary()
     if slot <= max(since, st.get("done") or 0, _number(ATTEMPT), last):
         return 0
     return 0 if every > 1 and last > now - every * 86400 + 7200 else slot

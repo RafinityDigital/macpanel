@@ -80,7 +80,7 @@ it("extra folders: names the cost, marks what is gone, and removes", async () =>
   replies = { "/api/backups/folders": { max: 20, folders: [{ path: "Documents/kerja", kb: 1048576, at: 1, state: "ok" }, { path: "Hilang", kb: 0, at: 0, state: "missing" }] } };
   render(<FoldersCard keep={7} />);
   await screen.findByText("~/Documents/kerja", { selector: ".up-name" });
-  expect(text()).toContain("untuk 7 backup yang disimpan");
+  expect(text()).toContain("1,07 GB per backup, paling banyak 9,66 GB untuk 7 backup yang disimpan dan 2 backup sebelum pembaruan.");
   expect(text()).toContain("Tidak ikut");
   fireEvent.click(screen.getByRole("button", { name: /^Keluarkan\s*Hilang$/ }));
   await waitFor(() => expect(posts).toEqual([["/api/backups/folders", { path: "Hilang", action: "remove" }]]));

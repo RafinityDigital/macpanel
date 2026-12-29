@@ -167,6 +167,8 @@ type BackupRow struct {
 	Path string `json:"path"`
 	// Skipped: database engines (pgsql, mysql, mariadb) that are not in this backup. Absent = the backup is complete.
 	Skipped []string `json:"skipped,omitempty"`
+	// Purpose: "update" for a backup that was made for an update, which has a retention of its own. Absent = an ordinary one, scheduled or by hand.
+	Purpose string `json:"purpose,omitempty"`
 }
 
 func Backups(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

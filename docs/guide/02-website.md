@@ -143,7 +143,7 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 Bila nginx sendiri yang menolak atau gagal, pengunjung melihat halaman yang menjelaskan apa yang terjadi: alamat tidak ada (404), akses ditutup (403), berkas terlalu besar (413), terlalu banyak permintaan (429), atau aplikasi tidak menjawab (502, 504). Bahasanya mengikuti browser pengunjung, Indonesia atau Inggris, dan warnanya mengikuti mode terang atau gelap perangkatnya. Halaman galat dari aplikasi sendiri, misalnya 404 Laravel, tidak diganti.
 
 - Dari perangkat di Tailscale Anda, halaman itu juga menyebut sebabnya dan memuat tautan ke panel. Pengunjung dari internet tidak pernah melihat bagian ini.
-- **Nomor permintaan** ada di tiap halaman. Bila seorang pengunjung menyebutkannya, cari di **WAF > Ringkasan > Cari nomor permintaan** untuk tahu halaman mana yang ia buka dan mengapa ditolak.
+- **Nomor permintaan** ada di tiap halaman, kecuali halaman situs yang dijeda: kunjungan ke sana tidak dicatat. Bila seorang pengunjung menyebutkannya, cari di **WAF > Ringkasan > Cari nomor permintaan** untuk tahu halaman mana yang ia buka dan mengapa ditolak.
 - **Mode perawatan** menampilkan halaman **Situs ini sedang dalam perawatan** dengan teks Anda kepada pengunjung. Perangkat di Tailscale Anda, termasuk milik rekan, tetap membuka situsnya seperti biasa. Karena itu mode ini hanya terasa pada situs yang dibuka ke publik.
 - **Halaman galat**: tekan **Ganti** untuk memakai HTML buatan sendiri untuk 403, 404, 502, atau 503. Gaya dan gambarnya harus ada di dalam HTML itu, maksimal 64 KB. `{site}`, `{code}`, dan `{request}` diisi otomatis. Halaman 502 juga dipakai untuk 504, dan 503 juga untuk mode perawatan.
 - **Lihat** membuka halamannya seperti yang dilihat pengunjung, tanpa mengubah situsnya.

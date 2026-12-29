@@ -327,6 +327,8 @@ const joblog: Record<string, string> = {
   "joblog.upd.abi_unknown": "{a} untuk {b}: tidak terbukti kompatibel ({c})",
   "joblog.upd.libs": "rencana: backup -> brew upgrade {n} pustaka: {b}",
   "joblog.upd.libs.one": "rencana: backup -> brew upgrade {n} pustaka: {b}",
+  "joblog.upd.backup_reused": "memakai backup {a}, dibuat {n} menit lalu",
+  "joblog.upd.backup_reused.one": "memakai backup {a}, dibuat {n} menit lalu",
   "joblog.upd.skipped": "dilewati {a}: {b}",
   "joblog.upd.result": "Hasil brew upgrade (kode keluar {a}): {b}/{c} {label} naik",
   "joblog.upd.unchanged": "{a}: {b} -> {c} (TIDAK berubah)",

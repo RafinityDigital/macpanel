@@ -972,6 +972,7 @@ const system: Record<string, string> = {
   "system.hw.bk.localNote": "Hanya di disk yang sama dengan data asli, belum ada salinan di luar mesin.",
   "system.hw.bk.old": "Sudah lama",
   "system.hw.bk.last": "Backup terakhir {age}.",
+  "system.hw.bk.sched": "Backup terjadwal terlambat. Yang terakhir dibuat untuk pembaruan.",
   "system.hw.bk.localOnly": "Hanya lokal",
   "system.net.title": "Konektivitas",
   "system.net.ts.title": "Tailscale: apakah mesin ini bisa dijangkau dari luar?",

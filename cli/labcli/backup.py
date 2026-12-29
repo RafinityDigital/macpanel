@@ -130,19 +130,24 @@ def bk_last_dump(whole):
 
 def bk_plan(keep, days):
     """List of the backups that will be deleted (newest -> oldest). The newest COMPLETE backup and the last backup that contains a database engine are never
-    deleted, and an interrupted copy is not counted: if it were, it would push out a complete backup."""
-    root, plan, good, names = loc.root_of(loc.active()), [], 0, bk_names()
-    whole = [(n, root / n) for n in names if not loc.incomplete(root / n)]
-    only = bk_last_dump(whole)
+    deleted, and an interrupted copy is not counted: if it were, it would push out a complete backup. Backups made for an update are counted on their own, so
+    what happens to the ordinary ones is the same as if those did not exist; that is also why the newest ordinary one always stays."""
+    root, plan, names = loc.root_of(loc.active()), [], bk_names()
+    whole = {n: loc.purpose(root / n) for n in names if not loc.incomplete(root / n)}
+    only = bk_last_dump([(n, root / n) for n in whole])
+    newest, count = next(iter(whole), ""), {"": 0, "update": 0}
     for n in names:
-        if (n, root / n) not in whole:
-            if good:  # there is a newer complete backup; this leftover is of no use anymore
+        if n not in whole:
+            if n < newest:  # there is a newer complete backup; this leftover is of no use anymore
                 plan.append((n, "salinan yang terputus"))
             continue
-        good += 1
-        if good == 1 or n in only:
+        why = whole[n]
+        count[why] += 1
+        if n == newest or n in only or (count[why] == 1 and not why):
             continue
-        if good > keep:
+        if why and count[why] > loc.KEEP_UPDATES:
+            plan.append((n, f"melebihi {loc.KEEP_UPDATES} backup sebelum pembaruan"))
+        elif not why and count[why] > keep:
             plan.append((n, f"melebihi {keep} backup terakhir"))
         elif days and bk_age_days(n) > days:
             plan.append((n, f"lebih tua dari {days} hari"))

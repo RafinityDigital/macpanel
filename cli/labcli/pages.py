@@ -230,8 +230,13 @@ def http_lines(names, groups, sites, paused):
 
     top = c.text(STYLE)
     head = esc('<!doctype html><html lang="$mp_lang"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">')
-    facts = ["</main><footer><dl>" + "".join(f"<div><dt>{f[lang]}</dt><dd>{f[2]}</dd></div>" for f in FACTS) + "</dl></footer></body></html>" for lang in (0, 1)]
-    c.map("$mp_lang", "mp_facts", facts[1], [("id", facts[0])])
+    foot = lambda lang, rows: "</main><footer><dl>" + "".join(f"<div><dt>{f[lang]}</dt><dd>{f[2]}</dd></div>" for f in rows) + "</dl></footer></body></html>"
+    c.map("$mp_lang", "mp_facts", foot(1, FACTS), [("id", foot(0, FACTS))])
+    # Who opens a paused site is not in the log, so a number on that page could not be looked up. Somebody who is refused there gets the page that every other
+    # site gives, with a number: a difference would tell an outsider that the site is paused.
+    bare = [f for f in FACTS if f[2] != "$mp_rid"]
+    c.map("$mp_down|$mp_lang", "mp_facts503", "$mp_facts", [("paused|id", foot(0, bare)), ("paused|en", foot(1, bare))])
+    c.map("$mp_down", "mp_line503", "Request: $mp_rid\\n", [("paused", "")])
 
     for code in map(str, CODES):
         # What to say depends on the state of the site as well: "maint|id".
@@ -258,9 +263,10 @@ def http_lines(names, groups, sites, paused):
         mine = f"$mp_own{code}" if rows else ""
         kept = "502" if code == "504" else code
         own = [(n, s["html"][kept]) for n, s in sites.items() if (s.get("html") or {}).get(kept)]
+        facts, line = ("$mp_facts503", "$mp_line503") if code == "503" else ("$mp_facts", "Request: $mp_rid\\n")
         # A paused site says that it is paused, also when it has a page of its own for maintenance.
-        c.map("$mp_down|$server_name", f"mp_page{code}", f"{head}{top}$mp_say{code}{mine}$mp_facts", [(rf"~^(?!paused\|)[^|]*\|{names(n)}", own_page(c, t)) for n, t in own])
-        c.map("$mp_want", f"mp_out{code}", f"{code}\\nRequest: $mp_rid\\n", [("1", f"$mp_page{code}")])
+        c.map("$mp_down|$server_name", f"mp_page{code}", f"{head}{top}$mp_say{code}{mine}{facts}", [(rf"~^(?!paused\|)[^|]*\|{names(n)}", own_page(c, t)) for n, t in own])
+        c.map("$mp_want", f"mp_out{code}", f"{code}\\n{line}", [("1", f"$mp_page{code}")])
     return c.lines
 
 

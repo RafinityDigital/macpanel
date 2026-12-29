@@ -20,7 +20,7 @@ MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents
 
 - Paling banyak 20 folder, semuanya di dalam folder rumah. Folder sistem, folder tersembunyi, dan `Library` ditolak karena bisa memuat kunci dan kata sandi.
 - Aturannya sama dengan situs: `node_modules` dan hasil build dilewati, sedangkan `.env` hanya masuk ke arsip rahasia yang terenkripsi.
-- Tiap backup menyalin seluruh isinya lagi. Kartu itu menyebut ukuran per backup dan paling banyak berapa untuk semua backup yang disimpan.
+- Tiap backup menyalin seluruh isinya lagi. Kartu itu menyebut ukuran per backup dan paling banyak berapa untuk semua backup yang disimpan, termasuk dua backup sebelum pembaruan.
 - Untuk `Documents`, `Desktop`, dan `Downloads`, macOS bertanya sekali di layar Mac apakah panel boleh membacanya.
 - Folder yang dipindah atau diganti namanya ditandai **Tidak ikut**. Backup tetap berjalan dan menyebutnya di log.
 - Mengambilnya kembali: **Jelajahi** pada barisnya di daftar backup, lalu pilih **Folder tambahan**.
@@ -80,7 +80,8 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama yang tidak ikut. Nyalakan yang disebut di sana: mesin database di **Aplikasi**, aplikasi Docker di **Docker**. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
 - Dari Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
 - Retensi menurut jumlah arsip dan umurnya. Arsip terbaru tidak pernah dihapus, begitu juga arsip terakhir yang masih memuat sebuah mesin database atau database aplikasi Docker. Jadi selama sebuah database dibiarkan mati, jumlah arsip bisa melebihi batasnya. Selama mesin atau aplikasi itu masih terpasang, arsip tersebut juga tidak bisa dihapus manual sampai ada backup baru yang memuatnya.
-- Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
+- **Backup sebelum pembaruan.** Memasang pembaruan membuat backup lebih dulu. Di daftar, backup itu berlabel **Sebelum pembaruan**. Jumlahnya dihitung sendiri: dua yang terbaru disimpan, jadi backup terjadwal dan backup manual tidak tergeser. Batas umur tetap berlaku. Backup ini juga tidak menggantikan backup terjadwal: jadwal tetap berjalan pada waktunya.
+- Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam. Bila hanya ada backup sebelum pembaruan yang baru, peringatannya "Backup terjadwal terlambat".
 
 ## Halaman Backup
 | Tab | Isi |

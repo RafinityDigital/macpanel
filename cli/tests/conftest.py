@@ -287,6 +287,14 @@ def _isolate_backup_catchup(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_backup_records(tmp_path, monkeypatch):
+    """An update goes by a backup from the last hour. Whether this machine has one must not decide what a test does."""
+    from labcli import update
+
+    monkeypatch.setattr(update, "RECORDS", tmp_path / ".config/macminiops", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _isolate_auto_update(tmp_path, monkeypatch):
     """Tests must not hold the package lock, read the settings, or install the LaunchAgent of automatic updates on this machine."""
     from labcli import autoupdate, pkglock

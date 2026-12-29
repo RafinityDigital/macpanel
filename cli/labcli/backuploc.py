@@ -33,7 +33,8 @@ MOUNT_PLIST = HOME / "Library/LaunchAgents" / f"{MOUNT_LABEL}.plist"
 MOUNT_LOG = HOME / "Library/Logs/macminiops-backup.log"
 MOUNT_RE = re.compile(r"^\S+ on (/Volumes/[^/]+) \(([^)]*)\)$")
 WEAK_FS = {"exfat", "msdos", "ntfs", "fat32", "fat16", "fat"}  # no file permissions: anyone who plugs in the disk can read its content
-MAX_PER_LOC = 60
+KEEP_UPDATES = 2  # backups made for an update that are kept next to the ordinary ones; the same number is in backup.sh, for the offsite copy
+MAX_PER_LOC = 60 + KEEP_UPDATES
 MAX_MOVE = 10
 
 
@@ -147,6 +148,8 @@ def _clean_item(i):
             return None
         files = [f for f in i.get("files", []) if isinstance(f, str)][:40]
         row = {"loc": loc, "name": name, "at": int(i["at"]), "size": int(i["size"]), "files": files}
+        if "purpose" in i:
+            row["purpose"] = _purpose(i["purpose"])
         return dict(row, skipped=_engines(i["skipped"])) if isinstance(i.get("skipped"), list) else row
     except (KeyError, TypeError, ValueError):
         return None
@@ -170,17 +173,22 @@ def save_catalog(cat):
     os.replace(tmp, CATALOG)
 
 
-def incomplete(folder):
+def cut_off(folder):
     """An interrupted copy (the disk was unplugged or the Mac went off while copying): SHA256SUMS is not there yet, or it names a file that does not exist.
-    Not readable is NO proof of incomplete; the result is False then, so that nothing is deleted because of it."""
+    OSError or ValueError when that cannot be read."""
+    have = {f.name for f in folder.iterdir()}
+    if "SHA256SUMS" not in have:
+        return True
+    want = {ln.split(None, 1)[1].lstrip("*") for ln in (folder / "SHA256SUMS").read_text().splitlines() if len(ln.split(None, 1)) == 2}
+    return not want or not want <= have
+
+
+def incomplete(folder):
+    """cut_off(), but not readable is NO proof of incomplete; the result is False then, so that nothing is deleted because of it."""
     try:
-        have = {f.name for f in folder.iterdir()}
-        if "SHA256SUMS" not in have:
-            return True
-        want = {ln.split(None, 1)[1].lstrip("*") for ln in (folder / "SHA256SUMS").read_text().splitlines() if len(ln.split(None, 1)) == 2}
+        return cut_off(folder)
     except (OSError, ValueError):
         return False
-    return not want or not want <= have
 
 
 APP = re.compile(r"^docker:[a-z0-9][a-z0-9_-]{0,60}\Z")
@@ -194,11 +202,17 @@ def _engines(names):
 def skipped(folder):
     """Database engines that are not in this backup (partial backup), according to its manifest. Empty for a complete backup and for old backups, which
     always contained all engines or were aborted."""
-    try:
-        got = json.loads((folder / "manifest.json").read_text())["skipped"]
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
+    got = bd.read_json(folder / "manifest.json").get("skipped")
     return _engines(got) if isinstance(got, list) else []
+
+
+def _purpose(p):
+    return "update" if p == "update" else ""
+
+
+def purpose(folder):
+    """What this backup was made for: "update", or "" for an ordinary one (scheduled or by hand). Backups from before this mark are ordinary."""
+    return _purpose(bd.read_json(folder / "manifest.json").get("purpose"))
 
 
 def scan_root(loc, known=()):
@@ -206,7 +220,7 @@ def scan_root(loc, known=()):
     root = root_of(loc)
     if not root.is_dir() or root.is_symlink():
         return []
-    seen = {(i["loc"], i["name"], i["at"], i["size"]): i["skipped"] for i in known if "skipped" in i}
+    seen = {(i["loc"], i["name"], i["at"], i["size"]): (i["skipped"], i["purpose"]) for i in known if "skipped" in i and "purpose" in i}
     rows = []
     # iterdir, not glob: glob swallows the OSError and returns an empty list, so that an unreadable folder looks "empty"
     for d in sorted((p for p in root.iterdir() if p.name.startswith("20")), reverse=True)[:MAX_PER_LOC]:
@@ -214,8 +228,8 @@ def scan_root(loc, known=()):
             continue
         fs = [f for f in d.iterdir() if f.is_file()]
         at, size = int(d.stat().st_mtime), sum(f.stat().st_size for f in fs)
-        lost = seen.get((loc, d.name, at, size))
-        rows.append({"loc": loc, "name": d.name, "at": at, "size": size, "files": sorted(f.name for f in fs), "skipped": skipped(d) if lost is None else lost})
+        lost, why = seen.get((loc, d.name, at, size)) or (skipped(d), purpose(d))
+        rows.append({"loc": loc, "name": d.name, "at": at, "size": size, "files": sorted(f.name for f in fs), "skipped": lost, "purpose": why})
     return rows
 
 

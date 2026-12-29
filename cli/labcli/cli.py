@@ -839,6 +839,7 @@ def reg_setup(top):
     r = top.add_parser("restore", help="pulihkan dari backup: pindah ke Mac baru, atau kembalikan satu situs dan databasenya di Mac ini").add_subparsers(dest="act", required=True)
     q = r.add_parser("manifest", help="cetak daftar isi mesin ini (JSON); ikut di setiap backup")
     q.add_argument("--skipped", default="", metavar="MESIN", help="mesin database yang tidak ikut backup ini, dipisah koma (diisi backup.sh)")
+    q.add_argument("--purpose", choices=["update"], default="", help="tandai sebagai backup yang dibuat untuk pembaruan (diisi backup.sh)")
     r.add_parser("files", help="berkas konfigurasi untuk backup.sh: plain (biasa) atau secret (hanya terenkripsi)").add_argument("kind", choices=["plain", "secret"])
     q = r.add_parser("plan", help="bandingkan backup dengan Mac ini (hanya membaca)")
     q.add_argument("backup", nargs="?", help="nama backup atau foldernya; bawaan: yang terbaru")

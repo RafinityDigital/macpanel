@@ -2,6 +2,16 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.6.3 (29 December 2026)
+
+### Changed
+- Updates: a few updates in a row now share one backup. A complete backup from the last hour is used again, and the log of the job names it. An update that touches a database still makes a new backup every time.
+- Backups: the ones made before an update have the label "Before an update" and are counted separately. The latest two are kept, so they no longer push out your scheduled and manual backups. Backups made before this version count as ordinary ones.
+- Backups: a backup made before an update no longer takes the place of the scheduled one. When only the scheduled backup is late, the alert says so.
+
+### Fixed
+- The page of a paused site no longer shows a request number. Visits to a paused site are not recorded, so that number could never be found on the WAF page. Other error pages still show it.
+
 ## 1.6.2 (29 December 2026)
 
 ### Fixed

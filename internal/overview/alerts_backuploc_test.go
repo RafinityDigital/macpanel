@@ -95,6 +95,44 @@ func TestUnpluggingTheBackupDiskRaisesOneAlertNotTwo(t *testing.T) {
 	}
 }
 
+// Backups for an update are deleted soon and do not take the turn of the schedule. They must not hide that the schedule stopped, and not raise a false alert.
+func TestABackupForAnUpdateDoesNotStandInForTheSchedule(t *testing.T) {
+	const now, hour, day = int64(2_000_000_000), int64(3600), int64(86400)
+	for _, c := range []struct {
+		name             string
+		auto, missing    bool
+		every            int
+		last, regular, n int64
+		code             string
+	}{
+		{"both recent", true, false, 1, hour, 20 * hour, 0, ""},
+		{"daily schedule stopped", true, false, 1, hour, 40 * hour, 40, "backup.sched"},
+		{"weekly, not due yet", true, false, 7, hour, 6 * day, 0, ""},
+		{"weekly schedule stopped", true, false, 7, hour, 8 * day, 192, "backup.sched"},
+		{"both old: the last backup is old", true, false, 1, 38 * hour, 90 * hour, 38, "backup.old"},
+		{"only one for an update so far", true, false, 1, hour, 0, 0, ""},
+		{"no schedule: any backup will do", false, false, 1, hour, 90 * hour, 0, ""},
+		{"disk away, the next turn is near", true, true, 7, hour, 6 * day, 0, "backup.loc"},
+		{"disk away, no turn is near", true, true, 7, hour, 2 * day, 0, ""},
+		{"disk away, late", true, true, 7, 2 * day, 9 * day, 2, "backup.late"},
+	} {
+		b := &system.BackupInfo{At: now - c.last, Count: 5, Auto: c.auto, EveryDays: c.every, LocMissing: c.missing, Loc: "SSD - Ext"}
+		if c.regular > 0 {
+			b.RegularAt = now - c.regular
+		}
+		got, n := "", int64(0)
+		for _, a := range backupAlerts(b) {
+			got += a.Code
+			if v, ok := a.Args["n"].(int64); ok {
+				n = v
+			}
+		}
+		if got != c.code || n != c.n {
+			t.Errorf("%s: %q %d, expected %q %d", c.name, got, n, c.code, c.n)
+		}
+	}
+}
+
 func TestNoLocationAlertWhenTheLocationIsPresent(t *testing.T) {
 	for _, a := range backupAlerts(&system.BackupInfo{At: 2_000_000_000 - 3600, Count: 3, Loc: "SSD - Ext"}) {
 		if a.Code == "backup.loc" || a.Code == "backup.old" {

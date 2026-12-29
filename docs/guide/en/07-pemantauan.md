@@ -82,7 +82,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
 | Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
-| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, the offsite copy has a problem, or a backup failed its restore test (important) |
+| Backup | There is no backup yet, the last backup is old, the scheduled backup is late, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, the offsite copy has a problem, or a backup failed its restore test (important) |
 | Git repositories | Commits have been on this Mac only for more than 7 days |
 | Connectivity | Tailscale is stopped or offline for 2 minutes (important), the internet is down for 3 minutes, the internet is slow (average above 300 ms), or `.lab` names go unanswered for 2 minutes |
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
@@ -276,7 +276,7 @@ Other packages can be held too, for example PHP when it needs a newer version of
 
 Before you confirm, the dialog shows the **plan**: the requested packages, every other package that changes with them, version locks opened for the update, services that will restart, and what is skipped. Right before running, the plan is compared with `brew upgrade --dry-run`; if they differ, nothing is changed.
 
-A backup is made first. If the backup disk is not connected, the dialog says so and you have to tick a box to go on without a backup. An update that touches a database is refused without a backup that includes that database.
+A backup is made first. When there is a complete backup from the last hour, that one is used. So a few updates in a row need only one backup. An update that touches a database always makes a new one. If the backup disk is not connected, the dialog says so and you have to tick a box to go on without a backup. An update that touches a database is refused without a backup that includes that database.
 
 After the update:
 

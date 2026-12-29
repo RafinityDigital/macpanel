@@ -430,7 +430,7 @@ function PlanView({ target, plan, err, agreed, onAgree }: { target: string; plan
       {abi.length > 0 && <p className="small">{t("ops.up.plan.checkAbi", { libs: abi.join(", ") })}</p>}
       {plan.notes.includes("dry-run-failed") && <p className="alert alert-warn">{t("ops.up.plan.differs")}</p>}
       <p className="small muted">{t("ops.up.plan.after")}</p>
-      {bk?.ok && <p className="small">{t("ops.up.plan.backupOk")}</p>}
+      {bk?.ok && <p className="small">{t(plan.databases?.length ? "ops.up.plan.backupOk" : "ops.up.plan.backupReuse")}</p>}
       {bk && !bk.ok && (plan.databases?.length ?? 0) > 0 && <p className="alert alert-bad">{t("ops.up.plan.noBackupDb", { names: plan.databases!.join(", "), disk: bk.loc })}</p>}
       {bk && !bk.ok && !plan.databases?.length && (
         <div className="alert alert-warn stack">

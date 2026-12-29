@@ -34,6 +34,11 @@ export interface LocsResponse {
  *  Mirrors `incomplete()` in backuploc.py. */
 export const isWhole = (r: { files: string[] }): boolean => r.files.includes("SHA256SUMS");
 
+/** Backups made for an update that are kept next to the ordinary ones. Same number as KEEP_UPDATES in backuploc.py. */
+export const KEEP_UPDATES = 2;
+/** Made by an update, not by the schedule or by hand: it does not take the turn of the schedule and has a retention of its own. */
+export const isForUpdate = (r: { purpose?: string }): boolean => r.purpose === "update";
+
 /** Archive of .env files and passwords, encrypted. Exists only when the age public key is set. */
 export const SECRETS = "secrets.tar.gz.age";
 /** The Secrets in backups card on the Backups page, and its address. */
@@ -105,23 +110,29 @@ export interface HealthRow {
   available: boolean;
   /** Database engines that were left out (pgsql, mysql, mariadb); empty or missing = complete. */
   skipped?: string[];
+  /** "update" = made for an update; missing = an ordinary one. */
+  purpose?: string;
 }
 
 /**
  * When was the last backup? Only complete ones count. `last` may be on a disk that is unplugged; `readable` is one that can be read now.
- * `late`: more than a day past its schedule. One day of grace, because a sleeping Mac delays the backup until it wakes up.
+ * `late`: more than a day past its schedule. One day of grace, because a sleeping Mac delays the backup until it wakes up. The schedule goes by the last ordinary
+ * backup; one that was made for an update only counts while there is no other (the same as TurnAt on the server).
  */
 export function backupHealth<R extends HealthRow>(rows: readonly R[], cfg: { enabled: boolean; every_days: number } | null, now = Date.now() / 1000): { last: R | null; readable: R | null; late: boolean } {
   const whole = rows.filter(isWhole).sort((a, b) => b.at - a.at);
   const last = whole[0] ?? null;
-  return { last, readable: whole.find((r) => r.available) ?? null, late: !!cfg?.enabled && !!last && now - last.at > (cfg.every_days + 1) * 86400 };
+  const turn = whole.find((r) => !isForUpdate(r)) ?? last;
+  return { last, readable: whole.find((r) => r.available) ?? null, late: !!cfg?.enabled && !!turn && now - turn.at > (cfg.every_days + 1) * 86400 };
 }
 
 /** Why a backup is on the delete list (text from `lab backup prune --dry-run`) -> i18n key; null = unknown text, shown as it is. */
-export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.days" | "ops.bc.r.partial"; n: number } | null {
+export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.update" | "ops.bc.r.days" | "ops.bc.r.partial"; n: number } | null {
   if (raw === "salinan yang terputus") return { key: "ops.bc.r.partial", n: 0 };
   const keep = /^melebihi (\d+) backup terakhir$/.exec(raw);
   if (keep) return { key: "ops.bc.r.keep", n: Number(keep[1]) };
+  const update = /^melebihi (\d+) backup sebelum pembaruan$/.exec(raw);
+  if (update) return { key: "ops.bc.r.update", n: Number(update[1]) };
   const days = /^lebih tua dari (\d+) hari$/.exec(raw);
   return days ? { key: "ops.bc.r.days", n: Number(days[1]) } : null;
 }

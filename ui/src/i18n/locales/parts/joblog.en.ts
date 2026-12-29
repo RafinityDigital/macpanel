@@ -326,6 +326,8 @@ const joblog: Record<string, string> = {
   "joblog.upd.abi_unknown": "{a} for {b}: not proven compatible ({c})",
   "joblog.upd.libs": "plan: backup -> brew upgrade {n} libraries: {b}",
   "joblog.upd.libs.one": "plan: backup -> brew upgrade {n} library: {b}",
+  "joblog.upd.backup_reused": "using backup {a}, made {n} minutes ago",
+  "joblog.upd.backup_reused.one": "using backup {a}, made {n} minute ago",
   "joblog.upd.skipped": "skipped {a}: {b}",
   "joblog.upd.result": "Result of brew upgrade (exit code {a}): {b}/{c} {label} updated",
   "joblog.upd.unchanged": "{a}: {b} -> {c} (NOT changed)",

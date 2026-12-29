@@ -5,8 +5,9 @@ MP="${MACPANEL_HOME:-$HOME/MacPanel}"
 # Private SSH keys are left out ON PURPOSE. DB passwords are not printed to the log.
 set -euo pipefail
 export PATH=/opt/homebrew/bin:$PATH
-TS=$(date +%Y%m%d-%H%M%S)
+TS=$(date +%Y%m%d-%H%M%S); T0=$(date +%s)
 KEEP=7
+KEEP_UPDATES=2   # the same as in backuploc.py
 CONF="$HOME/.config/macminiops/backup.conf"
 # The ACTIVE backup location (one location): BACKUP_DIR in backup-dest.conf; empty = internal disk. External disk: <BACKUP_DIR>/macmini-backup/<TS>.
 DEST_CONF="$HOME/.config/macminiops/backup-dest.conf"
@@ -15,6 +16,11 @@ if [ -f "$DEST_CONF" ]; then BACKUP_DIR=$(sed -n 's/^BACKUP_DIR=\(\/Volumes\/.*\
 LASTJSON="$HOME/.config/macminiops/backup-last.json"
 # A failed run must not hide that there is a good backup: automatic updates go by the last one that worked.
 GOODJSON="$HOME/.config/macminiops/backup-good.json"
+# `lab update apply` asks for a backup with BACKUP_PURPOSE=update. It has its mark in its own manifest, takes no turn of the schedule, and has a retention of
+# its own, so that a few updates in a row do not push out the ordinary backups.
+PURPOSE=""
+[ -n "${BACKUP_FORCE:-}" ] && [ "${BACKUP_PURPOSE:-}" = update ] && PURPOSE=update
+for_update() { grep -q '"purpose": *"update"' "$1/manifest.json" 2>/dev/null; }
 keep_good() { if grep -q '^{"ok":true' "$LASTJSON" 2>/dev/null; then cp -p "$LASTJSON" "$GOODJSON"; fi; }
 if [ -n "$BACKUP_DIR" ]; then
   ROOTDIR="$BACKUP_DIR/macmini-backup"
@@ -57,7 +63,8 @@ if [ -z "${BACKUP_FORCE:-}" ]; then
   if [ "${EV:-1}" -gt 1 ] 2>/dev/null || [ -n "${BACKUP_ON_MOUNT:-}" ]; then
     EV=${EV:-1}
     # Age from the folder name (start time). A folder's modification time changes when Finder opens it (.DS_Store), and a backup that took long looks newer
-    LAST=$(ls -1d "$ROOTDIR"/20??????-?????? 2>/dev/null | tail -1) || true   # no backup yet = the first backup, not a failure
+    LAST=""   # no backup yet = the first backup, not a failure
+    while read -r d; do for_update "$d" || { LAST=$d; break; }; done < <(ls -1d "$ROOTDIR"/20??????-?????? 2>/dev/null | sort -r)
     AT=$(date -j -f %Y%m%d-%H%M%S "${LAST##*/}" +%s 2>/dev/null || echo 0)
     if [ $(( $(date +%s) - AT )) -lt $(( EV * 86400 - 7200 )) ]; then echo "backup terakhir kurang dari $EV hari; dilewati"; exit 0; fi
   fi
@@ -75,6 +82,8 @@ lock_live() {
   grep -q 'backup\.sh' <<<"$(ps -ww -o command= -p "$p" 2>/dev/null)"
 }
 if ! mkdir "$LOCK" 2>/dev/null; then
+  # The schedule waits for a backup that is being made for an update: that one does not take its place, and the next turn may be days away.
+  while [ -z "${BACKUP_FORCE:-}" ] && [ -f "$LOCK/update" ] && lock_live; do sleep 5; done
   if lock_live; then
     echo "backup lain sedang berjalan; dilewati"
     [ -n "${BACKUP_FORCE:-}" ] && exit 5   # asked for by a person or `lab uninstall`: there is no new backup, so this is not a success
@@ -83,7 +92,8 @@ if ! mkdir "$LOCK" 2>/dev/null; then
   rm -rf "$LOCK"; mkdir "$LOCK"
 fi
 echo $$ > "$LOCK/pid"
-date +%s > "$HOME/.config/macminiops/backup-attempt" 2>/dev/null || true   # read by `lab backup catchup`: this slot has been tried
+if [ -n "$PURPOSE" ]; then : > "$LOCK/update"
+else date +%s > "$HOME/.config/macminiops/backup-attempt" 2>/dev/null || true; fi   # read by `lab backup catchup`: this slot has been tried
 # No `trap EXIT`: bash returns status 0 from the trap when the script dies because `.` db.env failed (a failure looks like a success). A lock left behind by a
 # failure is cleaned up by the next run (its PID is dead).
 
@@ -215,6 +225,7 @@ APPS=$("$LAB" backup docker-missing "$OUT") || { APPS=""; echo "peringatan: data
 for a in $APPS; do skip_db "docker:$a" "$a (Docker)" "docker-$a.none"; done
 
 MANIFEST=(restore manifest); [ -n "$SKIPPED" ] && MANIFEST+=(--skipped "$SKIPPED")   # the backup list, the restore and the alerts read it from there
+[ -n "$PURPOSE" ] && MANIFEST+=(--purpose "$PURPOSE")
 if "$LAB" "${MANIFEST[@]}" > "$OUT/manifest.json"; then chmod 600 "$OUT/manifest.json"
 else rm -f "$OUT/manifest.json"; echo "peringatan: manifest gagal dibuat; daftar paket TIDAK ada di backup ini"; fi
 
@@ -282,7 +293,7 @@ if [ -n "$BACKUP_DIR" ]; then
   rm -rf "$OUT"
   echo "OK lokasi: $ROOTDIR/$TS (checksum terverifikasi)"
 fi
-printf '{"ok":true,"loc":"%s","name":"%s","at":%s,"unread":%s,"skipped":[%s]}\n' "${BACKUP_DIR:-internal}" "$TS" "$(date +%s)" "$UNREAD" "$SKIPJSON" > "$LASTJSON"; chmod 600 "$LASTJSON"
+printf '{"ok":true,"loc":"%s","name":"%s","started":%s,"at":%s,"unread":%s,"skipped":[%s],"purpose":"%s"}\n' "${BACKUP_DIR:-internal}" "$TS" "$T0" "$(date +%s)" "$UNREAD" "$SKIPJSON" "$PURPOSE" > "$LASTJSON"; chmod 600 "$LASTJSON"
 
 # Retention in the active location
 "$MP/server/scripts/lab" backup prune --auto || echo "peringatan: pembersihan otomatis gagal"
@@ -300,15 +311,16 @@ if [ -n "$OFFSITE_DIR" ] && [ -z "$BACKUP_DIR" ]; then   # old offsite copy only
   else
     printf '{"ok":true,"name":"%s","dir":"%s","at":%s}\n' "$TS" "$OFFSITE_DIR" "$(date +%s)" > "$LAST"; chmod 600 "$LAST"
     echo "OK offsite: $OFFSITE_DIR/macmini-backup/$TS (checksum terverifikasi)"
-    # offsite retention: the same as the local KEEP, and the last copy that still holds the dump of an engine is not deleted
-    SEEN=" "; NTH=0
+    # offsite retention: the same numbers as in the active location, and the last copy that still holds the dump of an engine is not deleted
+    SEEN=" "; NTH=0; NUP=0
     while read -r old; do
-      NTH=$((NTH + 1)); ONLY=""
+      if for_update "$old"; then NUP=$((NUP + 1)); OVER=$((NUP > KEEP_UPDATES)); else NTH=$((NTH + 1)); OVER=$((NTH > KEEP)); fi
+      ONLY=""
       for f in "$old"/{postgres,mysql,mariadb}-all.sql.gz "$old"/docker-*.sql.gz; do
         [ -f "$f" ] || continue
         case "$SEEN" in *" ${f##*/} "*) ;; *) SEEN="$SEEN${f##*/} "; ONLY=1 ;; esac
       done
-      if [ "$NTH" -gt "$KEEP" ] && [ -z "$ONLY" ]; then rm -rf -- "$old"; fi
+      if [ "$OVER" = 1 ] && [ -z "$ONLY" ]; then rm -rf -- "$old"; fi
     done < <(ls -1d "$OFFSITE_DIR"/macmini-backup/20??????-?????? 2>/dev/null | sort -r)
   fi
 elif [ -z "$BACKUP_DIR" ]; then

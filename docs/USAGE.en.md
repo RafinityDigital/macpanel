@@ -287,7 +287,7 @@ A configuration that fails `nginx -t` is not applied.
 When nginx itself refuses or fails, visitors see a page that explains what happened: the address does not exist (404), access is closed (403), the file is too large (413), too many requests (429), or the app does not answer (502, 504). It is in the language of the visitor's browser, Indonesian or English, and follows the light or dark mode of the device. Error pages of the app itself, such as the 404 of Laravel, are not replaced.
 
 - On devices on your Tailscale the page also names the cause and has a link to the panel. Visitors from the internet never see that part.
-- Every page has a **request number**. When a visitor mentions it, look it up under **WAF > Summary > Find a request number** to see which page they opened and why it was refused.
+- Every page has a **request number**, except the page of a paused site: visits to it are not recorded. When a visitor mentions it, look it up under **WAF > Summary > Find a request number** to see which page they opened and why it was refused.
 - **Maintenance mode** shows visitors a page that says **This site is under maintenance**, with your text. Devices on your Tailscale, also those of colleagues, still open the site as usual. So this mode only makes a difference on a site that is open to the public.
 - **Error pages**: press **Replace** to use HTML of your own for 403, 404, 502 or 503. Its styles and pictures have to be inside that HTML, at most 64 KB. `{site}`, `{code}` and `{request}` are filled in automatically. The 502 page is also used for 504, and the 503 page also for maintenance mode.
 - **View** opens the page the way a visitor sees it, without changing the site.
@@ -508,7 +508,7 @@ MacPanel and `~/Developer` are always included. For another folder, for example 
 
 - At most 20 folders, all inside your home folder. System folders, hidden folders and `Library` are refused because they can hold keys and passwords.
 - The same rules as for sites: `node_modules` and build output are skipped, and `.env` files only go into the encrypted archive with the secrets.
-- Every backup copies the whole folder again. The card says how large that is per backup, and at most how much for all backups that are kept.
+- Every backup copies the whole folder again. The card says how large that is per backup, and at most how much for all backups that are kept, including the two made before an update.
 - For `Documents`, `Desktop` and `Downloads`, macOS asks once on the screen of the Mac whether the panel may read them.
 - A folder that was moved or renamed is marked **Not included**. The backup still runs and names it in the log.
 - To take it back: **Browse** on its row in the list of backups, then choose **Extra folders**.
@@ -568,7 +568,8 @@ This section applies if you have not chosen a location in the **Backup location*
 - **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of what is missing. Start what is named there: a database engine in **Apps**, a Docker app in **Docker**. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
 - From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
 - Retention is by number of archives and by age. The newest archive is never deleted, and neither is the last archive that still has a given database engine or the database of a Docker app. So while a database stays off, there can be more archives than the limit. As long as that engine or app is installed, that archive cannot be deleted by hand either until a newer backup has it.
-- The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
+- **Backups before an update.** Installing an update makes a backup first. In the list it is labeled **Before an update**. These are counted separately: the latest two are kept, so they do not push out scheduled and manual backups. The age limit still applies. They do not replace a scheduled backup either: the schedule runs at its usual time.
+- The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours. When the only recent backup is one made before an update, the warning is "The scheduled backup is late".
 
 ## The Backups page
 | Tab | Contents |
@@ -765,7 +766,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
 | Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
-| Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, the offsite copy has a problem, or a backup failed its restore test (important) |
+| Backup | There is no backup yet, the last backup is old, the scheduled backup is late, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, the offsite copy has a problem, or a backup failed its restore test (important) |
 | Git repositories | Commits have been on this Mac only for more than 7 days |
 | Connectivity | Tailscale is stopped or offline for 2 minutes (important), the internet is down for 3 minutes, the internet is slow (average above 300 ms), or `.lab` names go unanswered for 2 minutes |
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
@@ -959,7 +960,7 @@ Other packages can be held too, for example PHP when it needs a newer version of
 
 Before you confirm, the dialog shows the **plan**: the requested packages, every other package that changes with them, version locks opened for the update, services that will restart, and what is skipped. Right before running, the plan is compared with `brew upgrade --dry-run`; if they differ, nothing is changed.
 
-A backup is made first. If the backup disk is not connected, the dialog says so and you have to tick a box to go on without a backup. An update that touches a database is refused without a backup that includes that database.
+A backup is made first. When there is a complete backup from the last hour, that one is used. So a few updates in a row need only one backup. An update that touches a database always makes a new one. If the backup disk is not connected, the dialog says so and you have to tick a box to go on without a backup. An update that touches a database is refused without a backup that includes that database.
 
 After the update:
 

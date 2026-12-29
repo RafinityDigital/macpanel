@@ -972,6 +972,7 @@ const system: Record<string, string> = {
   "system.hw.bk.localNote": "Only on the same disk as the original data; there is no copy outside the machine yet.",
   "system.hw.bk.old": "Overdue",
   "system.hw.bk.last": "Last backup {age}.",
+  "system.hw.bk.sched": "The scheduled backup is late. The last one was made for an update.",
   "system.hw.bk.localOnly": "Local only",
   "system.net.title": "Connectivity",
   "system.net.ts.title": "Tailscale: can this machine be reached from outside?",

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { errText, get, post } from "../api";
 import { fmtBytes } from "../lib";
 import { Alert, Card, ConfirmDialog, EmptyState, Field, State, useLoad } from "../ui";
-import { pruneReason } from "../features/backup/model";
+import { KEEP_UPDATES, pruneReason } from "../features/backup/model";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
 
@@ -48,7 +48,7 @@ export function CleanupCard({ disk, onChanged }: { disk: string; onChanged: () =
   return (
     <Card title={t("ops.bc.title")}>
       <State loading={cfg.loading && !cfg.data} error={cfg.error} stale={!!cfg.data} onRetry={cfg.reload}>
-        <p className="small muted">{t("ops.bc.desc", { disk })}</p>
+        <p className="small muted">{t("ops.bc.desc", { disk, n: KEEP_UPDATES })}</p>
         <div className="grid2">
           <Field label={t("ops.bk.keep")} hint="1-60">{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={1} max={60} placeholder="10" required value={k} onChange={(e) => { setKeep(e.target.value); setPlan(null); }} />}</Field>
           <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.noAgeLimit")}>{(id, h) => <input data-read id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={dd} onChange={(e) => { setDays(e.target.value); setPlan(null); }} />}</Field>

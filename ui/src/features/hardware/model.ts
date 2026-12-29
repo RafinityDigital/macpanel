@@ -162,6 +162,8 @@ export interface BackupInfo {
   name: string;
   auto?: boolean;
   every_days?: number;
+  /** The last backup that was not made for an update; missing = there is none. */
+  regular_at?: number;
 }
 
 /** The limit for "Overdue", same as backupStaleSeconds on the server: 36 hours, or the interval of its schedule plus 12 hours. */
@@ -174,6 +176,8 @@ export function backupStatus(b: BackupInfo | null | undefined, nowSec: number): 
   const age = hours < 1 ? t("system.hw.bk.lt1") : hours < 48 ? t("fmt.ago", { span: t("fmt.hour", { n: hours }) }) : t("fmt.ago", { span: t("fmt.day", { n: Math.floor(hours / 24) }) });
   const where = b.local_only ? ` ${t("system.hw.bk.localNote")}` : "";
   if (hours > staleHours(b)) return { st: { tone: "warn", text: t("system.hw.bk.old") }, text: t("system.hw.bk.last", { age }) + where };
+  // The same as TurnAt on the server: a backup for an update does not take the turn of the schedule.
+  if (b.auto && b.regular_at && Math.floor((nowSec - b.regular_at) / 3600) > staleHours(b)) return { st: { tone: "warn", text: t("system.hw.bk.old") }, text: t("system.hw.bk.sched") + where };
   if (b.local_only) return { st: { tone: "warn", text: t("system.hw.bk.localOnly") }, text: t("system.hw.bk.last", { age }) + where };
   return { st: { tone: "ok", text: t("system.hw.safe") }, text: t("system.hw.bk.last", { age }) };
 }

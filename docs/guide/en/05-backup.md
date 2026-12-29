@@ -20,7 +20,7 @@ MacPanel and `~/Developer` are always included. For another folder, for example 
 
 - At most 20 folders, all inside your home folder. System folders, hidden folders and `Library` are refused because they can hold keys and passwords.
 - The same rules as for sites: `node_modules` and build output are skipped, and `.env` files only go into the encrypted archive with the secrets.
-- Every backup copies the whole folder again. The card says how large that is per backup, and at most how much for all backups that are kept.
+- Every backup copies the whole folder again. The card says how large that is per backup, and at most how much for all backups that are kept, including the two made before an update.
 - For `Documents`, `Desktop` and `Downloads`, macOS asks once on the screen of the Mac whether the panel may read them.
 - A folder that was moved or renamed is marked **Not included**. The backup still runs and names it in the log.
 - To take it back: **Browse** on its row in the list of backups, then choose **Extra folders**.
@@ -80,7 +80,8 @@ This section applies if you have not chosen a location in the **Backup location*
 - **Partial backup.** A database engine that is off or cannot be read does not cancel the backup. Sites and the other databases are still saved, and the backup is marked **Partial** with the names of what is missing. Start what is named there: a database engine in **Apps**, a Docker app in **Docker**. The alert clears after a complete backup. In Terminal the exit code is 3. If the site files cannot be saved, the whole backup fails.
 - From Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
 - Retention is by number of archives and by age. The newest archive is never deleted, and neither is the last archive that still has a given database engine or the database of a Docker app. So while a database stays off, there can be more archives than the limit. As long as that engine or app is installed, that archive cannot be deleted by hand either until a newer backup has it.
-- The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
+- **Backups before an update.** Installing an update makes a backup first. In the list it is labeled **Before an update**. These are counted separately: the latest two are kept, so they do not push out scheduled and manual backups. The age limit still applies. They do not replace a scheduled backup either: the schedule runs at its usual time.
+- The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours. When the only recent backup is one made before an update, the warning is "The scheduled backup is late".
 
 ## The Backups page
 | Tab | Contents |

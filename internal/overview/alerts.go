@@ -87,7 +87,7 @@ func missingBackupDisk(b *system.BackupInfo, now int64) *Alert {
 	if b == nil || !b.LocMissing {
 		return nil
 	}
-	age, late := now-b.At, backupStaleSeconds(b)
+	age, late := now-b.TurnAt(), backupStaleSeconds(b)
 	if age < late-backupDiskSoon {
 		return nil
 	}
@@ -95,7 +95,7 @@ func missingBackupDisk(b *system.BackupInfo, now int64) *Alert {
 		x := coded(Alert{ID: "backup-disk", Level: "warn", Title: "Lokasi backup tidak ditemukan", Detail: "Disk " + b.Loc + " tidak terpasang. Colok disk; backup berjalan otomatis bila sudah waktunya.", Link: "#/backup"}, "backup.loc", map[string]any{"disk": b.Loc})
 		return &x
 	}
-	days := age / 86400
+	days := (now - b.At) / 86400
 	x := coded(Alert{ID: "backup", Level: "warn", Title: "Backup terlambat, disk " + b.Loc + " tidak terpasang", Detail: fmt.Sprintf("Backup terakhir %d hari lalu. Colok disk itu supaya backup bisa berjalan.", days), Link: "#/backup"}, "backup.late", map[string]any{"disk": b.Loc, "n": days})
 	return &x
 }
@@ -211,6 +211,10 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Belum ada backup", Detail: "Jalankan backup pertama", Link: "#/backup"}, "backup.none", nil))
 		case now.Unix()-si.Backup.At > backupStaleSeconds(si.Backup):
 			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Backup terakhir sudah lama", Detail: fmt.Sprintf("%d jam lalu", (now.Unix()-si.Backup.At)/3600), Link: "#/backup"}, "backup.old", map[string]any{"n": (now.Unix() - si.Backup.At) / 3600}))
+		case now.Unix()-si.Backup.TurnAt() > backupStaleSeconds(si.Backup):
+			// There is a recent backup, but it was made for an update and is deleted soon. Without this a schedule that stopped working stays unnoticed.
+			hours := (now.Unix() - si.Backup.TurnAt()) / 3600
+			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Backup terjadwal terlambat", Detail: fmt.Sprintf("Yang terakhir %d jam lalu. Backup sebelum pembaruan tidak menggantikannya.", hours), Link: "#/backup"}, "backup.sched", map[string]any{"n": hours}))
 		}
 	}
 	if si != nil && si.Backup != nil && len(si.Backup.Skipped) > 0 {

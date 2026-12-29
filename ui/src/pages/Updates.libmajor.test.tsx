@@ -11,12 +11,13 @@ const UPDATES = [
   lib("nss", {}),
 ];
 
+let databases: string[] = [];
 const posts: { url: string; body: unknown }[] = [];
 const gets: string[] = [];
 vi.mock("../api", () => ({
   get: async (u: string) => {
     gets.push(u);
-    if (u.startsWith("/api/updates/plan")) return { target: "fzf", requested: [{ name: "fzf", from: "0.75.0", to: "0.76.0" }], dependents: [], pinned: [], restart: [], skipped: [], notes: [] };
+    if (u.startsWith("/api/updates/plan")) return { target: "fzf", requested: [{ name: "fzf", from: "0.75.0", to: "0.76.0" }], dependents: [], pinned: [], restart: [], skipped: [], notes: [], databases, backup: { ok: true, loc: "", last: 1 } };
     if (u.startsWith("/api/updates")) return { updates: UPDATES, pins: ["libpq"], errors: [], checked: 0 };
     return {};
   },
@@ -86,5 +87,12 @@ describe("libraries skipped because of a major version", () => {
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ url: "/api/updates/apply", body: { target: "fzf", confirm: "fzf", allow_pinned: false, allow_major: true } });
     expect(tracked).toEqual([7]);
+  });
+
+  it.each([[[], /kecuali sudah ada yang lengkap dari satu jam terakhir/], [["mysql@8.4"], /Backup dibuat dulu\. Bila backup gagal/]])("the dialog says when a recent backup is enough; with a database (%s) it never is", async (names, say) => {
+    databases = names;
+    await openLibTab();
+    fireEvent.click(screen.getAllByRole("button").find((b) => UPD.test((b.textContent ?? "").trim())) as HTMLButtonElement);
+    expect(await within(await screen.findByRole("dialog")).findByText(say)).toBeTruthy();
   });
 });

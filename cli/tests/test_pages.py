@@ -253,6 +253,7 @@ def test_maintenance_is_for_visitors_and_not_for_the_owner(web):
     for who in (dict(host="toko.public.invalid", ip=STRANGER), dict(host="toko.public.invalid", ip=OWNER), dict(host="toko.lab", ip=LAN)):
         r = web.get(**who)
         assert r.code == 503 and "Situs ini sedang dalam perawatan" in r.text and r.h["Retry-After"] == "600", who
+        assert "Nomor permintaan" in r.text and web.get(**who, accept="*/*").text.startswith("503\nRequest: "), "these are in the log"
         assert "Kembali pukul 10.00 &lt;b&gt;&quot;ya&quot;&lt;/b&gt; $host \\n\nbaris dua" in r.text
     assert web.get("toko.public.invalid", "/login", ip=STRANGER, method="POST", data=b"a").code == 503
     assert web.get("toko.lab").text == "DEPAN" and web.get("blog.lab", ip=STRANGER).code == 403
@@ -310,18 +311,22 @@ def test_a_paused_site_says_so_and_a_lost_certificate_harms_no_other_site(web, t
     waf.set_ip(SimpleNamespace(what="block", ip="100.64.0.10", note="", site=None))
     web.start()
 
-    def ask(name, ip):
+    def ask(name, ip, accept="text/html", lang="id"):
         c = ssl._create_unverified_context()
         with socket.create_connection(("127.0.0.1", web.tls), 5) as s, c.wrap_socket(s, server_hostname=name) as w:
-            w.sendall(f"GET / HTTP/1.0\r\nHost: {name}\r\nAccept: text/html\r\nAccept-Language: id\r\nX-Test-IP: {ip}\r\n\r\n".encode())
+            w.sendall(f"GET / HTTP/1.0\r\nHost: {name}\r\nAccept: {accept}\r\nAccept-Language: {lang}\r\nX-Test-IP: {ip}\r\n\r\n".encode())
             return b"".join(iter(lambda: w.recv(65536), b"")).decode()
 
     assert web.get("toko.lab").text == "DEPAN"
     r = ask("tidur.lab", OWNER)
     assert " 503 " in r.splitlines()[0] and "Situs ini sedang dijeda" in r and "Aktifkan lagi dari MacPanel" in r and "/#/website/tidur" in r
     assert " 503 " in ask("tidur.lab", "100.64.0.10").splitlines()[0] and web.get("toko.lab", ip="100.64.0.10").code == 403, "nothing is refused by the WAF while a site is paused"
+    en = ask("tidur.lab", OWNER, lang="en")
+    assert "Nomor permintaan" not in r and "<dt>Kode</dt><dd>503</dd>" in r and "Request number" not in en and "<dt>Time</dt>" in en, "nothing is logged there, so there is nothing to look up"
+    assert ask("tidur.lab", OWNER, accept="*/*").endswith("\r\n\r\n503\n"), "the same for a program"
     r = ask("tidur.lab", STRANGER)
     assert " 403 " in r.splitlines()[0] and "dijeda" not in r, "a paused site tells an outsider nothing"
+    assert "Nomor permintaan" in r and "\nRequest: " in ask("tidur.lab", STRANGER, accept="*/*"), "also not by a number that is missing"
     with pytest.raises((ssl.SSLError, ConnectionError)):
         ask("rusak.lab", OWNER)
     assert web.get("toko.lab").text == "DEPAN" and not any(x["h"].startswith("tidur") for x in web.lines())

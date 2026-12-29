@@ -301,14 +301,14 @@ def test_uninstall_names_the_database_a_partial_backup_lacks(tmp_path, monkeypat
     assert why in out.getvalue() and env.mp.exists() and (env.brew / "var/mysql/data").exists()
 
 
-def test_the_cli_passes_the_skipped_engines_to_the_manifest(monkeypatch, capsys):
+def test_the_cli_passes_what_the_script_says_to_the_manifest(monkeypatch, capsys):
     from labcli import cli
 
-    monkeypatch.setattr(restore, "manifest", lambda lost=(): {"skipped": list(lost)})
-    for argv, want in ((["restore", "manifest", "--skipped", "mysql,mariadb"], ["mysql", "mariadb"]), (["restore", "manifest"], [])):
-        monkeypatch.setattr("sys.argv", ["lab", *argv])
+    monkeypatch.setattr(restore, "manifest", lambda lost=(), purpose="": [list(lost), purpose])
+    for argv, want in ((["--skipped", "mysql,mariadb"], [["mysql", "mariadb"], ""]), (["--purpose", "update"], [[], "update"]), ([], [[], ""])):
+        monkeypatch.setattr("sys.argv", ["lab", "restore", "manifest", *argv])
         cli.main()
-        assert json.loads(capsys.readouterr().out)["skipped"] == want
+        assert json.loads(capsys.readouterr().out) == want
 
 
 def test_dump_names_match_the_script():

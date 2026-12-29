@@ -287,7 +287,7 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 Bila nginx sendiri yang menolak atau gagal, pengunjung melihat halaman yang menjelaskan apa yang terjadi: alamat tidak ada (404), akses ditutup (403), berkas terlalu besar (413), terlalu banyak permintaan (429), atau aplikasi tidak menjawab (502, 504). Bahasanya mengikuti browser pengunjung, Indonesia atau Inggris, dan warnanya mengikuti mode terang atau gelap perangkatnya. Halaman galat dari aplikasi sendiri, misalnya 404 Laravel, tidak diganti.
 
 - Dari perangkat di Tailscale Anda, halaman itu juga menyebut sebabnya dan memuat tautan ke panel. Pengunjung dari internet tidak pernah melihat bagian ini.
-- **Nomor permintaan** ada di tiap halaman. Bila seorang pengunjung menyebutkannya, cari di **WAF > Ringkasan > Cari nomor permintaan** untuk tahu halaman mana yang ia buka dan mengapa ditolak.
+- **Nomor permintaan** ada di tiap halaman, kecuali halaman situs yang dijeda: kunjungan ke sana tidak dicatat. Bila seorang pengunjung menyebutkannya, cari di **WAF > Ringkasan > Cari nomor permintaan** untuk tahu halaman mana yang ia buka dan mengapa ditolak.
 - **Mode perawatan** menampilkan halaman **Situs ini sedang dalam perawatan** dengan teks Anda kepada pengunjung. Perangkat di Tailscale Anda, termasuk milik rekan, tetap membuka situsnya seperti biasa. Karena itu mode ini hanya terasa pada situs yang dibuka ke publik.
 - **Halaman galat**: tekan **Ganti** untuk memakai HTML buatan sendiri untuk 403, 404, 502, atau 503. Gaya dan gambarnya harus ada di dalam HTML itu, maksimal 64 KB. `{site}`, `{code}`, dan `{request}` diisi otomatis. Halaman 502 juga dipakai untuk 504, dan 503 juga untuk mode perawatan.
 - **Lihat** membuka halamannya seperti yang dilihat pengunjung, tanpa mengubah situsnya.
@@ -508,7 +508,7 @@ MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents
 
 - Paling banyak 20 folder, semuanya di dalam folder rumah. Folder sistem, folder tersembunyi, dan `Library` ditolak karena bisa memuat kunci dan kata sandi.
 - Aturannya sama dengan situs: `node_modules` dan hasil build dilewati, sedangkan `.env` hanya masuk ke arsip rahasia yang terenkripsi.
-- Tiap backup menyalin seluruh isinya lagi. Kartu itu menyebut ukuran per backup dan paling banyak berapa untuk semua backup yang disimpan.
+- Tiap backup menyalin seluruh isinya lagi. Kartu itu menyebut ukuran per backup dan paling banyak berapa untuk semua backup yang disimpan, termasuk dua backup sebelum pembaruan.
 - Untuk `Documents`, `Desktop`, dan `Downloads`, macOS bertanya sekali di layar Mac apakah panel boleh membacanya.
 - Folder yang dipindah atau diganti namanya ditandai **Tidak ikut**. Backup tetap berjalan dan menyebutnya di log.
 - Mengambilnya kembali: **Jelajahi** pada barisnya di daftar backup, lalu pilih **Folder tambahan**.
@@ -568,7 +568,8 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - **Backup sebagian.** Mesin database yang sedang mati atau tidak bisa dibaca tidak membatalkan backup. Situs dan database lain tetap disimpan, dan backup itu ditandai **Sebagian** beserta nama yang tidak ikut. Nyalakan yang disebut di sana: mesin database di **Aplikasi**, aplikasi Docker di **Docker**. Peringatannya hilang setelah ada backup yang lengkap. Di Terminal kode keluarnya 3. Bila berkas situs tidak bisa disimpan, seluruh backup gagal.
 - Dari Terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
 - Retensi menurut jumlah arsip dan umurnya. Arsip terbaru tidak pernah dihapus, begitu juga arsip terakhir yang masih memuat sebuah mesin database atau database aplikasi Docker. Jadi selama sebuah database dibiarkan mati, jumlah arsip bisa melebihi batasnya. Selama mesin atau aplikasi itu masih terpasang, arsip tersebut juga tidak bisa dihapus manual sampai ada backup baru yang memuatnya.
-- Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
+- **Backup sebelum pembaruan.** Memasang pembaruan membuat backup lebih dulu. Di daftar, backup itu berlabel **Sebelum pembaruan**. Jumlahnya dihitung sendiri: dua yang terbaru disimpan, jadi backup terjadwal dan backup manual tidak tergeser. Batas umur tetap berlaku. Backup ini juga tidak menggantikan backup terjadwal: jadwal tetap berjalan pada waktunya.
+- Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam. Bila hanya ada backup sebelum pembaruan yang baru, peringatannya "Backup terjadwal terlambat".
 
 ## Halaman Backup
 | Tab | Isi |
@@ -765,7 +766,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Suhu | CPU atau GPU 85 °C (penting pada 95 °C), SSD 70 °C (penting pada 80 °C), atau macOS membatasi kecepatan CPU |
 | Layanan dan situs | Layanan mati, situs tidak menjawab atau menjawab error, situs menunggu Docker, atau sertifikat habis dalam kurang dari 14 hari |
 | Worker dan cron | Jalan terakhir sebuah cron gagal (untuk cron yang berjalan lebih dari sekali per jam: gagal dua kali berturut-turut), worker terus berhenti (terlihat di tiga dari enam menit terakhir), atau macOS tidak memuatnya. Yang dijeda tidak diperiksa |
-| Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, salinan offsite bermasalah, atau backup tidak lolos uji pulih (penting) |
+| Backup | Belum ada backup, backup terakhir sudah lama, backup terjadwal terlambat, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, salinan offsite bermasalah, atau backup tidak lolos uji pulih (penting) |
 | Repo git | Ada commit yang lebih dari 7 hari hanya ada di Mac ini |
 | Konektivitas | Tailscale berhenti atau tidak online selama 2 menit (penting), internet terputus 3 menit, internet lambat (rata-rata di atas 300 ms), atau nama `.lab` tidak terjawab 2 menit |
 | Login | Lima percobaan gagal dalam 15 menit, login yang diblokir (penting), atau login dari perangkat baru |
@@ -959,7 +960,7 @@ Paket lain bisa ikut tertahan. Contohnya PHP yang membutuhkan versi baru pustaka
 
 Sebelum Anda mengonfirmasi, dialog menampilkan **rencana**: paket yang diminta, semua paket lain yang ikut berubah, kunci versi yang dibuka sementara, layanan yang akan dimulai ulang, dan yang dilewati. Tepat sebelum berjalan, rencana itu dicocokkan dengan `brew upgrade --dry-run`; bila berbeda, tidak ada yang diubah.
 
-Backup dibuat lebih dulu. Bila disk backup tidak terpasang, dialog mengatakannya dan Anda harus mencentang persetujuan untuk melanjutkan tanpa backup. Pembaruan yang menyentuh database ditolak bila tidak ada backup yang memuat database itu.
+Backup dibuat lebih dulu. Bila sudah ada backup lengkap dari satu jam terakhir, backup itu yang dipakai. Jadi beberapa pembaruan berurutan cukup dengan satu backup. Pembaruan yang menyentuh database selalu membuat backup baru. Bila disk backup tidak terpasang, dialog mengatakannya dan Anda harus mencentang persetujuan untuk melanjutkan tanpa backup. Pembaruan yang menyentuh database ditolak bila tidak ada backup yang memuat database itu.
 
 Setelah pembaruan:
 

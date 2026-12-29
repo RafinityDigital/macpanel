@@ -65,6 +65,7 @@ const lab: Record<string, string> = {
   "lab.backup.archive_damaged": "the backup archive is damaged or cannot be read: {a}",
   "lab.backup.prune_broken": "interrupted copy",
   "lab.backup.prune_over": "beyond the last {a} backups",
+  "lab.backup.prune_updates": "beyond the last {a} backups made before an update",
   "lab.backup.prune_old": "older than {a} days",
   "lab.backup.offsite_other_disk": "there is no macmini-backup folder in {a}, so this may be another disk with the same name. If it is the right disk: lab backup dest set --dir",
   "lab.backupdest.never_copied": "never copied yet",

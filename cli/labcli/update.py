@@ -29,6 +29,7 @@ NPM_APPS = {"9router": ("9router", "com.macminiops.9router", 20128)}
 # Data folders of the npm apps: backed up before an upgrade and restored on rollback (a new version can migrate the data when it starts).
 HOME = Path.home()
 NPM_DATA = {"9router": HOME / ".9router"}
+RECORDS = HOME / ".config/macminiops"  # backup-last.json and backup-good.json, written by backup.sh
 DATA_SKIP = ("runtime", "logs")
 
 
@@ -198,13 +199,25 @@ def newest_whole(loc):
     return 0
 
 
+def _records():
+    """What backup.sh wrote about the last backups that worked."""
+    return [d for f in ("backup-last", "backup-good") if (d := backupdest.read_json(RECORDS / f"{f}.json")).get("ok") is True and type(d.get("at")) is int]
+
+
+def last_ordinary():
+    """Unix seconds of the last backup that was not made for an update, 0 = none known. The schedule goes by this one: a backup for an update does not take its
+    turn, because it is deleted sooner. The records only name the last ones, so the catalog is asked too; it also knows disks that are not connected."""
+    listed = [backuploc.made_at(i["name"]) for i in backuploc.load_catalog()["items"] if not i.get("purpose") and "SHA256SUMS" in i["files"]]
+    return int(max([d["at"] for d in _records() if d.get("purpose") != "update"] + listed, default=0))
+
+
 def backup_state():
     """Can a backup be made right now, and when was the last successful one? Read-only.
     {ok, loc, last, skipped}: ok=False when the backup location (an external disk) is not mounted; last = unix seconds of the last successful backup
     (partial ones count too), 0 = unknown; skipped = the database engines that are missing from that backup."""
     loc = backuploc.active()
     ok = loc == backuploc.INTERNAL or (backuploc.is_mounted(loc) and Path(loc).is_dir())
-    done = [d for f in ("backup-last", "backup-good") if (d := backupdest.read_json(HOME / f".config/macminiops/{f}.json")).get("ok") is True and type(d.get("at")) is int]
+    done = _records()
     d = max(done, key=lambda d: d["at"], default={"at": newest_whole(loc)})
     lost = d.get("skipped")
     return dict(
@@ -215,10 +228,34 @@ def backup_state():
     )
 
 
+REUSE = 3600  # seconds after the start of a backup in which other updates go by it as well
+
+
+def recent_backup(now=None):
+    """(name, seconds since it was started) of the last backup, when that one is enough for an update: it worked, it is at the active location, nothing was left
+    out of it, and it is new. None in every other case, also when something about it cannot be read: then a new one is made.
+    The age goes by the seconds that backup.sh wrote down and not by the folder name, because a change of the time zone moves what that name means."""
+    now = int(now or time.time())
+    d = backupdest.read_json(RECORDS / "backup-last.json")
+    name, start, end = d.get("name"), d.get("started"), d.get("at")
+    if d.get("ok") is not True or d.get("loc") != backuploc.active() or d.get("skipped") != [] or d.get("unread") != 0:
+        return None
+    if type(start) is not int or type(end) is not int or not start <= end <= now or now - start > REUSE:
+        return None
+    if not isinstance(name, str) or not backuploc.NAME_RE.match(name) or not backuploc.is_mounted(d["loc"]):
+        return None
+    folder = backuploc.root_of(d["loc"]) / name
+    with contextlib.suppress(OSError, ValueError):
+        if not folder.is_symlink() and not backuploc.cut_off(folder) and backupdest.read_json(folder / "manifest.json").get("skipped") == []:
+            return name, now - start
+    return None
+
+
 def _backup_or_die(databases=(), no_backup=False):
-    """Make a backup NOW and prove that it exists. backup.sh exits 0 on purpose when the disk is missing or the schedule is off (right for the schedule,
-    misleading here), so the result is judged from backup-last.json. Going without a backup is allowed only when the location really is not there, the user
-    agreed to it (--no-backup), and the plan does not touch a database."""
+    """Prove that there is a backup from just now, and make it when there is none. An update that touches a database always gets one of its own: its data may
+    have changed a minute ago. backup.sh exits 0 on purpose when the disk is missing or the schedule is off (right for the schedule, misleading here), so the
+    result is judged from backup-last.json. Going without a backup is allowed only when the location really is not there, the user agreed to it (--no-backup),
+    and the plan does not touch a database."""
     st = backup_state()
     if not st["ok"]:
         if databases:
@@ -227,8 +264,12 @@ def _backup_or_die(databases=(), no_backup=False):
             die(f"backup tidak bisa dibuat: disk {st['loc']} tidak terpasang. Colok disknya, pilih lokasi lain di halaman Backup, atau setujui tanpa backup (--no-backup)")
         print(f"PERINGATAN: berjalan TANPA backup atas persetujuan Anda (disk {st['loc']} tidak terpasang).")
         return
+    recent = None if databases else recent_backup()
+    if recent:
+        print(f"memakai backup {recent[0]}, dibuat {max(1, round(recent[1] / 60))} menit lalu")
+        return
     t0 = int(time.time())
-    rc = stream(["/bin/bash", str(OPS / "scripts/backup.sh")], env={**ENV, "BACKUP_FORCE": "1"})
+    rc = stream(["/bin/bash", str(OPS / "scripts/backup.sh")], env={**ENV, "BACKUP_FORCE": "1", "BACKUP_PURPOSE": "update"})
     st = backup_state()
     if rc not in (0, EXIT_PARTIAL) or st["last"] < t0:
         die("backup gagal, update dibatalkan")

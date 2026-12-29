@@ -28,6 +28,7 @@ def box(tmp_path, monkeypatch):
     backup.BK_PLIST.write_bytes(plistlib.dumps({"StartCalendarInterval": {"Hour": 2, "Minute": 30}}))
     b.last = at("2026-12-10 02:40")
     monkeypatch.setattr(update, "backup_state", lambda: dict(ok=b.mounted, loc="Disk", last=b.last))
+    monkeypatch.setattr(update, "last_ordinary", lambda: b.last, raising=False)
     monkeypatch.setattr(setup, "disabled", lambda label: b.off)
     monkeypatch.setattr(C, "databases_down", lambda: b.down)
     monkeypatch.setattr(autoupdate, "busy", lambda: b.busy)

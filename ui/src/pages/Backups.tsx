@@ -10,7 +10,7 @@ import { CleanupCard, ExtrasCard } from "./BackupCleanup";
 import BackupStatus, { type BackupCfg } from "../features/backup/BackupStatus";
 import BrowseModal from "../features/backup/BrowseModal";
 import LocationCard, { useLocations } from "../features/backup/LocationCard";
-import { activeOf, backupHealth, canMove, copyOf, INTERNAL, isWhole, keptRow, locLabel, partsText, secretsMode } from "../features/backup/model";
+import { activeOf, backupHealth, canMove, copyOf, INTERNAL, isForUpdate, isWhole, KEEP_UPDATES, keptRow, locLabel, partsText, secretsMode } from "../features/backup/model";
 import SecretsCard, { useSecrets } from "../features/backup/SecretsCard";
 import DrillCard from "../features/backup/DrillCard";
 import FoldersCard from "../features/backup/FoldersCard";
@@ -33,6 +33,8 @@ interface Row {
   path?: string;
   /** Database engines that were left out (partial backup); absent = complete. */
   skipped?: string[];
+  /** "update" = made for an update; absent = scheduled or by hand. */
+  purpose?: string;
 }
 
 const DAY = 86400;
@@ -97,7 +99,7 @@ export default function Backups({ sub = "" }: { sub?: string }) {
   const selRows = rows.filter((r) => r.available && r !== kept && picked.includes(idOf(r)));
   const moveSel = selRows.filter((r) => canMove(r, activeId, rows));
   const copiesOf = (list: Row[]) => ({ names: list.map((r) => r.name), locs: list.map((r) => r.loc) });
-  const lv = useListView(rows, (r) => `${r.name} ${r.files.join(" ")} ${partsText(r.files, t).full} ${fmtTime(r.at)}`, undefined, AGE_FACETS);
+  const lv = useListView(rows, (r) => `${r.name} ${r.files.join(" ")} ${partsText(r.files, t).full} ${fmtTime(r.at)} ${isForUpdate(r) ? t("ops.bk.forUpdate") : ""}`, undefined, AGE_FACETS);
   return (
     <>
       <PageHead
@@ -181,7 +183,10 @@ export default function Backups({ sub = "" }: { sub?: string }) {
                               <span className="bk-pick" aria-hidden="true">{why ?? t("ops.col.select")}</span>
                             </label>
                           </td>
-                          <td data-label={t("ops.col.time")} className="nowrap">{fmtTime(r.at)}</td>
+                          <td data-label={t("ops.col.time")} className="nowrap">
+                            {fmtTime(r.at)}
+                            {isForUpdate(r) && <span className="block"><Chip tone="mute">{t("ops.bk.forUpdate")}</Chip></span>}
+                          </td>
                           <td data-label={t("ops.col.size")} className="nowrap">{fmtBytes(r.size)}</td>
                           <td data-label={t("ops.bkl.col")} className="small">
                             <span className="loc-cell">
@@ -351,7 +356,7 @@ function Schedule({ q }: { q: ReturnType<typeof useLoad<BackupCfg>> }) {
           <div className="grid2">
             <Field label={t("ops.bk.every")} hint={t("ops.bk.everyHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={1} max={30} placeholder="1" value={ev} onChange={(e) => setEvery(e.target.value)} disabled={!on} required />}</Field>
             <Field label={t("ops.bk.hour")} hint={t("ops.bk.hourHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="time" value={tm} onChange={(e) => setTime(e.target.value)} required />}</Field>
-            <Field label={t("ops.bk.keep")} hint={t("ops.bk.keepHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={1} max={60} placeholder="10" value={k} onChange={(e) => setKeep(e.target.value)} required />}</Field>
+            <Field label={t("ops.bk.keep")} hint={t("ops.bk.keepHint", { n: KEEP_UPDATES })}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={1} max={60} placeholder="10" value={k} onChange={(e) => setKeep(e.target.value)} required />}</Field>
             <Field label={t("ops.bk.autoDel")} hint={t("ops.bk.autoDelHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={0} max={3650} placeholder="30" value={dy} onChange={(e) => setDays(e.target.value)} required />}</Field>
             <Field label={t("ops.bk.autoDelExtra")} hint={t("ops.bk.autoDelExtraHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="number" min={0} max={3650} placeholder="7" value={ex} onChange={(e) => setExtra(e.target.value)} required />}</Field>
           </div>

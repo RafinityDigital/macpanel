@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -431,6 +432,17 @@ type BackupInfo struct {
 	LocMissing bool   `json:"loc_missing,omitempty"`
 	// Skipped: names of the database engines left out of the last backup (a partial backup), according to its manifest. Empty = complete.
 	Skipped []string `json:"skipped,omitempty"`
+	// RegularAt: the last backup that was not made for an update; 0 = there is none.
+	RegularAt int64 `json:"regular_at,omitempty"`
+}
+
+// TurnAt: the backup that the schedule goes by. One that was made for an update does not take the turn of the schedule (backup.sh), so it does not prove that
+// the schedule works either. Without a schedule, or while there is no other backup, any backup counts.
+func (b *BackupInfo) TurnAt() int64 {
+	if b.Auto && b.RegularAt > 0 {
+		return b.RegularAt
+	}
+	return b.At
 }
 
 func backupInfo(a *core.App) *BackupInfo {
@@ -441,11 +453,11 @@ func backupInfo(a *core.App) *BackupInfo {
 		root = loc + "/macmini-backup"
 		if !isMountedDir(loc) {
 			// The disk of the location is unplugged: what the catalog remembers (internal disk), not "no backups yet".
-			at, name, count, skipped := catalogNewest(a.Home, loc)
-			if count == 0 {
-				return nil
+			b := catalogNewest(a.Home, loc)
+			if b != nil {
+				b.Auto, b.EveryDays, b.Loc, b.LocMissing = auto, every, strings.TrimPrefix(loc, "/Volumes/"), true
 			}
-			return &BackupInfo{At: at, Count: count, Local: false, Name: name, Auto: auto, EveryDays: every, Loc: strings.TrimPrefix(loc, "/Volumes/"), LocMissing: true, Skipped: skipped}
+			return b
 		}
 	}
 	dirs, _ := os.ReadDir(root)
@@ -464,7 +476,20 @@ func backupInfo(a *core.App) *BackupInfo {
 	if err != nil {
 		return nil
 	}
-	return &BackupInfo{At: st.ModTime().Unix(), Count: len(names), Local: loc == "", Name: last, Auto: auto, EveryDays: every, Offsite: offsiteInfo(a.Home, a.Now().Unix()), Loc: strings.TrimPrefix(loc, "/Volumes/"), Skipped: manifestSkipped(root + "/" + last)}
+	b := &BackupInfo{At: st.ModTime().Unix(), Count: len(names), Local: loc == "", Name: last, Auto: auto, EveryDays: every, Offsite: offsiteInfo(a.Home, a.Now().Unix()), Loc: strings.TrimPrefix(loc, "/Volumes/")}
+	for _, n := range slices.Backward(names) {
+		skipped, update := readManifest(root + "/" + n)
+		if n == last {
+			b.Skipped = skipped
+		}
+		if !update {
+			if st, err := os.Stat(root + "/" + n); err == nil {
+				b.RegularAt = st.ModTime().Unix()
+			}
+			break
+		}
+	}
+	return b
 }
 
 func systemInfo(a *core.App) SystemInfo {

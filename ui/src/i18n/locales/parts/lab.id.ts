@@ -67,6 +67,7 @@ const lab: Record<string, string> = {
   "lab.backup.archive_damaged": "arsip backup rusak atau tidak terbaca: {a}",
   "lab.backup.prune_broken": "salinan yang terputus",
   "lab.backup.prune_over": "melebihi {a} backup terakhir",
+  "lab.backup.prune_updates": "melebihi {a} backup sebelum pembaruan",
   "lab.backup.prune_old": "lebih tua dari {a} hari",
   "lab.backup.offsite_other_disk": "folder macmini-backup tidak ada di {a}, jadi ini mungkin disk lain yang bernama sama. Bila disk ini benar: lab backup dest set --dir",
   "lab.backupdest.never_copied": "belum pernah tersalin",

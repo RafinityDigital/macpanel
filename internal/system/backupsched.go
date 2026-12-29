@@ -131,26 +131,31 @@ func databaseNames(ids []string) (out []string) {
 
 var dockerProjectRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,60}$`)
 
-// manifestSkipped: the database engines that were left out of one backup. Old backups do not record this: they are always complete.
-func manifestSkipped(dir string) []string {
+// forUpdate: the mark of a backup that was made for an update (backup.sh, backuploc.purpose).
+const forUpdate = "update"
+
+// readManifest: the database engines that were left out of one backup, and whether it was made for an update. Old backups record neither: they are complete and
+// ordinary.
+func readManifest(dir string) (skipped []string, update bool) {
 	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	var m struct {
 		Skipped []string `json:"skipped"`
+		Purpose string   `json:"purpose"`
 	}
 	if json.Unmarshal(b, &m) != nil {
-		return nil
+		return nil, false
 	}
-	return databaseNames(m.Skipped)
+	return databaseNames(m.Skipped), m.Purpose == forUpdate
 }
 
-// catalogNewest: the newest backup recorded in the catalog (internal disk) for one location; used when the disk of that location is unplugged.
-func catalogNewest(home, loc string) (at int64, name string, count int, skipped []string) {
+// catalogNewest: the newest backup recorded in the catalog (internal disk) for one location; used when the disk of that location is unplugged. Nil = none.
+func catalogNewest(home, loc string) *BackupInfo {
 	b, err := os.ReadFile(filepath.Join(home, ".config/macminiops/backup-catalog.json"))
 	if err != nil {
-		return
+		return nil
 	}
 	var c struct {
 		Items []struct {
@@ -158,19 +163,27 @@ func catalogNewest(home, loc string) (at int64, name string, count int, skipped 
 			Name    string   `json:"name"`
 			At      int64    `json:"at"`
 			Skipped []string `json:"skipped"`
+			Purpose string   `json:"purpose"`
 		} `json:"items"`
 	}
 	if json.Unmarshal(b, &c) != nil {
-		return
+		return nil
 	}
+	out, regular := &BackupInfo{}, ""
 	for _, i := range c.Items {
 		if i.Loc != loc {
 			continue
 		}
-		count++
-		if i.Name > name {
-			name, at, skipped = i.Name, i.At, databaseNames(i.Skipped)
+		out.Count++
+		if i.Name > out.Name {
+			out.Name, out.At, out.Skipped = i.Name, i.At, databaseNames(i.Skipped)
+		}
+		if i.Name > regular && i.Purpose != forUpdate {
+			regular, out.RegularAt = i.Name, i.At
 		}
 	}
-	return
+	if out.Count == 0 {
+		return nil
+	}
+	return out
 }
