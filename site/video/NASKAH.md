@@ -1,11 +1,11 @@
 # Naskah video perkenalan MacPanel
 
-Naskah untuk ditinjau pemilik. Suara dan teks di layar berbahasa Inggris, dengan data contoh. Hanya berisi yang bisa dilakukan MacPanel 1.9.1. Berkas ini tidak ikut diterbitkan.
+Naskah video yang tampil di halaman perkenalan. Suara dan teks di layar berbahasa Inggris, dengan data contoh. Hanya berisi yang bisa dilakukan MacPanel 1.10.0. Berkas ini tidak ikut diterbitkan.
 
 | Waktu | Yang terlihat | Yang diucapkan | Teks di layar |
 |---|---|---|---|
 | 0:00 | Halaman **Overview**, seluruh layar. Lalu mendekat ke tulisan "All services are running". | This is MacPanel, a control panel for the Mac you use as a server. You open it in your browser, and it runs on that Mac. | MacPanel. A control panel for the Mac you use as a server |
-| 0:08 | **Websites**, tombol **Quick install**. Dialognya terbuka, **Laravel** dipilih, nama `my-shop` diketik. | To start a project, pick Laravel, WordPress, or Next.js. MacPanel creates the folder and a local address with HTTPS. | Quick install: https://my-shop.lab |
+| 0:08 | **Websites**, tombol **Quick install**. Dialognya terbuka, **Laravel** dipilih, nama `bakery` diketik. | To start a project, pick Laravel, WordPress, or Next.js. MacPanel creates the folder and a local address with HTTPS. | Quick install: https://bakery.lab |
 | 0:18 | Daftar **Websites**. Sorotan berpindah dari kolom Status ke PHP, lalu Certificate. | The list shows which sites answer, and which version of PHP each one uses. | Status, PHP version, certificate |
 | 0:24 | **Workers and cron**: satu tugas gagal, keluarannya dibuka, lalu lonceng **Alerts**. | Queues and scheduled jobs run in the background. When one fails, you see why, and you get an alert. | Workers and cron, with alerts |
 | 0:31 | **Backups**: kartu **Latest backup**, lalu kartu **Restore test** dengan tanda lolos. | Backups run every day. Once a week, MacPanel restores one in a temporary place, to check that it works. | Daily backup, weekly restore test |
@@ -20,4 +20,4 @@ Naskah untuk ditinjau pemilik. Suara dan teks di layar berbahasa Inggris, dengan
 - Adegan ponsel memakai gambar panel di lebar ponsel, bukan rekaman iPhone.
 - Tidak ada musik.
 - Teks yang diucapkan juga ditampilkan sebagai teks terjemahan (`en.vtt`), dan versi Indonesianya di `id.vtt`.
-- Berkas akhir di folder ini: `macpanel.mp4`, `poster.webp`, `en.vtt`, `id.vtt`. Tempatnya di kedua halaman sudah siap di dalam komentar bertanda `VIDEO`.
+- Berkas akhir di folder ini: `macpanel.mp4`, `poster.webp`, `en.vtt`, `id.vtt`. Keduanya dipasang di `index.html` dan `id/index.html`.

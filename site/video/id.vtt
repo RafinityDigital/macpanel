@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00:00.840 --> 00:00:04.870
+Ini MacPanel, panel kendali untuk Mac yang Anda pakai sebagai server.
+
+00:00:04.890 --> 00:00:08.500
+Anda membukanya di browser, dan ia berjalan di Mac itu sendiri.
+
+00:00:08.840 --> 00:00:13.510
+Untuk memulai proyek, pilih Laravel, WordPress, atau Next.js.
+
+00:00:13.530 --> 00:00:18.410
+MacPanel membuat foldernya dan alamat lokal dengan HTTPS.
+
+00:00:18.740 --> 00:00:20.690
+Daftarnya menunjukkan situs mana yang menjawab,
+
+00:00:20.710 --> 00:00:23.970
+dan versi PHP yang dipakai tiap situs.
+
+00:00:25.107 --> 00:00:28.257
+Antrean dan tugas terjadwal berjalan di latar belakang.
+
+00:00:28.277 --> 00:00:33.297
+Bila ada yang gagal, Anda melihat sebabnya dan mendapat peringatan.
+
+00:00:34.540 --> 00:00:36.470
+Backup berjalan setiap hari.
+
+00:00:36.490 --> 00:00:40.340
+Seminggu sekali MacPanel memulihkan satu backup di tempat sementara,
+
+00:00:40.360 --> 00:00:42.380
+untuk memeriksa bahwa isinya bisa dipakai.
+
+00:00:43.007 --> 00:00:46.497
+Dengan Tailscale, Anda bisa membuka panel yang sama di ponsel.
+
+00:00:46.517 --> 00:00:48.937
+Jaringan lain ditolak.
+
+00:00:49.673 --> 00:00:51.343
+Gratis dan sumbernya terbuka.
+
+00:00:51.363 --> 00:00:53.223
+Salin satu baris ke Terminal.
+
+00:00:53.243 --> 00:00:58.073
+Pemasang menunjukkan rencananya, dan bertanya sebelum memasang apa pun.

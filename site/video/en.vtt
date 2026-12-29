@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00:00.840 --> 00:00:04.870
+This is MacPanel, a control panel for the Mac you use as a server.
+
+00:00:04.890 --> 00:00:08.500
+You open it in your browser, and it runs on that Mac.
+
+00:00:08.840 --> 00:00:13.510
+To start a project, pick Laravel, WordPress, or Next.js.
+
+00:00:13.530 --> 00:00:18.410
+MacPanel creates the folder and a local address with HTTPS.
+
+00:00:18.740 --> 00:00:20.690
+The list shows which sites answer,
+
+00:00:20.710 --> 00:00:23.970
+and which version of PHP each one uses.
+
+00:00:25.107 --> 00:00:28.257
+Queues and scheduled jobs run in the background.
+
+00:00:28.277 --> 00:00:33.297
+When one fails, you see why, and you get an alert.
+
+00:00:34.540 --> 00:00:36.470
+Backups run every day.
+
+00:00:36.490 --> 00:00:40.340
+Once a week, MacPanel restores one in a temporary place,
+
+00:00:40.360 --> 00:00:42.380
+to check that it works.
+
+00:00:43.007 --> 00:00:46.497
+With Tailscale, you can open the same panel on your phone.
+
+00:00:46.517 --> 00:00:48.937
+Other networks are refused.
+
+00:00:49.673 --> 00:00:51.343
+It is free and open source.
+
+00:00:51.363 --> 00:00:53.223
+Copy one line into Terminal.
+
+00:00:53.243 --> 00:00:58.073
+The installer shows its plan, and asks before it installs anything.
