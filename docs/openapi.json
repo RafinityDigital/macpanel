@@ -2459,7 +2459,7 @@
         },
         "x-level": "full",
         "x-token": true,
-        "x-token-scope": "read"
+        "x-token-scope": "full"
       }
     },
     "/api/dbroot/{engine}/passwd": {
