@@ -243,11 +243,14 @@ def test_a_package_is_only_made_from_committed_code(tmp_path):
     (tmp_path / "scripts").mkdir()
     shutil.copy2(REPO / "scripts/package.sh", tmp_path / "scripts")
     git(tmp_path, "init", "-q")
-    run = lambda *a: subprocess.run(["/bin/bash", "scripts/package.sh", *a], cwd=tmp_path, capture_output=True, text=True)
+    app = tmp_path / "MacPanel.app"  # Linux cannot build it and refuses to start without one
+    app.mkdir()
+    run = lambda *a: subprocess.run(["/bin/bash", "scripts/package.sh", *a, str(app)], cwd=tmp_path, capture_output=True, text=True)
     r = run(V, str(tmp_path.parent / "out"))
     assert r.returncode == 1 and "not committed" in r.stderr
     for v in ("1.2.3", "v1.2", "v1.2.3-rc1", "v1.2.3-dirty", ""):
-        assert run(v, "out").returncode == 2, v
+        r = run(v, "out")
+        assert r.returncode == 2 and "usage" in r.stderr, v
 
 
 def test_a_package_is_not_made_without_the_menu_bar_app(tmp_path):
