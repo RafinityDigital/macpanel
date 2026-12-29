@@ -8,6 +8,7 @@ import { Chip, EmptyState } from "../../ui";
 import { Fold } from "../ui/Fold";
 import { usePopover } from "../ui/usePopover";
 import AlertHistory from "./AlertHistory";
+import { alertHref } from "./href";
 import { OPEN_ALERTS } from "./open";
 
 export type AlertTab = "all" | "bad" | "warn";
@@ -28,13 +29,6 @@ export function filterAlerts(list: AlertItem[], tab: AlertTab): AlertItem[] {
         tab === "bad" ? a.level === "bad" : a.level !== "bad",
       );
 }
-
-/** An alert about one site or one service opens that one, not the whole list. */
-export const alertHref = (a: AlertItem) => {
-  if (a.code === "svc.down") return `#/aplikasi/${a.id.slice(4)}`;
-  const site = /^(?:site|ssl)-(.+)$/.exec(a.id)?.[1];
-  return site && a.link === "#/website" ? `#/website/${site}` : a.link;
-};
 
 /** Where alerts are sent besides the panel: ntfy, another channel, or the panel only. */
 export function notifyKey(
@@ -178,7 +172,7 @@ export default function AlertMenu() {
             </button>
           </div>
           {err && <p className="small alert-err" role="alert">{err}</p>}
-          {hist && <AlertHistory />}
+          {hist && <AlertHistory onGo={() => setOpen(false)} />}
           {!hist && n > 0 && (
             <div
               className="ftabs proc-tabs"

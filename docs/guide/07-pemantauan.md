@@ -70,7 +70,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 
 - **Tandai dibaca** menyingkirkan peringatan dari daftar dan dari Ringkasan, untuk akun Anda saja. Peringatannya pindah ke bagian **Sudah dibaca** di bawah daftar sampai masalahnya selesai, dan tampil sebagai baru lagi bila memburuk atau terulang sesudah 10 menit.
 - Masalah penting yang sudah dibaca tetap disebut dalam satu baris di Ringkasan sampai selesai. Layanan yang mati juga tetap dihitung di judulnya.
-- **Riwayat** mencatat kapan peringatan muncul dan selesai selama 30 hari. Admin bisa **Kosongkan riwayat**; yang masih aktif tidak ikut terhapus.
+- **Riwayat** mencatat kapan peringatan muncul dan selesai selama 30 hari. Yang masih aktif bisa diklik untuk membuka halamannya. Admin bisa **Kosongkan riwayat**; yang masih aktif tidak ikut terhapus.
 - Menutup disk image dan melepas disk dari panel tidak memicu peringatan.
 
 ### Yang memicu peringatan

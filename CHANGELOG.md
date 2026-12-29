@@ -2,6 +2,11 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.6.2 (29 December 2026)
+
+### Fixed
+- Alerts: in the history of the bell, an alert that is still active now opens its page when you click it, like in the list itself.
+
 ## 1.6.1 (28 December 2026)
 
 ### Changed

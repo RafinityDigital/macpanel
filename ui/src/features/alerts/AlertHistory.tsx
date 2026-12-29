@@ -4,11 +4,15 @@ import type { AlertItem } from "../../data";
 import { useT } from "../../i18n";
 import { alertTitle } from "../../serverText";
 import { Chip, EmptyState } from "../../ui";
+import { alertHref } from "./href";
 
 interface AlertEvent { id: number; level: "bad" | "warn"; alert: AlertItem; at: number; ended: number }
 
-/** Events of the last 30 days: when they appeared and when they were resolved. Clearing removes only the resolved ones. */
-export default function AlertHistory() {
+/**
+ * Events of the last 30 days: when they appeared and when they were resolved. Clearing removes only the resolved ones.
+ * One that is still active leads to its page, like in the list itself; for a resolved one there is nothing left to see there.
+ */
+export default function AlertHistory({ onGo }: { onGo: () => void }) {
   const t = useT();
   const [rows, setRows] = useState<AlertEvent[] | null>(null);
   const [err, setErr] = useState("");
@@ -36,6 +40,12 @@ export default function AlertHistory() {
     }
   };
   const ended = (rows ?? []).filter((r) => r.ended > 0).length;
+  const text = (r: AlertEvent) => (
+    <>
+      <span className="proc-name">{alertTitle(r.alert)}</span>
+      <span className="small muted">{r.ended ? t("alerts.hist.range", { from: fmtTime(r.at), to: fmtTime(r.ended) }) : t("alerts.hist.since", { from: fmtTime(r.at) })}</span>
+    </>
+  );
   return (
     <>
       {err && <p className="small alert-err" role="alert">{err}</p>}
@@ -45,10 +55,9 @@ export default function AlertHistory() {
         {rows?.map((r) => (
           <div key={r.id} className={`proc-row alert-row${r.ended ? " read" : ""}`}>
             <span className={`alert-bar ${r.level}`} aria-hidden="true" />
-            <span className="proc-main alert-link">
-              <span className="proc-name">{alertTitle(r.alert)}</span>
-              <span className="small muted">{r.ended ? t("alerts.hist.range", { from: fmtTime(r.at), to: fmtTime(r.ended) }) : t("alerts.hist.since", { from: fmtTime(r.at) })}</span>
-            </span>
+            {r.ended || !r.alert.link
+              ? <span className="proc-main alert-link">{text(r)}</span>
+              : <a className="proc-main alert-link" href={alertHref(r.alert)} onClick={onGo}>{text(r)}</a>}
             <Chip tone={r.ended ? "mute" : r.level}>{t(r.ended ? "alerts.hist.done" : "alerts.hist.active")}</Chip>
           </div>
         ))}

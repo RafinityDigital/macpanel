@@ -70,7 +70,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 
 - **Mark as read** takes the alert out of the list and out of the Overview, for your account only. It moves to **Already read** below the list until the problem is solved, and shows as new again if it gets worse or returns after 10 minutes.
 - Important problems you have read are still mentioned in one line on the Overview until they are solved. Services that are down still count in the headline as well.
-- **History** records when alerts appeared and were resolved, for 30 days. An admin can **Clear history**; active alerts are not deleted.
+- **History** records when alerts appeared and were resolved, for 30 days. Click one that is still active to open its page. An admin can **Clear history**; active alerts are not deleted.
 - Closing a disk image or releasing a disk from the panel raises no alert.
 
 ### What raises an alert

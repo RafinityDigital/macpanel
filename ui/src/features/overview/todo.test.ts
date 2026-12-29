@@ -3,7 +3,7 @@ import type { AlertItem } from "../../data";
 import { setLang } from "../../i18n";
 import { backupStatus, certStatus } from "../hardware/model";
 import { cert } from "../sites/types";
-import { alertHref } from "../alerts/AlertMenu";
+import { alertHref } from "../alerts/href";
 import { importantOf, readBad } from "./hero";
 
 const a = (id: string, level: "bad" | "warn", code: string, link: string): AlertItem => ({ id, level, code, link, title: id, detail: "" });

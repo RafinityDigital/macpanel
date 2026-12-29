@@ -84,3 +84,20 @@ it("a read-only account sees the clear button but cannot press it, and may mark 
   await screen.findByText("Lama");
   await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Kosongkan riwayat" }).disabled).toBe(true));
 });
+
+it("history: an alert that is still active leads to its page, a resolved one does not", async () => {
+  events = [
+    { id: 2, level: "warn", alert: { id: "pkgs", title: "Paket", link: "#/pembaruan/celah" }, at: 7, ended: 0 },
+    { id: 3, level: "bad", alert: { id: "site-toko", title: "Toko", link: "#/website" }, at: 6, ended: 0 },
+    { id: 1, level: "warn", alert: { id: "x", title: "Lama", link: "#/backup" }, at: 5, ended: 9 },
+  ];
+  render(<AlertMenu />);
+  fireEvent.click(bell());
+  fireEvent.click(await screen.findByRole("button", { name: "Riwayat" }));
+  const link = await screen.findByRole("link", { name: /Paket/ });
+  expect(link.getAttribute("href")).toBe("#/pembaruan/celah");
+  expect(screen.getByRole("link", { name: /Toko/ }).getAttribute("href")).toBe("#/website/toko");
+  expect(screen.getByText("Lama").closest("a")).toBeNull();
+  fireEvent.click(link);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
