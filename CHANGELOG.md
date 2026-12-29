@@ -19,6 +19,9 @@ What changed for people who use the panel, newest version first.
 - Tables in the Documentation, and in the window that shows what is in a backup or a folder, were cut off on the left: the text touched the edge of the highlighted row, and the backup window could scroll sideways. A table in the Documentation also keeps its distance from the heading above it now.
 - Settings > Public domain: the first press on the button that signs in to Cloudflare could say that there was no sign-in link, while a second press worked. The panel now waits until macOS has started the sign-in.
 - The log files of the public domain can only be read by you, like the other files in that folder. The folder itself was already closed to others.
+- The **.env** tab of a site that only forwards to another service showed an error and a button that could never work. It now says that the site has no `.env` in the panel. System sites do not have the tab, and the `.env` of Go, Python and Next.js projects made in the panel can be opened now.
+- System > DNS could say that encrypted DNS was not answering, although only one question was late. The panel now asks again first.
+- Security > Devices allowed to open the panel: a Mac without Tailscale showed an error that asked you to wait. It now explains that the panel can only be opened on that Mac.
 
 ### Security
 - Before a downloaded panel is used, its checksum, its contents, its commit and its version are checked. A package that fails a check is never used, and is not replaced by building without telling you. `SECURITY.md` says what these checks do not prove.

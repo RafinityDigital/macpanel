@@ -33,7 +33,10 @@ def go_parts(programs):
         f = line.split("\t")
         if len(f) > 3 and f[1] in ("dep", "=>"):
             deps.add((f[2], f[3]))
-    parts = [("Go (standard library and runtime)", go("env", "GOVERSION").strip(), go("env", "GOROOT").strip())]
+    root = Path(go("env", "GOROOT").strip())
+    if not (root / "LICENSE").is_file():  # Homebrew: Go is in <version>/libexec, its license one folder up
+        root = root.parent
+    parts = [("Go (standard library and runtime)", go("env", "GOVERSION").strip(), root)]
     for name, version in sorted(deps):
         parts.append((name, version, json.loads(go("mod", "download", "-json", f"{name}@{version}"))["Dir"]))
     return parts

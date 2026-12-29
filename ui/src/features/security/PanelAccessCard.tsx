@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { Alert, Card, Chip, Modal, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
@@ -45,9 +45,13 @@ export default function PanelAccessCard() {
           <div className="stack">
             <p className="small muted">{t("sec.pa.help", { host: pa.host })}</p>
             {msg && <Alert tone="ok">{msg}</Alert>}
-            {mode === "tailnet" && <Alert tone="warn">{t("sec.pa.offNote")}</Alert>}
+            {mode === "tailnet" && !pa.no_tailscale && <Alert tone="warn">{t("sec.pa.offNote")}</Alert>}
             {mode === "unknown" && <Alert tone="warn">{t("sec.pa.unknownNote")}</Alert>}
-            {pa.tailnet_error && <Alert>{t("sec.pa.tailnetErr", { err: errMsg(pa.tailnet_error) })}</Alert>}
+            {pa.no_tailscale ? (
+              <EmptyState compact kind="off" title={t("empty.notailscale.t")} desc={t("empty.notailscale.d")} action={{ label: t("empty.notailscale.a"), href: "#/sistem/tailscale" }} />
+            ) : (
+              pa.tailnet_error && <Alert>{t("sec.pa.tailnetErr", { err: errMsg(pa.tailnet_error) })}</Alert>
+            )}
             {pa.custom > 0 && editable && <Alert tone="warn">{t("sec.pa.custom", { n: pa.custom })}</Alert>}
             {pa.devices.length > 0 && <ListSearch lv={lv} label={t("sec.pa.search")} hint={t("sec.pa.searchHint")} minItems={11} />}
             {lv.filteredCount === 0 && lv.searching && <ListEmpty lv={lv} compact />}

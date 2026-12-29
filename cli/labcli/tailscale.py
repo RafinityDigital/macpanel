@@ -137,7 +137,7 @@ def devices(run=None):
 
     exe = find_cli()
     if not exe:
-        return {"devices": [], "error": "tailscale tidak ditemukan"}
+        return {"devices": [], "error": "tailscale tidak ditemukan", "missing": True}
     try:
         r = (run or subprocess.run)([exe, "status", "--json"], env=ENV, capture_output=True, text=True, timeout=8)
     except subprocess.TimeoutExpired:

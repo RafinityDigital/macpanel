@@ -616,6 +616,10 @@ def status(run=None, state_path=None, probe=query_a):
     for s in list_services(run) or []:
         dns = get_dns(s, run)
         svcs.append({"name": s, "dns": dns, "ours": dns == [LISTEN_HOST]})
+
+    def up(port):  # nothing sends a lost UDP packet again, so one question without an answer does not prove that DNS is down
+        return answers(probe, LISTEN_HOST, port) or answers(probe, LISTEN_HOST, port)
+
     return {
         "installed": os.access(BINARY, os.X_OK),
         "enabled": st["enabled"],
@@ -625,8 +629,8 @@ def status(run=None, state_path=None, probe=query_a):
         "agent": agent_running(),
         "guard": agent_running(GUARD_LABEL),
         "snippet": dnslock.forwarding() if dnslock.locked() else SNIPPET.exists(),
-        "upstream_ok": answers(probe, LISTEN_HOST, UPSTREAM_PORT) if st["enabled"] else False,
-        "system_ok": answers(probe, LISTEN_HOST, SYSTEM_PORT),
+        "upstream_ok": up(UPSTREAM_PORT) if st["enabled"] else False,
+        "system_ok": up(SYSTEM_PORT),
         "services": svcs,
         "taken_by": taken_by(run),
     }

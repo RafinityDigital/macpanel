@@ -70,6 +70,12 @@ def test_project_folder_rules():
     assert listed("webDirs") == siteroots.WEB_DIRS and listed("projectMarks") == siteroots.MARKS
 
 
+def test_the_file_that_marks_an_app_project():
+    from labcli import projects
+
+    assert source("internal/sites/env.go", r'const appMark = "([^"]+)"') == projects.META
+
+
 def test_replaced_folder_names():
     from labcli import sitesrc
 

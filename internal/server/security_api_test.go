@@ -654,3 +654,21 @@ func TestUAInfo(t *testing.T) {
 		t.Error("the old detail should be empty")
 	}
 }
+
+// Without Tailscale the panel works on this Mac only. That state does not pass, so it must not be reported in the same way as a device list that cannot be read now.
+func TestPanelAccessWithoutTailscale(t *testing.T) {
+	for out, want := range map[string]bool{
+		`{"devices":[],"error":"tailscale tidak ditemukan","missing":true}`: true,
+		`{"devices":[],"error":"tailscale status timeout"}`:                 false,
+	} {
+		o := testenv.NewOpsEnv(t, `case "$1 $2" in "tailscale devices") printf '`+out+`';; *) echo ok;; esac`)
+		c, b := o.GetJSON("/api/security/panel-access")
+		var st struct {
+			TailnetError *string `json:"tailnet_error"`
+			NoTailscale  bool    `json:"no_tailscale"`
+		}
+		if c != 200 || json.Unmarshal([]byte(b), &st) != nil || st.NoTailscale != want || st.TailnetError == nil {
+			t.Errorf("%s: %d %s", out, c, b)
+		}
+	}
+}

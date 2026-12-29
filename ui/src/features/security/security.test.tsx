@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { refreshAll } from "../../refresh";
+import { t } from "../../i18n";
 
 const posts: { path: string; body: unknown }[] = [];
 let data: Record<string, unknown> = {};
@@ -161,6 +162,14 @@ describe("Devices allowed to open the panel card", () => {
     expect(saveBtn().disabled).toBe(false);
     expect(box("phone").checked).toBe(true);
     expect(document.body.textContent).toMatch(/Belum aktif|Not enabled/);
+  });
+  it("a Mac without Tailscale gets an explanation, not an error that asks to wait for something that will not come", async () => {
+    data = { "/api/security/panel-access": access({ mode: "tailnet", devices: [], tailnet_error: "tailscale tidak ditemukan", no_tailscale: true }) };
+    render(<PanelAccessCard />);
+    expect(await screen.findByText(t("empty.notailscale.t"))).toBeTruthy();
+    expect(document.querySelector(".alert-bad, .alert-warn")).toBeNull();
+    expect(document.querySelector(".sec-foot")).toBeNull();
+    expect(screen.getByRole("link", { name: t("empty.notailscale.a") }).getAttribute("href")).toBe("#/sistem/tailscale");
   });
   it("unreadable tailnet or unknown config: cannot be changed", async () => {
     data = { "/api/security/panel-access": access({ tailnet_error: "timeout" }) };

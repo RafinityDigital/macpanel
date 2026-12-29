@@ -137,6 +137,7 @@ type status struct {
 	ClientDevice string       `json:"client_device"`
 	ClientLocal  bool         `json:"client_local"`
 	TailnetError *string      `json:"tailnet_error"`
+	NoTailscale  bool         `json:"no_tailscale"` // not installed
 	Backups      int          `json:"backups"`
 }
 
@@ -164,7 +165,7 @@ func build(a *core.App, r *http.Request) status {
 	}
 	tn := core.Tailnet(a)
 	if tn.Err != "" {
-		st.TailnetError = &tn.Err
+		st.TailnetError, st.NoTailscale = &tn.Err, tn.Missing
 	}
 	known := map[string]bool{}
 	for _, d := range tn.Devices {

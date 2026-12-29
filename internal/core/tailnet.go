@@ -25,6 +25,7 @@ type TailDevice struct {
 type TailnetSnap struct {
 	Devices []TailDevice
 	Err     string // empty = read successfully
+	Missing bool   // Tailscale is not installed: no error that will pass, so a page must not say "try again later"
 }
 
 // TailnetTTL: the maximum age of the device list before it is read again.
@@ -94,12 +95,13 @@ func readTailnet(a *App) TailnetSnap {
 	var in struct {
 		Devices []TailDevice `json:"devices"`
 		Error   *string      `json:"error"`
+		Missing bool         `json:"missing"`
 	}
 	if err := json.Unmarshal([]byte(res.Out), &in); err != nil {
 		return TailnetSnap{Err: "keluaran daftar perangkat Tailscale tidak dikenal"}
 	}
 	if in.Error != nil && *in.Error != "" {
-		return TailnetSnap{Err: store.Clean(*in.Error, 120)}
+		return TailnetSnap{Err: store.Clean(*in.Error, 120), Missing: in.Missing}
 	}
 	return TailnetSnap{Devices: cleanDevices(in.Devices)}
 }

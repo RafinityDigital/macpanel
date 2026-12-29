@@ -57,6 +57,17 @@ def test_build_and_commits_between_releases_are_built_here(mac):
     assert mac.run("--yes", "--build", "--prebuilt", str(mac.src)) == 2
 
 
+def test_a_warning_of_git_is_not_taken_for_the_answer(mac):
+    """The git of the Command Line Tools can complain about its cache on every call. The plan then showed that instead of the reason (GitHub, 2026-12-29)."""
+    f = mac.src / "scripts/fetch-package.sh"
+    f.write_text(f.read_text().replace("\nset -euo pipefail\n", '\nset -euo pipefail\necho "git: warning: no cache file" >&2\n', 1))
+    git(mac.src, "add", ".")
+    commit(mac.src, "noisy")
+    assert mac.run("--dry-run") == 0 and "built on this Mac: this code is not exactly a release: " in mac.out and "no cache file" not in mac.out
+    git(mac.src, "tag", "-am", "release", "v9.8.8")
+    assert mac.run("--dry-run") == 0 and "the finished build of v9.8.8, downloaded" in mac.out and "no cache file" not in mac.out
+
+
 def test_dry_run_says_which_one_without_the_network(mac):
     mac.port = 0
     before = mac.state()

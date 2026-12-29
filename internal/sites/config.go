@@ -3,6 +3,7 @@ package sites
 import (
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -23,7 +24,8 @@ func SettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 		core.WriteError(w, 404, err.Error())
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name], "laravel": isLaravel(a, name)})
+	_, noEnv := envPath(a, name) // any other error is about a folder that is there, and the .env tab says which
+	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name], "laravel": isLaravel(a, name), "folder": !errors.Is(noEnv, errNoFolder)})
 }
 
 // isLaravel: the project folder of this PHP site has artisan, so the page can offer its queue.

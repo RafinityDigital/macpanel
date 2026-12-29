@@ -162,6 +162,27 @@ describe("site details", () => {
     expect(screen.queryByText(t("dev.sd.rmSite"))).toBeNull();
     expect(screen.queryByText(t("dev.sd.clone"))).toBeNull();
   });
+  it("a site that only forwards says that it has no .env, without an error or a button that can never work", async () => {
+    gets["/api/sites/toko/settings"] = { kind: "template", model: { ...model, mode: "proxy" }, system: false, folder: false };
+    gets["/api/sites"] = { sites: [site({})] };
+    render(<SiteDetail name="toko" start="env" />);
+    expect(await screen.findByText(t("empty.env.t"))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: t("dev.env.open") })).toBeNull();
+    expect(screen.queryByRole("button", { name: t("state.retry") })).toBeNull();
+  });
+  it("a system site without a folder has no .env tab, and an address to it opens the first tab", async () => {
+    gets["/api/sites/db/settings"] = { kind: "custom", model: null, system: true, folder: false };
+    gets["/api/sites"] = { sites: [site({ name: "db", system: true })] };
+    render(<SiteDetail name="db" start="env" />);
+    await waitFor(() => expect(document.getElementById("tab-env")).toBeNull());
+    expect(document.getElementById("tab-umum")!.getAttribute("aria-selected")).toBe("true");
+  });
+  it("a panel that does not send whether there is a folder still offers .env", async () => {
+    gets["/api/sites/toko/settings"] = { kind: "template", model, system: false };
+    gets["/api/sites"] = { sites: [site({})] };
+    render(<SiteDetail name="toko" start="env" />);
+    expect(await screen.findByRole("button", { name: t("dev.env.open") })).toBeTruthy();
+  });
   it("unsaved input is asked about before switching tabs", async () => {
     gets["/api/sites/toko/settings"] = { kind: "template", model, system: false };
     gets["/api/sites"] = { sites: [site({})] };

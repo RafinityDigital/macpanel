@@ -581,6 +581,21 @@ def test_guard_notices_a_dead_chain_whose_old_answers_are_still_cached(env):
     assert [turn(100), turn(100 + D.GRACE)] == ["waiting", "held"]
 
 
+def test_one_lost_question_is_not_a_dead_dns(env):
+    """The System page said that DNS had fallen back to the way without encryption, while only one UDP packet had been lost or was late (measured 2026-12-29)."""
+    on(env)
+    asked = []
+
+    def probe(host, port, name, timeout=0):
+        asked.append(port)
+        return None if asked.count(port) == 1 else ["1.2.3.4"]
+
+    s = D.status(run=env.run, probe=probe)
+    assert s["upstream_ok"] and s["system_ok"]
+    s = D.status(run=env.run, probe=lambda *a, **k: None)
+    assert not s["upstream_ok"] and not s["system_ok"]
+
+
 @pytest.mark.parametrize("rcode,want", [(0, ["1.2.3.4"]), (3, []), (2, None), (5, None)])
 def test_a_name_that_does_not_exist_is_still_an_answer(rcode, want):
     """A random name is answered with NXDOMAIN; that proves the question arrived. SERVFAIL and REFUSED do not."""

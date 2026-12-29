@@ -19,6 +19,9 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 - Tabel di Dokumentasi, dan di jendela yang menampilkan isi backup atau isi folder, terpotong di sisi kiri: teksnya menempel di tepi baris yang disorot, dan jendela isi backup bisa bergeser ke samping. Tabel di Dokumentasi sekarang juga berjarak dari judul di atasnya.
 - Pengaturan > Domain publik: tekanan pertama pada tombol login Cloudflare bisa menyebut tidak ada tautan login, padahal tekanan kedua berhasil. Panel sekarang menunggu sampai macOS menjalankan proses loginnya.
 - Berkas log domain publik sekarang hanya bisa dibaca oleh Anda, seperti berkas lain di folder itu. Foldernya sendiri memang sudah tertutup bagi yang lain.
+- Tab **.env** pada situs yang hanya meneruskan ke layanan lain menampilkan galat dan tombol yang tidak pernah berhasil. Sekarang tab itu menjelaskan bahwa situsnya tidak punya `.env` di panel. Situs sistem tidak punya tab ini, dan `.env` proyek Go, Python, dan Next.js yang dibuat di panel sekarang bisa dibuka.
+- Sistem > DNS bisa menyebut DNS terenkripsi tidak menjawab, padahal hanya satu pertanyaan yang terlambat. Panel sekarang bertanya sekali lagi dulu.
+- Keamanan > Perangkat yang boleh membuka panel: Mac tanpa Tailscale menampilkan galat yang meminta Anda menunggu. Sekarang dijelaskan bahwa panel hanya bisa dibuka dari Mac itu.
 
 ### Keamanan
 - Sebelum panel yang diunduh dipakai, checksum, isi, commit, dan versinya diperiksa. Paket yang tidak lolos tidak pernah dipakai, dan tidak diganti diam-diam dengan merakit sendiri. `SECURITY.md` menyebut apa yang tidak dibuktikan oleh pemeriksaan ini.

@@ -77,7 +77,8 @@ FETCH=""
 if [ -n "$PREBUILT" ]; then HOW="the finished build in $PREBUILT"
 elif [ "$BUILD" = 1 ]; then HOW="built on this Mac, because of --build"
 else
-  WHICHRC=0; WHICH="$(bash "$SRC/scripts/fetch-package.sh" --which 2>&1)" || WHICHRC=$?
+  # Only the last line is the answer. The git of the Command Line Tools can print a warning of its own first, for example about its cache.
+  WHICHRC=0; WHICH="$(bash "$SRC/scripts/fetch-package.sh" --which 2>&1 | tail -n 1)" || WHICHRC=$?
   case "$WHICHRC" in
     0) FETCH="$WHICH"; HOW="the finished build of $FETCH, downloaded from its release page";;
     20) BUILD=1; HOW="built on this Mac: $WHICH";;

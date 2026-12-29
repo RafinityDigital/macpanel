@@ -169,6 +169,53 @@ func TestEnvFileOfABuiltSiteIsBesideTheServedFolder(t *testing.T) {
 	}
 }
 
+// A site that only forwards has no .env here, which is a fact about the site and not an error. A Go, Python or Next.js project is forwarded to as well, but `lab` made its folder.
+func TestEnvOfASiteThatOnlyForwards(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	o.Stepup()
+	folder := func(site string) bool {
+		t.Helper()
+		c, b := o.GetJSON("/api/sites/" + site + "/settings")
+		var s struct{ Folder *bool }
+		if c != 200 || json.Unmarshal([]byte(b), &s) != nil || s.Folder == nil {
+			t.Fatalf("%s: %d %s", site, c, b)
+		}
+		return *s.Folder
+	}
+	proxy := "server {\n    location / { proxy_pass http://127.0.0.1:3000; }\n}"
+	for _, site := range []string{"router", "public", "keluar"} {
+		os.WriteFile(filepath.Join(o.App.SitesDir, site+".conf"), []byte(proxy), 0o600)
+	}
+	if folder("router") {
+		t.Error("a proxy without a project has no folder")
+	}
+	if c, _ := o.GetJSON("/api/sites/router/env"); c != 400 {
+		t.Errorf("env of a proxy: %d", c)
+	}
+	// "public" as the name of the project: its .env is in it, not in the folder above, where all sites are
+	app := filepath.Join(o.App.Wwwroot, "public")
+	os.MkdirAll(app, 0o755)
+	if folder("public") {
+		t.Error("a folder with the same name is not proof of a project")
+	}
+	os.WriteFile(filepath.Join(app, ".macpanel.json"), []byte("{}"), 0o600)
+	os.WriteFile(filepath.Join(app, ".env"), []byte("PORT_APLIKASI=3000\n"), 0o600)
+	if c, b := o.GetJSON("/api/sites/public/env"); !folder("public") || c != 200 || !strings.Contains(b, "PORT_APLIKASI=3000") {
+		t.Errorf("env of a project: %d %s", c, b)
+	}
+	// a link that leaves wwwroot is refused, also with the file in it
+	out := t.TempDir()
+	os.WriteFile(filepath.Join(out, ".macpanel.json"), []byte("{}"), 0o600)
+	os.WriteFile(filepath.Join(out, ".env"), []byte("LUAR=rahasia\n"), 0o600)
+	os.Symlink(out, filepath.Join(o.App.Wwwroot, "keluar"))
+	if c, b := o.GetJSON("/api/sites/keluar/env"); c != 400 || strings.Contains(b, "rahasia") {
+		t.Errorf("link to outside: %d %s", c, b)
+	}
+	if !folder("demo") {
+		t.Error("a served site has a folder")
+	}
+}
+
 func TestDeployKeyAnswersThePublicKeyIntact(t *testing.T) {
 	// Scrub masks 68 letters in a row as a secret; `lab` writes them with \u so they arrive intact (public.dump).
 	o := testenv.NewOpsEnv(t, `printf '{"exists":true,"own":false,"key":"ssh-ed25519 \\u0041\\u0041\\u0041\\u0041C3Nz x"}'`)

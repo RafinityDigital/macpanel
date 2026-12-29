@@ -219,6 +219,21 @@ def test_a_package_is_only_made_from_committed_code(tmp_path):
         assert run(v, "out").returncode == 2, v
 
 
+@pytest.mark.parametrize("brew", [False, True])
+def test_the_license_of_go_itself_is_found(tmp_path, monkeypatch, brew):
+    """Go of Homebrew has its license one folder above GOROOT. A package could not be made with it (GitHub, 2026-12-29)."""
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    tp = __import__("third-party")
+    root = tmp_path / "1.2.3/libexec"
+    root.mkdir(parents=True)
+    (root / "PATENTS").write_text("not a license")
+    (root.parent if brew else root).joinpath("LICENSE").write_text("license of go")
+    monkeypatch.setattr(tp, "go", lambda *a: {"GOVERSION": "go1.2.3\n", "GOROOT": f"{root}\n"}[a[1]] if a[0] == "env" else "")
+    [(_, version, folder)] = tp.go_parts(["panel"])
+    assert version == "go1.2.3" and ("LICENSE", "license of go") in tp.texts(folder)
+    sys.modules.pop("third-party")
+
+
 def test_a_part_without_a_license_stops_the_package(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(REPO / "scripts"))
     tp = __import__("third-party")

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, Trash2 } from "lucide-react";
+import { ExternalLink, FolderX, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get } from "../../api";
 import { getRole, isOperator } from "../../role";
@@ -16,6 +16,7 @@ import { Logs } from "./Logs";
 import { QueueTab } from "./QueueTab";
 import { AuthUsers } from "./AuthUsers";
 import { EnvEditor } from "./EnvEditor";
+import { EmptyState } from "../ui/EmptyState";
 import { Traffic } from "./Traffic";
 import { Uptime } from "./Uptime";
 import { SitePages } from "./SitePages";
@@ -44,7 +45,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   const t = useT();
   useRefocus();
   const [wanted, setTab] = useState(start);
-  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; laravel?: boolean }>(`/api/sites/${name}/settings`), [name]);
+  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; laravel?: boolean; folder?: boolean }>(`/api/sites/${name}/settings`), [name]);
   const [saves, setSaves] = useState(0);
   const [removing, setRemoving] = useState(false);
   const [cloning, setCloning] = useState(false);
@@ -53,8 +54,9 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   const missing = settings.error === t("err.common.site_not_found"); // the server error is already in the UI language here
   // Until its settings are read it is unknown whether this is a system site, so the clone and delete buttons wait.
   const own = !system && (!!settings.data || !!settings.error);
+  const noFolder = settings.data?.folder === false;
   const shown = tabs().filter(({ id }) =>
-    id === "publik" ? !system && !isOperator() : id === "deploy" || id === "halaman" ? !system : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
+    id === "publik" ? !system && !isOperator() : id === "deploy" || id === "halaman" ? !system : id === "env" ? !(system && noFolder) : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
   const tab = shown.some((x) => x.id === wanted) ? wanted : "umum"; // an address can name a tab that this site or this account does not have
   // Unsaved input is lost when the tab is left, so it asks first.
   const dirty = useRef(false);
@@ -138,7 +140,15 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
           ) : tab === "trafik" ? (
             <Traffic name={name} />
           ) : tab === "env" ? (
-            <EnvEditor name={name} onDirty={onDirty} />
+            settings.loading && !settings.data ? (
+              <State loading error="">{null}</State>
+            ) : noFolder ? (
+              <Card title={t("dev.env.title")}>
+                <EmptyState kind="off" icon={FolderX} title={t("empty.env.t")} desc={t("empty.env.d")} />
+              </Card>
+            ) : (
+              <EnvEditor name={name} onDirty={onDirty} />
+            )
           ) : tab === "deploy" ? (
             <Deploy name={name} />
           ) : tab === "ssl" ? (

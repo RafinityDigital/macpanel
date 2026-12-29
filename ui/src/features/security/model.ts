@@ -62,6 +62,7 @@ export interface PanelAccess {
   client_device: string;
   client_local: boolean;
   tailnet_error: string | null;
+  no_tailscale?: boolean; // not installed (an older panel does not send it)
   backups: number;
 }
 

@@ -39,13 +39,27 @@ func projectDir(a *core.App, root string) string {
 	return root
 }
 
+var errNoFolder = errors.New("situs ini tidak punya folder proyek yang dikenali")
+
+// appMark: the file that `lab` leaves in the folder of a Go, Python or Next.js project (META in cli/labcli/projects.py). nginx only forwards to such a project;
+// its folder is wwwroot/<site>, the same one that Deploy uses (project in cli/labcli/deploy.py).
+const appMark = ".macpanel.json"
+
 func envPath(a *core.App, name string) (string, error) {
 	st, err := readSite(a, name)
 	if err != nil {
 		return "", errors.New("situs tidak ada")
 	}
-	if st.Info.Mode != "php" && st.Info.Mode != "statis" && st.Info.Mode != "apache" {
-		return "", errors.New("situs ini tidak punya folder proyek yang dikenali")
+	if m := st.Info.Mode; m != "php" && m != "statis" && m != "apache" {
+		served := filepath.Join(a.Wwwroot, name)
+		if fi, err := os.Lstat(filepath.Join(served, appMark)); err != nil || !fi.Mode().IsRegular() {
+			return "", errNoFolder
+		}
+		dir, err := a.UnderDev(served)
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(dir, ".env"), nil
 	}
 	root, err := a.UnderDev(st.Info.Target)
 	if err != nil {

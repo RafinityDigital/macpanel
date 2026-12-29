@@ -218,3 +218,5 @@ def test_devices_reports_errors_as_json(monkeypatch):
     assert ok["error"] is None and len(ok["devices"]) == 3
     bad = T.devices(run=lambda *a, **k: types.SimpleNamespace(returncode=1, stdout=""))
     assert bad == {"devices": [], "error": "tailscale status gagal atau keluarannya tidak dikenal"}
+    monkeypatch.setattr(T, "find_cli", lambda: None)
+    assert T.devices()["missing"] is True  # not installed is not a failure: the panel says something else about it
