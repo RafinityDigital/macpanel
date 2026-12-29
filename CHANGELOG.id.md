@@ -2,7 +2,7 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
-## 1.10.1 (29 Desember 2026)
+## 1.10.1 (30 Desember 2026)
 
 ### Berubah
 - **Kloning tidak lagi membawa kunci layanan luar yang aktif.** Kunci email, pembayaran, penyimpanan awan, SMS, WhatsApp, dan pesan dorong dikosongkan di `.env` salinan, juga di berkas seperti `.env.production`. Sebelumnya, mencoba salinan bisa mengirim email atau menagih pelanggan sungguhan. `APP_KEY`, pengaturan biasa, dan email yang menuju Mac ini tidak berubah.

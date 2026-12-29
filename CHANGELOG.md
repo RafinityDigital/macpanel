@@ -2,7 +2,7 @@
 
 What changed for people who use the panel, newest version first.
 
-## 1.10.1 (29 December 2026)
+## 1.10.1 (30 December 2026)
 
 ### Changed
 - **Cloning no longer takes along live keys of outside services.** Keys for email, payments, cloud storage, SMS, WhatsApp, and push messages are emptied in the `.env` of the copy, and in files such as `.env.production`. Until now, trying out a copy could send email to real customers or bill them. `APP_KEY`, ordinary settings, and email that goes to this Mac do not change.
