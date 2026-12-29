@@ -71,6 +71,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 - **Tandai dibaca** menyingkirkan peringatan dari daftar dan dari Ringkasan, untuk akun Anda saja. Peringatannya pindah ke bagian **Sudah dibaca** di bawah daftar sampai masalahnya selesai, dan tampil sebagai baru lagi bila memburuk atau terulang sesudah 10 menit.
 - Masalah penting yang sudah dibaca tetap disebut dalam satu baris di Ringkasan sampai selesai. Layanan yang mati juga tetap dihitung di judulnya.
 - **Riwayat** mencatat kapan peringatan muncul dan selesai selama 30 hari. Yang masih aktif bisa diklik untuk membuka halamannya. Admin bisa **Kosongkan riwayat**; yang masih aktif tidak ikut terhapus.
+- Berapa sering satu situs mati, sampai 90 hari ke belakang, ada di kartu **Ketersediaan** di halaman situs itu (lihat bab Website).
 - Menutup disk image dan melepas disk dari panel tidak memicu peringatan.
 
 ### Yang memicu peringatan
@@ -123,7 +124,7 @@ Kartu **Telegram** di Pengaturan mengirim peringatan yang sama lewat bot Telegra
 Token disimpan terenkripsi dan tidak ditampilkan lagi. Tingkat dan bahasa pesan mengikuti kartu Notifikasi ponsel. Pakai bot khusus untuk panel: bot yang sudah dipakai program lain tidak bisa mencari chat.
 
 ### Ringkasan mingguan
-Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, situs yang terbuka ke internet tanpa batas waktu, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
+Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, jumlah gangguan situs dan yang terlama (hanya bila ada), sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, situs yang terbuka ke internet tanpa batas waktu, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
 
 - Bawaannya mati. Pilih hari dan jamnya, lalu nyalakan.
 - **Lihat contoh** menampilkan isi pesan saat ini tanpa mengirimnya. **Kirim sekarang** mengirimnya di luar jadwal.
@@ -256,7 +257,13 @@ Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `
 ## Pembaruan
 Halaman **Pembaruan** punya tiga tab: **Tersedia**, **Celah paket**, dan **Masa dukungan**.
 
-Tab **Tersedia** menampilkan semua yang bisa diperbarui, dengan saringan bernama sama dengan menu samping:
+Tab **Tersedia** langsung menampilkan hasil pemeriksaan terakhir beserta jamnya, juga setelah panel dimulai ulang. Bila hasil itu lebih dari 30 menit atau paketnya baru saja berubah, pemeriksaan baru berjalan di belakang dan daftarnya berganti sendiri. Dialog, pencarian, dan saringan yang sedang Anda pakai tidak berubah.
+
+- Paket yang baru dipasang langsung keluar dari daftar.
+- Paket yang keadaannya belum pasti, misalnya kuncinya baru dibuka, baru bisa dipasang setelah pemeriksaan berikutnya selesai.
+- **Periksa lagi** menunggu hasil yang baru. Bila pemeriksaan gagal, daftar yang lama tetap ada dan halaman mengatakannya.
+
+Semua yang bisa diperbarui dibagi dalam saringan bernama sama dengan menu samping:
 
 | Saringan | Isi | Cara memperbarui |
 |---|---|---|
@@ -320,7 +327,7 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 - **Backup.** Tanpa backup baru yang berhasil (36 jam untuk backup harian, lebih lama mengikuti jadwal backup Anda), tidak ada yang dipasang; Anda hanya diberi tahu.
 - **Kegagalan.** Bila satu alat gagal, sisanya tidak dilanjutkan dan pemasangan berhenti sampai Anda menekan **Sudah saya periksa, lanjutkan**. Homebrew tidak punya tombol kembali ke versi lama, jadi panel tidak menjanjikannya.
 - **Satu pekerjaan pada satu waktu.** Bila ada backup, pekerjaan panel, atau Homebrew yang sedang bekerja, atau ada layanan yang bermasalah, jadwalnya ditunda.
-- **Mac sedang mati.** Jadwal yang terlewat dikejar sekali, sekitar lima menit setelah Anda login, berapa pun jadwal yang terlewat. Dengan FileVault, tidak ada yang berjalan sebelum Anda login: setelah listrik padam, Mac menunggu di layar masuk dan pengejaran baru terjadi sesudahnya. Saat tidur, jadwal dikejar setelah Mac bangun.
+- **Mac sedang mati.** Jadwal yang terlewat dikejar sekali, sekitar lima menit setelah Anda login, berapa pun jadwal yang terlewat. Setelah listrik padam, Mac menunggu di layar masuk dan pengejaran baru terjadi sesudah login itu, juga bila disk FileVault sudah dibuka lewat SSH (lihat **Mac tidak terjangkau setelah dimulai ulang**). Saat tidur, jadwal dikejar setelah Mac bangun.
 - **Tanpa internet.** Dicoba lagi tiap 15 menit selama sekitar 12 jam Mac menyala, lalu menunggu jadwal berikutnya.
 - **Pemberitahuan.** Satu ringkasan per jalan lewat notifikasi ponsel bila Anda menyalakannya, apa pun tingkat peringatan yang dipilih di sana. Pembaruan yang sama tidak diberitahukan dua kali.
 

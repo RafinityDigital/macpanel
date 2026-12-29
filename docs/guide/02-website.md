@@ -90,7 +90,7 @@ Agar panel terbuka seperti aplikasi, buka `https://panel.lab` di Safari, tekan *
 Klik nama situs untuk membuka tab:
 | Tab | Fungsi |
 |---|---|
-| Umum | Versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
+| Umum | Ketersediaan situs (lihat di bawah), versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
 | Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas Tailscale tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
@@ -123,6 +123,17 @@ Tab **Antrean** muncul untuk situs Laravel:
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 
 Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
+
+## Ketersediaan situs
+Panel memeriksa setiap situs tiap menit dan mencatat apakah situs itu menjawab. Hasilnya ada di kartu **Ketersediaan** di tab Umum, untuk 24 jam, 7 hari, 30 hari, atau 90 hari terakhir. Tidak ada yang perlu dinyalakan, dan catatannya disimpan 90 hari.
+
+- Situs terhitung **mati** bila tidak menjawab atau membalas galat 5xx, sama dengan arti mati di daftar situs dan di Peringatan. Galat 4xx, misalnya situs yang meminta kata sandi, tetap terhitung hidup.
+- **Gangguan** dimulai setelah dua pemeriksaan berturut-turut gagal, dan jam mulainya adalah kegagalan pertama. Satu kegagalan, misalnya saat nginx dimuat ulang, hanya mengurangi persentasenya.
+- Persentase dibulatkan ke bawah, jadi 100% berarti tidak ada satu pun pemeriksaan yang gagal.
+- **Tidak tercatat** berarti tidak ada pemeriksaan: Mac atau panel mati, situs dijeda, mode perawatan, atau situs menunggu Docker yang sedang dihentikan. Waktu itu tidak dihitung sebagai hidup maupun mati, dan gangguan yang sedang berjalan ditutup di pemeriksaan terakhirnya.
+- Batang yang penuh berarti selalu menjawab, bagian bergaris di atasnya berarti ada yang gagal, dan garis tipis di bawah berarti tidak tercatat. Arahkan kursor ke batangnya untuk melihat angkanya.
+- Yang diperiksa adalah halaman depan situs, dari Mac ini sendiri. Internet, DNS, dan Tailscale yang terputus tidak terlihat di sini. Pemeriksaan ini tidak ikut terhitung di Trafik, Analitik, dan WAF.
+- Menghapus situs ikut menghapus catatannya.
 
 ## Mengkloning situs
 **Kloning** menyalin folder proyek (tanpa `.git`, `node_modules`, dan log) ke situs baru dengan database baru yang terpisah. Centang **Salin juga isi database** bila datanya juga dibutuhkan.

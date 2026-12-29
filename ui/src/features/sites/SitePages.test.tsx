@@ -16,7 +16,7 @@ let keeps = false; // the server remembers the text, as the real one does
 let settings: unknown = {};
 vi.mock("../../api", async (orig) => ({
   ...(await orig<object>()),
-  get: vi.fn(async (u: string) => (u.includes("/pages") ? pages : u.endsWith("/settings") ? settings : u === "/api/sites" ? { sites: [] } : found)),
+  get: vi.fn(async (u: string) => (u.includes("/pages") ? pages : u.endsWith("/settings") ? settings : u === "/api/sites" ? { sites: [] } : u.includes("/uptime") ? new Promise(() => {}) : found)),
   post: vi.fn(async (u: string, b: unknown) => {
     if (fail) throw new Error(fail);
     posts.push([u, b]);
@@ -109,8 +109,10 @@ test("an address can name the tab, and one that the site does not have opens the
   const view = render(<Sites sub="toko" tab="halaman" />);
   await screen.findByText("Halaman galat");
   expect(screen.getByRole("tab", { name: "Halaman" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.queryByText("Ketersediaan")).toBeNull();
   view.rerender(<Sites sub="toko" tab="antrean" />);
   await waitFor(() => expect(screen.getByRole("tab", { name: "Umum" }).getAttribute("aria-selected")).toBe("true"));
+  expect(screen.getByRole("heading", { name: "Ketersediaan" })).toBeTruthy(); // part of the first tab
   view.rerender(<Sites sub="toko" tab="<script>" />);
   await waitFor(() => expect(screen.getByRole("tab", { name: "Umum" }).getAttribute("aria-selected")).toBe("true"));
 });

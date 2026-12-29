@@ -39,7 +39,7 @@ internal/version     the version number that is built in                        
 | `accounts` | managing the accounts of the panel (admins) |
 | `settings` | the name and the theme of the panel |
 | `setup` | the state of the installation (the "Start here" card, the Installation health page), the plan before an install, installing Redis and mise (database engines: `databases/install.go`) |
-| `sites` | nginx sites: list, add and remove, config and templates, the parser of the nginx policy, basic auth and IP rules, extra domains, `.env`, logs and traffic, temporary public access, quick install and cloning |
+| `sites` | nginx sites: list, add and remove, config and templates, the parser of the nginx policy, basic auth and IP rules, extra domains, `.env`, logs and traffic, temporary public access, quick install and cloning, the uptime history |
 | `domain` | the local domain suffix: check, change, finish, undo |
 | `deploy` | the deploy steps of a site, deploy keys, the Laravel setup, and the receiver of GitHub webhooks (a separate listener) |
 | `databases` | MariaDB/MySQL/PostgreSQL: create, drop, dump, restore, upload, settings, users and privileges, root passwords, switching the engine version |
@@ -141,6 +141,7 @@ cli/labcli/
   firewall.py exposure.py netcheck.py dnscheck.py tailscale.py hardware.py sysinfo.py services.py redis.py
 cli/tests/           pytest: golden help pages, service and database matrices, documents, a smoke test of every command; live tests (MACPANEL_LIVE=1)
 cli/panelctl         client of the panel API for scripts and AI agents
+cli/panelmcp.py      `panelctl mcp`: the same API as a fixed list of MCP tools, over stdin and stdout
 cli/*.sh             scripts that launchd calls (backup, logrotate, the PostgreSQL guard), and addsite
 ```
 

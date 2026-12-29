@@ -59,9 +59,26 @@ Hanya klien yang memakai akun root yang terpengaruh. Perbarui koneksi di klien t
 Buka **Sistem > Proxy**. Bila tertulis internet ditahan, mode ketat sedang menahan lalu lintas karena koneksinya tidak menjawab: sambungkan ulang, pilih koneksi lain, atau matikan sakelar **Proxy**. Bila panel tidak bisa dibuka dan cakupan **Semua aplikasi** menyala, jalankan di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`.
 
 ## Mac tidak terjangkau setelah dimulai ulang
-Panel, situs, dan database berjalan setelah Anda login di Mac, bukan sejak Mac menyala. Bila FileVault aktif, Tailscale pun baru berjalan setelah kunci disknya dibuka, biasanya di layar Mac. Jadi jangan memulai ulang Mac saat Anda jauh darinya.
+Panel, situs, dan database baru berjalan setelah Anda login di layar Mac, bukan sejak Mac menyala. Bila FileVault aktif, disknya juga masih terkunci. Selama itu Tailscale belum berjalan.
 
-Tanpa FileVault, Tailscale yang dipasang dengan `lab tailscale install` berjalan sejak Mac menyala. Anda masih bisa masuk lewat SSH, tetapi panel tetap menunggu login.
+**FileVault aktif, macOS 26 ke atas.** Disknya bisa dibuka lewat SSH bila **Login Jarak Jauh** aktif dan Mac tersambung ke jaringan:
+
+1. Pakai perangkat di jaringan rumah yang sama. Bila Anda di luar, masuk dulu ke perangkat rumah lain yang bisa Anda jangkau. Alamat dan nama Tailscale Mac ini belum bisa dipakai.
+2. Jalankan `ssh <akun>@<IP rumah Mac>`, lalu isi kata sandi akun Mac. Pada tahap ini hanya kata sandi yang diterima, walau SSH di Mac Anda biasanya hanya menerima kunci.
+3. Sambungannya terputus sebentar karena disknya sedang dibuka. Sesudah itu SSH berjalan seperti biasa, juga Tailscale yang dipasang dengan `lab tailscale install`.
+4. Sambungkan **Berbagi Layar** ke Mac itu, lalu login di layarnya. Baru sekarang panel, situs, dan database berjalan.
+
+Siapkan dan coba sekali saat Anda masih di dekat Mac:
+
+- Nyalakan **Login Jarak Jauh** dan **Berbagi Layar** di **Pengaturan Sistem > Umum > Berbagi**.
+- Buat IP rumah Mac tetap di router. Catat IP itu dan nama akunnya.
+- Mulai ulang Mac, lalu ikuti langkah di atas dari perangkat lain. Bila tidak berhasil, Anda masih bisa login langsung di layarnya.
+
+Penjelasan Apple ada di `man apple_ssh_and_filevault` dan [Managing FileVault in macOS](https://support.apple.com/en-gb/guide/security/sec8447f5049/web).
+
+**FileVault aktif, macOS sebelum 26.** Disknya hanya bisa dibuka di layar Mac. Jangan memulai ulang Mac saat Anda jauh darinya.
+
+**Tanpa FileVault.** SSH dan Tailscale yang dipasang dengan `lab tailscale install` berjalan sejak Mac menyala. Panel tetap menunggu login di layar, yang bisa dilakukan lewat **Berbagi Layar**.
 
 ## Agen atau skrip mendapat 401/403 dari API
 Periksa token di `panelctl whoami`. 401: token salah, kedaluwarsa, atau dicabut (buat baru di Pengaturan). 403 "butuh token tingkat 'full'": aksi tersebut membutuhkan token `full`. 403 "tidak tersedia lewat token API": rute itu sengaja tertutup untuk token.

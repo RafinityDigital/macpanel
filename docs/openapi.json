@@ -8055,6 +8055,36 @@
         "x-token-scope": "read"
       }
     },
+    "/api/sites/{name}/uptime": {
+      "get": {
+        "operationId": "get_api_sites_name_uptime",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
     "/api/sites/{name}/waf": {
       "post": {
         "operationId": "post_api_sites_name_waf",
@@ -9311,6 +9341,28 @@
     "/api/updates/self": {
       "get": {
         "operationId": "get_api_updates_self",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
+    "/api/uptime": {
+      "get": {
+        "operationId": "get_api_uptime",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"

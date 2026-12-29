@@ -228,6 +228,8 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/docker/compose/{project}/{action}", Level: core.Full, H: docker.DockerComposeAction},
 		{Method: "GET", Path: "/api/sys/dns", Level: core.Full, H: system.SysDNS},
 		{Method: "GET", Path: "/api/sites/{name}/stats", Level: core.Full, H: sites.SiteStats},
+		{Method: "GET", Path: "/api/sites/{name}/uptime", Level: core.Full, H: sites.Uptime},
+		{Method: "GET", Path: "/api/uptime", Level: core.Full, H: sites.Uptimes},
 		{Method: "GET", Path: "/api/sites/{name}/traffic", Level: core.Full, H: traffic.Site},
 		{Method: "POST", Path: "/api/sites/{name}/waf", Level: core.Full, H: traffic.WAFSite},
 		{Method: "GET", Path: "/api/waf", Level: core.Full, H: traffic.WAF},

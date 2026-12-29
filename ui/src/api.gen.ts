@@ -110,6 +110,7 @@ export type GetPath =
   | `/api/sites/${string}/ssl`
   | `/api/sites/${string}/stats`
   | `/api/sites/${string}/traffic`
+  | `/api/sites/${string}/uptime`
   | "/api/support"
   | "/api/sys/disk"
   | "/api/sys/dns"
@@ -134,6 +135,7 @@ export type GetPath =
   | "/api/updates/inventory"
   | "/api/updates/plan"
   | "/api/updates/self"
+  | "/api/uptime"
   | "/api/waf"
   | "/api/waf/request"
   | "/api/warp"

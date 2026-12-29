@@ -1,12 +1,13 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, Eraser, ExternalLink, Lock, Package, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
-import { fmtTime, get } from "../../api";
-import { Alert, Card, Chip, EmptyState, State, useLoad } from "../../ui";
+import { fmtTime } from "../../api";
+import { Alert, Card, Chip, EmptyState, State } from "../../ui";
 import { useT } from "../../i18n";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { filterItems } from "../list/paging";
 import { CommandRow } from "../ui/CommandRow";
 import { useNoteExpire } from "../ui/useExpire";
+import { useKept, type Kept } from "../updates/kept";
 import { safeHref } from "../updates/model";
 import { INV_DEFAULT, INV_FACETS, appHash, invSummary, invText, kindKey, rowAction, updateHash, usedByText, type InvRow } from "./inventory";
 import { AutoremoveDialog, RemovePackageDialog } from "./PackageDialogs";
@@ -19,12 +20,8 @@ const EMPTY: InvRow[] = [];
  *  CLI equivalents: lab update inventory, lab pkg remove, lab pkg autoremove. */
 export default function InventorySection() {
   const t = useT();
-  const fresh = useRef(false);
-  const q = useLoad(() => {
-    const f = fresh.current;
-    fresh.current = false;
-    return get<{ items: InvRow[]; checked: number; autoremove?: string[] }>(f ? "/api/updates/inventory?fresh=1" : "/api/updates/inventory");
-  });
+  // The Check again button reads Homebrew again; Reload in the top bar only fetches the stored result (30 minutes).
+  const q = useKept<Kept & { items: InvRow[]; autoremove?: string[] }>("/api/updates/inventory");
   const [removing, setRemoving] = useState<InvRow | null>(null);
   const [cleaning, setCleaning] = useState(false);
   const [open, setOpen] = useState("");
@@ -37,14 +34,9 @@ export default function InventorySection() {
   const sum = invSummary(rows);
   // The default filter hides libraries: a search that is empty here may well match in All, so offer that first.
   const elsewhere = lv.filteredCount === 0 && lv.facet !== "all" && lv.q.trim() ? filterItems(rows, lv.q, invText).length : 0;
-  // This button reads Homebrew again (?fresh=1); Reload in the top bar only fetches the stored result (30 minutes).
-  const recheck = () => {
-    fresh.current = true;
-    void q.reload();
-  };
   const finished = (ok: boolean, text: string) => {
     setNote({ tone: ok ? "ok" : "bad", text });
-    recheck();
+    void q.reload(); // the server has already taken out what was removed, and reads again behind it
   };
   const usedBy = (r: InvRow, max?: number) => {
     const ub = usedByText(r, max);
@@ -60,13 +52,14 @@ export default function InventorySection() {
       title={t("system.inv.title")}
       icon={Package}
       action={
-        <button data-read type="button" className="btn" onClick={() => !q.loading && recheck()} aria-disabled={q.loading}>
-          <RefreshCw size={16} aria-hidden="true" className={q.loading ? "spin" : ""} /> {q.loading ? t("ops.checking") : t("ops.up.recheck")}
+        <button data-read type="button" className="btn" onClick={() => !q.busy && q.recheck()} aria-disabled={q.busy}>
+          <RefreshCw size={16} aria-hidden="true" className={q.busy ? "spin" : ""} /> {q.busy ? t("ops.checking") : t("ops.up.recheck")}
         </button>
       }
     >
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && rows.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.inv.t"), desc: t("empty.inv.d") }} onRetry={q.reload}>
+      {q.data?.failed && !q.data.checking && <Alert tone="warn">{t("ops.up.failed")}</Alert>}
+      <State loading={q.busy && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && rows.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.inv.t"), desc: t("empty.inv.d") }} onRetry={q.reload}>
         <p className="small muted">{t("system.inv.hint", { direct: sum.direct, auto: sum.auto, time: fmtTime(q.data?.checked ?? 0) })}</p>
         <div className="row">
           <button type="button" className="btn btn-sm" disabled={orphans === 0} aria-describedby={orphans === 0 ? "inv-ar-off" : undefined} onClick={() => setCleaning(true)}>

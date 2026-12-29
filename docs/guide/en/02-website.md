@@ -90,7 +90,7 @@ To open the panel like an app, open `https://panel.lab` in Safari, press **Share
 Click a site name to open its tabs:
 | Tab | Purpose |
 |---|---|
-| General | PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
+| General | Uptime of the site (see below), PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
 | Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the Tailscale restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
@@ -123,6 +123,17 @@ The **Queue** tab is there for Laravel sites:
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 
 A configuration that fails `nginx -t` is not applied.
+
+## Uptime of a site
+The panel checks every site once a minute and records whether it answered. The result is in the **Uptime** card on the General tab, for the last 24 hours, 7 days, 30 days, or 90 days. There is nothing to turn on, and the records are kept for 90 days.
+
+- A site counts as **down** when it does not answer or returns a 5xx error, which is also what down means in the list of sites and in Alerts. A 4xx error, for example a site that asks for a password, still counts as up.
+- An **outage** starts after two failed checks in a row, and its start time is the first failure. A single failure, for example while nginx reloads, only lowers the percentage.
+- The percentage is rounded down, so 100% means that not one check failed.
+- **Not recorded** means that there was no check: the Mac or the panel was off, the site was paused or in maintenance mode, or it was waiting for a Docker that is stopped. That time counts neither as up nor as down, and an outage that was going on ends at its last check.
+- A full column means that the site always answered, a striped part on top of it means that some checks failed, and a thin line at the bottom means not recorded. Point at a column to see its numbers.
+- What is checked is the front page of the site, from this Mac itself. A broken internet connection, DNS, or Tailscale does not show here. These checks are not counted in Traffic, Analytics, or the WAF.
+- Deleting a site deletes its records too.
 
 ## Cloning a site
 **Clone** copies the project folder (without `.git`, `node_modules`, and logs) to a new site with a separate new database. Tick **Also copy the database contents** if you need the data too.

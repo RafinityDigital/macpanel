@@ -2,6 +2,8 @@ package sites
 
 import (
 	"encoding/json"
+	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -30,13 +32,21 @@ type sitePages struct {
 	HTML  map[string]string `json:"html"`
 }
 
+// readPages reads the file of `lab waf` like lab does: a value of the wrong kind is left out, and everything next to it stays.
 func readPages(a *core.App) map[string]sitePages {
 	var d struct {
 		Pages map[string]sitePages `json:"pages"`
 	}
 	b, err := os.ReadFile(filepath.Join(a.NginxDir, "guard", "guard.json"))
-	if err != nil || json.Unmarshal(b, &d) != nil {
+	if err != nil {
 		return nil
+	}
+	var kind *json.UnmarshalTypeError
+	if err := json.Unmarshal(b, &d); err != nil && !errors.As(err, &kind) { // for a wrong kind the rest was read all the same
+		return nil
+	}
+	for _, p := range d.Pages {
+		maps.DeleteFunc(p.HTML, func(code, html string) bool { return !pageCode.MatchString(code) || html == "" })
 	}
 	return d.Pages
 }

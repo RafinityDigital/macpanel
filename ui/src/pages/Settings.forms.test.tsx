@@ -107,6 +107,11 @@ describe("Settings: unsaved input is not lost", () => {
     expect(thrInput().value).toBe("80.5");
   });
 
+  it("the API token card explains how to connect an AI agent", async () => {
+    await show();
+    expect(await screen.findByText("Sambungkan agen AI")).toBeTruthy();
+  });
+
   it("token limit reached: the button is disabled and the reason is shown", async () => {
     const tk = (id: number) => ({ id, name: `t${id}`, prefix: "mp_x", scope: "read", created: 1, expires: 2, last_used: 0, last_ip: "" });
     tokens = [tk(1), tk(2)];

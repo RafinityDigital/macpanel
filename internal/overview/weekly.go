@@ -111,10 +111,19 @@ func weeklyText(a *core.App, lang string) (title, body string) {
 		say("drillBad", nil)
 	}
 
-	if down := sitesDown(a, now.Add(-week)); len(down) > 0 {
+	down := sitesDown(a, now.Add(-week))
+	outages, _ := a.Store.OutageSums(now.Add(-week).Unix(), now.Unix())
+	if len(down) > 0 {
 		say("sitesDown", map[string]any{"names": atMost(down, 5)})
-	} else {
+	} else if len(outages) == 0 {
 		say("sitesOk", nil)
+	}
+	if len(outages) > 0 {
+		n := 0
+		for _, o := range outages {
+			n += o.N
+		}
+		say("outages", map[string]any{"n": n, "name": outages[0].Site, "time": spanText(lang, outages[0].Longest)})
 	}
 	if si.DiskTotal > 0 {
 		say("disk", map[string]any{"free": si.DiskFree / 1e9, "total": si.DiskTotal / 1e9})
@@ -139,6 +148,18 @@ func weeklyText(a *core.App, lang string) (title, body string) {
 		say("repos", map[string]any{"names": atMost(names, 5)})
 	}
 	return mustText(lang, "push.week.t", nil), strings.Join(lines, "\n")
+}
+
+// spanText: how long something took, in one unit.
+func spanText(lang string, seconds int64) string {
+	switch m := (seconds + 30) / 60; {
+	case m < 120:
+		return mustText(lang, "push.week.min", map[string]any{"n": m})
+	case m < 48*60:
+		return mustText(lang, "push.week.hours", map[string]any{"n": m / 60})
+	default:
+		return mustText(lang, "push.week.days", map[string]any{"n": m / (24 * 60)})
+	}
 }
 
 // sitesDown: the sites with an important alert since then, by name.

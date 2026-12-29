@@ -83,6 +83,19 @@ func TestPagesAreReadFromTheSettingsFile(t *testing.T) {
 			t.Errorf("%s: %v", s.Name, s.Maint)
 		}
 	}
+	// One value of the wrong kind costs only itself, wherever it is.
+	for _, c := range []struct{ file, note, html string }{
+		{`{"sites":5,"ips":5,"pages":{"api":5,"demo":{"maint":true,"note":"nanti","html":{"404":"<p>x</p>"}}}}`, "nanti", "<p>x</p>"},
+		{`{"pages":{"api":{"maint":5,"html":[]},"demo":{"note":["nanti"],"html":{"404":"<p>x</p>","503":5},"maint":true}},"sites":[]}`, "", "<p>x</p>"},
+		{`{"pages":{"demo":{"html":5,"note":"nanti","maint":true}}}`, "nanti", ""},
+	} {
+		if err := os.WriteFile(filepath.Join(o.App.NginxDir, "guard/guard.json"), []byte(c.file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if d := read(); !d.Maint || d.Note != c.note || d.HTML["404"] != c.html || len(d.HTML) > 1 {
+			t.Errorf("%s: %+v", c.file, d)
+		}
+	}
 	if err := os.WriteFile(filepath.Join(o.App.NginxDir, "guard/guard.json"), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}

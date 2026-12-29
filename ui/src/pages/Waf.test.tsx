@@ -312,8 +312,8 @@ it("before an address is blocked everywhere, the sites that go on letting it in 
 });
 
 it.each([
-  ["id", /Pengaturan WAF yang lama rusak.*Salinannya disimpan di \/x\/guard\.json\.rusak-1\. Daftar blokir .*perlu diisi lagi\./, "Tutup"],
-  ["en", /The old WAF settings were damaged.*A copy is kept at \/x\/guard\.json\.rusak-1\. Fill in the block list .*again\./, "Close"],
+  ["id", /Pengaturan WAF yang lama rusak.*Salinannya disimpan di \/x\/guard\.json\.rusak-1\. Periksa daftar blokir .*isi lagi yang hilang\./, "Tutup"],
+  ["en", /The old WAF settings were damaged.*A copy is kept at \/x\/guard\.json\.rusak-1\. Check the block list .*fill in what is missing\./, "Close"],
 ] as const)("damaged settings are reported on every tab until that is closed, and again the next time (%s)", async (lang, text, close) => {
   localStorage.removeItem("panel-waf-damaged");
   setLang(lang);

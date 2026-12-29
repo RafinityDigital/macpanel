@@ -11,6 +11,7 @@ import TelegramCard from "../features/notify/TelegramCard";
 import WeeklyCard from "../features/notify/WeeklyCard";
 import DomainSection from "../features/domain/DomainSection";
 import ThresholdsCard from "../features/hardware/ThresholdsCard";
+import { ConnectAgent } from "../features/tokens/ConnectAgent";
 import { ActionNote } from "../features/ui/ActionNote";
 import { QrCode } from "../features/ui/QrCode";
 import { useNoteExpire } from "../features/ui/useExpire";
@@ -407,6 +408,7 @@ function Tokens() {
               ))}
             </ul>
           )}
+          <ConnectAgent />
         </div>
       </State>
       {made && <MadeDialog made={made} onClose={() => setMade(null)} />}

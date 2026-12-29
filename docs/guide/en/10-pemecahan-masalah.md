@@ -59,9 +59,26 @@ Only clients that use the root account are affected. Update the connection in th
 Open **System > Proxy**. If it says the internet is on hold, strict mode is holding traffic because the connection does not answer: reconnect, choose another connection, or turn the **Proxy** switch off. If the panel cannot be opened and the **All apps** coverage is on, run this in Terminal on the Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`.
 
 ## The Mac is unreachable after a restart
-The panel, sites, and databases start after you log in on the Mac, not when it powers on. With FileVault on, Tailscale also starts only after the disk is unlocked, normally at the Mac's screen. So do not restart the Mac while you are away from it.
+The panel, sites, and databases start only after you log in at the Mac's screen, not when it powers on. With FileVault on, the disk is still locked as well. Until it is unlocked, Tailscale does not run.
 
-Without FileVault, Tailscale installed with `lab tailscale install` runs as soon as the Mac starts. You can still sign in over SSH, but the panel keeps waiting for the login.
+**FileVault on, macOS 26 or later.** The disk can be unlocked over SSH when **Remote Login** is on and the Mac has a network connection:
+
+1. Use a device on the same home network. If you are away, first sign in to another device at home that you can reach. The Tailscale address and name of this Mac do not work yet.
+2. Run `ssh <account>@<home IP of the Mac>` and enter the password of the Mac account. At this stage only the password is accepted, even if SSH on your Mac normally accepts keys only.
+3. The connection drops briefly because the disk is being unlocked. After that SSH works as usual, and so does Tailscale installed with `lab tailscale install`.
+4. Connect to the Mac with **Screen Sharing** and log in at its screen. Only now do the panel, sites, and databases start.
+
+Prepare this and try it once while you are still near the Mac:
+
+- Turn on **Remote Login** and **Screen Sharing** in **System Settings > General > Sharing**.
+- Give the Mac a fixed home IP in your router. Write down that IP and the account name.
+- Restart the Mac, then follow the steps above from another device. If it does not work, you can still log in at the screen itself.
+
+Apple explains this in `man apple_ssh_and_filevault` and [Managing FileVault in macOS](https://support.apple.com/en-gb/guide/security/sec8447f5049/web).
+
+**FileVault on, macOS before 26.** The disk can only be unlocked at the Mac's screen. Do not restart the Mac while you are away from it.
+
+**Without FileVault.** SSH and Tailscale installed with `lab tailscale install` run as soon as the Mac starts. The panel keeps waiting for the login at the screen, which you can do through **Screen Sharing**.
 
 ## An agent or script gets 401/403 from the API
 Check the token with `panelctl whoami`. 401: the token is wrong, expired, or revoked (create a new one in Settings). 403 "this action needs a 'full' level token": the action requires a `full` token. 403 "not available through an API token": that route is intentionally closed to tokens.

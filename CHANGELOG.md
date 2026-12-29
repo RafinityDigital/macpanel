@@ -2,6 +2,28 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.7.0 (29 December 2026)
+
+### Added
+- **AI agents can use the panel.** `panelctl mcp` is an MCP server over stdin and stdout for agents such as Claude Code and Hermes, on this Mac or from another computer over SSH. It uses the API tokens you already have and opens no port. A `read` token shows 14 tools that only look; `operate` adds sites, databases, dumps and starting services; `full` adds pausing and deploying sites, stopping services, backups, and the output of workers and cron jobs. Whatever stops something has to repeat the name of its target. There is no tool that deletes, restores, installs updates, changes the firewall, access or the WAF, publishes a site, or shows `.env` files or credentials.
+- Settings > API tokens has a section "Connect an AI agent" with the command for Claude Code and the configuration for other agents. The guide explains how much to trust an agent with each token level.
+- **Uptime of every site.** The panel checks each site once a minute and keeps the result for 90 days. The General tab of a site has a new **Uptime** card with the percentage, the average response time, a column per day (per hour for the last 24 hours), and the latest outages with their time, length and reason. "Down" means the same as in the list of sites and in Alerts. An outage starts after two failed checks in a row. Time when the Mac or the panel was off, or the site was paused, in maintenance, or waiting for a stopped Docker, shows as "not recorded" and counts neither as up nor as down.
+- The weekly summary on your phone names the number of site outages and the longest one, only in a week that had any.
+- API: `GET /api/sites/{name}/uptime?days=1|7|30|90` for one site and `GET /api/uptime?days=` for all sites that the account can see.
+
+### Changed
+- **Updates** opens at once with the result of the last check and its time. When that result is older than 30 minutes, or packages have just changed, a new check runs in the background and the list replaces itself, without touching the dialog, search, or filter you are using. All open pages and devices share one check. **System > Packages** works the same way.
+- Updates: the last result is still there after a restart of the panel. It is thrown away when the version of MacPanel has changed.
+- Updates: a package that was just installed leaves the list right away, also when Homebrew updated it along with another one. A package whose state is not certain, for example because it was just unlocked, can be installed only after the next check. What an update changes is still worked out again each time you press the button.
+- Updates: when a check fails, or one source cannot be reached, the last known updates stay in the list and the page says so.
+- The guide explains how to reach a Mac with FileVault after a restart: on macOS 26 and later the disk can be unlocked over SSH from the home network. It also lists what to prepare while you are still near the Mac.
+
+### Fixed
+- WAF: the page did not open, and `lab waf status` stopped with an error, when the settings file was valid JSON with a value of the wrong kind in it. The parts that are right now stay in use, the wrong ones are empty, a copy of the file is kept, and the page shows the warning about damaged settings.
+- WAF: a damaged entry in the settings could turn into something nobody asked for: a number or a list became a browser name to block, and an entry with a wrong list of sites could hold for all sites. Such an entry is now left out and reported.
+- Maintenance mode and the custom error pages of every site looked switched off in the panel when one value in the WAF settings file was of the wrong kind.
+- `panelctl` printed the token in its error message when the token file held a second line. It now refuses anything that does not look like a MacPanel token, without showing it.
+
 ## 1.6.3 (29 December 2026)
 
 ### Changed

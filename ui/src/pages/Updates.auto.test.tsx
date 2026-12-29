@@ -102,9 +102,10 @@ describe("list", () => {
     setJobs([{ id: 1, status: "antre", action: "update_apply gh" }]);
     expect(btn(/^Antre gh$/).disabled).toBe(true);
     setJobs([{ id: 1, status: "berjalan", action: "update_apply gh" }]);
-    expect(gets).not.toContain("/api/updates?fresh=1");
+    expect(gets.filter((u) => u === "/api/updates")).toHaveLength(1);
     setJobs([{ id: 1, status: "ok", action: "update_apply gh" }]);
-    await waitFor(() => expect(gets.filter((u) => u === "/api/updates?fresh=1")).toHaveLength(1));
+    await waitFor(() => expect(gets.filter((u) => u === "/api/updates")).toHaveLength(2));
+    expect(gets).not.toContain("/api/updates?fresh=1"); // the server has taken it out of the list, so nobody waits for a new check
   });
 
   it("the automatic-install reason is only shown while automatic install is on", async () => {

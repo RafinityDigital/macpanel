@@ -234,7 +234,7 @@ Agar panel terbuka seperti aplikasi, buka `https://panel.lab` di Safari, tekan *
 Klik nama situs untuk membuka tab:
 | Tab | Fungsi |
 |---|---|
-| Umum | Versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
+| Umum | Ketersediaan situs (lihat di bawah), versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
 | Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas Tailscale tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
@@ -267,6 +267,17 @@ Tab **Antrean** muncul untuk situs Laravel:
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 
 Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
+
+## Ketersediaan situs
+Panel memeriksa setiap situs tiap menit dan mencatat apakah situs itu menjawab. Hasilnya ada di kartu **Ketersediaan** di tab Umum, untuk 24 jam, 7 hari, 30 hari, atau 90 hari terakhir. Tidak ada yang perlu dinyalakan, dan catatannya disimpan 90 hari.
+
+- Situs terhitung **mati** bila tidak menjawab atau membalas galat 5xx, sama dengan arti mati di daftar situs dan di Peringatan. Galat 4xx, misalnya situs yang meminta kata sandi, tetap terhitung hidup.
+- **Gangguan** dimulai setelah dua pemeriksaan berturut-turut gagal, dan jam mulainya adalah kegagalan pertama. Satu kegagalan, misalnya saat nginx dimuat ulang, hanya mengurangi persentasenya.
+- Persentase dibulatkan ke bawah, jadi 100% berarti tidak ada satu pun pemeriksaan yang gagal.
+- **Tidak tercatat** berarti tidak ada pemeriksaan: Mac atau panel mati, situs dijeda, mode perawatan, atau situs menunggu Docker yang sedang dihentikan. Waktu itu tidak dihitung sebagai hidup maupun mati, dan gangguan yang sedang berjalan ditutup di pemeriksaan terakhirnya.
+- Batang yang penuh berarti selalu menjawab, bagian bergaris di atasnya berarti ada yang gagal, dan garis tipis di bawah berarti tidak tercatat. Arahkan kursor ke batangnya untuk melihat angkanya.
+- Yang diperiksa adalah halaman depan situs, dari Mac ini sendiri. Internet, DNS, dan Tailscale yang terputus tidak terlihat di sini. Pemeriksaan ini tidak ikut terhitung di Trafik, Analitik, dan WAF.
+- Menghapus situs ikut menghapus catatannya.
 
 ## Mengkloning situs
 **Kloning** menyalin folder proyek (tanpa `.git`, `node_modules`, dan log) ke situs baru dengan database baru yang terpisah. Centang **Salin juga isi database** bila datanya juga dibutuhkan.
@@ -755,6 +766,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 - **Tandai dibaca** menyingkirkan peringatan dari daftar dan dari Ringkasan, untuk akun Anda saja. Peringatannya pindah ke bagian **Sudah dibaca** di bawah daftar sampai masalahnya selesai, dan tampil sebagai baru lagi bila memburuk atau terulang sesudah 10 menit.
 - Masalah penting yang sudah dibaca tetap disebut dalam satu baris di Ringkasan sampai selesai. Layanan yang mati juga tetap dihitung di judulnya.
 - **Riwayat** mencatat kapan peringatan muncul dan selesai selama 30 hari. Yang masih aktif bisa diklik untuk membuka halamannya. Admin bisa **Kosongkan riwayat**; yang masih aktif tidak ikut terhapus.
+- Berapa sering satu situs mati, sampai 90 hari ke belakang, ada di kartu **Ketersediaan** di halaman situs itu (lihat bab Website).
 - Menutup disk image dan melepas disk dari panel tidak memicu peringatan.
 
 ### Yang memicu peringatan
@@ -807,7 +819,7 @@ Kartu **Telegram** di Pengaturan mengirim peringatan yang sama lewat bot Telegra
 Token disimpan terenkripsi dan tidak ditampilkan lagi. Tingkat dan bahasa pesan mengikuti kartu Notifikasi ponsel. Pakai bot khusus untuk panel: bot yang sudah dipakai program lain tidak bisa mencari chat.
 
 ### Ringkasan mingguan
-Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, situs yang terbuka ke internet tanpa batas waktu, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
+Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat ntfy dan Telegram yang sudah aktif: jumlah peringatan, umur backup dan hasil uji pulih, situs yang sempat bermasalah, jumlah gangguan situs dan yang terlama (hanya bila ada), sisa disk, pembaruan yang menunggu, paket dengan celah kritis, versi yang habis dukungan, situs yang terbuka ke internet tanpa batas waktu, dan repo dengan commit yang lama belum terkirim. Pesannya datang juga saat semuanya baik, jadi pesan yang tidak datang adalah tanda untuk memeriksa Mac.
 
 - Bawaannya mati. Pilih hari dan jamnya, lalu nyalakan.
 - **Lihat contoh** menampilkan isi pesan saat ini tanpa mengirimnya. **Kirim sekarang** mengirimnya di luar jadwal.
@@ -940,7 +952,13 @@ Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `
 ## Pembaruan
 Halaman **Pembaruan** punya tiga tab: **Tersedia**, **Celah paket**, dan **Masa dukungan**.
 
-Tab **Tersedia** menampilkan semua yang bisa diperbarui, dengan saringan bernama sama dengan menu samping:
+Tab **Tersedia** langsung menampilkan hasil pemeriksaan terakhir beserta jamnya, juga setelah panel dimulai ulang. Bila hasil itu lebih dari 30 menit atau paketnya baru saja berubah, pemeriksaan baru berjalan di belakang dan daftarnya berganti sendiri. Dialog, pencarian, dan saringan yang sedang Anda pakai tidak berubah.
+
+- Paket yang baru dipasang langsung keluar dari daftar.
+- Paket yang keadaannya belum pasti, misalnya kuncinya baru dibuka, baru bisa dipasang setelah pemeriksaan berikutnya selesai.
+- **Periksa lagi** menunggu hasil yang baru. Bila pemeriksaan gagal, daftar yang lama tetap ada dan halaman mengatakannya.
+
+Semua yang bisa diperbarui dibagi dalam saringan bernama sama dengan menu samping:
 
 | Saringan | Isi | Cara memperbarui |
 |---|---|---|
@@ -1004,7 +1022,7 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 - **Backup.** Tanpa backup baru yang berhasil (36 jam untuk backup harian, lebih lama mengikuti jadwal backup Anda), tidak ada yang dipasang; Anda hanya diberi tahu.
 - **Kegagalan.** Bila satu alat gagal, sisanya tidak dilanjutkan dan pemasangan berhenti sampai Anda menekan **Sudah saya periksa, lanjutkan**. Homebrew tidak punya tombol kembali ke versi lama, jadi panel tidak menjanjikannya.
 - **Satu pekerjaan pada satu waktu.** Bila ada backup, pekerjaan panel, atau Homebrew yang sedang bekerja, atau ada layanan yang bermasalah, jadwalnya ditunda.
-- **Mac sedang mati.** Jadwal yang terlewat dikejar sekali, sekitar lima menit setelah Anda login, berapa pun jadwal yang terlewat. Dengan FileVault, tidak ada yang berjalan sebelum Anda login: setelah listrik padam, Mac menunggu di layar masuk dan pengejaran baru terjadi sesudahnya. Saat tidur, jadwal dikejar setelah Mac bangun.
+- **Mac sedang mati.** Jadwal yang terlewat dikejar sekali, sekitar lima menit setelah Anda login, berapa pun jadwal yang terlewat. Setelah listrik padam, Mac menunggu di layar masuk dan pengejaran baru terjadi sesudah login itu, juga bila disk FileVault sudah dibuka lewat SSH (lihat **Mac tidak terjangkau setelah dimulai ulang**). Saat tidur, jadwal dikejar setelah Mac bangun.
 - **Tanpa internet.** Dicoba lagi tiap 15 menit selama sekitar 12 jam Mac menyala, lalu menunggu jadwal berikutnya.
 - **Pemberitahuan.** Satu ringkasan per jalan lewat notifikasi ponsel bila Anda menyalakannya, apa pun tingkat peringatan yang dipilih di sana. Pembaruan yang sama tidak diberitahukan dua kali.
 
@@ -1161,7 +1179,7 @@ Yang lain di menu ini:
 - **Pengunjung terbaru** menampilkan alamat yang benar-benar membuka situs Anda dalam 24 jam terakhir, dengan tombol **Blokir**. Pakai daftar ini, bukan alamat dari situs seperti whoer.net: di sana Anda bisa terlihat memakai IPv4, sedangkan situs Anda didatangi lewat IPv6. Lewat `.lab`, yang terlihat adalah alamat Tailscale perangkat.
 - Untuk pengunjung dengan alamat IPv6, tombol **Blokir** menawarkan rentang /64-nya lebih dulu, karena satu perangkat sering berganti alamat di dalamnya. Bila Anda mengetik sendiri alamatnya di tab **Daftar blokir**, hanya alamat itu yang diblokir; tulis rentangnya bila perlu, misalnya `2001:db8:1:2::/64`. Alamat VPN seperti WARP dipakai bersama dan berganti-ganti, jadi memblokirnya tidak menahan seseorang untuk selamanya.
 - Tanda **Belum dijaga** berarti sebuah situs memakai pengaturan nginx sendiri dan terlewat dari WAF. Tekan **Jaga situs ini**: satu baris ditambahkan ke pengaturannya, nginx mengujinya, dan salinan lamanya disimpan.
-- **Pengaturan WAF yang lama rusak** muncul bila berkas pengaturannya tidak bisa dibaca, misalnya karena salah sunting. Salinannya disimpan di alamat yang disebut di situ. Isi lagi daftar blokir dan pengaturan per situs; peringatannya hilang setelah Anda menambah isi daftar atau menekan **Tutup**.
+- **Pengaturan WAF yang lama rusak** muncul bila berkas pengaturannya, atau sebagian isinya, tidak bisa dibaca, misalnya karena salah sunting. Bagian yang masih benar tetap dipakai, dan salinan yang lama disimpan di alamat yang disebut di situ. Periksa daftar blokir dan pengaturan per situs, lalu isi lagi yang hilang; peringatannya hilang setelah Anda menambah isi daftar atau menekan **Tutup**.
 - **Cari nomor permintaan** (tab **Ringkasan**): pengunjung yang ditolak melihat nomor di halamannya. Masukkan di sini untuk tahu alamat, halaman, dan sebab penolakannya. Nomor bisa dicari selama log mentahnya masih disimpan.
 - Lewat akses publik, IP yang dilihat adalah IP pengunjung yang asli.
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
@@ -1712,16 +1730,33 @@ Hanya klien yang memakai akun root yang terpengaruh. Perbarui koneksi di klien t
 Buka **Sistem > Proxy**. Bila tertulis internet ditahan, mode ketat sedang menahan lalu lintas karena koneksinya tidak menjawab: sambungkan ulang, pilih koneksi lain, atau matikan sakelar **Proxy**. Bila panel tidak bisa dibuka dan cakupan **Semua aplikasi** menyala, jalankan di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`.
 
 ## Mac tidak terjangkau setelah dimulai ulang
-Panel, situs, dan database berjalan setelah Anda login di Mac, bukan sejak Mac menyala. Bila FileVault aktif, Tailscale pun baru berjalan setelah kunci disknya dibuka, biasanya di layar Mac. Jadi jangan memulai ulang Mac saat Anda jauh darinya.
+Panel, situs, dan database baru berjalan setelah Anda login di layar Mac, bukan sejak Mac menyala. Bila FileVault aktif, disknya juga masih terkunci. Selama itu Tailscale belum berjalan.
 
-Tanpa FileVault, Tailscale yang dipasang dengan `lab tailscale install` berjalan sejak Mac menyala. Anda masih bisa masuk lewat SSH, tetapi panel tetap menunggu login.
+**FileVault aktif, macOS 26 ke atas.** Disknya bisa dibuka lewat SSH bila **Login Jarak Jauh** aktif dan Mac tersambung ke jaringan:
+
+1. Pakai perangkat di jaringan rumah yang sama. Bila Anda di luar, masuk dulu ke perangkat rumah lain yang bisa Anda jangkau. Alamat dan nama Tailscale Mac ini belum bisa dipakai.
+2. Jalankan `ssh <akun>@<IP rumah Mac>`, lalu isi kata sandi akun Mac. Pada tahap ini hanya kata sandi yang diterima, walau SSH di Mac Anda biasanya hanya menerima kunci.
+3. Sambungannya terputus sebentar karena disknya sedang dibuka. Sesudah itu SSH berjalan seperti biasa, juga Tailscale yang dipasang dengan `lab tailscale install`.
+4. Sambungkan **Berbagi Layar** ke Mac itu, lalu login di layarnya. Baru sekarang panel, situs, dan database berjalan.
+
+Siapkan dan coba sekali saat Anda masih di dekat Mac:
+
+- Nyalakan **Login Jarak Jauh** dan **Berbagi Layar** di **Pengaturan Sistem > Umum > Berbagi**.
+- Buat IP rumah Mac tetap di router. Catat IP itu dan nama akunnya.
+- Mulai ulang Mac, lalu ikuti langkah di atas dari perangkat lain. Bila tidak berhasil, Anda masih bisa login langsung di layarnya.
+
+Penjelasan Apple ada di `man apple_ssh_and_filevault` dan [Managing FileVault in macOS](https://support.apple.com/en-gb/guide/security/sec8447f5049/web).
+
+**FileVault aktif, macOS sebelum 26.** Disknya hanya bisa dibuka di layar Mac. Jangan memulai ulang Mac saat Anda jauh darinya.
+
+**Tanpa FileVault.** SSH dan Tailscale yang dipasang dengan `lab tailscale install` berjalan sejak Mac menyala. Panel tetap menunggu login di layar, yang bisa dilakukan lewat **Berbagi Layar**.
 
 ## Agen atau skrip mendapat 401/403 dari API
 Periksa token di `panelctl whoami`. 401: token salah, kedaluwarsa, atau dicabut (buat baru di Pengaturan). 403 "butuh token tingkat 'full'": aksi tersebut membutuhkan token `full`. 403 "tidak tersedia lewat token API": rute itu sengaja tertutup untuk token.
 
 # API dan agen AI
 
-Hampir semua yang dapat dilakukan di panel juga tersedia lewat API, sehingga skrip atau agen AI dapat mengendalikan panel. Yang sengaja tertutup disebut di bawah. Ada dua jalur: perintah `panelctl` dan HTTP langsung.
+Hampir semua yang dapat dilakukan di panel juga tersedia lewat API, sehingga skrip atau agen AI dapat mengendalikan panel. Yang sengaja tertutup disebut di bawah. Ada tiga jalur: perintah `panelctl`, MCP untuk agen AI, dan HTTP langsung.
 
 ## Token API
 Buat di **Pengaturan > Token API** (butuh kata sandi ulang), atau di Terminal Mac ini:
@@ -1771,6 +1806,7 @@ panelctl settings | set --name "..." --theme dark
 panelctl get /api/...       panelctl post /api/... '{"kunci":"nilai"}'
 panelctl job <id>                    # status satu pekerjaan
 panelctl --wait ...         # tunggu aksi latar belakang selesai
+panelctl mcp                # server MCP untuk agen AI (lihat di bawah)
 ```
 Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal, 2 bila salah pakai. Konfigurasi:
 - `PANEL_URL` (bawaan: akhiran domain Mac ini, mis. `https://panel.lab`; di komputer lain isi sendiri bila akhirannya bukan `.lab`)
@@ -1778,6 +1814,49 @@ Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal, 2 bi
 - `PANEL_CA`: berkas CA lokal bila perangkat belum memercayainya (mkcert terdeteksi otomatis)
 
 Dari komputer lain, perintah ini hanya jalan bila perangkat itu ada di jaringan privat yang sama dan DNS-nya mengenali `panel.lab`.
+
+## Agen AI lewat MCP
+Agen yang mengenal MCP (Model Context Protocol), seperti Claude Code dan Hermes, dapat memakai panel lewat `panelctl mcp`. Agen mendapat daftar alat yang tetap, bukan akses bebas ke API. Tidak ada port yang dibuka: agen menjalankan perintah itu sendiri, dan perintah itu memakai API dengan token Anda.
+
+1. Buat token tingkat `read` di **Pengaturan > Token API**.
+2. Simpan token di Mac ini. Jalankan perintah berikut di Terminal, tempel token, lalu tekan Enter. Token tidak tampil dan tidak masuk riwayat Terminal:
+```
+mkdir -p ~/.config/macpanel
+read -rs T; (umask 077; echo "$T" > ~/.config/macpanel/token); chmod 600 ~/.config/macpanel/token; unset T
+```
+3. Sambungkan agennya:
+```
+claude mcp add --scope user macpanel -- /opt/homebrew/bin/panelctl mcp
+hermes mcp add macpanel -- /opt/homebrew/bin/panelctl mcp
+```
+Untuk agen lain, isi konfigurasi MCP-nya:
+```
+{"mcpServers": {"macpanel": {"command": "/opt/homebrew/bin/panelctl", "args": ["mcp"]}}}
+```
+Jangan menulis token di konfigurasi agen. Setelah mengganti token, sambungkan ulang agennya. Lakukan juga bila panel sedang tidak terjangkau saat agen dibuka, karena saat itu hanya alat tingkat `read` yang terlihat.
+
+| Tingkat token | Alat yang terlihat oleh agen |
+|---|---|
+| `read` | `whoami`, `get_system`, `list_alerts`, `list_sites`, `get_site`, `get_site_logs`, `get_site_deploys`, `list_databases`, `list_services`, `list_tasks`, `list_backups`, `list_updates`, `get_waf_status`, `get_job` |
+| `operate` | Semua di atas, plus `add_site`, `resume_site`, `create_database`, `dump_database`, `start_service` |
+| `full` | Semua di atas, plus `pause_site`, `deploy_site`, `stop_service`, `run_backup`, `get_task_runs`. `get_site_logs` juga membaca log aplikasi dan PHP |
+
+- Menjeda situs, deploy, serta menghentikan atau memulai ulang layanan wajib menyertakan `confirm` berisi nama yang sama.
+- **Sengaja tidak ada alatnya**: menghapus, memulihkan, memasang pembaruan, mengubah firewall, akses, atau WAF, membuka situs ke publik, serta membaca `.env` dan kredensial. Kata sandi database baru tidak diberikan ke agen; lihat di **Database**, tombol **Akses**.
+- Deploy dan backup berjalan di latar belakang. Agen mengikutinya dengan `get_job`.
+
+### Seberapa besar kepercayaan yang diberikan
+Mulailah dengan `read`, dan naikkan hanya bila perlu.
+- **Yang membatasi agen adalah tingkat token, bukan daftar alatnya.** Agen yang boleh menjalankan perintah di Mac ini juga dapat membaca berkas token dan memakai `panelctl` untuk semua yang boleh dilakukan token itu. Dengan token `full`, itu termasuk menghapus situs dan database.
+- Isi log ditulis oleh pengunjung dan bisa memuat kalimat yang mencoba menyuruh agen. Alat menandainya sebagai data, tetapi agen tetap bisa keliru. Karena itu biarkan agen bertanya sebelum memakai `pause_site`, `stop_service`, dan `deploy_site`.
+- Setiap aksi ubah tercatat di Aktivitas dengan nama token. Beri tiap agen token sendiri, supaya terlihat siapa yang melakukannya dan bisa dicabut satu per satu.
+
+### Dari komputer lain
+Agen di komputer lain dapat menjalankan `panelctl mcp` di Mac ini lewat SSH. Token tetap di Mac ini, dan tidak ada yang perlu dipasang di komputer itu:
+```
+claude mcp add --scope user macpanel -- ssh mac /opt/homebrew/bin/panelctl mcp
+```
+`mac` adalah nama Mac ini di `~/.ssh/config` komputer tersebut. SSH harus masuk dengan kunci, tanpa menanyakan apa pun; coba dulu dengan `ssh mac /opt/homebrew/bin/panelctl whoami`. Tulis jalur lengkapnya, karena lewat SSH perintah Homebrew tidak ditemukan dengan nama pendek.
 
 ## HTTP langsung
 Kirim header `Authorization: Bearer <token>` ke `https://panel.lab/api/...`. Tidak perlu cookie atau CSRF. `GET /api/routes` mengembalikan daftar endpoint. Kolom `min_scope` menyebut tingkat token yang dibutuhkan. Bila `min_actions` ada, tingkat itu hanya cukup untuk aksi yang disebut di sana (untuk log situs: nilai `kind`); sisanya di rute yang sama butuh `full`. Aksi latar belakang (pasang, backup, deploy) menjawab `202` dengan `job`; pantau di `GET /api/jobs/<id>`.

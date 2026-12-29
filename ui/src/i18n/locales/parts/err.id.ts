@@ -734,6 +734,7 @@ const err: Record<string, string> = {
   "err.redis.refused": "redis-cli gagal: {detail}",
   "err.redis.key_missing": "kunci tidak ada",
   "err.traffic.days": "days: 1, 7, 30, 90, atau 365",
+  "err.sites.uptime_days": "days: 1, 7, 30, atau 90",
   "err.traffic.unreadable": "gagal membaca statistik",
   "err.traffic.waf_unreadable": "gagal membaca pengaturan WAF",
   "err.traffic.mode": "mode WAF: log, block, atau off",

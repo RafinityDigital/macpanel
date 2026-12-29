@@ -241,8 +241,8 @@ func PackageRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	if in.Cask {
 		detail += " (cask)"
 	}
-	ForgetCheck(a)
-	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "pkg_remove", detail, pkgArgs(in.Name, in.Cask, "--yes"), "", func() { ForgetCheck(a) }))
+	after := func() { packagesChanged(a, change{removed: in.Name, cask: in.Cask}) }
+	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "pkg_remove", detail, pkgArgs(in.Name, in.Cask, "--yes"), "", after))
 }
 
 // PackageAutoremovePreview: the libraries that brew autoremove would remove (read-only).
@@ -285,6 +285,6 @@ func PackageAutoremove(a *core.App, w http.ResponseWriter, r *http.Request, ss *
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	ForgetCheck(a)
-	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "pkg_autoremove", in.Expect, []string{"pkg", "autoremove", "--yes", "--expect", in.Expect}, "", func() { ForgetCheck(a) }))
+	after := func() { packagesChanged(a, change{orphans: true}) }
+	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "pkg_autoremove", in.Expect, []string{"pkg", "autoremove", "--yes", "--expect", in.Expect}, "", after))
 }

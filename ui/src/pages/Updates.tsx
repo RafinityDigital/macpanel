@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, PackageCheck, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { isActive, trackJob, useTrackedJobs } from "../jobs";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, TabPanel, Tabs, Tag, sentence, useLoad, usePoll } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, TabPanel, Tabs, Tag, sentence, usePoll } from "../ui";
 import { t as tr, useT } from "../i18n";
 import { goTab } from "../route";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
@@ -13,9 +13,10 @@ import MacosCard, { type MacosNews } from "../features/updates/MacosCard";
 import PackagesCard from "../features/updates/PackagesCard";
 import SupportCard from "../features/updates/SupportCard";
 import { rowNote, type AutoStatus } from "../features/updates/auto";
+import { useKept, type Kept } from "../features/updates/kept";
 import { abiChecked, needsPlan, pinnedSkipped, planGate, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
-interface Resp {
+interface Resp extends Kept {
   updates: U[];
   pins: string[];
   errors: string[];
@@ -23,7 +24,6 @@ interface Resp {
   panel?: string;
   /** null or missing = macOS has not said anything, so nothing may be said about it either. */
   macos?: MacosNews | null;
-  checked: number;
 }
 
 const JOB = "update_apply ";
@@ -71,62 +71,57 @@ export default function Updates({ sub = "" }: { sub?: string }) {
 
 function NewVersions({ sub }: { sub: string }) {
   const t = useT();
-  // The server keeps a check result for 30 minutes; the Check again button and a finished update ask for a fresh check (?fresh=1).
-  const fresh = useRef(false);
-  const { data, error, loading, reload } = useLoad(() => {
-    const f = fresh.current;
-    fresh.current = false;
-    return get<Resp>(f ? "/api/updates?fresh=1" : "/api/updates");
-  });
-  const recheck = () => {
-    fresh.current = true;
-    void reload();
-  };
+  const { data, error, busy, reload, recheck } = useKept<Resp>("/api/updates");
   const [picked, setTab] = useState<Tab | null>(null);
   const [pick, setPick] = useState<U | "libs" | null>(null);
   const [pin, setPin] = useState<U | null>(null);
   const items = useMemo(() => (data?.updates ?? []).filter(isPkg), [data]);
   const newPanel = data?.updates.find((u) => u.kind === "panel");
-  const [askPanel, setAskPanel] = useState(false);
+  const [askPanel, setAskPanel] = useState<U | null>(null);
   const auto = usePoll(() => get<AutoStatus>("/api/updates/auto"), 30_000);
   const autoOn: AutoMode = !auto.data?.enabled || auto.data.mode !== "install" ? null : auto.data.hold ? "hold" : auto.data.backup_ok ? "" : "backup";
-  // The list is reloaded whenever one update finishes, also one started from another tab or by the automatic update.
-  const running = useRunning(recheck);
+  // The list is reloaded whenever one update finishes, also one started from another tab. The server has then taken out what was installed and checks again.
+  const running = useRunning(reload);
   const runId = auto.data?.last?.id ?? 0;
   const seenRun = useRef(runId);
   useEffect(() => {
-    if (seenRun.current && runId !== seenRun.current) recheck();
+    // The automatic update runs outside the panel: first the list without what it installed, then a new check.
+    if (seenRun.current && runId !== seenRun.current) void reload().then(recheck);
     seenRun.current = runId;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
   const self = useSelfUpdate(recheck);
-  const goal = linkedUpdate(items, sub);
-  const tab: Tab = picked ?? goal.tab;
+  // The package from the link decides about the first list only: a newer one must not move the user to another tab.
+  const linked = useRef<ReturnType<typeof linkedUpdate>>(undefined);
+  if (data && !linked.current) linked.current = linkedUpdate(items, sub);
+  const goal = linked.current ?? linkedUpdate([], "");
+  const active: Tab = picked ?? goal.tab;
   // Only for the first view; once the user picks a tab, the list is no longer filtered to the package from the link.
   const q0 = picked === null ? goal.q : "";
   const counts = useMemo(() => tabCounts(items), [items]);
   const facets = [{ id: "all", label: t("ops.up.k.all"), count: counts.all }, ...TAB_KINDS.map((k) => ({ id: k, label: t(`ops.up.k.${k}`), count: counts[k] }))];
-  const active: Tab = facets.some((f) => f.id === tab && (f.count > 0 || f.id === "all")) ? tab : "all";
   return (
     <>
       {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
-      <SelfCard data={self.data} offline={self.offline} up={newPanel} onUpdate={() => setAskPanel(true)} />
+      <SelfCard data={self.data} offline={self.offline} up={newPanel} onUpdate={() => newPanel && setAskPanel(newPanel)} />
       <MacosCard data={data?.macos} />
       <AutoCard data={auto.data} error={auto.error} loading={auto.loading} reload={auto.reload} />
       <Card
         title={t("ops.up.available")}
         action={
-          <button data-read className="btn" onClick={recheck} disabled={loading}>
-            <RefreshCw size={18} aria-hidden="true" className={loading ? "spin" : ""} />
-            {loading ? t("ops.checking") : t("ops.up.recheck")}
+          <button data-read className="btn" onClick={recheck} disabled={busy}>
+            <RefreshCw size={18} aria-hidden="true" className={busy ? "spin" : ""} />
+            {busy ? t("ops.checking") : t("ops.up.recheck")}
           </button>
         }
       >
         <p className="small muted">{t("ops.up.oneByOne")}</p>
+        {data && <p className="small" role="status">{t(data.checking ? "ops.up.renewing" : "ops.up.checked", { time: fmtTime(data.checked) })}</p>}
+        {data?.failed && !data.checking && <Alert tone="warn">{t("ops.up.failed")}</Alert>}
         {data?.panel && !newPanel && <p className="small">{t("ops.up.panelOk", { version: data.panel })}</p>}
         {data?.macos && data.macos.updates.length === 0 && <p className="small">{t("ops.mac.ok", { version: data.macos.version })}</p>}
         <State
-          loading={loading && !data}
+          loading={busy && !data}
           error={error}
           stale={!!data}
           empty={!!data && items.length === 0}
@@ -134,8 +129,8 @@ function NewVersions({ sub }: { sub: string }) {
             kind: "ok",
             icon: PackageCheck,
             title: t("empty.up.t"),
-            desc: data ? t("ops.up.checked", { time: fmtTime(data.checked), pins: data.pins.length ? data.pins.join(", ") : t("ops.none") }) : undefined,
-            action: { label: t("ops.up.recheck"), icon: RefreshCw, onClick: recheck, disabled: loading },
+            desc: data ? t("ops.up.pins", { pins: data.pins.length ? data.pins.join(", ") : t("ops.none") }) : undefined,
+            action: { label: t("ops.up.recheck"), icon: RefreshCw, onClick: recheck, disabled: busy },
           }}
           onRetry={reload}
         >
@@ -143,18 +138,18 @@ function NewVersions({ sub }: { sub: string }) {
           {active === "lib" ? (
             <LibPanel items={items} running={running} auto={autoOn} q0={q0} onLibs={() => setPick("libs")} onPick={setPick} />
           ) : (
-            <UpdateList key={active} tab={active} items={items} running={running} auto={autoOn} q0={q0} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
+            <UpdateList key={active} tab={active} items={items} checking={busy} running={running} auto={autoOn} q0={q0} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
           )}
           {data && (
             <p className="small muted">
-              {t("ops.up.checked", { time: fmtTime(data.checked), pins: data.pins.length ? data.pins.join(", ") : t("ops.none") })} {t("ops.up.pinExplain")}
+              {t("ops.up.pins", { pins: data.pins.length ? data.pins.join(", ") : t("ops.none") })} {t("ops.up.pinExplain")}
             </p>
           )}
         </State>
       </Card>
-      {askPanel && newPanel && <SelfDialog u={newPanel} onClose={() => setAskPanel(false)} onStarted={self.reload} />}
+      {askPanel && <SelfDialog u={askPanel} onClose={() => setAskPanel(null)} onStarted={self.reload} />}
       {pick && <UpgradeDialog pick={pick} items={items} onClose={() => setPick(null)} />}
-      {pin && <PinDialog u={pin} onClose={() => setPin(null)} onDone={recheck} />}
+      {pin && <PinDialog u={pin} onClose={() => setPin(null)} onDone={reload} />}
     </>
   );
 }
@@ -180,7 +175,7 @@ function Notes({ u }: { u: U }) {
   );
 }
 
-function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }: { tab: Tab; items: Pkg[]; running: Map<string, string>; auto: AutoMode; q0: string; onPick: (u: U) => void; onPin: (u: U) => void; onOpenLibs: () => void }) {
+function UpdateList({ tab, items, checking, running, auto, q0, onPick, onPin, onOpenLibs }: { tab: Tab; items: Pkg[]; checking: boolean; running: Map<string, string>; auto: AutoMode; q0: string; onPick: (u: U) => void; onPin: (u: U) => void; onOpenLibs: () => void }) {
   const t = useT();
   const rows = useMemo(() => rowsFor(items, tab), [items, tab]);
   const lv = useListView(rows, (u) => `${u.name} ${u.from} ${u.to} ${u.kind} ${u.source}`, undefined, undefined, { q: q0 });
@@ -231,7 +226,7 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                   </span>
                   <div className="row">
                     {u.pinned && <Chip tone="mute">{t("ops.up.pin")}</Chip>}
-                    {canPin(u) && !job && (
+                    {canPin(u) && !job && !u.changed && (
                       <button type="button" className="linklike" onClick={() => onPin(u)}>
                         {t(u.pinned ? "ops.up.unpinBtn" : "ops.up.pinBtn")}
                         <span className="sr"> {u.name}</span>
@@ -249,6 +244,11 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                   {job ? (
                     <button className="btn" disabled>
                       {t(job === "antre" ? "ops.up.queued" : "ops.up.running")}
+                      <span className="sr"> {u.name}</span>
+                    </button>
+                  ) : u.changed ? (
+                    <button className="btn" disabled>
+                      {t(checking ? "ops.checking" : "ops.up.checkFirst")}
                       <span className="sr"> {u.name}</span>
                     </button>
                   ) : held ? null : u.upgradable ? (
@@ -372,7 +372,7 @@ function LibPanel({ items, running, auto, q0, onLibs, onPick }: { items: U[]; ru
                 <div className="row">
                   <Notes u={u} />
                   {majorLib(u) && (
-                    <button className="btn" disabled={running.has(upTarget(u))} onClick={() => onPick(u)}>
+                    <button className="btn" disabled={running.has(upTarget(u)) || u.changed} onClick={() => onPick(u)}>
                       {running.has(upTarget(u)) ? t("ops.up.running") : t("ops.up.libUpgrade")}
                       <span className="sr"> {u.name}</span>
                     </button>
@@ -447,7 +447,7 @@ function PlanView({ target, plan, err, agreed, onAgree }: { target: string; plan
 
 function UpgradeDialog({ pick, items, onClose }: { pick: U | "libs"; items: U[]; onClose: () => void }) {
   const t = useT();
-  const libs = bulkLibs(items);
+  const [libs] = useState(() => bulkLibs(items)); // as it was when the dialog opened, also when a newer list arrives behind it
   const target = pick === "libs" ? "lib:all" : upTarget(pick);
   const nv = pick !== "libs" && pick.kind === "newver";
   const title = pick === "libs" ? t("ops.up.libTitle", { n: libs.ok.length }) : nv ? t("ops.up.nvTitle", { name: pick.name }) : t("ops.up.title", { name: pick.name });

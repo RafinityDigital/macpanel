@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -100,18 +101,25 @@ func missingBackupDisk(b *system.BackupInfo, now int64) *Alert {
 	return &x
 }
 
+func dockerStopped(svcs []services.ServiceInfo) bool {
+	return slices.ContainsFunc(svcs, func(s services.ServiceInfo) bool { return s.ID == "docker" && s.Installed && s.State != "running" })
+}
+
+// RunUptime keeps the history of the sites. It gets the state of Docker from here, because domain packages do not import each other.
+func RunUptime(ctx context.Context, a *core.App) {
+	sites.RunUptime(ctx, a, func() (stopped, known bool) {
+		svcs, err := services.CachedList(a)
+		return dockerStopped(svcs), err == nil
+	})
+}
+
 // ComputeAlerts is pure (no I/O) so that it is easy to test. All thresholds are here.
 func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []sites.SiteRow, now time.Time, probed bool, opts ...AlertOpt) []Alert {
 	var ctx alertCtx
 	for _, o := range opts {
 		o(&ctx)
 	}
-	dockerDown := false
-	for _, s := range svcs {
-		if s.ID == "docker" && s.Installed && s.State != "running" {
-			dockerDown = true
-		}
-	}
+	dockerDown := dockerStopped(svcs)
 	out := []Alert{}
 	if si != nil && si.DiskTotal > 0 {
 		used := 100 * (1 - float64(si.DiskFree)/float64(si.DiskTotal))
@@ -180,11 +188,9 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 		if !s.Enabled {
 			continue
 		}
-		failing := (s.HTTP == 0 && probed) || s.HTTP >= 500
-		proj, onDocker := ctx.dockerOwners[s.Target]
-		onDocker = onDocker && s.Mode == "proxy"
+		proj := s.Project(ctx.dockerOwners)
 		switch {
-		case failing && onDocker && dockerDown:
+		case s.Failing(probed) && proj != "" && dockerDown:
 			// Docker stopped, on purpose or not: the site is not broken. Warning level, with the cause and the way out.
 			out = append(out, coded(Alert{ID: "site-" + s.Name, Level: "warn", Title: s.Host + " menunggu Docker", Detail: "Situs ini berjalan di Docker (" + proj + "), dan Docker sedang berhenti", Link: "#/docker"}, "site.docker", map[string]any{"host": s.Host, "project": proj}))
 		case s.HTTP == 0 && probed:

@@ -1,6 +1,6 @@
 # API dan agen AI
 
-Hampir semua yang dapat dilakukan di panel juga tersedia lewat API, sehingga skrip atau agen AI dapat mengendalikan panel. Yang sengaja tertutup disebut di bawah. Ada dua jalur: perintah `panelctl` dan HTTP langsung.
+Hampir semua yang dapat dilakukan di panel juga tersedia lewat API, sehingga skrip atau agen AI dapat mengendalikan panel. Yang sengaja tertutup disebut di bawah. Ada tiga jalur: perintah `panelctl`, MCP untuk agen AI, dan HTTP langsung.
 
 ## Token API
 Buat di **Pengaturan > Token API** (butuh kata sandi ulang), atau di Terminal Mac ini:
@@ -50,6 +50,7 @@ panelctl settings | set --name "..." --theme dark
 panelctl get /api/...       panelctl post /api/... '{"kunci":"nilai"}'
 panelctl job <id>                    # status satu pekerjaan
 panelctl --wait ...         # tunggu aksi latar belakang selesai
+panelctl mcp                # server MCP untuk agen AI (lihat di bawah)
 ```
 Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal, 2 bila salah pakai. Konfigurasi:
 - `PANEL_URL` (bawaan: akhiran domain Mac ini, mis. `https://panel.lab`; di komputer lain isi sendiri bila akhirannya bukan `.lab`)
@@ -57,6 +58,49 @@ Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal, 2 bi
 - `PANEL_CA`: berkas CA lokal bila perangkat belum memercayainya (mkcert terdeteksi otomatis)
 
 Dari komputer lain, perintah ini hanya jalan bila perangkat itu ada di jaringan privat yang sama dan DNS-nya mengenali `panel.lab`.
+
+## Agen AI lewat MCP
+Agen yang mengenal MCP (Model Context Protocol), seperti Claude Code dan Hermes, dapat memakai panel lewat `panelctl mcp`. Agen mendapat daftar alat yang tetap, bukan akses bebas ke API. Tidak ada port yang dibuka: agen menjalankan perintah itu sendiri, dan perintah itu memakai API dengan token Anda.
+
+1. Buat token tingkat `read` di **Pengaturan > Token API**.
+2. Simpan token di Mac ini. Jalankan perintah berikut di Terminal, tempel token, lalu tekan Enter. Token tidak tampil dan tidak masuk riwayat Terminal:
+```
+mkdir -p ~/.config/macpanel
+read -rs T; (umask 077; echo "$T" > ~/.config/macpanel/token); chmod 600 ~/.config/macpanel/token; unset T
+```
+3. Sambungkan agennya:
+```
+claude mcp add --scope user macpanel -- /opt/homebrew/bin/panelctl mcp
+hermes mcp add macpanel -- /opt/homebrew/bin/panelctl mcp
+```
+Untuk agen lain, isi konfigurasi MCP-nya:
+```
+{"mcpServers": {"macpanel": {"command": "/opt/homebrew/bin/panelctl", "args": ["mcp"]}}}
+```
+Jangan menulis token di konfigurasi agen. Setelah mengganti token, sambungkan ulang agennya. Lakukan juga bila panel sedang tidak terjangkau saat agen dibuka, karena saat itu hanya alat tingkat `read` yang terlihat.
+
+| Tingkat token | Alat yang terlihat oleh agen |
+|---|---|
+| `read` | `whoami`, `get_system`, `list_alerts`, `list_sites`, `get_site`, `get_site_logs`, `get_site_deploys`, `list_databases`, `list_services`, `list_tasks`, `list_backups`, `list_updates`, `get_waf_status`, `get_job` |
+| `operate` | Semua di atas, plus `add_site`, `resume_site`, `create_database`, `dump_database`, `start_service` |
+| `full` | Semua di atas, plus `pause_site`, `deploy_site`, `stop_service`, `run_backup`, `get_task_runs`. `get_site_logs` juga membaca log aplikasi dan PHP |
+
+- Menjeda situs, deploy, serta menghentikan atau memulai ulang layanan wajib menyertakan `confirm` berisi nama yang sama.
+- **Sengaja tidak ada alatnya**: menghapus, memulihkan, memasang pembaruan, mengubah firewall, akses, atau WAF, membuka situs ke publik, serta membaca `.env` dan kredensial. Kata sandi database baru tidak diberikan ke agen; lihat di **Database**, tombol **Akses**.
+- Deploy dan backup berjalan di latar belakang. Agen mengikutinya dengan `get_job`.
+
+### Seberapa besar kepercayaan yang diberikan
+Mulailah dengan `read`, dan naikkan hanya bila perlu.
+- **Yang membatasi agen adalah tingkat token, bukan daftar alatnya.** Agen yang boleh menjalankan perintah di Mac ini juga dapat membaca berkas token dan memakai `panelctl` untuk semua yang boleh dilakukan token itu. Dengan token `full`, itu termasuk menghapus situs dan database.
+- Isi log ditulis oleh pengunjung dan bisa memuat kalimat yang mencoba menyuruh agen. Alat menandainya sebagai data, tetapi agen tetap bisa keliru. Karena itu biarkan agen bertanya sebelum memakai `pause_site`, `stop_service`, dan `deploy_site`.
+- Setiap aksi ubah tercatat di Aktivitas dengan nama token. Beri tiap agen token sendiri, supaya terlihat siapa yang melakukannya dan bisa dicabut satu per satu.
+
+### Dari komputer lain
+Agen di komputer lain dapat menjalankan `panelctl mcp` di Mac ini lewat SSH. Token tetap di Mac ini, dan tidak ada yang perlu dipasang di komputer itu:
+```
+claude mcp add --scope user macpanel -- ssh mac /opt/homebrew/bin/panelctl mcp
+```
+`mac` adalah nama Mac ini di `~/.ssh/config` komputer tersebut. SSH harus masuk dengan kunci, tanpa menanyakan apa pun; coba dulu dengan `ssh mac /opt/homebrew/bin/panelctl whoami`. Tulis jalur lengkapnya, karena lewat SSH perintah Homebrew tidak ditemukan dengan nama pendek.
 
 ## HTTP langsung
 Kirim header `Authorization: Bearer <token>` ke `https://panel.lab/api/...`. Tidak perlu cookie atau CSRF. `GET /api/routes` mengembalikan daftar endpoint. Kolom `min_scope` menyebut tingkat token yang dibutuhkan. Bila `min_actions` ada, tingkat itu hanya cukup untuk aksi yang disebut di sana (untuk log situs: nilai `kind`); sisanya di rute yang sama butuh `full`. Aksi latar belakang (pasang, backup, deploy) menjawab `202` dengan `job`; pantau di `GET /api/jobs/<id>`.

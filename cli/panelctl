@@ -9,6 +9,7 @@ Keluaran selalu JSON (mudah dibaca agen). Kode keluar: 0 sukses, 1 ditolak/gagal
 Token dibuat di panel (Pengaturan > Token API) atau di Mac: panel token create <user> --name N --scope S.
 Tingkat token: read (GET saja), operate (ubah, tanpa aksi yang butuh verifikasi ulang), full (juga hapus/config/pasang;
 penghapusan wajib --confirm <nama>).
+Agen yang mengenal MCP: `panelctl mcp` (lihat bab "API dan agen AI" di panduan).
 """
 
 import argparse
@@ -67,6 +68,13 @@ def find_ca():
 
 
 def load_token(arg):
+    tok = read_token(arg)
+    if not re.fullmatch(r"mpt_[A-Za-z0-9_-]{16,96}", tok):  # what the panel accepts; http.client answers a line break with an error that shows the token
+        die("ini bukan token MacPanel (mpt_...), atau ada teks lain di dekatnya; salin ulang tokennya saja", 2)
+    return tok
+
+
+def read_token(arg):
     if arg:
         return arg
     if os.environ.get("PANEL_TOKEN"):
@@ -144,6 +152,18 @@ def emit(code, obj):
     sys.exit(0 if 200 <= code < 300 else 1)
 
 
+def serve_mcp(args):
+    if args.token:  # this process lives for hours, and every program on the computer can read its arguments
+        die("mcp tidak menerima --token; simpan token di ~/.config/macpanel/token (chmod 600) atau set PANEL_TOKEN", 2)
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    try:
+        import panelmcp
+    except ImportError:
+        die("panelmcp.py tidak ada di samping panelctl; salin keduanya dari folder cli MacPanel", 2)
+    panelmcp.main(Client(args.url, load_token(None), find_ca()))
+    sys.exit(0)
+
+
 def main():
     ap = argparse.ArgumentParser(prog="panelctl", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", default=os.environ.get("PANEL_URL") or default_url())
@@ -199,6 +219,7 @@ def main():
     a.add_argument("--range", choices=["1h", "24h", "7d"], default="1h")
     a = sp.add_parser("hw", help="suhu, kipas, daya, tekanan memori, SSD, perkiraan disk penuh")
     a.add_argument("--range", choices=["1h", "24h", "7d"], default="1h")
+    sp.add_parser("mcp", help="server MCP lewat stdin/stdout, untuk agen AI seperti Claude Code dan Hermes")
     for nm, hp in (("audit", "riwayat aksi (terbaru dulu)"), ("jobs", "riwayat job (terbaru dulu)")):
         a = sp.add_parser(nm, help=hp)
         a.add_argument("--limit", type=int, default=25, help="baris per halaman, 1-200 (bawaan 25)")
@@ -206,6 +227,8 @@ def main():
         a.add_argument("-q", "--query", help="cari teks")
     args = ap.parse_args()
 
+    if args.cmd == "mcp":
+        serve_mcp(args)
     c = Client(args.url, load_token(args.token), find_ca())
     W = args.wait
     cmd = args.cmd

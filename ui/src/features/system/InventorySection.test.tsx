@@ -61,7 +61,7 @@ describe("tab Paket", () => {
     await waitFor(() => expect(jobDone).toBeTruthy());
     act(() => jobDone!({ status }));
     expect(screen.getByText(text)).toBeTruthy();
-    await waitFor(() => expect(gets.at(-1)).toBe("/api/updates/inventory?fresh=1"));
+    await waitFor(() => expect(gets.filter((u) => u === "/api/updates/inventory")).toHaveLength(2)); // the server has taken it out, nobody waits for a new check
   });
 
   it("opens on directly installed packages, 10 per page; libraries are under All", async () => {

@@ -17,6 +17,7 @@ import { QueueTab } from "./QueueTab";
 import { AuthUsers } from "./AuthUsers";
 import { EnvEditor } from "./EnvEditor";
 import { Traffic } from "./Traffic";
+import { Uptime } from "./Uptime";
 import { SitePages } from "./SitePages";
 import { MissingSite } from "./MissingSite";
 import { useRefocus } from "../ui/useRefocus";
@@ -121,6 +122,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       {!missing && (
         <TabPanel id={tab}>
           {tab === "umum" && <SiteSummary name={name} saved={saves} />}
+          {tab === "umum" && <Uptime name={name} />}
           {tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
             <State loading={settings.loading && !settings.data} error={settings.error} stale={!!settings.data} onRetry={settings.reload}>
               {settings.data &&

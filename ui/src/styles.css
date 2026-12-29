@@ -1693,6 +1693,17 @@ html { text-size-adjust: 100%; }
 /* 90 days are always 13 weeks: the last column carries a date that is wider than the column, so it ends at the edge of the chart instead of outside the card. */
 @container main (max-width: 800px) { .cols li:nth-child(13):last-child .cols-x { align-self: flex-end; } }
 @container main (max-width: 460px) { .cols li:first-child:nth-last-child(13) ~ li:nth-child(11) .cols-x { visibility: hidden; } }
+/* Uptime of a site, readable without color: an answered column is solid, failures are striped and stick out above it, and of a time that was not recorded only a
+   low line is left. --f: the height of the failures (Uptime.tsx). */
+.up-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .up-kpis > div { display: flex; flex-direction: column; justify-content: space-between; }
+.up-cols { height: 88px; } .up-cols.up-many { gap: 1px; }
+.up-bar { --f: 40%; position: relative; flex: 1; } .up-bar::before { content: ""; position: absolute; inset: 10px 0 0; border-radius: 2px; background: var(--ok); }
+.up-bad::before { top: calc(var(--f) + 2px); }
+.up-bad::after { content: ""; position: absolute; inset: 0 0 auto; height: var(--f); background: repeating-linear-gradient(var(--bad) 0 4px, transparent 4px 6px); }
+.up-none::before { top: auto; height: 3px; border-radius: 0; background: var(--muted); }
+.up-legend li { align-items: flex-end; } .up-legend .up-bar { flex: none; width: 8px; height: 28px; }
+.up-row > :first-child { flex: 1 1 220px; min-width: 0; }
+@container main (max-width: 640px) { .kpis.up-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .waf-sum { column-gap: var(--s5); } /* the numbers at the end of the left column must not touch the names of the right one */
 .waf-hit > :first-child { flex: 1 1 320px; } .waf-hit .btn { flex: none; }
 .waf-site > .row { flex: 1 1 160px; }

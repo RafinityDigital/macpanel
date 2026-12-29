@@ -51,7 +51,7 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 
 **Access and automation**
 - **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log. Roles: admin, operator (only the sites and databases you pick) and read-only.
-- **Automation:** scoped API tokens (read / operate / full) and the `panelctl` CLI for scripts and AI agents.
+- **Automation:** scoped API tokens (read / operate / full), the `panelctl` CLI for scripts, and an MCP server (`panelctl mcp`) for AI agents such as Claude Code, with a fixed set of tools per token level and none that deletes, restores or shows credentials.
 - **Interface:** Indonesian and English. Six styles, each light and dark, with your own accent color: Studio (the default), Konsol, Repo, Mainframe, Terakota and Laut Malam. Global search (Ctrl K), works down to 320 px, usable by keyboard.
 
 ## How it is built
@@ -106,7 +106,7 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
-- The panel is a LaunchAgent, so it starts when you log in to the Mac. With FileVault on, nothing runs after a restart until someone logs in.
+- The panel is a LaunchAgent, so the panel, sites and databases start when you log in at the Mac's screen, not at boot. With FileVault on, the disk has to be unlocked first: at the screen, or on macOS 26 and later also over SSH from the home network. The steps are in the guide, under "The Mac is unreachable after a restart".
 - Job logs are translated when the panel shows them; the original output and the help of `lab` and `panelctl` are in Indonesian.
 - Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email or webhook.
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.

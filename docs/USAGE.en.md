@@ -234,7 +234,7 @@ To open the panel like an app, open `https://panel.lab` in Safari, press **Share
 Click a site name to open its tabs:
 | Tab | Purpose |
 |---|---|
-| General | PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
+| General | Uptime of the site (see below), PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
 | Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the Tailscale restriction does not stop Funnel traffic |
 | Access | Basic auth users and IP limits |
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
@@ -267,6 +267,17 @@ The **Queue** tab is there for Laravel sites:
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 
 A configuration that fails `nginx -t` is not applied.
+
+## Uptime of a site
+The panel checks every site once a minute and records whether it answered. The result is in the **Uptime** card on the General tab, for the last 24 hours, 7 days, 30 days, or 90 days. There is nothing to turn on, and the records are kept for 90 days.
+
+- A site counts as **down** when it does not answer or returns a 5xx error, which is also what down means in the list of sites and in Alerts. A 4xx error, for example a site that asks for a password, still counts as up.
+- An **outage** starts after two failed checks in a row, and its start time is the first failure. A single failure, for example while nginx reloads, only lowers the percentage.
+- The percentage is rounded down, so 100% means that not one check failed.
+- **Not recorded** means that there was no check: the Mac or the panel was off, the site was paused or in maintenance mode, or it was waiting for a Docker that is stopped. That time counts neither as up nor as down, and an outage that was going on ends at its last check.
+- A full column means that the site always answered, a striped part on top of it means that some checks failed, and a thin line at the bottom means not recorded. Point at a column to see its numbers.
+- What is checked is the front page of the site, from this Mac itself. A broken internet connection, DNS, or Tailscale does not show here. These checks are not counted in Traffic, Analytics, or the WAF.
+- Deleting a site deletes its records too.
 
 ## Cloning a site
 **Clone** copies the project folder (without `.git`, `node_modules`, and logs) to a new site with a separate new database. Tick **Also copy the database contents** if you need the data too.
@@ -755,6 +766,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 - **Mark as read** takes the alert out of the list and out of the Overview, for your account only. It moves to **Already read** below the list until the problem is solved, and shows as new again if it gets worse or returns after 10 minutes.
 - Important problems you have read are still mentioned in one line on the Overview until they are solved. Services that are down still count in the headline as well.
 - **History** records when alerts appeared and were resolved, for 30 days. Click one that is still active to open its page. An admin can **Clear history**; active alerts are not deleted.
+- How often one site was down, up to 90 days back, is in the **Uptime** card on the page of that site (see the Website chapter).
 - Closing a disk image or releasing a disk from the panel raises no alert.
 
 ### What raises an alert
@@ -807,7 +819,7 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
 
 ### Weekly summary
-The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical security holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, the number of site outages and the longest one (only when there were any), free disk space, waiting updates, packages with critical security holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
 
 - It is off by default. Pick the day and the hour, then turn it on.
 - **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.
@@ -940,7 +952,13 @@ From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to r
 ## Updates
 The **Updates** page has three tabs: **Available**, **Package security**, and **Support dates**.
 
-The **Available** tab shows everything that can be updated, with filters named like the side menu:
+The **Available** tab shows the result of the last check at once, with its time, also after a restart of the panel. When that result is older than 30 minutes, or packages have just changed, a new check runs in the background and the list replaces itself. The dialog, search, and filter you are using do not change.
+
+- A package that was just installed leaves the list right away.
+- A package whose state is not certain, for example because it was just unlocked, can be installed only after the next check is done.
+- **Check again** waits for the new result. When a check fails, the old list stays and the page says so.
+
+Everything that can be updated is divided over filters named like the side menu:
 
 | Filter | Contents | How to update |
 |---|---|---|
@@ -1004,7 +1022,7 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 - **Backup.** Without a recent successful backup (36 hours for daily backups, longer to match your backup schedule) nothing is installed; you are only told.
 - **Failure.** If one tool fails, the rest is not continued and installs stop until you press **I checked it, continue**. Homebrew has no way back to the old version, so the panel does not promise one.
 - **One job at a time.** While a backup, a panel job or Homebrew is working, or a service has a problem, the run is postponed.
-- **The Mac was off.** A missed run is caught up once, about five minutes after you log in, no matter how many were missed. With FileVault nothing runs before you log in: after a power cut the Mac waits at the login screen and catches up only after that. After sleep, it catches up once the Mac wakes.
+- **The Mac was off.** A missed run is caught up once, about five minutes after you log in, no matter how many were missed. After a power cut the Mac waits at the login screen and catches up only after that login, also when the FileVault disk was already unlocked over SSH (see **The Mac is unreachable after a restart**). After sleep, it catches up once the Mac wakes.
 - **No internet.** It tries again every 15 minutes for about 12 hours of awake time, then waits for the next scheduled run.
 - **Notifications.** One summary per run through phone notifications if you turned them on, whatever alert level is chosen there. The same updates are not reported twice.
 
@@ -1161,7 +1179,7 @@ The rest of this menu:
 - **Recent visitors** shows the addresses that really opened your sites in the last 24 hours, with a **Block** button. Use this list instead of a page like whoer.net: there you may be seen with an IPv4 address while you reach your site over IPv6. Through `.lab` the address is the Tailscale address of the device.
 - For a visitor with an IPv6 address, the **Block** button offers its /64 range first, because a device often changes its address inside it. When you type an address on the **Block list** tab yourself, only that address is blocked; write the range if you need it, for example `2001:db8:1:2::/64`. Addresses of a VPN such as WARP are shared and change, so blocking one does not keep somebody out for good.
 - **Not covered** means that a site has nginx settings of its own and is missed by the WAF. Press **Cover them**: one line is added to its settings, nginx checks it, and a copy of the old settings is kept.
-- **The old WAF settings were damaged** appears when the settings file cannot be read, for example after an editing mistake. A copy is kept at the address given there. Fill in the block list and the settings per site again; the message goes away once you add something to the list or press **Close**.
+- **The old WAF settings were damaged** appears when the settings file, or a part of it, cannot be read, for example after an editing mistake. The parts that are still right stay in use, and a copy of the old file is kept at the address given there. Check the block list and the settings per site, and fill in what is missing; the message goes away once you add something to the list or press **Close**.
 - **Find a request number** (**Summary** tab): a visitor who is refused sees a number on the page. Enter it here to see the address, the page and the reason. A number can be found for as long as the raw log is kept.
 - Through public access, the IP that is looked at is the visitor's real one.
 - The panel is left out, so that you cannot lock yourself out.
@@ -1712,16 +1730,33 @@ Only clients that use the root account are affected. Update the connection in th
 Open **System > Proxy**. If it says the internet is on hold, strict mode is holding traffic because the connection does not answer: reconnect, choose another connection, or turn the **Proxy** switch off. If the panel cannot be opened and the **All apps** coverage is on, run this in Terminal on the Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`.
 
 ## The Mac is unreachable after a restart
-The panel, sites, and databases start after you log in on the Mac, not when it powers on. With FileVault on, Tailscale also starts only after the disk is unlocked, normally at the Mac's screen. So do not restart the Mac while you are away from it.
+The panel, sites, and databases start only after you log in at the Mac's screen, not when it powers on. With FileVault on, the disk is still locked as well. Until it is unlocked, Tailscale does not run.
 
-Without FileVault, Tailscale installed with `lab tailscale install` runs as soon as the Mac starts. You can still sign in over SSH, but the panel keeps waiting for the login.
+**FileVault on, macOS 26 or later.** The disk can be unlocked over SSH when **Remote Login** is on and the Mac has a network connection:
+
+1. Use a device on the same home network. If you are away, first sign in to another device at home that you can reach. The Tailscale address and name of this Mac do not work yet.
+2. Run `ssh <account>@<home IP of the Mac>` and enter the password of the Mac account. At this stage only the password is accepted, even if SSH on your Mac normally accepts keys only.
+3. The connection drops briefly because the disk is being unlocked. After that SSH works as usual, and so does Tailscale installed with `lab tailscale install`.
+4. Connect to the Mac with **Screen Sharing** and log in at its screen. Only now do the panel, sites, and databases start.
+
+Prepare this and try it once while you are still near the Mac:
+
+- Turn on **Remote Login** and **Screen Sharing** in **System Settings > General > Sharing**.
+- Give the Mac a fixed home IP in your router. Write down that IP and the account name.
+- Restart the Mac, then follow the steps above from another device. If it does not work, you can still log in at the screen itself.
+
+Apple explains this in `man apple_ssh_and_filevault` and [Managing FileVault in macOS](https://support.apple.com/en-gb/guide/security/sec8447f5049/web).
+
+**FileVault on, macOS before 26.** The disk can only be unlocked at the Mac's screen. Do not restart the Mac while you are away from it.
+
+**Without FileVault.** SSH and Tailscale installed with `lab tailscale install` run as soon as the Mac starts. The panel keeps waiting for the login at the screen, which you can do through **Screen Sharing**.
 
 ## An agent or script gets 401/403 from the API
 Check the token with `panelctl whoami`. 401: the token is wrong, expired, or revoked (create a new one in Settings). 403 "this action needs a 'full' level token": the action requires a `full` token. 403 "not available through an API token": that route is intentionally closed to tokens.
 
 # API and AI agents
 
-Almost everything you can do in the panel is also available through the API, so scripts or AI agents can control the panel. What is deliberately closed is listed below. There are two routes: the `panelctl` command and direct HTTP.
+Almost everything you can do in the panel is also available through the API, so scripts or AI agents can control the panel. What is deliberately closed is listed below. There are three routes: the `panelctl` command, MCP for AI agents, and direct HTTP.
 
 ## API tokens
 Create them in **Settings > API tokens** (requires re-entering your password), or in Terminal on this Mac:
@@ -1771,6 +1806,7 @@ panelctl settings | set --name "..." --theme dark
 panelctl get /api/...       panelctl post /api/... '{"key":"value"}'
 panelctl job <id>                    # status of one job
 panelctl --wait ...         # wait for the background action to finish
+panelctl mcp                # MCP server for AI agents (see below)
 ```
 Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, and 2 on wrong usage. Configuration:
 - `PANEL_URL` (default: this Mac's domain suffix, e.g. `https://panel.lab`; on another computer, set it yourself if the suffix is not `.lab`)
@@ -1778,6 +1814,49 @@ Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, a
 - `PANEL_CA`: the local CA file, if the device does not yet trust it (mkcert is detected automatically)
 
 From another computer, these commands work only if that device is on the same private network and can resolve `panel.lab`.
+
+## AI agents through MCP
+Agents that know MCP (Model Context Protocol), such as Claude Code and Hermes, can use the panel through `panelctl mcp`. The agent gets a fixed list of tools, not free access to the API. No port is opened: the agent starts the command itself, and the command uses the API with your token.
+
+1. Create a token of level `read` in **Settings > API tokens**.
+2. Save the token on this Mac. Run the following in Terminal, paste the token, then press Enter. The token is not shown and does not end up in the Terminal history:
+```
+mkdir -p ~/.config/macpanel
+read -rs T; (umask 077; echo "$T" > ~/.config/macpanel/token); chmod 600 ~/.config/macpanel/token; unset T
+```
+3. Connect the agent:
+```
+claude mcp add --scope user macpanel -- /opt/homebrew/bin/panelctl mcp
+hermes mcp add macpanel -- /opt/homebrew/bin/panelctl mcp
+```
+For other agents, fill in their MCP configuration:
+```
+{"mcpServers": {"macpanel": {"command": "/opt/homebrew/bin/panelctl", "args": ["mcp"]}}}
+```
+Do not write the token in the agent's configuration. After replacing the token, reconnect the agent. Do the same when the panel could not be reached while the agent started, because then only the tools of level `read` are shown.
+
+| Token level | Tools the agent sees |
+|---|---|
+| `read` | `whoami`, `get_system`, `list_alerts`, `list_sites`, `get_site`, `get_site_logs`, `get_site_deploys`, `list_databases`, `list_services`, `list_tasks`, `list_backups`, `list_updates`, `get_waf_status`, `get_job` |
+| `operate` | Everything above, plus `add_site`, `resume_site`, `create_database`, `dump_database`, `start_service` |
+| `full` | Everything above, plus `pause_site`, `deploy_site`, `stop_service`, `run_backup`, `get_task_runs`. `get_site_logs` also reads app and PHP logs |
+
+- Pausing a site, deploying, and stopping or restarting a service must include `confirm` with the same name.
+- **On purpose there is no tool for**: deleting, restoring, installing updates, changing the firewall, access or the WAF, opening a site to the public, and reading `.env` or credentials. The password of a new database is not given to the agent; see it under **Databases**, the **Access** button.
+- Deploys and backups run in the background. The agent follows them with `get_job`.
+
+### How much to trust an agent
+Start with `read`, and go higher only when you need it.
+- **What limits an agent is the level of the token, not the list of tools.** An agent that may run commands on this Mac can also read the token file and use `panelctl` for everything that token allows. With a `full` token that includes deleting sites and databases.
+- Log lines are written by visitors and can hold sentences that try to give the agent orders. The tools mark them as data, but an agent can still be fooled. So let the agent ask before it uses `pause_site`, `stop_service` and `deploy_site`.
+- Every change is logged in Activity with the token name. Give each agent its own token, so that you can see who did what and revoke them one by one.
+
+### From another computer
+An agent on another computer can run `panelctl mcp` on this Mac over SSH. The token stays on this Mac, and nothing has to be installed on that computer:
+```
+claude mcp add --scope user macpanel -- ssh mac /opt/homebrew/bin/panelctl mcp
+```
+`mac` is the name of this Mac in `~/.ssh/config` on that computer. SSH has to sign in with a key, without asking anything; try `ssh mac /opt/homebrew/bin/panelctl whoami` first. Write the full path, because over SSH Homebrew commands are not found by their short name.
 
 ## Direct HTTP
 Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field names the token level a route needs. When `min_actions` is present, that level covers only the actions listed there (for site logs: the `kind` values); the rest of the route needs `full`. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.

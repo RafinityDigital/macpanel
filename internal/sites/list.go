@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
@@ -75,7 +76,97 @@ func probeSite(a *core.App, host string) (int, int) {
 	return code, int(time.Since(start).Milliseconds())
 }
 
+// Failing is what "down" means on the Website page, in the alerts and in the history. probed: without a check HTTP 0 says nothing.
+func (s *SiteRow) Failing(probed bool) bool {
+	return s.Enabled && (s.HTTP == 0 && probed || s.HTTP >= 500)
+}
+
+// Project: the Docker project that this site forwards to, by the port it publishes ("" = none).
+func (s *SiteRow) Project(owners map[string]string) string {
+	if s.Mode != "proxy" {
+		return ""
+	}
+	return owners[s.Target]
+}
+
+// probe: one check of a site. at is zero when it says nothing about a moment.
+type probe struct {
+	code, ms int
+	at       time.Time
+}
+
+type probeCache struct {
+	mu   sync.Mutex
+	last map[string]probe                          // by host
+	ask  func(a *core.App, host string) (int, int) // nil = probeSite; a test that runs hundreds of rounds needs no network
+}
+
+const (
+	probeFresh = 30 * time.Second
+	probeMax   = 10 * time.Second // longer than the limits in probeSite: the Mac slept in the middle of it
+)
+
+// between is the time on the clock of the wall, which goes on while the Mac sleeps.
+func between(from, to time.Time) time.Duration { return to.Round(0).Sub(from.Round(0)) }
+
+// probeAll checks the active sites, at most limit at the same time, and gives one result per row. A result that is younger than fresh is used again.
+func probeAll(ctx context.Context, a *core.App, rows []SiteRow, fresh time.Duration, limit int) []probe {
+	out, c := make([]probe, len(rows)), core.Local[probeCache](a, "probes")
+	if a.ProbeAddr == "" {
+		return out
+	}
+	ask := c.ask
+	if ask == nil {
+		ask = probeSite
+	}
+	var wg sync.WaitGroup
+	room := make(chan struct{}, max(limit, 1))
+	for i, s := range rows {
+		if !s.Enabled {
+			continue
+		}
+		c.mu.Lock()
+		old, ok := c.last[s.Host]
+		c.mu.Unlock()
+		if age := between(old.at, a.Now()); ok && !old.at.IsZero() && age >= 0 && age < fresh {
+			out[i] = old
+			continue
+		}
+		room <- struct{}{}
+		if ctx.Err() != nil {
+			break
+		}
+		wg.Add(1)
+		go func() {
+			defer func() { <-room; wg.Done() }()
+			p := probe{at: a.Now()}
+			p.code, p.ms = ask(a, s.Host)
+			if took := between(p.at, a.Now()); took < 0 || took > probeMax {
+				p.at = time.Time{}
+			}
+			out[i] = p
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if c.last == nil {
+				c.last = map[string]probe{}
+			}
+			c.last[s.Host] = p
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
 func ListSiteRows(a *core.App) []SiteRow {
+	rows := siteRows(a)
+	for i, p := range probeAll(context.Background(), a, rows, 0, len(rows)) {
+		rows[i].HTTP, rows[i].MS = p.code, p.ms
+	}
+	return rows
+}
+
+// siteRows: every site, by name, without a check.
+func siteRows(a *core.App) []SiteRow {
 	base := listSites(a)
 	rows := make([]SiteRow, 0, len(base)+2)
 	active := map[string]bool{}
@@ -94,24 +185,13 @@ func ListSiteRows(a *core.App) []SiteRow {
 		rows = append(rows, SiteRow{SiteInfo: siteInfo(a, name, string(b)), Enabled: false})
 	}
 	pages := readPages(a)
-	var wg sync.WaitGroup
 	for i := range rows {
-		i := i
 		rows[i].Maint = pages[rows[i].Name].Maint
 		if fi, err := os.Stat(a.SiteFile(rows[i].Name)); err == nil {
 			rows[i].Created = fi.ModTime().Unix()
 		}
 		rows[i].SSLDays = sslDays(a, rows[i].Host)
-		if !rows[i].Enabled || a.ProbeAddr == "" {
-			continue
-		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			rows[i].HTTP, rows[i].MS = probeSite(a, rows[i].Host)
-		}()
 	}
-	wg.Wait()
 	sortSiteRows(rows)
 	return rows
 }
@@ -272,6 +352,7 @@ func forget(a *core.App, name string) {
 	a.Store.DeleteHook(name)
 	_ = a.Store.RemoveTraffic(name, a.Now().Unix())
 	a.Store.ForgetSiteAccess(name)
+	forgetUptime(a, name)
 	_ = os.Remove(AuthFile(a, name))
 }
 

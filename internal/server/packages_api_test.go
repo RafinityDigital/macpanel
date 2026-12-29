@@ -105,8 +105,9 @@ func TestPackageRemoveNeedsConfirmAndStepUp(t *testing.T) {
 		}
 	}
 	o.GetJSON("/api/updates/inventory")
+	o.App.BG.Wait() // the page has its answer; the list is read again behind it
 	if strings.Count(o.Calls(), "[update][inventory]") != n+1 {
-		t.Fatal("the inventory cache should be dropped after removing a package")
+		t.Fatal("the inventory should be read again after removing a package")
 	}
 	au := o.Do("GET", "/api/audit", "", o.Cookie, "", nil).Body.String()
 	if !strings.Contains(au, "pkg_remove") || !strings.Contains(au, "bruno (cask)") {

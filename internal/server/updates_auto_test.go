@@ -49,8 +49,9 @@ func TestUpdateListIsFreshAfterAnUpdateJob(t *testing.T) {
 	n := strings.Count(o.Calls(), "[update][check]")
 	o.WaitJob(id)
 	o.GetJSON("/api/updates")
+	o.App.BG.Wait() // the page has its answer; the check runs behind it
 	if strings.Count(o.Calls(), "[update][check]") != n+1 {
-		t.Fatal("the old list is still used after the update finished")
+		t.Fatal("the old list still counts as new after the update finished")
 	}
 }
 

@@ -478,7 +478,7 @@ def test_a_damaged_settings_file_is_read_as_nothing(ng):
     waf.DIR.mkdir()
     for bad in ('{"pages": 3}', '{"pages": {"a;b": {"maint": true}, "toko": 5, "blog": {"maint": "ya", "note": 7, "html": {"404": 5, "200": "<p>", "403": "x"}}}}'):
         waf.STATE.write_text(bad)
-        assert waf.load()["pages"] in ({}, {"blog": {"maint": False, "note": "7", "html": {}}})
+        assert waf.load()["pages"] in ({}, {"blog": {"maint": False, "note": "", "html": {}}})
 
 
 def test_the_font_and_the_words_of_every_page(ng):

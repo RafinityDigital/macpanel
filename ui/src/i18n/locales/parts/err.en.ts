@@ -356,6 +356,7 @@ const err: Record<string, string> = {
   "err.redis.refused": "redis-cli failed: {detail}",
   "err.redis.key_missing": "the key does not exist",
   "err.traffic.days": "days: 1, 7, 30, 90 or 365",
+  "err.sites.uptime_days": "days: 1, 7, 30 or 90",
   "err.traffic.unreadable": "could not read the statistics",
   "err.traffic.waf_unreadable": "could not read the WAF settings",
   "err.traffic.mode": "WAF mode: log, block or off",

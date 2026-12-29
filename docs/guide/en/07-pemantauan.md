@@ -71,6 +71,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 - **Mark as read** takes the alert out of the list and out of the Overview, for your account only. It moves to **Already read** below the list until the problem is solved, and shows as new again if it gets worse or returns after 10 minutes.
 - Important problems you have read are still mentioned in one line on the Overview until they are solved. Services that are down still count in the headline as well.
 - **History** records when alerts appeared and were resolved, for 30 days. Click one that is still active to open its page. An admin can **Clear history**; active alerts are not deleted.
+- How often one site was down, up to 90 days back, is in the **Uptime** card on the page of that site (see the Website chapter).
 - Closing a disk image or releasing a disk from the panel raises no alert.
 
 ### What raises an alert
@@ -123,7 +124,7 @@ The **Telegram** card in Settings sends the same alerts through a Telegram bot o
 The token is stored encrypted and is not shown again. The level and language of the messages follow the Phone notifications card. Use a bot of its own for the panel: a bot that another program already uses cannot look for chats.
 
 ### Weekly summary
-The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, free disk space, waiting updates, packages with critical security holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
+The **Weekly summary** card in Settings sends one message a week through ntfy and Telegram, whichever is on: the number of alerts, the age of the last backup and the result of the restore test, sites that had problems, the number of site outages and the longest one (only when there were any), free disk space, waiting updates, packages with critical security holes, versions that are no longer supported, sites that are open to the internet without a time limit, and repositories with commits that have waited too long. It also arrives when all is well, so a message that does not come is a reason to check on the Mac.
 
 - It is off by default. Pick the day and the hour, then turn it on.
 - **Preview** shows the message as it is now without sending it. **Send now** sends it outside the schedule.
@@ -256,7 +257,13 @@ From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to r
 ## Updates
 The **Updates** page has three tabs: **Available**, **Package security**, and **Support dates**.
 
-The **Available** tab shows everything that can be updated, with filters named like the side menu:
+The **Available** tab shows the result of the last check at once, with its time, also after a restart of the panel. When that result is older than 30 minutes, or packages have just changed, a new check runs in the background and the list replaces itself. The dialog, search, and filter you are using do not change.
+
+- A package that was just installed leaves the list right away.
+- A package whose state is not certain, for example because it was just unlocked, can be installed only after the next check is done.
+- **Check again** waits for the new result. When a check fails, the old list stays and the page says so.
+
+Everything that can be updated is divided over filters named like the side menu:
 
 | Filter | Contents | How to update |
 |---|---|---|
@@ -320,7 +327,7 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 - **Backup.** Without a recent successful backup (36 hours for daily backups, longer to match your backup schedule) nothing is installed; you are only told.
 - **Failure.** If one tool fails, the rest is not continued and installs stop until you press **I checked it, continue**. Homebrew has no way back to the old version, so the panel does not promise one.
 - **One job at a time.** While a backup, a panel job or Homebrew is working, or a service has a problem, the run is postponed.
-- **The Mac was off.** A missed run is caught up once, about five minutes after you log in, no matter how many were missed. With FileVault nothing runs before you log in: after a power cut the Mac waits at the login screen and catches up only after that. After sleep, it catches up once the Mac wakes.
+- **The Mac was off.** A missed run is caught up once, about five minutes after you log in, no matter how many were missed. After a power cut the Mac waits at the login screen and catches up only after that login, also when the FileVault disk was already unlocked over SSH (see **The Mac is unreachable after a restart**). After sleep, it catches up once the Mac wakes.
 - **No internet.** It tries again every 15 minutes for about 12 hours of awake time, then waits for the next scheduled run.
 - **Notifications.** One summary per run through phone notifications if you turned them on, whatever alert level is chosen there. The same updates are not reported twice.
 

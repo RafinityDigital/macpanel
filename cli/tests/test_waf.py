@@ -216,6 +216,126 @@ def test_a_damaged_settings_file_is_reported_until_the_list_is_filled_again(ng, 
     assert told(capsys) == "" and len(waf.load()["blocks"]) == 2
 
 
+WRONG = [None, True, 5, 1.5, float("inf"), "teks", "", ["toko"], [], [[]], {"a": 1}, {}, "\ud800", 10**30]
+
+
+def settings():
+    """Every part, with two entries where there can be more."""
+    return {
+        "sites": {"toko": {"mode": "block", "rate": 10, "login": True}, "blog": {"mode": "off", "rate": 0, "login": False}},
+        "ips": [{"ip": "203.0.113.7", "act": "deny", "sites": ["toko"], "note": "pemindai", "at": 5}, {"ip": "198.51.100.0/24", "act": "allow", "sites": [], "note": "", "at": 6}],
+        "blocks": [{**waf.block("country", "ID", True), "sites": ["toko"], "note": "a", "at": 7}, {**waf.block("ua", "AhrefsBot"), "sites": [], "note": "", "at": 8}],
+        "pages": {"toko": {"maint": True, "note": "nanti", "html": {"404": "<p>x</p>", "503": "<p>y</p>"}}, "blog": {"maint": False, "note": "", "html": {}}},
+        "damaged": "",
+    }
+
+
+def places(v, path=()):
+    """The path of every value in the settings, the whole file first."""
+    yield path
+    for k, x in v.items() if isinstance(v, dict) else enumerate(v) if isinstance(v, list) else ():
+        yield from places(x, (*path, k))
+
+
+def without_place(v, path):
+    """What else has to survive when the value at this path is wrong: everything next to it."""
+    return {p: x for p, x in leaves(v).items() if p[: len(path)] != path}
+
+
+def leaves(v, path=()):
+    if isinstance(v, (dict, list)):
+        return {p: x for k, y in (v.items() if isinstance(v, dict) else enumerate(v)) for p, x in leaves(y, (*path, k)).items()}
+    return {path: v}
+
+
+def named(s):
+    """Lists by their own name, so that an entry that is gone does not move the others."""
+    return {**s, "ips": {x["ip"]: x for x in s["ips"]}, "blocks": {x["value"]: x for x in s["blocks"]}}
+
+
+NAMES = {"ips": ["203.0.113.7", "198.51.100.0/24"], "blocks": ["ID", "AhrefsBot"]}
+WHOLE = ("ip", "act", "sites", "kind", "value")  # without one of these an entry says nothing that can be used
+SPOTS = list(places(settings()))
+
+
+@pytest.mark.parametrize("path", SPOTS, ids=lambda p: ".".join(map(str, p)) or "the file")
+def test_a_value_of_the_wrong_kind_costs_only_itself(ng, capsys, path):
+    """`"ips": 5` stopped `lab waf status` with a TypeError, and with that the whole page."""
+    waf.DIR.mkdir()
+    good = settings()
+    old = good
+    for k in path:
+        old = old[k]
+    for n, bad in enumerate(WRONG):
+        if type(bad) is type(old) and not (isinstance(bad, str) and bad == "\ud800"):
+            continue
+        d = settings()
+        if path:
+            at = d
+            for k in path[:-1]:
+                at = at[k]
+            at[path[-1]] = bad
+        else:
+            d = bad
+        text = json.dumps(d)
+        waf.STATE.write_text(text)
+        os.utime(waf.STATE, (1798131600 + n, 1798131600 + n))
+        s, copy = waf.load(), told(capsys)
+        assert copy or path[-1:] == ("id",), f"{path} = {bad!r} is not reported"  # the id is worked out again
+        if copy:
+            assert Path(copy).read_text() == text and waf.STATE.read_text() == text
+        spot = path
+        if path and path[0] in NAMES and len(path) > 1:
+            spot = (path[0], NAMES[path[0]][path[1]], *path[2:])
+            spot = spot[:2] if len(path) > 2 and path[2] in WHOLE else spot
+        have = leaves(named(s))
+        for p, x in without_place(named(good), spot).items():
+            assert p == ("damaged",) or have.get(p) == x, f"{path} = {bad!r}: {p} was lost"
+        conf = waf.http_conf(s)
+        assert "teks" not in conf and "None" not in conf and "{'" not in conf and "['" not in conf
+        conf.encode()
+        waf.install()
+        assert waf.read()[1] is False, "the file is whole again after the next change"
+        for f in ng.guard.glob("guard.json*"):
+            f.unlink()
+
+
+@pytest.mark.parametrize(
+    "bad", [{"sites": ["toko", 7]}, {"sites": "toko"}, {"sites": {"toko": 1}}, {"sites": None}, {"act": "lain"}, {"ip": "203.0.113.7;"}, {"ip": 3405803783}, {"note": ["a"]}, {"at": -1}, {"at": 1e999}]
+)
+def test_an_entry_with_a_wrong_part_never_blocks_more(ng, bad):
+    waf.DIR.mkdir()
+    waf.STATE.write_text(json.dumps({"ips": [{"ip": "203.0.113.7", "act": "allow", "sites": ["toko"], "note": "a", "at": 5} | bad]}))
+    got = waf.load()["ips"]
+    assert got in ([], [{"ip": "203.0.113.7", "act": "allow", "sites": ["toko"], "note": "" if "note" in bad else "a", "at": 0 if "at" in bad else 5}])
+    assert bool(got) == (bad == {"sites": ["toko", 7]} or "note" in bad or "at" in bad)
+
+
+@pytest.mark.parametrize("bad", [{"value": 12345}, {"value": True}, {"value": ["AhrefsBot"]}, {"kind": ["ua"]}, {"kind": "lain"}, {"act": 1}, {"value": "a\nb"}])
+def test_a_block_with_a_wrong_part_is_no_block(ng, capsys, bad):
+    waf.DIR.mkdir()
+    waf.STATE.write_text(json.dumps({"blocks": [{"kind": "ua", "value": "AhrefsBot", "act": "deny"} | bad, {"kind": "path", "value": "/admin"}]}))
+    assert [x["value"] for x in waf.load()["blocks"]] == ["/admin"] and told(capsys)
+
+
+def test_a_file_that_is_nested_too_deep_is_damaged_too(ng, capsys):
+    waf.DIR.mkdir()
+    waf.STATE.write_text("[" * 200_000)
+    assert waf.load()["ips"] == [] and told(capsys)
+
+
+def test_what_was_still_good_is_kept_by_the_next_change(ng, capsys):
+    ip("block", "203.0.113.7")
+    rule("ua", "AhrefsBot")
+    d = json.loads(waf.STATE.read_text())
+    waf.STATE.write_text(broken := json.dumps(d | {"blocks": 5}))
+    site("toko", mode="block")
+    assert [x["ip"] for x in waf.load()["ips"]] == ["203.0.113.7"] and "203.0.113.7 deny;" in (ng.guard / "http.conf").read_text()
+    assert Path(told(capsys)).read_text() == broken
+    rule("ua", "AhrefsBot")
+    assert told(capsys) == ""
+
+
 def test_half_a_copy_never_passes_for_the_copy(ng, monkeypatch, capsys):
     ip("block", "203.0.113.7")
     waf.STATE.write_text(broken := waf.STATE.read_text()[:-3])

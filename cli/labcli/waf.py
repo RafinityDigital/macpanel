@@ -54,47 +54,93 @@ LOGIN = r"^POST\|[^?]*/(?:login|log-in|signin|sign-in|masuk|wp-login\.php)/?(?:\
 
 
 def load():
+    s, _ = read()
+    told = s["damaged"]
+    return s | {"damaged": damaged() or (told if COPY_RE.fullmatch(told) and (DIR / told).exists() else "")}
+
+
+def read():
+    """(the settings, whether the file holds something that cannot be used). The file is not trusted: what is wrong becomes empty, and everything next to it stays. An
+    entry without a usable address, value, decision or list of sites goes as a whole: it must not block more than was asked for."""
+    wrong = []
+
+    def want(v, kind):
+        """The value when it is of this kind, otherwise an empty one. A part that is absent never gets here: older versions did not write every part."""
+        if type(v) is kind and not (kind is str and re.search(r"[\ud800-\udfff]", v)):  # half a character, which cannot be written to a file
+            return v
+        wrong.append(v)
+        return kind()
+
+    def one_of(v, allowed):
+        """The value when it is allowed, otherwise the first one."""
+        if type(v) is type(allowed[0]) and v in allowed:
+            return v
+        wrong.append(v)
+        return allowed[0]
+
+    def usable(rows, f):
+        for x in rows:
+            try:
+                yield f(x)
+            except (ValueError, TypeError, KeyError):
+                wrong.append(x)
+
+    def text(x, k):
+        if type(x[k]) is not str:
+            raise ValueError(k)
+        return x[k]
+
+    def act(x, *allowed):
+        if "act" in x and text(x, "act") not in allowed:
+            raise ValueError("act")
+        return x.get("act", "deny")
+
+    def about(x):
+        """Where an entry holds (no names = all sites), its note and its date. ValueError when none of its sites has a usable name: it must not turn into one for all."""
+        sites, at = x.get("sites", []), want(x.get("at", 0), int)
+        if type(sites) is not list:
+            raise ValueError("sites")
+        names_ = sorted({n for n in sites if isinstance(n, str) and SITE_RE.fullmatch(n)})
+        if any(n not in names_ for n in sites):
+            wrong.append(sites)
+        if sites and not names_:
+            raise ValueError("sites")
+        return {"sites": names_, "note": note(want(x.get("note", ""), str)), "at": at if 0 <= at < 10**11 else 0}
+
+    def own_page(code, html):
+        if code not in pages.OWN_CODES or type(html) is not str:
+            raise ValueError(code)
+        return code, pages.own_html(html)
+
+    def by_site(part):
+        for k, v in want(d.get(part, {}), dict).items():
+            if SITE_RE.fullmatch(k) and isinstance(v, dict):
+                yield k, v
+            else:
+                wrong.append(k)
+
     try:
-        d = json.loads(STATE.read_text())
-    except (OSError, ValueError):
+        d = want(json.loads(STATE.read_text()), dict)
+    except OSError:
         d = {}
-    d = d if isinstance(d, dict) else {}
-    sites = {k: v for k, v in (d.get("sites") or {}).items() if SITE_RE.fullmatch(k) and isinstance(v, dict)}
-    clean = {k: {"mode": v.get("mode") if v.get("mode") in MODES else "log", "rate": v.get("rate") if v.get("rate") in RATES else 0, "login": v.get("login") is True} for k, v in sites.items()}
-    ips, blocks = [], []
-    for x in d.get("ips") or []:
-        with contextlib.suppress(ValueError, TypeError, AttributeError, KeyError):
-            ips.append({"ip": address(x["ip"]), "act": "allow" if x.get("act") == "allow" else "deny", **about(x)})
-    for x in d.get("blocks") or []:
-        with contextlib.suppress(ValueError, TypeError, AttributeError, KeyError):
-            blocks.append(block(x["kind"], x["value"], x.get("act") == "only") | about(x))
-    told = str(d.get("damaged") or "")
-    bad = damaged() or (told if COPY_RE.fullmatch(told) and (DIR / told).exists() else "")
-    return {"sites": clean, "ips": settled(ips), "blocks": settled(blocks), "pages": own_pages(d.get("pages")), "damaged": bad}
-
-
-def own_pages(d):
-    """{site: {"maint", "note", "html"}}: the maintenance switch and the owner's own pages."""
-    out = {}
-    for k, v in (d if isinstance(d, dict) else {}).items():
-        if not SITE_RE.fullmatch(k) or not isinstance(v, dict):
-            continue
-        html = {}
-        for code, text in (v.get("html") if isinstance(v.get("html"), dict) else {}).items():
-            with contextlib.suppress(ValueError):
-                if code in pages.OWN_CODES:
-                    html[code] = pages.own_html(text)
-        out[k] = {"maint": v.get("maint") is True, "note": pages.notice(v.get("note")), "html": html}
-    return out
-
-
-def about(x):
-    """Where an entry holds (no names = all sites), its note and its date. ValueError when none of its sites has a usable name: it must not turn into one for all."""
-    sites = x.get("sites") or []
-    names_ = sorted({n for n in sites if isinstance(n, str) and SITE_RE.fullmatch(n)})
-    if sites and not names_:
-        raise ValueError(sites)
-    return {"sites": names_, "note": note(x.get("note")), "at": int(x.get("at") or 0)}
+    except (ValueError, RecursionError) as e:
+        d = {}
+        wrong.append(e)
+    s = {
+        "sites": {k: {"mode": one_of(v.get("mode", "log"), MODES), "rate": one_of(v.get("rate", 0), (0, *RATES)), "login": want(v.get("login", False), bool)} for k, v in by_site("sites")},
+        "ips": settled(usable(want(d.get("ips", []), list), lambda x: {"ip": address(text(x, "ip")), "act": act(x, "deny", "allow"), **about(x)})),
+        "blocks": settled(usable(want(d.get("blocks", []), list), lambda x: block(text(x, "kind"), text(x, "value"), act(x, "deny", "only") == "only") | about(x))),
+        "pages": {
+            k: {
+                "maint": want(v.get("maint", False), bool),
+                "note": pages.notice(want(v.get("note", ""), str)),
+                "html": dict(usable(want(v.get("html", {}), dict).items(), lambda x: own_page(*x))),
+            }
+            for k, v in by_site("pages")
+        },
+        "damaged": want(d.get("damaged", ""), str),
+    }
+    return s, bool(wrong)
 
 
 def block(kind, value, only=False):
@@ -496,12 +542,10 @@ def apply(state, always=False):
 
 
 def damaged():
-    """guard.json is there, but it is no settings file: load() starts from nothing then. Returns the name for a copy of it, with the time of the file, or ""."""
+    """guard.json holds something that read() cannot use, so the next change would lose it. Returns the name for a copy of it, with the time of the file, or ""."""
     with contextlib.suppress(OSError):
-        with contextlib.suppress(ValueError):
-            if isinstance(json.loads(STATE.read_text()), dict):
-                return ""
-        return time.strftime("guard.json.rusak-%Y%m%d-%H%M%S", time.localtime(STATE.stat().st_mtime))
+        if read()[1]:
+            return time.strftime("guard.json.rusak-%Y%m%d-%H%M%S", time.localtime(STATE.stat().st_mtime))
     return ""
 
 
@@ -681,7 +725,7 @@ def status(as_json):
         return
     print("WAF: " + ("on" if on else "off (lab waf install)"))
     if d["damaged"]:
-        print(f"Pengaturan lama rusak dan tidak terbaca. Isi lagi daftar blokirnya; salinan yang lama: {d['damaged']}")
+        print(f"Pengaturan lama rusak, sebagian atau semuanya tidak terbaca. Periksa daftar blokir dan pengaturan per situs; salinan yang lama: {d['damaged']}")
     for x in d["sites"]:
         print(f"{x['name']:40} {x['mode']:6} {str(x['rate']) + '/dtk' if x['rate'] else '-':8} {'login' if x['login'] else '-':6}{'' if x['covered'] else ' belum dijaga: lab waf install'}".rstrip())
     for x in d["ips"]:

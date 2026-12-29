@@ -35,6 +35,8 @@ export interface U {
   homepage?: string;
   /** Panel page for a major version of a runtime/database/service (route id). */
   action_page?: "runtime" | "database" | "aplikasi";
+  /** Something happened to this package after the list was read; it can only be installed from a newer list. */
+  changed?: boolean;
 }
 
 /** Order of the tabs after "All". Libraries come last because they are touched least often. */

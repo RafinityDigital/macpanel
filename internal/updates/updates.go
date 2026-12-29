@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/store"
@@ -45,6 +44,8 @@ type UpdateRow struct {
 	// Homepage: link to the release notes (only http/https). ActionPage: the panel page for a major version (runtime, database, aplikasi).
 	Homepage   string `json:"homepage,omitempty"`
 	ActionPage string `json:"action_page,omitempty"`
+	// Changed: something happened to this package after the list was read, and the panel cannot see what it is now. Not to be installed from this list.
+	Changed bool `json:"changed,omitempty"`
 }
 
 // Check: the result of `lab update check --json`, already filtered.
@@ -138,6 +139,7 @@ func ParseCheck(out string) (Check, error) {
 		r.UsedBy, r.PinnedDependents, r.WithPinned, r.BlockedBy = names(r.UsedBy), names(r.PinnedDependents), names(r.WithPinned), names(r.BlockedBy)
 		r.BlockedLibs, r.Needs = names(r.BlockedLibs), names(r.Needs)
 		r.Auto, r.AutoReason, r.AutoNames = autoVerdict(r)
+		r.Changed = false
 		if !skipOK[r.Skip] {
 			r.Skip = "blocked"
 		}
@@ -168,86 +170,16 @@ func ParseCheck(out string) (Check, error) {
 
 var formulaRE = regexp.MustCompile(`^[a-z0-9][a-z0-9@._+-]{0,59}$`)
 
-// CheckTTL: how long the result of an update check is reused. A check needs the network (brew, npm) and several seconds, while the list of updates rarely
-// changes within minutes. ?fresh=1 (the Check again button) always checks again.
-const CheckTTL = 30 * time.Minute
-
-// failedCheckTTL: a result with some sources that could not be read is only reused for a short time.
-// Waiting: how many updates can be installed now. False = that could not be read.
-func Waiting(a *core.App) (int, bool) {
-	res := a.RunLabTimeout([]string{"update", "check", "--json"}, "", a.Timeout)
-	c, err := ParseCheck(res.Out)
-	if res.Code != 0 || err != nil {
-		return 0, false
-	}
-	n := 0
-	for _, x := range c.Items {
-		if x.Upgradable && !x.Pinned {
-			n++
-		}
-	}
-	return n, true
-}
-
-const failedCheckTTL = 2 * time.Minute
-
-type checkCache struct {
-	mu   sync.Mutex
-	body map[string]any
-	at   time.Time
-	gen  int // goes up with every ForgetCheck; a read that started before that must not be stored
-}
-
-// put stores the result of a read that started in generation gen; it is dropped when packages changed during the read.
-func (c *checkCache) put(gen int, body map[string]any, at time.Time) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.gen == gen {
-		c.body, c.at = body, at
-	}
-}
-
-// ForgetCheck drops the stored result (called when an update/pin is run).
-func ForgetCheck(a *core.App) {
-	for _, k := range []string{"updates-check", "updates-inventory"} {
-		c := core.Local[checkCache](a, k)
-		c.mu.Lock()
-		c.body = nil
-		c.gen++
-		c.mu.Unlock()
-	}
-}
-
 func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	cc := core.Local[checkCache](a, "updates-check")
-	fresh := r.URL.Query().Get("fresh") == "1"
-	cc.mu.Lock()
-	if !fresh && cc.body != nil && a.Now().Sub(cc.at) < CheckTTL {
-		body := cc.body
-		cc.mu.Unlock()
+	body, res := reply(a, checkSource, r)
+	switch res {
+	case ok:
 		core.WriteJSON(w, 200, body)
-		return
-	}
-	gen := cc.gen
-	cc.mu.Unlock()
-	res := a.RunLabTimeout([]string{"update", "check", "--json"}, "", a.Timeout)
-	if res.Code != 0 {
-		core.WriteError(w, 502, "gagal memeriksa pembaruan")
-		return
-	}
-	c, err := ParseCheck(res.Out)
-	if err != nil {
+	case notJSON:
 		core.WriteError(w, 502, "keluaran lab update check bukan JSON")
-		return
+	default:
+		core.WriteError(w, 502, "gagal memeriksa pembaruan")
 	}
-	noteNews(a, c)
-	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "panel": c.Panel, "macos": c.MacOS, "checked": a.Now().Unix()}
-	at := a.Now()
-	if len(c.Errors) > 0 { // some sources failed (the network dropped for a moment): do not show this for half an hour
-		at = at.Add(failedCheckTTL - CheckTTL)
-	}
-	cc.put(gen, body, at)
-	core.WriteJSON(w, 200, body)
 }
 
 // validTarget checks an update target (same format as in lab). Returns the error message for the client, "" when valid.
@@ -345,8 +277,11 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 			return
 		}
 	}
-	ForgetCheck(a)
-	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_apply", t, args, "", func() { ForgetCheck(a) }))
+	after := func() { packagesChanged(a, change{target: t}) }
+	if t == "panel" { // this job only starts the update of the panel, which touches no package
+		after = nil
+	}
+	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_apply", t, args, "", after))
 }
 
 // PlanRow: one package in the plan.
@@ -521,32 +456,17 @@ func ParseInventoryOrphans(out string) []string {
 	return res
 }
 
-// UpdatesInventory: all installed Homebrew packages (read-only), kept for CheckTTL like the update check; ?fresh=1 reads again.
+// UpdatesInventory: all installed Homebrew packages (read-only), kept like the update check; ?fresh=1 reads again.
 func UpdatesInventory(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	cc := core.Local[checkCache](a, "updates-inventory")
-	fresh := r.URL.Query().Get("fresh") == "1"
-	cc.mu.Lock()
-	if !fresh && cc.body != nil && a.Now().Sub(cc.at) < CheckTTL {
-		body := cc.body
-		cc.mu.Unlock()
+	body, res := reply(a, invSource, r)
+	switch res {
+	case ok:
 		core.WriteJSON(w, 200, body)
-		return
-	}
-	gen := cc.gen
-	cc.mu.Unlock()
-	res := a.RunLabTimeout([]string{"update", "inventory", "--json"}, "", a.Timeout)
-	if res.Code != 0 {
-		core.WriteError(w, 502, "gagal membaca paket terpasang")
-		return
-	}
-	rows, err := ParseInventory(res.Out)
-	if err != nil {
+	case notJSON:
 		core.WriteError(w, 502, "keluaran lab update inventory bukan JSON")
-		return
+	default:
+		core.WriteError(w, 502, "gagal membaca paket terpasang")
 	}
-	body := map[string]any{"items": rows, "checked": a.Now().Unix(), "autoremove": ParseInventoryOrphans(res.Out)}
-	cc.put(gen, body, a.Now())
-	core.WriteJSON(w, 200, body)
 }
 
 // UpdatesPin: pin or unpin a Homebrew formula (a pinned one is left out of brew upgrade). For tools that only have one version (e.g. composer), so that a new
@@ -570,6 +490,5 @@ func UpdatesPin(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !in.Pin {
 		args = append(args, "--off")
 	}
-	ForgetCheck(a)
-	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_pin", in.Name, args, "", func() { ForgetCheck(a) }))
+	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_pin", in.Name, args, "", func() { packagesChanged(a, change{pin: in.Name}) }))
 }
