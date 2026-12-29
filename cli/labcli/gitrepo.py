@@ -322,6 +322,55 @@ def lacking(host, site):
     return ""
 
 
+def access(d):
+    """(environment, what is missing) to reach the remote of this repository: with the deploy key when it uses one, otherwise as the account of the owner."""
+    site = deploy_site(d)
+    if not site:
+        e = {k: v for k, v in ENV.items() if not k.startswith("GIT_")}
+        return e | {"GIT_TERMINAL_PROMPT": "0", "GIT_SSH_COMMAND": "ssh -o BatchMode=yes", "LC_ALL": "C"}, ""
+    host, _, ssh = remote(d)
+    return env(site), lacking(host, site) if ssh else ""
+
+
+HEADS_SECS = 50  # below the limit of the panel for this question
+
+
+def heads(d):
+    """(default branch, {branch: commit}) as the server has them now. Read-only for this folder."""
+    e, why = access(d)
+    if why:
+        die(why)
+    try:
+        r = subprocess.run(
+            argv("-C", str(d), "ls-remote", "--symref", "origin", "HEAD", "refs/heads/*"),
+            env=e,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="surrogateescape",
+            timeout=HEADS_SECS,
+        )
+    except subprocess.TimeoutExpired:
+        die("server Git tidak menjawab; periksa sambungan internet")
+    if r.returncode:
+        die(explain(r.stderr))
+    first, found = "", {}
+    for ln in r.stdout.splitlines():
+        left, _, ref = ln.partition("\t")
+        if left.startswith("ref: refs/heads/") and ref == "HEAD":
+            first = left[len("ref: refs/heads/") :]
+        elif ref.startswith("refs/heads/") and re.fullmatch(r"[0-9a-f]{40,64}", left):
+            found[ref[len("refs/heads/") :]] = left
+    return first, found
+
+
+def fetch(d, branch):
+    """Get the tip of one branch, also when its history was written anew. The folder itself does not change. Returns why it failed, "" on success."""
+    e, why = access(d)
+    ref = f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
+    return why or limited(argv("-C", str(d), "fetch", "--progress", "--no-tags", "--no-recurse-submodules", "origin", ref), None, e, secs=PULL_SECS)
+
+
 def pull(d, site):
     """Pull with the deploy key. Returns why it failed, "" on success."""
     host, _, ssh = remote(d)

@@ -114,7 +114,7 @@ func siteStates(a *core.App, waiting map[string]bool) []Site {
 	rows, seen := sites.LastRows(a)
 	out := []Site{}
 	for _, r := range rows {
-		if r.System {
+		if r.System || r.Copy != nil { // a copy is not checked, so there is no state to show
 			continue
 		}
 		state := "up"

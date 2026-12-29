@@ -88,7 +88,12 @@ func access(a *core.App, w http.ResponseWriter, role string, sites, dbs []string
 		core.WriteError(w, 400, "pilih minimal satu situs untuk operator")
 		return ac, false
 	}
+	copies, _ := a.Copies()
 	for _, s := range sites {
+		if _, copied := copies.By[s]; copied { // comes with the access to its parent (core.copyAccess)
+			core.WriteError(w, 400, "situs untuk operator tidak valid")
+			return ac, false
+		}
 		_, on := os.Stat(a.SiteFile(s))
 		_, off := os.Stat(a.SiteFile(s) + ".disabled")
 		if !core.SiteRE.MatchString(s) || core.ProtectedSites[s] || (on != nil && off != nil) {

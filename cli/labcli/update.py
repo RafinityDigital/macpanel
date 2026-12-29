@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import backupdest, backuploc, dbver, dockerupdate, launchd, macosupdate, pkglock, selfupdate
+from labcli import backupdest, backuploc, dbver, dockerupdate, launchd, macosupdate, pkglock, previewbox, selfupdate
 from labcli import php as phpmod
 from labcli import pkg as pkgmod
 from labcli import services as svcmod
@@ -746,6 +746,7 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
         # Homebrew puts the default www.conf back (TCP 127.0.0.1:9000) on a PHP upgrade; without this, FPMs fight over the port and sites answer 502.
         for step in phpmod.prepare_fpm(v):
             print(f"  FPM {v}: {step}")
+        previewbox.restart_php(v)  # the PHP of a test copy is a process of its own, still running the version that is gone now
     for n in sorted(started & changed):
         ok, msg = restart_checked(n, binds.get(n, set()))
         print(("  " if ok else "  MASALAH: ") + msg)

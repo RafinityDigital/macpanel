@@ -5,7 +5,7 @@ import time, json, os, re, hmac, hashlib, struct, base64
 HERE = os.environ.get("LAYOUT_AUDIT_DIR", os.path.expanduser("~/MacPanel/server/panel/ui/scripts/layout-audit"))
 A = open(os.path.join(HERE, "layout-audit.js")).read()
 SITE = os.environ.get("LAYOUT_AUDIT_SITE", "toko")  # a site of the panel under test, for the tabs of one site
-SITE_TABS = ["umum", "domain", "akses", "env", "trafik", "deploy", "rewrite", "ssl", "publik", "halaman", "config", "antrean", "log"]
+SITE_TABS = ["umum", "domain", "akses", "env", "trafik", "deploy", "cabang", "rewrite", "ssl", "publik", "halaman", "config", "antrean", "log"]
 PAGES = ["ringkasan", "pantau", "analitik", "website", *(f"website/{SITE}/{t}" for t in SITE_TABS), "aplikasi", "database", "runtime", "docker",
          "tugas/worker", "tugas/job",
          "sistem/keamanan", "sistem/proses", "sistem/disk", "sistem/memori", "sistem/terpasang", "sistem/dns", "sistem/tailscale", "sistem/proxy",

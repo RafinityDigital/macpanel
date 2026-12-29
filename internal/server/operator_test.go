@@ -18,8 +18,8 @@ var adminOnlySite = map[string]string{
 	"POST /api/sites/{name}/remove": "removes the site", "POST /api/sites/{name}/clone": "makes a new site", "GET /api/sites/{name}/public": "opens this Mac to the internet",
 	"POST /api/sites/{name}/public/on": "opens this Mac to the internet", "POST /api/sites/{name}/public/off": "opens this Mac to the internet",
 	"POST /api/sites/{name}/public/time": "opens this Mac to the internet", "POST /api/sites/{name}/public/fixed": "opens this Mac to the internet",
-	"POST /api/sites/{name}/public/https": "opens this Mac to the internet",
-	"POST /api/sites/{name}/deploy/key":   "the SSH keys of the Mac", "POST /api/sites/{name}/waf": "belongs to the WAF page", "POST /api/db/{engine}/{name}/drop": "removes the database",
+	"POST /api/sites/{name}/public/https": "opens this Mac to the internet", "POST /api/sites/{name}/preview/net": "lets a copy with real data and keys reach other services",
+	"POST /api/sites/{name}/deploy/key": "the SSH keys of the Mac", "POST /api/sites/{name}/waf": "belongs to the WAF page", "POST /api/db/{engine}/{name}/drop": "removes the database",
 	"GET /api/sites/{name}/queue": "runs the project to read its queue", "POST /api/sites/{name}/queue": "runs jobs of the project again",
 }
 

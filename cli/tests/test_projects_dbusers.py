@@ -11,7 +11,19 @@ def test_free_port_skips_ports_used_by_sites(tmp_path, monkeypatch):
     (tmp_path / "a.conf").write_text("location / { proxy_pass http://127.0.0.1:3100; }")
     (tmp_path / "b.conf.disabled").write_text("proxy_pass http://127.0.0.1:3101;")
     monkeypatch.setattr(projects, "SITES", tmp_path)
+    busy = {3103}  # not the real ports of this Mac: other tests start apps on them at the same time
+
+    class Port:
+        def bind(self, address):
+            if address[1] in busy:
+                raise OSError("in use")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(projects.socket, "socket", Port)
     assert projects.free_port() == 3102
+    assert projects.free_port({3102, None, 0}) == 3104  # 3102 is promised to another copy, 3103 is in use
 
 
 def test_project_commands_per_kind():

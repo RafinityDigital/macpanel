@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/netip"
 	"os"
@@ -175,18 +176,28 @@ func (q *reader) one(to *int64, sql string, args ...any) {
 	}
 }
 
-const here = " (?='' OR site=?) AND " // takes the site twice; "" = all sites
+// onlySite: the condition for one site, or for "" = all sites without the test copies: what is tried out there is not a visit. It takes the site twice. The names
+// come from Copies, which keeps only those that are a site name.
+func onlySite(copies core.Copies, site string) string {
+	if site != "" || len(copies.By) == 0 {
+		return " (?='' OR site=?)"
+	}
+	return " (?='' OR site=?) AND site NOT IN ('" + strings.Join(slices.Sorted(maps.Keys(copies.By)), "','") + "')"
+}
 
 func makeReport(a *core.App, site string, p period) (report, error) {
 	_, logErr := os.Stat(LogFile(a))
 	now, q := a.Now(), &reader{s: a.Store}
+	copies, _ := a.Copies()
+	only := onlySite(copies, site)
+	here := only + " AND "
 	d := report{On: logErr == nil, Days: p.n, DetailDays: KeepDays(a.Store), Series: []point{}, Pages: []pageRow{}, Slow: []pageRow{}, Failing: []pageRow{}, IPs: []ipRow{},
 		By: map[string][]nameRow{}, Sites: []siteRow{}, Recent: []requestRow{}}
 	for _, t := range p.starts { // hours and days without a visit are zero, not missing
 		d.Series = append(d.Series, point{T: t})
 	}
-	q.one(&d.First, "SELECT COALESCE(MIN(t),0) FROM traffic WHERE ?='' OR site=?", site, site)
-	q.one(&d.Since, "SELECT COALESCE(MIN(day),0) FROM traffic_dim WHERE ?='' OR site=?", site, site)
+	q.one(&d.First, "SELECT COALESCE(MIN(t),0) FROM traffic WHERE"+only, site, site)
+	q.one(&d.Since, "SELECT COALESCE(MIN(day),0) FROM traffic_dim WHERE"+only, site, site)
 	var ms int64
 	hour := now.Unix() - now.Unix()%3600
 	cmp := before{}
@@ -465,8 +476,9 @@ func findIn(path, id string) *requestRow {
 
 func recentRequests(a *core.App, only string) []requestRow {
 	out := []requestRow{}
+	copies, _ := a.Copies()
 	tail(a, func(l *line, site string) {
-		if only != "" && site != only {
+		if _, copied := copies.By[site]; only != "" && site != only || only == "" && copied {
 			return
 		}
 		out = append(out, rowOf(l, site))

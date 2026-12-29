@@ -110,6 +110,19 @@ func (s *Store) GetJob(id int64) *JobRow {
 	return &j
 }
 
+// LastJob: the newest job with one of these actions, or whose action begins with start (which holds no % or _). nil = there is none.
+func (s *Store) LastJob(start string, actions ...string) *JobRow {
+	args := []any{start + "%"}
+	for _, x := range actions {
+		args = append(args, Clean(x, 200)) // as AddJob stored it
+	}
+	var id int64
+	if s.DB.QueryRow("SELECT id FROM jobs WHERE action LIKE ? OR action IN ("+strings.TrimSuffix(strings.Repeat("?,", len(actions)), ",")+") ORDER BY id DESC LIMIT 1", args...).Scan(&id) != nil {
+		return nil
+	}
+	return s.GetJob(id)
+}
+
 // AddJob adds a job. berjalan: starts now; antre: not started yet; anything else counts as finished at once.
 func (s *Store) AddJob(usr, action, status, output string, code int, now time.Time) int64 {
 	j := JobRow{At: now.Unix(), User: usr, Action: Clean(action, 200), Status: status, Code: code, Output: CompactProgress(output)}

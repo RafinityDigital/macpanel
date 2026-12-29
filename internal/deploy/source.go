@@ -101,7 +101,7 @@ func HostAccept(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 // UseKey picks the key git pull uses for a site: MacPanel's deploy key or the Mac owner's own SSH key.
 func UseKey(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct{ Use string }
@@ -120,7 +120,7 @@ func UseKey(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 
 func LaravelStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	name, ok := a.SiteParam(w, r, false)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	res := a.RunLab([]string{"laravel", "status", name}, "")
@@ -141,7 +141,7 @@ var laravelDB = map[string]bool{"": true, "mariadb": true, "mysql": true, "pgsql
 // LaravelSetup runs the project's own composer scripts and migrations, so it asks for the password again, like a deploy.
 func LaravelSetup(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct{ DB string }

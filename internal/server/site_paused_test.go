@@ -20,6 +20,9 @@ const pausedLab = `case "$1 $2" in
 "public status") printf '{"installed":true,"tunnels":[],"domain":{"domain":"","state":"off"}}';;
 "public domain") printf '{"domain":"","state":"off"}';;
 "site folder") printf '{"name":"demo","dir":"/x","size":1}';;
+"preview list") printf '{"limits":{},"copies":[]}';;
+"preview check") printf '{"ok":true,"why":""}';;
+"preview branches") printf '{"default":"main","branches":[]}';;
 "sys stats") printf '{"exists":true,"requests":3}';;
 *) echo "ok $1 $2";; esac`
 
@@ -34,6 +37,7 @@ func pause(t *testing.T, a *core.App, name string) {
 // askProject: read routes that stay closed while a site is paused, and why. A new read route opens, or is put here.
 var askProject = map[string]string{
 	"deploy/history": "`macpanel deploy` refuses a paused site", "laravel": "runs artisan of the project", "queue": "runs artisan of the project",
+	"previews/check": "a paused site gets no new copy", "previews/branches": "a paused site gets no new copy",
 }
 
 func siteRoutes(method string) (paths []string) {
@@ -127,7 +131,7 @@ func TestAPausedSiteCannotBeChanged(t *testing.T) {
 	may := map[string]bool{"{action}": true, "remove": true, "public/off": true, "deploy": true}
 	before := o.Calls()
 	for _, p := range siteRoutes("POST") {
-		if may[p] {
+		if may[p] || strings.HasPrefix(p, "preview/") { // the name in preview/... is that of a copy; a paused one can still be removed
 			continue
 		}
 		body := map[string]string{"waf": `{"mode":"off"}`, "env": `{"content":"A=1"}`, "queue": `{"action":"retry"}`, "clone": `{"dst":"salinan"}`}[p]

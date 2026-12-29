@@ -9,6 +9,7 @@ import re
 import subprocess
 import time
 
+from labcli import previewrec
 from labcli.core import ENV, die, lab, tld
 from labcli.dbcfg import DBPORT
 from labcli.deploy import node_pm, only_one, pkg_script, project, run_step
@@ -91,6 +92,7 @@ def migrations(d, v):
 
 
 def laravel(site):
+    previewrec.refuse(site)
     d, v = project(site)
     if not v or not (d / "artisan").is_file():
         die("situs ini bukan proyek Laravel yang dilayani PHP")

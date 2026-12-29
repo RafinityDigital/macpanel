@@ -240,6 +240,7 @@ Click a site name to open its tabs:
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
 | Traffic | Visits from today up to 1 year: page views, visitors, sources, countries, browsers, bots, errors, the slowest and the failing pages, and the latest requests. All sites at once: menu **Analytics** |
 | Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
+| Branches | Test copies, to try a Git branch at an address of its own (see below) |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Public access over the internet, with or without a time limit (see below) |
@@ -248,7 +249,7 @@ Click a site name to open its tabs:
 | Queue | Failed jobs and the latest errors (Laravel sites only, admins only; see below) |
 | Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
-System sites have no Deploy, Public, and Pages tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
+System sites have no Deploy, Branches, Public, and Pages tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
 
 The **Log** tab only offers the kinds that site has:
 - **nginx access** and **nginx errors** are there for every site, and include visits through its public address. The regular checks of the panel itself are left out.
@@ -304,9 +305,42 @@ Schedules inside a MariaDB or MySQL database (EVENT) are created switched off in
 3. Resume the site, sign in to the admin page of the copy, and open the **Plugins** menu. WordPress turns off every plugin whose files it cannot find.
 4. Rename the folder back to `plugins`, and activate only the plugins you need. As soon as a payment or email plugin is active, replace its keys with test keys.
 
+## Trying a branch in a test copy (Branches tab)
+A test copy runs one Git branch at an address of its own, such as `https://toko-fix-ongkir.lab`, with a separate folder and database. The site itself does not change. Use it to try a change before you merge it.
+
+Press **Create copy** on the **Branches** tab, then choose:
+- **Branch.** Only branches in the repository of that site are listed. Branches from forks are not.
+- **Database content.** **Copy the data** takes the data as it is now, including real customer data. **Start empty** only creates the tables with the project's migrations; WordPress starts with its installation page. A database on another server or larger than 4 GB can only start empty.
+- **Uploaded files.** They come along when you copy the data, and not when you start empty. You can change that tick.
+
+The site can be Laravel, WordPress, other PHP, static, Go, Python, or Next.js, as long as it uses Git. Apache sites and sites with more than one database are not supported yet. There can be 5 copies per site and 10 on this Mac, and a copy is refused when it would leave less than 10 GB of free disk space.
+
+**What is off in every copy**
+- Keys for email, payments, and other outside services are emptied in `.env`. The page of the copy lists their names. To try one, fill in a test key in the **.env** tab.
+- Schedules and queues do not run.
+- The app cannot reach the internet, so keys stored in the database or the code are of no use either.
+
+In WordPress, the menus and pages of a copy use the address of the copy. A full link that you wrote inside a post still leads to the original site, so look at the address in the browser before you change something from there.
+
+**Updating**
+- A push to a branch that has a copy updates that copy. The switch **Automatic updates** turns this off. A push to another branch, a pull request, or a fork never creates a new one.
+- This uses the webhook of the site, so one webhook on GitHub is enough. If only the copies have to follow a push, create the webhook on the Deploy tab and untick **Enabled**.
+- The **Update** button does the same without a push. You can change what runs under **Steps of an update**.
+- If an update fails, the code and database of the copy go back to the previous version, and the list says why.
+- **Copy data again** on the page of a copy replaces its database and uploaded files with what the original site has now.
+
+**The page of a copy.** Press **Manage** to open it. You can update and remove the copy there too. It only has what applies to a copy: `.env`, traffic, the public address, and logs. Everything else follows the original site.
+- **Outgoing connections** (admin only) lets the app in that copy reach the internet for 1 hour, for 8 hours, or until you turn it off. Meanwhile real keys in the database or the code work again, so real email and payments may be sent.
+- **The public address** (admin only) works like that of a normal site. When the copy has real data or uploaded files, the page says so first.
+
+**Removing.** **Remove** deletes the folder and database of a copy for good and closes its public address. A copy that was not opened and got no push for 14 days is mentioned in Alerts; press **Mark as in use** to postpone that. Copies are never removed on their own.
+
+Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage.
+
 ## Pausing and deleting
 - **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card. The **Traffic** and **Log** tabs can still be opened; the other tabs come back once the site is active.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
+- The test copies of the site are deleted too, with their folders and databases. The dialog names each of them.
 - The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
 - A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
 - Pausing or deleting a site also closes its public access. The permanent address of a paused site opens again by itself when the site is resumed.
@@ -404,6 +438,7 @@ With a webhook, every push to the branch you choose runs the deploy steps you ha
 - Every request's signature is checked. Invalid requests are answered with 404, then with 429 after 5 of them in 15 minutes. Valid requests are always accepted.
 - A push that arrives while a deploy is running is deployed once afterwards. A push that was not finished when the panel restarted is resumed, unless it is more than 24 hours old.
 - A push to a paused site is not deployed.
+- The same webhook updates the test copies on the **Branches** tab.
 - Laravel queue workers keep running the old code until they are told to restart. Include the `php artisan queue:restart` step; the panel ticks it for you when the project has a queue worker.
 
 # Databases
@@ -579,7 +614,7 @@ Every backup contains:
 - `config.tar.gz`: php.ini, PHP pools, my.cnf, dnsmasq, and LaunchAgents. Configuration files that appear to hold secrets are left out and named in the manifest;
 - `SHA256SUMS`: a checklist for verifying integrity.
 
-Deliberately not included: SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
+Deliberately not included: test copies from the Branches tab, SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
 
 ## Extra folders
 MacPanel and `~/Developer` are always included. For another folder, for example `~/Documents/work`, open the **Contents and schedule** tab, the **Extra folders** card, and press **Add folder**. It is included from the next backup on.
@@ -867,6 +902,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Memory | 95% of memory is used, memory pressure reaches 80% (important at 90%), swap is above 2 GB, or more than 1 GB of swap is left over while over 50% of RAM is free for 30 minutes |
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
+| Test copies | A copy could not be updated or its job stopped halfway, or it was not opened and got no push for 14 days |
 | Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
 | Backup | There is no backup yet, the last backup is old, the scheduled backup is late, the last backup is only partial (a database is missing from it), the backup disk is not plugged in while the next backup is a day away or already missed, the offsite copy has a problem, or a backup failed its restore test (important) |
 | Git repositories | Commits have been on this Mac only for more than 7 days |
@@ -1232,7 +1268,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
-- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
+- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, test copies on the Branches tab, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, outgoing connections of test copies, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac.
 - **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. Buttons and fields that change something stay visible but cannot be used; the banner at the top of the page says why. Searching, filtering, opening, copying and reloading still work. A read-only account can still manage its own account: profile, password, 2FA, sessions, and trusted devices.
 
 ## Managing users
@@ -1440,6 +1476,12 @@ macpanel site replaced list                       # folders deleted together wit
 macpanel site replaced restore|purge <id>         # bring back / delete for good
 macpanel site enable|disable <name>               # activate / pause
 macpanel site cert <name>                         # reissue the certificate
+macpanel preview list [<site>]                   # test copies, one per Git branch
+macpanel preview branches|check <site>           # branches in its repository / whether a copy can be made
+macpanel preview create <site> --branch <branch> --data copy|empty [--uploads]
+macpanel preview update|refill|keep|remove <copy>
+macpanel preview net <copy> --for 1h|8h|always|off   # outgoing connections
+macpanel preview settings <site> [--auto on|off] [--steps a,b]
 macpanel siteclone <source> <target> [--with-db]   # keys for email, payments, and other outside services are emptied in the .env of the copy
 macpanel appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
 macpanel appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
@@ -1908,6 +1950,7 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - sign-in history and the devices allowed to open the panel (`/api/security`), and managing panel accounts (`/api/accounts`);
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
+- outgoing connections of a test copy (`/api/sites/{name}/preview/net`);
 - looking into folders on the Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
 - changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, reminders and the schedule of the package check, ejecting or scanning an external disk, the Docker data location, the visit logs of sites (deleting them, and how long they are kept), and history (jobs, alerts, the audit log, and how long they are kept).
 

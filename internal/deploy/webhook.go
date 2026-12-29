@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -57,7 +59,7 @@ func hookAddress(a *core.App, name string) *string {
 
 func HookSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct {
@@ -114,7 +116,7 @@ func HookSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 
 func HookDel(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct{}
@@ -189,11 +191,16 @@ func hookRecv(a *core.App, w http.ResponseWriter, r *http.Request) {
 		hookReply(w, 404, map[string]any{"error": "tidak ditemukan"})
 	}
 	var h *store.Hook
-	if core.SiteRE.MatchString(site) && !core.ProtectedSites[site] {
-		h = a.Store.GetHook(site)
+	all, _ := a.Copies() // cannot be read: no copies, so nothing happens to them
+	if _, copied := all.By[site]; !copied && core.SiteRE.MatchString(site) && !core.ProtectedSites[site] {
+		h = a.Store.GetHook(site) // a copy has no webhook of its own; it follows the one of its parent
+	}
+	copies := []string{}
+	if all.Auto(site) {
+		copies = all.Of(site)
 	}
 	secret := []byte("tidak-ada-secret-dummy-untuk-waktu-sama")
-	if h != nil && h.Enabled {
+	if h != nil && (h.Enabled || len(copies) > 0) {
 		if s, err := crypto.Open(a.Key, h.SecretEnc); err == nil {
 			secret = s
 		} else {
@@ -224,19 +231,39 @@ func hookRecv(a *core.App, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var p struct {
-		Ref     string `json:"ref"`
-		Deleted bool   `json:"deleted"`
-		After   string `json:"after"`
+		Ref        string `json:"ref"`
+		Deleted    bool   `json:"deleted"`
+		After      string `json:"after"`
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
 	}
 	if json.Unmarshal(body, &p) != nil {
 		hookReply(w, 400, map[string]any{"error": "payload bukan JSON"})
 		return
 	}
-	if p.Deleted || p.Ref != "refs/heads/"+h.Branch {
+	branch, isBranch := strings.CutPrefix(p.Ref, "refs/heads/")
+	copies = slices.DeleteFunc(copies, func(name string) bool { return !isBranch || all.By[name].Branch != branch })
+	if len(copies) > 0 && !sameRepo(a, copies[0], p.Repository.FullName) {
+		a.SetOtherRepo(site, store.Clean(p.Repository.FullName, 100)+" ") // the space: a payload without a name is not the right one either
+		copies = nil
+	} else if len(copies) > 0 {
+		a.SetOtherRepo(site, "")
+	}
+	for _, name := range copies {
+		a.SetCopyGone(name, p.Deleted)
+	}
+	main := h.Enabled && isBranch && branch == h.Branch
+	if p.Deleted || !main && len(copies) == 0 { // no copy is ever made here: that takes a person
 		hookReply(w, 202, map[string]any{"ignored": "branch"})
 		return
 	}
-	if _, err := os.Stat(a.SiteFile(site)); err != nil { // before hookReplay: a redelivery after the site is active again must still run
+	// Before hookReplay: a redelivery after the site is active again must still run.
+	if _, err := os.Stat(a.SiteFile(site)); err != nil {
+		main = false
+	}
+	copies = slices.DeleteFunc(copies, func(name string) bool { _, paused := a.SiteConf(name); return paused })
+	if !main && len(copies) == 0 {
 		hookReply(w, 202, map[string]any{"ignored": "situs dijeda atau sudah dihapus"})
 		return
 	}
@@ -244,5 +271,52 @@ func hookRecv(a *core.App, w http.ResponseWriter, r *http.Request) {
 		hookReply(w, 202, map[string]any{"ignored": "pengiriman ganda"})
 		return
 	}
-	hooksOf(a).push(a, w, h, hookPush{Branch: h.Branch, Commit: shortCommit(p.After), IP: ip, At: a.Now().Unix()})
+	push := hookPush{Branch: branch, Commit: shortCommit(p.After), IP: ip, At: a.Now().Unix()}
+	out := map[string]any{}
+	if main {
+		out = hooksOf(a).push(a, site, push)
+	}
+	updates := map[string]any{}
+	for _, name := range copies {
+		updates[name] = hooksOf(a).push(a, name, push)
+	}
+	if len(updates) > 0 {
+		out["copies"] = updates
+	}
+	hookReply(w, 202, out)
+}
+
+// sameRepo: the push is about the repository that this copy is updated from, which is the one of its parent. The signature already says who sent it; this catches
+// one secret that is used for two repositories with a branch of the same name.
+func sameRepo(a *core.App, name, repo string) bool {
+	b, err := os.ReadFile(filepath.Join(a.Wwwroot, name, ".git/config"))
+	if err != nil || repo == "" {
+		return false
+	}
+	return strings.EqualFold(repoPath(originURL(string(b))), repo)
+}
+
+// originURL is `git config --get remote.origin.url`, without a process for every push.
+func originURL(conf string) string {
+	url, here := "", false
+	for _, l := range strings.Split(conf, "\n") {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "[") {
+			here = l == `[remote "origin"]`
+		} else if k, v, ok := strings.Cut(l, "="); ok && here && strings.EqualFold(strings.TrimSpace(k), "url") {
+			url = strings.TrimSpace(v)
+		}
+	}
+	return url
+}
+
+// remoteRE: the path in https://host/path, git@host:path and ssh://git@host/path. Same as remote() in cli/labcli/gitrepo.py.
+var remoteRE = regexp.MustCompile(`^(?:https?://(?:[^@/\s]+@)?|ssh://(?:[^@/\s]+@)?|(?:[^@/\s:]+@)?)[A-Za-z0-9.-]+(?::[0-9]+)?[:/]([A-Za-z0-9._~/-]+)$`)
+
+func repoPath(url string) string {
+	m := remoteRE.FindStringSubmatch(url)
+	if m == nil {
+		return ""
+	}
+	return strings.TrimSuffix(strings.Trim(m[1], "/"), ".git")
 }

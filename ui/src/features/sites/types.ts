@@ -13,7 +13,10 @@ export interface Site {
   ms: number;
   ssl_days: number | null;
   maint?: boolean;
+  /** A test copy of another site; the panel does not check whether it answers. */
+  copy?: SiteCopy;
 }
+export interface SiteCopy { parent: string; branch: string; state: string }
 export interface Rewrite {
   from: string;
   to: string;

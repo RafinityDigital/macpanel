@@ -185,7 +185,7 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 		}
 	}
 	for _, s := range sites {
-		if !s.Enabled {
+		if !s.Enabled || s.Copy != nil { // copyAlerts has what there is to say about a test copy
 			continue
 		}
 		proj := s.Project(ctx.dockerOwners)
@@ -297,6 +297,7 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	}
 	out = append(out, safeData(a)...)
 	out = append(out, oldParts(a)...)
+	out = append(out, copyAlerts(a, u)...)
 	_, hold := updates.ReadAutoState(a.Home)
 	out = append(out, panelNews(updates.NewPanelVersion(a))...)
 	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))

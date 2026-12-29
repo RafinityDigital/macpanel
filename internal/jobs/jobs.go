@@ -30,7 +30,7 @@ func Job(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)
 		return
 	}
 	j := a.Store.GetJob(id)
-	if j == nil || !core.SeesJob(ss, j.User) {
+	if j == nil || !core.SeesJob(ss, j) {
 		core.WriteError(w, 404, "pekerjaan tidak ada")
 		return
 	}
@@ -39,7 +39,7 @@ func Job(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)
 
 // Active: the jobs that are queued or running, for the process tray and for picking up monitoring again after a page reload.
 func Active(a *core.App, w http.ResponseWriter, _ *http.Request, ss *store.Session) {
-	rows := slices.DeleteFunc(a.Store.ActiveJobs(), func(j store.JobRow) bool { return !core.SeesJob(ss, j.User) })
+	rows := slices.DeleteFunc(a.Store.ActiveJobs(), func(j store.JobRow) bool { return !core.SeesJob(ss, &j) })
 	if rows == nil {
 		rows = []store.JobRow{}
 	}

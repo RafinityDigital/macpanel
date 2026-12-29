@@ -5,7 +5,7 @@ import pwd
 import time
 from pathlib import Path
 
-from labcli import phpdefault, phpenv, pkglock, worker
+from labcli import phpdefault, phpenv, pkglock, previewbox, worker
 from labcli.core import BREW, OPS, PHP_MIN, PHPS, die, formula, latest_php_series, sh, stream
 from labcli.phpenv import php_prefix
 
@@ -119,6 +119,8 @@ def rotate(a):
             sh([BREW, "services", "restart", f], check=True)
     for step in prepare_fpm(cur):
         print(f"  FPM {cur}: {step}")
+    for v in [*olds, cur]:
+        previewbox.restart_php(v)
     if off:
         print(f"OK: PHP {', '.join([*olds, cur])} terpasang berdampingan; FPM-nya tetap mati seperti semula")
         return
@@ -196,6 +198,7 @@ def install(v, f):
     prepare_fpm(v)
     if not phpenv.restart_fpm(v):  # the socket file alone is not enough: it can be a leftover of a process that has died
         die(f"PHP {v} terpasang, tetapi FPM-nya tidak menjawab; periksa log: /opt/homebrew/var/log/php-fpm-dev-{v}.log")
+    previewbox.restart_php(v)
     print(f"OK: PHP {v} terpasang, FPM socket aktif. Pakai: macpanel site add <nama> <folder> --php {v}")
 
 

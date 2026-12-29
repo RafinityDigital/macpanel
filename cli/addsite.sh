@@ -63,12 +63,16 @@ case "${1:-}" in
     echo "$NOTE"; exit 0;;
 esac
 
-PHPV=""; WP=0; WC=0; AP=0; ARGS=()
-while [ $# -gt 0 ]; do case "$1" in --php) [ $# -gt 1 ] || stop "--php butuh versi, mis. 8.3"; PHPV="$2"; shift 2;; --wordpress) WP=1; shift;; --wildcard) WC=1; shift;; --apache) AP=1; shift;; *) ARGS+=("$1"); shift;; esac; done
+PHPV=""; WP=0; WC=0; AP=0; SPA=0; SOCK=""; RULES=""; ARGS=()
+# --sock, --rules and --spa are for `macpanel preview`: the PHP of a test copy has a socket of its own, and the password and access list of its parent are in
+# its config from the very first moment.
+while [ $# -gt 0 ]; do case "$1" in --php) [ $# -gt 1 ] || stop "--php butuh versi, mis. 8.3"; PHPV="$2"; shift 2;; --wordpress) WP=1; shift;; --wildcard) WC=1; shift;; --apache) AP=1; shift;; --spa) SPA=1; shift;; --sock) [ $# -gt 1 ] || stop "--sock butuh jalur"; SOCK="$2"; shift 2;; --rules) { [ $# -gt 1 ] && [ -f "$2" ]; } || stop "--rules butuh berkas"; RULES=$(cat "$2"); shift 2;; *) ARGS+=("$1"); shift;; esac; done
 set -- ${ARGS[@]+"${ARGS[@]}"}
 if [ -n "$PHPV" ]; then
   [[ "$PHPV" =~ ^[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "--php berformat mayor.minor, mis. 8.3"; exit 1; }
-  [ -S "/opt/homebrew/var/run/php-fpm-dev-$PHPV.sock" ] || { echo "FPM $PHPV belum jalan (brew services start php@$PHPV)"; exit 1; }
+  if [ -z "$SOCK" ]; then SOCK="/opt/homebrew/var/run/php-fpm-dev-$PHPV.sock"
+  else [[ "$SOCK" =~ ^/[A-Za-z0-9._/@-]+/php-fpm-dev-[0-9.]+\.sock$ ]] || stop "--sock tidak valid"; fi
+  [ -S "$SOCK" ] || { echo "FPM $PHPV belum jalan (brew services start php@$PHPV)"; exit 1; }
 fi
 NAME="${1:-}"; TARGET="${2:-}"
 valid_name "$NAME"
@@ -113,9 +117,9 @@ elif [ -n "$PHPV" ]; then
   [[ ! "$TARGET" =~ ^[0-9]+$ ]] || { echo "--php butuh direktori, bukan port"; exit 1; }
   DIR=$(folder "$TARGET") || stop "$DIR"
   if [ "$WP" = 1 ]; then
-    LOC=$(printf 'root %s;\n    index index.php index.html;\n    client_max_body_size 64m;\n    location / { try_files $uri $uri/ /index.php?$args; }\n    location ~ /\\.(?!well-known) { return 404; }\n    location ~ \\.php$ {\n        try_files $uri =404;\n        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-%s.sock;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout 120s;\n    }' "$DIR" "$PHPV")
+    LOC=$(printf 'root %s;\n    index index.php index.html;\n    client_max_body_size 64m;\n    location / { try_files $uri $uri/ /index.php?$args; }\n    location ~ /\\.(?!well-known) { return 404; }\n    location ~ \\.php$ {\n        try_files $uri =404;\n        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:%s;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout 120s;\n    }' "$DIR" "$SOCK")
   else
-  LOC=$(printf 'root %s;\n    index index.php index.html;\n    client_max_body_size 64m;\n    location / { try_files $uri $uri/ /index.php?$query_string; }\n    location ~ /\\.(?!well-known) { return 404; }\n    location ~ ^/index\\.php(/|$) {\n        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-%s.sock;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout 120s;\n    }\n    location ~ \\.php$ { return 404; }' "$DIR" "$PHPV")
+  LOC=$(printf 'root %s;\n    index index.php index.html;\n    client_max_body_size 64m;\n    location / { try_files $uri $uri/ /index.php?$query_string; }\n    location ~ /\\.(?!well-known) { return 404; }\n    location ~ ^/index\\.php(/|$) {\n        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:%s;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout 120s;\n    }\n    location ~ \\.php$ { return 404; }' "$DIR" "$SOCK")
   fi
 elif [[ "$TARGET" =~ ^[0-9]+$ ]]; then
   PROXY=proxy.conf
@@ -123,7 +127,7 @@ elif [[ "$TARGET" =~ ^[0-9]+$ ]]; then
   LOC=$(printf 'location / {\n        include %s/snippets/%s;\n        proxy_pass http://127.0.0.1:%s;\n    }' "$N" "$PROXY" "$TARGET")
 else
   DIR=$(folder "$TARGET") || stop "$DIR"
-  LOC=$(printf 'root %s;\n    index index.html;\n    location ~ /\\.(?!well-known) { return 404; }\n    location / { try_files $uri $uri/ =404; }' "$DIR")
+  LOC=$(printf 'root %s;\n    index index.html;\n    location ~ /\\.(?!well-known) { return 404; }\n    location / { try_files $uri $uri/ %s; }' "$DIR" "$([ "$SPA" = 1 ] && echo /index.html || echo =404)")
 fi
 
 # The panel was reinstalled: the list of devices that may open it still exists, so it is used again. Without this every device on the tailnet could open it.
@@ -145,7 +149,8 @@ server {
     listen 443 ssl; listen [::]:443 ssl;
     http2 on;
     server_name $SN;
-    include $N/snippets/$ALLOW;
+${RULES:+$RULES
+}    include $N/snippets/$ALLOW;
     ssl_certificate     $C/$HOST.pem;
     ssl_certificate_key $C/$HOST-key.pem;
     $LOC

@@ -143,6 +143,7 @@ FORMULAS = [
 # The Docker tools may be in use outside the panel: only removed on request (--with-docker-tools, or when answered with yes during apply).
 DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
 DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "db/redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx", "log/httpd", "run/httpd"]
+COPY = "com.lab.preview."  # the LaunchAgent of a test copy (previewbox.py)
 MP_DIRS = ["wwwroot", "docs", "notes", "backup", "server"]  # made by the panel in ~/MacPanel, all in the final backup; server last: `lab` runs from there
 LOG_FILES = {
     1: [
@@ -530,8 +531,10 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
 
     # level 2. Workers and sites stop first, then (level 3) the backup while the databases are still running, and only then the rest.
     for w in env.workers:
-        P.append(step(2, "L2 worker", "exec", f"hentikan {w}", argv=["/bin/launchctl", "bootout", f"{gl}/{w}"], tolerate=True))
+        P.append(step(2, "L2 worker", "exec", f"hentikan salinan uji {w[len(COPY) :]}" if w.startswith(COPY) else f"hentikan {w}", argv=["/bin/launchctl", "bootout", f"{gl}/{w}"], tolerate=True))
         P.append(step(2, "L2 worker", "save_agent", f"simpan definisi {w} ke {saved_dir(env)}", path=str(la / f"{w}.plist"), dest=str(saved_dir(env) / f"{w}.plist")))
+    if any(w.startswith(COPY) for w in env.workers):
+        P.append(step(2, "L2 worker", "rm", "hapus soket salinan uji", path=str(env.brew / "var/run/macpanel-preview"), missing_ok=True))
     if "colima" in env.formulas:
         P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")
@@ -660,9 +663,17 @@ def kept(env, level, plan, with_docker=False):
         out.append(f"blokir port dari jaringan rumah{rd} (port diblokir: {ports}): daemon com.macminiops.pf-block, {', '.join(PF_BLOCK_FILES[1:5])}")
     if level == 1 and env.pf_rustdesk:
         out.append("kunci firewall RustDesk versi lama (com.macminiops.pf-rustdesk)")
-    if level == 1 and env.workers:
-        out.append("worker dan cron tetap berjalan: " + ", ".join(env.workers))
-    if level > 1 and env.workers:
+    jobs, copies = [w for w in env.workers if not w.startswith(COPY)], [w[len(COPY) :] for w in env.workers if w.startswith(COPY)]
+    if level == 1 and jobs:
+        out.append("worker dan cron tetap berjalan: " + ", ".join(jobs))
+    names = ", ".join(copies)
+    if copies and level == 1:
+        out.append(f"salinan uji tetap berjalan: {names}")
+    if copies and level == 2:
+        out.append(f"salinan uji berhenti; folder dan databasenya tetap ada: {names}")
+    if copies and level == 3:
+        out.append(f"salinan uji: foldernya ikut backup akhir, databasenya tidak: {names}")
+    if level > 1 and jobs:
         where = "server.tar.gz di folder backup akhir (server/saved-agents)" if level == 3 else str(saved_dir(env))
         out.append(f"definisi worker dan cron: {where}; skripnya di server/tasks")
     agents = [a for a in sorted(env.agents - set(KEEP_AGENTS)) if str(la / f"{a}.plist") not in gone]

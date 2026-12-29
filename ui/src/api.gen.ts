@@ -106,6 +106,9 @@ export type GetPath =
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/logs`
   | `/api/sites/${string}/pages`
+  | `/api/sites/${string}/previews`
+  | `/api/sites/${string}/previews/branches`
+  | `/api/sites/${string}/previews/check`
   | `/api/sites/${string}/public`
   | `/api/sites/${string}/queue`
   | `/api/sites/${string}/settings`
@@ -314,6 +317,13 @@ export type PostPath =
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/maintenance`
   | `/api/sites/${string}/pages`
+  | `/api/sites/${string}/preview/keep`
+  | `/api/sites/${string}/preview/net`
+  | `/api/sites/${string}/preview/refill`
+  | `/api/sites/${string}/preview/remove`
+  | `/api/sites/${string}/preview/update`
+  | `/api/sites/${string}/previews`
+  | `/api/sites/${string}/previews/settings`
   | `/api/sites/${string}/public/fixed`
   | `/api/sites/${string}/public/https`
   | `/api/sites/${string}/public/off`
@@ -454,6 +464,7 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/security/session-idle",
   "GET /api/sites/{name}/env",
   "POST /api/sites/{name}/env",
+  "POST /api/sites/{name}/preview/net",
   "POST /api/sites/{name}/public/fixed",
   "POST /api/sys/drive",
   "GET /api/sys/folder",

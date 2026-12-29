@@ -2,6 +2,26 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.11.0 (30 Desember 2026)
+
+### Baru
+- **Salinan uji per cabang Git.** Tab **Cabang** di halaman situs menjalankan sebuah cabang di alamatnya sendiri, dengan folder dan database terpisah, supaya Anda bisa mencobanya sebelum digabung. Situs aslinya tidak berubah. Berlaku untuk Laravel, WordPress, PHP lain, situs statis, Go, Python, dan Next.js.
+- Salinan bisa dimulai dengan isi database yang sekarang atau kosong.
+- **Push memperbarui salinan yang sudah ada**, lewat webhook yang sama dengan situsnya. Push ke cabang lain, pull request, dan fork tidak pernah membuat salinan baru.
+- Email, pembayaran, dan jadwal mati di setiap salinan, dan aplikasinya tidak bisa menghubungi internet. Admin bisa menyalakan sambungan keluar selama 1 jam, 8 jam, atau sampai dimatikan.
+- Pembaruan yang gagal mengembalikan kode dan database salinan ke versi sebelumnya.
+- Operator bisa membuat, memperbarui, dan menghapus salinan dari situs yang ia kelola.
+- Peringatan menyebut salinan yang gagal diperbarui dan yang 14 hari tidak dipakai. Salinan tidak pernah dihapus sendiri.
+- Di Terminal: `macpanel preview`.
+
+### Berubah
+- Menghapus situs ikut menghapus salinan ujinya. Dialognya menyebutkan satu per satu.
+- Daftar situs menandai salinan dengan **Salinan** dan punya saringan untuk menampilkannya saja.
+
+### Batasan
+- Situs Apache dan situs dengan lebih dari satu database belum bisa punya salinan. Database di server lain atau yang lebih dari 4 GB tidak disalin: salinannya dimulai kosong.
+- Paling banyak 5 salinan per situs dan 10 per Mac. Salinan tidak ikut backup.
+
 ## 1.10.1 (30 Desember 2026)
 
 ### Berubah

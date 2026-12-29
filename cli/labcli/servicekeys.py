@@ -190,8 +190,17 @@ def _quiet(name, value, servers):
     return _here(value) if name in ("MAILER_DSN", "MAILER_URL") else value.lower() == "smtp" and servers.get("MAIL_", False)
 
 
-def empty(text, laravel=False):
-    """Empty the keys of outside services in the text of an .env file, and make sure that email stays here."""
+def outside(name, value, local=()):
+    """Whether the value is the address of something on another machine: https://api.contoh.com, or an address with a login in it. local: ends of host names that
+    belong to this Mac. A link that people click, such as one to WhatsApp, opens nothing by itself."""
+    m = re.match(r"[a-z][a-z0-9+.-]*://(?:[^/@]*@)?(\[[^\]]+\]|[^/:?#]*)", value, re.IGNORECASE)
+    host = (m.group(1) if m else value if ADDRESS.search(words(name)) else "").strip("[]").lower()
+    return "." in host and " " not in host and not HERE.match(host) and not host.endswith(tuple(local)) and not CONTACT.match(value)
+
+
+def empty(text, laravel=False, strict=False, local=()):
+    """Empty the keys of outside services in the text of an .env file, and make sure that email stays here. strict: also every secret of an unknown kind and the
+    address of every other machine, for a copy that is only there to try something."""
     rows = entries(text)
     servers, named = _servers(rows), {name: value for name, value, *_ in rows}
     out, at, gone, muted, left, mail = [], 0, [], [], [], False
@@ -204,6 +213,12 @@ def empty(text, laravel=False):
         if start < at:  # inside a value of several lines that is gone already
             continue
         ref, group = REF.match(value), kind(name, value)
+        if strict and not ref and (group == "secret" or (not group and not DB.match(words(name)) and not OWN.fullmatch(words(name)) and outside(name, value, local))):
+            out.append(text[at:start])
+            at = end
+            if SAYABLE.fullmatch(name):
+                gone.append(name)
+            continue
         if name in SENDERS:
             if not value or _quiet(name, value, servers):
                 continue

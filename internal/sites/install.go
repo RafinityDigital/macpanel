@@ -40,6 +40,9 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 400, "nama: huruf kecil, angka, tanda hubung (maks 30), bukan nama sistem")
 		return
 	}
+	if !a.NameFree(w, in.Name) {
+		return
+	}
 	if app {
 		if !appNameRE.MatchString(in.Name) {
 			core.WriteError(w, 400, "nama proyek aplikasi diawali huruf")
@@ -93,7 +96,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 
 func Clone(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	src, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, src) {
 		return
 	}
 	var in struct {
@@ -107,7 +110,7 @@ func Clone(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		core.WriteError(w, 400, "nama tujuan: huruf kecil, angka, tanda hubung (maks 30), bukan nama sistem atau sama dengan sumber")
 		return
 	}
-	if !a.RequireStepUp(w, ss) {
+	if !a.NameFree(w, in.Dst) || !a.RequireStepUp(w, ss) {
 		return
 	}
 	args := []string{"siteclone", src, in.Dst}

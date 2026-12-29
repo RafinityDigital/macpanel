@@ -5,6 +5,7 @@ import { errText, get, post } from "../../api";
 import { isOperator } from "../../role";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, useLoad } from "../../ui";
+import { copyState } from "./copies";
 import { Site, MODE_LABEL, cert, health } from "./types";
 import { SITE_FACETS } from "./facets";
 import { AddSite } from "./AddSite";
@@ -24,8 +25,8 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
   useNoteExpire(note, () => setNote(null));
   const busy = useBusy();
   const sites = data?.sites ?? [];
-  const mine = sites.filter((s) => !s.system);
-  const lv = useListView(sites, (s) => `${s.host} ${s.name} ${s.mode} ${MODE_LABEL[s.mode] ?? ""} ${s.php ?? ""} ${s.target ?? ""} ${s.system ? "sistem system" : ""} ${s.enabled ? "aktif active" : "jeda paused"}`, undefined, SITE_FACETS);
+  const mine = sites.filter((s) => !s.system && !s.copy);
+  const lv = useListView(sites, (s) => `${s.host} ${s.name} ${s.mode} ${MODE_LABEL[s.mode] ?? ""} ${s.php ?? ""} ${s.target ?? ""} ${s.system ? "sistem system" : ""} ${s.enabled ? "aktif active" : "jeda paused"} ${s.copy ? `salinan copy ${s.copy.branch}` : ""}`, undefined, SITE_FACETS);
 
   const resume = (s: Site) => busy.run(s.name, async () => {
     setNote(null);
@@ -88,12 +89,13 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
               </thead>
               <tbody>
                 {lv.view.rows.map((s) => {
-                  const h = health(s);
+                  const h = s.copy && s.enabled ? copyState(s.copy, t) : health(s);
                   return (
                     <tr key={`${s.name}:${s.enabled ? "on" : "off"}`} className={s.enabled ? "" : "row-off"}>
                       <th scope="row" className="site-cell">
                         <a className="row-link mono" href={`#/website/${s.name}`}>{s.host}</a>
                         {s.system && <> <Tag>{t("nav.system")}</Tag></>}
+                        {s.copy && <> <Tag>{t("prv.tag")}</Tag><span className="small muted wrap-any copy-of">{t("prv.of", { branch: s.copy.branch, parent: s.copy.parent })}</span></>}
                       </th>
                       <td data-label={t("apps.col.status")}><span className="row"><Chip tone={h.tone}>{h.text}</Chip>{s.enabled && s.maint && <Chip tone="warn">{t("dev.site.maint")}</Chip>}</span></td>
                       <td data-label={t("dev.sl.col.kind")}>{MODE_LABEL[s.mode] ?? s.mode}</td>
@@ -105,7 +107,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
                       <td className="cell-end">
                         <div className="row">
                           <a className="btn btn-sm" href={`#/website/${s.name}`}>{s.system ? t("dev.sl.view") : t("dev.rt.manage")}<span className="sr"> {s.host}</span></a>
-                          {!s.system && s.enabled && (
+                          {!s.system && !s.copy && s.enabled && (
                             <button className="btn btn-sm" onClick={() => setPause(s)}>
                               <Pause size={16} aria-hidden="true" /> {t("dev.sl.pause")}<span className="sr"> {s.host}</span>
                             </button>

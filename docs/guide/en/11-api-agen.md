@@ -23,6 +23,7 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - sign-in history and the devices allowed to open the panel (`/api/security`), and managing panel accounts (`/api/accounts`);
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
+- outgoing connections of a test copy (`/api/sites/{name}/preview/net`);
 - looking into folders on the Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
 - changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restoring and testing a backup, git repository reminders, reminders and the schedule of the package check, ejecting or scanning an external disk, the Docker data location, the visit logs of sites (deleting them, and how long they are kept), and history (jobs, alerts, the audit log, and how long they are kept).
 

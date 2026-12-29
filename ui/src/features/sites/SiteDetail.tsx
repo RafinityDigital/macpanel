@@ -6,7 +6,10 @@ import { getRole, isOperator } from "../../role";
 import Deploy from "../../pages/Deploy";
 import { Card, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
 import { RemoveSite } from "./RemoveSite";
-import { Model } from "./types";
+import { Model, type SiteCopy } from "./types";
+import { Branches } from "./Branches";
+import { CopyPage } from "./CopyPage";
+import { hostOf } from "./copies";
 import { SettingsForm } from "./SettingsForm";
 import { Ssl } from "./Ssl";
 import { SiteSummary } from "./SiteSummary";
@@ -31,6 +34,7 @@ export const tabs = () => [
   { id: "env", label: ".env" },
   { id: "trafik", label: t("dev.sd.tab.traffic") },
   { id: "deploy", label: "Deploy" },
+  { id: "cabang", label: t("dev.sd.tab.branches") },
   { id: "rewrite", label: "Rewrite" },
   { id: "ssl", label: "SSL" },
   { id: "publik", label: t("pub.tab") },
@@ -42,13 +46,15 @@ export const tabs = () => [
 
 /** What there is to read about a site that is not served. The other tabs change something, and the server refuses that until the site is active. */
 const PAUSED_TABS = ["umum", "trafik", "log"];
+/** A test copy takes everything else from its parent; the server refuses to change it here (NotForCopy in internal/core/preview.go). */
+const COPY_TABS = ["umum", "env", "trafik", "publik", "log"];
 
 /** `start`: the tab to open first, for a site that was just made and has a next step elsewhere. */
 export function SiteDetail({ name, notice, start = "umum" }: { name: string; notice?: ReactNode; start?: string }) {
   const t = useT();
   useRefocus();
   const [wanted, setTab] = useState(start);
-  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; paused?: boolean; laravel?: boolean; folder?: boolean }>(`/api/sites/${name}/settings`), [name]);
+  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; paused?: boolean; laravel?: boolean; folder?: boolean; copy?: SiteCopy | null }>(`/api/sites/${name}/settings`), [name]);
   const [saves, setSaves] = useState(0);
   const [removing, setRemoving] = useState(false);
   const [cloning, setCloning] = useState(false);
@@ -59,8 +65,10 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   const own = !system && (!!settings.data || !!settings.error);
   const noFolder = settings.data?.folder === false;
   const paused = settings.data?.paused === true;
+  const copy = settings.data?.copy;
+  const normal = !copy && (!!settings.data || !!settings.error); // a copy is not measured, so nothing is asked before this is known
   const shown = tabs().filter(({ id }) =>
-    paused ? PAUSED_TABS.includes(id) : id === "publik" ? !system && !isOperator() : id === "deploy" || id === "halaman" ? !system : id === "env" ? !(system && noFolder) : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
+    paused ? PAUSED_TABS.includes(id) : copy && !COPY_TABS.includes(id) ? false : id === "publik" ? !system && !isOperator() : id === "deploy" || id === "cabang" || id === "halaman" ? !system : id === "env" ? !(system && noFolder) : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
   const tab = shown.some((x) => x.id === wanted) ? wanted : "umum"; // an address can name a tab that this site or this account does not have
   // Unsaved input is lost when the tab is left, so it asks first.
   const dirty = useRef(false);
@@ -108,11 +116,11 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
     <>
       <PageHead
         title={host}
-        desc={system ? t("dev.sd.systemDesc") : missing || paused ? t("dev.sd.missingDesc") : t("dev.sd.desc")}
+        desc={copy ? t("prv.one.desc", { parent: hostOf(copy.parent) }) : system ? t("dev.sd.systemDesc") : missing || paused ? t("dev.sd.missingDesc") : t("dev.sd.desc")}
         action={
           <>
             <a className="btn" href="#/website">{t("dev.sd.allSites")}</a>
-            {own && !missing && !paused && !isOperator() && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
+            {own && !copy && !missing && !paused && !isOperator() && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
             {!missing && !paused && (
               <a className="btn" href={`https://${host}`} target="_blank" rel="noopener noreferrer">
                 <ExternalLink size={18} aria-hidden="true" />
@@ -128,9 +136,10 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
       {!missing && (
         <TabPanel id={tab}>
           {tab === "umum" && paused && <PausedSite name={name} host={host} onResumed={async () => { await settings.reload(); setSaves((n) => n + 1); }} />}
-          {tab === "umum" && <SiteSummary name={name} saved={saves} />}
-          {tab === "umum" && <Uptime name={name} />}
-          {tab === "umum" && paused ? null : tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
+          {tab === "umum" && copy && <CopyPage name={name} parent={copy.parent} />}
+          {tab === "umum" && normal && <SiteSummary name={name} saved={saves} />}
+          {tab === "umum" && normal && <Uptime name={name} />}
+          {tab === "umum" && (paused || copy) ? null : tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
             <State loading={settings.loading && !settings.data} error={settings.error} stale={!!settings.data} onRetry={settings.reload}>
               {settings.data &&
                 (settings.data.model ? (
@@ -156,6 +165,8 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
             )
           ) : tab === "deploy" ? (
             <Deploy name={name} />
+          ) : tab === "cabang" ? (
+            <Branches name={name} host={host} />
           ) : tab === "ssl" ? (
             <Ssl name={name} />
           ) : tab === "publik" ? (
@@ -176,7 +187,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
           <EmptyState kind="off" icon={Globe} title={t("dev.sd.goneTitle", { host })} desc={t("dev.sd.goneBody")} action={{ label: t("dev.sd.allSites"), href: "#/website" }} />
         </Card>
       )}
-      {own && !missing && tab === "umum" && !isOperator() && removeCard}
+      {own && !copy && !missing && tab === "umum" && !isOperator() && removeCard}
       {leaving && (
         <Modal title={t("dev.sd.unsaved")} onClose={stay}>
           <div className="stack">

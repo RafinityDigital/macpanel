@@ -13,11 +13,11 @@ export function AccessPicker({ value, onChange }: { value: Access; onChange: (a:
   const t = useT();
   const q = useLoad(async () => {
     const [s, d] = await Promise.all([
-      get<{ sites: { name: string; system: boolean }[] }>("/api/sites"),
+      get<{ sites: { name: string; system: boolean; copy?: object }[] }>("/api/sites"),
       get<{ databases: Record<string, string[]>; system: string[] }>("/api/db").catch(() => null), // no database server: sites can still be chosen
     ]);
     return {
-      sites: s.sites.filter((x) => !x.system).map((x) => x.name),
+      sites: s.sites.filter((x) => !x.system && !x.copy).map((x) => x.name),
       dbs: Object.entries(d?.databases ?? {}).flatMap(([engine, names]) => (names ?? []).filter((n) => !d?.system.includes(n)).map((n) => `${engine}/${n}`)),
     };
   });

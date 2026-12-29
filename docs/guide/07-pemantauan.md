@@ -82,6 +82,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Memori | Memori terpakai 95%, tekanan memori 80% (penting pada 90%), swap di atas 2 GB, atau swap di atas 1 GB yang tertinggal walau RAM bebas lebih dari 50% selama 30 menit |
 | Suhu | CPU atau GPU 85 °C (penting pada 95 °C), SSD 70 °C (penting pada 80 °C), atau macOS membatasi kecepatan CPU |
 | Layanan dan situs | Layanan mati, situs tidak menjawab atau menjawab error, situs menunggu Docker, atau sertifikat habis dalam kurang dari 14 hari |
+| Salinan uji | Salinan gagal diperbarui atau pekerjaannya berhenti di tengah jalan, atau 14 hari tidak dibuka dan tidak menerima push |
 | Worker dan cron | Jalan terakhir sebuah cron gagal (untuk cron yang berjalan lebih dari sekali per jam: gagal dua kali berturut-turut), worker terus berhenti (terlihat di tiga dari enam menit terakhir), atau macOS tidak memuatnya. Yang dijeda tidak diperiksa |
 | Backup | Belum ada backup, backup terakhir sudah lama, backup terjadwal terlambat, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, salinan offsite bermasalah, atau backup tidak lolos uji pulih (penting) |
 | Repo git | Ada commit yang lebih dari 7 hari hanya ada di Mac ini |

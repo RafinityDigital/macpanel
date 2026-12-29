@@ -37,6 +37,7 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 | Injeksi perintah | Perintah `macpanel` tetap dengan argumen berupa list, tanpa shell; setiap parameter divalidasi; lingkungan proses dibersihkan |
 | Sesi yang ditinggal terbuka | Aksi berbahaya meminta kata sandi ulang (berlaku 15 menit); penghapusan juga meminta nama target diketik ulang |
 | Repositori yang diklon menjangkau di luar foldernya, atau kunci SSH pemilik dipakai tanpa ditanya | Hanya alamat `https://` dan `git@host:`; repositori privat memakai kunci milik panel; sidik jari server diterima sekali; hook dan submodule dimatikan; situs yang berkasnya menunjuk ke luar proyek ditolak |
+| Salinan uji mengirim email atau menagih pelanggan sungguhan, atau dibuat oleh orang luar | Salinan berjalan tertutup dari internet dan kunci layanan luarnya dikosongkan; push hanya memperbarui salinan yang sudah ada, dan pull request atau fork diabaikan; pengaturan dan config salinan tidak bisa diubah dari panel, supaya tidak keluar dari kotaknya; sambungan keluar dan alamat publik hanya untuk admin |
 | Rahasia bocor lewat log | Kata sandi hanya lewat stdin atau berkas 0600; keluaran perintah disaring sebelum disimpan |
 | Menghapus jejak | Jejak audit berantai hash; `panel audit verify` memeriksanya |
 | Token API bocor | Hanya hash yang disimpan, ada masa berlaku dan tiga tingkat; login, kredensial, `.env`, dan pengelolaan akun tidak pernah terbuka untuk token |
@@ -56,7 +57,7 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 - Penguncian dalam jendela 15 menit: 5 percobaan salah per akun dari satu alamat IP, 20 per akun dari semua alamat, dan 10 per alamat IP. Jatahnya diambil sebelum kata sandi diperiksa, jadi permintaan serentak ikut terhitung. Perangkat tepercaya, kode 2FA (5 per akun), dan sesi yang sudah masuk punya hitungan sendiri, supaya tebakan orang lain tidak mengunci pemiliknya. Mengganti kata sandi membuka kuncinya.
 - Perangkat tepercaya melewati TOTP selama 30 hari, maksimal 10 per akun. Kata sandi ulang untuk aksi berbahaya tetap diminta.
 - Peran `viewer` hanya bisa membaca dan mengelola akunnya sendiri.
-- Peran `operator` hanya menjangkau situs dan database yang dipilih admin. Rute yang terbuka untuknya ada di satu daftar (`internal/core/operator.go`); rute di luar daftar ditolak, jadi rute baru selalu mulai tertutup. Operator tidak punya token API dan hanya melihat pekerjaan yang ia mulai sendiri. Batas ini berlaku untuk panel, bukan untuk Mac-nya: deploy menjalankan kode proyek sebagai akun pemilik, jadi siapa pun yang bisa mengubah kode itu bisa membaca berkas lain di akun tersebut.
+- Peran `operator` hanya menjangkau situs dan database yang dipilih admin. Rute yang terbuka untuknya ada di satu daftar (`internal/core/operator.go`); rute di luar daftar ditolak, jadi rute baru selalu mulai tertutup. Operator tidak punya token API dan hanya melihat pekerjaan yang ia mulai sendiri, ditambah pembaruan salinan uji situsnya lewat webhook. Aksesnya ke salinan uji selalu diturunkan dari situs asalnya. Batas ini berlaku untuk panel, bukan untuk Mac-nya: deploy menjalankan kode proyek sebagai akun pemilik, jadi siapa pun yang bisa mengubah kode itu bisa membaca berkas lain di akun tersebut.
 
 ## 5. Menjalankan perintah
 

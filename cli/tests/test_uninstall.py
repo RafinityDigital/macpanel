@@ -386,6 +386,18 @@ def test_workers_keep_running_at_level1_and_are_saved_at_level2(tmp_path):
     assert oct(saved.stat().st_mode & 0o777) == "0o600"
 
 
+def test_test_copies_are_named_and_stopped(tmp_path):
+    env = make_env(tmp_path)
+    add_worker(env, "com.lab.preview.toko-b")
+    one = show(env, 1, U.build_plan(env, 1))
+    assert "salinan uji tetap berjalan: toko-b" in one and "worker dan cron tetap berjalan" not in one
+    plan = U.build_plan(env, 2)
+    assert "salinan uji berhenti; folder dan databasenya tetap ada: toko-b" in show(env, 2, plan)
+    assert [s["path"] for s in plan if s["op"] == "rm" and s["path"].endswith("macpanel-preview")] == [str(env.brew / "var/run/macpanel-preview")]
+    assert [s for s in plan if s["op"] == "exec" and s["argv"][1:2] == ["bootout"] and s["argv"][-1].endswith("com.lab.preview.toko-b")]
+    assert "databasenya tidak" in show(env, 3, U.build_plan(env, 3, backup_dir=tmp_path / "b"))
+
+
 def test_save_agent_refuses_other_files(tmp_path):
     env = make_env(tmp_path)
     la = env.home / "Library/LaunchAgents"

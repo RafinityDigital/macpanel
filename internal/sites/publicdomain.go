@@ -128,8 +128,9 @@ func PublicFixed(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 		return
 	}
 	var in struct {
-		Host string
-		Ack  bool
+		Host     string
+		Ack      bool
+		RealData bool `json:"real_data"`
 	}
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
 		return
@@ -140,6 +141,9 @@ func PublicFixed(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	}
 	if !in.Ack {
 		core.WriteError(w, 400, "centang konfirmasi: situs ini akan terjangkau dari internet")
+		return
+	}
+	if !realDataOK(a, w, name, in.RealData) {
 		return
 	}
 	if !a.RequireStepUp(w, ss) {

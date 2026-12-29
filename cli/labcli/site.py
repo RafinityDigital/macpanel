@@ -3,7 +3,7 @@
 import re
 import sys
 
-from labcli import deployhist, public, waf
+from labcli import deployhist, previewrec, public, waf
 from labcli.core import LABBIN, OPS, PROTECTED, ROOT, die, sh, stream, tld
 from labcli.nginx import LABEL, cert, nginx_test, reload_error
 from labcli.projects import has_worker
@@ -58,6 +58,12 @@ def site_remove(name):
     """Remove a site and the worker of its app project; the folder stays. Returns (exit code of addsite.sh, worker still running?)."""
     if not re.fullmatch(SITE_NAME_PAT, name or ""):
         die("nama situs tidak valid")
+    if previewrec.is_copy(name):
+        die(f"{name} salinan uji. Hapus dengan: macpanel preview remove {name}")
+    for n in previewrec.of(name):  # they follow its branches with its deploy key, and hold its data
+        print(f"== hapus salinan {n} ==", flush=True)
+        if stream([LABBIN, "preview", "remove", n]):
+            die(f"salinan {n} belum terhapus, jadi situs {name} juga belum dihapus")
     close_public(name)
     app = (ROOT / "wwwroot" / name / ".macpanel.json").exists() and has_worker(name)  # Go/Python/Next.js project: stop its process too
     if app:

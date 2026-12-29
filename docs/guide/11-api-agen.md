@@ -23,6 +23,7 @@ Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat to
 - riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta pengelolaan akun panel (`/api/accounts`);
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
+- sambungan keluar salinan uji (`/api/sites/{name}/preview/net`);
 - melihat isi folder di Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
 - mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dan uji pulih backup, pengingat repo git, pengingat dan jadwal pemeriksaan celah paket, melepas atau memindai disk eksternal, lokasi data Docker, log kunjungan situs (menghapus dan masa simpannya), serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
 

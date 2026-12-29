@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from labcli import servicekeys
+from labcli import previewrec, servicekeys
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -389,6 +389,7 @@ def clone_wp(wc, src, dst, with_db, made, say=print):
 
 def site_clone(a):
     src, dst = a.src, a.dst
+    previewrec.refuse(src)
     new_name(dst, "nama tujuan")
     d, v = project(src)
     if meta_of(d):

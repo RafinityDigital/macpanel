@@ -168,7 +168,7 @@ class Agents:
 # Without one of our commands after it, the word can be another program or a folder. A test keeps this equal to the parser.
 COMMANDS = (
     "apache|app|appinstall|audit|backup|clean|composer|db|dbcfg|deploy|dns|docker|doh|domain|egress|ext|firewall|help|ini|job|laravel|logs|mem|nginx|open|pages|php|pkg|"
-    "proxy|public|redis|repos|restart|restore|runtime|service|setup|site|siteclone|status|support|sys|tailscale|tun|uninstall|update|version|waf|warp|webrtc|worker"
+    "preview|proxy|public|redis|repos|restart|restore|runtime|service|setup|site|siteclone|status|support|sys|tailscale|tun|uninstall|update|version|waf|warp|webrtc|worker"
 )
 END = r"(?![\w./-])"
 NAME = re.compile(rf"(?:(?<![\w./$~-])|/bin/)lab[\"']?\s+(?:{COMMANDS})(?![\w-])|\b(?:command -v|which|type)\s+lab{END}")

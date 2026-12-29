@@ -2,6 +2,26 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.11.0 (30 December 2026)
+
+### New
+- **Test copies of a Git branch.** The **Branches** tab of a site runs a branch at an address of its own, with a separate folder and database, so that you can try it before you merge it. The site itself does not change. For Laravel, WordPress, other PHP, static sites, Go, Python, and Next.js.
+- A copy can start with the data as it is now, or empty.
+- **A push updates the copies that exist**, through the same webhook as the site. A push to another branch, a pull request, or a fork never creates a new one.
+- Email, payments, and schedules are off in every copy, and its app cannot reach the internet. An admin can turn on outgoing connections for 1 hour, for 8 hours, or until they are turned off.
+- An update that fails puts the code and database of the copy back to the previous version.
+- An operator can create, update, and remove copies of the sites they manage.
+- Alerts mention copies that could not be updated and those that nobody used for 14 days. Copies are never removed on their own.
+- In Terminal: `macpanel preview`.
+
+### Changed
+- Deleting a site deletes its test copies too. The dialog names each of them.
+- The list of sites marks a copy with **Copy** and has a filter that shows only those.
+
+### Known limits
+- Apache sites and sites with more than one database cannot have copies yet. A database on another server or larger than 4 GB is not copied: such a copy starts empty.
+- At most 5 copies per site and 10 per Mac. Copies are not part of a backup.
+
 ## 1.10.1 (30 December 2026)
 
 ### Changed

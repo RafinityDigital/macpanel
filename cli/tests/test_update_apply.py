@@ -363,7 +363,9 @@ def fpm(env, fake, monkeypatch, tmp_path):
     fake.versions.update({"php@8.3": "8.3.36", "nginx": "1.1"})
     fake.to.update({"php@8.3": "8.3.37", "nginx": "1.2"})
     fake.started |= {"php@8.3", "nginx"}
-    return SimpleNamespace(dir=d, tests=tests, env=env, fake=fake)
+    copies = []
+    monkeypatch.setattr(update.previewbox, "restart_php", copies.append)
+    return SimpleNamespace(dir=d, tests=tests, env=env, fake=fake, copies=copies)
 
 
 def test_php_upgrade_disables_www_conf_before_restart_and_keeps_pool_tuning(fpm):
@@ -373,6 +375,7 @@ def test_php_upgrade_disables_www_conf_before_restart_and_keeps_pool_tuning(fpm)
     assert any(c[-1] == "-t" for c in fpm.tests)
     assert any(c[1:3] == ["upgrade", "php@8.3"] for c in fpm.env.calls)
     assert fpm.fake.restarts == [("restart", "php@8.3")], "restart goes through lab, after the upgrade and prepare_fpm"
+    assert fpm.copies == ["8.3"], "the test copies on it have to leave the version that is gone"
 
 
 def test_php_upgrade_config_test_failure_stops_before_restart(fpm, monkeypatch):

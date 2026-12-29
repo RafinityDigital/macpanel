@@ -240,6 +240,7 @@ Klik nama situs untuk membuka tab:
 | .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan), dan bandingkan dengan `.env.example` |
 | Trafik | Kunjungan hari ini sampai 1 tahun: halaman dibuka, pengunjung, asal, negara, browser, bot, galat, halaman terlambat dan yang gagal, dan permintaan terbaru. Semua situs sekaligus: menu **Analitik** |
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi, cache Laravel, mulai ulang worker; juga riwayat dan pembatalan deploy, penyiapan Laravel, kunci deploy, dan webhook GitHub |
+| Cabang | Salinan uji untuk mencoba sebuah cabang Git di alamat sendiri (lihat di bawah) |
 | Rewrite | Aturan rewrite dan redirect |
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik lewat internet, dengan atau tanpa batas waktu (lihat di bawah) |
@@ -248,7 +249,7 @@ Klik nama situs untuk membuka tab:
 | Antrean | Job gagal dan error terakhir (hanya situs Laravel, hanya admin; lihat di bawah) |
 | Log | Log akses dan error nginx, log aplikasinya, dan error PHP (lihat di bawah) |
 
-Situs sistem tidak punya tab Deploy, Publik, dan Halaman. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
+Situs sistem tidak punya tab Deploy, Cabang, Publik, dan Halaman. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
 
 Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 - **Akses nginx** dan **Error nginx** ada di semua situs, dan memuat juga kunjungan lewat alamat publiknya. Pemeriksaan rutin dari panel sendiri tidak ditampilkan.
@@ -304,9 +305,42 @@ Jadwal di dalam database MariaDB dan MySQL (EVENT) dibuat mati di salinan. Untuk
 3. Aktifkan situsnya, masuk ke halaman admin salinan, lalu buka menu **Plugin**. WordPress mematikan semua plugin yang berkasnya tidak ditemukan.
 4. Kembalikan nama foldernya menjadi `plugins`, lalu aktifkan hanya plugin yang Anda butuhkan. Begitu plugin pembayaran atau email diaktifkan, ganti kuncinya dengan kunci uji.
 
+## Mencoba cabang di salinan uji (tab Cabang)
+Salinan uji menjalankan satu cabang Git di alamatnya sendiri, misalnya `https://toko-fix-ongkir.lab`, dengan folder dan database terpisah. Situs aslinya tidak berubah. Pakai ini untuk mencoba perubahan sebelum digabung.
+
+Tekan **Buat salinan** di tab **Cabang**, lalu pilih:
+- **Cabang.** Yang tampil hanya cabang di repositori situs itu. Cabang dari fork tidak ditampilkan.
+- **Isi database.** **Salin isi** membawa data yang sekarang, termasuk data pelanggan yang asli. **Mulai kosong** hanya membuat tabelnya lewat migrasi proyek; WordPress dimulai dari pemasangan awalnya. Database di server lain atau yang lebih dari 4 GB hanya bisa dimulai kosong.
+- **Berkas unggahan.** Ikut disalin bila Anda menyalin isi databasenya, dan tidak bila Anda mulai kosong. Centangnya bisa diubah.
+
+Situsnya bisa berupa Laravel, WordPress, PHP lain, statis, Go, Python, atau Next.js, asal memakai Git. Situs Apache dan situs dengan lebih dari satu database belum bisa. Paling banyak 5 salinan per situs dan 10 di Mac ini, dan pembuatannya ditolak bila disk bebas akan tersisa kurang dari 10 GB.
+
+**Yang mati di setiap salinan**
+- Kunci email, pembayaran, dan layanan luar lain di `.env` dikosongkan. Nama kuncinya ada di halaman salinan itu. Untuk mencobanya, isi kunci uji di tab **.env**.
+- Jadwal dan antrean tidak dijalankan.
+- Aplikasinya tidak bisa menghubungi internet, jadi kunci yang tersimpan di database atau di kode juga tidak berguna.
+
+Di WordPress, menu dan halaman salinan memakai alamat salinannya. Tautan yang Anda tulis lengkap di dalam sebuah tulisan tetap menuju situs asal, jadi lihat alamat di browser sebelum mengubah sesuatu dari sana.
+
+**Memperbarui**
+- Push ke cabang yang sudah punya salinan memperbarui salinan itu. Ini bisa dimatikan dengan saklar **Perbarui otomatis**. Push ke cabang lain, pull request, dan fork tidak pernah membuat salinan baru.
+- Ini memakai webhook situsnya, jadi cukup satu webhook di GitHub. Bila hanya salinan yang perlu mengikuti push, buat webhooknya di tab Deploy lalu hilangkan centang **Aktif**.
+- Tombol **Perbarui** melakukan hal yang sama tanpa push. Langkahnya bisa diubah di **Langkah saat diperbarui**.
+- Bila pembaruan gagal, kode dan database salinan kembali ke versi sebelumnya, dan sebabnya tampil di daftar.
+- **Salin ulang isi** di halaman salinan mengganti database dan berkas unggahannya dengan isi situs asal yang sekarang.
+
+**Halaman salinan.** Tekan **Kelola** untuk membukanya. Di sana salinannya juga bisa diperbarui dan dihapus. Isinya hanya yang berlaku untuk salinan: `.env`, trafik, alamat publik, dan log. Pengaturan lain mengikuti situs asalnya.
+- **Sambungan keluar** (hanya admin) mengizinkan aplikasi di salinan itu menghubungi internet selama 1 jam, 8 jam, atau sampai dimatikan. Selama menyala, kunci asli di database atau di kode bekerja lagi, jadi email dan pembayaran sungguhan mungkin terkirim.
+- **Alamat publik** (hanya admin) bekerja seperti di situs biasa. Bila salinannya berisi data atau berkas unggahan yang asli, halamannya menyebutkan itu dulu.
+
+**Menghapus.** **Hapus** membuang folder dan database salinan secara permanen dan menutup alamat publiknya. Salinan yang 14 hari tidak dibuka dan tidak menerima push disebut di Peringatan; tekan **Tandai masih dipakai** untuk menundanya. Salinan tidak pernah dihapus sendiri.
+
+Salinan tidak ikut backup, tidak diperiksa ketersediaannya, dan tidak dihitung di Analitik. Operator bisa membuat, memperbarui, dan menghapus salinan dari situs yang ia kelola.
+
 ## Menjeda dan menghapus
 - **Jeda** mematikan situs untuk sementara tanpa menghapus berkasnya. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**. Tab **Trafik** dan **Log** tetap bisa dibuka; tab lain muncul lagi setelah situsnya aktif.
 - **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya. Anda harus mengetik ulang nama situs.
+- Salinan uji situs itu ikut dihapus, beserta folder dan databasenya. Dialognya menyebutkan satu per satu.
 - Folder proyek dan databasenya tetap ada. Centang **Hapus juga foldernya** untuk ikut membuang foldernya: folder itu dipindah ke `backup/replaced`, dan bisa dikembalikan atau dihapus permanen di **Tambah situs > Folder yang ada**. Bila ruang disk tidak cukup untuk menyimpannya, dialognya menyebut bahwa folder itu langsung dihapus permanen.
 - Folder yang masih dipakai situs lain, worker, atau cron, dan folder di luar `wwwroot`, tidak bisa ikut dihapus.
 - Menjeda atau menghapus situs juga menutup akses publiknya. Alamat tetap milik situs yang dijeda terbuka lagi sendiri saat situsnya diaktifkan.
@@ -404,6 +438,7 @@ Dengan webhook, setiap push ke branch pilihan Anda menjalankan langkah deploy ya
 - Tanda tangan setiap permintaan diperiksa. Yang tidak sah dijawab 404, lalu 429 setelah 5 kali dalam 15 menit. Yang sah selalu diterima.
 - Push yang datang saat deploy sedang berjalan dijalankan sekali sesudahnya. Push yang belum selesai saat panel dimulai ulang dilanjutkan, selama belum lewat 24 jam.
 - Push ke situs yang dijeda tidak dijalankan.
+- Webhook yang sama memperbarui salinan uji di tab **Cabang**.
 - Worker antrean Laravel tetap menjalankan kode lama sampai diberi tahu. Sertakan langkah `php artisan queue:restart`; panel mencentangnya sendiri bila proyek ini punya worker antrean.
 
 # Database
@@ -579,7 +614,7 @@ Setiap backup berisi:
 - `config.tar.gz`: php.ini, pool PHP, my.cnf, dnsmasq, dan LaunchAgent. Berkas konfigurasi yang tampak memuat rahasia tidak ikut dan namanya disebut di manifest;
 - `SHA256SUMS`: daftar kontrol untuk memeriksa keutuhan.
 
-Yang sengaja tidak ikut: kunci privat SSH, kunci deploy Git, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
+Yang sengaja tidak ikut: salinan uji dari tab Cabang, kunci privat SSH, kunci deploy Git, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
 
 ## Folder tambahan
 MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents/kerja`, buka tab **Isi dan jadwal**, kartu **Folder tambahan**, lalu **Tambah folder**. Folder itu ikut mulai backup berikutnya.
@@ -867,6 +902,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Memori | Memori terpakai 95%, tekanan memori 80% (penting pada 90%), swap di atas 2 GB, atau swap di atas 1 GB yang tertinggal walau RAM bebas lebih dari 50% selama 30 menit |
 | Suhu | CPU atau GPU 85 °C (penting pada 95 °C), SSD 70 °C (penting pada 80 °C), atau macOS membatasi kecepatan CPU |
 | Layanan dan situs | Layanan mati, situs tidak menjawab atau menjawab error, situs menunggu Docker, atau sertifikat habis dalam kurang dari 14 hari |
+| Salinan uji | Salinan gagal diperbarui atau pekerjaannya berhenti di tengah jalan, atau 14 hari tidak dibuka dan tidak menerima push |
 | Worker dan cron | Jalan terakhir sebuah cron gagal (untuk cron yang berjalan lebih dari sekali per jam: gagal dua kali berturut-turut), worker terus berhenti (terlihat di tiga dari enam menit terakhir), atau macOS tidak memuatnya. Yang dijeda tidak diperiksa |
 | Backup | Belum ada backup, backup terakhir sudah lama, backup terjadwal terlambat, backup terakhir hanya sebagian (ada database yang tidak ikut), disk backup tidak terpasang padahal backup berikutnya tinggal sehari lagi atau sudah terlewat, salinan offsite bermasalah, atau backup tidak lolos uji pulih (penting) |
 | Repo git | Ada commit yang lebih dari 7 hari hanya ada di Mac ini |
@@ -1232,7 +1268,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
-- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
+- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, salinan uji di tab Cabang, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, sambungan keluar salinan uji, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini.
 - **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Tombol dan isian yang mengubah sesuatu tetap terlihat, tetapi tidak bisa ditekan; alasannya ada di spanduk atas halaman. Mencari, menyaring, membuka, menyalin, dan memuat ulang tetap bisa. Akun hanya-baca tetap dapat mengelola akunnya sendiri: profil, kata sandi, 2FA, sesi, dan perangkat tepercaya.
 
 ## Mengelola pengguna
@@ -1440,6 +1476,12 @@ macpanel site replaced list                       # folder yang pernah dihapus b
 macpanel site replaced restore|purge <id>         # kembalikan / hapus permanen
 macpanel site enable|disable <nama>               # aktifkan / jeda
 macpanel site cert <nama>                         # terbitkan ulang sertifikat
+macpanel preview list [<situs>]                   # salinan uji per cabang Git
+macpanel preview branches|check <situs>           # cabang di repositorinya / bisa tidaknya dibuat salinan
+macpanel preview create <situs> --branch <cabang> --data copy|empty [--uploads]
+macpanel preview update|refill|keep|remove <salinan>
+macpanel preview net <salinan> --for 1h|8h|always|off   # sambungan keluar
+macpanel preview settings <situs> [--auto on|off] [--steps a,b]
 macpanel siteclone <asal> <tujuan> [--with-db]   # kunci email, pembayaran, dan layanan luar lain dikosongkan di .env salinan
 macpanel appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
 macpanel appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
@@ -1908,6 +1950,7 @@ Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat to
 - riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta pengelolaan akun panel (`/api/accounts`);
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
+- sambungan keluar salinan uji (`/api/sites/{name}/preview/net`);
 - melihat isi folder di Mac (`/api/sys/folder`, `/api/backups/folders/browse`);
 - mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dan uji pulih backup, pengingat repo git, pengingat dan jadwal pemeriksaan celah paket, melepas atau memindai disk eksternal, lokasi data Docker, log kunjungan situs (menghapus dan masa simpannya), serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
 

@@ -11,7 +11,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from labcli import db, deploy, deployhist, laravelsetup, restoredb
+from labcli import db, deploy, deployhist, laravelsetup, previewrec, restoredb
 from labcli.core import die, sh, tld
 from labcli.dbcore import PROJ
 from labcli.gitrepo import GIT
@@ -315,6 +315,8 @@ def restore_db(a):
 
 
 def deploy_cmd(a):
+    if a.act in ("run", "rollback", "restore-db"):
+        previewrec.refuse(a.site)
     if a.act in ("run", "history", "rollback", "restore-db"):
         return {"run": run_cmd, "history": history, "rollback": rollback, "restore-db": restore_db}[a.act](a)
     return deploy.deploy(a)

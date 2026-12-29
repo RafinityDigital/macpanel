@@ -10,7 +10,7 @@ vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
   get: async (p: string) => {
     if (p === "/api/accounts") return { accounts: [{ name: "budi", role: "operator", access: { sites: ["toko"], dbs: [] }, created: 1, display_name: "", avatar: "" }] };
-    if (p === "/api/sites") return { sites: [{ name: "toko", system: false }, { name: "blog", system: false }, { name: "panel", system: true }] };
+    if (p === "/api/sites") return { sites: [{ name: "toko", system: false }, { name: "blog", system: false }, { name: "panel", system: true }, { name: "toko-a", system: false, copy: { parent: "toko" } }] };
     if (dbDown) throw new Error("mati");
     return { databases: { mariadb: ["toko_db", "dev"], pgsql: [] }, system: ["dev"] };
   },
@@ -29,7 +29,7 @@ it("an operator is saved with the chosen sites and databases, and not without a 
   const box = within(await screen.findByRole("dialog"));
   const save = () => box.getByRole<HTMLButtonElement>("button", { name: "Simpan peran" });
   const toko = await box.findByLabelText<HTMLInputElement>("toko");
-  expect([toko.checked, save().disabled, box.queryByLabelText("panel"), box.queryByLabelText("mariadb/dev")]).toEqual([true, true, null, null]);
+  expect([toko.checked, save().disabled, box.queryByLabelText("panel"), box.queryByLabelText("mariadb/dev"), box.queryByLabelText("toko-a")]).toEqual([true, true, null, null, null]); // a test copy comes with its site
   fireEvent.click(toko);
   expect(save().disabled).toBe(true);
   fireEvent.click(box.getByLabelText("blog"));

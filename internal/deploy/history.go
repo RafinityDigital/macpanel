@@ -29,7 +29,7 @@ func History(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 // Rollback takes a deploy back: its code and build output, or the copy of the database that was made before its migrations.
 func Rollback(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct{ ID, What string }

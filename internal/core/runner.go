@@ -431,10 +431,20 @@ func (a *App) LabSecret(w http.ResponseWriter, args []string, pw string) (map[st
 }
 
 func LabJSON(a *App, w http.ResponseWriter, args []string, timeout time.Duration, msg string) {
-	var raw map[string]any
-	if _, ok := a.LabData(args, timeout, &raw); !ok {
+	raw, ok := LabMap(a, args, timeout)
+	if !ok {
 		WriteError(w, 502, msg)
 		return
 	}
-	WriteJSON(w, 200, scrubValues(raw))
+	WriteJSON(w, 200, raw)
+}
+
+// LabMap is what LabJSON answers with, for a handler that adds something of its own.
+func LabMap(a *App, args []string, timeout time.Duration) (map[string]any, bool) {
+	var raw map[string]any
+	if _, ok := a.LabData(args, timeout, &raw); !ok || raw == nil {
+		return nil, false
+	}
+	out, ok := scrubValues(raw).(map[string]any)
+	return out, ok
 }

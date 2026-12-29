@@ -536,3 +536,61 @@ def test_what_backup_writes_can_be_browsed_restored_and_extracted(box, monkeypat
     (dest,) = (tmp_path / "hasil").iterdir()
     assert (dest / "MacPanel/wwwroot/toko/public/storage/foto.jpg").read_text() == "foto"
     assert "tidak ikut" not in capsys.readouterr().out
+
+
+def with_copies(box, mysql="toko_b", rc=0):
+    """`macpanel preview _skip` names one test copy of a site."""
+    text = (box.bin / "macpanel").read_text()
+    paths = "\\n".join(str(p) for p in (box.mp / "server/preview", box.mp / "wwwroot/toko-b", box.mp / "server/nginx/sites/toko-b.conf"))
+    answers = f'"preview _skip paths") printf "{paths}\\n"; exit {rc};; "preview _skip mysql") echo "{mysql}";; "preview _skip "*) echo toko_b;; '
+    (box.bin / "macpanel").write_text(text.replace('case "$*" in ', 'case "$*" in ' + answers, 1))
+    for d in ("wwwroot/toko", "wwwroot/toko-b", "wwwroot/toko-bagus", "server/preview/toko-b", "server/nginx/sites"):
+        (box.mp / d).mkdir(parents=True)
+    for x in (
+        "wwwroot/toko/a.txt",
+        "wwwroot/toko-b/a.txt",
+        "wwwroot/toko-bagus/a.txt",
+        "server/preview/preview.json",
+        "server/nginx/sites/toko.conf",
+        "server/nginx/sites/toko-b.conf",
+        "wwwroot/toko/.env",
+        "wwwroot/toko-b/.env",
+    ):
+        (box.mp / x).write_text("x")
+
+
+def in_secrets(box):
+    """Make the encrypted archive readable: a stand-in for age that passes everything on."""
+    box.stub("age", "cat")
+    (box.cfg / "backup-dest.conf").write_text("BACKUP_DIR=\nOFFSITE_DIR=\nAGE_RECIPIENT=age1uji\n")
+
+
+def test_test_copies_stay_out_of_the_backup(dbs):
+    with_copies(dbs)
+    in_secrets(dbs)
+    for exe in ("pg_dumpall", "mysqldump", "mariadb-dump"):
+        dbs.stub(exe, f'echo "$*" > "$HOME/{exe}.args"; echo "-- dump"')
+    dbs.stub("mysql", "printf 'information_schema\\nmysql\\nperformance_schema\\nsys\\ntoko\\ntoko_b\\ntoko_bagus\\ndua kata\\n'")
+    r = dbs.run()
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = dbs.staging / dbs.names()[0]
+    with tarfile.open(out / "developer.tar.gz") as a:
+        names = a.getnames()
+    assert [x for x in names if "toko-b/" in x or "toko-b.conf" in x or "server/preview" in x or x.endswith("toko-b")] == []
+    assert {f"MacPanel/{x}" for x in ("wwwroot/toko/a.txt", "wwwroot/toko-bagus/a.txt", "server/nginx/sites/toko.conf")} <= set(names)
+    with tarfile.open(out / "secrets.tar.gz.age") as a:
+        assert [x for x in a.getnames() if x.endswith("/.env")] == ["MacPanel/wwwroot/toko/.env"]
+    args = {x: (dbs.home / f"{x}.args").read_text() for x in ("pg_dumpall", "mysqldump", "mariadb-dump")}
+    assert "--exclude-database=toko_b" in args["pg_dumpall"].split() and "--ignore-database=toko_b" in args["mariadb-dump"].split()
+    assert args["mysqldump"].strip().endswith("--databases mysql toko toko_bagus dua kata") and "--all-databases" not in args["mysqldump"]
+
+
+def test_a_record_that_cannot_be_read_leaves_nothing_out(dbs):
+    with_copies(dbs, rc=1)
+    for exe in ("pg_dumpall", "mysqldump", "mariadb-dump"):
+        dbs.stub(exe, f'echo "$*" > "$HOME/{exe}.args"; echo "-- dump"')
+    r = dbs.run()
+    assert "catatan salinan uji tidak terbaca" in r.stdout
+    with tarfile.open(dbs.staging / dbs.names()[0] / "developer.tar.gz") as a:
+        assert "MacPanel/wwwroot/toko-b/a.txt" in a.getnames()
+    assert "--all-databases" in (dbs.home / "mysqldump.args").read_text() and "exclude" not in (dbs.home / "pg_dumpall.args").read_text()

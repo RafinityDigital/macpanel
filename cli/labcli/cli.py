@@ -64,6 +64,7 @@ from labcli.php import php
 from labcli.phpdefault import php_default
 from labcli.pkg import pkg_cmd
 from labcli.pkgaudit import cmd as audit_cmd
+from labcli.preview import preview
 from labcli.proxysrc import egress_cmd
 from labcli.public import public
 from labcli.redis import redis_cmd
@@ -209,6 +210,38 @@ def reg_domain(top):
     rb.add_argument("--backup", default=None, help="nama folder cadangan (bawaan: terbaru)")
     for q in (st, fn, rb):
         q.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
+
+
+def reg_preview(top):
+    s = top.add_parser("preview", help="salinan uji: satu cabang Git sebuah situs di alamat sendiri, dengan database sendiri dan tanpa sambungan keluar").add_subparsers(dest="act", required=True)
+    q = s.add_parser("list", help="salinan yang ada")
+    q.add_argument("name", nargs="?", metavar="situs")
+    q.add_argument("--json", action="store_true")
+    for act, text in (("branches", "cabang di server Git dan salinannya"), ("check", "apakah situs ini bisa punya salinan, dan berapa besar isinya")):
+        q = s.add_parser(act, help=text)
+        q.add_argument("name", metavar="situs")
+        q.add_argument("--json", action="store_true")
+    q = s.add_parser("create", help="buat salinan dari satu cabang")
+    q.add_argument("name", metavar="situs")
+    q.add_argument("--branch", required=True)
+    q.add_argument("--data", choices=["copy", "empty"], required=True, help="copy = salin isi database situsnya; empty = mulai kosong")
+    q.add_argument("--uploads", action="store_true", help="salin juga berkas unggahan")
+    for act, text in (
+        ("update", "ambil versi terbaru cabangnya; bila gagal, kode dan database kembali"),
+        ("refill", "salin ulang isi database dari situsnya"),
+        ("keep", "masih dipakai: mundurkan pengingatnya"),
+        ("remove", "hapus alamat, folder, database, dan prosesnya"),
+    ):
+        s.add_parser(act, help=text).add_argument("name", metavar="salinan")
+    q = s.add_parser("net", help="aplikasi di salinan ini boleh menghubungi luar, atau tidak lagi")
+    q.add_argument("name", metavar="salinan")
+    q.add_argument("--for", choices=["1h", "8h", "always", "off"], required=True)
+    q = s.add_parser("settings", help="pengaturan semua salinan sebuah situs")
+    q.add_argument("name", metavar="situs")
+    q.add_argument("--auto", choices=["on", "off"], help="perbarui salinan setiap ada push")
+    q.add_argument("--steps", help="langkah sesudah kode diambil, dipisah koma")
+    s.add_parser("_serve").add_argument("name")  # started by launchd
+    s.add_parser("_skip").add_argument("what", choices=["paths", *ENGINES])  # asked by backup.sh
 
 
 def reg_worker(top):
@@ -931,6 +964,7 @@ def build_parser():
     panelcmd.reg(top)
     reg_db(top)
     reg_worker(top)
+    reg_preview(top)
     reg_laravel(top)
     reg_repos(top)
     reg_audit(top)
@@ -1009,6 +1043,7 @@ HANDLERS = {
     "support": support_cmd,
     "domain": domain_run,
     "site": site,
+    "preview": preview,
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),
     "runtime": runtime,
     "nginx": nginx,

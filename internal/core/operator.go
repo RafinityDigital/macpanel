@@ -2,6 +2,7 @@ package core
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
@@ -26,6 +27,11 @@ var operatorRoutes = map[string]string{
 	"GET /api/sites/{name}/deploy": "site", "POST /api/sites/{name}/deploy": "site", "GET /api/sites/{name}/deploy/history": "site",
 	"POST /api/sites/{name}/deploy/rollback": "site", "GET /api/sites/{name}/laravel": "site", "POST /api/sites/{name}/laravel": "site",
 	"GET /api/sites/{name}/hook": "site", "POST /api/sites/{name}/hook": "site", "POST /api/sites/{name}/hook/remove": "site",
+	// {name} is the parent in the first five and the copy in the others; the access to a copy comes from its parent (copyAccess).
+	"GET /api/sites/{name}/previews": "site", "GET /api/sites/{name}/previews/check": "site", "GET /api/sites/{name}/previews/branches": "site",
+	"POST /api/sites/{name}/previews": "site", "POST /api/sites/{name}/previews/settings": "site",
+	"POST /api/sites/{name}/preview/update": "site", "POST /api/sites/{name}/preview/refill": "site",
+	"POST /api/sites/{name}/preview/keep": "site", "POST /api/sites/{name}/preview/remove": "site",
 
 	"POST /api/db/{engine}/{name}/dump": "db", "GET /api/db/{engine}/{name}/dumps": "db", "POST /api/db/{engine}/{name}/restore": "db",
 	"POST /api/db/{engine}/{name}/upload": "db", "GET /api/db/{engine}/{name}/users": "db", "POST /api/db/{engine}/{name}/passwd": "db",
@@ -59,7 +65,12 @@ func SeesDB(ss *store.Session, engine, name string) bool {
 	return ss.Role != store.RoleOperator || ss.Access.DB(engine, name)
 }
 
-// SeesJob: an operator sees the jobs they started themselves.
-func SeesJob(ss *store.Session, user string) bool {
-	return ss.Role != store.RoleOperator || user == ss.User
+// SeesJob: an operator sees the jobs they started themselves, and what a push did to a copy of their site.
+func SeesJob(ss *store.Session, j *store.JobRow) bool {
+	if ss.Role != store.RoleOperator || j.User == ss.User {
+		return true
+	}
+	act, rest, _ := strings.Cut(j.Action, " ")
+	name, _, _ := strings.Cut(rest, " ")
+	return j.User == "webhook" && act == CopyPush && ss.Access.Site(name)
 }

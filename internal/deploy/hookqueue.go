@@ -2,7 +2,6 @@ package deploy
 
 import (
 	"encoding/json"
-	"net/http"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -27,10 +26,12 @@ const (
 )
 
 // hookQueue: per site at most one running deploy and ONE pending push (the latest). A deploy always pulls the tip of the branch, so one follow-up is enough for
-// any number of pushes that arrive while the site is busy. The latest unfinished push is recorded in the database (see remember).
+// any number of pushes that arrive while the site is busy. The latest unfinished push is recorded in the database (see remember). A test copy is a site here,
+// with a turn of its own: one branch never waits for another, and never runs twice at the same time.
 type hookQueue struct {
 	mu     sync.Mutex
 	sites  map[string]*hookSlot
+	ended  map[string]int64 // when the last run of a copy ended; a site keeps this in its webhook
 	resume sync.Once
 }
 
@@ -99,27 +100,62 @@ func shortCommit(s string) string {
 	return notHex.ReplaceAllString(s, "")
 }
 
-// push takes one push that is already known to be valid: it runs right away, or is remembered when its site is busy or has only just finished.
-func (q *hookQueue) push(a *core.App, w http.ResponseWriter, h *store.Hook, p hookPush) {
+// push takes one push that is already known to be valid: it runs right away, or is remembered when its site is busy or has only just finished. What it did with
+// the push goes back to the Git server, where the owner can read it.
+func (q *hookQueue) push(a *core.App, site string, p hookPush) map[string]any {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	remember(a, h.Site, &p)
-	if s := q.sites[h.Site]; s != nil {
+	remember(a, site, &p)
+	if s := q.sites[site]; s != nil {
 		s.next = &p
-		hookReply(w, 202, map[string]any{"queued": "deploy sedang berjalan; push ini dijalankan sesudahnya"})
-		return
+		return map[string]any{"queued": "deploy sedang berjalan; push ini dijalankan sesudahnya"}
 	}
-	if h.LastAt != 0 && a.Now().Sub(time.Unix(h.LastAt, 0)) < HookMinGap {
-		q.start(a, h.Site, &hookSlot{next: &p}, func() {})
-		hookReply(w, 202, map[string]any{"queued": "terlalu cepat; push ini dijalankan sebentar lagi"})
-		return
+	last := q.ended[site]
+	if h := a.Store.GetHook(site); h != nil {
+		last = max(last, h.LastAt)
 	}
-	run := startHook(a, h, p)
-	q.start(a, h.Site, &hookSlot{}, func() { run.wait(a) })
-	hookReply(w, 202, map[string]any{"job": run.id, "status": "berjalan"})
+	if last != 0 && a.Now().Sub(time.Unix(last, 0)) < HookMinGap {
+		q.start(a, site, &hookSlot{next: &p}, func() {})
+		return map[string]any{"queued": "terlalu cepat; push ini dijalankan sebentar lagi"}
+	}
+	run := begin(a, site, p)
+	if run == nil {
+		remember(a, site, nil)
+		return map[string]any{"ignored": "tidak ada yang perlu diperbarui"}
+	}
+	q.start(a, site, &hookSlot{}, func() { q.finish(a, site, run) })
+	return map[string]any{"job": run.id, "status": "berjalan"}
 }
 
-// drain runs the pending pushes until none are left, then releases the site. The webhook is read again: it may have been turned off, deleted or changed.
+func (q *hookQueue) finish(a *core.App, site string, run *hookRun) {
+	run.wait(a)
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.ended == nil {
+		q.ended = map[string]int64{}
+	}
+	q.ended[site] = a.Now().Unix()
+}
+
+// begin starts what this push asks for, or nothing (nil). Everything is read again here: while the push waited, the webhook may have been turned off, deleted or
+// changed, and the copy removed or already brought to this commit.
+func begin(a *core.App, site string, p hookPush) *hookRun {
+	all, _ := a.Copies()
+	c, copied := all.By[site]
+	if !copied {
+		if h := a.Store.GetHook(site); h != nil && h.Enabled && h.Branch == p.Branch {
+			return startHook(a, h, p)
+		}
+		return nil
+	}
+	upToDate := c.State == "ok" && len(p.Commit) == 7 && strings.HasPrefix(c.Commit, p.Commit)
+	if c.State == "removing" || c.Branch != p.Branch || upToDate || !all.Auto(c.Parent) || a.Store.GetHook(c.Parent) == nil {
+		return nil
+	}
+	return startCopy(a, site, p)
+}
+
+// drain runs the pending pushes until none are left, then releases the site.
 func (q *hookQueue) drain(a *core.App, site string) {
 	for {
 		q.mu.Lock()
@@ -135,33 +171,44 @@ func (q *hookQueue) drain(a *core.App, site string) {
 		p := *q.sites[site].next // the latest one, also when it arrived during the wait
 		q.sites[site].next = nil
 		q.mu.Unlock()
-		if h := a.Store.GetHook(site); h != nil && h.Enabled && h.Branch == p.Branch {
-			startHook(a, h, p).wait(a)
+		if run := begin(a, site, p); run != nil {
+			q.finish(a, site, run)
 		}
 	}
 }
 
 type hookRun struct {
-	id                      int64
-	site, steps, detail, ip string
+	id                       int64
+	site, action, detail, ip string
+	args                     []string
 }
 
-func startHook(a *core.App, h *store.Hook, p hookPush) hookRun {
+func startHook(a *core.App, h *store.Hook, p hookPush) *hookRun {
 	steps := strings.Join(h.Steps, ",")
-	r := hookRun{site: h.Site, steps: steps, detail: h.Site + " [" + steps + "] " + p.Commit, ip: p.IP}
+	r := &hookRun{site: h.Site, action: "webhook_deploy", detail: h.Site + " [" + steps + "] " + p.Commit, ip: p.IP, args: []string{"deploy", "run", h.Site, steps}}
 	now := a.Now()
 	a.Store.SetHookLast(h.Site, now.Unix(), "berjalan")
 	r.id = a.Store.AddJob("webhook", "webhook_deploy "+r.detail, "berjalan", "", 0, now)
-	a.Store.Audit("webhook", "webhook_deploy", r.detail+" -> mulai", p.IP, now)
+	a.Store.Audit("webhook", r.action, r.detail+" -> mulai", p.IP, now)
 	return r
 }
 
-func (r hookRun) wait(a *core.App) {
+// startCopy updates a test copy. lab takes the tip of the branch from the Git server itself; the commit of the push is only shown.
+func startCopy(a *core.App, name string, p hookPush) *hookRun {
+	r := &hookRun{site: name, action: core.CopyPush, detail: strings.TrimSpace(name + " " + p.Commit), ip: p.IP, args: []string{"preview", "update", name}}
+	now := a.Now()
+	r.id = a.Store.AddJob("webhook", "webhook_preview "+r.detail, "berjalan", "", 0, now)
+	a.Store.Audit("webhook", r.action, r.detail+" -> mulai", p.IP, now)
+	return r
+}
+
+func (r *hookRun) wait(a *core.App) {
 	a.Mu.Lock()
-	res := a.RunLabTimeout([]string{"deploy", "run", r.site, r.steps}, "", a.LongTimeout)
+	res := a.RunLabTimeout(r.args, "", a.LongTimeout)
+	a.MutGen.Add(1)
 	a.Mu.Unlock()
 	st := core.StatusOf(res)
 	a.Store.FinishJob(r.id, st, res.Code, res.Out, a.Now())
-	a.Store.SetHookLast(r.site, a.Now().Unix(), st)
-	a.Store.Audit("webhook", "webhook_deploy", r.detail+" -> "+st, r.ip, a.Now())
+	a.Store.SetHookLast(r.site, a.Now().Unix(), st) // a copy has no webhook of its own, so this does nothing for it
+	a.Store.Audit("webhook", r.action, r.detail+" -> "+st, r.ip, a.Now())
 }

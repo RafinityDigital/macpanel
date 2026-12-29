@@ -27,7 +27,7 @@ interface Counts {
 async function loadCounts(): Promise<Counts> {
   const [s, d, p, w, j] = await Promise.allSettled([get<any>("/api/sites"), get<any>("/api/db"), get<any>("/api/php"), get<any>("/api/tasks/worker"), get<any>("/api/tasks/job")]);
   const v = <T,>(r: PromiseSettledResult<T>): any => (r.status === "fulfilled" ? r.value : null);
-  const sites = v(s)?.sites?.filter((x: any) => !x.system);
+  const sites = v(s)?.sites?.filter((x: any) => !x.system && !x.copy);
   const db = v(d)?.databases;
   const sys: string[] = v(d)?.system ?? ["dev"];
   return {

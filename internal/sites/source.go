@@ -41,6 +41,9 @@ func SiteNew(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 400, "nama: huruf kecil, angka, tanda hubung (maks 30), bukan nama sistem")
 		return
 	}
+	if !a.NameFree(w, in.Name) {
+		return
+	}
 	args := []string{"site", "new", in.Name}
 	if in.PHP != "" {
 		if !core.ValidPHP(in.PHP) {
@@ -72,6 +75,9 @@ func SiteGit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	}
 	if !gitHTTPS.MatchString(in.URL) && !gitSSH.MatchString(in.URL) || strings.Contains(in.URL, "..") {
 		core.WriteError(w, 400, "alamat repositori harus https://host/path atau git@host:path")
+		return
+	}
+	if !a.NameFree(w, in.Name) {
 		return
 	}
 	args := []string{"site", "clone", in.Name, in.URL}
@@ -107,7 +113,14 @@ func Folder(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessio
 		core.WriteError(w, 400, "situs ini dilindungi atau namanya tidak valid")
 		return
 	}
-	core.LabJSON(a, w, []string{"site", "folder", name}, 60*time.Second, "gagal membaca folder situs ini")
+	out, ok := core.LabMap(a, []string{"site", "folder", name}, 60*time.Second)
+	if !ok {
+		core.WriteError(w, 502, "gagal membaca folder situs ini")
+		return
+	}
+	all, _ := a.Copies()
+	out["copies"] = all.Of(name) // these go together with the site (Remove)
+	core.WriteJSON(w, 200, out)
 }
 
 // Replaced restores or discards a site folder kept in backup/replaced.

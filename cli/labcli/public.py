@@ -29,7 +29,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import launchd
+from labcli import launchd, previewrec
 from labcli import publicdomain as D
 from labcli import publictunnel as T
 from labcli.core import HOME, LABBIN, OPS, PROG, PROTECTED, SITES, UID, die, sh
@@ -144,6 +144,12 @@ def loaded(name):
     return r.returncode == 0 and re.search(r"^\s*state = running\s*$", r.stdout, re.M) is not None
 
 
+def refuse_unfinished(name):
+    """A test copy may be public like any site, but not while it is made or removed: removing one closes its address first, and it has to stay closed."""
+    if previewrec.is_copy(name) and (previewrec.get(name) or {}).get("state") in (None, "creating", "removing"):
+        die("salinan ini belum selesai dibuat atau sedang dihapus")
+
+
 def check_name(name):
     if not re.fullmatch(SITE_LABEL, name or ""):
         die("nama situs tidak valid")
@@ -151,6 +157,7 @@ def check_name(name):
         die(f"situs sistem '{name}' tidak boleh dibuka ke publik")
     if not (SITES / f"{name}.conf").exists():
         die("situs tidak ada atau sedang dijeda")
+    refuse_unfinished(name)
 
 
 def scan(text):

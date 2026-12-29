@@ -81,7 +81,7 @@ func PublicGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 		}
 	}
 	core.WriteJSON(w, 200, map[string]any{"https": !slices.Contains(st.PlainHTTP, name), "installed": st.Installed, "ttl_default": st.TTLDefault, "ttl_min": st.TTLMin,
-		"ttl_max": st.TTLMax, "tunnel": mine, "active_total": len(st.Tunnels), "waf": wafMode(a, name),
+		"ttl_max": st.TTLMax, "tunnel": mine, "active_total": len(st.Tunnels), "waf": wafMode(a, name), "real_data": realCopy(a, name),
 		"domain": map[string]any{"domain": st.Domain.Domain, "state": st.Domain.State, "leftover": st.Domain.Leftover}})
 }
 
@@ -91,15 +91,19 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		return
 	}
 	var in struct {
-		TTL     int  `json:"ttl_min"`
-		Forever bool `json:"forever"`
-		Ack     bool `json:"ack"`
+		TTL      int  `json:"ttl_min"`
+		Forever  bool `json:"forever"`
+		Ack      bool `json:"ack"`
+		RealData bool `json:"real_data"` // for a copy with the data of its parent: known, and still wanted
 	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
 	if !in.Ack {
 		core.WriteError(w, 400, "centang konfirmasi: situs ini akan terjangkau dari internet lewat alamat acak, bukan hanya dari Tailscale")
+		return
+	}
+	if !realDataOK(a, w, name, in.RealData) {
 		return
 	}
 	if in.TTL == 0 && !in.Forever {
@@ -118,6 +122,15 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		a.Mu.Unlock()
 	}
 	a.Record(w, ss, a.ClientIP(r), "public_on", detail, res)
+}
+
+// realDataOK: a test copy with the data of its parent gets a public address only from somebody who was told so.
+func realDataOK(a *core.App, w http.ResponseWriter, name string, ack bool) bool {
+	if parent := realCopy(a, name); parent != "" && !ack {
+		core.WriteError(w, 400, "centang konfirmasi: salinan ini berisi data asli "+parent)
+		return false
+	}
+	return true
 }
 
 // publicTime: the time limit as an argument for lab ("0" = none) and as text for the Activity page.

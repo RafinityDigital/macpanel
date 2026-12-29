@@ -35,6 +35,7 @@ What is protected: the owner's macOS account, which means code, SSH keys, databa
 | Command injection | Fixed `macpanel` commands with list arguments, no shell; every parameter is validated; the process environment is cleaned |
 | A session left open | Dangerous actions ask for the password again (valid for 15 minutes); deletions also ask for the target name to be retyped |
 | A cloned repository reaches beyond its folder, or the owner's SSH key is used without asking | Only `https://` and `git@host:` addresses; private repositories use a key that belongs to the panel; the server's fingerprint is accepted once; hooks and submodules are off; a site whose files link outside the project is refused |
+| A test copy sends real email or bills real customers, or is made by an outsider | A copy runs closed off from the internet and its keys of outside services are emptied; a push only updates a copy that exists, and pull requests and forks are ignored; the settings and config of a copy cannot be changed from the panel, so that it cannot leave its box; outgoing connections and the public address are for admins only |
 | Secrets leaking through logs | Passwords only go through stdin or 0600 files; command output is filtered before it is stored |
 | Covering tracks | A hash-chained audit trail; `panel audit verify` checks it |
 | A leaked API token | Only its hash is stored, it expires, and there are three levels; sign-in, credentials, `.env`, and account management are never open to tokens |
@@ -54,7 +55,7 @@ What is protected: the owner's macOS account, which means code, SSH keys, databa
 - Lockout within a 15-minute window: 5 wrong attempts per account from one IP address, 20 per account from all addresses, and 10 per IP address. The attempt is counted before the password is checked, so simultaneous requests are counted too. Trusted devices, 2FA codes (5 per account), and signed-in sessions have their own counts, so other people's guesses do not lock out the owner. Changing the password clears the lock.
 - A trusted device skips TOTP for 30 days, at most 10 per account. Dangerous actions still ask for the password again.
 - The `viewer` role can only read, and manage its own account.
-- The `operator` role reaches only the sites and databases an admin picked. The routes open to it are one list (`internal/core/operator.go`); a route that is not on it is refused, so a new route starts closed. An operator has no API tokens and sees only the jobs they started. This limits the panel, not the Mac: a deploy runs project code as the owner's account, so whoever can change that code can read other files of the account.
+- The `operator` role reaches only the sites and databases an admin picked. The routes open to it are one list (`internal/core/operator.go`); a route that is not on it is refused, so a new route starts closed. An operator has no API tokens and sees only the jobs they started, plus webhook updates of the test copies of their sites. Access to a test copy always comes from the site it was made from. This limits the panel, not the Mac: a deploy runs project code as the owner's account, so whoever can change that code can read other files of the account.
 
 ## 5. Running commands
 

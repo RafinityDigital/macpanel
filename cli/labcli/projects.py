@@ -8,7 +8,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import worker
+from labcli import previewrec, worker
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -44,8 +44,9 @@ def meta_of(d):
         return None
 
 
-def free_port():
-    used = set()
+def free_port(skip=()):
+    """skip: ports that are promised to something that has no site config yet."""
+    used = {x for x in skip if x}
     for f in SITES.glob("*.conf*"):
         used |= {int(x) for x in re.findall(r"proxy_pass http://127\.0\.0\.1:(\d+)", f.read_text(errors="replace"))}
     for p in range(3100, 4000):
@@ -165,6 +166,8 @@ def new_name(n, what="nama", pat=r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", hint="")
         die(f"{what}: huruf kecil, angka, tanda hubung{hint} (maks 30)")
     if n in RESERVED:
         die("nama itu dicadangkan")
+    if previewrec.is_copy(n):  # also one that is only half removed: removing it would take the folder of the new site along
+        die("nama itu dipakai sebuah salinan uji")
     if (APPS_DIR / n).exists() or site_exists(n):
         die(f"{what} sudah dipakai (folder atau situs)")
 

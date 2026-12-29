@@ -146,6 +146,22 @@ def test_ini_change_is_undone_when_fpm_refuses(box):
         box.bad("ini", "set", "8.4", bad)
 
 
+def test_a_change_to_php_reaches_the_test_copies(box):
+    """The PHP of a test copy is a process of its own (macpanel preview), so restarting the shared one does nothing for it."""
+    box.ok("php", "install", "8.4")
+    copy = {"parent": "toko", "branch": "b", "kind": "php", "php": "8.4"}
+    (box.ops / "preview").mkdir()
+    (box.ops / "preview/preview.json").write_text(json.dumps({"version": 1, "limits": {}, "sites": {}, "copies": {"toko-b": copy, "toko-c": {**copy, "php": "8.3"}}}))
+    agents = box.home / "Library/LaunchAgents"
+    agents.mkdir(parents=True, exist_ok=True)
+    for n in ("toko-b", "toko-c"):
+        (agents / f"com.lab.preview.{n}.plist").write_text("")
+    for args in (("php", "install", "8.4"), ("ini", "set", "8.4", "memory_limit=1G"), ("ext", "install", "8.4", "redis")):
+        box.calls(clear=True)
+        box.ok(*args)
+        assert [c.rsplit("/", 1)[-1] for c in box.calls() if c.startswith("launchctl kickstart")] == ["com.lab.preview.toko-b"], args
+
+
 # ---------------------------------------------------------------- Stop stays off, and one package lock
 
 

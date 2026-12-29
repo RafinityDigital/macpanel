@@ -50,7 +50,7 @@ const queueMaxIDs = 50 // same as MAX_IDS in cli/labcli/laravelqueue.py
 // Queue: GET /api/sites/{name}/queue. Messages of an app can hold data of its visitors: the same rule as for its log.
 func Queue(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, false)
-	if !ok || !core.AppLogOK(w, ss) {
+	if !ok || !core.AppLogOK(w, ss) || !a.NotForCopy(w, name) {
 		return
 	}
 	var q QueueInfo
@@ -88,7 +88,7 @@ func Queue(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 // QueueAct: POST /api/sites/{name}/queue {action: retry | forget, ids}. Empty ids = all of them. A job that runs again runs the project's own code.
 func QueueAct(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok || !core.AppLogOK(w, ss) {
+	if !ok || !core.AppLogOK(w, ss) || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct {

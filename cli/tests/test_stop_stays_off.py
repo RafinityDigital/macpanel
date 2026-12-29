@@ -223,8 +223,11 @@ def test_splitting_php_series_does_not_start_a_stopped_php(mac, monkeypatch, sta
     monkeypatch.setattr(php, "stream", lambda cmd, **kw: 0)
     monkeypatch.setattr(php.time, "sleep", lambda s: None)
     monkeypatch.setattr(php.Path, "exists", lambda self: True)
+    copies = []
+    monkeypatch.setattr(php.previewbox, "restart_php", copies.append)
     php.rotate(argparse.Namespace(dry_run=False))
     assert [c[3] for c in mac.calls if c[1:3] == ["services", "restart"]] == (["php@8.5", "php"] if starts else [])
+    assert copies == ["8.5", "8.6"], "a test copy has a PHP of its own, which Stop does not turn off"
 
 
 # ---- settings and switching the database version

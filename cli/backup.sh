@@ -129,17 +129,31 @@ skip_db() {   # id, name, dump file
   SKIPPED="${SKIPPED:+$SKIPPED,}$1"; SKIPJSON="${SKIPJSON:+$SKIPJSON,}\"$1\""; NAMES="${NAMES:+$NAMES, }$2"
   echo "PERINGATAN: $2 tidak bisa di-dump, jadi tidak ikut backup ini. Backup terakhir yang memuatnya tidak akan dihapus"
 }
+# Test copies of sites (macpanel preview) stay out: they can be made again, and they hold the data of customers. When their record cannot be read they all go
+# in: a backup with too much is better than one that misses a site. Exit code 2 = a `macpanel` that does not know them yet.
+COPYPRUNE=(); PGDBS=(); MARIADBS=(); MYDBS=(--all-databases); MYCOPIES=""; RC=0
+COPIES=$("$LAB" preview _skip paths 2>/dev/null) || RC=$?
+if [ "$RC" -eq 0 ]; then
+  while IFS= read -r p; do [ -z "$p" ] || COPYPRUNE+=(-o -path "${p#"$HOME"/}"); done <<<"$COPIES"
+  while IFS= read -r n; do [ -z "$n" ] || PGDBS+=("--exclude-database=$n"); done <<<"$("$LAB" preview _skip pgsql)"
+  while IFS= read -r n; do [ -z "$n" ] || MARIADBS+=("--ignore-database=$n"); done <<<"$("$LAB" preview _skip mariadb)"
+  MYCOPIES=$("$LAB" preview _skip mysql) || MYCOPIES=""
+elif [ "$RC" -ne 2 ]; then echo "peringatan: catatan salinan uji tidak terbaca, jadi salinan itu ikut backup ini"; fi
 echo "[1/7] PostgreSQL dump"
 if have_db "${POSTGRES_PASSWORD:-}" pgsql pg_dumpall; then
-PGPASSWORD="$POSTGRES_PASSWORD" "$(lab_bin pgsql)"pg_dumpall --no-role-passwords -h 127.0.0.1 -U dev | gzip > "$OUT/postgres-all.sql.gz" || skip_db pgsql PostgreSQL postgres-all.sql.gz
+PGPASSWORD="$POSTGRES_PASSWORD" "$(lab_bin pgsql)"pg_dumpall --no-role-passwords -h 127.0.0.1 -U dev ${PGDBS[@]+"${PGDBS[@]}"} | gzip > "$OUT/postgres-all.sql.gz" || skip_db pgsql PostgreSQL postgres-all.sql.gz
 else echo "  PostgreSQL belum dipasang; tidak ada yang di-dump"; fi
 
 echo "[2/7] MySQL dan MariaDB dump"
 if have_db "${MYSQL_ROOT_PASSWORD:-}" mysql mysqldump; then
-MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysqldump -h127.0.0.1 -P3307 -uroot --all-databases --single-transaction --no-tablespaces --routines --events | gzip > "$OUT/mysql-all.sql.gz" || skip_db mysql MySQL mysql-all.sql.gz
+if [ -n "$MYCOPIES" ] && ALL=$(MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysql -h127.0.0.1 -P3307 -uroot -rN -e 'SHOW DATABASES') && [ -n "$ALL" ]; then
+  MYDBS=(--databases)   # mysqldump cannot leave one out, so it gets the names of all others
+  while IFS= read -r n; do MYDBS+=("$n"); done < <(grep -vxE 'information_schema|performance_schema|sys' <<<"$ALL" | grep -vxF -- "$MYCOPIES")
+fi
+MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysqldump -h127.0.0.1 -P3307 -uroot --single-transaction --no-tablespaces --routines --events "${MYDBS[@]}" | gzip > "$OUT/mysql-all.sql.gz" || skip_db mysql MySQL mysql-all.sql.gz
 else echo "  MySQL belum dipasang; tidak ada yang di-dump"; fi
 if have_db "${MARIADB_ROOT_PASSWORD:-}" mariadb mariadb-dump; then
-  MYSQL_PWD="$MARIADB_ROOT_PASSWORD" "$(lab_bin mariadb)"mariadb-dump -h127.0.0.1 -P3306 -uroot --all-databases --single-transaction --routines --events | gzip > "$OUT/mariadb-all.sql.gz" || skip_db mariadb MariaDB mariadb-all.sql.gz
+  MYSQL_PWD="$MARIADB_ROOT_PASSWORD" "$(lab_bin mariadb)"mariadb-dump -h127.0.0.1 -P3306 -uroot --all-databases ${MARIADBS[@]+"${MARIADBS[@]}"} --single-transaction --routines --events | gzip > "$OUT/mariadb-all.sql.gz" || skip_db mariadb MariaDB mariadb-all.sql.gz
 else echo "  MariaDB belum dipasang; tidak ada yang di-dump"; fi
 
 echo "[3/7] ~/MacPanel/wwwroot (tanpa node_modules/.venv/build cache, tanpa .env)"
@@ -166,7 +180,7 @@ ITEMS=$(mktemp "${TMPDIR:-/tmp}/bk-items.XXXXXX"); FINDERR=$(mktemp "${TMPDIR:-/
 # public/dist of an admin template, a copied library. .env holds secrets and goes only into the encrypted archive (step 7); .env.example is not a secret and can
 # only be saved here.
 # shellcheck disable=SC2016
-items() { ( cd "$HOME" && find "$@" \( -name node_modules -o -name .venv -o -name __pycache__ -o -name .env -o -name '.env.*' ! -name .env.example -o -path "$MPREL/backup" \) -prune \
+items() { ( cd "$HOME" && find "$@" \( -name node_modules -o -name .venv -o -name __pycache__ -o -name .env -o -name '.env.*' ! -name .env.example -o -path "$MPREL/backup" ${COPYPRUNE[@]+"${COPYPRUNE[@]}"} \) -prune \
   -o -type d \( -name dist -o -name .next \) -exec sh -c 'grep -qE "\"build\"[[:space:]]*:" "$(dirname "$1")/package.json" 2>/dev/null' _ {} \; -prune \
   -o ! -type s -print0 2>"$FINDERR" || true ) > "$ITEMS"; }
 items "${SRC[@]}"
@@ -234,7 +248,7 @@ if [ -n "$AGE_RECIPIENT" ] && command -v age >/dev/null 2>&1; then
   # db.env, redis.env, project credentials, proxy connections
   SECRET_FILES=$("$LAB" restore files secret) || { echo "peringatan: daftar kredensial tidak lengkap; hanya db.env yang ikut"; SECRET_FILES=".config/macminiops/db.env"; }
   ( cd "$HOME"
-    find "$MPREL/wwwroot" ${FOLDERS[@]+"${FOLDERS[@]}"} \( -name node_modules -o -name vendor -o -name .git -o -name .venv \) -prune -o -type f \( -name '.env' -o -name '.env.*' \) ! -name '*.example' ! -name '*.bak*' -print0
+    find "$MPREL/wwwroot" ${FOLDERS[@]+"${FOLDERS[@]}"} \( -name node_modules -o -name vendor -o -name .git -o -name .venv ${COPYPRUNE[@]+"${COPYPRUNE[@]}"} \) -prune -o -type f \( -name '.env' -o -name '.env.*' \) ! -name '*.example' ! -name '*.bak*' -print0
     printf '%s\n' "$SECRET_FILES" | while read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done
     [ -d .9router ] && find .9router -type f ! -path '.9router/logs/*' ! -path '.9router/runtime/*' ! -path '.9router/backups/*' -print0
   ) > "$ITEMS" 2>/dev/null || true

@@ -235,6 +235,14 @@ def _isolate_dns_lock(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_test_copies(tmp_path, monkeypatch):
+    """An update of PHP starts the test copies of sites again: a test must not find those of this machine."""
+    from labcli import previewrec
+
+    monkeypatch.setattr(previewrec, "DIR", tmp_path / "server-preview")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_catalog(tmp_path, monkeypatch):
     """Tests must not read or write the Docker catalog sources of this machine."""
     from labcli import catalogsrc

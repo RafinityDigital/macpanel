@@ -7,7 +7,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import pkglock
+from labcli import pkglock, previewbox
 from labcli.core import BREW, ENV, die, sh, stream
 from labcli.phpenv import conf_dir, fpm_off, need_php, php_home, php_out, restart_fpm
 
@@ -151,6 +151,8 @@ def ext_act(a):
         die(f"{n} masih termuat di PHP {v}")
     if not ok:
         die(f"FPM {v} tidak menjawab setelah restart; periksa log")
+    if not off:
+        previewbox.restart_php(v)
     if off:
         print(f"OK: {n} {a.act} pada PHP {v}, {'termuat' if want else 'tidak termuat'} (php -m); FPM-nya sedang dimatikan dan tetap mati")
         return

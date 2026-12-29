@@ -106,6 +106,12 @@ macpanel site replaced list                       # folders deleted together wit
 macpanel site replaced restore|purge <id>         # bring back / delete for good
 macpanel site enable|disable <name>               # activate / pause
 macpanel site cert <name>                         # reissue the certificate
+macpanel preview list [<site>]                   # test copies, one per Git branch
+macpanel preview branches|check <site>           # branches in its repository / whether a copy can be made
+macpanel preview create <site> --branch <branch> --data copy|empty [--uploads]
+macpanel preview update|refill|keep|remove <copy>
+macpanel preview net <copy> --for 1h|8h|always|off   # outgoing connections
+macpanel preview settings <site> [--auto on|off] [--steps a,b]
 macpanel siteclone <source> <target> [--with-db]   # keys for email, payments, and other outside services are emptied in the .env of the copy
 macpanel appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
 macpanel appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]

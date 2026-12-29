@@ -4,13 +4,19 @@ import { useT } from "../../i18n";
 import { Alert, Chip, EmptyState, Field } from "../../ui";
 import { PD_LINK, validHost } from "../publicdomain/model";
 import { useCopy } from "../ui/CommandRow";
+import { hostOf } from "./copies";
 
 export type Kind = "temp" | "fixed";
 export interface FixedInfo {
   domain?: { domain: string; state: "none" | "login" | "ready" | "broken"; leftover: string[] };
   /** What the WAF does with this site; "" = not known. */
   waf?: "log" | "block" | "off" | "";
+  /** The site whose real data this test copy holds; "" = none. */
+  real_data?: string;
 }
+
+/** What somebody confirms before a site gets a public address. For a copy with real data that is the data, not only the address. */
+export const ackText = (info: FixedInfo, t: ReturnType<typeof useT>) => (info.real_data ? t("pub.ackData", { host: hostOf(info.real_data) }) : t("pub.ack"));
 
 /** Temporary or permanent: the choice before a site is opened. */
 export function KindPicker({ value, example, onPick }: { value: Kind; example: string; onPick: (k: Kind) => void }) {
@@ -64,7 +70,7 @@ export function FixedForm({ name, info, busy, onOpen }: { name: string; info: Fi
       <p className="small" role="status">{t("pub.fx.full")}: <span className="mono wrap-any">{ok ? `https://${host}.${domain}` : "-"}</span></p>
       <label className="check">
         <input type="checkbox" checked={ack} disabled={busy} onChange={(e) => setAck(e.target.checked)} />
-        {t("pub.ack")}
+        {ackText(info, t)}
       </label>
       <div>
         <button className="btn btn-primary" disabled={busy || !ack || !ok}>{busy ? t("pub.starting") : t("pub.fx.open")}</button>

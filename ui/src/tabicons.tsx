@@ -14,7 +14,7 @@ const MAP: Record<string, LucideIcon> = {
   login: LogIn, fail: TriangleAlert, backup: DatabaseBackup, clean: Eraser, token: KeyRound, gagal: TriangleAlert, berjalan: RefreshCw, timeout: Clock,
   ok: CircleCheck, locked: Lock, logout: LogOut,
   // page tabs
-  umum: Settings, domain: Globe, akses: Lock, env: KeyRound, trafik: Gauge, deploy: Rocket, rewrite: Route, ssl: ShieldCheck, publik: Radio, halaman: PanelTop, config: FileCode, log: ScrollText, antrean: ListTodo,
+  umum: Settings, domain: Globe, akses: Lock, env: KeyRound, trafik: Gauge, deploy: Rocket, cabang: GitBranch, salinan: GitBranch, rewrite: Route, ssl: ShieldCheck, publik: Radio, halaman: PanelTop, config: FileCode, log: ScrollText, antrean: ListTodo,
   ext: Package, ini: SlidersHorizontal, fpm: Terminal,
   apps: Store, container: Box, compose: Layers, image: Package,
   worker: Cog, job: CalendarClock,

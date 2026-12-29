@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import cronspec, launchd, oldname, siteroots, taskhist, undo
+from labcli import cronspec, launchd, oldname, previewrec, siteroots, taskhist, undo
 from labcli.core import HOME, PHPS, ROOT, UID, die, formula, tail_file
 from labcli.launchd import read_plist
 
@@ -76,6 +76,8 @@ def build(kind, n, a, idx=None):
         die(f"folder tidak ada: {d}")
     if not under_dev(d):
         die("folder harus di bawah ~/MacPanel/wwwroot")
+    if owner := previewrec.owner(d):  # it would run outside the box, with the data of customers
+        previewrec.refuse(owner)
     if a.php and not os.access(f"{php_bin(a.php)}/php", os.X_OK):
         die(f"PHP {a.php} belum terpasang")  # without this, PATH falls back to the default php and the task runs with another version
     typ = getattr(a, "type", "cmd") or "cmd"
@@ -261,6 +263,8 @@ def enable(kind, nm):
     d = Path(p.get("WorkingDirectory", "")).resolve()
     if not d.is_dir() or not under_dev(d):
         die(f"folder kerjanya belum ada: {p.get('WorkingDirectory')}. Pulihkan situsnya dulu")
+    if owner := previewrec.owner(d):
+        previewrec.refuse(owner)
     exe = p["ProgramArguments"][0]
     if not os.access(exe, os.X_OK):
         die(f"programnya belum terpasang di Mac ini: {exe}")

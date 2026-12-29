@@ -11,6 +11,7 @@ The manifest comes from outside this machine: every name is matched against a st
 Secret contents are never read to the screen; only the names of their files are mentioned.
 """
 
+import contextlib
 import hashlib
 import json
 import platform
@@ -22,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import backupdest, backuploc, dbver, setup
+from labcli import backupdest, backuploc, dbver, previewrec, setup
 from labcli import dbswitch as sw
 from labcli.core import BREW, HOME, LABBIN, MISE, OPS, PHPS, PROG, ROOT, SITES, formula, sh, tld
 from labcli.dbcore import CRED
@@ -64,8 +65,9 @@ def plain_files():
     for pat in ("php/*/php.ini", "php/*/conf.d/*.ini", "php/*/conf.d/*.ini.disabled", "php/*/php-fpm.d/*.conf", "my.cnf", "my.cnf.d/*.cnf", "mariadb/my.cnf", "mariadb/my.cnf.d/*.cnf"):
         cand += sorted(ETC.glob(pat))
     cand += [*sorted(ETC.glob("redis.d/*.conf")), ETC / "redis.conf", ETC / "dnsmasq.conf", *sorted(ETC.glob("dnsmasq.d/*.conf"))]
-    # The agents of proxy connections are recreated from the list of connections (secrets archive), so they are not included here.
-    cand += [p for pat in ("com.lab.*.plist", "com.macminiops.*.plist") for p in sorted(LAUNCH.glob(pat)) if not p.name.startswith("com.macminiops.proxy.")]
+    # The agents of proxy connections are recreated from the list of connections (secrets archive), so they are not included here. Test copies stay out as a whole.
+    mine = lambda p: not p.name.startswith(("com.macminiops.proxy.", "com.lab.preview."))
+    cand += [p for pat in ("com.lab.*.plist", "com.macminiops.*.plist") for p in sorted(LAUNCH.glob(pat)) if mine(p)]
     cand += [CRED / n for n in ("backup.conf", "backup-dest.conf", "db-versions.json", "php-default")]
     cand += sorted((CRED / "disabled-tasks").glob("com.lab.*.plist"))  # restored but not turned on yet
     cand = [p for p in cand if p.is_file()]
@@ -78,6 +80,9 @@ def secret_files():
     out = [CRED / n for n in ("db.env", "redis.env", "dbusers.json", "regproxy.json", "warp-apps.json", "catalog/sources.json", "proxy/sources.json")]
     for d in ("projects", "proxy/secrets", "proxy/mihomo"):
         out += sorted((CRED / d).rglob("*"))
+    with contextlib.suppress(previewrec.Damaged):  # the passwords of the databases of test copies, which are not in the backup either
+        gone = {CRED / "projects" / f"{n}.{eng}.env" for eng, n in previewrec.databases()}
+        out = [p for p in out if p not in gone]
     # Workers/cron whose env contains a secret are not in the plain archive: their definition is only in this encrypted archive.
     out += [p for p in plain_files()[1] if p.name.startswith(("com.lab.worker.", "com.lab.job.")) and p.is_relative_to(HOME)]
     return [p for p in out if p.is_file() and not p.is_symlink() and p.suffix not in (".log", ".lock", ".sock", ".db", ".mmdb", ".dat")]
@@ -132,7 +137,7 @@ def php_state():
 def site_state():
     out = []
     for f in sorted(SITES.glob("*.conf*")) if SITES.is_dir() else []:
-        if not re.search(r"\.conf(\.disabled)?$", f.name):
+        if not re.search(r"\.conf(\.disabled)?$", f.name) or previewrec.is_copy(f.name.split(".conf")[0]):
             continue
         text = f.read_text(errors="replace")
         root, port, php = (re.search(p, text, re.M) for p in (r"^\s*root\s+([^;]+);", r"proxy_pass\s+http://127\.0\.0\.1:(\d+)", r"php-fpm-dev-(\d+\.\d+)\.sock"))
@@ -183,7 +188,7 @@ def manifest(skipped=(), purpose=""):
         skipped=backuploc._engines(skipped),
         services=[dict(id=s["id"], state=s["state"]) for s in snapshot() if s["installed"]],
         sites=site_state(),
-        workers=sorted(p.stem for p in LAUNCH.glob("com.lab.*.plist")),
+        workers=sorted(p.stem for p in LAUNCH.glob("com.lab.*.plist") if not p.name.startswith("com.lab.preview.")),
         docker=docker_state(),
         config=[tilde(p) for p in kept],
         config_skipped=[tilde(p) for p in secret],

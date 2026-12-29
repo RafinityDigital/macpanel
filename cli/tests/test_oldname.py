@@ -14,7 +14,27 @@ import types
 from pathlib import Path
 
 import pytest
-from labcli import autoupdate, backupcatch, clean, cli, core, dockerapps, oldname, phpdefault, public, publicdomain, publictunnel, regproxy, restorerun, securedns, uninstall, warp, warpfull, worker
+from labcli import (
+    autoupdate,
+    backupcatch,
+    clean,
+    cli,
+    core,
+    dockerapps,
+    oldname,
+    phpdefault,
+    previewbox,
+    public,
+    publicdomain,
+    publictunnel,
+    regproxy,
+    restorerun,
+    securedns,
+    uninstall,
+    warp,
+    warpfull,
+    worker,
+)
 from labcli import setup as S
 from test_uninstall import make_env
 
@@ -334,6 +354,7 @@ def test_the_link_is_made_when_only_the_old_one_is_there(bins, tmp_path):
 CALLS = {
     "autoupdate.agent_plist": lambda: autoupdate.agent_plist()["ProgramArguments"],
     "backupcatch.agent_plist": lambda: backupcatch.agent_plist()["ProgramArguments"],
+    "previewbox._agent": lambda: previewbox._agent("toko-b")["ProgramArguments"],
     "public.plist_for": lambda: plistlib.loads(public.plist_for("toko", 4000).read_bytes())["ProgramArguments"],
     "publicdomain.job": lambda: plistlib.loads(publicdomain.job("x", "_login", "x.log"))["ProgramArguments"],
     "regproxy._plist": lambda: regproxy._plist()["ProgramArguments"],

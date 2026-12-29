@@ -13,7 +13,7 @@ Setiap backup berisi:
 - `config.tar.gz`: php.ini, pool PHP, my.cnf, dnsmasq, dan LaunchAgent. Berkas konfigurasi yang tampak memuat rahasia tidak ikut dan namanya disebut di manifest;
 - `SHA256SUMS`: daftar kontrol untuk memeriksa keutuhan.
 
-Yang sengaja tidak ikut: kunci privat SSH, kunci deploy Git, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
+Yang sengaja tidak ikut: salinan uji dari tab Cabang, kunci privat SSH, kunci deploy Git, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
 
 ## Folder tambahan
 MacPanel dan `~/Developer` selalu ikut. Untuk folder lain, misalnya `~/Documents/kerja`, buka tab **Isi dan jadwal**, kartu **Folder tambahan**, lalu **Tambah folder**. Folder itu ikut mulai backup berikutnya.

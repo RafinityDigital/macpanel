@@ -96,6 +96,7 @@ Click a site name to open its tabs:
 | .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept), and compare it with `.env.example` |
 | Traffic | Visits from today up to 1 year: page views, visitors, sources, countries, browsers, bots, errors, the slowest and the failing pages, and the latest requests. All sites at once: menu **Analytics** |
 | Deploy | Pull code from git, composer, npm/pnpm, migrations, Laravel cache, worker restart; also the history of deploys and undoing them, the Laravel setup, the deploy key, and the GitHub webhook |
+| Branches | Test copies, to try a Git branch at an address of its own (see below) |
 | Rewrite | Rewrite and redirect rules |
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Public access over the internet, with or without a time limit (see below) |
@@ -104,7 +105,7 @@ Click a site name to open its tabs:
 | Queue | Failed jobs and the latest errors (Laravel sites only, admins only; see below) |
 | Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
-System sites have no Deploy, Public, and Pages tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
+System sites have no Deploy, Branches, Public, and Pages tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
 
 The **Log** tab only offers the kinds that site has:
 - **nginx access** and **nginx errors** are there for every site, and include visits through its public address. The regular checks of the panel itself are left out.
@@ -160,9 +161,42 @@ Schedules inside a MariaDB or MySQL database (EVENT) are created switched off in
 3. Resume the site, sign in to the admin page of the copy, and open the **Plugins** menu. WordPress turns off every plugin whose files it cannot find.
 4. Rename the folder back to `plugins`, and activate only the plugins you need. As soon as a payment or email plugin is active, replace its keys with test keys.
 
+## Trying a branch in a test copy (Branches tab)
+A test copy runs one Git branch at an address of its own, such as `https://toko-fix-ongkir.lab`, with a separate folder and database. The site itself does not change. Use it to try a change before you merge it.
+
+Press **Create copy** on the **Branches** tab, then choose:
+- **Branch.** Only branches in the repository of that site are listed. Branches from forks are not.
+- **Database content.** **Copy the data** takes the data as it is now, including real customer data. **Start empty** only creates the tables with the project's migrations; WordPress starts with its installation page. A database on another server or larger than 4 GB can only start empty.
+- **Uploaded files.** They come along when you copy the data, and not when you start empty. You can change that tick.
+
+The site can be Laravel, WordPress, other PHP, static, Go, Python, or Next.js, as long as it uses Git. Apache sites and sites with more than one database are not supported yet. There can be 5 copies per site and 10 on this Mac, and a copy is refused when it would leave less than 10 GB of free disk space.
+
+**What is off in every copy**
+- Keys for email, payments, and other outside services are emptied in `.env`. The page of the copy lists their names. To try one, fill in a test key in the **.env** tab.
+- Schedules and queues do not run.
+- The app cannot reach the internet, so keys stored in the database or the code are of no use either.
+
+In WordPress, the menus and pages of a copy use the address of the copy. A full link that you wrote inside a post still leads to the original site, so look at the address in the browser before you change something from there.
+
+**Updating**
+- A push to a branch that has a copy updates that copy. The switch **Automatic updates** turns this off. A push to another branch, a pull request, or a fork never creates a new one.
+- This uses the webhook of the site, so one webhook on GitHub is enough. If only the copies have to follow a push, create the webhook on the Deploy tab and untick **Enabled**.
+- The **Update** button does the same without a push. You can change what runs under **Steps of an update**.
+- If an update fails, the code and database of the copy go back to the previous version, and the list says why.
+- **Copy data again** on the page of a copy replaces its database and uploaded files with what the original site has now.
+
+**The page of a copy.** Press **Manage** to open it. You can update and remove the copy there too. It only has what applies to a copy: `.env`, traffic, the public address, and logs. Everything else follows the original site.
+- **Outgoing connections** (admin only) lets the app in that copy reach the internet for 1 hour, for 8 hours, or until you turn it off. Meanwhile real keys in the database or the code work again, so real email and payments may be sent.
+- **The public address** (admin only) works like that of a normal site. When the copy has real data or uploaded files, the page says so first.
+
+**Removing.** **Remove** deletes the folder and database of a copy for good and closes its public address. A copy that was not opened and got no push for 14 days is mentioned in Alerts; press **Mark as in use** to postpone that. Copies are never removed on their own.
+
+Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage.
+
 ## Pausing and deleting
 - **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card. The **Traffic** and **Log** tabs can still be opened; the other tabs come back once the site is active.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
+- The test copies of the site are deleted too, with their folders and databases. The dialog names each of them.
 - The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
 - A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
 - Pausing or deleting a site also closes its public access. The permanent address of a paused site opens again by itself when the site is resumed.
@@ -260,4 +294,5 @@ With a webhook, every push to the branch you choose runs the deploy steps you ha
 - Every request's signature is checked. Invalid requests are answered with 404, then with 429 after 5 of them in 15 minutes. Valid requests are always accepted.
 - A push that arrives while a deploy is running is deployed once afterwards. A push that was not finished when the panel restarted is resumed, unless it is more than 24 hours old.
 - A push to a paused site is not deployed.
+- The same webhook updates the test copies on the **Branches** tab.
 - Laravel queue workers keep running the old code until they are told to restart. Include the `php artisan queue:restart` step; the panel ticks it for you when the project has a queue worker.

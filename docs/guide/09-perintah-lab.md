@@ -106,6 +106,12 @@ macpanel site replaced list                       # folder yang pernah dihapus b
 macpanel site replaced restore|purge <id>         # kembalikan / hapus permanen
 macpanel site enable|disable <nama>               # aktifkan / jeda
 macpanel site cert <nama>                         # terbitkan ulang sertifikat
+macpanel preview list [<situs>]                   # salinan uji per cabang Git
+macpanel preview branches|check <situs>           # cabang di repositorinya / bisa tidaknya dibuat salinan
+macpanel preview create <situs> --branch <cabang> --data copy|empty [--uploads]
+macpanel preview update|refill|keep|remove <salinan>
+macpanel preview net <salinan> --for 1h|8h|always|off   # sambungan keluar
+macpanel preview settings <situs> [--auto on|off] [--steps a,b]
 macpanel siteclone <asal> <tujuan> [--with-db]   # kunci email, pembayaran, dan layanan luar lain dikosongkan di .env salinan
 macpanel appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
 macpanel appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]

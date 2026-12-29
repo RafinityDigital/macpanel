@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-from labcli import pkglock
+from labcli import pkglock, previewrec
 from labcli.core import BREW, sh, stream
 from labcli.deploy import project, run_step
 from labcli.phpenv import COMPOSER
@@ -41,5 +41,6 @@ def composer(a):
         with pkglock.hold("composer update"):
             sys.exit(stream([BREW, "upgrade", "composer"]))
     if a.act == "run":
+        previewrec.refuse(a.site)
         d, v = project(a.site)
         sys.exit(0 if run_step(a.cmd.replace("-", "_"), d, v) else 1)

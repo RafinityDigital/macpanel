@@ -85,6 +85,9 @@ func DeployRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		core.WriteError(w, 400, "situs ini dilindungi atau namanya tidak valid")
 		return
 	}
+	if !a.NotForCopy(w, name) { // `macpanel preview update` runs the same steps closed off
+		return
+	}
 	var in struct{ Steps []string }
 	if !core.DecodeJSON(w, r, &in) {
 		return

@@ -5,7 +5,8 @@ import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad } from "../
 import { useT } from "../../i18n";
 import { PD_LINK } from "../publicdomain/model";
 import { useNoteExpire } from "../ui/useExpire";
-import { FixedForm, FixedOpen, KindPicker, type FixedInfo, type Kind } from "./FixedAddress";
+import { hostOf } from "./copies";
+import { FixedForm, FixedOpen, KindPicker, ackText, type FixedInfo, type Kind } from "./FixedAddress";
 
 type Tunnel = { site: string; active: boolean; url: string; expires: number; seconds_left: number; forever?: boolean; adjustable?: boolean; kind?: Kind; host?: string };
 type PublicInfo = FixedInfo & { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number; https?: boolean };
@@ -85,6 +86,7 @@ export function PublicAccess({ name }: { name: string }) {
   const [copied, setCopied] = useState(false);
   const ttl = picked ?? (data?.ttl_default || 120); // never "no limit" unless somebody picks it
   const active = !!data?.tunnel;
+  const real = data?.real_data ? { real_data: true } : {};
   useEffect(() => {
     if (!active) {
       return;
@@ -180,9 +182,10 @@ export function PublicAccess({ name }: { name: string }) {
         {data?.installed && data.https !== undefined && (
           <HttpsSwitch name={name} on={data.https} busy={busy} onSet={(on) => void act("https", { on }, t(on ? "pub.https.on" : "pub.https.off"))} />
         )}
+        {data?.installed && !active && data.real_data && <Alert tone="warn">{t("pub.realData", { host: hostOf(data.real_data) })}</Alert>}
         {data?.installed && !active && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
         {data?.installed && !active && kind === "fixed" && (
-          <FixedForm name={name} info={data} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true }, t("pub.fx.opened"))} />
+          <FixedForm name={name} info={data} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true, ...real }, t("pub.fx.opened"))} />
         )}
         {data?.installed && !active && kind === "temp" && (
           <>
@@ -201,10 +204,10 @@ export function PublicAccess({ name }: { name: string }) {
             </Field>
             <label className="check">
               <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-              {t("pub.ack")}
+              {ackText(data, t)}
             </label>
             <div>
-              <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true }, t("pub.opened"))}>
+              <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true, ...real }, t("pub.opened"))}>
                 {busy ? t("pub.starting") : t("pub.open")}
               </button>
             </div>

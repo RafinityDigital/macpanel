@@ -21,6 +21,8 @@ func TokenAllowed(method, path string) bool {
 		return false
 	case strings.HasPrefix(path, "/api/public/"), strings.HasSuffix(path, "/public/fixed"): // the domain of the owner and the addresses on it
 		return false
+	case strings.HasSuffix(path, "/preview/net"): // lets a copy with real data and real keys reach other services
+		return false
 	case method != "GET" && method != "HEAD" && strings.HasPrefix(path, "/api/hw/"), method != "GET" && method != "HEAD" && strings.HasPrefix(path, "/api/exposure/"), method != "GET" && method != "HEAD" && strings.HasPrefix(path, "/api/clean/"):
 		return false
 	case method != "GET" && method != "HEAD" && strings.Contains(path, "/dbusers"):
@@ -49,7 +51,7 @@ func adminHands(path string) bool {
 // operateRoutes: mutating routes that work with an "operate" token because their handler does not ask for the password again. The value lists action names when
 // only some of the actions on that route do not ask for it. TestTokenScopeMatchesTheHandlers compares this with the handlers.
 var operateRoutes = map[string][]string{
-	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/public/https": {"on"}, "/api/sites/{name}/{action}": {"enable"},
+	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/public/https": {"on"}, "/api/sites/{name}/{action}": {"enable"}, "/api/sites/{name}/preview/keep": nil,
 	"/api/deploy/key": nil, "/api/deploy/host/check": nil,
 	"/api/db": nil, "/api/db/{engine}/{name}/dump": nil, "/api/settings": nil,
 	"/api/php/default": nil, "/api/php/{version}/install": nil, "/api/runtime/{tool}/{version}/install": nil, "/api/runtime/{tool}/{version}/use": nil,
@@ -178,6 +180,9 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 		if ss != nil && ss.MustChange && ss.Via != "token" && ss.Stage == "full" && !mustChangeOK(r.URL.Path) {
 			WriteError(w, 403, "ganti kata sandi sementara dulu")
 			return
+		}
+		if ss != nil && ss.Role == store.RoleOperator {
+			a.copyAccess(ss)
 		}
 		if ss != nil && ss.Role == store.RoleOperator && (ss.Via == "token" || (ss.Stage == "full" && !operatorMay(rt, r, ss))) { // an operator has no tokens
 			WriteError(w, 403, "tidak termasuk akses akun ini")

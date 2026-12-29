@@ -93,7 +93,7 @@ func neverViaToken(method, p string) bool {
 			return true
 		}
 	}
-	if strings.HasSuffix(p, "/creds") || strings.HasSuffix(p, "/env") || strings.HasPrefix(p, "/api/public/") || strings.HasSuffix(p, "/public/fixed") {
+	if strings.HasSuffix(p, "/creds") || strings.HasSuffix(p, "/env") || strings.HasPrefix(p, "/api/public/") || strings.HasSuffix(p, "/public/fixed") || strings.HasSuffix(p, "/preview/net") {
 		return true
 	}
 	if method != "GET" {
@@ -228,7 +228,7 @@ var noStepUp = map[string]string{
 	"/api/settings": "nama dan tema", "/api/setup/card": "tampilan", "/api/menubar/offer": "tampilan", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
 	"/api/repos/mute": "pengingat saja", "/api/pkgs/audit/mute": "pengingat saja", "/api/pkgs/audit/auto": "pemeriksaan yang hanya membaca",
 
-	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses",
+	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses", "/api/sites/{name}/preview/keep": "pengingat saja",
 	"/api/sites/new": "menambah", "/api/deploy/key": "membuat kunci sekali; yang dijawab hanya kunci publiknya", "/api/deploy/host/check": "membaca",
 	"/api/db": "menambah", "/api/db/{engine}/{name}/dump": "menambah berkas backup",
 	"/api/sys/disk/recount": "membaca", "/api/sys/vol/scan": "membaca", "/api/domain/check": "membaca", "/api/doh/test": "membaca", "/api/warp/ip": "membaca",
@@ -271,6 +271,13 @@ var stepUpSamples = map[string]string{
 	"/api/sites/{name}/{action}":                    `/api/sites/demo/disable {}`,
 	"/api/sites/{name}/public/on":                   `/api/sites/demo/public/on {"ttl_min":60,"ack":true}`,
 	"/api/sites/{name}/public/time":                 `/api/sites/demo/public/time {"forever":true}`,
+	"/api/sites/{name}/remove":                      `/api/sites/demo/remove {"confirm":"demo","copies":["demo-feature-login-baru-12","demo-fix-ongkir"]}`,
+	"/api/sites/{name}/previews":                    `/api/sites/demo/previews {"branch":"feature/keranjang","data":"copy","uploads":true}`,
+	"/api/sites/{name}/previews/settings":           `/api/sites/demo/previews/settings {"auto":true,"steps":["composer_install"]}`,
+	"/api/sites/{name}/preview/update":              `/api/sites/demo-fix-ongkir/preview/update {}`,
+	"/api/sites/{name}/preview/refill":              `/api/sites/demo-feature-login-baru-12/preview/refill {}`,
+	"/api/sites/{name}/preview/net":                 `/api/sites/demo-fix-ongkir/preview/net {"for":"1h"}`,
+	"/api/sites/{name}/preview/remove":              `/api/sites/demo-fix-ongkir/preview/remove {"confirm":"demo-fix-ongkir"}`,
 	"/api/sites/{name}/public/fixed":                `/api/sites/demo/public/fixed {"host":"toko","ack":true}`,
 	"/api/sites/{name}/public/https":                `/api/sites/demo/public/https {"on":false}`,
 	"/api/public/domain":                            `/api/public/domain {"domain":"contoh.com"}`,
@@ -377,6 +384,7 @@ var stepUpElsewhere = map[string]string{
 // Proven with real requests: with valid fields but without verification, no command runs.
 func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
+	o.SetCopies(testenv.PreviewRecord)
 	o.App.Store.CreateAccount("budi", "x", []byte("x"), "viewer", 1)
 	job := o.App.Store.AddJob("admin", "uji", "ok", "", 0, o.Now())
 	names := map[string]string{"{engine}": "mysql", "{id}": "nginx", "{version}": "8.3", "{tool}": "node", "{user}": "alice", "{project}": "proj", "{name}": "demo", "{kind}": "worker", "{action}": "restart", "{part}": "redis"}
@@ -402,17 +410,18 @@ func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 
 // Valid requests for routes without step-up verification whose fields are also not covered by the general values in fuzz_test.go.
 var plainSamples = map[string]string{
-	"/api/sites":                   `/api/sites {"name":"baru","target":"3000"}`,
-	"/api/sites/new":               `/api/sites/new {"name":"baru","php":"8.4"}`,
-	"/api/deploy/key":              `/api/deploy/key {"site":"demo"}`,
-	"/api/deploy/host/check":       `/api/deploy/host/check {"host":"git.contoh.example"}`,
-	"/api/db":                      `/api/db {"engine":"mysql","name":"baru"}`,
-	"/api/apps/{id}/install":       `/api/apps/mailpit/install {}`,
-	"/api/doh/test":                `/api/doh/test {"provider":"cloudflare"}`,
-	"/api/sys/vol/scan":            `/api/sys/vol/scan {"mount":"/Volumes/Data"}`,
-	"/api/warp/ip":                 `/api/warp/ip {}`,
-	"/api/domain/check":            `/api/domain/check {"tld":"test"}`,
-	"/api/packages/remove/preview": `/api/packages/remove/preview {"name":"wget"}`,
+	"/api/sites":                     `/api/sites {"name":"baru","target":"3000"}`,
+	"/api/sites/new":                 `/api/sites/new {"name":"baru","php":"8.4"}`,
+	"/api/deploy/key":                `/api/deploy/key {"site":"demo"}`,
+	"/api/deploy/host/check":         `/api/deploy/host/check {"host":"git.contoh.example"}`,
+	"/api/db":                        `/api/db {"engine":"mysql","name":"baru"}`,
+	"/api/apps/{id}/install":         `/api/apps/mailpit/install {}`,
+	"/api/doh/test":                  `/api/doh/test {"provider":"cloudflare"}`,
+	"/api/sys/vol/scan":              `/api/sys/vol/scan {"mount":"/Volumes/Data"}`,
+	"/api/warp/ip":                   `/api/warp/ip {}`,
+	"/api/domain/check":              `/api/domain/check {"tld":"test"}`,
+	"/api/sites/{name}/preview/keep": `/api/sites/demo-fix-ongkir/preview/keep {}`,
+	"/api/packages/remove/preview":   `/api/packages/remove/preview {"name":"wget"}`,
 }
 
 // Routes with a sample request that work inside the panel only.
@@ -421,12 +430,13 @@ var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|traffic|s
 // Fields that are free text by design, with the "bad" values that may pass. They all arrive as one whole argument, never through a shell; newlines, NUL and
 // values that can be read as an option are still refused.
 var freeText = map[string]string{
-	"/api/redis/get.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
-	"/api/redis/del.key":        "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
-	"/api/egress/sources.name":  "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
-	"/api/waf/rule.value":       "zzabs",                                                              // the address of a page, sent as --value=<value>
-	"/api/backups/folders.path": "zz space",                                                           // folder names have spaces
-	"/api/backups/extract.path": "zzabs zz space",                                                     // path inside the archive; a leading slash is dropped
+	"/api/sites/{name}/previews.branch": "zzsub zztick",                                 // Git takes $ ( ) and ` in the name of a branch
+	"/api/redis/get.key":                "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
+	"/api/redis/del.key":                "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
+	"/api/egress/sources.name":          "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
+	"/api/waf/rule.value":               "zzabs",                                                              // the address of a page, sent as --value=<value>
+	"/api/backups/folders.path":         "zz space",                                                           // folder names have spaces
+	"/api/backups/extract.path":         "zzabs zz space",                                                     // path inside the archive; a leading slash is dropped
 }
 
 // jsonLeaf: one text inside a JSON document; with returns that document with the text replaced.
@@ -469,6 +479,7 @@ func jsonLeaves(doc string) (out []jsonLeaf) {
 // replaced with a bad value: option (-x), path (../), newline, NUL, quote, glob. None of them may get into the arguments of lab.
 func TestHostileValuesNeverReachLabFromValidRequests(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
+	o.SetCopies(testenv.PreviewRecord)
 	o.Stepup()
 	fill := strings.NewReplacer("{ID12}", "0123456789ab", "{WWW}", o.App.Wwwroot, "{NGINX}", o.App.NginxDir, "{JOB}", "1", "{SHA}", crypto.Sha256hex(o.SiteConf("api")))
 	reached := 0

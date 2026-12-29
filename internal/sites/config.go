@@ -25,8 +25,9 @@ func SettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 		return
 	}
 	_, paused := a.SiteConf(name)
+	all, _ := a.Copies()
 	_, noEnv := envPath(a, name) // any other error is about a folder that is there, and the .env tab says which
-	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name], "paused": paused, "laravel": isLaravel(a, name), "folder": !errors.Is(noEnv, errNoFolder)})
+	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name], "paused": paused, "laravel": isLaravel(a, name), "folder": !errors.Is(noEnv, errNoFolder), "copy": copyOf(all, name)})
 }
 
 // isLaravel: the project folder of this PHP site has artisan, so the page can offer its queue.
@@ -47,7 +48,7 @@ func isLaravel(a *core.App, name string) bool {
 
 func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct {
@@ -113,7 +114,7 @@ func ConfigGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 
 func ConfigSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct{ Content, SHA string }
@@ -139,7 +140,7 @@ func ConfigSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 
 func Restore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
-	if !ok {
+	if !ok || !a.NotForCopy(w, name) {
 		return
 	}
 	var in struct{ ID int64 }

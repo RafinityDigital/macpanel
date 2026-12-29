@@ -29,6 +29,14 @@ type SiteRow struct {
 	SSLDays *int  `json:"ssl_days"`
 	Created int64 `json:"created"`
 	Maint   bool  `json:"maint"` // visitors get the maintenance page
+	// Copy: a test copy of another site. It is never checked: that would wake it up every minute, and what is being tried out may be broken.
+	Copy *CopyOf `json:"copy,omitempty"`
+}
+
+type CopyOf struct {
+	Parent string `json:"parent"`
+	Branch string `json:"branch"`
+	State  string `json:"state"`
 }
 
 func sslDays(a *core.App, host string) *int {
@@ -78,7 +86,7 @@ func probeSite(a *core.App, host string) (int, int) {
 
 // Failing is what "down" means on the Website page, in the alerts and in the history. probed: without a check HTTP 0 says nothing.
 func (s *SiteRow) Failing(probed bool) bool {
-	return s.Enabled && (s.HTTP == 0 && probed || s.HTTP >= 500)
+	return s.Enabled && s.Copy == nil && (s.HTTP == 0 && probed || s.HTTP >= 500)
 }
 
 // Project: the Docker project that this site forwards to, by the port it publishes ("" = none).
@@ -122,7 +130,7 @@ func probeAll(ctx context.Context, a *core.App, rows []SiteRow, fresh time.Durat
 	var wg sync.WaitGroup
 	room := make(chan struct{}, max(limit, 1))
 	for i, s := range rows {
-		if !s.Enabled {
+		if !s.Enabled || s.Copy != nil {
 			continue
 		}
 		c.mu.Lock()
@@ -199,7 +207,9 @@ func siteRows(a *core.App) []SiteRow {
 		rows = append(rows, SiteRow{SiteInfo: siteInfo(a, name, string(b)), Enabled: false})
 	}
 	pages := readPages(a)
+	copies, _ := a.Copies()
 	for i := range rows {
+		rows[i].Copy = copyOf(copies, rows[i].Name)
 		rows[i].Maint = pages[rows[i].Name].Maint
 		if fi, err := os.Stat(a.SiteFile(rows[i].Name)); err == nil {
 			rows[i].Created = fi.ModTime().Unix()
@@ -320,6 +330,9 @@ func SiteAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 400, "nama situs tidak valid atau dicadangkan")
 		return
 	}
+	if !a.NameFree(w, in.Name) {
+		return
+	}
 	target, err := a.ValidTarget(in.Target)
 	if err != nil && in.Build { // a build folder that does not exist yet: lab makes it
 		if t, ok := buildTarget(a, in.Target); ok {
@@ -367,6 +380,8 @@ func forget(a *core.App, name string) {
 	_ = a.Store.RemoveTraffic(name, a.Now().Unix())
 	a.Store.ForgetSiteAccess(name)
 	forgetUptime(a, name)
+	a.SetCopyGone(name, false)
+	a.SetOtherRepo(name, "")
 	_ = os.Remove(AuthFile(a, name))
 }
 
@@ -374,7 +389,8 @@ func SiteRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	name := r.PathValue("name")
 	var in struct {
 		Confirm           string
-		Folder, Permanent bool // delete the project folder too; Permanent when there is no room to keep it first
+		Folder, Permanent bool     // delete the project folder too; Permanent when there is no room to keep it first
+		Copies            []string // its test copies, which go too: all of them, as the person who confirms has seen them
 	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
@@ -387,15 +403,39 @@ func SiteRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		core.WriteError(w, 400, "ketik ulang nama situs untuk konfirmasi")
 		return
 	}
+	all, known := a.Copies()
+	if !known {
+		core.WriteError(w, 409, "catatan salinan uji tidak terbaca, jadi tidak ada yang diubah")
+		return
+	}
+	if _, copied := all.By[name]; copied { // `macpanel preview remove` also removes its database and what runs for it
+		core.WriteError(w, 409, "salinan uji dihapus dari tab Cabang situs asalnya")
+		return
+	}
+	copies := all.Of(name)
+	slices.Sort(in.Copies)
+	if !slices.Equal(in.Copies, copies) && len(in.Copies)+len(copies) > 0 {
+		core.WriteError(w, 409, "salinan uji situs ini berubah; tutup dialog ini lalu ulangi")
+		return
+	}
 	if !a.RequireStepUp(w, ss) {
 		return
+	}
+	gone := func() {
+		for _, n := range append(copies, name) {
+			forget(a, n)
+		}
 	}
 	if in.Folder { // a large folder on another disk is copied first, which can take longer than the limit for quick actions
 		args := []string{"site", "remove", name, "--delete-folder"}
 		if in.Permanent {
 			args = append(args, "--permanent")
 		}
-		core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "site_remove_folder", name, args, "", func() { forget(a, name) }))
+		core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "site_remove_folder", name, args, "", gone))
+		return
+	}
+	if len(copies) > 0 { // each one has a process, a database and a folder of its own
+		core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "site_remove", name, []string{"site", "remove", name}, "", gone))
 		return
 	}
 	res := a.Mutate([]string{"site", "remove", name}, "")

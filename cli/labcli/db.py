@@ -177,12 +177,12 @@ def cmd_dump(a):
     print("OK:", out, f"({out.stat().st_size} byte)")
 
 
-def dump(n, eng):
-    """Dump one database to backup/db. Returns the file."""
+def dump(n, eng, named=""):
+    """Dump one database to backup/db. Returns the file. named: the database that it is meant for, when that is another one: only its own dumps load into it."""
     BK.mkdir(parents=True, exist_ok=True)
     os.chmod(BK, 0o700)
     at = int(time.time())
-    while (out := BK / f"{n}-{eng}-{time.strftime('%Y%m%d-%H%M%S', time.localtime(at))}.sql.gz").exists():
+    while (out := BK / f"{named or n}-{eng}-{time.strftime('%Y%m%d-%H%M%S', time.localtime(at))}.sql.gz").exists():
         at += 1  # a second dump within the same second must not replace the first one
     if is_my(eng):
         g = ENG[eng]

@@ -6,6 +6,7 @@ import shutil
 import time
 from pathlib import Path
 
+from labcli import previewbox
 from labcli.core import die, sh
 from labcli.phpenv import conf_dir, fpm_off, need_php, php_binary, php_home, restart_fpm
 
@@ -136,4 +137,5 @@ def ini_set(a):
         p.write_text(old)
         restart_fpm(v)
         die("FPM tidak menjawab setelah restart, dikembalikan")
+    previewbox.restart_php(v)
     print(f"OK: {', '.join(f'{k}={x}' for k, x in pairs.items())} diterapkan ke FPM {v} (cadangan: {Path(bak).name})")
