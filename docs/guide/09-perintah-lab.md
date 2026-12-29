@@ -133,6 +133,7 @@ lab app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses send
 lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
 lab public ttl blog 480            # ubah batas waktunya, dihitung dari sekarang (0 = tanpa batas); alamat tetap
 lab public resume                  # nyalakan lagi akses tanpa batas setelah Mac dimulai ulang (panel menjalankannya sendiri)
+lab public https blog on           # pengunjung http dialihkan ke https (bawaan); off = http juga diizinkan
 lab public status [--json]         # tunnel aktif dan sisa waktunya
 lab public off blog                # tutup satu situs (atau: lab public off --all)
 ```

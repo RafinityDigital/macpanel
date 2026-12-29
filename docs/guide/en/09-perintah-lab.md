@@ -133,6 +133,7 @@ lab app install cloudflared        # install Cloudflare Tunnel (no process of it
 lab public on blog --ttl 120       # open the site to the public for 120 minutes (5-1440; 0 = no limit), prints a random address
 lab public ttl blog 480            # change its time limit, counted from now (0 = no limit); the address stays
 lab public resume                  # turn access without a limit on again after the Mac restarts (the panel does this itself)
+lab public https blog on           # visitors over http are sent to https (default); off = http is allowed too
 lab public status [--json]         # active tunnels and their remaining time
 lab public off blog                # close one site (or: lab public off --all)
 ```

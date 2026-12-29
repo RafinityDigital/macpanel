@@ -188,6 +188,8 @@ const jobs: Record<string, string> = {
   "job.pkgs_auto_off": "Matikan pemeriksaan mingguan celah paket",
   "job.public_time": "Ubah batas waktu akses publik {detail}",
   "job.public_fixed": "Buka alamat tetap {detail}",
+  "job.public_https_on": "Selalu pakai https di alamat publik {detail}",
+  "job.public_https_off": "Izinkan http di alamat publik {detail}",
   "job.public_domain_set": "Simpan domain publik {detail}",
   "job.public_domain_login": "Mulai login Cloudflare",
   "job.public_domain_remove": "Putuskan domain publik {detail}",

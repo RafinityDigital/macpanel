@@ -2,6 +2,18 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.9.1 (29 December 2026)
+
+### New
+- **Always use https.** The Public tab of a site has this switch, and it is on for every site. Turning it off allows `http://` as well, for a tool that cannot use https; the panel first says what that means and asks for your password. In Terminal: `lab public https`.
+
+### Fixed
+- An app that a site forwards to is now told that its visitor uses https when the site is opened through its public address. Some of these apps were told http and could make links that start with `http://`.
+- The **Log** tab of a site said that there was no access log until its settings had been saved in the panel, although the visits were recorded. It now shows them for every site, without the panel's own checks. Visits and errors at the public address are in it too.
+
+### Security
+- A site that is open to the internet at a permanent address could be opened over `http://`. A password typed there was not encrypted between the visitor and Cloudflare. Those visitors are now sent to `https://` at the same address, before the site or its password page is shown. Sites that are already open get this with the update; their addresses do not change.
+
 ## 1.9.0 (29 December 2026)
 
 ### New

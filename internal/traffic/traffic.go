@@ -9,7 +9,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -68,7 +67,7 @@ func (l *line) view() bool {
 	return l.M == "GET" && (l.S == 200 && l.P == 1 || l.S == 304 && (strings.HasSuffix(u, "/") || strings.HasSuffix(u, ".html")))
 }
 
-func LogFile(a *core.App) string { return filepath.Join(filepath.Dir(a.LogDir), "macpanel-sites.log") }
+func LogFile(a *core.App) string { return a.SitesLog() }
 
 var (
 	ruleRE = regexp.MustCompile(`^[a-z]{1,16}$`)

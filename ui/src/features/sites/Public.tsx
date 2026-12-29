@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Globe } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { Alert, Card, Chip, EmptyState, Field, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { PD_LINK } from "../publicdomain/model";
 import { useNoteExpire } from "../ui/useExpire";
 import { FixedForm, FixedOpen, KindPicker, type FixedInfo, type Kind } from "./FixedAddress";
 
 type Tunnel = { site: string; active: boolean; url: string; expires: number; seconds_left: number; forever?: boolean; adjustable?: boolean; kind?: Kind; host?: string };
-type PublicInfo = FixedInfo & { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number };
+type PublicInfo = FixedInfo & { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number; https?: boolean };
 
 const TTLS = [30, 60, 120, 240, 480, 1440];
 const FOREVER = 0;
@@ -40,6 +40,38 @@ function left(sec: number, t: ReturnType<typeof useT>) {
   return dur(m, t);
 }
 
+/** Visitors over http are sent to https. Turning that off says first what it means. */
+function HttpsSwitch({ name, on, busy, onSet }: { name: string; on: boolean; busy: boolean; onSet: (on: boolean) => void }) {
+  const t = useT();
+  const [ask, setAsk] = useState(false);
+  return (
+    <div className="set-row">
+      <div>
+        <h3 id="pub-https" className="h3">{t("pub.https")}</h3>
+        <p id="pub-https-d" className="small muted">{t(on ? "pub.https.d" : "pub.https.offD")}</p>
+      </div>
+      <button type="button" role="switch" aria-checked={on} aria-labelledby="pub-https" aria-describedby="pub-https-d" disabled={busy} className={`switch ${on ? "on" : ""}`} onClick={() => (on ? setAsk(true) : onSet(true))}>
+        <span className="switch-knob" />
+      </button>
+      {ask && (
+        <Modal title={t("pub.https.askT", { name })} onClose={() => setAsk(false)}>
+          <div className="stack">
+            <ul className="bullets">
+              <li>{t("pub.https.ask1")}</li>
+              <li>{t("pub.https.ask2")}</li>
+              <li>{t("pub.https.ask3")}</li>
+            </ul>
+            <div className="row-end">
+              <button data-read type="button" className="btn" data-autofocus onClick={() => setAsk(false)}>{t("common.cancel")}</button>
+              <button type="button" className="btn btn-danger" onClick={() => { setAsk(false); onSet(false); }}>{t("pub.https.go")}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 export function PublicAccess({ name }: { name: string }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<PublicInfo>(`/api/sites/${name}/public`), [name]);
@@ -66,8 +98,10 @@ export function PublicAccess({ name }: { name: string }) {
     try {
       await post(`/api/sites/${name}/public/${path}`, body);
       setMsg({ tone: "ok", text: ok });
-      setAck(false);
-      setNext("");
+      if (path !== "https") { // the switch says nothing about what was filled in below it
+        setAck(false);
+        setNext("");
+      }
       reload();
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
@@ -142,6 +176,9 @@ export function PublicAccess({ name }: { name: string }) {
               </button>
             </div>
           </>
+        )}
+        {data?.installed && data.https !== undefined && (
+          <HttpsSwitch name={name} on={data.https} busy={busy} onSet={(on) => void act("https", { on }, t(on ? "pub.https.on" : "pub.https.off"))} />
         )}
         {data?.installed && !active && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
         {data?.installed && !active && kind === "fixed" && (

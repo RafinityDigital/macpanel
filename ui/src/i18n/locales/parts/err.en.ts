@@ -506,6 +506,7 @@ const err: Record<string, string> = {
   "err.sites.public_host_name": "name: lowercase letters, digits and hyphens, without dots, at most 63 characters",
   "err.sites.public_fixed_ack": "tick the confirmation: this site will be reachable from the internet",
   "err.sites.public_hook_ack": "tick the confirmation: the webhook address will be reachable from the internet",
+  "err.sites.public_https_on": "say on: true to always use https, false to allow http",
   "err.sites.could_not_create_backup": "could not create a backup",
   "err.sites.could_not_create_certificate": "could not create a certificate for the additional domains: {out}",
   "err.sites.could_not_write": "could not write",

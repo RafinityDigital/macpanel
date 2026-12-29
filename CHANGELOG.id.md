@@ -2,6 +2,18 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.9.1 (29 Desember 2026)
+
+### Baru
+- **Selalu pakai https.** Tab Publik setiap situs punya saklar ini, dan saklarnya menyala untuk semua situs. Bila dimatikan, `http://` juga diizinkan, untuk alat yang tidak bisa memakai https; panel menjelaskan dulu akibatnya dan meminta kata sandi Anda. Di Terminal: `lab public https`.
+
+### Diperbaiki
+- Aplikasi yang menerima terusan dari sebuah situs sekarang diberi tahu bahwa pengunjungnya memakai https saat situs dibuka lewat alamat publiknya. Sebagian aplikasi ini diberi tahu http, sehingga bisa membuat tautan yang diawali `http://`.
+- Tab **Log** sebuah situs menyebut belum ada log akses sampai pengaturannya disimpan di panel, padahal kunjungannya tercatat. Sekarang kunjungan tampil di semua situs, tanpa pemeriksaan dari panel sendiri. Kunjungan dan error di alamat publiknya juga ikut tampil.
+
+### Keamanan
+- Situs yang terbuka ke internet di alamat tetap bisa dibuka lewat `http://`. Kata sandi yang diketik di sana tidak terenkripsi dari pengunjung sampai ke Cloudflare. Pengunjung itu sekarang dialihkan ke `https://` dengan alamat yang sama, sebelum situs atau halaman kata sandinya tampil. Situs yang sudah terbuka ikut mendapatkannya saat pembaruan; alamatnya tidak berganti.
+
 ## 1.9.0 (29 Desember 2026)
 
 ### Baru

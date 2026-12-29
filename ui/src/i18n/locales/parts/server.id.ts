@@ -568,6 +568,8 @@ const server: Record<string, string> = {
   "alert.support.soon.d.one": "{names}: perbaikan keamanan berhenti dalam {n} hari.",
   "audit.act.public_time": "Batas waktu akses publik diubah",
   "audit.act.public_fixed": "Alamat tetap dibuka",
+  "audit.act.public_https_on": "Alamat publik selalu memakai https",
+  "audit.act.public_https_off": "Alamat publik boleh dibuka lewat http",
   "audit.act.public_domain_set": "Domain publik disimpan",
   "audit.act.public_domain_login": "Login Cloudflare dimulai",
   "audit.act.public_domain_remove": "Domain publik diputuskan",

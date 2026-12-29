@@ -7714,6 +7714,48 @@
         "x-token": false
       }
     },
+    "/api/sites/{name}/public/https": {
+      "post": {
+        "operationId": "post_api_sites_name_public_https",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "operate",
+        "x-token-scope-actions": [
+          "on"
+        ]
+      }
+    },
     "/api/sites/{name}/public/off": {
       "post": {
         "operationId": "post_api_sites_name_public_off",

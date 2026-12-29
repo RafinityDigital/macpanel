@@ -3,6 +3,7 @@ package core
 import (
 	"net/http"
 	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -72,3 +73,6 @@ func EnvOr(k, def string) string {
 	}
 	return def
 }
+
+// SitesLog: the visits to all sites, one JSON object per line, in the format that `lab waf` sets up (cli/labcli/waf.py). The panel's own checks are not in it.
+func (a *App) SitesLog() string { return filepath.Join(filepath.Dir(a.LogDir), "macpanel-sites.log") }

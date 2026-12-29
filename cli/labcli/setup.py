@@ -29,7 +29,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd, pkglock, preflight, undo, waf, worker
+from labcli import backup, backupcatch, dbver, launchd, pkglock, preflight, public, undo, waf, worker
 from labcli import dbswitch as sw
 from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROTECTED, ROOT, SITES, UID, phps, sh, stream, tld
 from labcli.core import formula as php_formula
@@ -282,6 +282,9 @@ def upgrade():
     why = waf.install()
     if why:
         print("PERINGATAN: " + t(f"statistik dan WAF situs belum bisa dipasang: {why}", f"site statistics and WAF could not be set up: {why}"))
+    why = public.renew()
+    if why:
+        print("PERINGATAN: " + t(f"alamat publik yang terbuka belum diperbarui (ulangi: lab nginx reload): {why}", f"the open public addresses were not updated (try again: lab nginx reload): {why}"))
     done = worker.record_all()
     if done:
         print("  " + t(f"riwayat dicatat untuk cron: {', '.join(done)}", f"history is now kept for cron jobs: {', '.join(done)}"))

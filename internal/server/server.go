@@ -134,6 +134,7 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/sites/{name}/public/time", Level: core.Full, H: sites.PublicTime},
 		{Method: "POST", Path: "/api/sites/{name}/public/off", Level: core.Full, H: sites.PublicOff},
 		{Method: "POST", Path: "/api/sites/{name}/public/fixed", Level: core.Full, H: sites.PublicFixed},
+		{Method: "POST", Path: "/api/sites/{name}/public/https", Level: core.Full, H: sites.PublicHTTPS},
 		{Method: "GET", Path: "/api/public/domain", Level: core.Full, H: sites.DomainGet},
 		{Method: "POST", Path: "/api/public/domain", Level: core.Full, H: sites.DomainSet},
 		{Method: "POST", Path: "/api/public/domain/login", Level: core.Full, H: sites.DomainLogin},

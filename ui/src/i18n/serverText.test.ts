@@ -311,6 +311,7 @@ describe("log audit", () => {
     docker_compose_: ["up", "down"],
     catalog_source_: ["sync", "remove"],
     site_: ["enable", "disable"],
+    public_https_: ["on", "off"],
     folder_: ["restore", "purge"],
     install_: ["wordpress", "laravel", "nextjs", "python", "go"],
     drive_: ["mount", "unmount", "eject"],

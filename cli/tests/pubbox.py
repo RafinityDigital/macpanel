@@ -259,7 +259,7 @@ def lc(root, *a):
 
 def wire(root, put=setattr):
     """Point the modules to the folders below root; used by the test and by every process that the fake launchd starts."""
-    from labcli import nameservers
+    from labcli import nameservers, nginx, waf
     from labcli import public as P
     from labcli import publicdomain as D
     from labcli import publictunnel as T
@@ -271,6 +271,10 @@ def wire(root, put=setattr):
     put(D, "lc", lambda *a: lc(root, *a))
     for k, v in {"AGENTS": root / "agents", "SWITCH_S": 1.5, "SETTLE_S": 12, "TICK": 0.05, "RETRY": (0.2,), "DENIED_S": 0.3}.items():
         put(T, k, v)
+    put(nginx, "NGINX_CONF", root / "nginx.conf")  # not there, unless a test makes one
+    for k, v in {"NG": root, "DIR": root / "nginx/guard", "STATE": root / "nginx/guard/guard.json"}.items():
+        put(waf, k, v)
+    put(P, "SETTINGS", waf.STATE)
     ran = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
 
     def reload():
@@ -330,7 +334,7 @@ class Box:
 
         rc = 0
         try:
-            rc = self.P.public(cli.build_parser().parse_args(["public", *argv])) or 0
+            rc = cli.HANDLERS["public"](cli.build_parser().parse_args(["public", *argv])) or 0
         except SystemExit as e:
             rc = e.code
         c = capsys.readouterr()

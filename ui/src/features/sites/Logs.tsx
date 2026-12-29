@@ -27,7 +27,7 @@ export function Logs({ name }: { name: string }) {
   };
   const deep = kinds.length > NGINX.length;
   const empty: Record<Kind, EmptyProps> = {
-    access: { kind: "start", compact: true, icon: ScrollText, title: t("empty.slog.access.t"), desc: t("empty.slog.access.d") },
+    access: { kind: "start", compact: true, icon: ScrollText, title: t("empty.slog.access.t"), desc: t(name === "panel" ? "empty.slog.panel.d" : "empty.slog.access.d") },
     error: { kind: "ok", compact: true, title: t("dev.log.noError"), desc: deep ? t("dev.log.noErrorApp") : undefined },
     app: kinds.some((k) => k.id === "app" && k.outside)
       ? { kind: "off", compact: true, icon: FolderSymlink, title: t("dev.log.outside.t"), desc: t("dev.log.outside.d") }

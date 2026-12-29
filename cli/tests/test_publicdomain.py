@@ -1,5 +1,6 @@
 """`lab public domain|fixed|hook` against a Cloudflare on loopback (pubbox.py). The commands, the login job, and the tunnel job are the real ones."""
 
+import fcntl
 import json
 import os
 import re
@@ -260,6 +261,7 @@ def test_a_site_opens_at_its_own_name_and_closes_again(ready, capsys):
             "forever": True,
             "adjustable": False,
             "kind": "fixed",
+            "https": True,
             "host": "toko",
         }
     ]
@@ -566,6 +568,33 @@ def test_a_paused_site_shows_nothing_and_comes_back_with_its_name(one, capsys):
     assert one.P.read_state("blog")["port"] != port
     (one.root / "sites/toko.conf.disabled").rename(one.root / "sites/toko.conf")
     assert "dinyalakan lagi" in one.lab(capsys, "resume")[1] and one.P.read_state("toko")["port"] == port and all(h["ready"] for h in one.info()["hosts"])
+
+
+def test_the_https_switch_stays_as_it_was_through_every_way_of_opening(one, capsys, monkeypatch):
+    """The listener is written anew each time; the tunnel is left alone while only the switch or the version of MacPanel changes."""
+    from labcli import nginx
+
+    (one.root / "nginx.conf").write_text(f"http {{\n    include {one.root}/nginx/sites/*.conf;\n}}\n")
+    monkeypatch.setattr(nginx, "nginx_test", lambda: SimpleNamespace(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr(nginx, "reload_error", lambda: "")
+    f = one.P.conf_path("toko")
+    forced = lambda: "return 307 https://" in f.read_text()
+    assert forced()
+    ran = one.events()
+    f.write_text(one.P.build_conf("toko", one.P.listens_on("toko"), (one.P.SITES / "toko.conf").read_text(), False))  # as 1.9.0 left it
+    assert one.P.renew() == "" and forced()
+    assert one.lab(capsys, "https", "toko", "off")[0] == 0 and not forced()
+    assert one.events() == ran, "no new cloudflared"
+    assert one.lab(capsys, "off", "toko", "--pause")[0] == 0 and not f.exists()
+    assert one.lab(capsys, "resume")[0] == 0 and not forced()
+    assert one.lab(capsys, "off", "toko")[0] == 0 and one.P.plain_sites() == {"toko"}
+    assert one.lab(capsys, "fixed", "toko", "--host", "belanja")[0] == 0 and not forced()
+    assert one.lab(capsys, "https", "toko", "on")[0] == 0 and forced()
+    monkeypatch.setattr(one.D, "WAIT_S", 0.2)
+    with (one.D.DIR.parent / "domain.lock").open("w") as f2:  # another `lab public` is at work
+        fcntl.flock(f2, fcntl.LOCK_EX)
+        rc, out = one.lab(capsys, "https", "toko", "off")
+    assert rc == 1 and "perintah lain sedang mengubah alamat tetap" in out and forced() and one.P.plain_sites() == set()
 
 
 def test_pausing_a_site_in_the_panel_pauses_its_address_too(one, capsys, monkeypatch):

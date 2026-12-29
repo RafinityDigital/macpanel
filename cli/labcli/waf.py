@@ -5,7 +5,7 @@ Two generated files in server/nginx/guard/:
   server.conf  loaded inside every site through snippets/tailnet_only.conf (and by the copy of a site that `lab public` opens)
 Sites load it that way without a change. Only a site that has its own access list instead of that snippet, or none, gets one line in its configuration, so that
 every site is covered. The settings are in guard/guard.json.
-The same two files carry the pages that nginx shows itself (pages.py). The patterns look at the address and
+The same two files carry the pages that nginx shows itself (pages.py), and guard.json also keeps what `lab public https` was set to. The patterns look at the address and
 the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
 
 What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, whatever the mode of a site is: the
@@ -22,9 +22,10 @@ import shutil
 import time
 from urllib.parse import unquote
 
-from labcli import nginx, pages, undo
+from labcli import nginx, pages, public, undo
 from labcli.core import OPS, die
 from labcli.public import access_list_include, included, statements
+from labcli.publicdomain import Problem
 
 NG = OPS / "nginx"
 DIR = nginx.GUARD
@@ -138,6 +139,7 @@ def read():
             }
             for k, v in by_site("pages")
         },
+        "public": {k: {"https": one_of(v.get("https", True), (True, False))} for k, v in by_site("public")},
         "damaged": want(d.get("damaged", ""), str),
     }
     return s, bool(wrong)
@@ -697,6 +699,51 @@ def set_rule(a):
         print(f"OK: {new['value']} diblokir")
 
 
+def public_https(a):
+    """`lab public https`: whether visitors over http are sent to https at the public address. Kept with the settings here, so that it outlives the address and goes
+    with the site."""
+    name, on = a.name, a.value == "on"
+    if name in public.DENY:
+        die(f"situs sistem '{name}' tidak boleh dibuka ke publik")
+    known(name)
+    try:
+        why = always_https(name, on)
+    except Problem as e:  # another command is changing the fixed addresses
+        die(str(e))
+    if why:
+        die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
+    if on:
+        print(f"OK: alamat publik {name} selalu memakai https")
+    else:
+        print(f"OK: alamat publik {name} juga bisa dibuka lewat http")
+
+
+def always_https(name, on):
+    """Save it and bring the open listener in line. "" or the reason why nginx refused; everything is what it was before then."""
+    p = public.conf_path(name)
+    with public.alone(), locked():
+        s = load()
+        same = (name not in public.plain_sites()) == on
+        s["public"][name] = {"https": on}
+        old = p.read_text() if p.exists() else None
+        new = public.rebuilt(name, public.listens_on(name), on) if old is not None else None
+
+        def back():
+            if new is not None:
+                p.write_text(old)
+
+        with undo.on_failure(back, "dibatalkan; pengaturan nginx dikembalikan"):
+            if new is not None:
+                p.write_text(new)
+            if not same:
+                why = apply(s)  # nginx tests and loads the listener along with it
+            else:
+                why = public.reload_nginx() if new not in (None, old) else ""
+        if why:
+            back()
+        return why
+
+
 def forget(name):
     """The site is gone: a new site with this name starts clean. An entry for this site alone goes with it; it must not become one for all sites."""
     if not (DIR / "http.conf").exists():
@@ -705,6 +752,7 @@ def forget(name):
         s = load()
         s["sites"].pop(name, None)
         s["pages"].pop(name, None)
+        s["public"].pop(name, None)
         for k in ("ips", "blocks"):
             left = [(x, [n for n in x["sites"] if n != name]) for x in s[k]]
             s[k] = [x | {"sites": n} for x, n in left if n or not x["sites"]]

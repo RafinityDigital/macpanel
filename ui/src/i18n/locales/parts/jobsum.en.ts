@@ -280,6 +280,8 @@ const jobsum: Record<string, string> = {
   "jobsum.public_fixed_open": "{name} is open at the permanent address {url}",
   "jobsum.public_fixed_paused": "the permanent address of {name} is closed until the site is resumed",
   "jobsum.public_fixed_not_back": "the permanent address of {name} is not open again yet (lab public resume): {why}",
+  "jobsum.public_https_on": "the public address of {name} always uses https",
+  "jobsum.public_https_off": "the public address of {name} can also be opened over http",
   "jobsum.public_hook_open": "the webhook address is open: {url}",
   "jobsum.public_hook_closed": "the webhook address is closed",
   "jobsum.public_domain_saved": "the domain {name} is saved. Continue by signing in: lab public domain login",

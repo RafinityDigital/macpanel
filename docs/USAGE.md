@@ -251,7 +251,7 @@ Klik nama situs untuk membuka tab:
 Situs sistem tidak punya tab Deploy, Publik, dan Halaman. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
 
 Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
-- **Akses nginx** dan **Error nginx** ada di semua situs.
+- **Akses nginx** dan **Error nginx** ada di semua situs, dan memuat juga kunjungan lewat alamat publiknya. Pemeriksaan rutin dari panel sendiri tidak ditampilkan.
 - **Aplikasi** adalah berkas terbaru di `storage/logs` (Laravel) atau `wp-content/debug.log` (WordPress, bila `WP_DEBUG_LOG` menyala). Folder log yang berupa symlink ke luar folder proyek tidak dibuka.
 - **PHP** memuat error PHP milik situs itu dari log versi PHP yang dipakainya.
 
@@ -318,6 +318,7 @@ Tab **Publik** membuka satu situs ke internet lewat Cloudflare, untuk orang di l
 Yang berlaku untuk keduanya:
 - Tidak ada login tambahan: siapa pun yang tahu alamatnya bisa masuk. Pastikan aplikasinya punya login sendiri bila isinya tidak untuk umum.
 - **Yang bisa dilihat Cloudflare:** setiap kunjungan lewat alamat publik melewati Cloudflare, dan enkripsinya dibuka di sana. Jadi Cloudflare bisa membaca isinya, termasuk kata sandi yang diketik pengunjung. Kunjungan lewat Tailscale tidak melewati Cloudflare.
+- **Selalu pakai https** menyala untuk setiap situs. Pengunjung yang membuka `http://` langsung dialihkan ke `https://` dengan alamat yang sama, sebelum kata sandi situs diminta. Bila dimatikan, alamat `http://` ikut terbuka dan kata sandi yang dikirim lewat sana bisa dibaca di jaringan pengunjung. Matikan hanya bila ada alat yang tidak bisa memakai https. Pilihan ini tersimpan walau alamatnya ditutup, dan bisa diatur sebelum situs dibuka. Alamat sementara selalu memakai https, karena Cloudflare sendiri yang mengalihkannya.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
 - Kata sandi dasar, batas IP, dan WAF situs itu juga berlaku di alamat publiknya.
 - Satu situs memakai satu jenis alamat pada satu waktu. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
@@ -1425,6 +1426,7 @@ lab app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses send
 lab public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
 lab public ttl blog 480            # ubah batas waktunya, dihitung dari sekarang (0 = tanpa batas); alamat tetap
 lab public resume                  # nyalakan lagi akses tanpa batas setelah Mac dimulai ulang (panel menjalankannya sendiri)
+lab public https blog on           # pengunjung http dialihkan ke https (bawaan); off = http juga diizinkan
 lab public status [--json]         # tunnel aktif dan sisa waktunya
 lab public off blog                # tutup satu situs (atau: lab public off --all)
 ```

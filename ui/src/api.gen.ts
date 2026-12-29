@@ -313,6 +313,7 @@ export type PostPath =
   | `/api/sites/${string}/maintenance`
   | `/api/sites/${string}/pages`
   | `/api/sites/${string}/public/fixed`
+  | `/api/sites/${string}/public/https`
   | `/api/sites/${string}/public/off`
   | `/api/sites/${string}/public/on`
   | `/api/sites/${string}/public/time`

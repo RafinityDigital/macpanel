@@ -2,12 +2,16 @@ package sites
 
 import (
 	"bytes"
+	"cmp"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -72,6 +76,86 @@ func tailFile(path string) ([]string, error) {
 }
 
 func lastN(lines []string, n int) []string { return lines[max(0, len(lines)-n):] }
+
+// ---------- logs that all sites share ----------
+
+// lastMatches returns the newest n lines that pick accepts, oldest first. It goes back through the whole log: on a busy Mac the last line of a quiet site is far
+// from the end, and "nothing logged" would be wrong.
+func lastMatches(path string, n int, pick func(line []byte) (string, bool)) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	var rest []byte // the end of a line that starts in the block before
+	for end := fi.Size(); end > 0 && len(out) < n; {
+		from := max(0, end-logWindow)
+		b := make([]byte, end-from)
+		k, err := f.ReadAt(b, from)
+		if err != nil && err != io.EOF { // io.EOF: emptied since it was opened
+			return nil, err
+		}
+		b, end = append(b[:k], rest...), from
+		if from > 0 {
+			i := bytes.IndexByte(b, '\n')
+			if i < 0 {
+				rest = b
+				continue
+			}
+			rest, b = b[:i], b[i+1:]
+		}
+		for len(b) > 0 && len(out) < n {
+			i := bytes.LastIndexByte(b, '\n')
+			if l := b[i+1:]; len(l) > 0 {
+				if s, ok := pick(l); ok {
+					out = append(out, s)
+				}
+			}
+			b = b[:max(i, 0)]
+		}
+	}
+	slices.Reverse(out)
+	return out, nil
+}
+
+// visitOf picks the visits to one site from the log of a.SitesLog and writes them the way nginx writes an access log. nginx escapes the quotes in what a visitor
+// sends, so an address or a browser name cannot pass for the name of another site.
+func visitOf(name string) func([]byte) (string, bool) {
+	mark := []byte(`,"h":"` + name + `.`)
+	return func(raw []byte) (string, bool) {
+		var l struct {
+			T     float64 `json:"t"`
+			IP    string  `json:"ip"`
+			M     string  `json:"m"`
+			U     string  `json:"u"`
+			S     int     `json:"s"`
+			B     int64   `json:"b"`
+			From  string  `json:"f"`
+			Agent string  `json:"a"`
+		}
+		if !bytes.Contains(raw, mark) || json.Unmarshal(raw, &l) != nil {
+			return "", false
+		}
+		at := time.Unix(int64(l.T), 0).Format("02/Jan/2006:15:04:05 -0700")
+		return fmt.Sprintf(`%s - - [%s] "%s %s" %d %d "%s" "%s"`, l.IP, at, l.M, l.U, l.S, l.B, cmp.Or(l.From, "-"), cmp.Or(l.Agent, "-")), true
+	}
+}
+
+// ownVisit leaves the checks of the panel itself out of the log that only this site writes: twice a minute, they would be nearly all of it.
+func ownVisit(line []byte) (string, bool) {
+	return string(line), !bytes.HasSuffix(line, []byte(`"panel-probe"`))
+}
+
+// errorOf picks the errors of one site, at its own address and at its public one (`lab public` names that listener <site>.public.invalid).
+func errorOf(a *core.App, name string) func([]byte) (string, bool) {
+	at := regexp.MustCompile(`server: ` + regexp.QuoteMeta(name) + `\.(?:` + regexp.QuoteMeta(a.TLD) + `|public\.invalid)(?:,|$)`)
+	return func(line []byte) (string, bool) { return string(line), at.Match(line) }
+}
 
 // ---------- logs written by the app itself ----------
 
@@ -310,16 +394,12 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	width := nginxWidth
 	switch kind {
 	case "access":
-		lines, err = tailFile(filepath.Join(a.LogDir, name+".log"))
-	case "error":
-		var all []string
-		all, err = tailFile(a.ErrLog)
-		host := "server: " + name + "." + a.TLD
-		for _, l := range lastN(all, 5000) {
-			if strings.Contains(l, host) {
-				lines = append(lines, l)
-			}
+		lines, err = lastMatches(a.SitesLog(), n, visitOf(name))
+		if len(lines) == 0 && (err == nil || errors.Is(err, os.ErrNotExist)) { // not there on this Mac, or emptied a moment ago
+			lines, err = lastMatches(filepath.Join(a.LogDir, name+".log"), n, ownVisit)
 		}
+	case "error":
+		lines, err = lastMatches(a.ErrLog, n, errorOf(a, name))
 	case "app":
 		width, err = appWidth, app.err
 		if len(app.files) > 0 {
@@ -340,6 +420,5 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	}
 	core.WriteJSON(w, 200, map[string]any{
 		"kind": kind, "lines": cleanLog(lastN(lines, n), width), "kinds": kinds, "file": file,
-		"note": "log akses per situs aktif setelah pengaturan disimpan lewat panel",
 	})
 }

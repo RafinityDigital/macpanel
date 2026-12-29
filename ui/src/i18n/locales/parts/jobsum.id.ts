@@ -280,6 +280,8 @@ const jobsum: Record<string, string> = {
   "jobsum.public_fixed_open": "{name} terbuka di alamat tetap {url}",
   "jobsum.public_fixed_paused": "alamat tetap {name} ditutup sampai situsnya diaktifkan lagi",
   "jobsum.public_fixed_not_back": "alamat tetap {name} belum terbuka lagi (lab public resume): {why}",
+  "jobsum.public_https_on": "alamat publik {name} selalu memakai https",
+  "jobsum.public_https_off": "alamat publik {name} juga bisa dibuka lewat http",
   "jobsum.public_hook_open": "alamat webhook terbuka: {url}",
   "jobsum.public_hook_closed": "alamat webhook ditutup",
   "jobsum.public_domain_saved": "domain {name} disimpan. Lanjutkan dengan login: lab public domain login",

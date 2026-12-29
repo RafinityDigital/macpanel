@@ -568,6 +568,8 @@ const server: Record<string, string> = {
   "alert.support.soon.d.one": "{names}: security fixes stop in {n} day.",
   "audit.act.public_time": "Time limit of public access changed",
   "audit.act.public_fixed": "Permanent address opened",
+  "audit.act.public_https_on": "Public address always uses https",
+  "audit.act.public_https_off": "Public address may be opened over http",
   "audit.act.public_domain_set": "Public domain saved",
   "audit.act.public_domain_login": "Cloudflare sign-in started",
   "audit.act.public_domain_remove": "Public domain disconnected",

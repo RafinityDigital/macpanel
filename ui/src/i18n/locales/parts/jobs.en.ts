@@ -188,6 +188,8 @@ const jobs: Record<string, string> = {
   "job.pkgs_auto_off": "Turn off the weekly package check",
   "job.public_time": "Change the time limit of public access {detail}",
   "job.public_fixed": "Open permanent address {detail}",
+  "job.public_https_on": "Always use https at the public address of {detail}",
+  "job.public_https_off": "Allow http at the public address of {detail}",
   "job.public_domain_set": "Save public domain {detail}",
   "job.public_domain_login": "Start Cloudflare sign-in",
   "job.public_domain_remove": "Disconnect public domain {detail}",

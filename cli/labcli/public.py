@@ -10,6 +10,7 @@ Safe by design:
 - A tunnel with a limit is not started again after a reboot. One without a limit is, by `lab public resume` (the panel calls it), and gets a new address.
 - System sites and proxies to internal services are refused.
 - A fixed address has no limit and comes back by itself after a reboot. It uses the same kind of listener, so everything above applies to it too.
+- A visitor over http is sent to https before the site, or the password in front of it, is reached. `lab public https` turns that off for one site.
 """
 
 import contextlib
@@ -32,13 +33,14 @@ from labcli import launchd
 from labcli import publicdomain as D
 from labcli import publictunnel as T
 from labcli.core import HOME, LABBIN, OPS, PROTECTED, SITES, UID, die, sh
-from labcli.nginx import GUARD_SERVER, NGINX_CONF, nginx_test
+from labcli.nginx import GUARD, GUARD_SERVER, NGINX_CONF, nginx_test
 from labcli.nginx import LABEL as SITE_LABEL
 from labcli.publictunnel import METRICS_RE, ready
 from labcli.undo import hold_signals, stoppable
 
 CLOUDFLARED = "/opt/homebrew/bin/cloudflared"
 PUBLIC_DIR = HOME / ".config/macminiops/public"
+SETTINGS = GUARD / "guard.json"  # written by waf.py
 CONF_DIR = OPS / "nginx/public"  # outside sites/: the panel and `lab site` must not treat it as a site
 INCLUDE_LINE = f"include {CONF_DIR}/*.conf;"
 PORT_MIN, PORT_MAX = 8450, 8499
@@ -227,8 +229,44 @@ def dropped(raw, name):
     return name in DROP or name.startswith("ssl_") or (name == "include" and ("tailnet_only.conf" in raw or GUARD_SERVER in raw or access_list_include(raw)))
 
 
-def build_conf(name, port, text):
-    """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction."""
+SCHEME = re.compile(r"\$(?:scheme\b|\{scheme\})")
+
+
+def as_https(text, level=0):
+    """TLS ends at Cloudflare, so in the listener `$scheme` is always http and an app would write http links. Written as https here; a file that uses it, such as
+    snippets/proxy.conf, is copied in for that."""
+    out, begin = "", 0
+    for i, c in scan(text):
+        raw = text[begin : i + 1]
+        begin = i + 1
+        if c == ";" and level < 5 and (m := NAME.match(raw)) and m.group(1) == "include":
+            with contextlib.suppress(OSError):  # a file that cannot be read is for nginx to report
+                parts = [Path(f).read_text(errors="replace") for f in included(raw)]
+                now = [as_https(t, level + 1) for t in parts]
+                raw = raw if now == parts else raw[: m.start(1)] + "\n".join([*now, ""])
+        out += raw
+    return SCHEME.sub("https", out + text[begin:])
+
+
+# What the visitor used, in the two headers of Cloudflare, which replaces what a visitor sends itself. Only a plain http counts: when the headers are absent, or
+# one of them says https, a redirect could go round in circles. 307 keeps the method, and a browser does not remember it after the switch is turned off.
+TO_HTTPS = """    set $public_seen "$http_x_forwarded_proto $http_cf_visitor";
+    if ($public_seen ~ '^(http (?!.*"https")| .*"scheme": *"http")') { return 307 https://$host$request_uri; }
+"""
+
+
+def plain_sites():
+    """The sites whose public address also answers over http, because their owner turned the redirect off (`lab public https`, kept by waf.py). Whatever cannot be
+    read counts as on."""
+    try:
+        return {n for n, v in json.loads(SETTINGS.read_text())["public"].items() if isinstance(v, dict) and v.get("https") is False}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return set()
+
+
+def build_conf(name, port, text, https_only=None):
+    """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction. https_only: None = as it is set for the site."""
+    https_only = name not in plain_sites() if https_only is None else https_only
     https = lambda body: any(n == "listen" and re.search(r"[\s:]443\b", raw) for raw, n, _ in statements(body))
     blocks = [body for _, n, body in statements(text) if n == "server" and body is not None and https(body)]
     if len(blocks) != 1:
@@ -240,7 +278,7 @@ def build_conf(name, port, text):
         if int(m.group(1)) in INTERNAL_PORTS:
             die(f"proxy ke layanan internal (port {m.group(1)}) tidak boleh dibuka ke publik")
     kept = [(raw, n) for raw, n, _ in statements(body) if not dropped(raw, n)]
-    inner = "".join(raw for raw, n in kept if n != "error_page").replace("$scheme", "https")
+    inner = as_https("".join(raw for raw, n in kept if n != "error_page"))
     own = "".join(raw for raw, n in kept if n == "error_page")  # before the guard: nginx uses the first one, and the site's own page has to win
     # Always at the very front, whatever rules the site itself has: hidden files (.env, .git) must not be readable over the internet. An app behind a proxy
     # serves its own files and can use addresses such as /node_modules/.vite/, so there only the names that usually hold secrets are blocked.
@@ -251,6 +289,8 @@ def build_conf(name, port, text):
         # Without this all visitors appear to come from 127.0.0.1, so `allow 127.0.0.1` inside a location and apps that trust localhost would be open to anyone.
         "    set_real_ip_from 127.0.0.1;\n    set_real_ip_from ::1;\n    real_ip_header CF-Connecting-IP;\n"
         "    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) { return 405; }\n"
+        # `return` at this level runs before auth_basic, so a password is never asked for over http; after the guard, so what it blocks stays blocked.
+        f"{TO_HTTPS if https_only else ''}"
         f"    location ~ /\\.{hidden} {{ return 404; }}\n{inner.strip(chr(10))}\n}}\n"
     )
 
@@ -486,13 +526,13 @@ def off_one(name):
             D.tidy(in_use())
 
 
-def rebuilt(name, port):
+def rebuilt(name, port, https_only=None):
     """The listener as the config of the site asks for now. None after closing the access, when the site is gone, paused, or not allowed to be open anymore."""
     why = io.StringIO()
     try:
         with contextlib.redirect_stderr(why):
             check_name(name)
-            return build_conf(name, port, (SITES / f"{name}.conf").read_text())
+            return build_conf(name, port, (SITES / f"{name}.conf").read_text(), https_only)
     except SystemExit:
         waits = fixed_state(name) and (SITES / f"{name}.conf.disabled").exists()
         try:
@@ -509,12 +549,26 @@ def rebuilt(name, port):
 def sync():
     """Bring the open public listeners in line with the current config of their sites (called by `lab nginx reload`). A listener is a copy: without this, a
     basic auth password or limit that was just saved would not apply on the public address. Access is closed for sites that are gone, paused, or no longer
-    allowed to be open."""
+    allowed to be open. Returns {file: its old text} for what changed; nginx still has to load it."""
+    changed = {}
     for p in sorted(CONF_DIR.glob("public-*.conf")):
         name, old = p.stem[len("public-") :], p.read_text()
         new = rebuilt(name, listens_on(name))
         if new is not None and new != old:
             p.write_text(new)
+            changed[p] = old
+    return changed
+
+
+def renew():
+    """After an update of MacPanel: the open listeners the way this version writes them. The tunnels keep running, so every address stays. "" or the reason why
+    nginx refused; the old listeners are back then."""
+    old = sync()
+    why = reload_nginx() if old else ""
+    if why:
+        for p, text in old.items():
+            p.write_text(text)
+    return why
 
 
 def names_active():
@@ -894,13 +948,14 @@ def status_rows():
     rows = []
     now = int(time.time())
     fixed_ones = fixed_sites()
+    plain = plain_sites()
     tun = T.state() if fixed_ones else {}
     served = {h for h, _, _ in routes()} if tun.get("running") else set()
     for n in names_active():
         if s := fixed_ones.get(n):
             live = s["url"].removeprefix("https://") in served
             row = {"port": s["port"], "started": s["started"], "expires": 0, "seconds_left": 0, "forever": True, "adjustable": False}
-            rows.append({"site": n, "active": live, "url": s["url"], **row, "kind": "fixed", "host": s["host"]})
+            rows.append({"site": n, "active": live, "url": s["url"], **row, "kind": "fixed", "host": s["host"], "https": n not in plain})
             continue
         st = read_state(n) or {}
         live = loaded(n)
@@ -921,6 +976,7 @@ def status_rows():
                 "adjustable": live and bool(st.get("live")),
                 "kind": "temp",
                 "host": "",
+                "https": n not in plain,
             }
         )
     return rows
@@ -941,6 +997,7 @@ def status(a):
     if a.name:
         rows = [r for r in rows if r["site"] == a.name]
     info = {"installed": Path(CLOUDFLARED).exists(), "ttl_default": TTL_DEFAULT, "ttl_min": TTL_MIN, "ttl_max": TTL_MAX, "tunnels": rows, "domain": domain_info()}
+    info["plain_http"] = sorted(plain_sites())  # also sites that are not open now
     if a.json:
         print(dump(info))
         return

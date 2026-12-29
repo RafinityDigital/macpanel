@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,6 +39,7 @@ type publicStatus struct {
 	TTLMin     int               `json:"ttl_min"`
 	TTLMax     int               `json:"ttl_max"`
 	Tunnels    []publicTunnel    `json:"tunnels"`
+	PlainHTTP  []string          `json:"plain_http"` // sites whose visitors over http are not sent to https, open or not
 	Domain     core.PublicDomain `json:"domain"`
 }
 
@@ -78,7 +80,7 @@ func PublicGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 			mine = &st.Tunnels[i]
 		}
 	}
-	core.WriteJSON(w, 200, map[string]any{"installed": st.Installed, "ttl_default": st.TTLDefault, "ttl_min": st.TTLMin,
+	core.WriteJSON(w, 200, map[string]any{"https": !slices.Contains(st.PlainHTTP, name), "installed": st.Installed, "ttl_default": st.TTLDefault, "ttl_min": st.TTLMin,
 		"ttl_max": st.TTLMax, "tunnel": mine, "active_total": len(st.Tunnels), "waf": wafMode(a, name),
 		"domain": map[string]any{"domain": st.Domain.Domain, "state": st.Domain.State, "leftover": st.Domain.Leftover}})
 }
@@ -149,6 +151,33 @@ func PublicTime(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	a.Record(w, ss, a.ClientIP(r), "public_time", detail, a.Mutate([]string{"public", "ttl", name, ttl}, ""))
+}
+
+// PublicHTTPS: POST /api/sites/{name}/public/https {on}. Whether visitors over http are sent to https at the public address. Turning it off lets passwords travel
+// unencrypted, so only that asks for the password again.
+func PublicHTTPS(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	name, ok := a.SiteParam(w, r, true)
+	if !ok {
+		return
+	}
+	var in struct {
+		On *bool `json:"on"`
+	}
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	if in.On == nil { // left out is not the same as off
+		core.WriteError(w, 400, "sebutkan on: true untuk selalu memakai https, false untuk mengizinkan http")
+		return
+	}
+	value := "on"
+	if !*in.On {
+		value = "off"
+		if !a.RequireStepUp(w, ss) {
+			return
+		}
+	}
+	a.Record(w, ss, a.ClientIP(r), "public_https_"+value, name, a.Mutate([]string{"public", "https", name, value}, ""))
 }
 
 // OpenSite: a site that is open to the internet without a time limit, at a random address or at one that stays. URL is empty while its tunnel is being connected.

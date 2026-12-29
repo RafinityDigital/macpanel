@@ -471,6 +471,7 @@ var ErrTexts = []ErrText{
 	{"err.sites.public_host_name", "nama depan: huruf kecil, angka, dan tanda hubung, tanpa titik, maksimal 63 karakter"},
 	{"err.sites.public_fixed_ack", "centang konfirmasi: situs ini akan terjangkau dari internet"},
 	{"err.sites.public_hook_ack", "centang konfirmasi: alamat webhook akan terjangkau dari internet"},
+	{"err.sites.public_https_on", "sebutkan on: true untuk selalu memakai https, false untuk mengizinkan http"},
 	{"err.sites.could_not_create_backup", "gagal membuat cadangan"},
 	{"err.sites.could_not_create_certificate", "gagal membuat sertifikat untuk domain tambahan: {out}"},
 	{"err.sites.could_not_write", "gagal menulis"},

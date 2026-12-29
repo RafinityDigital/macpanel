@@ -50,7 +50,8 @@ describe("Log tab on the site page", () => {
   it("present but empty is explained per kind; a symlink out of the project says why", async () => {
     reply = () => ({ lines: [], kinds: FULL });
     render(<Logs name="toko" />);
-    expect(await screen.findByText("Belum ada log akses")).toBeTruthy();
+    expect(await screen.findByText("Belum ada kunjungan di log ini")).toBeTruthy();
+    expect(screen.getByText(/^Setiap kunjungan ke situs ini/)).toBeTruthy();
     pick("error");
     expect(await screen.findByText("Tidak ada error nginx untuk situs ini")).toBeTruthy();
     expect(screen.getByText(/jenis log Aplikasi atau PHP/)).toBeTruthy();
@@ -64,6 +65,13 @@ describe("Log tab on the site page", () => {
     await waitFor(() => expect(options()).toContain("Aplikasi"));
     pick("app");
     expect(await screen.findByText("Log aplikasi ada di luar folder proyek")).toBeTruthy();
+  });
+
+  it("the panel does not promise visits to itself", async () => {
+    reply = () => ({ lines: [], kinds: [{ id: "access" }, { id: "error" }] });
+    render(<Logs name="panel" />);
+    expect(await screen.findByText(/ada di Aktivitas/)).toBeTruthy();
+    expect(screen.queryByText(/^Setiap kunjungan ke situs ini/)).toBeNull();
   });
 
   it("a late answer does not overwrite the kind that is open now", async () => {

@@ -82,7 +82,7 @@ from labcli.tailscale import tailscale_cmd
 from labcli.tun import tun_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
-from labcli.waf import KINDS, MODES, RATES, waf_cmd
+from labcli.waf import KINDS, MODES, RATES, public_https, waf_cmd
 from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
@@ -323,6 +323,9 @@ def reg_sys(top):
     q.add_argument("name")
     q.add_argument("--host", required=True, help="nama depan alamatnya, misalnya toko untuk toko.contoh.com")
     q = pb.add_parser("hook", help="alamat tetap untuk webhook GitHub")
+    q.add_argument("value", choices=["on", "off"])
+    q = pb.add_parser("https", help="alihkan pengunjung http ke https di alamat publik situs (bawaan: on)")
+    q.add_argument("name")
     q.add_argument("value", choices=["on", "off"])
     dm = pb.add_parser("domain", help="domain Cloudflare untuk alamat tetap").add_subparsers(dest="what", required=True)
     dm.add_parser("status").add_argument("--json", action="store_true")
@@ -987,7 +990,7 @@ HANDLERS = {
     "waf": waf_cmd,
     "pages": pages_cmd,
     "apache": apache,
-    "public": public,
+    "public": lambda a: public_https(a) if a.act == "https" else public(a),
     "service": service,
     "app": app,
     "pkg": pkg_cmd,

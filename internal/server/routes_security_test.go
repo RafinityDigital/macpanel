@@ -184,6 +184,9 @@ func TestOperateTokenRunsOnlyTheListedActions(t *testing.T) {
 	if refused("/api/docker/power", `{"action":"start"}`) || !refused("/api/docker/power", `{"action":"stop"}`) {
 		t.Error("/api/docker/power: start should only need operate, stop should need full")
 	}
+	if refused("/api/sites/demo/public/https", `{"on":true}`) || !refused("/api/sites/demo/public/https", `{"on":false}`) {
+		t.Error("/public/https: on should only need operate, off should need full")
+	}
 }
 
 // App and PHP logs can hold visitor data. A read token (agents, monitoring) only gets the nginx logs, and the route list says so.
@@ -269,6 +272,7 @@ var stepUpSamples = map[string]string{
 	"/api/sites/{name}/public/on":                   `/api/sites/demo/public/on {"ttl_min":60,"ack":true}`,
 	"/api/sites/{name}/public/time":                 `/api/sites/demo/public/time {"forever":true}`,
 	"/api/sites/{name}/public/fixed":                `/api/sites/demo/public/fixed {"host":"toko","ack":true}`,
+	"/api/sites/{name}/public/https":                `/api/sites/demo/public/https {"on":false}`,
 	"/api/public/domain":                            `/api/public/domain {"domain":"contoh.com"}`,
 	"/api/public/domain/remove":                     `/api/public/domain/remove {"confirm":"contoh.com"}`,
 	"/api/public/hook":                              `/api/public/hook {"on":true,"ack":true}`,

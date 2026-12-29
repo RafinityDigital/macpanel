@@ -2,6 +2,7 @@ package sites
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -131,6 +132,85 @@ func (b *logBox) kinds(name string) string {
 	return strings.Join(ids, " ")
 }
 
+func visit(host, path, agent string) string {
+	return fmt.Sprintf(`{"t":1798530686.788,"h":"%s","ip":"198.51.100.7","m":"GET","u":"%s","s":200,"b":110,"d":0.003,"a":"%s","r":"","v":"","l":"","f":"","c":"","p":0,"i":"d84caa28"}`, host, path, agent) + "\n"
+}
+
+// Only a site whose settings were saved in the panel has a log of its own; the visits to every site are in the log that all of them share.
+func TestAccessLogOfASiteThatWasNeverSaved(t *testing.T) {
+	b := newLogBox(t)
+	b.static("toko", "toko")
+	other := visit("blog.lab", `/cari?q=\",\"h\":\"toko.lab`, `x\",\"h\":\"toko.lab`)
+	b.write(b.a.SitesLog(), visit("toko.lab", "/satu", "Firefox")+other+visit("toko-dua.lab", "/lain", "x")+"rusak ,\"h\":\"toko.lab\n"+visit("toko.public.invalid", "/dua?token=RAHASIA", `Mo\"zilla`))
+	_, r := b.get("toko", "kind=access", admin)
+	if len(r.Lines) != 2 || !strings.HasPrefix(r.Lines[0], "198.51.100.7 - - [") || !strings.HasSuffix(r.Lines[0], `] "GET /satu" 200 110 "-" "Firefox"`) || !strings.Contains(r.Lines[1], `"GET /dua?`) {
+		t.Fatalf("%q", r.Lines)
+	}
+	if strings.Contains(r.Lines[1], "RAHASIA") {
+		t.Error("a token in an address must be masked")
+	}
+}
+
+// The log of the site itself is for a Mac where the shared one is not set up. The panel looks at every site twice a minute.
+func TestAccessLogOfTheSiteItself(t *testing.T) {
+	b := newLogBox(t)
+	b.static("toko", "toko")
+	own := filepath.Join(b.a.LogDir, "toko.log")
+	probe := `127.0.0.1 - - [29/Dec/2026:14:00:00 +0700] "GET / HTTP/1.1" 200 5 "-" "panel-probe"` + "\n"
+	b.write(own, strings.Repeat(probe, 200)+"kunjungan lama\n"+strings.Repeat(probe, 200))
+	if got := b.lines("toko", "access"); got != "kunjungan lama" {
+		t.Fatalf("without the shared log: %q", got)
+	}
+	b.write(b.a.SitesLog(), visit("toko.lab", "/baru", "x"))
+	if got := b.lines("toko", "access"); !strings.Contains(got, "/baru") || strings.Contains(got, "lama") {
+		t.Fatalf("with the shared log: %q", got)
+	}
+}
+
+// Other sites can fill megabytes after the last visit to a quiet one, and a line can lie across two of the blocks that are read.
+func TestQuietSiteIsFoundFarBack(t *testing.T) {
+	b := newLogBox(t)
+	b.static("toko", "toko")
+	busy := strings.Repeat(visit("blog.lab", "/ramai", "x"), 3*logWindow/len(visit("blog.lab", "/ramai", "x")))
+	for _, pad := range []int{0, 1, 90, 200} {
+		text := strings.Repeat("-", pad) + "\n" + visit("toko.lab", "/satu", "x") + busy + visit("toko.lab", "/dua", "x") + busy
+		b.write(b.a.SitesLog(), text)
+		_, r := b.get("toko", "kind=access", admin)
+		if len(r.Lines) != 2 || !strings.Contains(r.Lines[0], "/satu") || !strings.Contains(r.Lines[1], "/dua") {
+			t.Fatalf("pad %d: %q", pad, r.Lines)
+		}
+	}
+	var all strings.Builder
+	for i := range 20000 {
+		all.WriteString(visit("toko.lab", fmt.Sprintf("/n/x%dx", i), "x"))
+	}
+	b.write(b.a.SitesLog(), all.String())
+	_, r := b.get("toko", "kind=access&n=500", admin)
+	for i, l := range r.Lines {
+		if !strings.Contains(l, fmt.Sprintf("/n/x%dx", 19500+i)) {
+			t.Fatalf("line %d: %q", i, l)
+		}
+	}
+	if len(r.Lines) != 500 {
+		t.Fatal(len(r.Lines))
+	}
+	fault := "2026/12/29 10:00:00 [error] 1#0: *1 rusak, client: 198.51.100.7, server: "
+	b.write(b.a.ErrLog, fault+"toko.lab, request: \"GET /jauh\"\n"+strings.Repeat(fault+"blog.lab, request: \"GET /\"\n", 2*logWindow/len(fault)))
+	if got := b.lines("toko", "error"); !strings.Contains(got, "/jauh") {
+		t.Fatalf("an old error of a quiet site: %q", got)
+	}
+}
+
+// What fails at the public address is what the owner does not see himself.
+func TestErrorsAtThePublicAddress(t *testing.T) {
+	b := newLogBox(t)
+	b.static("toko", "toko")
+	b.write(b.a.ErrLog, "a, server: toko.lab, request: 1\nb, server: toko.public.invalid, request: 2\nc, server: toko.lab\nd, server: toko.lab2, request: 3\ne, server: mytoko.lab, request: 4\nf, server: tokoxlab, request: 5\n")
+	if got := b.lines("toko", "error"); got != "a, server: toko.lab, request: 1\nb, server: toko.public.invalid, request: 2\nc, server: toko.lab" {
+		t.Fatalf("%q", got)
+	}
+}
+
 // A log that cannot be read is not an empty log: the UI shows an empty list as "No errors for this site".
 func TestLogsUnreadableIsNotEmpty(t *testing.T) {
 	if os.Geteuid() == 0 {
@@ -145,7 +225,7 @@ func TestLogsUnreadableIsNotEmpty(t *testing.T) {
 			t.Errorf("%s: a file that does not exist yet should return 200 and be empty, got %d %q", kind, code, r.Lines)
 		}
 	}
-	for _, f := range []string{b.a.ErrLog, filepath.Join(b.a.LogDir, "toko.log"), phpLogPath(b.a, "8.4"), filepath.Join(b.www, "toko/storage/logs/laravel.log")} {
+	for _, f := range []string{b.a.ErrLog, b.a.SitesLog(), phpLogPath(b.a, "8.4"), filepath.Join(b.www, "toko/storage/logs/laravel.log")} {
 		b.write(f, "x\n")
 		if err := os.Chmod(f, 0o000); err != nil {
 			t.Fatal(err)
