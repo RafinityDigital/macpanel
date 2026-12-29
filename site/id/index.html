@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MacPanel: panel kontrol untuk Mac yang Anda jadikan server</title>
+  <meta name="description" content="Kelola situs, PHP, database, tugas terjadwal, dan backup di Mac mini atau MacBook lewat browser. Sumber terbuka, untuk macOS di Apple Silicon.">
+  <meta name="theme-color" content="#e9e8e4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MacPanel">
+  <meta property="og:description" content="Panel kontrol untuk Mac yang Anda jadikan server.">
+  <meta property="og:url" content="https://rafinitydigital.github.io/macpanel/id/">
+  <meta property="og:image" content="https://rafinitydigital.github.io/macpanel/img/id/overview-light.webp">
+  <link rel="canonical" href="https://rafinitydigital.github.io/macpanel/id/">
+  <link rel="alternate" hreflang="en" href="https://rafinitydigital.github.io/macpanel/">
+  <link rel="alternate" hreflang="id" href="https://rafinitydigital.github.io/macpanel/id/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icon-180.png">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">Langsung ke isi</a>
+
+<header class="wrap top">
+  <span class="brand"><img src="../favicon.svg" width="32" height="32" alt=""> MacPanel</span>
+  <nav aria-label="Di halaman ini">
+    <a href="#install">Pasang</a>
+    <a href="#app">Jadi aplikasi</a>
+    <a href="#remove">Hapus</a>
+    <a href="#security">Keamanan</a>
+  </nav>
+  <a class="lang" href="../index.html" hreflang="en" lang="en">English</a>
+</header>
+
+<main id="main">
+  <div class="wrap open">
+    <h1>Panel kontrol untuk Mac yang Anda jadikan server</h1>
+    <div>
+      <p>MacPanel mengelola situs, versi PHP, database, tugas terjadwal, dan backup di Mac mini atau MacBook. Anda memakainya lewat browser, dan panelnya berjalan di Mac itu sendiri. Gratis dan sumbernya terbuka.</p>
+      <div class="go">
+        <a class="btn" href="#install">Pasang di Mac Anda</a>
+        <a class="link" href="https://github.com/RafinityDigital/macpanel">Kode di GitHub</a>
+      </div>
+    </div>
+  </div>
+  <figure class="wrap">
+    <picture class="shot">
+      <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="../img/id/overview-phone-dark.webp" width="780" height="1520">
+      <source media="(max-width: 640px)" srcset="../img/id/overview-phone-light.webp" width="780" height="1520">
+      <source media="(prefers-color-scheme: dark)" srcset="../img/id/overview-dark.webp" width="2400" height="1560">
+      <img src="../img/id/overview-light.webp" width="2400" height="1560" fetchpriority="high" alt="Halaman Ringkasan MacPanel. Tertulis semua layanan berjalan, dan terlihat seberapa sibuk CPU dan memorinya.">
+    </picture>
+    <figcaption>Halaman Ringkasan. Semua gambar di sini memakai data contoh.</figcaption>
+  </figure>
+
+  <!-- VIDEO. See the comment in ../index.html. Not shown until the owner has approved it.
+  <section id="video" aria-labelledby="video-h">
+    <div class="wrap">
+      <h2 id="video-h">MacPanel dalam satu menit</h2>
+      <video class="shot" controls preload="none" width="1920" height="1080" poster="../video/poster.webp">
+        <source src="../video/macpanel.mp4" type="video/mp4">
+        <track kind="captions" src="../video/en.vtt" srclang="en" label="English">
+        <track kind="subtitles" src="../video/id.vtt" srclang="id" label="Bahasa Indonesia" default>
+      </video>
+    </div>
+  </section>
+  -->
+
+  <section aria-labelledby="look-h">
+    <div class="wrap">
+      <h2 id="look-h">Yang Anda kerjakan di sini</h2>
+      <p>Dua halaman sebagai contoh: situs di Mac itu, dan backupnya.</p>
+      <div class="look">
+        <picture class="shot">
+          <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="../img/id/websites-phone-dark.webp" width="780" height="1520">
+          <source media="(max-width: 640px)" srcset="../img/id/websites-phone-light.webp" width="780" height="1520">
+          <source media="(prefers-color-scheme: dark)" srcset="../img/id/websites-dark.webp" width="2400" height="1560">
+          <img src="../img/id/websites-light.webp" width="2400" height="1560" loading="lazy" alt="Halaman Website: daftar situs dengan alamat, status, jenis, versi PHP, dan sertifikatnya.">
+        </picture>
+        <div>
+          <h3>Situs</h3>
+          <p>Setiap situs punya alamat lokal dengan HTTPS, misalnya <code>shop.lab</code>. Daftarnya menunjukkan apakah situs itu menjawab saat ini, versi PHP yang dipakai, dan sisa masa berlaku sertifikatnya.</p>
+          <p>Tambahkan folder yang sudah ada, klon repositori Git, atau pasang Laravel, WordPress, Go, Python, atau Next.js.</p>
+        </div>
+      </div>
+      <div class="look">
+        <div>
+          <h3>Backup</h3>
+          <p>Situs dan database dicadangkan setiap hari, ke disk eksternal bila Anda memilihnya. Seminggu sekali MacPanel memulihkan satu backup di tempat sementara untuk memeriksa apakah backup itu bisa dipakai.</p>
+          <p>Kata sandi dan berkas <code>.env</code> baru ikut setelah Anda mengatur kuncinya, dan selalu terenkripsi.</p>
+        </div>
+        <picture class="shot">
+          <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="../img/id/backups-phone-dark.webp" width="780" height="1520">
+          <source media="(max-width: 640px)" srcset="../img/id/backups-phone-light.webp" width="780" height="1520">
+          <source media="(prefers-color-scheme: dark)" srcset="../img/id/backups-dark.webp" width="2400" height="1560">
+          <img src="../img/id/backups-light.webp" width="2400" height="1560" loading="lazy" alt="Halaman Backup: kapan backup terakhir dibuat, di mana disimpan, dan uji pulih yang lolos.">
+        </picture>
+      </div>
+      <div class="also">
+        <h3>Juga ada di panel</h3>
+        <dl>
+          <div><dt>PHP dan runtime</dt><dd>PHP 8.2 ke atas berdampingan, dengan ekstensinya. Node, Go, dan Python.</dd></div>
+          <div><dt>Database</dt><dd>MariaDB, MySQL, dan PostgreSQL, serta penjelajah isi Redis.</dd></div>
+          <div><dt>Worker dan cron</dt><dd>Proses latar dan tugas terjadwal, dengan keluarannya dan peringatan bila ada yang gagal.</dd></div>
+          <div><dt>Deploy</dt><dd>Git pull, Composer, npm, dan migrasi per situs. Deploy yang gagal dibatalkan.</dd></div>
+          <div><dt>Pemantauan</dt><dd>CPU, memori, disk, suhu, dan koneksi, sampai 7 hari ke belakang. Peringatan ke ponsel lewat ntfy atau Telegram.</dd></div>
+          <div><dt>Pembaruan</dt><dd>Versi baru paket Homebrew, runtime, dan MacPanel sendiri. Rencananya tampil dulu sebelum ada yang berubah.</dd></div>
+          <div><dt>Docker</dt><dd>Opsional: container, proyek Compose, dan katalog kecil berisi aplikasi.</dd></div>
+          <div><dt>Alamat publik</dt><dd>Opsional: buka satu situs ke internet lewat Cloudflare. Panelnya sendiri tetap tertutup.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="fit" aria-labelledby="fit-h">
+    <div class="wrap">
+      <h2 id="fit-h">Cocok untuk Anda?</h2>
+      <div class="cols">
+        <div>
+          <h3>Cocok bila</h3>
+          <ul>
+            <li><strong>Proyek Anda berjalan di Mac</strong> dengan Apple Silicon, entah di meja atau di lemari.</li>
+            <li><strong>Anda punya beberapa situs</strong> yang masing-masing butuh versi PHP, database, atau proses latar sendiri.</li>
+            <li><strong>Anda ingin membukanya dari laptop atau ponsel</strong> lewat Tailscale, tanpa menaruhnya di internet.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Pilih yang lain bila</h3>
+          <ul>
+            <li><strong>Mac Anda memakai Intel, atau servernya Linux.</strong> MacPanel tidak berjalan di sana.</li>
+            <li><strong>Server harus menyala lagi tanpa Anda.</strong> Setelah Mac dimulai ulang, panel dan situs baru berjalan sesudah Anda login di Mac itu.</li>
+            <li><strong>Anda butuh pengelola berkas, terminal web, atau server email.</strong> Ketiganya sengaja tidak ada.</li>
+            <li><strong>Anda butuh perangkat lunak yang sudah diaudit pihak luar.</strong> MacPanel belum pernah.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <h2 id="install-h">Pasang</h2>
+      <p>Buka Terminal di Mac yang akan jadi server, lalu tempel baris ini:</p>
+      <pre class="cmd cmd-main"><code>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"</code></pre>
+      <p class="hint">Satu klik memilih seluruh baris.</p>
+      <div class="cols">
+        <div>
+          <h3>Yang perlu disiapkan</h3>
+          <ul>
+            <li>Mac dengan Apple Silicon (M1 atau lebih baru). MacPanel diuji di macOS 26 dan 27.</li>
+            <li>Port 80 dan 443 kosong. Tutup dulu Laravel Herd, Valet, atau MAMP.</li>
+            <li>Aplikasi autentikator di ponsel, untuk kode masuk.</li>
+            <li><a href="https://tailscale.com">Tailscale</a>, bila panel ingin dibuka dari perangkat lain.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Yang dilakukan baris itu</h3>
+          <ol>
+            <li>Memeriksa apakah MacPanel bisa berjalan di Mac ini.</li>
+            <li>Menawarkan memasang <a href="https://brew.sh">Homebrew</a> bila belum ada. Homebrew sendiri yang meminta kata sandi Mac Anda.</li>
+            <li>Mengunduh rilis terbaru ke <code>~/MacPanel/server/panel</code>.</li>
+            <li>Menjalankan pemasang, yang menampilkan rencananya dan menunggu jawaban Anda sebelum memasang apa pun.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Baca dulu sebelum dijalankan</h3>
+          <p>Unduh skripnya, baca, lalu jalankan sendiri. Tekan <kbd>q</kbd> untuk keluar dari tampilan bacanya.</p>
+          <pre class="cmd"><code><span>curl -fsSLo get.sh https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh</span><span>less get.sh</span><span>bash get.sh</span></code></pre>
+        </div>
+        <div>
+          <h3>Lihat langkahnya saja</h3>
+          <p>Dengan skrip yang sudah diunduh, perintah ini menyebut apa yang akan terjadi tanpa mengubah apa pun:</p>
+          <pre class="cmd"><code>bash get.sh --dry-run</code></pre>
+          <p class="hint">Skrip dan pemasangnya tidak pernah memakai <code>sudo</code>. Alamat lokal dan sertifikat membutuhkannya satu kali: pemasang mencetak perintahnya, dan Anda yang menjalankan.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="where-h">
+    <div class="wrap">
+      <h2 id="where-h">Yang ditaruh di Mac Anda</h2>
+      <table class="tbl">
+        <thead><tr><th scope="col">Apa</th><th scope="col">Di mana, dan kapan</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">MacPanel dan situs Anda</th><td><code>~/MacPanel</code></td></tr>
+          <tr><th scope="row">Pengaturan dan kata sandi</th><td><code>~/.config/macminiops</code>, dan satu kunci enkripsi di Keychain macOS</td></tr>
+          <tr><th scope="row">Paket Homebrew</th><td>nginx, mkcert, dnsmasq, sqlite, macmon, smartmontools, dan Python, hanya yang belum ada</td></tr>
+          <tr><th scope="row">PHP, database, Redis, runtime</th><td>Hanya bila Anda menjawab ya saat pemasang bertanya. Bisa ditambahkan nanti di panel.</td></tr>
+          <tr><th scope="row">Layanan latar</th><td>Panel, backup harian, dan rotasi log, sebagai LaunchAgent di akun Anda sendiri. nginx dijalankan lewat Homebrew.</td></tr>
+          <tr><th scope="row">Perintah</th><td><code>macpanel</code> dan <code>panelctl</code>, berupa tautan di <code>/opt/homebrew/bin</code></td></tr>
+          <tr><th scope="row">Pengaturan nginx dan dnsmasq</th><td><code>nginx.conf</code> dan <code>dnsmasq.conf</code> bawaan diganti tautan ke milik MacPanel, dan salinannya disimpan. Berkas yang pernah Anda ubah tidak disentuh.</td></tr>
+          <tr><th scope="row">Sertifikat dan log</th><td>Sertifikat alamat lokal di <code>/opt/homebrew/etc/nginx/certs</code>, log di <code>~/Library/Logs</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="app" aria-labelledby="app-h">
+    <div class="wrap">
+      <h2 id="app-h">Buka panel sebagai aplikasi</h2>
+      <p>Panel bisa punya ikon dan jendela sendiri, tanpa kolom alamat. Buka <code>https://panel.lab</code> dan masuk, lalu:</p>
+      <div class="app">
+        <div>
+          <div class="ways">
+            <div>
+              <h3>Chrome atau Edge di komputer</h3>
+              <ol>
+                <li>Tekan ikon pasang di ujung kanan kolom alamat.</li>
+                <li>Ikonnya tidak ada? Di Chrome, buka menu, pilih <b>Cast, save, and share</b>, lalu <b>Install page as app</b>. Di Edge, buka menu, pilih <b>More tools</b>, <b>Apps</b>, lalu <b>Install this site as an app</b>.</li>
+              </ol>
+            </div>
+            <div>
+              <h3>Safari di Mac</h3>
+              <ol>
+                <li>Di bilah menu, pilih <b>File</b>, lalu <b>Add to Dock</b>.</li>
+                <li>Tekan <b>Add</b>. Bila diminta, masuk sekali lagi di sana.</li>
+              </ol>
+            </div>
+            <div>
+              <h3>iPhone</h3>
+              <ol>
+                <li>Di Safari, tekan <b>Bagikan</b> (Share). Di versi yang lebih baru, letaknya di balik tombol tiga titik.</li>
+                <li>Pilih <b>Tambah ke Layar Utama</b> (Add to Home Screen), biarkan <b>Open as Web App</b> menyala bila ada, lalu tekan <b>Add</b>.</li>
+              </ol>
+            </div>
+            <div>
+              <h3>Android</h3>
+              <ol>
+                <li>Di Chrome, buka menu di sebelah kolom alamat.</li>
+                <li>Pilih <b>Install and create shortcut</b>, lalu <b>Install</b>. Di versi lama namanya <b>Add to Home screen</b>.</li>
+              </ol>
+            </div>
+          </div>
+          <div class="before">
+            <h3>Di perangkat selain servernya</h3>
+            <p>Sambungkan dulu ke Tailscale, atur alamat <code>.lab</code> di sana, dan percayai sertifikat Mac Anda di perangkat itu. Sebelum itu panel tidak terbuka, atau browser menampilkan peringatan. Panduan memuat <a href="https://github.com/RafinityDigital/macpanel/blob/stable/docs/guide/02-website.md#membuka-situs-dari-iphone-atau-ipad">langkah untuk iPhone dan iPad</a>. Aplikasi ini perlu tersambung ke Mac Anda dan tidak bisa dipakai luring.</p>
+          </div>
+        </div>
+        <figure>
+          <picture class="shot">
+            <source media="(prefers-color-scheme: dark)" srcset="../img/id/overview-phone-dark.webp" width="780" height="1520">
+            <img src="../img/id/overview-phone-light.webp" width="780" height="1520" loading="lazy" alt="Halaman Ringkasan panel di ponsel.">
+          </picture>
+          <figcaption>Panel yang sama di ponsel.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="remove" aria-labelledby="remove-h">
+    <div class="wrap">
+      <h2 id="remove-h">Menghapusnya lagi</h2>
+      <p>Anda yang menentukan seberapa banyak yang dihapus. Perintah ini hanya mencetak rencana: apa yang dihapus, dan apa yang tetap ada.</p>
+      <pre class="cmd"><code>macpanel uninstall --level 1</code></pre>
+      <p class="hint">Tambahkan <code>--apply</code> untuk menjalankannya. Anda diminta memastikan dulu.</p>
+      <table class="tbl">
+        <thead><tr><th scope="col">Tingkat</th><th scope="col">Dihapus</th><th scope="col">Tetap ada</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1: panelnya</th><td data-label="Dihapus">Panel, jadwal backup harian, serta pengaturan proxy dan DNS yang dibuatnya</td><td data-label="Tetap ada">Situs, database, dan proses latar Anda. Semuanya tetap berjalan.</td></tr>
+          <tr><th scope="row">2: juga programnya</th><td data-label="Dihapus">nginx, PHP, database, dan lainnya dihentikan dan tidak menyala lagi saat login</td><td data-label="Tetap ada">Paket dan semua data</td></tr>
+          <tr><th scope="row">3: semuanya</th><td data-label="Dihapus">Paket, database, dan <code>~/MacPanel</code> beserta situs Anda</td><td data-label="Tetap ada">Backup terakhir di folder yang Anda sebut dengan <code>--backup-dir</code>. Bila backup itu tidak lolos pemeriksaan, tidak ada yang dihapus.</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Homebrew, Tailscale, Node, Go, dan Composer tetap ada di semua tingkat.</p>
+    </div>
+  </section>
+
+  <section id="security" aria-labelledby="security-h">
+    <div class="wrap">
+      <h2 id="security-h">Keamanan</h2>
+      <div class="cols safe">
+        <div>
+          <h3>Cara panel dilindungi</h3>
+          <ul>
+            <li>Panel hanya menjawab Mac ini dan perangkat di jaringan Tailscale Anda. Selain itu ditolak, termasuk jaringan rumah Anda.</li>
+            <li>Anda masuk dengan kata sandi dan kode dari aplikasi autentikator. Tindakan yang bisa merusak meminta kata sandi lagi.</li>
+            <li>Panel berjalan sebagai akun biasa Anda, bukan root. Beberapa fitur yang butuh kata sandi Mac memakainya untuk satu langkah dan tidak menyimpannya.</li>
+            <li>Setiap perubahan dicatat, dan catatan yang diutak-atik bisa ketahuan.</li>
+            <li>Tidak ada telemetri. <a href="https://github.com/RafinityDigital/macpanel/blob/stable/SECURITY.md#what-it-contacts-by-itself">Yang dihubungi panel dengan sendirinya</a> ada daftarnya (bahasa Inggris).</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Yang perlu Anda ketahui</h3>
+          <ul>
+            <li>Siapa pun yang masuk ke panel sebagai admin bisa melakukan apa yang bisa dilakukan akun Mac Anda. Jangan pernah membuka panel ke internet.</li>
+            <li>Belum ada audit dari pihak luar. <a href="https://github.com/RafinityDigital/macpanel/blob/stable/SECURITY.md#what-has-been-reviewed-and-what-has-not">Bagian yang belum ditinjau</a> disebut satu per satu (bahasa Inggris).</li>
+            <li>Rilisnya tidak ditandatangani. Pemasang mencocokkan unduhan dengan checksum dari halaman rilis yang sama, dan itu tidak menolong bila halaman itu sendiri yang diubah.</li>
+            <li>MacPanel dipakai setiap hari di satu Mac mini. Pemasangan dari nol juga diuji di Mac yang masih bersih milik GitHub.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="license-h">
+    <div class="wrap">
+      <h2 id="license-h">Lisensi</h2>
+      <p>MacPanel memakai <a href="https://github.com/RafinityDigital/macpanel/blob/stable/LICENSE">lisensi MIT</a>: Anda boleh memakai, mengubah, dan membagikannya, juga untuk pekerjaan, asalkan teks lisensinya ikut. Program yang dipasangnya punya <a href="https://github.com/RafinityDigital/macpanel/blob/stable/THIRD_PARTY_NOTICES.md">lisensi masing-masing</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/RafinityDigital/macpanel/blob/stable/docs/USAGE.md">Panduan</a></li>
+      <li><a href="https://github.com/RafinityDigital/macpanel/blob/stable/CHANGELOG.id.md">Catatan versi</a></li>
+      <li><a href="https://github.com/RafinityDigital/macpanel/issues">Laporkan masalah</a></li>
+      <li><a href="https://github.com/RafinityDigital/macpanel/security/advisories/new">Laporkan celah keamanan</a></li>
+    </ul>
+    <p>MacPanel adalah proyek mandiri, tidak berafiliasi dengan atau didukung oleh Apple, cPanel, atau aaPanel. Halaman ini tanpa pelacak dan tidak memuat apa pun dari situs lain.</p>
+  </div>
+</footer>
+</body>
+</html>

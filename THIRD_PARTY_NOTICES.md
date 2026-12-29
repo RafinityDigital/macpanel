@@ -14,6 +14,8 @@ The key icon in `ui/public/favicon.svg` is `key-round` from [Lucide](https://luc
 >
 > THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
+The fonts in `site/fonts/`, for the introduction page, are Archivo, copyright 2020 The Archivo Project Authors, and IBM Plex Mono, copyright 2017 IBM Corp. Both are under the SIL Open Font License 1.1; the license texts are next to them. The icon in `site/favicon.svg` and `site/icon-180.png` is the one described above.
+
 The Konsol style in `ui/src/skins.css` takes its gray steps, its blue, and its flat outlined cards from [Kumo](https://github.com/cloudflare/kumo). It is not made or endorsed by Cloudflare:
 
 > MIT License Copyright (c) 2026 Cloudflare, Inc.

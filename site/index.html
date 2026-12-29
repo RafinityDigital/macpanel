@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MacPanel: a control panel for the Mac you use as a server</title>
+  <meta name="description" content="Manage websites, PHP, databases, scheduled jobs and backups on a Mac mini or MacBook from your browser. Open source, for macOS on Apple Silicon.">
+  <meta name="theme-color" content="#e9e8e4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="MacPanel">
+  <meta property="og:description" content="A control panel for the Mac you use as a server.">
+  <meta property="og:url" content="https://rafinitydigital.github.io/macpanel/">
+  <meta property="og:image" content="https://rafinitydigital.github.io/macpanel/img/en/overview-light.webp">
+  <link rel="canonical" href="https://rafinitydigital.github.io/macpanel/">
+  <link rel="alternate" hreflang="en" href="https://rafinitydigital.github.io/macpanel/">
+  <link rel="alternate" hreflang="id" href="https://rafinitydigital.github.io/macpanel/id/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap top">
+  <span class="brand"><img src="favicon.svg" width="32" height="32" alt=""> MacPanel</span>
+  <nav aria-label="On this page">
+    <a href="#install">Install</a>
+    <a href="#app">As an app</a>
+    <a href="#remove">Remove</a>
+    <a href="#security">Security</a>
+  </nav>
+  <a class="lang" href="id/index.html" hreflang="id" lang="id">Bahasa Indonesia</a>
+</header>
+
+<main id="main">
+  <div class="wrap open">
+    <h1>A control panel for the Mac you use as a server</h1>
+    <div>
+      <p>MacPanel manages the websites, PHP versions, databases, scheduled jobs and backups on a Mac mini or MacBook. You use it in your browser, and it runs on that Mac itself. It is free and open source.</p>
+      <div class="go">
+        <a class="btn" href="#install">Install on your Mac</a>
+        <a class="link" href="https://github.com/RafinityDigital/macpanel">Source on GitHub</a>
+      </div>
+    </div>
+  </div>
+  <figure class="wrap">
+    <picture class="shot">
+      <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="img/en/overview-phone-dark.webp" width="780" height="1520">
+      <source media="(max-width: 640px)" srcset="img/en/overview-phone-light.webp" width="780" height="1520">
+      <source media="(prefers-color-scheme: dark)" srcset="img/en/overview-dark.webp" width="2400" height="1560">
+      <img src="img/en/overview-light.webp" width="2400" height="1560" fetchpriority="high" alt="The Overview page of MacPanel. It says that all services are running and shows how busy the CPU and memory are.">
+    </picture>
+    <figcaption>The Overview page. All pictures here show made-up data.</figcaption>
+  </figure>
+
+  <!-- VIDEO. Not shown until the owner has approved it. Then put macpanel.mp4, poster.webp, en.vtt and id.vtt in site/video/ and take this block out of the
+       comment, here and in id/index.html (there the paths start with ../ and the Indonesian track is the default one). cli/tests/test_site.py fails when a file is missing.
+  <section id="video" aria-labelledby="video-h">
+    <div class="wrap">
+      <h2 id="video-h">MacPanel in one minute</h2>
+      <video class="shot" controls preload="none" width="1920" height="1080" poster="video/poster.webp">
+        <source src="video/macpanel.mp4" type="video/mp4">
+        <track kind="captions" src="video/en.vtt" srclang="en" label="English" default>
+        <track kind="subtitles" src="video/id.vtt" srclang="id" label="Bahasa Indonesia">
+      </video>
+    </div>
+  </section>
+  -->
+
+  <section aria-labelledby="look-h">
+    <div class="wrap">
+      <h2 id="look-h">What you do with it</h2>
+      <p>Two of the pages as an example: the sites on the Mac, and the backups.</p>
+      <div class="look">
+        <picture class="shot">
+          <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="img/en/websites-phone-dark.webp" width="780" height="1520">
+          <source media="(max-width: 640px)" srcset="img/en/websites-phone-light.webp" width="780" height="1520">
+          <source media="(prefers-color-scheme: dark)" srcset="img/en/websites-dark.webp" width="2400" height="1560">
+          <img src="img/en/websites-light.webp" width="2400" height="1560" loading="lazy" alt="The Websites page: a list of sites with their address, status, type, PHP version and certificate.">
+        </picture>
+        <div>
+          <h3>Websites</h3>
+          <p>Each site has a local address with HTTPS, such as <code>shop.lab</code>. The list shows whether it answers right now, which PHP version it uses and how long its certificate is valid.</p>
+          <p>Add a folder you already have, clone a Git repository, or install Laravel, WordPress, Go, Python or Next.js.</p>
+        </div>
+      </div>
+      <div class="look">
+        <div>
+          <h3>Backups</h3>
+          <p>Sites and databases are backed up every day, to an external disk if you choose one. Once a week MacPanel restores a backup in a temporary place to check that it works.</p>
+          <p>Passwords and <code>.env</code> files are included only after you set a key, and always encrypted.</p>
+        </div>
+        <picture class="shot">
+          <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="img/en/backups-phone-dark.webp" width="780" height="1520">
+          <source media="(max-width: 640px)" srcset="img/en/backups-phone-light.webp" width="780" height="1520">
+          <source media="(prefers-color-scheme: dark)" srcset="img/en/backups-dark.webp" width="2400" height="1560">
+          <img src="img/en/backups-light.webp" width="2400" height="1560" loading="lazy" alt="The Backups page: when the latest backup was made, where it is stored, and a restore test that passed.">
+        </picture>
+      </div>
+      <div class="also">
+        <h3>Also in the panel</h3>
+        <dl>
+          <div><dt>PHP and runtimes</dt><dd>PHP 8.2 and newer side by side, with extensions. Node, Go and Python.</dd></div>
+          <div><dt>Databases</dt><dd>MariaDB, MySQL and PostgreSQL, and a browser for Redis.</dd></div>
+          <div><dt>Workers and cron</dt><dd>Background processes and schedules, with their output and an alert when one fails.</dd></div>
+          <div><dt>Deploy</dt><dd>Git pull, Composer, npm and migrations per site. A deploy that fails is undone.</dd></div>
+          <div><dt>Monitoring</dt><dd>CPU, memory, disks, temperatures and the connection, up to 7 days back. Alerts on your phone through ntfy or Telegram.</dd></div>
+          <div><dt>Updates</dt><dd>New versions of Homebrew packages, runtimes and MacPanel itself, with a plan before anything changes.</dd></div>
+          <div><dt>Docker</dt><dd>Optional: containers, Compose projects and a small app catalog.</dd></div>
+          <div><dt>Public address</dt><dd>Optional: open one site to the internet through Cloudflare. The panel itself stays private.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="fit" aria-labelledby="fit-h">
+    <div class="wrap">
+      <h2 id="fit-h">Is it for you?</h2>
+      <div class="cols">
+        <div>
+          <h3>It fits when</h3>
+          <ul>
+            <li><strong>Your projects run on a Mac</strong> with Apple Silicon, on your desk or in a closet.</li>
+            <li><strong>You have several sites</strong> that need their own PHP version, database or background jobs.</li>
+            <li><strong>You want to open them from your laptop or phone</strong> over Tailscale, without putting them on the internet.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Choose something else when</h3>
+          <ul>
+            <li><strong>You have an Intel Mac or a Linux server.</strong> MacPanel does not run there.</li>
+            <li><strong>The server must come back without you.</strong> After a restart, the panel and the sites start when you log in on the Mac, not before.</li>
+            <li><strong>You need a file manager, a web terminal or a mail server.</strong> They are left out on purpose.</li>
+            <li><strong>You need software with an external security audit.</strong> MacPanel has not had one.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <h2 id="install-h">Install</h2>
+      <p>Open Terminal on the Mac that will be the server and paste this line:</p>
+      <pre class="cmd cmd-main"><code>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"</code></pre>
+      <p class="hint">One click selects the whole line.</p>
+      <div class="cols">
+        <div>
+          <h3>What you need first</h3>
+          <ul>
+            <li>A Mac with Apple Silicon (M1 or newer). MacPanel is tested on macOS 26 and 27.</li>
+            <li>Ports 80 and 443 free. Quit Laravel Herd, Valet or MAMP before you start.</li>
+            <li>An authenticator app on your phone, for the sign-in code.</li>
+            <li><a href="https://tailscale.com">Tailscale</a>, if you want to open the panel from other devices.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>What the line does</h3>
+          <ol>
+            <li>It checks that MacPanel can run on this Mac.</li>
+            <li>It offers to install <a href="https://brew.sh">Homebrew</a> if that is missing. Homebrew asks for your Mac password itself.</li>
+            <li>It downloads the newest release to <code>~/MacPanel/server/panel</code>.</li>
+            <li>It starts the installer, which shows its plan and waits for your answer before it installs anything.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Read it before you run it</h3>
+          <p>Download the script, read it, and start it yourself. Press <kbd>q</kbd> to leave the reader.</p>
+          <pre class="cmd"><code><span>curl -fsSLo get.sh https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh</span><span>less get.sh</span><span>bash get.sh</span></code></pre>
+        </div>
+        <div>
+          <h3>Only look at the steps</h3>
+          <p>With the script downloaded, this says what would happen and changes nothing:</p>
+          <pre class="cmd"><code>bash get.sh --dry-run</code></pre>
+          <p class="hint">The script and the installer never use <code>sudo</code>. Local addresses and certificates need it once: the installer prints those commands, and you run them.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="where-h">
+    <div class="wrap">
+      <h2 id="where-h">What it puts on your Mac</h2>
+      <table class="tbl">
+        <thead><tr><th scope="col">What</th><th scope="col">Where, and when</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">MacPanel and your sites</th><td><code>~/MacPanel</code></td></tr>
+          <tr><th scope="row">Settings and passwords</th><td><code>~/.config/macminiops</code>, and one encryption key in the macOS Keychain</td></tr>
+          <tr><th scope="row">Homebrew packages</th><td>nginx, mkcert, dnsmasq, sqlite, macmon, smartmontools and Python, only the ones you do not have yet</td></tr>
+          <tr><th scope="row">PHP, database, Redis, runtimes</th><td>Only if you say yes when the installer asks. You can add them later in the panel.</td></tr>
+          <tr><th scope="row">Background services</th><td>The panel, the daily backup and log rotation, as LaunchAgents of your own account. nginx starts through Homebrew.</td></tr>
+          <tr><th scope="row">Commands</th><td><code>macpanel</code> and <code>panelctl</code>, as links in <code>/opt/homebrew/bin</code></td></tr>
+          <tr><th scope="row">nginx and dnsmasq settings</th><td>The default <code>nginx.conf</code> and <code>dnsmasq.conf</code> are replaced by links to those of MacPanel, and copies are kept. Files that you changed yourself are left alone.</td></tr>
+          <tr><th scope="row">Certificates and logs</th><td>Certificates for the local addresses in <code>/opt/homebrew/etc/nginx/certs</code>, logs in <code>~/Library/Logs</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="app" aria-labelledby="app-h">
+    <div class="wrap">
+      <h2 id="app-h">Open the panel as an app</h2>
+      <p>The panel can have its own icon and its own window, without the address bar. Open <code>https://panel.lab</code> and sign in, then:</p>
+      <div class="app">
+        <div>
+          <div class="ways">
+            <div>
+              <h3>Chrome or Edge on a computer</h3>
+              <ol>
+                <li>Press the install icon at the right end of the address bar.</li>
+                <li>No icon? In Chrome, open the menu and choose <b>Cast, save, and share</b>, then <b>Install page as app</b>. In Edge, open the menu and choose <b>More tools</b>, <b>Apps</b>, then <b>Install this site as an app</b>.</li>
+              </ol>
+            </div>
+            <div>
+              <h3>Safari on a Mac</h3>
+              <ol>
+                <li>In the menu bar, choose <b>File</b>, then <b>Add to Dock</b>.</li>
+                <li>Press <b>Add</b>. Sign in once more there if it asks.</li>
+              </ol>
+            </div>
+            <div>
+              <h3>iPhone</h3>
+              <ol>
+                <li>In Safari, press <b>Share</b>. On newer versions it is behind the button with three dots.</li>
+                <li>Choose <b>Add to Home Screen</b>, leave <b>Open as Web App</b> on if you see it, and press <b>Add</b>.</li>
+              </ol>
+            </div>
+            <div>
+              <h3>Android</h3>
+              <ol>
+                <li>In Chrome, open the menu next to the address bar.</li>
+                <li>Choose <b>Install and create shortcut</b>, then <b>Install</b>. Older versions call it <b>Add to Home screen</b>.</li>
+              </ol>
+            </div>
+          </div>
+          <div class="before">
+            <h3>On any device other than the server</h3>
+            <p>Connect it to Tailscale first, set up the <code>.lab</code> addresses there, and let it trust the certificate of your Mac. Until then the panel does not open, or the browser shows a warning. The guide has <a href="https://github.com/RafinityDigital/macpanel/blob/stable/docs/guide/en/02-website.md#opening-sites-from-an-iphone-or-ipad">the steps for iPhone and iPad</a>. The app needs a connection to your Mac and does not work offline.</p>
+          </div>
+        </div>
+        <figure>
+          <picture class="shot">
+            <source media="(prefers-color-scheme: dark)" srcset="img/en/overview-phone-dark.webp" width="780" height="1520">
+            <img src="img/en/overview-phone-light.webp" width="780" height="1520" loading="lazy" alt="The Overview page of the panel on a phone.">
+          </picture>
+          <figcaption>The same panel on a phone.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="remove" aria-labelledby="remove-h">
+    <div class="wrap">
+      <h2 id="remove-h">Remove it again</h2>
+      <p>You choose how much goes. This command only prints the plan: what is removed, and what stays.</p>
+      <pre class="cmd"><code>macpanel uninstall --level 1 --lang en</code></pre>
+      <p class="hint">Add <code>--apply</code> to carry it out. It asks you to confirm first.</p>
+      <table class="tbl">
+        <thead><tr><th scope="col">Level</th><th scope="col">Removed</th><th scope="col">Stays</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1: the panel</th><td data-label="Removed">The panel, the schedule of the daily backup, and the proxy and DNS settings it made</td><td data-label="Stays">Your sites, databases and background jobs. They keep running.</td></tr>
+          <tr><th scope="row">2: the programs too</th><td data-label="Removed">nginx, PHP, databases and the rest are stopped and no longer start at login</td><td data-label="Stays">The packages and all data</td></tr>
+          <tr><th scope="row">3: everything</th><td data-label="Removed">The packages, the databases, and <code>~/MacPanel</code> with your sites</td><td data-label="Stays">A last backup in a folder you name with <code>--backup-dir</code>. If that backup fails its check, nothing is deleted.</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Homebrew, Tailscale, Node, Go and Composer stay at every level.</p>
+    </div>
+  </section>
+
+  <section id="security" aria-labelledby="security-h">
+    <div class="wrap">
+      <h2 id="security-h">Security</h2>
+      <div class="cols safe">
+        <div>
+          <h3>How the panel is protected</h3>
+          <ul>
+            <li>It answers only this Mac and the devices in your Tailscale network. Everything else is refused, your home network included.</li>
+            <li>You sign in with a password and a code from an authenticator app. Actions that can do damage ask for the password again.</li>
+            <li>It runs as your normal account, not as root. The few features that need your Mac password use it for one step and do not store it.</li>
+            <li>Every change is recorded in a log, and tampering with that log can be detected.</li>
+            <li>There is no telemetry. <a href="https://github.com/RafinityDigital/macpanel/blob/stable/SECURITY.md#what-it-contacts-by-itself">What it contacts by itself</a> is listed.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>What you should know</h3>
+          <ul>
+            <li>Whoever gets into the panel as an admin can do what your Mac account can do. Never open the panel to the internet.</li>
+            <li>There has been no external audit. <a href="https://github.com/RafinityDigital/macpanel/blob/stable/SECURITY.md#what-has-been-reviewed-and-what-has-not">The parts that were not reviewed yet</a> are named.</li>
+            <li>Releases are not signed. The installer compares the download with a checksum from the same release page, which does not help if that page itself is changed.</li>
+            <li>It is used every day on one Mac mini. Installing it from scratch is also tested on a clean Mac at GitHub.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="license-h">
+    <div class="wrap">
+      <h2 id="license-h">License</h2>
+      <p>MacPanel has the <a href="https://github.com/RafinityDigital/macpanel/blob/stable/LICENSE">MIT license</a>: you may use, change and share it, also at work, as long as the license text stays with it. The programs it installs have <a href="https://github.com/RafinityDigital/macpanel/blob/stable/THIRD_PARTY_NOTICES.md">licenses of their own</a>.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/RafinityDigital/macpanel/blob/stable/docs/USAGE.en.md">User guide</a></li>
+      <li><a href="https://github.com/RafinityDigital/macpanel/blob/stable/CHANGELOG.md">What changed</a></li>
+      <li><a href="https://github.com/RafinityDigital/macpanel/issues">Report a problem</a></li>
+      <li><a href="https://github.com/RafinityDigital/macpanel/security/advisories/new">Report a vulnerability</a></li>
+    </ul>
+    <p>MacPanel is an independent project, not affiliated with or endorsed by Apple, cPanel or aaPanel. This page has no trackers and loads nothing from other sites.</p>
+  </div>
+</footer>
+</body>
+</html>
