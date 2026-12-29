@@ -843,7 +843,7 @@ def test_when_the_root_side_refuses_the_reason_is_shown_and_nothing_moves(locked
     monkeypatch.setattr(firewall, "read_password_stdin", lambda: "x")
     monkeypatch.setattr(firewall, "check_sudo_password", lambda pw: True)
     assert D.run(types.SimpleNamespace(act="set", tld="test", password_stdin=True, dry_run=False, accept_risk=False)) == 1
-    assert "lab: sesudah diganti, dnsmasq tidak menjawab *.test (127.0.0.1); semuanya dikembalikan" in capsys.readouterr().err
+    assert "macpanel: sesudah diganti, dnsmasq tidak menjawab *.test (127.0.0.1); semuanya dikembalikan" in capsys.readouterr().err
     assert {k: v for k, v in tree_hash(locked).items() if "/backup/" not in k} == before
 
 
@@ -859,7 +859,7 @@ def test_a_refused_sudo_step_is_a_message_not_a_traceback(env, monkeypatch, caps
     monkeypatch.setattr(firewall, "read_password_stdin", lambda: "x")
     monkeypatch.setattr(firewall, "check_sudo_password", lambda pw: True)
     assert D.run(types.SimpleNamespace(act="set", tld="test", password_stdin=True, dry_run=False, accept_risk=False)) == 1
-    assert capsys.readouterr().err == "lab: langkah gagal (mulai ulang dnsmasq), kode 1\n" and D.current_tld() == "lab"
+    assert capsys.readouterr().err == "macpanel: langkah gagal (mulai ulang dnsmasq), kode 1\n" and D.current_tld() == "lab"
 
 
 def test_rollback_after_unlocking_on_a_mac_that_never_had_a_homebrew_configuration(locked):

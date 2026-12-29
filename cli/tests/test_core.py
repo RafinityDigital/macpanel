@@ -11,7 +11,7 @@ def test_die_exits_with_message(capsys):
     with pytest.raises(SystemExit) as e:
         core.die("rusak")
     assert e.value.code == 1
-    assert capsys.readouterr().err == "lab: rusak\n"
+    assert capsys.readouterr().err == "macpanel: rusak\n"
 
 
 def test_die_custom_code():

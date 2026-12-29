@@ -19,6 +19,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/deploy"
 	"github.com/RafinityDigital/macpanel/internal/exposure"
 	"github.com/RafinityDigital/macpanel/internal/hardware"
+	"github.com/RafinityDigital/macpanel/internal/menubar"
 	"github.com/RafinityDigital/macpanel/internal/netmon"
 	"github.com/RafinityDigital/macpanel/internal/overview"
 	"github.com/RafinityDigital/macpanel/internal/server"
@@ -186,6 +187,7 @@ func main() {
 		go overview.RunPublic(context.Background(), app)
 		go overview.RunAlertsWarmer(context.Background(), app)
 		go overview.RunUptime(context.Background(), app)
+		go menubar.Run(context.Background(), app)
 		srv := &http.Server{Addr: *addr, Handler: server.Handler(app), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 150 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 		if *hookAddr != "" {
 			if !strings.HasPrefix(*hookAddr, "127.0.0.1:") && !strings.HasPrefix(*hookAddr, "[::1]:") {

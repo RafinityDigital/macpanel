@@ -171,7 +171,7 @@ def test_a_port_taken_during_the_download_names_the_step_and_keeps_the_package(b
     monkeypatch.setattr(S, "brew_live", lambda cmd: (real(cmd), box.busy.update({3306: "/usr/local/bin/mysqld"}))[0])
     assert box.run("db", engine="mariadb") == 1
     err = capsys.readouterr().err
-    assert err.startswith("lab: berhenti di langkah 1 dari 3") and "mysqld (PID 77)" in err and "Jalankan lagi untuk melanjutkan" in err
+    assert err.startswith("macpanel: berhenti di langkah 1 dari 3") and "mysqld (PID 77)" in err and "Jalankan lagi untuk melanjutkan" in err
     box.busy.clear()
     assert box.run("db", engine="mariadb") == 0 and len(box.brewed()) == 1, "the second attempt does not download again"
 
@@ -244,7 +244,7 @@ def test_two_installs_cannot_run_together_and_the_second_says_what_is_running(bo
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         assert box.run("redis", "en") == 1
-        assert capsys.readouterr().err == "lab: another package job is running (update all); try again after it finishes\n"
+        assert capsys.readouterr().err == "macpanel: another package job is running (update all); try again after it finishes\n"
         assert [b["code"] for b in S.plan_of("redis")["blocks"]] == ["busy"] and pkglock.owner() == "update all", "looking at the lock must not replace its note"
     finally:
         os.close(fd)
@@ -478,7 +478,7 @@ def test_without_any_engine_the_error_names_the_page_that_installs_one(tmp_path,
     monkeypatch.setattr(dbcore, "CRED", tmp_path)
     with pytest.raises(dbcore.NoEngine):
         dbcore.load_root()
-    said = capsys.readouterr().err.removeprefix("lab: ").strip()
+    said = capsys.readouterr().err.removeprefix("macpanel: ").strip()
     assert said.endswith("pasang mesinnya di halaman Database, atau jalankan lab setup db mariadb|mysql|pgsql")
     assert translate(said).endswith("install an engine on the Databases page, or run lab setup db mariadb|mysql|pgsql")
 

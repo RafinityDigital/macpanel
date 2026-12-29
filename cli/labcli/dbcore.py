@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from labcli import dbver
-from labcli.core import HOME, die
+from labcli.core import HOME, PROG, die
 
 CRED = HOME / ".config/macminiops"
 
@@ -49,7 +49,7 @@ class NoEngine(SystemExit):
     """The database engine is not installed. Same as die() (message to stderr, exit code 1), but it can be told apart: the list of all engines skips it."""
 
     def __init__(self, msg):
-        print("lab:", msg, file=sys.stderr)
+        print(f"{PROG}:", msg, file=sys.stderr)
         super().__init__(1)
 
 

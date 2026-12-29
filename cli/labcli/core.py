@@ -1,5 +1,6 @@
 """Shared foundation: paths, environment, die/sh/stream/lab, site validators. Does not import domain modules."""
 
+import functools
 import os
 import re
 import signal
@@ -206,8 +207,33 @@ def tail_file(path, n, limit=1 << 20):
     return "\n".join(lines[-max(1, n) :])
 
 
+def called(argv0):
+    """The name for help and error texts. `lab` is the old name of the same program; the panel and its schedules call it and look for "lab: " in its output."""
+    return "lab" if os.path.basename(argv0) == "lab" else "macpanel"
+
+
+PROG = called(sys.argv[0])
+
+
+@functools.cache
+def lang():
+    """Language of the commands that have both: MACPANEL_LANG, or else the first language of macOS."""
+    v = os.environ.get("MACPANEL_LANG")
+    if v in ("id", "en"):
+        return v
+    try:
+        first = subprocess.run(["/usr/bin/defaults", "read", "-g", "AppleLanguages"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return "en"
+    return "id" if re.match(r'\(\s*"?id\b', first) else "en"
+
+
+def both(id_, en):
+    return id_ if lang() == "id" else en
+
+
 def die(m, code=1) -> NoReturn:
-    print("lab:", m, file=sys.stderr)
+    print(f"{PROG}:", m, file=sys.stderr)
     sys.exit(code)
 
 

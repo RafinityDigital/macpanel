@@ -10,6 +10,7 @@
 #   --db mariadb|mysql|pgsql|none   database for recommended (default: mariadb)
 #   --no-brew     skip `brew install`
 #   --no-system   skip everything that touches the system (certificates, LaunchAgents, nginx, symlinks into /opt/homebrew)
+#   --no-menubar  a new installation: without the MacPanel icon in the menu bar. It can be added later on the Apps page
 #   --prebuilt DIR  use the panel that scripts/build.sh already built in DIR (the update from the panel does this)
 #   --tld NAME    local domain for a first install (default: lab). To change it later: lab domain set
 # Never uses sudo and never asks for passwords. Steps that need sudo are printed at the end for you to run yourself.
@@ -21,9 +22,9 @@ usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { printf '\n==> %s\n' "$*"; }
 
-YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=""; WITH=""; PHPV="8.4,8.5"; DB=mariadb; PREBUILT=""; BUILD=0
+YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=""; WITH=""; PHPV="8.4,8.5"; DB=mariadb; PREBUILT=""; BUILD=0; MENUBAR=1
 while [ $# -gt 0 ]; do case "$1" in
-  --yes|-y) YES=1;; --dry-run) DRY=1;; --no-brew) BREW=0;; --no-system) SYSTEM=0;;
+  --yes|-y) YES=1;; --dry-run) DRY=1;; --no-brew) BREW=0;; --no-system) SYSTEM=0;; --no-menubar) MENUBAR=0;;
   --tld) TLD="${2:?--tld needs a value}"; shift;;
   --prebuilt) PREBUILT="${2:?--prebuilt needs a folder}"; shift;; --build) BUILD=1;;
   --with) WITH="${2:?--with needs minimal or recommended}"; shift;;
@@ -60,6 +61,7 @@ fi
 [ "$(id -u)" != 0 ] || die "Do not run as root."
 xcode-select -p >/dev/null 2>&1 || die "Command Line Tools are missing. Run 'xcode-select --install', wait until it finishes, then run this again."
 [ -x "$BREWP/bin/brew" ] || die "Homebrew not found in $BREWP. Install it from https://brew.sh and run this again."
+THEIRS="$(command -v macpanel || true)"  # in the PATH of the user, which is replaced here
 export PATH="$BREWP/bin:$BREWP/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 if [ "$SRC" != "$PANEL" ] && [ -e "$PANEL" ] && [ ! -L "$PANEL" ]; then die "$PANEL already exists and is not a symlink. Run the installer from there, or move that folder away."; fi
 OLDTLD=""; if [ -f "$OPS/tld" ]; then OLDTLD="$(tr -d '[:space:]' < "$OPS/tld")"; fi
@@ -113,6 +115,13 @@ if [ "$BUILD" = 1 ] && have_tool node; then
   if [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -n "$NODE_NEEDS" ] && ! node_fits "$v" "$NODE_NEEDS"; then OLDNODE="$v"; fi
 fi
 
+# The menu bar app: by itself only on a Mac that gets MacPanel for the first time. Whoever has MacPanel already is asked once by the panel, and an app that is
+# there is updated by `lab setup upgrade`. OFFERED: it was installed, removed or declined here before.
+OFFERED="$HOME/.config/macminiops/menubar-offered"
+if [ -f "$AGENT" ] || [ -f "$OFFERED" ] || [ "$SYSTEM" = 0 ]; then ICON=""
+elif [ "$MENUBAR" = 1 ]; then ICON="MacPanel.app in ~/Applications, opens at login (without it: --no-menubar)"
+else ICON="not installed, because of --no-menubar"; fi
+
 stack_text() { echo "PHP $PHPV, database $DB, Redis, Composer, Node, Python, Go (through mise)"; }
 say "Plan"
 cat <<EOF
@@ -121,10 +130,11 @@ cat <<EOF
   Domain       : panel.$TLD  (loopback + Tailscale only; LAN access is refused with 403)
   Brew packages: ${MISSING[*]:-(all present)}
   Profile      : ${WITH:-minimal}$([ "$WITH" = recommended ] && echo ": $(stack_text)")
-  Creates      : symlinks for the 'lab' and 'panelctl' CLIs in $BREWP/bin, nginx.conf + snippets, local certificates,
+  Creates      : symlinks for the 'macpanel', 'lab' (its old name) and 'panelctl' CLIs in $BREWP/bin, nginx.conf + snippets, local certificates,
                  LaunchAgents for the panel (127.0.0.1:9100), the daily backup and log rotation; starts nginx
   Never does   : sudo, passwords, overwriting your sites, databases or changed configuration files
 EOF
+[ -z "$ICON" ] || echo "  Menu bar icon: $ICON"
 [ -z "$BUSY" ] || echo "  Ports in use :$BUSY (by another program; MacPanel needs them)"
 [ -z "$OLDNODE" ] || echo "  Node $OLDNODE : too old to build the interface (needs $NODE_NEEDS)"
 [ "$DRY" = 1 ] && exit 0
@@ -172,6 +182,7 @@ if [ "$SRC" != "$PANEL" ]; then ln -sfn "$SRC" "$PANEL"; echo "  $PANEL -> $SRC"
 for f in lab panelctl addsite.sh backup.sh logrotate.sh pg-stale-pid-guard.sh; do
   chmod +x "$SRC/cli/$f"; ln -sfn "../panel/cli/$f" "$OPS/scripts/$f"
 done
+ln -sfn ../panel/cli/lab "$OPS/scripts/macpanel"
 [ -n "$OLDTLD" ] || echo "$TLD" > "$OPS/tld"
 bash "$SRC/scripts/guide.sh" install  # the user guide for the Documentation page
 # nginx files from the repo. Files you changed are not overwritten (access limits, streaming). A file that is identical to an older release was never changed by
@@ -200,6 +211,9 @@ if [ -n "$PREBUILT" ]; then
   rm -rf "$PANEL/ui/dist.new"
   { cp -R "$PREBUILT/ui/dist" "$PANEL/ui/dist.new" && cp -p "$PREBUILT/panel" "$PANEL/panel.new" && cp -p "$PREBUILT/fwhelper" "$PANEL/fwhelper.new"; } || die "copying the new panel failed (see above). $STILL."
   rm -rf "$PANEL/ui/dist"; mv "$PANEL/ui/dist.new" "$PANEL/ui/dist"; mv -f "$PANEL/panel.new" "$PANEL/panel"; mv -f "$PANEL/fwhelper.new" "$PANEL/fwhelper"
+  # The menu bar app waits here until somebody installs it. An older package does not have it, and then the one of another version must not stay.
+  rm -rf "$PANEL/MacPanel.app"
+  if [ -d "$PREBUILT/MacPanel.app" ]; then cp -R "$PREBUILT/MacPanel.app" "$PANEL/MacPanel.app" || rm -rf "$PANEL/MacPanel.app"; fi
 else
   say "Building the panel"
   BUILDRC=0; bash "$PANEL/scripts/build.sh" || BUILDRC=$?
@@ -217,9 +231,10 @@ fi
 
 LAB="$OPS/scripts/lab"
 say "System integration"
-for c in lab panelctl; do
+for c in macpanel lab panelctl; do
   # A link that belongs to another program (Homebrew has a `lab` formula for GitLab) is not taken over; the panel itself calls $OPS/scripts/lab.
   l="$BREWP/bin/$c"; to="$(readlink "$l" 2>/dev/null || true)"
+  if [ "$c" = macpanel ] && [ -n "$THEIRS" ] && [ "$THEIRS" != "$l" ] && [[ "$(readlink "$THEIRS" 2>/dev/null || true)" != */server/scripts/macpanel ]]; then l="$THEIRS"; to=""; fi  # elsewhere in PATH: a link in Homebrew could hide it
   if [ -e "$l" ] && [[ "$to" != */server/scripts/"$c" ]]; then echo "  $l belongs to another program; kept"; NEXT+=("$l belongs to another program, so typing '$c' runs that one. MacPanel's own: $OPS/scripts/$c")
   else ln -sfn "$OPS/scripts/$c" "$l"; echo "  $l -> $OPS/scripts/$c"; fi
 done
@@ -289,6 +304,12 @@ fi
 
 say "Backup schedule and log rotation"
 "$LAB" setup agents --lang en || NEXT+=("Install the backup schedule: lab setup agents")
+
+if [ -n "$ICON" ]; then
+  say "Menu bar icon"
+  if [ "$MENUBAR" = 1 ]; then "$LAB" app install menubar || NEXT+=("The menu bar icon was not installed (reason above); the panel works without it. Try again: $OPS/scripts/macpanel app install menubar")
+  else touch "$OFFERED"; echo "  skipped; to add it later: the Apps page, or $OPS/scripts/macpanel app install menubar"; fi
+fi
 
 # addsite.sh is shared with the panel and answers in Indonesian. The sentences that can appear for the panel's own site are translated here.
 site_text() {

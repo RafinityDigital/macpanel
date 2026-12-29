@@ -459,6 +459,8 @@ const lab: Record<string, string> = {
   "lab.larasetup.sqlite_outside": "berkas SQLite di .env ada di luar folder proyek; buat sendiri dulu",
   "lab.larasetup.stopped": "berhenti di langkah '{a}'. Yang sudah selesai tidak diulang: perbaiki sebabnya, lalu jalankan lagi",
   "lab.mihomo.certificate_option_must_ask_verify": "pilihan sertifikat harus ask, verify, atau insecure",
+  "lab.menubar.foreign": "{a} milik aplikasi lain, jadi tidak disentuh. Pindahkan atau ganti namanya dulu, lalu ulangi",
+  "lab.menubar.not_built": "aplikasi menu bar tidak bisa dirakit. Panel tetap berjalan seperti biasa. Perbarui Command Line Tools (xcode-select --install), lalu coba lagi. Pesan perakit:",
   "lab.netcheck.tailscale_found": "tailscale tidak ditemukan",
   "lab.netcheck.tailscale_status_failed_returned_unknown": "tailscale status gagal atau keluarannya tidak dikenal",
   "lab.netcheck.tailscale_not_running": "layanan Tailscale tidak berjalan",

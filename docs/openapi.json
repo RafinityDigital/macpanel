@@ -4788,6 +4788,42 @@
         "x-token-scope": "read"
       }
     },
+    "/api/menubar": {
+      "get": {
+        "operationId": "get_api_menubar",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/menubar/offer": {
+      "post": {
+        "operationId": "post_api_menubar_offer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/metrics": {
       "get": {
         "operationId": "get_api_metrics",

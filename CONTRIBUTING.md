@@ -27,7 +27,7 @@ make hooks        # optional: run quick checks before each commit (needs `pre-co
 5. Note user-visible changes in `CHANGELOG.md` (English) and `CHANGELOG.id.md` (Indonesian): the same sections with the same number of items. The panel shows both, and a test compares them.
 
 ## The installer and the package
-`get.sh` hands over to `install.sh`; that and the update from the panel (`cli/labcli/updater/run.py`) get the finished build with `scripts/fetch-package.sh`. The updater of an installed version runs the scripts of the newer one, so the arguments and exit codes of `fetch-package.sh`, `build.sh`, `wait-jobs.sh` and `install.sh --prebuilt` must stay as they are. `scripts/package.sh v1.2.3 <folder>` makes a package from committed code, on macOS or Linux. A dependency without a license file stops it.
+`get.sh` hands over to `install.sh`; that and the update from the panel (`cli/labcli/updater/run.py`) get the finished build with `scripts/fetch-package.sh`. The updater of an installed version runs the scripts of the newer one, so the arguments and exit codes of `fetch-package.sh`, `build.sh`, `wait-jobs.sh` and `install.sh --prebuilt` must stay as they are. `scripts/package.sh v1.2.3 <folder>` makes a package from committed code. On Linux it needs the finished menu bar app as a third argument, because `scripts/build-menubar.sh` only works on a Mac; the workflow builds it in a job of its own. A dependency without a license file stops it.
 
 A release publishes the artifact of the `install` workflow, not a second build. `MACPANEL_CLONE_URL` and `MACPANEL_DOWNLOAD_URL` point the scripts at another address for tests, and accept only https or this machine.
 

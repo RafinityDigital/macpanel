@@ -8,6 +8,18 @@ Manage websites (nginx), multiple PHP versions and extensions, MariaDB/MySQL/Pos
 
 Keywords: macOS server panel, Mac mini home server, nginx panel for Mac, aaPanel alternative for macOS, cPanel alternative macOS, Homebrew PHP-FPM manager, launchd GUI, self-hosted dev server panel.
 
+In Terminal, after [installing](#install):
+
+```sh
+macpanel            # version, state, and the problems there are
+macpanel open       # open the panel in the browser
+macpanel update     # show the new version, ask, install it
+macpanel restart    # restart the panel; your sites keep running
+macpanel help       # and the rest: macpanel site list, macpanel db create, macpanel backup run, ...
+```
+
+`lab` is the old name of the same command. It still works, and will be removed later.
+
 ## Screenshots
 
 Made-up demo data, in the default style Studio and in three of the other styles.
@@ -52,6 +64,7 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 **Access and automation**
 - **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log. Roles: admin, operator (only the sites and databases you pick) and read-only.
 - **Automation:** scoped API tokens (read / operate / full), the `panelctl` CLI for scripts, and an MCP server (`panelctl mcp`) for AI agents such as Claude Code, with a fixed set of tools per token level and none that deletes, restores or shows credentials.
+- **Menu bar:** an icon on the Mac itself with the state of the server, your sites, alerts and updates, and notifications when you turn them on. It only reads; it can restart a panel that does not respond. Native macOS menu, no browser needed.
 - **Interface:** Indonesian and English. Six styles, each light and dark, with your own accent color: Studio (the default), Konsol, Repo, Mainframe, Terakota and Laut Malam. Global search (Ctrl K), works down to 320 px, usable by keyboard.
 
 ## How it is built
@@ -66,7 +79,8 @@ browser -> nginx (TLS, private-network only) -> panel (Go, 127.0.0.1:9100)
 |---|---|
 | `cmd/`, `internal/` | The Go panel, one package per domain, and the root firewall helper (`cmd/fwhelper`) |
 | `ui/` | The React UI (Vite) |
-| `cli/` | The `lab` and `panelctl` commands and the scripts launchd runs |
+| `cli/` | The `macpanel` (old name `lab`) and `panelctl` commands and the scripts launchd runs |
+| `menubar/` | The menu bar app (Swift, AppKit, no libraries) |
 | `nginx/` | Reference nginx config and snippets |
 | `docs/` | User guide, design, architecture, decisions, OpenAPI spec |
 
@@ -104,9 +118,9 @@ cd ~/MacPanel/server/panel
 ./install.sh               # asks for confirmation (use --yes to skip); add --build to build it here
 ```
 
-The installer downloads and checks the finished panel (a commit that is not a release is built on your Mac), installs missing Homebrew packages, lays out `~/MacPanel/server`, creates the Keychain key, certificates and the LaunchAgents (panel on 127.0.0.1:9100, daily backup, log rotation), adds `https://panel.lab` to nginx and starts it. It never uses `sudo` or asks for passwords. It ends with a check of every piece and exits 1 when the panel cannot be used; steps that need you (DNS and certificate trust need `sudo`) are printed as commands. Running it again is safe and does not overwrite your changes.
+The installer downloads and checks the finished panel (a commit that is not a release is built on your Mac), installs missing Homebrew packages, lays out `~/MacPanel/server`, creates the Keychain key, certificates and the LaunchAgents (panel on 127.0.0.1:9100, daily backup, log rotation, the menu bar icon), adds `https://panel.lab` to nginx and starts it. It never uses `sudo` or asks for passwords. It ends with a check of every piece and exits 1 when the panel cannot be used; steps that need you (DNS and certificate trust need `sudo`) are printed as commands. Running it again is safe and does not overwrite your changes.
 
-Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--build`, `--no-brew`, `--no-system`, `--tld NAME`. With the one line they go after `--`: `/bin/bash -c "$(curl -fsSL ...)" -- --with recommended`. What is checked before the downloaded panel is used, and what that does not prove, is in [SECURITY.md](SECURITY.md#where-the-panel-comes-from).
+Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--build`, `--no-menubar`, `--no-brew`, `--no-system`, `--tld NAME`. With the one line they go after `--`: `/bin/bash -c "$(curl -fsSL ...)" -- --with recommended`. What is checked before the downloaded panel is used, and what that does not prove, is in [SECURITY.md](SECURITY.md#where-the-panel-comes-from).
 
 To update later, press **Update MacPanel** on the Updates page. If a new version does not start, the old one is put back by itself. From 0.3.1 or older, or by hand:
 
@@ -123,6 +137,7 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
 - The panel is a LaunchAgent, so the panel, sites and databases start when you log in at the Mac's screen, not at boot. With FileVault on, the disk has to be unlocked first: at the screen, or on macOS 26 and later also over SSH from the home network. The steps are in the guide, under "The Mac is unreachable after a restart".
+- The menu bar app is signed ad hoc, not notarized by Apple. Its icon is only on the screen of the Mac where MacPanel is installed.
 - Job logs are translated when the panel shows them; the original output and the help of `lab` and `panelctl` are in Indonesian.
 - Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email or webhook.
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.

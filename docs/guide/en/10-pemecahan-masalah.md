@@ -10,7 +10,12 @@
 ## The panel is not running
 The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer downloads the panel again (or builds it, when your code is not exactly a release), starts it, and then checks every piece. Your data and settings are not touched.
 
-To restart the panel only:
+To restart the panel only, choose **Restart MacPanel** in the menu bar icon, or in Terminal:
+```
+macpanel restart
+macpanel logs        # the reason, when the panel still does not respond
+```
+If that command does not exist (version 1.9.1 and older), use these two:
 ```
 launchctl bootout gui/$(id -u)/com.macminiops.panel
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.plist

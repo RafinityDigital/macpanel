@@ -5,7 +5,10 @@ import contextlib
 import hashlib
 import http.server
 import io
+import plistlib
+import subprocess
 import tarfile
+import tempfile
 import threading
 from pathlib import Path
 
@@ -85,6 +88,26 @@ def entry(name, data=b"x", mode=0o644, kind=tarfile.REGTYPE, link=""):
     t = tarfile.TarInfo(name)
     t.size, t.mode, t.type, t.linkname = len(data) if kind == tarfile.REGTYPE else 0, mode, kind, link
     return t, data
+
+
+def menubar(version, ident="com.macminiops.menubar", arch="arm64", spoil=False):
+    """The entries of a menu bar app, really signed. Only on a Mac."""
+    with tempfile.TemporaryDirectory() as tmp:
+        app = Path(tmp) / "MacPanel.app"
+        (app / "Contents/MacOS").mkdir(parents=True)
+        (app / "Contents/Resources").mkdir()
+        (app / "Contents/Resources/AppIcon.icns").write_bytes(b"icns")
+        prog = app / "Contents/MacOS/MacPanel"
+        subprocess.run(["/usr/bin/xcrun", "clang", "-target", f"{arch}-apple-macosx13.0", "-x", "c", "-", "-o", str(prog)], input=b"int main(void) { return 0; }", check=True)
+        (app / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": ident, "CFBundleExecutable": "MacPanel", "MacPanelVersion": version}))
+        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(app)], check=True, capture_output=True)
+        if spoil:
+            (app / "Contents/Info.plist").open("ab").write(b"\n")
+        out = []
+        for p in [app, *sorted(app.rglob("*"))]:
+            name = str(p.relative_to(tmp))
+            out.append(entry(name + "/", mode=0o755, kind=tarfile.DIRTYPE) if p.is_dir() else entry(name, p.read_bytes(), 0o755 if p == prog else 0o644))
+        return out
 
 
 def package(version, commit, *extra, panel=None, commit_file=None, without=(), ui="ui/dist"):

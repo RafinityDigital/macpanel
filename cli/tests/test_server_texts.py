@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "cli/labcli"
 PARTS = ROOT / "ui/src/i18n/locales/parts"
 
-# Modules that translate their own output through --lang (t(id, en) or uninstall_en.py).
-OWN_LANG = {"uninstall.py", "uninstall_en.py", "setup.py", "restore.py", "restorebox.py", "restoredb.py", "restoredrill.py", "restoreplan.py", "restorerun.py"}
+# Modules that translate their own output through --lang (t(id, en) or uninstall_en.py), and the short commands, which the panel never calls (both(id, en)).
+OWN_LANG = {"panelcmd.py", "uninstall.py", "uninstall_en.py", "setup.py", "restore.py", "restorebox.py", "restoredb.py", "restoredrill.py", "restoreplan.py", "restorerun.py"}
 # Errors that are caught inside their own module and never shown.
 INTERNAL = {("regproxy.py", "OSError"), ("securedns.py", "ValueError"), ("clashyaml.py", "YamlError")}
 NOT_TEXT = {"SystemExit", "KeyError", "StopIteration", "NotImplementedError"}
@@ -158,6 +158,10 @@ def shapes(n, names):
         return [re.sub(r"%[-0-9.]*[a-z]", "{}", n.left.value)]
     if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("strip", "rstrip"):
         return shapes(n.func.value, names)
+    if isinstance(n, ast.Call) and call_name(n.func) == "both":  # (id, en): the panel gets the Indonesian one
+        return shapes(n.args[0], names)
+    if isinstance(n, ast.Name) and n.id == "PROG":  # the panel calls the old name
+        return ["lab"]
     if isinstance(n, ast.Name):
         return [names[n.id]] if n.id in names else None
     if isinstance(n, ast.Attribute):
@@ -404,7 +408,7 @@ def test_own_language_modules_wrap_every_refusal():
         tree = ast.parse((LAB / f).read_text())
         for n in ast.walk(tree):
             c = n.exc if isinstance(n, ast.Raise) else n if isinstance(n, ast.Call) and call_name(n.func) == "die" else None
-            if isinstance(c, ast.Call) and c.args:
+            if isinstance(c, ast.Call) and c.args and not (isinstance(c.args[0], ast.Call) and call_name(c.args[0].func) == "both"):
                 bad += [f"{f}:{c.lineno} {t}" for t in shapes(c.args[0], {}) or () if ID_WORDS.search(t)]
     assert bad == []
 

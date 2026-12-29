@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""lab: CLI for the local environment (similar to aaPanel). All logic is in the labcli package (cli/labcli)."""
+"""macpanel: CLI for the local environment (similar to aaPanel). All logic is in the labcli package (cli/labcli).
+
+`macpanel` is a link to this file. The file itself keeps the old name: versions before 1.10.0 call server/scripts/lab while they update themselves."""
 
 import os
 import sys

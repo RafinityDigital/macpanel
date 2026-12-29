@@ -17,7 +17,7 @@ on:
         default: minimal
   push:
     branches: [main]
-    paths: [get.sh, install.sh, scripts/build.sh, scripts/version.sh, scripts/package.sh, scripts/fetch-package.sh, scripts/third-party.py, cli/labcli/setup.py, "nginx/**", go.mod, ui/package.json, ui/pnpm-lock.yaml, ui/vite.config.ts, .github/workflows/install.yml]
+    paths: [get.sh, install.sh, scripts/build.sh, scripts/version.sh, scripts/package.sh, scripts/fetch-package.sh, scripts/third-party.py, scripts/build-menubar.sh, "menubar/**", cli/labcli/setup.py, cli/labcli/menubar.py, "nginx/**", go.mod, ui/package.json, ui/pnpm-lock.yaml, ui/vite.config.ts, .github/workflows/install.yml]
 
 permissions:
   contents: read
@@ -31,7 +31,24 @@ env:
   VERSION: ${{ inputs.version || 'v99.0.0' }}
 
 jobs:
+  menubar:  # the only part of the package that needs a Mac
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Build the menu bar app
+        run: |
+          mkdir out
+          MACPANEL_VERSION="$VERSION" bash scripts/build-menubar.sh out
+          for l in id en; do out/MacPanel.app/Contents/MacOS/MacPanel --dump-menu "$RUNNER_TEMP/$l.json" --lang "$l"; done
+          tar -C out -cf menubar.tar MacPanel.app  # an artifact does not keep which file is a program
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: macpanel-menubar, path: menubar.tar, if-no-files-found: error }
+
   package:
+    needs: menubar
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -49,8 +66,12 @@ jobs:
         with: { node-version: 24, package-manager-cache: false }
       - run: corepack enable && corepack prepare "pnpm@$PNPM" --activate
         env: { PNPM: 12.30.1 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: macpanel-menubar, path: "${{ runner.temp }}/menubar" }
       - name: Make the package
-        run: bash scripts/package.sh "$VERSION" out
+        run: |
+          tar -C "$RUNNER_TEMP/menubar" -xf "$RUNNER_TEMP/menubar/menubar.tar"
+          bash scripts/package.sh "$VERSION" out "$RUNNER_TEMP/menubar/MacPanel.app"
       - name: Say where it was made (only for a release)
         if: inputs.version != '' && !github.event.repository.private
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -79,6 +100,7 @@ jobs:
           codesign -v panel
           codesign -v fwhelper
           codesign -dv panel 2>&1 | grep 'Signature=adhoc'
+          codesign --verify --strict MacPanel.app
           [ "$(cat COMMIT)" = "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" ]
           ./panel version --lang en | grep -F "MacPanel $VERSION (commit $(cut -c1-7 COMMIT)"
       - name: A repository and a release page on this machine
@@ -119,6 +141,20 @@ jobs:
         run: |
           curl -fsS http://127.0.0.1:9100/healthz
           curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve panel.lab:443:127.0.0.1 https://panel.lab/healthz
+      - name: The menu bar app is installed, and the short commands work
+        run: |
+          diff -r ~/Applications/MacPanel.app "$RUNNER_TEMP/look/MacPanel.app"
+          launchctl print "gui/$(id -u)/com.macminiops.menubar" | grep 'state = '
+          S=~/.config/macminiops/menubar.sock
+          [ "$(stat -f '%Sp' "$S")" = srw------- ]
+          curl -fsS --unix-socket "$S" 'http://menubar/v1/summary?lang=en' | jq -e --arg v "$VERSION" '.version == $v'
+          MACPANEL_LANG=en macpanel status | tee /dev/stderr | grep 'Panel    : running'
+          macpanel version | grep -F "MacPanel $VERSION"
+          macpanel app remove menubar
+          [ ! -e ~/Applications/MacPanel.app ] && [ ! -e ~/Library/LaunchAgents/com.macminiops.menubar.plist ]
+          ! launchctl print "gui/$(id -u)/com.macminiops.menubar" > /dev/null 2>&1
+          macpanel app install menubar
+          macpanel restart
       - name: Admin account
         run: openssl rand -hex 16 | ~/MacPanel/server/panel/panel user add ci-admin --password-stdin > /dev/null
       - name: The sudo step that the installer prints really works

@@ -87,6 +87,14 @@ chmod +x "$o\"""",
 }
 
 
+# The real one takes swiftc several seconds; test_menubar_app.py runs it. This makes a bundle that is signed as well, because `lab` checks that.
+MENUBAR = """[ "${FAIL:-}" = swiftc ] && { echo "error: no such module AppKit" >&2; exit 1; }
+A="$1/MacPanel.app/Contents"; mkdir -p "$A/MacOS"; cp /usr/bin/true "$A/MacOS/MacPanel"
+V="$(/usr/bin/git -C "$(dirname "$0")/.." describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)"
+printf '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.macminiops.menubar</string><key>CFBundleExecutable</key><string>MacPanel</string><key>MacPanelVersion</key><string>%s</string></dict></plist>' "$V" > "$A/Info.plist"
+/usr/bin/codesign --force --sign - "$1/MacPanel.app" 2>/dev/null"""
+
+
 def script(path, body):
     path.write_text(HEAD + body + "\n")
     path.chmod(0o755)
@@ -106,6 +114,7 @@ class Mac:
         for d in ("cli", "scripts", "nginx", "docs/guide"):
             shutil.copytree(REPO / d, self.src / d, ignore=shutil.ignore_patterns("tests", "__pycache__", ".coverage"))
         shutil.copy2(REPO / "install.sh", self.src)
+        script(self.src / "scripts/build-menubar.sh", MENUBAR)
         for n, b in STUBS.items():
             script(self.prefix / "bin" / n, b)
         for n, b in POOL.items():
@@ -192,14 +201,16 @@ def mac(tmp_path):
 def test_first_run_on_an_empty_mac(mac):
     out = mac.ok()
     assert "The panel is running." in out and "FAIL" not in out
-    assert mac.loaded() == ["com.macminiops.backup", "com.macminiops.backup-catchup", "com.macminiops.logrotate", "com.macminiops.panel"], "backup and logrotate schedules must be installed"
+    assert mac.loaded() == ["com.macminiops.backup", "com.macminiops.backup-catchup", "com.macminiops.logrotate", "com.macminiops.menubar", "com.macminiops.panel"], (
+        "backup and logrotate schedules must be installed"
+    )
     assert "snippets/panel_proxy.conf;" in (mac.root / "server/nginx/sites/panel.conf").read_text()
     ngx = mac.prefix / "etc/nginx/nginx.conf"
     assert os.readlink(ngx) == str(mac.root / "server/nginx/nginx.conf")
     assert (mac.root / "server/nginx/sites/panel.conf").exists() and (mac.prefix / "etc/nginx/certs/panel.lab.pem").exists()
     assert (mac.prefix / "etc/nginx/certs").stat().st_mode & 0o777 == 0o700
-    for n in ("lab", "panelctl"):
-        assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / n
+    for n, f in (("lab", "lab"), ("macpanel", "lab"), ("panelctl", "panelctl")):
+        assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / f
     assert (mac.root / "server/scripts/pg-stale-pid-guard.sh").resolve().exists()
     assert (mac.src / "fwhelper").exists(), "the firewall helper must be built too"
     assert "address=/lab/127.0.0.1" in (mac.prefix / "etc/dnsmasq.conf").read_text()
@@ -239,6 +250,66 @@ def test_a_lab_command_of_another_program_is_left_alone(mac):
     assert os.readlink(link) == "../Cellar/lab/0.25.1/bin/lab"
     assert "belongs to another program" in out and f"{mac.root}/server/scripts/lab" in out
     assert (mac.prefix / "bin/panelctl").resolve() == mac.src / "cli/panelctl"
+
+
+@pytest.mark.parametrize("where", ["brew/bin", "own/bin"])
+def test_a_macpanel_command_of_another_program_is_left_alone(mac, where):
+    """Also one that is somewhere else in PATH: a link in the folder of Homebrew could come first and hide it."""
+    other = mac.tmp / where / "macpanel"
+    other.parent.mkdir(parents=True, exist_ok=True)
+    script(other, "exit 9")
+    before = other.read_text()
+    mac.env["PATH"] = f"{mac.prefix}/bin:{mac.tmp}/own/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    out = mac.ok()
+    assert other.read_text() == before and not other.is_symlink()
+    assert f"{other} belongs to another program" in out and f"{mac.root}/server/scripts/macpanel" in out
+    assert where == "brew/bin" or not (mac.prefix / "bin/macpanel").exists()
+    assert (mac.prefix / "bin/lab").resolve() == mac.src / "cli/lab"
+
+
+# ---- the menu bar app
+
+
+def bar(mac):
+    return mac.home / "Applications/MacPanel.app"
+
+
+def test_a_new_installation_gets_the_menu_bar_app_and_says_so_first(mac):
+    assert mac.run("--dry-run") == 0 and "Menu bar icon: MacPanel.app in ~/Applications" in mac.out and "--no-menubar" in mac.out and not bar(mac).exists()
+    mac.ok()
+    d = plistlib.loads(mac.agent("menubar").read_bytes())
+    assert d["ProgramArguments"] == [str(bar(mac) / "Contents/MacOS/MacPanel")] and d["RunAtLoad"] is True
+    assert "Menu bar icon" not in mac.ok(), "already there"
+
+
+def test_no_menubar_leaves_it_out_for_good(mac):
+    out = mac.ok("--no-menubar")
+    assert "Menu bar icon: not installed, because of --no-menubar" in out
+    assert not bar(mac).exists() and not mac.agent("menubar").exists() and (mac.home / ".config/macminiops/menubar-offered").exists(), "and the panel does not offer it"
+    mac.agent("panel").unlink()
+    mac.ok()
+    assert not bar(mac).exists()
+
+
+def test_an_existing_installation_never_gets_it_by_itself(mac):
+    mac.agent("panel").parent.mkdir(parents=True)
+    mac.agent("panel").write_text("from an older version")
+    out = mac.ok()
+    assert "Menu bar icon" not in out and not bar(mac).exists() and not mac.agent("menubar").exists()
+    assert not (mac.home / ".config/macminiops/menubar-offered").exists(), "the panel may offer it"
+
+
+def test_a_menu_bar_app_that_cannot_be_built_does_not_stop_the_installation(mac):
+    out = mac.ok(fail="swiftc")
+    assert "The panel is running." in out and "The menu bar icon was not installed (reason above)" in out
+    assert "the menu bar app could not be built" in out and "no such module AppKit" in out and not bar(mac).exists()
+
+
+def test_another_app_with_that_name_is_kept_by_the_installer(mac):
+    bar(mac).mkdir(parents=True)
+    (bar(mac) / "mine").write_text("x")
+    out = mac.ok()
+    assert "belongs to another app" in out and [p.name for p in bar(mac).iterdir()] == ["mine"] and "The panel is running." in out
 
 
 def test_links_of_a_moved_panel_folder_are_renewed(mac):
@@ -485,15 +556,17 @@ def test_reinstall_after_uninstall_level_1_explains_the_lost_2fa_key(mac):
     mac.ok()
     (mac.stub / "users").write_text("pemilik              admin\n")
     (mac.stub / "key").unlink()
-    for n in ("panel", "backup", "backup-catchup", "logrotate"):
+    for n in ("panel", "backup", "backup-catchup", "logrotate", "menubar"):
         mac.agent(n).unlink()
         (mac.stub / "loaded" / f"com.macminiops.{n}").unlink()
+    shutil.rmtree(bar(mac))
+    (mac.home / ".config/macminiops/menubar-offered").unlink()
     ngx = mac.prefix / "etc/nginx/nginx.conf"
     ngx.unlink()
     shutil.copy2(f"{ngx}.default", ngx)
     out = mac.ok()
     assert "panel user 2fa on pemilik" in out
-    assert len(mac.loaded()) == 4 and ngx.is_symlink()
+    assert len(mac.loaded()) == 5 and ngx.is_symlink() and bar(mac).exists()
 
 
 def test_sites_from_a_backup_get_new_certificates(mac):

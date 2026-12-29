@@ -2,7 +2,7 @@
 test_install_sh.py; what fetch-package.sh refuses is in test_fetch_package.py."""
 
 import pytest
-from pkgbox import Page, package
+from pkgbox import Page, menubar, package
 from test_install_sh import Mac
 from test_panel_channel import commit, git
 
@@ -16,7 +16,7 @@ def mac(tmp_path):
     """A clone whose commit is exactly the release v9.8.7, with its package on the release page."""
     m = Mac(tmp_path)
     git(m.src, "init", "-q", "-b", "stable")
-    (m.src / ".gitignore").write_text("/panel\n/fwhelper\nui/dist\n__pycache__/\n")
+    (m.src / ".gitignore").write_text("/panel\n/fwhelper\n/MacPanel.app\nui/dist\n__pycache__/\n")
     git(m.src, "add", ".")
     commit(m.src, "release")
     git(m.src, "tag", "-am", "release", V)
@@ -44,6 +44,26 @@ def test_a_release_is_installed_without_go_node_or_pnpm(mac):
     assert not built(mac) and not [c for c in mac.calls() if c in [f"brew install {n}" for n in BUILDERS]], "nothing that only a build needs"
     assert git(mac.src, "status", "--porcelain") == "" and list((mac.tmp / "t").iterdir()) == []
     assert "is running." in mac.ok(), "and once more"
+
+
+def test_the_menu_bar_app_of_the_package_is_the_one_that_is_installed(mac):
+    head = git(mac.src, "rev-parse", "HEAD")
+    mac.page.put(V, package(V, head, *menubar(V)))
+    mac.ok(fail="swiftc")  # nothing is built
+    app = mac.home / "Applications/MacPanel.app/Contents/MacOS/MacPanel"
+    assert app.read_bytes() == (mac.src / "MacPanel.app/Contents/MacOS/MacPanel").read_bytes() and git(mac.src, "status", "--porcelain") == ""
+
+    commit(mac.src, "two")
+    git(mac.src, "tag", "-am", "release", "v9.8.8")
+    mac.page.put("v9.8.8", package("v9.8.8", git(mac.src, "rev-parse", "HEAD"), *menubar("v9.8.8")))
+    mac.ok(fail="swiftc")
+    assert b"v9.8.8" in (mac.home / "Applications/MacPanel.app/Contents/Info.plist").read_bytes(), "an update brings the app along"
+
+    commit(mac.src, "three")
+    git(mac.src, "tag", "-am", "release", "v9.8.9")
+    mac.page.put("v9.8.9", package("v9.8.9", git(mac.src, "rev-parse", "HEAD")))
+    out = mac.ok(fail="swiftc")
+    assert "the menu bar app stays at its old version" in out and "is running." in out and app.exists() and not (mac.src / "MacPanel.app").exists()
 
 
 def test_build_and_commits_between_releases_are_built_here(mac):

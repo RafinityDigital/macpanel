@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 from labcli import cleandetect
-from labcli.core import HOME, ROOT, die, sh
+from labcli.core import HOME, PROG, ROOT, die, sh
 
 SCAN_FILE = HOME / ".config/macminiops/clean-scan.json"
 WHITELIST_FILE = HOME / ".config/macminiops/clean-whitelist.json"
@@ -867,7 +867,7 @@ def clean_cmd(a):
         try:
             res = cleanopt.scan() if a.oact == "scan" else cleanopt.run(a.ids, a.apply)
         except CleanError as x:
-            print("lab:", x, file=sys.stderr)
+            print(f"{PROG}:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
         return exit_code(res, getattr(a, "apply", False))
@@ -883,7 +883,7 @@ def clean_cmd(a):
             else:
                 res = cleanapps.remove(a.ids, a.apply)
         except CleanError as x:
-            print("lab:", x, file=sys.stderr)
+            print(f"{PROG}:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
         return exit_code(res, getattr(a, "apply", False))
@@ -893,7 +893,7 @@ def clean_cmd(a):
         try:
             res = cleanagents.scan() if a.gact == "scan" else cleanagents.act(a.gact, a.ids, a.apply)
         except CleanError as x:
-            print("lab:", x, file=sys.stderr)
+            print(f"{PROG}:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
         return exit_code(res, getattr(a, "apply", False))
@@ -909,7 +909,7 @@ def clean_cmd(a):
             else:
                 res = cleanpurge.purge(a.ids, a.apply)
         except CleanError as x:
-            print("lab:", x, file=sys.stderr)
+            print(f"{PROG}:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
         return exit_code(res, getattr(a, "apply", False))
@@ -919,7 +919,7 @@ def clean_cmd(a):
         try:
             res = cleaninst.scan() if a.iact == "scan" else cleaninst.trash(a.ids, a.apply)
         except CleanError as x:
-            print("lab:", x, file=sys.stderr)
+            print(f"{PROG}:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
         return exit_code(res, getattr(a, "apply", False))
@@ -932,14 +932,14 @@ def clean_cmd(a):
             else:
                 ids = load_whitelist()
         except CleanError as x:
-            print("lab:", x, file=sys.stderr)
+            print(f"{PROG}:", x, file=sys.stderr)
             return 1
         print(json.dumps(dict(ids=ids)))
         return None
     try:
         res = run(a.ids, a.apply, a.confirm_careful, confirm_review=a.confirm_review)
     except CleanError as x:
-        print("lab:", x, file=sys.stderr)
+        print(f"{PROG}:", x, file=sys.stderr)
         return 1
     print(json.dumps(res))
     return exit_code(res, a.apply)

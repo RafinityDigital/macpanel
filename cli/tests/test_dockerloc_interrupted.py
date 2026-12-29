@@ -203,7 +203,7 @@ def test_every_way_the_service_can_fail_is_an_answer(monkeypatch, boom):
     from labcli import services
 
     def service(a):
-        print("lab: sebabnya", file=sys.stderr)
+        print("macpanel: sebabnya", file=sys.stderr)
         raise boom
 
     monkeypatch.setattr(services, "service", service)

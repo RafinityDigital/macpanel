@@ -41,7 +41,7 @@ def test_setup_db_reports_the_reason_in_the_chosen_language(monkeypatch, capsys)
     monkeypatch.setattr(setup, "LANG", "id")
     for lang, want in (("en", "brew install mysql@9.9 failed; nothing was changed"), ("id", "brew install mysql@9.9 gagal; tidak ada yang diubah")):
         assert setup.setup_cmd(types.SimpleNamespace(act="db", engine="mysql", lang=lang)) == 1
-        assert capsys.readouterr().err.strip() == f"lab: {want}"
+        assert capsys.readouterr().err.strip() == f"macpanel: {want}"
 
 
 def test_unknown_text_is_shown_as_is(monkeypatch):

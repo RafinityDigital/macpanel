@@ -24,7 +24,7 @@ from pathlib import Path
 
 from labcli import backupdest, backuploc, dbver, setup
 from labcli import dbswitch as sw
-from labcli.core import BREW, HOME, LABBIN, MISE, OPS, PHPS, ROOT, SITES, formula, sh, tld
+from labcli.core import BREW, HOME, LABBIN, MISE, OPS, PHPS, PROG, ROOT, SITES, formula, sh, tld
 from labcli.dbcore import CRED
 from labcli.restorebox import VERSION, find_backup, last_with, read_manifest, skipped_text
 from labcli.restoredb import load_dump
@@ -463,5 +463,5 @@ def restore_cmd(a):
         print(json.dumps(p)) if a.json else print_plan(p)
         return 0
     except (SetupError, sw.SwitchError, OSError) as e:
-        print("lab:", reason(e), file=sys.stderr)
+        print(f"{PROG}:", reason(e), file=sys.stderr)
         return 1

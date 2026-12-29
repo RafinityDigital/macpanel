@@ -720,6 +720,29 @@ Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar is
 ## Cloudflare Tunnel (opsional)
 `cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Setelah dipasang belum ada yang terbuka: akses publik dinyalakan per situs di tab **Publik**, dengan alamat sementara atau alamat tetap di domain Anda sendiri (lihat bab Website). Status "Berjalan" berarti ada tunnel aktif. **Hentikan** menutup semua akses publik sekaligus, termasuk alamat tetap dan webhook GitHub, jadi sesudahnya tiap situs perlu dibuka lagi. Menghapus aplikasi juga menutup semuanya.
 
+## MacPanel di menu bar
+Ikon kecil di kanan atas layar Mac, tanpa membuka browser. Ikonnya hanya muncul di Mac tempat MacPanel terpasang, bukan di ponsel atau komputer lain yang membuka panel.
+
+Pemasangan baru sudah membawanya, kecuali dengan `./install.sh --no-menubar`. Bila MacPanel sudah terpasang sebelumnya, halaman Ringkasan menawarkannya satu kali. Sesudah itu tombol **Pasang** dan **Hapus** ada di bagian bawah halaman **Aplikasi**, untuk admin. Aplikasinya ada di `~/Applications/MacPanel.app` dan ikut diperbarui bersama MacPanel.
+
+| Di samping ikon | Artinya |
+|---|---|
+| Tanpa tanda | Semua berjalan normal |
+| Angka | Jumlah hal yang perlu diperhatikan |
+| `?` | Keadaannya belum diketahui |
+| `!` | MacPanel tidak menjawab |
+
+- **Isi menu**: peringatan, daftar situs dan statusnya, pembaruan MacPanel, memori, disk, dan backup terakhir. Klik sebuah baris untuk membuka halamannya di panel, atau situsnya.
+- **Yang tidak bisa**: menyalakan atau mematikan layanan dan situs. Untuk itu buka panelnya.
+- **Jalankan ulang MacPanel** hanya tampil bila panel tidak menjawab pada beberapa pemeriksaan berturut-turut. Situs dan database tidak ikut dimulai ulang.
+- **Pemberitahuan di Mac ini** mati sampai Anda menyalakannya; saat itu macOS meminta izin. Anda mendapat satu pesan saat masalah muncul dan satu saat pulih. Bila izinnya pernah ditolak, nyalakan di System Settings > Notifications > MacPanel.
+- **Buka saat login** bisa dimatikan di menunya. Untuk membukanya sendiri, buka MacPanel dari folder Applications di folder rumah Anda.
+- **Bahasa** mengikuti macOS, atau pilih Indonesia atau English.
+
+Dari Terminal: `macpanel app install menubar` dan `macpanel app remove menubar`. Menghapus mengeluarkan aplikasi, jadwal buka saat login, dan pengaturannya.
+
+Bila MacPanel dirakit dari kode sumber, aplikasi ini ikut dirakit di Mac Anda dengan Command Line Tools. Bila gagal, panelnya tetap berjalan dan pesannya menyebut sebabnya.
+
 ## Menghapus aplikasi opsional
 Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna aplikasi tidak dihapus. Menghapus Docker juga menyisakan container, image, dan volumenya, dan dipakai lagi bila Docker dipasang ulang; foldernya disebut di hasil penghapusan.
 
@@ -1295,7 +1318,29 @@ Cara menambah bahasa ada di `CONTRIBUTING.md` pada repo MacPanel.
 
 `lab` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid, dan aman diulang.
 
-- Daftar lengkap perintah dan opsinya: `lab --help` dan `lab <perintah> --help`.
+## Perintah `macpanel`
+
+`macpanel` dan `lab` adalah program yang sama. `macpanel` adalah nama resminya; `lab` nama lamanya, yang masih bekerja dan akan dihapus nanti. Semua contoh `lab` di panduan ini juga berjalan dengan `macpanel`.
+
+```
+macpanel                     # versi, panel hidup atau tidak, masalah yang ada, dan alamatnya
+macpanel open [halaman]      # buka panel di browser, misalnya macpanel open backup
+macpanel update              # tampilkan versi baru, tanya, lalu pasang; --check hanya memeriksa, --yes tanpa bertanya
+macpanel restart             # jalankan ulang panel; situs dan database tidak tersentuh
+macpanel logs [-f]           # log panel; -f terus menampilkan baris baru
+macpanel version
+macpanel help
+```
+
+- Bila panel mati, `macpanel` tetap menjawab, menyebut `macpanel restart`, dan keluar dengan kode 1.
+- `macpanel restart` menunggu pekerjaan panel yang sedang berjalan, paling lama 10 menit.
+- Bahasa perintah pendek ini mengikuti macOS. Untuk memilih sendiri: `MACPANEL_LANG=id` atau `MACPANEL_LANG=en`.
+- Di dalam skrip tidak ada yang menunggu jawaban: `macpanel update` tanpa `--yes` hanya menampilkan versinya, lalu keluar dengan kode 1.
+- Bila di Mac Anda sudah ada perintah `macpanel` dari program lain, pemasang tidak menimpanya dan menyebutkannya. Perintah milik MacPanel ada di `~/MacPanel/server/scripts/macpanel`.
+
+## Berlaku untuk semua perintah
+
+- Daftar lengkap perintah dan opsinya: `macpanel --help` dan `macpanel <perintah> --help`.
 - Versi: `lab --version` menyebut versi kode di `~/MacPanel/server/panel`, dan `~/MacPanel/server/panel/panel version` versi program panelnya. Keduanya berbeda bila kode baru sudah diambil tetapi belum dipasang.
 - Kode keluar: 0 berhasil, 1 gagal, 2 argumen salah, 3 sebagian berhasil (misalnya hanya sebagian paket yang diperbarui, atau ada database yang tidak ikut backup). Kode lain juga berarti gagal, dan pesannya menyebut sebabnya.
 - Yang dibahas di bab lain: `lab proxy` di bab Aplikasi dan layanan; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, dan `lab doh` di bab Proxy dan Cloudflare WARP.
@@ -1319,7 +1364,7 @@ lab uninstall --level 1 --apply              # jalankan
 - Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), Homebrew sendiri, dan toolchain (mise, go, node, composer).
 
 ### Tingkat 1: panel saja
-- **Dilepas**: LaunchAgent panel, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, serta cache dan log panel.
+- **Dilepas**: LaunchAgent panel, aplikasi menu bar, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, serta cache dan log panel.
 - **Tetap**: situs lain, database, aplikasi, worker, cron, logrotate, dan blokir port. Konfigurasi nginx, sertifikat, dan DNS `.lab` tidak dilepas, jadi situs tetap dilayani juga setelah nginx atau Mac dimulai ulang.
 - **Pengaman**: pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. Bila nginx menolak konfigurasinya setelah situs panel dilepas, situs itu dikembalikan dan pelepasan berhenti. Salinan situs panel disimpan di `~/MacPanel/server/nginx/panel.conf.bak-<waktu>`.
 - **Memasang panel lagi**: jalankan `./install.sh` dari `~/MacPanel/server/panel`. Konfigurasi nginx dan daftar perangkat yang boleh membuka panel dipakai lagi. Kunci enkripsi 2FA ikut dihapus, jadi untuk tiap akun yang memakai 2FA jalankan `~/MacPanel/server/panel/panel user 2fa on <nama>`.
@@ -1742,7 +1787,12 @@ Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak 
 ## Panel tidak berjalan
 Cara termudah: jalankan lagi `./install.sh --yes` dari `~/MacPanel/server/panel`. Pemasang mengunduh lagi panelnya (atau merakitnya, bila kode Anda tidak tepat sebuah rilis), menjalankannya, lalu memeriksa tiap bagian. Data dan pengaturan Anda tidak disentuh.
 
-Untuk memulai ulang panel saja:
+Untuk memulai ulang panel saja, pilih **Jalankan ulang MacPanel** di ikon menu bar, atau di Terminal:
+```
+macpanel restart
+macpanel logs        # sebabnya, bila panel tetap tidak menjawab
+```
+Bila perintah itu tidak ada (versi 1.9.1 ke bawah), pakai dua perintah ini:
 ```
 launchctl bootout gui/$(id -u)/com.macminiops.panel
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.plist

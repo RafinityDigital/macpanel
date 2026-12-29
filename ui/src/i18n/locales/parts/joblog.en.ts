@@ -12,6 +12,7 @@ const joblog: Record<string, string> = {
   "joblog.already_installed": "{a} is already installed",
   "joblog.already_installed_name": "already installed: {a}",
   "joblog.not_installed_name": "not installed: {a}",
+  "joblog.menubar_build": "building the menu bar app on this Mac...",
   "joblog.retry": "attempt {a} failed, trying again...",
   "joblog.retry_again": "attempt {a} failed, trying again…",
   "joblog.retry_reason": "attempt {a} failed: {b}",

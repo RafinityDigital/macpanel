@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 
 from labcli import apache, dnslock, waf
-from labcli.core import HOME, OPS, ROOT, sh
+from labcli.core import HOME, OPS, PROG, ROOT, sh
 from labcli.undo import hold_signals, stoppable
 
 CERTS = Path(os.environ.get("MACPANEL_CERTS", "/opt/homebrew/etc/nginx/certs"))
@@ -893,7 +893,7 @@ def run(a):
         if getattr(a, "password_stdin", False):
             pw = read_password_stdin()
             if not check_sudo_password(pw):
-                print("lab: password sudo salah", file=sys.stderr)
+                print(f"{PROG}: password sudo salah", file=sys.stderr)
                 return EXIT_BAD_PASSWORD
         runner = Runner(dry=getattr(a, "dry_run", False), password=pw)
         try:
@@ -915,5 +915,5 @@ def run(a):
             runner.cleanup()
         return 0
     except (DomainError, dnslock.LockError, FirewallError) as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1

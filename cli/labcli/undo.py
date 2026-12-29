@@ -4,6 +4,8 @@ import contextlib
 import signal
 import sys
 
+from labcli.core import PROG
+
 
 @contextlib.contextmanager
 def stoppable():
@@ -50,7 +52,7 @@ def on_failure(undo, note):
             with contextlib.suppress(OSError):  # the output may already be gone (the panel is down)
                 print(note, flush=True)
                 if not isinstance(e, (SystemExit, KeyboardInterrupt)):
-                    print(f"lab: berhenti karena galat tak terduga: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+                    print(f"{PROG}: berhenti karena galat tak terduga: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             if isinstance(e, SystemExit):
                 raise
             raise SystemExit(130 if isinstance(e, KeyboardInterrupt) else 1) from e

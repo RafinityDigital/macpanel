@@ -23,7 +23,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from labcli import launchd, proxystat
-from labcli.core import HOME
+from labcli.core import HOME, PROG
 from labcli.warp import TRACE_URL, WarpError, parse_trace, warp_info
 from labcli.warp import mask_ip as _mask
 
@@ -887,5 +887,5 @@ def egress_cmd(a):
             print("OK:", install_tool(a.kind))
         return 0
     except WarpError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1

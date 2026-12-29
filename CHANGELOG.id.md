@@ -2,6 +2,27 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.10.0 (29 Desember 2026)
+
+### Baru
+- **MacPanel di menu bar.** Ikon kecil di kanan atas layar Mac menunjukkan apakah semuanya berjalan, tanpa membuka browser. Menunya berisi peringatan, situs Anda, pembaruan MacPanel, memori, disk, dan backup terakhir, dan tiap baris membuka halamannya di panel.
+- Bila panel tidak menjawab, menunya menawarkan **Jalankan ulang MacPanel**, log, dan panduan pemecahan masalah. Menu ini tidak bisa menyalakan atau mematikan layanan dan situs.
+- **Pemberitahuan di Mac ini**, mati sampai Anda menyalakannya di menu: satu pesan saat masalah muncul dan satu saat pulih.
+- Pemasangan baru sudah membawa ikonnya; `./install.sh --no-menubar` melewatinya. Bila MacPanel sudah terpasang, halaman Ringkasan menawarkannya satu kali, dan tidak ada yang dipasang sampai Anda menekan **Pasang**. Sesudah itu tombol untuk memasang dan menghapusnya ada di halaman Aplikasi.
+- **Perintah `macpanel`.** Tanpa kata di belakangnya, perintah ini menampilkan versi, apakah panel berjalan, dan masalah yang ada. `macpanel open` membuka panel, `macpanel restart` menjalankannya ulang, dan `macpanel logs` menampilkan lognya.
+- `macpanel update` menampilkan versi baru, bertanya, lalu memasangnya dengan cara yang sama seperti tombol di panel. `--check` hanya memeriksa dan `--yes` tidak bertanya.
+- Di Terminal: `macpanel app install menubar` dan `macpanel app remove menubar`.
+
+### Berubah
+- `macpanel` sekarang menjadi nama perintah yang sebelumnya bernama `lab`. Semua perintah berjalan dengan kedua nama, misalnya `macpanel site list`. `lab` akan dihapus di versi mendatang, dan pemberitahuannya tampil saat Anda mengetiknya.
+- Teks bantuan dan pesan galat menyebut nama perintah yang Anda ketik.
+- `lab` tanpa kata di belakangnya menampilkan keadaan panel, bukan galat.
+- `lab uninstall` menghapus aplikasi menu bar bersama panelnya.
+
+### Keamanan
+- Ikon itu membaca datanya dari soket yang hanya bisa dibuka oleh akun macOS Anda. Soketnya hanya bisa dibaca, dan tidak memuat kata sandi, token, atau isi `.env`. `SECURITY.md` menyebut apa saja isinya.
+- Aplikasi menu bar ikut di dalam paket rilis. Versi dan tanda tangannya diperiksa sebelum dipakai, dan aplikasi lain bernama MacPanel di folder Applications Anda tidak pernah ditimpa.
+
 ## 1.9.1 (29 Desember 2026)
 
 ### Baru

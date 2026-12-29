@@ -720,6 +720,29 @@ Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory l
 ## Cloudflare Tunnel (optional)
 `cloudflared` is installed from Homebrew through the Apps page. Nothing is open after that: public access is turned on per site in the **Public** tab, with a temporary address or a permanent address on your own domain (see the Websites chapter). The "Running" status means at least one tunnel is active. **Stop** closes all public access at once, including permanent addresses and the GitHub webhook, so each site has to be opened again afterwards. Removing the app also closes everything.
 
+## MacPanel in the menu bar
+A small icon at the top right of the Mac's screen, without opening a browser. It only appears on the Mac where MacPanel is installed, not on a phone or another computer that opens the panel.
+
+A new installation brings it, except with `./install.sh --no-menubar`. If you already had MacPanel, the Overview page offers it once. After that, the **Install** and **Remove** buttons are at the bottom of the **Apps** page, for admins. The app is in `~/Applications/MacPanel.app` and is updated together with MacPanel.
+
+| Next to the icon | Meaning |
+|---|---|
+| Nothing | Everything is running normally |
+| A number | How many things need attention |
+| `?` | The status is not known yet |
+| `!` | MacPanel is not responding |
+
+- **In the menu**: alerts, your sites and their status, MacPanel updates, memory, disk, and the last backup. Click a row to open its page in the panel, or the site.
+- **What it cannot do**: start or stop services and sites. Open the panel for that.
+- **Restart MacPanel** only appears when the panel did not respond to several checks in a row. Sites and databases are not restarted.
+- **Notifications on this Mac** are off until you turn them on; macOS then asks for permission. You get one message when a problem appears and one when it is over. If you refused the permission before, turn it on in System Settings > Notifications > MacPanel.
+- **Open at login** can be turned off in the menu. To open it yourself, open MacPanel from the Applications folder in your home folder.
+- **Language** follows macOS, or choose Indonesia or English.
+
+In Terminal: `macpanel app install menubar` and `macpanel app remove menubar`. Removing takes away the app, opening at login, and its settings.
+
+When MacPanel is built from source, this app is built on your Mac as well, with the Command Line Tools. If that fails, the panel keeps running and the message says why.
+
 ## Removing optional apps
 Removal requires re-verification and typing the app name. The app's user data is not deleted. Removing Docker also leaves its containers, images, and volumes in place, and they are used again if Docker is reinstalled; the removal result names the folder.
 
@@ -1295,7 +1318,29 @@ How to add a language is described in `CONTRIBUTING.md` in the MacPanel reposito
 
 `lab` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
 
-- The full list of commands and options: `lab --help` and `lab <command> --help`.
+## The `macpanel` command
+
+`macpanel` and `lab` are the same program. `macpanel` is its official name; `lab` is the old one, which still works and will be removed later. Every `lab` example in this guide also works with `macpanel`.
+
+```
+macpanel                     # version, whether the panel runs, the problems there are, and its address
+macpanel open [page]         # open the panel in the browser, for example macpanel open backup
+macpanel update              # show the new version, ask, then install it; --check only looks, --yes does not ask
+macpanel restart             # restart the panel; sites and databases are not touched
+macpanel logs [-f]           # the panel log; -f keeps showing new lines
+macpanel version
+macpanel help
+```
+
+- When the panel is down, `macpanel` still answers, names `macpanel restart`, and exits with code 1.
+- `macpanel restart` waits for the jobs of the panel that are running, 10 minutes at most.
+- These short commands use the language of macOS. To choose it yourself: `MACPANEL_LANG=id` or `MACPANEL_LANG=en`.
+- Nothing waits for an answer in a script: `macpanel update` without `--yes` only shows the versions and exits with code 1.
+- When your Mac already has a `macpanel` command from another program, the installer does not replace it and tells you. MacPanel's own is `~/MacPanel/server/scripts/macpanel`.
+
+## For all commands
+
+- The full list of commands and options: `macpanel --help` and `macpanel <command> --help`.
 - Version: `lab --version` names the version of the code in `~/MacPanel/server/panel`, and `~/MacPanel/server/panel/panel version` that of the panel program. They differ when new code was fetched but not installed yet.
 - Exit codes: 0 success, 1 failure, 2 invalid arguments, 3 partial success (for example when only some packages were updated, or a database is missing from the backup). Any other code also means failure, and the message says why.
 - Covered in other chapters: `lab proxy` in Apps and services; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, and `lab doh` in Proxy and Cloudflare WARP.
@@ -1319,7 +1364,7 @@ lab uninstall --level 1 --apply              # execute
 - Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), Homebrew itself, and toolchains (mise, go, node, composer).
 
 ### Level 1: the panel only
-- **Removed**: the panel LaunchAgent, the `panel.lab` site in nginx, the npm proxy, the daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs.
+- **Removed**: the panel LaunchAgent, the menu bar app, the `panel.lab` site in nginx, the npm proxy, the daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs.
 - **Stays**: your other sites, databases, apps, workers, cron jobs, logrotate, and port blocks. The nginx configuration, certificates, and `.lab` DNS are not removed, so sites are still served after nginx or the Mac restarts.
 - **Safeguards**: macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. If nginx rejects its configuration once the panel site is gone, that site is put back and the uninstall stops. A copy of the panel site is kept at `~/MacPanel/server/nginx/panel.conf.bak-<time>`.
 - **Installing the panel again**: run `./install.sh` from `~/MacPanel/server/panel`. The nginx configuration and the list of devices allowed to open the panel are used again. The 2FA encryption key is deleted too, so for every account with 2FA run `~/MacPanel/server/panel/panel user 2fa on <name>`.
@@ -1742,7 +1787,12 @@ Level 4 safeguards: remote access ends afterwards, so the command refuses to run
 ## The panel is not running
 The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer downloads the panel again (or builds it, when your code is not exactly a release), starts it, and then checks every piece. Your data and settings are not touched.
 
-To restart the panel only:
+To restart the panel only, choose **Restart MacPanel** in the menu bar icon, or in Terminal:
+```
+macpanel restart
+macpanel logs        # the reason, when the panel still does not respond
+```
+If that command does not exist (version 1.9.1 and older), use these two:
 ```
 launchctl bootout gui/$(id -u)/com.macminiops.panel
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.plist

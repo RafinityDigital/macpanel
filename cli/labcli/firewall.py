@@ -19,6 +19,8 @@ import sys
 import tempfile
 import time
 
+from labcli.core import PROG
+
 ANCHOR = "macminiops-block"
 ANCHOR_FILE = f"/etc/pf.anchors/{ANCHOR}"
 PORTS_FILE = "/etc/macminiops-pf.ports"
@@ -551,7 +553,7 @@ def firewall_cmd(a):
     if a.mode == "install" and getattr(a, "password_stdin", False):
         pw = read_password_stdin()
         if not check_sudo_password(pw):
-            print("lab: password sudo salah", file=sys.stderr)
+            print(f"{PROG}: password sudo salah", file=sys.stderr)
             return EXIT_BAD_PASSWORD
     run = Runner(dry=getattr(a, "dry_run", False), password=pw)
     try:
@@ -645,7 +647,7 @@ def firewall_cmd(a):
             print(f"OK: port {port} dibuka kembali.")
         return None
     except FirewallError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1
     finally:
         run.cleanup()

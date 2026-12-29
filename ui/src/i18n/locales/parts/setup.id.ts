@@ -7,6 +7,7 @@ const setup: Record<string, string> = {
   "audit.act.setup_card": "Kartu Mulai di sini",
   "audit.det.setup_card_off": "tutup",
   "audit.det.setup_card_on": "tampil",
+  "audit.act.menubar_offer": "Penawaran aplikasi menu bar",
 
   "setup.again": "Periksa lagi",
   "setup.checking": "Memeriksa…",

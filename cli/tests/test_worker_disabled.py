@@ -69,7 +69,7 @@ def test_enable_explains_what_is_missing_and_keeps_the_task(box, broken, capsys)
     saved(box, **broken)
     with pytest.raises(SystemExit):
         act("worker", "enable")
-    assert "lab:" in capsys.readouterr().err and list(worker.DISABLED.iterdir()) and not worker.AGENTS.exists()
+    assert "macpanel:" in capsys.readouterr().err and list(worker.DISABLED.iterdir()) and not worker.AGENTS.exists()
 
 
 def test_a_failed_start_keeps_the_task_and_its_script(box, monkeypatch):

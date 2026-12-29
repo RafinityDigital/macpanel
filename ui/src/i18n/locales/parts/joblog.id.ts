@@ -13,6 +13,7 @@ const joblog: Record<string, string> = {
   "joblog.already_installed": "{a} sudah terpasang",
   "joblog.already_installed_name": "sudah terpasang: {a}",
   "joblog.not_installed_name": "belum terpasang: {a}",
+  "joblog.menubar_build": "merakit aplikasi menu bar di Mac ini...",
   "joblog.retry": "percobaan {a} gagal, ulangi...",
   "joblog.retry_again": "percobaan {a} gagal, mengulang…",
   "joblog.retry_reason": "percobaan {a} gagal: {b}",

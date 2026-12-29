@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Update the golden snapshot of the `lab` help texts. Run it only when a change to the commands is intended, then review the diff."""
+"""Update the golden snapshot of the `macpanel` help texts. Run it only when a change to the commands is intended, then review the diff."""
 
 import json
 import os
 import sys
 from pathlib import Path
 
+os.environ["MACPANEL_LANG"] = "id"
 os.environ["COLUMNS"] = "100"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -38,6 +38,29 @@ Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar is
 ## Cloudflare Tunnel (opsional)
 `cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Setelah dipasang belum ada yang terbuka: akses publik dinyalakan per situs di tab **Publik**, dengan alamat sementara atau alamat tetap di domain Anda sendiri (lihat bab Website). Status "Berjalan" berarti ada tunnel aktif. **Hentikan** menutup semua akses publik sekaligus, termasuk alamat tetap dan webhook GitHub, jadi sesudahnya tiap situs perlu dibuka lagi. Menghapus aplikasi juga menutup semuanya.
 
+## MacPanel di menu bar
+Ikon kecil di kanan atas layar Mac, tanpa membuka browser. Ikonnya hanya muncul di Mac tempat MacPanel terpasang, bukan di ponsel atau komputer lain yang membuka panel.
+
+Pemasangan baru sudah membawanya, kecuali dengan `./install.sh --no-menubar`. Bila MacPanel sudah terpasang sebelumnya, halaman Ringkasan menawarkannya satu kali. Sesudah itu tombol **Pasang** dan **Hapus** ada di bagian bawah halaman **Aplikasi**, untuk admin. Aplikasinya ada di `~/Applications/MacPanel.app` dan ikut diperbarui bersama MacPanel.
+
+| Di samping ikon | Artinya |
+|---|---|
+| Tanpa tanda | Semua berjalan normal |
+| Angka | Jumlah hal yang perlu diperhatikan |
+| `?` | Keadaannya belum diketahui |
+| `!` | MacPanel tidak menjawab |
+
+- **Isi menu**: peringatan, daftar situs dan statusnya, pembaruan MacPanel, memori, disk, dan backup terakhir. Klik sebuah baris untuk membuka halamannya di panel, atau situsnya.
+- **Yang tidak bisa**: menyalakan atau mematikan layanan dan situs. Untuk itu buka panelnya.
+- **Jalankan ulang MacPanel** hanya tampil bila panel tidak menjawab pada beberapa pemeriksaan berturut-turut. Situs dan database tidak ikut dimulai ulang.
+- **Pemberitahuan di Mac ini** mati sampai Anda menyalakannya; saat itu macOS meminta izin. Anda mendapat satu pesan saat masalah muncul dan satu saat pulih. Bila izinnya pernah ditolak, nyalakan di System Settings > Notifications > MacPanel.
+- **Buka saat login** bisa dimatikan di menunya. Untuk membukanya sendiri, buka MacPanel dari folder Applications di folder rumah Anda.
+- **Bahasa** mengikuti macOS, atau pilih Indonesia atau English.
+
+Dari Terminal: `macpanel app install menubar` dan `macpanel app remove menubar`. Menghapus mengeluarkan aplikasi, jadwal buka saat login, dan pengaturannya.
+
+Bila MacPanel dirakit dari kode sumber, aplikasi ini ikut dirakit di Mac Anda dengan Command Line Tools. Bila gagal, panelnya tetap berjalan dan pesannya menyebut sebabnya.
+
 ## Menghapus aplikasi opsional
 Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna aplikasi tidak dihapus. Menghapus Docker juga menyisakan container, image, dan volumenya, dan dipakai lagi bila Docker dipasang ulang; foldernya disebut di hasil penghapusan.
 

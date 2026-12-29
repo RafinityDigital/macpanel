@@ -62,6 +62,18 @@ func alertText(lang, code string, args map[string]any, title, detail string) (st
 	return t, d
 }
 
+// HasLang: messages can be written in this language.
+func HasLang(lang string) bool { return pushTexts[lang] != nil }
+
+// Say writes an alert the way the phone messages do. recovered is the title of the message for when it is over.
+func Say(lang string, al Alert) (title, detail, recovered string) {
+	title, detail = alertText(lang, al.Code, al.Args, al.Title, al.Detail)
+	return title, detail, mustText(lang, "push.recovered.t", map[string]any{"title": title})
+}
+
+// SayRecovered: the body of that message.
+func SayRecovered(lang string) string { return mustText(lang, "push.recovered.d", nil) }
+
 type reason struct {
 	key   string
 	re    *regexp.Regexp

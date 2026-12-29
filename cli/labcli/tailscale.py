@@ -9,6 +9,7 @@ import os
 import sys
 from pathlib import Path
 
+from labcli.core import PROG
 from labcli.netcheck import tailscale_status
 from labcli.uninstall import BREW, TS_FORMULA, Runner, UninstallError, execute, step
 
@@ -176,12 +177,12 @@ def tailscale_cmd(a):
             print("\nINI HANYA RENCANA. Tambahkan --apply untuk menjalankan.")
         return 0
     if os.geteuid() == 0:
-        print("lab: jangan jalankan sebagai root; sudo dipanggil per langkah", file=sys.stderr)
+        print(f"{PROG}: jangan jalankan sebagai root; sudo dipanggil per langkah", file=sys.stderr)
         return 1
     try:
         return execute(env, plan, Runner())
     except UninstallError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1
 
 
@@ -190,7 +191,7 @@ def _service_cmd(a, env):
 
     plan = plan_service(env, a.tact)
     if not plan:
-        print("lab: " + (IN_APP if env.app else "Tailscale tidak terpasang lewat Homebrew. Pasang dulu: lab tailscale install"), file=sys.stderr)
+        print(f"{PROG}: " + (IN_APP if env.app else "Tailscale tidak terpasang lewat Homebrew. Pasang dulu: lab tailscale install"), file=sys.stderr)
         return 1
     cuts = a.tact in ("stop", "down")
     print(f"Rencana: {plan[0]['desc']}")
@@ -200,16 +201,16 @@ def _service_cmd(a, env):
         print("\nINI HANYA RENCANA. Tambahkan --apply untuk menjalankan.")
         return 0
     if os.geteuid() == 0:
-        print("lab: jangan jalankan sebagai root; sudo dipanggil per langkah", file=sys.stderr)
+        print(f"{PROG}: jangan jalankan sebagai root; sudo dipanggil per langkah", file=sys.stderr)
         return 1
     if cuts and remote_over_tailnet() and not a.allow_remote_cut:
         print(
-            "lab: sesi SSH ini lewat Tailscale; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
+            f"{PROG}: sesi SSH ini lewat Tailscale; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
             file=sys.stderr,
         )
         return 1
     try:
         return execute(env, plan, Runner())
     except UninstallError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1

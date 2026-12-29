@@ -5,7 +5,7 @@ import { setLang } from "../i18n";
 
 const svc = (id: string, label: string, group: string, over: object = {}) => ({ id, label, group, kind: "brew", version: "1", state: "running", installed: true, ctl: true, optional: false, desc: "", has_log: false, autostart: null, ...over });
 let services: object[];
-vi.mock("../api", () => ({ get: async () => ({ containers: [], sites: [] }), post: async () => ({}), errText: String, fmtTime: String }));
+vi.mock("../api", () => ({ get: async () => ({ containers: [], sites: [] }), post: async () => ({}), getRole: () => "operator", errText: String, fmtTime: String }));
 vi.mock("../data", async (orig) => ({ ...(await orig<typeof import("../data")>()), useServices: () => ({ data: { services }, error: "", loading: false, reload: async () => {} }) }));
 
 import Apps from "./Apps";

@@ -26,6 +26,7 @@ from pathlib import Path
 
 from labcli import mihomo, proxyacct, warp, warpfull
 from labcli import proxysrc as P
+from labcli.core import PROG
 
 SRC = Path(__file__).with_name("tunroot")
 DIR = Path("/Library/MacPanelTun")
@@ -633,7 +634,7 @@ def root_cmd(a, run=subprocess.run):
     if a.password_stdin:
         pw = read_password_stdin()
         if not check_sudo_password(pw):
-            print("lab: password sudo salah", file=sys.stderr)
+            print(f"{PROG}: password sudo salah", file=sys.stderr)
             return EXIT_BAD_PASSWORD
     on = _was_on(a.act)
     remote = on and warpfull.tailscale_online()
@@ -693,5 +694,5 @@ def tun_cmd(a):
                 print("PERINGATAN: rute atau DNS Mac berbeda dari sebelum dinyalakan; periksa jaringan Anda")
         return 0
     except warp.WarpError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1

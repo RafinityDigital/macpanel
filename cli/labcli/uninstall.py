@@ -35,6 +35,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from labcli.core import PROG
+
 BREW = "/opt/homebrew"
 PANEL_AGENTS = [
     "com.macminiops.panel",
@@ -49,6 +51,7 @@ PANEL_AGENTS = [
     "com.macminiops.doh",
     "com.macminiops.mihomo",
     "com.macminiops.public-domain",
+    "com.macminiops.menubar",
 ]
 PROXY_PREFIX = "com.macminiops.proxy."  # one agent per proxy connection (Tor, custom proxy, leftovers of an old version)
 # Used by sites and databases that keep running at level 1: dns-local answers *.lab for this Mac; logrotate keeps the logs of nginx, PHP-FPM, databases, and
@@ -64,6 +67,8 @@ APP_AGENTS = [
     "com.macminiops.logrotate",
 ]
 KEEP_AGENTS = ["com.macminiops.hermes-dashboard"]
+MENUBAR_APP = "Applications/MacPanel.app"
+MENUBAR_FILES = (".config/macminiops/menubar.json", ".config/macminiops/menubar-offered", "Library/Preferences/com.macminiops.menubar.plist")
 # The agents that carry this Mac's internet while the proxy or encrypted DNS is on: they must not be removed before those settings are put back.
 NET_AGENTS = {"com.macminiops.warp-guard", "com.macminiops.warp-full", "com.macminiops.doh-guard", "com.macminiops.doh", "com.macminiops.mihomo"}
 
@@ -224,6 +229,7 @@ class Env:
         own_tunnel=False,
         dns_lock=None,
         domain="",
+        menubar=False,
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -241,6 +247,7 @@ class Env:
         self.db_dirs, self.undumped = list(db_dirs), list(undumped)  # database data folders that exist; among them the ones that never go into a backup
         self.strangers = list(strangers)  # things in ~/MacPanel that the panel did not make
         self.domain = domain  # the domain of the fixed public addresses
+        self.menubar = menubar  # ~/Applications/MacPanel.app is ours
         self.own_tunnel = own_tunnel  # cloudflared is also used by a tunnel that you made yourself
         self.dns_lock = dns_lock  # locked dnsmasq: {"dir": its folder, "plain": apply.sh arguments without encrypted DNS, empty when it is off}
 
@@ -317,7 +324,7 @@ def panel_conf(mp):
 
 def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS), libexec=Path("/usr/local/libexec"), tun=TUN_DIR):
     """Components outside the package lists: firewall helper, pf blocks, internet path, tunnels, workers, resolvers. Read-only."""
-    from labcli import dbver, dnslock
+    from labcli import dbver, dnslock, menubar
     from labcli.core import active_tlds
 
     la, cfg = home / "Library/LaunchAgents", home / ".config/macminiops"
@@ -345,6 +352,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
         "tun": os.path.lexists(tun),
         "dns_lock": dnslock.removal(doh.get("own", ())),
         "panel_site": panel_conf(mp).exists(),
+        "menubar": menubar.owner(home / MENUBAR_APP) == "ours",
     }
 
 
@@ -365,7 +373,7 @@ def detect(home=None, mp=None):
         services.add("dnsmasq")
     ngx = brew / "etc/nginx/nginx.conf"
     nginx_link = ngx.is_symlink() and str(mp) in os.readlink(ngx)
-    links = [p for p in (brew / "bin/lab", brew / "bin/panelctl") if p.is_symlink() and str(mp) in os.readlink(p)]
+    links = [p for p in (brew / "bin/lab", brew / "bin/macpanel", brew / "bin/panelctl") if p.is_symlink() and str(mp) in os.readlink(p)]
     caroot = None
     try:
         r = subprocess.run([str(brew / "bin/mkcert"), "-CAROOT"], capture_output=True, text=True, timeout=10)
@@ -396,6 +404,8 @@ def allowed_roots(env):
         h / ".cache/macpanel",
         h / "Library/LaunchAgents",
         h / "Library/Logs",
+        h / MENUBAR_APP,
+        *(h / f for f in MENUBAR_FILES),
         env.brew / "var",
         env.brew / "bin",
         env.brew / "etc/nginx/nginx.conf",
@@ -486,6 +496,10 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         conf, main = str(panel_conf(env.mp)), str(env.mp / "server/nginx/nginx.conf")
         P.append(step(1, "L1 persiapan", "panel_site", "hapus situs panel dari nginx; situs lain tetap dilayani", path=conf, conf=main, strict=level == 1))
     agent_steps([*PANEL_AGENTS, *sorted(a for a in env.agents if a.startswith(PROXY_PREFIX))], 1, "L1 panel")
+    if env.menubar:
+        P.append(step(1, "L1 panel", "rm", "hapus aplikasi menu bar", path=str(env.home / MENUBAR_APP)))
+        for f in MENUBAR_FILES:
+            P.append(step(1, "L1 panel", "rm", "hapus pengaturan aplikasi menu bar", path=str(env.home / f), missing_ok=True))
     if env.doh_snippet:
         P.append(step(1, "L1 panel", "rm", "hapus terusan DNS terenkripsi dari dnsmasq", path=str(env.brew / "etc/dnsmasq.d/macminiops-doh.conf"), missing_ok=True))
         if "dnsmasq" in env.services:
@@ -1040,14 +1054,14 @@ def uninstall_cmd(a):
                 raise UninstallError("jangan jalankan sebagai root; sudo dipanggil per langkah")
             plan = build_plan(env, a.level, a.backup_dir, a.with_docker_tools)
     except UninstallError as e:
-        print("lab:", T(str(e)), file=sys.stderr)
+        print(f"{PROG}:", T(str(e)), file=sys.stderr)
         return 1
     print_plan(plan, a.level, env=env, with_docker=a.with_docker_tools)
     if not a.apply:
         print("\n" + T("INI HANYA RENCANA. Tidak ada yang diubah. Tambahkan --apply untuk menjalankan."))
         return 0
     if a.level != 4 and env.tun:
-        print(f"lab: {T(tun_blocker())}.", file=sys.stderr)
+        print(f"{PROG}: {T(tun_blocker())}.", file=sys.stderr)
         return 1
     if a.level == 3 and not a.with_docker_tools and sys.stdin.isatty() and any(f in env.formulas for f in DOCKER_FORMULAS):
         if input("\n" + T("Hapus juga alat Docker (colima, docker, docker-compose, lima)? [y/N] ")).strip().lower() == "y":
@@ -1056,14 +1070,14 @@ def uninstall_cmd(a):
     if a.level in (3, 4):
         what = "MENGHAPUS SEMUANYA" if a.level == 3 else "MENGHAPUS TAILSCALE (akses jarak jauh berakhir)"
         if a.confirm_host != hostname() and not (sys.stdin.isatty() and input("\n" + T(f"Ketik nama mesin ({hostname()}) untuk {what}: ")).strip() == hostname()):
-            print("lab:", T("nama mesin tidak cocok; dibatalkan."), file=sys.stderr)
+            print(f"{PROG}:", T("nama mesin tidak cocok; dibatalkan."), file=sys.stderr)
             return 1
     elif not a.yes:
         if not sys.stdin.isatty() or input("\n" + T("Ketik 'uninstall' untuk melanjutkan: ")).strip() != "uninstall":
-            print("lab:", T("dibatalkan."), file=sys.stderr)
+            print(f"{PROG}:", T("dibatalkan."), file=sys.stderr)
             return 1
     if any(s["op"] == "sudo" for s in plan):
         if subprocess.run(["/usr/bin/sudo", "-v"]).returncode:
-            print("lab:", T("sudo gagal; jalankan dari terminal Anda sendiri."), file=sys.stderr)
+            print(f"{PROG}:", T("sudo gagal; jalankan dari terminal Anda sendiri."), file=sys.stderr)
             return 1
     return execute(env, plan)

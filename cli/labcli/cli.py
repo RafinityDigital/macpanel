@@ -1,4 +1,4 @@
-"""Command table of `lab`: one parser for all modules, then a dispatch to the function of each domain.
+"""Command table of `macpanel` (and of `lab`, its old name): one parser for all modules, then a dispatch to the function of each domain.
 
 The form of the commands (arguments, choices, help texts) is kept identical to the old CLI by the golden tests in tests/cli.
 To add a command: write its function in the domain module, register the parser in the matching reg_* function, add it to HANDLERS.
@@ -9,13 +9,13 @@ import json
 import sys
 from pathlib import Path
 
-from labcli import selfupdate
+from labcli import panelcmd, selfupdate
 from labcli.apache import apache
 from labcli.autoupdate import auto_cmd
 from labcli.backup import backup
 from labcli.clean import clean_cmd, mem_cmd
 from labcli.composer import composer
-from labcli.core import PHPS
+from labcli.core import PHPS, PROG, both
 from labcli.db import cmd_active, cmd_create, cmd_drop, cmd_dump, cmd_list, cmd_restore, cmd_sizes
 from labcli.dbcfg import dbcfg
 from labcli.dbcore import ENGINES
@@ -59,6 +59,7 @@ from labcli.laravelsetup import ENGINES as LARAVEL_ENGINES
 from labcli.laravelsetup import run as laravel_setup
 from labcli.nginx import nginx
 from labcli.pages import OWN_CODES
+from labcli.panelcmd import open_page, restart, short_help, show_logs, show_status, show_version
 from labcli.php import php
 from labcli.phpdefault import php_default
 from labcli.pkg import pkg_cmd
@@ -393,7 +394,10 @@ def reg_sys(top):
         q = r.add_parser(x)
         q.add_argument("tool")
         q.add_argument("version")
-    u = top.add_parser("update").add_subparsers(dest="act", required=True)
+    up = top.add_parser("update", help=both("perbarui MacPanel; dengan kata di belakangnya: paket dan aplikasi lain", "update MacPanel; with a word after it: packages and other apps"))
+    up.add_argument("--check", dest="only_check", action="store_true", help=both("hanya memeriksa versi baru MacPanel", "only look for a new version of MacPanel"))
+    up.add_argument("--yes", dest="sure", action="store_true", help=both("pasang tanpa bertanya", "install it without a question"))
+    u = up.add_subparsers(dest="act")
     q = u.add_parser("check")
     q.add_argument("--json", action="store_true", help="keluaran JSON terstruktur (dipakai panel)")
     q = u.add_parser("plan", help="rencana lengkap sebelum apply: yang diminta, dependent yang ikut, pin dilepas sementara, layanan di-restart")
@@ -918,9 +922,10 @@ class ShowVersion(argparse.Action):
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(prog="lab")
+    ap = argparse.ArgumentParser(prog=PROG)
     ap.add_argument("--version", action=ShowVersion, help="nomor versi, lalu selesai")
     top = ap.add_subparsers(dest="mod", required=True)
+    panelcmd.reg(top)
     reg_db(top)
     reg_worker(top)
     reg_laravel(top)
@@ -974,7 +979,24 @@ def run_docker(a):
     {"container": cmd_container, "image": cmd_image, "compose": cmd_compose}[a.cmd](a)
 
 
+def update_panel(a):
+    rc = panelcmd.update(a)
+    if rc is None:  # wanted: the same path as `update apply panel` and the button in the panel
+        rc = apply(build_parser().parse_args(["update", "apply", "panel"]))
+    return rc
+
+
+def only_for_the_panel(a):
+    build_parser().error(both(f"--check dan --yes hanya untuk update tanpa '{a.act}'", f"--check and --yes are only for update without '{a.act}'"))
+
+
 HANDLERS = {
+    "status": show_status,
+    "open": open_page,
+    "restart": restart,
+    "logs": show_logs,
+    "version": show_version,
+    "help": short_help,
     "db": lambda a: a.f(a),
     "worker": lambda a: run("worker", a),
     "job": lambda a: run("job", a),
@@ -994,7 +1016,11 @@ HANDLERS = {
     "service": service,
     "app": app,
     "pkg": pkg_cmd,
-    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory, "auto": auto_cmd, "panel": selfupdate.show}.get(a.act, apply)(a),
+    "update": lambda a: (
+        only_for_the_panel
+        if a.act and (a.only_check or a.sure)
+        else {None: update_panel, "check": check, "pin": apply_pin, "plan": plan, "inventory": inventory, "auto": auto_cmd, "panel": selfupdate.show}.get(a.act, apply)
+    )(a),
     "ext": ext_cmd,
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),
     "composer": composer,
@@ -1024,7 +1050,9 @@ HANDLERS = {
 
 
 def main():
-    a = build_parser().parse_args()
+    if PROG == "lab":
+        panelcmd.old_name_note()
+    a = build_parser().parse_args(sys.argv[1:] or ["status"])
     rc = HANDLERS[a.mod](a)
     # The exit code must reflect a failure: scripts and the panel read it. A handler that returns no number = success.
     if isinstance(rc, int) and not isinstance(rc, bool) and rc:

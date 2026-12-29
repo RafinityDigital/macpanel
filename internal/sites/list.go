@@ -165,6 +165,20 @@ func ListSiteRows(a *core.App) []SiteRow {
 	return rows
 }
 
+// LastRows: every site with the result of its last check, without a new one. seen is false for a site that has not been checked yet.
+func LastRows(a *core.App) (rows []SiteRow, seen map[string]bool) {
+	rows, seen = siteRows(a), map[string]bool{}
+	c := core.Local[probeCache](a, "probes")
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range rows {
+		if p, ok := c.last[rows[i].Host]; ok {
+			rows[i].HTTP, rows[i].MS, seen[rows[i].Name] = p.code, p.ms, true
+		}
+	}
+	return rows, seen
+}
+
 // siteRows: every site, by name, without a check.
 func siteRows(a *core.App) []SiteRow {
 	base := listSites(a)

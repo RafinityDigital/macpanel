@@ -33,11 +33,16 @@ func autoAlert(h *updates.AutoHold) []Alert {
 
 // panelNews: a new version of MacPanel is waiting. The version is part of the ID, so that a later one shows as new to somebody who has read this one. Local: worth
 // a line in the panel, not a message on the phone.
+const panelNewsCode = "panel.update"
+
+// IsPanelNews: this alert only says that a new version of MacPanel is waiting.
+func (x Alert) IsPanelNews() bool { return x.Code == panelNewsCode }
+
 func panelNews(to string) []Alert {
 	if to == "" {
 		return nil
 	}
-	return []Alert{coded(Alert{ID: "panel-update-" + to, Level: "warn", Title: "MacPanel " + to + " tersedia", Detail: "Pasang dari halaman Pembaruan. Situs dan database tetap berjalan.", Link: "#/pembaruan/macpanel", Local: true}, "panel.update", map[string]any{"version": to})}
+	return []Alert{coded(Alert{ID: "panel-update-" + to, Level: "warn", Title: "MacPanel " + to + " tersedia", Detail: "Pasang dari halaman Pembaruan. Situs dan database tetap berjalan.", Link: "#/pembaruan/macpanel", Local: true}, panelNewsCode, map[string]any{"version": to})}
 }
 
 func namesOf(lang string, in []updates.AutoItem, max int) string {

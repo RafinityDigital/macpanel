@@ -46,6 +46,8 @@ EN = {
     "salinannya: {p}": "copy saved: {p}",
     "lepas tautan nginx.conf ke ~/MacPanel": "remove the nginx.conf link to ~/MacPanel",
     "pulihkan nginx.conf bawaan Homebrew (bila ada)": "restore the default Homebrew nginx.conf (if present)",
+    "hapus aplikasi menu bar": "delete the menu bar app",
+    "hapus pengaturan aplikasi menu bar": "delete the settings of the menu bar app",
     "hapus cache proxy npm": "delete the npm proxy cache",
     "hapus log {n}": "delete log {n}",
     "hentikan {w}": "stop {w}",

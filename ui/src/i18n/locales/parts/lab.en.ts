@@ -457,6 +457,8 @@ const lab: Record<string, string> = {
   "lab.larasetup.sqlite_outside": "the SQLite file in .env is outside the project folder; create it yourself first",
   "lab.larasetup.stopped": "stopped at step '{a}'. Finished steps are not repeated: fix the cause, then run it again",
   "lab.mihomo.certificate_option_must_ask_verify": "the certificate option must be ask, verify, or insecure",
+  "lab.menubar.foreign": "{a} belongs to another app, so it was not touched. Move or rename it first, then try again",
+  "lab.menubar.not_built": "the menu bar app could not be built. The panel works as before. Update the Command Line Tools (xcode-select --install), then try again. The builder says:",
   "lab.netcheck.tailscale_found": "tailscale not found",
   "lab.netcheck.tailscale_status_failed_returned_unknown": "tailscale status failed or returned unknown output",
   "lab.netcheck.tailscale_not_running": "the Tailscale service is not running",

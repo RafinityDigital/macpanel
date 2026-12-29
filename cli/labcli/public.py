@@ -32,7 +32,7 @@ from pathlib import Path
 from labcli import launchd
 from labcli import publicdomain as D
 from labcli import publictunnel as T
-from labcli.core import HOME, LABBIN, OPS, PROTECTED, SITES, UID, die, sh
+from labcli.core import HOME, LABBIN, OPS, PROG, PROTECTED, SITES, UID, die, sh
 from labcli.nginx import GUARD, GUARD_SERVER, NGINX_CONF, nginx_test
 from labcli.nginx import LABEL as SITE_LABEL
 from labcli.publictunnel import METRICS_RE, ready
@@ -542,7 +542,7 @@ def rebuilt(name, port, https_only=None):
         if waits:
             print(f"alamat tetap {name} ditutup selama situsnya dijeda")
         else:
-            print(f"akses publik {name} ditutup: {why.getvalue().removeprefix('lab: ').strip()}")
+            print(f"akses publik {name} ditutup: {why.getvalue().removeprefix(PROG + ': ').strip()}")
         return None
 
 

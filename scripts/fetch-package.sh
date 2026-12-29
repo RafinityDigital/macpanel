@@ -2,7 +2,7 @@
 # Get the finished build of a release, so that nothing has to be built on this Mac. Used by install.sh and by the update from the panel.
 #
 #   fetch-package.sh --which     print the version whose package belongs to this commit, such as v1.9.0. Reads only this clone, never the network.
-#   fetch-package.sh <folder>    download that package, check it, and create <folder> with panel, fwhelper and ui/dist. <folder> must not exist yet.
+#   fetch-package.sh <folder>    download that package, check it, and create <folder> with panel, fwhelper, ui/dist and MacPanel.app. <folder> must not exist yet.
 #
 # Exit codes:
 #    0  done
@@ -23,7 +23,8 @@ RELEASE='^v[0-9]+\.[0-9]+\.[0-9]+$'
 URL='^(https://[A-Za-z0-9.-]+|http://(127\.0\.0\.1|localhost))(:[0-9]{1,5})?(/[A-Za-z0-9._/-]*)?$'
 GITHUB='^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$'
 PART='[A-Za-z0-9_-][A-Za-z0-9._-]*'  # never starts with a dot, so ".." cannot be part of a path
-NAMES="^(COMMIT|LICENSE|THIRD-PARTY\.txt|panel|fwhelper|ui/(dist/(($PART/)*($PART)?)?)?)\$"
+APP='MacPanel\.app/(Contents/(Info\.plist|MacOS/(MacPanel)?|Resources/(AppIcon\.icns)?|_CodeSignature/(CodeResources)?)?)?'
+NAMES="^(COMMIT|LICENSE|THIRD-PARTY\.txt|panel|fwhelper|ui/(dist/(($PART/)*($PART)?)?)?|$APP)\$"
 
 end() { echo "$2" >&2; exit "$1"; }
 
@@ -103,5 +104,14 @@ HEAD="$(/usr/bin/git rev-parse HEAD)"
 SAYS="$(MACPANEL_LANG=en "$NEW/panel" version 2>&1)" || end 22 "the program in $FILE does not start: $SAYS"
 IS="^MacPanel ${V//./\\.} \(commit ([0-9a-f]{7,40})[,)]"
 { [[ "$SAYS" =~ $IS ]] && [[ "$HEAD" == "${BASH_REMATCH[1]}"* ]]; } || end 22 "the program in $FILE says it is something else: $SAYS"
+# The menu bar app is in the packages from v1.10.0 on; a package without it is whole too.
+if [ -e "$NEW/MacPanel.app" ]; then
+  A="$NEW/MacPanel.app"
+  key() { /usr/bin/plutil -extract "$1" raw -o - "$A/Contents/Info.plist" 2>/dev/null || true; }
+  { [ -x "$A/Contents/MacOS/MacPanel" ] && [ "$(key CFBundleIdentifier)" = com.macminiops.menubar ]; } || end 22 "the menu bar app in $FILE is not complete"
+  [ "$(key MacPanelVersion)" = "$V" ] || end 22 "the menu bar app in $FILE says it is something else: $(key MacPanelVersion)"
+  [ "$(/usr/bin/lipo -archs "$A/Contents/MacOS/MacPanel" 2>/dev/null || true)" = arm64 ] || end 22 "the menu bar app in $FILE is not made for Apple Silicon"
+  /usr/bin/codesign --verify --strict "$A" 2>/dev/null || end 22 "the signature of the menu bar app in $FILE is wrong"
+fi
 mv "$NEW" "$OUT"
 echo "the package of $V passed every check"

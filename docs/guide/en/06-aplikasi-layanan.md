@@ -38,6 +38,29 @@ Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory l
 ## Cloudflare Tunnel (optional)
 `cloudflared` is installed from Homebrew through the Apps page. Nothing is open after that: public access is turned on per site in the **Public** tab, with a temporary address or a permanent address on your own domain (see the Websites chapter). The "Running" status means at least one tunnel is active. **Stop** closes all public access at once, including permanent addresses and the GitHub webhook, so each site has to be opened again afterwards. Removing the app also closes everything.
 
+## MacPanel in the menu bar
+A small icon at the top right of the Mac's screen, without opening a browser. It only appears on the Mac where MacPanel is installed, not on a phone or another computer that opens the panel.
+
+A new installation brings it, except with `./install.sh --no-menubar`. If you already had MacPanel, the Overview page offers it once. After that, the **Install** and **Remove** buttons are at the bottom of the **Apps** page, for admins. The app is in `~/Applications/MacPanel.app` and is updated together with MacPanel.
+
+| Next to the icon | Meaning |
+|---|---|
+| Nothing | Everything is running normally |
+| A number | How many things need attention |
+| `?` | The status is not known yet |
+| `!` | MacPanel is not responding |
+
+- **In the menu**: alerts, your sites and their status, MacPanel updates, memory, disk, and the last backup. Click a row to open its page in the panel, or the site.
+- **What it cannot do**: start or stop services and sites. Open the panel for that.
+- **Restart MacPanel** only appears when the panel did not respond to several checks in a row. Sites and databases are not restarted.
+- **Notifications on this Mac** are off until you turn them on; macOS then asks for permission. You get one message when a problem appears and one when it is over. If you refused the permission before, turn it on in System Settings > Notifications > MacPanel.
+- **Open at login** can be turned off in the menu. To open it yourself, open MacPanel from the Applications folder in your home folder.
+- **Language** follows macOS, or choose Indonesia or English.
+
+In Terminal: `macpanel app install menubar` and `macpanel app remove menubar`. Removing takes away the app, opening at login, and its settings.
+
+When MacPanel is built from source, this app is built on your Mac as well, with the Command Line Tools. If that fails, the panel keeps running and the message says why.
+
 ## Removing optional apps
 Removal requires re-verification and typing the app name. The app's user data is not deleted. Removing Docker also leaves its containers, images, and volumes in place, and they are used again if Docker is reinstalled; the removal result names the folder.
 

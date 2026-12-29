@@ -12,7 +12,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from pkgbox import PANEL, REPO, Page, cut, endless, entry, package
+from pkgbox import PANEL, REPO, Page, cut, endless, entry, menubar, package
 from test_panel_channel import commit, git
 
 V = "v1.2.3"
@@ -54,6 +54,37 @@ def test_a_good_package_is_handed_over(box):
     assert time.time() - (box.out / "panel").stat().st_mtime < 60, "the panel shows this as the time of the installation"
     assert sorted(p.name for p in box.tmp.iterdir()) == ["a clone", "the package"]
     assert box.run() == 2, "never into a folder that exists"
+
+
+@pytest.mark.macos
+def test_the_menu_bar_app_is_handed_over_whole(box):
+    box.page.put(V, package(V, box.commit, *menubar(V)))
+    assert box.run() == 0, box.said
+    app = box.out / "MacPanel.app"
+    assert os.access(app / "Contents/MacOS/MacPanel", os.X_OK) and subprocess.run(["/usr/bin/codesign", "--verify", "--strict", app]).returncode == 0
+
+
+BAD_APP = {
+    "another version": (lambda: menubar("v1.2.2"), "says it is something else: v1.2.2"),
+    "another program": (lambda: menubar(V, ident="com.example.x"), "is not complete"),
+    "for Intel": (lambda: menubar(V, arch="x86_64"), "not made for Apple Silicon"),
+    "changed after it was signed": (lambda: menubar(V, spoil=True), "signature of the menu bar app"),
+    "without its program": (lambda: [e for e in menubar(V) if not e[0].name.endswith("MacOS/MacPanel")], "is not complete"),
+    "something more in it": (lambda: [*menubar(V), entry("MacPanel.app/Contents/Resources/x")], "does not belong there"),
+    "a link in it": (
+        lambda: [e for e in menubar(V) if not e[0].name.endswith("MacOS/MacPanel")] + [entry("MacPanel.app/Contents/MacOS/MacPanel", kind=tarfile.SYMTYPE, link="/bin/ls")],
+        "a link or a special file",
+    ),
+}
+
+
+@pytest.mark.macos
+@pytest.mark.parametrize("what", BAD_APP)
+def test_a_wrong_menu_bar_app_is_refused(box, what):
+    make, why = BAD_APP[what]
+    box.page.put(V, package(V, box.commit, *make()))
+    assert box.run() == 22 and why in box.said, box.said
+    nothing_left(box)
 
 
 def test_which_never_uses_the_network(box):
@@ -217,6 +248,17 @@ def test_a_package_is_only_made_from_committed_code(tmp_path):
     assert r.returncode == 1 and "not committed" in r.stderr
     for v in ("1.2.3", "v1.2", "v1.2.3-rc1", "v1.2.3-dirty", ""):
         assert run(v, "out").returncode == 2, v
+
+
+def test_a_package_is_not_made_without_the_menu_bar_app(tmp_path):
+    """On Linux, where the package of a release is made, a forgotten app must not give a package without it."""
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "bin").mkdir()
+    shutil.copy2(REPO / "scripts/package.sh", tmp_path / "scripts")
+    (tmp_path / "bin/uname").write_text("#!/bin/bash\necho Linux\n")
+    (tmp_path / "bin/uname").chmod(0o755)
+    r = subprocess.run(["/bin/bash", "scripts/package.sh", V, "out"], cwd=tmp_path, capture_output=True, text=True, env={"PATH": f"{tmp_path}/bin:/usr/bin:/bin"})
+    assert r.returncode == 2 and "third argument" in r.stderr
 
 
 @pytest.mark.parametrize("brew", [False, True])

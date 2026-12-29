@@ -10,6 +10,7 @@ import pytest
 
 CLI_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(CLI_DIR))
+os.environ["MACPANEL_LANG"] = "id"  # the short commands would follow the language of this Mac
 os.environ["COLUMNS"] = "100"  # fixed width so that argparse's help text is deterministic
 
 LIVE = os.environ.get("MACPANEL_LIVE") == "1"
@@ -18,7 +19,7 @@ MACOS = sys.platform == "darwin"
 # The paths in `lab` point at the real home folder, so one forgotten patch makes a test overwrite the services, settings, or sites of whoever runs it. This hook
 # sees every write of this process, also those inside libraries. Child processes are not covered: tests that start one give it its own HOME.
 _HOME = Path.home()
-_REAL = tuple(f"{p}/" for p in (_HOME / "Library/LaunchAgents", _HOME / ".config/macminiops", _HOME / ".ssh", _HOME / "MacPanel", "/opt/homebrew/etc", "/opt/homebrew/var"))
+_REAL = tuple(f"{p}/" for p in (_HOME / "Library/LaunchAgents", _HOME / ".config/macminiops", _HOME / ".ssh", _HOME / "MacPanel", _HOME / "Applications", "/opt/homebrew/etc", "/opt/homebrew/var"))
 _OWN = f"{CLI_DIR.parent}/"
 _WRITE = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
 _CHANGES = {"os.remove": 1, "os.rmdir": 1, "os.mkdir": 1, "os.chmod": 1, "os.truncate": 1, "os.rename": 2, "os.link": 2, "os.symlink": 2, "sqlite3.connect": 1}
@@ -94,7 +95,7 @@ def err_code():
     exact, pats = _err_index()
 
     def code(msg):
-        msg = msg.strip().removeprefix("lab: ")
+        msg = re.sub(r"^(lab|macpanel): ", "", msg.strip())
         if msg in exact:
             return exact[msg], {}
         for _n, c, rx, names in pats:

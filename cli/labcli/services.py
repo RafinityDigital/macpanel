@@ -10,7 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import dbver, dnslock, launchd, pkglock, preflight
+from labcli import dbver, dnslock, launchd, menubar, pkglock, preflight
 from labcli.core import BREW, HOME, OPS, ROOT, UID, die, formula, phps, sh, stream, tail_file, tld
 from labcli.site import SITES_DIR
 
@@ -758,10 +758,15 @@ def app(a):
         for r in snapshot():
             if r["optional"]:
                 print(f"{r['id']:12}{'terpasang' if r['installed'] else 'belum':10}{r['version']}")
+        here = menubar.owner(menubar.APP) == "ours"
+        print(f"{'menubar':12}{'terpasang' if here else 'belum':10}{menubar.info(menubar.APP).get('MacPanelVersion', '') if here else ''}")
         return
+    if a.id == "menubar":  # an app of this Mac, not a service: no state, port or log
+        with pkglock.hold(f"app {a.act} menubar"):
+            return menubar.app(a.act)
     c = opt.get(a.id)
     if not c:
-        die(f"aplikasi '{a.id}' tidak ada di katalog (opsional: {', '.join(opt)})")
+        die(f"aplikasi '{a.id}' tidak ada di katalog (opsional: {', '.join([*opt, 'menubar'])})")
     if c["id"] == "9router":
         nr_install() if a.act == "install" else nr_remove()
         return

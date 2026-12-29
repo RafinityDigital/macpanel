@@ -10,7 +10,12 @@
 ## Panel tidak berjalan
 Cara termudah: jalankan lagi `./install.sh --yes` dari `~/MacPanel/server/panel`. Pemasang mengunduh lagi panelnya (atau merakitnya, bila kode Anda tidak tepat sebuah rilis), menjalankannya, lalu memeriksa tiap bagian. Data dan pengaturan Anda tidak disentuh.
 
-Untuk memulai ulang panel saja:
+Untuk memulai ulang panel saja, pilih **Jalankan ulang MacPanel** di ikon menu bar, atau di Terminal:
+```
+macpanel restart
+macpanel logs        # sebabnya, bila panel tetap tidak menjawab
+```
+Bila perintah itu tidak ada (versi 1.9.1 ke bawah), pakai dua perintah ini:
 ```
 launchctl bootout gui/$(id -u)/com.macminiops.panel
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.macminiops.panel.plist

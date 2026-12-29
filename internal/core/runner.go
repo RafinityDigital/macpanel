@@ -90,7 +90,7 @@ var StopGrace = 30 * time.Second
 
 func (a *App) labCmd(ctx context.Context, args []string, stdin string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, a.LabBin, args...)
-	cmd.Env = []string{"PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + a.Home, "MACPANEL_HOME=" + a.Root, "LANG=en_US.UTF-8"}
+	cmd.Env = []string{"PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + a.Home, "MACPANEL_HOME=" + a.Root, "LANG=en_US.UTF-8", "MACPANEL_LANG=id"} // id: what the UI translates from
 	cmd.Dir = a.Home
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

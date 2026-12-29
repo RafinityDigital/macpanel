@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from labcli import launchd
-from labcli.core import ENV, HOME, ROOT, active_tlds
+from labcli.core import ENV, HOME, PROG, ROOT, active_tlds
 
 APP = "/Applications/Cloudflare WARP.app"
 CLI_CANDIDATES = ("/usr/local/bin/warp-cli", "/opt/homebrew/bin/warp-cli", APP + "/Contents/Resources/warp-cli")
@@ -1044,7 +1044,7 @@ def warp_cmd(a):
             return _install_cmd(a)
         return 0
     except WarpError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1
 
 
@@ -1055,7 +1055,7 @@ def _install_cmd(a):
     if getattr(a, "password_stdin", False):
         pw = read_password_stdin()
         if not check_sudo_password(pw):
-            print("lab: password sudo salah", file=sys.stderr)
+            print(f"{PROG}: password sudo salah", file=sys.stderr)
             return EXIT_BAD_PASSWORD
     runner = Runner(dry=getattr(a, "dry_run", False), password=pw)
     try:

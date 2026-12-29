@@ -22,6 +22,7 @@ var layer = map[string]int{
 	"internal/core":    2,
 	// domain: layer 3 (everything that is not listed here)
 	"internal/overview": 4, // aggregator: may read several domains
+	"internal/menubar":  4, // the same, for the menu bar app
 	"internal/server":   5, // composition root: wires all domains together
 	"cmd/panel":         6,
 	"cmd/genapi":        6, // generates the API specification from the route table

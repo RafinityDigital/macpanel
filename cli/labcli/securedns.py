@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 from labcli import dnslock, launchd
-from labcli.core import ENV, HOME, ROOT, tld
+from labcli.core import ENV, HOME, PROG, ROOT, tld
 
 
 class DohError(Exception):
@@ -684,7 +684,7 @@ def doh_cmd(a):
         if getattr(a, "password_stdin", False):
             pw = read_password_stdin()
             if not check_sudo_password(pw):
-                print("lab: password sudo salah", file=sys.stderr)
+                print(f"{PROG}: password sudo salah", file=sys.stderr)
                 return EXIT_BAD_PASSWORD
         runner = Runner(dry=getattr(a, "dry_run", False), password=pw)
         try:
@@ -702,5 +702,5 @@ def doh_cmd(a):
             runner.cleanup()
         return 0
     except DohError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1

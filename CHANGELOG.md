@@ -2,6 +2,27 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.10.0 (29 December 2026)
+
+### New
+- **MacPanel in the menu bar.** A small icon at the top right of the Mac's screen shows whether everything is running, without opening a browser. Its menu has the alerts, your sites, MacPanel updates, memory, disk and the last backup, and each row opens its page in the panel.
+- When the panel does not respond, the menu offers **Restart MacPanel**, the log and the troubleshooting guide. It cannot start or stop services or sites.
+- **Notifications on this Mac**, off until you turn them on in the menu: one message when a problem appears and one when it is over.
+- A new installation brings the icon; `./install.sh --no-menubar` leaves it out. If you already have MacPanel, the Overview page offers it once, and nothing is installed until you press **Install**. After that, the Apps page has the buttons to install and remove it.
+- **The command `macpanel`.** Without anything after it, it shows the version, whether the panel runs and the problems there are. `macpanel open`, `macpanel restart` and `macpanel logs` do what they say.
+- `macpanel update` shows the new version, asks, and installs it the same way as the button in the panel. `--check` only looks and `--yes` does not ask.
+- In Terminal: `macpanel app install menubar` and `macpanel app remove menubar`.
+
+### Changed
+- `macpanel` is now the name of the command that was called `lab`. Every command works under both names, such as `macpanel site list`. `lab` will be removed in a later version, and says so when you type it.
+- Help texts and errors name the command you typed.
+- `lab` without anything after it shows the status instead of an error.
+- `lab uninstall` removes the menu bar app together with the panel.
+
+### Security
+- The icon reads its data from a socket that only your macOS account can open. It only reads, and it holds no password, token or `.env` content. `SECURITY.md` says what is in it.
+- The menu bar app is part of the package of a release. Its version and signature are checked before it is used, and another app named MacPanel in your Applications folder is never replaced.
+
 ## 1.9.1 (29 December 2026)
 
 ### New

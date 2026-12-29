@@ -225,7 +225,7 @@ var noStepUp = map[string]string{
 	"/api/auth/login": "masuk", "/api/auth/totp": "masuk", "/api/auth/logout": "keluar", "/api/auth/stepup": "verifikasi itu sendiri",
 	"/api/me/2fa/enable": "didahului setup yang meminta kata sandi", "/api/me/2fa/disable": "meminta kata sandi dan kode sekaligus",
 	"/api/me/tokens/revoke": "mengurangi akses", "/api/me/devices/revoke": "mengurangi akses", "/api/me/lang": "tampilan", "/api/me/profile": "tampilan",
-	"/api/settings": "nama dan tema", "/api/setup/card": "tampilan", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
+	"/api/settings": "nama dan tema", "/api/setup/card": "tampilan", "/api/menubar/offer": "tampilan", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
 	"/api/repos/mute": "pengingat saja", "/api/pkgs/audit/mute": "pengingat saja", "/api/pkgs/audit/auto": "pemeriksaan yang hanya membaca",
 
 	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses",

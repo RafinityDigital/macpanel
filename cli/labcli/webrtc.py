@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 from labcli import proxysrc as P
+from labcli.core import PROG
 
 STATE = P.HOME / ".config" / "macminiops" / "webrtc.json"
 APPS = {
@@ -150,8 +151,8 @@ def webrtc_cmd(a):
             print("OK: pengaturan WebRTC Firefox dikembalikan; buka ulang Firefox")
         return 0
     except P.SourceError as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1
     except subprocess.TimeoutExpired:
-        print("lab: gagal membaca pengaturan browser", file=sys.stderr)
+        print(f"{PROG}: gagal membaca pengaturan browser", file=sys.stderr)
         return 1

@@ -65,6 +65,7 @@ export type GetPath =
   | "/api/me/sessions"
   | "/api/me/tokens"
   | "/api/mem"
+  | "/api/menubar"
   | "/api/metrics"
   | "/api/netmon"
   | "/api/notify"
@@ -254,6 +255,7 @@ export type PostPath =
   | "/api/me/sessions/revoke-others"
   | "/api/me/tokens"
   | "/api/me/tokens/revoke"
+  | "/api/menubar/offer"
   | "/api/notify"
   | "/api/notify/telegram"
   | "/api/notify/telegram/chats"
@@ -420,6 +422,8 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "GET /api/me/tokens",
   "POST /api/me/tokens",
   "POST /api/me/tokens/revoke",
+  "GET /api/menubar",
+  "POST /api/menubar/offer",
   "GET /api/notify",
   "POST /api/notify",
   "POST /api/notify/telegram",

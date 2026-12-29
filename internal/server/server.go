@@ -23,6 +23,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/firewall"
 	"github.com/RafinityDigital/macpanel/internal/hardware"
 	"github.com/RafinityDigital/macpanel/internal/jobs"
+	"github.com/RafinityDigital/macpanel/internal/menubar"
 	"github.com/RafinityDigital/macpanel/internal/netmon"
 	"github.com/RafinityDigital/macpanel/internal/overview"
 	"github.com/RafinityDigital/macpanel/internal/panelaccess"
@@ -350,6 +351,8 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/services/{id}/autostart", Level: core.Full, H: services.ServiceAutostart},
 		{Method: "POST", Path: "/api/services/{id}/{action}", Level: core.Full, H: services.ServiceAction},
 		{Method: "GET", Path: "/api/services/{id}/logs", Level: core.Full, H: services.ServiceLogs},
+		{Method: "GET", Path: "/api/menubar", Level: core.Full, H: menubar.Get},
+		{Method: "POST", Path: "/api/menubar/offer", Level: core.Full, H: menubar.CloseOffer},
 		{Method: "POST", Path: "/api/apps/{id}/install", Level: core.Full, H: services.AppInstall},
 		{Method: "POST", Path: "/api/apps/{id}/remove", Level: core.Full, H: services.AppRemove},
 		{Method: "POST", Path: "/api/sites/{name}/{action}", Level: core.Full, H: sites.SiteToggle},

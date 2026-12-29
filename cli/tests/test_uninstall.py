@@ -117,6 +117,38 @@ def test_levels_are_nested_and_protect_hermes(tmp_path):
     assert not any(s["op"] == "rm" and s["path"] == str(env.mp) for s in U.build_plan(env, 2))
 
 
+def test_the_menu_bar_app_goes_with_the_panel_but_only_ours(tmp_path):
+    env = make_env(tmp_path, menubar=True)
+    app = env.home / U.MENUBAR_APP
+    (app / "Contents").mkdir(parents=True)
+    own = [env.home / f for f in U.MENUBAR_FILES]
+    for f in own:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("x")
+    other = app.with_name("Other.app")
+    other.mkdir()
+    assert U.execute(env, U.build_plan(env, 1), Rec(), io.StringIO()) == 0
+    assert not app.exists() and not any(f.exists() for f in own) and other.exists()
+    assert not (env.home / "Library/LaunchAgents/com.macminiops.menubar.plist").exists()
+    with pytest.raises(U.UninstallError):
+        U.guard_path(env, env.home / "Applications")
+    with pytest.raises(U.UninstallError):
+        U.guard_path(env, other)
+    theirs = make_env(tmp_path / "b")  # detect() found an app that is not ours, or none
+    assert U.MENUBAR_APP not in json.dumps(U.build_plan(theirs, 3, str(tmp_path / "out")))
+
+
+def test_detect_knows_our_menu_bar_app(tmp_path):
+    import plistlib
+
+    app = tmp_path / U.MENUBAR_APP / "Contents"
+    app.mkdir(parents=True)
+    look = lambda: U.detect_extra(tmp_path, tmp_path / "MacPanel", tmp_path / "brew", set(), tmp_path / "etc", tmp_path / "d", tmp_path / "l", tmp_path / "t")["menubar"]
+    for ident, ours in (("com.example.x", False), ("com.macminiops.menubar", True)):
+        (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": ident}))
+        assert look() is ours
+
+
 def test_level3_requires_safe_backup_dir(tmp_path):
     env = make_env(tmp_path)
     with pytest.raises(U.UninstallError, match="wajib"):
@@ -276,6 +308,7 @@ def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
         leftovers=["a.bak"],
         colima_data=True,
         panel_site=True,
+        menubar=True,
     )
     for level in (1, 2, 3, 4):
         plan = U.build_plan(env, level, str(tmp_path / "o"))

@@ -10,6 +10,7 @@ vi.mock("../api", () => ({
       ? { services: [svc("nginx"), svc("httpd")] }
       : { updates: [up("gh", "tool"), up("uv", "tool"), up("nss", "lib"), up("krb5", "lib"), up("protobuf", "lib", { major: true, skip: "major" })], pins: [], errors: [], checked: 0 },
   post: async () => ({}),
+  getRole: () => "operator",
   errText: String,
   fmtTime: String,
 }));

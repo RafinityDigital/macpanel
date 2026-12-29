@@ -11,6 +11,7 @@ cmd/fwhelper         the firewall root helper, a separate process from the panel
 internal/testenv     test utilities (a test app and a fake `lab`)                     (layer 6)
 internal/server      composition root: route table, NewApp, Handler                   (layer 5)
 internal/overview    aggregator: alerts from several domains                          (layer 4)
+internal/menubar     aggregator: the read-only socket of the menu bar app             (layer 4)
 internal/<domain>    handlers and logic of one domain                                 (layer 3)
 internal/core        App, middleware, sessions, the `lab` runner, shared validators   (layer 2)
 internal/store       the ONLY place with SQL (SQLite): schema, migrations, queries    (layer 1)
@@ -111,7 +112,15 @@ GET /api/audit?limit=25&cursor=<next>&q=<text>
 - **Logs.** `features/logs/LogView.tsx` is the only log viewer (filter, number of lines, follow, copy, download; the contents are always text). A new log uses it by passing a function `load(n)`; `usage.test.tsx` refuses a second viewer. Logs whose file is in a project folder are read through `internal/sites/logs.go`: file names from a fixed list, opened through `os.Root`, at most 1 MB from the end.
 - **UI tests.** `vitest` with `jsdom` and Testing Library for interactive components (`*.test.tsx` starts with `// @vitest-environment jsdom`); pure logic stays in the node environment.
 
-## The `lab` CLI (Python)
+## The menu bar app (Swift)
+
+`menubar/Sources` is AppKit without other libraries, built by `scripts/build-menubar.sh` with `swiftc`. `Menu.swift` turns the state into the menu as plain data, and `Watch.swift`, `Links.swift`, `Notices.swift` and `Local.swift` hold the rules; `App.swift` only draws and clicks. So everything but `App.swift` is tested without a screen: `cli/tests/test_menubar_app.py` builds the app, runs `menubar/Tests/main.swift`, and reads the menus of `MacPanel --dump-menu <file.json> --lang id|en`.
+
+The data comes from `internal/menubar`, which only reads caches that the panel fills anyway. `menubar/Tests/summary.json` is checked on both sides, so a field cannot change on one of them alone. The app is installed by `cli/labcli/menubar.py`.
+
+## The `macpanel` CLI (Python)
+
+`macpanel` and its old name `lab` are links to the same file, `cli/lab`. The name in help and errors follows the name that was called. The panel and the schedules call `lab` and look for the prefix `lab: `, and versions before 1.10.0 call `server/scripts/lab` while they update themselves, so that file has to stay. The rest of this chapter says `lab`.
 
 ```
 cli/lab              thin entry point (puts cli/ on sys.path and calls labcli.cli.main)
@@ -131,6 +140,7 @@ cli/labcli/
   backup*.py restore*.py setup.py preflight.py uninstall*.py   backup, restore, reinstall, checks before an install, uninstall
   update*.py autoupdate.py pkg*.py dockerupdate.py        updates of Homebrew packages, runtimes, npm and Docker apps
   selfupdate.py updater/                                  MacPanel updates itself; `updater/run.py` runs outside the panel
+  panelcmd.py menubar.py                                  the short commands (status, open, restart, logs, update); installing the menu bar app
   clean*.py memswap.py volumes.py volscan.py drives.py    disk and memory
   docker*.py catalogsrc.py dockerapps/                    Docker and the app catalog
   warp.py warpfull.py mihomo.py proxy*.py appproxy.py tun.py webrtc.py securedns.py   proxy and encrypted DNS

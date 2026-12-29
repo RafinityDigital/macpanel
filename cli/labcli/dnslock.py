@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from labcli.core import ENV, active_tlds
+from labcli.core import ENV, PROG, active_tlds
 
 SRC = Path(__file__).with_name("dnsroot")
 DIR = Path("/Library/MacPanelDNS")
@@ -500,7 +500,7 @@ def dns_cmd(a):
         if a.password_stdin:
             pw = read_password_stdin()
             if not check_sudo_password(pw):
-                print("lab: password sudo salah", file=sys.stderr)
+                print(f"{PROG}: password sudo salah", file=sys.stderr)
                 return EXIT_BAD_PASSWORD
         runner = Runner(dry=getattr(a, "dry_run", False), out=sys.stdout, password=pw)
         with stoppable():
@@ -521,5 +521,5 @@ def dns_cmd(a):
                 print("OK: dnsmasq kembali memakai layanan dan berkas Homebrew")
         return 0
     except (LockError, FirewallError) as e:
-        print("lab:", e, file=sys.stderr)
+        print(f"{PROG}:", e, file=sys.stderr)
         return 1

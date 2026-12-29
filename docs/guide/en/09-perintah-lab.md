@@ -2,7 +2,29 @@
 
 `lab` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
 
-- The full list of commands and options: `lab --help` and `lab <command> --help`.
+## The `macpanel` command
+
+`macpanel` and `lab` are the same program. `macpanel` is its official name; `lab` is the old one, which still works and will be removed later. Every `lab` example in this guide also works with `macpanel`.
+
+```
+macpanel                     # version, whether the panel runs, the problems there are, and its address
+macpanel open [page]         # open the panel in the browser, for example macpanel open backup
+macpanel update              # show the new version, ask, then install it; --check only looks, --yes does not ask
+macpanel restart             # restart the panel; sites and databases are not touched
+macpanel logs [-f]           # the panel log; -f keeps showing new lines
+macpanel version
+macpanel help
+```
+
+- When the panel is down, `macpanel` still answers, names `macpanel restart`, and exits with code 1.
+- `macpanel restart` waits for the jobs of the panel that are running, 10 minutes at most.
+- These short commands use the language of macOS. To choose it yourself: `MACPANEL_LANG=id` or `MACPANEL_LANG=en`.
+- Nothing waits for an answer in a script: `macpanel update` without `--yes` only shows the versions and exits with code 1.
+- When your Mac already has a `macpanel` command from another program, the installer does not replace it and tells you. MacPanel's own is `~/MacPanel/server/scripts/macpanel`.
+
+## For all commands
+
+- The full list of commands and options: `macpanel --help` and `macpanel <command> --help`.
 - Version: `lab --version` names the version of the code in `~/MacPanel/server/panel`, and `~/MacPanel/server/panel/panel version` that of the panel program. They differ when new code was fetched but not installed yet.
 - Exit codes: 0 success, 1 failure, 2 invalid arguments, 3 partial success (for example when only some packages were updated, or a database is missing from the backup). Any other code also means failure, and the message says why.
 - Covered in other chapters: `lab proxy` in Apps and services; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, and `lab doh` in Proxy and Cloudflare WARP.
@@ -26,7 +48,7 @@ lab uninstall --level 1 --apply              # execute
 - Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), Homebrew itself, and toolchains (mise, go, node, composer).
 
 ### Level 1: the panel only
-- **Removed**: the panel LaunchAgent, the `panel.lab` site in nginx, the npm proxy, the daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs.
+- **Removed**: the panel LaunchAgent, the menu bar app, the `panel.lab` site in nginx, the npm proxy, the daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs.
 - **Stays**: your other sites, databases, apps, workers, cron jobs, logrotate, and port blocks. The nginx configuration, certificates, and `.lab` DNS are not removed, so sites are still served after nginx or the Mac restarts.
 - **Safeguards**: macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. If nginx rejects its configuration once the panel site is gone, that site is put back and the uninstall stops. A copy of the panel site is kept at `~/MacPanel/server/nginx/panel.conf.bak-<time>`.
 - **Installing the panel again**: run `./install.sh` from `~/MacPanel/server/panel`. The nginx configuration and the list of devices allowed to open the panel are used again. The 2FA encryption key is deleted too, so for every account with 2FA run `~/MacPanel/server/panel/panel user 2fa on <name>`.

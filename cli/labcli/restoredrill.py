@@ -22,7 +22,7 @@ from labcli import backupidx as idx
 from labcli import dbswitch as sw
 from labcli import restorebox as box
 from labcli import restoreplan as plan
-from labcli.core import HOME, ROOT
+from labcli.core import HOME, PROG, ROOT
 from labcli.restoredb import load_dump
 from labcli.setup import SetupError, reason, t
 
@@ -232,5 +232,5 @@ def cmd(a):
     try:
         return run(a)
     except (SetupError, sw.SwitchError, OSError) as e:
-        print("lab:", reason(e), file=sys.stderr)
+        print(f"{PROG}:", reason(e), file=sys.stderr)
         return 1

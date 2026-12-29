@@ -10,6 +10,7 @@ import { Card, Chip, Mark, State, usePoll } from "../ui";
 import HealthCard from "../features/hardware/HealthCard";
 import MemBreakdown from "../features/overview/MemBreakdown";
 import { CpuDetail, MemTop, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
+import MenubarOffer from "../features/menubar/MenubarOffer";
 import StartCard from "../features/setup/StartCard";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
@@ -129,6 +130,7 @@ export default function Overview() {
     <>
       {hero}
       <StartCard />
+      <MenubarOffer />
       <nav aria-label={t("ov.quick")}>
         <ScrollRow className="qa" role="list" activeKey="" prevLabel={t("ov.quick.prev")} nextLabel={t("ov.quick.next")}>
           {tiles.map((tile) => (

@@ -8,6 +8,7 @@ ui/node_modules
 .DS_Store
 __pycache__/
 /fwhelper
+/MacPanel.app
 .coverage
 *.pyc
 .env

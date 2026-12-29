@@ -2,7 +2,8 @@
 
   lab setup check            check every part that the panel needs; exits 1 when the panel cannot be used
   lab setup agents           backup and log rotation schedules (an old install.sh never installed them)
-  lab setup upgrade          release changes outside the panel binary: nginx timeout of the panel site, schedules through the panel, missed backup catch-up
+  lab setup upgrade          release changes outside the panel binary: nginx timeout of the panel site, schedules through the panel, missed backup catch-up,
+                             the menu bar app where it is installed
   lab setup certs            recreate site certificates whose files are missing (e.g. sites from a backup)
   lab setup workers          put back the workers and cron that `lab uninstall --level 2` saved
   lab setup plan PART        before installing one part: download size, disk space, port, and what is in the way; read-only
@@ -29,9 +30,9 @@ import time
 from collections import deque
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd, pkglock, preflight, public, undo, waf, worker
+from labcli import backup, backupcatch, dbver, launchd, menubar, pkglock, preflight, public, undo, waf, worker
 from labcli import dbswitch as sw
-from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROTECTED, ROOT, SITES, UID, phps, sh, stream, tld
+from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROG, PROTECTED, ROOT, SITES, UID, phps, sh, stream, tld
 from labcli.core import formula as php_formula
 from labcli.dbcore import CRED, write_env_file
 from labcli.preflight import port_open
@@ -279,6 +280,12 @@ def upgrade():
     if backup.BK_PLIST.exists():  # without a backup schedule there is nothing to catch up on
         ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
     refresh_panel_jobs()
+    why = menubar.refresh()
+    if why:
+        print(
+            "PERINGATAN: "
+            + t(f"aplikasi menu bar tetap versi lama (ulangi: macpanel app install menubar): {why}", f"the menu bar app stays at its old version (try again: macpanel app install menubar): {why}")
+        )
     why = waf.install()
     if why:
         print("PERINGATAN: " + t(f"statistik dan WAF situs belum bisa dipasang: {why}", f"site statistics and WAF could not be set up: {why}"))
@@ -956,10 +963,10 @@ def setup_cmd(a):
                 raise SetupError(t(f"pekerjaan paket lain sedang berjalan ({who}); coba lagi setelah selesai", f"another package job is running ({who}); try again after it finishes"))
             parts[a.act]()
     except (SetupError, sw.SwitchError, OSError) as e:
-        print("lab:", " ".join(halted(reason(e)).split()), file=sys.stderr)  # one line, because the panel shows only the line that starts with "lab:"
+        print(f"{PROG}:", " ".join(halted(reason(e)).split()), file=sys.stderr)  # one line, because the panel shows only the line that starts with "lab:"
         return 1
     except SystemExit:
         if AT:
-            print("lab:", halted(t("dihentikan sebelum selesai", "it was stopped before it finished")), file=sys.stderr)
+            print(f"{PROG}:", halted(t("dihentikan sebelum selesai", "it was stopped before it finished")), file=sys.stderr)
         raise
     return 0

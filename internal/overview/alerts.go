@@ -350,6 +350,14 @@ func CurrentAlerts(a *core.App) ([]Alert, time.Time) {
 	return nonNil(al.cache), al.at
 }
 
+// KnownAlerts returns what CurrentAlerts last computed and when, without computing anything: the menu bar app must not wait. A zero time = nothing yet.
+func KnownAlerts(a *core.App) ([]Alert, time.Time) {
+	al := core.Local[alState](a, "alerts")
+	al.mu.Lock()
+	defer al.mu.Unlock()
+	return nonNil(al.cache), al.at
+}
+
 // warmAlerts computes the alerts WITHOUT holding the lock, then stores them. Requests that arrive meanwhile get the previous result (still under AlertsTTL)
 // without waiting.
 func warmAlerts(a *core.App) {

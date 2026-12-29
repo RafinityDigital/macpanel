@@ -33,7 +33,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from labcli.core import HOME, die
+from labcli.core import HOME, PROG, die
 
 DISKS = HOME / ".colima/_lima/_disks"
 LINK = DISKS / "colima"
@@ -220,7 +220,7 @@ def _svc(act):
         return ""
     except SystemExit:
         why = out.getvalue().strip().splitlines()
-        return f"gagal {act} Docker: " + (why[-1].removeprefix("lab: ") if why else "tanpa keterangan")
+        return f"gagal {act} Docker: " + (why[-1].removeprefix(f"{PROG}: ") if why else "tanpa keterangan")
     except (OSError, subprocess.SubprocessError) as e:
         return f"gagal {act} Docker: {e}"
 

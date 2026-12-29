@@ -138,6 +138,9 @@ func NewPanelVersion(a *core.App) string {
 	return n.to
 }
 
+// NewsKnown: somebody has looked for a new version since the panel started.
+func NewsKnown(a *core.App) bool { return newsAt(a) != 0 }
+
 // noteNews takes over what the Updates page has just read, so that the bell and the page agree.
 func noteNews(a *core.App, c Check) {
 	to := ""

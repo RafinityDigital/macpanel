@@ -9,6 +9,7 @@ import { LogDialog } from "../features/logs/LogView";
 import { splitLog } from "../features/logs/model";
 import { useBusy, useJobActive } from "../features/manage/busy";
 import { PageNote } from "../features/manage/PageNote";
+import MenubarCard from "../features/menubar/MenubarCard";
 import InstallDialog from "../features/setup/InstallDialog";
 import { InstallButton } from "../features/setup/Missing";
 import { PART_OF_SVC, useAfterInstall, type Part } from "../features/setup/model";
@@ -161,6 +162,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
         ))}
         <p className="small muted">{t("apps.note")}</p>
       </State>
+      <MenubarCard />
 
       {confirm && (
         <ConfirmDialog
