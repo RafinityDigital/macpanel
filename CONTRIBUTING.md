@@ -24,7 +24,7 @@ make hooks        # optional: run quick checks before each commit (needs `pre-co
 2. New logic has a test, and for security-relevant code you broke it on purpose once to confirm a test fails (mutation check).
 3. UI: all text goes through `t()` (`ui/src/i18n`), every input has a `placeholder`, light and dark themes work, touch targets are at least 44 px, no layout overflow at 1280 / 390 / 320 px.
 4. If the OpenAPI surface, the server error catalog (`internal/core/errtexts.go`) or the alert texts (`alert.*` and `push.*` in `ui/src/i18n/locales/parts/`) changed: `make gen-api`. For a new server error, also add the English text in `ui/src/i18n/locales/parts/err.en.ts`. If `docs/guide/` changed: `make usage`. `cli/tests/test_docs.py` checks that links resolve and that `lab` commands in the guide exist.
-5. Note user-visible changes in `CHANGELOG.md`.
+5. Note user-visible changes in `CHANGELOG.md` (English) and `CHANGELOG.id.md` (Indonesian): the same sections with the same number of items. The panel shows both, and a test compares them.
 
 ## Adding a language
 Copy `ui/src/i18n/locales/id.ts` to `locales/<code>.ts` and the `*.id.ts` files in `locales/parts/` to `*.<code>.ts`, translate the values (keep keys and `{placeholders}`), and register one line in `LOCALES` in `ui/src/i18n/index.ts`. `i18n.test.ts` checks every language has the same keys and placeholders. Keys ending in `.one` are the singular form where a language distinguishes it.

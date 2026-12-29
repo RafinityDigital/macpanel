@@ -632,6 +632,12 @@ def read_version(repo, ref="", timeout=10):
     return r.stdout.strip() if r.returncode == 0 else "dev"
 
 
+def release_branch(git):
+    """The branch that this clone follows: `stable` for users, `main` for developers. git: runs a git command in the clone."""
+    up = git("rev-parse", "--abbrev-ref", "@{upstream}").stdout.strip()
+    return up if up.startswith("origin/") else "origin/main"
+
+
 def fetch_panel(repo, url="", timeout=25):
     """(installed version, latest version, number of commits between them), or None when it is not a git repo or the fetch fails.
 
@@ -647,8 +653,7 @@ def fetch_panel(repo, url="", timeout=25):
     try:
         if git("fetch", "-q", "origin").returncode != 0:
             return None
-        up = git("rev-parse", "--abbrev-ref", "@{upstream}").stdout.strip()
-        up = up if up.startswith("origin/") else "origin/main"  # the cloned branch: `stable` for users, `main` for developers
+        up = release_branch(git)
         running = fetch_version(url) if url else ""
         name = running.removesuffix("-dirty")
         known = RELEASE.match(name) and git("rev-parse", "-q", "--verify", name + "^{commit}").returncode == 0

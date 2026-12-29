@@ -120,6 +120,7 @@ cli/labcli/
   cli.py             the ONLY table of commands: build_parser() and HANDLERS
   db*.py             databases, users and privileges, server settings, switching the engine version
   site.py nginx.py apache.py public.py domain.py          sites, public access, the local domain suffix
+  publicdomain.py publictunnel.py nameservers.py          permanent public addresses: the domain at Cloudflare, its one tunnel, public DNS
   siteroots.py sitesrc.py detect.py                       folder and PHP of each site, where a site comes from (folder, Git), detecting the kind of project
   php*.py ext.py ini.py composer.py runtime.py            PHP and runtimes
   deploy.py install.py projects.py laravel.py             deploy, quick install, app projects

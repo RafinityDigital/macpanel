@@ -35,6 +35,7 @@ EN = {
     "pastikan proxy dan DNS sistem tidak lagi menunjuk ke layanan yang akan dilepas": "make sure the system proxy and DNS no longer point to services about to be removed",
     "kembalikan pengaturan WebRTC Firefox": "restore the Firefox WebRTC setting",
     "tutup alamat publik sementara situs {n}": "close the temporary public address of site {n}",
+    "tutup alamat tetap di domain {d}, lalu hapus catatan DNS, tunnel, dan kredensialnya": "close the fixed addresses under {d}, then delete their DNS records, the tunnel, and its credentials",
     "hentikan LaunchAgent {a}": "stop LaunchAgent {a}",
     "hapus {f}": "delete {f}",
     "hapus terusan DNS terenkripsi dari dnsmasq": "delete the encrypted DNS forwarding from dnsmasq",

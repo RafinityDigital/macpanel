@@ -14,8 +14,8 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Public access per site (Cloudflare Quick Tunnel through `lab public`). All core security logic is in lab (a loopback listener per site, the deny
-// list, the time limit); the panel side adds the confirmation, the step-up and the Activity record.
+// Public access per site (Cloudflare Quick Tunnel through `lab public`; publicdomain.go has the addresses that stay). All core security logic is in lab (a
+// loopback listener per site, the deny list, the time limit); the panel side adds the confirmation, the step-up and the Activity record.
 
 var publicURLRE = regexp.MustCompile(`^https://[a-z0-9-]+\.trycloudflare\.com$`)
 
@@ -28,25 +28,35 @@ type publicTunnel struct {
 	SecondsLeft int64  `json:"seconds_left"`
 	Forever     bool   `json:"forever"`    // no time limit
 	Adjustable  bool   `json:"adjustable"` // the time limit can be changed while it is open
+	Kind        string `json:"kind"`       // temp = a random address of Cloudflare, fixed = a name on the domain of the owner
+	Host        string `json:"host"`       // that name, for fixed
 }
 
 type publicStatus struct {
-	Installed  bool           `json:"installed"`
-	TTLDefault int            `json:"ttl_default"`
-	TTLMin     int            `json:"ttl_min"`
-	TTLMax     int            `json:"ttl_max"`
-	Tunnels    []publicTunnel `json:"tunnels"`
+	Installed  bool              `json:"installed"`
+	TTLDefault int               `json:"ttl_default"`
+	TTLMin     int               `json:"ttl_min"`
+	TTLMax     int               `json:"ttl_max"`
+	Tunnels    []publicTunnel    `json:"tunnels"`
+	Domain     core.PublicDomain `json:"domain"`
 }
 
 func readPublic(a *core.App) (publicStatus, bool) {
-	var st publicStatus
-	res := a.RunLabTimeout([]string{"public", "status", "--json"}, "", 30*time.Second)
-	if res.Code != 0 || json.Unmarshal([]byte(res.Out), &st) != nil {
-		return st, false
+	var l core.Lenient[publicStatus]
+	if _, ok := a.LabData([]string{"public", "status", "--json"}, 30*time.Second, &l); !ok {
+		return l.V, false
 	}
+	st := l.V
+	st.Domain.Clean()
 	for i := range st.Tunnels { // values from lab are limited once more on the panel side
-		if !publicURLRE.MatchString(st.Tunnels[i].URL) {
-			st.Tunnels[i].URL = ""
+		t := &st.Tunnels[i]
+		if t.Kind != "fixed" {
+			t.Kind, t.Host = "temp", ""
+		} else if !core.HostLabelRE.MatchString(t.Host) {
+			t.Host = ""
+		}
+		if t.Kind == "temp" && !publicURLRE.MatchString(t.URL) || t.Kind == "fixed" && (t.Host == "" || t.URL != "https://"+t.Host+"."+st.Domain.Domain) {
+			t.URL = ""
 		}
 	}
 	return st, true
@@ -69,7 +79,8 @@ func PublicGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 		}
 	}
 	core.WriteJSON(w, 200, map[string]any{"installed": st.Installed, "ttl_default": st.TTLDefault, "ttl_min": st.TTLMin,
-		"ttl_max": st.TTLMax, "tunnel": mine, "active_total": len(st.Tunnels)})
+		"ttl_max": st.TTLMax, "tunnel": mine, "active_total": len(st.Tunnels), "waf": wafMode(a, name),
+		"domain": map[string]any{"domain": st.Domain.Domain, "state": st.Domain.State, "leftover": st.Domain.Leftover}})
 }
 
 func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -140,10 +151,12 @@ func PublicTime(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	a.Record(w, ss, a.ClientIP(r), "public_time", detail, a.Mutate([]string{"public", "ttl", name, ttl}, ""))
 }
 
-// OpenSite: a site that is open to the internet without a time limit. URL is empty while its tunnel is being connected.
+// OpenSite: a site that is open to the internet without a time limit, at a random address or at one that stays. URL is empty while its tunnel is being connected.
 type OpenSite struct {
 	Name, URL string
 	Started   int64 // when the user opened it; a tunnel that starts again keeps this
+	Fixed     bool  // an address that stays, on the domain of the owner
+	Paused    bool  // its site is paused: the address answers 404 until the site is resumed
 }
 
 // OpenForever reads the state files of lab: often enough called to be worth no process of its own.
@@ -154,17 +167,20 @@ func OpenForever(a *core.App) []OpenSite {
 		name := strings.TrimSuffix(filepath.Base(f), ".json")
 		b, err := os.ReadFile(f)
 		var st struct {
+			Kind    string `json:"kind"`
 			URL     string `json:"url"`
 			Started int64  `json:"started"`
 			Expires *int64 `json:"expires"`
+			Paused  bool   `json:"paused"`
 		}
 		if err != nil || !core.SiteRE.MatchString(name) || json.Unmarshal(b, &st) != nil || st.Expires == nil || *st.Expires != 0 {
 			continue
 		}
-		if !publicURLRE.MatchString(st.URL) {
+		fixed := st.Kind == "fixed"
+		if !publicURLRE.MatchString(st.URL) && (!fixed || !fixedURL(st.URL)) {
 			st.URL = ""
 		}
-		out = append(out, OpenSite{name, st.URL, st.Started})
+		out = append(out, OpenSite{Name: name, URL: st.URL, Started: st.Started, Fixed: fixed, Paused: fixed && st.Paused})
 	}
 	return out
 }

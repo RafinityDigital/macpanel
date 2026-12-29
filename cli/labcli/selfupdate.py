@@ -70,7 +70,42 @@ def news():
     return dict(ok=p is not None, version=p[0] if p else "", latest=p[1] if p else "", behind=p[2] if p else 0)
 
 
+NOTES = {"id": "CHANGELOG.id.md", "en": "CHANGELOG.md"}  # same as changelogs in internal/updates/changelog.go
+NOTES_MAX = 1 << 20
+
+
+def notes():
+    """The release notes at the newest version that a check has fetched. Only reads the clone, because the panel asks for it when a page opens."""
+    commit = version = ""
+    if updatecheck.own_repo(REPO):
+        commit = out("rev-parse", "-q", "--verify", updatecheck.release_branch(git) + "^{commit}")
+    if commit:
+        version = updatecheck.read_version(REPO, commit)
+    if version in ("", "dev"):
+        return dict(ok=False, version="", checked=0, url="", notes={})
+    texts = {}
+    for lang, name in NOTES.items():
+        size = out("cat-file", "-s", f"{commit}:{name}")
+        if size.isdigit() and int(size) <= NOTES_MAX:
+            r = subprocess.run(["/usr/bin/git", "-C", str(REPO), "show", f"{commit}:{name}"], capture_output=True, timeout=60)
+            if r.returncode == 0:
+                texts[lang] = r.stdout.decode("utf-8", "replace")
+    return dict(ok=True, version=version, checked=last_fetch(), url=notes_url(version), notes=texts)
+
+
+def last_fetch():
+    """When git last fetched something, 0 when that is unknown: a fetch that fails leaves an empty file behind."""
+    try:
+        f = (REPO / out("rev-parse", "--git-path", "FETCH_HEAD")).stat()
+        return int(f.st_mtime) if f.st_size else 0
+    except OSError:
+        return 0
+
+
 def show(a):
+    if getattr(a, "notes", False):
+        print(json.dumps(notes()))
+        return
     n = news()
     if a.json:
         print(json.dumps(n))

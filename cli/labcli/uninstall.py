@@ -48,6 +48,7 @@ PANEL_AGENTS = [
     "com.macminiops.doh-guard",
     "com.macminiops.doh",
     "com.macminiops.mihomo",
+    "com.macminiops.public-domain",
 ]
 PROXY_PREFIX = "com.macminiops.proxy."  # one agent per proxy connection (Tor, custom proxy, leftovers of an old version)
 # Used by sites and databases that keep running at level 1: dns-local answers *.lab for this Mac; logrotate keeps the logs of nginx, PHP-FPM, databases, and
@@ -222,6 +223,7 @@ class Env:
         strangers=(),
         own_tunnel=False,
         dns_lock=None,
+        domain="",
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -238,6 +240,7 @@ class Env:
         self.daemons, self.leftovers = list(daemons), list(leftovers)
         self.db_dirs, self.undumped = list(db_dirs), list(undumped)  # database data folders that exist; among them the ones that never go into a backup
         self.strangers = list(strangers)  # things in ~/MacPanel that the panel did not make
+        self.domain = domain  # the domain of the fixed public addresses
         self.own_tunnel = own_tunnel  # cloudflared is also used by a tunnel that you made yourself
         self.dns_lock = dns_lock  # locked dnsmasq: {"dir": its folder, "plain": apply.sh arguments without encrypted DNS, empty when it is off}
 
@@ -332,7 +335,8 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
         "net": bool(sysproxy.get("services") or doh.get("services") or doh.get("enabled")) or any(a in NET_AGENTS or a.startswith(PROXY_PREFIX) for a in agents),
         "doh_snippet": (brew / "etc/dnsmasq.d/macminiops-doh.conf").exists(),
         "webrtc": (cfg / "webrtc.json").exists(),
-        "tunnels": sorted({p.stem for p in [*pub.glob("*.json"), *pub.glob("*.plist")]}),
+        "tunnels": sorted({p.stem for p in [*pub.glob("*.json"), *pub.glob("*.plist")] if _json(p.with_suffix(".json")).get("kind") != "fixed"}),
+        "domain": str(_json(pub / "domain/domain.json").get("domain") or "Cloudflare") if (pub / "domain").is_dir() else "",
         "workers": sorted(p.stem for p in la.glob("com.lab.*.plist")),
         "resolvers": our_resolvers(active_tlds(), etc / "resolver"),
         "daemons": sorted(p.stem for p in daemons.glob("com.macminiops.*.plist")),
@@ -474,6 +478,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         lab(1, "L1 persiapan", "kembalikan pengaturan WebRTC Firefox", "webrtc", "off", "firefox", tolerate=True)
     for n in env.tunnels:
         lab(1, "L1 persiapan", f"tutup alamat publik sementara situs {n}", "public", "off", n, tolerate=True)
+    if env.domain:  # when this fails, for instance without internet, the tunnel still stops together with its agent below
+        lab(1, "L1 persiapan", f"tutup alamat tetap di domain {env.domain}, lalu hapus catatan DNS, tunnel, dan kredensialnya", "public", "domain", "remove", "--yes", tolerate=True)
     # Only the panel site: without the panel it answers 502. Before the agents are removed, so that an nginx that refuses the configuration stops everything
     # while the panel is still there.
     if env.panel_site:

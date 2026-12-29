@@ -3,7 +3,7 @@
 import re
 import sys
 
-from labcli import deployhist, waf
+from labcli import deployhist, public, waf
 from labcli.core import LABBIN, OPS, PROTECTED, ROOT, die, sh, stream, tld
 from labcli.nginx import LABEL, cert, nginx_test, reload_error
 from labcli.projects import has_worker
@@ -14,9 +14,9 @@ SITE_NAME_PAT = LABEL
 SITES_DIR = OPS / "nginx/sites"
 
 
-def close_public(name):
+def close_public(name, *how):
     """A `lab public` listener is a copy of a site's server block: without this, a removed or paused site stays open to the internet until its time limit."""
-    r = sh([LABBIN, "public", "off", name])
+    r = sh([LABBIN, "public", "off", name, *how])
     if r.returncode:
         print(f"PERINGATAN: akses publik {name} tidak bisa dipastikan tertutup (lab public status): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
 
@@ -34,7 +34,7 @@ def site_toggle(name, enable):
     if dst.exists():
         die(f"{dst.name} sudah ada")
     if not enable:
-        close_public(name)
+        close_public(name, *(["--pause"] if public.fixed_state(name) else []))  # a fixed address shows nothing now, and comes back together with the site
     src.rename(dst)
     t = nginx_test()
     if t.returncode:
@@ -48,6 +48,10 @@ def site_toggle(name, enable):
         reload_error()
         die("reload gagal, dikembalikan: " + why)
     print(f"OK: {name}.{tld()} {'diaktifkan' if enable else 'dijeda'}")
+    if enable and public.waiting(name):
+        r = sh([LABBIN, "public", "resume"])
+        if r.returncode or public.waiting(name):
+            print(f"PERINGATAN: alamat tetap {name} belum terbuka lagi (lab public resume): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
 
 
 def site_remove(name):

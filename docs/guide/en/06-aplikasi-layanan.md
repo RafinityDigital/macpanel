@@ -36,7 +36,7 @@ Install **Apache** from the Web server tab, then start it. Apache listens only o
 Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory listing is disabled). Advanced per-site settings (rewrite rules, aliases) are not yet available from the panel for this type, and WordPress is still served by nginx. Terminal commands: `lab app install httpd`, `lab service start httpd`, `lab site add <name> <folder> --apache`.
 
 ## Cloudflare Tunnel (optional)
-`cloudflared` is installed from Homebrew through the Apps page. It has no process of its own: public access is turned on per site in the **Public** tab. The "Running" status means at least one tunnel is active; **Stop** shuts down all tunnels at once. Removing the app also shuts down all tunnels.
+`cloudflared` is installed from Homebrew through the Apps page. Nothing is open after that: public access is turned on per site in the **Public** tab, with a temporary address or a permanent address on your own domain (see the Websites chapter). The "Running" status means at least one tunnel is active. **Stop** closes all public access at once, including permanent addresses and the GitHub webhook, so each site has to be opened again afterwards. Removing the app also closes everything.
 
 ## Removing optional apps
 Removal requires re-verification and typing the app name. The app's user data is not deleted. Removing Docker also leaves its containers, images, and volumes in place, and they are used again if Docker is reinstalled; the removal result names the folder.

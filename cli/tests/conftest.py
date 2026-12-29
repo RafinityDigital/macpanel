@@ -177,6 +177,17 @@ def _isolate_system_proxy(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_public_domain(tmp_path, monkeypatch):
+    """Tests must not read or change the domain, the login, or the tunnel of whoever runs them."""
+    from labcli import publicdomain, publictunnel
+
+    monkeypatch.setattr(publicdomain, "DIR", tmp_path / "pubdom" / "domain")
+    monkeypatch.setattr(publicdomain, "API", "http://127.0.0.1:9/no-api-in-tests")
+    monkeypatch.setattr(publicdomain, "CLOUDFLARED", str(tmp_path / "no-cloudflared"))
+    monkeypatch.setattr(publictunnel, "AGENTS", tmp_path / "pubdom" / "agents")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_panel_binary(tmp_path, monkeypatch):
     """Tests must not depend on whether the panel binary exists on this machine."""
     from labcli import launchd

@@ -2,14 +2,42 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.8.0 (29 December 2026)
+
+### New
+- **Permanent public addresses.** A site can now be open at a name on your own domain, such as `https://shop.example.com`. It does not change, has no time limit, and comes back after a restart of the Mac. The random temporary address is still there: the Public tab of a site has both choices. Your domain has to use Cloudflare, where the free plan is enough.
+- **Settings > Public domain.** You set up the domain once for all sites. The card shows one next step at a time, also when the domain is not at Cloudflare yet, and lists the sites that are open.
+- **An address for the GitHub webhook.** One switch lets GitHub reach the webhook receiver, and nothing else of the panel, so that a push can start a deploy. The Deploy tab of each site shows the full address, ready to copy.
+- MacPanel never changes a DNS record that already exists. It deletes only the records it made itself. A record that Cloudflare does not let it delete is named, so that you can delete it yourself.
+- In Terminal: `lab public domain status`, `lab public domain set`, `lab public domain login`, `lab public domain remove`, `lab public fixed` and `lab public hook`.
+- **The Updates page has a new tab, MacPanel version.** It shows the current version, when it was installed on this Mac, and whether there is a newer one. **What's new** can be read there before you install. When you skipped a few versions, the changes of all of them are shown.
+- **Version history** lists every version with its changes and when it was installed on this Mac, also from Terminal. Updates that failed or were cut off are listed too. Older installs are taken from the panel log when it still has them, so some may be missing.
+- The release notes are in Indonesian as well as English. A version that has them in one language only says so.
+- After an update, the Available tab shows the link **See what's new** until you open or close it, for at most 7 days.
+- API: `GET /api/updates/versions?lang=` (id or en). In Terminal, `lab update panel --notes` prints the notes of the newest version that was fetched, without internet.
+
+### Changed
+- A site that is paused keeps its permanent address. Visitors get a 404 page until the site is active again. A temporary address still closes.
+- The weekly summary counts a site with a permanent address as open to the internet, except while it is paused.
+- The dialog that updates MacPanel shows what the update brings. The link to GitHub is still there.
+- Settings > About MacPanel: the version number opens the new tab, and **Check for updates** opens the list of updates.
+- `lab uninstall` disconnects the domain first: the permanent addresses, their DNS records, the tunnel and the credentials.
+
+### Fixed
+- Two sites that were opened to the internet at the same moment could get the same internal port.
+
+### Security
+- Only an admin in the browser can set the domain, sign in to Cloudflare, or open a permanent address, and has to confirm with the password. API tokens and `panelctl mcp` cannot do it.
+- The sign-in link of Cloudflare is shown to an admin only. It is never stored in a job or in Activity.
+
 ## 1.7.0 (29 December 2026)
 
-### Added
+### New
 - **AI agents can use the panel.** `panelctl mcp` is an MCP server over stdin and stdout for agents such as Claude Code and Hermes, on this Mac or from another computer over SSH. It uses the API tokens you already have and opens no port. A `read` token shows 14 tools that only look; `operate` adds sites, databases, dumps and starting services; `full` adds pausing and deploying sites, stopping services, backups, and the output of workers and cron jobs. Whatever stops something has to repeat the name of its target. There is no tool that deletes, restores, installs updates, changes the firewall, access or the WAF, publishes a site, or shows `.env` files or credentials.
 - Settings > API tokens has a section "Connect an AI agent" with the command for Claude Code and the configuration for other agents. The guide explains how much to trust an agent with each token level.
 - **Uptime of every site.** The panel checks each site once a minute and keeps the result for 90 days. The General tab of a site has a new **Uptime** card with the percentage, the average response time, a column per day (per hour for the last 24 hours), and the latest outages with their time, length and reason. "Down" means the same as in the list of sites and in Alerts. An outage starts after two failed checks in a row. Time when the Mac or the panel was off, or the site was paused, in maintenance, or waiting for a stopped Docker, shows as "not recorded" and counts neither as up nor as down.
 - The weekly summary on your phone names the number of site outages and the longest one, only in a week that had any.
-- API: `GET /api/sites/{name}/uptime?days=1|7|30|90` for one site and `GET /api/uptime?days=` for all sites that the account can see.
+- API: `GET /api/sites/{name}/uptime?days=` (1, 7, 30 or 90) for one site and `GET /api/uptime?days=` for all sites that the account can see.
 
 ### Changed
 - **Updates** opens at once with the result of the last check and its time. When that result is older than 30 minutes, or packages have just changed, a new check runs in the background and the list replaces itself, without touching the dialog, search, or filter you are using. All open pages and devices share one check. **System > Packages** works the same way.
@@ -178,11 +206,7 @@ What changed for people who use the panel, newest version first.
 
 ## 1.0.0 (27 December 2026)
 
-Update from the Updates page with **Update MacPanel**. From 0.3.1 or older, use Terminal once more:
-
-```sh
-cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
-```
+Update from the Updates page with **Update MacPanel**. From 0.3.1 or older, use Terminal once more: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`
 
 ### New
 - **History of workers and cron jobs**: when each one ran, for how long, and the output of a run that failed.
@@ -198,22 +222,14 @@ cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
 
 ## 0.4.0 (27 December 2026)
 
-This is the last update that needs Terminal:
-
-```sh
-cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
-```
+This is the last update that needs Terminal: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`
 
 ### New
 - **MacPanel updates itself.** The bell tells you about a new version, and **Update MacPanel** on the Updates page installs it, with its progress on screen. The new version is built in a separate folder first; the old one and the panel database are saved, and put back by themselves when the new one does not start. Sites and databases keep running. Nothing is installed until you press the button. In Terminal: `lab update apply panel`.
 
 ## 0.3.1 (25 December 2026)
 
-To upgrade from 0.2.0 or 0.3.0:
-
-```sh
-cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
-```
+To upgrade from 0.2.0 or 0.3.0: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`
 
 Sites, databases and accounts stay as they are, and nothing has to be set up again.
 
@@ -227,11 +243,7 @@ Sites, databases and accounts stay as they are, and nothing has to be set up aga
 
 ## 0.3.0 (25 December 2026)
 
-To upgrade from 0.2.0:
-
-```sh
-cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
-```
+To upgrade from 0.2.0: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`
 
 Sites, databases and accounts stay as they are, and nothing has to be set up again.
 
@@ -246,11 +258,7 @@ Sites, databases and accounts stay as they are, and nothing has to be set up aga
 
 ## 0.2.0 (25 December 2026)
 
-To upgrade from 0.1.0:
-
-```sh
-cd ~/MacPanel/server/panel && git fetch && git switch stable && ./install.sh --yes
-```
+To upgrade from 0.1.0: `cd ~/MacPanel/server/panel && git fetch && git switch stable && ./install.sh --yes`
 
 Released versions are on the `stable` branch. Sites, databases and accounts stay as they are. nginx files you changed yourself are kept: the new version is saved next to them as `.new`, and the installer lists them at the end.
 
@@ -324,7 +332,7 @@ Released versions are on the `stable` branch. Sites, databases and accounts stay
 - Wrong sign-in attempts sent at the same moment are all counted, and guesses from elsewhere no longer lock out your trusted devices.
 - API tokens and 2FA recovery codes are shown only once, and one click outside the dialog used to close it for good. The first click now warns you.
 - Logs of workers, cron jobs, services and containers also mask passwords and tokens inside JSON, PHP arrays and database addresses. Before, those forms were shown as they are.
-- [SECURITY.md](SECURITY.md) lists what has been reviewed, what has not, and the addresses the panel contacts by itself.
+- `SECURITY.md` lists what has been reviewed, what has not, and the addresses the panel contacts by itself.
 
 ## 0.1.0 (first public release, macOS only)
 

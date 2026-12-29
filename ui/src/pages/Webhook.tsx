@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Copy } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { stepLabel } from "../features/manage/text";
+import { isOperator } from "../role";
 import { jobStatusText } from "../serverText";
+import { PD_LINK } from "../features/publicdomain/model";
+import { CommandRow } from "../features/ui/CommandRow";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { Alert, Card, ConfirmDialog, Field, Modal, State, useLoad } from "../ui";
 import { useT } from "../i18n";
@@ -14,6 +17,8 @@ interface Hook {
   steps?: string[];
   last_at?: number;
   last_result?: string;
+  /** Where GitHub reaches the receiver: "" = the public webhook is off, null = could not be read. */
+  public?: string | null;
 }
 
 /** Same as branchRE in internal/deploy/webhook.go. */
@@ -79,9 +84,14 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
     <Card title={t("ops.wh.title")}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
-          <p className="small muted">
-            {t("ops.wh.A")} <span className="mono">127.0.0.1:9101</span> {t("ops.wh.B")}
-          </p>
+          <p className="small muted">{t("ops.wh.A")}</p>
+          {h?.public ? (
+            <CommandRow cmd={h.public} label={t("ops.wh.addr")} />
+          ) : isOperator() ? (
+            <p className="small">{t("ops.wh.addrAdmin")}</p>
+          ) : (
+            <p className="small">{t(h?.public === null ? "ops.wh.addrUnknown" : "ops.wh.addrOff")} <a href={PD_LINK}>{t("pub.fx.settings")}</a></p>
+          )}
           <div className="checks">
             <label className="check"><input type="checkbox" checked={en} onChange={(e) => setEnabled(e.target.checked)} />{t("ops.enabled")}</label>
           </div>
@@ -112,7 +122,7 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
             <Alert tone="warn">{t("ops.wh.secretWarn")}</Alert>
             <p className="small">{t("ops.wh.ghSteps")}</p>
             <ul className="list">
-              <li className="list-row"><span>Payload URL</span><span className="mono small">{t("ops.wh.payloadUrl", { name })}</span></li>
+              <li className="list-row"><span>Payload URL</span><span className="mono small wrap-any">{h?.public || t("ops.wh.payloadUrl", { name })}</span></li>
               <li className="list-row"><span>Content type</span><span className="mono">application/json</span></li>
               <li className="list-row"><span>Events</span><span className="mono">Just the push event</span></li>
             </ul>

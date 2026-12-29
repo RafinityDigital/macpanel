@@ -287,6 +287,8 @@ const joblog: Record<string, string> = {
   // public access, encrypted DNS, WARP
   "joblog.public.same_limit": "Batas waktunya tidak berubah; untuk menggantinya: lab public ttl {a} MENIT",
   "joblog.public.closed": "akses publik {a} ditutup: {b}",
+  "joblog.public.fixed_paused": "alamat tetap {a} ditutup selama situsnya dijeda",
+  "joblog.public.lost": "alamat ini ditutup karena catatan DNS-nya tidak bisa dipindahkan ke tunnel baru: {a}",
   "joblog.doh.installing": "Memasang dnscrypt-proxy lewat Homebrew (tanpa sudo):",
   "joblog.doh.plan": "Rencana: pasang dnscrypt-proxy bila belum ada, jalankan di {a} (DoH {b}), tulis terusan dnsmasq,",
   "joblog.doh.plan2": "lalu arahkan DNS sistem ke 127.0.0.1 untuk semua layanan jaringan aktif, dengan penjaga otomatis.",

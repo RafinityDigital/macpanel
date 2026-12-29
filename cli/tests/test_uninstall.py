@@ -269,6 +269,7 @@ def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
         doh_snippet=True,
         webrtc=True,
         tunnels=["toko"],
+        domain="contoh.com",
         workers=["com.lab.x"],
         resolvers=["lab"],
         daemons=["com.macminiops.other"],

@@ -28,8 +28,12 @@ describe("global search", () => {
     for (const q of ["pekerjaan", "jobs"]) expect(rank(PAGES, q).map((h) => h.item.hash), q).toContain("#/aktivitas");
     expect(rank(PAGES, "proses")[0].item.hash).toBe("#/sistem/proses");
   });
-  it("version, changelog and license lead to the About card", () => {
-    for (const q of ["nomor versi", "tentang", "changelog", "catatan perubahan", "lisensi", "release", "license"]) expect(rank(PAGES, q)[0].item.hash, q).toBe("#/pengaturan/tentang");
+  it("the version number and license lead to the About card, what is new to the tab with the versions", () => {
+    for (const q of ["nomor versi", "tentang", "lisensi", "license"]) expect(rank(PAGES, q)[0].item.hash, q).toBe("#/pengaturan/tentang");
+    for (const l of ["en", "id"]) {
+      setLang(l);
+      for (const q of ["versi", "changelog", "catatan perubahan", "yang baru", "rilis", "release", "what's new", "whats new", "riwayat versi"]) expect(rank(PAGES, q)[0].item.hash, `${l} ${q}`).toBe("#/pembaruan/macpanel");
+    }
   });
   it("password, 2FA and language lead to My profile; API token to Settings", () => {
     for (const q of ["kata sandi", "2fa", "totp", "password", "bahasa"]) expect(rank(PAGES, q)[0].item.hash, q).toBe("#/profil");

@@ -36,10 +36,23 @@ func HookGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	}
 	h := a.Store.GetHook(name)
 	if h == nil {
-		core.WriteJSON(w, 200, map[string]any{"configured": false})
+		core.WriteJSON(w, 200, map[string]any{"configured": false, "public": hookAddress(a, name)})
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"configured": true, "enabled": h.Enabled, "branch": h.Branch, "steps": h.Steps, "last_at": h.LastAt, "last_result": h.LastResult})
+	core.WriteJSON(w, 200, map[string]any{"configured": true, "enabled": h.Enabled, "branch": h.Branch, "steps": h.Steps, "last_at": h.LastAt, "last_result": h.LastResult, "public": hookAddress(a, name)})
+}
+
+// hookAddress: where GitHub reaches the receiver for this site. "" = the public webhook is off; nil = could not be read, and the rest of the card still works.
+func hookAddress(a *core.App, name string) *string {
+	d, ok := core.ReadPublicDomain(a, 10*time.Second)
+	if !ok {
+		return nil
+	}
+	url := ""
+	if d.Hook.On && d.Hook.URL != "" {
+		url = d.Hook.URL + name
+	}
+	return &url
 }
 
 func HookSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

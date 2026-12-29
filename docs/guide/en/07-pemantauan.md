@@ -255,7 +255,7 @@ Libraries are not removed one by one. The **Clean up unused libraries (N)** butt
 From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
-The **Updates** page has three tabs: **Available**, **Package security**, and **Support dates**.
+The **Updates** page has four tabs: **Available**, **Package security**, **Support dates**, and **MacPanel version**.
 
 The **Available** tab shows the result of the last check at once, with its time, also after a restart of the panel. When that result is older than 30 minutes, or packages have just changed, a new check runs in the background and the list replaces itself. The dialog, search, and filter you are using do not change.
 
@@ -334,9 +334,18 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.
 
 ### The MacPanel version
-The installed version is at the very bottom of the side menu and in the **About MacPanel** card (Settings), with a copy button for bug reports. `v0.2.0` is exactly that release, `v0.2.0-3-g1ef14f4` is three commits later, and the ending `-dirty` means that the code in `~/MacPanel/server/panel` was changed before it was built. The sign-in page does not show the version.
+The **MacPanel version** tab shows the current version, when it was installed on this Mac, and whether there is a newer one.
 
-The panel looks for a new version twice a day with `git fetch`. When there is one, the alert bell says so, and a card at the top of this page shows the **Update MacPanel** button with a link to the release notes. Nothing is installed until you press that button.
+- **What's new** appears when there is a new version. You can read it before you install. When you skipped a few versions, the changes of all of them are shown.
+- **Version history** has every version and its changes, with the time it was installed on this Mac. Updates that failed or were cut off are listed too, and so are installs from Terminal.
+- The history is recorded from MacPanel 1.8.0 on. Older installs come from the panel log when it still has them, so some may be missing.
+- When the notes of a version do not exist in your language yet, that version is shown in the other one and says so.
+
+After an update that worked, the **Available** tab shows the link **See what's new** until you open or close it, for at most 7 days.
+
+The version number is also at the very bottom of the side menu and in the **About MacPanel** card (Settings), with a copy button for bug reports. `v0.2.0` is exactly that release, `v0.2.0-3-g1ef14f4` is three commits later, and the ending `-dirty` means that the code in `~/MacPanel/server/panel` was changed before it was built. The sign-in page does not show the version.
+
+The panel looks for a new version twice a day with `git fetch`. When there is one, the alert bell says so, and a card at the top of this page shows the **Update MacPanel** button with the link **See what's new**. Nothing is installed until you press that button.
 
 What happens next:
 
@@ -350,4 +359,4 @@ Sites, databases and accounts do not stop. nginx files you changed yourself are 
 
 The update is refused before it starts when a job is still running, when less than 3 GB is free, or when you changed the code in `~/MacPanel/server/panel`; the message names the files. If the Mac goes down halfway, press the button again.
 
-From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. `lab update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.

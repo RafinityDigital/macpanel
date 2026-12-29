@@ -367,3 +367,46 @@ def test_news_and_the_link_to_the_release_notes(mac, capsys):
         assert selfupdate.notes_url("v2.0.0") == "https://github.com/o/r/releases/tag/v2.0.0"
     assert selfupdate.notes_url("v2.0.0-3-gabc1234") == "", "between two releases there are no notes"
     assert updatecheck.panel_item("a", "b", 1, "u")[0]["homepage"] == "u"
+
+
+def release_notes(mac, capsys):
+    selfupdate.show(argparse.Namespace(json=False, notes=True))
+    return json.loads(capsys.readouterr().out)
+
+
+def test_notes_come_from_the_last_fetch_without_the_network(mac, monkeypatch, capsys):
+    n = release_notes(mac, capsys)
+    assert (n["ok"], n["version"], n["checked"], n["notes"]) == (True, "v1.0.0", 0, {}), "a fresh clone was never compared, and that release had no notes"
+    write(mac.src / "CHANGELOG.md", "## 2.0.0 (29 December 2026)\n", 0o644)
+    (mac.src / "CHANGELOG.id.md").write_bytes("## 2.0.0 (29 Desember 2026)\n- caf\u00e9 ".encode() + b"\xff\n")
+    mac.release("v2.0.0")
+    assert release_notes(mac, capsys)["version"] == "v1.0.0", "it must not fetch by itself"
+    assert selfupdate.news()["latest"] == "v2.0.0"
+    real, calls = subprocess.run, []
+    monkeypatch.setattr(subprocess, "run", lambda cmd, *a, **kw: calls.append(cmd) or real(cmd, *a, **kw))
+    monkeypatch.setattr(updatecheck, "fetch_version", lambda *_a, **_k: pytest.fail("asks the panel"))
+    n = release_notes(mac, capsys)
+    assert n["version"] == "v2.0.0" and 0 <= time.time() - n["checked"] < 60
+    assert n["notes"] == {"en": "## 2.0.0 (29 December 2026)\n", "id": "## 2.0.0 (29 Desember 2026)\n- caf\u00e9 \ufffd\n"}
+    assert {c[3] for c in calls} <= {"rev-parse", "describe", "cat-file", "show", "remote"}
+    assert git(mac.repo, "rev-parse", "HEAD") != git(mac.repo, "rev-parse", "origin/stable"), "the installed code stays as it was"
+
+
+def test_a_check_that_failed_does_not_count_as_a_check(mac, capsys):
+    mac.release("v2.0.0")
+    selfupdate.news()
+    mac.src.rename(mac.tmp / "gone")
+    assert not selfupdate.news()["ok"]
+    n = release_notes(mac, capsys)
+    assert (n["ok"], n["version"], n["checked"]) == (True, "v2.0.0", 0)
+
+
+def test_notes_without_git_or_with_a_huge_file(mac, monkeypatch, capsys):
+    write(mac.src / "CHANGELOG.md", "x" * 3000, 0o644)
+    write(mac.src / "CHANGELOG.id.md", "ok", 0o644)
+    mac.release("v2.0.0")
+    selfupdate.news()
+    monkeypatch.setattr(selfupdate, "NOTES_MAX", 2000)
+    assert release_notes(mac, capsys)["notes"] == {"id": "ok"}
+    (mac.repo / ".git").rename(mac.tmp / "nogit")
+    assert release_notes(mac, capsys) == {"ok": False, "version": "", "checked": 0, "url": "", "notes": {}}

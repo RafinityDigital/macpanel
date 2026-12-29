@@ -74,6 +74,7 @@ export type GetPath =
   | `/api/php/${string}/ext`
   | `/api/php/${string}/ini`
   | "/api/pkgs/audit"
+  | "/api/public/domain"
   | "/api/redis/info"
   | "/api/redis/scan"
   | "/api/repos"
@@ -135,6 +136,7 @@ export type GetPath =
   | "/api/updates/inventory"
   | "/api/updates/plan"
   | "/api/updates/self"
+  | "/api/updates/versions"
   | "/api/uptime"
   | "/api/waf"
   | "/api/waf/request"
@@ -270,6 +272,10 @@ export type PostPath =
   | `/api/php/${string}/remove`
   | "/api/pkgs/audit/auto"
   | "/api/pkgs/audit/mute"
+  | "/api/public/domain"
+  | "/api/public/domain/login"
+  | "/api/public/domain/remove"
+  | "/api/public/hook"
   | "/api/redis/del"
   | "/api/redis/get"
   | "/api/repos/mute"
@@ -306,6 +312,7 @@ export type PostPath =
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/maintenance`
   | `/api/sites/${string}/pages`
+  | `/api/sites/${string}/public/fixed`
   | `/api/sites/${string}/public/off`
   | `/api/sites/${string}/public/on`
   | `/api/sites/${string}/public/time`
@@ -423,6 +430,11 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/notify/weekly/send",
   "POST /api/pkgs/audit/auto",
   "POST /api/pkgs/audit/mute",
+  "GET /api/public/domain",
+  "POST /api/public/domain",
+  "POST /api/public/domain/login",
+  "POST /api/public/domain/remove",
+  "POST /api/public/hook",
   "POST /api/repos/mute",
   "POST /api/restore/check",
   "POST /api/restore/drill",
@@ -437,6 +449,7 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/security/session-idle",
   "GET /api/sites/{name}/env",
   "POST /api/sites/{name}/env",
+  "POST /api/sites/{name}/public/fixed",
   "POST /api/sys/drive",
   "GET /api/sys/folder",
   "POST /api/sys/vol/scan",

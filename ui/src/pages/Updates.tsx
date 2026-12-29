@@ -12,6 +12,7 @@ import AutoCard from "../features/updates/AutoCard";
 import MacosCard, { type MacosNews } from "../features/updates/MacosCard";
 import PackagesCard from "../features/updates/PackagesCard";
 import SupportCard from "../features/updates/SupportCard";
+import VersionsTab from "../features/updates/VersionsTab";
 import { rowNote, type AutoStatus } from "../features/updates/auto";
 import { useKept, type Kept } from "../features/updates/kept";
 import { abiChecked, needsPlan, pinnedSkipped, planGate, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
@@ -54,17 +55,18 @@ const TABS = [
   { id: "versi", get label() { return tr("ops.up.tab.new"); } },
   { id: "celah", get label() { return tr("ops.up.tab.vuln"); } },
   { id: "dukungan", get label() { return tr("ops.up.tab.support"); } },
+  { id: "macpanel", get label() { return tr("ops.up.tab.macpanel"); } },
 ];
 
 /** `sub` = a tab (#/pembaruan/celah), or the name of a package (#/pembaruan/gh, a link from System > Packages) in the first tab. */
 export default function Updates({ sub = "" }: { sub?: string }) {
   const t = useT();
-  const tab = sub === "celah" || sub === "dukungan" ? sub : "versi";
+  const tab = sub === "celah" || sub === "dukungan" || sub === "macpanel" ? sub : "versi";
   return (
     <>
       <PageHead title={t("nav.updates")} desc={t("ops.up.desc")} />
       <Tabs tabs={TABS} value={tab} onChange={(id) => goTab(id === "versi" ? "#/pembaruan" : `#/pembaruan/${id}`)} label={t("ops.up.tabs")} />
-      <TabPanel id={tab}>{tab === "celah" ? <PackagesCard /> : tab === "dukungan" ? <SupportCard /> : <NewVersions key={sub} sub={sub} />}</TabPanel>
+      <TabPanel id={tab}>{tab === "celah" ? <PackagesCard /> : tab === "dukungan" ? <SupportCard /> : tab === "macpanel" ? <VersionsTab /> : <NewVersions key={sub} sub={sub} />}</TabPanel>
     </>
   );
 }

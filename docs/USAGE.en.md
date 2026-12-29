@@ -291,7 +291,7 @@ The panel checks every site once a minute and records whether it answered. The r
 - **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
 - The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
 - A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.
-- Pausing or deleting a site also closes its public access.
+- Pausing or deleting a site also closes its public access. The permanent address of a paused site opens again by itself when the site is resumed.
 - System sites cannot be paused or deleted.
 
 ## Error pages and maintenance mode (Pages tab)
@@ -305,16 +305,63 @@ When nginx itself refuses or fails, visitors see a page that explains what happe
 - An `error_page` that you write yourself on the configuration tab still wins. Write it before the `include` of `tailnet_only.conf`.
 
 ## Public access (Public tab)
-To test with people outside the private network, the **Public** tab opens a single site to the internet through a Cloudflare Quick Tunnel (no account and no domain). Install **Cloudflare Tunnel** first from the Apps page.
-- Tick the confirmation, choose a time limit (30 minutes to 24 hours, or **No time limit**), then **Open to the public**. A random `https://…trycloudflare.com` address appears; copy and share it.
-- The time limit can be changed while the site is open, with **Change the time limit**. The new time is counted from now and the address stays the same. A tunnel opened before MacPanel 1.4.0 has to be turned off and opened again once.
+The **Public** tab opens a single site to the internet through Cloudflare, for people outside your private network. Install **Cloudflare Tunnel** first from the Apps page, then choose the kind of address:
+
+| | Temporary address | Permanent address |
+|---|---|---|
+| Example | `https://random-words.trycloudflare.com` | `https://shop.example.com` |
+| Good for | Testing | Lasting use |
+| What you need | Nothing | Your own domain at Cloudflare, set up once |
+| The address | Changes every time it is turned on | Does not change |
+| Time limit | 30 minutes to 24 hours, or none | None |
+
+True for both:
+- There is no extra login: anyone who knows the address can get in. Make sure the app has its own login when its contents are not for everyone.
+- **What Cloudflare can see:** every visit through a public address passes through Cloudflare, and is decrypted there. So Cloudflare can read its contents, including passwords that visitors type. Visits through Tailscale do not pass through Cloudflare.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
-- There is no extra login: anyone who knows the address can get in. Use test data, or make sure the app has its own login.
-- Cloudflare offers Quick Tunnels for testing: no guarantee that they stay up, at most 200 requests at once, and no Server-Sent Events (SSE).
-- Basic auth and IP limits you save while the site is open take effect on its public address right away.
-- With a time limit, access closes by itself when the time runs out and does not come back after the Mac restarts. **Turn off now** closes it at any moment. Apache sites are not supported yet.
-- With **No time limit** it stays open until you turn it off. When the tunnel is lost, or the Mac restarts and you have logged in, access comes back by itself. The address is always a new one; the panel shows it in Alerts for a day and sends it to your phone when ntfy or Telegram is on. For an address that does not change, use Tailscale Funnel or a Cloudflare Tunnel with your own domain.
+- Basic auth, IP limits and the WAF of the site also apply at its public address.
+- A site has one kind of address at a time. **Turn off now** closes it at any moment. Apache sites are not supported yet.
+
+### Temporary address
+- Tick the confirmation, choose a time limit, then **Open to the public**. The random address appears; copy and share it.
+- The time limit can be changed while the site is open, with **Change the time limit**. The new time is counted from now and the address stays the same. A tunnel opened before MacPanel 1.4.0 has to be turned off and opened again once.
+- Cloudflare offers these for testing: no guarantee that they stay up, at most 200 requests at once, and no Server-Sent Events (SSE).
+- With a time limit, access closes by itself when the time runs out and does not come back after the Mac restarts.
+- With **No time limit** it stays open until you turn it off. When the tunnel is lost, or the Mac restarts and you have logged in, access comes back by itself. The address is always a new one; the panel shows it in Alerts for a day and sends it to your phone when ntfy or Telegram is on.
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
+
+### Setting up the public domain
+An admin does this once, in **Settings > Public domain**. One MacPanel uses one domain.
+
+1. Enter your domain, for example `example.com`, then **Save domain**. The panel checks whether the domain already uses Cloudflare.
+2. Press **Start Cloudflare sign-in**, then **Open Cloudflare**. Sign in, choose the same domain, and press Authorize. The link works for 15 minutes; when it has run out, start again.
+3. Come back to the panel. The page moves on by itself when the domain is ready.
+
+DNS records that your domain already has are never overwritten. MacPanel only adds records for the addresses you open, and only deletes records it made itself.
+
+### A domain that is not at Cloudflare
+The **Public domain** card shows the nameservers in use now. Nameservers are the service that keeps all addresses of your domain, and this has to move to Cloudflare:
+
+1. Create an account at `dash.cloudflare.com`, then add your domain with the free plan.
+2. Copy all the old DNS records to Cloudflare, above all the ones for email (MX and TXT). Anything you leave out stops working, so compare them one by one.
+3. Where you bought the domain, replace the old nameservers with the two from Cloudflare.
+4. Wait until the change takes effect, which can take up to 24 hours, then press **Check again**.
+
+### Permanent address
+1. On the **Public** tab of the site, choose **Permanent address**.
+2. Fill in **Name**. It starts with the name of the site; `shop` becomes `https://shop.example.com`. Use lowercase letters, digits and hyphens, without dots.
+3. Tick the confirmation, then **Open the permanent address**. A new address can take a moment before it opens on every device.
+
+- Other sites are opened the same way with another name. The domain does not have to be set up again. The list of open sites is in **Settings > Public domain**.
+- A name that another DNS record already uses is refused. Choose another one.
+- A permanent address stays open until you turn it off. After the Mac restarts and you log in, the same address comes back.
+- Opening a permanent address closes the temporary address of that site. Not the other way around: turn off the permanent address first.
+- At first the WAF only logs attacks. For a site that stays open, switch it to blocking in **WAF > Per site**.
+
+### Closing and disconnecting
+- **Turn off now** on the Public tab closes one site and deletes its DNS record.
+- **Disconnect** in **Settings > Public domain** closes all permanent addresses and the GitHub webhook, then removes the Cloudflare sign-in from this Mac. You must retype the domain name. The sites themselves are not deleted.
+- When a DNS record cannot be deleted automatically, the panel names it. That address only shows an error until you delete it: open `dash.cloudflare.com`, choose the domain, open DNS, and delete the row.
 
 ## A failed deploy goes back by itself
 Before it changes anything, a deploy notes the current commit and copies what git does not hold: `vendor`, `node_modules` and the build output. On an APFS disk these copies are instant and take almost no space.
@@ -331,9 +378,10 @@ When a step fails, or a site that answered before gives a 5xx error after the de
 With a webhook, every push to the branch you choose runs the deploy steps you have set.
 
 1. In the Deploy tab choose the branch and the steps, then press **Enable webhook**. Copy the secret; it is shown only once.
-2. Make the receiver reachable from GitHub. It listens on `127.0.0.1:9101` only, so you have to open that port yourself, for example with Tailscale Funnel or Cloudflare Tunnel. Open only that port; the panel does not do it for you.
-3. In GitHub open Settings, Webhooks, Add webhook. Enter the address `https://<your-public-address>/hook/<site>` and the secret.
+2. Turn on **GitHub webhook** in **Settings > Public domain**, once for all sites. This needs a public domain (see **Setting up the public domain** above). Only the webhook receiver opens to the internet; the panel does not.
+3. In GitHub open Settings, Webhooks, Add webhook. Fill in Payload URL with the address shown on the Deploy tab, for example `https://hook.example.com/hook/shop`, choose `application/json`, and enter the secret.
 
+- Without a public domain the receiver listens on `127.0.0.1:9101` only. You can still open that port yourself in another way, for example with Tailscale Funnel; open only that port.
 - Every request's signature is checked. Invalid requests are answered with 404, then with 429 after 5 of them in 15 minutes. Valid requests are always accepted.
 - A push that arrives while a deploy is running is deployed once afterwards. A push that was not finished when the panel restarted is resumed, unless it is more than 24 hours old.
 - A push to a paused site is not deployed.
@@ -669,7 +717,7 @@ Install **Apache** from the Web server tab, then start it. Apache listens only o
 Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory listing is disabled). Advanced per-site settings (rewrite rules, aliases) are not yet available from the panel for this type, and WordPress is still served by nginx. Terminal commands: `lab app install httpd`, `lab service start httpd`, `lab site add <name> <folder> --apache`.
 
 ## Cloudflare Tunnel (optional)
-`cloudflared` is installed from Homebrew through the Apps page. It has no process of its own: public access is turned on per site in the **Public** tab. The "Running" status means at least one tunnel is active; **Stop** shuts down all tunnels at once. Removing the app also shuts down all tunnels.
+`cloudflared` is installed from Homebrew through the Apps page. Nothing is open after that: public access is turned on per site in the **Public** tab, with a temporary address or a permanent address on your own domain (see the Websites chapter). The "Running" status means at least one tunnel is active. **Stop** closes all public access at once, including permanent addresses and the GitHub webhook, so each site has to be opened again afterwards. Removing the app also closes everything.
 
 ## Removing optional apps
 Removal requires re-verification and typing the app name. The app's user data is not deleted. Removing Docker also leaves its containers, images, and volumes in place, and they are used again if Docker is reinstalled; the removal result names the folder.
@@ -950,7 +998,7 @@ Libraries are not removed one by one. The **Clean up unused libraries (N)** butt
 From Terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
-The **Updates** page has three tabs: **Available**, **Package security**, and **Support dates**.
+The **Updates** page has four tabs: **Available**, **Package security**, **Support dates**, and **MacPanel version**.
 
 The **Available** tab shows the result of the last check at once, with its time, also after a restart of the panel. When that result is older than 30 minutes, or packages have just changed, a new check runs in the background and the list replaces itself. The dialog, search, and filter you are using do not change.
 
@@ -1029,9 +1077,18 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.
 
 ### The MacPanel version
-The installed version is at the very bottom of the side menu and in the **About MacPanel** card (Settings), with a copy button for bug reports. `v0.2.0` is exactly that release, `v0.2.0-3-g1ef14f4` is three commits later, and the ending `-dirty` means that the code in `~/MacPanel/server/panel` was changed before it was built. The sign-in page does not show the version.
+The **MacPanel version** tab shows the current version, when it was installed on this Mac, and whether there is a newer one.
 
-The panel looks for a new version twice a day with `git fetch`. When there is one, the alert bell says so, and a card at the top of this page shows the **Update MacPanel** button with a link to the release notes. Nothing is installed until you press that button.
+- **What's new** appears when there is a new version. You can read it before you install. When you skipped a few versions, the changes of all of them are shown.
+- **Version history** has every version and its changes, with the time it was installed on this Mac. Updates that failed or were cut off are listed too, and so are installs from Terminal.
+- The history is recorded from MacPanel 1.8.0 on. Older installs come from the panel log when it still has them, so some may be missing.
+- When the notes of a version do not exist in your language yet, that version is shown in the other one and says so.
+
+After an update that worked, the **Available** tab shows the link **See what's new** until you open or close it, for at most 7 days.
+
+The version number is also at the very bottom of the side menu and in the **About MacPanel** card (Settings), with a copy button for bug reports. `v0.2.0` is exactly that release, `v0.2.0-3-g1ef14f4` is three commits later, and the ending `-dirty` means that the code in `~/MacPanel/server/panel` was changed before it was built. The sign-in page does not show the version.
+
+The panel looks for a new version twice a day with `git fetch`. When there is one, the alert bell says so, and a card at the top of this page shows the **Update MacPanel** button with the link **See what's new**. Nothing is installed until you press that button.
 
 What happens next:
 
@@ -1045,7 +1102,7 @@ Sites, databases and accounts do not stop. nginx files you changed yourself are 
 
 The update is refused before it starts when a job is still running, when less than 3 GB is free, or when you changed the code in `~/MacPanel/server/panel`; the message names the files. If the Mac goes down halfway, press the button again.
 
-From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. `lab update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
 
 # Account and security
 

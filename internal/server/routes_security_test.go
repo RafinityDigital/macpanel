@@ -93,7 +93,7 @@ func neverViaToken(method, p string) bool {
 			return true
 		}
 	}
-	if strings.HasSuffix(p, "/creds") || strings.HasSuffix(p, "/env") {
+	if strings.HasSuffix(p, "/creds") || strings.HasSuffix(p, "/env") || strings.HasPrefix(p, "/api/public/") || strings.HasSuffix(p, "/public/fixed") {
 		return true
 	}
 	if method != "GET" {
@@ -268,6 +268,10 @@ var stepUpSamples = map[string]string{
 	"/api/sites/{name}/{action}":                    `/api/sites/demo/disable {}`,
 	"/api/sites/{name}/public/on":                   `/api/sites/demo/public/on {"ttl_min":60,"ack":true}`,
 	"/api/sites/{name}/public/time":                 `/api/sites/demo/public/time {"forever":true}`,
+	"/api/sites/{name}/public/fixed":                `/api/sites/demo/public/fixed {"host":"toko","ack":true}`,
+	"/api/public/domain":                            `/api/public/domain {"domain":"contoh.com"}`,
+	"/api/public/domain/remove":                     `/api/public/domain/remove {"confirm":"contoh.com"}`,
+	"/api/public/hook":                              `/api/public/hook {"on":true,"ack":true}`,
 	"/api/jobs/{id}/delete":                         `/api/jobs/{JOB}/delete {}`,
 	"/api/jobs/delete":                              `/api/jobs/delete {"scope":"done"}`,
 	"/api/php/{version}/ext/{name}/{action}":        `/api/php/8.3/ext/redis/enable {}`,

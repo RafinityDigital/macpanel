@@ -141,6 +141,27 @@ def test_cloudflared_stays_while_your_own_tunnel_uses_it(tmp_path):
     assert "cloudflared" in tu.show(env, 3, U.build_plan(env, 3, str(tmp_path / "o"))).split("Tetap ada")[1]
 
 
+def test_the_domain_for_fixed_addresses_is_disconnected_before_the_panel_goes(tmp_path):
+    """Its DNS records and tunnel are at Cloudflare: after level 3 nobody could delete them anymore."""
+    env = tu.make_env(tmp_path)
+    pub = env.home / ".config/macminiops/public"
+    (pub / "domain").mkdir(parents=True)
+    assert extra(env, tmp_path)["domain"] == "Cloudflare", "damaged settings are no reason to leave it"
+    (pub / "domain/domain.json").write_text('{"domain": "contoh.com"}')
+    (pub / "toko.json").write_text('{"kind": "fixed", "host": "toko", "expires": 0}')
+    (pub / "blog.json").write_text('{"expires": 0}')
+    d = extra(env, tmp_path)
+    assert d["domain"] == "contoh.com" and d["tunnels"] == ["blog"], "the fixed ones are closed together with the domain"
+    env.domain, env.tunnels = d["domain"], d["tunnels"]
+    for level in (1, 2, 3):
+        plan = U.build_plan(env, level, str(tmp_path / "o"))
+        i = next(i for i, s in enumerate(plan) if s["op"] == "exec" and s["argv"][1:] == ["public", "domain", "remove", "--yes"])
+        stop = next(i for i, s in enumerate(plan) if s["op"] == "exec" and s["argv"][-1].endswith("/com.macminiops.public-domain"))
+        assert plan[i]["level"] == plan[stop]["level"] == 1 and i < stop and plan[i]["tolerate"]
+    env.domain = ""
+    assert not any("domain" in s.get("argv", []) for s in U.build_plan(env, 3, str(tmp_path / "o")))
+
+
 # ---------------------------------------------------------------- other versions
 
 

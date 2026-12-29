@@ -255,7 +255,7 @@ Pustaka tidak dihapus satu per satu. Tombol **Bersihkan pustaka tak terpakai (N)
 Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
-Halaman **Pembaruan** punya tiga tab: **Tersedia**, **Celah paket**, dan **Masa dukungan**.
+Halaman **Pembaruan** punya empat tab: **Tersedia**, **Celah paket**, **Masa dukungan**, dan **Versi MacPanel**.
 
 Tab **Tersedia** langsung menampilkan hasil pemeriksaan terakhir beserta jamnya, juga setelah panel dimulai ulang. Bila hasil itu lebih dari 30 menit atau paketnya baru saja berubah, pemeriksaan baru berjalan di belakang dan daftarnya berganti sendiri. Dialog, pencarian, dan saringan yang sedang Anda pakai tidak berubah.
 
@@ -334,9 +334,18 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `lab update auto status`, dan `lab update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
 
 ### Versi MacPanel
-Versi yang terpasang ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
+Tab **Versi MacPanel** menampilkan versi sekarang, kapan versi itu dipasang di Mac ini, dan apakah ada yang lebih baru.
 
-Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng peringatan menyebutnya, dan kartu di bagian atas halaman ini menampilkan tombol **Perbarui MacPanel** beserta tautan catatan rilisnya. Tidak ada yang dipasang sebelum Anda menekan tombol itu.
+- **Yang baru** muncul bila ada versi baru. Isinya bisa dibaca sebelum memasang. Bila beberapa versi terlewat, perubahan semuanya ditampilkan.
+- **Riwayat versi** berisi semua versi dan perubahannya, dengan waktu pemasangannya di Mac ini. Pembaruan yang gagal atau terputus ikut tercatat. Pemasangan lewat Terminal juga tercatat.
+- Riwayat mulai dicatat sejak MacPanel 1.8.0. Yang lebih lama diambil dari log panel bila masih ada, jadi bisa tidak lengkap.
+- Bila catatan sebuah versi belum ada dalam bahasa Anda, versi itu tampil dalam bahasa lain dengan keterangan.
+
+Setelah pembaruan berhasil, tab **Tersedia** menampilkan tautan **Lihat yang baru** sampai Anda membuka atau menutupnya, paling lama 7 hari.
+
+Nomor versi juga ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
+
+Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng peringatan menyebutnya, dan kartu di bagian atas halaman ini menampilkan tombol **Perbarui MacPanel** beserta tautan **Lihat yang baru**. Tidak ada yang dipasang sebelum Anda menekan tombol itu.
 
 Yang terjadi sesudahnya:
 
@@ -350,4 +359,4 @@ Situs, database, dan akun tidak ikut berhenti. Berkas nginx yang Anda ubah sendi
 
 Pembaruan ditolak sebelum mulai bila masih ada pekerjaan yang berjalan, ruang kosong kurang dari 3 GB, atau kode di `~/MacPanel/server/panel` pernah Anda ubah; pesannya menyebut berkasnya. Bila Mac mati di tengah jalan, tekan tombolnya lagi.
 
-Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. `lab update panel --notes` mencetak catatan versi terbaru yang sudah diambil (JSON), tanpa internet. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.

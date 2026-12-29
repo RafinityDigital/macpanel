@@ -10,6 +10,7 @@ import NotifyCard from "../features/notify/NotifyCard";
 import TelegramCard from "../features/notify/TelegramCard";
 import WeeklyCard from "../features/notify/WeeklyCard";
 import DomainSection from "../features/domain/DomainSection";
+import PublicDomainCard from "../features/publicdomain/PublicDomainCard";
 import ThresholdsCard from "../features/hardware/ThresholdsCard";
 import { ConnectAgent } from "../features/tokens/ConnectAgent";
 import { ActionNote } from "../features/ui/ActionNote";
@@ -464,12 +465,14 @@ export default function Settings({ sub = "" }: { sub?: string }) {
   const t = useT();
   useRefocus();
   useLanding("domain", sub === "domain"); // the link #/pengaturan/domain, from "Change domain suffix" in the DNS tab
+  useLanding("domain-publik", sub === "domain-publik"); // PD_LINK, from the Public and Deploy tabs of a site
   if (sub === "pemasangan") return <SetupHealth />;
   return (
     <>
       <PageHead title={t("nav.settings")} desc={t("settings.page.desc")} />
       <PanelCard />
       <div id="domain" className="swap-anchor"><DomainSection /></div>
+      <div id="domain-publik" className="swap-anchor"><PublicDomainCard /></div>
       <AppearanceCard />
       <NotifyCard />
       <TelegramCard />

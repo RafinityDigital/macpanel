@@ -112,14 +112,22 @@ const (
 type selfNews struct {
 	mu sync.Mutex
 	to string
+	at int64 // when somebody looked, 0 = not since the panel started
 }
 
 // setNews remembers the version that is waiting; "" = none.
 func setNews(a *core.App, to string) {
 	n := core.Local[selfNews](a, "self-news")
 	n.mu.Lock()
-	n.to = to
+	n.to, n.at = to, a.Now().Unix()
 	n.mu.Unlock()
+}
+
+func newsAt(a *core.App) int64 {
+	n := core.Local[selfNews](a, "self-news")
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.at
 }
 
 // NewPanelVersion: the MacPanel version that can be installed, "" when there is none (or nobody has looked yet).

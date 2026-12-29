@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Circle, Clock, ExternalLink, Loader2, ShieldCheck, Undo2 } from "lucide-react";
+import { ArrowRight, Check, Circle, CircleCheck, Clock, ExternalLink, Loader2, ShieldCheck, Undo2, X } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { useT } from "../../i18n";
+import { useLang, useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Modal } from "../../ui";
+import { Alert, Card, Modal, useLoad } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 import { safeHref, type U } from "./model";
-import { STEPS, stepMarks, visible, type SelfStatus } from "./self";
+import { ReleaseNotes } from "./ReleaseNotes";
+import { STEPS, markSeen, stepMarks, visible, type SelfStatus } from "./self";
+import { TAB, type Versions as Notes } from "./versions";
+
+type Offer = Pick<U, "from" | "to" | "target" | "homepage">;
 
 /** The same steps by hand, for when the button cannot do it. Same as PANEL_UPDATE in cli/labcli/update.py. */
 export const PANEL_UPDATE = "cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes";
@@ -54,7 +58,7 @@ export function useSelfUpdate(onEnd: () => void) {
 }
 
 /** From -> to, the one fact of this update that has to be seen at once. */
-function Versions({ u }: { u: U }) {
+function Versions({ u }: { u: Offer }) {
   const t = useT();
   return (
     <dl className="self-ver">
@@ -65,15 +69,33 @@ function Versions({ u }: { u: U }) {
   );
 }
 
-function News({ u }: { u: U }) {
+/** Everything that changed between the installed version and the one that will be installed. It takes a moment, and an update does not have to wait for it. */
+function News({ u }: { u: Offer }) {
   const t = useT();
+  const lang = useLang();
+  const { data, loading } = useLoad(() => get<Notes>(`/api/updates/versions?lang=${lang}`), [lang]);
+  const list = data?.news ?? [];
   const href = safeHref(u.homepage);
-  return href && <a className="row-link" href={href} target="_blank" rel="noopener noreferrer">{t("ops.self.news")} <ExternalLink size={14} aria-hidden="true" /></a>;
+  return (
+    <>
+      {list.length > 0 && (
+        <div className="stack-tight">
+          <p id="self-news" className="h3">{t("ops.ver.news")}</p>
+          <div className="rel-box stack" tabIndex={0} role="region" aria-labelledby="self-news">
+            {list.map((r) => <ReleaseNotes key={r.version} r={r} lang={lang} titled />)}
+          </div>
+        </div>
+      )}
+      {loading && !data && <p className="small muted" role="status">{t("ops.ver.loading")}</p>}
+      {href && <a className="row-link" href={href} target="_blank" rel="noopener noreferrer">{t("ops.self.github")} <ExternalLink size={14} aria-hidden="true" /></a>}
+    </>
+  );
 }
 
 /** Everything about MacPanel itself: a new version, the update that runs now, and how the last one ended. */
-export function SelfCard({ data, offline, up, onUpdate }: { data: SelfStatus | null; offline: boolean; up?: U; onUpdate: () => void }) {
+export function SelfCard({ data, offline, up, onUpdate }: { data: SelfStatus | null; offline: boolean; up?: U; onUpdate?: () => void }) {
   const t = useT();
+  const [, closed] = useState(0);
   const shown = !!data && visible(data);
   const offer = up && !(shown && data.run.state === "running") ? up : undefined;
   if (!shown && !offer) return null;
@@ -81,17 +103,34 @@ export function SelfCard({ data, offline, up, onUpdate }: { data: SelfStatus | n
     <Card title={shown && data.run.state === "running" ? t("ops.self.running", { to: data.run.to }) : offer ? t("ops.self.available", { to: offer.to }) : "MacPanel"}>
       <div className="stack">
         {shown && <Progress data={data} offline={offline} />}
+        {shown && data.run.state === "ok" && <Done data={data} onClose={() => {
+          markSeen(data.run);
+          closed((n) => n + 1);
+          document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true }); // the button is gone
+        }} />}
         {offer && (
           <div className="self-offer">
             <div className="stack-tight">
               <span>{t("ops.self.current", { from: offer.from })}</span>
-              <News u={offer} />
+              <a className="row-link" href={TAB}>{t("ops.self.news")}</a>
             </div>
             <button className="btn btn-primary" onClick={onUpdate}>{t("ops.self.btn")}</button>
           </div>
         )}
       </div>
     </Card>
+  );
+}
+
+/** Stays until somebody reads what is new or closes it. */
+function Done({ data, onClose }: { data: SelfStatus; onClose: () => void }) {
+  const t = useT();
+  return (
+    <div className="self-done">
+      {!data.run.error && <CircleCheck size={18} aria-hidden="true" />}
+      <span role="status">{!data.run.error && t("ops.self.done", { to: data.run.to })} <a className="row-link" href={TAB}>{t("ops.self.news")}</a></span>
+      <button data-read type="button" className="btn btn-ghost btn-icon" aria-label={t("common.close")} onClick={onClose}><X size={16} aria-hidden="true" /></button>
+    </div>
   );
 }
 
@@ -114,7 +153,7 @@ function Progress({ data, offline }: { data: SelfStatus; offline: boolean }) {
         </ol>
       )}
       {r.state === "running" && <p className="small muted">{t(offline ? "ops.self.offline" : "ops.self.takes")}</p>}
-      {r.state === "ok" && <Alert tone={r.error === "checks" ? "warn" : "ok"}>{t(r.error === "checks" ? "ops.self.doneChecks" : "ops.self.done", vars)}</Alert>}
+      {r.state === "ok" && r.error && <Alert tone="warn">{t("ops.self.doneChecks", vars)}</Alert>}
       {(r.state === "failed" || r.state === "undone" || r.state === "cut") && <Alert tone="warn">{t(`ops.self.${r.state}`, vars)}</Alert>}
       {r.state === "broken" && (
         <>
@@ -131,7 +170,7 @@ function Progress({ data, offline }: { data: SelfStatus; offline: boolean }) {
   );
 }
 
-export function SelfDialog({ u, onClose, onStarted }: { u: U; onClose: () => void; onStarted: () => void }) {
+export function SelfDialog({ u, onClose, onStarted }: { u: Offer; onClose: () => void; onStarted: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

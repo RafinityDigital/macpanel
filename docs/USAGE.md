@@ -291,7 +291,7 @@ Panel memeriksa setiap situs tiap menit dan mencatat apakah situs itu menjawab. 
 - **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya. Anda harus mengetik ulang nama situs.
 - Folder proyek dan databasenya tetap ada. Centang **Hapus juga foldernya** untuk ikut membuang foldernya: folder itu dipindah ke `backup/replaced`, dan bisa dikembalikan atau dihapus permanen di **Tambah situs > Folder yang ada**. Bila ruang disk tidak cukup untuk menyimpannya, dialognya menyebut bahwa folder itu langsung dihapus permanen.
 - Folder yang masih dipakai situs lain, worker, atau cron, dan folder di luar `wwwroot`, tidak bisa ikut dihapus.
-- Menjeda atau menghapus situs juga menutup akses publiknya.
+- Menjeda atau menghapus situs juga menutup akses publiknya. Alamat tetap milik situs yang dijeda terbuka lagi sendiri saat situsnya diaktifkan.
 - Situs sistem tidak dapat dijeda atau dihapus.
 
 ## Halaman galat dan mode perawatan (tab Halaman)
@@ -305,16 +305,63 @@ Bila nginx sendiri yang menolak atau gagal, pengunjung melihat halaman yang menj
 - `error_page` yang Anda tulis sendiri di tab konfigurasi tetap menang. Tulis sebelum `include` berkas `tailnet_only.conf`.
 
 ## Akses publik (tab Publik)
-Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu situs ke internet lewat Cloudflare Quick Tunnel (tanpa akun dan tanpa domain). Pasang dulu **Cloudflare Tunnel** dari halaman Aplikasi.
-- Centang konfirmasi, pilih batas waktu (30 menit sampai 24 jam, atau **Tanpa batas waktu**), lalu **Buka ke publik**. Alamat acak `https://…trycloudflare.com` muncul; salin dan bagikan.
-- Batas waktu bisa diubah selagi situs terbuka lewat **Ubah batas waktu**. Waktu baru dihitung dari sekarang dan alamatnya tidak berganti. Tunnel yang dibuka sebelum MacPanel 1.4.0 perlu dimatikan dan dibuka lagi sekali.
+Tab **Publik** membuka satu situs ke internet lewat Cloudflare, untuk orang di luar jaringan privat Anda. Pasang dulu **Cloudflare Tunnel** dari halaman Aplikasi, lalu pilih jenis alamatnya:
+
+| | Alamat sementara | Alamat tetap |
+|---|---|---|
+| Contoh | `https://kata-acak.trycloudflare.com` | `https://toko.contoh.com` |
+| Cocok untuk | Uji coba | Dipakai terus |
+| Yang dibutuhkan | Tidak ada | Domain sendiri di Cloudflare, diatur satu kali |
+| Alamatnya | Berganti setiap dinyalakan | Tidak berganti |
+| Batas waktu | 30 menit sampai 24 jam, atau tanpa batas | Tidak ada |
+
+Yang berlaku untuk keduanya:
+- Tidak ada login tambahan: siapa pun yang tahu alamatnya bisa masuk. Pastikan aplikasinya punya login sendiri bila isinya tidak untuk umum.
+- **Yang bisa dilihat Cloudflare:** setiap kunjungan lewat alamat publik melewati Cloudflare, dan enkripsinya dibuka di sana. Jadi Cloudflare bisa membaca isinya, termasuk kata sandi yang diketik pengunjung. Kunjungan lewat Tailscale tidak melewati Cloudflare.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
-- Tidak ada login tambahan: siapa pun yang tahu alamatnya bisa masuk. Pakai data uji, atau pastikan aplikasinya punya login sendiri.
-- Cloudflare menyediakan Quick Tunnel untuk uji coba: tanpa jaminan selalu hidup, paling banyak 200 permintaan bersamaan, dan tanpa Server-Sent Events (SSE).
-- Kata sandi dasar dan batas IP yang Anda simpan selagi situs terbuka langsung berlaku di alamat publiknya.
-- Dengan batas waktu, akses mati sendiri saat waktunya habis dan tidak menyala lagi setelah Mac dimulai ulang. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
-- **Tanpa batas waktu** tetap terbuka sampai Anda mematikannya. Bila tunnel terputus, atau Mac dimulai ulang dan Anda sudah login, akses menyala lagi sendiri. Alamatnya selalu baru, dan panel menampilkannya di Peringatan selama sehari serta mengirimnya ke ponsel bila ntfy atau Telegram aktif. Untuk alamat yang tidak berganti, pakai Tailscale Funnel atau Cloudflare Tunnel dengan domain sendiri.
+- Kata sandi dasar, batas IP, dan WAF situs itu juga berlaku di alamat publiknya.
+- Satu situs memakai satu jenis alamat pada satu waktu. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
+
+### Alamat sementara
+- Centang konfirmasi, pilih batas waktu, lalu **Buka ke publik**. Alamat acaknya muncul; salin dan bagikan.
+- Batas waktu bisa diubah selagi situs terbuka lewat **Ubah batas waktu**. Waktu baru dihitung dari sekarang dan alamatnya tidak berganti. Tunnel yang dibuka sebelum MacPanel 1.4.0 perlu dimatikan dan dibuka lagi sekali.
+- Cloudflare menyediakannya untuk uji coba: tanpa jaminan selalu hidup, paling banyak 200 permintaan bersamaan, dan tanpa Server-Sent Events (SSE).
+- Dengan batas waktu, akses mati sendiri saat waktunya habis dan tidak menyala lagi setelah Mac dimulai ulang.
+- **Tanpa batas waktu** tetap terbuka sampai Anda mematikannya. Bila tunnel terputus, atau Mac dimulai ulang dan Anda sudah login, akses menyala lagi sendiri. Alamatnya selalu baru, dan panel menampilkannya di Peringatan selama sehari serta mengirimnya ke ponsel bila ntfy atau Telegram aktif.
 - Jumlah situs yang bisa publik bersamaan tidak dibatasi (masing-masing satu proses `cloudflared`).
+
+### Menyiapkan domain publik
+Ini dilakukan satu kali oleh admin, di **Pengaturan > Domain publik**. Satu MacPanel memakai satu domain.
+
+1. Isi domain Anda, misalnya `contoh.com`, lalu **Simpan domain**. Panel memeriksa apakah domain itu sudah memakai Cloudflare.
+2. Tekan **Mulai login Cloudflare**, lalu **Buka Cloudflare**. Login, pilih domain yang sama, dan tekan Authorize. Tautannya berlaku 15 menit; bila habis, mulai lagi.
+3. Kembali ke panel. Halamannya berpindah sendiri setelah domain siap.
+
+Catatan DNS yang sudah ada di domain Anda tidak pernah ditimpa. MacPanel hanya menambah catatan untuk alamat yang Anda buka, dan hanya menghapus catatan buatannya sendiri.
+
+### Domain belum di Cloudflare
+Kartu **Domain publik** menampilkan nameserver yang dipakai sekarang. Nameserver adalah layanan yang menyimpan semua alamat domain Anda, dan ini perlu dipindah ke Cloudflare:
+
+1. Buat akun di `dash.cloudflare.com`, lalu tambahkan domain Anda dengan paket gratis.
+2. Salin semua catatan DNS yang lama ke Cloudflare, terutama untuk email (MX dan TXT). Yang tertinggal akan berhenti bekerja, jadi bandingkan satu per satu.
+3. Di tempat Anda membeli domain, ganti nameserver lama dengan dua nameserver dari Cloudflare.
+4. Tunggu sampai perubahannya berlaku, bisa sampai 24 jam, lalu tekan **Periksa lagi**.
+
+### Alamat tetap
+1. Di tab **Publik** pada situsnya, pilih **Alamat tetap**.
+2. Isi **Nama depan**. Bawaannya nama situs; `toko` menjadi `https://toko.contoh.com`. Pakai huruf kecil, angka, dan tanda hubung, tanpa titik.
+3. Centang konfirmasi, lalu **Buka alamat tetap**. Setelah baru dibuka, alamatnya bisa butuh sebentar sebelum terbuka di semua perangkat.
+
+- Situs lain dibuka dengan cara yang sama dan nama depan lain. Domainnya tidak perlu diatur lagi. Daftar situs yang terbuka ada di **Pengaturan > Domain publik**.
+- Nama yang sudah dipakai catatan DNS lain ditolak. Pilih nama lain.
+- Alamat tetap terbuka sampai Anda mematikannya. Setelah Mac dimulai ulang dan Anda login, alamat yang sama menyala lagi.
+- Membuka alamat tetap menutup alamat sementara situs itu. Sebaliknya tidak: matikan dulu alamat tetapnya.
+- WAF awalnya hanya mencatat serangan. Untuk situs yang terbuka terus, ubah ke mode blokir di **WAF > Per situs**.
+
+### Menutup dan memutuskan
+- **Matikan sekarang** di tab Publik menutup satu situs dan menghapus catatan DNS-nya.
+- **Putuskan** di **Pengaturan > Domain publik** menutup semua alamat tetap dan webhook GitHub, lalu membuang login Cloudflare dari Mac ini. Anda harus mengetik ulang nama domainnya. Situsnya sendiri tidak dihapus.
+- Bila sebuah catatan DNS tidak bisa dihapus otomatis, panel menyebut namanya. Alamat itu hanya menampilkan galat sampai Anda menghapusnya: buka `dash.cloudflare.com`, pilih domainnya, buka DNS, lalu hapus barisnya.
 
 ## Deploy yang gagal kembali sendiri
 Sebelum mengubah apa pun, deploy mencatat commit yang sedang dipakai dan menyalin yang tidak disimpan git: `vendor`, `node_modules`, dan hasil build. Di disk APFS salinan ini langsung jadi dan hampir tidak memakan tempat.
@@ -331,9 +378,10 @@ Bila satu langkah gagal, atau situs yang tadinya menjawab menjadi galat 5xx sesu
 Dengan webhook, setiap push ke branch pilihan Anda menjalankan langkah deploy yang sudah Anda tentukan.
 
 1. Di tab Deploy, pilih branch dan langkahnya, lalu tekan **Aktifkan webhook**. Salin secret-nya; ia hanya ditampilkan satu kali.
-2. Buat penerimanya terjangkau dari GitHub. Penerima webhook hanya mendengarkan di `127.0.0.1:9101`, jadi Anda perlu membuka port itu sendiri, misalnya dengan Tailscale Funnel atau Cloudflare Tunnel. Buka hanya port itu; panel tidak melakukannya untuk Anda.
-3. Di GitHub buka Settings, Webhooks, Add webhook. Isi alamat `https://<alamat-publik-Anda>/hook/<situs>` dan secret tadi.
+2. Nyalakan **Webhook GitHub** di **Pengaturan > Domain publik**, satu kali untuk semua situs. Ini butuh domain publik (lihat **Menyiapkan domain publik** di atas). Hanya penerima webhook yang terbuka ke internet; panel tidak ikut.
+3. Di GitHub buka Settings, Webhooks, Add webhook. Isi Payload URL dengan alamat yang tampil di tab Deploy, misalnya `https://hook.contoh.com/hook/toko`, pilih `application/json`, lalu isi secret tadi.
 
+- Tanpa domain publik, penerimanya hanya mendengarkan di `127.0.0.1:9101`. Anda masih bisa membuka port itu sendiri dengan cara lain, misalnya Tailscale Funnel; buka hanya port itu.
 - Tanda tangan setiap permintaan diperiksa. Yang tidak sah dijawab 404, lalu 429 setelah 5 kali dalam 15 menit. Yang sah selalu diterima.
 - Push yang datang saat deploy sedang berjalan dijalankan sekali sesudahnya. Push yang belum selesai saat panel dimulai ulang dilanjutkan, selama belum lewat 24 jam.
 - Push ke situs yang dijeda tidak dijalankan.
@@ -669,7 +717,7 @@ Pasang **Apache** dari tab Web server, lalu nyalakan. Apache hanya mendengarkan 
 Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar isi folder dimatikan). Pengaturan lanjutan per situs (aturan rewrite, alias) dari panel belum tersedia untuk jenis ini, dan WordPress tetap dilayani nginx. Perintah di Terminal: `lab app install httpd`, `lab service start httpd`, `lab site add <nama> <folder> --apache`.
 
 ## Cloudflare Tunnel (opsional)
-`cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Ia tidak punya proses sendiri: akses publik dinyalakan per situs di tab **Publik**. Status "Berjalan" berarti ada tunnel aktif; **Hentikan** mematikan semua tunnel sekaligus. Menghapus aplikasi juga mematikan semua tunnel.
+`cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Setelah dipasang belum ada yang terbuka: akses publik dinyalakan per situs di tab **Publik**, dengan alamat sementara atau alamat tetap di domain Anda sendiri (lihat bab Website). Status "Berjalan" berarti ada tunnel aktif. **Hentikan** menutup semua akses publik sekaligus, termasuk alamat tetap dan webhook GitHub, jadi sesudahnya tiap situs perlu dibuka lagi. Menghapus aplikasi juga menutup semuanya.
 
 ## Menghapus aplikasi opsional
 Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna aplikasi tidak dihapus. Menghapus Docker juga menyisakan container, image, dan volumenya, dan dipakai lagi bila Docker dipasang ulang; foldernya disebut di hasil penghapusan.
@@ -950,7 +998,7 @@ Pustaka tidak dihapus satu per satu. Tombol **Bersihkan pustaka tak terpakai (N)
 Dari Terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
-Halaman **Pembaruan** punya tiga tab: **Tersedia**, **Celah paket**, dan **Masa dukungan**.
+Halaman **Pembaruan** punya empat tab: **Tersedia**, **Celah paket**, **Masa dukungan**, dan **Versi MacPanel**.
 
 Tab **Tersedia** langsung menampilkan hasil pemeriksaan terakhir beserta jamnya, juga setelah panel dimulai ulang. Bila hasil itu lebih dari 30 menit atau paketnya baru saja berubah, pemeriksaan baru berjalan di belakang dan daftarnya berganti sendiri. Dialog, pencarian, dan saringan yang sedang Anda pakai tidak berubah.
 
@@ -1029,9 +1077,18 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `lab update auto status`, dan `lab update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
 
 ### Versi MacPanel
-Versi yang terpasang ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
+Tab **Versi MacPanel** menampilkan versi sekarang, kapan versi itu dipasang di Mac ini, dan apakah ada yang lebih baru.
 
-Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng peringatan menyebutnya, dan kartu di bagian atas halaman ini menampilkan tombol **Perbarui MacPanel** beserta tautan catatan rilisnya. Tidak ada yang dipasang sebelum Anda menekan tombol itu.
+- **Yang baru** muncul bila ada versi baru. Isinya bisa dibaca sebelum memasang. Bila beberapa versi terlewat, perubahan semuanya ditampilkan.
+- **Riwayat versi** berisi semua versi dan perubahannya, dengan waktu pemasangannya di Mac ini. Pembaruan yang gagal atau terputus ikut tercatat. Pemasangan lewat Terminal juga tercatat.
+- Riwayat mulai dicatat sejak MacPanel 1.8.0. Yang lebih lama diambil dari log panel bila masih ada, jadi bisa tidak lengkap.
+- Bila catatan sebuah versi belum ada dalam bahasa Anda, versi itu tampil dalam bahasa lain dengan keterangan.
+
+Setelah pembaruan berhasil, tab **Tersedia** menampilkan tautan **Lihat yang baru** sampai Anda membuka atau menutupnya, paling lama 7 hari.
+
+Nomor versi juga ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
+
+Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng peringatan menyebutnya, dan kartu di bagian atas halaman ini menampilkan tombol **Perbarui MacPanel** beserta tautan **Lihat yang baru**. Tidak ada yang dipasang sebelum Anda menekan tombol itu.
 
 Yang terjadi sesudahnya:
 
@@ -1045,7 +1102,7 @@ Situs, database, dan akun tidak ikut berhenti. Berkas nginx yang Anda ubah sendi
 
 Pembaruan ditolak sebelum mulai bila masih ada pekerjaan yang berjalan, ruang kosong kurang dari 3 GB, atau kode di `~/MacPanel/server/panel` pernah Anda ubah; pesannya menyebut berkasnya. Bila Mac mati di tengah jalan, tekan tombolnya lagi.
 
-Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
+Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. `lab update panel --notes` mencetak catatan versi terbaru yang sudah diambil (JSON), tanpa internet. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
 
 # Akun dan keamanan
 

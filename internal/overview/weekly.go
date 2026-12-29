@@ -139,7 +139,9 @@ func weeklyText(a *core.App, lang string) (title, body string) {
 	}
 	open := []string{}
 	for _, s := range sites.OpenForever(a) {
-		open = append(open, s.Name)
+		if !s.Paused {
+			open = append(open, s.Name)
+		}
 	}
 	if len(open) > 0 {
 		say("open", map[string]any{"names": atMost(open, 5)})

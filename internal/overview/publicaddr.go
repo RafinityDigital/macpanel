@@ -11,8 +11,9 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/sites"
 )
 
-// Sites that are open to the internet without a time limit. Their tunnel does not come back by itself after a restart of the Mac, and when it does its address is
-// a new one. This starts them again and tells the user the new address, in the panel and through the channels of the Notifications cards.
+// Sites that are open to the internet without a time limit. A random address does not come back by itself after a restart of the Mac, and when it does it is a
+// new one. This starts them again and tells the user the new address, in the panel and through the channels of the Notifications cards. An address on the
+// domain of the owner stays the same, so there is never news about it.
 
 const (
 	kPublicAddr   = "public_addresses" // JSON: site -> publicAddr
@@ -61,7 +62,7 @@ func PublicTick(a *core.App, now time.Time) {
 				next[s.Name] = k
 			}
 			continue
-		case !ok || k.Started != s.Started: // opened by the user just now, who sees the address on the page
+		case !ok || k.Started != s.Started || s.Fixed: // opened by the user just now, who sees the address on the page; or one that never changes by itself
 			k = publicAddr{URL: s.URL, Started: s.Started}
 		case k.URL != s.URL:
 			k.URL, k.Changed, k.Untold = s.URL, now.Unix(), c.on()

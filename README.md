@@ -29,7 +29,7 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 - **Error pages and maintenance mode:** when nginx refuses a visitor or an app does not answer, a readable page says so, in Indonesian or English, with a request number that you can look up. Per site you can use HTML of your own, or show visitors a maintenance page while your own devices still open the site.
 - **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, first-time Laravel setup, a deploy key for private repositories, and a GitHub webhook receiver. A failed deploy goes back by itself, and the last five can be undone.
 - **Local domain:** `.lab` by default; the suffix can be changed for all sites, with rollback.
-- **Public access (optional):** open one site to the internet through a Cloudflare Quick Tunnel, for a limited time or until you close it. See [SECURITY.md](SECURITY.md).
+- **Public access (optional):** open one site to the internet through Cloudflare, at a temporary random address or at a permanent name on your own domain, such as `shop.example.com`. The domain is set up once for all sites and also gives the GitHub webhook its address. See [SECURITY.md](SECURITY.md).
 - **Apache (optional):** `.htaccess` support behind nginx, on loopback only.
 
 **Runtimes and data**
@@ -112,7 +112,8 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
 - No file manager and no web terminal, by design. A few features ask for the Mac password for one `sudo` step; anything else that needs `sudo` is shown as a command for you to run.
 - Sites served by Apache have no settings form and cannot be opened to the public. Restoring them, and restoring onto another physical Mac, have not been tried.
-- The GitHub webhook receiver listens on loopback only. Making it reachable from GitHub is up to you.
+- Permanent public addresses work only with Cloudflare, with one domain per MacPanel and one name in front of it (`shop.example.com`, not `example.com` itself). Cloudflare decrypts that traffic. This has been tested against stand-ins for Cloudflare, not yet with a real account.
+- The GitHub webhook receiver listens on loopback only. GitHub reaches it through the public domain; without one, making it reachable is up to you.
 - Some parts have not had a security review yet; [SECURITY.md](SECURITY.md) lists them.
 - Not restored: Docker volumes, Tailscale, the 2FA key, DNS and certificate trust. Adminer and the local resolver on port 5354 have no installer; Uptime Kuma can be installed as a Docker app.
 

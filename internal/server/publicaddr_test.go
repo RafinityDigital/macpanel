@@ -60,7 +60,7 @@ func TestOpenForeverReadsOnlyWhatItShould(t *testing.T) {
 	writeState(t, o.App.Home, "public/old.json", `{"url":"https://a-b.trycloudflare.com"}`)
 	writeState(t, o.App.Home, "public/Bad Name.json", `{"expires":0}`)
 	got := fmt.Sprint(sites.OpenForever(o.App))
-	if got != "[{odd  5} {toko https://a-b.trycloudflare.com 5}]" {
+	if got != "[{odd  5 false false} {toko https://a-b.trycloudflare.com 5 false false}]" {
 		t.Errorf("%s", got)
 	}
 }

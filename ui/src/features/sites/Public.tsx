@@ -3,10 +3,12 @@ import { Globe } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, EmptyState, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { PD_LINK } from "../publicdomain/model";
 import { useNoteExpire } from "../ui/useExpire";
+import { FixedForm, FixedOpen, KindPicker, type FixedInfo, type Kind } from "./FixedAddress";
 
-type Tunnel = { site: string; active: boolean; url: string; expires: number; seconds_left: number; forever?: boolean; adjustable?: boolean };
-type PublicInfo = { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number };
+type Tunnel = { site: string; active: boolean; url: string; expires: number; seconds_left: number; forever?: boolean; adjustable?: boolean; kind?: Kind; host?: string };
+type PublicInfo = FixedInfo & { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number };
 
 const TTLS = [30, 60, 120, 240, 480, 1440];
 const FOREVER = 0;
@@ -41,6 +43,7 @@ function left(sec: number, t: ReturnType<typeof useT>) {
 export function PublicAccess({ name }: { name: string }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<PublicInfo>(`/api/sites/${name}/public`), [name]);
+  const [kind, setKind] = useState<Kind>("temp");
   const [picked, setTtl] = useState<number | null>(null);
   const [next, setNext] = useState(""); // the new time limit of an open tunnel, "" = not chosen
   const [ack, setAck] = useState(false);
@@ -88,7 +91,10 @@ export function PublicAccess({ name }: { name: string }) {
         {data && !data.installed && (
           <EmptyState kind="off" compact icon={Globe} title={t("pub.notInstalled")} desc={t("manage.pub.off.d")} action={{ label: t("pub.openApps"), href: "#/aplikasi/cloudflared" }} />
         )}
-        {data?.installed && active && data.tunnel && (
+        {data?.installed && data.tunnel?.kind === "fixed" && (
+          <FixedOpen url={data.tunnel.url} active={data.tunnel.active} busy={busy} onClose={() => void act("off", {}, t("pub.closed"))} />
+        )}
+        {data?.installed && data.tunnel && data.tunnel.kind !== "fixed" && (
           <>
             <div className="alert alert-warn" role="alert">{t("pub.warnActive")}</div>
             <dl className="kv pub-kv">
@@ -137,7 +143,11 @@ export function PublicAccess({ name }: { name: string }) {
             </div>
           </>
         )}
-        {data?.installed && !active && (
+        {data?.installed && !active && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
+        {data?.installed && !active && kind === "fixed" && (
+          <FixedForm name={name} info={data} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true }, t("pub.fx.opened"))} />
+        )}
+        {data?.installed && !active && kind === "temp" && (
           <>
             <p className="small muted">{t("pub.intro")}</p>
             <ul className="pub-list small muted">
@@ -161,8 +171,11 @@ export function PublicAccess({ name }: { name: string }) {
                 {busy ? t("pub.starting") : t("pub.open")}
               </button>
             </div>
-            {data.active_total > 0 && <p className="small muted">{t("pub.others", { n: data.active_total })}</p>}
           </>
+        )}
+        {data?.installed && !active && data.active_total > 0 && <p className="small muted">{t("pub.others", { n: data.active_total })}</p>}
+        {!!data?.domain?.leftover?.length && (
+          <Alert tone="warn">{t("pub.left", { names: data.domain.leftover.join(", ") })} <a href={PD_LINK}>{t("pub.fx.settings")}</a></Alert>
         )}
       </State>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}

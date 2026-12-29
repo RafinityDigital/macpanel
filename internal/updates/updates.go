@@ -280,6 +280,7 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	after := func() { packagesChanged(a, change{target: t}) }
 	if t == "panel" { // this job only starts the update of the panel, which touches no package
 		after = nil
+		noteVersions(a) // the state of the attempt before this one is about to be overwritten
 	}
 	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_apply", t, args, "", after))
 }

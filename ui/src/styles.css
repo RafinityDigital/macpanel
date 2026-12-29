@@ -281,6 +281,20 @@ html:is([data-skin="konsol"], [data-skin="repo"])[data-theme="light"] .hero { --
 .self-ver svg { color: var(--muted); }
 .self-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s5); }
 .self-offer .row-link { display: inline-flex; align-items: center; gap: 4px; }
+.self-done { display: flex; align-items: center; gap: var(--s2); }
+.self-done > svg { flex: none; color: var(--ok); }
+.self-done > .btn { margin-left: auto; }
+/* What changed in a version of MacPanel */
+.rel { overflow-wrap: anywhere; max-width: 78ch; }
+.rel + .rel { border-top: 1px solid var(--line); padding-top: var(--s4); }
+.rel-head { font-size: var(--t-m); font-weight: 700; }
+.rel .bullets { gap: var(--s2); }
+.rel-box { max-height: min(340px, 34vh); overflow-y: auto; overscroll-behavior: contain; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.rel-runs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.rel-history { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+.rel-fold .fold-title { flex: 0 0 auto; max-width: 50%; } /* a version number stays on one line next to a long date */
+.rel-failed { display: flex; gap: var(--s2); padding-inline: var(--s3); }
+.rel-failed svg { flex: none; margin-top: 2px; color: var(--warn); }
 .runs-day { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
 .runs-day dt { color: var(--muted); font-size: var(--t-s); }
 .runs-day dd { margin: 0; font-weight: 600; }
@@ -771,6 +785,11 @@ textarea.mono { width: 100%; }
 
 .pub-list { list-style: disc; padding-left: var(--s4); display: grid; gap: var(--s1); }
 .pub-kv dd { font-size: var(--t-s); }
+.pub-kinds .field-label { padding: 0; margin-bottom: var(--s1); }
+/* The name of a site with the domain behind it; on a phone the domain goes to its own line. */
+.host-in { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.host-in input { flex: 1 1 160px; min-width: 0; max-width: 280px; }
+.host-end { color: var(--muted); overflow-wrap: anywhere; }
 @media (pointer: coarse) { .phpv-more { display: inline-flex; align-items: center; min-height: 44px; } }
 .clean-pick.is-locked { cursor: default; color: var(--muted); }
 .crow-why { grid-column: 1 / -1; margin: calc(var(--s3) * -1) 0 0 calc(29px + var(--s3)); } /* why a row is locked, aligned with its name (22px box + default 7px margin); outside the label because it has a link */

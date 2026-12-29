@@ -178,6 +178,7 @@ func main() {
 		go exposure.Run(context.Background(), app)
 		go tasks.RunWatch(context.Background(), app)
 		go traffic.Run(context.Background(), app)
+		go updates.RunHistory(context.Background(), app)
 		go updates.RunNews(context.Background(), app)
 		go deploy.RunRepos(context.Background(), app)
 		go updates.RunCare(context.Background(), app)

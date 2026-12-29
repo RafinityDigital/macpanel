@@ -2,7 +2,6 @@ package sites
 
 import (
 	"encoding/json"
-	"errors"
 	"maps"
 	"net/http"
 	"os"
@@ -32,23 +31,43 @@ type sitePages struct {
 	HTML  map[string]string `json:"html"`
 }
 
-// readPages reads the file of `lab waf` like lab does: a value of the wrong kind is left out, and everything next to it stays.
-func readPages(a *core.App) map[string]sitePages {
-	var d struct {
-		Pages map[string]sitePages `json:"pages"`
-	}
+// guardFile reads the file of `lab waf` like lab does: a value of the wrong kind is left out, and everything next to it stays.
+func guardFile[T any](a *core.App) (T, bool) {
+	var l core.Lenient[T]
 	b, err := os.ReadFile(filepath.Join(a.NginxDir, "guard", "guard.json"))
-	if err != nil {
-		return nil
+	if err != nil || json.Unmarshal(b, &l) != nil {
+		return l.V, false
 	}
-	var kind *json.UnmarshalTypeError
-	if err := json.Unmarshal(b, &d); err != nil && !errors.As(err, &kind) { // for a wrong kind the rest was read all the same
+	return l.V, true
+}
+
+func readPages(a *core.App) map[string]sitePages {
+	d, ok := guardFile[struct {
+		Pages map[string]sitePages `json:"pages"`
+	}](a)
+	if !ok {
 		return nil
 	}
 	for _, p := range d.Pages {
 		maps.DeleteFunc(p.HTML, func(code, html string) bool { return !pageCode.MatchString(code) || html == "" })
 	}
 	return d.Pages
+}
+
+// wafMode: what the WAF does with this site: log, block or off. "" = not known.
+func wafMode(a *core.App, name string) string {
+	d, ok := guardFile[struct {
+		Sites map[string]struct {
+			Mode string `json:"mode"`
+		} `json:"sites"`
+	}](a)
+	if !ok {
+		return ""
+	}
+	if m := d.Sites[name].Mode; m == "block" || m == "off" {
+		return m
+	}
+	return "log" // what lab does with a site that has no settings of its own
 }
 
 // PagesGet: public tells whether anybody but the owner can see the site now; without that, maintenance mode has no visitors.
