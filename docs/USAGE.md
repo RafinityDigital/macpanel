@@ -520,8 +520,38 @@ Kartu *Kata sandi root server database* mengganti akun administrator MariaDB, My
 - Perbarui koneksi di klien yang memakai akun root (mis. DBeaver). Proyek memakai user sendiri sehingga tidak terpengaruh.
 - Tidak tersedia lewat token API.
 
+## Query lambat
+Kartu **Query lambat** di halaman Database menampilkan query yang paling banyak memakan waktu, dan databasenya. Hanya admin yang bisa melihatnya. Tombol di atas halaman langsung menuju ke sana.
+
+Query yang sama digabung menjadi satu baris: waktu total, berapa kali dijalankan, rata-rata, terlama, baris yang dibaca, dan kapan terakhir terlihat. Yang masuk daftar hanya query yang pernah berjalan lebih dari setengah detik. Angka dan teks di dalam query diganti `?`, karena bisa berisi data pelanggan. Bila panel tidak yakin semua nilainya tersamarkan, seluruh teksnya disembunyikan.
+
+Panel tidak mengubah pengaturan database sebelum Anda menekan tombolnya:
+
+| Mesin | Menyalakan pencatatan | Yang perlu diketahui |
+|---|---|---|
+| MariaDB | Tanpa mulai ulang | Catatannya sebuah berkas di Mac ini yang berisi nilai asli query. Hanya akun yang menjalankan panel yang bisa membacanya. Setelah lebih dari 5 MB catatannya diarsipkan dan daftarnya mulai lagi dari awal; lima arsip terakhir disimpan |
+| MySQL | Sudah menyala dari awal | MySQL menyimpan bentuk query tanpa nilainya, dan tidak membutuhkan berkas log. Daftarnya kosong lagi setiap MySQL dimulai ulang |
+| PostgreSQL | Perlu mulai ulang sekali | Dialognya menyebut situs yang ikut terputus. Bila PostgreSQL tidak naik lagi, pengaturan lama dikembalikan. PostgreSQL tidak mencatat baris yang dibaca dan kapan query terakhir berjalan, jadi panel menampilkan jumlah data |
+
+Untuk MariaDB batas setengah detik itu adalah `long_query_time` di **Pengaturan server**, dan bisa Anda ubah di sana, paling kecil 0,1 detik.
+
+Tanda **Mungkin butuh indeks** muncul bila sebuah query membaca jauh lebih banyak daripada yang dikirimnya. Biasanya indeks di kolom setelah `WHERE` atau `JOIN` membantu. Panel tidak pernah menjalankan query itu lagi dan tidak pernah membuat indeks; coba dulu di salinan database.
+
+**Kosongkan daftar** menghapus catatannya setelah Anda mengetik nama mesinnya, misalnya untuk mengukur lagi sesudah perbaikan. Database dan isinya tidak berubah.
+
+Dari Terminal: `macpanel db slow mariadb` (juga `mysql`, `pgsql`), lalu `on`, `off`, atau `clear` di belakangnya.
+
 ## Pengaturan server
-Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis. Bila server itu sedang Anda hentikan, nilainya disimpan dan baru berlaku saat dinyalakan.
+Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, `long_query_time`) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis. Bila server itu sedang Anda hentikan, nilainya disimpan dan baru berlaku saat dinyalakan.
+
+**Tulis query lambat ke berkas** adalah saklar `slow_query_log` MySQL, untuk alat lain yang membaca log itu. Kartu Query lambat tidak membutuhkannya.
+
+- Berkasnya memuat data asli orang yang memakai situs Anda, misalnya nama dan email. Nyalakan hanya selama dibutuhkan. Hanya akun macOS Anda yang bisa membacanya, dan panel tidak pernah menampilkan isinya.
+- Bila Anda belum memilih batas waktu, kolomnya diisi 0,5 detik saat saklar dinyalakan. Batas yang terlalu kecil membuat berkasnya cepat besar.
+- Setelah lebih dari 5 MB berkasnya diarsipkan sekali sehari; lima arsip terakhir disimpan.
+- Mematikan saklar tidak menghapus berkasnya. Hapus sesudahnya dari Terminal: `rm /opt/homebrew/var/mysql/macpanel-slow.log*`
+
+Untuk MariaDB, bagian ini hanya menunjukkan apakah pencatatannya menyala. Tombolnya ada di kartu Query lambat.
 
 ## Adminer
 Bila Adminer terpasang, `https://db.lab` menyediakan antarmuka web untuk MariaDB, MySQL, dan PostgreSQL. Installer MacPanel tidak memasangnya; penggantinya, pgAdmin dan phpMyAdmin, ada di katalog aplikasi Docker. Pilih sistem yang sesuai dan isi server serta port:
@@ -1552,7 +1582,9 @@ macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-st
 macpanel db user passwd|remove <db> <user> [--engine ...]
 macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
-macpanel dbcfg get|set|slow mariadb|mysql|redis ...
+macpanel db slow mariadb|mysql|pgsql [--json]           # query paling lambat, nilainya disamarkan
+macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # pencatatan; --yes bila perlu mulai ulang atau daftar dihapus
+macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
 macpanel redis password status|enable|disable
 ```
@@ -1941,7 +1973,7 @@ Token tampil **sekali** dan hanya hash-nya yang disimpan. Berlaku 1 sampai 365 h
 
 | Tingkat | Boleh |
 |---|---|
-| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`), log worker, cron, dan container, serta antrean Laravel, butuh `full`, karena bisa memuat data pengunjung |
+| `read` | Hanya membaca (GET). Log aplikasi dan PHP sebuah situs (`kind=app`, `kind=php`), log worker, cron, dan container, antrean Laravel, serta query lambat database, butuh `full`, karena bisa memuat data pengunjung |
 | `operate` | Membaca, dan aksi yang tidak butuh verifikasi ulang: menambah situs dan database, mengubah pengaturan situs, mengaktifkan situs, membuat dump, memasang versi PHP atau runtime, menyalakan layanan atau container, memulai ulang worker |
 | `full` | Semua di atas, plus aksi yang butuh verifikasi ulang: deploy, hapus, jeda situs, hentikan atau mulai ulang layanan, ubah config, pasang aplikasi, jalankan backup, pasang pembaruan. Penghapusan wajib menyertakan `confirm` berisi nama target |
 

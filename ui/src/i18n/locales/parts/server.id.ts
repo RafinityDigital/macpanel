@@ -413,6 +413,7 @@ const server: Record<string, string> = {
   "audit.act.db_passwd": "Kata sandi database diganti",
   "audit.act.db_restore": "Database dipulihkan",
   "audit.act.db_upgrade": "Ganti versi database",
+  "audit.act.db_slow": "Pencatatan query lambat diubah",
   "audit.act.dbcfg_set": "Pengaturan database diubah",
   "audit.act.deploy": "Deploy dijalankan",
   "audit.act.docker_restart": "Container dimulai ulang",

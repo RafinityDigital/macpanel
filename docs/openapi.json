@@ -1749,6 +1749,69 @@
         "x-token-scope": "full"
       }
     },
+    "/api/db/{engine}/slow": {
+      "get": {
+        "operationId": "get_api_db_engine_slow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      },
+      "post": {
+        "operationId": "post_api_db_engine_slow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
     "/api/db/{engine}/upgrade": {
       "post": {
         "operationId": "post_api_db_engine_upgrade",
@@ -2429,29 +2492,6 @@
           },
           "required": true
         },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true,
-        "x-token-scope": "full"
-      }
-    },
-    "/api/dbcfg/{engine}/slow": {
-      "get": {
-        "operationId": "get_api_dbcfg_engine_slow",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "engine",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "OK"

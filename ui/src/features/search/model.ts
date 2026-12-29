@@ -31,6 +31,7 @@ export const PAGES: Item[] = [
   page("p-website", "#/website", () => t("nav.websites"), () => t("dev.search.h.website"), "situs domain nginx ssl proxy vhost website sites domain certificate"),
   page("p-aplikasi", "#/aplikasi", () => t("nav.apps"), () => t("dev.search.h.aplikasi"), "layanan service nginx redis php-fpm mysql start stop restart apps services"),
   page("p-database", "#/database", () => t("nav.databases"), () => t("dev.search.h.database"), "mysql mariadb postgres postgresql redis dump user sql databases"),
+  page("p-database-lambat", "#/database/lambat", () => t("db.slow.title"), () => t("nav.databases"), "slow query lambat lama indeks index performa performance log sql", true),
   page("p-runtime", "#/runtime", () => t("nav.runtimes"), () => t("dev.search.h.runtime"), "php node python composer versi ekstensi fpm mise runtimes version extensions"),
   page("p-docker", "#/docker", () => t("nav.docker"), () => t("dev.search.h.docker"), "colima container image compose"),
   page("p-tugas", "#/tugas", () => t("nav.tasks"), () => t("dev.search.h.tugas"), "supervisor queue crontab jadwal schedule launchd workers cron jobs tasks scheduled"),

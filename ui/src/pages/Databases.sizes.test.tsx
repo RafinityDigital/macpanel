@@ -25,6 +25,7 @@ vi.mock("./DbUsers", () => ({ RootPasswords: () => null }));
 vi.mock("./DbConfig", () => ({ default: () => null }));
 vi.mock("./DbAccess", () => ({ default: () => null }));
 vi.mock("./RedisBrowser", () => ({ default: () => null }));
+vi.mock("../features/db/SlowQueries", () => ({ SlowQueries: () => null }));
 vi.mock("../features/db/VersionSwitch", () => ({ VersionSwitch: () => null }));
 
 import Databases from "./Databases";

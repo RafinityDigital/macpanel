@@ -2,6 +2,23 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.12.0 (30 Desember 2026)
+
+### Baru
+- **Query lambat.** Halaman Database menampilkan query yang paling banyak memakan waktu di MariaDB, MySQL, dan PostgreSQL: databasenya, waktu total, berapa kali dijalankan, rata-rata, terlama, dan baris yang dibaca. Query yang membaca jauh lebih banyak daripada yang dikirimnya diberi tanda **Mungkin butuh indeks**.
+- Angka dan teks di dalam query diganti `?`, karena bisa berisi data pelanggan. Hanya admin yang bisa melihat daftarnya; lewat API butuh token `full`.
+- MySQL sudah mencatat sendiri. Di MariaDB dan PostgreSQL pencatatannya baru menyala setelah Anda menekan tombolnya. PostgreSQL perlu mulai ulang sekali, dan panel menyebut dulu situs yang ikut terputus.
+- Di Terminal: `macpanel db slow mariadb`, juga untuk `mysql` dan `pgsql`.
+
+### Berubah
+- Tombol **Lihat slow log** diganti kartu **Query lambat**, jadi isi log apa adanya tidak lagi tampil di panel. `macpanel dbcfg slow` menampilkan daftar yang sama. Di API, `GET /api/db/{engine}/slow` menggantikan `GET /api/dbcfg/{engine}/slow`.
+- `slow_query_log` MySQL di **Pengaturan server** sekarang sebuah saklar: **Tulis query lambat ke berkas**. Berkasnya memuat data asli orang yang memakai situs Anda, dan panel mengatakannya sebelum Anda menyimpan.
+- Pencatatan MariaDB dinyalakan dan dimatikan di kartu **Query lambat**, tanpa mulai ulang. Di Terminal, `macpanel db slow mariadb on` menggantikan `macpanel dbcfg set mariadb slow_query_log=1`.
+- Batas waktu query lambat (`long_query_time`) paling kecil sepersepuluh detik. Dengan 0, semua query tercatat dan lognya cepat besar. Pengaturan yang sedang berjalan tidak diubah.
+
+### Keamanan
+- Log query lambat MariaDB dan MySQL yang sedang dipakai sekarang hanya bisa dibaca akun macOS Anda, sama seperti arsipnya sejak 1.10.0.
+
 ## 1.11.1 (30 Desember 2026)
 
 ### Diperbaiki

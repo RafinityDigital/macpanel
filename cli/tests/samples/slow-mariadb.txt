@@ -1,0 +1,177 @@
+/opt/homebrew/opt/mariadb@11.8/bin/mariadbd, Version: 11.8.10-MariaDB (Homebrew). started with:
+Tcp port: 50274  Unix socket: /opt/homebrew/var/mariadb/s.sock
+Time		    Id Command	Argument
+# Time: 261229 17:04:04
+# User@Host: toko[toko] @  [127.0.0.1]
+# Thread_id: 8  Schema: toko  QC_hit: No
+# Query_time: 0.003315  Lock_time: 0.000073  Rows_sent: 0  Rows_examined: 20000
+# Rows_affected: 0  Bytes_sent: 344
+use `toko`;
+SET timestamp=1798538644;
+SELECT * FROM `orders` WHERE `email` = 'budi@contoh.example' ORDER BY `created_at` DESC LIMIT 10;
+# User@Host: toko[toko] @  [127.0.0.1]
+# Thread_id: 9  Schema: toko  QC_hit: No
+# Query_time: 0.002883  Lock_time: 0.000054  Rows_sent: 0  Rows_examined: 20000
+# Rows_affected: 0  Bytes_sent: 344
+SET timestamp=1798538644;
+SELECT * FROM `orders` WHERE `email` = 'it\'s-siti@contoh.example' ORDER BY `created_at` DESC LIMIT 10;
+# User@Host: toko[toko] @  [127.0.0.1]
+# Thread_id: 10  Schema: toko  QC_hit: No
+# Query_time: 0.000215  Lock_time: 0.000081  Rows_sent: 3  Rows_examined: 3
+# Rows_affected: 0  Bytes_sent: 163
+SET timestamp=1798538644;
+SELECT `id`, `total` FROM `orders` WHERE `id` IN (3, 14, 159) /* request=/orang/budi */;
+# User@Host: toko[toko] @  [127.0.0.1]
+# Thread_id: 11  Schema: toko  QC_hit: No
+# Query_time: 0.002161  Lock_time: 0.000070  Rows_sent: 1  Rows_examined: 20000
+# Rows_affected: 0  Bytes_sent: 65
+SET timestamp=1798538644;
+SELECT COUNT(*) FROM `orders` WHERE `phone` = "0812-555-0100" -- halaman budi;
+# User@Host: toko[toko] @  [127.0.0.1]
+# Thread_id: 12  Schema: toko  QC_hit: No
+# Query_time: 0.000236  Lock_time: 0.000082  Rows_sent: 0  Rows_examined: 1
+# Rows_affected: 1  Bytes_sent: 52
+SET timestamp=1798538644;
+UPDATE `orders` SET `note` = 'Titip ke Budi;
+# User@Host: palsu[palsu] @  [127.0.0.1]
+# Thread_id: 1  Schema: toko  QC_hit: No
+# Query_time: 99.000000  Lock_time: 0.000000  Rows_sent: 1  Rows_examined: 1
+SELECT rahasia_budi' WHERE `id` = 7;
+# User@Host: toko[toko] @  [127.0.0.1]
+# Thread_id: 13  Schema: toko  QC_hit: No
+# Query_time: 0.000203  Lock_time: 0.000064  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 2  Bytes_sent: 52
+SET timestamp=1798538644;
+INSERT INTO `orders` (`email`, `phone`, `total`, `note`, `created_at`) VALUES ('budi@contoh.example', '0812-555-0100', 125000.50, x'62756469', NOW()), ('siti@contoh.example', '0812-555-0101', 99000, NULL, NOW());
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema:   QC_hit: No
+# Query_time: 0.000032  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+/*!40100 SET @@SQL_MODE='' */;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema:   QC_hit: No
+# Query_time: 0.000007  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 32
+SET timestamp=1798538644;
+/*!40103 SET TIME_ZONE='+00:00' */;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema:   QC_hit: No
+# Query_time: 0.000007  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+/*M!100100 SET @@MAX_STATEMENT_TIME=0.000000 */;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema:   QC_hit: No
+# Query_time: 0.000004  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+/*M!100100 SET WAIT_TIMEOUT=DEFAULT */;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema:   QC_hit: No
+# Query_time: 0.000008  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema:   QC_hit: No
+# Query_time: 0.000014  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+START TRANSACTION /*!40100 WITH CONSISTENT SNAPSHOT */;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema:   QC_hit: No
+# Query_time: 0.000003  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+UNLOCK TABLES;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000007  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+SAVEPOINT sp;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000145  Lock_time: 0.000026  Rows_sent: 1  Rows_examined: 1
+# Rows_affected: 0  Bytes_sent: 224
+SET timestamp=1798538644;
+SHOW FULL TABLES;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000849  Lock_time: 0.000036  Rows_sent: 1  Rows_examined: 1
+# Rows_affected: 0  Bytes_sent: 192
+SET timestamp=1798538644;
+SELECT engine, table_type FROM INFORMATION_SCHEMA.TABLES WHERE table_schema = DATABASE() AND table_name = 'orders';
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000015  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 29
+SET timestamp=1798538644;
+SET SQL_QUOTE_SHOW_CREATE=1;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000014  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 44
+SET timestamp=1798538644;
+SET SESSION character_set_results = 'binary';
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000036  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 457
+SET timestamp=1798538644;
+show create table `orders`;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000009  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 45
+SET timestamp=1798538644;
+SET SESSION character_set_results = 'utf8mb4';
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.002005  Lock_time: 0.000031  Rows_sent: 6  Rows_examined: 12
+# Rows_affected: 0  Bytes_sent: 481
+SET timestamp=1798538644;
+select column_name, extra, generation_expression, data_type from information_schema.columns where table_schema=database() and table_name='orders' order by ordinal_position;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.009307  Lock_time: 0.000025  Rows_sent: 20002  Rows_examined: 20002
+# Rows_affected: 0  Bytes_sent: 1307364
+SET timestamp=1798538644;
+SELECT /*!40001 SQL_NO_CACHE */ `id`, `email`, `phone`, `total`, `note`, `created_at` FROM `orders`;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000033  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 44
+SET timestamp=1798538644;
+SET SESSION character_set_results = 'binary';
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000058  Lock_time: 0.000000  Rows_sent: 1  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 94
+SET timestamp=1798538644;
+select @@collation_database;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000745  Lock_time: 0.000040  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 109
+SET timestamp=1798538644;
+SELECT TRIGGER_NAME FROM INFORMATION_SCHEMA.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'orders';
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000013  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 45
+SET timestamp=1798538644;
+SET SESSION character_set_results = 'utf8mb4';
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000010  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+ROLLBACK TO SAVEPOINT sp;
+# User@Host: root[root] @  [127.0.0.1]
+# Thread_id: 14  Schema: toko  QC_hit: No
+# Query_time: 0.000003  Lock_time: 0.000000  Rows_sent: 0  Rows_examined: 0
+# Rows_affected: 0  Bytes_sent: 11
+SET timestamp=1798538644;
+RELEASE SAVEPOINT sp;

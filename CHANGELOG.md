@@ -2,6 +2,23 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.12.0 (30 December 2026)
+
+### New
+- **Slow queries.** The Databases page shows which queries take the most time in MariaDB, MySQL and PostgreSQL: their database, total time, number of runs, average, longest, and the rows read. A query that reads far more than it returns gets the mark **May need an index**.
+- Numbers and texts inside a query are replaced by `?`, because they can hold customer data. Only admins can see the list; through the API it needs a `full` token.
+- MySQL already records them itself. In MariaDB and PostgreSQL the recording only starts after you press the button. PostgreSQL needs one restart, and the panel first names the sites that lose their connection.
+- In Terminal: `macpanel db slow mariadb`, also for `mysql` and `pgsql`.
+
+### Changed
+- The button **View slow log** is replaced by the **Slow queries** card, so the panel no longer shows the log as it is. `macpanel dbcfg slow` shows the same list. In the API, `GET /api/db/{engine}/slow` replaces `GET /api/dbcfg/{engine}/slow`.
+- `slow_query_log` of MySQL in **Server settings** is a switch now: **Write slow queries to a file**. The file holds real data of the people who use your sites, and the panel says so before you save.
+- The recording of MariaDB is turned on and off on the **Slow queries** card, without a restart. In Terminal, `macpanel db slow mariadb on` replaces `macpanel dbcfg set mariadb slow_query_log=1`.
+- The time limit for slow queries (`long_query_time`) is at least a tenth of a second. With 0, every query is recorded and the log grows fast. A setting that is in use now is not changed.
+
+### Security
+- The slow query log of MariaDB and MySQL that is in use can now only be read by your macOS account, like its archives since 1.10.0.
+
 ## 1.11.1 (30 December 2026)
 
 ### Fixed

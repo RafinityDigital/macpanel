@@ -1,18 +1,13 @@
 import { useState } from "react";
 import { errText, get, post } from "../api";
 import { useServices } from "../data";
-import { trackJob } from "../jobs";
+import { trackJob, useEnded } from "../jobs";
+import { SlowLogState, SlowLogSwitch } from "../features/db/SlowLog";
+import { limitText, seconds, type CfgKey } from "../features/db/slow";
 import { cfgHint, jobFail } from "../features/manage/text";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
-import { Alert, Card, Field, Modal, State, TabPanel, Tabs, useLoad } from "../ui";
-
-interface Key {
-  key: string;
-  value: string;
-  live: string;
-  hint: string;
-}
+import { Alert, Card, Field, State, TabPanel, Tabs, useLoad } from "../ui";
 
 const ENGINES = [
   { id: "mariadb", label: "MariaDB" },
@@ -40,21 +35,32 @@ export default function DbConfig() {
 
 function Form({ engine }: { engine: string }) {
   const t = useT();
-  const q = useLoad(() => get<{ keys: Key[] }>(`/api/dbcfg/${engine}`), [engine]);
+  const recorded = useEnded("db_slow"); // the Slow queries card on this page changes a setting that is shown here
+  const q = useLoad(() => get<{ keys: CfgKey[] }>(`/api/dbcfg/${engine}`), [engine, recorded]);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
-  const [slow, setSlow] = useState<string | null>(null);
   const isMy = engine === "mysql" || engine === "mariadb";
-  const changed = (q.data?.keys ?? []).filter((k) => (edit[k.key] ?? "").trim() !== "" && edit[k.key].trim() !== k.value);
+  const keys = q.data?.keys ?? [];
+  const log = keys.find((k) => k.key === "slow_query_log");
+  const limit = keys.find((k) => k.key === "long_query_time");
+  const fileLog = engine === "mysql" && !!log && !!limit;
+  const now = (k: CfgKey) => (k.key === "slow_query_log" ? k.live || k.value || "0" : k.value);
+  const typed = (k: CfgKey) => {
+    const v = (edit[k.key] ?? "").trim();
+    return k.key === "long_query_time" ? v.replace(",", ".") : v; // the hint writes 0,5 in Indonesian
+  };
+  const changed = keys.filter((k) => typed(k) !== "" && typed(k) !== now(k));
+  // The limit that comes with the switch is filled in, so that it can be read before it is saved.
+  const switchLog = (on: boolean) => setEdit(({ long_query_time: _, ...p }) => ({ ...p, slow_query_log: on ? "1" : "0", ...(on && log && now(log) !== "1" && limit?.default ? { long_query_time: seconds(Number(limit.default), 3) } : {}) }));
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setNote(null);
     try {
       const values: Record<string, string> = {};
-      changed.forEach((k) => (values[k.key] = edit[k.key].trim()));
+      changed.forEach((k) => (values[k.key] = typed(k)));
       const r = await post<{ job: number }>(`/api/dbcfg/${engine}`, { values });
       trackJob(r.job, t("db.cfg.job", { engine }), (j) => {
         setBusy(false);
@@ -68,13 +74,6 @@ function Form({ engine }: { engine: string }) {
       setNote({ tone: "bad", text: errText(x) });
     }
   };
-  const openSlow = async () => {
-    try {
-      setSlow((await get<{ log: string }>(`/api/dbcfg/${engine}/slow`)).log || t("db.cfg.emptyLog"));
-    } catch (x) {
-      setNote({ tone: "bad", text: errText(x) });
-    }
-  };
   return (
     <form onSubmit={save} className="stack">
       <p className="small muted">
@@ -82,29 +81,21 @@ function Form({ engine }: { engine: string }) {
       </p>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="grid-form">
-          {q.data?.keys.map((k) => (
-            <Field key={k.key} label={k.key} hint={t("db.cfg.live", { hint: cfgHint(k.key, k.hint), live: k.live || "?" })}>
+          {keys.filter((k) => k !== log && !(fileLog && k === limit)).map((k) => (
+            <Field key={k.key} label={k.key} hint={k === limit ? limitText(k.live) : t("db.cfg.live", { hint: cfgHint(k.key, k.hint), live: k.live || "?" })}>
               {(id, dd) => <input id={id} aria-describedby={dd} className="mono" value={edit[k.key] ?? ""} placeholder={t("db.cfg.unchanged")} onChange={(e) => setEdit((p) => ({ ...p, [k.key]: e.target.value }))} spellCheck={false} />}
             </Field>
           ))}
         </div>
+        {engine === "mariadb" && log && <SlowLogState log={log} />}
+        {fileLog && <SlowLogSwitch log={log} limit={limit} on={(edit[log.key] ?? now(log)) === "1"} value={edit[limit.key] ?? ""} onSwitch={switchLog} onLimit={(v) => setEdit((p) => ({ ...p, [limit.key]: v }))} />}
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
         <div className="row-end">
-          {isMy && (
-            <button type="button" className="btn" onClick={openSlow}>
-              {t("db.cfg.slowBtn")}
-            </button>
-          )}
           <button className="btn btn-primary" disabled={busy || changed.length === 0}>
             {busy ? t("db.saving") : changed.length ? t("db.cfg.saveRestartN", { count: changed.length }) : t("db.cfg.saveRestart")}
           </button>
         </div>
       </State>
-      {slow !== null && (
-        <Modal title={t("db.cfg.slowTitle", { engine: engine === "mariadb" ? "MariaDB" : "MySQL" })} onClose={() => setSlow(null)} wide>
-          <pre className="logbox mono" tabIndex={0} aria-label={t("db.cfg.slowAria")}>{slow}</pre>
-        </Modal>
-      )}
     </form>
   );
 }

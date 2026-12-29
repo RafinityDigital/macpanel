@@ -182,7 +182,9 @@ macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-st
 macpanel db user passwd|remove <db> <user> [--engine ...]
 macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
-macpanel dbcfg get|set|slow mariadb|mysql|redis ...
+macpanel db slow mariadb|mysql|pgsql [--json]           # query paling lambat, nilainya disamarkan
+macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # pencatatan; --yes bila perlu mulai ulang atau daftar dihapus
+macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
 macpanel redis password status|enable|disable
 ```

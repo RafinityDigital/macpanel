@@ -1,0 +1,8 @@
+["toko", "SELECT * FROM `orders` WHERE `email` = ? ORDER BY `created_at` DESC LIMIT ?", 2, 13.004, 6.681, 40000, 0, 1798538647, 1798538647]
+["toko", "SELECT SQL_NO_CACHE * FROM `orders`", 1, 10.23, 10.23, 20002, 20002, 1798538647, 1798538647]
+["toko", "SELECT COUNT ( * ) FROM `orders` WHERE `phone` = ?", 1, 3.346, 3.346, 20000, 1, 1798538647, 1798538647]
+["toko", "SHOW FIELDS FROM `orders`", 2, 1.01, 0.635, 58, 12, 1798538647, 1798538647]
+["toko", "UPDATE `orders` SET `note` = ? WHERE `id` = ?", 1, 0.49, 0.49, 1, 1, 1798538647, 1798538647]
+["toko", "INSERT INTO `orders` ( `email` , `phone` , `total` , `note` , `created_at` ) VALUES ( ?, ... , NOW ( ) ) , ( ?, ... , NOW ( ) )", 1, 0.439, 0.439, 0, 2, 1798538647, 1798538647]
+["toko", "SELECT `id` , `total` FROM `orders` WHERE `id` IN (...)", 1, 0.165, 0.165, 3, 3, 1798538647, 1798538647]
+["toko", "SHOW CREATE TABLE `orders`", 1, 0.125, 0.125, 0, 0, 1798538647, 1798538647]

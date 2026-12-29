@@ -27,12 +27,12 @@ export type GetPath =
   | "/api/composer"
   | "/api/db"
   | "/api/db/sizes"
+  | `/api/db/${string}/slow`
   | `/api/db/${string}/versions`
   | `/api/db/${string}/${string}/dbusers`
   | `/api/db/${string}/${string}/dumps`
   | `/api/db/${string}/${string}/users`
   | `/api/dbcfg/${string}`
-  | `/api/dbcfg/${string}/slow`
   | "/api/deploy/key"
   | "/api/dns/lock"
   | "/api/docker"
@@ -193,6 +193,7 @@ export type PostPath =
   | `/api/composer/${string}`
   | "/api/db"
   | `/api/db/${string}/install`
+  | `/api/db/${string}/slow`
   | `/api/db/${string}/upgrade`
   | `/api/db/${string}/${string}/creds`
   | `/api/db/${string}/${string}/dbusers`

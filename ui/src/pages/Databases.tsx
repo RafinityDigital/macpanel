@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Timer, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
-import { isOperator } from "../role";
+import { getRole, isOperator } from "../role";
 import { trackJob } from "../jobs";
 import { dumpPath } from "../serverText";
 import { jobFail } from "../features/manage/text";
 import DbConfig from "./DbConfig";
+import { SlowQueries } from "../features/db/SlowQueries";
+import { SLOW_ID, toSlowList } from "../features/db/slow";
 import { VersionSwitch } from "../features/db/VersionSwitch";
 import DbAccess from "./DbAccess";
 import RedisBrowser from "./RedisBrowser";
@@ -28,7 +30,7 @@ export { engineLabels };
 
 export default function Databases({ sub = "" }: { sub?: string }) {
   const t = useT();
-  useLanding(sub, sub in PARTS); // "Install ..." links from the Installation health page
+  useLanding(sub, sub in PARTS || sub === SLOW_ID); // "Install ..." links from the Installation health page, and slow queries from the search
   const svcs = useServices();
   const ENGINE_LABEL = engineLabels(svcs.data?.services);
   const { data, error, loading, reload } = useLoad(() => get<{ databases: Record<Engine, string[]>; system: string[] }>("/api/db"));
@@ -73,10 +75,18 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         title={t("db.title")}
         desc={t("db.desc")}
         action={noEngine || isOperator() ? undefined : (
-          <button className="btn btn-primary" onClick={addFrom}>
-            <Plus size={18} aria-hidden="true" />
-            {t("db.create")}
-          </button>
+          <>
+            {getRole() === "admin" && present.length > 0 && (
+              <button data-read className="btn" onClick={toSlowList}>
+                <Timer size={18} aria-hidden="true" />
+                {t("db.slow.title")}
+              </button>
+            )}
+            <button className="btn btn-primary" onClick={addFrom}>
+              <Plus size={18} aria-hidden="true" />
+              {t("db.create")}
+            </button>
+          </>
         )}
       />
       <PageNote note={note} onClose={() => setNote(null)} />
@@ -153,6 +163,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         </>
         )}
       </State>
+      {getRole() === "admin" && <SlowQueries svcs={svcs.data?.services} />}
       {present.length > 0 && !isOperator() && (
       <Card title={t("db.ver.cardTitle")}>
         <p className="small muted">{t("db.ver.cardHint")}</p>

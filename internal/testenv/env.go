@@ -339,7 +339,6 @@ func Ip(n int) *int { return &n }
 
 const fakeCfg = `case "$1 $2" in
 "dbcfg get") printf '{"engine":"mysql","keys":[{"key":"max_connections","value":"200","live":"200","hint":"h"},{"key":"skip-grant-tables","value":"1","live":"","hint":""}]}';;
-"dbcfg slow") echo "slow log token=RAHASIA123";;
 "ini get") printf '{"version":"8.4","keys":[{"key":"pm.max_children","value":"8","default":"","hint":"h","group":"fpm"},{"key":"disable_functions","value":"","default":"","hint":"","group":"php"}]}';;
 *) echo "ok $1 $2";;
 esac`

@@ -91,7 +91,6 @@ const joblog: Record<string, string> = {
 
   // database
   "joblog.db.env_written": "DB_* ditulis ke {a} (0600). Pastikan file itu ada di .gitignore.",
-  "joblog.db.slow_empty": "(log kosong; aktifkan slow_query_log)",
   "joblog.db.rollback_partial": "PERHATIAN pemulihan tidak sempurna: {a}",
   "joblog.db.s1": "[1/5] menyiapkan {a} di port sementara (sumber tetap melayani)",
   "joblog.db.s2": "[2/5] membekukan tulis di sumber (aplikasi hanya bisa membaca)",

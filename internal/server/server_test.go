@@ -1163,9 +1163,6 @@ func TestDBCfgGetFiltersAndScrubs(t *testing.T) {
 	if w := o.Do("GET", "/api/dbcfg/postgres", "", o.Cookie, "", nil); w.Code != 400 {
 		t.Errorf("engine buruk: %d", w.Code)
 	}
-	if s := o.Do("GET", "/api/dbcfg/mysql/slow", "", o.Cookie, "", nil).Body.String(); strings.Contains(s, "RAHASIA123") {
-		t.Errorf("the slow log should be filtered: %s", s)
-	}
 }
 
 func TestDBCfgSetValidation(t *testing.T) {
@@ -1179,6 +1176,8 @@ func TestDBCfgSetValidation(t *testing.T) {
 		{"mysql", `{"values":{"skip-grant-tables":"1"}}`}, {"mysql", `{"values":{"datadir":"/tmp"}}`}, {"mysql", `{"values":{"max_connections":"5"}}`},
 		{"mysql", `{"values":{"max_connections":"3000"}}`}, {"mysql", `{"values":{"max_connections":"200\nx=1"}}`}, {"mysql", `{"values":{"innodb_buffer_pool_size":"99G"}}`},
 		{"mysql", `{"values":{"innodb_buffer_pool_size":"10"}}`}, {"mysql", `{"values":{"slow_query_log":"2"}}`}, {"mysql", `{"values":{"long_query_time":"61"}}`},
+		{"mysql", `{"values":{"slow_query_log":"1","long_query_time":"0"}}`}, {"mysql", `{"values":{"long_query_time":"0.0"}}`}, {"mysql", `{"values":{"long_query_time":"0,5"}}`}, {"mariadb", `{"values":{"long_query_time":"0"}}`},
+		{"mariadb", `{"values":{"slow_query_log":"1"}}`}, {"mariadb", `{"values":{"slow_query_log":"0","max_connections":"200"}}`},
 		{"mysql", `{"values":{}}`}, {"redis", `{"values":{"requirepass":"x"}}`}, {"redis", `{"values":{"maxmemory":"abc"}}`}, {"redis", `{"values":{"maxmemory-policy":"x"}}`},
 		{"redis", `{"values":{"save":"1 1"}}`}, {"redis", `{"values":{"appendonly":"maybe"}}`}, {"redis", `{"values":{"maxmemory":"256mb","dir":"/tmp"}}`},
 	} {

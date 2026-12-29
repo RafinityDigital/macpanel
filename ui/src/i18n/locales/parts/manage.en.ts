@@ -38,7 +38,7 @@ const manage: Record<string, string> = {
   "manage.db.brewNote": "The Homebrew list could not be read; only installed versions are shown.",
   "manage.hint.mb": "64M to 8G, e.g. 512M",
   "manage.hint.packet": "1M to 1G, e.g. 64M",
-  "manage.hint.sec60": "Seconds, 0 to 60",
+  "manage.hint.sec60": "Seconds, 0.1 to 60",
   "manage.hint.maxmem": "0 (no limit), or e.g. 256mb, 2gb",
   "manage.hint.yesno": "yes or no",
   "manage.hint.save": "off or default (3600 1 300 100 60 10000)",

@@ -51,6 +51,9 @@ export const useTrackedJobs = () =>
     () => jobs,
   );
 
+/** How many jobs with this action have ended since the page was opened. A dependency for a view of what they change, wherever they were started. */
+export const useEnded = (action: string): number => useTrackedJobs().filter((j) => j.action?.split(" ")[0] === action && !isActive(j.status)).length;
+
 /** The current list without a subscription; used by tests. */
 export const snapshotJobs = (): readonly TrackedJob[] => jobs;
 

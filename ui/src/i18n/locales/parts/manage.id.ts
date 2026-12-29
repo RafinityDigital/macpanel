@@ -39,7 +39,7 @@ const manage: Record<string, string> = {
   "manage.db.brewNote": "Daftar Homebrew tidak terbaca; hanya versi terpasang yang ditampilkan.",
   "manage.hint.mb": "64M sampai 8G, mis. 512M",
   "manage.hint.packet": "1M sampai 1G, mis. 64M",
-  "manage.hint.sec60": "Detik, 0 sampai 60",
+  "manage.hint.sec60": "Detik, 0,1 sampai 60",
   "manage.hint.maxmem": "0 (tanpa batas), atau mis. 256mb, 2gb",
   "manage.hint.yesno": "yes atau no",
   "manage.hint.save": "off atau default (3600 1 300 100 60 10000)",

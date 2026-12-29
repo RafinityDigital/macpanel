@@ -47,7 +47,7 @@ it("sites can be chosen while no database server runs", async () => {
 });
 
 it("an operator only finds the pages that open for them", () => {
-  const open = PAGES.filter((p) => mayOpen(p.hash.split("/")[1], "operator")).map((p) => p.id);
+  const open = PAGES.filter((p) => !p.admin && mayOpen(p.hash.split("/")[1], "operator")).map((p) => p.id);
   expect(open).toEqual(["p-website", "p-database", "p-profil", "p-keamanan", "p-dokumen"]);
   expect(rank(PAGES, "firewall", "operator").every((h) => open.includes(h.item.id))).toBe(true);
   expect([mayOpen("pengguna", "viewer"), mayOpen("pengguna", "admin"), mayOpen("waf", "operator")]).toEqual([false, true, false]);

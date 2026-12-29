@@ -4,13 +4,15 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-var mySize = regexp.MustCompile(`^([0-9]{1,5})([MG])$`)
+var (
+	mySize    = regexp.MustCompile(`^([0-9]{1,5})([MG])$`)
+	mySeconds = regexp.MustCompile(`^[0-9]{1,2}(\.[0-9])?$`)
+)
 
 func mbOf(s string) int {
 	m := mySize.FindStringSubmatch(s)
@@ -32,7 +34,11 @@ var myCfgKeys = map[string]func(string) bool{
 	"innodb_buffer_pool_size": func(s string) bool { n := mbOf(s); return n >= 64 && n <= 8192 },
 	"max_allowed_packet":      func(s string) bool { n := mbOf(s); return n >= 1 && n <= 1024 },
 	"slow_query_log":          func(s string) bool { return s == "0" || s == "1" },
-	"long_query_time":         regexp.MustCompile(`^([0-5]?[0-9](\.[0-9])?|60)$`).MatchString,
+	// Not 0: that writes down every query, and nobody notices until the disk is full.
+	"long_query_time": func(s string) bool {
+		n, err := strconv.ParseFloat(s, 64)
+		return mySeconds.MatchString(s) && err == nil && n >= 0.1 && n <= 60
+	},
 }
 
 var DbcfgKeys = map[string]map[string]func(string) bool{
@@ -57,6 +63,9 @@ type DBCfgKey struct {
 	Value string `json:"value"`
 	Live  string `json:"live"`
 	Hint  string `json:"hint"`
+	// Default: what long_query_time becomes when slow queries are recorded. File: the slow query log of MySQL.
+	Default string `json:"default,omitempty"`
+	File    string `json:"file,omitempty"`
 }
 
 func dbcfgEngine(w http.ResponseWriter, r *http.Request) (string, bool) {
@@ -110,6 +119,10 @@ func DBCfgSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 			core.WriteError(w, 400, "pengaturan tidak didukung: "+k)
 			return
 		}
+		if e == "mariadb" && k == "slow_query_log" { // SlowSet turns it on and off, without a restart
+			core.WriteError(w, 400, "pencatatan query lambat MariaDB diatur di kartu Query lambat")
+			return
+		}
 		if !check(in.Values[k]) {
 			core.WriteError(w, 400, "nilai tidak valid untuk "+k)
 			return
@@ -120,22 +133,4 @@ func DBCfgSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		return
 	}
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "dbcfg_set", e, args, ""))
-}
-
-// SlowLog: the log holds whole queries with their values, so it is as closed as the log of an app.
-func SlowLog(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	if !core.AppLogOK(w, ss) {
-		return
-	}
-	slowEng := r.PathValue("engine")
-	if slowEng != "mariadb" && slowEng != "mysql" {
-		core.WriteError(w, 400, "slow log hanya untuk mariadb atau mysql")
-		return
-	}
-	res := a.RunLabTimeout([]string{"dbcfg", "slow", slowEng}, "", 20e9)
-	if res.Code != 0 {
-		core.WriteError(w, 502, "gagal membaca slow log")
-		return
-	}
-	core.WriteJSON(w, 200, map[string]string{"log": strings.TrimSpace(core.Scrub(res.Out))})
 }

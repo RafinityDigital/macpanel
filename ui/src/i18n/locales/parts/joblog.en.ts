@@ -90,7 +90,6 @@ const joblog: Record<string, string> = {
 
   // databases
   "joblog.db.env_written": "DB_* written to {a} (0600). Make sure that file is in .gitignore.",
-  "joblog.db.slow_empty": "(the log is empty; turn on slow_query_log)",
   "joblog.db.rollback_partial": "NOTE: the rollback was not complete: {a}",
   "joblog.db.s1": "[1/5] preparing {a} on a temporary port (the source keeps serving)",
   "joblog.db.s2": "[2/5] freezing writes on the source (apps can only read)",

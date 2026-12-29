@@ -120,6 +120,7 @@ var routeVals = map[string]map[string]string{
 	"/api/db/{engine}/{name}/dbusers/{user}/privs": {"privs": `"ro"`},
 	"/api/docker/images/remove":                    {"confirm": `"nginx:1.27"`},
 	"/api/dbroot/{engine}/passwd":                  {"confirm": `"mysql"`},
+	"/api/db/{engine}/slow":                        {"action": `"on"`, "confirm": `"mysql"`},
 	"/api/php/{version}/remove":                    {"confirm": `"8.3"`},
 	"/api/sites/{name}/deploy":                     {},
 	"/api/exposure/allow":                          {"entry": `"foo:9999"`},

@@ -237,7 +237,7 @@ export function PageHead({ title, desc, action }: { title: string; desc?: string
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string, describedBy?: string) => ReactNode }) {
+export function Field({ label, hint, children }: { label: ReactNode; hint?: string; children: (id: string, describedBy?: string) => ReactNode }) {
   const id = useId();
   const hid = hint ? `${id}-h` : undefined;
   return (

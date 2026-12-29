@@ -267,6 +267,7 @@ func TestEveryMutatingRouteAsksForThePasswordAgainOrSaysWhyNot(t *testing.T) {
 // Valid requests for routes whose fields are not covered by the general values in fuzz_test.go: "<real path> <JSON body>". {ID12} = 12 hexadecimal digits.
 var stepUpSamples = map[string]string{
 	"/api/db/{engine}/upgrade":                      `/api/db/mysql/upgrade {"version":"9.5","mode":"rehearse","confirm":"mysql@9.5"}`,
+	"/api/db/{engine}/slow":                         `/api/db/pgsql/slow {"action":"on","confirm":"pgsql"}`,
 	"/api/sites/{name}/config":                      `/api/sites/api/config {"content":"server { listen 80; server_name api.lab; include {NGINX}/snippets/tailnet_only.conf; }","sha":"{SHA}"}`,
 	"/api/sites/{name}/{action}":                    `/api/sites/demo/disable {}`,
 	"/api/sites/{name}/public/on":                   `/api/sites/demo/public/on {"ttl_min":60,"ack":true}`,

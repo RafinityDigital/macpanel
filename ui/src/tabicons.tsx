@@ -8,7 +8,7 @@ const MAP: Record<string, LucideIcon> = {
   all: LayoutGrid, php: FileCode, proxy: ArrowRightLeft, statis: FileText, apache: Feather, kustom: SlidersHorizontal, sistem: ShieldCheck, jeda: Pause,
   "Web server": Globe, PHP: FileCode, Database: Database, "Cache dan antrean": Layers, Monitoring: Activity, Jaringan: Network, "Alat pengembangan": Wrench, Sistem: ShieldCheck,
   _bermasalah: TriangleAlert, _opsional: Power,
-  mariadb: Database, mysql: Database, pgsql: Database, redis: Zap,
+  mariadb: Database, mysql: Database, pgsql: Database, redis: Zap, "slow-mariadb": Database, "slow-mysql": Database, "slow-pgsql": Database,
   baru: Clock, bulan: Calendar, lama: Archive,
   running: Play, stopped: CircleStop,
   login: LogIn, fail: TriangleAlert, backup: DatabaseBackup, clean: Eraser, token: KeyRound, gagal: TriangleAlert, berjalan: RefreshCw, timeout: Clock,

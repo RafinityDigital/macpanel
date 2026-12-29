@@ -76,6 +76,16 @@ def test_the_file_that_marks_an_app_project():
     assert source("internal/sites/env.go", r'const appMark = "([^"]+)"') == projects.META
 
 
+def test_the_limit_for_slow_queries():
+    from labcli import dbcfg
+
+    go, ok = "internal/databases/config.go", dbcfg.MYSQL_KEYS["long_query_time"][0]
+    shape = re.compile(source(go, r"mySeconds = regexp\.MustCompile\(`\^(.*?)\$`\)"))
+    least, most = (float(source(go, rf"mySeconds\.MatchString\(s\) && err == nil && {part}")) for part in (r"n >= ([\d.]+)", r"n >= [\d.]+ && n <= ([\d.]+)"))
+    for s in ("0", "0.0", "0.1", "00.1", "0.5", "1", "9.9", "59.9", "60", "60.0", "60.1", "61", "100", "0.05", ".5", "1.", "-1", "a", ""):
+        assert bool(ok(s)) == bool(shape.fullmatch(s) and least <= float(s) <= most), s
+
+
 def test_replaced_folder_names():
     from labcli import sitesrc
 

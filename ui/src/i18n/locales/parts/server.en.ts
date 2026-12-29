@@ -413,6 +413,7 @@ const server: Record<string, string> = {
   "audit.act.db_passwd": "Database password changed",
   "audit.act.db_restore": "Database restored",
   "audit.act.db_upgrade": "Database version change",
+  "audit.act.db_slow": "Slow query recording changed",
   "audit.act.dbcfg_set": "Database setting changed",
   "audit.act.deploy": "Deploy run",
   "audit.act.docker_restart": "Container restarted",

@@ -21,6 +21,7 @@ from labcli.dbcfg import dbcfg
 from labcli.dbcore import ENGINES
 from labcli.dbcutdrv import cmd_switch
 from labcli.dbrecover import cmd_recover
+from labcli.dbslowset import cmd_slow
 from labcli.dbswitch import cmd_install, cmd_rehearse, cmd_upgrade, cmd_versions
 from labcli.dbusers import (
     PRIVS,
@@ -97,6 +98,12 @@ def reg_db(top):
     db = top.add_parser("db").add_subparsers(dest="act", required=True)
     db.add_parser("list").set_defaults(f=cmd_list)
     db.add_parser("sizes", help="ukuran tiap database per mesin (JSON, byte)").set_defaults(f=cmd_sizes)
+    q = db.add_parser("slow", help="query yang paling lambat, tanpa nilai di dalamnya; juga menyalakan, mematikan, dan mengosongkan pencatatannya")
+    q.add_argument("engine", choices=ENGINES)
+    q.add_argument("do", nargs="?", choices=["on", "off", "clear"], help="tanpa ini hanya menampilkan")
+    q.add_argument("--json", action="store_true")
+    q.add_argument("--yes", action="store_true", help="setuju bila mesin harus dimulai ulang atau daftarnya dihapus")
+    q.set_defaults(f=cmd_slow)
     q = db.add_parser("rehearse", help="latihan pindah versi mayor pada data live (hanya dibaca); tidak mengubah apa pun")
     q.add_argument("engine", choices=ENGINES)
     q.add_argument("version")
@@ -757,9 +764,8 @@ def reg_dev(top):
     sy.add_parser("kill").add_argument("pid", type=int)
     sy.add_parser("stats").add_argument("name")
     dc = top.add_parser("dbcfg").add_subparsers(dest="act", required=True)
-    for x in ("get", "slow"):
-        q = dc.add_parser(x)
-        q.add_argument("engine", choices=["mariadb", "mysql", "redis"])
+    dc.add_parser("get").add_argument("engine", choices=["mariadb", "mysql", "redis"])
+    dc.add_parser("slow", help="sama dengan `db slow`").add_argument("engine", choices=["mariadb", "mysql"])
     q = dc.add_parser("set")
     q.add_argument("engine", choices=["mariadb", "mysql", "redis"])
     q.add_argument("pairs", nargs="+")
@@ -1064,7 +1070,7 @@ HANDLERS = {
     "composer": composer,
     "deploy": deploy_cmd,
     "backup": backup,
-    "dbcfg": dbcfg,
+    "dbcfg": lambda a: cmd_slow(a) if a.act == "slow" else dbcfg(a),
     "sys": sysx,
     "redis": redis_cmd,
     "egress": egress_cmd,

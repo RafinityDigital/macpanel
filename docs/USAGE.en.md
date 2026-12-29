@@ -520,8 +520,38 @@ The *Database server root passwords* card changes the administrator account of M
 - Update the connection in clients that use the root account (e.g. DBeaver). Projects use their own user and are not affected.
 - Not available via API token.
 
+## Slow queries
+The **Slow queries** card on the Databases page shows which queries take the most time, and in which database. Only admins can see it. The button at the top of the page goes straight there.
+
+Queries that are the same are joined into one row: total time, number of runs, average, longest, rows read, and when it was last seen. Only queries that once ran for more than half a second are in the list. Numbers and texts inside a query are replaced by `?`, because they can hold customer data. When the panel is not certain that every value is masked, the whole text is hidden.
+
+The panel changes no database setting until you press the button:
+
+| Engine | Turning on the recording | Good to know |
+|---|---|---|
+| MariaDB | Without a restart | The record is a file on this Mac that holds the real values of the queries. Only the account that runs the panel can read it. Above 5 MB the record is archived and the list starts again; the last five archives are kept |
+| MySQL | On from the start | MySQL keeps the shape of a query without its values, and needs no log file for it. The list is empty again every time MySQL restarts |
+| PostgreSQL | Needs one restart | The dialog names the sites that lose their connection. If PostgreSQL does not come back up, the old settings are put back. PostgreSQL does not record the rows read or when a query last ran, so the panel shows the amount of data |
+
+For MariaDB that limit of half a second is `long_query_time` in **Server settings**, and you can change it there, to 0.1 seconds at least.
+
+The mark **May need an index** appears when a query reads far more than it returns. An index on the columns after `WHERE` or `JOIN` usually helps. The panel never runs that query again and never creates an index; try it on a copy of the database first.
+
+**Empty the list** deletes the record after you type the name of the engine, for example to measure again after a fix. The databases and their data do not change.
+
+From Terminal: `macpanel db slow mariadb` (also `mysql`, `pgsql`), followed by `on`, `off`, or `clear`.
+
 ## Server settings
-The **Server settings** section changes key values for MariaDB and MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) and Redis (`maxmemory`, eviction policy, AOF, save). The values are stored in a panel-specific file, the server restarts briefly, and if it fails to come up, the change is rolled back automatically. If you have stopped that server, the values are saved and take effect when it starts.
+The **Server settings** section changes key values for MariaDB and MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, `long_query_time`) and Redis (`maxmemory`, eviction policy, AOF, save). The values are stored in a panel-specific file, the server restarts briefly, and if it fails to come up, the change is rolled back automatically. If you have stopped that server, the values are saved and take effect when it starts.
+
+**Write slow queries to a file** is the switch `slow_query_log` of MySQL, for other tools that read that log. The Slow queries card does not need it.
+
+- The file holds real data of the people who use your sites, such as names and email addresses. Turn it on only while you need it. Only your macOS account can read it, and the panel never shows what is in it.
+- If you have not chosen a time limit, the field is filled with 0.5 seconds when you turn the switch on. A limit that is too low makes the file grow fast.
+- Above 5 MB the file is archived, once a day; the last five archives are kept.
+- Turning the switch off does not delete the file. Delete it afterwards in Terminal: `rm /opt/homebrew/var/mysql/macpanel-slow.log*`
+
+For MariaDB this section only shows whether the recording is on. Its button is on the Slow queries card.
 
 ## Adminer
 If Adminer is installed, `https://db.lab` provides a web interface for MariaDB, MySQL, and PostgreSQL. The MacPanel installer does not install it; pgAdmin and phpMyAdmin in the Docker app catalog are alternatives. Choose the matching system and fill in the server and port:
@@ -1552,7 +1582,9 @@ macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-st
 macpanel db user passwd|remove <db> <user> [--engine ...]
 macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
-macpanel dbcfg get|set|slow mariadb|mysql|redis ...
+macpanel db slow mariadb|mysql|pgsql [--json]           # slowest queries, values masked
+macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # the recording; --yes when it needs a restart or deletes the list
+macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]
 macpanel redis password status|enable|disable
 ```
@@ -1941,7 +1973,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`), the logs of workers, cron jobs and containers, and the Laravel queue need `full`, because they can hold visitor data |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`), the logs of workers, cron jobs and containers, the Laravel queue, and the slow queries of a database need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 

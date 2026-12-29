@@ -243,3 +243,108 @@ def test_backups_of_the_settings_file_do_not_pile_up(redis):
             if len(f.name.split(".")[-1]) == 15:
                 os.rename(f, f"{f}{i:02d}")
     assert len(list(redis.tmp.glob("redis.d/*.bak.*"))) <= 5
+
+
+# ---------------------------------------------------------------- the slow query log of MySQL
+
+
+@pytest.fixture
+def mysql(tmp_path, monkeypatch):
+    """MySQL that reads its settings file at every start, with 10 seconds as its own limit."""
+    s = types.SimpleNamespace(file=tmp_path / "my.cnf.d/20-macpanel.cnf", log=tmp_path / "var/macpanel-slow.log", modes=[], live={})
+
+    def start(*a):
+        kv = dict(ln.split(" = ", 1) for ln in s.file.read_text().splitlines() if " = " in ln) if s.file.exists() else {}
+        s.live = {"slow_query_log": "0", "long_query_time": "10", "slow_query_log_file": "/lain/mac-slow.log", **kv}
+        s.modes.append(oct(s.log.stat().st_mode & 0o777) if s.log.exists() else None)
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    start()
+    s.modes.clear()
+    monkeypatch.setattr(G, "MYSQL_FILE", s.file)
+    monkeypatch.setattr(G, "MYSQL_SLOW", str(s.log))
+    monkeypatch.setattr(G, "restart_db", lambda eng, svc: start())
+    monkeypatch.setattr(G, "switched_off", lambda eng: False)
+    monkeypatch.setattr(G, "_answers", lambda port: True)
+    monkeypatch.setattr(G, "my_live", lambda eng, k: s.live.get(k, "1"))
+    return s
+
+
+def settings(capsys, engine):
+    capsys.readouterr()
+    G.dbcfg(types.SimpleNamespace(engine=engine, act="get"))
+    return {k["key"]: k for k in json.loads(capsys.readouterr().out)["keys"]}
+
+
+def test_the_log_of_mysql_starts_with_a_limit_that_is_said(mysql, capsys):
+    """MySQL itself waits for 10 seconds, which records nearly nothing. The log is there before MySQL opens it, closed to everybody else."""
+    put("slow_query_log=1", engine="mysql")
+    text = mysql.file.read_text()
+    assert "slow_query_log = 1" in text and "long_query_time = 0.5" in text and f"slow_query_log_file = {mysql.log}" in text
+    assert "long_query_time=0.5" in capsys.readouterr().out and mysql.modes == ["0o600"]
+
+
+def test_a_log_that_was_open_to_the_group_is_closed(mysql):
+    mysql.log.parent.mkdir()
+    mysql.log.write_text("")
+    mysql.log.chmod(0o640)
+    put("slow_query_log=1", engine="mysql")
+    assert mysql.modes == ["0o600"]
+
+
+@pytest.mark.parametrize("saved, want", [("2", "2"), ("0", "0.5"), ("0.0", "0.5"), ("99", "0.5")])
+def test_the_limit_of_the_owner_is_kept_unless_it_records_everything(mysql, capsys, saved, want):
+    mysql.file.parent.mkdir()
+    mysql.file.write_text(f"[mysqld]\nlong_query_time = {saved}\n")
+    assert settings(capsys, "mysql")["long_query_time"]["default"] == want, "the form shows it before it is saved"
+    put("slow_query_log=1", engine="mysql")
+    assert f"long_query_time = {want}\n" in mysql.file.read_text()
+
+
+@pytest.mark.parametrize("engine", ["mysql", "mariadb"])
+@pytest.mark.parametrize("value", ["0", "0.0", "00", "0.05", "-1", "61", "60.1", "1e1", "0,5", "\u0661", "1\n", ""])
+def test_a_limit_that_fills_the_disk_or_means_nothing_is_refused(mysql, maria, engine, value):
+    with pytest.raises(SystemExit):
+        put(f"long_query_time={value}", engine=engine)
+    assert not mysql.file.exists() and not maria.file.exists() and not mysql.modes and not maria.restarts
+
+
+def test_another_setting_leaves_the_recording_as_it_is(mysql):
+    put("max_connections=200", engine="mysql")
+    assert "slow_query_log" not in mysql.file.read_text() and "long_query_time" not in mysql.file.read_text() and not mysql.log.exists()
+    put("slow_query_log=1", "long_query_time=3", engine="mysql")
+    put("max_connections=300", engine="mysql")
+    assert "slow_query_log = 1" in mysql.file.read_text() and "long_query_time = 3" in mysql.file.read_text()
+    put("slow_query_log=0", engine="mysql")
+    text = mysql.file.read_text()
+    assert "slow_query_log = 0" in text and "slow_query_log_file" not in text and "long_query_time = 3" in text
+
+
+def test_the_form_knows_which_file_mysql_writes(mysql, capsys):
+    assert settings(capsys, "mysql")["slow_query_log"]["file"] == str(mysql.log)
+    mysql.live["slow_query_log"] = "1"  # turned on in a file of the owner
+    assert settings(capsys, "mysql")["slow_query_log"]["file"] == "/lain/mac-slow.log"
+
+
+def test_a_log_that_cannot_be_made_changes_nothing(mysql, capsys):
+    mysql.log.parent.write_text("")  # a file where its folder should be
+    with pytest.raises(SystemExit):
+        put("slow_query_log=1", engine="mysql")
+    assert not mysql.file.exists() and not mysql.modes and "Tidak ada yang diubah" in capsys.readouterr().err
+
+
+def test_the_recording_of_mariadb_has_one_place(maria, capsys):
+    """`db slow` turns it on without a restart; a second way in would restart MariaDB for it."""
+    for v in "01":
+        with pytest.raises(SystemExit):
+            put(f"slow_query_log={v}", "max_connections=200", engine="mariadb")
+        assert "macpanel db slow mariadb" in capsys.readouterr().err
+    assert not maria.file.exists() and not maria.restarts
+
+
+def test_other_settings_of_mariadb_keep_its_recording(maria, monkeypatch, tmp_path):
+    monkeypatch.setattr(G, "MARIADB_SLOW", str(tmp_path / "var/macpanel-slow.log"))
+    maria.file.write_text("[mysqld]\nslow_query_log = 1\nlong_query_time = 2\n")
+    put("max_connections=200", engine="mariadb")
+    text = maria.file.read_text()
+    assert "slow_query_log = 1" in text and "long_query_time = 2" in text and "slow_query_log_file = " in text

@@ -63,8 +63,8 @@ rotate() {
   ls -1t "$f".*.gz 2>/dev/null | tail -n +$((copies+1)) | while IFS= read -r old; do rm -f "$old"; done
 }
 
-# Archives made before the umask above.
-chmod go-rwx /opt/homebrew/var/mariadb*/*slow.log.*.gz /opt/homebrew/var/mysql*/*slow.log.*.gz 2>/dev/null
+# Archives made before the umask above, and logs made by the server itself, which lets the group read them.
+chmod go-rwx /opt/homebrew/var/mariadb*/*slow.log{,.*.gz} /opt/homebrew/var/mysql*/*slow.log{,.*.gz} 2>/dev/null
 for f in "${LOGS[@]}"; do
   case "$f" in */macpanel-sites.log) rotate "$f" "$LIMIT_KB" 0 "$SITE_KEEP" ;; *) rotate "$f" "$LIMIT_KB" 0 "$KEEP" ;; esac
 done
