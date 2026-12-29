@@ -137,7 +137,7 @@ func readAuthMap(a *core.App, name string) map[string]string {
 }
 
 func AuthGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}

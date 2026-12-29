@@ -26,7 +26,7 @@ func branchOK(b string) bool {
 }
 
 func HookGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}

@@ -502,8 +502,8 @@ def refill(eng, n, cred, lines):
     return ""
 
 
-def cmd_restore(a):
-    """Restore a dump into a project database that exists and is EMPTY. Never overwrites data."""
+def cmd_restore(a, edit=None):
+    """Restore a dump into a project database that exists and is EMPTY. Never overwrites data. edit(line): a last change to each line."""
     n, eng = a.name, a.engine
     check_name(n)
     if not exists(eng, n):
@@ -529,7 +529,8 @@ def cmd_restore(a):
         die(f"database '{n}' tidak kosong ({c} tabel); restore tidak menimpa data. Hapus isinya dulu atau pakai database baru")
     cred = project_cred(n, eng)  # run as the project user (privileges only on that database), not as root
     scan_dump(f, eng)  # reject a dump that contains client commands (shell, reading/writing files) BEFORE touching the database
-    rc, err = load_lines(eng, n, cred, clean_lines(f, eng))
+    lines = clean_lines(f, eng)
+    rc, err = load_lines(eng, n, cred, map(edit, lines) if edit else lines)
     if rc:
         die("restore gagal: " + err.strip()[:300] + f" (database '{n}' mungkin terisi sebagian; hapus lalu buat ulang)")
     print(f"OK: {f.name} dipulihkan ke '{n}' ({table_count(eng, n)} tabel)")

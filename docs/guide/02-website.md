@@ -138,12 +138,30 @@ Panel memeriksa setiap situs tiap menit dan mencatat apakah situs itu menjawab. 
 ## Mengkloning situs
 **Kloning** menyalin folder proyek (tanpa `.git`, `node_modules`, dan log) ke situs baru dengan database baru yang terpisah. Centang **Salin juga isi database** bila datanya juga dibutuhkan.
 - Kata sandi dasar dan batas IP situs asal tidak ikut disalin. Atur lagi di tab Akses.
-- Bila panel tidak mengenali pengaturan database proyek, salinannya masih memakai database asal. Log pekerjaannya menyebutkan hal ini; ubah dulu sebelum salinannya dipakai.
+- Bila panel tidak mengenali pengaturan database proyek, salinannya masih memakai database asal. Hasil kloningnya menyebutkan hal ini; ubah dulu sebelum salinannya dipakai.
 - Hanya database utama yang dibuatkan salinannya. Koneksi database lain di `.env` (misalnya untuk log atau arsip) tetap menunjuk ke database situs asal; ubah dulu sebelum salinannya dipakai.
 - Proyek Go, Python, dan Next.js belum bisa dikloning.
 
+**Kunci layanan luar.** Supaya salinannya tidak mengirim email atau menagih pelanggan sungguhan, kunci ini dikosongkan di `.env` salinan:
+- **Email**: server SMTP dan layanan seperti Mailgun, Postmark, dan Resend. Laravel diarahkan ke `MAIL_MAILER=log`, jadi emailnya hanya ditulis ke log. Email yang sudah menuju Mac ini (`127.0.0.1`, `localhost`, atau Mailpit) dibiarkan.
+- **Pembayaran**: Midtrans, Xendit, Doku, Tripay, iPaymu, Duitku, Stripe, PayPal, dan sejenisnya.
+- **Penyimpanan awan**: AWS dan layanan yang memakai S3, Cloudinary, Google Cloud, FTP, dan sejenisnya.
+- **SMS, WhatsApp, dan pesan dorong**: Twilio, Fonnte, Wablas, Firebase, OneSignal, Pusher, bot Telegram, dan sejenisnya.
+
+Berkas `.env` lain di proyek itu, misalnya `.env.production` dan `.env.local`, diperlakukan sama. `APP_KEY`, rahasia milik aplikasi sendiri, dan pengaturan biasa tidak berubah, dan `.env` situs asal tidak disentuh. Fitur yang memakai layanan itu akan gagal di salinan sampai Anda mengisi kunci uji di tab **.env**.
+
+Setelah selesai, panel menampilkan nama kunci yang dikosongkan. Di bagian **Perlu Anda periksa** ada nama kunci yang tampak rahasia tetapi tidak dikenali kegunaannya; kunci itu masih aktif. Panel hanya menampilkan nama, tidak pernah isinya. Kunci yang ditulis langsung di dalam kode tidak bisa ditemukan panel.
+
+Jadwal di dalam database MariaDB dan MySQL (EVENT) dibuat mati di salinan. Untuk menyalakan satu jadwal: `ALTER EVENT nama ENABLE;`.
+
+**WordPress.** Kunci plugin email dan pembayaran tersimpan di database, jadi ikut tersalin dan masih aktif. Jadwal WordPress juga berjalan tanpa Anda membuka situsnya. Sebelum mencoba salinannya:
+1. Tekan **Jeda** pada situs salinan di daftar situs.
+2. Di folder proyek salinan, ganti nama `wp-content/plugins` menjadi `wp-content/plugins-mati`.
+3. Aktifkan situsnya, masuk ke halaman admin salinan, lalu buka menu **Plugin**. WordPress mematikan semua plugin yang berkasnya tidak ditemukan.
+4. Kembalikan nama foldernya menjadi `plugins`, lalu aktifkan hanya plugin yang Anda butuhkan. Begitu plugin pembayaran atau email diaktifkan, ganti kuncinya dengan kunci uji.
+
 ## Menjeda dan menghapus
-- **Jeda** mematikan situs untuk sementara tanpa menghapus berkasnya. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
+- **Jeda** mematikan situs untuk sementara tanpa menghapus berkasnya. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**. Tab **Trafik** dan **Log** tetap bisa dibuka; tab lain muncul lagi setelah situsnya aktif.
 - **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya. Anda harus mengetik ulang nama situs.
 - Folder proyek dan databasenya tetap ada. Centang **Hapus juga foldernya** untuk ikut membuang foldernya: folder itu dipindah ke `backup/replaced`, dan bisa dikembalikan atau dihapus permanen di **Tambah situs > Folder yang ada**. Bila ruang disk tidak cukup untuk menyimpannya, dialognya menyebut bahwa folder itu langsung dihapus permanen.
 - Folder yang masih dipakai situs lain, worker, atau cron, dan folder di luar `wwwroot`, tidak bisa ikut dihapus.

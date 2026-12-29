@@ -400,7 +400,7 @@ func uptimeDaysOf(a *core.App, w http.ResponseWriter, r *http.Request) (int, boo
 
 // Uptime: GET /api/sites/{name}/uptime?days=1|7|30|90.
 func Uptime(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}

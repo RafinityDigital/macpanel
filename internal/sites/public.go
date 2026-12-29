@@ -65,7 +65,7 @@ func readPublic(a *core.App) (publicStatus, bool) {
 }
 
 func PublicGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}

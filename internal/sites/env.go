@@ -73,7 +73,7 @@ func envPath(a *core.App, name string) (string, error) {
 }
 
 func EnvGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}

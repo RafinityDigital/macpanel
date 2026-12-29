@@ -23,7 +23,7 @@ import (
 )
 
 func SiteStats(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}
@@ -337,7 +337,7 @@ type logKind struct {
 }
 
 func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}
@@ -370,7 +370,8 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	var docroot, dir string
 	var app appLogs
 	if core.AppLogRefusal(ss) == "" {
-		if b, err := os.ReadFile(a.SiteFile(name)); err == nil {
+		conf, _ := a.SiteConf(name)
+		if b, err := os.ReadFile(conf); err == nil {
 			info = siteInfo(a, name, string(b))
 		}
 		if docroot, dir = siteDirs(a, name, info); dir != "" {

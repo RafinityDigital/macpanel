@@ -75,7 +75,7 @@ func readSmall(p string) (string, bool) {
 
 // EnvCompare says which settings the project expects and .env does not have.
 func EnvCompare(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}

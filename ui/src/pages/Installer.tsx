@@ -7,6 +7,7 @@ import { engineOff, engineOption, usableEngine, type Engine } from "../features/
 import { Alert, Field, Modal, useLoad } from "../ui";
 import { useT } from "../i18n";
 import { jobFail } from "../features/php/reason";
+import { CloneDone } from "../features/sites/CloneDone";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "../features/sites/usePhpVersions";
 
 // Same as newSiteRE and appNameRE in internal/sites/install.go. An app runs as a worker, so its name starts with a letter.
@@ -38,7 +39,7 @@ const APP_HINT: Record<string, string> = {
   nextjs: "ops.in.hint.nextjs",
 };
 
-function useRun(onDone: (name: string) => void) {
+function useRun(onDone: (name: string, output: string) => void) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // The dialog may be closed while the install runs (its progress is in the tray). After that the page must not navigate on its own.
@@ -57,7 +58,7 @@ function useRun(onDone: (name: string) => void) {
       trackJob(r.job, label, (j) => {
         if (!alive.current) return;
         setBusy(false);
-        if (j.status === "ok") onDone(name);
+        if (j.status === "ok") onDone(name, j.output);
         else setErr(jobFail(j.output));
       });
     } catch (x) {
@@ -147,15 +148,20 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   );
 }
 
-export function CloneModal({ src, onClose, onDone }: { src: string; onClose: () => void; onDone: (name: string) => void }) {
+/** `laravel`: a site that surely is not WordPress, so the note about keys in the database is left out. */
+export function CloneModal({ src, laravel, onClose, onDone }: { src: string; laravel?: boolean; onClose: () => void; onDone: (name: string) => void }) {
   const t = useT();
   const [dst, setDst] = useState(() => stagingName(src));
   const [withDb, setWithDb] = useState(true);
-  const { busy, err, run } = useRun(onDone);
+  const [made, setMade] = useState<{ name: string; output: string } | null>(null);
+  const { busy, err, run } = useRun((name, output) => setMade({ name, output }));
+  if (made) return <CloneDone {...made} onClose={() => onDone(made.name)} onOpen={() => onDone(made.name)} />;
   return (
     <Modal title={t("ops.in.cloneTitle", { src })} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!busy) run(`/api/sites/${src}/clone`, { dst, with_db: withDb }, t("ops.in.cloneJob", { src, dst }), dst); }}>
         <p className="small muted">{t("ops.in.cloneA")} <span className="mono">.git</span>, <span className="mono">node_modules</span>{t("ops.in.cloneB")} <span className="mono">{t("ops.in.dirPath")}</span>{t("ops.in.cloneC")} <span className="mono">.env</span> {t("ops.in.cloneD")}</p>
+        <p className="small">{t("clone.before")}{withDb && ` ${t("clone.beforeDb")}`}</p>
+        {withDb && !laravel && <p className="small">{t("clone.beforeWp")}</p>}
         <Field label={t("ops.in.newName")} hint={t("ops.in.siteNameHint")}>{(id, dd) => <input id={id} aria-describedby={dd} data-autofocus className="mono" placeholder={t("ops.in.newNamePh")} pattern={`(?!${src}$)${NAME}`} title={t("ops.in.newNameTitle", { src })} value={dst} onChange={(e) => setDst(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
         <div className="checks">
           <label className="check"><input type="checkbox" checked={withDb} onChange={(e) => setWithDb(e.target.checked)} />{t("ops.in.withDb")}</label>

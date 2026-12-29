@@ -222,8 +222,10 @@ func (st *SiteState) authOn() bool {
 
 var authBasicRE = regexp.MustCompile(`(?m)^\s*auth_basic\s+([^;]+);`)
 
+// readSite also reads a paused site. What changes a site has been through SiteParam, which refuses a paused one, and applyConf looks once more.
 func readSite(a *core.App, name string) (*SiteState, error) {
-	b, err := os.ReadFile(a.SiteFile(name))
+	conf, _ := a.SiteConf(name)
+	b, err := os.ReadFile(conf)
 	if err != nil {
 		return nil, errors.New("situs tidak ada")
 	}

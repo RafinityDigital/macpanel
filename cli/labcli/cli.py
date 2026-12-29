@@ -70,6 +70,7 @@ from labcli.redis import redis_cmd
 from labcli.regproxy import proxy_cmd
 from labcli.repos import cmd as repos_cmd
 from labcli.restore import restore_cmd
+from labcli.restoredb import cmd_restore_quiet
 from labcli.runtime import runtime
 from labcli.securedns import PROVIDERS as DOH_PROVIDERS
 from labcli.securedns import doh_cmd
@@ -136,6 +137,8 @@ def reg_db(top):
             p.add_argument("--env")
         if nm == "restore":
             p.add_argument("--file")
+            p.add_argument("--events-off", action="store_true", help="jadwal di dalam dump (EVENT) dibuat dalam keadaan mati, untuk salinan situs yang aslinya masih berjalan")
+            p.set_defaults(f=lambda a: (cmd_restore_quiet if a.events_off else cmd_restore)(a))
         if nm == "passwd":
             p.add_argument("--password-stdin", action="store_true")
     du = db.add_parser("user").add_subparsers(dest="uact", required=True)

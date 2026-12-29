@@ -106,7 +106,7 @@ macpanel site replaced list                       # folders deleted together wit
 macpanel site replaced restore|purge <id>         # bring back / delete for good
 macpanel site enable|disable <name>               # activate / pause
 macpanel site cert <name>                         # reissue the certificate
-macpanel siteclone <source> <target> [--with-db]
+macpanel siteclone <source> <target> [--with-db]   # keys for email, payments, and other outside services are emptied in the .env of the copy
 macpanel appinstall laravel|wordpress <name> [--php 8.4] [--db mariadb|mysql]
 macpanel appinstall go|python|nextjs <name> [--runtime <version>] [--port <port>]
 macpanel deploy info <name>                       # deploy steps available for this site
@@ -167,7 +167,7 @@ macpanel db list
 macpanel db sizes                                  # size of each database per engine (JSON, bytes)
 macpanel db create <name> [--engine mariadb|mysql|pgsql]
 macpanel db dump <name> [--engine ...]
-macpanel db restore <name> [--engine ...] [--file <dump>]   # only into an empty database
+macpanel db restore <name> [--engine ...] [--file <dump>] [--events-off]   # only into an empty database; --events-off: schedules (EVENT) are created switched off
 macpanel db drop <name> [--engine ...]
 macpanel db creds <name> [--engine ...]            # project user credentials (prints the password)
 macpanel db passwd <name> [--engine ...] [--password-stdin]   # change the project user's password

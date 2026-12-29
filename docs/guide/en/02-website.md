@@ -138,12 +138,30 @@ The panel checks every site once a minute and records whether it answered. The r
 ## Cloning a site
 **Clone** copies the project folder (without `.git`, `node_modules`, and logs) to a new site with a separate new database. Tick **Also copy the database contents** if you need the data too.
 - Basic auth users and IP limits of the source site are not copied. Set them again in the Access tab.
-- If the panel does not recognize the project's database settings, the copy still uses the source database. The job log says so; change it before you use the copy.
+- If the panel does not recognize the project's database settings, the copy still uses the source database. The result of the clone says so; change it before you use the copy.
 - Only the main database gets its own copy. Other database connections in `.env` (for example for logs or an archive) still point to the source site's database; change them before you use the copy.
 - Go, Python, and Next.js projects cannot be cloned yet.
 
+**Keys of outside services.** So that the copy cannot send email or bill real customers, these keys are emptied in the `.env` of the copy:
+- **Email**: SMTP servers and services such as Mailgun, Postmark, and Resend. Laravel is set to `MAIL_MAILER=log`, so its email is only written to the log. Email that already goes to this Mac (`127.0.0.1`, `localhost`, or Mailpit) is left alone.
+- **Payments**: Midtrans, Xendit, Doku, Tripay, iPaymu, Duitku, Stripe, PayPal, and the like.
+- **Cloud storage**: AWS and services that use S3, Cloudinary, Google Cloud, FTP, and the like.
+- **SMS, WhatsApp, and push messages**: Twilio, Fonnte, Wablas, Firebase, OneSignal, Pusher, Telegram bots, and the like.
+
+Other `.env` files in the project, such as `.env.production` and `.env.local`, are treated the same way. `APP_KEY`, the app's own secrets, and ordinary settings do not change, and the `.env` of the source site is not touched. Features that use those services fail in the copy until you fill in test keys on the **.env** tab.
+
+When it is done, the panel shows the names of the keys that were emptied. Under **For you to check** are the names of keys that look secret, but of which it is not known what they are for; those still work. The panel only shows names, never what is in them. It cannot find keys that are written in the code itself.
+
+Schedules inside a MariaDB or MySQL database (EVENT) are created switched off in the copy. To turn one on: `ALTER EVENT name ENABLE;`.
+
+**WordPress.** The keys of email and payment plugins are in the database, so they are copied and still work. The schedules of WordPress also run without you opening the site. Before you try the copy:
+1. Press **Pause** on the copy in the list of sites.
+2. In the project folder of the copy, rename `wp-content/plugins` to `wp-content/plugins-off`.
+3. Resume the site, sign in to the admin page of the copy, and open the **Plugins** menu. WordPress turns off every plugin whose files it cannot find.
+4. Rename the folder back to `plugins`, and activate only the plugins you need. As soon as a payment or email plugin is active, replace its keys with test keys.
+
 ## Pausing and deleting
-- **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card.
+- **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card. The **Traffic** and **Log** tabs can still be opened; the other tabs come back once the site is active.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users. You must retype the site name.
 - The project folder and its database stay. Tick **Also delete its folder** to remove the folder too: it is moved to `backup/replaced`, and can be restored or deleted for good under **Add site > Existing folder**. If there is not enough disk space to keep it, the dialog says that the folder is deleted for good right away.
 - A folder that another site, worker, or cron job still uses, and a folder outside `wwwroot`, cannot be deleted this way.

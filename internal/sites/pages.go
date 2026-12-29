@@ -72,7 +72,7 @@ func wafMode(a *core.App, name string) string {
 
 // PagesGet: public tells whether anybody but the owner can see the site now; without that, maintenance mode has no visitors.
 func PagesGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, true)
+	name, ok := a.SiteRead(w, r, true)
 	if !ok {
 		return
 	}

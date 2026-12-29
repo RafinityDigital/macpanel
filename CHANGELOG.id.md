@@ -2,6 +2,20 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.10.1 (29 Desember 2026)
+
+### Berubah
+- **Kloning tidak lagi membawa kunci layanan luar yang aktif.** Kunci email, pembayaran, penyimpanan awan, SMS, WhatsApp, dan pesan dorong dikosongkan di `.env` salinan, juga di berkas seperti `.env.production`. Sebelumnya, mencoba salinan bisa mengirim email atau menagih pelanggan sungguhan. `APP_KEY`, pengaturan biasa, dan email yang menuju Mac ini tidak berubah.
+- Dialog kloning menyebutkan ini sebelum Anda menekan tombolnya. Hasilnya menampilkan nama kunci yang dikosongkan dan nama kunci yang perlu Anda periksa sendiri, dengan tautan ke tab **.env** salinan.
+- Jadwal di dalam database MariaDB dan MySQL (EVENT) dibuat mati di salinan.
+
+### Diperbaiki
+- Tab **Log** dan **Trafik** serta catatan ketersediaan sebuah situs tetap bisa dibuka saat situsnya dijeda. Sebelumnya panel menjawab bahwa situsnya tidak ada.
+
+### Batasan
+- Plugin email dan pembayaran WordPress masih aktif di salinan, karena kuncinya ada di database. Panel memperingatkannya, dan panduan Website memuat langkah untuk mematikannya.
+- Salinan yang dibuat sebelum versi ini tidak diubah. Bila masih Anda pakai, kosongkan sendiri kuncinya di tab **.env**.
+
 ## 1.10.0 (29 Desember 2026)
 
 ### Baru

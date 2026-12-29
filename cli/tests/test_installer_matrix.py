@@ -184,6 +184,173 @@ def test_clone_links_point_into_the_clone(box):
     assert os.readlink(c / "public/rel") == "../storage" and os.readlink(c / "public/luar") == "/usr/share"
 
 
+SCRUB = re.compile(r"((?:pass(?:word)?|token|secret|key)\s*[=:]\s*)\S+|(Bearer\s+)\S+|[A-Za-z0-9_\-]{40,}", re.I)  # = scrubRE in internal/core/runner.go
+
+LIVE = {  # name: a value that must not leave the source; none of them looks like a real key
+    "MAIL_HOST": "smtp.rhs-0.example",
+    "MAIL_PASSWORD": "rhs-1",
+    "MIDTRANS_SERVER_KEY": "rhs-2",
+    "XENDIT_SECRET_KEY": "rhs-3",
+    "STRIPE_SECRET": "rhs-4",
+    "AWS_SECRET_ACCESS_KEY": "rhs-5",
+    "FONNTE_TOKEN": "rhs-6",
+    "FCM_SERVER_KEY": "rhs-7",
+}
+
+
+def holds(box, needle, *but):
+    """Every file in the whole sandbox that holds this text, apart from those below `but`."""
+    found = [p for p in box.tmp.rglob("*") if p.is_file() and not p.is_symlink() and needle.encode() in p.read_bytes()]
+    return [str(p.relative_to(box.tmp)) for p in found if not any(b in p.parents for b in but)]
+
+
+def test_clone_does_not_carry_the_keys_that_send_email_and_bill_customers(box):
+    """The copy used to have every key of its source, so trying it out could email or charge real customers."""
+    d = laravel(box)
+    own = 'APP_KEY=base64:c2VuZGlyaQ==\nJWT_SECRET=milik-sendiri\nGUDANG_NOMOR=7\nMIDTRANS_IS_PRODUCTION=true\nGOOGLE_CLIENT_SECRET=rhs-8\nMAIL_MAILER=smtp\nMAIL_FROM_NAME="Toko Kita"\n'
+    with (d / ".env").open("a") as f:
+        f.write(own + "".join(f"{k}={v}\n" for k, v in LIVE.items()))
+    src, when = (d / ".env").read_bytes(), (d / ".env").stat().st_mtime_ns
+    out = box.ok("siteclone", "toko", "salinan", "--with-db")
+    env = (box.www / "salinan/.env").read_text().splitlines()
+    assert [ln for ln in env if ln.split("=")[0] in LIVE] == [f"{k}=" for k in LIVE]
+    assert "MAIL_MAILER=log" in env and "MAIL_MAILER=smtp" not in env
+    assert [ln for ln in own.splitlines() if ln not in env] == ["MAIL_MAILER=smtp"], "the app's own secrets and ordinary values stay"
+    assert "DB_DATABASE=salinan" in env and "DB_PASSWORD=sandi-salinan" in env
+    assert ((d / ".env").read_bytes(), (d / ".env").stat().st_mtime_ns) == (src, when), "the source must not be touched"
+    assert f"dikosongkan di .env: {', '.join(LIVE)}\n" in out and "dimatikan di .env: MAIL_MAILER\n" in out
+    assert "PERINGATAN: kunci ini tidak dikenali kegunaannya dan masih aktif di .env: GOOGLE_CLIENT_SECRET. " in out
+    assert "rhs-" not in out and "milik-sendiri" not in out and "c2VuZGlyaQ" not in out, "a value was printed"
+    assert holds(box, "rhs-", d) == ["home/MacPanel/wwwroot/salinan/.env"], "only the unknown one is still in the copy"
+    assert "rhs-8" in (box.www / "salinan/.env").read_text()
+
+
+@pytest.mark.parametrize("fail", ["fail-db-creds", "fail-db-restore", "nginx-t-fail"])
+def test_a_clone_that_fails_says_no_value_and_leaves_no_key_behind(box, fail):
+    d = laravel(box)
+    (d / ".env.production").write_text("STRIPE_SECRET=rhs-1\n")
+    with (d / ".env").open("a") as f:
+        f.write("MIDTRANS_SERVER_KEY=rhs-2\nGOOGLE_CLIENT_SECRET=rhs-3\n")
+    before = state(box)
+    box.flag(fail)
+    assert "rhs-" not in box.bad("siteclone", "toko", "salinan", "--with-db")
+    assert state(box) == before and holds(box, "rhs-", d) == []
+
+
+def test_the_names_in_the_output_survive_the_filter_for_secrets_of_the_panel(box):
+    """The panel masks what looks like a secret in the output of a job. The names of the keys have to come through, or the owner cannot check them."""
+    d, long = laravel(box), "MIDTRANS_SERVER_KEY_FOR_THE_SECOND_SHOP_IN_BANDUNG"
+    with (d / ".env").open("a") as f:
+        f.write(f"STRIPE_SECRET=rhs-1\nSTRIPE_KEY=rhs-2\n{long}=rhs-3\nGOOGLE_CLIENT_SECRET=rhs-4\nSENTRY_TOKEN=rhs-5\n")
+    out = box.ok("siteclone", "toko", "salinan", "--with-db")
+    said = [ln for ln in out.splitlines() if "kunci" in ln]
+    assert len(said) == 2 and not any(SCRUB.search(ln) for ln in said), said
+    assert "STRIPE_SECRET, STRIPE_KEY, MIDTRANS_SERVER_KEY_…_SHOP_IN_BANDUNG" in out and "GOOGLE_CLIENT_SECRET, SENTRY_TOKEN. " in out
+
+
+def test_clone_treats_every_env_file_the_same_way(box):
+    """Symfony and Vite read .env.local and .env.production on top of .env."""
+    d = laravel(box)
+    (d / "api").mkdir()
+    (d / "vendor/paket").mkdir(parents=True)
+    given = {
+        ".env.production": "APP_URL=https://toko.lab\nSTRIPE_SECRET=rhs-1\nVITE_JUDUL=Toko\nDB_DATABASE=toko\nDB_PASSWORD=sandi-toko\nDATABASE_URL=mysql://toko:sandi-toko@127.0.0.1/toko\n",
+        ".env.local": "MAILER_DSN=smtp://a:rhs-2@smtp.contoh.example\n",
+        ".env.example": "MIDTRANS_SERVER_KEY=rhs-3\nDB_DATABASE=laravel\n",
+        "api/.env": f"XENDIT_SECRET_KEY=rhs-4\nBERKAS={d}/x\n",
+        ".env.testing": "DB_DATABASE=toko_uji\n",
+        ".env.lama": "NAMA=caf\udce9\nFONNTE_TOKEN=rhs-5\n",
+        ".env.staging": "VITE_JUDUL=Coba\n",
+        ".env.antrean": "QUEUE_CONNECTION=redis\nREDIS_PREFIX=toko_\n",
+        ".env.local.php": "<?php return ['STRIPE_SECRET' => 'rhs-6'];",
+        "vendor/paket/.env": "STRIPE_SECRET=contoh-paket\n",
+    }
+    for name, text in given.items():
+        (d / name).write_bytes(text.encode("utf-8", "surrogateescape"))
+    before = {n: (d / n).read_bytes() for n in given}
+    out = box.ok("siteclone", "toko", "salinan")
+    c = box.www / "salinan"
+    got = {n: (c / n).read_bytes().decode("utf-8", "surrogateescape") if (c / n).exists() else None for n in given}
+    assert got[".env.production"] == (
+        "APP_URL=https://salinan.lab\nSTRIPE_SECRET=\nVITE_JUDUL=Toko\nDB_DATABASE=salinan\nDB_PASSWORD=sandi-salinan\n# turned off while cloning: it pointed at the database of the source\n"
+    )
+    assert got[".env.local"] == "MAILER_DSN=null://null\n" and got[".env.example"] == "MIDTRANS_SERVER_KEY=\nDB_DATABASE=laravel\n"
+    assert got["api/.env"] == f"XENDIT_SECRET_KEY=\nBERKAS={c}/x\n" and got[".env.lama"] == "NAMA=caf\udce9\nFONNTE_TOKEN=\n"
+    assert got[".env.antrean"] == "QUEUE_CONNECTION=redis\nREDIS_PREFIX=salinan_\nCACHE_PREFIX=salinan_cache_\n", "the worker of the source would run the jobs of the copy"
+    assert got[".env.local.php"] is None, "Symfony writes this one from the others, and reads nothing else while it is there"
+    assert all(got[n] == given[n] for n in (".env.testing", ".env.staging", "vendor/paket/.env"))
+    for line in ("dikosongkan di .env.production: STRIPE_SECRET\n", "dimatikan di .env.local: MAILER_DSN\n", "dikosongkan di api/.env: XENDIT_SECRET_KEY\n"):
+        assert line in out
+    assert "PERINGATAN: pengaturan database di .env.testing tidak diubah" in out, "the tests of the copy would empty the test database of the source"
+    assert "rhs-" not in out and holds(box, "rhs-", d) == []
+    assert {n: (d / n).read_bytes() for n in given} == before
+
+
+def test_an_env_file_that_is_a_link_is_copied_and_never_written_through(box):
+    d = laravel(box)
+    shared = box.www / "bersama"
+    shared.mkdir()
+    (shared / "env").write_text((d / ".env").read_text() + "STRIPE_SECRET=rhs-1\n")
+    (shared / "local").write_text("FONNTE_TOKEN=rhs-2\n")
+    (d / ".env").unlink()
+    (d / ".env").symlink_to(shared / "env")
+    (d / ".env.local").symlink_to("../bersama/local")
+    before = [(shared / n).read_bytes() for n in ("env", "local")]
+    box.ok("siteclone", "toko", "salinan")
+    assert [(shared / n).read_bytes() for n in ("env", "local")] == before
+    for n in (".env", ".env.local"):
+        assert not (box.www / "salinan" / n).is_symlink() and "rhs-" not in (box.www / "salinan" / n).read_text()
+
+
+def test_clone_loads_the_schedules_of_the_database_switched_off(box):
+    """An EVENT that sends invoices would otherwise run in the source and in the copy. What it does on a real server is in test_clone_events.py."""
+    laravel(box)
+    box.calls(clear=True)
+    box.ok("siteclone", "toko", "salinan", "--with-db")
+    assert [c for c in box.calls() if c.startswith("macpanel db restore") and c.endswith(" --events-off")]
+
+
+WP_DATA = "plugin email dan pembayaran WordPress masih aktif"
+NO_ENV = "tidak punya .env, jadi tidak ada kunci yang dikosongkan"
+
+
+def test_wordpress_clone_warns_about_the_keys_in_its_database(box):
+    box.ok("appinstall", "wordpress", "blog")
+    wc = box.www / "blog/wp-config.php"
+    wc.write_text(wc.read_text().replace("<?php", "<?php\ndefine( 'WPMS_SMTP_PASS', 'rhs-1' );\ndefine('RECAPTCHA_SECRET', \"rhs-2\");", 1))
+    out = box.ok("siteclone", "blog", "jurnal", "--with-db")
+    assert WP_DATA in out and "Jeda situs ini" in out and "wp-content/plugins" in out and NO_ENV not in out
+    assert "masih aktif di wp-config.php: WPMS_SMTP_PASS, RECAPTCHA_SECRET. " in out and "AUTH_KEY" not in out and "rhs-" not in out
+    out = box.ok("siteclone", "blog", "kosong")
+    assert WP_DATA not in out, "without its contents, the new database holds no key"
+    assert "Database itu kosong" in out and "WPMS_SMTP_PASS" in out
+    (box.stub / "db/mariadb/blog").unlink()  # not a database that the panel knows: the copy starts empty although its contents were asked for
+    out = box.ok("siteclone", "blog", "kosong-2", "--with-db")
+    assert WP_DATA not in out and "Database itu kosong" in out and "Tautan di dalam" not in out
+
+
+def test_wordpress_with_an_env_file_gets_both(box):
+    """Bedrock: the settings are in .env, WordPress itself in web/wp."""
+    d = box.project("bedrock")
+    (box.www / "bedrock/artisan").unlink()
+    (box.www / "bedrock/public/wp/wp-includes").mkdir(parents=True)
+    (box.www / "bedrock/.env").write_text("DB_NAME=bedrock\nAUTH_KEY=rhs-1\nMAILGUN_API_KEY=rhs-2\n")
+    box.ok("site", "add", "bedrock", d, "--php", "8.3")
+    out = box.ok("siteclone", "bedrock", "salinan")
+    assert WP_DATA in out and "dikosongkan di .env: MAILGUN_API_KEY\n" in out and "rhs-" not in out
+    assert (box.www / "salinan/.env").read_text() == "DB_NAME=bedrock\nAUTH_KEY=rhs-1\nMAILGUN_API_KEY=\n"
+
+
+def test_clone_without_env_says_that_nothing_was_emptied(box):
+    box.ok("site", "add", "ap", box.project("ap"), "--php", "8.3")
+    assert NO_ENV in box.ok("siteclone", "ap", "ap-2")
+    (box.www / "ap/.env.local").write_text("STRIPE_SECRET=rhs-1\n")
+    out = box.ok("siteclone", "ap", "ap-3")
+    assert NO_ENV not in out and "dikosongkan di .env.local: STRIPE_SECRET\n" in out
+    box.ok("site", "add", "brosur", box.project("brosur", "static"))
+    assert "PERINGATAN" not in box.ok("siteclone", "brosur", "brosur-2"), "a static site has nothing that sends"
+
+
 @pytest.mark.parametrize("eng", ["mariadb", "mysql"])
 def test_clone_with_data_copies_the_source_database(box, eng):
     laravel(box, "toko-online", eng)
@@ -374,6 +541,5 @@ def test_deploy_info_json_survives_the_panel_secret_filter(box):
     subprocess.run([*git[:3], "init", "-q"], check=True)
     subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", msg], check=True)
     out = box.ok("deploy", "info", "toko")
-    scrub = re.compile(r"((?:pass(?:word)?|token|secret|key)\s*[=:]\s*)\S+|(Bearer\s+)\S+|[A-Za-z0-9_\-]{40,}", re.I)  # = scrubRE in internal/core/runner.go
-    assert not scrub.search(out), out
+    assert not SCRUB.search(out), out
     assert json.loads(out)["git"]["commit"].endswith(msg)

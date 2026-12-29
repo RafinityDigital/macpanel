@@ -2,6 +2,20 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.10.1 (29 December 2026)
+
+### Changed
+- **Cloning no longer takes along live keys of outside services.** Keys for email, payments, cloud storage, SMS, WhatsApp, and push messages are emptied in the `.env` of the copy, and in files such as `.env.production`. Until now, trying out a copy could send email to real customers or bill them. `APP_KEY`, ordinary settings, and email that goes to this Mac do not change.
+- The clone dialog says so before you press the button. The result shows the names of the keys that were emptied and of those you have to check yourself, with a link to the **.env** tab of the copy.
+- Schedules inside a MariaDB or MySQL database (EVENT) are created switched off in the copy.
+
+### Fixed
+- The **Log** and **Traffic** tabs and the uptime record of a site can still be opened while the site is paused. The panel used to answer that the site did not exist.
+
+### Known limits
+- Email and payment plugins of WordPress still work in the copy, because their keys are in the database. The panel warns about it, and the guide on websites has the steps to turn them off.
+- Copies made before this version are not changed. If you still use one, empty its keys yourself on the **.env** tab.
+
 ## 1.10.0 (29 December 2026)
 
 ### New

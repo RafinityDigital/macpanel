@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 from labcli import db, dbver
 from labcli import dbswitch as sw
+from labcli.core import die
 from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, db_user, exists, is_my, my_run, pg_run, write_env_file
 from labcli.dbswitch import SYS_MY
 from labcli.setup import SetupError, reason, t
@@ -65,6 +66,11 @@ def databases(path, eng):
 EVENT_ON = re.compile(rb"^(/\*!50106 CREATE\*/.*?EVENT .*? ON COMPLETION (?:NOT )?PRESERVE) ENABLE\b")
 
 
+def event_off(raw):
+    """A dump line that creates a schedule (EVENT) creates it disabled; other lines are unchanged."""
+    return EVENT_ON.sub(rb"\1 DISABLE", raw)
+
+
 def lines_of(path, eng, name, hold_events=True):
     """The lines to run for one database: the opening of a MySQL dump (character set) and the block of that database, already cleaned.
 
@@ -76,7 +82,7 @@ def lines_of(path, eng, name, hold_events=True):
         for cur, raw in split(path, eng):
             if is_my(eng):
                 if cur in (None, name) and not DROP_MY.match(raw):
-                    yield EVENT_ON.sub(rb"\1 DISABLE", raw) if hold_events else raw
+                    yield event_off(raw) if hold_events else raw
             elif cur == name:
                 yield raw
 
@@ -138,6 +144,17 @@ def disable_events(eng, n):
         if r.returncode:
             raise SetupError(r.stderr.strip()[:200])
     return [name for _, name in events]
+
+
+def cmd_restore_quiet(a):
+    """`macpanel db restore --events-off`, for the copy of a site next to its source: its schedules are off from the start, also those that event_off misses."""
+    db.cmd_restore(a, event_off if is_my(a.engine) else None)
+    try:
+        events = disable_events(a.engine, a.name)
+    except SetupError as e:
+        die(str(e))
+    if events:
+        print("OK: jadwal di database salinan (EVENT) mati: " + ", ".join(re.sub(r"[^\w $.-]", "?", e) for e in events))
 
 
 def _mark(eng, name):

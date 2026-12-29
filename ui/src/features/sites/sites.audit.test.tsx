@@ -131,14 +131,19 @@ describe("site list", () => {
 
 describe("site details", () => {
   const gone = () => { throw new Error(t("err.common.site_not_found")); };
+  const pausedTabs = [t("dev.sd.tab.general"), t("dev.sd.tab.traffic"), t("apps.log")];
+  const shownTabs = () => screen.getAllByRole("tab").map((x) => x.textContent);
   it("a paused site can be resumed and deleted from its own page", async () => {
     let on = false;
-    gets["/api/sites/arsip/settings"] = () => (on ? { kind: "template", model, system: false } : gone());
-    gets["/api/sites"] = { sites: [site({ name: "arsip", host: "arsip.lab", enabled: false, http: 0 })] };
+    gets["/api/sites/arsip/settings"] = () => ({ kind: "template", model, system: false, paused: !on });
+    gets["/api/sites"] = () => ({ sites: [site({ name: "arsip", host: "arsip.lab", enabled: on, http: on ? 200 : 0 })] });
     onPost = (u) => { if (u.endsWith("/enable")) on = true; return {}; };
     render(<SiteDetail name="arsip" />);
     expect(await screen.findByText(t("dev.sd.pausedTitle"))).toBeTruthy();
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(shownTabs()).toEqual(pausedTabs);
+    expect(screen.queryByRole("button", { name: t("dev.sd.clone") })).toBeNull(); // refused by the server, like saving a setting
+    expect(screen.queryByRole("button", { name: t("common.save") })).toBeNull();
+    expect(screen.queryByRole("link", { name: new RegExp(`^${t("dev.sd.open")}`) })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: t("dev.sd.rmHost", { host: "arsip.lab" }) }));
     type(await screen.findByPlaceholderText("arsip"), "arsip");
     await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: t("dev.sd.rmSite") })); });
@@ -146,6 +151,20 @@ describe("site details", () => {
     fireEvent.click(screen.getByRole("button", { name: t("dev.sl.resume") }));
     await waitFor(() => expect(screen.getAllByRole("tab").length).toBeGreaterThan(5));
     expect(posts.at(-1)!.url).toBe("/api/sites/arsip/enable");
+    const summary = () => screen.getByRole("heading", { name: t("dev.sd.summary") }).closest("section")!.textContent;
+    await waitFor(() => expect(summary()).not.toContain(t("dev.site.paused")));
+  });
+  it("the log of a paused site opens, from its address and from its tab", async () => {
+    gets["/api/sites/arsip/settings"] = { kind: "template", model, system: false, paused: true };
+    gets["/api/sites"] = { sites: [site({ name: "arsip", host: "arsip.lab", enabled: false, http: 0 })] };
+    gets["/api/sites/arsip/logs"] = { kind: "access", lines: ["203.0.113.7 GET /rusak"], kinds: [{ id: "access" }, { id: "error" }], file: "" };
+    const view = render(<SiteDetail name="arsip" start="log" />);
+    expect(await screen.findByText(/203\.0\.113\.7/)).toBeTruthy();
+    await waitFor(() => expect(shownTabs()).toEqual(pausedTabs));
+    expect(document.getElementById("tab-log")!.getAttribute("aria-selected")).toBe("true");
+    view.unmount();
+    render(<SiteDetail name="arsip" start="env" />); // an address of a tab that a paused site does not have
+    expect(await screen.findByText(t("dev.sd.pausedTitle"))).toBeTruthy();
   });
   it("a site that really does not exist: no delete or resume button", async () => {
     gets["/api/sites/hantu/settings"] = gone;

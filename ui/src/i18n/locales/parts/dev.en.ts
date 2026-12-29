@@ -703,7 +703,7 @@ const dev: Record<string, string> = {
   "dev.sd.systemDesc": "System site: view-only from the panel.",
   "dev.sd.missingDesc": "This address is not being served right now.",
   "dev.sd.pausedTitle": "Site paused",
-  "dev.sd.pausedBody": "{host} is not served until you resume it. Its config, certificate, and project folder are still here; settings can be changed once it is active.",
+  "dev.sd.pausedBody": "{host} is not served until you resume it. Its config, certificate, and project folder are still here. Traffic and logs can still be opened; settings can be changed once it is active.",
   "dev.sd.goneTitle": "{host} does not exist",
   "dev.sd.goneBody": "The site may have been deleted, or the address was mistyped.",
   "dev.sd.unsaved": "Unsaved changes",

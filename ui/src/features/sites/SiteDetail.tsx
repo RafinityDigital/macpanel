@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ExternalLink, FolderX, Trash2 } from "lucide-react";
+import { ExternalLink, FolderX, Globe, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get } from "../../api";
 import { getRole, isOperator } from "../../role";
@@ -20,7 +20,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Traffic } from "./Traffic";
 import { Uptime } from "./Uptime";
 import { SitePages } from "./SitePages";
-import { MissingSite } from "./MissingSite";
+import { PausedSite } from "./PausedSite";
 import { useRefocus } from "../ui/useRefocus";
 import { t, useT, currentTld } from "../../i18n";
 
@@ -40,12 +40,15 @@ export const tabs = () => [
   { id: "log", label: t("apps.log") },
 ];
 
+/** What there is to read about a site that is not served. The other tabs change something, and the server refuses that until the site is active. */
+const PAUSED_TABS = ["umum", "trafik", "log"];
+
 /** `start`: the tab to open first, for a site that was just made and has a next step elsewhere. */
 export function SiteDetail({ name, notice, start = "umum" }: { name: string; notice?: ReactNode; start?: string }) {
   const t = useT();
   useRefocus();
   const [wanted, setTab] = useState(start);
-  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; laravel?: boolean; folder?: boolean }>(`/api/sites/${name}/settings`), [name]);
+  const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean; paused?: boolean; laravel?: boolean; folder?: boolean }>(`/api/sites/${name}/settings`), [name]);
   const [saves, setSaves] = useState(0);
   const [removing, setRemoving] = useState(false);
   const [cloning, setCloning] = useState(false);
@@ -55,8 +58,9 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
   // Until its settings are read it is unknown whether this is a system site, so the clone and delete buttons wait.
   const own = !system && (!!settings.data || !!settings.error);
   const noFolder = settings.data?.folder === false;
+  const paused = settings.data?.paused === true;
   const shown = tabs().filter(({ id }) =>
-    id === "publik" ? !system && !isOperator() : id === "deploy" || id === "halaman" ? !system : id === "env" ? !(system && noFolder) : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
+    paused ? PAUSED_TABS.includes(id) : id === "publik" ? !system && !isOperator() : id === "deploy" || id === "halaman" ? !system : id === "env" ? !(system && noFolder) : id !== "antrean" || (!!settings.data?.laravel && getRole() === "admin"));
   const tab = shown.some((x) => x.id === wanted) ? wanted : "umum"; // an address can name a tab that this site or this account does not have
   // Unsaved input is lost when the tab is left, so it asks first.
   const dirty = useRef(false);
@@ -104,12 +108,12 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
     <>
       <PageHead
         title={host}
-        desc={system ? t("dev.sd.systemDesc") : missing ? t("dev.sd.missingDesc") : t("dev.sd.desc")}
+        desc={system ? t("dev.sd.systemDesc") : missing || paused ? t("dev.sd.missingDesc") : t("dev.sd.desc")}
         action={
           <>
             <a className="btn" href="#/website">{t("dev.sd.allSites")}</a>
-            {own && !missing && !isOperator() && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
-            {!missing && (
+            {own && !missing && !paused && !isOperator() && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
+            {!missing && !paused && (
               <a className="btn" href={`https://${host}`} target="_blank" rel="noopener noreferrer">
                 <ExternalLink size={18} aria-hidden="true" />
                 {t("dev.sd.open")}<span className="sr"> {t("dev.sd.newTab")}</span>
@@ -119,13 +123,14 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
         }
       />
       {notice}
-      {cloning && <CloneModal src={name} onClose={() => setCloning(false)} onDone={(n) => { setCloning(false); location.hash = `#/website/${n}`; }} />}
+      {cloning && <CloneModal src={name} laravel={settings.data?.laravel} onClose={() => setCloning(false)} onDone={(n) => { setCloning(false); location.hash = `#/website/${n}`; }} />}
       {!missing && <Tabs tabs={shown} value={tab} onChange={go} label={t("dev.sd.sections")} />}
       {!missing && (
         <TabPanel id={tab}>
+          {tab === "umum" && paused && <PausedSite name={name} host={host} onResumed={async () => { await settings.reload(); setSaves((n) => n + 1); }} />}
           {tab === "umum" && <SiteSummary name={name} saved={saves} />}
           {tab === "umum" && <Uptime name={name} />}
-          {tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
+          {tab === "umum" && paused ? null : tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
             <State loading={settings.loading && !settings.data} error={settings.error} stale={!!settings.data} onRetry={settings.reload}>
               {settings.data &&
                 (settings.data.model ? (
@@ -167,9 +172,9 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
         </TabPanel>
       )}
       {missing && (
-        <MissingSite name={name} host={host} onResumed={settings.reload}>
-          {!isOperator() && removeCard}
-        </MissingSite>
+        <Card>
+          <EmptyState kind="off" icon={Globe} title={t("dev.sd.goneTitle", { host })} desc={t("dev.sd.goneBody")} action={{ label: t("dev.sd.allSites"), href: "#/website" }} />
+        </Card>
       )}
       {own && !missing && tab === "umum" && !isOperator() && removeCard}
       {leaving && (

@@ -298,7 +298,7 @@ func makeReport(a *core.App, site string, p period) (report, error) {
 
 // Site: the visits of one site.
 func Site(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	if name, ok := a.SiteParam(w, r, false); ok {
+	if name, ok := a.SiteRead(w, r, false); ok {
 		answer(a, w, r, name)
 	}
 }

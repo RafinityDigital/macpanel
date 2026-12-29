@@ -76,17 +76,40 @@ func Local[T any](a *App, key string) *T {
 
 func (a *App) SiteFile(name string) string { return filepath.Join(a.SitesDir, name+".conf") }
 
-func (a *App) SiteParam(w http.ResponseWriter, r *http.Request, write bool) (string, bool) {
+// SiteConf is the config file of a site, also while it is paused: pausing renames <name>.conf to <name>.conf.disabled, which nginx does not load. When both
+// exist, the active one counts. Without either it is the path of the active one, which then cannot be read.
+func (a *App) SiteConf(name string) (path string, paused bool) {
+	on := a.SiteFile(name)
+	if _, err := os.Stat(on); err != nil {
+		if _, err := os.Stat(on + ".disabled"); err == nil {
+			return on + ".disabled", true
+		}
+	}
+	return on, false
+}
+
+// SiteParam checks the site in the path of a route that changes something, or that needs the site to be active. A paused site is a 404 here.
+// own: refuse the sites of the system as well.
+func (a *App) SiteParam(w http.ResponseWriter, r *http.Request, own bool) (string, bool) {
+	return siteParam(w, r, own, a.SiteFile)
+}
+
+// SiteRead is SiteParam for a route that only reads: a paused site keeps its log, its visits and its settings.
+func (a *App) SiteRead(w http.ResponseWriter, r *http.Request, own bool) (string, bool) {
+	return siteParam(w, r, own, func(name string) string { f, _ := a.SiteConf(name); return f })
+}
+
+func siteParam(w http.ResponseWriter, r *http.Request, own bool, conf func(string) string) (string, bool) {
 	name := r.PathValue("name")
 	if !SiteRE.MatchString(name) {
 		WriteError(w, 400, "nama situs tidak valid")
 		return "", false
 	}
-	if _, err := os.Stat(a.SiteFile(name)); err != nil {
+	if _, err := os.Stat(conf(name)); err != nil {
 		WriteError(w, 404, "situs tidak ada")
 		return "", false
 	}
-	if write && ProtectedSites[name] {
+	if own && ProtectedSites[name] {
 		WriteError(w, 400, "situs sistem hanya bisa dilihat, tidak diubah dari panel")
 		return "", false
 	}

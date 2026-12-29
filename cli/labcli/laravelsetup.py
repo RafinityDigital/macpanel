@@ -12,12 +12,11 @@ import time
 from labcli.core import ENV, die, lab, tld
 from labcli.dbcfg import DBPORT
 from labcli.deploy import node_pm, only_one, pkg_script, project, run_step
-from labcli.install import db_name, dump_path, make_db, set_env_kv, write_secret
+from labcli.install import SAMPLES, db_name, dump_path, make_db, set_env_kv, write_secret
 from labcli.phpenv import php_binary
 from labcli.public import dump
 from labcli.undo import on_failure
 
-SAMPLES = (".env.example", ".env.dist", ".env.sample")
 DB_KEYS = ("DB_CONNECTION", "DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD")
 ENGINES = ("mariadb", "mysql", "pgsql")
 LOCAL = ("127.0.0.1", "localhost", "::1")

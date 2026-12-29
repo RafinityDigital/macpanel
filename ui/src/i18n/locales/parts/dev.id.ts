@@ -703,7 +703,7 @@ const dev: Record<string, string> = {
   "dev.sd.systemDesc": "Situs sistem: hanya bisa dilihat dari panel.",
   "dev.sd.missingDesc": "Alamat ini sedang tidak dilayani.",
   "dev.sd.pausedTitle": "Situs dijeda",
-  "dev.sd.pausedBody": "{host} tidak dilayani sampai diaktifkan lagi. Config, sertifikat, dan folder proyeknya masih ada; pengaturannya bisa diubah setelah aktif.",
+  "dev.sd.pausedBody": "{host} tidak dilayani sampai diaktifkan lagi. Config, sertifikat, dan folder proyeknya masih ada. Trafik dan log tetap bisa dibuka; pengaturannya bisa diubah setelah aktif.",
   "dev.sd.goneTitle": "{host} tidak ada",
   "dev.sd.goneBody": "Situsnya mungkin sudah dihapus, atau alamatnya salah ketik.",
   "dev.sd.unsaved": "Perubahan belum disimpan",

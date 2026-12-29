@@ -15,7 +15,7 @@ import (
 )
 
 func SettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}
@@ -24,13 +24,15 @@ func SettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 		core.WriteError(w, 404, err.Error())
 		return
 	}
+	_, paused := a.SiteConf(name)
 	_, noEnv := envPath(a, name) // any other error is about a folder that is there, and the .env tab says which
-	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name], "laravel": isLaravel(a, name), "folder": !errors.Is(noEnv, errNoFolder)})
+	core.WriteJSON(w, 200, map[string]any{"name": name, "kind": st.Kind, "model": st.Model, "system": core.ProtectedSites[name], "paused": paused, "laravel": isLaravel(a, name), "folder": !errors.Is(noEnv, errNoFolder)})
 }
 
 // isLaravel: the project folder of this PHP site has artisan, so the page can offer its queue.
 func isLaravel(a *core.App, name string) bool {
-	b, err := os.ReadFile(a.SiteFile(name))
+	conf, _ := a.SiteConf(name)
+	b, err := os.ReadFile(conf)
 	if err != nil {
 		return false
 	}
@@ -100,11 +102,12 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 }
 
 func ConfigGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}
-	b, _ := os.ReadFile(a.SiteFile(name))
+	conf, _ := a.SiteConf(name)
+	b, _ := os.ReadFile(conf)
 	core.WriteJSON(w, 200, map[string]any{"name": name, "content": string(b), "sha": crypto.Sha256hex(string(b)), "system": core.ProtectedSites[name], "versions": a.Store.Versions(name)})
 }
 
@@ -164,7 +167,7 @@ func Restore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 }
 
 func SSLGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
+	name, ok := a.SiteRead(w, r, false)
 	if !ok {
 		return
 	}

@@ -64,6 +64,6 @@ function Group({ title, note, names }: { title: string; note: string; names: str
   );
 }
 
-function Names({ names }: { names: string[] }) {
+export function Names({ names }: { names: string[] }) {
   return <ul className="env-names mono">{names.map((k) => <li key={k}><Tag>{k}</Tag></li>)}</ul>;
 }

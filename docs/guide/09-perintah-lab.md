@@ -106,7 +106,7 @@ macpanel site replaced list                       # folder yang pernah dihapus b
 macpanel site replaced restore|purge <id>         # kembalikan / hapus permanen
 macpanel site enable|disable <nama>               # aktifkan / jeda
 macpanel site cert <nama>                         # terbitkan ulang sertifikat
-macpanel siteclone <asal> <tujuan> [--with-db]
+macpanel siteclone <asal> <tujuan> [--with-db]   # kunci email, pembayaran, dan layanan luar lain dikosongkan di .env salinan
 macpanel appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
 macpanel appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
 macpanel deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
@@ -167,7 +167,7 @@ macpanel db list
 macpanel db sizes                                  # ukuran tiap database per mesin (JSON, byte)
 macpanel db create <nama> [--engine mariadb|mysql|pgsql]
 macpanel db dump <nama> [--engine ...]
-macpanel db restore <nama> [--engine ...] [--file <dump>]   # hanya ke database yang kosong
+macpanel db restore <nama> [--engine ...] [--file <dump>] [--events-off]   # hanya ke database yang kosong; --events-off: jadwal (EVENT) dibuat mati
 macpanel db drop <nama> [--engine ...]
 macpanel db creds <nama> [--engine ...]            # kredensial user proyek (mencetak kata sandinya)
 macpanel db passwd <nama> [--engine ...] [--password-stdin]   # ganti kata sandi user proyek

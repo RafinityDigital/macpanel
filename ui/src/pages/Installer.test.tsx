@@ -141,4 +141,79 @@ describe("Clone", () => {
     fireEvent.click(go("Kloning"));
     await waitFor(() => expect(posts).toEqual([["/api/sites/toko/clone", { dst: "toko-2", with_db: true }]]));
   });
+
+  it("what is turned off in the copy is said before the button is pressed", () => {
+    const { rerender } = render(<CloneModal src="toko" onClose={none} onDone={none} />);
+    const text = () => screen.getByRole("dialog").textContent!;
+    for (const word of ["email", "pembayaran", "penyimpanan awan", "SMS", "dikosongkan di .env salinan", "situs asal tidak berubah", "EVENT", "WordPress"]) expect(text()).toContain(word);
+    fireEvent.click(screen.getByRole("checkbox")); // without the contents of the database there are no schedules and no keys in it
+    expect(text()).toContain("dikosongkan di .env salinan");
+    expect(text()).not.toContain("EVENT");
+    expect(text()).not.toContain("WordPress");
+    fireEvent.click(screen.getByRole("checkbox"));
+    rerender(<CloneModal src="toko" laravel onClose={none} onDone={none} />);
+    expect(text()).toContain("EVENT");
+    expect(text()).not.toContain("WordPress");
+  });
+
+  const clone = async (output: string, onDone = vi.fn()) => {
+    render(<CloneModal src="toko" onClose={none} onDone={onDone} />);
+    fireEvent.click(go(screen.getByRole("dialog").querySelector(".btn-primary")!.textContent!));
+    await waitFor(() => expect(done).toBeTruthy());
+    act(() => done!({ status: "ok", output }));
+    return onDone;
+  };
+  const items = () => [...screen.getByRole("dialog").querySelectorAll("li")].map((x) => x.textContent);
+  const CLONED = `== salin berkas (tanpa .git, node_modules, log) ==
+OK: jadwal di database salinan (EVENT) mati: tagih, akhir bulan
+OK: kunci layanan luar dikosongkan di .env: MAIL_PASSWORD, MIDTRANS_SERVER_KEY
+OK: pengiriman email dimatikan di .env: MAIL_MAILER
+OK: kunci layanan luar dikosongkan di .env.production: STRIPE_SECRET
+PERINGATAN: kunci ini tidak dikenali kegunaannya dan masih aktif di .env: GOOGLE_CLIENT_SECRET, SENTRY_DSN. Periksa sebelum salinannya dipakai.
+PERINGATAN: pengaturan database di .env.testing tidak diubah dan bisa masih menunjuk ke database SUMBER. Ubah dulu sebelum dipakai.
+OK: toko dikloning ke toko-staging (~/MacPanel/wwwroot/toko-staging). Buka https://toko-staging.lab. PERINGATAN: database utama sudah dipisah, tetapi DB_LOG_DATABASE di .env masih menunjuk ke database SUMBER. Ubah dulu sebelum dipakai.
+`;
+
+  it("the result names every key that was emptied and what has to be looked at, and stays until it is closed", async () => {
+    const onDone = await clone(CLONED);
+    expect(screen.getByRole("dialog", { name: "Salinan toko-staging.lab siap" })).toBeTruthy();
+    expect(items()).toEqual(["GOOGLE_CLIENT_SECRET", "SENTRY_DSN", "MAIL_PASSWORD", "MIDTRANS_SERVER_KEY", "STRIPE_SECRET", "MAIL_MAILER", "tagih", "akhir bulan"]);
+    const text = screen.getByRole("dialog").textContent!;
+    for (const part of ["dikosongkan di .env.production:", "masih aktif di .env,", "Pengaturan database di .env.testing", "DB_LOG_DATABASE"]) expect(text).toContain(part);
+    expect(text.indexOf("Perlu Anda periksa")).toBeLessThan(text.indexOf("Dimatikan di salinan"));
+    expect(screen.getByRole("link", { name: "Buka pengaturan .env" }).getAttribute("href")).toBe("#/website/toko-staging/env");
+    expect(onDone).not.toHaveBeenCalled();
+    const open = screen.getByRole("button", { name: "Buka salinan" });
+    expect(document.activeElement).toBe(open);
+    fireEvent.click(open);
+    expect(onDone).toHaveBeenCalledWith("toko-staging");
+  });
+
+  it("the result is in the language of the panel, and only the names stay as they are", async () => {
+    setLang("en");
+    await clone(CLONED);
+    const text = screen.getByRole("dialog").textContent!;
+    expect(text).toContain("The copy toko-staging.lab is ready");
+    expect(text).toContain("The main database is separate, but DB_LOG_DATABASE in .env still points to the SOURCE database");
+    for (const id of ["PERINGATAN", "WARNING", "dikosongkan", "pengaturan", "Ubah dulu", "kunci"]) expect(text).not.toContain(id);
+  });
+
+  it("WordPress is told that its plugins still work; a site without keys does not get a link to nothing", async () => {
+    await clone(`PERINGATAN: plugin email dan pembayaran WordPress masih aktif di salinan ini, karena kuncinya ada di database, dan jadwalnya bisa berjalan walau situsnya tidak Anda buka. Jeda situs ini sekarang, ganti nama folder wp-content/plugins supaya semua plugin mati, lalu aktifkan lagi. Langkah lengkapnya ada di panduan Website.
+OK: toko dikloning ke toko-staging (~/x). Buka https://toko-staging.lab. Database kloning terpisah dari sumber (wp-config.php sudah diarahkan ke database baru). Tautan di dalam isi tulisan masih memakai alamat toko.lab.
+`);
+    const text = screen.getByRole("dialog").textContent!;
+    for (const part of ["Plugin email dan pembayaran", "wp-content/plugins", "Tidak ada kunci layanan luar", "terpisah dari sumber"]) expect(text).toContain(part);
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#/dokumen/02-website.md"]); // the steps, and no link to an .env that is not there
+    expect(readFileSync("../docs/guide/02-website.md", "utf8")).toContain("**WordPress.**");
+  });
+
+  it("a clone that fails keeps the form, so that it can be tried again", async () => {
+    render(<CloneModal src="toko" onClose={none} onDone={none} />);
+    fireEvent.click(go("Kloning"));
+    await waitFor(() => expect(done).toBeTruthy());
+    act(() => done!({ status: "gagal", output: "macpanel: cakram penuh\n" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Cakram penuh");
+    expect(go("Kloning").disabled).toBe(false);
+  });
 });

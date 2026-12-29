@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from labcli import servicekeys
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -48,7 +49,7 @@ def set_env_kv(text, kv):
 def write_secret(path, text):
     """Write a file that contains credentials with mode 0600 from the start."""
     path.unlink(missing_ok=True)
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8", errors="surrogateescape") as f:
         f.write(text)
 
 
@@ -166,6 +167,9 @@ def wp_define(key):
     return re.compile(rf"""define\(\s*(['"]){key}\1\s*,\s*(['"])(.*?)\2\s*\)""")
 
 
+WP_ANY = re.compile(r"""define\(\s*(['"])(\w+)\1\s*,\s*(['"])(.*?)\3\s*\)""")
+
+
 def wp_get(text, key):
     m = wp_define(key).search(text)
     return m.group(3) if m else None
@@ -191,14 +195,27 @@ def wp_db(text, kv):
 # ---------------------------------------------------------------- cloning
 
 # Not copied: git history, dependencies that are installed again, logs, .env backups, and whatever contains paths or credentials of the SOURCE: the config cache
-# of Laravel (while it exists, .env is ignored, so the copy would work on the database of the source) and the marker of the Vite dev server.
-SKIP = (".git", "node_modules", "storage/logs/*", ".env.bak.*", "*.log", "/bootstrap/cache/*.php", "/public/hot")
+# of Laravel (while it exists, .env is ignored, so the copy would work on the database of the source), the same thing of Symfony (.env.local.php), and the marker
+# of the Vite dev server.
+SKIP = (".git", "node_modules", "storage/logs/*", ".env.bak.*", ".env*.php", "*.log", "/bootstrap/cache/*.php", "/public/hot")
+SAMPLES = (".env.example", ".env.dist", ".env.sample")  # what a project ships as an example; the first one that exists counts
 
 
 # Other connections in .env (logs, archive, tenant). Only the main database gets a copy.
 OTHER_DB = re.compile(
     r"^[ \t]*(?:export[ \t]+)?((?!DB_DATABASE[ \t]*=|\w*REDIS)(?:\w+_(?:DATABASE|DATABASE_URL|DB_NAME|DB_URL)|(?:DB_DATABASE|DATABASE_URL)_\w+))[ \t]*=[ \t]*[\"']?[^\s#\"']", re.MULTILINE
 )
+
+
+DB_URLS = re.compile(r"^([ \t]*(?:export[ \t]+)?(?:DB_URL|DATABASE_URL)[ \t]*=.*)$", re.MULTILINE)
+DB_URL_OFF = "# turned off while cloning: it pointed at the database of the source"
+DB_KEYS = ("DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD")
+DB_LINK = re.compile(r"(?:\w+_)?(?:DB_DATABASE|DB_NAME|DB_URL|DATABASE_URL)|database\.\w+\.database")
+
+
+def read_env(p):
+    """An .env file can hold bytes that are not UTF-8; they go through unchanged."""
+    return p.read_text(encoding="utf-8", errors="surrogateescape")
 
 
 def env_get(text, key):
@@ -226,28 +243,67 @@ def copy_db(srcdb, dst, eng):
     nf = f.with_name(f.name.replace(f"{srcdb}-{eng}-", f"{dst}-{eng}-", 1))  # restore only accepts a dump named after the target database
     try:
         os.rename(f, nf)
-        need(lab("db", "restore", dst, "--engine", eng, "--file", str(nf)), "pulihkan ke database baru")
+        # its schedules (EVENT) send email and bill customers just like the site does, and they would start the moment they are loaded
+        out = need(lab("db", "restore", dst, "--engine", eng, "--file", str(nf), "--events-off"), "pulihkan ke database baru")
     finally:
         nf.unlink(missing_ok=True)
+    for ln in out.splitlines():
+        if ln.startswith("OK: jadwal "):
+            print(ln, flush=True)
 
 
 def clone_db(srcdb, eng, dst, with_db, made):
+    """The new database, filled when that was asked for and possible. Returns its DB_* values and whether it is filled."""
     print("== database baru untuk kloning ==", flush=True)
     new = db_name(dst)
     cred = make_db(new, eng, made)
-    if with_db:
-        if DBNAME_RE.fullmatch(srcdb) and lab("db", "users", srcdb, "--engine", eng).returncode == 0:
-            copy_db(srcdb, new, eng)
-        else:
-            print("catatan: database sumber bukan database proyek MacPanel; hanya database kosong dibuat")
-    return {"DB_DATABASE": new, "DB_USERNAME": cred["DB_USERNAME"], "DB_PASSWORD": cred["DB_PASSWORD"], "DB_HOST": "127.0.0.1", "DB_PORT": str(cred.get("DB_PORT") or DBPORT.get(eng, 5432))}
+    filled = with_db and DBNAME_RE.fullmatch(srcdb) is not None and lab("db", "users", srcdb, "--engine", eng).returncode == 0
+    if filled:
+        copy_db(srcdb, new, eng)
+    elif with_db:
+        print("catatan: database sumber bukan database proyek MacPanel; hanya database kosong dibuat")
+    kv = {"DB_DATABASE": new, "DB_USERNAME": cred["DB_USERNAME"], "DB_PASSWORD": cred["DB_PASSWORD"], "DB_HOST": "127.0.0.1", "DB_PORT": str(cred.get("DB_PORT") or DBPORT.get(eng, 5432))}
+    return kv, filled
 
 
-def clone_env(envf, d, out, src, dst, with_db, made):
-    """.env of the copy: its own database, and values that point to the address or folder of the source move with it. Returns a note about the database."""
-    text = envf.read_text()
+def moved(text, d, out, src, dst):
+    """Values that point to the address or the folder of the source move with the copy."""
     text = re.sub(rf"(?<![\w-]){re.escape(src)}\.{re.escape(tld())}(?![\w-]|\.\w)", f"{dst}.{tld()}", text)
-    text = re.sub(rf"{re.escape(str(d))}(?=[/\"'\s]|$)", lambda _: str(out), text)
+    return re.sub(rf"{re.escape(str(d))}(?=[/\"'\s]|$)", lambda _: str(out), text)
+
+
+def listed(keys):
+    """The panel masks words of 40 characters and more in the output of a job, so a very long name is shortened."""
+    return ", ".join(k if len(k) < 40 else f"{k[:20]}…{k[-16:]}" for k in keys)
+
+
+def still_on(file, keys, say):
+    say(f"PERINGATAN: kunci ini tidak dikenali kegunaannya dan masih aktif di {file}: {listed(keys)}. Periksa sebelum salinannya dipakai.")
+
+
+def quieted(text, f, out, say):
+    """The text of an .env file of the copy without the keys of outside services. Only their names are said."""
+    r, file = servicekeys.empty(text, (f.parent / "artisan").is_file()), f.relative_to(out)
+    if r.gone:
+        say(f"OK: kunci layanan luar dikosongkan di {file}: {listed(r.gone)}")
+    if r.muted:
+        say(f"OK: pengiriman email dimatikan di {file}: {listed(r.muted)}")
+    if r.left:
+        still_on(file, r.left, say)
+    return r.text
+
+
+def own_prefix(text, dst):
+    """Without a prefix of its own in Redis, the queue and the cache mix with the source: its worker would run the jobs of the copy, with keys that work."""
+    if re.search(r"^[ \t]*[A-Z_]+[ \t]*=[ \t]*[\"']?redis[\"']?[ \t]*$", text, re.MULTILINE):
+        return {"REDIS_PREFIX": f"{db_name(dst)}_", "CACHE_PREFIX": f"{db_name(dst)}_cache_"}
+    return {}
+
+
+def clone_env(envf, d, out, src, dst, with_db, made, say=print):
+    """.env of the copy: its own database, no keys of outside services, and values that point to the address or folder of the source move with it. Returns a
+    note about the database."""
+    text = moved(read_env(envf), d, out, src, dst)
     kv = {"APP_URL": f"https://{dst}.{tld()}"} if "APP_URL=" in text else {}
     conn, srcdb = env_get(text, "DB_CONNECTION") or "mysql", env_get(text, "DB_DATABASE")
     note = "Salinan tidak memakai database server."
@@ -257,37 +313,78 @@ def clone_env(envf, d, out, src, dst, with_db, made):
         note = "Database SQLite ikut tersalin sebagai berkas terpisah." if (out / "database").is_dir() else note
     elif srcdb:
         eng = "pgsql" if conn in ("pgsql", "postgres", "postgresql") else ("mysql" if env_get(text, "DB_PORT") == str(DBPORT["mysql"]) else "mariadb")
-        kv |= clone_db(srcdb, eng, dst, with_db, made)
+        kv |= clone_db(srcdb, eng, dst, with_db, made)[0]
         note = "Database kloning terpisah dari sumber (.env sudah diarahkan ke database baru)."
         # a connection URL overrides DB_* in Laravel, so it must be turned off
-        text = re.sub(r"^([ \t]*(?:export[ \t]+)?(?:DB_URL|DATABASE_URL)[ \t]*=.*)$", lambda m: "# turned off while cloning: it pointed at the database of the source", text, flags=re.MULTILINE)
+        text = DB_URLS.sub(DB_URL_OFF, text)
         others = ", ".join(dict.fromkeys(OTHER_DB.findall(text)))
         if others:
             note = f"PERINGATAN: database utama sudah dipisah, tetapi {others} di .env masih menunjuk ke database SUMBER. Ubah dulu sebelum dipakai."
-    if re.search(r"^[ \t]*[A-Z_]+[ \t]*=[ \t]*[\"']?redis[\"']?[ \t]*$", text, re.MULTILINE):  # without its own prefix, queue and cache mix with the source
-        kv |= {"REDIS_PREFIX": f"{db_name(dst)}_", "CACHE_PREFIX": f"{db_name(dst)}_cache_"}
-    write_secret(envf, set_env_kv(text, kv))
+    kv |= own_prefix(text, dst)
+    write_secret(envf, quieted(set_env_kv(text, kv), envf, out, say))
     return note
 
 
-def clone_wp(wc, src, dst, with_db, made):
-    """wp-config.php of the copy: its own database and address. WP_HOME/WP_SITEURL override the address of the source that is stored in the database."""
-    text = wc.read_text()
+def env_files(out):
+    """The other .env files of the copy, such as .env.production, .env.local and docker/app.env. The ones in vendor come with a package and hold examples."""
+    found = []
+    for base, dirs, files in os.walk(out):
+        dirs[:] = [x for x in dirs if x != "vendor"]
+        found += [Path(base) / f for f in files if f.startswith(".env") or f.endswith(".env")]
+    return sorted(f for f in found if f != out / ".env" and f.is_file())
+
+
+def clone_env_rest(d, out, src, dst, say):
+    """Some frameworks read these instead of .env, or on top of it, so they get the same treatment. A database other than the one that was copied is only
+    named. Returns whether there were any."""
+    was, now = (read_env(p / ".env") if (p / ".env").is_file() else "" for p in (d, out))
+    main, own, linked, files = env_get(was, "DB_DATABASE"), {k: env_get(now, k) for k in DB_KEYS}, [], env_files(out)
+    for f in files:
+        old = read_env(f)
+        text = moved(old, d, out, src, dst)
+        if main and main != own["DB_DATABASE"] and env_get(text, "DB_DATABASE") == main:
+            present = {name for name, *_ in servicekeys.entries(text)}
+            text = set_env_kv(DB_URLS.sub(DB_URL_OFF, text), {k: v for k, v in own.items() if k in present})
+        if f.name not in SAMPLES:
+            text = set_env_kv(text, own_prefix(text, dst))
+        links = [value for name, value, *_ in servicekeys.entries(text) if value and DB_LINK.fullmatch(name)]
+        if f.name not in SAMPLES and env_get(text, "DB_CONNECTION") != "sqlite" and any(v != own["DB_DATABASE"] for v in links):
+            linked.append(str(f.relative_to(out)))
+        text = quieted(text, f, out, say)
+        if text != old:
+            write_secret(f, text)
+    if linked:
+        say(f"PERINGATAN: pengaturan database di {', '.join(linked)} tidak diubah dan bisa masih menunjuk ke database SUMBER. Ubah dulu sebelum dipakai.")
+    return bool(files)
+
+
+def is_wordpress(*folders):
+    return any((p / x).exists() for p in folders for x in ("wp-config.php", "wp-includes", "wp/wp-includes"))
+
+
+def clone_wp(wc, src, dst, with_db, made, say=print):
+    """wp-config.php of the copy: its own database and address. WP_HOME/WP_SITEURL override the address of the source that is stored in the database. Returns a
+    note about the database, and whether it holds the contents of the source."""
+    text = read_env(wc)
     srcdb, host = wp_get(text, "DB_NAME"), wp_get(text, "DB_HOST")
     if srcdb is None or host is None:
         die("wp-config.php situs sumber tidak memakai define() biasa untuk database; salinannya akan memakai database yang sama dengan sumber")
     eng = "mysql" if host.endswith(f":{DBPORT['mysql']}") else "mariadb"
-    text = wp_db(text, clone_db(srcdb, eng, dst, with_db, made))
+    kv, filled = clone_db(srcdb, eng, dst, with_db, made)
+    text = wp_db(text, kv)
     if text is None:
         die("wp-config.php situs sumber tidak dikenali")
+    keys = [m.group(2) for m in WP_ANY.finditer(text) if servicekeys.kind(m.group(2), m.group(4))]
+    if keys:
+        still_on(wc.name, keys, say)
     for key in ("WP_HOME", "WP_SITEURL"):
         text = wp_set(text, key, f"https://{dst}.{tld()}")
     for key in ("WP_CACHE_KEY_SALT", "WP_REDIS_PREFIX"):  # object cache in Redis: with the source's prefix (or none), the copy reads and overwrites that cache
         text = wp_set(text, key, f"{db_name(dst)}_")
     write_secret(wc, text)
     return "Database kloning terpisah dari sumber (wp-config.php sudah diarahkan ke database baru)." + (
-        f" Tautan di dalam isi tulisan masih memakai alamat {src}.{tld()}." if with_db else " Database itu kosong: buka situsnya untuk memulai wizard WordPress."
-    )
+        f" Tautan di dalam isi tulisan masih memakai alamat {src}.{tld()}." if filled else " Database itu kosong: buka situsnya untuk memulai wizard WordPress."
+    ), filled
 
 
 def site_clone(a):
@@ -305,18 +402,29 @@ def site_clone(a):
         if r.returncode:
             die("salin gagal: " + (r.stderr or "").strip()[-200:])
         relink(d, out)
-        note = ""
-        if (out / ".env").is_file():
-            note = clone_env(out / ".env", d, out, src, dst, a.with_db, dbs)
+        note, told, new_root = "", [], out / root.relative_to(d)
+        say, has_env, wp_data = told.append, (out / ".env").is_file(), is_wordpress(out, new_root)
+        if has_env:
+            note = clone_env(out / ".env", d, out, src, dst, a.with_db, dbs, say)
+        has_env = clone_env_rest(d, out, src, dst, say) or has_env
         if (out / "wp-config.php").is_file():
-            note = clone_wp(out / "wp-config.php", src, dst, a.with_db, dbs)
+            note, wp_data = clone_wp(out / "wp-config.php", src, dst, a.with_db, dbs, say)
+        elif v and not has_env and not wp_data:
+            say("PERINGATAN: salinan ini tidak punya .env, jadi tidak ada kunci yang dikosongkan. Kunci email, pembayaran, dan layanan lain yang tertulis di kode masih aktif.")
+        if wp_data:
+            say(
+                "PERINGATAN: plugin email dan pembayaran WordPress masih aktif di salinan ini, karena kuncinya ada di database, dan jadwalnya bisa berjalan walau situsnya tidak"
+                " Anda buka. Jeda situs ini sekarang, ganti nama folder wp-content/plugins supaya semua plugin mati, lalu aktifkan lagi. Langkah lengkapnya ada di panduan Website."
+            )
         if not note and v:
             note = "Tidak ada .env atau wp-config.php: bila kredensial database tertulis di kode, salinan masih memakai database sumber."
-        args = ["site", "add", dst, str(out / root.relative_to(d))] + (["--php", v] if v else []) + (["--apache"] if is_apache else [])
+        args = ["site", "add", dst, str(new_root)] + (["--php", v] if v else []) + (["--apache"] if is_apache else [])
         if not is_apache and re.search(r"location ~ \\\.php\$ \{(?!\s*return 404)", conf):
             args.append("--wordpress")  # the source site runs all .php files, not only index.php
         need(lab(*args), "tambah situs")
     guard = [what for pat, what in ((r"^\s*auth_basic\s+(?!off)", "kata sandi dasar"), (r"^\s*deny\s+all;", "batas IP")) if re.search(pat, conf, re.MULTILINE)]
     if guard:
         print(f"catatan: {' dan '.join(guard)} situs sumber TIDAK ikut disalin; atur lagi di tab Akses situs {dst}")
+    for ln in sorted(told, key=lambda x: x.startswith("PERINGATAN")):  # the panel shows the last few of these lines on top
+        print(ln)
     print(f"OK: {src} dikloning ke {dst} ({out}). Buka https://{dst}.{tld()}. {note}".rstrip())
