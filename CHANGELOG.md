@@ -2,6 +2,27 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.9.0 (29 December 2026)
+
+### New
+- **Install with one line.** On a Mac with Apple Silicon, paste `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"` in Terminal. It checks the Mac, offers to install Homebrew when it is missing, downloads MacPanel and starts the installer, which shows its plan and asks before it installs anything.
+- **The panel comes finished.** A release is downloaded from its page on GitHub instead of being built on your Mac, so Go, Node and pnpm are no longer needed. `./install.sh --build` still builds it there.
+- Each package has the licenses of everything in it in `THIRD-PARTY.txt`.
+
+### Changed
+- **Update MacPanel** uses the finished build too, from the first update after this version. When it is not on the release page yet or the download fails, the new version is built on your Mac if Go, Node and pnpm are installed. Otherwise the update stops and asks you to try again in a few minutes. The current panel is not changed.
+- An update needs 1 GB of free space instead of 3 GB, unless it has to be built on your Mac.
+- `./install.sh --dry-run` says where the panel comes from: downloaded or built here.
+- A deploy step or a worker that needs Node, npm, pnpm or Go now says that it is not installed and where to get it. A new installation no longer brings these; install them on the Runtimes page or with `lab setup stack`.
+
+### Fixed
+- Tables in the Documentation, and in the window that shows what is in a backup or a folder, were cut off on the left: the text touched the edge of the highlighted row, and the backup window could scroll sideways. A table in the Documentation also keeps its distance from the heading above it now.
+- Settings > Public domain: the first press on the button that signs in to Cloudflare could say that there was no sign-in link, while a second press worked. The panel now waits until macOS has started the sign-in.
+- The log files of the public domain can only be read by you, like the other files in that folder. The folder itself was already closed to others.
+
+### Security
+- Before a downloaded panel is used, its checksum, its contents, its commit and its version are checked. A package that fails a check is never used, and is not replaced by building without telling you. `SECURITY.md` says what these checks do not prove.
+
 ## 1.8.0 (29 December 2026)
 
 ### New

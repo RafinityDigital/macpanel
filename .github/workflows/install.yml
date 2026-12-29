@@ -1,8 +1,15 @@
 # The only proof of a REAL install from scratch: a clean macOS runner, Homebrew, launchd, Keychain and the real nginx.
 name: install
 on:
-  workflow_dispatch:  # gh workflow run install -f profile=recommended
+  # By hand:    gh workflow run install -f profile=recommended
+  # A release:  gh workflow run install -f profile=recommended -f version=v1.9.0   before the tag exists. When all of it is green, publish the two files of the
+  #             artifact macpanel-package as they are: they are what was tested here, and what the attestation is about.
+  workflow_dispatch:
     inputs:
+      version:
+        description: Version of the package (v1.2.3); empty makes a test package
+        type: string
+        default: ""
       profile:
         description: What to install
         type: choice
@@ -10,7 +17,7 @@ on:
         default: minimal
   push:
     branches: [main]
-    paths: [install.sh, cli/labcli/setup.py, "nginx/**", go.mod, ui/package.json, ui/pnpm-lock.yaml, .github/workflows/install.yml]
+    paths: [get.sh, install.sh, scripts/build.sh, scripts/version.sh, scripts/package.sh, scripts/fetch-package.sh, scripts/third-party.py, cli/labcli/setup.py, "nginx/**", go.mod, ui/package.json, ui/pnpm-lock.yaml, ui/vite.config.ts, .github/workflows/install.yml]
 
 permissions:
   contents: read
@@ -20,8 +27,39 @@ concurrency:
   group: install-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  VERSION: ${{ inputs.version || 'v99.0.0' }}
+
 jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # these two only for the attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # Without a cache: nothing from another run may end up in what people download.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version-file: go.mod, cache: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, package-manager-cache: false }
+      - run: corepack enable && corepack prepare "pnpm@$PNPM" --activate
+        env: { PNPM: 12.30.1 }
+      - name: Make the package
+        run: bash scripts/package.sh "$VERSION" out
+      - name: Say where it was made (only for a release)
+        if: inputs.version != '' && !github.event.repository.private
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-path: "out/macpanel-*.tar.gz" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: macpanel-package, path: out/, if-no-files-found: error }
+
   install:
+    needs: package
     # Mac runners are free for a public repo and expensive for a private one, so a private copy starts this job by hand.
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: macos-latest
@@ -30,9 +68,53 @@ jobs:
       PROFILE: ${{ inputs.profile || 'recommended' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - name: Install from scratch
-        run: ./install.sh --yes --with "$PROFILE" --php 8.4 --db mariadb
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: macpanel-package, path: "${{ runner.temp }}/package" }
+      - name: macOS accepts the programs, although they were made on Linux
+        run: |
+          mkdir "$RUNNER_TEMP/look"
+          tar -xzf "$RUNNER_TEMP/package/macpanel-$VERSION-darwin-arm64.tar.gz" -C "$RUNNER_TEMP/look"
+          cd "$RUNNER_TEMP/look"
+          codesign -v panel
+          codesign -v fwhelper
+          codesign -dv panel 2>&1 | grep 'Signature=adhoc'
+          [ "$(cat COMMIT)" = "$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)" ]
+          ./panel version --lang en | grep -F "MacPanel $VERSION (commit $(cut -c1-7 COMMIT)"
+      - name: A repository and a release page on this machine
+        run: |
+          W="$RUNNER_TEMP/www"
+          mkdir -p "$W/download/$VERSION"
+          cp "$RUNNER_TEMP"/package/* "$W/download/$VERSION/"
+          cp get.sh "$W/"
+          git switch -C stable
+          git -c user.name=ci -c user.email=ci@example.invalid tag -f -a "$VERSION" -m "$VERSION"
+          git clone -q --bare . "$W/macpanel.git"
+          git -C "$W/macpanel.git" update-server-info
+          nohup python3 -m http.server 8790 --bind 127.0.0.1 --directory "$W" > "$RUNNER_TEMP/www.log" 2>&1 &
+          echo "MACPANEL_CLONE_URL=http://127.0.0.1:8790/macpanel.git" >> "$GITHUB_ENV"
+          echo "MACPANEL_DOWNLOAD_URL=http://127.0.0.1:8790/download" >> "$GITHUB_ENV"
+      - name: Take Go, Node and pnpm away
+        run: |
+          brew list --formula | grep -E '^(go|node|pnpm|corepack|mise)(@.*)?$' | xargs -n 1 brew uninstall --ignore-dependencies --force || true
+          export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:$PATH"
+          for t in go node npm npx pnpm corepack mise; do
+            for _ in 1 2 3 4 5; do p="$(command -v "$t")" || break; sudo mv "$p" "$p.hidden"; hash -r; done
+            if command -v "$t"; then exit 1; fi
+          done
+      - name: Install from scratch, with the line from the README
+        run: /bin/bash -c "$(curl -fsSL http://127.0.0.1:8790/get.sh)" -- --yes --with "$PROFILE" --php 8.4 --db mariadb
+      - name: That was the package, and nothing was built
+        run: |
+          cd ~/MacPanel/server/panel
+          cmp panel "$RUNNER_TEMP/look/panel"
+          cmp fwhelper "$RUNNER_TEMP/look/fwhelper"
+          diff -r ui/dist "$RUNNER_TEMP/look/ui/dist"
+          [ ! -e ui/node_modules ]
+          [ -z "$(brew list --formula | grep -xE 'go|node|pnpm')" ]
+          [ "$(curl -fsS http://127.0.0.1:9100/healthz | jq -r .version)" = "$VERSION" ]
+      - name: The same line again leaves it alone
+        run: /bin/bash -c "$(curl -fsSL http://127.0.0.1:8790/get.sh)" -- --yes | grep 'already installed'
       - name: The panel answers, directly and through nginx
         run: |
           curl -fsS http://127.0.0.1:9100/healthz
@@ -48,7 +130,7 @@ jobs:
         run: |
           snap() { find ~/MacPanel/server/nginx ~/Library/LaunchAgents /opt/homebrew/etc/nginx -type f -exec shasum {} + | sort; }
           snap > "$RUNNER_TEMP/before"
-          ./install.sh --yes
+          ~/MacPanel/server/panel/install.sh --yes
           snap | diff "$RUNNER_TEMP/before" -
       - name: The usual stack runs
         if: env.PROFILE == 'recommended'

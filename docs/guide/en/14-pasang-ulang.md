@@ -24,20 +24,31 @@ MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with
 | Adminer, Uptime Kuma, the local DNS resolver on port 5354 | | | install by hand | files and LaunchAgents |
 
 ## New Mac
-1. Install the Command Line Tools: `xcode-select --install`, and wait until it finishes.
-2. Install Homebrew from `https://brew.sh`, then run the two "Next steps" commands it prints so that Terminal finds `brew`.
-3. Get the installer and run it with the commands below this list.
-4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
+1. Open Terminal and paste the line below this list. It checks the Mac, downloads MacPanel to `~/MacPanel/server/panel`, and starts the installer. The panel itself comes finished from the release page, so Go, Node and pnpm are not needed.
+2. If Homebrew is missing, you are asked whether to install it. Answer `y`: its official installer asks for your Mac password itself and also installs the Command Line Tools. Then run the "Next steps" commands it prints, so that Terminal finds `brew` and `lab`.
+3. The installer shows its plan. Nothing is installed before you answer `y`.
+4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: add ` -- --yes --with recommended --php 8.4 --db pgsql` to the end of the line. Homebrew is still asked about.
 5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
 6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `lab setup check --lang en`.
 
-Commands for step 3:
+The line for step 1:
+```
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"
+```
+If the download stops halfway, paste the same line again. When MacPanel is already installed it changes nothing and points to the Updates page.
+
+### By hand, or built on this Mac
+With Homebrew and the Command Line Tools (`xcode-select --install`) in place, you can do the same steps yourself:
 ```
 git clone -b stable https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run
 ./install.sh
 ```
+`./install.sh --build` builds the panel on this Mac instead of downloading it, and installs Go, Node and pnpm with Homebrew when they are missing. Code that is not exactly a release is always built.
+
+- **"could not be downloaded"**: nothing was changed. Check the internet connection and try again in a few minutes.
+- **"was refused"**: the downloaded package did not pass its checks. It is not used and nothing was changed. Please report it.
 
 ## Updating MacPanel
 The **Updates** page tells you when there is a new version and installs it with the **Update MacPanel** button. From version 0.3.1 or older, or when the panel cannot be opened, install it from Terminal:

@@ -26,6 +26,11 @@ make hooks        # optional: run quick checks before each commit (needs `pre-co
 4. If the OpenAPI surface, the server error catalog (`internal/core/errtexts.go`) or the alert texts (`alert.*` and `push.*` in `ui/src/i18n/locales/parts/`) changed: `make gen-api`. For a new server error, also add the English text in `ui/src/i18n/locales/parts/err.en.ts`. If `docs/guide/` changed: `make usage`. `cli/tests/test_docs.py` checks that links resolve and that `lab` commands in the guide exist.
 5. Note user-visible changes in `CHANGELOG.md` (English) and `CHANGELOG.id.md` (Indonesian): the same sections with the same number of items. The panel shows both, and a test compares them.
 
+## The installer and the package
+`get.sh` hands over to `install.sh`; that and the update from the panel (`cli/labcli/updater/run.py`) get the finished build with `scripts/fetch-package.sh`. The updater of an installed version runs the scripts of the newer one, so the arguments and exit codes of `fetch-package.sh`, `build.sh`, `wait-jobs.sh` and `install.sh --prebuilt` must stay as they are. `scripts/package.sh v1.2.3 <folder>` makes a package from committed code, on macOS or Linux. A dependency without a license file stops it.
+
+A release publishes the artifact of the `install` workflow, not a second build. `MACPANEL_CLONE_URL` and `MACPANEL_DOWNLOAD_URL` point the scripts at another address for tests, and accept only https or this machine.
+
 ## Adding a language
 Copy `ui/src/i18n/locales/id.ts` to `locales/<code>.ts` and the `*.id.ts` files in `locales/parts/` to `*.<code>.ts`, translate the values (keep keys and `{placeholders}`), and register one line in `LOCALES` in `ui/src/i18n/index.ts`. `i18n.test.ts` checks every language has the same keys and placeholders. Keys ending in `.one` are the singular form where a language distinguishes it.
 

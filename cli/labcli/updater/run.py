@@ -3,7 +3,9 @@ every job it started, is stopped halfway.
 
 `lab` copies this file next to the state first: the checkout it comes from changes while it runs. So: standard library only, nothing from labcli.
 
-The new version is built in a separate folder. Until that has worked nothing in use is touched; after that, every failure puts the old version back.
+The new version is made ready in a separate folder: the finished build from its release page, or else built here. Until that has worked nothing in use is touched;
+after that, every failure puts the old version back.
+This file belongs to the version that is replaced, and it runs scripts of the NEW one: fetch-package.sh, build.sh, wait-jobs.sh and install.sh.
 State for the panel: state.json (step and error are codes that the UI translates; internal/updates/self.go reads them)."""
 
 import contextlib
@@ -27,6 +29,10 @@ HEALTH_S = 90
 LOCK_S = 60
 GIT = "/usr/bin/git"
 LAUNCHCTL = "/bin/launchctl"
+# Exit codes of scripts/fetch-package.sh that allow building instead: no package for this commit, and no download. 124 = it took longer than FETCH_S.
+MAY_BUILD = (20, 21, 124)
+FETCH_S = 2700
+BUILD_BYTES = 3e9  # same as NEED_GB in cli/labcli/selfupdate.py
 
 
 class Fail(Exception):
@@ -38,7 +44,8 @@ class Updater:
         self.box = Path(box)
         self.job = json.loads((self.box / "job.json").read_text())
         self.repo, self.root, self.home = (Path(self.job[k]) for k in ("repo", "root", "home"))
-        self.build, self.old = self.box / "build", self.box / "previous"
+        self.build, self.package, self.old = self.box / "build", self.box / "package", self.box / "previous"
+        self.new = self.build  # the folder with the finished panel, fwhelper and ui/dist
         self.nginx = self.root / "server/nginx"
         self.plist = self.home / f"Library/LaunchAgents/{LABEL}.plist"
         self.db = self.home / ".config/macminiops/panel/panel.db"
@@ -115,16 +122,33 @@ class Updater:
         self.drop_build()
         if self.sh(GIT, "worktree", "add", "--detach", "--force", self.build, self.job["new"]):
             raise Fail("code")
-        rc = self.sh("/bin/bash", self.build / "scripts/build.sh", cwd=self.build, timeout=2400)
-        if rc:
+        if self.job.get("package") and self.get_package():
+            self.new = self.package
+        elif self.sh("/bin/bash", self.build / "scripts/build.sh", cwd=self.build, timeout=2400):
             raise Fail("build")
         # Started once before anything is replaced: a program that macOS refuses to run must not take the place of one that works.
-        r = subprocess.run([str(self.build / "panel"), "version"], capture_output=True, text=True, timeout=60)
+        r = subprocess.run([str(self.new / "panel"), "version"], capture_output=True, text=True, timeout=60)
         self.say((r.stdout + r.stderr).strip())
         if r.returncode or self.job["to"] not in r.stdout:
             raise Fail("build")
 
+    def get_package(self):
+        """True when the finished build is there and checked, False when it has to be built here. A package that is refused is never replaced by building."""
+        rc = self.sh("/bin/bash", self.build / "scripts/fetch-package.sh", self.package, cwd=self.build, timeout=FETCH_S)
+        if rc == 0:
+            return True
+        if rc not in MAY_BUILD:
+            raise Fail("package")
+        missing = self.read("/bin/bash", self.build / "scripts/build.sh", "--missing").split()
+        if missing or shutil.disk_usage(self.box).free < BUILD_BYTES:
+            self.say(f"it cannot be built here either: {'no ' + ', '.join(missing) if missing else 'not enough disk space'}")
+            raise Fail("download")
+        self.say("building it here instead")
+        return False
+
     def drop_build(self):
+        for d in self.box.glob("package*"):  # also what a download that was killed left behind
+            shutil.rmtree(d, ignore_errors=True)
         if self.build.exists():
             self.sh(GIT, "worktree", "remove", "--force", self.build)
             shutil.rmtree(self.build, ignore_errors=True)
@@ -159,14 +183,14 @@ class Updater:
         return [f for f in files if f.is_file()]
 
     def switch(self):
-        # Again, right before it counts: building took minutes.
+        # Again, right before it counts: getting here can take minutes.
         if self.read(GIT, "status", "--porcelain", "--untracked-files=no") or self.read(GIT, "rev-parse", "HEAD") != self.job["head"]:
             raise Fail("changed")
         self.touched = True
         if self.sh(GIT, "merge", "--ff-only", self.job["new"]):
             raise Fail("code")
         # The exit code also reports things that are not about the new version (a certificate, DNS), so what counts is the panel that answers.
-        rc = self.sh("/bin/bash", self.repo / "install.sh", "--yes", "--prebuilt", self.build, timeout=2400, DEPLOY_WAIT="600")
+        rc = self.sh("/bin/bash", self.repo / "install.sh", "--yes", "--prebuilt", self.new, timeout=2400, DEPLOY_WAIT="600")
         self.say(f"install.sh ended with {rc}")
         self.step("check")
         if not self.answers(self.job["to"]):

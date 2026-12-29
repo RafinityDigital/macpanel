@@ -77,20 +77,36 @@ Documents:
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
 
 ## Install
-Requirements: a Mac with Apple Silicon and [Homebrew](https://brew.sh). Tested on macOS 26 and 27. Ports 80 and 443 must be free, so quit Laravel Herd, Valet or MAMP first.
+On a Mac with Apple Silicon, paste this in Terminal:
+
+```sh
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"
+```
+
+It checks the Mac, offers to install [Homebrew](https://brew.sh) when it is missing, downloads the newest release to `~/MacPanel/server/panel`, and starts `install.sh` there. That shows its plan and asks before it installs anything. The panel comes finished from the release page, so Go, Node and pnpm are not needed. Tested on macOS 26 and 27. Ports 80 and 443 must be free, so quit Laravel Herd, Valet or MAMP first.
 
 To open the panel from your other devices you also need [Tailscale](https://tailscale.com). nginx accepts this Mac and Tailscale addresses only and answers 403 to the rest, your home network included.
+
+To read the script first:
+
+```sh
+curl -fsSLo get.sh https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh
+less get.sh
+bash get.sh
+```
+
+Or do its steps yourself. With `--build` the panel is built on your Mac instead of downloaded; missing build tools (Go, Node, pnpm) are then installed with Homebrew.
 
 ```sh
 git clone -b stable https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run     # show the plan, change nothing
-./install.sh               # asks for confirmation (use --yes to skip)
+./install.sh               # asks for confirmation (use --yes to skip); add --build to build it here
 ```
 
-The installer installs missing Homebrew packages, lays out `~/MacPanel/server`, builds the UI and the Go binaries, creates the Keychain key, certificates and the LaunchAgents (panel on 127.0.0.1:9100, daily backup, log rotation), adds `https://panel.lab` to nginx and starts it. It never uses `sudo` or asks for passwords. It ends with a check of every piece and exits 1 when the panel cannot be used; steps that need you (DNS and certificate trust need `sudo`) are printed as commands. Running it again is safe and does not overwrite your changes.
+The installer downloads and checks the finished panel (a commit that is not a release is built on your Mac), installs missing Homebrew packages, lays out `~/MacPanel/server`, creates the Keychain key, certificates and the LaunchAgents (panel on 127.0.0.1:9100, daily backup, log rotation), adds `https://panel.lab` to nginx and starts it. It never uses `sudo` or asks for passwords. It ends with a check of every piece and exits 1 when the panel cannot be used; steps that need you (DNS and certificate trust need `sudo`) are printed as commands. Running it again is safe and does not overwrite your changes.
 
-Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--no-brew`, `--no-system`, `--tld NAME`.
+Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--build`, `--no-brew`, `--no-system`, `--tld NAME`. With the one line they go after `--`: `/bin/bash -c "$(curl -fsSL ...)" -- --with recommended`. What is checked before the downloaded panel is used, and what that does not prove, is in [SECURITY.md](SECURITY.md#where-the-panel-comes-from).
 
 To update later, press **Update MacPanel** on the Updates page. If a new version does not start, the old one is put back by itself. From 0.3.1 or older, or by hand:
 
@@ -102,7 +118,7 @@ Sites, databases, accounts and configuration files you changed stay as they are.
 
 Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (**Backups > Restore from backup** in the panel, or `lab restore`).
 
-Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow runs it on a clean macOS runner whenever the installer changes. Both profiles have passed there, and so has making a backup, deleting a site with its database and cron job, and restoring them.
+Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow runs it on a clean macOS runner whenever the installer changes. Both profiles have passed there, and so has making a backup, deleting a site with its database and cron job, and restoring them. `get.sh`, the package and its checks have tests of their own (`test_get_sh.py`, `test_fetch_package.py`), with a server on the same machine.
 
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).

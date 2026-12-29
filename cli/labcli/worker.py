@@ -62,6 +62,12 @@ def lc(*a):
     return subprocess.run(["launchctl", *a], capture_output=True, text=True)
 
 
+def missing_program(name):
+    if name in ("node", "npm", "pnpm", "go"):  # install.sh does not bring them
+        die(f"{name} belum terpasang; pasang di halaman Runtime")
+    die(f"program tidak ditemukan: {name}")
+
+
 def build(kind, n, a, idx=None):
     if not TASK_NAME_RE.match(n):
         die("nama: huruf kecil/angka/-, diawali huruf, maks 40")
@@ -102,7 +108,7 @@ def build(kind, n, a, idx=None):
     if typ not in ("shell", "url"):
         exe = argv[0] if "/" in argv[0] else shutil.which(argv[0], path=":".join(path))
         if not exe or not os.access(exe, os.X_OK):
-            die(f"program tidak ditemukan: {argv[0]}")
+            missing_program(argv[0])
         argv[0] = exe
     nm = f"{n}-{idx}" if idx else n
     LOGS.mkdir(parents=True, exist_ok=True)

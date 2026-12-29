@@ -2,6 +2,27 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.9.0 (29 Desember 2026)
+
+### Baru
+- **Pasang dengan satu baris.** Di Mac dengan Apple Silicon, tempel `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"` di Terminal. Baris itu memeriksa Mac, menawarkan memasang Homebrew bila belum ada, mengunduh MacPanel, lalu menjalankan pemasangnya. Pemasang menampilkan rencana dan bertanya dulu sebelum memasang apa pun.
+- **Panelnya sudah siap pakai.** Rilis diunduh dari halamannya di GitHub, tidak lagi dirakit di Mac Anda, jadi Go, Node, dan pnpm tidak diperlukan. `./install.sh --build` tetap merakitnya di sana.
+- Setiap paket memuat lisensi semua isinya di `THIRD-PARTY.txt`.
+
+### Berubah
+- **Perbarui MacPanel** juga memakai versi siap pakai, mulai dari pembaruan pertama sesudah versi ini. Bila belum ada di halaman rilis atau unduhannya gagal, versi baru dirakit di Mac Anda kalau Go, Node, dan pnpm terpasang. Kalau tidak, pembaruan berhenti dan meminta Anda mencoba lagi beberapa menit kemudian. Panel yang sekarang tidak diubah.
+- Pembaruan perlu ruang kosong 1 GB, sebelumnya 3 GB, kecuali bila harus dirakit di Mac Anda.
+- `./install.sh --dry-run` menyebut asal panelnya: diunduh atau dirakit di sini.
+- Langkah deploy atau worker yang butuh Node, npm, pnpm, atau Go sekarang menyebut bahwa alat itu belum terpasang dan di mana memasangnya. Pemasangan baru tidak lagi membawanya; pasang di halaman Runtime atau dengan `lab setup stack`.
+
+### Diperbaiki
+- Tabel di Dokumentasi, dan di jendela yang menampilkan isi backup atau isi folder, terpotong di sisi kiri: teksnya menempel di tepi baris yang disorot, dan jendela isi backup bisa bergeser ke samping. Tabel di Dokumentasi sekarang juga berjarak dari judul di atasnya.
+- Pengaturan > Domain publik: tekanan pertama pada tombol login Cloudflare bisa menyebut tidak ada tautan login, padahal tekanan kedua berhasil. Panel sekarang menunggu sampai macOS menjalankan proses loginnya.
+- Berkas log domain publik sekarang hanya bisa dibaca oleh Anda, seperti berkas lain di folder itu. Foldernya sendiri memang sudah tertutup bagi yang lain.
+
+### Keamanan
+- Sebelum panel yang diunduh dipakai, checksum, isi, commit, dan versinya diperiksa. Paket yang tidak lolos tidak pernah dipakai, dan tidak diganti diam-diam dengan merakit sendiri. `SECURITY.md` menyebut apa yang tidak dibuktikan oleh pemeriksaan ini.
+
 ## 1.8.0 (29 Desember 2026)
 
 ### Baru

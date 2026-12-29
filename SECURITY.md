@@ -32,6 +32,27 @@ Other programs running in the same account can send requests to the firewall hel
 
 Locking dnsmasq copies the program that is in the Homebrew folder at that moment, and so does every update you approve with your password. The copy is refused when it loads libraries from outside macOS, but its content is not compared with a known checksum: lock it on a Mac you trust.
 
+## Where the panel comes from
+`get.sh` clones the branch `stable` from GitHub. The programs and the web interface are not in git. For a release they come from its page on GitHub as `macpanel-<version>-darwin-arm64.tar.gz`; any other commit, or `./install.sh --build`, is built on your Mac. The installer and **Update MacPanel** use the same script for the download, `scripts/fetch-package.sh`. It only takes the package of exactly the release that the code is at, and before anything is replaced it checks:
+
+- the SHA-256 in `SHA256SUMS` on the same release page;
+- that the archive holds only the names MacPanel knows, with no links or special files, and is not larger than expected;
+- that the package names the same commit as the code on your Mac;
+- that the panel in it starts and names that version and commit.
+
+A package that fails a check is not used, and the installer or the update stops there. It is not built on your Mac instead, because that would hide the problem.
+
+What this does not prove: the checksum and the package come from the same place, so somebody who can change a release on GitHub can change both. Releases and git tags are not signed. macOS sees programs without a certificate from Apple (they are signed ad hoc, not notarized); they are downloaded with `curl`, which does not mark them for Gatekeeper.
+
+Packages are made by the workflow `.github/workflows/install.yml`, which also records on GitHub which commit and which run they come from. With the [GitHub CLI](https://cli.github.com) you can check that record yourself; MacPanel does not do it for you:
+
+```sh
+gh release download v1.9.0 -R RafinityDigital/macpanel -p 'macpanel-*.tar.gz'
+gh attestation verify macpanel-v1.9.0-darwin-arm64.tar.gz -R RafinityDigital/macpanel
+```
+
+Each package has the licenses of everything in it in `THIRD-PARTY.txt`.
+
 ## What has been reviewed, and what has not
 There has been no external audit. An internal review covered sign-in, sessions, lockouts, API tokens, password re-verification, how the panel calls `lab`, the nginx and Docker Compose policies, webhooks, public access and the root services.
 
@@ -45,7 +66,7 @@ These parts have not had a security review yet:
 ## Known limits
 - Anyone who already controls the macOS account running the panel can alter its database and audit log.
 - Installing packages, deploying, restoring sites, and opening the **Queue** tab of a Laravel site run project or third-party code as that account.
-- **Update MacPanel** downloads the branch your copy follows (`stable` after a normal install) from GitHub over HTTPS and builds it on your Mac. Only commits that passed the tests reach `stable`, but releases are not signed.
+- **Update MacPanel** downloads the branch your copy follows (`stable` after a normal install) and the finished panel of that release from GitHub over HTTPS. When there is no package yet or the download fails, it builds the panel on your Mac if Go, Node and pnpm are there. Only commits that passed the tests reach `stable`, but releases are not signed. See "Where the panel comes from".
 - Review `docs/DESIGN.en.md` before exposing it to a network you do not fully trust.
 
 ## Supported versions
@@ -58,7 +79,7 @@ Early commits contain private Tailscale addresses (`100.x`), the author's macOS 
 Use [Report a vulnerability](https://github.com/RafinityDigital/macpanel/security/advisories/new) (Security tab) rather than a public issue. Only the maintainers can read it.
 
 ## What it contacts by itself
-There is no telemetry. Once a minute the panel sends one small HTTPS request (`HEAD /`) to `1.1.1.1` and `8.8.8.8` to measure connectivity, and looks up `example.com` to check DNS. Twice a day it asks GitHub, with `git fetch`, whether there is a new version of MacPanel. Once a week it sends the names and versions of the packages in your projects to Packagist and the npm registry (see Design; it can be turned off on the Updates page). When you open Updates, Homebrew, npm, mise (for Node, Go, Python and pnpm) and GitHub (for MacPanel itself) are asked for new versions. Features you turn on, such as automatic updates, phone alerts, the proxy, WARP and public access, contact their own services.
+There is no telemetry. Once a minute the panel sends one small HTTPS request (`HEAD /`) to `1.1.1.1` and `8.8.8.8` to measure connectivity, and looks up `example.com` to check DNS. Twice a day it asks GitHub, with `git fetch`, whether there is a new version of MacPanel. The finished panel is downloaded from GitHub only when you install or update. Once a week it sends the names and versions of the packages in your projects to Packagist and the npm registry (see Design; it can be turned off on the Updates page). When you open Updates, Homebrew, npm, mise (for Node, Go, Python and pnpm) and GitHub (for MacPanel itself) are asked for new versions. Features you turn on, such as automatic updates, phone alerts, the proxy, WARP and public access, contact their own services.
 
 ## API tokens (agents and automation)
 - `Authorization: Bearer mpt_...`, three scopes: `read` (GET only), `operate` (writes without re-verification), `full` (also step-up actions; deletions still require the typed target name). Viewer accounts are capped at `read`.

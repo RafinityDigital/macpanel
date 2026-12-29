@@ -37,6 +37,7 @@ API_S = 15
 LOGIN_LABEL = "com.macminiops.public-login"
 LOGIN_S = 15 * 60
 LINK_S = 25  # cloudflared prints the link at once; it needs no network for it
+START_S = 10  # launchd has the process of a job there well within this
 WAIT_S = 100  # for another command that is changing the same things
 NO_OPEN = "/var/empty"  # PATH of the login: cloudflared runs `open` to show the link on the screen of this Mac, and does not find it here
 HOOK = "hook"
@@ -492,21 +493,25 @@ def start_login():
             update(note="")
             put("login.json", json.dumps({"url": "", "expires": int(time.time()) + LOGIN_S}))
             (DIR / "login.log").unlink(missing_ok=True)
+            put("login.log", "")  # launchd would make it readable for everybody
             put("login.plist", job(LOGIN_LABEL, "_login", "login.log", KeepAlive=False).decode())
             r = launchd.bootstrap(lc, f"gui/{UID}", DIR / "login.plist")
             if r.returncode:
                 stop_login()
                 raise Problem("login gagal dimulai: " + (r.stderr or r.stdout).strip()[-200:])
     # Not inside busy(): with a certificate that is still good, the job goes on to the tunnel at once.
-    end = time.time() + LINK_S
-    while time.time() < end:
+    begin, seen = time.time(), False
+    while time.time() < begin + LINK_S:
         now = link()
         if now["url"]:
             return now["url"]
         st = load()
         if condition(st)[0] == "ready":
             return ""
-        if st["note"] or not running(LOGIN_LABEL):
+        alive = running(LOGIN_LABEL)
+        seen = seen or alive
+        # launchd says "spawn scheduled" for a moment before the process is there: that is not a login that has ended.
+        if st["note"] or (not alive and (seen or time.time() > begin + START_S)):
             break
         time.sleep(0.2)
     raise Problem(load()["note"] or "cloudflared tidak memberi tautan login. Coba lagi")

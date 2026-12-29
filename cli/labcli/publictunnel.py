@@ -91,6 +91,9 @@ def plist():
 
 def start():
     """Make sure the job is there. "" or the reason why launchd refused it."""
+    log = D.folder() / "tunnel.log"
+    log.touch(mode=0o600)  # launchd would make it readable for everybody
+    log.chmod(0o600)
     want = D.job(LABEL, "_tunnel", "tunnel.log", KeepAlive=True)
     same = plist().exists() and plist().read_bytes() == want
     if same and not D.lc("print", f"gui/{UID}/{LABEL}").returncode:

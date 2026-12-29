@@ -39,7 +39,7 @@ jobs:
       - name: The runner is clean before the installation
         run: bash .github/e2e/leftovers.sh
       - name: Install from scratch
-        run: ./install.sh --yes --with recommended --php "$PHP" --db "${DB%%,*}"
+        run: ./install.sh --yes --build --with recommended --php "$PHP" --db "${DB%%,*}"
       - name: The other database engines
         run: for e in ${DB//,/ }; do lab setup db "$e" --lang en; done
       - name: Local DNS (the sudo step that the installer prints)
@@ -65,7 +65,7 @@ jobs:
           [ "$(wc -l < ~/MacPanel/wwwroot/tasks/stays.log)" -gt "$a" ]
       - name: Install again on top of it
         run: |
-          ./install.sh --yes
+          ./install.sh --yes --build
           curl -fsS http://127.0.0.1:9100/healthz
           ~/MacPanel/server/panel/panel user list | grep ci-admin
       - name: Remove everything (level 3) with a final backup

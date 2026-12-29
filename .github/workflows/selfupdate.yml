@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "try/**"]
-    paths: [install.sh, scripts/build.sh, scripts/wait-jobs.sh, "cli/labcli/updater/**", cli/labcli/selfupdate.py, cli/labcli/setup.py, cli/labcli/waf.py, cli/labcli/taskhist.py, "nginx/**", .github/e2e/selfupdate.sh, .github/workflows/selfupdate.yml]
+    paths: [install.sh, scripts/build.sh, scripts/package.sh, scripts/fetch-package.sh, scripts/wait-jobs.sh, "cli/labcli/updater/**", cli/labcli/selfupdate.py, cli/labcli/setup.py, cli/labcli/waf.py, cli/labcli/taskhist.py, "nginx/**", .github/e2e/selfupdate.sh, .github/workflows/selfupdate.yml]
 
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
     # Mac runners are free for a public repo and expensive for a private one, so a private copy starts this job by hand.
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false, fetch-depth: 0 }
@@ -30,7 +30,7 @@ jobs:
           git remote set-url origin "$RUNNER_TEMP/origin.git"
           git push -q -u origin stable v90.0.0
       - name: Install
-        run: ./install.sh --yes
+        run: ./install.sh --yes --build
       - name: Update, break, go back, update again
         run: bash .github/e2e/selfupdate.sh
       - name: Logs when something failed

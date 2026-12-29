@@ -47,6 +47,8 @@ func TestReadSelf(t *testing.T) {
 		{"its number belongs to another program now", run("running", "save", "", me), time.Hour, "cut", "save", ""},
 		{"no process number", run("running", "save", "", 0), 0, "cut", "save", ""},
 		{"done long ago", run("undone", "check", "start", me), time.Hour, "undone", "check", "start"},
+		{"no finished build, and none made here", run("failed", "build", "download", me), 0, "failed", "build", "download"},
+		{"a package that was refused", run("failed", "build", "package", me), 0, "failed", "build", "package"},
 		{"codes the UI has no text for", run("failed", "<b>", "<b>", me), 0, "failed", "build", "unknown"},
 		{"an unknown state", run("<b>", "build", "", me), 0, "", "", ""},
 		{"a version that is none", strings.Replace(run("ok", "check", "", me), "v2.0.0", "<b>", 1), 0, "", "", ""},

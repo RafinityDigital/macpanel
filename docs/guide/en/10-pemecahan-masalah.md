@@ -8,7 +8,7 @@
 5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
 
 ## The panel is not running
-The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer rebuilds the panel, starts it, and then checks every piece. Your data and settings are not touched.
+The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer downloads the panel again (or builds it, when your code is not exactly a release), starts it, and then checks every piece. Your data and settings are not touched.
 
 To restart the panel only:
 ```

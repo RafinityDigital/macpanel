@@ -24,20 +24,31 @@ MacPanel hanya berjalan di Mac dengan Apple Silicon (M1 atau lebih baru). Siapka
 | Adminer, Uptime Kuma, resolver DNS lokal di port 5354 | | | pasang manual | berkas dan LaunchAgent |
 
 ## Mac baru
-1. Pasang Command Line Tools: `xcode-select --install`, tunggu sampai selesai.
-2. Pasang Homebrew dari `https://brew.sh`, lalu jalankan dua perintah "Next steps" yang dicetaknya supaya `brew` dikenal di Terminal.
-3. Ambil dan jalankan pemasang dengan perintah di bawah daftar ini.
-4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Pilihan tanpa pertanyaan: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
+1. Buka Terminal dan tempel baris di bawah daftar ini. Baris itu memeriksa Mac, mengunduh MacPanel ke `~/MacPanel/server/panel`, lalu menjalankan pemasangnya. Panelnya sendiri diunduh siap pakai dari halaman rilis, jadi Go, Node, dan pnpm tidak diperlukan.
+2. Bila Homebrew belum ada, Anda ditanya apakah ingin memasangnya. Jawab `y`: pemasang resminya meminta kata sandi Mac sendiri dan sekaligus memasang Command Line Tools. Sesudah itu jalankan perintah "Next steps" yang dicetaknya supaya `brew` dan `lab` dikenal di Terminal.
+3. Pemasang menampilkan rencananya. Tidak ada yang dipasang sebelum Anda menjawab `y`.
+4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Tanpa pertanyaan: tambahkan ` -- --yes --with recommended --php 8.4 --db pgsql` di akhir baris. Homebrew tetap ditanyakan.
 5. Pemasang berbahasa Inggris dan diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
 6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
 
-Perintah untuk langkah 3:
+Baris untuk langkah 1:
+```
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"
+```
+Bila unduhan terputus di tengah, tempel baris yang sama lagi. Bila MacPanel sudah terpasang, baris itu tidak mengubah apa pun dan menunjukkan halaman Pembaruan.
+
+### Langkah demi langkah, atau dirakit di Mac ini
+Bila Homebrew dan Command Line Tools (`xcode-select --install`) sudah ada, langkah yang sama bisa Anda jalankan sendiri:
 ```
 git clone -b stable https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run
 ./install.sh
 ```
+`./install.sh --build` merakit panel di Mac ini, bukan mengunduhnya, dan memasang Go, Node, serta pnpm lewat Homebrew bila belum ada. Kode yang tidak tepat sebuah rilis selalu dirakit.
+
+- **"could not be downloaded"**: belum ada yang diubah. Periksa koneksi internet, lalu coba lagi beberapa menit kemudian.
+- **"was refused"**: paket yang diunduh tidak lolos pemeriksaan. Paket itu tidak dipakai dan belum ada yang diubah. Mohon laporkan.
 
 ## Memperbarui MacPanel
 Halaman **Pembaruan** memberi tahu bila ada versi baru dan memasangnya lewat tombol **Perbarui MacPanel**. Dari versi 0.3.1 ke bawah, atau bila panel tidak bisa dibuka, pasang dari Terminal:

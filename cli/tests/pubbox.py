@@ -251,6 +251,9 @@ def lc(root, *a):
                 break
             time.sleep(0.05)
         return done(0)
+    slow = d / f"slow-{a[1].split('/')[-1]}"  # holds how many seconds launchd needs before the process is there
+    if slow.exists() and time.time() < f.stat().st_mtime + float(slow.read_text()):
+        return done(0, "\tstate = spawn scheduled\n")
     return done(0, f"\tstate = {'running' if alive(pid) else 'not running'}\n")
 
 

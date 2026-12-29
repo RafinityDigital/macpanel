@@ -2,7 +2,9 @@
 # MacPanel installer (macOS, Apple Silicon). Idempotent: safe to run again.
 #   ./install.sh             -> show the plan, then ask for confirmation
 #   ./install.sh --yes       -> run without asking (installs the minimal profile unless --with is given)
-#   ./install.sh --dry-run   -> only show the plan
+#   ./install.sh --dry-run   -> only show the plan; uses no network
+# The panel itself comes finished from the release page on GitHub when this code is exactly a release. Any other commit is built here, which needs Go, Node and pnpm.
+#   --build       build it here, also when it is a release
 #   --with minimal|recommended   minimal: the panel only. recommended: also PHP, one database, Redis, Composer, Node/Python/Go
 #   --php 8.4,8.5            PHP versions for recommended (or none)
 #   --db mariadb|mysql|pgsql|none   database for recommended (default: mariadb)
@@ -19,11 +21,11 @@ usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { printf '\n==> %s\n' "$*"; }
 
-YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=""; WITH=""; PHPV="8.4,8.5"; DB=mariadb; PREBUILT=""
+YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=""; WITH=""; PHPV="8.4,8.5"; DB=mariadb; PREBUILT=""; BUILD=0
 while [ $# -gt 0 ]; do case "$1" in
   --yes|-y) YES=1;; --dry-run) DRY=1;; --no-brew) BREW=0;; --no-system) SYSTEM=0;;
   --tld) TLD="${2:?--tld needs a value}"; shift;;
-  --prebuilt) PREBUILT="${2:?--prebuilt needs a folder}"; shift;;
+  --prebuilt) PREBUILT="${2:?--prebuilt needs a folder}"; shift;; --build) BUILD=1;;
   --with) WITH="${2:?--with needs minimal or recommended}"; shift;;
   --php) PHPV="${2:?--php needs a value}"; shift;;
   --db) DB="${2:?--db needs a value}"; shift;;
@@ -35,6 +37,7 @@ case "$DB" in mariadb|mysql|pgsql|none) ;; *) echo "--db must be mariadb, mysql,
 [ -z "$TLD" ] || [[ "$TLD" =~ ^[a-z]{2,10}$ ]] || { echo "TLD must be 2-10 lowercase letters"; exit 2; }
 
 [ -z "$PREBUILT" ] || { [ -x "$PREBUILT/panel" ] && [ -x "$PREBUILT/fwhelper" ] && [ -f "$PREBUILT/ui/dist/index.html" ]; } || { echo "--prebuilt: $PREBUILT holds no finished build"; exit 2; }
+[ -z "$PREBUILT" ] || [ "$BUILD" = 0 ] || { echo "--build and --prebuilt exclude each other"; exit 2; }
 
 [ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set to an existing folder."
 MP="${MACPANEL_HOME:-$HOME/MacPanel}"
@@ -69,11 +72,24 @@ BUSY=""
 pgrep -f "nginx: master process $BREWP/" >/dev/null || for p in 80 443; do if taken $p; then BUSY="$BUSY $p"; fi; done
 if [ ! -f "$AGENT" ] && taken 9100; then BUSY="$BUSY 9100"; fi
 
+# Where the panel comes from. A package is only taken for the exact commit of a release; scripts/fetch-package.sh decides, without the network at this point.
+FETCH=""
+if [ -n "$PREBUILT" ]; then HOW="the finished build in $PREBUILT"
+elif [ "$BUILD" = 1 ]; then HOW="built on this Mac, because of --build"
+else
+  WHICHRC=0; WHICH="$(bash "$SRC/scripts/fetch-package.sh" --which 2>&1)" || WHICHRC=$?
+  case "$WHICHRC" in
+    0) FETCH="$WHICH"; HOW="the finished build of $FETCH, downloaded from its release page";;
+    20) BUILD=1; HOW="built on this Mac: $WHICH";;
+    *) die "$WHICH";;
+  esac
+fi
+
 NEED=(nginx mkcert dnsmasq sqlite macmon smartmontools)  # the last two: CPU/GPU and SSD temperature without sudo
 have_tool() { command -v "$1" >/dev/null 2>&1 || { command -v mise >/dev/null 2>&1 && mise which "$1" >/dev/null 2>&1; }; }
 MISSING=()
 for f in "${NEED[@]}"; do "$BREWP/bin/brew" list --versions "$f" >/dev/null 2>&1 || MISSING+=("$f"); done
-for f in go node pnpm; do have_tool "$f" || MISSING+=("$f"); done
+if [ "$BUILD" = 1 ]; then for f in $(bash "$SRC/scripts/build.sh" --missing); do MISSING+=("$f"); done; fi
 [ -x "$BREWP/bin/python3" ] || MISSING+=(python3)  # the `lab` CLI; Python 3.9 from the Command Line Tools is too old
 
 # A Node that is too old would only stop the build, after the packages are installed and the folders made. The requirement is read from the locked Vite version.
@@ -91,7 +107,7 @@ node_fits() { # $1 = 18.20.8, $2 = ^20.19.0 || >=22.12.0
   return 1
 }
 OLDNODE=""
-if have_tool node; then
+if [ "$BUILD" = 1 ] && have_tool node; then
   v="$(ui_node -v 2>/dev/null | tr -d 'v[:space:]' || true)"
   if [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -n "$NODE_NEEDS" ] && ! node_fits "$v" "$NODE_NEEDS"; then OLDNODE="$v"; fi
 fi
@@ -100,6 +116,7 @@ stack_text() { echo "PHP $PHPV, database $DB, Redis, Composer, Node, Python, Go 
 say "Plan"
 cat <<EOF
   Work folder  : $OPS  (panel in $PANEL)
+  Panel        : $HOW
   Domain       : panel.$TLD  (loopback + Tailscale only; LAN access is refused with 403)
   Brew packages: ${MISSING[*]:-(all present)}
   Profile      : ${WITH:-minimal}$([ "$WITH" = recommended ] && echo ": $(stack_text)")
@@ -121,6 +138,20 @@ if [ "$YES" != 1 ]; then
     a=""; read -r -p "Also install the usual stack ($(stack_text))? [y/N] " a || true
     [[ "$a" =~ ^[Yy]$ ]] && WITH=recommended
   fi
+fi
+
+if [ -f "$AGENT" ]; then STILL="The panel you already have keeps running"; else STILL="The panel is not installed yet"; fi
+if [ -n "$FETCH" ]; then  # before anything else, so that a download that fails has changed nothing
+  say "Downloading MacPanel $FETCH"
+  GOT="$(mktemp -d "${TMPDIR:-/tmp}/macpanel.XXXXXX")"
+  trap 'rm -rf "$GOT"' EXIT
+  GETRC=0; bash "$SRC/scripts/fetch-package.sh" "$GOT/package" || GETRC=$?
+  case "$GETRC" in
+    0) PREBUILT="$GOT/package";;
+    21) OWN=""; [ -n "$(bash "$SRC/scripts/build.sh" --missing)" ] || OWN=" Go, Node and pnpm are on this Mac, so you can also build it here: ./install.sh --build"
+      die "the finished build of $FETCH could not be downloaded (see above). Nothing was changed. $STILL. Check the internet connection and try again in a few minutes.$OWN";;
+    *) die "the finished build of $FETCH was refused (see above), so it is not used. Nothing was changed. $STILL. Please report this: https://github.com/RafinityDigital/macpanel/security";;
+  esac
 fi
 
 if [ "$BREW" = 1 ] && [ ${#MISSING[@]} -gt 0 ]; then
@@ -162,14 +193,14 @@ place() { # $1 = source in the repo, $2 = destination
 for f in "$SRC"/nginx/snippets/*.conf; do place "$f" "$NGINX/snippets/$(basename "$f")"; done
 place "$SRC/nginx/nginx.conf" "$NGINX/nginx.conf"
 
-say "Building the panel"
-if [ -f "$AGENT" ]; then STILL="The panel you already have keeps running"; else STILL="The panel is not installed yet"; fi
 if [ -n "$PREBUILT" ]; then
+  say "Putting the panel in place"
   # Next to the old ones first, then renamed: a running program must not be written over, and a copy that is cut off leaves the old ones whole.
   rm -rf "$PANEL/ui/dist.new"
   { cp -R "$PREBUILT/ui/dist" "$PANEL/ui/dist.new" && cp -p "$PREBUILT/panel" "$PANEL/panel.new" && cp -p "$PREBUILT/fwhelper" "$PANEL/fwhelper.new"; } || die "copying the new panel failed (see above). $STILL."
   rm -rf "$PANEL/ui/dist"; mv "$PANEL/ui/dist.new" "$PANEL/ui/dist"; mv -f "$PANEL/panel.new" "$PANEL/panel"; mv -f "$PANEL/fwhelper.new" "$PANEL/fwhelper"
 else
+  say "Building the panel"
   BUILDRC=0; bash "$PANEL/scripts/build.sh" || BUILDRC=$?
   [ "$BUILDRC" != 10 ] || die "building the interface failed (see above). $STILL; fix the message above and run this again."
   [ "$BUILDRC" = 0 ] || die "building the panel failed (see above). $STILL; fix the message above and run this again."

@@ -20,7 +20,9 @@ PANEL_AGENT = HOME / "Library/LaunchAgents/com.macminiops.panel.plist"
 LABEL = "com.macminiops.self-update"
 HEALTH = "http://127.0.0.1:9100/healthz"
 SRC = Path(__file__).with_name("updater") / "run.py"
-NEED_GB = 3
+NEED_GB = 3  # to build it here
+NEED_PACKAGE_GB = 1  # the finished build, unpacked, next to a copy of the old version
+FULL_RELEASE = re.compile(r"v\d+\.\d+\.\d+", re.ASCII)  # same as RELEASE in scripts/fetch-package.sh
 STALE_S = 600  # the runner touches its state every few seconds
 UID = os.getuid()
 
@@ -121,6 +123,12 @@ def show(a):
         print(f"Pembaruan terakhir: {s['from']} -> {s['to']}: {s['state']} {s.get('error', '')}".rstrip() + f" (log: {LOG})")
 
 
+def missing_tools():
+    """Which of go, node and pnpm a build needs and this Mac does not have."""
+    r = subprocess.run(["/bin/bash", str(REPO / "scripts/build.sh"), "--missing"], env=ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    return r.stdout.split() if r.returncode == 0 else []
+
+
 def prepare():
     """Everything that can be known beforehand is refused here, while the user is looking. Returns the job for the runner."""
     if not updatecheck.own_repo(REPO):
@@ -148,9 +156,13 @@ def prepare():
         die("panel tidak menjawab, jadi versi lamanya tidak bisa dijamin kembali; jalankan ./install.sh --yes di folder MacPanel")
     if now == to:
         die(f"MacPanel sudah versi terbaru ({to})")
-    free = shutil.disk_usage(HOME).free / 1e9
-    if free < NEED_GB:
-        die(f"ruang disk kurang: butuh {NEED_GB} GB, tersisa {free:.1f} GB")
+    # Whoever follows another branch than stable builds every commit; so does a commit of stable that is not a release.
+    package = up == "origin/stable" and bool(FULL_RELEASE.fullmatch(to))
+    if not package and (missing := missing_tools()):
+        die(f"versi ini harus dirakit di Mac ini, tetapi {', '.join(missing)} belum ada. Pasang dengan: brew install {' '.join(missing)}")
+    free, need = shutil.disk_usage(HOME).free / 1e9, NEED_PACKAGE_GB if package else NEED_GB
+    if free < need:
+        die(f"ruang disk kurang: butuh {need} GB, tersisa {free:.1f} GB")
     # The commit of the running panel, which is older than HEAD when an earlier update was cut off after the code had changed.
     old = out("rev-parse", "-q", "--verify", now.removesuffix("-dirty") + "^{commit}") if updatecheck.RELEASE.match(now.removesuffix("-dirty")) else ""
     resume = last.get("state") == "cut" and last.get("from") == now
@@ -167,6 +179,7 @@ def prepare():
         "old": old or head,
         "new": new,
         "resume": resume,
+        "package": package,
     }
 
 
@@ -183,6 +196,8 @@ def start():
     (BOX / "state.json").write_text(json.dumps({"state": "running", "step": "build", "from": job["from"], "to": job["to"], "error": "", "started": int(time.time()), "ended": 0, "pid": os.getpid()}))
     agent = BOX / f"{LABEL}.plist"  # not in LaunchAgents: it must not run again at the next login
     env = {"PATH": ENV["PATH"], "HOME": str(HOME), "MACPANEL_HOME": str(ROOT), "MACPANEL_LANG": "en", "LANG": "en_US.UTF-8", "CI": "1"}
+    if test_page := os.environ.get("MACPANEL_DOWNLOAD_URL"):  # only for the tests: see scripts/fetch-package.sh
+        env["MACPANEL_DOWNLOAD_URL"] = test_page
     agent.write_bytes(
         plistlib.dumps(
             {

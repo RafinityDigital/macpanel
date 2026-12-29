@@ -830,7 +830,7 @@ def whys(zone):
     pairs = {
         "packages": ("web server, sertifikat, dan DNS panel memakai paket ini", "the panel's web server, certificates and DNS use these packages"),
         "binary": ("berkas programnya tidak ada atau tidak bisa dijalankan", "the program file is missing or cannot be run"),
-        "ui": ("tampilannya belum dibangun, jadi halaman panel kosong", "the interface was not built, so the panel page is empty"),
+        "ui": ("berkas tampilannya tidak ada, jadi halaman panel kosong", "the files of the interface are missing, so the panel page is empty"),
         "key": ("tanpa kunci ini kode 2FA tidak bisa diperiksa, jadi tidak ada yang bisa masuk", "without it 2FA codes cannot be checked, so nobody can sign in"),
         "agent": ("panel tidak dimuat di launchd, jadi tidak menyala sesudah Mac dimulai ulang", "launchd has not loaded the panel, so it does not start after the Mac restarts"),
         "answers": ("program panel tidak menjawab; sebabnya ada di lognya", "the panel program does not answer; its log has the reason"),

@@ -69,7 +69,8 @@ cli-check:
 
 # One by one: `bash -n a b` only checks a, and b becomes its argument. tunroot/ templates are not valid until filled in; their test runs the finished result.
 sh-check:
-	@for f in cli/*.sh install.sh scripts/*.sh .github/e2e/*.sh; do bash -n "$$f" || exit 1; done
+	@for f in cli/*.sh get.sh install.sh scripts/*.sh .github/e2e/*.sh; do bash -n "$$f" || exit 1; done
+	@if command -v shellcheck >/dev/null; then shellcheck get.sh install.sh scripts/build.sh scripts/version.sh scripts/package.sh scripts/fetch-package.sh; else echo "shellcheck is not installed (brew install shellcheck), skipped"; fi
 
 cli-test:
 	@if command -v uv >/dev/null; then uv run --with pytest --with pytest-xdist python -m pytest cli/tests -q -n 6 --ignore=cli/tests/smoke && uv run --with pytest --with pytest-xdist python -m pytest cli/tests/smoke -q -n 8 -p no:cacheprovider; \

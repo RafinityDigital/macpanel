@@ -38,9 +38,9 @@ The Repo style takes its colors and corner sizes from [Primer Primitives](https:
 
 The Mainframe style takes its colors from the Gray 10 and Gray 100 themes of [Carbon](https://github.com/carbon-design-system/carbon), copyright IBM Corp., under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Some values were changed for contrast. It is not made or endorsed by IBM.
 
-## Built into the panel on your Mac
+## Built into the panel
 
-`install.sh` downloads these and builds them into the panel. This repository does not contain them.
+These are in the finished panel: the package on the release page, or what `install.sh --build` makes on your Mac. This repository does not contain them.
 
 | Component | License |
 |---|---|
@@ -52,7 +52,7 @@ The Mainframe style takes its colors from the Gray 10 and Gray 100 themes of [Ca
 | `github.com/google/uuid`, `github.com/remyoudompheng/bigfft` | BSD-3-Clause |
 | `github.com/dustin/go-humanize`, `github.com/mattn/go-isatty`, `github.com/ncruces/go-strftime` | MIT |
 
-If you pass on a built panel (the `panel` binary or `ui/dist`), include their license texts. They are in `ui/node_modules/<package>/LICENSE` and in the Go module cache (`go env GOMODCACHE`).
+If you pass on a built panel (the `panel` binary or `ui/dist`), include their license texts. The packages on the release page have them in `THIRD-PARTY.txt`, which `scripts/third-party.py` makes from what is really in the build.
 
 ## Separate programs
 

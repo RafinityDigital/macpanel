@@ -8,9 +8,9 @@ var (
 	Commit  = ""
 )
 
-// Built is when this binary was built (unix seconds, 0 = unknown): the time of its file when the process starts, because a newer version can replace the
-// file while this process runs. It is not baked in: on a Mac without a signing certificate the disk permissions of macOS are tied to the content of the
-// binary, so building the same code again must give the same binary.
+// Built is when this binary was built, or unpacked when it came with a release (unix seconds, 0 = unknown): the time of its file when the process starts,
+// because a newer version can replace the file while this process runs. It is not baked in: on a Mac without a signing certificate the disk permissions of macOS
+// are tied to the content of the binary, so building the same code again must give the same binary.
 var Built = func() int64 {
 	p, err := os.Executable()
 	if err != nil {

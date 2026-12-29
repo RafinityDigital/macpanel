@@ -234,7 +234,7 @@ html:is([data-skin="konsol"], [data-skin="repo"])[data-theme="light"] .hero { --
 .kv dt { color: var(--muted); font-size: var(--t-s); font-weight: 600; }
 .sysinfo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 .sysinfo dt { color: var(--muted); font-size: var(--t-xs); font-weight: 600; } .sysinfo dd { font-size: var(--t-m); font-weight: 700; overflow-wrap: anywhere; }
-.tbl-wrap { overflow-x: auto; max-width: none; position: relative; margin: -4px calc(var(--s4) * -1); padding: 4px var(--s4); } /* 4 px top/bottom: button focus rings in edge rows are not clipped */
+.tbl-wrap { --tbl-out: var(--s3); overflow-x: auto; max-width: none; position: relative; margin: -4px calc(var(--s4) * -1); padding: 4px var(--s4); } /* 4 px top/bottom: button focus rings in edge rows are not clipped */
 .tbl { --cell-y: 12px; width: 100%; border-collapse: collapse; font-size: var(--t-s); } /* a style changes --cell-y, never the padding: tables stacked on phones have none */
 .tbl th { text-align: left; font-size: var(--t-xs); font-weight: 700; color: var(--muted); padding: 10px var(--s3) 10px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .tbl td { padding: var(--cell-y) var(--s3) var(--cell-y) 0; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
@@ -518,8 +518,8 @@ textarea.mono { width: 100%; }
 .docs-body ul.docs-list { list-style: disc; } .docs-body ol.docs-list { list-style: decimal; }
 .docs-body .docs-list li { display: list-item; padding-left: 2px; }
 .docs-body .docs-list li::marker { color: var(--muted); }
-.docs-body .tbl-wrap { margin: 0; padding: 0; }
-.docs-body .tbl { width: 100%; }
+.docs-body .tbl-wrap { --tbl-out: 0px; margin: 0; padding: 0; }
+.docs-body > * + .tbl-wrap { margin-top: var(--s3); }
 
 /* Lists: search + paging. The search field and the summary share one row on wide screens and are stacked on phones. */
 .list-tools { display: grid; gap: var(--s2); grid-template-columns: minmax(0, 1fr); margin-bottom: var(--s3); align-items: end; }
@@ -854,8 +854,8 @@ textarea.mono { width: 100%; }
   .app-table td.cell-end { width: auto; text-align: left; } .app-table .cell-end .row { justify-content: flex-start; } }
 
 /* Row hover highlight: the first and last cells get breathing room; the table is widened by the same amount into the padding of .tbl-wrap, so that the text
-   stays aligned with the card content */
-.tbl { margin-inline: calc(var(--s3) * -1); width: calc(100% + var(--s3) * 2); }
+   stays aligned with the card content. A .tbl-wrap without that padding sets --tbl-out to 0px, or it cuts the table off (tables.guard.test.ts). */
+.tbl { margin-inline: calc(var(--tbl-out) * -1); width: calc(100% + var(--tbl-out) * 2); }
 .tbl th:first-child, .tbl td:first-child { padding-left: var(--s3); }
 .tbl th:last-child, .tbl td:last-child { padding-right: var(--s3); }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { border-radius: var(--r-s); } }
@@ -1116,7 +1116,6 @@ tr.row-off td { color: var(--muted); }
 .fold-when { display: none; }
 @media (max-width: 560px) { .fold-when { display: block; padding-left: 26px; } }
 @media (max-width: 560px) { .bk-tbl .col-mod { display: none; } .bk-where > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
-.bk-browse .tbl-wrap { margin: 0; padding: 0; }
 
 /* Scroll arrows for a row of tabs (mouse only; touch screens use swiping + the fade) */
 .scroll-wrap { position: relative; min-width: 0; }

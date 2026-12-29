@@ -349,7 +349,7 @@ The panel looks for a new version twice a day with `git fetch`. When there is on
 
 What happens next:
 
-1. The new version is downloaded and built in a separate folder, usually a few minutes. The current panel stays usable.
+1. The new version is downloaded finished from its release page and checked, in a separate folder. If it is not there yet or the download fails, it is built on this Mac when Go, Node and pnpm are installed, which takes a few minutes. The current panel stays usable.
 2. Panel jobs that are running are allowed to finish.
 3. The old version, MacPanel's nginx configuration and the panel database are saved in `~/.config/macminiops/self-update/previous`.
 4. The new version is installed and the panel restarts briefly. This page reconnects and reloads by itself.
@@ -357,6 +357,8 @@ What happens next:
 
 Sites, databases and accounts do not stop. nginx files you changed yourself are not overwritten: the new version is saved next to them with the ending `.new`.
 
-The update is refused before it starts when a job is still running, when less than 3 GB is free, or when you changed the code in `~/MacPanel/server/panel`; the message names the files. If the Mac goes down halfway, press the button again.
+The update is refused before it starts when a job is still running, when less than 1 GB is free (3 GB when it has to be built here), or when you changed the code in `~/MacPanel/server/panel`; the message names the files. If the Mac goes down halfway, press the button again.
+
+When the page says that the finished build could not be downloaded, try again in a few minutes: right after a release it can still be on its way. A package that does not pass its checks is never used, and is not replaced by building; the reason is in the update log. A copy that follows the branch `main` always builds.
 
 From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. `lab update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.

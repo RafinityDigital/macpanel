@@ -100,6 +100,7 @@ class Mac:
         self.home, self.prefix, self.stub, self.src = self.tmp / home, self.tmp / "brew", self.tmp / "stub", self.tmp / "src/macpanel"
         self.root = self.tmp / root if root else self.home / "MacPanel"
         self.custom_root = bool(root)
+        self.port, self.env = 0, {}  # port: the only address on this machine that the sandbox lets through
         for d in (self.home, self.prefix / "bin", self.prefix / "etc", self.stub / "pool", self.src / "ui", self.tmp / "t"):
             d.mkdir(parents=True)
         for d in ("cli", "scripts", "nginx", "docs/guide"):
@@ -117,6 +118,7 @@ class Mac:
         return f"""(version 1)
 (allow default)
 (deny network*)
+{f'(allow network-outbound (remote ip "localhost:{self.port}"))' if self.port else ""}
 (deny file-write*)
 (allow file-write* (subpath "{self.tmp}") (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd") (literal "/dev/stdout") (literal "/dev/stderr"))
 (deny process-exec (subpath "/opt/homebrew") (literal "/bin/launchctl") (literal "/usr/bin/security") (literal "/usr/bin/sudo") (literal "/usr/sbin/networksetup"))
@@ -138,6 +140,7 @@ class Mac:
             "MACPANEL_CHECK_WAIT": "0",
             "DEPLOY_WAIT": "0",
             "PYTHONDONTWRITEBYTECODE": "1",
+            **self.env,
         }
         if self.custom_root:
             env["MACPANEL_HOME"] = str(self.root)

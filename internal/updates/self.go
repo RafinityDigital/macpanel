@@ -37,7 +37,7 @@ const selfStale = 10 * time.Minute
 var (
 	selfStateOK = map[string]bool{"running": true, "ok": true, "failed": true, "undone": true, "broken": true}
 	selfStepOK  = map[string]bool{"build": true, "wait": true, "save": true, "install": true, "check": true, "undo": true}
-	selfErrOK   = map[string]bool{"": true, "busy": true, "code": true, "build": true, "save": true, "changed": true, "start": true, "checks": true, "unknown": true}
+	selfErrOK   = map[string]bool{"": true, "busy": true, "code": true, "download": true, "package": true, "build": true, "save": true, "changed": true, "start": true, "checks": true, "unknown": true}
 )
 
 func selfFile(home string) string {

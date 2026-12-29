@@ -117,8 +117,8 @@ def test_only_the_owner_can_read_the_files(ready, capsys):
     ready.lab(capsys, "fixed", "toko", "--host", "toko")
     mode = lambda p: stat.S_IMODE(p.stat().st_mode)
     assert mode(ready.D.DIR) == 0o700 and mode(ready.D.DIR.parent) == 0o700
-    files = {p.name: mode(p) for p in ready.D.DIR.iterdir() if p.suffix != ".log"}
-    assert {"cert.pem", "tunnel.json", "domain.json", "config.yml", "run.json"} <= set(files) and set(files.values()) == {0o600}, files
+    files = {p.name: mode(p) for p in ready.D.DIR.iterdir()}
+    assert {"cert.pem", "tunnel.json", "domain.json", "config.yml", "run.json", "login.log", "tunnel.log"} <= set(files) and set(files.values()) == {0o600}, files
 
 
 def test_a_login_that_nobody_approves_ends_and_can_start_again(box, capsys, monkeypatch):
@@ -195,6 +195,23 @@ def test_a_token_that_is_refused_needs_a_new_login(box, capsys):
     box.api.deny = {"create"}
     d = login_with(box, capsys)
     assert d["state"] == "login" and "menolak login" in d["message"] and not (box.D.DIR / "cert.pem").exists()
+
+
+def test_launchd_that_needs_a_moment_is_not_a_login_that_has_ended(box, capsys):
+    box.lab(capsys, "domain", "set", "contoh.com")
+    (box.root / "launchd" / f"slow-{box.D.LOGIN_LABEL}").write_text("1.5")
+    rc, out = box.lab(capsys, "domain", "login")
+    assert rc == 0 and LINK in out, out
+
+
+def test_a_login_that_never_starts_does_not_wait_forever(box, capsys, monkeypatch):
+    monkeypatch.setattr(box.D, "START_S", 1)
+    monkeypatch.setattr(box.D, "LINK_S", 60)
+    box.lab(capsys, "domain", "set", "contoh.com")
+    (box.root / "launchd" / f"slow-{box.D.LOGIN_LABEL}").write_text("99")
+    begin = time.time()
+    rc, out = box.lab(capsys, "domain", "login")
+    assert rc == 1 and "Coba lagi" in out and time.time() - begin < 20
 
 
 def test_launchd_that_refuses_the_login_leaves_nothing_behind(box, capsys):

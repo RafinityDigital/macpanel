@@ -1092,7 +1092,7 @@ The panel looks for a new version twice a day with `git fetch`. When there is on
 
 What happens next:
 
-1. The new version is downloaded and built in a separate folder, usually a few minutes. The current panel stays usable.
+1. The new version is downloaded finished from its release page and checked, in a separate folder. If it is not there yet or the download fails, it is built on this Mac when Go, Node and pnpm are installed, which takes a few minutes. The current panel stays usable.
 2. Panel jobs that are running are allowed to finish.
 3. The old version, MacPanel's nginx configuration and the panel database are saved in `~/.config/macminiops/self-update/previous`.
 4. The new version is installed and the panel restarts briefly. This page reconnects and reloads by itself.
@@ -1100,7 +1100,9 @@ What happens next:
 
 Sites, databases and accounts do not stop. nginx files you changed yourself are not overwritten: the new version is saved next to them with the ending `.new`.
 
-The update is refused before it starts when a job is still running, when less than 3 GB is free, or when you changed the code in `~/MacPanel/server/panel`; the message names the files. If the Mac goes down halfway, press the button again.
+The update is refused before it starts when a job is still running, when less than 1 GB is free (3 GB when it has to be built here), or when you changed the code in `~/MacPanel/server/panel`; the message names the files. If the Mac goes down halfway, press the button again.
+
+When the page says that the finished build could not be downloaded, try again in a few minutes: right after a release it can still be on its way. A package that does not pass its checks is never used, and is not replaced by building; the reason is in the update log. A copy that follows the branch `main` always builds.
 
 From Terminal: `lab update panel` shows the version and the result of the last update, `lab update apply panel` starts one. `lab update panel --notes` prints the notes of the newest version that was fetched (JSON), without internet. The log is `~/Library/Logs/macminiops-self-update.log`. If the panel cannot be opened at all: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
 
@@ -1736,7 +1738,7 @@ Level 4 safeguards: remote access ends afterwards, so the command refuses to run
 5. A page that says **MacPanel is restarting** and does not go away after a few minutes (code **502**) means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
 
 ## The panel is not running
-The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer rebuilds the panel, starts it, and then checks every piece. Your data and settings are not touched.
+The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer downloads the panel again (or builds it, when your code is not exactly a release), starts it, and then checks every piece. Your data and settings are not touched.
 
 To restart the panel only:
 ```
@@ -2363,20 +2365,31 @@ MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with
 | Adminer, Uptime Kuma, the local DNS resolver on port 5354 | | | install by hand | files and LaunchAgents |
 
 ## New Mac
-1. Install the Command Line Tools: `xcode-select --install`, and wait until it finishes.
-2. Install Homebrew from `https://brew.sh`, then run the two "Next steps" commands it prints so that Terminal finds `brew`.
-3. Get the installer and run it with the commands below this list.
-4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
+1. Open Terminal and paste the line below this list. It checks the Mac, downloads MacPanel to `~/MacPanel/server/panel`, and starts the installer. The panel itself comes finished from the release page, so Go, Node and pnpm are not needed.
+2. If Homebrew is missing, you are asked whether to install it. Answer `y`: its official installer asks for your Mac password itself and also installs the Command Line Tools. Then run the "Next steps" commands it prints, so that Terminal finds `brew` and `lab`.
+3. The installer shows its plan. Nothing is installed before you answer `y`.
+4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: add ` -- --yes --with recommended --php 8.4 --db pgsql` to the end of the line. Homebrew is still asked about.
 5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
 6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `lab setup check --lang en`.
 
-Commands for step 3:
+The line for step 1:
+```
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/RafinityDigital/macpanel/stable/get.sh)"
+```
+If the download stops halfway, paste the same line again. When MacPanel is already installed it changes nothing and points to the Updates page.
+
+### By hand, or built on this Mac
+With Homebrew and the Command Line Tools (`xcode-select --install`) in place, you can do the same steps yourself:
 ```
 git clone -b stable https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run
 ./install.sh
 ```
+`./install.sh --build` builds the panel on this Mac instead of downloading it, and installs Go, Node and pnpm with Homebrew when they are missing. Code that is not exactly a release is always built.
+
+- **"could not be downloaded"**: nothing was changed. Check the internet connection and try again in a few minutes.
+- **"was refused"**: the downloaded package did not pass its checks. It is not used and nothing was changed. Please report it.
 
 ## Updating MacPanel
 The **Updates** page tells you when there is a new version and installs it with the **Update MacPanel** button. From version 0.3.1 or older, or when the panel cannot be opened, install it from Terminal:

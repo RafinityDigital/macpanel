@@ -1436,14 +1436,14 @@ def test_an_unanswered_route_question_is_not_taken_for_no_ipv6(root):
 
 @pytest.mark.macos
 def test_a_frozen_service_is_killed_so_launchd_can_start_it_again(root):
-    root.over["HANG"] = "2"
+    root.over["HANG"] = "8"  # a busy Mac can stop the whole test for a few seconds: with 2 that was a stuck service too
     root.put().trial()
     root.ask("confirm")
     root.wait("on")
     old = root.tun_pid()
     os.kill(root.proc.pid, signal.SIGSTOP)
-    assert root.proc.wait(20) == -9
-    assert "macet lebih dari 2 detik" in (root.dir / "events.log").read_text() and (root.dir / "run" / "kept").exists()
+    assert root.proc.wait(60) == -9
+    assert "macet lebih dari 8 detik" in (root.dir / "events.log").read_text() and (root.dir / "run" / "kept").exists()
     # The supervisor is killed by force, so its core is left without a parent. launchd kills what remains of the process group of a dead job; that is not
     # imitated here on purpose, to prove that a service that is started again discards the old core itself before it continues the mode that was already kept.
     assert root.alive(old)

@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 import plistlib
+import re
 import sqlite3
 import subprocess
 import threading
@@ -19,11 +20,14 @@ from types import SimpleNamespace
 
 import pytest
 from labcli import selfupdate, update, updatecheck
+from pkgbox import PANEL, REPO, Page, package
 from test_panel_channel import commit, git
 
 RUN = Path(selfupdate.__file__).with_name("updater") / "run.py"
 
 BUILD = """#!/bin/bash
+[ "${1:-}" != --missing ] || { cat "$BOX/missing" 2>/dev/null; exit 0; }
+echo built >> "$BOX/built"
 cd "$(dirname "$0")/.."
 [ ! -e broken-build ] || exit 11
 mkdir -p ui/dist; echo "ui $(cat number)" > ui/dist/index.html
@@ -74,6 +78,7 @@ def mac(tmp_path, monkeypatch):
     write(src / "scripts/build.sh", BUILD)
     write(src / "scripts/wait-jobs.sh", "exit 0\n")
     write(src / "scripts/guide.sh", "exit 0\n")
+    write(src / "scripts/fetch-package.sh", (REPO / "scripts/fetch-package.sh").read_text())
     write(src / "install.sh", INSTALL)
     write(src / "number", "1\n", 0o644)
     write(src / ".gitignore", "/panel\n/fwhelper\nui/dist\n", 0o644)
@@ -113,7 +118,7 @@ def mac(tmp_path, monkeypatch):
         monkeypatch.setenv(k, str(v))
     for k, v in {
         "REPO": repo, "ROOT": root, "HOME": home, "BOX": box, "LOG": home / "Library/Logs/self.log", "PANEL_AGENT": home / "Library/LaunchAgents/com.macminiops.panel.plist",
-        "HEALTH": f"http://127.0.0.1:{srv.server_port}/healthz",
+        "HEALTH": f"http://127.0.0.1:{srv.server_port}/healthz", "ENV": {**selfupdate.ENV, "BOX": str(tmp_path)},
     }.items():  # fmt: skip
         monkeypatch.setattr(selfupdate, k, v)
     monkeypatch.setattr(selfupdate.shutil, "disk_usage", lambda _: SimpleNamespace(free=50e9))
@@ -276,6 +281,124 @@ def test_an_update_that_was_cut_off_after_the_code_changed_can_be_done_again(mac
     is_old(mac)
 
 
+# ---- the finished build of a release
+
+
+@pytest.fixture
+def page(mac, monkeypatch):
+    p = Page()
+    monkeypatch.setenv("MACPANEL_DOWNLOAD_URL", p.url)
+    monkeypatch.setenv("MACPANEL_RETRY_DELAY", "0")
+
+    def release(made_from="", panel=PANEL):
+        mac.release("v2.0.0")
+        at = made_from or git(mac.src, "rev-parse", "HEAD")
+        p.put("v2.0.0", package("v2.0.0", at, panel=panel % ("v2.0.0", at[:7])))
+
+    p.release = release
+    yield p
+    p.stop()
+
+
+def built(m):
+    return (m.tmp / "built").exists()
+
+
+def test_the_finished_build_is_installed_without_building(mac, page):
+    (mac.tmp / "missing").write_text("go\nnode\npnpm\n")
+    page.release()
+    s = mac.update()
+    assert (s["state"], s["error"]) == ("ok", ""), mac.log()
+    assert mac.running() == "v2.0.0" and (mac.repo / "ui/dist/index.html").read_text() == "ui v2.0.0\n" and not built(mac)
+    tidy(mac)
+    assert not list(mac.box.glob("package*"))
+
+
+@pytest.mark.parametrize("tools", [True, False])
+@pytest.mark.parametrize("why", ["not there yet", "no server", "not a release"])
+def test_without_a_package_it_builds_when_it_can(mac, page, monkeypatch, tools, why):
+    mac.release("v2.0.0")
+    if why == "no server":
+        monkeypatch.setenv("MACPANEL_DOWNLOAD_URL", "http://127.0.0.1:1")
+    if why == "not a release":  # known here as v2.0.0, but the new code does not agree
+        real = selfupdate.prepare
+        commit(mac.src, "after")
+        monkeypatch.setattr(selfupdate, "prepare", lambda: {**real(), "package": True})
+    if not tools:
+        (mac.tmp / "missing").write_text("node\npnpm\n")
+        if why == "not a release":
+            monkeypatch.setattr(selfupdate, "missing_tools", list)
+    s = mac.update()
+    if tools:
+        assert s["state"] == "ok" and built(mac), mac.log()
+    else:
+        assert (s["state"], s["error"], s["step"]) == ("failed", "download", "build") and not built(mac)
+        assert "no node, pnpm" in mac.log()
+        is_old(mac)
+        assert not (mac.tmp / "launchctl").exists(), "the panel must not be restarted"
+    tidy(mac)
+
+
+def test_without_a_package_and_without_room_to_build_it_stops(mac, page, monkeypatch):
+    mac.release("v2.0.0")
+    monkeypatch.setattr(selfupdate.shutil, "disk_usage", lambda _: SimpleNamespace(free=2e9))
+    assert mac.update()["error"] == "download" and "not enough disk space" in mac.log() and not built(mac)
+    is_old(mac)
+
+
+@pytest.mark.parametrize("rc", [1, 2, 22, 23])
+def test_a_refused_package_is_never_replaced_by_building(mac, page, rc):
+    """Also for a code that this version does not know yet: the script belongs to the newer version."""
+    if rc == 22:
+        page.release(made_from="0" * 40)
+    else:
+        write(mac.src / "scripts/fetch-package.sh", f"exit {rc}\n")
+        page.release()
+    s = mac.update()
+    assert (s["state"], s["error"], s["step"]) == ("failed", "package", "build") and not built(mac), mac.log()
+    is_old(mac)
+    assert not (mac.tmp / "launchctl").exists()
+    tidy(mac)
+    assert not list(mac.box.glob("package*"))
+
+
+def test_a_package_whose_panel_does_not_serve_is_undone(mac, page):
+    page.release(panel=PANEL.replace('|"start "', ""))
+    assert mac.update()["state"] == "undone"
+    is_old(mac)
+    assert not built(mac)
+
+
+def test_what_a_killed_download_left_behind_is_removed(mac, page):
+    (mac.box / "package.Ab12Cd").mkdir(parents=True)
+    mac.release("v2.0.0")
+    assert mac.update()["state"] == "ok" and not list(mac.box.glob("package*"))
+
+
+def test_a_clone_that_follows_main_builds(mac, page, monkeypatch, capsys):
+    git(mac.src, "branch", "main")
+    git(mac.repo, "fetch", "-q")
+    git(mac.repo, "branch", "-q", "--set-upstream-to", "origin/main")
+    page.release()
+    git(mac.src, "branch", "-f", "main", "stable")
+    assert not selfupdate.prepare()["package"]
+    assert mac.update()["state"] == "ok" and built(mac) and page.asked == []
+
+
+def test_what_a_build_needs_is_only_asked_for_when_it_builds(mac, page, monkeypatch, capsys):
+    (mac.tmp / "missing").write_text("go\n")
+    page.release()
+    monkeypatch.setattr(selfupdate.shutil, "disk_usage", lambda _: SimpleNamespace(free=2e9))
+    assert selfupdate.prepare()["package"]
+    commit(mac.src, "after")
+    assert "harus dirakit di Mac ini, tetapi go belum ada. Pasang dengan: brew install go" in refused(capsys)
+    (mac.tmp / "missing").unlink()
+    assert "butuh 3 GB, tersisa 2.0 GB" in refused(capsys)
+    git(mac.src, "tag", "-am", "r", "v3.0.0")
+    monkeypatch.setattr(selfupdate.shutil, "disk_usage", lambda _: SimpleNamespace(free=0.5e9))
+    assert "butuh 1 GB, tersisa 0.5 GB" in refused(capsys)
+
+
 def refused(capsys):
     with pytest.raises(SystemExit):
         selfupdate.prepare()
@@ -291,8 +414,8 @@ def test_what_cannot_work_is_refused_before_it_starts(mac, monkeypatch, capsys):
     git(mac.repo, "checkout", "-q", "number")
     (mac.repo / "my-notes.txt").write_text("x")
     assert selfupdate.prepare(), "a file of one's own next to the code is in nobody's way"
-    monkeypatch.setattr(selfupdate.shutil, "disk_usage", lambda _: SimpleNamespace(free=1e9))
-    assert "butuh 3 GB, tersisa 1.0 GB" in refused(capsys)
+    monkeypatch.setattr(selfupdate.shutil, "disk_usage", lambda _: SimpleNamespace(free=0.9e9))
+    assert "butuh 1 GB, tersisa 0.9 GB" in refused(capsys)
     monkeypatch.setattr(selfupdate.shutil, "disk_usage", lambda _: SimpleNamespace(free=50e9))
     (mac.tmp / "running").unlink()
     assert "panel tidak menjawab" in refused(capsys)
@@ -332,12 +455,18 @@ def test_start_hands_over_to_launchd_outside_the_login_items(mac, monkeypatch, c
             d = plistlib.loads(Path(a[2]).read_bytes())
             assert d["ProgramArguments"][1:] == [str(mac.box / "run.py"), str(mac.box)] and d["RunAtLoad"] and "KeepAlive" not in d
             s = json.loads((mac.box / "state.json").read_text())
-            assert s["state"] == "running"
+            assert s["state"] == "running" and d["EnvironmentVariables"].get("MACPANEL_DOWNLOAD_URL") == os.environ.get("MACPANEL_DOWNLOAD_URL")
             (mac.box / "state.json").write_text(json.dumps({**s, "pid": 1}))
         return subprocess.CompletedProcess(a, 1 if a[0] == "print" else 0, "", "")
 
     monkeypatch.setattr(selfupdate, "_launchctl", lc)
     update._apply(argparse.Namespace(target="panel"))
+    monkeypatch.setenv("MACPANEL_DOWNLOAD_URL", "https://example.com")
+    (mac.box / "state.json").unlink()
+    selfupdate.start()
+    monkeypatch.delenv("MACPANEL_DOWNLOAD_URL")
+    assert [c[0] for c in calls[-3:]] == ["bootout", "print", "bootstrap"]
+    del calls[3:]
     assert "OK: pembaruan MacPanel v1.0.0 -> v2.0.0 dimulai" in capsys.readouterr().out
     assert [c[0] for c in calls] == ["bootout", "print", "bootstrap"] and not list((mac.home / "Library/LaunchAgents").glob("*self-update*"))
     assert (mac.box / "run.py").read_text() == RUN.read_text() and mac.box.stat().st_mode & 0o777 == 0o700
@@ -346,6 +475,15 @@ def test_start_hands_over_to_launchd_outside_the_login_items(mac, monkeypatch, c
     with pytest.raises(SystemExit):
         selfupdate.start()
     assert "tidak bisa dimulai: Bootstrap failed: 5" in capsys.readouterr().err and selfupdate.state() == {}
+
+
+def test_every_way_to_fail_has_a_text():
+    codes = {n.args[0].value for n in ast.walk(ast.parse(RUN.read_text())) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Fail"} | {"unknown"}
+    assert {"download", "package", "build"} <= codes
+    known = re.search(r"selfErrOK += map\[string\]bool\{(.*)\}", (REPO / "internal/updates/self.go").read_text())[1]
+    assert codes | {"", "checks"} == set(re.findall(r'"(\w*)": true', known))
+    for lang in ("id", "en"):
+        assert codes == set(re.findall(r'"ops\.self\.e\.(\w+)": "\S', (REPO / f"ui/src/i18n/locales/parts/ops.{lang}.ts").read_text())), lang
 
 
 def test_the_runner_needs_nothing_from_the_checkout_that_it_replaces():

@@ -187,6 +187,18 @@ def restart_workers(d):
     return ok
 
 
+def explain_missing(cmd):
+    """After a step that failed: install.sh does not bring Node, pnpm or Go, and what mise says about that does not tell where to get them."""
+    if cmd[0] != MISE:
+        return
+    if not Path(MISE).exists():
+        print("mise belum terpasang; pasang di halaman Runtime, atau jalankan lab setup mise")
+        return
+    at = cmd.index("--") + 1
+    if sh([*cmd[:at], "/usr/bin/which", cmd[at]]).returncode:
+        print(f"{cmd[at]} belum terpasang; pasang di halaman Runtime")
+
+
 def run_step(step, d, v, run=None):
     """run: what executes the command. The default is stream (looked up at call time, so that tests can replace it); a restore uses one with a time limit."""
     genv = dict(ENV, GIT_TERMINAL_PROMPT="0", COMPOSER_NO_INTERACTION="1", COMPOSER_ALLOW_SUPERUSER="0")
@@ -251,7 +263,12 @@ def run_step(step, d, v, run=None):
     link = d / "public/storage"
     if step == "artisan_storage_link" and link.is_symlink() and not link.exists():
         link.unlink()  # broken (the project was moved): artisan thinks there is no link, then fails because the name is taken
-    rc = (run or stream)(cmds[step], cwd=str(d), env=genv, stdin=subprocess.DEVNULL)
+    try:
+        rc = (run or stream)(cmds[step], cwd=str(d), env=genv, stdin=subprocess.DEVNULL)
+    except FileNotFoundError:
+        rc = 127
+    if rc:
+        explain_missing(cmds[step])
     print(f"-- {step}: {'ok' if rc == 0 else 'gagal (kode ' + str(rc) + ')'}", flush=True)
     return rc == 0
 

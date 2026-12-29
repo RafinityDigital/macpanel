@@ -349,7 +349,7 @@ Panel memeriksa versi baru dua kali sehari dengan `git fetch`. Bila ada, lonceng
 
 Yang terjadi sesudahnya:
 
-1. Versi baru diunduh dan dibangun di folder terpisah, biasanya beberapa menit. Panel yang sekarang tetap bisa dipakai.
+1. Versi baru diunduh siap pakai dari halaman rilisnya dan diperiksa, di folder terpisah. Bila belum ada di sana atau unduhannya gagal, versi itu dirakit di Mac ini kalau Go, Node, dan pnpm terpasang, dan itu perlu beberapa menit. Panel yang sekarang tetap bisa dipakai.
 2. Pekerjaan panel yang sedang berjalan ditunggu sampai selesai.
 3. Versi lama, konfigurasi nginx dari MacPanel, dan database panel disimpan di `~/.config/macminiops/self-update/previous`.
 4. Versi baru dipasang dan panel dimulai ulang sebentar. Halaman ini tersambung dan memuat ulang sendiri.
@@ -357,6 +357,8 @@ Yang terjadi sesudahnya:
 
 Situs, database, dan akun tidak ikut berhenti. Berkas nginx yang Anda ubah sendiri tidak ditimpa: versi barunya disimpan di sebelahnya dengan akhiran `.new`.
 
-Pembaruan ditolak sebelum mulai bila masih ada pekerjaan yang berjalan, ruang kosong kurang dari 3 GB, atau kode di `~/MacPanel/server/panel` pernah Anda ubah; pesannya menyebut berkasnya. Bila Mac mati di tengah jalan, tekan tombolnya lagi.
+Pembaruan ditolak sebelum mulai bila masih ada pekerjaan yang berjalan, ruang kosong kurang dari 1 GB (3 GB bila harus dirakit di sini), atau kode di `~/MacPanel/server/panel` pernah Anda ubah; pesannya menyebut berkasnya. Bila Mac mati di tengah jalan, tekan tombolnya lagi.
+
+Bila halaman ini menyebut versi siap pakainya belum bisa diunduh, coba lagi beberapa menit kemudian: tepat sesudah rilis, berkasnya bisa saja belum sampai. Paket yang tidak lolos pemeriksaan tidak pernah dipakai dan tidak diganti dengan merakit sendiri; sebabnya ada di log pembaruan. Salinan yang mengikuti cabang `main` selalu dirakit.
 
 Dari Terminal: `lab update panel` menampilkan versinya dan hasil pembaruan terakhir, `lab update apply panel` memulainya. `lab update panel --notes` mencetak catatan versi terbaru yang sudah diambil (JSON), tanpa internet. Log ada di `~/Library/Logs/macminiops-self-update.log`. Bila panel tidak bisa dibuka sama sekali: `cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes`.
