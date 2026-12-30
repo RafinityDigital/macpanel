@@ -154,7 +154,7 @@ def test_a_route_that_does_not_answer_is_no_way_out(cloud, monkeypatch):
         raise subprocess.TimeoutExpired(cmd, timeout)
 
     monkeypatch.setattr(homeip, "sh", hangs)
-    assert homeip.look() == ("", "offline") and cloud.seen == []
+    assert homeip.ask() == ("", "offline") and cloud.seen == []  # not look(), which gives the same when the question ends with an error
 
 
 # ---------------------------------------------------------------- who answers
