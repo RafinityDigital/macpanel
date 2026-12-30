@@ -3,6 +3,7 @@
 import fcntl
 import http.server
 import json
+import re
 import shutil
 import socket
 import ssl
@@ -14,11 +15,12 @@ from types import SimpleNamespace
 import pytest
 from guardbox import Server, box, free  # noqa: F401 - fixture
 from guardbox import real as with_nginx
-from labcli import homeip, waf
+from labcli import homeip, tun, waf, warp
 from test_waf import ip, ng, snapshot  # noqa: F401 - fixture
 from test_waf_auto import auto, ban, banned, conf, refusal, said, why
 
 HOME, OTHER, STRANGER = "203.0.113.7", "203.0.113.99", "198.51.100.4"
+AROUND = homeip.around  # conftest.py puts another one in its place
 tls = pytest.mark.skipif(not shutil.which("openssl"), reason="needs openssl")
 
 
@@ -34,7 +36,7 @@ def cloud(tmp_path, monkeypatch):
     monkeypatch.setenv("SSL_CERT_FILE", str(pem))
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(pem, key)
-    c = SimpleNamespace(says=[f"h=1.1.1.1\nip={HOME}\nwarp=off\n"] * 2, status=200, link="en0", seen=[], ran=[], slow=0.0)
+    c = SimpleNamespace(says=[f"h=1.1.1.1\nip={HOME}\nwarp=off\n"] * 2, status=200, link="en0", links={}, seen=[], ran=[], slow=0.0)
 
     def serve(i):
         class App(http.server.BaseHTTPRequestHandler):
@@ -59,9 +61,15 @@ def cloud(tmp_path, monkeypatch):
         threading.Thread(target=s.serve_forever, daemon=True).start()
         return s
 
+    def route(cmd, **kw):
+        c.ran.append(cmd)
+        link = c.links.get(cmd[-1], c.link)
+        return SimpleNamespace(stdout=f"   route to: {cmd[-1]}\n  interface: {link}\n      flags: <UP>\n" if link else "")
+
     servers = [serve(0), serve(1)]
     monkeypatch.setattr(homeip, "SERVERS", (("127.0.0.1", servers[0].server_address[1]), ("localhost", servers[1].server_address[1])))
-    monkeypatch.setattr(homeip, "sh", lambda cmd, **kw: c.ran.append(cmd) or SimpleNamespace(stdout=f"   route to: {cmd[-1]}\n  interface: {c.link}\n      flags: <UP>\n" if c.link else ""))
+    monkeypatch.setattr(homeip, "around", AROUND)
+    monkeypatch.setattr(homeip, "sh", route)
     yield c
     for s in servers:
         s.shutdown()
@@ -73,7 +81,83 @@ def test_the_question_holds_nothing_but_the_question(cloud):
     assert homeip.look() == (HOME, "")
     [(i, path, headers)] = cloud.seen
     assert (i, path) == (0, "/cdn-cgi/trace") and headers == {"Host": "127.0.0.1", "Accept-Encoding": "identity", "User-Agent": "macpanel", "Connection": "close"}
-    assert cloud.ran == [["/sbin/route", "-n", "get", "127.0.0.1"]]
+    assert cloud.ran == [["/sbin/route", "-n", "get", "127.0.0.1"]] * 2
+
+
+# ---------------------------------------------------------------- around the proxy of the panel
+
+
+@pytest.fixture
+def proxied(cloud, monkeypatch):
+    """The panel sends all apps through a proxy. The connection of the home is loopback here, because the stand-in for Cloudflare listens there."""
+    cloud.link, cloud.links = tun.LINK, {"default": "lo0"}
+    cloud.tun, cloud.chosen = {"state": "on", "strict": False, "beat": time.time()}, False
+    monkeypatch.setattr(tun, "raw_status", lambda: cloud.tun)
+    monkeypatch.setattr(warp, "is_strict", lambda: cloud.chosen)
+    monkeypatch.setattr(homeip, "DIRECT", re.compile(r"en\d+|lo0"))
+    return cloud
+
+
+def test_the_interface_of_the_proxy_has_the_name_that_tun_sh_gives_it():
+    assert f"\nIF={tun.LINK}\n" in (tun.SRC / "tun.sh").read_text()
+
+
+@tls
+@pytest.mark.macos
+@pytest.mark.parametrize("state", ["on", "trial"])
+def test_the_question_goes_around_the_proxy_of_the_panel(proxied, state):
+    proxied.tun["state"] = state
+    assert homeip.look() == (HOME, "") and [x[0] for x in proxied.seen] == [0]
+
+
+@tls
+@pytest.mark.macos
+def test_the_socket_really_uses_the_interface_of_the_home(proxied):
+    """Nothing on loopback can be reached through a network card, although the routes say otherwise."""
+    proxied.links["default"] = "en0"
+    assert homeip.look() == ("", "offline") and proxied.seen == []
+
+
+@tls
+@pytest.mark.macos
+def test_around_the_proxy_only_the_address_without_dns_is_asked(proxied, monkeypatch):
+    names, real = [], socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: names.append(host) or real(host, *a, **k))
+    proxied.says[0] = "<html>no</html>"
+    assert homeip.look() == ("", "offline")
+    assert [x[0] for x in proxied.seen] == [0] and names == ["127.0.0.1"]
+
+
+@tls
+@pytest.mark.parametrize("state", [{"strict": True}, {"state": "held"}, {"state": "starting"}, {"state": "waiting"}, {"state": "failed"}, {"state": "off"}, {"beat": 5}, None])
+def test_strict_mode_and_a_proxy_that_does_not_work_let_nothing_around_them(proxied, state):
+    proxied.tun = state and proxied.tun | state
+    assert homeip.look() == ("", "vpn") and proxied.seen == []
+
+
+@tls
+def test_strict_mode_counts_from_the_moment_it_is_chosen(proxied):
+    proxied.chosen = True
+    assert homeip.look() == ("", "vpn") and proxied.seen == []
+
+
+@tls
+@pytest.mark.parametrize("links", [{"127.0.0.1": "utun4"}, {"default": "utun4"}, {"default": ""}], ids=["another VPN over it", "an exit node under it", "no network"])
+def test_nothing_goes_around_somebody_elses_vpn(proxied, links):
+    proxied.links |= links
+    assert homeip.look() == ("", "vpn") and proxied.seen == []
+
+
+@tls
+def test_a_route_that_does_not_answer_is_no_way_out(cloud, monkeypatch):
+    def hangs(cmd, timeout):
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+    monkeypatch.setattr(homeip, "sh", hangs)
+    assert homeip.look() == ("", "offline") and cloud.seen == []
+
+
+# ---------------------------------------------------------------- who answers
 
 
 @tls
@@ -282,7 +366,7 @@ def test_a_look_writes_down_the_address_and_leaves_nginx_alone(house, capsys):
     house.record(0, ip="", why="vpn")
     old, n = snapshot(house.ng.dir), house.ng.reloads
     house.ng.bad = "[emerg] no"
-    assert said(capsys, lambda: auto("look")) == f"alamat internet rumah: {HOME}"
+    assert said(capsys, lambda: auto("look")) == f"OK: alamat internet rumah {HOME}"
     now = snapshot(house.ng.dir)
     assert {k for k in now if now[k] != old.get(k)} == {"guard/guard.json"} and set(now) == set(old), "one part of one file, although other files are old and nginx would refuse"
     assert house.ng.reloads == n and house.known()["ip"] == HOME and banned() == [STRANGER]
@@ -295,7 +379,7 @@ def test_a_home_that_was_blocked_before_it_was_known_is_let_in(house, capsys, by
     house.says = (HOME, "")
     n = house.ng.reloads
     if by == "look":
-        assert said(capsys, lambda: auto("look")).splitlines() == [f"alamat internet rumah: {HOME}", f"blokir otomatis {HOME} dibuka"]
+        assert said(capsys, lambda: auto("look")).splitlines() == [f"OK: alamat internet rumah {HOME}", f"OK: blokir otomatis {HOME} dibuka"]
     else:
         house.record(3700)
         house.ban("192.0.2.5", "192.168.1.5")
@@ -312,10 +396,12 @@ def test_what_the_owner_blocked_himself_stays_blocked(house):
     assert waf.load()["ips"] == old
 
 
-@pytest.mark.parametrize("says,text", [(("", "vpn"), "alamat internet rumah tidak diketahui selama VPN atau proxy untuk semua aplikasi menyala"), (("", "offline"), "Cloudflare tidak bisa ditanya")])
+@pytest.mark.parametrize(
+    "says,text", [(("", "vpn"), "PERINGATAN: alamat internet rumah tidak bisa diperiksa selama VPN lain"), (("", "offline"), "PERINGATAN: alamat internet rumah tidak diketahui, karena Cloudflare")]
+)
 def test_a_look_says_why_it_does_not_know(house, capsys, says, text):
     house.says = says
-    assert said(capsys, lambda: auto("look")) == text and house.known()["why"] == says[1]
+    assert said(capsys, lambda: auto("look")).startswith(text) and house.known()["why"] == says[1]
 
 
 def test_when_nginx_refuses_to_let_the_home_in_nothing_has_changed(house, capsys):
@@ -337,7 +423,7 @@ def test_nobody_is_asked_and_nothing_is_written_while_the_settings_are_damaged(h
 
 def test_before_the_guard_is_set_up_there_is_nothing_to_look_for(ng, monkeypatch, capsys):  # noqa: F811
     monkeypatch.setattr(homeip, "look", lambda: pytest.fail("nobody may be asked"))
-    assert said(capsys, lambda: auto("look")).startswith("tidak ditanyakan") and not waf.STATE.exists()
+    assert said(capsys, lambda: auto("look")).startswith("OK: tidak diperiksa") and not waf.STATE.exists()
 
 
 # ---------------------------------------------------------------- the switch

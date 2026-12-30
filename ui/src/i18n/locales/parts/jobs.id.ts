@@ -208,6 +208,7 @@ const jobs: Record<string, string> = {
   "job.waf_auto.limit": "Ubah batas blokir otomatis menjadi {detail} tanda",
   "job.waf_auto.home_on": "Kecualikan internet rumah dari blokir otomatis",
   "job.waf_auto.home_off": "Berhenti mengecualikan internet rumah dari blokir otomatis",
+  "job.waf_auto.look": "Periksa alamat internet rumah",
   "job.waf_auto_release": "Ubah blokir otomatis {detail}",
   "job.waf_auto_release.open": "Buka blokir {detail}",
   "job.waf_auto_release.allow": "Buka blokir {detail} dan selalu izinkan",

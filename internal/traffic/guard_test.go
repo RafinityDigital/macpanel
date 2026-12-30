@@ -3,7 +3,6 @@ package traffic_test
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -577,135 +576,61 @@ func TestTheEmergencyModeDoesNotWaitBehindALongJob(t *testing.T) {
 
 const attacker, homeIP = "198.51.100.4", "203.0.113.7"
 
-// open plays `macpanel public on` for a site; until: seconds from now, 0 = no time limit.
-func (e *guardEnv) open(site string, until int64, more string) {
-	e.t.Helper()
-	dir := filepath.Join(e.Home, ".config/macminiops/public")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		e.t.Fatal(err)
-	}
-	if until != 0 {
-		until += e.Now().Unix()
-	}
-	if err := os.WriteFile(filepath.Join(dir, site+".json"), fmt.Appendf(nil, `{"port":8450,"url":"","expires":%d%s}`, until, more), 0o600); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
 func (e *guardEnv) looks() int { return len(e.calls("waf auto look")) }
 
-func TestTheAddressOfTheHomeIsAskedForOnlyWhileASiteIsOpen(t *testing.T) {
+func TestNobodyIsAskedForTheAddressOfTheHomeWithoutAReason(t *testing.T) {
 	e := newGuard(t)
 	e.put("home", homeIP)
-	rounds := func(n int) {
-		for range n {
-			e.round()
-			e.move(10)
-		}
-	}
-	rounds(5)
-	if h := e.page().Auto.Home; e.looks() != 0 || h != (core.Home{On: true, Why: "never"}) {
-		t.Fatalf("no site is open: %d %+v", e.looks(), h)
-	}
-	e.open("toko", 0, `,"kind":"fixed","paused":true`)
-	e.open("blog", -5, "")
-	rounds(2)
-	if e.looks() != 0 {
-		t.Fatal("a paused site and one whose time is up are not open")
-	}
-	e.open("demo", 7200, "")
-	at := e.Now().Unix()
-	e.round()
-	if h := e.page().Auto.Home; e.looks() != 1 || h != (core.Home{On: true, IP: homeIP, At: at}) {
-		t.Fatalf("at once when the first one opens: %d %+v", e.looks(), h)
-	}
-	rounds(89)
-	if e.looks() != 1 {
-		t.Fatalf("%d questions within 15 minutes", e.looks())
-	}
-	rounds(92)
-	if e.looks() != 3 {
-		t.Errorf("%d questions in half an hour, want one every 15 minutes", e.looks())
-	}
-	for _, level := range []string{"cut", "maint"} {
-		before := e.looks()
-		b := fmt.Sprintf(`{"auto":{"on":true,"limit":20,"bans":[]},"urgent":{"level":%q,"at":1}}`, level)
-		e.put("nginx/guard/guard.json", b)
-		e.move(1000)
-		e.round()
-		if got := e.looks() - before; got != map[string]int{"cut": 0, "maint": 1}[level] {
-			t.Errorf("%s: %d questions", level, got)
-		}
-	}
-	for _, off := range []string{`{"on":false,"limit":20}`, `{"on":true,"home":{"on":false}}`, `5`} {
-		before := e.looks()
-		e.put("nginx/guard/guard.json", `{"auto":`+off+`}`)
-		e.move(1000)
-		e.round()
-		if want := map[bool]int{true: 1}[off == "5"]; e.looks()-before != want { // the CLI itself refuses to ask then
-			t.Errorf("%s: %d questions", off, e.looks()-before)
-		}
-	}
-	if rows := e.Store.RecentAudit(50); slices.ContainsFunc(rows, func(r store.AuditRow) bool { return strings.HasPrefix(r.Action, "waf") }) {
-		t.Errorf("a question is not in the audit log: %+v", rows)
-	}
-	if got := e.kinds(); got != "auto_on normal auto_off maint cut" { // what this test did to the file
-		t.Errorf("nor in the history: %s", got)
-	}
-}
-
-func TestAQuestionThatFailsIsNotRepeatedAndDoesNotFillTheLog(t *testing.T) {
-	e := newGuard(t)
-	e.open("toko", 0, "")
-	e.put("fail", "disk penuh")
-	var out strings.Builder
-	log.SetOutput(&out)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	for range 6 * 60 { // an hour
 		e.round()
 		e.move(10)
 	}
-	if n := e.looks(); n != 4 {
-		t.Errorf("%d questions in an hour", n)
+	if h := e.page().Auto.Home; h != (core.Home{On: true, Why: "never"}) {
+		t.Errorf("%+v", h)
 	}
-	if n := strings.Count(out.String(), "alamat internet rumah"); n != 1 || !strings.Contains(out.String(), "disk penuh") {
-		t.Errorf("%d lines in the log: %s", n, out.String())
-	}
-	e.put("fail", "")
-	for _, why := range []string{"vpn", "offline"} {
-		e.put("home", why)
-		e.move(1000)
-		e.round()
-		if h := e.page().Auto.Home; !h.On || h.IP != "" || h.Why != why {
-			t.Errorf("%+v", h)
+	for _, body := range []string{`{"home":false}`, `{"home":true}`, `{"on":false}`, `{"on":true}`} {
+		if code, got := e.post("/api/waf/auto", body); code != 200 {
+			t.Fatalf("%s: %d %s", body, code, got)
 		}
+		e.round()
 	}
-	if strings.Count(out.String(), "\n") != 1 {
-		t.Errorf("not knowing the address is no failure: %s", out.String())
+	if e.looks() != 0 || len(e.calls("waf auto ban")) != 0 {
+		t.Errorf("nobody attacks and nobody pressed the button: %v", e.calls("waf auto"))
 	}
 }
 
-func TestThePanelThatStartsAgainDoesNotAskAgain(t *testing.T) {
+func TestTheOwnerCanLookUpTheAddressOfTheHome(t *testing.T) {
 	e := newGuard(t)
-	e.open("toko", 0, "")
-	e.put("home", homeIP)
-	e.put("nginx/guard/guard.json", fmt.Sprintf(`{"auto":{"on":true,"limit":20,"home":{"on":true,"ip":%q,"at":%d}}}`, homeIP, e.Now().Unix()-600))
-	e.round()
-	e.move(290)
-	e.round()
-	if e.looks() != 0 {
-		t.Fatal("somebody asked ten minutes ago")
+	for _, why := range []string{"vpn", "offline"} {
+		e.put("home", why)
+		if code, body := e.post("/api/waf/auto/look", `{}`); code != 200 {
+			t.Fatalf("%d %s", code, body)
+		}
+		if h := e.page().Auto.Home; h != (core.Home{On: true, At: e.Now().Unix(), Why: why}) {
+			t.Errorf("%+v", h)
+		}
 	}
-	e.move(20)
-	e.round()
-	if e.looks() != 1 {
-		t.Error("fifteen minutes are over")
+	e.put("home", homeIP)
+	e.Mu.Lock() // a long job
+	old := core.UrgentWait
+	core.UrgentWait = 50 * time.Millisecond
+	code, body := e.post("/api/waf/auto/look", `{}`)
+	core.UrgentWait = old
+	e.Mu.Unlock()
+	if h := e.page().Auto.Home; code != 200 || h != (core.Home{On: true, IP: homeIP, At: e.Now().Unix()}) || e.looks() != 3 {
+		t.Fatalf("%d %s %+v", code, body, h)
+	}
+	if rows := e.Store.RecentAudit(1); len(rows) != 1 || rows[0].Action+" "+rows[0].Detail != "waf_auto look -> ok" {
+		t.Errorf("%+v", rows)
+	}
+	e.put("fail", "disk penuh")
+	if code, body := e.post("/api/waf/auto/look", `{}`); code != 422 || !strings.Contains(body, "disk penuh") {
+		t.Errorf("%d %s", code, body)
 	}
 }
 
 func TestNobodyAtHomeIsBlocked(t *testing.T) {
 	e := newGuard(t)
-	e.open("toko", 0, "")
 	e.put("home", "offline")
 	e.attack(homeIP, 20)
 	e.round()
@@ -714,9 +639,9 @@ func TestNobodyAtHomeIsBlocked(t *testing.T) {
 	}
 	e.put("home", homeIP)
 	e.move(1000)
-	e.round()
-	e.move(10)
-	e.round()
+	if code, body := e.post("/api/waf/auto/look", `{}`); code != 200 {
+		t.Fatalf("%d %s", code, body)
+	}
 	if got := e.kinds(); len(e.bans()) != 0 || got != "release:"+homeIP+":home block:"+homeIP+":secret" {
 		t.Fatalf("%v %s", e.bans(), got)
 	}
@@ -751,19 +676,15 @@ func TestWhoTheOwnerLetsGoIsStillHisDoing(t *testing.T) {
 
 func TestTheSwitchForTheHome(t *testing.T) {
 	e := newGuard(t)
-	e.open("toko", 0, "")
 	e.put("home", homeIP)
-	e.round()
+	if code, body := e.post("/api/waf/auto/look", `{}`); code != 200 || e.page().Auto.Home.IP != homeIP {
+		t.Fatalf("%d %s", code, body)
+	}
 	if code, body := e.post("/api/waf/auto", `{"home":false}`); code != 200 {
 		t.Fatalf("%d %s", code, body)
 	}
 	if h := e.page().Auto.Home; h != (core.Home{}) || !e.page().Auto.On {
 		t.Fatalf("%+v", h)
-	}
-	e.move(1000)
-	e.round()
-	if e.looks() != 1 {
-		t.Fatal("nobody may be asked while it is off")
 	}
 	e.Mu.Lock() // a long job
 	old := core.UrgentWait
@@ -771,8 +692,8 @@ func TestTheSwitchForTheHome(t *testing.T) {
 	code, body := e.post("/api/waf/auto", `{"home":true}`)
 	core.UrgentWait = old
 	e.Mu.Unlock()
-	if h := e.page().Auto.Home; code != 200 || h.IP != homeIP || e.looks() != 2 {
-		t.Fatalf("the owner sees the address at once: %d %s %+v", code, body, h)
+	if h := e.page().Auto.Home; code != 200 || h != (core.Home{On: true, Why: "never"}) || e.looks() != 1 {
+		t.Fatalf("turning it on asks nobody yet: %d %s %+v", code, body, h)
 	}
 	got := []string{}
 	for _, r := range e.Store.RecentAudit(50) {
@@ -780,7 +701,7 @@ func TestTheSwitchForTheHome(t *testing.T) {
 			got = append(got, r.Action+" "+r.Detail)
 		}
 	}
-	if fmt.Sprint(got) != "[waf_auto home_on -> ok waf_auto home_off -> ok]" {
+	if fmt.Sprint(got) != "[waf_auto home_on -> ok waf_auto home_off -> ok waf_auto look -> ok]" {
 		t.Errorf("%v", got)
 	}
 	if n := e.calls("waf auto set"); len(n) != 2 || !strings.HasPrefix(n[0], "waf auto set --home off") || !strings.HasPrefix(n[1], "waf auto set --home on") {

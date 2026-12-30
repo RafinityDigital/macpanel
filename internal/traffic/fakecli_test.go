@@ -71,6 +71,16 @@ func fakeCLI(args []string) int {
 	}
 	banned := func(ip string) int { return slices.IndexFunc(g.Auto.Bans, func(b core.Ban) bool { return b.IP == ip }) }
 	listed := func(ip, act string) bool { return slices.Contains(g.IPs, fakeEntry{ip, act}) }
+	look := func() { // the file "home" holds what Cloudflare says: an address, or why there is none
+		h, said := core.Home{On: true, At: now}, text("home")
+		if _, err := netip.ParseAddr(said); err == nil {
+			h.IP = said
+			g.Auto.Bans = slices.DeleteFunc(g.Auto.Bans, func(b core.Ban) bool { return b.IP == said })
+		} else {
+			h.Why = said
+		}
+		g.Auto.Home = &h
+	}
 	out := ""
 	switch {
 	case cmd == "waf auto set":
@@ -89,16 +99,12 @@ func fakeCLI(args []string) int {
 		out = "OK: diatur"
 	case cmd == "waf auto tidy":
 		g.Auto.Bans = slices.DeleteFunc(g.Auto.Bans, func(b core.Ban) bool { return b.Until <= now })
-	case cmd == "waf auto look": // the file "home" holds what Cloudflare says: an address, or why there is none
-		h, said := core.Home{On: true, At: now}, text("home")
-		if _, err := netip.ParseAddr(said); err == nil {
-			h.IP = said
-			g.Auto.Bans = slices.DeleteFunc(g.Auto.Bans, func(b core.Ban) bool { return b.IP == said })
-		} else {
-			h.Why = said
-		}
-		g.Auto.Home = &h
+	case cmd == "waf auto look":
+		look()
 	case cmd == "waf auto ban":
+		if text("home") != "" && (g.Auto.Home == nil || g.Auto.Home.On && now-g.Auto.Home.At >= 600) {
+			look()
+		}
 		var list []struct {
 			IP, Why string
 			Minutes int64

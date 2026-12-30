@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -53,7 +52,7 @@ type Urgent struct {
 }
 
 // Home is the IPv4 address that this home has on the internet, which is never blocked by itself while On. IP is "" when it is not known. Why: vpn, offline
-// (Cloudflare could not be asked), or never (nobody was asked lately, because no site is open to the internet).
+// (Cloudflare could not be asked), or never (nobody was asked lately, because nobody had to be blocked).
 type Home struct {
 	On  bool   `json:"on"`
 	IP  string `json:"ip"`
@@ -202,35 +201,6 @@ func VisitorKey(ip netip.Addr) string {
 func Outside(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !IsTailnetIP(ip.String())
-}
-
-// PublicState is what `macpanel public` keeps about a site that is open to the internet, at a random address or at one that stays (Kind fixed).
-type PublicState struct {
-	Name    string `json:"-"`
-	Kind    string `json:"kind"`
-	URL     string `json:"url"`
-	Started int64  `json:"started"`
-	Expires *int64 `json:"expires"` // 0 = no time limit
-	Paused  bool   `json:"paused"`
-}
-
-// PublicStates reads its files: often enough looked at to be worth no process of its own.
-func PublicStates(a *App) []PublicState {
-	files, _ := filepath.Glob(filepath.Join(a.Home, ".config/macminiops/public/*.json"))
-	out := []PublicState{}
-	for _, f := range files {
-		st := PublicState{Name: strings.TrimSuffix(filepath.Base(f), ".json")}
-		if b, err := os.ReadFile(f); err == nil && SiteRE.MatchString(st.Name) && json.Unmarshal(b, &st) == nil && st.Expires != nil {
-			out = append(out, st)
-		}
-	}
-	return out
-}
-
-// PublicOpen: whether any site can be reached from the internet now, as far as those files know.
-func PublicOpen(a *App) bool {
-	now := a.Now().Unix()
-	return slices.ContainsFunc(PublicStates(a), func(s PublicState) bool { return !s.Paused && (*s.Expires == 0 || *s.Expires > now) })
 }
 
 // LabWhy: the sentence that the CLI gave for a refusal, or "" when it gave none or one that is too long to show.

@@ -1,8 +1,12 @@
 """The IPv4 address that this home has on the internet. A phone at home that opens the public address of a site without Tailscale comes from there, and this Mac
 cannot see that address by itself. For IPv6 it can: waf.here().
 
-Cloudflare is asked, and the question holds nothing else. An answer only counts when it came over the connection of the home itself: behind a VPN or an exit node
-of Tailscale it is the address of somebody else, who could then attack without ever being blocked. So whatever is not certain gives no address at all.
+Cloudflare is asked, and the question holds nothing else. That happens right before somebody is blocked, or when the owner presses the button: never on a schedule.
+An answer only counts when it came over the connection of the home itself: behind a VPN or an exit node of Tailscale it is the address of somebody else, who could
+then attack without ever being blocked. So whatever is not certain gives no address at all.
+
+While the panel sends all apps through a proxy, this one question goes around it, to an address that needs no DNS. The owner chose that; in strict mode nothing goes
+around the proxy, so nobody is asked.
 """
 
 import http.client
@@ -13,6 +17,7 @@ import ssl
 import subprocess
 import threading
 
+from labcli import tun
 from labcli.core import sh
 
 SERVERS = (("1.1.1.1", 443), ("www.cloudflare.com", 443))  # by its number first: that needs no DNS
@@ -22,6 +27,7 @@ EACH_S = 2
 MOST = 4096
 # The connections of a home. Everything else (utun of a VPN or Tailscale, ipsec, ppp) leads somewhere else.
 DIRECT = re.compile(r"(?:en|bridge|bond|vlan)\d+")
+IP_BOUND_IF = 25  # of macOS, <netinet/in.h>: the socket uses this interface, whatever the routes say
 # Not on the internet. 198.18.0.0/15 is what a proxy app gives out in the place of real addresses.
 INSIDE = tuple(
     map(
@@ -44,37 +50,51 @@ def public(text):
     return "" if any(ip in n for n in INSIDE) else str(ip)
 
 
-def way(ip):
-    """The network interface that leads to this address; "" when there is none."""
-    m = re.search(r"^\s*interface: (\S+)$", sh(["/sbin/route", "-n", "get", ip], timeout=EACH_S).stdout, re.M)
+def way(to):
+    """The network interface that leads to this address, or to everything else ("default"); "" when there is none."""
+    try:
+        m = re.search(r"^\s*interface: (\S+)$", sh(["/sbin/route", "-n", "get", to], timeout=EACH_S).stdout, re.M)
+    except subprocess.TimeoutExpired:
+        return ""
     return m[1] if m else ""
 
 
-def trace(host, port):
+def around():
+    """The interface that the home itself is connected to, while the panel sends all apps through a proxy and allows other ways out; otherwise ""."""
+    return way("default") if way(SERVERS[0][0]) == tun.LINK and tun.loose() else ""
+
+
+def trace(host, port, past):
     """What one server says about this connection, as {name: value}. The connection is made to the very address whose way was looked at, by the socket itself:
-    neither the proxy of macOS nor one in the environment has a part in it."""
+    neither the proxy of macOS nor one in the environment has a part in it. past: the interface to use in spite of the routes, or ""."""
     ip = str(socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0])
-    link = way(ip)
+    link = past or way(ip)
     if not link:
         raise OSError
     if not DIRECT.fullmatch(link):
         raise Elsewhere
-    with socket.create_connection((ip, port), timeout=EACH_S) as raw, ssl.create_default_context().wrap_socket(raw, server_hostname=host) as s:
-        c = http.client.HTTPConnection(host)
-        c.sock = s
-        c.request("GET", PATH, headers={"User-Agent": "macpanel", "Connection": "close"})
-        r = c.getresponse()
-        text = r.read(MOST).decode("ascii", "replace") if r.status == 200 else ""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as raw:
+        raw.settimeout(EACH_S)
+        if past:
+            raw.setsockopt(socket.IPPROTO_IP, IP_BOUND_IF, socket.if_nametoindex(past))
+        raw.connect((ip, port))
+        with ssl.create_default_context().wrap_socket(raw, server_hostname=host) as s:
+            c = http.client.HTTPConnection(host)
+            c.sock = s
+            c.request("GET", PATH, headers={"User-Agent": "macpanel", "Connection": "close"})
+            r = c.getresponse()
+            text = r.read(MOST).decode("ascii", "replace") if r.status == 200 else ""
     return dict(x.split("=", 1) for x in text.splitlines() if "=" in x)
 
 
 def ask():
-    for host, port in SERVERS:
+    past = around()
+    for host, port in SERVERS[:1] if past else SERVERS:  # looking up the name of the second one would be one more question, through the proxy
         try:
-            said = trace(host, port)
+            said = trace(host, port, past)
         except Elsewhere:
             return "", "vpn"
-        except (OSError, ValueError, http.client.HTTPException, subprocess.TimeoutExpired):
+        except (OSError, ValueError, http.client.HTTPException):
             continue
         if said.get("warp") in ("on", "plus"):
             return "", "vpn"

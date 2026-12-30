@@ -201,6 +201,8 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 - apps that bind themselves to Wi-Fi or Ethernet;
 - while the root part is being set up again.
 
+While strict mode is off, the panel itself sends one small question to Cloudflare (`1.1.1.1`) outside the proxy, when it is about to block somebody automatically or when you press **Check now**. See "Your home's internet connection" in the chapter Account and security.
+
 ### Other limits
 
 - **UDP** (video calls, games) goes through the connection. The panel first tests whether the connection really carries UDP; if not, UDP is refused, not leaked, and the Status card says so. Tor does not carry UDP.

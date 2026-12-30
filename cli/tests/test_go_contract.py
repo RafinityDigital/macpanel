@@ -47,8 +47,6 @@ def test_the_panel_judges_the_all_apps_service_by_the_same_times():
 
 def test_the_address_of_the_home_lasts_as_long_for_the_panel():
     assert source("internal/core/guard.go", r"const homeLasts = int64\((.*?) / time\.Second\)") == "time.Hour" and waf.HOME_LASTS == 3600
-    gap = int(source("internal/traffic/guard.go", r"homeGap\s*= (\d+) \* time\.Minute")) * 60
-    assert waf.HOME_FRESH < gap < waf.HOME_LASTS, "the panel asks again before the answer runs out"
 
 
 def test_git_address_rules():

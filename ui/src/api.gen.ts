@@ -366,6 +366,7 @@ export type PostPath =
   | "/api/updates/auto/ack"
   | "/api/updates/pin"
   | "/api/waf/auto"
+  | "/api/waf/auto/look"
   | "/api/waf/auto/release"
   | "/api/waf/install"
   | "/api/waf/ip"

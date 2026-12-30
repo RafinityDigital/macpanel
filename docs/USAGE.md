@@ -1449,9 +1449,10 @@ Mematikan blokir otomatis langsung membuka semua alamat yang sedang diblokirnya.
 #### Internet rumah Anda
 HP atau laptop di rumah yang membuka alamat publik situs Anda datang dari alamat internet rumah, sama seperti pengunjung lain. Sakelar **Jangan blokir internet rumah ini** menjaga supaya alamat itu tidak ikut diblokir otomatis. Sakelar ini menyala dari awal.
 
-- **Dari mana panel tahu**: panel bertanya ke Cloudflare alamat IPv4 mana yang dipakai Mac ini. Itu dilakukan paling sering tiap 15 menit, dan hanya selama ada situs yang terbuka ke internet. Tidak ada data lain yang dikirim, juga bukan alamat pengunjung. Sebelum memblokir, panel bertanya lagi bila jawabannya lebih tua dari 10 menit.
-- **Bila alamatnya belum diketahui**, tidak ada yang dikecualikan. Itu terjadi selama Mac memakai VPN, proxy panel dengan pilihan **Semua aplikasi**, atau exit node Tailscale, karena yang terlihat saat itu alamat milik pihak lain. Bila Cloudflare tidak bisa ditanya, jawaban terakhir berlaku paling lama 1 jam.
-- **Bila rumah Anda terlanjur diblokir** sebelum alamatnya diketahui, blokirnya dibuka sendiri dan tercatat di Riwayat. Blokir yang Anda buat sendiri tidak pernah dibuka.
+- **Kapan panel bertanya**: hanya saat akan memblokir seseorang, atau saat Anda menekan **Periksa sekarang**. Panel menanyakan ke Cloudflare alamat IPv4 mana yang dipakai Mac ini, lalu mengingat jawabannya 10 menit. Tidak ada data lain yang dikirim, juga bukan alamat pengunjung.
+- **Selama proxy panel dengan pilihan Semua aplikasi menyala**, pertanyaan ini saja keluar langsung lewat internet rumah, karena lewat proxy yang terlihat adalah alamat proxy itu. Tujuannya hanya `1.1.1.1`, tanpa pencarian nama. Aplikasi lain tetap lewat proxy.
+- **Bila alamatnya tidak bisa diperiksa**, tidak ada yang dikecualikan. Itu terjadi selama Mac memakai VPN lain, exit node Tailscale, WARP untuk semua aplikasi, atau Mode ketat. Bila Cloudflare tidak menjawab, jawaban terakhir berlaku paling lama 1 jam.
+- **Bila rumah Anda terlanjur diblokir**, tekan **Periksa sekarang**. Begitu alamatnya diketahui, blokirnya dibuka dan tercatat di Riwayat. Blokir yang Anda buat sendiri tidak pernah dibuka.
 - **Aturan WAF lain tetap berlaku** untuk rumah Anda: serangan yang dikenali aturan, batas per pengunjung, dan daftar blokir.
 - Sebagian penyedia internet memakai satu alamat IPv4 untuk banyak pelanggan. Bila begitu, pelanggan lain di alamat itu juga tidak diblokir otomatis. Matikan sakelarnya bila Anda tidak menginginkan itu; alamat yang tersimpan ikut dihapus.
 - Lewat IPv6, Mac ini mengenali jaringan rumahnya sendiri tanpa bertanya, dan jaringan itu tidak pernah diblokir otomatis.
@@ -2541,6 +2542,8 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 - sambungan yang sudah terbuka sebelum mode ini dinyalakan, sampai ditutup;
 - aplikasi yang mengikat diri ke Wi-Fi atau kabel;
 - selama bagian root dipasang ulang.
+
+Bila mode ketat mati, panel sendiri mengirim satu pertanyaan kecil ke Cloudflare (`1.1.1.1`) di luar proxy, saat akan memblokir seseorang secara otomatis atau saat Anda menekan **Periksa sekarang**. Lihat "Internet rumah Anda" di bab Akun dan keamanan.
 
 ### Batas lain
 

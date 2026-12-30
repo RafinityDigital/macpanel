@@ -6,5 +6,4 @@ import "github.com/RafinityDigital/macpanel/internal/core"
 func GuardRound(a *core.App) {
 	_ = Collect(a)
 	guard(a)
-	lookHome(a)
 }

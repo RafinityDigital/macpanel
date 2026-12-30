@@ -167,25 +167,40 @@ it("the home is left out: its address and when it was checked, and switching it 
   expect(s.getAttribute("aria-checked")).toBe("true");
   expect(document.getElementById(s.getAttribute("aria-describedby")!)!.textContent).toBe("203.0.113.99, diperiksa 5 menit lalu.");
   expect(text()).toContain("mereka ikut dikecualikan");
+  expect(text()).toContain("hanya saat akan memblokir seseorang, langsung lewat internet rumah walau proxy menyala");
   gets["/api/waf"] = waf({ home: { on: false, ip: "", at: 0, why: "" } });
   fireEvent.click(s);
   await screen.findByText(/^Mati: perangkat di rumah yang membuka alamat publik bisa ikut diblokir/);
   expect(posts).toEqual([["/api/waf/auto", { home: false }]]);
+  expect(screen.queryByRole("button", { name: "Periksa sekarang" })).toBeNull();
+  expect(text()).not.toContain("menanyakannya ke Cloudflare");
   posts = [];
   fireEvent.click(screen.getByRole("switch", { name: "Jangan blokir internet rumah ini" }));
   await waitFor(() => expect(posts).toEqual([["/api/waf/auto", { home: true }]]));
 });
 
+it("the address of the home is looked up when the owner asks for it, and the row shows what was found", async () => {
+  gets["/api/waf"] = waf({ home: { on: true, ip: "", at: 0, why: "never" } });
+  render(<WafPage sub="blokir" />);
+  const b = await screen.findByRole("button", { name: "Periksa sekarang" });
+  gets["/api/waf"] = waf({ home: { on: true, ip: "203.0.113.99", at: NOW, why: "" } });
+  fireEvent.click(b);
+  await screen.findByText(/^203\.0\.113\.99, diperiksa/);
+  expect(posts).toEqual([["/api/waf/auto/look", {}]]);
+  expect(text()).toContain("Selesai diperiksa. Hasilnya tampil di kartu Blokir otomatis.");
+});
+
 it("every reason for not knowing the address of the home has its own sentence, and never an address", async () => {
   const seen = new Set<string>();
-  for (const [why, word] of [["vpn", /VPN atau proxy untuk semua aplikasi/], ["offline", /Cloudflare tidak bisa ditanya/], ["never", /begitu ada situs yang terbuka/], ["besok", /begitu ada situs yang terbuka/]] as const) {
+  for (const [why, word] of [["vpn", /VPN lain, WARP untuk semua aplikasi, atau mode ketat/], ["offline", /Cloudflare tidak bisa ditanya/], ["never", /belum diperiksa dalam satu jam/], ["besok", /belum diperiksa dalam satu jam/]] as const) {
     gets["/api/waf"] = waf({ home: { on: true, ip: "", at: 0, why } });
     render(<WafPage sub="blokir" />);
     const s = await screen.findByRole("switch", { name: "Jangan blokir internet rumah ini" });
     const said = document.getElementById(s.getAttribute("aria-describedby")!)!.textContent!;
     expect(said).toMatch(word);
-    expect(said).not.toMatch(/\d|diperiksa/);
+    expect(said).not.toMatch(/\d|lalu/);
     expect(text()).not.toContain("mereka ikut dikecualikan"); // nobody is left out
+    expect(text().includes("langsung lewat internet rumah")).toBe(why !== "vpn"); // there it would contradict the reason
     seen.add(said);
     cleanup();
   }
@@ -200,7 +215,7 @@ it("only the switch of the home speaks about the home, whatever is known, in bot
       gets["/api/waf"] = waf({ home });
       render(<WafPage sub="blokir" />);
       const card = (await screen.findByRole("switch", { name: title })).closest(".card")!.cloneNode(true) as HTMLElement;
-      card.querySelector("#waf-home")!.closest(".set-row")!.remove();
+      card.querySelector("#waf-home")!.closest(".set-row")!.parentElement!.remove();
       expect(card.textContent).toContain("Tailscale");
       expect(card.textContent).not.toMatch(word);
       expect(screen.getByRole("switch", { name: row })).toBeTruthy();

@@ -77,7 +77,7 @@ TERMINAL_ONLY = {
     "tailscale.py": {"tailscale_cmd", "_service_cmd", "plan_install", "plan_service"},
     "update.py": {"head", "check", "plan"},
     "publiccheck.py": {"check"},
-    "waf.py": {"status", "try_rules", "auto_look"},
+    "waf.py": {"status", "try_rules"},
     "worker.py": {"row"},
 }
 # List lines for the terminal in functions that also run jobs (macpanel php list, macpanel app list, macpanel worker list).

@@ -21,10 +21,8 @@ const (
 	banMinutes  = 60
 	banAgain    = 24 * 60 // minutes, for who was blocked in the last againDays as well
 	againDays   = 7
-	maxGuardGap = 5 * time.Minute  // between two tries when the CLI keeps failing
-	guardQuiet  = time.Minute      // a delay shorter than this is not worth a word
-	homeGap     = 15 * time.Minute // between two questions about the address of the home
-	homeLimit   = 20 * time.Second // the CLI itself stops waiting for an answer after five
+	maxGuardGap = 5 * time.Minute // between two tries when the CLI keeps failing
+	guardQuiet  = time.Minute     // a delay shorter than this is not worth a word
 
 	keyGuardSeen = "guard_seen" // JSON: guardSeen
 )
@@ -53,10 +51,6 @@ type guardState struct {
 	why   string
 	next  time.Time // not before this again
 	gap   time.Duration
-
-	asking  sync.Mutex // the fields below; held while Cloudflare is asked
-	askNext time.Time
-	askWhy  string // why the last question failed
 }
 
 func guardOf(a *core.App) *guardState {
@@ -156,43 +150,6 @@ func guard(a *core.App) {
 		return
 	}
 	x.done()
-}
-
-// lookHome lets the CLI find out which address this home has on the internet, so that a device at home that opens a public address is not blocked. Nobody is asked
-// while no site is open. It changes no setting of the owner, so it holds neither the lock of the panel nor the one of the list, and leaves no trace in the audit log.
-func lookHome(a *core.App) {
-	x := guardOf(a)
-	if !x.asking.TryLock() {
-		return
-	}
-	defer x.asking.Unlock()
-	now := a.Now()
-	g, err := core.ReadGuard(a)
-	if err != nil || !g.On || !g.Home.On || g.Urgent.Level == "cut" || now.Before(x.askNext) || !core.PublicOpen(a) {
-		return
-	}
-	if at := time.Unix(g.Home.At, 0).Add(homeGap); now.Before(at) { // before the panel was started again, or by a block
-		x.askNext = at
-		return
-	}
-	x.askNext = now.Add(homeGap)
-	why := ""
-	if res := a.RunLabTimeout([]string{"waf", "auto", "look"}, "", homeLimit); res.Code != 0 {
-		why = refused(res).Error()
-	}
-	if why != "" && why != x.askWhy {
-		log.Printf("alamat internet rumah: %s", why)
-	}
-	x.askWhy = why
-}
-
-// lookHomeNow is for the owner, who has just turned something on and is looking at the page.
-func lookHomeNow(a *core.App) {
-	x := guardOf(a)
-	x.asking.Lock()
-	x.askNext = time.Time{}
-	x.asking.Unlock()
-	lookHome(a)
 }
 
 // ban sends everybody in one go, so that nginx reloads once. The error is why somebody is still waiting.

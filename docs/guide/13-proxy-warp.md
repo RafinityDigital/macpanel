@@ -201,6 +201,8 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 - aplikasi yang mengikat diri ke Wi-Fi atau kabel;
 - selama bagian root dipasang ulang.
 
+Bila mode ketat mati, panel sendiri mengirim satu pertanyaan kecil ke Cloudflare (`1.1.1.1`) di luar proxy, saat akan memblokir seseorang secara otomatis atau saat Anda menekan **Periksa sekarang**. Lihat "Internet rumah Anda" di bab Akun dan keamanan.
+
 ### Batas lain
 
 - **UDP** (panggilan video, game) ikut lewat koneksi. Panel menguji dulu apakah koneksinya benar-benar membawa UDP; bila tidak, UDP ditolak, bukan dibocorkan, dan kartu Status mengatakannya. Tor tidak membawa UDP.

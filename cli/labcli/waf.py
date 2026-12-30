@@ -882,11 +882,11 @@ def auto_ban(_):
 
 
 def auto_look(_):
-    """`macpanel waf auto look`: ask for the address of the home now. The panel does this every now and then while a site is open to the internet."""
+    """`macpanel waf auto look`: ask for the address of the home now, because the owner wants to see it. Before somebody is blocked, auto_ban() asks."""
     whole()
     s, home, opened = load(), {}, False
     if not STATE.exists() or not s["auto"]["on"] or not s["auto"]["home"]["on"]:
-        print("tidak ditanyakan: blokir otomatis atau pengecualian internet rumah sedang mati")
+        print("OK: tidak diperiksa, karena blokir otomatis atau pengecualian internet rumah sedang mati")
         return
     got, now = homeip.look(), int(time.time())
 
@@ -897,12 +897,14 @@ def auto_look(_):
         home, opened = home_now(s, now), len(s["auto"]["bans"]) < bans
 
     change(f, alone=True)
-    print(
-        {"vpn": "alamat internet rumah tidak diketahui selama VPN atau proxy untuk semua aplikasi menyala", "offline": "Cloudflare tidak bisa ditanya"}.get(home["why"])
-        or f"alamat internet rumah: {home['ip']}"
-    )
+    if home["why"] == "vpn":
+        print("PERINGATAN: alamat internet rumah tidak bisa diperiksa selama VPN lain, WARP untuk semua aplikasi, atau mode ketat menyala")
+    elif home["why"]:
+        print("PERINGATAN: alamat internet rumah tidak diketahui, karena Cloudflare tidak bisa ditanya")
+    else:
+        print(f"OK: alamat internet rumah {home['ip']}")
     if opened:
-        print(f"blokir otomatis {home['ip']} dibuka")
+        print(f"OK: blokir otomatis {home['ip']} dibuka")
 
 
 def auto_set(a):

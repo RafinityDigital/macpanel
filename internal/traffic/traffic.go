@@ -253,7 +253,6 @@ func Run(ctx context.Context, a *core.App) {
 			pruned = now
 		}
 		guard(a)
-		lookHome(a)
 		select {
 		case <-ctx.Done():
 			return

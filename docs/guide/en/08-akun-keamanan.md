@@ -169,9 +169,10 @@ Turning automatic blocking off lets in every address that it is blocking. Your o
 #### Your home's internet connection
 A phone or laptop at home that opens the public address of your site comes from the internet address of your home, like any other visitor. The switch **Do not block this home's internet connection** keeps that address from being blocked automatically. It is on from the start.
 
-- **How the panel knows**: it asks Cloudflare which IPv4 address this Mac uses. It does so at most every 15 minutes, and only while a site is open to the internet. Nothing else is sent, and no visitor addresses. Before it blocks somebody, the panel asks again when the answer is older than 10 minutes.
-- **While the address is not known**, nobody is left out. That is the case while the Mac uses a VPN, the proxy of the panel with **All apps** chosen, or a Tailscale exit node, because the address that is seen then belongs to somebody else. When Cloudflare cannot be asked, the last answer counts for 1 hour at most.
-- **If your home was blocked** before its address was known, the block is lifted by itself and recorded in History. A block that you made yourself is never lifted.
+- **When the panel asks**: only when it is about to block somebody, or when you press **Check now**. It asks Cloudflare which IPv4 address this Mac uses, and remembers the answer for 10 minutes. Nothing else is sent, and no visitor addresses.
+- **While the proxy of the panel is on with All apps chosen**, this one question leaves straight over the home connection, because through the proxy the address that is seen is the one of the proxy. It goes only to `1.1.1.1`, without looking up a name. Other apps keep using the proxy.
+- **When the address cannot be checked**, nobody is left out. That is the case while the Mac uses another VPN, a Tailscale exit node, WARP for all apps, or Strict mode. When Cloudflare does not answer, the last answer counts for 1 hour at most.
+- **If your home was blocked anyway**, press **Check now**. Once its address is known, the block is lifted and recorded in History. A block that you made yourself is never lifted.
 - **The other WAF rules still apply** to your home: attacks that the rules recognize, the limit per visitor, and the block list.
 - Some internet providers use one IPv4 address for many customers. If yours does, the other customers at that address are not blocked automatically either. Turn the switch off if you do not want that; the stored address is deleted too.
 - Over IPv6 this Mac recognizes its home network by itself without asking, and that network is never blocked automatically.

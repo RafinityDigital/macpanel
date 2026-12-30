@@ -134,6 +134,7 @@ def _nobody_is_asked(monkeypatch):
     from labcli import homeip
 
     monkeypatch.setattr(homeip, "SERVERS", ())
+    monkeypatch.setattr(homeip, "around", lambda: "")
 
 
 @pytest.fixture(autouse=True)

@@ -1,10 +1,14 @@
 package sites
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
@@ -265,18 +269,28 @@ type OpenSite struct {
 	Paused    bool  // its site is paused: the address answers 404 until the site is resumed
 }
 
-// OpenForever: the sites without a time limit, going by the state files of lab.
+// OpenForever reads the state files of lab: often enough called to be worth no process of its own.
 func OpenForever(a *core.App) []OpenSite {
+	files, _ := filepath.Glob(filepath.Join(a.Home, ".config/macminiops/public/*.json"))
 	out := []OpenSite{}
-	for _, st := range core.PublicStates(a) {
-		if *st.Expires != 0 {
+	for _, f := range files {
+		name := strings.TrimSuffix(filepath.Base(f), ".json")
+		b, err := os.ReadFile(f)
+		var st struct {
+			Kind    string `json:"kind"`
+			URL     string `json:"url"`
+			Started int64  `json:"started"`
+			Expires *int64 `json:"expires"`
+			Paused  bool   `json:"paused"`
+		}
+		if err != nil || !core.SiteRE.MatchString(name) || json.Unmarshal(b, &st) != nil || st.Expires == nil || *st.Expires != 0 {
 			continue
 		}
 		fixed := st.Kind == "fixed"
 		if !publicURLRE.MatchString(st.URL) && (!fixed || !fixedURL(st.URL)) {
 			st.URL = ""
 		}
-		out = append(out, OpenSite{Name: st.Name, URL: st.URL, Started: st.Started, Fixed: fixed, Paused: fixed && st.Paused})
+		out = append(out, OpenSite{Name: name, URL: st.URL, Started: st.Started, Fixed: fixed, Paused: fixed && st.Paused})
 	}
 	return out
 }

@@ -52,11 +52,13 @@ func WAFAuto(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	res := guarded(a, ss.User, "", args)
-	if on := func(v *bool) bool { return v != nil && *v }; res.Code == 0 && (on(in.On) || on(in.Home)) {
-		lookHomeNow(a)
-	}
-	a.Record(w, ss, a.ClientIP(r), "waf_auto", strings.Join(detail, " "), res)
+	a.Record(w, ss, a.ClientIP(r), "waf_auto", strings.Join(detail, " "), guarded(a, ss.User, "", args))
+}
+
+// WAFAutoLook: POST /api/waf/auto/look. The owner wants to see which address this home has on the internet now, so Cloudflare is asked. Otherwise that only happens
+// right before somebody is blocked. No setting changes, so there is no step-up; a home that was blocked before is let in, and the history says why.
+func WAFAutoLook(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	a.Record(w, ss, a.ClientIP(r), "waf_auto", "look", guarded(a, "", "", []string{"waf", "auto", "look"}))
 }
 
 // WAFRelease: POST /api/waf/auto/release {ip, then}. Then: only open it (""), never block it again (allow), or keep it blocked (block). The last two are entries
