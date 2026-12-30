@@ -760,9 +760,14 @@ textarea.mono { width: 100%; }
 .pmenu-item { display: flex; align-items: center; gap: var(--s3); min-height: 44px; padding: 0 var(--s3); border: 0; background: none; color: var(--text); font: inherit; border-radius: var(--r-ctl); cursor: pointer; text-decoration: none; text-align: left; width: 100%; }
 .pmenu-item:focus-visible { background: var(--raised); } @media (hover: hover) and (pointer: fine) { .pmenu-item:hover { background: var(--raised); } }
 @media (max-width: 760px) { .pmenu-name, .pmenu-chev { display: none; } .pmenu-btn { padding: 4px; min-width: 44px; justify-content: center; } }
-.user-row { gap: var(--s3); } .user-row > div { flex: 1; min-width: 0; }
+.user-cell { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.user-who { display: grid; min-width: 0; }
+.user-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); }
 .user-manage .btn { white-space: normal; } /* long buttons wrap, so the dialog does not get wider than a 320 px screen */
-.user-row .profile-name, .tok-item > span { overflow-wrap: anywhere; } /* a name of the maximum length does not widen the page on phones */
+.user-part { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
+.user-manage .set-row > .btn { flex: none; }
+@media (max-width: 480px) { .user-manage .set-row { flex-direction: column; align-items: stretch; gap: var(--s2); } }
+.tok-item > span { overflow-wrap: anywhere; } /* a name of the maximum length does not widen the page on phones */
 
 /* Consistent skeleton: outside a card/dialog it is shown as a card of its own, the same as the content that is about to arrive */
 .sk-wrap { padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); min-height: 160px; }
@@ -1679,11 +1684,6 @@ html { text-size-adjust: 100%; }
 }
 .chip.chip-short { white-space: nowrap; } /* "Not installed" in a narrow column must not become two lines */
 @media (max-width: 374.98px) { .row:not(.inv-acts) > .btn { white-space: normal; } }
-/* Phones: next to the avatar and button, the account text had only ~110 px left and its chips overflowed; the button moves below the text, aligned with it. */
-@media (max-width: 480px) {
-  .user-row > div { flex: 1 1 calc(100% - 44px - var(--s3)); }
-  .user-row > .btn { margin-left: calc(44px + var(--s3)); }
-}
 /* Tables that scroll sideways on phones: the caption on the second line of a cell must not shrink to one word per line. */
 @media (max-width: 760px) { .tbl:not(.tbl-stack, .lv-table, .app-table) td > .small.block { min-width: 16ch; } .tbl:not(.tbl-stack, .lv-table, .app-table) .chip { white-space: nowrap; } }
 /* Phones: the badge number sits on the button corner; next to the icon it widened the top bar by 14 px, until the avatar touched the screen edge at 320 px. */

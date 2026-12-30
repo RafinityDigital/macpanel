@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { Lock, UserPlus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Lock, Plus, UserPlus } from "lucide-react";
 import { errText, fmtTime, get, getRole, post } from "../api";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, Tag, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
 import { SecretDialog } from "./DbUsers";
 import { Avatar } from "../features/profile/avatar";
 import { ActionNote } from "../features/ui/ActionNote";
@@ -58,48 +58,64 @@ function Accounts() {
         desc={t("settings.users.desc")}
         action={
           <button className="btn btn-primary" onClick={() => setAdding(true)}>
+            <Plus size={18} aria-hidden="true" />
             {t("settings.users.add")}
           </button>
         }
       />
-      <Card title={t("settings.users.list")}>
+      <Card>
         <ActionNote note={note ? { tone: "ok", text: note } : null} />
         <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && list.length === 0} emptyState={{ kind: "start", icon: UserPlus, title: t("empty.users.t"), desc: t("empty.users.d"), action: { label: t("settings.users.add"), icon: UserPlus, onClick: () => setAdding(true) } }} onRetry={q.reload}>
-          <ul className="list">
-            {list.map((u) => (
-              <li key={u.name} className="list-row user-row">
-                <Avatar name={u.name} display={u.display_name} avatar={u.avatar} size={44} />
-                <div>
-                  {u.display_name && <p className="profile-name">{u.display_name}</p>}
-                  <p className="mono">
-                    @{u.name}
-                    {u.self ? t("settings.users.you") : ""}
-                  </p>
-                  <p className="small muted">{t("settings.users.created", { time: fmtTime(u.created) })}</p>
-                  <p className="small muted user-activity">
-                    {u.last_login ? t("settings.users.lastLogin", { time: fmtTime(u.last_login) }) : t("settings.users.neverLogin")}
-                    {!!u.sessions && <> · {t("settings.users.sessions", { n: u.sessions })}</>}
-                  </p>
-                  {u.access && <p className="small muted wrap-any">{[...u.access.sites, ...u.access.dbs].join(", ") || t("settings.users.op.nothing")}</p>}
-                  <div className="row" style={{ flexWrap: "wrap" }}>
-                    <Tag>{t(u.role === "admin" ? "role.admin" : u.role === "operator" ? "role.operator" : "role.viewer")}</Tag>
-                    <Chip tone={u.totp_on ? "ok" : "warn"}>{u.totp_on ? t("settings.users.2faOn") : t("settings.users.2faOff")}</Chip>
-                    {u.disabled && <Chip tone="bad">{t("settings.disabled")}</Chip>}
-                    {u.must_change && <Chip tone="warn">{t("settings.users.mustChange")}</Chip>}
-                  </div>
-                </div>
-                {u.self ? (
-                  <a className="btn" href="#/profil">
-                    {t("profile.mine")}<span className="sr">{t("settings.users.mineSr")}</span>
-                  </a>
-                ) : (
-                  <button className="btn" onClick={() => setSel(u)}>
-                    {t("settings.users.manage")}<span className="sr"> {u.name}</span>
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="tbl-wrap">
+            <table className="tbl tbl-stack user-tbl">
+              <caption className="sr">{t("settings.users.list")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("settings.users.col.user")}</th>
+                  <th scope="col">{t("settings.users.role")}</th>
+                  <th scope="col">{t("apps.col.status")}</th>
+                  <th scope="col">2FA</th>
+                  <th scope="col">{t("settings.users.col.last")}</th>
+                  <th scope="col"><span className="sr">{t("dev.col.actions")}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((u) => (
+                  <tr key={u.name} className={u.disabled ? "row-off" : ""}>
+                    <th scope="row">
+                      <span className="user-cell">
+                        <Avatar name={u.name} display={u.display_name} avatar={u.avatar} />
+                        <span className="user-who">
+                          <span className="user-name"><span className="wrap-any">{u.display_name || u.name}</span>{u.self && <Chip tone="info">{t("settings.users.you")}</Chip>}</span>
+                          {u.display_name && <span className="small muted mono wrap-any">@{u.name}</span>}
+                        </span>
+                      </span>
+                    </th>
+                    <td data-label={t("settings.users.role")}>
+                      {t(roleName(u.role))}
+                      {u.access && <span className="small muted block" title={[...u.access.sites, ...u.access.dbs].join(", ")}>{owned(u.access, t)}</span>}
+                    </td>
+                    <td data-label={t("apps.col.status")}>
+                      {u.disabled ? <Chip tone="bad">{t("settings.disabled")}</Chip> : u.must_change ? <Chip tone="warn">{t("settings.users.mustChange")}</Chip> : <Chip tone="ok">{t("settings.users.active")}</Chip>}
+                    </td>
+                    <td data-label="2FA"><Chip tone={u.totp_on ? "ok" : "warn"}>{t(u.totp_on ? "settings.users.on" : "settings.users.off")}</Chip></td>
+                    <td data-label={t("settings.users.col.last")} className="user-activity">
+                      {u.last_login ? fmtTime(u.last_login) : t("settings.users.neverLogin")}
+                      {!!u.sessions && <span className="small muted block">{t("settings.users.sessions", { n: u.sessions })}</span>}
+                    </td>
+                    <td className="cell-end">
+                      {u.self ? (
+                        <a className="btn btn-sm" href="#/profil">{t("profile.mine")}<span className="sr">{t("settings.users.mineSr")}</span></a>
+                      ) : (
+                        <button className="btn btn-sm" onClick={() => setSel(u)}>{t("settings.users.manage")}<span className="sr"> {u.name}</span></button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted">{t("settings.users.note")}</p>
         </State>
       </Card>
       {adding && (
@@ -129,6 +145,12 @@ function Accounts() {
     </>
   );
 }
+
+const roleName = (role: string) => (role === "admin" ? "role.admin" : role === "operator" ? "role.operator" : "role.viewer");
+
+/** What an operator may manage, short enough for a table cell; the names are in its title. */
+const owned = (a: Access, t: ReturnType<typeof useT>) =>
+  [a.sites.length ? t("settings.users.op.nSites", { n: a.sites.length }) : t("settings.users.op.nothing"), ...(a.dbs.length ? [t("settings.users.op.nDbs", { n: a.dbs.length })] : [])].join(", ");
 
 function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { name: string; temp_password?: string }) => void }) {
   const t = useT();
@@ -206,44 +228,47 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
   return (
     <Modal title={t("settings.users.manageTitle", { name: acc.name })} onClose={onClose}>
       <div className="stack user-manage">
+        <p className="small muted">{t("settings.users.created", { time: fmtTime(acc.created) })}</p>
         {err && <Alert>{err}</Alert>}
-        <Field label={t("settings.users.role")} hint={t("settings.users.roleHint2")}>
+        <Field label={t("settings.users.role")} hint={t(role === "operator" ? "settings.users.op.hint" : role === "admin" ? "settings.users.adminHint" : "settings.users.roleHint")}>
           {(id, dd) => (
-            <div className="row">
-              <select id={id} aria-describedby={dd} value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="viewer">{t("role.viewer")}</option>
-                <option value="operator">{t("role.operator")}</option>
-                <option value="admin">{t("role.admin")}</option>
-              </select>
-              <button className="btn" disabled={busy || same || (role === "operator" && access.sites.length === 0)} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
-                {t("settings.users.saveRole")}
-              </button>
-            </div>
+            <select id={id} aria-describedby={dd} value={role} onChange={(e) => setRole(e.target.value)}>
+              <option value="viewer">{t("role.viewer")}</option>
+              <option value="operator">{t("role.operator")}</option>
+              <option value="admin">{t("role.admin")}</option>
+            </select>
           )}
         </Field>
         {role === "operator" && <AccessPicker value={access} onChange={setAccess} />}
-        <div className="stack">
-          <button className="btn" disabled={busy} onClick={() => run(async () => { await post(`${base}/${acc.disabled ? "enable" : "disable"}`, {}); onChanged(t(acc.disabled ? "settings.users.nowEnabled" : "settings.users.nowDisabled", { name: acc.name })); })}>
-            {acc.disabled ? t("settings.users.enableAcc") : t("settings.users.disableAcc")}
-          </button>
-          <ResetPassword busy={busy} run={run} base={base} acc={acc} onChanged={onChanged} />
-          {!acc.totp_on && <p className="small muted">{t("settings.users.2faOffNote")}</p>}
-          {acc.totp_on && !off.open && <button className="btn" ref={off.back ? focusIn : undefined} disabled={busy} onClick={off.show}>{t("settings.users.2faOffBtn")}</button>}
-          {acc.totp_on && off.open && (
-            <div className="stack sched" ref={focusIn} tabIndex={-1}>
-              <p>{t("settings.users.2faOffBody", { name: acc.name })}</p>
-              <div className="row-end">
-                <button className="btn" onClick={off.hide}>{t("common.cancel")}</button>
-                <button className="btn btn-danger" disabled={busy} onClick={() => run(async () => { await post(`${base}/2fa-off`, {}); onChanged(t("settings.users.2faOffDone", { name: acc.name })); })}>
-                  {t("settings.users.2faOffGo")}
-                </button>
-              </div>
-            </div>
-          )}
-          <button className="btn btn-danger-ghost" disabled={busy} onClick={() => setDel(true)}>
-            {t("settings.users.delete")}
+        <div className="set-row">
+          <p className="small muted">{t("settings.users.roleHint2")}</p>
+          <button className="btn btn-primary" disabled={busy || same || (role === "operator" && access.sites.length === 0)} onClick={() => run(async () => { await post(`${base}/role`, roleBody(role, access)); onChanged(t("settings.users.roleChanged", { name: acc.name })); })}>
+            {t("settings.users.saveRole")}
           </button>
         </div>
+        <ResetPassword busy={busy} run={run} base={base} acc={acc} onChanged={onChanged} />
+        <Part title="2FA" desc={t(acc.totp_on ? "settings.users.2faOnNote" : "settings.users.2faOffNote")}>
+          {acc.totp_on && !off.open && <button className="btn" ref={off.back ? focusIn : undefined} disabled={busy} onClick={off.show}>{t("settings.users.2faOffGo")}</button>}
+        </Part>
+        {acc.totp_on && off.open && (
+          <div className="stack sched" ref={focusIn} tabIndex={-1}>
+            <p>{t("settings.users.2faOffBody", { name: acc.name })}</p>
+            <div className="row-end">
+              <button className="btn" onClick={off.hide}>{t("common.cancel")}</button>
+              <button className="btn btn-danger" disabled={busy} onClick={() => run(async () => { await post(`${base}/2fa-off`, {}); onChanged(t("settings.users.2faOffDone", { name: acc.name })); })}>
+                {t("settings.users.2faOffGo")}
+              </button>
+            </div>
+          </div>
+        )}
+        <Part title={t("settings.users.access")} desc={t(acc.disabled ? "settings.users.enableNote" : "settings.users.disableNote")}>
+          <button className="btn" disabled={busy} onClick={() => run(async () => { await post(`${base}/${acc.disabled ? "enable" : "disable"}`, {}); onChanged(t(acc.disabled ? "settings.users.nowEnabled" : "settings.users.nowDisabled", { name: acc.name })); })}>
+            {t(acc.disabled ? "settings.users.enableAcc" : "settings.users.disableAcc")}
+          </button>
+        </Part>
+        <Part title={t("settings.users.delete")} desc={t("settings.users.deleteBody")}>
+          <button className="btn btn-danger-ghost" disabled={busy} onClick={() => setDel(true)}>{t("settings.users.delete")}</button>
+        </Part>
       </div>
       {del && (
         <ConfirmDialog
@@ -260,6 +285,19 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
         />
       )}
     </Modal>
+  );
+}
+
+/** One thing that can be done with an account: what it means on the left, its button on the right. */
+function Part({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
+  return (
+    <div className="set-row user-part">
+      <div>
+        <h3 className="h3">{title}</h3>
+        <p className="small muted">{desc}</p>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -289,7 +327,12 @@ function ResetPassword({ busy, run, base, acc, onChanged }: { busy: boolean; run
   const t = useT();
   const step = useStep();
   const [pw, setPw] = useState("");
-  if (!step.open) return <button className="btn" ref={step.back ? focusIn : undefined} disabled={busy} onClick={step.show}>{t("settings.users.reset")}</button>;
+  if (!step.open)
+    return (
+      <Part title={t("settings.users.pw")} desc={t("settings.users.pwNote")}>
+        <button className="btn" ref={step.back ? focusIn : undefined} disabled={busy} onClick={step.show}>{t("settings.users.reset")}</button>
+      </Part>
+    );
   return (
     <div className="stack sched" ref={focusIn} tabIndex={-1}>
       <PasswordField value={pw} onChange={setPw} label={t("settings.users.tempOptNew")} />
