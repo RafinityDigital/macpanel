@@ -188,6 +188,11 @@ def add_site(name, c):
             cmd += ["--spa"] if spa and c["kind"] == "static" else []
         if stream([*cmd, "--rules", f.name]):
             raise Stop("alamat salinan tidak bisa dipasang")
+    try:
+        if waf.follow_public(c["parent"], name):
+            print(f"OK: alamat publik {name} meminta kata sandi")
+    except (waf.Problem, OSError) as e:
+        raise Stop(f"kata sandi alamat publik situs induk tidak bisa disalin: {e}") from e
 
 
 # ---------------------------------------------------------------- create
@@ -609,7 +614,8 @@ def last_opened(name):
         return 0
     for x in reversed(lines):
         m = re.search(r"\[(\d{2}/\w{3}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4})\]", x)
-        if m and PROBE not in x:
+        own = PROBE in x and x.startswith(("127.0.0.1 ", "::1 "))  # anybody else can use that browser name too
+        if m and not own:
             with contextlib.suppress(ValueError):
                 return int(time.mktime(time.strptime(m.group(1)[:20], "%d/%b/%Y:%H:%M:%S")))
     return 0

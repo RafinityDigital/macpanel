@@ -16,7 +16,7 @@ from test_dbswitch_interrupted import CASES, World
 CLIENT = """#!/bin/bash
 # klien dan mysqldump tiruan: port 1 = sumber (berisi), port 2 = tujuan (kosong sampai dimuat)
 sql=""; out=""; port=""
-while [ $# -gt 0 ]; do case "$1" in -P*) port="${1#-P}";; -e) sql="$2"; shift;; --result-file=*) out="${1#*=}";; esac; shift; done
+while [ $# -gt 0 ]; do case "$1" in -P*) port="${1#-P}";; --raw) sql="$(cat)";; --result-file=*) out="${1#*=}";; esac; shift; done
 case "$(basename "$0")" in
 *dump) if [ -n "$out" ]; then cat "$BOX/dump" > "$out"; else cat "$BOX/dump"; fi; exit 0;;
 esac

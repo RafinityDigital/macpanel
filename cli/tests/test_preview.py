@@ -228,6 +228,21 @@ def test_the_password_and_access_list_of_the_parent_come_along(kit):
     assert kit.traces(name) == [] and auth.exists()
 
 
+def test_the_password_of_the_public_address_comes_along(kit):
+    work = kit.parent({"index.php": INDEX})
+    kit.branch(work, "b", {"index.php": NEXT})
+    auth = kit.ops / "nginx/auth/toko.htpasswd"
+    auth.parent.mkdir()
+    auth.write_text("budi:$apr1$x$y\n")
+    kit.ok("public", "auth", "toko", "on")
+    name = create(kit, "b")
+    mine, guard = kit.ops / f"nginx/auth/{name}.htpasswd", kit.ops / "nginx/guard/guard.json"
+    assert json.loads(guard.read_text())["public"][name]["auth"] is True
+    assert mine.read_text() == auth.read_text() and mine.stat().st_mode & 0o777 == 0o600 and "auth_basic" not in (kit.sites / f"{name}.conf").read_text()
+    kit.ok("preview", "remove", name)
+    assert kit.traces(name) == [] and auth.exists() and set(json.loads(guard.read_text())["public"]) == {"toko"}
+
+
 def test_a_rule_that_does_nothing_in_the_parent_opens_nothing_in_the_copy(kit):
     work = kit.parent({"index.php": INDEX})
     kit.branch(work, "b", {"index.php": NEXT})

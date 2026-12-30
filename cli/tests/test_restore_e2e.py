@@ -238,6 +238,8 @@ def old_mac(box):
     lock = f"    include {a.root}/server/nginx/snippets/tailnet_only.conf;\n"
     assert lock in conf.read_text()
     conf.write_text(conf.read_text().replace(lock, f'{lock}    auth_basic "Terbatas";\n    auth_basic_user_file {auth};\n'))
+    (auth.parent / "toko.htpasswd").write_text("klien:{PLAIN}sandi-uji\n")
+    a.lab("public", "auth", "toko", "on")
     keyfile = subprocess.run([str(BREW / "bin/age-keygen")], capture_output=True, text=True, check=True).stdout
     (a.cred / "backup-dest.conf").write_text(f"BACKUP_DIR=\nOFFSITE_DIR=\nAGE_RECIPIENT={keyfile.split('public key: ')[1].split()[0]}\n")
     out = a.run("/bin/bash", a.scripts / "backup.sh", BACKUP_FORCE="1").stdout
@@ -304,6 +306,10 @@ def test_moving_to_a_new_mac_with_another_home_and_domain(box):
     assert "401" in b.get("tertutup", header=True) and "401" in b.get("cabang.tertutup", header=True)
     assert b.get("tertutup", user="tamu:sandi-uji") == "isi tertutup"
     assert (b.root / "server/nginx/auth/tertutup.htpasswd").stat().st_mode & 0o777 == 0o600
+    # only the public address of this one asked for a password: it will again, and the site itself still does not
+    asks = json.loads((b.root / "server/nginx/guard/guard.json").read_text())["public"]
+    assert {n for n, v in asks.items() if v["auth"]} == {"toko"} and (b.root / "server/nginx/auth/toko.htpasswd").read_text() == "klien:{PLAIN}sandi-uji\n"
+    assert any("alamat publiknya meminta kata sandi" in n["text"] for n in res["toko"]["notes"]), res["toko"]
     # what already existed is untouched
     assert (www / "bentrok/index.html").read_text() == "milik Mac baru" and not (b.root / "server/nginx/sites/bentrok.conf").exists()
     assert sw.my_cli(box.db, "SELECT x FROM arsip.asli").stdout.strip() == "9"

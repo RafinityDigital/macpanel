@@ -336,6 +336,8 @@ def firewall(machine, session, api, password):
     session.must("POST", "/api/auth/stepup", {"password": password})
     session.must("POST", "/api/traffic/storage", {"keep": 90, "raw": 14})
     check(session.must("GET", "/api/traffic/storage")["keep"] == 90, "the logs are kept longer")
+    tried = session.must("POST", "/api/sites/stays/waf/test")
+    check(tried["ok"] and tried["checks"] and {c["result"] for c in tried["checks"]} == {"stopped"}, f"the examples of attacks are all stopped ({tried['checks']})")
     session.must("POST", "/api/traffic/clear", {"site": "stays"})
     check(api.must("GET", "/api/sites/stays/traffic?days=1")["requests"] == 0, "the visits of one site are deleted")
     check(NONCE in machine.page("stays"), "and the site still answers")
@@ -554,6 +556,44 @@ def care(session, api, password, php):
     shutil.rmtree(d)
 
 
+def guarded(session, port):
+    """What stands between a visitor from the internet and an open site: the password, the automatic blocking and the maintenance page of the emergency mode."""
+
+    def visit(path="/", ip="203.0.113.50", login=""):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            c.request("GET", path, headers={"CF-Connecting-IP": ip, "X-Forwarded-Proto": "https", **({"Authorization": "Basic " + base64.b64encode(login.encode()).decode()} if login else {})})
+            r = c.getresponse()
+            return r.status, r.read().decode(errors="replace")
+        finally:
+            c.close()
+
+    at_home = lambda: NONCE in session.machine.page("shown")  # noqa: E731
+    secret = secrets.token_hex(8)
+    session.refused(422, "POST", "/api/sites/shown/public/auth", {"on": True}, "a password at the public address needs somebody who knows one")
+    session.must("POST", "/api/sites/shown/auth/users", {"user": "guest", "password": secret})
+    session.must("POST", "/api/sites/shown/public/auth", {"on": True})
+    wait_for(lambda: visit()[0] == 401, "the public address asks for a password")
+    check(NONCE in visit(login=f"guest:{secret}")[1] and at_home(), "it opens with the password, and the address in the home network does not ask")
+    session.must("POST", "/api/sites/shown/public/auth", {"on": False})
+    wait_for(lambda: visit()[0] == 200, "without it everybody gets in again")
+
+    banned = lambda: [b["ip"] for b in session.must("GET", "/api/waf")["auto"]["bans"]]  # noqa: E731
+    for i in range(25):
+        visit(f"/shop{i}/.env")
+    wait_for(lambda: banned() == ["203.0.113.50"], "whoever keeps attacking is blocked without anybody doing something", 60)
+    check(visit()[0] == 403 and visit(ip="203.0.113.51")[0] == 200 and at_home(), "that address gets nothing any more, the others do")
+    session.must("POST", "/api/waf/auto/release", {"ip": "203.0.113.50", "then": ""})
+    wait_for(lambda: visit()[0] == 200 and not banned(), "a mistake can be undone")
+    kinds = [e["kind"] for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.50"]
+    check(len(kinds) == 2, f"the history has both ({kinds})")
+
+    session.must("POST", "/api/public/emergency", {"level": "maint"})
+    check(visit()[0] == 503 and at_home(), "in the emergency mode visitors get the maintenance page, the home network the site")
+    session.must("POST", "/api/public/emergency", {"level": "off"})
+    wait_for(lambda: visit()[0] == 200, "and it is over at once")
+
+
 def public(session, api, password):
     """A real Cloudflare tunnel: its time limit changes without a new address, and without a limit it comes back after a restart of the Mac."""
     print("== Public access", flush=True)
@@ -563,6 +603,10 @@ def public(session, api, password):
     d = folder("shown", "index.html", f"shown {NONCE}")
     api.must("POST", "/api/sites", {"name": "shown", "target": d})
     session.must("POST", "/api/auth/stepup", {"password": password})
+    Path(d, "backup.sql").write_text("-- made up")
+    found = {x["id"]: (x["level"], x["detail"]) for x in session.must("GET", "/api/sites/shown/public/check")["items"]}
+    check(found["files"] == ("bad", "backup.sql") and found["waf"] == ("warn", "log"), "the check before opening names the forgotten file and the WAF that only logs")
+    Path(d, "backup.sql").unlink()
     code, r = session("POST", "/api/sites/shown/public/on", {"ttl_min": 60, "ack": True})
     if "tidak mendapat alamat publik" in json.dumps(r, ensure_ascii=False):
         print("  --  Cloudflare gave no address, so the tunnel was not tested", flush=True)
@@ -579,12 +623,21 @@ def public(session, api, password):
         check(now()["url"] == first["url"] and now()["seconds_left"] > 7 * 3600, "more time, same address")
         session.must("POST", "/api/sites/shown/public/time", {"forever": True})
         check(now()["url"] == first["url"] and now()["forever"], "no time limit, same address")
+        guarded(session, port)
         # What a restart of the Mac does: the job gets a signal and is gone, the files stay.
         subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/com.macminiops.public.shown"], check=False)
         wait_for(lambda: not now()["active"], "the tunnel is gone, the site is still on the list")
         state.write_text(json.dumps({**json.loads(state.read_text()), "started": int(time.time()) - 3600}))
         subprocess.run(["macpanel", "public", "resume"], check=True)
         wait_for(lambda: now()["url"] not in ("", first["url"]), "it is back with a new address", 120)
+        second = now()["url"]
+        session.must("POST", "/api/public/emergency", {"level": "cut"})
+        check(not now()["active"] and session.must("GET", "/api/public/emergency")["level"] == "cut", "the emergency mode cuts the tunnel")
+        subprocess.run(["macpanel", "public", "resume"], check=False)
+        check(not now()["active"], "and nothing brings it back while it is on")
+        check(NONCE in session.machine.page("shown"), "the address in the home network still works")
+        session.must("POST", "/api/public/emergency", {"level": "off"})
+        wait_for(lambda: now()["url"] not in ("", second), "afterwards it comes back by itself", 120)
         session.must("POST", "/api/sites/shown/public/off")
         check(now() is None and not state.exists(), "closed for good")
     session.must("POST", "/api/sites/shown/remove", {"confirm": "shown"})

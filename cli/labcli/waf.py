@@ -1071,6 +1071,41 @@ def public_auth(a):
         print(f"OK: alamat publik {name} tidak lagi meminta kata sandi tambahan")
 
 
+def lock_public(name, users):
+    """The public address of a site that was just made from another one asks for a password, because the other one did. users: the text of that password file; without
+    it nobody gets in, which is better than everybody. Problem with the reason when it cannot be saved."""
+    f = public.auth_file(name)
+    conf = next((p.read_text(errors="replace") for x in ("", ".disabled") if (p := NG / f"sites/{name}.conf{x}").exists()), "")
+    if f"auth_basic_user_file {f};" not in conf:  # then it is the password of every address, and came along already
+        f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        f.unlink(missing_ok=True)
+        with os.fdopen(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as w:
+            w.write(users)
+    why = _choose(name, {"auth": True})
+    if why:
+        raise Problem(why)
+
+
+def follow_public(src, dst):
+    """Whether the public address of dst, made from src, now asks for the password that src asks for."""
+    if src not in public.locked_sites():
+        return False
+    try:
+        users = public.auth_file(src).read_text()
+    except (OSError, ValueError):
+        users = ""
+    lock_public(dst, users)
+    return True
+
+
+def asked_before(text):
+    """The sites whose public address asked for a password in a guard.json from a backup; None when that cannot be read."""
+    try:
+        return {n for n, v in json.loads(text).get("public", {}).items() if v.get("auth", False) is not False}
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        return None
+
+
 def for_public(name):
     """A site that can have a public address, or an end with the reason."""
     if name in public.DENY:

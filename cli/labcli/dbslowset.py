@@ -34,6 +34,8 @@ def _state(eng):
     }
     if d["why"] == "file":
         die(f"log query lambat {name} tidak bisa dibaca")
+    if d["why"] == "login":
+        die(f"{name} menolak kata sandi yang disimpan MacPanel. Simpan yang berlaku dengan: macpanel db login {eng}")
     if d["why"] == "rights":
         die(f"akun MacPanel di {name} bukan administrator" + (". Jadikan administrator dengan: macpanel db slow pgsql grant --yes" if eng == "pgsql" else ""))
     die(why.get(d["state"], f"query lambat {name} tidak bisa dibaca"))
@@ -151,7 +153,7 @@ def grant(yes):
         if state == "down":
             die("PostgreSQL sedang mati. Nyalakan dulu, lalu ulangi")
         if why == "login":
-            die("kata sandi akun MacPanel ditolak PostgreSQL, jadi yang perlu diperbaiki kata sandinya, bukan izinnya. Tidak ada yang diubah")
+            die("kata sandi akun MacPanel ditolak PostgreSQL, jadi yang perlu diperbaiki kata sandinya, bukan izinnya: macpanel db login pgsql. Tidak ada yang diubah")
         die(f"PostgreSQL tidak bisa ditanyai: {_refused(r)}. Tidak ada yang diubah")
     if mine[0]:
         print(done)
@@ -228,6 +230,7 @@ STATES = {
     "missing": "belum dipasang",
     "denied": "tidak ada izin membaca",
     "login": "kata sandi akun MacPanel ditolak",
+    "none": "MacPanel tidak menyimpan kata sandinya",
     "unsupported": "versi mesin ini tidak bisa mencatat query lambat",
     "off": "belum dicatat",
 }
@@ -239,6 +242,8 @@ HINTS = {
 
 def show(d):
     print(f"{dbver.LABEL[d['engine']]}: " + (STATES.get(d["why"]) or STATES.get(d["state"]) or f"query yang pernah lebih lama dari {_secs(d['threshold'] * 1000)}"))
+    if d["why"] == "login":
+        print(f"  Simpan kata sandi yang berlaku: macpanel db login {d['engine']}")
     if d["why"] == "rights" and d["engine"] == "pgsql":
         print("  Jadikan akun MacPanel administrator: macpanel db slow pgsql grant --yes")
     if d["can_on"]:

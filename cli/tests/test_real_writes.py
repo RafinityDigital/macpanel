@@ -39,3 +39,25 @@ def test_reading_real_folders_and_writing_elsewhere_stay_possible(tmp_path):
     (tmp_path / "Library/LaunchAgents").mkdir(parents=True)
     (tmp_path / "Library/LaunchAgents/x.plist").write_text("x")
     assert conftest._real_writes == []
+
+
+NGINX = "/opt/homebrew/bin/nginx"
+
+
+@pytest.mark.parametrize(
+    ("cmd", "found", "real"),
+    [
+        (["nginx", "-s", "reload"], NGINX, True),
+        ([NGINX, "-s", "stop"], NGINX, True),
+        (["nginx", "-t"], NGINX, False),
+        (["nginx", "-s", "stop", "-c", "/tmp/x/nginx.conf"], NGINX, False),
+        (["nginx", "-s", "reload"], "/tmp/x/bin/nginx", False),
+        (["nginx", "-s", "reload"], None, False),
+        (["redis-cli", "-s", "x"], "/opt/homebrew/bin/redis-cli", False),
+    ],
+)
+def test_the_nginx_of_this_mac_is_not_signalled(monkeypatch, cmd, found, real):
+    """Only the decision is tested: with a guard that does not work, trying it would reload the real one."""
+    monkeypatch.setattr(conftest.shutil, "which", lambda name, path=None: found)
+    monkeypatch.setattr(conftest.os.path, "realpath", lambda p: p)
+    assert conftest._signals_real_nginx(cmd, None) is real

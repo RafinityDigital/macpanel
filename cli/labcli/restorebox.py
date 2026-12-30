@@ -218,7 +218,7 @@ def root_check():
 
 def scan(folder):
     """One pass over developer.tar.gz: site configuration, the folders in wwwroot with their size and markers, task scripts. Writes nothing."""
-    out = dict(prefix="MacPanel", confs={}, apache={}, auth={}, tld="", scripts={}, plists={}, folders={})
+    out = dict(prefix="MacPanel", confs={}, apache={}, auth={}, guard="{}", tld="", scripts={}, plists={}, folders={})
     f = folder / "developer.tar.gz"
     if not f.is_file():
         return out
@@ -272,6 +272,8 @@ def _scan_one(out, tf, m, name, seen):
         out["apache"][base[:-5]] = _text(tf, m, 64 << 10)
     elif parts[1:3] == ["nginx", "auth"] and len(parts) == 4 and base.endswith(".htpasswd"):
         out["auth"][base[: -len(".htpasswd")]] = _text(tf, m, 64 << 10)
+    elif rel == "server/nginx/guard/guard.json":
+        out["guard"] = _text(tf, m, 8 << 20)
     elif rel == "server/tld":
         out["tld"] = (_text(tf, m, 100) or "").strip().lower()
     elif parts[1] == "tasks" and len(parts) == 3 and base.endswith(".sh"):

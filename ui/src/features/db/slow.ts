@@ -22,8 +22,8 @@ export interface SlowQuery {
 export interface SlowList {
   engine: Engine;
   state: "on" | "off" | "down" | "missing" | "denied" | "unsupported";
-  /** login: the password or the account was refused. rights: the account may sign in, but not read this. */
-  why: "" | "own" | "login" | "rights" | "file";
+  /** login: the password or the account was refused. none: the panel has no password for it. rights: the account may sign in, but not read this. */
+  why: "" | "own" | "login" | "none" | "rights" | "file";
   /** slow: only the runs above the limit are counted. all: every run of a query that was above it once. */
   counts: "slow" | "all";
   threshold: number;

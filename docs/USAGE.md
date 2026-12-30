@@ -425,6 +425,7 @@ Nyalakan **Minta kata sandi di alamat publik** bila situsnya hanya untuk orang t
 - Bila belum ada pengguna, isi satu di tempat itu juga. Kata sandinya langsung diminta begitu pengguna disimpan. Penggunanya sama dengan yang ada di tab **Akses**.
 - Layanan luar yang memanggil situs ini, misalnya webhook pembayaran, ikut diminta kata sandi. Jangan nyalakan untuk situs yang menerima panggilan seperti itu.
 - Selama menyala, alamat publiknya selalu memakai https.
+- Pilihan ini dan penggunanya ikut terbawa ke situs hasil kloning, salinan uji, dan situs yang dipulihkan dari backup.
 - Situs yang sudah dikunci di tab **Akses** meminta kata sandi di semua alamat, jadi sakelar ini tidak diperlukan.
 
 ### Alamat sementara
@@ -594,10 +595,11 @@ Tanda **Mungkin butuh indeks** muncul bila sebuah query membaca jauh lebih banya
 
 Bila daftarnya tidak bisa dibaca, kartu ini menyebut sebabnya:
 
-- **Kata sandi ditolak**: kata sandi administrator mungkin diganti di luar panel. Samakan isinya di berkas `~/.config/macminiops/db.env`, lalu muat ulang halaman.
+- **Kata sandi ditolak**: kata sandi administrator mungkin diganti di luar panel. Isi kata sandi yang berlaku sekarang di kartu itu (`root` untuk MariaDB dan MySQL, `dev` untuk PostgreSQL), lalu tekan **Coba dan simpan**. Panel mencobanya dulu ke server dan hanya menyimpannya bila diterima. Kata sandi di server tidak diubah. Setelah lima kali salah, isian untuk mesin itu ditutup selama 15 menit.
+- **Panel tidak menyimpan kata sandinya**: mesin itu tidak dipasang lewat panel, atau catatannya hilang. Bila Anda punya backup rahasia, pulihkan berkas `db.env` dari sana.
 - **Akun panel belum boleh membaca query**: kata sandinya benar, tetapi izin akunnya kurang. Untuk PostgreSQL, tekan **Beri izin**: akun panel menjadi administrator PostgreSQL, sama seperti di pemasangan MacPanel yang baru. PostgreSQL tidak dimulai ulang. Untuk MariaDB dan MySQL, kembalikan hak penuh akun root.
 
-Dari Terminal: `macpanel db slow mariadb` (juga `mysql`, `pgsql`), lalu `on`, `off`, atau `clear` di belakangnya.
+Dari Terminal: `macpanel db slow mariadb` (juga `mysql`, `pgsql`), lalu `on`, `off`, atau `clear` di belakangnya. Untuk kata sandi yang ditolak: `macpanel db login mariadb`.
 
 ## Pengaturan server
 Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, `long_query_time`) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis. Bila server itu sedang Anda hentikan, nilainya disimpan dan baru berlaku saat dinyalakan.
@@ -1718,6 +1720,7 @@ macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-st
 macpanel db user passwd|remove <db> <user> [--engine ...]
 macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
+macpanel db login mariadb|mysql|pgsql [--password-stdin]   # simpan kata sandi administrator yang diganti di luar panel; dicoba dulu, server tidak diubah
 macpanel db slow mariadb|mysql|pgsql [--json]           # query paling lambat, nilainya disamarkan
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # pencatatan; --yes bila perlu mulai ulang atau daftar dihapus
 macpanel db slow pgsql grant --yes                      # jadikan akun panel administrator PostgreSQL, supaya daftarnya terbaca
@@ -1726,7 +1729,7 @@ macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
 macpanel redis password status|enable|disable
 ```
-Kata sandi pilihan sendiri dibaca dari stdin (`--password-stdin`), tidak pernah lewat argumen. Tanpa itu, kata sandi acak dibuat dan dicetak sekali. Bawaan `--engine` adalah `mariadb`. Port: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
+Kata sandi pilihan sendiri dibaca dari stdin (`--password-stdin`), tidak pernah lewat argumen. Tanpa itu, kata sandi acak dibuat dan dicetak sekali; `db login` menanyakannya di Terminal. Bawaan `--engine` adalah `mariadb`. Port: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
 ### Pindah versi mesin
 ```
@@ -2067,6 +2070,9 @@ Akun dengan kata sandi sementara hanya dapat mengganti kata sandi dulu. Setelah 
 
 ## Kata sandi root database diganti tetapi aplikasi gagal terhubung
 Hanya klien yang memakai akun root yang terpengaruh. Perbarui koneksi di klien tersebut. Proyek memakai user sendiri dan tidak berubah.
+
+## Panel tidak bisa masuk ke database
+Kata sandi administratornya mungkin diganti di luar panel. Buka **Database**, kartu **Query lambat**, pilih mesinnya, isi kata sandi yang berlaku sekarang, lalu tekan **Coba dan simpan**. Dari Terminal: `macpanel db login mariadb` (juga `mysql`, `pgsql`). Kata sandi di server tidak diubah.
 
 ## Disk penuh
 **Sistem > Ruang disk** menunjukkan folder terbesar, termasuk VM Docker, dan yang aman dibersihkan lewat **Tinjau pembersihan**. Backup lama dibersihkan dari halaman Backup. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.

@@ -60,6 +60,9 @@ Akun dengan kata sandi sementara hanya dapat mengganti kata sandi dulu. Setelah 
 ## Kata sandi root database diganti tetapi aplikasi gagal terhubung
 Hanya klien yang memakai akun root yang terpengaruh. Perbarui koneksi di klien tersebut. Proyek memakai user sendiri dan tidak berubah.
 
+## Panel tidak bisa masuk ke database
+Kata sandi administratornya mungkin diganti di luar panel. Buka **Database**, kartu **Query lambat**, pilih mesinnya, isi kata sandi yang berlaku sekarang, lalu tekan **Coba dan simpan**. Dari Terminal: `macpanel db login mariadb` (juga `mysql`, `pgsql`). Kata sandi di server tidak diubah.
+
 ## Disk penuh
 **Sistem > Ruang disk** menunjukkan folder terbesar, termasuk VM Docker, dan yang aman dibersihkan lewat **Tinjau pembersihan**. Backup lama dibersihkan dari halaman Backup. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.
 

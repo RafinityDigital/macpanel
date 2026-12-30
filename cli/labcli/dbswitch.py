@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from labcli import dbver, pkglock
+from labcli.dbcore import lit
 
 SYS_MY = {"information_schema", "mysql", "performance_schema", "sys"}
 SYS_USERS = {"root", "mysql.sys", "mysql.session", "mysql.infoschema", "mariadb.sys", "PUBLIC"}
@@ -143,7 +144,8 @@ def my_env(i):
 
 def my_cli(i, sql, extra=(), check=True):
     c = i.bin + ("mariadb" if i.eng == "mariadb" else "mysql")
-    return sh([c, "-h127.0.0.1", f"-P{i.port}", "-uroot", "-N", "-B", "--raw", *extra, "-e", sql], my_env(i), check=check)
+    # through stdin (not -e): the arguments of a process can be read by every program on this Mac, and SQL can hold a password
+    return sh([c, "-h127.0.0.1", f"-P{i.port}", "-uroot", "-N", "-B", "--raw", *extra], my_env(i), inp=sql, check=check)
 
 
 def pg_env(i):
@@ -195,13 +197,14 @@ def init_start(i):
         time.sleep(1)
     else:
         raise SwitchError("server tujuan tidak siap dalam 120 detik")
+    pw = lit(i.eng, i.rootpw)
     setup = (
-        f"CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY '{i.rootpw}'; "
-        f"ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY '{i.rootpw}'; "  # mariadb-install-db already created it without a password
+        f"CREATE USER IF NOT EXISTS 'root'@'127.0.0.1' IDENTIFIED BY {pw}; "
+        f"ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY {pw}; "  # mariadb-install-db already created it without a password
         f"GRANT ALL ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; "
-        f"ALTER USER 'root'@'localhost' IDENTIFIED BY '{i.rootpw}'; FLUSH PRIVILEGES;"
+        f"ALTER USER 'root'@'localhost' IDENTIFIED BY {pw}; FLUSH PRIVILEGES;"
     )
-    sh([cli, "--no-defaults", f"--socket={i.sock}", "-uroot", "-e", setup])
+    sh([cli, "--no-defaults", f"--socket={i.sock}", "-uroot"], inp=setup)
 
 
 def stop(i):

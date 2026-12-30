@@ -210,6 +210,7 @@ export type PostPath =
   | `/api/db/${string}/${string}/restore`
   | `/api/db/${string}/${string}/upload`
   | `/api/dbcfg/${string}`
+  | `/api/dbroot/${string}/login`
   | `/api/dbroot/${string}/passwd`
   | "/api/deploy/host/accept"
   | "/api/deploy/host/check"
@@ -419,6 +420,7 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/db/{engine}/{name}/dbusers/{user}/passwd",
   "POST /api/db/{engine}/{name}/dbusers/{user}/privs",
   "POST /api/db/{engine}/{name}/dbusers/{user}/remove",
+  "POST /api/dbroot/{engine}/login",
   "POST /api/dbroot/{engine}/passwd",
   "POST /api/docker/location/forget-backup",
   "POST /api/docker/location/move",

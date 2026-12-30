@@ -16,7 +16,7 @@ from types import SimpleNamespace
 from labcli import db, dbver
 from labcli import dbswitch as sw
 from labcli.core import die
-from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, db_user, exists, is_my, my_run, pg_run, write_env_file
+from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, db_user, exists, is_my, lit, my_run, pg_run, write_env_file
 from labcli.dbswitch import SYS_MY
 from labcli.setup import SetupError, reason, t
 
@@ -269,8 +269,8 @@ def dump_parts(eng, f):
 
 def root_again(pw):
     """The root accounts of this machine, after the dump replaced the whole table of accounts. The old machine may not have had both of them."""
-    who = ("'root'@'127.0.0.1'", "'root'@'localhost'")
-    each = "".join(f"CREATE USER IF NOT EXISTS {u} IDENTIFIED BY '{pw}';\nGRANT ALL ON *.* TO {u} WITH GRANT OPTION;\nALTER USER {u} IDENTIFIED BY '{pw}';\n" for u in who)
+    who, pw = ("'root'@'127.0.0.1'", "'root'@'localhost'"), lit("mysql", pw)
+    each = "".join(f"CREATE USER IF NOT EXISTS {u} IDENTIFIED BY {pw};\nGRANT ALL ON *.* TO {u} WITH GRANT OPTION;\nALTER USER {u} IDENTIFIED BY {pw};\n" for u in who)
     return f"\nFLUSH PRIVILEGES;\n{each}FLUSH PRIVILEGES;\n"
 
 

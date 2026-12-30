@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from labcli import previewrec, servicekeys
+from labcli import previewrec, servicekeys, waf
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -427,6 +427,11 @@ def site_clone(a):
         if not is_apache and re.search(r"location ~ \\\.php\$ \{(?!\s*return 404)", conf):
             args.append("--wordpress")  # the source site runs all .php files, not only index.php
         need(lab(*args), "tambah situs")
+        try:
+            if waf.follow_public(src, dst):
+                say(f"OK: alamat publik {dst} meminta kata sandi")
+        except (waf.Problem, OSError) as e:
+            die(f"kata sandi alamat publik situs sumber tidak bisa disalin: {e}")
     guard = [what for pat, what in ((r"^\s*auth_basic\s+(?!off)", "kata sandi dasar"), (r"^\s*deny\s+all;", "batas IP")) if re.search(pat, conf, re.MULTILINE)]
     if guard:
         print(f"catatan: {' dan '.join(guard)} situs sumber TIDAK ikut disalin; atur lagi di tab Akses situs {dst}")
