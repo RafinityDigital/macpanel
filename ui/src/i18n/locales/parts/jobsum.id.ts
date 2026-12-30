@@ -129,6 +129,7 @@ const jobsum: Record<string, string> = {
   "jobsum.waf_removed": "{ip} dikeluarkan dari daftar",
   "jobsum.deploy_folders_left": "{names} tidak bisa dikembalikan; jalankan lagi langkah pemasangannya",
   "jobsum.deploy_not_back": "kode TIDAK dikembalikan: {why}",
+  "jobsum.deploy_still_down": "situs masih menjawab HTTP {code}, padahal sebelumnya {was}. Periksa log aplikasinya",
   "jobsum.deploy_back_files": "{site} kembali ke keadaan sebelum deploy itu",
   "jobsum.deploy_back": "{site} kembali ke {commit}",
   "jobsum.deploy_db_back": "database {name} kembali ke isi sebelum deploy itu",

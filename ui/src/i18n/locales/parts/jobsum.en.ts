@@ -129,6 +129,7 @@ const jobsum: Record<string, string> = {
   "jobsum.waf_removed": "{ip} removed from the list",
   "jobsum.deploy_folders_left": "{names} could not be put back; run their install steps again",
   "jobsum.deploy_not_back": "the code was NOT put back: {why}",
+  "jobsum.deploy_still_down": "the site still answers HTTP {code}, while it was {was} before. Check the log of the app",
   "jobsum.deploy_back_files": "{site} is back to how it was before that deploy",
   "jobsum.deploy_back": "{site} is back at {commit}",
   "jobsum.deploy_db_back": "database {name} is back to its contents of before that deploy",

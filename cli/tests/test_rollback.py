@@ -88,6 +88,23 @@ def test_a_site_that_stops_answering_counts_as_failed(app, capsys):
     assert app.state()[0] == "tiga", "it was broken before this deploy"
 
 
+def test_taken_back_is_only_said_to_be_fine_once_the_site_answers_again(app, capsys):
+    app.push("dua")
+    app.build = lambda: False
+    app.codes = [200, 502, 502, 200]
+    fail(app, app.run)
+    out = capsys.readouterr().out
+    assert not app.codes, "the app that was started again gets the time to come up"
+    assert "sudah kembali" in out and "PERINGATAN" not in out
+    app.codes = [200] + [502] * deployrun.TRIES
+    fail(app, app.run)
+    out = capsys.readouterr().out
+    assert "PERINGATAN: situs masih menjawab HTTP 502" in out and app.rows()[-1]["status"] == "undone"
+    app.codes = [502, 502]
+    fail(app, app.run)
+    assert app.codes == [502] and "PERINGATAN" not in capsys.readouterr().out, "it was broken before this deploy"
+
+
 def test_local_changes_survive_and_a_clash_changes_nothing(app, capsys):
     (app.d / "catatan.txt").write_text("milik saya")
     app.push("dua")

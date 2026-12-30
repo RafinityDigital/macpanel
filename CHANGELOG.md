@@ -21,6 +21,9 @@ What changed for people who use the panel, newest version first.
 - The collapsed sidebar shows icons only, and the name of a menu item appears when you point at it. The **Collapse** button is always in view, and so is the menu item of the page that is open.
 - The guide explains why menu bar notifications do not appear while the screen is shared.
 
+### Fixed
+- After a failed deploy is taken back, the panel now waits until the site answers again, and says so when it does not. The job used to end while the app was still starting.
+
 ### Security
 - The files `.macpanel.json` and `mise.toml` that come with a repository can no longer decide which command the panel runs for a Go, Python, or Next.js app.
 

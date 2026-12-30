@@ -21,6 +21,9 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 - Sidebar yang diciutkan sekarang hanya berisi ikon, dan nama menunya muncul saat disorot. Tombol **Ciutkan** selalu terlihat, dan menu halaman yang sedang dibuka selalu dibawa ke layar.
 - Panduan menjelaskan mengapa pemberitahuan menu bar tidak muncul selama layar dibagikan.
 
+### Diperbaiki
+- Sesudah deploy yang gagal dikembalikan, panel sekarang menunggu sampai situsnya menjawab lagi, dan memberi tahu bila tetap tidak menjawab. Dulu pekerjaannya selesai selagi aplikasinya masih dimulai ulang.
+
 ### Keamanan
 - Berkas `.macpanel.json` dan `mise.toml` yang datang bersama repositori tidak lagi bisa menentukan perintah yang dijalankan panel untuk aplikasi Go, Python, dan Next.js.
 

@@ -180,7 +180,8 @@ def go_back(site, d, v, runs, i):
     return ""
 
 
-def undo_failed(run):
+def undo_failed(run, was=0):
+    """was: what the site answered before this deploy."""
     print("== kembali ke versi sebelumnya ==", flush=True)
     why = go_back(run.site, run.d, run.v, run.runs, len(run.runs) - 1)
     if why:
@@ -193,20 +194,29 @@ def undo_failed(run):
     print("kode sudah kembali ke versi sebelum deploy ini", flush=True)
     if run.e["db"]:
         print("catatan: migrasinya mungkin sudah mengubah database. Database tidak ikut dikembalikan; kalau perlu, pakai Kembalikan database di riwayat deploy", flush=True)
+    now = broken(run.site, was)  # the old code was started again as well, and needs its moment
+    if now is not None:
+        print(f"PERINGATAN: situs masih menjawab HTTP {now}, padahal sebelumnya {was}. Periksa log aplikasinya", flush=True)
 
 
-def healthy(site, was):
-    """Whether a site that worked before still does. A site that already failed says nothing about this deploy."""
+def broken(site, was):
+    """What a site that worked before answers now that it does not, None when it does. A site that already failed says nothing about this deploy."""
     if not 200 <= was < 500:
-        return True
+        return None
     for i in range(TRIES):
         if i:
             time.sleep(PAUSE)
         now = answers(site)
         if 200 <= now < 500:
-            return True
-    print(f"situs menjawab HTTP {now} sesudah deploy, padahal sebelumnya {was}", flush=True)
-    return False
+            return None
+    return now
+
+
+def healthy(site, was):
+    now = broken(site, was)
+    if now is not None:
+        print(f"situs menjawab HTTP {now} sesudah deploy, padahal sebelumnya {was}", flush=True)
+    return now is None
 
 
 def run_cmd(a):
@@ -234,7 +244,7 @@ def run_cmd(a):
                 die("situs tidak menjawab dengan benar sesudah deploy")
         except BaseException:
             hold_signals()
-            undo_failed(run)
+            undo_failed(run, was)
             raise
         run.finish("ok")
     print("OK: deploy selesai")
