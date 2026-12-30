@@ -235,7 +235,9 @@ def test_an_error_page_of_the_site_wins_and_ours_fill_the_rest(web):
     assert "Situs ini sedang tidak menjawab" in web.get("blog.lab", "/mati").text
     waf.set_ip(SimpleNamespace(what="block", ip=OWNER, note="", site=None))
     f.write_text(f.read_text().replace("error_page 404 ", "error_page 403 404 503 "))
-    subprocess.run([NGINX, "-s", "reload", "-c", str(web.dir / "nginx.conf")], check=True, capture_output=True)
+    subprocess.run(
+        [NGINX, "-s", "reload", "-e", str(web.dir / "signal.log"), "-c", str(web.dir / "nginx.conf")], check=True, capture_output=True
+    )  # -e: otherwise this is noted in the log of the nginx of this Mac
     time.sleep(0.6)
     r = web.get("blog.lab")
     assert r.code == 403 and "MILIK SITUS" not in r.text, "someone who is blocked does not even get the page of the site: it can be the app"
