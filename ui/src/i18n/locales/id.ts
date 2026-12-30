@@ -33,6 +33,7 @@ const id: Record<string, string> = {
   "role.operator": "Operator",
   "nav.overview.group": "Gambaran",
   "nav.manage.group": "Kelola",
+  "nav.access.group": "Akses dan keamanan",
   "nav.system.group": "Sistem",
   "nav.overview": "Ringkasan",
   "nav.monitor": "Pantau",

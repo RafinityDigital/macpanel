@@ -15,14 +15,19 @@ describe("user guide", () => {
     expect(shape(read("en", chapter))).toEqual(shape(read("id", chapter)));
   });
 
-  it("the menu map names every menu of the panel, in the order of the menu", () => {
-    const items = [...readFileSync("src/App.tsx", "utf8").matchAll(/\{ id: "[a-z]+", tk: "(nav\.\w+)", icon:/g)].map((m) => m[1]);
+  it("the menu map names every menu of the panel, in its group and in the order of the menu", () => {
+    let group = "";
+    const items: [string, string][] = [];
+    for (const m of readFileSync("src/App.tsx", "utf8").matchAll(/\{ tk: "(nav\.\w+\.group)"|\{ id: "[a-z]+", tk: "(nav\.\w+)", icon:/g)) {
+      if (m[1]) group = m[1];
+      else items.push([group, m[2]]);
+    }
     expect(items.length).toBeGreaterThan(15);
     for (const lang of ["id", "en"] as const) {
       const msgs = LOCALES[lang].messages;
-      const groups = new Set(["overview", "manage", "system"].map((g) => msgs[`nav.${g}.group`]));
+      const groups = new Set(items.map(([g]) => msgs[g]));
       const rows = read(lang, "01-pengenalan.md").split("\n").map((l) => l.split("|").map((c) => c.trim())).filter((c) => c.length === 5 && groups.has(c[1]));
-      expect(rows.map((c) => c[2])).toEqual(items.map((k) => msgs[k]));
+      expect(rows.map((c) => [c[1], c[2]])).toEqual(items.map(([g, k]) => [msgs[g], msgs[k]]));
     }
   });
 });

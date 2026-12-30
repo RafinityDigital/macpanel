@@ -311,7 +311,8 @@ interface NavItem {
 const GROUPS: { tk: Key; items: NavItem[] }[] = [
   { tk: "nav.overview.group", items: [{ id: "ringkasan", tk: "nav.overview", icon: LayoutDashboard }, { id: "pantau", tk: "nav.monitor", icon: Activity }, { id: "analitik", tk: "nav.analytics", icon: ChartColumn }] },
   { tk: "nav.manage.group", items: [{ id: "website", tk: "nav.websites", icon: Globe }, { id: "aplikasi", tk: "nav.apps", icon: Server }, { id: "database", tk: "nav.databases", icon: Database }, { id: "runtime", tk: "nav.runtimes", icon: Boxes }, { id: "docker", tk: "nav.docker", icon: Container }, { id: "tugas", tk: "nav.tasks", icon: Timer }] },
-  { tk: "nav.system.group", items: [{ id: "sistem", tk: "nav.system", icon: ShieldCheck }, { id: "backup", tk: "nav.backup", icon: DatabaseBackup }, { id: "pembaruan", tk: "nav.updates", icon: Download }, { id: "aktivitas", tk: "nav.activity", icon: History }, { id: "pengaturan", tk: "nav.settings", icon: SettingsIcon }, { id: "keamanan", tk: "nav.security", icon: KeyRound }, { id: "waf", tk: "nav.waf", icon: ShieldAlert }, { id: "pengguna", tk: "nav.users", icon: UsersIcon }, { id: "dokumen", tk: "nav.docs", icon: BookOpen }] },
+  { tk: "nav.access.group", items: [{ id: "keamanan", tk: "nav.security", icon: KeyRound }, { id: "waf", tk: "nav.waf", icon: ShieldAlert }, { id: "pengguna", tk: "nav.users", icon: UsersIcon }, { id: "aktivitas", tk: "nav.activity", icon: History }] },
+  { tk: "nav.system.group", items: [{ id: "sistem", tk: "nav.system", icon: ShieldCheck }, { id: "backup", tk: "nav.backup", icon: DatabaseBackup }, { id: "pembaruan", tk: "nav.updates", icon: Download }, { id: "pengaturan", tk: "nav.settings", icon: SettingsIcon }, { id: "dokumen", tk: "nav.docs", icon: BookOpen }] },
 ];
 const ALL = [...GROUPS.flatMap((g) => g.items), { id: "profil" } as { id: string }];
 

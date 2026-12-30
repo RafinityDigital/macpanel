@@ -66,7 +66,7 @@ Pada login lengkap, centang **Percayai perangkat ini**. Perangkat itu lalu cukup
 - Risiko: orang yang memegang perangkat tepercaya sekaligus kata sandi dapat masuk tanpa kode 2FA sampai perangkat itu dicabut.
 
 ## Halaman Keamanan
-Menu **Keamanan** (grup Sistem) memuat empat kartu. Profil hanya menautkan ke sini.
+Menu **Keamanan** (grup Akses dan keamanan) memuat empat kartu. Profil hanya menautkan ke sini.
 
 **Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi, nama perangkat di Tailscale Anda bila dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini**; untuk mengakhirinya gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir, dan tercatat di Aktivitas.
 

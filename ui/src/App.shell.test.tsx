@@ -104,6 +104,19 @@ it("the lang attribute follows the stored language from the first screen on", as
   expect(document.documentElement.lang).toBe("en");
 });
 
+describe("Groups of the menu", () => {
+  const groups = () => [...document.querySelectorAll(".side-group")].map((g) => [g.querySelector(".side-label")!.textContent, ...[...g.querySelectorAll("li a")].map((a) => a.getAttribute("href")!.slice(2))].join(" "));
+  it("what decides who gets in is one group, and the upkeep of the Mac another", async () => {
+    await open("#/ringkasan");
+    expect(groups().slice(2)).toEqual(["Akses dan keamanan keamanan waf pengguna aktivitas", "Sistem sistem backup pembaruan pengaturan dokumen"]);
+  });
+  it("a read-only account keeps the group without the accounts", async () => {
+    routes["/api/me"] = { user: "dewi", role: "viewer", csrf: "x", lang: "id", must_change: false };
+    await open("#/ringkasan");
+    expect(groups()[2]).toBe("Akses dan keamanan keamanan waf aktivitas");
+  });
+});
+
 describe("Sidebar ciut", () => {
   const tip = () => document.querySelector(".side-tip")?.textContent ?? null;
   const link = (name: string) => screen.getByRole("link", { name });

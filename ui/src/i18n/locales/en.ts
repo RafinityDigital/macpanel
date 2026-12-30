@@ -32,6 +32,7 @@ const en: Record<string, string> = {
   "role.operator": "Operator",
   "nav.overview.group": "Overview",
   "nav.manage.group": "Manage",
+  "nav.access.group": "Access and security",
   "nav.system.group": "System",
   "nav.overview": "Overview",
   "nav.monitor": "Monitor",

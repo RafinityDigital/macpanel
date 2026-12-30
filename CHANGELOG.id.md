@@ -17,6 +17,7 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 - **Pengaturan** dibagi ke dalam lima tab: Umum, Domain, Notifikasi, Token API, dan Tentang. Tautan lama tetap membuka kartu yang sama.
 - WAF: **Daftar blokir**, **Pengunjung terbaru**, dan **Kejadian terbaru** menjadi tabel. Entri baru ditambahkan lewat tombol **Tambah ke daftar**.
 - Daftar database menampilkan ukuran di kolomnya sendiri. **Nyala otomatis** Docker menjadi sakelar, dan tombol container sama dengan halaman Aplikasi.
+- Menu **Keamanan**, **WAF**, **Pengguna**, dan **Aktivitas** pindah ke grup sendiri di sidebar, **Akses dan keamanan**. Alamat halamannya tidak berubah.
 - Sidebar yang diciutkan sekarang hanya berisi ikon, dan nama menunya muncul saat disorot. Tombol **Ciutkan** selalu terlihat, dan menu halaman yang sedang dibuka selalu dibawa ke layar.
 - Panduan menjelaskan mengapa pemberitahuan menu bar tidak muncul selama layar dibagikan.
 

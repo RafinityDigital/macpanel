@@ -17,6 +17,7 @@ What changed for people who use the panel, newest version first.
 - **Settings** has five tabs: General, Domains, Notifications, API tokens, and About. Older links still open the same card.
 - WAF: the **Block list**, **Recent visitors**, and **Latest events** are tables. A new entry is added with the **Add to the list** button.
 - The list of databases shows the size in a column of its own. **Start automatically** of Docker is a switch, and the buttons of a container are the same as on the Apps page.
+- **Security**, **WAF**, **Users**, and **Activity** have a group of their own in the sidebar, **Access and security**. The addresses of the pages do not change.
 - The collapsed sidebar shows icons only, and the name of a menu item appears when you point at it. The **Collapse** button is always in view, and so is the menu item of the page that is open.
 - The guide explains why menu bar notifications do not appear while the screen is shared.
 

@@ -66,7 +66,7 @@ On a full login, tick **Trust this device**. That device then only needs a usern
 - Risk: a person who holds a trusted device and the password can sign in without a 2FA code until that device is revoked.
 
 ## Security page
-The **Security** menu (System group) has four cards. Profile only links here.
+The **Security** menu (Access and security group) has four cards. Profile only links here.
 
 **Active sessions.** Every browser signed in to your account: browser and operating system, the Tailscale device name when it is known, IP, sign-in time, and last activity. The session you are using is marked **This device**; to end it, use **Sign out** in the profile menu. **Sign out** ends one other session, **Sign out all except this one** ends all of them. Both ask for your password again if you have not confirmed it in the last 15 minutes, and are recorded in Activity.
 

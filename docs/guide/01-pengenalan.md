@@ -28,14 +28,14 @@ Selama ada yang belum beres, kartu **Mulai di sini** di **Ringkasan**, di bawah 
 | Kelola | Runtime | Versi PHP, ekstensi, Node, Go, Python |
 | Kelola | Docker | Aplikasi siap pasang, container, proyek Compose, dan image (opsional, dipasang dari Aplikasi) |
 | Kelola | Worker dan cron | Proses latar dan tugas terjadwal |
+| Akses dan keamanan | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
+| Akses dan keamanan | WAF | Permintaan mencurigakan, daftar blokir, dan aturan per situs |
+| Akses dan keamanan | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
+| Akses dan keamanan | Aktivitas | Riwayat aksi |
 | Sistem | Sistem | Firewall dan port, proses, ruang disk, memori, paket Homebrew, DNS, Tailscale, proxy |
 | Sistem | Backup | Isi, jadwal, lokasi, uji pulih, daftar arsip, pembersihan, repo git yang belum terkirim, dan pulihkan dari backup (juga dari Mac lama) |
 | Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati); celah keamanan di paket proyek; masa dukungan versi yang terpasang |
-| Sistem | Aktivitas | Riwayat aksi |
 | Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel dan ringkasan mingguan, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
-| Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
-| Sistem | WAF | Permintaan mencurigakan, daftar blokir, dan aturan per situs |
-| Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
 
 Tombol **Ciutkan** di bawah menu menyisakan ikonnya saja, supaya halamannya lebih lega. Nama menu muncul saat ikonnya disorot. Pilihan ini diingat di browser itu.

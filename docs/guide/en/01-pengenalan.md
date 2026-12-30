@@ -28,14 +28,14 @@ While something is still open, the **Start here** card on the **Overview**, belo
 | Manage | Runtimes | PHP versions, extensions, Node, Go, Python |
 | Manage | Docker | Ready-to-install apps, containers, Compose projects, and images (optional, installed from Apps) |
 | Manage | Workers and cron | Background processes and scheduled tasks |
+| Access and security | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
+| Access and security | WAF | Suspicious requests, the block list, and the rules per site |
+| Access and security | Users | Panel accounts: add, role, disable, reset, delete (admin) |
+| Access and security | Activity | Action history |
 | System | System | Firewall and ports, processes, disk space, memory, Homebrew packages, DNS, Tailscale, proxy |
 | System | Backups | Contents, schedule, location, restore test, archive list, cleanup, git repositories with unsent commits, and restore from backup (also from an old Mac) |
 | System | Updates | New versions, runtimes, apps, tools, and libraries, with a plan before you confirm; automatic updates (off by default); security holes in project packages; support dates of installed versions |
-| System | Activity | Action history |
 | System | Settings | Panel name, local domain, appearance, phone notifications and the weekly summary, alert thresholds, API tokens, installation health, how to uninstall MacPanel |
-| System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
-| System | WAF | Suspicious requests, the block list, and the rules per site |
-| System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
 
 The **Collapse** button below the menu leaves only the icons, which gives the page more room. The name of a menu item appears when you point at its icon. That browser remembers the choice.
