@@ -32,7 +32,7 @@ core.BREW = core.MISE = str(KIT / "brew/bin/no-brew")
 if OPT.get("mise"):
     core.MISE = "/opt/homebrew/bin/mise"
 
-from labcli import cli, dbcore, deployrun, gitrepo, nginx, phpenv, previewbox, previewenv, previewrec, public, worker  # noqa: E402
+from labcli import appsetup, cli, dbcore, deployrun, gitrepo, nginx, phpenv, previewbox, previewenv, previewrec, projects, public, worker  # noqa: E402
 
 previewbox.RUN = KIT / "r"
 nginx.CERTS = KIT / "brew/etc/nginx/certs"
@@ -49,6 +49,7 @@ if OPT.get("probe_ok"):  # as if macOS did not hold the box
 if OPT.get("hour"):  # a shorter hour
     previewrec.NET["1h"] = OPT["hour"]
 
+projects.PORTS = range(OPT["apps_from"], 4000)  # tests that run at the same time do not see each other's locks: those are in the fake home
 JOBS = KIT / "jobs"
 CLIENTS = ("mysql", "mysqldump", "mariadb", "mariadb-dump", "psql", "pg_dump", "pg_dumpall", "pg_restore")
 
@@ -85,12 +86,17 @@ def launchctl(*a):
         env = {**d["EnvironmentVariables"], "PREVIEW_KIT": str(KIT)}
         loop = 'while :; do "$@"; [ $? = 0 ] && exit; sleep 0.3; done'
         with open(d["StandardOutPath"], "a") as out:
-            p = subprocess.Popen(["/bin/bash", "-c", loop, "job", *d["ProgramArguments"]], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
+            p = subprocess.Popen(
+                ["/bin/bash", "-c", loop, "job", *d["ProgramArguments"]], env=env, cwd=d.get("WorkingDirectory"), stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True
+            )
         f.write_text(str(p.pid))
         return done(0)
     if not f.exists():
         return done(113)
     pid = int(f.read_text())
+    if a[0] == "print":  # the process of launchd is the program itself, not the loop around it
+        only = real_run(["/usr/bin/pgrep", "-P", str(pid)], capture_output=True, text=True).stdout.split()
+        return done(0, f"state = running\nruns = 1\npid = {only[0]}\n" if only else "state = spawn scheduled\nruns = 1\n")
     if a[0] == "bootout":
         f.unlink()
     if a[0] in ("bootout", "kickstart"):
@@ -127,6 +133,8 @@ def answers(site):
         return int((KIT / "answer").read_text())
     c = previewrec.get(site)
     conf = core.SITES / f"{site}.conf"
+    if c is None and conf.exists() and "proxy_pass" in conf.read_text():  # an app that is no copy
+        return appsetup.ask(projects.port_of_site(site), f"{site}.lab") or 502
     if not conf.exists():
         return 0
     seen = KIT / "asked" / f"{site}-{conf.stat().st_ino}"

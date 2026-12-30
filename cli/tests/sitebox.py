@@ -7,7 +7,10 @@ What this proves: the order, the files that are written and cleaned up, the exit
 nginx, Apache, mkcert, PHP-FPM, and launchd.
 """
 
+import contextlib
 import os
+import re
+import signal
 import socket
 import subprocess
 import sys
@@ -86,12 +89,50 @@ exit 0"""
 MISE = r"""case "$1" in
   where|current) [ -f "$STUB/mise-missing" ] && exit 1
     case "$1 $2" in "where "*@23*) echo "$STUB/mise/23.0.0";; "where "*) echo "$STUB/mise/24.1.0";; *) echo "24.1.0";; esac;;
+  ls) [ -f "$STUB/mise-missing" ] && { echo "[]"; exit; }
+    echo '[{"version": "23.0.0", "installed": true, "active": false}, {"version": "24.1.0", "installed": true, "active": true}]';;
   exec) shift; while [ "$1" != "--" ] && [ $# -gt 0 ]; do shift; done; shift
     [ -f "$STUB/build-fail" ] && { echo "build gagal (sengaja)" >&2; exit 1; }
+    [ -f "$STUB/real-workers" ] && exec "$SITEBOX_PY" "$STUB/bin/tools" "$@"
     case "$*" in *"go build"*) mkdir -p bin; cp /usr/bin/true bin/app;; *"-m venv"*) mkdir -p .venv/bin; cp /usr/bin/true .venv/bin/python;;
       *"create next-app"*) echo '{"scripts": {"build": "next build"}}' > package.json; touch pnpm-lock.yaml;; *"pnpm install"*) mkdir -p node_modules/.bin; touch node_modules/.bin/next;; esac;;
 esac
 exit 0"""
+# With real workers: npm, go and pip as far as an app needs them, and with the processes that the real ones leave. npm starts the script of package.json in a
+# shell and stays its parent; `go build` makes a program (here one that runs serve.py next to main.go); a venv has a python of its own.
+TOOLS = r"""import json, os, subprocess, sys
+from pathlib import Path
+
+py, a = os.environ["SITEBOX_PY"], sys.argv[1:]
+Path(os.environ["STUB"], "tools").open("a").write(json.dumps([a, {k: v for k, v in os.environ.items() if k.isupper()}]) + "\n")
+
+
+def program(f, text):
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text)
+    f.chmod(0o755)
+
+
+if a[0] in ("npm", "pnpm"):
+    script = {"start": "start", "run": a[2] if len(a) > 2 else ""}.get(a[1])
+    if script is None:
+        sys.exit(0 if a[1] in ("ci", "install") else 1)
+    pkg = json.loads(Path("package.json").read_text())["scripts"]
+    if script not in pkg:
+        sys.exit(f"npm error Missing script: {script}")
+    more = [x for x in a[2 if a[1] == "start" else 3:] if x != "--"]
+    p = subprocess.Popen(["/bin/sh", "-c", " ".join([pkg[script], *more])])
+    sys.exit(p.wait())
+if a[:2] == ["go", "build"]:
+    src = Path(a[-1]).resolve() / "serve.py"
+    program(Path(a[a.index("-o") + 1]), f'#!/bin/sh\nexec "{py}" "{src}"\n')
+elif a[1:3] == ["-m", "venv"]:
+    program(Path(".venv/bin/python"), f'#!/bin/sh\n[ "$2" = pip ] && {{ echo "pip $*"; exit; }}\nexec "{py}" "$@"\n')
+    Path(".venv/pyvenv.cfg").write_text("home = /x\nversion = 24.1.0\n")
+    Path(".venv/lib/python24.1/site-packages/pip").mkdir(parents=True)
+else:
+    os.execv(py, [py, *a[1:]])
+"""
 CURL = r"""[ -f "$STUB/curl-fail" ] && { echo "curl: (28) timeout (sengaja)" >&2; exit 28; }
 while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
 d="$(mktemp -d "$STUB/wp.XXXXXX")"; mkdir "$d/wordpress"; echo "<?php" > "$d/wordpress/index.php"
@@ -162,6 +203,7 @@ class Box:
             self.fpm(v)
         script(self.stub / "bin/pgrep", STUBS["bin/pgrep"])  # Python calls it by its absolute path /usr/bin/pgrep
         script(self.stub / "bin/curl", CURL)
+        (self.stub / "bin/tools").write_text(TOOLS)
         script(self.stub / "bin/ssh-keyscan", KEYSCAN)
         (self.stub / "hostkey").write_text(f"HOST ssh-ed25519 {HOSTKEY}\n")
         (self.stub / "nginx-up").touch()
@@ -190,10 +232,20 @@ class Box:
 
     def profile(self):
         py = {os.path.realpath(sys.executable), sys.executable}
+        # Real workers open a port and are asked on it. Never the ports of the services of this Mac: its own nginx and databases listen there.
+        local = (
+            ""
+            if not (self.stub / "real-workers").exists()
+            else f"""(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound (remote ip "localhost:*"))
+{" ".join(f'(deny network-outbound (remote ip "localhost:{p}"))' for p in (80, 443, 3306, 3307, 5432, 6379, 6380, 8444))}
+(allow process-exec (literal "/bin/ps") (with no-sandbox))"""
+        )
         return f"""(version 1)
 (allow default)
 (deny network*)
 (allow network-bind (local ip "localhost:*"))
+{local}
 (deny file-write*)
 (allow file-write* (subpath "{self.tmp}") (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd") (literal "/dev/stdout") (literal "/dev/stderr"))
 (deny process-exec (subpath "/opt/homebrew") (literal "/bin/launchctl") (literal "/usr/bin/security") (literal "/usr/bin/sudo") (literal "/usr/sbin/networksetup"))
@@ -209,6 +261,7 @@ class Box:
             "LANG": "en_US.UTF-8",
             "STUB": str(self.stub),
             "SITEBOX_BREW": str(self.brew),
+            "SITEBOX_PY": sys.executable,
             "PYTHONDONTWRITEBYTECODE": "1",
             "USER": "penguji",
         }
@@ -254,6 +307,18 @@ class Box:
             p.write_text(text)
         else:
             p.unlink(missing_ok=True)
+
+    def stop_workers(self):
+        """End what real workers left. Only the processes that this box started itself: their numbers are in its own files."""
+        for f in (self.stub / "launchd").glob("*.pid"):
+            state = f.with_suffix(".state")
+            child = re.search(r"^pid = (\d+)", state.read_text(), re.M) if state.exists() else None
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(int(f.read_text()), signal.SIGKILL)
+            f.unlink()
+            with contextlib.suppress(ProcessLookupError):
+                if child:
+                    os.killpg(int(child[1]), signal.SIGKILL)  # a group of its own, made by KEEP in sitebox_lab.py
 
     def calls(self, clear=False):
         p = self.stub / "calls"

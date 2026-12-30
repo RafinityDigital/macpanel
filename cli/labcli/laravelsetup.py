@@ -161,6 +161,13 @@ def new_db(site, eng):
     return n, json.loads(r.stdout), False
 
 
+def drop_new(n, eng):
+    """Take away a database that was made a moment ago, together with the dump that dropping it always leaves."""
+    f = dump_path(lab("db", "drop", n, "--engine", eng, inp=n + "\n").stdout)
+    if f and f.name.startswith(f"{n}-{eng}-"):
+        f.unlink(missing_ok=True)
+
+
 def make_database(site, d, want, made_env):
     text = read(d / ".env")
     eng = want or engine(text)
@@ -174,12 +181,8 @@ def make_database(site, d, want, made_env):
         return
     n, cred, fresh = new_db(site, eng)
 
-    def undo():  # without its lines in .env, the new database would only get in the way of the next attempt
-        f = dump_path(lab("db", "drop", n, "--engine", eng, inp=n + "\n").stdout) if fresh else None
-        if f and f.name.startswith(f"{n}-{eng}-"):
-            f.unlink(missing_ok=True)
-
-    with on_failure(undo, "dibatalkan: database yang baru dibuat dihapus lagi"):
+    # without its lines in .env, the new database would only get in the way of the next attempt
+    with on_failure(lambda: drop_new(n, eng) if fresh else None, "dibatalkan: database yang baru dibuat dihapus lagi"):
         kv = {k: str(cred.get(k) or "") for k in ("DB_USERNAME", "DB_PASSWORD")}
         kv |= {"DB_CONNECTION": "pgsql" if eng == "pgsql" else "mysql", "DB_HOST": "127.0.0.1", "DB_PORT": str(cred.get("DB_PORT") or DBPORT.get(eng, 5432)), "DB_DATABASE": n}
         if not made_env:

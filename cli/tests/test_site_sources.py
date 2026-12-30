@@ -251,7 +251,8 @@ def test_repository_that_links_outside_itself_is_not_served(box):
 def test_code_that_needs_its_own_process_is_kept_and_explained(box):
     box.repo("tim/api.git", {"go.mod": "module api\n", "main.go": "package main\n"})
     assert box.lab("site", "clone", "api", HTTPS + "tim/api.git") == 3
-    assert "SEBAGIAN BERHASIL" in box.out and "Worker" in box.out
+    assert "SEBAGIAN BERHASIL" in box.out and "macpanel site app api --folder api" in box.out
+    assert box.out.splitlines()[-1] == "LANJUT: api", "the panel opens the next step with this line"
     assert (box.www / "api/main.go").exists() and not (box.sites / "api.conf").exists()
     assert folders(box)["api"]["kind"] == "app"
 

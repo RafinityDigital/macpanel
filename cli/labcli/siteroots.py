@@ -13,6 +13,7 @@ SOCK_RE = re.compile(r"php-fpm-dev-(\d+\.\d+)\.sock")
 # Same as webDirs and projectMarks in internal/sites/env.go.
 WEB_DIRS = ("public", "dist", "build", "out", "web", "public_html", "htdocs")
 MARKS = (".git", "composer.json", "package.json")
+SPECIAL = re.compile(r"[\s;{}\"'\\$#]")  # not in the path of a project; same as folder() in addsite.sh: it is written unquoted in the nginx config
 
 
 def conf_of(name):
@@ -39,6 +40,11 @@ def project_dir(root, www=None):
     if root.name == "public" or (root.name in WEB_DIRS and up != www and any((up / m).exists() for m in MARKS)):
         return up
     return root
+
+
+def names():
+    """Every site, active or paused."""
+    return sorted(f.name.removesuffix(".disabled").removesuffix(".conf") for f in [*core.SITES.glob("*.conf"), *core.SITES.glob("*.conf.disabled")])
 
 
 def every():

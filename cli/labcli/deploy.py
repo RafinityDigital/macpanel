@@ -4,11 +4,12 @@ import contextlib
 import fcntl
 import json
 import re
+import shlex
 import subprocess
 import time
 from pathlib import Path
 
-from labcli import apache, gitrepo, siteroots, worker
+from labcli import apache, detect, gitrepo, previewrec, projects, siteroots, worker
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -24,7 +25,7 @@ from labcli.core import (
 )
 from labcli.nginx import LABEL
 from labcli.phpenv import COMPOSER, fpm_off, php_binary, restart_fpm
-from labcli.projects import meta_of, mise_x
+from labcli.projects import BadCommand, meta_of
 from labcli.public import dump
 
 
@@ -54,8 +55,9 @@ def served(name):
 def project(name):
     """Project folder (above public/ or the build output), which must be under ~/MacPanel/wwwroot. The PHP version comes from the FPM socket."""
     root, t, _ = served(name)
-    if meta_of(APPS_DIR / name):
-        return (APPS_DIR / name).resolve(), None  # a Go/Python/Next.js project
+    app = None if root else meta_of(APPS_DIR / name) if previewrec.is_copy(name) else projects.app_of(name)
+    if app:
+        return Path(app["dir"]), None  # a project with an app of its own
     if root is None:
         die("situs ini tidak punya root (bukan situs PHP/statis)")
     base = (ROOT / "wwwroot").resolve()
@@ -68,12 +70,7 @@ def project(name):
     return d, (v.group(1) if v else None)
 
 
-def node_pm(d):
-    if (d / "pnpm-lock.yaml").exists():
-        return "pnpm"
-    if (d / "package-lock.json").exists():
-        return "npm"
-    return None
+node_pm = detect.lock
 
 
 def pkg_script(d, name):
@@ -86,7 +83,7 @@ def pkg_script(d, name):
 MAX_STEPS = 12  # same as maxSteps in internal/deploy/deploy.go and MAX_STEPS in ui/src/pages/Webhook.tsx
 
 # Ticked to begin with on the Deploy tab; queue:restart joins them when the project has a queue worker.
-DEFAULT_ON = {"git_pull", "composer_install", "node_install", "node_build", "fpm_restart"}
+DEFAULT_ON = {"git_pull", "composer_install", "node_install", "node_build", "fpm_restart", "go_build", "pip_install", "app_restart"}
 QUEUE_RE = re.compile(r"\bartisan (?:queue:work|queue:listen|horizon)\b")
 
 
@@ -99,8 +96,17 @@ def queue_workers(d):
     return [n for n, cmd in own_workers(d) if QUEUE_RE.search(cmd)]
 
 
+def app_commands(m, step):
+    """[argv] of a step of an app that MacPanel installed, as it was set when it was installed; None for a step that is not its own."""
+    kind = m["kind"]
+    if step == ("pip_install" if kind == "python" else "node_install"):
+        return projects.install_steps(m)
+    text = {"app_migrate": projects.migrate_text, "go_build" if kind == "go" else "node_build": projects.build_text}.get(step, lambda m: "")(m)
+    return [projects.command(m, projects.split_command(text))] if text else None
+
+
 def available(d, v):
-    s = []
+    s, m = [], meta_of(d)
     if (d / ".git").exists():
         s.append(("git_pull", "Tarik perubahan terbaru (git pull --ff-only)"))
     if (d / "composer.json").exists() and Path(COMPOSER).exists():
@@ -110,10 +116,10 @@ def available(d, v):
             ("composer_update", "composer update"),
             ("dump_autoload", "composer dump-autoload -o"),
         ]
-    if node_pm(d):
+    if node_pm(d) and not m:
         s.append(("node_install", f"{node_pm(d)} install (sesuai lockfile)"))
-    if node_pm(d) and pkg_script(d, "build"):
-        s.append(("node_build", f"{node_pm(d)} run build"))
+        if pkg_script(d, "build"):
+            s.append(("node_build", f"{node_pm(d)} run build"))
     if (d / "artisan").exists() and v:
         s += [
             ("artisan_migrate", "php artisan migrate --force"),
@@ -125,14 +131,20 @@ def available(d, v):
         s.append(("fpm_restart", f"Mulai ulang FPM {v} (bersihkan opcache)"))
     if (d / "artisan").exists() and v:
         s.append(("artisan_queue_restart", "php artisan queue:restart"))  # after optimize:clear, which also wipes the restart signal from the cache
-    m = meta_of(d)
-    if m:
-        if m["kind"] == "go":
-            s.append(("go_build", "go build -o bin/app"))
-        if m["kind"] == "python" and (d / "requirements.txt").exists():
-            s.append(("pip_install", "pip install -r requirements.txt"))
+    if m:  # every id is written out here, also for internal/server/site_lifecycle_test.go, which reads them in this function
+        kind, packages, build, migrate = m["kind"], projects.install_steps(m), projects.build_text(m), projects.migrate_text(m)
+        if packages and kind in projects.NODE:
+            s.append(("node_install", f"{node_pm(d) or 'npm'} install ({'sesuai' if node_pm(d) else 'tanpa'} lockfile)"))
+        if packages and kind == "python":
+            s.append(("pip_install", f"{shlex.join(packages[-1][2:])}"))
+        if build and kind == "go":
+            s.append(("go_build", f"{build}"))
+        elif build:
+            s.append(("node_build", f"{build}"))
+        if migrate:
+            s.append(("app_migrate", f"{migrate}"))
         s.append(("app_restart", "Mulai ulang aplikasi (worker)"))
-    others = [n for n, _ in own_workers(d) if not (m and n == d.name)]
+    others = [n for n, _ in own_workers(d) if not (m and n == m["name"])]
     if others:
         s.append(("workers_restart", f"Mulai ulang worker proyek ini: {', '.join(others)}"))
     return s
@@ -165,6 +177,8 @@ def pull(d):
     if not (d / ".git").exists():
         print("bukan repo git")
         return False
+    if meta_of(d):
+        projects.keep_out_of_git(d, projects.META)  # one from before 1.13 stops a pull that brings a file with this name
     site = gitrepo.deploy_site(d)
     if site:
         why = gitrepo.pull(d, site)
@@ -195,16 +209,30 @@ def explain_missing(cmd):
         print("mise belum terpasang; pasang di halaman Runtime, atau jalankan macpanel setup mise")
         return
     at = cmd.index("--") + 1
-    if sh([*cmd[:at], "/usr/bin/which", cmd[at]]).returncode:
+    if "/" not in cmd[at] and sh([*cmd[:at], "/usr/bin/which", cmd[at]]).returncode:
         print(f"{cmd[at]} belum terpasang; pasang di halaman Runtime")
 
 
-def run_step(step, d, v, run=None):
-    """run: what executes the command. The default is stream (looked up at call time, so that tests can replace it); a restore uses one with a time limit."""
+def run_all(cmds, d, env, run=None):
+    """The commands of one step, until one fails. Returns its exit code."""
+    for cmd in cmds:
+        try:
+            rc = (run or stream)(cmd, cwd=str(d), env=env, stdin=subprocess.DEVNULL)
+        except FileNotFoundError:
+            rc = 127
+        if rc:
+            explain_missing(cmd)
+            return rc
+    return 0
+
+
+def run_step(step, d, v, run=None, meta=None):
+    """run: what executes the command. The default is stream (looked up at call time, so that tests can replace it); a restore uses one with a time limit.
+    meta: the record of an app whose worker is not there yet (a restore)."""
     genv = dict(ENV, GIT_TERMINAL_PROMPT="0", COMPOSER_NO_INTERACTION="1", COMPOSER_ALLOW_SUPERUSER="0")
     phpx = php_binary(v) if v else "/opt/homebrew/bin/php"
     pm = node_pm(d)
-    mt = meta_of(d)
+    mt = meta or meta_of(d)
     cmds = {
         "composer_install": [phpx, COMPOSER, "install", "--no-interaction", "--prefer-dist"],
         "composer_install_nodev": [phpx, COMPOSER, "install", "--no-interaction", "--prefer-dist", "--no-dev", "-o"],
@@ -224,15 +252,20 @@ def run_step(step, d, v, run=None):
     if pm == "npm":
         cmds["node_install"] = [MISE, "exec", "--", "npm", "ci"]
         cmds["node_build"] = [MISE, "exec", "--", "npm", "run", "build"]
+    cmds = {k: [x] for k, x in cmds.items()}
     if mt:
-        rv = mt["runtime"]
-        if mt["kind"] == "go":
-            cmds["go_build"] = mise_x("go", rv, "go", "build", "-o", "bin/app", ".")
-        if mt["kind"] == "python":
-            cmds["pip_install"] = [str(d / ".venv/bin/python"), "-m", "pip", "install", "-r", "requirements.txt"]
-        if mt["kind"] == "nextjs" and pm:
-            args = {"pnpm": [["pnpm", "install", "--frozen-lockfile"], ["pnpm", "run", "build"]], "npm": [["npm", "ci"], ["npm", "run", "build"]]}[pm]
-            cmds["node_install"], cmds["node_build"] = mise_x("nextjs", rv, *args[0]), mise_x("nextjs", rv, *args[1])
+        genv = {**projects.tool_env(d), **genv}
+        try:
+            own = app_commands(mt, step)
+        except BadCommand as e:
+            print(e)
+            return False
+        if own:
+            cmds[step] = own
+            genv = genv if step.endswith("_install") else projects.with_dotenv(mt, genv)
+    elif step == "go_build":
+        print("bukan proyek aplikasi")
+        return False
     print(f"== {step} ==", flush=True)
     if step == "git_pull":
         ok = pull(d)
@@ -244,7 +277,7 @@ def run_step(step, d, v, run=None):
         if not mt:
             print("bukan proyek aplikasi")
             return False
-        r = sh([LABBIN, "worker", "restart", d.name])
+        r = sh([LABBIN, "worker", "restart", mt["name"]])
         print((r.stdout + r.stderr).strip())
         return r.returncode == 0
     if step == "fpm_restart":
@@ -263,12 +296,7 @@ def run_step(step, d, v, run=None):
     link = d / "public/storage"
     if step == "artisan_storage_link" and link.is_symlink() and not link.exists():
         link.unlink()  # broken (the project was moved): artisan thinks there is no link, then fails because the name is taken
-    try:
-        rc = (run or stream)(cmds[step], cwd=str(d), env=genv, stdin=subprocess.DEVNULL)
-    except FileNotFoundError:
-        rc = 127
-    if rc:
-        explain_missing(cmds[step])
+    rc = run_all(cmds[step], d, genv, run)
     print(f"-- {step}: {'ok' if rc == 0 else 'gagal (kode ' + str(rc) + ')'}", flush=True)
     return rc == 0
 

@@ -21,14 +21,14 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import core, dbcore, launchd, phpenv, worker
+from labcli import appenv, core, dbcore, detect, launchd, phpenv, worker
 from labcli import previewrec as rec
 from labcli.core import MISE, UID, sh, tail_file
 
 SANDBOX = "/usr/bin/sandbox-exec"
 RUN = Path("/opt/homebrew/var/run/macpanel-preview")  # its own folder per copy. A socket path has room for 104 bytes; the longest one here needs 91
 KIND = "preview"  # of the LaunchAgent: com.lab.preview.<copy>
-APPS = ("go", "python", "next")
+APPS = ("go", "python", "next", "node")
 PG_PORT = 5432
 PROBE_SECS = 10
 PHP_SECS, APP_SECS = 20, 60
@@ -272,12 +272,12 @@ def write_pool(name, c):
     f.chmod(0o600)
 
 
-def write_app(name, argv, env):
-    """How the app of a Go, Python or Next.js copy is started. It can hold settings, so nobody else may read it."""
+def write_app(name, argv, env, dotenv=False):
+    """How the app of a copy is started. It can hold settings, so nobody else may read it. dotenv: with the values of the .env of the copy, as its parent is."""
     f = rec.state(name) / "run.json"
     f.unlink(missing_ok=True)
     with os.fdopen(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as fh:
-        json.dump({"argv": argv, "env": env}, fh)
+        json.dump({"argv": argv, "env": env, "dotenv": dotenv}, fh)
 
 
 def _where(tool):
@@ -290,7 +290,7 @@ def _where(tool):
 def unwrapped(argv, own):
     """(command, folders for PATH) without mise and without `pnpm start`: both read settings in the home folder, and pnpm wants to download the version of itself
     that a project names. The start script of package.json then runs as they would run it."""
-    path = [str(own / "node_modules/.bin")] if (own / "node_modules/.bin").is_dir() else []
+    path = [str(own / x) for x in (".venv/bin", "node_modules/.bin") if (own / x).is_dir()]
     if argv[:2] == [MISE, "exec"] and "--" in argv:
         at = argv.index("--")
         path += [_where(t) for t in argv[2:at]]
@@ -315,7 +315,8 @@ def program(name, c):
         argv, path = unwrapped(list(d["argv"]), rec.folder(name).resolve())
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise Unproven("cara menjalankan aplikasi ini tidak tercatat") from e
-    return argv, {**d["env"], **environment(name, path), "PORT": str(c["port"]), "HOST": "127.0.0.1", "HOSTNAME": "127.0.0.1"}
+    mine = {**d["env"], **environment(name, path), "PORT": str(c["port"]), "HOST": "127.0.0.1", "HOSTNAME": "127.0.0.1"}
+    return argv, {**appenv.parse(detect.read(rec.folder(name), ".env"), mine), **mine} if d.get("dotenv") else mine
 
 
 def boxed(name, c, argv, **kw):

@@ -31,11 +31,15 @@ from labcli.projects import PROJ_KINDS, app_project, meta_of, new_name
 from labcli.undo import on_failure
 
 
-def set_env_kv(text, kv):
+def php_quoted(v):
+    return v if re.fullmatch(r"[A-Za-z0-9_./:@+-]*", v) else '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def set_env_kv(text, kv, quoted=php_quoted):
     """Set KEY=... in .env. All active lines are replaced (applications use the LAST one); when there are none, a commented example is activated; when that is
-    missing too, it is added at the end."""
+    missing too, it is added at the end. quoted: how this kind of project writes a value (appenv.quoted for an app that is not PHP)."""
     for k, v in kv.items():
-        line = f"{k}=" + (v if re.fullmatch(r"[A-Za-z0-9_./:@+-]*", v) else '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"')
+        line = f"{k}={quoted(v)}"
         key = rf"[ \t]*(?:export[ \t]+)?{re.escape(k)}[ \t]*=.*$"
         for pat, count in ((rf"^{key}", 0), (rf"^#{key}", 1)):
             text, n = re.subn(pat, lambda _, line=line: line, text, count=count, flags=re.MULTILINE)

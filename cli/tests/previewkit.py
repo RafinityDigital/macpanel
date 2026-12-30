@@ -5,6 +5,7 @@ launchctl, nginx, mkcert and brew are stand-ins (previewkit_lab.py, sitebox.py).
 
 import json
 import os
+import random
 import signal
 import socket
 import subprocess
@@ -50,7 +51,7 @@ def ask(run, root, c):
     if c["kind"] == "static":
         f = Path(root) / "index.html"
         return (200, f.read_text()) if f.is_file() else (404, "")
-    if c["kind"] in ("go", "python", "next"):
+    if c["kind"] in ("go", "python", "next", "node"):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{c['port']}/", timeout=10) as r:
                 return r.status, r.read().decode()
@@ -62,7 +63,7 @@ def ask(run, root, c):
 class Kit(Box):
     def __init__(self, tmp, ports=None, keys=None):
         super().__init__(tmp, php=(PHP,))
-        self.options = {"ports": ports or {}}
+        self.options = {"ports": ports or {}, "apps_from": random.randrange(3100, 3950)}
         self.write_options()
         self.cred = self.home / ".config/macminiops"
         self.cred.mkdir(parents=True)
@@ -84,6 +85,8 @@ class Kit(Box):
             "MISE_OFFLINE": "1",
             "npm_config_offline": "true",
             "PGPORT": str(self.options["ports"].get("pgsql", 1)),
+            # The real folder, not the link in the fake home: a venv remembers the path of its Python, and the box does not follow a link that it cannot see
+            **({"MISE_DATA_DIR": str(Path.home() / ".local/share/mise")} if self.options.get("mise") else {}),
         }
 
     def run(self, argv, stdin="", timeout=180):
@@ -123,8 +126,8 @@ class Kit(Box):
 
     # ---------------------------------------------------------------- the parent
 
-    def parent(self, files, name="toko", root=".", php=True, extra=(), untracked=None, port=0):
-        """A site that was cloned from a repository. untracked: files that are only in the folder, such as .env."""
+    def parent(self, files, name="toko", root=".", php=True, extra=(), untracked=None, port=0, site=True):
+        """A site that was cloned from a repository. untracked: files that are only in the folder, such as .env. site=False: only the folder."""
         work, bare = self.tmp / "work" / name, self.tmp / "repos" / f"{name}.git"
         work.mkdir(parents=True)
         self.git(work, "init", "-q", "-b", "main")
@@ -136,6 +139,8 @@ class Kit(Box):
         for rel, text in (untracked or {}).items():
             (d / rel).parent.mkdir(parents=True, exist_ok=True)
             (d / rel).write_text(text)
+        if not site:
+            return work
         self.ok("site", "add", name, port or d / root, *(["--php", PHP] if php and not port else []), *extra)
         return work
 

@@ -52,12 +52,11 @@ def parent_of(site):
     root, _, apache = deploy.served(site)
     if apache:
         raise Refused("apache", "situs Apache belum bisa punya salinan")
-    meta = projects.meta_of(core.APPS_DIR / site)
+    meta = None if root else projects.app_of(site)
     if meta:
-        d, v, kind = (core.APPS_DIR / site).resolve(), "", rec.KINDS.get(meta.get("kind"))
-        if not kind:
-            raise Refused("unknown", "jenis proyek situs ini tidak dikenali")
-        inner = "."
+        d, v, kind, inner = Path(meta["dir"]), "", rec.KINDS[meta["kind"]], "."
+        if core.APPS_DIR.resolve() not in d.parents or not d.is_dir():
+            raise Refused("unknown", "situs ini tidak punya folder proyek di wwwroot")
     else:
         base = core.APPS_DIR.resolve()
         d = siteroots.project_dir(root, base) if root else None

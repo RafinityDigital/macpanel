@@ -173,7 +173,7 @@ def old_paths(m, raw):
 def parse_plist(hexed):
     try:
         d = plistlib.loads(bytes.fromhex(hexed))
-        d = launchd.unwrapped(d) if isinstance(d, dict) else d
+        d = launchd.plain(d) if isinstance(d, dict) else d
         return d if isinstance(d, dict) and isinstance(d.get("ProgramArguments"), list) and d["ProgramArguments"] and all(isinstance(x, str) for x in d["ProgramArguments"]) else None
     except Exception:  # noqa: BLE001 - a plist from outside: whatever cannot be read is broken
         return None
@@ -261,7 +261,7 @@ def package_plan(folder, proj):
     elif has("requirements.txt"):
         out.append("pip")
     try:
-        if json.loads(folder["texts"].get(at(".macpanel.json"), "{}")).get("kind") == "go":
+        if has("go.mod") and json.loads(folder["texts"].get(at(".macpanel.json"), "{}")).get("kind") == "go":
             out.append("go")
     except (ValueError, AttributeError):
         pass
