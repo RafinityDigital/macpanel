@@ -17,6 +17,7 @@ MAX_NOTE = 300
 PIECE = 3400  # nginx reads at most 4096 bytes as one parameter
 MAX_PLACES = 100
 LISTEN = "listen 80; listen [::]:80; listen 443 ssl; listen [::]:443 ssl;"
+URGENT = "# `macpanel public emergency`: maintenance at every public address."
 PEEK = "/.macpanel-page/"  # <site>/.macpanel-page/404: the owner looks at a page the way a visitor gets it
 
 CSS = """
@@ -188,8 +189,9 @@ def own_page(c, text):
     return "".join(PLACE.get(x) or c.text(x) for x in re.split("(" + "|".join(map(re.escape, PLACE)) + ")", text) if x)
 
 
-def http_lines(names, groups, sites, paused):
-    """Maps for all pages. names(*sites) gives the pattern for $server_name, groups(sites) a list of them for many sites; sites: {name: {"maint": bool, "note": str, "html": {code: text}}}; paused: names."""
+def http_lines(names, groups, sites, paused, urgent=False):
+    """Maps for all pages. names(*sites) gives the pattern for $server_name, groups(sites) a list of them for many sites; sites: {name: {"maint": bool, "note": str, "html": {code: text}}}; paused: names;
+    urgent: every public address is in maintenance, also of a site that is opened later (`macpanel public emergency`)."""
     c = Conf()
     c.lines.append("# The pages that nginx shows itself.")
     c.map("$http_accept_language", "mp_lang", "en", [(r"~*^(?:id|ms|jv|su)\b", "id")])
@@ -217,7 +219,9 @@ def http_lines(names, groups, sites, paused):
 
     down = [n for n, s in sites.items() if s.get("maint")]
     pick = lambda which, value: [(rf"~^[^|]*\|{g}", value) for g in groups(which)]
-    c.map("$mp_peek|$server_name", "mp_down", "", [(r"~^maint\|", "maint"), *pick(paused, "paused"), *pick(down, "maint"), (r"~\|panel\.", "panel")])
+    every = [(r"~^[^|]*\|[^|]*\.public\.invalid$", "maint")] if urgent else []
+    c.lines += [URGENT] if urgent else []
+    c.map("$mp_peek|$server_name", "mp_down", "", [(r"~^maint\|", "maint"), *every, *pick(paused, "paused"), *pick(down, "maint"), (r"~\|panel\.", "panel")])
     # nginx goes through the server block again when `error_page` names a page of the site itself. $status is 000 only before that, and without `volatile` the
     # first answer would be kept: the page of the site would be refused as well. The WAF has no such exception on purpose: `error_page 403 /index.php` would
     # let a blocked visitor into the app.

@@ -33,7 +33,8 @@ PG_MIN = 13  # total_exec_time
 
 
 class Unread(Exception):
-    """The engine cannot be read now; `state` is one of down, missing, denied, unsupported."""
+    """The engine cannot be read now; `state` is one of down, missing, denied, unsupported. For denied `why` says what helps: login = another password, rights = the
+    account may log in but not read this, file = the log."""
 
     def __init__(self, state, why=""):
         super().__init__(state)
@@ -66,10 +67,20 @@ def ask_one(eng, sql):
     return rows[0]
 
 
+# The server did not let the account in. MySQL and MariaDB say "Access denied" for a wrong password and for a missing right alike; only the code in front differs.
+NO_LOGIN = re.compile(
+    r"\(28000\)|using password: |authentication failed|no password supplied|no pg_hba\.conf entry|FATAL:\s+role \"[^\"]*\" (?:does not exist|is not permitted to log in)"
+    r"|is not allowed to connect to this|account is locked|password has expired|must reset your password",
+    re.I,
+)
+
+
 def refusal(err):
     """(state, reason) for an error message of the client."""
-    if re.search(r"denied|authentication failed|must be superuser|insufficient privilege", err, re.I):
+    if NO_LOGIN.search(err):
         return "denied", "login"
+    if re.search(r"denied|must be superuser|insufficient privilege", err, re.I):
+        return "denied", "rights"
     if re.search(r"can't connect|connection refused|could not connect|connection to server|starting up|shutting down|lost connection", err, re.I):
         return "down", ""
     return "failed", ""
@@ -261,7 +272,7 @@ def _pgsql():
         return _answer("pgsql", [], state="off", restart=not loaded, can_on=True)
     found = ask("pgsql", PG_ROWS)
     if any(f[1] == "<insufficient privilege>" for f in found):
-        raise Unread("denied", "login")
+        raise Unread("denied", "rights")
     rows = [_row(db, mask(text, "pgsql"), n, total, longest, sent=sent, bytes=size) for db, text, n, total, longest, sent, size in found]
     ours = os.path.basename(source) == "postgresql.auto.conf"  # someone who put it in postgresql.conf also takes it out there
     since = ask_one("pgsql", PG_SINCE)[0] if ver >= 14 else None

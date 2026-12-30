@@ -3,6 +3,9 @@
 cloudflared reads its list only when it starts. So for a new list the process below starts a second cloudflared next to the first, which is told to stop as soon
 as the second is connected: Cloudflare accepts several connectors for one tunnel, and the other sites stay reachable. A list that cloudflared refuses never
 replaces the one that works.
+
+While `macpanel public emergency cut` is in force nothing here starts a tunnel: not a command, not launchd after a restart of the Mac, and not a process that was
+already on its way.
 """
 
 import hashlib
@@ -90,7 +93,9 @@ def plist():
 
 
 def start():
-    """Make sure the job is there. "" or the reason why launchd refused it."""
+    """Make sure the job is there. "" or the reason why it is not."""
+    if D.cut():
+        return D.CUT
     log = D.folder() / "tunnel.log"
     log.touch(mode=0o600)  # launchd would make it readable for everybody
     log.chmod(0o600)
@@ -111,8 +116,8 @@ def start():
 
 
 def stop():
+    plist().unlink(missing_ok=True)  # first: whatever happens to the job, launchd does not start it again after a restart of the Mac
     D.stop(LABEL)
-    plist().unlink(missing_ok=True)
     (D.DIR / "run.json").unlink(missing_ok=True)
 
 
@@ -133,6 +138,10 @@ def apply(routes, closing=False):
     """Serve exactly these routes. "" or the reason why not; then the old list is in use again. With closing=True that is no option, because an address that was
     closed may not stay open: the tunnel is then started again with only the new list, and stays off when even that does not work."""
     new, old = render(D.load()["tunnel"], routes), text()
+    if D.cut():  # the list is ready for when the addresses open again
+        stop()
+        D.put("config.yml", new)
+        return ""
     if not Path(D.CLOUDFLARED).exists():
         if not closing:
             return "Cloudflare Tunnel belum terpasang (macpanel app install cloudflared)"
@@ -221,10 +230,15 @@ class Child:
         self.p.terminate()
 
 
+def retire():
+    """The job takes itself away: with KeepAlive launchd would start it again and again."""
+    plist().unlink(missing_ok=True)
+    D.lc("bootout", f"gui/{UID}/{LABEL}")
+
+
 def serve():
-    if not text():  # nothing to serve, such as after the settings were deleted by hand: KeepAlive would start this job again and again
-        plist().unlink(missing_ok=True)
-        D.lc("bootout", f"gui/{UID}/{LABEL}")
+    if not text() or D.cut():  # nothing to serve, such as after the settings were deleted by hand, or not allowed to
+        retire()
         return
     cur = new = None
     old = []  # told to stop; they finish the requests that are still busy
@@ -236,18 +250,25 @@ def serve():
         again = time.time() + RETRY[min(tries, len(RETRY) - 1)]
         tries += 1
 
-    def bye(*_):
+    def end_all():
         kids = [c for c in (cur, new, *old) if c]
         for c in kids:
             if not c.ended():
                 c.p.terminate()
         for c in kids:
             D.finish(c.p)
+
+    def bye(*_):
+        end_all()
         sys.exit(0)
 
     signal.signal(signal.SIGTERM, bye)
     signal.signal(signal.SIGINT, bye)
     while True:
+        if D.told_to_stop():  # also without launchd, should that not answer
+            end_all()
+            retire()
+            return
         want = digest(text())
         if new and new.sha != want:  # the list was changed or put back while this one was still starting
             new.tell_stop()

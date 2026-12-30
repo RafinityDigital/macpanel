@@ -5,7 +5,7 @@ Two generated files in server/nginx/guard/:
   server.conf  loaded inside every site through snippets/tailnet_only.conf (and by the copy of a site that `macpanel public` opens)
 Sites load it that way without a change. Only a site that has its own access list instead of that snippet, or none, gets one line in its configuration, so that
 every site is covered. The settings are in guard/guard.json.
-The same two files carry the pages that nginx shows itself (pages.py), and guard.json also keeps what `macpanel public https` was set to. The patterns look at the address and
+The same two files carry the pages that nginx shows itself (pages.py), and guard.json also keeps what `macpanel public https`, `auth` and `emergency` were set to. The patterns look at the address and
 the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
 
 What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, whatever the mode of a site is: the
@@ -29,7 +29,7 @@ import sys
 import time
 from urllib.parse import unquote
 
-from labcli import nginx, pages, public, undo
+from labcli import nginx, pages, public, publicdomain, undo
 from labcli.core import OPS, die, sh, tld
 from labcli.public import access_list_include, included, statements
 from labcli.publicdomain import Problem
@@ -164,10 +164,11 @@ def read():
             else:
                 wrong.append(k)
 
+    gone = False
     try:
         d = want(json.loads(STATE.read_text()), dict)
     except OSError:
-        d = {}
+        d, gone = {}, True
     except (ValueError, RecursionError) as e:
         d = {}
         wrong.append(e)
@@ -189,9 +190,15 @@ def read():
             "limit": one_of(auto.get("limit", LIMITS[0]), LIMITS),
             "bans": [*{x["ip"]: x for x in usable(want(auto.get("bans", []), list), ban)}.values()],
         },
-        "public": {k: {"https": one_of(v.get("https", True), (True, False))} for k, v in by_site("public")},
+        "public": {k: {"https": one_of(v.get("https", True), (True, False)), "auth": one_of(v.get("auth", False), (True, False))} for k, v in by_site("public")},
+        "urgent": publicdomain.stricter(d.get("urgent", publicdomain.OPEN)),
         "damaged": want(d.get("damaged", ""), str),
     }
+    if "urgent" in d and publicdomain.valid_level(d["urgent"]) is None:
+        wrong.append(d["urgent"])
+    if wrong or gone:  # what was lost with the file: an address that asks for a password now goes on asking
+        for n in public.asking():
+            s["public"].setdefault(n, {"https": True, "auth": True})
     return s, bool(wrong)
 
 
@@ -422,7 +429,7 @@ def http_conf(state, paused=None):
         '    default 1; "~^[^|]" 0; "~^\\|out\\|" 0; "~^\\|[a-z]+\\|80\\|" 0;',
         rf'    "~^\|[a-z]+\|[0-9]+\|{SELF}\|{PROBE}$" 0;',
         "}",
-        *pages.http_lines(names, groups, state.get("pages") or {}, list(paused)),
+        *pages.http_lines(names, groups, state.get("pages") or {}, list(paused), bool((state.get("urgent") or {}).get("level"))),
     ]
     real = r"\|(?!127\.0\.0\.1$|::1$).+$"  # what runs on this Mac is never slowed down
     for r in RATES:
@@ -953,30 +960,57 @@ def public_https(a):
     """`macpanel public https`: whether visitors over http are sent to https at the public address. Kept with the settings here, so that it outlives the address and goes
     with the site."""
     name, on = a.name, a.value == "on"
-    if name in public.DENY:
-        die(f"situs sistem '{name}' tidak boleh dibuka ke publik")
-    known(name)
-    try:
-        why = always_https(name, on)
-    except Problem as e:  # another command is changing the fixed addresses
-        die(str(e))
-    if why:
-        die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
+    for_public(name)
+    if not on and name in public.locked_sites():
+        die(f"alamat publik ini meminta kata sandi, jadi selalu memakai https. Matikan dulu kata sandinya: macpanel public auth {name} off")
+    choose(name, https=on)
     if on:
         print(f"OK: alamat publik {name} selalu memakai https")
     else:
         print(f"OK: alamat publik {name} juga bisa dibuka lewat http")
 
 
-def always_https(name, on):
-    """Save it and bring the open listener in line. "" or the reason why nginx refused; everything is what it was before then."""
+def public_auth(a):
+    """`macpanel public auth`: whether the public address asks for the password of the site. The other addresses of the site stay as they are."""
+    name, on = a.name, a.value == "on"
+    for_public(name)
+    if on and not public.users(name):
+        die("situs ini belum punya pengguna. Tambahkan dulu satu nama dan kata sandi di halaman situsnya")
+    choose(name, auth=on)
+    if on:
+        print(f"OK: alamat publik {name} meminta kata sandi")
+    else:
+        print(f"OK: alamat publik {name} tidak lagi meminta kata sandi tambahan")
+
+
+def for_public(name):
+    """A site that can have a public address, or an end with the reason."""
+    if name in public.DENY:
+        die(f"situs sistem '{name}' tidak boleh dibuka ke publik")
+    known(name)
+
+
+def choose(name, **change):
+    """Save what was chosen for the public address of a site and bring its open listener in line. Ends with the reason when nginx refuses or another command is changing
+    the fixed addresses; everything is what it was before then."""
+    try:
+        why = _choose(name, change)
+    except Problem as e:
+        die(str(e))
+    if why:
+        die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
+
+
+def _choose(name, change):
     p = public.conf_path(name)
     with public.alone(), locked():
         s = load()
-        same = (name not in public.plain_sites()) == on
-        s["public"][name] = {"https": on}
+        was = {"https": True, "auth": False} | s["public"].get(name, {})
+        now = was | change
+        same = now == was
+        s["public"][name] = now
         old = p.read_text() if p.exists() else None
-        new = public.rebuilt(name, public.listens_on(name), on) if old is not None else None
+        new = public.rebuilt(name, public.listens_on(name), now["https"], now["auth"]) if old is not None else None
 
         def back():
             if new is not None:

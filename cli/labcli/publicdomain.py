@@ -5,6 +5,8 @@
 - A DNS record is only ever deleted when it is a CNAME to exactly <id of our tunnel>.cfargotunnel.com, and never overwritten.
 - Every name that was requested stays in `names` until its record is known to be gone. So a command that was killed halfway still leaves a trace, and what
   the token may not delete is shown to the owner.
+
+The emergency mode of `macpanel public emergency` is read here as well, below everything that can start a tunnel.
 """
 
 import base64
@@ -28,12 +30,14 @@ import urllib.request
 from pathlib import Path
 
 from labcli import launchd, nameservers
-from labcli.core import HOME, LABBIN, UID, active_tlds, sh
+from labcli.core import HOME, LABBIN, OPS, UID, active_tlds, sh
 
 CLOUDFLARED = "/opt/homebrew/bin/cloudflared"
 DIR = HOME / ".config/macminiops/public/domain"
 API = "https://api.cloudflare.com/client/v4"
 API_S = 15
+DOH = ("https://cloudflare-dns.com/dns-query", "https://1.1.1.1/dns-query")  # the second one is for a Mac whose own DNS does not work
+DOH_S = 4
 LOGIN_LABEL = "com.macminiops.public-login"
 LOGIN_S = 15 * 60
 LINK_S = 25  # cloudflared prints the link at once; it needs no network for it
@@ -56,6 +60,10 @@ TROUBLE_TEXT = {
 LOST = "kredensial Cloudflare hilang atau rusak. Login lagi"
 DAMAGED = "berkas pengaturan domain rusak. Putuskan domainnya, lalu isi lagi"
 OFFLINE = "Cloudflare tidak bisa dihubungi. Periksa internet Mac ini, lalu coba lagi"
+SETTINGS = OPS / "nginx/guard/guard.json"  # written by waf.py
+LEVELS = ("", "maint", "cut")  # of the emergency mode, from open to closed
+OPEN = {"level": "", "at": 0}
+CUT = "semua alamat publik sedang diputus (mode darurat). Buka lagi dulu: macpanel public emergency off"
 
 
 class Problem(Exception):
@@ -149,6 +157,76 @@ def remember(name):
 
 def forget(name):
     return update(names=[n for n in load()["names"] if n != name])
+
+
+# ---------------------------------------------------------------- the emergency mode
+
+
+def valid_level(d):
+    """{"level", "at"} of one record; None when it says nothing that can be used."""
+    if not isinstance(d, dict) or not isinstance(d.get("level"), str) or d["level"] not in LEVELS:
+        return None
+    at = d.get("at")
+    return {"level": d["level"], "at": at if type(at) is int and 0 <= at < 10**11 else 0}
+
+
+def noted():
+    """The second record of the emergency mode, apart from the settings of the WAF: a damaged guard.json must not open what was closed. None when there is none,
+    which means that the mode is off. One that cannot be read counts as the strictest level. lost: the sites whose address had a time limit."""
+    try:
+        d = json.loads((DIR.parent / "emergency").read_text())
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except (OSError, ValueError, RecursionError):
+        d = None
+    lost = d.get("lost") if isinstance(d, dict) else None
+    return {**(valid_level(d) or {"level": "cut", "at": 0}), "lost": [n for n in lost if isinstance(n, str) and HOST.fullmatch(n)] if isinstance(lost, list) else []}
+
+
+def note_level(level, at=0, lost=()):
+    """Write that record; without a level it goes away."""
+    f = DIR.parent / "emergency"
+    if not level:
+        f.unlink(missing_ok=True)
+        return
+    f.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(f.parent, 0o700)
+    tmp = f.with_name(f".emergency.{os.getpid()}")
+    try:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as w:
+            w.write(json.dumps({"level": level, "at": at, "lost": sorted(lost)}))
+            w.flush()
+            os.fsync(w.fileno())  # a power cut must not leave an empty file, or none
+        os.replace(tmp, f)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def stricter(mine):
+    """The mode in force. mine: what guard.json says. When that cannot be used the second record decides, and without one everything counts as cut."""
+    note = noted()
+    got = valid_level(mine) or note or {"level": "cut", "at": 0}
+    worst = max((got, note or OPEN), key=lambda r: LEVELS.index(r["level"]))
+    return {"level": worst["level"], "at": worst["at"]}
+
+
+def emergency():
+    """The mode in force: {"level", "at"}."""
+    try:
+        d = json.loads(SETTINGS.read_text())
+    except (OSError, ValueError, RecursionError):
+        d = {}
+    return stricter(d.get("urgent", OPEN) if isinstance(d, dict) else OPEN)
+
+
+def cut():
+    """No tunnel may run now."""
+    return emergency()["level"] == "cut"
+
+
+def told_to_stop():
+    """The same for a process that asks twice a second: only the small file, which is written before the tunnels are stopped."""
+    return (noted() or OPEN)["level"] == "cut"
 
 
 _held = [0]
@@ -311,6 +389,22 @@ def tidy(used):
     for n in unused(load(), used):
         if not drop(n):
             return
+
+
+def announced(name):
+    """Whether the public DNS knows this name: True, False, or None when nobody could be asked. Over HTTPS and not through the DNS of this Mac: that would remember
+    the empty answer, and the address would stay unreachable here after everybody else can open it."""
+    for url in DOH:
+        req = urllib.request.Request(f"{url}?{urllib.parse.urlencode({'name': name, 'type': 'A'})}", headers={"Accept": "application/dns-json", "User-Agent": "macpanel"})
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=DOH_S) as r:
+                d = json.loads(r.read(1 << 16))
+        except (OSError, ValueError, http.client.HTTPException):
+            continue
+        if isinstance(d, dict) and d.get("Status") in (0, 3):  # 3 = there is no such name; anything else is a problem of the resolver
+            rows = d.get("Answer")
+            return any(isinstance(r, dict) and r.get("type") in (1, 28) for r in rows) if isinstance(rows, list) else False
+    return None
 
 
 # ---------------------------------------------------------------- cloudflared

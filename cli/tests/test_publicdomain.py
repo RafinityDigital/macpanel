@@ -271,8 +271,11 @@ def test_a_site_opens_at_its_own_name_and_closes_again(ready, capsys):
             "seconds_left": 0,
             "forever": True,
             "adjustable": False,
+            "reach": True,
+            "wait_since": 0,
             "kind": "fixed",
             "https": True,
+            "auth": False,
             "host": "toko",
         }
     ]

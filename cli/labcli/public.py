@@ -11,6 +11,9 @@ Safe by design:
 - System sites and proxies to internal services are refused.
 - A fixed address has no limit and comes back by itself after a reboot. It uses the same kind of listener, so everything above applies to it too.
 - A visitor over http is sent to https before the site, or the password in front of it, is reached. `macpanel public https` turns that off for one site.
+- `macpanel public auth` asks for the password of the site at its public address only. Whatever is damaged or missing keeps it closed.
+- Cloudflare often announces a new temporary address only minutes after the tunnel is connected. The time limit starts when the address can be opened.
+- `macpanel public emergency` (emergency.py) closes everything at once. While that is `cut`, nothing here starts a tunnel.
 """
 
 import contextlib
@@ -41,6 +44,7 @@ from labcli.undo import hold_signals, stoppable
 CLOUDFLARED = "/opt/homebrew/bin/cloudflared"
 PUBLIC_DIR = HOME / ".config/macminiops/public"
 SETTINGS = GUARD / "guard.json"  # written by waf.py
+AUTH_DIR = OPS / "nginx/auth"  # the users of each site; written by the panel
 CONF_DIR = OPS / "nginx/public"  # outside sites/: the panel and `macpanel site` must not treat it as a site
 INCLUDE_LINE = f"include {CONF_DIR}/*.conf;"
 PORT_MIN, PORT_MAX = 8450, 8499
@@ -52,6 +56,11 @@ RETRY = (15, 30, 60, 120, 300)  # seconds before a tunnel without a time limit i
 STEADY = 600  # a tunnel that lasted this long starts again with the shortest wait
 PROBE, DEAD = 60, 5  # every minute; five times in a row without a connection while the internet works = this address does not come back
 GRACE = 90  # seconds in which a tunnel may still be starting
+HURRY = 20  # seconds that `macpanel public on` waits for an address that can be opened; the tunnel goes on by itself
+CONNECT = 180  # a tunnel with a time limit that has no connection after this long ends: the limit has not started yet, so nothing else would end it
+WAIT = 30 * 60  # the time limit starts after this long, also when the public DNS still does not know the address
+BLIND = 120  # or after this long without anybody to ask
+GONE = 20  # launchd kills a job that does not stop by itself after about this long
 LABEL = "com.macminiops.public."
 
 
@@ -124,6 +133,16 @@ def update_state(name, **change):
         return st
 
 
+def latest(ttl):
+    """The end of a tunnel whose time limit has not started yet: it starts at the latest after WAIT."""
+    return until(ttl) + WAIT if ttl else 0
+
+
+def held(st):
+    """The time limit has not started yet, because the address cannot be opened. A tunnel of an older version does not say so: its limit started at once."""
+    return st.get("clock", 1) == 0
+
+
 def over(name):
     """True when the time is up or the access was closed. The state goes in the same step, so a tunnel that is stopping cannot be extended anymore."""
     with locked():
@@ -142,6 +161,16 @@ def loaded(name):
     """The job is registered AND its process is alive (a job that has exited stays registered in launchd until bootout)."""
     r = sh(["/bin/launchctl", "print", f"gui/{UID}/{LABEL}{name}"])
     return r.returncode == 0 and re.search(r"^\s*state = running\s*$", r.stdout, re.M) is not None
+
+
+def ended(name):
+    """over(), or every public address was disconnected in the meantime."""
+    return D.told_to_stop() or over(name)
+
+
+def refuse_cut():
+    if D.cut():
+        die(D.CUT)
 
 
 def refuse_unfinished(name):
@@ -262,18 +291,86 @@ TO_HTTPS = """    set $public_seen "$http_x_forwarded_proto $http_cf_visitor";
 """
 
 
-def plain_sites():
-    """The sites whose public address also answers over http, because their owner turned the redirect off (`macpanel public https`, kept by waf.py). Whatever cannot be
-    read counts as on."""
+def choices():
+    """What waf.py keeps for `macpanel public https` and `auth`: {site: {...}}, or None when the file is gone or cannot be used."""
     try:
-        return {n for n, v in json.loads(SETTINGS.read_text())["public"].items() if isinstance(v, dict) and v.get("https") is False}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
-        return set()
+        part = json.loads(SETTINGS.read_text()).get("public", {})
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return None
+    return part if isinstance(part, dict) else None
 
 
-def build_conf(name, port, text, https_only=None):
-    """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction. https_only: None = as it is set for the site."""
-    https_only = name not in plain_sites() if https_only is None else https_only
+def plain_sites():
+    """The sites whose public address also answers over http, because their owner turned the redirect off (`macpanel public https`). Whatever cannot be read counts as
+    on, and an address that asks for a password always uses https."""
+    return {n for n, v in (choices() or {}).items() if isinstance(v, dict) and v.get("https") is False} - locked_sites()
+
+
+ASKS = "# `macpanel public auth`: this address asks for a password"
+
+
+def asking():
+    """The sites whose open listener asks for a password because of `macpanel public auth`."""
+    out = set()
+    for p in CONF_DIR.glob("public-*.conf"):
+        with contextlib.suppress(OSError):
+            if ASKS in p.read_text(errors="replace"):
+                out.add(p.stem[len("public-") :])
+    return out
+
+
+def locked_sites():
+    """The sites whose public address asks for a password. Where the setting cannot be read the open listener decides, so that damage never takes a password away."""
+    kept = choices()
+    if kept is None:
+        return asking()
+    return {n for n, v in kept.items() if (v.get("auth", False) is not False if isinstance(v, dict) else n in asking())}
+
+
+def auth_file(name):
+    return AUTH_DIR / f"{name}.htpasswd"
+
+
+def users(name):
+    """The names that can log in to a site. Without any, nginx refuses everybody."""
+    try:
+        rows = [ln.split(":", 1) for ln in auth_file(name).read_text(errors="replace").splitlines()]
+    except OSError:
+        return []
+    return [r[0] for r in rows if len(r) == 2 and all(r)]
+
+
+def own_door(text, base=None, level=0):
+    """{directive: value} of the password that a site asks for everywhere, also out of files that it includes. What stands inside a location does not count."""
+    out = {}
+    for raw, n, _ in statements(text):
+        if n in ("auth_basic", "auth_basic_user_file"):
+            m = re.search(rf"""\b{n}\s+("[^"]*"|'[^']*'|[^\s;]+)""", re.sub(r"(?m)^\s*#.*$", "", raw))
+            out[n] = m[1].strip("\"'") if m else ""
+        elif n == "include" and level < 5:
+            for f in included(raw, base):
+                with contextlib.suppress(OSError):
+                    out |= own_door(Path(f).read_text(errors="replace"), base, level + 1)
+    return out
+
+
+def door(name, kept):
+    """(the statements of the site, the lines that make its public address ask for a password). nginx refuses either directive twice, so only what is missing is added.
+    `auth_basic` without a file of users lets everybody in, and so does a variable that can be "off"."""
+    have = own_door("".join(raw for raw, _ in kept))
+    lines = [ASKS]
+    if (realm := have.get("auth_basic", "off")) == "off" or "$" in realm:
+        kept = [(raw, n) for raw, n in kept if n != "auth_basic"]
+        lines.append('auth_basic "Restricted";')
+    if "auth_basic_user_file" not in have:
+        lines.append(f"auth_basic_user_file {auth_file(name)};")
+    return kept, "".join(f"    {x}\n" for x in lines)
+
+
+def build_conf(name, port, text, https_only=None, password=None):
+    """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction. https_only, password: None = as it is set for the site."""
+    password = name in locked_sites() if password is None else password
+    https_only = password or (name not in plain_sites() if https_only is None else https_only)  # a password is never asked for over http
     https = lambda body: any(n == "listen" and re.search(r"[\s:]443\b", raw) for raw, n, _ in statements(body))
     blocks = [body for _, n, body in statements(text) if n == "server" and body is not None and https(body)]
     if len(blocks) != 1:
@@ -285,6 +382,7 @@ def build_conf(name, port, text, https_only=None):
         if int(m.group(1)) in INTERNAL_PORTS:
             die(f"proxy ke layanan internal (port {m.group(1)}) tidak boleh dibuka ke publik")
     kept = [(raw, n) for raw, n, _ in statements(body) if not dropped(raw, n)]
+    kept, ask = door(name, kept) if password else (kept, "")
     inner = as_https("".join(raw for raw, n in kept if n != "error_page"))
     own = "".join(raw for raw, n in kept if n == "error_page")  # before the guard: nginx uses the first one, and the site's own page has to win
     # Always at the very front, whatever rules the site itself has: hidden files (.env, .git) must not be readable over the internet. An app behind a proxy
@@ -297,7 +395,7 @@ def build_conf(name, port, text, https_only=None):
         "    set_real_ip_from 127.0.0.1;\n    set_real_ip_from ::1;\n    real_ip_header CF-Connecting-IP;\n"
         "    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) { return 405; }\n"
         # `return` at this level runs before auth_basic, so a password is never asked for over http; after the guard, so what it blocks stays blocked.
-        f"{TO_HTTPS if https_only else ''}"
+        f"{TO_HTTPS if https_only else ''}{ask}"
         f"    location ~ /\\.{hidden} {{ return 404; }}\n{inner.strip(chr(10))}\n}}\n"
     )
 
@@ -391,10 +489,31 @@ def until(ttl):
 
 
 def say_open(name, st):
-    if forever(st):
+    if held(st) and not forever(st):
+        print(f"OK: batas waktu {name} {st['ttl_min']} menit, dihitung sesudah alamatnya bisa dibuka")
+    elif forever(st):
         print(f"OK: {name} terbuka ke publik tanpa batas waktu")
     else:
         print(f"OK: {name} terbuka ke publik sampai {time.strftime('%H:%M', time.localtime(st['expires']))}")
+
+
+def say_waiting(name, st):
+    """The tunnel runs, but nobody can open the address yet, or that cannot be known."""
+    if not st.get("url"):
+        print(f"OK: {name} masih menyambung ke Cloudflare. Alamatnya muncul sendiri begitu tersambung")
+    elif st.get("reach") is False:
+        print(f"OK: {name} sudah punya alamat, tetapi masih menunggu Cloudflare mengumumkannya. Biasanya sampai 15 menit; jangan dimulai ulang, karena alamatnya berganti")
+    else:
+        print(f"OK: {name} sudah punya alamat, tetapi DNS umum tidak bisa ditanyai apakah alamat itu sudah bisa dibuka")
+    if held(st) and not forever(st):
+        print(f"Batas waktu {st['ttl_min']} menit baru berjalan sesudah alamatnya bisa dibuka")
+    if st.get("url"):
+        print(st["url"])
+
+
+def tell_urgent():
+    if D.emergency()["level"]:
+        print("PERINGATAN: mode darurat menyala, jadi pengunjung melihat halaman perawatan")
 
 
 def start_job(name, port):
@@ -429,13 +548,16 @@ def refuse_fixed(name):
 def on(a):
     name = a.name
     check_name(name)
+    refuse_cut()
     refuse_fixed(name)
     if not Path(CLOUDFLARED).exists():
         die("Cloudflare Tunnel belum terpasang (macpanel app install cloudflared)")
     ttl = minutes(a.ttl)
     st = read_state(name)
     if st and loaded(name):
-        if forever(st):
+        if held(st):
+            say_waiting(name, st)
+        elif forever(st):
             print(f"OK: sudah publik tanpa batas waktu: {st.get('url') or '(menunggu alamat)'}")
         else:
             print(f"OK: sudah publik sampai {time.strftime('%H:%M', time.localtime(st.get('expires', 0)))}: {st.get('url') or '(menunggu alamat)'}")
@@ -446,24 +568,31 @@ def on(a):
         stop_job(name)
         cleanup(name)
         port = listen(name)
-        write_state(name, {"port": port, "ttl_min": ttl, "started": int(time.time()), "expires": until(ttl), "url": ""})
+        write_state(name, {"port": port, "ttl_min": ttl, "started": int(time.time()), "expires": latest(ttl), "clock": 0, "url": "", "reach": None, "wait_since": 0})
         r = start_job(name, port)
         if r.returncode:
             cleanup(name)
             die("gagal memulai tunnel: " + (r.stderr or r.stdout).strip()[-200:])
-    for _ in range(80):
+    for _ in range(HURRY * 2):
         time.sleep(0.5)
         st = read_state(name)
-        if st and st.get("url") and not is_fixed(st):
+        if st and st.get("url") and not is_fixed(st) and st.get("reach"):
             say_open(name, st)
             print(st["url"])
+            tell_urgent()
             return
-        if not loaded(name):
+        if st and st.get("url") and st.get("reach") is None or not loaded(name):  # nobody can be asked, or it ended
             break
+    st = read_state(name)
+    if st and not is_fixed(st) and loaded(name):  # it goes on by itself
+        say_waiting(name, st)
+        tell_urgent()
+        return
     with alone():
         refuse_fixed(name)
         stop_job(name)
         cleanup(name)
+    refuse_cut()
     tail = ""
     try:
         tail = (PUBLIC_DIR / f"{name}.log").read_text(errors="replace")[-200:]
@@ -473,7 +602,7 @@ def on(a):
 
 
 def retime(a):
-    """A new time limit, counted from now, for a tunnel that stays as it is: the address does not change."""
+    """A new time limit, counted from now or from when the address can be opened, for a tunnel that stays as it is: the address does not change."""
     name, ttl = a.name, minutes(a.minutes)
     if not re.fullmatch(SITE_LABEL, name or ""):
         die("nama situs tidak valid")
@@ -484,39 +613,176 @@ def retime(a):
         die("situs ini tidak sedang terbuka ke publik")
     if not st.get("live"):  # started by a version that read its limit only once
         die("tunnel ini dibuka oleh MacPanel versi lama, jadi waktunya tidak bisa diubah; matikan, lalu buka lagi")
-    st = update_state(name, ttl_min=ttl, expires=until(ttl))
+    st = update_state(name, ttl_min=ttl, expires=latest(ttl) if held(st) else until(ttl))
     if st is None:
         die("situs ini tidak sedang terbuka ke publik")
     say_open(name, st)
 
 
 def resume(_):
-    """Start the tunnels without a time limit again after a restart of the Mac. One that runs, or was opened just now, is left alone."""
+    """Start the tunnels without a time limit again after a restart of the Mac. One that runs, or was opened just now, is left alone. After `emergency cut` nothing
+    is started, and what runs all the same is stopped."""
+    disconnected = D.cut()
+    if disconnected and (jobs() or T.plist().exists() or registered_fixed()):
+        lost, left = halt()
+        with contextlib.suppress(OSError):
+            note = D.noted() or {"at": 0, "lost": []}
+            D.note_level("cut", note["at"] or D.emergency()["at"], {*note["lost"], *lost})
+        print(f"PERINGATAN: belum berhenti: {', '.join(left)}" if left else "PERINGATAN: ada tunnel yang menyala selama mode darurat; sudah dihentikan lagi")
     if not Path(CLOUDFLARED).exists():
         return
     with contextlib.suppress(D.Problem):  # another command is busy with the fixed addresses, and leaves them in order itself
         resume_fixed()
-    for name in names_active():
+    for name in [] if disconnected else names_active():
         st = read_state(name)
         if not st or is_fixed(st) or not forever(st) or time.time() - st.get("started", 0) < GRACE or loaded(name):
             continue
-        new = rebuilt(name, st.get("port", 0))
-        if new is None:
-            continue
-        CONF_DIR.mkdir(parents=True, exist_ok=True)
-        old = conf_path(name).read_text() if conf_path(name).exists() else None
-        conf_path(name).write_text(new)
-        err = reload_nginx()
-        if err:  # perhaps another site: try again next time. When it is this listener, nginx must not refuse every other change as well
-            conf_path(name).unlink() if old is None else conf_path(name).write_text(old)
-            print(f"PERINGATAN: akses publik {name} belum bisa dinyalakan lagi: {err}")
-            continue
-        stop_job(name)
-        r = start_job(name, st["port"])
-        if r.returncode:
-            print(f"PERINGATAN: akses publik {name} belum bisa dinyalakan lagi: {(r.stderr or r.stdout).strip()[-200:]}")
-        else:
+        why = start_again(name, st)
+        if why:
+            print(f"PERINGATAN: akses publik {name} belum bisa dinyalakan lagi: {why}")
+        elif why is not None:
             print(f"OK: akses publik {name} dinyalakan lagi")
+
+
+def start_again(name, st):
+    """A temporary address without a time limit gets a new tunnel. "" or the reason why not; None when the site may not be open anymore, which has been said then."""
+    new = rebuilt(name, st.get("port", 0))
+    if new is None:
+        return None
+    CONF_DIR.mkdir(parents=True, exist_ok=True)
+    old = conf_path(name).read_text() if conf_path(name).exists() else None
+    conf_path(name).write_text(new)
+    err = reload_nginx()
+    if err:  # perhaps another site: try again next time. When it is this listener, nginx must not refuse every other change as well
+        conf_path(name).unlink() if old is None else conf_path(name).write_text(old)
+        return err
+    stop_job(name)
+    r = start_job(name, st["port"])
+    return ((r.stderr or r.stdout).strip()[-200:] or f"kode {r.returncode}") if r.returncode else ""
+
+
+# ---------------------------------------------------------------- everything off and on again, for emergency.py
+
+
+def jobs():
+    """{site: process or 0} of the temporary tunnels that launchd knows, also of one that left no file behind."""
+    rows = (ln.split("\t") for ln in sh(["/bin/launchctl", "list"]).stdout.splitlines())
+    return {r[2][len(LABEL) :]: int(r[0]) if r[0].isdigit() else 0 for r in rows if len(r) == 3 and r[2].startswith(LABEL)}
+
+
+def registered_fixed():
+    return D.lc("print", f"gui/{UID}/{T.LABEL}").returncode == 0
+
+
+def processes():
+    """{number: (parent, command line)} of everything that runs on this Mac."""
+    rows = (ln.split(None, 2) for ln in sh(["/bin/ps", "-axww", "-o", "pid=,ppid=,command="]).stdout.splitlines())
+    return {int(r[0]): (int(r[1]), r[2]) for r in rows if len(r) == 3 and r[0].isdigit() and r[1].isdigit()}
+
+
+def carriers(temporary):
+    """{(number, command line): site} of the processes that carry our tunnels: the jobs, what they started, and a cloudflared that outlived its job. Only what is
+    certainly ours: this Mac can have a tunnel of its owner. "" = the fixed addresses."""
+    now, out = processes(), {}
+    mine = {pid: n for n, pid in temporary.items() if pid}
+    for n in names_active():
+        pid = (read_state(n) or {}).get("pid")
+        if type(pid) is int and f" --url http://127.0.0.1:{(read_state(n) or {}).get('port')}" in now.get(pid, (0, ""))[1]:
+            mine[pid] = n
+    mine |= {pid: "" for pid, (_, cmd) in now.items() if f" --config {D.DIR / 'config.yml'} " in cmd}
+    todo = list(mine)
+    while todo:
+        pid = todo.pop()
+        if pid in now:
+            out[pid, now[pid][1]] = mine[pid]
+            kids = [k for k, (parent, _) in now.items() if parent == pid and k not in mine]
+            mine |= dict.fromkeys(kids, mine[pid])
+            todo += kids
+    return out
+
+
+def wait_gone(ours, secs):
+    """Those of carriers() that still run after so many seconds."""
+    end_ = time.time() + secs
+    while True:
+        now = processes() if ours else {}
+        ours = {k: n for k, n in ours.items() if now.get(k[0], (0, ""))[1] == k[1]}
+        if not ours or time.time() >= end_:
+            return ours
+        time.sleep(0.25)
+
+
+def limited():
+    """The sites that are open for some time only."""
+    return {n for n in names_active() if (st := read_state(n)) and not is_fixed(st) and not forever(st)}
+
+
+def halt():
+    """Stop every tunnel and look whether it is gone. (the sites whose address had a time limit, which are closed for good; what did not stop)."""
+    known = jobs()
+    names = {*known, *names_active()}
+    fixed_ones = [n for n in names if is_fixed(read_state(n))]
+    lost = limited()
+    ours = carriers(known)
+    T.stop()
+    for n in names - {*fixed_ones}:
+        stop_job(n)
+    left = wait_gone(ours, GONE)
+    for pid, _ in left:  # looked at just now: still the same process
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGKILL)
+    left = wait_gone(left, 3)
+    stuck = {*left.values()} | {n for n in names - {*fixed_ones} if registered(n)} | ({""} if registered_fixed() else set())
+    for n in names - {*fixed_ones}:
+        if n in lost:  # its own process has usually done this already
+            conf_path(n).unlink(missing_ok=True)
+            for ext in ("json", "plist", "log"):
+                (PUBLIC_DIR / f"{n}.{ext}").unlink(missing_ok=True)
+        else:
+            update_state(n, url="", reach=None, wait_since=0)  # that address never works again
+    if lost:
+        reload_nginx()
+    # The fixed addresses share one tunnel: when that goes on, all of them are still open.
+    return lost, sorted({n for n in stuck if n} | ({*fixed_ones} or {"webhook"} if "" in stuck else set()))
+
+
+def come_back():
+    """After `emergency cut`: everything without a time limit. ({site: address, "" while it is still connecting}, {site: why it did not come back})."""
+    back, failed = {}, {}
+    fixed_ones = {n: s["url"] for n, s in fixed_sites().items() if not s["paused"]}
+    if D.load()["tunnel"]:
+        why = ""
+        try:
+            with D.busy(wait=30):
+                restore_listeners()
+                if routes():
+                    why = refresh() or T.start() or T.settle(T.digest(T.text()))
+        except D.Problem as e:
+            why = str(e)
+        open_now = {h for h, _, _ in routes()}
+        for n, url in fixed_ones.items():
+            if why or bare(url) not in open_now:
+                failed[n] = why or "nginx tidak bisa membuka alamatnya"
+            else:
+                back[n] = url
+        if D.load()["hook"]:
+            (failed if why else back)["webhook"] = why or f"https://{D.HOOK}.{D.load()['domain']}/hook/"
+    for n in names_active():
+        st = read_state(n)
+        if not st or is_fixed(st) or not forever(st):
+            continue
+        why = start_again(n, st)
+        if why:
+            failed[n] = why
+        elif why is not None:
+            back[n] = ""
+    for _ in range(HURRY * 2):
+        for n in [n for n, url in back.items() if not url]:
+            back[n] = (read_state(n) or {}).get("url", "")
+        if all(back.values()):
+            break
+        time.sleep(0.5)
+    return back, failed
 
 
 def off_one(name):
@@ -533,13 +799,13 @@ def off_one(name):
             D.tidy(in_use())
 
 
-def rebuilt(name, port, https_only=None):
+def rebuilt(name, port, https_only=None, password=None):
     """The listener as the config of the site asks for now. None after closing the access, when the site is gone, paused, or not allowed to be open anymore."""
     why = io.StringIO()
     try:
         with contextlib.redirect_stderr(why):
             check_name(name)
-            return build_conf(name, port, (SITES / f"{name}.conf").read_text(), https_only)
+            return build_conf(name, port, (SITES / f"{name}.conf").read_text(), https_only, password)
     except SystemExit:
         waits = fixed_state(name) and (SITES / f"{name}.conf.disabled").exists()
         try:
@@ -741,6 +1007,7 @@ def fixed(a):
         die("nama depan tidak valid. Pakai huruf, angka, dan tanda hubung saja, misalnya toko")
     if host == D.HOOK:
         die(f"nama {host} disimpan untuk webhook. Pilih nama lain")
+    refuse_cut()
     with D.busy():
         st = D.need_ready()
         other = next((n for n, s in fixed_sites().items() if s["host"] == host and n != name), None)
@@ -772,6 +1039,7 @@ def fixed(a):
             tell_left([bare(old["url"])])
         print(f"OK: {name} terbuka di alamat tetap https://{full}")
         tell_connected()
+        tell_urgent()
 
 
 def tell_connected():
@@ -780,6 +1048,8 @@ def tell_connected():
 
 
 def hook(a):
+    if a.value == "on":
+        refuse_cut()
     with D.busy():
         if a.value == "off":
             full = f"{D.HOOK}.{D.load()['domain']}"
@@ -796,28 +1066,32 @@ def hook(a):
         tell_connected()
 
 
+def restore_listeners():
+    """Sites with a fixed address that are active again after a pause, and a listener that got lost."""
+    for name, s in fixed_sites().items():
+        active = (SITES / f"{name}.conf").exists()
+        if (s["paused"] and not active and (SITES / f"{name}.conf.disabled").exists()) or (not s["paused"] and active and listens_on(name) == s["port"]):
+            continue
+        new = rebuilt(name, s["port"])
+        if new is None:
+            continue
+        CONF_DIR.mkdir(parents=True, exist_ok=True)
+        conf_path(name).write_text(new)
+        if err := reload_nginx():
+            conf_path(name).unlink()
+            print(f"PERINGATAN: akses publik {name} belum bisa dinyalakan lagi: {err}")
+            continue
+        update_state(name, paused=False)
+        print(f"OK: akses publik {name} dinyalakan lagi")
+
+
 def resume_fixed():
-    """Only what should be open already: sites that are active again after a pause, a listener that got lost, and the job of the tunnel. A tunnel that runs with
-    the right list is not touched."""
+    """Only what should be open already: the listeners, and the job of the tunnel. A tunnel that runs with the right list is not touched."""
     if not D.load()["tunnel"]:
         return
     with D.busy(wait=5):
-        for name, s in fixed_sites().items():
-            active = (SITES / f"{name}.conf").exists()
-            if (s["paused"] and not active and (SITES / f"{name}.conf.disabled").exists()) or (not s["paused"] and active and listens_on(name) == s["port"]):
-                continue
-            new = rebuilt(name, s["port"])
-            if new is None:
-                continue
-            CONF_DIR.mkdir(parents=True, exist_ok=True)
-            conf_path(name).write_text(new)
-            if err := reload_nginx():
-                conf_path(name).unlink()
-                print(f"PERINGATAN: akses publik {name} belum bisa dinyalakan lagi: {err}")
-                continue
-            update_state(name, paused=False)
-            print(f"OK: akses publik {name} dinyalakan lagi")
-        if routes() and (err := refresh() or T.start()):
+        restore_listeners()
+        if routes() and (err := refresh() or ("" if D.cut() else T.start())):
             print(f"PERINGATAN: tunnel alamat tetap berhenti: {err}")
 
 
@@ -955,14 +1229,15 @@ def status_rows():
     rows = []
     now = int(time.time())
     fixed_ones = fixed_sites()
-    plain = plain_sites()
+    plain, locked_ones = plain_sites(), locked_sites()
     tun = T.state() if fixed_ones else {}
     served = {h for h, _, _ in routes()} if tun.get("running") else set()
     for n in names_active():
         if s := fixed_ones.get(n):
             live = s["url"].removeprefix("https://") in served
             row = {"port": s["port"], "started": s["started"], "expires": 0, "seconds_left": 0, "forever": True, "adjustable": False}
-            rows.append({"site": n, "active": live, "url": s["url"], **row, "kind": "fixed", "host": s["host"], "https": n not in plain})
+            row |= {"reach": True, "wait_since": 0}  # Cloudflare had the record before the address was given out
+            rows.append({"site": n, "active": live, "url": s["url"], **row, "kind": "fixed", "host": s["host"], "https": n not in plain, "auth": n in locked_ones})
             continue
         st = read_state(n) or {}
         live = loaded(n)
@@ -970,20 +1245,25 @@ def status_rows():
             if now - st.get("started", 0) > GRACE:  # leftover after a reboot/crash/expired TTL: clean it up
                 off_one(n)
             continue
+        url = st.get("url", "") if live else ""
+        reach = st.get("reach") if url else None
         rows.append(
             {
                 "site": n,
                 "active": live,  # False = no time limit, waiting for `macpanel public resume`
-                "url": st.get("url", "") if live else "",
+                "url": url,
+                "reach": reach,  # whether the public DNS knows the address; None = not known, also for a tunnel of an older version
+                "wait_since": st.get("wait_since", 0) if reach is False else 0,
                 "port": st.get("port", 0),
                 "started": st.get("started", 0),
-                "expires": st.get("expires", 0),
-                "seconds_left": max(0, st.get("expires", now) - now),
+                "expires": st.get("expires", 0),  # the latest moment, while the time limit has not started
+                "seconds_left": limit_of(st) * 60 if held(st) else max(0, st.get("expires", now) - now),
                 "forever": forever(st),
                 "adjustable": live and bool(st.get("live")),
                 "kind": "temp",
                 "host": "",
                 "https": n not in plain,
+                "auth": n in locked_ones,
             }
         )
     return rows
@@ -1004,15 +1284,17 @@ def status(a):
     if a.name:
         rows = [r for r in rows if r["site"] == a.name]
     info = {"installed": Path(CLOUDFLARED).exists(), "ttl_default": TTL_DEFAULT, "ttl_min": TTL_MIN, "ttl_max": TTL_MAX, "tunnels": rows, "domain": domain_info()}
-    info["plain_http"] = sorted(plain_sites())  # also sites that are not open now
+    info |= {"plain_http": sorted(plain_sites()), "auth": sorted(locked_sites()), "urgent": D.emergency()}  # also sites that are not open now
     if a.json:
         print(dump(info))
         return
+    if info["urgent"]["level"]:
+        print("mode darurat: " + ("semua alamat publik diputus" if info["urgent"]["level"] == "cut" else "pengunjung melihat halaman perawatan"))
     if not rows:
         print("tidak ada situs yang terbuka ke publik")
     for r in rows:
         left = "tanpa batas" if r["forever"] else f"{r['seconds_left'] // 60} mnt"
-        print(f"{r['site']:20}{left:>11}  {r['url'] or '(menunggu alamat)'}")
+        print(f"{r['site']:20}{left:>11}  {r['url'] or '(menunggu alamat)'}{' (menunggu Cloudflare)' if r['reach'] is False else ''}")
 
 
 def online():
@@ -1033,6 +1315,41 @@ def end(p):
         p.kill()
 
 
+def limit_of(st):
+    """The minutes that were asked for; 0 = no limit, or a state that does not say it. That one keeps the end that it has: 0 minutes would mean forever."""
+    n = st.get("ttl_min")
+    return n if type(n) is int and TTL_MIN <= n <= TTL_MAX and not forever(st) else 0
+
+
+def connected(name, url):
+    """The tunnel has its address. Nobody can open that before the public DNS knows it, so the time limit waits."""
+    with locked():
+        if st := read_state(name):
+            st |= {"url": url, "reach": False, "wait_since": int(time.time())}
+            if forever(st) or limit_of(st):
+                st |= {"clock": 0, "expires": latest(limit_of(st))}
+            write_state(name, st)
+
+
+def look(name, host, heard):
+    """Ask the public DNS once for the address of a tunnel that just got connected, and start the time limit when it can be opened. heard: when there was an answer
+    last. Returns (when to ask again, heard), with 0 for heard once the address is known."""
+    known, now = D.announced(host), time.time()
+    heard = heard if known is None else now
+    with locked():
+        st = read_state(name)
+        if st is None or st.get("url") != f"https://{host}":
+            return now, 0
+        waited = now - st.get("wait_since", 0)
+        st["reach"] = known
+        if held(st) and (known or waited >= WAIT or now - heard >= BLIND):
+            st["clock"] = int(now)
+            if limit_of(st):
+                st["expires"] = until(limit_of(st))
+        write_state(name, st)
+    return now + (5 if waited < 120 else 15 if waited < WAIT else 60), 0 if known else heard
+
+
 def tunnel(name, port, own):
     """One run of cloudflared: until the time is up, it stops by itself, or its address is dead. own["p"] = the process, for the signal handler."""
     p = own["p"] = subprocess.Popen(
@@ -1042,8 +1359,10 @@ def tunnel(name, port, own):
         env={"PATH": "/opt/homebrew/bin:/usr/bin:/bin", "HOME": str(HOME)},
     )
     assert p.stdout is not None
+    update_state(name, pid=p.pid)
     got, url, at, buf, silent, seen = False, "", None, b"", 0, time.time()
-    while not over(name) and p.poll() is None:
+    began, asked, heard = seen, 0.0, 0.0
+    while not ended(name) and p.poll() is None:
         r, _, _ = select.select([p.stdout], [], [], 1.0)
         if r:
             # os.read, not readline: select does not see lines that are already in Python's buffer, so the address would only be read with the next log line
@@ -1057,8 +1376,13 @@ def tunnel(name, port, own):
                 if (m := URL_RE.search(line)) and not url:
                     url = m.group(0)
                 if url and not got and "Registered tunnel connection" in line:  # the address is announced only after the tunnel is really connected
-                    update_state(name, url=url)
-                    got = True
+                    connected(name, url)
+                    got, heard = True, time.time()
+        if not got and time.time() - began > CONNECT and not forever(read_state(name)):
+            print("tidak tersambung ke Cloudflare", flush=True)
+            break
+        if got and heard and time.time() >= asked:
+            asked, heard = look(name, url[len("https://") :], heard)
         if got and time.time() - seen >= PROBE:
             seen = time.time()
             silent = silent + 1 if ready(at) == 0 and online() else 0
@@ -1082,20 +1406,22 @@ def run(a):
 
     signal.signal(signal.SIGTERM, bye)
     signal.signal(signal.SIGINT, bye)
-    update_state(name, live=True, url="")
+    if D.cut():
+        bye(signal.SIGTERM)
+    update_state(name, live=True, url="", reach=None, wait_since=0)
     tries = 0
-    while not over(name):
+    while not ended(name):
         began = time.time()
         tunnel(name, port, own)
-        if not forever(read_state(name)):
+        if D.told_to_stop() or not forever(read_state(name)):
             break
-        update_state(name, url="")
+        update_state(name, url="", reach=None, wait_since=0)
         tries = 0 if time.time() - began > STEADY else tries
         again = time.time() + RETRY[min(tries, len(RETRY) - 1)]
         tries += 1
-        while time.time() < again and not over(name):
+        while time.time() < again and not ended(name):
             time.sleep(1)
-    bye()
+    bye(signal.SIGTERM if D.told_to_stop() else None)
 
 
 ACTS = {"on": on, "off": off, "ttl": retime, "resume": resume, "status": status, "fixed": fixed, "hook": hook, "domain": domain, "_run": run, "_login": login_job}

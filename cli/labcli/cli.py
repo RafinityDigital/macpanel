@@ -50,6 +50,7 @@ from labcli.docker import (
     status,
 )
 from labcli.domain import run as domain_run
+from labcli.emergency import emergency
 from labcli.ext import ext_cmd
 from labcli.firewall import firewall_cmd
 from labcli.ini import ini_get, ini_set
@@ -87,7 +88,7 @@ from labcli.tailscale import tailscale_cmd
 from labcli.tun import tun_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
-from labcli.waf import KINDS, LIMITS, MODES, RATES, public_https, waf_cmd
+from labcli.waf import KINDS, LIMITS, MODES, RATES, public_auth, public_https, waf_cmd
 from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
@@ -101,9 +102,14 @@ def reg_db(top):
     db.add_parser("sizes", help="ukuran tiap database per mesin (JSON, byte)").set_defaults(f=cmd_sizes)
     q = db.add_parser("slow", help="query yang paling lambat, tanpa nilai di dalamnya; juga menyalakan, mematikan, dan mengosongkan pencatatannya")
     q.add_argument("engine", choices=ENGINES)
-    q.add_argument("do", nargs="?", choices=["on", "off", "clear", "clear-log"], help="tanpa ini hanya menampilkan; clear-log: hapus berkas log MySQL dan arsipnya")
+    q.add_argument(
+        "do",
+        nargs="?",
+        choices=["on", "off", "clear", "clear-log", "grant"],
+        help="tanpa ini hanya menampilkan; clear-log: hapus berkas log MySQL dan arsipnya; grant: jadikan akun MacPanel administrator PostgreSQL",
+    )
     q.add_argument("--json", action="store_true")
-    q.add_argument("--yes", action="store_true", help="setuju bila mesin harus dimulai ulang atau daftarnya dihapus")
+    q.add_argument("--yes", action="store_true", help="setuju bila mesin harus dimulai ulang, daftarnya dihapus, atau izinnya diberikan")
     q.set_defaults(f=cmd_slow)
     q = db.add_parser("rehearse", help="latihan pindah versi mayor pada data live (hanya dibaca); tidak mengubah apa pun")
     q.add_argument("engine", choices=ENGINES)
@@ -380,6 +386,12 @@ def reg_sys(top):
     q.add_argument("value", choices=["on", "off"])
     q = pb.add_parser("check", help="yang perlu diketahui sebelum situs dibuka; hanya membaca, tidak menghalangi")
     q.add_argument("name")
+    q.add_argument("--json", action="store_true")
+    q = pb.add_parser("auth", help="minta kata sandi di alamat publik situs saja, dengan pengguna situs itu (bawaan: off)")
+    q.add_argument("name")
+    q.add_argument("value", choices=["on", "off"])
+    q = pb.add_parser("emergency", help="mode darurat untuk semua alamat publik; alamat .lab dan Tailscale tetap terbuka")
+    q.add_argument("level", choices=["maint", "cut", "off", "status"], help="maint = pengunjung melihat halaman perawatan, cut = semua tunnel berhenti, off = buka lagi")
     q.add_argument("--json", action="store_true")
     dm = pb.add_parser("domain", help="domain Cloudflare untuk alamat tetap").add_subparsers(dest="what", required=True)
     dm.add_parser("status").add_argument("--json", action="store_true")
@@ -1080,7 +1092,7 @@ HANDLERS = {
     "waf": waf_cmd,
     "pages": pages_cmd,
     "apache": apache,
-    "public": lambda a: {"https": public_https, "check": public_check}.get(a.act, public)(a),
+    "public": lambda a: {"https": public_https, "auth": public_auth, "emergency": emergency, "check": public_check}.get(a.act, public)(a),
     "service": service,
     "app": app,
     "pkg": pkg_cmd,
