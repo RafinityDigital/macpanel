@@ -16,6 +16,9 @@ What changed for people who use the panel, newest version first.
 - The recording of MariaDB is turned on and off on the **Slow queries** card, without a restart. In Terminal, `macpanel db slow mariadb on` replaces `macpanel dbcfg set mariadb slow_query_log=1`.
 - The time limit for slow queries (`long_query_time`) is at least a tenth of a second. With 0, every query is recorded and the log grows fast. A setting that is in use now is not changed.
 
+### Fixed
+- After a Cloudflare login in **Settings > Public domain** failed or ran out of time, its old link could still show for a moment, although it no longer worked.
+
 ### Security
 - The slow query log of MariaDB and MySQL that is in use can now only be read by your macOS account, like its archives since 1.10.0.
 

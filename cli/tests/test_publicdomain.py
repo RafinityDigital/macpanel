@@ -139,6 +139,17 @@ def test_a_login_that_cloudflared_gives_up_says_so(box, capsys):
     assert box.until(lambda: box.info()["message"] == "login tidak selesai. Mulai lagi") and box.info()["login"]["url"] == ""
 
 
+@pytest.mark.parametrize(("secs", "note"), [(900, "login tidak selesai"), (-1, "15 menit")])
+def test_a_link_that_no_longer_works_is_gone_before_the_reason_is_told(box, monkeypatch, secs, note):
+    monkeypatch.setattr(box.D.signal, "signal", lambda *a: None)
+    box.ctl(login="giveup")
+    box.D.DIR.mkdir(parents=True, exist_ok=True)
+    box.D.put("login.json", json.dumps({"url": LINK, "expires": int(time.time()) + secs}))
+    with pytest.raises(box.D.Problem, match=note):
+        box.D.approve()
+    assert box.D.get("login.json")["url"] == ""
+
+
 def test_removing_the_domain_cancels_the_login(box, capsys):
     box.lab(capsys, "domain", "set", "contoh.com")
     box.lab(capsys, "domain", "login")

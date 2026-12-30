@@ -548,13 +548,14 @@ def approve():
                     shown = True
     finally:
         finish(p)
+        if get("login.json"):  # without cloudflared the link is dead: gone before anyone can read how the login ended
+            put("login.json", json.dumps({"url": "", "expires": int(end)}))
     got = DIR / ".cloudflared/cert.pem"
     if not read_cert(got):
         # cloudflared asks a limited number of times whether the link was approved, so it can stop before our own limit.
         raise Problem("login tidak selesai. Mulai lagi" if shown else f"cloudflared tidak memberi tautan login: {clean(text)}")
     os.chmod(got, 0o600)
     os.replace(got, DIR / "cert.pem")
-    put("login.json", json.dumps({"url": "", "expires": int(end)}))  # used up
 
 
 def finish(p):

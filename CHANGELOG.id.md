@@ -16,6 +16,9 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 - Pencatatan MariaDB dinyalakan dan dimatikan di kartu **Query lambat**, tanpa mulai ulang. Di Terminal, `macpanel db slow mariadb on` menggantikan `macpanel dbcfg set mariadb slow_query_log=1`.
 - Batas waktu query lambat (`long_query_time`) paling kecil sepersepuluh detik. Dengan 0, semua query tercatat dan lognya cepat besar. Pengaturan yang sedang berjalan tidak diubah.
 
+### Diperbaiki
+- Sesudah login Cloudflare di **Pengaturan > Domain publik** gagal atau habis waktu, tautan lamanya masih bisa tampil sesaat, padahal sudah tidak berlaku.
+
 ### Keamanan
 - Log query lambat MariaDB dan MySQL yang sedang dipakai sekarang hanya bisa dibaca akun macOS Anda, sama seperti arsipnya sejak 1.10.0.
 
