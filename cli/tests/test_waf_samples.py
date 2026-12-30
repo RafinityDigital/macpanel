@@ -63,7 +63,7 @@ def test_this_mac_can_be_allowed_and_the_test_still_shows_what_a_visitor_gets(bo
     box.add("toko")
     mode("toko", "block")
     waf_ip("allow", "127.0.0.1")
-    waf.auto(SimpleNamespace(do="set", on=False, limit=None))
+    waf.auto(SimpleNamespace(do="set", on=False, limit=None, home=None))
     box.start()
     _, got, d = tried(capsys)
     assert {got[r] for r in RULES} == {"stopped"} and d["auto"] is False

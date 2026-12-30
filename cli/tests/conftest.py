@@ -116,6 +116,14 @@ def _no_real_writes():
 
 
 @pytest.fixture(autouse=True)
+def _nobody_is_asked(monkeypatch):
+    """`macpanel waf auto ban` asks Cloudflare for the address of the home. No test may do that; the ones about it have a server of their own."""
+    from labcli import homeip
+
+    monkeypatch.setattr(homeip, "SERVERS", ())
+
+
+@pytest.fixture(autouse=True)
 def _own_task_folders(tmp_path_factory, monkeypatch):
     """Installing or upgrading a task also touches the script that records its runs, and `macpanel setup upgrade` looks at every cron job of this Mac."""
     from labcli import nginx, taskhist, waf, worker

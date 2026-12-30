@@ -42,7 +42,7 @@ def block(ng, monkeypatch, capsys):  # noqa: F811
 
 
 def auto(do, **more):
-    waf.waf_cmd(SimpleNamespace(**{"act": "auto", "do": do, "on": None, "limit": None, **more}))
+    waf.waf_cmd(SimpleNamespace(**{"act": "auto", "do": do, "on": None, "limit": None, "home": None, **more}))
 
 
 def banned():
@@ -57,11 +57,12 @@ def why(got):
 
 
 def test_it_is_on_from_the_start_with_twenty_signs(ng):  # noqa: F811
-    assert waf.load()["auto"] == {"on": True, "limit": 20, "bans": []}
+    fresh = {"on": True, "limit": 20, "bans": [], "home": waf.UNASKED}
+    assert waf.load()["auto"] == fresh
     waf.DIR.mkdir()
     waf.STATE.write_text(json.dumps({"sites": {"toko": {"mode": "block"}}, "ips": [{"ip": VISITOR}]}))
     s, wrong = waf.read()
-    assert s["auto"] == {"on": True, "limit": 20, "bans": []} and not wrong, "the file of an older version is not damaged"
+    assert s["auto"] == fresh and not wrong, "the file of an older version is not damaged"
 
 
 def test_a_block_says_until_when_and_why(ng, block):  # noqa: F811
@@ -243,15 +244,15 @@ def test_what_the_owner_decides_ends_the_automatic_block(ng, block):  # noqa: F8
 def test_switching_it_off_opens_everything(ng, block, capsys):  # noqa: F811
     block(VISITOR, "203.0.113.8")
     assert said(capsys, lambda: auto("set", on=False)) == "OK: blokir otomatis dimatikan, 2 alamat dibuka lagi"
-    assert waf.load()["auto"] == {"on": False, "limit": 20, "bans": []} and VISITOR not in conf(ng)
+    assert waf.load()["auto"] == {"on": False, "limit": 20, "bans": [], "home": waf.UNASKED} and VISITOR not in conf(ng)
     n = ng.reloads
     assert why(block(VISITOR, "127.0.0.1")) == {VISITOR: "off", "127.0.0.1": "own"} and banned() == [] and ng.reloads == n
     assert said(capsys, lambda: auto("set", on=True, limit=50)) == "OK: blokir otomatis dinyalakan\nOK: alamat diblokir otomatis sesudah 50 tanda serangan dalam 5 menit"
-    assert waf.load()["auto"] == {"on": True, "limit": 50, "bans": []}
+    assert waf.load()["auto"] == {"on": True, "limit": 50, "bans": [], "home": waf.UNASKED}
     block(VISITOR)
     auto("set", limit=10)
     assert waf.load()["auto"]["limit"] == 10 and banned() == [VISITOR], "another limit opens nobody"
-    assert "sebutkan --on, --off, atau --limit" in refusal(capsys, lambda: auto("set"))
+    assert "sebutkan --on, --off, --limit, atau --home" in refusal(capsys, lambda: auto("set"))
 
 
 @pytest.mark.parametrize("step", ["ban", "tidy", "release", "off"])
@@ -454,6 +455,8 @@ def test_the_log_says_which_logins_failed(web, app):  # noqa: F811
         ("set --off --limit 10", {"do": "set", "on": False, "limit": 10}),
         ("set --limit 50", {"do": "set", "on": None, "limit": 50}),
         ("ban", {"do": "ban"}),
+        ("set --home off", {"do": "set", "on": None, "limit": None, "home": "off"}),
+        ("look", {"do": "look"}),
         ("tidy", {"do": "tidy"}),
         ("release 203.0.113.7", {"do": "release", "ip": VISITOR}),
     ],
@@ -463,7 +466,7 @@ def test_the_command_line(argv, want):
     assert a["act"] == "auto" and {k: a[k] for k in want} == want
 
 
-@pytest.mark.parametrize("argv", ["set --limit 0", "set --limit 30", "", "release"])
+@pytest.mark.parametrize("argv", ["set --limit 0", "set --limit 30", "set --home", "set --home 203.0.113.7", "", "release"])
 def test_what_the_command_line_refuses(argv, capsys):
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["waf", "auto", *argv.split()])

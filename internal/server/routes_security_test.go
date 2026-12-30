@@ -359,7 +359,7 @@ var stepUpSamples = map[string]string{
 	"/api/clean/installers/trash":                   `/api/clean/installers/trash {"ids":["in:{ID12}"]}`,
 	"/api/clean/whitelist":                          `/api/clean/whitelist {"id":"nginx","protect":false}`,
 	"/api/sites/{name}/deploy/rollback":             `/api/sites/demo/deploy/rollback {"id":"20260101-000000","what":"code"}`,
-	"/api/waf/auto":                                 `/api/waf/auto {"on":true,"limit":10}`,
+	"/api/waf/auto":                                 `/api/waf/auto {"on":true,"limit":10,"home":true}`,
 	"/api/waf/auto/release":                         `/api/waf/auto/release {"ip":"203.0.113.7","then":"allow"}`,
 	"/api/public/emergency":                         `/api/public/emergency {"level":"maint"}`,
 	"/api/waf/ip":                                   `/api/waf/ip {"action":"block","ip":"203.0.113.7"}`,

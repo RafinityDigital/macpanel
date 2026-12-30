@@ -160,6 +160,66 @@ it("a refusal stays in the dialog", async () => {
   expect((await (await dialog()).findByText(/perangkat Anda sendiri/)).closest("[role=dialog]")).toBeTruthy();
 });
 
+it("the home is left out: its address and when it was checked, and switching it off sends only that", async () => {
+  gets["/api/waf"] = waf({ home: { on: true, ip: "203.0.113.99", at: NOW - 300, why: "" } });
+  render(<WafPage sub="blokir" />);
+  const s = await screen.findByRole("switch", { name: "Jangan blokir internet rumah ini" });
+  expect(s.getAttribute("aria-checked")).toBe("true");
+  expect(document.getElementById(s.getAttribute("aria-describedby")!)!.textContent).toBe("203.0.113.99, diperiksa 5 menit lalu.");
+  expect(text()).toContain("mereka ikut dikecualikan");
+  gets["/api/waf"] = waf({ home: { on: false, ip: "", at: 0, why: "" } });
+  fireEvent.click(s);
+  await screen.findByText(/^Mati: perangkat di rumah yang membuka alamat publik bisa ikut diblokir/);
+  expect(posts).toEqual([["/api/waf/auto", { home: false }]]);
+  posts = [];
+  fireEvent.click(screen.getByRole("switch", { name: "Jangan blokir internet rumah ini" }));
+  await waitFor(() => expect(posts).toEqual([["/api/waf/auto", { home: true }]]));
+});
+
+it("every reason for not knowing the address of the home has its own sentence, and never an address", async () => {
+  const seen = new Set<string>();
+  for (const [why, word] of [["vpn", /VPN atau proxy untuk semua aplikasi/], ["offline", /Cloudflare tidak bisa ditanya/], ["never", /begitu ada situs yang terbuka/], ["besok", /begitu ada situs yang terbuka/]] as const) {
+    gets["/api/waf"] = waf({ home: { on: true, ip: "", at: 0, why } });
+    render(<WafPage sub="blokir" />);
+    const s = await screen.findByRole("switch", { name: "Jangan blokir internet rumah ini" });
+    const said = document.getElementById(s.getAttribute("aria-describedby")!)!.textContent!;
+    expect(said).toMatch(word);
+    expect(said).not.toMatch(/\d|diperiksa/);
+    expect(text()).not.toContain("mereka ikut dikecualikan"); // nobody is left out
+    seen.add(said);
+    cleanup();
+  }
+  expect(seen.size).toBe(3);
+});
+
+it("only the switch of the home speaks about the home, whatever is known, in both languages", async () => {
+  const homes = [{ on: true, ip: "203.0.113.99", at: NOW, why: "" }, { on: true, ip: "", at: NOW, why: "vpn" }, { on: true, ip: "", at: NOW, why: "offline" }, { on: true, ip: "", at: 0, why: "never" }, { on: false, ip: "", at: 0, why: "" }];
+  for (const [lang, word, title, row] of [["id", /rumah|Mac ini/, "Blokir otomatis", "Jangan blokir internet rumah ini"], ["en", /home|this Mac/i, "Automatic blocking", "Do not block this home's internet connection"]] as const) {
+    setLang(lang);
+    for (const home of homes) {
+      gets["/api/waf"] = waf({ home });
+      render(<WafPage sub="blokir" />);
+      const card = (await screen.findByRole("switch", { name: title })).closest(".card")!.cloneNode(true) as HTMLElement;
+      card.querySelector("#waf-home")!.closest(".set-row")!.remove();
+      expect(card.textContent).toContain("Tailscale");
+      expect(card.textContent).not.toMatch(word);
+      expect(screen.getByRole("switch", { name: row })).toBeTruthy();
+      cleanup();
+    }
+  }
+});
+
+it("the home has no row while automatic blocking is off, or on a server that does not know it", async () => {
+  const home = { on: true, ip: "203.0.113.99", at: NOW, why: "" };
+  for (const auto of [{ on: false, bans: [], home }, {}]) {
+    gets["/api/waf"] = waf(auto);
+    render(<WafPage sub="blokir" />);
+    await screen.findByRole("switch", { name: "Blokir otomatis" });
+    expect(screen.queryByRole("switch", { name: "Jangan blokir internet rumah ini" })).toBeNull();
+    cleanup();
+  }
+});
+
 it("nobody blocked is a good state, and a server without this feature shows no card", async () => {
   gets["/api/waf"] = waf({ bans: [] });
   render(<WafPage sub="blokir" />);
@@ -181,13 +241,14 @@ it("the time that is left has no empty minutes, and never runs below zero", () =
 
 it("the history tells what happened and by whom, and opens the requests behind a block", async () => {
   const by = (id: string, kind: GuardEvent["kind"], o: Partial<GuardEvent> = {}): GuardEvent => ({ id, t: NOW - 900, kind, user: "rini", ...o });
-  gets["/api/waf/events"] = { days: 7, more: true, events: [blocked, by("a1", "mode", { sites: ["toko"], why: "block" }), by("a2", "auto_off", { user: "" }), by("a3", "cut")] };
+  gets["/api/waf/events"] = { days: 7, more: true, events: [blocked, by("a1", "mode", { sites: ["toko"], why: "block" }), by("a2", "auto_off", { user: "" }), by("a3", "cut"), by("a4", "release", { user: "", ip: "203.0.113.99", why: "home" })] };
   render(<WafPage sub="riwayat" />);
   const row = async (s: string) => (await screen.findByText(s, { selector: "th" })).closest("tr")!.textContent;
   expect(await row("Aturan WAF diubah ke Blokir")).toContain("rini");
   expect(await row("Blokir otomatis dimatikan")).toContain("Terminal"); // nobody signed in, and not by itself
   expect(screen.getByText(/203\.0\.113\.7 diblokir 1 jam/).closest("tr")!.textContent).toContain("Otomatis");
-  expect(text()).toContain("Hanya 4 kejadian terbaru yang ditampilkan.");
+  expect(await row("203.0.113.99 dibuka karena internet rumah ini")).toContain("Otomatis"); // the panel found out who that is
+  expect(text()).toContain("Hanya 5 kejadian terbaru yang ditampilkan.");
   fireEvent.click(screen.getByRole("button", { name: /^Mode darurat/ }));
   await waitFor(() => expect(screen.queryByText("Aturan WAF diubah ke Blokir")).toBeNull());
   fireEvent.click(screen.getByRole("button", { name: /^Semua/ }));
@@ -199,7 +260,7 @@ it("the history tells what happened and by whom, and opens the requests behind a
 });
 
 it("every kind of event has a sentence without a hole in both languages, and an unknown one shows its id", () => {
-  const whys: Record<string, string[]> = { release: ["", "allow", "block"], open: ["", "temp", "fixed"], mode: ["log", "block", "off"], list: ["", "block", "allow", "remove", "add"] };
+  const whys: Record<string, string[]> = { release: ["", "allow", "block", "home"], open: ["", "temp", "fixed"], mode: ["log", "block", "off"], list: ["", "block", "allow", "remove", "add"] };
   const kinds = ["block", "again", "release", "expire", "auto_on", "auto_off", "limit", "maint", "cut", "normal", "open", "close", "mode", "list"] as const;
   for (const lang of ["id", "en"] as const) {
     setLang(lang);

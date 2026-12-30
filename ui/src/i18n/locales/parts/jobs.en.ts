@@ -206,6 +206,8 @@ const jobs: Record<string, string> = {
   "job.waf_auto.on": "Turn on automatic blocking",
   "job.waf_auto.off": "Turn off automatic blocking",
   "job.waf_auto.limit": "Change the limit for automatic blocking to {detail} signs",
+  "job.waf_auto.home_on": "Leave this home's internet connection out of automatic blocking",
+  "job.waf_auto.home_off": "Stop leaving this home's internet connection out of automatic blocking",
   "job.waf_auto_release": "Change the automatic block of {detail}",
   "job.waf_auto_release.open": "Unblock {detail}",
   "job.waf_auto_release.allow": "Unblock {detail} and always allow it",

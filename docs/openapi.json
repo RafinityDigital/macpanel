@@ -10271,6 +10271,9 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "home": {
+                    "type": "boolean"
+                  },
                   "limit": {
                     "type": "integer"
                   },

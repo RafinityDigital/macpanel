@@ -6,8 +6,10 @@ import { ruleLabel, type Mode } from "./model";
 
 /** An address that the panel blocked by itself; for IPv6 its /64. `why`: what it did most, "" = not known any more. */
 export interface Ban { ip: string; cc: string; at: number; until: number; again: boolean; why: string; sites: string[]; n: number }
+/** The IPv4 address of this home on the internet, which is not blocked by itself while `on`. "" = not known, and then `why`: vpn, offline (Cloudflare does not answer), or never (no site is open, so nobody was asked). `at`: when it was asked for. */
+export interface Home { on: boolean; ip: string; at: number; why: string }
 /** `limit`: signs of an attack within five minutes. `error`: why a new address could not be blocked, in the words of the server. */
-export interface Auto { on: boolean; limit: number; bans: Ban[]; error: string }
+export interface Auto { on: boolean; limit: number; bans: Ban[]; home?: Home; error: string }
 export const LIMITS = [10, 20, 50] as const;
 
 /** maint: visitors get the maintenance page on every public address. cut: no public address leads to this Mac any more. */
@@ -40,7 +42,7 @@ export function timeLeft(until: number, now = serverNow()): string {
 
 const MODES: Record<Mode, Key> = { log: "waf.mode.log", block: "waf.mode.block", off: "waf.mode.off" };
 /** Kinds whose sentence depends on `why`. */
-const BY_WHY: Partial<Record<EventKind, readonly string[]>> = { release: ["allow", "block"], open: ["temp", "fixed"], list: ["block", "allow", "remove", "add"] };
+const BY_WHY: Partial<Record<EventKind, readonly string[]>> = { release: ["allow", "block", "home"], open: ["temp", "fixed"], list: ["block", "allow", "remove", "add"] };
 
 /** What happened, in one line. */
 export function eventTitle(e: GuardEvent): string {

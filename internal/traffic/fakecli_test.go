@@ -37,6 +37,7 @@ type fakeFile struct {
 		On    bool       `json:"on"`
 		Limit int        `json:"limit"`
 		Bans  []core.Ban `json:"bans"`
+		Home  *core.Home `json:"home,omitempty"` // not in the file of an older version
 	} `json:"auto"`
 	Urgent core.Urgent `json:"urgent"`
 }
@@ -81,11 +82,22 @@ func fakeCLI(args []string) int {
 				g.Auto.On, g.Auto.Bans = false, nil
 			case "--limit":
 				g.Auto.Limit, _ = strconv.Atoi(args[i+1])
+			case "--home":
+				g.Auto.Home = &core.Home{On: args[i+1] == "on"}
 			}
 		}
 		out = "OK: diatur"
 	case cmd == "waf auto tidy":
 		g.Auto.Bans = slices.DeleteFunc(g.Auto.Bans, func(b core.Ban) bool { return b.Until <= now })
+	case cmd == "waf auto look": // the file "home" holds what Cloudflare says: an address, or why there is none
+		h, said := core.Home{On: true, At: now}, text("home")
+		if _, err := netip.ParseAddr(said); err == nil {
+			h.IP = said
+			g.Auto.Bans = slices.DeleteFunc(g.Auto.Bans, func(b core.Ban) bool { return b.IP == said })
+		} else {
+			h.Why = said
+		}
+		g.Auto.Home = &h
 	case cmd == "waf auto ban":
 		var list []struct {
 			IP, Why string
@@ -110,6 +122,8 @@ func fakeCLI(args []string) int {
 				why = "off"
 			case !core.Outside(addr):
 				why = "own"
+			case g.Auto.Home != nil && g.Auto.Home.IP == ip:
+				why = "home"
 			case listed(ip, "allow"):
 				why = "allowed"
 			case listed(ip, "deny"):

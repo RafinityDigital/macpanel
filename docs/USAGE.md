@@ -1431,7 +1431,7 @@ Alamat yang menyerang situs publik diblokir sendiri selama 1 jam, atau 24 jam bi
 
 - **Batasnya** 20 tanda serangan dalam 5 menit. Pilih 10 bila ingin lebih ketat, atau 50 bila lebih longgar.
 - **Yang dihitung**: serangan yang dikenali aturan, login yang gagal, dan halaman yang tidak ada atau yang Anda tutup. Halaman yang sama dihitung sekali, kecuali login. Gambar dan berkas gaya yang hilang tidak dihitung, begitu juga mesin pencari yang membuka halaman lama.
-- **Yang tidak pernah diblokir otomatis**: Mac ini, jaringan rumah, perangkat di Tailscale Anda, dan alamat yang Anda pilih **selalu diizinkan**.
+- **Yang tidak pernah diblokir otomatis**: kunjungan lewat alamat `.lab` atau Tailscale, dan alamat yang Anda pilih **selalu diizinkan**.
 - Untuk IPv6 yang diblokir adalah rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya.
 
 Tekan **Kelola** di sebuah alamat untuk melihat apa yang dilakukannya, lalu pilih:
@@ -1443,6 +1443,16 @@ Tekan **Kelola** di sebuah alamat untuk melihat apa yang dilakukannya, lalu pili
 | **Blokir tetap** | Pindah ke daftar blokir dan tidak berakhir sendiri |
 
 Mematikan blokir otomatis langsung membuka semua alamat yang sedang diblokirnya. Daftar blokir Anda sendiri tidak berubah.
+
+#### Internet rumah Anda
+HP atau laptop di rumah yang membuka alamat publik situs Anda datang dari alamat internet rumah, sama seperti pengunjung lain. Sakelar **Jangan blokir internet rumah ini** menjaga supaya alamat itu tidak ikut diblokir otomatis. Sakelar ini menyala dari awal.
+
+- **Dari mana panel tahu**: panel bertanya ke Cloudflare alamat IPv4 mana yang dipakai Mac ini. Itu dilakukan paling sering tiap 15 menit, dan hanya selama ada situs yang terbuka ke internet. Tidak ada data lain yang dikirim, juga bukan alamat pengunjung. Sebelum memblokir, panel bertanya lagi bila jawabannya lebih tua dari 10 menit.
+- **Bila alamatnya belum diketahui**, tidak ada yang dikecualikan. Itu terjadi selama Mac memakai VPN, proxy panel dengan pilihan **Semua aplikasi**, atau exit node Tailscale, karena yang terlihat saat itu alamat milik pihak lain. Bila Cloudflare tidak bisa ditanya, jawaban terakhir berlaku paling lama 1 jam.
+- **Bila rumah Anda terlanjur diblokir** sebelum alamatnya diketahui, blokirnya dibuka sendiri dan tercatat di Riwayat. Blokir yang Anda buat sendiri tidak pernah dibuka.
+- **Aturan WAF lain tetap berlaku** untuk rumah Anda: serangan yang dikenali aturan, batas per pengunjung, dan daftar blokir.
+- Sebagian penyedia internet memakai satu alamat IPv4 untuk banyak pelanggan. Bila begitu, pelanggan lain di alamat itu juga tidak diblokir otomatis. Matikan sakelarnya bila Anda tidak menginginkan itu; alamat yang tersimpan ikut dihapus.
+- Lewat IPv6, Mac ini mengenali jaringan rumahnya sendiri tanpa bertanya, dan jaringan itu tidak pernah diblokir otomatis.
 
 ### Mode darurat
 Bila situs Anda dibanjiri atau diserang, buka **WAF > Ringkasan**. Kartu **Mode darurat** menutup semua alamat publik sekaligus, dalam dua tingkat. Alamat `.lab` dan Tailscale tetap terbuka di keduanya.
@@ -1654,6 +1664,8 @@ macpanel waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
 macpanel waf auto set [--on|--off] [--limit 10|20|50]   # blokir otomatis; --off juga membuka semua yang sedang diblokirnya
+macpanel waf auto set --home on|off                # jangan blokir internet rumah ini; off juga menghapus alamat yang tersimpan
+macpanel waf auto look                             # tanyakan alamat internet rumah ini ke Cloudflare sekarang
 macpanel waf auto release <ip>                     # buka satu blokir otomatis
 macpanel waf test <situs> --json                   # kirim contoh serangan yang tidak berbahaya ke situs sendiri
 ```

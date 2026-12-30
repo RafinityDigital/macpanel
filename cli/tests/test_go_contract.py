@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from labcli import apache, core, firewall, nginx, projects, tun
+from labcli import apache, core, firewall, nginx, projects, tun, waf
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -43,6 +43,12 @@ def test_firewall_guards_the_same_ports():
 def test_the_panel_judges_the_all_apps_service_by_the_same_times():
     assert int(source("internal/warp/tun.go", r"const tunSilent = (\d+) \* time\.Second")) == tun.STALE_S
     assert int(source("internal/warp/outage.go", r"const tunSetupMax = (\d+) \* time\.Minute")) * 60 == tun.SETUP_S
+
+
+def test_the_address_of_the_home_lasts_as_long_for_the_panel():
+    assert source("internal/core/guard.go", r"const homeLasts = int64\((.*?) / time\.Second\)") == "time.Hour" and waf.HOME_LASTS == 3600
+    gap = int(source("internal/traffic/guard.go", r"homeGap\s*= (\d+) \* time\.Minute")) * 60
+    assert waf.HOME_FRESH < gap < waf.HOME_LASTS, "the panel asks again before the answer runs out"
 
 
 def test_git_address_rules():

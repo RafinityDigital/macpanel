@@ -153,7 +153,7 @@ An address that attacks a public site is blocked for 1 hour, or for 24 hours if 
 
 - **The limit** is 20 signs of an attack in 5 minutes. Choose 10 to be stricter, or 50 to be looser.
 - **What counts**: attacks that the rules recognize, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
-- **Never blocked automatically**: this Mac, the home network, the devices on your Tailscale, and the addresses that you **always allow**.
+- **Never blocked automatically**: visits through a `.lab` address or Tailscale, and the addresses that you **always allow**.
 - For IPv6 its /64 range is blocked, because a device often changes its address inside it.
 
 Press **Manage** next to an address to see what it did, then choose:
@@ -165,6 +165,16 @@ Press **Manage** next to an address to see what it did, then choose:
 | **Block for good** | Moves to the block list and does not run out |
 
 Turning automatic blocking off lets in every address that it is blocking. Your own block list does not change.
+
+#### Your home's internet connection
+A phone or laptop at home that opens the public address of your site comes from the internet address of your home, like any other visitor. The switch **Do not block this home's internet connection** keeps that address from being blocked automatically. It is on from the start.
+
+- **How the panel knows**: it asks Cloudflare which IPv4 address this Mac uses. It does so at most every 15 minutes, and only while a site is open to the internet. Nothing else is sent, and no visitor addresses. Before it blocks somebody, the panel asks again when the answer is older than 10 minutes.
+- **While the address is not known**, nobody is left out. That is the case while the Mac uses a VPN, the proxy of the panel with **All apps** chosen, or a Tailscale exit node, because the address that is seen then belongs to somebody else. When Cloudflare cannot be asked, the last answer counts for 1 hour at most.
+- **If your home was blocked** before its address was known, the block is lifted by itself and recorded in History. A block that you made yourself is never lifted.
+- **The other WAF rules still apply** to your home: attacks that the rules recognize, the limit per visitor, and the block list.
+- Some internet providers use one IPv4 address for many customers. If yours does, the other customers at that address are not blocked automatically either. Turn the switch off if you do not want that; the stored address is deleted too.
+- Over IPv6 this Mac recognizes its home network by itself without asking, and that network is never blocked automatically.
 
 ### Emergency mode
 When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.

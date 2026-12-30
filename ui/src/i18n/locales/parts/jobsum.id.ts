@@ -336,6 +336,8 @@ const jobsum: Record<string, string> = {
   "jobsum.waf_auto_off": "blokir otomatis dimatikan, {n} alamat dibuka lagi",
   "jobsum.waf_auto_off.one": "blokir otomatis dimatikan, {n} alamat dibuka lagi",
   "jobsum.waf_auto_limit": "alamat diblokir otomatis sesudah {n} tanda serangan dalam 5 menit",
+  "jobsum.waf_auto_home_on": "internet rumah ini tidak ikut diblokir otomatis selama alamatnya diketahui",
+  "jobsum.waf_auto_home_off": "internet rumah ini tidak dikecualikan lagi, dan alamatnya dihapus",
   "jobsum.waf_auto_released": "blokir otomatis {ip} dibuka",
   "jobsum.waf_auto_tidied": "{n} blokir otomatis yang sudah lewat waktunya dibuang",
   "jobsum.waf_auto_tidied.one": "{n} blokir otomatis yang sudah lewat waktunya dibuang",

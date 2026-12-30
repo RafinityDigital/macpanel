@@ -139,6 +139,8 @@ macpanel waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
 macpanel waf auto set [--on|--off] [--limit 10|20|50]   # blokir otomatis; --off juga membuka semua yang sedang diblokirnya
+macpanel waf auto set --home on|off                # jangan blokir internet rumah ini; off juga menghapus alamat yang tersimpan
+macpanel waf auto look                             # tanyakan alamat internet rumah ini ke Cloudflare sekarang
 macpanel waf auto release <ip>                     # buka satu blokir otomatis
 macpanel waf test <situs> --json                   # kirim contoh serangan yang tidak berbahaya ke situs sendiri
 ```
