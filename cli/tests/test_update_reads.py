@@ -48,6 +48,7 @@ def mesin(monkeypatch, tmp_path):
     monkeypatch.setattr(autoupdate, "sh", m.sh)
     monkeypatch.setattr(update, "OPS", tmp_path / "server")
     monkeypatch.setattr(update, "ROOT", tmp_path)
+    monkeypatch.setattr(update.dockerupdate, "items", lambda: ([], []))  # reads the real Docker apps of this Mac and asks GitHub
     monkeypatch.setattr(update, "brew_versions", lambda: {"wget": "1.24"})
     monkeypatch.setattr(update, "stream", lambda *a, **k: pytest.fail("must not run brew upgrade"))
     monkeypatch.setattr(update, "_backup_or_die", lambda *a, **k: pytest.fail("must not make a backup"))
