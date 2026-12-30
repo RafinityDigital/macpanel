@@ -199,7 +199,7 @@ The panel reads the folder without running anything in it, then fills in the dia
 
 Press **Install**. The panel installs the packages, runs the build, runs the app as a worker, checks that it answers, then creates `https://<name>.lab`. After that the site works like a project from **Quick install**: the Deploy, Branches, and .env tabs work, and deleting the site also stops the app.
 
-- A `.env` that already exists is not overwritten and its contents are not shown. The dialog only names the settings that are in the example file but not in `.env`.
+- What is already filled in in `.env` is not changed, and its contents are not shown. The dialog only names the settings that are in the example file but not in `.env`.
 - The contents of `.env` are not recorded in the job history or the audit log.
 - Database migrations are not run. If the app needs them, run them on the Deploy tab once the site exists.
 - If it fails, the message names the step that failed. The new worker and site are cleaned up, but your code stays. Fix the cause and press **Install** again, or try again later from **Existing folder**.

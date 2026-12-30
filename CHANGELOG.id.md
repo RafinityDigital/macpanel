@@ -2,6 +2,27 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.13.0 (30 Desember 2026)
+
+### Baru
+- **Pasang aplikasi yang sudah ada.** **Tambah situs** sekarang bisa memasang proyek Go, Next.js, Python, dan Node lain dari folder atau repositori Git. Panel mengenali jenisnya, memasang paketnya, menjalankan build, lalu menjalankan aplikasinya di alamat https. Bila gagal, worker dan situs yang baru dibuat dibersihkan, dan kode Anda tetap ada.
+- Isian `.env` diambil dari berkas contoh proyek. Rahasia milik aplikasi bisa dibuatkan nilai acak, dan database baru bisa dibuat sekalian. Migrasi tidak dijalankan sendiri.
+- Tab Deploy dan Cabang juga berfungsi untuk aplikasi Node lain, seperti Express dan NestJS. Ada langkah migrasi untuk Django, Alembic, dan Prisma, yang mati sampai Anda mencentangnya.
+- Berkas log query lambat MySQL beserta arsipnya bisa dihapus dari **Pengaturan server** di halaman Database.
+
+### Berubah
+- **Perintah `lab` berhenti.** Pakai `macpanel`, dengan cara pakai yang sama. Worker dan cron yang masih memanggil `lab` akan gagal; panel menyebut nama dan baris yang perlu diganti.
+- Di tab Deploy, langkah build Go, `pip install`, dan **Mulai ulang aplikasi** sekarang tercentang dari awal. Tanpa ketiganya, deploy hanya menarik kode dan aplikasinya tidak berubah.
+- **Pengguna** sekarang sebuah tabel: peran, status, 2FA, dan login terakhir ada di kolomnya sendiri. **Kelola** menyebut akibat tiap tindakan sebelum Anda menekannya.
+- **Pengaturan** dibagi ke dalam lima tab: Umum, Domain, Notifikasi, Token API, dan Tentang. Tautan lama tetap membuka kartu yang sama.
+- WAF: **Daftar blokir**, **Pengunjung terbaru**, dan **Kejadian terbaru** menjadi tabel. Entri baru ditambahkan lewat tombol **Tambah ke daftar**.
+- Daftar database menampilkan ukuran di kolomnya sendiri. **Nyala otomatis** Docker menjadi sakelar, dan tombol container sama dengan halaman Aplikasi.
+- Sidebar yang diciutkan sekarang hanya berisi ikon, dan nama menunya muncul saat disorot. Tombol **Ciutkan** selalu terlihat, dan menu halaman yang sedang dibuka selalu dibawa ke layar.
+- Panduan menjelaskan mengapa pemberitahuan menu bar tidak muncul selama layar dibagikan.
+
+### Keamanan
+- Berkas `.macpanel.json` dan `mise.toml` yang datang bersama repositori tidak lagi bisa menentukan perintah yang dijalankan panel untuk aplikasi Go, Python, dan Next.js.
+
 ## 1.12.0 (30 Desember 2026)
 
 ### Baru

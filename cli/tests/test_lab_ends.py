@@ -165,7 +165,7 @@ PS = [  # the command as `ps` printed it on a Mac with MacPanel, with other fold
     ("/bin/zsh -il", False),
     ("/bin/zsh -c {root}/server/scripts/lab backup run; echo ok", False),
     ("/bin/zsh -lc {root}/server/scripts/lab backup run; echo ok", False),
-    ("/bin/bash /Users/x/.config/macminiops/taskrun.sh job.cek /Users/x/Library/Logs/lab/cek.log {root}/server/scripts/lab backup run", False),
+    ("/bin/bash /Users/user/.config/macminiops/taskrun.sh job.cek /Users/user/Library/Logs/lab/cek.log {root}/server/scripts/lab backup run", False),
     ("/usr/sbin/cron", False),
     ("/sbin/launchd", False),
     ("npm run build", False),

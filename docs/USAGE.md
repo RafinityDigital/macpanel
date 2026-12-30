@@ -199,7 +199,7 @@ Panel membaca isi foldernya tanpa menjalankan apa pun, lalu mengisi dialognya. S
 
 Tekan **Pasang**. Panel memasang paketnya, menjalankan build, menjalankan aplikasinya sebagai worker, memeriksa bahwa aplikasinya menjawab, lalu membuat `https://<nama>.lab`. Sesudah itu situsnya sama dengan proyek dari **Pasang cepat**: tab Deploy, Cabang, dan .env berfungsi, dan menghapus situs ikut menghentikan aplikasinya.
 
-- `.env` yang sudah ada tidak ditimpa dan isinya tidak ditampilkan. Dialognya hanya menyebut kunci yang ada di berkas contoh tetapi belum ada di `.env`.
+- Yang sudah terisi di `.env` tidak diubah, dan isinya tidak ditampilkan. Dialognya hanya menyebut kunci yang ada di berkas contoh tetapi belum ada di `.env`.
 - Isi `.env` tidak dicatat di riwayat pekerjaan maupun jejak audit.
 - Migrasi database tidak dijalankan. Bila aplikasinya membutuhkannya, jalankan di tab Deploy sesudah situsnya jadi.
 - Bila gagal, pesannya menyebut langkah yang gagal. Worker dan situs yang baru dibuat dibersihkan, tetapi kode Anda tetap ada. Perbaiki sebabnya, lalu tekan **Pasang** lagi, atau ulangi nanti dari **Folder yang ada**.

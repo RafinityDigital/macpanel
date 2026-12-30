@@ -192,7 +192,7 @@ KIND = choice("worker = a process that keeps running; cron = a job on a schedule
 KINDS = {"worker": "worker", "cron": "job"}  # what the panel calls them
 STEPS = (
     "git_pull composer_install composer_install_nodev composer_update dump_autoload node_install node_build artisan_migrate artisan_storage_link "
-    "artisan_optimize_clear artisan_optimize artisan_queue_restart fpm_restart workers_restart go_build pip_install app_restart"
+    "artisan_optimize_clear artisan_optimize artisan_queue_restart fpm_restart workers_restart go_build pip_install app_migrate app_restart"
 ).split()
 STATES = {"antre": "queued", "berjalan": "running", "ok": "ok", "gagal": "failed", "sebagian": "partly done", "timeout": "timed out", "terputus": "cut off"}
 FOLLOW = "It runs in the background. Call get_job with this number and wait_seconds until finished is true."

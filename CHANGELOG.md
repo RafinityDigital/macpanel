@@ -2,6 +2,27 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.13.0 (30 December 2026)
+
+### New
+- **Install an app that already exists.** **Add site** can now install a Go, Next.js, Python, or other Node project from a folder or a Git repository. The panel recognizes the kind, installs the packages, runs the build, and runs the app at an https address. If it fails, the new worker and site are cleaned up, and your code stays.
+- The `.env` settings come from the example file of the project. Secrets of the app itself can be filled in with a random value, and a new database can be created along with it. Migrations are not run for you.
+- The Deploy and Branches tabs also work for other Node apps, such as Express and NestJS. There is a migration step for Django, Alembic, and Prisma, which is off until you tick it.
+- The slow query log file of MySQL and its archives can be deleted from **Server settings** on the Databases page.
+
+### Changed
+- **The command `lab` stops working.** Use `macpanel`, which works the same way. Workers and cron jobs that still call `lab` will fail; the panel names them and the line to change.
+- On the Deploy tab, the steps for the Go build, `pip install`, and **Restart the app** are now ticked to begin with. Without them, a deploy only pulls the code and the app does not change.
+- **Users** is a table now: role, status, 2FA, and last sign-in each have a column. **Manage** names the effect of every action before you press it.
+- **Settings** has five tabs: General, Domains, Notifications, API tokens, and About. Older links still open the same card.
+- WAF: the **Block list**, **Recent visitors**, and **Latest events** are tables. A new entry is added with the **Add to the list** button.
+- The list of databases shows the size in a column of its own. **Start automatically** of Docker is a switch, and the buttons of a container are the same as on the Apps page.
+- The collapsed sidebar shows icons only, and the name of a menu item appears when you point at it. The **Collapse** button is always in view, and so is the menu item of the page that is open.
+- The guide explains why menu bar notifications do not appear while the screen is shared.
+
+### Security
+- The files `.macpanel.json` and `mise.toml` that come with a repository can no longer decide which command the panel runs for a Go, Python, or Next.js app.
+
 ## 1.12.0 (30 December 2026)
 
 ### New

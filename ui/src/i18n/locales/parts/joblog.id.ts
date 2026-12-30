@@ -42,6 +42,15 @@ const joblog: Record<string, string> = {
   "joblog.source.move_undone": "dibatalkan: foldernya masih utuh di {a}",
   "joblog.source.submodule": "catatan: submodule repositori ini tidak ikut diambil",
   "joblog.source.lfs": "catatan: berkas Git LFS repositori ini tidak ikut diambil, hanya penunjuknya",
+  "joblog.app.env_made": "-- .env dibuat",
+  "joblog.app.random": "-- dibuatkan nilai acak: {a}",
+  "joblog.app.env_kept": "catatan: sudah terisi di .env, jadi tidak diubah: {a}",
+  "joblog.app.start": "== jalankan ==",
+  "joblog.app.log": "== {a} baris terakhir log aplikasi ==",
+  "joblog.app.db_kept": "catatan: database {a} sudah berisi tabel, jadi tidak dihapus dan tetap tertulis di .env",
+  "joblog.app.undone": "dibatalkan: situs dan worker yang baru dibuat dibersihkan. Kode dan .env tetap ada, jadi bisa dicoba lagi dari Folder yang ada",
+  "joblog.source.next_cli": "Berikutnya di Terminal: macpanel site app-check {a}, lalu macpanel site app {b} --folder {c}",
+  "joblog.source.next": "LANJUT: {a}",
   "joblog.source.none_kept": "tidak ada folder yang disimpan",
 
   // Laravel setup

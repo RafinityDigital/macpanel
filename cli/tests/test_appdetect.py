@@ -200,6 +200,9 @@ def test_only_names_of_an_existing_env_are_told(www):
     [
         ("SESSION_SECRET", True, True),
         ("SECRET_KEY", True, True),
+        ("DJANGO_SECRET_KEY", True, True),
+        ("COOKIE_SECRET", True, True),
+        ("BETTER_AUTH_SECRET", True, True),
         ("STRIPE_SECRET", True, False),
         ("API_TOKEN", True, False),
         ("DB_PASSWORD", True, False),

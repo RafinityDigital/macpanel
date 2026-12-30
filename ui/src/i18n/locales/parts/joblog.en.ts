@@ -41,6 +41,15 @@ const joblog: Record<string, string> = {
   "joblog.source.move_undone": "canceled: the folder is still intact at {a}",
   "joblog.source.submodule": "note: this repository's submodules were not fetched",
   "joblog.source.lfs": "note: this repository's Git LFS files were not fetched, only their pointers",
+  "joblog.app.env_made": "-- .env created",
+  "joblog.app.random": "-- random values made for: {a}",
+  "joblog.app.env_kept": "note: already filled in in .env, so not changed: {a}",
+  "joblog.app.start": "== start ==",
+  "joblog.app.log": "== last {a} lines of the app log ==",
+  "joblog.app.db_kept": "note: the database {a} has tables already, so it was not deleted and stays in .env",
+  "joblog.app.undone": "canceled: the new site and worker were removed. The code and .env are still there, so you can try again from Existing folder",
+  "joblog.source.next_cli": "Next, in Terminal: macpanel site app-check {a}, then macpanel site app {b} --folder {c}",
+  "joblog.source.next": "NEXT: {a}",
   "joblog.source.none_kept": "no folders are kept",
 
   // Laravel setup

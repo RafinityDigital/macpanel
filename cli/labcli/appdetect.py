@@ -22,7 +22,7 @@ LABEL = {"go": "Go", "python": "Python", "node": "Node.js"}
 LOCAL = "127.0.0.1"
 LTS = {"hydrogen": "18", "iron": "20", "jod": "22", "krypton": "24"}  # what .nvmrc can say instead of a number
 # Secrets of the app itself: any value will do, as long as nobody knows it. A key of an outside service is never one of these.
-MAKE = {"APP_SECRET", "SESSION_SECRET", "SECRET_KEY", "JWT_SECRET", "NEXTAUTH_SECRET", "AUTH_SECRET"}
+MAKE = {"APP_SECRET", "SESSION_SECRET", "SECRET_KEY", "JWT_SECRET", "NEXTAUTH_SECRET", "AUTH_SECRET", "BETTER_AUTH_SECRET", "COOKIE_SECRET", "DJANGO_SECRET_KEY"}
 GIVEN = ("PORT", "HOST")  # by the panel, to every app
 
 

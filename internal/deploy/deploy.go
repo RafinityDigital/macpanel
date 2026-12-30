@@ -11,7 +11,7 @@ import (
 // deploySteps: all steps that available() in cli/labcli/deploy.py can offer; lab checks again which of them fit the project.
 var deploySteps = map[string]bool{"git_pull": true, "composer_install": true, "composer_install_nodev": true, "composer_update": true, "dump_autoload": true,
 	"node_install": true, "node_build": true, "artisan_migrate": true, "artisan_storage_link": true, "artisan_optimize_clear": true, "artisan_optimize": true,
-	"artisan_queue_restart": true, "fpm_restart": true, "workers_restart": true, "go_build": true, "pip_install": true, "app_restart": true}
+	"artisan_queue_restart": true, "fpm_restart": true, "workers_restart": true, "go_build": true, "pip_install": true, "app_migrate": true, "app_restart": true}
 
 // maxSteps is the same as MAX_STEPS in cli/labcli/deploy.py and ui/src/pages/Webhook.tsx. A complete Laravel deploy needs more than 8.
 const maxSteps = 12
