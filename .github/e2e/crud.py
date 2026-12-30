@@ -404,6 +404,106 @@ def deploys(machine, api, php, eng):
     shutil.rmtree(up)
 
 
+APP_ENV = "GREETING=\nSESSION_SECRET=\nDATABASE_URL=postgres://user:pass@localhost:5432/app\n"
+# Small apps as somebody could have them already. Each says its greeting and the name of its database, both from .env.
+APPS = {
+    "node": {
+        "package.json": '{"name": "own-node", "private": true, "scripts": {"start": "node server.js"}}\n',
+        "server.js": """const db = process.env.DATABASE_URL.split("?")[0].split("/").pop();
+require("http").createServer((q, s) => s.end(`node one ${process.env.GREETING} db=${db}`)).listen(process.env.PORT, process.env.HOST);
+""",
+    },
+    "go": {
+        "go.mod": "module example.invalid/own\n\ngo 1.21\n",
+        "main.go": """package main
+
+import (
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+)
+
+func main() {
+	url, _, _ := strings.Cut(os.Getenv("DATABASE_URL"), "?")
+	http.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, "go one %s db=%s", os.Getenv("GREETING"), url[strings.LastIndex(url, "/")+1:])
+	})
+	panic(http.ListenAndServe(os.Getenv("HOST")+":"+os.Getenv("PORT"), nil))
+}
+""",
+    },
+    "python": {
+        "requirements.txt": "fastapi\nuvicorn\n",
+        "main.py": """import os
+
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+
+app = FastAPI()
+
+
+@app.get("/", response_class=PlainTextResponse)
+def front():
+    return f"python one {os.environ['GREETING']} db={os.environ['DATABASE_URL'].split('?')[0].split('/')[-1]}"
+""",
+    },
+}
+
+
+def apps(machine, api, eng):
+    """Projects that exist already become a site with their own process, from what the panel finds in the folder."""
+    print("== Install apps that exist already", flush=True)
+    names = lambda: {s["name"] for s in api.must("GET", "/api/sites")["sites"]}  # noqa: E731
+    workers = lambda: {t["name"] for t in api.must("GET", "/api/tasks/worker")["tasks"]}  # noqa: E731
+    git = lambda cwd, *x: subprocess.run(["git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.invalid", *x], cwd=cwd, check=True, capture_output=True)  # noqa: E731
+    up, secret = WWW.parent / "e2e-app", f"hidden-{NONCE}"
+
+    def install(n):
+        found = api.must("GET", f"/api/sites/app?folder={n}")
+        want = {k: found[k] for k in ("kind", "runtime", "build", "run")}
+        return found, api.must("POST", "/api/sites/app", {**want, "name": n, "folder": n, "env": {"GREETING": f"hello {NONCE}", "SESSION_SECRET": secret}, "db": eng})
+
+    for kind, files in APPS.items():
+        n = f"own-{kind}"
+        up.mkdir()
+        git(up, "init", "-q", "-b", "main")
+        for f, text in {**files, ".env.example": APP_ENV, ".gitignore": ".env\nnode_modules\n.venv\n__pycache__\n"}.items():
+            (up / f).write_text(text)
+        git(up, "add", "-A")
+        git(up, "commit", "-q", "-m", "one")
+        git(WWW, "clone", "-q", str(up), n)
+        found, job = install(n)
+        check(found["ok"] and found["kind"] == kind, f"{n}: the panel sees what it is")
+        says = f"hello {NONCE} db={f'own_{kind}' if eng else 'app'}"
+        wait_for(lambda: f"{kind} one {says}" in machine.page(n), f"{n} runs with its settings", 60)  # noqa: B023
+        env = WWW / n / ".env"
+        check(env.stat().st_mode & 0o777 == 0o600 and secret in env.read_text(), f"{n}: its .env is there, only for this account")
+        check(secret not in json.dumps(job), f"{n}: the job does not show what was typed")
+        code = next(f for f in files if f.startswith(("server", "main")))
+        (up / code).write_text(files[code].replace(f"{kind} one", f"{kind} two"))
+        git(up, "commit", "-qam", "two")
+        steps = [s["id"] for s in api.must("GET", f"/api/sites/{n}/deploy")["steps"] if s["on"]]
+        api.must("POST", f"/api/sites/{n}/deploy", {"steps": steps})
+        wait_for(lambda: f"{kind} two {says}" in machine.page(n), f"{n}: a deploy with the ticked steps serves the new version", 60)  # noqa: B023
+        shutil.rmtree(up)
+    folder("own-broken", "package.json", APPS["node"]["package.json"])
+    folder("own-broken", "server.js", "console.log(process.env.SESSION_SECRET); process.exit(3);\n")
+    folder("own-broken", ".env.example", APP_ENV)
+    try:
+        install("own-broken")
+    except Failed as e:
+        check(secret not in str(e), "an app that stops by itself fails, without showing its secret")
+    else:
+        raise Failed("an app that stops by itself was called a success")
+    check("own-broken" not in names() | workers() and (WWW / "own-broken/server.js").exists(), "nothing of it is left but the code")
+    for kind in APPS:
+        api.must("POST", f"/api/sites/own-{kind}/remove", {"confirm": f"own-{kind}"})
+        if eng:
+            api.must("POST", f"/api/db/{eng}/own_{kind}/drop", {"confirm": f"own_{kind}"})
+    check(not {f"own-{k}" for k in APPS} & (names() | workers()), "deleting the sites also stops the apps")
+
+
 def operator(machine, session, password):
     print("== Operator", flush=True)
     first, second = "e2e-first-" + NONCE, "e2e-second-" + NONCE
@@ -610,6 +710,7 @@ def main():
         firewall(machine, session, api, password)
         if a.php:
             deploys(machine, api, a.php, "mariadb" if "mariadb" in engines else "")
+        apps(machine, api, engines[0] if engines else "")
         operator(machine, session, password)
         care(session, api, password, a.php)
         public(session, api, password)
