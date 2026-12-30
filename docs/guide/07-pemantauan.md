@@ -50,11 +50,11 @@ Kartu **Penyimpanan log kunjungan** di bagian bawah halaman Analitik mengatur be
 
 | Catatan | Bawaan | Pilihan |
 |---|---|---|
-| Alamat IP, halaman, dan kejadian WAF | 30 hari | 7, 30, 90, atau 365 hari |
+| Alamat IP, halaman, kejadian WAF, dan riwayat penjagaan | 30 hari | 7, 30, 90, atau 365 hari |
 | Log akses nginx, yang memuat alamat lengkap setiap permintaan | 7 hari | 7, 14, atau 30 hari |
 | Angka tanpa IP dan halaman, untuk grafik jangka panjang | 13 bulan | tetap |
 
-Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian WAF, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
+Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian dan riwayat WAF, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
 
 ## Konektivitas
 Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengukur satu kali per menit, disimpan 7 hari:
@@ -91,6 +91,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
 | Akses publik | Situs yang terbuka tanpa batas waktu mendapat alamat baru; tampil selama sehari |
+| WAF | Ada alamat yang diblokir otomatis dalam 24 jam terakhir, 20 alamat atau lebih diblokir dalam 10 menit (penting), blokir otomatis tidak bisa dipasang lebih dari 10 menit, atau mode darurat menyala |
 | MacPanel | Ada versi baru MacPanel |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |
 | Celah paket | Paket proyek yang ikut ke server punya celah kritis |
@@ -113,6 +114,7 @@ Yang perlu diketahui:
 - **Pesan melewati server ntfy** yang dipilih. Isinya hanya judul dan detail peringatan, tanpa kata sandi atau jalur berkas. Untuk kendali penuh, jalankan ntfy sendiri dan isi alamatnya (harus https, bukan alamat internal).
 - **Penyalaan pertama diam**: peringatan yang sudah ada saat notifikasi pertama kali diaktifkan tidak dikirim, hanya yang baru. Pesan uji menjawab "apakah jalurnya berfungsi".
 - **Tidak berisik**: sebuah peringatan harus terlihat dua menit berturut-turut sebelum dikirim, tidak dikirim ulang selama masih aktif (kecuali yang penting, diingatkan tiap 6 jam), dan paling banyak 12 pesan per jam.
+- **Blokir otomatis** dikirim segera untuk yang pertama, sesudah itu paling banyak satu ringkasan per jam. Pesannya tidak memuat alamat IP atau halaman.
 - Hanya admin lewat sesi manusia dengan verifikasi kata sandi ulang yang dapat mengubahnya. Token API tidak pernah boleh.
 
 ### Telegram

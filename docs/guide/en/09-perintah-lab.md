@@ -138,6 +138,9 @@ macpanel waf install                               # set up, or renew when a sit
 macpanel waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
+macpanel waf auto set [--on|--off] [--limit 10|20|50]   # automatic blocking; --off also lets in everything it is blocking
+macpanel waf auto release <ip>                     # lift one automatic block
+macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
 ```
 `--mode` is only about requests that look like an attack; the block list always applies. Without `--site` an entry holds for all sites, and `remove` takes away only the one for all sites. An entry with `--site` wins on that site and is removed with the same `--site`.
 
@@ -164,6 +167,12 @@ macpanel public resume                  # turn access without a limit on again a
 macpanel public https blog on           # visitors over http are sent to https (default); off = http is allowed too
 macpanel public status [--json]         # active tunnels and their remaining time
 macpanel public off blog                # close one site (or: macpanel public off --all)
+macpanel public check blog --json       # what to fix before the site is opened
+macpanel public auth blog on            # ask for a password at the public address only; needs a user on the Access tab
+macpanel public emergency maint         # the maintenance page at all public addresses
+macpanel public emergency cut           # cut off all public addresses
+macpanel public emergency off           # open them again
+macpanel public emergency status --json # the level, and the addresses that are open
 ```
 A per-site loopback listener is created at `nginx/public/public-NAME.conf` (outside `sites/`, so it does not show up as a site; `nginx.conf` gets one added include line, with a backup) and is removed automatically when the tunnel stops. System sites, proxies to internal services, and Apache sites are rejected.
 
@@ -184,6 +193,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # slowest queries, values masked
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # the recording; --yes when it needs a restart or deletes the list
+macpanel db slow pgsql grant --yes                      # make the panel's account an administrator of PostgreSQL, so that the list can be read
 macpanel db slow mysql clear-log --yes                  # delete the slow query log file of MySQL and its archives
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]

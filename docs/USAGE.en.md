@@ -395,15 +395,41 @@ The **Public** tab opens a single site to the internet through Cloudflare, for p
 | Time limit | 30 minutes to 24 hours, or none | None |
 
 True for both:
-- There is no extra login: anyone who knows the address can get in. Make sure the app has its own login when its contents are not for everyone.
+- Without a password, anyone who knows the address can get in. When its contents are not for everyone, make sure the app has its own login, or turn on **Ask for a password at the public address** (see below).
 - **What Cloudflare can see:** every visit through a public address passes through Cloudflare, and is decrypted there. So Cloudflare can read its contents, including passwords that visitors type. Visits through Tailscale do not pass through Cloudflare.
 - **Always use https** is on for every site. Visitors who open `http://` are sent to `https://` at the same address, before the password of the site is asked for. When you turn it off, the `http://` address works as well and a password sent there can be read on the visitor's network. Turn it off only when a tool cannot use https. The choice is kept when the address is closed, and can be made before the site is opened. A temporary address always uses https, because Cloudflare itself redirects it.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
 - Basic auth, IP limits and the WAF of the site also apply at its public address.
 - A site has one kind of address at a time. **Turn off now** closes it at any moment. Apache sites are not supported yet.
+- All public addresses can be closed at once with **Emergency mode** on the WAF page (see the chapter Accounts and security).
+
+### The check before a site is opened
+Above the button that opens the site, the panel checks it and shows what needs fixing, with the way to do it. The check only advises: the site can be opened anyway.
+
+| What is checked | Why it matters |
+|---|---|
+| Debug mode is on | Error pages can show code and the database password |
+| `APP_ENV` is still `local` | Some packages open their development tools |
+| Secret files (`.env`, `.git`) can be read | They hold your passwords and code |
+| Files that anyone can download | For example a `.sql` dump, a `.zip` archive, `phpinfo.php`, or an Adminer left behind in the site folder |
+| The design still comes from `npm run dev` | Visitors see a page without its design |
+| The WAF only logs, or is off | Attacks still reach the app. The button **Change to Block** is right there |
+| Automatic blocking is off | An attacker can keep trying. The button **Turn on** is right there |
+| No password | Only a notice; it is normal for a site that is meant for everyone |
+
+What is already fine is summed up in one line. What could not be checked is not called fine.
+
+### A password at the public address only
+Turn on **Ask for a password at the public address** when the site is only for certain people, such as a client who reviews your work. Visitors from the internet are asked for a name and password, while the `.lab` address still needs no password.
+
+- When there is no user yet, add one right there. The password is asked for as soon as the user is saved. The users are the same as on the **Access** tab.
+- Outside services that call this site, such as payment webhooks, are asked for the password too. Do not turn it on for a site that receives such calls.
+- While it is on, the public address always uses https.
+- A site that is already locked on the **Access** tab asks for a password at every address, so it does not need this switch.
 
 ### Temporary address
-- Tick the confirmation, choose a time limit, then **Open to the public**. The random address appears; copy and share it.
+- Tick the confirmation, choose a time limit, then **Open to the public**. The random address appears and can be copied right away.
+- **Waiting for Cloudflare** means that the address exists, but Cloudflare has not announced it to the internet yet. This usually takes up to 15 minutes, and the page changes when it is done. The time limit only starts once the address opens. Do not turn it off and on again: the address changes and the wait starts over. Do that only when it still does not open after 30 minutes.
 - The time limit can be changed while the site is open, with **Change the time limit**. The new time is counted from now and the address stays the same. A tunnel opened before MacPanel 1.4.0 has to be turned off and opened again once.
 - Cloudflare offers these for testing: no guarantee that they stay up, at most 200 requests at once, and no Server-Sent Events (SSE).
 - With a time limit, access closes by itself when the time runs out and does not come back after the Mac restarts.
@@ -557,7 +583,7 @@ The panel changes no database setting until you press the button:
 | Engine | Turning on the recording | Good to know |
 |---|---|---|
 | MariaDB | Without a restart | The record is a file on this Mac that holds the real values of the queries. Only the account that runs the panel can read it. Above 5 MB the record is archived and the list starts again; the last five archives are kept |
-| MySQL | On from the start | MySQL keeps the shape of a query without its values, and needs no log file for it. The list is empty again every time MySQL restarts |
+| MySQL | On from the start | MySQL keeps the shape of a query without its values, and needs no log file for it. This recording is a part of MySQL and always on, so there is no button to turn it off. The list is empty again every time MySQL restarts |
 | PostgreSQL | Needs one restart | The dialog names the sites that lose their connection. If PostgreSQL does not come back up, the old settings are put back. PostgreSQL does not record the rows read or when a query last ran, so the panel shows the amount of data |
 
 For MariaDB that limit of half a second is `long_query_time` in **Server settings**, and you can change it there, to 0.1 seconds at least.
@@ -565,6 +591,11 @@ For MariaDB that limit of half a second is `long_query_time` in **Server setting
 The mark **May need an index** appears when a query reads far more than it returns. An index on the columns after `WHERE` or `JOIN` usually helps. The panel never runs that query again and never creates an index; try it on a copy of the database first.
 
 **Empty the list** deletes the record after you type the name of the engine, for example to measure again after a fix. The databases and their data do not change.
+
+When the list cannot be read, the card says why:
+
+- **The password was refused**: the administrator password may have been changed outside the panel. Correct it in the file `~/.config/macminiops/db.env`, then reload the page.
+- **The panel's account may not read the queries**: the password is right, but the account has too few privileges. For PostgreSQL, press **Give permission**: the panel's account becomes an administrator of PostgreSQL, as in a new installation of MacPanel. PostgreSQL does not restart. For MariaDB and MySQL, give the root account its full privileges back.
 
 From Terminal: `macpanel db slow mariadb` (also `mysql`, `pgsql`), followed by `on`, `off`, or `clear`.
 
@@ -929,11 +960,11 @@ The card **Storage of the visit logs** at the bottom of the Analytics page sets 
 
 | Record | Default | Choices |
 |---|---|---|
-| IP addresses, pages and WAF events | 30 days | 7, 30, 90 or 365 days |
+| IP addresses, pages, WAF events and the protection history | 30 days | 7, 30, 90 or 365 days |
 | nginx access logs, which hold the full address of every request | 7 days | 7, 14 or 30 days |
 | Numbers without IPs and pages, for the long-term charts | 13 months | fixed |
 
-A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
+A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and history, and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
 
 ## Connectivity
 The **Connectivity** section in Monitor (and two rows in the Machine health card) measures once per minute and keeps the data for 7 days:
@@ -970,6 +1001,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
 | Public access | A site that is open without a time limit got a new address; shown for a day |
+| WAF | An address was blocked automatically in the last 24 hours, 20 addresses or more were blocked within 10 minutes (important), automatic blocks could not be put in place for more than 10 minutes, or emergency mode is on |
 | MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
 | Package security | A project package that goes to the server has a critical security hole |
@@ -992,6 +1024,7 @@ Good to know:
 - **Messages pass through the ntfy server** you chose. The content is only the alert title and details, with no passwords or file paths. For full control, run ntfy yourself and fill in its address (must be https, not an internal address).
 - **The first enable is silent**: alerts that already exist when notifications are first enabled are not sent, only new ones. The test message answers "does the path work".
 - **Not noisy**: an alert must be visible for two consecutive minutes before it is sent, is not resent while it is still active (except important ones, which are reminded every 6 hours), and at most 12 messages are sent per hour.
+- **Automatic blocks**: the first one is sent at once, after that at most one summary per hour. The message holds no IP address or page.
 - Only an admin through a human session with password re-verification can change it. An API token never can.
 
 ### Telegram
@@ -1393,6 +1426,47 @@ The rest of this menu:
 - The panel is left out, so that you cannot lock yourself out.
 - The **Summary** tab has a chart of what was refused and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
 
+### Automatic blocking
+An address that attacks a public site is blocked for 1 hour, or for 24 hours if it attacks again within 7 days. This is on from the start, and applies whatever is chosen under **Per site**. Its settings are on the **Block list** tab, on the **Automatic blocking** card.
+
+- **The limit** is 20 signs of an attack in 5 minutes. Choose 10 to be stricter, or 50 to be looser.
+- **What counts**: attacks that the rules recognize, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
+- **Never blocked automatically**: this Mac, the home network, the devices on your Tailscale, and the addresses that you **always allow**.
+- For IPv6 its /64 range is blocked, because a device often changes its address inside it.
+
+Press **Manage** next to an address to see what it did, then choose:
+
+| Button | What follows |
+|---|---|
+| **Unblock** | It can open the sites again. Its count starts from zero, and it is blocked again if it attacks again |
+| **Always allow** | Never blocked automatically, not checked by the rules, and not limited. For addresses you know, such as your office |
+| **Block for good** | Moves to the block list and does not run out |
+
+Turning automatic blocking off lets in every address that it is blocking. Your own block list does not change.
+
+### Emergency mode
+When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.
+
+1. **Show the maintenance page**: visitors from the internet see an "under maintenance" page on every site. Outside services that call your sites, such as payment webhooks, are refused too.
+2. **Cut off completely**: appears after the first step, for when the Mac still cannot keep up. All public addresses are cut off, so no request from the internet reaches the Mac. Visitors see an error from Cloudflare, and the GitHub webhook stops as well.
+
+**Open again** brings everything back:
+
+| Kind of address | After it was cut off and opened again |
+|---|---|
+| Permanent address | Back at the same address |
+| Temporary address without a time limit | Open again with a new address |
+| Temporary address with a time limit | Not opened again automatically. Open it on the **Public** tab of the site |
+
+This lasts until you open everything again, also when the Mac restarts. While it is on, the Alerts bell reminds you.
+
+### Protection history
+The **History** tab records who was blocked automatically and who changed something: emergency mode, sites that were opened or closed, WAF rules, and the block list. **Details** shows the requests that got an address blocked. It is kept for as long as the records of IP addresses under **Analytics**. The addresses of visitors are not sent out of this Mac.
+
+### Testing the protection
+On the **Per site** tab, press **Test**. This Mac sends one example of every attack to its own site, then shows which were refused, only logged, or got through. The examples are harmless, do not reach the app, and are left out of the statistics. When they are only logged, the button **Change to Block** is right there.
+
+### What the WAF does not do
 Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 
 ## Activity log
@@ -1579,6 +1653,9 @@ macpanel waf install                               # set up, or renew when a sit
 macpanel waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
+macpanel waf auto set [--on|--off] [--limit 10|20|50]   # automatic blocking; --off also lets in everything it is blocking
+macpanel waf auto release <ip>                     # lift one automatic block
+macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
 ```
 `--mode` is only about requests that look like an attack; the block list always applies. Without `--site` an entry holds for all sites, and `remove` takes away only the one for all sites. An entry with `--site` wins on that site and is removed with the same `--site`.
 
@@ -1605,6 +1682,12 @@ macpanel public resume                  # turn access without a limit on again a
 macpanel public https blog on           # visitors over http are sent to https (default); off = http is allowed too
 macpanel public status [--json]         # active tunnels and their remaining time
 macpanel public off blog                # close one site (or: macpanel public off --all)
+macpanel public check blog --json       # what to fix before the site is opened
+macpanel public auth blog on            # ask for a password at the public address only; needs a user on the Access tab
+macpanel public emergency maint         # the maintenance page at all public addresses
+macpanel public emergency cut           # cut off all public addresses
+macpanel public emergency off           # open them again
+macpanel public emergency status --json # the level, and the addresses that are open
 ```
 A per-site loopback listener is created at `nginx/public/public-NAME.conf` (outside `sites/`, so it does not show up as a site; `nginx.conf` gets one added include line, with a backup) and is removed automatically when the tunnel stops. System sites, proxies to internal services, and Apache sites are rejected.
 
@@ -1625,6 +1708,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # slowest queries, values masked
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # the recording; --yes when it needs a restart or deletes the list
+macpanel db slow pgsql grant --yes                      # make the panel's account an administrator of PostgreSQL, so that the list can be read
 macpanel db slow mysql clear-log --yes                  # delete the slow query log file of MySQL and its archives
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]
@@ -1944,9 +2028,12 @@ The error page of nginx names the code at the bottom. On a device on your Tailsc
 
 **500** means the app itself failed. The cause is in the site's **Log** tab: choose **App** (Laravel: `storage/logs/laravel.log`) or **PHP**. For Go, Python and Next.js, open the worker's log under **Workers and cron**.
 
-**403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, an IP limit in the **Access** tab refuses you, or the WAF blocks the request. To find out which, look up the request number on that page under **WAF > Summary**.
+**403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, an IP limit in the **Access** tab refuses you, or the WAF blocks the request. To find out which, look up the request number on that page under **WAF > Summary**. When the reason is **Blocked automatically**, let the address in under **WAF > Block list > Manage**.
 
-**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu.
+**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu. When only its public address does this, emergency mode is on: press **Open again** under **WAF > Summary**.
+
+## A new public address does not open yet
+Look at the **Public** tab of the site. **Waiting for Cloudflare** means that the address has not been announced to the internet yet; wait up to 15 minutes without turning it off. When the panel says it is open but your browser still cannot find it, that browser opened it too early. Try another device, or wait a few minutes.
 
 ## A site is broken or its data was deleted
 Take it back from a backup: **Backups**, **Restore from backup**, then tick only that site and its database. The current version is kept first, so you can undo this. See "Taking one site or database back" in the chapter Backups.

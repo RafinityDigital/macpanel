@@ -7,7 +7,7 @@ let state: Record<string, unknown>;
 let posts: [string, unknown][];
 let answer: () => unknown;
 vi.mock("../../api", () => ({
-  get: async () => state,
+  get: async (u: string) => (u.endsWith("/check") ? { items: [] } : state),
   post: async (u: string, b: unknown) => { posts.push([u, b]); return answer(); },
   errText: (e: unknown) => (e as Error).message,
 }));
@@ -79,19 +79,6 @@ it("while the domain is not ready the choice stays, with the reason and the way 
     expect(text()).toContain(why);
     expect(settings()).toBe("#/pengaturan/domain-publik");
     expect(screen.queryByRole("button", { name: "Buka alamat tetap" })).toBeNull();
-    cleanup();
-  }
-});
-
-it("warns about the WAF only when it is known not to block", async () => {
-  for (const [waf, says] of [["log", "hanya mencatat serangan"], ["off", "WAF situs ini mati"], ["block", ""], ["", ""], [undefined, ""]] as const) {
-    state = { ...info, waf };
-    render(<PublicAccess name="toko" />);
-    await choose(/Alamat tetap/);
-    if (says) {
-      expect(text()).toContain(says);
-      expect(screen.getByRole("link", { name: "Atur WAF" }).getAttribute("href")).toBe("#/waf/situs");
-    } else expect(text()).not.toContain("WAF situs ini");
     cleanup();
   }
 });

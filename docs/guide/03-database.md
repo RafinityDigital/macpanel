@@ -87,7 +87,7 @@ Panel tidak mengubah pengaturan database sebelum Anda menekan tombolnya:
 | Mesin | Menyalakan pencatatan | Yang perlu diketahui |
 |---|---|---|
 | MariaDB | Tanpa mulai ulang | Catatannya sebuah berkas di Mac ini yang berisi nilai asli query. Hanya akun yang menjalankan panel yang bisa membacanya. Setelah lebih dari 5 MB catatannya diarsipkan dan daftarnya mulai lagi dari awal; lima arsip terakhir disimpan |
-| MySQL | Sudah menyala dari awal | MySQL menyimpan bentuk query tanpa nilainya, dan tidak membutuhkan berkas log. Daftarnya kosong lagi setiap MySQL dimulai ulang |
+| MySQL | Sudah menyala dari awal | MySQL menyimpan bentuk query tanpa nilainya, dan tidak membutuhkan berkas log. Pencatatan ini bawaan MySQL dan selalu menyala, jadi tidak ada tombol untuk mematikannya. Daftarnya kosong lagi setiap MySQL dimulai ulang |
 | PostgreSQL | Perlu mulai ulang sekali | Dialognya menyebut situs yang ikut terputus. Bila PostgreSQL tidak naik lagi, pengaturan lama dikembalikan. PostgreSQL tidak mencatat baris yang dibaca dan kapan query terakhir berjalan, jadi panel menampilkan jumlah data |
 
 Untuk MariaDB batas setengah detik itu adalah `long_query_time` di **Pengaturan server**, dan bisa Anda ubah di sana, paling kecil 0,1 detik.
@@ -95,6 +95,11 @@ Untuk MariaDB batas setengah detik itu adalah `long_query_time` di **Pengaturan 
 Tanda **Mungkin butuh indeks** muncul bila sebuah query membaca jauh lebih banyak daripada yang dikirimnya. Biasanya indeks di kolom setelah `WHERE` atau `JOIN` membantu. Panel tidak pernah menjalankan query itu lagi dan tidak pernah membuat indeks; coba dulu di salinan database.
 
 **Kosongkan daftar** menghapus catatannya setelah Anda mengetik nama mesinnya, misalnya untuk mengukur lagi sesudah perbaikan. Database dan isinya tidak berubah.
+
+Bila daftarnya tidak bisa dibaca, kartu ini menyebut sebabnya:
+
+- **Kata sandi ditolak**: kata sandi administrator mungkin diganti di luar panel. Samakan isinya di berkas `~/.config/macminiops/db.env`, lalu muat ulang halaman.
+- **Akun panel belum boleh membaca query**: kata sandinya benar, tetapi izin akunnya kurang. Untuk PostgreSQL, tekan **Beri izin**: akun panel menjadi administrator PostgreSQL, sama seperti di pemasangan MacPanel yang baru. PostgreSQL tidak dimulai ulang. Untuk MariaDB dan MySQL, kembalikan hak penuh akun root.
 
 Dari Terminal: `macpanel db slow mariadb` (juga `mysql`, `pgsql`), lalu `on`, `off`, atau `clear` di belakangnya.
 

@@ -395,15 +395,41 @@ Tab **Publik** membuka satu situs ke internet lewat Cloudflare, untuk orang di l
 | Batas waktu | 30 menit sampai 24 jam, atau tanpa batas | Tidak ada |
 
 Yang berlaku untuk keduanya:
-- Tidak ada login tambahan: siapa pun yang tahu alamatnya bisa masuk. Pastikan aplikasinya punya login sendiri bila isinya tidak untuk umum.
+- Tanpa kata sandi, siapa pun yang tahu alamatnya bisa masuk. Bila isinya tidak untuk umum, pastikan aplikasinya punya login sendiri, atau nyalakan **Minta kata sandi di alamat publik** (lihat di bawah).
 - **Yang bisa dilihat Cloudflare:** setiap kunjungan lewat alamat publik melewati Cloudflare, dan enkripsinya dibuka di sana. Jadi Cloudflare bisa membaca isinya, termasuk kata sandi yang diketik pengunjung. Kunjungan lewat Tailscale tidak melewati Cloudflare.
 - **Selalu pakai https** menyala untuk setiap situs. Pengunjung yang membuka `http://` langsung dialihkan ke `https://` dengan alamat yang sama, sebelum kata sandi situs diminta. Bila dimatikan, alamat `http://` ikut terbuka dan kata sandi yang dikirim lewat sana bisa dibaca di jaringan pengunjung. Matikan hanya bila ada alat yang tidak bisa memakai https. Pilihan ini tersimpan walau alamatnya ditutup, dan bisa diatur sebelum situs dibuka. Alamat sementara selalu memakai https, karena Cloudflare sendiri yang mengalihkannya.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
 - Kata sandi dasar, batas IP, dan WAF situs itu juga berlaku di alamat publiknya.
 - Satu situs memakai satu jenis alamat pada satu waktu. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
+- Semua alamat publik bisa ditutup sekaligus dengan **Mode darurat** di halaman WAF (lihat bab Akun dan keamanan).
+
+### Pemeriksaan sebelum dibuka
+Sebelum tombol buka, panel memeriksa situsnya dan menampilkan yang perlu diperbaiki beserta jalan keluarnya. Pemeriksaan ini hanya memberi saran: situsnya tetap bisa dibuka.
+
+| Yang diperiksa | Mengapa penting |
+|---|---|
+| Mode debug menyala | Halaman galat bisa menampilkan kode dan kata sandi database |
+| `APP_ENV` masih `local` | Sebagian paket membuka alat pengembangan |
+| Berkas rahasia (`.env`, `.git`) bisa dibaca | Isinya kata sandi dan kode Anda |
+| Berkas yang bisa diunduh siapa pun | Misalnya dump `.sql`, arsip `.zip`, `phpinfo.php`, atau Adminer yang tertinggal di folder situs |
+| Tampilan masih diambil dari `npm run dev` | Pengunjung melihat halaman tanpa gaya |
+| WAF hanya mencatat, atau mati | Serangan tetap sampai ke aplikasi. Tombol **Ubah ke Blokir** ada di situ |
+| Blokir otomatis mati | Penyerang bisa terus mencoba. Tombol **Nyalakan** ada di situ |
+| Tanpa kata sandi | Hanya pemberitahuan; wajar untuk situs yang memang untuk umum |
+
+Yang sudah baik diringkas dalam satu baris. Yang tidak bisa diperiksa tidak disebut baik.
+
+### Kata sandi hanya di alamat publik
+Nyalakan **Minta kata sandi di alamat publik** bila situsnya hanya untuk orang tertentu, misalnya klien yang meninjau pekerjaan. Pengunjung dari internet diminta nama dan kata sandi, sedangkan alamat `.lab` tetap tanpa kata sandi.
+
+- Bila belum ada pengguna, isi satu di tempat itu juga. Kata sandinya langsung diminta begitu pengguna disimpan. Penggunanya sama dengan yang ada di tab **Akses**.
+- Layanan luar yang memanggil situs ini, misalnya webhook pembayaran, ikut diminta kata sandi. Jangan nyalakan untuk situs yang menerima panggilan seperti itu.
+- Selama menyala, alamat publiknya selalu memakai https.
+- Situs yang sudah dikunci di tab **Akses** meminta kata sandi di semua alamat, jadi sakelar ini tidak diperlukan.
 
 ### Alamat sementara
-- Centang konfirmasi, pilih batas waktu, lalu **Buka ke publik**. Alamat acaknya muncul; salin dan bagikan.
+- Centang konfirmasi, pilih batas waktu, lalu **Buka ke publik**. Alamat acaknya muncul dan sudah bisa disalin.
+- **Menunggu Cloudflare** berarti alamatnya sudah ada, tetapi Cloudflare belum mengumumkannya ke internet. Biasanya selesai dalam 15 menit, dan halamannya berubah sendiri. Batas waktu baru berjalan sesudah alamatnya terbuka. Jangan mematikan lalu membukanya lagi: alamatnya berganti dan penantiannya mengulang. Lakukan itu hanya bila sesudah 30 menit belum juga terbuka.
 - Batas waktu bisa diubah selagi situs terbuka lewat **Ubah batas waktu**. Waktu baru dihitung dari sekarang dan alamatnya tidak berganti. Tunnel yang dibuka sebelum MacPanel 1.4.0 perlu dimatikan dan dibuka lagi sekali.
 - Cloudflare menyediakannya untuk uji coba: tanpa jaminan selalu hidup, paling banyak 200 permintaan bersamaan, dan tanpa Server-Sent Events (SSE).
 - Dengan batas waktu, akses mati sendiri saat waktunya habis dan tidak menyala lagi setelah Mac dimulai ulang.
@@ -557,7 +583,7 @@ Panel tidak mengubah pengaturan database sebelum Anda menekan tombolnya:
 | Mesin | Menyalakan pencatatan | Yang perlu diketahui |
 |---|---|---|
 | MariaDB | Tanpa mulai ulang | Catatannya sebuah berkas di Mac ini yang berisi nilai asli query. Hanya akun yang menjalankan panel yang bisa membacanya. Setelah lebih dari 5 MB catatannya diarsipkan dan daftarnya mulai lagi dari awal; lima arsip terakhir disimpan |
-| MySQL | Sudah menyala dari awal | MySQL menyimpan bentuk query tanpa nilainya, dan tidak membutuhkan berkas log. Daftarnya kosong lagi setiap MySQL dimulai ulang |
+| MySQL | Sudah menyala dari awal | MySQL menyimpan bentuk query tanpa nilainya, dan tidak membutuhkan berkas log. Pencatatan ini bawaan MySQL dan selalu menyala, jadi tidak ada tombol untuk mematikannya. Daftarnya kosong lagi setiap MySQL dimulai ulang |
 | PostgreSQL | Perlu mulai ulang sekali | Dialognya menyebut situs yang ikut terputus. Bila PostgreSQL tidak naik lagi, pengaturan lama dikembalikan. PostgreSQL tidak mencatat baris yang dibaca dan kapan query terakhir berjalan, jadi panel menampilkan jumlah data |
 
 Untuk MariaDB batas setengah detik itu adalah `long_query_time` di **Pengaturan server**, dan bisa Anda ubah di sana, paling kecil 0,1 detik.
@@ -565,6 +591,11 @@ Untuk MariaDB batas setengah detik itu adalah `long_query_time` di **Pengaturan 
 Tanda **Mungkin butuh indeks** muncul bila sebuah query membaca jauh lebih banyak daripada yang dikirimnya. Biasanya indeks di kolom setelah `WHERE` atau `JOIN` membantu. Panel tidak pernah menjalankan query itu lagi dan tidak pernah membuat indeks; coba dulu di salinan database.
 
 **Kosongkan daftar** menghapus catatannya setelah Anda mengetik nama mesinnya, misalnya untuk mengukur lagi sesudah perbaikan. Database dan isinya tidak berubah.
+
+Bila daftarnya tidak bisa dibaca, kartu ini menyebut sebabnya:
+
+- **Kata sandi ditolak**: kata sandi administrator mungkin diganti di luar panel. Samakan isinya di berkas `~/.config/macminiops/db.env`, lalu muat ulang halaman.
+- **Akun panel belum boleh membaca query**: kata sandinya benar, tetapi izin akunnya kurang. Untuk PostgreSQL, tekan **Beri izin**: akun panel menjadi administrator PostgreSQL, sama seperti di pemasangan MacPanel yang baru. PostgreSQL tidak dimulai ulang. Untuk MariaDB dan MySQL, kembalikan hak penuh akun root.
 
 Dari Terminal: `macpanel db slow mariadb` (juga `mysql`, `pgsql`), lalu `on`, `off`, atau `clear` di belakangnya.
 
@@ -929,11 +960,11 @@ Kartu **Penyimpanan log kunjungan** di bagian bawah halaman Analitik mengatur be
 
 | Catatan | Bawaan | Pilihan |
 |---|---|---|
-| Alamat IP, halaman, dan kejadian WAF | 30 hari | 7, 30, 90, atau 365 hari |
+| Alamat IP, halaman, kejadian WAF, dan riwayat penjagaan | 30 hari | 7, 30, 90, atau 365 hari |
 | Log akses nginx, yang memuat alamat lengkap setiap permintaan | 7 hari | 7, 14, atau 30 hari |
 | Angka tanpa IP dan halaman, untuk grafik jangka panjang | 13 bulan | tetap |
 
-Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian WAF, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
+Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian dan riwayat WAF, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
 
 ## Konektivitas
 Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengukur satu kali per menit, disimpan 7 hari:
@@ -970,6 +1001,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
 | Akses publik | Situs yang terbuka tanpa batas waktu mendapat alamat baru; tampil selama sehari |
+| WAF | Ada alamat yang diblokir otomatis dalam 24 jam terakhir, 20 alamat atau lebih diblokir dalam 10 menit (penting), blokir otomatis tidak bisa dipasang lebih dari 10 menit, atau mode darurat menyala |
 | MacPanel | Ada versi baru MacPanel |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |
 | Celah paket | Paket proyek yang ikut ke server punya celah kritis |
@@ -992,6 +1024,7 @@ Yang perlu diketahui:
 - **Pesan melewati server ntfy** yang dipilih. Isinya hanya judul dan detail peringatan, tanpa kata sandi atau jalur berkas. Untuk kendali penuh, jalankan ntfy sendiri dan isi alamatnya (harus https, bukan alamat internal).
 - **Penyalaan pertama diam**: peringatan yang sudah ada saat notifikasi pertama kali diaktifkan tidak dikirim, hanya yang baru. Pesan uji menjawab "apakah jalurnya berfungsi".
 - **Tidak berisik**: sebuah peringatan harus terlihat dua menit berturut-turut sebelum dikirim, tidak dikirim ulang selama masih aktif (kecuali yang penting, diingatkan tiap 6 jam), dan paling banyak 12 pesan per jam.
+- **Blokir otomatis** dikirim segera untuk yang pertama, sesudah itu paling banyak satu ringkasan per jam. Pesannya tidak memuat alamat IP atau halaman.
 - Hanya admin lewat sesi manusia dengan verifikasi kata sandi ulang yang dapat mengubahnya. Token API tidak pernah boleh.
 
 ### Telegram
@@ -1393,6 +1426,47 @@ Yang lain di menu ini:
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
 - Tab **Ringkasan** memuat grafik yang ditolak dan yang dicatat, menurut jenis, situs, IP, negara, dan halaman yang paling sering dicoba. Lamanya disimpan diatur di **Analitik**.
 
+### Blokir otomatis
+Alamat yang menyerang situs publik diblokir sendiri selama 1 jam, atau 24 jam bila menyerang lagi dalam 7 hari. Ini menyala dari awal, dan berlaku apa pun pilihan di **Per situs**. Pengaturannya ada di tab **Daftar blokir**, kartu **Blokir otomatis**.
+
+- **Batasnya** 20 tanda serangan dalam 5 menit. Pilih 10 bila ingin lebih ketat, atau 50 bila lebih longgar.
+- **Yang dihitung**: serangan yang dikenali aturan, login yang gagal, dan halaman yang tidak ada atau yang Anda tutup. Halaman yang sama dihitung sekali, kecuali login. Gambar dan berkas gaya yang hilang tidak dihitung, begitu juga mesin pencari yang membuka halaman lama.
+- **Yang tidak pernah diblokir otomatis**: Mac ini, jaringan rumah, perangkat di Tailscale Anda, dan alamat yang Anda pilih **selalu diizinkan**.
+- Untuk IPv6 yang diblokir adalah rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya.
+
+Tekan **Kelola** di sebuah alamat untuk melihat apa yang dilakukannya, lalu pilih:
+
+| Tombol | Akibatnya |
+|---|---|
+| **Buka blokir** | Bisa membuka situs lagi. Hitungannya mulai dari nol, dan ia diblokir lagi bila menyerang lagi |
+| **Selalu izinkan** | Tidak akan diblokir otomatis, tidak diperiksa aturan, dan tidak dibatasi. Untuk alamat yang Anda kenal, misalnya kantor |
+| **Blokir tetap** | Pindah ke daftar blokir dan tidak berakhir sendiri |
+
+Mematikan blokir otomatis langsung membuka semua alamat yang sedang diblokirnya. Daftar blokir Anda sendiri tidak berubah.
+
+### Mode darurat
+Bila situs Anda dibanjiri atau diserang, buka **WAF > Ringkasan**. Kartu **Mode darurat** menutup semua alamat publik sekaligus, dalam dua tingkat. Alamat `.lab` dan Tailscale tetap terbuka di keduanya.
+
+1. **Tampilkan halaman perawatan**: pengunjung dari internet melihat halaman "sedang dalam perawatan" di semua situs. Layanan luar yang memanggil situs Anda, misalnya webhook pembayaran, ikut ditolak.
+2. **Putuskan total**: muncul sesudah tingkat pertama, untuk saat Mac masih kewalahan. Semua alamat publik terputus, jadi tidak ada permintaan dari internet yang sampai ke Mac. Pengunjung melihat galat dari Cloudflare, dan webhook GitHub ikut berhenti.
+
+**Buka lagi** mengembalikan semuanya:
+
+| Jenis alamat | Sesudah diputus lalu dibuka lagi |
+|---|---|
+| Alamat tetap | Kembali di alamat yang sama |
+| Alamat sementara tanpa batas waktu | Terbuka lagi dengan alamat baru |
+| Alamat sementara berbatas waktu | Tidak terbuka lagi sendiri. Buka di tab **Publik** situsnya |
+
+Keadaan ini bertahan sampai Anda membukanya lagi, juga bila Mac dimulai ulang. Selama menyala, lonceng Peringatan mengingatkan.
+
+### Riwayat penjagaan
+Tab **Riwayat** mencatat siapa yang diblokir otomatis dan siapa yang mengubah sesuatu: mode darurat, situs yang dibuka atau ditutup, aturan WAF, dan daftar blokir. **Rincian** menampilkan permintaan yang membuat sebuah alamat diblokir. Lama simpannya mengikuti catatan alamat IP di **Analitik**. Alamat pengunjung tidak dikirim keluar dari Mac ini.
+
+### Uji penjagaan
+Di tab **Per situs**, tekan **Uji**. Mac ini mengirim satu contoh tiap serangan ke situsnya sendiri, lalu menampilkan mana yang ditolak, hanya dicatat, atau lolos. Contohnya tidak berbahaya, tidak sampai ke aplikasi, dan tidak masuk statistik. Bila hanya dicatat, tombol **Ubah ke Blokir** ada di situ juga.
+
+### Batas WAF
 Yang diperiksa hanya alamat halaman dan nama browser. Isi formulir tidak dibaca. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
 
 ## Log aktivitas
@@ -1579,6 +1653,9 @@ macpanel waf install                               # pasang, atau perbarui setel
 macpanel waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
+macpanel waf auto set [--on|--off] [--limit 10|20|50]   # blokir otomatis; --off juga membuka semua yang sedang diblokirnya
+macpanel waf auto release <ip>                     # buka satu blokir otomatis
+macpanel waf test <situs> --json                   # kirim contoh serangan yang tidak berbahaya ke situs sendiri
 ```
 `--mode` hanya mengatur permintaan yang mirip serangan; daftar blokir selalu berlaku. Tanpa `--site`, sebuah keputusan berlaku di semua situs, dan `remove` hanya mengeluarkan yang untuk semua situs. Keputusan dengan `--site` menang di situs itu dan dikeluarkan dengan `--site` yang sama.
 
@@ -1605,6 +1682,12 @@ macpanel public resume                  # nyalakan lagi akses tanpa batas setela
 macpanel public https blog on           # pengunjung http dialihkan ke https (bawaan); off = http juga diizinkan
 macpanel public status [--json]         # tunnel aktif dan sisa waktunya
 macpanel public off blog                # tutup satu situs (atau: macpanel public off --all)
+macpanel public check blog --json       # yang perlu diperbaiki sebelum situs dibuka
+macpanel public auth blog on            # minta kata sandi di alamat publik saja; butuh satu pengguna di tab Akses
+macpanel public emergency maint         # halaman perawatan di semua alamat publik
+macpanel public emergency cut           # putuskan semua alamat publik
+macpanel public emergency off           # buka lagi
+macpanel public emergency status --json # tingkatnya, dan alamat yang terbuka
 ```
 Listener loopback per situs dibuat di `nginx/public/public-NAMA.conf` (di luar `sites/`, jadi tidak tampil sebagai situs; `nginx.conf` ditambah satu baris include dengan cadangan) dan dihapus otomatis saat tunnel berhenti. Situs sistem, proxy ke layanan internal, dan situs Apache ditolak.
 
@@ -1625,6 +1708,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # query paling lambat, nilainya disamarkan
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # pencatatan; --yes bila perlu mulai ulang atau daftar dihapus
+macpanel db slow pgsql grant --yes                      # jadikan akun panel administrator PostgreSQL, supaya daftarnya terbaca
 macpanel db slow mysql clear-log --yes                  # hapus berkas log query lambat MySQL dan arsipnya
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
@@ -1944,9 +2028,12 @@ Halaman galat dari nginx menyebut kodenya di bagian bawah. Dari perangkat di Tai
 
 **500** berarti aplikasinya sendiri gagal. Sebabnya ada di tab **Log** situs: pilih **Aplikasi** (Laravel: `storage/logs/laravel.log`) atau **PHP**. Untuk Go, Python, dan Next.js, buka log workernya di **Worker dan cron**.
 
-**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, batas IP di tab **Akses** menolak Anda, atau WAF memblokir permintaannya. Untuk tahu yang mana, cari nomor permintaan di halaman itu lewat **WAF > Ringkasan**.
+**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, batas IP di tab **Akses** menolak Anda, atau WAF memblokir permintaannya. Untuk tahu yang mana, cari nomor permintaan di halaman itu lewat **WAF > Ringkasan**. Bila sebabnya **Diblokir otomatis**, buka alamatnya di **WAF > Daftar blokir > Kelola**.
 
-**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**.
+**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**. Bila hanya alamat publiknya yang begitu, mode darurat sedang menyala: tekan **Buka lagi** di **WAF > Ringkasan**.
+
+## Alamat publik yang baru belum bisa dibuka
+Lihat tab **Publik** situsnya. **Menunggu Cloudflare** berarti alamatnya belum diumumkan ke internet; tunggu sampai 15 menit tanpa mematikannya. Bila panel sudah menyebutnya terbuka tetapi browser Anda masih berkata tidak ditemukan, browser itu membukanya terlalu dini. Coba dari perangkat lain, atau tunggu beberapa menit.
 
 ## Situs rusak atau datanya terhapus
 Kembalikan dari backup: **Backup**, **Pulihkan dari backup**, lalu centang hanya situs dan database itu. Versi yang sekarang disimpan dulu, jadi langkah ini bisa dibatalkan. Lihat "Mengembalikan satu situs atau database" di bab Backup.

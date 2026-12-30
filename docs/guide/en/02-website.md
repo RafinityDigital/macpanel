@@ -249,15 +249,41 @@ The **Public** tab opens a single site to the internet through Cloudflare, for p
 | Time limit | 30 minutes to 24 hours, or none | None |
 
 True for both:
-- There is no extra login: anyone who knows the address can get in. Make sure the app has its own login when its contents are not for everyone.
+- Without a password, anyone who knows the address can get in. When its contents are not for everyone, make sure the app has its own login, or turn on **Ask for a password at the public address** (see below).
 - **What Cloudflare can see:** every visit through a public address passes through Cloudflare, and is decrypted there. So Cloudflare can read its contents, including passwords that visitors type. Visits through Tailscale do not pass through Cloudflare.
 - **Always use https** is on for every site. Visitors who open `http://` are sent to `https://` at the same address, before the password of the site is asked for. When you turn it off, the `http://` address works as well and a password sent there can be read on the visitor's network. Turn it off only when a tool cannot use https. The choice is kept when the address is closed, and can be made before the site is opened. A temporary address always uses https, because Cloudflare itself redirects it.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
 - Basic auth, IP limits and the WAF of the site also apply at its public address.
 - A site has one kind of address at a time. **Turn off now** closes it at any moment. Apache sites are not supported yet.
+- All public addresses can be closed at once with **Emergency mode** on the WAF page (see the chapter Accounts and security).
+
+### The check before a site is opened
+Above the button that opens the site, the panel checks it and shows what needs fixing, with the way to do it. The check only advises: the site can be opened anyway.
+
+| What is checked | Why it matters |
+|---|---|
+| Debug mode is on | Error pages can show code and the database password |
+| `APP_ENV` is still `local` | Some packages open their development tools |
+| Secret files (`.env`, `.git`) can be read | They hold your passwords and code |
+| Files that anyone can download | For example a `.sql` dump, a `.zip` archive, `phpinfo.php`, or an Adminer left behind in the site folder |
+| The design still comes from `npm run dev` | Visitors see a page without its design |
+| The WAF only logs, or is off | Attacks still reach the app. The button **Change to Block** is right there |
+| Automatic blocking is off | An attacker can keep trying. The button **Turn on** is right there |
+| No password | Only a notice; it is normal for a site that is meant for everyone |
+
+What is already fine is summed up in one line. What could not be checked is not called fine.
+
+### A password at the public address only
+Turn on **Ask for a password at the public address** when the site is only for certain people, such as a client who reviews your work. Visitors from the internet are asked for a name and password, while the `.lab` address still needs no password.
+
+- When there is no user yet, add one right there. The password is asked for as soon as the user is saved. The users are the same as on the **Access** tab.
+- Outside services that call this site, such as payment webhooks, are asked for the password too. Do not turn it on for a site that receives such calls.
+- While it is on, the public address always uses https.
+- A site that is already locked on the **Access** tab asks for a password at every address, so it does not need this switch.
 
 ### Temporary address
-- Tick the confirmation, choose a time limit, then **Open to the public**. The random address appears; copy and share it.
+- Tick the confirmation, choose a time limit, then **Open to the public**. The random address appears and can be copied right away.
+- **Waiting for Cloudflare** means that the address exists, but Cloudflare has not announced it to the internet yet. This usually takes up to 15 minutes, and the page changes when it is done. The time limit only starts once the address opens. Do not turn it off and on again: the address changes and the wait starts over. Do that only when it still does not open after 30 minutes.
 - The time limit can be changed while the site is open, with **Change the time limit**. The new time is counted from now and the address stays the same. A tunnel opened before MacPanel 1.4.0 has to be turned off and opened again once.
 - Cloudflare offers these for testing: no guarantee that they stay up, at most 200 requests at once, and no Server-Sent Events (SSE).
 - With a time limit, access closes by itself when the time runs out and does not come back after the Mac restarts.

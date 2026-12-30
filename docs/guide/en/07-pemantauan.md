@@ -50,11 +50,11 @@ The card **Storage of the visit logs** at the bottom of the Analytics page sets 
 
 | Record | Default | Choices |
 |---|---|---|
-| IP addresses, pages and WAF events | 30 days | 7, 30, 90 or 365 days |
+| IP addresses, pages, WAF events and the protection history | 30 days | 7, 30, 90 or 365 days |
 | nginx access logs, which hold the full address of every request | 7 days | 7, 14 or 30 days |
 | Numbers without IPs and pages, for the long-term charts | 13 months | fixed |
 
-A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
+A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and history, and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
 
 ## Connectivity
 The **Connectivity** section in Monitor (and two rows in the Machine health card) measures once per minute and keeps the data for 7 days:
@@ -91,6 +91,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
 | Public access | A site that is open without a time limit got a new address; shown for a day |
+| WAF | An address was blocked automatically in the last 24 hours, 20 addresses or more were blocked within 10 minutes (important), automatic blocks could not be put in place for more than 10 minutes, or emergency mode is on |
 | MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
 | Package security | A project package that goes to the server has a critical security hole |
@@ -113,6 +114,7 @@ Good to know:
 - **Messages pass through the ntfy server** you chose. The content is only the alert title and details, with no passwords or file paths. For full control, run ntfy yourself and fill in its address (must be https, not an internal address).
 - **The first enable is silent**: alerts that already exist when notifications are first enabled are not sent, only new ones. The test message answers "does the path work".
 - **Not noisy**: an alert must be visible for two consecutive minutes before it is sent, is not resent while it is still active (except important ones, which are reminded every 6 hours), and at most 12 messages are sent per hour.
+- **Automatic blocks**: the first one is sent at once, after that at most one summary per hour. The message holds no IP address or page.
 - Only an admin through a human session with password re-verification can change it. An API token never can.
 
 ### Telegram

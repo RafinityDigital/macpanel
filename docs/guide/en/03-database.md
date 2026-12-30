@@ -87,7 +87,7 @@ The panel changes no database setting until you press the button:
 | Engine | Turning on the recording | Good to know |
 |---|---|---|
 | MariaDB | Without a restart | The record is a file on this Mac that holds the real values of the queries. Only the account that runs the panel can read it. Above 5 MB the record is archived and the list starts again; the last five archives are kept |
-| MySQL | On from the start | MySQL keeps the shape of a query without its values, and needs no log file for it. The list is empty again every time MySQL restarts |
+| MySQL | On from the start | MySQL keeps the shape of a query without its values, and needs no log file for it. This recording is a part of MySQL and always on, so there is no button to turn it off. The list is empty again every time MySQL restarts |
 | PostgreSQL | Needs one restart | The dialog names the sites that lose their connection. If PostgreSQL does not come back up, the old settings are put back. PostgreSQL does not record the rows read or when a query last ran, so the panel shows the amount of data |
 
 For MariaDB that limit of half a second is `long_query_time` in **Server settings**, and you can change it there, to 0.1 seconds at least.
@@ -95,6 +95,11 @@ For MariaDB that limit of half a second is `long_query_time` in **Server setting
 The mark **May need an index** appears when a query reads far more than it returns. An index on the columns after `WHERE` or `JOIN` usually helps. The panel never runs that query again and never creates an index; try it on a copy of the database first.
 
 **Empty the list** deletes the record after you type the name of the engine, for example to measure again after a fix. The databases and their data do not change.
+
+When the list cannot be read, the card says why:
+
+- **The password was refused**: the administrator password may have been changed outside the panel. Correct it in the file `~/.config/macminiops/db.env`, then reload the page.
+- **The panel's account may not read the queries**: the password is right, but the account has too few privileges. For PostgreSQL, press **Give permission**: the panel's account becomes an administrator of PostgreSQL, as in a new installation of MacPanel. PostgreSQL does not restart. For MariaDB and MySQL, give the root account its full privileges back.
 
 From Terminal: `macpanel db slow mariadb` (also `mysql`, `pgsql`), followed by `on`, `off`, or `clear`.
 

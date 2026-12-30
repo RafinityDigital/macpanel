@@ -22,7 +22,8 @@ export interface SlowQuery {
 export interface SlowList {
   engine: Engine;
   state: "on" | "off" | "down" | "missing" | "denied" | "unsupported";
-  why: "" | "own" | "login" | "file";
+  /** login: the password or the account was refused. rights: the account may sign in, but not read this. */
+  why: "" | "own" | "login" | "rights" | "file";
   /** slow: only the runs above the limit are counted. all: every run of a query that was above it once. */
   counts: "slow" | "all";
   threshold: number;
@@ -38,7 +39,7 @@ export interface SlowList {
 }
 
 /** What the Slow queries card does. The action clear-log belongs to the log file of MySQL (SlowLog.tsx). */
-export type SlowAction = "on" | "off" | "clear";
+export type SlowAction = "on" | "off" | "clear" | "grant";
 
 /** Where links to the list land: #/database/lambat. */
 export const SLOW_ID = "lambat";

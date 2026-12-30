@@ -249,15 +249,41 @@ Tab **Publik** membuka satu situs ke internet lewat Cloudflare, untuk orang di l
 | Batas waktu | 30 menit sampai 24 jam, atau tanpa batas | Tidak ada |
 
 Yang berlaku untuk keduanya:
-- Tidak ada login tambahan: siapa pun yang tahu alamatnya bisa masuk. Pastikan aplikasinya punya login sendiri bila isinya tidak untuk umum.
+- Tanpa kata sandi, siapa pun yang tahu alamatnya bisa masuk. Bila isinya tidak untuk umum, pastikan aplikasinya punya login sendiri, atau nyalakan **Minta kata sandi di alamat publik** (lihat di bawah).
 - **Yang bisa dilihat Cloudflare:** setiap kunjungan lewat alamat publik melewati Cloudflare, dan enkripsinya dibuka di sana. Jadi Cloudflare bisa membaca isinya, termasuk kata sandi yang diketik pengunjung. Kunjungan lewat Tailscale tidak melewati Cloudflare.
 - **Selalu pakai https** menyala untuk setiap situs. Pengunjung yang membuka `http://` langsung dialihkan ke `https://` dengan alamat yang sama, sebelum kata sandi situs diminta. Bila dimatikan, alamat `http://` ikut terbuka dan kata sandi yang dikirim lewat sana bisa dibaca di jaringan pengunjung. Matikan hanya bila ada alat yang tidak bisa memakai https. Pilihan ini tersimpan walau alamatnya ditutup, dan bisa diatur sebelum situs dibuka. Alamat sementara selalu memakai https, karena Cloudflare sendiri yang mengalihkannya.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
 - Kata sandi dasar, batas IP, dan WAF situs itu juga berlaku di alamat publiknya.
 - Satu situs memakai satu jenis alamat pada satu waktu. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
+- Semua alamat publik bisa ditutup sekaligus dengan **Mode darurat** di halaman WAF (lihat bab Akun dan keamanan).
+
+### Pemeriksaan sebelum dibuka
+Sebelum tombol buka, panel memeriksa situsnya dan menampilkan yang perlu diperbaiki beserta jalan keluarnya. Pemeriksaan ini hanya memberi saran: situsnya tetap bisa dibuka.
+
+| Yang diperiksa | Mengapa penting |
+|---|---|
+| Mode debug menyala | Halaman galat bisa menampilkan kode dan kata sandi database |
+| `APP_ENV` masih `local` | Sebagian paket membuka alat pengembangan |
+| Berkas rahasia (`.env`, `.git`) bisa dibaca | Isinya kata sandi dan kode Anda |
+| Berkas yang bisa diunduh siapa pun | Misalnya dump `.sql`, arsip `.zip`, `phpinfo.php`, atau Adminer yang tertinggal di folder situs |
+| Tampilan masih diambil dari `npm run dev` | Pengunjung melihat halaman tanpa gaya |
+| WAF hanya mencatat, atau mati | Serangan tetap sampai ke aplikasi. Tombol **Ubah ke Blokir** ada di situ |
+| Blokir otomatis mati | Penyerang bisa terus mencoba. Tombol **Nyalakan** ada di situ |
+| Tanpa kata sandi | Hanya pemberitahuan; wajar untuk situs yang memang untuk umum |
+
+Yang sudah baik diringkas dalam satu baris. Yang tidak bisa diperiksa tidak disebut baik.
+
+### Kata sandi hanya di alamat publik
+Nyalakan **Minta kata sandi di alamat publik** bila situsnya hanya untuk orang tertentu, misalnya klien yang meninjau pekerjaan. Pengunjung dari internet diminta nama dan kata sandi, sedangkan alamat `.lab` tetap tanpa kata sandi.
+
+- Bila belum ada pengguna, isi satu di tempat itu juga. Kata sandinya langsung diminta begitu pengguna disimpan. Penggunanya sama dengan yang ada di tab **Akses**.
+- Layanan luar yang memanggil situs ini, misalnya webhook pembayaran, ikut diminta kata sandi. Jangan nyalakan untuk situs yang menerima panggilan seperti itu.
+- Selama menyala, alamat publiknya selalu memakai https.
+- Situs yang sudah dikunci di tab **Akses** meminta kata sandi di semua alamat, jadi sakelar ini tidak diperlukan.
 
 ### Alamat sementara
-- Centang konfirmasi, pilih batas waktu, lalu **Buka ke publik**. Alamat acaknya muncul; salin dan bagikan.
+- Centang konfirmasi, pilih batas waktu, lalu **Buka ke publik**. Alamat acaknya muncul dan sudah bisa disalin.
+- **Menunggu Cloudflare** berarti alamatnya sudah ada, tetapi Cloudflare belum mengumumkannya ke internet. Biasanya selesai dalam 15 menit, dan halamannya berubah sendiri. Batas waktu baru berjalan sesudah alamatnya terbuka. Jangan mematikan lalu membukanya lagi: alamatnya berganti dan penantiannya mengulang. Lakukan itu hanya bila sesudah 30 menit belum juga terbuka.
 - Batas waktu bisa diubah selagi situs terbuka lewat **Ubah batas waktu**. Waktu baru dihitung dari sekarang dan alamatnya tidak berganti. Tunnel yang dibuka sebelum MacPanel 1.4.0 perlu dimatikan dan dibuka lagi sekali.
 - Cloudflare menyediakannya untuk uji coba: tanpa jaminan selalu hidup, paling banyak 200 permintaan bersamaan, dan tanpa Server-Sent Events (SSE).
 - Dengan batas waktu, akses mati sendiri saat waktunya habis dan tidak menyala lagi setelah Mac dimulai ulang.

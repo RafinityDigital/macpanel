@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Globe } from "lucide-react";
 import { useT } from "../../i18n";
 import { Alert, Chip, EmptyState, Field } from "../../ui";
@@ -9,8 +9,6 @@ import { hostOf } from "./copies";
 export type Kind = "temp" | "fixed";
 export interface FixedInfo {
   domain?: { domain: string; state: "none" | "login" | "ready" | "broken"; leftover: string[] };
-  /** What the WAF does with this site; "" = not known. */
-  waf?: "log" | "block" | "off" | "";
   /** The site whose real data this test copy holds; "" = none. */
   real_data?: string;
 }
@@ -38,7 +36,7 @@ export function KindPicker({ value, example, onPick }: { value: Kind; example: s
 }
 
 /** Opens the site under a name on the domain of the owner. Without a domain that works: what is missing, and the way there. */
-export function FixedForm({ name, info, busy, onOpen }: { name: string; info: FixedInfo; busy: boolean; onOpen: (host: string) => void }) {
+export function FixedForm({ name, info, locked, busy, onOpen }: { name: string; info: FixedInfo; /** visitors are asked for a password */ locked: boolean; busy: boolean; onOpen: (host: string) => void }) {
   const t = useT();
   const [host, setHost] = useState(name);
   const [ack, setAck] = useState(false);
@@ -52,13 +50,10 @@ export function FixedForm({ name, info, busy, onOpen }: { name: string; info: Fi
     <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (ok && ack && !busy) onOpen(host); }}>
       <ul className="pub-list small muted">
         <li>{t("pub.fx.pt1")}</li>
-        <li>{t("pub.fx.pt2")}</li>
+        <li>{t(locked ? "guard.pub.locked" : "pub.fx.pt2")}</li>
         <li>{t("pub.fx.pt3")}</li>
         <li>{t("pub.pt3")}</li>
       </ul>
-      {(info.waf === "log" || info.waf === "off") && (
-        <Alert tone="warn">{t(info.waf === "log" ? "pub.fx.wafLog" : "pub.fx.wafOff")} <a href="#/waf/situs">{t("pub.fx.wafSet")}</a></Alert>
-      )}
       <Field label={t("pub.fx.name")} hint={t("pub.fx.nameHint")}>
         {(id, dd) => (
           <span className="host-in">
@@ -79,13 +74,13 @@ export function FixedForm({ name, info, busy, onOpen }: { name: string; info: Fi
   );
 }
 
-/** The site is open at its permanent address. */
-export function FixedOpen({ url, active, busy, onClose }: { url: string; active: boolean; busy: boolean; onClose: () => void }) {
+/** The site is open at its permanent address. `note`: what visitors get there. */
+export function FixedOpen({ url, active, busy, note, onClose }: { url: string; active: boolean; busy: boolean; note: ReactNode; onClose: () => void }) {
   const t = useT();
   const { state, copy } = useCopy();
   return (
     <>
-      <div className="alert alert-warn" role="alert">{t("pub.fx.warnActive")}</div>
+      {note}
       <dl className="kv pub-kv">
         <div>
           <dt>{t("pub.address")}</dt>

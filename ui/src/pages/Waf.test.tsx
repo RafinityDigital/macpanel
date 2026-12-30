@@ -21,7 +21,7 @@ let fail = ""; // what the server says when it refuses
 const posts: [string, unknown][] = [];
 vi.mock("../api", async (orig) => ({
   ...(await orig<typeof import("../api")>()),
-  get: async (u: string) => { const r = data; if (wait) await wait; return { ...r, days: Number(/days=(\d+)/.exec(u)?.[1] ?? r.days) }; },
+  get: async (u: string) => { if (u === "/api/public/emergency") return { level: "", at: 0, open: [], lost: [] }; const r = data; if (wait) await wait; return { ...r, days: Number(/days=(\d+)/.exec(u)?.[1] ?? r.days) }; },
   post: async (path: string, body: unknown) => { posts.push([path, body]); if (fail) throw new Error(fail); return {}; },
 }));
 import WafPage from "./Waf";
