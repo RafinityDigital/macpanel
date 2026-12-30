@@ -251,7 +251,10 @@ def box(tmp_path, monkeypatch):
     def start(name, port):
         b.started.append((name, port))
         b.running.add(name)
-        public.update_state(name, url=b.url, **({} if b.old else {"live": True}))
+        public.update_state(name, url=b.url, reach=True, **({} if b.old else {"live": True}))
+        if not b.old:  # what the process does once the public DNS knows the address
+            public.connected(name, b.url)
+            public.look(name, b.url[len("https://") :], time.time())
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     for k, v in {"SITES": sites, "CONF_DIR": conf, "PUBLIC_DIR": state, "CLOUDFLARED": str(flared), "start_job": start, "ensure_include": lambda: None, "reload_nginx": lambda: b.nginx}.items():
@@ -260,6 +263,8 @@ def box(tmp_path, monkeypatch):
     monkeypatch.setattr(public, "registered", lambda n: n in b.running)
     monkeypatch.setattr(public, "stop_job", b.running.discard)
     monkeypatch.setattr(public, "pick_port", lambda: 8450)
+    b.dns = True
+    monkeypatch.setattr(public.D, "announced", lambda host: b.dns)
     monkeypatch.setattr(public.time, "sleep", lambda s: None)
     return b
 
@@ -405,13 +410,13 @@ def real(tmp_path):
     """Starts the tunnel process in its own Python, so that signals and time are real."""
     procs = []
 
-    def start(how, expires):
+    def start(how, expires, dns=(), **more):
         state = tmp_path / "state"
         state.mkdir()
         flared = tmp_path / "cloudflared"
         flared.write_text(f"#!{sys.executable}\nHOW = {how!r}\n{FLARED}")
         flared.chmod(0o755)
-        (state / "site.json").write_text(json.dumps({"port": 8450, "started": 1, "expires": expires, "url": "https://old.trycloudflare.com"}))
+        (state / "site.json").write_text(json.dumps({"port": 8450, "started": 1, "expires": expires, "url": "https://old.trycloudflare.com", **more}))
         code = f"""
             from pathlib import Path
             from types import SimpleNamespace
@@ -419,6 +424,7 @@ def real(tmp_path):
             P.PUBLIC_DIR, P.CONF_DIR, P.CLOUDFLARED = Path({str(state)!r}), Path({str(tmp_path / "conf")!r}), {str(flared)!r}
             P.RETRY, P.PROBE, P.DEAD, P.online = (0,), 0, 2, lambda: True
             P.reload_nginx = lambda: ""
+            P.D.DIR, P.D.SETTINGS, P.D.DOH = Path({str(state / "domain")!r}), Path({str(tmp_path / "guard.json")!r}), {tuple(dns)!r}  # never the internet
             P.run(SimpleNamespace(name="site", port="8450"))
         """
         p = subprocess.Popen([sys.executable, "-c", textwrap.dedent(code)], cwd=Path(public.__file__).parent.parent)

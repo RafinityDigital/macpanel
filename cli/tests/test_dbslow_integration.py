@@ -6,6 +6,7 @@ Run: MACPANEL_DB_INTEGRATION=1 pytest cli/tests/test_dbslow_integration.py. Skip
 import contextlib
 import json
 import os
+import pwd
 import subprocess
 import time
 import types
@@ -245,3 +246,45 @@ def test_postgresql_comes_back_when_the_library_stops_it(monkeypatch, tmp_path, 
             dbslowset._pg_libraries(True)
         assert "dikembalikan" in capsys.readouterr().err and conf.read_text() == before
         assert sw.pg_cli(i, "SELECT 1").stdout.strip() == "1"
+
+
+def test_the_owner_of_a_postgresql_makes_the_panel_its_administrator(monkeypatch, tmp_path, capsys):
+    """A server as `initdb` of Homebrew makes it: its administrator has the name of the Mac account, and `dev` was added later without that right."""
+    mac = pwd.getpwuid(os.getuid()).pw_name
+    init = sw.sh
+    monkeypatch.setattr(sw, "sh", lambda cmd, *a, **kw: init([mac if x == "dev" else x for x in cmd] if cmd[0].endswith("initdb") else cmd, *a, **kw))
+    with server("pgsql", monkeypatch, tmp_path) as i:
+        monkeypatch.setattr(dbslowset, "SOCKETS", i.run)
+        assert (d := run(capsys, "pgsql"))["state"] == "denied" and d["why"] == "login", "there is no `dev` yet"
+        owner = lambda sql: dbslowset._as_owner(sql)
+        assert not owner(f"CREATE ROLE dev LOGIN CREATEDB CREATEROLE PASSWORD '{i.rootpw}'").returncode
+        assert (d := run(capsys, "pgsql"))["state"] == "denied" and d["why"] == "rights"
+        is_admin = lambda: owner("SELECT rolsuper FROM pg_roles WHERE rolname = 'dev'").stdout.strip() == "t"
+        with pytest.raises(SystemExit):
+            run(capsys, "pgsql", "grant", yes=False)
+        assert not is_admin()
+        with monkeypatch.context() as m:
+            m.setattr(dbslowset.pwd, "getpwuid", lambda uid: types.SimpleNamespace(pw_name="orang_lain"))
+            with pytest.raises(SystemExit):
+                run(capsys, "pgsql", "grant")
+        assert "bukan pemilik server" in capsys.readouterr().err and not is_admin()
+        monkeypatch.setattr(dbcore, "load_root", lambda: {"POSTGRES_PASSWORD": "salah"})
+        assert (d := run(capsys, "pgsql"))["why"] == "login"
+        with pytest.raises(SystemExit):
+            run(capsys, "pgsql", "grant")
+        assert "kata sandinya, bukan izinnya" in capsys.readouterr().err and not is_admin()
+        monkeypatch.setattr(dbcore, "load_root", lambda: {"POSTGRES_PASSWORD": i.rootpw})
+        assert "OK" in run(capsys, "pgsql", "grant") and is_admin()
+        assert (d := run(capsys, "pgsql"))["state"] == "off" and d["can_on"]
+
+
+@pytest.mark.parametrize("eng", ["mariadb", "mysql"])
+def test_a_wrong_password_and_a_missing_right_of_the_real_servers(monkeypatch, tmp_path, capsys, eng):
+    with server(eng, monkeypatch, tmp_path) as i:
+        seed_my(i)
+        monkeypatch.setattr(dbcore, "load_root", lambda: {sw.ROOT_KEY[eng]: "salah"})
+        assert (d := run(capsys, eng))["state"] == "denied" and d["why"] == "login"
+        cli = i.bin + ("mariadb" if eng == "mariadb" else "mysql")
+        for sql in ("SELECT * FROM mysql.user", "SET GLOBAL slow_query_log = 1", "USE mysql"):
+            r = subprocess.run([cli, "-h127.0.0.1", f"-P{i.port}", "-utoko", "-e", sql], env=dict(os.environ, MYSQL_PWD="uji-toko"), capture_output=True, text=True)
+            assert r.returncode and dbslow.refusal(r.stderr) == ("denied", "rights"), r.stderr

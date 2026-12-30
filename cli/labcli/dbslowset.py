@@ -1,19 +1,24 @@
 """macpanel db slow: show the slow queries of an engine, and turn the recording on or off or empty it. Reading is in dbslow.py, the log file of MySQL in dbslowlog.py.
 
-Nothing here runs by itself. MariaDB is changed without a restart; PostgreSQL has to restart, because pg_stat_statements is loaded when it starts.
+Nothing here runs by itself. MariaDB is changed without a restart; PostgreSQL has to restart, because pg_stat_statements is loaded when it starts. A PostgreSQL that
+MacPanel made itself has `dev` as its administrator. One that was there before may not, and then `grant` makes it the same.
 """
 
 import json
 import os
+import pwd
+import stat
+import subprocess
 import time
 from pathlib import Path
 
 from labcli import dbcfg, dbslow, dbslowlog, dbver
 from labcli.core import die
-from labcli.dbcore import my_run, pg_run
+from labcli.dbcore import NoEngine, my_run, pg_run
 
 LIB = "pg_stat_statements"
 WAIT = 180  # half seconds
+SOCKETS = "/tmp"  # where the PostgreSQL of Homebrew puts its socket
 
 
 def _state(eng):
@@ -29,6 +34,8 @@ def _state(eng):
     }
     if d["why"] == "file":
         die(f"log query lambat {name} tidak bisa dibaca")
+    if d["why"] == "rights":
+        die(f"akun MacPanel di {name} bukan administrator" + (". Jadikan administrator dengan: macpanel db slow pgsql grant --yes" if eng == "pgsql" else ""))
     die(why.get(d["state"], f"query lambat {name} tidak bisa dibaca"))
 
 
@@ -109,6 +116,68 @@ def _pg(on, d):
         _pg_libraries(False)
 
 
+def _as_owner(sql):
+    """Through the socket of this Mac, where the owner of the server needs no password. Without anything from the environment that could lead to another server."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PG") or k == "PGPORT"}
+    who = pwd.getpwuid(os.getuid()).pw_name
+    cmd = [dbslow.PG + "psql", f"-h{SOCKETS}", f"-U{who}", "-w", "-d", "postgres", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1"]
+    return subprocess.run(cmd, env=env, input=sql, text=True, capture_output=True)
+
+
+# The start time tells two servers apart: the socket can belong to another one than the port that MacPanel uses.
+WHO = "SELECT json_build_array(rolsuper, pg_postmaster_start_time()::text) FROM pg_roles WHERE rolname = current_user"
+
+
+def _who(r):
+    """[whether that account is an administrator, start time of the server]; None without an answer."""
+    try:
+        return json.loads(r.stdout) if not r.returncode else None
+    except ValueError:
+        return None
+
+
+def grant(yes):
+    """Make `dev` an administrator, as it is in a PostgreSQL that MacPanel made. Only the owner of the server can do that; otherwise nothing changes."""
+    done = "OK: akun MacPanel sekarang administrator PostgreSQL"
+    if not Path(dbslow.PG + "psql").exists():
+        die("PostgreSQL belum dipasang")
+    try:
+        r = pg_run(WHO, ["-At", "-X", "-q"])
+    except NoEngine:
+        die("kata sandi PostgreSQL tidak ada di pengaturan MacPanel. Tidak ada yang diubah")
+    mine = _who(r)
+    if mine is None:
+        state, why = dbslow.refusal(r.stderr)
+        if state == "down":
+            die("PostgreSQL sedang mati. Nyalakan dulu, lalu ulangi")
+        if why == "login":
+            die("kata sandi akun MacPanel ditolak PostgreSQL, jadi yang perlu diperbaiki kata sandinya, bukan izinnya. Tidak ada yang diubah")
+        die(f"PostgreSQL tidak bisa ditanyai: {_refused(r)}. Tidak ada yang diubah")
+    if mine[0]:
+        print(done)
+        return
+    if not yes:
+        print("Akun MacPanel (dev) menjadi administrator PostgreSQL: bisa membaca dan mengubah semua database dan akun di server ini, seperti di pemasangan baru.")
+        die("belum dijalankan; ulangi dengan --yes")
+    f = Path(SOCKETS) / f".s.PGSQL.{os.environ.get('PGPORT') or 5432}"
+    try:
+        st = f.stat()
+        owner = stat.S_ISSOCK(st.st_mode) and st.st_uid == os.getuid()
+    except OSError:
+        die("soket PostgreSQL di Mac ini tidak ditemukan, jadi izinnya tidak bisa diberikan dari sini. Tidak ada yang diubah")
+    theirs = _who(_as_owner(WHO)) if owner else None
+    if not theirs or not theirs[0]:
+        die("akun Mac ini bukan pemilik server PostgreSQL, jadi izinnya hanya bisa diberikan oleh pemilik atau administrator server itu. Tidak ada yang diubah")
+    if theirs[1] != mine[1]:
+        die("ada lebih dari satu server PostgreSQL di Mac ini, dan soketnya bukan milik yang dipakai MacPanel. Tidak ada yang diubah")
+    r = _as_owner("ALTER ROLE dev SUPERUSER")
+    if r.returncode:
+        die(f"PostgreSQL menolak pengaturan ini: {_refused(r)}. Tidak ada yang diubah")
+    if not (_who(pg_run(WHO, ["-At", "-X", "-q"])) or [False])[0]:
+        die("izinnya sudah diberikan, tetapi akun MacPanel belum terbaca sebagai administrator. Muat ulang halamannya, lalu coba lagi")
+    print(done)
+
+
 # ---------------------------------------------------------------- actions
 
 
@@ -158,6 +227,7 @@ STATES = {
     "down": "mesinnya sedang mati",
     "missing": "belum dipasang",
     "denied": "tidak ada izin membaca",
+    "login": "kata sandi akun MacPanel ditolak",
     "unsupported": "versi mesin ini tidak bisa mencatat query lambat",
     "off": "belum dicatat",
 }
@@ -168,7 +238,9 @@ HINTS = {
 
 
 def show(d):
-    print(f"{dbver.LABEL[d['engine']]}: " + (STATES.get(d["state"]) or f"query yang pernah lebih lama dari {_secs(d['threshold'] * 1000)}"))
+    print(f"{dbver.LABEL[d['engine']]}: " + (STATES.get(d["why"]) or STATES.get(d["state"]) or f"query yang pernah lebih lama dari {_secs(d['threshold'] * 1000)}"))
+    if d["why"] == "rights" and d["engine"] == "pgsql":
+        print("  Jadikan akun MacPanel administrator: macpanel db slow pgsql grant --yes")
     if d["can_on"]:
         print(f"  Nyalakan: macpanel db slow {d['engine']} on" + (" (mesin dimulai ulang)" if d["restart"] else ""))
     if d["state"] == "on" and not d["items"]:
@@ -191,6 +263,11 @@ def cmd_slow(a):
         if eng != "mysql":
             die(f"hanya MySQL yang punya berkas log sendiri. Untuk {dbver.LABEL[eng]}: macpanel db slow {eng} clear")
         dbslowlog.clear(dbcfg.MYSQL_SLOW, a.yes)
+        return
+    if do == "grant":
+        if eng != "pgsql":
+            die(f"ini hanya untuk PostgreSQL. Di {dbver.LABEL[eng]} MacPanel memakai akun root")
+        grant(a.yes)
         return
     if not do:
         d = dbslow.read(eng)

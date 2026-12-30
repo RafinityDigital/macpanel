@@ -4,6 +4,7 @@ PostgreSQL 17 for the same invented shop; every value in it has to disappear. Th
 import json
 import os
 import re
+import socket
 import subprocess
 import types
 from pathlib import Path
@@ -12,6 +13,7 @@ import pytest
 from labcli import core, dbcfg, dbcore, dbslow, dbslowset, dbver
 
 SAMPLES = Path(__file__).parent / "samples"
+PSQL = 'psql: error: connection to server at "127.0.0.1", port 5432 failed: '
 VALUES = re.compile(r"budi|\bsiti|0812|125000|99000|contoh|rahasia|palsu|orang", re.I)
 
 
@@ -202,22 +204,56 @@ def test_a_pipe_instead_of_the_log_does_not_hang(srv, capsys):
 
 
 @pytest.mark.parametrize(
-    "err, state",
+    "err, state, why",
     [
-        ("ERROR 2002 (HY000): Can't connect to server on '127.0.0.1' (61)", "down"),
-        ("ERROR 2003 (HY000): Can't connect to MySQL server on '127.0.0.1:3307' (61)", "down"),
-        ('psql: error: connection to server at "127.0.0.1", port 5432 failed: Connection refused', "down"),
-        ('psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  the database system is starting up', "down"),
-        ("ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: YES)", "denied"),
-        ('psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  password authentication failed for user "dev"', "denied"),
-        ("ERROR:  permission denied for view pg_stat_statements", "denied"),
+        ("ERROR 2002 (HY000): Can't connect to server on '127.0.0.1' (61)", "down", ""),
+        ("ERROR 2003 (HY000): Can't connect to MySQL server on '127.0.0.1:3307' (61)", "down", ""),
+        (f"{PSQL}Connection refused", "down", ""),
+        (f"{PSQL}FATAL:  the database system is starting up", "down", ""),
+        ("ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: YES)", "denied", "login"),
+        ("ERROR 1698 (28000): Access denied for user 'root'@'localhost'", "denied", "login"),
+        ("ERROR 1130 (HY000): Host '127.0.0.1' is not allowed to connect to this MariaDB server", "denied", "login"),
+        ("ERROR 1862 (HY000): Your password has expired. To log in you must change it using a client that supports expired passwords.", "denied", "login"),
+        ("ERROR 1820 (HY000): You must reset your password using ALTER USER statement before executing this statement.", "denied", "login"),
+        ("ERROR 4151 (HY000): Access denied, this account is locked", "denied", "login"),
+        ("ERROR 1044 (42000): Access denied for user 'toko'@'localhost' to database 'performance_schema'", "denied", "rights"),
+        ("ERROR 1142 (42000): SELECT command denied to user 'toko'@'localhost' for table `performance_schema`.`setup_consumers`", "denied", "rights"),
+        ("ERROR 1227 (42000): Access denied; you need (at least one of) the SUPER privilege(s) for this operation", "denied", "rights"),
+        (f'{PSQL}FATAL:  password authentication failed for user "dev"', "denied", "login"),
+        (f'{PSQL}FATAL:  role "dev" does not exist', "denied", "login"),
+        (f'{PSQL}FATAL:  role "dev" is not permitted to log in', "denied", "login"),
+        (f'{PSQL}FATAL:  no pg_hba.conf entry for host "127.0.0.1", user "dev", database "postgres", no encryption', "denied", "login"),
+        (f"{PSQL}fe_sendauth: no password supplied", "denied", "login"),
+        (f'{PSQL}FATAL:  permission denied for database "postgres"', "denied", "rights"),
+        ("ERROR:  permission denied for view pg_stat_statements", "denied", "rights"),
+        ('ERROR:  permission denied to examine "shared_preload_libraries"', "denied", "rights"),
+        ('ERROR:  must be superuser or have privileges of pg_read_all_settings to examine "shared_preload_libraries"', "denied", "rights"),
     ],
 )
-def test_why_an_engine_cannot_be_read(srv, capsys, err, state):
+def test_why_an_engine_cannot_be_read(srv, capsys, err, state, why):
+    """A wrong password and a missing right need something else from the owner, and MySQL calls both of them "Access denied"."""
     srv.fail = err
     for eng in ("mariadb", "mysql", "pgsql"):
         d = cmd(capsys, eng)
-        assert (d["state"], d["items"], d["can_on"]) == (state, [], False)
+        assert (d["state"], d["why"], d["items"], d["can_on"]) == (state, why, [], False)
+
+
+def test_statistics_that_hide_the_queries_of_others_are_a_missing_right(srv, capsys):
+    pg(srv, "pg_stat_statements", made=1, rows='["toko", "<insufficient privilege>", 1, 900, 900, 1, 0]')
+    d = cmd(capsys, "pgsql")
+    assert (d["state"], d["why"], d["items"]) == ("denied", "rights", [])
+
+
+def test_what_the_terminal_says_about_a_password_and_about_a_right(srv, capsys):
+    srv.fail = "ERROR:  permission denied for view pg_stat_statements"
+    assert "macpanel db slow pgsql grant" in cmd(capsys, "pgsql", as_json=False) and "grant" not in cmd(capsys, "mysql", as_json=False)
+    for eng, says in (("pgsql", "macpanel db slow pgsql grant --yes"), ("mariadb", "akun MacPanel di MariaDB bukan administrator")):
+        with pytest.raises(SystemExit):
+            cmd(capsys, eng, "on", yes=True)
+        assert says in capsys.readouterr().err
+    srv.fail = "ERROR 1045 (28000): Access denied for user 'root'@'localhost' (using password: YES)"
+    out = cmd(capsys, "pgsql", as_json=False)
+    assert "kata sandi akun MacPanel ditolak" in out and "grant" not in out
 
 
 def test_an_unknown_error_is_an_error_and_not_a_state(srv, capsys):
@@ -458,6 +494,109 @@ def test_nothing_can_be_changed_on_an_engine_that_is_down(srv, capsys, do):
             cmd(capsys, eng, do, yes=True)
         assert "mati" in capsys.readouterr().err
     assert not srv.changes and not dbcfg.MARIADB_FILE.exists()
+
+
+# ---------------------------------------------------------------- the account of the panel as an administrator of PostgreSQL
+
+
+@pytest.fixture
+def owner(srv, tmp_path, monkeypatch):
+    """`dev` may log in but is no administrator. The socket is a real one, of this account; the server behind it answers like psql."""
+    o = types.SimpleNamespace(dev=False, mac=[True, "2026-01-01 08:00"], sql=[], fail="", keeps=False, dir=tmp_path / "s")
+    o.dir.mkdir()
+    monkeypatch.chdir(o.dir)  # the full path of a test folder is too long for a socket
+    monkeypatch.delenv("PGPORT", raising=False)
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(".s.PGSQL.5432")
+    monkeypatch.setattr(dbslowset, "SOCKETS", str(o.dir))
+    srv.answers = [("rolsuper", lambda: json.dumps([o.dev, "2026-01-01 08:00"]))]
+
+    def as_owner(sql):
+        o.sql.append(sql)
+        if "ALTER" not in sql:
+            return done(json.dumps(o.mac)) if o.mac else done(err=f'{PSQL}FATAL:  role "x" does not exist', rc=2)
+        o.dev = not (o.fail or o.keeps)
+        return done(err=o.fail, rc=int(bool(o.fail)))
+
+    monkeypatch.setattr(dbslowset, "_as_owner", as_owner)
+    o.altered = lambda: [q for q in o.sql if "ALTER" in q]
+    yield o
+    s.close()
+
+
+def refused_grant(capsys, yes=True):
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        cmd(capsys, "pgsql", "grant", yes=yes)
+    return capsys.readouterr()
+
+
+def test_the_owner_of_the_server_gives_the_right(srv, owner, capsys):
+    assert "OK: akun MacPanel sekarang administrator PostgreSQL" in cmd(capsys, "pgsql", "grant", yes=True)
+    assert owner.altered() == ["ALTER ROLE dev SUPERUSER"] and not srv.changes and not srv.restarts
+    assert "OK" in cmd(capsys, "pgsql", "grant") and len(owner.altered()) == 1, "a second time there is nothing to do, and nothing to agree with"
+
+
+def test_granting_says_first_what_it_means(srv, owner, capsys):
+    io = refused_grant(capsys, yes=False)
+    assert "semua database" in io.out and "--yes" in io.err and not owner.sql
+
+
+@pytest.mark.parametrize("mac", [None, [False, "2026-01-01 08:00"]], ids=["no such role", "no administrator"])
+def test_who_does_not_own_the_server_changes_nothing(owner, capsys, mac):
+    owner.mac = mac
+    assert "bukan pemilik server" in refused_grant(capsys).err and not owner.altered() and not owner.dev
+
+
+def test_a_server_of_another_account_is_not_even_asked(owner, capsys, monkeypatch):
+    uid = os.getuid()
+    monkeypatch.setattr(dbslowset.os, "getuid", lambda: uid + 1)
+    assert "bukan pemilik server" in refused_grant(capsys).err and not owner.sql
+
+
+def test_the_socket_of_another_server_is_left_alone(owner, capsys):
+    owner.mac = [True, "2026-02-02 09:00"]
+    assert "lebih dari satu server" in refused_grant(capsys).err and not owner.altered()
+
+
+def test_without_a_socket_nothing_changes(owner, capsys):
+    (owner.dir / ".s.PGSQL.5432").unlink()
+    assert "soket PostgreSQL" in refused_grant(capsys).err and not owner.sql
+
+
+@pytest.mark.parametrize(
+    "err, says",
+    [(f'{PSQL}FATAL:  password authentication failed for user "dev"', "kata sandinya, bukan izinnya"), (f"{PSQL}Connection refused", "sedang mati"), ("ERROR:  boom", "boom")],
+    ids=["password", "down", "other"],
+)
+def test_a_right_does_not_help_against_a_wrong_password(srv, owner, capsys, err, says):
+    srv.fail = err
+    assert says in refused_grant(capsys).err and not owner.sql
+
+
+def test_a_refusal_and_a_right_that_did_not_arrive_are_no_success(owner, capsys):
+    owner.fail = "ERROR:  boom"
+    io = refused_grant(capsys)
+    assert "boom" in io.err and "OK" not in io.out
+    owner.fail, owner.keeps = "", True
+    io = refused_grant(capsys)
+    assert "belum terbaca" in io.err and "OK" not in io.out
+
+
+@pytest.mark.parametrize("eng", ["mysql", "mariadb"])
+def test_only_postgresql_has_this(srv, capsys, eng):
+    with pytest.raises(SystemExit):
+        cmd(capsys, eng, "grant", yes=True)
+    assert "hanya untuk PostgreSQL" in capsys.readouterr().err and not srv.sql
+
+
+def test_the_owner_is_asked_without_anything_from_the_environment(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(dbslowset.subprocess, "run", lambda cmd, env, **kw: seen.update(cmd=cmd, env=env) or done())
+    for k, v in {"PGHOST": "203.0.113.5", "PGUSER": "lain", "PGPASSWORD": "x", "PGSERVICE": "lain", "PGPORT": "5499"}.items():
+        monkeypatch.setenv(k, v)
+    dbslowset._as_owner("SELECT 1")
+    assert [k for k in seen["env"] if k.startswith("PG")] == ["PGPORT"] and "-h/tmp" in seen["cmd"] and "-w" in seen["cmd"]
 
 
 # ---------------------------------------------------------------- the list in the terminal, and the old command

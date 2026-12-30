@@ -180,8 +180,15 @@ def _isolate_system_proxy(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _isolate_public_domain(tmp_path, monkeypatch):
     """Tests must not read or change the domain, the login, the tunnel, or the open sites of whoever runs them."""
-    from labcli import public, publicdomain, publictunnel
+    from labcli import emergency, public, publicdomain, publictunnel
 
+    # `emergency cut` stops what it finds, and asks the open listeners for their page: never those of this Mac.
+    monkeypatch.setattr(public, "jobs", lambda: {})
+    monkeypatch.setattr(public, "processes", lambda: {})
+    monkeypatch.setattr(emergency, "answer", lambda port: None)
+    monkeypatch.setattr(public, "AUTH_DIR", tmp_path / "pubdom" / "auth")
+    monkeypatch.setattr(publicdomain, "SETTINGS", tmp_path / "pubdom" / "guard.json")
+    monkeypatch.setattr(publicdomain, "DOH", ())  # nobody to ask, so no question reaches the internet
     monkeypatch.setattr(public, "PUBLIC_DIR", tmp_path / "pubdom")  # `macpanel setup upgrade` and `macpanel nginx reload` look at every open site
     monkeypatch.setattr(public, "CONF_DIR", tmp_path / "pubdom" / "nginx/public")
     monkeypatch.setattr(public, "SETTINGS", tmp_path / "pubdom" / "guard.json")

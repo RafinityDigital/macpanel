@@ -19,6 +19,12 @@ import urllib.parse
 from pathlib import Path
 from types import SimpleNamespace
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from labcli import public as _public  # noqa: E402
+
+REAL = {"jobs": _public.jobs, "processes": _public.processes}  # before a test replaces them
+
 ZONE, ACCOUNT, OTHER_ZONE = "ab" * 16, "cd" * 16, "ef" * 16
 TOKEN = "tok" + "contoh" * 4
 SECRET = base64.b64encode(b"rahasia" * 5).decode()
@@ -87,6 +93,18 @@ elif "validate" in args:
     if ctl("invalid") and ctl("invalid") in json.dumps(c):
         print("Validation failed: The last ingress rule must match all URLs", file=sys.stderr); sys.exit(1)
     print("OK")
+elif "--url" in args:
+    port = opt("--url").rsplit(":", 1)[1]
+    note(temp=port)
+    if ctl("deaf"): signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    else:
+        def end(*a):
+            note(temp_stop=port); os._exit(0)
+        signal.signal(signal.SIGTERM, end)
+    n = sum(1 for ln in open(ROOT + "/calls.jsonl") if '"temp": ' in ln)
+    say("INF |  https://run-%d.trycloudflare.com  |" % n)
+    if not ctl("unconnected"): say("INF Registered tunnel connection connIndex=0")
+    while True: time.sleep(0.05)
 elif args[-1] == "run":
     c = json.load(open(opt("--config")))
     hosts = [r.get("hostname") for r in c["ingress"]]
@@ -107,7 +125,7 @@ elif args[-1] == "run":
     if ctl("denied"): say("ERR Register tunnel error from server side error=\"Unauthorized: Invalid tunnel secret\" connIndex=0")
     def end(*a):
         note(stop=hosts); os._exit(0)
-    signal.signal(signal.SIGTERM, end)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN if ctl("deaf") else end)
     while True: time.sleep(0.05)
 """
 
@@ -124,10 +142,18 @@ class Api:
         self.zones = {ZONE: "contoh.com", OTHER_ZONE: "lain.com"}
         self.records, self.tunnels, self.calls = [], {}, []
         self.deny, self.down, self.count = set(), False, 0
+        self.dns = "known"  # what the public DNS says about a temporary address: known, unknown, or nothing at all
         api = self
 
         class H(http.server.BaseHTTPRequestHandler):
             def answer(self):
+                if self.path.startswith("/dns-query?"):
+                    api.calls.append(f"DNS {urllib.parse.parse_qs(self.path.split('?')[1])['name'][0]}")
+                    self.send_response(200 if api.dns else 500)
+                    self.end_headers()
+                    row = [{"name": "x", "type": 1, "TTL": 60, "data": "203.0.113.9"}]
+                    self.wfile.write(json.dumps({"Status": 0, "Answer": row} if api.dns == "known" else {"Status": 3}).encode())
+                    return
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(n)) if n else {}
                 code, result, err = api.handle(self.command, self.path, body, self.headers.get("Authorization"))
@@ -233,18 +259,23 @@ def lc(root, *a):
         job = plistlib.loads(Path(a[2]).read_bytes())
         if (d / f"refuse-{job['Label']}").exists():
             return done(5, "", "Bootstrap failed: 5: Input/output error")
-        cmd = [sys.executable, __file__, str(root), job["ProgramArguments"][-1]]
+        cmd = [sys.executable, __file__, str(root), *job["ProgramArguments"][2:]]
         code = "import subprocess,sys; print(subprocess.Popen(sys.argv[2:], stdin=subprocess.DEVNULL, stdout=open(sys.argv[1], 'a'), stderr=subprocess.STDOUT, start_new_session=True).pid)"
         r = subprocess.run([sys.executable, "-c", code, job["StandardOutPath"], *cmd], capture_output=True, text=True)
         new = d / f"{job['Label']}.new"
         new.write_text(r.stdout.strip())
         new.replace(d / f"{job['Label']}.pid")  # in one step: another process may be reading it
         return done(0)
+    if a[0] == "list":
+        rows = [(int(f.read_text()), f.stem) for f in sorted(d.glob("*.pid"))]
+        return done(0, "PID\tStatus\tLabel\n" + "".join(f"{pid if alive(pid) else '-'}\t0\t{label}\n" for pid, label in rows))
     f = d / f"{a[1].split('/')[-1]}.pid"
     if not f.exists():
         return done(113, "", "Could not find service")
     pid = int(f.read_text())
     if a[0] == "bootout":
+        if (d / f"stuck-{f.stem}").exists():  # launchd that does not let go of a job
+            return done(5, "", "Boot-out failed: 5: Input/output error")
         f.unlink()
         with contextlib.suppress(OSError):
             os.kill(pid, signal.SIGTERM)
@@ -277,13 +308,27 @@ def wire(root, put=setattr):
     for k, v in {"NG": root, "DIR": root / "nginx/guard", "STATE": root / "nginx/guard/guard.json"}.items():
         put(waf, k, v)
     put(P, "SETTINGS", waf.STATE)
-    ran = lambda *a, **k: subprocess.CompletedProcess(a, 0, "", "")
+    put(D, "SETTINGS", waf.STATE)
+    put(D, "DOH", ((root / "api.url").read_text() + "/dns-query",))
+    put(D, "DOH_S", 2)
+    put(waf, "LOG", str(root / "sites.log"))
+
+    def ran(cmd, **k):
+        if cmd[0] == "/bin/launchctl":
+            return lc(root, *cmd[1:])
+        if cmd[0] == "/bin/ps":  # only what belongs to this box: a test must never find, and then stop, a tunnel of this Mac
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            return subprocess.CompletedProcess(cmd, 0, "".join(ln + "\n" for ln in r.stdout.splitlines() if f"{root}/" in ln or f" {root} " in ln), "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
 
     def reload():
         f = root / "nginx.err"
         return f.read_text() if f.exists() else ""
 
+    put(P, "AUTH_DIR", root / "nginx/auth")
     marks = {"loaded": lambda n: (root / f"temp-{n}").exists(), "registered": lambda n: (root / f"temp-{n}").exists(), "stop_job": lambda n: (root / f"temp-{n}").unlink(missing_ok=True)}
+    if (root / "temporary").exists():  # the temporary tunnels have a job of their own as well
+        marks = {"HURRY": 5, "GONE": 2, "GRACE": 0}
     for k, v in {
         "PUBLIC_DIR": pub,
         "CONF_DIR": root / "nginx/public",
@@ -292,6 +337,7 @@ def wire(root, put=setattr):
         "sh": ran,
         "ensure_include": lambda: None,
         "reload_nginx": reload,
+        **REAL,
         **marks,
     }.items():
         put(P, k, v)
@@ -299,10 +345,12 @@ def wire(root, put=setattr):
 
 
 class Box:
-    def __init__(self, tmp, put):
+    def __init__(self, tmp, put, temporary=False):
         self.root = Path(tmp) / "box"
         for d in ("launchd", "sites", "nginx/public", "home"):
             (self.root / d).mkdir(parents=True)
+        if temporary:
+            (self.root / "temporary").touch()
         self.api = Api()
         (self.root / "api.url").write_text(self.api.url)
         self.ctl(secret=SECRET)
@@ -395,8 +443,5 @@ class Box:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     wire(sys.argv[1])
-    from labcli import public
-
-    public.public(SimpleNamespace(act=sys.argv[2]))
+    _public.public(SimpleNamespace(act=sys.argv[2], **dict(zip(("name", "port"), sys.argv[3:]))))
