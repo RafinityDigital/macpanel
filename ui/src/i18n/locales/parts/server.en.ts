@@ -472,6 +472,7 @@ const server: Record<string, string> = {
   "audit.act.site_clone": "Site cloned",
   "audit.act.site_new": "Site and its folder created",
   "audit.act.site_git": "Site from a Git repository",
+  "audit.act.site_app": "App installed from an existing folder",
   "audit.act.site_remove_folder": "Site and its folder removed",
   "audit.act.folder_restore": "Site folder restored",
   "audit.act.folder_purge": "Site folder deleted for good",

@@ -101,6 +101,8 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/sites", Level: core.Full, H: sites.SiteAdd},
 		{Method: "POST", Path: "/api/sites/new", Level: core.Full, H: sites.SiteNew},
 		{Method: "POST", Path: "/api/sites/git", Level: core.Full, H: sites.SiteGit},
+		{Method: "GET", Path: "/api/sites/app", Level: core.Full, H: sites.AppCheckGet},
+		{Method: "POST", Path: "/api/sites/app", Level: core.Full, H: sites.AppInstall},
 		{Method: "GET", Path: "/api/sites/folders", Level: core.Full, H: sites.Folders},
 		{Method: "POST", Path: "/api/sites/replaced", Level: core.Full, H: sites.Replaced},
 		{Method: "GET", Path: "/api/sites/{name}/folder", Level: core.Full, H: sites.Folder},

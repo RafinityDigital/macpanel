@@ -94,6 +94,7 @@ export type GetPath =
   | "/api/setup/check"
   | `/api/setup/plan/${string}`
   | "/api/sites"
+  | "/api/sites/app"
   | "/api/sites/folders"
   | `/api/sites/${string}/auth`
   | `/api/sites/${string}/config`
@@ -302,6 +303,7 @@ export type PostPath =
   | "/api/setup/card"
   | `/api/setup/${string}/install`
   | "/api/sites"
+  | "/api/sites/app"
   | "/api/sites/git"
   | "/api/sites/new"
   | "/api/sites/replaced"

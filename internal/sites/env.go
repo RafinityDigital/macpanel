@@ -3,9 +3,11 @@ package sites
 import (
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -41,9 +43,30 @@ func projectDir(a *core.App, root string) string {
 
 var errNoFolder = errors.New("situs ini tidak punya folder proyek yang dikenali")
 
-// appMark: the file that `lab` leaves in the folder of a Go, Python or Next.js project (META in cli/labcli/projects.py). nginx only forwards to such a project;
-// its folder is wwwroot/<site>, the same one that Deploy uses (project in cli/labcli/deploy.py).
+// appMark: the file that `lab` leaves in the folder of a Go, Python, Next.js or Node project (META in cli/labcli/projects.py). nginx only forwards to such a
+// project; its folder is wwwroot/<site> when its worker has no record of it (appRecord).
 const appMark = ".macpanel.json"
+
+// appRecord: the key in the definition of a worker that `macpanel site app` writes there (APP in cli/labcli/taskhist.py). The folder of such an app can have another
+// name than its site. A file in the project cannot say this: it may come from somebody else's repository.
+const appRecord = "LabApp"
+
+var workDirRE = regexp.MustCompile(`<key>WorkingDirectory</key>\s*<string>([^<]*)</string>`)
+
+// workerDir is the folder of the app behind a site, "" when the panel does not run one under that name. A worker that is turned off keeps its definition in the
+// second place (DISABLED in cli/labcli/worker.py).
+func workerDir(a *core.App, name string) string {
+	for _, dir := range []string{"Library/LaunchAgents", ".config/macminiops/disabled-tasks"} {
+		b, err := os.ReadFile(filepath.Join(a.Home, dir, "com.lab.worker."+name+".plist"))
+		if err != nil {
+			continue
+		}
+		if m := workDirRE.FindStringSubmatch(string(b)); m != nil && strings.Contains(string(b), "<key>"+appRecord+"</key>") {
+			return html.UnescapeString(m[1])
+		}
+	}
+	return ""
+}
 
 func envPath(a *core.App, name string) (string, error) {
 	st, err := readSite(a, name)
@@ -51,9 +74,12 @@ func envPath(a *core.App, name string) (string, error) {
 		return "", errors.New("situs tidak ada")
 	}
 	if m := st.Info.Mode; m != "php" && m != "statis" && m != "apache" {
-		served := filepath.Join(a.Wwwroot, name)
-		if fi, err := os.Lstat(filepath.Join(served, appMark)); err != nil || !fi.Mode().IsRegular() {
-			return "", errNoFolder
+		served := workerDir(a, name)
+		if served == "" {
+			served = filepath.Join(a.Wwwroot, name)
+			if fi, err := os.Lstat(filepath.Join(served, appMark)); err != nil || !fi.Mode().IsRegular() {
+				return "", errNoFolder
+			}
 		}
 		dir, err := a.UnderDev(served)
 		if err != nil {

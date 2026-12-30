@@ -472,6 +472,7 @@ const server: Record<string, string> = {
   "audit.act.site_clone": "Situs digandakan",
   "audit.act.site_new": "Situs dan foldernya dibuat",
   "audit.act.site_git": "Situs dari repositori Git",
+  "audit.act.site_app": "Aplikasi dipasang dari folder yang ada",
   "audit.act.site_remove_folder": "Situs dan foldernya dihapus",
   "audit.act.folder_restore": "Folder situs dikembalikan",
   "audit.act.folder_purge": "Folder situs dihapus permanen",

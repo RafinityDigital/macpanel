@@ -123,12 +123,12 @@ export function jobReason(out: string): string {
 
 export { failReason, jobStatusText };
 
-/** The last line that contains something, to show short progress. */
+/** The last line that contains something, to show short progress. "LANJUT: <folder>" is a message to the UI (features/sites/appCheck.ts). */
 export function lastLine(out: string): string {
   const lines = out.split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {
     const l = lines[i].trim();
-    if (l) return l;
+    if (l && !l.startsWith("LANJUT: ")) return l;
   }
   return "";
 }

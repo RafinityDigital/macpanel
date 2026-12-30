@@ -292,6 +292,7 @@ var stepUpSamples = map[string]string{
 	"/api/sites/{name}/deploy":                      `/api/sites/demo/deploy {"steps":["git_pull"]}`,
 	"/api/sites/{name}/hook":                        `/api/sites/demo/hook {"enabled":true,"branch":"main","steps":["git_pull"]}`,
 	"/api/sites/git":                                `/api/sites/git {"name":"baru","url":"https://git.contoh.example/tim/toko.git","branch":"main"}`,
+	"/api/sites/app":                                `/api/sites/app {"name":"baru","folder":"proj","kind":"node","run":"npm start","env":{"SESSION_SECRET":"x"}}`,
 	"/api/sites/replaced":                           `/api/sites/replaced {"id":"toko-20260101-000000","action":"purge","confirm":"toko"}`,
 	"/api/sites/{name}/laravel":                     `/api/sites/demo/laravel {"db":"mariadb"}`,
 	"/api/sites/{name}/deploy/key":                  `/api/sites/demo/deploy/key {"use":"deploy"}`,

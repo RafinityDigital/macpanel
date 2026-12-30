@@ -114,6 +114,7 @@ const jobs: Record<string, string> = {
   "job.deploy_host": "Accept fingerprint {detail}",
   "job.deploy_use_key": "Change the git pull key {detail}",
   "job.site_git": "Clone {detail}",
+  "job.site_app": "Install app {detail}",
   "job.folder_restore": "Restore folder {detail}",
   "job.folder_purge": "Delete folder {detail} for good",
   "job.laravel_setup": "Set up Laravel project {detail}",
