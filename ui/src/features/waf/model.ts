@@ -1,4 +1,5 @@
 import { t, type Key } from "../../i18n";
+import type { Auto, Urgent } from "./guard";
 
 export type Mode = "log" | "block" | "off";
 export interface WafSite { name: string; mode: Mode; rate: number; login: boolean; covered?: boolean }
@@ -8,7 +9,7 @@ export interface WafBlock { id: string; kind: Exclude<Kind, "ip">; act: "deny" |
 export interface Visitor { ip: string; sites: string[]; n: number; last: number; ua: string; act: "deny" | "allow" | "mixed" | ""; cc?: string }
 export interface Count { name: string; stopped: number; seen: number }
 export interface Hit { site: string; ip: string; rule: string; verdict: string; n: number; last: number; path: string; ua: string; cc?: string }
-export interface Waf { days: number; on: boolean; rates: number[]; sites: WafSite[]; ips: WafIP[]; by_rule: Count[]; by_site: Count[]; by_ip: Count[]; recent: Hit[]; visitors?: Visitor[]; blocks?: WafBlock[]; series?: { t: number; stopped: number; seen: number }[]; by_country?: Count[]; paths?: { name: string; n: number }[]; detail_days?: number; damaged?: string }
+export interface Waf { days: number; on: boolean; rates: number[]; sites: WafSite[]; ips: WafIP[]; by_rule: Count[]; by_site: Count[]; by_ip: Count[]; recent: Hit[]; visitors?: Visitor[]; blocks?: WafBlock[]; series?: { t: number; stopped: number; seen: number }[]; by_country?: Count[]; paths?: { name: string; n: number }[]; detail_days?: number; damaged?: string; auto?: Auto; urgent?: Urgent }
 
 export const PERIODS = [1, 7, 30, 90, 365] as const;
 export type Period = (typeof PERIODS)[number];
@@ -16,13 +17,13 @@ const LABELS: Record<Period, Key> = { 1: "waf.p1", 7: "waf.p7", 30: "waf.p30", 9
 export const periodLabel = (d: Period): string => t(LABELS[d]);
 
 const RULES: Record<string, Key> = {
-  scanner: "waf.rule.scanner", secret: "waf.rule.secret", traversal: "waf.rule.traversal", sqli: "waf.rule.sqli", xss: "waf.rule.xss", code: "waf.rule.code", ip: "waf.rule.ip", rate: "waf.rule.rate", ua: "waf.rule.ua", path: "waf.rule.path", country: "waf.rule.country",
+  scanner: "waf.rule.scanner", secret: "waf.rule.secret", traversal: "waf.rule.traversal", sqli: "waf.rule.sqli", xss: "waf.rule.xss", code: "waf.rule.code", ip: "waf.rule.ip", rate: "waf.rule.rate", ua: "waf.rule.ua", path: "waf.rule.path", country: "waf.rule.country", auto: "waf.rule.auto",
 };
 /** A rule of a newer server is shown by its id. */
 export const ruleLabel = (rule: string): string => (Object.hasOwn(RULES, rule) ? t(RULES[rule]) : rule);
 
-/** Refused because of the block list, not because of a rule or a limit that is set per site. */
-export const listRule = (rule: string): boolean => (["ip", "ua", "path", "country"] satisfies Kind[] as string[]).includes(rule);
+/** Refused because of the Block list tab (the list itself, or the automatic blocking), not because of a rule or a limit that is set per site. */
+export const listRule = (rule: string): boolean => rule === "auto" || (["ip", "ua", "path", "country"] satisfies Kind[] as string[]).includes(rule);
 
 /** One row of the block list, whatever it blocks. */
 interface Row { kind: Kind; act: "deny" | "allow" | "only"; value: string; note: string; at: number; sites: string[]; stopped?: number; last?: number; seen?: boolean }

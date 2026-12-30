@@ -32,9 +32,12 @@ Halaman galat dari nginx menyebut kodenya di bagian bawah. Dari perangkat di Tai
 
 **500** berarti aplikasinya sendiri gagal. Sebabnya ada di tab **Log** situs: pilih **Aplikasi** (Laravel: `storage/logs/laravel.log`) atau **PHP**. Untuk Go, Python, dan Next.js, buka log workernya di **Worker dan cron**.
 
-**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, batas IP di tab **Akses** menolak Anda, atau WAF memblokir permintaannya. Untuk tahu yang mana, cari nomor permintaan di halaman itu lewat **WAF > Ringkasan**.
+**403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, batas IP di tab **Akses** menolak Anda, atau WAF memblokir permintaannya. Untuk tahu yang mana, cari nomor permintaan di halaman itu lewat **WAF > Ringkasan**. Bila sebabnya **Diblokir otomatis**, buka alamatnya di **WAF > Daftar blokir > Kelola**.
 
-**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**.
+**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**. Bila hanya alamat publiknya yang begitu, mode darurat sedang menyala: tekan **Buka lagi** di **WAF > Ringkasan**.
+
+## Alamat publik yang baru belum bisa dibuka
+Lihat tab **Publik** situsnya. **Menunggu Cloudflare** berarti alamatnya belum diumumkan ke internet; tunggu sampai 15 menit tanpa mematikannya. Bila panel sudah menyebutnya terbuka tetapi browser Anda masih berkata tidak ditemukan, browser itu membukanya terlalu dini. Coba dari perangkat lain, atau tunggu beberapa menit.
 
 ## Situs rusak atau datanya terhapus
 Kembalikan dari backup: **Backup**, **Pulihkan dari backup**, lalu centang hanya situs dan database itu. Versi yang sekarang disimpan dulu, jadi langkah ini bisa dibatalkan. Lihat "Mengembalikan satu situs atau database" di bab Backup.

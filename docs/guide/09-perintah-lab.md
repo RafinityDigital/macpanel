@@ -138,6 +138,9 @@ macpanel waf install                               # pasang, atau perbarui setel
 macpanel waf site <nama> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip atau rentang> [--site <nama>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <isi> [--only] [--site <nama>] [--note "..."]
+macpanel waf auto set [--on|--off] [--limit 10|20|50]   # blokir otomatis; --off juga membuka semua yang sedang diblokirnya
+macpanel waf auto release <ip>                     # buka satu blokir otomatis
+macpanel waf test <situs> --json                   # kirim contoh serangan yang tidak berbahaya ke situs sendiri
 ```
 `--mode` hanya mengatur permintaan yang mirip serangan; daftar blokir selalu berlaku. Tanpa `--site`, sebuah keputusan berlaku di semua situs, dan `remove` hanya mengeluarkan yang untuk semua situs. Keputusan dengan `--site` menang di situs itu dan dikeluarkan dengan `--site` yang sama.
 
@@ -164,6 +167,12 @@ macpanel public resume                  # nyalakan lagi akses tanpa batas setela
 macpanel public https blog on           # pengunjung http dialihkan ke https (bawaan); off = http juga diizinkan
 macpanel public status [--json]         # tunnel aktif dan sisa waktunya
 macpanel public off blog                # tutup satu situs (atau: macpanel public off --all)
+macpanel public check blog --json       # yang perlu diperbaiki sebelum situs dibuka
+macpanel public auth blog on            # minta kata sandi di alamat publik saja; butuh satu pengguna di tab Akses
+macpanel public emergency maint         # halaman perawatan di semua alamat publik
+macpanel public emergency cut           # putuskan semua alamat publik
+macpanel public emergency off           # buka lagi
+macpanel public emergency status --json # tingkatnya, dan alamat yang terbuka
 ```
 Listener loopback per situs dibuat di `nginx/public/public-NAMA.conf` (di luar `sites/`, jadi tidak tampil sebagai situs; `nginx.conf` ditambah satu baris include dengan cadangan) dan dihapus otomatis saat tunnel berhenti. Situs sistem, proxy ke layanan internal, dan situs Apache ditolak.
 
@@ -184,6 +193,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # query paling lambat, nilainya disamarkan
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # pencatatan; --yes bila perlu mulai ulang atau daftar dihapus
+macpanel db slow pgsql grant --yes                      # jadikan akun panel administrator PostgreSQL, supaya daftarnya terbaca
 macpanel db slow mysql clear-log --yes                  # hapus berkas log query lambat MySQL dan arsipnya
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]

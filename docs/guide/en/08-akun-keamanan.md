@@ -148,6 +148,47 @@ The rest of this menu:
 - The panel is left out, so that you cannot lock yourself out.
 - The **Summary** tab has a chart of what was refused and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
 
+### Automatic blocking
+An address that attacks a public site is blocked for 1 hour, or for 24 hours if it attacks again within 7 days. This is on from the start, and applies whatever is chosen under **Per site**. Its settings are on the **Block list** tab, on the **Automatic blocking** card.
+
+- **The limit** is 20 signs of an attack in 5 minutes. Choose 10 to be stricter, or 50 to be looser.
+- **What counts**: attacks that the rules recognize, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
+- **Never blocked automatically**: this Mac, the home network, the devices on your Tailscale, and the addresses that you **always allow**.
+- For IPv6 its /64 range is blocked, because a device often changes its address inside it.
+
+Press **Manage** next to an address to see what it did, then choose:
+
+| Button | What follows |
+|---|---|
+| **Unblock** | It can open the sites again. Its count starts from zero, and it is blocked again if it attacks again |
+| **Always allow** | Never blocked automatically, not checked by the rules, and not limited. For addresses you know, such as your office |
+| **Block for good** | Moves to the block list and does not run out |
+
+Turning automatic blocking off lets in every address that it is blocking. Your own block list does not change.
+
+### Emergency mode
+When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.
+
+1. **Show the maintenance page**: visitors from the internet see an "under maintenance" page on every site. Outside services that call your sites, such as payment webhooks, are refused too.
+2. **Cut off completely**: appears after the first step, for when the Mac still cannot keep up. All public addresses are cut off, so no request from the internet reaches the Mac. Visitors see an error from Cloudflare, and the GitHub webhook stops as well.
+
+**Open again** brings everything back:
+
+| Kind of address | After it was cut off and opened again |
+|---|---|
+| Permanent address | Back at the same address |
+| Temporary address without a time limit | Open again with a new address |
+| Temporary address with a time limit | Not opened again automatically. Open it on the **Public** tab of the site |
+
+This lasts until you open everything again, also when the Mac restarts. While it is on, the Alerts bell reminds you.
+
+### Protection history
+The **History** tab records who was blocked automatically and who changed something: emergency mode, sites that were opened or closed, WAF rules, and the block list. **Details** shows the requests that got an address blocked. It is kept for as long as the records of IP addresses under **Analytics**. The addresses of visitors are not sent out of this Mac.
+
+### Testing the protection
+On the **Per site** tab, press **Test**. This Mac sends one example of every attack to its own site, then shows which were refused, only logged, or got through. The examples are harmless, do not reach the app, and are left out of the statistics. When they are only logged, the button **Change to Block** is right there.
+
+### What the WAF does not do
 Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
 
 ## Activity log

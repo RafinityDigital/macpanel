@@ -4,12 +4,17 @@ import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { PD_LINK } from "../publicdomain/model";
+import type { Urgent } from "../waf/guard";
 import { useNoteExpire } from "../ui/useExpire";
 import { hostOf } from "./copies";
 import { FixedForm, FixedOpen, KindPicker, ackText, type FixedInfo, type Kind } from "./FixedAddress";
+import { PublicAuth, type PublicAuthInfo } from "./PublicAuth";
+import { PublicCheck } from "./PublicCheck";
+import { AllCut, OpenNote, TempWait } from "./PublicState";
 
-type Tunnel = { site: string; active: boolean; url: string; expires: number; seconds_left: number; forever?: boolean; adjustable?: boolean; kind?: Kind; host?: string };
-type PublicInfo = FixedInfo & { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number; https?: boolean };
+/** `reach`: whether the internet can find the address already; null = that could not be asked. */
+type Tunnel = { site: string; active: boolean; url: string; expires: number; seconds_left: number; forever?: boolean; adjustable?: boolean; kind?: Kind; host?: string; reach?: boolean | null; wait_since?: number };
+type PublicInfo = FixedInfo & { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number; https?: boolean; auth?: PublicAuthInfo; urgent?: Urgent };
 
 const TTLS = [30, 60, 120, 240, 480, 1440];
 const FOREVER = 0;
@@ -42,16 +47,16 @@ function left(sec: number, t: ReturnType<typeof useT>) {
 }
 
 /** Visitors over http are sent to https. Turning that off says first what it means. */
-function HttpsSwitch({ name, on, busy, onSet }: { name: string; on: boolean; busy: boolean; onSet: (on: boolean) => void }) {
+function HttpsSwitch({ name, on, forced, busy, onSet }: { name: string; on: boolean; /** the public address asks for a password, which never goes over http */ forced: boolean; busy: boolean; onSet: (on: boolean) => void }) {
   const t = useT();
   const [ask, setAsk] = useState(false);
   return (
     <div className="set-row">
       <div>
         <h3 id="pub-https" className="h3">{t("pub.https")}</h3>
-        <p id="pub-https-d" className="small muted">{t(on ? "pub.https.d" : "pub.https.offD")}</p>
+        <p id="pub-https-d" className="small muted">{t(forced ? "guard.pub.https" : on ? "pub.https.d" : "pub.https.offD")}</p>
       </div>
-      <button type="button" role="switch" aria-checked={on} aria-labelledby="pub-https" aria-describedby="pub-https-d" disabled={busy} className={`switch ${on ? "on" : ""}`} onClick={() => (on ? setAsk(true) : onSet(true))}>
+      <button type="button" role="switch" aria-checked={on} aria-labelledby="pub-https" aria-describedby="pub-https-d" disabled={busy || forced} className={`switch ${on ? "on" : ""}`} onClick={() => (on ? setAsk(true) : onSet(true))}>
         <span className="switch-knob" />
       </button>
       {ask && (
@@ -73,7 +78,7 @@ function HttpsSwitch({ name, on, busy, onSet }: { name: string; on: boolean; bus
   );
 }
 
-export function PublicAccess({ name }: { name: string }) {
+export function PublicAccess({ name, tabs }: { name: string; /** the tabs that this site has */ tabs?: readonly string[] }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<PublicInfo>(`/api/sites/${name}/public`), [name]);
   const [kind, setKind] = useState<Kind>("temp");
@@ -86,6 +91,12 @@ export function PublicAccess({ name }: { name: string }) {
   const [copied, setCopied] = useState(false);
   const ttl = picked ?? (data?.ttl_default || 120); // never "no limit" unless somebody picks it
   const active = !!data?.tunnel;
+  const reach = data?.tunnel?.reach;
+  const waiting = !!data?.tunnel?.url && reach === false;
+  const cut = data?.urgent?.level === "cut"; // no address leads here now, and none can be opened
+  const maint = data?.urgent?.level === "maint";
+  const closed = !!data?.installed && !active && !cut; // it can be opened from here
+  const locked = !!data?.auth && (data.auth.on || data.auth.site);
   const real = data?.real_data ? { real_data: true } : {};
   useEffect(() => {
     if (!active) {
@@ -100,7 +111,7 @@ export function PublicAccess({ name }: { name: string }) {
     try {
       await post(`/api/sites/${name}/public/${path}`, body);
       setMsg({ tone: "ok", text: ok });
-      if (path !== "https") { // the switch says nothing about what was filled in below it
+      if (path !== "https" && path !== "auth") { // a switch says nothing about what was filled in below it
         setAck(false);
         setNext("");
       }
@@ -127,29 +138,35 @@ export function PublicAccess({ name }: { name: string }) {
         {data && !data.installed && (
           <EmptyState kind="off" compact icon={Globe} title={t("pub.notInstalled")} desc={t("manage.pub.off.d")} action={{ label: t("pub.openApps"), href: "#/aplikasi/cloudflared" }} />
         )}
-        {data?.installed && data.tunnel?.kind === "fixed" && (
-          <FixedOpen url={data.tunnel.url} active={data.tunnel.active} busy={busy} onClose={() => void act("off", {}, t("pub.closed"))} />
+        {data?.installed && cut && <AllCut />}
+        {data?.installed && !cut && data.tunnel?.kind === "fixed" && (
+          <FixedOpen url={data.tunnel.url} active={data.tunnel.active && reach !== false} busy={busy} note={<OpenNote maint={maint} locked={locked} open={t("pub.fx.warnActive")} />} onClose={() => void act("off", {}, t("pub.closed"))} />
         )}
-        {data?.installed && data.tunnel && data.tunnel.kind !== "fixed" && (
+        {data?.installed && !cut && data.tunnel && data.tunnel.kind !== "fixed" && (
           <>
-            <div className="alert alert-warn" role="alert">{t("pub.warnActive")}</div>
-            <dl className="kv pub-kv">
-              <div>
-                <dt>{t("pub.address")}</dt>
-                <dd className="mono">
-                  {data.tunnel.url ? <a className="row-link wrap-any" href={data.tunnel.url} target="_blank" rel="noopener noreferrer">{data.tunnel.url}</a> : t("pub.waiting")}
-                </dd>
-              </div>
-              <div>
-                <dt>{t("pub.remaining")}</dt>
-                <dd className="row">
-                  <Chip tone="warn">{t("pub.public")}</Chip>
-                  <span>{data.tunnel.forever ? t("pub.forever") : left(data.tunnel.seconds_left, t)}</span>
-                </dd>
-              </div>
-            </dl>
+            {(!waiting || maint) && <OpenNote maint={maint} locked={locked} open={t("pub.warnActive")} />}
+            {waiting ? (
+              <TempWait url={data.tunnel.url} since={data.tunnel.wait_since ?? 0} forever={!!data.tunnel.forever} />
+            ) : (
+              <dl className="kv pub-kv">
+                <div>
+                  <dt>{t("pub.address")}</dt>
+                  <dd className="mono">
+                    {data.tunnel.url ? <a className="row-link wrap-any" href={data.tunnel.url} target="_blank" rel="noopener noreferrer">{data.tunnel.url}</a> : t("pub.waiting")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("pub.remaining")}</dt>
+                  <dd className="row">
+                    <Chip tone="warn">{t("pub.public")}</Chip>
+                    <span>{data.tunnel.forever ? t("pub.forever") : left(data.tunnel.seconds_left, t)}</span>
+                  </dd>
+                </div>
+              </dl>
+            )}
             {!data.tunnel.url && <p className="small muted">{t("pub.connecting")}</p>}
-            {data.tunnel.adjustable ? (
+            {data.tunnel.url && reach === null && <p className="small muted">{t("guard.wait.unknown")}</p>}
+            {waiting ? null : data.tunnel.adjustable ? (
               <>
                 <div className="pub-time">
                   <Field label={t("pub.change")}>
@@ -180,19 +197,24 @@ export function PublicAccess({ name }: { name: string }) {
           </>
         )}
         {data?.installed && data.https !== undefined && (
-          <HttpsSwitch name={name} on={data.https} busy={busy} onSet={(on) => void act("https", { on }, t(on ? "pub.https.on" : "pub.https.off"))} />
+          <HttpsSwitch name={name} on={data.https || !!data.auth?.on} forced={!!data.auth?.on} busy={busy} onSet={(on) => void act("https", { on }, t(on ? "pub.https.on" : "pub.https.off"))} />
         )}
-        {data?.installed && !active && data.real_data && <Alert tone="warn">{t("pub.realData", { host: hostOf(data.real_data) })}</Alert>}
-        {data?.installed && !active && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
-        {data?.installed && !active && kind === "fixed" && (
-          <FixedForm name={name} info={data} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true, ...real }, t("pub.fx.opened"))} />
+        {data?.installed && data.auth && (
+          <PublicAuth name={name} auth={data.auth} open={active && !cut} busy={busy} onSet={(on) => void act("auth", { on }, t(on ? "guard.pa.nowOn" : "guard.pa.nowOff"))} onReload={reload} />
         )}
-        {data?.installed && !active && kind === "temp" && (
+        {closed && maint && <OpenNote maint locked={locked} open="" />}
+        {closed && <PublicCheck name={name} tabs={tabs} again={String(data.auth?.on)} />}
+        {closed && data.real_data && <Alert tone="warn">{t("pub.realData", { host: hostOf(data.real_data) })}</Alert>}
+        {closed && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
+        {closed && kind === "fixed" && (
+          <FixedForm name={name} info={data} locked={locked} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true, ...real }, t("pub.fx.opened"))} />
+        )}
+        {closed && kind === "temp" && (
           <>
             <p className="small muted">{t("pub.intro")}</p>
             <ul className="pub-list small muted">
               <li>{t("pub.pt1")}</li>
-              <li>{t("pub.pt2")}</li>
+              <li>{t(locked ? "guard.pub.locked" : "pub.pt2")}</li>
               <li>{t("pub.pt3")}</li>
             </ul>
             <Field label={t("pub.ttl")} hint={t(ttl === FOREVER ? "pub.foreverHint" : "pub.ttlHint")}>
@@ -213,7 +235,7 @@ export function PublicAccess({ name }: { name: string }) {
             </div>
           </>
         )}
-        {data?.installed && !active && data.active_total > 0 && <p className="small muted">{t("pub.others", { n: data.active_total })}</p>}
+        {closed && data.active_total > 0 && <p className="small muted">{t("pub.others", { n: data.active_total })}</p>}
         {!!data?.domain?.leftover?.length && (
           <Alert tone="warn">{t("pub.left", { names: data.domain.leftover.join(", ") })} <a href={PD_LINK}>{t("pub.fx.settings")}</a></Alert>
         )}

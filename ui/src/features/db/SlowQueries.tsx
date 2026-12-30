@@ -67,13 +67,15 @@ function Queries({ engine }: { engine: Engine }) {
   // Without a restart nothing is interrupted, so the button is enough. With one, and for emptying, the dialog says first what happens.
   const start = (action: "on" | "off") => (d?.restart ? setAsking(action) : void run(action).catch((x) => setNote({ tone: "bad", text: errText(x) })));
 
+  const grant = { label: t("db.slow.grant"), icon: KeyRound, disabled: busy, onClick: () => setAsking("grant") };
   const turnOn = { label: t("db.slow.on"), icon: Power, disabled: busy, onClick: () => start("on") };
   return (
     <div className="stack">
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload}>
-        {d && d.items.length === 0 && <EmptyState compact {...emptyOf(d, name, t)} action={d.can_on ? turnOn : emptyOf(d, name, t).action} />}
+        {d && d.items.length === 0 && <EmptyState compact {...emptyOf(d, name, t)} action={d.can_on ? turnOn : d.why === "rights" && engine === "pgsql" ? grant : emptyOf(d, name, t).action} />}
         {d && d.items.length > 0 && <QueryTable d={d} />}
+        {d?.state === "on" && engine === "mysql" && <p className="small muted">{t("db.slow.builtin")}</p>}
         {d && (d.can_off || d.can_clear || (d.can_on && d.items.length > 0)) && (
           <div className="row-end">
             {d.can_clear && (
@@ -99,7 +101,7 @@ function Queries({ engine }: { engine: Engine }) {
           title={t(`db.slow.ask.${asking}`, { engine: name })}
           word={engine}
           verb={t(`db.slow.${asking}`)}
-          body={asking === "clear" ? <p>{t("db.slow.clearBody", { engine: name })}</p> : <RestartNote d={d} name={name} off={asking === "off"} />}
+          body={asking === "clear" ? <p>{t("db.slow.clearBody", { engine: name })}</p> : asking === "grant" ? <p>{t("db.slow.grantBody", { engine: name })}</p> : <RestartNote d={d} name={name} off={asking === "off"} />}
           onConfirm={() => run(asking)}
           onClose={() => setAsking(null)}
         />
@@ -131,7 +133,11 @@ function emptyOf(d: SlowList, name: string, t: ReturnType<typeof useT>): EmptyPr
   if (d.state === "down") return { kind: "off", icon: Database, title: t("manage.db.down.t", v), desc: t("db.slow.down"), action: apps };
   if (d.state === "missing") return { kind: "off", icon: Database, title: t("manage.db.missing.t", v), desc: t("db.slow.missing", v), action: apps };
   if (d.state === "unsupported") return { kind: "off", icon: Timer, title: t("db.slow.old.t", v), desc: t("db.slow.old.d") };
-  if (d.state === "denied") return d.why === "file" ? { kind: "off", icon: KeyRound, title: t("db.slow.file.t", v), desc: t("db.slow.file.d", v) } : { kind: "off", icon: KeyRound, title: t("db.slow.login.t", v), desc: t("db.slow.login.d", v) };
+  if (d.state === "denied") {
+    if (d.why === "file") return { kind: "off", icon: KeyRound, title: t("db.slow.file.t", v), desc: t("db.slow.file.d", v) };
+    if (d.why === "rights") return { kind: "off", icon: KeyRound, title: t("db.slow.rights.t", v), desc: t(d.engine === "pgsql" ? "db.slow.rights.pg" : "db.slow.rights.my", v) };
+    return { kind: "off", icon: KeyRound, title: t("db.slow.login.t", v), desc: t("db.slow.login.d", v) };
+  }
   if (d.state === "off" && !d.can_on) return { kind: "off", icon: Timer, title: t("db.slow.own.t", v), desc: t("db.slow.own.d", v) };
   if (d.state === "off") return { kind: "start", icon: Timer, title: t("db.slow.off.t", v), desc: t(d.engine === "mariadb" ? "db.slow.off.log" : d.restart ? "db.slow.off.restart" : "db.slow.off.ready", v) };
   return { kind: "ok", title: t("db.slow.none.t"), desc: t("db.slow.none.d", v) };

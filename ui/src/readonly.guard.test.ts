@@ -122,7 +122,7 @@ function allowed(): (path: string) => boolean {
 }
 
 /** Reads that are sent as POST. Only the "Try again" button of State reaches them, in dialogs whose own button is locked for a viewer. */
-const DIALOG_READS = [`"/api/deploy/host/check"`, `"/api/packages/remove/preview"`, `"/api/packages/autoremove/preview"`];
+const DIALOG_READS = [`"/api/deploy/host/check"`, `"/api/packages/remove/preview"`, `"/api/packages/autoremove/preview"`, "`/api/sites/${site}/waf/test`"];
 
 const refused = (found: ReturnType<typeof scan>) => {
   const ok = allowed();

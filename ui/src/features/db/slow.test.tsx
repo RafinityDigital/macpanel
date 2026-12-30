@@ -95,6 +95,8 @@ describe("every state says what is going on", () => {
     ["turned off by the owner", { engine: "mysql", state: "off", why: "own", restart: true }, "db.slow.own.t", null],
     ["nothing slow yet", {}, "db.slow.none.t", null],
     ["no login", { state: "denied", why: "login" }, "db.slow.login.t", null],
+    ["no rights", { state: "denied", why: "rights" }, "db.slow.rights.t", null],
+    ["no rights in PostgreSQL", { engine: "pgsql", state: "denied", why: "rights" }, "db.slow.rights.t", "db.slow.grant"],
     ["log not readable", { state: "denied", why: "file" }, "db.slow.file.t", null],
     ["too old", { engine: "pgsql", state: "unsupported" }, "db.slow.old.t", null],
   ];
@@ -173,6 +175,30 @@ describe("nothing changes without a press", () => {
     await act(async () => jobDone?.({ status: "gagal", output: "macpanel: MariaDB sedang mati. Nyalakan dulu, lalu ulangi" }));
     expect(await screen.findByText(/MariaDB sedang mati/)).toBeTruthy();
   });
+});
+
+it("the permission is given only after saying what it means", async () => {
+  show(list({ engine: "pgsql", state: "denied", why: "rights" }));
+  fireEvent.click(await button("db.slow.grant"));
+  const d = within(await screen.findByRole("dialog"));
+  expect(d.getByText(t("db.slow.grantBody", { engine: "PostgreSQL" }))).toBeTruthy();
+  const go = d.getByRole<HTMLButtonElement>("button", { name: t("db.slow.grant") });
+  expect(go.disabled).toBe(true);
+  fireEvent.change(d.getByRole("textbox"), { target: { value: "pgsql" } });
+  fireEvent.click(go);
+  await waitFor(() => expect(posts).toEqual([{ url: "/api/db/pgsql/slow", body: { action: "grant", confirm: "pgsql" } }]));
+  await waitFor(() => expect(jobDone).toBeTruthy());
+  await act(async () => jobDone?.({ status: "ok", output: "" }));
+  expect(await screen.findByText(t("db.slow.done.grant", { engine: "PostgreSQL" }))).toBeTruthy();
+});
+
+it("only MySQL says why it has no button to turn the recording off", async () => {
+  show(list({ engine: "mysql", items: [query({})] }));
+  expect(await screen.findByText(t("db.slow.builtin"))).toBeTruthy();
+  cleanup();
+  show(list({ items: [query({})], can_off: true }));
+  await button("db.slow.off");
+  expect(screen.queryByText(t("db.slow.builtin"))).toBeNull();
 });
 
 describe("who sees it", () => {

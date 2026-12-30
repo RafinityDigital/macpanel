@@ -7,6 +7,12 @@ import { OK_MS, useExpire } from "../ui/useExpire";
 
 export function AuthUsers({ name, enabled }: { name: string; enabled: boolean }) {
   const t = useT();
+  return <Card title={t("dev.auth.title")}><AuthUserList name={name} note={t(enabled ? "dev.auth.on" : "dev.auth.off")} /></Card>;
+}
+
+/** The same users wherever they are asked for: on the Access tab, and below the password switch of the public address. */
+export function AuthUserList({ name, note, onChanged }: { name: string; note: string; onChanged?: (added: boolean) => void }) {
+  const t = useT();
   const q = useLoad(() => get<{ users: string[] }>(`/api/sites/${name}/auth`), [name]);
   const [user, setUser] = useState("");
   const [pw, setPw] = useState("");
@@ -27,6 +33,7 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
       setUser("");
       setPw("");
       q.reload();
+      onChanged?.(true);
     } catch (x) {
       setErr(errText(x));
     } finally {
@@ -34,8 +41,8 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
     }
   };
   return (
-    <Card title={t("dev.auth.title")}>
-      <p className="small muted">{enabled ? t("dev.auth.on") : t("dev.auth.off")} {t("dev.auth.note")}</p>
+    <>
+      <p className="small muted">{note} {t("dev.auth.note")}</p>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && q.data.users.length === 0} emptyState={{ kind: "start", compact: true, icon: UserRound, title: t("dev.auth.none"), desc: t("empty.auth.d") }} onRetry={q.reload}>
         <ul className="list">
           {q.data?.users.map((u) => (
@@ -71,10 +78,11 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
             setErr("");
             setOk(t("manage.auth.removed", { user: rm }));
             q.reload();
+            onChanged?.(false);
           }}
           onClose={() => setRm(null)}
         />
       )}
-    </Card>
+    </>
   );
 }

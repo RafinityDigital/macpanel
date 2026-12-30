@@ -148,6 +148,47 @@ Yang lain di menu ini:
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
 - Tab **Ringkasan** memuat grafik yang ditolak dan yang dicatat, menurut jenis, situs, IP, negara, dan halaman yang paling sering dicoba. Lamanya disimpan diatur di **Analitik**.
 
+### Blokir otomatis
+Alamat yang menyerang situs publik diblokir sendiri selama 1 jam, atau 24 jam bila menyerang lagi dalam 7 hari. Ini menyala dari awal, dan berlaku apa pun pilihan di **Per situs**. Pengaturannya ada di tab **Daftar blokir**, kartu **Blokir otomatis**.
+
+- **Batasnya** 20 tanda serangan dalam 5 menit. Pilih 10 bila ingin lebih ketat, atau 50 bila lebih longgar.
+- **Yang dihitung**: serangan yang dikenali aturan, login yang gagal, dan halaman yang tidak ada atau yang Anda tutup. Halaman yang sama dihitung sekali, kecuali login. Gambar dan berkas gaya yang hilang tidak dihitung, begitu juga mesin pencari yang membuka halaman lama.
+- **Yang tidak pernah diblokir otomatis**: Mac ini, jaringan rumah, perangkat di Tailscale Anda, dan alamat yang Anda pilih **selalu diizinkan**.
+- Untuk IPv6 yang diblokir adalah rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya.
+
+Tekan **Kelola** di sebuah alamat untuk melihat apa yang dilakukannya, lalu pilih:
+
+| Tombol | Akibatnya |
+|---|---|
+| **Buka blokir** | Bisa membuka situs lagi. Hitungannya mulai dari nol, dan ia diblokir lagi bila menyerang lagi |
+| **Selalu izinkan** | Tidak akan diblokir otomatis, tidak diperiksa aturan, dan tidak dibatasi. Untuk alamat yang Anda kenal, misalnya kantor |
+| **Blokir tetap** | Pindah ke daftar blokir dan tidak berakhir sendiri |
+
+Mematikan blokir otomatis langsung membuka semua alamat yang sedang diblokirnya. Daftar blokir Anda sendiri tidak berubah.
+
+### Mode darurat
+Bila situs Anda dibanjiri atau diserang, buka **WAF > Ringkasan**. Kartu **Mode darurat** menutup semua alamat publik sekaligus, dalam dua tingkat. Alamat `.lab` dan Tailscale tetap terbuka di keduanya.
+
+1. **Tampilkan halaman perawatan**: pengunjung dari internet melihat halaman "sedang dalam perawatan" di semua situs. Layanan luar yang memanggil situs Anda, misalnya webhook pembayaran, ikut ditolak.
+2. **Putuskan total**: muncul sesudah tingkat pertama, untuk saat Mac masih kewalahan. Semua alamat publik terputus, jadi tidak ada permintaan dari internet yang sampai ke Mac. Pengunjung melihat galat dari Cloudflare, dan webhook GitHub ikut berhenti.
+
+**Buka lagi** mengembalikan semuanya:
+
+| Jenis alamat | Sesudah diputus lalu dibuka lagi |
+|---|---|
+| Alamat tetap | Kembali di alamat yang sama |
+| Alamat sementara tanpa batas waktu | Terbuka lagi dengan alamat baru |
+| Alamat sementara berbatas waktu | Tidak terbuka lagi sendiri. Buka di tab **Publik** situsnya |
+
+Keadaan ini bertahan sampai Anda membukanya lagi, juga bila Mac dimulai ulang. Selama menyala, lonceng Peringatan mengingatkan.
+
+### Riwayat penjagaan
+Tab **Riwayat** mencatat siapa yang diblokir otomatis dan siapa yang mengubah sesuatu: mode darurat, situs yang dibuka atau ditutup, aturan WAF, dan daftar blokir. **Rincian** menampilkan permintaan yang membuat sebuah alamat diblokir. Lama simpannya mengikuti catatan alamat IP di **Analitik**. Alamat pengunjung tidak dikirim keluar dari Mac ini.
+
+### Uji penjagaan
+Di tab **Per situs**, tekan **Uji**. Mac ini mengirim satu contoh tiap serangan ke situsnya sendiri, lalu menampilkan mana yang ditolak, hanya dicatat, atau lolos. Contohnya tidak berbahaya, tidak sampai ke aplikasi, dan tidak masuk statistik. Bila hanya dicatat, tombol **Ubah ke Blokir** ada di situ juga.
+
+### Batas WAF
 Yang diperiksa hanya alamat halaman dan nama browser. Isi formulir tidak dibaca. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
 
 ## Log aktivitas

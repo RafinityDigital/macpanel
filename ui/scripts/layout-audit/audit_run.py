@@ -10,7 +10,7 @@ PAGES = ["ringkasan", "pantau", "analitik", "website", *(f"website/{SITE}/{t}" f
          "tugas/worker", "tugas/job",
          "sistem/keamanan", "sistem/proses", "sistem/disk", "sistem/memori", "sistem/terpasang", "sistem/dns", "sistem/tailscale", "sistem/proxy",
          "backup", "backup/isi", "backup/bersihkan", "backup/repo", "backup/pulihkan", "pembaruan", "pembaruan/celah", "pembaruan/dukungan", "pembaruan/macpanel", "aktivitas",
-         "pengaturan", "pengaturan/pemasangan", "keamanan", "waf", "waf/blokir", "waf/situs", "pengguna", "profil", "dokumen"]
+         "pengaturan", "pengaturan/pemasangan", "keamanan", "waf", "waf/blokir", "waf/riwayat", "waf/situs", "pengguna", "profil", "dokumen"]
 BASE = os.environ.get("LAYOUT_AUDIT_BASE", "http://127.0.0.1:9102/")
 TEST_DIR = os.environ.get("LAYOUT_AUDIT_TEST_DIR", "/tmp/p-test")
 

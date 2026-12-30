@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { setLang } from "../../i18n";
 let state: Record<string, unknown>;
 let posts: [string, unknown][];
-vi.mock("../../api", () => ({ get: async () => state, post: async (u: string, b: unknown) => { posts.push([u, b]); return {}; }, errText: (e: unknown) => (e as Error).message }));
+vi.mock("../../api", () => ({ get: async (u: string) => (u.endsWith("/check") ? { items: [] } : state), post: async (u: string, b: unknown) => { posts.push([u, b]); return {}; }, errText: (e: unknown) => (e as Error).message }));
 
 import { PublicAccess } from "./Public";
 

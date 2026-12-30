@@ -170,7 +170,7 @@ export function SiteDetail({ name, notice, start = "umum" }: { name: string; not
           ) : tab === "ssl" ? (
             <Ssl name={name} />
           ) : tab === "publik" ? (
-            <PublicAccess name={name} />
+            <PublicAccess name={name} tabs={shown.map((x) => x.id)} />
           ) : tab === "halaman" ? (
             <SitePages name={name} host={host} onDirty={onDirty} />
           ) : tab === "antrean" ? (

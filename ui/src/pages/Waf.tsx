@@ -12,16 +12,20 @@ import { ActionNote } from "../features/ui/ActionNote";
 import { Fold } from "../features/ui/Fold";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
+import { AutoCard } from "../features/waf/AutoCard";
 import { BlockDialog } from "../features/waf/BlockDialog";
 import { BlocksCard, type Act } from "../features/waf/BlocksCard";
 import { DamagedNote } from "../features/waf/DamagedNote";
+import { EmergencyCard } from "../features/waf/EmergencyCard";
+import { HistoryCard } from "../features/waf/HistoryCard";
 import { NumberCard } from "../features/waf/NumberCard";
 import { PeriodPicker } from "../features/waf/PeriodPicker";
+import { TestDialog } from "../features/waf/TestDialog";
 import { VisitorsCard } from "../features/waf/VisitorsCard";
 import { listed, openTo, ruleLabel, total, type Count, type Hit, type Mode, type Period, type Waf, type WafIP, type WafSite } from "../features/waf/model";
 
 type Note = { tone: "ok" | "bad"; text: string; gone?: boolean } | null;
-const TABS = ["ringkas", "blokir", "situs"] as const;
+const TABS = ["ringkas", "blokir", "riwayat", "situs"] as const;
 type Tab = (typeof TABS)[number];
 const MODES = [["waf.mode.log", "waf.mode.logD"], ["waf.mode.block", "waf.mode.blockD"], ["waf.mode.off", "waf.mode.offD"]] as const;
 
@@ -58,10 +62,11 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
   return (
     <>
       <PageHead title={t("nav.waf")} desc={t("waf.desc")} action={tab === "situs" ? undefined : <PeriodPicker value={days} onChange={setDays} />} />
-      <Tabs tabs={[{ id: "ringkas", label: t("waf.tab.sum") }, { id: "blokir", label: t("waf.tab.blocks") }, { id: "situs", label: t("waf.tab.sites") }]} value={tab} onChange={(id) => goTab(id === "ringkas" ? "#/waf" : `#/waf/${id}`)} label={t("waf.tabs")} />
+      <Tabs tabs={[{ id: "ringkas", label: t("waf.tab.sum") }, { id: "blokir", label: t("waf.tab.blocks") }, { id: "riwayat", label: t("guard.tab.hist") }, { id: "situs", label: t("waf.tab.sites") }]} value={tab} onChange={(id) => goTab(id === "ringkas" ? "#/waf" : `#/waf/${id}`)} label={t("waf.tabs")} />
       <TabPanel id={tab}>
         <div className="stack-l">
           <ActionNote note={note} focus={!!note?.gone} />
+          {tab === "ringkas" && <EmergencyCard />}
           <State loading={q.loading && !d} error={q.error} stale={tab === "ringkas" ? fresh : !!d} onRetry={q.reload}>
             {d && !d.on && (
               <Card title={t("waf.off.title")} icon={ShieldAlert}>
@@ -85,10 +90,12 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
                 {tab === "ringkas" && (fresh ? <Overview d={d} busy={busy} onBlock={setBlock} /> : <Skeleton />)}
                 {tab === "blokir" && (
                   <>
+                    {d.auto && <AutoCard auto={d.auto} busy={busy} act={act} />}
                     {d.visitors && <VisitorsCard rows={d.visitors} busy={busy} onBlock={(v) => setBlock({ ip: v.ip, sites: v.sites })} />}
                     <BlocksCard d={d} busy={busy} act={act} />
                   </>
                 )}
+                {tab === "riwayat" && <HistoryCard days={days} />}
                 {tab === "situs" && (
                   <>
                     <SitesCard d={d} busy={busy} act={act} />
@@ -207,6 +214,7 @@ function Hits({ rows, ips, busy, onBlock }: { rows: Hit[]; ips: WafIP[]; busy: b
 function SitesCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
   const t = useT();
   const lv = useListView<WafSite>(d.sites, (s) => s.name, 10);
+  const [testing, setTesting] = useState("");
   const save = (s: WafSite, body: object) => void act(`/api/sites/${s.name}/waf`, body, t("waf.site.saved", { name: s.name }));
   return (
     <Card title={t("waf.sites.title")}>
@@ -236,12 +244,14 @@ function SitesCard({ d, busy, act }: { d: Waf; busy: boolean; act: Act }) {
                   </select>
                 </label>
                 <label className="check"><input type="checkbox" checked={s.login} disabled={busy || s.mode === "off"} onChange={(e) => save(s, { login: e.target.checked })} /><span>{t("waf.login")}</span></label>
+                <button type="button" className="btn" disabled={busy} onClick={() => setTesting(s.name)}>{t("guard.test")}<span className="sr"> {s.name}</span></button>
               </span>
             </li>
           ))}
         </ul>
         <Pager lv={lv} />
       </div>
+      {testing && <TestDialog site={testing} act={act} onClose={() => setTesting("")} />}
     </Card>
   );
 }
