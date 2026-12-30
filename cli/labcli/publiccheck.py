@@ -1,0 +1,264 @@
+"""macpanel public check: what is worth knowing before a site is opened to the internet. It warns, and stops nothing.
+
+Read-only. Settings are read as text and never by running the project; links that lead out of its folder are not followed; a script is judged by the
+configuration, because opening it would run it. What cannot be looked at is left out of the answer: it must not pass for safe."""
+
+import itertools
+import json
+import os
+import re
+from collections import deque
+from pathlib import Path
+from urllib.parse import quote
+
+from labcli import apache, appenv, core, detect, previewrec, projects, siteroots, waf, worker
+from labcli.core import UID, sh
+from labcli.public import statements
+
+MAX_NAMES = 5
+MAX_ASKED = 50  # files that nginx is asked for
+MAX_ENTRIES = 50_000
+LEFT = re.compile(r"(?:.+\.(?:sql|sql\.gz|zip|bak|tgz|tar|tar\.[a-z0-9]+)|phpinfo\.php|info\.php|adminer.*\.php|\.env.*)", re.I)
+SKIP = {"node_modules", "vendor", ".git"}
+DEV = {"local", "dev", "development"}
+ON = {"1", "true", "yes", "on", "y", "t"}
+PHP_OFF = {"", "0", "false", "(false)", "null", "(null)", "empty", "(empty)"}  # for Laravel every other text is true, also "off"
+CACHE = "bootstrap/cache/config.php"
+CACHED = re.compile(r"'env' => '([^']*)',\s*'debug' => (true|false)")
+MODULE = re.compile(r"""DJANGO_SETTINGS_MODULE["']\s*,\s*["']([\w.]+)["']""")
+DEBUG = re.compile(r"^DEBUG[ \t]*(?::[^=\n]+)?=[ \t]*(\S.*)$", re.M)
+LOCATION = re.compile(r"""\blocation\s+(?:(=|~\*|~|\^~)\s*)?("[^"]*"|[^\s{]+)""")
+
+
+# ---------------------------------------------------------------- the project
+
+
+def project(name, text):
+    """(project folder, served folder, record of its app); None for what is not known."""
+    root, _ = siteroots.read(name, text)
+    if root:
+        return siteroots.project_dir(root), root, None
+    app = projects.meta_of(core.APPS_DIR / name) if previewrec.is_copy(name) else projects.app_of(name)
+    if not app:
+        return None, None, None
+    d = Path(app["dir"])
+    return d, d / "public" if app["kind"] in projects.NODE and (d / "public").is_dir() else None, app
+
+
+def settings(name, d, app):
+    """What the site gets as its environment; None when .env is a link that leads out of the project. What the worker of an app sets itself wins."""
+    p = d / ".env"
+    if p.is_symlink() and not detect.inside(d, p):
+        return None
+    f = next((x for x in (worker.plist_path("worker", name), worker.disabled_path("worker", name)) if x.exists()), None) if app else None
+    given = worker.read_plist(f).get("EnvironmentVariables") if f else None
+    return {**appenv.parse(detect.read(d, ".env")), **({k: str(v) for k, v in given.items()} if isinstance(given, dict) else {})}
+
+
+def node_env(port):
+    """NODE_ENV of the program that listens on this port; "" when it has none, None when nobody listens or it cannot be seen. Nothing else of its environment
+    leaves this function."""
+    try:
+        pids = sh(["/usr/sbin/lsof", "-nP", "-a", "-u", str(UID), f"-iTCP:{port}", "-sTCP:LISTEN", "-t"]).stdout.split() if port else []
+        text = sh(["/bin/ps", "-E", "-ww", "-o", "command=", "-p", pids[0]]).stdout if pids else ""
+    except (OSError, ValueError):  # ValueError: an environment that is no text
+        return None
+    if not re.search(r"\s\w+=", text):
+        return None
+    found = re.findall(r"(?:^|\s)NODE_ENV=(\S*)", text)
+    return found[-1] if found else ""
+
+
+def truth(expr, env):
+    """Whether `DEBUG = <expr>` is on, for the ways in which this is usually written; None for any other."""
+    expr = re.sub(r"\s+#.*$", "", expr).strip()
+    if expr in ("True", "False"):
+        return expr == "True"
+    m = re.search(r"""["']([A-Za-z_]\w*)["'](?:\s*,\s*(?:default\s*=\s*)?["']?(\w*))?""", expr)
+    if not m or env is None or re.search(r"!=|\b(?:not|and|or|if)\b", expr):
+        return None
+    got = env.get(m[1], m[2] or "").strip().lower()
+    asked = re.search(r"(?:==|\bin\b)(.*)$", expr)
+    return got in ({w.lower() for w in re.findall(r"\w+", asked[1])} if asked else ON)
+
+
+def django(d, env):
+    """DEBUG as the settings module has it. Importing that module would run the project."""
+    m = MODULE.search(detect.read(d, "manage.py"))
+    module = (env or {}).get("DJANGO_SETTINGS_MODULE") or (m[1] if m else "")
+    if not re.fullmatch(r"\w+(?:\.\w+)*", module):
+        return None
+    rel = module.replace(".", "/")
+    text = detect.read(d, f"{rel}.py") or detect.read(d, f"{rel}/__init__.py")
+    found = DEBUG.findall(text)
+    if not found:  # off, unless another file sets it
+        return "" if text and "import *" not in text else None
+    on = truth(found[-1], env)
+    return None if on is None else "DEBUG" if on else ""
+
+
+def debug(d, app, env, cached):
+    """The setting that shows visitors the inside of the site when something goes wrong; "" when it is off, None when that is not known."""
+    kind = app["kind"] if app else ""
+    if kind in projects.NODE:
+        now = node_env(app["port"])
+        now = (env or {}).get("NODE_ENV") if now is None else now
+        return None if now is None else "NODE_ENV" if now == "development" else ""
+    if kind == "python" and (d / "manage.py").is_file():
+        return django(d, env)
+    if env is None and not cached:
+        return None
+    if kind == "python":
+        return next((k for k in ("DEBUG", "FLASK_DEBUG") if env.get(k, "").strip().lower() in ON), "")
+    # .env first, also when Laravel has stored other settings: the next deploy stores them again.
+    if env and env.get("APP_DEBUG", "").strip().lower() not in PHP_OFF:
+        return "APP_DEBUG"
+    return CACHE if cached and cached[2] == "true" else ""
+
+
+def environment(env, cached):
+    if env is None and not cached:
+        return None
+    now = (env or {}).get("APP_ENV", "").strip()
+    if now.lower() in DEV:
+        return now
+    return CACHE if cached and cached[1].lower() in DEV else ""
+
+
+# ---------------------------------------------------------------- the served folder
+
+
+def left_behind(root, d):
+    """(names relative to the served folder that do not belong there, the nearest first; whether everything was looked at)."""
+    todo, been, out, n = deque([(str(root), "")]), {os.path.realpath(root)}, [], 0
+    while todo:
+        folder, rel = todo.popleft()
+        try:
+            with os.scandir(folder) as it:
+                entries = sorted(itertools.islice(it, MAX_ENTRIES - n + 1), key=lambda e: e.name)
+        except OSError:
+            continue
+        n += len(entries)
+        for e in entries:
+            try:
+                is_dir = e.is_dir()
+            except OSError:
+                continue
+            if not is_dir:
+                if LEFT.fullmatch(e.name):
+                    out.append(rel + e.name)
+                continue
+            real = os.path.realpath(e.path)
+            if e.name in SKIP or real in been or (e.is_symlink() and not detect.inside(d, Path(real))):
+                continue
+            been.add(real)
+            todo.append((e.path, f"{rel}{e.name}/"))
+        if n > MAX_ENTRIES:
+            return out, False
+    return out, True
+
+
+def runs(path, body):
+    """Whether nginx gives this script to PHP. As in nginx: an exact address first, then the first pattern that fits, then the start of the address."""
+    rows = []
+    for raw, kind, inner in statements(body):
+        m = LOCATION.search(re.sub(r"(?m)^\s*#.*$", "", raw)) if kind == "location" and inner is not None else None
+        if m:
+            rows.append((m[1] or "", m[2].strip('"'), "fastcgi_pass" in inner))
+    for how, what, php in rows:
+        if how == "=" and what == path:
+            return php
+    for how, what, php in rows:
+        if how in ("~", "~*"):
+            try:
+                fits = re.search(what, path, re.I if how == "~*" else 0)
+            except re.error:  # a pattern that only nginx understands
+                fits = php
+            if fits:
+                return php
+    return any(php and path.startswith(what) for how, what, php in rows if how in ("", "^~"))
+
+
+def given_out(host, rel):
+    """Whether nginx sends this file to anybody who asks. Without an answer it counts: the file is there."""
+    try:
+        status = waf.ask(host, "/" + quote(rel))[0]
+    except OSError:
+        return True
+    return status == 200 or status >= 500
+
+
+def open_files(host, root, d, app, php):
+    """(at most five names of files that a visitor can open, whether everything was looked at)."""
+    found, whole = left_behind(root, d)
+    out, asked = [], 0
+    for rel in found:
+        if len(out) == MAX_NAMES:
+            break
+        if rel.lower().endswith(".php"):
+            if php(f"/{rel}"):
+                out.append(rel)
+            continue
+        if app:  # the app gives these out itself, and is not asked
+            out.append(rel)
+            continue
+        if asked == MAX_ASKED:
+            whole = False
+            break
+        asked += 1
+        if given_out(host, rel):
+            out.append(rel)
+    return out, whole
+
+
+# ---------------------------------------------------------------- the answer
+
+
+def locked(name, body, state):
+    """A password in front of the whole site, or in front of its public address (`macpanel public auth`)."""
+    own = [re.sub(r"(?m)^\s*#.*$", "", raw) for raw, kind, _ in statements(body) if kind == "auth_basic"]
+    if own and not re.search(r"""\bauth_basic\s+["']?off["']?\s*;""", own[-1]):
+        return True
+    return state["public"].get(name, {}).get("auth") is True
+
+
+def items(name):
+    """[(id, level, detail)], always in the same order."""
+    text = siteroots.conf_of(name).read_text(errors="replace")
+    body = next((b for _, kind, b in statements(text) if kind == "server" and b is not None and waf.serves(b)), "")
+    state, host, covered = waf.load(), waf.host_of(name), waf.covered(name)
+    d, root, app = project(name, text)
+    out = []
+
+    def say(key, found, level="bad"):
+        if found is not None:
+            out.append((key, level if found else "ok", found))
+
+    if d:
+        env = settings(name, d, app)
+        cached = CACHED.search(detect.read(d, CACHE)) if (d / "artisan").is_file() else None
+        say("debug", debug(d, app, env, cached))
+        say("env_local", environment(env, cached), "warn")
+    secrets = waf.readable(host)
+    leaks = [k for k, r in secrets.items() if r == "passed"]
+    say("unreadable", ", ".join(leaks) if leaks or "error" not in secrets.values() else None)
+    if root:
+        by_apache = f"proxy_pass http://127.0.0.1:{apache.PORT};" in text
+        names, whole = open_files(host, root, d, app, lambda path: bool(siteroots.read(name, text)[1]) if by_apache else runs(path, body))
+        names = [n for n in names if n != ".env" or "env" not in leaks]  # told already
+        out.append(("files", "bad", ", ".join(names)) if names else ("files", "ok", "" if whole else "partial"))
+        out.append(("hot", "bad" if detect.read(root, "hot", 200).startswith("http") else "ok", ""))
+    mode = waf.site(state, name)["mode"] if covered else "off"
+    out.append(("waf", "ok" if mode == "block" else "warn", mode))
+    out.append(("auto", "ok" if covered and state["auto"]["on"] else "warn", ""))
+    out.append(("login", "ok" if locked(name, body, state) else "warn", ""))
+    return out
+
+
+def check(a):
+    rows = items(waf.active(a.name))
+    if a.json:
+        print(json.dumps({"items": [{"id": k, "level": level, "detail": detail} for k, level, detail in rows]}))
+        return
+    for k, level, detail in rows:
+        print(f"{level:5} {k:12} {detail}".rstrip())

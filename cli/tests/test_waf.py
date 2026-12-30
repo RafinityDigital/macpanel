@@ -226,6 +226,14 @@ def settings():
         "ips": [{"ip": "203.0.113.7", "act": "deny", "sites": ["toko"], "note": "pemindai", "at": 5}, {"ip": "198.51.100.0/24", "act": "allow", "sites": [], "note": "", "at": 6}],
         "blocks": [{**waf.block("country", "ID", True), "sites": ["toko"], "note": "a", "at": 7}, {**waf.block("ua", "AhrefsBot"), "sites": [], "note": "", "at": 8}],
         "pages": {"toko": {"maint": True, "note": "nanti", "html": {"404": "<p>x</p>", "503": "<p>y</p>"}}, "blog": {"maint": False, "note": "", "html": {}}},
+        "auto": {
+            "on": False,
+            "limit": 50,
+            "bans": [
+                {"ip": "203.0.113.8", "at": 1798131600, "until": 1798135200, "again": True, "why": "login", "sites": ["toko"]},
+                {"ip": "2001:db8:1:2::/64", "at": 1798131600, "until": 1798218000, "again": False, "why": "secret", "sites": ["blog"]},
+            ],
+        },
         "damaged": "",
     }
 
@@ -250,10 +258,11 @@ def leaves(v, path=()):
 
 def named(s):
     """Lists by their own name, so that an entry that is gone does not move the others."""
-    return {**s, "ips": {x["ip"]: x for x in s["ips"]}, "blocks": {x["value"]: x for x in s["blocks"]}}
+    return {**s, "ips": {x["ip"]: x for x in s["ips"]}, "blocks": {x["value"]: x for x in s["blocks"]}, "auto": {**s["auto"], "bans": {x["ip"]: x for x in s["auto"]["bans"]}}}
 
 
 NAMES = {"ips": ["203.0.113.7", "198.51.100.0/24"], "blocks": ["ID", "AhrefsBot"]}
+BANS = ["203.0.113.8", "2001:db8:1:2::/64"]
 WHOLE = ("ip", "act", "sites", "kind", "value")  # without one of these an entry says nothing that can be used
 SPOTS = list(places(settings()))
 
@@ -288,6 +297,9 @@ def test_a_value_of_the_wrong_kind_costs_only_itself(ng, capsys, path):
         if path and path[0] in NAMES and len(path) > 1:
             spot = (path[0], NAMES[path[0]][path[1]], *path[2:])
             spot = spot[:2] if len(path) > 2 and path[2] in WHOLE else spot
+        if path[:2] == ("auto", "bans") and len(path) > 2:
+            spot = ("auto", "bans", BANS[path[2]], *path[3:])
+            spot = spot[:3] if path[3:4] in (("ip",), ("at",), ("until",)) else spot  # where and why is only for people to read
         have = leaves(named(s))
         for p, x in without_place(named(good), spot).items():
             assert p == ("damaged",) or have.get(p) == x, f"{path} = {bad!r}: {p} was lost"
@@ -575,7 +587,7 @@ def web(tmp_path, monkeypatch, ng):
         time.sleep(0.05)
         return [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
 
-    yield SimpleNamespace(start=start, get=get, lines=lines)
+    yield SimpleNamespace(start=start, get=get, lines=lines, port=port)
     if p:
         p.terminate()
         p.wait(10)
