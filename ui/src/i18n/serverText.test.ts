@@ -323,6 +323,7 @@ describe("log audit", () => {
     catalog_source_: ["sync", "remove"],
     site_: ["enable", "disable"],
     public_https_: ["on", "off"],
+    public_auth_: ["on", "off"],
     folder_: ["restore", "purge"],
     install_: ["wordpress", "laravel", "nextjs", "python", "go"],
     drive_: ["mount", "unmount", "eject"],
@@ -346,9 +347,9 @@ describe("log audit", () => {
   it("every action the server records (Audit, Record, StartAsync, RunSudo) has a label in both languages", () => {
     const src = go();
     const seen = new Set<string>(["deploy"]);
-    for (const m of src.matchAll(new RegExp(`(?:\\.Audit|\\.Record|StartAsync(?:Then|Limit)?|[rR]unSudo)\\([^\\n"]*(?:"(?:webhook|otomatis)", )?"(${CODE})"`, "g"))) seen.add(m[1]);
+    for (const m of src.matchAll(new RegExp(`(?:\\.Audit|\\.Record|StartAsync(?:Then|Limit)?|StartUrgent|[rR]unSudo)\\([^\\n"]*(?:"(?:webhook|otomatis)", )?"(${CODE})"`, "g"))) seen.add(m[1]);
     for (const m of src.matchAll(new RegExp(`\\b(?:act|action|kind) :?= "(${CODE})"`, "g"))) seen.add(m[1]);
-    for (const m of src.matchAll(/(?:\.Audit|\.Record|StartAsync(?:Then|Limit)?|[rR]unSudo)\([^\n]*?(?:"([a-z0-9_]+_)" ?\+|\+ ?"(_[a-z_]+)")/g)) {
+    for (const m of src.matchAll(/(?:\.Audit|\.Record|StartAsync(?:Then|Limit)?|StartUrgent|[rR]unSudo)\([^\n]*?(?:"([a-z0-9_]+_)" ?\+|\+ ?"(_[a-z_]+)")/g)) {
       const part = m[1] ?? m[2];
       expect(BUILT, `new action prefix, write what it can hold in BUILT: ${part}`).toHaveProperty(part);
       for (const x of BUILT[part]) seen.add(m[1] ? part + x : x + part);
@@ -361,7 +362,7 @@ describe("log audit", () => {
     const base = Object.entries(LOCALES.id.messages).filter(([k]) => k.startsWith("audit.det.")).map(([, v]) => v);
     const bad: string[] = [];
     let n = 0;
-    for (const m of go().matchAll(/(?:\.Audit|\.Record|StartAsync(?:Then|Limit)?)\((.*)$/gm)) {
+    for (const m of go().matchAll(/(?:\.Audit|\.Record|StartAsync(?:Then|Limit)?|StartUrgent)\((.*)$/gm)) {
       for (const s of m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
         const text = s[1].replace(/^ -> /, "").trim();
         if (!/\b(sesi|perangkat|dicabut|hari|baris|salah|sebelum|lokal|mulai|gagal|bawaan|nama|dipasang|untuk|tidak|nonaktif|aktif)\b/.test(text)) continue;

@@ -40,6 +40,7 @@ var errPassthrough = map[string]string{
 	"sites/preview.go:labWhy":            "alasan dari macpanel preview (sudah disamarkan) apa adanya; pemanggilnya punya literal cadangan",
 	"backup/extra.go:labSays":            "alasan dari macpanel backup folders (sudah disamarkan) apa adanya, atau literal cadangan",
 	"system/sys.go:SysFolder":            "alasan dari macpanel sys folder (sudah disamarkan) apa adanya, atau literal cadangan",
+	"core/guard.go:LabWhy":               "alasan dari macpanel waf (sudah disamarkan) apa adanya; pemanggilnya punya literal cadangan",
 	"system/drives.go:labMessage":        "alasan penolakan dari macpanel sys drive check (sudah disamarkan) apa adanya",
 }
 

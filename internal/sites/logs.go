@@ -146,9 +146,11 @@ func visitOf(name string) func([]byte) (string, bool) {
 	}
 }
 
-// ownVisit leaves the checks of the panel itself out of the log that only this site writes: twice a minute, they would be nearly all of it.
+// ownVisit leaves the checks of the panel itself out of the log that only this site writes: twice a minute, they would be nearly all of it. They come from this
+// Mac; anybody else can use that browser name too, and has to stay visible.
 func ownVisit(line []byte) (string, bool) {
-	return string(line), !bytes.HasSuffix(line, []byte(`"panel-probe"`))
+	own := bytes.HasPrefix(line, []byte("127.0.0.1 ")) || bytes.HasPrefix(line, []byte("::1 "))
+	return string(line), !own || !bytes.HasSuffix(line, []byte(`"panel-probe"`))
 }
 
 // errorOf picks the errors of one site, at its own address and at its public one (`macpanel public` names that listener <site>.public.invalid).

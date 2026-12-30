@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -211,7 +212,7 @@ func (s *Store) RemoveTraffic(site string, now int64) error {
 	if err := s.SetSetting(keyGone, string(b)); err != nil {
 		return err
 	}
-	return s.ForgetTraffic(site)
+	return errors.Join(s.ForgetTraffic(site), s.ForgetGuard(site, now))
 }
 
 // Rows runs a read query and calls f for every row.

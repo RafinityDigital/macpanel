@@ -84,6 +84,7 @@ const shell: Record<string, string> = {
   "job.db_slow.off": "Matikan pencatatan query {detail}",
   "job.db_slow.clear": "Kosongkan daftar query {detail}",
   "job.db_slow.clear-log": "Hapus berkas log query lambat {detail}",
+  "job.db_slow.grant": "Beri panel izin membaca query {detail}",
   "job.dbcfg_set": "Ubah pengaturan database {detail}",
   "job.deploy": "Deploy {detail}",
   "job.webhook_deploy": "Deploy otomatis (webhook) {detail}",

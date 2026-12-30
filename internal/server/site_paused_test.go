@@ -17,6 +17,7 @@ const pausedLab = `case "$1 $2" in
 "deploy history") printf '{"runs":[]}';;
 "laravel status") printf '{"site":"demo","steps":[]}';;
 "laravel queue") printf '{"failed":[],"total":0,"waiting":0,"connection":"database","driver":"database","workers":[],"errors":[]}';;
+"public check") printf '{"items":[{"id":"waf","level":"warn","detail":"log"}]}';;
 "public status") printf '{"installed":true,"tunnels":[],"domain":{"domain":"","state":"off"}}';;
 "public domain") printf '{"domain":"","state":"off"}';;
 "site folder") printf '{"name":"demo","dir":"/x","size":1}';;

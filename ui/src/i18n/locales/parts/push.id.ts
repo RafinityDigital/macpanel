@@ -43,6 +43,9 @@ const push: Record<string, string> = {
   "push.week.repos": "Commit yang belum terkirim: {names}.",
   "push.addr.t": "MacPanel: alamat publik {name} berganti",
   "push.addr.d": "Alamat barunya {url}",
+  "push.guard.t": "MacPanel: blokir otomatis bekerja",
+  "push.guard.d": "{n} alamat diblokir karena menunjukkan tanda serangan. Rinciannya ada di halaman WAF.",
+  "push.guard.d.one": "{n} alamat diblokir karena menunjukkan tanda serangan. Rinciannya ada di halaman WAF.",
   "push.week.open": "Terbuka ke internet tanpa batas waktu: {names}.",
 };
 

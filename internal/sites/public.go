@@ -31,6 +31,8 @@ type publicTunnel struct {
 	Adjustable  bool   `json:"adjustable"` // the time limit can be changed while it is open
 	Kind        string `json:"kind"`       // temp = a random address of Cloudflare, fixed = a name on the domain of the owner
 	Host        string `json:"host"`       // that name, for fixed
+	Reach       *bool  `json:"reach"`      // whether the name can be found on the internet yet; null = not known
+	WaitSince   int64  `json:"wait_since"` // since when Cloudflare is being waited for; 0 = not waiting
 }
 
 type publicStatus struct {
@@ -40,6 +42,8 @@ type publicStatus struct {
 	TTLMax     int               `json:"ttl_max"`
 	Tunnels    []publicTunnel    `json:"tunnels"`
 	PlainHTTP  []string          `json:"plain_http"` // sites whose visitors over http are not sent to https, open or not
+	Auth       []string          `json:"auth"`       // sites that ask for a password at their public address, open or not
+	Urgent     core.Urgent       `json:"urgent"`
 	Domain     core.PublicDomain `json:"domain"`
 }
 
@@ -50,6 +54,7 @@ func readPublic(a *core.App) (publicStatus, bool) {
 	}
 	st := l.V
 	st.Domain.Clean()
+	st.Urgent = st.Urgent.Clean()
 	for i := range st.Tunnels { // values from lab are limited once more on the panel side
 		t := &st.Tunnels[i]
 		if t.Kind != "fixed" {
@@ -80,7 +85,17 @@ func PublicGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 			mine = &st.Tunnels[i]
 		}
 	}
-	core.WriteJSON(w, 200, map[string]any{"https": !slices.Contains(st.PlainHTTP, name), "installed": st.Installed, "ttl_default": st.TTLDefault, "ttl_min": st.TTLMin,
+	var reach *bool
+	var since int64
+	if mine != nil {
+		reach, since = mine.Reach, mine.WaitSince
+	}
+	own := false // the site itself asks for a password, at every address
+	if s, err := readSite(a, name); err == nil {
+		own = s.authOn()
+	}
+	core.WriteJSON(w, 200, map[string]any{"reach": reach, "wait_since": since, "urgent": st.Urgent,
+		"auth": map[string]any{"on": slices.Contains(st.Auth, name), "users": len(authUsers(a, name)), "site": own}, "https": !slices.Contains(st.PlainHTTP, name), "installed": st.Installed, "ttl_default": st.TTLDefault, "ttl_min": st.TTLMin,
 		"ttl_max": st.TTLMax, "tunnel": mine, "active_total": len(st.Tunnels), "waf": wafMode(a, name), "real_data": realCopy(a, name),
 		"domain": map[string]any{"domain": st.Domain.Domain, "state": st.Domain.State, "leftover": st.Domain.Leftover}})
 }
@@ -191,6 +206,59 @@ func PublicHTTPS(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 		}
 	}
 	a.Record(w, ss, a.ClientIP(r), "public_https_"+value, name, a.Mutate([]string{"public", "https", name, value}, ""))
+}
+
+// PublicAuth: POST /api/sites/{name}/public/auth {on}. A password at the public address only; the address in the home network and in Tailscale stays as it is.
+func PublicAuth(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	name, ok := a.SiteParam(w, r, true)
+	if !ok {
+		return
+	}
+	var in struct {
+		On *bool `json:"on"`
+	}
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	if in.On == nil {
+		core.WriteError(w, 400, "sebutkan on: true untuk meminta kata sandi di alamat publik, false untuk tidak")
+		return
+	}
+	if !a.RequireStepUp(w, ss) {
+		return
+	}
+	value := map[bool]string{true: "on", false: "off"}[*in.On]
+	a.Record(w, ss, a.ClientIP(r), "public_auth_"+value, name, a.Mutate([]string{"public", "auth", name, value}, ""))
+}
+
+type checkItem struct {
+	ID     string `json:"id"`
+	Level  string `json:"level"` // bad, warn or ok
+	Detail string `json:"detail"`
+}
+
+var checkID = regexp.MustCompile(`^[a-z_]{1,20}$`)
+
+// PublicCheck: GET /api/sites/{name}/public/check. What to look at before the site is opened to the internet. It warns and never refuses. What could not be
+// looked at is left out by the CLI, so that it does not count as good.
+func PublicCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+	name, ok := a.SiteRead(w, r, false)
+	if !ok {
+		return
+	}
+	var d struct{ Items []checkItem }
+	if _, ok := a.LabData([]string{"public", "check", name, "--json"}, 30*time.Second, &d); !ok {
+		core.WriteError(w, 502, "gagal memeriksa situs ini")
+		return
+	}
+	out := []checkItem{}
+	for _, x := range d.Items {
+		if checkID.MatchString(x.ID) && slices.Contains([]string{"bad", "warn", "ok"}, x.Level) {
+			x.Detail = store.Clean(core.Scrub(x.Detail), 500)
+			out = append(out, x)
+		}
+	}
+	core.WriteJSON(w, 200, map[string]any{"items": out})
 }
 
 // OpenSite: a site that is open to the internet without a time limit, at a random address or at one that stays. URL is empty while its tunnel is being connected.

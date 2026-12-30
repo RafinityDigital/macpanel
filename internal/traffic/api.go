@@ -95,6 +95,7 @@ func WAF(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 	out := map[string]any{"days": p.n, "detail_days": KeepDays(a.Store), "on": cfg["on"], "rates": cfg["rates"], "sites": cfg["sites"], "ips": cfg["ips"], "blocks": cfg["blocks"], "damaged": cfg["damaged"],
 		"series": series, "by_rule": group("waf_num", "rule", 20), "by_site": group("waf_num", "site", 200), "by_ip": group("waf_hit", "ip", 20), "by_country": group("waf_hit", "cc", 20),
 		"paths": paths, "recent": recent, "visitors": recentVisitors(a, listRules(cfg["ips"]))}
+	out["auto"], out["urgent"] = autoOf(a)
 	describe(q, cfg, p.since)
 	if q.err != nil {
 		core.WriteError(w, 500, "gagal membaca statistik")
@@ -153,7 +154,11 @@ func WAFSite(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "waf_site", name, a.Mutate(args, ""))
+	res := a.Mutate(args, "")
+	if res.Code == 0 && in.Mode != "" { // the audit log only says that something was changed
+		_ = a.Store.AddGuard(store.GuardEvent{T: a.Now().Unix(), Kind: "mode", Sites: []string{name}, Why: in.Mode, User: ss.User})
+	}
+	a.Record(w, ss, a.ClientIP(r), "waf_site", name, res)
 }
 
 const (
@@ -210,7 +215,7 @@ func WAFIP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 	if in.Note != "" {
 		args = append(args, "--note="+in.Note)
 	}
-	a.Record(w, ss, a.ClientIP(r), "waf_ip", in.Action+" "+in.IP, a.Mutate(args, ""))
+	a.Record(w, ss, a.ClientIP(r), "waf_ip", in.Action+" "+in.IP, guarded(a, ss.User, in.Action, args))
 }
 
 // What a value of each kind looks like. `macpanel waf` applies the same rules again.

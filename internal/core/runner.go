@@ -379,6 +379,30 @@ func (a *App) StartAsyncThen(ss *store.Session, ip, action, detail string, args 
 	return a.startAsync(ss, ip, action, detail, args, stdin, a.LongTimeout, nil, after)
 }
 
+// UrgentWait: how long an urgent action waits for another one.
+var UrgentWait = 5 * time.Second
+
+// StartUrgent = StartAsyncThen for what cannot wait: a backup or an update can hold Mu for half an hour. After UrgentWait it runs next to the other action, as it
+// would from the terminal. Only for a command that has a lock of its own around the files that it writes.
+func (a *App) StartUrgent(ss *store.Session, ip, action, detail string, args []string, stdin string, after func()) int64 {
+	return a.startWith(a.lockSoon, ss, ip, action, detail, args, stdin, a.LongTimeout, nil, after)
+}
+
+// lockSoon gives the function that lets go of Mu; it does nothing when Mu could not be taken in time.
+func (a *App) lockSoon() func() {
+	for end := time.Now().Add(UrgentWait); !a.Mu.TryLock(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			return func() {}
+		}
+	}
+	return a.Mu.Unlock
+}
+
+func (a *App) lockLong() func() {
+	a.Mu.Lock()
+	return a.Mu.Unlock
+}
+
 // CutoverLimit: changing the database version and moving the Docker data. Past the limit, lab gets SIGKILL and its automatic restore does not run.
 const CutoverLimit = 3 * time.Hour
 
@@ -397,6 +421,10 @@ func (a *App) StartAsyncHiding(ss *store.Session, ip, action, detail string, arg
 }
 
 func (a *App) startAsync(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration, hide []string, after func()) int64 {
+	return a.startWith(a.lockLong, ss, ip, action, detail, args, stdin, limit, hide, after)
+}
+
+func (a *App) startWith(lock func() func(), ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration, hide []string, after func()) int64 {
 	// Long actions share one lock: one that comes later really waits in the queue, so its status is "antre" until it gets the lock.
 	id := a.Store.AddJob(ss.User, action+" "+detail, store.JobQueued, "", 0, a.Now())
 	a.Store.Audit(ss.User, action, detail+" -> mulai", ip, a.Now())
@@ -404,11 +432,11 @@ func (a *App) startAsync(ss *store.Session, ip, action, detail string, args []st
 	a.BG.Add(1)
 	go func() {
 		defer a.BG.Done()
-		a.Mu.Lock()
+		unlock := lock()
 		a.Store.MarkJobStarted(id, a.Now())
 		res := a.runLab(args, stdin, limit, hide, func(s string) { a.Store.SetJobProgress(id, store.CompactProgress(s)) })
 		a.MutGen.Add(1)
-		a.Mu.Unlock()
+		unlock()
 		if after != nil {
 			after()
 		}

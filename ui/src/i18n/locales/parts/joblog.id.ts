@@ -298,6 +298,7 @@ const joblog: Record<string, string> = {
   "joblog.public.closed": "akses publik {a} ditutup: {b}",
   "joblog.public.fixed_paused": "alamat tetap {a} ditutup selama situsnya dijeda",
   "joblog.public.lost": "alamat ini ditutup karena catatan DNS-nya tidak bisa dipindahkan ke tunnel baru: {a}",
+  "joblog.public.limit_waits": "Batas waktu {n} menit baru berjalan sesudah alamatnya bisa dibuka",
   "joblog.doh.installing": "Memasang dnscrypt-proxy lewat Homebrew (tanpa sudo):",
   "joblog.doh.plan": "Rencana: pasang dnscrypt-proxy bila belum ada, jalankan di {a} (DoH {b}), tulis terusan dnsmasq,",
   "joblog.doh.plan2": "lalu arahkan DNS sistem ke 127.0.0.1 untuk semua layanan jaringan aktif, dengan penjaga otomatis.",

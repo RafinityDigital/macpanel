@@ -22,7 +22,7 @@ import (
 
 const (
 	posKey    = "traffic_pos"
-	every     = 30 * time.Second
+	every     = 10 * time.Second // a block has to follow soon after the attack
 	chunk     = 4 << 20
 	maxBehind = 64 << 20            // after a long time off, older lines are skipped
 	maxAge    = 31 * 24 * time.Hour // older lines are not counted
@@ -46,14 +46,15 @@ type line struct {
 	C    string  `json:"c"` // the country, when Cloudflare named it
 	P    int     `json:"p"` // 1 = a page was sent
 	I    string  `json:"i"` // the number that an error page shows
+	Q    int     `json:"q"` // 1 = a login that failed
 }
 
-// stopped: what the WAF refused, and by which rule. The owner's own lists are their own rule.
+// stopped: what the WAF refused, and by which rule. The owner's own lists are their own rule, and so is the automatic blocking.
 func (l *line) stopped() bool {
 	switch {
 	case l.L == "REJECTED":
 		l.R, l.V = "rate", "limit"
-	case l.V == "ip", l.V == "ua", l.V == "path", l.V == "country":
+	case l.V == "ip", l.V == "ua", l.V == "path", l.V == "country", l.V == "auto":
 		l.R = l.V
 	default:
 		return l.V == "block"
@@ -99,7 +100,7 @@ func dayOf(t time.Time) int64 {
 }
 
 // add counts one line. What nginx refused is not a visit: it counts as a hit only.
-func add(b *store.TrafficBatch, raw []byte, now time.Time, gone map[string]int64) {
+func add(b *store.TrafficBatch, c *counter, raw []byte, now time.Time, gone map[string]int64) {
 	var l line
 	if json.Unmarshal(raw, &l) != nil {
 		return
@@ -124,6 +125,7 @@ func add(b *store.TrafficBatch, raw []byte, now time.Time, gone map[string]int64
 			b.Dims[store.DimKey{SiteTime: day, Kind: kind, Name: name}]++
 		}
 	}
+	c.see(&l, site, now.Unix())
 	stopped := l.stopped()
 	if l.V != "" && ruleRE.MatchString(l.R) && ruleRE.MatchString(l.V) {
 		k := store.HitKey{SiteTime: hour, IP: l.IP, Rule: l.R, Verdict: l.V}
@@ -214,7 +216,7 @@ func collect(a *core.App) error {
 		pos = 0
 	}
 	pos = max(pos, fi.Size()-maxBehind)
-	buf, gone := make([]byte, chunk), a.Store.TrafficGone()
+	buf, gone, count := make([]byte, chunk), a.Store.TrafficGone(), guardOf(a).count
 	for {
 		n, err := f.ReadAt(buf, pos)
 		if err != nil && err != io.EOF {
@@ -230,7 +232,7 @@ func collect(a *core.App) error {
 		b, now := newBatch(), a.Now()
 		for l := range bytes.SplitSeq(buf[:end], []byte{'\n'}) {
 			if len(l) > 0 {
-				add(&b, l, now, gone)
+				add(&b, count, l, now, gone)
 			}
 		}
 		pos += int64(end)
@@ -250,6 +252,7 @@ func Run(ctx context.Context, a *core.App) {
 			Tidy(a)
 			pruned = now
 		}
+		guard(a)
 		select {
 		case <-ctx.Done():
 			return

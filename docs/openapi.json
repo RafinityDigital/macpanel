@@ -5661,6 +5661,44 @@
         "x-token": false
       }
     },
+    "/api/public/emergency": {
+      "get": {
+        "operationId": "get_api_public_emergency",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      },
+      "post": {
+        "operationId": "post_api_public_emergency",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "level": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/public/hook": {
       "post": {
         "operationId": "post_api_public_hook",
@@ -8167,6 +8205,68 @@
         "x-token-scope": "read"
       }
     },
+    "/api/sites/{name}/public/auth": {
+      "post": {
+        "operationId": "post_api_sites_name_public_auth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/sites/{name}/public/check": {
+      "get": {
+        "operationId": "get_api_sites_name_public_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
     "/api/sites/{name}/public/fixed": {
       "post": {
         "operationId": "post_api_sites_name_public_fixed",
@@ -8824,6 +8924,41 @@
                     "type": "integer"
                   }
                 },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/sites/{name}/waf/test": {
+      "post": {
+        "operationId": "post_api_sites_name_waf_test",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
                 "type": "object"
               }
             }
@@ -10108,6 +10243,92 @@
     "/api/waf": {
       "get": {
         "operationId": "get_api_waf",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "read"
+      }
+    },
+    "/api/waf/auto": {
+      "post": {
+        "operationId": "post_api_waf_auto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "limit": {
+                    "type": "integer"
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/waf/auto/release": {
+      "post": {
+        "operationId": "post_api_waf_auto_release",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ip": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "full"
+      }
+    },
+    "/api/waf/events": {
+      "get": {
+        "operationId": "get_api_waf_events",
         "parameters": [
           {
             "in": "query",

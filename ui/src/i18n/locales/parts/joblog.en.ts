@@ -297,6 +297,7 @@ const joblog: Record<string, string> = {
   "joblog.public.closed": "public access to {a} closed: {b}",
   "joblog.public.fixed_paused": "the permanent address of {a} is closed while the site is paused",
   "joblog.public.lost": "these addresses were closed because their DNS records could not be moved to the new tunnel: {a}",
+  "joblog.public.limit_waits": "The time limit of {n} minutes starts only when the address can be opened",
   "joblog.doh.installing": "Installing dnscrypt-proxy with Homebrew (without sudo):",
   "joblog.doh.plan": "Plan: install dnscrypt-proxy if missing, run it at {a} (DoH {b}), write the dnsmasq forwarder,",
   "joblog.doh.plan2": "then point system DNS to 127.0.0.1 for every active network service, with an automatic guard.",

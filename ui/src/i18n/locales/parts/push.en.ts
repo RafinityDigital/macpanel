@@ -42,6 +42,9 @@ const push: Record<string, string> = {
   "push.week.repos": "Commits not sent yet: {names}.",
   "push.addr.t": "MacPanel: the public address of {name} changed",
   "push.addr.d": "The new address is {url}",
+  "push.guard.t": "MacPanel: automatic blocking at work",
+  "push.guard.d": "{n} addresses were blocked because they showed signs of an attack. The WAF page has the details.",
+  "push.guard.d.one": "{n} address was blocked because it showed signs of an attack. The WAF page has the details.",
   "push.week.open": "Open to the internet without a time limit: {names}.",
 };
 

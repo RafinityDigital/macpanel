@@ -76,6 +76,7 @@ export type GetPath =
   | `/api/php/${string}/ini`
   | "/api/pkgs/audit"
   | "/api/public/domain"
+  | "/api/public/emergency"
   | "/api/redis/info"
   | "/api/redis/scan"
   | "/api/repos"
@@ -111,6 +112,7 @@ export type GetPath =
   | `/api/sites/${string}/previews/branches`
   | `/api/sites/${string}/previews/check`
   | `/api/sites/${string}/public`
+  | `/api/sites/${string}/public/check`
   | `/api/sites/${string}/queue`
   | `/api/sites/${string}/settings`
   | `/api/sites/${string}/ssl`
@@ -144,6 +146,7 @@ export type GetPath =
   | "/api/updates/versions"
   | "/api/uptime"
   | "/api/waf"
+  | "/api/waf/events"
   | "/api/waf/request"
   | "/api/warp"
   | "/api/warp/apps"
@@ -282,6 +285,7 @@ export type PostPath =
   | "/api/public/domain"
   | "/api/public/domain/login"
   | "/api/public/domain/remove"
+  | "/api/public/emergency"
   | "/api/public/hook"
   | "/api/redis/del"
   | "/api/redis/get"
@@ -327,6 +331,7 @@ export type PostPath =
   | `/api/sites/${string}/preview/update`
   | `/api/sites/${string}/previews`
   | `/api/sites/${string}/previews/settings`
+  | `/api/sites/${string}/public/auth`
   | `/api/sites/${string}/public/fixed`
   | `/api/sites/${string}/public/https`
   | `/api/sites/${string}/public/off`
@@ -338,6 +343,7 @@ export type PostPath =
   | `/api/sites/${string}/settings`
   | `/api/sites/${string}/ssl/renew`
   | `/api/sites/${string}/waf`
+  | `/api/sites/${string}/waf/test`
   | `/api/sites/${string}/${string}`
   | "/api/sys/disk/recount"
   | "/api/sys/drive"
@@ -358,6 +364,8 @@ export type PostPath =
   | "/api/updates/auto"
   | "/api/updates/auto/ack"
   | "/api/updates/pin"
+  | "/api/waf/auto"
+  | "/api/waf/auto/release"
   | "/api/waf/install"
   | "/api/waf/ip"
   | "/api/waf/rule"
@@ -452,6 +460,8 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/public/domain",
   "POST /api/public/domain/login",
   "POST /api/public/domain/remove",
+  "GET /api/public/emergency",
+  "POST /api/public/emergency",
   "POST /api/public/hook",
   "POST /api/repos/mute",
   "POST /api/restore/check",

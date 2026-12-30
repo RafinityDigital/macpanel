@@ -295,6 +295,7 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	for _, f := range found {
 		out = append(out, coded(Alert{ID: f.ID, Level: "bad", Title: f.Title, Detail: f.Detail, Link: f.Link}, f.Code, f.Args))
 	}
+	out = append(out, guardAlerts(a, u)...)
 	out = append(out, safeData(a)...)
 	out = append(out, oldParts(a)...)
 	out = append(out, copyAlerts(a, u)...)

@@ -102,12 +102,13 @@ func publicAlerts(a *core.App) []Alert {
 	return out
 }
 
-// RunPublic watches from the start of the panel: right after a restart of the Mac the sites have to come back soon.
+// RunPublic also tells the phone about blocks (guard.go). It watches from the start of the panel: right after a restart of the Mac the sites have to come back soon.
 func RunPublic(ctx context.Context, a *core.App) {
 	t := time.NewTicker(20 * time.Second)
 	defer t.Stop()
 	for {
 		PublicTick(a, a.Now())
+		GuardTick(a, a.Now())
 		select {
 		case <-ctx.Done():
 			return

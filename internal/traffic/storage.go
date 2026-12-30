@@ -50,6 +50,7 @@ func Tidy(a *core.App) {
 	defer reading.Unlock()
 	now := a.Now()
 	a.Store.PruneTraffic(dayOf(now.AddDate(0, 0, 1-KeepDays(a.Store))), now.AddDate(0, 0, -numberDays).Unix())
+	a.Store.PruneGuard(min(dayOf(now.AddDate(0, 0, 1-KeepDays(a.Store))), now.Unix()-againDays*24*3600))
 	_ = collect(a) // what is dropped from the log below has been counted
 	cut := now.AddDate(0, 0, -rawDays(a.Store)).Unix()
 	for _, f := range rawFiles(a, "") {
@@ -231,7 +232,8 @@ func forget(a *core.App, site string) error {
 	for _, f := range rawFiles(a, site) {
 		errs = append(errs, rewrite(a, f, func(l []byte) bool { return site != "" && !strings.HasPrefix(f, own) && siteOf(l) != site }))
 	}
-	return errors.Join(append(errs, a.Store.ForgetTraffic(site))...)
+	guardOf(a).count.forget(site)
+	return errors.Join(append(errs, a.Store.ForgetTraffic(site), a.Store.ForgetGuard(site, a.Now().Unix()))...)
 }
 
 type storage struct {

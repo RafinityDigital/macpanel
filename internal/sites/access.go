@@ -213,6 +213,10 @@ func AuthDel(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 400, "ini pengguna terakhir; matikan password dasar dulu")
 		return
 	}
+	if g, err := core.ReadGuard(a); err == nil && g.OwnAuth[name] && len(m) == 1 {
+		core.WriteError(w, 400, "ini pengguna terakhir; matikan dulu kata sandi di alamat publik")
+		return
+	}
 	delete(m, user)
 	if err := writeAuth(a, name, m); err != nil {
 		core.WriteError(w, 500, "gagal menyimpan")
