@@ -47,6 +47,7 @@ const jobsum: Record<string, string> = {
   "jobsum.slow_on": "query lambat {engine} dicatat mulai sekarang",
   "jobsum.slow_off": "pencatatan query lambat {engine} dimatikan",
   "jobsum.slow_empty": "daftar query lambat {engine} dikosongkan",
+  "jobsum.slow_log_deleted": "berkas log query lambat MySQL dihapus ({size})",
   "jobsum.db_dumped": "{path} ({bytes} byte)",
   "jobsum.db_dropped": "'{name}' dihapus (dump terakhir ada di {path})",
   "jobsum.db_restored": "{file} dipulihkan ke '{name}' ({tables} tabel)",

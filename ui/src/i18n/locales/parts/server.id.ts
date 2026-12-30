@@ -30,6 +30,8 @@ const server: Record<string, string> = {
   "alert.task.loop.t": "Worker {name} terus berhenti",
   "alert.task.loop.d": "Berhenti {n} kali dalam {m} menit terakhir. Buka Log untuk melihat sebabnya.",
   "alert.task.loop.d.one": "Berhenti {n} kali dalam {m} menit terakhir. Buka Log untuk melihat sebabnya.",
+  "alert.task.old.t": "{name} memanggil perintah yang sudah berhenti",
+  "alert.task.old.d": "Masih memanggil lab, nama lama perintah macpanel, jadi bagian itu gagal sejak versi 1.13.0. Buka Worker dan cron, lalu ganti lab dengan macpanel.",
   "alert.task.unloaded.t": "{name} tidak dimuat oleh macOS",
   "alert.task.unloaded.d": "Tidak berjalan sampai dimuat lagi. Buka Worker dan cron, lalu tekan tombol mulai ulang atau jalankan.",
   "audit.act.task_read": "Isi worker atau cron dilihat",

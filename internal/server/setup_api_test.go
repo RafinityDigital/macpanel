@@ -175,7 +175,7 @@ func TestMiseIsInstalledThroughTheRealLab(t *testing.T) {
 	if probe.Run() != nil {
 		t.Skip("lab needs a newer Python than the one on this machine")
 	}
-	lab, err := filepath.Abs("../../cli/lab")
+	lab, err := filepath.Abs("../../cli/macpanel")
 	if err != nil {
 		t.Fatal(err)
 	}

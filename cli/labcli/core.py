@@ -127,7 +127,7 @@ APPS_DIR = ROOT / "wwwroot"
 
 
 LABBIN = str(OPS / "scripts/macpanel")
-OLDBIN = str(OPS / "scripts/lab")  # the name before 1.10.0. The file stays: older versions call it while they update themselves, and so do tasks of the user
+OLDBIN = str(OPS / "scripts/lab")  # the name before 1.10.0. The file stays: older versions call it while they update themselves (oldname.called_by_us)
 
 
 def link_command():
@@ -218,7 +218,8 @@ def tail_file(path, n, limit=1 << 20):
 
 
 def called(argv0):
-    """The name for help and error texts: `lab` when somebody still calls it by that name. The panel knows both in front of a refusal (internal/core/cliname.go)."""
+    """The name for help and error texts: `lab` when a part of an older version still calls it by that name. Every panel knows its own name in front of a refusal
+    (internal/core/cliname.go)."""
     return "lab" if os.path.basename(argv0) == "lab" else "macpanel"
 
 

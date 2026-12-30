@@ -314,7 +314,7 @@ def real(tmp_path):
 
     def start(*args):
         env = {"HOME": str(tmp_path / "home"), "MACPANEL_HOME": str(tmp_path / "mp"), "MACPANEL_BREW_PREFIX": str(prefix), "PATH": "/usr/bin:/bin"}
-        cmd = [sys.executable, str(CLI / "lab"), "setup", *args]
+        cmd = [sys.executable, str(CLI / "macpanel"), "setup", *args]
         started.append(subprocess.Popen(cmd, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True))
         return started[-1]
 
@@ -347,7 +347,7 @@ def test_an_install_stopped_by_the_panel_stops_brew_and_leaves_the_next_attempt_
     p.terminate()  # only `lab` itself: it has to pass the stop on to brew
     err = p.communicate(timeout=60)[1]
     assert lines[1] == "  ==> Fetching mise\n" and p.returncode == 128 + signal.SIGTERM and (real.prefix / "bin/brew.stopped").exists()
-    assert err == "lab: stopped at step 1 of 1 (downloading and installing mise): it was stopped before it finished. Run it again to continue; finished steps are skipped\n"
+    assert err == "macpanel: stopped at step 1 of 1 (downloading and installing mise): it was stopped before it finished. Run it again to continue; finished steps are skipped\n"
     real.brew(real.installs)
     p = real.start("mise", "--lang", "en")
     assert "OK: mise is installed." in p.communicate(timeout=60)[0] and p.returncode == 0
@@ -359,7 +359,7 @@ def test_two_real_installs_at_once_the_second_names_the_first_and_the_first_stil
     assert [first.stdout.readline(), first.stdout.readline()][1] == "  ==> Fetching mise\n"
     second = real.start("redis", "--lang", "en")
     err = second.communicate(timeout=60)[1]
-    assert second.returncode == 1 and err == "lab: another package job is running (setup mise); try again after it finishes\n"
+    assert second.returncode == 1 and err == "macpanel: another package job is running (setup mise); try again after it finishes\n"
     plan = json.loads(real.start("plan", "mise", "--json", "--lang", "en").communicate(timeout=60)[0])
     assert [b["code"] for b in plan["blocks"]] == ["busy"] and plan["online"] is True
     (real.prefix / "bin/brew.go").touch()

@@ -6,6 +6,7 @@
                                   the menu bar app where it is installed
   macpanel setup certs            recreate site certificates whose files are missing (e.g. sites from a backup)
   macpanel setup workers          put back the workers and cron that `macpanel uninstall --level 2` saved
+  macpanel setup old-name         name the workers and cron that still call `lab`, which ended in 1.13.0; read-only
   macpanel setup plan PART        before installing one part: download size, disk space, port, and what is in the way; read-only
   macpanel setup db ENGINE        install one database, create its root password, run it on loopback
   macpanel setup redis            install Redis and run it on loopback
@@ -285,8 +286,23 @@ def shell_link():
         print(f"  {new} -> {LABBIN}")
 
 
+def old_name():
+    """One sentence for each task of the user that still calls `lab`. Those fail since 1.13.0, and only their owner knows what the rest of them does."""
+    for kind in ("worker", "job"):
+        for name, at in worker.old_name(kind).items():
+            if at == [0]:
+                where, how = t("perintahnya", "its command"), f'macpanel {kind} edit {name} --cmd "..."'
+            else:
+                where = t("baris ", "line ") + ", ".join(map(str, at))
+                how = t("halaman Worker dan cron di panel, tombol Ubah", "the page Workers and cron of the panel, button Edit")
+            yield t(
+                f"{kind} '{name}' gagal: masih memanggil lab ({where}), nama yang berhenti di 1.13.0. Ganti lab dengan macpanel: {how}",
+                f"{kind} '{name}' fails: it still calls lab ({where}), a name that ended in 1.13.0. Change lab to macpanel: {how}",
+            )
+
+
 def new_name():
-    """`lab` became `macpanel` in 1.10.0. What still starts under the old name keeps working, so nothing here stops the upgrade."""
+    """`lab` became `macpanel` in 1.10.0. An agent of ours that still starts under the old name keeps working, so nothing here stops the upgrade."""
     with contextlib.suppress(OSError):  # the panel and the schedules use their own path
         shell_link()
     with contextlib.suppress(OSError):  # the old ones work the same
@@ -302,10 +318,8 @@ def new_name():
                 f"{label} still uses the old name and keeps running as before (try again: macpanel setup upgrade): {reason(why)}",
             )
         )
-    for kind in ("worker", "job"):
-        for name, at in worker.old_name(kind).items():
-            where = t("perintahnya", "its command") if at == [0] else t("baris ", "line ") + ", ".join(map(str, at))
-            print("  " + t(f"{kind} '{name}' masih memanggil lab ({where}); ganti dengan macpanel", f"{kind} '{name}' still calls lab ({where}); change it to macpanel"))
+    for line in old_name():
+        print("PERINGATAN: " + line)
 
 
 def upgrade():
@@ -1001,7 +1015,7 @@ def setup_cmd(a):
         if a.act in ("check", "stack", "plan"):
             return {"check": check, "stack": stack, "plan": plan}[a.act](a)
         if a.act not in parts:
-            {"agents": agents, "certs": certs, "workers": workers, "upgrade": upgrade}[a.act]()
+            {"agents": agents, "certs": certs, "workers": workers, "upgrade": upgrade, "old-name": lambda: [print(x) for x in old_name()]}[a.act]()
             return 0
         # One lock with `macpanel update`, `macpanel pkg`, and automatic updates. Being asked to stop (the panel's time limit) raises SystemExit, so the temporary server
         # and folder are cleaned up before leaving.

@@ -13,7 +13,7 @@ import sys
 import pytest
 
 HERE = os.path.dirname(__file__)
-LAB = os.path.join(HERE, "..", "lab")
+LAB = os.path.join(HERE, "..", "macpanel")
 PKG = os.path.join(HERE, "..", "labcli")
 
 

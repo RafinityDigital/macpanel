@@ -11,7 +11,7 @@ TMP=${RUNNER_TEMP:?}
 FIRST=100.64.0.5   # stand-ins for the Tailscale address before and after it changes
 SECOND=100.64.0.6
 
-macpanel() { python3 cli/lab "$@"; }
+macpanel() { python3 cli/macpanel "$@"; }
 fail() { echo "FAILED: $*" >&2; exit 1; }
 answers() { # server, name, expected address; dnsmasq may need a moment after a restart
   local got=""

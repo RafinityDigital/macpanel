@@ -2,7 +2,7 @@ import { useState } from "react";
 import { errText, get, post } from "../api";
 import { useServices } from "../data";
 import { trackJob, useEnded } from "../jobs";
-import { SlowLogState, SlowLogSwitch } from "../features/db/SlowLog";
+import { DeleteSlowLog, SlowLogState, SlowLogSwitch } from "../features/db/SlowLog";
 import { limitText, seconds, type CfgKey } from "../features/db/slow";
 import { cfgHint, jobFail } from "../features/manage/text";
 import { useNoteExpire } from "../features/ui/useExpire";
@@ -39,6 +39,8 @@ function Form({ engine }: { engine: string }) {
   const q = useLoad(() => get<{ keys: CfgKey[] }>(`/api/dbcfg/${engine}`), [engine, recorded]);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const isMy = engine === "mysql" || engine === "mariadb";
@@ -74,7 +76,22 @@ function Form({ engine }: { engine: string }) {
       setNote({ tone: "bad", text: errText(x) });
     }
   };
+  const deleteLog = async () => {
+    setDeleting(true);
+    setNote(null);
+    try {
+      const r = await post<{ job: number }>(`/api/db/${engine}/slow`, { action: "clear-log", confirm: engine });
+      trackJob(r.job, t("job.db_slow.clear-log", { detail: "MySQL" }), (j) => { // the end of this job also reads the settings again (recorded)
+        setDeleting(false);
+        setNote(j.status === "ok" ? { tone: "ok", text: t("db.cfg.log.gone") } : { tone: "bad", text: jobFail(j.output, t("db.cfg.log.fail")) });
+      });
+    } catch (x) {
+      setDeleting(false);
+      throw x;
+    }
+  };
   return (
+    <>
     <form onSubmit={save} className="stack">
       <p className="small muted">
         {t("db.cfg.intro", { file: isMy ? "my.cnf" : "redis.conf", engine: { mariadb: "MariaDB", mysql: "MySQL" }[engine] ?? "Redis" })}
@@ -88,14 +105,16 @@ function Form({ engine }: { engine: string }) {
           ))}
         </div>
         {engine === "mariadb" && log && <SlowLogState log={log} />}
-        {fileLog && <SlowLogSwitch log={log} limit={limit} on={(edit[log.key] ?? now(log)) === "1"} value={edit[limit.key] ?? ""} onSwitch={switchLog} onLimit={(v) => setEdit((p) => ({ ...p, [limit.key]: v }))} />}
+        {fileLog && <SlowLogSwitch log={log} limit={limit} on={(edit[log.key] ?? now(log)) === "1"} value={edit[limit.key] ?? ""} busy={busy || deleting} onSwitch={switchLog} onLimit={(v) => setEdit((p) => ({ ...p, [limit.key]: v }))} onDelete={() => setAsking(true)} />}
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
         <div className="row-end">
-          <button className="btn btn-primary" disabled={busy || changed.length === 0}>
+          <button className="btn btn-primary" disabled={busy || deleting || changed.length === 0}>
             {busy ? t("db.saving") : changed.length ? t("db.cfg.saveRestartN", { count: changed.length }) : t("db.cfg.saveRestart")}
           </button>
         </div>
       </State>
     </form>
+    {asking && log && <DeleteSlowLog engine={engine} log={log} onConfirm={deleteLog} onClose={() => setAsking(false)} />}
+    </>
   );
 }

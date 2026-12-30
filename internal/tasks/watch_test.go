@@ -25,6 +25,7 @@ func cron(runs int, exit string, often bool) Health {
 
 func TestWhenIsATaskInTrouble(t *testing.T) {
 	gone := Health{Kind: "job", Name: "night", State: "tidak dimuat", Exit: "-"}
+	old := func(h Health) Health { h.Old = true; return h }
 	for _, c := range []struct {
 		why  string
 		l    []Health
@@ -51,6 +52,11 @@ func TestWhenIsATaskInTrouble(t *testing.T) {
 		{"not loaded in one sample: it is being edited", []Health{gone}, "?task.unloaded"},
 		{"not loaded any more", []Health{gone, gone}, "task.unloaded"},
 		{"loaded again", []Health{gone, gone, cron(0, "-", false)}, ""},
+		{"it calls lab: known before its next run", []Health{old(cron(0, "-", false))}, "task.old"},
+		{"its script goes on after that line and ends well", []Health{old(cron(3, "0", true))}, "task.old"},
+		{"the reason, not only that it failed", []Health{old(cron(1, "1", false))}, "task.old"},
+		{"a worker that calls lab", []Health{old(worker(1, "-"))}, "task.old"},
+		{"changed to macpanel", []Health{old(cron(1, "0", false)), cron(1, "0", false)}, ""},
 	} {
 		f, sure := feed(c.l...)
 		got := f.Code

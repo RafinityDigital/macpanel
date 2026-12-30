@@ -106,7 +106,8 @@ Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connect
 - Berkasnya memuat data asli orang yang memakai situs Anda, misalnya nama dan email. Nyalakan hanya selama dibutuhkan. Hanya akun macOS Anda yang bisa membacanya, dan panel tidak pernah menampilkan isinya.
 - Bila Anda belum memilih batas waktu, kolomnya diisi 0,5 detik saat saklar dinyalakan. Batas yang terlalu kecil membuat berkasnya cepat besar.
 - Setelah lebih dari 5 MB berkasnya diarsipkan sekali sehari; lima arsip terakhir disimpan.
-- Mematikan saklar tidak menghapus berkasnya. Hapus sesudahnya dari Terminal: `rm /opt/homebrew/var/mysql/macpanel-slow.log*`
+- Mematikan saklar tidak menghapus berkasnya. **Hapus berkas log**, di bawah saklar itu, menghapus isinya beserta arsipnya setelah Anda mengetik `mysql`. Ukurannya ada di samping tombol, yang hanya tampil selama berkasnya berisi. Bila saklarnya masih menyala, MySQL menulis lagi dari awal berkas.
+- Dari Terminal: `macpanel db slow mysql clear-log --yes`. Yang dihapus hanya log yang ditulis lewat saklar ini. Log di tempat lain yang Anda pilih sendiri di `my.cnf` tidak disentuh.
 
 Untuk MariaDB, bagian ini hanya menunjukkan apakah pencatatannya menyala. Tombolnya ada di kartu Query lambat.
 

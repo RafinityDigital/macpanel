@@ -146,7 +146,7 @@ const err: Record<string, string> = {
   "err.databases.unknown_database_engine": "unknown database engine",
   "err.databases.mode_rehearse_switch": "mode must be rehearse or switch",
   "err.databases.invalid_user_name": "invalid username",
-  "err.databases.slow_action": "action: on, off, or clear",
+  "err.databases.slow_action": "action: on, off, clear, or clear-log (mysql only)",
   "err.databases.slow_elsewhere": "the recording of slow queries of MariaDB is set on the Slow queries card",
   "err.databases.too_many_uploads_short": "too many uploads in a short time",
   "err.databases.could_not_save": "could not save",

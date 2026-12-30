@@ -63,9 +63,11 @@ type DBCfgKey struct {
 	Value string `json:"value"`
 	Live  string `json:"live"`
 	Hint  string `json:"hint"`
-	// Default: what long_query_time becomes when slow queries are recorded. File: the slow query log of MySQL.
+	// Default: what long_query_time becomes when slow queries are recorded. File: the slow query log of MySQL. Size: its bytes with the packed parts, when it can
+	// be deleted here.
 	Default string `json:"default,omitempty"`
 	File    string `json:"file,omitempty"`
+	Size    int64  `json:"size,omitempty"`
 }
 
 func dbcfgEngine(w http.ResponseWriter, r *http.Request) (string, bool) {

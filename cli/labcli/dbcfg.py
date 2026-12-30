@@ -9,7 +9,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import dbver, launchd
+from labcli import dbslowlog, dbver, launchd
 from labcli.core import BREW, ENV, HOME, die, sh
 
 MY_SIZE = re.compile(r"\d{1,5}[MG]")
@@ -243,6 +243,8 @@ def dbcfg(a):
         if eng == "mysql":  # the log of MariaDB is on the Slow queries card
             log = out["slow_query_log"]
             log["file"] = (live("slow_query_log_file") if log["live"] == "1" else "") or MYSQL_SLOW
+            if log["file"] == MYSQL_SLOW:  # another file was chosen in the my.cnf of the owner, so it is theirs to delete
+                log["size"] = dbslowlog.size(MYSQL_SLOW)
         print(json.dumps(dict(engine=eng, keys=list(out.values()))))
         return
     pairs = {}

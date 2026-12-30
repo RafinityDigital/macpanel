@@ -130,7 +130,7 @@ cat <<EOF
   Domain       : panel.$TLD  (loopback + Tailscale only; LAN access is refused with 403)
   Brew packages: ${MISSING[*]:-(all present)}
   Profile      : ${WITH:-minimal}$([ "$WITH" = recommended ] && echo ": $(stack_text)")
-  Creates      : symlinks for the 'macpanel', 'lab' (its old name) and 'panelctl' CLIs in $BREWP/bin, nginx.conf + snippets, local certificates,
+  Creates      : symlinks for the 'macpanel' and 'panelctl' CLIs in $BREWP/bin, nginx.conf + snippets, local certificates,
                  LaunchAgents for the panel (127.0.0.1:9100), the daily backup and log rotation; starts nginx
   Never does   : sudo, passwords, overwriting your sites, databases or changed configuration files
 EOF
@@ -232,8 +232,10 @@ fi
 LAB="$OPS/scripts/macpanel"
 say "System integration"
 for c in macpanel lab panelctl; do
-  # A link that belongs to another program (Homebrew has a `lab` formula for GitLab) is not taken over; the panel itself calls $OPS/scripts/macpanel.
+  # A link that belongs to another program is not taken over; the panel itself calls $OPS/scripts/macpanel.
   l="$BREWP/bin/$c"; to="$(readlink "$l" 2>/dev/null || true)"
+  # `lab` is the name before 1.10.0. Whoever has our link keeps it, because it tells them the new name. Nobody else gets one: GitLab has a command by that name.
+  if [ "$c" = lab ] && [[ "$to" != */server/scripts/lab ]]; then continue; fi
   if [ "$c" = macpanel ] && [ -n "$THEIRS" ] && [ "$THEIRS" != "$l" ] && [[ "$(readlink "$THEIRS" 2>/dev/null || true)" != */server/scripts/macpanel ]]; then l="$THEIRS"; to=""; fi  # elsewhere in PATH: a link in Homebrew could hide it
   if [ -e "$l" ] && [[ "$to" != */server/scripts/"$c" ]]; then echo "  $l belongs to another program; kept"; NEXT+=("$l belongs to another program, so typing '$c' runs that one. MacPanel's own: $OPS/scripts/$c")
   else ln -sfn "$OPS/scripts/$c" "$l"; echo "  $l -> $OPS/scripts/$c"; fi
@@ -381,6 +383,7 @@ any_of() { local p; for p in "$@"; do if [ -e "$p" ]; then return 0; fi; done; r
 [ "$WITH" = recommended ] || any_of "$BREWP"/opt/php* "$BREWP"/opt/mariadb* "$BREWP"/opt/mysql* "$BREWP"/opt/postgresql* || NEXT+=("Optional, PHP + database + Redis + runtimes: macpanel setup stack   (shows the list first)")
 if [ -d "$MP/server/saved-agents" ]; then NEXT+=("Workers and cron jobs saved by 'macpanel uninstall' can be put back: macpanel setup workers"); fi
 [ -n "$HADUSERS" ] || NEXT+=("Restoring from a backup? macpanel restore plan /Volumes/<disk>/macmini-backup")
+while IFS= read -r l; do [ -z "$l" ] || NEXT+=("$l"); done <<<"$("$LAB" setup old-name --lang en 2>/dev/null || true)"
 if [ ${#NEXT[@]} -gt 0 ]; then
   say "Steps left for you (besides the TODO lines above)"
   i=1; for n in "${NEXT[@]}"; do echo "  $i. $n"; i=$((i+1)); done

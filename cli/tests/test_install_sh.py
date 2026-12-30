@@ -209,8 +209,10 @@ def test_first_run_on_an_empty_mac(mac):
     assert os.readlink(ngx) == str(mac.root / "server/nginx/nginx.conf")
     assert (mac.root / "server/nginx/sites/panel.conf").exists() and (mac.prefix / "etc/nginx/certs/panel.lab.pem").exists()
     assert (mac.prefix / "etc/nginx/certs").stat().st_mode & 0o777 == 0o700
-    for n, f in (("lab", "lab"), ("macpanel", "lab"), ("panelctl", "panelctl")):
+    for n, f in (("macpanel", "lab"), ("panelctl", "panelctl")):
         assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / f
+    assert not os.path.lexists(mac.prefix / "bin/lab"), "the old name ended: a Mac that never had it does not get it"
+    assert (mac.root / "server/scripts/lab").resolve() == mac.src / "cli/lab", "versions before 1.10.0 need this one to update themselves"
     assert (mac.root / "server/scripts/pg-stale-pid-guard.sh").resolve().exists()
     assert (mac.src / "fwhelper").exists(), "the firewall helper must be built too"
     assert "address=/lab/127.0.0.1" in (mac.prefix / "etc/dnsmasq.conf").read_text()
@@ -240,7 +242,7 @@ def test_a_missing_rule_is_only_mentioned_while_homebrew_dnsmasq_is_used(mac):
 
 
 def test_a_lab_command_of_another_program_is_left_alone(mac):
-    """Homebrew has a formula `lab` (for GitLab): its link is not taken over, the installation still finishes, and the user is told."""
+    """Homebrew has a formula `lab` (for GitLab): its link is not touched, and there is nothing to say about it either."""
     other = mac.prefix / "Cellar/lab/0.25.1/bin/lab"
     other.parent.mkdir(parents=True)
     script(other, "exit 9")
@@ -248,7 +250,7 @@ def test_a_lab_command_of_another_program_is_left_alone(mac):
     link.symlink_to("../Cellar/lab/0.25.1/bin/lab")
     out = mac.ok()
     assert os.readlink(link) == "../Cellar/lab/0.25.1/bin/lab"
-    assert "belongs to another program" in out and f"{mac.root}/server/scripts/lab" in out
+    assert "belongs to another program" not in out
     assert (mac.prefix / "bin/panelctl").resolve() == mac.src / "cli/panelctl"
 
 
@@ -264,7 +266,6 @@ def test_a_macpanel_command_of_another_program_is_left_alone(mac, where):
     assert other.read_text() == before and not other.is_symlink()
     assert f"{other} belongs to another program" in out and f"{mac.root}/server/scripts/macpanel" in out
     assert where == "brew/bin" or not (mac.prefix / "bin/macpanel").exists()
-    assert (mac.prefix / "bin/lab").resolve() == mac.src / "cli/lab"
 
 
 # ---- the menu bar app
@@ -618,8 +619,8 @@ def test_every_command_the_installer_prints_exists():
     from labcli.cli import build_parser
 
     text = (REPO / "install.sh").read_text()
-    cmds = set(re.findall(r"(?:\"\$LAB\"|\bmacpanel) ((?:setup|restore|domain) [a-z]+)", text))
-    assert {"setup agents", "setup check", "setup stack", "restore plan"} <= cmds
+    cmds = set(re.findall(r"(?:\"\$LAB\"|\bmacpanel) ((?:setup|restore|domain) [a-z-]+)", text))
+    assert {"setup agents", "setup check", "setup stack", "setup old-name", "restore plan"} <= cmds
     extra = {"setup stack": [], "setup check": [], "restore plan": [], "domain set": ["test"]}
     for c in cmds:
         build_parser().parse_args([*c.split(), *extra.get(c, [])])

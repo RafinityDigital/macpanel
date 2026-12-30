@@ -47,6 +47,7 @@ const jobsum: Record<string, string> = {
   "jobsum.slow_on": "slow queries of {engine} are recorded from now on",
   "jobsum.slow_off": "the recording of slow queries of {engine} is off",
   "jobsum.slow_empty": "the slow query list of {engine} is empty now",
+  "jobsum.slow_log_deleted": "the slow query log file of MySQL is deleted ({size})",
   "jobsum.db_dumped": "{path} ({bytes} bytes)",
   "jobsum.db_dropped": "'{name}' deleted (the last dump is in {path})",
   "jobsum.db_restored": "{file} restored into '{name}' ({tables} tables)",

@@ -98,8 +98,8 @@ func SlowGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	core.WriteJSON(w, 200, l)
 }
 
-// SlowSet: POST /api/db/{engine}/slow {action, confirm}. PostgreSQL restarts for on and off, and clear throws the list away, so it always needs step-up and
-// the name of the engine.
+// SlowSet: POST /api/db/{engine}/slow {action, confirm}. PostgreSQL restarts for on and off, clear throws the list away, and clear-log the log file of MySQL, so
+// it always needs step-up and the name of the engine.
 func SlowSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	engine := r.PathValue("engine")
 	if !ValidEngine(engine) {
@@ -113,8 +113,8 @@ func SlowSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	if in.Action != "on" && in.Action != "off" && in.Action != "clear" {
-		core.WriteError(w, 400, "aksi: on, off, atau clear")
+	if !slices.Contains([]string{"on", "off", "clear"}, in.Action) && (in.Action != "clear-log" || engine != "mysql") {
+		core.WriteError(w, 400, "aksi: on, off, clear, atau clear-log (hanya mysql)")
 		return
 	}
 	if in.Confirm != engine {

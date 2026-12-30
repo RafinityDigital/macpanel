@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """macpanel: CLI for the local environment (similar to aaPanel). All logic is in the labcli package (cli/labcli).
 
-`macpanel` is a link to this file. The file itself keeps the old name: versions before 1.10.0 call server/scripts/lab while they update themselves."""
+`macpanel` is a link to this file. The file itself keeps the old name, because versions before 1.10.0 call it by that name while they update themselves. Called as
+`lab` by anybody else, it only says that this name has ended (called_by_us in labcli/oldname.py)."""
 
 import os
 import sys

@@ -2,7 +2,7 @@
 
 `macpanel` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
 
-`lab` is the old name of the same command. It still works, and goes away in version 1.13.0. Use `macpanel` in your scripts. Workers and cron jobs that still call `lab` are named on the **Workers and cron** page, with the line; they are never changed for you. When `lab` on your Mac belongs to another program, MacPanel does not touch it.
+`lab` is the old name of the same command, and it ended in version 1.13.0: it runs nothing, only says the new name, and exits with code 1. Change `lab` to `macpanel` in your scripts; the commands after it stay the same. Workers and cron jobs that still call `lab` fail since that version. They are named on the Overview and on the **Workers and cron** page, with the line, and in Terminal by `macpanel setup old-name`; they are never changed for you. When `lab` on your Mac belongs to another program, MacPanel does not touch it.
 
 ## Short commands
 
@@ -184,6 +184,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # slowest queries, values masked
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # the recording; --yes when it needs a restart or deletes the list
+macpanel db slow mysql clear-log --yes                  # delete the slow query log file of MySQL and its archives
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]
 macpanel redis password status|enable|disable
@@ -329,6 +330,7 @@ macpanel nginx test | reload
 macpanel setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
 macpanel setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
 macpanel setup upgrade                            # apply release changes outside the panel (nginx, schedules); safe to repeat, ./install.sh runs it for you
+macpanel setup old-name                           # workers and cron jobs that still use the old name; read-only
 macpanel setup plan mariadb|mysql|pgsql|redis|mise [--json]   # before installing: download size, disk space, port, and what is in the way; read-only
 macpanel setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten, and running it again continues
 macpanel setup redis | mise                       # install Redis and run it on loopback | install mise (Node, Go, Python, pnpm versions)

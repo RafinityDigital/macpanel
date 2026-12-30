@@ -120,7 +120,7 @@ The data comes from `internal/menubar`, which only reads caches that the panel f
 
 ## The `macpanel` CLI (Python)
 
-`macpanel` and its old name `lab` are links to the same file, `cli/lab`. The name in help and errors follows the name that was called. The panel, the schedules and the scripts call `server/scripts/macpanel`. `server/scripts/lab` has to stay: versions before 1.10.0 call it while they update themselves, and tasks of the user can. The panel knows both names in front of an error (`internal/core/cliname.go`, `cutName` in `ui/src/serverText.ts`), because the jobs in the history are older. `cli/labcli/oldname.py` moves the LaunchAgents of an older installation to the new name, and finds the tasks that still use the old one.
+`macpanel` and its old name `lab` are links to the same file, `cli/lab`. The name in help and errors follows the name that was called. The panel, the schedules and the scripts call `server/scripts/macpanel`. `server/scripts/lab` has to stay: versions before 1.10.0 call it while they update themselves. Since 1.13.0 it runs only for them and for LaunchAgents of MacPanel (`called_by_us` in `cli/labcli/oldname.py`); anybody else gets one sentence with the new name and exit code 1. The panel knows both names in front of an error (`internal/core/cliname.go`, `cutName` in `ui/src/serverText.ts`), because the jobs in the history are older. `cli/labcli/oldname.py` moves the LaunchAgents of an older installation to the new name, and finds the tasks that still use the old one.
 
 ```
 cli/lab              thin entry point (puts cli/ on sys.path and calls labcli.cli.main)

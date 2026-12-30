@@ -9,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from labcli import panelcmd, selfupdate
+from labcli import oldname, panelcmd, selfupdate
 from labcli.apache import apache
 from labcli.autoupdate import auto_cmd
 from labcli.backup import backup
@@ -100,7 +100,7 @@ def reg_db(top):
     db.add_parser("sizes", help="ukuran tiap database per mesin (JSON, byte)").set_defaults(f=cmd_sizes)
     q = db.add_parser("slow", help="query yang paling lambat, tanpa nilai di dalamnya; juga menyalakan, mematikan, dan mengosongkan pencatatannya")
     q.add_argument("engine", choices=ENGINES)
-    q.add_argument("do", nargs="?", choices=["on", "off", "clear"], help="tanpa ini hanya menampilkan")
+    q.add_argument("do", nargs="?", choices=["on", "off", "clear", "clear-log"], help="tanpa ini hanya menampilkan; clear-log: hapus berkas log MySQL dan arsipnya")
     q.add_argument("--json", action="store_true")
     q.add_argument("--yes", action="store_true", help="setuju bila mesin harus dimulai ulang atau daftarnya dihapus")
     q.set_defaults(f=cmd_slow)
@@ -881,6 +881,7 @@ def reg_setup(top):
         ("upgrade", "terapkan perubahan rilis di luar biner panel (dipanggil make deploy; aman diulang)"),
         ("certs", "buat ulang sertifikat situs yang berkasnya hilang"),
         ("workers", "pasang lagi worker dan cron yang disimpan uninstall tingkat 2"),
+        ("old-name", "worker dan cron yang masih memanggil lab, nama yang berhenti di 1.13.0 (hanya membaca)"),
     ):
         lang(s.add_parser(nm, help=hp))
     q = s.add_parser("plan", help="sebelum memasang satu bagian: besar unduhan, ruang, port, dan yang menghalangi (hanya membaca)")
@@ -1094,9 +1095,9 @@ HANDLERS = {
 
 
 def main():
+    if PROG == "lab" and not oldname.called_by_us():
+        sys.exit(panelcmd.old_name_ended(sys.argv[1:]))
     link_command()
-    if PROG == "lab":
-        panelcmd.old_name_note()
     a = build_parser().parse_args(sys.argv[1:] or ["status"])
     rc = HANDLERS[a.mod](a)
     # The exit code must reflect a failure: scripts and the panel read it. A handler that returns no number = success.

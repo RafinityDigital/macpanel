@@ -2,7 +2,7 @@
 
 `macpanel` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid, dan aman diulang.
 
-`lab` adalah nama lama dari perintah yang sama. Nama itu masih bekerja, dan dihapus di versi 1.13.0. Pakai `macpanel` di skrip Anda. Worker dan cron yang masih memanggil `lab` disebut di halaman **Worker dan cron**, lengkap dengan barisnya; isinya tidak pernah diubah sendiri. Bila `lab` di Mac Anda milik program lain, MacPanel tidak menyentuhnya.
+`lab` adalah nama lama dari perintah yang sama, dan berhenti di versi 1.13.0: ia tidak menjalankan apa pun, hanya menyebut nama barunya, dengan kode keluar 1. Ganti `lab` dengan `macpanel` di skrip Anda; perintah di belakangnya tetap sama. Worker dan cron yang masih memanggil `lab` gagal sejak versi itu. Namanya ada di Ringkasan dan di halaman **Worker dan cron**, lengkap dengan barisnya, dan di Terminal lewat `macpanel setup old-name`; isinya tidak pernah diubah sendiri. Bila `lab` di Mac Anda milik program lain, MacPanel tidak menyentuhnya.
 
 ## Perintah pendek
 
@@ -184,6 +184,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # query paling lambat, nilainya disamarkan
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # pencatatan; --yes bila perlu mulai ulang atau daftar dihapus
+macpanel db slow mysql clear-log --yes                  # hapus berkas log query lambat MySQL dan arsipnya
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
 macpanel redis password status|enable|disable
@@ -329,6 +330,7 @@ macpanel nginx test | reload
 macpanel setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
 macpanel setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
 macpanel setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dijalankan sendiri oleh ./install.sh
+macpanel setup old-name                           # worker dan cron yang masih memakai nama lama; hanya membaca
 macpanel setup plan mariadb|mysql|pgsql|redis|mise [--json]   # sebelum memasang: besar unduhan, ruang, port, dan yang menghalangi; hanya membaca
 macpanel setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa, dan mengulang yang gagal melanjutkannya
 macpanel setup redis | mise                       # pasang Redis dan jalankan di loopback | pasang mise (versi Node, Go, Python, pnpm)

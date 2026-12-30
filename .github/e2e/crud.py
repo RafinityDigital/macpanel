@@ -483,7 +483,7 @@ def public(session, api, password):
         subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/com.macminiops.public.shown"], check=False)
         wait_for(lambda: not now()["active"], "the tunnel is gone, the site is still on the list")
         state.write_text(json.dumps({**json.loads(state.read_text()), "started": int(time.time()) - 3600}))
-        subprocess.run(["lab", "public", "resume"], check=True)
+        subprocess.run(["macpanel", "public", "resume"], check=True)
         wait_for(lambda: now()["url"] not in ("", first["url"]), "it is back with a new address", 120)
         session.must("POST", "/api/sites/shown/public/off")
         check(now() is None and not state.exists(), "closed for good")

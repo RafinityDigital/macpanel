@@ -188,7 +188,7 @@ const dev: Record<string, string> = {
   "dev.task.exit.ok": "Succeeded",
   "dev.task.exit.bad": "Failed (code {n})",
   "dev.task.f.failed": "Last run failed",
-  "dev.task.old": "Still calling lab, the old name of the macpanel command, which goes away in version 1.13.0: {list}. Open Edit and change lab to macpanel.",
+  "dev.task.old": "Failing since version 1.13.0, because they still call lab, the old name of the macpanel command: {list}. Open Edit and change lab to macpanel.",
   "dev.task.old.lines.one": "{name} (line {lines})",
   "dev.task.old.lines": "{name} (lines {lines})",
   "dev.task.old.cmd": "{name} (its command; change it in Terminal with macpanel {kind} edit {name} --cmd)",

@@ -188,7 +188,7 @@ const dev: Record<string, string> = {
   "dev.task.exit.ok": "Berhasil",
   "dev.task.exit.bad": "Gagal (kode {n})",
   "dev.task.f.failed": "Jalan terakhir gagal",
-  "dev.task.old": "Masih memanggil lab, nama lama perintah macpanel yang dihapus di versi 1.13.0: {list}. Buka Ubah, lalu ganti lab dengan macpanel.",
+  "dev.task.old": "Gagal sejak versi 1.13.0, karena masih memanggil lab, nama lama perintah macpanel: {list}. Buka Ubah, lalu ganti lab dengan macpanel.",
   "dev.task.old.lines.one": "{name} (baris {lines})",
   "dev.task.old.lines": "{name} (baris {lines})",
   "dev.task.old.cmd": "{name} (perintahnya; ubah di Terminal dengan macpanel {kind} edit {name} --cmd)",

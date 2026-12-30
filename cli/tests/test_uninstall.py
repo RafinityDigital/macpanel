@@ -868,7 +868,7 @@ def test_exit_code_reflects_failure(tmp_path):
 
     (tmp_path / "MacPanel/server").mkdir(parents=True)
     env = {**os.environ, "HOME": str(tmp_path), "MACPANEL_HOME": str(tmp_path / "MacPanel")}
-    lab = os.path.join(os.path.dirname(__file__), "..", "lab")
+    lab = os.path.join(os.path.dirname(__file__), "..", "macpanel")
     r = sp.run([sys.executable, lab, "uninstall", "--level", "3"], capture_output=True, text=True, env=env)
     assert r.returncode == 1 and "wajib" in r.stderr
 

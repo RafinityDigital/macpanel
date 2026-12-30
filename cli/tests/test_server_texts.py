@@ -60,6 +60,7 @@ TERMINAL_ONLY = {
     "db.py": {"cmd_list"},
     "dbcutdrv.py": {"cmd_switch"},
     "dbrecover.py": {"cmd_recover"},
+    "dbslowlog.py": {"clear"},  # the line without --yes
     "dbslowset.py": {"show", "cmd_slow"},
     "dbswitch.py": {"cmd_rehearse"},
     "mihomo.py": {"read_stdin"},

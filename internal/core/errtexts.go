@@ -151,7 +151,7 @@ var ErrTexts = []ErrText{
 	{"err.databases.unknown_database_engine", "mesin database tidak dikenal"},
 	{"err.databases.mode_rehearse_switch", "mode harus rehearse atau switch"},
 	{"err.databases.invalid_user_name", "nama user tidak valid"},
-	{"err.databases.slow_action", "aksi: on, off, atau clear"},
+	{"err.databases.slow_action", "aksi: on, off, clear, atau clear-log (hanya mysql)"},
 	{"err.databases.slow_elsewhere", "pencatatan query lambat MariaDB diatur di kartu Query lambat"},
 	{"err.databases.too_many_uploads_short", "terlalu banyak unggahan dalam waktu dekat"},
 	{"err.databases.could_not_save", "tidak bisa menyimpan"},

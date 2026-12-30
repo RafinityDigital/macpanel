@@ -1,4 +1,4 @@
-"""`macpanel` and `lab` are one program with two names, and the short commands about MacPanel itself."""
+"""`macpanel` and `lab` are one program with two names, and the short commands about MacPanel itself. For whom `lab` still runs is in test_lab_ends.py."""
 
 import argparse
 import contextlib
@@ -40,6 +40,8 @@ def without_name(r):
 
 
 def test_both_names_are_the_same_program(two):
+    """An agent of ours can still have the old name, with any command."""
+    ours = {"XPC_SERVICE_NAME": "com.macminiops.regproxy"}
     calls = [(c, x) for c in cli.HANDLERS for x in ("--help", "--no-such-option")] + [
         ("--help",),
         ("--version",),
@@ -51,7 +53,7 @@ def test_both_names_are_the_same_program(two):
         ("app", "install", "x"),
     ]
     with ThreadPoolExecutor(8) as pool:
-        old, new = list(pool.map(lambda c: two("lab", *c), calls)), list(pool.map(lambda c: two("macpanel", *c), calls))
+        old, new = list(pool.map(lambda c: two("lab", *c, env=ours), calls)), list(pool.map(lambda c: two("macpanel", *c), calls))
     for c, a, b in zip(calls, old, new, strict=True):
         assert without_name(a) == without_name(b), c
         assert "usage: lab" not in b.stdout + b.stderr, c
@@ -80,23 +82,6 @@ def in_terminal(argv, env):
             out += part
     os.close(screen)
     return out.decode(), p.wait(60)
-
-
-def test_only_a_person_who_types_lab_is_told_about_the_new_name(tmp_path, two):
-    env = {"HOME": str(tmp_path), "MACPANEL_HOME": str(tmp_path / "MacPanel"), "PATH": os.environ["PATH"], "MACPANEL_LANG": "en"}
-    lab, new = str(tmp_path / "bin/lab"), str(tmp_path / "bin/macpanel")
-    note = "The name lab is going away. Use macpanel"
-    assert note in in_terminal([sys.executable, lab, "version"], env)[0]
-    assert "Nama lab akan dihapus" in in_terminal([sys.executable, lab, "version"], {**env, "MACPANEL_LANG": "id"})[0]
-    assert note not in in_terminal([sys.executable, new, "version"], env)[0]
-    script = f"'{sys.executable}' '{lab}' version; exit 7"
-    assert in_terminal(["/bin/bash", "-c", script], env) == ("MacPanel dev\r\n", 7), "a script in a terminal"
-    for own_group in (False, True):  # the panel (Setpgid in internal/core/runner.go) and launchd give it a process group of its own as well
-        r = two("lab", "version", start_new_session=own_group)
-        assert (r.stdout, r.stderr) == ("MacPanel dev\n", ""), "the panel and launchd: no terminal"
-    out = tmp_path / "out"
-    in_terminal(["/bin/bash", "-c", f"exec '{sys.executable}' '{lab}' version > '{out}'"], env)
-    assert out.read_text() == "MacPanel dev\n", "never in the output"
 
 
 def test_the_name_alone_is_status(monkeypatch):

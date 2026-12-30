@@ -30,6 +30,8 @@ const server: Record<string, string> = {
   "alert.task.loop.t": "Worker {name} keeps stopping",
   "alert.task.loop.d": "It stopped {n} times in the last {m} minutes. Open the log to see why.",
   "alert.task.loop.d.one": "It stopped {n} time in the last {m} minutes. Open the log to see why.",
+  "alert.task.old.t": "{name} calls a command that has ended",
+  "alert.task.old.d": "It still calls lab, the old name of the macpanel command, so that part has failed since version 1.13.0. Open Workers and cron, and change lab to macpanel.",
   "alert.task.unloaded.t": "{name} is not loaded by macOS",
   "alert.task.unloaded.d": "It does not run until it is loaded again. Open Workers and cron, then press the restart or run button.",
   "audit.act.task_read": "Worker or cron job viewed",
