@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -26,7 +27,19 @@ _CHANGES = {"os.remove": 1, "os.rmdir": 1, "os.mkdir": 1, "os.chmod": 1, "os.tru
 _real_writes = []
 
 
+def _signals_real_nginx(cmd, env):
+    """Whether this command reloads or stops the nginx that serves this Mac. Tests that need nginx start their own, with -c."""
+    cmd = [os.fsdecode(c) for c in cmd] if isinstance(cmd, (list, tuple)) else []
+    if not cmd or os.path.basename(cmd[0]) != "nginx" or "-s" not in cmd or "-c" in cmd:
+        return False
+    found = shutil.which(cmd[0], path=(env or os.environ).get("PATH"))
+    return bool(found) and os.path.realpath(found).startswith("/opt/homebrew/")
+
+
 def _refuse_real_writes(event, args):
+    if event == "subprocess.Popen" and _signals_real_nginx(args[1], args[3]):
+        _real_writes.append("nginx " + " ".join(map(str, args[1][1:])))
+        raise PermissionError("a test may not reload the real nginx: put a stand-in in front of PATH, or patch the call")
     if event == "open":
         paths = args[:1] if isinstance(args[2], int) and args[2] & _WRITE else ()
     elif event in _CHANGES:

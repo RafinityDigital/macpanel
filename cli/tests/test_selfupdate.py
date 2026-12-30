@@ -97,6 +97,8 @@ def mac(tmp_path, monkeypatch):
         c.execute("insert into jobs values(41)")
     c.close()
     write(tmp_path / "launchctl.sh", LAUNCHCTL)
+    write(tmp_path / "bin/nginx", '#!/bin/bash\necho "$*" >> "$BOX/nginx"\n')
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
     write(tmp_path / "running", "v1.0.0\n", 0o644)
 
     class H(http.server.BaseHTTPRequestHandler):
@@ -222,6 +224,7 @@ def test_a_database_that_the_old_version_cannot_read_is_put_back_too(mac):
     mac.release("v2.0.0", breaks_db="x")
     assert mac.update()["state"] == "undone", mac.log()
     is_old(mac)
+    assert (mac.tmp / "nginx").read_text() == "-t\n-s reload\n", "nginx has to load the old access lists"
     assert Path(f"{mac.db}.failed-update").read_text() == "garbage\n", "the other one is kept to look at"
 
 
