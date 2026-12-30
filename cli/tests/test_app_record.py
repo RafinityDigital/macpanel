@@ -12,6 +12,8 @@ from test_site_app import state
 
 HTTPS = "https://git.contoh.example/"
 
+pytestmark = pytest.mark.macos
+
 
 @pytest.fixture
 def box(tmp_path):

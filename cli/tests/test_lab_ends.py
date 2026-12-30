@@ -98,6 +98,7 @@ def test_typed_in_a_terminal_and_in_a_script(box):
     assert code == 7 and out.startswith(EN)
 
 
+@pytest.mark.macos  # /bin/zsh
 def test_a_task_of_the_user_that_calls_it(box):
     """With the real program that runs a task (taskrun.sh). The path of `lab` is then in the words of its parent, which does not make the parent ours."""
     task = box.tmp / "home/.config/macminiops/tasks/cek.sh"

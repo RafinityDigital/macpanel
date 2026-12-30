@@ -235,7 +235,7 @@ describe("Settings: unsaved input is not lost", () => {
       const box = await enable({ secret, uri: "otpauth://x", qr: ["101", "010", "111"] });
       expect(screen.getByRole("img", { name: "Kode QR berisi kunci 2FA" }).getAttribute("viewBox")).toBe("0 0 11 11");
       expect(box.textContent).toMatch(/pindai kode ini.*Tidak bisa memindai.*CONTOH22/);
-      expect(document.activeElement).toBe(box.querySelector(".code-input"));
+      await waitFor(() => expect(document.activeElement).toBe(box.querySelector(".code-input"))); // the focus follows a moment after the dialog
       fireEvent.click(screen.getByRole("button", { name: /^Salin ?Kunci$/ }));
       await waitFor(() => expect(seen).toEqual([secret]));
       expect(JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + location.href).not.toContain(secret);

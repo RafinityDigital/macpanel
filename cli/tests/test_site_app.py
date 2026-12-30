@@ -11,6 +11,8 @@ from sitebox import Box
 
 HARD = "spasi 'kutip' \"dua\" #pagar $HOME ${HOME} \\n garis\nbaris kedua"
 
+pytestmark = pytest.mark.macos
+
 
 @pytest.fixture
 def box(tmp_path):
