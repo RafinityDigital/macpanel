@@ -1,6 +1,6 @@
 import { useServices } from "../../data";
 import { useT } from "../../i18n";
-import { NAME } from "../../pages/Installer";
+import { APP_NAME, NAME } from "../../pages/Installer";
 import { Alert, Field } from "../../ui";
 import { ENGINES, engineOff, engineOption } from "../db/engines";
 import { usePhpVersions } from "./usePhpVersions";
@@ -23,15 +23,17 @@ export interface Draft {
   skipDb: () => void;
 }
 /** `from` tells the site page where the site came from, so it can open on the next step. */
-export type Done = (name: string, db?: string, from?: "git") => void;
+export type Done = (name: string, db?: string, from?: "git" | "app") => void;
 
 export const dbNameOf = (site: string) => site.replace(/-/g, "_");
+export const dbNameOk = (site: string) => DB_NAME.test(dbNameOf(site));
 
-export function NameField({ d, long, focus }: { d: Draft; long?: boolean; focus?: boolean }) {
+/** `app`: the site also runs as a worker, whose name starts with a letter. */
+export function NameField({ d, long, app, focus, disabled }: { d: Draft; long?: boolean; app?: boolean; focus?: boolean; disabled?: boolean }) {
   const t = useT();
   return (
     <Field label={t("dev.col.name")} hint={t("dev.site.nameHint", { name: d.name || t("dev.site.nameWord") })}>
-      {(id, dd) => <input id={id} aria-describedby={dd} data-autofocus={focus || undefined} placeholder={t("dev.site.namePh")} pattern={long ? LONG_NAME : NAME} title={t(long ? "src.nameTitle" : "ops.in.siteNameTitle")} maxLength={long ? 40 : 30} value={d.name} disabled={d.created} onChange={(e) => d.setName(e.target.value.toLowerCase())} required autoComplete="off" spellCheck={false} />}
+      {(id, dd) => <input id={id} aria-describedby={dd} data-autofocus={focus || undefined} placeholder={t("dev.site.namePh")} pattern={app ? APP_NAME : long ? LONG_NAME : NAME} title={t(app ? "ops.in.appNameTitle" : long ? "src.nameTitle" : "ops.in.siteNameTitle")} maxLength={long ? 40 : 30} value={d.name} disabled={d.created || disabled} onChange={(e) => d.setName(e.target.value.toLowerCase())} required autoComplete="off" spellCheck={false} />}
     </Field>
   );
 }
@@ -60,21 +62,22 @@ export function ApacheCheck({ on, set, disabled }: { on: boolean; set: (v: boole
   );
 }
 
-export function DbField({ d, value, set }: { d: Draft; value: string; set: (v: string) => void }) {
+/** `made`: the text about a database that will be created, when it differs from the usual one; it gets {name}. */
+export function DbField({ d, value, set, disabled, made = "dev.site.dbHintOn" }: { d: Draft; value: string; set: (v: string) => void; disabled?: boolean; made?: string }) {
   const t = useT();
   const svcs = useServices().data?.services;
   const name = dbNameOf(d.name);
   return (
     <>
-      <Field label={t("dev.site.dbOpt")} hint={value ? t("dev.site.dbHintOn", { name: name || t("dev.site.nameWord") }) : t("dev.site.dbHintOff")}>
+      <Field label={t("dev.site.dbOpt")} hint={value ? t(made, { name: name || t("dev.site.nameWord") }) : t("dev.site.dbHintOff")}>
         {(id, dd) => (
-          <select id={id} aria-describedby={dd} value={value} onChange={(e) => set(e.target.value)}>
+          <select id={id} aria-describedby={dd} value={value} disabled={disabled} onChange={(e) => set(e.target.value)}>
             <option value="">{t("dev.site.noDb")}</option>
             {ENGINES.map((en) => <option key={en} value={en} disabled={!!engineOff(svcs, en)}>{engineOption(svcs, en)}</option>)}
           </select>
         )}
       </Field>
-      {value && name && !DB_NAME.test(name) && <Alert tone="warn">{t("manage.site.dbName")}</Alert>}
+      {value && name && !dbNameOk(d.name) && <Alert tone="warn">{t("manage.site.dbName")}</Alert>}
     </>
   );
 }
@@ -82,7 +85,7 @@ export function DbField({ d, value, set }: { d: Draft; value: string; set: (v: s
 /** The error, then Cancel and Create. `db` is the chosen engine: once the site exists, the main button only makes the database. */
 export function Actions({ d, db = "", ready }: { d: Draft; db?: string; ready: boolean }) {
   const t = useT();
-  const dbBad = db !== "" && d.name !== "" && !DB_NAME.test(dbNameOf(d.name));
+  const dbBad = db !== "" && d.name !== "" && !dbNameOk(d.name);
   return (
     <>
       {d.err && <Alert>{d.err}</Alert>}

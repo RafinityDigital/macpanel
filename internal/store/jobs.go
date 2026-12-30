@@ -214,7 +214,7 @@ func FailReason(out string) string {
 	for _, l := range strings.Split(ansiRE.ReplaceAllString(out, ""), "\n") {
 		l = strings.TrimSpace(l)
 		switch {
-		case l == "":
+		case l == "", strings.HasPrefix(l, "LANJUT: "): // for the UI: the folder that the next step is about
 			continue
 		case reasonLab.MatchString(l):
 			lab = l

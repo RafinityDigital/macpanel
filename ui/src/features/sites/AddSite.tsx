@@ -3,9 +3,10 @@ import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, ConfirmDialog, Field, Modal } from "../../ui";
 import { jobFail } from "../php/reason";
+import { AppSetup } from "./AppSetup";
 import { ExistingFolder, FromGit } from "./SiteSources";
 import { Actions, ApacheCheck, DbField, NameField, PhpField, dbNameOf, type Done, type Draft } from "./siteFields";
-import { finished, type KeptFolder } from "./source";
+import { finished, siteNameFrom, type KeptFolder } from "./source";
 import { useNoPhp, usePhpPreferred } from "./usePhpVersions";
 
 const SOURCES = ["new", "folder", "git", "port"] as const;
@@ -66,6 +67,9 @@ function OnPort({ d }: { d: Draft }) {
 export function AddSite({ onClose, onDone, onInstall }: { onClose: () => void; onDone: Done; onInstall?: () => void }) {
   const t = useT();
   const [source, setSource] = useState<(typeof SOURCES)[number]>("new");
+  // The folder that the second step is about; "" = still choosing where the code comes from. Coming back from it, `folder` is selected again.
+  const [app, setApp] = useState("");
+  const [folder, setFolder] = useState("");
   const [name, setName] = useState("");
   const [created, setCreated] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,6 +93,16 @@ export function AddSite({ onClose, onDone, onInstall }: { onClose: () => void; o
     }
   };
   const d: Draft = { name, setName, created, busy, err, create, close: onClose, skipDb: () => onDone(name) };
+  const toFolder = (f: string) => {
+    setSource("folder");
+    setFolder(f);
+    setErr("");
+  };
+  const toApp = (f: string) => {
+    toFolder(f);
+    if (!name) setName(siteNameFrom(f)); // a path that was typed by hand
+    setApp(f);
+  };
   const quick = onInstall && (
     <p className="small muted site-quick">
       {t("src.quick")} <button type="button" className="linklike" onClick={onInstall}>{t("dev.sl.quick")}</button>.
@@ -96,18 +110,22 @@ export function AddSite({ onClose, onDone, onInstall }: { onClose: () => void; o
   );
   return (
     <>
-      <Modal title={t("dev.site.add")} onClose={created ? () => onDone(name) : onClose}>
-        <div className="stack">
-          <div className="seg seg-kinds seg-src" role="group" aria-label={t("src.aria")}>
-            {SOURCES.map((s) => (
-              <button key={s} type="button" className={`seg-btn ${source === s ? "on" : ""}`} aria-pressed={source === s} disabled={created || busy} onClick={() => { setSource(s); setErr(""); }}>{t(`src.${s}`)}</button>
-            ))}
+      <Modal title={t(app ? "src.app.title" : "dev.site.add")} onClose={created ? () => onDone(name) : onClose}>
+        {app ? (
+          <AppSetup d={d} folder={app} onBack={() => setApp("")} onDone={onDone} />
+        ) : (
+          <div className="stack">
+            <div className="seg seg-kinds seg-src" role="group" aria-label={t("src.aria")}>
+              {SOURCES.map((s) => (
+                <button key={s} type="button" className={`seg-btn ${source === s ? "on" : ""}`} aria-pressed={source === s} disabled={created || busy} onClick={() => { setSource(s); setFolder(""); setErr(""); }}>{t(`src.${s}`)}</button>
+              ))}
+            </div>
+            {source === "new" && <NewFolder d={d} quick={quick} />}
+            {source === "folder" && <ExistingFolder d={d} start={folder} onApp={toApp} onPurge={(folder, reload) => setPurge({ folder, reload })} />}
+            {source === "git" && <FromGit d={d} onDone={onDone} onApp={toApp} onFolder={toFolder} />}
+            {source === "port" && <OnPort d={d} />}
           </div>
-          {source === "new" && <NewFolder d={d} quick={quick} />}
-          {source === "folder" && <ExistingFolder d={d} onPurge={(folder, reload) => setPurge({ folder, reload })} />}
-          {source === "git" && <FromGit d={d} onDone={onDone} />}
-          {source === "port" && <OnPort d={d} />}
-        </div>
+        )}
       </Modal>
       {/* Kept outside the dialog above: Enter in its field would otherwise submit the form behind it. */}
       {purge && (

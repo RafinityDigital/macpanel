@@ -118,13 +118,6 @@ describe("existing folder", () => {
     expect(posts[0].body).toEqual({ name: "blog", target: "/srv/www/blog", php: "8.4", wordpress: true });
   });
 
-  it("an app that runs as its own process is explained, and nothing is chosen for the user", async () => {
-    await show({ kind: "app", mode: "", root: "", roots: ["."], php: "" });
-    await pick("toko");
-    expect(screen.getByText(t("src.k.app.d"))).toBeTruthy();
-    expect(button("dev.site.create").disabled).toBe(true);
-  });
-
   it("a folder nginx cannot serve, or one that needs a PHP version that is missing, cannot be submitted and says why", async () => {
     await show({ usable: false }, { path: "baru", name: "baru", need: "^9.0", php: "" });
     await pick("toko");
@@ -235,14 +228,26 @@ describe("git repository", () => {
     expect(button("src.g.clone").disabled).toBe(false);
   });
 
-  it("code that was cloned but cannot be served yet is not cloned again; the way on is offered instead", async () => {
+  it("code whose site type is not clear is not cloned again; its folder is selected under Existing folder instead", async () => {
     onPost = () => ({ job: 1 });
     await open("src.git");
-    type(field("src.g.url"), "https://github.com/org/api.git");
+    type(field("src.g.url"), "https://github.com/org/docs.git");
     await submit();
-    await settle(0, "sebagian", "SEBAGIAN: Kodenya ada di ~/MacPanel/wwwroot/api, situsnya belum dibuat");
+    gets["/api/sites/folders"] = { folders: [folder({ path: "docs", dir: "/srv/www/docs", name: "docs", kind: "unknown", mode: "", root: "", roots: ["."], php: "" })], more: 0, replaced: [] };
+    await settle(0, "sebagian", "SEBAGIAN BERHASIL. Kodenya ada di ~/MacPanel/wwwroot/docs, situsnya belum dibuat: tidak ada index.php atau index.html yang dikenali. Tambah situs dengan sumber Folder yang ada");
     expect(screen.queryByRole("button", { name: t("src.g.clone") })).toBeNull();
-    expect(screen.getByRole("link", { name: t("src.g.toWorker") }).getAttribute("href")).toBe("#/tugas/worker");
+    await act(async () => void fireEvent.click(button("src.g.toFolder")));
+    expect(field("src.f.pick").value).toBe("docs");
+    expect(screen.getByText(t("src.k.unknown.d"))).toBeTruthy();
+    expect(posts).toHaveLength(1);
+  });
+
+  it("another address can be cloned after code whose site type is not clear", async () => {
+    onPost = () => ({ job: 1 });
+    await open("src.git");
+    type(field("src.g.url"), "https://github.com/org/docs.git");
+    await submit();
+    await settle(0, "sebagian", "SEBAGIAN BERHASIL. Kodenya ada di ~/MacPanel/wwwroot/docs, situsnya belum dibuat");
     type(field("src.g.url"), "https://github.com/org/lain.git");
     expect(button("src.g.clone").disabled).toBe(false);
   });

@@ -6,12 +6,15 @@ import { fmtBytes } from "../../lib";
 import { Alert, EmptyState, Field, State, useLoad } from "../../ui";
 import { jobFail } from "../php/reason";
 import { Fold } from "../ui/Fold";
+import { nextFolder } from "./appCheck";
 import { Actions, ApacheCheck, DbField, NameField, PhpField, type Done, type Draft } from "./siteFields";
 import { GitAccess } from "./GitAccess";
 import { finished, parseGitUrl, readFolders, servedPath, siteNameFrom, type KeptFolder } from "./source";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "./usePhpVersions";
 
 const MANUAL = "?"; // not a possible folder name in the list: "?" is refused by the server
+/** Folders that may hold an app that was not recognised as one. */
+const MAYBE_APP = ["app", "build", "static", "unknown"];
 
 /** Folders deleted together with their site are kept for a while; this is where they come back from. */
 function Kept({ rows, reload, onBack, onPurge }: { rows: KeptFolder[]; reload: () => Promise<void>; onBack: (name: string) => void; onPurge: (f: KeptFolder) => void }) {
@@ -51,19 +54,21 @@ function Kept({ rows, reload, onBack, onPurge }: { rows: KeptFolder[]; reload: (
   );
 }
 
-export function ExistingFolder({ d, onPurge }: { d: Draft; onPurge: (f: KeptFolder, reload: () => Promise<void>) => void }) {
+/** `start`: the folder that is selected first. `onApp` opens the next step, for a folder that holds an app. */
+export function ExistingFolder({ d, start = "", onApp, onPurge }: { d: Draft; start?: string; onApp: (folder: string) => void; onPurge: (f: KeptFolder, reload: () => Promise<void>) => void }) {
   const t = useT();
   const q = useLoad(readFolders);
   const preferred = usePhpPreferred();
   const noPhp = useNoPhp();
   const rows = q.data?.folders ?? [];
-  const [pick, setPick] = useState("");
-  const [typed, setTyped] = useState("");
+  const byHand = /^[~/]/.test(start); // a path instead of the name of a listed folder
+  const [pick, setPick] = useState(byHand ? MANUAL : start);
+  const [typed, setTyped] = useState(byHand ? start : "");
   // Choices that override what was recognised; cleared when another folder is chosen.
   const [over, setOver] = useState<{ mode?: string; root?: string; php?: string }>({});
   const [apache, setApache] = useState(false);
   const [db, setDb] = useState("");
-  const autoName = useRef("");
+  const autoName = useRef(siteNameFrom(start));
   const manual = pick === MANUAL || (!!q.data && rows.length === 0);
   const f = manual ? undefined : rows.find((r) => r.path === pick);
   const choose = (path: string) => {
@@ -76,14 +81,17 @@ export function ExistingFolder({ d, onPurge }: { d: Draft; onPurge: (f: KeptFold
     autoName.current = f.name;
     d.setName(f.name);
   }, [f?.path]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mode = over.mode ?? (manual ? "php" : (f?.mode ?? ""));
+  const mode = over.mode ?? (manual ? "php" : f?.kind === "app" ? "app" : (f?.mode ?? ""));
+  const app = mode === "app";
   const root = over.root ?? (f?.root || ".");
   const php = mode === "php" ? (over.php ?? (f?.php || (f?.need ? "" : preferred))) : "";
   const engine = mode === "php" ? db : "";
   const target = manual ? typed : f ? servedPath(f.dir, root) : "";
+  const project = manual ? typed : (f?.path ?? "");
   const kindNote = f && t(`src.k.${f.kind}.d`, { root: f.root });
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (app) return onApp(project);
     const body: Record<string, unknown> = { name: d.name, target };
     if (php) body.php = php;
     if (apache) body.apache = true;
@@ -117,8 +125,8 @@ export function ExistingFolder({ d, onPurge }: { d: Draft; onPurge: (f: KeptFold
         {f?.usable && <p className="small">{kindNote}</p>}
         {(manual || f?.usable) && (
           <>
-            <NameField d={d} long />
-            {f && f.roots.length > 1 && (
+            {!app && <NameField d={d} long />}
+            {!app && f && f.roots.length > 1 && (
               <Field label={t("src.f.root")} hint={t("src.f.rootHint")}>
                 {(id, dd) => (
                   <select id={id} aria-describedby={dd} value={root} disabled={d.created} onChange={(e) => setOver({ ...over, root: e.target.value })}>
@@ -133,25 +141,34 @@ export function ExistingFolder({ d, onPurge }: { d: Draft; onPurge: (f: KeptFold
                   {mode === "" && <option value="" disabled>{t("src.f.modePick")}</option>}
                   <option value="php">PHP</option>
                   <option value="statis">{t("src.new.static")}</option>
+                  {(manual || MAYBE_APP.includes(f!.kind)) && <option value="app">{t("src.f.modeApp")}</option>}
                 </select>
               )}
             </Field>
             {mode === "php" && f?.need && !php && <Alert tone="warn">{t("src.f.phpNeed", { need: f.need })} <a href="#/runtime">{t("ops.in.goRt")}</a></Alert>}
             {mode === "php" && !noPhp && (php || !f?.need) && <PhpField value={php} set={(v) => setOver({ ...over, php: v })} disabled={d.created} />}
-            {mode !== "" && <ApacheCheck on={apache} set={setApache} disabled={d.created} />}
+            {mode !== "" && !app && <ApacheCheck on={apache} set={setApache} disabled={d.created} />}
             {mode === "php" && f?.kind !== "laravel" && <DbField d={d} value={db} set={setDb} />}
             {f?.kind === "laravel" && <p className="small muted">{t("src.f.laravelNext")}</p>}
             {mode === "php" && noPhp && <Alert tone="warn">{t("manage.site.noPhp")} <a href="#/runtime">{t("ops.in.goRt")}</a></Alert>}
           </>
         )}
-        <Actions d={d} db={engine} ready={target !== "" && mode !== "" && (mode !== "php" || php !== "") && (manual || !!f?.usable)} />
+        {app ? (
+          <div className="row-end">
+            <button type="button" className="btn" onClick={d.close}>{t("common.cancel")}</button>
+            <button className="btn btn-primary" disabled={!project || !(manual || f?.usable)}>{t("src.f.next")}</button>
+          </div>
+        ) : (
+          <Actions d={d} db={engine} ready={target !== "" && mode !== "" && (mode !== "php" || php !== "") && (manual || !!f?.usable)} />
+        )}
       </form>
       {(q.data?.replaced.length ?? 0) > 0 && !d.created && <Kept rows={q.data!.replaced} reload={q.reload} onBack={choose} onPurge={(k) => onPurge(k, q.reload)} />}
     </State>
   );
 }
 
-export function FromGit({ d, onDone }: { d: Draft; onDone: Done }) {
+/** `onApp`: what was cloned is an app, and its next step can start. `onFolder`: the code is there, but its site type has to be chosen. */
+export function FromGit({ d, onDone, onApp, onFolder }: { d: Draft; onDone: Done; onApp: (folder: string) => void; onFolder: (folder: string) => void }) {
   const t = useT();
   const versions = usePhpVersions();
   const [url, setUrl] = useState("");
@@ -189,6 +206,8 @@ export function FromGit({ d, onDone }: { d: Draft; onDone: Done }) {
       const j = await finished(r.job, t("src.g.job", { name: d.name }));
       if (!alive.current) return;
       if (j.status === "ok") return onDone(d.name, "", "git");
+      const next = j.status === "sebagian" ? nextFolder(j.output) : "";
+      if (next) return onApp(next);
       setNote({ tone: j.status === "sebagian" ? "warn" : "bad", text: jobFail(j.output) });
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
@@ -226,7 +245,7 @@ export function FromGit({ d, onDone }: { d: Draft; onDone: Done }) {
       <div className="row-end">
         <button type="button" className="btn" onClick={d.close}>{busy || kept ? t("common.close") : t("common.cancel")}</button>
         {kept ? (
-          <a className="btn btn-primary" href="#/tugas/worker">{t("src.g.toWorker")}</a>
+          <button type="button" className="btn btn-primary" onClick={() => onFolder(d.name)}>{t("src.g.toFolder")}</button>
         ) : (
           <button className="btn btn-primary" disabled={busy || !d.name || !("host" in u) || (ssh && !access)}>{t(busy ? "src.g.cloning" : "src.g.clone")}</button>
         )}

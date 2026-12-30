@@ -22,6 +22,7 @@ describe("format", () => {
     const { lastLine } = await load();
     expect(lastLine("a\nb\n\n  \n")).toBe("b");
     expect(lastLine("")).toBe("");
+    expect(lastLine("SEBAGIAN BERHASIL. x\nLANJUT: api\n")).toBe("SEBAGIAN BERHASIL. x"); // the folder is for the UI, not for the reader
   });
   it("jobLabel: the translation if there is one, otherwise raw", async () => {
     const { jobLabel } = await load();

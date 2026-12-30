@@ -5,9 +5,9 @@ Setiap situs dilayani nginx dan dapat diakses di `https://<nama>.lab` dengan ser
 ## Menambah situs
 Menu **Website** lalu **Tambah situs**. Pilih dari mana kodenya datang:
 - **Folder baru**: panel membuat folder di `wwwroot` berisi satu halaman contoh. Hapus halaman itu, lalu taruh kode Anda di sana.
-- **Folder yang ada**: pilih folder di `wwwroot` yang belum menjadi situs. Jenis proyek (Laravel, WordPress, PHP, statis, atau perlu di-build), folder yang dilayani, dan versi PHP dikenali sendiri; semuanya bisa Anda ubah.
+- **Folder yang ada**: pilih folder di `wwwroot` yang belum menjadi situs. Jenis proyek (Laravel, WordPress, PHP, statis, perlu di-build, atau aplikasi), folder yang dilayani, dan versi PHP dikenali sendiri; semuanya bisa Anda ubah.
 - **Repositori Git**: panel mengklon kodenya lalu membuat situsnya. Lihat bagian berikutnya.
-- **Aplikasi di port**: memberi alamat dan HTTPS pada aplikasi yang sudah berjalan sendiri (Node, Go, Python, container).
+- **Aplikasi di port**: memberi alamat dan HTTPS pada aplikasi yang Anda jalankan sendiri di luar panel, misalnya container.
 
 Nama situs hanya huruf kecil, angka, dan tanda hubung. Nama sistem (misalnya `panel`, `db`) tidak dapat dipakai.
 
@@ -24,7 +24,7 @@ Repositori privat butuh dua hal sebelum klon pertama. Dialognya memandu keduanya
 - Panel memakai kuncinya sendiri, bukan kunci SSH akun Mac Anda. Kunci privatnya disimpan di `~/.config/macminiops/deploy` dan tidak pernah ditampilkan.
 - Klon berjalan di latar belakang, dan dihentikan bila lewat 20 menit atau 2 GB. Bila gagal, folder yang baru dibuat dibersihkan dan Anda bisa mencoba lagi dengan nama yang sama.
 - Submodule dan berkas Git LFS tidak ikut diambil. Hook di repositori tidak dijalankan.
-- Kode yang berjalan sebagai proses sendiri (misalnya Express atau Go) tetap diklon, tetapi situsnya belum dibuat. Jalankan lewat **Worker dan cron**, lalu tambah situs dengan sumber **Aplikasi di port**.
+- Bila isinya aplikasi Go, Next.js, Node, atau Python, langkah **Siapkan aplikasi** terbuka sesudah klon selesai. Lihat bagian **Aplikasi Go, Next.js, Node, dan Python yang sudah ada**. Bila dialognya sudah Anda tutup, lanjutkan dari **Tambah situs > Folder yang ada**.
 - Kode yang diklon dijalankan sebagai akun Mac Anda. Klon hanya repositori yang Anda percaya.
 
 Repositori yang Anda klon sendiri lewat Terminal tetap memakai kunci SSH akun Mac Anda. Kartu **Kunci deploy** di tab Deploy memindahkannya ke kunci milik panel, atau mengembalikannya. Kunci deploy tidak ikut backup: sesudah pasang ulang, kartu itu meminta Anda membuat kunci baru dan menempelnya lagi di repositori.
@@ -37,10 +37,35 @@ Proyek Laravel yang baru diklon atau disalin belum bisa dibuka: belum ada `.env`
 - Bila sebuah langkah gagal, perbaiki sebabnya lalu tekan lagi. Langkah yang sudah selesai tidak diulang.
 - Bila tampilannya memakai Vite, jalankan install dan build di **Langkah deploy** sesudahnya.
 
+## Aplikasi Go, Next.js, Node, dan Python yang sudah ada
+Aplikasi yang berjalan sebagai proses sendiri dipasang lewat **Tambah situs**. Pilih **Folder yang ada** lalu tekan **Lanjut**, atau klon dari **Repositori Git**. Langkah **Siapkan aplikasi** terbuka di dialog yang sama. Yang didukung: Go, Next.js, Python (FastAPI, Flask, Django), dan aplikasi Node lain seperti Express, NestJS, atau Nuxt.
+
+Panel membaca isi foldernya tanpa menjalankan apa pun, lalu mengisi dialognya. Semua isian bisa Anda ubah:
+
+| Isian | Keterangan |
+|---|---|
+| Jenis aplikasi dan versi | Versi yang bisa dipilih adalah yang terpasang di halaman **Runtime** |
+| Perintah build | Kosongkan bila aplikasinya tidak perlu di-build |
+| Perintah menjalankan | Aplikasi menerima nomor port lewat variabel `PORT`, atau tulis `{port}` di perintahnya |
+| Port | Kosong berarti dipilihkan otomatis. Isi bila aplikasinya selalu memakai port yang sama |
+| Database | Bisa dibuatkan yang baru. Kunci database yang dikenali di `.env` diisi otomatis |
+| Isian .env | Diambil dari berkas contoh, misalnya `.env.example`. **Buat acak** mengisi rahasia milik aplikasi itu sendiri, seperti `SESSION_SECRET` |
+
+Tekan **Pasang**. Panel memasang paketnya, menjalankan build, menjalankan aplikasinya sebagai worker, memeriksa bahwa aplikasinya menjawab, lalu membuat `https://<nama>.lab`. Sesudah itu situsnya sama dengan proyek dari **Pasang cepat**: tab Deploy, Cabang, dan .env berfungsi, dan menghapus situs ikut menghentikan aplikasinya.
+
+- `.env` yang sudah ada tidak ditimpa dan isinya tidak ditampilkan. Dialognya hanya menyebut kunci yang ada di berkas contoh tetapi belum ada di `.env`.
+- Isi `.env` tidak dicatat di riwayat pekerjaan maupun jejak audit.
+- Migrasi database tidak dijalankan. Bila aplikasinya membutuhkannya, jalankan di tab Deploy sesudah situsnya jadi.
+- Bila gagal, pesannya menyebut langkah yang gagal. Worker dan situs yang baru dibuat dibersihkan, tetapi kode Anda tetap ada. Perbaiki sebabnya, lalu tekan **Pasang** lagi, atau ulangi nanti dari **Folder yang ada**.
+- Perintahnya dijalankan tanpa shell, jadi tanda seperti `&&`, `|`, dan `$` tidak bisa dipakai. Tulis sebagai skrip di `package.json`, lalu isi `npm run <nama skrip>`.
+- Bila muncul peringatan bahwa aplikasinya menerima sambungan dari semua jaringan, perangkat lain di jaringan rumah bisa membukanya langsung lewat portnya. Ubah kodenya supaya mendengarkan di `127.0.0.1`.
+- Aplikasinya berjalan sebagai akun Mac Anda. Pasang hanya kode yang Anda percaya.
+- Proyek yang hanya memakai Yarn atau Bun, dan bahasa lain seperti Ruby atau Rust, belum didukung. Jalankan sendiri, lalu tambah situs dengan sumber **Aplikasi di port**.
+
 ## Pasang cepat
 Tombol **Pasang cepat** membuat proyek Laravel atau WordPress lengkap: folder, database baru, berkas `.env` atau `wp-config.php`, dan situsnya. Anda dapat memilih MariaDB atau MySQL. Bila gagal di tengah, semua yang baru dibuat dibersihkan otomatis.
 
-## Proyek Go, Python, dan Next.js
+## Proyek baru Go, Python, dan Next.js
 Di **Pasang cepat**, pilih **Go**, **Python**, atau **Next.js**. Panel membuat:
 1. Folder proyek berisi kerangka aplikasi yang langsung jalan (Go: `net/http`; Python: virtualenv `.venv` dan `app.py`; Next.js: `create-next-app` dengan TypeScript, App Router, dan pnpm).
 2. **Worker** (proses latar belakang di launchd) yang menjalankan aplikasi di `127.0.0.1` pada port yang dipilih otomatis (3100-3999) atau port yang Anda tentukan, dan hidup kembali bila mati, juga setelah Mac dimulai ulang dan Anda login.
@@ -48,9 +73,9 @@ Di **Pasang cepat**, pilih **Go**, **Python**, atau **Next.js**. Panel membuat:
 
 Versi runtime (Go, Python, Node) dapat dipilih; kosong berarti versi default dari menu **Runtime**. Aplikasi hanya mendengarkan `127.0.0.1`; satu-satunya jalur masuk adalah nginx. Bila langkah mana pun gagal (mis. build atau aplikasi tidak menjawab), folder, worker, dan situs yang baru dibuat dibersihkan otomatis.
 
-Tab **Deploy** mengenali proyek ini: Go menjalankan `go build`, Python `pip install -r requirements.txt`, Next.js install dan build dengan pnpm atau npm, lalu **Mulai ulang aplikasi (worker)** menjalankan ulang workernya. Menghapus situs ikut menghentikan dan menghapus workernya. Log aplikasi ada di menu **Worker dan cron**.
+Tab **Deploy** mengenali proyek ini, juga aplikasi yang dipasang dari folder yang ada: Go menjalankan `go build`, Python `pip install -r requirements.txt`, Next.js dan Node install dan build dengan pnpm atau npm, lalu **Mulai ulang aplikasi (worker)** menjalankan ulang workernya. Menghapus situs ikut menghentikan dan menghapus workernya. Log aplikasi ada di menu **Worker dan cron**.
 
-Untuk proyek yang sudah ada, buat workernya sendiri di **Worker dan cron**, lalu **Tambah situs** dengan sumber **Aplikasi di port**.
+Untuk proyek yang sudah ada, lihat **Aplikasi Go, Next.js, Node, dan Python yang sudah ada** di atas.
 
 ## Domain lokal (akhiran situs)
 
@@ -112,7 +137,7 @@ Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 - **Aplikasi** adalah berkas terbaru di `storage/logs` (Laravel) atau `wp-content/debug.log` (WordPress, bila `WP_DEBUG_LOG` menyala). Folder log yang berupa symlink ke luar folder proyek tidak dibuka.
 - **PHP** memuat error PHP milik situs itu dari log versi PHP yang dipakainya.
 
-Log aplikasi dan PHP hanya terbuka untuk admin dan operator situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Python, dan Next.js, lognya ada di **Worker dan cron**.
+Log aplikasi dan PHP hanya terbuka untuk admin dan operator situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Next.js, Node, dan Python, lognya ada di **Worker dan cron**.
 
 Tab **Antrean** muncul untuk situs Laravel:
 - **Job gagal** menampilkan nama job, alasannya, dan kapan gagal, tanpa membuka isi datanya. **Coba lagi** memasukkannya kembali ke antrean, **Hapus** membuangnya dari daftar. Job yang mengirim email atau pembayaran bisa mengirimnya dua kali, jadi baca alasannya dulu.

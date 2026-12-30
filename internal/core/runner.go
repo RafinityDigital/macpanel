@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,7 +83,7 @@ func (a *App) RunLab(args []string, stdin string) Result {
 }
 
 func (a *App) RunLabTimeout(args []string, stdin string, timeout time.Duration) Result {
-	return a.runLab(args, stdin, timeout, nil)
+	return a.runLab(args, stdin, timeout, nil, nil)
 }
 
 // StopGrace: the time lab gets to clean up after itself once its time limit has run out (deleting the folder, database, and worker it has just created).
@@ -144,8 +145,20 @@ func scrubValues(v any) any {
 	return v
 }
 
-// runLab: onTick (optional) is called every 2 seconds with the output so far (already scrubbed) while the command runs.
-func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick func(string)) Result {
+// Hide masks texts that are known to be secret, on top of the shapes that Scrub recognizes. The longest goes first, so that nothing is left of a text that
+// contains another one.
+func Hide(s string, secrets []string) string {
+	for _, x := range slices.SortedStableFunc(slices.Values(secrets), func(x, y string) int { return len(y) - len(x) }) {
+		if x != "" {
+			s = strings.ReplaceAll(s, x, "[disamarkan]")
+		}
+	}
+	return s
+}
+
+// runLab: onTick (optional) is called every 2 seconds with the output so far (already scrubbed) while the command runs. hide: texts that must not be in the
+// result or the progress (Hide).
+func (a *App) runLab(args []string, stdin string, timeout time.Duration, hide []string, onTick func(string)) Result {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := a.labCmd(ctx, args, stdin)
@@ -166,9 +179,13 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 				case <-done:
 					return
 				case <-tk.C:
-					if cur := buf.String(); len(cur) != seen {
+					cur := buf.String()
+					if len(hide) > 0 { // half a secret at the end would not be recognized yet
+						cur = cur[:strings.LastIndexByte(cur, '\n')+1]
+					}
+					if len(cur) != seen {
 						seen = len(cur)
-						onTick(Scrub(cur))
+						onTick(Scrub(Hide(cur, hide)))
 					}
 				}
 			}
@@ -178,7 +195,7 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 	if ctx.Err() != nil && cmd.Process != nil {
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // the rest of the process group, including children that ignore SIGTERM
 	}
-	res := Result{Out: Scrub(buf.String())}
+	res := Result{Out: Scrub(Hide(buf.String(), hide))}
 	var ee *exec.ExitError
 	switch {
 	case ctx.Err() == context.DeadlineExceeded:
@@ -359,7 +376,7 @@ func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []st
 // StartAsyncThen = StartAsync with after (optional), which is called after lab has finished and BEFORE the job is marked as done, e.g. to drop a read cache so
 // that a UI that reloads as soon as the job is done gets new data.
 func (a *App) StartAsyncThen(ss *store.Session, ip, action, detail string, args []string, stdin string, after func()) int64 {
-	return a.startAsync(ss, ip, action, detail, args, stdin, a.LongTimeout, after)
+	return a.startAsync(ss, ip, action, detail, args, stdin, a.LongTimeout, nil, after)
 }
 
 // CutoverLimit: changing the database version and moving the Docker data. Past the limit, lab gets SIGKILL and its automatic restore does not run.
@@ -370,10 +387,16 @@ const InstallLimit = time.Hour
 
 // StartAsyncLimit = StartAsync with its own time limit, for actions that legitimately run longer than LongTimeout.
 func (a *App) StartAsyncLimit(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration) int64 {
-	return a.startAsync(ss, ip, action, detail, args, stdin, limit, nil)
+	return a.startAsync(ss, ip, action, detail, args, stdin, limit, nil, nil)
 }
 
-func (a *App) startAsync(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration, after func()) int64 {
+// StartAsyncHiding = StartAsync for a command that receives secrets through stdin. A build or an app may print them, and the output of a job is kept: every
+// text in hide is masked before it is stored.
+func (a *App) StartAsyncHiding(ss *store.Session, ip, action, detail string, args []string, stdin string, hide []string) int64 {
+	return a.startAsync(ss, ip, action, detail, args, stdin, a.LongTimeout, hide, nil)
+}
+
+func (a *App) startAsync(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration, hide []string, after func()) int64 {
 	// Long actions share one lock: one that comes later really waits in the queue, so its status is "antre" until it gets the lock.
 	id := a.Store.AddJob(ss.User, action+" "+detail, store.JobQueued, "", 0, a.Now())
 	a.Store.Audit(ss.User, action, detail+" -> mulai", ip, a.Now())
@@ -383,7 +406,7 @@ func (a *App) startAsync(ss *store.Session, ip, action, detail string, args []st
 		defer a.BG.Done()
 		a.Mu.Lock()
 		a.Store.MarkJobStarted(id, a.Now())
-		res := a.runLab(args, stdin, limit, func(s string) { a.Store.SetJobProgress(id, store.CompactProgress(s)) })
+		res := a.runLab(args, stdin, limit, hide, func(s string) { a.Store.SetJobProgress(id, store.CompactProgress(s)) })
 		a.MutGen.Add(1)
 		a.Mu.Unlock()
 		if after != nil {

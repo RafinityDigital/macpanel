@@ -151,9 +151,9 @@ Every site is served by nginx and reachable at `https://<name>.lab` with a local
 ## Adding a site
 Open the **Websites** menu, then **Add site**. Choose where the code comes from:
 - **New folder**: the panel creates a folder in `wwwroot` with one sample page. Delete that page, then put your code there.
-- **Existing folder**: choose a folder in `wwwroot` that is not a site yet. The project type (Laravel, WordPress, PHP, static, or needs a build), the served folder, and the PHP version are recognised for you; you can change all of them.
+- **Existing folder**: choose a folder in `wwwroot` that is not a site yet. The project type (Laravel, WordPress, PHP, static, needs a build, or an app), the served folder, and the PHP version are recognised for you; you can change all of them.
 - **Git repository**: the panel clones the code, then creates the site. See the next section.
-- **App on a port**: gives an address and HTTPS to an app that already runs by itself (Node, Go, Python, container).
+- **App on a port**: gives an address and HTTPS to an app that you run yourself outside the panel, such as a container.
 
 Site names may contain only lowercase letters, digits, and hyphens. System names (for example `panel`, `db`) cannot be used.
 
@@ -170,7 +170,7 @@ A private repository needs two things before the first clone. The dialog walks y
 - The panel uses its own key, not your Mac account's SSH key. The private half is kept in `~/.config/macminiops/deploy` and is never shown.
 - The clone runs in the background, and is stopped after 20 minutes or 2 GB. If it fails, the new folder is cleaned up and you can try again with the same name.
 - Submodules and Git LFS files are not fetched. Hooks in the repository are not run.
-- Code that runs as its own process (Express or Go, for example) is still cloned, but no site is created yet. Run it from **Workers and cron**, then add a site with **App on a port** as the source.
+- If it is a Go, Next.js, Node, or Python app, the **Set up the app** step opens once the clone is done. See **Existing Go, Next.js, Node, and Python apps**. If you have closed the dialog by then, continue from **Add site > Existing folder**.
 - Cloned code runs as your Mac account. Only clone repositories you trust.
 
 Repositories you cloned yourself in Terminal keep using your Mac account's SSH key. The **Deploy key** card on the Deploy tab moves them to the panel's key, or back. The deploy key is not in the backup: after a reinstall, the card asks you to create a new key and paste it into the repository again.
@@ -183,10 +183,35 @@ A Laravel project that was just cloned or copied cannot be opened yet: it has no
 - If a step fails, fix the cause and press the button again. Finished steps are not repeated.
 - If the pages use Vite, run install and build under **Deploy steps** afterwards.
 
+## Existing Go, Next.js, Node, and Python apps
+An app that runs as its own process is installed with **Add site**. Choose **Existing folder** and press **Continue**, or clone it from a **Git repository**. The **Set up the app** step opens in the same dialog. Supported: Go, Next.js, Python (FastAPI, Flask, Django), and other Node apps such as Express, NestJS, or Nuxt.
+
+The panel reads the folder without running anything in it, then fills in the dialog. You can change every field:
+
+| Field | Description |
+|---|---|
+| App type and version | You can choose from the versions installed on the **Runtimes** page |
+| Build command | Leave empty if the app needs no build |
+| Start command | The app gets its port number in the `PORT` variable, or write `{port}` in the command |
+| Port | Empty means it is chosen for you. Fill it in if the app always uses the same port |
+| Database | A new one can be created. The database settings that are recognized in `.env` are filled in for you |
+| .env settings | Taken from the example file, such as `.env.example`. **Generate** fills in a secret of the app itself, like `SESSION_SECRET` |
+
+Press **Install**. The panel installs the packages, runs the build, runs the app as a worker, checks that it answers, then creates `https://<name>.lab`. After that the site works like a project from **Quick install**: the Deploy, Branches, and .env tabs work, and deleting the site also stops the app.
+
+- A `.env` that already exists is not overwritten and its contents are not shown. The dialog only names the settings that are in the example file but not in `.env`.
+- The contents of `.env` are not recorded in the job history or the audit log.
+- Database migrations are not run. If the app needs them, run them on the Deploy tab once the site exists.
+- If it fails, the message names the step that failed. The new worker and site are cleaned up, but your code stays. Fix the cause and press **Install** again, or try again later from **Existing folder**.
+- The commands run without a shell, so signs like `&&`, `|`, and `$` cannot be used. Put the command in a script in `package.json`, then enter `npm run <script name>`.
+- If there is a warning that the app accepts connections from every network, other devices on your home network can open it directly on its port. Change the code so that it listens on `127.0.0.1`.
+- The app runs as your Mac account. Only install code you trust.
+- Projects that only use Yarn or Bun, and other languages such as Ruby or Rust, are not supported yet. Run them yourself, then add a site with **App on a port** as the source.
+
 ## Quick install
 The **Quick install** button creates a complete Laravel or WordPress project: folder, new database, `.env` or `wp-config.php` file, and the site. You can choose MariaDB or MySQL. If it fails midway, everything newly created is cleaned up automatically.
 
-## Go, Python, and Next.js projects
+## New Go, Python, and Next.js projects
 In **Quick install**, choose **Go**, **Python**, or **Next.js**. The panel creates:
 1. A project folder containing a working app skeleton (Go: `net/http`; Python: a `.venv` virtualenv and `app.py`; Next.js: `create-next-app` with TypeScript, App Router, and pnpm).
 2. A **worker** (a background process under launchd) that runs the app on `127.0.0.1` at an automatically chosen port (3100-3999) or a port you specify, and comes back if it dies, also after the Mac restarts and you log in.
@@ -194,9 +219,9 @@ In **Quick install**, choose **Go**, **Python**, or **Next.js**. The panel creat
 
 The runtime version (Go, Python, Node) can be chosen; leaving it empty means the default version from the **Runtimes** menu. The app listens only on `127.0.0.1`; the only way in is nginx. If any step fails (for example the build, or the app does not respond), the newly created folder, worker, and site are cleaned up automatically.
 
-The **Deploy** tab recognizes these projects: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js installs and builds with pnpm or npm, and then **Restart the app (worker)** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
+The **Deploy** tab recognizes these projects, and also apps installed from an existing folder: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js and Node install and build with pnpm or npm, and then **Restart the app (worker)** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
 
-For an existing project, create its worker yourself in **Workers and cron**, then use **Add site** with **App on a port** as the source.
+For an existing project, see **Existing Go, Next.js, Node, and Python apps** above.
 
 ## Local domain (site suffix)
 
@@ -258,7 +283,7 @@ The **Log** tab only offers the kinds that site has:
 - **App** is the newest file in `storage/logs` (Laravel), or `wp-content/debug.log` (WordPress, when `WP_DEBUG_LOG` is on). A log folder that is a symlink out of the project folder is not opened.
 - **PHP** holds that site's PHP errors from the log of the PHP version it uses.
 
-The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
+The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Next.js, Node, and Python, the log is under **Workers and cron**.
 
 The **Queue** tab is there for Laravel sites:
 - **Failed jobs** lists the name of each job, the reason, and when it failed, without opening its data. **Try again** puts it back into the queue, **Delete** drops it from the list. Jobs that send email or payments may send them twice, so read the reason first.
