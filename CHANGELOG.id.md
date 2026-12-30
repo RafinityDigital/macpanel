@@ -2,6 +2,11 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.13.1 (30 Desember 2026)
+
+### Diperbaiki
+- **Garis di bawah tab yang dipilih terpotong, dan pada zoom browser tertentu hilang.** Ini terjadi pada tab filter di halaman Aktivitas, Keamanan, WAF, Docker, Database, dan halaman lain di semua gaya, serta pada tab halaman di gaya Repo, Konsol, Terakota, dan Laut Malam.
+
 ## 1.13.0 (30 Desember 2026)
 
 ### Baru

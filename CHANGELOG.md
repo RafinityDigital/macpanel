@@ -2,6 +2,11 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.13.1 (30 December 2026)
+
+### Fixed
+- **The line under the chosen tab was cut off, and at some browser zoom levels it was gone.** This affected the filter tabs on Activity, Security, WAF, Docker, Databases, and other pages in every style, and the page tabs in the styles Repo, Konsol, Terakota, and Laut Malam.
+
 ## 1.13.0 (30 December 2026)
 
 ### New
