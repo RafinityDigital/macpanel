@@ -2,6 +2,12 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.11.1 (30 Desember 2026)
+
+### Diperbaiki
+- **Salinan uji untuk situs Go, Python, dan Next.js tidak bisa dibuat.** Pembuatannya berhenti dengan pesan "aplikasi di salinan ini tidak menjawab", karena MacPanel membuka alamat barunya sebelum nginx mengenalnya. Karena sebab yang sama, salinan jenis lain bisa menampilkan peringatan HTTP 0 padahal berfungsi.
+- Dua aplikasi yang dipasang bersamaan bisa mendapat port yang sama. Salah satunya lalu tidak berjalan, dan alamatnya menampilkan aplikasi yang lain. Ini juga terjadi di versi-versi sebelumnya.
+
 ## 1.11.0 (30 Desember 2026)
 
 ### Baru

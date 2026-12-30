@@ -1,5 +1,6 @@
 """App projects in Go, Python, and Next.js (a launchd worker + a proxy site)."""
 
+import fcntl
 import json
 import re
 import shutil
@@ -12,6 +13,7 @@ from labcli import previewrec, worker
 from labcli.core import (
     APPS_DIR,
     ENV,
+    HOME,
     MISE,
     PROTECTED,
     SITES,
@@ -26,6 +28,8 @@ from labcli.core import (
 from labcli.undo import on_failure
 
 META = ".macpanel.json"
+LOCKS = HOME / ".config/macminiops/ports"
+_held = []
 
 
 PROJ_KINDS = ("go", "python", "nextjs")
@@ -44,13 +48,26 @@ def meta_of(d):
         return None
 
 
+def claim(port):
+    """Keep a port until this command ends, or False when another command has it. An app opens its port minutes after it was chosen: packages and the build come first."""
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    f = (LOCKS / str(port)).open("w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return False
+    _held.append(f)
+    return True
+
+
 def free_port(skip=()):
     """skip: ports that are promised to something that has no site config yet."""
     used = {x for x in skip if x}
     for f in SITES.glob("*.conf*"):
         used |= {int(x) for x in re.findall(r"proxy_pass http://127\.0\.0\.1:(\d+)", f.read_text(errors="replace"))}
     for p in range(3100, 4000):
-        if p in used:
+        if p in used or not claim(p):
             continue
         s = socket.socket()
         try:
@@ -191,10 +208,13 @@ def app_project(a):
         s = socket.socket()
         try:
             s.bind(("127.0.0.1", port))
+            mine = claim(port)
         except OSError:
-            die(f"port {port} sedang dipakai")
+            mine = False
         finally:
             s.close()
+        if not mine:
+            die(f"port {port} sedang dipakai")
     build, run = project_cmds(kind, n, dest, rv, port)
 
     def undo():

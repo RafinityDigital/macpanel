@@ -30,6 +30,7 @@ AUTH = OPS / "nginx/auth"
 LOG_DIR = Path("/opt/homebrew/var/log/nginx")
 PROBE = "panel-probe"  # what the panel calls itself when it looks whether a site is up
 DAY = 86400
+NEW_SECS = 10  # until nginx knows a new address
 BIG = db.MAX_DUMP
 
 
@@ -309,6 +310,14 @@ def build(name, c, with_data):
         previewrun.fill(name, c)
 
 
+def first_answer(name):
+    """HTTP code of an address that is new. `nginx -s reload` returns while the old workers still take connections, and they refuse a name that they do not know."""
+    until = time.monotonic() + NEW_SECS
+    while not (code := deployrun.answers(name)) and time.monotonic() < until:
+        time.sleep(0.1)
+    return code
+
+
 def finish(name):
     """Packages, migrations, the box, and only then the address."""
     c = rec.need(name)
@@ -324,7 +333,7 @@ def finish(name):
     previewbox.start(name)
     print("== pasang alamat ==", flush=True)
     add_site(name, c)
-    code = deployrun.answers(name)
+    code = first_answer(name)
     if c["kind"] in previewbox.APPS and not code:
         raise Stop("aplikasi di salinan ini tidak menjawab")
     settled(name, c)

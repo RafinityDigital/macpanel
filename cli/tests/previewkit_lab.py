@@ -129,6 +129,12 @@ def answers(site):
     conf = core.SITES / f"{site}.conf"
     if not conf.exists():
         return 0
+    seen = KIT / "asked" / f"{site}-{conf.stat().st_ino}"
+    seen.parent.mkdir(exist_ok=True)
+    with open(seen, "a") as f:  # right after a reload the old workers of nginx still answer, and they do not know a new name
+        f.write(".")
+    if seen.stat().st_size < 3:
+        return 0
     try:
         return ask(previewbox.RUN / site, previewrec.folder(site) / c["root"], c)[0]
     except OSError:

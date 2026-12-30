@@ -2,6 +2,12 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.11.1 (30 December 2026)
+
+### Fixed
+- **A test copy of a Go, Python, or Next.js site could not be created.** It stopped with "aplikasi di salinan ini tidak menjawab", because MacPanel opened the new address before nginx knew it. For the same reason, a copy of another kind of site could show a warning about HTTP 0 while it worked.
+- Two apps that were installed at the same time could get the same port. One of them then did not run, and its address showed the other app. This also happened in older versions.
+
 ## 1.11.0 (30 December 2026)
 
 ### New

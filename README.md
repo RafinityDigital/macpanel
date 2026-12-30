@@ -2,6 +2,8 @@
 
 **A self-hosted web control panel for macOS: the aaPanel / cPanel experience for a Mac mini or MacBook dev server.**
 
+Introduction with a short video: [rafinitydigital.github.io/macpanel](https://rafinitydigital.github.io/macpanel/)
+
 Manage websites (nginx), multiple PHP versions and extensions, MariaDB/MySQL/PostgreSQL databases, Node/Go/Python runtimes, workers and cron (launchd), deploys, backups and monitoring from one browser UI, protected by password + TOTP and meant to be reachable only over a private network (e.g. Tailscale).
 
 > Status: used daily on one Mac mini (Apple Silicon), without an external audit. macOS only. See "Install" and "Known gaps", and [CHANGELOG.md](CHANGELOG.md).

@@ -45,6 +45,7 @@ def test_a_static_site_has_no_process(kit):
     kit.branch(work, "b", {"index.html": "dua"})
     before = kit.tree(kit.www / "toko", kit.sites)
     name = create(kit)
+    assert "PERINGATAN" not in kit.out, "nginx needs a moment before it knows a new address"
     assert kit.page(name) == (200, "dua") and kit.copy(name)["kind"] == "static" and "fastcgi_pass" not in (kit.sites / f"{name}.conf").read_text()
     assert not [x for x in kit.calls() if x.startswith("launchctl bootstrap")]
     assert "situs statis" in kit.bad("preview", "net", name, "--for", "1h")

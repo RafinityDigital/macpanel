@@ -2,6 +2,7 @@
 
 import io
 import sys
+from types import SimpleNamespace
 
 import pytest
 from labcli import dbusers, projects
@@ -22,8 +23,30 @@ def test_free_port_skips_ports_used_by_sites(tmp_path, monkeypatch):
             pass
 
     monkeypatch.setattr(projects.socket, "socket", Port)
+    monkeypatch.setattr(projects, "LOCKS", tmp_path / "ports")
+    monkeypatch.setattr(projects, "_held", [])
     assert projects.free_port() == 3102
+    assert projects.free_port() == 3104, "3102 was given to an install that has not started its app yet"
+    for f in projects._held:  # the commands that asked for them have ended
+        f.close()
     assert projects.free_port({3102, None, 0}) == 3104  # 3102 is promised to another copy, 3103 is in use
+
+
+def test_a_chosen_port_that_another_install_waits_for_is_refused(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(projects, "LOCKS", tmp_path / "ports")
+    monkeypatch.setattr(projects, "_held", [])
+    monkeypatch.setattr(projects, "APPS_DIR", tmp_path / "www")
+    monkeypatch.setattr(projects, "new_name", lambda *a, **kw: None)
+    monkeypatch.setattr(projects, "has_worker", lambda n: False)
+    monkeypatch.setattr(projects, "runtime_version", lambda kind, want: "1.27")
+    with projects.socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    assert projects.claim(port)
+    with pytest.raises(SystemExit):
+        projects.app_project(SimpleNamespace(name="api", kind="go", runtime=None, port=port))
+    assert f"port {port} sedang dipakai" in "".join(capsys.readouterr())
+    assert not (tmp_path / "www").exists()
 
 
 def test_project_commands_per_kind():
@@ -74,8 +97,6 @@ def test_generated_password_matches_policy_and_is_random():
 
 
 def test_read_pw_from_stdin(monkeypatch):
-    from types import SimpleNamespace
-
     monkeypatch.setattr(sys, "stdin", io.StringIO("SandiPilihanSendiri-9876\n"))
     assert dbusers.read_pw(SimpleNamespace(password_stdin=True)) == ("SandiPilihanSendiri-9876",) * 2
     monkeypatch.setattr(sys, "stdin", io.StringIO("pendek\n"))
