@@ -114,6 +114,82 @@ def test_the_box_reads_and_writes_only_its_own(box):
     assert (toko / ".env").read_text() == "rahasia induk"
 
 
+# Each way to put something else at a path, tried on every argument after the first two (folders to move things to). What worked is printed.
+REPLACE = """
+import os, sys
+for p in sys.argv[3:]:
+    for how, act in (('hapus', os.unlink), ('hapus folder', os.rmdir), ('pindah', lambda p: os.rename(p, sys.argv[1] + '/x')), ('pindah 2', lambda p: os.rename(p, sys.argv[2] + '/x')),
+                     ('tautan', lambda p: os.symlink('/etc/hosts', p)), ('timpa', lambda p: os.rename(sys.argv[1] + '/pengganti', p))):
+        try: act(p); print('BISA', how, p)
+        except OSError: pass
+print('selesai')
+"""
+
+
+def test_the_app_cannot_put_something_else_in_the_place_of_its_folders_logs_and_socket(box):
+    """nginx, launchd and MacPanel use these from outside the box, and would follow a link to anywhere."""
+    own, state, run = previewrec.folder(NAME), previewrec.state(NAME), previewbox.RUN / NAME
+    s = previewbox.door(NAME, "8.4")
+    logs = [state / "log" / x for x in ("serve.log", *previewbox.PHP_LOGS)]
+    here = [own, state, *(state / x for x in ("tmp", "home", "log")), run, previewbox.sock(NAME, "8.4"), *logs]
+    before = [p.lstat().st_ino for p in here]
+    for d in (own, state / "tmp", state / "home"):
+        (d / "pengganti").write_text("x")
+    for a, b in ((own, state / "tmp"), (state / "tmp", state / "home")):
+        assert python(rules(), REPLACE, a, b, *here) == "selesai"
+    assert python(previewbox.download_profile(NAME, {}), REPLACE, own, state / "tmp", own, state / "tmp") == "selesai"
+    assert [p.lstat().st_ino for p in here] == before
+    s.close()
+
+
+def test_php_can_add_to_its_logs_and_not_to_that_of_macpanel(box):
+    logs = [previewrec.state(NAME) / "log" / x for x in ("serve.log", *previewbox.PHP_LOGS)]
+    code = "import sys\nfor p in sys.argv[1:]:\n  try: open(p, 'a').write('x'); print('tulis')\n  except OSError as e: print(e.errno)"
+    assert python(rules(), code, *logs).split() == ["1", "tulis", "tulis"]
+
+
+def test_links_that_an_older_version_let_in_are_taken_away(box):
+    state, far = previewrec.state(NAME), box / "luar"
+    far.mkdir(mode=0o755)
+    (far / "penting.txt").write_text("isi penting")
+    for d in (state / "tmp", state / "home", previewbox.RUN / NAME):
+        d.rmdir()
+        d.symlink_to(far)
+    for x, link in (("serve.log", os.symlink), ("fpm.log", os.link)):
+        (state / "log" / x).unlink()
+        link(far / "penting.txt", state / "log" / x)
+    (state / "log/php.log").unlink()
+    (state / "log/php.log").mkdir()
+    previewbox.folders(NAME)
+    assert not any(p.is_symlink() for p in (state / "tmp", state / "home", previewbox.RUN / NAME, *(state / "log").iterdir()))
+    assert all(p.is_file() and p.stat().st_nlink == 1 and p.read_text() == "" for p in (state / "log").iterdir())
+    (state / "log").rename(state / "tmp/log")
+    (state / "log").symlink_to(far)
+    previewbox.folders(NAME)
+    previewbox.own_file(previewbox.log(NAME), empty=True)
+    assert not (state / "log").is_symlink() and sorted(p.name for p in far.iterdir()) == ["penting.txt"]
+    assert (far / "penting.txt").read_text() == "isi penting" and far.stat().st_mode & 0o777 == 0o755
+
+
+def test_a_log_that_is_kept_keeps_its_text(box):
+    f = previewbox.log(NAME)
+    f.write_text("baris lama\n")
+    previewbox.folders(NAME)
+    assert f.read_text() == "baris lama\n"
+    previewbox.own_file(f, empty=True)
+    assert f.read_text() == "" and f.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_socket_without_its_php_is_not_ready(box):
+    """It is there, and accepts connections, before PHP-FPM is."""
+    c = {"kind": "php", "php": "8.4"}
+    assert previewbox._listens(NAME, c) is False
+    s = previewbox.door(NAME, "8.4")
+    assert previewbox.sock(NAME, "8.4").stat().st_mode & 0o777 == 0o600 and s.get_inheritable()
+    assert previewbox._listens(NAME, c) is False
+    s.close()
+
+
 def test_a_name_with_quotes_cannot_add_rules(box, monkeypatch):
     monkeypatch.setattr(core, "HOME", box / 'a") (allow network*) ("')
     previewbox.prove(rules())

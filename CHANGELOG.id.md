@@ -2,6 +2,11 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.14.1 (30 Desember 2026)
+
+### Diperbaiki
+- **Keamanan: kode di salinan uji bisa keluar dari kurungannya.** Di salinan situs PHP, kode itu bisa membaca berkas lain milik akun Anda, dan salinan apa pun bisa membuat panel mengosongkan berkas di luar foldernya. Ini berbahaya bila sebuah cabang berisi kode jahat. Pembaruan ini menutupnya dan memulai ulang salinan yang sedang berjalan satu kali.
+
 ## 1.14.0 (30 Desember 2026)
 
 ### Baru

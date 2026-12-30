@@ -23,6 +23,7 @@ from labcli.dbusers import purge_users
 from labcli.previewbox import Unproven
 from labcli.previewenv import Refused
 from labcli.previewrun import Stop, Undo
+from labcli.setup import t
 from labcli.undo import hold_signals, stoppable
 
 PHP_KINDS = ("laravel", "wordpress", "php")
@@ -720,6 +721,23 @@ def serve(a):
     return previewbox.serve(a.name)
 
 
+def renew_old(a):
+    """After an update of MacPanel: copies that still run under older rules of the box start again. One that cannot is no reason to stop the update."""
+    try:
+        old = [n for n, c in rec.load()["copies"].items() if c.get("rules") != previewbox.RULES and previewbox.plist(n).exists()]
+    except rec.Damaged:
+        old = []
+        print(f"PERINGATAN: {rec.DAMAGED}")
+    for name in sorted(old):
+        try:
+            with deploy.only_one(name):
+                previewbox.start(name)
+        except (Unproven, OSError, ValueError, SystemExit) as e:
+            text = explain(e) or "salinan ini tidak bisa dimulai lagi"
+            rec.update(name, state="failed", error=text[:600])
+            print("PERINGATAN: " + t(f"salinan uji {name} belum dimulai lagi. Tekan Perbarui di tab Cabang", f"the test copy {name} was not started again. Press Update in the Branches tab"))
+
+
 def preview(a):
     return {
         "list": list_cmd,
@@ -734,4 +752,5 @@ def preview(a):
         "settings": settings,
         "_serve": serve,
         "_skip": skip,
+        "_renew": renew_old,
     }[a.act](a)

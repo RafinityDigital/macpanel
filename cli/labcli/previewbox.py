@@ -16,6 +16,7 @@ import shlex
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -33,6 +34,8 @@ PG_PORT = 5432
 PROBE_SECS = 10
 PHP_SECS, APP_SECS = 20, 60
 KEEP_LOG = 200_000
+PHP_LOGS = ("fpm.log", "php.log")
+RULES = 2  # of profile() and of how the app starts. A copy that runs under an older number is started again after an update of MacPanel (preview.renew)
 
 # Asking one of these to do something is a way out of the box: they do the work in another process, or hand over email. Most of them already fail without the
 # services of macOS; this makes it certain.
@@ -88,15 +91,19 @@ def _paths(kind, paths):
     return "".join(f" ({kind} {_q(p)})" for p in dict.fromkeys(map(str, paths)))
 
 
+def _fixed(folders):
+    """What is in these folders may change, but not the folders themselves: nginx, launchd and MacPanel find them by their path, and would follow a link."""
+    return f"(deny file-write-create file-write-unlink{_paths('literal', folders)})"
+
+
 def profile(name, c, opened=False):
     """The rules as macOS reads them; the last one that matches counts."""
-    own, box, run = rec.folder(name).resolve(), rec.state(name).resolve(), (RUN.resolve() / name)
+    own, box = rec.folder(name).resolve(), rec.state(name).resolve()
     home, root = core.HOME.resolve(), core.ROOT.resolve()
     tools = [(home / x).resolve() for x in (".local/share/mise/installs", ".local/share/uv/python")]  # the runtimes: programs, no settings
     hidden = (home, root, "/Users", "/Volumes", "/private/tmp", "/private/var/folders", "/opt/homebrew/var", "/opt/homebrew/etc/nginx", RUN.resolve())
-    work = (own, box / "tmp", box / "home", box / "log", run)
-    seen = (*work, *tools)
-    above = [p for d in seen for p in d.parents]
+    work, logs = (own, box / "tmp", box / "home"), [box / "log" / x for x in PHP_LOGS]
+    above = [p for d in (*work, *tools, *logs) for p in d.parents]
     port, db = int(c.get("port") or 0), db_port(c)
     out = [
         "(version 1)",
@@ -110,12 +117,14 @@ def profile(name, c, opened=False):
         f"(deny process-exec{_paths('literal', HELPERS)})",
         "(deny file-write*)",
         f'(allow file-write*{_paths("subpath", work)} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))',
+        f"(allow file-write-data{_paths('literal', logs)})",  # add to them, not put something else in their place
+        _fixed(work),
         f"(deny file-write*{_paths('subpath', [own / '.git'])})",  # git runs outside the box and does what its config says
         f"(deny file-read*{_paths('subpath', hidden)})",
         f"(allow file-read-metadata{_paths('literal', above)})",
-        f"(allow file-read*{_paths('subpath', seen)}{_paths('literal', [box / 'fpm.conf'])})",
+        f"(allow file-read*{_paths('subpath', (*work, *tools))}{_paths('literal', [box / 'fpm.conf', *logs])})",
         f"(deny file-read*{_paths('literal', [own / '.git/config'])})",  # its address can hold a token
-        f"(allow network*{_paths('subpath', work)})",  # sockets of its own, also that of its PHP-FPM
+        f"(allow network*{_paths('subpath', work)})",  # sockets of its own. The one that nginx uses is made outside (door)
     ]
     if db:
         out.append(f'(allow network-outbound (remote ip "localhost:{db}"))')
@@ -150,6 +159,7 @@ def download_profile(name, c):
         "(deny signal) (allow signal (target same-sandbox))",
         "(deny file-write*)",
         f"(allow file-write*{_paths('subpath', [own, tmp, '/dev', *((home / x).resolve() for x in CACHES), PNPM_LOCKS])})",
+        _fixed([own, tmp]),
         f"(deny file-write*{_paths('subpath', [own / '.git'])})",
         f"(deny file-read*{_paths('subpath', [root, home / '.config/macminiops'])})",
         f"(allow file-read-metadata{_paths('literal', [p for d in (own, tmp) for p in d.parents])})",
@@ -236,12 +246,40 @@ def end(name, only_open=False):
 
 
 def folders(name):
+    """What the box needs, as real folders and files. Until 1.14.0 the app of a copy could put a link in the place of some of them."""
     box = rec.state(name)
-    for d in (rec.DIR, box, box / "tmp", box / "home", box / "log", RUN, RUN / name):
+    inner = (box / "tmp", box / "home", box / "log", RUN / name)
+    for d in (rec.DIR, box, RUN, *inner):
+        if d in inner and os.path.lexists(d) and (d.is_symlink() or not d.is_dir()):
+            d.unlink()
         d.mkdir(parents=True, exist_ok=True)
         d.chmod(0o700)
+    for x in ("serve.log", *PHP_LOGS):
+        own_file(box / "log" / x)
     (box / "open").touch(mode=0o600)
     return box
+
+
+def own_file(f, empty=False):
+    """f is a file of its own afterwards: not a link, and not another name of a file elsewhere."""
+    if os.path.lexists(f):
+        st = f.lstat()
+        if stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and not empty:
+            return
+        shutil.rmtree(f) if stat.S_ISDIR(st.st_mode) else f.unlink()
+    os.close(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+
+
+def door(name, v):
+    """The socket where nginx finds the PHP of this copy. It is made here and handed over, so that what runs in the box cannot put another one in its place."""
+    p = sock(name, v)
+    p.unlink(missing_ok=True)
+    s = socket.socket(socket.AF_UNIX)
+    s.bind(str(p))
+    p.chmod(0o600)
+    s.listen(128)
+    s.set_inheritable(True)
+    return s
 
 
 def environment(name, path=()):
@@ -346,14 +384,14 @@ def serve(name):
         c = rec.load()["copies"].get(name)
         if c is None or c.get("state") == "removing":
             return 0
-        for f in (log(name), log(name).with_name("fpm.log"), log(name).with_name("php.log")):
+        folders(name)
+        for f in (log(name), *(log(name).with_name(x) for x in PHP_LOGS)):
             _trim(f)
         why = rec.not_ours(name, c)
         if why:
             raise Unproven(why)
         if c.get("dirty"):
             raise Unproven("pengaturan salinan ini belum selesai diganti; perbarui salinannya")
-        folders(name)
         end(name, only_open=True)  # left over from the time that it was open, whatever ended that
         left = rec.net_left(c)
         if not left and c.get("net_until"):
@@ -361,13 +399,17 @@ def serve(name):
         rules = profile(name, c, left != 0)
         prove(rules, left != 0)
         argv, env = program(name, c)
+        fds = ()
+        if c["kind"] not in APPS:
+            fds = (door(name, c["php"]).detach(),)
+            env = {**env, "FPM_SOCKETS": f"{sock(name, c['php'])}={fds[0]}"}  # how PHP-FPM hands its sockets to itself when it reloads
     except (Unproven, rec.Damaged, OSError, ValueError) as e:
         print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} tidak dijalankan: {e}", flush=True)
         return 75
     os.chdir(rec.folder(name))
     cmd = [SANDBOX, "-p", rules, *argv]
     if left > 0:
-        return _until(name, cmd, env, left)
+        return _until(name, cmd, env, left, fds)
     sys.stdout.flush()
     os.execve(SANDBOX, cmd, env)
 
@@ -379,13 +421,13 @@ def _still_open(name):
         return False
 
 
-def _until(name, cmd, env, left):
+def _until(name, cmd, env, left, fds=()):
     """Run the open box for as long as it may be open, then start over with the closed one. Both clocks count: the one on the wall goes on while the Mac sleeps,
     the other one cannot be put back."""
     last, told = time.monotonic() + left, []
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(s, lambda num, _: told.append(num))
-    p = subprocess.Popen(cmd, env=env)
+    p = subprocess.Popen(cmd, env=env, pass_fds=fds)
     try:
         while p.poll() is None and not told and time.monotonic() < last and _still_open(name):
             with contextlib.suppress(subprocess.TimeoutExpired):
@@ -453,7 +495,7 @@ def start(name):
     folders(name)
     if c["kind"] not in APPS:
         write_pool(name, c)
-    log(name).write_text("")
+    own_file(log(name), empty=True)
     f = plist(name)
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f".{f.name}.tmp")
@@ -465,6 +507,7 @@ def start(name):
         if r.returncode:
             raise Unproven("launchctl: " + ((r.stderr or r.stdout).strip()[:200] or "tanpa pesan"))
         _ready(name, c)
+        rec.update(name, rules=RULES)
     except BaseException:
         with contextlib.suppress(Unproven):
             forget(name)
@@ -495,15 +538,20 @@ def _reason(name):
     return (own or lines or [""])[-1][-300:]
 
 
+ASK, ANSWER = bytes([1, 9, 0, 0, 0, 0, 0, 0]), bytes([1, 10])  # FCGI_GET_VALUES and the start of its result: PHP-FPM answers it without running a script
+
+
 def _listens(name, c):
+    """Whether the app itself answers. The socket of a PHP is there before its PHP is, so a connection alone says nothing."""
     try:
         if c["kind"] in APPS:
             socket.create_connection(("127.0.0.1", c["port"]), timeout=1).close()
-        else:
-            with socket.socket(socket.AF_UNIX) as s:
-                s.settimeout(1)
-                s.connect(str(sock(name, c["php"])))
-        return True
+            return True
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(1)
+            s.connect(str(sock(name, c["php"])))
+            s.sendall(ASK)
+            return s.recv(8)[:2] == ANSWER
     except OSError:
         return False
 

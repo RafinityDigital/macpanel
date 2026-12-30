@@ -2,6 +2,11 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.14.1 (30 December 2026)
+
+### Fixed
+- **Security: the code of a test copy could get out of its closed box.** In a copy of a PHP site it could read other files of your account, and any copy could make the panel empty a file elsewhere. This mattered when a branch held harmful code. Updating closes it and starts running test copies again once.
+
 ## 1.14.0 (30 December 2026)
 
 ### New

@@ -513,6 +513,48 @@ def test_the_real_nginx_accepts_the_config(kit):
     assert text.count("client_max_body_size") == 1
 
 
+def test_an_update_starts_copies_of_older_rules_again(kit):
+    """The app of a copy keeps the rules under which it was started, so an update has to start it again. It also takes away what the older rules let in."""
+    from labcli import previewbox
+
+    kit.branch(kit.parent({"index.php": INDEX}), "b", {"index.php": NEXT})
+    name = create(kit, "b")
+    f, far, starts = kit.ops / "preview/preview.json", kit.tmp / "luar.txt", lambda: sum(x.startswith("launchctl bootstrap") for x in kit.calls())
+    assert kit.copy(name)["rules"] == previewbox.RULES
+    first = starts()
+    kit.ok("preview", "_renew")
+    assert starts() == first, "a copy that has the rules of now is left alone"
+
+    def older():
+        d = kit.record()
+        del d["copies"][name]["rules"]
+        f.write_text(json.dumps(d))
+
+    older()
+    far.write_text("isi penting")
+    log = kit.ops / "preview" / name / "log/serve.log"
+    log.unlink()
+    log.symlink_to(far)
+    kit.ok("preview", "_renew")
+    assert starts() == first + 1 and kit.copy(name)["rules"] == previewbox.RULES
+    assert kit.page(name) == (200, "versi cabang")
+    assert far.read_text() == "isi penting" and not log.is_symlink()
+
+    older()
+    (kit.tmp / "launchctl-fail").touch()
+    kit.ok("preview", "_renew")
+    assert f"PERINGATAN: salinan uji {name} belum dimulai lagi" in kit.out
+    assert kit.copy(name)["state"] == "failed" and "rules" not in kit.copy(name)
+
+
+def test_the_code_of_a_copy_cannot_take_its_own_socket_away(kit):
+    s = kit.tmp / "r/toko-b/php-fpm-dev-8.4.sock"
+    kit.branch(kit.parent({"index.php": INDEX}), "b", {"index.php": f"<?php echo json_encode([@unlink('{s}'), @symlink('/etc/hosts', '{s}')]);"})
+    assert create(kit, "b") == "toko-b" and s.is_socket()
+    assert kit.page("toko-b") == (200, "[false,false]") == kit.page("toko-b")
+    assert s.is_socket()
+
+
 def test_a_new_php_starts_only_its_own_copies(monkeypatch, tmp_path):
     from labcli import previewbox, previewrec
 

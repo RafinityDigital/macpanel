@@ -32,7 +32,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd, menubar, oldname, phpdefault, pkglock, preflight, public, undo, waf, worker
+from labcli import backup, backupcatch, dbver, launchd, menubar, oldname, phpdefault, pkglock, preflight, previewrec, public, undo, waf, worker
 from labcli import dbswitch as sw
 from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROG, PROTECTED, ROOT, SITES, UID, link_command, phps, sh, stream, tld
 from labcli.core import formula as php_formula
@@ -346,6 +346,8 @@ def upgrade():
             "PERINGATAN: "
             + t(f"alamat publik yang terbuka belum diperbarui (ulangi: macpanel nginx reload): {why}", f"the open public addresses were not updated (try again: macpanel nginx reload): {why}")
         )
+    if previewrec.file().exists():
+        stream([LABBIN, "preview", "_renew"])  # a command of its own: preview.py needs this module
     done = worker.record_all()
     if done:
         print("  " + t(f"riwayat dicatat untuk cron: {', '.join(done)}", f"history is now kept for cron jobs: {', '.join(done)}"))

@@ -238,3 +238,17 @@ def test_a_release_reloads_the_schedules(monkeypatch, tmp_path):
     monkeypatch.setattr(S.backup, "BK_PLIST", tmp_path / "tidak-ada")
     S.upgrade()
     assert done.index("jobs_via_panel") < done.index("refresh_panel_jobs")
+
+
+def test_a_release_starts_test_copies_of_older_rules_again(monkeypatch, tmp_path):
+    ran = []
+    for name in ("panel_site", "jobs_via_panel", "refresh_panel_jobs"):
+        monkeypatch.setattr(S, name, lambda: None)
+    monkeypatch.setattr(S.backup, "BK_PLIST", tmp_path / "tidak-ada")
+    monkeypatch.setattr(S, "stream", lambda cmd, **kw: ran.append(cmd[1:]))
+    monkeypatch.setattr(S.previewrec, "DIR", tmp_path)
+    S.upgrade()
+    assert ["preview", "_renew"] not in ran, "nobody has made a copy here"
+    (tmp_path / "preview.json").write_text("{}")
+    S.upgrade()
+    assert ran.count(["preview", "_renew"]) == 1

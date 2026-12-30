@@ -261,6 +261,7 @@ def reg_preview(top):
     q.add_argument("--steps", help="langkah sesudah kode diambil, dipisah koma")
     s.add_parser("_serve").add_argument("name")  # started by launchd
     s.add_parser("_skip").add_argument("what", choices=["paths", *ENGINES])  # asked by backup.sh
+    s.add_parser("_renew")  # asked by `setup upgrade`
 
 
 def reg_worker(top):
