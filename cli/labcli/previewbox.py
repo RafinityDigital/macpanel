@@ -103,7 +103,7 @@ def profile(name, c, opened=False):
     tools = [(home / x).resolve() for x in (".local/share/mise/installs", ".local/share/uv/python")]  # the runtimes: programs, no settings
     hidden = (home, root, "/Users", "/Volumes", "/private/tmp", "/private/var/folders", "/opt/homebrew/var", "/opt/homebrew/etc/nginx", RUN.resolve())
     work, logs = (own, box / "tmp", box / "home"), [box / "log" / x for x in PHP_LOGS]
-    above = [p for d in (*work, *tools, *logs) for p in d.parents]
+    above = [p for d in (*work, *tools, *logs) for p in d.parents] + [box / "log/serve.log"]  # Node ends at once when it may not ask what its output is
     port, db = int(c.get("port") or 0), db_port(c)
     out = [
         "(version 1)",

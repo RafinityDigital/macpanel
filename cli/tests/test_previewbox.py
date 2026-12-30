@@ -148,6 +148,15 @@ def test_php_can_add_to_its_logs_and_not_to_that_of_macpanel(box):
     assert python(rules(), code, *logs).split() == ["1", "tulis", "tulis"]
 
 
+def test_an_app_can_ask_what_its_output_is_and_not_read_it(box):
+    """Its output goes to a log that it may not open. Node calls fstat on it and aborts when that is refused."""
+    f = previewbox.log(NAME)
+    with f.open("a") as out:
+        code = "import os, sys\nos.fstat(1)\ntry: open(sys.argv[1]); print('baca')\nexcept OSError as e: print(e.errno)"
+        r = subprocess.run([previewbox.SANDBOX, "-p", rules(), "/usr/bin/python3", "-I", "-c", code, str(f)], stdout=out, stderr=subprocess.DEVNULL, timeout=30)
+    assert (r.returncode, f.read_text()) == (0, "1\n")
+
+
 def test_links_that_an_older_version_let_in_are_taken_away(box):
     state, far = previewrec.state(NAME), box / "luar"
     far.mkdir(mode=0o755)
