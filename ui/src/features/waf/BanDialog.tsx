@@ -48,7 +48,7 @@ export function BanDialog({ ban, act, onClose }: { ban: Ban; act: Act; onClose: 
           </State>
         </section>
         {WAYS.map((w) => (
-          <div key={w.then} className="set-row user-part">
+          <div key={w.then} className="set-row part">
             <p className="small muted">{t(w.desc)}</p>
             <button type="button" className={w.cls} disabled={busy} onClick={() => void go(w.then, t(w.done, { ip: ban.ip }))}>{t(w.label)}</button>
           </div>

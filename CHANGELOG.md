@@ -17,6 +17,7 @@ What changed for people who use the panel, newest version first.
 ### Changed
 - A temporary address that Cloudflare has not announced yet is shown as **Waiting for Cloudflare**, which can take a few minutes. Its time limit starts once the address opens.
 - Slow queries tell a refused password from missing privileges. For PostgreSQL the panel can grant them.
+- The **Public** tab of a site has a card each for checking, opening, and settings, in that order. Settings that share a card, here and on other pages, are kept apart by a line.
 
 ### Fixed
 - When the administrator password of a database was changed, or MySQL or MariaDB moved to another version, other programs on this Mac could see the new password for a moment in the list of processes.

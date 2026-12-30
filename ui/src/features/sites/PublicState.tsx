@@ -21,8 +21,10 @@ export function TempWait({ url, since, forever }: { url: string; since: number; 
         </div>
         <div><dt>{t("pub.row.limit")}</dt><dd>{t(forever ? "pub.forever" : "guard.wait.limit")}</dd></div>
       </dl>
-      <p>{t(min >= USUAL ? "guard.wait.long" : "guard.wait.why")}</p>
-      <p className="small muted">{t("guard.wait.keep")}</p>
+      <div className="stack-tight">
+        <p>{t(min >= USUAL ? "guard.wait.long" : "guard.wait.why")}</p>
+        <p className="small muted">{t("guard.wait.keep")}</p>
+      </div>
     </>
   );
 }

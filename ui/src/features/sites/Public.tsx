@@ -51,7 +51,7 @@ function HttpsSwitch({ name, on, forced, busy, onSet }: { name: string; on: bool
   const t = useT();
   const [ask, setAsk] = useState(false);
   return (
-    <div className="set-row">
+    <div className="set-row part">
       <div>
         <h3 id="pub-https" className="h3">{t("pub.https")}</h3>
         <p id="pub-https-d" className="small muted">{t(forced ? "guard.pub.https" : on ? "pub.https.d" : "pub.https.offD")}</p>
@@ -86,7 +86,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
   const [next, setNext] = useState(""); // the new time limit of an open tunnel, "" = not chosen
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string; /** a switch in the settings card answers there, not in the card above it */ set?: boolean } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
   const [copied, setCopied] = useState(false);
   const ttl = picked ?? (data?.ttl_default || 120); // never "no limit" unless somebody picks it
@@ -106,18 +106,19 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
     return () => window.clearInterval(id);
   }, [active, reload]);
   const act = async (path: string, body: object, ok: string) => {
+    const set = path === "https" || path === "auth";
     setBusy(true);
     setMsg(null);
     try {
       await post(`/api/sites/${name}/public/${path}`, body);
-      setMsg({ tone: "ok", text: ok });
-      if (path !== "https" && path !== "auth") { // a switch says nothing about what was filled in below it
+      setMsg({ tone: "ok", text: ok, set });
+      if (!set) { // a switch says nothing about what was filled in to open the site
         setAck(false);
         setNext("");
       }
       reload();
     } catch (x) {
-      setMsg({ tone: "bad", text: errText(x) });
+      setMsg({ tone: "bad", text: errText(x), set });
     } finally {
       setBusy(false);
     }
@@ -132,115 +133,123 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
       })
       .catch(() => setMsg({ tone: "bad", text: t("manage.copyFail") }));
   };
+  const note = msg && <Alert tone={msg.tone}>{msg.text}</Alert>;
   return (
-    <Card title={t("pub.title")}>
-      <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
-        {data && !data.installed && (
-          <EmptyState kind="off" compact icon={Globe} title={t("pub.notInstalled")} desc={t("manage.pub.off.d")} action={{ label: t("pub.openApps"), href: "#/aplikasi/cloudflared" }} />
-        )}
-        {data?.installed && cut && <AllCut />}
-        {data?.installed && !cut && data.tunnel?.kind === "fixed" && (
-          <FixedOpen url={data.tunnel.url} active={data.tunnel.active && reach !== false} busy={busy} note={<OpenNote maint={maint} locked={locked} open={t("pub.fx.warnActive")} />} onClose={() => void act("off", {}, t("pub.closed"))} />
-        )}
-        {data?.installed && !cut && data.tunnel && data.tunnel.kind !== "fixed" && (
-          <>
-            {(!waiting || maint) && <OpenNote maint={maint} locked={locked} open={t("pub.warnActive")} />}
-            {waiting ? (
-              <TempWait url={data.tunnel.url} since={data.tunnel.wait_since ?? 0} forever={!!data.tunnel.forever} />
-            ) : (
-              <dl className="kv pub-kv">
-                <div>
-                  <dt>{t("pub.address")}</dt>
-                  <dd className="mono">
-                    {data.tunnel.url ? <a className="row-link wrap-any" href={data.tunnel.url} target="_blank" rel="noopener noreferrer">{data.tunnel.url}</a> : t("pub.waiting")}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("pub.remaining")}</dt>
-                  <dd className="row">
-                    <Chip tone="warn">{t("pub.public")}</Chip>
-                    <span>{data.tunnel.forever ? t("pub.forever") : left(data.tunnel.seconds_left, t)}</span>
-                  </dd>
-                </div>
-              </dl>
-            )}
-            {!data.tunnel.url && <p className="small muted">{t("pub.connecting")}</p>}
-            {data.tunnel.url && reach === null && <p className="small muted">{t("guard.wait.unknown")}</p>}
-            {waiting ? null : data.tunnel.adjustable ? (
-              <>
-                <div className="pub-time">
-                  <Field label={t("pub.change")}>
-                    {(id) => (
-                      <select id={id} aria-describedby="pub-change-d" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)}>
-                        <option value="" disabled>{t("pub.pick")}</option>
-                        <Times info={data} />
-                      </select>
-                    )}
-                  </Field>
-                  <button type="button" className="btn" disabled={busy || next === ""} onClick={() => act("time", timeBody(Number(next)), t("pub.changed"))}>{t("pub.apply")}</button>
-                </div>
-                <p id="pub-change-d" className="small muted">{t(next === String(FOREVER) ? "pub.foreverHint" : "pub.changeHint")}</p>
-              </>
-            ) : (
-              data.tunnel.active && data.tunnel.url && <p className="small muted">{t("pub.old")}</p>
-            )}
-            <div className="row">
-              {data.tunnel.url && (
-                <button data-read type="button" className="btn" onClick={() => copy(data.tunnel!.url)}>
-                  {copied ? t("pub.copied") : t("pub.copy")}
+    <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
+      {closed && <PublicCheck name={name} tabs={tabs} again={String(data.auth?.on)} />}
+      {data && (
+        <Card title={t("pub.title")}>
+          {!data.installed && (
+            <EmptyState kind="off" compact icon={Globe} title={t("pub.notInstalled")} desc={t("manage.pub.off.d")} action={{ label: t("pub.openApps"), href: "#/aplikasi/cloudflared" }} />
+          )}
+          {data.installed && cut && <AllCut />}
+          {data.installed && !cut && data.tunnel?.kind === "fixed" && (
+            <FixedOpen url={data.tunnel.url} active={data.tunnel.active && reach !== false} busy={busy} note={<OpenNote maint={maint} locked={locked} open={t("pub.fx.warnActive")} />} onClose={() => void act("off", {}, t("pub.closed"))} />
+          )}
+          {data.installed && !cut && data.tunnel && data.tunnel.kind !== "fixed" && (
+            <>
+              {(!waiting || maint) && <OpenNote maint={maint} locked={locked} open={t("pub.warnActive")} />}
+              {waiting ? (
+                <TempWait url={data.tunnel.url} since={data.tunnel.wait_since ?? 0} forever={!!data.tunnel.forever} />
+              ) : (
+                <dl className="kv pub-kv">
+                  <div>
+                    <dt>{t("pub.address")}</dt>
+                    <dd className="mono">
+                      {data.tunnel.url ? <a className="row-link wrap-any" href={data.tunnel.url} target="_blank" rel="noopener noreferrer">{data.tunnel.url}</a> : t("pub.waiting")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("pub.remaining")}</dt>
+                    <dd className="row">
+                      <Chip tone="warn">{t("pub.public")}</Chip>
+                      <span>{data.tunnel.forever ? t("pub.forever") : left(data.tunnel.seconds_left, t)}</span>
+                    </dd>
+                  </div>
+                </dl>
+              )}
+              {!data.tunnel.url && <p className="small muted">{t("pub.connecting")}</p>}
+              {data.tunnel.url && reach === null && <p className="small muted">{t("guard.wait.unknown")}</p>}
+              {waiting ? null : data.tunnel.adjustable ? (
+                <>
+                  <div className="pub-time">
+                    <Field label={t("pub.change")}>
+                      {(id) => (
+                        <select id={id} aria-describedby="pub-change-d" value={next} disabled={busy} onChange={(e) => setNext(e.target.value)}>
+                          <option value="" disabled>{t("pub.pick")}</option>
+                          <Times info={data} />
+                        </select>
+                      )}
+                    </Field>
+                    <button type="button" className="btn" disabled={busy || next === ""} onClick={() => act("time", timeBody(Number(next)), t("pub.changed"))}>{t("pub.apply")}</button>
+                  </div>
+                  <p id="pub-change-d" className="small muted">{t(next === String(FOREVER) ? "pub.foreverHint" : "pub.changeHint")}</p>
+                </>
+              ) : (
+                data.tunnel.active && data.tunnel.url && <p className="small muted">{t("pub.old")}</p>
+              )}
+              <div className="row">
+                {data.tunnel.url && (
+                  <button data-read type="button" className="btn" onClick={() => copy(data.tunnel!.url)}>
+                    {copied ? t("pub.copied") : t("pub.copy")}
+                  </button>
+                )}
+                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act("off", {}, t("pub.closed"))}>
+                  {busy ? t("common.processing") : t("pub.close")}
                 </button>
-              )}
-              <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act("off", {}, t("pub.closed"))}>
-                {busy ? t("common.processing") : t("pub.close")}
-              </button>
-            </div>
-          </>
-        )}
-        {data?.installed && data.https !== undefined && (
-          <HttpsSwitch name={name} on={data.https || !!data.auth?.on} forced={!!data.auth?.on} busy={busy} onSet={(on) => void act("https", { on }, t(on ? "pub.https.on" : "pub.https.off"))} />
-        )}
-        {data?.installed && data.auth && (
-          <PublicAuth name={name} auth={data.auth} open={active && !cut} busy={busy} onSet={(on) => void act("auth", { on }, t(on ? "guard.pa.nowOn" : "guard.pa.nowOff"))} onReload={reload} />
-        )}
-        {closed && maint && <OpenNote maint locked={locked} open="" />}
-        {closed && <PublicCheck name={name} tabs={tabs} again={String(data.auth?.on)} />}
-        {closed && data.real_data && <Alert tone="warn">{t("pub.realData", { host: hostOf(data.real_data) })}</Alert>}
-        {closed && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
-        {closed && kind === "fixed" && (
-          <FixedForm name={name} info={data} locked={locked} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true, ...real }, t("pub.fx.opened"))} />
-        )}
-        {closed && kind === "temp" && (
-          <>
-            <p className="small muted">{t("pub.intro")}</p>
-            <ul className="pub-list small muted">
-              <li>{t("pub.pt1")}</li>
-              <li>{t(locked ? "guard.pub.locked" : "pub.pt2")}</li>
-              <li>{t("pub.pt3")}</li>
-            </ul>
-            <Field label={t("pub.ttl")} hint={t(ttl === FOREVER ? "pub.foreverHint" : "pub.ttlHint")}>
-              {(id, dd) => (
-                <select id={id} aria-describedby={dd} value={ttl} onChange={(e) => setTtl(Number(e.target.value))}>
-                  <Times info={data} />
-                </select>
-              )}
-            </Field>
-            <label className="check">
-              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
-              {ackText(data, t)}
-            </label>
-            <div>
-              <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true, ...real }, t("pub.opened"))}>
-                {busy ? t("pub.starting") : t("pub.open")}
-              </button>
-            </div>
-          </>
-        )}
-        {closed && data.active_total > 0 && <p className="small muted">{t("pub.others", { n: data.active_total })}</p>}
-        {!!data?.domain?.leftover?.length && (
-          <Alert tone="warn">{t("pub.left", { names: data.domain.leftover.join(", ") })} <a href={PD_LINK}>{t("pub.fx.settings")}</a></Alert>
-        )}
-      </State>
-      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-    </Card>
+              </div>
+            </>
+          )}
+          {closed && maint && <OpenNote maint locked={locked} open="" />}
+          {closed && data.real_data && <Alert tone="warn">{t("pub.realData", { host: hostOf(data.real_data) })}</Alert>}
+          {closed && <p className="small muted">{t("pub.intro")}</p>}
+          {closed && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
+          {closed && kind === "fixed" && (
+            <FixedForm name={name} info={data} locked={locked} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true, ...real }, t("pub.fx.opened"))} />
+          )}
+          {closed && kind === "temp" && (
+            <>
+              <ul className="pub-list small muted">
+                <li>{t("pub.pt1")}</li>
+                <li>{t(locked ? "guard.pub.locked" : "pub.pt2")}</li>
+                <li>{t("pub.pt3")}</li>
+              </ul>
+              <Field label={t("pub.ttl")} hint={t(ttl === FOREVER ? "pub.foreverHint" : "pub.ttlHint")}>
+                {(id, dd) => (
+                  <select id={id} aria-describedby={dd} value={ttl} onChange={(e) => setTtl(Number(e.target.value))}>
+                    <Times info={data} />
+                  </select>
+                )}
+              </Field>
+              <label className="check">
+                <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
+                {ackText(data, t)}
+              </label>
+              <div>
+                <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true, ...real }, t("pub.opened"))}>
+                  {busy ? t("pub.starting") : t("pub.open")}
+                </button>
+              </div>
+            </>
+          )}
+          {closed && data.active_total > 0 && <p className="small muted">{t("pub.others", { n: data.active_total })}</p>}
+          {!!data.domain?.leftover?.length && (
+            <Alert tone="warn">{t("pub.left", { names: data.domain.leftover.join(", ") })} <a href={PD_LINK}>{t("pub.fx.settings")}</a></Alert>
+          )}
+          {!msg?.set && note}
+        </Card>
+      )}
+      {data?.installed && (data.https !== undefined || data.auth) && (
+        <Card title={t("guard.pub.set")}>
+          {data.https !== undefined && (
+            <HttpsSwitch name={name} on={data.https || !!data.auth?.on} forced={!!data.auth?.on} busy={busy} onSet={(on) => void act("https", { on }, t(on ? "pub.https.on" : "pub.https.off"))} />
+          )}
+          {data.auth && (
+            <PublicAuth name={name} auth={data.auth} open={active && !cut} busy={busy} onSet={(on) => void act("auth", { on }, t(on ? "guard.pa.nowOn" : "guard.pa.nowOff"))} onReload={reload} />
+          )}
+          {msg?.set && note}
+        </Card>
+      )}
+    </State>
   );
 }

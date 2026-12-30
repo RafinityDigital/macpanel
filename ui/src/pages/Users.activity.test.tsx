@@ -50,7 +50,7 @@ describe("Users page: account activity", () => {
     accounts = [acc({ name: "ani", totp_on: false }), acc({ name: "budi", disabled: true })];
     render(<Users />);
     await waitFor(() => expect(row("ani")).toBeTruthy());
-    const parts = () => [...screen.getByRole("dialog").querySelectorAll(".user-part")].map((p) => [p.querySelector("h3")!.textContent, p.querySelector("p")!.textContent!, p.querySelector("button")?.textContent ?? ""]);
+    const parts = () => [...screen.getByRole("dialog").querySelectorAll(".part")].map((p) => [p.querySelector("h3")!.textContent, p.querySelector("p")!.textContent!, p.querySelector("button")?.textContent ?? ""]);
     fireEvent.click(row("ani")!.querySelector("button")!);
     expect(parts()).toHaveLength(4);
     expect(parts().every(([, desc]) => desc.length > 20)).toBe(true);

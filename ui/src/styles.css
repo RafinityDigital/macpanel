@@ -770,7 +770,6 @@ textarea.mono { width: 100%; }
 .user-who { display: grid; min-width: 0; }
 .user-name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s2); }
 .user-manage .btn { white-space: normal; } /* long buttons wrap, so the dialog does not get wider than a 320 px screen */
-.user-part { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
 .user-manage .set-row > .btn { flex: none; }
 @media (max-width: 480px) { .user-manage .set-row { flex-direction: column; align-items: stretch; gap: var(--s2); } }
 
@@ -1710,6 +1709,7 @@ html { text-size-adjust: 100%; }
 .share-row > :nth-child(2) > .muted { display: inline-block; min-width: 4ch; text-align: right; }
 .share-row > .share { flex: 0 0 100%; height: 4px; border-radius: 2px; background: var(--line-soft); overflow: hidden; } .share > span { display: block; min-width: 2px; height: 100%; background: var(--primary); }
 .an-grid { column-gap: var(--s5); row-gap: var(--s5); align-items: start; }
+.an-grid > .stack-tight { gap: var(--s2); }
 .an-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); } .an-kpis > div > p { margin: 0; }
 .an-tbl :is(th, td):not(:first-child) { text-align: right; } .an-kpis dd.bad, .an-tbl td.bad { color: var(--bad); }
 .an-req > :first-child { flex: 1 1 320px; min-width: 0; } .an-req > :last-child { flex: 0 1 auto; } /* may shrink: on a 320 px screen the chips wrap, they do not leave the card */
@@ -1751,9 +1751,13 @@ html { text-size-adjust: 100%; }
 .access-list { display: grid; gap: var(--s2); max-height: 220px; overflow-y: auto; padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); }
 .access-list legend { padding: 0 var(--s1); font-weight: 600; }
 
+/* One of several parts in a card or a dialog: a line and twice the distance keep its text apart from the part above it. Right below the title there is nothing to keep apart. */
+.part { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
+.card-head + .part { border-top: 0; padding-top: 0; }
 /* A setting with its explanation on the left and its switch on the right. */
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
 .set-row > div { min-width: 0; }
+.set-row > div > * + * { margin-top: var(--s1); }
 .set-row > .switch { flex: none; }
 /* Published holes of one package, names of settings, the weekly message. */
 .pkg-holes { margin: 0; padding-inline-start: var(--s4); display: grid; gap: var(--s1); overflow-wrap: anywhere; }

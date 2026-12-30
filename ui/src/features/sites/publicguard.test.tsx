@@ -27,8 +27,30 @@ const tunnel = { site: "toko", active: true, url: "https://a-b.trycloudflare.com
 beforeEach(() => { setLang("id"); state = info; items = []; users = []; posts = []; });
 afterEach(cleanup);
 const text = () => document.body.textContent ?? "";
+const titles = () => [...document.querySelectorAll(".card-title")].map((x) => x.textContent);
+const card = (title: string) => [...document.querySelectorAll<HTMLElement>(".card")].find((x) => x.querySelector(".card-title")?.textContent === title)!;
 const show = (tabs?: string[]) => render(<PublicAccess name="toko" tabs={tabs} />);
 const flip = async () => fireEvent.click(await screen.findByRole("switch", { name: "Minta kata sandi di alamat publik" }));
+
+// ---------- the page ----------
+
+it("checking, opening and settings are cards of their own, with a line between the settings, and a switch answers in its own card", async () => {
+  state = { ...info, https: true, auth: { on: false, users: 1, site: false } };
+  show();
+  await screen.findByText("Tidak ada yang perlu diperbaiki");
+  expect(titles()).toEqual(["Pemeriksaan sebelum dibuka", "Akses publik", "Pengaturan alamat publik"]);
+  const set = card("Pengaturan alamat publik");
+  expect([...set.querySelectorAll(":scope > .part h3")].map((x) => x.textContent)).toEqual(["Selalu pakai https", "Minta kata sandi di alamat publik"]);
+  expect(card("Akses publik").querySelector("[role=switch]")).toBeNull();
+  await flip();
+  await waitFor(() => expect(set.textContent).toContain("Alamat publik sekarang meminta kata sandi."));
+  expect(card("Akses publik").textContent).not.toContain("sekarang meminta kata sandi");
+  cleanup();
+  state = { ...state, tunnel: { ...tunnel, reach: false } };
+  show();
+  await screen.findByText("Menunggu Cloudflare");
+  expect(titles()).toEqual(["Akses publik", "Pengaturan alamat publik"]);
+});
 
 // ---------- before it is opened ----------
 
@@ -51,7 +73,7 @@ it("the worst comes first with its way out, and what is fine takes one line", as
   items = [{ id: "waf", level: "warn", detail: "log" }, { id: "auto", level: "ok", detail: "" }, { id: "unreadable", level: "bad", detail: "env, git" }, { id: "hot", level: "ok", detail: "" }, { id: "aturan-baru", level: "warn", detail: "x" }];
   show(["publik", "config"]);
   await screen.findByText("Berkas rahasia bisa dibaca");
-  expect([...document.querySelectorAll("[aria-labelledby=pub-check] li b")].map((x) => x.textContent)).toEqual(["Berkas rahasia bisa dibaca", "WAF hanya mencatat serangan", "aturan-baru"]);
+  expect([...card("Pemeriksaan sebelum dibuka").querySelectorAll("li b")].map((x) => x.textContent)).toEqual(["Berkas rahasia bisa dibaca", "WAF hanya mencatat serangan", "aturan-baru"]);
   expect(text()).toContain(".env, .git");
   expect(screen.getByRole("link", { name: "Buka config nginx" }).getAttribute("href")).toBe("#/website/toko/config");
   expect(text()).toContain("Sudah baik: blokir otomatis, hasil build.");

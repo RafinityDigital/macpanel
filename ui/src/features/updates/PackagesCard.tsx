@@ -73,7 +73,7 @@ export default function PackagesCard() {
           )}
           {rows.length > 0 && clean.length > 0 && <p className="small muted wrap-any">{t("ops.vuln.clean", { names: clean.map((p) => p.path).join(", ") })}</p>}
           {q.data && (
-            <div className="set-row">
+            <div className="set-row part">
               <div>
                 <p id="pkg-auto">{t("ops.vuln.weekly")}</p>
                 <p id="pkg-auto-d" className="small muted">{t("ops.vuln.sends")}</p>

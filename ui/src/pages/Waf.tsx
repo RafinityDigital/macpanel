@@ -138,7 +138,7 @@ function Overview({ d, busy, onBlock }: { d: Waf; busy: boolean; onBlock: (x: { 
           {all === 0 ? <EmptyState kind="ok" compact title={t("waf.none.t")} desc={t("waf.none.d")} /> : (
             <>
               {d.series && <Bars days={d.days} parts={[{ label: t("waf.sum.stopped"), tone: "bad" }, { label: t("waf.sum.seen"), tone: "soft" }]} rows={d.series.map((x) => ({ t: x.t, n: [x.stopped, x.seen] }))} />}
-              <div className="grid2 an-grid">
+              <div className="grid2 an-grid part">
                 <ShareList title={t("waf.byRule")} {...list(d.by_rule, ruleLabel)} none={none} />
                 <ShareList title={t("waf.bySite")} {...list(d.by_site, (x) => x)} none={none} />
                 <ShareList title={t("waf.byIp")} {...list(d.by_ip, (x) => x || t("waf.others"), true)} none={none} />

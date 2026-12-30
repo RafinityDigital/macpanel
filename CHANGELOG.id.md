@@ -17,6 +17,7 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 ### Berubah
 - Alamat sementara yang belum diumumkan Cloudflare tampil sebagai **Menunggu Cloudflare**, dan itu bisa beberapa menit. Batas waktunya baru berjalan sesudah alamatnya terbuka.
 - Query lambat membedakan kata sandi yang ditolak dari izin yang kurang. Untuk PostgreSQL, izinnya bisa diberikan dari panel.
+- Tab **Publik** di halaman situs punya kartu sendiri untuk memeriksa, membuka, dan mengatur, berurutan. Pengaturan yang berbagi satu kartu, di sini dan di halaman lain, dipisahkan garis.
 
 ### Diperbaiki
 - Saat kata sandi administrator database diganti, atau MySQL atau MariaDB pindah versi, program lain di Mac ini bisa melihat kata sandi barunya sekejap di daftar proses.

@@ -39,7 +39,7 @@ function Move({ domain, names }: { domain: string; names: string[] }) {
 function Hosts({ d }: { d: PublicDomain }) {
   const t = useT();
   return (
-    <section className="stack">
+    <section className="stack part">
       <h3 className="h3">{t("settings.pd.sites")}</h3>
       {d.hosts.length === 0 ? (
         <EmptyState kind="start" compact icon={Globe} title={t("settings.pd.none.t")} desc={t("settings.pd.none.d")} action={{ label: t("settings.pd.none.go"), href: "#/website", primary: false }} />
@@ -262,7 +262,7 @@ function Ready({ d, busy, onHook }: { d: PublicDomain; busy: boolean; onHook: (o
       {d.message !== "" && <Alert tone="warn">{errMsg(d.message)}</Alert>}
       {up === false && <p className="small">{t(idle ? "settings.pd.conn.idleHelp" : "settings.pd.conn.help")}</p>}
       <Hosts d={d} />
-      <div className="set-row">
+      <div className="set-row part">
         <div>
           <h3 id="pd-hook" className="h3">{t("settings.pd.hook.t")}</h3>
           <p id="pd-hook-d" className="small muted">{t(d.hook.on ? "settings.pd.hook.on" : "settings.pd.hook.off")}</p>

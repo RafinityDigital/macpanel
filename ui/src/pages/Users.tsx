@@ -291,7 +291,7 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
 /** One thing that can be done with an account: what it means on the left, its button on the right. */
 function Part({ title, desc, children }: { title: string; desc: string; children: ReactNode }) {
   return (
-    <div className="set-row user-part">
+    <div className="set-row part">
       <div>
         <h3 className="h3">{title}</h3>
         <p className="small muted">{desc}</p>

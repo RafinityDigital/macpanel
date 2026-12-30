@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errText, get, post } from "../../api";
 import { useT, type Key } from "../../i18n";
-import { Alert, Chip, EmptyState, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, State, useLoad } from "../../ui";
 import { useExpire } from "../ui/useExpire";
 
 /** One thing that was looked at before a site is opened; what could not be looked at is not in the list. `detail`: names of files, or the value that was found. */
@@ -48,8 +48,7 @@ export function PublicCheck({ name, tabs, again }: { name: string; /** the tabs 
   const open = items.filter((x) => x.level !== "ok");
   const good = items.filter((x) => x.level === "ok").map((x) => (x.id === "files" && x.detail ? t("guard.chk.filesPart") : Object.hasOwn(KNOWN, x.id) ? t(KNOWN[x.id].name) : x.id)).join(", ");
   return (
-    <section className="stack" aria-labelledby="pub-check">
-      <h3 id="pub-check" className="h3">{t("guard.chk.title")}</h3>
+    <Card title={t("guard.chk.title")}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         {q.data && (open.length === 0 ? <EmptyState kind="ok" compact title={t("guard.chk.none.t")} desc={good && t("guard.chk.good", { names: good })} /> : (
           <>
@@ -77,6 +76,6 @@ export function PublicCheck({ name, tabs, again }: { name: string; /** the tabs 
         ))}
       </State>
       {err && <Alert>{err}</Alert>}
-    </section>
+    </Card>
   );
 }

@@ -16,7 +16,7 @@ export function PublicAuth({ name, auth, open, busy, onSet, onReload }: { name: 
   const [ask, setAsk] = useState(false);
   if (auth.site) {
     return (
-      <div className="set-row">
+      <div className="set-row part">
         <div>
           <h3 className="h3">{t("guard.pa.title")}</h3>
           <p className="small muted">{t("guard.pa.site")} <a href={`#/website/${name}/akses`}>{t("guard.chk.openAccess")}</a></p>
@@ -36,7 +36,7 @@ export function PublicAuth({ name, auth, open, busy, onSet, onReload }: { name: 
     onSet(true);
   };
   return (
-    <>
+    <div className="stack part">
       <div className="set-row">
         <div>
           <h3 id="pub-auth" className="h3">{t("guard.pa.title")}</h3>
@@ -63,6 +63,6 @@ export function PublicAuth({ name, auth, open, busy, onSet, onReload }: { name: 
           </div>
         </Modal>
       )}
-    </>
+    </div>
   );
 }

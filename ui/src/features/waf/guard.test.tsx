@@ -166,14 +166,14 @@ it("the home is left out: its address and when it was checked, and switching it 
   const s = await screen.findByRole("switch", { name: "Jangan blokir internet rumah ini" });
   expect(s.getAttribute("aria-checked")).toBe("true");
   expect(document.getElementById(s.getAttribute("aria-describedby")!)!.textContent).toBe("203.0.113.99, diperiksa 5 menit lalu.");
-  expect(text()).toContain("mereka ikut dikecualikan");
-  expect(text()).toContain("hanya saat akan memblokir seseorang, langsung lewat internet rumah walau proxy menyala");
+  expect(text()).toContain("Pelanggan lain dengan alamat yang sama ikut dikecualikan");
+  expect(text()).toContain("ditanyakan ke Cloudflare, di luar proxy, hanya saat ada yang akan diblokir");
   gets["/api/waf"] = waf({ home: { on: false, ip: "", at: 0, why: "" } });
   fireEvent.click(s);
   await screen.findByText(/^Mati: perangkat di rumah yang membuka alamat publik bisa ikut diblokir/);
   expect(posts).toEqual([["/api/waf/auto", { home: false }]]);
   expect(screen.queryByRole("button", { name: "Periksa sekarang" })).toBeNull();
-  expect(text()).not.toContain("menanyakannya ke Cloudflare");
+  expect(text()).not.toContain("ditanyakan ke Cloudflare");
   posts = [];
   fireEvent.click(screen.getByRole("switch", { name: "Jangan blokir internet rumah ini" }));
   await waitFor(() => expect(posts).toEqual([["/api/waf/auto", { home: true }]]));
@@ -199,8 +199,8 @@ it("every reason for not knowing the address of the home has its own sentence, a
     const said = document.getElementById(s.getAttribute("aria-describedby")!)!.textContent!;
     expect(said).toMatch(word);
     expect(said).not.toMatch(/\d|lalu/);
-    expect(text()).not.toContain("mereka ikut dikecualikan"); // nobody is left out
-    expect(text().includes("langsung lewat internet rumah")).toBe(why !== "vpn"); // there it would contradict the reason
+    expect(text()).not.toContain("ikut dikecualikan"); // nobody is left out
+    expect(text().includes("di luar proxy")).toBe(why !== "vpn"); // there it would contradict the reason
     seen.add(said);
     cleanup();
   }
@@ -222,6 +222,16 @@ it("only the switch of the home speaks about the home, whatever is known, in bot
       cleanup();
     }
   }
+});
+
+it("how blocking works and who is blocked now are two cards, with a line between the settings", async () => {
+  gets["/api/waf"] = waf({ home: { on: true, ip: "203.0.113.99", at: NOW, why: "" } });
+  render(<WafPage sub="blokir" />);
+  const set = (await screen.findByRole("switch", { name: "Blokir otomatis" })).closest(".card")!;
+  expect(set.querySelector("table")).toBeNull();
+  expect(set.querySelectorAll(":scope > .part")).toHaveLength(2);
+  const now = [...document.querySelectorAll(".card")].find((x) => x.querySelector(".card-title")?.textContent?.startsWith("Sedang diblokir otomatis ("))!;
+  expect(now.querySelector("[role=switch], select")).toBeNull();
 });
 
 it("the home has no row while automatic blocking is off, or on a server that does not know it", async () => {
