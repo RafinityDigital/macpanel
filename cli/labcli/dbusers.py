@@ -17,8 +17,10 @@ from labcli.dbcore import (
     RESERVED,
     check_name,
     db_user,
+    env_value,
     exists,
     is_my,
+    lit,
     load_root,
     my_run,
     pg_run,
@@ -67,11 +69,6 @@ def cmd_passwd(a):
             + ("kata sandi di server juga GAGAL dikembalikan, ulangi perintah ini setelah masalahnya diperbaiki" if back else "kata sandi lama dipasang lagi, tidak ada yang berubah")
         )
     print(f"OK: kata sandi user '{user}' ({eng}) diganti dan disimpan di {PROJ}/{n}.{eng}.env. Perbarui .env aplikasi yang memakainya.")
-
-
-def lit(eng, v):
-    """SQL literal in quotes. A password that someone chose in the past can contain a quote or a backslash."""
-    return "'" + (v.replace("\\", "\\\\") if is_my(eng) else v).replace("'", "''") + "'"
 
 
 def set_password(eng, u, pw):
@@ -304,12 +301,14 @@ def sql_as(eng, pw, sql):
 
 
 def write_root_env(key, val):
+    """Store one password in db.env. The other lines keep every byte: this file is also sourced by a shell."""
     p = CRED / "db.env"
-    old = p.read_text()
+    old = p.read_bytes().decode(errors="surrogateescape")
     write_private(CRED / f"db.env.bak.{time.strftime('%Y%m%d-%H%M%S')}", old)
     for b in sorted(CRED.glob("db.env.bak.*"))[:-2]:
         b.unlink()  # keep only the last 2 (they contain old passwords)
-    write_private(p, "\n".join([l for l in old.splitlines() if l.split("=", 1)[0] != key] + [f"{key}={val}"]) + "\n")
+    keep = [ln for ln in old.removesuffix("\n").split("\n") if ln.split("=", 1)[0].strip() != key]
+    write_private(p, "\n".join([*keep, f"{key}={env_value(val) or val}"]) + "\n")
 
 
 def alter_root(eng, login, pw):
@@ -328,7 +327,9 @@ def cmd_root_passwd(a):
     if not cur:
         die(f"{key} tidak ada di db.env")
     if sql_as(eng, cur, "SELECT 1").returncode:
-        die("kata sandi root saat ini di db.env tidak cocok dengan server; tidak diubah")
+        die(
+            f"kata sandi root saat ini di db.env tidak cocok dengan server; tidak diubah. Bila diganti di luar panel, simpan dulu yang berlaku di kartu Query lambat, atau dengan: macpanel db login {eng}"
+        )
     chosen, pw = read_pw(a)
     if pw == cur:
         die("kata sandi baru sama dengan yang lama")

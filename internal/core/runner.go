@@ -86,6 +86,11 @@ func (a *App) RunLabTimeout(args []string, stdin string, timeout time.Duration) 
 	return a.runLab(args, stdin, timeout, nil, nil)
 }
 
+// RunLabHiding = RunLab for a command that gets a secret through stdin: every text in hide is masked before anything else looks at the output.
+func (a *App) RunLabHiding(args []string, stdin string, hide []string) Result {
+	return a.runLab(args, stdin, a.Timeout, hide, nil)
+}
+
 // StopGrace: the time lab gets to clean up after itself once its time limit has run out (deleting the folder, database, and worker it has just created).
 var StopGrace = 30 * time.Second
 

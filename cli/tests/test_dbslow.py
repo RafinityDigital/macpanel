@@ -215,6 +215,7 @@ def test_a_pipe_instead_of_the_log_does_not_hang(srv, capsys):
         ("ERROR 1130 (HY000): Host '127.0.0.1' is not allowed to connect to this MariaDB server", "denied", "login"),
         ("ERROR 1862 (HY000): Your password has expired. To log in you must change it using a client that supports expired passwords.", "denied", "login"),
         ("ERROR 1820 (HY000): You must reset your password using ALTER USER statement before executing this statement.", "denied", "login"),
+        ("ERROR 1820 (HY000) at line 1: You must SET PASSWORD before executing this statement", "denied", "login"),
         ("ERROR 4151 (HY000): Access denied, this account is locked", "denied", "login"),
         ("ERROR 1044 (42000): Access denied for user 'toko'@'localhost' to database 'performance_schema'", "denied", "rights"),
         ("ERROR 1142 (42000): SELECT command denied to user 'toko'@'localhost' for table `performance_schema`.`setup_consumers`", "denied", "rights"),
@@ -277,7 +278,8 @@ def test_an_engine_without_its_program_is_missing_and_without_a_password_is_deni
         raise dbcore.NoEngine("kata sandi root tidak ada")
 
     monkeypatch.setattr(dbslow, "my_run", no_password)
-    assert cmd(capsys, "mysql")["state"] == "denied" and not capsys.readouterr().err
+    d = cmd(capsys, "mysql")
+    assert (d["state"], d["why"]) == ("denied", "none") and not capsys.readouterr().err
     monkeypatch.setitem(dbcore.ENG["mysql"], "bin", "/tidak/ada/")
     assert cmd(capsys, "mysql")["state"] == "missing"
 

@@ -470,7 +470,7 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 // stdinOnlySecrets: pairs of route|key whose value is sent to lab through stdin on purpose (the sudo password for installing the helper). A real password may
 // contain any character, so the content validation does not refuse it; what is tested is that it never appears in argv.
 // Text that an owner writes for visitors goes the same way.
-var stdinOnlySecrets = map[string]bool{"/api/sites/{name}/maintenance|note": true, "/api/sites/{name}/pages|html": true, "/api/firewall/install|password": true, "/api/warp/install|password": true, "/api/warp/uninstall|password": true, "/api/doh/on|password": true, "/api/tun/setup|password": true, "/api/tun/remove|password": true, "/api/egress/sources|password": true, "/api/egress/sources|accounts": true, "/api/domain/set|password": true, "/api/domain/finish|password": true, "/api/domain/rollback|password": true, "/api/dns/lock|password": true, "/api/dns/unlock|password": true}
+var stdinOnlySecrets = map[string]bool{"/api/sites/{name}/maintenance|note": true, "/api/sites/{name}/pages|html": true, "/api/firewall/install|password": true, "/api/dbroot/{engine}/login|password": true, "/api/warp/install|password": true, "/api/warp/uninstall|password": true, "/api/doh/on|password": true, "/api/tun/setup|password": true, "/api/tun/remove|password": true, "/api/egress/sources|password": true, "/api/egress/sources|accounts": true, "/api/domain/set|password": true, "/api/domain/finish|password": true, "/api/domain/rollback|password": true, "/api/dns/lock|password": true, "/api/dns/unlock|password": true}
 
 // argvOnly drops the part " STDIN=[...]" from every line in the call record of the fake lab.
 func argvOnly(calls string) string {

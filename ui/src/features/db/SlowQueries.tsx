@@ -9,22 +9,24 @@ import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, TabPanel, Tabs, us
 import { num } from "../analytics/model";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { jobFail } from "../manage/text";
+import { getRole } from "../../role";
 import { useNoteExpire } from "../ui/useExpire";
 import { ENGINES, SVC_OF, engineOff, usableEngine, type Engine } from "./engines";
+import { SavedPassword } from "./SavedPassword";
 import { SLOW_ID, seconds, shorten, TEXT_SHORT, took, type SlowAction, type SlowList, type SlowQuery } from "./slow";
 
 // Icons: Timer = slow queries, Power = the recording on or off, Eraser = empty the list, KeyRound = no access.
 
 const NAME: Record<Engine, string> = { mariadb: "MariaDB", mysql: "MySQL", pgsql: "PostgreSQL" };
 
-/** Which queries take the most time, per engine. For admins only, like the log of an app. */
-export function SlowQueries({ svcs }: { svcs: ServiceInfo[] | undefined }) {
+/** Which queries take the most time, per engine. For admins only, like the log of an app. onLogin: the panel can sign in to an engine again. */
+export function SlowQueries({ svcs, onLogin }: { svcs: ServiceInfo[] | undefined; onLogin?: () => void }) {
   const t = useT();
   const [picked, setPicked] = useState<Engine | "">("");
   const present = ENGINES.filter((en) => engineOff(svcs, en) !== "not_installed");
   if (!svcs || present.length === 0) return null;
   const eng = picked && present.includes(picked) ? picked : usableEngine(svcs, present);
-  const list = <Queries key={eng} engine={eng} />;
+  const list = <Queries key={eng} engine={eng} onLogin={onLogin} />;
   const tab = (en: Engine) => `slow-${en}`; // the settings of the servers have tabs on this page too
   return (
     <Card title={<span id={SLOW_ID} className="swap-anchor">{t("db.slow.title")}</span>}>
@@ -38,7 +40,7 @@ export function SlowQueries({ svcs }: { svcs: ServiceInfo[] | undefined }) {
   );
 }
 
-function Queries({ engine }: { engine: Engine }) {
+function Queries({ engine, onLogin }: { engine: Engine; onLogin?: () => void }) {
   const t = useT();
   const saved = useEnded("dbcfg_set"); // the limit is in the settings on this page
   const q = useLoad(() => get<SlowList>(`/api/db/${engine}/slow`), [saved]);
@@ -68,12 +70,18 @@ function Queries({ engine }: { engine: Engine }) {
   const start = (action: "on" | "off") => (d?.restart ? setAsking(action) : void run(action).catch((x) => setNote({ tone: "bad", text: errText(x) })));
 
   const grant = { label: t("db.slow.grant"), icon: KeyRound, disabled: busy, onClick: () => setAsking("grant") };
+  const signedIn = () => {
+    setNote({ tone: "ok", text: t("db.login.ok", { engine: name }) });
+    void q.reload();
+    onLogin?.();
+  };
   const turnOn = { label: t("db.slow.on"), icon: Power, disabled: busy, onClick: () => start("on") };
   return (
     <div className="stack">
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload}>
         {d && d.items.length === 0 && <EmptyState compact {...emptyOf(d, name, t)} action={d.can_on ? turnOn : d.why === "rights" && engine === "pgsql" ? grant : emptyOf(d, name, t).action} />}
+        {d?.why === "login" && getRole() === "admin" && <SavedPassword engine={engine} onSaved={signedIn} />}
         {d && d.items.length > 0 && <QueryTable d={d} />}
         {d?.state === "on" && engine === "mysql" && <p className="small muted">{t("db.slow.builtin")}</p>}
         {d && (d.can_off || d.can_clear || (d.can_on && d.items.length > 0)) && (
@@ -136,7 +144,8 @@ function emptyOf(d: SlowList, name: string, t: ReturnType<typeof useT>): EmptyPr
   if (d.state === "denied") {
     if (d.why === "file") return { kind: "off", icon: KeyRound, title: t("db.slow.file.t", v), desc: t("db.slow.file.d", v) };
     if (d.why === "rights") return { kind: "off", icon: KeyRound, title: t("db.slow.rights.t", v), desc: t(d.engine === "pgsql" ? "db.slow.rights.pg" : "db.slow.rights.my", v) };
-    return { kind: "off", icon: KeyRound, title: t("db.slow.login.t", v), desc: t("db.slow.login.d", v) };
+    if (d.why === "none") return { kind: "off", icon: KeyRound, title: t("db.slow.nopw.t", v), desc: t("db.slow.nopw.d", v) };
+    return { kind: "off", icon: KeyRound, title: t("db.slow.login.t", v), desc: t(getRole() === "admin" ? "db.slow.login.d" : "db.slow.login.ro", v) };
   }
   if (d.state === "off" && !d.can_on) return { kind: "off", icon: Timer, title: t("db.slow.own.t", v), desc: t("db.slow.own.d", v) };
   if (d.state === "off") return { kind: "start", icon: Timer, title: t("db.slow.off.t", v), desc: t(d.engine === "mariadb" ? "db.slow.off.log" : d.restart ? "db.slow.off.restart" : "db.slow.off.ready", v) };

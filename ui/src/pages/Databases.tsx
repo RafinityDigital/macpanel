@@ -42,6 +42,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
   const [adding, setAdding] = useState<Engine | "" | null>(null);
   const [switching, setSwitching] = useState<Engine | null>(null);
   const [eng, setEng] = useState("all");
+  const [logins, setLogins] = useState(0); // goes up when the panel can sign in to an engine again
   const [dropping, setDropping] = useState<{ engine: Engine; name: string } | null>(null);
   const [restoring, setRestoring] = useState<{ engine: Engine; name: string } | null>(null);
   const [access, setAccess] = useState<{ engine: Engine; name: string } | null>(null);
@@ -148,7 +149,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
         </>
         )}
       </State>
-      {getRole() === "admin" && <SlowQueries svcs={svcs.data?.services} />}
+      {getRole() === "admin" && <SlowQueries svcs={svcs.data?.services} onLogin={() => { void reload(); setLogins((n) => n + 1); }} />}
       {present.length > 0 && !isOperator() && (
       <Card title={t("db.ver.cardTitle")}>
         <p className="small muted">{t("db.ver.cardHint")}</p>
@@ -167,7 +168,7 @@ export default function Databases({ sub = "" }: { sub?: string }) {
       </Card>
       )}
       {!isOperator() && <RootPasswords />}
-      {!isOperator() && <DbConfig />}
+      {!isOperator() && <DbConfig again={logins} />}
       {isOperator() ? null : svcs.data?.services.find((s) => s.id === "redis")?.state === "not_installed" ? <MissingPart part="redis" heading="Redis" title={t("setup.redis.t")} desc={t("setup.redis.d")} onPick={setInstalling} /> : <RedisBrowser />}
       {installing && <InstallDialog part={installing} onClose={() => setInstalling(null)} onEnd={setNote} />}
       {access && <DbAccess engine={access.engine} name={access.name} onClose={() => setAccess(null)} />}

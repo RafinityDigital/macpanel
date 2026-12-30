@@ -341,6 +341,7 @@ const server: Record<string, string> = {
   "audit.act.db_creds_view": "Database credentials viewed",
   "audit.act.db_upload": "Database import",
   "audit.act.dbroot_passwd": "Database root password changed",
+  "audit.act.dbroot_login": "Stored database password updated",
   "audit.act.dbuser_add": "Database user added",
   "audit.act.dbuser_passwd": "Database user password changed",
   "audit.act.dbuser_privs": "Database privileges changed",

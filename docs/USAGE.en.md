@@ -595,10 +595,11 @@ The mark **May need an index** appears when a query reads far more than it retur
 
 When the list cannot be read, the card says why:
 
-- **The password was refused**: the administrator password may have been changed outside the panel. Correct it in the file `~/.config/macminiops/db.env`, then reload the page.
+- **The password was refused**: the administrator password may have been changed outside the panel. Enter the current password on that card (`root` for MariaDB and MySQL, `dev` for PostgreSQL) and press **Try and save**. The panel tries it on the server first and only saves it when it is accepted. The password on the server does not change. After five wrong attempts the field for that engine is closed for 15 minutes.
+- **The panel has no password for it**: the engine was not installed through the panel, or the record is gone. If you have a backup with secrets, restore the file `db.env` from it.
 - **The panel's account may not read the queries**: the password is right, but the account has too few privileges. For PostgreSQL, press **Give permission**: the panel's account becomes an administrator of PostgreSQL, as in a new installation of MacPanel. PostgreSQL does not restart. For MariaDB and MySQL, give the root account its full privileges back.
 
-From Terminal: `macpanel db slow mariadb` (also `mysql`, `pgsql`), followed by `on`, `off`, or `clear`.
+From Terminal: `macpanel db slow mariadb` (also `mysql`, `pgsql`), followed by `on`, `off`, or `clear`. For a refused password: `macpanel db login mariadb`.
 
 ## Server settings
 The **Server settings** section changes key values for MariaDB and MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, `long_query_time`) and Redis (`maxmemory`, eviction policy, AOF, save). The values are stored in a panel-specific file, the server restarts briefly, and if it fails to come up, the change is rolled back automatically. If you have stopped that server, the values are saved and take effect when it starts.
@@ -1707,6 +1708,7 @@ macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-st
 macpanel db user passwd|remove <db> <user> [--engine ...]
 macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
+macpanel db login mariadb|mysql|pgsql [--password-stdin]   # store the administrator password that was changed outside the panel; tried first, the server does not change
 macpanel db slow mariadb|mysql|pgsql [--json]           # slowest queries, values masked
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # the recording; --yes when it needs a restart or deletes the list
 macpanel db slow pgsql grant --yes                      # make the panel's account an administrator of PostgreSQL, so that the list can be read
@@ -1715,7 +1717,7 @@ macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]
 macpanel redis password status|enable|disable
 ```
-A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
+A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once; `db login` asks for it in Terminal. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
 ### Switching engine versions
 ```
@@ -2056,6 +2058,9 @@ An account with a temporary password can only change its password first. Once it
 
 ## The database root password was changed but an app fails to connect
 Only clients that use the root account are affected. Update the connection in that client. Projects use their own user and are unchanged.
+
+## The panel cannot sign in to a database
+Its administrator password may have been changed outside the panel. Open **Databases**, the **Slow queries** card, choose the engine, enter the current password, and press **Try and save**. From Terminal: `macpanel db login mariadb` (also `mysql`, `pgsql`). The password on the server does not change.
 
 ## Disk full
 **System > Disk space** shows the largest folders, including the Docker VM, and what is safe to clean with **Review cleanup**. Old backups are cleaned up from the Backups page. In the disk cleaner, the **Dangling Docker images and old build cache** entry only removes untagged images and build cache older than 7 days (Docker must be running); app images, volumes, and data are not touched.

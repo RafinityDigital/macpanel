@@ -137,6 +137,8 @@ const err: Record<string, string> = {
   "err.databases.could_not_read_database_users": "gagal membaca user database",
   "err.databases.privileges_ro_rw_all": "hak: ro, rw, atau all",
   "err.databases.password_12100_characters_letters": "kata sandi: 12-100 karakter dari huruf, angka, dan . _ + = : , @ % ^ -",
+  "err.databases.password_refused": "{engine} menolak kata sandi ini. Tidak ada yang berubah",
+  "err.databases.password_not_checked": "kata sandi {engine} tidak bisa diperiksa sekarang; coba lagi nanti",
   "err.databases.unknown_version_list_output": "keluaran daftar versi tidak dikenali",
   "err.databases.retype_database_name_confirm": "ketik ulang nama database untuk konfirmasi",
   "err.databases.retype_target_formula_name": "ketik ulang nama formula tujuan untuk konfirmasi",

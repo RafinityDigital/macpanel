@@ -15,7 +15,8 @@ const ENGINES = [
   { id: "redis", label: "Redis" },
 ];
 
-export default function DbConfig() {
+/** again: a new number reads the settings again, without losing what was typed. */
+export default function DbConfig({ again }: { again?: number }) {
   const t = useT();
   const [picked, setEng] = useState("mariadb");
   // A server that is not installed has no settings file; without this filter its tab would only contain "Failed to load".
@@ -27,16 +28,16 @@ export default function DbConfig() {
     <Card title={t("db.cfg.title")}>
       <Tabs tabs={tabs} value={eng} onChange={setEng} label={t("db.cfg.servers")} />
       <TabPanel id={eng}>
-        <Form key={eng} engine={eng} />
+        <Form key={eng} engine={eng} again={again} />
       </TabPanel>
     </Card>
   );
 }
 
-function Form({ engine }: { engine: string }) {
+function Form({ engine, again }: { engine: string; again?: number }) {
   const t = useT();
   const recorded = useEnded("db_slow"); // the Slow queries card on this page changes a setting that is shown here
-  const q = useLoad(() => get<{ keys: CfgKey[] }>(`/api/dbcfg/${engine}`), [engine, recorded]);
+  const q = useLoad(() => get<{ keys: CfgKey[] }>(`/api/dbcfg/${engine}`), [engine, recorded, again]);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
