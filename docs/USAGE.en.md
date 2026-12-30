@@ -425,6 +425,7 @@ Turn on **Ask for a password at the public address** when the site is only for c
 - When there is no user yet, add one right there. The password is asked for as soon as the user is saved. The users are the same as on the **Access** tab.
 - Outside services that call this site, such as payment webhooks, are asked for the password too. Do not turn it on for a site that receives such calls.
 - While it is on, the public address always uses https.
+- This choice and its users come along to a cloned site, to a test copy, and to a site restored from a backup.
 - A site that is already locked on the **Access** tab asks for a password at every address, so it does not need this switch.
 
 ### Temporary address

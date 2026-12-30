@@ -885,6 +885,8 @@ const lab: Record<string, string> = {
   "lab.public.remove_needs_yes": "all permanent addresses and the webhook address will be closed. Add --yes to continue",
   "lab.public.remove_unfinished": "the permanent addresses are closed, but the domain is not disconnected yet. {a}",
   "lab.public.auth_needs_https": "this public address asks for a password, so it always uses https. Turn the password off first: macpanel public auth {a} off",
+  "lab.public.auth_not_copied": "the password of the source site's public address could not be copied: {a}",
+  "lab.public.auth_not_copied_parent": "the password of the parent site's public address could not be copied: {a}",
   "lab.public.auth_no_users": "this site has no users yet. First add a name and password on the site's page",
   "lab.public.cut": "all public addresses are disconnected (emergency mode). Open them again first: macpanel public emergency off",
   "lab.public.nginx_did_not_open": "nginx could not open the address",

@@ -143,6 +143,20 @@ def test_clone_name_may_contain_a_hyphen(box):
     assert dbs(box) == ["mariadb/toko", "mariadb/toko_uji"]
 
 
+def test_the_password_of_the_public_address_comes_along(box):
+    laravel(box)
+    users = box.ops / "nginx/auth/toko.htpasswd"
+    users.parent.mkdir()
+    users.write_text("tim:{PLAIN}sandi\n")
+    box.flag("public-real")
+    box.ok("siteclone", "toko", "terbuka")
+    box.ok("public", "auth", "toko", "on")
+    assert "OK: alamat publik salinan meminta kata sandi" in box.ok("siteclone", "toko", "salinan")
+    asks = json.loads((box.ops / "nginx/guard/guard.json").read_text())["public"]
+    assert {n for n, v in asks.items() if v["auth"]} == {"toko", "salinan"}
+    assert (box.ops / "nginx/auth/salinan.htpasswd").read_text() == users.read_text() and not (box.ops / "nginx/auth/terbuka.htpasswd").exists()
+
+
 def test_clone_has_its_own_database_even_with_a_commented_example_above(box):
     """phpdotenv uses the LAST active line. The first matching line used to be replaced even when it was only a commented example, so the copy wrote to its
     source database."""

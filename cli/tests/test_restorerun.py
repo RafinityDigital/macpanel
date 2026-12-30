@@ -310,6 +310,30 @@ def test_a_password_protected_site_is_never_registered_without_its_password(mac,
     assert calls[0][1:] == ["toko", str(mac.www / "toko/public"), "--php", "8.4"]
 
 
+ASKED = '{"public": {"toko": {"auth": true}}}'
+
+
+@pytest.mark.parametrize(
+    ("guard", "users", "locked"),
+    [(ASKED, "tim:x\n", ["tim:x\n"]), (ASKED, None, [""]), ("{}", "tim:x\n", []), ("rusak", "tim:x\n", ["tim:x\n"]), (None, "tim:x\n", ["tim:x\n"]), ("rusak", None, [])],
+)
+def test_the_password_of_the_public_address_comes_back(monkeypatch, guard, users, locked):
+    seen = []
+    monkeypatch.setattr(waf, "lock_public", lambda name, text: seen.append(text))
+    monkeypatch.setattr(R.Restore, "restore_conf", lambda self, s: "")
+    monkeypatch.setattr(R, "nginx_test", lambda: subprocess.CompletedProcess([], 0, "", ""))
+    r = R.Restore.__new__(R.Restore)
+    r.st, r.held, r.raw = {}, None, {"guard": guard, "auth": {"toko": users} if users else {}}
+    status, notes = REAL_DOMAIN(r, dict(name="toko", kind="proxy", folder="toko", root="", port=3000, php=None, wildcard=False, enabled=True, auth=False))
+    assert status == "ok" and seen == locked and len(notes) == len(locked)
+
+    def broken(name, text):
+        raise waf.Problem("nginx menolak")
+
+    monkeypatch.setattr(waf, "lock_public", broken)
+    assert all("sebelum situs ini dibuka ke internet" in n for n in r.lock_public({"name": "toko"})) and len(r.lock_public({"name": "toko"})) == len(locked)
+
+
 # ---------------------------------------------------------------- paths and workers
 
 

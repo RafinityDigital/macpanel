@@ -887,6 +887,8 @@ const lab: Record<string, string> = {
   "lab.public.remove_needs_yes": "semua alamat tetap dan alamat webhook akan ditutup. Tambahkan --yes untuk melanjutkan",
   "lab.public.remove_unfinished": "alamat tetap sudah ditutup, tetapi domainnya belum diputus. {a}",
   "lab.public.auth_needs_https": "alamat publik ini meminta kata sandi, jadi selalu memakai https. Matikan dulu kata sandinya: macpanel public auth {a} off",
+  "lab.public.auth_not_copied": "kata sandi alamat publik situs sumber tidak bisa disalin: {a}",
+  "lab.public.auth_not_copied_parent": "kata sandi alamat publik situs induk tidak bisa disalin: {a}",
   "lab.public.auth_no_users": "situs ini belum punya pengguna. Tambahkan dulu satu nama dan kata sandi di halaman situsnya",
   "lab.public.cut": "semua alamat publik sedang diputus (mode darurat). Buka lagi dulu: macpanel public emergency off",
   "lab.public.nginx_did_not_open": "nginx tidak bisa membuka alamatnya",

@@ -199,3 +199,72 @@ def test_an_update_leaves_the_listeners_of_others_alone(box):
     waf.STATE.write_text('{"public": {"toko": {"https": false}}}')
     f = box.opened()
     assert f.read_text() == older(box) and public.renew() == "" and box.reloads == 0
+
+
+# ---------------------------------------------------------------- what is made from such a site
+
+
+@real
+def test_a_site_made_from_it_asks_for_the_same_password(box):
+    lab("auth", "toko", "on")
+    box.site(name="salinan")
+    mine = public.auth_file("salinan")
+    mine.write_text("lama:{PLAIN}sandi\n")  # of an older site with this name
+    assert waf.follow_public("toko", "salinan") is True
+    assert mine.read_text() == USERS and mine.stat().st_mode & 0o777 == 0o600 and public.locked_sites() == {"toko", "salinan"}
+    f = public.conf_path("salinan")
+    f.write_text(public.build_conf("salinan", box.port, (box.sites / "salinan.conf").read_text()))
+    box.start()
+    assert answers(box) == [401, 401, 200]
+
+
+def test_a_site_without_that_password_passes_nothing_on(box):
+    box.site(name="salinan")
+    assert waf.follow_public("toko", "salinan") is False
+    assert not public.auth_file("salinan").exists() and public.locked_sites() == set()
+
+
+@real
+def test_without_the_users_nobody_gets_in(box):
+    lab("auth", "toko", "on")
+    box.site(name="salinan")
+    box.users.unlink()
+    assert waf.follow_public("toko", "salinan") is True
+    f = public.conf_path("salinan")
+    f.write_text(public.build_conf("salinan", box.port, (box.sites / "salinan.conf").read_text()))
+    box.start()
+    assert all(code in (401, 403) for code in answers(box)) and box.seen == []
+
+
+def test_the_password_of_every_address_is_not_replaced(box):
+    lab("auth", "toko", "on")
+    mine = public.auth_file("salinan")
+    mine.write_text("milik:{PLAIN}sendiri\n")
+    box.site(f'auth_basic "x"; auth_basic_user_file {mine};', name="salinan")
+    assert waf.follow_public("toko", "salinan") is True and mine.read_text() == "milik:{PLAIN}sendiri\n"
+
+
+def test_a_refusal_of_nginx_is_not_silent(box):
+    lab("auth", "toko", "on")
+    box.site(name="salinan")
+    box.bad = "nginx: [emerg] rusak"
+    with pytest.raises(waf.Problem, match="rusak"):
+        waf.follow_public("toko", "salinan")
+    assert public.locked_sites() == {"toko"}
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        ('{"public": {"toko": {"https": true, "auth": true}, "blog": {"auth": false}, "api": {"https": false}}}', {"toko"}),
+        ('{"public": {"toko": {"auth": "ya"}}}', {"toko"}),  # damaged: keep it locked
+        ("{}", set()),
+        ("{", None),
+        ("[]", None),
+        ('{"public": []}', None),
+        ('{"public": {"toko": 1}}', None),
+        (None, None),
+    ],
+)
+def test_what_a_backup_says_about_the_password(text, want):
+    assert waf.asked_before(text) == want

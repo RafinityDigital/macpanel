@@ -188,6 +188,11 @@ def add_site(name, c):
             cmd += ["--spa"] if spa and c["kind"] == "static" else []
         if stream([*cmd, "--rules", f.name]):
             raise Stop("alamat salinan tidak bisa dipasang")
+    try:
+        if waf.follow_public(c["parent"], name):
+            print(f"OK: alamat publik {name} meminta kata sandi")
+    except (waf.Problem, OSError) as e:
+        raise Stop(f"kata sandi alamat publik situs induk tidak bisa disalin: {e}") from e
 
 
 # ---------------------------------------------------------------- create

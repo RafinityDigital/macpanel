@@ -566,6 +566,22 @@ class Restore:
         self.st["confs"][s["name"]] = dict(path=str(f), id=[x.st_ino, x.st_dev])
         plan.save_state(self.st)
 
+    def lock_public(self, s):
+        """Its public address asked for a password, so it does again. The site is closed to the internet after a restore; a failure is told and does not undo the rest."""
+        asked, users = waf.asked_before(self.raw["guard"]), self.raw["auth"].get(s["name"])
+        if s["name"] not in asked if asked is not None else not users:  # unreadable: a site with users counts as one that asked
+            return []
+        try:
+            waf.lock_public(s["name"], users or "")
+        except (waf.Problem, OSError) as e:
+            return [
+                t(
+                    f"alamat publiknya dulu meminta kata sandi, tetapi itu tidak bisa dinyalakan lagi ({reason(e)}). Nyalakan di tab Publik sebelum situs ini dibuka ke internet",
+                    f"its public address used to ask for a password, but that could not be turned on again ({reason(e)}). Turn it on in the Public tab before you open this site to the internet",
+                )
+            ]
+        return [t("alamat publiknya meminta kata sandi, seperti di backup", "its public address asks for a password, as in the backup")]
+
     def do_domain(self, s):
         if s["kind"] == "folder":
             return "skip", [t("situs ini tidak punya alamat di backup; daftarkan di halaman Website", "this site has no address in the backup; add one on the Websites page")]
@@ -588,7 +604,7 @@ class Restore:
             )
         why = t("situs Apache didaftarkan ulang", "Apache sites are registered again") if s["kind"] == "apache" else self.restore_conf(s)
         if not why:
-            return "ok", []
+            return "ok", self.lock_public(s)
         if s["auth"]:
             raise Fail(
                 t(
@@ -608,7 +624,7 @@ class Restore:
             sh([str(plan.setup.PREFIX / "bin/nginx"), "-s", "reload"])
             waf.refresh()
         self.own_conf(s, f)
-        return "ok", [t(f"memakai konfigurasi standar, bukan yang tersimpan: {why}", f"uses a standard configuration, not the saved one: {why}")]
+        return "ok", [t(f"memakai konfigurasi standar, bukan yang tersimpan: {why}", f"uses a standard configuration, not the saved one: {why}"), *self.lock_public(s)]
 
     def do_check(self, s):
         if s["kind"] == "folder":
