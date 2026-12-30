@@ -38,6 +38,7 @@ var errPassthrough = map[string]string{
 	"deploy/source.go:labMsg":            "pesan macpanel deploy host dan macpanel laravel status apa adanya; pemanggilnya punya literal cadangan",
 	"backup/restore.go:RestoreShow":      "alasan dari macpanel restore show, sudah dalam bahasa UI lewat --lang",
 	"sites/preview.go:labWhy":            "alasan dari macpanel preview (sudah disamarkan) apa adanya; pemanggilnya punya literal cadangan",
+	"databases/login.go:loginWhy":        "alasan dari macpanel db login apa adanya, atau literal cadangan bila ada yang disamarkan",
 	"backup/extra.go:labSays":            "alasan dari macpanel backup folders (sudah disamarkan) apa adanya, atau literal cadangan",
 	"system/sys.go:SysFolder":            "alasan dari macpanel sys folder (sudah disamarkan) apa adanya, atau literal cadangan",
 	"core/guard.go:LabWhy":               "alasan dari macpanel waf (sudah disamarkan) apa adanya; pemanggilnya punya literal cadangan",

@@ -60,6 +60,9 @@ An account with a temporary password can only change its password first. Once it
 ## The database root password was changed but an app fails to connect
 Only clients that use the root account are affected. Update the connection in that client. Projects use their own user and are unchanged.
 
+## The panel cannot sign in to a database
+Its administrator password may have been changed outside the panel. Open **Databases**, the **Slow queries** card, choose the engine, enter the current password, and press **Try and save**. From Terminal: `macpanel db login mariadb` (also `mysql`, `pgsql`). The password on the server does not change.
+
 ## Disk full
 **System > Disk space** shows the largest folders, including the Docker VM, and what is safe to clean with **Review cleanup**. Old backups are cleaned up from the Backups page. In the disk cleaner, the **Dangling Docker images and old build cache** entry only removes untagged images and build cache older than 7 days (Docker must be running); app images, volumes, and data are not touched.
 

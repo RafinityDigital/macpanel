@@ -191,6 +191,7 @@ macpanel db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-st
 macpanel db user passwd|remove <db> <user> [--engine ...]
 macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
+macpanel db login mariadb|mysql|pgsql [--password-stdin]   # store the administrator password that was changed outside the panel; tried first, the server does not change
 macpanel db slow mariadb|mysql|pgsql [--json]           # slowest queries, values masked
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # the recording; --yes when it needs a restart or deletes the list
 macpanel db slow pgsql grant --yes                      # make the panel's account an administrator of PostgreSQL, so that the list can be read
@@ -199,7 +200,7 @@ macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]
 macpanel redis password status|enable|disable
 ```
-A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
+A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once; `db login` asks for it in Terminal. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
 ### Switching engine versions
 ```

@@ -33,8 +33,8 @@ PG_MIN = 13  # total_exec_time
 
 
 class Unread(Exception):
-    """The engine cannot be read now; `state` is one of down, missing, denied, unsupported. For denied `why` says what helps: login = another password, rights = the
-    account may log in but not read this, file = the log."""
+    """The engine cannot be read now; `state` is one of down, missing, denied, unsupported. For denied `why` says what helps: login = another password (dblogin.py),
+    none = there is no stored password at all, rights = the account may log in but not read this, file = the log."""
 
     def __init__(self, state, why=""):
         super().__init__(state)
@@ -50,9 +50,9 @@ def ask(eng, sql):
         with contextlib.redirect_stderr(io.StringIO()):  # NoEngine prints; the state says it already
             r = my_run(sql, ["-N", "-B", "--raw", "--connect-timeout=5"], eng=eng) if is_my(eng) else pg_run(sql, ["-At", "-X", "-q"])
     except NoEngine:
-        raise Unread("denied", "login") from None
+        raise Unread("denied", "none") from None
     if r.returncode:
-        raise Unread(*refusal(r.stderr))
+        raise Unread(*refusal(r.stderr or r.stdout))  # mysql says on stdout that the password has expired
     try:
         return [json.loads(ln) for ln in r.stdout.split("\n") if ln.startswith("[")]
     except ValueError:
@@ -70,7 +70,7 @@ def ask_one(eng, sql):
 # The server did not let the account in. MySQL and MariaDB say "Access denied" for a wrong password and for a missing right alike; only the code in front differs.
 NO_LOGIN = re.compile(
     r"\(28000\)|using password: |authentication failed|no password supplied|no pg_hba\.conf entry|FATAL:\s+role \"[^\"]*\" (?:does not exist|is not permitted to log in)"
-    r"|is not allowed to connect to this|account is locked|password has expired|must reset your password",
+    r"|is not allowed to connect to this|account is locked|password has expired|must reset your password|must SET PASSWORD before|--connect-expired-password",
     re.I,
 )
 

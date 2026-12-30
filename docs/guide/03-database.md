@@ -98,10 +98,11 @@ Tanda **Mungkin butuh indeks** muncul bila sebuah query membaca jauh lebih banya
 
 Bila daftarnya tidak bisa dibaca, kartu ini menyebut sebabnya:
 
-- **Kata sandi ditolak**: kata sandi administrator mungkin diganti di luar panel. Samakan isinya di berkas `~/.config/macminiops/db.env`, lalu muat ulang halaman.
+- **Kata sandi ditolak**: kata sandi administrator mungkin diganti di luar panel. Isi kata sandi yang berlaku sekarang di kartu itu (`root` untuk MariaDB dan MySQL, `dev` untuk PostgreSQL), lalu tekan **Coba dan simpan**. Panel mencobanya dulu ke server dan hanya menyimpannya bila diterima. Kata sandi di server tidak diubah. Setelah lima kali salah, isian untuk mesin itu ditutup selama 15 menit.
+- **Panel tidak menyimpan kata sandinya**: mesin itu tidak dipasang lewat panel, atau catatannya hilang. Bila Anda punya backup rahasia, pulihkan berkas `db.env` dari sana.
 - **Akun panel belum boleh membaca query**: kata sandinya benar, tetapi izin akunnya kurang. Untuk PostgreSQL, tekan **Beri izin**: akun panel menjadi administrator PostgreSQL, sama seperti di pemasangan MacPanel yang baru. PostgreSQL tidak dimulai ulang. Untuk MariaDB dan MySQL, kembalikan hak penuh akun root.
 
-Dari Terminal: `macpanel db slow mariadb` (juga `mysql`, `pgsql`), lalu `on`, `off`, atau `clear` di belakangnya.
+Dari Terminal: `macpanel db slow mariadb` (juga `mysql`, `pgsql`), lalu `on`, `off`, atau `clear` di belakangnya. Untuk kata sandi yang ditolak: `macpanel db login mariadb`.
 
 ## Pengaturan server
 Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, `long_query_time`) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis. Bila server itu sedang Anda hentikan, nilainya disimpan dan baru berlaku saat dinyalakan.

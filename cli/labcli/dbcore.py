@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 from labcli import dbver
@@ -63,6 +64,25 @@ def load_root():
             k, v = ln.split("=", 1)
             env[k.strip()] = v.strip().strip("'\"")
     return env
+
+
+PLAIN = re.compile(r"[A-Za-z0-9._+=:,@%^-]*\Z")
+
+
+def env_value(v):
+    """How `v` is written in db.env, so that a shell that sources the file (cli/backup.sh) and our own readers (load_root) both get `v` back. None when neither kind
+    of quotes does that."""
+    if PLAIN.match(v):
+        return v
+    # Our readers take quotes off both ends, and for them a line ends at more characters than a newline.
+    if v.strip("'\"") != v or any(unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") for c in v):
+        return None
+    return next((f"{q}{v}{q}" for q, special in (("'", "'"), ('"', '"$`\\')) if not set(special) & set(v)), None)
+
+
+def lit(eng, v):
+    """SQL literal in quotes. A password that someone chose in the past can contain a quote or a backslash."""
+    return "'" + (v.replace("\\", "\\\\") if is_my(eng) else v).replace("'", "''") + "'"
 
 
 def check_name(n):

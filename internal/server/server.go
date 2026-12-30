@@ -300,6 +300,7 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/db/{engine}/{name}/dbusers/{user}/privs", Level: core.Full, H: databases.DBUserPrivs},
 		{Method: "POST", Path: "/api/db/{engine}/{name}/dbusers/{user}/remove", Level: core.Full, H: databases.DBUserRemove},
 		{Method: "POST", Path: "/api/dbroot/{engine}/passwd", Level: core.Full, H: databases.DBRootPasswd},
+		{Method: "POST", Path: "/api/dbroot/{engine}/login", Level: core.Full, H: databases.DBRootLogin},
 		{Method: "POST", Path: "/api/db/{engine}/{name}/upload", Level: core.Full, H: databases.DBUpload},
 		{Method: "POST", Path: "/api/backups/run", Level: core.Full, H: backup.BackupRun},
 		{Method: "GET", Path: "/api/backups/locations", Level: core.Full, H: backup.BackupLocations},

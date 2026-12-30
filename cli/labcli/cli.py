@@ -20,6 +20,7 @@ from labcli.db import cmd_active, cmd_create, cmd_drop, cmd_dump, cmd_list, cmd_
 from labcli.dbcfg import dbcfg
 from labcli.dbcore import ENGINES
 from labcli.dbcutdrv import cmd_switch
+from labcli.dblogin import cmd_login
 from labcli.dbrecover import cmd_recover
 from labcli.dbslowset import cmd_slow
 from labcli.dbswitch import cmd_install, cmd_rehearse, cmd_upgrade, cmd_versions
@@ -168,6 +169,10 @@ def reg_db(top):
             p.add_argument("--privs", choices=PRIVS, required=True)
         if nm in ("add", "passwd"):
             p.add_argument("--password-stdin", action="store_true")
+    p = db.add_parser("login", help="simpan kata sandi administrator yang berlaku sekarang, bila diganti di luar MacPanel; dicoba dulu, dan servernya tidak diubah")
+    p.add_argument("engine", choices=ENGINES)
+    p.add_argument("--password-stdin", action="store_true", help="baca dari baris pertama stdin (jangan lewat argumen); tanpa ini ditanyakan di Terminal")
+    p.set_defaults(f=cmd_login)
     p = db.add_parser("root-passwd")
     p.add_argument("--engine", choices=ENGINES, required=True)
     p.add_argument("--password-stdin", action="store_true")

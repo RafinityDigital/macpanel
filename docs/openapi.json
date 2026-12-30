@@ -2502,6 +2502,44 @@
         "x-token-scope": "full"
       }
     },
+    "/api/dbroot/{engine}/login": {
+      "post": {
+        "operationId": "post_api_dbroot_engine_login",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "engine",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/dbroot/{engine}/passwd": {
       "post": {
         "operationId": "post_api_dbroot_engine_passwd",

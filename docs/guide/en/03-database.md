@@ -98,10 +98,11 @@ The mark **May need an index** appears when a query reads far more than it retur
 
 When the list cannot be read, the card says why:
 
-- **The password was refused**: the administrator password may have been changed outside the panel. Correct it in the file `~/.config/macminiops/db.env`, then reload the page.
+- **The password was refused**: the administrator password may have been changed outside the panel. Enter the current password on that card (`root` for MariaDB and MySQL, `dev` for PostgreSQL) and press **Try and save**. The panel tries it on the server first and only saves it when it is accepted. The password on the server does not change. After five wrong attempts the field for that engine is closed for 15 minutes.
+- **The panel has no password for it**: the engine was not installed through the panel, or the record is gone. If you have a backup with secrets, restore the file `db.env` from it.
 - **The panel's account may not read the queries**: the password is right, but the account has too few privileges. For PostgreSQL, press **Give permission**: the panel's account becomes an administrator of PostgreSQL, as in a new installation of MacPanel. PostgreSQL does not restart. For MariaDB and MySQL, give the root account its full privileges back.
 
-From Terminal: `macpanel db slow mariadb` (also `mysql`, `pgsql`), followed by `on`, `off`, or `clear`.
+From Terminal: `macpanel db slow mariadb` (also `mysql`, `pgsql`), followed by `on`, `off`, or `clear`. For a refused password: `macpanel db login mariadb`.
 
 ## Server settings
 The **Server settings** section changes key values for MariaDB and MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, `long_query_time`) and Redis (`maxmemory`, eviction policy, AOF, save). The values are stored in a panel-specific file, the server restarts briefly, and if it fails to come up, the change is rolled back automatically. If you have stopped that server, the values are saved and take effect when it starts.

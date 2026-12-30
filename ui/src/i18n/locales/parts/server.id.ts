@@ -341,6 +341,7 @@ const server: Record<string, string> = {
   "audit.act.db_creds_view": "Kredensial database dilihat",
   "audit.act.db_upload": "Impor database",
   "audit.act.dbroot_passwd": "Kata sandi root database diganti",
+  "audit.act.dbroot_login": "Kata sandi database yang tersimpan diperbarui",
   "audit.act.dbuser_add": "Pengguna database ditambah",
   "audit.act.dbuser_passwd": "Kata sandi pengguna database diganti",
   "audit.act.dbuser_privs": "Hak akses database diubah",

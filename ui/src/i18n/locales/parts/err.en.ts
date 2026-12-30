@@ -137,6 +137,8 @@ const err: Record<string, string> = {
   "err.databases.could_not_read_database_users": "could not read the database users",
   "err.databases.privileges_ro_rw_all": "privileges: ro, rw or all",
   "err.databases.password_12100_characters_letters": "password: 12-100 characters from letters, digits and . _ + = : , @ % ^ -",
+  "err.databases.password_refused": "{engine} refused this password. Nothing has changed",
+  "err.databases.password_not_checked": "the password of {engine} cannot be checked right now; try again later",
   "err.databases.unknown_version_list_output": "unrecognized version list output",
   "err.databases.retype_database_name_confirm": "retype the database name to confirm",
   "err.databases.retype_target_formula_name": "retype the target formula name to confirm",
