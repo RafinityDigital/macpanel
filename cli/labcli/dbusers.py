@@ -293,11 +293,13 @@ def purge_users(eng, db):
 
 
 def sql_as(eng, pw, sql):
-    """Run SQL as root with an explicit password (not from db.env)."""
+    """Run SQL as root with an explicit password (not from db.env). The SQL goes through stdin: it can hold a new password, and every program on this Mac can read
+    the arguments of a process."""
     if is_my(eng):
         g = ENG[eng]
-        return subprocess.run([g["bin"] + g["cli"], "-h127.0.0.1", f"-P{g['port']}", "-uroot", "-N", "-e", sql], env=dict(os.environ, MYSQL_PWD=pw), text=True, capture_output=True)
-    return subprocess.run([PG + "psql", "-h127.0.0.1", "-Udev", "-d", "postgres", "-At", "-v", "ON_ERROR_STOP=1", "-c", sql], env=dict(os.environ, PGPASSWORD=pw), text=True, capture_output=True)
+        return subprocess.run([g["bin"] + g["cli"], "-h127.0.0.1", f"-P{g['port']}", "-uroot", "-N"], input=sql, env=dict(os.environ, MYSQL_PWD=pw), text=True, capture_output=True)
+    cmd = [PG + "psql", "-h127.0.0.1", "-Udev", "-d", "postgres", "-At", "-X", "-v", "ON_ERROR_STOP=1"]
+    return subprocess.run(cmd, input=sql, env=dict(os.environ, PGPASSWORD=pw), text=True, capture_output=True)
 
 
 def write_root_env(key, val):

@@ -144,7 +144,8 @@ def my_env(i):
 
 def my_cli(i, sql, extra=(), check=True):
     c = i.bin + ("mariadb" if i.eng == "mariadb" else "mysql")
-    return sh([c, "-h127.0.0.1", f"-P{i.port}", "-uroot", "-N", "-B", "--raw", *extra, "-e", sql], my_env(i), check=check)
+    # through stdin (not -e): the arguments of a process can be read by every program on this Mac, and SQL can hold a password
+    return sh([c, "-h127.0.0.1", f"-P{i.port}", "-uroot", "-N", "-B", "--raw", *extra], my_env(i), inp=sql, check=check)
 
 
 def pg_env(i):
@@ -203,7 +204,7 @@ def init_start(i):
         f"GRANT ALL ON *.* TO 'root'@'127.0.0.1' WITH GRANT OPTION; "
         f"ALTER USER 'root'@'localhost' IDENTIFIED BY {pw}; FLUSH PRIVILEGES;"
     )
-    sh([cli, "--no-defaults", f"--socket={i.sock}", "-uroot", "-e", setup])
+    sh([cli, "--no-defaults", f"--socket={i.sock}", "-uroot"], inp=setup)
 
 
 def stop(i):

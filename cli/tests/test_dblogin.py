@@ -1,7 +1,9 @@
 """`macpanel db login`: the server decides, only then db.env changes, and the password is nowhere else. The clients are real programs that answer like the ones of
 the engines and repeat the password in every error; the servers themselves are in test_dblogin_integration.py."""
 
+import ast
 import io
+import itertools
 import json
 import re
 import subprocess
@@ -315,8 +317,23 @@ def test_a_password_with_a_quote_survives_a_change_of_version_and_a_restore(monk
     pw, safe = "it's a\\b", "'it''s a\\\\b'"
     assert restoredb.root_again(pw).count(f"IDENTIFIED BY {safe};") == 4
     ran = []
-    monkeypatch.setattr(dbswitch, "sh", lambda cmd, *a, **kw: ran.append(cmd))
+    monkeypatch.setattr(dbswitch, "sh", lambda cmd, *a, **kw: ran.append((" ".join(cmd), kw.get("inp"))))
     monkeypatch.setattr(dbswitch.subprocess, "Popen", lambda *a, **kw: None)
     monkeypatch.setattr(dbswitch.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "1\n", ""))
     dbswitch.init_start(dbswitch.Inst(eng, "1.0", str(tmp_path / "data"), 1, pw, run=str(tmp_path), log=str(tmp_path / "log")))
-    assert ran[-1][-1].count(f"IDENTIFIED BY {safe};") == 3 and "BY 'it's" not in ran[-1][-1]
+    assert ran[-1][1].count(f"IDENTIFIED BY {safe};") == 3 and "BY 'it's" not in ran[-1][1] and "it's" not in ran[-1][0]
+
+
+def test_no_sql_that_is_put_together_goes_into_the_arguments_of_a_client():
+    """Every program on this Mac can read the arguments of all processes, so SQL that may hold a password goes through stdin. Fixed text is fine."""
+    bad, looked = [], 0
+    for f in sorted(p for n in ("db*.py", "restore*.py", "setup.py") for p in Path(dbusers.__file__).parent.glob(n)):
+        for node in ast.walk(ast.parse(f.read_text())):
+            if isinstance(node, ast.List) and "verify-cert" in ast.unparse(node):  # its -c is a file
+                continue
+            for flag, value in itertools.pairwise(node.elts) if isinstance(node, ast.List) else ():
+                if isinstance(flag, ast.Constant) and flag.value in ("-e", "-c", "-Ne", "-Atc"):
+                    looked += 1
+                    if not isinstance(value, ast.Constant) and not ast.unparse(value).startswith(("f'SELECT @@", 'f"SELECT @@')):
+                        bad.append(f"{f.name}:{value.lineno}")
+    assert looked and bad == []

@@ -136,3 +136,26 @@ def test_a_new_server_gets_the_same_unusual_password(eng):
         assert re.fullmatch(r"\s*1\s*", admin(i, "SELECT 1"))
     finally:
         sw.destroy_temp(i)
+
+
+def test_a_new_password_is_never_an_argument_of_a_process(live, monkeypatch):
+    """Changing it from the panel, and a new server for another version: every program on this Mac can read the arguments of all processes."""
+    i, seen, real = live, [], subprocess.Popen.__init__
+
+    def init(self, cmd, *a, **k):
+        seen.append(" ".join(map(str, cmd)))
+        real(self, cmd, *a, **k)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", init)
+    new = "ganti-sandi-ganti-sandi"
+    monkeypatch.setattr(sys, "stdin", io.StringIO(new + "\n"))
+    cli.HANDLERS["db"](cli.build_parser().parse_args(["db", "root-passwd", "--engine", i.eng, "--password-stdin"]))
+    old, i.rootpw = i.rootpw, new
+    assert as_backup(i) == "1" and re.fullmatch(r"\s*1\s*", admin(i, "SELECT 1")) and f"{i.key}={new}" in i.env.read_text()
+    second = sw.new_temp(i.eng, VER[i.eng], rootpw=new)
+    try:
+        sw.init_start(second)
+        assert re.fullmatch(r"\s*1\s*", admin(second, "SELECT 1"))
+    finally:
+        sw.destroy_temp(second)
+    assert len(seen) > 5 and not [x for x in seen if new in x or old in x]
