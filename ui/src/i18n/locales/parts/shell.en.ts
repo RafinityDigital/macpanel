@@ -83,6 +83,7 @@ const shell: Record<string, string> = {
   "job.db_slow.on": "Turn on query recording of {detail}",
   "job.db_slow.off": "Turn off query recording of {detail}",
   "job.db_slow.clear": "Empty the query list of {detail}",
+  "job.db_slow.clear-log": "Delete the slow query log file of {detail}",
   "job.dbcfg_set": "Change database setting {detail}",
   "job.deploy": "Deploy {detail}",
   "job.webhook_deploy": "Automatic deploy (webhook) {detail}",

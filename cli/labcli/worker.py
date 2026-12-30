@@ -580,7 +580,7 @@ def row(n, p, state, pid, ex):
     if p.get("LabType") == "url":
         shown = "[url] " + p["ProgramArguments"][-1]
     at = oldname.in_task(p)
-    note = f"\tmasih memanggil lab: {'perintahnya' if at == [0] else 'baris ' + ', '.join(map(str, at))}" if at else ""  # read by ParseTasks in internal/tasks
+    note = f"\tGAGAL, masih memanggil lab: {'perintahnya' if at == [0] else 'baris ' + ', '.join(map(str, at))}" if at else ""  # read by ParseTasks in internal/tasks
     print(LIST.format(n, state, pid, ex) + f"{sch}\t{shown}{note}")
 
 
@@ -663,10 +663,11 @@ def often(p):
 
 
 def health():
-    """`macpanel sys tasks`: what the panel needs to notice a worker that keeps stopping and a cron job that failed. Switched-off tasks are left out."""
+    """`macpanel sys tasks`: what the panel needs to notice a worker that keeps stopping, a cron job that failed, and a task that still calls `lab` (old).
+    Switched-off tasks are left out."""
     out = []
     for kind in ("worker", "job"):
         for n in names(kind):
-            state, _, code, runs = info(kind, n)
-            out.append({"kind": kind, "name": n, "state": state, "exit": code, "runs": int(runs) if runs.isdigit() else 0, "often": often(read_plist(plist_path(kind, n)))})
+            (state, _, code, runs), p = info(kind, n), read_plist(plist_path(kind, n))
+            out.append({"kind": kind, "name": n, "state": state, "exit": code, "runs": int(runs) if runs.isdigit() else 0, "often": often(p), "old": bool(oldname.in_task(p))})
     print(json.dumps({"tasks": out}))

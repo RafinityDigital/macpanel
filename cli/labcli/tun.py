@@ -103,6 +103,7 @@ def _part(name, over):
         "HANG": "90",
         "VERSION": VERSION,
         "LOCAL": mihomo.BIN,
+        "CLI": "macpanel",
         **over,
     }
     text = (SRC / name).read_text(encoding="utf-8").rstrip("\n")
@@ -131,8 +132,7 @@ def script(kind, **over):
     """The text of the script for the owner: "install" (it contains the three root scripts) or "remove"."""
     if kind == "remove":
         return _part("remove.sh", over) + "\n"
-    body = _install(over)
-    return body.replace("@REV@", _digest(body))
+    return _install(over).replace("@REV@", _rev(over))
 
 
 def _install(over):
@@ -146,9 +146,15 @@ def _digest(body):
     return hashlib.sha256(body.encode()).hexdigest()[:12]
 
 
+def _rev(over):
+    """The name of our command is only printed by the installer and is in none of the files it installs. So it counts as it was before 1.10.0: another name would ask
+    everybody for the password of the Mac, and turn All apps off, to install the same files again."""
+    return _digest(_install({**over, "CLI": "lab"}))
+
+
 def revision():
     """A marker of what the install script contains; when it differs from the installed one, the root part has to be set up again."""
-    return _digest(_install({}))
+    return _rev({})
 
 
 # ------------------------------------------------------------------ state

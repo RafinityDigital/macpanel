@@ -60,7 +60,7 @@ class Mac:
         shims.mkdir(parents=True)
         (shims / "node").symlink_to(NODE)
         (self.root / "server/tld").write_text(tld + "\n")
-        shutil.copytree(REPO / "cli", self.scripts, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        shutil.copytree(REPO / "cli", self.scripts, symlinks=True, ignore=shutil.ignore_patterns("tests", "__pycache__"))
         shutil.copytree(REPO / "nginx/snippets", self.root / "server/nginx/snippets")
         conf = (REPO / "nginx/nginx.conf").read_text().replace("__ROOT__", str(self.root))
         (self.root / "server/nginx/nginx.conf").write_text(conf)
@@ -82,7 +82,7 @@ class Mac:
         return r
 
     def lab(self, *a, **kw):
-        return self.run(self.scripts / "lab", *a, **kw)
+        return self.run(self.scripts / "macpanel", *a, **kw)
 
     def show(self, backup):
         return json.loads(self.lab("restore", "show", backup).stdout)

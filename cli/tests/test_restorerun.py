@@ -480,5 +480,5 @@ def test_policy_refusal_and_a_broken_checker_are_told_apart(tmp_path, monkeypatc
 
 
 def test_help_never_offers_the_key_as_an_argument():
-    out = subprocess.run([sys.executable, str(Path(__file__).parents[1] / "lab"), "restore", "apply", "--help"], capture_output=True, text=True).stdout
+    out = subprocess.run([sys.executable, str(Path(__file__).parents[1] / "macpanel"), "restore", "apply", "--help"], capture_output=True, text=True).stdout
     assert "--key-stdin" in out and "--key " not in out

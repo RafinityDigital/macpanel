@@ -54,6 +54,7 @@ Pemasangan baru sudah membawanya, kecuali dengan `./install.sh --no-menubar`. Bi
 - **Yang tidak bisa**: menyalakan atau mematikan layanan dan situs. Untuk itu buka panelnya.
 - **Jalankan ulang MacPanel** hanya tampil bila panel tidak menjawab pada beberapa pemeriksaan berturut-turut. Situs dan database tidak ikut dimulai ulang.
 - **Pemberitahuan di Mac ini** mati sampai Anda menyalakannya; saat itu macOS meminta izin. Anda mendapat satu pesan saat masalah muncul dan satu saat pulih. Bila izinnya pernah ditolak, nyalakan di System Settings > Notifications > MacPanel.
+- **Pemberitahuan tidak muncul di layar** selama layar Mac dibagikan atau dilihat dari jauh, misalnya lewat Screen Sharing. Itu bawaan macOS. Pesannya tetap ada di Notification Center: klik jam di kanan atas layar. Untuk mengubahnya, buka System Settings > Notifications dan izinkan pemberitahuan saat layar dicerminkan atau dibagikan (*when mirroring or sharing the display*). Orang yang melihat layar Anda lalu ikut melihat pesannya.
 - **Buka saat login** bisa dimatikan di menunya. Untuk membukanya sendiri, buka MacPanel dari folder Applications di folder rumah Anda.
 - **Bahasa** mengikuti macOS, atau pilih Indonesia atau English.
 

@@ -14,6 +14,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/hardware"
 	"github.com/RafinityDigital/macpanel/internal/overview"
+	"github.com/RafinityDigital/macpanel/internal/tasks"
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
@@ -173,6 +174,42 @@ func TestNotifyEscalationAndReminder(t *testing.T) {
 	}
 	if n.f.n() != 2 {
 		t.Fatalf("less than 6 hours, there must be no reminder: %d", n.f.n())
+	}
+}
+
+// A task that calls `lab` stays like that until somebody edits it: one message, and no reminder every few hours of the day.
+func TestATaskThatCallsLabIsSentOnce(t *testing.T) {
+	n, _, _, _, e := setupNotify(t, "bad")
+	a, now := testenv.AppOf(e), testenv.AppOf(e).Now()
+	a.Now = func() time.Time { return now }
+	old := false
+	tasks.SetFetch(a, func() ([]tasks.Health, bool) {
+		return []tasks.Health{{Kind: "job", Name: "cadang", State: "terjadwal", Exit: "0", Runs: 1, Old: old}}, true
+	})
+	tick := func(times int) {
+		for range times {
+			now = now.Add(61 * time.Second)
+			tasks.Sample(a)
+			overview.NotifyTick(a, now)
+		}
+	}
+	tick(1)
+	old = true // the update to 1.13.0
+	tick(3)
+	if n.f.n() != 1 || !strings.Contains(n.f.last().Title, "cadang memanggil perintah yang sudah berhenti") || !strings.Contains(n.f.last().Body, "ganti lab dengan macpanel") {
+		t.Fatalf("%d %+v", n.f.n(), n.f.last())
+	}
+	for range 4 {
+		now = now.Add(7 * time.Hour)
+		tick(2)
+	}
+	if n.f.n() != 1 {
+		t.Fatalf("it was sent again: %d %+v", n.f.n(), n.f.last())
+	}
+	old = false
+	tick(3)
+	if n.f.n() != 2 || !strings.HasPrefix(n.f.last().Title, "MacPanel pulih:") {
+		t.Fatalf("%d %+v", n.f.n(), n.f.last())
 	}
 }
 

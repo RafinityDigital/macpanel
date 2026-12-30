@@ -576,7 +576,8 @@ The **Server settings** section changes key values for MariaDB and MySQL (`max_c
 - The file holds real data of the people who use your sites, such as names and email addresses. Turn it on only while you need it. Only your macOS account can read it, and the panel never shows what is in it.
 - If you have not chosen a time limit, the field is filled with 0.5 seconds when you turn the switch on. A limit that is too low makes the file grow fast.
 - Above 5 MB the file is archived, once a day; the last five archives are kept.
-- Turning the switch off does not delete the file. Delete it afterwards in Terminal: `rm /opt/homebrew/var/mysql/macpanel-slow.log*`
+- Turning the switch off does not delete the file. **Delete log file**, below that switch, deletes what is in it and its archives after you type `mysql`. The size is next to the button, which only shows while there is something in the file. If the switch is still on, MySQL writes again from the start of the file.
+- From Terminal: `macpanel db slow mysql clear-log --yes`. Only the log written through this switch is deleted. A log in another place that you chose yourself in `my.cnf` is not touched.
 
 For MariaDB this section only shows whether the recording is on. Its button is on the Slow queries card.
 
@@ -846,6 +847,7 @@ A new installation brings it, except with `./install.sh --no-menubar`. If you al
 - **What it cannot do**: start or stop services and sites. Open the panel for that.
 - **Restart MacPanel** only appears when the panel did not respond to several checks in a row. Sites and databases are not restarted.
 - **Notifications on this Mac** are off until you turn them on; macOS then asks for permission. You get one message when a problem appears and one when it is over. If you refused the permission before, turn it on in System Settings > Notifications > MacPanel.
+- **Notifications do not appear on the screen** while the Mac's screen is shared or viewed from another computer, for example with Screen Sharing. That is how macOS is set by default. The messages are still in Notification Center: click the clock at the top right of the screen. To change it, open System Settings > Notifications and allow notifications *when mirroring or sharing the display*. Whoever sees your screen then sees the messages too.
 - **Open at login** can be turned off in the menu. To open it yourself, open MacPanel from the Applications folder in your home folder.
 - **Language** follows macOS, or choose Indonesia or English.
 
@@ -1441,7 +1443,7 @@ How to add a language is described in `CONTRIBUTING.md` in the MacPanel reposito
 
 `macpanel` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
 
-`lab` is the old name of the same command. It still works, and goes away in version 1.13.0. Use `macpanel` in your scripts. Workers and cron jobs that still call `lab` are named on the **Workers and cron** page, with the line; they are never changed for you. When `lab` on your Mac belongs to another program, MacPanel does not touch it.
+`lab` is the old name of the same command, and it ended in version 1.13.0: it runs nothing, only says the new name, and exits with code 1. Change `lab` to `macpanel` in your scripts; the commands after it stay the same. Workers and cron jobs that still call `lab` fail since that version. They are named on the Overview and on the **Workers and cron** page, with the line, and in Terminal by `macpanel setup old-name`; they are never changed for you. When `lab` on your Mac belongs to another program, MacPanel does not touch it.
 
 ## Short commands
 
@@ -1623,6 +1625,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # slowest queries, values masked
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # the recording; --yes when it needs a restart or deletes the list
+macpanel db slow mysql clear-log --yes                  # delete the slow query log file of MySQL and its archives
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pattern] | get <key> | del <key> [--db N]
 macpanel redis password status|enable|disable
@@ -1768,6 +1771,7 @@ macpanel nginx test | reload
 macpanel setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
 macpanel setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
 macpanel setup upgrade                            # apply release changes outside the panel (nginx, schedules); safe to repeat, ./install.sh runs it for you
+macpanel setup old-name                           # workers and cron jobs that still use the old name; read-only
 macpanel setup plan mariadb|mysql|pgsql|redis|mise [--json]   # before installing: download size, disk space, port, and what is in the way; read-only
 macpanel setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten, and running it again continues
 macpanel setup redis | mise                       # install Redis and run it on loopback | install mise (Node, Go, Python, pnpm versions)

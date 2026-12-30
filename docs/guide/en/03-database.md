@@ -106,7 +106,8 @@ The **Server settings** section changes key values for MariaDB and MySQL (`max_c
 - The file holds real data of the people who use your sites, such as names and email addresses. Turn it on only while you need it. Only your macOS account can read it, and the panel never shows what is in it.
 - If you have not chosen a time limit, the field is filled with 0.5 seconds when you turn the switch on. A limit that is too low makes the file grow fast.
 - Above 5 MB the file is archived, once a day; the last five archives are kept.
-- Turning the switch off does not delete the file. Delete it afterwards in Terminal: `rm /opt/homebrew/var/mysql/macpanel-slow.log*`
+- Turning the switch off does not delete the file. **Delete log file**, below that switch, deletes what is in it and its archives after you type `mysql`. The size is next to the button, which only shows while there is something in the file. If the switch is still on, MySQL writes again from the start of the file.
+- From Terminal: `macpanel db slow mysql clear-log --yes`. Only the log written through this switch is deleted. A log in another place that you chose yourself in `my.cnf` is not touched.
 
 For MariaDB this section only shows whether the recording is on. Its button is on the Slow queries card.
 

@@ -576,7 +576,8 @@ Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connect
 - Berkasnya memuat data asli orang yang memakai situs Anda, misalnya nama dan email. Nyalakan hanya selama dibutuhkan. Hanya akun macOS Anda yang bisa membacanya, dan panel tidak pernah menampilkan isinya.
 - Bila Anda belum memilih batas waktu, kolomnya diisi 0,5 detik saat saklar dinyalakan. Batas yang terlalu kecil membuat berkasnya cepat besar.
 - Setelah lebih dari 5 MB berkasnya diarsipkan sekali sehari; lima arsip terakhir disimpan.
-- Mematikan saklar tidak menghapus berkasnya. Hapus sesudahnya dari Terminal: `rm /opt/homebrew/var/mysql/macpanel-slow.log*`
+- Mematikan saklar tidak menghapus berkasnya. **Hapus berkas log**, di bawah saklar itu, menghapus isinya beserta arsipnya setelah Anda mengetik `mysql`. Ukurannya ada di samping tombol, yang hanya tampil selama berkasnya berisi. Bila saklarnya masih menyala, MySQL menulis lagi dari awal berkas.
+- Dari Terminal: `macpanel db slow mysql clear-log --yes`. Yang dihapus hanya log yang ditulis lewat saklar ini. Log di tempat lain yang Anda pilih sendiri di `my.cnf` tidak disentuh.
 
 Untuk MariaDB, bagian ini hanya menunjukkan apakah pencatatannya menyala. Tombolnya ada di kartu Query lambat.
 
@@ -846,6 +847,7 @@ Pemasangan baru sudah membawanya, kecuali dengan `./install.sh --no-menubar`. Bi
 - **Yang tidak bisa**: menyalakan atau mematikan layanan dan situs. Untuk itu buka panelnya.
 - **Jalankan ulang MacPanel** hanya tampil bila panel tidak menjawab pada beberapa pemeriksaan berturut-turut. Situs dan database tidak ikut dimulai ulang.
 - **Pemberitahuan di Mac ini** mati sampai Anda menyalakannya; saat itu macOS meminta izin. Anda mendapat satu pesan saat masalah muncul dan satu saat pulih. Bila izinnya pernah ditolak, nyalakan di System Settings > Notifications > MacPanel.
+- **Pemberitahuan tidak muncul di layar** selama layar Mac dibagikan atau dilihat dari jauh, misalnya lewat Screen Sharing. Itu bawaan macOS. Pesannya tetap ada di Notification Center: klik jam di kanan atas layar. Untuk mengubahnya, buka System Settings > Notifications dan izinkan pemberitahuan saat layar dicerminkan atau dibagikan (*when mirroring or sharing the display*). Orang yang melihat layar Anda lalu ikut melihat pesannya.
 - **Buka saat login** bisa dimatikan di menunya. Untuk membukanya sendiri, buka MacPanel dari folder Applications di folder rumah Anda.
 - **Bahasa** mengikuti macOS, atau pilih Indonesia atau English.
 
@@ -1441,7 +1443,7 @@ Cara menambah bahasa ada di `CONTRIBUTING.md` pada repo MacPanel.
 
 `macpanel` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid, dan aman diulang.
 
-`lab` adalah nama lama dari perintah yang sama. Nama itu masih bekerja, dan dihapus di versi 1.13.0. Pakai `macpanel` di skrip Anda. Worker dan cron yang masih memanggil `lab` disebut di halaman **Worker dan cron**, lengkap dengan barisnya; isinya tidak pernah diubah sendiri. Bila `lab` di Mac Anda milik program lain, MacPanel tidak menyentuhnya.
+`lab` adalah nama lama dari perintah yang sama, dan berhenti di versi 1.13.0: ia tidak menjalankan apa pun, hanya menyebut nama barunya, dengan kode keluar 1. Ganti `lab` dengan `macpanel` di skrip Anda; perintah di belakangnya tetap sama. Worker dan cron yang masih memanggil `lab` gagal sejak versi itu. Namanya ada di Ringkasan dan di halaman **Worker dan cron**, lengkap dengan barisnya, dan di Terminal lewat `macpanel setup old-name`; isinya tidak pernah diubah sendiri. Bila `lab` di Mac Anda milik program lain, MacPanel tidak menyentuhnya.
 
 ## Perintah pendek
 
@@ -1623,6 +1625,7 @@ macpanel db user privs <db> <user> --privs ro|rw|all [--engine ...]
 macpanel db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 macpanel db slow mariadb|mysql|pgsql [--json]           # query paling lambat, nilainya disamarkan
 macpanel db slow mariadb|mysql|pgsql on|off|clear [--yes]   # pencatatan; --yes bila perlu mulai ulang atau daftar dihapus
+macpanel db slow mysql clear-log --yes                  # hapus berkas log query lambat MySQL dan arsipnya
 macpanel dbcfg get|set mariadb|mysql|redis ...
 macpanel redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
 macpanel redis password status|enable|disable
@@ -1768,6 +1771,7 @@ macpanel nginx test | reload
 macpanel setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
 macpanel setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
 macpanel setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dijalankan sendiri oleh ./install.sh
+macpanel setup old-name                           # worker dan cron yang masih memakai nama lama; hanya membaca
 macpanel setup plan mariadb|mysql|pgsql|redis|mise [--json]   # sebelum memasang: besar unduhan, ruang, port, dan yang menghalangi; hanya membaca
 macpanel setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa, dan mengulang yang gagal melanjutkannya
 macpanel setup redis | mise                       # pasang Redis dan jalankan di loopback | pasang mise (versi Node, Go, Python, pnpm)

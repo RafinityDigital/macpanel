@@ -1,4 +1,4 @@
-"""macpanel db slow: show the slow queries of an engine, and turn the recording on or off or empty it. Reading is in dbslow.py.
+"""macpanel db slow: show the slow queries of an engine, and turn the recording on or off or empty it. Reading is in dbslow.py, the log file of MySQL in dbslowlog.py.
 
 Nothing here runs by itself. MariaDB is changed without a restart; PostgreSQL has to restart, because pg_stat_statements is loaded when it starts.
 """
@@ -8,7 +8,7 @@ import os
 import time
 from pathlib import Path
 
-from labcli import dbcfg, dbslow, dbver
+from labcli import dbcfg, dbslow, dbslowlog, dbver
 from labcli.core import die
 from labcli.dbcore import my_run, pg_run
 
@@ -187,6 +187,11 @@ def show(d):
 
 def cmd_slow(a):
     eng, do = a.engine, getattr(a, "do", None)
+    if do == "clear-log":
+        if eng != "mysql":
+            die(f"hanya MySQL yang punya berkas log sendiri. Untuk {dbver.LABEL[eng]}: macpanel db slow {eng} clear")
+        dbslowlog.clear(dbcfg.MYSQL_SLOW, a.yes)
+        return
     if not do:
         d = dbslow.read(eng)
         if d["state"] == "failed":

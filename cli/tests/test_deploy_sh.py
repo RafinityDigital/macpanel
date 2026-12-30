@@ -30,7 +30,7 @@ def box(tmp_path):
         (tmp_path / d).mkdir(parents=True)
     for n in ("deploy.sh", "wait-jobs.sh"):
         shutil.copy2(REPO / "scripts" / n, tmp_path / "repo/scripts")
-    for p, body in ({tmp_path / "bin" / n: b for n, b in STUBS.items()} | {tmp_path / "repo/panel": "", tmp_path / "repo/cli/lab": ""}).items():
+    for p, body in ({tmp_path / "bin" / n: b for n, b in STUBS.items()} | {tmp_path / "repo/panel": "", tmp_path / "repo/cli/macpanel": ""}).items():
         p.write_text("#!/bin/bash\n" + body + "\n")
         p.chmod(0o755)
     (tmp_path / "home/Library/LaunchAgents/com.macminiops.panel.plist").write_text("x")
@@ -85,7 +85,7 @@ def test_a_running_job_is_waited_for(box, status):
 def test_a_job_started_while_the_release_is_applied_is_waited_for(box):
     """`macpanel setup upgrade` can run for several minutes: a job that starts in the meantime must not be cut off either."""
     tmp, db = box
-    (tmp / "repo/cli/lab").write_text("#!/bin/bash\n/usr/bin/sqlite3 \"$HOME/.config/macminiops/panel/panel.db\" \"INSERT INTO jobs(action,status) VALUES('backup_run ','berjalan')\"\n")
+    (tmp / "repo/cli/macpanel").write_text("#!/bin/bash\n/usr/bin/sqlite3 \"$HOME/.config/macminiops/panel/panel.db\" \"INSERT INTO jobs(action,status) VALUES('backup_run ','berjalan')\"\n")
     rc, out, log = deploy(tmp, SELESAI="1")
     assert rc == 0 and "sleep 5" in log, out
     assert log.index("sleep 5") < log.index("launchctl bootout")

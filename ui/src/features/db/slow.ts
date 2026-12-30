@@ -37,6 +37,7 @@ export interface SlowList {
   items: SlowQuery[];
 }
 
+/** What the Slow queries card does. The action clear-log belongs to the log file of MySQL (SlowLog.tsx). */
 export type SlowAction = "on" | "off" | "clear";
 
 /** Where links to the list land: #/database/lambat. */
@@ -51,8 +52,9 @@ export interface CfgKey {
   hint: string;
   /** long_query_time: what it becomes when the recording is turned on. */
   default?: string;
-  /** slow_query_log of MySQL: the file it writes. */
+  /** slow_query_log of MySQL: the file it writes, and its bytes with the archives. No size: nothing to delete, or the file was chosen in the my.cnf of the owner. */
   file?: string;
+  size?: number;
 }
 
 /** 8.4 ms, 430 ms, 12.4 s, 3m 05s. */

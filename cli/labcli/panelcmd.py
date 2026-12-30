@@ -6,12 +6,13 @@ import http.client
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
 
-from labcli import launchd, selfupdate, updatecheck
-from labcli.core import ENV, HOME, OPS, UID, both, die, lang, sh, tld
+from labcli import launchd, oldname, selfupdate, updatecheck
+from labcli.core import ENV, HOME, LABBIN, OPS, UID, both, die, lang, sh, tld
 
 SOCKET = HOME / ".config/macminiops/menubar.sock"
 LABEL = "com.macminiops.panel"
@@ -195,9 +196,16 @@ def update(a):
     return None
 
 
-def old_name_note():
-    """`lab` typed by a person. A shell gives each command that is typed a process group of its own; a command in a script shares the one of the script. The panel
-    and launchd have no terminal."""
-    if not sys.stderr.isatty() or os.getpgrp() != os.getpid():
-        return
-    print(both("Nama lab akan dihapus. Pakai macpanel, dengan perintah yang sama.", "The name lab is going away. Use macpanel, with the same commands."), file=sys.stderr)
+def old_name_ended(args):
+    """`lab` called by a person or by a task of theirs: nothing runs. Returns the exit code. Only a word that is a command of ours is repeated: this ends up in the
+    log of a task, and what comes after it can be private."""
+    name = "macpanel" if os.path.realpath(shutil.which("macpanel") or "") == os.path.realpath(LABBIN) else LABBIN  # another program can have that name
+    use = f"{name} {args[0]} ..." if args and args[0] in oldname.COMMANDS.split("|") else name
+    print(
+        both(
+            f"lab: nama ini berhenti di MacPanel 1.13.0, jadi tidak ada yang dijalankan. Pakai macpanel dengan perintah yang sama: {use}",
+            f"lab: this name ended in MacPanel 1.13.0, so nothing was run. Use macpanel with the same commands: {use}",
+        ),
+        file=sys.stderr,
+    )
+    return 1

@@ -117,6 +117,58 @@ func TestSlowQueriesChangeOnlyWithPasswordAndName(t *testing.T) {
 	}
 }
 
+// The log file of MySQL holds real data of customers: deleting it needs the password and the name, is only there for MySQL, and is in the audit trail.
+func TestDeletingTheSlowLogOfMySQL(t *testing.T) {
+	o := testenv.NewOpsEnv(t, slowQueryLab)
+	const body = `{"action":"clear-log","confirm":"mysql"}`
+	before := o.Calls()
+	if code, _ := o.Post("/api/db/mysql/slow", body); code != 403 {
+		t.Errorf("without the password: %d", code)
+	}
+	o.Stepup()
+	for path, b := range map[string]string{"/api/db/mysql/slow": `{"action":"clear-log","confirm":"mariadb"}`, "/api/db/mariadb/slow": `{"action":"clear-log","confirm":"mariadb"}`, "/api/db/pgsql/slow": `{"action":"clear-log","confirm":"pgsql"}`} {
+		if code, out := o.Post(path, b); code != 400 {
+			t.Errorf("%s %s: %d %s", path, b, code, out)
+		}
+	}
+	if o.Calls() != before {
+		t.Fatalf("the CLI was called: %s", o.Calls()[len(before):])
+	}
+	code, b := o.Post("/api/db/mysql/slow", body)
+	if code != 202 {
+		t.Fatalf("%d %s", code, b)
+	}
+	if j := o.WaitJob(testenv.JobID(t, b)); j.Action != "db_slow clear-log mysql" || !strings.Contains(o.Calls(), "[db][slow][mysql][clear-log][--yes]") {
+		t.Errorf("%+v %s", j, o.Calls())
+	}
+	if _, audit := o.GetJSON("/api/audit"); !strings.Contains(audit, "db_slow") || !strings.Contains(audit, "clear-log mysql") {
+		t.Errorf("not in the audit trail: %s", audit)
+	}
+}
+
+func TestOnlyAnAdminDeletesTheSlowLog(t *testing.T) {
+	for _, role := range []string{"viewer", "operator"} {
+		o := testenv.NewOpsEnv(t, slowQueryLab)
+		o.Stepup()
+		if _, err := o.App.Store.DB.Exec("UPDATE users SET role=?", role); err != nil {
+			t.Fatal(err)
+		}
+		if code, b := o.Post("/api/db/mysql/slow", `{"action":"clear-log","confirm":"mysql"}`); code != 403 {
+			t.Errorf("%s: %d %s", role, code, b)
+		}
+		if strings.Contains(o.Calls(), "clear-log") {
+			t.Errorf("%s: the CLI was called", role)
+		}
+	}
+}
+
+func TestTheSettingsPassOnTheSizeOfTheLog(t *testing.T) {
+	o := testenv.NewOpsEnv(t, `echo '{"engine":"mysql","keys":[{"key":"slow_query_log","value":"1","live":"1","hint":"","file":"/x/macpanel-slow.log","size":12400000},{"key":"max_connections","value":"","live":"151","hint":""}]}'`)
+	if code, b := o.GetJSON("/api/dbcfg/mysql"); code != 200 || strings.Count(b, `"size"`) != 1 || !strings.Contains(b, `"size":12400000`) {
+		t.Errorf("%d %s", code, b)
+	}
+}
+
 // The CLI masks the values. When it ever misses one, the panel hides the whole text.
 func TestATextWithAValueInItIsHidden(t *testing.T) {
 	one := func(text string) databases.SlowQuery {

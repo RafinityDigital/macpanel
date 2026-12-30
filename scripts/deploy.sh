@@ -9,7 +9,7 @@ U=$(id -u)
 [ -x ./panel ] || { echo "there is no ./panel binary (run make build)"; exit 1; }
 [ -f "$PLIST" ] || { echo "there is no LaunchAgent: $PLIST (run install.sh)"; exit 1; }
 # Release changes outside the binary (nginx config of the panel site, a new LaunchAgent). A failure here does not cancel the deploy: the old ones keep working.
-cli/lab setup upgrade || echo "WARNING: the changes outside the binary were not applied (see above). Try again: macpanel setup upgrade"
+cli/macpanel setup upgrade || echo "WARNING: the changes outside the binary were not applied (see above). Try again: macpanel setup upgrade"
 # Right before the panel is stopped, so that jobs started during the steps above are waited for as well.
 bash scripts/wait-jobs.sh "waiting for the running jobs of the panel (30 minutes at most)" || { echo "FAILED: the jobs above are still running, so the old panel stays. Try again later, or cut those jobs off: DEPLOY_NOW=1 make deploy"; exit 1; }
 launchctl bootout "gui/$U/$LABEL" 2>/dev/null || true

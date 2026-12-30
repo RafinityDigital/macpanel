@@ -21,11 +21,11 @@ type TaskRow struct {
 	Exit     string `json:"exit"`
 	Schedule string `json:"schedule"`
 	Cmd      string `json:"cmd"`
-	OldName  []int  `json:"old_name,omitempty"` // the lines of its script that still call `lab`, the old name of macpanel; [0] = its command does
+	OldName  []int  `json:"old_name,omitempty"` // the lines of its script that still call `lab`, the name of macpanel that ended in 1.13.0; [0] = its command does
 }
 
 // oldName comes after the command of such a task (row in cli/labcli/worker.py): "perintahnya" or "baris 3, 7".
-const oldName = "\tmasih memanggil lab: "
+const oldName = "\tGAGAL, masih memanggil lab: "
 
 func oldLines(s string) []int {
 	if s == "perintahnya" {

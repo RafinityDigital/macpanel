@@ -129,7 +129,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
   const old = tasks.filter((x) => x.old_name?.length).map((x) => t(x.old_name![0] ? "dev.task.old.lines" : "dev.task.old.cmd", { name: x.name, kind, lines: x.old_name!.join(", "), n: x.old_name!.length }));
   return (
     <>
-      {old.length > 0 && <Alert tone="warn">{t("dev.task.old", { list: old.join("; ") })}</Alert>}
+      {old.length > 0 && <Alert tone="bad">{t("dev.task.old", { list: old.join("; ") })}</Alert>}
       <Card>
         <State
           loading={loading && !data}

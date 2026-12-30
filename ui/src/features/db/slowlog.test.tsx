@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 let keys: Record<string, CfgKey[]> = {};
 let asked: string[] = [];
 let posts: { url: string; body: unknown }[] = [];
 let ended = 0;
+let finish: ((j: { status: string; output: string }) => void) | undefined;
+let refuse = "";
 
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
@@ -17,10 +19,11 @@ vi.mock("../../api", async (orig) => ({
   },
   post: async (url: string, body: unknown) => {
     posts.push({ url, body });
+    if (refuse) throw new Error(refuse);
     return { job: 1 };
   },
 }));
-vi.mock("../../jobs", async (orig) => ({ ...(await orig<typeof import("../../jobs")>()), trackJob: () => {}, useEnded: () => ended }));
+vi.mock("../../jobs", async (orig) => ({ ...(await orig<typeof import("../../jobs")>()), trackJob: (_: number, __: string, done: typeof finish) => { finish = done; }, useEnded: () => ended }));
 
 import DbConfig from "../../pages/DbConfig";
 import { setLang, t } from "../../i18n";
@@ -47,7 +50,7 @@ const limit = () => screen.getByLabelText<HTMLInputElement>(`${t("db.cfg.log.lim
 const save = async () => { await act(async () => { fireEvent.submit(document.querySelector("form")!); }); };
 const button = () => document.querySelector<HTMLButtonElement>("button.btn-primary")!;
 
-beforeEach(() => { asked = []; posts = []; ended = 0; setLang("id"); setRole("admin"); });
+beforeEach(() => { asked = []; posts = []; ended = 0; finish = undefined; refuse = ""; setLang("id"); setRole("admin"); });
 afterEach(() => { cleanup(); setRole("admin"); });
 
 describe("the log file of MySQL", () => {
@@ -108,6 +111,84 @@ describe("the log file of MySQL", () => {
   it("shows what the server does, not what the file of the panel says", async () => {
     await open("mysql", conf({ log: { value: "", live: "1" } }));
     expect(theSwitch().getAttribute("aria-checked")).toBe("true");
+  });
+});
+
+describe("deleting the log file of MySQL", () => {
+  const SIZE = 12_400_000;
+  const del = () => screen.queryByRole<HTMLButtonElement>("button", { name: t("db.cfg.log.del") });
+  const dialog = async () => {
+    fireEvent.click(del()!);
+    return within(await screen.findByRole("dialog"));
+  };
+
+  it("is offered with its size as long as there is something in it, also when the recording is off", async () => {
+    for (const live of ["0", "1"]) {
+      await open("mysql", conf({ log: { file: FILE, live, size: SIZE } }));
+      expect(document.body.textContent).toContain("Berkas log dan arsipnya: 12,4 MB");
+      expect(del()!.type).toBe("button");
+      cleanup();
+    }
+    await open("mysql", conf({ log: { file: FILE, live: "1" } }));
+    expect(del()).toBeNull();
+    cleanup();
+    await open("mariadb", conf({ log: { live: "1", size: SIZE } }));
+    expect(del()).toBeNull(); // its card empties the list and the file at once
+  });
+
+  it("says which file goes, and that MySQL goes on writing", async () => {
+    await open("mysql", conf({ log: { file: FILE, live: "1", size: SIZE } }));
+    let d = await dialog();
+    expect(d.getByText(new RegExp(FILE)).textContent).toContain("(12,4 MB) dihapus dan tidak bisa dikembalikan");
+    expect(d.getByText(t("db.cfg.log.stays"))).toBeTruthy();
+    cleanup();
+    await open("mysql", conf({ log: { file: FILE, live: "0", size: SIZE } }));
+    d = await dialog();
+    expect(d.queryByText(t("db.cfg.log.stays"))).toBeNull();
+  });
+
+  it("waits for the typed name, and Cancel sends nothing: not the settings behind it either", async () => {
+    await open("mysql", conf({ log: { file: FILE, size: SIZE } }));
+    fireEvent.click(theSwitch()); // a change that was not saved
+    const d = await dialog();
+    const go = d.getByRole<HTMLButtonElement>("button", { name: t("db.cfg.log.del") });
+    expect(go.disabled).toBe(true);
+    fireEvent.change(d.getByRole("textbox"), { target: { value: "mariadb" } });
+    expect(go.disabled).toBe(true);
+    await act(async () => { fireEvent.click(d.getByRole("button", { name: t("common.cancel") })); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posts).toEqual([]);
+    expect(theSwitch().getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("deletes, says so, and leaves a change that was not saved", async () => {
+    await open("mysql", conf({ log: { file: FILE, size: SIZE } }));
+    fireEvent.click(theSwitch());
+    const d = await dialog();
+    fireEvent.change(d.getByRole("textbox"), { target: { value: "mysql" } });
+    await act(async () => { fireEvent.click(d.getByRole("button", { name: t("db.cfg.log.del") })); });
+    expect(posts).toEqual([{ url: "/api/db/mysql/slow", body: { action: "clear-log", confirm: "mysql" } }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(del()!.disabled).toBe(true);
+    expect(button().disabled).toBe(true);
+    expect(button().textContent).toBe(t("db.cfg.saveRestartN", { count: 2 })); // not "Saving"
+    act(() => finish!({ status: "ok", output: "OK: berkas log query lambat MySQL dihapus (11.8 MB)" }));
+    expect(screen.getByText(t("db.cfg.log.gone"))).toBeTruthy();
+    expect(button().disabled).toBe(false);
+  });
+
+  it("a refusal stays in the dialog, and a failed job says why in the language of the interface", async () => {
+    setLang("en");
+    await open("mysql", conf({ log: { file: FILE, size: SIZE } }));
+    refuse = "no";
+    let d = await dialog();
+    fireEvent.change(d.getByRole("textbox"), { target: { value: "mysql" } });
+    await act(async () => { fireEvent.click(d.getByRole("button", { name: t("db.cfg.log.del") })); });
+    expect(d.getByRole("alert").textContent).toBe("no");
+    refuse = "";
+    await act(async () => { fireEvent.click(d.getByRole("button", { name: t("db.cfg.log.del") })); });
+    act(() => finish!({ status: "gagal", output: `macpanel: ${FILE} adalah tautan atau milik akun lain, jadi tidak dihapus dari sini` }));
+    expect(screen.getByRole("alert").textContent).toContain(`${FILE} is a link or belongs to another account`);
   });
 });
 

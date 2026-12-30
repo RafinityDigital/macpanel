@@ -118,7 +118,10 @@ describe("Workers and cron page", () => {
   it("a task that still calls lab is named with its lines, in both languages; the others give no notice", async () => {
     rows.job = [{ ...J, old_name: [3, 7] }, { ...J, name: "cadang", cmd: "/opt/homebrew/bin/lab backup run", old_name: [0] }, { ...J, name: "laporan" }];
     render(<Tasks sub="job" />);
-    const note = (await screen.findByText(/nama lama perintah macpanel/)).textContent!;
+    const box = await screen.findByText(/nama lama perintah macpanel/);
+    const note = box.textContent!;
+    expect(note).toMatch(/^Gagal sejak versi 1\.13\.0/);
+    expect(box.getAttribute("role")).toBe("alert");
     expect(note).toContain("bersih (baris 3, 7)");
     expect(note).toContain("macpanel job edit cadang --cmd");
     expect(note).not.toContain("laporan");

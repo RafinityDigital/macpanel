@@ -4,6 +4,7 @@ import argparse
 import ast
 import contextlib
 import fcntl
+import json
 import os
 import plistlib
 import re
@@ -324,8 +325,8 @@ def test_the_upgrade_moves_them_and_says_what_is_left(mac, monkeypatch, capsys):
     worker.AGENTS.mkdir(parents=True, exist_ok=True)
     (worker.AGENTS / "com.lab.job.cadang.plist").write_bytes(plistlib.dumps({"Label": "com.lab.job.cadang", "ProgramArguments": [mac.bins.old, "backup", "run"]}))
     for lang, words in {
-        "id": ("masih memakai nama lama dan tetap berjalan", "job 'cadang' masih memanggil lab (perintahnya)"),
-        "en": ("still uses the old name and keeps running", "job 'cadang' still calls lab (its command)"),
+        "id": ("masih memakai nama lama dan tetap berjalan", "PERINGATAN: job 'cadang' gagal: masih memanggil lab (perintahnya)", "macpanel job edit cadang --cmd"),
+        "en": ("still uses the old name and keeps running", "PERINGATAN: job 'cadang' fails: it still calls lab (its command)", "macpanel job edit cadang --cmd"),
     }.items():
         monkeypatch.setattr(S, "LANG", lang)
         S.upgrade()
@@ -428,7 +429,7 @@ def test_nothing_inside_calls_the_old_name():
         if "/tests/" in f or f.endswith(("_test.go", ".test.ts", ".test.tsx", ".md")) or not f.startswith(("cli/", "cmd/", "internal/", "scripts/", "menubar/", "install.sh", "get.sh")):
             continue
         try:
-            text = (REPO / f).read_text()
+            text = "" if (REPO / f).is_symlink() else (REPO / f).read_text()  # cli/macpanel is the same file as cli/lab
         except (UnicodeDecodeError, FileNotFoundError):
             continue
         code = [ln for ln in text.splitlines() if not ln.lstrip().startswith(("#", "//")) and '"""' not in ln]
@@ -440,21 +441,22 @@ def test_nothing_inside_calls_the_old_name():
         "cli/labcli/oldname.py": 2,  # LINK, and what the module says about the file that stays
         "cli/addsite.sh": 1,  # for the moment in which this script is newer than the link
         "internal/core/cliname.go": 1,  # the same for the panel
+        "install.sh": 1,  # whoever has our link in Homebrew keeps it
     }
 
 
 @pytest.mark.parametrize("name", ["lab", "macpanel"])
 @pytest.mark.parametrize("label", [*OURS, autoupdate.LABEL, backupcatch.LABEL])
-def test_no_agent_writes_the_note_about_the_old_name_in_its_log(tmp_path, bins, label, name):
-    """Also one that could not be moved and still starts as `lab`. launchd starts a job in a process group of its own, without a terminal."""
+def test_every_agent_runs_under_both_names(tmp_path, bins, label, name):
+    """Also one that could not be moved and still starts as `lab`. launchd starts a job in a process group of its own, without a terminal, and gives it its label."""
     args = {autoupdate.LABEL: autoupdate.agent_plist, backupcatch.LABEL: backupcatch.agent_plist, **OURS}[label]()["ProgramArguments"]
     at = args.index(bins.new)
     (tmp_path / name).symlink_to(REPO / "cli/lab")
-    env = {"HOME": str(tmp_path / "home"), "PATH": "/usr/bin:/bin", "MACPANEL_LANG": "id"}
+    env = {"HOME": str(tmp_path / "home"), "PATH": "/usr/bin:/bin", "MACPANEL_LANG": "id", "XPC_SERVICE_NAME": label}
     with open(tmp_path / "log", "wb") as log:
         r = subprocess.run([sys.executable, tmp_path / name, *args[at + 1 :], "--help"], stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=env, start_new_session=True, timeout=60)
     out = (tmp_path / "log").read_text()
-    assert r.returncode == 0 and out.startswith(f"usage: {name} {args[at + 1]}") and "Nama lab" not in out
+    assert r.returncode == 0 and out.startswith(f"usage: {name} {args[at + 1]}") and "berhenti" not in out
 
 
 # ---------------------------------------------------------------- other callers
@@ -658,10 +660,31 @@ def test_the_list_names_the_tasks_and_changes_nothing(bins, tmp_path, monkeypatc
     before = {p: p.read_bytes() for p in [sh, *worker.AGENTS.rglob("*.plist"), worker.disabled_path("job", "mati")]}
     worker.run("job", argparse.Namespace(act="list"))
     rows = {ln.split()[0]: ln.split("\t") for ln in capsys.readouterr().out.splitlines()[1:]}
-    assert rows["cek"][2] == "masih memanggil lab: baris 2, 5" and rows["mati"][2] == "masih memanggil lab: baris 1"
-    assert rows["cadang"][2] == "masih memanggil lab: perintahnya" and len(rows["bersih"]) == 2
+    assert rows["cek"][2] == "GAGAL, masih memanggil lab: baris 2, 5" and rows["mati"][2] == "GAGAL, masih memanggil lab: baris 1"
+    assert rows["cadang"][2] == "GAGAL, masih memanggil lab: perintahnya" and len(rows["bersih"]) == 2
     assert worker.old_name("job") == {"cadang": [0], "cek": [2, 5], "mati": [1]}
+    worker.health()
+    assert {t["name"]: t["old"] for t in json.loads(capsys.readouterr().out)["tasks"]} == {"cadang": True, "cek": True, "bersih": False}, "one that is switched off does not fail"
     assert before == {p: p.read_bytes() for p in before}
+
+
+def test_what_is_left_to_do_after_an_update(bins, tmp_path, monkeypatch, capsys):
+    """`macpanel setup old-name`: install.sh puts these lines in its last list, and nothing when there are none."""
+    monkeypatch.setattr(worker, "DISABLED", tmp_path / "off")
+    monkeypatch.setattr(S, "LANG", "id")  # setup_cmd changes it for the whole process
+    worker.AGENTS.mkdir(parents=True)
+    a = argparse.Namespace(act="old-name", lang="en")
+    assert S.setup_cmd(a) == 0 and capsys.readouterr().out == ""
+    for name, args in {"cadang": [bins.old, "backup", "run"], "bersih": [bins.new, "clean", "scan"]}.items():
+        (worker.AGENTS / f"com.lab.job.{name}.plist").write_bytes(plistlib.dumps({"Label": f"com.lab.job.{name}", "ProgramArguments": args}))
+    sh = tmp_path / "antre.sh"
+    sh.write_text("lab site list\n")
+    (worker.AGENTS / "com.lab.worker.antre.plist").write_bytes(plistlib.dumps({"Label": "com.lab.worker.antre", "ProgramArguments": ["/bin/zsh", str(sh)], "LabScript": str(sh)}))
+    S.setup_cmd(a)
+    assert capsys.readouterr().out.splitlines() == [
+        "worker 'antre' fails: it still calls lab (line 1), a name that ended in 1.13.0. Change lab to macpanel: the page Workers and cron of the panel, button Edit",
+        "job 'cadang' fails: it still calls lab (its command), a name that ended in 1.13.0. Change lab to macpanel: macpanel job edit cadang --cmd \"...\"",
+    ]
 
 
 # ---------------------------------------------------------------- the words
@@ -711,6 +734,8 @@ NAMED = {  # the only places that tell people about the old name
     "README.md": 2,
     "ui/src/i18n/locales/parts/dev.id.ts": 1,
     "ui/src/i18n/locales/parts/dev.en.ts": 1,
+    "ui/src/i18n/locales/parts/server.id.ts": 1,  # the alert about such a task
+    "ui/src/i18n/locales/parts/server.en.ts": 1,
 }
 
 
@@ -738,7 +763,8 @@ def test_the_runs_on_github_only_call_a_name_that_is_there():
     assert not re.search(r"^\s*(?:.*\| *)?(?:macpanel|lab) ", before, re.M) and before.count('"$CMD" ') == 4
     assert "macpanel setup upgrade" in after
     text = (REPO / ".github/e2e/dns.sh").read_text()
-    assert 'macpanel() { python3 cli/lab "$@"; }' in text and not re.search(r"^\s*lab\b", text, re.M)
+    assert 'macpanel() { python3 cli/macpanel "$@"; }' in text and not re.search(r"^\s*lab\b", text, re.M)
+    assert '["lab"' not in (REPO / ".github/e2e/crud.py").read_text() and "cli/lab " not in (REPO / "scripts/deploy.sh").read_text()
 
 
 def test_the_chapter_kept_its_address():

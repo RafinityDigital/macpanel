@@ -36,7 +36,7 @@ def box(tmp_path):
     b.stub(
         "macpanel",
         f'case "$*" in "restore manifest"*) case "$*" in *"--purpose update"*) W=\', "purpose": "update"\';; esac; echo "{{\\"skipped\\": []${{W:-}}}}";; '
-        f'"backup prune"*|"backup list"*) exec "{sys.executable}" "{CLI}/lab" "$@";; *) :;; esac',
+        f'"backup prune"*|"backup list"*) exec "{sys.executable}" "{CLI}/macpanel" "$@";; *) :;; esac',
     )
     (b.mp / "server/scripts/backup.sh").symlink_to(b.script)
     b.purposes = lambda root=None: {n: json.loads(((root or b.staging) / n / "manifest.json").read_text()).get("purpose", "") for n in b.names(root)}

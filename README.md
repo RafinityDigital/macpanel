@@ -20,7 +20,7 @@ macpanel restart    # restart the panel; your sites keep running
 macpanel help       # and the rest: macpanel site list, macpanel db create, macpanel backup run, ...
 ```
 
-`lab` is the old name of the same command. It still works, and goes away in 1.13.0.
+`lab`, the old name of the same command, ended in 1.13.0: it only says to use `macpanel`.
 
 ## Screenshots
 

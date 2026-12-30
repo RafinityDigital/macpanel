@@ -54,6 +54,7 @@ A new installation brings it, except with `./install.sh --no-menubar`. If you al
 - **What it cannot do**: start or stop services and sites. Open the panel for that.
 - **Restart MacPanel** only appears when the panel did not respond to several checks in a row. Sites and databases are not restarted.
 - **Notifications on this Mac** are off until you turn them on; macOS then asks for permission. You get one message when a problem appears and one when it is over. If you refused the permission before, turn it on in System Settings > Notifications > MacPanel.
+- **Notifications do not appear on the screen** while the Mac's screen is shared or viewed from another computer, for example with Screen Sharing. That is how macOS is set by default. The messages are still in Notification Center: click the clock at the top right of the screen. To change it, open System Settings > Notifications and allow notifications *when mirroring or sharing the display*. Whoever sees your screen then sees the messages too.
 - **Open at login** can be turned off in the menu. To open it yourself, open MacPanel from the Applications folder in your home folder.
 - **Language** follows macOS, or choose Indonesia or English.
 

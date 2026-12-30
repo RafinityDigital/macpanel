@@ -88,7 +88,7 @@ mv -f "$DIR/daemon.plist" "$PLIST"
 launchctl bootstrap system "$PLIST" || stop "launchd menolak; hapus dengan: sudo /bin/bash $DIR/remove.sh"
 if [ $WAS = 1 ]; then
   echo "OK: terpasang. PERHATIAN: Semua aplikasi tadinya MENYALA dan sekarang MATI, jadi aplikasi keluar tanpa proxy."
-  echo "Nyalakan lagi dari panel, tab Proxy, atau: lab tun trial && lab tun keep"
+  echo "Nyalakan lagi dari panel, tab Proxy, atau: @CLI@ tun trial && @CLI@ tun keep"
 else
   echo "OK: terpasang dan masih MATI. Kembali ke panel, tab Proxy, untuk memulai percobaan."
 fi

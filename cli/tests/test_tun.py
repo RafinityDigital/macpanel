@@ -642,6 +642,14 @@ def test_scripts_are_complete_and_change_their_revision_with_their_content(monke
     assert tun.revision() != before
 
 
+def test_the_words_of_the_installer_do_not_ask_for_the_password_again():
+    """What 1.12.0 installed counts as up to date, although the installer names another command now."""
+    text = tun.script("install")
+    assert "atau: macpanel tun trial && macpanel tun keep" in text and not re.search(r"\blab tun\b", text)
+    before = text.replace(tun.revision(), "@REV@").replace("macpanel tun trial && macpanel tun keep", "lab tun trial && lab tun keep")
+    assert tun.revision() == hashlib.sha256(before.encode()).hexdigest()[:12]
+
+
 def test_root_scripts_never_reach_into_user_folders():
     """The only path in the root scripts that belongs to a normal account is the copy of mihomo whose fingerprint is checked during installation."""
     for n in ("tun", "stop", "remove"):
@@ -1671,7 +1679,7 @@ def test_the_real_scripts_bring_the_vpn_back_after_being_set_up_again(root, lab,
     monkeypatch.setattr(tun, "DIR", root.dir)
     monkeypatch.setattr(tun, "PINS", {"27": ("0" * 64, hashlib.sha256(root.core).hexdigest())})
     monkeypatch.setattr(tun, "script", lambda kind: script(kind, **root.over))
-    monkeypatch.setattr(tun, "revision", lambda: tun._digest(tun._install(root.over)))
+    monkeypatch.setattr(tun, "revision", lambda: tun._rev(root.over))
     monkeypatch.setattr(tun, "_calm", lambda: None)
     monkeypatch.setattr(tun, "LOOK_S", 0.2)
     monkeypatch.setattr(tun, "_write", lambda text: (write(text), root.proc.poll() is None or root.start()))  # WatchPaths

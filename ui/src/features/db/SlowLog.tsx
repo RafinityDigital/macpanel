@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
+import { Trash2 } from "lucide-react";
 import { useT } from "../../i18n";
+import { fmtBytes } from "../../lib";
 import { getRole } from "../../role";
-import { Alert, Field } from "../../ui";
+import { Alert, ConfirmDialog, Field } from "../../ui";
 import { limitText, toSlowList, type CfgKey } from "./slow";
 
 /** Below this many seconds nearly every query is written down. The server refuses it as a new value, but it can still be there from before. */
 const LEAST = 0.1;
 
 /** The log file of MySQL. This switch is its only place: the list on the Slow queries card does not need the file. Nothing changes until the form is saved. */
-export function SlowLogSwitch({ log, limit, on, value, onSwitch, onLimit }: { log: CfgKey; limit: CfgKey; on: boolean; value: string; onSwitch: (on: boolean) => void; onLimit: (v: string) => void }) {
+export function SlowLogSwitch({ log, limit, on, value, busy, onSwitch, onLimit, onDelete }: { log: CfgKey; limit: CfgKey; on: boolean; value: string; busy: boolean; onSwitch: (on: boolean) => void; onLimit: (v: string) => void; onDelete: () => void }) {
   const t = useT();
   const all = log.live === "1" && limit.live !== "" && Number(limit.live) < LEAST;
   return (
@@ -32,7 +34,35 @@ export function SlowLogSwitch({ log, limit, on, value, onSwitch, onLimit }: { lo
           </div>
         </>
       )}
+      {!!log.size && (
+        <div className="set-row">
+          <p className="small muted">{t("db.cfg.log.size", { size: fmtBytes(log.size) })}</p>
+          <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={onDelete}>
+            <Trash2 size={18} aria-hidden="true" /> {t("db.cfg.log.del")}
+          </button>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Not inside the form of the settings: the buttons of the dialog would save that form. */
+export function DeleteSlowLog({ engine, log, onConfirm, onClose }: { engine: string; log: CfgKey; onConfirm: () => Promise<void>; onClose: () => void }) {
+  const t = useT();
+  return (
+    <ConfirmDialog
+      title={t("db.cfg.log.ask")}
+      word={engine}
+      verb={t("db.cfg.log.del")}
+      body={(
+        <div className="stack">
+          <p className="wrap-any">{t("db.cfg.log.body", { file: log.file ?? "", size: fmtBytes(log.size) })}</p>
+          {log.live === "1" && <p className="small muted">{t("db.cfg.log.stays")}</p>}
+        </div>
+      )}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    />
   );
 }
 

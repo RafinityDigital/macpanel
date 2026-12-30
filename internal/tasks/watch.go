@@ -32,6 +32,7 @@ type Health struct {
 	Exit  string `json:"exit"` // "-" = never ended, or ended by a signal
 	Runs  int    `json:"runs"`
 	Often bool   `json:"often"` // a cron job that runs more than once an hour
+	Old   bool   `json:"old"`   // still calls `lab`, a name that ended in 1.13.0
 }
 
 // track: what is remembered of a task between samples.
@@ -87,6 +88,11 @@ func (t track) finding() (f Finding, sure bool) {
 		f.Code, f.Title = "task.unloaded", h.Name+" tidak dimuat oleh macOS"
 		f.Detail = "Tidak berjalan sampai dimuat lagi. Buka Worker dan cron, lalu tekan tombol mulai ulang atau jalankan."
 		return f, t.lost >= lostFrom
+	}
+	if h.Old { // whatever its exit code says: a script goes on after the line that failed
+		f.Code, f.Title = "task.old", h.Name+" memanggil perintah yang sudah berhenti"
+		f.Detail = "Masih memanggil lab, nama lama perintah macpanel, jadi bagian itu gagal sejak versi 1.13.0. Buka Worker dan cron, lalu ganti lab dengan macpanel."
+		return f, true
 	}
 	if h.Kind == "job" {
 		if t.fails == 0 {

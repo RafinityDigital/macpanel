@@ -1,8 +1,9 @@
-"""From `lab` to `macpanel` on a Mac that had MacPanel before 1.10.0.
+"""From `lab` to `macpanel` on a Mac that had MacPanel before 1.10.0. Since 1.13.0 `lab` runs nothing for a person or for a task of theirs.
 
+- called_by_us(): the exception. Versions before 1.10.0 call server/scripts/lab while they are replaced, with the code of the new version already in place.
 - agents(): the LaunchAgents that MacPanel wrote itself. Only the name of the program changes; whatever else is in the file stays. One at a time: written,
-  loaded again, and looked at. One that does not run gets its old file back, which works too, because server/scripts/lab is still there.
-- lines(): where a worker or cron job of the user calls `lab`. Those are never changed here, only shown.
+  loaded again, and looked at. One that does not run gets its old file back, which works too, because of called_by_us().
+- lines(): where a worker or cron job of the user calls `lab`. Those are never changed here, only shown: they fail now.
 
 Not touched: the tunnels of temporary public addresses (public.py). Loading one again would give the site another address, and each start writes a new file."""
 
@@ -10,10 +11,11 @@ import contextlib
 import os
 import plistlib
 import re
+import subprocess
 from pathlib import Path
 
 from labcli import launchd, publicdomain, publictunnel, regproxy, undo
-from labcli.core import LABBIN, OLDBIN, UID
+from labcli.core import LABBIN, OLDBIN, OPS, UID
 
 OURS = "com.macminiops."
 LINK = "/opt/homebrew/bin/lab"
@@ -26,6 +28,48 @@ STEADY = 6  # looks in a row at which a service that must stay up is running
 def is_ours(path):
     """Homebrew has a `lab` of GitLab: only a file that leads to our own program counts."""
     return os.path.basename(path) == "lab" and os.path.exists(OLDBIN) and os.path.realpath(path) == os.path.realpath(OLDBIN)
+
+
+# ---------------------------------------------------------------- who calls `lab`
+
+
+def _parent():
+    """The command line of the process that started this one, as words. None = it cannot be read."""
+    try:
+        r = subprocess.run(["/bin/ps", "-ww", "-o", "command=", "-p", str(os.getppid())], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.split()
+
+
+def _script(words):
+    """What an interpreter runs: the first word that is not an option. "" after -c, because then the words are code that somebody wrote."""
+    for w in words[1:]:
+        if not w.startswith("-"):
+            return w
+        if "c" in w and not w.startswith("--"):
+            break
+    return ""
+
+
+def _is_part(words):
+    """The panel itself, or one of our programs (cli/): `/x/server/panel/panel serve`, `/bin/bash /x/server/scripts/backup.sh`, `python3 /x/server/scripts/lab deploy`."""
+    real = lambda p: os.path.realpath(p) if p.startswith("/") else ""
+    cli = os.path.dirname(os.path.realpath(OLDBIN))
+    return real(words[0]) == os.path.realpath(OPS / "panel/panel") or os.path.dirname(real(_script(words))) == cli
+
+
+def called_by_us():
+    """Whether a part of MacPanel calls `lab`, so that it has to work. There are two kinds, and neither can be asked to call another name:
+    - a LaunchAgent of ours. launchd puts the label in its environment, also for the job that replaces the panel. macOS takes it out again in every process that
+      is forked from there, so what an agent starts is the second kind.
+    - a child of our own programs. The panel from before 1.10.0 runs until install.sh starts the new one, which can take half an hour when a job is busy, and it
+      hands on an environment that says nothing. backup.sh and `lab deploy` of that version can also still be running.
+    When the parent cannot be read, the command runs: a `lab` that works once too often harms nobody, an update that stops halfway does."""
+    if os.environ.get("XPC_SERVICE_NAME", "").startswith(OURS):
+        return True
+    words = _parent()
+    return words is None or (bool(words) and _is_part(words))
 
 
 # ---------------------------------------------------------------- the agents of MacPanel
