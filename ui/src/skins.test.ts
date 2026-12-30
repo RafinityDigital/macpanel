@@ -264,6 +264,13 @@ describe("defects that used to recur in many styles", () => {
     expect(dim).toEqual([]);
     expect(baseCss).toMatch(/\.btn:disabled:not\(\.refresh-btn\) \{[^}]*color: var\(--muted\)/);
   });
+  it("the line of the chosen tab stays inside its row (the row scrolls and cuts off what sticks out: at 125% zoom the line was gone)", () => {
+    const rules = [...(baseCss + skinsCss).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => [sel.trim(), body]);
+    const of = (name: RegExp) => rules.filter(([sel]) => name.test(sel));
+    expect(of(/\.f?tab(?![\w-])/).filter(([, body]) => /margin[\w-]*:[^;]*-\d/.test(body)).map(([sel]) => sel)).toEqual([]);
+    expect(of(/\.f?tabs(?![\w-])/).filter(([, body]) => /border-bottom:\s*[1-9]/.test(body)).map(([sel]) => sel)).toEqual([]);
+    for (const row of [".tabs", ".ftabs"]) expect(rules.find(([sel]) => sel === row)?.[1]).toContain("box-shadow: inset 0 -1px 0 var(--line)");
+  });
   it("no style gives fields a border of their own (it would double the border of a field inside a bordered box)", () => {
     const rules = skinsCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g);
     expect([...rules].filter(([, sel, body]) => /\b(input|select|textarea)\b/.test(sel) && /border/.test(body)).map(([, sel]) => sel.trim())).toEqual([]);

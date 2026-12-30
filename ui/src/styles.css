@@ -141,8 +141,10 @@ select:not([multiple]) {
 .seg button { border: 0; border-radius: var(--r-ctl); background: none; padding: 6px 12px; font-size: var(--t-s); font-weight: 600; color: var(--muted); min-height: 36px; }
 @media (hover: hover) and (pointer: fine) { .seg button:hover { background: var(--raised); color: var(--text); } }
 .seg button.on { background: var(--tint); color: var(--on-tint); }
-.tabs { display: flex; flex-wrap: nowrap; gap: var(--s1); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border-bottom: 1px solid var(--line); overscroll-behavior-x: contain; }
-.tab { min-height: 40px; padding: 0 var(--s3); background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font-size: var(--t-s); font-weight: 600; white-space: nowrap; margin-bottom: -1px; }
+/* The gray line of a row is an inner shadow, and the line of the chosen tab lies on top of it. A border plus a margin of -1px on the tab does not work: the row
+   scrolls, so it cuts off what sticks out, and at 125% zoom the whole line was gone. */
+.tabs { display: flex; flex-wrap: nowrap; gap: var(--s1); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--line); overscroll-behavior-x: contain; }
+.tab { min-height: 40px; padding: 0 var(--s3); background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font-size: var(--t-s); font-weight: 600; white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .tab:hover { color: var(--text); } }
 .tab.on { color: var(--on-tint); border-bottom-color: var(--primary); }
 
@@ -578,8 +580,8 @@ textarea.mono { width: 100%; }
 @media (max-width: 640px) { .crow, .crow-act { grid-template-columns: minmax(0, 1fr) fit-content(38%); } .crow-act .btn { grid-column: 1 / -1; } }
 
 /* List filter tabs */
-.ftabs { display: flex; flex-wrap: nowrap; gap: var(--s1); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; margin-bottom: var(--s3); border-bottom: 1px solid var(--line); }
-.ftab { min-height: var(--tap); padding: 0 var(--s3); background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--muted); font: inherit; font-size: var(--t-s); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); }
+.ftabs { display: flex; flex-wrap: nowrap; gap: var(--s1); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; margin-bottom: var(--s3); box-shadow: inset 0 -1px 0 var(--line); }
+.ftab { min-height: var(--tap); padding: 0 var(--s3); background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); font: inherit; font-size: var(--t-s); font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); }
 @media (hover: hover) and (pointer: fine) { .ftab:hover { color: var(--text); } }
 .ftab.on { color: var(--on-tint); border-bottom-color: var(--primary); }
 .ftab-n { font-size: var(--t-xs); font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--raised); color: var(--text); }
