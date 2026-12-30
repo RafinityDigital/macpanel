@@ -1,9 +1,10 @@
-"""The record of the test copies (previewrec.py): names, damage, the folder of a copy, and how long its outgoing connections may stay open."""
+"""The record of the test copies (previewrec.py): names, damage, the folder of a copy, how long its outgoing connections may stay open,
+and when somebody last opened it."""
 
 import json
 
 import pytest
-from labcli import core, previewrec
+from labcli import core, preview, previewrec
 
 MARK = "ab" * 6  # a token of a copy
 
@@ -119,3 +120,13 @@ T = 1_800_000_000
 def test_how_long_the_box_may_be_open(rec, since, until, want):
     assert rec.net_left({"net_from": since, "net_until": until}, now=T) == want
     assert rec.net_left({}, now=T) == 0
+
+
+@pytest.mark.parametrize(
+    ("ip", "agent", "counts"),
+    [("127.0.0.1", "panel-probe", False), ("::1", "panel-probe", False), ("127.0.0.1", "Mozilla/5.0", True), ("203.0.113.9", "panel-probe", True)],
+)
+def test_only_the_checks_of_this_mac_are_no_visit(tmp_path, monkeypatch, ip, agent, counts):
+    monkeypatch.setattr(preview, "LOG_DIR", tmp_path)
+    (tmp_path / "toko-b.log").write_text(f'{ip} - - [30/Dec/2026:10:00:00 +0700] "GET / HTTP/2.0" 200 10 "-" "{agent}"\n')
+    assert bool(preview.last_opened("toko-b")) is counts
