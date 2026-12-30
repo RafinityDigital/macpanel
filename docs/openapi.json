@@ -10338,6 +10338,18 @@
     "/api/waf/auto/look": {
       "post": {
         "operationId": "post_api_waf_auto_look",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"

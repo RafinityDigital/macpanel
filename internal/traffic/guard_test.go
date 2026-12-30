@@ -624,6 +624,9 @@ func TestTheOwnerCanLookUpTheAddressOfTheHome(t *testing.T) {
 		t.Errorf("%+v", rows)
 	}
 	e.put("fail", "disk penuh")
+	if code, _ := e.post("/api/waf/auto/look", `{"ip":"203.0.113.9"}`); code != 400 || e.looks() != 3 {
+		t.Errorf("it takes no address from anybody: %d", code)
+	}
 	if code, body := e.post("/api/waf/auto/look", `{}`); code != 422 || !strings.Contains(body, "disk penuh") {
 		t.Errorf("%d %s", code, body)
 	}

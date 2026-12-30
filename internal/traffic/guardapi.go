@@ -58,6 +58,10 @@ func WAFAuto(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 // WAFAutoLook: POST /api/waf/auto/look. The owner wants to see which address this home has on the internet now, so Cloudflare is asked. Otherwise that only happens
 // right before somebody is blocked. No setting changes, so there is no step-up; a home that was blocked before is let in, and the history says why.
 func WAFAutoLook(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	var in struct{}
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
 	a.Record(w, ss, a.ClientIP(r), "waf_auto", "look", guarded(a, "", "", []string{"waf", "auto", "look"}))
 }
 
