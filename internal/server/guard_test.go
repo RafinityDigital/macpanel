@@ -290,7 +290,7 @@ func TestWhoMayUseTheGuard(t *testing.T) {
 	if _, err := st.DB.Exec("UPDATE users SET must_change=0"); err != nil {
 		t.Fatal(err)
 	}
-	posts := map[string]string{"/api/waf/auto": `{"on":false}`, "/api/waf/auto/release": `{"ip":"203.0.113.7"}`, "/api/public/emergency": `{"level":"cut"}`,
+	posts := map[string]string{"/api/waf/auto": `{"on":false}`, "/api/waf/auto/look": `{}`, "/api/waf/auto/release": `{"ip":"203.0.113.7"}`, "/api/public/emergency": `{"level":"cut"}`,
 		"/api/sites/demo/public/auth": `{"on":false}`, "/api/sites/demo/waf/test": `{}`}
 	for _, name := range []string{"budi", "siti"} {
 		tok, ss := st.NewSession(st.GetUser(name).ID, "full", o.Now())
@@ -313,7 +313,8 @@ func TestWhoMayUseTheGuard(t *testing.T) {
 		}
 		for p, body := range posts {
 			c, b := o.Bearer("POST", p, body, tok)
-			if want := scope == "full" && p != "/api/public/emergency"; want != (c == 200 || c == 422) || !want && c != 403 {
+			want := scope == "full" && p != "/api/public/emergency" || scope == "operate" && p == "/api/waf/auto/look" // which only reads
+			if want != (c == 200 || c == 422) || !want && c != 403 {
 				t.Errorf("token %s %s: %d %s", scope, p, c, b)
 			}
 		}

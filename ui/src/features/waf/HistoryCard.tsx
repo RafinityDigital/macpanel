@@ -34,7 +34,8 @@ export function HistoryCard({ days }: { days: Period }) {
 
 function Rows({ rows }: { rows: GuardEvent[] }) {
   const t = useT();
-  const who = (e: GuardEvent) => e.user || t(ALONE.includes(e.kind) ? "guard.hist.self" : "guard.hist.terminal");
+  const alone = (e: GuardEvent) => ALONE.includes(e.kind) || (e.kind === "release" && e.why === "home");
+  const who = (e: GuardEvent) => e.user || t(alone(e) ? "guard.hist.self" : "guard.hist.terminal");
   const lv = useListView<GuardEvent>(rows, (e) => `${eventTitle(e)} ${eventDetail(e)} ${(e.sites ?? []).join(" ")} ${who(e)}`, 15, FACETS.map((f) => ({ id: f.id, label: t(f.label), test: (e) => f.kinds.includes(e.kind) })));
   const [open, setOpen] = useState<GuardEvent | null>(null);
   return (

@@ -6,6 +6,7 @@ import { count, country } from "../analytics/model";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { BanDialog } from "./BanDialog";
 import type { Act } from "./BlocksCard";
+import { HomeRow } from "./HomeRow";
 import { LIMITS, signLabel, timeLeft, type Auto, type Ban } from "./guard";
 
 const LIMIT_TEXT: Record<number, Key> = { 10: "guard.auto.l10", 20: "guard.auto.l20", 50: "guard.auto.l50" };
@@ -17,7 +18,7 @@ export function AutoCard({ auto, busy, act }: { auto: Auto; busy: boolean; act: 
   const [open, setOpen] = useState<Ban | null>(null);
   const bans = auto.bans;
   const lv = useListView<Ban>(bans, (b) => `${b.ip} ${country(b.cc)} ${signLabel(b.why)} ${b.sites.join(" ")}`, 10);
-  const set = (body: { on?: boolean; limit?: number }, ok: string) => void act("/api/waf/auto", body, ok);
+  const set = (body: { on?: boolean; limit?: number; home?: boolean }, ok: string) => void act("/api/waf/auto", body, ok);
   return (
     <Card
       title={<span id="waf-auto">{t("guard.auto.title")}</span>}
@@ -41,6 +42,7 @@ export function AutoCard({ auto, busy, act }: { auto: Auto; busy: boolean; act: 
                 )}
               </Field>
             </div>
+            {auto.home && <HomeRow home={auto.home} busy={busy} onSet={(home) => set({ home }, t(home ? "guard.home.nowOn" : "guard.home.nowOff"))} onLook={() => void act("/api/waf/auto/look", {}, t("guard.home.looked"))} />}
             {bans.length === 0 ? <EmptyState kind="ok" compact title={t("guard.auto.none.t")} desc={t("guard.auto.none.d")} /> : (
               <>
                 <h3 className="h3">{t("guard.auto.now", { n: count(bans.length) })}</h3>

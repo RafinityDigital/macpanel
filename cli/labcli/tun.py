@@ -36,6 +36,7 @@ ROOT_UID = 0
 TRIAL_S = 180
 MAX_EP = 32
 STALE_S = 30
+LINK = "utun233"  # the interface that tun.sh makes
 VERSION = "1.19.35"
 # macOS -> (SHA-256 of the Homebrew package, SHA-256 of bin/mihomo inside it). Updated with a MacPanel release, after the rules were tested with that version.
 PINS = {
@@ -219,6 +220,13 @@ def carrying():
     """A mode that was kept: switching the connection moves all apps with it (sync)."""
     st = raw_status()
     return bool(st) and st["state"] in ("on", "held", "waiting")
+
+
+def loose():
+    """All apps go through the proxy and it works, but other ways out are allowed. Not while strict mode promises that nothing leaves without the proxy: by what the
+    owner chose and by what is in effect, because nothing else stops a socket that is bound to Wi-Fi."""
+    st = raw_status()
+    return bool(st) and st["state"] in ("trial", "on") and not st["strict"] and not warp.is_strict() and not _silent(st)
 
 
 def in_the_way():

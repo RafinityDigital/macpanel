@@ -88,7 +88,8 @@ export function fmtDur(sec: number): string {
 export function jobLabel(action: string): string {
   const [act, ...rest] = action.split(" ");
   const has = (key: string) => t(key) !== key;
-  const done = rest.length > 1 && has(`job.${act}.${rest[0]}`) ? `.${rest.shift()}` : "";
+  const deed = `job.${act}.${rest[0]}`;
+  const done = has(deed) && (rest.length > 1 || !t(deed).includes("{detail}")) ? `.${rest.shift()}` : ""; // alone it can also be a name
   const time = /^ttl=(\d+)m?$/.exec(rest[rest.length - 1] ?? "")?.[1];
   if (time) rest[rest.length - 1] = time === "0" ? t("job.ttl.none") : t("job.ttl", { time: fmtDur(Number(time) * 60) });
   const detail = rest.join(" ");

@@ -12,7 +12,7 @@ What the owner blocks (addresses, browser names, pages, countries) holds for all
 mode is about the rules only. What was decided for one site goes before what was decided for all of them.
 
 `macpanel waf auto` blocks an address for a while. The panel counts the signs of an attack in the log and names the address; who may never be blocked is
-decided here, so that nothing that calls this command can lock the owner out."""
+decided here, so that nothing that calls this command can lock the owner out. That includes the IPv4 address of the home, for as long as it is known (homeip.py)."""
 
 import contextlib
 import fcntl
@@ -29,7 +29,7 @@ import sys
 import time
 from urllib.parse import unquote
 
-from labcli import nginx, pages, public, publicdomain, undo
+from labcli import homeip, nginx, pages, public, publicdomain, undo
 from labcli.core import OPS, die, sh, tld
 from labcli.public import access_list_include, included, statements
 from labcli.publicdomain import Problem
@@ -50,12 +50,10 @@ LIMITS = (20, 10, 50)  # signs of an attack within five minutes before an addres
 MAX_BANS = 1000
 MAX_MINUTES = 1440
 # Never blocked automatically: this Mac, the tailnet, private and link-local networks, and what cannot be the address of a visitor.
-OWN = tuple(
-    map(
-        ipaddress.ip_network,
-        ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3", "::/127", "fc00::/7", "fe80::/10", "ff00::/8"),
-    )
-)
+OWN = (*homeip.INSIDE, *map(ipaddress.ip_network, ("::/127", "fc00::/7", "fe80::/10", "ff00::/8")))
+HOME_FRESH = 600  # seconds. The address of the home is asked for again before somebody is blocked when it was found longer ago than this
+HOME_LASTS = 3600  # after this without an answer it counts no more: the provider may have given it to somebody else
+UNASKED = {"on": True, "ip": "", "at": 0, "why": "never"}
 # The panel is never covered: a rule or a blocked address must not lock its owner out.
 UNTOUCHED = ("panel",)
 
@@ -152,6 +150,16 @@ def read():
             wrong.append(x)
         return {"ip": ip, "at": at, "until": until, "again": want(x.get("again", False), bool), "why": why if SIGN_RE.fullmatch(why) else "", "sites": names_}
 
+    def home(x):
+        """The address of the home, or why it is not known. Whatever is wrong with it must not become an address that is never blocked."""
+        ip, at, why = want(x.get("ip", ""), str), want(x.get("at", 0), int), want(x.get("why", ""), str)
+        if not one_of(x.get("on", True), (True, False)):
+            return {"on": False, "ip": "", "at": 0, "why": ""}
+        if ip != homeip.public(ip) or not 0 <= at < 10**11 or why not in ("", "vpn", "offline", "never"):
+            wrong.append(x)
+            return dict(UNASKED)
+        return {"on": True, "ip": ip, "at": at, "why": "" if ip else why} if ip or why in ("vpn", "offline") else dict(UNASKED)
+
     def own_page(code, html):
         if code not in pages.OWN_CODES or type(html) is not str:
             raise ValueError(code)
@@ -189,6 +197,7 @@ def read():
             "on": one_of(auto.get("on", True), (True, False)),
             "limit": one_of(auto.get("limit", LIMITS[0]), LIMITS),
             "bans": [*{x["ip"]: x for x in usable(want(auto.get("bans", []), list), ban)}.values()],
+            "home": home(want(auto.get("home", {}), dict)),
         },
         "public": {k: {"https": one_of(v.get("https", True), (True, False)), "auth": one_of(v.get("auth", False), (True, False))} for k, v in by_site("public")},
         "urgent": publicdomain.stricter(d.get("urgent", publicdomain.OPEN)),
@@ -601,6 +610,26 @@ def locked():
         yield
 
 
+def stage(part, text):
+    with part.open("w") as w:
+        w.write(text)
+        w.flush()
+        os.fsync(w.fileno())  # a power cut must not leave an empty file under the real name
+
+
+def keep(state):
+    """Write the settings alone, for a change that nginx does not have to know about."""
+    text = json.dumps(state, indent=1)
+    if not STATE.exists() or STATE.read_text() == text:
+        return
+    part = STATE.with_name(f".{STATE.name}.tmp")
+    try:
+        stage(part, text)
+        part.replace(STATE)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def apply(state, always=False):
     """Write everything, let nginx check it, and load it. "" when done; otherwise the reason, and every file is what it was before. always: load it as well
     when nothing here changed, for a caller that changed something else."""
@@ -646,10 +675,7 @@ def apply(state, always=False):
     try:
         with undo.on_failure(back, "dibatalkan; pengaturan nginx dikembalikan"):
             for f, t in new.items():
-                with staged[f].open("w") as w:
-                    w.write(t)
-                    w.flush()
-                    os.fsync(w.fileno())  # a power cut must not leave an empty file under the real name
+                stage(staged[f], t)
             for f in new:
                 if old[f] is not None:
                     try:
@@ -714,11 +740,15 @@ def refresh():
         return None
 
 
-def change(f):
+def change(f, alone=False):
+    """alone: the panel does this by itself. Then nginx only loads something when other addresses are blocked, and nothing at all happens to damaged settings."""
     with locked():
+        if alone:
+            whole()
         s = load()
+        bans = s["auto"]["bans"]
         f(s)
-        why = apply(s)
+        why = keep(s) if alone and s["auto"]["bans"] == bans else apply(s)
     if why:
         die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
 
@@ -792,19 +822,47 @@ def whole():
         die("pengaturan WAF rusak, jadi blokir otomatis menunggu. Simpan satu pengaturan WAF untuk memperbaikinya")
 
 
+def home_now(s, now):
+    """What is known about the address of the home at this moment."""
+    h = s["auto"]["home"]
+    return h if not h["on"] or abs(now - h["at"]) < HOME_LASTS else dict(UNASKED)
+
+
+def learn(s, now, got):
+    """Keep the answer of homeip.look(); None = nobody was asked. A network that fails for a moment does not make the address another one. Whoever is at home is let in
+    again. What the owner blocked himself is not touched. Returns the address."""
+    h = s["auto"]["home"]
+    if got and h["on"] and not (got[1] == "offline" and home_now(s, now)["ip"]):
+        h = s["auto"]["home"] = {"on": True, "ip": got[0], "at": now, "why": got[1]}
+    ip = home_now(s, now)["ip"]
+    if ip:
+        s["auto"]["bans"] = [b for b in s["auto"]["bans"] if b["ip"] != ip]
+    return ip
+
+
+def old_home(now):
+    """Whether the address of the home has to be asked for before somebody is blocked. Looked at before the lock is taken: an answer can take seconds, and the owner
+    must not wait for it."""
+    s = load()
+    return STATE.exists() and not damaged() and s["auto"]["on"] and s["auto"]["home"]["on"] and not 0 <= now - s["auto"]["home"]["at"] < HOME_FRESH
+
+
 def auto_ban(_):
-    rows, home, now = asked(sys.stdin.read(1 << 20)), here(), int(time.time())
+    rows, mine, now = asked(sys.stdin.read(1 << 20)), (*OWN, *here()), int(time.time())
     added, skipped = {}, []
+    got = homeip.look() if any(":" not in ip and not meets(ip, mine) for ip, _, _ in rows) and old_home(now) else None
 
     def f(s):
-        whole()
+        home = learn(s, now, got)
         bans = {b["ip"]: b for b in lasting(s["auto"]["bans"], now)}
         allowed, listed = everywhere(s, "allow"), everywhere(s, "deny")
         for ip, minutes, more in rows:
-            if meets(ip, (*OWN, *home)):
+            if meets(ip, mine):
                 why = "own"
             elif not s["auto"]["on"]:
                 why = "off"
+            elif ip == home:
+                why = "home"
             elif meets(ip, allowed):
                 why = "allowed"
             elif within(ip, listed):
@@ -819,13 +877,39 @@ def auto_ban(_):
             added[ip] = bans[ip] = {"ip": ip, "at": now, "until": until, "again": more["again"] or old["again"], "why": more["why"], "sites": sites}
         s["auto"]["bans"] = [*bans.values()]
 
-    change(f)
+    change(f, alone=True)
     print(json.dumps({"added": [*added.values()], "skipped": skipped}))
 
 
+def auto_look(_):
+    """`macpanel waf auto look`: ask for the address of the home now, because the owner wants to see it. Before somebody is blocked, auto_ban() asks."""
+    whole()
+    s, home, opened = load(), {}, False
+    if not STATE.exists() or not s["auto"]["on"] or not s["auto"]["home"]["on"]:
+        print("OK: tidak diperiksa, karena blokir otomatis atau pengecualian internet rumah sedang mati")
+        return
+    got, now = homeip.look(), int(time.time())
+
+    def f(s):
+        nonlocal home, opened
+        bans = len(s["auto"]["bans"])
+        learn(s, now, got)
+        home, opened = home_now(s, now), len(s["auto"]["bans"]) < bans
+
+    change(f, alone=True)
+    if home["why"] == "vpn":
+        print("PERINGATAN: alamat internet rumah tidak bisa diperiksa selama VPN lain, WARP untuk semua aplikasi, atau mode ketat menyala")
+    elif home["why"]:
+        print("PERINGATAN: alamat internet rumah tidak diketahui, karena Cloudflare tidak bisa ditanya")
+    else:
+        print(f"OK: alamat internet rumah {home['ip']}")
+    if opened:
+        print(f"OK: blokir otomatis {home['ip']} dibuka")
+
+
 def auto_set(a):
-    if a.on is None and a.limit is None:
-        die("sebutkan --on, --off, atau --limit")
+    if a.on is None and a.limit is None and a.home is None:
+        die("sebutkan --on, --off, --limit, atau --home")
     opened = 0
 
     def f(s):
@@ -835,6 +919,8 @@ def auto_set(a):
         v["limit"] = a.limit or v["limit"]
         if not v["on"]:
             opened, v["bans"] = len(v["bans"]), []
+        if a.home and (a.home == "on") != v["home"]["on"]:
+            v["home"] = dict(UNASKED) if a.home == "on" else {"on": False, "ip": "", "at": 0, "why": ""}
 
     change(f)
     if a.on:
@@ -843,6 +929,10 @@ def auto_set(a):
         print(f"OK: blokir otomatis dimatikan, {opened} alamat dibuka lagi")
     if a.limit:
         print(f"OK: alamat diblokir otomatis sesudah {a.limit} tanda serangan dalam 5 menit")
+    if a.home == "on":
+        print("OK: internet rumah ini tidak ikut diblokir otomatis selama alamatnya diketahui")
+    elif a.home:
+        print("OK: internet rumah ini tidak dikecualikan lagi, dan alamatnya dihapus")
 
 
 def auto_tidy(_):
@@ -874,7 +964,7 @@ def auto_release(a):
 
 
 def auto(a):
-    return {"set": auto_set, "ban": auto_ban, "tidy": auto_tidy, "release": auto_release}[a.do](a)
+    return {"set": auto_set, "ban": auto_ban, "look": auto_look, "tidy": auto_tidy, "release": auto_release}[a.do](a)
 
 
 def without(entries, kind, value, sites):
@@ -1216,7 +1306,8 @@ def status(as_json):
     late = {p.name.split(".conf")[0] for p in uncovered()}
     on = (DIR / "server.conf").exists() and nginx.NGINX_CONF.exists() and INCLUDE_HTTP in nginx.NGINX_CONF.read_text()
     d = {"on": on, "log": LOG, "rates": list(RATES), "sites": [{"name": n, **site(s, n), "covered": n not in late} for n in have], "ips": s["ips"], "blocks": s["blocks"]}
-    d["auto"], d["urgent"] = s["auto"], s.get("urgent", {"level": "", "at": 0})
+    home = home_now(s, time.time())
+    d["auto"], d["urgent"] = s["auto"] | {"home": home}, s.get("urgent", {"level": "", "at": 0})
     d["damaged"] = s["damaged"] and str(DIR / s["damaged"])
     if as_json:
         print(json.dumps(d))
@@ -1233,6 +1324,7 @@ def status(as_json):
     for x in d["blocks"]:
         print(f"{x['act']:6} {x['kind']}={x['value']}  {','.join(x['sites'])}  {x['note']}".rstrip())
     print(f"auto   {'on' if s['auto']['on'] else 'off'} {s['auto']['limit']}/5m")
+    print(f"home   {'on' if home['on'] else 'off'} {home['ip'] or home['why']}".rstrip())
     for x in s["auto"]["bans"]:
         print(f"auto   {x['ip']}  {time.strftime('%d-%m %H:%M', time.localtime(x['until']))}  {x['why']}  {','.join(x['sites'])}".rstrip())
 

@@ -258,20 +258,22 @@ func (x *guardState) follow(a *core.App, g core.Guard, user, how string, now tim
 	if !g.On {
 		how = "off" // the switch says it already, so these get no line of their own
 	}
-	there, ids, keys := map[string]bool{}, []int64{}, []string{}
+	there := map[string]bool{}
 	for _, b := range g.Bans {
 		there[b.IP] = true
 	}
 	for _, e := range open {
-		if !there[e.IP] {
-			ids, keys = append(ids, e.ID), append(keys, e.IP)
+		if there[e.IP] {
+			continue
 		}
-	}
-	if len(ids) > 0 {
-		if err := a.Store.EndGuard(ids, user, how, now.Unix()); err != nil {
+		why := how
+		if user == "" && g.On && e.IP == g.Home.IP {
+			why = "home" // the CLI let it in when it found out who that is
+		}
+		if err := a.Store.EndGuard([]int64{e.ID}, user, why, now.Unix()); err != nil {
 			return
 		}
-		x.count.drop(keys...)
+		x.count.drop(e.IP)
 	}
 	seen, was := guardSeen{g.On, g.Limit, g.Urgent.Level}, guardSeen{}
 	b, err := json.Marshal(seen)
@@ -321,22 +323,25 @@ type banRow struct {
 }
 
 type autoView struct {
-	On    bool     `json:"on"`
-	Limit int      `json:"limit"`
-	Bans  []banRow `json:"bans"`
-	Error string   `json:"error"`
+	On    bool      `json:"on"`
+	Limit int       `json:"limit"`
+	Bans  []banRow  `json:"bans"`
+	Home  core.Home `json:"home"`
+	Error string    `json:"error"`
 }
 
 // autoOf: what is blocked now, as nginx has it, with what the history knows about it.
 func autoOf(a *core.App) (autoView, core.Urgent) {
 	now := a.Now()
 	g, err := core.ReadGuard(a)
-	v := autoView{On: g.On, Limit: g.Limit, Bans: []banRow{}}
+	v := autoView{On: g.On, Limit: g.Limit, Bans: []banRow{}, Home: g.Home}
+	usual := autoView{On: true, Limit: core.GuardLimits[1], Bans: v.Bans, Home: core.Home{On: true, Why: "never"}}
 	switch since, why := GuardStuck(a); {
 	case errors.Is(err, os.ErrNotExist):
-		return autoView{On: true, Limit: core.GuardLimits[1], Bans: v.Bans}, g.Urgent
+		return usual, g.Urgent
 	case err != nil:
-		return autoView{On: true, Limit: core.GuardLimits[1], Bans: v.Bans, Error: errDamaged.Error()}, g.Urgent
+		usual.Error = errDamaged.Error()
+		return usual, g.Urgent
 	case !since.IsZero() && now.Sub(since) >= guardQuiet:
 		v.Error = why
 	}

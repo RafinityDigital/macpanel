@@ -64,7 +64,7 @@ def test_what_is_only_a_warning(web, capsys):
     got = check(capsys)
     assert (got["waf"], got["auto"], got["login"]) == (("warn", "log"), ("ok", ""), ("warn", ""))
     waf.set_site(SimpleNamespace(name="toko", mode="off", rate=None, login=None))
-    waf.auto(SimpleNamespace(do="set", on=False, limit=None))
+    waf.auto(SimpleNamespace(do="set", on=False, limit=None, home=None))
     got = check(capsys)
     assert (got["waf"], got["auto"]) == (("warn", "off"), ("warn", ""))
 

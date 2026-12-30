@@ -139,6 +139,8 @@ macpanel waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
 macpanel waf auto set [--on|--off] [--limit 10|20|50]   # automatic blocking; --off also lets in everything it is blocking
+macpanel waf auto set --home on|off                # do not block the internet connection of this home; off also deletes the stored address
+macpanel waf auto look                             # ask Cloudflare for the internet address of this home now
 macpanel waf auto release <ip>                     # lift one automatic block
 macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
 ```

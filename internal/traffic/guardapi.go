@@ -19,11 +19,12 @@ const maxEvents = 200
 // whole: a list is [] in JSON, never null.
 func whole[T any](v []T) []T { return append([]T{}, v...) }
 
-// WAFAuto: POST /api/waf/auto {on, limit}. Turning it off also opens everything that was blocked by itself.
+// WAFAuto: POST /api/waf/auto {on, limit, home}. Turning it off also opens everything that was blocked by itself; home: false deletes the address of the home.
 func WAFAuto(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		On    *bool `json:"on"`
 		Limit *int  `json:"limit"`
+		Home  *bool `json:"home"`
 	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
@@ -40,6 +41,10 @@ func WAFAuto(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		}
 		args, detail = append(args, "--limit", strconv.Itoa(*in.Limit)), append(detail, "limit "+strconv.Itoa(*in.Limit))
 	}
+	if in.Home != nil {
+		v := map[bool]string{true: "on", false: "off"}[*in.Home]
+		args, detail = append(args, "--home", v), append(detail, "home_"+v)
+	}
 	if len(detail) == 0 {
 		core.WriteError(w, 400, "tidak ada yang diubah")
 		return
@@ -48,6 +53,12 @@ func WAFAuto(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		return
 	}
 	a.Record(w, ss, a.ClientIP(r), "waf_auto", strings.Join(detail, " "), guarded(a, ss.User, "", args))
+}
+
+// WAFAutoLook: POST /api/waf/auto/look. The owner wants to see which address this home has on the internet now, so Cloudflare is asked. Otherwise that only happens
+// right before somebody is blocked. No setting changes, so there is no step-up; a home that was blocked before is let in, and the history says why.
+func WAFAutoLook(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	a.Record(w, ss, a.ClientIP(r), "waf_auto", "look", guarded(a, "", "", []string{"waf", "auto", "look"}))
 }
 
 // WAFRelease: POST /api/waf/auto/release {ip, then}. Then: only open it (""), never block it again (allow), or keep it blocked (block). The last two are entries

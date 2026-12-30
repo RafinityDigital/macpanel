@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 )
 
 // The settings of `macpanel waf` and `macpanel public emergency` (server/nginx/guard/guard.json). Only the CLI writes them. They are read here because the
@@ -50,10 +51,39 @@ type Urgent struct {
 	At    int64  `json:"at"`
 }
 
+// Home is the IPv4 address that this home has on the internet, which is never blocked by itself while On. IP is "" when it is not known. Why: vpn, offline
+// (Cloudflare could not be asked), or never (nobody was asked lately, because nobody had to be blocked).
+type Home struct {
+	On  bool   `json:"on"`
+	IP  string `json:"ip"`
+	At  int64  `json:"at"` // when Cloudflare was asked
+	Why string `json:"why"`
+}
+
+// homeLasts: after this without a new answer the address counts no more. The CLI goes by the same time.
+const homeLasts = int64(time.Hour / time.Second)
+
+func (h Home) clean(now int64) Home {
+	ip, err := netip.ParseAddr(h.IP)
+	known := err == nil && ip.Is4() && Outside(ip)
+	switch {
+	case !h.On:
+		return Home{}
+	case now-h.At >= homeLasts, h.At-now >= homeLasts, !known && h.Why != "vpn" && h.Why != "offline":
+		return Home{On: true, Why: "never"}
+	case known:
+		h.Why = ""
+	default:
+		h.IP = ""
+	}
+	return h
+}
+
 type Guard struct {
 	On      bool
 	Limit   int
 	Bans    []Ban
+	Home    Home
 	Urgent  Urgent
 	OwnAuth map[string]bool // sites that ask for a password at their public address
 }
@@ -69,6 +99,10 @@ func ReadGuard(a *App) (Guard, error) {
 			On    *bool `json:"on"`
 			Limit int   `json:"limit"`
 			Bans  []Ban `json:"bans"`
+			Home  struct {
+				Home
+				On *bool `json:"on"`
+			} `json:"home"`
 		} `json:"auto"`
 		Urgent json.RawMessage `json:"urgent"`
 		Public map[string]struct {
@@ -84,6 +118,9 @@ func ReadGuard(a *App) (Guard, error) {
 		g.Limit = defaultGuardLimit
 	}
 	g.Bans = CleanBans(l.V.Auto.Bans)
+	home := l.V.Auto.Home
+	home.Home.On = home.On == nil || *home.On
+	g.Home = home.clean(a.Now().Unix())
 	for name, p := range l.V.Public {
 		if SiteRE.MatchString(name) && p.Auth {
 			g.OwnAuth[name] = true
@@ -159,7 +196,8 @@ func VisitorKey(ip netip.Addr) string {
 	return p.String()
 }
 
-// Outside: an address of the internet. This Mac, the home network and Tailscale are never blocked by themselves; the CLI refuses them once more.
+// Outside: an address of the internet. This Mac, private networks and Tailscale are never blocked by themselves; the CLI refuses them once more. It also refuses
+// the address of the home on the internet, which looks like any other one here.
 func Outside(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	return ip.IsGlobalUnicast() && !ip.IsPrivate() && !IsTailnetIP(ip.String())

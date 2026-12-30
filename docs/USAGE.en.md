@@ -1433,7 +1433,7 @@ An address that attacks a public site is blocked for 1 hour, or for 24 hours if 
 
 - **The limit** is 20 signs of an attack in 5 minutes. Choose 10 to be stricter, or 50 to be looser.
 - **What counts**: attacks that the rules recognize, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
-- **Never blocked automatically**: this Mac, the home network, the devices on your Tailscale, and the addresses that you **always allow**.
+- **Never blocked automatically**: visits through a `.lab` address or Tailscale, and the addresses that you **always allow**.
 - For IPv6 its /64 range is blocked, because a device often changes its address inside it.
 
 Press **Manage** next to an address to see what it did, then choose:
@@ -1445,6 +1445,17 @@ Press **Manage** next to an address to see what it did, then choose:
 | **Block for good** | Moves to the block list and does not run out |
 
 Turning automatic blocking off lets in every address that it is blocking. Your own block list does not change.
+
+#### Your home's internet connection
+A phone or laptop at home that opens the public address of your site comes from the internet address of your home, like any other visitor. The switch **Do not block this home's internet connection** keeps that address from being blocked automatically. It is on from the start.
+
+- **When the panel asks**: only when it is about to block somebody, or when you press **Check now**. It asks Cloudflare which IPv4 address this Mac uses, and remembers the answer for 10 minutes. Nothing else is sent, and no visitor addresses.
+- **While the proxy of the panel is on with All apps chosen**, this one question leaves straight over the home connection, because through the proxy the address that is seen is the one of the proxy. It goes only to `1.1.1.1`, without looking up a name. Other apps keep using the proxy.
+- **When the address cannot be checked**, nobody is left out. That is the case while the Mac uses another VPN, a Tailscale exit node, WARP for all apps, or Strict mode. When Cloudflare does not answer, the last answer counts for 1 hour at most.
+- **If your home was blocked anyway**, press **Check now**. Once its address is known, the block is lifted and recorded in History. A block that you made yourself is never lifted.
+- **The other WAF rules still apply** to your home: attacks that the rules recognize, the limit per visitor, and the block list.
+- Some internet providers use one IPv4 address for many customers. If yours does, the other customers at that address are not blocked automatically either. Turn the switch off if you do not want that; the stored address is deleted too.
+- Over IPv6 this Mac recognizes its home network by itself without asking, and that network is never blocked automatically.
 
 ### Emergency mode
 When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.
@@ -1656,6 +1667,8 @@ macpanel waf site <name> --mode log|block|off [--rate 10] [--login on|off]
 macpanel waf ip block|allow|remove <ip or range> [--site <name>] [--note "..."]
 macpanel waf rule add|remove ua|path|country --value <value> [--only] [--site <name>] [--note "..."]
 macpanel waf auto set [--on|--off] [--limit 10|20|50]   # automatic blocking; --off also lets in everything it is blocking
+macpanel waf auto set --home on|off                # do not block the internet connection of this home; off also deletes the stored address
+macpanel waf auto look                             # ask Cloudflare for the internet address of this home now
 macpanel waf auto release <ip>                     # lift one automatic block
 macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
 ```
@@ -2529,6 +2542,8 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 - connections that were already open before this mode was turned on, until they close;
 - apps that bind themselves to Wi-Fi or Ethernet;
 - while the root part is being set up again.
+
+While strict mode is off, the panel itself sends one small question to Cloudflare (`1.1.1.1`) outside the proxy, when it is about to block somebody automatically or when you press **Check now**. See "Your home's internet connection" in the chapter Account and security.
 
 ### Other limits
 

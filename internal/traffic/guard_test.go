@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -89,6 +91,7 @@ type wafPage struct {
 		On    bool
 		Limit int
 		Error string
+		Home  core.Home
 		Bans  []struct {
 			IP, CC, Why  string
 			At, Until, N int64
@@ -568,5 +571,181 @@ func TestTheEmergencyModeDoesNotWaitBehindALongJob(t *testing.T) {
 	e.BG.Wait()
 	if got := e.kinds(); len(e.calls("public emergency off")) != 1 || got != "normal:admin cut:admin maint:admin" {
 		t.Errorf("%q", got)
+	}
+}
+
+const attacker, homeIP = "198.51.100.4", "203.0.113.7"
+
+func (e *guardEnv) looks() int { return len(e.calls("waf auto look")) }
+
+func TestNobodyIsAskedForTheAddressOfTheHomeWithoutAReason(t *testing.T) {
+	e := newGuard(t)
+	e.put("home", homeIP)
+	for range 6 * 60 { // an hour
+		e.round()
+		e.move(10)
+	}
+	if h := e.page().Auto.Home; h != (core.Home{On: true, Why: "never"}) {
+		t.Errorf("%+v", h)
+	}
+	for _, body := range []string{`{"home":false}`, `{"home":true}`, `{"on":false}`, `{"on":true}`} {
+		if code, got := e.post("/api/waf/auto", body); code != 200 {
+			t.Fatalf("%s: %d %s", body, code, got)
+		}
+		e.round()
+	}
+	if e.looks() != 0 || len(e.calls("waf auto ban")) != 0 {
+		t.Errorf("nobody attacks and nobody pressed the button: %v", e.calls("waf auto"))
+	}
+}
+
+func TestTheOwnerCanLookUpTheAddressOfTheHome(t *testing.T) {
+	e := newGuard(t)
+	for _, why := range []string{"vpn", "offline"} {
+		e.put("home", why)
+		if code, body := e.post("/api/waf/auto/look", `{}`); code != 200 {
+			t.Fatalf("%d %s", code, body)
+		}
+		if h := e.page().Auto.Home; h != (core.Home{On: true, At: e.Now().Unix(), Why: why}) {
+			t.Errorf("%+v", h)
+		}
+	}
+	e.put("home", homeIP)
+	e.Mu.Lock() // a long job
+	old := core.UrgentWait
+	core.UrgentWait = 50 * time.Millisecond
+	code, body := e.post("/api/waf/auto/look", `{}`)
+	core.UrgentWait = old
+	e.Mu.Unlock()
+	if h := e.page().Auto.Home; code != 200 || h != (core.Home{On: true, IP: homeIP, At: e.Now().Unix()}) || e.looks() != 3 {
+		t.Fatalf("%d %s %+v", code, body, h)
+	}
+	if rows := e.Store.RecentAudit(1); len(rows) != 1 || rows[0].Action+" "+rows[0].Detail != "waf_auto look -> ok" {
+		t.Errorf("%+v", rows)
+	}
+	e.put("fail", "disk penuh")
+	if code, body := e.post("/api/waf/auto/look", `{}`); code != 422 || !strings.Contains(body, "disk penuh") {
+		t.Errorf("%d %s", code, body)
+	}
+}
+
+func TestNobodyAtHomeIsBlocked(t *testing.T) {
+	e := newGuard(t)
+	e.put("home", "offline")
+	e.attack(homeIP, 20)
+	e.round()
+	if got := e.bans(); fmt.Sprint(got) != "["+homeIP+"]" {
+		t.Fatalf("nobody knows who that is yet: %v", got)
+	}
+	e.put("home", homeIP)
+	e.move(1000)
+	if code, body := e.post("/api/waf/auto/look", `{}`); code != 200 {
+		t.Fatalf("%d %s", code, body)
+	}
+	if got := e.kinds(); len(e.bans()) != 0 || got != "release:"+homeIP+":home block:"+homeIP+":secret" {
+		t.Fatalf("%v %s", e.bans(), got)
+	}
+	before := len(e.calls("waf auto ban"))
+	for range 5 {
+		e.attack(homeIP, 30)
+		e.attack(attacker, 5)
+		e.round()
+		e.move(10)
+	}
+	if n := len(e.calls("waf auto ban")) - before; n != 1 || len(e.bans()) != 0 {
+		t.Errorf("%d commands for somebody at home, blocked: %v", n, e.bans())
+	}
+	if since, _ := traffic.GuardStuck(e.App); !since.IsZero() {
+		t.Error("nobody waits")
+	}
+}
+
+func TestWhoTheOwnerLetsGoIsStillHisDoing(t *testing.T) {
+	e := newGuard(t)
+	now := e.Now().Unix()
+	e.attack(homeIP, 20)
+	e.round()
+	e.put("nginx/guard/guard.json", fmt.Sprintf(`{"auto":{"on":true,"limit":20,"home":{"on":true,"ip":%q,"at":%d},"bans":[{"ip":%q,"at":%d,"until":%d}]}}`, homeIP, now, homeIP, now, now+3600))
+	if code, body := e.post("/api/waf/auto/release", `{"ip":"`+homeIP+`"}`); code != 200 {
+		t.Fatalf("%d %s", code, body)
+	}
+	if got := e.kinds(); got != "release:"+homeIP+":admin block:"+homeIP+":secret" {
+		t.Error(got)
+	}
+}
+
+func TestTheSwitchForTheHome(t *testing.T) {
+	e := newGuard(t)
+	e.put("home", homeIP)
+	if code, body := e.post("/api/waf/auto/look", `{}`); code != 200 || e.page().Auto.Home.IP != homeIP {
+		t.Fatalf("%d %s", code, body)
+	}
+	if code, body := e.post("/api/waf/auto", `{"home":false}`); code != 200 {
+		t.Fatalf("%d %s", code, body)
+	}
+	if h := e.page().Auto.Home; h != (core.Home{}) || !e.page().Auto.On {
+		t.Fatalf("%+v", h)
+	}
+	e.Mu.Lock() // a long job
+	old := core.UrgentWait
+	core.UrgentWait = 50 * time.Millisecond
+	code, body := e.post("/api/waf/auto", `{"home":true}`)
+	core.UrgentWait = old
+	e.Mu.Unlock()
+	if h := e.page().Auto.Home; code != 200 || h != (core.Home{On: true, Why: "never"}) || e.looks() != 1 {
+		t.Fatalf("turning it on asks nobody yet: %d %s %+v", code, body, h)
+	}
+	got := []string{}
+	for _, r := range e.Store.RecentAudit(50) {
+		if strings.HasPrefix(r.Action, "waf") {
+			got = append(got, r.Action+" "+r.Detail)
+		}
+	}
+	if fmt.Sprint(got) != "[waf_auto home_on -> ok waf_auto home_off -> ok waf_auto look -> ok]" {
+		t.Errorf("%v", got)
+	}
+	if n := e.calls("waf auto set"); len(n) != 2 || !strings.HasPrefix(n[0], "waf auto set --home off") || !strings.HasPrefix(n[1], "waf auto set --home on") {
+		t.Errorf("%v", n)
+	}
+	if code, _ := e.post("/api/waf/auto", `{"home":"x"}`); code != 400 {
+		t.Error(code)
+	}
+}
+
+// The panel reads the file itself, so it has to see an old or a wrong address the way the CLI does.
+func TestWhatIsKnownAboutTheHome(t *testing.T) {
+	e := newGuard(t)
+	now := e.Now().Unix()
+	never := core.Home{On: true, Why: "never"}
+	for in, want := range map[string]core.Home{
+		`{"on":true,"ip":"203.0.113.7","at":-3500,"why":""}`: {On: true, IP: homeIP, At: now - 3500},
+		`{"ip":"203.0.113.7","at":-5}`:                       {On: true, IP: homeIP, At: now - 5},
+		`{"on":true,"ip":"203.0.113.7","at":-3600,"why":""}`: never,
+		`{"on":true,"ip":"203.0.113.7","at":3600,"why":""}`:  never,
+		`{"on":true,"ip":"","at":-5,"why":"vpn"}`:            {On: true, At: now - 5, Why: "vpn"},
+		`{"on":true,"ip":"","at":-5,"why":"offline"}`:        {On: true, At: now - 5, Why: "offline"},
+		`{"on":true,"ip":"","at":-3700,"why":"vpn"}`:         never,
+		`{"on":true,"ip":"","at":-5,"why":"aneh"}`:           never,
+		`{"on":false,"ip":"203.0.113.7","at":-5}`:            {},
+		`{"on":true,"ip":"10.0.0.1","at":-5}`:                never,
+		`{"on":true,"ip":"203.0.113.0/24","at":-5}`:          never,
+		`{"on":true,"ip":"2001:db8::1","at":-5}`:             never,
+		`{"on":true,"ip":"<b>203.0.113.7</b>","at":-5}`:      never,
+		`{"on":true,"ip":5,"at":-5}`:                         never,
+		`{}`:                                                 never,
+		`"x"`:                                                never,
+	} {
+		text := regexp.MustCompile(`"at":(-?\d+)`).ReplaceAllStringFunc(in, func(m string) string {
+			n, _ := strconv.ParseInt(strings.TrimPrefix(m, `"at":`), 10, 64)
+			return fmt.Sprintf(`"at":%d`, now+n)
+		})
+		e.put("nginx/guard/guard.json", `{"auto":{"on":true,"limit":50,"home":`+text+`}}`)
+		if p := e.page(); p.Auto.Home != want || p.Auto.Limit != 50 {
+			t.Errorf("%s: %+v", in, p.Auto)
+		}
+	}
+	e.put("nginx/guard/guard.json", `{"auto":{}}`) // of an older version
+	if _, body := e.get("/api/waf?days=1"); !strings.Contains(body, `"home":{"on":true,"ip":"","at":0,"why":"never"}`) {
+		t.Error(body)
 	}
 }

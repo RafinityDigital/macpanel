@@ -918,7 +918,7 @@ const lab: Record<string, string> = {
   "lab.waf.bad_country": "kode negara dua huruf, misalnya ID",
   "lab.waf.bad_kind": "jenis blokir: ua, path, atau country",
   "lab.waf.blocks_full": "daftar blokir penuh (maksimal {a})",
-  "lab.waf.auto_what": "sebutkan --on, --off, atau --limit",
+  "lab.waf.auto_what": "sebutkan --on, --off, --limit, atau --home",
   "lab.waf.auto_not_blocked": "{a} tidak sedang terblokir otomatis",
   "lab.waf.auto_bad_list": "daftar blokir otomatis di stdin tidak valid (butir {a})",
   "lab.waf.test_paused": "situs ini sedang dijeda; aktifkan dulu, lalu coba lagi",

@@ -28,6 +28,9 @@ describe("format", () => {
     const { jobLabel } = await load();
     expect(jobLabel("docker_app_install phpmyadmin")).toMatch(/phpmyadmin/);
     expect(jobLabel("docker_app_install phpmyadmin")).not.toMatch(/docker_app_install/);
+    expect(jobLabel("waf_auto off")).toBe("Turn off automatic blocking"); // the detail is only what was done
+    expect(jobLabel("waf_auto home_off")).toBe("Stop leaving this home's internet connection out of automatic blocking");
+    expect(jobLabel("waf_auto limit 50")).toBe("Change the limit for automatic blocking to 50 signs");
     expect(jobLabel("aksi_baru_tak_dikenal x")).toBe("aksi_baru_tak_dikenal x");
     expect(jobLabel("backup_run")).not.toMatch(/\{detail\}/);
   });
@@ -41,6 +44,7 @@ describe("format", () => {
       ["public_on toko ttl=0", "Make site public toko without a time limit"],
       ["public_time toko ttl=90m", "Change the time limit of public access toko for 1h 30m"],
       ["site_add on", "Add site on"], // a site can have such a name
+      ["docker_start with", "Start container with"],
     ]) expect(jobLabel(action)).toBe(text);
   });
   it("isActive", async () => {

@@ -262,6 +262,7 @@ func Routes() []core.Route {
 		{Method: "GET", Path: "/api/waf", Level: core.Full, H: traffic.WAF},
 		{Method: "GET", Path: "/api/waf/events", Level: core.Full, H: traffic.WAFEvents},
 		{Method: "POST", Path: "/api/waf/auto", Level: core.Full, H: traffic.WAFAuto},
+		{Method: "POST", Path: "/api/waf/auto/look", Level: core.Full, H: traffic.WAFAutoLook},
 		{Method: "POST", Path: "/api/waf/auto/release", Level: core.Full, H: traffic.WAFRelease},
 		{Method: "GET", Path: "/api/waf/request", Level: core.Full, H: traffic.FindRequest},
 		{Method: "POST", Path: "/api/waf/install", Level: core.Full, H: traffic.WAFInstall},

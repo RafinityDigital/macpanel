@@ -916,7 +916,7 @@ const lab: Record<string, string> = {
   "lab.waf.bad_country": "a country code of two letters, for example ID",
   "lab.waf.bad_kind": "kind of block: ua, path or country",
   "lab.waf.blocks_full": "the block list is full ({a} at most)",
-  "lab.waf.auto_what": "give --on, --off, or --limit",
+  "lab.waf.auto_what": "give --on, --off, --limit, or --home",
   "lab.waf.auto_not_blocked": "{a} is not blocked automatically",
   "lab.waf.auto_bad_list": "the list of automatic blocks on stdin is not valid (entry {a})",
   "lab.waf.test_paused": "this site is paused; resume it first, then try again",

@@ -10309,6 +10309,9 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "home": {
+                    "type": "boolean"
+                  },
                   "limit": {
                     "type": "integer"
                   },
@@ -10330,6 +10333,19 @@
         "x-level": "full",
         "x-token": true,
         "x-token-scope": "full"
+      }
+    },
+    "/api/waf/auto/look": {
+      "post": {
+        "operationId": "post_api_waf_auto_look",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/waf/auto/release": {
