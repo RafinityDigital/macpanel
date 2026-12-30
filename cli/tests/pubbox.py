@@ -236,7 +236,9 @@ def lc(root, *a):
         cmd = [sys.executable, __file__, str(root), job["ProgramArguments"][-1]]
         code = "import subprocess,sys; print(subprocess.Popen(sys.argv[2:], stdin=subprocess.DEVNULL, stdout=open(sys.argv[1], 'a'), stderr=subprocess.STDOUT, start_new_session=True).pid)"
         r = subprocess.run([sys.executable, "-c", code, job["StandardOutPath"], *cmd], capture_output=True, text=True)
-        (d / f"{job['Label']}.pid").write_text(r.stdout.strip())
+        new = d / f"{job['Label']}.new"
+        new.write_text(r.stdout.strip())
+        new.replace(d / f"{job['Label']}.pid")  # in one step: another process may be reading it
         return done(0)
     f = d / f"{a[1].split('/')[-1]}.pid"
     if not f.exists():
@@ -382,6 +384,12 @@ class Box:
     def close(self):
         for f in (self.root / "launchd").glob("*.pid"):
             lc(self.root, "bootout", f"gui/0/{f.stem}")
+        ps = subprocess.run(["/bin/ps", "-axo", "pid=,args="], capture_output=True, text=True).stdout
+        for line in ps.splitlines():  # also one that a test lost sight of; its folder is in the command
+            pid, _, args = line.strip().partition(" ")
+            if f"{self.root}/" in args or args.endswith(str(self.root)) or f" {self.root} " in args:
+                with contextlib.suppress(OSError):
+                    os.kill(int(pid), signal.SIGKILL)
         self.api.server.shutdown()
         self.api.server.server_close()
 
