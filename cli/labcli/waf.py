@@ -9,21 +9,28 @@ The same two files carry the pages that nginx shows itself (pages.py), and guard
 the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
 
 What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, whatever the mode of a site is: the
-mode is about the rules only. What was decided for one site goes before what was decided for all of them."""
+mode is about the rules only. What was decided for one site goes before what was decided for all of them.
+
+`macpanel waf auto` blocks an address for a while. The panel counts the signs of an attack in the log and names the address; who may never be blocked is
+decided here, so that nothing that calls this command can lock the owner out."""
 
 import contextlib
 import fcntl
 import hashlib
+import http.client
 import ipaddress
 import json
 import os
 import re
 import shutil
+import socket
+import ssl
+import sys
 import time
 from urllib.parse import unquote
 
 from labcli import nginx, pages, public, undo
-from labcli.core import OPS, die
+from labcli.core import OPS, die, sh, tld
 from labcli.public import access_list_include, included, statements
 from labcli.publicdomain import Problem
 
@@ -32,12 +39,23 @@ DIR = nginx.GUARD
 STATE = DIR / "guard.json"
 LOG = "/opt/homebrew/var/log/nginx/macpanel-sites.log"
 SITE_RE = re.compile(nginx.LABEL)
+SIGN_RE = re.compile(r"[a-z]{0,16}")  # what an address was blocked for: a rule, or path, login, missing
 MODES = ("log", "block", "off")  # of the rules; a site where nothing at all is looked at (the panel, a paused site) is "out" in the generated file
 RATES = (2, 5, 10, 20, 50)  # requests per second and visitor; nginx needs one zone for each
 MAX_IPS = 1000
 COPY_RE = re.compile(r"guard\.json\.rusak-[0-9-]+")  # a settings file that could not be read
 KINDS = ("ua", "path", "country")  # what can be blocked besides addresses
 MAX_BLOCKS = 200
+LIMITS = (20, 10, 50)  # signs of an attack within five minutes before an address is blocked automatically; the first one is the usual one
+MAX_BANS = 1000
+MAX_MINUTES = 1440
+# Never blocked automatically: this Mac, the tailnet, private and link-local networks, and what cannot be the address of a visitor.
+OWN = tuple(
+    map(
+        ipaddress.ip_network,
+        ("0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3", "::/127", "fc00::/7", "fe80::/10", "ff00::/8"),
+    )
+)
 # The panel is never covered: a rule or a blocked address must not lock its owner out.
 UNTOUCHED = ("panel",)
 
@@ -51,7 +69,22 @@ RULES = [
     ("xss", "$request_uri", r"(?:<|%3c)(?:/|%2f)?script|(?:<|%3c)[a-z]+[^&]{0,80}on(?:error|load|click|mouseover)(?:=|%3d)|[?&][^&]*(?:=|%3d)javascript(?::|%3a)"),
     ("code", "$request_uri", rf"(?:php|phar|expect)(?::|%3a)(?://|%2f%2f)|(?:\$|%24)(?:\{{|%7b)jndi(?::|%3a)|allow_url_include|eval-stdin\.php|(?:;|%3b|\||%7c|`|%60){W}*(?:wget|curl|bash|nc){W}"),
 ]
-LOGIN = r"^POST\|[^?]*/(?:login|log-in|signin|sign-in|masuk|wp-login\.php)/?(?:\?|$)"
+LOGIN_PAGE = r"(?:login|log-in|signin|sign-in|masuk|wp-login\.php)/?"
+LOGIN = rf"^POST\|[^?]*/{LOGIN_PAGE}(?:\?|$)"
+SELF = r"(?:127\.0\.0\.1|::1)"  # this Mac, as $mp_client has it
+PROBE = "panel-probe"  # the browser name of the panel itself
+TEST = "X-MacPanel-Test"  # a request with this header is a sample of `macpanel waf test`
+# One harmless sample for every rule: (what comes after "?x=", the browser name).
+SAMPLES = {
+    "scanner": ("1", "sqlmap"),
+    "secret": ("/.env", ""),
+    "traversal": ("../../etc/passwd", ""),
+    "sqli": ("1+union+select+1", ""),
+    "xss": ("%3Cscript%3E", ""),
+    "code": ("php://input", ""),
+}
+ANSWER = "macpanel-test"
+HTTPS = 443
 
 
 def load():
@@ -108,6 +141,17 @@ def read():
             raise ValueError("sites")
         return {"sites": names_, "note": note(want(x.get("note", ""), str)), "at": at if 0 <= at < 10**11 else 0}
 
+    def ban(x):
+        """An address that is blocked for a while. Where it was seen and why is only for people to read, so that does not cost the entry."""
+        ip, at, until = visitor(text(x, "ip")), x["at"], x["until"]
+        if type(at) is not int or type(until) is not int or at < 0 or not 0 < until - at <= MAX_MINUTES * 60 or meets(ip, OWN):
+            raise ValueError(ip)
+        sites, why = want(x.get("sites", []), list), want(x.get("why", ""), str)
+        names_ = sorted({n for n in sites if isinstance(n, str) and SITE_RE.fullmatch(n)})
+        if any(n not in names_ for n in sites) or not SIGN_RE.fullmatch(why):
+            wrong.append(x)
+        return {"ip": ip, "at": at, "until": until, "again": want(x.get("again", False), bool), "why": why if SIGN_RE.fullmatch(why) else "", "sites": names_}
+
     def own_page(code, html):
         if code not in pages.OWN_CODES or type(html) is not str:
             raise ValueError(code)
@@ -127,6 +171,7 @@ def read():
     except (ValueError, RecursionError) as e:
         d = {}
         wrong.append(e)
+    auto = want(d.get("auto", {}), dict)
     s = {
         "sites": {k: {"mode": one_of(v.get("mode", "log"), MODES), "rate": one_of(v.get("rate", 0), (0, *RATES)), "login": want(v.get("login", False), bool)} for k, v in by_site("sites")},
         "ips": settled(usable(want(d.get("ips", []), list), lambda x: {"ip": address(text(x, "ip")), "act": act(x, "deny", "allow"), **about(x)})),
@@ -138,6 +183,11 @@ def read():
                 "html": dict(usable(want(v.get("html", {}), dict).items(), lambda x: own_page(*x))),
             }
             for k, v in by_site("pages")
+        },
+        "auto": {
+            "on": one_of(auto.get("on", True), (True, False)),
+            "limit": one_of(auto.get("limit", LIMITS[0]), LIMITS),
+            "bans": [*{x["ip"]: x for x in usable(want(auto.get("bans", []), list), ban)}.values()],
         },
         "public": {k: {"https": one_of(v.get("https", True), (True, False))} for k, v in by_site("public")},
         "damaged": want(d.get("damaged", ""), str),
@@ -201,6 +251,38 @@ def address(s):
     if n.version == 6 and n.prefixlen == 128 and n.network_address.ipv4_mapped:
         n = ipaddress.ip_network(n.network_address.ipv4_mapped)
     return str(n.network_address) if n.prefixlen == n.max_prefixlen else str(n)
+
+
+def visitor(s):
+    """An address that can be blocked automatically: one of IPv4, or at most the /64 that one visitor has with IPv6. ValueError for anything else."""
+    ip = address(s)
+    n = ipaddress.ip_network(ip)
+    if n.prefixlen < (32 if n.version == 4 else 64):
+        raise ValueError(ip)
+    return ip
+
+
+def meets(ip, networks):
+    n = ipaddress.ip_network(ip)
+    return any(n.version == p.version and n.overlaps(p) for p in networks)
+
+
+def within(ip, networks):
+    n = ipaddress.ip_network(ip)
+    return any(n.version == p.version and n.subnet_of(p) for p in networks)
+
+
+def here():
+    """The networks that the interfaces of this Mac are in. At home every device has an IPv6 address from the same /64, and visits the public address with it."""
+    try:
+        text = sh(["/sbin/ifconfig"]).stdout
+    except OSError:
+        return []
+    out = []
+    for kind, ip in re.findall(r"^\s+(inet6?) ([0-9a-fA-F.:]+)", text, re.M):
+        with contextlib.suppress(ValueError):
+            out.append(ipaddress.ip_network(f"{ip}/64" if kind == "inet6" else ip, strict=False))
+    return out
 
 
 def refused(ip):
@@ -295,6 +377,10 @@ def http_conf(state, paused=None):
         r'    "~^(?:127\.0\.0\.1|::1)\|(?:.*[,\s])?(?<mp_last>[0-9a-fA-F.:]+)$" $mp_last;',
         "}",
         *ip_maps(state["ips"]),
+        "geo $mp_client $mp_auto {",
+        "    default 0;",
+        *(f"    {x['ip']} 1;" for x in state["auto"]["bans"] if state["auto"]["on"]),
+        "}",
         *block_maps(state["blocks"]),
         "map $server_name $mp_mode {",
         "    default log;",
@@ -308,23 +394,34 @@ def http_conf(state, paused=None):
         out += [f"map {var} $mp_r{i} {{", f"    default {before};", f'    "~*{quoted(rx)}" {rid};', "}"]
         before = f"$mp_r{i}"
     out += [
-        'map "$mp_mode|$mp_ip|$mp_b|$mp_r%d" $mp_verdict {' % (len(RULES) - 1),
+        # What a visitor gets who is on no list of addresses. `macpanel waf test` asks for this one: to nginx it is this Mac, which can be allowed everywhere.
+        'map "$mp_mode|$mp_b|$mp_r%d" $mp_seen {' % (len(RULES) - 1),
         '    default "";',
+        r'    "~^[a-z]+\|(?<mp_kind>country|path|ua)\|" $mp_kind;',
+        r'    "~^block\|\|." block;',
+        r'    "~^log\|\|." log;',
+        "}",
+        'map "$mp_mode|$mp_ip|$mp_auto" $mp_verdict {',
+        "    default $mp_seen;",
         r'    "~^out\|" "";',
         r'    "~\|allow\|" "";',
         r'    "~\|deny\|" ip;',
-        r'    "~\|none\|(?<mp_kind>country|path|ua)\|" $mp_kind;',
-        r'    "~^block\|none\|\|." block;',
-        r'    "~^log\|none\|\|." log;',
+        r'    "~\|1$" auto;',
         "}",
         'map $mp_verdict $mp_stop { default 1; "" ""; log ""; }',
+        # Not for a visitor of a public address, whatever that request says about itself.
+        f'map "$mp_client|$server_name|$http_{TEST.lower().replace("-", "_")}" $mp_test {{ default ""; "~^{quoted(SELF)}\\|(?![^|]*\\.public\\.invalid\\|)[^|]*\\|1$" 1; }}',
         # For the statistics: the site that a visitor came from, without the page there, and whether a page was sent (not a picture or a script).
         'map $http_referer $mp_from { default ""; "~*^https?://(?<mp_rh>[a-z0-9.-]{1,100})(?:[:/?#]|$)" $mp_rh; }',
         'map "$host|$mp_from" $mp_ref { default $mp_from; "~*^([^|]+)\\|\\1$" ""; }',
         # Inertia sends the next page as JSON; its partial reloads are no new page.
         'map "$sent_http_content_type|$sent_http_x_inertia|$http_x_inertia_partial_component" $mp_html { default 0; "~*^text/html" 1; "~*\\|true\\|$" 1; }',
         # Port 80 only sends people on to https, the panel looks at every site twice a minute, and the owner looks at an error page: none of them is a visit.
-        'map "$mp_peek|$mp_mode|$server_port|$http_user_agent" $mp_log { default 1; "~^[^|]" 0; "~^\\|out\\|" 0; "~^\\|[a-z]+\\|80\\|" 0; "~\\|panel-probe$" 0; }',
+        # The name of a browser is what a visitor makes of it, so that one counts from this Mac only: otherwise anyone could stay out of the log with it.
+        'map "$mp_test$mp_peek|$mp_mode|$server_port|$mp_client|$http_user_agent" $mp_log {',
+        '    default 1; "~^[^|]" 0; "~^\\|out\\|" 0; "~^\\|[a-z]+\\|80\\|" 0;',
+        rf'    "~^\|[a-z]+\|[0-9]+\|{SELF}\|{PROBE}$" 0;',
+        "}",
         *pages.http_lines(names, groups, state.get("pages") or {}, list(paused)),
     ]
     real = r"\|(?!127\.0\.0\.1$|::1$).+$"  # what runs on this Mac is never slowed down
@@ -332,9 +429,22 @@ def http_conf(state, paused=None):
         on = [f'    "~^none\\|{g}[^|]*{real}" "$server_name $mp_client";' for g in groups(pick(lambda s, r=r: s["rate"] == r and s["mode"] != "off"))]
         out += [f'map "$mp_ip|$server_name|$mp_client" $mp_k{r} {{', '    default "";', *on, "}", f"limit_req_zone $mp_k{r} zone=mp_{r}:2m rate={r}r/s;"]
     out += ['map "$request_method|$request_uri" $mp_login {', "    default 0;", f'    "~*{quoted(LOGIN)}" 1;', "}"]
+    # A login that failed: refused, or the form is shown again. Only read when the line for the log is written, because the answer is not known before that.
+    out += [
+        "map $sent_http_location $mp_again {",
+        "    default 0;",
+        rf'    "~*^(?:https?://[^/?#]+)?(?:[^?#]*/)?{LOGIN_PAGE}(?:[?#]|$)" 1;',
+        "}",
+        'map "$mp_stop|$mp_login|$status|$mp_again|$sent_http_content_type" $mp_fail {',
+        "    default 0;",
+        r'    "~^\|1\|(?:401|403|419|422|429)\|" 1;',
+        r'    "~*^\|1\|200\|[01]\|text/html" 1;',
+        r'    "~^\|1\|30[123]\|1\|" 1;',
+        "}",
+    ]
     on = [f'    "~^1\\|none\\|{g}[^|]*{real}" "$server_name $mp_client";' for g in groups(pick(lambda s: s["login"] and s["mode"] != "off"))]
     out += ['map "$mp_login|$mp_ip|$server_name|$mp_client" $mp_kl {', '    default "";', *on, "}", "limit_req_zone $mp_kl zone=mp_login:2m rate=10r/m;"]
-    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html,"i":"$mp_rid"}'
+    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html,"q":$mp_fail,"i":"$mp_rid"}'
     out += ["log_format macpanel escape=json '" + fields % (len(RULES) - 1) + "';", *pages.paused_servers(paused.values()), ""]
     return "\n".join(out)
 
@@ -349,6 +459,8 @@ def server_conf():
         [
             "# Written by `macpanel waf`; changes made here are lost.",
             f"access_log {LOG} macpanel if=$mp_log;",
+            # `macpanel waf test`: nginx says what it would do. First of all, so that a sample never gets to the app, also where the rules only watch.
+            f'if ($mp_test) {{ return 200 "{ANSWER}|$mp_mode|$mp_seen|$mp_r{len(RULES) - 1}"; }}',
             "if ($mp_stop) { return 403; }",
             "limit_req_status 429;",
             *(f"limit_req zone=mp_{r} burst={r * 4} nodelay;" for r in RATES),
@@ -427,6 +539,11 @@ def own_first(text):
     return out + text[end:]
 
 
+def names_in(found):
+    """The server names among these statements of a server block."""
+    return [h for raw, n, _ in found if n == "server_name" for h in re.sub(r"#.*", "", raw).split("server_name", 1)[1].rstrip("; \n").split()]
+
+
 def paused_sites():
     """{site: (names, access lines, certificate, key)} for the sites whose configuration nginx does not read."""
     out = {}
@@ -438,7 +555,7 @@ def paused_sites():
             for _, kind, body in statements(p.read_text()):
                 found = list(statements(body)) if kind == "server" and body is not None else []
                 one = lambda d, found=found: next((m[1] for raw, n, _ in found if n == d and (m := re.search(rf"\b{d}\s+(/[^\s;$\"']+)\s*;", raw))), "")
-                hosts = [h for raw, n, _ in found if n == "server_name" for h in re.sub(r"#.*", "", raw).split("server_name", 1)[1].rstrip("; \n").split()]
+                hosts = names_in(found)
                 pem, key = one("ssl_certificate"), one("ssl_certificate_key")
                 if pem and key and hosts and all(re.fullmatch(r"[a-zA-Z0-9.*-]+", h) for h in hosts):
                     access = [
@@ -480,6 +597,7 @@ def locked():
 def apply(state, always=False):
     """Write everything, let nginx check it, and load it. "" when done; otherwise the reason, and every file is what it was before. always: load it as well
     when nothing here changed, for a caller that changed something else."""
+    state = {**state, "auto": {**state["auto"], "bans": lasting(state["auto"]["bans"], int(time.time()))}}
     main = nginx.NGINX_CONF
     text = main.read_text()
     new = {DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), STATE: json.dumps(state, indent=1)}
@@ -629,6 +747,129 @@ def entry(a):
     return {"sites": sorted({n if a.what == "remove" else known(n) for n in a.site or []}), "note": note(a.note), "at": int(time.time())}
 
 
+def lasting(bans, now):
+    """Those whose time is not up. One that begins later than now was made while the clock was wrong, and could stay for years."""
+    return [b for b in bans if b["until"] > now and b["at"] <= now + 3600]
+
+
+def everywhere(s, act):
+    """The addresses that the owner allows or blocks for all sites."""
+    return [ipaddress.ip_network(x["ip"]) for x in s["ips"] if x["act"] == act and not x["sites"]]
+
+
+def asked(text):
+    """The list for `macpanel waf auto ban`: [(address, minutes, the rest of its entry)]. All or nothing, because only a mistake in the caller makes one entry wrong."""
+    i = 0
+    try:
+        rows = json.loads(text)
+        if type(rows) is not list:
+            raise ValueError
+        out = []
+        for x in rows:
+            i += 1
+            minutes, again, why, sites = x["minutes"], x.get("again", False), x.get("why", ""), x.get("sites", [])
+            if type(minutes) is not int or not 1 <= minutes <= MAX_MINUTES or type(again) is not bool or not SIGN_RE.fullmatch(why):
+                raise ValueError
+            if type(sites) is not list or not all(isinstance(n, str) and SITE_RE.fullmatch(n) for n in sites) or type(x["ip"]) is not str:
+                raise ValueError
+            out.append((visitor(x["ip"]), minutes, {"again": again, "why": why, "sites": sites}))
+        return out
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        die(f"daftar blokir otomatis di stdin tidak valid (butir {i})")
+
+
+def whole():
+    """The panel does this by itself, every few seconds. Who is always allowed can be missing in a damaged file, and nginx still goes by the old one: that stays so
+    until the owner changes something."""
+    if damaged():
+        die("pengaturan WAF rusak, jadi blokir otomatis menunggu. Simpan satu pengaturan WAF untuk memperbaikinya")
+
+
+def auto_ban(_):
+    rows, home, now = asked(sys.stdin.read(1 << 20)), here(), int(time.time())
+    added, skipped = {}, []
+
+    def f(s):
+        whole()
+        bans = {b["ip"]: b for b in lasting(s["auto"]["bans"], now)}
+        allowed, listed = everywhere(s, "allow"), everywhere(s, "deny")
+        for ip, minutes, more in rows:
+            if meets(ip, (*OWN, *home)):
+                why = "own"
+            elif not s["auto"]["on"]:
+                why = "off"
+            elif meets(ip, allowed):
+                why = "allowed"
+            elif within(ip, listed):
+                why = "listed"
+            else:
+                why = "full" if ip not in bans and len(bans) >= MAX_BANS else ""
+            if why:
+                skipped.append({"ip": ip, "why": why})
+                continue
+            old = bans.get(ip, {"until": 0, "again": False, "sites": []})
+            until, sites = max(old["until"], now + minutes * 60), sorted({*old["sites"], *more["sites"]})
+            added[ip] = bans[ip] = {"ip": ip, "at": now, "until": until, "again": more["again"] or old["again"], "why": more["why"], "sites": sites}
+        s["auto"]["bans"] = [*bans.values()]
+
+    change(f)
+    print(json.dumps({"added": [*added.values()], "skipped": skipped}))
+
+
+def auto_set(a):
+    if a.on is None and a.limit is None:
+        die("sebutkan --on, --off, atau --limit")
+    opened = 0
+
+    def f(s):
+        nonlocal opened
+        v = s["auto"]
+        v["on"] = v["on"] if a.on is None else a.on
+        v["limit"] = a.limit or v["limit"]
+        if not v["on"]:
+            opened, v["bans"] = len(v["bans"]), []
+
+    change(f)
+    if a.on:
+        print("OK: blokir otomatis dinyalakan")
+    elif a.on is not None:
+        print(f"OK: blokir otomatis dimatikan, {opened} alamat dibuka lagi")
+    if a.limit:
+        print(f"OK: alamat diblokir otomatis sesudah {a.limit} tanda serangan dalam 5 menit")
+
+
+def auto_tidy(_):
+    with locked():
+        whole()
+        s = load()
+        bans = s["auto"]["bans"]
+        over = len(bans) - len(lasting(bans, int(time.time())))
+        why = apply(s) if over else ""  # which leaves them out
+    if why:
+        die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
+    if over:
+        print(f"OK: {over} blokir otomatis yang sudah lewat waktunya dibuang")
+    else:
+        print("OK: tidak ada blokir otomatis yang lewat waktunya")
+
+
+def auto_release(a):
+    ip = typed(a.ip)
+
+    def f(s):
+        bans = s["auto"]["bans"]
+        s["auto"]["bans"] = [b for b in bans if not meets(ip, [ipaddress.ip_network(b["ip"])])]
+        if s["auto"]["bans"] == bans:
+            die(f"{ip} tidak sedang terblokir otomatis")
+
+    change(f)
+    print(f"OK: blokir otomatis {ip} dibuka")
+
+
+def auto(a):
+    return {"set": auto_set, "ban": auto_ban, "tidy": auto_tidy, "release": auto_release}[a.do](a)
+
+
 def without(entries, kind, value, sites):
     """The list without this one: what holds for these sites by name, or without names the entry for all sites. Never another one in its place: that would open a
     site that nobody asked about."""
@@ -647,11 +888,15 @@ def without(entries, kind, value, sites):
     return out
 
 
-def set_ip(a):
+def typed(ip):
     try:
-        ip = address(a.ip)
+        return address(ip)
     except ValueError:
         die("alamat IP tidak valid (contoh: 203.0.113.7 atau 203.0.113.0/24)")
+
+
+def set_ip(a):
+    ip = typed(a.ip)
     if a.what == "block" and (why := refused(ip)):
         die(why)
     new = {"ip": ip, "act": "allow" if a.what == "allow" else "deny", **entry(a)}
@@ -663,6 +908,11 @@ def set_ip(a):
         s["ips"] = settled([*s["ips"], new])
         if len(s["ips"]) > MAX_IPS:
             die(f"daftar IP penuh (maksimal {MAX_IPS})")
+        # What he decides for all sites takes the place of the automatic block. For chosen sites nginx puts his decision first, and the block stays for the others.
+        if not new["sites"]:
+            its = [ipaddress.ip_network(ip)]
+            over = meets if a.what == "allow" else within
+            s["auto"]["bans"] = [b for b in s["auto"]["bans"] if not over(b["ip"], its)]
         refilled(s)
 
     change(f)
@@ -756,7 +1006,137 @@ def forget(name):
         for k in ("ips", "blocks"):
             left = [(x, [n for n in x["sites"] if n != name]) for x in s[k]]
             s[k] = [x | {"sites": n} for x, n in left if n or not x["sites"]]
+        for b in s["auto"]["bans"]:  # it only tells where the visitor was seen, and holds everywhere
+            b["sites"] = [n for n in b["sites"] if n != name]
         apply(s)  # also takes away the page of a site that was paused
+
+
+# ---------------------------------------------------------------- a test of the guard
+
+
+def active(name):
+    """A site that is on, or an end with the reason."""
+    if not (NG / f"sites/{known(name)}.conf").exists():
+        die("situs ini sedang dijeda; aktifkan dulu, lalu coba lagi")
+    return name
+
+
+def host_of(name):
+    """The name under which a site is asked for."""
+    for _, kind, body in statements((NG / f"sites/{name}.conf").read_text(errors="replace")):
+        if kind == "server" and body is not None and serves(body):
+            for h in names_in(list(statements(body))):
+                if "*" not in h:
+                    return h
+    return f"{name}.{tld()}"
+
+
+def ask(host, path, agent=PROBE, **headers):
+    """(status, type, the start of the answer) for a site, from nginx on this Mac: nothing leaves it, so the certificate does not matter. OSError without an answer."""
+    context = ssl.create_default_context()
+    context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+    try:
+        with socket.create_connection(("127.0.0.1", HTTPS), timeout=10) as raw, context.wrap_socket(raw, server_hostname=host) as s:
+            c = http.client.HTTPConnection(host)
+            c.sock = s
+            c.request("GET", path, headers={"User-Agent": agent, "Connection": "close", **headers})
+            r = c.getresponse()
+            return r.status, r.getheader("Content-Type", ""), r.read(1 << 16)
+    except http.client.HTTPException as e:
+        raise OSError(type(e).__name__) from e
+
+
+def sample(rule):
+    """(address, browser name). The address is one of the pages that nginx shows itself: even a guard that does not know about tests answers it without the app."""
+    value, agent = SAMPLES.get(rule, ("1", ""))
+    return f"{pages.PEEK}404?x={value}", f"{agent} {PROBE}".strip()
+
+
+def seen(host, rule=""):
+    """(mode, verdict, rule) from nginx for a sample of this rule; None when the guard did not answer it."""
+    path, agent = sample(rule)
+    status, _, body = ask(host, path, agent, **{TEST: "1"})
+    said = body.decode(errors="replace").split("|")
+    return said[1:] if status == 200 and said[0] == ANSWER and len(said) == 4 else None
+
+
+def covered(name):
+    """Whether the guard of this version is in front of this site, by the files."""
+    try:
+        there = INCLUDE_HTTP in nginx.NGINX_CONF.read_text() and "$mp_test" in (DIR / "server.conf").read_text()
+    except OSError:
+        return False
+    return there and NG / f"sites/{name}.conf" not in uncovered()
+
+
+def ready(name):
+    """The host name of a site whose guard can be tested, or an end with the reason. Nothing is sent before it is certain that nginx answers it itself."""
+    if not covered(active(name)):
+        die("situs ini belum dijaga WAF; pasang dulu penjagaannya")
+    host = host_of(name)
+    try:
+        answered = seen(host) is not None
+    except ssl.SSLError:  # nginx runs, and does not know this site yet
+        answered = False
+    except OSError:
+        die("nginx tidak menjawab di Mac ini; nyalakan dulu, lalu coba lagi")
+    if not answered:
+        die("nginx belum memakai penjagaan versi ini; muat ulang nginx, lalu coba lagi")
+    return host
+
+
+SECRETS = {
+    "env": ("/.env", re.compile(rb"\A(?!\s*<)(?:.*\n)*?[ \t]*(?:export[ \t]+)?[A-Za-z_][A-Za-z0-9_.]*[ \t]*=")),
+    "git": ("/.git/HEAD", re.compile(rb"\A(?:ref: |[0-9a-f]{40}(?:[0-9a-f]{24})?\s*\Z)")),
+}
+
+
+def readable(host):
+    """{env, git: passed when a visitor can read the file, stopped when not, error when the app does not answer}. Ordinary requests, as anybody could send them."""
+    out = {}
+    for k, (path, looks) in SECRETS.items():
+        try:
+            status, kind, body = ask(host, path)
+            if status != 200:
+                out[k] = "error" if status in (502, 503, 504) else "stopped"
+            elif looks.search(body):
+                out[k] = "passed"
+            # Many apps answer every address, with their front page or a few words. A file is something else than what they say about one that cannot exist.
+            elif re.match(r"text/html|application/json", kind) or ask(host, f"{path}-{PROBE}")[2] == body:
+                out[k] = "stopped"
+            else:
+                out[k] = "passed"
+        except OSError:
+            out[k] = "error"
+    return out
+
+
+def try_rules(a):
+    host, checks, mode = ready(a.name), [], ""
+    for rule, _, _ in RULES:
+        try:
+            said = seen(host, rule)
+        except OSError:
+            said = None
+        if said is None:
+            checks.append((rule, "error"))
+            continue
+        mode = said[0]
+        checks.append((rule, "logged" if said[1] == "log" else "stopped" if said[1] else "off" if mode == "off" else "passed"))
+    checks += readable(host).items()
+    s = load()
+    d = {
+        "ok": all(r != "error" for _, r in checks),
+        "mode": mode or site(s, a.name)["mode"],
+        "auto": s["auto"]["on"],
+        "checks": [{"id": k, "result": r} for k, r in checks],
+    }
+    if a.json:
+        print(json.dumps(d))
+        return
+    print(f"{a.name}: {d['mode']}")
+    for k, r in checks:
+        print(f"  {k:10} {r}")
 
 
 def status(as_json):
@@ -767,6 +1147,7 @@ def status(as_json):
     late = {p.name.split(".conf")[0] for p in uncovered()}
     on = (DIR / "server.conf").exists() and nginx.NGINX_CONF.exists() and INCLUDE_HTTP in nginx.NGINX_CONF.read_text()
     d = {"on": on, "log": LOG, "rates": list(RATES), "sites": [{"name": n, **site(s, n), "covered": n not in late} for n in have], "ips": s["ips"], "blocks": s["blocks"]}
+    d["auto"], d["urgent"] = s["auto"], s.get("urgent", {"level": "", "at": 0})
     d["damaged"] = s["damaged"] and str(DIR / s["damaged"])
     if as_json:
         print(json.dumps(d))
@@ -782,6 +1163,9 @@ def status(as_json):
         print(f"{x['act']:6} {x['ip']}  {','.join(x['sites'])}  {x['note']}".rstrip())
     for x in d["blocks"]:
         print(f"{x['act']:6} {x['kind']}={x['value']}  {','.join(x['sites'])}  {x['note']}".rstrip())
+    print(f"auto   {'on' if s['auto']['on'] else 'off'} {s['auto']['limit']}/5m")
+    for x in s["auto"]["bans"]:
+        print(f"auto   {x['ip']}  {time.strftime('%d-%m %H:%M', time.localtime(x['until']))}  {x['why']}  {','.join(x['sites'])}".rstrip())
 
 
 def waf_cmd(a):
@@ -793,7 +1177,7 @@ def waf_cmd(a):
             die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
         print("OK: WAF terpasang")
         return None
-    return {"site": set_site, "ip": set_ip, "rule": set_rule}[a.act](a)
+    return {"site": set_site, "ip": set_ip, "rule": set_rule, "auto": auto, "test": try_rules}[a.act](a)
 
 
 if os.environ.get("MACPANEL_NGINX_LOG"):  # tests with a real nginx in a sandbox

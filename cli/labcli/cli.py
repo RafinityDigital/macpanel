@@ -68,6 +68,7 @@ from labcli.pkgaudit import cmd as audit_cmd
 from labcli.preview import preview
 from labcli.proxysrc import egress_cmd
 from labcli.public import public
+from labcli.publiccheck import check as public_check
 from labcli.redis import redis_cmd
 from labcli.regproxy import proxy_cmd
 from labcli.repos import cmd as repos_cmd
@@ -86,7 +87,7 @@ from labcli.tailscale import tailscale_cmd
 from labcli.tun import tun_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
-from labcli.waf import KINDS, MODES, RATES, public_https, waf_cmd
+from labcli.waf import KINDS, LIMITS, MODES, RATES, public_https, waf_cmd
 from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
@@ -377,6 +378,9 @@ def reg_sys(top):
     q = pb.add_parser("https", help="alihkan pengunjung http ke https di alamat publik situs (bawaan: on)")
     q.add_argument("name")
     q.add_argument("value", choices=["on", "off"])
+    q = pb.add_parser("check", help="yang perlu diketahui sebelum situs dibuka; hanya membaca, tidak menghalangi")
+    q.add_argument("name")
+    q.add_argument("--json", action="store_true")
     dm = pb.add_parser("domain", help="domain Cloudflare untuk alamat tetap").add_subparsers(dest="what", required=True)
     dm.add_parser("status").add_argument("--json", action="store_true")
     dm.add_parser("set", help="simpan domain; nameserver-nya harus sudah Cloudflare").add_argument("domain")
@@ -411,6 +415,19 @@ def reg_sys(top):
     for p in (q, r):
         p.add_argument("--site", action="append", help="hanya untuk situs ini, boleh diulang; tanpa ini berlaku di semua situs. Yang untuk satu situs menang atas yang untuk semua situs")
         p.add_argument("--note", default="")
+    au = wf.add_parser("auto", help="blokir otomatis: alamat yang berkali-kali mencoba menyerang ditolak untuk sementara")
+    au.set_defaults(act="auto")
+    au = au.add_subparsers(dest="do", required=True)
+    q = au.add_parser("set", help="nyalakan, matikan, atau ubah batasnya")
+    q.add_argument("--on", action="store_true", default=None)
+    q.add_argument("--off", action="store_false", dest="on", help="juga membuka semua yang sedang terblokir otomatis")
+    q.add_argument("--limit", type=int, choices=sorted(LIMITS), help="tanda serangan dalam 5 menit sebelum alamatnya diblokir")
+    au.add_parser("ban", help="blokir daftar JSON dari stdin untuk sementara; dipanggil panel")
+    au.add_parser("tidy", help="buang yang sudah lewat waktunya")
+    au.add_parser("release", help="buka satu alamat").add_argument("ip")
+    q = wf.add_parser("test", help="kirim contoh serangan yang tidak berbahaya ke nginx di Mac ini; tidak pernah sampai ke aplikasinya")
+    q.add_argument("name")
+    q.add_argument("--json", action="store_true")
     pg = top.add_parser("pages", help="halaman yang ditampilkan nginx: mode perawatan dan halaman sendiri per situs").add_subparsers(dest="act", required=True)
     q = pg.add_parser("status")
     q.add_argument("site", nargs="?", default="")
@@ -1063,7 +1080,7 @@ HANDLERS = {
     "waf": waf_cmd,
     "pages": pages_cmd,
     "apache": apache,
-    "public": lambda a: public_https(a) if a.act == "https" else public(a),
+    "public": lambda a: {"https": public_https, "check": public_check}.get(a.act, public)(a),
     "service": service,
     "app": app,
     "pkg": pkg_cmd,
