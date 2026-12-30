@@ -2,6 +2,27 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.14.0 (30 Desember 2026)
+
+### Baru
+- **Alamat yang menyerang situs publik diblokir otomatis** selama 1 jam, atau 24 jam bila terulang dalam 7 hari. Ini menyala dari awal dan memblokir sesudah 20 tanda serangan dalam 5 menit; Anda bisa memilih 10 atau 50. Daftarnya, sebabnya, dan **Buka blokir** ada di **WAF > Daftar blokir**. Kunjungan lewat `.lab` atau Tailscale dan alamat yang Anda izinkan tidak pernah ikut diblokir.
+- **Internet rumah Anda tidak ikut diblokir otomatis.** Tepat sebelum memblokir seseorang, panel menanyakan alamat rumah Anda ke Cloudflare, langsung lewat internet rumah walau proxy panel membawa semua aplikasi. Tanpa serangan, tidak ada yang ditanyakan. Kartunya punya sakelar, dan **Periksa sekarang** menampilkan alamatnya. Dalam mode ketat atau di balik VPN lain, alamatnya tidak bisa diperiksa dan tidak ada yang dikecualikan.
+- **Mode darurat** di **WAF > Ringkasan** menutup semua alamat publik sekaligus, dalam dua tingkat: tampilkan halaman perawatan, atau putuskan semuanya. Alamat `.lab` dan Tailscale tetap terbuka. Mode ini langsung berjalan walau ada pekerjaan panjang.
+- **WAF > Riwayat** menunjukkan siapa yang diblokir, karena permintaan apa, dan siapa yang mengubah apa. Ponsel Anda mendapat satu pesan saat ada alamat yang diblokir, lalu paling banyak satu ringkasan per jam, tanpa alamat pengunjung.
+- **Situs diperiksa sebelum dibuka ke internet**: mode debug, berkas yang tertinggal, WAF, dan kata sandi, dengan jalan keluar untuk tiap temuan.
+- **Kata sandi hanya untuk alamat publik.** Lewat `.lab` situsnya tetap terbuka tanpa kata sandi itu. Kata sandinya ikut ke kloning, salinan uji, dan situs hasil pulihan.
+- Tombol **Uji** di **WAF > Per situs** menunjukkan serangan mana yang ditolak sebuah situs. Contohnya tidak berbahaya dan tidak pernah sampai ke aplikasi.
+- Bila kata sandi administrator database diganti di luar panel, isi yang berlaku di kartu **Query lambat**, atau pakai `macpanel db login`. Panel mencobanya dulu sebelum menyimpan, dan tidak mengubah apa pun di server.
+
+### Berubah
+- Alamat sementara yang belum diumumkan Cloudflare tampil sebagai **Menunggu Cloudflare**, dan itu bisa beberapa menit. Batas waktunya baru berjalan sesudah alamatnya terbuka.
+- Query lambat membedakan kata sandi yang ditolak dari izin yang kurang. Untuk PostgreSQL, izinnya bisa diberikan dari panel.
+
+### Diperbaiki
+- Saat kata sandi administrator database diganti, atau MySQL atau MariaDB pindah versi, program lain di Mac ini bisa melihat kata sandi barunya sekejap di daftar proses.
+- Pindah versi dan pemulihan MySQL atau MariaDB gagal bila kata sandi administratornya berisi tanda kutip tunggal atau garis miring terbalik.
+- Pengunjung yang browsernya menyebut diri `panel-probe` tidak tercatat di log situs.
+
 ## 1.13.1 (30 Desember 2026)
 
 ### Diperbaiki

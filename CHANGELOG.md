@@ -2,6 +2,27 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.14.0 (30 December 2026)
+
+### New
+- **Addresses that attack a public site are blocked automatically**, for 1 hour, or 24 hours when it happens again within 7 days. It is on from the start and blocks after 20 signs of an attack within 5 minutes; you can choose 10 or 50. The list, the reasons, and **Unblock** are in **WAF > Block list**. Visits through `.lab` or Tailscale and the addresses you allow are never blocked this way.
+- **Your home's internet connection is left out of automatic blocking.** Right before it blocks somebody, the panel asks Cloudflare which address your home has, straight over the home connection even while the panel's proxy carries all apps. Without an attack nobody is asked. The card has a switch, and **Check now** shows the address. In strict mode or behind another VPN the address cannot be checked, and then nobody is left out.
+- **Emergency mode** in **WAF > Summary** closes all public addresses at once, in two steps: show a maintenance page, or cut them off completely. The `.lab` addresses and Tailscale stay open. It starts right away, even while a long job is running.
+- **WAF > History** shows who was blocked, by which requests, and who changed what. Your phone gets one message when an address is blocked, then at most one summary an hour, without visitor addresses.
+- **A site is checked before you open it to the internet**: debug mode, files left behind, the WAF, and the password, with a way to fix each finding.
+- **A password for the public address only.** The site keeps opening without it through `.lab`. The password comes along to a clone, a test copy, and a restored site.
+- The **Test** button in **WAF > Per site** shows which attacks a site refuses. The samples are harmless and never reach the app.
+- When the administrator password of a database was changed outside the panel, enter the current one on the **Slow queries** card, or use `macpanel db login`. The panel tries it before saving it and changes nothing on the server.
+
+### Changed
+- A temporary address that Cloudflare has not announced yet is shown as **Waiting for Cloudflare**, which can take a few minutes. Its time limit starts once the address opens.
+- Slow queries tell a refused password from missing privileges. For PostgreSQL the panel can grant them.
+
+### Fixed
+- When the administrator password of a database was changed, or MySQL or MariaDB moved to another version, other programs on this Mac could see the new password for a moment in the list of processes.
+- Moving MySQL or MariaDB to another version, and restoring it, failed when the administrator password contained a single quote or a backslash.
+- A visitor whose browser called itself `panel-probe` was missing from the log of a site.
+
 ## 1.13.1 (30 December 2026)
 
 ### Fixed
