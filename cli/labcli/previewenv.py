@@ -37,6 +37,10 @@ OTHER = re.compile(rf"(?:^|_){PREFIX}_\w*(?:{'|'.join(w for words in PART.values
 NAMES_ONE = re.compile(r"(?:DATABASE|DBNAME|NAME|_DB|URL|URI|DSN)(?:_\w+)?$")
 ROLE = {w: role for role, words in PART.items() for w in words.split()}
 SCHEMES = {"mysql": "", "mysql2": "", "mariadb": "mariadb", "pgsql": "pgsql", "postgres": "pgsql", "postgresql": "pgsql", "sqlite": "sqlite", "sqlite3": "sqlite", "file": "sqlite"}
+# How a Go app writes the address of its database: user:password@tcp(host:port)/name?options for MySQL, and host=... dbname=... for PostgreSQL.
+GO_MYSQL = re.compile(r"(?P<user>[^:@/\s]*)(?::(?P<password>\S*))?@(?:\w+\((?P<host>[^():]*|\[[^\]]*\])(?::(?P<port>\d+))?\))?/(?P<name>[^?/\s]+)(?P<rest>\?\S*)?")
+PAIR = re.compile(r"(\w+)=('[^']*'|\S*)")
+PAIRS = re.compile(r"(?=.*\bdbname=)\s*(?:\w+=(?:'[^']*'|\S*)(?:\s+|$))+")
 REDIS = re.compile(r"(?:^|_)REDIS_(?:\w*_)?(?:HOST|URL|URI|PASSWORD|USERNAME|SOCKET|PATH)$")
 
 # Laravel: what has a safe choice gets it. ALWAYS is written when it is missing too, because the default of newer versions keeps work in the database that
@@ -74,8 +78,13 @@ def role(name):
     return "other" if OTHER.search(n) and "REDIS" not in n else ""
 
 
-def _url(value):
+def location(value):
     """(engine or None, host, port, name, password) of a connection address."""
+    if "://" not in value and (m := GO_MYSQL.fullmatch(value)):
+        return "", m["host"] or "", int(m["port"]) if m["port"] else None, m["name"], m["password"] or ""
+    if "://" not in value and PAIRS.fullmatch(value):
+        kv = {k: x.strip("'") for k, x in PAIR.findall(value)}
+        return "pgsql", kv.get("host", ""), int(kv["port"]) if kv.get("port", "").isdigit() else None, kv["dbname"], kv.get("password", "")
     try:
         u = urlsplit(value)
         scheme, port = u.scheme.lower().split("+")[0], u.port
@@ -126,12 +135,12 @@ def from_env(d, text):
         if kind != "other":
             found.setdefault(kind, value)
         if (kind in ("name", "url") or (kind == "other" and NAMES_ONE.search(servicekeys.words(name)))) and ("/" not in value or "://" in value):
-            u = _url(value) if "://" in value else None
+            u = location(value)
             seen |= {u[3] if u and u[0] != "sqlite" else value} if u or "://" not in value else set()
     conn = (v.get("DB_CONNECTION") or v.get("DATABASE_ENGINE") or "").lower()
     source = NONE
     if found.get("url"):
-        u = _url(found["url"])
+        u = location(found["url"])
         if u is None:
             raise Refused("unknown", "alamat database di .env tidak dikenali")
         eng, host, port, name, pw = u
@@ -180,8 +189,13 @@ def find(d):
 # ---------------------------------------------------------------- writing
 
 
-def _address(value, kv):
-    """The same address with the database of the copy; what follows the name of the database stays."""
+def address(value, kv):
+    """The same address with another database (kv: user, password, port, name); its form and its options stay."""
+    if "://" not in value and (m := GO_MYSQL.fullmatch(value)):
+        return f"{kv['user']}:{kv['password']}@tcp(127.0.0.1:{kv['port']})/{kv['name']}{m['rest'] or ''}"
+    if "://" not in value and PAIRS.fullmatch(value):
+        new = {"host": "127.0.0.1", "port": kv["port"], "user": kv["user"], "password": kv["password"], "dbname": kv["name"]}
+        return " ".join(f"{k}={x}" for k, x in ({k: x for k, x in PAIR.findall(value)} | new).items())
     u = urlsplit(value)
     return f"{u.scheme}://{kv['user']}:{kv['password']}@127.0.0.1:{kv['port']}/{kv['name']}" + (f"?{u.query}" if u.query else "")
 
@@ -194,7 +208,7 @@ def _database(text, kv, sqlite, was):
         kind = role(name)
         if not kind or not value or (sqlite and kind != "other"):
             continue
-        if kind == "other" and kv and (u := _url(value) if "://" in value else None) and u[3] in (was, kv["name"]):
+        if kind == "other" and kv and (u := location(value)) and u[3] in (was, kv["name"]):
             kind = "url"
         if kind == "other" or not kv:
             if kind in ("port", "user") and not kv:
@@ -202,7 +216,7 @@ def _database(text, kv, sqlite, was):
             new[name] = ""
             gone += [name] if kind in ("other", "url", "password") else []
         elif kind == "url":
-            new[name] = _address(value, kv) if _url(value) else ""
+            new[name] = address(value, kv) if location(value) else ""
         elif not servicekeys.REF.match(value):
             new[name] = "" if kind == "socket" else str({"host": "127.0.0.1", **kv}[kind])
     return install.set_env_kv(text, new), gone
@@ -307,7 +321,7 @@ def still_holds(out, source):
 
 
 def worker_env(env, c):
-    """The environment of the app of a Go, Python or Next.js site, treated like its .env."""
+    """The environment of the app of a site, treated like its .env."""
     names = [k for k in env if k not in ("PATH", "HOME", "PORT", "HOST")]
     text = "".join(f"{k}={env[k]}\n" for k in names if "\n" not in env[k])
     return {k: v for k, v in values(env_text(text, c, False, False)[0]).items()}

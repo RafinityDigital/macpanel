@@ -454,7 +454,10 @@ def start_recording(kind, nm):
     """Load the task again with taskrun.sh in front of its command. "" when done (or when there is nothing to do), otherwise why not; the old version is back then."""
     f = plist_path(kind, nm)
     p = read_plist(f)
-    if recorded(kind, nm) or not p.get("ProgramArguments") or taskhist.wrapped(kind, nm, p) is p:
+    if recorded(kind, nm) or not p.get("ProgramArguments"):
+        return ""
+    new = taskhist.wrapped(kind, nm, p)
+    if launchd.unwrapped(new) is new:
         return ""
     old, domain = f.read_bytes(), f"gui/{UID}"
 
@@ -465,7 +468,7 @@ def start_recording(kind, nm):
         tmp.replace(f)
         return launchd.reload_job(lc, domain, label(kind, nm), f)
 
-    r = put(plistlib.dumps(taskhist.wrapped(kind, nm, p)))
+    r = put(plistlib.dumps(new))
     if not r.returncode:
         return ""
     put(old)

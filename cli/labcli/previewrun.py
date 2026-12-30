@@ -128,20 +128,21 @@ def settle(name, c):
 def app(name, c, about):
     """How the app of the parent is started, with the folder and the port of the copy. Returns the names of the settings that are empty now."""
     d, parent = rec.folder(name), c["parent"]
-    meta = projects.meta_of(c["src"]) or {}
-    f = next((x for x in (worker.plist_path("worker", parent), worker.disabled_path("worker", parent)) if x.exists()), None)
-    p = worker.read_plist(f) if f else {}
-    argv = [str(x) for x in p.get("ProgramArguments") or shlex.split(str(meta.get("run", "")))]
-    if not argv:
+    meta = projects.app_of(parent)
+    if not meta or meta["dir"] != c["src"]:
         raise Stop("cara menjalankan aplikasi situs induk tidak diketahui")
-    old = str(meta.get("port", ""))
+    f = next(x for x in (worker.plist_path("worker", parent), worker.disabled_path("worker", parent)) if x.exists())
+    p, argv, old = worker.read_plist(f), shlex.split(meta["run"]), str(meta["port"] or "")
     moved = [str(d) + x[len(c["src"]) :] if x == c["src"] or x.startswith(c["src"] + "/") else x for x in argv]
     moved = [re.sub(rf"(^|[:=]){re.escape(old)}$", lambda m: m.group(1) + str(c["port"]), x) if old else x for x in moved]
     env = {str(k): str(v) for k, v in (p.get("EnvironmentVariables") or {}).items()}
     kept = previewenv.worker_env(env, about)
     previewbox.folders(name)
-    previewbox.write_app(name, moved, kept)
-    install.write_secret(d / projects.META, json.dumps({**meta, "port": c["port"], "run": shlex.join(moved)}, indent=1) + "\n")
+    previewbox.write_app(name, moved, kept, meta["dotenv"])
+    shown = {k: meta[k] for k in ("kind", "runtime", "build", "target", "start")}
+    install.write_secret(d / projects.META, json.dumps({**shown, "port": c["port"], "run": shlex.join(moved)}, indent=1) + "\n")
+    if "PORT" in previewenv.values(install.read_env(d / ".env") if (d / ".env").is_file() else ""):  # read by an app that lets its .env win
+        install.write_secret(d / ".env", install.set_env_kv(install.read_env(d / ".env"), {"PORT": str(c["port"])}))
     return [k for k, v in env.items() if v and k in kept and not kept[k]]
 
 

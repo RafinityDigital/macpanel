@@ -55,6 +55,7 @@ LOG_FIXED = 12  # same as LOG_FIXED in ui/src/serverText.ts: a reason printed as
 # Functions whose output never becomes a job log in the panel: lists and status for the terminal, plans that only appear without --yes, and LaunchAgent
 # logs. A new function does NOT have to be registered here unless it really is one of these.
 TERMINAL_ONLY = {
+    "appenv.py": {"main"},  # goes to the log of the app
     "autoupdate.py": {"run_slot", "finish", "print_human", "auto_cmd"},
     "backupcatch.py": {"_say"},
     "db.py": {"cmd_list"},

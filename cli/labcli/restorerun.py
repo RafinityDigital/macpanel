@@ -18,7 +18,7 @@ import subprocess
 import time
 from urllib.parse import quote
 
-from labcli import deploy, domain, restoredb, setup, waf, worker
+from labcli import deploy, domain, projects, restoredb, setup, waf, worker
 from labcli import restorebox as box
 from labcli import restoreover as ro
 from labcli import restoreplan as plan
@@ -31,7 +31,7 @@ from labcli.undo import stoppable
 
 STEPS = ("files", "env", "db", "packages", "build", "domain", "check")
 STEP_LIMIT = 20 * 60  # seconds per package/build command
-PLIST_KEYS = ("ProgramArguments", "ProcessType", "Nice", "LabType", "LabSchedule", "KeepAlive", "RunAtLoad", "ThrottleInterval", "StartInterval", "StartCalendarInterval")
+PLIST_KEYS = ("ProgramArguments", "ProcessType", "Nice", "LabType", "LabApp", "LabSchedule", "KeepAlive", "RunAtLoad", "ThrottleInterval", "StartInterval", "StartCalendarInterval")
 LARAVEL_CACHE = ("config.php", "events.php", "packages.php", "services.php", "routes-v7.php")
 
 
@@ -434,9 +434,17 @@ class Restore:
                 ),
             )
 
+    def app(self, s, step):
+        """The record of the app of this site. Its worker, which holds that, is put back later. A backup from before 1.13 has none, and then Go is built as it was."""
+        d, p = self.dir(s), self.raw["tasks"].get(worker.label("worker", s["name"]))
+        m = projects.record_in(self.paths.deep(p), s["name"]) if p else None
+        if m or step != "go_build":
+            return m and {**m, "dir": str(d)}
+        return dict(name=s["name"], dir=str(d), port=0, kind="go", runtime=projects.runtime_version("go", ""), known=False)
+
     def deploy_step(self, s, step):
         what = {"composer_install": "composer install", "node_install": t("pemasangan paket Node", "installing Node packages"), "go_build": "go build"}.get(step, "build")
-        if not deploy.run_step(step, self.dir(s), s["php"], run=run_limited):
+        if not deploy.run_step(step, self.dir(s), s["php"], run=run_limited, meta=self.app(s, step)):
             raise Fail(
                 t(f"{what} gagal", f"{what} failed"),
                 t(

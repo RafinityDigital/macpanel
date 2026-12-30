@@ -12,27 +12,38 @@ from labcli.core import HOME
 
 SOURCE = Path(__file__).with_name(launchd.RUNNER)
 RUNNER = HOME / ".config/macminiops" / launchd.RUNNER
+APP = "LabApp"  # in the definition of the worker of an app: what projects.py recorded of it. With `dotenv` it is started with the values of its .env
+PYTHON = "/usr/bin/python3"  # stays where it is; the one that runs this command can go away with an update of Homebrew
 HISTORY = HOME / "Library/Logs/lab/history"
 DAY = 86400
 MAX_ROWS = 200
 
 
-def place():
+def place(name=launchd.RUNNER):
     """Put the script where the tasks expect it. Replaced in one step: a task can start at this very moment."""
-    text = SOURCE.read_bytes()
-    if RUNNER.exists() and RUNNER.read_bytes() == text:
+    text, target = SOURCE.with_name(name).read_bytes(), RUNNER.with_name(name)
+    if target.exists() and target.read_bytes() == text:
         return
-    RUNNER.parent.mkdir(parents=True, exist_ok=True)
-    tmp = RUNNER.with_name(f".{RUNNER.name}.{os.getpid()}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f".{name}.{os.getpid()}")
     tmp.write_bytes(text)
     tmp.chmod(0o755)
-    tmp.replace(RUNNER)
+    tmp.replace(target)
+
+
+def with_env(p):
+    """The definition of an app that does not read .env itself, with the program in front that does."""
+    app = p.get(APP)
+    if not isinstance(app, dict) or not app.get("dotenv"):
+        return p
+    place(launchd.LOADER)
+    return {**p, "ProgramArguments": [PYTHON, "-I", str(RUNNER.with_name(launchd.LOADER)), f"{p['WorkingDirectory']}/.env", *p["ProgramArguments"]]}
 
 
 def wrapped(kind, name, p):
     """The definition that launchd gets. A project on an external disk stays as it is: macOS gives access to that disk per program, and the permission was
     given to php or node, not to bash."""
-    d = str(p.get("WorkingDirectory", ""))
+    p, d = with_env(p), str(p.get("WorkingDirectory", ""))
     if Path(d).resolve().parts[:2] == ("/", "Volumes"):
         return p
     place()

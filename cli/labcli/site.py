@@ -4,9 +4,9 @@ import re
 import sys
 
 from labcli import deployhist, previewrec, public, waf
-from labcli.core import LABBIN, OPS, PROTECTED, ROOT, die, sh, stream, tld
+from labcli.core import LABBIN, OPS, PROTECTED, die, sh, stream, tld
 from labcli.nginx import LABEL, cert, nginx_test, reload_error
-from labcli.projects import has_worker
+from labcli.projects import app_of, has_worker
 
 SITE_NAME_PAT = LABEL
 
@@ -65,7 +65,7 @@ def site_remove(name):
         if stream([LABBIN, "preview", "remove", n]):
             die(f"salinan {n} belum terhapus, jadi situs {name} juga belum dihapus")
     close_public(name)
-    app = (ROOT / "wwwroot" / name / ".macpanel.json").exists() and has_worker(name)  # Go/Python/Next.js project: stop its process too
+    app = app_of(name) is not None  # its process goes along; a worker that only has the same name stays
     if app:
         r = sh([LABBIN, "worker", "remove", name])
         if r.returncode:

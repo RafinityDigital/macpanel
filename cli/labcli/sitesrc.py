@@ -9,19 +9,18 @@ import shutil
 import time
 from pathlib import Path
 
-from labcli import core, detect, gitrepo, pages, siteroots, worker
+from labcli import appdetect, appsetup, core, detect, gitrepo, pages, previewrec, projects, siteroots, worker
 from labcli.core import APPS_DIR, ENV, PHPS, PROTECTED, ROOT, die, du_kb, lab, need, sh, site_exists, tld
 from labcli.deploy import only_one
 from labcli.install import pick_php
 from labcli.phpdefault import preferred_php
 from labcli.phpenv import php_home
-from labcli.projects import META, new_name
+from labcli.projects import new_name
 from labcli.public import dump
 from labcli.site import SITE_NAME_PAT, site, site_remove
 from labcli.undo import on_failure
 
 REPLACED = ROOT / "backup/replaced"
-SPECIAL = re.compile(r"[\s;{}\"'\\$#]")  # same as folder() in addsite.sh: the path is written unquoted in the nginx config
 MAX_LIST = 300
 NOT_READY = 3  # same as core.ExitPartial in the panel: the folder is there, the site is not
 
@@ -100,14 +99,16 @@ def slug(name):
 def describe(d, vers, preferred):
     k = detect.detect(d)
     php = detect.pick_version(k["need"], vers, preferred) if k["mode"] == "php" else ""
-    return k | dict(path=str(d.relative_to(APPS_DIR.resolve())), dir=str(d), name=slug(d.name), php=php, roots=detect.roots(d, k["root"]), git=(d / ".git").exists(), usable=not SPECIAL.search(str(d)))
+    return k | dict(
+        path=str(d.relative_to(APPS_DIR.resolve())), dir=str(d), name=slug(d.name), php=php, roots=detect.roots(d, k["root"]), git=(d / ".git").exists(), usable=not siteroots.SPECIAL.search(str(d))
+    )
 
 
 def candidates():
     """Folders in wwwroot that are not a site yet. One that does not look like a project (an organisation name, say) is opened one level."""
     www = APPS_DIR.resolve()
-    used = {s["root"] for s in siteroots.every()}
-    taken = lambda d: any(r == d or d in r.parents for r in used) or ((d / META).exists() and site_exists(d.name))
+    used = {s["root"] for s in siteroots.every()} | {Path(m["dir"]) for m in projects.apps() if site_exists(m["name"])}
+    taken = lambda d: any(r == d or d in r.parents for r in used) or previewrec.is_copy(d.name)
 
     def subs(d):
         try:
@@ -188,7 +189,7 @@ def site_git(a):
             if k["mode"]:
                 serve(n, dest, k, a.php)
                 return 0
-    left(dest, k["kind"])
+    left(n, dest, k["kind"])
     return NOT_READY
 
 
@@ -200,12 +201,15 @@ def notes(dest):
             print("catatan: berkas Git LFS repositori ini tidak ikut diambil, hanya penunjuknya")
 
 
-def left(dest, kind):
-    """The folder is complete but nothing in it can be served as is: keep it, and name the next step."""
-    if kind == "app":
-        print(
-            f"SEBAGIAN BERHASIL. Kodenya ada di {short(dest)}, situsnya belum dibuat: aplikasi ini berjalan sebagai proses sendiri. Jalankan lewat Worker, lalu tambah situs dengan sumber Aplikasi di port"
-        )
+def left(name, dest, kind):
+    """The folder is complete but nothing in it can be served as is: keep it, and name the next step. The panel goes on by itself after LANJUT."""
+    seen = appdetect.look(dest.name) if kind == "app" else {}
+    if seen.get("kind"):
+        print(f"SEBAGIAN BERHASIL. Kodenya ada di {short(dest)}. Berikutnya: siapkan aplikasinya supaya situsnya dibuat")
+        print(f"Berikutnya di Terminal: macpanel site app-check {dest.name}, lalu macpanel site app {name} --folder {dest.name}")
+        print(f"LANJUT: {dest.name}")
+    elif kind == "app":
+        print(f"SEBAGIAN BERHASIL. Kodenya ada di {short(dest)}, situsnya belum dibuat: {seen['text']}")
     else:
         print(f"SEBAGIAN BERHASIL. Kodenya ada di {short(dest)}, situsnya belum dibuat: tidak ada index.php atau index.html yang dikenali. Tambah situs dengan sumber Folder yang ada")
 
@@ -241,7 +245,8 @@ def users_of(d, name):
     """Who else uses folder d, apart from site `name` and the worker of its own app project."""
     inside = lambda p: p == d or d in p.parents
     out = [s["name"] for s in siteroots.every() if s["name"] != name and (inside(s["root"]) or s["dir"] in d.parents)]
-    own = name if (d / META).exists() and d.name == name else ""
+    app = projects.app_of(name)
+    own = name if app and Path(app["dir"]) == d else ""
     for kind, word in (("worker", "worker"), ("job", "cron")):
         out += [f"{word} {n}" for n, wd, _ in worker.folders(kind) if inside(wd) and not (kind == "worker" and n == own)]
     return list(dict.fromkeys(out))
@@ -252,10 +257,9 @@ def folder_of(name):
     f = siteroots.conf_of(name)
     if f is None:
         die(f"situs '{name}' tidak ada")
-    if (APPS_DIR / name / META).exists():
-        return (APPS_DIR / name).resolve()
     root, _ = siteroots.read(name, f.read_text(errors="replace"))
-    d = siteroots.project_dir(root) if root else None
+    app = None if root else projects.meta_of(APPS_DIR / name) if previewrec.is_copy(name) else projects.app_of(name)
+    d = siteroots.project_dir(root) if root else Path(app["dir"]) if app else None
     return d if d and d.is_dir() else None
 
 
@@ -401,6 +405,6 @@ def run(a):
         return None
     if a.act == "folders":
         return folders()
-    if a.act in ("new", "clone", "replaced"):
-        return {"new": site_new, "clone": site_git, "replaced": replaced}[a.act](a)
+    if a.act in ("new", "clone", "replaced", "app-check", "app"):
+        return {"new": site_new, "clone": site_git, "replaced": replaced, "app-check": appdetect.check, "app": appsetup.setup}[a.act](a)
     return site(a)

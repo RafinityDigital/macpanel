@@ -20,12 +20,22 @@ _sleep = time.sleep  # replaced in tests (conftest)
 
 
 RUNNER = "taskrun.sh"  # cli/labcli/taskrun.sh, put in front of the command of a worker or cron job
+LOADER = "appenv.py"  # cli/labcli/appenv.py, behind it for the worker of an app that does not read .env itself
 
 
 def unwrapped(d):
     """The definition as it was asked for: without the script in front of the command that records each run."""
     args = d.get("ProgramArguments")
     if isinstance(args, list) and len(args) > 4 and args[0] == "/bin/bash" and str(args[1]).endswith("/" + RUNNER):
+        return {**d, "ProgramArguments": args[4:]}
+    return d
+
+
+def plain(d):
+    """The definition as it was asked for: also without the program that reads .env."""
+    d = unwrapped(d)
+    args = d.get("ProgramArguments")
+    if isinstance(args, list) and len(args) > 4 and str(args[2]).endswith("/" + LOADER):
         return {**d, "ProgramArguments": args[4:]}
     return d
 
@@ -38,7 +48,7 @@ def read_plist(path):
             d = plistlib.load(fh)
     except Exception:
         return {}
-    return unwrapped(d) if isinstance(d, dict) else {}
+    return plain(d) if isinstance(d, dict) else {}
 
 
 def field(out, key):

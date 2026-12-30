@@ -9,10 +9,12 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 BREW, STUB, REAL = os.environ["SITEBOX_BREW"], Path(os.environ["STUB"]), "/opt/homebrew"
+REAL_SLEEP = time.sleep  # the modules below get one that does nothing
 BLOCKED = {"launchctl", "sudo", "security", "networksetup", "curl", "dig", "brew", "open", "osascript"}
 
 
@@ -112,8 +114,6 @@ if args and args[0] in ("worker", "job", "db", "public", "service", "app", "sys"
     if flag("out-" + key):
         sys.stdout.write((STUB / ("out-" + key)).read_text())
     if flag("slow-" + key):
-        import time
-
         time.sleep(float((STUB / ("slow-" + key)).read_text() or 5))
     if args[0] == "db":
         opt = dict(zip(args[3::2], args[4::2], strict=False))
@@ -159,12 +159,63 @@ def fake_launchctl(*a):
     d = STUB / "launchd"
     d.mkdir(exist_ok=True)
     lbl = os.path.basename(a[-1]).removesuffix(".plist")
+    if flag("fail-worker-add") and a[0] == "bootstrap":
+        return subprocess.CompletedProcess(a, 5, "", "Bootstrap failed: 5: Input/output error")
+    if flag("real-workers"):
+        return real_launchctl(a, d, lbl)
     if a[0] == "bootstrap":
         (d / lbl).touch()
     rc = 0 if (d / lbl).exists() else 113
     if a[0] == "bootout":
         (d / lbl).unlink(missing_ok=True)
     return subprocess.CompletedProcess(a, rc, "state = running\n" if rc == 0 else "", "")
+
+
+# A job of launchd that is kept alive: it is started again a moment after it ended, and launchd counts how often. What it left in its process group is ended with it.
+# Arguments: file for its state, then the program.
+KEEP = """set -m; f=$1; shift; n=0; code='(never exited)'
+while :; do
+  n=$((n+1)); "$@" & pid=$!
+  printf 'state = running\\nruns = %s\\npid = %s\\nlast exit code = %s\\n' $n $pid "$code" > "$f.new"; mv "$f.new" "$f"
+  wait $pid; code=$?; kill -KILL -$pid 2>/dev/null
+  printf 'state = spawn scheduled\\nruns = %s\\nlast exit code = %s\\n' $n $code > "$f.new"; mv "$f.new" "$f"
+  sleep 1
+done"""
+
+
+def real_launchctl(a, d, lbl):
+    """launchd that really runs the program, with nothing in its environment but what the definition says (and what the stand-ins here need)."""
+    import plistlib
+    import re
+    import signal
+
+    pid, state = d / f"{lbl}.pid", d / f"{lbl}.state"
+    if a[0] == "bootstrap":
+        p = plistlib.loads(Path(a[-1]).read_bytes())
+        env = {**p["EnvironmentVariables"], **{k: os.environ[k] for k in ("STUB", "SITEBOX_BREW", "SITEBOX_PY")}}
+        with open(p["StandardOutPath"], "a") as out:
+            job = _popen(
+                ["/bin/bash", "-c", KEEP, "job", str(state), *p["ProgramArguments"]], env=env, cwd=p["WorkingDirectory"], stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True
+            )
+        pid.write_text(str(job.pid))
+        return subprocess.CompletedProcess(a, 0, "", "")
+    if not pid.exists():
+        return subprocess.CompletedProcess(a, 113, "", "Could not find service")
+    running = lambda: next((int(x[1]) for x in [re.search(r"^pid = (\d+)", state.read_text(), re.M)] if x), 0) if state.exists() else 0
+    if a[0] == "bootout":
+        os.kill(int(pid.read_text()), signal.SIGKILL)
+        pid.unlink()
+        if child := running():
+            os.killpg(child, signal.SIGKILL)
+        state.unlink(missing_ok=True)
+    if a[0] == "kickstart" and (child := running()):
+        os.kill(child, signal.SIGTERM)
+        REAL_SLEEP(1.5)
+    for _ in range(50):
+        if state.exists():
+            break
+        time.sleep(0.05)
+    return subprocess.CompletedProcess(a, 0, f"{a[-1]} = {{\n\t" + state.read_text().replace("\n", "\n\t") if state.exists() else "", "")
 
 
 worker.lc = fake_launchctl
@@ -183,6 +234,49 @@ for mod in ("install", "deploy", "ext", "ini", "public", "domain"):
     m = sys.modules.get("labcli." + mod)
     if m is not None and hasattr(m, "time"):
         m.time.sleep = lambda s: None
+
+from labcli import appsetup, db, deployrun, restoredb  # noqa: E402
+
+
+def fake_query(sql, opts, db=""):
+    """The number of tables in a database of fake_db, as the clients of MySQL and PostgreSQL print it with these options."""
+    name = db or sql.rsplit("'", 2)[1]
+    f = next((STUB / "db").glob(f"*/{name}"), None)
+    return subprocess.CompletedProcess([], 0 if f else 1, f"{int(f.stat().st_size > 0)}\n" if f else "", "")
+
+
+def fake_dump(name, eng, named=""):
+    fake_db("dump", name, eng)
+    return STUB.parent / "home/MacPanel/backup/db" / f"{name}-{eng}-20260101-000000.sql.gz"
+
+
+db.dump = fake_dump
+db.my_run = lambda sql, opts, eng: fake_query(sql, opts)
+db.pg_run = lambda sql, opts, db: fake_query(sql, opts, db)
+restoredb.my_run = lambda sql, opts, eng: fake_query(sql.replace("' AND table_type='BASE TABLE'", "'"), opts)
+if flag("real-workers"):
+    import http.client
+    import re
+
+    time.sleep = REAL_SLEEP
+    appsetup.START_SECS, appsetup.OTHER_SECS, appsetup.WARM_SECS = 15, 2, 2
+
+    def nginx_answers(site):
+        """What nginx says for this address: nothing until its new workers know the name, a moment after the reload, and then what the app says."""
+        conf, seen = core.SITES / f"{site}.conf", STUB / f"asked-{site}"
+        with open(seen, "a") as f:
+            f.write(".")
+        port = re.search(r"proxy_pass http://127\.0\.0\.1:(\d+)", conf.read_text()) if conf.exists() else None
+        if not port or seen.stat().st_size < 3 or flag("nginx-down"):
+            return 0
+        c = http.client.HTTPConnection("127.0.0.1", int(port[1]), timeout=5)
+        try:
+            c.request("GET", "/", headers={"Host": f"{site}.lab"})
+            return c.getresponse().status
+        except OSError:
+            return 502
+
+    deployrun.answers = nginx_answers
 
 sys.argv = ["macpanel", *args]
 cli.main()

@@ -26,7 +26,7 @@ LIMITS = {"site": 5, "mac": 10, "free_gb": 10, "remind_days": 14}
 NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?")  # the same as newSiteRE in internal/sites/install.go
 MAX_NAME = 30
 BUSY = ("creating", "updating", "removing")  # states that only last as long as the command that set them
-KINDS = {"go": "go", "python": "python", "nextjs": "next"}  # in .macpanel.json -> in the record
+KINDS = {"go": "go", "python": "python", "nextjs": "next", "node": "node"}  # of an app in projects.py -> in the record
 DAMAGED = "catatan salinan uji rusak (server/preview/preview.json), jadi tidak ada yang diubah. Pulihkan berkas itu dulu"
 
 

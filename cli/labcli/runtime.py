@@ -5,8 +5,8 @@ import re
 import sys
 from pathlib import Path
 
-from labcli.core import APPS_DIR, MISE, die, sh, stream
-from labcli.projects import RT_TOOL, meta_of
+from labcli.core import MISE, die, sh, stream
+from labcli.projects import RT_TOOL, apps
 
 TOOLS = ["node", "go", "python", "pnpm"]
 
@@ -22,10 +22,9 @@ def where(tool, version):
 
 
 def users(tool, version):
-    """Go/Python/Next.js projects that use exactly this version (24 can mean 24.1.0): their app dies at the next restart when that version is removed."""
+    """Apps that use exactly this version (24 can mean 24.1.0): they die at the next restart when that version is removed."""
     target = where(tool, version)
-    metas = {d.name: meta_of(d) for d in sorted(APPS_DIR.iterdir())} if target and APPS_DIR.is_dir() else {}
-    return [n for n, m in metas.items() if m and RT_TOOL.get(m.get("kind")) == tool and where(tool, m.get("runtime")) == target]
+    return [m["name"] for m in (apps() if target else ()) if RT_TOOL[m["kind"]] == tool and where(tool, m["runtime"]) == target]
 
 
 def runtime(a):

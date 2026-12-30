@@ -11,7 +11,7 @@ import sqlite3
 import time
 from pathlib import Path
 
-from labcli import db, deploy, deployhist, laravelsetup, previewrec, restoredb
+from labcli import db, deploy, deployhist, laravelsetup, previewenv, previewrec, restoredb
 from labcli.core import die, sh, tld
 from labcli.dbcore import PROJ
 from labcli.gitrepo import GIT
@@ -29,7 +29,7 @@ TOUCHES = {
     "artisan_optimize": ("bootstrap/cache",),
     "artisan_optimize_clear": ("bootstrap/cache",),
     "node_install": ("node_modules",),
-    "node_build": ("public/build", "public/js", "public/css", "public/mix-manifest.json", "bootstrap/ssr", "build", "dist", "out", ".next"),
+    "node_build": ("public/build", "public/js", "public/css", "public/mix-manifest.json", "bootstrap/ssr", "build", "dist", "out", ".next", ".output"),
     "go_build": ("bin",),
     "pip_install": (".venv",),
 }
@@ -112,6 +112,24 @@ class Run:
         if self.e["db"]:
             print(f"-- database {self.e['db']['name']} disalin sebelum migrasi", flush=True)
         elif eng != "sqlite":  # made without the panel, so its password to read everything is not known here
+            print(FOREIGN, flush=True)
+        self.write()
+
+    def save_app_database(self):
+        """The same for an app that is not Laravel. Its tools cannot say beforehand whether there is something to do, so the database is always copied."""
+        try:
+            s = previewenv.find(self.d)
+        except previewenv.Refused:
+            s = previewenv.NONE
+        if s.engine == "sqlite" and (self.d / s.name).is_file():
+            copy_sqlite(self.d / s.name, self.box / "db.sqlite")
+            self.e["db"] = dict(engine=s.engine, name=Path(s.name).name, path=str(self.d / s.name), file=str(self.box / "db.sqlite"), tables=0, can=True)
+        elif s.engine and s.engine != "sqlite" and not s.remote and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", s.name) and (PROJ / f"{s.name}.{s.engine}.env").exists():
+            out = db.dump(s.name, s.engine)
+            self.e["db"] = dict(engine=s.engine, name=s.name, path="", file=str(out), tables=restoredb.count_tables(s.engine, s.name), can=True)
+        if self.e["db"]:
+            print(f"-- database {self.e['db']['name']} disalin sebelum migrasi", flush=True)
+        elif s.engine != "sqlite":
             print(FOREIGN, flush=True)
         self.write()
 
@@ -207,6 +225,8 @@ def run_cmd(a):
             for s in steps:
                 if s == "artisan_migrate":
                     run.save_database()
+                if s == "app_migrate":
+                    run.save_app_database()
                 run.save(TOUCHES.get(s, ()), s)
                 if not deploy.run_step(s, d, v):
                     die(f"berhenti di langkah '{s}'")

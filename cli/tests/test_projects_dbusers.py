@@ -49,14 +49,35 @@ def test_a_chosen_port_that_another_install_waits_for_is_refused(tmp_path, monke
     assert not (tmp_path / "www").exists()
 
 
-def test_project_commands_per_kind():
-    b, run = projects.project_cmds("go", "api", "/w/api", "1.27.4", 3100)
-    assert b[-5:] == ["go", "build", "-o", "bin/app", "."] and run == "/w/api/bin/app"
-    b, run = projects.project_cmds("python", "svc", "/w/svc", "3.13", 3100)
-    assert b is None and run == "/w/svc/.venv/bin/python app.py"
-    b, run = projects.project_cmds("nextjs", "web", "/w/web", "24", 3105)
-    assert b[-3:] == ["pnpm", "run", "build"]
-    assert "-p 3105" in run and run.endswith("-H 127.0.0.1")  # always loopback
+def app(kind, d, **own):
+    return dict(name=d.name, dir=str(d), port=3105, kind=kind, runtime="24", known=True) | own
+
+
+def test_project_commands_per_kind(tmp_path):
+    def argv(kind, which):
+        text = projects.COMMANDS[kind][which]
+        return projects.command(app(kind, tmp_path), projects.split_command(text)) if text else None
+
+    (tmp_path / ".venv/bin").mkdir(parents=True)
+    (tmp_path / ".venv/bin/python").touch()
+    assert argv("go", 0)[-5:] == ["go", "build", "-o", "bin/app", "."] and argv("go", 1) == [f"{tmp_path}/bin/app"]
+    assert argv("python", 0) is None and argv("python", 1) == [f"{tmp_path}/.venv/bin/python", "app.py"]
+    assert argv("nextjs", 0)[-3:] == ["pnpm", "run", "build"]
+    assert argv("nextjs", 1)[-7:] == ["--", "pnpm", "start", "-p", "3105", "-H", "127.0.0.1"]  # always loopback
+
+
+def test_a_command_is_split_like_a_shell_would_but_runs_without_one(tmp_path):
+    assert projects.split_command("gunicorn 'toko:create_app()' --name \"a b\" --bind 127.0.0.1:{port}") == ["gunicorn", "toko:create_app()", "--name", "a b", "--bind", "127.0.0.1:{port}"]
+    for bad, text in (("a && b", "&&"), ("a\nb", "tanpa shell"), ("a 'b", "tanda kutip"), ("A=1 b", ".env")):
+        with pytest.raises(projects.BadCommand, match=text):
+            projects.split_command(bad)
+    (tmp_path / "node_modules/.bin").mkdir(parents=True)
+    (tmp_path / "node_modules/.bin/next").touch()
+    run = lambda text: projects.command(app("node", tmp_path), projects.split_command(text))[4:]
+    assert run("next start -p {port}") == [f"{tmp_path}/node_modules/.bin/next", "start", "-p", "3105"], "its own program goes first"
+    assert run("npm start") == ["npm", "start"] and run("./jalan.sh") == [f"{tmp_path}/jalan.sh"]
+    with pytest.raises(projects.BadCommand, match="requirements.txt"):
+        projects.command(app("python", tmp_path), ["gunicorn"])
 
 
 @pytest.mark.parametrize("bad", ["24;rm", "../x", "v24", "1.2.3.4", "", "24 25", "$(id)"])
