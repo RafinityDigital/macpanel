@@ -29,7 +29,6 @@ const (
 
 var (
 	errDamaged = errors.New("pengaturan WAF rusak, jadi blokir otomatis menunggu. Simpan satu pengaturan WAF untuk memperbaikinya") // the same words as the CLI
-	errBusy    = errors.New("pekerjaan lain masih berjalan; daftar blokir diperbarui sesudahnya")
 	errFull    = errors.New("daftar blokir otomatis sudah penuh, jadi alamat baru menunggu sampai ada yang habis waktunya")
 	errFailed  = errors.New("daftar blokir otomatis tidak bisa diperbarui")
 )
@@ -67,20 +66,18 @@ func (x *guardState) done() {
 }
 
 // failed remembers since when the list cannot be changed. A failure of the CLI is tried again ever more slowly: each try checks the whole config of nginx.
-func (x *guardState) failed(now time.Time, err error, slower bool) {
+func (x *guardState) failed(now time.Time, err error) {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	if x.since.IsZero() {
 		x.since = now
 	}
-	if x.why != err.Error() && !errors.Is(err, errBusy) {
+	if x.why != err.Error() {
 		log.Printf("blokir otomatis: %v", err)
 	}
 	x.why = err.Error()
-	if slower {
-		x.gap = min(max(2*x.gap, 2*every), maxGuardGap)
-		x.next = now.Add(x.gap)
-	}
+	x.gap = min(max(2*x.gap, 2*every), maxGuardGap)
+	x.next = now.Add(x.gap)
 }
 
 func (x *guardState) resting(now time.Time) bool {
@@ -136,21 +133,20 @@ func guard(a *core.App) {
 	if x.resting(now) {
 		return
 	}
-	if !a.Mu.TryLock() {
-		x.failed(now, errBusy, false)
-		return
+	// An update or a restore can hold Mu for hours, and an attacker does not wait. The CLI has a lock of its own around these files, so this may run next to it.
+	if a.Mu.TryLock() {
+		defer a.Mu.Unlock()
 	}
-	defer a.Mu.Unlock()
 	if len(left) == 0 { // a ban also drops what has run out
 		if res := a.RunLab([]string{"waf", "auto", "tidy"}, ""); res.Code != 0 {
-			x.failed(now, refused(res), true)
+			x.failed(now, refused(res))
 			return
 		}
 		x.done()
 		return
 	}
 	if err := x.ban(a, left, now); err != nil {
-		x.failed(now, err, true)
+		x.failed(now, err)
 		return
 	}
 	x.done()
@@ -305,12 +301,13 @@ func (x *guardState) follow(a *core.App, g core.Guard, user, how string, now tim
 	_ = a.Store.SetSetting(keyGuardSeen, string(b))
 }
 
-// guarded runs an action of the owner on the lists of the WAF and writes down which blocks it lifted.
+// guarded runs an action of the owner on the lists of the WAF and writes down which blocks it lifted. Like the blocking itself it does not wait for a long job:
+// whoever was blocked by mistake must not stay out until an update is done.
 func guarded(a *core.App, user, how string, args []string) core.Result {
 	x := guardOf(a)
 	x.file.Lock()
 	defer x.file.Unlock()
-	res := a.Mutate(args, "")
+	res := a.MutateSoon(args, "")
 	if g, err := core.ReadGuard(a); err == nil && res.Code == 0 {
 		x.follow(a, g, user, how, a.Now())
 	}

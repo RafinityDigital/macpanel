@@ -398,6 +398,13 @@ func (a *App) lockSoon() func() {
 	return a.Mu.Unlock
 }
 
+// MutateSoon = Mutate for the same kind of command: it never answers that something else is running.
+func (a *App) MutateSoon(args []string, stdin string) Result {
+	defer a.lockSoon()()
+	defer a.MutGen.Add(1)
+	return a.RunLab(args, stdin)
+}
+
 func (a *App) lockLong() func() {
 	a.Mu.Lock()
 	return a.Mu.Unlock

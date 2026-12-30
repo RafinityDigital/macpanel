@@ -101,7 +101,11 @@ func (c *counter) see(l *line, site string, now int64) {
 		return
 	}
 	at = min(at, now)
-	key, page := core.VisitorKey(ip), maphash.String(c.seed, site+" "+l.U)
+	key, asked := core.VisitorKey(ip), l.U
+	if what == core.SignMissing { // a page that asks for something missing every few seconds, each time as /x?_=<another number>, is one mistake of the site
+		asked, _, _ = strings.Cut(asked, "?")
+	}
+	page := maphash.String(c.seed, site+" "+asked)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.hush[key] > now {

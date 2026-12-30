@@ -379,7 +379,6 @@ const err: Record<string, string> = {
   "err.traffic.auto_then": "then: empty, allow or block",
   "err.traffic.auto_own": "that is the address of the device you are using now, so it cannot be blocked",
   "err.traffic.auto_damaged": "the WAF settings are damaged, so automatic blocking waits. Save any WAF setting to repair them",
-  "err.traffic.auto_busy": "another job is still running; the block list is updated after it",
   "err.traffic.auto_full": "the list of automatic blocks is full, so new addresses wait until one runs out",
   "err.traffic.auto_failed": "the list of automatic blocks could not be updated",
   "err.traffic.emergency_level": "emergency mode: maint, cut or off",

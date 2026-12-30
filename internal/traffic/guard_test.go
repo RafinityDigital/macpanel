@@ -316,30 +316,18 @@ func TestTheSwitchOpensEverythingAndTheLimitIsUsed(t *testing.T) {
 	}
 }
 
-// Another job of the panel or a refusal of nginx must neither lose anybody nor cause a command every ten seconds.
+// A refusal of nginx must neither lose anybody nor cause a command every ten seconds.
 func TestABlockThatCannotBeMadeWaitsAndIsReported(t *testing.T) {
 	e := newGuard(t)
-	e.attack("203.0.113.7", 20)
-	e.Mu.Lock()
+	e.put("fail", "nginx menolak konfigurasinya")
+	e.attack("203.0.113.8", 20)
 	e.round()
-	if since, _ := traffic.GuardStuck(e.App); since.IsZero() || len(e.calls("waf auto")) != 0 {
-		t.Fatal("it waits for the other job")
+	if since, _ := traffic.GuardStuck(e.App); since.IsZero() {
+		t.Fatal("somebody waits")
 	}
 	if got := e.page().Auto.Error; got != "" {
 		t.Errorf("ten seconds are not worth a word: %q", got)
 	}
-	e.move(660)
-	e.round()
-	if got := e.page().Auto.Error; core.ErrBody(got)["code"] != "err.traffic.auto_busy" {
-		t.Errorf("%q", got)
-	}
-	e.Mu.Unlock()
-	e.round()
-	if since, _ := traffic.GuardStuck(e.App); !since.IsZero() || fmt.Sprint(e.bans()) != "[203.0.113.7]" || e.page().Auto.Error != "" {
-		t.Fatalf("blocked as soon as it can be: %v", e.bans())
-	}
-	e.put("fail", "nginx menolak konfigurasinya")
-	e.attack("203.0.113.8", 20)
 	for range 180 { // half an hour
 		e.round()
 		e.move(10)
@@ -518,6 +506,27 @@ func TestTheHistoryAlsoHasWhatTheOwnerDid(t *testing.T) {
 	if code, _ := e.get("/api/waf/events?days=2"); code != 400 {
 		t.Error(code)
 	}
+}
+
+// An update, a deploy or a restore can hold the lock of the panel for hours.
+func TestBlockingAndUnblockingDoNotWaitBehindALongJob(t *testing.T) {
+	old := core.UrgentWait
+	core.UrgentWait = 50 * time.Millisecond
+	t.Cleanup(func() { core.UrgentWait = old })
+	e := newGuard(t)
+	e.attack("203.0.113.7", 20)
+	e.Mu.Lock()
+	e.round()
+	if got := e.bans(); fmt.Sprint(got) != "[203.0.113.7]" {
+		t.Fatalf("blocked while the other job runs: %v", got)
+	}
+	if code, body := e.post("/api/waf/auto/release", `{"ip":"203.0.113.7","then":""}`); code != 200 || len(e.bans()) != 0 {
+		t.Fatalf("opened again while the other job runs: %d %s %v", code, body, e.bans())
+	}
+	if e.Mu.TryLock() {
+		t.Fatal("the lock of the other job must stay as it is")
+	}
+	e.Mu.Unlock()
 }
 
 func TestTheEmergencyModeDoesNotWaitBehindALongJob(t *testing.T) {

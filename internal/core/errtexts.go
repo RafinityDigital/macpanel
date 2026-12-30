@@ -803,7 +803,6 @@ var ErrTexts = []ErrText{
 	{"err.traffic.auto_then", "then: kosong, allow, atau block"},
 	{"err.traffic.auto_own", "itu alamat perangkat yang sedang Anda pakai, jadi tidak bisa diblokir"},
 	{"err.traffic.auto_damaged", "pengaturan WAF rusak, jadi blokir otomatis menunggu. Simpan satu pengaturan WAF untuk memperbaikinya"},
-	{"err.traffic.auto_busy", "pekerjaan lain masih berjalan; daftar blokir diperbarui sesudahnya"},
 	{"err.traffic.auto_full", "daftar blokir otomatis sudah penuh, jadi alamat baru menunggu sampai ada yang habis waktunya"},
 	{"err.traffic.auto_failed", "daftar blokir otomatis tidak bisa diperbarui"},
 	{"err.traffic.emergency_level", "mode darurat: maint, cut, atau off"},

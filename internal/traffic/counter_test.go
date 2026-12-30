@@ -96,6 +96,12 @@ func TestAnAppThatAsksForOnePageAgainAndAgainIsNoAttacker(t *testing.T) {
 	if got := over(c); got != "" || c.total != 5 {
 		t.Errorf("%q, %d signs", got, c.total)
 	}
+	for i := range 500 { // a missing page is one sign, whatever comes after it; another missing page is another one
+		c.see(&line{T: testNow, Host: "toko.public.invalid", IP: "203.0.113.8", U: fmt.Sprintf("/api/hitung%d?_=%d", i%3, i), S: 404}, "toko", testNow)
+	}
+	if got := over(c); got != "" || c.total != 8 {
+		t.Errorf("%q, %d signs", got, c.total)
+	}
 	for range 19 {
 		c.see(&line{T: testNow, Host: "toko.public.invalid", IP: "203.0.113.9", U: "/login", S: 302, Q: 1}, "toko", testNow)
 	}
