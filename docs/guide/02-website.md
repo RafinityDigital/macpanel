@@ -201,6 +201,8 @@ Situsnya bisa berupa Laravel, WordPress, PHP lain, statis, Go, Python, atau Next
 - Jadwal dan antrean tidak dijalankan.
 - Aplikasinya tidak bisa menghubungi internet, jadi kunci yang tersimpan di database atau di kode juga tidak berguna.
 
+Pasang paket dan build memang butuh internet, dan ikut menjalankan kode dari cabang itu. Kunci SSH, berkas Keychain, situs lain, dan kata sandi yang disimpan MacPanel tetap tertutup, jadi paket privat dengan alamat `git@...` tidak bisa dipasang di salinan; pakai token. Berkas lain di folder rumah Anda masih bisa terbaca, jadi buat salinan hanya dari cabang orang yang Anda percaya.
+
 Di WordPress, menu dan halaman salinan memakai alamat salinannya. Tautan yang Anda tulis lengkap di dalam sebuah tulisan tetap menuju situs asal, jadi lihat alamat di browser sebelum mengubah sesuatu dari sana.
 
 **Memperbarui**

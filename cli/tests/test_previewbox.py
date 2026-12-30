@@ -171,6 +171,17 @@ def test_links_that_an_older_version_let_in_are_taken_away(box):
     assert (far / "penting.txt").read_text() == "isi penting" and far.stat().st_mode & 0o777 == 0o755
 
 
+def test_installing_and_building_cannot_use_keys(box):
+    """The scripts of a package run then, with the internet open. An agent would sign with the keys without anybody reading them."""
+    (box / "Library/Keychains").mkdir(parents=True)
+    (box / "Library/Keychains/login.keychain-db").write_text("kunci")
+    (box / ".npmrc").write_text("token")
+    r = python(previewbox.download_profile(NAME, {}), READ, box / ".npmrc", box / ".ssh/id", box / "Library/Keychains/login.keychain-db")
+    assert r.split() == ["baca", "1", "1"]
+    _, env = previewbox.downloading(NAME, {}, ["x"], {"PATH": "/bin", "SSH_AUTH_SOCK": "/x"})
+    assert env == {"PATH": "/bin", "TMPDIR": str(previewrec.state(NAME) / "tmp")}
+
+
 def test_a_log_that_is_kept_keeps_its_text(box):
     f = previewbox.log(NAME)
     f.write_text("baris lama\n")

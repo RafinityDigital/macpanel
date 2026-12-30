@@ -6,6 +6,7 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
 ### Diperbaiki
 - **Keamanan: kode di salinan uji bisa keluar dari kurungannya.** Di salinan situs PHP, kode itu bisa membaca berkas lain milik akun Anda, dan salinan apa pun bisa membuat panel mengosongkan berkas di luar foldernya. Ini berbahaya bila sebuah cabang berisi kode jahat. Pembaruan ini menutupnya dan memulai ulang salinan yang sedang berjalan satu kali.
+- **Keamanan: salinan uji bisa membaca kunci SSH dan berkas Keychain Anda saat memasang paket atau di-build.** Sekarang tidak bisa lagi. Karena itu paket privat dengan alamat `git@...` tidak bisa dipasang di salinan uji; pakai token. Deploy situsnya sendiri tidak berubah.
 
 ## 1.14.0 (30 Desember 2026)
 

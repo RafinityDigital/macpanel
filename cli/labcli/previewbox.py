@@ -143,6 +143,7 @@ def profile(name, c, opened=False):
 # What a package manager and a build keep outside the project
 CACHES = ("Library/Caches", "Library/pnpm", ".local/share/pnpm", ".local/state", ".cache", ".npm", ".composer", "go/pkg")
 PNPM_LOCKS = f"/private/tmp/pnpm-store-operation-locks-{UID}"  # pnpm does not look at TMPDIR for these
+KEYS = (".ssh", "Library/Keychains")  # never for the code of a branch, not even to fetch a private package
 NOT_FOR_BUILDS = (22, 80, 443, 3306, 3307, 5432, 6379)  # on this Mac: the other sites, their databases and their cache
 
 
@@ -164,6 +165,7 @@ def download_profile(name, c):
         f"(deny file-read*{_paths('subpath', [root, home / '.config/macminiops'])})",
         f"(allow file-read-metadata{_paths('literal', [p for d in (own, tmp) for p in d.parents])})",
         f"(allow file-read*{_paths('subpath', [own, tmp])})",
+        f"(deny file-read*{_paths('subpath', [(home / x).resolve() for x in KEYS])})",
         "(deny network-outbound" + "".join(f' (remote ip "localhost:{p}")' for p in closed) + f"{_paths('subpath', ['/private/tmp', '/opt/homebrew/var'])})",
         f"(allow network*{_paths('subpath', [own, tmp])})",
     ]
@@ -366,6 +368,7 @@ def boxed(name, c, argv, **kw):
 
 def downloading(name, c, argv, env):
     """(arguments, environment) for a command that has to reach the internet."""
+    env = {k: v for k, v in env.items() if k != "SSH_AUTH_SOCK"}
     return [SANDBOX, "-p", download_profile(name, c), *argv], {**env, "TMPDIR": str(rec.state(name).resolve() / "tmp")}
 
 

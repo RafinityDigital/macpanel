@@ -6,6 +6,7 @@ What changed for people who use the panel, newest version first.
 
 ### Fixed
 - **Security: the code of a test copy could get out of its closed box.** In a copy of a PHP site it could read other files of your account, and any copy could make the panel empty a file elsewhere. This mattered when a branch held harmful code. Updating closes it and starts running test copies again once.
+- **Security: a test copy could read your SSH keys and Keychain files while it installed packages or was built.** It no longer can. A private package with a `git@...` address therefore cannot be installed in a test copy; use a token. Deploying the site itself does not change.
 
 ## 1.14.0 (30 December 2026)
 

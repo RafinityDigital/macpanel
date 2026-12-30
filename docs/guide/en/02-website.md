@@ -201,6 +201,8 @@ The site can be Laravel, WordPress, other PHP, static, Go, Python, or Next.js, a
 - Schedules and queues do not run.
 - The app cannot reach the internet, so keys stored in the database or the code are of no use either.
 
+Installing packages and building do need the internet, and run code of that branch too. Your SSH keys, Keychain files, the other sites and the passwords that MacPanel keeps stay closed, so a private package with a `git@...` address cannot be installed in a copy; use a token. Other files in your home folder can still be read, so only make copies of branches from people you trust.
+
 In WordPress, the menus and pages of a copy use the address of the copy. A full link that you wrote inside a post still leads to the original site, so look at the address in the browser before you change something from there.
 
 **Updating**
