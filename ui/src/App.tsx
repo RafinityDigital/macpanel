@@ -10,6 +10,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import { loadPublicSettings, setDevicePref, useAccent, usePanelName, usePanelVersion, useSkin, useThemePref } from "./settings";
 import { BrandMark, useFavicon } from "./features/appearance/logo";
 import { t, useLang, useT, type Key } from "./i18n";
+import { showCurrent, useSideTip } from "./features/ui/sideTip";
 import GlobalSearch from "./features/search/Search";
 import LanguageSelect from "./features/profile/LanguageSelect";
 import ProfileMenu from "./features/profile/ProfileMenu";
@@ -378,6 +379,8 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   useEffect(() => {
     localStorage.setItem("panel-collapsed", collapsed ? "1" : "0");
   }, [collapsed]);
+  useEffect(() => { showCurrent(side.current); }, [route.page, role, collapsed, sheet]);
+  const names = useSideTip(collapsed);
 
   const ThemeIcon = theme.pref === "dark" ? Moon : theme.pref === "light" ? Sun : Monitor;
   const themeLabel = t(theme.pref === "dark" ? "theme.dark" : theme.pref === "light" ? "theme.light" : "theme.system");
@@ -414,7 +417,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       <a href="#main" className="skip" inert={sheet} onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
         {t("common.skip")}
       </a>
-      <nav className="side" ref={side} aria-label={t("common.nav")}>
+      <nav className="side" ref={side} aria-label={t("common.nav")} {...names.handlers}>
         <div className="side-top">
           <span className="brand">
             <span className="brand-ic">
@@ -426,21 +429,23 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        {GROUPS.filter((g) => g.items.some((n) => mayOpen(n.id, role))).map((g) => (
-          <div key={g.tk} className="side-group">
-            <p className="side-label">{t(g.tk)}</p>
-            <ul>
-              {g.items.filter((n) => mayOpen(n.id, role)).map((n) => (
-                <li key={n.id}>
-                  <a href={`#/${n.id}`} className={route.page === n.id ? "on" : ""} aria-current={route.page === n.id ? "page" : undefined} onClick={() => setSheet(false)}>
-                    <n.icon size={20} aria-hidden="true" />
-                    <span className="side-text">{t(n.tk)}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <div className="side-scroll">
+          {GROUPS.filter((g) => g.items.some((n) => mayOpen(n.id, role))).map((g) => (
+            <div key={g.tk} className="side-group">
+              <p className="side-label">{t(g.tk)}</p>
+              <ul>
+                {g.items.filter((n) => mayOpen(n.id, role)).map((n) => (
+                  <li key={n.id}>
+                    <a href={`#/${n.id}`} className={route.page === n.id ? "on" : ""} aria-current={route.page === n.id ? "page" : undefined} onClick={() => setSheet(false)}>
+                      <n.icon size={20} aria-hidden="true" />
+                      <span className="side-text">{t(n.tk)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
         <div className="side-bottom">
           <button data-read className="side-collapse" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed} aria-label={collapsed ? t("common.expand") : t("common.collapse.aria")}>
             {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
@@ -449,6 +454,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           {version && role !== "operator" && <a className="side-ver mono" href="#/pengaturan/tentang" title={version} aria-label={t("common.version", { v: version })} onClick={() => setSheet(false)}>{version}</a>}
         </div>
       </nav>
+      {names.tip}
       <div className="col" inert={sheet}>
         <header className="top">
           <button data-read ref={menuBtn} className="btn btn-ghost btn-icon menu-btn" onClick={() => setSheet(true)} aria-label={t("common.menu.open")} aria-expanded={sheet}>

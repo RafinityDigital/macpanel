@@ -44,7 +44,9 @@ While something is still open, the **Start here** card on the **Overview**, belo
 | System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
 
-The installed MacPanel version is at the very bottom of the menu. Click it to open the **About MacPanel** card in Settings.
+The **Collapse** button below the menu leaves only the icons, which gives the page more room. The name of a menu item appears when you point at its icon. That browser remembers the choice.
+
+The installed MacPanel version is at the very bottom of the menu, unless the menu is collapsed. Click it to open the **About MacPanel** card in Settings.
 
 ## Top bar
 

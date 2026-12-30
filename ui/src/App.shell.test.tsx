@@ -105,6 +105,43 @@ it("the lang attribute follows the stored language from the first screen on", as
 });
 
 describe("Sidebar ciut", () => {
+  const tip = () => document.querySelector(".side-tip")?.textContent ?? null;
+  const link = (name: string) => screen.getByRole("link", { name });
+  afterEach(() => localStorage.removeItem("panel-collapsed"));
+  it("shows icons only, and the name of the one that is pointed at; the name stays in the link for a screen reader", async () => {
+    localStorage.setItem("panel-collapsed", "1");
+    await open("#/ringkasan");
+    expect(tip()).toBeNull();
+    fireEvent.mouseOver(link("Worker dan cron").querySelector("svg")!);
+    expect(tip()).toBe("Worker dan cron");
+    expect(document.querySelector(".side-tip")!.getAttribute("aria-hidden")).toBe("true"); // not read twice
+    expect(document.querySelector(".side")!.contains(document.querySelector(".side-tip"))).toBe(false); // the list would cut it off
+    fireEvent.keyDown(link("Worker dan cron"), { key: "Escape" });
+    expect(tip()).toBeNull();
+    fireEvent.mouseOver(link("WAF"));
+    fireEvent.scroll(document.querySelector(".side-scroll")!); // the icon has moved away from below the name
+    expect(tip()).toBeNull();
+    fireEvent.mouseOver(document.querySelector(".side-collapse")!);
+    expect(tip()).toBe("Perlebar menu");
+    fireEvent.click(document.querySelector(".side-collapse")!);
+    fireEvent.mouseOver(link("WAF"));
+    expect(tip()).toBeNull(); // the wide menu shows the names itself
+  });
+  it("the page that is open is brought into view in the menu", async () => {
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const [top, bottom] = this.matches(".side-scroll") ? [60, 500] : this.matches("[aria-current]") ? [700, 736] : [0, 0];
+      return { top, bottom, height: bottom - top } as DOMRect;
+    });
+    await open("#/dokumen");
+    expect(document.querySelector(".side-scroll")!.scrollTop).toBe(736 - 500 + 8);
+    box.mockRestore();
+  });
+  it("the name of the panel and the button to collapse stay in view: they are not in the part that scrolls", async () => {
+    await open("#/ringkasan");
+    const scroll = document.querySelector(".side-scroll")!;
+    expect(scroll.querySelectorAll("li a").length).toBe(document.querySelectorAll(".side li a").length);
+    expect(scroll.querySelector(".brand, .side-collapse, .side-ver")).toBeNull();
+  });
   it("the accessible name of the button contains the visible text", async () => {
     await open("#/ringkasan");
     const btn = () => document.querySelector(".side-collapse") as HTMLElement;

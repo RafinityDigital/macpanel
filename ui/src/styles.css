@@ -6,7 +6,7 @@
   --r-card: 16px; --r-ctl: 10px; --r-s: 6px;
   --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 32px; --s6: 48px;
   --t-xs: 11px; --t-s: 13px; --t-m: 15px; --t-l: 18px; --t-xl: 24px; --t-2xl: 30px;
-  --side-w: 232px; --side-w-c: 88px; --ctl: 36px;
+  --side-w: 232px; --side-w-c: 64px; --ctl: 36px;
   /* Border of fields and of switches that are off: the only thing that marks their edge, so >= 3:1 on the cards and background of every style (WCAG 1.4.11,
      guarded by skins.test.ts). */
   --field-line: color-mix(in srgb, var(--text) 56%, var(--surface));
@@ -60,27 +60,34 @@ button[aria-disabled="true"] { cursor: progress; } /* processing, but it keeps t
 .main > .page-head { padding-top: var(--s5); }
 
 /* rail */
-.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: var(--s3) var(--s2); gap: var(--s3); }
-.side-top { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s2); min-height: 40px; }
+/* The name at the top and the button at the bottom always stay in view; only the menu between them scrolls. */
+.side { position: sticky; top: 0; height: 100vh; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: var(--s3) 0 var(--s2); gap: var(--s3); }
+.side-scroll { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s3); padding: 2px var(--s2); }
+.side-top { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s3); min-height: 40px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--t-m); color: var(--text); }
 .brand-ic { width: 36px; height: 36px; border-radius: var(--r-ctl); background: var(--tint); color: var(--on-tint); display: grid; place-items: center; flex: none; }
 .side-group, .side ul { grid-template-columns: minmax(0, 1fr); }
 .side-group { display: grid; gap: 2px; }
 .side-label { font-size: var(--t-xs); font-weight: 600; letter-spacing: .02em; color: var(--muted); padding: 0 var(--s2) var(--s1); }
 .side ul { display: grid; gap: 2px; }
-.side a[href^="#/"], .side-collapse { display: flex; align-items: center; gap: 12px; padding: 9px var(--s2); border-radius: var(--r-ctl); text-decoration: none; min-height: 40px; color: var(--muted); font-weight: 600; font-size: var(--t-s); background: none; border: 0; width: 100%; text-align: left; }
+.side a[href^="#/"], .side-collapse { display: flex; align-items: center; gap: 12px; padding: 7px var(--s2); border-radius: var(--r-ctl); text-decoration: none; min-height: var(--ctl); color: var(--muted); font-weight: 600; font-size: var(--t-s); background: none; border: 0; width: 100%; text-align: left; }
 @media (hover: hover) and (pointer: fine) { .side a[href^="#/"]:hover, .side-collapse:hover { background: var(--raised); color: var(--text); } }
 .side a.on { background: var(--tint); color: var(--on-tint); }
-.side-bottom { margin-top: auto; border-top: 1px solid var(--side-line); padding-top: var(--s2); }
+.side-bottom { border-top: 1px solid var(--side-line); padding: var(--s2) var(--s2) 0; }
 /* Version number: a note, not a menu item, so it is smaller. The selector says .side a to win over the menu link styles above. */
 .side a.side-ver { display: block; padding: 6px var(--s2); min-height: 0; font-size: var(--t-xs); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.is-collapsed .side a.side-ver { display: none; }
-.is-collapsed .side { padding-inline: 6px; scrollbar-width: none; } /* 88 px: a scrollbar takes 10 px, so bottom-group buttons get wider than the top ones */
-.is-collapsed .side-top { justify-content: center; padding: 0; }
-.is-collapsed .brand-text, .is-collapsed .side-label { display: none; }
-.is-collapsed .side-group + .side-group { border-top: 1px solid var(--side-line); padding-top: var(--s2); }
-.is-collapsed .side a[href^="#/"], .is-collapsed .side-collapse { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 2px 6px; min-height: 52px; text-align: center; }
-.is-collapsed .side-text { font-size: var(--t-xs); font-weight: 600; line-height: 1.1; }
+/* Collapsed: icons only, the name appears next to the icon (useSideTip). With the names below the icons the menu was longer than the wide one. */
+@media (min-width: 760.02px) {
+  .app:not(.is-collapsed) .side-scroll { padding-right: 0; } .side-group { max-width: calc(var(--side-w) - 20px); } /* the scrollbar fits in the margin, so the marker of the open page has the same width with and without it */
+  .is-collapsed .side a.side-ver, .is-collapsed .brand-text, .is-collapsed .side-label { display: none; }
+  .is-collapsed .side-top { justify-content: center; padding: 0; }
+  .is-collapsed .side-scroll { gap: var(--s2); scrollbar-width: none; } /* a scrollbar would push the icons out of the middle */
+  .is-collapsed .side-group + .side-group { border-top: 1px solid var(--side-line); padding-top: var(--s2); }
+  .is-collapsed .side a[href^="#/"], .is-collapsed .side-collapse { position: relative; justify-content: center; padding: 0; }
+  .is-collapsed .side-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.side-tip { position: fixed; left: calc(var(--side-w-c) + var(--s1)); z-index: 20; transform: translateY(-50%); padding: 6px 10px; border-radius: var(--r-ctl); background: var(--text); color: var(--bg); font-size: var(--t-s); font-weight: 600; line-height: 1.3; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow); }
+@media (hover: none), (max-width: 760px) { .side-tip { display: none; } }
 .scrim-side, .btn.menu-btn, .btn.sheet-close { display: none; }
 
 .top { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s5); background: var(--bg); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; min-height: 56px; }
@@ -336,11 +343,8 @@ html:is([data-skin="konsol"], [data-skin="repo"])[data-theme="light"] .hero { --
   .sheet-open .side { transform: none; visibility: visible; } .sheet-open .tray { display: none; }
   .scrim-side { display: block; position: fixed; inset: 0; z-index: 30; background: var(--scrim); border: 0; opacity: 0; pointer-events: none; }
   .sheet-open .scrim-side { opacity: 1; pointer-events: auto; }
-  .is-collapsed .brand-text, .is-collapsed .side-label { display: revert; }
-  .is-collapsed .side a[href^="#/"] { flex-direction: row; justify-content: flex-start; min-height: 44px; padding: 9px var(--s2); text-align: left; gap: 12px; }
-  .is-collapsed .side-text { font-size: var(--t-s); } .is-collapsed .side-top { justify-content: space-between; padding: 0 var(--s2); }
   .side-collapse, .side-bottom:not(:has(.side-ver)) { display: none; }
-  .side a.side-ver, .is-collapsed .side a.side-ver { display: flex; min-height: 44px; }
+  .side a.side-ver { display: flex; align-items: center; min-height: 44px; }
   .btn.menu-btn, .btn.sheet-close { display: inline-flex; }
   :root { --ctl: 44px; }
   .btn-sm { min-height: 44px; } .btn-icon { min-width: 44px; } .seg button { min-height: 44px; } .tab { min-height: 44px; } .side a[href^="#/"] { min-height: 44px; }
@@ -687,8 +691,8 @@ textarea.mono { width: 100%; }
 :root { --sb: color-mix(in srgb, var(--muted) 45%, transparent); --sb-hover: color-mix(in srgb, var(--muted) 80%, transparent); }
 * { scrollbar-width: thin; scrollbar-color: var(--sb) transparent; }
 @media (hover: hover) and (pointer: fine) { *:hover { scrollbar-color: var(--sb-hover) transparent; } }
-.side { scrollbar-color: transparent transparent; }
-.side:focus-within { scrollbar-color: var(--sb) transparent; } @media (hover: hover) and (pointer: fine) { .side:hover { scrollbar-color: var(--sb) transparent; } }
+.side-scroll { scrollbar-color: transparent transparent; }
+.side-scroll:focus-within { scrollbar-color: var(--sb) transparent; } @media (hover: hover) and (pointer: fine) { .side-scroll:hover { scrollbar-color: var(--sb) transparent; } }
 @supports not (scrollbar-width: thin) {
   ::-webkit-scrollbar { width: 8px; height: 8px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -1433,7 +1437,7 @@ html { text-size-adjust: 100%; }
   .top { gap: var(--s1); padding-left: max(var(--s3), var(--safe-l)); padding-right: max(var(--s3), var(--safe-r)); }
   .top-actions { gap: var(--s1); }
   .main { padding-left: max(var(--s3), var(--safe-l)); padding-right: max(var(--s3), var(--safe-r)); padding-bottom: calc(var(--s4) + var(--safe-b)); }
-  .side { padding-top: calc(var(--s3) + var(--safe-t)); padding-bottom: calc(var(--s3) + var(--safe-b)); padding-left: max(var(--s2), var(--safe-l)); }
+  .side { padding-top: calc(var(--s3) + var(--safe-t)); padding-bottom: calc(var(--s2) + var(--safe-b)); padding-left: var(--safe-l); }
   .scrim { padding-top: max(var(--s3), var(--safe-t)); }
   .modal { max-height: calc(100vh - 2 * var(--s3)); max-height: calc(100dvh - max(var(--s3), var(--safe-t)) - max(var(--s3), var(--safe-b))); }
   .proc-pop { top: calc(60px + var(--safe-t)); left: max(12px, var(--safe-l)); right: max(12px, var(--safe-r)); max-height: calc(100dvh - 72px - var(--safe-t) - var(--safe-b)); overflow-y: auto; }
