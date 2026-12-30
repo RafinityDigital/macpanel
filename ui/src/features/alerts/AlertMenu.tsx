@@ -235,7 +235,7 @@ export default function AlertMenu() {
                 : nk.key === "custom"
                   ? t("ov.alert.footerCustom", { x: nk.x ?? "" })
                   : t("ov.alert.footer")}{" "}
-              <a href="#/pengaturan" onClick={() => setOpen(false)}>{t("alerts.settings")}</a>
+              <a href="#/pengaturan/notifikasi" onClick={() => setOpen(false)}>{t("alerts.settings")}</a>
             </p>
           )}
         </div>

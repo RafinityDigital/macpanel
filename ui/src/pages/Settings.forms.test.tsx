@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../i18n";
 import { refreshAll } from "../refresh";
 
@@ -42,8 +42,20 @@ import { THR_FIELDS } from "../features/hardware/thresholds";
 const show = async () => {
   render(<Settings />);
   await screen.findByPlaceholderText("MacPanel");
+};
+const showNotify = async () => {
+  render(<Settings sub="notifikasi" />);
   await waitFor(() => expect(document.querySelectorAll("input[inputmode=decimal]").length).toBe(THR_FIELDS.length));
   await waitFor(() => expect(document.querySelector("input.mono[aria-describedby]")).toBeTruthy());
+};
+const showTokens = async () => {
+  render(<Settings sub="token" />);
+  await screen.findByText("Sambungkan agen AI");
+};
+const newToken = async () => {
+  await showTokens();
+  fireEvent.click(screen.getByRole("button", { name: "Buat token" }));
+  return within(screen.getByRole("dialog"));
 };
 const thrInput = () => document.querySelector("input[inputmode=decimal]") as HTMLInputElement;
 
@@ -56,17 +68,24 @@ describe("Settings: unsaved input is not lost", () => {
   });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("the link #/pengaturan/domain lands on the Local domain card, the plain address does not scroll", async () => {
+  it("every address of Settings opens the tab with its card, also the older ones that links elsewhere still use", async () => {
     const seen: string[] = [];
     const was = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function () { seen.push(this.id); };
+    Element.prototype.scrollIntoView = function () { if (this.id) seen.push(this.id); };
     try {
-      await show();
-      expect(seen).toEqual([]);
-      cleanup();
-      render(<Settings sub="domain" />);
-      await waitFor(() => expect(seen).toContain("domain"));
-      expect(document.querySelector("#domain h2")?.textContent).toMatch(/Domain lokal/);
+      for (const [sub, tab, card, scrolls] of [
+        ["", "Umum", "Panel", false], ["ngawur", "Umum", "Tampilan", false], ["umum", "Umum", "Kesehatan pemasangan", false],
+        ["domain", "Domain", "Domain lokal", false], ["domain-publik", "Domain", "Domain publik", true],
+        ["notifikasi", "Notifikasi", "Notifikasi ponsel", false], ["token", "Token API", "Token API (agen AI dan otomasi)", false],
+        ["tentang", "Tentang", "Tentang MacPanel", false], ["uninstall", "Tentang", "Hapus MacPanel (uninstall)", true],
+      ] as const) {
+        seen.length = 0;
+        render(<Settings sub={sub} />);
+        expect(screen.getByRole("tab", { selected: true }).textContent, sub).toBe(tab);
+        await waitFor(() => expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent!.trim()), sub).toContain(card));
+        expect(seen.includes(sub), sub).toBe(scrolls); // a card further down is scrolled to, the first card of a tab must not push the tabs off the screen
+        cleanup();
+      }
     } finally {
       Element.prototype.scrollIntoView = was;
     }
@@ -83,7 +102,7 @@ describe("Settings: unsaved input is not lost", () => {
   });
 
   it("turning off notifications does not discard the server being typed", async () => {
-    await show();
+    await showNotify();
     const srv = document.querySelector("input[value='https://ntfy.sh']") as HTMLInputElement;
     fireEvent.change(srv, { target: { value: "https://ntfy.contoh.id" } });
     fireEvent.click(screen.getByRole("button", { name: /^(Matikan|Nonaktifkan)/ }));
@@ -93,7 +112,7 @@ describe("Settings: unsaved input is not lost", () => {
   });
 
   it("Reload does not overwrite a threshold that is being changed", async () => {
-    await show();
+    await showNotify();
     expect(thrInput().value).toBe("80,5");
     fireEvent.change(thrInput(), { target: { value: "91" } });
     await refreshAll();
@@ -103,26 +122,28 @@ describe("Settings: unsaved input is not lost", () => {
 
   it("thresholds use the decimal mark of the language in use", async () => {
     setLang("en");
-    await show();
+    await showNotify();
     expect(thrInput().value).toBe("80.5");
   });
 
   it("the API token card explains how to connect an AI agent", async () => {
-    await show();
-    expect(await screen.findByText("Sambungkan agen AI")).toBeTruthy();
+    await showTokens();
+    expect(screen.getByText("Sambungkan agen AI")).toBeTruthy();
   });
 
   it("token limit reached: the button is disabled and the reason is shown", async () => {
     const tk = (id: number) => ({ id, name: `t${id}`, prefix: "mp_x", scope: "read", created: 1, expires: 2, last_used: 0, last_ip: "" });
     tokens = [tk(1), tk(2)];
-    await show();
+    await showTokens();
     await screen.findByText(/Batas 2 token/);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Buat token" }).disabled).toBe(true);
   });
 
   it("revoking a token reports the result, and the focus moves there because the row is gone", async () => {
     tokens = [{ id: 7, name: "agen-ci", prefix: "mp_x", scope: "read", created: 1, expires: 2, last_used: 0, last_ip: "" }];
-    await show();
-    const btn = await waitFor(() => { const b = document.querySelector<HTMLButtonElement>(".tok-item button"); expect(b?.textContent).toBe("Cabut agen-ci"); return b!; });
+    await showTokens();
+    const btn = await waitFor(() => { const b = document.querySelector<HTMLButtonElement>("tbody button"); expect(b?.textContent).toBe("Cabut agen-ci"); return b!; });
+    expect([...btn.closest("tr")!.children].map((c) => c.textContent).slice(0, 4)).toEqual(["agen-cimp_x…", "Hanya-baca", "Belum pernah", "t2"]);
     fireEvent.click(btn);
     const box = document.querySelector("[role=dialog]")!;
     fireEvent.change(box.querySelector("input")!, { target: { value: "agen-ci" } });
@@ -134,10 +155,11 @@ describe("Settings: unsaved input is not lost", () => {
 
   describe("a newly created token is shown only once", () => {
     const make = async () => {
-      await show();
-      fireEvent.change(screen.getByPlaceholderText("mis. agen-ci"), { target: { value: "uji" } });
-      fireEvent.click(screen.getByRole("button", { name: "Buat token" }));
+      const box = await newToken();
+      fireEvent.change(box.getByPlaceholderText("mis. agen-ci"), { target: { value: "uji" } });
+      fireEvent.click(box.getByRole("button", { name: "Buat token" }));
       await screen.findByText("mp_baru");
+      expect(screen.getAllByRole("dialog")).toHaveLength(1); // the form is gone, only the token is left
       await waitFor(() => expect(document.activeElement?.textContent).toBe("Salin token")); // the dialog listens to keys from here on
     };
     const esc = () => fireEvent.keyDown(document, { key: "Escape" });
@@ -162,8 +184,7 @@ describe("Settings: unsaved input is not lost", () => {
   });
 
   it("the meaning of each token scope is shown below the choice", async () => {
-    await show();
-    const level = screen.getByLabelText("Tingkat") as HTMLSelectElement;
+    const level = (await newToken()).getByLabelText("Tingkat") as HTMLSelectElement;
     const hint = () => document.getElementById(level.getAttribute("aria-describedby")!)!.textContent;
     const seen = ["read", "operate", "full"].map((v) => { fireEvent.change(level, { target: { value: v } }); return hint(); });
     expect(new Set(seen).size).toBe(3);

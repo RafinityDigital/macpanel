@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Globe, Pause, Play, Plus } from "lucide-react";
+import { Download, Globe, Pause, Play, Plus } from "lucide-react";
 import { InstallModal } from "../../pages/Installer";
 import { errText, get, post } from "../../api";
 import { isOperator } from "../../role";
@@ -48,7 +48,7 @@ export function SiteList({ onMade }: { onMade?: Done } = {}) {
         desc={`${t("dev.sl.desc")} ${mine.length ? t("dev.sl.activeOf", { on: mine.filter((s) => s.enabled).length, n: mine.length }) : data ? t("dev.sl.noneOwn") : ""}`.trim()}
         action={isOperator() ? undefined :
           <>
-            <button className="btn" onClick={() => setInstalling(true)}>{t("dev.sl.quick")}</button>
+            <button className="btn" onClick={() => setInstalling(true)}><Download size={18} aria-hidden="true" />{t("dev.sl.quick")}</button>
             <button className="btn btn-primary" onClick={() => setAdding(true)}>
             <Plus size={18} aria-hidden="true" />
             {t("dev.site.add")}

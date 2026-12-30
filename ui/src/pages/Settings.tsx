@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { CircleUserRound, KeyRound, PanelsTopLeft } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { CircleUserRound, KeyRound, PanelsTopLeft, Plus } from "lucide-react";
 import { t, useT } from "../i18n";
 import { errText, fmtTime, get, post } from "../api";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { goTab } from "../route";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../ui";
 import { hasDevicePref, setDevicePref, setPublicSettings, useServerTheme, useThemePref, usePanelName, type Pref } from "../settings";
 import AboutCard from "../features/about/AboutCard";
 import AppearanceCard from "../features/appearance/AppearanceCard";
@@ -323,95 +324,60 @@ const SCOPE_TONE: Record<string, "ok" | "warn" | "bad"> = { read: "ok", operate:
 function Tokens() {
   const t = useT();
   const q = useLoad(() => get<{ tokens: Tok[]; max: number }>("/api/me/tokens"));
-  const [name, setName] = useState("");
-  const [scope, setScope] = useState("operate");
-  const [days, setDays] = useState("90");
-  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [made, setMade] = useState<{ token: string; scope: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const [rev, setRev] = useState<Tok | null>(null);
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setNote(null);
-    try {
-      const r = await post<{ token: string; scope: string }>("/api/me/tokens", { name: name.trim(), scope, days: Number(days) });
-      setMade(r);
-      setName("");
-      q.reload();
-    } catch (x) {
-      setNote({ tone: "bad", text: errText(x) });
-    } finally {
-      setBusy(false);
-    }
-  };
   const list = q.data?.tokens ?? [];
   const max = q.data?.max ?? 10;
   const full = list.length >= max;
   return (
-    <Card title={t("settings.tok.title")} icon={KeyRound}>
+    <Card
+      title={t("settings.tok.title")}
+      icon={KeyRound}
+      action={list.length > 0 && <button className="btn btn-primary" aria-describedby={full ? "tok-full" : undefined} disabled={full} onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" />{t("settings.tok.create")}</button>}
+    >
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           <p className="small muted">
             {t("settings.tok.i1")}<span className="mono">panelctl</span>{t("settings.tok.i2")}<span className="mono">Authorization: Bearer</span>{t("settings.tok.i3")}
           </p>
           <ActionNote note={note} focus={note?.tone === "ok"} />
-          <form className="stack" onSubmit={create}>
-            <div className="grid2">
-              <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")}>
-                {(id, dd) => <input id={id} aria-describedby={dd} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]{0,39}" title={t("settings.tok.namePattern")} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
-              </Field>
-              <Field label={t("settings.tok.level")} hint={t(`settings.tok.can.${scope}`)}>
-                {(id, dd) => (
-                  <select id={id} aria-describedby={dd} value={scope} onChange={(e) => setScope(e.target.value)}>
-                    <option value="read">{t("settings.scope.read")}</option>
-                    <option value="operate">{t("settings.scope.operate")}</option>
-                    <option value="full">{t("settings.scope.full")}</option>
-                  </select>
-                )}
-              </Field>
-              <Field label={t("settings.tok.validity")}>
-                {(id) => (
-                  <select id={id} value={days} onChange={(e) => setDays(e.target.value)}>
-                    <option value="7">{t("fmt.day", { n: 7 })}</option>
-                    <option value="30">{t("fmt.day", { n: 30 })}</option>
-                    <option value="90">{t("fmt.day", { n: 90 })}</option>
-                    <option value="365">{t("fmt.day", { n: 365 })}</option>
-                  </select>
-                )}
-              </Field>
-            </div>
-            <div className="row-end">
-              {full && <span id="tok-full" className="small muted">{t("settings.tok.full", { n: max })}</span>}
-              <button className="btn btn-primary" aria-describedby={full ? "tok-full" : undefined} disabled={busy || name.trim() === "" || full}>
-                {busy ? t("settings.creating") : t("settings.tok.create")}
-              </button>
-            </div>
-          </form>
           {list.length === 0 ? (
-            <EmptyState kind="start" compact icon={KeyRound} title={t("settings.tok.none")} desc={t("empty.tok.d")} />
+            <EmptyState kind="start" compact icon={KeyRound} title={t("settings.tok.none")} desc={t("empty.tok.d")} action={{ label: t("settings.tok.create"), icon: Plus, onClick: () => setAdding(true) }} />
           ) : (
-            <ul className="list">
-              {list.map((tk) => (
-                <li key={tk.id} className="list-row tok-item">
-                  <span>
-                    {tk.name} <Chip tone={SCOPE_TONE[tk.scope] ?? "mute"}>{scopeLabel(tk.scope)}</Chip>
-                    <br />
-                    <span className="small muted">
-                      <span className="mono">{tk.prefix}…</span>{t("settings.tok.until", { time: fmtTime(tk.expires) })}{tk.last_used ? `${t("settings.tok.lastUsed", { time: fmtTime(tk.last_used) })}${tk.last_ip ? t("settings.tok.lastFrom", { ip: tk.last_ip }) : ""}` : t("settings.tok.never")}
-                    </span>
-                  </span>
-                  <button className="btn btn-danger-ghost" onClick={() => setRev(tk)}>
-                    {t("settings.revoke")}<span className="sr"> {tk.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="tbl-wrap">
+              <table className="tbl tbl-stack">
+                <caption className="sr">{t("settings.tok.title")}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t("settings.tok.col.name")}</th>
+                    <th scope="col">{t("settings.tok.level")}</th>
+                    <th scope="col">{t("settings.tok.col.used")}</th>
+                    <th scope="col">{t("settings.tok.col.until")}</th>
+                    <th scope="col"><span className="sr">{t("dev.col.actions")}</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.map((tk) => (
+                    <tr key={tk.id}>
+                      <th scope="row"><span className="wrap-any">{tk.name}</span><span className="mono small muted block">{tk.prefix}…</span></th>
+                      <td data-label={t("settings.tok.level")}><Chip tone={SCOPE_TONE[tk.scope] ?? "mute"}>{scopeLabel(tk.scope)}</Chip></td>
+                      <td data-label={t("settings.tok.col.used")}>{tk.last_used ? fmtTime(tk.last_used) : t("settings.tok.never")}{!!tk.last_used && tk.last_ip && <span className="mono small muted block">{tk.last_ip}</span>}</td>
+                      <td data-label={t("settings.tok.col.until")}>{fmtTime(tk.expires)}</td>
+                      <td className="cell-end"><button className="btn btn-sm btn-danger-ghost" onClick={() => setRev(tk)}>{t("settings.revoke")}<span className="sr"> {tk.name}</span></button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
+          {full && <p id="tok-full" className="small muted">{t("settings.tok.full", { n: max })}</p>}
           <ConnectAgent />
         </div>
       </State>
+      {adding && <CreateToken onClose={() => setAdding(false)} onMade={(m) => { setAdding(false); setMade(m); void q.reload(); }} />}
       {made && <MadeDialog made={made} onClose={() => setMade(null)} />}
       {rev && (
         <ConfirmDialog
@@ -429,6 +395,61 @@ function Tokens() {
         />
       )}
     </Card>
+  );
+}
+
+function CreateToken({ onClose, onMade }: { onClose: () => void; onMade: (made: { token: string; scope: string }) => void }) {
+  const t = useT();
+  const [name, setName] = useState("");
+  const [scope, setScope] = useState("operate");
+  const [days, setDays] = useState("90");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const create = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr("");
+    try {
+      onMade(await post<{ token: string; scope: string }>("/api/me/tokens", { name: name.trim(), scope, days: Number(days) }));
+    } catch (x) {
+      setErr(errText(x));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={t("settings.tok.create")} onClose={onClose} wide>
+      <form className="stack" onSubmit={create}>
+        {err && <Alert>{err}</Alert>}
+        <div className="grid2">
+          <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")}>
+            {(id, dd) => <input id={id} data-autofocus aria-describedby={dd} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]{0,39}" title={t("settings.tok.namePattern")} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
+          </Field>
+          <Field label={t("settings.tok.level")} hint={t(`settings.tok.can.${scope}`)}>
+            {(id, dd) => (
+              <select id={id} aria-describedby={dd} value={scope} onChange={(e) => setScope(e.target.value)}>
+                <option value="read">{t("settings.scope.read")}</option>
+                <option value="operate">{t("settings.scope.operate")}</option>
+                <option value="full">{t("settings.scope.full")}</option>
+              </select>
+            )}
+          </Field>
+          <Field label={t("settings.tok.validity")}>
+            {(id) => (
+              <select id={id} value={days} onChange={(e) => setDays(e.target.value)}>
+                <option value="7">{t("fmt.day", { n: 7 })}</option>
+                <option value="30">{t("fmt.day", { n: 30 })}</option>
+                <option value="90">{t("fmt.day", { n: 90 })}</option>
+                <option value="365">{t("fmt.day", { n: 365 })}</option>
+              </select>
+            )}
+          </Field>
+        </div>
+        <div className="row-end">
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button className="btn btn-primary" disabled={busy || name.trim() === ""}>{busy ? t("settings.creating") : t("settings.tok.create")}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -461,28 +482,69 @@ function MadeDialog({ made, onClose }: { made: { token: string; scope: string };
   );
 }
 
+// Labels are read at render time (getter) so that they follow the active language. `also`: older addresses of one card, still used by links elsewhere in the panel and in the guide.
+const TABS: { id: string; label: string; also?: string[]; body: (sub: string) => ReactNode }[] = [
+  {
+    id: "umum",
+    get label() { return t("settings.tab.general"); },
+    body: () => (
+      <>
+        <PanelCard />
+        <AppearanceCard />
+        <SetupLink />
+        <Card title={t("settings.me.title")} icon={CircleUserRound}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
+      </>
+    ),
+  },
+  {
+    id: "domain",
+    also: ["domain-publik"],
+    get label() { return t("settings.tab.domain"); },
+    body: () => (
+      <>
+        <DomainSection />
+        <div id="domain-publik" className="swap-anchor"><PublicDomainCard /></div>
+      </>
+    ),
+  },
+  {
+    id: "notifikasi",
+    get label() { return t("settings.tab.notify"); },
+    body: () => (
+      <>
+        <NotifyCard />
+        <TelegramCard />
+        <WeeklyCard />
+        <ThresholdsCard />
+      </>
+    ),
+  },
+  { id: "token", get label() { return t("settings.tab.token"); }, body: () => <Tokens /> },
+  {
+    id: "tentang",
+    also: ["uninstall"],
+    get label() { return t("settings.tab.about"); },
+    body: (sub) => (
+      <>
+        <AboutCard />
+        <UninstallCard focus={sub === "uninstall"} />
+      </>
+    ),
+  },
+];
+
+/** The active tab is always read from the address, so a reload, the Back button, and links to one card work. */
 export default function Settings({ sub = "" }: { sub?: string }) {
   const t = useT();
   useRefocus();
-  useLanding("domain", sub === "domain"); // the link #/pengaturan/domain, from "Change domain suffix" in the DNS tab
   useLanding("domain-publik", sub === "domain-publik"); // PD_LINK, from the Public and Deploy tabs of a site
   if (sub === "pemasangan") return <SetupHealth />;
+  const tab = TABS.find((x) => x.id === sub || x.also?.includes(sub)) ?? TABS[0];
   return (
     <>
       <PageHead title={t("nav.settings")} desc={t("settings.page.desc")} />
-      <PanelCard />
-      <div id="domain" className="swap-anchor"><DomainSection /></div>
-      <div id="domain-publik" className="swap-anchor"><PublicDomainCard /></div>
-      <AppearanceCard />
-      <NotifyCard />
-      <TelegramCard />
-      <WeeklyCard />
-      <ThresholdsCard />
-      <Card title={t("settings.me.title")} icon={CircleUserRound}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
-      <SetupLink />
-      <Tokens />
-      <AboutCard focus={sub === "tentang"} />
-      <UninstallCard focus={sub === "uninstall"} />
+      <Tabs tabs={TABS} value={tab.id} onChange={(id) => goTab(`#/pengaturan/${id}`)} label={t("settings.tabs")} />
+      <TabPanel id={tab.id}>{tab.body(sub)}</TabPanel>
     </>
   );
 }

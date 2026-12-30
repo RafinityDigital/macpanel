@@ -101,9 +101,9 @@ Batas suhu, tekanan memori, dan swap bisa diubah; lihat "Mengatur ambang peringa
 Bila panel gagal membaca sesuatu, peringatan yang terakhir diketahui dipertahankan, bukan dianggap pulih. "Status layanan tidak terbaca" muncul setelah 2 menit dan "Daftar disk tidak terbaca" setelah 15 menit. Yang kedua biasanya berarti satu disk eksternal macet; periksa disk itu. Pemantauan yang berhenti (perangkat keras, konektivitas, paparan layanan) juga diberitahukan.
 
 ## Notifikasi ponsel
-Di **Pengaturan > Notifikasi ponsel**, peringatan penting dapat dikirim ke ponsel lewat [ntfy](https://ntfy.sh) (aplikasi gratis untuk Android dan iOS), termasuk pesan "pulih" saat masalah selesai.
+Di **Pengaturan > Notifikasi**, kartu **Notifikasi ponsel**, peringatan penting dapat dikirim ke ponsel lewat [ntfy](https://ntfy.sh) (aplikasi gratis untuk Android dan iOS), termasuk pesan "pulih" saat masalah selesai.
 
-1. Di Pengaturan, klik **Buat topik acak**, lalu **Simpan**. Salin topik yang tampil (hanya tampil sekali) dan berlangganan topik itu di aplikasi ntfy di ponsel.
+1. Klik **Buat topik acak**, lalu **Simpan**. Salin topik yang tampil (hanya tampil sekali) dan berlangganan topik itu di aplikasi ntfy di ponsel.
 2. Klik **Kirim pesan uji** untuk memastikan sampai di ponsel, lalu **Aktifkan**.
 3. Pilih tingkat: hanya yang penting, atau penting dan perhatian.
 4. Pilih **Bahasa pesan**: Bahasa Indonesia atau English. Boleh berbeda dari bahasa panel.
@@ -134,7 +134,7 @@ Kartu **Ringkasan mingguan** di Pengaturan mengirim satu pesan tiap minggu lewat
 
 ## Mengatur ambang peringatan
 
-Di **Pengaturan** ada kartu "Ambang peringatan suhu dan memori". Isinya batas "perhatian" dan "penting" untuk suhu CPU/GPU, suhu SSD, tekanan memori, serta batas swap. Angka bawaan hanyalah tebakan beralasan, jadi sebaiknya disesuaikan setelah Anda melihat grafik di Pantau beberapa hari: pasang batas sedikit di atas puncak normal mesin Anda supaya peringatan yang muncul berarti.
+Di **Pengaturan > Notifikasi** ada kartu "Ambang peringatan suhu dan memori". Isinya batas "perhatian" dan "penting" untuk suhu CPU/GPU, suhu SSD, tekanan memori, serta batas swap. Angka bawaan hanyalah tebakan beralasan, jadi sebaiknya disesuaikan setelah Anda melihat grafik di Pantau beberapa hari: pasang batas sedikit di atas puncak normal mesin Anda supaya peringatan yang muncul berarti.
 
 - Perubahan langsung dipakai lonceng di bilah atas dan notifikasi ponsel, tanpa memulai ulang panel.
 - Batas "perhatian" harus lebih rendah dari batas "penting". Angka di luar rentang masuk akal (misalnya suhu di bawah 40 °C yang akan membuat peringatan menyala terus) ditolak dengan pesan yang jelas.
@@ -169,7 +169,7 @@ Kartu **Terbuka ke jaringan rumah** di **Sistem > Firewall & port** (ringkasanny
 | Tailscale | Bisa dijangkau dari luar rumah atau tidak, perangkat yang tersambung, dan perintah Terminal bila bermasalah |
 | Proxy | Jalur keluar internet lewat proxy (lihat bab Proxy) |
 
-Docker ada di halamannya sendiri, dan cara menghapus MacPanel ada di bagian bawah Pengaturan.
+Docker ada di halamannya sendiri, dan cara menghapus MacPanel ada di **Pengaturan > Tentang**.
 
 Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). Mengubah menu Berbagi macOS butuh `sudo` dan tidak dilakukan dari halaman ini; panel hanya menampilkan perintahnya.
 

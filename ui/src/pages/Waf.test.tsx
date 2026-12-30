@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../i18n";
 import { listed, net64, type Waf } from "../features/waf/model";
+import { refreshAll } from "../refresh";
 import { takeQuiet } from "../route";
 
 const base: Waf = {
@@ -16,16 +17,24 @@ const base: Waf = {
 };
 let data: Waf;
 let wait: Promise<void> | null = null; // a slow server
+let fail = ""; // what the server says when it refuses
 const posts: [string, unknown][] = [];
 vi.mock("../api", async (orig) => ({
   ...(await orig<typeof import("../api")>()),
   get: async (u: string) => { const r = data; if (wait) await wait; return { ...r, days: Number(/days=(\d+)/.exec(u)?.[1] ?? r.days) }; },
-  post: async (path: string, body: unknown) => { posts.push([path, body]); return {}; },
+  post: async (path: string, body: unknown) => { posts.push([path, body]); if (fail) throw new Error(fail); return {}; },
 }));
 import WafPage from "./Waf";
 
-beforeEach(() => { setLang("id"); data = structuredClone(base); posts.length = 0; wait = null; });
+beforeEach(() => { setLang("id"); data = structuredClone(base); posts.length = 0; wait = null; fail = ""; });
 afterEach(() => { cleanup(); setLang("id"); });
+
+const adding = async () => {
+  render(<WafPage sub="blokir" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Tambah ke daftar" }));
+  return within(screen.getByRole("dialog"));
+};
+const cells = (row: Element) => [...row.children].slice(0, 4).map((c) => c.textContent);
 
 it("a hit can be blocked after confirming, but not when its address is already on the list", async () => {
   render(<WafPage />);
@@ -48,13 +57,27 @@ it("changing one setting sends only that setting", async () => {
 });
 
 it("an address is checked before it is sent", async () => {
-  render(<WafPage sub="blokir" />);
-  const f = await screen.findByLabelText("Alamat IP atau rentang");
+  const box = await adding();
+  const f = box.getByLabelText("Alamat IP atau rentang");
   fireEvent.change(f, { target: { value: "toko.lab" } });
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Tambahkan" }).disabled).toBe(true);
   fireEvent.change(f, { target: { value: "2001:db8::/32" } });
   fireEvent.click(screen.getByRole("button", { name: "Tambahkan" }));
   await waitFor(() => expect(posts).toEqual([["/api/waf/ip", { action: "block", ip: "2001:db8::/32", note: "", sites: [] }]]));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await screen.findByText(/2001:db8::\/32 diblokir/);
+});
+
+it("a refused entry stays in the dialog with the reason, so that nothing has to be typed again", async () => {
+  const box = await adding();
+  const f = box.getByLabelText<HTMLInputElement>("Alamat IP atau rentang");
+  fireEvent.change(f, { target: { value: "203.0.113.7" } });
+  fail = "daftar blokir penuh";
+  fireEvent.click(box.getByRole("button", { name: "Tambahkan" }));
+  await waitFor(() => expect(box.getByRole("alert").textContent).toContain("daftar blokir penuh"));
+  expect(screen.getAllByText(/daftar blokir penuh/)).toHaveLength(1); // not on the page behind it as well
+  expect(f.value).toBe("203.0.113.7");
+  expect(box.getByRole<HTMLButtonElement>("button", { name: "Tambahkan" }).disabled).toBe(false);
 });
 
 it("not set up yet: one button, in English too", async () => {
@@ -97,7 +120,7 @@ it("says whether a blocked address ever met a visitor", async () => {
   ];
   render(<WafPage sub="blokir" />);
   await screen.findByText(/belum pernah terlihat membuka situs Anda/);
-  expect(document.body.textContent).toContain("Menolak 12 permintaan");
+  expect(document.body.textContent).toContain("12 permintaanTerakhir ");
 });
 
 it("a site that the WAF does not see is named and can be covered", async () => {
@@ -118,8 +141,10 @@ it("a page is closed on the chosen sites only, and an entry says where it holds"
   render(<WafPage sub="blokir" />);
   await screen.findAllByText("Indonesia"); // the name, and what the button says to a screen reader
   expect(document.body.textContent).toContain("Hanya ini yang boleh masuk");
-  expect(document.body.textContent).toMatch(/Hanya blog · bot/);
-  expect(document.body.textContent).toContain("Menolak 7 permintaan");
+  const ahrefs = cells(screen.getByRole("rowheader", { name: /AhrefsBot/ }).closest("tr")!);
+  expect(ahrefs.slice(0, 3)).toEqual(["AhrefsBotBrowser (user agent)bot", "Diblokir", "Hanya blog"]);
+  expect(ahrefs[3]).toMatch(/^7 permintaanTerakhir /);
+  fireEvent.click(screen.getByRole("button", { name: "Tambah ke daftar" }));
   fireEvent.change(screen.getByLabelText("Yang diblokir"), { target: { value: "path" } });
   const add = screen.getByRole<HTMLButtonElement>("button", { name: "Tambahkan" });
   const f = screen.getByLabelText("Alamat halaman");
@@ -141,8 +166,8 @@ it("a page is closed on the chosen sites only, and an entry says where it holds"
 });
 
 it("a country is chosen by its name", async () => {
-  render(<WafPage sub="blokir" />);
-  fireEvent.change(await screen.findByLabelText("Yang diblokir"), { target: { value: "country" } });
+  await adding();
+  fireEvent.change(screen.getByLabelText("Yang diblokir"), { target: { value: "country" } });
   const list = screen.getByLabelText<HTMLSelectElement>("Negara");
   expect(list.options.length).toBeGreaterThan(240);
   fireEvent.change(list, { target: { value: "RU" } });
@@ -184,12 +209,13 @@ it("another period does not show the numbers of the old one below its button", a
   await screen.findByText("Menurut jenis");
 });
 
-it("another period leaves the form for a block as it was", async () => {
-  render(<WafPage sub="blokir" />);
-  fireEvent.change(await screen.findByLabelText("Alamat IP atau rentang"), { target: { value: "203.0.113.7" } });
-  wait = new Promise(() => {});
-  fireEvent.click(screen.getByRole("button", { name: "30 hari" }));
-  expect(screen.getByLabelText<HTMLInputElement>("Alamat IP atau rentang").value).toBe("203.0.113.7");
+it("a reload of the page leaves an entry that is being typed as it was", async () => {
+  const box = await adding();
+  fireEvent.change(box.getByLabelText("Alamat IP atau rentang"), { target: { value: "203.0.113.7" } });
+  data = { ...data, ips: [{ ip: "198.51.100.4", act: "deny", note: "", at: 1 }] };
+  await refreshAll();
+  await screen.findByRole("rowheader", { name: /198\.51\.100\.4/, hidden: true });
+  expect(box.getByLabelText<HTMLInputElement>("Alamat IP atau rentang").value).toBe("203.0.113.7");
 });
 
 it("the arrow keys move through the tabs without sending the focus to the page", async () => {
@@ -202,8 +228,8 @@ it("the arrow keys move through the tabs without sending the focus to the page",
 });
 
 it("says what is wrong with a page or a browser name that cannot be added", async () => {
-  render(<WafPage sub="blokir" />);
-  fireEvent.change(await screen.findByLabelText("Yang diblokir"), { target: { value: "path" } });
+  await adding();
+  fireEvent.change(screen.getByLabelText("Yang diblokir"), { target: { value: "path" } });
   fireEvent.change(screen.getByLabelText("Alamat halaman"), { target: { value: "admin" } });
   expect(document.body.textContent).toContain("Awali dengan / dan jangan sertakan tanda tanya atau #");
   fireEvent.change(screen.getByLabelText("Yang diblokir"), { target: { value: "ua" } });
@@ -218,11 +244,12 @@ it("the block list holds on a site whose rules are off too, and writes numbers l
   const view = render(<WafPage sub="blokir" />);
   await screen.findByText(/Berlaku langsung, juga di situs yang aturannya Catat saja atau Mati\./);
   expect(document.body.textContent).not.toContain("tidak berlaku");
-  expect(document.body.textContent).toContain("Menolak 1.284 permintaan");
+  expect(document.body.textContent).toContain("1.284 permintaanTerakhir ");
   view.unmount();
   data.recent[0].n = 1284;
   render(<WafPage />);
-  await screen.findByText(/198\.51\.100\.7 · 1\.284×/);
+  const hit = await screen.findAllByRole("rowheader");
+  expect([...hit[0].closest("tr")!.children].map((c) => c.textContent).slice(1, 5)).toEqual(["Dicatat", "toko", "198.51.100.7", "1.284"]);
 });
 
 it("the settings of a site are announced with its name", async () => {
@@ -272,9 +299,9 @@ it("one address with two decisions has two rows, and the button takes away the r
   data.blocks = [{ id: "a1", kind: "ua", act: "deny", value: "AhrefsBot", note: "", at: 2, sites: [] }, { id: "a1", kind: "ua", act: "deny", value: "ahrefsbot", note: "", at: 1, sites: ["blog"] }];
   render(<WafPage sub="blokir" />);
   const out = await screen.findAllByRole("button", { name: /^Keluarkan/ });
-  expect(out.map((x) => x.closest("li")!.textContent!.replace(/Keluarkan.*/, "").replace(/ · \d+ [^·]*$/, ""))).toEqual([
-    "203.0.113.7DiblokirAlamat IP · Semua situs kecuali toko · pemindai", "203.0.113.7DiizinkanAlamat IP · Hanya toko", "198.51.100.4DiblokirAlamat IP · Semua situs",
-    "AhrefsBotDiblokirBrowser (user agent) · Semua situs", "ahrefsbotDiblokirBrowser (user agent) · Hanya blog",
+  expect(out.map((x) => cells(x.closest("tr")!).slice(0, 3))).toEqual([
+    ["203.0.113.7Alamat IPpemindai", "Diblokir", "Semua situs kecuali toko"], ["203.0.113.7Alamat IP", "Diizinkan", "Hanya toko"], ["198.51.100.4Alamat IP", "Diblokir", "Semua situs"],
+    ["AhrefsBotBrowser (user agent)", "Diblokir", "Semua situs"], ["ahrefsbotBrowser (user agent)", "Diblokir", "Hanya blog"],
   ]);
   expect(out.map((x) => x.textContent)).toEqual([
     "Keluarkan 203.0.113.7 (Semua situs kecuali toko)", "Keluarkan 203.0.113.7 (Hanya toko)", "Keluarkan 198.51.100.4", "Keluarkan AhrefsBot (Semua situs)", "Keluarkan ahrefsbot (Hanya blog)",

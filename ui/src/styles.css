@@ -767,7 +767,6 @@ textarea.mono { width: 100%; }
 .user-part { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
 .user-manage .set-row > .btn { flex: none; }
 @media (max-width: 480px) { .user-manage .set-row { flex-direction: column; align-items: stretch; gap: var(--s2); } }
-.tok-item > span { overflow-wrap: anywhere; } /* a name of the maximum length does not widen the page on phones */
 
 /* Consistent skeleton: outside a card/dialog it is shown as a card of its own, the same as the content that is about to arrive */
 .sk-wrap { padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); min-height: 160px; }
@@ -825,11 +824,6 @@ textarea.mono { width: 100%; }
 .port-line { display: block; overflow-wrap: anywhere; }
 .port-line + .port-line { margin-top: 2px; }
 .ctr-sub { display: block; margin-top: 4px; overflow-wrap: anywhere; }
-.docker-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
-.docker-actions .btn { justify-content: center; }
-.docker-table thead th:last-child { width: auto; min-width: 232px; }
-.docker-table td.cell-end { white-space: normal; min-width: 232px; width: auto; }
-@media (max-width: 760px) { .docker-actions { grid-template-columns: repeat(2, minmax(0, max-content)); } }
 .ver-list { max-height: 300px; overflow-y: auto; border: 1px solid var(--line-soft); border-radius: var(--r-ctl); padding: 0 var(--s3); }
 
 .vol { padding: 0; list-style: none; }
@@ -1735,7 +1729,10 @@ html { text-size-adjust: 100%; }
 .up-row > :first-child { flex: 1 1 220px; min-width: 0; }
 @container main (max-width: 640px) { .kpis.up-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .waf-sum { column-gap: var(--s5); } /* the numbers at the end of the left column must not touch the names of the right one */
-.waf-hit > :first-child { flex: 1 1 320px; } .waf-hit .btn { flex: none; }
+.waf-tags { gap: 4px; margin-top: 4px; font-weight: 400; }
+.tbl tbody th > .small.muted { font-weight: 400; } /* the line under a name must not look like a second name */
+@container main (min-width: 720.02px) { .db-tbl th:first-child { width: 36%; } }
+.sp-row > :first-child { flex: 1 1 320px; } .sp-row .btn { flex: none; }
 .waf-site > .row { flex: 1 1 160px; }
 .waf-late { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
 .waf-what { border: 0; margin: 0; padding: 0; min-width: 0; }

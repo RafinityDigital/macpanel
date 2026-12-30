@@ -62,6 +62,8 @@ const db: Record<string, string> = {
   "db.title": "Database",
   "db.desc": "Satu database dan satu user per proyek. Kata sandi dibuat acak; melihatnya lewat tombol Akses butuh kata sandi ulang dan dicatat.",
   "db.create": "Buat database",
+  "db.col.name": "Nama",
+  "db.col.size": "Ukuran",
   "db.filter": "Filter mesin database",
   "db.search": "Cari database {engine}",
   "db.system": "Sistem: dikelola server",

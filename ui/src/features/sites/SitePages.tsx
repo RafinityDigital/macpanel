@@ -106,7 +106,7 @@ function Own({ name, host, d, reload }: { name: string; host: string; d: Pages; 
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
         <ul className="list">
           {CODES.map((c) => (
-            <li key={c} className="list-row waf-hit">
+            <li key={c} className="list-row sp-row">
               <span className="stack-tight">
                 <span className="row"><b>{t(`sp.t${c}`)}</b><Chip tone={d.html[c] ? "ok" : "mute"}>{t(d.html[c] ? "sp.mine" : "sp.builtin")}</Chip></span>
                 <span className="small muted">{WHEN[c]()}</span>

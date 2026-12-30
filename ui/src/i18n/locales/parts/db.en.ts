@@ -62,6 +62,8 @@ const db: Record<string, string> = {
   "db.title": "Database",
   "db.desc": "One database and one user per project. Passwords are generated randomly; viewing them via the Access button requires re-authentication and is logged.",
   "db.create": "Create database",
+  "db.col.name": "Name",
+  "db.col.size": "Size",
   "db.filter": "Filter database engine",
   "db.search": "Search {engine} databases",
   "db.system": "System: managed by the server",

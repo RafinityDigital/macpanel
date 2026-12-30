@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, RotateCw, Square, Trash2, Download, ScrollText, ArrowUp, ArrowDown, Container, FolderGit2, Layers } from "lucide-react";
+import { Play, RotateCw, Square, Trash2, Download, ScrollText, Container, FolderGit2, Layers } from "lucide-react";
 import { errText, get, post } from "../api";
 import { getRole } from "../role";
 import type { GetUrl } from "../api.gen";
@@ -181,8 +181,8 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                   <ListEmpty lv={ctrs} />
                 ) : (
                   <div className="tbl-wrap">
-                    <table className="tbl tbl-fixed svc-table docker-table">
-                      <colgroup><col style={{ width: "30%" }} /><col style={{ width: "176px" }} /><col style={{ width: "26%" }} /><col /></colgroup>
+                    <table className="tbl tbl-fixed svc-table svc-cols">
+                      <colgroup><col /><col style={{ width: "176px" }} /><col style={{ width: "224px" }} /><col style={{ width: "420px" }} /></colgroup>
                       <thead>
                         <tr>
                           <th scope="col">{t("dev.docker.col.container")}</th>
@@ -210,13 +210,10 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                                 {c.ports ? c.ports.split(", ").map((p) => <span key={p} className="port-line">{p}</span>) : "-"}
                               </td>
                               <td className="cell-end">
-                                <div className="docker-actions">
-                                  {c.state === "running" ? (
-                                    <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "stop")}><Square size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {c.name}</span></button>
-                                  ) : (
-                                    <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "start")}><Play size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {c.name}</span></button>
-                                  )}
+                                <div className="row">
+                                  {c.state !== "running" && <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "start")}><Play size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {c.name}</span></button>}
                                   <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "restart")}><RotateCw size={16} aria-hidden="true" /> {t("apps.restart")}<span className="sr"> {c.name}</span></button>
+                                  {c.state === "running" && <button className="btn btn-sm btn-danger-ghost" disabled={busy.has(c.name)} onClick={() => void act(c, "stop")}><Square size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {c.name}</span></button>}
                                   {admin && <button className="btn btn-sm" onClick={() => setLogOf({ title: t("apps.logTitle", { name: c.name }), file: c.name, url: (n) => `/api/docker/containers/${encodeURIComponent(c.name)}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {c.name}</span></button>}
                                   <button className="btn btn-sm btn-danger-ghost" disabled={busy.has(c.name)} onClick={() => setRm({ kind: "ctr", ref: c.name })}><Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {c.name}</span></button>
                                 </div>
@@ -258,8 +255,8 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                               <td>{cs.length ? <Chip tone={up === cs.length ? "ok" : "warn"}>{t("dev.docker.activeCtr", { up, total: cs.length })}</Chip> : <Chip tone="mute">{t("dev.docker.notStarted")}</Chip>}</td>
                               <td className="cell-end">
                                 <div className="row">
-                                  <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "up")}><ArrowUp size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {p.name}</span></button>
-                                  <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "down")}><ArrowDown size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {p.name}</span></button>
+                                  <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "up")}><Play size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {p.name}</span></button>
+                                  <button className="btn btn-sm btn-danger-ghost" disabled={projBusy(p)} onClick={() => void compose(p, "down")}><Square size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {p.name}</span></button>
                                   {admin && <button className="btn btn-sm" onClick={() => setLogOf({ title: t("dev.docker.projLog", { name: p.name }), file: p.name, url: (n) => `/api/docker/compose/${p.name}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {p.name}</span></button>}
                                 </div>
                               </td>

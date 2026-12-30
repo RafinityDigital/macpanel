@@ -1,15 +1,27 @@
 # Akun dan keamanan
 
 ## Pengaturan umum
-Menu **Pengaturan** (grup Sistem) memuat:
+Menu **Pengaturan** (grup Sistem) dibagi ke dalam lima tab.
+
+**Umum**
 - **Nama panel**: tampil di halaman masuk, menu samping, dan judul tab. Hanya admin yang dapat mengganti.
 - **Tema**: Ikuti sistem, Terang, atau Gelap untuk perangkat yang dipakai (disimpan di browser). Admin juga dapat menetapkan tema bawaan untuk perangkat yang belum memilih.
 - **Gaya** (kartu Tampilan): enam tampilan siap pakai (Studio sebagai bawaan, Konsol yang netral, Repo dengan kotak berbilah judul, Mainframe yang bersudut siku, Terakota, dan Laut Malam), masing-masing dengan versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah. Perangkat yang sudah pernah memilih gaya tetap memakai pilihannya.
 - **Warna aksen**: pilih dari delapan warna atau warna sendiri. Warna disesuaikan otomatis (lebih gelap atau lebih terang) agar teks tetap terbaca di gaya dan mode yang dipilih, jadi warna apa pun aman dipakai. Pilihan gaya, aksen, dan mode disimpan di browser perangkat itu saja.
 - **Logo panel dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
-- **Domain lokal**: akhiran alamat situs (lihat bab Website).
-- **Notifikasi ponsel** dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
-- **Token API** (lihat bab API dan agen AI) dan cara melepas MacPanel (paling bawah).
+- **Kesehatan pemasangan**: bagian MacPanel yang sudah siap dan yang masih perlu Anda bereskan.
+
+**Domain**
+- **Domain lokal**: akhiran alamat situs, dan **Domain publik** untuk membuka situs ke internet dengan domain sendiri (lihat bab Website).
+
+**Notifikasi**
+- **Notifikasi ponsel**, **Telegram**, **ringkasan mingguan**, dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
+
+**Token API**
+- Token untuk agen AI dan otomasi (lihat bab API dan agen AI).
+
+**Tentang**
+- Nomor versi MacPanel dan cara melepasnya.
 
 Nama tampilan, avatar, kata sandi, dan 2FA ada di **Profil saya** (menu profil di pojok kanan atas). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
 
@@ -121,7 +133,7 @@ Di tab **Per situs**, pilih apa yang terjadi dengan serangan yang dikenali atura
 Yang lain di menu ini:
 
 - **Batas per pengunjung** menolak (429) IP yang meminta lebih cepat dari pilihan Anda. **Batasi percobaan login** mengizinkan 10 kiriman per menit ke halaman login yang umum.
-- Tab **Daftar blokir** berisi siapa yang Anda tolak atau izinkan sendiri. Daftar ini berlaku langsung, apa pun pilihan di **Per situs**, di semua situs atau hanya di situs yang Anda pilih. Memblokir hal yang sama untuk situs lain menambahkan situsnya ke baris yang sudah ada. Tiap baris menyebut berapa permintaan yang ditolaknya. Yang bisa diblokir:
+- Tab **Daftar blokir** berisi siapa yang Anda tolak atau izinkan sendiri. Daftar ini berlaku langsung, apa pun pilihan di **Per situs**, di semua situs atau hanya di situs yang Anda pilih. Tekan **Tambah ke daftar** untuk mengisinya. Memblokir hal yang sama untuk situs lain menambahkan situsnya ke baris yang sudah ada. Tiap baris menyebut berapa permintaan yang ditolaknya. Yang bisa diblokir:
   - **Alamat IP** atau rentang. Alamat bisa juga **selalu diizinkan**: tidak diperiksa aturan dan tidak dibatasi. Satu alamat bisa punya dua keputusan: satu untuk semua situs dan satu untuk situs tertentu, misalnya diblokir di semua situs tetapi diizinkan di `toko`. Di situs itu, keputusan untuk situs tertentu yang menang. Tiap keputusan punya baris sendiri, dan **Keluarkan** hanya menghapus baris itu. Mac ini sendiri tidak bisa diblokir, dan alamat perangkat yang sedang Anda pakai hanya bisa diblokir di situs yang dipilih.
   - **Browser (user agent)**: cukup sebagian namanya, misalnya `AhrefsBot`. Cocok untuk bot, tetapi nama ini mudah dipalsukan.
   - **Alamat halaman**: `/admin` menutup halaman itu dan semua di bawahnya, `/*.sql` menutup semua berkas `.sql`. IP yang selalu diizinkan tetap bisa membukanya.

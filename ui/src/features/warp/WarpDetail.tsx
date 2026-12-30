@@ -50,7 +50,7 @@ export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps,
         ) : (
           <p className="small">{t("warp.pickFirst")}</p>
         ))}
-        {mode !== w.mode && mode !== "warp" && <div className="row"><button className="btn btn-sm btn-primary" disabled={!!busy}>{t("warp.applyMode")}</button></div>}
+        {mode !== w.mode && mode !== "warp" && <div className="row-end"><button className="btn btn-sm btn-primary" disabled={!!busy}>{t("warp.applyMode")}</button></div>}
       </form>
       {w.mode === "proxy" && <div className="row">
         <span className="small">{t("warp.proxyAddr")}</span>

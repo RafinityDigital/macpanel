@@ -1,15 +1,27 @@
 # Account and security
 
 ## General settings
-The **Settings** menu (System group) contains:
+The **Settings** menu (System group) has five tabs.
+
+**General**
 - **Panel name**: shown on the login page, the side menu, and the tab title. Only an admin can change it.
 - **Theme**: Follow system, Light, or Dark for the device in use (saved in the browser). An admin can also set a default theme for devices that have not chosen one.
 - **Style** (Appearance card): six ready-made looks (Studio by default, Konsol, which is neutral, Repo with title bars on its boxes, Mainframe with square corners, Terakota, and Laut Malam), each with a light and a dark version. A style only changes colors, fonts, and shapes; the menu layout and functions do not change. A device that has already chosen a style keeps its choice.
 - **Accent color**: choose from eight colors or your own. The color is adjusted automatically (darker or lighter) so text stays readable in the chosen style and mode, so any color is safe to use. The style, accent, and mode choices are saved in that device's browser only.
 - **Panel logo and favicon**: choose one of 17 icons (which follow the accent color) or upload your own image (PNG, JPG, or WebP, maximum 2 MB). The image is cropped square and scaled down to 128 px; SVG is not accepted. The logo appears in the side menu and on the login page, and the browser tab icon (favicon) changes with it. Saved in that device's browser only.
-- **Local domain**: the suffix of site addresses (see the Websites chapter).
-- **Phone notifications** and **alert thresholds** for temperature and memory (see the Monitoring chapter).
-- **API tokens** (see the API and AI agents chapter) and how to uninstall MacPanel (at the bottom).
+- **Installation health**: the parts of MacPanel that are ready, and the ones that still need you.
+
+**Domains**
+- **Local domain**: the suffix of site addresses, and **Public domain** to open sites to the internet on a domain of your own (see the Websites chapter).
+
+**Notifications**
+- **Phone notifications**, **Telegram**, the **weekly summary**, and the **alert thresholds** for temperature and memory (see the Monitoring chapter).
+
+**API tokens**
+- Tokens for AI agents and automation (see the API and AI agents chapter).
+
+**About**
+- The version of MacPanel and how to uninstall it.
 
 Display name, avatar, password, and 2FA are in **My profile** (the profile menu in the top right corner). Active sessions, sign-in history, and trusted devices are on the **Security** page.
 
@@ -121,7 +133,7 @@ On the **Per site** tab you choose what happens to the attacks that these rules 
 The rest of this menu:
 
 - **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
-- The **Block list** tab holds whom you refuse or allow yourself. It takes effect at once, whatever is chosen under **Per site**, on all sites or only on the sites that you choose. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
+- The **Block list** tab holds whom you refuse or allow yourself. It takes effect at once, whatever is chosen under **Per site**, on all sites or only on the sites that you choose. Press **Add to the list** to fill it in. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
   - An **IP address** or a range. An address can also be **always allowed**: it is not checked by the rules and not limited. One address can have two entries: one for all sites and one for chosen sites, for example blocked on all sites but allowed on `toko`. On that site the entry for chosen sites wins. Every entry has its own row, and **Remove** takes away that row only. This Mac itself cannot be blocked, and the address of the device you are using can only be blocked on chosen sites.
   - A **browser (user agent)**: a part of the name is enough, for example `AhrefsBot`. Good against bots, but the name is easy to fake.
   - A **page address**: `/admin` closes that page and everything below it, `/*.sql` closes all `.sql` files. An IP that is always allowed can still open them.

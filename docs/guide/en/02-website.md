@@ -54,7 +54,7 @@ For an existing project, create its worker yourself in **Workers and cron**, the
 
 ## Local domain (site suffix)
 
-Every site uses one global suffix, `.lab` by default. It is set under **Settings > Local domain** and is the reference for nginx, certificates, local DNS, the panel and this guide (wherever `.lab` is written, read it as your suffix).
+Every site uses one global suffix, `.lab` by default. It is set under **Settings > Domains** and is the reference for nginx, certificates, local DNS, the panel and this guide (wherever `.lab` is written, read it as your suffix).
 
 To change it, press **Change suffix** and follow three steps:
 
@@ -240,7 +240,7 @@ True for both:
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
 
 ### Setting up the public domain
-An admin does this once, in **Settings > Public domain**. One MacPanel uses one domain.
+An admin does this once, in **Settings > Domains**, on the **Public domain** card. One MacPanel uses one domain.
 
 1. Enter your domain, for example `example.com`, then **Save domain**. The panel checks whether the domain already uses Cloudflare.
 2. Press **Start Cloudflare sign-in**, then **Open Cloudflare**. Sign in, choose the same domain, and press Authorize. The link works for 15 minutes; when it has run out, start again.

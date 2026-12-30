@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
-import { Ban, Bot, User, ShieldAlert, CalendarCheck, Feather, Activity, AppWindow, Archive, ArrowRightLeft, Boxes, Box, Calendar, Circle, CircleStop, Clock, Cog, Container, Cpu, Database, DatabaseBackup, Eraser, FileCode, FileText, GitBranch, Globe, HardDrive, KeyRound, Layers, LayoutGrid, Lock, LogIn, LogOut, MemoryStick, Network, Package, PanelTop, Pause, Play, Power, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal, Store, Trash2, TriangleAlert, Wrench, Zap, Terminal, Route, Settings, Gauge, Rocket, Waypoints, CalendarClock, Radio, Code, ListChecks, ListTodo, Film, PackageCheck, Hourglass, CircleCheck, History, type LucideIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { BellRing, Info, Ban, Bot, User, ShieldAlert, CalendarCheck, Feather, Activity, AppWindow, Archive, ArrowRightLeft, Boxes, Box, Calendar, Circle, CircleStop, Clock, Cog, Container, Cpu, Database, DatabaseBackup, Eraser, FileCode, FileText, GitBranch, Globe, HardDrive, KeyRound, Layers, LayoutGrid, Lock, LogIn, LogOut, MemoryStick, Network, Package, PanelTop, Pause, Play, Power, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal, Store, Trash2, TriangleAlert, Wrench, Zap, Terminal, Route, Settings, Gauge, Rocket, Waypoints, CalendarClock, Radio, Code, ListChecks, ListTodo, Film, PackageCheck, Hourglass, CircleCheck, History, type LucideIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
 // Decorative icons for tabs and filters, mapped from the id so that a new tab gets one automatically, without changing every list. Each icon was chosen because
 // it fits the content (aria-hidden: the text label is still there). Unknown id: a neutral dot, not a random icon.
@@ -24,7 +24,7 @@ const MAP: Record<string, LucideIcon> = {
   versi: RefreshCw, celah: ShieldAlert, dukungan: CalendarCheck, macpanel: History,
   antre: Hourglass, selesai: CircleCheck, installed: PackageCheck, monitoring: Activity, database: Database, developer: Code, productivity: ListChecks, network: Network, storage: HardDrive, media: Film, other: Package,
   newver: Rocket, runtime: Boxes, app: AppWindow, tool: Wrench, lib: Layers, panel: ShieldCheck, outdated: RefreshCw, pinned: Lock, direct: Package, removable: Trash2, terpasang: PackageCheck,
-  keamanan: ShieldCheck, proses: Cpu, disk: HardDrive, memori: MemoryStick, dns: Network, tailscale: Waypoints, docker: Container,
+  notifikasi: BellRing, tentang: Info, keamanan: ShieldCheck, proses: Cpu, disk: HardDrive, memori: MemoryStick, dns: Network, tailscale: Waypoints, docker: Container,
 };
 
 export function TabIcon({ id }: { id: string }) {

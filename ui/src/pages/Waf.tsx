@@ -38,7 +38,7 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
   useRefocus();
   const [block, setBlock] = useState<{ ip: string; sites: string[] } | null>(null);
   const tab: Tab = TABS.find((x) => x === sub) ?? "ringkas";
-  const act: Act = async (path, body, ok, gone) => {
+  const act: Act = async (path, body, ok, gone, onFail) => {
     setBusy(true);
     setNote(null);
     try {
@@ -47,7 +47,8 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
       setNote({ tone: "ok", text: ok, gone });
       return true;
     } catch (e) {
-      setNote({ tone: "bad", text: errText(e) });
+      if (onFail) onFail(errText(e));
+      else setNote({ tone: "bad", text: errText(e) });
       return false;
     } finally {
       setBusy(false);
@@ -159,22 +160,44 @@ function Hits({ rows, ips, busy, onBlock }: { rows: Hit[]; ips: WafIP[]; busy: b
       <div className="stack">
         <FilterTabs lv={lv} label={t("dev.runs.filter")} />
         <ListSearch lv={lv} label={t("waf.hits.search")} />
-        {lv.view.rows.length === 0 && <ListEmpty lv={lv} compact />}
-        <ul className="list">
-          {lv.view.rows.map((r) => {
-            const onList = listed(ips, r.ip, r.site);
-            return (
-            <li key={`${r.site} ${r.ip} ${r.rule} ${r.verdict} ${r.last}`} className="list-row waf-hit">
-              <span className="stack-tight">
-                <span className="row"><b>{ruleLabel(r.rule)}</b><Chip tone={r.verdict === "log" ? "warn" : "ok"}>{t(r.verdict === "log" ? "waf.v.log" : "waf.v.stopped")}</Chip>{onList && <Chip tone={onList === "deny" ? "bad" : "ok"}>{t(onList === "deny" ? "waf.hits.denied" : "waf.hits.allowed")}</Chip>}</span>
-                <span className="mono small wrap-any">{r.path}</span>
-                <span className="small muted wrap-any">{[t("waf.hits.meta", { site: r.site, ip: r.ip || t("waf.others"), n: num(r.n), time: fmtTime(r.last) }), r.cc && country(r.cc)].filter(Boolean).join(" · ")}</span>
-              </span>
-              {r.ip && !onList && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock({ ip: r.ip, sites: [r.site] })}>{t("waf.block")}<span className="sr"> {r.ip}</span></button>}
-            </li>
-            );
-          })}
-        </ul>
+        {lv.view.rows.length === 0 ? <ListEmpty lv={lv} compact /> : (
+          <div className="tbl-wrap">
+            <table className="tbl tbl-stack waf-tbl">
+              <caption className="sr">{t("waf.hits.title")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("waf.col.hit")}</th>
+                  <th scope="col">{t("waf.col.result")}</th>
+                  <th scope="col">{t("waf.col.site")}</th>
+                  <th scope="col">{t("waf.k.ip")}</th>
+                  <th scope="col" className="num">{t("waf.col.times")}</th>
+                  <th scope="col">{t("waf.col.last")}</th>
+                  <th scope="col"><span className="sr">{t("dev.col.actions")}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {lv.view.rows.map((r) => {
+                  const onList = listed(ips, r.ip, r.site);
+                  return (
+                    <tr key={`${r.site} ${r.ip} ${r.rule} ${r.verdict} ${r.last}`}>
+                      <th scope="row">{ruleLabel(r.rule)}<span className="mono small muted block wrap-any">{r.path}</span></th>
+                      <td data-label={t("waf.col.result")}><Chip tone={r.verdict === "log" ? "warn" : "ok"}>{t(r.verdict === "log" ? "waf.v.log" : "waf.v.stopped")}</Chip></td>
+                      <td data-label={t("waf.col.site")} className="wrap-any">{r.site}</td>
+                      <td data-label={t("waf.k.ip")}>
+                        <span className={r.ip ? "mono wrap-any" : ""}>{r.ip || t("waf.others")}</span>
+                        {r.cc && <span className="small muted block">{country(r.cc)}</span>}
+                        {onList && <span className="block"><Chip tone={onList === "deny" ? "bad" : "ok"}>{t(onList === "deny" ? "waf.hits.denied" : "waf.hits.allowed")}</Chip></span>}
+                      </td>
+                      <td data-label={t("waf.col.times")} className="num">{num(r.n)}</td>
+                      <td data-label={t("waf.col.last")}>{fmtTime(r.last)}</td>
+                      <td className="cell-end">{r.ip && !onList && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock({ ip: r.ip, sites: [r.site] })}>{t("waf.block")}<span className="sr"> {r.ip}</span></button>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
         <Pager lv={lv} />
       </div>
     </Card>

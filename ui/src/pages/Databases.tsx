@@ -1,19 +1,20 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Timer, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
+import { fmtBytes } from "../lib";
 import { getRole, isOperator } from "../role";
 import { trackJob } from "../jobs";
 import { dumpPath } from "../serverText";
 import { jobFail } from "../features/manage/text";
 import DbConfig from "./DbConfig";
+import { DbTable } from "../features/db/DbTable";
 import { SlowQueries } from "../features/db/SlowQueries";
 import { SLOW_ID, toSlowList } from "../features/db/slow";
 import { VersionSwitch } from "../features/db/VersionSwitch";
 import DbAccess from "./DbAccess";
 import RedisBrowser from "./RedisBrowser";
-import { fmtBytes } from "../lib";
-import { FacetBar, PagedList } from "../features/list/ListTools";
-import { Alert, Card, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, Tag, useLoad } from "../ui";
+import { FacetBar } from "../features/list/ListTools";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
 import { RootPasswords } from "./DbUsers";
 import { useT } from "../i18n";
 import { useServices } from "../data";
@@ -116,44 +117,28 @@ export default function Databases({ sub = "" }: { sub?: string }) {
             ) : (data?.databases[en] ?? []).filter((n) => !isSys(n)).length === 0 && !(data?.databases[en] ?? []).some(isSys) ? (
               <EmptyState kind="start" compact icon={Database} title={t("empty.db.engine", { engine: ENGINE_LABEL[en].split(" (")[0] })} action={{ label: t("db.create"), icon: Plus, onClick: () => setAdding(en) }} />
             ) : (
-              <PagedList
-                items={data!.databases[en]}
-                text={(n) => n}
+              <DbTable
+                names={data!.databases[en]}
+                isSys={isSys}
+                sizes={sizes.data?.sizes[en]}
                 label={t("db.search", { engine: ENGINE_LABEL[en] })}
-                hint={t("list.hint")}
-                render={(n) => (
-                  <li key={n} className="list-row">
-                    <span>
-                      <span className="mono">{n}</span>
-                      {sizes.data?.sizes[en]?.[n] != null && <span className="small muted ver-gap db-size">{fmtBytes(sizes.data.sizes[en][n])}</span>}
-                    </span>
-                    {isSys(n) ? (
-                      <Tag>{t("db.system")}</Tag>
-                    ) : (
-                    <div className="row db-acts">
-                      <button className="btn" disabled={busy.has(`${en}/${n}`)} onClick={() => void dump(en, n)}>
-                        <Archive size={18} aria-hidden="true" />
-                        {busy.has(`${en}/${n}`) ? t("db.dumping") : "Dump"}
-                        <span className="sr"> {n}</span>
+                actions={(n) => (
+                  <>
+                    <button className="btn btn-sm" disabled={busy.has(`${en}/${n}`)} onClick={() => void dump(en, n)}>
+                      <Archive size={16} aria-hidden="true" /> {busy.has(`${en}/${n}`) ? t("db.dumping") : "Dump"}<span className="sr"> {n}</span>
+                    </button>
+                    <button data-read className="btn btn-sm" onClick={() => setAccess({ engine: en, name: n })}>
+                      <KeyRound size={16} aria-hidden="true" /> {t("db.access")}<span className="sr"> {n}</span>
+                    </button>
+                    <button className="btn btn-sm" onClick={() => setRestoring({ engine: en, name: n })}>
+                      <ArchiveRestore size={16} aria-hidden="true" /> {t("db.restore")}<span className="sr"> {n}</span>
+                    </button>
+                    {!isOperator() && (
+                      <button className="btn btn-sm btn-danger-ghost" onClick={() => setDropping({ engine: en, name: n })}>
+                        <Trash2 size={16} aria-hidden="true" /> {t("db.remove")}<span className="sr"> {n}</span>
                       </button>
-                      <button data-read className="btn" onClick={() => setAccess({ engine: en, name: n })}>
-                        <KeyRound size={18} aria-hidden="true" />
-                        {t("db.access")}
-                        <span className="sr"> {n}</span>
-                      </button>
-                      <button className="btn" onClick={() => setRestoring({ engine: en, name: n })}>
-                        <ArchiveRestore size={18} aria-hidden="true" />
-                        {t("db.restore")}
-                        <span className="sr"> {n}</span>
-                      </button>
-                      {!isOperator() && <button className="btn btn-danger-ghost" onClick={() => setDropping({ engine: en, name: n })}>
-                        <Trash2 size={18} aria-hidden="true" />
-                        {t("db.remove")}
-                        <span className="sr"> {n}</span>
-                      </button>}
-                    </div>
                     )}
-                  </li>
+                  </>
                 )}
               />
             )}

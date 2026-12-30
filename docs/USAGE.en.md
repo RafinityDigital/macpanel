@@ -198,7 +198,7 @@ For an existing project, create its worker yourself in **Workers and cron**, the
 
 ## Local domain (site suffix)
 
-Every site uses one global suffix, `.lab` by default. It is set under **Settings > Local domain** and is the reference for nginx, certificates, local DNS, the panel and this guide (wherever `.lab` is written, read it as your suffix).
+Every site uses one global suffix, `.lab` by default. It is set under **Settings > Domains** and is the reference for nginx, certificates, local DNS, the panel and this guide (wherever `.lab` is written, read it as your suffix).
 
 To change it, press **Change suffix** and follow three steps:
 
@@ -384,7 +384,7 @@ True for both:
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
 
 ### Setting up the public domain
-An admin does this once, in **Settings > Public domain**. One MacPanel uses one domain.
+An admin does this once, in **Settings > Domains**, on the **Public domain** card. One MacPanel uses one domain.
 
 1. Enter your domain, for example `example.com`, then **Save domain**. The panel checks whether the domain already uses Cloudflare.
 2. Press **Start Cloudflare sign-in**, then **Open Cloudflare**. Sign in, choose the same domain, and press Authorize. The link works for 15 minutes; when it has run out, start again.
@@ -951,9 +951,9 @@ The temperature, memory pressure, and swap limits can be changed; see "Setting a
 When the panel fails to read something, the last known alerts are kept instead of being treated as resolved. "Service status cannot be read" appears after 2 minutes and "Disk list cannot be read" after 15 minutes. The second one usually means an external disk hangs; check that disk. Monitoring that has stopped (hardware, connectivity, service exposure) is reported too.
 
 ## Phone notifications
-In **Settings > Phone notifications**, important alerts can be sent to your phone through [ntfy](https://ntfy.sh) (a free app for Android and iOS), including a "recovered" message when the problem is resolved.
+In **Settings > Notifications**, on the **Phone notifications** card, important alerts can be sent to your phone through [ntfy](https://ntfy.sh) (a free app for Android and iOS), including a "recovered" message when the problem is resolved.
 
-1. In Settings, click **Generate random topic**, then **Save**. Copy the topic that appears (shown only once) and subscribe to that topic in the ntfy app on your phone.
+1. Click **Generate random topic**, then **Save**. Copy the topic that appears (shown only once) and subscribe to that topic in the ntfy app on your phone.
 2. Click **Send test message** to confirm it reaches your phone, then **Enable**.
 3. Choose the level: important only, or important and attention.
 4. Choose the **Message language**: Bahasa Indonesia or English. It can differ from the panel language.
@@ -984,7 +984,7 @@ The **Weekly summary** card in Settings sends one message a week through ntfy an
 
 ## Setting alert thresholds
 
-In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
+In **Settings > Notifications** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
 
 - Changes are used immediately by the bell in the top bar and by phone notifications, without restarting the panel.
 - The "attention" limit must be lower than the "important" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
@@ -1019,7 +1019,7 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 | Tailscale | Whether the Mac can be reached from outside your home, connected devices, and Terminal commands if there is a problem |
 | Proxy | Internet access through a proxy (see the Proxy chapter) |
 
-Docker has its own page, and how to uninstall MacPanel is at the bottom of Settings.
+Docker has its own page, and how to uninstall MacPanel is in **Settings > About**.
 
 Firewall changes are made through the helper installed once (see above). Changing macOS Sharing needs `sudo` and is not done from this page; the panel only shows the commands.
 
@@ -1217,15 +1217,27 @@ From Terminal: `macpanel update panel` shows the version and the result of the l
 # Account and security
 
 ## General settings
-The **Settings** menu (System group) contains:
+The **Settings** menu (System group) has five tabs.
+
+**General**
 - **Panel name**: shown on the login page, the side menu, and the tab title. Only an admin can change it.
 - **Theme**: Follow system, Light, or Dark for the device in use (saved in the browser). An admin can also set a default theme for devices that have not chosen one.
 - **Style** (Appearance card): six ready-made looks (Studio by default, Konsol, which is neutral, Repo with title bars on its boxes, Mainframe with square corners, Terakota, and Laut Malam), each with a light and a dark version. A style only changes colors, fonts, and shapes; the menu layout and functions do not change. A device that has already chosen a style keeps its choice.
 - **Accent color**: choose from eight colors or your own. The color is adjusted automatically (darker or lighter) so text stays readable in the chosen style and mode, so any color is safe to use. The style, accent, and mode choices are saved in that device's browser only.
 - **Panel logo and favicon**: choose one of 17 icons (which follow the accent color) or upload your own image (PNG, JPG, or WebP, maximum 2 MB). The image is cropped square and scaled down to 128 px; SVG is not accepted. The logo appears in the side menu and on the login page, and the browser tab icon (favicon) changes with it. Saved in that device's browser only.
-- **Local domain**: the suffix of site addresses (see the Websites chapter).
-- **Phone notifications** and **alert thresholds** for temperature and memory (see the Monitoring chapter).
-- **API tokens** (see the API and AI agents chapter) and how to uninstall MacPanel (at the bottom).
+- **Installation health**: the parts of MacPanel that are ready, and the ones that still need you.
+
+**Domains**
+- **Local domain**: the suffix of site addresses, and **Public domain** to open sites to the internet on a domain of your own (see the Websites chapter).
+
+**Notifications**
+- **Phone notifications**, **Telegram**, the **weekly summary**, and the **alert thresholds** for temperature and memory (see the Monitoring chapter).
+
+**API tokens**
+- Tokens for AI agents and automation (see the API and AI agents chapter).
+
+**About**
+- The version of MacPanel and how to uninstall it.
 
 Display name, avatar, password, and 2FA are in **My profile** (the profile menu in the top right corner). Active sessions, sign-in history, and trusted devices are on the **Security** page.
 
@@ -1337,7 +1349,7 @@ On the **Per site** tab you choose what happens to the attacks that these rules 
 The rest of this menu:
 
 - **Limit per visitor** refuses (429) an IP that asks faster than you chose. **Limit sign-in attempts** allows 10 submissions a minute to the usual login pages.
-- The **Block list** tab holds whom you refuse or allow yourself. It takes effect at once, whatever is chosen under **Per site**, on all sites or only on the sites that you choose. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
+- The **Block list** tab holds whom you refuse or allow yourself. It takes effect at once, whatever is chosen under **Per site**, on all sites or only on the sites that you choose. Press **Add to the list** to fill it in. Blocking the same thing for another site adds that site to the existing row. Every row says how many requests it refused. You can block:
   - An **IP address** or a range. An address can also be **always allowed**: it is not checked by the rules and not limited. One address can have two entries: one for all sites and one for chosen sites, for example blocked on all sites but allowed on `toko`. On that site the entry for chosen sites wins. Every entry has its own row, and **Remove** takes away that row only. This Mac itself cannot be blocked, and the address of the device you are using can only be blocked on chosen sites.
   - A **browser (user agent)**: a part of the name is enough, for example `AhrefsBot`. Good against bots, but the name is easy to fake.
   - A **page address**: `/admin` closes that page and everything below it, `/*.sql` closes all `.sql` files. An IP that is always allowed can still open them.
@@ -2186,7 +2198,7 @@ From Terminal: `macpanel docker app list|versions|inspect|install|remove|source`
 
 ## Troubleshooting
 
-- **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `macpanel service autostart docker on|off|status`.
+- **Docker is not running after the Mac restarts**: the **Start automatically** switch on the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `macpanel service autostart docker on|off|status`.
 - **Docker is not running**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
 - **Compose rejected by policy**: the message names the service and the offending line; change the file according to the list above.
 - **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean build leftovers** only clears images without a name. Old build cache is cleared under **System > Disk space**.

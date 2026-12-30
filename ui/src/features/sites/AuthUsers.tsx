@@ -56,7 +56,7 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
         </div>
         {err && <Alert>{err}</Alert>}
         {ok && <Alert tone="ok">{ok}</Alert>}
-        <div>
+        <div className="row-end">
           <button className="btn" disabled={busy || !user || pw.length < 8}>{busy ? t("dev.php.saving") : t("dev.auth.addOrReplace")}</button>
         </div>
       </form>

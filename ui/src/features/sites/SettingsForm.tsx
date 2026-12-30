@@ -202,7 +202,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
       </fieldset>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       {!system && (
-        <div>
+        <div className="row-end">
           <button className="btn btn-primary" disabled={busy || (kind === "custom" && !replace)}>{busy ? t("dev.php.saving") : t("dev.conf.saveApply")}</button>
         </div>
       )}

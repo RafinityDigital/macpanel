@@ -101,9 +101,9 @@ The temperature, memory pressure, and swap limits can be changed; see "Setting a
 When the panel fails to read something, the last known alerts are kept instead of being treated as resolved. "Service status cannot be read" appears after 2 minutes and "Disk list cannot be read" after 15 minutes. The second one usually means an external disk hangs; check that disk. Monitoring that has stopped (hardware, connectivity, service exposure) is reported too.
 
 ## Phone notifications
-In **Settings > Phone notifications**, important alerts can be sent to your phone through [ntfy](https://ntfy.sh) (a free app for Android and iOS), including a "recovered" message when the problem is resolved.
+In **Settings > Notifications**, on the **Phone notifications** card, important alerts can be sent to your phone through [ntfy](https://ntfy.sh) (a free app for Android and iOS), including a "recovered" message when the problem is resolved.
 
-1. In Settings, click **Generate random topic**, then **Save**. Copy the topic that appears (shown only once) and subscribe to that topic in the ntfy app on your phone.
+1. Click **Generate random topic**, then **Save**. Copy the topic that appears (shown only once) and subscribe to that topic in the ntfy app on your phone.
 2. Click **Send test message** to confirm it reaches your phone, then **Enable**.
 3. Choose the level: important only, or important and attention.
 4. Choose the **Message language**: Bahasa Indonesia or English. It can differ from the panel language.
@@ -134,7 +134,7 @@ The **Weekly summary** card in Settings sends one message a week through ntfy an
 
 ## Setting alert thresholds
 
-In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
+In **Settings > Notifications** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
 
 - Changes are used immediately by the bell in the top bar and by phone notifications, without restarting the panel.
 - The "attention" limit must be lower than the "important" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
@@ -169,7 +169,7 @@ The **Open to your home network** card in **System > Firewall & ports** (Monitor
 | Tailscale | Whether the Mac can be reached from outside your home, connected devices, and Terminal commands if there is a problem |
 | Proxy | Internet access through a proxy (see the Proxy chapter) |
 
-Docker has its own page, and how to uninstall MacPanel is at the bottom of Settings.
+Docker has its own page, and how to uninstall MacPanel is in **Settings > About**.
 
 Firewall changes are made through the helper installed once (see above). Changing macOS Sharing needs `sudo` and is not done from this page; the panel only shows the commands.
 

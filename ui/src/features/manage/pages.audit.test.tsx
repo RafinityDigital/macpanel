@@ -88,7 +88,7 @@ it("Databases: the result of a dump sticks to the screen, can be closed, and the
   gets["/api/db"] = { databases: { mariadb: [], mysql: ["toko"], pgsql: [] }, system: ["dev"] };
   gets["/api/db/sizes"] = { sizes: {} };
   render(<main id="main" tabIndex={-1}><Databases /></main>);
-  const dump = await waitFor(() => screen.getAllByRole("button").find((b) => b.textContent!.startsWith("Dump")) ?? Promise.reject(new Error("belum ada")));
+  const dump = await waitFor(() => screen.getAllByRole("button").find((b) => b.textContent!.trim().startsWith("Dump")) ?? Promise.reject(new Error("belum ada")));
   fireEvent.click(dump);
   const note = await waitFor(() => document.querySelector(".page-note") ?? Promise.reject(new Error("pesan belum tampil")));
   expect(note.textContent).toContain("toko");

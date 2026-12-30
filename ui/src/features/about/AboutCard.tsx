@@ -3,7 +3,6 @@ import { useT } from "../../i18n";
 import { fmtTime, get } from "../../api";
 import { Card, State, useLoad } from "../../ui";
 import { useCopy } from "../ui/CommandRow";
-import { useLanding } from "../ui/useLanding";
 
 // Icons: Copy/Check = copy the version, Download = the Updates page (same as its menu item), ExternalLink = opens in a new tab.
 
@@ -13,12 +12,11 @@ const LINKS = [
   { key: "settings.about.license", href: `${REPO}/blob/main/LICENSE` },
 ];
 
-/** The installed version, mainly to copy into a bug report. `focus` = opened from the version at the bottom of the side menu. */
-export default function AboutCard({ focus }: { focus: boolean }) {
+/** The installed version, mainly to copy into a bug report. */
+export default function AboutCard() {
   const t = useT();
   const q = useLoad(() => get<{ version?: string; commit?: string; built?: number }>("/api/settings"));
   const { state, copy } = useCopy();
-  useLanding("tentang", focus);
   const { version = "dev", commit = "", built = 0 } = q.data ?? {};
   return (
     <div id="tentang" className="swap-anchor">

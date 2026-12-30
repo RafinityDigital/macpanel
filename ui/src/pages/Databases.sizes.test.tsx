@@ -30,7 +30,7 @@ vi.mock("../features/db/VersionSwitch", () => ({ VersionSwitch: () => null }));
 
 import Databases from "./Databases";
 
-const sizeOf = (name: string) => [...document.querySelectorAll("li.list-row")].find((l) => l.querySelector(".mono")?.textContent === name)?.querySelector(".db-size")?.textContent ?? null;
+const sizeOf = (name: string) => [...document.querySelectorAll(".db-tbl tbody tr")].find((r) => r.querySelector("th")?.textContent === name)?.querySelector("td")?.textContent?.replace(/^-$/, "") || null;
 
 describe("the database list shows sizes", () => {
   beforeEach(() => { sizesReply = null; sizeCalls = 0; });
@@ -56,7 +56,7 @@ describe("the database list shows sizes", () => {
     render(<Databases />);
     await waitFor(() => expect(document.body.textContent).toContain("untung_demo"));
     await new Promise((r) => setTimeout(r, 50));
-    expect(document.querySelectorAll(".db-size")).toHaveLength(0);
+    expect(sizeOf("untung_demo")).toBeNull();
     expect(document.body.textContent).not.toContain("gagal membaca ukuran");
   });
 

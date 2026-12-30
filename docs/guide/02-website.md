@@ -54,7 +54,7 @@ Untuk proyek yang sudah ada, buat workernya sendiri di **Worker dan cron**, lalu
 
 ## Domain lokal (akhiran situs)
 
-Semua situs memakai satu akhiran global, bawaannya `.lab`. Akhiran ini diatur di **Pengaturan > Domain lokal** dan menjadi acuan nginx, sertifikat, DNS lokal, panel, dan teks panduan ini (di mana pun tertulis `.lab`, baca sebagai akhiran Anda).
+Semua situs memakai satu akhiran global, bawaannya `.lab`. Akhiran ini diatur di **Pengaturan > Domain** dan menjadi acuan nginx, sertifikat, DNS lokal, panel, dan teks panduan ini (di mana pun tertulis `.lab`, baca sebagai akhiran Anda).
 
 Untuk menggantinya, tekan **Ganti akhiran** dan ikuti tiga langkah:
 
@@ -240,7 +240,7 @@ Yang berlaku untuk keduanya:
 - Jumlah situs yang bisa publik bersamaan tidak dibatasi (masing-masing satu proses `cloudflared`).
 
 ### Menyiapkan domain publik
-Ini dilakukan satu kali oleh admin, di **Pengaturan > Domain publik**. Satu MacPanel memakai satu domain.
+Ini dilakukan satu kali oleh admin, di **Pengaturan > Domain**, kartu **Domain publik**. Satu MacPanel memakai satu domain.
 
 1. Isi domain Anda, misalnya `contoh.com`, lalu **Simpan domain**. Panel memeriksa apakah domain itu sudah memakai Cloudflare.
 2. Tekan **Mulai login Cloudflare**, lalu **Buka Cloudflare**. Login, pilih domain yang sama, dan tekan Authorize. Tautannya berlaku 15 menit; bila habis, mulai lagi.
