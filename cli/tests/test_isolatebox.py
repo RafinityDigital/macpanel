@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import socket
 import subprocess
 import tempfile
@@ -41,7 +42,8 @@ def top(monkeypatch):
         (root / "wwwroot" / site / ".git/config").write_text("alamat")
         (root / "wwwroot" / site / ".env").write_text("rahasia")
     isolatebox.folders(NAME)
-    return top
+    yield top
+    shutil.rmtree(top, ignore_errors=True)
 
 
 def site(**kw):

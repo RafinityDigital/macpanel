@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -35,7 +36,8 @@ def box(monkeypatch):
     (top / ".ssh").mkdir()
     (top / ".ssh/id").write_text("kunci")
     previewbox.folders(NAME)
-    return top
+    yield top
+    shutil.rmtree(top, ignore_errors=True)
 
 
 def rules(opened=False, **c):

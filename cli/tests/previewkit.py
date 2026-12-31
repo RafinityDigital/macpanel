@@ -3,9 +3,11 @@
 launchctl, nginx, mkcert and brew are stand-ins (previewkit_lab.py, sitebox.py). A database is a server that the test started itself, on its own port.
 """
 
+import contextlib
 import json
 import os
 import random
+import shutil
 import signal
 import socket
 import subprocess
@@ -102,14 +104,15 @@ class Kit(Box):
                     stop(int(f.read_text()), signal.SIGKILL)
                 except (ProcessLookupError, PermissionError):
                     pass
-        # PHP-FPM is in a process group of its own; its title has the path of its config, which is in the folder of this test
+        # PHP-FPM is in a process group of its own; its title has the path of its config, which is in the folder of this test. A worker that was started while the test
+        # ended is in no file of jobs/, and starts its program again when it is asked to stop.
+        mine = f"/{self.tmp.name}/"
         for x in subprocess.run(["/bin/ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
             pid, _, cmd = x.strip().partition(" ")
-            if cmd.startswith("php-fpm: master process (" + str(self.home / "MacPanel/server/")):
-                try:
-                    os.kill(int(pid), signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+            if mine in cmd and int(pid) != os.getpid():
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.kill(int(pid), signal.SIGKILL)
+        shutil.rmtree(self.tmp, ignore_errors=True)  # about 100 MB when the test installed something, and nothing else ever removes it
 
     def tools(self):
         """The runtimes that are on this Mac already; nothing is downloaded."""
