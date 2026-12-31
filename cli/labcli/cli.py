@@ -233,21 +233,21 @@ def reg_domain(top):
 
 
 def reg_isolate(top):
-    s = top.add_parser("isolate", help="isolasi: situs berjalan di kurungan sendiri, supaya yang membobolnya tidak bisa membaca berkas lain di Mac ini").add_subparsers(dest="act", required=True)
+    s = top.add_parser("isolate", help="isolasi: situs berjalan terpisah, supaya yang membobolnya tidak bisa membaca berkas lain di Mac ini").add_subparsers(dest="act", required=True)
     p = s.add_parser("status", help="situs mana yang terisolasi, dan yang tidak bisa beserta alasannya")
     p.add_argument("name", nargs="?")
     p.add_argument("--json", action="store_true")
-    p = s.add_parser("on", help="pindahkan situs, worker, dan jadwalnya ke kurungan; bila gagal, semuanya kembali")
+    p = s.add_parser("on", help="isolasi situs, worker, dan jadwalnya; bila gagal, semuanya kembali seperti semula")
     p.add_argument("name")
     p.add_argument("--trial", action="store_true", help="masa percobaan 7 hari: yang akan ditolak hanya dicatat")
     p.add_argument("--if-possible", action="store_true", help=argparse.SUPPRESS)
-    s.add_parser("off", help="keluarkan situs dari kurungannya").add_argument("name")
+    s.add_parser("off", help="matikan isolasi situs; izin yang sudah diberikan tetap disimpan").add_argument("name")
     for act, text in (("allow", "izinkan situs membuka satu folder atau satu port di Mac ini"), ("revoke", "cabut izin itu")):
         p = s.add_parser(act, help=text)
         p.add_argument("name")
         p.add_argument("kind", choices=["read", "write", "port"])
         p.add_argument("what")
-    p = s.add_parser("denied", help="yang ditolak kurungan sebuah situs")
+    p = s.add_parser("denied", help="yang ditolak oleh isolasi sebuah situs")
     p.add_argument("name")
     p.add_argument("--json", action="store_true")
     s.add_parser("_serve").add_argument("name")

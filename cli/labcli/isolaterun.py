@@ -84,4 +84,4 @@ def hold_addresses():
         if on and f.suffix == ".conf" and (found[2] != s.get("php") or not agent.exists()):
             r = sh([core.LABBIN, "isolate", "_php", name])
             if r.returncode:
-                print(f"PERINGATAN: PHP situs {name} belum berjalan di dalam kurungannya: " + (r.stderr or r.stdout).strip()[-200:])
+                print(f"PERINGATAN: PHP situs {name} belum berjalan dalam isolasinya: " + (r.stderr or r.stdout).strip()[-200:])

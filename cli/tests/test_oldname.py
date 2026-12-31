@@ -22,6 +22,7 @@ from labcli import (
     cli,
     core,
     dockerapps,
+    isolate,
     oldname,
     phpdefault,
     previewbox,
@@ -353,6 +354,7 @@ def test_the_link_is_made_when_only_the_old_one_is_there(bins, tmp_path):
 
 # function that writes ProgramArguments -> its arguments, or why it cannot call the CLI
 CALLS = {
+    "isolate.agent": lambda: isolate.agent("toko")["ProgramArguments"],
     "autoupdate.agent_plist": lambda: autoupdate.agent_plist()["ProgramArguments"],
     "backupcatch.agent_plist": lambda: backupcatch.agent_plist()["ProgramArguments"],
     "previewbox._agent": lambda: previewbox._agent("toko-b")["ProgramArguments"],

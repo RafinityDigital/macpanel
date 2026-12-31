@@ -75,7 +75,7 @@ def site_remove(name):
         waf.forget(name)
         deployhist.forget(name)
         if (r := sh([core.LABBIN, "isolate", "_forget", name])).returncode:
-            print(f"PERINGATAN: kurungan {name} belum terhapus: " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
+            print(f"PERINGATAN: isolasi {name} belum terhapus: " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
         elif r.stdout.strip():
             print(r.stdout.strip())
     return rc, app and has_worker(name)

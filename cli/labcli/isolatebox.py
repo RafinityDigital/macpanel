@@ -183,9 +183,9 @@ def prove(site, rules, trial=False):
             r = subprocess.run(cmd, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, cwd="/", stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=PROBE_SECS)
             got = r.stdout.split()
             if r.returncode or got != [want for _, want in ask] or there.exists():
-                raise Unproven("kurungan situs ini tidak terbukti bekerja di macOS ini, jadi tidak dijalankan")
+                raise Unproven("isolasi situs ini tidak terbukti bekerja di macOS ini, jadi situsnya tidak dijalankan")
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise Unproven(f"kurungan situs ini tidak bisa diuji ({type(e).__name__}), jadi tidak dijalankan") from e
+        raise Unproven(f"isolasi situs ini tidak bisa diuji ({type(e).__name__}), jadi situsnya tidak dijalankan") from e
     finally:
         for f in (mine, private, secret, there):
             f.unlink(missing_ok=True)

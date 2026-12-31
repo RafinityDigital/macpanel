@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from labcli import core, isolatebox, isolatelog, isolaterec, isolaterun, launchd, taskhist
 
+pytestmark = pytest.mark.macos
+
 
 @pytest.fixture
 def top(tmp_path, monkeypatch):

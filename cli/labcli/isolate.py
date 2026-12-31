@@ -34,7 +34,7 @@ KEEP_LOG = 200_000
 WHY_NOT = {
     "missing": "situs ini tidak ada",
     "system": "situs sistem tidak bisa diisolasi",
-    "copy": "salinan uji sudah punya kurungan sendiri",
+    "copy": "salinan uji sudah terpisah dari berkas lain di Mac ini",
     "static": "situs statis tidak menjalankan program, jadi tidak perlu diisolasi",
     "apache": "situs Apache belum bisa diisolasi",
     "foreign": "aplikasi situs ini tidak dijalankan oleh MacPanel, jadi tidak bisa diisolasi",
@@ -332,7 +332,7 @@ def start_php(name, v):
         raise Unproven("launchctl: " + ((r.stderr or r.stdout).strip()[:200] or "tanpa pesan"))
     wait(lambda: boxkit.php_answers(isolatebox.sock(name, v)), log(name), PHP_SECS, "PHP situs ini")
     if not isolatebox.members(name):
-        raise Unproven("PHP situs ini tidak terbukti ada di dalam kurungannya, jadi dihentikan")
+        raise Unproven("PHP situs ini tidak terbukti terisolasi, jadi dihentikan")
 
 
 def port_answers(port):
@@ -364,7 +364,7 @@ def start_tasks(name, d, app, boxed=True):
         return
     wait(lambda: port_answers(app["port"]), app_log(name, app), APP_SECS, "aplikasi situs ini")
     if boxed and not listeners(app["port"]) & {*isolatebox.members(name)}:
-        raise Unproven("aplikasi situs ini tidak terbukti ada di dalam kurungannya, jadi dihentikan")
+        raise Unproven("aplikasi situs ini tidak terbukti terisolasi, jadi dihentikan")
 
 
 # ---------------------------------------------------------------- the address
@@ -418,7 +418,7 @@ def on(name, trial=False, if_possible=False):
 
     with undo.on_failure(back, "isolasi dibatalkan; situsnya berjalan seperti semula"):
         try:
-            print("== siapkan kurungan ==", flush=True)
+            print("== siapkan isolasi ==", flush=True)
             until = int(time.time()) + rec.TRIAL_DAYS * 86400 if trial else 0
             rec.update(name, on=True, since=was["since"] if was and was["on"] else int(time.time()), trial_until=until, dir=str(d), php=v, rules=isolatebox.RULES, done=False)
             isolatebox.folders(name)
@@ -427,12 +427,12 @@ def on(name, trial=False, if_possible=False):
             rules_of(name, rec.of(name))
             close_doors(d)
             if v:
-                print("== jalankan PHP situs ini di dalamnya ==", flush=True)
+                print("== jalankan PHP khusus situs ini ==", flush=True)
                 start_php(name, v)
                 old = isolaterun.point(siteroots.conf_of(name), name, own=True)
                 load_config()
             if tasks(d):
-                print("== pindahkan aplikasi, worker, dan jadwalnya ==", flush=True)
+                print("== mulai ulang aplikasi, worker, dan jadwalnya ==", flush=True)
                 start_tasks(name, d, app)
             rec.update(name, done=True)  # a command that was killed before this can be given again
         except (Unproven, rec.Damaged, OSError) as e:
@@ -532,7 +532,7 @@ def restart_php(a):
     except (Unproven, OSError) as e:
         die(f"PHP situs ini tidak menjawab: {e}")
     rec.update(a.name, php=v)
-    print("PHP situs ini dimulai ulang di dalam kurungannya")
+    print("PHP situs ini dimulai ulang dan tetap terisolasi")
 
 
 def renew(_=None):
@@ -551,7 +551,7 @@ def renew(_=None):
             print(f"OK: {name} dimulai ulang dengan aturan isolasi yang baru" + (", masa percobaannya selesai" if over else ""))
         except (Unproven, OSError) as e:
             failed = 1
-            print(f"PERINGATAN: {name} belum berjalan lagi di dalam kurungannya: {e}")
+            print(f"PERINGATAN: {name} belum berjalan lagi dalam isolasinya: {e}")
     return failed
 
 
@@ -616,7 +616,8 @@ def state(name, s):
         return {"state": "none", "why": why}
     out = {"state": "off", "why": "", "since": 0, "trial_until": 0, "allow": []}
     if s and not s.get("done", True):
-        return out | {"state": "failed", "error": f"isolasi situs ini belum selesai {'dinyalakan' if s['on'] else 'dimatikan'}. Ulangi"}
+        bad = "isolasi situs ini belum selesai dinyalakan. Ulangi" if s["on"] else "isolasi situs ini belum selesai dimatikan. Ulangi"
+        return out | {"state": "failed", "error": bad}
     if not s or not s["on"]:
         return out
     out |= {"state": "trial" if rec.on_trial(s) else "on", "since": s["since"], "trial_until": s["trial_until"], "allow": s["allow"]}
@@ -629,7 +630,7 @@ def state(name, s):
         with contextlib.suppress(Unproven):
             here = {*isolatebox.members(name)}
             if app and app.get("port") and not listeners(app["port"]) & here:
-                bad = "aplikasi situs ini berjalan di luar kurungannya"
+                bad = "aplikasi situs ini berjalan di luar isolasinya"
     return out | ({"state": "failed", "error": bad} if bad else {})
 
 
@@ -668,18 +669,42 @@ def denied(a):
         print("tidak ada yang ditolak")
 
 
+def on_cmd(a):
+    return on(a.name, a.trial, a.if_possible)
+
+
+def off_cmd(a):
+    return off(a.name)
+
+
+def serve_cmd(a):
+    return serve(a.name)
+
+
+def exec_cmd(a):
+    return execute(a.name, a.argv[1:] if a.argv[:1] == ["--"] else a.argv)
+
+
+def forget_cmd(a):
+    return forget(a.name)
+
+
+def collect_cmd(_):
+    return 0 if isolatelog.collect() else 1
+
+
 def isolate(a):
     return {
         "status": status,
-        "on": lambda a: on(a.name, a.trial, a.if_possible),
-        "off": lambda a: off(a.name),
+        "on": on_cmd,
+        "off": off_cmd,
         "allow": allow,
         "revoke": revoke,
         "denied": denied,
-        "_serve": lambda a: serve(a.name),
+        "_serve": serve_cmd,
         "_php": restart_php,
-        "_exec": lambda a: execute(a.name, a.argv[1:] if a.argv[:1] == ["--"] else a.argv),
+        "_exec": exec_cmd,
         "_renew": renew,
-        "_forget": lambda a: forget(a.name),
-        "_collect": lambda _: 0 if isolatelog.collect() else 1,
+        "_forget": forget_cmd,
+        "_collect": collect_cmd,
     }[a.act](a)
