@@ -2,6 +2,7 @@ package inspect
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -53,9 +54,10 @@ func openJournal(path string) (*journal, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := f.Chmod(0o600); err != nil { // one that was there already
+	// One that was there already may be open to others. macpanel makes it private, and its box does not let this process change the mode of a file.
+	if st, err := f.Stat(); err != nil || st.Mode().Perm()&0o077 != 0 && f.Chmod(0o600) != nil {
 		_ = f.Close()
-		return nil, err
+		return nil, fmt.Errorf("%s can be read by other accounts of this Mac", path)
 	}
 	return &journal{f: f}, nil
 }

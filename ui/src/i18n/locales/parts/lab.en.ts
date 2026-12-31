@@ -933,7 +933,7 @@ const lab: Record<string, string> = {
   "lab.forms.config": "its program refuses the settings",
   "lab.forms.unchecked": "form contents at public addresses are not checked yet: {why}",
   "lab.forms.page": "a page starts with /, has no question mark, and * may only be at the end, for example /posts/save or /hook/*",
-  "lab.forms.rule": "a rule number has six digits, for example 941100",
+  "lab.forms.rule": "unknown rule number. Use the number shown in the finding, for example 941100",
   "lab.forms.field": "invalid field name. Use the name shown in the finding, for example title",
   "lab.forms.field_alone": "--field needs --rule",
   "lab.forms.whole_site": "that turns the check off for the whole site. Use: macpanel waf body set SITE off",

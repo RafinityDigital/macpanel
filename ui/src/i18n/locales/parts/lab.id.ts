@@ -935,7 +935,7 @@ const lab: Record<string, string> = {
   "lab.forms.config": "programnya menolak pengaturannya",
   "lab.forms.unchecked": "isi formulir di alamat publik belum diperiksa: {why}",
   "lab.forms.page": "alamat halaman diawali /, tanpa tanda tanya, dan * hanya boleh di akhir, misalnya /tulisan/simpan atau /hook/*",
-  "lab.forms.rule": "nomor aturan harus enam angka, misalnya 941100",
+  "lab.forms.rule": "nomor aturan tidak dikenal. Pakai nomor yang ada di temuan, misalnya 941100",
   "lab.forms.field": "nama kolom tidak valid. Pakai nama yang ada di temuan, misalnya isi",
   "lab.forms.field_alone": "sebutkan --rule bila memakai --field",
   "lab.forms.whole_site": "itu mematikan pemeriksaan untuk seluruh situs. Pakai: macpanel waf body set SITUS off",
