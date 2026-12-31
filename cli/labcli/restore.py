@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import backupdest, backuploc, dbver, previewrec, setup
+from labcli import backupdest, backuploc, dbver, launchd, previewrec, setup
 from labcli import dbswitch as sw
 from labcli.core import BREW, HOME, LABBIN, MISE, OPS, PHPS, PROG, ROOT, SITES, formula, sh, tld
 from labcli.dbcore import CRED
@@ -66,7 +66,7 @@ def plain_files():
         cand += sorted(ETC.glob(pat))
     cand += [*sorted(ETC.glob("redis.d/*.conf")), ETC / "redis.conf", ETC / "dnsmasq.conf", *sorted(ETC.glob("dnsmasq.d/*.conf"))]
     # The agents of proxy connections are recreated from the list of connections (secrets archive), so they are not included here. Test copies stay out as a whole.
-    mine = lambda p: not p.name.startswith(("com.macminiops.proxy.", "com.lab.preview."))
+    mine = lambda p: not p.name.startswith(("com.macminiops.proxy.", "com.lab.preview.", launchd.ISOLATED))
     cand += [p for pat in ("com.lab.*.plist", "com.macminiops.*.plist") for p in sorted(LAUNCH.glob(pat)) if mine(p)]
     cand += [CRED / n for n in ("backup.conf", "backup-dest.conf", "db-versions.json", "php-default")]
     cand += sorted((CRED / "disabled-tasks").glob("com.lab.*.plist"))  # restored but not turned on yet
@@ -188,7 +188,7 @@ def manifest(skipped=(), purpose=""):
         skipped=backuploc._engines(skipped),
         services=[dict(id=s["id"], state=s["state"]) for s in snapshot() if s["installed"]],
         sites=site_state(),
-        workers=sorted(p.stem for p in LAUNCH.glob("com.lab.*.plist") if not p.name.startswith("com.lab.preview.")),
+        workers=sorted(p.stem for p in LAUNCH.glob("com.lab.*.plist") if not p.name.startswith(("com.lab.preview.", launchd.ISOLATED))),
         docker=docker_state(),
         config=[tilde(p) for p in kept],
         config_skipped=[tilde(p) for p in secret],

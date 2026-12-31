@@ -7,6 +7,7 @@ import sys
 import time
 from pathlib import Path
 
+from labcli import isolaterun
 from labcli.core import OPS, active_tlds, die, sh, tld
 
 NGINX = os.environ.get("MACPANEL_BREW_PREFIX", "/opt/homebrew") + "/bin/nginx"  # the variable is only for tests
@@ -62,6 +63,7 @@ def nginx(a):
     if a.act == "reload":
         from labcli import public  # here, not at the top: public uses this module
 
+        isolaterun.hold_addresses()
         public.sync()
     t = nginx_test()
     out = (t.stdout + t.stderr).strip()

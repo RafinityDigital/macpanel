@@ -144,6 +144,7 @@ FORMULAS = [
 DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
 DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "db/redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx", "log/httpd", "run/httpd"]
 COPY = "com.lab.preview."  # the LaunchAgent of a test copy (previewbox.py)
+ISOLATED = "com.lab.isolate."  # that with the PHP of an isolated site (isolate.py)
 MP_DIRS = ["wwwroot", "docs", "notes", "backup", "server"]  # made by the panel in ~/MacPanel, all in the final backup; server last: `lab` runs from there
 LOG_FILES = {
     1: [
@@ -531,10 +532,21 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
 
     # level 2. Workers and sites stop first, then (level 3) the backup while the databases are still running, and only then the rest.
     for w in env.workers:
-        P.append(step(2, "L2 worker", "exec", f"hentikan salinan uji {w[len(COPY) :]}" if w.startswith(COPY) else f"hentikan {w}", argv=["/bin/launchctl", "bootout", f"{gl}/{w}"], tolerate=True))
+        P.append(
+            step(
+                2,
+                "L2 worker",
+                "exec",
+                f"hentikan salinan uji {w[len(COPY) :]}" if w.startswith(COPY) else f"hentikan PHP terisolasi {w[len(ISOLATED) :]}" if w.startswith(ISOLATED) else f"hentikan {w}",
+                argv=["/bin/launchctl", "bootout", f"{gl}/{w}"],
+                tolerate=True,
+            )
+        )
         P.append(step(2, "L2 worker", "save_agent", f"simpan definisi {w} ke {saved_dir(env)}", path=str(la / f"{w}.plist"), dest=str(saved_dir(env) / f"{w}.plist")))
     if any(w.startswith(COPY) for w in env.workers):
         P.append(step(2, "L2 worker", "rm", "hapus soket salinan uji", path=str(env.brew / "var/run/macpanel-preview"), missing_ok=True))
+    if any(w.startswith(ISOLATED) for w in env.workers):
+        P.append(step(2, "L2 worker", "rm", "hapus soket situs terisolasi", path=str(env.brew / "var/run/macpanel-site"), missing_ok=True))
     if "colima" in env.formulas:
         P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")

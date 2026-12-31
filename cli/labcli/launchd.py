@@ -21,6 +21,7 @@ _sleep = time.sleep  # replaced in tests (conftest)
 
 RUNNER = "taskrun.sh"  # cli/labcli/taskrun.sh, put in front of the command of a worker or cron job
 LOADER = "appenv.py"  # cli/labcli/appenv.py, behind it for the worker of an app that does not read .env itself
+ISOLATED = "com.lab.isolate."  # the LaunchAgent with the PHP of an isolated site
 BOX = ("isolate", "_exec")  # `macpanel isolate _exec <site>`, between the two for a task of an isolated site (isolate.py)
 
 
@@ -29,7 +30,7 @@ def unwrapped(d):
     args = d.get("ProgramArguments")
     if isinstance(args, list) and len(args) > 4 and args[0] == "/bin/bash" and str(args[1]).endswith("/" + RUNNER):
         args = args[4:]
-        return {**d, "ProgramArguments": args[4:] if len(args) > 4 and tuple(args[1:3]) == BOX else args}
+        return {**d, "ProgramArguments": args[6:] if len(args) > 6 and args[0] == "/usr/bin/env" and tuple(args[3:5]) == BOX else args}
     return d
 
 

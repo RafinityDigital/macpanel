@@ -56,7 +56,8 @@ def box(p):
         site = isolaterec.owner(p.get("WorkingDirectory") or "/") if p.get("LabType") != "url" else None
     except isolaterec.Damaged:
         die(isolaterec.DAMAGED)
-    return [core.LABBIN, *launchd.BOX, site] if site else []
+    # launchd does not know where MacPanel is, and in another folder than ~/MacPanel the command would not find the record
+    return ["/usr/bin/env", f"MACPANEL_HOME={core.ROOT}", core.LABBIN, *launchd.BOX, site] if site else []
 
 
 def read(kind, name):

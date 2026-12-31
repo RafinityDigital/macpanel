@@ -38,6 +38,11 @@ def state(name):
     return DIR / name
 
 
+def states():
+    """The folders with the temporary files, logs and sessions of the isolated sites. The backup leaves them out."""
+    return sorted(d for d in DIR.iterdir() if d.is_dir()) if DIR.is_dir() else []
+
+
 def _good(name, s):
     allow = s.get("allow", [])
     return (

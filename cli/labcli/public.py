@@ -32,10 +32,10 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import launchd, previewrec
+from labcli import core, isolaterec, launchd, previewrec
 from labcli import publicdomain as D
 from labcli import publictunnel as T
-from labcli.core import HOME, LABBIN, OPS, PROG, PROTECTED, SITES, UID, die, sh
+from labcli.core import HOME, LABBIN, OPS, PROG, PROTECTED, SITES, UID, die, sh, stream
 from labcli.nginx import GUARD, GUARD_SERVER, NGINX_CONF, nginx_test
 from labcli.nginx import LABEL as SITE_LABEL
 from labcli.publictunnel import METRICS_RE, ready
@@ -545,6 +545,28 @@ def refuse_fixed(name):
         die(f"situs ini terbuka di alamat tetap {s['url']}. Tutup dulu alamat itu (macpanel public off {name})")
 
 
+def isolation(act, name, *how):
+    """`macpanel isolate`, as a command of its own: isolate.py needs this module."""
+    return stream([core.LABBIN, "isolate", act, name, *how])
+
+
+@contextlib.contextmanager
+def isolated(name, wanted):
+    """A site gets its closed box before anybody can reach it, and keeps it afterwards. When it cannot be opened after all, a box that was made for this goes again."""
+    try:
+        was = isolaterec.of(name)
+    except isolaterec.Damaged:
+        die(isolaterec.DAMAGED)
+    if wanted and isolation("on", name, "--if-possible"):
+        die("alamat publik tidak dibuka, karena situsnya tidak bisa berjalan terisolasi")
+    try:
+        yield
+    except BaseException:
+        if wanted and not was and isolaterec.of(name):
+            isolation("off", name)
+        raise
+
+
 def on(a):
     name = a.name
     check_name(name)
@@ -563,6 +585,11 @@ def on(a):
             print(f"OK: sudah publik sampai {time.strftime('%H:%M', time.localtime(st.get('expires', 0)))}: {st.get('url') or '(menunggu alamat)'}")
         print(f"Batas waktunya tidak berubah; untuk menggantinya: macpanel public ttl {name} MENIT")
         return
+    with isolated(name, not getattr(a, "no_isolate", False)):
+        open_temporary(name, ttl)
+
+
+def open_temporary(name, ttl):
     with alone():
         refuse_fixed(name)
         stop_job(name)
@@ -1008,6 +1035,12 @@ def fixed(a):
     if host == D.HOOK:
         die(f"nama {host} disimpan untuk webhook. Pilih nama lain")
     refuse_cut()
+    D.need_ready()
+    with isolated(name, not getattr(a, "no_isolate", False) and not fixed_state(name)):
+        open_fixed(name, host)
+
+
+def open_fixed(name, host):
     with D.busy():
         st = D.need_ready()
         other = next((n for n, s in fixed_sites().items() if s["host"] == host and n != name), None)

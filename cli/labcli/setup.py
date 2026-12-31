@@ -32,7 +32,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd, menubar, oldname, phpdefault, pkglock, preflight, previewrec, public, undo, waf, worker
+from labcli import backup, backupcatch, dbver, isolaterec, launchd, menubar, oldname, phpdefault, pkglock, preflight, previewrec, public, undo, waf, worker
 from labcli import dbswitch as sw
 from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROG, PROTECTED, ROOT, SITES, UID, link_command, phps, sh, stream, tld
 from labcli.core import formula as php_formula
@@ -348,6 +348,8 @@ def upgrade():
         )
     if previewrec.file().exists():
         stream([LABBIN, "preview", "_renew"])  # a command of its own: preview.py needs this module
+    if isolaterec.file().exists():
+        stream([LABBIN, "isolate", "_renew"])
     done = worker.record_all()
     if done:
         print("  " + t(f"riwayat dicatat untuk cron: {', '.join(done)}", f"history is now kept for cron jobs: {', '.join(done)}"))

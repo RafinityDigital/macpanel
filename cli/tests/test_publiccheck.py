@@ -17,7 +17,7 @@ from labcli import cli, core, publiccheck, taskhist, waf, worker
 PHP = "root %(root)s; location / { try_files $uri $uri/ =404; } "
 LARAVEL = PHP + HIDDEN + r"location ~ ^/index\.php(/|$) { fastcgi_pass unix:/x/php-fpm-dev-8.4.sock; } location ~ \.php$ { return 404; }"
 WORDPRESS = PHP + HIDDEN + r"location ~ \.php$ { try_files $uri =404; fastcgi_pass unix:/x/php-fpm-dev-8.4.sock; }"
-ORDER = ["debug", "env_local", "unreadable", "files", "hot", "waf", "auto", "login"]
+ORDER = ["debug", "env_local", "dbadmin", "unreadable", "files", "hot", "waf", "auto", "login", "isolate"]
 
 
 @pytest.fixture
@@ -56,7 +56,7 @@ def check(capsys, name="toko"):
 def test_a_site_that_is_in_order(web, capsys):
     web.site(own='auth_basic "Tim"; auth_basic_user_file /x;')
     waf.set_site(SimpleNamespace(name="toko", mode="block", rate=None, login=None))
-    assert check(capsys) == {**{i: ("ok", "") for i in ORDER}, "waf": ("ok", "block")}
+    assert check(capsys) == {**{i: ("ok", "") for i in ORDER if i != "dbadmin"}, "waf": ("ok", "block"), "isolate": ("ok", "static")}, "it has no database"
 
 
 def test_what_is_only_a_warning(web, capsys):
@@ -419,4 +419,4 @@ def test_what_people_read_in_a_terminal(web, capsys):
     capsys.readouterr()
     publiccheck.check(SimpleNamespace(name="toko", json=False))
     out = capsys.readouterr().out
-    assert re.search(r"^warn  waf +log$", out, re.M) and len(out.splitlines()) == len(ORDER)
+    assert re.search(r"^warn  waf +log$", out, re.M) and len(out.splitlines()) == len(ORDER) - 1  # it has no database

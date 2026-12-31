@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from labcli import previewrec, servicekeys, waf
+from labcli import isolaterec, previewrec, servicekeys, waf
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -432,6 +432,8 @@ def site_clone(a):
                 say(f"OK: alamat publik {dst} meminta kata sandi")
         except (waf.Problem, OSError) as e:
             die(f"kata sandi alamat publik situs sumber tidak bisa disalin: {e}")
+        if isolaterec.owner(d):  # what somebody may have left in that folder came along
+            need(lab("isolate", "on", dst), "isolasi situs")
     guard = [what for pat, what in ((r"^\s*auth_basic\s+(?!off)", "kata sandi dasar"), (r"^\s*deny\s+all;", "batas IP")) if re.search(pat, conf, re.MULTILINE)]
     if guard:
         print(f"catatan: {' dan '.join(guard)} situs sumber TIDAK ikut disalin; atur lagi di tab Akses situs {dst}")

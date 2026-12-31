@@ -20,7 +20,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import appenv, boxbuild, boxkit, core, dbcore, detect, launchd, phpenv, worker
+from labcli import appenv, boxbuild, boxkit, core, dbcore, detect, isolaterec, launchd, phpenv, worker
 from labcli import previewrec as rec
 from labcli.boxkit import HELPERS, LOOKUP, NAMES, REFUSED, SANDBOX, TOOLS, TRUST, Unproven
 from labcli.core import MISE, UID, sh, tail_file
@@ -484,3 +484,7 @@ def restart_php(v):
             with contextlib.suppress(OSError):
                 write_pool(name, c)
             worker.lc("kickstart", "-k", f"gui/{UID}/{label(name)}")
+    with contextlib.suppress(isolaterec.Damaged):  # and so do the sites that are isolated
+        for name in isolaterec.names():
+            if isolaterec.of(name).get("php") == v:
+                sh([core.LABBIN, "isolate", "_php", name])

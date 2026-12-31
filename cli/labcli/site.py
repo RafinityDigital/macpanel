@@ -3,7 +3,7 @@
 import re
 import sys
 
-from labcli import deployhist, previewrec, public, waf
+from labcli import core, deployhist, previewrec, public, waf
 from labcli.core import LABBIN, OPS, PROTECTED, die, sh, stream, tld
 from labcli.nginx import LABEL, cert, nginx_test, reload_error
 from labcli.projects import app_of, has_worker
@@ -74,6 +74,10 @@ def site_remove(name):
     if not rc:
         waf.forget(name)
         deployhist.forget(name)
+        if (r := sh([core.LABBIN, "isolate", "_forget", name])).returncode:
+            print(f"PERINGATAN: kurungan {name} belum terhapus: " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
+        elif r.stdout.strip():
+            print(r.stdout.strip())
     return rc, app and has_worker(name)
 
 

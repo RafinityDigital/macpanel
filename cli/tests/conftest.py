@@ -129,6 +129,16 @@ def _no_real_writes():
 
 
 @pytest.fixture(autouse=True)
+def _nothing_is_isolated(monkeypatch, tmp_path):
+    """The record of the isolated sites of this Mac is not read, and opening a site puts nothing in a box. test_isolate.py does both, in a fake home."""
+    from labcli import isolatebox, isolaterec, public
+
+    monkeypatch.setattr(isolaterec, "DIR", tmp_path / "no-isolate")
+    monkeypatch.setattr(isolatebox, "RUN", tmp_path / "no-isolate-run")
+    monkeypatch.setattr(public, "isolation", lambda act, name, *how: 0)
+
+
+@pytest.fixture(autouse=True)
 def _nobody_is_asked(monkeypatch):
     """`macpanel waf auto ban` asks Cloudflare for the address of the home. No test may do that; the ones about it have a server of their own."""
     from labcli import homeip

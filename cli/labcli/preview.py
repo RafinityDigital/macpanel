@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from labcli import core, db, dbcore, deploy, deployhist, deployrun, gitrepo, install, nginx, previewbox, previewenv, previewrun, projects, public, siteroots, waf
+from labcli import core, db, dbcore, deploy, deployhist, deployrun, gitrepo, install, isolaterec, nginx, previewbox, previewenv, previewrun, projects, public, siteroots, waf
 from labcli import previewrec as rec
 from labcli.core import OPS, die, du_kb, lab, stream, tld
 from labcli.dbusers import purge_users
@@ -710,7 +710,7 @@ def skip(a):
     """For backup.sh: what stays out, one path or database per line. A record that cannot be read ends this with an error, and the backup then says so."""
     try:
         if a.what == "paths":
-            print("\n".join(str(p) for p in rec.skipped_paths()))
+            print("\n".join(str(p) for p in [*rec.skipped_paths(), *isolaterec.states()]))
         else:
             print("\n".join(n for _, n in rec.databases(a.what)))
     except rec.Damaged:

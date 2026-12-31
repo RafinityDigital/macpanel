@@ -307,6 +307,7 @@ def wire(root, put=setattr):
     put(nginx, "NGINX_CONF", root / "nginx.conf")  # not there, unless a test makes one
     for k, v in {"NG": root, "DIR": root / "nginx/guard", "STATE": root / "nginx/guard/guard.json"}.items():
         put(waf, k, v)
+    put(P, "isolation", lambda act, name, *how: 0)  # test_isolate.py
     put(P, "SETTINGS", waf.STATE)
     put(D, "SETTINGS", waf.STATE)
     put(D, "DOH", ((root / "api.url").read_text() + "/dns-query",))

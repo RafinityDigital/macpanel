@@ -10,6 +10,7 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -104,7 +105,7 @@ class Kit(Box):
         # PHP-FPM is in a process group of its own; its title has the path of its config, which is in the folder of this test
         for x in subprocess.run(["/bin/ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
             pid, _, cmd = x.strip().partition(" ")
-            if cmd.startswith("php-fpm: master process (" + str(self.home / "MacPanel/server/preview")):
+            if cmd.startswith("php-fpm: master process (" + str(self.home / "MacPanel/server/")):
                 try:
                     os.kill(int(pid), signal.SIGTERM)
                 except ProcessLookupError:
@@ -119,6 +120,14 @@ class Kit(Box):
         conf.parent.mkdir(parents=True, exist_ok=True)
         conf.write_text('[tools]\nnode = "24"\npnpm = "latest"\n')
         self.write_options(mise=True)
+
+    def wait(self, seconds):
+        time.sleep(seconds)
+
+    def get(self, port):
+        """What an app of this test says, as JSON."""
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as r:
+            return json.loads(r.read())
 
     def calls(self, clear=False):
         p = self.tmp / "calls"

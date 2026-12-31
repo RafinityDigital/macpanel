@@ -12,13 +12,14 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import signal
 import socket
 import sys
 import time
 from pathlib import Path
 
-from labcli import apache, appenv, boxkit, core, detect, install, isolatebox, isolatelog, launchd, nginx, phpenv, previewenv, previewrec, projects, redis, siteroots, undo, worker
+from labcli import apache, appenv, boxkit, core, detect, install, isolatebox, isolatelog, isolaterun, launchd, nginx, pgdoor, phpenv, previewenv, previewrec, projects, redis, siteroots, undo, worker
 from labcli import isolaterec as rec
 from labcli.boxkit import SANDBOX, Unproven
 from labcli.core import MISE, UID, die, sh, tail_file
@@ -30,7 +31,6 @@ PHP_SECS, APP_SECS = 20, 60
 MAIL_PORT = 1025  # Mailpit
 MY_SOCKET = "/private/tmp/mysql.sock"  # where PHP looks for the server when a site says "localhost"
 KEEP_LOG = 200_000
-SHARED = re.compile(r"(\bfastcgi_pass\s+unix:)\S*/(php-fpm-dev-(\d+\.\d+)\.sock)")
 WHY_NOT = {
     "missing": "situs ini tidak ada",
     "system": "situs sistem tidak bisa diisolasi",
@@ -247,7 +247,7 @@ def execute(name, argv):
         if s is None:  # its definition says that it belongs in a box, and the record does not: somebody has to look at that
             raise Unproven("isolasi situs ini tidak tercatat menyala. Nyalakan atau matikan isolasinya lagi")
         isolatebox.folders(name)
-        env = {k: x for k, x in os.environ.items() if k not in appenv.NOT_OURS and k != "SSH_AUTH_SOCK"}
+        env = {k: x for k, x in os.environ.items() if k not in appenv.NOT_OURS and k not in ("SSH_AUTH_SOCK", "MACPANEL_HOME")}
         if len(argv) > 4 and str(argv[2]).endswith("/" + launchd.LOADER):
             env = {**appenv.parse(detect.read(Path(argv[3]).parent, Path(argv[3]).name), env), **env}
             argv = argv[4:]
@@ -370,24 +370,6 @@ def start_tasks(name, d, app, boxed=True):
 # ---------------------------------------------------------------- the address
 
 
-def point(name, own):
-    """Let the config of the site use its own PHP, or the shared one again. Returns its old text when that changed. nginx has to load it."""
-    f = siteroots.conf_of(name)
-    old = f.read_text()
-    new = SHARED.sub(lambda m: m[1] + (str(isolatebox.sock(name, m[3])) if own else str(phpenv.sock(m[3]))), old)
-    if new == old:
-        return None
-    put(f, new)
-    return old
-
-
-def put(f, text):
-    tmp = f.with_name(f".{f.name}.tmp")
-    tmp.write_text(text)
-    tmp.chmod(f.stat().st_mode & 0o777)
-    tmp.replace(f)
-
-
 def load_config():
     from labcli import public  # here, not at the top: public starts the isolation of a site
 
@@ -398,41 +380,61 @@ def load_config():
         raise Unproven("nginx: " + why)
 
 
+def close_doors(d):
+    """What a server on this Mac gives to everybody who can reach its port."""
+    if pgdoor.PORT not in local_ports(d)[0]:
+        return
+    try:
+        if pgdoor.close():
+            print("PostgreSQL sekarang meminta kata sandi untuk replikasi dari Mac ini; pengaturan lamanya disimpan di samping pg_hba.conf")
+        if pgdoor.lets_anybody_in():
+            print("PERINGATAN: PostgreSQL di Mac ini menerima sambungan tanpa kata sandi, jadi situs ini bisa membuka semua database di dalamnya")
+    except pgdoor.Failed as e:
+        raise Unproven(str(e)) from e
+
+
 # ---------------------------------------------------------------- on and off
 
 
-def on(name, trial=False):
-    """Move a site into its box. When anything of it does not work there, everything is put back and SystemExit ends the command."""
+def on(name, trial=False, if_possible=False):
+    """Move a site into its box. When anything of it does not work there, everything is put back and SystemExit ends the command. if_possible: a site that needs no box or
+    cannot have one is no failure (`macpanel public on`)."""
     why, d, v, app = look(name)
+    if why and if_possible and why not in ("missing", "system"):
+        if why not in ("static", "copy"):
+            print(f"PERINGATAN: {name} dibuka tanpa isolasi: {WHY_NOT[why]}")
+        return
     if why:
         die(WHY_NOT[why])
     was = rec.read()["sites"].get(name)
-    if was and was["on"] and rec.on_trial(was) == trial:
+    if was and was["on"] and was.get("done") and rec.on_trial(was) == trial and state(name, was)["state"] != "failed":
         print(f"OK: {name} sudah terisolasi")
         return
     old = None
 
     def back():
-        with contextlib.suppress(Unproven):
+        with contextlib.suppress(Unproven, OSError):
             undone(name, d, app, was, old)
 
     with undo.on_failure(back, "isolasi dibatalkan; situsnya berjalan seperti semula"):
         try:
             print("== siapkan kurungan ==", flush=True)
             until = int(time.time()) + rec.TRIAL_DAYS * 86400 if trial else 0
-            rec.update(name, on=True, since=was["since"] if was and was["on"] else int(time.time()), trial_until=until, dir=str(d), php=v, rules=isolatebox.RULES)
+            rec.update(name, on=True, since=was["since"] if was and was["on"] else int(time.time()), trial_until=until, dir=str(d), php=v, rules=isolatebox.RULES, done=False)
             isolatebox.folders(name)
             if not (was and was["on"]):
                 isolatelog.write(name, {"at": int(time.time()), "rows": []})  # an earlier time in the box is another story
             rules_of(name, rec.of(name))
+            close_doors(d)
             if v:
                 print("== jalankan PHP situs ini di dalamnya ==", flush=True)
                 start_php(name, v)
-                old = point(name, own=True)
+                old = isolaterun.point(siteroots.conf_of(name), name, own=True)
                 load_config()
             if tasks(d):
                 print("== pindahkan aplikasi, worker, dan jadwalnya ==", flush=True)
                 start_tasks(name, d, app)
+            rec.update(name, done=True)  # a command that was killed before this can be given again
         except (Unproven, rec.Damaged, OSError) as e:
             tell_refused(name)
             die(f"{name} belum bisa diisolasi: {e}")
@@ -449,49 +451,72 @@ def tell_refused(name, most=5):
 
 
 def undone(name, d, app, was, old):
-    if was and was["on"]:
+    if was and was["on"] and was.get("done"):
         rec.update(name, **was)
         with contextlib.suppress(Unproven, OSError):
             restart(name)
         return
     rec.update(name, **{**(was or {}), "on": False})
     if old is not None:
-        point(name, own=False)
+        isolaterun.point(siteroots.conf_of(name), name, own=False)
         load_config()
     with contextlib.suppress(Unproven):
         stop_php(name)
     start_tasks(name, d, app, boxed=False)
     end(name)
-    if was is None:
-        rec.forget(name)
+    rec.forget(name) if was is None else rec.update(name, done=True)
 
 
 def off(name):
     """Take a site out of its box. What the owner allowed is kept for the next time."""
     s = rec.read()["sites"].get(name)
-    if not s or not s["on"]:
+    if not s or not s["on"] and s.get("done", True):
         print(f"OK: {name} tidak terisolasi")
         return
     _, d, _, app = look(name)
     d = d or Path(s["dir"])
-    rec.update(name, on=False, trial_until=0)
+    rec.update(name, on=False, trial_until=0, done=False)
     try:
-        if siteroots.conf_of(name) and point(name, own=False) is not None:
+        f = siteroots.conf_of(name)
+        if f and isolaterun.point(f, name, own=False) is not None:
             load_config()
         stop_php(name)
         start_tasks(name, d, app, boxed=False)
         end(name)
     except (Unproven, OSError) as e:
         die(f"isolasi {name} dimatikan, tetapi belum semuanya kembali: {e}")
+    rec.update(name, done=True)
     print(f"OK: {name} tidak lagi terisolasi")
+
+
+def forget(name):
+    """The site has been removed, and its folder may still be there. Its workers and schedules are paused: outside the box they would do what somebody may have left in
+    that folder."""
+    s = rec.read()["sites"].get(name)
+    if s is None:
+        return
+    if s["on"]:
+        for kind, n, _ in tasks(s["dir"]):
+            worker.disable(kind, n)
+        try:
+            stop_php(name)
+            end(name)
+        except (Unproven, OSError) as e:
+            die(str(e))
+    for d in (rec.state(name), isolatebox.RUN / name):
+        shutil.rmtree(d, ignore_errors=True)
+    rec.forget(name)
 
 
 def restart(name):
     """Start everything of an isolated site again, so that the rules as they are now apply."""
-    _, d, v, app = look(name)
+    why, d, v, app = look(name)
+    if why:
+        raise Unproven(WHY_NOT[why])
+    close_doors(d)
     if v:
         start_php(name, v)
-        if point(name, own=True) is not None:
+        if isolaterun.point(siteroots.conf_of(name), name, own=True) is not None:
             load_config()
     start_tasks(name, d, app)
     rec.update(name, rules=isolatebox.RULES, php=v)
@@ -500,10 +525,13 @@ def restart(name):
 def restart_php(a):
     """For a deploy (isolaterun.py)."""
     _, _, v, _ = look(a.name)
+    if not v or rec.of(a.name) is None:
+        die("situs ini tidak punya PHP yang terisolasi")
     try:
         start_php(a.name, v)
     except (Unproven, OSError) as e:
         die(f"PHP situs ini tidak menjawab: {e}")
+    rec.update(a.name, php=v)
     print("PHP situs ini dimulai ulang di dalam kurungannya")
 
 
@@ -513,7 +541,8 @@ def renew(_=None):
     for name in rec.names():
         s = rec.of(name)
         over = s["trial_until"] and not rec.on_trial(s)
-        if s.get("rules") == isolatebox.RULES and not over:
+        gone = s.get("php") and not worker.plist_path(KIND, name).exists()  # restored from a backup, which leaves this agent out
+        if s.get("rules") == isolatebox.RULES and not over and not gone:
             continue
         if over:
             rec.update(name, trial_until=0)
@@ -573,6 +602,10 @@ def allow(a, wanted=True):
     print(f"OK: {'diizinkan' if wanted else 'izin dicabut'}, dan {a.name} dimulai ulang")
 
 
+def revoke(a):
+    return allow(a, wanted=False)
+
+
 # ---------------------------------------------------------------- what the panel shows
 
 
@@ -582,6 +615,8 @@ def state(name, s):
     if why:
         return {"state": "none", "why": why}
     out = {"state": "off", "why": "", "since": 0, "trial_until": 0, "allow": []}
+    if s and not s.get("done", True):
+        return out | {"state": "failed", "error": f"isolasi situs ini belum selesai {'dinyalakan' if s['on'] else 'dimatikan'}. Ulangi"}
     if not s or not s["on"]:
         return out
     out |= {"state": "trial" if rec.on_trial(s) else "on", "since": s["since"], "trial_until": s["trial_until"], "allow": s["allow"]}
@@ -634,17 +669,17 @@ def denied(a):
 
 
 def isolate(a):
-    acts = {
+    return {
         "status": status,
-        "on": lambda a: on(a.name, a.trial),
+        "on": lambda a: on(a.name, a.trial, a.if_possible),
         "off": lambda a: off(a.name),
         "allow": allow,
-        "revoke": lambda a: allow(a, wanted=False),
+        "revoke": revoke,
         "denied": denied,
         "_serve": lambda a: serve(a.name),
         "_php": restart_php,
         "_exec": lambda a: execute(a.name, a.argv[1:] if a.argv[:1] == ["--"] else a.argv),
         "_renew": renew,
+        "_forget": lambda a: forget(a.name),
         "_collect": lambda _: 0 if isolatelog.collect() else 1,
-    }
-    return acts[a.act](a)
+    }[a.act](a)

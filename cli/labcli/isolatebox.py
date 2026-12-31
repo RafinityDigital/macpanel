@@ -23,7 +23,8 @@ from labcli import backupdest, backuploc, boxkit, core
 from labcli import isolaterec as rec
 from labcli.boxkit import HELPERS, KEYS, LOOKUP, NAMES, REFUSED, SANDBOX, TOOLS, TRUST, Unproven
 
-RUN = Path("/opt/homebrew/var/run/macpanel-site")  # its own folder per site; a socket path has room for 104 bytes
+SHARED = Path("/opt/homebrew/var/run")  # the sockets of the PHP that all other sites share
+RUN = SHARED / "macpanel-site"  # its own folder per site; a socket path has room for 104 bytes
 RULES = 1  # of profile() and of how the programs start. A site that runs under an older number is started again after an update of MacPanel
 PHP_LOGS = ("fpm.log", "php.log")
 SOFT, HARD, PROOF = "MPSITUS", "MPKERAS", "MPBUKTI"  # the marks: what the owner can allow, what nobody can, and what prove() asked for itself

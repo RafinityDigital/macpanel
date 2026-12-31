@@ -3,15 +3,16 @@
 Read-only. Settings are read as text and never by running the project; links that lead out of its folder are not followed; a script is judged by the
 configuration, because opening it would run it. What cannot be looked at is left out of the answer: it must not pass for safe."""
 
+import contextlib
 import itertools
 import json
 import os
 import re
 from collections import deque
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
-from labcli import apache, appenv, core, detect, previewrec, projects, siteroots, waf, worker
+from labcli import apache, appenv, core, dbcore, detect, install, isolate, isolaterec, previewenv, previewrec, projects, siteroots, waf, worker
 from labcli.core import UID, sh
 from labcli.public import statements
 
@@ -211,6 +212,58 @@ def open_files(host, root, d, app, php):
     return out, whole
 
 
+# ---------------------------------------------------------------- what a break-in would reach
+
+
+def box(name):
+    """(level, detail) of the isolation of a site; None when the record cannot be read."""
+    try:
+        if isolaterec.of(name):
+            return "ok", ""
+    except isolaterec.Damaged:
+        return None
+    why = isolate.look(name)[0]
+    return ("ok", why) if why in ("static", "copy") else ("warn", why or "off")
+
+
+def account(d):
+    """(engine, user) with which the project opens its database on this Mac; None when that is not known."""
+    try:
+        s = previewenv.find(d)
+    except previewenv.Refused:
+        return None
+    if s.remote or s.engine not in previewenv.PORTS:
+        return None
+    if user := install.wp_get(detect.read(d, "wp-config.php"), "DB_USER"):
+        return s.engine, user
+    v = previewenv.values(detect.read(d, ".env"))
+    named = {previewenv.role(k): x for k, x in v.items() if x}
+    user = named.get("user", "")
+    if url := named.get("url", ""):
+        if m := previewenv.GO_MYSQL.fullmatch(url) if "://" not in url else None:
+            user = m["user"]
+        elif "://" in url:
+            user = unquote(urlsplit(url).username or "") or user
+        else:
+            user = dict(previewenv.PAIR.findall(url)).get("user", "").strip("'") or user
+    return (s.engine, user) if re.fullmatch(r"[\w.-]{1,63}", user) else None
+
+
+def admin(d):
+    """The database user of the project when it can open every database, "" when it cannot, None when nobody can say."""
+    found = account(d)
+    if not found:
+        return None
+    engine, user = found
+    if engine == "pgsql":
+        r = dbcore.pg_run(f"SELECT rolsuper FROM pg_roles WHERE rolname = '{user}'", ["-At", "-X"])
+        said = r.stdout.strip() == "t"
+    else:
+        r = dbcore.my_run(f"SELECT count(*) FROM mysql.user WHERE user = '{user}' AND Select_priv = 'Y'", ["-N", "-B"], eng=engine)
+        said = r.stdout.strip() not in ("", "0")
+    return None if r.returncode or not r.stdout.strip() else user if said else ""
+
+
 # ---------------------------------------------------------------- the answer
 
 
@@ -239,6 +292,8 @@ def items(name):
         cached = CACHED.search(detect.read(d, CACHE)) if (d / "artisan").is_file() else None
         say("debug", debug(d, app, env, cached))
         say("env_local", environment(env, cached), "warn")
+        with contextlib.suppress(SystemExit, OSError):  # the server is off, or not from MacPanel
+            say("dbadmin", admin(d))
     secrets = waf.readable(host)
     leaks = [k for k, r in secrets.items() if r == "passed"]
     say("unreadable", ", ".join(leaks) if leaks or "error" not in secrets.values() else None)
@@ -252,6 +307,8 @@ def items(name):
     out.append(("waf", "ok" if mode == "block" else "warn", mode))
     out.append(("auto", "ok" if covered and state["auto"]["on"] else "warn", ""))
     out.append(("login", "ok" if locked(name, body, state) else "warn", ""))
+    if found := box(name):
+        out.append(("isolate", *found))
     return out
 
 

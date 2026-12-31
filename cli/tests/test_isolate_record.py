@@ -87,7 +87,7 @@ def test_a_task_of_an_isolated_site_goes_into_its_box_and_reads_as_before(top):
     bare = taskhist.wrapped("worker", "antrean", p)["ProgramArguments"]
     isolated()
     now = taskhist.wrapped("worker", "antrean", p)
-    assert now["ProgramArguments"][:4] == bare[:4] and now["ProgramArguments"][4:8] == [core.LABBIN, "isolate", "_exec", "toko"]
+    assert now["ProgramArguments"][:4] == bare[:4] and now["ProgramArguments"][4:10] == ["/usr/bin/env", f"MACPANEL_HOME={core.ROOT}", core.LABBIN, "isolate", "_exec", "toko"]
     assert launchd.unwrapped(now)["ProgramArguments"] == p["ProgramArguments"], "the panel shows and edits the command that the owner wrote"
     assert launchd.unwrapped({"ProgramArguments": bare})["ProgramArguments"] == p["ProgramArguments"]
 
@@ -97,7 +97,7 @@ def test_the_values_of_dotenv_are_read_before_the_box(top):
     isolated()
     p = {"WorkingDirectory": str(core.APPS_DIR / "toko"), "ProgramArguments": ["bin/app"], taskhist.APP: {"dotenv": True}}
     argv = taskhist.wrapped("worker", "toko", p)["ProgramArguments"]
-    assert argv[5:8] == ["isolate", "_exec", "toko"] and argv[8] == taskhist.PYTHON and argv[10].endswith("/appenv.py")
+    assert argv[7:10] == ["isolate", "_exec", "toko"] and argv[10] == taskhist.PYTHON and argv[12].endswith("/appenv.py")
     assert launchd.plain({"ProgramArguments": argv})["ProgramArguments"] == ["bin/app"]
 
 

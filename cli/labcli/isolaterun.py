@@ -1,12 +1,15 @@
-"""The box for what MacPanel itself runs with code of an isolated site: a step of a deploy, a look at its queue. Whoever starts a program in the folder of a project asks
-guarded() first; test_isolate_doors.py looks after that.
+"""What other modules need of the isolation of a site.
+
+guarded(): the box for what MacPanel itself runs with code of the site: a step of a deploy, a look at its queue. Whoever starts a program in the folder of a project asks
+it first; test_isolate_record.py looks after that. hold_addresses(): the config of a site leads to the PHP that it should have, whoever wrote that config.
 
 Knows the record only, not the commands of isolate.py: deploy.py stands below those.
 """
 
+import re
 from pathlib import Path
 
-from labcli import boxbuild, core, isolatebox
+from labcli import boxbuild, core, isolatebox, launchd
 from labcli import isolaterec as rec
 from labcli.boxkit import Unproven
 from labcli.core import die, sh
@@ -36,3 +39,49 @@ def restart_php(d):
     r = sh([core.LABBIN, "isolate", "_php", name])
     print((r.stdout + r.stderr).strip(), flush=True)
     return r.returncode == 0
+
+
+# ---------------------------------------------------------------- the address
+
+FASTCGI = re.compile(r"(\bfastcgi_pass\s+unix:)\S*/php-fpm-dev-(\d+\.\d+)\.sock")
+
+
+def pointed(text, name, own):
+    """The config of a site with its own PHP in it, or with the one that all sites share."""
+    return FASTCGI.sub(lambda m: m[1] + str(isolatebox.sock(name, m[2]) if own else isolatebox.SHARED / f"php-fpm-dev-{m[2]}.sock"), text)
+
+
+def point(f, name, own):
+    """Returns the old text when that changed something. nginx has to load it."""
+    old = f.read_text()
+    new = pointed(old, name, own)
+    if new == old:
+        return None
+    tmp = f.with_name(f".{f.name}.tmp")
+    tmp.write_text(new)
+    tmp.chmod(f.stat().st_mode & 0o777)
+    tmp.replace(f)
+    return old
+
+
+def hold_addresses():
+    """Before nginx loads its config: the panel, an editor or a restore may have written the shared PHP into the config of an isolated site, or another version of PHP,
+    and a site that came out of a backup may point to a PHP of its own that this Mac does not have. A record that cannot be read changes nothing."""
+    try:
+        sites = rec.load()["sites"]
+    except rec.Damaged:
+        return
+    own = f"unix:{isolatebox.RUN}/"
+    for f in sorted([*core.SITES.glob("*.conf"), *core.SITES.glob("*.conf.disabled")]):
+        name = f.name.removesuffix(".disabled").removesuffix(".conf")
+        s, text = sites.get(name), f.read_text(errors="replace")
+        on = bool(s and s["on"])
+        found = FASTCGI.search(text)
+        if not found or not (on or own in text):
+            continue
+        point(f, name, on)
+        agent = core.HOME / "Library/LaunchAgents" / f"{launchd.ISOLATED}{name}.plist"
+        if on and f.suffix == ".conf" and (found[2] != s.get("php") or not agent.exists()):
+            r = sh([core.LABBIN, "isolate", "_php", name])
+            if r.returncode:
+                print(f"PERINGATAN: PHP situs {name} belum berjalan di dalam kurungannya: " + (r.stderr or r.stdout).strip()[-200:])

@@ -4,6 +4,7 @@ PHP-FPM. launchctl, nginx, mkcert and brew are stand-ins, and the databases are 
 Not inside a sandbox of its own, like sitebox: macOS does not allow a box in a box. What this may reach is limited by the paths below instead.
 """
 
+import contextlib
 import json
 import os
 import signal
@@ -32,16 +33,19 @@ core.BREW = core.MISE = str(KIT / "brew/bin/no-brew")
 if OPT.get("mise"):
     core.MISE = "/opt/homebrew/bin/mise"
 
-from labcli import appsetup, cli, dbcore, deployrun, gitrepo, nginx, phpenv, previewbox, previewenv, previewrec, projects, public, worker  # noqa: E402
+from labcli import appsetup, cli, dbcore, deployrun, gitrepo, isolate, isolatebox, nginx, pgdoor, phpenv, previewbox, previewenv, previewrec, projects, public, worker  # noqa: E402
 
 previewbox.RUN = KIT / "r"
+isolatebox.RUN, isolatebox.SHARED = KIT / "s", KIT / "r"
+isolate.APP_SECS = 6
+nginx.serving = set  # the nginx of this Mac never sees these sites
 nginx.CERTS = KIT / "brew/etc/nginx/certs"
 gitrepo.PROTOCOLS = "https:ssh:file"
 for eng, port in OPT.get("ports", {}).items():
     if eng in dbcore.ENG:
         dbcore.ENG[eng]["port"] = port
     else:
-        previewbox.PG_PORT = port
+        previewbox.PG_PORT = pgdoor.PORT = port
     previewenv.PORTS[eng] = port
 if OPT.get("probe_ok"):  # as if macOS did not hold the box
     previewbox.REFUSED = "TIDAK PERNAH"
@@ -68,6 +72,11 @@ class Popen(subprocess.Popen):
 
 
 subprocess.Popen = Popen
+
+
+def end(pid, how):
+    with contextlib.suppress(ProcessLookupError):  # a schedule that is done
+        os.kill(pid, how)
 
 
 def launchctl(*a):
@@ -102,9 +111,9 @@ def launchctl(*a):
     if a[0] in ("bootout", "kickstart"):
         only = subprocess.run(["/usr/bin/pgrep", "-P", str(pid)], capture_output=True, text=True).stdout.split()
         if a[0] == "bootout":
-            os.kill(pid, signal.SIGKILL)
+            end(pid, signal.SIGKILL)
         for x in only:
-            os.kill(int(x), signal.SIGTERM)
+            end(int(x), signal.SIGTERM)
         time.sleep(0.2)
     return done(0, "state = running\n")
 
