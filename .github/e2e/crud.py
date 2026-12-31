@@ -606,8 +606,8 @@ def forms(session, port):
     def send(text, ip="203.0.113.60"):
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         try:
-            head = {"CF-Connecting-IP": ip, "X-Forwarded-Proto": "https", "Content-Type": "application/x-www-form-urlencoded"}
-            c.request("POST", "/contact", f"message={text}", head)
+            head = {"Host": "shown.example.com", "CF-Connecting-IP": ip, "X-Forwarded-Proto": "https", "Content-Type": "application/x-www-form-urlencoded"}
+            c.request("POST", "/", f"message={text}", head)
             return c.getresponse().status
         finally:
             c.close()
@@ -617,12 +617,12 @@ def forms(session, port):
     first = state()
     check(first["running"] and first["site"]["mode"] == "log" and first["site"]["public"], "the program that looks at forms runs as soon as a site is open, and only notes")
     check(send("hello") == 405 and send(tries[0]) == 405, "every request reaches the site, which is a page without forms")
-    wait_for(lambda: seen() == [("/contact", "message", "sqli", "would")], "what looks like an attack is on the list, and nothing else")
+    wait_for(lambda: seen() == [("/", "message", "sqli", "would")], "what looks like an attack is on the list, and nothing else")
     session.must("POST", "/api/sites/shown/waf/body", {"mode": "block"})
     check(send(tries[0]) == 403 and send("hello") == 405, "then it is refused, and nothing else is")
 
     rules = state()["found"][0]["rules"]
-    entry = [{"rule": r, "page": "/contact", "field": "message"} for r in rules]
+    entry = [{"rule": r, "page": "/", "field": "message"} for r in rules]
     for x in entry:
         session.must("POST", "/api/sites/shown/waf/body/allow", x)
     check(send(tries[0]) == 405 and send(tries[1]) == 403, "what the owner allows passes, the rest does not")
@@ -635,12 +635,12 @@ def forms(session, port):
     check(send("hello") == 405, "the site stays open while the program is gone")
     wait_for(lambda: send(tries[0]) == 403, "and the program comes back by itself", 60)
 
-    bans = lambda: {b["ip"]: b["signs"] for b in session.must("GET", "/api/waf")["auto"]["bans"]}  # noqa: E731
+    bans = lambda: [b["ip"] for b in session.must("GET", "/api/waf")["auto"]["bans"]]  # noqa: E731
     for t in tries:
         send(t, "203.0.113.61")
     wait_for(lambda: "203.0.113.61" in bans(), "whoever tries one thing after the other in a form is blocked", 60)
-    signs = bans()["203.0.113.61"]
-    check({s["what"] for s in signs} == {"form"} and {s["field"] for s in signs} == {"message"}, "the reason names the form and the field")
+    [ban] = [e for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.61"]
+    check(ban["why"] == "form" and {s["field"] for s in ban["signs"]} == {"message"}, "the history names the form and the field")
     check(send("hello", "203.0.113.61") == 403 and send("hello", "203.0.113.62") == 405, "that address gets nothing any more, the others do")
     session.must("POST", "/api/waf/auto/release", {"ip": "203.0.113.61", "then": ""})
     wait_for(lambda: send("hello", "203.0.113.61") == 405, "a mistake can be undone")
