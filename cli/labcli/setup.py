@@ -350,6 +350,8 @@ def upgrade():
         stream([LABBIN, "preview", "_renew"])  # a command of its own: preview.py needs this module
     if isolaterec.file().exists():
         stream([LABBIN, "isolate", "_renew"])
+    if previewrec.file().exists() or isolaterec.file().exists():
+        stream([LABBIN, "nginx", "reload"])  # nginxlinks.py: also for copies that an older version made
     done = worker.record_all()
     if done:
         print("  " + t(f"riwayat dicatat untuk cron: {', '.join(done)}", f"history is now kept for cron jobs: {', '.join(done)}"))

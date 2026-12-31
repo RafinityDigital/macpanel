@@ -49,6 +49,8 @@ const isolatecli: Record<string, string> = {
   "jobsum.isolate.not_on": "{name} tidak terisolasi",
   "jobsum.isolate.off": "{name} tidak lagi terisolasi",
   "jobsum.isolate.skipped": "{name} dibuka tanpa isolasi: {why}",
+  "jobsum.isolate.link": "tautan {link} di folder yang dilayani tidak disajikan selama situs ini terisolasi",
+  "jobsum.isolate.links_open": "tautan di folder situs {name} belum dijaga: {why}",
   "jobsum.isolate.pg_anybody": "PostgreSQL di Mac ini menerima sambungan tanpa kata sandi, jadi situs ini bisa membuka semua database di dalamnya",
   "jobsum.isolate.renewed": "{name} dimulai ulang dengan aturan isolasi yang baru",
   "jobsum.isolate.renewed_trial": "{name} dimulai ulang dengan aturan isolasi yang baru, masa percobaannya selesai",

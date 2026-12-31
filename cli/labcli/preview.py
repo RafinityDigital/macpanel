@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from labcli import core, db, dbcore, deploy, deployhist, deployrun, gitrepo, install, isolaterec, nginx, previewbox, previewenv, previewrun, projects, public, siteroots, waf
+from labcli import core, db, dbcore, deploy, deployhist, deployrun, gitrepo, install, isolaterec, isolaterun, nginx, nginxlinks, previewbox, previewenv, previewrun, projects, public, siteroots, waf
 from labcli import previewrec as rec
 from labcli.core import OPS, die, du_kb, lab, stream, tld
 from labcli.dbusers import purge_users
@@ -172,8 +172,20 @@ def copy_passwords(line, name):
     return AUTH / f"{name}.htpasswd"
 
 
+def hold_links(name):
+    """The links in the folder of a copy can be others after an update."""
+    try:
+        why = nginx.reload_error() if isolaterun.hold_copy(name) else ""
+    except FileNotFoundError:  # it has no address yet
+        return
+    if why:
+        raise Stop(f"nginx: {why}")
+
+
 def add_site(name, c):
     text, spa = rules_of(c["parent"], name)
+    text += f"    include {nginxlinks.file(name)};\n"  # nginx must not follow a link in this branch, from the first visit on
+    nginxlinks.write(name, "" if c["kind"] in previewbox.APPS else f"root {rec.folder(name) / c['root']};\n", rec.folder(name))
     has_size = "client_max_body_size" in text
     with tempfile.NamedTemporaryFile("w", dir=rec.state(name), suffix=".rules") as f:
         f.write(text if not has_size or c["kind"] not in PHP_KINDS else re.sub(r"(?m)^\s*client_max_body_size[^\n]*\n", "", text))  # addsite.sh writes its own for PHP
@@ -338,6 +350,7 @@ def finish(name):
     previewbox.start(name)
     print("== pasang alamat ==", flush=True)
     add_site(name, c)
+    hold_links(name)
     code = first_answer(name)
     if c["kind"] in previewbox.APPS and not code:
         raise Stop("aplikasi di salinan ini tidak menjawab")
@@ -389,6 +402,7 @@ def changing(name, before=None):
             undo.begin(previewrun.head(rec.folder(name))[0])
             yield c, undo, to
             previewbox.start(name)
+            hold_links(name)
             if not deployrun.healthy(name, was):
                 raise Stop("salinan ini tidak menjawab dengan benar sesudah pembaruan")
         except BaseException as e:
@@ -401,6 +415,7 @@ def changing(name, before=None):
                 if undo.there():
                     undo.back()
                 previewbox.start(name)
+                hold_links(name)
                 print("salinan ini sudah kembali ke versi sebelumnya", flush=True)
             except (Stop, Unproven, Refused, SystemExit, OSError, ValueError) as x:
                 state = "stuck"
@@ -575,6 +590,7 @@ def discard(name):
         if stream([str(OPS / "scripts/addsite.sh"), "--remove", name]):
             raise Stop("alamat salinan belum terhapus")
         waf.forget(name)
+    nginxlinks.file(name).unlink(missing_ok=True)
     drop_database(c)
     d, old = rec.folder(name), rec.aside(name, c["token"], "old")
     if d.exists():

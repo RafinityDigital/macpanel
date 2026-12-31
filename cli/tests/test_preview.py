@@ -513,6 +513,30 @@ def test_the_real_nginx_accepts_the_config(kit):
     assert text.count("client_max_body_size") == 1
 
 
+def test_a_link_in_a_branch_is_not_followed_by_nginx(kit):
+    """nginx runs outside the box. What it then answers is in test_nginxlinks.py; here: its rules are there from the first visit, follow an update and an upgrade, and go."""
+    work = kit.parent({"index.php": INDEX, "simpan/a.txt": "a"})
+    os.symlink("/etc", work / "keluar")
+    kit.branch(work, "b", {"index.php": NEXT})
+    name = create(kit, "b")
+    f, conf = kit.ops / f"nginx/links/{name}.conf", kit.sites / f"{name}.conf"
+    line = f"include {f};"
+    assert conf.read_text().count(line) == conf.read_text().count("server {") == 2
+    assert f"disable_symlinks on from={kit.www / name};" in f.read_text() and "location" not in f.read_text()
+
+    os.symlink("simpan", work / "berkas")
+    kit.branch(work, "b", {"index.php": TRY})
+    kit.ok("preview", "update", name)
+    assert "location ^~ /berkas/ {" in f.read_text()
+
+    conf.write_text(conf.read_text().replace(f"    {line}\n", ""))  # as an older version made it
+    f.unlink()
+    kit.ok("nginx", "reload")
+    assert conf.read_text().count(line) == 2 and "location ^~ /berkas/ {" in f.read_text()
+    kit.ok("preview", "remove", name)
+    assert not f.exists()
+
+
 def test_an_update_starts_copies_of_older_rules_again(kit):
     """The app of a copy keeps the rules under which it was started, so an update has to start it again. It also takes away what the older rules let in."""
     from labcli import previewbox

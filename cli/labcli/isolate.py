@@ -19,7 +19,29 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import apache, appenv, boxkit, core, detect, install, isolatebox, isolatelog, isolaterun, launchd, nginx, pgdoor, phpenv, previewenv, previewrec, projects, redis, siteroots, undo, worker
+from labcli import (
+    apache,
+    appenv,
+    boxkit,
+    core,
+    detect,
+    install,
+    isolatebox,
+    isolatelog,
+    isolaterun,
+    launchd,
+    nginx,
+    nginxlinks,
+    pgdoor,
+    phpenv,
+    previewenv,
+    previewrec,
+    projects,
+    redis,
+    siteroots,
+    undo,
+    worker,
+)
 from labcli import isolaterec as rec
 from labcli.boxkit import SANDBOX, Unproven
 from labcli.core import MISE, UID, die, sh, tail_file
@@ -408,11 +430,11 @@ def on(name, trial=False, if_possible=False):
     if was and was["on"] and was.get("done") and rec.on_trial(was) == trial and state(name, was)["state"] != "failed":
         print(f"OK: {name} sudah terisolasi")
         return
-    old = None
+    moved = False
 
     def back():
         with contextlib.suppress(Unproven, OSError):
-            undone(name, d, app, was, old)
+            undone(name, d, app, was, moved)
 
     with undo.on_failure(back, "isolasi dibatalkan; situsnya berjalan seperti semula"):
         try:
@@ -431,8 +453,11 @@ def on(name, trial=False, if_possible=False):
             if v:
                 print("== jalankan PHP khusus situs ini ==", flush=True)
                 start_php(name, v)
-                old = isolaterun.point(siteroots.conf_of(name), name, own=True)
+            f, moved = siteroots.conf_of(name), True  # from here on there is something to put back
+            if isolaterun.point(f, name, own=True):
                 load_config()
+            for x in nginxlinks.content(f.read_text(), d)[1][:5]:
+                print(f"PERINGATAN: tautan {x} di folder yang dilayani tidak disajikan selama situs ini terisolasi")
             if tasks(d):
                 print("== mulai ulang aplikasi, worker, dan jadwalnya ==", flush=True)
                 start_tasks(name, d, app)
@@ -452,20 +477,20 @@ def tell_refused(name, most=5):
             print(f"ditolak: {r['program']} {isolatelog.words(r['op'])} {r['what']}")
 
 
-def undone(name, d, app, was, old):
+def undone(name, d, app, was, moved):
     if was and was["on"] and was.get("done"):
         rec.update(name, **was)
         with contextlib.suppress(Unproven, OSError):
             restart(name)
         return
     rec.update(name, **{**(was or {}), "on": False})
-    if old is not None:
-        isolaterun.point(siteroots.conf_of(name), name, own=False)
+    if moved and isolaterun.point(siteroots.conf_of(name), name, own=False):
         load_config()
     with contextlib.suppress(Unproven):
         stop_php(name)
     start_tasks(name, d, app, boxed=False)
     end(name)
+    nginxlinks.file(name).unlink(missing_ok=True)
     rec.forget(name) if was is None else rec.update(name, done=True)
 
 
@@ -480,7 +505,7 @@ def off(name):
     rec.update(name, on=False, trial_until=0, done=False)
     try:
         f = siteroots.conf_of(name)
-        if f and isolaterun.point(f, name, own=False) is not None:
+        if f and isolaterun.point(f, name, own=False):
             load_config()
         stop_php(name)
         start_tasks(name, d, app, boxed=False)
@@ -488,6 +513,7 @@ def off(name):
     except (Unproven, OSError) as e:
         die(f"isolasi {name} dimatikan, tetapi belum semuanya kembali: {e}")
     rec.update(name, done=True)
+    nginxlinks.file(name).unlink(missing_ok=True)
     print(f"OK: {name} tidak lagi terisolasi")
 
 
@@ -507,6 +533,7 @@ def forget(name):
             die(str(e))
     for d in (rec.state(name), isolatebox.RUN / name):
         shutil.rmtree(d, ignore_errors=True)
+    nginxlinks.file(name).unlink(missing_ok=True)
     rec.forget(name)
 
 
@@ -518,8 +545,8 @@ def restart(name):
     close_doors(rec.of(name))
     if v:
         start_php(name, v)
-        if isolaterun.point(siteroots.conf_of(name), name, own=True) is not None:
-            load_config()
+    if isolaterun.point(siteroots.conf_of(name), name, own=True):
+        load_config()
     start_tasks(name, d, app)
     rec.update(name, rules=isolatebox.RULES, php=v)
 
@@ -531,6 +558,8 @@ def restart_php(a):
         die("situs ini tidak punya PHP yang terisolasi")
     try:
         start_php(a.name, v)
+        if isolaterun.point(siteroots.conf_of(a.name), a.name, own=True):  # `artisan storage:link` is a step of a deploy
+            load_config()
     except (Unproven, OSError) as e:
         die(f"PHP situs ini tidak menjawab: {e}")
     rec.update(a.name, php=v)

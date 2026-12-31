@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from labcli import backuploc, dbver, deploy, restoredb, waf, worker
+from labcli import backuploc, dbver, deploy, nginxlinks, restoredb, waf, worker
 from labcli import restoreplan as P
 from labcli import restorerun as R
 from labcli.setup import SetupError
@@ -332,6 +332,17 @@ def test_the_password_of_the_public_address_comes_back(monkeypatch, guard, users
 
     monkeypatch.setattr(waf, "lock_public", broken)
     assert all("sebelum situs ini dibuka ke internet" in n for n in r.lock_public({"name": "toko"})) and len(r.lock_public({"name": "toko"})) == len(locked)
+
+
+def test_an_isolated_site_comes_back_without_the_box_of_the_old_mac(mac, monkeypatch):
+    """Its config leads to a PHP and to a file of nginx that are not in the backup. With those nginx would refuse the config, and the site would lose its own settings."""
+    boxed = nginxlinks.put(CONF.replace("/run/php-fpm", "/run/macpanel-site/toko/php-fpm"), "toko", True).replace(str(nginxlinks.DIR), f"{OLD}/server/nginx/links")
+    r = R.Restore.__new__(R.Restore)
+    r.paths, r.info, s = P.Paths("/Users/example", OLD), {"old_tld": "lab"}, {"name": "toko", "enabled": True}
+    assert r.conf_text(s, boxed) == r.conf_text(s, CONF) and "macpanel-site" not in r.conf_text(s, boxed)
+    for text, told in ((boxed, 1), (CONF, 0), (None, 0)):
+        r.raw = {"confs": {"toko.conf": text}}
+        assert len(r.unboxed(s)) == told
 
 
 # ---------------------------------------------------------------- paths and workers

@@ -9,7 +9,7 @@ Knows the record only, not the commands of isolate.py: deploy.py stands below th
 import re
 from pathlib import Path
 
-from labcli import boxbuild, core, isolatebox, launchd
+from labcli import boxbuild, core, isolatebox, launchd, nginxlinks, previewrec
 from labcli import isolaterec as rec
 from labcli.boxkit import Unproven
 from labcli.core import die, sh
@@ -47,41 +47,68 @@ FASTCGI = re.compile(r"(\bfastcgi_pass\s+unix:)\S*/php-fpm-dev-(\d+\.\d+)\.sock"
 
 
 def pointed(text, name, own):
-    """The config of a site with its own PHP in it, or with the one that all sites share."""
-    return FASTCGI.sub(lambda m: m[1] + str(isolatebox.sock(name, m[2]) if own else isolatebox.SHARED / f"php-fpm-dev-{m[2]}.sock"), text)
+    """The config of a site with its own PHP in it and no way out through a link, or as it is for every other site."""
+    text = FASTCGI.sub(lambda m: m[1] + str(isolatebox.sock(name, m[2]) if own else isolatebox.SHARED / f"php-fpm-dev-{m[2]}.sock"), text)
+    return nginxlinks.put(text, name, own)
 
 
-def point(f, name, own):
-    """Returns the old text when that changed something. nginx has to load it."""
-    old = f.read_text()
-    new = pointed(old, name, own)
+def rewrite(f, old, new):
     if new == old:
-        return None
+        return False
     tmp = f.with_name(f".{f.name}.tmp")
     tmp.write_text(new)
     tmp.chmod(f.stat().st_mode & 0o777)
     tmp.replace(f)
-    return old
+    return True
+
+
+def point(f, name, own):
+    """Lead the address of a site to its box, or back. True when nginx has to load that."""
+    old = f.read_text()
+    new = pointed(old, name, own)
+    changed = nginxlinks.write(name, new, rec.of(name)["dir"])[0] if own else False
+    return rewrite(f, old, new) or changed
+
+
+def hold_copy(name):
+    """The same for a test copy, which has the socket of its PHP in its config from the start. True when nginx has to load that."""
+    f = core.SITES / f"{name}.conf"
+    old = f.read_text()
+    new = nginxlinks.put(old, name, True)
+    changed = nginxlinks.write(name, new, previewrec.folder(name))[0]
+    return rewrite(f, old, new) or changed
 
 
 def hold_addresses():
     """Before nginx loads its config: the panel, an editor or a restore may have written the shared PHP into the config of an isolated site, or another version of PHP,
-    and a site that came out of a backup may point to a PHP of its own that this Mac does not have. A record that cannot be read changes nothing."""
+    and a site that came out of a backup may point to a PHP of its own that this Mac does not have. Links in the folders of these sites may be new. A record that
+    cannot be read changes nothing."""
     try:
-        sites = rec.load()["sites"]
-    except rec.Damaged:
+        sites, copies = rec.load()["sites"], previewrec.load()["copies"]
+    except (rec.Damaged, previewrec.Damaged):
         return
-    own = f"unix:{isolatebox.RUN}/"
+    own, keep = f"unix:{isolatebox.RUN}/", set()
     for f in sorted([*core.SITES.glob("*.conf"), *core.SITES.glob("*.conf.disabled")]):
         name = f.name.removesuffix(".disabled").removesuffix(".conf")
         s, text = sites.get(name), f.read_text(errors="replace")
         on = bool(s and s["on"])
-        found = FASTCGI.search(text)
-        if not found or not (on or own in text):
+        try:
+            if name in copies and f.suffix == ".conf":
+                keep.add(name)
+                hold_copy(name)
+                continue
+            if on:
+                keep.add(name)
+            if not (on or own in text or nginxlinks.has(text)):
+                continue
+            point(f, name, on)
+        except (Unproven, OSError) as e:
+            print(f"PERINGATAN: tautan di folder situs {name} belum dijaga: {e}")
             continue
-        point(f, name, on)
+        found = FASTCGI.search(text)
         agent = core.HOME / "Library/LaunchAgents" / f"{launchd.ISOLATED}{name}.plist"
-        if on and f.suffix == ".conf" and (found[2] != s.get("php") or not agent.exists()):
+        if on and found and f.suffix == ".conf" and (found[2] != s.get("php") or not agent.exists()):
             r = sh([core.LABBIN, "isolate", "_php", name])
             if r.returncode:
                 print(f"PERINGATAN: PHP situs {name} belum berjalan dalam isolasinya: " + (r.stderr or r.stdout).strip()[-200:])
+    nginxlinks.sweep(keep)

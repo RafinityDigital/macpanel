@@ -49,6 +49,8 @@ const isolatecli: Record<string, string> = {
   "jobsum.isolate.not_on": "{name} is not isolated",
   "jobsum.isolate.off": "{name} is no longer isolated",
   "jobsum.isolate.skipped": "{name} is opened without isolation: {why}",
+  "jobsum.isolate.link": "the link {link} in the served folder is not served while this site is isolated",
+  "jobsum.isolate.links_open": "the links in the folder of site {name} are not guarded yet: {why}",
   "jobsum.isolate.pg_anybody": "PostgreSQL on this Mac accepts connections without a password, so this site can open every database in it",
   "jobsum.isolate.renewed": "{name} was restarted with the new isolation rules",
   "jobsum.isolate.renewed_trial": "{name} was restarted with the new isolation rules, its trial is over",

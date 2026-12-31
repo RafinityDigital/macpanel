@@ -18,7 +18,7 @@ import subprocess
 import time
 from urllib.parse import quote
 
-from labcli import deploy, domain, projects, restoredb, setup, waf, worker
+from labcli import deploy, domain, isolaterun, nginxlinks, projects, restoredb, setup, waf, worker
 from labcli import restorebox as box
 from labcli import restoreover as ro
 from labcli import restoreplan as plan
@@ -504,7 +504,7 @@ class Restore:
     # ---- address (nginx)
 
     def conf_text(self, s, text):
-        new = self.paths.swap(text)
+        new = isolaterun.pointed(self.paths.swap(text), s["name"], own=False)  # the box of an isolated site is not in a backup
         return domain.rewrite(new, self.info["old_tld"], tld(), keep_old=False) if self.info["old_tld"] != tld() else new
 
     def policy_ok(self, s, text):
@@ -582,6 +582,11 @@ class Restore:
             ]
         return [t("alamat publiknya meminta kata sandi, seperti di backup", "its public address asks for a password, as in the backup")]
 
+    def unboxed(self, s):
+        if not nginxlinks.has(self.raw.get("confs", {}).get(s["name"] + (".conf" if s["enabled"] else ".conf.disabled")) or ""):
+            return []
+        return [t("situs ini dulu terisolasi. Isolasinya menyala lagi saat Anda membukanya ke internet", "this site was isolated. Its isolation comes back when you open it to the internet")]
+
     def do_domain(self, s):
         if s["kind"] == "folder":
             return "skip", [t("situs ini tidak punya alamat di backup; daftarkan di halaman Website", "this site has no address in the backup; add one on the Websites page")]
@@ -604,7 +609,7 @@ class Restore:
             )
         why = t("situs Apache didaftarkan ulang", "Apache sites are registered again") if s["kind"] == "apache" else self.restore_conf(s)
         if not why:
-            return "ok", self.lock_public(s)
+            return "ok", [*self.lock_public(s), *self.unboxed(s)]
         if s["auth"]:
             raise Fail(
                 t(
