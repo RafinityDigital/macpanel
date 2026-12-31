@@ -2,7 +2,7 @@
 const body: Record<string, string> = {
   "body.title": "Isi formulir",
   "body.mode": "Isi formulir {name}",
-  "body.log": "Yang dikirim pengunjung lewat formulir diperiksa, dan yang mirip serangan dicatat tanpa ditolak. Alamat yang mencobanya di banyak halaman atau kolom bisa diblokir otomatis.",
+  "body.log": "Yang dikirim pengunjung lewat formulir diperiksa, dan yang mirip serangan dicatat tanpa ditolak. Alamat yang mencoba banyak macam serangan dalam waktu singkat bisa diblokir otomatis.",
   "body.block": "Yang dikirim pengunjung lewat formulir diperiksa. Yang mirip serangan ditolak sebelum sampai ke aplikasi.",
   "body.off": "Mati: yang dikirim pengunjung lewat formulir tidak diperiksa.",
   "body.shut.log": "Hanya diperiksa di alamat publik. Begitu situs ini dibuka ke internet, yang mirip serangan mulai dicatat sendiri.",

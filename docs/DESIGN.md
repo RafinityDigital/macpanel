@@ -95,7 +95,7 @@ DNS terenkripsi tidak menambah layanan root milik MacPanel: `dnscrypt-proxy` ber
 
 - WAF bekerja dengan pola pada alamat halaman dan nama browser, daftar alamat IP, dan batas laju. WAF hanya mencatat sampai admin mengubah sebuah situs ke mode blokir; daftar blokir berlaku di mode apa pun. Situs panel sendiri tidak ikut, dan alamat perangkat yang sedang dipakai tidak bisa diblokir, supaya tidak ada yang mengunci dirinya sendiri.
 - Isi formulir diperiksa di alamat publik oleh proses terpisah (`panel inspect`), karena proses itu mengurai kiriman orang asing. Panel hanya membaca catatannya lewat `macpanel waf body`: halaman, nama kolom, dan nomor aturan, tidak pernah isinya. Bila proses itu mati, situs tetap terbuka dan pemilik diberi tahu.
-- Temuan di formulir ikut dihitung untuk blokir otomatis. Yang membedakan penyerang dari penulis artikel adalah polanya: satu kolom di satu halaman menyumbang paling banyak setengah dari batas, dan yang juga dikirim pengunjung biasa pada beberapa hari tidak dihitung. Tanda "biasa" itu hanya mengubah hitungan, tidak pernah membuka sesuatu.
+- Temuan di formulir ikut dihitung untuk blokir otomatis. Yang membedakan penyerang dari penulis artikel adalah polanya: alat serang terus mencoba hal lain dengan isian pendek, sedangkan penulis mengulang temuan yang sama di teks panjang. Jadi yang dihitung adalah macam temuan di isian sampai 100 huruf: 10 macam dalam 90 detik cukup untuk diblokir. Yang juga dikirim pengunjung biasa pada beberapa hari tidak dihitung. Tanda "biasa" itu hanya mengubah hitungan, tidak pernah membuka sesuatu.
 
 ## 8. Docker
 

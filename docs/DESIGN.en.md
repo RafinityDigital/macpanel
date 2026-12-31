@@ -93,7 +93,7 @@ Encrypted DNS adds no root service of MacPanel's own: `dnscrypt-proxy` runs as a
 
 - The WAF works with patterns on the page address and the browser name, a list of IP addresses, and rate limits. It logs until an admin switches a site to blocking; the block list applies in every mode. The panel's own site is left out, and the address of the device in use cannot be blocked, so that nobody locks themselves out.
 - What is sent in forms is checked at public addresses by a process of its own (`panel inspect`), because it parses what strangers send. The panel only reads its record through `macpanel waf body`: the page, the name of the field and the numbers of the rules, never the contents. When that process is down, the site stays open and the owner is told.
-- What is found in forms counts for the automatic blocking. The pattern tells an attacker from somebody who writes an article: one field on one page gives at most half of the limit, and what ordinary visitors send there on several days does not count. That "ordinary" mark only changes the count, it never opens anything.
+- What is found in forms counts for the automatic blocking. The pattern tells an attacker from somebody who writes an article: attack tools keep trying something else in short input, while a writer repeats the same findings in long texts. So what counts is how many different findings there are in input of up to 100 characters: 10 of them in 90 seconds are enough to block. What ordinary visitors send there on several days does not count. That "ordinary" mark only changes the count, it never opens anything.
 
 ## 8. Docker
 

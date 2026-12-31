@@ -2,7 +2,7 @@
 const body: Record<string, string> = {
   "body.title": "Form contents",
   "body.mode": "Form contents of {name}",
-  "body.log": "What visitors send in forms is checked, and what looks like an attack is logged without being refused. An address that tries it on many pages or fields can be blocked automatically.",
+  "body.log": "What visitors send in forms is checked, and what looks like an attack is logged without being refused. An address that tries many kinds of attacks in a short time can be blocked automatically.",
   "body.block": "What visitors send in forms is checked. What looks like an attack is refused before it reaches the app.",
   "body.off": "Off: what visitors send in forms is not checked.",
   "body.shut.log": "Only checked at the public address. Once this site is open to the internet, what looks like an attack is logged automatically.",
