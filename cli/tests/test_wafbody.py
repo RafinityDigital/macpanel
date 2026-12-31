@@ -260,7 +260,19 @@ def test_status(ng, monkeypatch, capsys):
 
 
 def row(i, **kw):
-    return {"t": 1798700000 + i, "h": "toko", "i": f"{i:08x}", "ip": IP, "m": "POST", "u": "/simpan", "v": "would", "n": 10, "why": "", "r": [{"id": 941100, "k": "xss", "f": ["isi"], "s": 5}], **kw}
+    return {
+        "t": 1798700000 + i,
+        "h": "toko",
+        "i": f"{i:08x}",
+        "ip": IP,
+        "m": "POST",
+        "u": "/simpan",
+        "v": "would",
+        "n": 10,
+        "why": "",
+        "r": [{"id": 941100, "k": "xss", "f": ["isi"], "s": 5, "l": i % 2 == 0}],
+        **kw,
+    }
 
 
 def test_found(ng, capsys):
@@ -306,9 +318,9 @@ def test_found_since(ng, capsys):
 def test_found_shows_no_more_than_was_agreed(ng, capsys):
     """The program reads what strangers send. Something else in its log than a name of a field is not passed on."""
     formbox.LOG.parent.mkdir(parents=True, exist_ok=True)
-    formbox.LOG.write_text(json.dumps(row(1, isi="NILAI", r=[{"id": 941100, "k": "baru", "f": ["isi", "NILAI KIRIMAN", "?", "a", "b", "c", "d"], "s": 5, "v": "NILAI"}])) + "\n")
+    formbox.LOG.write_text(json.dumps(row(1, isi="NILAI", r=[{"id": 941100, "k": "baru", "f": ["isi", "NILAI KIRIMAN", "?", "a", "b", "c", "d"], "s": 5, "l": "NILAI", "v": "NILAI"}])) + "\n")
     [x] = shown(capsys, "found")["rows"]
-    assert "NILAI" not in json.dumps(x) and x["r"] == [{"id": 941100, "k": "other", "f": ["isi", "?", "a", "b", "c"], "s": 5}]
+    assert "NILAI" not in json.dumps(x) and x["r"] == [{"id": 941100, "k": "other", "f": ["isi", "?", "a", "b", "c"], "s": 5, "l": False}]
 
 
 def test_a_large_log_is_read_from_the_end(ng, capsys, monkeypatch):

@@ -52,11 +52,15 @@ func TestWhichFormIsASign(t *testing.T) {
 		allow []bodyAllow
 		want  int
 	}{
-		"logged":                     {func(*bodyRow) {}, nil, 1},
-		"refused":                    {func(r *bodyRow) { r.V = "block" }, nil, 1},
-		"below the limit":            {func(r *bodyRow) { r.V = "log" }, nil, 0},
-		"not checked":                {func(r *bodyRow) { r.V, r.Why = "skip", "big" }, nil, 0},
-		"no rule":                    {func(r *bodyRow) { r.R = nil }, nil, 0},
+		"logged":          {func(*bodyRow) {}, nil, 1},
+		"refused":         {func(r *bodyRow) { r.V = "block" }, nil, 1},
+		"below the limit": {func(r *bodyRow) { r.V = "log" }, nil, 0},
+		"not checked":     {func(r *bodyRow) { r.V, r.Why = "skip", "big" }, nil, 0},
+		"no rule":         {func(r *bodyRow) { r.R = nil }, nil, 0},
+		"in a long text":  {func(r *bodyRow) { r.R = append([]bodyRule{}, r.R...); r.R[0].L = true }, nil, 0},
+		"also in a short one": {func(r *bodyRow) {
+			r.R = append([]bodyRule{{ID: 941160, K: "xss", F: []string{"isi"}, S: 5, L: true}}, r.R...)
+		}, nil, 1},
 		"from before the start":      {func(r *bodyRow) { r.T = testNow - signLate - 1 }, nil, 0},
 		"at home":                    {func(r *bodyRow) { r.IP = "192.168.1.5" }, nil, 0},
 		"through Tailscale":          {func(r *bodyRow) { r.IP = "100.64.0.1" }, nil, 0},
@@ -124,24 +128,32 @@ func TestOnlyANewKindOfFindingIsASign(t *testing.T) {
 	}
 }
 
-// Somebody writes articles in an editor that saves by itself: many pages, fields and requests, and the same dozen of findings in all of them. Then somebody
-// whose articles meet a new rule every seven seconds, for as long as he writes.
+// Somebody writes in an editor that saves by itself: many pages, fields and requests, and the same few findings in all of them. Then somebody who meets a new rule
+// every ten seconds, for as long as he writes, and somebody whose articles are long.
 func TestWritingArticlesBlocksNobody(t *testing.T) {
 	for _, limit := range core.GuardLimits {
 		c := counterOf(limit)
 		for i := range 3000 {
-			at, ids := testNow+int64(i/5), []int{941100 + i%12, 941100 + i/7%12, 941100 + i/3%12}
+			at, ids := testNow+int64(i/5), []int{941100 + i%9, 941100 + i/7%9, 941100 + i/2%9}
 			c.form(sent("203.0.113.7", fmt.Sprint("/tulisan/", string(rune('a'+i%26)), "/simpan"), at, met(fmt.Sprint("bagian", string(rune('a'+i%5))), "xss", ids...)...), nil, at, nobody)
 			if got := over(c); got != "" {
 				t.Fatalf("limit %d: blocked after %d requests", limit, i+1)
 			}
 		}
 		for i := range 200 {
-			at := testNow + int64(i)*7
+			at := testNow + int64(i)*10
 			c.form(sent("203.0.113.8", "/tulisan/simpan", at, met("isi", "xss", 941000+i)...), nil, at, nobody)
 		}
-		if got, n := over(c), c.signsOf("203.0.113.8"); got != "" || n != 43 {
+		if got, n := over(c), c.signsOf("203.0.113.8"); got != "" || n != 30 {
 			t.Errorf("limit %d: %d signs, blocked %q", limit, n, got)
+		}
+		for i := range 200 {
+			r := met("isi", "xss", 941000+i)
+			r[0].L = true
+			c.form(sent("203.0.113.9", "/tulisan/simpan", testNow+int64(i), r...), nil, testNow+int64(i), nobody)
+		}
+		if got, n := over(c), c.signsOf("203.0.113.9"); got != "" || n != 0 {
+			t.Errorf("limit %d, long: %d signs, blocked %q", limit, n, got)
 		}
 		c.check(t)
 	}
@@ -150,7 +162,7 @@ func TestWritingArticlesBlocksNobody(t *testing.T) {
 func TestTryingManyThingsBlocks(t *testing.T) {
 	kinds := []string{"sqli", "xss", "rce", "lfi"}
 	for _, limit := range core.GuardLimits {
-		for _, every := range []int64{1, 6} { // all in one field of one page; 15 of them take 14 or 84 seconds
+		for _, every := range []int64{1, 9} { // all in one field of one page; ten of them take 9 or 81 seconds
 			c := counterOf(limit)
 			for i := range 30 {
 				at := testNow + int64(i/2)*every
@@ -179,7 +191,7 @@ func TestTryingManyThingsBlocks(t *testing.T) {
 	for _, limit := range core.GuardLimits {
 		c := counterOf(limit)
 		for i := range limit/2 + 5 {
-			at := testNow - 280 + int64(i)*8
+			at := testNow - 295 + int64(i)*10
 			c.form(sent("203.0.113.7", "/kontak", at, met("q", "sqli", 942100+i)...), nil, at, nobody)
 		}
 		for i := range limit - limit/2 {
@@ -548,10 +560,10 @@ func TestARecordIsCountedLikeInThePanel(t *testing.T) {
 	forms := []bodyRow{}
 	for i := range 40 {
 		forms = append(forms, *sent("203.0.113.7", "/kontak", testNow+int64(i), met("q", "sqli", 942100+i)...),
-			*sent("203.0.113.8", fmt.Sprint("/h", string(rune('a'+i%26))), testNow+int64(i), met("isi", "xss", 941100+i%12)...))
+			*sent("203.0.113.8", fmt.Sprint("/h", string(rune('a'+i%26))), testNow+int64(i), met("isi", "xss", 941100+i%8)...))
 	}
 	for _, limit := range core.GuardLimits {
-		if r := replay(forms, nil, limit); fmt.Sprint(r.blocked) != "map[203.0.113.7:15]" || r.seen["203.0.113.8"] != 40 || r.most["203.0.113.8"] != 12 {
+		if r := replay(forms, nil, limit); fmt.Sprint(r.blocked) != "map[203.0.113.7:10]" || r.seen["203.0.113.8"] != 40 || r.most["203.0.113.8"] != 8 {
 			t.Errorf("limit %d: %+v", limit, r)
 		}
 	}

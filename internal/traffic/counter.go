@@ -36,9 +36,9 @@ const (
 	maxShown     = 20       // signs in the history
 	maxFormRules = 100
 
-	// Forms alone block an address when it sends this many different findings in so short a time. An editor that saves an article full of code by itself, a forum
-	// with code in every answer, and an import of such articles all stay below it; TestCountARecord measures that again.
-	formBurst  = 15
+	// Forms alone block an address when it sends this many different findings, all of them in short values, in so short a time. An editor that saves an article full
+	// of code by itself, a forum with code in every answer, and an import of such articles get to less than half of it; TestCountARecord measures that again.
+	formBurst  = 10
 	formWindow = 90 // seconds
 )
 
@@ -212,14 +212,14 @@ type formSign struct {
 	name  string // of the field, as it was sent
 	kind  string // the one that weighs most
 	kinds []string
-	rules []int
+	rules []int // without those that do not count
 	met   []int // in the whole request
 }
 
 // form counts a request whose contents look like an attack. allow: what the owner allows on that site. The difference between an attacker and somebody who writes
 // an article is not one finding but the pattern: the first keeps trying something else, the second repeats himself, on however many pages and in however many
-// fields. So only a request that meets a rule which this visitor did not meet in the last five minutes is a sign, and what ordinary visitors send there as well
-// is none.
+// fields. So only a request that meets a rule which this visitor did not meet in the last five minutes is a sign. What was found in a long text is none, because
+// articles are long and the values that tools try are short, and neither is what ordinary visitors send there as well.
 func (c *counter) form(x *bodyRow, allow []bodyAllow, now int64, banned func(string) bool) {
 	at, key := min(x.T, now), stranger(x.IP)
 	if x.V != "would" && x.V != "block" || at < now-signLate || key == "" {
@@ -295,14 +295,17 @@ func (c *counter) form(x *bodyRow, allow []bodyAllow, now int64, banned func(str
 func signIn(x *bodyRow, name string, rules []bodyRule) *formSign {
 	f, most := &formSign{spot: spotOf(x.Site, x.U, name), name: name}, map[string]int{}
 	for _, r := range rules {
-		if r.S > 0 && len(f.rules) < maxFormRules && !slices.Contains(f.rules, r.ID) {
-			f.rules = append(f.rules, r.ID)
-		}
 		k := kindOf(r.K)
 		if !slices.Contains(f.kinds, k) {
 			f.kinds = append(f.kinds, k)
 		}
-		if most[k] += max(r.S, 0); f.kind == "" || most[k] > most[f.kind] {
+		if r.S <= 0 || r.L {
+			continue
+		}
+		if len(f.rules) < maxFormRules && !slices.Contains(f.rules, r.ID) {
+			f.rules = append(f.rules, r.ID)
+		}
+		if most[k] += r.S; f.kind == "" || most[k] > most[f.kind] {
 			f.kind = k
 		}
 	}

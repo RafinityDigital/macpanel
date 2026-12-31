@@ -45,7 +45,7 @@ const guard: Record<string, string> = {
   "guard.auto.l10": "10 signs of an attack in 5 minutes (strict)",
   "guard.auto.l20": "20 signs of an attack in 5 minutes (medium)",
   "guard.auto.l50": "50 signs of an attack in 5 minutes (loose)",
-  "guard.auto.counts": "What counts: attacks that the rules recognize, form contents that look like an attack, failed sign-ins, and pages that do not exist or that you closed. The same thing on the same page counts once, except for a sign-in. For forms, 15 different findings in 90 seconds are enough to block.",
+  "guard.auto.counts": "What counts: attacks that the rules recognize, form contents that look like an attack, failed sign-ins, and pages that do not exist or that you closed. The same thing on the same page counts once, except for a sign-in. For forms, 10 different findings in 90 seconds are enough to block, and findings in long texts do not count.",
   "guard.home.title": "Do not block this home's internet connection",
   "guard.home.known": "{ip}, checked {ago}.",
   "guard.home.vpn": "Its address cannot be checked while this Mac uses another VPN, WARP for all apps, or strict mode, so devices at home that open a public address can be blocked too.",

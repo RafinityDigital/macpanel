@@ -1504,7 +1504,8 @@ An address that attacks a public site is blocked for 1 hour, or for 24 hours if 
 - **What counts**: attacks that the rules recognize, form contents that look like an attack, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
 - **Form contents** count in **Log only** and in **Block**. So that somebody who writes an article is not blocked:
   - What counts is how many different findings there are, not how many requests. Somebody who writes repeats the same findings, while an attack tool keeps trying something else.
-  - An address is blocked when it sends 15 different findings in 90 seconds, whatever limit is chosen. Next to other signs, forms make up at most half of the limit.
+  - An address is blocked when it sends 10 different findings in 90 seconds, whatever limit is chosen. Next to other signs, forms make up at most half of the limit.
+  - Findings in input of more than 100 characters do not count, because attack tools send short input. In **Block** the request is still refused.
   - What you allowed does not count.
   - The same finding from at least 3 visitors on 2 different days, who did nothing else that is suspicious, is marked **Probably ordinary** and no longer counts. This mark opens nothing: the input is still logged, and still refused in **Block** until you allow it.
 - **Never blocked automatically**: visits through a `.lab` address or Tailscale, and the addresses that you **always allow**.

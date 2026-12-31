@@ -61,7 +61,9 @@ def finding(line):
     """One line of the log as it was meant, or None. The program reads what strangers send, so what it wrote is not trusted either."""
     try:
         x = json.loads(line)
-        hits = [{"id": r["id"], "k": r["k"] if r["k"] in KINDS else "other", "f": [f for f in r["f"] if f == "?" or formset.FIELD.fullmatch(f)][:5], "s": r["s"]} for r in x["r"]]
+        hits = [
+            {"id": r["id"], "k": r["k"] if r["k"] in KINDS else "other", "f": [f for f in r["f"] if f == "?" or formset.FIELD.fullmatch(f)][:5], "s": r["s"], "l": r.get("l") is True} for r in x["r"]
+        ]
         row = {k: x[k] for k in ("t", "h", "i", "ip", "m", "u", "v", "n", "why")} | {"r": hits}
         numbers, texts = (row["t"], row["n"], *(y for h in hits for y in (h["id"], h["s"]))), [row[k] for k in ("h", "i", "ip", "m", "u", "why")]
     except (ValueError, TypeError, KeyError, RecursionError):

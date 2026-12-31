@@ -143,8 +143,8 @@ func TestTheHeadersOfNginxAreNotTakenAsTheyAre(t *testing.T) {
 }
 
 func TestALineOfTheLogHasTheAgreedShape(t *testing.T) {
-	b, _ := json.Marshal(record{T: 1798700000, Site: "toko", ID: "a1", IP: "203.0.113.7", Method: "POST", Page: "/tulisan/simpan", Verdict: would, Score: 10, Rules: []hit{{941100, "xss", []string{"isi"}, 5}}})
-	if want := `{"t":1798700000,"h":"toko","i":"a1","ip":"203.0.113.7","m":"POST","u":"/tulisan/simpan","v":"would","n":10,"why":"","r":[{"id":941100,"k":"xss","f":["isi"],"s":5}]}`; string(b) != want {
+	b, _ := json.Marshal(record{T: 1798700000, Site: "toko", ID: "a1", IP: "203.0.113.7", Method: "POST", Page: "/tulisan/simpan", Verdict: would, Score: 10, Rules: []hit{{941100, "xss", []string{"isi"}, 5, true}}})
+	if want := `{"t":1798700000,"h":"toko","i":"a1","ip":"203.0.113.7","m":"POST","u":"/tulisan/simpan","v":"would","n":10,"why":"","r":[{"id":941100,"k":"xss","f":["isi"],"s":5,"l":true}]}`; string(b) != want {
 		t.Errorf("%s", b)
 	}
 }

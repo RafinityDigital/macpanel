@@ -204,8 +204,8 @@ func TestAskingForAVerdict(t *testing.T) {
 	}
 	got := b.lines()
 	want := []record{
-		{Site: "toko", IP: "203.0.113.7", Method: "POST", Page: "/kontak", Verdict: "log", Score: 2, Rules: []hit{{942002, "sqli", []string{"isi"}, 2}}},
-		{Site: "toko", ID: "a1", IP: "203.0.113.7", Method: "POST", Page: "/kontak", Verdict: "block", Score: 9, Rules: []hit{{942001, "sqli", []string{"isi"}, 5}, {942003, "sqli", []string{"isi"}, 2}}},
+		{Site: "toko", IP: "203.0.113.7", Method: "POST", Page: "/kontak", Verdict: "log", Score: 2, Rules: []hit{{942002, "sqli", []string{"isi"}, 2, false}}},
+		{Site: "toko", ID: "a1", IP: "203.0.113.7", Method: "POST", Page: "/kontak", Verdict: "block", Score: 9, Rules: []hit{{942001, "sqli", []string{"isi"}, 5, false}, {942003, "sqli", []string{"isi"}, 2, false}}},
 	}
 	for i := range got {
 		if age := time.Now().Unix() - got[i].T; age < 0 || age > 60 {

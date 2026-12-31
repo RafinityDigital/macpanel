@@ -95,7 +95,12 @@ type hit struct {
 	Kind   string   `json:"k"`
 	Fields []string `json:"f"`
 	Score  int      `json:"s"`
+	Long   bool     `json:"l"`
 }
+
+// longText: a value with more bytes than this is called long in the log, which does not say how long. What tools for attacks send is short (nine out of ten
+// requests in the tests of CRS stay below 65), and people who write articles with code in them do not. The panel does not count what was found in a long one.
+const longText = 100
 
 type verdict struct {
 	score   int
@@ -154,7 +159,7 @@ func (e *engine) read(tx transaction) (verdict, error) {
 			if loggedOnly[id] {
 				s = 0
 			}
-			v.hits = append(v.hits, hit{id, kind(id, m.Rule().Tags()), names(tx, m), s})
+			v.hits = append(v.hits, hit{id, kind(id, m.Rule().Tags()), names(tx, m), s, inLongText(m)})
 		}
 	}
 	sum := tx.Variables().TX().Get("blocking_inbound_anomaly_score")
@@ -225,6 +230,12 @@ func names(tx transaction, m types.MatchedRule) []string {
 	}
 	slices.Sort(out) // they come in the order they were sent
 	return out
+}
+
+func inLongText(m types.MatchedRule) bool {
+	return slices.ContainsFunc(m.MatchedDatas(), func(d types.MatchData) bool {
+		return slices.Contains(named, d.Variable()) && len(d.Value()) > longText
+	})
 }
 
 // isName: whether a name was followed by a value. "?a1b2c3" and a line of plain text come out as a name without one, and are something that was sent.

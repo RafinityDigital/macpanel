@@ -36,31 +36,31 @@ func TestAnAttackThroughFormsIsBlockedAndTheHistoryShowsWhere(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			e := newGuard(t)
 			f := &formLog{e: e}
-			for i := range 14 {
+			for i := range 9 {
 				f.rule = i
 				f.add("203.0.113.7", fmt.Sprint("/halaman-", string(rune('a'+i))), "cari", verdict, e.Now().Unix())
 			}
 			for i := range 30 {
-				f.rule = i % 14
+				f.rule = i % 9
 				f.add("203.0.113.8", "/tulisan/simpan", "isi", verdict, e.Now().Unix())
 			}
 			f.look(mode, `[]`)
 			f.look(mode, `[]`)
 			if n := e.calls("waf auto ban"); len(n) != 0 {
-				t.Fatalf("14 signs, and one form that is sent again and again: %v", n)
+				t.Fatalf("9 signs, and one form that is sent again and again: %v", n)
 			}
-			f.rule = 14
+			f.rule = 9
 			f.add("203.0.113.7", "/masuk", "email", verdict, e.Now().Unix())
 			f.look(mode, `[]`)
 			if n := e.calls("waf auto ban"); len(n) != 1 || !strings.Contains(n[0], `"why":"form","sites":["toko"]`) || fmt.Sprint(e.bans()) != "[203.0.113.7]" {
 				t.Fatalf("%v %v", n, e.bans())
 			}
 			list, _ := e.events(1)
-			if len(list) != 1 || list[0].Why != core.SignForm || list[0].N != 15 || len(list[0].Signs) != 15 {
+			if len(list) != 1 || list[0].Why != core.SignForm || list[0].N != 10 || len(list[0].Signs) != 10 {
 				t.Fatalf("%+v", list)
 			}
 			want := map[string]int{"would": 0, "block": 403}[verdict]
-			if s := list[0].Signs[14]; s.What != "form" || s.Path != "/masuk" || s.Field != "email" || s.Kind != "sqli" || s.Status != want || s.Site != "toko" {
+			if s := list[0].Signs[9]; s.What != "form" || s.Path != "/masuk" || s.Field != "email" || s.Kind != "sqli" || s.Status != want || s.Site != "toko" {
 				t.Errorf("%+v", s)
 			}
 			if _, b := e.get("/api/waf/events?days=1"); strings.Contains(b, "RAHASIA") {

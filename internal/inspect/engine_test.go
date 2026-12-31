@@ -366,6 +366,23 @@ func TestAnExceptionIsForOneFieldOfOneRule(t *testing.T) {
 	}
 }
 
+// The log says whether a finding was in a long text, and only that.
+func TestALongTextIsCalledLong(t *testing.T) {
+	pad := func(n int) string { return marker + strings.Repeat("a", n-len(marker)) }
+	for body, want := range map[string]bool{
+		"isi=" + marker:                                               false,
+		"isi=" + pad(longText):                                        false,
+		"isi=" + pad(longText+1):                                      true,
+		"judul=" + marker + "&isi=" + pad(longText+1):                 true, // what is in the title may be a part of the article
+		"judul=" + marker + "&isi=" + strings.Repeat("a", 5*longText): false,
+	} {
+		v := post(t, "common", "/x", form, body)
+		if i := slices.Index(v.ids(), 942001); i < 0 || v.hits[i].Long != want {
+			t.Errorf("%d bytes: %+v, want %v", len(body), v, want)
+		}
+	}
+}
+
 // What the owner allows in one row of an import holds for every row, and for nothing else.
 func TestAnExceptionForEveryRow(t *testing.T) {
 	x := exception{Rule: 942001, Page: "/x", Field: "baris[*][isi]"}

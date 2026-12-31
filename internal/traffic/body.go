@@ -179,6 +179,7 @@ type bodyRule struct {
 	K  string   `json:"k"`
 	F  []string `json:"f"`
 	S  int      `json:"s"`
+	L  bool     `json:"l"` // in a long text
 }
 
 func kindOf(k string) string {
