@@ -358,7 +358,6 @@ const jobsum: Record<string, string> = {
   "jobsum.forms_page": "form contents of {page} on {name} are no longer checked",
   "jobsum.forms_rule_all": "rule {rule} is no longer used for any field of {page} on {name}",
   "jobsum.forms_rule": "rule {rule} is no longer used for {field} of {page} on {name}",
-  "jobsum.forms_already": "that is already allowed",
   "jobsum.forms_checked": "form contents at public addresses are checked",
   "jobsum.forms_none": "no public address has its form contents checked",
 };

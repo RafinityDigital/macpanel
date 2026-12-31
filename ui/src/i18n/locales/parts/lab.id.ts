@@ -941,8 +941,6 @@ const lab: Record<string, string> = {
   "lab.forms.whole_site": "itu mematikan pemeriksaan untuk seluruh situs. Pakai: macpanel waf body set SITUS off",
   "lab.forms.ports": "port {a} dan {b} dipakai program lain, jadi isi formulir {name} hanya bisa dicatat, tidak ditolak",
   "lab.forms.not_there": "itu tidak ada di daftar yang diizinkan",
-  "lab.forms.many": "paling banyak {n} izin per situs",
-  "lab.forms.unchanged": "tidak diubah: {why}",
 };
 
 export default lab;

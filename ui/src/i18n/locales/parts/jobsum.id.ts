@@ -358,7 +358,6 @@ const jobsum: Record<string, string> = {
   "jobsum.forms_page": "isi formulir {page} di {name} tidak diperiksa lagi",
   "jobsum.forms_rule_all": "aturan {rule} tidak dipakai lagi untuk semua kolom di {page} pada {name}",
   "jobsum.forms_rule": "aturan {rule} tidak dipakai lagi untuk {field} di {page} pada {name}",
-  "jobsum.forms_already": "itu sudah diizinkan",
   "jobsum.forms_checked": "isi formulir di alamat publik diperiksa",
   "jobsum.forms_none": "tidak ada alamat publik yang isi formulirnya diperiksa",
 };

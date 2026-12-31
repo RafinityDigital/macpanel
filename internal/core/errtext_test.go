@@ -27,8 +27,9 @@ var errSinks = map[string]int{"WriteError": 2, "LabJSON": 4, "pass": 2, "labErro
 // errStructs: error types that carry the message in the field at position N.
 var errStructs = map[string]int{"applyErr": 0}
 
-// errSkipDirs: packages whose errors are never sent to the client (generators, internal cryptography, test utilities).
-var errSkipDirs = map[string]bool{"apispec": true, "crypto": true, "testenv": true, "archtest": true}
+// errSkipDirs: packages whose errors are never sent to the client (generators, internal cryptography, test utilities, and a process of its own that the panel only
+// hears a code of).
+var errSkipDirs = map[string]bool{"inspect": true, "apispec": true, "crypto": true, "testenv": true, "archtest": true}
 
 // errPassthrough: places that deliberately pass on lab/OS output as it is (file relative to internal/ + function). That text has no fixed shape; the UI shows
 // it without a translation.

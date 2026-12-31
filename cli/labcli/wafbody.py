@@ -192,5 +192,6 @@ def heal(_):
 
 
 def body_cmd(a):
-    acts = {"status": status, "set": set_mode, "allow": except_for, "revoke": except_for, "found": found, "_heal": heal, "_serve": lambda _: formbox.serve()}
-    return acts[a.do](a)
+    if a.do == "_serve":
+        return formbox.serve()
+    return {"status": status, "set": set_mode, "allow": except_for, "revoke": except_for, "found": found, "_heal": heal}[a.do](a)

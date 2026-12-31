@@ -939,8 +939,6 @@ const lab: Record<string, string> = {
   "lab.forms.whole_site": "that turns the check off for the whole site. Use: macpanel waf body set SITE off",
   "lab.forms.ports": "ports {a} and {b} are used by other programs, so form contents of {name} can only be logged, not blocked",
   "lab.forms.not_there": "that is not on the list of what is allowed",
-  "lab.forms.many": "at most {n} exceptions per site",
-  "lab.forms.unchanged": "not changed: {why}",
 };
 
 export default lab;
