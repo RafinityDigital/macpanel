@@ -42,6 +42,13 @@ def go_parts(programs):
     return parts
 
 
+def rule_parts():
+    """The attack rules that are built into the panel (scripts/crs.sh). Their license asks for its text, also in a package."""
+    crs = ROOT / "internal/inspect/crs"
+    version = {line.split()[0]: line.split()[1] for line in (crs / "SOURCE").read_text().splitlines()}
+    return [("OWASP Core Rule Set", version["crs"], crs), ("OWASP Core Rule Set, exceptions for WordPress", version["wordpress"], crs / "wordpress")]
+
+
 def npm_parts(listed):
     parts = []
     for folder in listed.read_text().split("\n"):
@@ -56,7 +63,8 @@ def main(listed, *programs):
     if not npm or len(mods) < 2:
         sys.exit("third-party: the list of npm packages or of Go modules is empty, so something is wrong with the build")
     out, without = [], []
-    for name, version, folder in mods + npm:
+    parts = mods + rule_parts() + npm
+    for name, version, folder in parts:
         found = texts(folder)
         if not found:
             without.append(f"{name} {version} ({folder})")
@@ -65,7 +73,7 @@ def main(listed, *programs):
     if without:
         sys.exit("third-party: no license file in " + ", ".join(without))
     own = (ROOT / "THIRD_PARTY_NOTICES.md").read_text().split("## Included in this repository\n", 1)[1].split("\n## ", 1)[0].strip()
-    names = "\n".join(f"  {name} {version}" for name, version, _ in mods + npm)
+    names = "\n".join(f"  {name} {version}" for name, version, _ in parts)
     print(f"MacPanel is MIT licensed, see LICENSE. This package also contains the work of others:\n\n{names}\n\nTheir licenses follow.\n")
     print("\n".join(out))
     print(f"{LINE}\nParts of the MacPanel source that come from others\n{LINE}\n\n{own}")

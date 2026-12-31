@@ -115,8 +115,11 @@ func versionText() string {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println(tr("pakai:", "usage:"), "panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf | job backup|backup-mount|backup-catchup|auto-update | version   [--lang id|en]")
+		fmt.Println(tr("pakai:", "usage:"), "panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf | job backup|backup-mount|backup-catchup|auto-update | inspect | version   [--lang id|en]")
 		os.Exit(2)
+	}
+	if os.Args[1] == "inspect" {
+		os.Exit(runInspect(os.Args[2:]))
 	}
 	fs := flag.NewFlagSet("panel", flag.ExitOnError)
 	dbPath := fs.String("db", defaultDB(), tr("path database", "path of the database"))

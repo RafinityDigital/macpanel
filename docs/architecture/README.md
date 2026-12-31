@@ -5,7 +5,7 @@ This is the map for anyone who wants to add or change a feature. The decision be
 ## Layers and dependency rules
 
 ```
-cmd/panel            entry point: serve, user, token, settings, init-key              (layer 6)
+cmd/panel            entry point: serve, user, token, settings, init-key, inspect     (layer 6)
 cmd/genapi           generates OpenAPI, UI path types, error texts, phone messages    (layer 6)
 cmd/fwhelper         the firewall root helper, a separate process from the panel      (layer 6)
 internal/testenv     test utilities (a test app and a fake CLI)                       (layer 6)
@@ -16,6 +16,7 @@ internal/<domain>    handlers and logic of one domain                           
 internal/core        App, middleware, sessions, the CLI runner, shared validators       (layer 2)
 internal/store       the ONLY place with SQL (SQLite): schema, migrations, queries    (layer 1)
 internal/crypto      password hashes, TOTP, encryption, random tokens                 (layer 0)
+internal/inspect     `panel inspect`: looks at what visitors send, a separate process (layer 0)
 internal/qr          QR codes for the 2FA key                                         (layer 0)
 internal/version     the version number that is built in                              (layer 0)
 ```
@@ -60,6 +61,7 @@ internal/version     the version number that is built in                        
 | `exposure` | services that are open to the home network |
 | `firewall` | blocking ports; talks to the root helper through `macpanel firewall` |
 | `fwhelper` | the core of the firewall root helper, used by `cmd/fwhelper` |
+| `inspect` | the core of `panel inspect`: the OWASP Core Rule Set over forms, JSON, cookies and addresses of public sites, the three sockets for nginx and `macpanel`, and its log. `scripts/crs.sh` gets a newer version of the rules |
 | `warp` | the Proxy tab and encrypted DNS: connections, WARP, strict mode, All apps, WebRTC, DoH |
 | `panelaccess` | the list of devices that may open the panel |
 | `overview` | alerts and phone notifications (ntfy, Telegram) |

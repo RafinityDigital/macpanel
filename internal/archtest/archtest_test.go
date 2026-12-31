@@ -16,6 +16,7 @@ const mod = "github.com/RafinityDigital/macpanel/"
 // rule is broken.
 var layer = map[string]int{
 	"internal/crypto":  0,
+	"internal/inspect": 0, // reads the input of strangers in a process of its own, so it must not reach anything else of the panel
 	"internal/qr":      0,
 	"internal/version": 0,
 	"internal/store":   1,

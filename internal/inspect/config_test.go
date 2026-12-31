@@ -1,0 +1,138 @@
+package inspect
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestTheSettingsAreTakenAsAgreed(t *testing.T) {
+	c, err := parseConfig([]byte(`{"v": 1, "limit": 131072, "sites": {"toko": {"profile": "common", "allow": [{"rule": 941100, "page": "/tulisan/simpan", "field": "isi"}, {"rule": 0, "page": "/hook/github", "field": ""}]}}}`))
+	if err != nil || c.Limit != MaxBody || len(c.Sites["toko"].Allow) != 2 {
+		t.Fatalf("%v %+v", err, c)
+	}
+	for _, ok := range []string{
+		`{"v":1,"limit":1,"sites":{}}`,
+		`{"v":1,"limit":131072,"sites":{"a":{"profile":"wordpress","allow":[]},"a-1":{"profile":"common","allow":null}}}`,
+		allowing(`{"rule":200002,"page":"/","field":""}`), allowing(`{"rule":948999,"page":"/a b/é*","field":"json.a[0].b-c_d"}`),
+	} {
+		if _, err := parseConfig([]byte(ok)); err != nil {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+}
+
+func allowing(x string) string {
+	return `{"v":1,"limit":131072,"sites":{"toko":{"profile":"common","allow":[` + x + `]}}}`
+}
+
+// Everything that does not fit exactly is refused as a whole, and the status names the place.
+func TestSettingsThatDoNotFitAreRefused(t *testing.T) {
+	many := strings.TrimSuffix(strings.Repeat(`{"rule":941100,"page":"/","field":""},`, 201), ",")
+	for bad, place := range map[string]string{
+		"":                                     "JSON",
+		"null":                                 "v:",
+		`{"v":2,"limit":131072,"sites":{}}`:    "v:",
+		`{"v":1,"limit":131073,"sites":{}}`:    "limit",
+		`{"v":1,"limit":0,"sites":{}}`:         "limit",
+		`{"v":1,"limit":131072,"sites":{}} {}`: "JSON",
+		`{"v":1,"limit":131072,"sites":{},"secRules":"SecRuleEngine Off"}`:        "JSON",
+		`{"v":1,"limit":131072,"sites":{"Toko":{"profile":"common","allow":[]}}}`: "sites:",
+		`{"v":1,"limit":131072,"sites":{"../x":{"profile":"common","allow":[]}}}`: "sites:",
+		`{"v":1,"limit":131072,"sites":{"toko":{"profile":"drupal","allow":[]}}}`: "sites.toko.profile",
+		`{"v":1,"limit":131072,"sites":{"toko":{"allow":[]}}}`:                    "sites.toko.profile",
+		allowing(many): "more than 200",
+		allowing(`{"rule":-1,"page":"/","field":""}`):                                      "allow[0].rule",
+		allowing(`{"rule":"941100","page":"/","field":""}`):                                "JSON",
+		allowing(`{"rule":949110,"page":"/","field":""}`):                                  "allow[0].rule",
+		allowing(`{"rule":901200,"page":"/","field":""}`):                                  "allow[0].rule",
+		allowing(`{"rule":90010,"page":"/","field":""}`):                                   "allow[0].rule",
+		allowing(`{"rule":941100,"page":"/","field":""},{"rule":1,"page":"/","field":""}`): "allow[1].rule",
+		allowing(`{"rule":941100,"page":"","field":""}`):                                   "allow[0].page",
+		allowing(`{"rule":941100,"page":"x","field":""}`):                                  "allow[0].page",
+		allowing(`{"rule":941100,"page":"*","field":""}`):                                  "allow[0].page",
+		allowing(`{"rule":941100,"page":"/a*b","field":""}`):                               "allow[0].page",
+		allowing(`{"rule":941100,"page":"/a?b=1","field":""}`):                             "allow[0].page",
+		allowing(`{"rule":941100,"page":"/a\nSecRuleEngine Off","field":""}`):              "allow[0].page",
+		allowing(`{"rule":941100,"page":"/` + strings.Repeat("a", 200) + `","field":""}`):  "allow[0].page",
+		allowing(`{"rule":941100,"page":"/","field":"a b"}`):                               "allow[0].field",
+		allowing(`{"rule":941100,"page":"/","field":"a;ARGS"}`):                            "allow[0].field",
+		allowing(`{"rule":941100,"page":"/","field":"` + strings.Repeat("a", 61) + `"}`):   "allow[0].field",
+		allowing(`{"rule":0,"page":"/","field":"isi"}`):                                    "allow[0].field",
+	} {
+		if _, err := parseConfig([]byte(bad)); err == nil || !strings.Contains(err.Error(), place) {
+			t.Errorf("%.120s: %v", bad, err)
+		}
+	}
+}
+
+func TestAPageIsExactOrABeginning(t *testing.T) {
+	s := site{Allow: []exception{{Rule: 941100, Page: "/tulisan/simpan"}, {Rule: 942100, Page: "/hook/*"}, {Rule: 0, Page: "/hook/github"}}}
+	for target, want := range map[string]string{
+		"/tulisan/simpan":           "[941100] true",
+		"/tulisan/simpan?a=1":       "[941100] true",
+		"/tulisan//./simpan":        "[941100] true",
+		"/tulisan/%73impan":         "[941100] true",
+		"/x/../tulisan/simpan":      "[941100] true",
+		"/tulisan/simpan/":          "[] true",
+		"/tulisan/simpanan":         "[] true",
+		"/tulisan":                  "[] true",
+		"/hook/github":              "[942100] false",
+		"/hook/github/2":            "[942100] true",
+		"/hook":                     "[] true",
+		"/hook/../masuk":            "[] true",
+		"/hook/%2e%2e/masuk":        "[] true",
+		"/hook/github/..%2f..%2fx":  "[] true",
+		"/hook/github%2f..%2fmasuk": "[942100] true",
+	} {
+		rules, body := s.allowed(page(request("POST", target, "", "")))
+		ids := []int{}
+		for _, x := range rules {
+			ids = append(ids, x.Rule)
+		}
+		if got := fmt.Sprint(ids, body); got != want {
+			t.Errorf("%s: %s, not %s", target, got, want)
+		}
+	}
+}
+
+func TestKeysInAnAddressAreHidden(t *testing.T) {
+	for target, want := range map[string]string{
+		"/":                     "/",
+		"/tulisan/simpan?isi=x": "/tulisan/simpan",
+		"/tulisan/simpan/":      "/tulisan/simpan/",
+		"/reset-password/" + strings.Repeat("a1B2", 16) + "?email=x": "/reset-password/***",
+		"/email/verify/7/" + strings.Repeat("0a", 20):                "/email/verify/7/***",
+		"/unduh/" + strings.Repeat("a1B2", 5):                        "/unduh/***",
+		"/magic/01234567-89ab-cdef-0123-456789abcdef":                "/magic/***",
+		"/pesanan/01234567-89ab-cdef-0123-456789abcdef":              "/pesanan/01234567-89ab-cdef-0123-456789abcdef",
+		"/undangan/invitation/pernikahan-budi-dan-ani":               "/undangan/invitation/pernikahan-budi-dan-ani",
+		"/undangan-pernikahan-budi-dan-ani-2026":                     "/undangan-pernikahan-budi-dan-ani-2026",
+		"/build/assets/app-4ed993c7.js":                              "/build/assets/app-4ed993c7.js",
+		"/kabar%20baru/a%2Fb":                                        "/kabar baru/a/b",
+		"/" + strings.Repeat("é/", 150):                              "/" + strings.Repeat("é/", 66),
+	} {
+		if got := shown(page(request("GET", target, "", ""))); got != want {
+			t.Errorf("%s: %s, not %s", target, got, want)
+		}
+	}
+}
+
+func TestTheHeadersOfNginxAreNotTakenAsTheyAre(t *testing.T) {
+	r := request("KATASANDI", "/", "", "", "X-Mp-Id", "a b", "X-Mp-Ip", "bukan alamat")
+	if method(r) != "?" || requestID(r) != "" || visitor(r) != "" {
+		t.Errorf("%q %q %q", method(r), requestID(r), visitor(r))
+	}
+	r = request("GET", "/", "", "", "X-Mp-Id", "0123456789abcdef0123456789abcdef", "X-Mp-Ip", "::ffff:203.0.113.7")
+	if method(r) != "GET" || requestID(r) != "0123456789abcdef0123456789abcdef" || visitor(r) != "203.0.113.7" {
+		t.Errorf("%q %q %q", method(r), requestID(r), visitor(r))
+	}
+}
+
+func TestALineOfTheLogHasTheAgreedShape(t *testing.T) {
+	b, _ := json.Marshal(record{T: 1798700000, Site: "toko", ID: "a1", IP: "203.0.113.7", Method: "POST", Page: "/tulisan/simpan", Verdict: would, Score: 10, Rules: []hit{{941100, "xss", []string{"isi"}, 5}}})
+	if want := `{"t":1798700000,"h":"toko","i":"a1","ip":"203.0.113.7","m":"POST","u":"/tulisan/simpan","v":"would","n":10,"why":"","r":[{"id":941100,"k":"xss","f":["isi"],"s":5}]}`; string(b) != want {
+		t.Errorf("%s", b)
+	}
+}

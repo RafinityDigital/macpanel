@@ -12,6 +12,8 @@ PNPM  := $(if $(MISE),mise exec -- pnpm,pnpm)
 PY    := python3
 PKG   := ./cmd/panel
 PYSRC := cli cli/lab cli/panelctl
+# As in scripts/build.sh. Exported, so that the tests and the linter look at what is built.
+export GOFLAGS := -tags=no_fs_access,coraza.disabled_operators.validateSchema $(GOFLAGS)
 
 guide-check:
 	@bash scripts/guide.sh check

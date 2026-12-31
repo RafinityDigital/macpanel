@@ -40,6 +40,8 @@ The Repo style takes its colors and corner sizes from [Primer Primitives](https:
 
 The Mainframe style takes its colors from the Gray 10 and Gray 100 themes of [Carbon](https://github.com/carbon-design-system/carbon), copyright IBM Corp., under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Some values were changed for contrast. It is not made or endorsed by IBM.
 
+The rules in `internal/inspect/crs/` are the [OWASP Core Rule Set](https://github.com/coreruleset/coreruleset) and its [exceptions for WordPress](https://github.com/coreruleset/wordpress-rule-exclusions-plugin), unchanged, both under the Apache License 2.0; the license texts are next to them. Some rules in `internal/inspect/rules/` come from the recommended configuration of [Coraza](https://github.com/corazawaf/coraza), also under the Apache License 2.0.
+
 ## Built into the panel
 
 These are in the finished panel: the package on the release page, or what `install.sh --build` makes on your Mac. This repository does not contain them.
@@ -49,10 +51,11 @@ These are in the finished panel: the package on the release page, or what `insta
 | React, React DOM, Scheduler | MIT |
 | Lucide icons (`lucide-react`) | ISC |
 | Fonts: Archivo, IBM Plex Mono, IBM Plex Sans, Plus Jakarta Sans (`@fontsource/*`) | SIL Open Font License 1.1 |
-| `golang.org/x/crypto`, `sys`, `term` | BSD-3-Clause |
+| `golang.org/x/crypto`, `net`, `sync`, `sys`, `term`, `google.golang.org/protobuf`, `rsc.io/binaryregexp`, `github.com/corazawaf/libinjection-go` | BSD-3-Clause |
 | `modernc.org/sqlite`, `libc`, `mathutil`, `memory` | BSD-3-Clause |
 | `github.com/google/uuid`, `github.com/remyoudompheng/bigfft` | BSD-3-Clause |
-| `github.com/dustin/go-humanize`, `github.com/mattn/go-isatty`, `github.com/ncruces/go-strftime` | MIT |
+| `github.com/dustin/go-humanize`, `github.com/mattn/go-isatty`, `github.com/ncruces/go-strftime`, `github.com/petar-dambovaliev/aho-corasick`, `github.com/tidwall/gjson`, `match`, `pretty` | MIT |
+| `github.com/corazawaf/coraza/v3`, `github.com/valllabh/ocsf-schema-golang` | Apache License 2.0 |
 
 If you pass on a built panel (the `panel` binary or `ui/dist`), include their license texts. The packages on the release page have them in `THIRD-PARTY.txt`, which `scripts/third-party.py` makes from what is really in the build.
 
