@@ -15,6 +15,7 @@ LOGS=(
   /opt/homebrew/var/log/nginx/access.log
   /opt/homebrew/var/log/nginx/panel-timing.log
   /opt/homebrew/var/log/nginx/macpanel-sites.log
+  /opt/homebrew/var/log/nginx/macpanel-forms.log
   /opt/homebrew/var/log/nginx/error.log
   /opt/homebrew/var/log/netdata/collector.log
   /opt/homebrew/var/log/netdata/daemon.log
@@ -66,7 +67,7 @@ rotate() {
 # Archives made before the umask above, and logs made by the server itself, which lets the group read them.
 chmod go-rwx /opt/homebrew/var/mariadb*/*slow.log{,.*.gz} /opt/homebrew/var/mysql*/*slow.log{,.*.gz} 2>/dev/null
 for f in "${LOGS[@]}"; do
-  case "$f" in */macpanel-sites.log) rotate "$f" "$LIMIT_KB" 0 "$SITE_KEEP" ;; *) rotate "$f" "$LIMIT_KB" 0 "$KEEP" ;; esac
+  case "$f" in */macpanel-sites.log) rotate "$f" "$LIMIT_KB" 0 "$SITE_KEEP" ;; */macpanel-forms.log) rotate "$f" "$SITE_LIMIT_KB" "$SITE_KEEP_KB" "$SITE_KEEP" ;; *) rotate "$f" "$LIMIT_KB" 0 "$KEEP" ;; esac
 done
 for f in /opt/homebrew/var/log/nginx/sites/*.log; do rotate "$f" "$SITE_LIMIT_KB" "$SITE_KEEP_KB" "$SITE_KEEP"; done
 if [ "$rotated" -gt 0 ] && pgrep -f 'nginx: master' >/dev/null; then nginx -s reopen 2>/dev/null; fi

@@ -196,7 +196,8 @@ def http_lines(names, groups, sites, paused, urgent=False):
     c.lines.append("# The pages that nginx shows itself.")
     c.map("$http_accept_language", "mp_lang", "en", [(r"~*^(?:id|ms|jv|su)\b", "id")])
     c.map("$http_accept", "mp_want", "", [("~*text/html", "1")])
-    c.map("$request_id", "mp_rid", "", [("~^(?<mp_r8>.{8})", "$mp_r8")])
+    # The second block of a public site gets the number of the first one, so that the page, the log and what was found in a form have the same (formset.py).
+    c.map("$mp_inside|$http_x_mp_id|$request_id", "mp_rid", "", [(r"~^1\|(?<mp_i8>[0-9a-f]{8})", "$mp_i8"), (r"~\|(?<mp_r8>[0-9a-f]{8})[0-9a-f]*$", "$mp_r8")])
     c.map("$time_iso8601", "mp_when", "", [(r"~^(?<mp_d>[0-9-]{10})T(?<mp_h>[0-9]{2}:[0-9]{2})", "$mp_d $mp_h")])
     c.map("$host", "mp_host", "", [("~^(?<mp_hn>[a-z0-9.-]{1,120})$", "$mp_hn")])
     c.map("$server_name", "mp_site", "", [(r"~^(?<mp_sn>[a-z0-9-]+)\.", "$mp_sn")])

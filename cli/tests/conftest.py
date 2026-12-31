@@ -233,6 +233,17 @@ def _isolate_public_domain(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _nobody_looks_at_forms(tmp_path, monkeypatch):
+    """The program that looks at the contents of forms is not there, and what it needs is not on this Mac. test_formbox.py has one of its own."""
+    from labcli import formbox, formset
+
+    monkeypatch.setattr(formset, "RUN", tmp_path / "forms/run")
+    for k, v in {"DIR": "inspect", "LOG": "log/forms.log", "OUTPUT": "log/inspect.log", "AGENTS": "agents"}.items():
+        monkeypatch.setattr(formbox, k, tmp_path / "forms" / v)
+    monkeypatch.setattr(formbox, "lc", lambda *a: subprocess.CompletedProcess(a, 1, "", "blocked in tests"))
+
+
+@pytest.fixture(autouse=True)
 def _isolate_old_name(tmp_path, monkeypatch):
     """Every command makes the link of the new name when it is missing, and `macpanel setup upgrade` moves the LaunchAgents to it: never those of this machine."""
     from labcli import core, oldname, phpdefault

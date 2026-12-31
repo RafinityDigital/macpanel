@@ -582,6 +582,20 @@ class Restore:
             ]
         return [t("alamat publiknya meminta kata sandi, seperti di backup", "its public address asks for a password, as in the backup")]
 
+    def forms(self, s):
+        """What the owner chose for the forms of its public address, and what he allowed there. Without that a site only notes, so a failure does not undo the rest."""
+        try:
+            if waf.forms_before(self.raw["guard"], s["name"]):
+                return [t("isi formulir di alamat publiknya diperiksa seperti di backup", "the forms of its public address are checked as in the backup")]
+        except OSError as e:
+            return [
+                t(
+                    f"pilihan untuk isi formulirnya tidak bisa dikembalikan ({reason(e)}). Atur lagi di tab Publik",
+                    f"what was chosen for its forms could not be restored ({reason(e)}). Set it again in the Public tab",
+                )
+            ]
+        return []
+
     def unboxed(self, s):
         if not nginxlinks.has(self.raw.get("confs", {}).get(s["name"] + (".conf" if s["enabled"] else ".conf.disabled")) or ""):
             return []
@@ -609,7 +623,7 @@ class Restore:
             )
         why = t("situs Apache didaftarkan ulang", "Apache sites are registered again") if s["kind"] == "apache" else self.restore_conf(s)
         if not why:
-            return "ok", [*self.lock_public(s), *self.unboxed(s)]
+            return "ok", [*self.lock_public(s), *self.forms(s), *self.unboxed(s)]
         if s["auth"]:
             raise Fail(
                 t(
@@ -629,7 +643,7 @@ class Restore:
             sh([str(plan.setup.PREFIX / "bin/nginx"), "-s", "reload"])
             waf.refresh()
         self.own_conf(s, f)
-        return "ok", [t(f"memakai konfigurasi standar, bukan yang tersimpan: {why}", f"uses a standard configuration, not the saved one: {why}"), *self.lock_public(s)]
+        return "ok", [t(f"memakai konfigurasi standar, bukan yang tersimpan: {why}", f"uses a standard configuration, not the saved one: {why}"), *self.lock_public(s), *self.forms(s)]
 
     def do_check(self, s):
         if s["kind"] == "folder":

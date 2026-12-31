@@ -14,6 +14,7 @@ Safe by design:
 - `macpanel public auth` asks for the password of the site at its public address only. Whatever is damaged or missing keeps it closed.
 - Cloudflare often announces a new temporary address only minutes after the tunnel is connected. The time limit starts when the address can be opened.
 - `macpanel public emergency` (emergency.py) closes everything at once. While that is `cut`, nothing here starts a tunnel.
+- What visitors send in forms is looked at (formset.py), only noted until the owner chooses to refuse as well. Without that program the site is open all the same.
 """
 
 import contextlib
@@ -32,7 +33,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import core, isolaterec, launchd, previewrec
+from labcli import core, formbox, formset, isolaterec, launchd, pages, previewrec, siteroots
 from labcli import publicdomain as D
 from labcli import publictunnel as T
 from labcli.core import HOME, LABBIN, OPS, PROG, PROTECTED, SITES, UID, die, sh, stream
@@ -48,6 +49,7 @@ AUTH_DIR = OPS / "nginx/auth"  # the users of each site; written by the panel
 CONF_DIR = OPS / "nginx/public"  # outside sites/: the panel and `macpanel site` must not treat it as a site
 INCLUDE_LINE = f"include {CONF_DIR}/*.conf;"
 PORT_MIN, PORT_MAX = 8450, 8499
+INSIDE = (50, 100)  # a site that refuses forms has a second listener, at a port so much higher; the other one is for when a program has that port
 TTL_DEFAULT, TTL_MIN, TTL_MAX = 120, 5, 1440
 DENY = PROTECTED | {"9router", "adminer", "mailpit", "netdata"}
 INTERNAL_PORTS = {22, 3306, 3307, 5432, 6379, 8025, 8080, 9100, 9101, 19999, 20128, 4873}
@@ -354,6 +356,167 @@ def own_door(text, base=None, level=0):
     return out
 
 
+# ---------------------------------------------------------------- the contents of forms
+
+
+def form_choices():
+    """{site: {"mode", "allow"}} as waf.py keeps it, or None when the file is gone or cannot be used."""
+    try:
+        sites = json.loads(SETTINGS.read_text()).get("body", {}).get("sites", {})
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return None
+    return sites if isinstance(sites, dict) else None
+
+
+def form_now(name):
+    """What the open listener does with the contents of forms: off, log or block."""
+    try:
+        return formset.used_by(conf_path(name).read_text())
+    except OSError:
+        return "off"
+
+
+def refusing():
+    """The sites whose open listener refuses forms."""
+    return {n for p in CONF_DIR.glob("public-*.conf") if form_now(n := p.stem[len("public-") :]) == "block"}
+
+
+def form_mode(name):
+    """What should happen: log until the owner chooses. Damage never takes away that a site refuses."""
+    kept = form_choices()
+    v = kept.get(name, {}) if kept is not None else None
+    if isinstance(v, dict) and v.get("mode", "log") in formset.MODES:
+        return v.get("mode", "log")
+    return "block" if form_now(name) == "block" else "log"
+
+
+def form_behind():
+    """Open sites whose forms should be looked at while their listener does not do that: it was written at a moment when the program of the panel could not be read, such as
+    during an update."""
+    names = [p.stem[len("public-") :] for p in sorted(CONF_DIR.glob("public-*.conf"))]
+    return [n for n in names if form_now(n) == "off" and form_mode(n) != "off"]
+
+
+def form_ready():
+    """Whether nginx has what the public blocks name, and the panel has the program. Otherwise a listener is what it was before all this."""
+    try:
+        there = "$mp_big " in (SETTINGS.parent / "logs.conf").read_text() and "/guard/logs[.]conf" in NGINX_CONF.read_text()
+    except OSError:
+        return False
+    return there and formbox.supported()
+
+
+def form_sites():
+    """{site: {"profile", "allow"}} of the open listeners that use the program: its settings."""
+    out, kept = {}, form_choices() or {}
+    for p in sorted(CONF_DIR.glob("public-*.conf")):
+        name = p.stem[len("public-") :]
+        if form_now(name) != "off":
+            v = kept.get(name)
+            out[name] = {"profile": form_profile(name), "allow": formset.usable(v.get("allow") if isinstance(v, dict) else [])}
+    return out
+
+
+def form_profile(name):
+    conf = siteroots.conf_of(name) if re.fullmatch(SITE_LABEL, name) else None
+    root = siteroots.read(name, conf.read_text(errors="replace"))[0] if conf else None
+    return "wordpress" if root and any((root / x).exists() for x in ("wp-includes", "wp/wp-includes")) else "common"
+
+
+def follow_forms():
+    """Bring the program in line with what is open. A site stays open when that fails, so it is only told."""
+    if why := formbox.follow(form_sites()):
+        print(f"PERINGATAN: isi formulir di alamat publik belum diperiksa: {why}")
+    return why
+
+
+def flat(text, level=0):
+    """statements(), with those of an included file in the place of the include."""
+    for raw, n, body in statements(text):
+        if n != "include" or level > 4:
+            yield raw, n, body
+            continue
+        for f in included(raw):
+            with contextlib.suppress(OSError):
+                yield from flat(Path(f).read_text(errors="replace"), level + 1)
+
+
+def every(text, deep=False, level=0):
+    """(directive, its text, whether it stands inside a block) of everything in a server block."""
+    for raw, n, body in flat(text, level):
+        yield n, raw, deep
+        if body is not None and level < 5:
+            yield from every(body, True, level + 1)
+
+
+def of_http(directive):
+    """What nginx.conf says for all sites."""
+    try:
+        top = [body for _, n, body in statements(NGINX_CONF.read_text(errors="replace")) if n == "http" and body is not None]
+    except OSError:
+        return []
+    return [raw.strip() for body in top for raw, n, _ in statements(body) if n == directive]
+
+
+SIZE = re.compile(r"\bclient_max_body_size\s+(\d+)([kKmMgG]?)\s*;")
+
+
+def largest(text):
+    """The upload limit for the first block of a site that has two: the widest one of the site, because the second block still holds every one of them. "" = the site has
+    none, so the one of nginx.conf holds for both."""
+    size = lambda raw: int(m[1]) * 1024 ** " kmg".index(m[2].lower() or " ") if (m := SIZE.search(raw)) else 0
+    found = [(size(raw), deep) for n, raw, deep in every(text) if n == "client_max_body_size"]
+    if not found:
+        return ""
+    if all(deep for _, deep in found):
+        found.append((size((of_http("client_max_body_size") or ["client_max_body_size 1m;"])[-1]), False))
+    sizes = [n for n, _ in found]
+    return f"    client_max_body_size {0 if 0 in sizes else max(sizes)};\n"  # 0 = no limit
+
+
+# About the connection with the visitor and the logs: the first block needs them as well.
+OUTSIDE = re.compile(
+    r"client_(?!max_body_size)\w+|keepalive_\w+|lingering_\w+|send_timeout|large_client_header_buffers|ignore_invalid_headers|underscores_in_headers|merge_slashes|access_log|error_log"
+)
+PASSWORD = {"auth_basic", "auth_basic_user_file"}
+# The app does not get to see the headers between the two blocks. nginx drops what a block above says as soon as a block says anything of the kind itself.
+UNSEEN = {
+    "proxy_set_header": 'proxy_set_header X-Mp-Key ""; proxy_set_header X-Mp-Id "";',
+    "grpc_set_header": 'grpc_set_header X-Mp-Key ""; grpc_set_header X-Mp-Id "";',
+    **{f"{x}_param": f'{x}_param HTTP_X_MP_KEY "" if_not_empty; {x}_param HTTP_X_MP_ID "" if_not_empty;' for x in ("fastcgi", "uwsgi", "scgi")},
+}
+
+
+def unseen(text, top=True):
+    out, end = "", 0
+    for raw, _, body in statements(text):
+        end += len(raw)
+        out += raw if body is None else raw[: len(raw) - 1 - len(body)] + unseen(body, False) + "}"
+    here = {n for _, n, _ in flat(text)}
+    more = [UNSEEN[n] for n in UNSEEN if n in here]
+    if top and "proxy_set_header" not in here:
+        more += [*of_http("proxy_set_header"), UNSEEN["proxy_set_header"]]
+    return out + text[end:] + "".join(f"\n    {x}" for x in more) + ("\n" if more else "")
+
+
+def inside_port(name, port):
+    """The port of the second block; 0 when other programs have both. One that is in use for this already stays."""
+    try:
+        m = re.search(r"^\s*listen 127\.0\.0\.1:(\d+);", SECOND.split(conf_path(name).read_text())[1], re.M)
+    except (OSError, IndexError):
+        m = None
+    if m and int(m[1]) - port in INSIDE:
+        return int(m[1])
+    return next((port + n for n in INSIDE if not sh(["/usr/sbin/lsof", "-nP", f"-iTCP:{port + n}", "-sTCP:LISTEN"]).stdout.strip()), 0)
+
+
+def no_port(name, port):
+    return f"port {port + INSIDE[0]} dan {port + INSIDE[1]} dipakai program lain, jadi isi formulir {name} hanya bisa dicatat, tidak ditolak"
+
+
+SECOND = re.compile(r"^# The site itself, .*$", re.M)
+
+
 def door(name, kept):
     """(the statements of the site, the lines that make its public address ask for a password). nginx refuses either directive twice, so only what is missing is added.
     `auth_basic` without a file of users lets everybody in, and so does a variable that can be "off"."""
@@ -367,36 +530,61 @@ def door(name, kept):
     return kept, "".join(f"    {x}\n" for x in lines)
 
 
-def build_conf(name, port, text, https_only=None, password=None):
-    """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction. https_only, password: None = as it is set for the site."""
+REAL_IP = (
+    # Without this all visitors appear to come from 127.0.0.1, so `allow 127.0.0.1` inside a location and apps that trust localhost would be open to anyone.
+    "    set_real_ip_from 127.0.0.1;\n    set_real_ip_from ::1;\n    real_ip_header CF-Connecting-IP;\n"
+)
+METHODS = "    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) { return 405; }\n"
+
+
+def build_conf(name, port, text, https_only=None, password=None, body=None):
+    """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction. https_only, password, body (off, log or block for the
+    contents of forms): None = as it is set for the site."""
     password = name in locked_sites() if password is None else password
     https_only = password or (name not in plain_sites() if https_only is None else https_only)  # a password is never asked for over http
     https = lambda body: any(n == "listen" and re.search(r"[\s:]443\b", raw) for raw, n, _ in statements(body))
     blocks = [body for _, n, body in statements(text) if n == "server" and body is not None and https(body)]
     if len(blocks) != 1:
         die("config situs tidak punya tepat satu blok HTTPS; tidak bisa dibuka ke publik otomatis")
-    body = blocks[0]
-    if re.search(r"proxy_pass\s+https?://127\.0\.0\.1:8080\b", body):
+    site = blocks[0]
+    if re.search(r"proxy_pass\s+https?://127\.0\.0\.1:8080\b", site):
         die("situs Apache belum didukung untuk akses publik")
-    for m in re.finditer(r"proxy_pass\s+https?://(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)", body):
+    for m in re.finditer(r"proxy_pass\s+https?://(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)", site):
         if int(m.group(1)) in INTERNAL_PORTS:
             die(f"proxy ke layanan internal (port {m.group(1)}) tidak boleh dibuka ke publik")
-    kept = [(raw, n) for raw, n, _ in statements(body) if not dropped(raw, n)]
+    kept = [(raw, n) for raw, n, _ in statements(site) if not dropped(raw, n)]
     kept, ask = door(name, kept) if password else (kept, "")
-    inner = as_https("".join(raw for raw, n in kept if n != "error_page"))
     own = "".join(raw for raw, n in kept if n == "error_page")  # before the guard: nginx uses the first one, and the site's own page has to win
     # Always at the very front, whatever rules the site itself has: hidden files (.env, .git) must not be readable over the internet. An app behind a proxy
     # serves its own files and can use addresses such as /node_modules/.vite/, so there only the names that usually hold secrets are blocked.
-    hidden = "(?!well-known)" if SERVES_FILES.search(body) else "(env|git|svn|hg|ht|ssh|aws|npmrc)"
+    hidden = "    location ~ /\\.%s { return 404; }\n" % ("(?!well-known)" if SERVES_FILES.search(site) else "(env|git|svn|hg|ht|ssh|aws|npmrc)")
+    listen = f"server {{\n    listen 127.0.0.1:{port};\n    listen [::1]:{port};\n    server_name {name}.public.invalid;\n    server_tokens off;"
+    # `return` at this level runs before auth_basic, so a password is never asked for over http; after the guard, so what it blocks stays blocked.
+    first = f"{REAL_IP}{METHODS}{TO_HTTPS if https_only else ''}"
+    body = (form_mode(name) if body is None else body) if form_ready() else "off"
+    second = inside_port(name, port) if body == "block" else 0
+    if body == "block" and not second:
+        print("PERINGATAN: " + no_port(name, port))
+        body = "log"
+    out = f"# Generated by `macpanel public on {name}`. Do not edit; it goes away when the tunnel stops.\n{listen}"
+    if body != "block":
+        inner = as_https("".join(raw for raw, n in kept if n != "error_page"))
+        return f"{out}{own}\n    {GUARD_SERVER}\n{first}{ask}{formset.watching(name) if body == 'log' else ''}{hidden}{inner.strip(chr(10))}\n}}\n"
+
+    whole = "".join(raw for raw, _ in kept)
+    before = "".join(f"    {raw.strip()}\n" for raw, n, _ in flat(whole) if OUTSIDE.fullmatch(n))
+    asks = {(n, deep) for n, _, deep in every(whole) if n.startswith("auth_") or n == "satisfy"}
+    if asks <= {(n, False) for n in PASSWORD}:  # one password for everything: asked for before anybody looks at the request
+        before += "".join(f"    {raw.strip()}\n" for raw, n, _ in flat(whole) if n in PASSWORD) + ask
+        kept, ask = [(raw, n) for raw, n in kept if n not in PASSWORD], ""
+    inner = unseen(as_https("".join(raw for raw, n in kept if n not in ("error_page", "large_client_header_buffers")) + ask))
     return (
-        f"# Generated by `macpanel public on {name}`. Do not edit; it goes away when the tunnel stops.\n"
-        f"server {{\n    listen 127.0.0.1:{port};\n    listen [::1]:{port};\n    server_name {name}.public.invalid;\n    server_tokens off;{own}\n    {GUARD_SERVER}\n"
-        # Without this all visitors appear to come from 127.0.0.1, so `allow 127.0.0.1` inside a location and apps that trust localhost would be open to anyone.
-        "    set_real_ip_from 127.0.0.1;\n    set_real_ip_from ::1;\n    real_ip_header CF-Connecting-IP;\n"
-        "    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) { return 405; }\n"
-        # `return` at this level runs before auth_basic, so a password is never asked for over http; after the guard, so what it blocks stays blocked.
-        f"{TO_HTTPS if https_only else ''}{ask}"
-        f"    location ~ /\\.{hidden} {{ return 404; }}\n{inner.strip(chr(10))}\n}}\n"
+        f"{out}\n    {GUARD_SERVER}\n{first}{before}{largest(whole)}{hidden}{formset.deciding(name, second, pages.CODES)}}}\n"
+        "# The site itself, only for requests that the block above lets through. It writes the log of those.\n"
+        f"server {{\n    listen 127.0.0.1:{second};\n    server_name {name}.public.invalid;\n    server_tokens off;{own}\n"
+        f'    if ($mp_inside = "") {{ return 404; }}\n    {GUARD_SERVER.replace("/server[.]conf", "/inside[.]conf")}\n{REAL_IP}'
+        # The headers that nginx adds have to fit as well, or a request that fits above would be refused here.
+        f"    large_client_header_buffers 8 64k;\n{hidden}{inner.strip(chr(10))}\n}}\n"
     )
 
 
@@ -433,7 +621,11 @@ def reload_nginx():
     t = nginx_test()
     if t.returncode:
         return (t.stdout + t.stderr).strip()[-300:]
+    if used := form_sites():
+        follow_forms()  # first: nginx finds the sockets then
     sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
+    if not used:
+        follow_forms()
     return ""
 
 
@@ -826,13 +1018,13 @@ def off_one(name):
             D.tidy(in_use())
 
 
-def rebuilt(name, port, https_only=None, password=None):
+def rebuilt(name, port, https_only=None, password=None, body=None):
     """The listener as the config of the site asks for now. None after closing the access, when the site is gone, paused, or not allowed to be open anymore."""
     why = io.StringIO()
     try:
         with contextlib.redirect_stderr(why):
             check_name(name)
-            return build_conf(name, port, (SITES / f"{name}.conf").read_text(), https_only, password)
+            return build_conf(name, port, (SITES / f"{name}.conf").read_text(), https_only, password, body)
     except SystemExit:
         waits = fixed_state(name) and (SITES / f"{name}.conf.disabled").exists()
         try:
@@ -857,6 +1049,7 @@ def sync():
         if new is not None and new != old:
             p.write_text(new)
             changed[p] = old
+    follow_forms()
     return changed
 
 
@@ -868,6 +1061,7 @@ def renew():
     if why:
         for p, text in old.items():
             p.write_text(text)
+        follow_forms()
     return why
 
 
@@ -1046,7 +1240,7 @@ def open_fixed(name, host):
         other = next((n for n, s in fixed_sites().items() if s["host"] == host and n != name), None)
         if other:
             die(f"nama {host} sudah dipakai situs {other}")
-        build_conf(name, PORT_MIN, (SITES / f"{name}.conf").read_text())  # a site that may not be public is refused before anything changes
+        build_conf(name, PORT_MIN, (SITES / f"{name}.conf").read_text(), body="off")  # a site that may not be public is refused before anything changes
         full = f"{host}.{st['domain']}"
         old = fixed_state(name)
         keep = conf_path(name).read_text() if old and conf_path(name).exists() else None

@@ -6,7 +6,7 @@ Two generated files in server/nginx/guard/:
 Sites load it that way without a change. Only a site that has its own access list instead of that snippet, or none, gets one line in its configuration, so that
 every site is covered. The settings are in guard/guard.json.
 The same two files carry the pages that nginx shows itself (pages.py), and guard.json also keeps what `macpanel public https`, `auth` and `emergency` were set to. The patterns look at the address and
-the browser name only, never at what is sent in a form: this stops scanners and careless attacks, it does not make an unsafe app safe.
+the browser name only: this stops scanners and careless attacks, it does not make an unsafe app safe. What is sent in a form has settings of its own (wafbody.py).
 
 What the owner blocks (addresses, browser names, pages, countries) holds for all sites or for the ones that were chosen, whatever the mode of a site is: the
 mode is about the rules only. What was decided for one site goes before what was decided for all of them.
@@ -22,6 +22,7 @@ import ipaddress
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import ssl
@@ -29,7 +30,7 @@ import sys
 import time
 from urllib.parse import unquote
 
-from labcli import homeip, nginx, pages, public, publicdomain, undo
+from labcli import formset, homeip, nginx, pages, public, publicdomain, undo
 from labcli.core import OPS, die, sh, tld
 from labcli.public import access_list_include, included, statements
 from labcli.publicdomain import Problem
@@ -39,7 +40,7 @@ DIR = nginx.GUARD
 STATE = DIR / "guard.json"
 LOG = "/opt/homebrew/var/log/nginx/macpanel-sites.log"
 SITE_RE = re.compile(nginx.LABEL)
-SIGN_RE = re.compile(r"[a-z]{0,16}")  # what an address was blocked for: a rule, or path, login, missing
+SIGN_RE = re.compile(r"[a-z]{0,16}")  # what an address was blocked for: a rule, or path, login, missing, form
 MODES = ("log", "block", "off")  # of the rules; a site where nothing at all is looked at (the panel, a paused site) is "out" in the generated file
 RATES = (2, 5, 10, 20, 50)  # requests per second and visitor; nginx needs one zone for each
 MAX_IPS = 1000
@@ -175,7 +176,13 @@ def read():
             raise ValueError(code)
         return code, pages.own_html(html)
 
-    def by_site(part):
+    def form(v):
+        """The contents of forms. Without a mode the owner has not chosen one."""
+        rows = [*usable(want(v.get("allow", []), list), formset.allowed)]
+        mode = {"mode": one_of(v["mode"], formset.MODES)} if "mode" in v else {}
+        return mode | {"allow": [x for i, x in enumerate(rows) if x not in rows[:i]][: formset.MAX_ALLOWED]}
+
+    def by_site(part, d):
         for k, v in want(d.get(part, {}), dict).items():
             if SITE_RE.fullmatch(k) and isinstance(v, dict):
                 yield k, v
@@ -192,7 +199,7 @@ def read():
         wrong.append(e)
     auto = want(d.get("auto", {}), dict)
     s = {
-        "sites": {k: {"mode": one_of(v.get("mode", "log"), MODES), "rate": one_of(v.get("rate", 0), (0, *RATES)), "login": want(v.get("login", False), bool)} for k, v in by_site("sites")},
+        "sites": {k: {"mode": one_of(v.get("mode", "log"), MODES), "rate": one_of(v.get("rate", 0), (0, *RATES)), "login": want(v.get("login", False), bool)} for k, v in by_site("sites", d)},
         "ips": settled(usable(want(d.get("ips", []), list), lambda x: {"ip": address(text(x, "ip")), "act": act(x, "deny", "allow"), **about(x)})),
         "blocks": settled(usable(want(d.get("blocks", []), list), lambda x: block(text(x, "kind"), text(x, "value"), act(x, "deny", "only") == "only") | about(x))),
         "pages": {
@@ -201,7 +208,7 @@ def read():
                 "note": pages.notice(want(v.get("note", ""), str)),
                 "html": dict(usable(want(v.get("html", {}), dict).items(), lambda x: own_page(*x))),
             }
-            for k, v in by_site("pages")
+            for k, v in by_site("pages", d)
         },
         "auto": {
             "on": one_of(auto.get("on", True), (True, False)),
@@ -209,7 +216,8 @@ def read():
             "bans": [*{x["ip"]: x for x in usable(want(auto.get("bans", []), list), ban)}.values()],
             "home": home(want(auto.get("home", {}), dict)),
         },
-        "public": {k: {"https": one_of(v.get("https", True), (True, False)), "auth": one_of(v.get("auth", False), (True, False))} for k, v in by_site("public")},
+        "public": {k: {"https": one_of(v.get("https", True), (True, False)), "auth": one_of(v.get("auth", False), (True, False))} for k, v in by_site("public", d)},
+        "body": {"sites": {k: form(v) for k, v in by_site("sites", want(d.get("body", {}), dict))}},
         "urgent": publicdomain.stricter(d.get("urgent", publicdomain.OPEN)),
         "damaged": want(d.get("damaged", ""), str),
     }
@@ -218,6 +226,8 @@ def read():
     if wrong or gone:  # what was lost with the file: an address that asks for a password now goes on asking
         for n in public.asking():
             s["public"].setdefault(n, {"https": True, "auth": True})
+        for n in public.refusing():  # and one that refuses forms goes on refusing
+            s["body"]["sites"].setdefault(n, {"mode": "block", "allow": []})
     return s, bool(wrong)
 
 
@@ -406,8 +416,16 @@ def without_secrets(var, name):
     return out
 
 
+def door_key():
+    """The key between the two blocks of a public site that refuses forms: the one that is in use, or a new one."""
+    with contextlib.suppress(OSError):
+        if m := formset.KEY.search((DIR / "logs.conf").read_text()):
+            return m[1]
+    return secrets.token_hex(16)
+
+
 def logs_conf():
-    """guard/logs.conf: addresses without their secrets, and the log format of the sites. A file of its own that is loaded before http.conf and that an older version
+    """guard/logs.conf: addresses without their secrets, the log format of the sites, and what the public blocks name. A file of its own that is loaded before http.conf and that an older version
     of MacPanel leaves alone: the configurations of the sites name this format, so going back to that version must not take it away."""
     line = '$remote_addr - $remote_user [$time_local] "$request_method $mp_uri $server_protocol" $status $body_bytes_sent "$mp_referer" "$http_user_agent"'
     return "\n".join(
@@ -416,6 +434,7 @@ def logs_conf():
             *without_secrets("$request_uri", "uri"),
             *without_secrets("$http_referer", "referer"),
             f"log_format {nginx.SITE_LOG} '{line}';",
+            *formset.http_lines(door_key()),
             "",
         ]
     )
@@ -508,6 +527,11 @@ def http_conf(state, paused=None):
 def quoted(rx):
     """A pattern inside double quotes in an nginx file: nginx itself turns two backslashes into one there, and a double quote would end it."""
     return rx.replace(r"\\", r"\\\\").replace('"', r"\x22")
+
+
+def inside_conf():
+    """guard/inside.conf: for the second block of a public site that refuses forms (public.py). The first one has done the rest, and what it lets through is logged here."""
+    return "\n".join(["# Written by `macpanel waf`; changes made here are lost.", f"access_log {LOG} macpanel if=$mp_log;", *pages.server_lines(nginx.version()), ""])
 
 
 def server_conf():
@@ -698,7 +722,8 @@ def apply(state, always=False):
     state = {**state, "auto": {**state["auto"], "bans": lasting(state["auto"]["bans"], int(time.time()))}}
     main = nginx.NGINX_CONF
     text = main.read_text()
-    new = {DIR / "logs.conf": logs_conf(), DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), STATE: json.dumps(state, indent=1)}
+    new = {DIR / "logs.conf": logs_conf(), DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), DIR / "inside.conf": inside_conf()}
+    new[STATE] = json.dumps(state, indent=1)
     if INCLUDE_HTTP not in text:
         m = re.search(r"^([ \t]*)include\s+\S*/nginx/sites/\*\.conf;", text, re.M)
         if not m:
@@ -739,6 +764,8 @@ def apply(state, always=False):
     try:
         with undo.on_failure(back, "dibatalkan; pengaturan nginx dikembalikan"):
             for f, t in new.items():
+                if f == DIR / "logs.conf":
+                    staged[f].touch(mode=0o600)  # it holds door_key()
                 stage(staged[f], t)
             for f in new:
                 if old[f] is not None:
@@ -1164,6 +1191,33 @@ def follow_public(src, dst):
     return True
 
 
+def follow_forms(src, dst):
+    """dst was made from src, so the same forms are mistaken for an attack there: the exceptions come along. Refusing does not: the owner chooses that for each site.
+    A copy without them only has more findings, so that is no reason to stop making it."""
+    with contextlib.suppress(OSError), locked():
+        s = load()
+        x = s["body"]["sites"].get(src)
+        if x and not s["damaged"]:
+            s["body"]["sites"][dst] = ({"mode": "off"} if x.get("mode") == "off" else {}) | {"allow": x["allow"]}
+            keep(s)
+
+
+def forms_before(text, name):
+    """Take over what a guard.json from a backup says about the forms of a site, unless something is chosen now. True when that was done."""
+    try:
+        x = json.loads(text)["body"]["sites"][name]
+        new = ({"mode": x["mode"]} if x.get("mode") in formset.MODES else {}) | {"allow": formset.usable(x.get("allow"))}
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        return False
+    with locked():
+        s = load()
+        if name in s["body"]["sites"] or s["damaged"] or not STATE.exists() or new == {"allow": []}:
+            return False
+        s["body"]["sites"][name] = new
+        keep(s)
+    return True
+
+
 def asked_before(text):
     """The sites whose public address asked for a password in a guard.json from a backup; None when that cannot be read."""
     try:
@@ -1190,16 +1244,20 @@ def choose(name, **change):
         die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
 
 
-def _choose(name, change):
+def _choose(name, change, form=None):
+    """form: what happens to the contents of forms from now on (wafbody.py)."""
     p = public.conf_path(name)
     with public.alone(), locked():
         s = load()
         was = {"https": True, "auth": False} | s["public"].get(name, {})
-        now = was | change
-        same = now == was
-        s["public"][name] = now
+        now, forms = was | change, s["body"]["sites"].get(name, {"allow": []})
+        same = now == was and form in (None, forms.get("mode"))
+        if change:
+            s["public"][name] = now
+        if form:
+            s["body"]["sites"][name] = forms | {"mode": form}
         old = p.read_text() if p.exists() else None
-        new = public.rebuilt(name, public.listens_on(name), now["https"], now["auth"]) if old is not None else None
+        new = public.rebuilt(name, public.listens_on(name), now["https"], now["auth"], form) if old is not None else None
 
         def back():
             if new is not None:
@@ -1226,6 +1284,7 @@ def forget(name):
         s["sites"].pop(name, None)
         s["pages"].pop(name, None)
         s["public"].pop(name, None)
+        s["body"]["sites"].pop(name, None)
         for k in ("ips", "blocks"):
             left = [(x, [n for n in x["sites"] if n != name]) for x in s[k]]
             s[k] = [x | {"sites": n} for x, n in left if n or not x["sites"]]

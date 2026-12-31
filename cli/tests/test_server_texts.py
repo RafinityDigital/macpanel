@@ -42,7 +42,7 @@ REASONS = {
     "netcheck.py": {"tailscale_status"},
     "pkg.py": {"why", "-"},
     "proxysrc.py": {"start_source", "stop_source", "remove_source", "install_tool"},
-    "public.py": {"on", "login_job", "come_back"},
+    "public.py": {"on", "login_job", "come_back", "no_port"},
     "publicdomain.py": {"condition"},
     "publictunnel.py": {"validate", "settle", "apply"},
     "redis.py": {"password_enable", "password_disable", "_rollback"},
@@ -80,6 +80,7 @@ TERMINAL_ONLY = {
     "update.py": {"head", "check", "plan"},
     "publiccheck.py": {"check"},
     "waf.py": {"status", "try_rules"},
+    "wafbody.py": {"status", "found"},
     "worker.py": {"row"},
 }
 # List lines for the terminal in functions that also run jobs (macpanel php list, macpanel app list, macpanel worker list).

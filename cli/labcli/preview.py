@@ -206,6 +206,7 @@ def add_site(name, c):
             print(f"OK: alamat publik {name} meminta kata sandi")
     except (waf.Problem, OSError) as e:
         raise Stop(f"kata sandi alamat publik situs induk tidak bisa disalin: {e}") from e
+    waf.follow_forms(c["parent"], name)
 
 
 # ---------------------------------------------------------------- create

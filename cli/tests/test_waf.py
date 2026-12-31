@@ -149,7 +149,7 @@ def test_when_nginx_refuses_everything_is_as_before(ng, capsys):
     assert snapshot(ng.dir) == old and "pengaturan lama dikembalikan" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("fails_at", range(1, 7))
+@pytest.mark.parametrize("fails_at", range(1, 8))
 def test_a_full_disk_leaves_everything_as_it_was(ng, monkeypatch, fails_at):
     """Going back wrote the old text again, for which a full disk has no room either: http.conf stayed new, next to an old server.conf."""
     (ng.dir / "snippets/devices.conf").write_text("allow 127.0.0.1;\ndeny all;\n")
@@ -170,7 +170,7 @@ def test_a_full_disk_leaves_everything_as_it_was(ng, monkeypatch, fails_at):
 
     with monkeypatch.context() as m:
         m.setattr(Path, "open", full)
-        if fails_at < 6:  # five files change
+        if fails_at < 7:  # six files are written
             with pytest.raises(SystemExit):
                 ip("block", "203.0.113.7")
             assert bak() == old

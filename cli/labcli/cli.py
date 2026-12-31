@@ -91,6 +91,7 @@ from labcli.tun import tun_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
 from labcli.waf import KINDS, LIMITS, MODES, RATES, public_auth, public_https, waf_cmd
+from labcli.wafbody import body_cmd
 from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
@@ -476,6 +477,25 @@ def reg_sys(top):
     au.add_parser("look", help="tanyakan alamat internet rumah ini sekarang")
     au.add_parser("tidy", help="buang yang sudah lewat waktunya")
     au.add_parser("release", help="buka satu alamat").add_argument("ip")
+    bo = wf.add_parser("body", help="isi formulir di alamat publik: dicatat saja sampai Anda memilih untuk menolak")
+    bo.set_defaults(act="body")
+    bo = bo.add_subparsers(dest="do", required=True)
+    bo.add_parser("status").add_argument("--json", action="store_true")
+    q = bo.add_parser("set", help="atur satu situs")
+    q.add_argument("site")
+    q.add_argument("mode", choices=["off", "log", "block"], help="log = yang mirip serangan dicatat saja, block = ditolak, off = tidak diperiksa")
+    for x, h in (("allow", "jangan periksa satu halaman, atau jangan pakai satu aturan di halaman itu"), ("revoke", "periksa lagi seperti semula")):
+        q = bo.add_parser(x, help=h)
+        q.add_argument("site")
+        q.add_argument("--page", required=True, help="/tulisan/simpan, atau /hook/* untuk semua yang diawali itu")
+        q.add_argument("--rule", type=int, default=0, help="nomor aturan dari temuan; tanpa ini halamannya tidak diperiksa sama sekali")
+        q.add_argument("--field", default="", help="hanya untuk kolom ini; tanpa ini berlaku untuk semua kolom")
+    q = bo.add_parser("found", help="yang ditemukan, terbaru dulu; isi kiriman tidak pernah dicatat")
+    q.add_argument("site", nargs="?")
+    q.add_argument("--json", action="store_true")
+    q.add_argument("--limit", type=int, choices=range(1, 501), default=100, metavar="1-500")
+    bo.add_parser("_heal")
+    bo.add_parser("_serve")
     q = wf.add_parser("test", help="kirim contoh serangan yang tidak berbahaya ke nginx di Mac ini; tidak pernah sampai ke aplikasinya")
     q.add_argument("name")
     q.add_argument("--json", action="store_true")
@@ -1130,7 +1150,7 @@ HANDLERS = {
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),
     "runtime": runtime,
     "nginx": nginx,
-    "waf": waf_cmd,
+    "waf": lambda a: body_cmd(a) if a.act == "body" else waf_cmd(a),
     "pages": pages_cmd,
     "apache": apache,
     "public": lambda a: {"https": public_https, "auth": public_auth, "emergency": emergency, "check": public_check}.get(a.act, public)(a),

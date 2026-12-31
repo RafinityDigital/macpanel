@@ -151,8 +151,11 @@ def test_the_password_of_the_public_address_comes_along(box):
     box.flag("public-real")
     box.ok("siteclone", "toko", "terbuka")
     box.ok("public", "auth", "toko", "on")
+    box.ok("waf", "body", "allow", "toko", "--page", "/hook/*")
     assert "OK: alamat publik salinan meminta kata sandi" in box.ok("siteclone", "toko", "salinan")
-    asks = json.loads((box.ops / "nginx/guard/guard.json").read_text())["public"]
+    guard = json.loads((box.ops / "nginx/guard/guard.json").read_text())
+    asks, forms = guard["public"], guard["body"]["sites"]
+    assert forms["salinan"] == forms["toko"] == {"allow": [{"rule": 0, "page": "/hook/*", "field": ""}]}, "the same forms are mistaken for an attack in the copy"
     assert {n for n, v in asks.items() if v["auth"]} == {"toko", "salinan"}
     assert (box.ops / "nginx/auth/salinan.htpasswd").read_text() == users.read_text() and not (box.ops / "nginx/auth/terbuka.htpasswd").exists()
 

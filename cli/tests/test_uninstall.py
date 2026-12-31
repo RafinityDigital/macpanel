@@ -304,6 +304,7 @@ def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
         domain="contoh.com",
         workers=["com.lab.x", "com.lab.isolate.toko", "com.lab.preview.toko-b"],
         isolated=True,
+        forms=["/opt/homebrew/var/run/macpanel-inspect"],
         resolvers=["lab"],
         daemons=["com.macminiops.other"],
         leftovers=["a.bak"],
@@ -415,6 +416,33 @@ def test_isolated_sites_are_named_and_leave_nothing(tmp_path):
         p.mkdir(parents=True)
     assert U.execute(app, U.build_plan(app, 2), Rec(), io.StringIO()) == 0
     assert not any(p.exists() for p in left)
+
+
+def test_what_looks_at_forms_goes_with_the_panel(tmp_path):
+    """The program is part of the panel, and its log has addresses of visitors. Carried out to the end in a fake home, also when sites are isolated."""
+    for name, isolated in (("a", False), ("b", True)):
+        env = make_env(tmp_path / name)
+        left = [
+            env.mp / "server/inspect/config.json",
+            env.brew / "var/run/macpanel-inspect/ask.sock",
+            env.brew / "var/log/nginx/macpanel-forms.log",
+            env.brew / "var/log/nginx/macpanel-forms.log.1.gz",
+        ]
+        bait, stays = env.home / "Library/Caches/macpanel-bait", env.brew / "var/log/nginx/macpanel-sites.log"
+        for p in (*left, stays):
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("x")
+        bait.mkdir(parents=True)
+        env.forms, env.isolated = U.detect_extra(env.home, env.mp, env.brew, env.agents, tun=tmp_path / "tun")["forms"], isolated
+        assert len(env.forms) == 4 and "com.macminiops.inspect" in env.agents
+        run = Rec()
+        plan = U.build_plan(env, 1)
+        assert U.execute(env, plan, run, io.StringIO()) == 0
+        assert not any(p.exists() for p in left) and stays.exists() and bait.exists() == isolated
+        assert (False, ["/bin/launchctl", "bootout", "gui/501/com.macminiops.inspect"]) in run.calls and not (env.home / "Library/LaunchAgents/com.macminiops.inspect.plist").exists()
+        paths = [s.get("path", "") for s in plan]
+        assert paths.index(str(env.home / "Library/LaunchAgents/com.macminiops.inspect.plist")) < paths.index(env.forms[0]), "stopped first"
+    assert not [s for s in U.build_plan(make_env(tmp_path / "c"), 3, str(tmp_path / "o")) if "formulir" in s["desc"]]
 
 
 def test_save_agent_refuses_other_files(tmp_path):

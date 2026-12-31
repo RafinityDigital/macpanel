@@ -432,6 +432,7 @@ def site_clone(a):
                 say(f"OK: alamat publik {dst} meminta kata sandi")
         except (waf.Problem, OSError) as e:
             die(f"kata sandi alamat publik situs sumber tidak bisa disalin: {e}")
+        waf.follow_forms(src, dst)
         if isolaterec.owner(d):  # what somebody may have left in that folder came along
             need(lab("isolate", "on", dst), "isolasi situs")
     guard = [what for pat, what in ((r"^\s*auth_basic\s+(?!off)", "kata sandi dasar"), (r"^\s*deny\s+all;", "batas IP")) if re.search(pat, conf, re.MULTILINE)]

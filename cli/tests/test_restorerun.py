@@ -517,3 +517,22 @@ def test_policy_refusal_and_a_broken_checker_are_told_apart(tmp_path, monkeypatc
 def test_help_never_offers_the_key_as_an_argument():
     out = subprocess.run([sys.executable, str(Path(__file__).parents[1] / "macpanel"), "restore", "apply", "--help"], capture_output=True, text=True).stdout
     assert "--key-stdin" in out and "--key " not in out
+
+
+def test_what_was_chosen_for_the_forms_comes_back(monkeypatch):
+    seen = []
+    monkeypatch.setattr(waf, "forms_before", lambda text, name: seen.append((text, name)) or True)
+    monkeypatch.setattr(R.Restore, "restore_conf", lambda self, s: "")
+    monkeypatch.setattr(R, "nginx_test", lambda: subprocess.CompletedProcess([], 0, "", ""))
+    r = R.Restore.__new__(R.Restore)
+    r.st, r.held, r.raw = {}, None, {"guard": "{}", "auth": {}}
+    site = dict(name="toko", kind="proxy", folder="toko", root="", port=3000, php=None, wildcard=False, enabled=True, auth=False)
+    status, notes = REAL_DOMAIN(r, site)
+    assert status == "ok" and seen == [("{}", "toko")] and notes == ["isi formulir di alamat publiknya diperiksa seperti di backup"]
+
+    def full(text, name):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(waf, "forms_before", full)
+    status, notes = REAL_DOMAIN(r, site)
+    assert status == "ok" and "Atur lagi di tab Publik" in notes[0], "the site itself is back"

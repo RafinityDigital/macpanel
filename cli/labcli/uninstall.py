@@ -51,6 +51,7 @@ PANEL_AGENTS = [
     "com.macminiops.doh",
     "com.macminiops.mihomo",
     "com.macminiops.public-domain",
+    "com.macminiops.inspect",
     "com.macminiops.menubar",
 ]
 PROXY_PREFIX = "com.macminiops.proxy."  # one agent per proxy connection (Tor, custom proxy, leftovers of an old version)
@@ -156,6 +157,7 @@ LOG_FILES = {
         "macminiops-doh.log",
         "macminiops-warp-guard.log",
         "macminiops-warp-full.log",
+        "macminiops-inspect.log",
         "macminiops",
     ],
     2: ["9router.log", "colima.log", "mariadb.log", "mysql.log", "uptime-kuma.log", "macminiops-logrotate.log", "macminiops-pg-guard.log"],
@@ -233,6 +235,7 @@ class Env:
         domain="",
         menubar=False,
         isolated=False,
+        forms=(),
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -252,6 +255,7 @@ class Env:
         self.domain = domain  # the domain of the fixed public addresses
         self.menubar = menubar  # ~/Applications/MacPanel.app is ours
         self.isolated = isolated  # sites ran in a box of their own
+        self.forms = list(forms)  # what the program left that looks at the contents of forms (formbox.py)
         self.own_tunnel = own_tunnel  # cloudflared is also used by a tunnel that you made yourself
         self.dns_lock = dns_lock  # locked dnsmasq: {"dir": its folder, "plain": apply.sh arguments without encrypted DNS, empty when it is off}
 
@@ -357,6 +361,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
         "dns_lock": dnslock.removal(doh.get("own", ())),
         "panel_site": panel_conf(mp).exists(),
         "isolated": (mp / "server/isolate").is_dir(),
+        "forms": [str(p) for p in (mp / "server/inspect", brew / "var/run/macpanel-inspect", *sorted((var / "log/nginx").glob("macpanel-forms.log*"))) if p.exists()],
         "menubar": menubar.owner(home / MENUBAR_APP) == "ours",
     }
 
@@ -529,6 +534,11 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
             )
         )
     P.append(step(1, "L1 panel", "rm", "hapus cache proxy npm", path=str(env.home / ".cache/macpanel"), missing_ok=True))
+    if env.forms:  # the program was part of the panel; nginx goes on without it (formset.py)
+        for p in env.forms:
+            P.append(step(1, "L1 panel", "rm", "hapus pemeriksa isi formulir dan catatannya", path=p, missing_ok=True))
+        if not env.isolated:  # else it goes with those sites
+            P.append(step(1, "L1 panel", "rm", "hapus berkas uji isolasi", path=str(env.home / "Library/Caches/macpanel-bait"), missing_ok=True))
     for n in LOG_FILES[1]:
         P.append(step(1, "L1 panel", "rm", f"hapus log {n}", path=str(env.home / "Library/Logs" / n), missing_ok=True))
     if level == 1:

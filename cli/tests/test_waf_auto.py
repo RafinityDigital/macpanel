@@ -4,6 +4,7 @@ import http.client
 import http.server
 import io
 import json
+import re
 import socketserver
 import threading
 import time
@@ -63,6 +64,13 @@ def test_it_is_on_from_the_start_with_twenty_signs(ng):  # noqa: F811
     waf.STATE.write_text(json.dumps({"sites": {"toko": {"mode": "block"}}, "ips": [{"ip": VISITOR}]}))
     s, wrong = waf.read()
     assert s["auto"] == fresh and not wrong, "the file of an older version is not damaged"
+
+
+def test_what_was_found_in_a_form_is_a_reason_too(block, capsys):
+    [x] = block({"ip": VISITOR, "why": "form"})["added"]
+    assert x["why"] == "form" and waf.load()["auto"]["bans"] == [x] and not waf.damaged()
+    waf.status(False)
+    assert re.search(rf"^auto   {re.escape(VISITOR)}  .* form  toko$", capsys.readouterr().out, re.M)
 
 
 def test_a_block_says_until_when_and_why(ng, block):  # noqa: F811
