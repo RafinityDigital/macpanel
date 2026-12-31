@@ -7,8 +7,8 @@ import shutil
 import time
 from pathlib import Path
 
-from labcli import isolaterec, launchd
-from labcli.core import HOME, LABBIN, die
+from labcli import core, isolaterec, launchd
+from labcli.core import HOME, die
 
 SOURCE = Path(__file__).with_name(launchd.RUNNER)
 RUNNER = HOME / ".config/macminiops" / launchd.RUNNER
@@ -56,7 +56,7 @@ def box(p):
         site = isolaterec.owner(p.get("WorkingDirectory") or "/") if p.get("LabType") != "url" else None
     except isolaterec.Damaged:
         die(isolaterec.DAMAGED)
-    return [LABBIN, *launchd.BOX, site] if site else []
+    return [core.LABBIN, *launchd.BOX, site] if site else []
 
 
 def read(kind, name):

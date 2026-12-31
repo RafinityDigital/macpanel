@@ -223,7 +223,7 @@ def test_the_proof_refuses_a_box_that_does_not_hold(top, broken):
 @pytest.mark.parametrize(
     "gone, trial",
     [
-        ("file-read* (subpath", False),  # the private files of the owner
+        (') file-read* (subpath "', False),  # the private files of the owner
         ("(deny file-write* (with", False),
         ("(deny file-write* (with", True),
         ('network-outbound (remote ip "localhost:*")', False),
@@ -234,7 +234,7 @@ def test_the_proof_refuses_a_box_that_does_not_hold(top, broken):
 def test_the_proof_notices_a_rule_that_is_gone(top, gone, trial):
     """What a new version of macOS could do: accept the rules, and leave one out."""
     lines = rules(trial=trial).splitlines()
-    left = [x for x in lines if gone not in x or x.startswith("(allow file-read* (subpath")]
+    left = [x for x in lines if gone not in x]
     assert len(left) == len(lines) - 1
     with pytest.raises(boxkit.Unproven):
         isolatebox.prove(site(), "\n".join(left), trial)

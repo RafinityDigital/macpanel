@@ -6,10 +6,10 @@ Knows the record only, not the commands of isolate.py: deploy.py stands below th
 
 from pathlib import Path
 
-from labcli import boxbuild, isolatebox
+from labcli import boxbuild, core, isolatebox
 from labcli import isolaterec as rec
 from labcli.boxkit import Unproven
-from labcli.core import LABBIN, die, sh
+from labcli.core import die, sh
 
 
 def guarded(d, argv, env, files=()):
@@ -33,6 +33,6 @@ def restart_php(d):
     name = rec.owner(d)
     if not name:
         return None
-    r = sh([LABBIN, "isolate", "_php", name])
+    r = sh([core.LABBIN, "isolate", "_php", name])
     print((r.stdout + r.stderr).strip(), flush=True)
     return r.returncode == 0
