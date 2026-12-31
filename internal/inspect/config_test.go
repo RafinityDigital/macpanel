@@ -67,6 +67,18 @@ func TestSettingsThatDoNotFitAreRefused(t *testing.T) {
 	}
 }
 
+func TestAStarInAFieldIsANumber(t *testing.T) {
+	for name, want := range map[string]bool{
+		"isi": true, "json.baris.*.catatan": true, "baris[*][isi]": true, "a.*.*.b": true, "a[*][*]": true, "*": true,
+		"is*": false, "*isi": false, "json.*x.a": false, "a.**.b": false, "a b": false, "a.*.b c": false,
+	} {
+		x := exception{Rule: 941100, Page: "/x", Field: name}
+		if got := x.wrong() == ""; got != want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
 func TestAPageIsExactOrABeginning(t *testing.T) {
 	s := site{Allow: []exception{{Rule: 941100, Page: "/tulisan/simpan"}, {Rule: 942100, Page: "/hook/*"}, {Rule: 0, Page: "/hook/github"}}}
 	for target, want := range map[string]string{

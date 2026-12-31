@@ -1479,7 +1479,7 @@ Pengaturannya ada di tab **Publik** tiap situs, kartu **Isi formulir**. Ringkasa
 
 **Pindah ke Blokir.** Formulir yang wajar pun bisa mirip serangan, misalnya editor tulisan yang mengirim HTML. Karena itu, lihat dulu **Siap memakai Blokir?** di kartu itu:
 
-1. Di **Yang ditemukan** ada satu baris untuk tiap halaman, kolom, dan jenis temuan. Isi yang dikirim pengunjung tidak pernah dicatat, hanya nama kolomnya.
+1. Di **Yang ditemukan** ada satu baris untuk tiap halaman, kolom, dan jenis temuan. Isi yang dikirim pengunjung tidak pernah dicatat, hanya nama kolomnya. Tanda `*` berarti nomor atau kode yang berganti-ganti, misalnya nomor baris saat mengimpor data.
 2. Bila sebuah baris memang dari situs Anda, tekan **Izinkan**. Pilih **Temuan ini saja**, atau **Semua isi halaman ini** untuk halaman yang tidak perlu diperiksa sama sekali. Yang sudah diizinkan ada di **Yang Anda izinkan**, dan **Periksa lagi** membatalkannya.
 3. Tunggu sampai sudah diperiksa 7 hari dan tidak ada lagi yang akan ditolak, lalu tekan **Ubah ke Blokir**.
 
@@ -1503,7 +1503,8 @@ Alamat yang menyerang situs publik diblokir sendiri selama 1 jam, atau 24 jam bi
 - **Batasnya** 20 tanda serangan dalam 5 menit. Pilih 10 bila ingin lebih ketat, atau 50 bila lebih longgar.
 - **Yang dihitung**: serangan yang dikenali aturan, isi formulir yang mirip serangan, login yang gagal, dan halaman yang tidak ada atau yang Anda tutup. Halaman yang sama dihitung sekali, kecuali login. Gambar dan berkas gaya yang hilang tidak dihitung, begitu juga mesin pencari yang membuka halaman lama.
 - **Isi formulir** dihitung dalam pilihan **Catat saja** dan **Blokir**. Supaya orang yang menulis artikel tidak ikut diblokir:
-  - Temuan yang sama di kolom yang sama dihitung sekali dalam 5 menit, dan satu kolom di satu halaman menyumbang paling banyak setengah dari batas.
+  - Yang dihitung adalah macam temuannya, bukan jumlah kirimannya. Orang yang menulis mengulang temuan yang sama, sedangkan alat serang terus mencoba yang lain.
+  - Alamat diblokir bila mengirim 15 macam temuan dalam 90 detik, apa pun batas yang dipilih. Bila ada tanda lain, formulir mengisi paling banyak setengah dari batas.
   - Yang sudah Anda izinkan tidak dihitung.
   - Temuan yang sama dari sedikitnya 3 pengunjung pada 2 hari yang berbeda, yang tidak melakukan hal mencurigakan lain, ditandai **Kemungkinan isi biasa** dan tidak dihitung lagi. Tanda ini tidak membuka apa pun: kirimannya tetap dicatat, dan tetap ditolak dalam pilihan **Blokir** sampai Anda mengizinkannya.
 - **Yang tidak pernah diblokir otomatis**: kunjungan lewat alamat `.lab` atau Tailscale, dan alamat yang Anda pilih **selalu diizinkan**.
@@ -1553,7 +1554,7 @@ Tab **Riwayat** mencatat siapa yang diblokir otomatis dan siapa yang mengubah se
 Di tab **Per situs**, tekan **Uji**. Mac ini mengirim satu contoh tiap serangan ke situsnya sendiri, lalu menampilkan mana yang ditolak, hanya dicatat, atau lolos. Contohnya tidak berbahaya, tidak sampai ke aplikasi, dan tidak masuk statistik. Bila hanya dicatat, tombol **Ubah ke Blokir** ada di situ juga.
 
 ### Batas WAF
-Yang diperiksa hanya alamat halaman dan nama browser. Isi formulir tidak dibaca. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
+Aturan di **Per situs** hanya melihat alamat halaman dan nama browser, dan isi formulir hanya diperiksa di alamat publik. WAF menahan bot dan serangan sembarangan, bukan pengganti aplikasi yang aman.
 
 ## Log aktivitas
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.

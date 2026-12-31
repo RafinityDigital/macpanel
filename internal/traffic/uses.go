@@ -28,11 +28,13 @@ var indexRE = regexp.MustCompile(`(^|[.\[])[0-9]+($|[.\]])`)
 // spot is one field of one form.
 type spot struct{ site, page, field string }
 
-func spotOf(site, url, field string) spot {
+func spotOf(site, url, field string) spot { return spot{site, bodyPage(url), everyRow(field)} }
+
+func everyRow(field string) string {
 	for range 2 { // neighbors share a dot
 		field = indexRE.ReplaceAllString(field, "$1*$2")
 	}
-	return spot{site, bodyPage(url), field}
+	return field
 }
 
 type use struct {

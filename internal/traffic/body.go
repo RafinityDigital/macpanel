@@ -52,7 +52,8 @@ var (
 	maskedRE    = regexp.MustCompile(`/[^/]*(?:\*\*\*|\[disamarkan\])[^/]*`) // a part of the address that was a key
 )
 
-// bodyAllow: what is not checked any more. Rule 0 = nothing on that page is; Field "" = every field; a Page that ends with * = everything that begins like it.
+// bodyAllow: what is not checked any more. Rule 0 = nothing on that page is; Field "" = every field; a Page that ends with * = everything that begins like it;
+// a * in a Field = every number (everyRow).
 type bodyAllow struct {
 	Rule  int    `json:"rule"`
 	Page  string `json:"page"`
@@ -60,13 +61,22 @@ type bodyAllow struct {
 }
 
 func (x bodyAllow) covers(rule int, page, field string) bool {
-	if x.Rule != 0 && x.Rule != rule || x.Field != "" && x.Field != field {
+	if x.Rule != 0 && x.Rule != rule || x.Field != "" && x.Field != field && x.Field != everyRow(field) {
 		return false
 	}
 	if begin, ok := strings.CutSuffix(x.Page, "*"); ok {
 		return strings.HasPrefix(page, begin)
 	}
 	return x.Page == page
+}
+
+var starRE = regexp.MustCompile(`(^|[.\[])\*($|[.\]])`)
+
+func bodyFieldOK(field string) bool {
+	for range 2 {
+		field = starRE.ReplaceAllString(field, "${1}0${2}")
+	}
+	return bodyFieldRE.MatchString(field)
 }
 
 func bodyPageOK(page string) bool {
@@ -145,7 +155,7 @@ func readBody(a *core.App) (bodyStatus, bool) {
 			x.Profile = "common"
 		}
 		x.Allow = slices.DeleteFunc(whole(x.Allow), func(y bodyAllow) bool {
-			return y.Rule < 0 || !bodyPageOK(y.Page) || y.Field != "" && !bodyFieldRE.MatchString(y.Field)
+			return y.Rule < 0 || !bodyPageOK(y.Page) || y.Field != "" && !bodyFieldOK(y.Field)
 		})
 	}
 	return s, true
@@ -290,7 +300,7 @@ func groupBody(rows []bodyRow, allow []bodyAllow) (out []bodyGroup, skipped body
 		}
 		for f, rules := range fields {
 			for _, r := range rules {
-				k := key{page, f, kindOf(r.K)}
+				k := key{page, everyRow(f), kindOf(r.K)}
 				in[k] = append(in[k], r.ID)
 			}
 		}

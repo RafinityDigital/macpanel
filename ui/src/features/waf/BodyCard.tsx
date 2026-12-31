@@ -137,6 +137,7 @@ function Found({ found, more, busy, onAllow }: { found: BodyFound[]; more: boole
             </div>
           )}
           <Pager lv={lv} />
+          {found.some((x) => `${x.page}${x.field}`.includes("*")) && <p className="small muted">{t("body.found.star")}</p>}
           {found.some((x) => x.usual) && <p className="small muted">{t("body.found.usual")}</p>}
           {found.some((x) => x.result === "low") && <p className="small muted">{t("body.found.low")}</p>}
         </>

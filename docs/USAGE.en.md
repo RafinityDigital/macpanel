@@ -1479,7 +1479,7 @@ The setting is on the **Public** tab of each site, on the **Form contents** card
 
 **Changing to Block.** An ordinary form can look like an attack too, for example a text editor that sends HTML. So look at **Ready for Block?** on that card first:
 
-1. **What was found** has one row for each page, field and kind of finding. What visitors send is never recorded, only the name of the field.
+1. **What was found** has one row for each page, field and kind of finding. What visitors send is never recorded, only the name of the field. A `*` stands for a number or a code that changes, such as the number of a row in an import.
 2. When a row really comes from your site, press **Allow**. Choose **Only this finding**, or **Everything on this page** for a page that does not need to be checked at all. What you allowed is under **What you allow**, and **Check again** takes it back.
 3. Wait until it has been checked for 7 days and nothing would be refused any more, then press **Change to Block**.
 
@@ -1503,7 +1503,8 @@ An address that attacks a public site is blocked for 1 hour, or for 24 hours if 
 - **The limit** is 20 signs of an attack in 5 minutes. Choose 10 to be stricter, or 50 to be looser.
 - **What counts**: attacks that the rules recognize, form contents that look like an attack, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
 - **Form contents** count in **Log only** and in **Block**. So that somebody who writes an article is not blocked:
-  - The same finding in the same field counts once in 5 minutes, and one field on one page gives at most half of the limit.
+  - What counts is how many different findings there are, not how many requests. Somebody who writes repeats the same findings, while an attack tool keeps trying something else.
+  - An address is blocked when it sends 15 different findings in 90 seconds, whatever limit is chosen. Next to other signs, forms make up at most half of the limit.
   - What you allowed does not count.
   - The same finding from at least 3 visitors on 2 different days, who did nothing else that is suspicious, is marked **Probably ordinary** and no longer counts. This mark opens nothing: the input is still logged, and still refused in **Block** until you allow it.
 - **Never blocked automatically**: visits through a `.lab` address or Tailscale, and the addresses that you **always allow**.
@@ -1553,7 +1554,7 @@ The **History** tab records who was blocked automatically and who changed someth
 On the **Per site** tab, press **Test**. This Mac sends one example of every attack to its own site, then shows which were refused, only logged, or got through. The examples are harmless, do not reach the app, and are left out of the statistics. When they are only logged, the button **Change to Block** is right there.
 
 ### What the WAF does not do
-Only the page address and the browser name are checked. What is sent in forms is not read. The WAF stops bots and careless attacks; it does not replace a secure app.
+The rules under **Per site** only look at the page address and the browser name, and form contents are only checked at public addresses. The WAF stops bots and careless attacks; it does not replace a secure app.
 
 ## Activity log
 The **Activity** menu records every action: who, what, when, and from which IP. Records are cryptographically linked so that silent changes or deletions can be detected.

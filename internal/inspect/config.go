@@ -32,6 +32,7 @@ type site struct {
 }
 
 // exception is something the owner allowed: a rule that does not look at one field, or at anything, on one page. It has no text of a rule and never becomes one.
+// A * in the name of a field stands for a number, as in json.rows.*.text and rows[*][text]: every row of an import is the same field to the owner.
 type exception struct {
 	Rule  int    `json:"rule"`
 	Page  string `json:"page"`
@@ -41,7 +42,16 @@ type exception struct {
 var (
 	siteRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$`) // core.SiteRE
 	pageRE = regexp.MustCompile(`^/[^\x00-\x1f\x7f?*]{0,199}\*?$`)
+	starRE = regexp.MustCompile(`(^|[.\[])\*($|[.\]])`)
 )
+
+// isField: a name as the log has them, or one with a * in the place of a number.
+func isField(s string) bool {
+	for range 2 { // neighbors share a dot
+		s = starRE.ReplaceAllString(s, "${1}0${2}")
+	}
+	return nameRE.MatchString(s)
+}
 
 // readConfig reads and checks the settings. The error names the place, for the status.
 func readConfig(path string) (config, []byte, error) {
@@ -100,7 +110,7 @@ func (x exception) wrong() string {
 		return "rule"
 	case !pageRE.MatchString(x.Page):
 		return "page"
-	case x.Field != "" && (x.Rule == allRules || !nameRE.MatchString(x.Field)):
+	case x.Field != "" && (x.Rule == allRules || !isField(x.Field)):
 		return "field"
 	}
 	return ""
@@ -121,8 +131,12 @@ func (x exception) apply(tx transaction) {
 		tx.RemoveRuleByID(x.Rule)
 		return
 	}
+	var all *regexp.Regexp // the engine compares names without regard to capitals, with and without this
+	if strings.Contains(x.Field, "*") {
+		all = regexp.MustCompile(`(?i)^` + strings.ReplaceAll(regexp.QuoteMeta(x.Field), `\*`, `[0-9]+`) + `$`)
+	}
 	for _, v := range named {
-		tx.RemoveRuleTargetByID(x.Rule, v, x.Field, nil)
+		tx.RemoveRuleTargetByID(x.Rule, v, x.Field, all)
 	}
 	tx.RemoveRuleTargetByID(x.Rule, variables.RequestBody, "", nil)
 }

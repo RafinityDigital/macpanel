@@ -92,6 +92,23 @@ func TestWhatIsAllowedNoLongerCounts(t *testing.T) {
 	}
 }
 
+// An import sends the same field once for every row. That is one row in the list, and one thing to allow.
+func TestEveryRowOfAnImportIsOneField(t *testing.T) {
+	rows := []string{
+		found("would", "/impor", 1, 5, rule{941100, "xss", 5, []string{"json.baris.0.catatan", "json.baris.1.catatan"}}),
+		found("would", "/impor", 2, 5, rule{941100, "xss", 5, []string{"json.baris.17.catatan"}}),
+	}
+	if g, _, _ := traffic.GroupBody(rows, `[]`); lines(g) != "would /impor json.baris.*.catatan [xss] [941100] n=2 last=2 /impor" {
+		t.Error(lines(g))
+	}
+	if g, _, _ := traffic.GroupBody(rows, `[{"rule":941100,"page":"/impor","field":"json.baris.*.catatan"}]`); len(g) != 0 {
+		t.Error(lines(g))
+	}
+	if g, _, _ := traffic.GroupBody(rows, `[{"rule":941100,"page":"/impor","field":"json.baris.*.nama"}]`); len(g) != 1 {
+		t.Error(lines(g))
+	}
+}
+
 func TestAPageIsShownWithoutWhatIsPrivate(t *testing.T) {
 	for in, want := range map[string][2]string{
 		"/":                                    {"/", "/"},

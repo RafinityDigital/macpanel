@@ -35,6 +35,7 @@ const body: Record<string, string> = {
   "body.found.help": "Satu baris untuk tiap halaman dan kolom. Isi yang dikirim pengunjung tidak pernah dicatat, jadi tidak bisa dilihat di sini.",
   "body.found.zero": "Belum ada yang mirip serangan",
   "body.found.low": "Tetap diterima: tandanya terlalu lemah, jadi kiriman seperti itu juga lolos dalam mode Blokir.",
+  "body.found.star": "Tanda * berarti nomor atau kode yang berganti-ganti, misalnya nomor tulisan atau nomor baris.",
   "body.usual": "Kemungkinan isi biasa",
   "body.found.usual": "Kemungkinan isi biasa: dikirim sedikitnya 3 pengunjung pada hari yang berbeda, tanpa hal lain yang mencurigakan. Tidak dihitung untuk blokir otomatis, tetapi tetap ditolak dalam mode Blokir sampai Anda mengizinkannya.",
   "body.found.more": "Hanya 5.000 catatan terbaru yang dihitung.",

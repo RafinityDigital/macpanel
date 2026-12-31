@@ -99,7 +99,7 @@ func bodyEntry(w http.ResponseWriter, rule *int, page, field string) (bodyAllow,
 		core.WriteError(w, 400, "rule: nomor aturan, atau 0 untuk seluruh isi halaman")
 	case !bodyPageOK(page):
 		core.WriteError(w, 400, "alamat halaman diawali / dan tanpa tanda tanya; tanda * hanya boleh di akhir")
-	case field != "" && !bodyFieldRE.MatchString(field):
+	case field != "" && !bodyFieldOK(field):
 		core.WriteError(w, 400, "nama kolom: paling banyak 60 huruf, angka, atau tanda _ . - [ ]")
 	default:
 		return bodyAllow{*rule, page, field}, true

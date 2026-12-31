@@ -179,6 +179,14 @@ def test_only_a_plain_page_rule_and_field_are_taken(ng, argv):
     assert kept(ng) == {} and not ng.sent
 
 
+def test_a_field_can_be_allowed_for_every_row(ng):
+    for field in ("json.baris.*.catatan", "baris[*][isi]", "a.*.*.b", "*"):
+        assert formset.allowed({"rule": 941100, "page": "/impor", "field": field})["field"] == field
+    for field in ("is*", "*isi", "json.*x.a", "a.**.b", "a.*.b c"):
+        with pytest.raises(ValueError, match="kolom"):
+            formset.allowed({"rule": 941100, "page": "/impor", "field": field})
+
+
 def test_a_page_with_a_key_in_it_is_allowed_for_every_key(ng):
     """The log says *** for the key, and the panel offers what the log says."""
     body("allow", "toko", "--page", "/reset/***/simpan")

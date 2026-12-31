@@ -34,7 +34,12 @@ const (
 	maxSignURL   = 300      // bytes of one page in memory: masking has to see more than what is shown
 	maxSignPath  = 160      // bytes of one page in the history
 	maxShown     = 20       // signs in the history
-	maxFormRules = 50
+	maxFormRules = 100
+
+	// Forms alone block an address when it sends this many different findings in so short a time. An editor that saves an article full of code by itself, a forum
+	// with code in every answer, and an import of such articles all stay below it; TestCountARecord measures that again.
+	formBurst  = 15
+	formWindow = 90 // seconds
 )
 
 type sign struct {
@@ -50,6 +55,7 @@ type suspect struct {
 	key, cc string
 	signs   []sign // the oldest first
 	due     bool   // over the limit: what was counted stays as it was
+	mixed   int64  // when findings in more than one field were last seen
 }
 
 type counter struct {
@@ -151,7 +157,7 @@ func (c *counter) put(key, cc string, x sign, now int64) {
 	if ccRE.MatchString(cc) {
 		s.cc = cc
 	}
-	if len(s.signs) >= c.limit && !s.due { // no room in the list before; there may be now
+	if !s.due && c.full(s) { // no room in the list before; there may be now
 		c.promote(s)
 		return
 	}
@@ -175,13 +181,29 @@ func (c *counter) put(key, cc string, x sign, now int64) {
 	c.total++
 	c.bytes += len(x.Path)
 	c.order.MoveToBack(el)
-	if len(s.signs) >= c.limit && !s.due {
+	if !s.due && c.full(s) {
 		c.promote(s)
 	}
 	for c.total > maxSigns || len(c.by) > maxSuspects {
 		c.remove(c.order.Front())
 		c.lost = now
 	}
+}
+
+// full: this address has to be blocked. Next to other signs, forms make up no more than half of the limit.
+func (c *counter) full(s *suspect) bool {
+	var at [formBurst]int64 // when the last ones were
+	forms := 0
+	for _, x := range s.signs {
+		if x.form == nil {
+			continue
+		}
+		at[forms%formBurst] = x.T
+		if forms++; forms >= formBurst && x.T-at[forms%formBurst] < formWindow {
+			return true
+		}
+	}
+	return len(s.signs)-forms+min(forms, c.limit/2) >= c.limit
 }
 
 // formSign: what the rules found in one field of one form.
@@ -191,11 +213,13 @@ type formSign struct {
 	kind  string // the one that weighs most
 	kinds []string
 	rules []int
+	met   []int // in the whole request
 }
 
 // form counts a request whose contents look like an attack. allow: what the owner allows on that site. The difference between an attacker and somebody who writes
-// an article is not one finding but the pattern: the first tries many pages, fields and kinds, the second repeats the same in one field. So a page, a field and
-// the rules that it met are one sign together, one field gives no more than half of the limit, and what ordinary visitors send there as well is none.
+// an article is not one finding but the pattern: the first keeps trying something else, the second repeats himself, on however many pages and in however many
+// fields. So only a request that meets a rule which this visitor did not meet in the last five minutes is a sign, and what ordinary visitors send there as well
+// is none.
 func (c *counter) form(x *bodyRow, allow []bodyAllow, now int64, banned func(string) bool) {
 	at, key := min(x.T, now), stranger(x.IP)
 	if x.V != "would" && x.V != "block" || at < now-signLate || key == "" {
@@ -222,8 +246,13 @@ func (c *counter) form(x *bodyRow, allow []bodyAllow, now int64, banned func(str
 	}
 	odd := func(f *formSign) bool { return !c.uses.usual(f.spot, f.kinds) }
 	open := slices.DeleteFunc(slices.Clone(all), func(f *formSign) bool { return !odd(f) })
+	mixed := len(open) > 1 || len(open) == 1 && slices.ContainsFunc(s.signs, func(y sign) bool { return y.form != nil && y.form.spot != open[0].spot })
+	if mixed {
+		s.mixed = at
+		c.uses.doubt(key, nil)
+	}
 	for _, f := range all {
-		if len(open) > 1 || len(open) == 1 && open[0] != f { // something else is wrong with this request
+		if s.mixed > at-signWindow || len(open) == 1 && open[0] != f { // something else is wrong with this request, or was before
 			continue
 		}
 		for _, k := range f.kinds {
@@ -232,32 +261,41 @@ func (c *counter) form(x *bodyRow, allow []bodyAllow, now int64, banned func(str
 			}
 		}
 	}
-	if len(open) > 1 {
-		c.uses.doubt(key, nil)
+	open = slices.DeleteFunc(open, func(f *formSign) bool { return !odd(f) }) // this visitor may have been the one who was still missing
+	known, met := map[int]bool{}, []int{}
+	for _, z := range s.signs {
+		if z.form != nil {
+			for _, id := range z.form.met {
+				known[id] = true
+			}
+		}
 	}
 	for _, f := range open {
+		met = append(met, f.rules...)
+	}
+	slices.Sort(met)
+	met = slices.Compact(met)
+	for _, f := range open {
+		if !slices.ContainsFunc(f.rules, func(id int) bool { return !known[id] }) {
+			continue
+		}
+		f.met = met[:min(len(met), maxFormRules)]
 		y := sign{T: at, Site: x.Site, What: core.SignForm, Path: x.U, req: c.number(x.ID), form: f, page: maphash.String(c.seed, fmt.Sprint("\x00", f.spot, f.rules))}
 		if x.V == "block" {
 			y.Status = http.StatusForbidden
 		}
-		same, there := false, 0
-		for _, z := range s.signs {
-			same = same || z.page == y.page
-			if z.form != nil && z.form.spot == f.spot {
-				there++
-			}
+		c.put(key, "", y, now)
+		if el := c.by[key]; mixed && el != nil { // it may be new
+			el.Value.(*suspect).mixed = at
 		}
-		if odd(f) && !same && there < c.limit/2 {
-			c.put(key, "", y, now)
-			return
-		}
+		return
 	}
 }
 
 func signIn(x *bodyRow, name string, rules []bodyRule) *formSign {
 	f, most := &formSign{spot: spotOf(x.Site, x.U, name), name: name}, map[string]int{}
 	for _, r := range rules {
-		if len(f.rules) < maxFormRules && !slices.Contains(f.rules, r.ID) {
+		if r.S > 0 && len(f.rules) < maxFormRules && !slices.Contains(f.rules, r.ID) {
 			f.rules = append(f.rules, r.ID)
 		}
 		k := kindOf(r.K)
@@ -407,7 +445,7 @@ func (c *counter) purge(pick func(sign) bool) {
 	}
 	c.due = slices.DeleteFunc(c.due, func(s *suspect) bool {
 		s.signs = slices.DeleteFunc(s.signs, pick) // one that is no longer in order
-		s.due = len(s.signs) >= c.limit
+		s.due = c.full(s)
 		return !s.due
 	})
 }

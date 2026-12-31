@@ -20,6 +20,7 @@ RUN = Path("/opt/homebrew/var/run/macpanel-inspect")  # a socket path has room f
 SOCKETS = ("log.sock", "ask.sock", "status.sock")
 LOOK = "/.macpanel-form"  # the address of the copy, only for nginx itself
 FIELD = re.compile(r"[A-Za-z0-9_.\[\]-]{1,60}")
+STAR = re.compile(r"(?<![^.\[])\*(?![^.\]])")  # for every number, as in json.rows.*.text and rows[*][text]
 PAGE = re.compile(r"/[A-Za-z0-9._~!$&()+,=:@%/-]{0,199}\*?")
 RULES = (range(200_000, 200_100), range(911_000, 949_000))  # as in internal/inspect/config.go: it refuses all its settings for one other number
 KEY = re.compile(r'geo \$mp_key \{ ranges; default "([0-9a-f]{32})"; \}')
@@ -38,7 +39,7 @@ def allowed(x):
         raise ValueError("alamat halaman diawali /, tanpa tanda tanya, dan * hanya boleh di akhir, misalnya /tulisan/simpan atau /hook/*")
     if rule and not any(rule in r for r in RULES):
         raise ValueError("nomor aturan tidak dikenal. Pakai nomor yang ada di temuan, misalnya 941100")
-    if field and not FIELD.fullmatch(field):
+    if field and not FIELD.fullmatch(STAR.sub("0", field)):
         raise ValueError("nama kolom tidak valid. Pakai nama yang ada di temuan, misalnya isi")
     if field and not rule:
         raise ValueError("sebutkan --rule bila memakai --field")

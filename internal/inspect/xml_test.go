@@ -40,6 +40,12 @@ func TestTheTextOfXMLRPCIsLookedAt(t *testing.T) {
 	}
 }
 
+func TestTheAttributesOfXMLAreLookedAt(t *testing.T) {
+	if v := post(t, "plain", "/x", "text/xml", `<a><b c="`+sampleFile+`">x</b></a>`); !v.refuse() {
+		t.Errorf("%+v", v)
+	}
+}
+
 func TestEveryShapeInTheRulesIsKnown(t *testing.T) {
 	b, err := files.ReadFile("rules/before.conf")
 	if err != nil {

@@ -98,6 +98,17 @@ it("Allow says exactly what is no longer checked, and sends one entry for each r
   await waitFor(() => expect(posts).toEqual([["/api/sites/toko/waf/body/allow", { rule: 0, page: "/tulisan/*", field: "" }]]));
 });
 
+it("one press allows a field in every row, and says what the star is", async () => {
+  await show(site({}, { found: [found({ page: "/impor", allow: "/impor", field: "json.baris.*.catatan", rules: [941100] })] }));
+  expect(text()).toContain("Tanda * berarti nomor");
+  press(/^Izinkan/);
+  fireEvent.click((await dialog()).getByRole("button", { name: "Izinkan" }));
+  await waitFor(() => expect(posts).toEqual([["/api/sites/toko/waf/body/allow", { rule: 941100, page: "/impor", field: "json.baris.*.catatan" }]]));
+  cleanup();
+  await show(site({}, { found: [found({ page: "/kontak", allow: "/kontak" })] }));
+  expect(text()).not.toContain("Tanda *");
+});
+
 it("a field without a usable name is allowed on the whole page, the whole site only for one finding, and an odd page not at all", async () => {
   await show(site({}, { found: [found({ page: "/*", allow: "/*", field: "?" })] }));
   press(/^Izinkan/);

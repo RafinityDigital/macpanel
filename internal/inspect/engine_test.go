@@ -366,6 +366,30 @@ func TestAnExceptionIsForOneFieldOfOneRule(t *testing.T) {
 	}
 }
 
+// What the owner allows in one row of an import holds for every row, and for nothing else.
+func TestAnExceptionForEveryRow(t *testing.T) {
+	x := exception{Rule: 942001, Page: "/x", Field: "baris[*][isi]"}
+	if x.wrong() != "" {
+		t.Fatal(x.wrong())
+	}
+	part := func(names ...string) string {
+		out := []string{}
+		for _, n := range names {
+			out = append(out, url.QueryEscape(n)+"="+marker)
+		}
+		return strings.Join(out, "&")
+	}
+	if v := post(t, "common", "/x", form, part("baris[0][isi]", "baris[17][isi]"), x); slices.Contains(v.ids(), 942001) {
+		t.Errorf("%+v", v)
+	}
+	other := []string{"baris[0][judul]", "baris[a][isi]", "xbaris[0][isi]", "baris[0][isi]x"}
+	v := post(t, "common", "/x", form, part(append(other, "baris[1][isi]")...), x)
+	i := slices.Index(v.ids(), 942001)
+	if slices.Sort(other); i < 0 || !reflect.DeepEqual(v.hits[i].Fields, other) {
+		t.Errorf("%+v", v)
+	}
+}
+
 // The counter of the panel compares names from one request to the next, so the same request has to give the same ones.
 func TestTheNamesAreTheSameEveryTime(t *testing.T) {
 	var body []string

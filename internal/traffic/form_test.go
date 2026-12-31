@@ -78,7 +78,7 @@ func TestWhichFormIsASign(t *testing.T) {
 	}
 }
 
-func TestTheSameFindingInAFieldCountsOnce(t *testing.T) {
+func TestOnlyANewKindOfFindingIsASign(t *testing.T) {
 	const ip = "203.0.113.7"
 	c := counterOf(20)
 	step := func(want int, what string, r *bodyRow) {
@@ -89,17 +89,20 @@ func TestTheSameFindingInAFieldCountsOnce(t *testing.T) {
 	}
 	step(1, "the first", sent(ip, "/a", testNow-200, met("isi", "xss", 941100, 941160)...))
 	step(1, "again", sent(ip, "/a", testNow-199, met("isi", "xss", 941160, 941100)...))
-	step(2, "other rules", sent(ip, "/a", testNow-198, met("isi", "xss", 941100)...))
-	step(3, "another field", sent(ip, "/a", testNow-197, met("judul", "xss", 941100)...))
-	step(4, "another page", sent(ip, "/b", testNow-196, met("isi", "xss", 941100)...))
-	step(5, "two new fields in one request are one sign", sent(ip, "/c", testNow-195, append(met("isi", "xss", 941100), met("judul", "xss", 941100)...)...))
-	step(6, "the same form again: its other field", sent(ip, "/c", testNow-195, append(met("isi", "xss", 941100), met("judul", "xss", 941100)...)...))
-	step(6, "and again", sent(ip, "/c", testNow-194, append(met("isi", "xss", 941100), met("judul", "xss", 941100)...)...))
-	step(7, "the first number", sent(ip, "/impor/17", testNow-194, met("baris[0][teks]", "xss", 941100)...))
-	step(7, "a number is not another page or field", sent(ip, "/impor/18", testNow-193, met("baris[1][teks]", "xss", 941100)...))
-	step(7, "nor in a name with dots", sent(ip, "/impor/18", testNow-193, met("baris[2][teks]", "xss", 941100)...))
+	step(1, "one of the two", sent(ip, "/a", testNow-198, met("isi", "xss", 941100)...))
+	step(1, "in another field", sent(ip, "/a", testNow-197, met("judul", "xss", 941100)...))
+	step(1, "on another page", sent(ip, "/b", testNow-196, met("isi", "xss", 941100)...))
+	step(2, "two new ones in one request are one sign", sent(ip, "/c", testNow-195, append(met("isi", "xss", 941110), met("judul", "sqli", 942100)...)...))
+	step(2, "and both are known then", sent(ip, "/c", testNow-194, met("judul", "sqli", 942100)...))
+	step(3, "a new one next to known ones", sent(ip, "/c", testNow-193, met("isi", "xss", 941100, 941110, 941120)...))
+	none := met("isi", "xss", 941100, 941130)
+	none[1].S = 0
+	step(3, "a rule that weighs nothing", sent(ip, "/c", testNow-192, none...))
+	if x := c.by[ip].Value.(*suspect).signs[1].form; x.name != "isi" || fmt.Sprint(x.rules, x.met) != "[941110] [941110 942100]" {
+		t.Errorf("%+v", x)
+	}
 	c.form(sent(ip, "/a", testNow+101, met("isi", "xss", 941100, 941160)...), nil, testNow+101, nobody)
-	if n := c.signsOf(ip); n != 7 { // the first one is more than five minutes old now
+	if n := c.signsOf(ip); n != 3 { // the first one is more than five minutes old, but 941160 was only in that one
 		t.Errorf("after five minutes: %d", n)
 	}
 
@@ -121,56 +124,83 @@ func TestTheSameFindingInAFieldCountsOnce(t *testing.T) {
 	}
 }
 
-// Somebody writes an article in an editor that saves it by itself. The worst case: each time it meets another set of rules.
-func TestWritingOneArticleBlocksNobody(t *testing.T) {
+// Somebody writes articles in an editor that saves by itself: many pages, fields and requests, and the same dozen of findings in all of them. Then somebody
+// whose articles meet a new rule every seven seconds, for as long as he writes.
+func TestWritingArticlesBlocksNobody(t *testing.T) {
 	for _, limit := range core.GuardLimits {
-		for _, every := range []int64{1, 5, 30} {
-			c := counterOf(limit)
-			for i := int64(0); i < 300; i += every {
-				at := testNow + i
-				c.form(sent("203.0.113.7", "/tulisan/12/simpan", at, met("isi", "xss", 941000+int(i), 941500)...), nil, at, nobody)
-			}
-			if got, n := over(c), c.signsOf("203.0.113.7"); got != "" || n > limit/2 || every == 1 && n != limit/2 {
-				t.Errorf("limit %d, saved every %d seconds: %d signs, blocked %q", limit, every, n, got)
+		c := counterOf(limit)
+		for i := range 3000 {
+			at, ids := testNow+int64(i/5), []int{941100 + i%12, 941100 + i/7%12, 941100 + i/3%12}
+			c.form(sent("203.0.113.7", fmt.Sprint("/tulisan/", string(rune('a'+i%26)), "/simpan"), at, met(fmt.Sprint("bagian", string(rune('a'+i%5))), "xss", ids...)...), nil, at, nobody)
+			if got := over(c); got != "" {
+				t.Fatalf("limit %d: blocked after %d requests", limit, i+1)
 			}
 		}
+		for i := range 200 {
+			at := testNow + int64(i)*7
+			c.form(sent("203.0.113.8", "/tulisan/simpan", at, met("isi", "xss", 941000+i)...), nil, at, nobody)
+		}
+		if got, n := over(c), c.signsOf("203.0.113.8"); got != "" || n != 43 {
+			t.Errorf("limit %d: %d signs, blocked %q", limit, n, got)
+		}
+		c.check(t)
 	}
 }
 
-func TestTryingManyPagesAndFieldsBlocks(t *testing.T) {
+func TestTryingManyThingsBlocks(t *testing.T) {
 	kinds := []string{"sqli", "xss", "rce", "lfi"}
 	for _, limit := range core.GuardLimits {
-		c := counterOf(limit)
-		for i := range 60 {
-			k := i % len(kinds)
-			c.form(sent("203.0.113.7", fmt.Sprint("/halaman-", string(rune('a'+i%12))), testNow+int64(i), met(fmt.Sprint("kolom", string(rune('a'+i%5))), kinds[k], 930000+k)...), nil, testNow+int64(i), nobody)
-			if n := len(c.waiting()); (n == 1) != (i+1 >= limit) {
-				t.Fatalf("limit %d: after %d requests %d blocked", limit, i+1, n)
+		for _, every := range []int64{1, 6} { // all in one field of one page; 15 of them take 14 or 84 seconds
+			c := counterOf(limit)
+			for i := range 30 {
+				at := testNow + int64(i/2)*every
+				if i%2 == 0 { // every second request brings nothing new
+					c.form(sent("203.0.113.7", "/kontak", at, met("pesan", kinds[i/2%4], 930000+i/2)...), nil, at, nobody)
+				} else {
+					c.form(sent("203.0.113.7", "/kontak", at, met("pesan", "sqli", 930000)...), nil, at, nobody)
+				}
+				if n := len(c.waiting()); (n == 1) != (i/2+1 >= formBurst) {
+					t.Fatalf("limit %d, every %d seconds: after %d requests %d blocked", limit, every, i+1, n)
+				}
 			}
 		}
+		c := counterOf(limit)
+		for i := range formBurst {
+			k := i % len(kinds)
+			c.form(sent("203.0.113.7", fmt.Sprint("/halaman-", string(rune('a'+i))), testNow+int64(i), met("q", kinds[k], 930000+i)...), nil, testNow+int64(i), nobody)
+		}
 		why, sites, signs := c.waiting()[0].sum()
-		if why != core.SignForm || fmt.Sprint(sites) != "[toko]" || signs[0].Path != "/halaman-a" || signs[0].Field != "koloma" || signs[0].Kind != "sqli" || signs[0].Status != 0 {
+		if why != core.SignForm || fmt.Sprint(sites) != "[toko]" || len(signs) != formBurst || signs[0].Path != "/halaman-a" || signs[0].Field != "q" || signs[0].Kind != "sqli" || signs[0].Status != 0 {
 			t.Errorf("%s %v %+v", why, sites, signs[0])
 		}
 		c.check(t)
 	}
-	// Together with the other signs.
-	c := counterOf(10)
-	for i := range 5 {
-		c.form(sent("203.0.113.7", fmt.Sprint("/h", string(rune('a'+i))), testNow, met("q", "sqli", 942100)...), nil, testNow, nobody)
-		c.test("toko.public.invalid", "203.0.113.7", fmt.Sprint("/.env?", i), testNow)
-	}
-	if over(c) == "" {
-		t.Error("five forms and five secret files are ten signs")
+	// Together with the other signs, forms are no more than half of what is needed.
+	for _, limit := range core.GuardLimits {
+		c := counterOf(limit)
+		for i := range limit/2 + 5 {
+			at := testNow - 280 + int64(i)*8
+			c.form(sent("203.0.113.7", "/kontak", at, met("q", "sqli", 942100+i)...), nil, at, nobody)
+		}
+		for i := range limit - limit/2 {
+			if got := over(c); got != "" {
+				t.Errorf("limit %d: blocked with only %d other signs", limit, i)
+			}
+			c.test("toko.public.invalid", "203.0.113.7", fmt.Sprint("/.env?", i), testNow)
+		}
+		if over(c) == "" {
+			t.Errorf("limit %d: half forms and half secret files", limit)
+		}
+		c.check(t)
 	}
 }
 
 func TestWhatTheOwnerAllowsIsTakenBack(t *testing.T) {
 	c := counterOf(10)
 	for i := range 6 {
-		c.form(sent("203.0.113.7", "/tulisan/simpan", testNow, met(fmt.Sprint("k", string(rune('a'+i))), "xss", 941100)...), nil, testNow, nobody)
+		c.form(sent("203.0.113.7", "/tulisan/simpan", testNow, met("isi", "xss", 941100+i)...), nil, testNow, nobody)
 	}
-	for i := range 4 {
+	for i := range 5 {
 		c.test("toko.public.invalid", "203.0.113.7", fmt.Sprint("/", i), testNow)
 	}
 	if over(c) == "" {
@@ -182,7 +212,11 @@ func TestWhatTheOwnerAllowsIsTakenBack(t *testing.T) {
 		t.Error("something else was allowed")
 	}
 	c.excuse("toko", []bodyAllow{{941100, "/tulisan/simpan", ""}})
-	if got := over(c); got != "" || c.total != 4 {
+	if over(c) == "" || c.total != 10 {
+		t.Errorf("five forms and five others are left: %d signs", c.total)
+	}
+	c.excuse("toko", []bodyAllow{{941101, "/tulisan/simpan", ""}})
+	if got := over(c); got != "" || c.total != 9 {
 		t.Errorf("still waiting to be blocked: %q, %d signs", got, c.total)
 	}
 	c.check(t)
@@ -247,6 +281,14 @@ func TestWhatOrdinaryVisitorsSendIsNoSign(t *testing.T) {
 		"another field": func(c *counter, ip string, at int64) {
 			c.form(sent(ip, page, at, met("judul", "xss", 941100)...), nil, at, nobody)
 		},
+		"both fields at once": func(c *counter, ip string, at int64) {
+			c.form(sent(ip, page, at, append(met("judul", "xss", 941100), met("isi", "xss", 941100)...)...), nil, at, nobody)
+		},
+		"another field, and then this one again": func(c *counter, ip string, at int64) {
+			c.form(sent(ip, page, at, xss...), nil, at, nobody)
+			c.form(sent(ip, page, at, met("judul", "xss", 941100)...), nil, at, nobody)
+			c.form(sent(ip, page, at+1, xss...), nil, at+1, nobody)
+		},
 		"another kind": func(c *counter, ip string, at int64) {
 			c.form(sent(ip, page, at, met("isi", "rce", 932100)...), nil, at, nobody)
 		},
@@ -291,8 +333,8 @@ func TestManyAddressesOpenNothing(t *testing.T) {
 	if g, _, _ := groupBody([]bodyRow{*row}, nil); len(g) != 1 || g[0].Result != "block" || g[0].N != 1 {
 		t.Errorf("it is still refused and written down: %+v", g)
 	}
-	for i := range 12 {
-		c.form(sent("203.0.113.7", fmt.Sprint("/h", string(rune('a'+i))), nextDay, met("q", "sqli", 942100)...), nil, nextDay, nobody)
+	for i := range formBurst {
+		c.form(sent("203.0.113.7", fmt.Sprint("/h", string(rune('a'+i))), nextDay, met("q", "sqli", 942100+i)...), nil, nextDay, nobody)
 	}
 	if got := over(c); got != "203.0.113.7" {
 		t.Errorf("other pages count as before: %q", got)
@@ -505,11 +547,11 @@ func replay(forms []bodyRow, visits []line, limit int) replayed {
 func TestARecordIsCountedLikeInThePanel(t *testing.T) {
 	forms := []bodyRow{}
 	for i := range 40 {
-		forms = append(forms, *sent("203.0.113.7", fmt.Sprint("/h", string(rune('a'+i%26)), string(rune('a'+i/26))), testNow+int64(i), met("q", "sqli", 942100)...),
-			*sent("203.0.113.8", "/tulisan/simpan", testNow+int64(i), met("isi", "xss", 941100+i)...))
+		forms = append(forms, *sent("203.0.113.7", "/kontak", testNow+int64(i), met("q", "sqli", 942100+i)...),
+			*sent("203.0.113.8", fmt.Sprint("/h", string(rune('a'+i%26))), testNow+int64(i), met("isi", "xss", 941100+i%12)...))
 	}
-	for limit, want := range map[int]string{10: "map[203.0.113.7:10]", 20: "map[203.0.113.7:20]", 50: "map[]"} {
-		if r := replay(forms, nil, limit); fmt.Sprint(r.blocked) != want || r.seen["203.0.113.8"] != 40 || r.most["203.0.113.8"] != limit/2 {
+	for _, limit := range core.GuardLimits {
+		if r := replay(forms, nil, limit); fmt.Sprint(r.blocked) != "map[203.0.113.7:15]" || r.seen["203.0.113.8"] != 40 || r.most["203.0.113.8"] != 12 {
 			t.Errorf("limit %d: %+v", limit, r)
 		}
 	}

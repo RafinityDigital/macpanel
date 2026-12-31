@@ -45,7 +45,7 @@ const guard: Record<string, string> = {
   "guard.auto.l10": "10 tanda serangan dalam 5 menit (ketat)",
   "guard.auto.l20": "20 tanda serangan dalam 5 menit (sedang)",
   "guard.auto.l50": "50 tanda serangan dalam 5 menit (longgar)",
-  "guard.auto.counts": "Yang dihitung: serangan yang dikenali aturan, isi formulir yang mirip serangan, login yang gagal, dan halaman yang tidak ada atau Anda tutup. Hal yang sama di halaman yang sama dihitung sekali, kecuali login.",
+  "guard.auto.counts": "Yang dihitung: serangan yang dikenali aturan, isi formulir yang mirip serangan, login yang gagal, dan halaman yang tidak ada atau Anda tutup. Hal yang sama di halaman yang sama dihitung sekali, kecuali login. Untuk formulir, 15 macam temuan dalam 90 detik sudah cukup untuk diblokir.",
   "guard.home.title": "Jangan blokir internet rumah ini",
   "guard.home.known": "{ip}, diperiksa {ago}.",
   "guard.home.vpn": "Alamatnya tidak bisa diperiksa selama Mac ini memakai VPN lain, WARP untuk semua aplikasi, atau mode ketat, jadi perangkat di rumah yang membuka alamat publik bisa ikut diblokir.",

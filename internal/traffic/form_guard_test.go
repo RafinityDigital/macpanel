@@ -14,11 +14,12 @@ type formLog struct {
 	e    *guardEnv
 	rows []string // the newest first
 	n    int
+	rule int // which one the next request meets
 }
 
 func (f *formLog) add(ip, page, field, verdict string, at int64) {
 	f.n++
-	f.rows = slices.Insert(f.rows, 0, fmt.Sprintf(`{"t":%d,"h":"toko","i":"%032x","ip":%q,"m":"POST","u":%q,"v":%q,"n":5,"why":"","r":[{"id":942100,"k":"sqli","f":[%q],"s":5,"data":"RAHASIA123"}]}`, at, f.n, ip, page, verdict, field))
+	f.rows = slices.Insert(f.rows, 0, fmt.Sprintf(`{"t":%d,"h":"toko","i":"%032x","ip":%q,"m":"POST","u":%q,"v":%q,"n":5,"why":"","r":[{"id":%d,"k":"sqli","f":[%q],"s":5,"data":"RAHASIA123"}]}`, at, f.n, ip, page, verdict, 942100+f.rule, field))
 }
 
 // look is what the panel does in the next 15 seconds.
@@ -35,28 +36,31 @@ func TestAnAttackThroughFormsIsBlockedAndTheHistoryShowsWhere(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			e := newGuard(t)
 			f := &formLog{e: e}
-			for i := range 19 {
+			for i := range 14 {
+				f.rule = i
 				f.add("203.0.113.7", fmt.Sprint("/halaman-", string(rune('a'+i))), "cari", verdict, e.Now().Unix())
 			}
-			for range 30 {
+			for i := range 30 {
+				f.rule = i % 14
 				f.add("203.0.113.8", "/tulisan/simpan", "isi", verdict, e.Now().Unix())
 			}
 			f.look(mode, `[]`)
 			f.look(mode, `[]`)
 			if n := e.calls("waf auto ban"); len(n) != 0 {
-				t.Fatalf("19 signs, and one form that is sent again and again: %v", n)
+				t.Fatalf("14 signs, and one form that is sent again and again: %v", n)
 			}
+			f.rule = 14
 			f.add("203.0.113.7", "/masuk", "email", verdict, e.Now().Unix())
 			f.look(mode, `[]`)
 			if n := e.calls("waf auto ban"); len(n) != 1 || !strings.Contains(n[0], `"why":"form","sites":["toko"]`) || fmt.Sprint(e.bans()) != "[203.0.113.7]" {
 				t.Fatalf("%v %v", n, e.bans())
 			}
 			list, _ := e.events(1)
-			if len(list) != 1 || list[0].Why != core.SignForm || list[0].N != 20 || len(list[0].Signs) != 20 {
+			if len(list) != 1 || list[0].Why != core.SignForm || list[0].N != 15 || len(list[0].Signs) != 15 {
 				t.Fatalf("%+v", list)
 			}
 			want := map[string]int{"would": 0, "block": 403}[verdict]
-			if s := list[0].Signs[19]; s.What != "form" || s.Path != "/masuk" || s.Field != "email" || s.Kind != "sqli" || s.Status != want || s.Site != "toko" {
+			if s := list[0].Signs[14]; s.What != "form" || s.Path != "/masuk" || s.Field != "email" || s.Kind != "sqli" || s.Status != want || s.Site != "toko" {
 				t.Errorf("%+v", s)
 			}
 			if _, b := e.get("/api/waf/events?days=1"); strings.Contains(b, "RAHASIA") {
@@ -81,6 +85,7 @@ func TestAnAttackDoesNotHideBehindTheSameRequest(t *testing.T) {
 	e := newGuard(t)
 	f := &formLog{e: e}
 	for i := range 20 {
+		f.rule = i
 		f.add("203.0.113.7", fmt.Sprint("/halaman-", string(rune('a'+i))), "cari", "would", e.Now().Unix())
 	}
 	for range 1500 {
@@ -97,6 +102,7 @@ func TestFormsAreOnlyCountedWhileAutomaticBlockingIsOn(t *testing.T) {
 	f := &formLog{e: e}
 	attack := func(n int) {
 		for i := range n {
+			f.rule = i
 			f.add("203.0.113.7", fmt.Sprint("/halaman-", string(rune('a'+i))), "cari", "would", e.Now().Unix())
 		}
 	}
@@ -112,9 +118,12 @@ func TestFormsAreOnlyCountedWhileAutomaticBlockingIsOn(t *testing.T) {
 	if len(e.bans()) != 0 {
 		t.Error("what happened while it was off counts")
 	}
-	attack(9)
+	attack(5)
+	for i := range 4 {
+		e.ask("toko", "203.0.113.7", fmt.Sprint("/.env", i))
+	}
 	f.look("log", `[]`)
-	// Allowed by the owner in the panel, before the next look: the signs are gone at once.
+	// Allowed by the owner in the panel, before the next look: its sign is gone at once.
 	if c, b := e.post("/api/sites/toko/waf/body/allow", `{"rule":942100,"page":"/*","field":"cari"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
@@ -124,7 +133,7 @@ func TestFormsAreOnlyCountedWhileAutomaticBlockingIsOn(t *testing.T) {
 		t.Error("what the owner allowed still counts")
 	}
 	allow := `[{"rule":942100,"page":"/*","field":"cari"}]`
-	attack(20)
+	attack(1)
 	f.look("log", allow)
 	if len(e.bans()) != 0 {
 		t.Error("what the owner allowed counts")
@@ -136,7 +145,8 @@ func TestFormsAreOnlyCountedWhileAutomaticBlockingIsOn(t *testing.T) {
 	if got := len(e.calls("waf body found")); got > n+1 {
 		t.Errorf("nothing new was found, and the list was read %d times", got-n)
 	}
-	for i := range 12 {
+	for i := range 15 {
+		f.rule = 50 + i
 		f.add("203.0.113.7", fmt.Sprint("/lain-", string(rune('a'+i))), "nama", "would", e.Now().Unix())
 	}
 	e.Mu.Lock() // an update can take hours, and an attacker does not wait

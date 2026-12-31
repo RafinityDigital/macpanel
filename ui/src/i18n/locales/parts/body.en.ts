@@ -35,6 +35,7 @@ const body: Record<string, string> = {
   "body.found.help": "One row for each page and field. What visitors send is never recorded, so it cannot be seen here.",
   "body.found.zero": "Nothing looks like an attack so far",
   "body.found.low": "Still accepted: the signs are too weak, so input like this also gets through in Block mode.",
+  "body.found.star": "* stands for a number or a code that changes, such as the number of a post or of a row.",
   "body.usual": "Probably ordinary",
   "body.found.usual": "Probably ordinary: sent by at least 3 visitors on different days who did nothing else that is suspicious. It does not count for automatic blocking, but Block mode still refuses it until you allow it.",
   "body.found.more": "Only the latest 5,000 records are counted.",
