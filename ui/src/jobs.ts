@@ -90,8 +90,11 @@ export function jobLabel(action: string): string {
   const has = (key: string) => t(key) !== key;
   const deed = `job.${act}.${rest[0]}`;
   const done = has(deed) && (rest.length > 1 || !t(deed).includes("{detail}")) ? `.${rest.shift()}` : ""; // alone it can also be a name
+  const bare = rest[rest.length - 1] === "isolate=off";
+  if (bare) rest.pop();
   const time = /^ttl=(\d+)m?$/.exec(rest[rest.length - 1] ?? "")?.[1];
   if (time) rest[rest.length - 1] = time === "0" ? t("job.ttl.none") : t("job.ttl", { time: fmtDur(Number(time) * 60) });
+  if (bare) rest.push(t("job.unisolated"));
   const detail = rest.join(" ");
   const key = !done && detail && has(`job.${act}.with`) ? `job.${act}.with` : `job.${act}${done}`;
   const s = t(key, { detail });

@@ -105,6 +105,7 @@ export type GetPath =
   | `/api/sites/${string}/env/keys`
   | `/api/sites/${string}/folder`
   | `/api/sites/${string}/hook`
+  | `/api/sites/${string}/isolate`
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/logs`
   | `/api/sites/${string}/pages`
@@ -322,6 +323,10 @@ export type PostPath =
   | `/api/sites/${string}/env`
   | `/api/sites/${string}/hook`
   | `/api/sites/${string}/hook/remove`
+  | `/api/sites/${string}/isolate/allow`
+  | `/api/sites/${string}/isolate/off`
+  | `/api/sites/${string}/isolate/on`
+  | `/api/sites/${string}/isolate/revoke`
   | `/api/sites/${string}/laravel`
   | `/api/sites/${string}/maintenance`
   | `/api/sites/${string}/pages`

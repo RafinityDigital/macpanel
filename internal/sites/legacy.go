@@ -81,7 +81,7 @@ func legacyDirective(a *core.App, s SiteInfo, m *Model, d *Dir) bool {
 	case "root", "index":
 		return true
 	case "include":
-		return arg == a.NginxDir+"/snippets/tailnet_only.conf"
+		return arg == a.NginxDir+"/snippets/tailnet_only.conf" || arg == linksFile(a, s.Name) // the second one comes and goes with the isolation
 	case "access_log":
 		return arg == a.LogDir+"/"+s.Name+".log"
 	case "return":

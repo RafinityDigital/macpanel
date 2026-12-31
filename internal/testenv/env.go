@@ -421,10 +421,9 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 "db list") printf 'MySQL:\n  (kosong)\nPostgreSQL:\n  dev\n  proj\n';;
 *) echo "ok $1 $2";; esac`
 	}
-	script := "#!/bin/sh\nprintf 'CALL:' >> " + log + "\nfor a in \"$@\"; do printf '[%s]' \"$a\" >> " + log + "; done\nread -r line; printf ' STDIN=[%s]\\n' \"$line\" >> " + log + "\n" + fakeBody + "\n"
 	_, here, _, _ := runtime.Caller(0)
 	o := &opsEnv{env: e, log: log, Home: home}
-	o.SetLab(script)
+	o.fake(fakeBody)
 	e.App.LabBin, e.App.Home, e.App.SitesDir = filepath.Join(filepath.Dir(here), "testdata/lab"), home, filepath.Join(home, "sites")
 	e.App.ApacheDir = filepath.Join(home, "apache", "sites")
 	e.App.Root, e.App.Wwwroot = home, filepath.Join(home, "Developer")
@@ -437,6 +436,11 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 	os.WriteFile(filepath.Join(home, "sites/home.conf"), []byte("server {\n    root /x;\n}"), 0o644)
 	o.Cookie, o.Csrf, _ = e.Login(e.Code(0))
 	return o
+}
+
+// fake makes this the answers of the fake `lab`, which records how it is called.
+func (o *opsEnv) fake(body string) {
+	o.SetLab("#!/bin/sh\nprintf 'CALL:' >> " + o.log + "\nfor a in \"$@\"; do printf '[%s]' \"$a\" >> " + o.log + "; done\nread -r line; printf ' STDIN=[%s]\\n' \"$line\" >> " + o.log + "\n" + body + "\n")
 }
 
 // SetLab replaces the content of this test's fake `lab` (an sh script). Do not write to App.LabBin: that is the shared launcher (testdata/lab).

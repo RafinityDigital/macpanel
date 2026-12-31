@@ -117,14 +117,19 @@ const proxyHeaders = `        proxy_http_version 1.1;
 `
 
 // Generate writes the config from the form model. Changing its output makes sites that are already saved read as "edited manually": readSite must still
-// recognize the old output (see hiddenRule).
+// recognize the old output (see hiddenRule). An isolated site keeps the PHP in its own box; when it is not known whether it is isolated, there is no config.
 func Generate(a *core.App, name string, m Model) (string, error) {
-	return generate(a, name, m, m.Mode != "proxy")
+	boxed, err := isBoxed(a, name)
+	if err != nil {
+		return "", err
+	}
+	return generate(a, name, m, m.Mode != "proxy", boxed)
 }
 
 // generate: hiddenRule = refuse hidden files (/.env, /.git). Only for sites whose files nginx reads itself. On a proxy site the rule blocks valid addresses of
-// the app: the Vite dev server serves its dependencies at /node_modules/.vite/deps/. An older panel also wrote it for proxy sites.
-func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error) {
+// the app: the Vite dev server serves its dependencies at /node_modules/.vite/deps/. An older panel also wrote it for proxy sites. boxed: with the PHP of an
+// isolated site, and the line that keeps nginx inside its folder.
+func generate(a *core.App, name string, m Model, hiddenRule, boxed bool) (string, error) {
 	if err := validateModel(a, &m); err != nil {
 		return "", err
 	}
@@ -143,6 +148,10 @@ func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error
 			acl += "    allow " + ip + ";\n"
 		}
 		acl += "    deny all;\n"
+	}
+	links := ""
+	if boxed {
+		links = linksLine(a, name)
 	}
 	mj, _ := json.Marshal(m)
 	var body strings.Builder
@@ -176,7 +185,7 @@ func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error
 		if m.Preset == "wordpress" {
 			loc, extra = "\\.php$", "        try_files $uri =404;\n"
 		}
-		fmt.Fprintf(&body, "    location ~ %s {\n%s        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-%s.sock;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout %ds;\n    }\n", loc, extra, m.PHP, m.ReadTimeout)
+		fmt.Fprintf(&body, "    location ~ %s {\n%s        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:%s;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout %ds;\n    }\n", loc, extra, phpSocket(name, m.PHP, boxed), m.ReadTimeout)
 		if m.Preset == "laravel" {
 			body.WriteString("    location ~ \\.php$ { return 404; }\n")
 		}
@@ -192,13 +201,13 @@ func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error
 	}
 	var b strings.Builder
 	b.WriteString(ModelHeader + string(mj) + "\n")
-	fmt.Fprintf(&b, "server {\n    listen 80; listen [::]:80;\n    server_name %s;\n%s    include %s/snippets/tailnet_only.conf;\n", names, acl, a.NginxDir)
+	fmt.Fprintf(&b, "server {\n%s    listen 80; listen [::]:80;\n    server_name %s;\n%s    include %s/snippets/tailnet_only.conf;\n", links, names, acl, a.NginxDir)
 	if m.ForceHTTPS {
 		b.WriteString("    return 301 https://$host$request_uri;\n}\n")
 	} else {
 		b.WriteString(body.String() + "}\n")
 	}
-	fmt.Fprintf(&b, "server {\n    listen 443 ssl; listen [::]:443 ssl;\n    http2 on;\n    server_name %s;\n%s    include %s/snippets/tailnet_only.conf;\n    ssl_certificate     %s/%s.pem;\n    ssl_certificate_key %s/%s-key.pem;\n", names, acl, a.NginxDir, a.CertDir, host, a.CertDir, host)
+	fmt.Fprintf(&b, "server {\n%s    listen 443 ssl; listen [::]:443 ssl;\n    http2 on;\n    server_name %s;\n%s    include %s/snippets/tailnet_only.conf;\n    ssl_certificate     %s/%s.pem;\n    ssl_certificate_key %s/%s-key.pem;\n", links, names, acl, a.NginxDir, a.CertDir, host, a.CertDir, host)
 	b.WriteString(body.String() + "}\n")
 	return b.String(), nil
 }
@@ -237,8 +246,9 @@ func readSite(a *core.App, name string) (*SiteState, error) {
 		d := json.NewDecoder(strings.NewReader(strings.TrimPrefix(first, ModelHeader)))
 		d.DisallowUnknownFields()
 		if d.Decode(&m) == nil {
+			plain := unboxed(a, name, st.Content)
 			for _, hidden := range []bool{true, false} {
-				if g, err := generate(a, name, m, hidden); err == nil && g == st.Content {
+				if g, err := generate(a, name, m, hidden, false); err == nil && g == plain {
 					st.Kind, st.Model = "template", &m
 					return st, nil
 				}
@@ -279,6 +289,16 @@ func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, no
 		return core.Result{}, false
 	}
 	defer a.Mu.Unlock()
+	boxed, err := isBoxed(a, name)
+	if err != nil {
+		core.WriteError(w, 409, err.Error())
+		return core.Result{}, false
+	}
+	was, now := siteInfo(a, name, seen), siteInfo(a, name, content)
+	if boxed && !sameBox(a, was, now) {
+		core.WriteError(w, 409, "situs ini terisolasi. Matikan dulu isolasinya untuk mengganti jenis, folder, atau port")
+		return core.Result{}, false
+	}
 	path := a.SiteFile(name)
 	if old, err := os.ReadFile(path); err != nil || string(old) != seen {
 		core.WriteError(w, 409, "config berubah sejak dibuka; muat ulang")
@@ -289,10 +309,28 @@ func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, no
 	if err := atomicWrite(path, content); err != nil {
 		return core.Result{Code: 1, Out: "gagal menulis config: " + err.Error()}, true
 	}
-	revert := func() { _ = atomicWrite(path, seen) }
+	// The PHP in the box is of the version that the config names. It may not be there at all when isolating the site was cut short.
+	restart := func() core.Result {
+		if !boxed || now.PHP == "" || was.PHP == now.PHP && usesBox(name, seen) == usesBox(name, content) {
+			return core.Result{}
+		}
+		return a.RunLab([]string{"isolate", "_php", name}, "")
+	}
+	restarted := false
+	revert := func() {
+		_ = atomicWrite(path, seen)
+		if restarted {
+			restart()
+		}
+	}
 	if t := a.RunLab([]string{"nginx", "test"}, ""); t.Code != 0 {
 		revert()
 		return core.Result{Code: 1, Out: "nginx -t gagal, config lama dipulihkan:\n" + t.Out}, true
+	}
+	restarted = true
+	if r := restart(); r.Code != 0 {
+		revert()
+		return core.Result{Code: 1, Out: errBoxPHP.Error() + "\n" + r.Out}, true
 	}
 	if r := a.RunLab([]string{"nginx", "reload"}, ""); r.Code != 0 {
 		revert()

@@ -36,7 +36,7 @@ export function KindPicker({ value, example, onPick }: { value: Kind; example: s
 }
 
 /** Opens the site under a name on the domain of the owner. Without a domain that works: what is missing, and the way there. */
-export function FixedForm({ name, info, locked, busy, onOpen }: { name: string; info: FixedInfo; /** visitors are asked for a password */ locked: boolean; busy: boolean; onOpen: (host: string) => void }) {
+export function FixedForm({ name, info, locked, busy, extra, onOpen }: { name: string; info: FixedInfo; /** visitors are asked for a password */ locked: boolean; busy: boolean; /** one more choice, above the confirmation */ extra?: ReactNode; onOpen: (host: string) => void }) {
   const t = useT();
   const [host, setHost] = useState(name);
   const [ack, setAck] = useState(false);
@@ -63,6 +63,7 @@ export function FixedForm({ name, info, locked, busy, onOpen }: { name: string; 
         )}
       </Field>
       <p className="small" role="status">{t("pub.fx.full")}: <span className="mono wrap-any">{ok ? `https://${host}.${domain}` : "-"}</span></p>
+      {extra}
       <label className="check">
         <input type="checkbox" checked={ack} disabled={busy} onChange={(e) => setAck(e.target.checked)} />
         {ackText(info, t)}

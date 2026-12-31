@@ -78,7 +78,7 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	}
 	content, err := Generate(a, name, m)
 	if err != nil {
-		core.WriteError(w, 400, err.Error())
+		core.WriteError(w, map[bool]int{true: 409, false: 400}[errors.Is(err, errBoxRecord)], err.Error())
 		return
 	}
 	for _, al := range m.Aliases {
@@ -153,7 +153,7 @@ func Restore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 404, "versi tidak ada")
 		return
 	}
-	c = errorPagesFirst(a, c)
+	c = toBox(a, name, errorPagesFirst(a, c))
 	if err := CheckConf(a, name, c); err != nil {
 		core.WriteError(w, 400, "versi itu ditolak kebijakan saat ini: "+err.Error())
 		return

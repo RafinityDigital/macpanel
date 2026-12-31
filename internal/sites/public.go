@@ -106,10 +106,11 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		return
 	}
 	var in struct {
-		TTL      int  `json:"ttl_min"`
-		Forever  bool `json:"forever"`
-		Ack      bool `json:"ack"`
-		RealData bool `json:"real_data"` // for a copy with the data of its parent: known, and still wanted
+		TTL      int   `json:"ttl_min"`
+		Forever  bool  `json:"forever"`
+		Ack      bool  `json:"ack"`
+		RealData bool  `json:"real_data"` // for a copy with the data of its parent: known, and still wanted
+		Isolate  *bool `json:"isolate"`   // false = open it without isolating it first
 	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
@@ -131,9 +132,10 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
+	limit, detail, args := withIsolation(in.Isolate, 70*time.Second, detail, "public", "on", name, "--ttl", ttl)
 	res := core.Busy()
 	if a.LockQuick() {
-		res = a.RunLabTimeout([]string{"public", "on", name, "--ttl", ttl}, "", 70*time.Second)
+		res = a.RunLabTimeout(args, "", limit)
 		a.Mu.Unlock()
 	}
 	a.Record(w, ss, a.ClientIP(r), "public_on", detail, res)

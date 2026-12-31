@@ -22,6 +22,8 @@ var adminOnlySite = map[string]string{
 	"POST /api/sites/{name}/waf/test":     "belongs to the WAF page",
 	"POST /api/sites/{name}/public/https": "opens this Mac to the internet", "POST /api/sites/{name}/preview/net": "lets a copy with real data and keys reach other services",
 	"POST /api/sites/{name}/deploy/key": "the SSH keys of the Mac", "POST /api/sites/{name}/waf": "belongs to the WAF page", "POST /api/db/{engine}/{name}/drop": "removes the database",
+	"GET /api/sites/{name}/isolate": "says which files of the owner the site asked for", "POST /api/sites/{name}/isolate/on": "belongs to opening a site", "POST /api/sites/{name}/isolate/off": "lets the site read the files of the owner",
+	"POST /api/sites/{name}/isolate/allow": "lets the site read the files of the owner", "POST /api/sites/{name}/isolate/revoke": "belongs to opening a site",
 	"GET /api/sites/{name}/queue": "runs the project to read its queue", "POST /api/sites/{name}/queue": "runs jobs of the project again",
 }
 
