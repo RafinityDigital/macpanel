@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errText, fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
 import { jobLabel, serverNow, trackJob } from "../../jobs";
@@ -11,9 +11,9 @@ import { useNoteExpire } from "../ui/useExpire";
 
 type Place = { kind: string; what: string };
 interface Refusal { program: string; op: string; what: string; times: number; /** only noted, because the site was on trial */ trial: boolean; /** nobody can allow this */ never: boolean; offer: string[] | null; first: number; last: number }
-/** `none`: this site has no isolation, and `why` says so. `unknown`: the record is damaged. `denied`: null = not read, or not for this account (`hidden`). */
+/** `busy`: a command starts the site again, so nothing can be said yet. `none`: this site has no isolation, and `why` says so. `unknown`: the record is damaged. `denied`: null = not read, or not for this account (`hidden`). */
 export interface Isolation {
-  state: "off" | "on" | "trial" | "failed" | "none" | "unknown";
+  state: "off" | "on" | "trial" | "failed" | "busy" | "none" | "unknown";
   why: string;
   since: number;
   trial_until: number;
@@ -27,7 +27,10 @@ const CHIP: Partial<Record<Isolation["state"], Tone>> = { on: "ok", trial: "warn
 const DAY = 86400;
 
 /** Same groups as words() in cli/labcli/isolatelog.py. */
-const deed = (op: string) => (op.startsWith("file-write") ? "write" : op.startsWith("file-") ? "read" : op.startsWith("network-out") ? "reach" : op.startsWith("network-") ? "listen" : op.startsWith("process-exec") ? "run" : "other");
+const deed = (op: string) => (op.startsWith("file-write") ? "write" : op.startsWith("file-") ? "read" : op.startsWith("network-out") ? "reach" : op.startsWith("network-") ? "listen" : op.startsWith("process-exec") ? "run" : op.startsWith("mach-") ? "service" : "other");
+
+/** Whether the card has something to say. While a site is closed its isolation is a choice on the card that opens it, and a second switch would contradict that one. */
+export const isolateShown = (d: Isolation | null, open: boolean) => !!d && (d.state === "none" ? open && d.why !== "static" && d.why !== "copy" : d.state !== "off" || open);
 
 /** While a site is opened: isolate it first, or not. */
 export function IsolateOption({ on, busy, onSet }: { on: boolean; busy: boolean; onSet: (on: boolean) => void }) {
@@ -122,7 +125,14 @@ export function IsolateCard({ name, q, open, onChanged }: { name: string; q: Ret
     }
   };
   const start = () => void run("on", {}, "isolate_on", t("iso.done.on"));
-  const has = !!d && d.state !== "none" && d.state !== "unknown";
+  const working = d?.state === "busy"; // by a command that this page did not give
+  const { reload } = q;
+  useEffect(() => {
+    if (!working) return;
+    const id = setInterval(() => void reload(), 3000);
+    return () => clearInterval(id);
+  }, [working, reload]);
+  const has = !!d && !working && d.state !== "none" && d.state !== "unknown";
   const boxed = has && d.state !== "off";
   const chip = d ? CHIP[d.state] : undefined;
   const days = d ? Math.max(1, Math.ceil((d.trial_until - serverNow()) / DAY)) : 0;
@@ -155,7 +165,7 @@ export function IsolateCard({ name, q, open, onChanged }: { name: string; q: Ret
             </div>
           </>
         )}
-        {busy && <p className="small muted" role="status">{t("iso.busy")}</p>}
+        {(busy || working) && <p className="small muted" role="status">{t("iso.busy")}</p>}
         <ActionNote note={note} />
         {d?.state === "off" && open && (
           <div className="row sp-row part">
@@ -164,6 +174,15 @@ export function IsolateCard({ name, q, open, onChanged }: { name: string; q: Ret
               <p className="small muted">{t("iso.try.d")}</p>
             </div>
             <button type="button" className="btn" disabled={busy} onClick={() => void run("on", { trial: true }, "isolate_trial", t("iso.done.trial"))}>{t("iso.try.go")}</button>
+          </div>
+        )}
+        {d?.state === "trial" && (
+          <div className="row sp-row part">
+            <div className="stack-tight">
+              <h3 className="h3">{t("iso.now.t")}</h3>
+              <p className="small muted">{t("iso.now.d")}</p>
+            </div>
+            <button type="button" className="btn" disabled={busy} onClick={start}>{t("iso.now.go")}</button>
           </div>
         )}
         {boxed && (d.state !== "failed" || d.denied) && <Refused d={d} busy={busy} onAllow={setAllowing} />}

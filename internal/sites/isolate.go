@@ -109,7 +109,7 @@ type boxAllowed struct {
 
 // BoxState is one site in the answer of `macpanel isolate status`.
 type BoxState struct {
-	State      string       `json:"state"` // off, on, trial, failed, or none: this site has no box (why); unknown when the record is damaged
+	State      string       `json:"state"` // off, on, trial, failed, busy while a command starts it again, or none: this site has no box (why); unknown when the record is damaged
 	Why        string       `json:"why"`
 	Since      int64        `json:"since"`
 	TrialUntil int64        `json:"trial_until"`

@@ -39,7 +39,7 @@ it("checking, opening and settings are cards of their own, with a line between t
   state = { ...info, https: true, auth: { on: false, users: 1, site: false } };
   show();
   await screen.findByText("Tidak ada yang perlu diperbaiki");
-  expect(titles()).toEqual(["Pemeriksaan sebelum dibuka", "Akses publik", "Isolasi", "Pengaturan alamat publik"]);
+  expect(titles()).toEqual(["Pemeriksaan sebelum dibuka", "Akses publik", "Pengaturan alamat publik"]);
   const set = card("Pengaturan alamat publik");
   expect([...set.querySelectorAll(":scope > .part h3")].map((x) => x.textContent)).toEqual(["Selalu pakai https", "Minta kata sandi di alamat publik"]);
   expect(card("Akses publik").querySelector("[role=switch]")).toBeNull();
@@ -50,7 +50,7 @@ it("checking, opening and settings are cards of their own, with a line between t
   state = { ...state, tunnel: { ...tunnel, reach: false } };
   show();
   await screen.findByText("Menunggu Cloudflare");
-  expect(titles()).toEqual(["Akses publik", "Isolasi", "Pengaturan alamat publik"]);
+  expect(titles()).toEqual(["Akses publik", "Pengaturan alamat publik"]);
 });
 
 // ---------- before it is opened ----------

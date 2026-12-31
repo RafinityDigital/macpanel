@@ -44,6 +44,7 @@ const isolatecli: Record<string, string> = {
   "lab.public.not_isolated": "the public address was not opened, because the site cannot run isolated",
 
   "jobsum.isolate.on": "{name} is isolated",
+  "jobsum.isolate.trial.one": "{name} is isolated, on trial for {n} day",
   "jobsum.isolate.trial": "{name} is isolated, on trial for {n} days",
   "jobsum.isolate.already": "{name} is isolated already",
   "jobsum.isolate.not_on": "{name} is not isolated",
@@ -66,7 +67,7 @@ const isolatecli: Record<string, string> = {
   "joblog.isolate.ports": "this site can still use port {ports} on this Mac, as its settings say",
   "joblog.isolate.php": "== start a PHP for this site only ==",
   "joblog.isolate.tasks": "== restart its app, workers and schedules ==",
-  "joblog.isolate.undone": "isolation cancelled; the site runs as before",
+  "joblog.isolate.undone": "isolation canceled; the site runs as before",
   "joblog.isolate.refused": "refused: {program} {what} {where}",
   "joblog.isolate.php_again": "the PHP of this site was restarted and stays isolated",
   "joblog.isolate.pg_door": "PostgreSQL now asks for a password for replication from this Mac; its old settings are kept next to pg_hba.conf",

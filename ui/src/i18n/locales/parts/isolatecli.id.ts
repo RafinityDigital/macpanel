@@ -44,6 +44,7 @@ const isolatecli: Record<string, string> = {
   "lab.public.not_isolated": "alamat publik tidak dibuka, karena situsnya tidak bisa berjalan terisolasi",
 
   "jobsum.isolate.on": "{name} terisolasi",
+  "jobsum.isolate.trial.one": "{name} terisolasi, masa percobaan {n} hari",
   "jobsum.isolate.trial": "{name} terisolasi, masa percobaan {n} hari",
   "jobsum.isolate.already": "{name} sudah terisolasi",
   "jobsum.isolate.not_on": "{name} tidak terisolasi",

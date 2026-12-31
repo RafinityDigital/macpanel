@@ -40,14 +40,50 @@ const show = () => render(<PublicAccess name="toko" />);
 const card = (title = "Isolasi") => [...document.querySelectorAll<HTMLElement>(".card")].find((x) => x.querySelector(".card-title")?.textContent === title)!;
 const ready = async (text: string | RegExp) => { show(); await waitFor(() => expect(card()?.textContent).toMatch(text)); return within(card()); };
 const main = (c = within(card())) => c.getByRole<HTMLButtonElement>("switch", { name: "Isolasi" });
+const option = () => screen.queryByRole<HTMLButtonElement>("switch", { name: "Isolasi situs ini" });
 const heads = () => [...card().querySelectorAll("h3")].map((x) => x.textContent);
 
 // ---------- the states ----------
 
+it("closed and not isolated: only the choice on the card that opens the site, not a second switch that says the opposite", async () => {
+  show();
+  await waitFor(() => expect(option()?.getAttribute("aria-checked")).toBe("true"));
+  expect(card()).toBeUndefined();
+});
+
+it("turning it off while the site is closed is answered in the card, which stays for that", async () => {
+  box = on;
+  const c = await ready(/Terisolasi/);
+  fireEvent.click(main(c));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Matikan isolasi toko?" })).getByRole("button", { name: "Matikan isolasi" }));
+  await waitFor(() => expect(finish.length).toBe(1));
+  box = base;
+  finish[0]({ status: "ok", output: "" });
+  await waitFor(() => expect(card().textContent).toContain("Situs ini tidak lagi terisolasi."));
+  expect(main().getAttribute("aria-checked")).toBe("false");
+});
+
+it("busy: a command from elsewhere is at work, so there is nothing to press and no failure, and the page follows it", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    box = { ...base, state: "busy" };
+    const c = await ready(/sedang dimulai ulang/);
+    expect(c.queryByRole("switch")).toBeNull();
+    expect(c.queryByRole("button")).toBeNull();
+    expect(c.queryByRole("alert")).toBeNull();
+    box = on;
+    await vi.advanceTimersByTimeAsync(3100);
+    await waitFor(() => expect(main().getAttribute("aria-checked")).toBe("true"));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("off: one sentence and a switch that isolates the site as a job", async () => {
+  info = { ...closed, tunnel };
   const c = await ready(/dimulai ulang sebentar/);
   expect(main(c).getAttribute("aria-checked")).toBe("false");
-  expect(heads()).toEqual([]); // the trial is for a site that is open already
+  expect(heads()).toEqual(["Coba dulu 7 hari"]); // for a site that is open already
   fireEvent.click(main(c));
   await waitFor(() => expect(posts).toEqual([["/api/sites/toko/isolate/on", {}]]));
   await waitFor(() => expect(finish.length).toBe(1));
@@ -68,6 +104,7 @@ it("off while the site is open: it can be tried for 7 days", async () => {
 });
 
 it("a job that fails, or a request that is refused, says why and leaves the switch usable", async () => {
+  info = { ...closed, tunnel };
   const c = await ready(/dimulai ulang sebentar/);
   fireEvent.click(main(c));
   await waitFor(() => expect(finish.length).toBe(1));
@@ -104,10 +141,12 @@ it("trial: how long it still runs, and what will be refused", async () => {
   box = { ...on, state: "trial", trial_until: NOW + 5.5 * 86400, denied: { readable: true, rows: [{ ...rows[0], trial: true }, rows[1]] } };
   await ready(/Percobaan/);
   expect(card().textContent).toContain("(6 hari lagi)");
-  expect(heads()).toEqual(["Yang akan ditolak"]);
+  expect(heads()).toEqual(["Berlakukan sekarang", "Yang akan ditolak"]);
   const tr = [...card().querySelectorAll("tbody tr")].map((x) => x.textContent);
   expect(tr[0]).not.toContain("Sudah ditolak sekarang");
   expect(tr[1]).toContain("Sudah ditolak sekarang");
+  fireEvent.click(within(card()).getByRole("button", { name: "Akhiri percobaan" }));
+  await waitFor(() => expect(posts).toEqual([["/api/sites/toko/isolate/on", {}]]));
   cleanup();
   setLang("en");
   box = { ...box, trial_until: NOW + 3600, denied: { readable: true, rows: [] } };
@@ -138,9 +177,18 @@ it("failed: the reason in the language of the page, and a way on and a way off",
   await waitFor(() => expect(within(card("Isolation")).getByRole("alert").textContent).toContain("The isolation record cannot be read"));
 });
 
-it("none: every reason is one sentence, without a switch and without a warning", async () => {
+it("none: every reason is one sentence while the site is open, without a switch and without a warning", async () => {
+  for (const why of ["copy", "static"]) { // it does not need it, so there is nothing to say
+    info = { ...closed, tunnel };
+    box = { ...base, state: "none", why };
+    show();
+    await screen.findByText("Akses publik");
+    await new Promise((r) => setTimeout(r, 30)); // its state has been read by then
+    expect(card()).toBeUndefined();
+    cleanup();
+  }
   for (const lang of ["id", "en"] as const) {
-    for (const why of ["missing", "system", "copy", "static", "apache", "foreign", "disk"]) {
+    for (const why of ["missing", "system", "apache", "foreign", "disk"]) {
       setLang(lang);
       box = { ...base, state: "none", why };
       show();
@@ -168,7 +216,7 @@ it("what was refused reads as a sentence, and only what can be allowed has a but
   await ready(/Yang ditolak/);
   const tr = [...card().querySelectorAll<HTMLElement>("tbody tr")];
   expect(tr.map((x) => x.querySelector("th")!.textContent)).toEqual([
-    "php-fpm membaca/srv/lain/a.txt", "php-fpm menghubungiport 6379 di Mac ini", "sh membaca/srv/kunci/id_xTidak pernah bisa diizinkan", "node memakai mach-lookupcom.contoh.layanan",
+    "php-fpm membaca/srv/lain/a.txt", "php-fpm menghubungiport 6379 di Mac ini", "sh membaca/srv/kunci/id_xTidak pernah bisa diizinkan", "node memakai layanan macOScom.contoh.layanan",
   ]);
   expect(tr.map((x) => within(x).queryAllByRole("button").length)).toEqual([1, 1, 0, 0]);
   expect(tr[0].querySelector("td")!.textContent).toBe("3");
@@ -215,8 +263,6 @@ it("what is allowed is only listed when there is something, and can be taken bac
 
 // ---------- while a site is opened ----------
 
-const option = () => screen.queryByRole<HTMLButtonElement>("switch", { name: "Isolasi situs ini" });
-
 it("a site is isolated when it is opened, unless somebody turns that off", async () => {
   show();
   await waitFor(() => expect(option()?.getAttribute("aria-checked")).toBe("true"));
@@ -237,7 +283,7 @@ it("a site is isolated when it is opened, unless somebody turns that off", async
 });
 
 it("there is no choice for a site that is isolated already, or that has no isolation", async () => {
-  for (const x of [on, { ...on, state: "trial", trial_until: NOW + 86400 }, { ...on, state: "failed", error: "x" }, { ...base, state: "none", why: "static" }, { ...base, state: "none", why: "copy" }]) {
+  for (const x of [on, { ...on, state: "trial", trial_until: NOW + 86400 }, { ...on, state: "failed", error: "x" }]) {
     box = x;
     show();
     await waitFor(() => expect(card()?.querySelector("p")).toBeTruthy());

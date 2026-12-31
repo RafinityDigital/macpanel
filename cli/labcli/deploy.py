@@ -328,6 +328,18 @@ def only_one(name):
         yield
 
 
+def held(name):
+    """Whether a command that uses only_one() is at work on this site now."""
+    try:
+        with (LOCKS / f"{name}.lock").open() as f:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def key_cmd(a):
     """The public key to paste into the repository. The private key is never printed."""
     site = a.site or None

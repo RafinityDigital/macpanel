@@ -1,5 +1,6 @@
 """`macpanel isolate` end to end: the real commands, sandbox-exec, PHP-FPM, Python and git in a fake home (previewkit.py). launchd, nginx and mkcert are stand-ins."""
 
+import fcntl
 import json
 import re
 import socket
@@ -169,6 +170,30 @@ def test_a_command_that_was_killed_is_told_and_can_be_given_again(shop, where):
     (shop.d / "hasil.json").unlink()
     shop.ok("isolate", "off", "toko")
     assert told(shop)["state"] == "off" and job(shop) == FREE and "com.lab.isolate.toko" not in agents(shop)
+
+
+def test_a_command_that_is_still_at_work_is_not_a_failure(shop):
+    """The page can be opened while the site starts again, and Terminal can give a second command."""
+    shop.ok("isolate", "on", "toko")
+    f = shop.ops / "isolate/isolate.json"
+    d = json.loads(f.read_text())
+    d["sites"]["toko"]["done"] = False
+    f.write_text(json.dumps(d))
+    lock = shop.home / ".config/macminiops/deploy/toko.lock"
+    with lock.open() as h:
+        fcntl.flock(h, fcntl.LOCK_EX)
+        assert told(shop)["state"] == "busy" and "error" not in told(shop)
+    assert told(shop)["state"] == "failed"
+    d["sites"]["toko"]["done"] = True
+    f.write_text(json.dumps(d))
+    for p in (shop.tmp / "s/toko").glob("*.sock"):
+        p.unlink()
+    with lock.open() as h:
+        fcntl.flock(h, fcntl.LOCK_EX)
+        assert told(shop)["state"] == "busy"
+    assert told(shop)["state"] == "failed"
+    shop.bad("isolate", "on", "../toko")
+    assert not (lock.parent.parent / "toko.lock").exists()
 
 
 # ---------------------------------------------------------------- what the owner allows

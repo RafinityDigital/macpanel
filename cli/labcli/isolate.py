@@ -24,6 +24,7 @@ from labcli import (
     appenv,
     boxkit,
     core,
+    deploy,
     detect,
     install,
     isolatebox,
@@ -578,7 +579,8 @@ def renew(_=None):
         if over:
             rec.update(name, trial_until=0)
         try:
-            restart(name)
+            with deploy.only_one(name):
+                restart(name)
             print(f"OK: {name} dimulai ulang dengan aturan isolasi yang baru" + (", masa percobaannya selesai" if over else ""))
         except (Unproven, OSError) as e:
             failed = 1
@@ -608,7 +610,7 @@ def place(kind, what):
     return str(p)
 
 
-def allow(a, wanted=True):
+def allow(a, wanted):
     s = rec.read()["sites"].get(a.name)
     if not s or not s["on"]:
         die(f"{a.name} tidak terisolasi")
@@ -633,20 +635,18 @@ def allow(a, wanted=True):
     print(f"OK: {'diizinkan' if wanted else 'izin dicabut'}, dan {a.name} dimulai ulang")
 
 
-def revoke(a):
-    return allow(a, wanted=False)
-
-
 # ---------------------------------------------------------------- what the panel shows
 
 
 def state(name, s):
-    """off, on, trial, failed, or none with the reason why this site has no box."""
+    """off, on, trial, failed, busy while a command starts it again, or none with the reason why this site has no box."""
     why, d, v, app = look(name)
     if why:
         return {"state": "none", "why": why}
     out = {"state": "off", "why": "", "since": 0, "trial_until": 0, "allow": []}
     if s and not s.get("done", True):
+        if deploy.held(name):
+            return out | {"state": "busy"}
         bad = "isolasi situs ini belum selesai dinyalakan. Ulangi" if s["on"] else "isolasi situs ini belum selesai dimatikan. Ulangi"
         return out | {"state": "failed", "error": bad}
     if not s or not s["on"]:
@@ -662,7 +662,7 @@ def state(name, s):
             here = {*isolatebox.members(name)}
             if app and app.get("port") and not listeners(app["port"]) & here:
                 bad = "aplikasi situs ini berjalan di luar isolasinya"
-    return out | ({"state": "failed", "error": bad} if bad else {})
+    return out | ({"state": "busy"} if bad and deploy.held(name) else {"state": "failed", "error": bad} if bad else {})
 
 
 def status(a):
@@ -700,12 +700,26 @@ def denied(a):
         print("tidak ada yang ditolak")
 
 
+def alone(name):
+    """One command per site at a time, and none during a deploy: both start everything of the site again."""
+    if not re.fullmatch(nginx.LABEL, name or ""):
+        die(WHY_NOT["missing"])
+    return deploy.only_one(name)
+
+
 def on_cmd(a):
-    return on(a.name, a.trial, a.if_possible)
+    with alone(a.name):
+        return on(a.name, a.trial, a.if_possible)
 
 
 def off_cmd(a):
-    return off(a.name)
+    with alone(a.name):
+        return off(a.name)
+
+
+def allow_cmd(a):
+    with alone(a.name):
+        return allow(a, a.act == "allow")
 
 
 def serve_cmd(a):
@@ -729,8 +743,8 @@ def isolate(a):
         "status": status,
         "on": on_cmd,
         "off": off_cmd,
-        "allow": allow,
-        "revoke": revoke,
+        "allow": allow_cmd,
+        "revoke": allow_cmd,
         "denied": denied,
         "_serve": serve_cmd,
         "_php": restart_php,

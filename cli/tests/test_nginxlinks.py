@@ -192,6 +192,8 @@ def test_the_line_is_in_every_server_block_once_and_goes_again():
         new = nginxlinks.put(text, "toko", True)
         assert new.count(line) == text.replace("# server", "").count("server {") and nginxlinks.put(new, "toko", True) == new and nginxlinks.has(new)
         assert nginxlinks.put(new, "toko", False).split() == text.split() and not nginxlinks.has(text)
+    note = "server {\n    # include /x/nginx/links/toko.conf;\n    root /p;\n}\n"
+    assert nginxlinks.put(note, "toko", False) == note, "a line that is turned off stays, and so does the one after it"
     two = "server {\n    listen 80;\n}\nserver {\n    listen 443 ssl;\n}\n"
     assert nginxlinks.put(nginxlinks.put(two, "toko", True), "toko", False) == two
 

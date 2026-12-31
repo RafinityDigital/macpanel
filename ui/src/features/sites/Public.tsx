@@ -8,7 +8,7 @@ import type { Urgent } from "../waf/guard";
 import { useNoteExpire } from "../ui/useExpire";
 import { hostOf } from "./copies";
 import { FixedForm, FixedOpen, KindPicker, ackText, type FixedInfo, type Kind } from "./FixedAddress";
-import { IsolateCard, IsolateOption, type Isolation } from "./IsolateCard";
+import { IsolateCard, IsolateOption, isolateShown, type Isolation } from "./IsolateCard";
 import { PublicAuth, type PublicAuthInfo } from "./PublicAuth";
 import { PublicCheck } from "./PublicCheck";
 import { AllCut, OpenNote, TempWait } from "./PublicState";
@@ -100,6 +100,9 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
   const maint = data?.urgent?.level === "maint";
   const closed = !!data?.installed && !active && !cut; // it can be opened from here
   const locked = !!data?.auth && (data.auth.on || data.auth.site);
+  const exposed = active || cut;
+  const [boxCard, setBoxCard] = useState(""); // of this site. Once there it stays: what became of a click is told in it
+  useEffect(() => { if (isolateShown(iso.data, exposed)) setBoxCard(name); }, [iso.data, exposed, name]);
   const choice = iso.data?.state === "off"; // nothing to choose when it is isolated already, or cannot be
   const more = { ...(data?.real_data ? { real_data: true } : {}), ...(choice ? { isolate: boxed } : {}) };
   const option = choice && <IsolateOption on={boxed} busy={busy} onSet={setBoxed} />;
@@ -246,7 +249,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
           {!msg?.set && note}
         </Card>
       )}
-      {data && <IsolateCard name={name} q={iso} open={active} onChanged={() => void iso.reload()} />}
+      {data && (boxCard === name || (exposed && !!iso.error)) && <IsolateCard name={name} q={iso} open={active} onChanged={() => void iso.reload()} />}
       {data?.installed && (data.https !== undefined || data.auth) && (
         <Card title={t("guard.pub.set")}>
           {data.https !== undefined && (
