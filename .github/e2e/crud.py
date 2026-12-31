@@ -594,6 +594,58 @@ def guarded(session, port):
     wait_for(lambda: visit()[0] == 200, "and it is over at once")
 
 
+def forms(session, port):
+    """What visitors send in forms: noted from the moment the site is open, refused once the owner chooses that, and whoever tries one thing after the other is blocked.
+
+    What looks like an attack here are the samples of `macpanel waf test`, which do nothing anywhere."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cli"))
+    from labcli import waf
+
+    tries = [waf.SAMPLES[k][0] for k in ("sqli", "xss", "traversal", "code")]
+
+    def send(text, ip="203.0.113.60"):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            head = {"CF-Connecting-IP": ip, "X-Forwarded-Proto": "https", "Content-Type": "application/x-www-form-urlencoded"}
+            c.request("POST", "/contact", f"message={text}", head)
+            return c.getresponse().status
+        finally:
+            c.close()
+
+    state = lambda: session.must("GET", "/api/sites/shown/waf/body")  # noqa: E731
+    seen = lambda: [(g["page"], g["field"], g["kind"], g["result"]) for g in state()["found"]]  # noqa: E731
+    first = state()
+    check(first["running"] and first["site"]["mode"] == "log" and first["site"]["public"], "the program that looks at forms runs as soon as a site is open, and only notes")
+    check(send("hello") == 405 and send(tries[0]) == 405, "every request reaches the site, which is a page without forms")
+    wait_for(lambda: seen() == [("/contact", "message", "sqli", "would")], "what looks like an attack is on the list, and nothing else")
+    session.must("POST", "/api/sites/shown/waf/body", {"mode": "block"})
+    check(send(tries[0]) == 403 and send("hello") == 405, "then it is refused, and nothing else is")
+
+    rules = state()["found"][0]["rules"]
+    entry = [{"rule": r, "page": "/contact", "field": "message"} for r in rules]
+    for x in entry:
+        session.must("POST", "/api/sites/shown/waf/body/allow", x)
+    check(send(tries[0]) == 405 and send(tries[1]) == 403, "what the owner allows passes, the rest does not")
+    for x in entry:
+        session.must("POST", "/api/sites/shown/waf/body/revoke", x)
+    check(send(tries[0]) == 403, "and it is refused again without the permission")
+
+    uid = f"gui/{os.getuid()}/com.macminiops.inspect"
+    subprocess.run(["launchctl", "kill", "SIGKILL", uid], check=True)
+    check(send("hello") == 405, "the site stays open while the program is gone")
+    wait_for(lambda: send(tries[0]) == 403, "and the program comes back by itself", 60)
+
+    bans = lambda: {b["ip"]: b["signs"] for b in session.must("GET", "/api/waf")["auto"]["bans"]}  # noqa: E731
+    for t in tries:
+        send(t, "203.0.113.61")
+    wait_for(lambda: "203.0.113.61" in bans(), "whoever tries one thing after the other in a form is blocked", 60)
+    signs = bans()["203.0.113.61"]
+    check({s["what"] for s in signs} == {"form"} and {s["field"] for s in signs} == {"message"}, "the reason names the form and the field")
+    check(send("hello", "203.0.113.61") == 403 and send("hello", "203.0.113.62") == 405, "that address gets nothing any more, the others do")
+    session.must("POST", "/api/waf/auto/release", {"ip": "203.0.113.61", "then": ""})
+    wait_for(lambda: send("hello", "203.0.113.61") == 405, "a mistake can be undone")
+
+
 def public(session, api, password):
     """A real Cloudflare tunnel: its time limit changes without a new address, and without a limit it comes back after a restart of the Mac."""
     print("== Public access", flush=True)
@@ -624,6 +676,7 @@ def public(session, api, password):
         session.must("POST", "/api/sites/shown/public/time", {"forever": True})
         check(now()["url"] == first["url"] and now()["forever"], "no time limit, same address")
         guarded(session, port)
+        forms(session, port)
         # What a restart of the Mac does: the job gets a signal and is gone, the files stay.
         subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/com.macminiops.public.shown"], check=False)
         wait_for(lambda: not now()["active"], "the tunnel is gone, the site is still on the list")
@@ -640,6 +693,8 @@ def public(session, api, password):
         wait_for(lambda: now()["url"] not in ("", second), "afterwards it comes back by itself", 120)
         session.must("POST", "/api/sites/shown/public/off")
         check(now() is None and not state.exists(), "closed for good")
+        gone = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/com.macminiops.inspect"], capture_output=True, check=False).returncode != 0
+        check(gone, "and the program that looks at forms has stopped with it")
     session.must("POST", "/api/sites/shown/remove", {"confirm": "shown"})
     shutil.rmtree(d)
     subprocess.run(["brew", "uninstall", "-q", "cloudflared"], check=True)

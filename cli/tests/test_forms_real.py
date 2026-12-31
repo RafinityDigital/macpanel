@@ -93,6 +93,15 @@ def test_what_a_site_refuses_and_what_it_only_notes(b):
     assert WORD not in text and unquote_plus(waf.SAMPLES["sqli"][0]) not in text and "Halo" not in text
 
 
+def test_a_page_without_forms_is_looked_after_too(b):
+    """It answers 405 to whatever is sent, and that is no reason not to note it."""
+    b.add_all("statis")
+    b.start(app=False, inspector=False)
+    assert b.follow() == ""
+    assert [b.ask(f"statis-{m}", "/", "POST", BAD, Content_Type="application/x-www-form-urlencoded").status for m in MODES] == [405, 405, 403]
+    assert sorted((x["h"], x["v"]) for x in b.found()) == [("statis-block", "block"), ("statis-log", "would")]
+
+
 def test_what_the_owner_allows_passes_without_a_restart(b):
     begin(b)
     ask = lambda page: b.ask("app-block", page, "POST", BAD, Content_Type="application/x-www-form-urlencoded").status
