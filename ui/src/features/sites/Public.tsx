@@ -8,6 +8,7 @@ import type { Urgent } from "../waf/guard";
 import { useNoteExpire } from "../ui/useExpire";
 import { hostOf } from "./copies";
 import { FixedForm, FixedOpen, KindPicker, ackText, type FixedInfo, type Kind } from "./FixedAddress";
+import { IsolateCard, IsolateOption, type Isolation } from "./IsolateCard";
 import { PublicAuth, type PublicAuthInfo } from "./PublicAuth";
 import { PublicCheck } from "./PublicCheck";
 import { AllCut, OpenNote, TempWait } from "./PublicState";
@@ -81,6 +82,8 @@ function HttpsSwitch({ name, on, forced, busy, onSet }: { name: string; on: bool
 export function PublicAccess({ name, tabs }: { name: string; /** the tabs that this site has */ tabs?: readonly string[] }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<PublicInfo>(`/api/sites/${name}/public`), [name]);
+  const iso = useLoad(() => get<Isolation>(`/api/sites/${name}/isolate`), [name]);
+  const [boxed, setBoxed] = useState(true); // isolate the site before it is opened
   const [kind, setKind] = useState<Kind>("temp");
   const [picked, setTtl] = useState<number | null>(null);
   const [next, setNext] = useState(""); // the new time limit of an open tunnel, "" = not chosen
@@ -97,7 +100,9 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
   const maint = data?.urgent?.level === "maint";
   const closed = !!data?.installed && !active && !cut; // it can be opened from here
   const locked = !!data?.auth && (data.auth.on || data.auth.site);
-  const real = data?.real_data ? { real_data: true } : {};
+  const choice = iso.data?.state === "off"; // nothing to choose when it is isolated already, or cannot be
+  const more = { ...(data?.real_data ? { real_data: true } : {}), ...(choice ? { isolate: boxed } : {}) };
+  const option = choice && <IsolateOption on={boxed} busy={busy} onSet={setBoxed} />;
   useEffect(() => {
     if (!active) {
       return;
@@ -117,6 +122,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
         setNext("");
       }
       reload();
+      if (path === "on" || path === "fixed") void iso.reload(); // opening a site isolates it
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x), set });
     } finally {
@@ -136,7 +142,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
   const note = msg && <Alert tone={msg.tone}>{msg.text}</Alert>;
   return (
     <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
-      {closed && <PublicCheck name={name} tabs={tabs} again={String(data.auth?.on)} />}
+      {closed && <PublicCheck name={name} tabs={tabs} again={`${data.auth?.on} ${iso.data?.state}`} />}
       {data && (
         <Card title={t("pub.title")}>
           {!data.installed && (
@@ -205,7 +211,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
           {closed && <p className="small muted">{t("pub.intro")}</p>}
           {closed && <KindPicker value={kind} example={`${name}.${data.domain?.domain || t("settings.pd.ph")}`} onPick={setKind} />}
           {closed && kind === "fixed" && (
-            <FixedForm name={name} info={data} locked={locked} busy={busy} onOpen={(host) => void act("fixed", { host, ack: true, ...real }, t("pub.fx.opened"))} />
+            <FixedForm name={name} info={data} locked={locked} busy={busy} extra={option} onOpen={(host) => void act("fixed", { host, ack: true, ...more }, t("pub.fx.opened"))} />
           )}
           {closed && kind === "temp" && (
             <>
@@ -221,12 +227,13 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
                   </select>
                 )}
               </Field>
+              {option}
               <label className="check">
                 <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
                 {ackText(data, t)}
               </label>
               <div>
-                <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true, ...real }, t("pub.opened"))}>
+                <button type="button" className="btn btn-primary" disabled={busy || !ack} onClick={() => act("on", { ...timeBody(ttl), ack: true, ...more }, t("pub.opened"))}>
                   {busy ? t("pub.starting") : t("pub.open")}
                 </button>
               </div>
@@ -239,6 +246,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
           {!msg?.set && note}
         </Card>
       )}
+      {data && <IsolateCard name={name} q={iso} open={active} onChanged={() => void iso.reload()} />}
       {data?.installed && (data.https !== undefined || data.auth) && (
         <Card title={t("guard.pub.set")}>
           {data.https !== undefined && (

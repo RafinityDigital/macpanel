@@ -229,6 +229,7 @@ var noStepUp = map[string]string{
 	"/api/repos/mute": "pengingat saja", "/api/pkgs/audit/mute": "pengingat saja", "/api/pkgs/audit/auto": "pemeriksaan yang hanya membaca",
 
 	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses", "/api/sites/{name}/preview/keep": "pengingat saja",
+	"/api/sites/{name}/isolate/on": "mengurangi akses situs", "/api/sites/{name}/isolate/revoke": "mengurangi akses situs",
 	"/api/sites/new": "menambah", "/api/deploy/key": "membuat kunci sekali; yang dijawab hanya kunci publiknya", "/api/deploy/host/check": "membaca",
 	"/api/db": "menambah", "/api/db/{engine}/{name}/dump": "menambah berkas backup",
 	"/api/sys/disk/recount": "membaca", "/api/sys/vol/scan": "membaca", "/api/domain/check": "membaca", "/api/doh/test": "membaca", "/api/warp/ip": "membaca", "/api/waf/auto/look": "membaca",
@@ -281,6 +282,7 @@ var stepUpSamples = map[string]string{
 	"/api/sites/{name}/preview/remove":              `/api/sites/demo-fix-ongkir/preview/remove {"confirm":"demo-fix-ongkir"}`,
 	"/api/sites/{name}/public/fixed":                `/api/sites/demo/public/fixed {"host":"toko","ack":true}`,
 	"/api/sites/{name}/public/https":                `/api/sites/demo/public/https {"on":false}`,
+	"/api/sites/{name}/isolate/allow":               `/api/sites/demo/isolate/allow {"kind":"read","what":"/srv/data"}`,
 	"/api/public/domain":                            `/api/public/domain {"domain":"contoh.com"}`,
 	"/api/public/domain/remove":                     `/api/public/domain/remove {"confirm":"contoh.com"}`,
 	"/api/public/hook":                              `/api/public/hook {"on":true,"ack":true}`,
@@ -416,18 +418,19 @@ func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 
 // Valid requests for routes without step-up verification whose fields are also not covered by the general values in fuzz_test.go.
 var plainSamples = map[string]string{
-	"/api/sites":                     `/api/sites {"name":"baru","target":"3000"}`,
-	"/api/sites/new":                 `/api/sites/new {"name":"baru","php":"8.4"}`,
-	"/api/deploy/key":                `/api/deploy/key {"site":"demo"}`,
-	"/api/deploy/host/check":         `/api/deploy/host/check {"host":"git.contoh.example"}`,
-	"/api/db":                        `/api/db {"engine":"mysql","name":"baru"}`,
-	"/api/apps/{id}/install":         `/api/apps/mailpit/install {}`,
-	"/api/doh/test":                  `/api/doh/test {"provider":"cloudflare"}`,
-	"/api/sys/vol/scan":              `/api/sys/vol/scan {"mount":"/Volumes/Data"}`,
-	"/api/warp/ip":                   `/api/warp/ip {}`,
-	"/api/domain/check":              `/api/domain/check {"tld":"test"}`,
-	"/api/sites/{name}/preview/keep": `/api/sites/demo-fix-ongkir/preview/keep {}`,
-	"/api/packages/remove/preview":   `/api/packages/remove/preview {"name":"wget"}`,
+	"/api/sites":                       `/api/sites {"name":"baru","target":"3000"}`,
+	"/api/sites/new":                   `/api/sites/new {"name":"baru","php":"8.4"}`,
+	"/api/deploy/key":                  `/api/deploy/key {"site":"demo"}`,
+	"/api/deploy/host/check":           `/api/deploy/host/check {"host":"git.contoh.example"}`,
+	"/api/db":                          `/api/db {"engine":"mysql","name":"baru"}`,
+	"/api/apps/{id}/install":           `/api/apps/mailpit/install {}`,
+	"/api/doh/test":                    `/api/doh/test {"provider":"cloudflare"}`,
+	"/api/sys/vol/scan":                `/api/sys/vol/scan {"mount":"/Volumes/Data"}`,
+	"/api/warp/ip":                     `/api/warp/ip {}`,
+	"/api/domain/check":                `/api/domain/check {"tld":"test"}`,
+	"/api/sites/{name}/preview/keep":   `/api/sites/demo-fix-ongkir/preview/keep {}`,
+	"/api/sites/{name}/isolate/revoke": `/api/sites/demo/isolate/revoke {"kind":"read","what":"/srv/data"}`,
+	"/api/packages/remove/preview":     `/api/packages/remove/preview {"name":"wget"}`,
 }
 
 // Routes with a sample request that work inside the panel only.
@@ -436,13 +439,15 @@ var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|traffic|s
 // Fields that are free text by design, with the "bad" values that may pass. They all arrive as one whole argument, never through a shell; newlines, NUL and
 // values that can be read as an option are still refused.
 var freeText = map[string]string{
-	"/api/sites/{name}/previews.branch": "zzsub zztick",                                 // Git takes $ ( ) and ` in the name of a branch
-	"/api/redis/get.key":                "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
-	"/api/redis/del.key":                "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
-	"/api/egress/sources.name":          "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
-	"/api/waf/rule.value":               "zzabs",                                                              // the address of a page, sent as --value=<value>
-	"/api/backups/folders.path":         "zz space",                                                           // folder names have spaces
-	"/api/backups/extract.path":         "zzabs zz space",                                                     // path inside the archive; a leading slash is dropped
+	"/api/sites/{name}/previews.branch":     "zzsub zztick",                                 // Git takes $ ( ) and ` in the name of a branch
+	"/api/redis/get.key":                    "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
+	"/api/redis/del.key":                    "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
+	"/api/egress/sources.name":              "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
+	"/api/waf/rule.value":                   "zzabs",                                                              // the address of a page, sent as --value=<value>
+	"/api/sites/{name}/isolate/allow.what":  "zzabs",                                                              // the full path of a folder of this Mac; lab says which ones can never be allowed
+	"/api/sites/{name}/isolate/revoke.what": "zzabs",
+	"/api/backups/folders.path":             "zz space",       // folder names have spaces
+	"/api/backups/extract.path":             "zzabs zz space", // path inside the archive; a leading slash is dropped
 }
 
 // jsonLeaf: one text inside a JSON document; with returns that document with the text replaced.

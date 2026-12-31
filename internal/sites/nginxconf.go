@@ -157,7 +157,8 @@ func parseNginx(src string) ([]*Dir, error) {
 	return top, nil
 }
 
-var phpSockOK = regexp.MustCompile(`^unix:/opt/homebrew/var/run/php-fpm-dev-[0-9]\.[0-9]{1,2}\.sock$`)
+// phpSockOK: the PHP that all sites share, or the one in the box of an isolated site (its name).
+var phpSockOK = regexp.MustCompile(`^unix:/opt/homebrew/var/run/(?:macpanel-site/([a-z0-9-]+)/)?php-fpm-dev-[0-9]\.[0-9]{1,2}\.sock$`)
 
 var proxyPassOK = regexp.MustCompile(`^http://127\.0\.0\.1:([0-9]{1,5})(/[A-Za-z0-9._~/%-]*)?$`)
 
@@ -190,9 +191,10 @@ func externalURL(x string) bool {
 }
 
 type policy struct {
-	a    *core.App
-	name string
-	host string
+	a     *core.App
+	name  string
+	host  string
+	boxed bool // the site is isolated
 }
 
 // directives that are ALLOWED. Anything else is rejected (include, load_module, if, set, map, upstream, perl/lua/js, allow, deny, alias, error_log, etc).
@@ -215,7 +217,11 @@ func CheckConf(a *core.App, name, src string) error {
 	if err != nil {
 		return err
 	}
-	p := &policy{a: a, name: name, host: name + "." + a.TLD}
+	boxed, err := isBoxed(a, name)
+	if err != nil {
+		return err
+	}
+	p := &policy{a: a, name: name, host: name + "." + a.TLD, boxed: boxed}
 	if len(top) == 0 || len(top) > 3 {
 		return errors.New("harus berisi 1-3 blok server")
 	}
@@ -231,13 +237,16 @@ func CheckConf(a *core.App, name, src string) error {
 }
 
 func (p *policy) server(s *Dir) error {
-	hasGuard, hasName, hasListen := false, false, false
+	hasGuard, hasName, hasListen, hasLinks := false, false, false, false
 	for _, d := range s.Block {
 		if d.Name == "error_page" && hasGuard { // nginx uses the first one for a code, and the snippet brings the pages of the panel
 			return bad(d, "tulis sebelum include tailnet_only.conf, supaya halaman Anda yang dipakai")
 		}
 		if d.Name == "include" && len(d.Args) == 1 && d.Args[0] == p.a.NginxDir+"/snippets/tailnet_only.conf" && !d.Open {
 			hasGuard = true
+		}
+		if d.Name == "include" && len(d.Args) == 1 && d.Args[0] == linksFile(p.a, p.name) && !d.Open {
+			hasLinks = true
 		}
 		if d.Name == "server_name" {
 			hasName = true
@@ -248,6 +257,9 @@ func (p *policy) server(s *Dir) error {
 	}
 	if !hasGuard {
 		return fmt.Errorf("baris %d: setiap blok server wajib 'include %s/snippets/tailnet_only.conf;' (pembatas Tailscale)", s.Line, p.a.NginxDir)
+	}
+	if p.boxed && !hasLinks { // without it nginx reads for visitors what the site itself may not read
+		return fmt.Errorf("baris %d: setiap blok server situs terisolasi wajib 'include %s;'", s.Line, linksFile(p.a, p.name))
 	}
 	if !hasName || !hasListen {
 		return fmt.Errorf("baris %d: server wajib punya listen dan server_name", s.Line)
@@ -370,7 +382,7 @@ func (p *policy) one(d *Dir) error {
 			return bad(d, "harus berkas htpasswd milik situs ini")
 		}
 	case "include":
-		ok := len(d.Args) == 1 && (d.Args[0] == a.NginxDir+"/snippets/tailnet_only.conf" || d.Args[0] == a.NginxDir+"/snippets/proxy.conf" || d.Args[0] == "/opt/homebrew/etc/nginx/fastcgi_params")
+		ok := len(d.Args) == 1 && (d.Args[0] == a.NginxDir+"/snippets/tailnet_only.conf" || d.Args[0] == a.NginxDir+"/snippets/proxy.conf" || d.Args[0] == "/opt/homebrew/etc/nginx/fastcgi_params" || d.Args[0] == linksFile(a, p.name))
 		if !ok {
 			return bad(d, "hanya snippet tailnet_only.conf, proxy.conf, atau fastcgi_params")
 		}
@@ -407,8 +419,15 @@ func (p *policy) one(d *Dir) error {
 			return bad(d, err.Error())
 		}
 	case "fastcgi_pass":
-		if len(d.Args) != 1 || !phpSockOK.MatchString(d.Args[0]) {
+		if len(d.Args) != 1 {
 			return bad(d, "hanya socket php-fpm-dev-<versi>.sock")
+		}
+		m := phpSockOK.FindStringSubmatch(d.Args[0])
+		if m == nil || m[1] != "" && m[1] != p.name {
+			return bad(d, "hanya socket php-fpm-dev-<versi>.sock")
+		}
+		if p.boxed && m[1] == "" { // the shared PHP runs outside the box
+			return bad(d, "situs ini terisolasi, jadi harus memakai socket di macpanel-site/"+p.name)
 		}
 	case "fastcgi_param":
 		if len(d.Args) < 2 || len(d.Args) > 3 {

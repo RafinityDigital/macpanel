@@ -121,7 +121,7 @@ func PublicHook(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	a.Record(w, ss, a.ClientIP(r), "public_hook_on", "", locked(a, domainOpen, "public", "hook", "on"))
 }
 
-// PublicFixed: POST /api/sites/{name}/public/fixed {host, ack}. Opens the site at https://<host>.<domain> until it is closed.
+// PublicFixed: POST /api/sites/{name}/public/fixed {host, ack, isolate}. Opens the site at https://<host>.<domain> until it is closed.
 func PublicFixed(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	name, ok := a.SiteParam(w, r, true)
 	if !ok {
@@ -131,6 +131,7 @@ func PublicFixed(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 		Host     string
 		Ack      bool
 		RealData bool `json:"real_data"`
+		Isolate  *bool
 	}
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
 		return
@@ -149,7 +150,8 @@ func PublicFixed(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "public_fixed", name+" host="+in.Host, locked(a, domainOpen, "public", "fixed", name, "--host", in.Host))
+	limit, detail, args := withIsolation(in.Isolate, domainOpen, name+" host="+in.Host, "public", "fixed", name, "--host", in.Host)
+	a.Record(w, ss, a.ClientIP(r), "public_fixed", detail, locked(a, limit, args...))
 }
 
 // fixedURL: the address of a site on the domain of the owner, as it may be shown and sent.

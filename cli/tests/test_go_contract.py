@@ -4,6 +4,8 @@ History: site names of 31-40 characters were accepted by the panel but refused b
 """
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -72,6 +74,18 @@ def test_project_folder_rules():
 
     listed = lambda name: tuple(re.findall(r'"([^"]+)"', source("internal/sites/env.go", rf"var {name} = \[\]string\{{(.*?)\}}")))
     assert listed("webDirs") == siteroots.WEB_DIRS and listed("projectMarks") == siteroots.MARKS
+
+
+def test_the_record_of_the_isolated_sites():
+    go = "internal/core/isolate.go"
+    # Asked in a program of its own: the tests themselves work with other folders.
+    ask = "from labcli import core, isolatebox, isolaterec as r; print(isolatebox.RUN, r.file().relative_to(core.ROOT), r.VERSION, *r.KINDS)"
+    run, file, version, *kinds = subprocess.run([sys.executable, "-c", ask], cwd=REPO / "cli", capture_output=True, text=True, check=True).stdout.split()
+    assert source(go, r'const BoxSockets = "([^"]+)/"') == run
+    assert re.findall(r'"([^"]+)"', source(go, r"var BoxKinds = \[\]string\{(.*?)\}")) == kinds
+    assert source(go, r"const boxVersion = (\d+)") == version
+    assert source(go, r'filepath\.Join\(a\.Root, "(server/[^"]+\.json)"\)') == file
+    assert source(go, r'filepath\.Join\(a\.Root, "server/isolate", name, "([^"]+)"\)') in (REPO / "cli/labcli/isolate.py").read_text()
 
 
 def test_the_file_that_marks_an_app_project():

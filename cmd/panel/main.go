@@ -185,6 +185,7 @@ func main() {
 		go updates.RunCare(context.Background(), app)
 		go overview.RunNotify(context.Background(), app)
 		go overview.RunPublic(context.Background(), app)
+		go overview.RunIsolate(context.Background(), app)
 		go overview.RunAlertsWarmer(context.Background(), app)
 		go overview.RunUptime(context.Background(), app)
 		go menubar.Run(context.Background(), app)

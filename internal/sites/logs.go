@@ -371,10 +371,11 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	var info SiteInfo
 	var docroot, dir string
 	var app appLogs
+	boxed := false
 	if core.AppLogRefusal(ss) == "" {
 		conf, _ := a.SiteConf(name)
 		if b, err := os.ReadFile(conf); err == nil {
-			info = siteInfo(a, name, string(b))
+			info, boxed = siteInfo(a, name, string(b)), usesBox(name, string(b))
 		}
 		if docroot, dir = siteDirs(a, name, info); dir != "" {
 			app = findAppLogs(docroot, dir)
@@ -410,6 +411,10 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 		}
 	case "php":
 		width = appWidth
+		if boxed { // its PHP serves no other site, so every line is about this one
+			lines, err = tailFile(a.BoxLog(name))
+			break
+		}
 		var all []string
 		all, err = tailFile(phpLogPath(a, info.PHP))
 		mine := []string{dir, docroot, strings.TrimSuffix(info.Target, "/public")}

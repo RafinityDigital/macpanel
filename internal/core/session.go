@@ -51,7 +51,7 @@ func adminHands(path string) bool {
 // operateRoutes: mutating routes that work with an "operate" token because their handler does not ask for the password again. The value lists action names when
 // only some of the actions on that route do not ask for it. TestTokenScopeMatchesTheHandlers compares this with the handlers.
 var operateRoutes = map[string][]string{
-	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/public/https": {"on"}, "/api/sites/{name}/{action}": {"enable"}, "/api/sites/{name}/preview/keep": nil,
+	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/public/https": {"on"}, "/api/sites/{name}/isolate/on": nil, "/api/sites/{name}/isolate/revoke": nil, "/api/sites/{name}/{action}": {"enable"}, "/api/sites/{name}/preview/keep": nil,
 	"/api/deploy/key": nil, "/api/deploy/host/check": nil,
 	"/api/db": nil, "/api/db/{engine}/{name}/dump": nil, "/api/settings": nil,
 	"/api/php/default": nil, "/api/php/{version}/install": nil, "/api/runtime/{tool}/{version}/install": nil, "/api/runtime/{tool}/{version}/use": nil,

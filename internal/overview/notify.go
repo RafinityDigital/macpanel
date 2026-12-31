@@ -412,8 +412,8 @@ func NotifyTick(a *core.App, now time.Time) {
 		due := st.SentAt == 0 && st.Seen >= debounceTicks
 		escalated := st.SentAt != 0 && st.Level == "warn" && al.Level == "bad"
 		// The result of a cron job cannot change before its next run, and a task that calls `lab` only when somebody edits it: saying it again every few hours of
-		// the day tells nothing new.
-		remind := st.SentAt != 0 && al.Level == "bad" && al.Code != "task.cron" && al.Code != "task.old" && now.Unix()-st.SentAt >= int64(remindEvery.Seconds())
+		// the day tells nothing new. An isolated site that is down stays down until somebody looks at it.
+		remind := st.SentAt != 0 && al.Level == "bad" && al.Code != "task.cron" && al.Code != "task.old" && al.Code != boxDown && now.Unix()-st.SentAt >= int64(remindEvery.Seconds())
 		if !(due || escalated || remind) || down || !x.rateOK(now) { // what was held back is tried again on the next tick
 			continue
 		}

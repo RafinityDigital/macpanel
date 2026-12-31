@@ -179,7 +179,8 @@ func auditEvent(x store.AuditRow) eventRow {
 	switch x.Action {
 	case "public_on":
 		e.Kind, e.Why, e.Sites = "open", "temp", []string{first}
-		if n, err := strconv.ParseInt(strings.TrimSuffix(strings.TrimPrefix(rest, "ttl="), "m"), 10, 64); err == nil && n > 0 {
+		ttl, _, _ := strings.Cut(rest, " ") // what follows is about its isolation
+		if n, err := strconv.ParseInt(strings.TrimSuffix(strings.TrimPrefix(ttl, "ttl="), "m"), 10, 64); err == nil && n > 0 {
 			e.Until = x.At + n*60
 		}
 	case "public_fixed":

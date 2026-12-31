@@ -17,13 +17,18 @@ const KNOWN: Record<string, { title: Key; desc: Key; name: Key; tab?: Tab; fix?:
   files: { title: "guard.chk.files", desc: "guard.chk.filesD", name: "guard.chk.filesN" },
   hot: { title: "guard.chk.hot", desc: "guard.chk.hotD", name: "guard.chk.hotN", tab: "deploy" },
   unreadable: { title: "guard.chk.secret", desc: "guard.chk.secretD", name: "guard.chk.secretN", tab: "config" },
+  isolate: { title: "guard.chk.iso", desc: "guard.chk.isoD", name: "guard.chk.isoN" },
+  dbadmin: { title: "guard.chk.dba", desc: "guard.chk.dbaD", name: "guard.chk.dbaN", tab: "env" },
 };
 const OPEN: Record<Tab, Key> = { env: "guard.chk.openEnv", akses: "guard.chk.openAccess", deploy: "guard.chk.openDeploy", config: "guard.chk.openConf" };
 const RANK = { bad: 0, warn: 1, ok: 2 };
 /** Laravel keeps a copy of its settings. When that is what is wrong, .env is right already and only the copy has to be made again. */
 const LARAVEL = "bootstrap/cache/config.php";
 /** Nothing to add to the sentence for the others. */
-const SHOWN: Record<string, (detail: string) => string> = { debug: (d) => d, env_local: (d) => `APP_ENV=${d}`, files: (d) => d, unreadable: (d) => d.split(", ").map((x) => `.${x}`).join(", ") };
+const SHOWN: Record<string, (detail: string) => string> = { debug: (d) => d, env_local: (d) => `APP_ENV=${d}`, files: (d) => d, unreadable: (d) => d.split(", ").map((x) => `.${x}`).join(", "), dbadmin: (d) => d };
+/** A site that has no isolation: `detail` says why. One without a program, and a test copy, do not need it, so there is nothing to look at. */
+const NO_BOX = ["missing", "system", "apache", "foreign", "disk"];
+const NO_NEED = ["static", "copy"];
 
 /** What to look at before a site goes on the internet. It only advises: the button that opens the site works whatever is said here. */
 export function PublicCheck({ name, tabs, again }: { name: string; /** the tabs that this site has */ tabs?: readonly string[]; /** changes when a setting was changed that the check looks at */ again: string }) {
@@ -44,7 +49,7 @@ export function PublicCheck({ name, tabs, again }: { name: string; /** the tabs 
       setBusy(false);
     }
   };
-  const items = [...(q.data?.items ?? [])].sort((a, b) => RANK[a.level] - RANK[b.level]);
+  const items = (q.data?.items ?? []).filter((x) => !(x.id === "isolate" && NO_NEED.includes(x.detail ?? ""))).sort((a, b) => RANK[a.level] - RANK[b.level]);
   const open = items.filter((x) => x.level !== "ok");
   const good = items.filter((x) => x.level === "ok").map((x) => (x.id === "files" && x.detail ? t("guard.chk.filesPart") : Object.hasOwn(KNOWN, x.id) ? t(KNOWN[x.id].name) : x.id)).join(", ");
   return (
@@ -56,13 +61,14 @@ export function PublicCheck({ name, tabs, again }: { name: string; /** the tabs 
               {open.map((x) => {
                 const k = Object.hasOwn(KNOWN, x.id) ? KNOWN[x.id] : null;
                 const copy = x.detail === LARAVEL;
+                const noBox = x.id === "isolate" && NO_BOX.includes(x.detail ?? "");
                 const to = copy ? "deploy" : k?.tab;
                 const tab = to && (!tabs || tabs.includes(to)) ? to : null;
                 return (
                   <li key={x.id} className="list-row sp-row">
                     <span className="stack-tight">
-                      <span className="row"><b>{k ? t(x.id === "waf" && x.detail === "off" ? "guard.chk.wafOff" : k.title) : x.id}</b><Chip tone={x.level === "bad" ? "bad" : "warn"}>{t(x.level === "bad" ? "guard.chk.bad" : "guard.chk.warn")}</Chip></span>
-                      {k && <span className="small muted">{t(k.desc)}{copy && ` ${t("guard.chk.laravel")}`}</span>}
+                      <span className="row"><b>{k ? t(x.id === "waf" && x.detail === "off" ? "guard.chk.wafOff" : noBox ? "guard.chk.isoNo" : k.title) : x.id}</b><Chip tone={x.level === "bad" ? "bad" : "warn"}>{t(x.level === "bad" ? "guard.chk.bad" : "guard.chk.warn")}</Chip></span>
+                      {k && <span className="small muted">{t(noBox ? `iso.why.${x.detail}` : k.desc)}{copy && ` ${t("guard.chk.laravel")}`}</span>}
                       {x.detail && Object.hasOwn(SHOWN, x.id) && <span className="small mono wrap-any">{copy ? x.detail : SHOWN[x.id](x.detail)}</span>}
                     </span>
                     {tab && <a className="btn btn-sm" href={`#/website/${name}/${tab}`}>{t(OPEN[tab])}</a>}
