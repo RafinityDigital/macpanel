@@ -218,6 +218,28 @@ def test_a_trial_writes_down_and_becomes_strict_by_itself(shop):
     assert told(shop)["state"] == "on" and not page(shop)["surat"] and shop.ok("isolate", "_renew") == ""
 
 
+@pytest.mark.parametrize("setting", ["DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=%d\nDB_DATABASE=lain\n", "DATABASE_URL=mysql://a:b@127.0.0.1:%d/lain\n"])
+def test_the_code_of_a_site_cannot_open_a_port_with_its_own_settings(port, setting):
+    """.env is in the folder of the site, and its code can end its own PHP, after which launchd starts it again."""
+    kit = Kit(tempfile.mkdtemp(prefix="m"), ports={"mariadb": port})
+    try:
+        (kit.home / "Documents").mkdir()
+        d = kit.www / "toko"
+        (d / "public").mkdir(parents=True)
+        (d / "public/index.php").write_text(INDEX % {"home": kit.home, "port": port})
+        kit.d, kit.port = d, port
+        kit.ok("site", "add", "toko", d / "public", "--php", PHP)
+        kit.ok("isolate", "on", "toko")
+        (d / ".env").write_text(setting % port)
+        kit.ok("isolate", "_php", "toko")
+        assert not page(kit)["port"], "written by the site itself"
+        kit.ok("isolate", "off", "toko")
+        assert f"port {port} di Mac ini" in kit.ok("isolate", "on", "toko")
+        assert page(kit)["port"], "the owner turned it on with these settings"
+    finally:
+        kit.close()
+
+
 # ---------------------------------------------------------------- what others do to the site
 
 

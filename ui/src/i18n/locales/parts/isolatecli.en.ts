@@ -61,6 +61,7 @@ const isolatecli: Record<string, string> = {
   "jobsum.site.isolation_left": "the isolation of {name} was not removed: {why}",
 
   "joblog.isolate.prepare": "== prepare the isolation ==",
+  "joblog.isolate.ports": "this site can still use port {ports} on this Mac, as its settings say",
   "joblog.isolate.php": "== start a PHP for this site only ==",
   "joblog.isolate.tasks": "== restart its app, workers and schedules ==",
   "joblog.isolate.undone": "isolation cancelled; the site runs as before",

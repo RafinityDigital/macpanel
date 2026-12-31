@@ -187,6 +187,10 @@ def test_installing_and_building_cannot_use_keys(box):
     (box / ".npmrc").write_text("token")
     r = python(previewbox.download_profile(NAME, {}), READ, box / ".npmrc", box / ".ssh/id", box / "Library/Keychains/login.keychain-db")
     assert r.split() == ["baca", "1", "1"]
+    for x in ("Documents/surat.txt", "Desktop/a.txt", ".zsh_history", ".aws/credentials", "Library/Messages/chat.db", "Developer/lain/.env"):
+        (box / x).parent.mkdir(parents=True, exist_ok=True)
+        (box / x).write_text("isi")
+        assert python(previewbox.download_profile(NAME, {}), READ, box / x) == "1", f"{x}: the other files of the owner are closed too"
     _, env = previewbox.downloading(NAME, {}, ["x"], {"PATH": "/bin", "SSH_AUTH_SOCK": "/x"})
     assert env == {"PATH": "/bin", "TMPDIR": str(previewrec.state(NAME) / "tmp")}
 

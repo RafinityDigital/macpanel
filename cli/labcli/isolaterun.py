@@ -23,7 +23,7 @@ def guarded(d, argv, env, files=()):
         if not name:
             return argv, env
         s, box = rec.of(name), isolatebox.folders(name)
-        rules = boxbuild.rules(Path(s["dir"]), box / "tmp", s.get("ports", []), f' (with message "{isolatebox.SOFT}:{name}")', [Path(f).resolve() for f in files])
+        rules = boxbuild.rules(Path(s["dir"]), box / "tmp", s["ports"], f' (with message "{isolatebox.SOFT}:{name}")', [Path(f).resolve() for f in files])
     except rec.Damaged:
         die(rec.DAMAGED)
     except (Unproven, OSError) as e:

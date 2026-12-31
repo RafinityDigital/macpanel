@@ -83,7 +83,8 @@ def settings(d):
 
 
 def local_ports(d):
-    """(ports, sockets) on this Mac that the settings of the project point to: its database, its Redis, its Mailpit."""
+    """(ports, sockets) on this Mac that the settings of the project point to: its database, its Redis, its Mailpit. Only read when the owner turns the isolation on
+    and recorded then: whoever breaks into the site can write in these settings, and would open the Redis of another site by it."""
     v, wp_host = settings(d)
     engines = {previewenv.PORTS[e]: e for e in previewenv.PORTS}
     out, socks = set(), set()
@@ -103,7 +104,7 @@ def local_ports(d):
         out.add(MAIL_PORT)
     if wp_host == "localhost" or v.get("DB_HOST") == "localhost":
         socks.add(MY_SOCKET)
-    return tuple(sorted(out)), tuple(socks)
+    return sorted(out), sorted(socks)
 
 
 def tasks(d):
@@ -119,12 +120,11 @@ def tasks(d):
     return out
 
 
-def describe(name, d, app, argv=()):
-    ports, socks = local_ports(d)
+def describe(name, s, d, app, argv=()):
     own = core.ROOT.resolve() / "server/tasks"
     scripts = tuple(p for p in (Path(str(x)).resolve() for x in argv if str(x).startswith("/")) if own in p.parents)
     outputs = tuple(Path(p["StandardOutPath"]).resolve() for _, _, p in tasks(d) if p.get("StandardOutPath"))
-    return isolatebox.Site(name, d, ports, (app["port"],) if app and app.get("port") else (), outputs, scripts, socks)
+    return isolatebox.Site(name, d, tuple(s["ports"]), (app["port"],) if app and app.get("port") else (), outputs, scripts, tuple(s["sockets"]))
 
 
 def rules_of(name, s, argv=()):
@@ -134,9 +134,7 @@ def rules_of(name, s, argv=()):
         raise Unproven(WHY_NOT[why])
     if str(d) != s.get("dir"):
         raise Unproven("folder situs ini berbeda dari yang diisolasi. Matikan isolasinya, lalu nyalakan lagi")
-    site, trial = describe(name, d, app, argv), rec.on_trial(s)
-    if list(site.ports) != s.get("ports"):
-        rec.update(name, ports=list(site.ports))  # for isolaterun.py
+    site, trial = describe(name, s, d, app, argv), rec.on_trial(s)
     rules = isolatebox.profile(site, s["allow"], trial)
     isolatebox.prove(site, rules, trial)
     return site, rules
@@ -380,9 +378,9 @@ def load_config():
         raise Unproven("nginx: " + why)
 
 
-def close_doors(d):
-    """What a server on this Mac gives to everybody who can reach its port."""
-    if pgdoor.PORT not in local_ports(d)[0]:
+def close_doors(s):
+    """What a server on this Mac gives to everybody who can reach its port. s: the record of a site."""
+    if str(pgdoor.PORT) not in [*map(str, s["ports"]), *rec.allowed(s, "port")]:
         return
     try:
         if pgdoor.close():
@@ -420,12 +418,16 @@ def on(name, trial=False, if_possible=False):
         try:
             print("== siapkan isolasi ==", flush=True)
             until = int(time.time()) + rec.TRIAL_DAYS * 86400 if trial else 0
-            rec.update(name, on=True, since=was["since"] if was and was["on"] else int(time.time()), trial_until=until, dir=str(d), php=v, rules=isolatebox.RULES, done=False)
+            again = was and was["on"]
+            ports, socks = (was["ports"], was["sockets"]) if again and was.get("done") else local_ports(d)
+            if ports:
+                print(f"situs ini tetap bisa memakai port {', '.join(map(str, ports))} di Mac ini, sesuai pengaturannya")
+            now = rec.update(name, on=True, since=was["since"] if again else int(time.time()), trial_until=until, dir=str(d), php=v, rules=isolatebox.RULES, ports=ports, sockets=socks, done=False)
             isolatebox.folders(name)
-            if not (was and was["on"]):
+            if not again:
                 isolatelog.write(name, {"at": int(time.time()), "rows": []})  # an earlier time in the box is another story
-            rules_of(name, rec.of(name))
-            close_doors(d)
+            rules_of(name, now)
+            close_doors(now)
             if v:
                 print("== jalankan PHP khusus situs ini ==", flush=True)
                 start_php(name, v)
@@ -513,7 +515,7 @@ def restart(name):
     why, d, v, app = look(name)
     if why:
         raise Unproven(WHY_NOT[why])
-    close_doors(d)
+    close_doors(rec.of(name))
     if v:
         start_php(name, v)
         if isolaterun.point(siteroots.conf_of(name), name, own=True) is not None:

@@ -61,6 +61,7 @@ const isolatecli: Record<string, string> = {
   "jobsum.site.isolation_left": "isolasi {name} belum terhapus: {why}",
 
   "joblog.isolate.prepare": "== siapkan isolasi ==",
+  "joblog.isolate.ports": "situs ini tetap bisa memakai port {ports} di Mac ini, sesuai pengaturannya",
   "joblog.isolate.php": "== jalankan PHP khusus situs ini ==",
   "joblog.isolate.tasks": "== mulai ulang aplikasi, worker, dan jadwalnya ==",
   "joblog.isolate.undone": "isolasi dibatalkan; situsnya berjalan seperti semula",

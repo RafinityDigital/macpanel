@@ -89,19 +89,23 @@ def test_a_server_that_does_not_answer_is_no_proof(server):
     assert server.file.read_text() == HOMEBREW and not kept(server)
 
 
-def test_only_a_site_that_uses_postgresql_closes_it(server, tmp_path, capsys):
+def test_only_a_site_that_may_use_postgresql_closes_it(server, tmp_path, capsys):
+    site = lambda allow=(): {"ports": isolate.local_ports(tmp_path)[0], "allow": [{"kind": "port", "what": x} for x in allow]}
     (tmp_path / ".env").write_text("DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATABASE=toko\n")
-    isolate.close_doors(tmp_path)
+    isolate.close_doors(site())
     assert server.asked == [] and server.file.read_text() == HOMEBREW
+    isolate.close_doors(site(["5432"]))
+    assert server.file.read_text() == CLOSED, "the owner allowed the port afterwards"
+    server.file.write_text(HOMEBREW)
     (tmp_path / ".env").write_text("DB_CONNECTION=pgsql\nDB_HOST=127.0.0.1\nDB_PORT=5432\nDB_DATABASE=toko\n")
-    isolate.close_doors(tmp_path)
+    isolate.close_doors(site())
     assert server.file.read_text() == CLOSED and "meminta kata sandi untuk replikasi" in capsys.readouterr().out
     server.anybody = "1"
-    isolate.close_doors(tmp_path)
+    isolate.close_doors(site())
     assert "PERINGATAN: PostgreSQL di Mac ini menerima sambungan tanpa kata sandi" in capsys.readouterr().out
     server.down = True
     with pytest.raises(isolate.Unproven):
-        isolate.close_doors(tmp_path)
+        isolate.close_doors(site())
 
 
 # ---------------------------------------------------------------- a real server

@@ -49,6 +49,7 @@ def _good(name, s):
         NAME.fullmatch(name)
         and s.get("on") in (True, False)
         and all(isinstance(s.get(k, 0), int) for k in ("since", "trial_until", "rules"))
+        and all(isinstance(x, int) for x in s.get("ports", []))
         and isinstance(allow, list)
         and all(isinstance(a, dict) and a.get("kind") in KINDS and isinstance(a.get("what"), str) for a in allow)
     )
@@ -101,7 +102,7 @@ def update(name, **change):
     """Change what is recorded for a site; it is added when it is not there yet. Returns its new record."""
     with locked():
         d = load()
-        s = {"on": False, "since": 0, "trial_until": 0, "rules": 0, "allow": [], **d["sites"].get(name, {}), **change}
+        s = {"on": False, "since": 0, "trial_until": 0, "rules": 0, "allow": [], "ports": [], "sockets": [], **d["sites"].get(name, {}), **change}
         d["sites"][name] = s
         store(d)
     return s
