@@ -2,6 +2,21 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.16.0 (1 Januari 2027)
+
+### Baru
+- **Isi formulir yang dikirim ke alamat publik sekarang diperiksa**, dengan aturan OWASP Core Rule Set. Awalnya yang mirip serangan hanya dicatat. Pilih **Blokir** per situs di tab **Publik**; sebelumnya panel menunjukkan apa saja yang akan ditolak. Isi yang dikirim pengunjung tidak pernah dicatat. Yang lebih besar dari 128 KB dan isi berkas unggahan diteruskan tanpa diperiksa, dan situs tetap terbuka bila pemeriksanya mati.
+- Kartu yang sama menampilkan temuannya per halaman dan kolom. **Izinkan** di sebuah temuan menghentikan pemeriksaan itu untuk kolom tersebut saja, misalnya untuk editor yang mengirim HTML.
+- **Alamat yang menyerang lewat formulir ikut diblokir otomatis**, yaitu bila mengirim 10 macam temuan dalam 90 detik. Yang dihitung macam temuannya, bukan jumlah kirimannya, dan temuan di teks panjang tidak dihitung, supaya orang yang menulis artikel tidak ikut diblokir.
+- Peringatan baru bila pemeriksa isi formulir berhenti dan tidak bisa dinyalakan lagi. Pemeriksanya hanya berjalan selama ada situs yang terbuka ke internet, dan memakai sekitar 50 MB memori.
+- Di Terminal: `macpanel waf body`.
+
+### Berubah
+- **Log kunjungan tidak lagi menyimpan kata sandi dan kunci yang ada di alamat.** Nilai seperti `token`, `password`, `key`, dan `code` ditulis `***`, juga kunci sekali pakai di `/reset-password/...`. Ini berlaku untuk catatan baru; yang lama hilang sendiri sesuai lama penyimpanan log. Log error nginx tidak bisa disamarkan.
+
+### Diperbaiki
+- Tanda **Tidak tercatat** di kartu **Ketersediaan** terlihat seperti garis yang nyasar. Sekarang batangnya pucat dan setinggi yang lain.
+
 ## 1.15.0 (31 Desember 2026)
 
 ### Baru
