@@ -443,7 +443,7 @@ Your private files, other sites, the panel, SSH keys, the Keychain and the backu
 
 **When it is on**
 - The switch **Isolate this site** is on from the start when you open a site. The site restarts for a moment. If it cannot run isolated, everything goes back to how it was and the public address is not opened.
-- Sites that were open before MacPanel 1.15.0 are not changed on their own. Turn it on in the **Isolation** card, at once or with **Start trial**. During the 7 days of the trial, reading outside the folder of the site and connecting to other programs on this Mac is only noted. Writing outside its folder, SSH keys, the Keychain, the secrets of the panel and the backups are refused from the start. After 7 days the isolation is complete.
+- Sites that were open before MacPanel 1.15.0 are not changed on their own. Turn it on in the **Isolation** card, at once or with **Start trial**. During the 7 days of the trial, reading outside the folder of the site and connecting to other programs on this Mac is only noted. Writing outside its folder, SSH keys, the Keychain, the secrets of the panel and the backups are refused from the start. After 7 days the isolation is complete, or sooner when you press **End trial**.
 - Isolation stays on after the public address is closed, until you turn it off.
 
 **When something is refused.** The **Isolation** card shows which program was refused, and what it tried to open. **Allow** opens only that folder or that port, and **Revoke** closes it again. SSH keys, the Keychain, the secrets of the panel and the backups can never be allowed. When you move the site to another database or Redis, allow the new port here.

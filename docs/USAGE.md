@@ -443,7 +443,7 @@ Berkas pribadi Anda, situs lain, panel, kunci SSH, Keychain, dan backup tertutup
 
 **Kapan menyala**
 - Sakelar **Isolasi situs ini** menyala dari awal saat Anda membuka situs. Situsnya dimulai ulang sebentar. Bila situsnya tidak bisa berjalan terisolasi, semuanya kembali seperti semula dan alamat publiknya tidak dibuka.
-- Situs yang sudah terbuka sebelum MacPanel 1.15.0 tidak diubah sendiri. Nyalakan di kartu **Isolasi**, langsung atau dengan **Mulai percobaan**. Selama percobaan 7 hari, yang dibaca di luar foldernya dan sambungan ke program lain di Mac ini hanya dicatat. Menulis di luar foldernya, kunci SSH, Keychain, rahasia panel, dan backup sudah ditolak sejak awal. Sesudah 7 hari isolasinya berlaku penuh.
+- Situs yang sudah terbuka sebelum MacPanel 1.15.0 tidak diubah sendiri. Nyalakan di kartu **Isolasi**, langsung atau dengan **Mulai percobaan**. Selama percobaan 7 hari, yang dibaca di luar foldernya dan sambungan ke program lain di Mac ini hanya dicatat. Menulis di luar foldernya, kunci SSH, Keychain, rahasia panel, dan backup sudah ditolak sejak awal. Sesudah 7 hari isolasinya berlaku penuh, atau lebih cepat bila Anda menekan **Akhiri percobaan**.
 - Isolasi tetap menyala sesudah alamat publiknya ditutup, sampai Anda mematikannya.
 
 **Bila ada yang ditolak.** Kartu **Isolasi** menampilkan program mana yang ditolak, saat membuka apa. **Izinkan** membuka satu folder atau satu port itu saja, dan **Cabut** menutupnya lagi. Kunci SSH, Keychain, rahasia panel, dan backup tidak pernah bisa diizinkan. Bila Anda memindahkan situsnya ke database atau Redis lain, izinkan port yang baru di sini.

@@ -16,7 +16,7 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 ### Diperbaiki
 - **Keamanan: tautan (symlink) di sebuah cabang bisa membuat salinan ujinya menyajikan berkas lain di Mac Anda.** Ini berbahaya bila cabangnya berisi kode jahat dan salinannya punya alamat publik. Sekarang hanya tautan ke folder lain di cabang yang sama yang disajikan.
 - **Keamanan: saat memasang paket atau di-build, salinan uji masih bisa membaca berkas lain di folder rumah Anda.** Sekarang yang terbaca hanya cache dan pengaturan pengelola paket.
-- `macpanel composer run <situs> install` dan `update` di Terminal selalu gagal dengan pesan "langkah tidak tersedia".
+- `macpanel composer run toko install` dan `update` di Terminal selalu gagal dengan pesan "langkah tidak tersedia".
 
 ## 1.14.1 (30 Desember 2026)
 
