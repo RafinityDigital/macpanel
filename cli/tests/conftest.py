@@ -131,11 +131,12 @@ def _no_real_writes():
 @pytest.fixture(autouse=True)
 def _nothing_is_isolated(monkeypatch, tmp_path):
     """The record of the isolated sites of this Mac is not read, and opening a site puts nothing in a box. test_isolate.py does both, in a fake home."""
-    from labcli import isolatebox, isolaterec, nginxlinks, public
+    from labcli import core, isolatebox, isolaterec, nginxlinks, public
 
     monkeypatch.setattr(isolaterec, "DIR", tmp_path / "no-isolate")
     monkeypatch.setattr(isolatebox, "RUN", tmp_path / "no-isolate-run")
     monkeypatch.setattr(nginxlinks, "DIR", tmp_path / "none/nginx/links")
+    monkeypatch.setattr(core, "SITES", tmp_path / "none/nginx/sites")  # `macpanel nginx reload` holds the addresses of the isolated ones
     monkeypatch.setattr(public, "isolation", lambda act, name, *how: 0)
 
 
