@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/maphash"
 	"log"
 	"maps"
 	"os"
@@ -31,7 +32,8 @@ const (
 	bodyGap   = time.Minute      // a longer time between two looks was not watched, so it does not count as logged
 	bodySave  = 10 * time.Minute
 
-	bodyRows    = 500 // the most that `waf body found` gives
+	bodyRows    = 5000  // for a page: a script that repeats one request must not hide the rest
+	bodyCount   = 20000 // the most that `waf body found` gives, for the counter: more than the program can look at in the time between two looks
 	bodyGroups  = 100
 	bodyRefused = 5 // the score from which a request is refused
 
@@ -200,13 +202,16 @@ func (x *bodyRow) left(allow []bodyAllow) (fields map[string][]bodyRule, refused
 	return fields, (x.V == "would" || x.V == "block") && (score == x.N || score >= bodyRefused)
 }
 
-// readFound: the latest rows, of one site or ("") of all. The bool more: there were older ones.
-func readFound(a *core.App, site string) (rows []bodyRow, more, ok bool) {
+// readFound: the latest rows, of one site or ("") of all, at most limit. The bool more: there were older ones.
+func readFound(a *core.App, site string, since int64, limit int) (rows []bodyRow, more, ok bool) {
 	var l core.Lenient[struct {
 		Rows []core.Lenient[bodyRow] `json:"rows"`
 		More bool                    `json:"more"`
 	}]
-	args := []string{"waf", "body", "found", "--json", "--limit", "500"}
+	args := []string{"waf", "body", "found", "--json", "--limit", strconv.Itoa(limit)}
+	if since > 0 {
+		args = append(args, "--since", strconv.FormatInt(since, 10))
+	}
 	if site != "" {
 		args = append(args, site)
 	}
@@ -218,7 +223,7 @@ func readFound(a *core.App, site string) (rows []bodyRow, more, ok bool) {
 			rows = append(rows, x.V)
 		}
 	}
-	return rows, l.V.More || len(l.V.Rows) >= bodyRows, true
+	return rows, l.V.More || len(l.V.Rows) >= limit, true
 }
 
 // bodyGroup: everything of one kind that was found in one field of one page.
@@ -338,7 +343,8 @@ type bodyWatch struct {
 	since, found int64            // of the program: when it started, and how many requests it would refuse or refused
 	again        bool             // look once more: the last rows may have been on their way to the file
 	from         int64            // older rows were counted before the panel started
-	had          map[string]int64 // rows of the last minutes
+	had          map[uint64]int64 // rows of the last minutes
+	seed         maphash.Seed     // of had
 	allow        map[string][]bodyAllow
 
 	mu      sync.Mutex // the fields below
@@ -429,7 +435,7 @@ func (x *bodyWatch) count(a *core.App, s *bodyStatus, now time.Time) {
 	x.allow = allow
 	if x.had == nil {
 		last, _ := strconv.ParseInt(a.Store.Setting(keyBodySeen, "0"), 10, 64)
-		x.had, x.from, x.again = map[string]int64{}, max(x.from, last), true
+		x.had, x.seed, x.from, x.again = map[uint64]int64{}, maphash.MakeSeed(), max(x.from, last), true
 	}
 	if n := s.Counts.Would + s.Counts.Blocked; n != x.found || s.Since != x.since {
 		x.found, x.since, x.again = n, s.Since, true
@@ -438,7 +444,7 @@ func (x *bodyWatch) count(a *core.App, s *bodyStatus, now time.Time) {
 	} else {
 		x.again = false
 	}
-	rows, _, ok := readFound(a, "")
+	rows, _, ok := readFound(a, "", now.Unix()-signLate, bodyCount)
 	if !ok {
 		x.again = true
 		return
@@ -446,14 +452,14 @@ func (x *bodyWatch) count(a *core.App, s *bodyStatus, now time.Time) {
 	last, gone := int64(0), a.Store.TrafficGone()
 	banned := func(ip string) bool { return a.Store.GuardRepeated(ip, now.Unix()-againDays*24*3600) }
 	for _, r := range slices.Backward(rows) { // the oldest first
-		id := fmt.Sprint(r.T, r.ID, r.IP, r.U, r.R)
+		id := maphash.String(x.seed, fmt.Sprint(r.T, r.ID, r.IP, r.U, r.R))
 		if _, had := x.had[id]; had || r.T <= max(x.from, gone[r.Site], now.Unix()-signLate) || r.T > now.Unix()+3600 {
 			continue
 		}
 		x.had[id], last = r.T, max(last, min(r.T, now.Unix()))
 		c.form(&r, allow[r.Site], now.Unix(), banned)
 	}
-	maps.DeleteFunc(x.had, func(_ string, at int64) bool { return at <= now.Unix()-signLate })
+	maps.DeleteFunc(x.had, func(_ uint64, at int64) bool { return at <= now.Unix()-signLate })
 	if last > 0 {
 		_ = a.Store.SetSetting(keyBodySeen, strconv.FormatInt(last, 10))
 	}

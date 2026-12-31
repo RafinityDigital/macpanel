@@ -350,6 +350,17 @@ const jobsum: Record<string, string> = {
   "jobsum.maint_off": "maintenance mode of {name} turned off",
   "jobsum.page_own": "{name} uses its own {code} page",
   "jobsum.page_builtin": "{name} uses the built-in {code} page again",
+  "jobsum.forms_unchecked": "form contents at public addresses are not checked yet: {why}",
+  "jobsum.forms_off": "form contents of {name} are not checked",
+  "jobsum.forms_log": "form contents of {name} are checked; what looks like an attack is only logged",
+  "jobsum.forms_block": "form contents of {name} are checked; what looks like an attack is blocked",
+  "jobsum.forms_revoked": "{page} on {name} is checked again",
+  "jobsum.forms_page": "form contents of {page} on {name} are no longer checked",
+  "jobsum.forms_rule_all": "rule {rule} is no longer used for any field of {page} on {name}",
+  "jobsum.forms_rule": "rule {rule} is no longer used for {field} of {page} on {name}",
+  "jobsum.forms_already": "that is already allowed",
+  "jobsum.forms_checked": "form contents at public addresses are checked",
+  "jobsum.forms_none": "no public address has its form contents checked",
 };
 
 export default jobsum;

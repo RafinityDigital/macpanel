@@ -13,6 +13,7 @@ from labcli.core import die
 from labcli.publicdomain import Problem
 
 READ = 8 << 20  # of the log. logrotate.sh leaves as much in place
+ORDER = 60  # seconds that a line may stand behind a later one: the requests are looked at side by side
 KINDS = {"sqli", "xss", "rce", "lfi", "rfi", "php", "java", "scanner", "session", "upload", "protocol", "other"}
 VERDICTS = {"log", "would", "block", "skip"}
 SKIPPED = ("big", "fields", "busy", "encoded")
@@ -84,7 +85,12 @@ def newest(path):
 def found(a):
     rows, more = [], False
     for line in newest(formbox.LOG):
-        if (x := finding(line)) and a.site in (None, x["h"]):
+        x = finding(line)
+        if x and x["t"] < a.since:
+            if x["t"] < a.since - ORDER:
+                break
+            continue
+        if x and a.site in (None, x["h"]):
             if len(rows) == a.limit:
                 more = True
                 break

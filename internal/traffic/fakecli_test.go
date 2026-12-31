@@ -68,7 +68,20 @@ func fakeCLI(args []string) int {
 			fmt.Println("OK: diizinkan")
 			return 0
 		}
-		fmt.Println(text("body-" + args[2]))
+		out := text("body-" + args[2])
+		if i := slices.Index(args, "--limit"); i > 0 { // the newest ones, as the real one does
+			var d struct {
+				Rows []json.RawMessage `json:"rows"`
+				More bool              `json:"more"`
+			}
+			n, _ := strconv.Atoi(args[i+1])
+			if json.Unmarshal([]byte(out), &d) == nil && len(d.Rows) > n {
+				d.Rows, d.More = d.Rows[:n], true
+				b, _ := json.Marshal(d)
+				out = string(b)
+			}
+		}
+		fmt.Println(out)
 		return 0
 	}
 	if why := text("fail"); why != "" { // nginx says no: everything stays as it was

@@ -52,9 +52,10 @@ Kartu **Penyimpanan log kunjungan** di bagian bawah halaman Analitik mengatur be
 |---|---|---|
 | Alamat IP, halaman, kejadian WAF, dan riwayat penjagaan | 30 hari | 7, 30, 90, atau 365 hari |
 | Log akses nginx, yang memuat alamat lengkap setiap permintaan | 7 hari | 7, 14, atau 30 hari |
+| Temuan di isi formulir: IP, halaman, dan nama kolom, tanpa isinya | ikut log akses nginx | ikut log akses nginx |
 | Angka tanpa IP dan halaman, untuk grafik jangka panjang | 13 bulan | tetap |
 
-Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian dan riwayat WAF, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
+Memperpendek masa simpan langsung menghapus yang lebih lama. **Hapus log** menghapus catatan satu situs atau semua situs: statistik, kejadian dan riwayat WAF, temuan di isi formulirnya, dan baris log nginx-nya, termasuk salinan yang sudah dirotasi. Penghapusan tidak bisa dibatalkan, hanya untuk admin, dan tercatat di Aktivitas. Pengaturan WAF dan daftar blokir tidak ikut terhapus. Salinan di backup lama tidak ikut terhapus.
 
 ## Konektivitas
 Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengukur satu kali per menit, disimpan 7 hari:

@@ -68,13 +68,14 @@ func Tidy(a *core.App) {
 	}
 }
 
-// rawFiles: the access logs of nginx and their rotated copies. For one site: the log that all sites share and its own.
+// rawFiles: the logs with the addresses of visitors and their rotated copies: the access logs of nginx, and what was found in forms. For one site: the logs that all
+// sites share and its own.
 func rawFiles(a *core.App, site string) []string {
 	dir := filepath.Dir(a.LogDir)
-	list := []string{LogFile(a), filepath.Join(a.LogDir, site+".log")}
+	list := []string{LogFile(a), a.FormsLog(), filepath.Join(a.LogDir, site+".log")}
 	if site == "" {
 		own, _ := filepath.Glob(filepath.Join(a.LogDir, "*.log"))
-		list = append([]string{LogFile(a), filepath.Join(dir, "access.log")}, own...)
+		list = append([]string{LogFile(a), a.FormsLog(), filepath.Join(dir, "access.log")}, own...)
 	}
 	out := []string{}
 	for _, f := range list {
@@ -106,11 +107,13 @@ func timeOf(l []byte) (int64, bool) {
 	return t.Unix(), err == nil
 }
 
-// siteOf: the site of a line in the log that all sites share.
+// siteOf: the site of a line in a log that all sites share: of its host name in the log of nginx, and as it is in the one of the forms.
 func siteOf(l []byte) string {
 	_, s, _ := bytes.Cut(l, []byte(`,"h":"`))
-	name, _, _ := bytes.Cut(s, []byte("."))
-	return string(name)
+	if i := bytes.IndexAny(s, `."`); i >= 0 {
+		s = s[:i]
+	}
+	return string(s)
 }
 
 // rewrite drops the lines that keep refuses. nginx goes on writing to the same file at its end, so the file is emptied and filled again instead of replaced.
@@ -122,6 +125,10 @@ func rewrite(a *core.App, path string, keep func([]byte) bool) error {
 		return err
 	}
 	defer in.Close()
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".macpanel-*")
 	if err != nil {
 		return err
@@ -173,7 +180,7 @@ func rewrite(a *core.App, path string, keep func([]byte) bool) error {
 		if kept == 0 {
 			return os.Remove(path)
 		}
-		return errors.Join(gz.Close(), tmp.Chmod(0o644), os.Rename(tmp.Name(), path))
+		return errors.Join(gz.Close(), tmp.Chmod(fi.Mode().Perm()), os.Rename(tmp.Name(), path))
 	}
 	out, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
 	if err != nil {
@@ -195,8 +202,7 @@ func rewrite(a *core.App, path string, keep func([]byte) bool) error {
 	if err := copyLines(out, io.LimitReader(tmp, counted)); err != nil {
 		return err
 	}
-	fi, err := out.Stat()
-	if err != nil {
+	if fi, err = out.Stat(); err != nil {
 		return err
 	}
 	// What came after collect is still to be counted.

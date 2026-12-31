@@ -279,9 +279,20 @@ def test_found(ng, capsys):
     assert shown(capsys, "found", "--limit", "1")["rows"] == [row(149)]
     body("found", "--limit", "2")
     assert "941100 xss isi" in capsys.readouterr().out
-    for n in ("0", "501"):
+    for n in ("0", "20001"):
         with pytest.raises(SystemExit):
             body("found", "--limit", n)
+
+
+def test_found_since(ng, capsys):
+    """The panel asks for the last minutes only, and for all of them: an attack must not hide behind hundreds of requests that are the same."""
+    formbox.LOG.parent.mkdir(parents=True, exist_ok=True)
+    rows = [row(i) for i in range(1500)]
+    rows[1490], rows[1495] = rows[1495], rows[1490]  # requests that were looked at side by side
+    formbox.LOG.write_text("".join(json.dumps(x) + "\n" for x in rows))
+    d = shown(capsys, "found", "--limit", "20000", "--since", str(rows[0]["t"] + 1492))
+    assert sorted(x["t"] - rows[0]["t"] for x in d["rows"]) == [*range(1492, 1500)] and not d["more"]
+    assert len(shown(capsys, "found", "--limit", "20000", "--since", str(rows[0]["t"]))["rows"]) == 1500
 
 
 def test_found_shows_no_more_than_was_agreed(ng, capsys):

@@ -2,7 +2,9 @@ package traffic
 
 import (
 	"compress/gzip"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -196,5 +198,69 @@ func TestRecentRequestsReachIntoTheRotatedCopy(t *testing.T) {
 	}
 	if n := len(recentRequests(a, "")); n != 1 {
 		t.Errorf("a damaged copy is left out: %d", n)
+	}
+}
+
+// What was found in forms has the addresses of visitors as well: it goes when the visits go, and stays private when it is written again.
+func TestWhatWasFoundInFormsGoesWithTheVisits(t *testing.T) {
+	a, _ := logged(t)
+	if err := os.MkdirAll(filepath.Dir(a.FormsLog()), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	row := func(site string, days int) string {
+		return fmt.Sprintf(`{"t":%d,"h":%q,"i":"00","ip":"203.0.113.5","m":"POST","u":"/kontak.php","v":"would","n":5,"why":"","r":[]}`+"\n", a.Now().AddDate(0, 0, -days).Unix(), site)
+	}
+	old := a.FormsLog() + ".20261220-031000.gz"
+	put := func(text, packed string) {
+		t.Helper()
+		z, err := os.OpenFile(old, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := gzip.NewWriter(z)
+		_, err = w.Write([]byte(packed))
+		if err := errors.Join(err, w.Close(), z.Close(), os.WriteFile(a.FormsLog(), []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() (text, packed string) {
+		t.Helper()
+		b, err := os.ReadFile(a.FormsLog())
+		if err != nil {
+			t.Fatal(err)
+		}
+		z, err := os.Open(old)
+		if err != nil {
+			return string(b), "gone"
+		}
+		defer z.Close()
+		if fi, _ := z.Stat(); fi.Mode().Perm() != 0o600 {
+			t.Errorf("others may read it: %v", fi.Mode())
+		}
+		r, err := gzip.NewReader(z)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, _ := io.ReadAll(r)
+		return string(b), string(p)
+	}
+
+	put(row("toko", 9)+row("toko", 2), row("toko", 20)+row("blog", 6))
+	Tidy(a)
+	if x, y := read(); x != row("toko", 2) || y != row("blog", 6) {
+		t.Errorf("kept for 7 days: %q %q", x, y)
+	}
+	put(row("toko", 1)+row("toko-dua", 1), row("toko", 3)+row("blog", 3))
+	if err := forget(a, "toko"); err != nil {
+		t.Fatal(err)
+	}
+	if x, y := read(); x != row("toko-dua", 1) || y != row("blog", 3) {
+		t.Errorf("one site: %q %q", x, y)
+	}
+	if err := forget(a, ""); err != nil {
+		t.Fatal(err)
+	}
+	if x, y := read(); x != "" || y != "gone" {
+		t.Errorf("all sites: %q %q", x, y)
 	}
 }

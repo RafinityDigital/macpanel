@@ -350,6 +350,17 @@ const jobsum: Record<string, string> = {
   "jobsum.maint_off": "mode perawatan {name} dimatikan",
   "jobsum.page_own": "halaman {code} milik {name} dipakai",
   "jobsum.page_builtin": "halaman {code} milik {name} kembali ke bawaan",
+  "jobsum.forms_unchecked": "isi formulir di alamat publik belum diperiksa: {why}",
+  "jobsum.forms_off": "isi formulir {name} tidak diperiksa",
+  "jobsum.forms_log": "isi formulir {name} diperiksa, dan yang mirip serangan hanya dicatat",
+  "jobsum.forms_block": "isi formulir {name} diperiksa, dan yang mirip serangan ditolak",
+  "jobsum.forms_revoked": "{page} di {name} diperiksa lagi",
+  "jobsum.forms_page": "isi formulir {page} di {name} tidak diperiksa lagi",
+  "jobsum.forms_rule_all": "aturan {rule} tidak dipakai lagi untuk semua kolom di {page} pada {name}",
+  "jobsum.forms_rule": "aturan {rule} tidak dipakai lagi untuk {field} di {page} pada {name}",
+  "jobsum.forms_already": "itu sudah diizinkan",
+  "jobsum.forms_checked": "isi formulir di alamat publik diperiksa",
+  "jobsum.forms_none": "tidak ada alamat publik yang isi formulirnya diperiksa",
 };
 
 export default jobsum;

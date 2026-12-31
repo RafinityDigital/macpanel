@@ -362,6 +362,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.folder_gone": "warning: extra folder ~/{a} was not found, so it is NOT in this backup",
   "joblog.backup.folders": "Extra folders: {a}",
   "joblog.domain.pages": "! the pages of paused sites were not updated: {why}",
+  "joblog.forms.waits": "Takes effect once {name} is public",
 };
 
 export default joblog;

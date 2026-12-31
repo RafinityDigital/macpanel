@@ -64,7 +64,7 @@ func TestTheFormsOfOneSiteAndOfAll(t *testing.T) {
 	if g := d.Found[0]; g.Page != "/tulisan/*/simpan" || g.Allow != "/tulisan/*" || g.Field != "isi" || g.Kind != "xss" || g.Result != "would" || g.N != 2 || g.Last != 1799999000 || fmt.Sprint(g.Rules) != "[941100 941160]" {
 		t.Errorf("%+v", g)
 	}
-	if !strings.Contains(o.Calls(), "[waf][body][status][--json]") || !strings.Contains(o.Calls(), "[waf][body][found][--json][--limit][500][demo]") {
+	if !strings.Contains(o.Calls(), "[waf][body][status][--json]") || !strings.Contains(o.Calls(), "[waf][body][found][--json][--limit][5000][demo]") {
 		t.Error(o.Calls())
 	}
 	d = readBody(t, o, allBody)

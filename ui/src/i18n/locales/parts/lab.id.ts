@@ -927,6 +927,22 @@ const lab: Record<string, string> = {
   "lab.waf.test_old_rules": "nginx belum memakai penjagaan versi ini; muat ulang nginx, lalu coba lagi",
   "lab.pages.large": "halaman terlalu besar (maksimal {n} KB); taruh gambar di alamat lain",
   "lab.pages.places": "penanda dipakai terlalu sering (maksimal {n})",
+  "lab.forms.box": "kurungannya tidak terbukti bekerja di macOS ini",
+  "lab.forms.box_test": "kurungannya tidak bisa diuji ({a})",
+  "lab.forms.missing": "program panel di Mac ini belum bisa memeriksanya. Perbarui MacPanel",
+  "lab.forms.stopped": "programnya tidak berjalan",
+  "lab.forms.stuck": "programnya tidak menjawab",
+  "lab.forms.config": "programnya menolak pengaturannya",
+  "lab.forms.unchecked": "isi formulir di alamat publik belum diperiksa: {why}",
+  "lab.forms.page": "alamat halaman diawali /, tanpa tanda tanya, dan * hanya boleh di akhir, misalnya /tulisan/simpan atau /hook/*",
+  "lab.forms.rule": "nomor aturan harus enam angka, misalnya 941100",
+  "lab.forms.field": "nama kolom tidak valid. Pakai nama yang ada di temuan, misalnya isi",
+  "lab.forms.field_alone": "sebutkan --rule bila memakai --field",
+  "lab.forms.whole_site": "itu mematikan pemeriksaan untuk seluruh situs. Pakai: macpanel waf body set SITUS off",
+  "lab.forms.ports": "port {a} dan {b} dipakai program lain, jadi isi formulir {name} hanya bisa dicatat, tidak ditolak",
+  "lab.forms.not_there": "itu tidak ada di daftar yang diizinkan",
+  "lab.forms.many": "paling banyak {n} izin per situs",
+  "lab.forms.unchanged": "tidak diubah: {why}",
 };
 
 export default lab;

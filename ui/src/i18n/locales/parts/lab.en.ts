@@ -925,6 +925,22 @@ const lab: Record<string, string> = {
   "lab.waf.test_old_rules": "nginx does not use the WAF of this version yet; reload nginx, then try again",
   "lab.pages.large": "the page is too large (at most {n} KB); put pictures at another address",
   "lab.pages.places": "the automatic fields are used too often (at most {n} times)",
+  "lab.forms.box": "its box could not be shown to hold on this macOS",
+  "lab.forms.box_test": "its box could not be tested ({a})",
+  "lab.forms.missing": "the panel program on this Mac cannot check them yet. Update MacPanel",
+  "lab.forms.stopped": "its program is not running",
+  "lab.forms.stuck": "its program does not answer",
+  "lab.forms.config": "its program refuses the settings",
+  "lab.forms.unchecked": "form contents at public addresses are not checked yet: {why}",
+  "lab.forms.page": "a page starts with /, has no question mark, and * may only be at the end, for example /posts/save or /hook/*",
+  "lab.forms.rule": "a rule number has six digits, for example 941100",
+  "lab.forms.field": "invalid field name. Use the name shown in the finding, for example title",
+  "lab.forms.field_alone": "--field needs --rule",
+  "lab.forms.whole_site": "that turns the check off for the whole site. Use: macpanel waf body set SITE off",
+  "lab.forms.ports": "ports {a} and {b} are used by other programs, so form contents of {name} can only be logged, not blocked",
+  "lab.forms.not_there": "that is not on the list of what is allowed",
+  "lab.forms.many": "at most {n} exceptions per site",
+  "lab.forms.unchanged": "not changed: {why}",
 };
 
 export default lab;

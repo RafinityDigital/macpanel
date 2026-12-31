@@ -27,7 +27,7 @@ func WAFBody(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Sessi
 		return
 	}
 	bySite := map[string][]bodyRow{}
-	rows, more, read := readFound(a, "")
+	rows, more, read := readFound(a, "", 0, bodyRows)
 	for _, x := range rows {
 		bySite[x.Site] = append(bySite[x.Site], x)
 	}
@@ -62,7 +62,7 @@ func WAFBodySite(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 	x := s.site(name)
 	site := map[string]any{"site": name, "mode": x.Mode, "chosen": x.Chosen, "public": x.Public, "profile": x.Profile, "allow": x.Allow, "logged": bodyOf(a).logged(a, x)}
 	out := map[string]any{"running": s.Running, "why": s.Why, "limit": s.Limit, "rules": s.Rules, "site": site, "found": nil, "skipped": bodySkips{}, "more": false}
-	if rows, more, ok := readFound(a, name); ok {
+	if rows, more, ok := readFound(a, name, 0, bodyRows); ok {
 		found, skipped, cut := groupBody(rows, x.Allow)
 		for i := range found {
 			found[i].Usual = found[i].Result != "low" && guardOf(a).count.usual(name, &found[i])

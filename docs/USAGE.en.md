@@ -1002,9 +1002,10 @@ The card **Storage of the visit logs** at the bottom of the Analytics page sets 
 |---|---|---|
 | IP addresses, pages, WAF events and the protection history | 30 days | 7, 30, 90 or 365 days |
 | nginx access logs, which hold the full address of every request | 7 days | 7, 14 or 30 days |
+| Findings in form contents: IP, page and field name, without the contents | as the nginx access logs | as the nginx access logs |
 | Numbers without IPs and pages, for the long-term charts | 13 months | fixed |
 
-A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and history, and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
+A shorter time deletes what is older at once. **Delete logs** deletes the records of one site or of all sites: statistics, WAF events and history, the findings in its form contents, and its nginx log lines, rotated copies included. This cannot be undone, is for admins only, and is recorded under Activity. WAF settings and the block list stay. Copies in older backups stay too.
 
 ## Connectivity
 The **Connectivity** section in Monitor (and two rows in the Machine health card) measures once per minute and keeps the data for 7 days:

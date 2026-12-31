@@ -76,6 +76,22 @@ func TestAnAttackThroughFormsIsBlockedAndTheHistoryShowsWhere(t *testing.T) {
 	}
 }
 
+// One request that is sent again and again is one sign. Hundreds of them must not push the others out of what the panel reads.
+func TestAnAttackDoesNotHideBehindTheSameRequest(t *testing.T) {
+	e := newGuard(t)
+	f := &formLog{e: e}
+	for i := range 20 {
+		f.add("203.0.113.7", fmt.Sprint("/halaman-", string(rune('a'+i))), "cari", "would", e.Now().Unix())
+	}
+	for range 1500 {
+		f.add("203.0.113.7", "/halaman-a", "cari", "would", e.Now().Unix())
+	}
+	f.look("log", `[]`)
+	if fmt.Sprint(e.bans()) != "[203.0.113.7]" {
+		t.Errorf("%v", e.bans())
+	}
+}
+
 func TestFormsAreOnlyCountedWhileAutomaticBlockingIsOn(t *testing.T) {
 	e := newGuard(t)
 	f := &formLog{e: e}

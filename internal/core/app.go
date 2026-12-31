@@ -76,3 +76,6 @@ func EnvOr(k, def string) string {
 
 // SitesLog: the visits to all sites, one JSON object per line, in the format that `macpanel waf` sets up (cli/labcli/waf.py). The panel's own checks are not in it.
 func (a *App) SitesLog() string { return filepath.Join(filepath.Dir(a.LogDir), "macpanel-sites.log") }
+
+// FormsLog: what was found in the forms of public sites, one JSON object per line (internal/inspect). It has the addresses of visitors, never what they sent.
+func (a *App) FormsLog() string { return filepath.Join(filepath.Dir(a.LogDir), "macpanel-forms.log") }
