@@ -2,6 +2,22 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.15.0 (31 Desember 2026)
+
+### Baru
+- **Situs yang dibuka ke internet berjalan terisolasi.** Bila situs itu dibobol, kodenya tidak bisa membaca berkas pribadi Anda, situs lain, panel, atau backup. Ini mencakup PHP, aplikasi, worker, cron, dan deploynya, dan menyala dari awal saat Anda membuka situs. Situs yang sudah terbuka tidak diubah sendiri: nyalakan di tab **Publik**, langsung atau dengan percobaan 7 hari. Batasnya ditulis di panduan, bab Website.
+- Kartu **Isolasi** menampilkan apa yang ditolak, dan Anda bisa mengizinkan satu folder atau satu port. Kunci SSH, Keychain, rahasia panel, dan backup tidak pernah bisa diizinkan.
+- Pemeriksaan sebelum situs dibuka juga memberi tahu bila situsnya belum terisolasi, atau memakai akun administrator database.
+- Di Terminal: `macpanel isolate`, dan `macpanel public on --no-isolate` untuk membuka situs tanpa isolasi.
+
+### Berubah
+- Saat situs yang memakai PostgreSQL pertama kali diisolasi, PostgreSQL di Mac ini mulai meminta kata sandi untuk replikasi. Sebelumnya program apa pun di Mac ini bisa menyalin semua isinya. Pengaturan lamanya disimpan.
+
+### Diperbaiki
+- **Keamanan: tautan (symlink) di sebuah cabang bisa membuat salinan ujinya menyajikan berkas lain di Mac Anda.** Ini berbahaya bila cabangnya berisi kode jahat dan salinannya punya alamat publik. Sekarang hanya tautan ke folder lain di cabang yang sama yang disajikan.
+- **Keamanan: saat memasang paket atau di-build, salinan uji masih bisa membaca berkas lain di folder rumah Anda.** Sekarang yang terbaca hanya cache dan pengaturan pengelola paket.
+- `macpanel composer run <situs> install` dan `update` di Terminal selalu gagal dengan pesan "langkah tidak tersedia".
+
 ## 1.14.1 (30 Desember 2026)
 
 ### Diperbaiki

@@ -201,7 +201,7 @@ Situsnya bisa berupa Laravel, WordPress, PHP lain, statis, Go, Python, atau Next
 - Jadwal dan antrean tidak dijalankan.
 - Aplikasinya tidak bisa menghubungi internet, jadi kunci yang tersimpan di database atau di kode juga tidak berguna.
 
-Pasang paket dan build memang butuh internet, dan ikut menjalankan kode dari cabang itu. Kunci SSH, berkas Keychain, situs lain, dan kata sandi yang disimpan MacPanel tetap tertutup, jadi paket privat dengan alamat `git@...` tidak bisa dipasang di salinan; pakai token. Berkas lain di folder rumah Anda masih bisa terbaca, jadi buat salinan hanya dari cabang orang yang Anda percaya.
+Pasang paket dan build memang butuh internet, dan ikut menjalankan kode dari cabang itu. Folder rumah Anda, situs lain, dan kata sandi yang disimpan MacPanel tetap tertutup, jadi paket privat dengan alamat `git@...` tidak bisa dipasang di salinan; pakai token. Yang masih terbaca di folder rumah hanya cache dan pengaturan pengelola paket, dan token itu ada di sana. Jadi buat salinan hanya dari cabang orang yang Anda percaya. Tautan (symlink) di sebuah cabang hanya disajikan bila menuju folder lain di cabang itu.
 
 Di WordPress, menu dan halaman salinan memakai alamat salinannya. Tautan yang Anda tulis lengkap di dalam sebuah tulisan tetap menuju situs asal, jadi lihat alamat di browser sebelum mengubah sesuatu dari sana.
 
@@ -266,12 +266,14 @@ Sebelum tombol buka, panel memeriksa situsnya dan menampilkan yang perlu diperba
 |---|---|
 | Mode debug menyala | Halaman galat bisa menampilkan kode dan kata sandi database |
 | `APP_ENV` masih `local` | Sebagian paket membuka alat pengembangan |
+| Situs memakai akun administrator database | Bila dibobol, semua database di Mac ini ikut terbuka |
 | Berkas rahasia (`.env`, `.git`) bisa dibaca | Isinya kata sandi dan kode Anda |
 | Berkas yang bisa diunduh siapa pun | Misalnya dump `.sql`, arsip `.zip`, `phpinfo.php`, atau Adminer yang tertinggal di folder situs |
 | Tampilan masih diambil dari `npm run dev` | Pengunjung melihat halaman tanpa gaya |
 | WAF hanya mencatat, atau mati | Serangan tetap sampai ke aplikasi. Tombol **Ubah ke Blokir** ada di situ |
 | Blokir otomatis mati | Penyerang bisa terus mencoba. Tombol **Nyalakan** ada di situ |
 | Tanpa kata sandi | Hanya pemberitahuan; wajar untuk situs yang memang untuk umum |
+| Situs belum terisolasi | Bila dibobol, kodenya bisa membaca berkas lain di Mac ini |
 
 Yang sudah baik diringkas dalam satu baris. Yang tidak bisa diperiksa tidak disebut baik.
 
@@ -283,6 +285,37 @@ Nyalakan **Minta kata sandi di alamat publik** bila situsnya hanya untuk orang t
 - Selama menyala, alamat publiknya selalu memakai https.
 - Pilihan ini dan penggunanya ikut terbawa ke situs hasil kloning, salinan uji, dan situs yang dipulihkan dari backup.
 - Situs yang sudah dikunci di tab **Akses** meminta kata sandi di semua alamat, jadi sakelar ini tidak diperlukan.
+
+### Isolasi situs
+Situs yang terbuka ke internet bisa dibobol lewat celah di kodenya atau di paket yang dipakainya. Tanpa isolasi, kode penyerang berjalan dengan hak akun Anda dan bisa membaca semua berkas Anda. Dengan isolasi, kode situs itu hanya bisa:
+
+- membaca dan mengubah folder situsnya sendiri;
+- memakai database, Redis, dan Mailpit yang tertulis di pengaturannya saat isolasi dinyalakan;
+- menghubungi internet.
+
+Berkas pribadi Anda, situs lain, panel, kunci SSH, Keychain, dan backup tertutup baginya. Ini berlaku untuk PHP, aplikasi, worker, cron, dan deploy situs itu.
+
+**Kapan menyala**
+- Sakelar **Isolasi situs ini** menyala dari awal saat Anda membuka situs. Situsnya dimulai ulang sebentar. Bila situsnya tidak bisa berjalan terisolasi, semuanya kembali seperti semula dan alamat publiknya tidak dibuka.
+- Situs yang sudah terbuka sebelum MacPanel 1.15.0 tidak diubah sendiri. Nyalakan di kartu **Isolasi**, langsung atau dengan **Mulai percobaan**. Selama percobaan 7 hari, yang dibaca di luar foldernya dan sambungan ke program lain di Mac ini hanya dicatat. Menulis di luar foldernya, kunci SSH, Keychain, rahasia panel, dan backup sudah ditolak sejak awal. Sesudah 7 hari isolasinya berlaku penuh.
+- Isolasi tetap menyala sesudah alamat publiknya ditutup, sampai Anda mematikannya.
+
+**Bila ada yang ditolak.** Kartu **Isolasi** menampilkan program mana yang ditolak, saat membuka apa. **Izinkan** membuka satu folder atau satu port itu saja, dan **Cabut** menutupnya lagi. Kunci SSH, Keychain, rahasia panel, dan backup tidak pernah bisa diizinkan. Bila Anda memindahkan situsnya ke database atau Redis lain, izinkan port yang baru di sini.
+
+**Yang berubah bagi situs terisolasi**
+- Deploy tetap mengambil kode dengan kunci deploy. Pasang paket dan build ikut terisolasi, dengan internet terbuka. Karena itu paket privat dengan alamat `git@...` tidak bisa dipasang; pakai token.
+- Tautan (symlink) di folder yang dilayani hanya disajikan bila menuju folder lain di proyek yang sama, seperti `public/storage` di Laravel. PHP di dalam folder tertaut itu tidak dijalankan.
+- Saat situs yang memakai PostgreSQL pertama kali diisolasi, PostgreSQL di Mac ini mulai meminta kata sandi untuk replikasi. Bawaan Homebrew membiarkannya tanpa kata sandi, sehingga isi semua database bisa disalin. Pengaturan lamanya disimpan di samping `pg_hba.conf`. Bila Anda punya alat yang menyalin seluruh server lewat `127.0.0.1`, beri alat itu kata sandi.
+
+**Batasnya**
+- Isolasi memakai sandbox bawaan macOS. Setiap kali situsnya dimulai, MacPanel mencoba dulu apakah larangannya benar-benar berlaku, dan tidak menjalankan situs itu bila tidak. Belum pernah ada orang yang sengaja mencari jalan keluar dari isolasi ini, jadi anggap sebagai lapisan tambahan. Tetap perbarui situs dan paketnya.
+- Isi situs itu sendiri tidak terlindungi: kode, `.env`, database, dan kunci layanan luar di dalamnya.
+- Bila situsnya memakai akun administrator database, semua database di server itu ikut terbuka. Buat akun khusus di halaman Database.
+- Redis di Mac ini dipakai bersama. Situs yang memakainya bisa membaca data Redis situs lain.
+- Selama internet terbuka, kode situs juga bisa menghubungi perangkat di jaringan rumah dan Tailscale Anda, karena macOS hanya bisa membatasi port.
+- Pasang paket dan build bisa menulis ke cache pengelola paket (npm, pnpm, Composer, Go) yang juga dipakai proyek lain.
+- Situs Apache, situs di disk eksternal, dan aplikasi yang tidak dijalankan MacPanel belum bisa diisolasi. Situs statis tidak menjalankan program, jadi tidak memerlukannya.
+- Situs yang menjalankan Chrome tanpa layar, misalnya untuk membuat PDF, mungkin tidak bisa berjalan terisolasi. Ini belum diuji.
 
 ### Alamat sementara
 - Centang konfirmasi, pilih batas waktu, lalu **Buka ke publik**. Alamat acaknya muncul dan sudah bisa disalin.

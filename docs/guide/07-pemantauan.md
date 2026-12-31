@@ -91,6 +91,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Jaringan rumah | Layanan terbuka ke jaringan rumah; lihat "Paparan layanan ke jaringan rumah" di bawah |
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
 | Akses publik | Situs yang terbuka tanpa batas waktu mendapat alamat baru; tampil selama sehari |
+| Isolasi | Situs terisolasi tidak berjalan (penting), atau masa percobaannya selesai |
 | WAF | Ada alamat yang diblokir otomatis dalam 24 jam terakhir, 20 alamat atau lebih diblokir dalam 10 menit (penting), blokir otomatis tidak bisa dipasang lebih dari 10 menit, atau mode darurat menyala |
 | MacPanel | Ada versi baru MacPanel |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |

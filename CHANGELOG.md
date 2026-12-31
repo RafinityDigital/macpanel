@@ -2,6 +2,22 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.15.0 (31 December 2026)
+
+### New
+- **Sites that you open to the internet run isolated.** If such a site is broken into, its code cannot read your private files, other sites, the panel, or the backups. This covers its PHP, app, workers, cron jobs and deploys, and is on from the start when you open a site. Sites that are open already are not changed on their own: turn it on in the **Public** tab, at once or with a 7-day trial. Its limits are in the guide, in the Website chapter.
+- The **Isolation** card shows what was refused, and lets you allow one folder or one port. SSH keys, the Keychain, the secrets of the panel and the backups can never be allowed.
+- The check before a site is opened also tells you when the site is not isolated, or uses a database administrator account.
+- In Terminal: `macpanel isolate`, and `macpanel public on --no-isolate` to open a site without isolation.
+
+### Changed
+- When a site that uses PostgreSQL is isolated for the first time, PostgreSQL on this Mac starts to ask for a password for replication. Before, any program on this Mac could copy everything in it. The old settings are kept.
+
+### Fixed
+- **Security: a link (symlink) in a branch could make its test copy serve other files on your Mac.** This is dangerous when the branch holds malicious code and the copy has a public address. Now only links to another folder of the same branch are served.
+- **Security: while installing packages or building, a test copy could still read other files in your home folder.** Now it can only read the caches and settings of the package managers.
+- `macpanel composer run <site> install` and `update` in Terminal always failed with "langkah tidak tersedia" (step not available).
+
 ## 1.14.1 (30 December 2026)
 
 ### Fixed

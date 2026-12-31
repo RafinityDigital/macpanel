@@ -231,6 +231,7 @@ Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, back
 - Panel tidak berjalan sebagai root dan tidak memakai shell untuk perintahnya; ia hanya memanggil perintah `macpanel` yang tetap dengan argumen yang divalidasi. Tugas bertipe Shell di Worker dan cron adalah pengecualian: isinya skrip Anda sendiri.
 - Fitur yang butuh `sudo` meminta kata sandi login Mac, memakainya sekali lewat stdin, dan tidak menyimpannya. Setelah 5 kata sandi salah dalam 10 menit, percobaan ditolak sementara.
 - Bagian MacPanel yang berjalan sebagai root hanya yang Anda pasang sendiri: pengelola blokir port, layanan proxy untuk semua aplikasi, dan `dnsmasq` (untuk DNS `.lab`) yang sudah dikunci di **Sistem > DNS**. `tailscaled` dari Homebrew, dan `dnsmasq` selama belum dikunci, juga berjalan sebagai root, padahal berkasnya bisa diubah akun Anda. Batasnya ditulis di `SECURITY.md`.
+- Situs yang dibuka ke internet berjalan terisolasi, kecuali Anda mematikannya: bila dibobol, kodenya tidak bisa membaca berkas lain di Mac ini. Caranya dan batasnya ada di bab Website, "Isolasi situs".
 - Tidak ada terminal web maupun pengelola berkas.
 - Kata sandi database tidak pernah dikirim ke layar kecuali Anda meminta lewat aksi yang diverifikasi.
 

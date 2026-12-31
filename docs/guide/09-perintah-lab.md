@@ -164,6 +164,7 @@ Config Apache dibangkitkan oleh `macpanel` (jangan diedit tangan, akan ditimpa).
 ```
 macpanel app install cloudflared        # pasang Cloudflare Tunnel (tanpa proses sendiri)
 macpanel public on blog --ttl 120       # buka situs ke publik 120 menit (5-1440; 0 = tanpa batas), mencetak alamat acak
+macpanel public on blog --no-isolate    # buka tanpa menyalakan isolasinya; berlaku juga untuk public fixed
 macpanel public ttl blog 480            # ubah batas waktunya, dihitung dari sekarang (0 = tanpa batas); alamat tetap
 macpanel public resume                  # nyalakan lagi akses tanpa batas setelah Mac dimulai ulang (panel menjalankannya sendiri)
 macpanel public https blog on           # pengunjung http dialihkan ke https (bawaan); off = http juga diizinkan
@@ -177,6 +178,18 @@ macpanel public emergency off           # buka lagi
 macpanel public emergency status --json # tingkatnya, dan alamat yang terbuka
 ```
 Listener loopback per situs dibuat di `nginx/public/public-NAMA.conf` (di luar `sites/`, jadi tidak tampil sebagai situs; `nginx.conf` ditambah satu baris include dengan cadangan) dan dihapus otomatis saat tunnel berhenti. Situs sistem, proxy ke layanan internal, dan situs Apache ditolak.
+
+### Isolasi situs
+```
+macpanel isolate status [--json] [blog]  # situs mana yang terisolasi
+macpanel isolate on blog [--trial]       # isolasi situs, worker, dan cronnya; --trial = 7 hari pertama hanya mencatat
+macpanel isolate off blog                # matikan; izin yang sudah diberikan tetap disimpan
+macpanel isolate denied blog             # yang ditolak
+macpanel isolate allow blog read|write <folder>   # izinkan satu folder
+macpanel isolate allow blog port 6379    # izinkan satu port di Mac ini
+macpanel isolate revoke blog read|write|port <isi>  # cabut izinnya
+```
+Bila sesuatu tidak bisa berjalan terisolasi, `on` mengembalikan semuanya. Penjelasan dan batasnya ada di bab Website, "Isolasi situs".
 
 ## Database
 ```

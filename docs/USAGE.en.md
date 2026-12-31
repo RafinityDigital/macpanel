@@ -347,7 +347,7 @@ The site can be Laravel, WordPress, other PHP, static, Go, Python, or Next.js, a
 - Schedules and queues do not run.
 - The app cannot reach the internet, so keys stored in the database or the code are of no use either.
 
-Installing packages and building do need the internet, and run code of that branch too. Your SSH keys, Keychain files, the other sites and the passwords that MacPanel keeps stay closed, so a private package with a `git@...` address cannot be installed in a copy; use a token. Other files in your home folder can still be read, so only make copies of branches from people you trust.
+Installing packages and building do need the internet, and run code of that branch too. Your home folder, the other sites and the passwords that MacPanel keeps stay closed, so a private package with a `git@...` address cannot be installed in a copy; use a token. What can still be read in your home folder are the caches and settings of the package managers, and that token is among them. So only make copies of branches from people you trust. A link (symlink) in a branch only works when it leads to another folder of that branch.
 
 In WordPress, the menus and pages of a copy use the address of the copy. A full link that you wrote inside a post still leads to the original site, so look at the address in the browser before you change something from there.
 
@@ -412,12 +412,14 @@ Above the button that opens the site, the panel checks it and shows what needs f
 |---|---|
 | Debug mode is on | Error pages can show code and the database password |
 | `APP_ENV` is still `local` | Some packages open their development tools |
+| The site uses a database administrator account | If it is broken into, every database on this Mac is open |
 | Secret files (`.env`, `.git`) can be read | They hold your passwords and code |
 | Files that anyone can download | For example a `.sql` dump, a `.zip` archive, `phpinfo.php`, or an Adminer left behind in the site folder |
 | The design still comes from `npm run dev` | Visitors see a page without its design |
 | The WAF only logs, or is off | Attacks still reach the app. The button **Change to Block** is right there |
 | Automatic blocking is off | An attacker can keep trying. The button **Turn on** is right there |
 | No password | Only a notice; it is normal for a site that is meant for everyone |
+| The site is not isolated yet | If it is broken into, its code can read other files on this Mac |
 
 What is already fine is summed up in one line. What could not be checked is not called fine.
 
@@ -429,6 +431,37 @@ Turn on **Ask for a password at the public address** when the site is only for c
 - While it is on, the public address always uses https.
 - This choice and its users come along to a cloned site, to a test copy, and to a site restored from a backup.
 - A site that is already locked on the **Access** tab asks for a password at every address, so it does not need this switch.
+
+### Isolation of a site
+A site that is open to the internet can be broken into through a hole in its code or in a package that it uses. Without isolation, the attacker's code runs with the rights of your account and can read all your files. With isolation, the code of that site can only:
+
+- read and change the folder of the site itself;
+- use the database, Redis and Mailpit that its settings named when the isolation was turned on;
+- reach the internet.
+
+Your private files, other sites, the panel, SSH keys, the Keychain and the backups are closed to it. This covers the PHP, the app, the workers, the cron jobs and the deploys of that site.
+
+**When it is on**
+- The switch **Isolate this site** is on from the start when you open a site. The site restarts for a moment. If it cannot run isolated, everything goes back to how it was and the public address is not opened.
+- Sites that were open before MacPanel 1.15.0 are not changed on their own. Turn it on in the **Isolation** card, at once or with **Start trial**. During the 7 days of the trial, reading outside the folder of the site and connecting to other programs on this Mac is only noted. Writing outside its folder, SSH keys, the Keychain, the secrets of the panel and the backups are refused from the start. After 7 days the isolation is complete.
+- Isolation stays on after the public address is closed, until you turn it off.
+
+**When something is refused.** The **Isolation** card shows which program was refused, and what it tried to open. **Allow** opens only that folder or that port, and **Revoke** closes it again. SSH keys, the Keychain, the secrets of the panel and the backups can never be allowed. When you move the site to another database or Redis, allow the new port here.
+
+**What changes for an isolated site**
+- A deploy still fetches the code with the deploy key. Installing packages and building are isolated too, with the internet open. So a private package with a `git@...` address cannot be installed; use a token.
+- A link (symlink) in the served folder only works when it leads to another folder of the same project, like `public/storage` in Laravel. PHP inside such a linked folder is not run.
+- When a site that uses PostgreSQL is isolated for the first time, PostgreSQL on this Mac starts to ask for a password for replication. Homebrew leaves that without a password, so the contents of every database could be copied. The old settings are kept next to `pg_hba.conf`. If you have a tool that copies the whole server through `127.0.0.1`, give it a password.
+
+**Its limits**
+- Isolation uses the sandbox that is part of macOS. Every time the site starts, MacPanel first tries whether the restrictions really hold, and does not start the site when they do not. Nobody has deliberately searched for a way out of this isolation yet, so treat it as an extra layer. Keep the site and its packages up to date.
+- What belongs to the site itself is not protected: its code, `.env`, database, and the keys of outside services in them.
+- When the site uses a database administrator account, every database on that server is open to it. Create an account for the site on the Databases page.
+- Redis on this Mac is shared. A site that uses it can read the Redis data of other sites.
+- While the internet is open, the code of the site can also reach devices on your home network and in your Tailscale network, because macOS can only limit ports.
+- Installing packages and building can write to the caches of the package managers (npm, pnpm, Composer, Go), which other projects use too.
+- Apache sites, sites on an external disk and apps that MacPanel does not run cannot be isolated yet. A static site runs no program, so it does not need it.
+- A site that runs Chrome without a screen, for example to make PDF files, may not be able to run isolated. This has not been tested.
 
 ### Temporary address
 - Tick the confirmation, choose a time limit, then **Open to the public**. The random address appears and can be copied right away.
@@ -707,7 +740,7 @@ Every backup contains:
 - `config.tar.gz`: php.ini, PHP pools, my.cnf, dnsmasq, and LaunchAgents. Configuration files that appear to hold secrets are left out and named in the manifest;
 - `SHA256SUMS`: a checklist for verifying integrity.
 
-Deliberately not included: test copies from the Branches tab, SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
+Deliberately not included: test copies from the Branches tab, SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, Docker volumes, and the logs and temporary files of isolated sites. Restoring is described in the chapter Reinstalling MacPanel.
 
 ## Extra folders
 MacPanel and `~/Developer` are always included. For another folder, for example `~/Documents/work`, open the **Contents and schedule** tab, the **Extra folders** card, and press **Add folder**. It is included from the next backup on.
@@ -1005,6 +1038,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Home network | A service is open to the home network; see "Services exposed to the home network" below |
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
 | Public access | A site that is open without a time limit got a new address; shown for a day |
+| Isolation | An isolated site is not running (important), or its trial is over |
 | WAF | An address was blocked automatically in the last 24 hours, 20 addresses or more were blocked within 10 minutes (important), automatic blocks could not be put in place for more than 10 minutes, or emergency mode is on |
 | MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
@@ -1513,6 +1547,7 @@ Long actions (installing or removing a Docker app, installing PHP or a runtime, 
 - The panel does not run as root and does not use a shell for its commands; it only calls fixed `macpanel` commands with validated arguments. Shell tasks in Workers and cron are the exception: they contain your own script.
 - Features that need `sudo` ask for the Mac login password, use it once through stdin, and do not store it. After 5 wrong passwords within 10 minutes, attempts are refused for a while.
 - The only MacPanel parts that run as root are the ones you install yourself: the port-blocking helper, the service that proxies all apps, and `dnsmasq` (for `.lab` DNS) once it is locked under **System > DNS**. `tailscaled` from Homebrew, and `dnsmasq` until it is locked, also run as root, although your account can change their files. The limits are described in `SECURITY.md`.
+- A site that is opened to the internet runs isolated, unless you turn that off: if it is broken into, its code cannot read other files on this Mac. How it works and its limits are in the Website chapter, "Isolation of a site".
 - There is no web terminal or file manager.
 - Database passwords are never sent to the screen unless you request them through a verified action.
 
@@ -1694,6 +1729,7 @@ The Apache config is generated by `macpanel` (do not edit it by hand; it will be
 ```
 macpanel app install cloudflared        # install Cloudflare Tunnel (no process of its own)
 macpanel public on blog --ttl 120       # open the site to the public for 120 minutes (5-1440; 0 = no limit), prints a random address
+macpanel public on blog --no-isolate    # open it without turning on its isolation; also for public fixed
 macpanel public ttl blog 480            # change its time limit, counted from now (0 = no limit); the address stays
 macpanel public resume                  # turn access without a limit on again after the Mac restarts (the panel does this itself)
 macpanel public https blog on           # visitors over http are sent to https (default); off = http is allowed too
@@ -1707,6 +1743,18 @@ macpanel public emergency off           # open them again
 macpanel public emergency status --json # the level, and the addresses that are open
 ```
 A per-site loopback listener is created at `nginx/public/public-NAME.conf` (outside `sites/`, so it does not show up as a site; `nginx.conf` gets one added include line, with a backup) and is removed automatically when the tunnel stops. System sites, proxies to internal services, and Apache sites are rejected.
+
+### Isolation of a site
+```
+macpanel isolate status [--json] [blog]  # which sites are isolated
+macpanel isolate on blog [--trial]       # isolate the site, its workers and its cron jobs; --trial = the first 7 days only note
+macpanel isolate off blog                # turn it off; what you allowed is kept
+macpanel isolate denied blog             # what was refused
+macpanel isolate allow blog read|write <folder>   # allow one folder
+macpanel isolate allow blog port 6379    # allow one port on this Mac
+macpanel isolate revoke blog read|write|port <value>  # withdraw it
+```
+When something cannot run isolated, `on` puts everything back. What it does and its limits are in the Website chapter, "Isolation of a site".
 
 ## Databases
 ```

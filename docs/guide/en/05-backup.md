@@ -13,7 +13,7 @@ Every backup contains:
 - `config.tar.gz`: php.ini, PHP pools, my.cnf, dnsmasq, and LaunchAgents. Configuration files that appear to hold secrets are left out and named in the manifest;
 - `SHA256SUMS`: a checklist for verifying integrity.
 
-Deliberately not included: test copies from the Branches tab, SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
+Deliberately not included: test copies from the Branches tab, SSH private keys, the Git deploy key, the TOTP encryption key, the certificate CA, Docker volumes, and the logs and temporary files of isolated sites. Restoring is described in the chapter Reinstalling MacPanel.
 
 ## Extra folders
 MacPanel and `~/Developer` are always included. For another folder, for example `~/Documents/work`, open the **Contents and schedule** tab, the **Extra folders** card, and press **Add folder**. It is included from the next backup on.
