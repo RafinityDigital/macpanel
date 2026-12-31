@@ -8,7 +8,6 @@ What macOS cannot do here: limit an address (only ports), and refuse that an app
 """
 
 import contextlib
-import ctypes
 import json
 import os
 import re
@@ -16,17 +15,16 @@ import shlex
 import shutil
 import signal
 import socket
-import stat
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from labcli import appenv, core, dbcore, detect, launchd, phpenv, worker
+from labcli import appenv, boxkit, core, dbcore, detect, launchd, phpenv, worker
 from labcli import previewrec as rec
+from labcli.boxkit import HELPERS, KEYS, LOOKUP, NAMES, REFUSED, SANDBOX, TOOLS, TRUST, Unproven
 from labcli.core import MISE, UID, sh, tail_file
 
-SANDBOX = "/usr/bin/sandbox-exec"
 RUN = Path("/opt/homebrew/var/run/macpanel-preview")  # its own folder per copy. A socket path has room for 104 bytes; the longest one here needs 91
 KIND = "preview"  # of the LaunchAgent: com.lab.preview.<copy>
 APPS = ("go", "python", "next", "node")
@@ -36,19 +34,6 @@ PHP_SECS, APP_SECS = 20, 60
 KEEP_LOG = 200_000
 PHP_LOGS = ("fpm.log", "php.log")
 RULES = 2  # of profile() and of how the app starts. A copy that runs under an older number is started again after an update of MacPanel (preview.renew)
-
-# Asking one of these to do something is a way out of the box: they do the work in another process, or hand over email. Most of them already fail without the
-# services of macOS; this makes it certain.
-HELPERS = ("/bin/launchctl", "/usr/bin/osascript", "/usr/bin/open", "/usr/sbin/sendmail", "/usr/sbin/postdrop", "/usr/bin/mail", "/usr/bin/security", "/usr/bin/shortcuts")
-# Who a user is. Without it Node fails in os.userInfo(); it does not look up hosts.
-NAMES = "com.apple.system.opendirectoryd.libinfo"
-# Only while the owner has opened the outgoing connections: finding addresses and checking certificates.
-LOOKUP = "/private/var/run/mDNSResponder"
-TRUST = ("com.apple.trustd", "com.apple.trustd.agent", "com.apple.SystemConfiguration.configd", "com.apple.SystemConfiguration.DNSConfiguration")
-
-
-class Unproven(Exception):
-    """The box could not be shown to hold. The copy must not run."""
 
 
 def label(name):
@@ -80,27 +65,11 @@ def db_port(c):
 # ---------------------------------------------------------------- the rules
 
 
-def _q(p):
-    s = str(p)
-    if not s.isprintable():
-        raise Unproven("nama folder memuat karakter yang tidak bisa dipakai")
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def _paths(kind, paths):
-    return "".join(f" ({kind} {_q(p)})" for p in dict.fromkeys(map(str, paths)))
-
-
-def _fixed(folders):
-    """What is in these folders may change, but not the folders themselves: nginx, launchd and MacPanel find them by their path, and would follow a link."""
-    return f"(deny file-write-create file-write-unlink{_paths('literal', folders)})"
-
-
 def profile(name, c, opened=False):
     """The rules as macOS reads them; the last one that matches counts."""
     own, box = rec.folder(name).resolve(), rec.state(name).resolve()
     home, root = core.HOME.resolve(), core.ROOT.resolve()
-    tools = [(home / x).resolve() for x in (".local/share/mise/installs", ".local/share/uv/python")]  # the runtimes: programs, no settings
+    tools = [(home / x).resolve() for x in TOOLS]
     hidden = (home, root, "/Users", "/Volumes", "/private/tmp", "/private/var/folders", "/opt/homebrew/var", "/opt/homebrew/etc/nginx", RUN.resolve())
     work, logs = (own, box / "tmp", box / "home"), [box / "log" / x for x in PHP_LOGS]
     above = [p for d in (*work, *tools, *logs) for p in d.parents] + [box / "log/serve.log"]  # Node ends at once when it may not ask what its output is
@@ -114,17 +83,17 @@ def profile(name, c, opened=False):
         "(deny mach-register) (deny mach-priv*) (deny job-creation) (deny appleevent-send)",
         "(deny signal) (allow signal (target same-sandbox))",
         "(deny process-info*) (allow process-info* (target same-sandbox))",
-        f"(deny process-exec{_paths('literal', HELPERS)})",
+        f"(deny process-exec{boxkit.paths('literal', HELPERS)})",
         "(deny file-write*)",
-        f'(allow file-write*{_paths("subpath", work)} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))',
-        f"(allow file-write-data{_paths('literal', logs)})",  # add to them, not put something else in their place
-        _fixed(work),
-        f"(deny file-write*{_paths('subpath', [own / '.git'])})",  # git runs outside the box and does what its config says
-        f"(deny file-read*{_paths('subpath', hidden)})",
-        f"(allow file-read-metadata{_paths('literal', above)})",
-        f"(allow file-read*{_paths('subpath', (*work, *tools))}{_paths('literal', [box / 'fpm.conf', *logs])})",
-        f"(deny file-read*{_paths('literal', [own / '.git/config'])})",  # its address can hold a token
-        f"(allow network*{_paths('subpath', work)})",  # sockets of its own. The one that nginx uses is made outside (door)
+        f'(allow file-write*{boxkit.paths("subpath", work)} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))',
+        f"(allow file-write-data{boxkit.paths('literal', logs)})",  # add to them, not put something else in their place
+        boxkit.fixed(work),
+        f"(deny file-write*{boxkit.paths('subpath', [own / '.git'])})",  # git runs outside the box and does what its config says
+        f"(deny file-read*{boxkit.paths('subpath', hidden)})",
+        f"(allow file-read-metadata{boxkit.paths('literal', above)})",
+        f"(allow file-read*{boxkit.paths('subpath', (*work, *tools))}{boxkit.paths('literal', [box / 'fpm.conf', *logs])})",
+        f"(deny file-read*{boxkit.paths('literal', [own / '.git/config'])})",  # its address can hold a token
+        f"(allow network*{boxkit.paths('subpath', work)})",  # sockets of its own. The one that nginx uses is made outside (door)
     ]
     if db:
         out.append(f'(allow network-outbound (remote ip "localhost:{db}"))')
@@ -134,8 +103,8 @@ def profile(name, c, opened=False):
         out += [
             '(allow network-outbound (remote ip "*:443")) (deny network-outbound (remote ip "localhost:443"))',  # not the other sites of this Mac
             f'(allow network-outbound (literal "{LOOKUP}"))',
-            "(allow mach-lookup" + "".join(f' (global-name "{x}")' for x in TRUST) + ")",
-            f"(allow file-read*{_paths('literal', [box / 'open'])})",  # members() tells an open box by this
+            f"(allow mach-lookup{boxkit.names(TRUST)})",
+            f"(allow file-read*{boxkit.paths('literal', [box / 'open'])})",  # members() tells an open box by this
         ]
     return "\n".join(out) + "\n"
 
@@ -143,7 +112,6 @@ def profile(name, c, opened=False):
 # What a package manager and a build keep outside the project
 CACHES = ("Library/Caches", "Library/pnpm", ".local/share/pnpm", ".local/state", ".cache", ".npm", ".composer", "go/pkg")
 PNPM_LOCKS = f"/private/tmp/pnpm-store-operation-locks-{UID}"  # pnpm does not look at TMPDIR for these
-KEYS = (".ssh", "Library/Keychains")  # never for the code of a branch, not even to fetch a private package
 NOT_FOR_BUILDS = (22, 80, 443, 3306, 3307, 5432, 6379)  # on this Mac: the other sites, their databases and their cache
 
 
@@ -156,18 +124,18 @@ def download_profile(name, c):
         "(version 1)",
         "(allow default)",
         "(deny job-creation) (deny appleevent-send)",
-        f"(deny process-exec{_paths('literal', HELPERS)})",
+        f"(deny process-exec{boxkit.paths('literal', HELPERS)})",
         "(deny signal) (allow signal (target same-sandbox))",
         "(deny file-write*)",
-        f"(allow file-write*{_paths('subpath', [own, tmp, '/dev', *((home / x).resolve() for x in CACHES), PNPM_LOCKS])})",
-        _fixed([own, tmp]),
-        f"(deny file-write*{_paths('subpath', [own / '.git'])})",
-        f"(deny file-read*{_paths('subpath', [root, home / '.config/macminiops'])})",
-        f"(allow file-read-metadata{_paths('literal', [p for d in (own, tmp) for p in d.parents])})",
-        f"(allow file-read*{_paths('subpath', [own, tmp])})",
-        f"(deny file-read*{_paths('subpath', [(home / x).resolve() for x in KEYS])})",
-        "(deny network-outbound" + "".join(f' (remote ip "localhost:{p}")' for p in closed) + f"{_paths('subpath', ['/private/tmp', '/opt/homebrew/var'])})",
-        f"(allow network*{_paths('subpath', [own, tmp])})",
+        f"(allow file-write*{boxkit.paths('subpath', [own, tmp, '/dev', *((home / x).resolve() for x in CACHES), PNPM_LOCKS])})",
+        boxkit.fixed([own, tmp]),
+        f"(deny file-write*{boxkit.paths('subpath', [own / '.git'])})",
+        f"(deny file-read*{boxkit.paths('subpath', [root, home / '.config/macminiops'])})",
+        f"(allow file-read-metadata{boxkit.paths('literal', [p for d in (own, tmp) for p in d.parents])})",
+        f"(allow file-read*{boxkit.paths('subpath', [own, tmp])})",
+        f"(deny file-read*{boxkit.paths('subpath', [(home / x).resolve() for x in KEYS])})",
+        "(deny network-outbound" + "".join(f' (remote ip "localhost:{p}")' for p in closed) + f"{boxkit.paths('subpath', ['/private/tmp', '/opt/homebrew/var'])})",
+        f"(allow network*{boxkit.paths('subpath', [own, tmp])})",
     ]
     return "\n".join(out) + "\n"
 
@@ -175,7 +143,6 @@ def download_profile(name, c):
 # ---------------------------------------------------------------- the proof
 
 # bash, because taskrun.sh needs it anyway. 192.0.2.0/24 belongs to nobody, and in a box that holds not one packet leaves this Mac.
-REFUSED = "Operation not permitted"
 # $0 is not used for the text to look for: bash puts it in front of each of its errors, and then every error would count as refused.
 PROBE = 'want="$1"; shift; for t in "$@"; do m=$( (exec 3<>"/dev/$t") 2>&1 && echo TERSAMBUNG); case "$m" in *TERSAMBUNG*) echo TEMBUS;; *"$want"*) echo DITOLAK;; *) echo LAIN;; esac; done'
 
@@ -197,25 +164,6 @@ def prove(rules, opened=False):
 
 # ---------------------------------------------------------------- who is in the box
 
-BY_PATH, QUIET = 1, 0x40000000
-
-
-def _asker():
-    f = ctypes.CDLL("/usr/lib/system/libsystem_sandbox.dylib").sandbox_check
-    # A C function with a variable number of arguments, which Python before 3.10 calls the wrong way on this processor. The ninth argument is where such a
-    # function looks for the first of them; on Intel it is the fourth.
-    f.argtypes, f.restype = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, *[ctypes.c_char_p] * 6], ctypes.c_int
-    return f
-
-
-def _may_read(ask, pid, path):
-    return ask(pid, b"file-read-data", BY_PATH | QUIET, *[os.fsencode(str(path))] * 6) == 0
-
-
-def _pids():
-    rows = [x.split() for x in sh(["/bin/ps", "-axo", "pid=,uid="]).stdout.splitlines()]
-    return [int(p) for p, u in rows if u == str(UID)]
-
 
 def members(name, only_open=False):
     """The processes that run in the box of this copy, also those that left their parent. macOS answers this for every process, and it cannot be undone from
@@ -224,11 +172,11 @@ def members(name, only_open=False):
     if not (box / "tmp").is_dir():
         return []
     try:
-        ask = _asker()
+        ask = boxkit.asker()
     except (OSError, AttributeError) as e:
         raise Unproven("proses salinan ini tidak bisa diperiksa") from e
-    inside = lambda p: ask(p, None, 0, *[None] * 6) == 1 and _may_read(ask, p, box / "tmp") and not _may_read(ask, p, box.parent)
-    return [p for p in _pids() if inside(p) and (not only_open or _may_read(ask, p, box / "open"))]
+    inside = lambda p: boxkit.in_a_box(ask, p) and boxkit.may_read(ask, p, box / "tmp") and not boxkit.may_read(ask, p, box.parent)
+    return [p for p in boxkit.pids() if inside(p) and (not only_open or boxkit.may_read(ask, p, box / "open"))]
 
 
 def end(name, only_open=False):
@@ -251,37 +199,19 @@ def folders(name):
     """What the box needs, as real folders and files. Until 1.14.0 the app of a copy could put a link in the place of some of them."""
     box = rec.state(name)
     inner = (box / "tmp", box / "home", box / "log", RUN / name)
-    for d in (rec.DIR, box, RUN, *inner):
-        if d in inner and os.path.lexists(d) and (d.is_symlink() or not d.is_dir()):
-            d.unlink()
+    for d in (rec.DIR, box, RUN):
         d.mkdir(parents=True, exist_ok=True)
         d.chmod(0o700)
+    for d in inner:
+        boxkit.own_folder(d)
     for x in ("serve.log", *PHP_LOGS):
-        own_file(box / "log" / x)
+        boxkit.own_file(box / "log" / x)
     (box / "open").touch(mode=0o600)
     return box
 
 
-def own_file(f, empty=False):
-    """f is a file of its own afterwards: not a link, and not another name of a file elsewhere."""
-    if os.path.lexists(f):
-        st = f.lstat()
-        if stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and not empty:
-            return
-        shutil.rmtree(f) if stat.S_ISDIR(st.st_mode) else f.unlink()
-    os.close(os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-
-
 def door(name, v):
-    """The socket where nginx finds the PHP of this copy. It is made here and handed over, so that what runs in the box cannot put another one in its place."""
-    p = sock(name, v)
-    p.unlink(missing_ok=True)
-    s = socket.socket(socket.AF_UNIX)
-    s.bind(str(p))
-    p.chmod(0o600)
-    s.listen(128)
-    s.set_inheritable(True)
-    return s
+    return boxkit.listener(sock(name, v))
 
 
 def environment(name, path=()):
@@ -498,7 +428,7 @@ def start(name):
     folders(name)
     if c["kind"] not in APPS:
         write_pool(name, c)
-    own_file(log(name), empty=True)
+    boxkit.own_file(log(name), empty=True)
     f = plist(name)
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f".{f.name}.tmp")
@@ -541,22 +471,15 @@ def _reason(name):
     return (own or lines or [""])[-1][-300:]
 
 
-ASK, ANSWER = bytes([1, 9, 0, 0, 0, 0, 0, 0]), bytes([1, 10])  # FCGI_GET_VALUES and the start of its result: PHP-FPM answers it without running a script
-
-
 def _listens(name, c):
     """Whether the app itself answers. The socket of a PHP is there before its PHP is, so a connection alone says nothing."""
     try:
         if c["kind"] in APPS:
             socket.create_connection(("127.0.0.1", c["port"]), timeout=1).close()
             return True
-        with socket.socket(socket.AF_UNIX) as s:
-            s.settimeout(1)
-            s.connect(str(sock(name, c["php"])))
-            s.sendall(ASK)
-            return s.recv(8)[:2] == ANSWER
     except OSError:
         return False
+    return boxkit.php_answers(sock(name, c["php"]))
 
 
 def listens_outside(port, inside):

@@ -484,11 +484,11 @@ def test_the_time_keeper_can_be_killed(kit):
     for p in keeper:
         os.kill(int(p), signal.SIGKILL)
     wait_closed(kit, name)
-    from labcli import previewbox
+    from labcli import boxkit
 
-    ask_ = previewbox._asker()
+    ask_ = boxkit.asker()
     box = kit.ops / "preview" / name
-    assert not [p for p in previewbox._pids() if ask_(p, None, 0, *[None] * 6) == 1 and previewbox._may_read(ask_, p, box / "open") and not previewbox._may_read(ask_, p, box.parent)]
+    assert not [p for p in boxkit.pids() if boxkit.in_a_box(ask_, p) and boxkit.may_read(ask_, p, box / "open") and not boxkit.may_read(ask_, p, box.parent)]
 
 
 @pytest.mark.skipif(not Path("/opt/homebrew/bin/nginx").exists() or not Path("/usr/bin/openssl").exists(), reason="needs nginx")

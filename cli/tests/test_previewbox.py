@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
-from labcli import core, previewbox, previewrec
+from labcli import boxkit, core, previewbox, previewrec
 
 pytestmark = pytest.mark.macos
 NAME = "toko-a"
@@ -175,7 +175,7 @@ def test_links_that_an_older_version_let_in_are_taken_away(box):
     (state / "log").rename(state / "tmp/log")
     (state / "log").symlink_to(far)
     previewbox.folders(NAME)
-    previewbox.own_file(previewbox.log(NAME), empty=True)
+    boxkit.own_file(previewbox.log(NAME), empty=True)
     assert not (state / "log").is_symlink() and sorted(p.name for p in far.iterdir()) == ["penting.txt"]
     assert (far / "penting.txt").read_text() == "isi penting" and far.stat().st_mode & 0o777 == 0o755
 
@@ -196,7 +196,7 @@ def test_a_log_that_is_kept_keeps_its_text(box):
     f.write_text("baris lama\n")
     previewbox.folders(NAME)
     assert f.read_text() == "baris lama\n"
-    previewbox.own_file(f, empty=True)
+    boxkit.own_file(f, empty=True)
     assert f.read_text() == "" and f.stat().st_mode & 0o777 == 0o600
 
 
