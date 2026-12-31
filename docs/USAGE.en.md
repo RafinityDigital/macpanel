@@ -303,7 +303,7 @@ The panel checks every site once a minute and records whether it answered. The r
 - An **outage** starts after two failed checks in a row, and its start time is the first failure. A single failure, for example while nginx reloads, only lowers the percentage.
 - The percentage is rounded down, so 100% means that not one check failed.
 - **Not recorded** means that there was no check: the Mac or the panel was off, the site was paused or in maintenance mode, or it was waiting for a Docker that is stopped. That time counts neither as up nor as down, and an outage that was going on ends at its last check.
-- A full column means that the site always answered, a striped part on top of it means that some checks failed, and a thin line at the bottom means not recorded. Point at a column to see its numbers.
+- A full column means that the site always answered, a striped part on top of it means that some checks failed, and a pale column means not recorded. Point at a column to see its numbers.
 - What is checked is the front page of the site, from this Mac itself. A broken internet connection, DNS, or Tailscale does not show here. These checks are not counted in Traffic, Analytics, or the WAF.
 - Deleting a site deletes its records too.
 

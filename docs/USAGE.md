@@ -303,7 +303,7 @@ Panel memeriksa setiap situs tiap menit dan mencatat apakah situs itu menjawab. 
 - **Gangguan** dimulai setelah dua pemeriksaan berturut-turut gagal, dan jam mulainya adalah kegagalan pertama. Satu kegagalan, misalnya saat nginx dimuat ulang, hanya mengurangi persentasenya.
 - Persentase dibulatkan ke bawah, jadi 100% berarti tidak ada satu pun pemeriksaan yang gagal.
 - **Tidak tercatat** berarti tidak ada pemeriksaan: Mac atau panel mati, situs dijeda, mode perawatan, atau situs menunggu Docker yang sedang dihentikan. Waktu itu tidak dihitung sebagai hidup maupun mati, dan gangguan yang sedang berjalan ditutup di pemeriksaan terakhirnya.
-- Batang yang penuh berarti selalu menjawab, bagian bergaris di atasnya berarti ada yang gagal, dan garis tipis di bawah berarti tidak tercatat. Arahkan kursor ke batangnya untuk melihat angkanya.
+- Batang yang penuh berarti selalu menjawab, bagian bergaris di atasnya berarti ada yang gagal, dan batang pucat berarti tidak tercatat. Arahkan kursor ke batangnya untuk melihat angkanya.
 - Yang diperiksa adalah halaman depan situs, dari Mac ini sendiri. Internet, DNS, dan Tailscale yang terputus tidak terlihat di sini. Pemeriksaan ini tidak ikut terhitung di Trafik, Analitik, dan WAF.
 - Menghapus situs ikut menghapus catatannya.
 

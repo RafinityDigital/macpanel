@@ -271,6 +271,13 @@ describe("defects that used to recur in many styles", () => {
     expect(of(/\.f?tabs(?![\w-])/).filter(([, body]) => /border-bottom:\s*[1-9]/.test(body)).map(([sel]) => sel)).toEqual([]);
     for (const row of [".tabs", ".ftabs"]) expect(rules.find(([sel]) => sel === row)?.[1]).toContain("box-shadow: inset 0 -1px 0 var(--line)");
   });
+  it("a time that was not recorded is a column like the others, also in the legend, where a lone low line looked like a broken character", () => {
+    const rules = [...(baseCss + skinsCss).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, body]) => [sel.trim(), body]);
+    const none = rules.filter(([sel]) => sel.includes(".up-none"));
+    expect(none.length).toBeGreaterThan(1);
+    expect(none.filter(([, body]) => /(?:^|[\s;])(?:height|top:\s*auto|display|inset)/.test(body))).toEqual([]);
+    expect(rules.filter(([sel, body]) => sel.startsWith(".up-legend") && body.includes("align-items"))).toEqual([]); // centered, as every .legend
+  });
   it("no style gives fields a border of their own (it would double the border of a field inside a bordered box)", () => {
     const rules = skinsCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g);
     expect([...rules].filter(([, sel, body]) => /\b(input|select|textarea)\b/.test(sel) && /border/.test(body)).map(([, sel]) => sel.trim())).toEqual([]);
