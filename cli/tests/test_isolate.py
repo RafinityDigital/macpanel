@@ -243,6 +243,21 @@ def test_the_code_of_a_site_cannot_open_a_port_with_its_own_settings(port, setti
 # ---------------------------------------------------------------- what others do to the site
 
 
+def test_nginx_follows_no_link_of_an_isolated_site(shop):
+    """nginx runs outside the box. What it answers then is in test_nginxlinks.py."""
+    f, conf = shop.ops / "nginx/links/toko.conf", shop.sites / "toko.conf"
+    before = conf.read_text().replace(sock_of(shop), "")
+    (shop.d / "public/keluar").symlink_to(shop.home / "Documents")
+    assert "PERINGATAN: tautan keluar di folder yang dilayani tidak disajikan" in shop.ok("isolate", "on", "toko")
+    assert conf.read_text().count(f"include {f};") == conf.read_text().count("server {") == 2 and "location" not in f.read_text()
+    (shop.d / "simpan").mkdir()
+    (shop.d / "public/berkas").symlink_to("../simpan")
+    shop.ok("isolate", "_php", "toko")  # what a deploy does after its steps
+    assert "location ^~ /berkas/ {" in f.read_text()
+    shop.ok("isolate", "off", "toko")
+    assert conf.read_text().replace(sock_of(shop), "") == before and not f.exists()
+
+
 def test_a_config_that_is_written_with_the_shared_php_leads_to_the_box_again(shop):
     """The panel or an editor saved it, or it came out of a backup."""
     shop.ok("isolate", "on", "toko")
