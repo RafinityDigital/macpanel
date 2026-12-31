@@ -56,6 +56,7 @@ from labcli.ext import ext_cmd
 from labcli.firewall import firewall_cmd
 from labcli.ini import ini_get, ini_set
 from labcli.install import app_install, site_clone
+from labcli.isolate import isolate
 from labcli.laravel import run as laravel_run
 from labcli.laravelqueue import run as laravel_queue
 from labcli.laravelsetup import ENGINES as LARAVEL_ENGINES
@@ -229,6 +230,32 @@ def reg_domain(top):
     rb.add_argument("--backup", default=None, help="nama folder cadangan (bawaan: terbaru)")
     for q in (st, fn, rb):
         q.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
+
+
+def reg_isolate(top):
+    s = top.add_parser("isolate", help="isolasi: situs berjalan di kurungan sendiri, supaya yang membobolnya tidak bisa membaca berkas lain di Mac ini").add_subparsers(dest="act", required=True)
+    p = s.add_parser("status", help="situs mana yang terisolasi, dan yang tidak bisa beserta alasannya")
+    p.add_argument("name", nargs="?")
+    p.add_argument("--json", action="store_true")
+    p = s.add_parser("on", help="pindahkan situs, worker, dan jadwalnya ke kurungan; bila gagal, semuanya kembali")
+    p.add_argument("name")
+    p.add_argument("--trial", action="store_true", help="masa percobaan 7 hari: yang akan ditolak hanya dicatat")
+    s.add_parser("off", help="keluarkan situs dari kurungannya").add_argument("name")
+    for act, text in (("allow", "izinkan situs membuka satu folder atau satu port di Mac ini"), ("revoke", "cabut izin itu")):
+        p = s.add_parser(act, help=text)
+        p.add_argument("name")
+        p.add_argument("kind", choices=["read", "write", "port"])
+        p.add_argument("what")
+    p = s.add_parser("denied", help="yang ditolak kurungan sebuah situs")
+    p.add_argument("name")
+    p.add_argument("--json", action="store_true")
+    s.add_parser("_serve").add_argument("name")
+    s.add_parser("_php").add_argument("name")
+    p = s.add_parser("_exec")
+    p.add_argument("name")
+    p.add_argument("argv", nargs=argparse.REMAINDER)
+    s.add_parser("_renew")
+    s.add_parser("_collect")
 
 
 def reg_preview(top):
@@ -1014,6 +1041,7 @@ def build_parser():
     panelcmd.reg(top)
     reg_db(top)
     reg_worker(top)
+    reg_isolate(top)
     reg_preview(top)
     reg_laravel(top)
     reg_repos(top)
@@ -1093,6 +1121,7 @@ HANDLERS = {
     "support": support_cmd,
     "domain": domain_run,
     "site": site,
+    "isolate": isolate,
     "preview": preview,
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),
     "runtime": runtime,

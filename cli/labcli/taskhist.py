@@ -7,8 +7,8 @@ import shutil
 import time
 from pathlib import Path
 
-from labcli import launchd
-from labcli.core import HOME
+from labcli import isolaterec, launchd
+from labcli.core import HOME, LABBIN, die
 
 SOURCE = Path(__file__).with_name(launchd.RUNNER)
 RUNNER = HOME / ".config/macminiops" / launchd.RUNNER
@@ -47,7 +47,16 @@ def wrapped(kind, name, p):
     if Path(d).resolve().parts[:2] == ("/", "Volumes"):
         return p
     place()
-    return {**p, "ProgramArguments": ["/bin/bash", str(RUNNER), f"{kind}.{name}", str(p.get("StandardOutPath", "/dev/null")), *p["ProgramArguments"]]}
+    return {**p, "ProgramArguments": ["/bin/bash", str(RUNNER), f"{kind}.{name}", str(p.get("StandardOutPath", "/dev/null")), *box(p), *p["ProgramArguments"]]}
+
+
+def box(p):
+    """What goes in front of a task that runs code of an isolated site. A task that only opens an address runs none."""
+    try:
+        site = isolaterec.owner(p.get("WorkingDirectory") or "/") if p.get("LabType") != "url" else None
+    except isolaterec.Damaged:
+        die(isolaterec.DAMAGED)
+    return [LABBIN, *launchd.BOX, site] if site else []
 
 
 def read(kind, name):

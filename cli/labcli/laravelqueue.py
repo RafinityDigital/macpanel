@@ -11,6 +11,7 @@ import subprocess
 import zoneinfo
 from pathlib import Path
 
+from labcli import isolaterun
 from labcli import laravel as projects
 from labcli.core import ENV, die
 from labcli.laravelsetup import laravel
@@ -26,7 +27,8 @@ SAME = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{8}-[0-9a-f-]{27}\b|\d+|'[^']*'|\"[^\"
 
 def probe(d, v):
     try:
-        r = subprocess.run([php_binary(v), str(PROBE)], cwd=str(d), env=ENV, text=True, errors="replace", capture_output=True, timeout=40, stdin=subprocess.DEVNULL)
+        argv, env = isolaterun.guarded(d, [php_binary(v), str(PROBE)], ENV, [PROBE])
+        r = subprocess.run(argv, cwd=str(d), env=env, text=True, errors="replace", capture_output=True, timeout=40, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         return {"error": "boot"}
     for ln in reversed(r.stdout.splitlines()):
@@ -103,9 +105,8 @@ def act(site, what, ids):
     else:
         cmds = [["queue:forget", i] for i in ids] or [["queue:flush"]]
     for c in cmds:
-        r = subprocess.run(
-            [php_binary(v), "artisan", *c, "--no-interaction", "--no-ansi"], cwd=str(d), env=ENV, text=True, errors="replace", capture_output=True, timeout=120, stdin=subprocess.DEVNULL
-        )
+        argv, env = isolaterun.guarded(d, [php_binary(v), "artisan", *c, "--no-interaction", "--no-ansi"], ENV)
+        r = subprocess.run(argv, cwd=str(d), env=env, text=True, errors="replace", capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
         if r.returncode:
             die("artisan menolak: " + ((r.stderr or r.stdout).strip().splitlines() or ["tanpa pesan"])[-1][:200])
     print("OK: " + ("job gagal dimasukkan lagi ke antrean" if what == "retry" else "job gagal dihapus dari daftar"))

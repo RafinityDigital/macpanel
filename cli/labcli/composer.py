@@ -43,4 +43,5 @@ def composer(a):
     if a.act == "run":
         previewrec.refuse(a.site)
         d, v = project(a.site)
-        sys.exit(0 if run_step(a.cmd.replace("-", "_"), d, v) else 1)
+        step = a.cmd.replace("-", "_")
+        sys.exit(0 if run_step(f"composer_{step}" if step.startswith(("install", "update")) else step, d, v) else 1)

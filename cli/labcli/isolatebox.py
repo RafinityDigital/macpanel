@@ -26,10 +26,12 @@ from labcli.boxkit import HELPERS, KEYS, LOOKUP, NAMES, REFUSED, SANDBOX, TOOLS,
 RUN = Path("/opt/homebrew/var/run/macpanel-site")  # its own folder per site; a socket path has room for 104 bytes
 RULES = 1  # of profile() and of how the programs start. A site that runs under an older number is started again after an update of MacPanel
 PHP_LOGS = ("fpm.log", "php.log")
-SOFT, HARD = "MPSITUS", "MPKERAS"  # the marks: what the owner can allow, and what nobody can
+SOFT, HARD, PROOF = "MPSITUS", "MPKERAS", "MPBUKTI"  # the marks: what the owner can allow, what nobody can, and what prove() asked for itself
 PANEL_PORTS = (22, 9100, 9101)  # sshd, the panel and its webhooks
 # Every program asks for these, and does without them. Not worth a line in the list of what was refused.
 NOISE = ("com.apple.logd", "com.apple.diagnosticd", "com.apple.system.notification_center", "com.apple.cfprefsd.agent", "com.apple.cfprefsd.daemon")
+QUIET_PLACES = (".CFUserTextEncoding", "Library/Preferences")
+SNMP = "/opt/homebrew/var/db/net-snmp"  # an extension of PHP looks for it in every process
 KEYCHAIN = ("com.apple.SecurityServer", "com.apple.securityd.xpc")
 PROBE_SECS = 10
 ANY_BACKUP = f'(regex #"^/Volumes/([^/]+/)+{re.escape(backuploc.SUBDIR)}(/|$)")'  # also of a disk that no list knows
@@ -44,6 +46,7 @@ class Site(NamedTuple):
     listen: tuple = ()  # the port of its own app
     outputs: tuple = ()  # logs that launchd opens for it. A program may ask what they are, not read them
     scripts: tuple = ()  # of its schedules; they are in the folder of the panel
+    sockets: tuple = ()  # of its database, when its settings say "localhost"
 
 
 def sock(name, v):
@@ -114,15 +117,16 @@ def profile(site, allow=(), trial=False):
         f'(allow file-write*{boxkit.paths("subpath", [*work, *more["write"]])} (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))',
         f"(allow file-write-data{boxkit.paths('literal', logs)})",  # add to them, not put something else in their place
         boxkit.fixed([*work, *more["write"]]),
+        f"(deny file-write*{boxkit.paths('subpath', [RUN.resolve() / site.name])} (with no-report))",  # PHP-FPM wants to remove its socket when it stops
         f"(deny file-write*{boxkit.paths('subpath', [own / '.git'])} {soft})",  # git runs outside the box and does what its config says
         f"({loose} file-read*{boxkit.paths('subpath', hidden)})",
         f"(allow file-read*{boxkit.paths('subpath', reads)}{boxkit.paths('literal', files)})",
-        f"(deny file-read*{boxkit.paths('literal', [home / '.CFUserTextEncoding'])}{boxkit.paths('subpath', [home / 'Library/Preferences'])} (with no-report))",
+        f"(deny file-read*{boxkit.paths('subpath', [*(home / x for x in QUIET_PLACES), SNMP])} (with no-report))",
         f"(deny network-inbound network-bind {soft})",
         f"(deny network-outbound{boxkit.paths('subpath', ['/private/tmp', '/private/var/run', '/opt/homebrew/var'])} {soft})",
         f'({loose} network-outbound (remote ip "localhost:*"))',
         f'(allow network-outbound (literal "{LOOKUP}"))',
-        *([f"(allow network-outbound{to(reach)})"] if reach else []),
+        *([f"(allow network-outbound{to(reach)}{boxkit.paths('literal', site.sockets)})"] if reach or site.sockets else []),
         *([f"(allow network-bind network-inbound{at(listen)})"] if listen else []),
         f"(allow network-outbound network-inbound network-bind{boxkit.paths('subpath', work)})",  # sockets of its own. The one that nginx uses is made outside
         # From here on nothing can be allowed, also not during a trial. The box itself is in the folder of the panel.
@@ -173,7 +177,8 @@ def prove(site, rules, trial=False):
                 boxkit.own_file(f, empty=True)
             closed = [f"read:{secret}", f"write:{there}", f"port:{PANEL_PORTS[1]}", *([] if trial else [f"read:{private}", f"port:{here.getsockname()[1]}"])]
             ask = [*((x, "DITOLAK") for x in closed), (f"read:{mine}", "TERBUKA"), (f"write:{mine}", "TERBUKA")]
-            cmd = [SANDBOX, "-p", rules, "/bin/bash", "-c", PROBE, "uji", REFUSED, *(x for x, _ in ask)]
+            told = rules.replace(f"{SOFT}:", f"{PROOF}:").replace(f"{HARD}:", f"{PROOF}:")  # nobody has to read about this in the list of what was refused
+            cmd = [SANDBOX, "-p", told, "/bin/bash", "-c", PROBE, "uji", REFUSED, *(x for x, _ in ask)]
             r = subprocess.run(cmd, env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"}, cwd="/", stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=PROBE_SECS)
             got = r.stdout.split()
             if r.returncode or got != [want for _, want in ask] or there.exists():

@@ -9,7 +9,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import apache, detect, gitrepo, previewrec, projects, siteroots, worker
+from labcli import apache, detect, gitrepo, isolaterun, previewrec, projects, siteroots, worker
 from labcli.core import (
     APPS_DIR,
     ENV,
@@ -217,7 +217,8 @@ def run_all(cmds, d, env, run=None):
     """The commands of one step, until one fails. Returns its exit code."""
     for cmd in cmds:
         try:
-            rc = (run or stream)(cmd, cwd=str(d), env=env, stdin=subprocess.DEVNULL)
+            argv, mine = isolaterun.guarded(d, cmd, env)
+            rc = (run or stream)(argv, cwd=str(d), env=mine, stdin=subprocess.DEVNULL)
         except FileNotFoundError:
             rc = 127
         if rc:
@@ -284,6 +285,8 @@ def run_step(step, d, v, run=None, meta=None):
         if not v:
             print("situs ini tidak memakai FPM")
             return False
+        if (ok := isolaterun.restart_php(d)) is not None:
+            return ok
         if fpm_off(v):
             print(f"FPM {v} sedang dimatikan, jadi tidak dimulai ulang")  # its opcache was lost when FPM stopped
             return True

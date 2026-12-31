@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 from labcli.core import OPS, active_tlds, die, sh, tld
@@ -37,6 +38,24 @@ def reload_error():
         return ""
     r = sh([NGINX, "-s", "reload"])
     return ((r.stdout + r.stderr).strip()[-200:] or f"kode {r.returncode}") if r.returncode else ""
+
+
+def serving():
+    """The processes of nginx that take visitors. After a reload the old ones only finish what they were doing, and say so in their name."""
+    rows = (x.split(None, 1) for x in sh(["/bin/ps", "-axo", "pid=,command="]).stdout.splitlines())
+    return {r[0] for r in rows if len(r) == 2 and r[1].strip() == "nginx: worker process"}
+
+
+def reload_and_wait(secs=10):
+    """reload_error(), and only back when nobody is served by the old config anymore. nginx reports a reload as done before that."""
+    old = serving()
+    why = reload_error()
+    until = time.monotonic() + secs
+    while not why and old & serving():
+        if time.monotonic() > until:
+            return "nginx masih memakai config yang lama"
+        time.sleep(0.05)
+    return why
 
 
 def nginx(a):

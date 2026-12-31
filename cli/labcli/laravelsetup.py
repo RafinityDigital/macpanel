@@ -9,7 +9,7 @@ import re
 import subprocess
 import time
 
-from labcli import previewrec
+from labcli import isolaterun, previewrec
 from labcli.core import ENV, die, lab, tld
 from labcli.dbcfg import DBPORT
 from labcli.deploy import node_pm, only_one, pkg_script, project, run_step
@@ -85,7 +85,8 @@ def elsewhere(text):
 def migrations(d, v):
     """done when every migration has run. An error (no migrations table yet, database unreachable) counts as not done."""
     try:
-        r = subprocess.run([php_binary(v), "artisan", "migrate:status", "--no-interaction", "--no-ansi"], cwd=str(d), env=ENV, text=True, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+        argv, env = isolaterun.guarded(d, [php_binary(v), "artisan", "migrate:status", "--no-interaction", "--no-ansi"], ENV)
+        r = subprocess.run(argv, cwd=str(d), env=env, text=True, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         return "todo"
     return "todo" if r.returncode or re.search(r"\bPending\b|^\|\s*No\b", r.stdout, re.MULTILINE) else "done"

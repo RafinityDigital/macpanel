@@ -20,9 +20,9 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import appenv, boxkit, core, dbcore, detect, launchd, phpenv, worker
+from labcli import appenv, boxbuild, boxkit, core, dbcore, detect, launchd, phpenv, worker
 from labcli import previewrec as rec
-from labcli.boxkit import HELPERS, KEYS, LOOKUP, NAMES, REFUSED, SANDBOX, TOOLS, TRUST, Unproven
+from labcli.boxkit import HELPERS, LOOKUP, NAMES, REFUSED, SANDBOX, TOOLS, TRUST, Unproven
 from labcli.core import MISE, UID, sh, tail_file
 
 RUN = Path("/opt/homebrew/var/run/macpanel-preview")  # its own folder per copy. A socket path has room for 104 bytes; the longest one here needs 91
@@ -109,35 +109,9 @@ def profile(name, c, opened=False):
     return "\n".join(out) + "\n"
 
 
-# What a package manager and a build keep outside the project
-CACHES = ("Library/Caches", "Library/pnpm", ".local/share/pnpm", ".local/state", ".cache", ".npm", ".composer", "go/pkg")
-PNPM_LOCKS = f"/private/tmp/pnpm-store-operation-locks-{UID}"  # pnpm does not look at TMPDIR for these
-NOT_FOR_BUILDS = (22, 80, 443, 3306, 3307, 5432, 6379)  # on this Mac: the other sites, their databases and their cache
-
-
 def download_profile(name, c):
-    """For what has to reach the internet: installing packages and building. That runs code of the project too, so it can write to nothing but the folder of
-    the copy and the caches, and cannot read the other sites or the passwords that MacPanel keeps."""
-    own, tmp, home, root = rec.folder(name).resolve(), rec.state(name).resolve() / "tmp", core.HOME.resolve(), core.ROOT.resolve()
-    closed = [p for p in dict.fromkeys((*NOT_FOR_BUILDS, *(port_of(e) for e in dbcore.ENGINES))) if p != db_port(c)]
-    out = [
-        "(version 1)",
-        "(allow default)",
-        "(deny job-creation) (deny appleevent-send)",
-        f"(deny process-exec{boxkit.paths('literal', HELPERS)})",
-        "(deny signal) (allow signal (target same-sandbox))",
-        "(deny file-write*)",
-        f"(allow file-write*{boxkit.paths('subpath', [own, tmp, '/dev', *((home / x).resolve() for x in CACHES), PNPM_LOCKS])})",
-        boxkit.fixed([own, tmp]),
-        f"(deny file-write*{boxkit.paths('subpath', [own / '.git'])})",
-        f"(deny file-read*{boxkit.paths('subpath', [root, home / '.config/macminiops'])})",
-        f"(allow file-read-metadata{boxkit.paths('literal', [p for d in (own, tmp) for p in d.parents])})",
-        f"(allow file-read*{boxkit.paths('subpath', [own, tmp])})",
-        f"(deny file-read*{boxkit.paths('subpath', [(home / x).resolve() for x in KEYS])})",
-        "(deny network-outbound" + "".join(f' (remote ip "localhost:{p}")' for p in closed) + f"{boxkit.paths('subpath', ['/private/tmp', '/opt/homebrew/var'])})",
-        f"(allow network*{boxkit.paths('subpath', [own, tmp])})",
-    ]
-    return "\n".join(out) + "\n"
+    """For what has to reach the internet: installing packages and building. That runs code of the project too."""
+    return boxbuild.rules(rec.folder(name), rec.state(name) / "tmp", (db_port(c),))
 
 
 # ---------------------------------------------------------------- the proof
