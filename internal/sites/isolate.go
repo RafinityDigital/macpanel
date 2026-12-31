@@ -50,8 +50,9 @@ func linksFile(a *core.App, name string) string { return a.NginxDir + "/links/" 
 
 func linksLine(a *core.App, name string) string { return "    include " + linksFile(a, name) + ";\n" }
 
-// unboxed is the config as it would be without the isolation, to tell what was edited by hand from what the isolation put there.
+// unboxed is the config as it would be without the isolation and without a format for the log, to tell what was edited by hand from what MacPanel put there.
 func unboxed(a *core.App, name, conf string) string {
+	conf = strings.ReplaceAll(conf, ".log "+siteLog+";", ".log;")
 	return strings.ReplaceAll(strings.ReplaceAll(conf, linksLine(a, name), ""), "unix:"+core.BoxSockets+name+"/", "unix:"+sharedSockets)
 }
 

@@ -268,6 +268,7 @@ def test_a_site_that_was_open_before_the_update_gets_it(box, monkeypatch, path):
         setup.upgrade()
     else:
         monkeypatch.setattr(nginx, "sh", lambda cmd: SimpleNamespace(returncode=int(bool(nginx.reload_error())), stdout="", stderr=""))
+        monkeypatch.setattr(nginx.isolaterun.core, "SITES", box.dir / "sites")  # an isolated site of this Mac has nothing to do with it
         nginx.nginx(SimpleNamespace(act="reload"))
     assert box.ask("/x?y=1", headers=HTTP) == (307, f"https://{HOST}/x?y=1")
     assert public.listens_on("toko") == box.port and public.state_path("toko").read_text() == state and box.jobs == [] and f.exists()

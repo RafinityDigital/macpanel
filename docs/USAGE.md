@@ -283,6 +283,8 @@ Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 - **Aplikasi** adalah berkas terbaru di `storage/logs` (Laravel) atau `wp-content/debug.log` (WordPress, bila `WP_DEBUG_LOG` menyala). Folder log yang berupa symlink ke luar folder proyek tidak dibuka.
 - **PHP** memuat error PHP milik situs itu dari log versi PHP yang dipakainya.
 
+Log akses tidak menyimpan kata sandi dan kunci yang ada di alamat. Nilai yang namanya seperti rahasia, misalnya `token`, `password`, `key`, atau `code`, ditulis `***`, begitu juga kunci sekali pakai di alamat seperti `/reset-password/...`. Alamat yang lebih panjang dari 1.000 huruf dipotong. Nama yang tidak lazim bisa terlewat, dan log error ditulis nginx apa adanya, jadi alamat lengkap masih bisa muncul di sana.
+
 Log aplikasi dan PHP hanya terbuka untuk admin dan operator situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Next.js, Node, dan Python, lognya ada di **Worker dan cron**.
 
 Tab **Antrean** muncul untuk situs Laravel:

@@ -444,7 +444,8 @@ func (p *policy) one(d *Dir) error {
 			return bad(d, "parameter "+n+" dilarang") // PHP-FPM runs this file when SCRIPT_FILENAME is missing
 		}
 	case "access_log":
-		if len(d.Args) != 1 || (d.Args[0] != "off" && d.Args[0] != a.LogDir+"/"+p.name+".log") {
+		own := len(d.Args) > 0 && d.Args[0] == a.LogDir+"/"+p.name+".log"
+		if off := len(d.Args) == 1 && d.Args[0] == "off"; !off && !(own && (len(d.Args) == 1 || len(d.Args) == 2 && d.Args[1] == siteLog)) {
 			return bad(d, "hanya 'off' atau log situs ini")
 		}
 	case "location":

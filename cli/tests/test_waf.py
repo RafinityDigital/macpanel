@@ -126,10 +126,12 @@ def test_a_public_copy_of_such_a_site_loads_the_guard_once(ng, monkeypatch):
 def test_an_older_file_becomes_exactly_the_one_of_this_release(ng):
     """Otherwise install.sh takes it for a file that its owner changed and never updates it again."""
     repo = Path(__file__).parents[2] / "nginx"
-    for rel, note in (("nginx.conf", waf.NOTE_HTTP), ("snippets/tailnet_only.conf", waf.NOTE_SERVER)):
-        now = (repo / rel).read_text().replace("__ROOT__/server/nginx", str(ng.dir))
-        assert note in now
-        (ng.dir / rel).write_text(re.sub(rf"^ *{re.escape(note)}\n.*\n", "", now, flags=re.M))
+    for rel, notes in (("nginx.conf", (waf.NOTE_LOGS, waf.NOTE_HTTP)), ("nginx.conf", (waf.NOTE_LOGS,)), ("snippets/tailnet_only.conf", (waf.NOTE_SERVER,))):
+        now = old = (repo / rel).read_text().replace("__ROOT__/server/nginx", str(ng.dir))
+        for note in notes:
+            assert note in old
+            old = re.sub(rf"^ *{re.escape(note)}\n.*\n", "", old, flags=re.M)
+        (ng.dir / rel).write_text(old)
         assert waf.install() == "" and (ng.dir / rel).read_text() == now
 
 
@@ -147,7 +149,7 @@ def test_when_nginx_refuses_everything_is_as_before(ng, capsys):
     assert snapshot(ng.dir) == old and "pengaturan lama dikembalikan" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("fails_at", range(1, 6))
+@pytest.mark.parametrize("fails_at", range(1, 7))
 def test_a_full_disk_leaves_everything_as_it_was(ng, monkeypatch, fails_at):
     """Going back wrote the old text again, for which a full disk has no room either: http.conf stayed new, next to an old server.conf."""
     (ng.dir / "snippets/devices.conf").write_text("allow 127.0.0.1;\ndeny all;\n")
@@ -168,7 +170,7 @@ def test_a_full_disk_leaves_everything_as_it_was(ng, monkeypatch, fails_at):
 
     with monkeypatch.context() as m:
         m.setattr(Path, "open", full)
-        if fails_at < 5:  # four files change
+        if fails_at < 6:  # five files change
             with pytest.raises(SystemExit):
                 ip("block", "203.0.113.7")
             assert bak() == old

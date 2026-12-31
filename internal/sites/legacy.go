@@ -83,7 +83,8 @@ func legacyDirective(a *core.App, s SiteInfo, m *Model, d *Dir) bool {
 	case "include":
 		return arg == a.NginxDir+"/snippets/tailnet_only.conf" || arg == linksFile(a, s.Name) // the second one comes and goes with the isolation
 	case "access_log":
-		return arg == a.LogDir+"/"+s.Name+".log"
+		own := a.LogDir + "/" + s.Name + ".log"
+		return arg == own || arg == own+" "+siteLog
 	case "return":
 		if arg == "301 https://$host$request_uri" {
 			m.ForceHTTPS = true

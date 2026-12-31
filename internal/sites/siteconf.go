@@ -159,7 +159,7 @@ func generate(a *core.App, name string, m Model, hiddenRule, boxed bool) (string
 	if m.Gzip {
 		body.WriteString("    gzip on;\n    gzip_vary on;\n    gzip_min_length 1024;\n    gzip_types text/css application/javascript application/json image/svg+xml text/plain;\n")
 	}
-	fmt.Fprintf(&body, "    access_log %s/%s.log;\n", a.LogDir, name)
+	fmt.Fprintf(&body, "    access_log %s/%s.log%s;\n", a.LogDir, name, logFormat(a))
 	if m.Auth {
 		fmt.Fprintf(&body, "    auth_basic \"Restricted\";\n    auth_basic_user_file %s;\n", AuthFile(a, name))
 	}
@@ -248,7 +248,7 @@ func readSite(a *core.App, name string) (*SiteState, error) {
 		if d.Decode(&m) == nil {
 			plain := unboxed(a, name, st.Content)
 			for _, hidden := range []bool{true, false} {
-				if g, err := generate(a, name, m, hidden, false); err == nil && g == plain {
+				if g, err := generate(a, name, m, hidden, false); err == nil && unboxed(a, name, g) == plain {
 					st.Kind, st.Model = "template", &m
 					return st, nil
 				}

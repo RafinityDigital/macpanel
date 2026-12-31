@@ -15,6 +15,12 @@ NGINX_CONF = OPS / "nginx/nginx.conf"
 GUARD = OPS / "nginx/guard"  # the files that `macpanel waf` writes
 # Loaded inside every site. The brackets make it a pattern: no error while the file does not exist.
 GUARD_SERVER = f"include {GUARD}/server[.]conf;"
+SITE_LOG = "macpanel_site"  # the format of the log that a site has for itself, defined in guard/logs.conf: the usual one of nginx, without passwords and keys
+
+
+def log_format():
+    """What stands behind the name of the log in the configuration of a site. Nothing before `macpanel waf` has written the format: nginx refuses an unknown one."""
+    return f" {SITE_LOG}" if (GUARD / "logs.conf").exists() else ""
 
 
 CERTS = Path("/opt/homebrew/etc/nginx/certs")

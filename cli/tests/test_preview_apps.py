@@ -35,7 +35,7 @@ NODE = """const http = require('http'), net = require('net'), fs = require('fs')
 const at = process.argv.indexOf('-p'), port = at > 0 ? +process.argv[at + 1] : +process.env.PORT;
 http.createServer((q, r) => {
   const s = net.connect(443, '192.0.2.1'), say = out => { s.destroy(); r.end(JSON.stringify({ versi: 'V1', keluar: out, sapaan: process.env.GREETING || '', kunci: process.env.STRIPE_SECRET || '', port: String(port), dibangun: fs.existsSync('dist/x') })); };
-  s.on('error', () => say(false)); s.on('connect', () => say(true));
+  s.on('error', () => say(false)); s.on('connect', () => say(true)); s.setTimeout(3000, () => say(false)); // some networks drop this address without a word
 }).listen(port, process.env.HOST);
 """
 PYTHON = """import json, os, socket, sys

@@ -70,6 +70,16 @@ RULES = [
 LOGIN_PAGE = r"(?:login|log-in|signin|sign-in|masuk|wp-login\.php)/?"
 LOGIN = rf"^POST\|[^?]*/{LOGIN_PAGE}(?:\?|$)"
 SELF = r"(?:127\.0\.0\.1|::1)"  # this Mac, as $mp_client has it
+# The logs keep an address without what opens something: the value of a field that is named like a secret, and a one-time key in the path, such as the one in
+# /reset-password/<key>. A name that only looks like one (keyword, postcode) keeps its value. SECRET_PART stands anywhere in the name, SECRET_NAME is all of it or
+# its last word (user[pin], app_key).
+HIDDEN = "***"
+SECRET_PART = "token|passw|passphrase|secret|signature|credential|api_?key|jwt|csrf|xsrf"
+SECRET_NAME = "key|code|pass|pwd|pin|otp|auth|sig|sid|session|session_?id"
+SECRET_FIELD = rf"(?:[^=&]*(?:{SECRET_PART})[^=&]*+|(?:[^=&]*(?:[_.\[-]|%5b))?(?:{SECRET_NAME})(?:\]|%5d)?)="
+SECRET_PAGE = "reset|verif|confirm|activat|invit|magic|token"
+MASKS = 4  # nginx replaces one thing per map; an address with more secrets than this loses everything after the question mark
+LONGEST = 1000  # what is kept of an address. Without this one that was made for it keeps nginx busy for tens of milliseconds
 PROBE = "panel-probe"  # the browser name of the panel itself
 TEST = "X-MacPanel-Test"  # a request with this header is a sample of `macpanel waf test`
 # One harmless sample for every rule: (what comes after "?x=", the browser name).
@@ -381,6 +391,36 @@ def decoded(page):
     return s if s.isprintable() and "\ufffd" not in s else page
 
 
+def without_secrets(var, name):
+    """The maps that make $mp_<name> out of an address in var, or out of the address of the page that a visitor came from: the same without its secrets."""
+    page = rf"^(?<mp_{name}_pa>(?:https?://[^/?]*)?/(?:[^?]*/)?[^/?]*(?:{SECRET_PAGE})[^/?]*/(?:[^/?]+/)*?)(?=[^/?]*[0-9])[^/?]{{16,}}(?<mp_{name}_pz>.*)$"
+    steps = [("~", rf"^(?<mp_{name}_cut>.{{{LONGEST}}}).", f"$mp_{name}_cut..."), ("~*", page, f"$mp_{name}_pa{HIDDEN}$mp_{name}_pz")]
+    still = rf"(?!{re.escape(HIDDEN)}(?:&|$))"
+    steps += [("~*", rf"^(?<mp_{name}_a{i}>[^?]*\?(?:.*&)?{SECRET_FIELD}){still}[^&]*(?<mp_{name}_z{i}>.*)$", f"$mp_{name}_a{i}{HIDDEN}$mp_{name}_z{i}") for i in range(MASKS)]
+    steps.append(("~*", rf"^(?<mp_{name}_all>[^?]*)\?(?:.*&)?{SECRET_FIELD}{still}", f"$mp_{name}_all?{HIDDEN}"))
+    out = []
+    for i, (how, rx, to) in enumerate(steps, 1):
+        now = f"$mp_{name}" if i == len(steps) else f"$mp_{name}_{i}"
+        out += [f"map {var} {now} {{", f"    default {var};", f'    "{how}{quoted(rx)}" "{to}";', "}"]
+        var = now
+    return out
+
+
+def logs_conf():
+    """guard/logs.conf: addresses without their secrets, and the log format of the sites. A file of its own that is loaded before http.conf and that an older version
+    of MacPanel leaves alone: the configurations of the sites name this format, so going back to that version must not take it away."""
+    line = '$remote_addr - $remote_user [$time_local] "$request_method $mp_uri $server_protocol" $status $body_bytes_sent "$mp_referer" "$http_user_agent"'
+    return "\n".join(
+        [
+            "# Written by `macpanel waf`; changes made here are lost.",
+            *without_secrets("$request_uri", "uri"),
+            *without_secrets("$http_referer", "referer"),
+            f"log_format {nginx.SITE_LOG} '{line}';",
+            "",
+        ]
+    )
+
+
 def http_conf(state, paused=None):
     """paused: {site: (names, access lines, certificate, key)}."""
     paused = paused or {}
@@ -460,7 +500,7 @@ def http_conf(state, paused=None):
     ]
     on = [f'    "~^1\\|none\\|{g}[^|]*{real}" "$server_name $mp_client";' for g in groups(pick(lambda s: s["login"] and s["mode"] != "off"))]
     out += ['map "$mp_login|$mp_ip|$server_name|$mp_client" $mp_kl {', '    default "";', *on, "}", "limit_req_zone $mp_kl zone=mp_login:2m rate=10r/m;"]
-    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$request_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html,"q":$mp_fail,"i":"$mp_rid"}'
+    fields = '{"t":$msec,"h":"$server_name","ip":"$mp_client","m":"$request_method","u":"$mp_uri","s":$status,"b":$body_bytes_sent,"d":$request_time,"a":"$http_user_agent","r":"$mp_r%d","v":"$mp_verdict","l":"$limit_req_status","f":"$mp_ref","c":"$mp_cc","p":$mp_html,"q":$mp_fail,"i":"$mp_rid"}'
     out += ["log_format macpanel escape=json '" + fields % (len(RULES) - 1) + "';", *pages.paused_servers(paused.values()), ""]
     return "\n".join(out)
 
@@ -491,6 +531,7 @@ INCLUDE_HTTP = f"include {DIR}/http[.]conf;"
 INCLUDE_SERVER = nginx.GUARD_SERVER
 # Word for word as in the repo's nginx/ files: install.sh replaces a file with a newer one only when it equals a released version.
 NOTE_HTTP = "# Log format, maps and limits for all sites, written by `lab waf`. The brackets make it a pattern, so it may be absent."
+NOTE_LOGS = "# Logs without passwords and keys in the addresses, written by `macpanel waf`. It has to stand in front of the sites, which use this format."
 NOTE_SERVER = "# The log for the statistics, blocked addresses and request rules (`lab waf`)."
 
 
@@ -553,6 +594,27 @@ def own_first(text):
                 raw = raw[:at] + "".join(late) + "".join(r for r in parts if r not in late) + body[sum(map(len, parts)) :] + "}"
         out += raw
     return out + text[end:]
+
+
+def own_log(text):
+    """The log that the panel gave a site keeps no secrets either. Only that line: a log that the owner put elsewhere or gave a format stays what it is."""
+    where = re.escape(os.path.dirname(LOG))
+    return re.sub(rf"(?m)^([ \t]*access_log[ \t]+{where}/(?:sites/)?[\w.-]+\.log)[ \t]*;", rf"\1 {nginx.SITE_LOG};", text)
+
+
+def logs_line():
+    return f"include {DIR}/logs[.]conf;"
+
+
+def with_logs(text):
+    """nginx.conf with the line for logs.conf, in front of the one for http.conf and its note."""
+    if logs_line() in text:
+        return text
+    lines = text.split("\n")
+    at = next(i for i, x in enumerate(lines) if INCLUDE_HTTP in x)
+    space = re.match(r"[ \t]*", lines[at])[0]
+    at -= at > 0 and NOTE_HTTP in lines[at - 1]
+    return "\n".join([*lines[:at], space + NOTE_LOGS, space + logs_line(), *lines[at:]])
 
 
 def names_in(found):
@@ -636,16 +698,18 @@ def apply(state, always=False):
     state = {**state, "auto": {**state["auto"], "bans": lasting(state["auto"]["bans"], int(time.time()))}}
     main = nginx.NGINX_CONF
     text = main.read_text()
-    new = {DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), STATE: json.dumps(state, indent=1)}
+    new = {DIR / "logs.conf": logs_conf(), DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), STATE: json.dumps(state, indent=1)}
     if INCLUDE_HTTP not in text:
         m = re.search(r"^([ \t]*)include\s+\S*/nginx/sites/\*\.conf;", text, re.M)
         if not m:
             return f"nginx.conf tidak memuat nginx/sites/*.conf; tambahkan sendiri di atasnya: {INCLUDE_HTTP}"
-        new[main] = text[: m.start()] + f"{m[1]}{NOTE_HTTP}\n{m[1]}{INCLUDE_HTTP}\n" + text[m.start() :]
+        text = text[: m.start()] + f"{m[1]}{NOTE_HTTP}\n{m[1]}{INCLUDE_HTTP}\n" + text[m.start() :]
+    if (text := with_logs(text)) != main.read_text():
+        new[main] = text
     for snip in (NG / x for x in LISTS):
         if snip.exists() and INCLUDE_SERVER not in (s := snip.read_text()):
             new[snip] = s.rstrip("\n") + f"\n{NOTE_SERVER}\n{INCLUDE_SERVER}\n"
-    late = uncovered(lambda text: own_first(with_guard(text)))
+    late = uncovered(lambda text: own_log(own_first(with_guard(text))))
     new |= late
     old = {f: f.read_bytes() if f.exists() else None for f in new}
     if all(old[f] == t.encode() for f, t in new.items()):

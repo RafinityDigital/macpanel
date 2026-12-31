@@ -283,6 +283,8 @@ The **Log** tab only offers the kinds that site has:
 - **App** is the newest file in `storage/logs` (Laravel), or `wp-content/debug.log` (WordPress, when `WP_DEBUG_LOG` is on). A log folder that is a symlink out of the project folder is not opened.
 - **PHP** holds that site's PHP errors from the log of the PHP version it uses.
 
+The access log keeps no passwords and keys that stand in an address. A value that is named like a secret, such as `token`, `password`, `key`, or `code`, is written as `***`, and so is a one-time key in an address like `/reset-password/...`. An address longer than 1,000 characters is cut. An unusual name can be missed, and nginx writes its error log as it is, so a full address can still show up there.
+
 The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Next.js, Node, and Python, the log is under **Workers and cron**.
 
 The **Queue** tab is there for Laravel sites:

@@ -156,7 +156,7 @@ def rules_of(site, name):
             rest.append(line)
     if any(x.startswith("auth_basic ") and x != "auth_basic off;" for x in rest) and not any(x.startswith("auth_basic_user_file") for x in rest):
         raise Stop("daftar kata sandi situs induk tidak ditemukan, jadi tidak bisa disalin")
-    rest.append(f"access_log {LOG_DIR}/{name}.log;")
+    rest.append(f"access_log {LOG_DIR}/{name}.log{nginx.log_format()};")
     return "".join(f"    {x}\n" for x in [*acl, *rest]), spa
 
 
