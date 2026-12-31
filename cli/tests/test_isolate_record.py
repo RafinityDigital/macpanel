@@ -1,10 +1,11 @@
 """The record of the isolated sites, what is made of the log of macOS, and the box in front of tasks and deploys. The rules themselves: test_isolatebox.py."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
-from labcli import core, isolatebox, isolatelog, isolaterec, isolaterun, launchd, taskhist
+from labcli import core, isolate, isolatebox, isolatelog, isolaterec, isolaterun, launchd, taskhist
 
 pytestmark = pytest.mark.macos
 
@@ -227,3 +228,67 @@ def test_the_panel_can_show_every_refusal():
             for op in ("file-read-data", "file-write-create", "network-outbound", "network-bind", "process-exec", "mach-lookup")
         ]
     )
+
+
+def test_one_sentence_is_one_row(monkeypatch, tmp_path):
+    """PHP asks for the size of a file and then for its data. To the reader that is the same thing twice."""
+    row = lambda op, times, first, last, **kw: (
+        {"program": "php-fpm", "op": op, "what": "/a/x", "times": times, "trial": False, "never": False, "offer": ["read", "/a"], "first": first, "last": last} | kw
+    )
+    kept = [row("file-read-data", 3, 20, 40), row("file-read-metadata", 5, 10, 39), row("file-write-create", 1, 20, 30, offer=["write", "/a"]), row("file-read-data", 1, 1, 2, program="node")]
+    monkeypatch.setattr(isolatelog, "read", lambda name: {"at": 0, "rows": kept})
+    got = isolatelog.rows("toko")
+    assert [(r["program"], r["op"], r["times"], r["first"], r["last"]) for r in got] == [
+        ("php-fpm", "file-read-data", 5, 10, 40),
+        ("php-fpm", "file-write-create", 1, 20, 30),
+        ("node", "file-read-data", 1, 1, 2),
+    ]
+    assert kept[0]["times"] == 3, "what is kept on disk stays as macOS told it"
+
+
+@pytest.mark.parametrize(
+    ("log", "why"),
+    [
+        ("Error: EPERM: operation not permitted, open '/x'\n    at Object.open\n{\n  errno: -1,\n  code: 'EPERM'\n}\n\nNode.js v26.15.1\n", "Error: EPERM: operation not permitted, open '/x'"),
+        ('Traceback (most recent call last):\n  File "app.py", line 1\nPermissionError: [Errno 1] x\n', "PermissionError: [Errno 1] x"),
+        ("panic: open /x: operation not permitted\n\ngoroutine 1 [running]:\nexit status 2\n", "panic: open /x: operation not permitted"),
+        ("siap\nport sudah dipakai\n", "port sudah dipakai"),
+        ("2026-12-31 16:05:17 tidak dijalankan: catatan rusak\nTypeError: y\n", "catatan rusak"),
+        ("", ""),
+    ],
+)
+def test_why_a_program_ended_is_what_it_said_about_it(tmp_path, log, why):
+    f = tmp_path / "x.log"
+    f.write_text(log)
+    assert isolate.reason(f) == why
+
+
+def test_the_last_words_of_the_old_app_are_not_why_the_new_one_fails(tmp_path, monkeypatch):
+    """The app in the box is refused until it is stopped, and can say so after the log was emptied. That ended the way back halfway: the app was still starting, the
+    record stayed unfinished, and the owner read that the site runs as before."""
+    log, alive, up = tmp_path / "toko.log", [True], []
+    log.write_text("lama\n")
+    monkeypatch.setattr(isolate, "tasks", lambda d: [("worker", "toko", {"StandardOutPath": str(log)})])
+    monkeypatch.setattr(isolate, "app_log", lambda name, app: log)
+
+    def says():
+        if alive[0]:
+            with log.open("a") as f:
+                f.write("tidak dijalankan: isolasi situs ini tidak tercatat menyala\n")
+
+    def lc(what, target):
+        says()
+        if what == "bootout":
+            alive[0] = False
+        return subprocess.CompletedProcess([], 0 if alive[0] else 113, "", "")
+
+    def load_again(kind, n):
+        says()
+        alive[0] = False
+        return ""
+
+    monkeypatch.setattr(isolate.worker, "lc", lc)
+    monkeypatch.setattr(isolate.worker, "load_again", load_again)
+    monkeypatch.setattr(isolate, "port_answers", lambda port: up.append(1) or len(up) > 2)
+    isolate.start_tasks("toko", tmp_path, {"worker": "toko", "port": 3100}, boxed=False)
+    assert len(up) == 3 and log.read_text() == ""

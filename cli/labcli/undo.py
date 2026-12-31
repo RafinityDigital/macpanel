@@ -41,8 +41,8 @@ def uninterrupted():
 
 
 @contextlib.contextmanager
-def on_failure(undo, note):
-    """Run `undo`, then print `note`, when this block stops before it is finished."""
+def on_failure(undo, note=""):
+    """Run `undo`, then print `note`, when this block stops before it is finished. Without a note, `undo` tells how it went."""
     with stoppable():
         try:
             yield
@@ -50,7 +50,8 @@ def on_failure(undo, note):
             hold_signals()
             undo()
             with contextlib.suppress(OSError):  # the output may already be gone (the panel is down)
-                print(note, flush=True)
+                if note:
+                    print(note, flush=True)
                 if not isinstance(e, (SystemExit, KeyboardInterrupt)):
                     print(f"{PROG}: berhenti karena galat tak terduga: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
             if isinstance(e, SystemExit):

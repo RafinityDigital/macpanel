@@ -138,7 +138,24 @@ def test_a_site_that_cannot_work_in_the_box_goes_on_as_it_was(kit):
     kit.ok("site", "add", "toko", port)
     out = kit.bad("isolate", "on", "toko")
     assert "toko belum bisa diisolasi" in out and "berjalan seperti semula" in out
-    assert kit.get(port) == FREE and told(kit)["state"] == "off" and "toko" not in (kit.ops / "isolate/isolate.json").read_text()
+    assert "PermissionError" in out and kit.get(port) == FREE and told(kit)["state"] == "off" and "toko" not in (kit.ops / "isolate/isolate.json").read_text()
+
+
+def test_a_site_that_does_not_come_back_either_is_told(kit):
+    """What the app needs at its start is gone since it was started. Nobody may read then that it runs as before."""
+    port, d, need = free(), kit.www / "toko", kit.home / "Documents/surat.txt"
+    d.mkdir()
+    (d / "app.py").write_text(APP % {"home": kit.home, "port": port, "first": f"open('{need}')"})
+    kit.ok("worker", "add", "toko", "--dir", d, "--cmd", "/usr/bin/python3 app.py")
+    kit.ok("site", "add", "toko", port)
+    assert kit.get(port)["situs"] == "-"
+    need.unlink()
+    out = kit.bad("isolate", "on", "toko")
+    assert "PERINGATAN: isolasi dibatalkan, tetapi toko belum berjalan seperti semula: FileNotFoundError" in out and "berjalan seperti semula\n" not in out
+    assert told(kit)["state"] == "failed"
+    need.write_text("isi")
+    kit.ok("isolate", "off", "toko")
+    assert told(kit)["state"] == "off" and kit.get(port) == FREE
 
 
 @pytest.mark.parametrize("where", ["isolate.start_php", "isolate.load_config", "isolate.start_tasks"])

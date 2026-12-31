@@ -152,7 +152,7 @@ def collect(now=None):
 
 
 def rows(name, allowed=()):
-    """What is shown: without what the owner has allowed in the meantime."""
+    """What is shown: without what the owner has allowed in the meantime, and one row for what is one sentence to the reader."""
     ok = {(a["kind"], a["what"]) for a in allowed}
 
     def covered(r):
@@ -164,7 +164,16 @@ def rows(name, allowed=()):
         kinds = ("read", "write") if kind == "read" else ("write",)
         return any(k in kinds and (Path(w) == Path(what) or Path(w) in Path(what).parents) for k, w in ok if k != "port")
 
-    return [r for r in read(name)["rows"] if not covered(r)]
+    out = {}
+    for r in read(name)["rows"]:  # the newest first
+        k = (r["program"], words(r["op"]), r["what"], r["never"])
+        if covered(r):
+            continue
+        if was := out.get(k):  # opening one file asks for its data and for its size
+            was |= {"times": max(was["times"], r["times"]), "first": min(was["first"], r["first"])}
+        else:
+            out[k] = dict(r)
+    return list(out.values())
 
 
 def too_wide(p):

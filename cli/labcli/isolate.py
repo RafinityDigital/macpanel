@@ -323,10 +323,14 @@ def end(name):
     raise Unproven("program situs ini tidak mau berhenti")
 
 
+FAILURE = re.compile(r"(?:Uncaught )?(?:\w*(?:Error|Exception)\b|panic:|fatal error:)")
+
+
 def reason(f):
+    """Why a program ended, in its own words. Node writes its version below them."""
     lines = [x.strip() for x in tail_file(f, 20).splitlines() if x.strip()] if f.exists() else []
     own = [x.split("tidak dijalankan: ", 1)[1] for x in lines if "tidak dijalankan: " in x]
-    return (own or lines or [""])[-1][-300:]
+    return (own or [x for x in lines if FAILURE.match(x)] or lines or [""])[-1][-300:]
 
 
 def wait(answers, f, secs, what):
@@ -377,6 +381,9 @@ def start_tasks(name, d, app, boxed=True):
     for kind, n, p in tasks(d):
         f = Path(p.get("StandardOutPath", "/dev/null"))
         if app and n == app.get("worker", name) and kind == "worker" and f.is_file():
+            target = f"gui/{UID}/{worker.label(kind, n)}"
+            worker.lc("bootout", target)  # first: it can still be saying that it was refused
+            launchd.wait_gone(worker.lc, target, tries=100)
             f.write_text("")  # what an earlier run said is not why this one fails
         why = worker.load_again(kind, n)
         if why:
@@ -434,10 +441,15 @@ def on(name, trial=False, if_possible=False):
     moved = False
 
     def back():
-        with contextlib.suppress(Unproven, OSError):
+        try:
             undone(name, d, app, was, moved)
+            text = "isolasi dibatalkan; situsnya berjalan seperti semula"
+        except (Unproven, OSError) as e:
+            text = f"PERINGATAN: isolasi dibatalkan, tetapi {name} belum berjalan seperti semula: {e}"
+        with contextlib.suppress(OSError):  # the output may already be gone (the panel is down)
+            print(text, flush=True)
 
-    with undo.on_failure(back, "isolasi dibatalkan; situsnya berjalan seperti semula"):
+    with undo.on_failure(back):
         try:
             print("== siapkan isolasi ==", flush=True)
             until = int(time.time()) + rec.TRIAL_DAYS * 86400 if trial else 0
@@ -481,8 +493,7 @@ def tell_refused(name, most=5):
 def undone(name, d, app, was, moved):
     if was and was["on"] and was.get("done"):
         rec.update(name, **was)
-        with contextlib.suppress(Unproven, OSError):
-            restart(name)
+        restart(name)
         return
     rec.update(name, **{**(was or {}), "on": False})
     if moved and isolaterun.point(siteroots.conf_of(name), name, own=False):
@@ -629,8 +640,10 @@ def allow(a, wanted):
         restart(a.name)
     except (Unproven, OSError) as e:
         rec.update(a.name, allow=s["allow"])
-        with contextlib.suppress(Unproven, OSError):
+        try:
             restart(a.name)
+        except (Unproven, OSError) as x:
+            die(f"izinnya tidak diubah, tetapi {a.name} belum berjalan lagi: {x}")
         die(f"tidak diubah: {e}")
     print(f"OK: {'diizinkan' if wanted else 'izin dicabut'}, dan {a.name} dimulai ulang")
 
