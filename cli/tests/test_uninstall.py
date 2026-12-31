@@ -302,7 +302,8 @@ def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
         webrtc=True,
         tunnels=["toko"],
         domain="contoh.com",
-        workers=["com.lab.x"],
+        workers=["com.lab.x", "com.lab.isolate.toko", "com.lab.preview.toko-b"],
+        isolated=True,
         resolvers=["lab"],
         daemons=["com.macminiops.other"],
         leftovers=["a.bak"],
@@ -396,6 +397,24 @@ def test_test_copies_are_named_and_stopped(tmp_path):
     assert [s["path"] for s in plan if s["op"] == "rm" and s["path"].endswith("macpanel-preview")] == [str(env.brew / "var/run/macpanel-preview")]
     assert [s for s in plan if s["op"] == "exec" and s["argv"][1:2] == ["bootout"] and s["argv"][-1].endswith("com.lab.preview.toko-b")]
     assert "databasenya tidak" in show(env, 3, U.build_plan(env, 3, backup_dir=tmp_path / "b"))
+
+
+def test_isolated_sites_are_named_and_leave_nothing(tmp_path):
+    env = make_env(tmp_path)
+    add_worker(env, "com.lab.isolate.toko")
+    one = show(env, 1, U.build_plan(env, 1))
+    assert "situs terisolasi tetap berjalan: toko" in one and "worker dan cron tetap berjalan" not in one
+    places = [str(env.brew / "var/run/macpanel-site"), str(env.home / "Library/Caches/macpanel-bait")]
+    removed = lambda e, level: [s["path"] for s in U.build_plan(e, level) if s["op"] == "rm" and s["path"] in places]
+    assert removed(env, 2) == places and removed(env, 1) == []
+    app = make_env(tmp_path / "app")  # a site with an app of its own has no agent for PHP
+    assert removed(app, 2) == []
+    app.isolated = True
+    left = [app.brew / "var/run/macpanel-site", app.home / "Library/Caches/macpanel-bait"]
+    for p in left:
+        p.mkdir(parents=True)
+    assert U.execute(app, U.build_plan(app, 2), Rec(), io.StringIO()) == 0
+    assert not any(p.exists() for p in left)
 
 
 def test_save_agent_refuses_other_files(tmp_path):

@@ -645,6 +645,65 @@ def public(session, api, password):
     subprocess.run(["brew", "uninstall", "-q", "cloudflared"], check=True)
 
 
+PROBE = """<?php
+$can = [];
+foreach (['private' => '%s/letter.txt', 'own' => __DIR__ . '/../files/photo.txt'] as $k => $f) $can[$k] = @file_get_contents($f) !== false;
+echo json_encode(['site' => getenv('MACPANEL_SITE') ?: ''] + $can);
+"""
+
+
+def isolated(machine, session, api, password, php):
+    """A PHP site in a box of its own: what its code can still read, what nginx serves of its folder, and that saving its settings leaves it there. The site stays
+    for the uninstall steps in e2e.yml."""
+    print("== Isolated site", flush=True)
+    if not php or not machine.ctx:  # --mock
+        return
+    private = Path.home() / "e2e-private"
+    private.mkdir()
+    (private / "letter.txt").write_text(f"private {NONCE}")
+    d = Path(folder("boxed/public", "index.php", PROBE % private))
+    folder("boxed/files", "photo.txt", f"photo {NONCE}")
+    (d / "out").symlink_to(private)
+    (d / "files").symlink_to("../files")
+    api.must("POST", "/api/sites", {"name": "boxed", "target": str(d), "php": php})
+
+    def says():
+        try:
+            return json.loads(machine.page("boxed"))
+        except ValueError:
+            return {}
+
+    state = lambda: session.must("GET", "/api/sites/boxed/isolate")  # noqa: E731
+    served = lambda path, text: f"{text} {NONCE}" in machine.request("boxed", "GET", path)[2]  # noqa: E731
+    wait_for(lambda: says() == {"site": "", "private": True, "own": True}, "the code of an ordinary site can read every file of this account")
+    check(served("/out/letter.txt", "private") and served("/files/photo.txt", "photo"), "and nginx follows every link in its folder")
+    session.must("POST", "/api/auth/stepup", {"password": password})
+    session.must("POST", "/api/sites/boxed/isolate/on")
+    inside = {"site": "boxed", "private": False, "own": True}
+    held = lambda: says() == inside and not served("/out/letter.txt", "private") and served("/files/photo.txt", "photo")  # noqa: E731
+    check(held() and state()["state"] == "on", "isolated: only its own folder, for its code and for nginx")
+    wait_for(lambda: any(r["what"].endswith("e2e-private/letter.txt") for r in (state()["denied"] or {"rows": []})["rows"]), "the panel names the file that was refused", 90, 3)
+
+    model = session.must("GET", "/api/sites/boxed/settings")["model"]
+    session.must("POST", "/api/sites/boxed/settings", {**model, "max_body_mb": 77})
+    wait_for(held, "saving its settings in the panel leaves it isolated")
+    session.must("POST", "/api/sites/boxed/isolate/allow", {"kind": "read", "what": str(private)})
+    check(says()["private"] and not served("/out/letter.txt", "private"), "a folder that was allowed can be read by its code, and is still not served")
+    session.must("POST", "/api/sites/boxed/isolate/revoke", {"kind": "read", "what": str(private)})
+    check(held(), "and is closed again")
+    session.refused(400, "POST", "/api/sites/boxed/isolate/allow", {"kind": "read", "what": "../e2e-private"}, "a path that is not whole is refused")
+    try:
+        session.must("POST", "/api/sites/boxed/isolate/allow", {"kind": "read", "what": str(Path.home() / ".config/macminiops")})
+        never = False
+    except Failed as e:
+        never = "tidak pernah bisa diizinkan" in str(e)
+    check(never and held(), "the secrets of the panel can never be allowed")
+    session.must("POST", "/api/sites/boxed/isolate/off")
+    check(says() == {"site": "", "private": True, "own": True} and state()["state"] == "off", "turned off, it runs as before")
+    session.must("POST", "/api/sites/boxed/isolate/on")
+    check(held(), "and it can be isolated again")
+
+
 def extra_folder(session, api, password):
     """A folder outside MacPanel with a repository that was never sent anywhere."""
     d = Path.home() / "e2e work"
@@ -767,6 +826,7 @@ def main():
         operator(machine, session, password)
         care(session, api, password, a.php)
         public(session, api, password)
+        isolated(machine, session, api, password, a.php)
         restore(machine, session, api, password, engines[0] if engines else "", Path(a.age_key_file).read_text() if a.age_key_file else "")
         sign_out(machine, session, api, token_id)
     except Failed as e:

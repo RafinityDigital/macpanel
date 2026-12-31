@@ -61,6 +61,7 @@ jobs:
           macpanel uninstall --level 1 --apply --yes --lang en
           if curl -fsS -m 5 http://127.0.0.1:9100/healthz; then echo 'the panel still answers'; exit 1; fi  # set -e ignores a `!` in the middle of a script
           curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve stays.lab:443:127.0.0.1 https://stays.lab/ | grep '^stays '
+          curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve boxed.lab:443:127.0.0.1 https://boxed.lab/ | grep '"site":"boxed","private":false'
           a=$(wc -l < ~/MacPanel/wwwroot/tasks/stays.log); sleep 5
           [ "$(wc -l < ~/MacPanel/wwwroot/tasks/stays.log)" -gt "$a" ]
       - name: Install again on top of it
@@ -68,6 +69,7 @@ jobs:
           ./install.sh --yes --build
           curl -fsS http://127.0.0.1:9100/healthz
           ~/MacPanel/server/panel/panel user list | grep ci-admin
+          curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve boxed.lab:443:127.0.0.1 https://boxed.lab/ | grep '"site":"boxed","private":false'
       - name: Remove everything (level 3) with a final backup
         timeout-minutes: 15
         run: |

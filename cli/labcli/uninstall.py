@@ -232,6 +232,7 @@ class Env:
         dns_lock=None,
         domain="",
         menubar=False,
+        isolated=False,
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -250,6 +251,7 @@ class Env:
         self.strangers = list(strangers)  # things in ~/MacPanel that the panel did not make
         self.domain = domain  # the domain of the fixed public addresses
         self.menubar = menubar  # ~/Applications/MacPanel.app is ours
+        self.isolated = isolated  # sites ran in a box of their own
         self.own_tunnel = own_tunnel  # cloudflared is also used by a tunnel that you made yourself
         self.dns_lock = dns_lock  # locked dnsmasq: {"dir": its folder, "plain": apply.sh arguments without encrypted DNS, empty when it is off}
 
@@ -354,6 +356,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
         "tun": os.path.lexists(tun),
         "dns_lock": dnslock.removal(doh.get("own", ())),
         "panel_site": panel_conf(mp).exists(),
+        "isolated": (mp / "server/isolate").is_dir(),
         "menubar": menubar.owner(home / MENUBAR_APP) == "ours",
     }
 
@@ -406,6 +409,7 @@ def allowed_roots(env):
         h / ".cache/macpanel",
         h / "Library/LaunchAgents",
         h / "Library/Logs",
+        h / "Library/Caches/macpanel-bait",
         h / MENUBAR_APP,
         *(h / f for f in MENUBAR_FILES),
         env.brew / "var",
@@ -545,8 +549,9 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         P.append(step(2, "L2 worker", "save_agent", f"simpan definisi {w} ke {saved_dir(env)}", path=str(la / f"{w}.plist"), dest=str(saved_dir(env) / f"{w}.plist")))
     if any(w.startswith(COPY) for w in env.workers):
         P.append(step(2, "L2 worker", "rm", "hapus soket salinan uji", path=str(env.brew / "var/run/macpanel-preview"), missing_ok=True))
-    if any(w.startswith(ISOLATED) for w in env.workers):
+    if env.isolated or any(w.startswith(ISOLATED) for w in env.workers):  # the agent is only that of a site with PHP
         P.append(step(2, "L2 worker", "rm", "hapus soket situs terisolasi", path=str(env.brew / "var/run/macpanel-site"), missing_ok=True))
+        P.append(step(2, "L2 worker", "rm", "hapus berkas uji isolasi", path=str(env.home / "Library/Caches/macpanel-bait"), missing_ok=True))
     if "colima" in env.formulas:
         P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")
@@ -675,9 +680,12 @@ def kept(env, level, plan, with_docker=False):
         out.append(f"blokir port dari jaringan rumah{rd} (port diblokir: {ports}): daemon com.macminiops.pf-block, {', '.join(PF_BLOCK_FILES[1:5])}")
     if level == 1 and env.pf_rustdesk:
         out.append("kunci firewall RustDesk versi lama (com.macminiops.pf-rustdesk)")
-    jobs, copies = [w for w in env.workers if not w.startswith(COPY)], [w[len(COPY) :] for w in env.workers if w.startswith(COPY)]
+    jobs = [w for w in env.workers if not w.startswith((COPY, ISOLATED))]
+    copies, boxed = ([w[len(x) :] for w in env.workers if w.startswith(x)] for x in (COPY, ISOLATED))
     if level == 1 and jobs:
         out.append("worker dan cron tetap berjalan: " + ", ".join(jobs))
+    if level == 1 and boxed:
+        out.append(f"situs terisolasi tetap berjalan: {', '.join(boxed)}")
     names = ", ".join(copies)
     if copies and level == 1:
         out.append(f"salinan uji tetap berjalan: {names}")
