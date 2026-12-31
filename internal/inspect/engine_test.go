@@ -163,6 +163,103 @@ func TestOrdinaryRequestsPass(t *testing.T) {
 	}
 }
 
+// What frameworks, browsers and other services send by themselves. Every one of these was refused with the rules as they come.
+func TestWhatProgramsSendPasses(t *testing.T) {
+	const picture = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ+/AAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+	for name, c := range map[string]struct{ kind, body string }{
+		"CSV":                   {"text/csv; charset=utf-8", "sku,nama\r\nA-01,Kaos\r\n"},
+		"lines of JSON":         {"application/x-ndjson", `{"sku":"A-01"}` + "\n" + `{"sku":"A-02"}` + "\n"},
+		"text of several lines": {"text/plain", "satu\ndua\n"},
+		"GraphQL":               {"application/graphql", "{ barang(id: 7) { id nama } }"},
+		"Livewire":              {jsonT, `{"components":[{"calls":[{"path":"","method":"$set","params":["kota","Makassar"]}]}]}`},
+		"Livewire 2":            {jsonT, `{"updates":[{"type":"callMethod","payload":{"method":"$set","params":["kota","Makassar"]}}]}`},
+		"push of GitHub":        {jsonT, `{"commits":[{"added":[".github/workflows/ci.yml"],"modified":["package.json","docker-compose.yml",".env.example"]}],"head_commit":{"modified":[".gitignore"]}}`},
+		"picture in JSON":       {jsonT, `{"ttd":"` + picture + `"}`},
+		"picture in a form":     {form, "ttd=" + url.QueryEscape(picture)},
+		"XML-RPC":               {"text/xml", `<?xml version="1.0"?><methodCall><methodName>a.b</methodName><params><param><value><string>x</string></value></param></params></methodCall>`},
+		"XML of a feed":         {"application/xml", `<feed xmlns:a="urn:a"><a:link>https://contoh.com/</a:link><LINK href="https://contoh.com/"/><br/></feed>`},
+		"GraphQL in JSON":       {jsonT, `{"query":"query A($first: Int = 10, $if: Boolean!) { posts(first: $first) { edges { node { id } } } }"}`},
+		"GraphQL, several":      {jsonT, `[{"query":"{ a { edges { node { id } } } }"},{"query":"mutation B($input: C!) { b(input: $input) { id } }"}]`},
+		"packed files":          {"application/gzip", "\x1f\x8b\x08\x00&=\x00\r\n"},
+	} {
+		if v := post(t, "plain", "/x", c.kind, c.body); len(v.hits) != 0 || v.score != 0 {
+			t.Errorf("%s: %+v", name, v)
+		}
+	}
+	next := "--x\r\nContent-Disposition: form-data; name=\"1_$ACTION_1:0\"\r\n\r\n{}\r\n--x--\r\n"
+	if v := post(t, "plain", "/x", "multipart/form-data; boundary=x", next); len(v.hits) != 0 {
+		t.Errorf("form of Next.js: %+v", v)
+	}
+	for target, kind := range map[string]string{"/a/b.git/info/refs?service=git-upload-pack": "", "/a/b.git/git-upload-pack": "application/x-git-upload-pack-request", "/a/b.git/git-receive-pack": "application/x-git-receive-pack-request"} {
+		r, body := request("GET", target, "", ""), ""
+		if kind != "" {
+			body = "0014command=ls-refs\n0000"
+			r = request("POST", target, kind, body)
+		}
+		if v := try(t, "plain", r, body); len(v.hits) != 0 {
+			t.Errorf("git, %s: %+v", target, v)
+		}
+	}
+}
+
+// An exception costs time in every rule, so a request cannot make as many of them as it likes.
+func TestOnlySoManyPictures(t *testing.T) {
+	list := func(n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, "p%d=%s&", i, url.QueryEscape("data:image/png;base64,iVBORw0KGgo="))
+		}
+		return strings.TrimSuffix(b.String(), "&")
+	}
+	if v := post(t, "plain", "/x", form, list(maxShapes)); v.score != 0 {
+		t.Errorf("%d pictures: %+v", maxShapes, v)
+	}
+	if v := post(t, "plain", "/x", form, list(maxShapes+1)); !v.refuse() || len(v.hits[0].Fields) != 1 {
+		t.Errorf("one more: %+v", v)
+	}
+}
+
+// The other side of the test above: what it lets pass is no way in for anything else.
+func TestTheRoomForProgramsIsNoWayIn(t *testing.T) {
+	const picture = "data:image/png;base64,iVBORw0KGgoAAAA="
+	esc := url.QueryEscape
+	for name, c := range map[string]struct{ kind, body string }{
+		"in a CSV":                           {"text/csv", "sku,nama\r\nA-01," + sampleXSS + "\r\n"},
+		"in lines of JSON":                   {"application/x-ndjson", `{"sku":"` + sampleXSS + `"}` + "\n"},
+		"in plain text":                      {"text/plain", "satu\n" + sampleFile},
+		"as the method of Livewire":          {jsonT, `{"components":[{"calls":[{"method":"` + sampleXSS + `"}]}]}`},
+		"as a file in a push":                {jsonT, `{"commits":[{"modified":["` + sampleFile + `"]}]}`},
+		"as the message of a push":           {jsonT, `{"commits":[{"message":"` + sampleFile + `"}]}`},
+		"behind a picture":                   {jsonT, `{"ttd":"` + picture + sampleXSS + `"}`},
+		"before a picture":                   {jsonT, `{"ttd":"` + sampleXSS + picture + `"}`},
+		"next to a picture":                  {form, "isi=" + esc(sampleXSS) + "&ttd=" + esc(picture)},
+		"next to a picture, same name":       {form, "ttd=" + esc(picture) + "&ttd=" + esc(sampleXSS)},
+		"before a picture, same name":        {form, "ttd=" + esc(sampleXSS) + "&ttd=" + esc(picture)},
+		"next to a picture, name in caps":    {form, "ttd=" + esc(picture) + "&TTD=" + esc(sampleXSS)},
+		"in XML-RPC":                         {"text/xml", `<methodCall><params><param><value>` + strings.ReplaceAll(sampleXSS, "<", "&lt;") + `</value></param></params></methodCall>`},
+		"in XML as it is":                    {"text/xml", `<a><param/><b><![CDATA[` + sampleXSS + `]]></b></a>`},
+		"in GraphQL":                         {jsonT, `{"query":"{ a(b: \"` + sampleFile + `\") { edges { node { id } } } }"}`},
+		"in a variable of GraphQL":           {jsonT, `{"query":"{ a }","variables":{"b":"` + sampleXSS + `"}}`},
+		"in a search called query":           {jsonT, `{"query":"` + sampleFile + `"}`},
+		"with the names of MongoDB":          {jsonT, `{"query":{"harga":{"$gte":5}}}`},
+		"in a form of Next.js":               {"multipart/form-data; boundary=x", "--x\r\nContent-Disposition: form-data; name=\"1_$ACTION_1:0\"\r\n\r\n" + sampleXSS + "\r\n--x--\r\n"},
+		"in a picture that can hold scripts": {jsonT, `{"ttd":"data:image/svg+xml;base64,PHN2Zz4="}`},
+	} {
+		if v := post(t, "plain", "/x", c.kind, c.body); !v.refuse() {
+			t.Errorf("%s: %+v", name, v)
+		}
+	}
+	r := request("POST", "/x?ttd="+esc(sampleXSS), form, "x")
+	if v := try(t, "plain", r, "ttd="+esc(picture)); !v.refuse() {
+		t.Errorf("in the address, with the name of a picture: %+v", v)
+	}
+	for _, target := range []string{"/.git/config", "/.git/info/refs", "/a/.git/git-upload-pack", "/a/b.git/config", "/a/b.git/info/refs/../../config"} {
+		if v := try(t, "plain", request("GET", target, "", ""), ""); !v.refuse() {
+			t.Errorf("%s: %+v", target, v)
+		}
+	}
+}
+
 func post2(t *testing.T, method, target, kind, body string) verdict {
 	t.Helper()
 	return try(t, "plain", request(method, target, kind, body), body)

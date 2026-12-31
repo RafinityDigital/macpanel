@@ -61,6 +61,7 @@ func newEngine(profile string, more ...string) (*engine, error) {
 	if !ok {
 		return nil, fmt.Errorf("unknown profile %q", profile)
 	}
+	addActions()
 	c := coraza.NewWAFConfig().WithRootFS(files)
 	for _, d := range slices.Concat(
 		[]string{"Include rules/before.conf", "Include crs/crs-setup.conf.example"}, own,
@@ -128,6 +129,9 @@ func (e *engine) inspect(r *http.Request, visitor string, body []byte, allowed [
 	}
 	tx.ProcessRequestHeaders()
 	if len(body) > 0 {
+		if tx.Variables().RequestBodyProcessor().Get() == "XML" {
+			body = readable(body)
+		}
 		if _, _, err := tx.WriteRequestBody(body); err != nil {
 			return verdict{}, err
 		}
