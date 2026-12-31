@@ -649,7 +649,7 @@ func TestAnIsolatedSiteThatIsDownIsToldOnce(t *testing.T) {
 	}
 	minute(2)
 	was := n.f.n()
-	down := strings.Replace(testenv.IsolateStatus, `"state":"on"`, `"state":"failed","error":"PHP situs ini tidak menjawab: /Users/x/rahasia"`, 1)
+	down := strings.Replace(testenv.IsolateStatus, `"state":"on"`, `"state":"failed","error":"PHP situs ini tidak menjawab: /Users/someuser/rahasia"`, 1)
 	o.SetFile("isolate-status.json", down)
 	minute(1)
 	if len(isolateAlerts(o, app)) != 0 {
