@@ -21,3 +21,7 @@ regexes = ['''(?i)^age1(pq1)?[0-9a-z]+''', '''(?i)^AGE-SECRET-KEY-(PQ-)?1Q+$''']
 [[allowlists]]
 description = "base64 of a sentence that says it is not a host key"
 regexes = ['''^QUFBQSBrdW5jaSBob3N0IHRpcnVhbiB1bnR1ayB0ZXM=$''']
+
+[[allowlists]]
+description = "the key in the example of the WebSocket standard (RFC 6455), base64 of 'the sample nonce'"
+regexes = ['''^dGhlIHNhbXBsZSBub25jZQ==$''']
