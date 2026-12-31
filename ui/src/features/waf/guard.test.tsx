@@ -285,8 +285,8 @@ it("the history tells what happened and by whom, and opens the requests behind a
 });
 
 it("every kind of event has a sentence without a hole in both languages, and an unknown one shows its id", () => {
-  const whys: Record<string, string[]> = { release: ["", "allow", "block", "home"], open: ["", "temp", "fixed"], mode: ["log", "block", "off"], list: ["", "block", "allow", "remove", "add"] };
-  const kinds = ["block", "again", "release", "expire", "auto_on", "auto_off", "limit", "maint", "cut", "normal", "open", "close", "mode", "list"] as const;
+  const whys: Record<string, string[]> = { release: ["", "allow", "block", "home"], open: ["", "temp", "fixed"], mode: ["log", "block", "off"], body: ["log", "block", "off"], list: ["", "block", "allow", "remove", "add"] };
+  const kinds = ["block", "again", "release", "expire", "auto_on", "auto_off", "limit", "maint", "cut", "normal", "open", "close", "mode", "list", "body", "body_allow", "body_revoke"] as const;
   for (const lang of ["id", "en"] as const) {
     setLang(lang);
     for (const kind of kinds) for (const why of whys[kind] ?? [""]) {
@@ -298,7 +298,7 @@ it("every kind of event has a sentence without a hole in both languages, and an 
   expect(eventTitle({ id: "x", t: NOW, kind: "again", ip: "203.0.113.7", until: NOW + 86400 })).toBe("203.0.113.7 diblokir lagi 24 jam");
   expect(eventTitle({ id: "x", t: NOW, kind: "list", what: "RU", why: "add" })).toBe("Rusia masuk daftar blokir");
   expect(eventTitle({ id: "x", t: NOW, kind: "besok" as GuardEvent["kind"] })).toBe("besok");
-  expect([signLabel("login"), signLabel(""), signLabel("aturan-baru")]).toEqual(["Login gagal", "Tidak diketahui", "aturan-baru"]);
+  expect([signLabel("login"), signLabel(""), signLabel("aturan-baru"), signLabel("form")]).toEqual(["Login gagal", "Tidak diketahui", "aturan-baru", "Isi formulir yang mirip serangan"]);
 });
 
 // ---------- the test of a site ----------

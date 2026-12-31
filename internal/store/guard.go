@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS guard_event(id INTEGER PRIMARY KEY AUTOINCREMENT, t I
   signs TEXT NOT NULL DEFAULT '[]', ended INTEGER NOT NULL DEFAULT 0, ended_by TEXT NOT NULL DEFAULT '', ended_how TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS guard_event_t ON guard_event(t);
 CREATE INDEX IF NOT EXISTS guard_event_ip ON guard_event(ip, t);
+CREATE TABLE IF NOT EXISTS form_use(site TEXT NOT NULL, page TEXT NOT NULL, field TEXT NOT NULL, kind TEXT NOT NULL, ip TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL,
+  PRIMARY KEY(site,page,field,kind,ip)) WITHOUT ROWID;
 `
 
 const (
@@ -33,7 +35,9 @@ type GuardSign struct {
 	Site   string `json:"site"`
 	What   string `json:"what"`
 	Path   string `json:"path"`
-	Status int    `json:"status"`
+	Status int    `json:"status"`          // 0 = not known
+	Field  string `json:"field,omitempty"` // of a form: the name of the field and the kind of finding, never what was sent
+	Kind   string `json:"kind,omitempty"`
 }
 
 type GuardEvent struct {
@@ -151,12 +155,55 @@ func (s *Store) GuardFrom() int64 {
 	return at
 }
 
+// FormUse: a visitor without any other sign of an attack sent something that the rules take for this kind of attack, in this field of this page.
+type FormUse struct {
+	Site, Page, Field, Kind, IP string
+	First, Last                 int64
+}
+
+func (s *Store) FormUses() ([]FormUse, error) {
+	out := []FormUse{}
+	err := s.Rows(func(scan func(...any) error) error {
+		var x FormUse
+		if err := scan(&x.Site, &x.Page, &x.Field, &x.Kind, &x.IP, &x.First, &x.Last); err != nil {
+			return err
+		}
+		out = append(out, x)
+		return nil
+	}, "SELECT site,page,field,kind,ip,first,last FROM form_use")
+	return out, err
+}
+
+// SetFormUses replaces what is known about these fields. A key of the map is an entry without an address; an empty list deletes it.
+func (s *Store) SetFormUses(m map[FormUse][]FormUse) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for k, list := range m {
+		if _, err := tx.Exec("DELETE FROM form_use WHERE site=? AND page=? AND field=? AND kind=?", k.Site, k.Page, k.Field, k.Kind); err != nil {
+			return err
+		}
+		for _, x := range list {
+			if _, err := tx.Exec("INSERT INTO form_use(site,page,field,kind,ip,first,last) VALUES(?,?,?,?,?,?,?)", k.Site, k.Page, k.Field, k.Kind, x.IP, x.First, x.Last); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}
+
 func (s *Store) PruneGuard(before int64) {
+	_, _ = s.DB.Exec("DELETE FROM form_use WHERE last<?", before)
 	_, _ = s.DB.Exec("DELETE FROM guard_event WHERE t<? AND until<?", before, before)
 }
 
 // ForgetGuard drops what the history says about a site; "" = everything. An address that also came by at another site stays, with what it did there.
 func (s *Store) ForgetGuard(site string, now int64) error {
+	if _, err := s.DB.Exec("DELETE FROM form_use WHERE ?='' OR site=?", site, site); err != nil {
+		return err
+	}
 	if site == "" {
 		if _, err := s.DB.Exec("DELETE FROM guard_event"); err != nil {
 			return err

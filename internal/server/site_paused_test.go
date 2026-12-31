@@ -25,6 +25,7 @@ const pausedLab = `case "$1 $2" in
 "preview check") printf '{"ok":true,"why":""}';;
 "preview branches") printf '{"default":"main","branches":[]}';;
 "isolate status") printf '{"damaged":false,"sites":{"demo":{"state":"off","why":""}}}';;
+"waf body") printf '{"running":true,"sites":[{"site":"demo","mode":"log","public":true}],"rows":[]}';;
 "sys stats") printf '{"exists":true,"requests":3}';;
 *) echo "ok $1 $2";; esac`
 

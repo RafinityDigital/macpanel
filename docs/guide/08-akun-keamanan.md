@@ -148,15 +148,48 @@ Yang lain di menu ini:
 - Panel tidak ikut dijaga, supaya Anda tidak terkunci di luar.
 - Tab **Ringkasan** memuat grafik yang ditolak dan yang dicatat, menurut jenis, situs, IP, negara, dan halaman yang paling sering dicoba. Lamanya disimpan diatur di **Analitik**.
 
+### Isi formulir
+Aturan di atas hanya melihat alamat halaman dan nama browser. Yang dikirim pengunjung lewat formulir diperiksa terpisah, dan hanya di alamat publik. Begitu sebuah situs dibuka ke internet, pemeriksaannya menyala sendiri dalam pilihan **Catat saja**. Ini tidak pernah pindah ke **Blokir** sendiri, juga bila aturan WAF situs itu sudah **Blokir**.
+
+Pengaturannya ada di tab **Publik** tiap situs, kartu **Isi formulir**. Ringkasan semua situs ada di **WAF > Per situs**.
+
+- **Catat saja**: yang mirip serangan dicatat, tetapi tetap sampai ke aplikasi.
+- **Blokir**: yang mirip serangan ditolak sebelum sampai ke aplikasi. Pengunjung yang ditolak melihat nomor permintaan.
+- **Mati**: isi formulir tidak diperiksa.
+
+**Pindah ke Blokir.** Formulir yang wajar pun bisa mirip serangan, misalnya editor tulisan yang mengirim HTML. Karena itu, lihat dulu **Siap memakai Blokir?** di kartu itu:
+
+1. Di **Yang ditemukan** ada satu baris untuk tiap halaman, kolom, dan jenis temuan. Isi yang dikirim pengunjung tidak pernah dicatat, hanya nama kolomnya.
+2. Bila sebuah baris memang dari situs Anda, tekan **Izinkan**. Pilih **Temuan ini saja**, atau **Semua isi halaman ini** untuk halaman yang tidak perlu diperiksa sama sekali. Yang sudah diizinkan ada di **Yang Anda izinkan**, dan **Periksa lagi** membatalkannya.
+3. Tunggu sampai sudah diperiksa 7 hari dan tidak ada lagi yang akan ditolak, lalu tekan **Ubah ke Blokir**.
+
+**Yang tidak diperiksa.** Kiriman ini diteruskan ke aplikasi, dan sebagian dihitung di **Diteruskan tanpa diperiksa**:
+
+- kiriman di atas 128 KB
+- isi berkas yang diunggah
+- isi pesan WebSocket
+- isi yang terkompresi
+- kiriman dengan lebih dari 5.000 kolom, atau yang datang saat pemeriksanya sibuk
+
+**Bila pemeriksanya berhenti**, situs tetap terbuka dan isi formulirnya sampai ke aplikasi tanpa diperiksa, juga dalam pilihan **Blokir**. Panel menyalakannya lagi. Bila itu tidak berhasil, Anda mendapat peringatan.
+
+WAF menahan serangan yang umum. Aplikasi yang punya celah tetap tidak aman dan perlu diperbaiki.
+
+Pemeriksanya memakai Coraza dengan aturan OWASP Core Rule Set.
+
 ### Blokir otomatis
 Alamat yang menyerang situs publik diblokir sendiri selama 1 jam, atau 24 jam bila menyerang lagi dalam 7 hari. Ini menyala dari awal, dan berlaku apa pun pilihan di **Per situs**. Pengaturannya ada di tab **Daftar blokir**, kartu **Blokir otomatis**.
 
 - **Batasnya** 20 tanda serangan dalam 5 menit. Pilih 10 bila ingin lebih ketat, atau 50 bila lebih longgar.
-- **Yang dihitung**: serangan yang dikenali aturan, login yang gagal, dan halaman yang tidak ada atau yang Anda tutup. Halaman yang sama dihitung sekali, kecuali login. Gambar dan berkas gaya yang hilang tidak dihitung, begitu juga mesin pencari yang membuka halaman lama.
+- **Yang dihitung**: serangan yang dikenali aturan, isi formulir yang mirip serangan, login yang gagal, dan halaman yang tidak ada atau yang Anda tutup. Halaman yang sama dihitung sekali, kecuali login. Gambar dan berkas gaya yang hilang tidak dihitung, begitu juga mesin pencari yang membuka halaman lama.
+- **Isi formulir** dihitung dalam pilihan **Catat saja** dan **Blokir**. Supaya orang yang menulis artikel tidak ikut diblokir:
+  - Temuan yang sama di kolom yang sama dihitung sekali dalam 5 menit, dan satu kolom di satu halaman menyumbang paling banyak setengah dari batas.
+  - Yang sudah Anda izinkan tidak dihitung.
+  - Temuan yang sama dari sedikitnya 3 pengunjung pada 2 hari yang berbeda, yang tidak melakukan hal mencurigakan lain, ditandai **Kemungkinan isi biasa** dan tidak dihitung lagi. Tanda ini tidak membuka apa pun: kirimannya tetap dicatat, dan tetap ditolak dalam pilihan **Blokir** sampai Anda mengizinkannya.
 - **Yang tidak pernah diblokir otomatis**: kunjungan lewat alamat `.lab` atau Tailscale, dan alamat yang Anda pilih **selalu diizinkan**.
 - Untuk IPv6 yang diblokir adalah rentang /64-nya, karena satu perangkat sering berganti alamat di dalamnya.
 
-Tekan **Kelola** di sebuah alamat untuk melihat apa yang dilakukannya, lalu pilih:
+Tekan **Kelola** di sebuah alamat untuk melihat apa yang dilakukannya. Untuk formulir yang tampil adalah halaman, nama kolom, dan jenisnya, bukan isinya. Lalu pilih:
 
 | Tombol | Akibatnya |
 |---|---|

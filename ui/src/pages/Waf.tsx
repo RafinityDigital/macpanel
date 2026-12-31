@@ -14,6 +14,7 @@ import { useNoteExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
 import { AutoCard } from "../features/waf/AutoCard";
 import { BlockDialog } from "../features/waf/BlockDialog";
+import { BodySites } from "../features/waf/BodySites";
 import { BlocksCard, type Act } from "../features/waf/BlocksCard";
 import { DamagedNote } from "../features/waf/DamagedNote";
 import { EmergencyCard } from "../features/waf/EmergencyCard";
@@ -99,9 +100,11 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
                 {tab === "situs" && (
                   <>
                     <SitesCard d={d} busy={busy} act={act} />
+                    <BodySites />
                     <Fold title={t("waf.how.title")}>
                       <div className="stack">
                         <p>{t("waf.how.1")}</p>
+                        <p>{t("waf.how.5")}</p>
                         <p>{t("waf.how.2")}</p>
                         <p>{t("waf.how.3")}</p>
                         <p>{t("waf.how.4")}</p>

@@ -2,7 +2,10 @@ package traffic
 
 import (
 	"container/list"
+	"fmt"
 	"hash/maphash"
+	"maps"
+	"net/http"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -31,11 +34,16 @@ const (
 	maxSignURL   = 300      // bytes of one page in memory: masking has to see more than what is shown
 	maxSignPath  = 160      // bytes of one page in the history
 	maxShown     = 20       // signs in the history
+	maxFormRules = 50
 )
 
 type sign struct {
-	store.GuardSign
-	page uint64
+	T                int64
+	Site, What, Path string
+	Status           int32
+	req              uint32 // the number of the request; 0 = it had none
+	page             uint64
+	form             *formSign
 }
 
 type suspect struct {
@@ -54,11 +62,12 @@ type counter struct {
 	bytes int        // of their pages
 	due   []*suspect
 	hush  map[string]int64 // key -> until
+	uses  *uses            // what ordinary visitors send in forms
 	lost  int64            // when an address was last pushed out by others while it was still counted
 }
 
 func newCounter() *counter {
-	return &counter{limit: 20, seed: maphash.MakeSeed(), by: map[string]*list.Element{}, order: list.New(), hush: map[string]int64{}}
+	return &counter{limit: 20, seed: maphash.MakeSeed(), by: map[string]*list.Element{}, order: list.New(), hush: map[string]int64{}, uses: newUses()}
 }
 
 var (
@@ -96,21 +105,40 @@ func (c *counter) see(l *line, site string, now int64) {
 	if what == "" {
 		return
 	}
-	ip, err := netip.ParseAddr(l.IP)
-	if err != nil || !core.Outside(ip) {
+	key, asked := stranger(l.IP), l.U
+	if key == "" {
 		return
 	}
-	at = min(at, now)
-	key, asked := core.VisitorKey(ip), l.U
 	if what == core.SignMissing { // a page that asks for something missing every few seconds, each time as /x?_=<another number>, is one mistake of the site
 		asked, _, _ = strings.Cut(asked, "?")
 	}
-	page := maphash.String(c.seed, site+" "+asked)
+	x := sign{T: min(at, now), Site: site, What: what, Path: l.U, Status: int32(l.S), req: c.number(l.I), page: maphash.String(c.seed, site+" "+asked)}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.hush[key] > now {
-		return
+	if c.hush[key] <= now {
+		c.put(key, l.C, x, now)
 	}
+}
+
+// stranger: under which key this address is counted, "" = it is not.
+func stranger(addr string) string {
+	ip, err := netip.ParseAddr(addr)
+	if err != nil || !core.Outside(ip) {
+		return ""
+	}
+	return core.VisitorKey(ip)
+}
+
+func (c *counter) number(id string) uint32 {
+	if id == "" {
+		return 0
+	}
+	return uint32(maphash.String(c.seed, id)) //nolint:gosec // a shorter hash is enough to tell the requests of one visitor apart
+}
+
+// put adds a sign to what is known about a visitor. Call it with mu held.
+func (c *counter) put(key, cc string, x sign, now int64) {
+	c.uses.doubt(key, x.form)
 	el := c.by[key]
 	if el == nil {
 		el = c.order.PushBack(&suspect{key: key})
@@ -118,24 +146,32 @@ func (c *counter) see(l *line, site string, now int64) {
 	}
 	s := el.Value.(*suspect)
 	if !s.due {
-		c.trim(s, at-signWindow)
+		c.trim(s, x.T-signWindow)
 	}
-	if ccRE.MatchString(l.C) {
-		s.cc = l.C
+	if ccRE.MatchString(cc) {
+		s.cc = cc
 	}
 	if len(s.signs) >= c.limit && !s.due { // no room in the list before; there may be now
 		c.promote(s)
 		return
 	}
-	// The same page again is no new sign. Otherwise an app that keeps asking for one address that looks like an attack gets its own visitors blocked.
-	if len(s.signs) >= maxSignsEach || what != core.SignLogin && slices.ContainsFunc(s.signs, func(x sign) bool { return x.page == page }) {
+	// The same page again is no new sign. Otherwise an app that keeps asking for one address that looks like an attack gets its own visitors blocked. And one
+	// request is one sign, also when both its address and its contents look like an attack.
+	if len(s.signs) >= maxSignsEach || slices.ContainsFunc(s.signs, func(y sign) bool {
+		return y.page == x.page && x.What != core.SignLogin || x.req != 0 && y.req == x.req && (y.form == nil) != (x.form == nil)
+	}) {
 		return
 	}
-	x := sign{store.GuardSign{T: at, Site: site, What: what, Status: l.S}, page}
-	if (!s.due || len(s.signs) < maxShown) && c.bytes < maxPages {
-		x.Path = strings.Clone(l.U[:min(len(l.U), maxSignURL)]) // a copy: the rest of a long address must not stay in memory
+	if x.form != nil || (!s.due || len(s.signs) < maxShown) && c.bytes < maxPages {
+		x.Path = strings.Clone(x.Path[:min(len(x.Path), maxSignURL)]) // a copy: the rest of a long address must not stay in memory
+	} else {
+		x.Path = ""
 	}
-	s.signs = append(s.signs, x)
+	i := len(s.signs)
+	for i > 0 && s.signs[i-1].T > x.T { // what was found in forms is read a little later than the log
+		i--
+	}
+	s.signs = slices.Insert(s.signs, i, x)
 	c.total++
 	c.bytes += len(x.Path)
 	c.order.MoveToBack(el)
@@ -146,6 +182,111 @@ func (c *counter) see(l *line, site string, now int64) {
 		c.remove(c.order.Front())
 		c.lost = now
 	}
+}
+
+// formSign: what the rules found in one field of one form.
+type formSign struct {
+	spot
+	name  string // of the field, as it was sent
+	kind  string // the one that weighs most
+	kinds []string
+	rules []int
+}
+
+// form counts a request whose contents look like an attack. allow: what the owner allows on that site. The difference between an attacker and somebody who writes
+// an article is not one finding but the pattern: the first tries many pages, fields and kinds, the second repeats the same in one field. So a page, a field and
+// the rules that it met are one sign together, one field gives no more than half of the limit, and what ordinary visitors send there as well is none.
+func (c *counter) form(x *bodyRow, allow []bodyAllow, now int64, banned func(string) bool) {
+	at, key := min(x.T, now), stranger(x.IP)
+	if x.V != "would" && x.V != "block" || at < now-signLate || key == "" {
+		return
+	}
+	fields, refused := x.left(allow)
+	if !refused {
+		return
+	}
+	all := []*formSign{}
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		all = append(all, signIn(x, name, fields[name]))
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.hush[key] > now {
+		return
+	}
+	s := &suspect{}
+	if el := c.by[key]; el != nil {
+		if s = el.Value.(*suspect); !s.due {
+			c.trim(s, at-signWindow)
+		}
+	}
+	odd := func(f *formSign) bool { return !c.uses.usual(f.spot, f.kinds) }
+	open := slices.DeleteFunc(slices.Clone(all), func(f *formSign) bool { return !odd(f) })
+	for _, f := range all {
+		if len(open) > 1 || len(open) == 1 && open[0] != f { // something else is wrong with this request
+			continue
+		}
+		for _, k := range f.kinds {
+			if !slices.ContainsFunc(s.signs, func(y sign) bool { return y.form == nil || y.form.spot != f.spot || !slices.Contains(y.form.kinds, k) }) {
+				c.uses.add(use{f.spot, k}, key, at, banned)
+			}
+		}
+	}
+	if len(open) > 1 {
+		c.uses.doubt(key, nil)
+	}
+	for _, f := range open {
+		y := sign{T: at, Site: x.Site, What: core.SignForm, Path: x.U, req: c.number(x.ID), form: f, page: maphash.String(c.seed, fmt.Sprint("\x00", f.spot, f.rules))}
+		if x.V == "block" {
+			y.Status = http.StatusForbidden
+		}
+		same, there := false, 0
+		for _, z := range s.signs {
+			same = same || z.page == y.page
+			if z.form != nil && z.form.spot == f.spot {
+				there++
+			}
+		}
+		if odd(f) && !same && there < c.limit/2 {
+			c.put(key, "", y, now)
+			return
+		}
+	}
+}
+
+func signIn(x *bodyRow, name string, rules []bodyRule) *formSign {
+	f, most := &formSign{spot: spotOf(x.Site, x.U, name), name: name}, map[string]int{}
+	for _, r := range rules {
+		if len(f.rules) < maxFormRules && !slices.Contains(f.rules, r.ID) {
+			f.rules = append(f.rules, r.ID)
+		}
+		k := kindOf(r.K)
+		if !slices.Contains(f.kinds, k) {
+			f.kinds = append(f.kinds, k)
+		}
+		if most[k] += max(r.S, 0); f.kind == "" || most[k] > most[f.kind] {
+			f.kind = k
+		}
+	}
+	slices.Sort(f.rules)
+	return f
+}
+
+// excuse drops the signs that the owner allows since then.
+func (c *counter) excuse(site string, allow []bodyAllow) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.purge(func(x sign) bool {
+		return x.form != nil && x.Site == site && slices.ContainsFunc(x.form.rules, func(id int) bool {
+			return slices.ContainsFunc(allow, func(y bodyAllow) bool { return y.covers(id, x.Path, x.form.name) })
+		})
+	})
+}
+
+func (c *counter) usual(site string, g *bodyGroup) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.uses.usual(spotOf(site, g.Page, g.Field), []string{g.Kind})
 }
 
 // promote puts an address in the list of those that have to be blocked, when there is room.
@@ -246,11 +387,15 @@ func (c *counter) forget(site string) {
 		c.order.Init()
 		return
 	}
-	at := func(x sign) bool { return x.Site == site }
+	c.purge(func(x sign) bool { return x.Site == site })
+}
+
+// purge drops the signs that are picked. Call it with mu held.
+func (c *counter) purge(pick func(sign) bool) {
 	c.total, c.bytes = 0, 0
 	for el := c.order.Front(); el != nil; {
 		s, next := el.Value.(*suspect), el.Next()
-		if s.signs = slices.DeleteFunc(s.signs, at); len(s.signs) == 0 {
+		if s.signs = slices.DeleteFunc(s.signs, pick); len(s.signs) == 0 {
 			c.order.Remove(el)
 			delete(c.by, s.key)
 		}
@@ -261,7 +406,7 @@ func (c *counter) forget(site string) {
 		el = next
 	}
 	c.due = slices.DeleteFunc(c.due, func(s *suspect) bool {
-		s.signs = slices.DeleteFunc(s.signs, at) // one that is no longer in order
+		s.signs = slices.DeleteFunc(s.signs, pick) // one that is no longer in order
 		s.due = len(s.signs) >= c.limit
 		return !s.due
 	})
@@ -278,8 +423,11 @@ func (s *suspect) sum() (why string, sites []string, signs []store.GuardSign) {
 			sites = append(sites, x.Site)
 		}
 		if len(signs) < maxShown {
-			x.Path = clip(core.CleanLog(x.Path), maxSignPath)
-			signs = append(signs, x.GuardSign)
+			g := store.GuardSign{T: x.T, Site: x.Site, What: x.What, Path: clip(core.CleanLog(x.Path), maxSignPath), Status: int(x.Status)}
+			if x.form != nil {
+				g.Field, g.Kind = x.form.name, x.form.kind
+			}
+			signs = append(signs, g)
 		}
 	}
 	slices.Sort(sites)

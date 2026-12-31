@@ -63,6 +63,14 @@ func fakeCLI(args []string) int {
 		fmt.Println(`{"on":true,"rates":[],"sites":[],"ips":[],"blocks":[]}`)
 		return 0
 	}
+	if strings.HasPrefix(cmd, "waf body ") { // the files body-status and body-found hold the answers
+		if args[2] == "allow" {
+			fmt.Println("OK: diizinkan")
+			return 0
+		}
+		fmt.Println(text("body-" + args[2]))
+		return 0
+	}
 	if why := text("fail"); why != "" { // nginx says no: everything stays as it was
 		return refuse(why)
 	}

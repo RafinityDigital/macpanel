@@ -60,6 +60,16 @@ func guardAlerts(a *core.App, u *unread) []Alert {
 		out = append(out, coded(Alert{ID: "guard_fail", Level: "warn", Title: "Blokir otomatis belum bisa diterapkan", Detail: "Daftarnya tidak bisa diperbarui sejak pukul " + at + ". Sebabnya ada di halaman WAF.",
 			Link: "#/waf/blokir"}, "guard.fail", map[string]any{"time": at}))
 	}
+	body := Alert{ID: "guard_body", Level: "warn", Title: "Isi formulir sedang tidak diperiksa", Detail: "Pemeriksanya berhenti dan tidak bisa dinyalakan lagi. Situs Anda tetap berjalan seperti biasa.", Link: "#/waf/situs"}
+	switch down, blocked, known := traffic.BodyDown(a); {
+	case !known:
+		u.id(body.ID)
+	case down && blocked > 0: // the owner counts on it: this one also goes to the phone with the usual settings
+		body.Level, body.Detail = "bad", fmt.Sprintf("Pemeriksanya berhenti dan tidak bisa dinyalakan lagi. %d situs dengan mode Blokir tetap terbuka, dan isi formulirnya sampai ke aplikasi tanpa diperiksa.", blocked)
+		out = append(out, coded(body, "guard.bodyBlock", map[string]any{"n": blocked}))
+	case down:
+		out = append(out, coded(body, "guard.body", nil))
+	}
 	g, err := core.ReadGuard(a)
 	switch {
 	case err != nil && !errors.Is(err, os.ErrNotExist):

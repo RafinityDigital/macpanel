@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { fmtTime } from "../../api";
 import { useT } from "../../i18n";
+import { fieldText, kindLabel } from "./body";
 import { signLabel, type Sign } from "./guard";
 
 const SHORT = 5;
@@ -17,10 +18,10 @@ export function SignList({ signs }: { signs: readonly Sign[] }) {
         {(all ? rows : rows.slice(0, SHORT)).map((s, i) => (
           <li key={i} className="list-row">
             <span className="stack-tight">
-              <span>{signLabel(s.what)}</span>
-              <span className="mono small muted wrap-any">{s.path}</span>
+              <span>{s.kind ? kindLabel(s.kind) : signLabel(s.what)}</span>
+              <span className="small muted wrap-any"><span className="mono">{s.path}</span>{s.kind && `, ${fieldText(s.field ?? "")}`}</span>
             </span>
-            <span className="small muted">{t("guard.sign.at", { site: s.site, time: fmtTime(s.t), status: s.status })}</span>
+            <span className="small muted">{t(s.status > 0 ? "guard.sign.at" : "guard.sign.logged", { site: s.site, time: fmtTime(s.t), status: s.status })}</span>
           </li>
         ))}
       </ul>

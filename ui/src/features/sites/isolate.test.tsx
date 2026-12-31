@@ -11,7 +11,7 @@ let refuse: string; // what the server answers instead of a job
 let finish: ((j: { status: string; output: string }) => void)[];
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
-  get: async (u: string) => structuredClone(u.endsWith("/check") ? { items } : u.endsWith("/isolate") ? box : info),
+  get: async (u: string) => structuredClone(u.endsWith("/waf/body") ? BODY : u.endsWith("/check") ? { items } : u.endsWith("/isolate") ? box : info),
   post: async (u: string, b: unknown) => {
     posts.push([u, b]);
     if (refuse) throw new Error(refuse);
@@ -21,6 +21,7 @@ vi.mock("../../api", async (orig) => ({
 vi.mock("../../jobs", async (orig) => ({ ...(await orig<typeof import("../../jobs")>()), serverNow: () => NOW, trackJob: (_: number, __: string, cb: (typeof finish)[number]) => { finish.push(cb); } }));
 
 import { setLang } from "../../i18n";
+import { BODY } from "../waf/body.mock";
 import { PublicAccess } from "./Public";
 
 const closed = { installed: true, ttl_default: 120, ttl_min: 5, ttl_max: 1440, tunnel: null, active_total: 0, domain: { domain: "contoh.com", state: "ready", leftover: [] } };

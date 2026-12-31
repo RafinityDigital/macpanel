@@ -17,7 +17,7 @@ const LABELS: Record<Period, Key> = { 1: "waf.p1", 7: "waf.p7", 30: "waf.p30", 9
 export const periodLabel = (d: Period): string => t(LABELS[d]);
 
 const RULES: Record<string, Key> = {
-  scanner: "waf.rule.scanner", secret: "waf.rule.secret", traversal: "waf.rule.traversal", sqli: "waf.rule.sqli", xss: "waf.rule.xss", code: "waf.rule.code", ip: "waf.rule.ip", rate: "waf.rule.rate", ua: "waf.rule.ua", path: "waf.rule.path", country: "waf.rule.country", auto: "waf.rule.auto",
+  scanner: "waf.rule.scanner", secret: "waf.rule.secret", traversal: "waf.rule.traversal", sqli: "waf.rule.sqli", xss: "waf.rule.xss", code: "waf.rule.code", ip: "waf.rule.ip", rate: "waf.rule.rate", ua: "waf.rule.ua", path: "waf.rule.path", country: "waf.rule.country", auto: "waf.rule.auto", body: "body.title",
 };
 /** A rule of a newer server is shown by its id. */
 export const ruleLabel = (rule: string): string => (Object.hasOwn(RULES, rule) ? t(RULES[rule]) : rule);

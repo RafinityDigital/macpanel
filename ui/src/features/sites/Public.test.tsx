@@ -4,8 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { setLang } from "../../i18n";
 let state: Record<string, unknown>;
 let posts: [string, unknown][];
-vi.mock("../../api", () => ({ get: async (u: string) => (u.endsWith("/check") ? { items: [] } : u.endsWith("/isolate") ? { state: "none", why: "static", allow: [] } : state), post: async (u: string, b: unknown) => { posts.push([u, b]); return {}; }, errText: (e: unknown) => (e as Error).message }));
+vi.mock("../../api", () => ({ get: async (u: string) => (u.endsWith("/waf/body") ? BODY : u.endsWith("/check") ? { items: [] } : u.endsWith("/isolate") ? { state: "none", why: "static", allow: [] } : state), post: async (u: string, b: unknown) => { posts.push([u, b]); return {}; }, errText: (e: unknown) => (e as Error).message }));
 
+import { BODY } from "../waf/body.mock";
 import { PublicAccess } from "./Public";
 
 const info = { installed: true, ttl_default: 120, ttl_min: 5, ttl_max: 1440, tunnel: null, active_total: 0 };

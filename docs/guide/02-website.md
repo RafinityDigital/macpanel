@@ -258,6 +258,7 @@ Yang berlaku untuk keduanya:
 - **Selalu pakai https** menyala untuk setiap situs. Pengunjung yang membuka `http://` langsung dialihkan ke `https://` dengan alamat yang sama, sebelum kata sandi situs diminta. Bila dimatikan, alamat `http://` ikut terbuka dan kata sandi yang dikirim lewat sana bisa dibaca di jaringan pengunjung. Matikan hanya bila ada alat yang tidak bisa memakai https. Pilihan ini tersimpan walau alamatnya ditutup, dan bisa diatur sebelum situs dibuka. Alamat sementara selalu memakai https, karena Cloudflare sendiri yang mengalihkannya.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
 - Kata sandi dasar, batas IP, dan WAF situs itu juga berlaku di alamat publiknya.
+- Di alamat publik, yang dikirim pengunjung lewat formulir juga diperiksa. Awalnya yang mirip serangan hanya dicatat. Pengaturannya di kartu **Isi formulir** (lihat bab Akun dan keamanan).
 - Satu situs memakai satu jenis alamat pada satu waktu. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
 - Semua alamat publik bisa ditutup sekaligus dengan **Mode darurat** di halaman WAF (lihat bab Akun dan keamanan).
 

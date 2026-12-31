@@ -258,6 +258,7 @@ True for both:
 - **Always use https** is on for every site. Visitors who open `http://` are sent to `https://` at the same address, before the password of the site is asked for. When you turn it off, the `http://` address works as well and a password sent there can be read on the visitor's network. Turn it off only when a tool cannot use https. The choice is kept when the address is closed, and can be made before the site is opened. A temporary address always uses https, because Cloudflare itself redirects it.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
 - Basic auth, IP limits and the WAF of the site also apply at its public address.
+- At a public address, what visitors send in forms is checked too. At first, what looks like an attack is only logged. The setting is on the **Form contents** card (see the chapter Accounts and security).
 - A site has one kind of address at a time. **Turn off now** closes it at any moment. Apache sites are not supported yet.
 - All public addresses can be closed at once with **Emergency mode** on the WAF page (see the chapter Accounts and security).
 

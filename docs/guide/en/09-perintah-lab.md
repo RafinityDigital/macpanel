@@ -143,6 +143,10 @@ macpanel waf auto set --home on|off                # do not block the internet c
 macpanel waf auto look                             # ask Cloudflare for the internet address of this home now
 macpanel waf auto release <ip>                     # lift one automatic block
 macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
+macpanel waf body status [--json]                  # the check of form contents: whether it runs, and the choice of each site
+macpanel waf body set <site> off|log|block
+macpanel waf body found [--json] [--limit N] [<site>]   # what was found, the newest first
+macpanel waf body allow|revoke <site> --page <page> [--rule <number>] [--field <field>]   # without --rule: everything on that page
 ```
 `--mode` is only about requests that look like an attack; the block list always applies. Without `--site` an entry holds for all sites, and `remove` takes away only the one for all sites. An entry with `--site` wins on that site and is removed with the same `--site`.
 

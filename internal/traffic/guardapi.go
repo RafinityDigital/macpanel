@@ -132,7 +132,7 @@ func WAFEvents(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 		core.WriteError(w, 500, "gagal membaca statistik")
 		return
 	}
-	done, err := a.Store.AuditDone(max(p.since, a.Store.GuardFrom()), maxEvents+1, "public_on", "public_fixed", "public_off", "waf_ip", "waf_rule")
+	done, err := a.Store.AuditDone(max(p.since, a.Store.GuardFrom()), maxEvents+1, "public_on", "public_fixed", "public_off", "waf_ip", "waf_rule", "waf_body", "waf_body_allow", "waf_body_revoke")
 	if err != nil {
 		core.WriteError(w, 500, "gagal membaca statistik")
 		return
@@ -191,6 +191,11 @@ func auditEvent(x store.AuditRow) eventRow {
 		e.Kind, e.Why, e.IP = "list", first, rest
 	case "waf_rule":
 		e.Kind, e.Why, e.What = "list", first, rest
+	case "waf_body":
+		e.Kind, e.Why, e.Sites = "body", first, []string{rest}
+	case "waf_body_allow", "waf_body_revoke":
+		e.Kind, e.Sites = strings.TrimPrefix(x.Action, "waf_"), []string{first}
+		e.What, _, _ = strings.Cut(rest, " ") // the page; the rule and the field are in Activity
 	}
 	return e
 }

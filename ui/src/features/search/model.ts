@@ -67,6 +67,7 @@ export const PAGES: Item[] = [
   page("p-waf-darurat", "#/waf", () => t("guard.em.title"), () => t("nav.waf"), "darurat perawatan putuskan tutup semua situs publik serangan banjir ddos emergency maintenance cut off close all sites attack flood"),
   page("p-waf-riwayat", "#/waf/riwayat", () => t("guard.hist.title"), () => t("nav.waf"), "kejadian blokir otomatis dibuka ditutup events blocked automatic log timeline"),
   page("p-waf-situs", "#/waf/situs", () => t("waf.sites.title"), () => t("nav.waf"), "aturan mode laju rate limit login per situs site rules"),
+  page("p-waf-formulir", "#/waf/situs", () => t("body.title"), () => t("nav.waf"), "formulir form isian kiriman post waf periksa serangan sql injection xss coraza crs contents input check"),
   page("p-pengguna", "#/pengguna", () => t("nav.users"), () => t("dev.search.h.pengguna"), "user akun admin viewer users accounts roles", true),
   page("p-dokumen", "#/dokumen", () => t("nav.docs"), () => t("dev.search.h.dokumen"), "docs bantuan panduan help documentation"),
 ];

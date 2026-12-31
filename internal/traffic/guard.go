@@ -55,7 +55,10 @@ type guardState struct {
 
 func guardOf(a *core.App) *guardState {
 	x := core.Local[guardState](a, "guard")
-	x.once.Do(func() { x.count = newCounter() })
+	x.once.Do(func() {
+		x.count = newCounter()
+		x.count.loadUses(a)
+	})
 	return x
 }
 
@@ -107,6 +110,9 @@ func GuardFlooded(a *core.App, within time.Duration) bool {
 // guard is one look at the counter, after every reading of the log.
 func guard(a *core.App) {
 	x, now := guardOf(a), a.Now()
+	if err := x.count.saveUses(a); err != nil {
+		log.Printf("isi formulir yang biasa tidak tersimpan: %v", err)
+	}
 	if !x.file.TryLock() { // the owner is changing the list
 		return
 	}

@@ -120,6 +120,7 @@ export type GetPath =
   | `/api/sites/${string}/stats`
   | `/api/sites/${string}/traffic`
   | `/api/sites/${string}/uptime`
+  | `/api/sites/${string}/waf/body`
   | "/api/support"
   | "/api/sys/disk"
   | "/api/sys/dns"
@@ -147,6 +148,7 @@ export type GetPath =
   | "/api/updates/versions"
   | "/api/uptime"
   | "/api/waf"
+  | "/api/waf/body"
   | "/api/waf/events"
   | "/api/waf/request"
   | "/api/warp"
@@ -349,6 +351,9 @@ export type PostPath =
   | `/api/sites/${string}/settings`
   | `/api/sites/${string}/ssl/renew`
   | `/api/sites/${string}/waf`
+  | `/api/sites/${string}/waf/body`
+  | `/api/sites/${string}/waf/body/allow`
+  | `/api/sites/${string}/waf/body/revoke`
   | `/api/sites/${string}/waf/test`
   | `/api/sites/${string}/${string}`
   | "/api/sys/disk/recount"

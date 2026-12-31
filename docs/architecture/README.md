@@ -55,7 +55,7 @@ internal/version     the version number that is built in                        
 | `system` | the metrics collector, processes, internal and external disks, memory, security, DNS, Tailscale, history retention, `healthz` |
 | `hardware` | temperature, fan, power, memory pressure, SMART, the forecast of a full disk, alert thresholds |
 | `netmon` | monitoring of Tailscale, the internet, and DNS |
-| `traffic` | statistics per site and the WAF page: reads the request log of nginx, counts it per hour, and passes changes to `macpanel waf` |
+| `traffic` | statistics per site and the WAF page: reads the request log of nginx, counts it per hour, counts signs of an attack (also what `macpanel waf body` found in forms) for the automatic blocking, and passes changes to `macpanel waf` |
 | `diskclean` | disk cleanup (`macpanel clean`) |
 | `exposure` | services that are open to the home network |
 | `firewall` | blocking ports; talks to the root helper through `macpanel firewall` |

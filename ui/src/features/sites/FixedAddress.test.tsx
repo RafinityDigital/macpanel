@@ -7,11 +7,12 @@ let state: Record<string, unknown>;
 let posts: [string, unknown][];
 let answer: () => unknown;
 vi.mock("../../api", () => ({
-  get: async (u: string) => (u.endsWith("/check") ? { items: [] } : u.endsWith("/isolate") ? { state: "none", why: "static", allow: [] } : state),
+  get: async (u: string) => (u.endsWith("/waf/body") ? BODY : u.endsWith("/check") ? { items: [] } : u.endsWith("/isolate") ? { state: "none", why: "static", allow: [] } : state),
   post: async (u: string, b: unknown) => { posts.push([u, b]); return answer(); },
   errText: (e: unknown) => (e as Error).message,
 }));
 
+import { BODY } from "../waf/body.mock";
 import { PublicAccess } from "./Public";
 
 const info = { installed: true, ttl_default: 120, ttl_min: 5, ttl_max: 1440, tunnel: null, active_total: 0, waf: "block", domain: { domain: "contoh.com", state: "ready", leftover: [] as string[] } };
@@ -90,7 +91,7 @@ it("open: the address, its kind, no time limit and no way to change one; closing
   expect(text()).toContain("Tanpa batas waktu");
   expect(text()).not.toContain("sebelum MacPanel diperbarui");
   expect(screen.queryByRole("radio")).toBeNull();
-  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByLabelText("Batas waktu")).toBeNull();
   expect(screen.getByRole("button", { name: "Salin alamat" }).hasAttribute("data-read")).toBe(true);
   answer = () => { state = { ...info, domain: { ...info.domain, leftover: ["belanja.contoh.com"] } }; return {}; };
   fireEvent.click(screen.getByRole("button", { name: "Matikan sekarang" }));

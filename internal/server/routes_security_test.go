@@ -366,6 +366,9 @@ var stepUpSamples = map[string]string{
 	"/api/waf/auto/release":                         `/api/waf/auto/release {"ip":"203.0.113.7","then":"allow"}`,
 	"/api/public/emergency":                         `/api/public/emergency {"level":"maint"}`,
 	"/api/waf/ip":                                   `/api/waf/ip {"action":"block","ip":"203.0.113.7"}`,
+	"/api/sites/{name}/waf/body":                    `/api/sites/demo/waf/body {"mode":"block"}`,
+	"/api/sites/{name}/waf/body/allow":              `/api/sites/demo/waf/body/allow {"rule":941100,"page":"/tulisan/simpan","field":"isi"}`,
+	"/api/sites/{name}/waf/body/revoke":             `/api/sites/demo/waf/body/revoke {"rule":941100,"page":"/tulisan/simpan","field":"isi"}`,
 	"/api/waf/rule":                                 `/api/waf/rule {"action":"add","kind":"path","value":"/admin"}`,
 	"/api/traffic/storage":                          `/api/traffic/storage {"keep":7,"raw":7}`,
 	"/api/traffic/clear":                            `/api/traffic/clear {"site":"demo"}`,
@@ -439,15 +442,17 @@ var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|traffic|s
 // Fields that are free text by design, with the "bad" values that may pass. They all arrive as one whole argument, never through a shell; newlines, NUL and
 // values that can be read as an option are still refused.
 var freeText = map[string]string{
-	"/api/sites/{name}/previews.branch":     "zzsub zztick",                                 // Git takes $ ( ) and ` in the name of a branch
-	"/api/redis/get.key":                    "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
-	"/api/redis/del.key":                    "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
-	"/api/egress/sources.name":              "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
-	"/api/waf/rule.value":                   "zzabs",                                                              // the address of a page, sent as --value=<value>
-	"/api/sites/{name}/isolate/allow.what":  "zzabs",                                                              // the full path of a folder of this Mac; lab says which ones can never be allowed
-	"/api/sites/{name}/isolate/revoke.what": "zzabs",
-	"/api/backups/folders.path":             "zz space",       // folder names have spaces
-	"/api/backups/extract.path":             "zzabs zz space", // path inside the archive; a leading slash is dropped
+	"/api/sites/{name}/previews.branch":      "zzsub zztick",                                 // Git takes $ ( ) and ` in the name of a branch
+	"/api/redis/get.key":                     "zztrav zzabs zzsub zztick zzsemi zzglob zzq'", // name of a Redis key
+	"/api/redis/del.key":                     "zztrav zzabs zzsub zztick zzsemi zzglob zzq'",
+	"/api/egress/sources.name":               "zztrav zzabs zzsub zztick zzsemi zzglob zzq' zz space zzflag -zzrf", // display name, sent as --name=<value>
+	"/api/waf/rule.value":                    "zzabs",                                                              // the address of a page, sent as --value=<value>
+	"/api/sites/{name}/waf/body/allow.page":  "zzabs",                                                              // the address of a page, sent as --page=<value>
+	"/api/sites/{name}/waf/body/revoke.page": "zzabs",
+	"/api/sites/{name}/isolate/allow.what":   "zzabs", // the full path of a folder of this Mac; lab says which ones can never be allowed
+	"/api/sites/{name}/isolate/revoke.what":  "zzabs",
+	"/api/backups/folders.path":              "zz space",       // folder names have spaces
+	"/api/backups/extract.path":              "zzabs zz space", // path inside the archive; a leading slash is dropped
 }
 
 // jsonLeaf: one text inside a JSON document; with returns that document with the text replaced.

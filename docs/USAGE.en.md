@@ -404,6 +404,7 @@ True for both:
 - **Always use https** is on for every site. Visitors who open `http://` are sent to `https://` at the same address, before the password of the site is asked for. When you turn it off, the `http://` address works as well and a password sent there can be read on the visitor's network. Turn it off only when a tool cannot use https. The choice is kept when the address is closed, and can be made before the site is opened. A temporary address always uses https, because Cloudflare itself redirects it.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
 - Basic auth, IP limits and the WAF of the site also apply at its public address.
+- At a public address, what visitors send in forms is checked too. At first, what looks like an attack is only logged. The setting is on the **Form contents** card (see the chapter Accounts and security).
 - A site has one kind of address at a time. **Turn off now** closes it at any moment. Apache sites are not supported yet.
 - All public addresses can be closed at once with **Emergency mode** on the WAF page (see the chapter Accounts and security).
 
@@ -1041,7 +1042,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
 | Public access | A site that is open without a time limit got a new address; shown for a day |
 | Isolation | An isolated site is not running (important), or its trial is over |
-| WAF | An address was blocked automatically in the last 24 hours, 20 addresses or more were blocked within 10 minutes (important), automatic blocks could not be put in place for more than 10 minutes, or emergency mode is on |
+| WAF | An address was blocked automatically in the last 24 hours, 20 addresses or more were blocked within 10 minutes (important), automatic blocks could not be put in place for more than 10 minutes, the check of form contents stopped and could not be started again (important when a site uses Block), or emergency mode is on |
 | MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
 | Package security | A project package that goes to the server has a critical security hole |
@@ -1466,15 +1467,48 @@ The rest of this menu:
 - The panel is left out, so that you cannot lock yourself out.
 - The **Summary** tab has a chart of what was refused and what was logged, by kind, site, IP, country and the pages tried most often. How long this is kept is set under **Analytics**.
 
+### Form contents
+The rules above only look at the page address and the browser name. What visitors send in forms is checked separately, and only at public addresses. Once a site is opened to the internet, the check turns itself on in **Log only**. It never changes to **Block** by itself, also when the WAF rules of that site are on **Block** already.
+
+The setting is on the **Public** tab of each site, on the **Form contents** card. A summary of all sites is under **WAF > Per site**.
+
+- **Log only**: what looks like an attack is logged, but still reaches the app.
+- **Block**: what looks like an attack is refused before it reaches the app. A visitor who is refused sees a request number.
+- **Off**: form contents are not checked.
+
+**Changing to Block.** An ordinary form can look like an attack too, for example a text editor that sends HTML. So look at **Ready for Block?** on that card first:
+
+1. **What was found** has one row for each page, field and kind of finding. What visitors send is never recorded, only the name of the field.
+2. When a row really comes from your site, press **Allow**. Choose **Only this finding**, or **Everything on this page** for a page that does not need to be checked at all. What you allowed is under **What you allow**, and **Check again** takes it back.
+3. Wait until it has been checked for 7 days and nothing would be refused any more, then press **Change to Block**.
+
+**What is not checked.** This is passed on to the app, and a part of it is counted under **Passed on without a check**:
+
+- anything over 128 KB
+- the contents of uploaded files
+- the contents of WebSocket messages
+- compressed contents
+- a submission with more than 5,000 fields, or one that arrives while the check is busy
+
+**When the check stops**, the site stays open and its form contents reach the app without being checked, also in **Block**. The panel starts it again. When that does not work, you get an alert.
+
+The WAF holds back common attacks. An app with a security hole is still unsafe and has to be fixed.
+
+The check uses Coraza with the rules of the OWASP Core Rule Set.
+
 ### Automatic blocking
 An address that attacks a public site is blocked for 1 hour, or for 24 hours if it attacks again within 7 days. This is on from the start, and applies whatever is chosen under **Per site**. Its settings are on the **Block list** tab, on the **Automatic blocking** card.
 
 - **The limit** is 20 signs of an attack in 5 minutes. Choose 10 to be stricter, or 50 to be looser.
-- **What counts**: attacks that the rules recognize, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
+- **What counts**: attacks that the rules recognize, form contents that look like an attack, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
+- **Form contents** count in **Log only** and in **Block**. So that somebody who writes an article is not blocked:
+  - The same finding in the same field counts once in 5 minutes, and one field on one page gives at most half of the limit.
+  - What you allowed does not count.
+  - The same finding from at least 3 visitors on 2 different days, who did nothing else that is suspicious, is marked **Probably ordinary** and no longer counts. This mark opens nothing: the input is still logged, and still refused in **Block** until you allow it.
 - **Never blocked automatically**: visits through a `.lab` address or Tailscale, and the addresses that you **always allow**.
 - For IPv6 its /64 range is blocked, because a device often changes its address inside it.
 
-Press **Manage** next to an address to see what it did, then choose:
+Press **Manage** next to an address to see what it did. For forms this is the page, the name of the field and the kind, not what was sent. Then choose:
 
 | Button | What follows |
 |---|---|
@@ -1710,6 +1744,10 @@ macpanel waf auto set --home on|off                # do not block the internet c
 macpanel waf auto look                             # ask Cloudflare for the internet address of this home now
 macpanel waf auto release <ip>                     # lift one automatic block
 macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
+macpanel waf body status [--json]                  # the check of form contents: whether it runs, and the choice of each site
+macpanel waf body set <site> off|log|block
+macpanel waf body found [--json] [--limit N] [<site>]   # what was found, the newest first
+macpanel waf body allow|revoke <site> --page <page> [--rule <number>] [--field <field>]   # without --rule: everything on that page
 ```
 `--mode` is only about requests that look like an attack; the block list always applies. Without `--site` an entry holds for all sites, and `remove` takes away only the one for all sites. An entry with `--site` wins on that site and is removed with the same `--site`.
 

@@ -143,6 +143,10 @@ macpanel waf auto set --home on|off                # jangan blokir internet ruma
 macpanel waf auto look                             # tanyakan alamat internet rumah ini ke Cloudflare sekarang
 macpanel waf auto release <ip>                     # buka satu blokir otomatis
 macpanel waf test <situs> --json                   # kirim contoh serangan yang tidak berbahaya ke situs sendiri
+macpanel waf body status [--json]                  # pemeriksaan isi formulir: berjalan atau tidak, dan pilihan tiap situs
+macpanel waf body set <situs> off|log|block
+macpanel waf body found [--json] [--limit N] [<situs>]   # yang ditemukan, terbaru dulu
+macpanel waf body allow|revoke <situs> --page <halaman> [--rule <nomor>] [--field <kolom>]   # tanpa --rule: seluruh isi halaman itu
 ```
 `--mode` hanya mengatur permintaan yang mirip serangan; daftar blokir selalu berlaku. Tanpa `--site`, sebuah keputusan berlaku di semua situs, dan `remove` hanya mengeluarkan yang untuk semua situs. Keputusan dengan `--site` menang di situs itu dan dikeluarkan dengan `--site` yang sama.
 

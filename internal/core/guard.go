@@ -20,11 +20,12 @@ const defaultGuardLimit = 20
 // PublicSuffix is how the name of a site ends in the log when the request came in at its public address.
 const PublicSuffix = ".public.invalid"
 
-// What counts as a sign of an attack: six rules of the WAF, a page that the owner blocked, a failed login, and a page that does not exist.
+// What counts as a sign of an attack: six rules of the WAF, a page that the owner blocked, a failed login, a page that does not exist, and what was sent in a form.
 const (
 	SignPath    = "path"
 	SignLogin   = "login"
 	SignMissing = "missing"
+	SignForm    = "form"
 )
 
 var attackRules = []string{"scanner", "secret", "traversal", "sqli", "xss", "code"}
@@ -32,7 +33,7 @@ var attackRules = []string{"scanner", "secret", "traversal", "sqli", "xss", "cod
 func AttackRule(s string) bool { return slices.Contains(attackRules, s) }
 
 func IsSign(s string) bool {
-	return AttackRule(s) || s == SignPath || s == SignLogin || s == SignMissing
+	return AttackRule(s) || s == SignPath || s == SignLogin || s == SignMissing || s == SignForm
 }
 
 // Ban is an address that was blocked by itself, for as long as Until says.

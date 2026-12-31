@@ -243,6 +243,7 @@ func collect(a *core.App) error {
 }
 
 func Run(ctx context.Context, a *core.App) {
+	go runBody(ctx, a) // a loop of its own: it waits for a process, and a block has to follow soon after the attack
 	tk := time.NewTicker(every)
 	defer tk.Stop()
 	var pruned time.Time
