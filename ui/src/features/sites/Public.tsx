@@ -4,6 +4,7 @@ import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { PD_LINK } from "../publicdomain/model";
+import { AttackCard } from "../waf/AttackCard";
 import { BodyCard } from "../waf/BodyCard";
 import type { Urgent } from "../waf/guard";
 import { useNoteExpire } from "../ui/useExpire";
@@ -250,6 +251,7 @@ export function PublicAccess({ name, tabs }: { name: string; /** the tabs that t
           {!msg?.set && note}
         </Card>
       )}
+      {data?.installed && <AttackCard name={name} open={active} />}
       {data && (boxCard === name || (exposed && !!iso.error)) && <IsolateCard name={name} q={iso} open={active} onChanged={() => void iso.reload()} />}
       {data?.installed && <BodyCard name={name} open={exposed} />}
       {data?.installed && (data.https !== undefined || data.auth) && (

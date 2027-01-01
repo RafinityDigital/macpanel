@@ -34,7 +34,7 @@ The error page of nginx names the code at the bottom. On a device on your Tailsc
 
 **403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, an IP limit in the **Access** tab refuses you, or the WAF blocks the request. To find out which, look up the request number on that page under **WAF > Summary**. When the reason is **Blocked automatically**, let the address in under **WAF > Block list > Manage**.
 
-**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu. When only its public address does this, emergency mode is on: press **Open again** under **WAF > Summary**.
+**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu. When only its public address does this, emergency mode is on: press **Open again** under **WAF > Summary**. When only an API, a webhook or a search engine gets the 503, **Under attack** is on: add the address to **Excluded addresses** on the **Public** tab of the site, or turn the mode off.
 
 ## A new public address does not open yet
 Look at the **Public** tab of the site. **Waiting for Cloudflare** means that the address has not been announced to the internet yet; wait up to 15 minutes without turning it off. When the panel says it is open but your browser still cannot find it, that browser opened it too early. Try another device, or wait a few minutes.

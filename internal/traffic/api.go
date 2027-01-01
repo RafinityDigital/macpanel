@@ -96,6 +96,9 @@ func WAF(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 		"series": series, "by_rule": group("waf_num", "rule", 20), "by_site": group("waf_num", "site", 200), "by_ip": group("waf_hit", "ip", 20), "by_country": group("waf_hit", "cc", 20),
 		"paths": paths, "recent": recent, "visitors": recentVisitors(a, listRules(cfg["ips"]))}
 	out["auto"], out["urgent"] = autoOf(a)
+	var held int64 // not in the other numbers: about right only, and most of it is nobody that was refused
+	q.one(&held, "SELECT COALESCE(SUM(n),0) FROM waf_held WHERE t>=?", p.since)
+	out["held"] = held
 	describe(q, cfg, p.since)
 	if q.err != nil {
 		core.WriteError(w, 500, "gagal membaca statistik")

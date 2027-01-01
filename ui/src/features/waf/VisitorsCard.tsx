@@ -11,7 +11,7 @@ import { isTailnet, isThisMac, type Visitor } from "./model";
 const ACTS = { deny: { tone: "bad", text: "waf.ips.denied" }, allow: { tone: "ok", text: "waf.ips.allowed" }, mixed: { tone: "mute", text: "waf.vis.mixed" } } as const;
 
 /** The addresses that really opened a site in the last 24 hours, so that nobody has to guess which one to block. */
-export function VisitorsCard({ rows, busy, onBlock }: { rows: Visitor[]; busy: boolean; onBlock: (v: Visitor) => void }) {
+export function VisitorsCard({ rows, busy, onBlock, onAllow }: { rows: Visitor[]; busy: boolean; onBlock: (v: Visitor) => void; onAllow: (ip: string) => void }) {
   const t = useT();
   const lv = useListView<Visitor>(rows, (v) => `${v.ip} ${v.sites.join(" ")} ${v.ua} ${country(v.cc ?? "")}`, 5);
   const from = (ip: string) => (isThisMac(ip) ? t("waf.vis.mac") : isTailnet(ip) ? t("waf.vis.tailnet") : "");
@@ -39,13 +39,13 @@ export function VisitorsCard({ rows, busy, onBlock }: { rows: Visitor[]; busy: b
                   <tr key={v.ip}>
                     <th scope="row">
                       <span className="mono wrap-any">{v.ip}</span>
-                      {(v.act || from(v.ip)) && <span className="row waf-tags">{v.act && <Chip tone={ACTS[v.act].tone}>{t(ACTS[v.act].text)}</Chip>}{from(v.ip) && <Chip tone="mute">{from(v.ip)}</Chip>}</span>}
+                      {(v.act || v.list || from(v.ip)) && <span className="row waf-tags">{v.act ? <Chip tone={ACTS[v.act].tone}>{t(ACTS[v.act].text)}</Chip> : v.list && <Chip tone="bad">{t("waf.rule.list")}</Chip>}{from(v.ip) && <Chip tone="mute">{from(v.ip)}</Chip>}</span>}
                     </th>
                     <td data-label={t("waf.col.sites")} className="wrap-any">{v.sites.join(", ")}</td>
                     <td data-label={t("waf.col.browser")} className="wrap-any">{v.ua || "-"}{v.cc && <span className="small muted block">{country(v.cc)}</span>}</td>
                     <td data-label={t("waf.col.requests")} className="num">{v.n.toLocaleString(localeTag())}</td>
                     <td data-label={t("waf.col.last")}>{fmtTime(v.last)}</td>
-                    <td className="cell-end">{!v.act && !isThisMac(v.ip) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock(v)}>{t("waf.block")}<span className="sr"> {v.ip}</span></button>}</td>
+                    <td className="cell-end">{!v.act && v.list && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onAllow(v.ip)}>{t("waf.allow")}<span className="sr"> {v.ip}</span></button>}{!v.act && !v.list && !isThisMac(v.ip) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock(v)}>{t("waf.block")}<span className="sr"> {v.ip}</span></button>}</td>
                   </tr>
                 ))}
               </tbody>

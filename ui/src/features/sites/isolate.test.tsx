@@ -11,7 +11,7 @@ let refuse: string; // what the server answers instead of a job
 let finish: ((j: { status: string; output: string }) => void)[];
 vi.mock("../../api", async (orig) => ({
   ...(await orig<typeof import("../../api")>()),
-  get: async (u: string) => structuredClone(u.endsWith("/waf/body") ? BODY : u.endsWith("/check") ? { items } : u.endsWith("/isolate") ? box : info),
+  get: async (u: string) => structuredClone(u.endsWith("/waf/body") ? BODY : u.endsWith("/attack") ? { public: false, on: false, free: [] } : u.endsWith("/check") ? { items } : u.endsWith("/isolate") ? box : info),
   post: async (u: string, b: unknown) => {
     posts.push([u, b]);
     if (refuse) throw new Error(refuse);

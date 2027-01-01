@@ -1743,6 +1743,8 @@ html { text-size-adjust: 100%; }
 .waf-late { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
 .waf-what { border: 0; margin: 0; padding: 0; min-width: 0; }
 .waf-what legend { padding: 0; }
+.attack-times { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s2) var(--s3); }
+.attack-times, .list-pick { margin-top: var(--s2); }
 @media (max-width: 760px) { .sign-list > .list-row > :last-child { flex-basis: 100%; } } /* below in every row, not only where the page is long */
 .auto-limit select { max-width: 420px; } /* the hint below it may be wider */
 .waf-set { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); }

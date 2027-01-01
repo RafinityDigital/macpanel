@@ -214,8 +214,44 @@ HP atau laptop di rumah yang membuka alamat publik situs Anda datang dari alamat
 - Sebagian penyedia internet memakai satu alamat IPv4 untuk banyak pelanggan. Bila begitu, pelanggan lain di alamat itu juga tidak diblokir otomatis. Matikan sakelarnya bila Anda tidak menginginkan itu; alamat yang tersimpan ikut dihapus.
 - Lewat IPv6, Mac ini mengenali jaringan rumahnya sendiri tanpa bertanya, dan jaringan itu tidak pernah diblokir otomatis.
 
+### Daftar alamat jahat
+Sebagian alamat sudah dikenal dipakai untuk kejahatan sebelum mendatangi situs Anda. Kartu **Daftar alamat jahat** di **WAF > Daftar blokir** menolak alamat itu di semua situs, apa pun pilihan di **Per situs**. Awalnya mati, dan langsung memblokir begitu dinyalakan.
+
+| Sumber | Isinya | Kemungkinan salah blokir |
+|---|---|---|
+| **Spamhaus DROP** | Jaringan yang dibajak atau disewa untuk spam dan kejahatan | Kecil |
+| **CINS Army** | Alamat yang baru-baru ini terlihat menyerang jaringan lain | Lebih besar, misalnya bila alamat rumahan sudah berganti pemakai |
+
+- Pilih satu atau keduanya. Menyalakan sebuah sumber berarti Anda menyetujui syaratnya; tautannya ada di kartu itu.
+- **Yang tidak pernah ditolak**: alamat internet rumah Anda yang dikenal panel, Tailscale, dan alamat yang Anda pilih **selalu diizinkan**.
+- **Bila pengunjung yang Anda kenal ikut ditolak**, tekan **Selalu izinkan** di **Pengunjung terbaru** atau **Kejadian terbaru**.
+- Mac mengunduh daftarnya sekali sehari. **Perbarui sekarang** bisa dipakai paling cepat 1 jam sesudah unduhan terakhir, sesuai syarat sumbernya.
+- Bila unduhan gagal, daftar yang lama tetap dipakai. Lonceng Peringatan memberi tahu sesudah 2 hari, dan sesudah 7 hari daftarnya berhenti dipakai sampai bisa diunduh lagi.
+- **Alamat pengunjung tidak dikirim ke mana pun.** Pencocokannya terjadi di Mac ini. Sumbernya hanya melihat alamat internet Mac ini saat mengunduh.
+- Daftar ini tidak menangkap penyerang yang memakai internet rumahan atau alamat yang belum dikenal.
+
+### Sedang diserang
+Untuk satu situs yang sedang dibanjiri permintaan. Situsnya tetap terbuka, tetapi browser pengunjung diperiksa dulu. Nyalakan di tab **Publik** situsnya, kartu **Sedang diserang**, lalu pilih lamanya: 1 jam, 6 jam, 24 jam, atau sampai Anda matikan. Yang berbatas waktu mati sendiri.
+
+Selama menyala:
+
+- **Pengunjung** dari internet melihat halaman pemeriksa sebentar, lalu situsnya terbuka sendiri. Yang sudah lolos tidak diperiksa lagi selama 6 jam, kecuali alamat internetnya berganti. Pengunjung yang mematikan JavaScript tidak bisa masuk.
+- **API dan webhook** ikut tertahan, karena program tidak bisa melewati halaman itu. Masukkan alamatnya ke **Alamat yang dikecualikan**, misalnya `/api` atau `/webhook`. Alamat itu mencakup semua di bawahnya, dan bisa diisi sebelum modenya dinyalakan.
+- **Kecepatan tiap pengunjung dibatasi**: 20 permintaan per detik sesudah lolos, dan 5 per detik di alamat yang dikecualikan. Yang melewatinya mendapat 429.
+- **Mesin pencari** tidak bisa membaca situsnya. Karena itu panel mengingatkan bila mode ini menyala lebih dari 24 jam tanpa batas waktu.
+- Alamat `.lab` dan Tailscale tidak diperiksa.
+
+Kartu itu menampilkan berapa kali pemeriksaan dilewati dan kira-kira berapa permintaan yang ditahan. Yang ditahan tidak dihitung sebagai kunjungan di Analitik.
+
+Bila halaman pemeriksa tidak jalan, situs tetap terbuka dan hanya pembatas kecepatan yang bekerja, 5 permintaan per detik. Panel mencoba menyalakannya lagi dan memberi tahu lewat lonceng Peringatan.
+
+**Batasnya:**
+
+- Penyerang yang memakai browser sungguhan tetap bisa lolos. Kecepatannya saja yang dibatasi.
+- Permintaannya tetap sampai ke Mac lewat internet rumah Anda. Bila sambungannya sendiri yang penuh, pakai **Mode darurat**. Untuk domain sendiri di Cloudflare, mode **Under Attack** di dasbor Cloudflare menahannya sebelum sampai ke rumah.
+
 ### Mode darurat
-Bila situs Anda dibanjiri atau diserang, buka **WAF > Ringkasan**. Kartu **Mode darurat** menutup semua alamat publik sekaligus, dalam dua tingkat. Alamat `.lab` dan Tailscale tetap terbuka di keduanya.
+Bila **Sedang diserang** tidak cukup, atau semua situs Anda terganggu, buka **WAF > Ringkasan**. Kartu **Mode darurat** menutup semua alamat publik sekaligus, dalam dua tingkat. Alamat `.lab` dan Tailscale tetap terbuka di keduanya.
 
 1. **Tampilkan halaman perawatan**: pengunjung dari internet melihat halaman "sedang dalam perawatan" di semua situs. Layanan luar yang memanggil situs Anda, misalnya webhook pembayaran, ikut ditolak.
 2. **Putuskan total**: muncul sesudah tingkat pertama, untuk saat Mac masih kewalahan. Semua alamat publik terputus, jadi tidak ada permintaan dari internet yang sampai ke Mac. Pengunjung melihat galat dari Cloudflare, dan webhook GitHub ikut berhenti.
@@ -231,7 +267,7 @@ Bila situs Anda dibanjiri atau diserang, buka **WAF > Ringkasan**. Kartu **Mode 
 Keadaan ini bertahan sampai Anda membukanya lagi, juga bila Mac dimulai ulang. Selama menyala, lonceng Peringatan mengingatkan.
 
 ### Riwayat penjagaan
-Tab **Riwayat** mencatat siapa yang diblokir otomatis dan siapa yang mengubah sesuatu: mode darurat, situs yang dibuka atau ditutup, aturan WAF, dan daftar blokir. **Rincian** menampilkan permintaan yang membuat sebuah alamat diblokir. Lama simpannya mengikuti catatan alamat IP di **Analitik**. Alamat pengunjung tidak dikirim keluar dari Mac ini.
+Tab **Riwayat** mencatat siapa yang diblokir otomatis dan siapa yang mengubah sesuatu: mode darurat, Sedang diserang, Daftar alamat jahat, situs yang dibuka atau ditutup, aturan WAF, dan daftar blokir. **Rincian** menampilkan permintaan yang membuat sebuah alamat diblokir. Lama simpannya mengikuti catatan alamat IP di **Analitik**. Alamat pengunjung tidak dikirim keluar dari Mac ini.
 
 ### Uji penjagaan
 Di tab **Per situs**, tekan **Uji**. Mac ini mengirim satu contoh tiap serangan ke situsnya sendiri, lalu menampilkan mana yang ditolak, hanya dicatat, atau lolos. Contohnya tidak berbahaya, tidak sampai ke aplikasi, dan tidak masuk statistik. Bila hanya dicatat, tombol **Ubah ke Blokir** ada di situ juga.

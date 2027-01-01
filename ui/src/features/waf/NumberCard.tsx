@@ -4,6 +4,7 @@ import { errText, fmtTime, get } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, EmptyState, Field } from "../../ui";
 import { agentName, country } from "../analytics/model";
+import { ATTACK_PART } from "./attack";
 import { listRule, ruleLabel } from "./model";
 
 // Icon: SearchX = nothing found.
@@ -49,7 +50,7 @@ export function NumberCard() {
           {got && !r && <EmptyState kind="search" compact icon={SearchX} title={t("waf.no.none", { id: got.id })} desc={t("waf.no.noneD", { n: got.days })} />}
           {r && (
             <dl className="kv">
-              <div><dt>{t("waf.no.answer")}</dt><dd className="row"><Chip tone={r.rule ? "bad" : r.s >= 400 ? "warn" : "ok"}>{r.s}</Chip>{r.rule && <span>{t("waf.no.rule", { rule: ruleLabel(r.rule) })} <a href={listRule(r.rule) ? "#/waf/blokir" : "#/waf/situs"}>{t(listRule(r.rule) ? "waf.no.open" : "waf.no.openSites")}</a></span>}{!r.rule && r.s >= 400 && <span>{t("waf.no.notWaf")} <a href={`#/website/${r.site}/log`}>{t("waf.no.log")}</a></span>}</dd></div>
+              <div><dt>{t("waf.no.answer")}</dt><dd className="row"><Chip tone={r.rule === "check" ? "warn" : r.rule ? "bad" : r.s >= 400 ? "warn" : "ok"}>{r.s}</Chip>{r.rule === "check" && <span>{t("waf.no.held")} <a href={`#/website/${r.site}/publik/${ATTACK_PART}`}>{t("waf.no.openPublic")}</a></span>}{r.rule && r.rule !== "check" && <span>{t("waf.no.rule", { rule: ruleLabel(r.rule) })} <a href={listRule(r.rule) ? "#/waf/blokir" : "#/waf/situs"}>{t(listRule(r.rule) ? "waf.no.open" : "waf.no.openSites")}</a></span>}{!r.rule && r.s >= 400 && <span>{t("waf.no.notWaf")} <a href={`#/website/${r.site}/log`}>{t("waf.no.log")}</a></span>}</dd></div>
               <div><dt>{t("dev.sl.col.site")}</dt><dd><a href={`#/website/${r.site}`}>{r.site}</a></dd></div>
               <div><dt>{t("waf.no.page")}</dt><dd className="mono wrap-any">{r.m} {r.path}</dd></div>
               <div><dt>IP</dt><dd className="mono wrap-any">{r.ip}{r.cc && ` · ${country(r.cc)}`}</dd></div>

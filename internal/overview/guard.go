@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -49,10 +50,10 @@ func guardAlerts(a *core.App, u *unread) []Alert {
 	}
 	many := Alert{ID: "guard_many", Level: "bad", Title: "Situs publik sedang diserang dari banyak alamat", Link: "#/waf"}
 	if traffic.GuardFlooded(a, guardBurst) {
-		many.Detail = "Alamatnya terlalu banyak untuk diblokir satu per satu. Bila situs Anda terganggu, nyalakan mode darurat."
+		many.Detail = "Alamatnya terlalu banyak untuk diblokir satu per satu. Bila situs Anda terganggu, nyalakan Sedang diserang di tab Publik situsnya, atau mode darurat."
 		out = append(out, coded(many, "guard.flood", nil))
 	} else if n, err := a.Store.GuardCount(now.Add(-guardBurst).Unix()); err == nil && n >= guardMany {
-		many.Detail = fmt.Sprintf("%d alamat diblokir dalam 10 menit. Bila situs Anda terganggu, nyalakan mode darurat.", n)
+		many.Detail = fmt.Sprintf("%d alamat diblokir dalam 10 menit. Bila situs Anda terganggu, nyalakan Sedang diserang di tab Publik situsnya, atau mode darurat.", n)
 		out = append(out, coded(many, "guard.many", map[string]any{"n": n}))
 	}
 	if since, _ := traffic.GuardStuck(a); !since.IsZero() && now.Sub(since) >= guardStuck {
@@ -69,6 +70,30 @@ func guardAlerts(a *core.App, u *unread) []Alert {
 		out = append(out, coded(body, "guard.bodyBlock", map[string]any{"n": blocked}))
 	case down:
 		out = append(out, coded(body, "guard.body", nil))
+	}
+	long, unsigned, known := traffic.AttackNews(a)
+	if !known {
+		u.prefix("attack-")
+		u.id("guard_check")
+	}
+	for _, name := range long {
+		out = append(out, coded(Alert{ID: "attack-" + name, Level: "warn", Title: "Sedang diserang masih menyala di " + name, Detail: "Sudah lebih dari 24 jam, dan selama itu mesin pencari tidak bisa membaca situsnya. Matikan bila serangannya sudah lewat.",
+			Link: "#/website/" + name + "/publik/diserang"}, "guard.long", map[string]any{"site": name}))
+	}
+	if unsigned {
+		out = append(out, coded(Alert{ID: "guard_check", Level: "bad", Title: "Halaman pemeriksa sedang tidak jalan", Detail: "Situs yang sedang diserang sekarang hanya dijaga pembatas kecepatan. Bila situsnya terganggu, nyalakan mode darurat.", Link: "#/waf"}, "guard.check", nil))
+	}
+	old, gone, known := traffic.ListsNews(a)
+	if !known {
+		u.id("guard_lists_old", "guard_lists_gone")
+	}
+	if len(old) > 0 {
+		names := strings.Join(old, ", ")
+		out = append(out, coded(Alert{ID: "guard_lists_old", Level: "warn", Title: "Daftar alamat jahat belum bisa diperbarui", Detail: names + ": sudah lebih dari 2 hari. Isinya yang lama masih dipakai.", Link: "#/waf/blokir"}, "guard.listsOld", map[string]any{"names": names}))
+	}
+	if len(gone) > 0 {
+		names := strings.Join(gone, ", ")
+		out = append(out, coded(Alert{ID: "guard_lists_gone", Level: "warn", Title: "Daftar alamat jahat berhenti dipakai", Detail: names + ": sudah lebih dari 7 hari tidak bisa diperbarui, jadi alamat di dalamnya tidak ditolak lagi.", Link: "#/waf/blokir"}, "guard.listsGone", map[string]any{"names": names}))
 	}
 	g, err := core.ReadGuard(a)
 	switch {

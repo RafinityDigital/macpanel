@@ -12,6 +12,7 @@ vi.mock("../../api", async (orig) => ({
   get: async (u: string) => {
     if (u.endsWith("/auth")) return { users: [...users] };
     if (u.endsWith("/waf/body")) return BODY;
+    if (u.endsWith("/attack")) return { public: !!state.tunnel, on: false, free: [] };
     if (u.endsWith("/isolate")) return { state: "none", why: "static", allow: [] };
     if (!u.endsWith("/check")) return structuredClone(state);
     if (!items) throw new Error("gagal memeriksa situs");
@@ -52,7 +53,8 @@ it("checking, opening and settings are cards of their own, with a line between t
   state = { ...state, tunnel: { ...tunnel, reach: false } };
   show();
   await screen.findByText("Menunggu Cloudflare");
-  expect(titles()).toEqual(["Akses publik", "Isi formulir", "Pengaturan alamat publik"]);
+  await screen.findByRole("button", { name: "Nyalakan" });
+  expect(titles()).toEqual(["Akses publik", "Sedang diserang", "Isi formulir", "Pengaturan alamat publik"]);
 });
 
 // ---------- before it is opened ----------

@@ -2,6 +2,7 @@ import { t, type Key } from "../../i18n";
 import { serverNow } from "../../jobs";
 import { fmtUptime } from "../../lib";
 import { country, count } from "../analytics/model";
+import { sourceName } from "./lists";
 import { ruleLabel, type Mode } from "./model";
 
 /** An address that the panel blocked by itself; for IPv6 its /64. `why`: what it did most, "" = not known any more. */
@@ -21,9 +22,10 @@ export interface Emergency extends Urgent { open: OpenSite[]; lost: string[] }
 
 /** One request that counted. `status`: 0 = only written down. `field` and `kind`: of what was sent in a form (body.ts). */
 export interface Sign { t: number; site: string; what: string; path: string; status: number; field?: string; kind?: string }
-export type EventKind = "block" | "again" | "release" | "expire" | "auto_on" | "auto_off" | "limit" | "maint" | "cut" | "normal" | "open" | "close" | "mode" | "list" | "body" | "body_allow" | "body_revoke";
-/** What `why` holds depends on the kind: the sign that counted most, what became of a released address, the new mode of a site or of its forms, what was done to the block list.
- *  `what`: the browser, page or country in the block list, or the page whose forms are allowed. `user`: "" = by itself, or from the Terminal. */
+export type EventKind = "block" | "again" | "release" | "expire" | "auto_on" | "auto_off" | "limit" | "maint" | "cut" | "normal" | "open" | "close" | "mode" | "list" | "body" | "body_allow" | "body_revoke" | "attack" | "attack_free" | "lists";
+/** What `why` holds depends on the kind: the sign that counted most, what became of a released address, the new mode of a site or of its forms, what was done to the block list
+ *  or to the lists of known bad addresses, and for how long the visitors of a site under attack are checked.
+ *  `what`: the browser, page or country in the block list, the page whose forms are allowed, or the sources of the lists. `user`: "" = by itself, or from the Terminal. */
 export interface GuardEvent { id: string; t: number; kind: EventKind; ip?: string; cc?: string; sites?: string[]; n?: number; until?: number; why?: string; what?: string; user?: string; signs?: Sign[] }
 export interface GuardEvents { days: number; events: GuardEvent[]; more: boolean }
 
@@ -42,7 +44,7 @@ export function timeLeft(until: number, now = serverNow()): string {
 
 const MODES: Record<Mode, Key> = { log: "waf.mode.log", block: "waf.mode.block", off: "waf.mode.off" };
 /** Kinds whose sentence depends on `why`. */
-const BY_WHY: Partial<Record<EventKind, readonly string[]>> = { release: ["allow", "block", "home"], open: ["temp", "fixed"], list: ["block", "allow", "remove", "add"] };
+const BY_WHY: Partial<Record<EventKind, readonly string[]>> = { release: ["allow", "block", "home"], open: ["temp", "fixed"], list: ["block", "allow", "remove", "add"], attack: ["1h", "6h", "24h", "manual", "off"], lists: ["on", "off", "sources"] };
 
 /** What happened, in one line. */
 export function eventTitle(e: GuardEvent): string {
@@ -53,15 +55,15 @@ export function eventTitle(e: GuardEvent): string {
   return s === key ? e.kind : s; // a kind of a newer server is shown by its id
 }
 
-/** The line below it: why, and from which country. */
+/** The line below it: why, and from which country, or which lists. */
 export const eventDetail = (e: GuardEvent): string =>
-  [e.kind === "block" || e.kind === "again" ? signLabel(e.why ?? "") : "", e.cc ? country(e.cc) : ""].filter(Boolean).join(" · ");
+  [e.kind === "block" || e.kind === "again" ? signLabel(e.why ?? "") : "", e.kind === "lists" && e.what ? e.what.split(",").map(sourceName).join(", ") : "", e.cc ? country(e.cc) : ""].filter(Boolean).join(" · ");
 
 export const FACETS: { id: string; label: Key; kinds: EventKind[] }[] = [
   { id: "blokir", label: "guard.hist.f.block", kinds: ["block", "again", "release", "expire"] },
   { id: "darurat", label: "guard.hist.f.urgent", kinds: ["maint", "cut", "normal"] },
-  { id: "publik", label: "guard.hist.f.public", kinds: ["open", "close"] },
-  { id: "aturan", label: "guard.hist.f.rules", kinds: ["auto_on", "auto_off", "limit", "mode", "list", "body", "body_allow", "body_revoke"] },
+  { id: "publik", label: "guard.hist.f.public", kinds: ["open", "close", "attack", "attack_free"] },
+  { id: "aturan", label: "guard.hist.f.rules", kinds: ["auto_on", "auto_off", "limit", "mode", "list", "body", "body_allow", "body_revoke", "lists"] },
 ];
 
 /** The first names of a long list, and how many are left. */

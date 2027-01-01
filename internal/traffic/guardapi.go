@@ -132,7 +132,7 @@ func WAFEvents(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 		core.WriteError(w, 500, "gagal membaca statistik")
 		return
 	}
-	done, err := a.Store.AuditDone(max(p.since, a.Store.GuardFrom()), maxEvents+1, "public_on", "public_fixed", "public_off", "waf_ip", "waf_rule", "waf_body", "waf_body_allow", "waf_body_revoke")
+	done, err := a.Store.AuditDone(max(p.since, a.Store.GuardFrom()), maxEvents+1, "public_on", "public_fixed", "public_off", "waf_ip", "waf_rule", "waf_body", "waf_body_allow", "waf_body_revoke", "public_attack", "public_attack_free", "waf_lists")
 	if err != nil {
 		core.WriteError(w, 500, "gagal membaca statistik")
 		return
@@ -172,7 +172,7 @@ func ownEvents(e store.GuardEvent, since, now int64) []eventRow {
 	return out
 }
 
-// auditEvent reads the detail that the handlers write (sites/public.go, sites/publicdomain.go and api.go).
+// auditEvent reads the detail that the handlers write (sites/public.go, sites/publicdomain.go, api.go, attack.go and lists.go).
 func auditEvent(x store.AuditRow) eventRow {
 	first, rest, _ := strings.Cut(x.Detail, " ")
 	e := eventRow{ID: "a" + strconv.FormatInt(x.ID, 10), T: x.At, User: x.User}
@@ -196,6 +196,12 @@ func auditEvent(x store.AuditRow) eventRow {
 	case "waf_body_allow", "waf_body_revoke":
 		e.Kind, e.Sites = strings.TrimPrefix(x.Action, "waf_"), []string{first}
 		e.What, _, _ = strings.Cut(rest, " ") // the page; the rule and the field are in Activity
+	case "public_attack":
+		e.Kind, e.Why, e.Sites = "attack", first, []string{rest}
+	case "public_attack_free":
+		e.Kind, e.Sites = "attack_free", []string{first}
+	case "waf_lists":
+		e.Kind, e.Why, e.What = "lists", first, rest // on, off or sources, and which ones
 	}
 	return e
 }

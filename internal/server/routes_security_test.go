@@ -232,7 +232,7 @@ var noStepUp = map[string]string{
 	"/api/sites/{name}/isolate/on": "mengurangi akses situs", "/api/sites/{name}/isolate/revoke": "mengurangi akses situs",
 	"/api/sites/new": "menambah", "/api/deploy/key": "membuat kunci sekali; yang dijawab hanya kunci publiknya", "/api/deploy/host/check": "membaca",
 	"/api/db": "menambah", "/api/db/{engine}/{name}/dump": "menambah berkas backup",
-	"/api/sys/disk/recount": "membaca", "/api/sys/vol/scan": "membaca", "/api/domain/check": "membaca", "/api/doh/test": "membaca", "/api/warp/ip": "membaca", "/api/waf/auto/look": "membaca",
+	"/api/sys/disk/recount": "membaca", "/api/sys/vol/scan": "membaca", "/api/domain/check": "membaca", "/api/doh/test": "membaca", "/api/warp/ip": "membaca", "/api/waf/auto/look": "membaca", "/api/waf/lists/update": "memperbarui daftar yang sudah disetujui, paling cepat sejam sekali",
 	"/api/firewall/confirm": "langkah pelindung setelah aturan yang sudah diverifikasi", "/api/warp/connect": "sakelar koneksi", "/api/warp/disconnect": "sakelar koneksi",
 	"/api/clean/scan": "membaca", "/api/clean/preview": "membaca", "/api/clean/apps/scan": "membaca", "/api/clean/purge/scan": "membaca", "/api/clean/large/scan": "membaca",
 	"/api/exposure/allow": "tanda", "/api/exposure/revoke": "tanda", "/api/hw/thresholds": "ambang peringatan", "/api/notify/test": "pesan uji", "/api/notify/weekly/send": "pesan ringkasan ke ponsel sendiri",
@@ -369,6 +369,9 @@ var stepUpSamples = map[string]string{
 	"/api/sites/{name}/waf/body":                    `/api/sites/demo/waf/body {"mode":"block"}`,
 	"/api/sites/{name}/waf/body/allow":              `/api/sites/demo/waf/body/allow {"rule":941100,"page":"/tulisan/simpan","field":"isi"}`,
 	"/api/sites/{name}/waf/body/revoke":             `/api/sites/demo/waf/body/revoke {"rule":941100,"page":"/tulisan/simpan","field":"isi"}`,
+	"/api/sites/{name}/attack":                      `/api/sites/demo/attack {"on":true,"for":"1h"}`,
+	"/api/sites/{name}/attack/free":                 `/api/sites/demo/attack/free {"pages":["/api"]}`,
+	"/api/waf/lists":                                `/api/waf/lists {"on":true,"sources":["spamhaus"]}`,
 	"/api/waf/rule":                                 `/api/waf/rule {"action":"add","kind":"path","value":"/admin"}`,
 	"/api/traffic/storage":                          `/api/traffic/storage {"keep":7,"raw":7}`,
 	"/api/traffic/clear":                            `/api/traffic/clear {"site":"demo"}`,
@@ -430,6 +433,7 @@ var plainSamples = map[string]string{
 	"/api/doh/test":                    `/api/doh/test {"provider":"cloudflare"}`,
 	"/api/sys/vol/scan":                `/api/sys/vol/scan {"mount":"/Volumes/Data"}`,
 	"/api/warp/ip":                     `/api/warp/ip {}`,
+	"/api/waf/lists/update":            `/api/waf/lists/update {}`,
 	"/api/domain/check":                `/api/domain/check {"tld":"test"}`,
 	"/api/sites/{name}/preview/keep":   `/api/sites/demo-fix-ongkir/preview/keep {}`,
 	"/api/sites/{name}/isolate/revoke": `/api/sites/demo/isolate/revoke {"kind":"read","what":"/srv/data"}`,
@@ -449,6 +453,7 @@ var freeText = map[string]string{
 	"/api/waf/rule.value":                    "zzabs",                                                              // the address of a page, sent as --value=<value>
 	"/api/sites/{name}/waf/body/allow.page":  "zzabs",                                                              // the address of a page, sent as --page=<value>
 	"/api/sites/{name}/waf/body/revoke.page": "zzabs",
+	"/api/sites/{name}/attack/free.pages[]":  "zzabs", // the address of a page, sent as --set=<value>
 	"/api/sites/{name}/isolate/allow.what":   "zzabs", // the full path of a folder of this Mac; lab says which ones can never be allowed
 	"/api/sites/{name}/isolate/revoke.what":  "zzabs",
 	"/api/backups/folders.path":              "zz space",       // folder names have spaces

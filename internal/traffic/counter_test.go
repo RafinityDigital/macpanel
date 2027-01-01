@@ -32,6 +32,8 @@ func TestWhatIsASignOfAnAttack(t *testing.T) {
 		{line{U: "/", S: 429, L: "REJECTED"}, ""},
 		{line{U: "/", S: 403, V: "country"}, ""}, {line{U: "/", S: 403, V: "ua"}, ""}, {line{U: "/", S: 403, V: "ip"}, ""},
 		{line{U: "/", S: 403, V: "auto"}, ""}, {line{U: "/.env", S: 403, R: "secret", V: "auto"}, ""}, {line{U: "/x", S: 404, V: "auto"}, ""},
+		{line{U: "/", S: 403, V: "list"}, ""}, {line{U: "/.env", S: 403, R: "secret", V: "list"}, ""}, {line{U: "/login", S: 403, Q: 1, V: "list"}, ""},
+		{line{U: "/", S: 503, V: "check"}, ""}, {line{U: "/.env", S: 503, R: "secret", V: "check"}, ""}, {line{U: "/login", S: 503, Q: 1, V: "check"}, ""}, {line{U: "/x", S: 404, V: "check"}, ""},
 		{line{U: "/x", S: 403, R: "baru", V: "block"}, ""},
 		{line{U: "/login", S: 403, Q: 1, V: "country"}, ""}, {line{U: "/login", S: 403, Q: 1, V: "auto"}, ""}, {line{U: "/login", S: 403, Q: 1, V: "block"}, ""},
 		{line{U: "/wp-admin/setup.php?x=/a.png", S: 404}, "missing"}, {line{U: "/backup.zip", S: 404}, "missing"}, {line{U: "/x/robots.txt", S: 404}, "missing"},

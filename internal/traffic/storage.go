@@ -259,7 +259,7 @@ type storage struct {
 
 func storageOf(a *core.App) (storage, error) {
 	d, q := storage{Keep: KeepDays(a.Store), KeepChoice: keepChoices, Raw: rawDays(a.Store), RawChoice: rawChoices, Numbers: numberDays, Sites: []string{}}, &reader{s: a.Store}
-	q.one(&d.Rows, "SELECT (SELECT COUNT(*) FROM traffic_ip)+(SELECT COUNT(*) FROM traffic_page)+(SELECT COUNT(*) FROM waf_hit)+(SELECT COUNT(*) FROM traffic)+(SELECT COUNT(*) FROM traffic_dim)+(SELECT COUNT(*) FROM waf_num)")
+	q.one(&d.Rows, "SELECT (SELECT COUNT(*) FROM traffic_ip)+(SELECT COUNT(*) FROM traffic_page)+(SELECT COUNT(*) FROM waf_hit)+(SELECT COUNT(*) FROM traffic)+(SELECT COUNT(*) FROM traffic_dim)+(SELECT COUNT(*) FROM waf_num)+(SELECT COUNT(*) FROM waf_held)")
 	q.one(&d.Oldest, "SELECT COALESCE(MIN(t),0) FROM traffic")
 	q.rows(func(scan func(...any) error) error {
 		var s string
@@ -268,7 +268,7 @@ func storageOf(a *core.App) (storage, error) {
 		}
 		d.Sites = append(d.Sites, s)
 		return nil
-	}, "SELECT site FROM traffic UNION SELECT site FROM waf_num ORDER BY site")
+	}, "SELECT site FROM traffic UNION SELECT site FROM waf_num UNION SELECT site FROM waf_held ORDER BY site")
 	for _, f := range rawFiles(a, "") {
 		if fi, err := os.Stat(f); err == nil {
 			d.RawBytes += fi.Size()

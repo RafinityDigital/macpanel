@@ -21,7 +21,8 @@ import (
 )
 
 // What visitors send in forms is checked by a program of its own (`panel inspect`), at the public addresses only. `macpanel waf body` runs it, keeps the
-// settings, and reads what it wrote down. The panel shows that, gives it to the counter of attacks (counter.go), and watches whether the program answers.
+// settings, and reads what it wrote down. The panel shows that, gives it to the counter of attacks (counter.go), and watches whether the program answers, also
+// while only a site under attack needs it (attack.go).
 
 const (
 	bodyLook  = 15 * time.Second
@@ -106,6 +107,7 @@ type bodyStatus struct {
 	Since   int64      `json:"since"`
 	Limit   int64      `json:"limit"`
 	Rules   string     `json:"rules"`
+	Attack  bool       `json:"attack"` // it also signs the passes of a site under attack (attack.go)
 	Sites   []bodySite `json:"sites"`
 	Counts  struct {
 		Checked int64     `json:"checked"`
@@ -116,8 +118,8 @@ type bodyStatus struct {
 	} `json:"counts"`
 }
 
-// needed: some site has its forms checked.
-func (s *bodyStatus) needed() bool {
+// forms: some site has its forms checked.
+func (s *bodyStatus) forms() bool {
 	return slices.ContainsFunc(s.Sites, func(x bodySite) bool { return x.Public && x.Mode != "off" })
 }
 
@@ -361,7 +363,10 @@ type bodyWatch struct {
 	mu      sync.Mutex // the fields below
 	looked  bool       // since the panel started
 	needed  bool       // some site used it the last time this was known
-	blocked int        // public sites that refuse, as far as known
+	forms   bool       // and its forms were checked
+	attack  bool       // or it was under attack
+	running bool
+	blocked int // public sites that refuse, as far as known
 	fails   int
 	down    bool // starting it again did not help
 	ages    map[string]bodyAge
@@ -375,7 +380,7 @@ func BodyDown(a *core.App) (down bool, blocked int, known bool) {
 	x := bodyOf(a)
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	return x.down, x.blocked, x.looked && (x.down || x.fails == 0)
+	return x.down && x.forms, x.blocked, x.looked && (x.down || x.fails == 0)
 }
 
 // load reads the ages once. Call it with mu held.
@@ -527,7 +532,8 @@ func (x *bodyWatch) look(a *core.App, now time.Time) (s bodyStatus, fails int) {
 	defer x.mu.Unlock()
 	x.looked = true
 	if ok {
-		x.needed, x.blocked = s.needed(), 0
+		x.forms, x.attack, x.running, x.blocked = s.forms(), s.Attack, s.Running, 0
+		x.needed = x.forms || x.attack
 		for _, y := range s.Sites {
 			if y.Public && y.Mode == "block" {
 				x.blocked++
@@ -547,6 +553,7 @@ func runBody(ctx context.Context, a *core.App) {
 	defer tk.Stop()
 	for {
 		BodyTick(a, a.Now())
+		AttackTick(a, a.Now())
 		select {
 		case <-ctx.Done():
 			return

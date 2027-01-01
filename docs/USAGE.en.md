@@ -406,6 +406,7 @@ True for both:
 - Basic auth, IP limits and the WAF of the site also apply at its public address.
 - At a public address, what visitors send in forms is checked too. At first, what looks like an attack is only logged. The setting is on the **Form contents** card (see the chapter Accounts and security).
 - A site has one kind of address at a time. **Turn off now** closes it at any moment. Apache sites are not supported yet.
+- When the site is flooded with requests, turn on **Under attack** on the same tab: the browser of every visitor is checked before the site opens (see the chapter Accounts and security).
 - All public addresses can be closed at once with **Emergency mode** on the WAF page (see the chapter Accounts and security).
 
 ### The check before a site is opened
@@ -1043,7 +1044,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Proxy | The guard turned the proxy off, strict mode is holding traffic, or the All apps coverage stopped |
 | Public access | A site that is open without a time limit got a new address; shown for a day |
 | Isolation | An isolated site is not running (important), or its trial is over |
-| WAF | An address was blocked automatically in the last 24 hours, 20 addresses or more were blocked within 10 minutes (important), automatic blocks could not be put in place for more than 10 minutes, the check of form contents stopped and could not be started again (important when a site uses Block), or emergency mode is on |
+| WAF | An address was blocked automatically in the last 24 hours, 20 addresses or more were blocked within 10 minutes (important), automatic blocks could not be put in place for more than 10 minutes, the check of form contents stopped and could not be started again (important when a site uses Block), emergency mode is on, **Under attack** is on for more than 24 hours without a time limit, its check page does not work (important), or **Known bad addresses** could not be updated for more than 2 days |
 | MacPanel | There is a new version of MacPanel |
 | Automatic updates | A tool failed to update, or the last run did not finish |
 | Package security | A project package that goes to the server has a critical security hole |
@@ -1534,8 +1535,44 @@ A phone or laptop at home that opens the public address of your site comes from 
 - Some internet providers use one IPv4 address for many customers. If yours does, the other customers at that address are not blocked automatically either. Turn the switch off if you do not want that; the stored address is deleted too.
 - Over IPv6 this Mac recognizes its home network by itself without asking, and that network is never blocked automatically.
 
+### Known bad addresses
+Some addresses are known to be used for crime before they ever reach your site. The **Known bad addresses** card under **WAF > Block list** refuses them on all sites, whatever is chosen under **Per site**. It is off at first, and blocks right away once it is turned on.
+
+| Source | What it has | Chance of blocking the wrong ones |
+|---|---|---|
+| **Spamhaus DROP** | Networks that were hijacked or are rented for spam and crime | Small |
+| **CINS Army** | Addresses that were seen attacking other networks lately | Larger, for example when a home address has a new user |
+
+- Choose one or both. Turning on a source means that you agree to its terms; the card links to them.
+- **Never refused**: the internet address of your home that the panel knows, Tailscale, and the addresses that you **always allow**.
+- **When a visitor you know is refused**, press **Always allow** under **Recent visitors** or **Latest events**.
+- The Mac downloads the lists once a day. **Update now** works 1 hour after the last download at the earliest, as the terms of the sources ask.
+- When a download fails, the old list stays in use. The Alerts bell tells you after 2 days, and after 7 days the list is no longer used until it can be downloaded again.
+- **The addresses of visitors are not sent anywhere.** They are compared on this Mac. The sources only see the internet address of this Mac when it downloads.
+- The lists do not catch attackers who use a home connection, or addresses that nobody knows yet.
+
+### Under attack
+For one site that is being flooded with requests. The site stays open, but the browser of every visitor is checked first. Turn it on in the **Public** tab of the site, on the **Under attack** card, and choose for how long: 1 hour, 6 hours, 24 hours, or until you turn it off. With a time limit it ends by itself.
+
+While it is on:
+
+- **Visitors** from the internet see the check page for a moment, then the site opens by itself. Whoever passed is not checked again for 6 hours, unless their internet address changes. Visitors who turned JavaScript off cannot get in.
+- **APIs and webhooks** are held back too, because a program cannot get past that page. Add their addresses to **Excluded addresses**, for example `/api` or `/webhook`. An address covers everything below it, and can be added before the mode is turned on.
+- **The speed of each visitor is limited**: 20 requests a second after the check, and 5 a second at excluded addresses. Whoever goes faster gets a 429.
+- **Search engines** cannot read the site. That is why the panel reminds you when this mode is on for more than 24 hours without a time limit.
+- The `.lab` addresses and Tailscale are not checked.
+
+The card shows how many times the check was passed and about how many requests were held back. What was held back does not count as a visit in Analytics.
+
+When the check page does not work, the site stays open and only the limit on the speed holds visitors back, at 5 requests a second. The panel tries to start it again and tells you in the Alerts bell.
+
+**What it cannot do:**
+
+- An attacker with a real browser can still get through. Only the speed is limited then.
+- The requests still reach the Mac through your home connection. When the connection itself is full, use **Emergency mode**. For your own domain at Cloudflare, the **Under Attack** mode in the Cloudflare dashboard stops them before they reach your home.
+
 ### Emergency mode
-When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.
+When **Under attack** is not enough, or all of your sites suffer, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.
 
 1. **Show the maintenance page**: visitors from the internet see an "under maintenance" page on every site. Outside services that call your sites, such as payment webhooks, are refused too.
 2. **Cut off completely**: appears after the first step, for when the Mac still cannot keep up. All public addresses are cut off, so no request from the internet reaches the Mac. Visitors see an error from Cloudflare, and the GitHub webhook stops as well.
@@ -1551,7 +1588,7 @@ When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency
 This lasts until you open everything again, also when the Mac restarts. While it is on, the Alerts bell reminds you.
 
 ### Protection history
-The **History** tab records who was blocked automatically and who changed something: emergency mode, sites that were opened or closed, WAF rules, and the block list. **Details** shows the requests that got an address blocked. It is kept for as long as the records of IP addresses under **Analytics**. The addresses of visitors are not sent out of this Mac.
+The **History** tab records who was blocked automatically and who changed something: emergency mode, Under attack, Known bad addresses, sites that were opened or closed, WAF rules, and the block list. **Details** shows the requests that got an address blocked. It is kept for as long as the records of IP addresses under **Analytics**. The addresses of visitors are not sent out of this Mac.
 
 ### Testing the protection
 On the **Per site** tab, press **Test**. This Mac sends one example of every attack to its own site, then shows which were refused, only logged, or got through. The examples are harmless, do not reach the app, and are left out of the statistics. When they are only logged, the button **Change to Block** is right there.
@@ -1749,6 +1786,9 @@ macpanel waf auto set --home on|off                # do not block the internet c
 macpanel waf auto look                             # ask Cloudflare for the internet address of this home now
 macpanel waf auto release <ip>                     # lift one automatic block
 macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
+macpanel waf lists status [--json]                 # Known bad addresses: sources, how many, and when they were updated
+macpanel waf lists set [--on|--off] [--sources spamhaus,cins]
+macpanel waf lists update                          # 1 hour after the last download at the earliest
 macpanel waf body status [--json]                  # the check of form contents: whether it runs, and the choice of each site
 macpanel waf body set <site> off|log|block
 macpanel waf body found [--json] [--limit N] [<site>]   # what was found, the newest first
@@ -1782,6 +1822,10 @@ macpanel public status [--json]         # active tunnels and their remaining tim
 macpanel public off blog                # close one site (or: macpanel public off --all)
 macpanel public check blog --json       # what to fix before the site is opened
 macpanel public auth blog on            # ask for a password at the public address only; needs a user on the Access tab
+macpanel public attack on blog --for 1h # Under attack: 1h, 6h, 24h, or manual (until it is turned off)
+macpanel public attack off blog
+macpanel public attack free blog --set /api,/webhook   # excluded addresses; without --set: none
+macpanel public attack status           # which sites have it on, and until when
 macpanel public emergency maint         # the maintenance page at all public addresses
 macpanel public emergency cut           # cut off all public addresses
 macpanel public emergency off           # open them again
@@ -2141,7 +2185,7 @@ The error page of nginx names the code at the bottom. On a device on your Tailsc
 
 **403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, an IP limit in the **Access** tab refuses you, or the WAF blocks the request. To find out which, look up the request number on that page under **WAF > Summary**. When the reason is **Blocked automatically**, let the address in under **WAF > Block list > Manage**.
 
-**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu. When only its public address does this, emergency mode is on: press **Open again** under **WAF > Summary**.
+**503** means the site is paused, or its maintenance mode is on. See the **Websites** menu. When only its public address does this, emergency mode is on: press **Open again** under **WAF > Summary**. When only an API, a webhook or a search engine gets the 503, **Under attack** is on: add the address to **Excluded addresses** on the **Public** tab of the site, or turn the mode off.
 
 ## A new public address does not open yet
 Look at the **Public** tab of the site. **Waiting for Cloudflare** means that the address has not been announced to the internet yet; wait up to 15 minutes without turning it off. When the panel says it is open but your browser still cannot find it, that browser opened it too early. Try another device, or wait a few minutes.

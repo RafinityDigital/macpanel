@@ -21,6 +21,7 @@ var adminOnlySite = map[string]string{
 	"POST /api/sites/{name}/public/auth": "opens this Mac to the internet", "GET /api/sites/{name}/public/check": "opens this Mac to the internet",
 	"POST /api/sites/{name}/waf/test": "belongs to the WAF page",
 	"GET /api/sites/{name}/waf/body":  "belongs to the WAF page", "POST /api/sites/{name}/waf/body": "belongs to the WAF page",
+	"GET /api/sites/{name}/attack": "belongs to opening a site", "POST /api/sites/{name}/attack": "belongs to opening a site", "POST /api/sites/{name}/attack/free": "belongs to opening a site",
 	"POST /api/sites/{name}/waf/body/allow": "belongs to the WAF page", "POST /api/sites/{name}/waf/body/revoke": "belongs to the WAF page",
 	"POST /api/sites/{name}/public/https": "opens this Mac to the internet", "POST /api/sites/{name}/preview/net": "lets a copy with real data and keys reach other services",
 	"POST /api/sites/{name}/deploy/key": "the SSH keys of the Mac", "POST /api/sites/{name}/waf": "belongs to the WAF page", "POST /api/db/{engine}/{name}/drop": "removes the database",

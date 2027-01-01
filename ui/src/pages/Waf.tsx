@@ -12,6 +12,7 @@ import { ActionNote } from "../features/ui/ActionNote";
 import { Fold } from "../features/ui/Fold";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useRefocus } from "../features/ui/useRefocus";
+import { AllowDialog } from "../features/waf/AllowDialog";
 import { AutoCard } from "../features/waf/AutoCard";
 import { BlockDialog } from "../features/waf/BlockDialog";
 import { BodySites } from "../features/waf/BodySites";
@@ -19,6 +20,7 @@ import { BlocksCard, type Act } from "../features/waf/BlocksCard";
 import { DamagedNote } from "../features/waf/DamagedNote";
 import { EmergencyCard } from "../features/waf/EmergencyCard";
 import { HistoryCard } from "../features/waf/HistoryCard";
+import { ListsCard } from "../features/waf/ListsCard";
 import { NumberCard } from "../features/waf/NumberCard";
 import { PeriodPicker } from "../features/waf/PeriodPicker";
 import { TestDialog } from "../features/waf/TestDialog";
@@ -42,6 +44,7 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
   useNoteExpire(note, () => setNote(null));
   useRefocus();
   const [block, setBlock] = useState<{ ip: string; sites: string[] } | null>(null);
+  const [allow, setAllow] = useState("");
   const tab: Tab = TABS.find((x) => x === sub) ?? "ringkas";
   const act: Act = async (path, body, ok, gone, onFail) => {
     setBusy(true);
@@ -88,11 +91,12 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
                     </span>
                   </Alert>
                 )}
-                {tab === "ringkas" && (fresh ? <Overview d={d} busy={busy} onBlock={setBlock} /> : <Skeleton />)}
+                {tab === "ringkas" && (fresh ? <Overview d={d} busy={busy} onBlock={setBlock} onAllow={setAllow} /> : <Skeleton />)}
                 {tab === "blokir" && (
                   <>
                     {d.auto && <AutoCard auto={d.auto} busy={busy} act={act} />}
-                    {d.visitors && <VisitorsCard rows={d.visitors} busy={busy} onBlock={(v) => setBlock({ ip: v.ip, sites: v.sites })} />}
+                    <ListsCard />
+                    {d.visitors && <VisitorsCard rows={d.visitors} busy={busy} onBlock={(v) => setBlock({ ip: v.ip, sites: v.sites })} onAllow={setAllow} />}
                     <BlocksCard d={d} busy={busy} act={act} />
                   </>
                 )}
@@ -118,11 +122,12 @@ export default function WafPage({ sub = "" }: { sub?: string }) {
         </div>
       </TabPanel>
       {block && d && <BlockDialog ip={block.ip} sites={block.sites} kept={openTo(d, block.ip)} onClose={() => setBlock(null)} onBlock={(what, sites) => act("/api/waf/ip", { action: "block", ip: what, sites }, t("waf.blocked", { ip: what }))} />}
+      {allow && <AllowDialog ip={allow} onClose={() => setAllow("")} onGo={(ip) => { setAllow(""); void act("/api/waf/ip", { action: "allow", ip, sites: [] }, t("waf.allowed", { ip }), true); }} />}
     </>
   );
 }
 
-function Overview({ d, busy, onBlock }: { d: Waf; busy: boolean; onBlock: (x: { ip: string; sites: string[] }) => void }) {
+function Overview({ d, busy, onBlock, onAllow }: { d: Waf; busy: boolean; onBlock: (x: { ip: string; sites: string[] }) => void; onAllow: (ip: string) => void }) {
   const t = useT();
   const sum = total(d.by_rule);
   const n = (c: Count) => c.stopped + c.seen;
@@ -137,6 +142,7 @@ function Overview({ d, busy, onBlock }: { d: Waf; busy: boolean; onBlock: (x: { 
           <dl className="kpis waf-sum">
             <div><dt>{t("waf.sum.stopped")}</dt><dd>{num(sum.stopped)}</dd></div>
             <div><dt>{t("waf.sum.seen")}</dt><dd>{num(sum.seen)}</dd></div>
+            {!!d.held && <div><dt>{t("waf.sum.held")}</dt><dd>{t("waf.sum.about", { n: num(d.held) })}</dd></div>}
           </dl>
           {all === 0 ? <EmptyState kind="ok" compact title={t("waf.none.t")} desc={t("waf.none.d")} /> : (
             <>
@@ -154,12 +160,12 @@ function Overview({ d, busy, onBlock }: { d: Waf; busy: boolean; onBlock: (x: { 
         </div>
       </Card>
       <NumberCard />
-      {d.recent.length > 0 && <Hits rows={d.recent} ips={d.ips} busy={busy} onBlock={onBlock} />}
+      {d.recent.length > 0 && <Hits rows={d.recent} ips={d.ips} busy={busy} onBlock={onBlock} onAllow={onAllow} />}
     </>
   );
 }
 
-function Hits({ rows, ips, busy, onBlock }: { rows: Hit[]; ips: WafIP[]; busy: boolean; onBlock: (x: { ip: string; sites: string[] }) => void }) {
+function Hits({ rows, ips, busy, onBlock, onAllow }: { rows: Hit[]; ips: WafIP[]; busy: boolean; onBlock: (x: { ip: string; sites: string[] }) => void; onAllow: (ip: string) => void }) {
   const t = useT();
   const lv = useListView<Hit>(rows, (r) => `${r.ip} ${r.site} ${ruleLabel(r.rule)} ${r.path} ${r.ua}`, 10, [
     { id: "stopped", label: t("waf.sum.stopped"), test: (r) => r.verdict !== "log" },
@@ -200,7 +206,7 @@ function Hits({ rows, ips, busy, onBlock }: { rows: Hit[]; ips: WafIP[]; busy: b
                       </td>
                       <td data-label={t("waf.col.times")} className="num">{num(r.n)}</td>
                       <td data-label={t("waf.col.last")}>{fmtTime(r.last)}</td>
-                      <td className="cell-end">{r.ip && !onList && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock({ ip: r.ip, sites: [r.site] })}>{t("waf.block")}<span className="sr"> {r.ip}</span></button>}</td>
+                      <td className="cell-end">{r.ip && !onList && r.rule === "list" && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onAllow(r.ip)}>{t("waf.allow")}<span className="sr"> {r.ip}</span></button>}{r.ip && !onList && r.rule !== "list" && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onBlock({ ip: r.ip, sites: [r.site] })}>{t("waf.block")}<span className="sr"> {r.ip}</span></button>}</td>
                     </tr>
                   );
                 })}

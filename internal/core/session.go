@@ -59,7 +59,7 @@ var operateRoutes = map[string][]string{
 	"/api/docker/power": {"start"}, "/api/docker/containers/{id}/{action}": {"start", "stop", "restart"},
 	"/api/packages/remove/preview": nil, "/api/packages/autoremove/preview": nil, "/api/sys/disk/recount": nil,
 	"/api/domain/check": nil, "/api/doh/test": nil, "/api/firewall/confirm": nil, "/api/setup/card": nil,
-	"/api/warp/connect": nil, "/api/warp/disconnect": nil, "/api/warp/ip": nil, "/api/waf/auto/look": nil, "/api/tun/{action}": {"off"}, "/api/egress/{id}/{action}": {"test", "delay"},
+	"/api/warp/connect": nil, "/api/warp/disconnect": nil, "/api/warp/ip": nil, "/api/waf/auto/look": nil, "/api/waf/lists/update": nil, "/api/tun/{action}": {"off"}, "/api/egress/{id}/{action}": {"test", "delay"},
 }
 
 // readRoutes: reader routes where part of the content needs a "full" token. Listed is the part a "read" token may have (the kind value for site logs).

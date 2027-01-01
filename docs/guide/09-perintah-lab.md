@@ -143,6 +143,9 @@ macpanel waf auto set --home on|off                # jangan blokir internet ruma
 macpanel waf auto look                             # tanyakan alamat internet rumah ini ke Cloudflare sekarang
 macpanel waf auto release <ip>                     # buka satu blokir otomatis
 macpanel waf test <situs> --json                   # kirim contoh serangan yang tidak berbahaya ke situs sendiri
+macpanel waf lists status [--json]                 # Daftar alamat jahat: sumber, jumlah, dan kapan diperbarui
+macpanel waf lists set [--on|--off] [--sources spamhaus,cins]
+macpanel waf lists update                          # paling cepat 1 jam sesudah unduhan terakhir
 macpanel waf body status [--json]                  # pemeriksaan isi formulir: berjalan atau tidak, dan pilihan tiap situs
 macpanel waf body set <situs> off|log|block
 macpanel waf body found [--json] [--limit N] [<situs>]   # yang ditemukan, terbaru dulu
@@ -176,6 +179,10 @@ macpanel public status [--json]         # tunnel aktif dan sisa waktunya
 macpanel public off blog                # tutup satu situs (atau: macpanel public off --all)
 macpanel public check blog --json       # yang perlu diperbaiki sebelum situs dibuka
 macpanel public auth blog on            # minta kata sandi di alamat publik saja; butuh satu pengguna di tab Akses
+macpanel public attack on blog --for 1h # Sedang diserang: 1h, 6h, 24h, atau manual (sampai dimatikan)
+macpanel public attack off blog
+macpanel public attack free blog --set /api,/webhook   # alamat yang dikecualikan; tanpa --set: tidak ada
+macpanel public attack status           # situs mana yang menyala, dan sampai kapan
 macpanel public emergency maint         # halaman perawatan di semua alamat publik
 macpanel public emergency cut           # putuskan semua alamat publik
 macpanel public emergency off           # buka lagi
