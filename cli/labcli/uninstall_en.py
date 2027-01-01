@@ -86,6 +86,7 @@ EN = {
     "hentikan PHP terisolasi {w}": "stop the isolated PHP of {w}",
     "hapus soket situs terisolasi": "delete the sockets of isolated sites",
     "hapus berkas uji isolasi": "delete the files that test the isolation",
+    "lepas daftar alamat jahat dari nginx": "take the lists of known bad addresses out of nginx",
     "hapus pemeriksa isi formulir dan catatannya": "delete what checks the contents of forms, and its log",
     "server.tar.gz di folder backup akhir (server/saved-agents)": "server.tar.gz in the final backup folder (server/saved-agents)",
     "definisi worker dan cron: {where}; skripnya di server/tasks": "worker and cron definitions: {where}; their scripts are in server/tasks",

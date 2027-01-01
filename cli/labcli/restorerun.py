@@ -18,7 +18,7 @@ import subprocess
 import time
 from urllib.parse import quote
 
-from labcli import deploy, domain, isolaterun, nginxlinks, projects, restoredb, setup, waf, worker
+from labcli import deploy, domain, isolaterun, nginxlinks, projects, restoredb, setup, waf, waflists, worker
 from labcli import restorebox as box
 from labcli import restoreover as ro
 from labcli import restoreplan as plan
@@ -596,6 +596,25 @@ class Restore:
             ]
         return []
 
+    def lists(self):
+        """The lists of known bad addresses hold for all sites, so the first site that comes back brings them. What they hold is not in the backup."""
+        try:
+            if waflists.before(self.raw["guard"]):
+                return [
+                    t(
+                        "daftar alamat jahat menyala lagi seperti di backup; panel mengunduh isinya sendiri",
+                        "the lists of known bad addresses are on again as in the backup; the panel downloads them by itself",
+                    )
+                ]
+        except OSError as e:
+            return [
+                t(
+                    f"daftar alamat jahat tidak bisa dinyalakan lagi ({reason(e)}). Nyalakan di halaman WAF",
+                    f"the lists of known bad addresses could not be turned on again ({reason(e)}). Turn them on on the WAF page",
+                )
+            ]
+        return []
+
     def unboxed(self, s):
         if not nginxlinks.has(self.raw.get("confs", {}).get(s["name"] + (".conf" if s["enabled"] else ".conf.disabled")) or ""):
             return []
@@ -623,7 +642,7 @@ class Restore:
             )
         why = t("situs Apache didaftarkan ulang", "Apache sites are registered again") if s["kind"] == "apache" else self.restore_conf(s)
         if not why:
-            return "ok", [*self.lock_public(s), *self.forms(s), *self.unboxed(s)]
+            return "ok", [*self.lock_public(s), *self.forms(s), *self.lists(), *self.unboxed(s)]
         if s["auth"]:
             raise Fail(
                 t(
@@ -643,7 +662,7 @@ class Restore:
             sh([str(plan.setup.PREFIX / "bin/nginx"), "-s", "reload"])
             waf.refresh()
         self.own_conf(s, f)
-        return "ok", [t(f"memakai konfigurasi standar, bukan yang tersimpan: {why}", f"uses a standard configuration, not the saved one: {why}"), *self.lock_public(s), *self.forms(s)]
+        return "ok", [t(f"memakai konfigurasi standar, bukan yang tersimpan: {why}", f"uses a standard configuration, not the saved one: {why}"), *self.lock_public(s), *self.forms(s), *self.lists()]
 
     def do_check(self, s):
         if s["kind"] == "folder":

@@ -236,6 +236,7 @@ class Env:
         menubar=False,
         isolated=False,
         forms=(),
+        lists=False,
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -256,6 +257,7 @@ class Env:
         self.menubar = menubar  # ~/Applications/MacPanel.app is ours
         self.isolated = isolated  # sites ran in a box of their own
         self.forms = list(forms)  # what the program left that looks at the contents of forms (formbox.py)
+        self.lists = lists  # nginx refuses known bad addresses (waflists.py)
         self.own_tunnel = own_tunnel  # cloudflared is also used by a tunnel that you made yourself
         self.dns_lock = dns_lock  # locked dnsmasq: {"dir": its folder, "plain": apply.sh arguments without encrypted DNS, empty when it is off}
 
@@ -362,6 +364,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
         "panel_site": panel_conf(mp).exists(),
         "isolated": (mp / "server/isolate").is_dir(),
         "forms": [str(p) for p in (mp / "server/inspect", brew / "var/run/macpanel-inspect", *sorted((var / "log/nginx").glob("macpanel-forms.log*"))) if p.exists()],
+        "lists": (mp / "server/nginx/guard/lists/all.conf").exists(),
         "menubar": menubar.owner(home / MENUBAR_APP) == "ours",
     }
 
@@ -501,6 +504,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         lab(1, "L1 persiapan", f"tutup alamat publik sementara situs {n}", "public", "off", n, tolerate=True)
     if env.domain:  # when this fails, for instance without internet, the tunnel still stops together with its agent below
         lab(1, "L1 persiapan", f"tutup alamat tetap di domain {env.domain}, lalu hapus catatan DNS, tunnel, dan kredensialnya", "public", "domain", "remove", "--yes", tolerate=True)
+    if env.lists:  # without the panel nobody downloads them again, and the addresses get other owners
+        lab(1, "L1 persiapan", "lepas daftar alamat jahat dari nginx", "waf", "lists", "set", "--off", tolerate=True)
     # Only the panel site: without the panel it answers 502. Before the agents are removed, so that an nginx that refuses the configuration stops everything
     # while the panel is still there.
     if env.panel_site:

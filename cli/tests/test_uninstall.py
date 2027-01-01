@@ -305,6 +305,7 @@ def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
         workers=["com.lab.x", "com.lab.isolate.toko", "com.lab.preview.toko-b"],
         isolated=True,
         forms=["/opt/homebrew/var/run/macpanel-inspect"],
+        lists=True,
         resolvers=["lab"],
         daemons=["com.macminiops.other"],
         leftovers=["a.bak"],
@@ -443,6 +444,21 @@ def test_what_looks_at_forms_goes_with_the_panel(tmp_path):
         paths = [s.get("path", "") for s in plan]
         assert paths.index(str(env.home / "Library/LaunchAgents/com.macminiops.inspect.plist")) < paths.index(env.forms[0]), "stopped first"
     assert not [s for s in U.build_plan(make_env(tmp_path / "c"), 3, str(tmp_path / "o")) if "formulir" in s["desc"]]
+
+
+def test_the_lists_of_bad_addresses_leave_nginx_before_the_panel_does(tmp_path):
+    """The sites go on without the panel at level 1. Nobody would download the lists again, and nginx would refuse the people who get those addresses later."""
+    env = make_env(tmp_path / "a", panel_site=True)
+    there = lambda e: U.detect_extra(e.home, e.mp, e.brew, e.agents, tun=tmp_path / "tun")["lists"]
+    assert there(env) is False and not [s for s in U.build_plan(env, 1) if "lists" in s.get("argv", ())]
+    f = env.mp / "server/nginx/guard/lists/all.conf"
+    f.parent.mkdir(parents=True)
+    f.write_text("")
+    env.lists = there(env)
+    for level in (1, 2, 3):
+        plan = U.build_plan(env, level, str(tmp_path / "o"))
+        at = [i for i, s in enumerate(plan) if s.get("argv", ())[1:] == ["waf", "lists", "set", "--off"]]
+        assert len(at) == 1 and plan[at[0]]["tolerate"] and at[0] < next(i for i, s in enumerate(plan) if s["op"] == "panel_site")
 
 
 def test_save_agent_refuses_other_files(tmp_path):

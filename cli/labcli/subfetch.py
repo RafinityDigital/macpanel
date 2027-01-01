@@ -104,7 +104,7 @@ def _connect(ips, port, left):
     raise FetchError("timeout" if isinstance(err, TimeoutError) else "connect")
 
 
-def _request(scheme, host, port, path, ips, left, context):
+def _request(scheme, host, port, path, ips, left, context, agent):
     """One GET request to the address that was already checked. Returns (code, headers, body)."""
     sock = _connect(ips, port, left)
     conn = http.client.HTTPConnection(host, port)
@@ -118,7 +118,7 @@ def _request(scheme, host, port, path, ips, left, context):
             sock.do_handshake()
         conn.sock = sock
         shown = f"[{host}]" if ":" in host else host
-        conn.request("GET", path, headers={"Host": shown if port in (80, 443) else f"{shown}:{port}", "User-Agent": USER_AGENT, "Accept": "*/*", "Accept-Encoding": "identity", "Connection": "close"})
+        conn.request("GET", path, headers={"Host": shown if port in (80, 443) else f"{shown}:{port}", "User-Agent": agent, "Accept": "*/*", "Accept-Encoding": "identity", "Connection": "close"})
         r = http.client.HTTPResponse(sock, method="GET")  # not conn.getresponse(): that closes the socket, while its timeout is still being set below
         r.begin()
         if r.status != 200:
@@ -202,8 +202,8 @@ def title_of(headers):
     return re.sub(r"\.(?:ya?ml|txt|conf)$", "", unquote(m[1]), flags=re.I) if m else ""
 
 
-def fetch(url, allow_http=False, lookup=None, context=None, now=time.monotonic):
-    """(text, usage; plus "title" when the provider gives a name). Raises FetchError."""
+def fetch(url, allow_http=False, lookup=None, context=None, now=time.monotonic, agent=USER_AGENT):
+    """(text, usage; plus "title" when the provider gives a name). Raises FetchError. badlists.py downloads with this too, under its own name."""
     end = now() + TOTAL_S
     left = lambda: end - now()  # noqa: E731
     secure = False
@@ -211,7 +211,7 @@ def fetch(url, allow_http=False, lookup=None, context=None, now=time.monotonic):
         scheme, host, port, path = parse_url(url, allow_http and not secure)
         secure = secure or scheme == "https"
         ips = public_ips(host, lookup)
-        code, headers, body = _request(scheme, host, port, path, ips, left, context or tls_context())
+        code, headers, body = _request(scheme, host, port, path, ips, left, context or tls_context(), agent)
         if code in (301, 302, 303, 307, 308):
             try:
                 url = urljoin(url, headers.get("Location", ""))
