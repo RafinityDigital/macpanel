@@ -1,11 +1,10 @@
 """`macpanel waf body`: what the owner chooses, what the panel reads, and where the choice goes when a site is copied, removed, paused or restored."""
 
 import json
-import time
 from types import SimpleNamespace
 
 import pytest
-from formkit import IP, forms, real, without_lsof  # noqa: F401
+from formkit import IP, forms, real, until, without_lsof  # noqa: F401
 from labcli import cli, formbox, formset, nginx, public, waf, wafbody
 
 APP = "server {\n    listen 443 ssl;\n    server_name %s.lab;\n    location / { proxy_pass http://127.0.0.1:3100; }\n}\n"
@@ -418,7 +417,8 @@ def test_changing_the_mode_of_an_open_site(forms):  # noqa: F811
     forms.start()
     for mode in ("block", "log", "off", "block"):
         body("set", "toko", mode)
-        time.sleep(0.2)
         assert public.form_now("toko") == mode
-        assert forms.ask("toko", "/x", "POST", b"tolak-ini").status == (403 if mode == "block" else 200), mode
+        want = 403 if mode == "block" else 200
+        until(lambda want=want: forms.ask("toko", "/x", "POST", b"tolak-ini").status == want)
+        assert forms.ask("toko", "/x", "POST", b"tolak-ini").status == want, mode
         assert forms.ask("toko", "/x", "POST", b"a=1").json["n"] == 3

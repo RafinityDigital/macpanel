@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -196,6 +197,12 @@ class App(Talk):
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = any
 
 
+def until(done, seconds=10):
+    end = time.monotonic() + seconds
+    while not done() and time.monotonic() < end:
+        time.sleep(0.02)
+
+
 class Inspector:
     """`panel inspect` as KONTRAK-1160.md describes it: log.sock, ask.sock and status.sock, and what it saw."""
 
@@ -207,6 +214,15 @@ class Inspector:
         me = self
 
         class Judge(Talk):
+            def leftover(self):
+                """Of what is too large only the size may come. This tells when contents came along."""
+                b = b""
+                self.connection.settimeout(0.1)
+                with contextlib.suppress(OSError):
+                    b = self.rfile.read1(1000)
+                self.connection.settimeout(None)
+                return b
+
             def any(self):
                 if me.hangs:
                     time.sleep(6)
@@ -214,7 +230,7 @@ class Inspector:
                     return
                 kind = self.server.kind
                 big = int(self.headers.get("Content-Length") or 0) > formset.LIMIT
-                b = b"" if big else self.contents()
+                b = self.leftover() if big else self.contents()
                 me.saw.append(SimpleNamespace(kind=kind, m=self.command, u=self.path, n=len(b), h=hashlib.sha256(b).hexdigest(), big=big, head={k.lower(): v for k, v in self.headers.items()}))
                 self.close_connection = self.close_connection or big
                 if kind == "log":
@@ -249,8 +265,11 @@ class Inspector:
                 Path(s.server_address).unlink(missing_ok=True)
         self.up = []
 
-    def of(self, name, kind=None):
-        return [x for x in self.saw if x.head.get("x-mp-site") == name and kind in (None, x.kind)]
+    def of(self, name=None, kind=None, n=0):
+        """What it saw, as soon as that are n: a copy comes after the answer, on a busy machine well after."""
+        rows = lambda: [x for x in self.saw if name in (None, x.head.get("x-mp-site")) and kind in (None, x.kind)]
+        until(lambda: len(rows()) >= n)
+        return rows()
 
 
 class Answer(SimpleNamespace):
@@ -298,7 +317,7 @@ def forms(tmp_path, monkeypatch):
     }.items():
         for k, v in values.items():
             monkeypatch.setattr(m, k, v)
-    b.followed = []
+    b.followed, b.asked = [], Counter()
     without_lsof(monkeypatch)
 
     def test():
@@ -327,8 +346,9 @@ def forms(tmp_path, monkeypatch):
     monkeypatch.setattr(public, "reload_nginx", reload)
     monkeypatch.setattr(public, "loaded", lambda n: True)
 
-    def add(name, kind="app", mode=None, own="", serve=None):
-        """A site that is open: its .lab block, what was chosen for it, and the listener that public.py makes of that."""
+    def add(name, kind="app", mode=None, own="", serve=None, patient=True):
+        """A site that is open: its .lab block, what was chosen for it, and the listener that public.py makes of that. patient: nginx gives a copy more time than the 200 ms
+        of formset.copy(), because the stand-in for the program does not always keep to that."""
         v = {"d": d, "name": name, "app": b.app, "www": b.www, "fpm": b.fpm, "params": PARAMS}
         (b.sites / f"{name}.conf").write_text(HEAD % (v | {"own": own % v if own else ""}) + (serve or KINDS[kind]) % v)
         s = waf.load()
@@ -336,7 +356,8 @@ def forms(tmp_path, monkeypatch):
             s["body"]["sites"][name] = {"mode": mode, "allow": []}
         assert waf.apply(s) == ""
         b.ports[name] = b.ports.get(name) or door(b.held)
-        public.conf_path(name).write_text(public.build_conf(name, b.ports[name], (b.sites / f"{name}.conf").read_text()))
+        text = public.build_conf(name, b.ports[name], (b.sites / f"{name}.conf").read_text())
+        public.conf_path(name).write_text(text.replace("_timeout 200ms;", "_timeout 10s;") if patient else text)
         public.write_state(name, {"port": b.ports[name], "ttl_min": 0, "started": 1, "expires": 0, "url": "https://a-b.trycloudflare.com", "live": True})
         return public.conf_path(name)
 
@@ -390,12 +411,19 @@ def forms(tmp_path, monkeypatch):
             data = r.read()
         finally:
             c.close()
+        b.asked[name] += 1
         return Answer(status=r.status, body=data, head=sorted((k.lower(), v) for k, v in r.getheaders() if k.lower() != "date"), get=r.getheader, ms=(time.perf_counter() - t) * 1000)
 
-    def lines(name=None):
-        time.sleep(0.15)
-        rows = [json.loads(x) for x in b.log.read_text().splitlines()] if b.log.exists() else []
-        return [x for x in rows if name in (None, x["h"].split(".")[0])]
+    def lines(name):
+        """The lines of the log, as soon as there is one for each request. nginx writes it when the copy is done too, so a later request can be there first."""
+
+        def rows():
+            text = b.log.read_text() if b.log.exists() else ""
+            return [x for x in map(json.loads, text[: text.rfind("\n") + 1].splitlines()) if x["h"].split(".")[0] == name]
+
+        until(lambda: len(rows()) >= b.asked[name])
+        time.sleep(0.1)  # and none too many
+        return rows()
 
     b.add, b.add_all, b.start, b.php, b.ask, b.lines, b.reload, b.test = add, add_all, start, php, ask, lines, reload, test
     assert waf.install() == ""

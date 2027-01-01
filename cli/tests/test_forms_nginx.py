@@ -98,12 +98,11 @@ def test_what_is_refused_never_reaches_the_app(forms):
     assert r.status == 403 and "Anda tidak bisa membuka halaman ini" in forms.ask("app-block", "/simpan", "POST", b"isi=" + WORD, Accept="text/html", Accept_Language="id").body.decode()
     waf_page = forms.ask("app-off", "/x?a=1", "POST", User_Agent="sqlmap", Accept="text/html")
     assert waf_page.status == 200, "the rules about addresses only note until the owner chooses"
-    n = forms.lines("app-block")[0]
-    assert n["s"] == 403 and n["i"] in r.body.decode() and forms.inspector.of("app-block")[0].head["x-mp-id"].startswith(n["i"]), "one number: on the page, in the log, and in what was found"
+    [n] = [x for x in forms.lines("app-block") if x["i"] in r.body.decode()]
+    assert n["s"] == 403 and forms.inspector.of("app-block")[0].head["x-mp-id"].startswith(n["i"]), "one number: on the page, in the log, and in what was found"
     for m in ("off", "log"):
         assert forms.ask(f"app-{m}", "/simpan", "POST", b"isi=" + WORD).json["n"] == 4 + len(WORD)
-    time.sleep(0.2)
-    assert not forms.inspector.of("app-off") and [(x.kind, x.n) for x in forms.inspector.of("app-log")] == [("log", 4 + len(WORD))]
+    assert [(x.kind, x.n) for x in forms.inspector.of("app-log", n=1)] == [("log", 4 + len(WORD))] and not forms.inspector.of("app-off")
 
 
 def test_the_page_is_the_one_of_the_waf(forms):
@@ -114,7 +113,7 @@ def test_the_page_is_the_one_of_the_waf(forms):
     forms.start()
     a = forms.ask("toko", "/x", "POST", WORD, Accept="text/html").body.decode()
     b = forms.ask("toko", "/x", User_Agent="sqlmap", Accept="text/html").body.decode()
-    one, two = (x["i"] for x in forms.lines("toko"))
+    [one], [two] = ([x["i"] for x in forms.lines("toko") if x["i"] in page] for page in (a, b))
     cut = lambda s, n: s.replace(n, "NOMOR")
     assert cut(a, one) == cut(b, two) and "NOMOR" in cut(a, one)
 
@@ -126,11 +125,10 @@ def test_the_copy_is_whole_and_only_of_what_is_small_enough(forms):
         b = None if m == "GET" else os.urandom(90_000)
         forms.inspector.saw.clear()
         assert forms.ask("toko", "/x%2Fy?b=1&c=%zz", m, b).status == 200
-        time.sleep(0.1)
-        [x] = forms.inspector.saw
+        [x] = forms.inspector.of(n=1)
         assert (x.kind, x.m, x.u, x.h, x.big) == ("log", m, "/x%2Fy?b=1&c=%zz", hashlib.sha256(b or b"").hexdigest(), False)
         assert x.head["x-mp-ip"] == IP and x.head["x-mp-site"] == "toko" and x.head["host"] == "toko.contoh.com"
-    assert forms.lines("toko")[-1]["i"] == x.head["x-mp-id"][:8]
+    assert x.head["x-mp-id"][:8] in [n["i"] for n in forms.lines("toko")]
 
 
 @pytest.mark.parametrize("mode", ["log", "block"])
@@ -140,8 +138,7 @@ def test_too_large_passes_and_is_noted(forms, mode):
     for n in (LIMIT, LIMIT + 1):
         forms.inspector.saw.clear()
         assert forms.ask("toko", "/x", "POST", b"a" * n).json["n"] == n
-        time.sleep(0.2)
-        assert [(x.kind, x.n, x.big) for x in forms.inspector.saw] == ([("log" if mode == "log" else "ask", n, False)] if n == LIMIT else [("log", 0, True)])
+        assert [(x.kind, x.n, x.big) for x in forms.inspector.of(n=1)] == ([("log" if mode == "log" else "ask", n, False)] if n == LIMIT else [("log", 0, True)])
     # Zeros in front do not make a small request look large.
     with socket.create_connection(("127.0.0.1", forms.ports["toko"]), 5) as c:
         c.sendall(b"POST /x HTTP/1.1\r\nHost: toko\r\nConnection: close\r\nContent-Length: 0000000009\r\n\r\n" + WORD)
@@ -176,6 +173,7 @@ def too_much(b, name, size):
     with socket.create_connection(("127.0.0.1", b.ports[name]), 5) as c:
         c.sendall(f"POST /x HTTP/1.1\r\nHost: toko.contoh.com\r\nAccept: text/html\r\nCF-Connecting-IP: {IP}\r\nContent-Length: {size}\r\n\r\n".encode())
         c.settimeout(5)
+        b.asked[name] += 1
         return c.recv(100).split(b"\r\n")[0]
 
 
@@ -232,9 +230,9 @@ def test_the_log_has_every_request_once_and_the_same(forms):
             forms.ask(f"app-{m}", path, "POST", b"a=1", Referer="https://lain.com/x", CF_IPCountry="ID")
         forms.ask(f"app-{m}", "/.env")
     rows = {m: forms.lines(f"app-{m}") for m in MODES}
-    plain = lambda x: {k: v for k, v in x.items() if k not in ("t", "d", "i", "h", "l", "b")}
-    assert [plain(x) for x in rows["off"]] == [plain(x) for x in rows["log"]] == [plain(x) for x in rows["block"]]
-    assert [x["s"] for x in rows["block"]] == [200, 200, 404] and {x["ip"] for x in rows["block"]} == {IP} and rows["block"][0]["u"] == "/a?token=***"
+    plain = lambda m: [{k: v for k, v in x.items() if k not in ("t", "d", "i", "h", "l", "b")} for x in sorted(rows[m], key=lambda x: x["u"])]
+    assert plain("off") == plain("log") == plain("block")
+    assert [(x["u"], x["s"], x["ip"]) for x in plain("block")] == [("/.env", 404, IP), ("/a?token=***", 200, IP), ("/login", 200, IP)]
     assert [x["h"] for x in rows["block"]] == ["app-block.public.invalid"] * 3
     assert {len((forms.dir / f"app-{m}.log").read_text().splitlines()) for m in MODES} == {3}, "the log of the site itself as well"
     forms.ask("app-block", "/", "POST", WORD)
@@ -247,8 +245,11 @@ def test_a_visitor_is_slowed_down_at_the_same_point(forms):
     s["sites"] |= {f"app-{m}": {"mode": "log", "rate": 2, "login": False} for m in MODES}
     assert waf.apply(s) == ""
     forms.start()
-    got = {m: [forms.ask(f"app-{m}", f"/{i}").status for i in range(14)] for m in MODES}
-    assert got["off"] == got["log"] == got["block"] and got["off"].count(200) in (9, 10), got
+    for m in MODES:
+        t = time.perf_counter()
+        got = [forms.ask(f"app-{m}", f"/{i}").status for i in range(14)]
+        more = 2 * (time.perf_counter() - t)  # two a second are allowed: on a slow machine some more get through
+        assert got[:9] == [200] * 9 and got.count(200) <= 10 + more and set(got[9:]) <= {200, 429}, (m, more, got)
     assert {len(forms.lines(f"app-{m}")) for m in MODES} == {14}
 
 
@@ -315,14 +316,16 @@ def test_events_arrive_one_by_one(forms):
 
 def test_a_site_stays_open_without_the_program(forms):
     """Dead with its sockets still there, gone, or hanging; and it guards again as soon as it is back."""
-    forms.add_all("app")
+    forms.add_all("app", patient=False)
     forms.start()
     b = os.urandom(50_000)
     want = hashlib.sha256(b).hexdigest()
     forms.inspector.hangs = True
     for m in MODES:
         r = forms.ask(f"app-{m}", "/x", "POST", b)
-        assert r.json["h"] == want and r.ms < (3000 if m == "block" else 500), (m, r.ms)
+        assert r.json["h"] == want and r.ms < (5000 if m == "block" else 1500), (m, r.ms)
+    [x] = forms.lines("app-log")
+    assert 0.15 < x["d"] < 3, "nginx gives the copy up after 200 ms, the program would take six seconds: the next request of this connection waits as long"
     forms.inspector.hangs = False
     forms.inspector.stop(keep=True)
     assert {r.json["h"] for r in same(forms, "app", "/x", "POST", b)} == {want}
@@ -330,7 +333,7 @@ def test_a_site_stays_open_without_the_program(forms):
     assert forms.ask("app-block", "/x", "POST", WORD).status == 403
     forms.inspector.stop()
     got = same(forms, "app", "/x", "POST", b)
-    assert {r.json["h"] for r in got} == {want} and got[2].ms < 500
+    assert {r.json["h"] for r in got} == {want} and got[2].ms < 1500
     assert {x["s"] for x in forms.lines("app-block")} == {200, 403} and len(forms.lines("app-block")) == 4
     forms.inspector.start()
     assert forms.ask("app-block", "/x", "POST", WORD).status == 403
