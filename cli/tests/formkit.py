@@ -11,6 +11,7 @@ import http.server
 import json
 import os
 import random
+import re
 import shutil
 import signal
 import socket
@@ -33,6 +34,7 @@ MODES = ("off", "log", "block")
 WORD = b"tolak-ini"  # what the stand-in takes for an attack
 IP = "203.0.113.7"
 SNIPPET = Path(__file__).parents[2] / "nginx/snippets/proxy.conf"
+LSOF = Path("/usr/sbin/lsof")
 
 HEAD = """server {
     listen 443 ssl;
@@ -77,6 +79,22 @@ def free():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def without_lsof(monkeypatch):
+    """Every Mac has lsof, the Linux of the CI does not. There the port itself says whether somebody has it."""
+    if LSOF.exists():
+        return
+    run = public.sh
+
+    def sh(cmd, *a, **k):
+        if cmd[0] != "/usr/sbin/lsof":
+            return run(cmd, *a, **k)
+        port = int(re.search(r"-iTCP:(\d+)", " ".join(cmd))[1])
+        with socket.socket() as c:
+            return SimpleNamespace(returncode=0, stdout="taken" if c.connect_ex(("127.0.0.1", port)) == 0 else "", stderr="")
+
+    monkeypatch.setattr(public, "sh", sh)
 
 
 def door(held):
@@ -281,6 +299,7 @@ def forms(tmp_path, monkeypatch):
         for k, v in values.items():
             monkeypatch.setattr(m, k, v)
     b.followed = []
+    without_lsof(monkeypatch)
 
     def test():
         return subprocess.run([NGINX, "-e", str(b.err), "-t", "-c", str(d / "nginx.conf")], capture_output=True, text=True)

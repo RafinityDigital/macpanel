@@ -5,7 +5,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from formkit import IP, forms, real  # noqa: F401
+from formkit import IP, forms, real, without_lsof  # noqa: F401
 from labcli import cli, formbox, formset, nginx, public, waf, wafbody
 
 APP = "server {\n    listen 443 ssl;\n    server_name %s.lab;\n    location / { proxy_pass http://127.0.0.1:3100; }\n}\n"
@@ -37,6 +37,7 @@ def ng(tmp_path, monkeypatch):
         for k, v in values.items():
             monkeypatch.setattr(m, k, v)
     monkeypatch.setattr(public.siteroots, "conf_of", lambda name: d / f"sites/{name}.conf")
+    without_lsof(monkeypatch)
     assert waf.install() == ""
     return n
 

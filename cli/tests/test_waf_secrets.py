@@ -91,7 +91,8 @@ def test_an_older_version_can_write_its_files_again(box):  # noqa: F811
     http_conf = box.dir / "guard/http.conf"
     http_conf.write_text(http_conf.read_text().replace("$mp_uri", "$request_uri"))
     r = subprocess.run([NGINX, "-t", "-c", str(box.dir / "nginx.conf")], capture_output=True, text=True)
-    assert r.returncode == 0 and "warn" not in r.stderr, r.stderr
+    # Other builds of nginx have smaller tables for the names of variables and say so; that is no fault of these files.
+    assert r.returncode == 0 and not [x for x in r.stderr.splitlines() if "[warn]" in x and "variables_hash" not in x], r.stderr
 
 
 def test_only_the_line_of_the_panel_gets_the_format(monkeypatch):
