@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, PackageCheck, RefreshCw } from "lucide-react";
+import { ExternalLink, PackageCheck, Play, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { isActive, trackJob, useTrackedJobs } from "../jobs";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, TabPanel, Tabs, Tag, sentence, usePoll } from "../ui";
 import { t as tr, useT } from "../i18n";
 import { goTab } from "../route";
+import { useServices } from "../data";
+import { dockerOff, useDockerPower, type PowerNote } from "../features/docker/power";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { TAB_KINDS, actionPage, bulkLibs, canPin, isPkg, linkedUpdate, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Pkg, type Tab, type U } from "../features/updates/model";
 import { SelfCard, SelfDialog, useSelfUpdate } from "../features/updates/SelfUpdate";
@@ -14,6 +16,7 @@ import PackagesCard from "../features/updates/PackagesCard";
 import SupportCard from "../features/updates/SupportCard";
 import VersionsTab from "../features/updates/VersionsTab";
 import { rowNote, type AutoStatus } from "../features/updates/auto";
+import { useNoteExpire } from "../features/ui/useExpire";
 import { useKept, type Kept } from "../features/updates/kept";
 import { abiChecked, needsPlan, pinnedSkipped, planGate, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
@@ -183,10 +186,17 @@ function UpdateList({ tab, items, checking, running, auto, q0, onPick, onPin, on
   const lv = useListView(rows, (u) => `${u.name} ${u.from} ${u.to} ${u.kind} ${u.source}`, undefined, undefined, { q: q0 });
   const libs = bulkLibs(items);
   const libCount = libs.ok.length + libs.skipped.length;
+  // A Docker app cannot be updated while Docker is off, so its row offers to start Docker instead of an update that fails.
+  const services = useServices();
+  const [note, setNote] = useState<PowerNote | null>(null);
+  useNoteExpire(note, () => setNote(null));
+  const docker = useDockerPower(setNote, services.reload);
+  const noDocker = dockerOff(services.data?.services);
   return (
     <>
       {tab === "newver" && <p className="small muted">{t("ops.up.nvHint")}</p>}
       <ListSearch lv={lv} label={t("ops.up.search")} hint={t("ops.up.searchHint")} />
+      {note && <Alert tone={note.tone}>{note.text}</Alert>}
       {rows.length === 0 && !(tab === "all" && libCount > 0) ? (
         <EmptyState kind="ok" compact icon={PackageCheck} title={tab === "all" ? t("empty.up.t") : t("empty.up.tab", { kind: t(`ops.up.k.${tab}`) })} />
       ) : lv.filteredCount === 0 && rows.length > 0 ? (
@@ -212,7 +222,8 @@ function UpdateList({ tab, items, checking, running, auto, q0, onPick, onPin, on
             const ap = actionPage(u);
             const job = running.get(upTarget(u));
             const held = u.blocked_libs?.length ? t("ops.up.heldWhy", { libs: u.blocked_libs.join(", "), users: (u.blocked_by ?? []).join(", ") }) : u.needs?.length ? t("ops.up.needsWhy", { names: u.needs.join(", ") }) : "";
-            const note = auto === null || u.pinned ? "" : rowNote(t, u, auto);
+            const why = auto === null || u.pinned ? "" : rowNote(t, u, auto);
+            const waits = noDocker && u.source === "docker" && u.upgradable && !job && !u.changed;
             return (
               <li key={`${u.source}:${u.name}`} className="uprow">
                 <div className="up-main">
@@ -239,7 +250,8 @@ function UpdateList({ tab, items, checking, running, auto, q0, onPick, onPin, on
                     {!u.major && !held && u.note && u.note !== "pinned" && u.note !== "bulk" && <Tag>{t(`ops.up.n.${u.note}`)}</Tag>}
                   </div>
                   {held && <p className="small">{held}</p>}
-                  {note && <p className="small muted">{note}</p>}
+                  {waits && <p className="small">{t(docker.power === "start" ? "ops.up.dockerWait" : "ops.up.dockerOff")}</p>}
+                  {why && <p className="small muted">{why}</p>}
                 </div>
                 <span className="mono up-ver">{u.kind === "newver" ? t("ops.up.available2", { to: u.to }) : `${u.from} → ${u.to}`}</span>
                 <div className="up-act">
@@ -252,6 +264,11 @@ function UpdateList({ tab, items, checking, running, auto, q0, onPick, onPin, on
                     <button className="btn" disabled>
                       {t(checking ? "ops.checking" : "ops.up.checkFirst")}
                       <span className="sr"> {u.name}</span>
+                    </button>
+                  ) : waits ? (
+                    <button className="btn" disabled={docker.power !== null} onClick={() => void docker.run("start")}>
+                      <Play size={18} aria-hidden="true" /> {t(docker.power === "start" ? "ops.up.dockerStarting" : "dev.docker.start")}
+                      <span className="sr"> ({u.name})</span>
                     </button>
                   ) : held ? null : u.upgradable ? (
                     <button className="btn" onClick={() => onPick(u)}>
@@ -485,7 +502,12 @@ function UpgradeDialog({ pick, items, onClose }: { pick: U | "libs"; items: U[];
           ) : (
             <>
               <p>{t(pick.source === "docker" ? "ops.up.bodyDocker" : pick.kind === "app" ? "ops.up.bodyApp" : "ops.up.body", { from: pick.from, to: pick.to })}</p>
-              {pick.source === "docker" && <p>{t("ops.up.dockerTime")}</p>}
+              {pick.source === "docker" && (
+                <>
+                  <p>{t("ops.up.dockerInside")}</p>
+                  <p>{t("ops.up.dockerTime")}</p>
+                </>
+              )}
               {pick.pinned && <p className="alert alert-warn">{t("ops.up.pinned")}</p>}
               {pick.note === "restart" && <p className="alert alert-warn">{pick.source === "npm" ? t("ops.up.restartApp") : t("ops.up.restartService")}</p>}
               {majorApp(pick) && (

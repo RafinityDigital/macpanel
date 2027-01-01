@@ -2,6 +2,13 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.16.1 (1 January 2027)
+
+### Fixed
+- **Updates offered an update for a Docker app while Docker was off, which then failed.** The row now says that Docker is off and has a **Start Docker** button. **Upgrade** appears in the same place once Docker runs.
+- The dialog before such an update now says that programs that were installed inside the container are not carried over. Only the data folder and volumes are copied.
+- The guide now says how long visitors can wait when the check of form contents hangs: about 2 seconds per request in **Block**, 0.2 seconds in **Log only**.
+
 ## 1.16.0 (1 January 2027)
 
 ### New

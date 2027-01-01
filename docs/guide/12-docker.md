@@ -85,11 +85,13 @@ Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portai
 
 Halaman **Pembaruan** menawarkan rilis baru untuk aplikasi katalog yang terpasang, di saringan **Aplikasi**. Untuk ScopeWeaver, versinya dibaca dari rilis di GitHub; perubahan yang belum dirilis tidak ditawarkan. Untuk aplikasi berbasis image, versinya mengikuti katalog, jadi yang baru muncul sesudah MacPanel diperbarui.
 
+Bila Docker sedang mati, tombolnya **Nyalakan Docker**. Sesudah Docker menyala, tombol **Upgrade** muncul di tempat yang sama. Docker tetap menyala sesudah pembaruan; matikan lagi dari halaman **Docker** bila tidak dipakai.
+
 1. Versi baru dibangun atau diunduh dulu, selagi versi lama tetap berjalan.
 2. Aplikasi berhenti sebentar dan datanya disalin ke `backup/docker-update` di folder MacPanel. Dua salinan terakhir tiap aplikasi disimpan.
 3. Versi baru dinyalakan dan diuji. Bila tidak menjawab, kode, image, dan data versi lama kembali seperti semula.
 
-`.env` tidak diubah. Perubahan yang Anda buat sendiri di berkas compose atau Dockerfile bawaan aplikasi tidak terbawa ke versi baru. Bila Mac mati di tengah pembaruan, jalankan lagi: versi lama dikembalikan dulu. Salinan itu ada di disk yang sama, jadi backup biasa tetap perlu. Aplikasi dari sumber katalog tambahan hanya ditampilkan, tanpa tombol, karena isinya perlu Anda tinjau dulu.
+`.env` tidak diubah. Perubahan yang Anda buat sendiri di berkas compose atau Dockerfile bawaan aplikasi tidak terbawa ke versi baru, begitu juga program yang dipasang sendiri di dalam container. Bila Mac mati di tengah pembaruan, jalankan lagi: versi lama dikembalikan dulu. Salinan itu ada di disk yang sama, jadi backup biasa tetap perlu. Aplikasi dari sumber katalog tambahan hanya ditampilkan, tanpa tombol, karena isinya perlu Anda tinjau dulu.
 
 ### Sumber katalog tambahan
 

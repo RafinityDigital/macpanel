@@ -85,11 +85,13 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 
 The **Updates** page offers new releases of the installed catalog apps, under the **Apps** filter. For ScopeWeaver the version is read from its releases on GitHub; changes that are not released yet are not offered. For apps that use a ready-made image, the version follows the catalog, so a new one shows up after MacPanel itself is updated.
 
+While Docker is off, the button says **Start Docker**. Once Docker runs, **Upgrade** appears in the same place. Docker stays on after the update; turn it off again on the **Docker** page when you do not use it.
+
 1. The new version is built or downloaded first, while the old one keeps running.
 2. The app stops for a moment and its data is copied to `backup/docker-update` in the MacPanel folder. The last two copies of each app are kept.
 3. The new version starts and is tested. If it does not answer, the code, image and data of the old version come back as they were.
 
-`.env` is not changed. Changes you made yourself to the compose file or Dockerfile that came with the app are not carried over to the new version. If the Mac goes down during an update, run it again: the old version is put back first. The copy is on the same disk, so you still need ordinary backups. Apps from extra catalog sources are only shown, without a button, because you have to review their content first.
+`.env` is not changed. Changes you made yourself to the compose file or Dockerfile that came with the app are not carried over to the new version, and neither are programs that were installed inside the container. If the Mac goes down during an update, run it again: the old version is put back first. The copy is on the same disk, so you still need ordinary backups. Apps from extra catalog sources are only shown, without a button, because you have to review their content first.
 
 ### Extra catalog sources
 

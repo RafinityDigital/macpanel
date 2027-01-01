@@ -173,6 +173,8 @@ Pengaturannya ada di tab **Publik** tiap situs, kartu **Isi formulir**. Ringkasa
 
 **Bila pemeriksanya berhenti**, situs tetap terbuka dan isi formulirnya sampai ke aplikasi tanpa diperiksa, juga dalam pilihan **Blokir**. Panel menyalakannya lagi. Bila itu tidak berhasil, Anda mendapat peringatan.
 
+**Bila pemeriksanya macet**, panel mengetahuinya dengan memeriksanya tiap 15 detik, lalu memulainya ulang. Sampai saat itu pengunjung bisa menunggu sedikit: paling lama sekitar 2 detik per kiriman dalam pilihan **Blokir**, dan 0,2 detik dalam pilihan **Catat saja**. Sesudah itu kirimannya diteruskan tanpa diperiksa.
+
 WAF menahan serangan yang umum. Aplikasi yang punya celah tetap tidak aman dan perlu diperbaiki.
 
 Pemeriksanya memakai Coraza dengan aturan OWASP Core Rule Set.

@@ -12,6 +12,7 @@ import { useBusy, useJobActive } from "../features/manage/busy";
 import { ctrState } from "../features/manage/text";
 import type { Facet } from "../features/list/paging";
 import { Autostart } from "../features/docker/Autostart";
+import { useDockerPower, type PowerNote } from "../features/docker/power";
 import { DataLocation } from "../features/docker/DataLocation";
 import { AppCatalog } from "../features/docker/AppCatalog";
 import { dockerAgo, dockerStatus } from "../features/docker/when";
@@ -48,7 +49,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   const projs = useListView(ov.data?.projects ?? [], (p) => p.name);
   const busy = useBusy();
   const jobActive = useJobActive();
-  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [note, setNote] = useState<PowerNote | null>(null);
   useNoteExpire(note, () => setNote(null));
   const [logOf, setLogOf] = useState<{ title: string; file: string; url: (n: number) => GetUrl } | null>(null);
   const admin = getRole() === "admin"; // only admins may read logs that an app writes; the server refuses the others
@@ -75,26 +76,9 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
     } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
     setAutoBusy(false);
   };
-  // Start/stop the Colima VM as a background job: booting can take 1 to 5 minutes, so it is not bound by the request limit.
-  const [sent, setPower] = useState<"start" | "stop" | null>(null);
-  const power = sent ?? (jobActive(t("dev.docker.start")) ? "start" : jobActive(t("dev.docker.stop")) ? "stop" : null);
+  const { power, run: runPower } = useDockerPower(setNote, ov.reload);
   const [askStop, setAskStop] = useState(false);
   const starting = power === "start";
-  const runPower = async (action: "start" | "stop") => {
-    setNote(null);
-    setPower(action);
-    try {
-      const r = await post<{ job: number }>("/api/docker/power", { action });
-      trackJob(r.job, t(action === "start" ? "dev.docker.start" : "dev.docker.stop"), (j) => {
-        setPower(null);
-        setNote(j.status === "ok" ? { tone: "ok", text: t(action === "start" ? "dev.docker.started" : "dev.docker.stopped") } : { tone: "bad", text: t("dev.docker.powerFail") });
-        ov.reload();
-      });
-    } catch (x) {
-      setNote({ tone: "bad", text: errText(x) });
-      setPower(null);
-    }
-  };
   const startDocker = () => runPower("start");
   const compose = (p: Proj, a: "up" | "down") => busy.run(`compose ${p.name}`, async () => {
     setNote(null);

@@ -2,6 +2,13 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.16.1 (1 Januari 2027)
+
+### Diperbaiki
+- **Halaman Pembaruan menawarkan pembaruan aplikasi Docker walau Docker sedang mati, lalu pembaruannya gagal.** Sekarang barisnya menulis bahwa Docker mati dan punya tombol **Nyalakan Docker**. **Upgrade** muncul di tempat yang sama sesudah Docker menyala.
+- Dialog sebelum pembaruan itu sekarang menyebutkan bahwa program yang dipasang sendiri di dalam container tidak ikut ke versi baru. Yang disalin hanya folder data dan volumenya.
+- Panduan sekarang menyebutkan berapa lama pengunjung bisa menunggu saat pemeriksa isi formulir macet: sekitar 2 detik per kiriman dalam pilihan **Blokir**, 0,2 detik dalam pilihan **Catat saja**.
+
 ## 1.16.0 (1 Januari 2027)
 
 ### Baru

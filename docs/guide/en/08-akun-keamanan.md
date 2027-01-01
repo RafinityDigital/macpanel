@@ -173,6 +173,8 @@ The setting is on the **Public** tab of each site, on the **Form contents** card
 
 **When the check stops**, the site stays open and its form contents reach the app without being checked, also in **Block**. The panel starts it again. When that does not work, you get an alert.
 
+**When the check hangs**, the panel notices because it looks every 15 seconds, and restarts it. Until then visitors may wait a little: at most about 2 seconds per request in **Block**, and 0.2 seconds in **Log only**. After that the request goes on without being checked.
+
 The WAF holds back common attacks. An app with a security hole is still unsafe and has to be fixed.
 
 The check uses Coraza with the rules of the OWASP Core Rule Set.
