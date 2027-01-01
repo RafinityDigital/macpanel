@@ -179,8 +179,9 @@ ITEMS=$(mktemp "${TMPDIR:-/tmp}/bk-items.XXXXXX"); FINDERR=$(mktemp "${TMPDIR:-/
 # dist and .next are build output only when a package.json with a build script is next to them. Otherwise they are the CONTENT of the site: a static site, the
 # public/dist of an admin template, a copied library. .env holds secrets and goes only into the encrypted archive (step 7); .env.example is not a secret and can
 # only be saved here.
+# guard/lists holds downloaded lists of bad addresses: they are old by the time of a restore, and the panel downloads them again.
 # shellcheck disable=SC2016
-items() { ( cd "$HOME" && find "$@" \( -name node_modules -o -name .venv -o -name __pycache__ -o -name .env -o -name '.env.*' ! -name .env.example -o -path "$MPREL/backup" ${COPYPRUNE[@]+"${COPYPRUNE[@]}"} \) -prune \
+items() { ( cd "$HOME" && find "$@" \( -name node_modules -o -name .venv -o -name __pycache__ -o -name .env -o -name '.env.*' ! -name .env.example -o -path "$MPREL/backup" -o -path "$MPREL/server/nginx/guard/lists" ${COPYPRUNE[@]+"${COPYPRUNE[@]}"} \) -prune \
   -o -type d \( -name dist -o -name .next \) -exec sh -c 'grep -qE "\"build\"[[:space:]]*:" "$(dirname "$1")/package.json" 2>/dev/null' _ {} \; -prune \
   -o ! -type s -print0 2>"$FINDERR" || true ) > "$ITEMS"; }
 items "${SRC[@]}"

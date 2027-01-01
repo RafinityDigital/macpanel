@@ -138,6 +138,7 @@ cli/labcli/
   gitrepo.py laravelsetup.py                              git with deploy keys and server fingerprints, the first setup of Laravel
   deployrun.py deployhist.py                              running a deploy, its history, and going back
   waf.py             the request log, the rules and the IP list for every site
+  badlists.py waflists.py                                 lists of known bad addresses: reading what was downloaded, and the commands
   worker.py cronspec.py launchd.py autosched.py taskhist.py   tasks and schedules in launchd, and the history of their runs
   backup*.py restore*.py setup.py preflight.py uninstall*.py   backup, restore, reinstall, checks before an install, uninstall
   update*.py autoupdate.py pkg*.py dockerupdate.py        updates of Homebrew packages, runtimes, npm and Docker apps

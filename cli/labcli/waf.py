@@ -30,7 +30,7 @@ import sys
 import time
 from urllib.parse import unquote
 
-from labcli import attackset, formset, homeip, nginx, pages, public, publicdomain, undo
+from labcli import attackset, badlists, formset, homeip, nginx, pages, public, publicdomain, undo
 from labcli.core import OPS, die, sh, tld
 from labcli.public import access_list_include, included, statements
 from labcli.publicdomain import Problem
@@ -182,6 +182,19 @@ def read():
         mode = {"mode": one_of(v["mode"], formset.MODES)} if "mode" in v else {}
         return mode | {"allow": [x for i, x in enumerate(rows) if x not in rows[:i]][: formset.MAX_ALLOWED]}
 
+    def known_bad(v):
+        """Which lists of known bad addresses are used, and the addresses of the home that they never refuse. Without a usable source they are off: another one is not chosen here."""
+        said, kept = want(v.get("sources", []), list), want(v.get("home", []), list)
+        sources, home_ = [x for x in badlists.SOURCES if x in said], [*usable(kept, at_home)]
+        if any(x not in sources for x in said):
+            wrong.append(said)
+        return {"on": one_of(v.get("on", False), (False, True)) and bool(sources), "sources": sources or [*badlists.SOURCES][:1], "home": home_}
+
+    def at_home(ip):
+        if type(ip) is not str or visitor(ip) != ip or meets(ip, OWN):
+            raise ValueError(ip)
+        return ip
+
     def by_site(part, d):
         for k, v in want(d.get(part, {}), dict).items():
             if SITE_RE.fullmatch(k) and isinstance(v, dict):
@@ -217,6 +230,7 @@ def read():
             "home": home(want(auto.get("home", {}), dict)),
         },
         "public": {k: {"https": one_of(v.get("https", True), (True, False)), "auth": one_of(v.get("auth", False), (True, False))} for k, v in by_site("public", d)},
+        "lists": known_bad(want(d.get("lists", {}), dict)),
         "body": {"sites": {k: form(v) for k, v in by_site("sites", want(d.get("body", {}), dict))}},
         "attack": attackset.read(d.get("attack", {}), wrong),
         "urgent": publicdomain.stricter(d.get("urgent", publicdomain.OPEN)),
@@ -441,8 +455,9 @@ def logs_conf():
     )
 
 
-def http_conf(state, paused=None):
-    """paused: {site: (names, access lines, certificate, key)}."""
+def http_conf(state, paused=None, listed=None):
+    """paused: {site: (names, access lines, certificate, key)}. listed: whether the file with the known bad addresses will be there; None = as it is now."""
+    lists = DIR / badlists.FOLDER
     paused = paused or {}
     often, more = attackset.often(state.get("attack"))
     pick = lambda f: [n for n, s in state["sites"].items() if f(s) and n not in UNTOUCHED]
@@ -458,6 +473,7 @@ def http_conf(state, paused=None):
         "    default 0;",
         *(f"    {x['ip']} 1;" for x in state["auto"]["bans"] if state["auto"]["on"]),
         "}",
+        *badlists.http_lines(state.get("lists"), lists, (lists / badlists.ALL).exists() if listed is None else listed),
         *block_maps(state["blocks"]),
         "map $server_name $mp_mode {",
         "    default log;",
@@ -478,12 +494,13 @@ def http_conf(state, paused=None):
         r'    "~^block\|\|." block;',
         r'    "~^log\|\|." log;',
         "}",
-        'map "$mp_mode|$mp_ip|$mp_auto" $mp_verdict {',
+        'map "$mp_mode|$mp_ip|$mp_auto|$mp_list" $mp_verdict {',
         "    default $mp_seen;",
         r'    "~^out\|" "";',
         r'    "~\|allow\|" "";',
         r'    "~\|deny\|" ip;',
-        r'    "~\|1$" auto;',
+        r'    "~\|1\|" auto;',
+        r'    "~\|1$" list;',
         "}",
         'map $mp_verdict $mp_stop { default 1; "" ""; log ""; }',
         # Not for a visitor of a public address, whatever that request says about itself.
@@ -720,15 +737,18 @@ def keep(state):
         part.unlink(missing_ok=True)
 
 
-def apply(state, always=False, also=None):
+def apply(state, always=False, also=None, listed=None):
     """Write everything, let nginx check it, and load it. "" when done; otherwise the reason, and every file is what it was before. always: load it as well
-    when nothing here changed, for a caller that changed something else. also: {file: text} of public addresses that change in the same step (attack.py)."""
+    when nothing here changed, for a caller that changed something else. also: {file: text} of public addresses that change in the same step (attack.py).
+    listed: a new text for the file with the known bad addresses (waflists.py)."""
     state = {**state, "auto": {**state["auto"], "bans": lasting(state["auto"]["bans"], int(time.time()))}}
     marks = public.attacks(also)
     state["attack"] = attackset.settled(state["attack"], marks)
     main = nginx.NGINX_CONF
     text = main.read_text()
-    new = {DIR / "logs.conf": logs_conf(), DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), DIR / "inside.conf": inside_conf()}
+    # In front of http.conf, which names it: nginx must not find one without the other when the power fails in between.
+    new = {} if listed is None else {DIR / badlists.FOLDER / badlists.ALL: listed}
+    new |= {DIR / "logs.conf": logs_conf(), DIR / "http.conf": http_conf(state, paused_sites(), True if new else None), DIR / "server.conf": server_conf(), DIR / "inside.conf": inside_conf()}
     new[STATE] = json.dumps(state, indent=1)
     if marks or public.attack_file().exists():
         new[public.attack_file()] = attackset.http_conf(state["attack"], marks, formset.KEY.search(new[DIR / "logs.conf"])[1])
@@ -757,7 +777,7 @@ def apply(state, always=False, also=None):
             f.unlink(missing_ok=True)
 
     def back():
-        for f, b in old.items():
+        for f, b in reversed(old.items()):
             if b is None:
                 f.unlink(missing_ok=True)
             elif kept[f].exists():
@@ -840,15 +860,20 @@ def refresh():
         return None
 
 
+def loaded(s):
+    """What nginx knows of the settings that the panel changes by itself."""
+    return list(s["auto"]["bans"]), dict(s["lists"])
+
+
 def change(f, alone=False):
-    """alone: the panel does this by itself. Then nginx only loads something when other addresses are blocked, and nothing at all happens to damaged settings."""
+    """alone: the panel does this by itself. Then nginx only loads something when other addresses are blocked or spared, and nothing at all happens to damaged settings."""
     with locked():
         if alone:
             whole()
         s = load()
-        bans = s["auto"]["bans"]
+        old = loaded(s)
         f(s)
-        why = keep(s) if alone and s["auto"]["bans"] == bans else apply(s)
+        why = keep(s) if alone and loaded(s) == old else apply(s)
     if why:
         die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
 
@@ -937,7 +962,20 @@ def learn(s, now, got):
     ip = home_now(s, now)["ip"]
     if ip:
         s["auto"]["bans"] = [b for b in s["auto"]["bans"] if b["ip"] != ip]
+    spare(s, ip)
     return ip
+
+
+def spare(s, ip=""):
+    """Keep the addresses of the home for the lists of known bad addresses, which never refuse it. Those refuse at any moment, not only right after somebody asked for the
+    address. So the last one that was found counts until there is another one, also when it is old or a VPN hides it now. ip: what was found out just now."""
+    v = s["lists"]
+    if not v["on"]:
+        v["home"] = []
+        return
+    now = {*([ip] if ip else []), *(address(n) for n in here() if not meets(str(n), OWN))}
+    last = [x for x in v["home"] if not any((":" in x) == (":" in y) for y in now) and (":" in x or s["auto"]["home"]["on"])]
+    v["home"] = sorted({*now, *last})
 
 
 def old_home(now):
@@ -985,7 +1023,7 @@ def auto_look(_):
     """`macpanel waf auto look`: ask for the address of the home now, because the owner wants to see it. Before somebody is blocked, auto_ban() asks."""
     whole()
     s, home, opened = load(), {}, False
-    if not STATE.exists() or not s["auto"]["on"] or not s["auto"]["home"]["on"]:
+    if not STATE.exists() or not (s["auto"]["on"] or s["lists"]["on"]) or not s["auto"]["home"]["on"]:
         print("OK: tidak diperiksa, karena blokir otomatis atau pengecualian internet rumah sedang mati")
         return
     got, now = homeip.look(), int(time.time())
@@ -1021,6 +1059,7 @@ def auto_set(a):
             opened, v["bans"] = len(v["bans"]), []
         if a.home and (a.home == "on") != v["home"]["on"]:
             v["home"] = dict(UNASKED) if a.home == "on" else {"on": False, "ip": "", "at": 0, "why": ""}
+            spare(s)
 
     change(f)
     if a.on:

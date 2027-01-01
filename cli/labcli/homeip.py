@@ -1,7 +1,8 @@
 """The IPv4 address that this home has on the internet. A phone at home that opens the public address of a site without Tailscale comes from there, and this Mac
 cannot see that address by itself. For IPv6 it can: waf.here().
 
-Cloudflare is asked, and the question holds nothing else. That happens right before somebody is blocked, or when the owner presses the button: never on a schedule.
+Cloudflare is asked, and the question holds nothing else. That happens right before somebody is blocked, when new lists of known bad addresses are about to be used or have
+refused somebody (waflists.py), or when the owner presses the button: never on a schedule.
 An answer only counts when it came over the connection of the home itself: behind a VPN or an exit node of Tailscale it is the address of somebody else, who could
 then attack without ever being blocked. So whatever is not certain gives no address at all.
 

@@ -47,6 +47,7 @@ REASONS = {
     "publictunnel.py": {"validate", "settle", "apply"},
     "redis.py": {"password_enable", "password_disable", "_rollback"},
     "tailscale.py": {"devices"},
+    "waflists.py": {"failed"},
     "update.py": {"_skip_text", "one", "dry_run_read", "dry_run_diff", "abi_proof", "brew_upgrade", "restart_checked"},
     "warp.py": {"not_serving", "source_name", "_trace_once"},
 }
@@ -82,6 +83,7 @@ TERMINAL_ONLY = {
     "publiccheck.py": {"check"},
     "waf.py": {"status", "try_rules"},
     "wafbody.py": {"status", "found"},
+    "waflists.py": {"status"},
     "worker.py": {"row"},
 }
 # List lines for the terminal in functions that also run jobs (macpanel php list, macpanel app list, macpanel worker list).

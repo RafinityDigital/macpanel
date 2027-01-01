@@ -306,6 +306,21 @@ def test_env_example_is_backed_up(box):
     assert "MacPanel/wwwroot/toko/.env.example" in got, ".env.example is missing: neither in the normal archive nor in the secrets archive"
 
 
+def test_downloaded_lists_of_bad_addresses_stay_out(box):
+    """They are old by the time of a restore. That they are used is a setting, and that one comes along."""
+    d = box.mp / "server/nginx/guard"
+    (d / "lists").mkdir(parents=True)
+    for f in ("guard.json", "lists/all.conf", "lists/spamhaus.txt", "lists/status.json"):
+        (d / f).write_text("{}")
+    (box.mp / "wwwroot/toko/lists").mkdir(parents=True)
+    (box.mp / "wwwroot/toko/lists/all.conf").write_text("milik situs")
+    r = box.run()
+    assert r.returncode == 0, r.stdout + r.stderr
+    with tarfile.open(box.staging / box.names()[-1] / "developer.tar.gz") as tf:
+        names = [n for n in tf.getnames() if "guard" in n or "lists" in n]
+    assert "MacPanel/server/nginx/guard/guard.json" in names and not [n for n in names if "guard/lists" in n] and "MacPanel/wwwroot/toko/lists/all.conf" in names
+
+
 def test_deep_env_files_reach_the_encrypted_archive(box):
     """Monorepo: apps/api/.env is excluded from the normal archive, so it must be in the secrets archive."""
     deep = box.mp / "wwwroot/mono/apps/api"

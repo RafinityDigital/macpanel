@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from labcli import backuploc, dbver, deploy, nginxlinks, restoredb, waf, worker
+from labcli import backuploc, dbver, deploy, nginxlinks, restoredb, waf, waflists, worker
 from labcli import restoreplan as P
 from labcli import restorerun as R
 from labcli.setup import SetupError
@@ -536,3 +536,22 @@ def test_what_was_chosen_for_the_forms_comes_back(monkeypatch):
     monkeypatch.setattr(waf, "forms_before", full)
     status, notes = REAL_DOMAIN(r, site)
     assert status == "ok" and "Atur lagi di tab Publik" in notes[0], "the site itself is back"
+
+
+def test_the_lists_of_bad_addresses_are_on_again_with_the_first_site(monkeypatch):
+    left = [True, False]
+    monkeypatch.setattr(waflists, "before", lambda text: left.pop(0))
+    monkeypatch.setattr(R.Restore, "restore_conf", lambda self, s: "")
+    monkeypatch.setattr(R, "nginx_test", lambda: subprocess.CompletedProcess([], 0, "", ""))
+    r = R.Restore.__new__(R.Restore)
+    r.st, r.held, r.raw = {}, None, {"guard": "{}", "auth": {}}
+    site = dict(name="toko", kind="proxy", folder="toko", root="", port=3000, php=None, wildcard=False, enabled=True, auth=False)
+    assert REAL_DOMAIN(r, site) == ("ok", ["daftar alamat jahat menyala lagi seperti di backup; panel mengunduh isinya sendiri"])
+    assert REAL_DOMAIN(r, site) == ("ok", [])
+
+    def full(text):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(waflists, "before", full)
+    status, notes = REAL_DOMAIN(r, site)
+    assert status == "ok" and "Nyalakan di halaman WAF" in notes[0], "the site itself is back"

@@ -236,6 +236,7 @@ def settings():
                 {"ip": "2001:db8:1:2::/64", "at": 1798131600, "until": 1798218000, "again": False, "why": "secret", "sites": ["blog"]},
             ],
         },
+        "lists": {"on": True, "sources": ["spamhaus", "cins"], "home": ["203.0.113.9", "2001:db8:1:3::/64"]},
         "damaged": "",
     }
 
@@ -260,7 +261,9 @@ def leaves(v, path=()):
 
 def named(s):
     """Lists by their own name, so that an entry that is gone does not move the others."""
-    return {**s, "ips": {x["ip"]: x for x in s["ips"]}, "blocks": {x["value"]: x for x in s["blocks"]}, "auto": {**s["auto"], "bans": {x["ip"]: x for x in s["auto"]["bans"]}}}
+    lists = {**s["lists"], **{k: dict.fromkeys(s["lists"][k], True) for k in ("sources", "home")}}
+    bans = {**s["auto"], "bans": {x["ip"]: x for x in s["auto"]["bans"]}}
+    return {**s, "ips": {x["ip"]: x for x in s["ips"]}, "blocks": {x["value"]: x for x in s["blocks"]}, "auto": bans, "lists": lists}
 
 
 NAMES = {"ips": ["203.0.113.7", "198.51.100.0/24"], "blocks": ["ID", "AhrefsBot"]}
@@ -302,6 +305,10 @@ def test_a_value_of_the_wrong_kind_costs_only_itself(ng, capsys, path):
         if path[:2] == ("auto", "bans") and len(path) > 2:
             spot = ("auto", "bans", BANS[path[2]], *path[3:])
             spot = spot[:3] if path[3:4] in (("ip",), ("at",), ("until",)) else spot  # where and why is only for people to read
+        if path[:1] == ("lists",) and len(path) > 2:
+            spot = (*path[:2], good["lists"][path[1]][path[2]])
+        elif path == ("lists", "sources"):
+            spot = ("lists",)  # without a source there is nothing to use, and another one is not chosen for the owner
         have = leaves(named(s))
         for p, x in without_place(named(good), spot).items():
             assert p == ("damaged",) or have.get(p) == x, f"{path} = {bad!r}: {p} was lost"
@@ -330,6 +337,21 @@ def test_a_block_with_a_wrong_part_is_no_block(ng, capsys, bad):
     waf.DIR.mkdir()
     waf.STATE.write_text(json.dumps({"blocks": [{"kind": "ua", "value": "AhrefsBot", "act": "deny"} | bad, {"kind": "path", "value": "/admin"}]}))
     assert [x["value"] for x in waf.load()["blocks"]] == ["/admin"] and told(capsys)
+
+
+@pytest.mark.parametrize("home", ["0.0.0.0/0", "203.0.113.0/24", "2001:db8::/48", "127.0.0.1", "203.0.113.7; }", "203.0.113.07"])
+def test_a_home_that_cannot_be_one_opens_nothing(ng, capsys, home):
+    """An address here is let in past every list of known bad addresses."""
+    waf.DIR.mkdir()
+    waf.STATE.write_text(json.dumps({"lists": {"on": True, "sources": ["cins"], "home": [home, "203.0.113.9"]}}))
+    assert waf.load()["lists"] == {"on": True, "sources": ["cins"], "home": ["203.0.113.9"]} and told(capsys)
+
+
+@pytest.mark.parametrize("sources", [[], ["lain"], "spamhaus", None, [["spamhaus"]]])
+def test_without_a_usable_source_the_lists_are_off(ng, sources):
+    waf.DIR.mkdir()
+    waf.STATE.write_text(json.dumps({"lists": {"on": True, "sources": sources}}))
+    assert waf.load()["lists"] == {"on": False, "sources": ["spamhaus"], "home": []}
 
 
 def test_a_file_that_is_nested_too_deep_is_damaged_too(ng, capsys):

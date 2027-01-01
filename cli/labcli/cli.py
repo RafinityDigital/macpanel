@@ -94,6 +94,7 @@ from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
 from labcli.waf import KINDS, LIMITS, MODES, RATES, public_auth, public_https, waf_cmd
 from labcli.wafbody import body_cmd
+from labcli.waflists import lists_cmd
 from labcli.warp import warp_cmd
 from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
@@ -512,6 +513,16 @@ def reg_sys(top):
     q.add_argument("--since", type=int, default=0, metavar="WAKTU", help="hanya yang sejak waktu ini, dalam detik Unix")
     bo.add_parser("_heal")
     bo.add_parser("_serve")
+    li = wf.add_parser("lists", help="daftar alamat jahat: tolak jaringan yang dikenal dipakai penyerang; dicocokkan di Mac ini")
+    li.set_defaults(act="lists")
+    li = li.add_subparsers(dest="do", required=True)
+    li.add_parser("status").add_argument("--json", action="store_true")
+    q = li.add_parser("set", help="nyalakan, matikan, atau pilih sumbernya")
+    q.add_argument("--on", action="store_true", default=None, help="unduh lalu langsung blokir; dengan ini Anda menyetujui syarat sumbernya")
+    q.add_argument("--off", action="store_false", dest="on", help="lepas semuanya dan hapus unduhannya")
+    q.add_argument("--sources", metavar="SUMBER", help="spamhaus (Spamhaus DROP), cins (CINS Army), atau keduanya dipisah koma; bawaannya spamhaus")
+    q = li.add_parser("update", help="unduh sekarang; tiap sumber paling cepat sekali dalam satu jam")
+    q.add_argument("--due", action="store_true", help="hanya bila sudah waktunya, sekali sehari; dipanggil panel")
     q = wf.add_parser("test", help="kirim contoh serangan yang tidak berbahaya ke nginx di Mac ini; tidak pernah sampai ke aplikasinya")
     q.add_argument("name")
     q.add_argument("--json", action="store_true")
@@ -1166,7 +1177,7 @@ HANDLERS = {
     "php": lambda a: php_default(a) if a.act in ("default", "which", "status", "shims") else php(a),
     "runtime": runtime,
     "nginx": nginx,
-    "waf": lambda a: body_cmd(a) if a.act == "body" else waf_cmd(a),
+    "waf": lambda a: body_cmd(a) if a.act == "body" else lists_cmd(a) if a.act == "lists" else waf_cmd(a),
     "pages": pages_cmd,
     "apache": apache,
     "public": lambda a: {"https": public_https, "auth": public_auth, "emergency": emergency, "check": public_check, "attack": attack}.get(a.act, public)(a),
