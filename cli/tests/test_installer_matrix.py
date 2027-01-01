@@ -88,7 +88,7 @@ def test_install_stopped_halfway_leaves_nothing(box, sig):
     before = state(box)
     box.flag("composer-slow")
     p = box.start("appinstall", "laravel", "toko")
-    box.wait_call("php ")
+    box.wait_call("composer-slow")
     assert dbs(box) == ["mariadb/toko"]
     os.killpg(p.pid, sig)
     out, _ = p.communicate(timeout=60)
@@ -541,7 +541,7 @@ def test_two_deploys_of_one_site_never_overlap(box):
     box.calls(clear=True)
     box.flag("migrate-slow")
     p = box.start("deploy", "run", "toko", "artisan_migrate")
-    box.wait_call("php artisan migrate")
+    box.wait_call("migrate-slow")
     box.ok("deploy", "run", "toko2", "dump_autoload")
     assert "deploy lain" in box.bad("deploy", "run", "toko", "dump_autoload")
     os.killpg(p.pid, signal.SIGKILL)  # sudden death: the lock releases itself

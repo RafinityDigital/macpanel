@@ -20,7 +20,15 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SANDBOX = "/usr/bin/sandbox-exec"
 
-HEAD = '#!/bin/bash\necho "$(basename "$0") $*" >> "$STUB/calls"\n'
+# stall NAME: with the flag NAME, stand still until somebody stops it, and say so in `calls`. Not `sleep`: bash loses a signal that arrives just before it starts a
+# program, and the sleep then ran to its end, longer than macpanel waits for a step that is stopped. Perl writes the line itself, so after that the signal counts.
+HEAD = r"""#!/bin/bash
+echo "$(basename "$0") $*" >> "$STUB/calls"
+stall() {
+  [ -f "$STUB/$1" ] || return 0
+  exec /usr/bin/perl -e 'open my $f, ">>", $ARGV[0] or die; print $f "$ARGV[1]\n"; close $f; sleep 30' "$STUB/calls" "$1"
+}
+"""
 HOSTKEY = "QUFBQSBrdW5jaSBob3N0IHRpcnVhbiB1bnR1ayB0ZXM="  # not a real key; just valid base64
 NGINX = r"""if [ "$1" = -s ]; then [ ! -f "$STUB/reload-fail" ]; exit; fi
 [ -f "$STUB/nginx-t-fail" ] && { echo "nginx: [emerg] gagal sengaja" >&2; exit 1; }
@@ -32,8 +40,8 @@ for f in "$MACPANEL_HOME"/server/nginx/sites/*.conf "$MACPANEL_HOME"/server/ngin
   done
 done
 echo "nginx: configuration file test is successful" >&2"""
-MKCERT = r"""[ -f "$STUB/mkcert-slow" ] && sleep 20
-[ -f "$STUB/mkcert-stubborn" ] && { trap '' INT TERM; sleep 1.5; }
+MKCERT = r"""stall mkcert-slow
+[ -f "$STUB/mkcert-stubborn" ] && { trap '' INT TERM; echo mkcert-stubborn >> "$STUB/calls"; sleep 1.5; }
 [ -f "$STUB/mkcert-fail" ] && { echo "ERROR: mkcert gagal sengaja" >&2; exit 1; }
 pem="$2"; key="$4"; shift 4
 echo "cert:$*" > "$pem"; echo key > "$key"
@@ -48,12 +56,12 @@ startup() {  # ekstensi rusak: PHP mencetak peringatannya ke stdout kecuali disp
 }
 case "$*" in
   *"create-project"*) d="$4"; mkdir -p "$d/public"; echo "<?php" > "$d/artisan"; echo "<?php" > "$d/public/index.php"
-    [ -f "$STUB/composer-slow" ] && sleep 20
+    stall composer-slow
     [ -f "$STUB/composer-fail" ] && { echo "curl error 28 (sengaja)" >&2; exit 1; }
     [ -f "$STUB/composer-noenv" ] && exit 0
     printf 'APP_URL=http://localhost\nDB_CONNECTION=sqlite\n# DB_HOST=127.0.0.1\n# DB_DATABASE=laravel\n' > "$d/.env"; echo '{}' > "$d/composer.json";;
   "artisan migrate:status"*) [ -f vendor/migrated ] || { echo "Migration table not found." >&2; exit 1; }; echo "  0001_users ........ [1] Ran";;
-  "artisan migrate"*) [ -f "$STUB/migrate-slow" ] && sleep 20
+  "artisan migrate"*) stall migrate-slow
     [ -f "$STUB/migrate-fail" ] && { echo "SQLSTATE[HY000] (sengaja)" >&2; exit 1; }; [ -d vendor ] && touch vendor/migrated; echo "migrated";;
   *"/composer install"*) [ -f "$STUB/composer-fail" ] && { echo "curl error 28 (sengaja)" >&2; exit 1; }; mkdir -p vendor; echo "<?php" > vendor/autoload.php;;
   "artisan key:generate"*) sed -i '' 's/^APP_KEY=.*/APP_KEY=base64:kunci-tiruan/' .env; echo "Application key set successfully.";;
@@ -151,7 +159,7 @@ EOF
 # Fake SSH server: refuses when the deploy key is not in its arguments, then runs git-upload-pack on the $STUB/repos folder.
 SSH = r"""[ -f "$STUB/ssh-deny" ] && { echo "git@git.contoh.example: Permission denied (publickey)." >&2; exit 255; }
 [ -f "$STUB/ssh-changed" ] && { echo "Host key verification failed." >&2; exit 255; }
-[ -f "$STUB/ssh-slow" ] && sleep 30
+stall ssh-slow
 case "$*" in *"/.config/macminiops/deploy/"*) ;; *) echo "kunci lain dipakai" >&2; exit 255;; esac
 for last in "$@"; do :; done
 cd "$STUB/repos" && eval "/usr/bin/git upload-pack ${last#git-upload-pack }" """

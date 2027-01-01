@@ -185,7 +185,7 @@ def test_clone_stopped_halfway_leaves_nothing(box):
     before = state(box)
     box.flag("mkcert-slow")
     p = box.start("site", "clone", "toko", HTTPS + "tim/toko.git")
-    box.wait_call("mkcert")
+    box.wait_call("mkcert-slow")
     os.killpg(p.pid, signal.SIGTERM)
     out, _ = p.communicate(timeout=60)
     assert p.returncode != 0 and "dibersihkan" in out, out
@@ -200,7 +200,7 @@ def test_a_stopped_command_waits_for_the_script_that_is_still_cleaning_up(box, a
     before = look()
     box.flag("mkcert-stubborn")
     p = box.start("site", *args)
-    box.wait_call("mkcert")
+    box.wait_call("mkcert-stubborn")
     os.killpg(p.pid, sig)
     p.communicate(timeout=60)
     with contextlib.suppress(ProcessLookupError):

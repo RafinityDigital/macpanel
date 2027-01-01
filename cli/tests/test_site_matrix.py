@@ -119,7 +119,7 @@ def test_add_stopped_halfway_leaves_nothing(box, sig):
     before = box.tree(box.sites, box.certs, box.vhosts)
     box.flag("mkcert-slow")
     p = box.start("site", "add", *args)
-    box.wait_call("mkcert")
+    box.wait_call("mkcert-slow")
     assert (box.vhosts / "toko.conf").exists(), "something must already be written when it is stopped"
     os.killpg(p.pid, sig)
     p.communicate(timeout=30)
