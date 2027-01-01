@@ -115,19 +115,17 @@ func TestVersionsInLog(t *testing.T) {
 	if got := read(line("v1.0.0", "12-28 09:00") + bad + line("v0.9.0", "12-28 08:00") + line("v1.1.0", "12-28 11:00")); got != "v1.0.0 63f017b 12-28 09:00\nv1.1.0 63f017b 12-28 11:00\n" {
 		t.Errorf("a damaged log: %q", got)
 	}
-	start := time.Now()
-	huge := line("v1.0.0", "12-28 09:00") + strings.Repeat("y", 8<<20) + "\n" + line("v1.1.0", "12-28 11:00")
-	if got := read(huge); got != "v1.1.0 63f017b 12-28 11:00\n" {
-		t.Errorf("a huge log, of which only the end is read: %q", got)
-	}
-	var b strings.Builder
-	for i := range 40_000 {
-		b.WriteString(line(fmt.Sprintf("v1.%d.%d", i/1000, i%1000), "12-28 11:00"))
-	}
-	if n := strings.Count(read(b.String()), "\n"); n != logRows {
-		t.Errorf("%d rows", n)
-	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("took %s", d)
-	}
+	cheap(t, "a huge log", 5*time.Second, func() {
+		huge := line("v1.0.0", "12-28 09:00") + strings.Repeat("y", 8<<20) + "\n" + line("v1.1.0", "12-28 11:00")
+		if got := read(huge); got != "v1.1.0 63f017b 12-28 11:00\n" {
+			t.Errorf("a huge log, of which only the end is read: %q", got)
+		}
+		var b strings.Builder
+		for i := range 40_000 {
+			b.WriteString(line(fmt.Sprintf("v1.%d.%d", i/1000, i%1000), "12-28 11:00"))
+		}
+		if n := strings.Count(read(b.String()), "\n"); n != logRows {
+			t.Errorf("%d rows", n)
+		}
+	})
 }

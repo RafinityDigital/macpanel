@@ -13,8 +13,8 @@ func TestBackupInfoTimedDoesNotBlock(t *testing.T) {
 	h := core.Local[bkHolder](a, "backup-info")
 	h.running = true // the previous read is still held up by the disk
 	start := time.Now()
-	v, unknown := backupInfoTimed(a, 50*time.Millisecond)
-	if time.Since(start) > 40*time.Millisecond {
+	v, unknown := backupInfoTimed(a, time.Minute)
+	if time.Since(start) > 30*time.Second { // far from the minute, and far from what a busy machine needs for nothing
 		t.Fatalf("must not wait while another read is still running")
 	}
 	if v != nil || !unknown {

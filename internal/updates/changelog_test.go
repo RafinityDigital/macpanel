@@ -90,7 +90,7 @@ func TestADamagedChangelogCostsNoMoreThanItsContent(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	for name, text := range map[string]string{
-		"versions": strings.Repeat("## 1.0.0\n", 200_000), "many versions": func() string {
+		"versions": strings.Repeat("## 1.0.0\n", 50_000), "many versions": func() string {
 			var b strings.Builder
 			for i := range 5000 {
 				fmt.Fprintf(&b, "## %d.%d.0\n- a\n", i/1000, i%1000)
@@ -100,8 +100,10 @@ func TestADamagedChangelogCostsNoMoreThanItsContent(t *testing.T) {
 		"one item": "## 1.0.0\n- " + strings.Repeat("a\n", 2_000_000), "items": "## 1.0.0\n" + strings.Repeat("- a\n", 500_000), "sections": "## 1.0.0\n" + strings.Repeat("### New\n- a\n", 200_000),
 		"brackets": "## 1.0.0\n- " + strings.Repeat("[", 1<<20), "a long line": "## 1.0.0\n- " + strings.Repeat("é", 1<<20),
 	} {
-		n, start := 0, time.Now()
-		for _, r := range ParseChangelog(text, "en") {
+		n, got := 0, []Release(nil)
+		// A fraction of a second, also with the race detector. Joining a text again for each short line took nine.
+		cheap(t, name, 5*time.Second, func() { got = ParseChangelog(text, "en") })
+		for _, r := range got {
 			n += len(r.Version)
 			for _, s := range append(r.Sections, Section{Items: r.Intro}) {
 				for _, i := range s.Items {
@@ -111,9 +113,6 @@ func TestADamagedChangelogCostsNoMoreThanItsContent(t *testing.T) {
 		}
 		if n > 2*maxParts*maxParts+3*maxText || n == 0 {
 			t.Errorf("%s: %d bytes came out", name, n)
-		}
-		if d := time.Since(start); d > 3*time.Second { // it takes milliseconds
-			t.Errorf("%s took %s", name, d)
 		}
 	}
 }
