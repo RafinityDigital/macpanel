@@ -7,7 +7,7 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 ### Baru
 - **Isi formulir yang dikirim ke alamat publik sekarang diperiksa**, dengan aturan OWASP Core Rule Set. Awalnya yang mirip serangan hanya dicatat. Pilih **Blokir** per situs di tab **Publik**; sebelumnya panel menunjukkan apa saja yang akan ditolak. Isi yang dikirim pengunjung tidak pernah dicatat. Yang lebih besar dari 128 KB dan isi berkas unggahan diteruskan tanpa diperiksa, dan situs tetap terbuka bila pemeriksanya mati.
 - Kartu yang sama menampilkan temuannya per halaman dan kolom. **Izinkan** di sebuah temuan menghentikan pemeriksaan itu untuk kolom tersebut saja, misalnya untuk editor yang mengirim HTML.
-- **Alamat yang menyerang lewat formulir ikut diblokir otomatis**, yaitu bila mengirim 10 macam temuan dalam 90 detik. Yang dihitung macam temuannya, bukan jumlah kirimannya, dan temuan di teks panjang tidak dihitung, supaya orang yang menulis artikel tidak ikut diblokir.
+- **Alamat yang menyerang lewat formulir ikut diblokir otomatis**, yaitu sesudah 10 kiriman dalam 90 detik yang masing-masing membawa macam temuan baru. Mengulang temuan yang sama tidak dihitung, begitu juga temuan di teks panjang, supaya orang yang menulis artikel tidak ikut diblokir.
 - Peringatan baru bila pemeriksa isi formulir berhenti dan tidak bisa dinyalakan lagi. Pemeriksanya hanya berjalan selama ada situs yang terbuka ke internet, dan memakai sekitar 50 MB memori.
 - Di Terminal: `macpanel waf body`.
 

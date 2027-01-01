@@ -7,7 +7,7 @@ What changed for people who use the panel, newest version first.
 ### New
 - **What visitors send in forms at a public address is now checked**, with the rules of the OWASP Core Rule Set. At first, what looks like an attack is only logged. Choose **Block** for each site in the **Public** tab; the panel shows beforehand what would be refused. What visitors send is never logged. Anything larger than 128 KB and the contents of uploaded files pass without a check, and a site stays open when the program that checks is down.
 - The same card lists what was found, by page and field. **Allow** next to a finding stops that check for this field only, for example for an editor that sends HTML.
-- **An address that attacks through forms is blocked automatically too**, when it sends 10 different findings in 90 seconds. What counts is how many different findings there are, not how many requests, and findings in long texts do not count, so that somebody who writes an article is not blocked.
+- **An address that attacks through forms is blocked automatically too**, after 10 requests in 90 seconds that each bring a new kind of finding. Repeating the same finding does not count, and neither do findings in long texts, so that somebody who writes an article is not blocked.
 - A new alert when the program that checks forms has stopped and cannot be started again. It only runs while a site is open to the internet, and uses about 50 MB of memory.
 - In Terminal: `macpanel waf body`.
 

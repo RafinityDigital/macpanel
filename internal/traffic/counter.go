@@ -36,8 +36,8 @@ const (
 	maxShown     = 20       // signs in the history
 	maxFormRules = 100
 
-	// Forms alone block an address when it sends this many different findings, all of them in short values, in so short a time. An editor that saves an article full
-	// of code by itself, a forum with code in every answer, and an import of such articles get to less than half of it; TestCountARecord measures that again.
+	// Forms alone block an address after this many signs, so this many requests that each met a rule for the first time, in so short a time. An editor that saves an
+	// article full of code by itself, a forum with code in every answer, and an import of such articles get to less than half of it; TestCountARecord measures that again.
 	formBurst  = 10
 	formWindow = 90 // seconds
 )

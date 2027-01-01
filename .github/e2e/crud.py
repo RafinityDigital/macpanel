@@ -603,25 +603,28 @@ def forms(session, port):
 
     tries = [waf.SAMPLES[k][0] for k in ("sqli", "xss", "traversal", "code")]
 
-    def send(text, ip="203.0.113.60"):
+    def ask(method, path, ip, body=None):
         c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
         try:
-            head = {"Host": "shown.example.com", "CF-Connecting-IP": ip, "X-Forwarded-Proto": "https", "Content-Type": "application/x-www-form-urlencoded"}
-            c.request("POST", "/", f"message={text}", head)
+            head = {"Host": "shown.example.com", "CF-Connecting-IP": ip, "X-Forwarded-Proto": "https"}
+            c.request(method, path, body, head | ({"Content-Type": "application/x-www-form-urlencoded"} if body else {}))
             return c.getresponse().status
         finally:
             c.close()
 
+    send = lambda text, ip="203.0.113.60": ask("POST", "/", ip, f"message={text}")  # noqa: E731
+
     state = lambda: session.must("GET", "/api/sites/shown/waf/body")  # noqa: E731
-    seen = lambda: [(g["page"], g["field"], g["kind"], g["result"]) for g in state()["found"]]  # noqa: E731
+    # Only of this form: `guarded` opens the site by its IP address, which is on the list as well.
+    seen = lambda: [g for g in state()["found"] if (g["page"], g["field"]) == ("/", "message")]  # noqa: E731
     first = state()
     check(first["running"] and first["site"]["mode"] == "log" and first["site"]["public"], "the program that looks at forms runs as soon as a site is open, and only notes")
     check(send("hello") == 405 and send(tries[0]) == 405, "every request reaches the site, which is a page without forms")
-    wait_for(lambda: seen() == [("/", "message", "sqli", "would")], "what looks like an attack is on the list, and nothing else")
+    wait_for(lambda: [(g["kind"], g["result"], g["n"]) for g in seen()] == [("sqli", "would", 1)], "what looks like an attack is on the list, and the other request is not")
     session.must("POST", "/api/sites/shown/waf/body", {"mode": "block"})
     check(send(tries[0]) == 403 and send("hello") == 405, "then it is refused, and nothing else is")
 
-    rules = state()["found"][0]["rules"]
+    rules = seen()[0]["rules"]
     entry = [{"rule": r, "page": "/", "field": "message"} for r in rules]
     for x in entry:
         session.must("POST", "/api/sites/shown/waf/body/allow", x)
@@ -636,14 +639,20 @@ def forms(session, port):
     wait_for(lambda: send(tries[0]) == 403, "and the program comes back by itself", 60)
 
     bans = lambda: [b["ip"] for b in session.must("GET", "/api/waf")["auto"]["bans"]]  # noqa: E731
+    session.must("POST", "/api/sites/shown/waf/body", {"mode": "log"})
+    session.must("POST", "/api/waf/auto", {"limit": 10})
+    for i in range(6):
+        ask("GET", f"/old{i}/.env", "203.0.113.61")
     for t in tries:
         send(t, "203.0.113.61")
-    wait_for(lambda: "203.0.113.61" in bans(), "whoever tries one thing after the other in a form is blocked", 60)
+    wait_for(lambda: "203.0.113.61" in bans(), "what somebody tries in a form counts for the automatic blocking, also while it is only noted", 60)
     [ban] = [e for e in session.must("GET", "/api/waf/events?days=1")["events"] if e["ip"] == "203.0.113.61"]
-    check(ban["why"] == "form" and {s["field"] for s in ban["signs"]} == {"message"}, "the history names the form and the field")
+    fields = [s.get("field") for s in ban["signs"] if s["what"] == "form"]
+    check(ban["n"] == 10 and fields == ["message"] * 4, f"without the four forms it would not have been enough, and the history names the field ({ban['n']}, {fields})")
     check(send("hello", "203.0.113.61") == 403 and send("hello", "203.0.113.62") == 405, "that address gets nothing any more, the others do")
     session.must("POST", "/api/waf/auto/release", {"ip": "203.0.113.61", "then": ""})
     wait_for(lambda: send("hello", "203.0.113.61") == 405, "a mistake can be undone")
+    session.must("POST", "/api/waf/auto", {"limit": 20})
 
 
 def public(session, api, password):

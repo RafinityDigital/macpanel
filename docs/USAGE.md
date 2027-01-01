@@ -1503,8 +1503,8 @@ Alamat yang menyerang situs publik diblokir sendiri selama 1 jam, atau 24 jam bi
 - **Batasnya** 20 tanda serangan dalam 5 menit. Pilih 10 bila ingin lebih ketat, atau 50 bila lebih longgar.
 - **Yang dihitung**: serangan yang dikenali aturan, isi formulir yang mirip serangan, login yang gagal, dan halaman yang tidak ada atau yang Anda tutup. Halaman yang sama dihitung sekali, kecuali login. Gambar dan berkas gaya yang hilang tidak dihitung, begitu juga mesin pencari yang membuka halaman lama.
 - **Isi formulir** dihitung dalam pilihan **Catat saja** dan **Blokir**. Supaya orang yang menulis artikel tidak ikut diblokir:
-  - Yang dihitung adalah macam temuannya, bukan jumlah kirimannya. Orang yang menulis mengulang temuan yang sama, sedangkan alat serang terus mencoba yang lain.
-  - Alamat diblokir bila mengirim 10 macam temuan dalam 90 detik, apa pun batas yang dipilih. Bila ada tanda lain, formulir mengisi paling banyak setengah dari batas.
+  - Yang dihitung adalah kiriman dengan macam temuan baru, yaitu yang belum dikirim alamat itu dalam 5 menit terakhir. Orang yang menulis mengulang temuan yang sama, sedangkan alat serang terus mencoba yang lain.
+  - Alamat diblokir sesudah 10 kiriman seperti itu dalam 90 detik, apa pun batas yang dipilih. Bila ada tanda lain, formulir mengisi paling banyak setengah dari batas.
   - Temuan di isian yang lebih panjang dari 100 huruf tidak dihitung, karena alat serang mengirim isian pendek. Dalam pilihan **Blokir** kirimannya tetap ditolak.
   - Yang sudah Anda izinkan tidak dihitung.
   - Temuan yang sama dari sedikitnya 3 pengunjung pada 2 hari yang berbeda, yang tidak melakukan hal mencurigakan lain, ditandai **Kemungkinan isi biasa** dan tidak dihitung lagi. Tanda ini tidak membuka apa pun: kirimannya tetap dicatat, dan tetap ditolak dalam pilihan **Blokir** sampai Anda mengizinkannya.

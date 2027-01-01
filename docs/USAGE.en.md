@@ -1503,8 +1503,8 @@ An address that attacks a public site is blocked for 1 hour, or for 24 hours if 
 - **The limit** is 20 signs of an attack in 5 minutes. Choose 10 to be stricter, or 50 to be looser.
 - **What counts**: attacks that the rules recognize, form contents that look like an attack, failed sign-ins, and pages that do not exist or that you closed. The same page counts once, except for a sign-in. Missing images and style files do not count, and neither do search engines that open old pages.
 - **Form contents** count in **Log only** and in **Block**. So that somebody who writes an article is not blocked:
-  - What counts is how many different findings there are, not how many requests. Somebody who writes repeats the same findings, while an attack tool keeps trying something else.
-  - An address is blocked when it sends 10 different findings in 90 seconds, whatever limit is chosen. Next to other signs, forms make up at most half of the limit.
+  - What counts is a request with a new kind of finding: one that this address did not send in the last 5 minutes. Somebody who writes repeats the same findings, while an attack tool keeps trying something else.
+  - An address is blocked after 10 such requests in 90 seconds, whatever limit is chosen. Next to other signs, forms make up at most half of the limit.
   - Findings in input of more than 100 characters do not count, because attack tools send short input. In **Block** the request is still refused.
   - What you allowed does not count.
   - The same finding from at least 3 visitors on 2 different days, who did nothing else that is suspicious, is marked **Probably ordinary** and no longer counts. This mark opens nothing: the input is still logged, and still refused in **Block** until you allow it.
