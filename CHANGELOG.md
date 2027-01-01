@@ -15,6 +15,7 @@ What changed for people who use the panel, newest version first.
 - **The log of the visits no longer keeps passwords and keys that stand in an address.** Values such as `token`, `password`, `key`, and `code` are written as `***`, and so is a one-time key in `/reset-password/...`. This holds for new lines; old ones go away with the time that logs are kept. The error log of nginx cannot be changed this way.
 
 ### Fixed
+- **A new limit for the automatic blocking did not hold at once for visitors who were counted already.** Right after the limit was raised, or after the panel was started again, somebody could still be blocked at 20 although you chose 50. After it was lowered, an attacker was only blocked at the next try. This has been so since 1.14.0.
 - The mark for **Not recorded** in the **Uptime** card looked like a stray line. It is now a pale column as high as the others.
 
 ## 1.15.0 (31 December 2026)

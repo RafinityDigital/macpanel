@@ -384,11 +384,30 @@ func (c *counter) ignore(key string, now int64) {
 	c.hush[key] = now + hushFor
 }
 
+// judge sets the limit. Lines of the log were counted by the one from before, so everybody is looked at again. Call it with mu held.
+func (c *counter) judge(limit int, now int64) {
+	if limit == c.limit {
+		return
+	}
+	c.limit = limit
+	c.due = slices.DeleteFunc(c.due, func(s *suspect) bool {
+		s.due = c.full(s)
+		return !s.due
+	})
+	for el := c.order.Front(); el != nil; el = el.Next() {
+		if s := el.Value.(*suspect); !s.due {
+			if c.trim(s, now-signWindow); c.full(s) {
+				c.promote(s)
+			}
+		}
+	}
+}
+
 // tidy sets the limit and lets go of whoever has been quiet.
 func (c *counter) tidy(limit int, now int64) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.limit = limit
+	c.judge(limit, now)
 	for el := c.order.Front(); el != nil; {
 		s, next := el.Value.(*suspect), el.Next()
 		if n := len(s.signs); n > 0 && s.signs[n-1].T > now-signWindow {

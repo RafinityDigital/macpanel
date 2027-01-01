@@ -319,6 +319,38 @@ func TestTheSwitchOpensEverythingAndTheLimitIsUsed(t *testing.T) {
 	}
 }
 
+// The log is read before the settings are. Whoever was counted by the limit from before has to be judged again, or somebody is blocked by a number that the owner did
+// not choose: after every change, and each time the panel starts.
+func TestWhoIsCountedAlreadyIsJudgedByTheNewLimit(t *testing.T) {
+	e := newGuard(t)
+	e.put("nginx/guard/guard.json", `{"auto":{"on":true,"limit":50,"bans":[]}}`)
+	limit := func(n int) {
+		t.Helper()
+		e.move(10)
+		if code, body := e.post("/api/waf/auto", fmt.Sprintf(`{"limit":%d}`, n)); code != 200 {
+			t.Fatalf("%d %s", code, body)
+		}
+	}
+	want := func(list, why string) {
+		t.Helper()
+		e.round()
+		if got := fmt.Sprint(e.bans()); got != "["+list+"]" {
+			t.Fatalf("%s: %s", why, got)
+		}
+	}
+	e.attack("203.0.113.7", 30)
+	want("", "the panel just started, and 30 signs are fewer than 50")
+	limit(20)
+	want("203.0.113.7", "a lower limit holds at once, without another request")
+	limit(10)
+	want("203.0.113.7", "still")
+	e.attack("203.0.113.8", 15)
+	limit(50)
+	want("203.0.113.7", "a higher limit holds for what came before it too")
+	e.attack("203.0.113.8", 50)
+	want("203.0.113.7 203.0.113.8", "and who gets there is blocked")
+}
+
 // A refusal of nginx must neither lose anybody nor cause a command every ten seconds.
 func TestABlockThatCannotBeMadeWaitsAndIsReported(t *testing.T) {
 	e := newGuard(t)

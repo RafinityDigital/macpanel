@@ -44,6 +44,31 @@ func counterOf(limit int) *counter {
 	return c
 }
 
+// The log of the visits and what was found in forms are read by two loops, in any order, and a new limit may come after both.
+func TestTheOrderOfReadingDoesNotMatter(t *testing.T) {
+	const ip = "203.0.113.7"
+	forms := func(c *counter) {
+		for i := range 4 {
+			c.form(sent(ip, "/", testNow, met("message", "sqli", 942100+i)...), nil, testNow, nobody)
+		}
+	}
+	visits := func(c *counter) {
+		for i := range 6 {
+			c.test("toko.public.invalid", ip, fmt.Sprintf("/old%d/.env", i), testNow)
+		}
+	}
+	limit := func(c *counter) { c.tidy(10, testNow) }
+	for i, steps := range [][]func(*counter){{forms, visits, limit}, {visits, forms, limit}, {visits, limit, forms}, {forms, limit, visits}, {limit, forms, visits}} {
+		c := counterOf(20)
+		for _, f := range steps {
+			f(c)
+		}
+		if over(c) != ip || c.signsOf(ip) != 10 {
+			t.Errorf("order %d: %q, %d signs", i, over(c), c.signsOf(ip))
+		}
+	}
+}
+
 func TestWhichFormIsASign(t *testing.T) {
 	const ip, page = "203.0.113.7", "/tulisan/simpan"
 	xss := met("isi", "xss", 941100)

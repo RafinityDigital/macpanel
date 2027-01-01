@@ -137,6 +137,31 @@ func TestOnlyTheLastFiveMinutesCount(t *testing.T) {
 	}
 }
 
+func TestANewLimitOnlyLooksAtTheLastFiveMinutes(t *testing.T) {
+	c := newCounter()
+	for i := range 12 {
+		c.test("toko.public.invalid", "203.0.113.7", fmt.Sprint("/.env?", i), testNow-int64(i%2)*200) // six now, six before
+	}
+	if c.tidy(10, testNow+150); over(c) != "" {
+		t.Errorf("six signs are older than five minutes: %s", over(c))
+	}
+	for i := range 4 {
+		c.test("toko.public.invalid", "203.0.113.7", fmt.Sprint("/.git?", i), testNow)
+	}
+	if over(c) != "203.0.113.7" {
+		t.Error("ten in five minutes")
+	}
+	if c.tidy(20, testNow); over(c) != "" {
+		t.Errorf("let go again: %s", over(c))
+	}
+	for i := range 10 {
+		c.test("toko.public.invalid", "203.0.113.7", fmt.Sprint("/.svn?", i), testNow)
+	}
+	if over(c) != "203.0.113.7" || c.total != 20 {
+		t.Errorf("what was counted stays: %q, %d", over(c), c.total)
+	}
+}
+
 func TestTheSignsOfARemovedSiteAreForgotten(t *testing.T) {
 	c := newCounter()
 	for i := range 15 {

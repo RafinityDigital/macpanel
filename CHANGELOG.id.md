@@ -15,6 +15,7 @@ Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 - **Log kunjungan tidak lagi menyimpan kata sandi dan kunci yang ada di alamat.** Nilai seperti `token`, `password`, `key`, dan `code` ditulis `***`, juga kunci sekali pakai di `/reset-password/...`. Ini berlaku untuk catatan baru; yang lama hilang sendiri sesuai lama penyimpanan log. Log error nginx tidak bisa disamarkan.
 
 ### Diperbaiki
+- **Batas blokir otomatis yang baru dipilih tidak langsung berlaku untuk pengunjung yang sudah dihitung.** Sesaat sesudah batasnya dinaikkan, atau sesudah panel dimulai ulang, seseorang masih bisa diblokir dengan batas 20 walau Anda memilih 50. Sesudah batasnya diturunkan, penyerang baru diblokir pada percobaan berikutnya. Ini ada sejak 1.14.0.
 - Tanda **Tidak tercatat** di kartu **Ketersediaan** terlihat seperti garis yang nyasar. Sekarang batangnya pucat dan setinggi yang lain.
 
 ## 1.15.0 (31 Desember 2026)
