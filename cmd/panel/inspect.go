@@ -13,7 +13,7 @@ import (
 )
 
 // runInspect is `panel inspect`, the process that looks at what visitors send (internal/inspect). It has its own flags and is called before anything of the panel is
-// prepared: no database, no keys. It returns the exit code: 0 when it was asked to stop, 1 when it could not run, 2 for a wrong call.
+// prepared: no database, no keys of the panel. It returns the exit code: 0 when it was asked to stop, 1 when it could not run, 2 for a wrong call.
 func runInspect(args []string) int {
 	reload := make(chan os.Signal, 1)
 	signal.Notify(reload, syscall.SIGHUP) // first of all: without this, SIGHUP ends a process that is still starting

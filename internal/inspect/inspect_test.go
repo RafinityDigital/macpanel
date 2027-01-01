@@ -74,7 +74,7 @@ func start(t *testing.T, config string, change ...func(*service)) *box {
 			t.Error("it does not end")
 		}
 	})
-	for _, name := range []string{"log", "ask", "status"} {
+	for _, name := range []string{"log", "ask", "status", "pass"} {
 		path := filepath.Join(b.dir, name+".sock")
 		b.client[name] = &http.Client{Transport: &http.Transport{DisableKeepAlives: true, DisableCompression: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			var d net.Dialer
@@ -171,7 +171,10 @@ type state struct {
 	Config, Error, Crs, Engine                string
 	Checked, Blocked, Would, Dropped, Unknown int64
 	Skipped                                   map[string]int64
+	Pass                                      map[string]counted
 }
+
+type counted struct{ Asked, Passed int64 }
 
 func (b *box) status() (s state) {
 	b.t.Helper()
@@ -497,7 +500,7 @@ func TestEverythingIsForThisUserOnly(t *testing.T) {
 		t.Error("a folder that is open to others must be refused")
 	}
 	b := start(t, settings)
-	for _, name := range []string{"log.sock", "ask.sock", "status.sock"} {
+	for _, name := range []string{"log.sock", "ask.sock", "status.sock", "pass.sock"} {
 		if st, err := os.Stat(filepath.Join(b.dir, name)); err != nil || st.Mode().Perm() != 0o600 || st.Mode()&os.ModeSocket == 0 {
 			t.Errorf("%s: %v %v", name, st, err)
 		}
@@ -618,7 +621,7 @@ func TestTheStatusHasTheAgreedShape(t *testing.T) {
 		keys = append(keys, k)
 	}
 	slices.Sort(keys)
-	if want := []string{"blocked", "checked", "config", "crs", "dropped", "engine", "error", "skipped", "started", "unknown", "v", "would"}; !reflect.DeepEqual(keys, want) {
+	if want := []string{"blocked", "checked", "config", "crs", "dropped", "engine", "error", "pass", "skipped", "started", "unknown", "v", "would"}; !reflect.DeepEqual(keys, want) {
 		t.Errorf("%v", keys)
 	}
 	if s := b.status(); s.V != 1 || time.Now().Unix()-s.Started > 60 || !strings.HasPrefix(s.Crs, "4.25.") || len(s.Skipped) != 4 {

@@ -21,14 +21,21 @@ const (
 
 // config is the file that `macpanel` writes. It is not trusted: one wrong value and the whole file is refused, so that a page is never open by a misunderstanding.
 type config struct {
-	V     int             `json:"v"`
-	Limit int64           `json:"limit"`
-	Sites map[string]site `json:"sites"`
+	V     int                  `json:"v"`
+	Limit int64                `json:"limit"`
+	Sites map[string]site      `json:"sites"`
+	Pass  map[string]checkPage `json:"pass"` // not there in the settings of 1.16
 }
 
 type site struct {
 	Profile string      `json:"profile"`
 	Allow   []exception `json:"allow"`
+}
+
+// checkPage is a site that shows its check page (pass.go). Nobody else may see the key, so no message quotes it.
+type checkPage struct {
+	Key   string `json:"key"`
+	Since int64  `json:"since"`
 }
 
 // exception is something the owner allowed: a rule that does not look at one field, or at anything, on one page. It has no text of a rule and never becomes one.
@@ -43,6 +50,7 @@ var (
 	siteRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$`) // core.SiteRE
 	pageRE = regexp.MustCompile(`^/[^\x00-\x1f\x7f?*]{0,199}\*?$`)
 	starRE = regexp.MustCompile(`(^|[.\[])\*($|[.\]])`)
+	keyRE  = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 // isField: a name as the log has them, or one with a * in the place of a number.
@@ -100,7 +108,26 @@ func parseConfig(raw []byte) (config, error) {
 			}
 		}
 	}
+	for name, p := range c.Pass {
+		if !siteRE.MatchString(name) {
+			return config{}, errors.New("pass: a name that no site can have")
+		}
+		if what := p.wrong(); what != "" {
+			return config{}, fmt.Errorf("pass.%s.%s", name, what)
+		}
+	}
 	return c, nil
+}
+
+// wrong names the part of a check page that cannot be used, or "".
+func (p checkPage) wrong() string {
+	switch {
+	case !keyRE.MatchString(p.Key):
+		return "key"
+	case p.Since < 1: // it is off
+		return "since"
+	}
+	return ""
 }
 
 // wrong names the part of an exception that cannot be used, or "".

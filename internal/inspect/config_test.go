@@ -23,6 +23,53 @@ func TestTheSettingsAreTakenAsAgreed(t *testing.T) {
 	}
 }
 
+// testKey is made from a few letters, so that no scanner takes it for a real one.
+var testKey = strings.Repeat("0a1b2c3d", 8)
+
+// checking are settings with only the check page of toko.
+func checking(key, since string) string {
+	return `{"v":1,"limit":131072,"sites":{},"pass":{"toko":{"key":"` + key + `","since":` + since + `}}}`
+}
+
+func TestTheKeysOfTheCheckPageAreTakenAsAgreed(t *testing.T) {
+	c, err := parseConfig([]byte(checking(testKey, "1798800000")))
+	if err != nil || len(c.Pass) != 1 || c.Pass["toko"] != (checkPage{testKey, 1798800000}) {
+		t.Errorf("%v %+v", err, c)
+	}
+	for _, none := range []string{"", `,"pass":{}`, `,"pass":null`} {
+		if c, err := parseConfig([]byte(`{"v":1,"limit":1,"sites":{}` + none + `}`)); err != nil || len(c.Pass) != 0 {
+			t.Errorf("%s: %v %+v", none, err, c)
+		}
+	}
+}
+
+// A wrong one refuses the whole file, like everything else in it, and the key is not in the message.
+func TestKeysThatDoNotFitAreRefused(t *testing.T) {
+	for bad, place := range map[string]string{
+		checking("", "1"):                                                "pass.toko.key",
+		checking(testKey[1:], "1"):                                       "pass.toko.key",
+		checking(testKey+"0", "1"):                                       "pass.toko.key",
+		checking(strings.ToUpper(testKey), "1"):                          "pass.toko.key", // nginx has it in small letters, and the text is what counts
+		checking(testKey[1:]+"g", "1"):                                   "pass.toko.key",
+		checking(testKey+`\n`, "1"):                                      "pass.toko.key",
+		checking(testKey, "0"):                                           "pass.toko.since",
+		checking(testKey, "-1"):                                          "pass.toko.since",
+		checking(testKey, `"1"`):                                         "JSON",
+		checking(testKey, "1.5"):                                         "JSON",
+		checking(testKey, `1,"bits":1`):                                  "JSON",
+		strings.Replace(checking(testKey, "1"), "toko", "Toko", 1):       "pass: a name",
+		strings.Replace(checking(testKey, "1"), "toko", "toko|x", 1):     "pass: a name",
+		strings.Replace(checking(testKey, "1"), `"sites"`, `"situs"`, 1): "JSON",
+	} {
+		_, err := parseConfig([]byte(bad))
+		if err == nil || !strings.Contains(err.Error(), place) {
+			t.Errorf("%s: %v", bad, err)
+		} else if strings.Contains(strings.ToLower(err.Error()), testKey[1:]) {
+			t.Errorf("the key is in the message: %v", err)
+		}
+	}
+}
+
 func allowing(x string) string {
 	return `{"v":1,"limit":131072,"sites":{"toko":{"profile":"common","allow":[` + x + `]}}}`
 }

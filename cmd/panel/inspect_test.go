@@ -28,13 +28,13 @@ func TestInspectAsARealProcess(t *testing.T) {
 	if err := os.Mkdir(run, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	put := func(site string) {
+	put := func(site, more string) {
 		t.Helper()
-		if err := os.WriteFile(conf, []byte(`{"v":1,"limit":131072,"sites":{"`+site+`":{"profile":"common","allow":[]}}}`), 0o600); err != nil {
+		if err := os.WriteFile(conf, []byte(`{"v":1,"limit":131072,"sites":{"`+site+`":{"profile":"common","allow":[]}}`+more+`}`), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	put("toko")
+	put("toko", "")
 	var said bytes.Buffer
 	c := exec.Command(self, "inspect", "--config", conf, "--log", log, "--run", run)
 	c.Env, c.Stdout, c.Stderr = cliEnv(t), &said, &said
@@ -70,6 +70,7 @@ func TestInspectAsARealProcess(t *testing.T) {
 	status := func() (s struct {
 		Config, Engine, Crs, Error string
 		Checked, Blocked, Would    int
+		Pass                       map[string]struct{ Asked int }
 	}) {
 		_, _, b, err := do("status.sock", "GET", "/", "", "")
 		if err == nil {
@@ -124,13 +125,24 @@ func TestInspectAsARealProcess(t *testing.T) {
 		t.Errorf("%+v", s)
 	}
 
-	put("kedai")
+	// toko goes to another kind of protection: its forms are not looked at any more, and it shows its check page.
+	if code, _, _, err := do("pass.sock", "GET", "/.macpanel/check", "", ""); err != nil || code != 404 {
+		t.Errorf("a site without a check page: %d %v", code, err)
+	}
+	key := strings.Repeat("0a1b2c3d", 8)
+	put("kedai", `,"pass":{"toko":{"key":"`+key+`","since":1798800000}}`)
 	if err := c.Process.Signal(syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}
 	until("the new settings", func() bool { return status().Config != s.Config })
 	if code, _, _, err := do("ask.sock", "POST", "/masuk", form, "password="+esc(loud)); err != nil || code != 200 {
 		t.Errorf("the site is not in the settings any more: %d %v", code, err)
+	}
+	if code, _, b, err := do("pass.sock", "GET", "/.macpanel/check", "", ""); err != nil || code != 200 || !strings.Contains(b, `"b":13`) || status().Pass["toko"].Asked != 1 {
+		t.Errorf("a question for the check page: %d %q %v, %+v", code, b, err, status())
+	}
+	if code, _, b, err := do("pass.sock", "POST", "/.macpanel/check", "application/json", `{"c":"`+secret+`","n":1}`); err != nil || code != 403 || strings.Contains(b, secret) {
+		t.Errorf("a wrong answer: %d %q %v", code, b, err)
 	}
 
 	if err := c.Process.Signal(syscall.SIGTERM); err != nil {
@@ -147,8 +159,8 @@ func TestInspectAsARealProcess(t *testing.T) {
 		t.Errorf("%v, %d lines in the log", err, bytes.Count(b, []byte("\n")))
 	}
 	for where, text := range map[string]string{"log": string(b), "output": said.String()} {
-		if strings.Contains(strings.ToLower(text), strings.ToLower(secret)) || strings.Contains(text, "script>") || strings.Contains(text, "003c") {
-			t.Errorf("what was sent is in the %s:\n%s", where, text)
+		if strings.Contains(strings.ToLower(text), strings.ToLower(secret)) || strings.Contains(text, "script>") || strings.Contains(text, "003c") || strings.Contains(text, key) {
+			t.Errorf("what was sent, or the key, is in the %s:\n%s", where, text)
 		}
 	}
 	if said.Len() != 0 {

@@ -1,15 +1,16 @@
 // Package inspect looks at what visitors send to a public site: forms, JSON, files, cookies and addresses. It is `panel inspect`, a process of its own.
 //
 // Security model:
-//   - It reads the input of strangers, so it knows nothing: no database, no keys, no settings of the panel, and no other package of MacPanel (internal/archtest).
-//     `macpanel` starts it in a closed box that only lets it reach its settings, its log and the folder of its sockets.
+//   - It reads the input of strangers, so it knows next to nothing: no database, no settings of the panel, and no other package of MacPanel (internal/archtest).
+//     `macpanel` starts it in a closed box that only lets it reach its settings, its log and the folder of its sockets. The only keys it has are those of the check
+//     pages (pass.go). They are new each time one is switched on, and all that somebody could do with one is get past that page.
 //   - Nothing passes through it. nginx sends a copy (log.sock) or asks for a verdict (ask.sock) and serves the site itself, so a site stays open when this process is
 //     gone, too slow or wrong.
 //   - What was sent is never written down, not even in an error: the log has names, numbers and the page. The engine gets no text from the settings either, only
 //     numbers and names through its functions.
 //   - Memory, time and the number of requests at once are limited, and a request that does not fit in passes with a note.
 //
-// The rules are the OWASP Core Rule Set, run by Coraza (engine.go). nginx overwrites the headers X-Mp-Site, X-Mp-Id and X-Mp-Ip in every request.
+// The rules are the OWASP Core Rule Set, run by Coraza (engine.go). nginx overwrites the headers X-Mp-Site, X-Mp-Id, X-Mp-Ip and X-Mp-Https in every request.
 package inspect
 
 import (
@@ -47,12 +48,13 @@ const (
 type Options struct {
 	Config string // the settings, written by macpanel
 	Log    string // one JSON line for every request that a rule matched, or that was not looked at
-	Run    string // the folder for log.sock, ask.sock and status.sock, for this user only
+	Run    string // the folder for log.sock, ask.sock, status.sock and pass.sock, for this user only
 }
 
 type rules struct {
 	config
 	engines map[string]*engine
+	gates   map[string]*gate
 	sum     string // of the settings, so that macpanel can see that they are in use
 }
 
@@ -63,6 +65,7 @@ type service struct {
 	places   chan struct{}
 	queue    chan *copied
 	waits    chan struct{} // one for each copy that is held in memory, from before its body is read
+	guests   chan struct{} // one for each connection to pass.sock
 	twice    recent
 	rules    atomic.Pointer[rules]
 	problem  atomic.Pointer[string] // with the settings
@@ -81,7 +84,7 @@ type copied struct {
 	size int64
 }
 
-// Run serves the three sockets until ctx ends. A value from reload makes it read the settings again.
+// Run serves the four sockets until ctx ends. A value from reload makes it read the settings again.
 func Run(ctx context.Context, o Options, reload <-chan os.Signal) error {
 	debug.SetMemoryLimit(memory)
 	debug.SetGCPercent(collectAt)
@@ -110,7 +113,7 @@ func newService(o Options, extra ...string) (*service, error) {
 	}
 	s := &service{
 		started: time.Now().Unix(), now: time.Now, journal: j, patience: patience, extra: extra,
-		places: make(chan struct{}, atOnce), queue: make(chan *copied, waiting), waits: make(chan struct{}, waiting),
+		places: make(chan struct{}, atOnce), queue: make(chan *copied, waiting), waits: make(chan struct{}, waiting), guests: make(chan struct{}, inside),
 		skips: map[string]*atomic.Int64{tooBig: {}, fields: {}, busy: {}, encoded: {}},
 	}
 	s.rules.Store(&rules{config: config{Limit: MaxBody}})
@@ -123,13 +126,13 @@ func (s *service) run(ctx context.Context, o Options, reload <-chan os.Signal) e
 	quiet := log.New(io.Discard, "", 0) // net/http quotes broken requests
 	var servers []*http.Server
 	var sockets []*socket
-	failed := make(chan error, 3)
+	failed := make(chan error, 4)
 	defer func() {
 		for _, k := range sockets {
 			k.remove()
 		}
 	}()
-	for name, h := range map[string]http.HandlerFunc{"log.sock": s.copy, "ask.sock": s.ask, "status.sock": s.status} {
+	for name, h := range map[string]http.HandlerFunc{"log.sock": s.copy, "ask.sock": s.ask, "status.sock": s.status, passSock: s.pass} {
 		k, err := listen(filepath.Join(o.Run, name))
 		if err != nil {
 			return err
@@ -137,7 +140,12 @@ func (s *service) run(ctx context.Context, o Options, reload <-chan os.Signal) e
 		sockets = append(sockets, k)
 		srv := &http.Server{Handler: h, ErrorLog: quiet, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 128 << 10}
 		servers = append(servers, srv)
-		go func() { failed <- srv.Serve(k) }()
+		var l net.Listener = k
+		if name == passSock {
+			l = crowd{k, s.guests}
+			srv.SetKeepAlivesEnabled(false) // nginx would hold the places with connections that it keeps for later
+		}
+		go func() { failed <- srv.Serve(l) }()
 	}
 	for range copies {
 		go s.work()
@@ -197,7 +205,7 @@ func (s *service) prepare(path string, was *rules) (*rules, error) {
 		return nil, err
 	}
 	sum := sha256.Sum256(raw)
-	next := &rules{config: c, engines: map[string]*engine{}, sum: hex.EncodeToString(sum[:])}
+	next := &rules{config: c, engines: map[string]*engine{}, gates: gatesOf(c.Pass, was.gates), sum: hex.EncodeToString(sum[:])}
 	for _, x := range c.Sites {
 		if next.engines[x.Profile] != nil {
 			continue
@@ -425,15 +433,20 @@ func (s *service) status(w http.ResponseWriter, r *http.Request) {
 	case s.crashed.Load():
 		problem = "the engine failed on a request"
 	}
+	now := s.rules.Load()
+	gates := map[string]map[string]int64{}
+	for name, g := range now.gates {
+		gates[name] = map[string]int64{"asked": g.asked.Load(), "passed": g.passed.Load()}
+	}
 	skips := map[string]int64{}
 	for why, n := range s.skips {
 		skips[why] = n.Load()
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"v": 1, "started": s.started, "config": s.rules.Load().sum, "error": problem, "crs": crs, "engine": engine,
+		"v": 1, "started": s.started, "config": now.sum, "error": problem, "crs": crs, "engine": engine,
 		"checked": s.checked.Load(), "blocked": s.blocked.Load(), "would": s.would.Load(),
-		"skipped": skips, "dropped": s.dropped.Load(), "unknown": s.unknown.Load(),
+		"skipped": skips, "dropped": s.dropped.Load(), "unknown": s.unknown.Load(), "pass": gates,
 	})
 }
 
