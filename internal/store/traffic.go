@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS traffic_dim(site TEXT NOT NULL, day INTEGER NOT NULL,
   PRIMARY KEY(site, day, kind, name)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS waf_num(site TEXT NOT NULL, t INTEGER NOT NULL, rule TEXT NOT NULL, verdict TEXT NOT NULL, n INTEGER NOT NULL,
   PRIMARY KEY(site, t, rule, verdict)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS waf_held(site TEXT NOT NULL, t INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY(site, t)) WITHOUT ROWID;
 `
 
 // TrafficMigrations add the newer columns to an old database.
@@ -76,6 +77,7 @@ type (
 		Pages map[SiteName]*PageHits
 		Hits  map[HitKey]*Hit
 		Dims  map[DimKey]int64
+		Held  map[SiteTime]int64 // per minute: requests that the page for a site under attack held back. Neither a visit nor refused, and only about right
 	}
 )
 
@@ -150,6 +152,9 @@ func (s *Store) AddTraffic(b TrafficBatch, posKey, pos string) error {
 				last=MAX(last,excluded.last), path=excluded.path, ua=excluded.ua, cc=excluded.cc`, k.Site, k.T, k.IP, k.Rule, k.Verdict, h.N, h.Last, h.Path, h.UA, h.CC)
 		}
 	}
+	for k, n := range b.Held {
+		run("INSERT INTO waf_held(site,t,n) VALUES(?,?,?) ON CONFLICT DO UPDATE SET n=n+excluded.n", k.Site, k.T, n)
+	}
 	run("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", posKey, pos)
 	if err != nil {
 		return err
@@ -164,10 +169,11 @@ func (s *Store) PruneTraffic(details, numbers int64) {
 	_, _ = s.DB.Exec("DELETE FROM traffic_page WHERE day<?", details)
 	_, _ = s.DB.Exec("DELETE FROM waf_hit WHERE t<?", details)
 	_, _ = s.DB.Exec("DELETE FROM waf_num WHERE t<?", numbers)
+	_, _ = s.DB.Exec("DELETE FROM waf_held WHERE t<?", details) // a row per minute
 	_, _ = s.DB.Exec("DELETE FROM traffic_dim WHERE day<? OR (kind='"+DimAttack+"' AND day<?)", numbers, details)
 }
 
-var trafficTables = []string{"traffic", "traffic_ip", "traffic_page", "traffic_dim", "waf_hit", "waf_num"}
+var trafficTables = []string{"traffic", "traffic_ip", "traffic_page", "traffic_dim", "waf_hit", "waf_num", "waf_held"}
 
 // ForgetTraffic drops everything about a site; "" = about all sites.
 func (s *Store) ForgetTraffic(site string) error {

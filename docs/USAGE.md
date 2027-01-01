@@ -406,6 +406,7 @@ Yang berlaku untuk keduanya:
 - Kata sandi dasar, batas IP, dan WAF situs itu juga berlaku di alamat publiknya.
 - Di alamat publik, yang dikirim pengunjung lewat formulir juga diperiksa. Awalnya yang mirip serangan hanya dicatat. Pengaturannya di kartu **Isi formulir** (lihat bab Akun dan keamanan).
 - Satu situs memakai satu jenis alamat pada satu waktu. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
+- Bila situsnya dibanjiri permintaan, nyalakan **Sedang diserang** di tab yang sama: browser pengunjung diperiksa dulu sebelum situs terbuka (lihat bab Akun dan keamanan).
 - Semua alamat publik bisa ditutup sekaligus dengan **Mode darurat** di halaman WAF (lihat bab Akun dan keamanan).
 
 ### Pemeriksaan sebelum dibuka
@@ -1043,7 +1044,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
 | Akses publik | Situs yang terbuka tanpa batas waktu mendapat alamat baru; tampil selama sehari |
 | Isolasi | Situs terisolasi tidak berjalan (penting), atau masa percobaannya selesai |
-| WAF | Ada alamat yang diblokir otomatis dalam 24 jam terakhir, 20 alamat atau lebih diblokir dalam 10 menit (penting), blokir otomatis tidak bisa dipasang lebih dari 10 menit, pemeriksa isi formulir berhenti dan tidak bisa dinyalakan lagi (penting bila ada situs yang memakai Blokir), atau mode darurat menyala |
+| WAF | Ada alamat yang diblokir otomatis dalam 24 jam terakhir, 20 alamat atau lebih diblokir dalam 10 menit (penting), blokir otomatis tidak bisa dipasang lebih dari 10 menit, pemeriksa isi formulir berhenti dan tidak bisa dinyalakan lagi (penting bila ada situs yang memakai Blokir), mode darurat menyala, **Sedang diserang** menyala lebih dari 24 jam tanpa batas waktu, halaman pemeriksanya tidak jalan (penting), atau **Daftar alamat jahat** tidak bisa diperbarui lebih dari 2 hari |
 | MacPanel | Ada versi baru MacPanel |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |
 | Celah paket | Paket proyek yang ikut ke server punya celah kritis |
@@ -1534,8 +1535,44 @@ HP atau laptop di rumah yang membuka alamat publik situs Anda datang dari alamat
 - Sebagian penyedia internet memakai satu alamat IPv4 untuk banyak pelanggan. Bila begitu, pelanggan lain di alamat itu juga tidak diblokir otomatis. Matikan sakelarnya bila Anda tidak menginginkan itu; alamat yang tersimpan ikut dihapus.
 - Lewat IPv6, Mac ini mengenali jaringan rumahnya sendiri tanpa bertanya, dan jaringan itu tidak pernah diblokir otomatis.
 
+### Daftar alamat jahat
+Sebagian alamat sudah dikenal dipakai untuk kejahatan sebelum mendatangi situs Anda. Kartu **Daftar alamat jahat** di **WAF > Daftar blokir** menolak alamat itu di semua situs, apa pun pilihan di **Per situs**. Awalnya mati, dan langsung memblokir begitu dinyalakan.
+
+| Sumber | Isinya | Kemungkinan salah blokir |
+|---|---|---|
+| **Spamhaus DROP** | Jaringan yang dibajak atau disewa untuk spam dan kejahatan | Kecil |
+| **CINS Army** | Alamat yang baru-baru ini terlihat menyerang jaringan lain | Lebih besar, misalnya bila alamat rumahan sudah berganti pemakai |
+
+- Pilih satu atau keduanya. Menyalakan sebuah sumber berarti Anda menyetujui syaratnya; tautannya ada di kartu itu.
+- **Yang tidak pernah ditolak**: alamat internet rumah Anda yang dikenal panel, Tailscale, dan alamat yang Anda pilih **selalu diizinkan**.
+- **Bila pengunjung yang Anda kenal ikut ditolak**, tekan **Selalu izinkan** di **Pengunjung terbaru** atau **Kejadian terbaru**.
+- Mac mengunduh daftarnya sekali sehari. **Perbarui sekarang** bisa dipakai paling cepat 1 jam sesudah unduhan terakhir, sesuai syarat sumbernya.
+- Bila unduhan gagal, daftar yang lama tetap dipakai. Lonceng Peringatan memberi tahu sesudah 2 hari, dan sesudah 7 hari daftarnya berhenti dipakai sampai bisa diunduh lagi.
+- **Alamat pengunjung tidak dikirim ke mana pun.** Pencocokannya terjadi di Mac ini. Sumbernya hanya melihat alamat internet Mac ini saat mengunduh.
+- Daftar ini tidak menangkap penyerang yang memakai internet rumahan atau alamat yang belum dikenal.
+
+### Sedang diserang
+Untuk satu situs yang sedang dibanjiri permintaan. Situsnya tetap terbuka, tetapi browser pengunjung diperiksa dulu. Nyalakan di tab **Publik** situsnya, kartu **Sedang diserang**, lalu pilih lamanya: 1 jam, 6 jam, 24 jam, atau sampai Anda matikan. Yang berbatas waktu mati sendiri.
+
+Selama menyala:
+
+- **Pengunjung** dari internet melihat halaman pemeriksa sebentar, lalu situsnya terbuka sendiri. Yang sudah lolos tidak diperiksa lagi selama 6 jam, kecuali alamat internetnya berganti. Pengunjung yang mematikan JavaScript tidak bisa masuk.
+- **API dan webhook** ikut tertahan, karena program tidak bisa melewati halaman itu. Masukkan alamatnya ke **Alamat yang dikecualikan**, misalnya `/api` atau `/webhook`. Alamat itu mencakup semua di bawahnya, dan bisa diisi sebelum modenya dinyalakan.
+- **Kecepatan tiap pengunjung dibatasi**: 20 permintaan per detik sesudah lolos, dan 5 per detik di alamat yang dikecualikan. Yang melewatinya mendapat 429.
+- **Mesin pencari** tidak bisa membaca situsnya. Karena itu panel mengingatkan bila mode ini menyala lebih dari 24 jam tanpa batas waktu.
+- Alamat `.lab` dan Tailscale tidak diperiksa.
+
+Kartu itu menampilkan berapa kali pemeriksaan dilewati dan kira-kira berapa permintaan yang ditahan. Yang ditahan tidak dihitung sebagai kunjungan di Analitik.
+
+Bila halaman pemeriksa tidak jalan, situs tetap terbuka dan hanya pembatas kecepatan yang bekerja, 5 permintaan per detik. Panel mencoba menyalakannya lagi dan memberi tahu lewat lonceng Peringatan.
+
+**Batasnya:**
+
+- Penyerang yang memakai browser sungguhan tetap bisa lolos. Kecepatannya saja yang dibatasi.
+- Permintaannya tetap sampai ke Mac lewat internet rumah Anda. Bila sambungannya sendiri yang penuh, pakai **Mode darurat**. Untuk domain sendiri di Cloudflare, mode **Under Attack** di dasbor Cloudflare menahannya sebelum sampai ke rumah.
+
 ### Mode darurat
-Bila situs Anda dibanjiri atau diserang, buka **WAF > Ringkasan**. Kartu **Mode darurat** menutup semua alamat publik sekaligus, dalam dua tingkat. Alamat `.lab` dan Tailscale tetap terbuka di keduanya.
+Bila **Sedang diserang** tidak cukup, atau semua situs Anda terganggu, buka **WAF > Ringkasan**. Kartu **Mode darurat** menutup semua alamat publik sekaligus, dalam dua tingkat. Alamat `.lab` dan Tailscale tetap terbuka di keduanya.
 
 1. **Tampilkan halaman perawatan**: pengunjung dari internet melihat halaman "sedang dalam perawatan" di semua situs. Layanan luar yang memanggil situs Anda, misalnya webhook pembayaran, ikut ditolak.
 2. **Putuskan total**: muncul sesudah tingkat pertama, untuk saat Mac masih kewalahan. Semua alamat publik terputus, jadi tidak ada permintaan dari internet yang sampai ke Mac. Pengunjung melihat galat dari Cloudflare, dan webhook GitHub ikut berhenti.
@@ -1551,7 +1588,7 @@ Bila situs Anda dibanjiri atau diserang, buka **WAF > Ringkasan**. Kartu **Mode 
 Keadaan ini bertahan sampai Anda membukanya lagi, juga bila Mac dimulai ulang. Selama menyala, lonceng Peringatan mengingatkan.
 
 ### Riwayat penjagaan
-Tab **Riwayat** mencatat siapa yang diblokir otomatis dan siapa yang mengubah sesuatu: mode darurat, situs yang dibuka atau ditutup, aturan WAF, dan daftar blokir. **Rincian** menampilkan permintaan yang membuat sebuah alamat diblokir. Lama simpannya mengikuti catatan alamat IP di **Analitik**. Alamat pengunjung tidak dikirim keluar dari Mac ini.
+Tab **Riwayat** mencatat siapa yang diblokir otomatis dan siapa yang mengubah sesuatu: mode darurat, Sedang diserang, Daftar alamat jahat, situs yang dibuka atau ditutup, aturan WAF, dan daftar blokir. **Rincian** menampilkan permintaan yang membuat sebuah alamat diblokir. Lama simpannya mengikuti catatan alamat IP di **Analitik**. Alamat pengunjung tidak dikirim keluar dari Mac ini.
 
 ### Uji penjagaan
 Di tab **Per situs**, tekan **Uji**. Mac ini mengirim satu contoh tiap serangan ke situsnya sendiri, lalu menampilkan mana yang ditolak, hanya dicatat, atau lolos. Contohnya tidak berbahaya, tidak sampai ke aplikasi, dan tidak masuk statistik. Bila hanya dicatat, tombol **Ubah ke Blokir** ada di situ juga.
@@ -1749,6 +1786,9 @@ macpanel waf auto set --home on|off                # jangan blokir internet ruma
 macpanel waf auto look                             # tanyakan alamat internet rumah ini ke Cloudflare sekarang
 macpanel waf auto release <ip>                     # buka satu blokir otomatis
 macpanel waf test <situs> --json                   # kirim contoh serangan yang tidak berbahaya ke situs sendiri
+macpanel waf lists status [--json]                 # Daftar alamat jahat: sumber, jumlah, dan kapan diperbarui
+macpanel waf lists set [--on|--off] [--sources spamhaus,cins]
+macpanel waf lists update                          # paling cepat 1 jam sesudah unduhan terakhir
 macpanel waf body status [--json]                  # pemeriksaan isi formulir: berjalan atau tidak, dan pilihan tiap situs
 macpanel waf body set <situs> off|log|block
 macpanel waf body found [--json] [--limit N] [<situs>]   # yang ditemukan, terbaru dulu
@@ -1782,6 +1822,10 @@ macpanel public status [--json]         # tunnel aktif dan sisa waktunya
 macpanel public off blog                # tutup satu situs (atau: macpanel public off --all)
 macpanel public check blog --json       # yang perlu diperbaiki sebelum situs dibuka
 macpanel public auth blog on            # minta kata sandi di alamat publik saja; butuh satu pengguna di tab Akses
+macpanel public attack on blog --for 1h # Sedang diserang: 1h, 6h, 24h, atau manual (sampai dimatikan)
+macpanel public attack off blog
+macpanel public attack free blog --set /api,/webhook   # alamat yang dikecualikan; tanpa --set: tidak ada
+macpanel public attack status           # situs mana yang menyala, dan sampai kapan
 macpanel public emergency maint         # halaman perawatan di semua alamat publik
 macpanel public emergency cut           # putuskan semua alamat publik
 macpanel public emergency off           # buka lagi
@@ -2141,7 +2185,7 @@ Halaman galat dari nginx menyebut kodenya di bagian bawah. Dari perangkat di Tai
 
 **403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, batas IP di tab **Akses** menolak Anda, atau WAF memblokir permintaannya. Untuk tahu yang mana, cari nomor permintaan di halaman itu lewat **WAF > Ringkasan**. Bila sebabnya **Diblokir otomatis**, buka alamatnya di **WAF > Daftar blokir > Kelola**.
 
-**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**. Bila hanya alamat publiknya yang begitu, mode darurat sedang menyala: tekan **Buka lagi** di **WAF > Ringkasan**.
+**503** berarti situsnya sedang dijeda, atau mode perawatannya menyala. Lihat menu **Website**. Bila hanya alamat publiknya yang begitu, mode darurat sedang menyala: tekan **Buka lagi** di **WAF > Ringkasan**. Bila yang mendapat 503 hanya API, webhook, atau mesin pencari, **Sedang diserang** sedang menyala: masukkan alamatnya ke **Alamat yang dikecualikan** di tab **Publik** situsnya, atau matikan modenya.
 
 ## Alamat publik yang baru belum bisa dibuka
 Lihat tab **Publik** situsnya. **Menunggu Cloudflare** berarti alamatnya belum diumumkan ke internet; tunggu sampai 15 menit tanpa mematikannya. Bila panel sudah menyebutnya terbuka tetapi browser Anda masih berkata tidak ditemukan, browser itu membukanya terlalu dini. Coba dari perangkat lain, atau tunggu beberapa menit.

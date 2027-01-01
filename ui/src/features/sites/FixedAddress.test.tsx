@@ -7,7 +7,7 @@ let state: Record<string, unknown>;
 let posts: [string, unknown][];
 let answer: () => unknown;
 vi.mock("../../api", () => ({
-  get: async (u: string) => (u.endsWith("/waf/body") ? BODY : u.endsWith("/check") ? { items: [] } : u.endsWith("/isolate") ? { state: "none", why: "static", allow: [] } : state),
+  get: async (u: string) => (u.endsWith("/waf/body") ? BODY : u.endsWith("/attack") ? { public: false, on: false, free: [] } : u.endsWith("/check") ? { items: [] } : u.endsWith("/isolate") ? { state: "none", why: "static", allow: [] } : state),
   post: async (u: string, b: unknown) => { posts.push([u, b]); return answer(); },
   errText: (e: unknown) => (e as Error).message,
 }));

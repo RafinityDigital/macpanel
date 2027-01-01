@@ -214,8 +214,44 @@ A phone or laptop at home that opens the public address of your site comes from 
 - Some internet providers use one IPv4 address for many customers. If yours does, the other customers at that address are not blocked automatically either. Turn the switch off if you do not want that; the stored address is deleted too.
 - Over IPv6 this Mac recognizes its home network by itself without asking, and that network is never blocked automatically.
 
+### Known bad addresses
+Some addresses are known to be used for crime before they ever reach your site. The **Known bad addresses** card under **WAF > Block list** refuses them on all sites, whatever is chosen under **Per site**. It is off at first, and blocks right away once it is turned on.
+
+| Source | What it has | Chance of blocking the wrong ones |
+|---|---|---|
+| **Spamhaus DROP** | Networks that were hijacked or are rented for spam and crime | Small |
+| **CINS Army** | Addresses that were seen attacking other networks lately | Larger, for example when a home address has a new user |
+
+- Choose one or both. Turning on a source means that you agree to its terms; the card links to them.
+- **Never refused**: the internet address of your home that the panel knows, Tailscale, and the addresses that you **always allow**.
+- **When a visitor you know is refused**, press **Always allow** under **Recent visitors** or **Latest events**.
+- The Mac downloads the lists once a day. **Update now** works 1 hour after the last download at the earliest, as the terms of the sources ask.
+- When a download fails, the old list stays in use. The Alerts bell tells you after 2 days, and after 7 days the list is no longer used until it can be downloaded again.
+- **The addresses of visitors are not sent anywhere.** They are compared on this Mac. The sources only see the internet address of this Mac when it downloads.
+- The lists do not catch attackers who use a home connection, or addresses that nobody knows yet.
+
+### Under attack
+For one site that is being flooded with requests. The site stays open, but the browser of every visitor is checked first. Turn it on in the **Public** tab of the site, on the **Under attack** card, and choose for how long: 1 hour, 6 hours, 24 hours, or until you turn it off. With a time limit it ends by itself.
+
+While it is on:
+
+- **Visitors** from the internet see the check page for a moment, then the site opens by itself. Whoever passed is not checked again for 6 hours, unless their internet address changes. Visitors who turned JavaScript off cannot get in.
+- **APIs and webhooks** are held back too, because a program cannot get past that page. Add their addresses to **Excluded addresses**, for example `/api` or `/webhook`. An address covers everything below it, and can be added before the mode is turned on.
+- **The speed of each visitor is limited**: 20 requests a second after the check, and 5 a second at excluded addresses. Whoever goes faster gets a 429.
+- **Search engines** cannot read the site. That is why the panel reminds you when this mode is on for more than 24 hours without a time limit.
+- The `.lab` addresses and Tailscale are not checked.
+
+The card shows how many times the check was passed and about how many requests were held back. What was held back does not count as a visit in Analytics.
+
+When the check page does not work, the site stays open and only the limit on the speed holds visitors back, at 5 requests a second. The panel tries to start it again and tells you in the Alerts bell.
+
+**What it cannot do:**
+
+- An attacker with a real browser can still get through. Only the speed is limited then.
+- The requests still reach the Mac through your home connection. When the connection itself is full, use **Emergency mode**. For your own domain at Cloudflare, the **Under Attack** mode in the Cloudflare dashboard stops them before they reach your home.
+
 ### Emergency mode
-When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.
+When **Under attack** is not enough, or all of your sites suffer, open **WAF > Summary**. The **Emergency mode** card closes all public addresses at once, in two steps. The `.lab` addresses and Tailscale stay open in both.
 
 1. **Show the maintenance page**: visitors from the internet see an "under maintenance" page on every site. Outside services that call your sites, such as payment webhooks, are refused too.
 2. **Cut off completely**: appears after the first step, for when the Mac still cannot keep up. All public addresses are cut off, so no request from the internet reaches the Mac. Visitors see an error from Cloudflare, and the GitHub webhook stops as well.
@@ -231,7 +267,7 @@ When your sites are flooded or attacked, open **WAF > Summary**. The **Emergency
 This lasts until you open everything again, also when the Mac restarts. While it is on, the Alerts bell reminds you.
 
 ### Protection history
-The **History** tab records who was blocked automatically and who changed something: emergency mode, sites that were opened or closed, WAF rules, and the block list. **Details** shows the requests that got an address blocked. It is kept for as long as the records of IP addresses under **Analytics**. The addresses of visitors are not sent out of this Mac.
+The **History** tab records who was blocked automatically and who changed something: emergency mode, Under attack, Known bad addresses, sites that were opened or closed, WAF rules, and the block list. **Details** shows the requests that got an address blocked. It is kept for as long as the records of IP addresses under **Analytics**. The addresses of visitors are not sent out of this Mac.
 
 ### Testing the protection
 On the **Per site** tab, press **Test**. This Mac sends one example of every attack to its own site, then shows which were refused, only logged, or got through. The examples are harmless, do not reach the app, and are left out of the statistics. When they are only logged, the button **Change to Block** is right there.

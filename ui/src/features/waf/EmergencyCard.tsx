@@ -7,6 +7,7 @@ import { Card, Chip, Modal, State, usePoll } from "../../ui";
 import { jobFail } from "../manage/text";
 import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
+import { ATTACK_PART } from "./attack";
 import { afterCut, someNames, type Emergency } from "./guard";
 
 // Icon: Siren = for an emergency.
@@ -74,6 +75,7 @@ export function EmergencyCard() {
                 <p className="wrap-any">{sites.length > 0 ? t("guard.em.open", { n: sites.length, names: someNames(sites) }) : t("guard.em.closed")}</p>
                 {d.lost.length > 0 && <p className="small wrap-any">{t("guard.em.lostNow", { names: someNames(d.lost) })}</p>}
                 <div className="row">{button("maint", "btn", () => setAsking("maint"), sites.length === 0)}</div>
+                {sites.length > 0 && <p className="small muted part wrap-any">{t("guard.em.first")} {sites.map((s, i) => <span key={s}>{i > 0 && ", "}<a href={`#/website/${s}/publik/${ATTACK_PART}`}>{s}</a></span>)}</p>}
               </>
             )}
             {d.level === "maint" && (

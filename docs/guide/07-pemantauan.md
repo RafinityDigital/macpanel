@@ -93,7 +93,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Proxy | Penjaga mematikan proxy, mode ketat menahan lalu lintas, atau cakupan Semua aplikasi berhenti |
 | Akses publik | Situs yang terbuka tanpa batas waktu mendapat alamat baru; tampil selama sehari |
 | Isolasi | Situs terisolasi tidak berjalan (penting), atau masa percobaannya selesai |
-| WAF | Ada alamat yang diblokir otomatis dalam 24 jam terakhir, 20 alamat atau lebih diblokir dalam 10 menit (penting), blokir otomatis tidak bisa dipasang lebih dari 10 menit, pemeriksa isi formulir berhenti dan tidak bisa dinyalakan lagi (penting bila ada situs yang memakai Blokir), atau mode darurat menyala |
+| WAF | Ada alamat yang diblokir otomatis dalam 24 jam terakhir, 20 alamat atau lebih diblokir dalam 10 menit (penting), blokir otomatis tidak bisa dipasang lebih dari 10 menit, pemeriksa isi formulir berhenti dan tidak bisa dinyalakan lagi (penting bila ada situs yang memakai Blokir), mode darurat menyala, **Sedang diserang** menyala lebih dari 24 jam tanpa batas waktu, halaman pemeriksanya tidak jalan (penting), atau **Daftar alamat jahat** tidak bisa diperbarui lebih dari 2 hari |
 | MacPanel | Ada versi baru MacPanel |
 | Pembaruan otomatis | Satu alat gagal diperbarui, atau jalan terakhir tidak selesai |
 | Celah paket | Paket proyek yang ikut ke server punya celah kritis |

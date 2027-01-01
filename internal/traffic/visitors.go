@@ -29,7 +29,8 @@ type visitor struct {
 	N     int64    `json:"n"`
 	Last  int64    `json:"last"`
 	UA    string   `json:"ua"`
-	Act   string   `json:"act"` // what the IP list says about it on the sites that it opened: deny, allow, mixed, or ""
+	Act   string   `json:"act"`  // what the IP list says about it on the sites that it opened: deny, allow, mixed, or ""
+	List  bool     `json:"list"` // refused, because it is on a list of known bad addresses
 
 	Country string `json:"cc"`
 }
@@ -103,15 +104,20 @@ func recentVisitors(a *core.App, rules []rule) []visitor {
 			v = &visitor{IP: l.IP}
 			by[l.IP] = v
 		}
-		v.N++
-		v.Last, v.UA, v.Country = int64(l.T), clip(l.A, 160), l.C
+		if l.held() {
+			v.N += checkSample
+		} else {
+			v.N++
+		}
+		v.Last, v.UA, v.Country, v.List = int64(l.T), clip(l.A, 160), l.C, l.V == "list"
 		if !slices.Contains(v.Sites, site) {
 			v.Sites = append(v.Sites, site)
 		}
 	})
-	out := []visitor{}
+	out, off := []visitor{}, listsOff(a)
 	for _, v := range by {
 		slices.Sort(v.Sites)
+		v.List = v.List && !off
 		v.Act = verdict(rules, v.IP, v.Sites)
 		out = append(out, *v)
 	}

@@ -49,7 +49,7 @@ beforeEach(() => {
   refuse = "";
   answer = { job: 1 };
   jobDone = undefined;
-  gets = { "/api/waf": waf(), "/api/waf/events": { days: 7, more: false, events: [blocked] }, "/api/public/emergency": calm };
+  gets = { "/api/waf": waf(), "/api/waf/events": { days: 7, more: false, events: [blocked] }, "/api/public/emergency": calm, "/api/waf/lists": { on: false, sources: [], next: 0 } };
 });
 afterEach(() => { cleanup(); setLang("id"); });
 const text = () => document.body.textContent ?? "";
@@ -62,6 +62,8 @@ const dialog = async () => within(await screen.findByRole("dialog"));
 it("shows the maintenance page only after saying what visitors get, and waits for the job", async () => {
   render(<EmergencyCard />);
   await screen.findByText("3 situs terbuka ke internet: toko, blog, demo.");
+  const first = screen.getByText(/Nyalakan Sedang diserang dulu/); // what leaves the site open comes before what closes all of them
+  expect(within(first).getAllByRole("link").map((x) => x.getAttribute("href"))).toEqual(["toko", "blog", "demo"].map((x) => `#/website/${x}/publik/diserang`));
   await press("Tampilkan halaman perawatan");
   const d = await dialog();
   expect(posts).toEqual([]);
@@ -285,8 +287,8 @@ it("the history tells what happened and by whom, and opens the requests behind a
 });
 
 it("every kind of event has a sentence without a hole in both languages, and an unknown one shows its id", () => {
-  const whys: Record<string, string[]> = { release: ["", "allow", "block", "home"], open: ["", "temp", "fixed"], mode: ["log", "block", "off"], body: ["log", "block", "off"], list: ["", "block", "allow", "remove", "add"] };
-  const kinds = ["block", "again", "release", "expire", "auto_on", "auto_off", "limit", "maint", "cut", "normal", "open", "close", "mode", "list", "body", "body_allow", "body_revoke"] as const;
+  const whys: Record<string, string[]> = { release: ["", "allow", "block", "home"], open: ["", "temp", "fixed"], mode: ["log", "block", "off"], body: ["log", "block", "off"], list: ["", "block", "allow", "remove", "add"], attack: ["", "1h", "6h", "24h", "manual", "off"], lists: ["", "on", "off", "sources"] };
+  const kinds = ["block", "again", "release", "expire", "auto_on", "auto_off", "limit", "maint", "cut", "normal", "open", "close", "mode", "list", "body", "body_allow", "body_revoke", "attack", "attack_free", "lists"] as const;
   for (const lang of ["id", "en"] as const) {
     setLang(lang);
     for (const kind of kinds) for (const why of whys[kind] ?? [""]) {

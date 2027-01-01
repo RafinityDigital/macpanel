@@ -260,6 +260,7 @@ True for both:
 - Basic auth, IP limits and the WAF of the site also apply at its public address.
 - At a public address, what visitors send in forms is checked too. At first, what looks like an attack is only logged. The setting is on the **Form contents** card (see the chapter Accounts and security).
 - A site has one kind of address at a time. **Turn off now** closes it at any moment. Apache sites are not supported yet.
+- When the site is flooded with requests, turn on **Under attack** on the same tab: the browser of every visitor is checked before the site opens (see the chapter Accounts and security).
 - All public addresses can be closed at once with **Emergency mode** on the WAF page (see the chapter Accounts and security).
 
 ### The check before a site is opened

@@ -97,6 +97,7 @@ export type GetPath =
   | "/api/sites"
   | "/api/sites/app"
   | "/api/sites/folders"
+  | `/api/sites/${string}/attack`
   | `/api/sites/${string}/auth`
   | `/api/sites/${string}/config`
   | `/api/sites/${string}/deploy`
@@ -150,6 +151,7 @@ export type GetPath =
   | "/api/waf"
   | "/api/waf/body"
   | "/api/waf/events"
+  | "/api/waf/lists"
   | "/api/waf/request"
   | "/api/warp"
   | "/api/warp/apps"
@@ -315,6 +317,8 @@ export type PostPath =
   | "/api/sites/git"
   | "/api/sites/new"
   | "/api/sites/replaced"
+  | `/api/sites/${string}/attack`
+  | `/api/sites/${string}/attack/free`
   | `/api/sites/${string}/auth/users`
   | `/api/sites/${string}/auth/users/${string}/remove`
   | `/api/sites/${string}/clone`
@@ -380,6 +384,8 @@ export type PostPath =
   | "/api/waf/auto/release"
   | "/api/waf/install"
   | "/api/waf/ip"
+  | "/api/waf/lists"
+  | "/api/waf/lists/update"
   | "/api/waf/rule"
   | "/api/warp/apps"
   | "/api/warp/connect"

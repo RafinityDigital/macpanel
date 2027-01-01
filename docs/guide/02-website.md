@@ -260,6 +260,7 @@ Yang berlaku untuk keduanya:
 - Kata sandi dasar, batas IP, dan WAF situs itu juga berlaku di alamat publiknya.
 - Di alamat publik, yang dikirim pengunjung lewat formulir juga diperiksa. Awalnya yang mirip serangan hanya dicatat. Pengaturannya di kartu **Isi formulir** (lihat bab Akun dan keamanan).
 - Satu situs memakai satu jenis alamat pada satu waktu. **Matikan sekarang** menutupnya kapan saja. Situs Apache belum didukung.
+- Bila situsnya dibanjiri permintaan, nyalakan **Sedang diserang** di tab yang sama: browser pengunjung diperiksa dulu sebelum situs terbuka (lihat bab Akun dan keamanan).
 - Semua alamat publik bisa ditutup sekaligus dengan **Mode darurat** di halaman WAF (lihat bab Akun dan keamanan).
 
 ### Pemeriksaan sebelum dibuka

@@ -143,6 +143,9 @@ macpanel waf auto set --home on|off                # do not block the internet c
 macpanel waf auto look                             # ask Cloudflare for the internet address of this home now
 macpanel waf auto release <ip>                     # lift one automatic block
 macpanel waf test <site> --json                    # send harmless examples of attacks to your own site
+macpanel waf lists status [--json]                 # Known bad addresses: sources, how many, and when they were updated
+macpanel waf lists set [--on|--off] [--sources spamhaus,cins]
+macpanel waf lists update                          # 1 hour after the last download at the earliest
 macpanel waf body status [--json]                  # the check of form contents: whether it runs, and the choice of each site
 macpanel waf body set <site> off|log|block
 macpanel waf body found [--json] [--limit N] [<site>]   # what was found, the newest first
@@ -176,6 +179,10 @@ macpanel public status [--json]         # active tunnels and their remaining tim
 macpanel public off blog                # close one site (or: macpanel public off --all)
 macpanel public check blog --json       # what to fix before the site is opened
 macpanel public auth blog on            # ask for a password at the public address only; needs a user on the Access tab
+macpanel public attack on blog --for 1h # Under attack: 1h, 6h, 24h, or manual (until it is turned off)
+macpanel public attack off blog
+macpanel public attack free blog --set /api,/webhook   # excluded addresses; without --set: none
+macpanel public attack status           # which sites have it on, and until when
 macpanel public emergency maint         # the maintenance page at all public addresses
 macpanel public emergency cut           # cut off all public addresses
 macpanel public emergency off           # open them again

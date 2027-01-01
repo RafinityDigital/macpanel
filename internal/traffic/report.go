@@ -478,7 +478,8 @@ func recentRequests(a *core.App, only string) []requestRow {
 	out := []requestRow{}
 	copies, _ := a.Copies()
 	tail(a, func(l *line, site string) {
-		if _, copied := copies.By[site]; only != "" && site != only || only == "" && copied {
+		// What was held back during an attack would push out everything else.
+		if _, copied := copies.By[site]; only != "" && site != only || only == "" && copied || l.held() {
 			return
 		}
 		out = append(out, rowOf(l, site))

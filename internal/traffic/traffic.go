@@ -49,12 +49,18 @@ type line struct {
 	Q    int     `json:"q"` // 1 = a login that failed
 }
 
-// stopped: what the WAF refused, and by which rule. The owner's own lists are their own rule, and so is the automatic blocking.
+// held: the page for a site under attack held this request back. nginx writes down one of checkSample.
+func (l *line) held() bool { return l.V == "check" }
+
+// stopped: what the WAF refused, and by which rule. The owner's own lists are their own rule, and so are the automatic blocking and the lists of known bad
+// addresses.
 func (l *line) stopped() bool {
 	switch {
+	case l.held():
+		l.R = l.V
 	case l.L == "REJECTED":
 		l.R, l.V = "rate", "limit"
-	case l.V == "ip", l.V == "ua", l.V == "path", l.V == "country", l.V == "auto":
+	case l.V == "ip", l.V == "ua", l.V == "path", l.V == "country", l.V == "auto", l.V == "list":
 		l.R = l.V
 	default:
 		return l.V == "block"
@@ -114,6 +120,10 @@ func add(b *store.TrafficBatch, c *counter, raw []byte, now time.Time, gone map[
 	hour, day := store.SiteTime{Site: site, T: sec - sec%3600}, store.SiteTime{Site: site, T: dayOf(at)}
 	ip := net.ParseIP(l.IP)
 	if ip == nil {
+		return
+	}
+	if l.held() { // no visit, and no sign of an attack: everybody gets that page once
+		b.Held[store.SiteTime{Site: site, T: sec - sec%60}] += checkSample
 		return
 	}
 	l.IP = ip.String()
@@ -188,7 +198,7 @@ func add(b *store.TrafficBatch, c *counter, raw []byte, now time.Time, gone map[
 }
 
 func newBatch() store.TrafficBatch {
-	return store.TrafficBatch{Hours: map[store.SiteTime]*store.Visits{}, IPs: map[store.SiteName]int64{}, Pages: map[store.SiteName]*store.PageHits{}, Hits: map[store.HitKey]*store.Hit{}, Dims: map[store.DimKey]int64{}}
+	return store.TrafficBatch{Hours: map[store.SiteTime]*store.Visits{}, IPs: map[store.SiteName]int64{}, Pages: map[store.SiteName]*store.PageHits{}, Hits: map[store.HitKey]*store.Hit{}, Dims: map[store.DimKey]int64{}, Held: map[store.SiteTime]int64{}}
 }
 
 // Collect reads what was added to the log since the last time. A log that became smaller was rotated and is read from its start.
@@ -244,6 +254,7 @@ func collect(a *core.App) error {
 
 func Run(ctx context.Context, a *core.App) {
 	go runBody(ctx, a) // a loop of its own: it waits for a process, and a block has to follow soon after the attack
+	go runLists(ctx, a)
 	tk := time.NewTicker(every)
 	defer tk.Stop()
 	var pruned time.Time
