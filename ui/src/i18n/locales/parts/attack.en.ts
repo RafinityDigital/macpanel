@@ -22,6 +22,7 @@ const attack: Record<string, string> = {
   "attack.limit": "Set a time limit",
   "attack.down": "The check page is not working right now, so only the limit on the speed holds visitors back. The panel keeps trying to start it again. If the site still suffers, use emergency mode.",
   "attack.down.missing": "This version of MacPanel has no check page, so only the limit on the speed holds visitors back. Update MacPanel.",
+  "attack.nopage": "On this site only the limit on the speed works, because the site uses signed links of its own. To have the check page as well, set Form contents to Block.",
   "attack.for": "How long",
   "attack.hours": "{n} hours",
   "attack.hours.one": "{n} hour",

@@ -2,6 +2,14 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.17.0 (2 Januari 2027)
+
+### Baru
+- **Sedang diserang: situs yang dibanjiri permintaan bisa memeriksa browser setiap pengunjung sebelum situsnya terbuka.** Yang tidak lolos tidak sampai ke aplikasi Anda, dan kecepatan tiap pengunjung dibatasi. Menyala 1 jam, atau 6 jam, 24 jam, atau sampai Anda matikan, dan berakhir sendiri walau panel sedang tidak berjalan. API dan webhook bisa dikecualikan. Selama menyala, pengunjung tanpa JavaScript dan mesin pencari tidak bisa membuka situsnya. Ada di tab **Publik** situs, dan `macpanel public attack` di Terminal.
+- **Daftar alamat jahat: jaringan yang sudah dikenal dipakai untuk kejahatan ditolak di semua situs.** Pilih Spamhaus DROP, CINS Army, atau keduanya. Mac Anda mengunduhnya sekali sehari dan mencocokkannya sendiri, jadi alamat pengunjung tidak dikirim ke mana pun. Rumah Anda, Tailscale, dan alamat yang Anda izinkan tidak pernah ditolak. Mati pada awalnya; ada di **WAF > Daftar blokir**, dan `macpanel waf lists` di Terminal.
+- Lonceng memberi tahu bila Sedang diserang dibiarkan menyala lebih dari sehari, bila halaman pemeriksanya tidak jalan, dan bila sebuah daftar tidak bisa diperbarui.
+- Pengunjung terbaru yang ditolak karena daftar bisa selalu diizinkan dengan satu tombol.
+
 ## 1.16.1 (1 Januari 2027)
 
 ### Diperbaiki

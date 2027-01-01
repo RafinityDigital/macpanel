@@ -4,9 +4,9 @@ import { serverNow } from "../../jobs";
 import { count } from "../analytics/model";
 import { timeLeft } from "./guard";
 
-/** GET /api/sites/{name}/attack. `until`: 0 = until the owner ends it. `passed`: null = the program does not answer. `held`: about right, in steps of 50; 0 = fewer than that.
+/** GET /api/sites/{name}/attack. `until`: 0 = until the owner ends it. `page`: visitors see the check page. `passed`: null = the program does not answer. `held`: about right, in steps of 50; 0 = fewer than that.
  *  `down`: since when the check page does not work, and then `why` (body.ts). */
-export interface Attack { site: string; public: boolean; on: boolean; since: number; until: number; free: string[]; asked: number | null; passed: number | null; held: number; down: number; why: string }
+export interface Attack { site: string; public: boolean; on: boolean; since: number; until: number; page: boolean; free: string[]; asked: number | null; passed: number | null; held: number; down: number; why: string }
 
 /** The last part of the address that opens the Public tab of a site at this card. */
 export const ATTACK_PART = "diserang";

@@ -655,6 +655,73 @@ def forms(session, port):
     session.must("POST", "/api/waf/auto", {"limit": 20})
 
 
+def attacked(session, port):
+    """A site under attack: a browser has to pass a check first, and the addresses on a list of known bad ones get nothing."""
+
+    def ask(path="/", ip="203.0.113.70", cookie="", body=None):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            head = {"Accept": "text/html", "CF-Connecting-IP": ip, "X-Forwarded-Proto": "https", **({"Cookie": cookie} if cookie else {})}
+            c.request("POST" if body else "GET", path, body, head)
+            r = c.getresponse()
+            return r.status, r.headers, r.read().decode(errors="replace")
+        finally:
+            c.close()
+
+    def solve(ip="203.0.113.70"):
+        """What the script of the check page does."""
+        q = json.loads(ask("/.macpanel/check", ip)[2])
+        n = 0
+        while int.from_bytes(hashlib.sha256(f"{q['c']}:{n}".encode()).digest()[:4], "big") >> (32 - q["b"]):
+            n += 1
+        code, head, _ = ask("/.macpanel/check", ip, body=json.dumps({"c": q["c"], "n": n}))
+        cookies = "; ".join(x.split(";")[0] for x in head.get_all("Set-Cookie") or [])
+        check(code == 200 and "mp_pass=" in cookies, f"the right answer is worth a pass ({code})")
+        return cookies
+
+    held = lambda *a: (r := ask(*a))[0] == 503 and r[1]["X-MacPanel-Check"] == "1"  # noqa: E731
+    state = lambda: session.must("GET", "/api/sites/shown/attack")  # noqa: E731
+    check(ask()[0] == 200 and not state()["on"], "before that everybody sees the site")
+    session.must("POST", "/api/sites/shown/attack/free", {"pages": ["/open"]})
+    session.must("POST", "/api/sites/shown/attack", {"on": True, "for": "1h"})
+    now = state()
+    check(now["on"] and now["page"] and not now["down"] and now["free"] == ["/open"] and 3000 < now["until"] - time.time() <= 3600, f"it is on for an hour ({now})")
+    wait_for(held, "a browser without a pass gets the check page")
+    check(ask("/open/hook")[0] == 404 and NONCE in session.machine.page("shown"), "an excluded address and the home network get the site")
+    cookies = solve()
+    check(NONCE in ask(cookie=cookies)[2] and held("/", "203.0.113.71", cookies), "with a pass the site opens, and for another visitor that pass is worth nothing")
+    check(state()["passed"] == 1, "the panel counts who passed")
+    subprocess.run(["launchctl", "kill", "SIGKILL", f"gui/{os.getuid()}/com.macminiops.inspect"], check=True)
+    check(NONCE in ask(cookie=cookies)[2], "who has a pass notices nothing while the program is gone")
+    wait_for(lambda: ask("/.macpanel/check")[0] == 200 and held(), "and the program comes back by itself", 90)
+    solve("203.0.113.72")
+    session.must("POST", "/api/sites/shown/attack", {"on": False})
+    wait_for(lambda: NONCE in ask()[2], "turned off, everybody sees the site again")
+    session.must("POST", "/api/sites/shown/attack/free", {"pages": []})
+
+    code, r = session("POST", "/api/waf/lists", {"on": True, "sources": ["spamhaus"]})
+    check(code == 202, f"the download runs in the background ({code} {str(r)[-300:]})")
+    job = r["job"]
+    while r.get("status") not in FINISHED:
+        time.sleep(1)
+        r = session("GET", f"/api/jobs/{job}")[1]
+    lists = session.must("GET", "/api/waf/lists")
+    if not lists["on"]:  # the source can refuse the address of a runner
+        print(f"  --  the list could not be downloaded, so it was not tested: {r.get('output', '')[-200:]}", flush=True)
+        return
+    kept = (WWW.parent / "server/nginx/guard/lists/spamhaus.txt").read_text().splitlines()
+    bad = next(x for x in kept if x[:1].isdigit() and ":" not in x).split("/")[0]
+    check(lists["sources"][0]["count"] > 1000 and lists["sources"][0]["credit"], "the list is there, with the name of its source")
+    wait_for(lambda: ask("/", bad)[0] == 403, "an address on it gets nothing")
+    check(ask()[0] == 200 and NONCE in session.machine.page("shown"), "everybody else does")
+    session.must("POST", "/api/waf/ip", {"action": "allow", "ip": bad})
+    wait_for(lambda: ask("/", bad)[0] == 200, "what the owner allows passes")
+    session.must("POST", "/api/waf/lists", {"on": False})
+    other = str(int(bad.split(".")[0])) + "." + ".".join(bad.split(".")[1:3]) + ".9"
+    wait_for(lambda: ask("/", other)[0] == 200, "turned off, nobody is refused for it")
+    session.must("POST", "/api/waf/ip", {"action": "remove", "ip": bad})
+
+
 def public(session, api, password):
     """A real Cloudflare tunnel: its time limit changes without a new address, and without a limit it comes back after a restart of the Mac."""
     print("== Public access", flush=True)
@@ -686,6 +753,7 @@ def public(session, api, password):
         check(now()["url"] == first["url"] and now()["forever"], "no time limit, same address")
         guarded(session, port)
         forms(session, port)
+        attacked(session, port)
         # What a restart of the Mac does: the job gets a signal and is gone, the files stay.
         subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/com.macminiops.public.shown"], check=False)
         wait_for(lambda: not now()["active"], "the tunnel is gone, the site is still on the list")

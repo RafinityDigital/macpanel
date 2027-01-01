@@ -26,6 +26,11 @@ def there(source):
     return (folder() / f"{source}.txt").exists()
 
 
+def kept(source, record):
+    """A source that was switched off a moment ago: its terms allow one download an hour, so the last one is used again."""
+    return lately(int(time.time()), record["fetched"], badlists.HOUR) and bool(badlists.rows(folder(), source))
+
+
 def clock(at):
     return time.strftime("%H.%M", time.localtime(at))
 
@@ -94,10 +99,10 @@ def settle(s, got, same):
     loads a list that is another one, which is not so on most days: a reload ends the open connections of the sites."""
     d, now = folder(), int(time.time())
     r, used = badlists.records(d), s["lists"]["sources"] if s["lists"]["on"] else []
-    parts, texts, notes = {}, {}, {}
+    parts, texts, notes, rest = {}, {}, {}, {x for x in SOURCES if x not in used and kept(x, r["sources"][x])}
     for x, old in r["sources"].items():
         new = noted(old, got[x], now) if x in got else old
-        notes[x] = new if x in used else badlists.EMPTY | {k: new[k] for k in LAST}
+        notes[x] = new if x in used or x in rest else badlists.EMPTY | {k: new[k] for k in LAST}
         if x in used and x in got and not isinstance(got[x], Unusable):
             parts[x] = got[x][0]
             texts[x] = badlists.stored(x, parts[x], new["issued"], new["credit"])
@@ -123,7 +128,7 @@ def settle(s, got, same):
         put(d / f"{x}.txt", t)
     put(d / badlists.RECORDS, json.dumps(r | {"sources": notes}, indent=1))
     for x in SOURCES:
-        if x not in parts:
+        if x not in parts and x not in rest:
             (d / f"{x}.txt").unlink(missing_ok=True)
     if not in_use:
         everything.unlink(missing_ok=True)  # only now: nginx does not read it anymore
@@ -188,22 +193,23 @@ def choose(a):
     on, sources, used = was["on"] if a.on is None else a.on, sources or was["sources"], was["sources"] if was["on"] else []
     if not on:
         finish({}, None, {"on": False, "sources": sources})
-        print("OK: daftar alamat jahat dimatikan, dan unduhannya dihapus" if a.on is False else "OK: pilihan sumber disimpan, dan dipakai begitu daftar alamat jahat dinyalakan")
+        print("OK: daftar alamat jahat dimatikan, dan unduhannya dihapus sesudah satu jam" if a.on is False else "OK: pilihan sumber disimpan, dan dipakai begitu daftar alamat jahat dinyalakan")
         return
     with alone() as free:
         if not free:
             die(BUSY)
-        new = [x for x in sources if x not in used or not there(x)]
+        r, more = badlists.records(folder())["sources"], [x for x in sources if x not in used]
+        new = [x for x in sources if not there(x) or x in more and not kept(x, r[x])]
         got = fetch(new)
         why = failed(got)
         if why and len(why) == len(new):  # nothing of what was asked for came
             jot(got)
             die(f"{'tidak diubah' if was['on'] else 'tidak dinyalakan'}: {'; '.join(why)}")
-        n = finish(got, home() if new else None, {"on": True, "sources": [x for x in sources if x in used or not isinstance(got.get(x), Unusable)]})
+        n = finish(got, home() if new or more else None, {"on": True, "sources": [x for x in sources if x in used or not isinstance(got.get(x), Unusable)]})
     print(f"OK: daftar alamat jahat menyala, {n} alamat dan rentang diblokir")
     warn(why)
     s = waf.load()
-    if new and s["auto"]["home"]["on"] and all(":" in ip for ip in s["lists"]["home"]):  # a VPN on this Mac, or Cloudflare did not answer
+    if (new or more) and s["auto"]["home"]["on"] and all(":" in ip for ip in s["lists"]["home"]):  # a VPN on this Mac, or Cloudflare did not answer
         print("PERINGATAN: alamat internet rumah belum diketahui, jadi rumah Anda ikut ditolak bila alamatnya ada di daftar")
 
 

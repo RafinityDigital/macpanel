@@ -348,7 +348,7 @@ const jobsum: Record<string, string> = {
   "jobsum.waf_auto_none": "tidak ada blokir otomatis yang lewat waktunya",
   "jobsum.lists_on": "daftar alamat jahat menyala, {n} alamat dan rentang diblokir",
   "jobsum.lists_home": "alamat internet rumah belum diketahui, jadi rumah Anda ikut ditolak bila alamatnya ada di daftar",
-  "jobsum.lists_off": "daftar alamat jahat dimatikan, dan unduhannya dihapus",
+  "jobsum.lists_off": "daftar alamat jahat dimatikan, dan unduhannya dihapus sesudah satu jam",
   "jobsum.lists_chosen": "pilihan sumber disimpan, dan dipakai begitu daftar alamat jahat dinyalakan",
   "jobsum.lists_renewed": "daftar alamat jahat diperbarui, {n} alamat dan rentang diblokir",
   "jobsum.lists_due_done": "daftar alamat jahat diperbarui",

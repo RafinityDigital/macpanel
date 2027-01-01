@@ -117,10 +117,11 @@ def digest(text):
     return f"'sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}'"
 
 
-STYLE = f"@font-face{{font-family:T;font-weight:600;src:url(data:font/woff2;base64,{pages.WOFF2})}}{CSS}"
+# Without the font of the other pages: it is half of them, nginx does not compress a 503, and a flood takes one along with every answer.
+STYLE = CSS
 # Nothing of the site, and nothing that is sent along with it. A frame of the site itself may show the page: it can have run out of its pass there.
 # Without form-action: a browser applies it to a form that is sent again when this page reloads, and to where the site sends the visitor on after that.
-POLICY = f"default-src 'none'; script-src {digest(SCRIPT)}; style-src {digest(STYLE)}; font-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'"
+POLICY = f"default-src 'none'; script-src {digest(SCRIPT)}; style-src {digest(STYLE)}; connect-src 'self'; base-uri 'none'; frame-ancestors 'self'"
 
 
 def body(lang):

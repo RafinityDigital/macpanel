@@ -80,25 +80,44 @@ def test_switching_it_on_downloads_first_and_blocks_at_once(lists, capsys):
 
 def test_switching_it_off_takes_everything_away(lists, capsys):
     on(lists, "spamhaus,cins")
-    assert said(capsys, lambda: lists.run("set", on=False)) == "OK: daftar alamat jahat dimatikan, dan unduhannya dihapus"
-    assert {f.name for f in (lists.guard / "lists").iterdir()} == {".lock", "status.json"} and "lists/all.conf" not in lists.http()
+    assert said(capsys, lambda: lists.run("set", on=False)) == "OK: daftar alamat jahat dimatikan, dan unduhannya dihapus sesudah satu jam"
+    names = lambda: {f.name for f in (lists.guard / "lists").iterdir()}
+    assert names() == {".lock", "status.json", "spamhaus.txt", "cins.txt"} and "lists/all.conf" not in lists.http()
     assert waf.load()["lists"] == {"on": False, "sources": ["spamhaus", "cins"], "home": []}, "the choice stays for the next time"
     s = lists.state()
     assert s["next"] == 0 and all((x["count"], x["fetched"], x["credit"], x["tried"]) == (0, 0, "", lists.now) for x in s["sources"])
+    n = lists.ng.reloads
+    lists.now += HOUR - 1
+    lists.due()
+    assert len(names()) == 4
+    lists.now += 1
+    lists.due()
+    assert names() == {".lock", "status.json"} and lists.ng.reloads == n
 
 
 def test_off_and_on_again_does_not_ask_a_source_twice_in_an_hour(lists, capsys):
-    """The terms of Spamhaus. The download is gone by then, so the times have to stay."""
+    """The terms of Spamhaus. The switch has to work all the same, so the download of a moment ago is used."""
     on(lists)
+    before = blocked(lists.guard), lists.of()
     lists.run("set", on=False)
     lists.asked.clear()
     lists.now += HOUR - 1
-    at = time.strftime("%H.%M", time.localtime(lists.now + 1))
-    why = f"tidak dinyalakan: unduhan Spamhaus DROP gagal: daftarnya baru saja diunduh, dan hanya boleh sekali dalam satu jam. Coba lagi sesudah pukul {at}"
-    assert refusal(capsys, lambda: on(lists)) == why and lists.asked == [] and not waf.load()["lists"]["on"]
+    on(lists)
+    assert lists.asked == [] and waf.load()["lists"]["on"] and (blocked(lists.guard), lists.of()) == before
+    lists.run("set", on=False)
     lists.now += 1
     on(lists)
     assert waf.load()["lists"]["on"] and len(lists.asked) == 2
+
+
+def test_the_kept_download_is_not_used_when_somebody_changed_it(lists, capsys):
+    on(lists)
+    lists.run("set", on=False)
+    f = lists.guard / "lists/spamhaus.txt"
+    f.write_text("bukan daftar\n")
+    at = time.strftime("%H.%M", time.localtime(lists.now + HOUR))
+    why = f"tidak dinyalakan: unduhan Spamhaus DROP gagal: daftarnya baru saja diunduh, dan hanya boleh sekali dalam satu jam. Coba lagi sesudah pukul {at}"
+    assert refusal(capsys, lambda: on(lists)) == why and not waf.load()["lists"]["on"] and "lists/all.conf" not in lists.http()
 
 
 @pytest.mark.parametrize(
@@ -123,7 +142,13 @@ def test_sources_can_be_chosen_before_and_while_it_is_on(lists, capsys):
     assert [x[1] for x in lists.asked] == [CINS, V4, V6], "what is there already is not downloaded again"
     assert len(blocked(lists.guard)) == 128 + 148 and waf.load()["lists"]["sources"] == ["spamhaus", "cins"]
     lists.run("set", sources="spamhaus")
-    assert len(blocked(lists.guard)) == 148 and not (lists.guard / "lists/cins.txt").exists() and lists.of("cins")["count"] == 0
+    assert len(blocked(lists.guard)) == 148 and lists.of("cins")["count"] == 0
+    lists.run("set", sources="spamhaus,cins")
+    assert len(blocked(lists.guard)) == 128 + 148 and len(lists.asked) == 3, "it was there a moment ago"
+    lists.run("set", sources="spamhaus")
+    lists.now += HOUR
+    lists.run("set", sources="spamhaus")
+    assert len(blocked(lists.guard)) == 148 and not (lists.guard / "lists/cins.txt").exists()
     assert said(capsys, lambda: on(lists)).startswith("OK: daftar alamat jahat menyala, 148") and len(lists.asked) == 3
 
 

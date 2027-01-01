@@ -1824,7 +1824,7 @@ macpanel public check blog --json       # what to fix before the site is opened
 macpanel public auth blog on            # ask for a password at the public address only; needs a user on the Access tab
 macpanel public attack on blog --for 1h # Under attack: 1h, 6h, 24h, or manual (until it is turned off)
 macpanel public attack off blog
-macpanel public attack free blog --set /api,/webhook   # excluded addresses; without --set: none
+macpanel public attack free blog --set /api,/webhook   # excluded addresses; --set "" clears them, without --set shows them
 macpanel public attack status           # which sites have it on, and until when
 macpanel public emergency maint         # the maintenance page at all public addresses
 macpanel public emergency cut           # cut off all public addresses

@@ -348,7 +348,7 @@ const jobsum: Record<string, string> = {
   "jobsum.waf_auto_none": "no automatic block has run out",
   "jobsum.lists_on": "the lists of known bad addresses are on. Blocked addresses and ranges: {n}",
   "jobsum.lists_home": "the internet address of your home is not known yet, so your home is refused as well if its address is on a list",
-  "jobsum.lists_off": "the lists of known bad addresses were turned off, and the downloads were deleted",
+  "jobsum.lists_off": "the lists of known bad addresses were turned off, and the downloads are deleted after an hour",
   "jobsum.lists_chosen": "the choice of sources was saved. It applies as soon as the lists of known bad addresses are turned on",
   "jobsum.lists_renewed": "the lists of known bad addresses were updated. Blocked addresses and ranges: {n}",
   "jobsum.lists_due_done": "the lists of known bad addresses were updated",

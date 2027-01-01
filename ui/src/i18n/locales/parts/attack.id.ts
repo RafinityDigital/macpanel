@@ -22,6 +22,7 @@ const attack: Record<string, string> = {
   "attack.limit": "Batasi waktunya",
   "attack.down": "Halaman pemeriksa sedang tidak jalan, jadi hanya pembatas kecepatan yang bekerja. Panel terus mencoba menyalakannya lagi. Bila situs masih terganggu, pakai mode darurat.",
   "attack.down.missing": "Halaman pemeriksa tidak ada di versi MacPanel ini, jadi hanya pembatas kecepatan yang bekerja. Perbarui MacPanel.",
+  "attack.nopage": "Di situs ini hanya pembatas kecepatan yang bekerja, karena situsnya memakai tautan bertanda sendiri. Untuk memakai halaman pemeriksa juga, ubah Isi formulir ke Blokir.",
   "attack.for": "Lama menyala",
   "attack.hours": "{n} jam",
   "attack.hours.one": "{n} jam",

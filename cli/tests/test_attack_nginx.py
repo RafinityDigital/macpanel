@@ -405,6 +405,8 @@ def test_signed_links_of_the_site_itself_stay_closed(forms, capsys):
         cookie = passed(forms, name) if not warned else ""
         assert forms.ask(name, "/unduh", Cookie=cookie).status == 403, m
     within(*rate(forms, "app-off", 70), "down")
+    assert cli.HANDLERS["waf"](cli.build_parser().parse_args(["waf", "body", "set", "app-off", "block"])) in (None, 0)
+    until(lambda: held(forms.ask("app-off", "/")))  # as the warning says, and without turning it on again
 
 
 def test_rules_of_the_site_about_addresses_do_not_reach_the_check(forms):

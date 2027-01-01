@@ -19,8 +19,8 @@ import attackId from "../../i18n/locales/parts/attack.id";
 import { AttackCard } from "./AttackCard";
 import { freeProblem, heldText, type Attack } from "./attack";
 
-const off: Attack = { site: "toko", public: true, on: false, since: 0, until: 0, free: [], asked: 0, passed: 0, held: 0, down: 0, why: "" };
-const on: Attack = { ...off, on: true, since: NOW - 600, until: NOW + 3000, asked: 1300, passed: 1284, held: 12350, free: ["/api"] };
+const off: Attack = { site: "toko", public: true, on: false, since: 0, until: 0, page: false, free: [], asked: 0, passed: 0, held: 0, down: 0, why: "" };
+const on: Attack = { ...off, on: true, page: true, since: NOW - 600, until: NOW + 3000, asked: 1300, passed: 1284, held: 12350, free: ["/api"] };
 beforeEach(() => { setLang("id"); state = off; posts = []; refuse = ""; location.hash = ""; });
 afterEach(() => { cleanup(); setLang("id"); });
 const show = (open = true) => render(<AttackCard name="toko" open={open} />);
@@ -107,6 +107,15 @@ it("without the check page it says what still works, and does not make up how ma
   show();
   await screen.findByText("Mati");
   expect(document.querySelector(".alert")).toBeNull();
+});
+
+it("a site with signed links of its own is told that visitors see no check page", async () => {
+  state = { ...on, page: false, passed: 0, asked: 0, held: 0 };
+  show();
+  const alert = (await screen.findByText(/hanya pembatas kecepatan yang bekerja/)).closest(".alert")!;
+  expect(alert.textContent).toContain("ubah Isi formulir ke Blokir");
+  expect(text()).not.toContain("melihat halaman pemeriksa sebentar");
+  expect(Object.keys(rows())).toEqual(["Berakhir"]); // nobody is held, so there is nothing to count
 });
 
 it("a site that is not on the internet has the card only while addresses are saved", async () => {

@@ -55,12 +55,13 @@ export function AttackCard({ name, open }: { name: string; /** the site is on th
           {d && (
             <>
               {d.on && d.down > 0 ? <Alert tone="warn">{t(old ? "attack.down.missing" : "attack.down")} <a href={old ? "#/pembaruan" : "#/waf"}>{t(old ? "nav.updates" : "guard.pub.waf")}</a></Alert>
+                : d.on && !d.page ? <Alert tone="warn">{t("attack.nopage")}</Alert>
                 : <p className="small muted">{t(!d.public ? "attack.shut" : d.on ? "attack.now" : "attack.off")}</p>}
               {d.on && (
                 <dl className="kv pub-kv">
                   <div><dt>{t("attack.row.end")}</dt><dd>{endText(d)}</dd></div>
-                  <div><dt>{t("attack.row.passed")}</dt><dd>{d.passed === null ? t("attack.unread") : t("attack.passed", { n: count(d.passed) })}</dd></div>
-                  <div><dt>{t("attack.row.held")}</dt><dd>{heldText(d.held)}</dd></div>
+                  {(d.page || d.down > 0) && <div><dt>{t("attack.row.passed")}</dt><dd>{d.passed === null ? t("attack.unread") : t("attack.passed", { n: count(d.passed) })}</dd></div>}
+                  {(d.page || d.down > 0) && <div><dt>{t("attack.row.held")}</dt><dd>{heldText(d.held)}</dd></div>}
                 </dl>
               )}
               <ActionNote note={note} focus={!!note?.gone} />

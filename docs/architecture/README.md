@@ -61,7 +61,7 @@ internal/version     the version number that is built in                        
 | `exposure` | services that are open to the home network |
 | `firewall` | blocking ports; talks to the root helper through `macpanel firewall` |
 | `fwhelper` | the core of the firewall root helper, used by `cmd/fwhelper` |
-| `inspect` | the core of `panel inspect`: the OWASP Core Rule Set over forms, JSON, cookies and addresses of public sites, the three sockets for nginx and `macpanel`, and its log. `scripts/crs.sh` gets a newer version of the rules |
+| `inspect` | the core of `panel inspect`: the OWASP Core Rule Set over forms, JSON, cookies and addresses of public sites, the passes of the check page of a site under attack, the four sockets for nginx and `macpanel`, and its log. `scripts/crs.sh` gets a newer version of the rules |
 | `warp` | the Proxy tab and encrypted DNS: connections, WARP, strict mode, All apps, WebRTC, DoH |
 | `panelaccess` | the list of devices that may open the panel |
 | `overview` | alerts and phone notifications (ntfy, Telegram) |

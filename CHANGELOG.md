@@ -2,6 +2,14 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.17.0 (2 January 2027)
+
+### New
+- **Under attack: a site that is flooded with requests can check the browser of every visitor before it opens.** Whoever does not pass never reaches your app, and every visitor is slowed down. It is on for 1 hour, or for 6 hours, 24 hours or until you turn it off, and ends by itself also when the panel is not running. APIs and webhooks can be excluded. While it is on, visitors without JavaScript and search engines cannot open the site. It is on the **Public** tab of a site, and `macpanel public attack` in Terminal.
+- **Known bad addresses: networks that are known to be used for crime are refused on all sites.** Choose Spamhaus DROP, CINS Army, or both. Your Mac downloads them once a day and compares by itself, so no address of a visitor is sent anywhere. Your home, Tailscale and the addresses that you allow are never refused. Off at first; it is under **WAF > Block list**, and `macpanel waf lists` in Terminal.
+- The bell tells you when Under attack was left on for more than a day, when its check page does not work, and when a list could not be renewed.
+- Recent visitors can be allowed for good with one button when a list refused them.
+
 ## 1.16.1 (1 January 2027)
 
 ### Fixed

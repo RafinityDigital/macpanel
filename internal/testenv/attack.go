@@ -16,7 +16,7 @@ func AttackSite(site string, on bool, since, until int64, passed int) string {
 	if passed >= 0 {
 		n = fmt.Sprint(passed)
 	}
-	return fmt.Sprintf(`{"site":%q,"public":true,"on":%t,"since":%d,"until":%d,"free":["/api"],"asked":%s,"passed":%s}`, site, on, since, until, n, n)
+	return fmt.Sprintf(`{"site":%q,"public":true,"on":%t,"since":%d,"until":%d,"page":%t,"free":["/api"],"asked":%s,"passed":%s}`, site, on, since, until, on, n, n)
 }
 
 func AttackStatus(down int64, sites ...string) string {

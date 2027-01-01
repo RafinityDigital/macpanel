@@ -30,13 +30,15 @@ var (
 	freeRE      = regexp.MustCompile(`^/[\p{L}\p{N}._~@:+=&!%()\[\]/-]{1,199}$`)
 )
 
-// attackSite: Since 0 = off, Until 0 = until the owner ends it. Asked and Passed are null while the program does not answer.
+// attackSite: Since 0 = off, Until 0 = until the owner ends it. Page: visitors see the check page; false while it is on = only the limit on the speed works. Asked and
+// Passed are null while the program does not answer.
 type attackSite struct {
 	Site   string   `json:"site"`
 	Public bool     `json:"public"`
 	On     bool     `json:"on"`
 	Since  int64    `json:"since"`
 	Until  int64    `json:"until"`
+	Page   bool     `json:"page"`
 	Free   []string `json:"free"`
 	Asked  *int64   `json:"asked"`
 	Passed *int64   `json:"passed"`

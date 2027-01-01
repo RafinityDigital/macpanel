@@ -181,7 +181,7 @@ macpanel public check blog --json       # yang perlu diperbaiki sebelum situs di
 macpanel public auth blog on            # minta kata sandi di alamat publik saja; butuh satu pengguna di tab Akses
 macpanel public attack on blog --for 1h # Sedang diserang: 1h, 6h, 24h, atau manual (sampai dimatikan)
 macpanel public attack off blog
-macpanel public attack free blog --set /api,/webhook   # alamat yang dikecualikan; tanpa --set: tidak ada
+macpanel public attack free blog --set /api,/webhook   # alamat yang dikecualikan; --set "" mengosongkan, tanpa --set menampilkan
 macpanel public attack status           # situs mana yang menyala, dan sampai kapan
 macpanel public emergency maint         # halaman perawatan di semua alamat publik
 macpanel public emergency cut           # putuskan semua alamat publik
