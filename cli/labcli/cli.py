@@ -11,6 +11,8 @@ from pathlib import Path
 
 from labcli import oldname, panelcmd, selfupdate
 from labcli.apache import apache
+from labcli.attack import attack
+from labcli.attackset import LENGTHS
 from labcli.autoupdate import auto_cmd
 from labcli.backup import backup
 from labcli.clean import clean_cmd, mem_cmd
@@ -436,6 +438,19 @@ def reg_sys(top):
     dm.add_parser("set", help="simpan domain; nameserver-nya harus sudah Cloudflare").add_argument("domain")
     dm.add_parser("login", help="mulai login dan cetak tautannya; tunnel dibuat setelah disetujui")
     dm.add_parser("remove", help="tutup semua alamat tetap, lalu hapus catatan DNS, tunnel, dan kredensialnya").add_argument("--yes", action="store_true")
+    at = pb.add_parser("attack", help="situs sedang diserang: browser pengunjung diperiksa dulu dan lajunya dibatasi, di alamat publik saja")
+    at = at.add_subparsers(dest="do", required=True)
+    q = at.add_parser("status")
+    q.add_argument("site", nargs="?")
+    q.add_argument("--json", action="store_true")
+    q = at.add_parser("on", help="nyalakan, atau mulai hitungan baru dari sekarang")
+    q.add_argument("site")
+    q.add_argument("--for", dest="length", choices=LENGTHS, default="1h", help="lama menyala (bawaan: 1h); manual = sampai Anda matikan")
+    at.add_parser("off").add_argument("site")
+    q = at.add_parser("free", help="alamat untuk program, seperti API dan webhook, yang tidak diperiksa; lajunya tetap dibatasi")
+    q.add_argument("site")
+    q.add_argument("--set", metavar="ALAMAT", help="/api,/webhook, termasuk semua di bawahnya; kosong = tidak ada. Tanpa ini: tampilkan")
+    at.add_parser("_tidy")
     q = pb.add_parser("_run")
     q.add_argument("name")
     q.add_argument("port")
@@ -1154,7 +1169,7 @@ HANDLERS = {
     "waf": lambda a: body_cmd(a) if a.act == "body" else waf_cmd(a),
     "pages": pages_cmd,
     "apache": apache,
-    "public": lambda a: {"https": public_https, "auth": public_auth, "emergency": emergency, "check": public_check}.get(a.act, public)(a),
+    "public": lambda a: {"https": public_https, "auth": public_auth, "emergency": emergency, "check": public_check, "attack": attack}.get(a.act, public)(a),
     "service": service,
     "app": app,
     "pkg": pkg_cmd,

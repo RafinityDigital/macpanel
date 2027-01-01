@@ -360,6 +360,18 @@ const jobsum: Record<string, string> = {
   "jobsum.forms_rule": "aturan {rule} tidak dipakai lagi untuk {field} di {page} pada {name}",
   "jobsum.forms_checked": "isi formulir di alamat publik diperiksa",
   "jobsum.forms_none": "tidak ada alamat publik yang isi formulirnya diperiksa",
+  "jobsum.attack_on": "mode Sedang diserang menyala di {name} sampai {time}",
+  "jobsum.attack_manual": "mode Sedang diserang menyala di {name} sampai Anda matikan",
+  "jobsum.attack_off": "mode Sedang diserang di {name} dimatikan",
+  "jobsum.attack_was_off": "mode Sedang diserang di {name} memang tidak menyala",
+  "jobsum.attack_over": "mode Sedang diserang berakhir di {list}",
+  "jobsum.attack_none_over": "tidak ada mode Sedang diserang yang lewat waktunya",
+  "jobsum.attack_limits": "halaman pemeriksa belum bisa dipasang, jadi hanya pembatas laju yang bekerja: {why}",
+  "jobsum.attack_stuck": "halaman pemeriksa belum bisa dilewati pengunjung: {why}",
+  "jobsum.attack_links": "{name} memakai tautan bertanda sendiri (secure_link), jadi hanya pembatas laju yang bekerja. Untuk memakai halaman pemeriksa juga, tolak isi formulir yang mirip serangan: macpanel waf body set {site} block",
+  "jobsum.attack_free": "{n} alamat di {name} dikecualikan dari pemeriksaan browser",
+  "jobsum.attack_free.one": "{n} alamat di {name} dikecualikan dari pemeriksaan browser",
+  "jobsum.attack_free_none": "tidak ada alamat di {name} yang dikecualikan dari pemeriksaan browser",
 };
 
 export default jobsum;

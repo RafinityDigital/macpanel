@@ -40,6 +40,7 @@ dt{color:var(--soft);font-size:13px}
 dd{margin:0;font-size:15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 """.replace("\n", "")
 
+HEAD = '<!doctype html><html lang="$mp_lang"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
 STYLE = f"<style>@font-face{{font-family:T;font-weight:600;src:url(data:font/woff2;base64,{WOFF2})}}{CSS}</style>"
 
 AGAIN = ("", "Muat ulang", "Reload")
@@ -119,8 +120,8 @@ def esc(text):
 class Conf:
     """Lines of nginx code. Free text goes in through text(): `geo` keeps it as it is, while `map` would take a dollar sign for a variable."""
 
-    def __init__(self):
-        self.lines, self.n = [], 0
+    def __init__(self, word="mp_t"):
+        self.lines, self.n, self.word = [], 0, word
 
     def text(self, s):
         """Stores the text in pieces that nginx accepts; returns the variables that put it together again."""
@@ -130,8 +131,8 @@ class Conf:
             nonlocal out, piece
             if piece:
                 # `ranges`: without it nginx prepares a table of addresses for every piece, 80 MB for the pages of 20 sites.
-                self.lines.append(f'geo $mp_t{self.n} {{ ranges; default "{esc(piece)}"; }}')
-                out += f"${{mp_t{self.n}}}"
+                self.lines.append(f'geo ${self.word}{self.n} {{ ranges; default "{esc(piece)}"; }}')
+                out += f"${{{self.word}{self.n}}}"
                 self.n += 1
                 piece = ""
 
@@ -234,7 +235,7 @@ def http_lines(names, groups, sites, paused, urgent=False):
     c.map("$server_name", "mp_note", "$mp_note0", [(f"~^{names(n)}", v) for n, v in notes])
 
     top = c.text(STYLE)
-    head = esc('<!doctype html><html lang="$mp_lang"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">')
+    head = esc(HEAD)
     foot = lambda lang, rows: "</main><footer><dl>" + "".join(f"<div><dt>{f[lang]}</dt><dd>{f[2]}</dd></div>" for f in rows) + "</dl></footer></body></html>"
     c.map("$mp_lang", "mp_facts", foot(1, FACTS), [("id", foot(0, FACTS))])
     # Who opens a paused site is not in the log, so a number on that page could not be looked up. Somebody who is refused there gets the page that every other

@@ -939,6 +939,13 @@ const lab: Record<string, string> = {
   "lab.forms.whole_site": "that turns the check off for the whole site. Use: macpanel waf body set SITE off",
   "lab.forms.ports": "ports {a} and {b} are used by other programs, so form contents of {name} can only be logged, not blocked",
   "lab.forms.not_there": "that is not on the list of what is allowed",
+  "lab.attack.closed": "this site is not open to the public, so there is nothing to hold back. Open it first: macpanel public on {name}",
+  "lab.attack.damaged": "the WAF settings are damaged. Save any WAF setting to repair them",
+  "lab.attack.limits": "the check page cannot be put in place yet, so only the limit on the speed works: {why}",
+  "lab.attack.free": "an excluded address starts with /, has at most 200 characters, and no spaces, commas, or ? # *",
+  "lab.attack.whole": "the address / covers the whole site, so it cannot be excluded",
+  "lab.attack.dots": "an excluded address cannot have /./, /../, or a code that cannot be read",
+  "lab.attack.many": "at most {n} excluded addresses",
 };
 
 export default lab;

@@ -31,7 +31,7 @@ def ng(tmp_path, monkeypatch):
         waf: {"NG": d, "DIR": d / "guard", "STATE": n.state, "INCLUDE_HTTP": f"include {d}/guard/http[.]conf;", "INCLUDE_SERVER": f"include {d}/guard/server[.]conf;"},
         public: {"SITES": d / "sites", "SETTINGS": n.state, "CONF_DIR": d / "public", "PUBLIC_DIR": tmp_path / "state", "NGINX_CONF": d / "nginx.conf", "reload_nginx": reload},
         nginx: {"NGINX_CONF": d / "nginx.conf", "nginx_test": test, "reload_error": reload},
-        formbox: {"supported": lambda: True, "follow": lambda sites, again=False: n.sent.append(sites) or n.why},
+        formbox: {"supported": lambda: True, "follow": lambda sites, again=False, passes=None: n.sent.append(sites) or n.why},
     }.items():
         for k, v in values.items():
             monkeypatch.setattr(m, k, v)
@@ -398,7 +398,7 @@ def test_the_program_is_there_before_nginx_asks_and_leaves_after_it(ng, monkeypa
     monkeypatch.setattr(public, "SETTINGS", ng.state)
     monkeypatch.setattr(public, "nginx_test", lambda: SimpleNamespace(returncode=0, stdout="", stderr=""))
     monkeypatch.setattr(public, "sh", lambda a, **k: order.append("nginx"))
-    monkeypatch.setattr(formbox, "follow", lambda sites, again=False: order.append(sorted(sites)) or "programnya tidak berjalan")
+    monkeypatch.setattr(formbox, "follow", lambda sites, again=False, passes=None: order.append(sorted(sites)) or "programnya tidak berjalan")
     f = public.conf_path("toko")
     f.write_text(f"proxy_pass http://unix:{formset.RUN}/log.sock;")
     assert public.reload_nginx() == "" and order == [["toko"], "nginx"] and "PERINGATAN" in capsys.readouterr().out

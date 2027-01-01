@@ -6,6 +6,7 @@ the test, and are stopped by their own process. The stand-in refuses a word of i
 import base64
 import contextlib
 import hashlib
+import hmac
 import http.client
 import http.server
 import json
@@ -203,12 +204,18 @@ def until(done, seconds=10):
         time.sleep(0.02)
 
 
+def sign(key, site, ip, until):
+    """A pass as nginx works it out: secure_link_md5 "$secure_link_expires|$mp_client|<site>|<key>"."""
+    return base64.urlsafe_b64encode(hashlib.md5(f"{until}|{ip}|{site}|{key}".encode()).digest()).decode().rstrip("=") + f",{until}"
+
+
 class Inspector:
-    """`panel inspect` as KONTRAK-1160.md describes it: log.sock, ask.sock and status.sock, and what it saw."""
+    """`panel inspect` as KONTRAK-1160.md describes it: log.sock, ask.sock and status.sock, and what it saw. And pass.sock for the sites under attack in gates."""
 
     def __init__(self, run):
         self.run, self.saw, self.hangs, self.up = run, [], False, []
         self.config = ""
+        self.gates, self.counts, self.heads, self.bits = {}, Counter(), [], 8
 
     def start(self):
         me = self
@@ -242,13 +249,56 @@ class Inspector:
 
             do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = any
 
+        class Signer(Talk):
+            """pass.sock as KONTRAK-1170.md describes it: a question for a browser that has no pass, and a pass for the right answer."""
+
+            def gate(self):
+                g = me.gates.get(self.headers["X-Mp-Site"])
+                if not g:
+                    self.answer(b"{}", 404)
+                return g
+
+            def mac(self, g, at):
+                return hmac.new(g["key"].encode(), f"ask|{at}|{self.headers['X-Mp-Ip']}|{self.headers['X-Mp-Site']}".encode(), hashlib.sha256).hexdigest()[:32]
+
+            def do_GET(self):
+                if g := self.gate():
+                    me.heads.append({k.lower(): v for k, v in self.headers.items()})
+                    me.counts[self.headers["X-Mp-Site"], "asked"] += 1
+                    at = int(time.time())
+                    self.answer(json.dumps({"c": f"{at}.{self.mac(g, at)}", "b": me.bits}).encode(), Content_Type="application/json")
+
+            def do_POST(self):
+                b, g = self.contents(), self.gate()
+                if not g:
+                    return
+                try:
+                    d = json.loads(b)
+                    at, mac = d["c"].split(".")
+                    work = hashlib.sha256(f"{d['c']}:{int(d['n'])}".encode()).digest()
+                    ok = len(b) <= 512 and mac == self.mac(g, int(at)) and 0 <= time.time() - int(at) <= 120 and int.from_bytes(work[:4], "big") >> (32 - me.bits) == 0
+                except (ValueError, KeyError, TypeError):
+                    ok = False
+                if not ok:
+                    self.answer(b"{}", 403)
+                    return
+                me.counts[self.headers["X-Mp-Site"], "passed"] += 1
+                value = sign(g["key"], self.headers["X-Mp-Site"], self.headers["X-Mp-Ip"], int(time.time()) + 21600)
+                tail = "; Path=/; SameSite=Lax; Max-Age=21600" + ("; Secure" if self.headers.get("X-Mp-Https") == "1" else "")
+                self.send_response(200)
+                for k, v in (("Content-Length", "2"), ("Set-Cookie", f"mp_pass={value}{tail}; HttpOnly"), ("Set-Cookie", f"mp_seen=1{tail}")):
+                    self.send_header(k, v)
+                self.end_headers()
+                self.wfile.write(b"{}")
+
         class State(Talk):
             def do_GET(self):
                 if me.hangs:
                     time.sleep(6)
-                self.answer(json.dumps({"v": 1, "started": int(time.time()), "config": me.config, "error": "", "crs": "4.25.0", "checked": len(me.saw)}).encode())
+                d = {"v": 1, "started": int(time.time()), "config": me.config, "error": "", "crs": "4.25.0", "checked": len(me.saw)}
+                self.answer(json.dumps({**d, "pass": {n: {k: me.counts[n, k] for k in ("asked", "passed")} for n in me.gates}}).encode())
 
-        for kind, handler in (("log", Judge), ("ask", Judge), ("status", State)):
+        for kind, handler in (("log", Judge), ("ask", Judge), ("status", State), ("pass", Signer)):
             p = self.run / f"{kind}.sock"
             p.unlink(missing_ok=True)
             s = Unix(str(p), handler)
@@ -305,6 +355,13 @@ def forms(tmp_path, monkeypatch):
     run = short / "run"
     run.mkdir(mode=0o700)
     b.inspector = Inspector(run)
+
+    def follow(sites, again=False, passes=None):
+        b.followed.append(sites)
+        b.inspector.gates = passes or {}
+        return b.why
+
+    b.why = ""
     for m, values in {
         waf: {"NG": tmp_path, "DIR": d / "guard", "STATE": d / "guard/guard.json", "LOG": str(b.log), "INCLUDE_HTTP": f"include {d}/guard/http[.]conf;", "INCLUDE_SERVER": guard, "here": lambda: []},
         public: {"SITES": b.sites, "SETTINGS": d / "guard/guard.json", "CONF_DIR": d / "public", "PUBLIC_DIR": tmp_path / "state", "GUARD_SERVER": guard, "NGINX_CONF": d / "nginx.conf"},
@@ -312,7 +369,7 @@ def forms(tmp_path, monkeypatch):
         core: {"SITES": b.sites},
         siteroots.core: {"SITES": b.sites},
         formset: {"RUN": run},
-        formbox: {"supported": lambda: True, "follow": lambda sites, again=False: b.followed.append(sites) or ""},
+        formbox: {"supported": lambda: True, "follow": follow},
         nginx: {"NGINX_CONF": d / "nginx.conf"},
     }.items():
         for k, v in values.items():

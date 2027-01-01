@@ -33,7 +33,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import core, formbox, formset, isolaterec, launchd, pages, previewrec, siteroots
+from labcli import attackset, core, formbox, formset, isolaterec, launchd, pages, previewrec, siteroots
 from labcli import publicdomain as D
 from labcli import publictunnel as T
 from labcli.core import HOME, LABBIN, OPS, PROG, PROTECTED, SITES, UID, die, sh, stream
@@ -423,11 +423,90 @@ def form_profile(name):
     return "wordpress" if root and any((root / x).exists() for x in ("wp-includes", "wp/wp-includes")) else "common"
 
 
+def look_at(again=False):
+    """Bring the program in line with the blocks: the forms that it looks at, and the sites under attack whose passes it signs. "" or the reason why it does not work."""
+    return formbox.follow(form_sites(), again, pass_sites())
+
+
 def follow_forms():
-    """Bring the program in line with what is open. A site stays open when that fails, so it is only told."""
-    if why := formbox.follow(form_sites()):
-        print(f"PERINGATAN: isi formulir di alamat publik belum diperiksa: {why}")
+    """The same for a change that is about something else. A site stays open when that fails, so it is only told."""
+    if why := look_at():
+        print(f"PERINGATAN: isi formulir di alamat publik belum diperiksa: {why}" if form_sites() else f"PERINGATAN: halaman pemeriksa belum bisa dilewati pengunjung: {why}")
     return why
+
+
+# ---------------------------------------------------------------- under attack
+
+
+def attack_file():
+    return CONF_DIR / attackset.FILE
+
+
+def attacks(new=None):
+    """{site: {"since", "until", "page"}} as the blocks say it, also when the time is up. new: {file: text} for what is about to be written."""
+    out = {}
+    for p in sorted({*CONF_DIR.glob("public-*.conf"), *(f for f in new or {} if f.parent == CONF_DIR and f.name.startswith("public-"))}):
+        with contextlib.suppress(OSError):
+            if m := attackset.mark_of(new[p] if new and p in new else p.read_text(errors="replace")):
+                out[p.stem[len("public-") :]] = m
+    return out
+
+
+def attack_now(name):
+    """What the block of this site says, or None when it is not under attack (any more), or when the file is gone that its lines need."""
+    with contextlib.suppress(OSError):
+        m = attackset.mark_of(conf_path(name).read_text(errors="replace"))
+        return m if m and not attackset.over(m, time.time()) and attack_file().exists() else None
+    return None
+
+
+def door_key():
+    """The key that waf.py keeps in guard/logs.conf, or "" before it wrote one."""
+    with contextlib.suppress(OSError):
+        if m := formset.KEY.search((SETTINGS.parent / "logs.conf").read_text()):
+            return m[1]
+    return ""
+
+
+def pass_sites():
+    return attackset.passes(attacks(), door_key(), time.time())
+
+
+def sites_log():
+    """The file with the lines of all sites, as the guard of waf.py names it."""
+    with contextlib.suppress(OSError):
+        if m := re.search(r"^access_log (\S+) macpanel ", (SETTINGS.parent / "server.conf").read_text(), re.M):
+            return m[1]
+    return ""
+
+
+def limited_too(text):
+    """The limits for a site under attack also in every block with limits of its own: nginx forgets those of the server there."""
+    out, end = "", 0
+    for raw, _, body in statements(text):
+        end += len(raw)
+        if body is not None:
+            mine = attackset.limits() if any(n == "limit_req" for _, n, _ in flat(body)) else ""
+            raw = raw[: len(raw) - 1 - len(body)] + limited_too(body) + (f"\n{mine}" if mine else "") + "}"
+        out += raw
+    return out + text[end:]
+
+
+def seldom(text):
+    """The logs of a site under attack do not get every line of a flood (attackset.seldom)."""
+    out, end = "", 0
+    for raw, n, body in statements(text):
+        end += len(raw)
+        if body is not None:
+            raw = raw[: len(raw) - 1 - len(body)] + seldom(body) + "}"
+        elif n == "access_log":
+            lead = NAME.match(raw)
+            at = lead.start(1) if lead else 0
+            m = re.fullmatch(r"access_log\s+([^\s;]+)((?:\s+[^\s;]+)*)\s*;", raw[at:])
+            if m and m[1] != "off" and "if=" not in m[2]:
+                raw = f"{raw[:at]}access_log {m[1]}{m[2] or ' combined'} if=$mp_kept;"
+        out += raw
+    return out + text[end:]
 
 
 def flat(text, level=0):
@@ -537,9 +616,9 @@ REAL_IP = (
 METHODS = "    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) { return 405; }\n"
 
 
-def build_conf(name, port, text, https_only=None, password=None, body=None):
+def build_conf(name, port, text, https_only=None, password=None, body=None, hold=None):
     """Copy the HTTPS block of a site into a loopback listener without TLS and without the tailnet restriction. https_only, password, body (off, log or block for the
-    contents of forms): None = as it is set for the site."""
+    contents of forms): None = as it is set for the site. hold: {"since", "until"} while it is under attack, {} = it is not, None = as its block has it now."""
     password = name in locked_sites() if password is None else password
     https_only = password or (name not in plain_sites() if https_only is None else https_only)  # a password is never asked for over http
     https = lambda body: any(n == "listen" and re.search(r"[\s:]443\b", raw) for raw, n, _ in statements(body))
@@ -567,12 +646,22 @@ def build_conf(name, port, text, https_only=None, password=None, body=None):
         print("PERINGATAN: " + no_port(name, port))
         body = "log"
     out = f"# Generated by `macpanel public on {name}`. Do not edit; it goes away when the tunnel stops.\n{listen}"
+    hold = attack_now(name) if hold is None else hold
+    if hold:  # after the redirect to https and before the password
+        # A site with signed links of its own shares one request with the check, and nginx keeps what it found out about the first signature for the second. With two
+        # blocks there are two requests.
+        page = body == "block" or not any(n.startswith("secure_link") for n, _, _ in every(site))
+        used = {n for _, n, _ in flat("".join(raw for raw, _ in kept))} if body != "block" else set()
+        used |= {"add_header_inherit"} if of_http("add_header_inherit") else set()
+        first += attackset.server_lines(name, {**hold, "page": page}, used, sites_log())
     if body != "block":
         inner = as_https("".join(raw for raw, n in kept if n != "error_page"))
+        inner = seldom(limited_too(inner)) if hold else inner
         return f"{out}{own}\n    {GUARD_SERVER}\n{first}{ask}{formset.watching(name) if body == 'log' else ''}{hidden}{inner.strip(chr(10))}\n}}\n"
 
     whole = "".join(raw for raw, _ in kept)
     before = "".join(f"    {raw.strip()}\n" for raw, n, _ in flat(whole) if OUTSIDE.fullmatch(n))
+    before = seldom(before) if hold else before
     asks = {(n, deep) for n, _, deep in every(whole) if n.startswith("auth_") or n == "satisfy"}
     if asks <= {(n, False) for n in PASSWORD}:  # one password for everything: asked for before anybody looks at the request
         before += "".join(f"    {raw.strip()}\n" for raw, n, _ in flat(whole) if n in PASSWORD) + ask
@@ -621,7 +710,7 @@ def reload_nginx():
     t = nginx_test()
     if t.returncode:
         return (t.stdout + t.stderr).strip()[-300:]
-    if used := form_sites():
+    if used := form_sites() or pass_sites():
         follow_forms()  # first: nginx finds the sockets then
     sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
     if not used:
@@ -1018,13 +1107,13 @@ def off_one(name):
             D.tidy(in_use())
 
 
-def rebuilt(name, port, https_only=None, password=None, body=None):
+def rebuilt(name, port, https_only=None, password=None, body=None, hold=None):
     """The listener as the config of the site asks for now. None after closing the access, when the site is gone, paused, or not allowed to be open anymore."""
     why = io.StringIO()
     try:
         with contextlib.redirect_stderr(why):
             check_name(name)
-            return build_conf(name, port, (SITES / f"{name}.conf").read_text(), https_only, password, body)
+            return build_conf(name, port, (SITES / f"{name}.conf").read_text(), https_only, password, body, hold)
     except SystemExit:
         waits = fixed_state(name) and (SITES / f"{name}.conf.disabled").exists()
         try:

@@ -60,11 +60,13 @@ def page_on():
 
 
 def answer(port):
-    """What a visitor gets at that listener now: the status code, None when nobody listens, 0 without a proper answer."""
+    """What a visitor gets at that listener now: the status code, None when nobody listens, 0 without a proper answer. The page that checks browsers (attackpage.py) is a
+    503 as well, and none that closes the site."""
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
         c.request("GET", "/", headers={"User-Agent": "panel-probe", "X-Forwarded-Proto": "https"})
-        return c.getresponse().status
+        r = c.getresponse()
+        return 0 if r.getheader("X-MacPanel-Check") else r.status
     except ConnectionRefusedError:
         return None
     except (OSError, http.client.HTTPException):

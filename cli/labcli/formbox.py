@@ -4,8 +4,8 @@ It takes apart what strangers send, so it runs apart from the panel and can do n
 its own folder. No network, no home folder, no Keychain, no other program. launchd starts `macpanel waf body _serve`, which proves that the box holds and only then
 becomes the program; when it does not hold, nothing starts.
 
-It runs only while an open public address uses it. New settings reach it by SIGHUP, so that no request goes by unseen. nginx lets everything pass while it is away
-(formset.py), so nothing here may keep a site from opening.
+It runs only while an open public address uses it: for its forms, or for the passes of visitors while the site is under attack (attackset.py). New settings reach it by
+SIGHUP, so that no request goes by unseen. nginx lets everything pass while it is away (formset.py), so nothing here may keep a site from opening.
 """
 
 import contextlib
@@ -174,21 +174,29 @@ def serve():
 # ---------------------------------------------------------------- whether it answers
 
 
-def ask():
-    """What the program says about itself. OSError: TimeoutError when it hangs, another one when nobody is there."""
+def ask(sock="status.sock", **headers):
+    """What the program says about itself, or at another of its sockets. OSError: TimeoutError when it hangs, another one when nobody is there."""
     c = http.client.HTTPConnection("localhost")
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(ANSWER_S)
-        s.connect(str(formset.RUN / "status.sock"))
+        s.connect(str(formset.RUN / sock))
         c.sock = s
         try:
-            c.request("GET", "/")
+            c.request("GET", "/", headers=headers)
             d = json.loads(c.getresponse().read(1 << 16))
         except (ValueError, http.client.HTTPException) as e:
             raise OSError(type(e).__name__) from e
     if not isinstance(d, dict):
         raise OSError("bentuk")
     return d
+
+
+def signs(name):
+    """Whether visitors of this site under attack get a question, and with that a pass."""
+    try:
+        return bool(ask("pass.sock", **{"X-Mp-Site": name, "X-Mp-Ip": "127.0.0.1"}).get("c"))
+    except OSError:
+        return False
 
 
 def look():
@@ -289,16 +297,17 @@ def older(d):
         return False
 
 
-def follow(sites, again=False):
-    """Bring the program in line with {site: {"profile", "allow"}} of the open addresses. "" or why it does not look at them, in words. again: start it anew when it does not
-    answer; without that a program that fails is left to the panel, which looks at it every few seconds."""
-    if not sites:
+def follow(sites, again=False, passes=None):
+    """Bring the program in line with {site: {"profile", "allow"}} of the open addresses, and passes: {site: {"key", "since"}} of those under attack. "" or why it does not
+    look at them, in words. again: start it anew when it does not answer; without that a program that fails is left to the panel, which looks at it every few seconds."""
+    if not sites and not passes:
         stop()
         return ""
     if not supported():
         stop()
         return WHY["missing"]
-    text = json.dumps({"v": 1, "limit": formset.LIMIT, "sites": sites}, indent=1, sort_keys=True).encode()
+    # Without passes the same text as in 1.16, so that an update does not change the settings of everybody.
+    text = json.dumps({"v": 1, "limit": formset.LIMIT, "sites": sites, **({"pass": passes} if passes else {})}, indent=1, sort_keys=True).encode()
     sha = hashlib.sha256(text).hexdigest()
     try:
         with alone():
@@ -314,4 +323,6 @@ def follow(sites, again=False):
                 why = until(LOAD_S, sha)
     except (OSError, Unproven) as e:
         return str(e)
+    if why == "config" and passes:  # a program of 1.16 refuses all its settings because of them, and the forms must not go by unseen for that
+        follow(sites)
     return reason(why) if why else ""
