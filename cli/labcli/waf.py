@@ -30,7 +30,7 @@ import sys
 import time
 from urllib.parse import unquote
 
-from labcli import formset, homeip, nginx, pages, public, publicdomain, undo
+from labcli import attackset, formset, homeip, nginx, pages, public, publicdomain, undo
 from labcli.core import OPS, die, sh, tld
 from labcli.public import access_list_include, included, statements
 from labcli.publicdomain import Problem
@@ -218,6 +218,7 @@ def read():
         },
         "public": {k: {"https": one_of(v.get("https", True), (True, False)), "auth": one_of(v.get("auth", False), (True, False))} for k, v in by_site("public", d)},
         "body": {"sites": {k: form(v) for k, v in by_site("sites", want(d.get("body", {}), dict))}},
+        "attack": attackset.read(d.get("attack", {}), wrong),
         "urgent": publicdomain.stricter(d.get("urgent", publicdomain.OPEN)),
         "damaged": want(d.get("damaged", ""), str),
     }
@@ -443,6 +444,7 @@ def logs_conf():
 def http_conf(state, paused=None):
     """paused: {site: (names, access lines, certificate, key)}."""
     paused = paused or {}
+    often, more = attackset.often(state.get("attack"))
     pick = lambda f: [n for n, s in state["sites"].items() if f(s) and n not in UNTOUCHED]
     out = [
         "# Written by `macpanel waf`; changes made here are lost. Settings: guard.json.",
@@ -493,8 +495,10 @@ def http_conf(state, paused=None):
         'map "$sent_http_content_type|$sent_http_x_inertia|$http_x_inertia_partial_component" $mp_html { default 0; "~*^text/html" 1; "~*\\|true\\|$" 1; }',
         # Port 80 only sends people on to https, the panel looks at every site twice a minute, and the owner looks at an error page: none of them is a visit.
         # The name of a browser is what a visitor makes of it, so that one counts from this Mac only: otherwise anyone could stay out of the log with it.
+        *more,
         'map "$mp_test$mp_peek|$mp_mode|$server_port|$mp_client|$http_user_agent" $mp_log {',
-        '    default 1; "~^[^|]" 0; "~^\\|out\\|" 0; "~^\\|[a-z]+\\|80\\|" 0;',
+        f"    default {often};",
+        '    "~^[^|]" 0; "~^\\|out\\|" 0; "~^\\|[a-z]+\\|80\\|" 0;',
         rf'    "~^\|[a-z]+\|[0-9]+\|{SELF}\|{PROBE}$" 0;',
         "}",
         *pages.http_lines(names, groups, state.get("pages") or {}, list(paused), bool((state.get("urgent") or {}).get("level"))),
@@ -716,14 +720,19 @@ def keep(state):
         part.unlink(missing_ok=True)
 
 
-def apply(state, always=False):
+def apply(state, always=False, also=None):
     """Write everything, let nginx check it, and load it. "" when done; otherwise the reason, and every file is what it was before. always: load it as well
-    when nothing here changed, for a caller that changed something else."""
+    when nothing here changed, for a caller that changed something else. also: {file: text} of public addresses that change in the same step (attack.py)."""
     state = {**state, "auto": {**state["auto"], "bans": lasting(state["auto"]["bans"], int(time.time()))}}
+    marks = public.attacks(also)
+    state["attack"] = attackset.settled(state["attack"], marks)
     main = nginx.NGINX_CONF
     text = main.read_text()
     new = {DIR / "logs.conf": logs_conf(), DIR / "http.conf": http_conf(state, paused_sites()), DIR / "server.conf": server_conf(), DIR / "inside.conf": inside_conf()}
     new[STATE] = json.dumps(state, indent=1)
+    if marks or public.attack_file().exists():
+        new[public.attack_file()] = attackset.http_conf(state["attack"], marks, formset.KEY.search(new[DIR / "logs.conf"])[1])
+    new |= also or {}  # behind the file that they name: the power can fail in between
     if INCLUDE_HTTP not in text:
         m = re.search(r"^([ \t]*)include\s+\S*/nginx/sites/\*\.conf;", text, re.M)
         if not m:
@@ -764,8 +773,8 @@ def apply(state, always=False):
     try:
         with undo.on_failure(back, "dibatalkan; pengaturan nginx dikembalikan"):
             for f, t in new.items():
-                if f == DIR / "logs.conf":
-                    staged[f].touch(mode=0o600)  # it holds door_key()
+                if f in (DIR / "logs.conf", public.attack_file()):
+                    staged[f].touch(mode=0o600)  # they hold door_key(), and the keys made of it
                 stage(staged[f], t)
             for f in new:
                 if old[f] is not None:
@@ -1192,14 +1201,32 @@ def follow_public(src, dst):
 
 
 def follow_forms(src, dst):
-    """dst was made from src, so the same forms are mistaken for an attack there: the exceptions come along. Refusing does not: the owner chooses that for each site.
-    A copy without them only has more findings, so that is no reason to stop making it."""
+    """dst was made from src, so the same forms are mistaken for an attack there, and the same addresses are for programs (attackset.py): the exceptions come along. Refusing
+    does not: the owner chooses that for each site. A copy without them only has more findings, so that is no reason to stop making it."""
     with contextlib.suppress(OSError), locked():
         s = load()
-        x = s["body"]["sites"].get(src)
-        if x and not s["damaged"]:
+        x, free = s["body"]["sites"].get(src), s["attack"]["sites"].get(src, {}).get("free")
+        if x:
             s["body"]["sites"][dst] = ({"mode": "off"} if x.get("mode") == "off" else {}) | {"allow": x["allow"]}
+        if free:
+            s["attack"]["sites"][dst] = {"since": 0, "until": 0, "free": free}
+        if (x or free) and not s["damaged"]:
             keep(s)
+
+
+def free_before(text, name):
+    """Take over the addresses that a guard.json from a backup excludes from the check, unless there are some now. True when that was done."""
+    try:
+        free = attackset.read(json.loads(text).get("attack", {}), []).get("sites", {}).get(name, {}).get("free")
+    except (ValueError, TypeError, AttributeError, RecursionError):
+        return False
+    with locked():
+        s = load()
+        if not free or s["attack"]["sites"].get(name) or s["damaged"] or not STATE.exists():
+            return False
+        s["attack"]["sites"][name] = {"since": 0, "until": 0, "free": free}
+        keep(s)
+    return True
 
 
 def forms_before(text, name):
@@ -1285,6 +1312,7 @@ def forget(name):
         s["pages"].pop(name, None)
         s["public"].pop(name, None)
         s["body"]["sites"].pop(name, None)
+        s["attack"]["sites"].pop(name, None)
         for k in ("ips", "blocks"):
             left = [(x, [n for n in x["sites"] if n != name]) for x in s[k]]
             s[k] = [x | {"sites": n} for x, n in left if n or not x["sites"]]

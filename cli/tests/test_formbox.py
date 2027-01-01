@@ -51,7 +51,9 @@ func load() {
 	if err == nil {
 		err = json.Unmarshal(b, &v)
 	}
-	if _, no := v["sites"].(map[string]any)["ditolak"]; err != nil || no {
+	p, _ := v["pass"].(map[string]any)
+	_, old := p["ditolak"]
+	if _, no := v["sites"].(map[string]any)["ditolak"]; err != nil || no || old {
 		bad = "setelan"
 		return
 	}
@@ -266,6 +268,20 @@ def test_it_is_started_again_only_when_that_is_asked_for(mac, monkeypatch, how, 
     assert formbox.look() == ({}, why)
     assert formbox.follow(SITES) == formbox.WHY[why] and did(mac) == [], "a change to a site does not wait for it"
     assert formbox.follow(SITES, again=True) == "" and did(mac) == ["bootout", "bootstrap"] and formbox.look()[0]["pid"] != old
+
+
+def test_it_also_runs_for_a_site_under_attack_alone(mac):
+    gate = {"toko": {"key": "a" * 64, "since": 1798800000}}
+    assert formbox.follow({}, False, gate) == "" and did(mac) == ["bootout", "bootstrap"]
+    assert json.loads(formbox.config().read_bytes()) == {"v": 1, "limit": 131072, "sites": {}, "pass": gate} and formbox.config().stat().st_mode & 0o777 == 0o600
+    assert formbox.follow(SITES, False, gate) == "" and did(mac) == ["kill"]
+    assert formbox.follow({}, False, {}) == "" and did(mac) == ["bootout"] and not formbox.config().exists(), "the keys go with it"
+
+
+def test_a_program_that_refuses_the_keys_still_looks_at_the_forms(mac):
+    """One of 1.16 refuses all its settings when there is something in them that it does not know."""
+    assert formbox.follow(SITES, False, {"ditolak": {"key": "a" * 64, "since": 1}}) == formbox.WHY["config"]
+    assert json.loads(formbox.config().read_bytes()) == {"v": 1, "limit": 131072, "sites": SITES} and formbox.look()[1] == ""
 
 
 def test_settings_that_it_refuses_are_told(mac):

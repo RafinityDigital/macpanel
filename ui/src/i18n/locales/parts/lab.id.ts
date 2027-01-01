@@ -941,6 +941,13 @@ const lab: Record<string, string> = {
   "lab.forms.whole_site": "itu mematikan pemeriksaan untuk seluruh situs. Pakai: macpanel waf body set SITUS off",
   "lab.forms.ports": "port {a} dan {b} dipakai program lain, jadi isi formulir {name} hanya bisa dicatat, tidak ditolak",
   "lab.forms.not_there": "itu tidak ada di daftar yang diizinkan",
+  "lab.attack.closed": "situs ini tidak terbuka ke publik, jadi tidak ada yang perlu ditahan. Buka dulu: macpanel public on {name}",
+  "lab.attack.damaged": "pengaturan WAF rusak. Simpan satu pengaturan WAF untuk memperbaikinya",
+  "lab.attack.limits": "halaman pemeriksa belum bisa dipasang, jadi hanya pembatas laju yang bekerja: {why}",
+  "lab.attack.free": "alamat yang dikecualikan: diawali /, paling banyak 200 huruf, tanpa spasi, koma, atau tanda ? # *",
+  "lab.attack.whole": "alamat / mencakup seluruh situs, jadi tidak bisa dikecualikan",
+  "lab.attack.dots": "alamat yang dikecualikan tidak boleh memuat /./, /../, atau kode yang tidak bisa dibaca",
+  "lab.attack.many": "paling banyak {n} alamat yang dikecualikan",
 };
 
 export default lab;

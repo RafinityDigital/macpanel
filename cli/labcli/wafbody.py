@@ -8,7 +8,7 @@ import json
 import os
 import time
 
-from labcli import formbox, formset, public, waf
+from labcli import attack, formbox, formset, public, waf
 from labcli.core import die
 from labcli.publicdomain import Problem
 
@@ -32,7 +32,14 @@ def why_not():
         return {}, "missing"
     if public.form_behind():
         return {}, "stopped"  # `_heal` brings the listeners back
-    return formbox.look() if public.form_sites() else ({}, "unused")
+    pages = public.pass_sites()
+    if not pages and not public.form_sites():
+        return {}, "unused"
+    said, why = formbox.look()
+    signs = said.get("pass") if isinstance(said.get("pass"), dict) else {}
+    if not why and not waf.load()["attack"]["down"] and any(n not in signs for n in pages):
+        return said, "stopped"  # for these visitors it is: nobody gets a pass, until `_heal`
+    return said, why
 
 
 def status(a):
@@ -47,6 +54,7 @@ def status(a):
     skipped = said.get("skipped") if isinstance(said.get("skipped"), dict) else {}
     counts = {k: number(said, k) for k in ("checked", "blocked", "would")} | {"skipped": {k: number(skipped, k) for k in SKIPPED}, "dropped": number(said, "dropped")}
     d = {"running": not why, "why": why, "since": number(said, "started"), "limit": formset.LIMIT, "rules": str(said.get("crs") or "")[:40], "sites": sites, "counts": counts}
+    d["attack"] = bool(public.pass_sites())  # it has to run for a site under attack, also when no forms are looked at
     if a.json:
         print(public.dump(d))
         return
@@ -129,7 +137,7 @@ def set_mode(a):
         die(str(e))
     if why:
         die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
-    down = formbox.follow(public.form_sites())
+    down = public.look_at()
     if a.mode == "off":
         print(f"OK: isi formulir {a.site} tidak diperiksa")
     elif a.mode == "log":
@@ -165,12 +173,12 @@ def except_for(a):
                 die(f"nginx menolak, pengaturan lama dikembalikan: {why}")
         else:
             waf.keep(s)
-        why = formbox.follow(public.form_sites())
+        why = public.look_at()
         if why == formbox.WHY["config"]:
             x["allow"] = old
             s["body"]["sites"][a.site] = x
             waf.keep(s)
-            formbox.follow(public.form_sites())
+            public.look_at()
             die(f"tidak diubah: {why}")
     if a.do == "revoke":
         print(f"OK: {new['page']} di {a.site} diperiksa lagi")
@@ -187,9 +195,12 @@ def heal(_):
     if behind and formbox.supported() and (why := public.renew()):
         die(f"isi formulir di alamat publik belum diperiksa: {why}")
     sites = public.form_sites()
-    why = formbox.follow(sites, again=True) or (formbox.WHY["missing"] if behind and not formbox.supported() else "")
-    if why:
+    why = public.look_at(again=True) or (formbox.WHY["missing"] if behind and not formbox.supported() else "")
+    held = attack.settle()  # before anything is told: visitors wait at the page that checks them
+    if why and (sites or behind):
         die(f"isi formulir di alamat publik belum diperiksa: {why}")
+    if held:
+        die(f"halaman pemeriksa belum bisa dipasang, jadi hanya pembatas laju yang bekerja: {held}")
     print("OK: isi formulir di alamat publik diperiksa" if sites else "OK: tidak ada alamat publik yang isi formulirnya diperiksa")
 
 

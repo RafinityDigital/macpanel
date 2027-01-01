@@ -360,6 +360,18 @@ const jobsum: Record<string, string> = {
   "jobsum.forms_rule": "rule {rule} is no longer used for {field} of {page} on {name}",
   "jobsum.forms_checked": "form contents at public addresses are checked",
   "jobsum.forms_none": "no public address has its form contents checked",
+  "jobsum.attack_on": "Under attack is on for {name} until {time}",
+  "jobsum.attack_manual": "Under attack is on for {name} until you turn it off",
+  "jobsum.attack_off": "Under attack is off for {name}",
+  "jobsum.attack_was_off": "Under attack was not on for {name}",
+  "jobsum.attack_over": "Under attack has ended for {list}",
+  "jobsum.attack_none_over": "Under attack has not run out for any site",
+  "jobsum.attack_limits": "the check page cannot be put in place yet, so only the limit on the speed works: {why}",
+  "jobsum.attack_stuck": "visitors cannot get past the check page yet: {why}",
+  "jobsum.attack_links": "{name} uses signed links of its own (secure_link), so only the limit on the speed works. To use the check page as well, block form contents that look like an attack: macpanel waf body set {site} block",
+  "jobsum.attack_free": "{n} addresses of {name} are excluded from the browser check",
+  "jobsum.attack_free.one": "{n} address of {name} is excluded from the browser check",
+  "jobsum.attack_free_none": "no address of {name} is excluded from the browser check",
 };
 
 export default jobsum;

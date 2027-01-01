@@ -58,6 +58,7 @@ LOG_FIXED = 12  # same as LOG_FIXED in ui/src/serverText.ts: a reason printed as
 # logs. A new function does NOT have to be registered here unless it really is one of these.
 TERMINAL_ONLY = {
     "appenv.py": {"main"},  # goes to the log of the app
+    "attack.py": {"status", "free"},  # free without --set; with it there is a summary
     "autoupdate.py": {"run_slot", "finish", "print_human", "auto_cmd"},
     "backupcatch.py": {"_say"},
     "db.py": {"cmd_list"},

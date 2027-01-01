@@ -583,18 +583,22 @@ class Restore:
         return [t("alamat publiknya meminta kata sandi, seperti di backup", "its public address asks for a password, as in the backup")]
 
     def forms(self, s):
-        """What the owner chose for the forms of its public address, and what he allowed there. Without that a site only notes, so a failure does not undo the rest."""
+        """What the owner chose for the forms of its public address, and what he allowed there. Without that a site only notes, so a failure does not undo the rest.
+        The same for the addresses that are not checked while it is under attack. That mode itself does not come back: the site is closed after a restore."""
+        out = []
         try:
             if waf.forms_before(self.raw["guard"], s["name"]):
-                return [t("isi formulir di alamat publiknya diperiksa seperti di backup", "the forms of its public address are checked as in the backup")]
+                out.append(t("isi formulir di alamat publiknya diperiksa seperti di backup", "the forms of its public address are checked as in the backup"))
+            if waf.free_before(self.raw["guard"], s["name"]):
+                out.append(t("alamat yang dikecualikan dari pemeriksaan browser sama seperti di backup", "the addresses that are excluded from the browser check are those of the backup"))
         except OSError as e:
-            return [
+            out.append(
                 t(
                     f"pilihan untuk isi formulirnya tidak bisa dikembalikan ({reason(e)}). Atur lagi di tab Publik",
                     f"what was chosen for its forms could not be restored ({reason(e)}). Set it again in the Public tab",
                 )
-            ]
-        return []
+            )
+        return out
 
     def unboxed(self, s):
         if not nginxlinks.has(self.raw.get("confs", {}).get(s["name"] + (".conf" if s["enabled"] else ".conf.disabled")) or ""):
