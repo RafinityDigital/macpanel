@@ -79,14 +79,21 @@ def free():
         return s.getsockname()[1]
 
 
-def door():
-    """A port for a site, with room for its second block. Below the ports that macOS gives out by itself."""
+def door(held):
+    """A port for a site, with room for its second block. Below the ports that macOS gives out by itself. Two tests at the same time must not get the same one, or the nginx
+    of one answers the other. So each holds the UDP port of that number while it runs: nothing else here uses UDP, and it is free again when the process dies."""
     for _ in range(200):
-        port = random.randrange(42000, 48900)
-        with socket.socket() as a, socket.socket() as b, contextlib.suppress(OSError):
-            a.bind(("127.0.0.1", port))
-            b.bind(("127.0.0.1", port + public.INSIDE[0]))
+        port, mine = random.randrange(42000, 48900), []
+        with contextlib.suppress(OSError):
+            for p in (port, *(port + x for x in public.INSIDE)):
+                mine.append(socket.socket(type=socket.SOCK_DGRAM))
+                mine[-1].bind(("127.0.0.1", p))
+                with socket.socket() as c:
+                    c.bind(("127.0.0.1", p))
+            held += mine
             return port
+        for x in mine:
+            x.close()
     raise AssertionError("no free port")
 
 
@@ -240,7 +247,7 @@ def forms(tmp_path, monkeypatch):
     for x in ("sites", "snippets", "public", "www"):
         (d / x).mkdir(parents=True)
     short = Path(os.path.realpath(tempfile.mkdtemp(prefix="mpf")))  # a socket path has room for 104 bytes
-    b = SimpleNamespace(dir=d, tmp=tmp_path, www=d / "www", app=free(), fpm=short / "fpm.sock", ports={}, procs=[], log=tmp_path / "sites.log", err=tmp_path / "err.log", proc=None, state={})
+    b = SimpleNamespace(dir=d, tmp=tmp_path, www=d / "www", app=free(), fpm=short / "fpm.sock", ports={}, held=[], procs=[], log=tmp_path / "sites.log", err=tmp_path / "err.log", proc=None, state={})
     for k, v in {"index.html": "<h1>depan</h1>", "a.css": "a{}" * 5000, "sub/index.html": "sub", "index.php": PHP}.items():
         (b.www / k).parent.mkdir(exist_ok=True)
         (b.www / k).write_text(v)
@@ -309,7 +316,7 @@ def forms(tmp_path, monkeypatch):
         if mode:
             s["body"]["sites"][name] = {"mode": mode, "allow": []}
         assert waf.apply(s) == ""
-        b.ports[name] = b.ports.get(name) or door()
+        b.ports[name] = b.ports.get(name) or door(b.held)
         public.conf_path(name).write_text(public.build_conf(name, b.ports[name], (b.sites / f"{name}.conf").read_text()))
         public.write_state(name, {"port": b.ports[name], "ttl_min": 0, "started": 1, "expires": 0, "url": "https://a-b.trycloudflare.com", "live": True})
         return public.conf_path(name)
@@ -329,6 +336,10 @@ def forms(tmp_path, monkeypatch):
         t = test()
         assert t.returncode == 0, t.stderr
         b.proc = subprocess.Popen([NGINX, "-e", str(b.err), "-c", str(d / "nginx.conf")], stderr=subprocess.DEVNULL)
+        end = time.monotonic() + 20
+        while not workers():  # it has them once it got all its ports; before that somebody else may answer there
+            assert b.proc.poll() is None and time.monotonic() < end, f"nginx does not run: {b.err.read_text()[-2000:]}"
+            time.sleep(0.05)
         for port in b.ports.values():
             for _ in range(200):
                 with socket.socket() as c:
@@ -374,6 +385,8 @@ def forms(tmp_path, monkeypatch):
         if p:
             p.terminate()
             p.wait(10)
+    for s in b.held:
+        s.close()
     b.inspector.hangs = False
     b.inspector.stop()
     if hasattr(b, "server"):
