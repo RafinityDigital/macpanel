@@ -97,7 +97,18 @@ class Kit(Box):
         self.out = r.stdout + r.stderr
         return r.returncode
 
+    def processes(self):
+        """Every process of this test, parents first: those that name its folder, and what they started. The workers of PHP-FPM are only called "php-fpm: pool toko"; they
+        stay for good when their master is killed without them."""
+        ps = subprocess.run(["/bin/ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines()
+        rows = [(int(pid), int(parent), cmd) for pid, parent, cmd in (x.split(None, 2) for x in ps if len(x.split(None, 2)) == 3)]
+        found = [pid for pid, _, cmd in rows if f"/{self.tmp.name}/" in cmd and pid != os.getpid()]
+        for pid in found:  # grows while it is read
+            found += [child for child, parent, _ in rows if parent == pid and child not in found and child != os.getpid()]
+        return found
+
     def close(self):
+        left = self.processes()
         for f in (self.tmp / "jobs").glob("*"):
             for stop in (os.killpg, os.kill):
                 try:
@@ -106,12 +117,9 @@ class Kit(Box):
                     pass
         # PHP-FPM is in a process group of its own; its title has the path of its config, which is in the folder of this test. A worker that was started while the test
         # ended is in no file of jobs/, and starts its program again when it is asked to stop.
-        mine = f"/{self.tmp.name}/"
-        for x in subprocess.run(["/bin/ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines():
-            pid, _, cmd = x.strip().partition(" ")
-            if mine in cmd and int(pid) != os.getpid():
-                with contextlib.suppress(ProcessLookupError, PermissionError):
-                    os.kill(int(pid), signal.SIGKILL)
+        for pid in [*left, *self.processes()]:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
         shutil.rmtree(self.tmp, ignore_errors=True)  # about 100 MB when the test installed something, and nothing else ever removes it
 
     def tools(self):
