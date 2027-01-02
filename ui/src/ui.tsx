@@ -7,11 +7,11 @@ import { getRole } from "./role";
 import { newOrder } from "./order";
 import { useRefreshable } from "./refresh";
 import { EmptyState, type EmptyProps } from "./features/ui/EmptyState";
-import { Field, FieldGroup, FormEnd, Send, unless } from "./features/ui/form";
+import { Field, FieldGroup, FormEnd, Send, typedAgain } from "./features/ui/form";
 import { sentence } from "./lib";
 
 export { EmptySearch, EmptyState, searchEmpty, type EmptyAction, type EmptyKind, type EmptyProps } from "./features/ui/EmptyState";
-export { Field, FieldGroup, Form, FormEnd, Need, Send, inRange, unless, useLack, useReply } from "./features/ui/form";
+export { Field, FieldGroup, Form, FormEnd, Need, Send, inRange, typedAgain, unless, useLack, useReply } from "./features/ui/form";
 export { sentence } from "./lib";
 
 /** useLoad: loads data with a consistent loading/error/empty state. */
@@ -344,7 +344,7 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
         {readOnly ? (
           <Alert tone="warn">{t("confirm.readOnly")}</Alert>
         ) : (
-          <Field label={t("confirm.type", { word })} need={typed === ""} err={unless(typed, typed === word, t("confirm.differs", { word }))} late={word.startsWith(typed)} lack={t("confirm.lack", { word })}>
+          <Field label={t("confirm.type", { word })} {...typedAgain(typed, word)}>
             {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} data-autofocus className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
           </Field>
         )}

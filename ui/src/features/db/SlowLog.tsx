@@ -10,7 +10,7 @@ import { limitText, toSlowList, type CfgKey } from "./slow";
 const LEAST = 0.1;
 
 /** The log file of MySQL. This switch is its only place: the list on the Slow queries card does not need the file. Nothing changes until the form is saved. */
-export function SlowLogSwitch({ log, limit, on, value, busy, onSwitch, onLimit, onDelete }: { log: CfgKey; limit: CfgKey; on: boolean; value: string; busy: boolean; onSwitch: (on: boolean) => void; onLimit: (v: string) => void; onDelete: () => void }) {
+export function SlowLogSwitch({ log, limit, on, value, reply, busy, onSwitch, onLimit, onDelete }: { log: CfgKey; limit: CfgKey; on: boolean; value: string; /** what the server said about the limit */ reply: string; busy: boolean; onSwitch: (on: boolean) => void; onLimit: (v: string) => void; onDelete: () => void }) {
   const t = useT();
   const all = log.live === "1" && limit.live !== "" && Number(limit.live) < LEAST;
   return (
@@ -28,8 +28,8 @@ export function SlowLogSwitch({ log, limit, on, value, busy, onSwitch, onLimit, 
         <>
           <Alert tone="warn">{t("db.cfg.log.warn")}{all && ` ${t("db.cfg.log.all")}`}</Alert>
           <div className="slow-limit">
-            <Field label={<>{t("db.cfg.log.limit")} <span className="mono small muted">{limit.key}</span></>} hint={limitText(limit.live, t("db.cfg.log.range"))}>
-              {(id, dd) => <input id={id} aria-describedby={dd} className="mono" inputMode="decimal" value={value} placeholder={t("db.cfg.unchanged")} onChange={(e) => onLimit(e.target.value)} />}
+            <Field label={<>{t("db.cfg.log.limit")} <span className="mono small muted">{limit.key}</span></>} hint={limitText(limit.live, t("db.cfg.log.range"))} reply={reply}>
+              {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" inputMode="decimal" value={value} placeholder={t("db.cfg.unchanged")} onChange={(e) => onLimit(e.target.value)} />}
             </Field>
           </div>
         </>

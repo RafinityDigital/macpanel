@@ -204,7 +204,7 @@ const db: Record<string, string> = {
   "db.rd.info": "{count} keys in db {db} · memory {mem}.",
   "db.rd.pattern": "Key pattern",
   "db.rd.patternHint": "Example: user:* or cache:*. Max 200 results.",
-  "db.rd.patternTitle": "Letters, digits, and : _ . * ? -",
+  "db.rd.patternTitle": "Only letters, digits, and : _ . * ? -",
   "db.rd.database": "Database",
   "db.rd.search": "Search",
   "db.rd.noTtl": "no expiry",
@@ -243,5 +243,11 @@ const db: Record<string, string> = {
   "db.ver.jobLabel": "Change {engine} version {version}",
   "db.ver.cardTitle": "Database engine versions",
   "db.ver.cardHint": "Move to another major version: pick it, and the panel installs it, rehearses with a copy of your data, and only then switches. Works even when no project database exists yet.",
+  "db.pw.signs": "Only letters, digits, and . _ + = : , @ % ^ -",
+  "db.pw.short": "At least 12 characters.",
+  "db.add.envBad": "The path of a .env file, starting with / or ~/.",
+  "db.rs.lack": "a dump file",
+  "db.add.nameBad": "Lowercase letters, digits, and underscore; a letter first.",
+  "db.ver.lack": "a target version",
 };
 export default db;

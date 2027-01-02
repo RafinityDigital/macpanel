@@ -75,10 +75,10 @@ describe("Runtimes page", () => {
     render(<Runtimes />);
     const save = (await screen.findByRole("button", { name: "Jadikan default CLI" })) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    expect(save.parentElement!.textContent).toContain("PHP 8.4 sudah menjadi default");
+    expect(document.getElementById(save.getAttribute("aria-describedby")!)!.textContent).toContain("PHP 8.4 sudah menjadi default");
     fireEvent.change(screen.getByLabelText(t("phpv.pick")), { target: { value: "8.2" } });
     expect(save.disabled).toBe(false);
-    expect(save.parentElement!.textContent).not.toContain("sudah menjadi default");
+    expect(document.getElementById(save.getAttribute("aria-describedby")!)!.textContent).not.toContain("sudah menjadi default");
     fireEvent.click(save);
     await waitFor(() => expect(posts).toEqual([{ u: "/api/php/default", b: { version: "8.2" } }]));
   });

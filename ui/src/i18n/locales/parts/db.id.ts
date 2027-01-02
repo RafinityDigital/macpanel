@@ -204,7 +204,7 @@ const db: Record<string, string> = {
   "db.rd.info": "{count} kunci di db {db} · memori {mem}.",
   "db.rd.pattern": "Pola kunci",
   "db.rd.patternHint": "Contoh: user:* atau cache:*. Maksimal 200 hasil.",
-  "db.rd.patternTitle": "Huruf, angka, dan : _ . * ? -",
+  "db.rd.patternTitle": "Hanya huruf, angka, dan : _ . * ? -",
   "db.rd.database": "Database",
   "db.rd.search": "Cari",
   "db.rd.noTtl": "tanpa kedaluwarsa",
@@ -243,5 +243,11 @@ const db: Record<string, string> = {
   "db.ver.jobLabel": "Ganti versi {engine} {version}",
   "db.ver.cardTitle": "Versi mesin database",
   "db.ver.cardHint": "Pindah ke versi mayor lain: pilih versinya, lalu panel memasang, melatihnya dengan salinan data, dan baru mengganti. Bisa juga dilakukan saat belum ada database proyek.",
+  "db.pw.signs": "Hanya huruf, angka, dan . _ + = : , @ % ^ -",
+  "db.pw.short": "Minimal 12 karakter.",
+  "db.add.envBad": "Jalur berkas .env, diawali / atau ~/.",
+  "db.rs.lack": "berkas dump",
+  "db.add.nameBad": "Huruf kecil, angka, dan garis bawah; diawali huruf.",
+  "db.ver.lack": "versi tujuan",
 };
 export default db;

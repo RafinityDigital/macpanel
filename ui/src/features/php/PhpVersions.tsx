@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Boxes } from "lucide-react";
 import { errText, post } from "../../api";
-import { Alert, Card, EmptyState, Field, State, Tag, type useLoad } from "../../ui";
+import { Alert, Card, EmptyState, Field, FormEnd, Send, State, Tag, type useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { CommandRow } from "../ui/CommandRow";
 import { useNoteExpire } from "../ui/useExpire";
@@ -82,12 +82,9 @@ export function PhpVersions({ q }: { q: ReturnType<typeof useLoad<PhpDefault>> }
                 </select>
               )}
             </Field>
-            <div className="row">
-              <button type="button" className="btn btn-primary" disabled={busy || !pick || pick === data.default} onClick={save}>
-                {busy ? t("common.processing") : t("phpv.save")}
-              </button>
-              {!busy && pick === data.default && <span className="small muted">{t("phpv.same", { v: pick })}</span>}
-            </div>
+            <FormEnd className="form-end form-end-start" why={(!pick || pick === data.default) && t("phpv.same", { v: pick })} ready={t("form.unsaved")}>
+              <Send type="button" busy={busy} onClick={save}>{busy ? t("common.processing") : t("phpv.save")}</Send>
+            </FormEnd>
             {!data.shims_ready || !data.shell_ready ? (
               <div className="alert alert-warn" role="status">
                 <CommandRow label={t("phpv.noShim")} cmd="macpanel php shims" />

@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Copy, UserPlus } from "lucide-react";
-import { errText, fmtTime, get, post } from "../api";
+import { fmtTime, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { t as tr, useT } from "../i18n";
 import { OK_MS, useExpire } from "../features/ui/useExpire";
 import { useOnceGuard } from "../features/ui/useOnceGuard";
 import { useServices } from "../data";
 import { ENGINES, engineOff } from "../features/db/engines";
-import { Alert, Card, ConfirmDialog, Field, Modal, State, Tag, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, Field, Form, FormEnd, Modal, Send, State, Tag, typedAgain, unless, useLoad, useReply } from "../ui";
 
 const PRIV_LABEL: Record<string, string> = {
   get ro() {
@@ -64,6 +64,13 @@ export function SecretDialog({ title, label, value, note, onClose }: { title: st
   );
 }
 
+const PW_SAID = ["err.databases.password_12100_characters_letters", "err.common.invalid_password"];
+/** dbPwRE in internal/databases/users.go: a sign that is not allowed is said at once, too short only when the field is left. */
+const pwCheck = (pw: string) => {
+  const signs = /^[A-Za-z0-9._+=:,@%^-]*$/.test(pw);
+  return { need: pw === "", err: !signs ? tr("db.pw.signs") : unless(pw, pw.length >= 12, tr("db.pw.short")), late: signs };
+};
+
 /** Dialog to change a password: random or your own choice, with the name typed again. */
 export function PasswordDialog({ title, word, hint, onClose, onSubmit }: { title: string; word: string; hint?: string; onClose: () => void; onSubmit: (password: string | undefined) => Promise<void> }) {
   const t = useT();
@@ -71,22 +78,20 @@ export function PasswordDialog({ title, word, hint, onClose, onSubmit }: { title
   const [own, setOwn] = useState(false);
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const okPw = !own || /^[A-Za-z0-9._+=:,@%^-]{12,100}$/.test(pw);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const said = useReply<"pw">(own ? { pw: PW_SAID } : {});
+  const submit = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       await onSubmit(own ? pw : undefined);
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <Modal title={title} onClose={onClose}>
-      <form className="stack" onSubmit={submit} autoComplete="off">
+      <Form className="stack" onSubmit={submit} autoComplete="off">
         {hint && <p className="small muted">{hint}</p>}
         <div className="seg" role="group" aria-label={t("db.pw.source")}>
           <button type="button" className={`seg-btn ${!own ? "on" : ""}`} aria-pressed={!own} onClick={() => setOwn(false)}>
@@ -97,21 +102,17 @@ export function PasswordDialog({ title, word, hint, onClose, onSubmit }: { title
           </button>
         </div>
         {own && (
-          <Field label={t("db.pw.new")} hint={t("db.pw.rule")}>
-            {(id, dd) => <input id={id} aria-describedby={dd} type="password" autoComplete="new-password" placeholder={t("db.pw.ph")} maxLength={100} value={pw} onChange={(e) => setPw(e.target.value)} required />}
+          <Field label={t("db.pw.new")} hint={t("db.pw.rule")} {...pwCheck(pw)} reply={said.at("pw")}>
+            {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" autoComplete="new-password" placeholder={t("db.pw.ph")} maxLength={100} value={pw} onChange={(e) => setPw(e.target.value)} required />}
           </Field>
         )}
-        <Field label={t("db.pw.confirm", { word })}>{(id) => <input id={id} className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} required />}</Field>
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button className="btn btn-danger" disabled={busy || typed !== word || !okPw}>
-            {busy ? t("db.saving") : t("db.pw.change")}
-          </button>
-        </div>
-      </form>
+        <Field label={t("db.pw.confirm", { word })} {...typedAgain(typed, word)}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} required />}</Field>
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send tone="danger" busy={busy}>{busy ? t("db.saving") : t("db.pw.change")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -245,24 +246,22 @@ function AddUser({ base, onClose, onDone }: { base: PostUrl; onClose: () => void
   const [own, setOwn] = useState(false);
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const okPw = !own || /^[A-Za-z0-9._+=:,@%^-]{12,100}$/.test(pw);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const said = useReply<"user" | "pw">({ user: ["err.databases.user_lowercase_letters_digits", "err.databases.invalid_user_name", "lab.dbusers.user_already_exists", "lab.dbusers.user_name_already_exists_server", "lab.dbusers.role_name_already_exists_server", "lab.dbcore.name_reserved"], ...(own && { pw: PW_SAID }) });
+  const submit = async () => {
     setBusy(true);
-    setErr("");
+    said.clear();
     try {
       onDone(await post(base, { user, privs, ...(own ? { password: pw } : {}) }));
     } catch (x) {
-      setErr(errText(x));
+      said.fail(x);
       setBusy(false);
     }
   };
   return (
     <Modal title={t("db.users.addTitle")} onClose={onClose}>
-      <form className="stack" onSubmit={submit} autoComplete="off">
-        <Field label={t("db.users.name")} hint={t("db.users.nameHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="app_user" maxLength={32} value={user} onChange={(e) => setUser(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_]{2,31}" title={t("db.users.nameHint")} required data-autofocus spellCheck={false} />}
+      <Form className="stack" onSubmit={submit} autoComplete="off">
+        <Field label={t("db.users.name")} hint={t("db.users.nameHint")} need={!user} err={unless(user, /^[a-z][a-z0-9_]{2,31}$/, t("db.users.nameHint"))} late={/^[a-z][a-z0-9_]?$/.test(user)} reply={said.at("user")}>
+          {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder="app_user" maxLength={32} value={user} onChange={(e) => setUser(e.target.value.toLowerCase())} required data-autofocus spellCheck={false} />}
         </Field>
         <Field label={t("db.users.access")} hint={t("db.users.accessHint")}>
           {(id, dd) => (
@@ -282,20 +281,16 @@ function AddUser({ base, onClose, onDone }: { base: PostUrl; onClose: () => void
           </button>
         </div>
         {own && (
-          <Field label={t("db.pw.label")} hint={t("db.pw.rule2")}>
-            {(id, dd) => <input id={id} aria-describedby={dd} type="password" autoComplete="new-password" placeholder={t("db.pw.ph")} maxLength={100} value={pw} onChange={(e) => setPw(e.target.value)} required />}
+          <Field label={t("db.pw.label")} hint={t("db.pw.rule2")} {...pwCheck(pw)} reply={said.at("pw")}>
+            {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" autoComplete="new-password" placeholder={t("db.pw.ph")} maxLength={100} value={pw} onChange={(e) => setPw(e.target.value)} required />}
           </Field>
         )}
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button className="btn btn-primary" disabled={busy || !user || !okPw}>
-            {busy ? t("db.creating") : t("db.users.create")}
-          </button>
-        </div>
-      </form>
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send busy={busy}>{busy ? t("db.creating") : t("db.users.create")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }
@@ -304,19 +299,18 @@ function PrivDialog({ user, onClose, onSubmit }: { user: DbUser; onClose: () => 
   const t = useT();
   const [p, setP] = useState(user.privs);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
+  const said = useReply();
   return (
     <Modal title={t("db.users.privTitle", { user: user.user })} onClose={onClose}>
-      <form
+      <Form
         className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault();
+        onSubmit={async () => {
           setBusy(true);
-          setErr("");
+          said.clear();
           try {
             await onSubmit(p);
           } catch (x) {
-            setErr(errText(x));
+            said.fail(x);
             setBusy(false);
           }
         }}
@@ -330,16 +324,12 @@ function PrivDialog({ user, onClose, onSubmit }: { user: DbUser; onClose: () => 
             </select>
           )}
         </Field>
-        {err && <Alert>{err}</Alert>}
-        <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>
-            {t("common.cancel")}
-          </button>
-          <button className="btn btn-primary" disabled={busy || p === user.privs}>
-            {busy ? t("db.saving") : t("common.save")}
-          </button>
-        </div>
-      </form>
+        {said.rest && <Alert>{said.rest}</Alert>}
+        <FormEnd why={p === user.privs && t("form.clean")} ready={t("form.unsaved")}>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <Send busy={busy}>{busy ? t("db.saving") : t("common.save")}</Send>
+        </FormEnd>
+      </Form>
     </Modal>
   );
 }

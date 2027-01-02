@@ -136,6 +136,7 @@ select:not([multiple]) {
 @media (max-width: 760px) { .qr-setup { grid-template-columns: minmax(0, 1fr); gap: var(--s3); } .qr { margin-inline: auto; } }
 .inline-form { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .inline-form input { flex: 1 1 200px; width: auto; }
+.inline-form > .field { flex: 1 1 200px; } .inline-form > .field > input { flex: none; width: 100%; } .inline-form > .btn { align-self: flex-start; }
 .editor { min-height: 380px; font-size: var(--t-s); white-space: pre; overflow: auto; tab-size: 4; }
 .seg { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: calc(var(--r-ctl) + 4px); background: var(--surface); }
 .seg button { border: 0; border-radius: var(--r-ctl); background: none; padding: 6px 12px; font-size: var(--t-s); font-weight: 600; color: var(--muted); min-height: 36px; }

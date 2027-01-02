@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, Package, Play, Settings2, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
-import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, Field, Form, Modal, PageHead, Send, State, unless, useLoad } from "../ui";
 import PhpManage from "./PhpManage";
 import { PhpVersions, type PhpDefault } from "../features/php/PhpVersions";
 import { useNoteExpire } from "../features/ui/useExpire";
@@ -234,22 +234,15 @@ export default function Runtimes({ sub = "" }: { sub?: string }) {
                 ))}
               </ul>
             </State>
-            <form
-              className="inline-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void installRt(tl.id);
-              }}
-            >
-              <label className="sr" htmlFor={`v-${tl.id}`}>
-                {t("dev.rt.verInstalled", { label: tl.label })}
-              </label>
-              <input id={`v-${tl.id}`} className="mono" placeholder={t("dev.rt.verPh", { sample: tl.sample })} value={ver[tl.id] ?? ""} onChange={(e) => setVer((p) => ({ ...p, [tl.id]: e.target.value }))} pattern="(latest|lts|[0-9]+(\.[0-9]+){0,2})" title={t("dev.rt.verTitle", { sample: tl.sample })} required />
-              <button className="btn" disabled={busy.has(tl.id) || jobActive(t("dev.rt.installTool", { tool: tl.id, v: (ver[tl.id] ?? "").trim() }))}>
+            <Form className="inline-form" onSubmit={() => installRt(tl.id)}>
+              <Field titled label={t("dev.rt.verInstalled", { label: tl.label })} need={!ver[tl.id]} err={unless(ver[tl.id] ?? "", /^(latest|lts|[0-9]+(\.[0-9]+){0,2})$/, t("dev.rt.verTitle", { sample: tl.sample }))} late>
+                {(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} className="mono" placeholder={t("dev.rt.verPh", { sample: tl.sample })} value={ver[tl.id] ?? ""} onChange={(e) => setVer((p) => ({ ...p, [tl.id]: e.target.value }))} required />}
+              </Field>
+              <Send tone="plain" busy={busy.has(tl.id) || jobActive(t("dev.rt.installTool", { tool: tl.id, v: (ver[tl.id] ?? "").trim() }))}>
                 <Download size={18} aria-hidden="true" />
                 {t("dev.rt.installVer")}<span className="sr"> {tl.label}</span>
-              </button>
-            </form>
+              </Send>
+            </Form>
           </Card>
         );
       })}

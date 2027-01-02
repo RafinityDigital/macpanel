@@ -8,9 +8,9 @@ import { refusalIn } from "../../serverText";
 
 /** Fields say here what they still need. `tried`: the form was sent while something was missing, so nothing is kept back any more. */
 const Group = createContext<{ put: (id: string, lack: string) => void; tried: boolean } | null>(null);
-const Lacks = createContext<string[]>([]);
+const Lacks = createContext<{ all: string[]; /** the first field with something to fill in or to correct */ first: string }>({ all: [], first: "" });
 /** The reason next to the button: its id, and whether the button is disabled by it. */
-const End = createContext({ id: "", off: false });
+const End = createContext<{ id: string; off: boolean } | null>(null);
 
 const order = (a: string, b: string) => {
   const [x, y] = [document.getElementById(a), document.getElementById(b)];
@@ -27,13 +27,16 @@ function useGroup() {
     else now.delete(id);
     return now;
   }), []);
-  const ids = useMemo(() => [...open.keys()].sort(order), [open]);
+  const lacks = useMemo(() => {
+    const ids = [...open.keys()].sort(order);
+    return { all: ids.map((id) => open.get(id)!), first: ids[0] ?? "" };
+  }, [open]);
   return {
     group: useMemo(() => ({ put, tried }), [put, tried]),
-    lacks: useMemo(() => ids.map((id) => open.get(id)!), [ids, open]),
+    lacks,
     toFirst: () => {
       setTried(true);
-      document.getElementById(ids[0])?.focus();
+      document.getElementById(lacks.first)?.focus();
     },
   };
 }
@@ -49,14 +52,14 @@ export function Form({ onSubmit, children, ...rest }: Omit<ComponentProps<"form"
   const { group, lacks, toFirst } = useGroup();
   const onKey = (e: KeyboardEvent<HTMLFormElement>) => {
     const el = e.target as HTMLInputElement;
-    if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || el.tagName !== "INPUT" || /^(checkbox|radio|file|color)$/.test(el.type) || !lacks.length) return;
+    if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || el.tagName !== "INPUT" || /^(checkbox|radio|file|color)$/.test(el.type) || !lacks.all.length) return;
     e.preventDefault();
     toFirst();
   };
   return (
     <Group.Provider value={group}>
       <Lacks.Provider value={lacks}>
-        <form {...rest} noValidate onKeyDown={onKey} onSubmit={(e) => { e.preventDefault(); if (lacks.length) toFirst(); else void onSubmit(e); }}>{children}</form>
+        <form {...rest} noValidate onKeyDown={onKey} onSubmit={(e) => { e.preventDefault(); if (lacks.all.length) toFirst(); else void onSubmit(e); }}>{children}</form>
       </Lacks.Provider>
     </Group.Provider>
   );
@@ -96,8 +99,8 @@ export function Field({ label, hint, need, err, late = false, reply, lack, title
   const [left, setLeft] = useState(false);
   /** The answer that was there when the value was changed: it says nothing about the new value. */
   const [past, setPast] = useState("");
-  const name = lack ?? inSentence(label);
-  const open = need ? name : err ? lack ?? t("form.valid", { what: name }) : "";
+  const name = inSentence(lack ?? label);
+  const open = need ? name : err ? (lack ? name : t("form.valid", { what: name })) : "";
   useLayoutEffect(() => {
     put?.(id, open);
     return () => put?.(id, "");
@@ -141,7 +144,7 @@ export const Need = ({ bad, children }: { bad: boolean; children: ReactNode }) =
 export function FormEnd({ lacks = [], why = "", ready, alert, className = "form-end", children }: { lacks?: (string | false | undefined)[]; why?: string | false; ready?: string; alert?: ReactNode; className?: string; children: ReactNode }) {
   const t = useT();
   const id = useId();
-  const all = [...useContext(Lacks), ...lacks.filter(Boolean)];
+  const all = [...useContext(Lacks).all, ...lacks.filter(Boolean)];
   const off = all.length > 0 || !!why;
   const end = useMemo(() => ({ id, off }), [id, off]);
   return (
@@ -153,20 +156,24 @@ export function FormEnd({ lacks = [], why = "", ready, alert, className = "form-
   );
 }
 
-/** The main button inside FormEnd. `busy`: disabled because it is at work, which needs no reason. `tone`: plain where the form is not the main thing of its card. */
+/** The main button of a form, inside FormEnd. In a form of one field with the button beside it, the line below that field is the reason. `busy`: disabled because it is at work, which needs no reason. `tone`: plain where the form is not the main thing of its card. */
 export function Send({ busy = false, tone = "primary", ...rest }: Omit<ComponentProps<"button">, "disabled" | "className"> & { busy?: boolean; tone?: "primary" | "danger" | "plain" }) {
-  const end = useContext(End);
-  return <button {...rest} className={tone === "plain" ? "btn" : `btn btn-${tone}`} aria-describedby={end.id} disabled={busy || end.off} />;
+  const { all, first } = useContext(Lacks);
+  const end = useContext(End) ?? { id: first && `${first}-h`, off: all.length > 0 };
+  return <button {...rest} className={tone === "plain" ? "btn" : `btn btn-${tone}`} aria-describedby={end.id || undefined} disabled={busy || end.off} />;
 }
 
 /** "" while the field is empty (that is `need`) or the value fits; otherwise the text. A string is a pattern for the whole value, like the HTML attribute. */
 export const unless = (value: string, fits: RegExp | string | boolean, text: string) => (value === "" || (typeof fits === "boolean" ? fits : (typeof fits === "string" ? new RegExp(`^(?:${fits})$`) : fits).test(value)) ? "" : text);
+/** For a field in which a word has to be typed again. A beginning of the word is not wrong, only not finished. */
+export const typedAgain = (typed: string, word: string) => ({ need: typed === "", err: unless(typed, typed === word, tr("confirm.differs", { word })), late: word.startsWith(typed), lack: tr("confirm.lack", { word }) });
 /** A whole number from `lo` to `hi`. */
 export const inRange = (value: string, lo: number, hi: number) => unless(value, /^\d+$/.test(value) && Number(value) >= lo && Number(value) <= hi, tr("form.range", { lo, hi }));
 
 /** The answer of the server to the last try, in two parts: what is about one field is shown there (`at`), everything else stays above the buttons (`rest`).
- *  `about`: per field the keys of the messages about it; only fields that are on the screen, or the message would be lost. */
-export function useReply<F extends string>(about: Partial<Record<F, readonly string[]>> = {}) {
+ *  `about`: per field the keys of the messages about it; only fields that are on the screen, or the message would be lost.
+ *  `named`: messages that carry the name of the field themselves, in this argument. */
+export function useReply<F extends string>(about: Partial<Record<F, readonly string[]>> = {}, named: Record<string, string> = {}) {
   const [said, setSaid] = useState<{ at: string; text: string }>({ at: "", text: "" });
   return {
     at: (f: F) => (said.at === f ? said.text : ""),
@@ -177,7 +184,7 @@ export function useReply<F extends string>(about: Partial<Record<F, readonly str
     /** An error that was thrown, or the output of a job that failed together with what it says in short. True when it is about a field. */
     fail: (e: unknown, text = errText(e)) => {
       const r = refusalIn(e);
-      const at = Object.keys(about).find((f) => about[f as F]!.includes(r.key));
+      const at = (r.key in named && r.args[named[r.key]]) || Object.keys(about).find((f) => about[f as F]!.includes(r.key));
       setSaid(at ? { at, text: sentence(r.text).replace(/([^.!?…])$/, "$1.") } : { at: "", text });
       return !!at;
     },
