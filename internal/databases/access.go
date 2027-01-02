@@ -51,7 +51,7 @@ func DBPasswd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	a.Record(w, ss, a.ClientIP(r), "db_passwd", engine+"/"+name, a.Mutate(args, stdin))
 }
 
-// DBCreds shows the credentials of a project (secret). Admin only, always with step-up, recorded in the audit log without the contents.
+// DBCreds shows the credentials of a project (secret). Not for a read-only account, always with step-up, recorded in the audit log without the contents.
 func DBCreds(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	engine, name, ok := dbParams(w, r)
 	if !ok {
@@ -62,7 +62,7 @@ func DBCreds(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		return
 	}
 	if ss.Role == "viewer" {
-		core.WriteError(w, 403, "hanya admin")
+		core.WriteError(w, 403, "akun hanya-baca tidak bisa membuka ini. Minta admin, atau operator yang mengurusnya")
 		return
 	}
 	if !a.RequireStepUp(w, ss) {

@@ -87,6 +87,9 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 			return
 		}
 	}
+	if !operatorConfOK(a, w, ss, name, st.Content, content) {
+		return
+	}
 	if la := localAliases(a, m.Aliases); len(la) > 0 { // the certificate must contain every name before nginx is reloaded
 		if res := a.Mutate(append([]string{"site", "cert", name}, la...), ""); res.Code != 0 {
 			core.WriteError(w, 500, "gagal membuat sertifikat untuk domain tambahan: "+core.Scrub(res.Out))
@@ -97,7 +100,7 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 		core.WriteError(w, 500, "template menghasilkan config yang ditolak kebijakan: "+err.Error())
 		return
 	}
-	if res, ok := applyConf(a, w, ss.User, name, st.Content, content, "pengaturan"); ok {
+	if res, ok := applyConf(a, w, ss, name, st.Content, content, "pengaturan"); ok {
 		a.Record(w, ss, a.ClientIP(r), "site_settings", name, res)
 	}
 }
@@ -130,10 +133,10 @@ func ConfigSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		core.WriteError(w, 400, "ditolak kebijakan: "+err.Error())
 		return
 	}
-	if !a.RequireStepUp(w, ss) {
+	if !operatorConfOK(a, w, ss, name, string(cur), in.Content) || !a.RequireStepUp(w, ss) {
 		return
 	}
-	if res, ok := applyConf(a, w, ss.User, name, string(cur), in.Content, "editor config"); ok {
+	if res, ok := applyConf(a, w, ss, name, string(cur), in.Content, "editor config"); ok {
 		a.Record(w, ss, a.ClientIP(r), "site_config", name, res)
 	}
 }
@@ -158,11 +161,11 @@ func Restore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 400, "versi itu ditolak kebijakan saat ini: "+err.Error())
 		return
 	}
-	if !a.RequireStepUp(w, ss) {
+	if !operatorConfOK(a, w, ss, name, string(cur), c) || !a.RequireStepUp(w, ss) {
 		return
 	}
 	id := strconv.FormatInt(in.ID, 10)
-	if res, ok := applyConf(a, w, ss.User, name, string(cur), c, "pulihkan versi "+id); ok {
+	if res, ok := applyConf(a, w, ss, name, string(cur), c, "pulihkan versi "+id); ok {
 		a.Record(w, ss, a.ClientIP(r), "site_restore", name+"#"+id, res)
 	}
 }

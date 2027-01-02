@@ -80,7 +80,7 @@ func EnvCompare(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	if ss.Role == "viewer" {
-		core.WriteError(w, 403, "hanya admin")
+		core.WriteError(w, 403, "akun hanya-baca tidak bisa membuka ini. Minta admin, atau operator yang mengurusnya")
 		return
 	}
 	p, err := envPath(a, name)

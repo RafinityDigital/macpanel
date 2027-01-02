@@ -3,11 +3,13 @@ package server_test
 import (
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/databases"
 	"github.com/RafinityDigital/macpanel/internal/server"
 	"github.com/RafinityDigital/macpanel/internal/store"
 	"github.com/RafinityDigital/macpanel/internal/testenv"
@@ -123,5 +125,51 @@ func TestOperatorReachesOnlyWhatWasAssigned(t *testing.T) {
 	}
 	if code := role(`{"role":"viewer"}`); code != 200 || len(st.AccessOf(uid).DBs) != 0 {
 		t.Errorf("another role keeps no access: %d", code)
+	}
+}
+
+func TestOperatorSeesOnlyWhichPHPVersionsAreThere(t *testing.T) {
+	o := testenv.NewP3Env(t)
+	admin, csrf := o.Cookie, o.Csrf
+	o.Cookie, o.Csrf = operatorOf(t, o.App.Store, o.Now(), "demo")
+	if c, b := o.GetJSON("/api/php"); c != 200 || strings.TrimSpace(b) != `{"php":[{"installed":true,"version":"8.3"},{"installed":true,"version":"8.5"}]}` {
+		t.Errorf("%d %s", c, b)
+	}
+	for _, p := range []string{"/api/php/default", "/api/php/8.3/ini", "/api/php/8.3/ext"} {
+		if c, b := o.GetJSON(p); c != 403 {
+			t.Errorf("%s: %d %s", p, c, b)
+		}
+	}
+	if c, b := o.Post("/api/php/8.2/install", `{}`); c != 403 {
+		t.Errorf("install: %d %s", c, b)
+	}
+	o.Cookie, o.Csrf = admin, csrf
+	if _, b := o.GetJSON("/api/php"); !strings.Contains(b, `"version":"8.2"`) || !strings.Contains(b, `"full":"8.3.36"`) {
+		t.Errorf("an admin sees everything: %s", b)
+	}
+}
+
+// What an operator may see as well is not "for admins only": whoever reads that asks for a role that they do not need.
+func TestReadOnlyAccountsAreToldWhoMayOpenIt(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	o.App.Store.CreateAccount("budi", "x", []byte("x"), store.RoleViewer, 1)
+	if _, err := o.App.Store.DB.Exec("UPDATE users SET must_change=0"); err != nil {
+		t.Fatal(err)
+	}
+	tok, ss := o.App.Store.NewSession(o.App.Store.GetUser("budi").ID, "full", o.Now())
+	o.Cookie, o.Csrf = tok, ss.CSRF
+	const want = "err.common.read_only_closed"
+	for _, p := range []string{"/api/sites/demo/env", "/api/sites/demo/env/keys", "/api/sites/demo/hook"} {
+		if c, b := o.GetJSON(p); c != 403 || !strings.Contains(b, want) || !strings.Contains(b, "operator") {
+			t.Errorf("%s: %d %s", p, c, b)
+		}
+	}
+	w, r := httptest.NewRecorder(), httptest.NewRequest("POST", "/api/db/pgsql/proj/creds", strings.NewReader("{}"))
+	r.SetPathValue("engine", "pgsql")
+	r.SetPathValue("name", "proj")
+	r.Header.Set("Content-Type", "application/json")
+	databases.DBCreds(o.App, w, r, o.App.Store.GetSession(tok, o.Now(), 0))
+	if w.Code != 403 || !strings.Contains(w.Body.String(), want) {
+		t.Errorf("credentials: %d %s", w.Code, w.Body)
 	}
 }

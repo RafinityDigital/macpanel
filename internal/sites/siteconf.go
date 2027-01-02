@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 type Rewrite struct {
@@ -283,8 +284,9 @@ func atomicWrite(path, content string) error {
 
 // applyConf: back up the old version -> write atomically -> nginx -t -> reload; a failure anywhere = the old config is restored.
 // seen = the content the change is based on. When the file is already different after waiting for its turn (site paused or removed, domain suffix changed),
-// nothing is written, because writing would undo that change: the client gets a 409 and the result is false.
-func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, note string) (core.Result, bool) {
+// nothing is written, because writing would undo that change: the client gets a 409 and the result is false. Every config that the panel writes goes through here,
+// so this is also where an operator is held to the folder and port of the site, whatever the handler looked at before.
+func applyConf(a *core.App, w http.ResponseWriter, ss *store.Session, name, seen, content, note string) (core.Result, bool) {
 	if !a.LockOr409(w) {
 		return core.Result{}, false
 	}
@@ -304,7 +306,10 @@ func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, no
 		core.WriteError(w, 409, "config berubah sejak dibuka; muat ulang")
 		return core.Result{}, false
 	}
-	a.Store.AddVersion(name, user, seen, "sebelum: "+note, a.Now())
+	if !operatorConfOK(a, w, ss, name, seen, content) {
+		return core.Result{}, false
+	}
+	a.Store.AddVersion(name, ss.User, seen, "sebelum: "+note, a.Now())
 	_ = os.MkdirAll(a.LogDir, 0o755)
 	if err := atomicWrite(path, content); err != nil {
 		return core.Result{Code: 1, Out: "gagal menulis config: " + err.Error()}, true
@@ -337,6 +342,6 @@ func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, no
 		a.RunLab([]string{"nginx", "reload"}, "")
 		return core.Result{Code: 1, Out: "reload gagal, config lama dipulihkan:\n" + r.Out}, true
 	}
-	a.Store.AddVersion(name, user, content, note, a.Now())
+	a.Store.AddVersion(name, ss.User, content, note, a.Now())
 	return core.Result{Out: "OK: config diterapkan, nginx reload berhasil"}, true
 }
