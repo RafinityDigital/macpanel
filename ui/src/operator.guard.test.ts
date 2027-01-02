@@ -1,7 +1,7 @@
 // Guard for the roles that an admin makes. The server refuses every route that the rights of a role do not include (internal/core/operator.go), and a page that
 // asks for one anyway shows an error, or nothing at all: the list of PHP versions was once empty that way. For one set of rights after the other this follows the
 // code from the app through the pages, tabs, buttons and dialogs that somebody with those rights can get to, and fails when it reaches a call that the server
-// refuses. Conditions are read as the panel reads them: can(), mayOpen(), mayOpenTab() and isOperator() are the functions of role.ts themselves. A dialog counts
+// refuses, or a link to a page or tab that is closed to them. Conditions are read as the panel reads them: can(), mayOpen(), mayOpenTab() and isOperator() are the functions of role.ts themselves. A dialog counts
 // as reachable only when something reachable opens it.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
@@ -12,6 +12,7 @@ import { can, given, mayOpen, mayOpenTab, NEEDS, setRole, type Right } from "./r
 type Node = { type: string; start: number; end: number; [k: string]: any };
 interface Src { rel: string; text: string; top: Map<string, Node>; imports: Map<string, { from: string; name: string }> }
 interface Call { where: string; method: string; path: string }
+interface Link { where: string; to: string }
 type Read = (rel: string) => string | null;
 
 const keys = (method: string, base: string, ...rest: string[]) => rest.map((r) => `${method} ${base}${r}`);
@@ -47,6 +48,14 @@ const UNUSED = [...keys("GET", SITE, "/folder", "/stats"), "GET /api/uptime"];
 const HIDDEN: Record<string, string> = {
   Login: "nobody is signed in yet",
   InstallDialog: "no engine counts as missing for a role, because it cannot read the services (useServices), so nothing offers to install one (Databases)",
+};
+
+/** Files and places with links that no role gets to see, although the scan finds them. */
+const UNSEEN: Record<string, string> = {
+  "src/route.ts": "old addresses, which are replaced with new ones",
+  "src/features/search/model.ts": "rank() leaves out the pages that are closed (model.test.ts)",
+  "src/pages/Sites.tsx #/database": "the note after adding a site, which only an admin does",
+  "src/pages/Databases.tsx #/aplikasi/{}": "no engine counts as stopped for a role, for the same reason as InstallDialog above",
 };
 
 const kids = (n: Node): Node[] => Object.entries(n).flatMap(([k, v]) => (k === "type" ? [] : Array.isArray(v) ? v.filter((x) => x && typeof x === "object") : v && typeof v === "object" && "type" in v ? [v] : []));
@@ -97,12 +106,13 @@ function load(rel: string, text: string): Src {
   return s;
 }
 
-/** Every call to the server that somebody with the role that is set now can reach from one component. `read` gives the source of a file, or null. */
+/** Every call to the server and every link in the panel that somebody with the role that is set now can reach from one component. `read` gives the source of a file, or null. */
 function callsFrom(rel: string, name: string, read: Read, hidden: Record<string, string> = {}) {
   /** What a state was set to by something reachable. NaN stands for a value that is not written out. */
   const opened = new Map<Node, Map<string, Set<unknown>>>();
   let more = true;
   let calls: Call[] = [];
+  let links: Link[] = [];
   let met = new Set<string>();
   const src = (f: string): Src | null => {
     const text = read(f);
@@ -177,6 +187,7 @@ function callsFrom(rel: string, name: string, read: Read, hidden: Record<string,
   while (more) {
     more = false;
     calls = [];
+    links = [];
     met = new Set();
     const done = new Set<Node>();
     const open = (home: Node, state: string, value: unknown) => {
@@ -216,11 +227,14 @@ function callsFrom(rel: string, name: string, read: Read, hidden: Record<string,
     };
     /** Declared, but only reached where its name is used: a handler, or a piece of the page that is put in later. */
     const waits = (init: Node | undefined) => !!init && /^(ArrowFunctionExpression|FunctionExpression|JSXElement|JSXFragment|LogicalExpression|ConditionalExpression|ObjectExpression)$/.test(init.type);
+    const lineOf = (s: Src, n: Node) => `${s.rel}:${s.text.slice(0, n.start).split("\n").length}`;
     const walk = (s: Src, n: Node, home: Node): void => {
+      const to = n.type === "Literal" ? n.value : n.type === "TemplateLiteral" ? n.quasis.map((q: Node) => q.value.cooked).join("{}") : "";
+      if (typeof to === "string" && to.startsWith("#/")) links.push({ where: lineOf(s, n), to });
       if (n.type === "CallExpression") {
         const [a, b] = n.arguments as Node[];
         if (["get", "post", "upload", "api"].includes(n.callee.name) && s.rel !== "src/api.ts") {
-          const where = `${s.rel}:${s.text.slice(0, n.start).split("\n").length}`;
+          const where = lineOf(s, n);
           if (n.callee.name === "api") calls.push({ where, method: a?.value ?? "?", path: address(s, b, home) });
           else calls.push({ where, method: n.callee.name === "get" ? "GET" : "POST", path: address(s, a, home) });
         }
@@ -252,7 +266,7 @@ function callsFrom(rel: string, name: string, read: Read, hidden: Record<string,
     };
     follow(src(rel)!, name);
   }
-  return { calls, met };
+  return { calls, links, met };
 }
 
 interface Route { key: string; method: string; parts: string[] }
@@ -272,6 +286,16 @@ const closedCalls = (calls: Call[], all: Route[], open: ReadonlySet<string>) =>
     const rs = routesOf(c, all);
     if (!rs.length) return [`${c.where}: ${c.method} ${c.path} is no route that this test can read`];
     return rs.filter((r) => !open.has(r.key)).map((r) => `${c.where}: ${r.key}`);
+  });
+
+/** Links to a page, or a tab of a site, that the role that is set now cannot open. What is filled in can be anything and is not judged. */
+const closedLinks = (links: Link[]) =>
+  links.flatMap(({ where, to }) => {
+    const file = where.split(":")[0];
+    if (file in UNSEEN || `${file} ${to}` in UNSEEN) return [];
+    const [, page, , tab = ""] = to.split("/");
+    const closed = (!page.includes("{}") && !mayOpen(page, "operator")) || (page === "website" && !tab.includes("{}") && !mayOpenTab(tab));
+    return closed ? [`${where}: ${to}`] : [];
   });
 
 /** A right together with what it cannot do without. */
@@ -304,7 +328,9 @@ describe("what a role that an admin made can press", () => {
     ...ALL.map((r) => [`all but ${r}`, given(ALL.filter((x) => x !== r))] as [string, Right[]]),
     ["all", ALL],
   ] as [string, Right[]][])("rights: %s: no page, tab, button or dialog asks for what the server refuses", (_, rights) => {
-    expect(closedCalls(reached(rights).calls, all, openTo(rights))).toEqual([]);
+    const { calls, links } = reached(rights);
+    expect(closedCalls(calls, all, openTo(rights))).toEqual([]);
+    expect(closedLinks(links)).toEqual([]);
   });
 
   it("with all rights everything that the server allows can be reached, and with one right everything that belongs to it", () => {
@@ -318,6 +344,8 @@ describe("what a role that an admin made can press", () => {
 
   it("every exception is still needed", () => {
     expect(Object.keys(HIDDEN).filter((k) => !full.met.has(k))).toEqual([]);
+    const found = full.links.flatMap(({ where, to }) => [where.split(":")[0], `${where.split(":")[0]} ${to}`]);
+    expect(Object.keys(UNSEEN).filter((k) => !found.includes(k))).toEqual([]);
   });
 });
 
@@ -346,6 +374,13 @@ describe("how the scan reads the code", () => {
     for (const jsx of [`{can("env") && <Secret />}`, `{can("dbBackup", "dbUsers") && <Secret />}`, `{can("deploy") ? null : <Secret />}`, `{x && !can("view") && <Secret />}`, `{tab === "env" ? <Secret /> : null}`, `{mayOpen("database") && <Secret />}`]) expect(page(jsx), jsx).toEqual([]);
     for (const jsx of [`{can("deploy") && <Secret />}`, `{can("env", "deploy") && <Secret />}`, `{can("env") ? null : <Secret />}`, `{(x || can("env")) && <Secret />}`, `{tab === "deploy" ? <Secret /> : null}`, `{mayOpen("website") && <Secret />}`]) expect(page(jsx), jsx).toEqual(found);
     expect(page(`{form && <Secret />}`, `const form = can("config") && y;`)).toEqual([]);
+  });
+
+  it("a link to a closed page or tab is found, also when a part of it is filled in", () => {
+    setRole("operator", ["view", "deploy"]);
+    const links = (jsx: string) => closedLinks(callsFrom("src/a.tsx", "default", (f) => (f === "src/a.tsx" ? `export default () => <>${jsx}</>;` : null)).links);
+    expect(links(`<a href="#/website" /><a href={\`#/website/\${name}/deploy\`} /><a href={\`#/website/\${name}/\${tab}\`} />{can("env") && <a href="#/tugas" />}`)).toEqual([]);
+    expect(links(`<a href="#/tugas" /><a href={\`#/website/\${name}/env\`} />`)).toEqual(["src/a.tsx:1: #/tugas", "src/a.tsx:1: #/website/{}/env"]);
   });
 
   it("a dialog is reached through the button that opens it, also by way of a function or a piece of the page", () => {

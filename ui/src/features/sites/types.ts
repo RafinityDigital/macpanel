@@ -67,8 +67,7 @@ export function healthHelp(s: Site): { text: string; href?: string; link?: strin
   if (s.http === 0) return apps(t("dev.site.help.noReply"), "nginx");
   if (s.http === 502 && s.mode === "php" && s.php) return apps(t("dev.site.help.fpm", { php: s.php }), `php-${s.php}`);
   if (s.http === 502 && s.mode === "apache") return apps(t("dev.site.help.apache"), "httpd");
-  if (s.http === 502 && s.mode === "proxy" && ask) return { text: t("dev.site.help.proxyAsk", { port: s.target }) };
-  if (s.http === 502 && s.mode === "proxy") return { text: t("dev.site.help.proxy", { port: s.target }), href: "#/tugas/worker", link: t("nav.tasks") };
+  if (s.http === 502 && s.mode === "proxy") return isOperator() ? { text: t("dev.site.help.proxyAsk", { port: s.target }) } : { text: t("dev.site.help.proxy", { port: s.target }), href: "#/tugas/worker", link: t("nav.tasks") };
   if (s.http >= 500) return { text: t(ask ? "dev.site.help.appAsk" : "dev.site.help.app") };
   if (s.http === 403) return { text: t(ask ? "dev.site.help.403Ask" : "dev.site.help.403") };
   return s.http === 404 ? { text: t(ask ? "dev.site.help.404Ask" : "dev.site.help.404") } : null;

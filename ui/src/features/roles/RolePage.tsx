@@ -109,9 +109,12 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
   const t = useT();
   const sources = copyable(roles);
   const rightsOf = (id: string) => given(sources.find((r) => r.id === id)?.rights ?? []);
-  const was = { name: role ? roleTitle(role) : "", desc: role?.desc || seedDesc(role) };
-  const [name, setName] = useState(was.name);
-  const [desc, setDesc] = useState(was.desc);
+  // null: not typed in yet. What an example role is called changes with the language, and that is no change to save.
+  const [typedName, setName] = useState<string | null>(null);
+  const [typedDesc, setDesc] = useState<string | null>(null);
+  const was = role ? roleTitle(role) : "";
+  const name = typedName ?? was;
+  const desc = typedDesc ?? (role?.desc || seedDesc(role));
   const [start, setStart] = useState(sources.some((r) => r.id === from) ? from : "");
   const base = role ? role.rights : rightsOf(start);
   // What was pressed, also while its condition is off: turned on again, the rights that went off with it come back as they were.
@@ -122,7 +125,7 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
   const rights = given(picked);
   const touched = !sameRights(rights, base);
   // Texts of an example role that nobody changed are sent empty again, so that they keep following the language of the reader.
-  const sent = { name: role && !role.name && name.trim() === was.name ? "" : name.trim(), desc: desc.trim() === seedDesc(role) ? "" : desc.trim() };
+  const sent = { name: role && !role.name && name.trim() === was ? "" : name.trim(), desc: desc.trim() === seedDesc(role) ? "" : desc.trim() };
   const dirty = sent.name !== (role?.name ?? "") || sent.desc !== (role?.desc ?? "") || touched;
   // A layout effect, as in the settings of a site: once the page says "saved", leaving asks nothing.
   useLayoutEffect(() => {
@@ -137,7 +140,7 @@ function RoleForm({ role, from = "", roles, onDirty, say, onSave, cancel }: Form
   const n = role?.users.length ?? 0;
   const source = sources.find((r) => r.id === start);
   const flip = (r: Right) => setPicked((p) => (p.includes(r) ? p.filter((x) => x !== r) : [...p, r]));
-  const undo = () => { setName(was.name); setDesc(was.desc); setPicked(base); };
+  const undo = () => { setName(null); setDesc(null); setPicked(base); };
   const startFrom = (id: string) => { setStart(id); setPicked(rightsOf(id)); setSwap(null); };
   const save = async () => {
     setBusy(true);
