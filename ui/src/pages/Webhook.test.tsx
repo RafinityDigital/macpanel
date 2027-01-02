@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { setLang } from "../i18n";
+import { setLang, t } from "../i18n";
 import { setRole } from "../role";
 
 let state: Record<string, unknown>;
-vi.mock("../api", () => ({ get: async () => state, post: async () => ({}), errText: String, fmtTime: String }));
+const get = vi.hoisted(() => vi.fn());
+vi.mock("../api", () => ({ get, post: async () => ({}), errText: String, fmtTime: String }));
 
 import Webhook from "./Webhook";
 
-beforeEach(() => setLang("id"));
+beforeEach(() => {
+  setLang("id");
+  get.mockImplementation(async () => state);
+});
 afterEach(() => { cleanup(); setRole("admin"); });
 const show = async (hook: Record<string, unknown>) => {
   state = { configured: false, ...hook };
@@ -35,4 +39,15 @@ it("an operator cannot open Settings, so there is no link that leads nowhere", a
   setRole("operator");
   expect(await show({ public: "" })).toContain("Minta admin");
   expect(screen.queryByRole("link", { name: "Buka Pengaturan" })).toBeNull();
+});
+
+it("a read-only account reads who can open it, not an error, and nothing is asked", async () => {
+  setRole("viewer");
+  get.mockClear();
+  render(<Webhook name="toko" steps={[]} />);
+  expect(await screen.findByText(t("ops.wh.viewer"))).toBeTruthy();
+  expect(screen.getByText(t("ops.wh.viewerD"))).toBeTruthy();
+  expect(screen.getByText(t("ops.wh.title"))).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(get).not.toHaveBeenCalled();
 });

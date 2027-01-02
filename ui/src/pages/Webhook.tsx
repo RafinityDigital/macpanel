@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, Lock } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { stepLabel } from "../features/manage/text";
-import { isOperator } from "../role";
+import { getRole, isOperator } from "../role";
 import { jobStatusText } from "../serverText";
 import { PD_LINK } from "../features/publicdomain/model";
 import { CommandRow } from "../features/ui/CommandRow";
 import { useNoteExpire } from "../features/ui/useExpire";
-import { Alert, Card, ConfirmDialog, Field, Modal, State, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, Modal, State, useLoad } from "../ui";
 import { useT } from "../i18n";
 
 interface Hook {
@@ -26,7 +26,15 @@ const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
 /** Same as maxSteps in internal/deploy/deploy.go and MAX_STEPS in cli/labcli/deploy.py. */
 export const MAX_STEPS = 12;
 
-export default function Webhook({ name, steps }: { name: string; steps: { id: string; label: string; on?: boolean }[] }) {
+interface Props { name: string; steps: { id: string; label: string; on?: boolean }[] }
+
+export default function Webhook(p: Props) {
+  const t = useT();
+  if (getRole() !== "viewer") return <HookCard {...p} />;
+  return <Card title={t("ops.wh.title")}><EmptyState kind="off" compact icon={Lock} title={t("ops.wh.viewer")} desc={t("ops.wh.viewerD")} /></Card>; // refused by the server, like .env
+}
+
+function HookCard({ name, steps }: Props) {
   const t = useT();
   const q = useLoad(() => get<Hook>(`/api/sites/${name}/hook`), [name]);
   const h = q.data;

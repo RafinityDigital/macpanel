@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { get } from "../../api";
+import { isOperator } from "../../role";
 
 /** There is no hardcoded list of versions: the real list comes from the server, so 8.6, 8.7 etc. appear by themselves. */
 
@@ -39,6 +40,7 @@ export const pickPreferred = (def: string, installed: readonly string[]): string
 export function usePhpPreferred(): string {
   const [v, setV] = useState("");
   useEffect(() => {
+    if (isOperator()) return; // only for making a site or changing its kind, which an operator does not do
     let off = false;
     get<{ default: string; installed: string[] }>("/api/php/default")
       .then((r) => {

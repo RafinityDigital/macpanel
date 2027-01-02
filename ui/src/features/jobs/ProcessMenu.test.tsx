@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LOCALES } from "../../i18n";
+import { getRole, setRole } from "../../role";
 
 const rows = (o: Record<number, string>) =>
   Object.entries(o).map(([id, status]) => ({ id: Number(id), at: 1000 + Number(id), started: 1000 + Number(id), ended: status === "berjalan" || status === "antre" ? 0 : 1010 + Number(id), action: `deploy s${id}`, status, user: "u", code: 0, size: 0 }));
@@ -10,7 +11,11 @@ const rows = (o: Record<number, string>) =>
 let recent = rows({ 1: "ok", 2: "gagal", 3: "timeout", 4: "terputus", 5: "ok" });
 let active = rows({});
 vi.mock("../../api", () => ({
-  get: async (p: string) => (p.startsWith("/api/jobs/active") ? { jobs: active, now: 2000 } : { jobs: recent }),
+  get: async (p: string) => {
+    if (p.startsWith("/api/jobs/active")) return { jobs: active, now: 2000 };
+    if (getRole() === "operator") throw new Error("403");
+    return { jobs: recent };
+  },
   fmtTime: (n: number) => `T${n}`,
   errText: (e: unknown) => String(e),
 }));
@@ -59,6 +64,15 @@ describe("ProcessMenu", () => {
     expect(names()).toEqual(["Deploy s99"]);
     fireEvent.click(screen.getByRole("tab", { name: /Antre|Queued/ }));
     expect(names()).toEqual(["Deploy s98"]);
+  });
+
+  it("an operator, who may not read the history, sees what is running instead of an error", async () => {
+    setRole("operator");
+    active = rows({ 99: "berjalan" });
+    render(<ProcessMenu />);
+    await openMenu();
+    await waitFor(() => expect(names()).toEqual(["Deploy s99"]));
+    setRole("admin");
   });
 
   it("Escape closes the popover and returns the focus to the button", async () => {

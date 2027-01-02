@@ -347,6 +347,8 @@ const ops: Record<string, string> = {
   "ops.job.copied": "Copied",
   "ops.job.interrupted": "The panel restarted while this ran (for example during a panel update), so it was cut off. It is safe to run the action again.",
   "ops.wh.title": "GitHub webhook (automatic deploy)",
+  "ops.wh.viewer": "A read-only account cannot see the webhook",
+  "ops.wh.viewerD": "Ask an admin, or the operator who manages this site.",
   "ops.wh.A": "Every push to the chosen branch runs the deploy steps below. The steps are set here, not by GitHub. Deliveries without a correct signature are refused, and their sender is blocked after a few times.",
   "ops.wh.addr": "Address for GitHub (Payload URL)",
   "ops.wh.addrOff": "GitHub cannot reach this Mac yet. Turn on the GitHub webhook in Settings, under Public domain.",

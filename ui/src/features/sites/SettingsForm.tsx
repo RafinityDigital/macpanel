@@ -2,6 +2,7 @@ import { normalizeHosts } from "./hosts";
 import { useLayoutEffect, useState } from "react";
 import { Plus, Route, Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
+import { isOperator } from "../../role";
 import { Alert, Card, Chip, EmptyState, Field, Tag } from "../../ui";
 import { Rewrite, Model } from "./types";
 import { sortVersions, usePhpPreferred, usePhpVersions } from "./usePhpVersions";
@@ -33,6 +34,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
   // The site's version is always among the options, even when removed from the server: without this <select> shows another version that was never chosen.
   const phpOptions = sortVersions([...phpVersions, m.php ?? ""].filter(Boolean));
   const set = <K extends keyof Model>(k: K, v: Model[K]) => setM((p) => ({ ...p, [k]: v }));
+  const fixed = isOperator(); // the server refuses another kind, folder or port (internal/sites/operatorconf.go)
   const presets = m.mode === "php" ? ["laravel", "wordpress"] : m.mode === "statis" ? ["static", "spa"] : [];
   const kindLabel: Record<string, string> = { legacy: t("dev.set.kind.legacy"), custom: t("dev.set.kind.custom") };
 
@@ -112,10 +114,11 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
           </Card>
         ) : section === "umum" ? (
           <Card title={t("dev.set.general")}>
+            {fixed && <p className="small muted">{t("dev.set.operatorLocked")}</p>}
             <div className="grid2">
               <Field label={t("dev.site.kind")}>
                 {(id) => (
-                  <select id={id} value={m.mode} onChange={(e) => setM({ ...m, mode: e.target.value, preset: e.target.value === "php" ? "laravel" : e.target.value === "statis" ? "static" : "", php: e.target.value === "php" ? m.php || preferred : "" })}>
+                  <select id={id} disabled={fixed} value={m.mode} onChange={(e) => setM({ ...m, mode: e.target.value, preset: e.target.value === "php" ? "laravel" : e.target.value === "statis" ? "static" : "", php: e.target.value === "php" ? m.php || preferred : "" })}>
                     <option value="php">PHP</option>
                     <option value="statis">{t("dev.site.mode.statis")}</option>
                     <option value="proxy">Proxy</option>
@@ -123,7 +126,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
                 )}
               </Field>
               <Field label={m.mode === "proxy" ? t("dev.site.appPort") : t("dev.site.folder")} hint={m.mode === "proxy" ? t("dev.site.portHint") : t("dev.site.pathHint")}>
-                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={m.mode === "proxy" ? "3000" : t("dev.site.folderPh")} pattern={m.mode === "proxy" ? "[0-9]{4,5}" : undefined} title={m.mode === "proxy" ? t("dev.set.portTitle") : undefined} value={m.target} onChange={(e) => set("target", e.target.value)} required />}
+                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={m.mode === "proxy" ? "3000" : t("dev.site.folderPh")} pattern={m.mode === "proxy" ? "[0-9]{4,5}" : undefined} title={m.mode === "proxy" ? t("dev.set.portTitle") : undefined} value={m.target} disabled={fixed} onChange={(e) => set("target", e.target.value)} required />}
               </Field>
               {m.mode === "php" && (
                 <Field label={t("dev.site.phpVer")} hint={t("dev.set.phpHint")}>
