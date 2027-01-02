@@ -20,6 +20,8 @@ If the panel goes back to the previous version, rights and disabled roles are un
 
 ### Fixed
 - **All forms explain mistakes in the same way.** A field with a wrong value gets a red border with the reason right below it, in the language of the panel, and the cursor moves there. A button that cannot be pressed yet says what is missing. What the server answers about one field, such as a name that is taken, is shown at that field.
+- Fields in a dialog no longer move when a scrollbar appears or a password is shown.
+- The limit for slow queries is checked before it is saved, and a wrong Mac password in **All apps** is shown at its field.
 
 ## 1.17.1 (2 January 2027)
 

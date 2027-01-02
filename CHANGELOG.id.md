@@ -20,6 +20,8 @@ Bila panel dikembalikan ke versi sebelumnya, hak dan peran nonaktif tidak dikena
 
 ### Diperbaiki
 - **Semua formulir menjelaskan kesalahan dengan cara yang sama.** Isian yang salah bergaris merah dengan alasannya tepat di bawahnya, dalam bahasa panel, dan kursor pindah ke sana. Tombol yang belum bisa ditekan menyebut apa yang kurang. Jawaban server tentang satu isian, misalnya nama yang sudah dipakai, tampil di isian itu.
+- Isian di dialog tidak lagi bergeser saat scrollbar muncul atau saat kata sandi ditampilkan.
+- Batas query lambat diperiksa sebelum disimpan, dan kata sandi Mac yang salah di **Semua aplikasi** tampil di isiannya.
 
 ## 1.17.1 (2 Januari 2027)
 
