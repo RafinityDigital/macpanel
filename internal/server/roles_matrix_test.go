@@ -202,7 +202,7 @@ func TestATokenOfAnAccountWithARoleOpensNothing(t *testing.T) {
 		if rt.Level == core.Public || rt.Level == core.Pwd {
 			continue
 		}
-		if c, b := o.Bearer(rt.Method, pathFor(rt, "demo", "pgsql/proj"), "{}", tok); c != 403 {
+		if c, b := o.Bearer(rt.Method, pathFor(rt, "demo", "pgsql/proj"), "{}", tok); c != 403 && c != 401 { // 401: for a browser only
 			t.Errorf("%s %s: %d %s", rt.Method, rt.Path, c, b)
 		}
 	}
