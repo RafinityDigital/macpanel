@@ -96,7 +96,7 @@ export default function SecretsCard({ q, last, focus, running, onRun }: Props) {
               )}
               {mode === "noage" && (
                 <div>
-                  <button type="button" className="btn btn-primary" disabled={installing || viewer} onClick={() => void install()}>
+                  <button type="button" className="btn btn-primary" aria-describedby={viewer ? "bksec-viewer" : undefined} disabled={installing || viewer} onClick={() => void install()}>
                     <Download size={18} aria-hidden="true" /> {t(installing ? "ops.bksec.installing" : "ops.bksec.install")}
                   </button>
                 </div>
@@ -104,7 +104,7 @@ export default function SecretsCard({ q, last, focus, running, onRun }: Props) {
               {mode === "on" && !editing && (!inLast || oldKeyAt === last?.name) && (
                 <div className="bks-note bksec-run">
                   <p className="small">{t(inLast ? "ops.bksec.oldKey" : last ? "ops.bksec.oldNone" : "ops.bksec.first")}</p>
-                  <button type="button" className="btn btn-primary" disabled={running || viewer} onClick={onRun}>{t(running ? "ops.running" : "ops.bksec.run")}</button>
+                  <button type="button" className="btn btn-primary" aria-describedby={viewer ? "bksec-viewer" : undefined} disabled={running || viewer} onClick={onRun}>{t(running ? "ops.running" : "ops.bksec.run")}</button>
                 </div>
               )}
               {(mode === "off" || mode === "broken") && form(false)}
@@ -115,7 +115,7 @@ export default function SecretsCard({ q, last, focus, running, onRun }: Props) {
                   <button type="button" className="btn btn-danger-ghost" disabled={viewer} onClick={() => { setNote(null); setAskOff(true); }}>{t("ops.bksec.off")}</button>
                 </div>
               )}
-              {viewer && <p className="small muted">{t("ops.bksec.viewer")}</p>}
+              {viewer && mode !== "off" && mode !== "broken" && <p id="bksec-viewer" className="small muted">{t("ops.bksec.viewer")}</p>}
             </div>
           )}
         </State>
@@ -180,7 +180,7 @@ function KeyForm({ replace, viewer, onSaved, onCancel }: { replace: boolean; vie
     <Form className="stack" onSubmit={submit}>
       {replace && <Alert tone="warn">{t("ops.bksec.replaceWarn")}</Alert>}
       {replace ? <Fold title={t("ops.bksec.how")}>{steps}</Fold> : <><h3 className="h3">{t("ops.bksec.how")}</h3>{steps}</>}
-      <Field label={t(replace ? "ops.bksec.keyNew" : "ops.bksec.key")} hint={t("ops.bksec.hint")} need={!text.trim() && !secret} err={bad && t(`ops.bksec.bad.${bad}`)} late={!secret} reply={said.at("key")}>
+      <Field label={t(replace ? "ops.bksec.keyNew" : "ops.bksec.key")} hint={t("ops.bksec.hint")} need={!viewer && !text.trim() && !secret} err={bad && t(`ops.bksec.bad.${bad}`)} late={!secret} reply={said.at("key")}>
         {(id, dd, wrong) => <textarea id={id} aria-describedby={dd} aria-invalid={wrong} required className="mono bksec-key" rows={3} placeholder="age1…" value={text} onChange={(e) => change(e.target.value)} disabled={viewer} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} />}
       </Field>
       {said.rest && <Alert>{said.rest}</Alert>}

@@ -75,9 +75,9 @@ function Body({ d, onDone, onError }: { d: Storage; onDone: (text: string) => Pr
           <Field label={t("an.st.clear")}>
             {(id) => <select id={id} aria-describedby="an-clear-hint" value={site} onChange={(e) => setSite(e.target.value)}><option value="">{t("an.allSites")}</option>{d.sites.map((s) => <option key={s} value={s}>{s}</option>)}</select>}
           </Field>
-          <button type="button" className="btn btn-danger" disabled={d.rows === 0 && d.raw_bytes === 0} onClick={() => setAsk("clear")}><Trash2 size={16} aria-hidden="true" /> {t("an.st.clearBtn")}</button>
+          <button type="button" className="btn btn-danger" aria-describedby="an-clear-hint" disabled={d.rows === 0 && d.raw_bytes === 0} onClick={() => setAsk("clear")}><Trash2 size={16} aria-hidden="true" /> {t("an.st.clearBtn")}</button>
         </div>
-        <p id="an-clear-hint" className="small muted">{t("an.st.clearHint")}</p>
+        <p id="an-clear-hint" className="small muted">{d.rows === 0 && d.raw_bytes === 0 && `${t("an.st.nothing")} `}{t("an.st.clearHint")}</p>
       </div>
       {!admin && <p className="small muted">{t("an.st.admin")}</p>}
       {ask === "keep" && (

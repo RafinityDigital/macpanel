@@ -188,12 +188,12 @@ export default function CleanSection({ an }: { an: Analysis }) {
             )}
             {safeIds.length + detIds.length + wl.size > 0 && (
               <div className="sticky-bar">
-                <span className="small" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.sel", { n: sel.length, size: fmtBytes(selBytes) })}</span>
+                <span className="small" id="cl-state" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.sel", { n: sel.length, size: fmtBytes(selBytes) })}</span>
                 <span className="row-end">
                   <button type="button" className="btn" onClick={() => setPicked((p) => new Set([...p, ...filled.map((r) => r.id).filter((id) => safeIds.includes(id))]))} disabled={busy || filled.length === 0}>
                     {t("system.cl.selAll")}
                   </button>
-                  <button type="button" className="btn btn-primary" onClick={() => void openReview()} disabled={busy || wlLock || sel.length === 0} aria-disabled={opening}>
+                  <button type="button" className="btn btn-primary" aria-describedby="cl-state" onClick={() => void openReview()} disabled={busy || wlLock || sel.length === 0} aria-disabled={opening}>
                     <Eraser aria-hidden="true" size={16} /> {t("system.cl.review")}
                   </button>
                 </span>

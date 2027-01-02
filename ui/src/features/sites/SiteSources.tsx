@@ -135,8 +135,8 @@ export function ExistingFolder({ d, start = "", onApp, onPurge }: { d: Draft; st
               </Field>
             )}
             <Field label={t("dev.site.kind")} need={mode === ""}>
-              {(id, dd) => (
-                <select id={id} aria-describedby={dd} value={mode} disabled={d.created} required onChange={(e) => setOver({ ...over, mode: e.target.value })}>
+              {(id, dd, bad) => (
+                <select id={id} aria-describedby={dd} aria-invalid={bad} value={mode} disabled={d.created} required onChange={(e) => setOver({ ...over, mode: e.target.value })}>
                   {mode === "" && <option value="" disabled>{t("src.f.modePick")}</option>}
                   <option value="php">PHP</option>
                   <option value="statis">{t("src.new.static")}</option>

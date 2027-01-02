@@ -111,13 +111,13 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
       </State>
       {okIds.length > 0 && (
         <div className="sticky-bar">
-          <span className="small" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.sel", { n: sel.length, size: fmtBytes(selBytes) })}</span>
+          <span className="small" id="pg-state" aria-live="polite">{sel.length === 0 ? t("system.cl.noneSel") : t("system.cl.sel", { n: sel.length, size: fmtBytes(selBytes) })}</span>
           <span className="row-end">
             <button className="btn" onClick={() => setPicked(new Set(okIds))} disabled={busy || sel.length === okIds.length}>
               {t("system.cl.pg.selOk", { n: okIds.length })}
             </button>
             <button className="btn" onClick={() => setPicked(new Set())} disabled={busy || sel.length === 0}>{t("system.cl.pg.clear")}</button>
-            <button className="btn btn-danger" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>
+            <button className="btn btn-danger" aria-describedby="pg-state" onClick={() => setConfirm(true)} disabled={busy || sel.length === 0}>
               <Trash2 aria-hidden="true" size={16} /> {t("system.cl.pg.remove")}
             </button>
           </span>

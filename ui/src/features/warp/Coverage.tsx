@@ -61,9 +61,10 @@ export default function Coverage(p: Props) {
         <div className="stack">
           <p className="small">{t("proxy.cover.toSystemWhy")}</p>
           <div className="row">
-            <button type="button" className="btn" disabled={!!busy || !v.ready} onClick={() => void p.act("move", () => toSystem(!!p.w.full), t("warp.sys.turnedOn"))}>
+            <button type="button" className="btn" aria-describedby={v.ready ? undefined : "px-cover-why"} disabled={!!busy || !v.ready} onClick={() => void p.act("move", () => toSystem(!!p.w.full), t("warp.sys.turnedOn"))}>
               {busy === "move" ? t("common.processing") : t("proxy.cover.toSystem")}
             </button>
+            {!v.ready && <span id="px-cover-why" className="small">{t("proxy.hint.notReady", { name: p.name })}</span>}
           </div>
         </div>
       )}
@@ -129,7 +130,8 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
         <>
           <p className="small">{t("proxy.all.rule")}</p>
           <div className="row">
-            <button type="button" className="btn btn-primary" disabled={!!busy || !v.ready} onClick={() => void act("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))}>{t("proxy.all.start")}</button>
+            <button type="button" className="btn btn-primary" aria-describedby={v.ready ? undefined : "px-cover-why"} disabled={!!busy || !v.ready} onClick={() => void act("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))}>{t("proxy.all.start")}</button>
+            {!v.ready && <span id="px-cover-why" className="small">{t("proxy.hint.notReady", { name })}</span>}
           </div>
         </>
       )}

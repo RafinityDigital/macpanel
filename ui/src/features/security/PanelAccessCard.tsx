@@ -82,10 +82,10 @@ export default function PanelAccessCard() {
             <p className="small muted">{t("sec.pa.always")}</p>
             {editable && (
               <div className="sec-foot">
-                <p className="small muted" role="status" aria-live="polite">{block || (dirty ? t("sec.pa.dirty", { n: pa.devices.filter((d) => !d.self && picked.has(d.name)).length + others.length }) : t("sec.pa.clean"))}</p>
+                <p id="sec-pa-state" className="small muted" role="status" aria-live="polite">{block || (dirty ? t("sec.pa.dirty", { n: pa.devices.filter((d) => !d.self && picked.has(d.name)).length + others.length }) : t("sec.pa.clean"))}</p>
                 <div className="row-end">
                   {mode === "devices" && dirty && <button type="button" className="btn" onClick={reset}>{t("sec.pa.reset")}</button>}
-                  <button type="button" className="btn btn-primary" disabled={!!block || !dirty} onClick={() => setConfirm(true)}>
+                  <button type="button" className="btn btn-primary" aria-describedby="sec-pa-state" disabled={!!block || !dirty} onClick={() => setConfirm(true)}>
                     {mode === "tailnet" ? t("sec.pa.enable") : t("sec.pa.save")}
                   </button>
                 </div>

@@ -143,7 +143,7 @@ function AppForm({ d, folder, c, reload, onBack, onDone }: { d: Draft; folder: s
         </Field>
         <Field label={t("ops.in.version", { tool: toolLabel })} hint={t("ops.in.versionHint")}>
           {(id, dd) => (
-            <select id={id} aria-describedby={dd} value={runtime} disabled={busy || noRt} required onChange={(e) => setOver({ ...over, runtime: e.target.value })}>
+            <select id={id} aria-describedby={dd} value={runtime} disabled={busy || noRt} onChange={(e) => setOver({ ...over, runtime: e.target.value })}>
               {versions.map((v) => <option key={v}>{v}</option>)}
             </select>
           )}

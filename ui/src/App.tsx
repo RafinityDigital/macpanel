@@ -162,7 +162,7 @@ function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginN
         {step === "pwd" && notice && !said.rest && !said.at("pw") && <Alert tone="warn">{t(`login.notice.${notice}`, { span: idleSpan(idleMin) })}</Alert>}
         {step === "pwd" ? (
           <Form key="pwd" onSubmit={submitPwd} className="stack">
-            <Field label={t("login.user")} need={!name}>{(id, dd) => <input id={id} aria-describedby={dd} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
+            <Field label={t("login.user")} need={!name}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
             <Field label={t("login.pw")} need={!pw} reply={said.at("pw")}>{(id, dd, bad) => <input id={id} aria-describedby={dd} aria-invalid={bad} type="password" autoComplete="current-password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} required />}</Field>
             {said.rest && <Alert>{said.rest}</Alert>}
             <FormEnd className="form-end form-end-full">

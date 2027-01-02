@@ -1234,5 +1234,6 @@ const dev: Record<string, string> = {
   "waf.lack.sites": "at least one site",
   "waf.lack.source": "at least one source",
   "waf.no.bad": "The number has 8 letters and digits.",
+  "an.st.nothing": "No visits are stored yet.",
 };
 export default dev;

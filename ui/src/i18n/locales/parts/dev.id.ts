@@ -1234,5 +1234,6 @@ const dev: Record<string, string> = {
   "waf.lack.sites": "minimal satu situs",
   "waf.lack.source": "minimal satu sumber",
   "waf.no.bad": "Nomornya 8 huruf dan angka.",
+  "an.st.nothing": "Belum ada catatan kunjungan.",
 };
 export default dev;

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, ConfirmDialog, Field, Modal } from "../../ui";
+import { Alert, ConfirmDialog, Field, FieldGroup, Modal, Send } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 
@@ -93,7 +93,6 @@ export function AuditPrune({ nowSec, onDone }: { nowSec: number; onDone: (msg: s
   const [day, setDay] = useState("");
   const [open, setOpen] = useState(false);
   const before = dayStart(day, nowSec);
-  const bad = day !== "" && before === null;
   const today = new Date(nowSec * 1000);
   const max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   return (
@@ -101,14 +100,16 @@ export function AuditPrune({ nowSec, onDone }: { nowSec: number; onDone: (msg: s
       <div className="stack">
         <p className="small muted">{t("ops.del.auditHelp")}</p>
         <CommandRow label={t("ops.del.auditVerify")} cmd="~/MacPanel/server/panel/panel audit verify" />
-        <div className="row">
-          <Field label={t("ops.del.auditBefore")} hint={bad ? t("ops.del.auditBad") : undefined}>
-            {(id, d) => <input id={id} type="date" max={max} value={day} onChange={(e) => setDay(e.target.value)} aria-describedby={d} aria-invalid={bad} />}
+        <FieldGroup>
+        <div className="row-form audit-prune">
+          <Field label={t("ops.del.auditBefore")} need={day === ""} err={day !== "" && before === null ? t("ops.del.auditBad") : ""}>
+            {(id, d, bad) => <input id={id} type="date" max={max} value={day} onChange={(e) => setDay(e.target.value)} aria-describedby={d} aria-invalid={bad} />}
           </Field>
-          <button type="button" className="btn" disabled={before === null} onClick={() => setOpen(true)}>
+          <Send type="button" tone="plain" onClick={() => setOpen(true)}>
             <Trash2 size={16} aria-hidden="true" /> {t("ops.del.auditBtn")}
-          </button>
+          </Send>
         </div>
+        </FieldGroup>
       </div>
       {open && before !== null && (
         <ConfirmDialog
