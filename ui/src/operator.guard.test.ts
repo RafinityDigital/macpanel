@@ -319,11 +319,7 @@ describe("what a role that an admin made can press", () => {
     expect([...here].filter((k) => !all.some((r) => r.key === k))).toEqual([]);
     const go = readFileSync("../internal/core/operator.go", "utf8");
     const routes = (text: string) => [...text.matchAll(/"((?:GET|POST) \/api\/[^"]+)"/g)].map((m) => m[1]).sort();
-    const rights = read("../internal/store/roles.go");
-    if (!rights) { // the server of 1.17: one list, without the queue
-      expect(routes(go)).toEqual([...here].filter((k) => !ROUTES.queue.includes(k)).sort());
-      return;
-    }
+    const rights = readFileSync("../internal/store/roles.go", "utf8");
     const idOf = new Map([...rights.matchAll(/\b(Right\w+)\s+Right\s*=\s*"(\w+)"/g)].map((m) => [m[1], m[2]]));
     const server = [...go.matchAll(/^\t(?:""|store\.(Right\w+)): \{\n([\s\S]*?)^\t\},/gm)].map(([, name, lines]) => [name ? idOf.get(name) : "own", routes(lines)]);
     const mine = (["own", ...ALL] as const).map((r) => [r, [...ROUTES[r], ...(r === "dbBackup" || r === "dbUsers" ? ROUTES.db : [])].sort()] as const);

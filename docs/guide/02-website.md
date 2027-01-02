@@ -139,7 +139,7 @@ Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
 
 Log akses tidak menyimpan kata sandi dan kunci yang ada di alamat. Nilai yang namanya seperti rahasia, misalnya `token`, `password`, `key`, atau `code`, ditulis `***`, begitu juga kunci sekali pakai di alamat seperti `/reset-password/...`. Alamat yang lebih panjang dari 1.000 huruf dipotong. Nama yang tidak lazim bisa terlewat, dan log error ditulis nginx apa adanya, jadi alamat lengkap masih bisa muncul di sana.
 
-Log aplikasi dan PHP hanya terbuka untuk admin dan operator situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Next.js, Node, dan Python, lognya ada di **Worker dan cron**.
+Log aplikasi dan PHP hanya terbuka untuk admin dan akun yang perannya boleh melihat situs itu, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Next.js, Node, dan Python, lognya ada di **Worker dan cron**.
 
 Tab **Antrean** muncul untuk situs Laravel:
 - **Job gagal** menampilkan nama job, alasannya, dan kapan gagal, tanpa membuka isi datanya. **Coba lagi** memasukkannya kembali ke antrean, **Hapus** membuangnya dari daftar. Job yang mengirim email atau pembayaran bisa mengirimnya dua kali, jadi baca alasannya dulu.
@@ -220,7 +220,7 @@ Di WordPress, menu dan halaman salinan memakai alamat salinannya. Tautan yang An
 
 **Menghapus.** **Hapus** membuang folder dan database salinan secara permanen dan menutup alamat publiknya. Salinan yang 14 hari tidak dibuka dan tidak menerima push disebut di Peringatan; tekan **Tandai masih dipakai** untuk menundanya. Salinan tidak pernah dihapus sendiri.
 
-Salinan tidak ikut backup, tidak diperiksa ketersediaannya, dan tidak dihitung di Analitik. Operator bisa membuat, memperbarui, dan menghapus salinan dari situs yang ia kelola. Isi databasenya hanya bisa ia salin bila admin memilihkan database itu untuknya di menu Pengguna; tanpa itu salinannya dimulai kosong.
+Salinan tidak ikut backup, tidak diperiksa ketersediaannya, dan tidak dihitung di Analitik. Akun dengan hak **Salinan uji** bisa membuat, memperbarui, dan menghapus salinan dari situs yang dipilihkan untuknya. Isi databasenya hanya bisa ia salin bila admin memilihkan database itu untuknya di menu Pengguna; tanpa itu salinannya dimulai kosong.
 
 ## Menjeda dan menghapus
 - **Jeda** mematikan situs untuk sementara tanpa menghapus berkasnya. Yang membuka alamatnya melihat halaman **Situs ini sedang dijeda**. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**. Tab **Trafik** dan **Log** tetap bisa dibuka; tab lain muncul lagi setelah situsnya aktif.
@@ -371,7 +371,7 @@ Bila satu langkah gagal, atau situs yang tadinya menjawab menjadi galat 5xx sesu
 - **Riwayat deploy** di tab Deploy menampilkan 20 deploy terakhir. Lima yang terbaru bisa dibatalkan dengan **Batalkan deploy ini**; deploy sesudahnya ikut dibatalkan. Pembatalan itu sendiri bisa dibatalkan lagi.
 - **Database** disalin sebelum migrasi baru dijalankan, tetapi tidak pernah kembali sendiri, karena data yang masuk sesudahnya akan hilang. Pakai **Kembalikan database** bila memang perlu; isi yang sekarang disimpan dulu. Bila salinannya gagal dibuat, migrasi tidak dijalankan.
 - Database yang tidak dibuat lewat panel, atau yang ada di server lain, tidak disalin. Log deploy menyebutkannya.
-- **Operator** bisa menjalankan migrasi bila database situs itu dipilihkan untuknya di menu Pengguna, atau bila akun di `.env` situs itu memang bisa membuka databasenya. Selain itu deploy dengan migrasi ditolak sebelum ada yang berubah. **Kembalikan database** hanya untuk database yang dipilihkan.
+- Akun dengan hak **Deploy** bisa menjalankan migrasi bila database situs itu dipilihkan untuknya di menu Pengguna, atau bila akun di `.env` situs itu memang bisa membuka databasenya. Selain itu deploy dengan migrasi ditolak sebelum ada yang berubah. **Kembalikan database** hanya untuk database yang dipilihkan.
 - Perubahan yang belum di-commit di folder proyek dipertahankan. Bila perubahan itu bentrok dengan versi lama, kode tidak dikembalikan dan riwayat menampilkan **Gagal, belum dikembalikan**.
 - Sesudah Anda membuat commit sendiri di folder situs, deploy lama tidak bisa dibatalkan dari panel, supaya commit itu tidak hilang.
 

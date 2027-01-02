@@ -1,7 +1,7 @@
-"""--only-db: the databases that the account who asks may manage, when that is not all of them (an operator of the panel).
+"""--only-db: the databases that the account who asks may manage, when that is not all of them (an account whose role an admin made).
 
 A safety copy, the copy for a test site, and putting a database back use the main account of the engine, which can open every database. Their names come from .env,
-which an operator can change, so the panel cannot decide beforehand: a name is compared here, at the moment that it is used. Without the option (an admin, Terminal)
+which such an account can change, so the panel cannot decide beforehand: a name is compared here, at the moment that it is used. Without the option (an admin, Terminal)
 nothing is limited. With an empty list nothing is allowed.
 """
 
@@ -14,7 +14,7 @@ from labcli.core import die
 
 
 def option(parser):
-    parser.add_argument("--only-db", type=names, metavar="mesin/nama,...", help="hanya database ini yang boleh dipakai (kosong = tidak ada); diisi panel untuk akun operator")
+    parser.add_argument("--only-db", type=names, metavar="mesin/nama,...", help="hanya database ini yang boleh dipakai (kosong = tidak ada); diisi panel untuk akun dengan peran buatan admin")
 
 
 def names(text):

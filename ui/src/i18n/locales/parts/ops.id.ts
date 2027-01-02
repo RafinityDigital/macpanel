@@ -348,7 +348,7 @@ const ops: Record<string, string> = {
   "ops.job.interrupted": "Panel dimulai ulang saat pekerjaan ini berjalan (misalnya saat panel diperbarui), jadi pekerjaannya terpotong. Aman untuk menjalankan aksinya lagi.",
   "ops.wh.title": "Webhook GitHub (deploy otomatis)",
   "ops.wh.viewer": "Akun hanya-baca tidak bisa melihat webhook",
-  "ops.wh.viewerD": "Minta admin, atau operator yang mengurus situs ini.",
+  "ops.wh.viewerD": "Minta admin, atau orang yang perannya boleh mengatur webhook situs ini.",
   "ops.wh.A": "Setiap push ke branch yang dipilih menjalankan langkah deploy di bawah. Langkahnya ditentukan di sini, bukan oleh GitHub. Kiriman tanpa tanda tangan yang benar ditolak, dan pengirimnya diblokir setelah beberapa kali.",
   "ops.wh.addr": "Alamat untuk GitHub (Payload URL)",
   "ops.wh.addrOff": "GitHub belum bisa menjangkau Mac ini. Nyalakan webhook GitHub di Pengaturan, bagian Domain publik.",

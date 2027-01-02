@@ -1,7 +1,9 @@
+import type { RoleRight } from "./api.gen";
+
 /** Who is signed in and what they may do. Its own module, so that shared components can read it without the network layer. */
 
 /** What a role can allow. The server decides (internal/core/operator.go); the panel only leaves out what the server would refuse. */
-export type Right = "view" | "deploy" | "config" | "env" | "copies" | "hook" | "queue" | "dbBackup" | "dbUsers" | "logins";
+export type Right = RoleRight;
 
 /** What a right cannot do without: everything about a site is opened from its page, and a webhook starts a deploy at every push. */
 export const NEEDS: Partial<Record<Right, Right>> = { deploy: "view", config: "view", env: "view", copies: "view", queue: "view", hook: "deploy" };

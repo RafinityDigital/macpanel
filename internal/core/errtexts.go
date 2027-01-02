@@ -98,7 +98,7 @@ var ErrTexts = []ErrText{
 	{"err.backup.restore_choose_one", "pilih minimal satu yang dipulihkan"},
 	{"err.common.could_not_save", "gagal menyimpan"},
 	{"err.common.admins_only", "hanya admin"},
-	{"err.common.read_only_closed", "akun hanya-baca tidak bisa membuka ini. Minta admin, atau operator yang mengurusnya"},
+	{"err.common.read_only_closed", "akun hanya-baca tidak bisa membuka ini. Minta admin, atau orang yang perannya boleh mengurusnya"},
 	{"err.common.invalid_app_id", "id aplikasi tidak valid"},
 	{"err.common.invalid_source_id", "id sumber tidak valid"},
 	{"err.common.n_1500", "n 1-500"},

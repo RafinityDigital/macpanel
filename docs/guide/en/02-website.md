@@ -139,7 +139,7 @@ The **Log** tab only offers the kinds that site has:
 
 The access log keeps no passwords and keys that stand in an address. A value that is named like a secret, such as `token`, `password`, `key`, or `code`, is written as `***`, and so is a one-time key in an address like `/reset-password/...`. An address longer than 1,000 characters is cut. An unusual name can be missed, and nginx writes its error log as it is, so a full address can still show up there.
 
-The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Next.js, Node, and Python, the log is under **Workers and cron**.
+The app and PHP logs are only for admins and for accounts whose role may view that site, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Next.js, Node, and Python, the log is under **Workers and cron**.
 
 The **Queue** tab is there for Laravel sites:
 - **Failed jobs** lists the name of each job, the reason, and when it failed, without opening its data. **Try again** puts it back into the queue, **Delete** drops it from the list. Jobs that send email or payments may send them twice, so read the reason first.
@@ -220,7 +220,7 @@ In WordPress, the menus and pages of a copy use the address of the copy. A full 
 
 **Removing.** **Remove** deletes the folder and database of a copy for good and closes its public address. A copy that was not opened and got no push for 14 days is mentioned in Alerts; press **Mark as in use** to postpone that. Copies are never removed on their own.
 
-Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage. They can only copy the data when an admin picked that database for them on the Users page; without that the copy starts empty.
+Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An account with the right **Test copies** can create, update, and delete copies of the sites picked for it. It can only copy the data when an admin picked that database for it on the Users page; without that the copy starts empty.
 
 ## Pausing and deleting
 - **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card. The **Traffic** and **Log** tabs can still be opened; the other tabs come back once the site is active.
@@ -371,7 +371,7 @@ When a step fails, or a site that answered before gives a 5xx error after the de
 - **Deploy history** on the Deploy tab shows the last 20 deploys. The five newest can be taken back with **Undo this deploy**; later deploys are undone too. The undo itself can be undone.
 - The **database** is copied before new migrations run, but it never comes back by itself, because data stored since then would be lost. Use **Restore database** when you really need it; the current contents are saved first. When the copy cannot be made, the migrations do not run.
 - A database that was not created through the panel, or that is on another server, is not copied. The deploy log says so.
-- An **operator** can run migrations when the database of that site was picked for them on the Users page, or when the account in `.env` of the site can open the database itself. Otherwise a deploy with migrations is refused before anything changes. **Restore database** is only for databases that were picked.
+- An account with the right **Deploy** can run migrations when the database of that site was picked for it on the Users page, or when the account in `.env` of the site can open the database itself. Otherwise a deploy with migrations is refused before anything changes. **Restore database** is only for databases that were picked.
 - Uncommitted changes in the project folder are kept. When they clash with the old version, the code is not put back and the history shows **Failed, not put back**.
 - After you make a commit of your own in the site's folder, older deploys can no longer be undone from the panel, so that your commit is not lost.
 

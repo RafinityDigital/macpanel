@@ -1,13 +1,11 @@
 import { Database, Globe, History, type LucideIcon } from "lucide-react";
-import type { PostUrl } from "../../api.gen";
 import { LOCALES, t, type Key } from "../../i18n";
 import type { Right } from "../../role";
 
 export { given, NEEDS, type Right } from "../../role";
 
-// api.gen.ts does not know these routes yet. Once `make gen-api` has them, the casts go and get()/post() check the paths.
-export const ROLES = "/api/roles" as string as "/api/accounts"; // a path that both get() and post() know
-export const rolePath = (id: string, act: "" | "/enable" | "/disable" | "/remove" = "") => `/api/roles/${id}${act}` as PostUrl;
+export const ROLES = "/api/roles";
+export const rolePath = (id: string, act: "" | "/enable" | "/disable" | "/remove" = "") => `/api/roles/${id}${act}` as const;
 
 export interface RoleUser { name: string; display_name: string }
 /** `fixed`: built in, cannot be changed. `on`: accounts that use it can sign in. `seed`: one of the example roles that the panel comes with, else ""; its name and

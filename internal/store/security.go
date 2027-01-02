@@ -33,9 +33,11 @@ var (
 	LogoutActions      = []string{"logout"}
 )
 
-// Also about signing in, but not in that history: the step before 2FA, and a token that was refused. The second belongs to no account; its name there is "token".
+// Also about signing in, but not in that history: the step before 2FA, a device that is trusted from that sign-in on, and a token that was refused. The last one
+// belongs to no account; its name there is "token".
 const (
 	LoginPwdAction  = "login_pwd_ok"
+	TrustAddAction  = "trust_add"
 	TokenFailAction = "token_fail"
 )
 
@@ -48,7 +50,7 @@ const (
 // withoutOthersLogins: the rows of the audit table that an account may read when it may not see who else signs in: everything, but of the sign-ins only its own.
 // A name that was mistyped is nobody's, and can be a password.
 func withoutOthersLogins(user string) (cond string, args []any) {
-	acts := append(LoginActions(""), LoginPwdAction)
+	acts := append(LoginActions(""), LoginPwdAction, TrustAddAction)
 	args = append(args, TokenFailAction)
 	for _, a := range acts {
 		args = append(args, a)

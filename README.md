@@ -65,7 +65,7 @@ Made-up demo data, in the default style Studio and in three of the other styles.
 - **Housekeeping:** disk cleanup, what is inside a large folder and when it was last used, memory and swap, external disks, Homebrew package removal, staged uninstall.
 
 **Access and automation**
-- **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log. Roles: admin, operator (only the sites and databases you pick) and read-only.
+- **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log. Roles: admin, read-only, and your own: pick what a role may do, and the sites and databases per account.
 - **Automation:** scoped API tokens (read / operate / full), the `panelctl` CLI for scripts, and an MCP server (`panelctl mcp`) for AI agents such as Claude Code, with a fixed set of tools per token level and none that deletes, restores or shows credentials.
 - **Menu bar:** an icon on the Mac itself with the state of the server, your sites, alerts and updates, and notifications when you turn them on. It only reads; it can restart a panel that does not respond. Native macOS menu, no browser needed.
 - **Interface:** Indonesian and English. Six styles, each light and dark, with your own accent color: Studio (the default), Konsol, Repo, Mainframe, Terakota and Laut Malam. Global search (Ctrl K), works down to 320 px, usable by keyboard.

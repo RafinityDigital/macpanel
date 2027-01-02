@@ -93,7 +93,7 @@ const err: Record<string, string> = {
   "err.backup.restore_choose_one": "choose at least one item to restore",
   "err.common.could_not_save": "could not save",
   "err.common.admins_only": "admins only",
-  "err.common.read_only_closed": "a read-only account cannot open this. Ask an admin, or the operator who manages it",
+  "err.common.read_only_closed": "a read-only account cannot open this. Ask an admin, or somebody whose role may manage it",
   "err.common.invalid_app_id": "invalid app id",
   "err.common.invalid_source_id": "invalid source id",
   "err.common.n_1500": "n must be 1-500",

@@ -108,7 +108,7 @@ func EnvGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 		return
 	}
 	if ss.Role == "viewer" {
-		core.WriteError(w, 403, "akun hanya-baca tidak bisa membuka ini. Minta admin, atau operator yang mengurusnya")
+		core.WriteError(w, 403, "akun hanya-baca tidak bisa membuka ini. Minta admin, atau orang yang perannya boleh mengurusnya")
 		return
 	}
 	p, err := envPath(a, name)

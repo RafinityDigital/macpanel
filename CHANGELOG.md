@@ -2,6 +2,22 @@
 
 What changed for people who use the panel, newest version first.
 
+## 1.18.0 (2 January 2027)
+
+Existing operator accounts get the role **Manager**, with the same rights, sites and databases as before.
+
+If the panel goes back to the previous version, rights and disabled roles are unknown to it: accounts with a role of your own become full operators of the sites that were picked for them, and accounts whose role is disabled can sign in again. Disable the accounts themselves first if that must not happen.
+
+### New
+- **You can make your own roles.** On the **Users** page, tab **Roles**, turn on what a role may do: view sites, deploy, config, `.env`, test copies, webhooks, the queue, database backups, database passwords, and the sign-in history. Start empty or copy a role; **Manager** and **Deploy** are included as examples. Sites and databases are still chosen per account.
+- A role can be disabled: all its accounts are signed out at once and cannot sign in until the role is enabled again.
+- Each account only sees the menus, tabs, and buttons that are part of its role.
+- When you choose sites for an account, sites that are not isolated are marked, because their code can read other files on this Mac.
+
+### Security
+- **Read-only accounts no longer see the sign-ins of other accounts**, in Activity and in alerts. Names that were mistyped at sign-in are hidden too, because such a name can be a password. API tokens below `full` follow the same rule.
+- **General settings of a site ask for your password again when the type, folder or port changes.** With an API token that change needs `full`. Other settings work as before.
+
 ## 1.17.1 (2 January 2027)
 
 These fixes matter when you gave somebody an operator account. With only an admin account, nothing changes. After the update, have a look at the folder and the domains of the sites that an operator manages: what was changed before is not put back.

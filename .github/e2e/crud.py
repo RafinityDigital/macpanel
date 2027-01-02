@@ -511,24 +511,51 @@ def apps(machine, api, eng):
     check(not {f"own-{k}" for k in APPS} & (names() | workers()), "deleting the sites also stops the apps")
 
 
-def operator(machine, session, password):
-    print("== Operator", flush=True)
+def roles(machine, session, password):
+    print("== Roles", flush=True)
     first, second = "e2e-first-" + NONCE, "e2e-second-" + NONCE
+    settings, view = "/api/sites/stays/settings", ["view"]
     session.must("POST", "/api/auth/stepup", {"password": password})
-    session.must("POST", "/api/accounts", {"name": "helper", "role": "operator", "sites": ["stays"], "dbs": [], "password": first})
+    there = {r["seed"]: r for r in session.must("GET", "/api/roles")["roles"] if r["seed"]}
+    check(set(there) == {"manager", "deploy"} and all(r["on"] and not r["users"] for r in there.values()), "the two example roles are there, and nobody has one")
+    made = session.must("POST", "/api/roles", {"name": "Watcher", "desc": "", "rights": view})["id"]
+    session.refused(409, "POST", "/api/roles", {"name": "watcher", "desc": "", "rights": view}, "a second role with that name")
+    session.must("POST", "/api/accounts", {"name": "helper", "role": made, "sites": ["stays"], "dbs": [], "password": first})
     p = Panel(machine)
     p.must("POST", "/api/auth/login", {"name": "helper", "password": first})
-    p.refused(403, "GET", "/api/sites/stays/settings", None, "a new account has to change its password first")
+    p.refused(403, "GET", settings, None, "a new account has to change its password first")
     p.must("POST", "/api/auth/stepup", {"password": first})
     p.must("POST", "/api/me/password", {"current": first, "new": second})
-    p.must("POST", "/api/auth/login", {"name": "helper", "password": second})
-    check([s["name"] for s in p.must("GET", "/api/sites")["sites"]] == ["stays"], "an operator sees only the sites they were given")
-    p.must("GET", "/api/sites/stays/settings")
+
+    def enter():
+        p.must("POST", "/api/auth/login", {"name": "helper", "password": second})
+        p.must("POST", "/api/auth/stepup", {"password": second})
+
+    enter()
+    check([s["name"] for s in p.must("GET", "/api/sites")["sites"]] == ["stays"], "the account sees only the site that was chosen for it")
+    p.must("GET", settings)
+    for method, path in (("GET", "/api/sites/stays/env"), ("GET", "/api/sites/stays/config"), ("POST", "/api/sites/stays/deploy"), ("GET", "/api/db")):
+        p.refused(403, method, path, {}, f"a role that may only look: {method} {path}")
     p.refused(403, "GET", "/api/sites/panel/settings", None, "not the panel")
-    p.refused(403, "GET", "/api/accounts", None, "not the accounts")
+    for path in ("/api/accounts", "/api/roles"):
+        p.refused(403, "GET", path, None, f"not {path}")
     p.refused(403, "POST", "/api/tasks/job", {}, "and no cron jobs")
+
+    session.must("POST", f"/api/roles/{made}", {"name": "Watcher", "desc": "", "rights": ["view", "env"]})
+    p.refused(401, "GET", "/api/sites", None, "other rights end the sessions of the role")
+    enter()
+    p.must("GET", "/api/sites/stays/env")
+    session.must("POST", f"/api/roles/{made}/disable")
+    p.refused(401, "GET", "/api/sites", None, "so does turning the role off")
+    p.refused(401, "POST", "/api/auth/login", {"name": "helper", "password": second}, "and nobody signs in with it")
+    session.must("POST", f"/api/roles/{made}/enable")
+    enter()
+    p.must("GET", settings)
+    session.refused(409, "POST", f"/api/roles/{made}/remove", {"confirm": "Watcher"}, "a role that is in use is not deleted")
     session.must("POST", "/api/accounts/helper/remove", {"confirm": "helper"})
-    check(p("GET", "/api/sites")[0] == 401, "a removed operator is signed out")
+    check(p("GET", "/api/sites")[0] == 401, "a removed account is signed out")
+    session.must("POST", f"/api/roles/{made}/remove", {"confirm": "Watcher"})
+    check(made not in {r["id"] for r in session.must("GET", "/api/roles")["roles"]}, "after that the role can be deleted")
 
 
 def care(session, api, password, php):
@@ -960,7 +987,7 @@ def main():
         if a.php:
             deploys(machine, api, a.php, "mariadb" if "mariadb" in engines else "")
         apps(machine, api, engines[0] if engines else "")
-        operator(machine, session, password)
+        roles(machine, session, password)
         care(session, api, password, a.php)
         public(session, api, password)
         isolated(machine, session, api, password, a.php)

@@ -32,7 +32,7 @@ internal/version     the version number that is built in                        
 
 | Package | Contents |
 |---|---|
-| `core` | `App` (the dependency container), `Route` + `Level` (Public/Pwd/Full/Any), the `Wrap` middleware (session, CSRF, API token, step-up, viewer, operator), `RunLab`, `Record` (audit + job), `StartAsync` (background actions), shared validators (site name, forbidden ports, PHP version), `Local[T]` (state that belongs to a domain) |
+| `core` | `App` (the dependency container), `Route` + `Level` (Public/Pwd/Full/Any), the `Wrap` middleware (session, CSRF, API token, step-up, viewer, rights of a role), `RunLab`, `Record` (audit + job), `StartAsync` (background actions), shared validators (site name, forbidden ports, PHP version), `Local[T]` (state that belongs to a domain) |
 | `store` | `Store` and all queries: users, sessions, sign-in attempts, the chained audit log, jobs, API tokens, trusted devices, 2FA, settings, webhooks, versions of the nginx config, metrics, retention |
 | `crypto` | Argon2id, TOTP, recovery codes, `Seal`/`Open` (AES-GCM) |
 | `qr` | the only place that makes QR codes: matrix rows for the UI, half blocks for the terminal |

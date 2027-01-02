@@ -285,7 +285,7 @@ The **Log** tab only offers the kinds that site has:
 
 The access log keeps no passwords and keys that stand in an address. A value that is named like a secret, such as `token`, `password`, `key`, or `code`, is written as `***`, and so is a one-time key in an address like `/reset-password/...`. An address longer than 1,000 characters is cut. An unusual name can be missed, and nginx writes its error log as it is, so a full address can still show up there.
 
-The app and PHP logs are for admins and the operator of that site only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Next.js, Node, and Python, the log is under **Workers and cron**.
+The app and PHP logs are only for admins and for accounts whose role may view that site, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Next.js, Node, and Python, the log is under **Workers and cron**.
 
 The **Queue** tab is there for Laravel sites:
 - **Failed jobs** lists the name of each job, the reason, and when it failed, without opening its data. **Try again** puts it back into the queue, **Delete** drops it from the list. Jobs that send email or payments may send them twice, so read the reason first.
@@ -366,7 +366,7 @@ In WordPress, the menus and pages of a copy use the address of the copy. A full 
 
 **Removing.** **Remove** deletes the folder and database of a copy for good and closes its public address. A copy that was not opened and got no push for 14 days is mentioned in Alerts; press **Mark as in use** to postpone that. Copies are never removed on their own.
 
-Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An operator can create, update, and remove copies of the sites they manage. They can only copy the data when an admin picked that database for them on the Users page; without that the copy starts empty.
+Copies are not part of a backup, their uptime is not checked, and Analytics does not count them. An account with the right **Test copies** can create, update, and delete copies of the sites picked for it. It can only copy the data when an admin picked that database for it on the Users page; without that the copy starts empty.
 
 ## Pausing and deleting
 - **Pause** switches the site off for a while without deleting its files. Whoever opens its address sees a page that says **This site is paused**. The page of a paused site has a **Resume** button and a **Delete site** card. The **Traffic** and **Log** tabs can still be opened; the other tabs come back once the site is active.
@@ -517,7 +517,7 @@ When a step fails, or a site that answered before gives a 5xx error after the de
 - **Deploy history** on the Deploy tab shows the last 20 deploys. The five newest can be taken back with **Undo this deploy**; later deploys are undone too. The undo itself can be undone.
 - The **database** is copied before new migrations run, but it never comes back by itself, because data stored since then would be lost. Use **Restore database** when you really need it; the current contents are saved first. When the copy cannot be made, the migrations do not run.
 - A database that was not created through the panel, or that is on another server, is not copied. The deploy log says so.
-- An **operator** can run migrations when the database of that site was picked for them on the Users page, or when the account in `.env` of the site can open the database itself. Otherwise a deploy with migrations is refused before anything changes. **Restore database** is only for databases that were picked.
+- An account with the right **Deploy** can run migrations when the database of that site was picked for it on the Users page, or when the account in `.env` of the site can open the database itself. Otherwise a deploy with migrations is refused before anything changes. **Restore database** is only for databases that were picked.
 - Uncommitted changes in the project folder are kept. When they clash with the old version, the code is not put back and the history shows **Failed, not put back**.
 - After you make a commit of your own in the site's folder, older deploys can no longer be undone from the panel, so that your commit is not lost.
 
@@ -1415,13 +1415,46 @@ Alerts appear under the **Alerts** button in the top bar and, when notifications
 Actions such as deleting a site or database, viewing credentials, changing configuration, and installing apps ask for your **password again**. Once it is correct, other actions go through without asking again for 15 minutes. Wrong guesses are subject to the same rate limiting as login. Delete actions also ask you to retype the name.
 
 ## Roles
+A role sets what an account may do. Its sites and databases are chosen in each account.
+
+Two built-in roles cannot be changed:
 - **Admin**: all actions.
-- **Operator**: only manages the sites and databases an admin picked on the Users page: settings, `.env`, nginx config, logs, traffic, error pages and maintenance mode, deploys, test copies on the Branches tab, and the dumps and credentials of the database. The rest of this Mac is not visible. Adding, removing and cloning sites, public access, outgoing connections of test copies, SSH keys, workers and cron, and the WAF stay with the admin. An operator has no API tokens. The type, folder and port of a site are locked for an operator, also in the nginx config and when restoring an older version; only an admin can add a domain outside the local suffix. The PHP version and the other settings are theirs to change. Copying data into a test copy and restoring a database only work for the databases you picked, even when `.env` names another one. Only give this role to people you trust: a deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac. Isolating the site narrows this, but not for a static site: its build always runs without isolation.
-- **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. Buttons and fields that change something stay visible but cannot be used; the banner at the top of the page says why. Searching, filtering, opening, copying and reloading still work. A read-only account can still manage its own account: profile, password, 2FA, sessions, and trusted devices.
+- **Read-only** (`viewer` in Terminal): can only view; cannot change anything, see credentials, or read the logs of apps, workers, cron jobs and containers. Buttons and fields that change something stay visible but cannot be used; the banner at the top of the page says why. Searching, filtering, opening, copying and reloading still work. Activity shows everything except the sign-ins of other accounts. Attempts with a mistyped name are hidden too, because that name can be a password. A read-only account can still manage its own account: profile, password, 2FA, sessions, and trusted devices.
+
+### Your own roles
+Open **Users**, the **Roles** tab, then **Create role**. Start from an empty role or copy one, turn on its rights, and choose the role when you add or manage an account. Two examples are included, which you may change or delete: **Manager** and **Deploy**.
+
+| Right | What it allows |
+|---|---|
+| **View sites, logs, and traffic** | Opens the pages of the chosen sites. The other Website rights need this one |
+| **Deploy** | Gets the latest code and runs it, goes back to an older version, sets up Laravel |
+| **Settings and nginx config** | Domains, PHP version, access, rewrites, SSL, error pages, maintenance mode, nginx config, pausing the site |
+| **Contents of .env** | Reads and changes `.env` |
+| **Test copies** | Creates, updates, and deletes copies on the Branches tab |
+| **Webhook** | Sets up automatic deploys. Needs the Deploy right, because every push runs a deploy |
+| **Queue** | Views failed Laravel jobs, retries them, or deletes them |
+| **Backup and restore** | Makes database dumps and restores them |
+| **Database passwords and users** | Views and changes passwords, manages database users |
+| **View the sign-in history of all accounts** | Without this right, people only see their own history |
+
+- What is not part of the role is not shown: the account only sees the menus, tabs, and buttons that it may use.
+- When the rights of a role change, its accounts have to sign in again.
+- **Disable role** signs out all its accounts, and they cannot sign in until the role is enabled again. Its rights, sites and databases are kept. A role that is still in use cannot be deleted.
+- New rights in later versions always start turned off in roles that already exist.
+
+Limits that apply to every role you make:
+- **Always admin only:** accounts and roles, adding, removing and cloning sites, opening a site to the internet, **Under attack**, isolation, the WAF, the network, outgoing connections of test copies, SSH keys, workers and cron, and updates.
+- The type, folder and port of a site are locked, also in the nginx config and when restoring an older version; only an admin can add a domain outside the local suffix.
+- Copying data into a test copy and restoring a database only work for the databases you picked, even when `.env` names another one.
+- These accounts have no API tokens.
+
+Only give rights marked **Risky** to people you trust. A deploy runs the project's code with your Mac account, so whoever can change that code can read other files on this Mac. Isolating the site narrows this, but not for a static site: its build always runs without isolation. When you choose sites for an account, sites that are not isolated are marked.
+
+**Operator** accounts from before version 1.18.0 get the role **Manager**, with the same rights, sites and databases. If the panel goes back to a version before that, rights and disabled roles are unknown to it: these accounts become full operators of the sites that were picked for them, and accounts whose role is disabled can sign in again. Disable the accounts themselves first if that must not happen.
 
 ## Managing users
 The **Users** menu (admin only):
-- **Add user**: choose a name and a role. The panel creates a **temporary password** (shown once), or you enter one yourself (at least 12 characters). Hand it over through a secure channel.
+- **Add user**: choose a name, a role and, for a role of your own, its sites and databases. The panel creates a **temporary password** (shown once), or you enter one yourself (at least 12 characters). Hand it over through a secure channel.
 - Each account shows its **last sign-in** and the number of **active sessions** (not expired and not past the automatic sign-out time).
 - On first sign-in, a new account can only **change the password** (and set up 2FA); all other menus are locked until the password is changed. A new account does not use 2FA yet; its owner turns it on in My profile.
 - **Manage** an account: change the role, disable or enable it, reset the password (temporary, must be changed), turn off 2FA (e.g. lost phone), and delete (retype the name).
@@ -1443,7 +1476,7 @@ panel audit verify
 ```
 Adding an account shows a QR code, the key, and recovery codes only once. Change your own password in **My profile**.
 
-An operator cannot be made from Terminal: choose the role on the **Users** page, because their sites and databases are chosen there too. `panel user role` ends all sessions of that account and revokes its API tokens. `panel token create` refuses an operator account, and a token for a read-only account always has the scope `read`.
+Your own roles cannot be chosen from Terminal: do that on the **Users** page, because the sites and databases are chosen there too. `panel user role` ends all sessions of that account and revokes its API tokens. `panel token create` only accepts admin and read-only accounts, and a token for a read-only account always has the scope `read`.
 
 ## WAF
 The **WAF** menu shows suspicious requests to your sites: the kind, the IP address, the site and the time. Its rules recognize looking for secret files (`.env`, `.git`), SQL injection, script injection, attempts to leave the site folder, attempts to run commands, and scanning tools.

@@ -27,7 +27,7 @@ type auditPage struct {
 }
 
 // signIns: every action about signing in, written down here as well on purpose.
-var signIns = []string{"login_ok", "login_ok_no2fa", "login_trusted", "login_pwd_ok", "login_fail", "totp_fail", "login_locked", "totp_locked", "logout"}
+var signIns = []string{"login_ok", "login_ok_no2fa", "login_trusted", "login_pwd_ok", "login_fail", "totp_fail", "login_locked", "totp_locked", "logout", "trust_add"}
 
 // readers of the Activity page: what each asks with. siti is a read-only account; the tokens below full belong to the admin.
 func readers(t *testing.T, o interface {
@@ -143,7 +143,7 @@ func TestEveryActionAboutSigningInIsKnown(t *testing.T) {
 			if strings.HasSuffix(f, "_test.go") {
 				continue
 			}
-			for _, m := range regexp.MustCompile(`"((?:login|totp|token)_(?:[a-z0-9]+_)*(?:ok|no2fa|trusted|fail|locked|ack)|logout)"`).FindAllStringSubmatch(string(b), -1) {
+			for _, m := range regexp.MustCompile(`"((?:login|totp|token)_(?:[a-z0-9]+_)*(?:ok|no2fa|trusted|fail|locked|ack)|logout|trust_add)"`).FindAllStringSubmatch(string(b), -1) {
 				found++
 				if !slices.Contains(known, m[1]) && !slices.Contains(other, m[1]) {
 					t.Errorf("%s: %s is not in the lists of internal/store/security.go", f, m[1])

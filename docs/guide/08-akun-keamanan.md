@@ -93,13 +93,46 @@ Peringatan muncul di tombol **Peringatan** pada bilah atas dan, bila notifikasi 
 Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigurasi, dan memasang aplikasi meminta **kata sandi ulang**. Setelah benar, aksi lain berlaku tanpa bertanya lagi selama 15 menit. Tebakan salah kena pembatasan yang sama dengan login. Aksi penghapusan juga meminta Anda mengetik ulang nama.
 
 ## Peran
+Peran menentukan apa yang boleh dilakukan sebuah akun. Situs dan databasenya dipilih di tiap akun.
+
+Dua peran bawaan tidak bisa diubah:
 - **Admin**: semua aksi.
-- **Operator**: hanya mengurus situs dan database yang dipilih admin di menu Pengguna: pengaturan, `.env`, config nginx, log, trafik, halaman galat dan mode perawatan, deploy, salinan uji di tab Cabang, serta dump dan kredensial databasenya. Bagian lain dari Mac ini tidak terlihat. Menambah, menghapus, dan mengkloning situs, akses publik, sambungan keluar salinan uji, kunci SSH, worker dan cron, serta WAF tetap milik admin. Operator tidak punya token API. Jenis, folder, dan port situs terkunci bagi operator, juga di Config nginx dan saat memulihkan versi lama; domain baru di luar akhiran lokal hanya bisa ditambahkan admin. Versi PHP dan pengaturan lain boleh ia ubah. Menyalin isi database ke salinan uji dan mengembalikan database hanya bisa untuk database yang Anda pilihkan, walau `.env` menyebut database lain. Berikan hanya kepada orang yang Anda percaya: deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini. Isolasi situs mempersempit ini, tetapi tidak untuk situs statis: build-nya selalu berjalan tanpa isolasi.
-- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Tombol dan isian yang mengubah sesuatu tetap terlihat, tetapi tidak bisa ditekan; alasannya ada di spanduk atas halaman. Mencari, menyaring, membuka, menyalin, dan memuat ulang tetap bisa. Akun hanya-baca tetap dapat mengelola akunnya sendiri: profil, kata sandi, 2FA, sesi, dan perangkat tepercaya.
+- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun, tidak melihat kredensial, dan tidak membaca log aplikasi, worker, cron, atau container. Tombol dan isian yang mengubah sesuatu tetap terlihat, tetapi tidak bisa ditekan; alasannya ada di spanduk atas halaman. Mencari, menyaring, membuka, menyalin, dan memuat ulang tetap bisa. Di Aktivitas terlihat semua kegiatan kecuali login akun lain. Percobaan masuk dengan nama yang salah ketik juga tidak terlihat, karena isinya bisa berupa kata sandi. Akun hanya-baca tetap dapat mengelola akunnya sendiri: profil, kata sandi, 2FA, sesi, dan perangkat tepercaya.
+
+### Peran buatan sendiri
+Buka **Pengguna**, tab **Peran**, lalu **Buat peran**. Mulai dari peran kosong atau salin yang sudah ada, nyalakan haknya, lalu pilih peran itu saat menambah atau mengelola akun. Dua contoh sudah tersedia dan boleh diubah atau dihapus: **Pengelola** dan **Deploy**.
+
+| Hak | Yang boleh dilakukan |
+|---|---|
+| **Lihat situs, log, dan trafik** | Membuka halaman situs yang dipilih. Hak Website lain memerlukan hak ini |
+| **Deploy** | Mengambil kode terbaru dan menjalankannya, mengembalikan versi lama, menyiapkan Laravel |
+| **Pengaturan dan config nginx** | Domain, versi PHP, akses, rewrite, SSL, halaman galat, mode perawatan, config nginx, menjeda situs |
+| **Isi .env** | Membaca dan mengubah `.env` |
+| **Salinan uji** | Membuat, memperbarui, dan menghapus salinan di tab Cabang |
+| **Webhook** | Mengatur deploy otomatis. Memerlukan hak Deploy, karena setiap push menjalankan deploy |
+| **Antrean** | Melihat job Laravel yang gagal, mencobanya lagi, atau menghapusnya |
+| **Backup dan restore** | Membuat dump database dan memulihkannya |
+| **Kata sandi dan pengguna database** | Melihat dan mengganti kata sandi, mengurus pengguna database |
+| **Lihat catatan login semua akun** | Tanpa hak ini yang terlihat hanya catatan login sendiri |
+
+- Yang tidak termasuk peran tidak ditampilkan: akunnya hanya melihat menu, tab, dan tombol yang boleh ia pakai.
+- Bila hak sebuah peran diubah, akun yang memakainya harus masuk lagi.
+- **Nonaktifkan peran** mengeluarkan semua akunnya, dan mereka tidak bisa masuk sampai peran itu diaktifkan lagi. Hak, situs, dan databasenya tetap tersimpan. Peran yang masih dipakai tidak bisa dihapus.
+- Hak baru dari versi berikutnya selalu mulai mati di peran yang sudah ada.
+
+Batas yang berlaku untuk semua peran buatan sendiri:
+- **Selalu khusus admin:** akun dan peran, menambah, menghapus, dan mengkloning situs, membuka situs ke internet, **Sedang diserang**, isolasi, WAF, jaringan, sambungan keluar salinan uji, kunci SSH, worker dan cron, serta pembaruan.
+- Jenis, folder, dan port situs terkunci, juga di Config nginx dan saat memulihkan versi lama; domain baru di luar akhiran lokal hanya bisa ditambahkan admin.
+- Menyalin isi database ke salinan uji dan mengembalikan database hanya bisa untuk database yang Anda pilihkan, walau `.env` menyebut database lain.
+- Akunnya tidak punya token API.
+
+Hak bertanda **Berisiko** hanya untuk orang yang Anda percaya. Deploy menjalankan kode proyek dengan akun Mac Anda, jadi orang yang bisa mengubah kodenya bisa membaca berkas lain di Mac ini. Isolasi situs mempersempit ini, tetapi tidak untuk situs statis: build-nya selalu berjalan tanpa isolasi. Saat memilih situs untuk sebuah akun, situs yang belum terisolasi diberi tanda.
+
+Akun **Operator** dari versi sebelum 1.18.0 mendapat peran **Pengelola**, dengan hak, situs, dan database yang sama. Bila panel dikembalikan ke versi sebelum itu, hak dan peran nonaktif tidak dikenal: akunnya menjadi operator penuh untuk situs yang dipilihkan, dan akun yang perannya nonaktif bisa masuk lagi. Nonaktifkan dulu akunnya bila itu tidak boleh terjadi.
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):
-- **Tambah pengguna**: pilih nama dan peran. Panel membuat **kata sandi sementara** (tampil sekali), atau Anda mengisinya sendiri (minimal 12 karakter). Berikan lewat jalur aman.
+- **Tambah pengguna**: pilih nama, peran, dan bila perannya buatan sendiri, situs dan databasenya. Panel membuat **kata sandi sementara** (tampil sekali), atau Anda mengisinya sendiri (minimal 12 karakter). Berikan lewat jalur aman.
 - Tiap akun menampilkan **login terakhir** dan jumlah **sesi aktif** (sesi yang belum kedaluwarsa dan belum melewati batas tidak disentuh).
 - Saat masuk pertama, akun baru hanya dapat **mengganti kata sandi** (dan menyiapkan 2FA); semua menu lain terkunci sampai kata sandi diganti. Akun baru belum memakai 2FA; pemiliknya menyalakannya sendiri di Profil saya.
 - **Kelola** akun: ubah peran, nonaktifkan atau aktifkan, reset kata sandi (sementara, wajib diganti), matikan 2FA (mis. ponsel hilang), dan hapus (ketik ulang nama).
@@ -121,7 +154,7 @@ panel audit verify
 ```
 Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
 
-Operator tidak bisa dibuat dari Terminal: pilih perannya di menu **Pengguna**, karena situs dan databasenya juga dipilih di sana. `panel user role` mengakhiri semua sesi akun itu dan mencabut token API-nya. `panel token create` menolak akun operator, dan token untuk akun hanya-baca selalu bertingkat `read`.
+Peran buatan sendiri tidak bisa dipilih dari Terminal: pilih di menu **Pengguna**, karena situs dan databasenya juga dipilih di sana. `panel user role` mengakhiri semua sesi akun itu dan mencabut token API-nya. `panel token create` hanya menerima akun admin dan hanya-baca, dan token untuk akun hanya-baca selalu bertingkat `read`.
 
 ## WAF
 Menu **WAF** menampilkan permintaan mencurigakan ke situs Anda: jenisnya, alamat IP, situs, dan waktunya. Aturannya mengenali pencarian berkas rahasia (`.env`, `.git`), SQL injection, penyisipan skrip, percobaan keluar dari folder situs, percobaan menjalankan perintah, dan alat pemindai.

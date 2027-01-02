@@ -151,7 +151,7 @@ func TOTP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	loginDone(a, r, ss.User, "login_ok", ip)
 	if in.Trust {
 		setTrust(a, w, a.Store.AddTrusted(ss.UserID, DeviceLabel(r.UserAgent()), a.Now()), int(store.TrustTTL.Seconds()))
-		a.Store.Audit(ss.User, "trust_add", "", ip, a.Now())
+		a.Store.Audit(ss.User, store.TrustAddAction, "", ip, a.Now())
 	}
 	core.WriteJSON(w, 200, map[string]any{"ok": true, "csrf": full.CSRF})
 }

@@ -2,6 +2,22 @@
 
 Yang berubah bagi pemakai panel, dimulai dari versi terbaru.
 
+## 1.18.0 (2 Januari 2027)
+
+Akun operator yang sudah ada mendapat peran **Pengelola**, dengan hak, situs, dan database yang sama seperti sebelumnya.
+
+Bila panel dikembalikan ke versi sebelumnya, hak dan peran nonaktif tidak dikenal di sana: akun berperan buatan sendiri menjadi operator penuh untuk situs yang dipilihkan, dan akun yang perannya nonaktif bisa masuk lagi. Nonaktifkan dulu akunnya bila itu tidak boleh terjadi.
+
+### Baru
+- **Peran bisa dibuat sendiri.** Di menu **Pengguna**, tab **Peran**, nyalakan apa saja yang boleh dilakukan: melihat situs, deploy, config, `.env`, salinan uji, webhook, antrean, backup database, kata sandi database, dan catatan login. Mulai dari kosong atau salin yang sudah ada; **Pengelola** dan **Deploy** tersedia sebagai contoh. Situs dan databasenya tetap dipilih per akun.
+- Peran bisa dinonaktifkan: semua akunnya langsung keluar dan tidak bisa masuk sampai peran itu diaktifkan lagi.
+- Setiap akun hanya melihat menu, tab, dan tombol yang termasuk perannya.
+- Saat memilih situs untuk sebuah akun, situs yang belum terisolasi diberi tanda, karena kodenya bisa membaca berkas lain di Mac ini.
+
+### Keamanan
+- **Akun hanya-baca tidak lagi melihat login akun lain** di Aktivitas dan di peringatan. Nama yang salah ketik saat masuk juga tidak, karena isinya bisa berupa kata sandi. Token API di bawah tingkat `full` mengikuti aturan yang sama.
+- **Pengaturan umum situs meminta kata sandi ulang bila jenis, folder, atau port diubah.** Lewat token API, perubahan itu butuh tingkat `full`. Pengaturan lain tetap seperti sebelumnya.
+
 ## 1.17.1 (2 Januari 2027)
 
 Perbaikan ini penting bila Anda memberi seseorang akun operator. Bila akunnya hanya admin, tidak ada yang berubah. Sesudah memperbarui, periksa folder dan domain situs yang diurus operator, karena perubahan sebelumnya tidak dikembalikan.
