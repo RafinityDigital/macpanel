@@ -156,7 +156,6 @@ func TestRolesAreForAnAdminInTheBrowser(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	writes := map[string]string{"/api/roles": `{"name":"Baru","rights":["view"]}`, "/api/roles/r2": `{"name":"Baru","rights":["view"]}`, "/api/roles/r2/disable": `{}`, "/api/roles/r2/enable": `{}`,
 		"/api/roles/r2/remove": `{"confirm":"Deploy"}`}
-	before := jsonOf(rolesOf(t, o))
 	for p, body := range writes {
 		if c, b := o.Post(p, body); c != 403 || !strings.Contains(b, "kata sandi ulang") {
 			t.Errorf("without the password, %s: %d %s", p, c, b)
@@ -168,7 +167,7 @@ func TestRolesAreForAnAdminInTheBrowser(t *testing.T) {
 	o.App.Store.CreateAccount("siti", "x", []byte("x"), store.RoleViewer, 1)
 	viewer, viewerCsrf := signedIn(t, o.App, "siti", o.Now())
 	everyCsrf := o.App.Store.GetSession(everything, o.Now(), 0).CSRF
-	before = jsonOf(rolesOf(t, o))
+	before := jsonOf(rolesOf(t, o))
 	for p, body := range writes {
 		if c, b := o.Bearer("POST", p, body, full); c != 403 {
 			t.Errorf("a full token, %s: %d %s", p, c, b)

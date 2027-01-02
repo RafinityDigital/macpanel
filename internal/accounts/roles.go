@@ -202,7 +202,10 @@ func roleSwitch(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		roleFailed(w, err)
 		return
 	}
-	act := map[bool]string{true: "role_enable", false: "role_disable"}[on]
+	act := "role_disable"
+	if on {
+		act = "role_enable"
+	}
 	a.Store.Audit(ss.User, act, role.Titles()[0], a.ClientIP(r), a.Now())
 	core.WriteJSON(w, 200, map[string]bool{"ok": true})
 }

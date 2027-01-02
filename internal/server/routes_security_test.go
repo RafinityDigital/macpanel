@@ -509,13 +509,14 @@ func TestHostileValuesNeverReachLabFromValidRequests(t *testing.T) {
 	o.SetCopies(testenv.PreviewRecord)
 	o.Stepup()
 	fill := strings.NewReplacer("{ID12}", "0123456789ab", "{WWW}", o.App.Wwwroot, "{NGINX}", o.App.NginxDir, "{JOB}", "1", "{SHA}", crypto.Sha256hex(o.SiteConf("api")))
-	reached := 0
+	reached, api := 0, o.SiteConf("api")
 	for _, set := range []map[string]string{stepUpSamples, plainSamples} {
 		for route, sample := range set {
 			if noLab.MatchString(route) {
 				continue
 			}
 			p, body, _ := strings.Cut(fill.Replace(sample), " ")
+			o.SetFile("sites/api.conf", api) // two of the samples change it, and the order is not fixed
 			before := len(o.Calls())
 			c, b := o.Post(p, body)
 			o.App.BG.Wait()
