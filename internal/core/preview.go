@@ -128,13 +128,16 @@ func (a *App) NameFree(w http.ResponseWriter, name string) bool {
 	return true
 }
 
-// copyAccess: an operator of a site manages its copies as well, and only through that site. The name of a copy itself in their access counts for nothing.
+// copyAccess: a limited account with the right to copies gets those of its sites as well, and only through that site. The name of a copy itself in its access counts
+// for nothing.
 func (a *App) copyAccess(ss *store.Session) {
 	all, _ := a.Copies()
 	own := slices.DeleteFunc(slices.Clone(ss.Access.Sites), func(n string) bool { _, copied := all.By[n]; return copied })
 	mine := slices.Clone(own)
-	for _, site := range own {
-		mine = append(mine, all.Of(site)...)
+	if ss.Can(store.RightCopies) {
+		for _, site := range own {
+			mine = append(mine, all.Of(site)...)
+		}
 	}
 	ss.Access.Sites = mine
 }

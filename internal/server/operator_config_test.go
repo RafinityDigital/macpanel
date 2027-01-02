@@ -11,12 +11,12 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-// operatorOf makes an operator of these sites and gives their session, and the one of the admin. The password was just entered, unless a test takes that away.
+// operatorOf makes an account with the role Manager for these sites and gives their session, and the one of the admin. The password was just entered, unless a test takes that away.
 func operatorOf(t *testing.T, st *store.Store, now time.Time, sites ...string) (cookie, csrf string) {
 	t.Helper()
 	st.CreateAccount("budi", "x", []byte("x"), store.RoleViewer, 1)
-	if !st.SetRoleAccess("budi", store.RoleOperator, store.Access{Sites: sites}) {
-		t.Fatal("no operator")
+	if err := st.SetRoleAccess("budi", store.RoleRef{Kind: store.RoleOperator, ID: 1}, store.Access{Sites: sites}); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := st.DB.Exec("UPDATE users SET must_change=0"); err != nil {
 		t.Fatal(err)

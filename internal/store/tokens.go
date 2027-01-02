@@ -113,11 +113,18 @@ func (s *Store) TokenSession(tok, ip string, now time.Time) *Session {
 	if _, ok := TokenScopes[scope]; !ok {
 		return nil
 	}
-	if role == "viewer" {
-		scope = "read" // a read-only account never gets more rights through a token
+	var rights []Right
+	switch role {
+	case RoleAdmin:
+		rights = FixedRights(role)
+	case RoleViewer:
+		rights, scope = FixedRights(role), "read" // a read-only account never gets more rights through a token
+	case RoleOperator: // refused by every route (core.Wrap)
+	default:
+		return nil
 	}
 	_, _ = s.DB.Exec("UPDATE tokens SET last_used=?, last_ip=? WHERE id=?", now.Unix(), ip, id)
-	return &Session{ID: fmt.Sprintf("token:%d", id), UserID: uid, User: user, Stage: "full", Role: role, Via: "token", Scope: scope, TokenName: name}
+	return &Session{ID: fmt.Sprintf("token:%d", id), UserID: uid, User: user, Stage: "full", Role: role, Rights: rights, Via: "token", Scope: scope, TokenName: name}
 }
 
 // RevokeUserTokens revokes all API tokens of one account (used when the role of the account is changed).

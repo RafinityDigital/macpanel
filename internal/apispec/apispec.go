@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 var param = regexp.MustCompile(`\{([a-zA-Z_][a-zA-Z0-9_]*)\}`)
@@ -171,6 +172,11 @@ func TypeScript(ops []Op) []byte {
 	b.WriteString("export type GetPath =" + union(ops, "GET") + ";\n\n")
 	b.WriteString("export type PostPath =" + union(ops, "POST") + ";\n\n")
 	b.WriteString("/** A GET path with an optional query string (such as ?limit=25). */\nexport type GetUrl = GetPath | `${GetPath}?${string}`;\nexport type PostUrl = PostPath | `${PostPath}?${string}`;\n\n")
+	rights := make([]string, len(store.AllRights))
+	for i, r := range store.AllRights {
+		rights[i] = fmt.Sprintf("%q", r)
+	}
+	b.WriteString("/** What a role can allow (AllRights in internal/store/roles.go). */\nexport type RoleRight = " + strings.Join(rights, " | ") + ";\n\n")
 	b.WriteString("/** Routes that an API token cannot call, only a person who is signed in. */\nexport const TOKEN_BLOCKED: readonly string[] = [\n")
 	for _, o := range ops {
 		if !o.Token {

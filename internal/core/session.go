@@ -17,7 +17,7 @@ func TokenAllowed(method, path string) bool {
 		return false
 	case strings.HasSuffix(path, "/creds"), strings.HasSuffix(path, "/env"):
 		return false
-	case strings.HasPrefix(path, "/api/accounts"), strings.HasPrefix(path, "/api/dbroot"), strings.HasPrefix(path, "/api/notify"), strings.HasPrefix(path, "/api/menubar"):
+	case strings.HasPrefix(path, "/api/accounts"), strings.HasPrefix(path, "/api/roles"), strings.HasPrefix(path, "/api/dbroot"), strings.HasPrefix(path, "/api/notify"), strings.HasPrefix(path, "/api/menubar"):
 		return false
 	case strings.HasPrefix(path, "/api/public/"), strings.HasSuffix(path, "/public/fixed"): // the domain of the owner and the addresses on it
 		return false
@@ -51,7 +51,7 @@ func adminHands(path string) bool {
 // operateRoutes: mutating routes that work with an "operate" token because their handler does not ask for the password again. The value lists action names when
 // only some of the actions on that route do not ask for it. TestTokenScopeMatchesTheHandlers compares this with the handlers.
 var operateRoutes = map[string][]string{
-	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/public/https": {"on"}, "/api/sites/{name}/isolate/on": nil, "/api/sites/{name}/isolate/revoke": nil, "/api/sites/{name}/{action}": {"enable"}, "/api/sites/{name}/preview/keep": nil,
+	"/api/sites": nil, "/api/sites/new": nil, "/api/sites/{name}/settings": settingsParts, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/public/https": {"on"}, "/api/sites/{name}/isolate/on": nil, "/api/sites/{name}/isolate/revoke": nil, "/api/sites/{name}/{action}": {"enable"}, "/api/sites/{name}/preview/keep": nil,
 	"/api/deploy/key": nil, "/api/deploy/host/check": nil,
 	"/api/db": nil, "/api/db/{engine}/{name}/dump": nil, "/api/settings": nil,
 	"/api/php/default": nil, "/api/php/{version}/install": nil, "/api/runtime/{tool}/{version}/install": nil, "/api/runtime/{tool}/{version}/use": nil,
@@ -61,6 +61,9 @@ var operateRoutes = map[string][]string{
 	"/api/domain/check": nil, "/api/doh/test": nil, "/api/firewall/confirm": nil, "/api/setup/card": nil,
 	"/api/warp/connect": nil, "/api/warp/disconnect": nil, "/api/warp/ip": nil, "/api/waf/auto/look": nil, "/api/waf/lists/update": nil, "/api/tun/{action}": {"off"}, "/api/egress/{id}/{action}": {"test", "delay"},
 }
+
+// settingsParts: the fields of the settings of a site that can be changed without the password. The other two, mode and target, are its kind and its folder or port.
+var settingsParts = []string{"php", "preset", "rewrites", "max_body_mb", "read_timeout_s", "force_https", "gzip", "aliases", "public_ack", "auth", "allow_ips", "replace"}
 
 // readRoutes: reader routes where part of the content needs a "full" token. Listed is the part a "read" token may have (the kind value for site logs).
 var readRoutes = map[string][]string{"/api/sites/{name}/logs": {"access", "error"}}
@@ -74,7 +77,7 @@ var fullReads = map[string]bool{"/api/tasks/{kind}/{name}": true, "/api/tasks/{k
 // "" means allowed.
 func AppLogRefusal(ss *store.Session) string {
 	switch {
-	case ss == nil || ss.Role == store.RoleViewer: // an operator only gets here for a site of their own (operatorRoutes)
+	case ss == nil || ss.Role == store.RoleViewer: // a limited account only gets here for a site of its own (operatorRoutes)
 		return "hanya admin"
 	case ss.Via == "token" && ss.Scope != "full":
 		return "aksi ini butuh token tingkat 'full'"
@@ -182,12 +185,12 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 			WriteError(w, 403, "ganti kata sandi sementara dulu")
 			return
 		}
-		if ss != nil && ss.Role == store.RoleOperator {
+		if ss != nil && ss.Limited() {
 			a.copyAccess(ss)
-		}
-		if ss != nil && ss.Role == store.RoleOperator && (ss.Via == "token" || (ss.Stage == "full" && !operatorMay(rt, r, ss))) { // an operator has no tokens
-			WriteError(w, 403, "tidak termasuk akses akun ini")
-			return
+			if ss.Via == "token" || ss.Stage == "full" && !operatorMay(rt, r, ss) { // such an account has no tokens
+				WriteError(w, 403, "tidak termasuk akses akun ini")
+				return
+			}
 		}
 		if ss != nil && ss.Via == "token" {
 			if !TokenAllowed(r.Method, r.URL.Path) {

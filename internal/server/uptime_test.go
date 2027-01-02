@@ -63,7 +63,7 @@ func TestUptimeIsReadLikeTheSiteItself(t *testing.T) {
 		st.CreateAccount(name, "x", []byte("x"), store.RoleViewer, 1)
 		if role == store.RoleOperator {
 			o.Stepup()
-			if code, b := o.Post("/api/accounts/"+name+"/role", `{"role":"operator","sites":["`+strings.Join(sites, `","`)+`"]}`); code != 200 {
+			if code, b := o.Post("/api/accounts/"+name+"/role", `{"role":"`+manager+`","sites":["`+strings.Join(sites, `","`)+`"]}`); code != 200 {
 				t.Fatalf("%d %s", code, b)
 			}
 		}

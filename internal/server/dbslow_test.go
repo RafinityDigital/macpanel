@@ -42,7 +42,7 @@ func TestSlowQueriesAreForAdminsAndFullTokens(t *testing.T) {
 	st := o.App.Store
 	for _, role := range []string{store.RoleViewer, store.RoleOperator} {
 		st.CreateAccount("budi-"+role, "x", []byte("x"), store.RoleViewer, 1)
-		if _, err := st.DB.Exec("UPDATE users SET must_change=0, role=? WHERE id=?", role, st.GetUser("budi-"+role).ID); err != nil {
+		if _, err := st.DB.Exec("UPDATE users SET must_change=0, role=?, role_id=1 WHERE id=?", role, st.GetUser("budi-"+role).ID); err != nil {
 			t.Fatal(err)
 		}
 		tok, ss := st.NewSession(st.GetUser("budi-"+role).ID, "full", o.Now())

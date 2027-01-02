@@ -10,7 +10,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// What an operator may not change in the config of a site. The folder decides which .env, log and deploy belong to the site, so moving it would open a project that
+// What an account with a role of its own may not change in the config of a site, also with the right to change that config. The folder decides which .env, log and deploy belong to the site, so moving it would open a project that
 // no admin gave them; a port leads to any program on this Mac, and a name outside the local suffix to the internet. What an admin put there stays usable.
 
 var errOperatorKind = errors.New("jenis situs ini hanya bisa diganti admin. Minta admin menggantinya")
@@ -113,9 +113,9 @@ func notIn(now, was map[string]string) (string, bool) {
 	return "", false
 }
 
-// operatorConf refuses a config with which an operator would take the site somewhere else than was, the one in effect. Every other account may do that.
+// operatorConf refuses a config with which a limited account would take the site somewhere else than was, the one in effect. An admin may do that.
 func operatorConf(a *core.App, ss *store.Session, name, was, now string) error {
-	if ss.Role != store.RoleOperator {
+	if !ss.Limited() {
 		return nil
 	}
 	if siteInfo(a, name, was).Mode != siteInfo(a, name, now).Mode {

@@ -103,10 +103,10 @@ func TestOperatorsReachOnlyTheCopiesOfTheirOwnSites(t *testing.T) {
 	}
 	st.CreateAccount("budi", "x", []byte("x"), store.RoleViewer, 1)
 	o.Stepup()
-	if code, b := o.Post("/api/accounts/budi/role", `{"role":"operator","sites":["demo","`+loginCopy+`"]}`); code != 400 {
+	if code, b := o.Post("/api/accounts/budi/role", `{"role":"`+manager+`","sites":["demo","`+loginCopy+`"]}`); code != 400 {
 		t.Errorf("a copy cannot be given by itself: %d %s", code, b)
 	}
-	if code, b := o.Post("/api/accounts/budi/role", `{"role":"operator","sites":["demo"]}`); code != 200 {
+	if code, b := o.Post("/api/accounts/budi/role", `{"role":"`+manager+`","sites":["demo"]}`); code != 200 {
 		t.Fatal(code, b)
 	}
 	uid := st.GetUser("budi").ID

@@ -1,11 +1,13 @@
 package store
 
 import (
+	"database/sql"
+	"errors"
 	"slices"
 	"strings"
 )
 
-// What an operator may manage. Chosen by an admin, never read from the site itself: its .env could name the database of another project.
+// Which sites and databases an account with a role of its own (roles.go) may manage. Chosen by an admin, never read from the site itself: its .env could name the database of another project.
 const operatorSchema = `
 CREATE TABLE IF NOT EXISTS operator_access(user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, name TEXT NOT NULL,
   PRIMARY KEY(user_id, kind, name)) WITHOUT ROWID;
@@ -19,8 +21,6 @@ const (
 	accessSite = "site"
 	accessDB   = "db"
 )
-
-func ValidRole(r string) bool { return r == RoleAdmin || r == RoleViewer || r == RoleOperator }
 
 // Access: site names, and databases as "engine/name".
 type Access struct {
@@ -53,37 +53,63 @@ func (s *Store) AccessOf(uid int64) Access {
 	return out
 }
 
-// SetRoleAccess changes the role and, for an operator, what they may manage. Sessions are revoked, so that it takes effect right away.
-func (s *Store) SetRoleAccess(name, role string, ac Access) bool {
-	if !ValidRole(role) {
-		return false
+var ErrNoAccount = errors.New("akun tidak ada")
+
+// SetRoleAccess gives an account another role and, when that is one that an admin made, what it may manage. Its sessions end, so that it takes effect right away.
+func (s *Store) SetRoleAccess(name string, role RoleRef, ac Access) error {
+	return s.inTx(func(tx *sql.Tx) error {
+		var uid int64
+		if err := tx.QueryRow("SELECT id FROM users WHERE name=?", name).Scan(&uid); errors.Is(err, sql.ErrNoRows) {
+			return ErrNoAccount
+		} else if err != nil {
+			return err
+		}
+		if err := giveRole(tx, uid, role, ac); err != nil {
+			return err
+		}
+		_, err := tx.Exec("DELETE FROM sessions WHERE user_id=?", uid)
+		return err
+	})
+}
+
+// giveRole: the role is looked at in the transaction that gives it, so it cannot be deleted in between. One that is off only stays with an account that has it.
+func giveRole(tx *sql.Tx, uid int64, role RoleRef, ac Access) error {
+	switch role.Kind {
+	case RoleAdmin, RoleViewer:
+		role.ID, ac = 0, Access{}
+	case RoleOperator:
+		all, err := rolesIn(tx)
+		if err != nil {
+			return err
+		}
+		r := findRole(all, role.ID)
+		if r == nil {
+			return ErrRoleGone
+		}
+		var has int
+		if err := tx.QueryRow("SELECT COUNT(*) FROM users WHERE id=? AND role=? AND role_id=?", uid, RoleOperator, role.ID).Scan(&has); err != nil {
+			return err
+		}
+		if !r.On && has == 0 {
+			return ErrRoleOff
+		}
+	default:
+		return ErrRoleGone
 	}
-	tx, err := s.DB.Begin()
-	if err != nil {
-		return false
+	if _, err := tx.Exec("UPDATE users SET role=?, role_id=? WHERE id=?", role.Kind, role.ID, uid); err != nil {
+		return err
 	}
-	defer func() { _ = tx.Rollback() }()
-	var uid int64
-	if tx.QueryRow("SELECT id FROM users WHERE name=?", name).Scan(&uid) != nil {
-		return false
+	if _, err := tx.Exec("DELETE FROM operator_access WHERE user_id=?", uid); err != nil {
+		return err
 	}
-	run := func(q string, args ...any) {
-		if err == nil {
-			_, err = tx.Exec(q, args...)
+	for kind, names := range map[string][]string{accessSite: ac.Sites, accessDB: ac.DBs} {
+		for _, n := range names {
+			if _, err := tx.Exec("INSERT OR IGNORE INTO operator_access(user_id,kind,name) VALUES(?,?,?)", uid, kind, n); err != nil {
+				return err
+			}
 		}
 	}
-	run("UPDATE users SET role=? WHERE id=?", role, uid)
-	run("DELETE FROM operator_access WHERE user_id=?", uid)
-	if role == RoleOperator {
-		for _, n := range ac.Sites {
-			run("INSERT OR IGNORE INTO operator_access(user_id,kind,name) VALUES(?,?,?)", uid, accessSite, n)
-		}
-		for _, n := range ac.DBs {
-			run("INSERT OR IGNORE INTO operator_access(user_id,kind,name) VALUES(?,?,?)", uid, accessDB, n)
-		}
-	}
-	run("DELETE FROM sessions WHERE user_id=?", uid)
-	return err == nil && tx.Commit() == nil
+	return nil
 }
 
 // ForgetSiteAccess and ForgetDBAccess: a new site or database with the name of one that was removed must not fall to the operator of the old one.

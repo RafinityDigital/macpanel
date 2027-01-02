@@ -83,6 +83,7 @@ export type GetPath =
   | "/api/restore/backups"
   | "/api/restore/drill"
   | "/api/restore/plan"
+  | "/api/roles"
   | "/api/routes"
   | "/api/runtime"
   | "/api/security/logins"
@@ -301,6 +302,11 @@ export type PostPath =
   | "/api/restore/drill/every"
   | "/api/restore/kept"
   | "/api/restore/run"
+  | "/api/roles"
+  | `/api/roles/${string}`
+  | `/api/roles/${string}/disable`
+  | `/api/roles/${string}/enable`
+  | `/api/roles/${string}/remove`
   | `/api/runtime/${string}/${string}/install`
   | `/api/runtime/${string}/${string}/remove`
   | `/api/runtime/${string}/${string}/use`
@@ -402,6 +408,9 @@ export type PostPath =
 export type GetUrl = GetPath | `${GetPath}?${string}`;
 export type PostUrl = PostPath | `${PostPath}?${string}`;
 
+/** What a role can allow (AllRights in internal/store/roles.go). */
+export type RoleRight = "view" | "deploy" | "config" | "env" | "copies" | "hook" | "queue" | "dbBackup" | "dbUsers" | "logins";
+
 /** Routes that an API token cannot call, only a person who is signed in. */
 export const TOKEN_BLOCKED: readonly string[] = [
   "GET /api/accounts",
@@ -488,6 +497,12 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/restore/drill/every",
   "POST /api/restore/kept",
   "POST /api/restore/run",
+  "GET /api/roles",
+  "POST /api/roles",
+  "POST /api/roles/{id}",
+  "POST /api/roles/{id}/disable",
+  "POST /api/roles/{id}/enable",
+  "POST /api/roles/{id}/remove",
   "GET /api/security/logins",
   "GET /api/security/new-logins",
   "POST /api/security/new-logins/ack",

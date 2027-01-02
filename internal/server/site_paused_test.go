@@ -169,7 +169,7 @@ func TestPausingGivesNobodyMoreRights(t *testing.T) {
 	for _, role := range []string{store.RoleViewer, store.RoleOperator} {
 		if role == store.RoleOperator {
 			o.Cookie, o.Csrf = admin, csrf
-			if code, b := o.Post("/api/accounts/budi/role", `{"role":"operator","sites":["demo"]}`); code != 200 {
+			if code, b := o.Post("/api/accounts/budi/role", `{"role":"`+manager+`","sites":["demo"]}`); code != 200 {
 				t.Fatalf("%d %s", code, b)
 			}
 		}

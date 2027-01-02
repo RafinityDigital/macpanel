@@ -55,7 +55,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	}
 	u := a.Store.GetUser(name)
 	limits := core.LoginLimits(name, ip)
-	if c, err := r.Cookie(store.TrustCookie); err == nil && u != nil {
+	if c, err := r.Cookie(store.TrustCookie); err == nil && u != nil && !u.Disabled { // one that is off is answered like a name that does not exist, also in how often
 		if id := a.Store.TrustedID(c.Value, u.ID, a.Now()); id != 0 {
 			limits = core.DeviceLimits(id)
 		}
@@ -189,7 +189,7 @@ func StepUp(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 
 func Me(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	dn, av := a.Store.Profile(ss.User)
-	core.WriteJSON(w, 200, map[string]any{"user": ss.User, "csrf": ss.CSRF, "stepup": ss.StepUp > a.Now().Unix(), "role": ss.Role, "tld": a.TLD, "via": ss.Via, "scope": ss.Scope, "must_change": ss.MustChange, "display_name": dn, "avatar": av, "lang": a.Store.Lang(ss.User)})
+	core.WriteJSON(w, 200, map[string]any{"user": ss.User, "csrf": ss.CSRF, "stepup": ss.StepUp > a.Now().Unix(), "role": ss.Role, "role_name": ss.RoleName, "role_seed": ss.RoleSeed, "rights": ss.Rights, "tld": a.TLD, "via": ss.Via, "scope": ss.Scope, "must_change": ss.MustChange, "display_name": dn, "avatar": av, "lang": a.Store.Lang(ss.User)})
 }
 
 func Audit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

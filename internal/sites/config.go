@@ -90,6 +90,10 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	if !operatorConfOK(a, w, ss, name, st.Content, content) {
 		return
 	}
+	// Another kind, folder or port leads the address of the site to something else, as in the config editor, so that asks for the password (a token: for full).
+	if !samePlace(a, st.Info, siteInfo(a, name, content)) && !a.RequireStepUp(w, ss) {
+		return
+	}
 	if la := localAliases(a, m.Aliases); len(la) > 0 { // the certificate must contain every name before nginx is reloaded
 		if res := a.Mutate(append([]string{"site", "cert", name}, la...), ""); res.Code != 0 {
 			core.WriteError(w, 500, "gagal membuat sertifikat untuk domain tambahan: "+core.Scrub(res.Out))
@@ -103,6 +107,11 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	if res, ok := applyConf(a, w, ss, name, st.Content, content, "pengaturan"); ok {
 		a.Record(w, ss, a.ClientIP(r), "site_settings", name, res)
 	}
+}
+
+// samePlace: the same kind of site, and the same folder or port.
+func samePlace(a *core.App, was, now SiteInfo) bool {
+	return was.Mode == now.Mode && (was.Target == now.Target || was.Target != "" && resolved(was.Target) == resolved(now.Target))
 }
 
 func ConfigGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/store"
@@ -18,16 +16,10 @@ var (
 	pngAvatarRE  = regexp.MustCompile(`^data:image/png;base64,[A-Za-z0-9+/]+={0,2}$`)
 )
 
-// ValidProfile: the display name is plain text (at most 40 characters, no control characters or < >); the avatar is empty, a built-in icon, or a small PNG data URL.
+// ValidProfile: the display name as core.DisplayName says; the avatar is empty, a built-in icon, or a small PNG data URL.
 func ValidProfile(display, avatar string) string {
-	d := strings.TrimSpace(display)
-	if utf8.RuneCountInString(d) > 40 {
-		return "nama tampilan maksimal 40 karakter"
-	}
-	for _, r := range d {
-		if unicode.IsControl(r) || r == '<' || r == '>' {
-			return "nama tampilan tidak boleh berisi karakter kontrol atau < >"
-		}
+	if _, bad := core.DisplayName(display); bad != "" {
+		return bad
 	}
 	switch {
 	case avatar == "", iconAvatarRE.MatchString(avatar):

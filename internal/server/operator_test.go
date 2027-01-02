@@ -15,6 +15,9 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
+// manager is the example that every panel starts with, and what an operator of an older panel gets.
+const manager = "r1"
+
 // Routes with a site or database in their path that stay with the admin, and why. A new one has to be put here or in operatorRoutes.
 var adminOnlySite = map[string]string{
 	"POST /api/sites/{name}/remove": "removes the site", "POST /api/sites/{name}/clone": "makes a new site", "GET /api/sites/{name}/public": "opens this Mac to the internet",
@@ -29,7 +32,6 @@ var adminOnlySite = map[string]string{
 	"POST /api/sites/{name}/deploy/key": "the SSH keys of the Mac", "POST /api/sites/{name}/waf": "belongs to the WAF page", "POST /api/db/{engine}/{name}/drop": "removes the database",
 	"GET /api/sites/{name}/isolate": "says which files of the owner the site asked for", "POST /api/sites/{name}/isolate/on": "belongs to opening a site", "POST /api/sites/{name}/isolate/off": "lets the site read the files of the owner",
 	"POST /api/sites/{name}/isolate/allow": "lets the site read the files of the owner", "POST /api/sites/{name}/isolate/revoke": "belongs to opening a site",
-	"GET /api/sites/{name}/queue": "runs the project to read its queue", "POST /api/sites/{name}/queue": "runs jobs of the project again",
 }
 
 func TestEveryRouteOfASiteIsDecidedForOperators(t *testing.T) {
@@ -65,13 +67,14 @@ func TestOperatorReachesOnlyWhatWasAssigned(t *testing.T) {
 		code, _ := o.Post("/api/accounts/budi/role", body)
 		return code
 	}
-	for _, bad := range []string{`{"role":"operator"}`, `{"role":"operator","sites":["panel"]}`, `{"role":"operator","sites":["tidak-ada"]}`, `{"role":"operator","sites":["../x"]}`,
-		`{"role":"operator","sites":["demo"],"dbs":["pgsql/dev"]}`, `{"role":"operator","sites":["demo"],"dbs":["pgsql/tidakada"]}`, `{"role":"operator","sites":["demo"],"dbs":["proj"]}`, `{"role":"root"}`} {
+	for _, bad := range []string{`{"role":"r1"}`, `{"role":"r1","sites":["panel"]}`, `{"role":"r1","sites":["tidak-ada"]}`, `{"role":"r1","sites":["../x"]}`,
+		`{"role":"r1","sites":["demo"],"dbs":["pgsql/dev"]}`, `{"role":"r1","sites":["demo"],"dbs":["pgsql/tidakada"]}`, `{"role":"r1","sites":["demo"],"dbs":["proj"]}`, `{"role":"root"}`,
+		`{"role":"operator","sites":["demo"]}`, `{"role":"r99","sites":["demo"]}`, `{"role":"r01","sites":["demo"]}`, `{"role":"r-1","sites":["demo"]}`, `{"role":"1","sites":["demo"]}`} {
 		if code := role(bad); code != 400 {
 			t.Errorf("%s: %d", bad, code)
 		}
 	}
-	if code := role(`{"role":"operator","sites":["demo"],"dbs":["pgsql/proj"]}`); code != 200 {
+	if code := role(`{"role":"`+manager+`","sites":["demo"],"dbs":["pgsql/proj"]}`); code != 200 {
 		t.Fatal(code)
 	}
 	if _, b := o.GetJSON("/api/accounts"); !strings.Contains(b, `"access":{"sites":["demo"],"dbs":["pgsql/proj"]}`) {

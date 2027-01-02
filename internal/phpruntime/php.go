@@ -32,7 +32,7 @@ func ParsePHP(out string) []PHPInfo {
 	return res
 }
 
-// PHPList: an operator only learns which versions their site can use.
+// PHPList: a limited account only learns which versions its site can use.
 func PHPList(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	res := a.RunLab([]string{"php", "list"}, "")
 	if res.Code != 0 {
@@ -40,7 +40,7 @@ func PHPList(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		return
 	}
 	all := ParsePHP(res.Out)
-	if ss.Role == store.RoleOperator {
+	if ss.Limited() {
 		there := []map[string]any{}
 		for _, p := range all {
 			if p.Installed {
